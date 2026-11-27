@@ -337,9 +337,15 @@ do
 	-- Each signature pop-off the lit story knows (SlabPopoffs.lua) adds 10, its Blender sheet once in each motion face among
 	-- them, and Power Infusion's target and focus slots 16 more, each with the sheet, ring, late warning and flare the priest's own
 	-- slot has. The warlock and priest know one, and the hunter and mage none: the crest rail crowns their moments.
+	-- The priest's, druid's and shaman's marks burn as auras too, and a motion level chosen in combat under hidden aura
+	-- values has to show at once, so each lit piece keeps a moving and a still copy of its slot.
+	-- That is: the moving and still copy of each figure's draining bar (priest 20, druid 144, shaman 36); a bare
+	-- copy of each timed figure that alone shows at Off, with no refresh cue (6, 72, 18); and the sigils' fire and still,
+	-- Clearcasting's moving leaves, Inner Fire's flame copies, the storm orbs' and the imbue stones' lights (30, 52, 18).
+	-- That takes the priest from 4,968 to 5,024, the druid from 5,280 to 5,548 and the shaman from 4,919 to 4,991.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4968, DRUID = 5280, SHAMAN = 4919, HUNTER = 5168, MAGE = 5021, WARLOCK = 5255, ROGUE = 5182 }) do
+	for class, limit in pairs({ PRIEST = 5024, DRUID = 5548, SHAMAN = 4991, HUNTER = 5168, MAGE = 5021, WARLOCK = 5255, ROGUE = 5182 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")
