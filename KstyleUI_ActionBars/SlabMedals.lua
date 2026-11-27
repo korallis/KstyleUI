@@ -161,6 +161,7 @@ end
 function Medals.Aura(piece, host, token, size, color, r, g, b, lights, owner)
 	local _, _, _, _, span, tint = Tokens.Flipbook(token)
 	local lazy = piece.lazy
+	owner = owner or piece.quiet
 	local file = not lazy and token
 	if host.stilled then
 		local still = piece.add(Cell(Medals.Texture(host, "ARTWORK", 0, token, "white", size * span, "ADD"), token, AURA_STILL))
@@ -199,7 +200,7 @@ function Medals.Aura(piece, host, token, size, color, r, g, b, lights, owner)
 	auras[#auras + 1] = fire
 	local fed = Fed(host)
 	if owner then
-		fire.fed = owner
+		fire.fed, fire.quiet = owner, owner == piece.quiet
 	elseif fed then
 		fire.fed = fed
 		fed.auraLoops = fed.auraLoops or {}
