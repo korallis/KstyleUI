@@ -89,7 +89,7 @@ local function Moving(fire)
 end
 
 local function Burn(fire, moving)
-	moving = moving and not fire.settled
+	moving = moving and not fire.settled and not fire.quiet
 	local idle = fire.slow and not moving and Effects.Allows("ambient")
 	local loop = idle and fire.slow or fire.loop
 	moving = moving or idle
