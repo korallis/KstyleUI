@@ -1681,7 +1681,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	end
 	state.groupHeight = groupHeight + state.hubLift
 	state.slab = bars.slab ~= false
-	state.crest = bars.crest ~= false
+	state.hub = bars.crest ~= false
 	state.crestY = Layouts.CrestPlace(class, name).y + Layouts.MEDALLIONS_HUB_GAP / 2
 	return state
 end
@@ -1791,7 +1791,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 		end
 	end
 	local split = not state.slab or enabled["actionbars.bar1"] == false or enabled["actionbars.bar2"] == false
-	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) and (state.crest or not split) then
+	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) and (state.hub or not split) then
 		local centre = split and state.crestY or layout["actionbars.bar1"].y + state.groupHeight
 		local ring = max(1, floor(Layouts.MEDALLIONS_RING * pixelScale + 0.5))
 		local left = floor(physicalWidth / 2 - ring / 2 + 0.5)
