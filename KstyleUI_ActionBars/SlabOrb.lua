@@ -146,8 +146,15 @@ end
 function Orb.Choices(class)
 	local choices = {}
 	for _, tree in ipairs(CLASSES[class].trees) do
-		local school = tree.school
-		choices[#choices + 1] = { school = school, known = function() return Orb.School() == school and Orb.Want() or nil end }
+		local school, when = tree.school, nil
+		for _, each in ipairs(CLASSES[class].procs) do
+			when = each.school == school and each.when or when
+		end
+		for _, with in ipairs(when and { true, false } or { "any" }) do
+			choices[#choices + 1] = { school = school, known = function()
+				return Orb.School() == school and (with == "any" or (Medals.Known(when) ~= nil) == with) and Orb.Want() or nil
+			end }
+		end
 		if tree.window then
 			choices[#choices + 1] = { school = school, feed = "aura", unit = "player", filter = "HELPFUL", spells = tree.window, window = true,
 				known = function() return Orb.School() == school and Orb.Window() or nil end }

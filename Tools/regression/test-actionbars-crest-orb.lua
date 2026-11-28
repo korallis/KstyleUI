@@ -1027,27 +1027,56 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
--- Death Wish spent empties the fire, which refills over its own three minutes; the global cooldown alone leaves it full, and its
--- return flares the shield once.
-do
-	local env, K, ns = Warrior(FURY, 2)
+-- Only the player's vessel and the shown tree's sheets load: a fresh build of each tree, Fury with and without Reckless Swings' rim,
+-- draws exactly these centrepiece sheets anywhere on the crest, and no other race's vessel or other tree's sheet.
+local function Sheets(frame, out)
+	for _, region in ipairs(frame._regions or {}) do
+		local path = region.GetTexture and region:GetTexture()
+		local name = path and tostring(path):match("Medallions[\\/]([%w]+[\\/][%w]+)%.png$")
+		if name and (name:find("^Shield") or name:find("^Orbs")) then out[name:gsub("\\", "/")] = true end
+	end
+	for _, kid in ipairs(frame._kids or {}) do Sheets(kid, out) end
+	return out
+end
+for _, case in ipairs({
+	{ known = ARMS, tree = 1, want = "Orbs/VesselOrc Shield/CoreArms Shield/Frame Shield/LightArms Shield/MeniscusArms" },
+	{ known = FURY, tree = 2, want = "Orbs/VesselOrc Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury Shield/Reckless" },
+	{ known = { 1719, 871, 12328 }, tree = 2, want = "Orbs/VesselOrc Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury" },
+	{ known = PROT, tree = 3, want = "Orbs/VesselOrc Shield/CoreProt Shield/Frame Shield/LightProt Shield/MeniscusProt" },
+}) do
+	local env, K, ns = Warrior(case.known, case.tree)
+	local list = {}
+	for name in pairs(Sheets(ns.SlabTrackers.state.forms.crest.frame, {})) do list[#list + 1] = name end
+	table.sort(list)
+	assert(table.concat(list, " ") == case.want, "tree " .. case.tree .. " loads only its own sheets: " .. table.concat(list, " "))
+	Clean(env, K)
+end
+
+-- Each tree's spell spent empties the fire, which refills over that spell's own cooldown; the global cooldown alone leaves it full,
+-- and its return flares the shield once.
+for _, case in ipairs({
+	{ known = ARMS, tree = 1, spell = 12292, name = "Sweeping Strikes", left = 30 },
+	{ known = FURY, tree = 2, spell = 12328, name = "Death Wish", left = 180 },
+	{ known = PROT, tree = 3, spell = 12975, name = "Last Stand", left = 180 },
+}) do
+	local env, K, ns = Warrior(case.known, case.tree)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Death Wish ready: the fire is full and the blades lit")
+	assert(orb.spec.spell == case.spell and orb.ready:IsShown() and not orb.spent:IsShown(), case.name .. " ready: the fire is full and the blades lit")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the fire full")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), case.name .. ": the global cooldown alone leaves the fire full")
 	orb.flare.play:Stop()
-	Cooling(env, 12328, 180)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "spent: the blades go dark and the fire's surface rides it down, with no flare")
+	Cooling(env, case.spell, case.left)
+	assert(not orb.ready:IsShown() and orb.spent:IsShown() and not orb.flare.play:IsPlaying(), case.name .. " spent: the blades go dark and the fire's surface rides it down, with no flare")
 	local finish, direction = Timed(orb)
-	assert(finish == env._now + 180 and direction == env.Enum.StatusBarTimerDirection.ElapsedTime and Due(env, orb) == env._now + 180,
-		"the fire refills over Death Wish's own three minutes, which the game advances")
-	Elapse(env, orb, 179)
-	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before Death Wish returns the shield is still spent")
+	assert(finish == env._now + case.left and direction == env.Enum.StatusBarTimerDirection.ElapsedTime and Due(env, orb) == env._now + case.left,
+		"the fire refills over " .. case.name .. "'s own " .. case.left .. " seconds, which the game advances")
+	Elapse(env, orb, case.left - 1)
+	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before " .. case.name .. " returns the shield is still spent")
 	Elapse(env, orb, 2)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the fire is full again and the shield flares")
+	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), case.name .. " back: the fire is full again and the shield flares")
 	orb.flare.play:Stop()
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
@@ -1083,6 +1112,27 @@ do
 	env, K, ns = Warrior({ 1719, 871, 12328 }, 2)
 	orb = Seated(ns, "crestOrb")
 	assert(#orb.procs == 1 and File(orb.procs[1].fires[1]) == "Gore", "Fury with neither Flurry nor Sweeping Strikes: Reckless Swings keeps the hip groove and the shield builds Gore Drinker alone")
+	-- Learning or unlearning Flurry without a reload moves Reckless Swings between the groove and the shield, never both or neither.
+	local function Homes()
+		local groove = Seated(ns, "crestHipRight")
+		local rim = 0
+		for _, proc in ipairs(Seated(ns, "crestOrb").procs) do
+			if File(proc.fires[1]) == "Reckless" then rim = rim + 1 end
+		end
+		local grooved = groove and groove.spec.spells and groove.spec.spells[1] == 1329555 and 1 or 0
+		return rim, grooved
+	end
+	env._known[1329555] = true
+	env.FireEvent("SPELLS_CHANGED")
+	local rim, grooved = Homes()
+	assert(rim == 0 and grooved == 1, "Reckless Swings known without Flurry: the hip groove shows it and the shield does not (" .. rim .. ", " .. grooved .. ")")
+	R.Learn(env, 12319)
+	rim, grooved = Homes()
+	assert(rim == 1 and grooved == 0, "Flurry learned: the groove shows Flurry and Reckless Swings moves into the shield (" .. rim .. ", " .. grooved .. ")")
+	env._known[12319] = nil
+	env.FireEvent("SPELLS_CHANGED")
+	rim, grooved = Homes()
+	assert(rim == 0 and grooved == 1, "Flurry unlearned: Reckless Swings goes back to the groove alone (" .. rim .. ", " .. grooved .. ")")
 	Clean(env, K)
 	for _, each in ipairs({ { ARMS, 1 }, { PROT, 3 } }) do
 		env, K, ns = Warrior(each[1], each[2])
@@ -1103,6 +1153,42 @@ do
 	end
 	assert(ward and ward.spec.look == "ward", "Defensive Stance: Shield Block's ward shows")
 	assert(ward:GetFrameLevel() > over, "the ward is drawn over the shield (" .. ward:GetFrameLevel() .. " over " .. over .. ")")
+	local function Lit(p)
+		for _, lit in ipairs(p.lits or {}) do
+			if lit:IsShown() then return true end
+		end
+		return false
+	end
+	assert(not Lit(ward), "Shield Block down: the ward is steel")
+	Slots.Set(env, "player", { { id = 2565, auraInstanceID = 2565, start = env._now, duration = 5, count = 2 } })
+	assert(Lit(ward) and ward:IsVisible() and ward:GetFrameLevel() > over, "Shield Block up: the ward lights over the shield")
+	assert(Seated(ns, "crestOrb"):IsVisible(), "and the shield still shows beneath it")
+	Clean(env, K)
+end
+
+-- A shield that cannot build gives its spell back: Death Wish stays on the rail.
+do
+	local env, K, ns = Warrior(FURY, 2, { before = function(_, K) K.Medallions.Identity = function() error("no race") end end })
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no shield shows, so none is held")
+	assert(Seats(ns):find(",wish,", 1, true), "the rail keeps Death Wish (" .. Seats(ns) .. ")")
+	Clean(env, K)
+end
+
+-- Changing the style to Frames in combat waits for combat to end with the shield still holding Death Wish; then the crest and the
+-- shield go and the cooldown row stands Death Wish, and changing back brings the shield back with it.
+do
+	local env, K, ns = Warrior(FURY, 2, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
+	assert(Seated(ns, "crestOrb") and not Rim(ns)[12328], "Medallions: the shield holds Death Wish")
+	env.SetCombat(true)
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328, "changed to Frames in combat: the change waits and the shield keeps Death Wish")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held() and Rim(ns)[12328], "combat over: nothing holds Death Wish and the row stands it")
+	K.Options.Write("HudStyle", "style", "medallions")
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328 and not Rim(ns)[12328], "back to Medallions: the shield takes Death Wish again")
 	Clean(env, K)
 end
 
