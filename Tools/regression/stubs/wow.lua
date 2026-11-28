@@ -611,7 +611,8 @@ end
 -- visible. This models the owner's in-game reading of 2026-11-27 on the setup's Your addons step, built while its page
 -- was hidden: the switch's track frame and the dropdown read valid, while the pill's right cap, the knob and the
 -- dropdown's chevron, all textures, read IsRectValid false on the page's first show and were not drawn. Frames and font
--- strings are not modelled: the reading showed them valid, and the label anchored to the track drew.
+-- strings are not modelled: the reading showed them valid, and the label anchored to the track drew. A texture left
+-- with no anchor after ClearAllPoints has no rect, so it reads invalid until it is anchored again.
 -- It walks the fields rather than calling IsVisible, so the perf tests' widget call counts do not see the model.
 local function noteAnchor(self)
 	if self._type == "Texture" then
@@ -644,7 +645,7 @@ function Object:SetPoint(point, ...)
 	end
 end
 function Object:ClearAllPoints()
-	noteAnchor(self)
+	if self._type == "Texture" then self._rectInvalid = true end
 	self._points = {}
 end
 -- SetAllPoints anchors both corners to the target, the parent by default, as in the game.

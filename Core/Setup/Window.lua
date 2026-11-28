@@ -262,11 +262,12 @@ end
 local anchors = {}
 local function Reanchor(frame)
 	for _, region in ipairs({ frame:GetRegions() }) do
-		local count = region:IsShown() and region:GetObjectType() == "Texture" and not Widgets.Restricted(region) and region:GetNumPoints() or 0
+		local count = region:IsShown() and region:GetObjectType() == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
 		local plain = count > 0
 		for i = 1, count do
 			local at = (i - 1) * 5
 			anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
+			plain = plain and anchors[at + 1] ~= nil
 			for j = at + 1, at + 5 do plain = plain and not Widgets.IsSecret(anchors[j]) end
 		end
 		if plain then
