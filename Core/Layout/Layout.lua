@@ -620,7 +620,7 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled = {}
+	el.styled, el.presetLink = {}, nil
 	if over then
 		for field, always in pairs(STYLED) do
 			local opt = STYLED_OPT[field]
@@ -631,7 +631,8 @@ local function StyleDefault(el)
 			el.styled[field] = always or applies or nil
 		end
 		local saved = over.attachTo and Entry(style .. ":" .. el.key)
-		if over.attachTo and not (saved and saved.anchor) then
+		el.presetLink = over.attachTo and not (saved and saved.anchor) or nil
+		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
 		end
 		Aspect(el, d, style)
@@ -1667,6 +1668,7 @@ end
 function Layout.Movement(key, left, bottom, w, h)
 	local el = elements[key]
 	local l, b, side = LinkedRect(el, w, h, 0)
+	if el.presetLink and not (Entry(el.key) or {}).attachTo then l = nil end
 	if side == "point" then
 		local link = Copy(el.settings.link)
 		link.x, link.y = (link.x or 0) + left - l, (link.y or 0) + bottom - b

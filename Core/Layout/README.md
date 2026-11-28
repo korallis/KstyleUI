@@ -163,7 +163,7 @@ On an element's Options rows, **Attach to** chooses a target, **Side** chooses o
 
 The selected Layout Mode plate describes its link. Dragging or nudging an attached element adjusts the gap along its chosen side; moving or resizing the target updates its dependants, including during a drag preview. Undo, redo, reset, profile changes and combat cancellation include links. Circular links are refused, and circular data imported in a profile uses the root fallback. Protected frames move and resize through `Combat.Queue` after combat. Aspect-locked elements retain their proportions; width matching respects their size limits.
 
-`Layout.CanAttach(key, target)` checks a prospective chain. `Layout.Movement(key, left, bottom, width, height)` returns a gap patch for an active link, or a root-position patch for an unattached element or unavailable target.
+`Layout.CanAttach(key, target)` checks a prospective chain. `Layout.Movement(key, left, bottom, width, height)` returns a gap patch for an active link, or a root-position patch for an unattached element, an unavailable target or a link that only a style preset's default gives (bars 4 and 5 under Three rows of five), so a deliberate move saves an independent position.
 
 ## Functions
 
