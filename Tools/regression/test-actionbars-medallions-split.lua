@@ -44,7 +44,8 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 		assert(hub:GetParent() == (Layout.Get(CREST).shown == "always" and K.Scale.Root() or Slab.Gate()), what .. ": the crest sits in the gap, not on its element")
 		assert(not (Slab.sides.bar1 and Slab.sides.bar1:IsShown()) and not (Slab.sides.bar2 and Slab.sides.bar2:IsShown()), what .. ": no plate of their own on joined bars")
 		local x, y, w = Centre(hub)
-		assert(math.abs(x - x0) < 1e-6 and math.abs(y - y0) < 1e-6 and math.abs(w - w0) < 1e-6, what .. ": the crest is back where it was")
+		-- A crest split at its kept joined scale (KSTY-171 part 2) re-snaps its ring to the pixel grid, so its width comes back within a pixel.
+		assert(math.abs(x - x0) < 1e-6 and math.abs(y - y0) < 1e-6 and math.abs(w - w0) <= px, what .. ": the crest is back where it was")
 	end
 	local function Split(what, one, two)
 		assert(not slab:IsShown(), what .. ": the joined slab plate hides")
