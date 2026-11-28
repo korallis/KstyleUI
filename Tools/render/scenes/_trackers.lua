@@ -292,8 +292,8 @@ function Trackers.Install(env, class)
 	end
 	-- The paladin's hammer follows the talent tree (SlabRail.Tree), so each named spec names its tree too.
 	if class == "PALADIN" and spec and spec ~= "" then
-		local tree = ({ holy = 1, prot = 2 })[spec] or 3
-		env.C_SpecializationInfo = { GetSpecialization = function() return tree end }
+		local named = ({ holy = 1, prot = 2 })[spec] or 3
+		env.C_SpecializationInfo = { GetSpecialization = function() return named end }
 	end
 	env.C_SpellBook = env.C_SpellBook or {}
 	local before = env.C_SpellBook.IsSpellKnown

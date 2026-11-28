@@ -1297,7 +1297,7 @@ end
 -- Templar's Bulwark on Protection, or Vengeance's five stacks on Retribution, and falls back to Lay on Hands before the tree's
 -- spell is learned; the rail stands the rest.
 local HOLY = { 20154, 20271, 10310, 20216, 10333 }
-local PROT = { 20154, 20271, 10310, 1311015, 20925, 20177, 1020 }
+local BULWARK = { 20154, 20271, 10310, 1311015, 20925, 20177, 1020 }
 local RET = { 20154, 20271, 10310, 20049, 1020 }
 
 local function Paladin(known, tree, race, opts)
@@ -1319,7 +1319,7 @@ end
 
 for _, case in ipairs({
 	{ known = HOLY, tree = 1, race = "Human", spell = 20216, school = "Holy", gone = "favor", seats = { "hands" } },
-	{ known = PROT, tree = 2, race = "Dwarf", spell = 1311015, school = "Prot", gone = "bulwark", seats = { "shield", "hands" } },
+	{ known = BULWARK, tree = 2, race = "Dwarf", spell = 1311015, school = "Prot", gone = "bulwark", seats = { "shield", "hands" } },
 	{ known = RET, tree = 3, race = "Human", spell = 20049, school = "Ret", window = true, seats = { "shield", "hands" } },
 	{ known = { 20154, 20271, 10310, 1020 }, tree = 3, race = "Dwarf", spell = 10310, school = "Ret", gone = "hands", seats = { "shield" } },
 	{ known = { 20154, 20271, 10310, 1020 }, tree = 1, race = "Human", spell = 10310, school = "Holy", gone = "hands", seats = { "shield" } },
@@ -1359,7 +1359,7 @@ end
 -- Templar's Bulwark spent empties the sunburst, which refills over its own five minutes; the global cooldown alone leaves it
 -- full, and its return flares the hammer once.
 do
-	local env, K, ns = Paladin(PROT, 2)
+	local env, K, ns = Paladin(BULWARK, 2)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
@@ -1425,7 +1425,7 @@ end
 
 -- Protection lights Shieldsworn inside the hammer and Reckoning's stored attacks as a quarter of the rim each.
 do
-	local env, K, ns = Paladin(PROT, 2)
+	local env, K, ns = Paladin(BULWARK, 2)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
@@ -1466,7 +1466,7 @@ do
 		end
 		return best
 	end
-	for _, case in ipairs({ { PROT, 2, "crestRing", "Holy Shield's ward" }, { { 20154, 20271, 20216, 20473, 1328548 }, 1, "crestHipRight", "the oath" } }) do
+	for _, case in ipairs({ { BULWARK, 2, "crestRing", "Holy Shield's ward" }, { { 20154, 20271, 20216, 20473, 1328548 }, 1, "crestHipRight", "the oath" } }) do
 		local env, K, ns = Paladin(case[1], case[2])
 		env.SetTarget(true)
 		env.RunTimers()
@@ -1499,7 +1499,7 @@ end
 
 -- With the rail off the cooldown row stands what the hammer does not hold, and Frames gives Templar's Bulwark back.
 do
-	local env, K, ns = Paladin(PROT, 2, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
+	local env, K, ns = Paladin(BULWARK, 2, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
 	local rim = Rim(ns)
 	assert(Seated(ns, "crestOrb") and rim[642] and not rim[1311015], "rail off: Divine Shield stands on the cooldown row and the hammer keeps Templar's Bulwark")
 	K.Options.Write("HudStyle", "style", "frames")
@@ -1532,7 +1532,7 @@ end
 -- Switching the hammer off while the game holds the crest keeps Templar's Bulwark with it until the restriction lifts; then the
 -- rail takes it in one step.
 do
-	local env, K, ns = Paladin(PROT, 2)
+	local env, K, ns = Paladin(BULWARK, 2)
 	local orb = Seated(ns, "crestOrb")
 	env._aurasSecret = true
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
@@ -1544,7 +1544,7 @@ do
 	env.RunTimers()
 	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",bulwark,", 1, true), "the restriction lifted, Templar's Bulwark stands on the rail (" .. Seats(ns) .. ")")
 	Clean(env, K)
-	env, K, ns = Paladin(PROT, 2, nil, { frames = true })
+	env, K, ns = Paladin(BULWARK, 2, nil, { frames = true })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no hammer")
 	Clean(env, K)
 end
