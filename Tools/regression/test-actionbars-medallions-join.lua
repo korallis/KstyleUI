@@ -142,21 +142,36 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	assert(Slab.Pair() and next(cfg.slabPrevious) == nil, what .. " squeezed, joined")
 	Same(before, Buttons(ns), px, what .. " squeezed, reset")
 
-	-- Under a specialization's named layout, Join puts the places back in that layout and leaves the profile's own places alone.
-	local own, named, spots = {}, {}, {}
+	-- Under a specialization's named layout from the library, Join puts the places back in that layout and leaves the profile's own places alone.
+	local P, own, joinedAt, home = K.Profiles, {}, {}, K.Store.ProfileName()
+	for _, key in ipairs({ "bar1", "bar2" }) do
+		own[key] = AB.CoreEnv.DeepCopy(K.Store.Layout()["medallions:actionbars." .. key])
+		joinedAt[key] = K.Layout.Get("actionbars." .. key)
+	end
 	local function Untouched(when)
 		for _, key in ipairs({ "bar1", "bar2" }) do
 			local now, was = K.Store.Layout()["medallions:actionbars." .. key] or {}, own[key] or {}
 			assert(now.anchor == was.anchor and now.x == was.x and now.y == was.y, what .. " " .. when .. ": the profile's own place of " .. key .. " is untouched")
 		end
 	end
-	for _, key in ipairs({ "bar1", "bar2" }) do
-		local styled, at = "medallions:actionbars." .. key, K.Layout.Get("actionbars." .. key)
-		own[key] = AB.CoreEnv.DeepCopy(K.Store.Layout()[styled])
-		named[styled] = { anchor = at.anchor, x = at.x + 60, y = at.y }
-		spots[key] = { x = at.x + 60, y = at.y }
+	local function Shifted(name, dx)
+		assert(P.SaveLayout(name))
+		local positions, spots = P.Layouts()[name], {}
+		for _, key in ipairs({ "bar1", "bar2" }) do
+			local at = joinedAt[key]
+			positions["medallions:actionbars." .. key] = { anchor = at.anchor, x = at.x + dx, y = at.y }
+			spots[key] = { x = at.x + dx, y = at.y }
+		end
+		return positions, spots
 	end
-	K.Layout.ApplyNamed(named)
+	local function At(spots, when)
+		for _, key in ipairs({ "bar1", "bar2" }) do
+			local now = K.Layout.Saved("medallions:actionbars." .. key)
+			assert(now and now.x == spots[key].x and now.y == spots[key].y, what .. " " .. when .. ": " .. key .. " is at the layout's own place")
+		end
+	end
+	local raid, spots = Shifted("Raid", 60)
+	K.Layout.ApplyNamed(raid)
 	env.RunTimers()
 	assert(Slab.Pair(), what .. " named layout: joined")
 	local moved = Buttons(ns)
@@ -170,27 +185,51 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	env.RunTimers()
 	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " named layout, joined: the slab returns")
 	Same(moved, Buttons(ns), px, what .. " named layout, joined")
-	for _, key in ipairs({ "bar1", "bar2" }) do
-		local back = K.Layout.Saved("medallions:actionbars." .. key)
-		assert(back and back.x == spots[key].x and back.y == spots[key].y, what .. " named layout, joined: " .. key .. " is back at its named place")
-	end
+	At(spots, "named layout, joined")
 	Untouched("named layout, joined")
-	K.Layout.ApplyNamed(nil, named)
-	env.RunTimers()
-	Same(before, Buttons(ns), px, what .. " named layout cleared")
 
-	-- Detached under the named layout and joined after it is cleared: the named places stay out of the profile.
-	K.Layout.ApplyNamed(named)
-	env.RunTimers()
+	-- Detached under it, then the layout deleted and saved again under the same name: Join leaves the new layout's places alone.
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
-	K.Layout.ApplyNamed(nil, named)
+	assert(P.DeleteLayout("Raid"))
+	env.RunTimers()
+	local again, fresh = Shifted("Raid", 120)
+	K.Layout.ApplyNamed(again)
 	env.RunTimers()
 	K.Options.Write("ActionBars", "slab", true)
 	env.RunTimers()
-	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " joined after the named layout cleared: the slab returns")
+	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " same-name replacement, joined: the slab returns")
+	At(fresh, "same-name replacement, joined")
+	Untouched("same-name replacement, joined")
+
+	-- A profile detached under it and imported where the library's layout of that name differs: Join leaves that layout alone.
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	local shared = assert(K.Store.Export())
+	local _, other = Shifted("Raid 0", 180)
+	for key, position in pairs(P.Layouts()["Raid 0"]) do again[key] = position end
+	assert(P.DeleteLayout("Raid 0"))
+	assert(K.Store.Import(shared, "Moved"))
+	env.RunTimers()
+	assert(P.Layouts()["Raid 2"], what .. ": the incoming layout takes a new name")
+	K.Layout.ApplyNamed(again)
+	env.RunTimers()
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " import under a same-name layout, joined: the slab returns")
+	At(other, "import under a same-name layout, joined")
+	K.Layout.ApplyNamed(nil, again)
+	assert(K.Store.SetProfile(home))
+	env.RunTimers()
+
+	-- Back on the profile's own layout, the profile detached under the named layout joins at its own places.
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(Slab.frame:IsShown() and Slab.Pair() and next(cfg.slabPrevious) == nil, what .. " joined after the named layout cleared: the slab returns")
 	Same(before, Buttons(ns), px, what .. " joined after the named layout cleared")
 	Untouched("joined after the named layout cleared")
+	assert(P.DeleteLayout("Raid") and P.DeleteLayout("Raid 2") and K.Store.DeleteProfile("Moved"))
+	env.RunTimers()
 
 	-- In combat the switch waits, the slab included; nothing moves until combat ends.
 	local profile = K.Store.ProfileName()

@@ -334,13 +334,12 @@ local function Swap(settings, medallions)
 	return moved
 end
 
-local function LayoutName()
+local origins = setmetatable({}, { __mode = "k" })
+
+local function SameLayout(previous)
 	local named = K.Layout.Named()
-	if not named then return "" end
-	for name, positions in pairs(K.Profiles.Layouts()) do
-		if positions == named then return "named:" .. name end
-	end
-	return "named"
+	if previous.layout == "profile" then return named == nil end
+	return previous.layout == "named" and named ~= nil and origins[previous] == named
 end
 
 local function ClearPlaces()
@@ -369,18 +368,21 @@ function ns.ApplyJoin(legacy)
 		if moved then K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", applied) end
 		return false
 	end
-	local previous, places, layout = settings.slabPrevious, {}, LayoutName()
+	local previous, places = settings.slabPrevious, {}
+	local restore = joined and SameLayout(previous)
 	local grid = layouts.Grid("actionbars.bar1")
 	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
 	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
-	if not joined then previous.layout = layout end
+	if not joined then
+		previous.layout, origins[previous] = K.Layout.Named() and "named" or "profile", K.Layout.Named()
+	end
 	for _, key in ipairs(PAIR) do
 		local cfg, styled = settings[key], "medallions:actionbars." .. key
 		local kept = previous[key]
 		if joined and kept then
 			Put(cfg, kept.settings)
-			if previous.layout == layout then
+			if restore then
 				local entry = K.Layout.Saved(styled) or {}
 				for _, field in ipairs(PLACE_FIELDS) do entry[field] = kept.place[field] end
 				K.Layout.Save(styled, entry)
