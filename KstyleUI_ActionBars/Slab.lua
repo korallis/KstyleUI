@@ -957,10 +957,21 @@ function Slab.CrestCanHide()
 	return K.Layout.Rules.Driver(K.Layout.Get(CREST_KEY).shown) ~= nil
 end
 
+local function SplitScale(hub)
+	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING / 2 + MARGIN) - 2 * MARGIN) / RING))
+end
+
 function Slab.CrestMoved()
 	if state.built then
 		Ruled()
-		if not InCombatLockdown() then Parent() end
+		if not InCombatLockdown() then
+			Parent()
+			if state.split then
+				SplitScale(Slab.hub)
+				SizeCrest(Slab.hub)
+				SizeBadge(Slab.hub)
+			end
+		end
 	end
 	ns.Totems.Update()
 	if state.split then
@@ -1084,7 +1095,7 @@ local function Split(cfg)
 		return
 	end
 	Seat(true)
-	hub:SetScale(min(1, (2 * Widgets.Snap(crest, RING / 2 + MARGIN) - 2 * MARGIN) / RING))
+	SplitScale(hub)
 	hub:ClearAllPoints()
 	hub:SetPoint("CENTER", crest, "CENTER", 0, 0)
 	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())

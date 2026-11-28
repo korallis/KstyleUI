@@ -349,8 +349,8 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 			local class, tree = each.class, each.tree
 			SAMPLES = {}
 			local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
-			local apart = ns.Slab.hub:GetParent() == ns.Slab.crest and not (ns.Slab.frame and ns.Slab.frame:IsShown())
-			assert(apart == (split ~= nil), at .. " " .. class .. ": the crest stands " .. (split and "on its own element with bars 1 and 2 split" or "in the joined slab's gap"))
+			assert((ns.Slab.hub:GetParent() == ns.Slab.crest) == (split ~= nil), at .. " " .. class .. ": the crest stands " .. (split and "on its own element" or "in the joined slab's gap"))
+			assert((ns.Slab.frame and ns.Slab.frame:IsShown() or false) == (split == nil), at .. " " .. class .. ": the joined slab plate " .. (split and "hides" or "shows"))
 			local known, widest = measured.C_SpellBook.IsSpellKnown, {}
 			for _, id in ipairs(WIDEST[class]) do widest[id] = true end
 			measured.C_SpellBook.IsSpellKnown = function(id, ...) return widest[id] or known(id, ...) end
