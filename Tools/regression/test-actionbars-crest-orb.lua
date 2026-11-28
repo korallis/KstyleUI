@@ -1,4 +1,4 @@
--- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, the poison rises across the whole baked liquid, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay, and the vial's cooldown, Vanish's sigil among them, has one owner. Its second piece gives the warrior a shield with crossed longswords over battle fire in the tree's colour: the fire fills as Sweeping Strikes, Death Wish or Last Stand returns (else Recklessness, else Heroic Strike), Gore Drinker and Reckless Swings (a quarter of the rim per stack, only while Flurry or Sweeping Strikes holds the hip groove) light inside it on Fury, and the Shield Block ward stays over it.
+-- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The third piece gives the paladin a warhammer in a sunburst: Holy's fills as Divine Favor returns and lights Divine Favor and Infusion of Light inside, Protection's fills as Templar's Bulwark returns and lights Shieldsworn and Reckoning's stored attacks, Retribution's fills with Vengeance's five stacks, and Holy Shield's ward and the oath stay over it. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, the poison rises across the whole baked liquid, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay, and the vial's cooldown, Vanish's sigil among them, has one owner. Its second piece gives the warrior a shield with crossed longswords over battle fire in the tree's colour: the fire fills as Sweeping Strikes, Death Wish or Last Stand returns (else Recklessness, else Heroic Strike), Gore Drinker and Reckless Swings (a quarter of the rim per stack, only while Flurry or Sweeping Strikes holds the hip groove) light inside it on Fury, and the Shield Block ward stays over it.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Piece, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Piece, R.Updating, R.Clean
 local Scene = dofile("Tools/render/scene.lua")
@@ -1285,6 +1285,224 @@ do
 	env.RunTimers()
 	orb = Seated(ns, "crestOrb")
 	assert(orb and Lit(orb) == "00", "after the restriction the dropped Gore Drinker shows dark (" .. tostring(orb and Lit(orb)) .. ")")
+	Clean(env, K)
+end
+
+
+-- The paladin's hammer (the orb plan's third piece): each tree's sunburst holds its own great cooldown, Divine Favor on Holy and
+-- Templar's Bulwark on Protection, or Vengeance's five stacks on Retribution, and falls back to Lay on Hands before the tree's
+-- spell is learned; the rail stands the rest.
+local HOLY = { 20154, 20271, 10310, 20216, 10333 }
+local PROT = { 20154, 20271, 10310, 1311015, 20925, 20177, 1020 }
+local RET = { 20154, 20271, 10310, 20049, 1020 }
+
+local function Paladin(known, tree, race, opts)
+	opts = opts or {}
+	opts.known, opts.tree = known, tree
+	local before = opts.before
+	opts.before = function(e, K, ns)
+		e.UnitRace = function() return race or "Human", race or "Human", 1 end
+		e.UnitSex = function() return 2 end
+		if before then before(e, K, ns) end
+	end
+	return New("PALADIN", opts)
+end
+
+-- Hammer(orb) -> the hammer drawn over the sunburst, or nil if the piece's overlay is some other sheet.
+local function Hammer(orb)
+	return orb.over and File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Hammer[\\/]") and orb.over or nil
+end
+
+for _, case in ipairs({
+	{ known = HOLY, tree = 1, race = "Human", spell = 20216, school = "Holy", gone = "favor", seats = { "hands" } },
+	{ known = PROT, tree = 2, race = "Dwarf", spell = 1311015, school = "Prot", gone = "bulwark", seats = { "shield", "hands" } },
+	{ known = RET, tree = 3, race = "Human", spell = 20049, school = "Ret", window = true, seats = { "shield", "hands" } },
+	{ known = { 20154, 20271, 10310, 1020 }, tree = 3, race = "Dwarf", spell = 10310, school = "Ret", gone = "hands", seats = { "shield" } },
+	{ known = { 20154, 20271, 10310, 1020 }, tree = 1, race = "Human", spell = 10310, school = "Holy", gone = "hands", seats = { "shield" } },
+	{ known = { 20154 }, tree = 2, race = "Human", spell = 20154, school = "Prot", seats = {} },
+}) do
+	local env, K, ns = Paladin(case.known, case.tree, case.race)
+	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a paladin's crest shows the hammer")
+	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the hammer holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
+	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
+		case.school .. ": the sunburst, the sun stone and the fill line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
+	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Hammer[\\/]"), case.school .. ": the sunburst is the hammer's sheet, not the orb's")
+	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not orb.glow and Hammer(orb), case.school .. ": the hammer is drawn over the sunburst in place of the glass, with no ready glow")
+	assert((orb.window == true) == (case.window == true), case.school .. ": the hammer follows stacks only on Retribution with Vengeance")
+	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the hammer holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	local seats = Seats(ns)
+	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the hammer's cooldown to the hammer (" .. seats .. ")")
+	for _, key in ipairs(case.seats) do
+		assert(seats:find("," .. key .. ",", 1, true), case.school .. ": the rail stands " .. key .. " (" .. seats .. ")")
+	end
+	assert(Updating(orb) == 0, "nothing in the hammer runs OnUpdate")
+	Clean(env, K)
+end
+
+-- Templar's Bulwark spent empties the sunburst, which refills over its own five minutes; the global cooldown alone leaves it
+-- full, and its return flares the hammer once.
+do
+	local env, K, ns = Paladin(PROT, 2)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Templar's Bulwark ready: the sunburst is full and the sun stone lit")
+	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the sunburst full")
+	orb.flare.play:Stop()
+	Cooling(env, 1311015, 300)
+	assert(orb.spent:IsShown() and not orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "spent: the sun stone goes dark and the fill line rides the sunburst")
+	assert(Timed(orb) == env._now + 300 and Due(env, orb) == env._now + 300, "the sunburst refills over Templar's Bulwark's own five minutes")
+	Elapse(env, orb, 299)
+	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before it returns the hammer is still spent")
+	Elapse(env, orb, 2)
+	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the hammer flares")
+	Clean(env, K)
+end
+
+-- Divine Favor starts its cooldown only once its buff is used: while the buff waits the sunburst stays full and the favour
+-- lights inside the hammer; used, the sunburst empties over its two minutes.
+do
+	local env, K, ns = Paladin(HOLY, 1)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(Lit(orb) == "00", "Holy: the hammer holds Divine Favor and Infusion of Light, none lit (" .. Lit(orb) .. ")")
+	Up(env, 20216)
+	assert(Lit(orb) == "10" and orb.ready:IsShown() and not orb.spent:IsShown(), "Divine Favor waiting: its crown lights and the sunburst stays full")
+	assert(not orb.flare.play:IsPlaying(), "Divine Favor waiting: the hammer flares only when the cooldown returns, not when the favour lights")
+	Up(env, nil)
+	Cooling(env, 20216, 120)
+	assert(Lit(orb) == "00" and orb.spent:IsShown() and Timed(orb) == env._now + 120, "Divine Favor used: the crown goes and the sunburst refills over two minutes")
+	Clean(env, K)
+end
+
+-- Retribution's sunburst is Vengeance: it fills a fifth per stack, keeps its sun stone lit while any stack is up, and builds
+-- no cooldown timer.
+do
+	local env, K, ns = Paladin(RET, 3)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(not orb.timer and #orb.procs == 0, "Retribution: no cooldown timer and no proc art is built")
+	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and Hammer(orb):IsVisible(), "no Vengeance: the hammer stands over an empty sunburst")
+	for _, count in ipairs({ 1, 3, 5, 2 }) do
+		Up(env, 20050, count)
+		local low, high = orb.bar:GetMinMaxValues()
+		assert(low == 0 and high == 5 and orb.bar._count == count, count .. " Vengeance stacks fill " .. count .. " fifths of the sunburst (" .. tostring(orb.bar._count) .. " of " .. high .. ")")
+		assert(orb.fill:IsVisible() and orb.core:IsVisible(), count .. " Vengeance stacks light the sunburst and the sun stone")
+	end
+	Up(env, nil)
+	assert(not orb.fill:IsVisible(), "Vengeance gone: the sunburst is empty")
+	assert(Updating(orb) == 0, "nothing in the hammer runs OnUpdate")
+	Clean(env, K)
+end
+
+-- Protection lights Shieldsworn inside the hammer and Reckoning's stored attacks as a quarter of the rim each.
+do
+	local env, K, ns = Paladin(PROT, 2)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Shieldsworn" and File(orb.procs[2].fires[1]) == "Reckoning", "Protection: the hammer holds Shieldsworn and Reckoning")
+	assert(Lit(orb) == "00", "no buff: nothing lit")
+	Up(env, 1328544)
+	assert(Lit(orb) == "10", "Shieldsworn up: its ward lights alone (" .. Lit(orb) .. ")")
+	assert(#orb.procs[2].fires == 4, "Reckoning has four stacks")
+	for _, count in ipairs({ 1, 2, 4, 3 }) do
+		Up(env, 1326084, count)
+		assert(Heat(orb, orb.procs[2]) == count, count .. " Reckoning stacks light " .. count .. " quarters of the rim, not " .. Heat(orb, orb.procs[2]))
+	end
+	Up(env, 426065)
+	assert(Lit(orb) == "00", "Infusion of Light lights nothing in the Protection hammer")
+	Up(env, nil)
+	Clean(env, K)
+	env, K, ns = Paladin(HOLY, 1)
+	env.SetTarget(true)
+	env.RunTimers()
+	orb = Seated(ns, "crestOrb")
+	Up(env, 426065)
+	assert(Lit(orb) == "01", "Holy: Infusion of Light lights its motes alone (" .. Lit(orb) .. ")")
+	Up(env, 1328544)
+	assert(Lit(orb) == "00", "Shieldsworn lights nothing in the Holy hammer")
+	Clean(env, K)
+end
+
+-- Holy Shield's ward and the Holy oath's arcs stay drawn over the hammer.
+do
+	for _, case in ipairs({ { PROT, 2, "crestRing", "Holy Shield's ward" }, { { 20154, 20271, 20216, 20473, 1328548 }, 1, "crestHipRight", "the oath" } }) do
+		local env, K, ns = Paladin(case[1], case[2])
+		env.SetTarget(true)
+		env.RunTimers()
+		local over = Hammer(Seated(ns, "crestOrb")):GetParent():GetFrameLevel()
+		local piece = assert(Seated(ns, case[3]), case[4] .. " shows beside the hammer")
+		assert(piece:GetFrameLevel() > over, case[4] .. " is drawn over the hammer (" .. piece:GetFrameLevel() .. " over " .. over .. ")")
+		Clean(env, K)
+	end
+end
+
+-- While the hammer holds Divine Favor the cooldown row and the Holy groove leave it out; switched off, the row takes it back.
+do
+	local env, K, ns = Paladin(HOLY, 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
+	local groove = assert(Seated(ns, "crestHipLeft"), "Holy: the left groove shows")
+	assert(Seated(ns, "crestOrb") and not Rim(ns)[20216] and groove.spec.spell ~= 20216, "rail off: the hammer keeps Divine Favor, off the row and the groove (" .. tostring(groove.spec.spell) .. ")")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and (Rim(ns)[20216] or Seated(ns, "crestHipLeft").spec.spell == 20216), "hammer off too: Divine Favor goes back to the crest")
+	Clean(env, K)
+end
+
+-- With the rail off the cooldown row stands what the hammer does not hold, and Frames gives Templar's Bulwark back.
+do
+	local env, K, ns = Paladin(PROT, 2, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
+	local rim = Rim(ns)
+	assert(Seated(ns, "crestOrb") and rim[642] and not rim[1311015], "rail off: Divine Shield stands on the cooldown row and the hammer keeps Templar's Bulwark")
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(not Seated(ns, "crestOrb") and rim[1311015] and rim[642], "changed to Frames: the hammer leaves and the row takes Templar's Bulwark back")
+	Clean(env, K)
+end
+
+-- Aura data going secret with Vengeance up raises no error and keeps the hammer; the engine keeps drawing the stacks.
+do
+	local env, K, ns = Paladin(RET, 3)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	Up(env, 20050, 3)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(Slots.Engine(env, function(o) return o.fill:IsVisible() end, orb) == true, "as auras go secret the stacks stay drawn")
+	Up(env, nil)
+	assert(Seated(ns, "crestOrb") == orb, "while auras are secret the hammer stays")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	orb = Seated(ns, "crestOrb")
+	assert(orb and not orb.fill:IsVisible(), "after the restriction the faded Vengeance shows empty")
+	Clean(env, K)
+end
+
+-- Switching the hammer off while the game holds the crest keeps Templar's Bulwark with it until the restriction lifts; then the
+-- rail takes it in one step.
+do
+	local env, K, ns = Paladin(PROT, 2)
+	local orb = Seated(ns, "crestOrb")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",bulwark,", 1, true), "switched off while restricted, the hammer keeps Templar's Bulwark")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",bulwark,", 1, true), "the restriction lifted, Templar's Bulwark stands on the rail (" .. Seats(ns) .. ")")
+	Clean(env, K)
+	env, K, ns = Paladin(PROT, 2, nil, { frames = true })
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no hammer")
 	Clean(env, K)
 end
 

@@ -3,12 +3,13 @@
 One centrepiece per class, one vessel per race round it. The mage's is a glass orb (an arcane crystal star in its orbit
 rings, wrapped in swirling mage light); the hunter's (--klass hunter) is a winged spirit bow, drawn and nocked, with the
 tree's wind rising behind it; the warrior's (--klass warrior) is two longswords crossed over a round shield's iron rim,
-with the tree's battle fire rising in the shield's face. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
+with the tree's battle fire rising in the shield's face; the paladin's (--klass paladin) is a gilt warhammer standing in the
+tree's sunburst. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
 as the cooldown recovers. A proc floods it with its school's own effect.
 
-    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior]
-        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot]
-        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless] [--frames a:b|n,n] [--size 720] [--samples 24]
+    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin]
+        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret]
+        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning] [--frames a:b|n,n] [--size 720] [--samples 24]
 """
 import argparse
 import math
@@ -26,7 +27,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -35,8 +36,8 @@ ap.add_argument("--samples", type=int, default=24)
 ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame's width in opening radii")
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
-ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's or a warrior's tree: light it in that tree's colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless"])))
+ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's or a paladin's tree: light it in that tree's colour")
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -60,8 +61,9 @@ def srgb(hexv):
     return tuple(lin(int(hexv[i:i + 2], 16) / 255.0) for i in (0, 2, 4)) + (1.0,)
 
 
-# the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk or the warrior's gilt (Core/Tokens.lua)
-MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d"}[args.klass]
+# the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk, the rogue's gold, the
+# warrior's gilt or the paladin's jewelHoly (Core/Tokens.lua)
+MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -107,13 +109,20 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
            # the warrior's three trees' battle fire, the plan's colours: Arms in amber, Fury in blood red, Protection in steel blue
            "arms": ("ffa62e", ["000000", "1c0c00", "6e3604", "ffa62e", "ffe0a0", "ffffff"], "ffe6b0"),
            "fury": ("e8242a", ["000000", "1e0204", "760a10", "e8242a", "ffb0a0", "fff4f0"], "ffc0b0"),
-           "prot": ("6ea6ea", ["000000", "02081a", "123c78", "6ea6ea", "d0e6ff", "ffffff"], "e0eeff")}
+           "prot": ("6ea6ea", ["000000", "02081a", "123c78", "6ea6ea", "d0e6ff", "ffffff"], "e0eeff"),
+           # the paladin's sunburst: Holy in gold, Retribution in fire; its Protection follows below
+           "holy": ("ffd24a", ["000000", "1a1002", "6b4a08", "ffd24a", "fff0b8", "ffffff"], "fff4d0"),
+           "ret": (FIRE, ["000000", "260600", "8a2604", FIRE, "ffd890", "fffbf0"], "ffd060")}
+# both Protection trees are named prot; the paladin's sunburst takes a softer steel blue than the warrior's fire
+if KLASS == "paladin":
+    SCHOOLS["prot"] = ("7fa8d8", ["000000", "060e1a", "1c3a66", "7fa8d8", "d6e6f8", "ffffff"], "eef4ff")
 LIGHT = MAGE
 if args.school:
     LIGHT, R["ramp"], R["accent"] = SCHOOLS[args.school]
 if args.re:
     R["re"] = args.re
-SCHOOL["rapid"] = SCHOOL["gore"] = SCHOOL["reckless"] = LIGHT
+for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning"):
+    SCHOOL[_k] = LIGHT
 RE = R["re"]
 
 
@@ -128,7 +137,7 @@ def lerp(a, b, x):
 
 # ----------------------------------------------------------------------------------------------- the story
 BASE = dict(level=1.0, power=0.34, speed=0.05, star=0.35, sharp=5.0, accent=0.2, glyph=0.0, spin=0.015, men=0.0, light=0.6,
-            clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0)
+            clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0, favor=0.0, infusion=0.0, shieldsworn=0.0, reckoning=0.0)
 IDLE = dict(BASE)
 CHARGE = dict(BASE, level=0.04, power=0.58, speed=0.10, star=0.22, sharp=5.0, accent=0.35, glyph=0.15, spin=0.22, men=1.0, light=0.7)
 READY = dict(BASE, power=0.64, speed=0.13, star=1.3, sharp=5.5, accent=0.45, glyph=0.6, spin=0.05, light=1.0, rays=0.22, arcs=0.05)
@@ -137,6 +146,10 @@ PROCS = {
     "rapid": dict(PROC_BASE, bolts=1.0),  # the hunter's Rapid Killing: spectral arrows streaking round inside the wind
     "gore": dict(PROC_BASE, bolts=1.0),  # the warrior's Gore Drinker: drops of blood drawn round inside the shield
     "reckless": dict(PROC_BASE, fire=1.0),  # the warrior's Reckless Swings: blade arcs sweeping the vessel's rim
+    "favor": dict(PROC_BASE, favor=1.0),  # the paladin's procs, each its own layer over the hammer
+    "infusion": dict(PROC_BASE, infusion=1.0),
+    "shieldsworn": dict(PROC_BASE, shieldsworn=1.0),
+    "reckoning": dict(PROC_BASE, reckoning=1.0),
     "clearcasting": dict(PROC_BASE, clear=1.0),
     "missile": dict(PROC_BASE, bolts=1.0, clear=0.25),
     "heat1": dict(PROC_BASE, power=0.6, fire=0.95, fh=0.36, arcs=0.15, rays=0.25, speed=0.18, star=1.3),
@@ -1925,6 +1938,219 @@ def rogue_apply(s):
 
 if KLASS == "rogue":
     rogue_build()
+# ----------------------------------------------------------------------------------------------- the paladin's hammer
+PAL = {}
+
+
+def proc_plane(name, size, build):
+    """An additive plane over the hammer for one proc; build(g, x, y, r, th, t) returns its light."""
+    mat, g = material(name)
+    P_ = g.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = g.sep(P_)
+    r = g.m("DIVIDE", g.v("LENGTH", P_), RE)
+    th = g.m("ARCTAN2", y, x)
+    amt = g.value("amt", 0.0)
+    t = g.value("time", 0.0)
+    g.additive(g.scalec(build(g, x, y, r, th, t), amt))
+    ob = plane(name, size, mat, 0.6)
+    no_shadow(ob)
+    return ob, g
+
+
+def paladin_build():
+    """The paladin's centrepiece in place of the glass orb: a warhammer standing in a sunburst; PAL keeps its materials and
+    its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    # the sunburst behind the hammer: rays turning slowly round the opening, a flicker climbing through them, a bright heart
+    smat, w = material("Sunburst")
+    Ps = w.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = w.sep(Ps)
+    lv = w.value("level", 1.0)
+    pw = w.value("power", 0.6)
+    ph = w.value("phase", 0.0)
+    men = w.value("men", 0.0)
+    tm = w.value("time", 0.0)
+    r = w.m("DIVIDE", w.v("LENGTH", Ps), RE)
+    th = w.m("ARCTAN2", y, x)
+    wide = w.m("POWER", w.m("ADD", 0.5, w.m("MULTIPLY", w.m("COSINE", w.m("ADD", w.m("MULTIPLY", th, 12.0), w.m("MULTIPLY", ph, 2.4))), 0.5)), 6.0)
+    thin = w.m("POWER", w.m("ADD", 0.5, w.m("MULTIPLY", w.m("COSINE", w.m("SUBTRACT", w.m("MULTIPLY", th, 36.0), w.m("MULTIPLY", ph, 4.0))), 0.5)), 14.0)
+    fl = w.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    w.L.new(w.xyz(w.m("MULTIPLY", x, 2.6), w.m("SUBTRACT", w.m("MULTIPLY", y, 2.0), w.m("MULTIPLY", tm, 1.4)), w.m("MULTIPLY", r, 1.2)), fl.inputs["Vector"])
+    w.feed(fl.inputs["W"], w.m("MULTIPLY", tm, 0.5))
+    fl.inputs["Scale"].default_value = 2.2
+    fl.inputs["Detail"].default_value = 4.0
+    fl.inputs["Distortion"].default_value = 0.6
+    flick = w.smooth(fl.outputs["Fac"], 0.35, 0.8)
+    heart = w.m("EXPONENT", w.m("MULTIPLY", w.m("MULTIPLY", r, r), -5.0))
+    fade_out = w.m("SUBTRACT", 1.15, w.m("MULTIPLY", r, 0.6))
+    raysum = w.m("ADD", w.m("MULTIPLY", wide, 0.9), w.m("MULTIPLY", thin, 0.55))
+    dens = w.m("ADD", w.m("MULTIPLY", w.m("MULTIPLY", raysum, w.m("ADD", 0.45, w.m("MULTIPLY", flick, 0.9))), fade_out), w.m("ADD", w.m("MULTIPLY", heart, 0.85), w.m("MULTIPLY", flick, 0.18)))
+    edge = w.m("MULTIPLY", w.m("EXPONENT", w.m("MULTIPLY", w.m("POWER", w.m("DIVIDE", w.m("SUBTRACT", r, 0.95), 0.05), 2.0), -1.0)), 0.6)
+    dens = w.m("ADD", dens, edge)
+    wav = w.node("ShaderNodeTexNoise")
+    w.L.new(w.xyz(w.m("MULTIPLY", x, 3.0), w.m("MULTIPLY", tm, 0.8), 0.0), wav.inputs["Vector"])
+    wav.inputs["Scale"].default_value = 1.5
+    yy = w.m("ADD", w.m("DIVIDE", y, RE), w.m("MULTIPLY", w.m("SUBTRACT", wav.outputs["Fac"], 0.5), 0.08))
+    ly = w.m("SUBTRACT", w.m("MULTIPLY", lv, 2.08), 1.04)
+    fill = w.m("SUBTRACT", 1.0, w.smooth(w.m("SUBTRACT", yy, ly), -0.03, 0.03))
+    tot = w.m("MULTIPLY", w.m("MULTIPLY", dens, w.m("MULTIPLY", pw, 0.8)), w.m("ADD", w.m("MULTIPLY", fill, 0.94), 0.06))
+    band = w.m("EXPONENT", w.m("MULTIPLY", w.m("POWER", w.m("DIVIDE", w.m("SUBTRACT", yy, ly), 0.035), 2.0), -1.0))
+    tot = w.m("ADD", tot, w.m("MULTIPLY", band, w.m("MULTIPLY", men, w.m("ADD", 0.4, w.m("MULTIPLY", raysum, 1.0)))))
+    inside = w.m("SUBTRACT", 1.0, w.smooth(r, 0.97, 1.0))
+    col = w.ramp(w.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    w.additive(w.scalec(col, inside))
+    PAL["sun"] = w
+    sun = disc("Sunburst", RE, smat, z=-0.5)
+    no_shadow(sun)
+    PAL["light"] = {sun}
+    before = set(bpy.data.objects)
+
+    # the hammer: a silver double head with gilt faces, a sun boss on its collar, a spike above, a wrapped haft and a pommel
+    S = RE / 0.76
+    silver = metal("HammerSteel", "9aa2b0", 0.3, noise=0.08)
+    gilt = metal("HammerGilt", "e0b860", 0.22, noise=0.08)
+    haft_m = metal("Haft", "3a2618", 0.5, metallic=0.0, noise=0.12)
+    grip = metal("HammerGrip", "5e2a1c", 0.7, metallic=0.0, noise=0.1)
+
+    def block(bm, pts, depth, z, bevel):
+        prism(bm, [(px_ * S, py_ * S) for px_, py_ in pts], depth * S, None, z)
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel * S, segments=3, affect="EDGES", profile=0.5)
+
+    head = [(-0.12, 0.33), (-0.1, 0.26), (0.1, 0.26), (0.12, 0.33), (0.34, 0.345), (0.34, 0.545), (0.12, 0.56), (0.1, 0.61), (-0.1, 0.61),
+            (-0.12, 0.56), (-0.34, 0.545), (-0.34, 0.345)]
+    mesh_obj("HammerHead", lambda bm: block(bm, head, 0.2, 0.1, 0.014), silver)
+    for sg_ in (1, -1):
+        face = [(sg_ * 0.33, 0.32), (sg_ * 0.42, 0.295), (sg_ * 0.42, 0.595), (sg_ * 0.33, 0.57)]
+        mesh_obj(f"HammerFace{sg_}", lambda bm, f=face: block(bm, f, 0.24, 0.1, 0.012), gilt)
+        for yy_ in (0.375, 0.515):
+            ico(f"Rivet{sg_}{yy_}", 0.016 * S, gilt, loc=(sg_ * 0.29 * S, yy_ * S, 0.1 + 0.105 * S), sub=2)
+        # gilt inlay running the length of each head, a scroll at its end
+        for yy_ in (0.365, 0.525):
+            tube(f"Inlay{sg_}{yy_}", [(sg_ * 0.13 * S, yy_ * S, 0.1 + 0.102 * S), (sg_ * 0.24 * S, (yy_ + (0.45 - yy_) * 0.12) * S, 0.1 + 0.102 * S),
+                                      (sg_ * 0.3 * S, 0.45 * S, 0.1 + 0.102 * S)], gilt, bevel=0.007 * S, res=12)
+    mesh_obj("Collar", lambda bm: block(bm, [(-0.115, 0.26), (0.115, 0.26), (0.115, 0.61), (-0.115, 0.61)], 0.215, 0.1, 0.01), gilt)
+    cone("Spike", 0.05 * S, 0.0, 0.14 * S, gilt, segs=4, loc=(0, 0.6 * S, 0.1), direction=(0, 1, 0), smooth=False)
+    torus("BossRing", 0.07 * S, 0.012 * S, gilt, segs=64, rsegs=10, loc=(0, 0.435 * S, 0.1 + 0.11 * S))
+    for i in range(8):
+        a = math.pi / 2 + 2 * math.pi * i / 8
+        d = (math.cos(a), math.sin(a), 0)
+        cone(f"BossRay{i}", 0.012 * S, 0.0, 0.045 * S, gilt, segs=4, loc=(0.08 * S * d[0], 0.435 * S + 0.08 * S * d[1], 0.1 + 0.11 * S), direction=d, smooth=False)
+    tube("Haft", [(0, -0.62 * S, 0.1), (0, 0.27 * S, 0.1)], haft_m, bevel=0.034 * S, res=2)
+    tube("Grip", [(0, -0.56 * S, 0.1), (0, -0.2 * S, 0.1)], grip, bevel=0.04 * S, res=2)
+    for i in range(9):
+        torus(f"GripWrap{i}", 0.04 * S, 0.007 * S, grip, segs=32, rsegs=6, loc=(0, (-0.54 + 0.04 * i) * S, 0.1), rot=(math.radians(90 - 14), 0, 0))
+    for yy_ in (-0.58, -0.19, 0.1, 0.24):
+        torus(f"Band{yy_}", 0.04 * S, 0.011 * S, gilt, segs=40, rsegs=8, loc=(0, yy_ * S, 0.1), rot=(math.radians(90), 0, 0))
+    ico("Pommel", 0.055 * S, gilt, loc=(0, -0.65 * S, 0.1), sub=3)
+    cone("PommelTip", 0.025 * S, 0.0, 0.06 * S, gilt, segs=8, loc=(0, -0.69 * S, 0.1), direction=(0, -1, 0))
+    PAL["hammer"] = set(bpy.data.objects) - before
+
+    # the core: the boss's sun stone, lit in the tree's light while the cooldown is ready, and the glory round the head
+    cmat, cg = material("SunStone", blended=False)
+    lw_ = cg.node("ShaderNodeLayerWeight")
+    cb = cg.value("star", 0.3)
+    face_ = cg.m("POWER", lw_.outputs["Facing"], 0.8)
+    cc = cg.ramp(cg.m("MINIMUM", cg.m("MULTIPLY", cg.m("ADD", cg.m("MULTIPLY", cg.m("SUBTRACT", 1.0, face_), 0.6), 0.3), cb), 1.0),
+                 [(0.0, "1a1408"), (0.3, "6a5020"), (0.55, LIGHT), (0.85, tint(LIGHT, 0.7)), (1.0, "ffffff")])
+    cg.emissive(cc, cg.m("ADD", 1.0, cg.m("MULTIPLY", cg.m("MAXIMUM", cg.m("SUBTRACT", cb, 0.8), 0.0), 2.0)))
+    PAL["stone"] = cg
+    stone = ico("SunStone", 0.052 * S, cmat, loc=(0, 0.435 * S, 0.1 + 0.115 * S), sub=3)
+    stone.scale = (1.0, 1.0, 0.55)
+    gmat, gl = material("Glory")
+    Pg_ = gl.node("ShaderNodeTexCoord").outputs["Object"]
+    gx, gy, _ = gl.sep(Pg_)
+    ga = gl.value("amt", 0.0)
+    gt = gl.value("time", 0.0)
+    rel = gl.v("SUBTRACT", Pg_, (0, 0.435 * S, 0))
+    rg_ = gl.v("LENGTH", rel)
+    gth = gl.m("ARCTAN2", gl.sep(rel)[1], gl.sep(rel)[0])
+    spokes = gl.m("POWER", gl.m("ADD", 0.5, gl.m("MULTIPLY", gl.m("COSINE", gl.m("ADD", gl.m("MULTIPLY", gth, 8.0), gl.m("MULTIPLY", gt, 0.6))), 0.5)), 16.0)
+    glow = gl.m("ADD", gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", gl.m("MULTIPLY", rg_, rg_), -60.0 / (S * S))), 1.2),
+                gl.m("MULTIPLY", spokes, gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", rg_, -7.0 / S)), 0.8)))
+    gl.additive(gl.scalec(gl.rgb(tint(LIGHT, 0.35)), gl.m("MULTIPLY", glow, ga)))
+    PAL["glory"] = gl
+    glory = plane("Glory", 2.6 * RE, gmat, 0.45)
+    no_shadow(glory)
+    PAL["core"] = {stone, glory}
+
+    # Divine Favor: a crown of rays round the sunburst's rim, clear of the hammer, pulsing while the favour waits to be spent
+    def favor(g, x, y, r, th, t):
+        rays_ = g.m("POWER", g.m("ADD", 0.5, g.m("MULTIPLY", g.m("COSINE", g.m("ADD", g.m("MULTIPLY", th, 16.0), g.m("MULTIPLY", t, 1.2))), 0.5)), 10.0)
+        span = g.m("MULTIPLY", g.smooth(r, 0.66, 0.8), g.m("SUBTRACT", 1.0, g.smooth(r, 0.9, 0.99)))
+        pulse = g.m("ADD", 0.7, g.m("MULTIPLY", g.m("SINE", g.m("MULTIPLY", t, 2 * math.pi / args.seconds)), 0.3))
+        halo = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", r, 0.86), 0.05), 2.0), -1.0))
+        v = g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", rays_, span), g.m("MULTIPLY", halo, 0.7)), pulse)
+        return g.scalec(g.mixc(g.m("MINIMUM", v, 1.0), g.rgb("d89a20"), g.rgb("fff4c8")), v)
+
+    # Infusion of Light: motes of holy light rising through the sunburst, with no column over the hammer's haft
+    def infusion(g, x, y, r, th, t):
+        vo = g.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature="F1")
+        g.L.new(g.xyz(g.m("MULTIPLY", x, 1.0), g.m("SUBTRACT", y, g.m("MULTIPLY", t, 0.55)), 0.0), vo.inputs["Vector"])
+        g.feed(vo.inputs["W"], g.m("MULTIPLY", t, 0.6))
+        vo.inputs["Scale"].default_value = 5.0
+        spark = g.m("POWER", g.m("SUBTRACT", 1.0, g.smooth(vo.outputs["Distance"], 0.0, 0.32)), 3.0)
+        inside_ = g.m("SUBTRACT", 1.0, g.smooth(r, 0.85, 0.97))
+        v = g.m("MULTIPLY", g.m("MULTIPLY", spark, 2.4), inside_)
+        return g.scalec(g.mixc(g.m("MINIMUM", v, 1.0), g.rgb("ffd860"), g.rgb("ffffff")), v)
+
+    # Shieldsworn: a ward of steel-blue panes round the hammer, brightest at its edge
+    def shieldsworn(g, x, y, r, th, t):
+        hexes = g.node("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+        g.L.new(g.xyz(x, y, 0.0), hexes.inputs["Vector"])
+        hexes.inputs["Scale"].default_value = 4.0
+        hexes.inputs["Randomness"].default_value = 0.7
+        lines = g.m("SUBTRACT", 1.0, g.smooth(hexes.outputs["Distance"], 0.0, 0.05))
+        wave_ = g.m("ADD", 0.55, g.m("MULTIPLY", g.m("SINE", g.m("SUBTRACT", g.m("MULTIPLY", r, 9.0), g.m("MULTIPLY", t, 2 * math.pi / args.seconds))), 0.45))
+        ring_ = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", r, 0.9), 0.05), 2.0), -1.0))
+        inside_ = g.m("SUBTRACT", 1.0, g.smooth(r, 0.97, 1.0))
+        v = g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", g.m("MULTIPLY", lines, wave_), g.m("MULTIPLY", g.smooth(r, 0.3, 0.95), 0.8)), g.m("MULTIPLY", ring_, 1.1)), inside_)
+        return g.scalec(g.mixc(g.m("MINIMUM", v, 1.0), g.rgb("3a6aa8"), g.rgb("e6f2ff")), v)
+
+    # Reckoning: lightning crackling round the rim, a band of it per stored attack
+    def reckoning(g, x, y, r, th, t):
+        arcv = g.xyz(g.m("MULTIPLY", g.m("COSINE", th), 3.0), g.m("MULTIPLY", g.m("SINE", th), 3.0), g.m("MULTIPLY", r, 4.0))
+        an = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        g.L.new(arcv, an.inputs["Vector"])
+        g.feed(an.inputs["W"], g.m("MULTIPLY", t, 1.8))
+        an.inputs["Scale"].default_value = 1.6
+        an.inputs["Detail"].default_value = 3.0
+        an.inputs["Distortion"].default_value = 0.6
+        ridge = g.m("SUBTRACT", 1.0, g.m("ABSOLUTE", g.m("SUBTRACT", g.m("MULTIPLY", an.outputs["Fac"], 2.0), 1.0)))
+        gate_ = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        g.L.new(g.xyz(g.m("COSINE", th), g.m("SINE", th), 0.0), gate_.inputs["Vector"])
+        g.feed(gate_.inputs["W"], g.m("MULTIPLY", t, 1.2))
+        gate_.inputs["Scale"].default_value = 1.8
+        on = g.smooth(gate_.outputs["Fac"], 0.45, 0.6)
+        bolt = g.m("MULTIPLY", g.smooth(ridge, 0.955, 0.995), on)
+        glow_ = g.m("MULTIPLY", g.m("MULTIPLY", g.smooth(ridge, 0.75, 0.97), on), 0.15)
+        v = g.m("ADD", g.m("MULTIPLY", bolt, 2.4), glow_)
+        return g.scalec(g.mixc(g.m("MINIMUM", g.m("MULTIPLY", bolt, 1.2), 1.0), g.rgb("ffb040"), g.rgb("fffaf0")), v)
+
+    PAL["procs"] = {}
+    for key, fn in (("favor", favor), ("infusion", infusion), ("shieldsworn", shieldsworn), ("reckoning", reckoning)):
+        PAL["procs"][key] = proc_plane("Proc" + key, 2.1 * RE, fn)
+    for o, *_ in MOTES:
+        o.scale = (1.0, 1.0, 1.0)
+
+
+def paladin_apply(s):
+    w = PAL["sun"]
+    for k in ("level", "power", "phase", "men"):
+        w.values[k].outputs[0].default_value = s[k]
+    w.values["time"].outputs[0].default_value = s["t"]
+    PAL["stone"].values["star"].outputs[0].default_value = s["star"]
+    PAL["glory"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.9 + 0.6 * s["flash"]
+    PAL["glory"].values["time"].outputs[0].default_value = s["t"]
+    for key, (ob, g) in PAL["procs"].items():
+        amt = s.get(key, 0.0)
+        g.values["amt"].outputs[0].default_value = amt
+        g.values["time"].outputs[0].default_value = s["t"]
+        ob.hide_render = amt < 0.02
+
+
+if KLASS == "paladin":
+    paladin_build()
 
 # ----------------------------------------------------------------------------------------------- camera, world, render, bloom
 cam_data = bpy.data.cameras.new("cam")
@@ -2071,6 +2297,8 @@ def apply(s):
         rogue_apply(s)
     if KLASS == "warrior":
         warrior_apply(s)
+    if KLASS == "paladin":
+        paladin_apply(s)
 
 
 if args.layer:
@@ -2097,7 +2325,13 @@ if args.layer:
         ORB += [o for k in ("light", "shield", "core", "gore", "reckless") for o in WAR[k]]
         SHOW = {"vessel": VESSEL | {back}, "light": WAR["light"], "meniscus": WAR["light"], "core": WAR["core"],
                 "shield": WAR["shield"], "gore": WAR["gore"], "reckless": WAR["reckless"]}[L]
-    solid = L in ("vessel", "bow", "vial", "shield")
+    if KLASS == "paladin":
+        # the hammer on clear film, drawn solid over the sunburst; the light, core and procs on black for ADD
+        procs = {k: {ob} for k, (ob, _) in PAL["procs"].items()}
+        ORB += [o for k in ("light", "hammer", "core") for o in PAL[k]] + [o for v in procs.values() for o in v]
+        SHOW = {"vessel": VESSEL | {back}, "light": PAL["light"] | {m[0] for m in MOTES}, "meniscus": PAL["light"],
+                "core": PAL["core"], "hammer": PAL["hammer"], **procs}[L]
+    solid = L in ("vessel", "bow", "vial", "shield", "hammer")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -2120,8 +2354,10 @@ if args.layer:
             "heat": dict(power=0.0, accent=0.0, fire=1.0, fh=1.0), "barrage": dict(bolts=1.0), "rime1": dict(power=0.5, rime=0.5),
             "rime2": dict(power=0.5, rime=1.0), "bow": dict(star=0.3), "rapid": dict(bolts=1.0), "vial": dict(), "mask": dict(),
             "cold": dict(cold=1.0), "venom": dict(venom=1.0), "premeditation": dict(premeditation=1.0), "mark": dict(mark=1.0),
-            "shield": dict(star=0.3), "gore": dict(bolts=1.0), "reckless": dict(power=0.0, fire=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield")
+            "shield": dict(star=0.3), "gore": dict(bolts=1.0), "reckless": dict(power=0.0, fire=1.0),
+            "hammer": dict(star=0.3), "favor": dict(favor=1.0), "infusion": dict(infusion=1.0), "shieldsworn": dict(shieldsworn=1.0),
+            "reckoning": dict(reckoning=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer")
     looped = L in ("barrage", "rapid", "gore")
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()

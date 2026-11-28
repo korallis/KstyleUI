@@ -1,4 +1,4 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial and the warrior's shield (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield).
+-- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield and the paladin's hammer (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer).
 local _, ns = ...
 
 local K = KstyleUI
@@ -72,6 +72,22 @@ local CLASSES = {
 		procs = {
 			{ token = "shieldGore", spells = { 1323969 }, school = "Fury" },
 			{ token = "shieldReckless", spells = { 1329555 }, stacks = 4, bands = true, school = "Fury", when = { 12319, 12971, 12972, 12973, 12974, 12292 } },
+		},
+	},
+	PALADIN = {
+		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = HUNTER_BURST,
+		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
+		trees = {
+			{ school = "Holy", great = { 20216 } },
+			{ school = "Prot", great = { 1311015 } },
+			{ school = "Ret", window = { 20050 }, talent = { 20049, 20056, 20057, 20058, 20059 }, stacks = 5 },
+		},
+		fallback = { { 10310, 2800, 633 }, { 20154 } },
+		procs = {
+			{ token = "hammerFavor", spells = { 20216 }, school = "Holy" },
+			{ token = "hammerInfusion", spells = { 426065 }, school = "Holy" },
+			{ token = "hammerShieldsworn", spells = { 1328544 }, school = "Prot" },
+			{ token = "hammerReckoning", spells = { 1326084 }, stacks = 4, bands = true, school = "Prot" },
 		},
 	},
 }
@@ -165,7 +181,7 @@ function Orb.Choices(class)
 			end }
 		end
 		if tree.window then
-			choices[#choices + 1] = { school = school, feed = "aura", unit = "player", filter = "HELPFUL", spells = tree.window, window = true,
+			choices[#choices + 1] = { school = school, feed = "aura", unit = "player", filter = "HELPFUL", spells = tree.window, window = true, stacks = tree.stacks,
 				known = function() return Orb.School() == school and Orb.Window() or nil end }
 		end
 	end
@@ -262,7 +278,9 @@ function Orb.Build(parent, spec, level)
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	local lit = Medals.Lit(p, spec, level + 1)
 	p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
-	if spec.window then
+	if spec.stacks then
+		lit:SetApplicationBar(p.bar, { minApplications = 0, maxApplications = spec.stacks })
+	elseif spec.window then
 		local timer = Enum and Enum.StatusBarTimerDirection
 		lit:SetDurationBar(p.bar, { direction = timer and timer.RemainingTime or 1 })
 	else

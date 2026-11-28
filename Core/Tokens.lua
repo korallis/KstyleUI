@@ -635,6 +635,20 @@ TEXTURES.shieldMeniscusProt = { file = "Textures\\Medallions\\Shield\\MeniscusPr
 TEXTURES.shieldGore = { file = "Textures\\Medallions\\Shield\\Gore.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.shieldReckless = { file = "Textures\\Medallions\\Shield\\Reckless.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.shieldFrame = { file = "Textures\\Medallions\\Shield\\Frame.png" }
+TEXTURES.hammerLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerCoreHoly = { file = "Textures\\Medallions\\Hammer\\CoreHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerMeniscusHoly = { file = "Textures\\Medallions\\Hammer\\MeniscusHoly.png" }
+TEXTURES.hammerLightProt = { file = "Textures\\Medallions\\Hammer\\LightProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerCoreProt = { file = "Textures\\Medallions\\Hammer\\CoreProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerMeniscusProt = { file = "Textures\\Medallions\\Hammer\\MeniscusProt.png" }
+TEXTURES.hammerLightRet = { file = "Textures\\Medallions\\Hammer\\LightRet.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerCoreRet = { file = "Textures\\Medallions\\Hammer\\CoreRet.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerMeniscusRet = { file = "Textures\\Medallions\\Hammer\\MeniscusRet.png" }
+TEXTURES.hammerFavor = { file = "Textures\\Medallions\\Hammer\\Favor.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerInfusion = { file = "Textures\\Medallions\\Hammer\\Infusion.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerShieldsworn = { file = "Textures\\Medallions\\Hammer\\Shieldsworn.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerReckoning = { file = "Textures\\Medallions\\Hammer\\Reckoning.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerFrame = { file = "Textures\\Medallions\\Hammer\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },

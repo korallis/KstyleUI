@@ -396,6 +396,21 @@ do
 		assert(created <= each[3] and #measured._errors == 0, "WARRIOR " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit WARRIOR " .. each[2] .. ": " .. created)
 	end
+	-- The warrior's spec stays out of the paladin's builds, which name their tree directly.
+	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
+	-- The paladin's hammer is the same piece again, lit from a lit paladin's 5,047 without it: Holy's carries Divine Favor and
+	-- Infusion of Light inside (5,066), Protection's Shieldsworn and Reckoning's four bands (5,076), and Retribution's
+	-- sunburst follows Vengeance's stacks through an aura slot and builds no cooldown timer (5,059).
+	for _, each in ipairs({ { 1, "Holy", 5066 }, { 2, "Prot", 5076 }, { 3, "Ret", 5059 } }) do
+		tree, measured = each[1], nil
+		collectgarbage("collect")
+		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))
+		local created, orb = count(assert(measured)), nil
+		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
+		assert(orb and orb.school == each[2] and (orb.window == true) == (tree == 3), "the lit paladin on tree " .. tree .. " shows its own hammer")
+		assert(created <= each[3] and #measured._errors == 0, "PALADIN " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
+		print("lazy regions actionbars lit PALADIN " .. each[2] .. ": " .. created)
+	end
 	tree = nil
 	rawset(os, "getenv", getenv)
 	_G.dofile = original

@@ -65,8 +65,8 @@ Forty-four procs in the sets had no crest piece. The Cooldown Manager hides 21 o
 | Warrior | Deep Wounds 12834 | Yes | Deliberately quiet | A passive bleed on the target |
 | Warrior | Improved Hamstring 12289 | Yes | Deliberately quiet | A passive root chance |
 | Warrior | Improved Shield Bash 12311 | Yes | Deliberately quiet | A passive silence chance |
-| Paladin | Shieldsworn 1328544 | Yes | Deliberately quiet | Hidden by the client; a passive |
-| Paladin | Infusion of Light 426065 | No | Row candidate | Changes a heal the player presses; the button's overlay glow can show it, not yet traced in the live client |
+| Paladin | Shieldsworn 1328544 | Yes | Dedicated crest | Hidden by the client's row; on Protection it lights a ward inside the paladin's hammer (`crestOrb`), not yet traced in the live client |
+| Paladin | Infusion of Light 426065 | No | Dedicated crest | On Holy it lights rising motes inside the paladin's hammer (`crestOrb`); not yet traced in the live client |
 | Paladin | Redoubt 20127 | No | Deliberately quiet | A passive block chance |
 | Paladin | Unsealed Wrath 1310735 | No | Row candidate | Its trigger is not confirmed in the live client |
 | Hunter | Entrapment 19184 | Yes | Deliberately quiet | A passive root chance |
@@ -189,6 +189,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Hunter | Bestial Wrath, Rapid Fire | Held by the hunter's bow (`crestOrb`) on its tree while it shows; with the bow off it takes its seat |
 | Rogue | Cold Blood, Adrenaline Rush (Blade Flurry without it), Premeditation | Held by the rogue's vial (`crestOrb`) on its tree while it shows; with the vial off it takes its seat |
 | Warrior | Sweeping Strikes, Death Wish, Last Stand, and Recklessness before them | Held by the warrior's shield (`crestOrb`) on its tree while it shows; with the shield off it takes its seat |
+| Paladin | Divine Favor, Templar's Bulwark | Held by the paladin's hammer (`crestOrb`) on Holy and Protection while it shows; with the hammer off it takes its seat |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |
