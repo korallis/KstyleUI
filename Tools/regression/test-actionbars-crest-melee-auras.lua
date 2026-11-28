@@ -42,8 +42,9 @@ local RAILS = {
 for _, rail in ipairs(RAILS) do
 	local class, spell, own, color, tinted = rail[1], rail[2], rail[3], rail[4], rail[5]
 	local env, K, ns = New(class, { spell, 20572, rail[6] })
-	-- The crest rail takes the cooldowns it seats off this rim, so the rim keeps them only with the rail off.
+	-- The crest rail and the rogue's vial take the cooldowns they hold off this rim, so the rim keeps them only with both off.
 	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	local rim = assert(Find(ns, "crestCooldowns"), class .. " builds its cooldown rim")
 	local mine = Drawn(rim, Sheet("Sigils", own))
 	assert(#mine == 2, class .. ": its own " .. own .. " sigil burns its sheet as a fire and a still, got " .. #mine)
@@ -205,8 +206,9 @@ for _, case in ipairs(FEEDS) do
 end
 do
 	local env, K, ns = New("ROGUE", { 1856, 11275 })
-	-- Vanish counts on the shoulder in Stealth only while the crest rail does not hold it.
+	-- Vanish counts on the shoulder in Stealth only while neither the crest rail nor the rogue's vial holds it.
 	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	env.SetTarget(true)
 	K.Options.Write("Medallions", "motion", "full")
 	env.RunTimers()

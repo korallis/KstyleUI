@@ -55,8 +55,11 @@ for _, row in ipairs(PIECES) do
 	local class, known, form, key, crest, frames = row[1], row[2], row[3], row[4], row[5], row[6]
 	local where = class .. " " .. key .. " " .. tostring(crest or frames) .. (row.slot and " " .. row.slot or "")
 	local env, K, ns = New(class, known)
-	-- A cooldown the crest rail holds is not drawn twice, so the piece that counts it is read with the rail off.
-	if row.unrailed then K.Options.Write("ActionBars", "crestRail", false) end
+	-- A cooldown the crest rail or the rogue's vial holds is not drawn twice, so the piece that counts it is read with both off.
+	if row.unrailed then
+		K.Options.Write("ActionBars", "crestRail", false)
+		K.Options.Write("ActionBars", "crestOrb", false)
+	end
 	env._form = form
 	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
 	local p = Find(ns, key, nil, row.slot)

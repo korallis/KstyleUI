@@ -194,10 +194,11 @@ end
 
 -- Major cooldowns: the newest burns on the rim and each running family the character has lights its sigil, each in
 -- its own place below the emblem; a family it lacks (another race's racial, an unlearned talent) takes no place. The crest rail carries a rogue's long
--- cooldowns while it shows, so the rim is read with the rail switched off.
+-- cooldowns while it shows, and the vial holds Blade Flurry without Adrenaline Rush, so the rim is read with both switched off.
 do
 	local env, K, ns = New("ROGUE", { 13877, 5277 })
 	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	local rim = Pieces(ns)[5]
 	assert(rim and rim.sigils and #rim.sigils == 17, "a rogue with Blade Flurry gets the cooldown rim: one slot for each of its seven families, the racials and the potions")
 	local placed = {}
@@ -255,8 +256,9 @@ end
 
 do
 	local env, K, ns = New("ROGUE", { 5171, 1943, 1833, 1856 })
-	-- Vanish counts on the shoulder in Stealth only while the crest rail does not hold it.
+	-- Vanish counts on the shoulder in Stealth only while neither the crest rail nor the rogue's vial holds it.
 	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	env.GetShapeshiftFormID = function() return env._form end
 	env._form = 30
 	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
@@ -375,8 +377,9 @@ end
 -- sized Ambush and Vanish medals, and a motion change the engine must take waits for the restriction to end.
 do
 	local env, K, ns = New("ROGUE", { 5171, 1943, 2842, 8676, 1856, 14144 }, { setup = function(e) e._items = { [16] = 2092 } end })
-	-- Vanish counts on the shoulder in Stealth only while the crest rail does not hold it.
+	-- Vanish counts on the shoulder in Stealth only while neither the crest rail nor the vial, which holds it before a tree's spell is learned, does.
 	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	local enchant = {}
 	env.C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return enchant[slot] end }
 	env.GetShapeshiftFormID = function() return env._form end
