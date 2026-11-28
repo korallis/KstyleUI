@@ -225,8 +225,8 @@ local STORIES = {
 	-- The warrior's, paladin's and rogue's rails, drawn only under RENDER_TRACKERS_BUILD=rail (their other stories are
 	-- _trackers.lua's): every rail ability of the class known, so both rails are full, the trinket ready, and one seat's
 	-- buffed cooldown pressed at 1 s and its buff arriving at 1.5 s, so the press shows before the crown takes it: Bloodrage
-	-- (its rage buff for 10 s, ready again at 61 s), Divine Shield (12 s, ready at 301 s) or Adrenaline Rush (15 s, ready at
-	-- 301 s). The known lists sign Arms, Holy and Combat.
+	-- (its rage buff for 10 s, ready again at 61 s), Divine Shield (12 s, ready at 301 s) or Blade Flurry (15 s, ready at
+	-- 121 s; the Combat vial holds Adrenaline Rush). The known lists sign Arms, Holy and Combat.
 	WARRIOR = {
 		railOnly = true, lit = 5, icons = {},
 		known = { 1719, 12328, 871, 12975, 2687, 20230, 676, 20560, 5246, 1161, 20572, 12294, 12292 },
@@ -244,8 +244,8 @@ local STORIES = {
 	ROGUE = {
 		railOnly = true, lit = 5, icons = {},
 		known = { 13750, 13877, 14177, 1856, 5277, 2983, 14183, 14185, 2094, 20554 },
-		cooling = { [13750] = { 1, 300 } }, casts = { { 1, 13750 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
-		auras = { { unit = "player", id = 13750, icon = 136206, at = 1.5, duration = 15 } },
+		cooling = { [13877] = { 1, 120 } }, casts = { { 1, 13877 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
+		auras = { { unit = "player", id = 13877, icon = 132350, at = 1.5, duration = 15 } },
 		builds = { rail = {},
 			vial_assassination = { known = { 14177, 1856, 5277, 2983, 2094, 20554, 1329328 }, cooling = { [14177] = { -60, 180 } }, casts = {},
 				auras = { { unit = "player", id = 1310703, icon = 132290, at = 3, duration = 6 } } },

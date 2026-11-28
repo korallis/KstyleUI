@@ -1,7 +1,8 @@
--- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay.
+-- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, the poison rises across the whole baked liquid, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay, and the vial's cooldown, Vanish's sigil among them, has one owner.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Piece, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Piece, R.Updating, R.Clean
 local Scene = dofile("Tools/render/scene.lua")
+local Png = dofile("Tools/regression/png.lua")
 
 local ARCANE = { 168, 759, 116, 118, 12574, 12042, 12043, 12051, 1953, 122, 2136, 2139 }
 local FIRE = { 168, 759, 116, 118, 11129, 11113, 12051, 1953, 122, 2136, 2139, 20572 }
@@ -809,6 +810,32 @@ do
 	Clean(env, K)
 end
 
+-- The rising poison spans the baked liquid, so it climbs through the whole cooldown rather than reading empty at first and
+-- full before the flare: the fill bar, which clips the poison, starts and ends where the poison sheet's own pixels do, read
+-- from the sheet (alpha 64 or more in any of its sixteen frames).
+do
+	local alpha, w, h = Png.Alpha("Media/Textures/Medallions/Vial/LightCombat.png")
+	local cell, top, bottom = h / 4, 1, 0
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			if alpha(x, y) >= 64 then
+				local v = (y % cell) / cell
+				top, bottom = math.min(top, v), math.max(bottom, v + 1 / cell)
+				break
+			end
+		end
+	end
+	local env, K, ns = Rogue(COMBAT, 2)
+	local orb = Seated(ns, "crestOrb")
+	local _, centre = orb:GetCenter()
+	local low, high = (0.5 - bottom) * orb.light, (0.5 - top) * orb.light
+	local from, to = orb.bar:GetBottom() - centre, orb.bar:GetTop() - centre
+	local slack = orb.light * 0.015
+	assert(math.abs(from - low) <= slack and math.abs(to - high) <= slack,
+		string.format("the poison rises from %.1f to %.1f units about the centre, as the sheet's liquid does (%.1f to %.1f)", from, to, low, high))
+	Clean(env, K)
+end
+
 -- Each proc lights inside the vial only while its own aura is up: Cold Blood's buff on every tree, Venom on Assassination,
 -- Premeditation and Death Mark on the target on Subtlety. Venom keeps its ring and Death Mark its brand on the right foot.
 do
@@ -875,6 +902,19 @@ do
 	Clean(env, K)
 end
 
+-- With the rail off, the vial holding Vanish's cast leaves the cooldown row's Vanish sigil, which burns on Vanish's buff, out
+-- of the row, and the row takes it back once the vial is switched off.
+do
+	local env, K, ns = Rogue({ 1752, 2098, 1857, 5277 }, 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
+	local rim = Rim(ns)
+	assert(Seated(ns, "crestOrb").spec.spell == 1857 and rim[5277] and not rim[11327], "rail off: the vial holds Vanish and the row stands Evasion without Vanish's sigil")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(not Seated(ns, "crestOrb") and rim[11327] and rim[5277], "vial off too: Vanish's sigil goes back to the cooldown row")
+	Clean(env, K)
+end
+
 -- Aura data going secret with Cold Blood's buff up raises no error and keeps the vial; once the restriction lifts the vial
 -- shows the spent cooldown read during it.
 do
@@ -897,8 +937,8 @@ do
 	Clean(env, K)
 end
 
--- Switched off, under Frames, or switched while the game holds the crest, one owner keeps Adrenaline Rush: the vial, or the
--- rail once the vial has stepped aside.
+-- Switched off, under Frames, or switched either way while the game holds the crest, one owner keeps Adrenaline Rush: the
+-- vial, or the rail or the cooldown row once the vial has stepped aside, and the vial takes it back when switched on again.
 do
 	local env, K, ns = Rogue(COMBAT, 2, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
 	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",rush,", 1, true), "switched off, no vial shows and Adrenaline Rush stands on the rail (" .. Seats(ns) .. ")")
@@ -911,10 +951,32 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",rush,", 1, true), "the restriction lifted, the vial takes Adrenaline Rush")
+	local orb = Seated(ns, "crestOrb")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",rush,", 1, true), "switched off while restricted, the vial keeps Adrenaline Rush")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",rush,", 1, true), "the restriction lifted, Adrenaline Rush goes back to the rail (" .. Seats(ns) .. ")")
+	K.Options.Write("ActionBars", "crestOrb", true)
 	K.Options.Write("ActionBars", "crestRail", false)
 	env.RunTimers()
 	local rim = Rim(ns)
-	assert(rim[13877] and not rim[13750], "rail off: Blade Flurry stands on the cooldown row and the vial keeps Adrenaline Rush")
+	assert(Seated(ns, "crestOrb") and rim[13877] and not rim[13750], "rail off: Blade Flurry stands on the cooldown row and the vial keeps Adrenaline Rush")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(not Seated(ns, "crestOrb") and rim[13750] and rim[13877], "vial off too: Adrenaline Rush goes back to the cooldown row")
+	K.Options.Write("ActionBars", "crestOrb", true)
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") and not Rim(ns)[13750], "vial on again: it takes Adrenaline Rush from the row")
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(not Seated(ns, "crestOrb") and rim[13750] and rim[13877], "changed to Frames: the vial leaves and the row's cooldowns take Adrenaline Rush and Blade Flurry")
 	Clean(env, K)
 	env, K, ns = Rogue(COMBAT, 2, nil, { frames = true })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no vial")
