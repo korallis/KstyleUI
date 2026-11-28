@@ -421,7 +421,7 @@ do
 		tree, measured = each[1], nil
 		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))
-		local allowed = { ["Orbs/Vessel" .. ns.SlabOrb.piece.race] = true, ["Hammer/Frame"] = true }
+		local allowed = { ["Orbs/Vessel" .. Hud.RACES.PALADIN] = true, ["Hammer/Frame"] = true }
 		for _, part in ipairs({ "Light", "Core", "Meniscus" }) do allowed["Hammer/" .. part .. each[2]] = true end
 		for _, sheet in ipairs(SHEETS[each[2]]) do allowed["Hammer/" .. sheet] = true end
 		local seen = Assigned(measured)
