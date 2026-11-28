@@ -1320,7 +1320,7 @@ end
 for _, case in ipairs({
 	{ known = HOLY, tree = 1, race = "Human", spell = 20216, school = "Holy", gone = "favor", seats = { "hands" } },
 	{ known = BULWARK, tree = 2, race = "Dwarf", spell = 1311015, school = "Prot", gone = "bulwark", seats = { "shield", "hands" } },
-	{ known = RET, tree = 3, race = "Human", spell = 20049, school = "Ret", window = true, seats = { "shield", "hands" } },
+	{ known = RET, tree = 3, race = "Scourge", spell = 20049, school = "Ret", window = true, seats = { "shield", "hands" } },
 	{ known = { 20154, 20271, 10310, 1020 }, tree = 3, race = "Dwarf", spell = 10310, school = "Ret", gone = "hands", seats = { "shield" } },
 	{ known = { 20154, 20271, 10310, 1020 }, tree = 1, race = "Human", spell = 10310, school = "Holy", gone = "hands", seats = { "shield" } },
 	{ known = { 20154 }, tree = 2, race = "Human", spell = 20154, school = "Prot", seats = {}, rest = true },
