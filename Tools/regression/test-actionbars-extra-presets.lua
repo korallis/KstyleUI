@@ -155,6 +155,9 @@ for _, screen in ipairs(screens) do
 	K.Options.Write("ActionBars", "extraBarsLayout", "rows")
 	local hub, lower, upper = ns.Slab.hub, ns.bars.bar1.holder, ns.bars.bar4.holder
 	Near(select(2, hub:GetCenter()) * hub:GetEffectiveScale(), (lower:GetBottom() * lower:GetEffectiveScale() + upper:GetTop() * upper:GetEffectiveScale()) / 2, "crest centres across saved scaled rows")
+	local rowsRise = upper:GetBottom() * upper:GetEffectiveScale() - lower:GetTop() * lower:GetEffectiveScale()
+	local rowsGap = K.Setup.Layouts.ExtraBarsPreset("rows", K.Scale.Aspect()).spacing * K.Scale.Root():GetEffectiveScale()
+	assert(math.abs(rowsRise - rowsGap) < 0.25, "Two rows on the slab keeps its unscaled socket gap over bars scaled to 0.8: " .. rowsRise .. " ~= " .. rowsGap)
 	K.Options.Write("ActionBars", "extraBarsLayout", "off")
 	local named = {
 		["actionbars.bar4"] = { anchor = "TOPLEFT", x = 300, y = -300 }, ["medallions:actionbars.bar4"] = { anchor = "TOPLEFT", x = 310, y = -310 },
