@@ -95,9 +95,9 @@ function Slab.Side()
 	return Layouts().MEDALLIONS_SIDE or SIDE
 end
 
-function Slab.Rows(def, cfg)
-	if not Paired(def) and cfg.rows ~= 0 then return cfg.rows end
-	return select(2, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
+function Slab.Shape(def, cfg, count)
+	local _, rows, _, _, _, _, _, _, perRow = Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg)
+	return Layouts().BarShape(count, perRow, rows, not Grouped(def) and cfg.orientation or nil)
 end
 
 function Slab.Size(def, cfg)
@@ -568,9 +568,46 @@ local function CrestPlace()
 	return Layouts().CrestPlace(K.Scale.Aspect(), K.Layout.Setting("preset"))
 end
 
+local function Again()
+	state.later = false
+	Slab.Refresh()
+end
+
+local function Later()
+	if not state.later then
+		state.later = true
+		K.Combat.Queue(Again)
+	end
+end
+
+local function Pinned()
+	if not (InCombatLockdown() and ns.Totems.OnCrest()) then
+		return false
+	end
+	Later()
+	return true
+end
+
+local function FadeOut(frame)
+	faded[frame] = true
+	Motion.Tween(frame, "SetAlpha", 0, 0, 0)
+end
+
+local function Unfaded(frame)
+	if faded[frame] then
+		faded[frame] = nil
+		frame:SetAlpha(frame == Slab.hub and state.split and 1 or K.Layout.Rest.Level("actionbars.bar1"))
+	end
+end
+
+local function BuildPlate()
+	local slab = BuildSlab(K.Scale.Root())
+	Slab.frame = slab
+	K.Layout.Rest.Follow("actionbars.bar1", slab)
+end
+
 local function Build()
 	local root = K.Scale.Root()
-	local slab = BuildSlab(root)
 	local crest = CreateFrame("Frame", nil, root)
 	crest:SetFrameStrata(STRATA)
 	Widgets.Size(crest, RING + 2 * MARGIN, RING + 2 * MARGIN)
@@ -598,8 +635,8 @@ local function Build()
 	BuildCrest(hub)
 	hub.particles = BuildParticles(hub)
 	BuildMoments(hub)
-	Slab.frame, Slab.hub = slab, hub
-	K.Layout.Rest.Follow("actionbars.bar1", slab)
+	BuildSweeps(Slab.frame)
+	Slab.hub = hub
 	Slab.PaintPlaque(false)
 	state.built = true
 end
@@ -882,16 +919,6 @@ local function Ruled()
 	end
 end
 
-local function Later()
-	if not state.later then
-		state.later = true
-		K.Combat.Queue(function()
-			state.later = false
-			Slab.Refresh()
-		end)
-	end
-end
-
 local function Parent()
 	local hub = Slab.hub
 	local parent = state.split and Slab.crest or Slab.CrestCanHide() and Slab.Gate() or K.Scale.Root()
@@ -902,7 +929,7 @@ local function Parent()
 end
 
 local function Seat(split)
-	if state.split == split then
+	if not state.built or state.split == split then
 		return
 	end
 	state.split = split
@@ -919,8 +946,7 @@ local function Seat(split)
 end
 
 function Slab.CrestShown()
-	local hub = Slab.hub
-	return hub ~= nil and hub:IsShown() and not (state.split and K.Layout.Get(CREST_KEY).shown == "never")
+	return Slab.HubShown() and not (state.split and K.Layout.Get(CREST_KEY).shown == "never")
 end
 
 function Slab.CrestVisible()
@@ -943,16 +969,12 @@ function Slab.CrestMoved()
 	end
 end
 
-local function Hide()
-	state.apart = false
-	if state.built then
-		Seat(false)
-	end
-	Slab.PlaceSides(false)
+local function HideHub()
 	if not state.built then
 		ns.Totems.Update()
 		return
 	end
+	Seat(false)
 	local hub = Slab.hub
 	if Pinned() then
 		FadeOut(hub)
@@ -984,6 +1006,8 @@ local function Hide()
 end
 
 local function Hide()
+	state.apart = false
+	Seat(false)
 	Slab.PlaceSides(false)
 	if Slab.frame and Pinned() then
 		FadeOut(Slab.frame)
@@ -1003,13 +1027,16 @@ local function PlaceSweeps(slab, half)
 	end
 end
 
-local function Light(cfg)
+local function Light(cfg, pinned)
 	local hub = Slab.hub
 	Paint()
 	SizeCrest(hub)
 	PaintLevel()
 	SizeBadge(hub)
-	hub:Show()
+	if not pinned then
+		Unfaded(hub)
+		hub:Show()
+	end
 	if K.Effects and K.Effects.Ambient then
 		K.Effects.Ambient("hub", Animate, Yield)
 	end
@@ -1023,21 +1050,37 @@ local function Light(cfg)
 	ns.SlabTarget.Update()
 	ns.SlabCrown.Update()
 	ns.Totems.Update()
+	ns.SlabRings.Update()
 	if ns.Travel then ns.Travel.Refresh() end
 end
 
 local function Split(cfg)
-	if not state.built then
+	if not Slab.frame then
+		BuildPlate()
+	end
+	local on = state.crest and not Slab.CrestOff()
+	if on and not state.built then
 		Build()
 	end
-	local crest, hub = Slab.crest, Slab.hub
 	state.class = select(2, UnitClass("player"))
 	for key in pairs(Slab.joined or {}) do Slab.joined[key] = nil end
-	Slab.frame:Hide()
+	local pinned = Pinned()
+	if pinned then
+		FadeOut(Slab.frame)
+	else
+		Unfaded(Slab.frame)
+		Slab.frame:Hide()
+	end
 	state.apart = true
-	if not state.split and InCombatLockdown() and hub:GetNumPoints() > 0 then
+	if not on then
+		HideHub()
+		Slab.PlaceSides(true, cfg)
+		return
+	end
+	local crest, hub = Slab.crest, Slab.hub
+	if pinned or not state.split and InCombatLockdown() and hub:GetNumPoints() > 0 then
 		Later()
-		Light(cfg)
+		Light(cfg, pinned)
 		return
 	end
 	Seat(true)
@@ -1132,8 +1175,7 @@ function Slab.Refresh()
 	if not (Plain(unit) and unit > 0) then
 		unit = 1
 	end
-	slab:SetFrameLevel(K.Scale.Root():GetFrameLevel())
-	if not hold then
+	if not (hold or pinned) then
 		hub:SetScale(max(0.01, min(1, (gapWidth / unit - 2 * MARGIN) / RING)))
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
@@ -1141,10 +1183,7 @@ function Slab.Refresh()
 		hub:SetFrameLevel(slab:GetFrameLevel() + HUB_LIFT)
 		hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
 	end
-	local slabScale = slab:GetEffectiveScale()
-	PlaceSweeps(slab, (r2 - l1) / 2 / (Plain(slabScale) and slabScale > 0 and slabScale or 1))
-	slab:Show()
-	Light(cfg)
+	Light(cfg, pinned)
 	return true
 end
 

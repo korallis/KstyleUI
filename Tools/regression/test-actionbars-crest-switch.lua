@@ -272,7 +272,7 @@ do
 	Clean(env, K, "combat")
 end
 
--- A hidden hub claims nothing: a proc while the slab hides the crest, or after the switch is off, lights only its
+-- A hidden hub claims nothing: a proc while bars 1 and 2 are off and hide the crest, or after the switch is off, lights only its
 -- slot; switching off releases a claim already running; the rings stop listening whenever the hub hides.
 do
 	local env, K, ns, seen = Start("PALADIN", {})
@@ -281,13 +281,15 @@ do
 		return seen.live["ActionBars.SlabRings UNIT_SPELLCAST_START"] ~= nil
 	end
 	assert(Rings(), "the shown crest's cast ring listens")
-	K.Options.Write("ActionBars", "slab", false)
+	K.Options.Write("ActionBars", "bar1.enabled", false)
+	K.Options.Write("ActionBars", "bar2.enabled", false)
 	env.RunTimers()
-	assert(not ns.Slab.hub:IsShown() and not Rings(), "with the slab off the hub hides and its cast ring stops listening")
+	assert(not ns.Slab.hub:IsShown() and not Rings(), "with bars 1 and 2 off the hub hides and its cast ring stops listening")
 	ns.Button.SetProc(b, true)
-	assert(K.Effects.Holder("hub") == nil, "a proc claims nothing on the hub the slab hides")
+	assert(K.Effects.Holder("hub") == nil, "a proc claims nothing on the hub the bars hide")
 	ns.Button.SetProc(b, false)
-	K.Options.Write("ActionBars", "slab", true)
+	K.Options.Write("ActionBars", "bar1.enabled", true)
+	K.Options.Write("ActionBars", "bar2.enabled", true)
 	env.RunTimers()
 	ns.Button.SetProc(b, true)
 	assert(K.Effects.Holder("hub") ~= nil, "a proc claims the shown hub")
@@ -420,7 +422,7 @@ do
 	Clean(env, K, "Frames totems to Medallions")
 end
 
--- A shaman's totems sit on the crest in secure frames anchored to it. Switched off in combat, the crest and the
+-- A shaman's totems sit on the crest in secure frames placed over it. Switched off in combat, the crest and the
 -- totems fade and stop listening at once; the protected hide and the totem frames wait for combat to end.
 do
 	local env, K, ns, seen = Start("SHAMAN", {}, { setup = Shaman })
@@ -429,7 +431,7 @@ do
 	env.SetCombat(true)
 	K.Options.Write("ActionBars", "crest", false)
 	assert(hub:GetAlpha() == 0 and st.header:GetAlpha() == 0, "switched off in combat, the crest and its totems fade at once")
-	assert(hub:IsShown() and st.header:IsShown(), "the crest the totems are anchored to and the secure totems themselves wait for combat to end to hide")
+	assert(hub:IsShown() and st.header:IsShown(), "the crest the totems sit on and the secure totems themselves wait for combat to end to hide")
 	assert(not seen.live["ActionBars.Totems PLAYER_TOTEM_UPDATE"] and not hub.glow.breath:IsPlaying(), "the totems stop listening and the crest stops moving at once")
 	OnlyWaiting(seen, "a shaman switched off in combat")
 	assert(#env._blocked == 0, "nothing protected is touched in combat: " .. table.concat(env._blocked, ", "))
@@ -464,9 +466,10 @@ do
 	Clean(env, K, "the crest at rest")
 end
 
--- The secure totems anchored to the crest pin it, the gap it hangs from and the slab plate holding that gap in combat.
--- A bar refresh, a level-up with the clear hub level off, or a bar refresh that finds the slab switched off in combat
--- leaves their place, scale and visibility until combat ends; totems switched off let go of the crest, so it then hides at once.
+-- The secure totems on the crest pin it, the gap it hangs from and the slab plate holding that gap in combat.
+-- A bar refresh or a level-up with the clear hub level off in combat leaves their place, scale and visibility until
+-- combat ends. The slab switched off in combat fades the plate and keeps the crest, which split bars keep (KSTY-171);
+-- totems switched off let go of the crest, so it then hides at once.
 do
 	local env, K, ns = Start("SHAMAN", { hubNumber = false }, { setup = Shaman })
 	local hub, slab, st = ns.Slab.hub, ns.Slab.frame, ns.Totems.state
@@ -496,11 +499,11 @@ do
 	K.Options.Write("ActionBars", "slab", false)
 	ns.bars.bar1:RefreshSlab()
 	AB.W.Tick(env, 1)
-	assert(Moves() == moves and slab:GetAlpha() == 0 and hub:GetAlpha() == 0, "a bar refresh in combat that finds the slab off fades the plate and the crest without hiding them, through the wake combat started")
+	assert(Moves() == moves and slab:GetAlpha() == 0 and hub:IsShown() and hub:GetAlpha() > 0, "a bar refresh in combat that finds the slab off fades the plate without hiding it and leaves the crest where it stands, through the wake combat started")
 	env.SetCombat(false)
 	env.RunTimers()
 	AB.W.Tick(env, 1)
-	assert(not slab:IsShown() and not hub:IsShown(), "and hides them when combat ends")
+	assert(not slab:IsShown() and hub:IsShown() and st.shown and ns.Totems.OnCrest(), "when combat ends the plate hides and the crest stays with its totems")
 	assert(slab:GetAlpha() == K.Layout.Rest.Level("actionbars.bar1"), "the plate takes back its rest opacity")
 	K.Options.Write("ActionBars", "slab", true)
 	env.RunTimers()

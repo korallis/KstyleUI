@@ -330,6 +330,10 @@ local function applyPreset(env, opts)
 		local s = K.Layout.Get(key)
 		if s then assert(K.Layout.Set(key, "y", s.y + tonumber(dy))) end
 	end
+	local bar2Buttons = tonumber(os.getenv("RENDER_BAR2_BUTTONS") or "")
+	if bar2Buttons then WriteShape("bar2", "buttons", bar2Buttons) end
+	for bar, rows in (os.getenv("RENDER_BAR_ROWS") or ""):gmatch("(bar%d)=(%d+)") do WriteShape(bar, "rows", tonumber(rows)) end
+	for bar, perRow in (os.getenv("RENDER_BAR_PER_ROW") or ""):gmatch("(bar%d)=(%d+)") do WriteShape(bar, "perRow", tonumber(perRow)) end
 	if (rawget(_G, "RENDER_BAR3") or os.getenv("RENDER_BAR3")) == "1" and K.Modules.IsEnabled("ActionBars") then
 		K.Options.Write("ActionBars", "bar3.enabled", true)
 		local buttons = tonumber(os.getenv("RENDER_BAR3_BUTTONS") or "")

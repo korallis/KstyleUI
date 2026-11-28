@@ -420,8 +420,23 @@ function Layouts.Grid(key)
 	return { buttons = grid.buttons, rows = grid.rows, growth = grid.growth, size = grid.size, spacing = grid.spacing }
 end
 
+function Layouts.BarShape(count, perRow, rows, orientation)
+	count = math.max(1, math.floor(count or 1))
+	if orientation == "VERTICAL" then
+		rows = math.min(count, math.max(1, math.floor(rows or 1)))
+		return math.ceil(count / rows), rows
+	end
+	local columns = math.min(count, math.max(1, math.floor(perRow or count)))
+	return columns, math.ceil(count / columns)
+end
+
+local function RowsPerRow(count, rows)
+	return math.ceil(count / math.min(count, math.max(1, math.floor(rows))))
+end
+
 local function Untouched(cfg, grid, side)
-	return (cfg.buttons == nil or cfg.buttons == grid.buttons) and (cfg.rows == nil or cfg.rows == (side and 0 or grid.rows)) and (cfg.size == nil or cfg.size == grid.size)
+	return (cfg.buttons == nil or cfg.buttons == grid.buttons) and (cfg.rows == nil or cfg.rows == (side and 0 or grid.rows))
+		and (cfg.perRow == nil or cfg.perRow == (side and 0 or math.ceil(grid.buttons / grid.rows))) and (cfg.size == nil or cfg.size == grid.size)
 		and (cfg.spacing == nil or cfg.spacing == (side and -1 or grid.spacing or PITCH))
 end
 
@@ -454,7 +469,7 @@ function Layouts.ActionBarGrid(class, key, cfg, style)
 	if Sized(saved, cfg, grid, key, style) then
 		local _, _, _, _, cell, spacing = Layouts.MedallionsGroup(class)
 		size = saved.slab ~= false and saved.bar1 and saved.bar1.size or size
-		rows, gap, size = 1, spacing * size / grid.size, cell * size / grid.size
+		rows, perRow, gap, size = 1, count, spacing * size / grid.size, cell * size / grid.size
 	end
 	return count, rows, size, gap, saved, cfg, grid, side, perRow
 end
@@ -473,7 +488,7 @@ function Layouts.ActionBarFootprint(class, key, style)
 		end
 		return byKey[key].width, byKey[key].height
 	end
-	local grouped = style == "medallions" and saved.slab ~= false and (key == "actionbars.bar1" or key == "actionbars.bar2")
+	local grouped = Grouped(saved, key, style)
 	local columns
 	columns, rows = Layouts.BarShape(count, perRow, rows, not grouped and cfg.orientation or nil)
 	local height = rows * size + (rows - 1) * gap
@@ -481,7 +496,6 @@ function Layouts.ActionBarFootprint(class, key, style)
 		size, gap = size * 37.6 / grid.size, gap * 3.6 / grid.spacing
 	end
 	local width = columns * size + (columns - 1) * gap
-	local grouped = Grouped(saved, key, style)
 	if not grouped and columns > 1 and cfg.split == "on" then width = width + Layouts.SPLIT_GAP end
 	return width, height
 end

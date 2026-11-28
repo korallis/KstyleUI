@@ -668,6 +668,7 @@ local function Apply()
 	local on, was = Wanted(), state.shown
 	if on then
 		if not state.header then Build() end
+		state.header:SetAlpha(1)
 		Fill()
 		on = Place()
 	end
