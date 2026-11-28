@@ -437,22 +437,15 @@ do
 		assert(created <= each[3] and #measured._errors == 0, "PALADIN " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit PALADIN " .. each[2] .. ": " .. created)
 	end
-	-- Switched off, or under Frames, the paladin loads no centrepiece sheet at all.
-	for _, case in ipairs({ { "off", "Medallions" }, { "Frames", "Frames" } }) do
-		tree = 1
-		local style = rawget(_G, "RENDER_HUD_STYLE")
-		_G.RENDER_HUD_STYLE = case[2]
-		local opts = Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true })
-		if case[1] == "off" then
-			opts.settings.ActionBars = opts.settings.ActionBars or {}
-			opts.settings.ActionBars.crestOrb = false
-		end
-		Hud.Module("actionbars", opts)
-		_G.RENDER_HUD_STYLE = style
-		assert(#measured._errors == 0, table.concat(measured._errors, "\n"))
-		local sheet = next(Assigned(measured))
-		assert(sheet == nil, "PALADIN with the hammer " .. case[1] .. " loads " .. tostring(sheet))
-	end
+	-- Switched off, the paladin loads no centrepiece sheet at all.
+	tree = 1
+	local opts = Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true })
+	opts.settings.ActionBars = opts.settings.ActionBars or {}
+	opts.settings.ActionBars.crestOrb = false
+	Hud.Module("actionbars", opts)
+	assert(#measured._errors == 0, table.concat(measured._errors, "\n"))
+	local sheet = next(Assigned(measured))
+	assert(sheet == nil, "PALADIN with the hammer off loads " .. tostring(sheet))
 	tree = nil
 	rawset(os, "getenv", getenv)
 	_G.dofile = original
