@@ -40,6 +40,11 @@ for _, screen in ipairs(screens) do
 		local cold, CK, CN = AB.New({ saved = pending })
 		AB.Enable(cold, CK)
 		assert(CN.Config("extraBarsApplied") == "fives" and CN.Config("bar1").buttons == 5, "a pending Three rows of five applies at an out-of-combat login")
+		for i, key in ipairs({ "bar4", "bar5" }) do
+			local bar, base = CN.bars[key], CN.bars[i == 1 and "bar1" or "bar2"]
+			assert(CN.Slab.joined[key], "a pending Three rows of five at login joins " .. key .. " above its moved main bar")
+			Near(bar.holder:GetLeft(), base.holder:GetLeft(), "a pending Three rows of five at login aligns " .. key)
+		end
 		assert(#cold._blocked == 0 and #cold._errors == 0 and CK.ErrorCount() == 0, AB.Errors(cold))
 	end
 	for _, kind in ipairs({ "rows", "beside", "fives" }) do
@@ -162,6 +167,25 @@ for _, screen in ipairs(screens) do
 	K.Options.Write("ActionBars", "extraBarsLayout", "off")
 	assert(C.DeepEqual(named, namedCopy), "Off leaves a saved named layout's positions alone")
 	K.Layout.ApplyNamed(nil, named)
+	local lowered = {}
+	for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
+		local at = K.Layout.Get(key)
+		lowered["medallions:" .. key] = { anchor = at.anchor, x = at.x + (key == "actionbars.bar1" and -40 or 40), y = at.y + 30 }
+	end
+	local loweredCopy = C.DeepCopy(lowered)
+	K.Layout.ApplyNamed(lowered)
+	K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+	for i, key in ipairs({ "bar4", "bar5" }) do
+		local bar, base = ns.bars[key], ns.bars[i == 1 and "bar1" or "bar2"]
+		local k, kb = bar.holder:GetEffectiveScale(), base.holder:GetEffectiveScale()
+		assert(ns.Slab.joined[key], "a named layout that moves only bars 1 and 2: Three rows of five joins " .. key)
+		Near(bar.holder:GetLeft() * k, base.holder:GetLeft() * kb, "a named layout that moves only bars 1 and 2: " .. key .. " aligns with its moved main bar")
+	end
+	assert(C.DeepEqual(lowered, loweredCopy), "Three rows of five leaves a named layout of moved main bars alone")
+	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	Restored("Off after a named layout of moved main bars")
+	assert(C.DeepEqual(lowered, loweredCopy), "Off leaves a named layout of moved main bars alone")
+	K.Layout.ApplyNamed(nil, lowered)
 	local offered = {}
 	for _, choice in ipairs(option.options()) do offered[choice.value] = true end
 	assert(offered.fives, "the selector offers Three rows of five")

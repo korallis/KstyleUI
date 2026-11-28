@@ -630,6 +630,10 @@ local function StyleDefault(el)
 			end
 			el.styled[field] = always or applies or nil
 		end
+		local saved = over.attachTo and Entry(style .. ":" .. el.key)
+		if over.attachTo and not (saved and saved.anchor) then
+			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
+		end
 		Aspect(el, d, style)
 	end
 	if el.key == "databars.strip" then

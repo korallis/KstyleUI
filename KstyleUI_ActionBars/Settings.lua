@@ -272,16 +272,19 @@ function ns.ApplyExtraBars()
 	if preset then
 		local rootWidth = K.Layout.RootSize()
 		local _, _, _, gap = layouts.ActionBarGrid(aspect, "actionbars.bar1", nil, "medallions")
-		local stacked = wanted == "rows" or wanted == "fives"
 		for i, key in ipairs({ "bar4", "bar5" }) do
 			local parent = i == 1 and "actionbars.bar1" or "actionbars.bar2"
 			local x, y, w, h = K.Layout.Rect(parent)
-			if x then
-				local scale = stacked and K.Layout.Get(parent).scale or 1
+			if wanted == "fives" then
+				local lower = positions["medallions:" .. parent]
+				local scale = type(lower) == "table" and lower.scale
+				positions["medallions:actionbars." .. key] = scale and { scale = scale } or nil
+			elseif x then
+				local scale = wanted == "rows" and K.Layout.Get(parent).scale or 1
 				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
 				local center = x + w / 2 - rootWidth / 2
 				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
-				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = stacked and y + h + gap * scale or y + h - bh, scale = scale }
+				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = wanted == "rows" and y + h + gap or y + h - bh, scale = scale }
 			end
 		end
 	end

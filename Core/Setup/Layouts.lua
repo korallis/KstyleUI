@@ -1005,7 +1005,13 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	local slab, side = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_SIDE
 	if group == "bars" then
 		local parent = key == "actionbars.bar4" and left or right
-		if fives then parent = Layouts.ActionBarPlace(class, name, key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2", "medallions") or parent end
+		if fives then
+			local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
+			parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or parent
+			local saved = ns.Store.IsLoaded() and ns.Store.Layout()["medallions:" .. lower]
+			local offset = gap * (type(saved) == "table" and tonumber(saved.scale) or 1)
+			return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + offset, attachTo = lower, side = "above", offset = offset }
+		end
 		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
 		if kind == "rows" then return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + gap } end
 		local sign = key == "actionbars.bar4" and -1 or 1
