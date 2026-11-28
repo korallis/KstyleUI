@@ -1668,7 +1668,7 @@ end
 function Layout.Movement(key, left, bottom, w, h)
 	local el = elements[key]
 	local l, b, side = LinkedRect(el, w, h, 0)
-	if el.presetLink and not (Entry(el.key) or {}).attachTo then l = nil end
+	if el.presetLink and not (Entry(el.key) or {}).attachTo then l, side = nil, nil end
 	if side == "point" then
 		local link = Copy(el.settings.link)
 		link.x, link.y = (link.x or 0) + left - l, (link.y or 0) + bottom - b

@@ -229,6 +229,7 @@ for _, screen in ipairs(screens) do
 		local k = K.Scale.Root():GetEffectiveScale()
 		env._cursor = { (px + K.Scale.Origin()) * k, py * k }
 	end
+	assert(K.Layout.Update("actionbars.bar4", { link = { point = "BOTTOM", target = "TOP" } }), label .. ": a point link on bar4 saves without a target of its own")
 	local l4, b4, w4, h4 = K.Layout.Rect("actionbars.bar4")
 	local plate = Mode.Plate("actionbars.bar4")
 	Cursor(l4 + w4 / 2, b4 + h4 / 2)
