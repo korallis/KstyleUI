@@ -1,5 +1,5 @@
 """Bake the class centrepieces: the race vessels and the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
-the rogue's vial into Medallions/Vial/.
+the rogue's vial into Medallions/Vial/, the warrior's shield into Medallions/Shield/.
 
 The orb replaces the crest's painted emblem in the hub's opening (KstyleUI_ActionBars/SlabOrb.lua). orb.py, the Blender rig,
 renders each layer framed on its glass alone; this packs the frames for the game:
@@ -29,11 +29,19 @@ The rogue's vial (--klass rogue) packs into Media/Textures/Medallions/Vial/ in t
 - Cold, Venom, Premeditation, Mark: Cold Blood's threads of blood, Venom's boiling, Premeditation's ring of smoke and Death
   Mark's brand, 128 px cells, additive.
 
+The warrior's shield (--klass warrior) packs into Media/Textures/Medallions/Shield/ the same way:
+
+- Light<Tree>, Core<Tree>, Meniscus<Tree>: the battle fire in the shield's face for Arms, Fury and Protection, the crossed
+  blades lit when ready, and the fire's hot surface, additive.
+- Frame: the iron rim and the two crossed longswords on clear film over the fire, 256 px, drawn solid.
+- Gore: Gore Drinker's three trails of blood, 128 px cells, additive, one exact turn.
+- Reckless: Reckless Swings' blade arcs, masked to the vessel's rim as Heat is and shown a quarter of the rim per stack.
+
 Layers framed on the glass are rendered with the glass at radius 1 and sized in game by the race's glass radius, so one
 light serves every vessel. A loop renders twice its frames and cross-fades the second half into the first in linear
 light, so it closes without a seam; the missiles circle exactly one turn instead.
 
-    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter|rogue]
+    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter|rogue|warrior]
 
 Needs Blender 5.x (BLENDER, --blender or blender on the PATH), numpy and Pillow.
 """
@@ -60,6 +68,7 @@ RACES = {"human": "Human", "gnome": "Gnome", "orc": "Orc", "scourge": "Scourge",
 SCHOOLS = ("arcane", "fire", "frost")
 TREES = ("beast", "marks", "survival")
 POISONS = ("assassination", "combat", "subtlety")
+ARMS = ("arms", "fury", "prot")
 CELLS, SECONDS, MASTER, SAMPLES = 16, 1.6, 512, 24
 RIME = 1.8  # frost on glass is faint beside the light it covers
 # name: (layer, school, cell px, light gain, or a gain per channel); a proc is lit in its own school, and Clearcasting's
@@ -85,6 +94,12 @@ VIAL = {
     "Venom": ("venom", "assassination", 128, 1.0),
     "Premeditation": ("premeditation", "subtlety", 128, 1.0),
     "Mark": ("mark", "subtlety", 128, 1.0),
+}
+SHIELD = {
+    **{f"Light{s.capitalize()}": ("light", s, 256, 1.0) for s in ARMS},
+    **{f"Core{s.capitalize()}": ("core", s, 128, 1.0) for s in ARMS},
+    "Gore": ("gore", "fury", 128, 1.0),
+    "Reckless": ("reckless", "fury", 128, 1.4),
 }
 
 
@@ -181,12 +196,13 @@ def main(argv=None):
     parser.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender"))
     parser.add_argument("--work", type=Path, help="keep the rendered frames here")
     parser.add_argument("--only", default="", help="comma-separated texture names (VesselHuman, LightArcane, Glass, Meniscus, Rime...)")
-    parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue")
-    parser.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue"), help="mage: the vessels and the orb; hunter: the bow; rogue: the vial")
+    parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue, .../Shield for the warrior")
+    parser.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior"),
+                        help="mage: the vessels and the orb; hunter: the bow; rogue: the vial; warrior: the shield")
     args = parser.parse_args(argv)
-    hunter, rogue = args.klass == "hunter", args.klass == "rogue"
-    own = hunter or rogue
-    args.out = args.out or ROOT / "Media/Textures/Medallions" / ("Bow" if hunter else "Vial" if rogue else "Orbs")
+    hunter, rogue, warrior = args.klass == "hunter", args.klass == "rogue", args.klass == "warrior"
+    own = hunter or rogue or warrior
+    args.out = args.out or ROOT / "Media/Textures/Medallions" / ("Bow" if hunter else "Vial" if rogue else "Shield" if warrior else "Orbs")
     if not args.blender:
         parser.error("no Blender found; set BLENDER or pass --blender")
     only = set(filter(None, args.only.split(",")))
@@ -206,6 +222,8 @@ def main(argv=None):
         made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", "bow", "hunter"))
     if rogue and wanted("Frame"):
         made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", "vial", "rogue"))
+    if warrior and wanted("Frame"):
+        made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", "shield", "warrior"))
     if rogue and wanted("Mask"):
         # white with the outline in alpha, as Textures/OrbMask.png is, so the game's mask reads the outline from alpha
         white = linear(render(args.blender, env, work, "human", "mask", "", 1.0, "rogue")[0])
@@ -214,19 +232,19 @@ def main(argv=None):
         args.out.mkdir(parents=True, exist_ok=True)
         Image.fromarray(rgba, "RGBA").save(args.out / "Mask.png", optimize=True)
         made.append(args.out / "Mask.png")
-    for name, (layer, school, cell, gain) in (BOW if hunter else VIAL if rogue else SHEETS).items():
+    for name, (layer, school, cell, gain) in (BOW if hunter else VIAL if rogue else SHIELD if warrior else SHEETS).items():
         if wanted(name):
             # the glass's edge sits at 1/1.025 of the half cell (orb.py frames 2.05 glass radii); the core's rays fade out
             inner = 0.55 if layer == "core" else 0.95
             frames = [fade(linear(f), inner) for f in render(args.blender, env, work, "human", layer, school, 1.0, args.klass)]
-            # the barrage and Rapid Killing render one exact turn of their bolts (orb.py); every other layer crossfades its two halves
-            frames = frames if layer in ("barrage", "rapid") else loop(frames)
-            frames = [rim(f) for f in frames] if layer == "heat" else frames
+            # the barrage, Rapid Killing and Gore Drinker render one exact turn of their bolts (orb.py); every other layer crossfades its two halves
+            frames = frames if layer in ("barrage", "rapid", "gore") else loop(frames)
+            frames = [rim(f) for f in frames] if layer in ("heat", "reckless") else frames
             made.append(write_rgb(sheet(frames, cell, gain), args.out / f"{name}.png"))
     if not own and wanted("Glass"):
         glass = linear(render(args.blender, env, work, "human", "glass", "", 1.0)[0])
         made.append(write_rgb(shrink(glass, 256), args.out / "Glass.png"))
-    for school in TREES if hunter else POISONS if rogue else SCHOOLS:
+    for school in TREES if hunter else POISONS if rogue else ARMS if warrior else SCHOOLS:
         name = "Meniscus" + school.capitalize()
         if wanted(name):
             band = linear(render(args.blender, env, work, "human", "meniscus", school, 1.0, args.klass)[0])

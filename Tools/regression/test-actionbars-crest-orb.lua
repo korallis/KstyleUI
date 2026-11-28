@@ -1,4 +1,4 @@
--- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, the poison rises across the whole baked liquid, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay, and the vial's cooldown, Vanish's sigil among them, has one owner.
+-- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, the poison rises across the whole baked liquid, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay, and the vial's cooldown, Vanish's sigil among them, has one owner. Its second piece gives the warrior a shield with crossed longswords over battle fire in the tree's colour: the fire fills as Sweeping Strikes, Death Wish or Last Stand returns (else Recklessness, else Heroic Strike), Gore Drinker and Reckless Swings (a quarter of the rim per stack, only while Flurry or Sweeping Strikes holds the hip groove) light inside it on Fury, and the Shield Block ward stays over it.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Piece, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Piece, R.Updating, R.Clean
 local Scene = dofile("Tools/render/scene.lua")
@@ -980,6 +980,191 @@ do
 	Clean(env, K)
 	env, K, ns = Rogue(COMBAT, 2, nil, { frames = true })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no vial")
+	Clean(env, K)
+end
+
+-- The warrior's shield (the orb plan's second piece): each tree's battle fire holds its own great cooldown, Sweeping Strikes on
+-- Arms, Death Wish on Fury and Last Stand on Protection, else Recklessness, else Heroic Strike; the rail stands the rest.
+local ARMS = { 1719, 871, 2687, 20230, 12292 }
+local FURY = { 1719, 871, 2687, 12328, 12319 }
+local PROT = { 1719, 871, 2687, 12975, 2565, 23925 }
+
+local function Warrior(known, tree, opts)
+	opts = opts or {}
+	opts.known, opts.tree = known, tree
+	local before = opts.before
+	opts.before = function(e, K, ns)
+		e.UnitRace = function() return "Orc", "Orc", 2 end
+		e.UnitSex = function() return 2 end
+		e.GetShapeshiftFormID = function() return e._form end
+		if before then before(e, K, ns) end
+	end
+	return New("WARRIOR", opts)
+end
+
+for _, case in ipairs({
+	{ known = ARMS, tree = 1, spell = 12292, school = "Arms", gone = "sweeping", seats = { "reck", "wall", "bloodrage", "retaliation" } },
+	{ known = FURY, tree = 2, spell = 12328, school = "Fury", gone = "wish", seats = { "reck", "wall", "bloodrage" } },
+	{ known = PROT, tree = 3, spell = 12975, school = "Prot", gone = "stand", seats = { "reck", "wall", "bloodrage" } },
+	{ known = { 1719, 871 }, tree = 3, spell = 1719, school = "Prot", gone = "reck", seats = { "wall" } },
+	{ known = { 78 }, tree = 2, spell = 78, school = "Fury", seats = {} },
+}) do
+	local env, K, ns = Warrior(case.known, case.tree)
+	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a warrior's crest shows the shield")
+	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the shield holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
+	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
+		case.school .. ": the battle fire, the lit blades and the fire's surface are the tree's own (" .. tostring(File(orb.fill)) .. ")")
+	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Shield[\\/]"), case.school .. ": the fire is the shield's sheet, not the orb's")
+	assert(Vessel(orb) == "VesselOrc", "the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not orb.glow and Over(orb) and tostring(Over(orb):GetTexture()):find("Shield[\\/]Frame"), case.school .. ": the shield and blades are drawn over the fire in place of the glass, with no ready glow")
+	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the shield holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	local seats = Seats(ns)
+	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the shield's cooldown to the shield (" .. seats .. ")")
+	for _, key in ipairs(case.seats) do
+		assert(seats:find("," .. key .. ",", 1, true), case.school .. ": the rail stands " .. key .. " (" .. seats .. ")")
+	end
+	assert(Updating(orb) == 0, "nothing in the shield runs OnUpdate")
+	Clean(env, K)
+end
+
+-- Death Wish spent empties the fire, which refills over its own three minutes; the global cooldown alone leaves it full, and its
+-- return flares the shield once.
+do
+	local env, K, ns = Warrior(FURY, 2)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Death Wish ready: the fire is full and the blades lit")
+	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the fire full")
+	orb.flare.play:Stop()
+	Cooling(env, 12328, 180)
+	assert(not orb.ready:IsShown() and orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "spent: the blades go dark and the fire's surface rides it down, with no flare")
+	local finish, direction = Timed(orb)
+	assert(finish == env._now + 180 and direction == env.Enum.StatusBarTimerDirection.ElapsedTime and Due(env, orb) == env._now + 180,
+		"the fire refills over Death Wish's own three minutes, which the game advances")
+	Elapse(env, orb, 179)
+	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before Death Wish returns the shield is still spent")
+	Elapse(env, orb, 2)
+	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the fire is full again and the shield flares")
+	orb.flare.play:Stop()
+	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
+	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "and the cooldown event after the timer does not flare a second time")
+	Clean(env, K)
+end
+
+-- Fury's shield holds Gore Drinker's trails, lit while its buff is up, and Reckless Swings' arcs, a quarter of the rim per stack, built
+-- only while Flurry or Sweeping Strikes takes the hip groove where Reckless Swings would otherwise stand; Arms and Protection build none.
+do
+	local env, K, ns = Warrior(FURY, 2)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Gore" and #orb.procs[2].fires == 4 and File(orb.procs[2].fires[1]) == "Reckless",
+		"Fury with Flurry: the shield holds Gore Drinker and Reckless Swings' four stacks")
+	assert(Lit(orb) == "00", "nothing up: no trails, no arcs (" .. Lit(orb) .. ")")
+	Up(env, 1323969)
+	assert(Lit(orb) == "10", "Gore Drinker up lights its trails alone (" .. Lit(orb) .. ")")
+	for _, count in ipairs({ 1, 2, 3, 4, 2 }) do
+		Up(env, 1329555, count)
+		assert(Heat(orb, orb.procs[2]) == count, count .. " Reckless Swings stacks fill " .. count .. " quarters of the rim, not " .. Heat(orb, orb.procs[2]))
+	end
+	local light = orb.fill:GetWidth()
+	for n, fire in ipairs(orb.procs[2].fires) do
+		assert(fire:GetWidth() > light, "Reckless Swings' stack " .. n .. " burns on the rim, outside the fire (" .. fire:GetWidth() .. " over " .. light .. ")")
+	end
+	Up(env, nil)
+	assert(Lit(orb) == "00" and Heat(orb, orb.procs[2]) == 0, "both fade when their buffs drop")
+	assert(Updating(orb) == 0, "nothing in the shield runs OnUpdate")
+	Clean(env, K)
+	env, K, ns = Warrior({ 1719, 871, 12328 }, 2)
+	orb = Seated(ns, "crestOrb")
+	assert(#orb.procs == 1 and File(orb.procs[1].fires[1]) == "Gore", "Fury with neither Flurry nor Sweeping Strikes: Reckless Swings keeps the hip groove and the shield builds Gore Drinker alone")
+	Clean(env, K)
+	for _, each in ipairs({ { ARMS, 1 }, { PROT, 3 } }) do
+		env, K, ns = Warrior(each[1], each[2])
+		assert(#Seated(ns, "crestOrb").procs == 0, "tree " .. each[2] .. ": no proc art is built")
+		Clean(env, K)
+	end
+end
+
+-- In Defensive Stance the Shield Block ward stays drawn over Protection's shield.
+do
+	local env, K, ns = Warrior(PROT, 3, { before = function(e) e._form = 18 end })
+	env.SetTarget(true)
+	env.RunTimers()
+	local over = Over(Seated(ns, "crestOrb")):GetParent():GetFrameLevel()
+	local ward
+	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
+		if p.spec.key == "crestHipRight" and p:IsShown() then ward = p end
+	end
+	assert(ward and ward.spec.look == "ward", "Defensive Stance: Shield Block's ward shows")
+	assert(ward:GetFrameLevel() > over, "the ward is drawn over the shield (" .. ward:GetFrameLevel() .. " over " .. over .. ")")
+	Clean(env, K)
+end
+
+-- With the rail off the cooldown row stands what the shield does not hold: Last Stand, cast as one spell and buffed as another,
+-- stays with the shield, and goes back to the row when the shield is switched off or the style changes to Frames.
+do
+	local env, K, ns = Warrior(PROT, 3, { before = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end })
+	local rim = Rim(ns)
+	assert(Seated(ns, "crestOrb") and rim[1719] and rim[871] and not rim[12976], "rail off: Recklessness and Shield Wall stand on the cooldown row and the shield keeps Last Stand")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(not Seated(ns, "crestOrb") and rim[12976], "shield off too: Last Stand goes back to the cooldown row")
+	K.Options.Write("ActionBars", "crestOrb", true)
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") and not Rim(ns)[12976], "switched back on, the shield takes Last Stand again")
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and Rim(ns)[12976], "changed to Frames: the shield leaves and the row stands Last Stand")
+	Clean(env, K)
+end
+
+-- Switched off, or under Frames, the shield steps aside and Death Wish goes back to the rail; switched off while the game holds the
+-- crest, the shield keeps Death Wish until the restriction lifts, then hands it over in one step.
+do
+	local env, K, ns = Warrior(FURY, 2, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held() and Seats(ns):find(",wish,", 1, true), "switched off, no shield shows and Death Wish stands on the rail (" .. Seats(ns) .. ")")
+	K.Options.Write("ActionBars", "crestOrb", true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	assert(orb and not Seats(ns):find(",wish,", 1, true), "switched back on, the shield takes Death Wish")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",wish,", 1, true), "switched off while restricted, the shield keeps Death Wish")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",wish,", 1, true), "the restriction lifted, Death Wish stands on the rail (" .. Seats(ns) .. ")")
+	Clean(env, K)
+	env, K, ns = Warrior(FURY, 2, { frames = true })
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no shield")
+	Clean(env, K)
+end
+
+-- Aura data going secret with Gore Drinker up raises no error and keeps the shield; after the restriction the trails show its state.
+do
+	local env, K, ns = Warrior(FURY, 2)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	Up(env, 1323969)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	Up(env, nil)
+	assert(Seated(ns, "crestOrb") == orb, "while auras are secret the shield stays")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	orb = Seated(ns, "crestOrb")
+	assert(orb and Lit(orb) == "00", "after the restriction the dropped Gore Drinker shows dark (" .. tostring(orb and Lit(orb)) .. ")")
 	Clean(env, K)
 end
 

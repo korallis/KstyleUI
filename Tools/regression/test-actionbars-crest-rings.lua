@@ -34,6 +34,9 @@ local function New(class, known, opts)
 			e.GetShapeshiftFormID = function() return e._form end
 		end,
 	})
+	-- The warrior's shield holds Recklessness, the rim's first sigil here, as its fallback; test-actionbars-crest-orb.lua owns that, so
+	-- these rings run with it switched off.
+	if class == "WARRIOR" then K.Options.Write("ActionBars", "crestOrb", false) end
 	AB.Enable(env, K)
 	if opts.frames then K.Options.Write("HudStyle", "style", "frames") end
 	env.RunTimers()

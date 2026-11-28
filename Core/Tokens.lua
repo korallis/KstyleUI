@@ -623,6 +623,18 @@ TEXTURES.vialPremeditation = { file = "Textures\\Medallions\\Vial\\Premeditation
 TEXTURES.vialMark = { file = "Textures\\Medallions\\Vial\\Mark.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.vialFrame = { file = "Textures\\Medallions\\Vial\\Frame.png" }
 TEXTURES.vialMask = { file = "Textures\\Medallions\\Vial\\Mask.png" }
+TEXTURES.shieldLightArms = { file = "Textures\\Medallions\\Shield\\LightArms.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldCoreArms = { file = "Textures\\Medallions\\Shield\\CoreArms.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldMeniscusArms = { file = "Textures\\Medallions\\Shield\\MeniscusArms.png" }
+TEXTURES.shieldLightFury = { file = "Textures\\Medallions\\Shield\\LightFury.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldCoreFury = { file = "Textures\\Medallions\\Shield\\CoreFury.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldMeniscusFury = { file = "Textures\\Medallions\\Shield\\MeniscusFury.png" }
+TEXTURES.shieldLightProt = { file = "Textures\\Medallions\\Shield\\LightProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldCoreProt = { file = "Textures\\Medallions\\Shield\\CoreProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldMeniscusProt = { file = "Textures\\Medallions\\Shield\\MeniscusProt.png" }
+TEXTURES.shieldGore = { file = "Textures\\Medallions\\Shield\\Gore.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldReckless = { file = "Textures\\Medallions\\Shield\\Reckless.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldFrame = { file = "Textures\\Medallions\\Shield\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },

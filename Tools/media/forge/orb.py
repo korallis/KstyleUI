@@ -2,12 +2,13 @@
 
 One centrepiece per class, one vessel per race round it. The mage's is a glass orb (an arcane crystal star in its orbit
 rings, wrapped in swirling mage light); the hunter's (--klass hunter) is a winged spirit bow, drawn and nocked, with the
-tree's wind rising behind it. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
+tree's wind rising behind it; the warrior's (--klass warrior) is two longswords crossed over a round shield's iron rim,
+with the tree's battle fire rising in the shield's face. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
 as the cooldown recovers. A proc floods it with its school's own effect.
 
-    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter]
-        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival]
-        [--proc clearcasting|missile|heating|fingers|rapid] [--frames a:b|n,n] [--size 720] [--samples 24]
+    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior]
+        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot]
+        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless] [--frames a:b|n,n] [--size 720] [--samples 24]
 """
 import argparse
 import math
@@ -25,7 +26,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -34,8 +35,8 @@ ap.add_argument("--samples", type=int, default=24)
 ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame's width in opening radii")
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
-ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's or a rogue's tree: light it in that tree's colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark"])))
+ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's or a warrior's tree: light it in that tree's colour")
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -59,8 +60,8 @@ def srgb(hexv):
     return tuple(lin(int(hexv[i:i + 2], 16) / 255.0) for i in (0, 2, 4)) + (1.0,)
 
 
-# the class colour the preview's hub wears: the mage's (Core/Appearance.lua) or the hunter's jewelHawk (Core/Tokens.lua)
-MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e"}[args.klass]
+# the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk or the warrior's gilt (Core/Tokens.lua)
+MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -102,13 +103,17 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
            # schoolShadow (Core/Tokens.lua)
            "assassination": ("6fdc5a", ["000000", "041806", "1a6a14", "6fdc5a", "d4ffc0", "ffffff"], "e8ffd8"),
            "combat": ("ffd36e", ["000000", "1e1002", "7a4a08", "ffc23a", "fff0b8", "ffffff"], "fff0b8"),
-           "subtlety": ("9d7bff", ["000000", "0e0626", "3a1f8a", "9d7bff", "e2d8ff", "ffffff"], "e2d8ff")}
+           "subtlety": ("9d7bff", ["000000", "0e0626", "3a1f8a", "9d7bff", "e2d8ff", "ffffff"], "e2d8ff"),
+           # the warrior's three trees' battle fire, the plan's colours: Arms in amber, Fury in blood red, Protection in steel blue
+           "arms": ("ffa62e", ["000000", "1c0c00", "6e3604", "ffa62e", "ffe0a0", "ffffff"], "ffe6b0"),
+           "fury": ("e8242a", ["000000", "1e0204", "760a10", "e8242a", "ffb0a0", "fff4f0"], "ffc0b0"),
+           "prot": ("6ea6ea", ["000000", "02081a", "123c78", "6ea6ea", "d0e6ff", "ffffff"], "e0eeff")}
 LIGHT = MAGE
 if args.school:
     LIGHT, R["ramp"], R["accent"] = SCHOOLS[args.school]
 if args.re:
     R["re"] = args.re
-SCHOOL["rapid"] = LIGHT
+SCHOOL["rapid"] = SCHOOL["gore"] = SCHOOL["reckless"] = LIGHT
 RE = R["re"]
 
 
@@ -130,6 +135,8 @@ READY = dict(BASE, power=0.64, speed=0.13, star=1.3, sharp=5.5, accent=0.45, gly
 PROC_BASE = dict(READY, power=0.68, speed=0.30, star=1.6, sharp=7.0, accent=0.8, glyph=1.0, spin=0.3, light=1.4, rays=0.55, arcs=0.6)
 PROCS = {
     "rapid": dict(PROC_BASE, bolts=1.0),  # the hunter's Rapid Killing: spectral arrows streaking round inside the wind
+    "gore": dict(PROC_BASE, bolts=1.0),  # the warrior's Gore Drinker: drops of blood drawn round inside the shield
+    "reckless": dict(PROC_BASE, fire=1.0),  # the warrior's Reckless Swings: blade arcs sweeping the vessel's rim
     "clearcasting": dict(PROC_BASE, clear=1.0),
     "missile": dict(PROC_BASE, bolts=1.0, clear=0.25),
     "heat1": dict(PROC_BASE, power=0.6, fire=0.95, fh=0.36, arcs=0.15, rays=0.25, speed=0.18, star=1.3),
@@ -1418,8 +1425,227 @@ def hunter_apply(s):
             o.hide_render = amt < 0.02
 
 
+# ----------------------------------------------------------------------------------------------- the warrior's shield
+WAR = {}
+
+
+def blade_outline(length, base, ricasso=0.0):
+    """A longsword blade along +y from its root: straight edges narrowing to a point over its last fifth."""
+    pts = [(base / 2, 0.0), (base / 2, ricasso), (base * 0.42, length * 0.8), (0.0, length), (-base * 0.42, length * 0.8), (-base / 2, ricasso), (-base / 2, 0.0)]
+    return pts
+
+
+def warrior_build():
+    """The warrior's centrepiece in place of the glass orb; WAR keeps its materials and its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail] + [m[0] for m in MOTES]:
+        o.hide_render = True
+    S = RE / 0.76
+    # the battle fire in the shield's face: tongues of flame rising through a forge glow, embers riding them, a hot
+    # surface at the fill line; the light is the tree's own and fills from the bottom as the cooldown returns
+    fmat, fg = material("BattleFire")
+    Pf = fg.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = fg.sep(Pf)
+    lv = fg.value("level", 1.0)
+    pw = fg.value("power", 0.6)
+    ph = fg.value("phase", 0.0)
+    men = fg.value("men", 0.0)
+    tm = fg.value("time", 0.0)
+    r = fg.m("DIVIDE", fg.v("LENGTH", Pf), RE)
+    # tongues: a noise stretched upright and drifting up, so it reads as flame rather than wind
+    v = fg.xyz(fg.m("MULTIPLY", x, 4.2), fg.m("SUBTRACT", fg.m("MULTIPLY", y, 1.5), fg.m("MULTIPLY", ph, 14.0)), fg.m("MULTIPLY", r, 1.2))
+    n = fg.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    fg.L.new(v, n.inputs["Vector"])
+    fg.feed(n.inputs["W"], fg.m("MULTIPLY", ph, 3.0))
+    n.inputs["Scale"].default_value = 1.4
+    n.inputs["Detail"].default_value = 3.0
+    n.inputs["Distortion"].default_value = 0.6
+    ridge = fg.m("SUBTRACT", 1.0, fg.m("ABSOLUTE", fg.m("SUBTRACT", fg.m("MULTIPLY", n.outputs["Fac"], 2.0), 1.0)))
+    tongue = fg.m("POWER", ridge, 4.0)
+    # the flame thins towards its tips: brighter low in the shield, licking upward
+    rise = fg.m("SUBTRACT", 1.0, fg.m("MULTIPLY", fg.smooth(fg.m("DIVIDE", y, RE), -0.9, 1.0), 0.55))
+    forge = fg.m("SUBTRACT", 1.0, fg.smooth(r, 0.0, 1.0))
+    # embers: fine bright specks carried up with the flame
+    ev = fg.xyz(fg.m("MULTIPLY", x, 9.0), fg.m("SUBTRACT", fg.m("MULTIPLY", y, 9.0), fg.m("MULTIPLY", ph, 60.0)), 0.0)
+    ember = fg.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature="F1")
+    fg.L.new(ev, ember.inputs["Vector"])
+    fg.feed(ember.inputs["W"], fg.m("MULTIPLY", ph, 4.0))
+    ember.inputs["Scale"].default_value = 2.2
+    sparks = fg.m("MULTIPLY", fg.m("SUBTRACT", 1.0, fg.smooth(ember.outputs["Distance"], 0.0, 0.07)), 1.4)
+    edge = fg.m("MULTIPLY", fg.m("EXPONENT", fg.m("MULTIPLY", fg.m("POWER", fg.m("DIVIDE", fg.m("SUBTRACT", r, 0.95), 0.05), 2.0), -1.0)), 0.4)
+    dens = fg.m("ADD", fg.m("ADD", fg.m("MULTIPLY", fg.m("ADD", fg.m("MULTIPLY", tongue, 1.15), fg.m("MULTIPLY", forge, 0.55)), rise), sparks), edge)
+    # the fill line, its surface flickering
+    flick = fg.node("ShaderNodeTexNoise")
+    fg.L.new(fg.xyz(fg.m("MULTIPLY", x, 4.0), fg.m("MULTIPLY", tm, 1.4), 0.0), flick.inputs["Vector"])
+    flick.inputs["Scale"].default_value = 1.8
+    yy = fg.m("ADD", fg.m("DIVIDE", y, RE), fg.m("MULTIPLY", fg.m("SUBTRACT", flick.outputs["Fac"], 0.5), 0.1))
+    ly = fg.m("SUBTRACT", fg.m("MULTIPLY", lv, 2.08), 1.04)
+    fill = fg.m("SUBTRACT", 1.0, fg.smooth(fg.m("SUBTRACT", yy, ly), -0.03, 0.03))
+    tot = fg.m("MULTIPLY", fg.m("MULTIPLY", dens, fg.m("MULTIPLY", pw, 0.8)), fg.m("ADD", fg.m("MULTIPLY", fill, 0.94), 0.06))
+    band = fg.m("EXPONENT", fg.m("MULTIPLY", fg.m("POWER", fg.m("DIVIDE", fg.m("SUBTRACT", yy, ly), 0.035), 2.0), -1.0))
+    tot = fg.m("ADD", tot, fg.m("MULTIPLY", band, fg.m("MULTIPLY", men, fg.m("ADD", 0.45, fg.m("MULTIPLY", tongue, 1.2)))))
+    inside = fg.m("SUBTRACT", 1.0, fg.smooth(r, 0.97, 1.0))
+    col = fg.ramp(fg.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    fg.additive(fg.scalec(col, inside))
+    WAR["fire"] = fg
+    face = disc("BattleFire", RE, fmat, z=-0.5)
+    no_shadow(face)
+    WAR["light"] = {face}
+
+    # the shield: a round iron rim, a riveted inner band, the face open on the fire, a domed boss behind the cross
+    before = set(bpy.data.objects)
+    iron = metal("Iron", "5c5f66", 0.38, noise=0.12)
+    dark = metal("DarkIron", "2e3036", 0.5, noise=0.1)
+    gilt = metal("WarGilt", GILT, 0.26, noise=0.06)
+    steel = metal("BladeSteel", "d4dae2", 0.14, noise=0.04)
+    grip = metal("WarGrip", "4a2a18", 0.75, metallic=0.0, noise=0.12)
+    ruby = metal("PommelRuby", "a8101a", 0.08, metallic=0.0, emit=("ff2a20", 0.4))
+    torus("ShieldRim", 0.955 * RE, 0.045 * RE, iron, rsegs=16, loc=(0, 0, 0.02))
+    torus("ShieldLip", 0.885 * RE, 0.018 * RE, dark, rsegs=10, loc=(0, 0, 0.03))
+    torus("ShieldBead", 1.0 * RE, 0.014 * RE, gilt, rsegs=8, loc=(0, 0, 0.05))
+    for i in range(16):
+        a = 2 * math.pi * (i + 0.5) / 16
+        o = uvsphere(f"Rivet{i}", 0.026 * RE, gilt, segs=16, rings=8)
+        o.location = (0.955 * RE * math.cos(a), 0.955 * RE * math.sin(a), 0.07)
+        o.scale.z = 0.6
+    boss = uvsphere("Boss", 0.2 * RE, iron, segs=48, rings=24)
+    boss.location = (0, 0, -0.08)
+    boss.scale.z = 0.55
+    torus("BossRing", 0.2 * RE, 0.02 * RE, gilt, rsegs=8, loc=(0, 0, -0.06))
+    # two longswords crossed: steel blades with a fuller, gilt quillons that curl, leather grips wound with gilt wire,
+    # gilt pommels set with a ruby; the right-leaning sword lies over the other at the crossing
+    blades = []
+    for k, ang in enumerate((-45.0, 45.0)):
+        z0 = 0.12 + 0.05 * k
+        rot = Matrix.Translation((0, 0, z0)) @ Matrix.Rotation(math.radians(ang), 4, "Z")
+        root = -0.4 * RE  # the blade's root along the sword, the crossguard sits there
+        blen, bw = 1.34 * RE, 0.16 * RE
+        xf = rot @ Matrix.Translation((0, root, 0))
+        outline = blade_outline(blen, bw, 0.08 * RE)
+        mesh_obj(f"Blade{k}", lambda bm, xf=xf, outline=outline: prism(bm, outline, 0.018, xf), steel, smooth=False)
+        fuller = strip([(0, 0.1 * RE), (0, blen * 0.74)], [bw * 0.2, bw * 0.1])
+        mesh_obj(f"Fuller{k}", lambda bm, xf=xf, fuller=fuller: prism(bm, fuller, 0.006, xf, 0.011), dark, smooth=False)
+        blades.append((xf, outline))
+        guard = [(-0.27 * RE, 0.045 * RE), (-0.19 * RE, 0.0), (0.19 * RE, 0.0), (0.27 * RE, 0.045 * RE)]
+        tube(f"Guard{k}", [(*(xf @ Vector((gx, gy, 0.02)))[:2], z0 + 0.02, 1.0 if abs(gx) < 0.25 * RE else 0.7) for gx, gy in guard], gilt, bevel=0.036 * RE, res=12)
+        for sg in (1, -1):
+            c = xf @ Vector((sg * 0.29 * RE, 0.065 * RE, 0.02))
+            uvsphere(f"Quillon{k}{sg}", 0.044 * RE, gilt, segs=16, rings=8).location = (c.x, c.y, z0 + 0.02)
+        tip = xf @ Vector((0, -0.34 * RE, 0))
+        tube(f"Grip{k}", [(*(xf @ Vector((0, -0.02 * RE, 0)))[:2], z0 + 0.01), (tip.x, tip.y, z0 + 0.01)], grip, bevel=0.046 * RE, res=4)
+        for w in range(6):
+            c = xf @ Vector((0, -(0.06 + 0.05 * w) * RE, 0))
+            torus(f"Wire{k}{w}", 0.048 * RE, 0.008 * RE, gilt, segs=32, rsegs=6, loc=(c.x, c.y, z0 + 0.01), rot=(math.radians(90), 0, math.radians(ang)))
+        pc = xf @ Vector((0, -0.39 * RE, 0))
+        pommel = uvsphere(f"Pommel{k}", 0.075 * RE, gilt, segs=24, rings=12)
+        pommel.location = (pc.x, pc.y, z0 + 0.01)
+        pommel.scale.z = 0.6
+        ico(f"Ruby{k}", 0.033 * RE, ruby, loc=(pc.x, pc.y, z0 + 0.05), sub=2)
+    WAR["shield"] = set(bpy.data.objects) - before
+
+    # ready: the blades' edges and the crossing take the tree's light, a glint running up each edge
+    gmat, gg_ = material("BladeGlow")
+    Pg = gg_.node("ShaderNodeTexCoord").outputs["Object"]
+    ga = gg_.value("amt", 0.0)
+    gt = gg_.value("time", 0.0)
+    gx, gy, _ = gg_.sep(Pg)
+    rr = gg_.m("DIVIDE", gg_.v("LENGTH", Pg), RE)
+    # the two blade lines, x = y and x = -y, as distance in glass radii
+    d1 = gg_.m("DIVIDE", gg_.m("ABSOLUTE", gg_.m("SUBTRACT", gx, gy)), 1.4142 * RE)
+    d2 = gg_.m("DIVIDE", gg_.m("ABSOLUTE", gg_.m("ADD", gx, gy)), 1.4142 * RE)
+    def line(d, along):
+        core = gg_.m("EXPONENT", gg_.m("MULTIPLY", gg_.m("MULTIPLY", d, d), -500.0))
+        halo = gg_.m("MULTIPLY", gg_.m("EXPONENT", gg_.m("MULTIPLY", gg_.m("MULTIPLY", d, d), -160.0)), 0.18)
+        # a glint running from the guard to the point, once a loop
+        u = gg_.m("DIVIDE", along, RE)
+        run = gg_.m("FRACT", gg_.m("MULTIPLY", gt, 1.0 / 1.6))
+        pos = gg_.m("SUBTRACT", gg_.m("MULTIPLY", run, 1.4), 0.3)
+        glint = gg_.m("EXPONENT", gg_.m("MULTIPLY", gg_.m("POWER", gg_.m("SUBTRACT", u, pos), 2.0), -60.0))
+        span = gg_.m("MULTIPLY", gg_.smooth(u, -0.38, -0.22), gg_.m("SUBTRACT", 1.0, gg_.smooth(u, 0.86, 0.96)))
+        return gg_.m("MULTIPLY", gg_.m("ADD", gg_.m("ADD", core, halo), gg_.m("MULTIPLY", glint, gg_.m("ADD", core, gg_.m("MULTIPLY", halo, 2.5)))), span)
+    # along each blade towards its point: the 45-degree sword points up-right, the -45 one up-left
+    a1 = gg_.m("DIVIDE", gg_.m("ADD", gx, gy), 1.4142)
+    a2 = gg_.m("DIVIDE", gg_.m("SUBTRACT", gy, gx), 1.4142)
+    lines = gg_.m("ADD", line(d1, a1), line(d2, a2))
+    cross = gg_.m("ADD", gg_.m("EXPONENT", gg_.m("MULTIPLY", gg_.m("MULTIPLY", rr, rr), -60.0)),
+                  gg_.m("MULTIPLY", gg_.m("EXPONENT", gg_.m("MULTIPLY", rr, -6.0)), 0.25))
+    glow = gg_.m("MULTIPLY", gg_.m("ADD", lines, gg_.m("MULTIPLY", cross, 0.22)), gg_.m("MULTIPLY", ga, 0.7))
+    gg_.additive(gg_.scalec(gg_.ramp(gg_.m("MINIMUM", glow, 1.0), [(0.0, "000000"), (0.35, LIGHT), (0.8, tint(LIGHT, 0.6)), (1.0, "ffffff")]), 1.0), 0.85)
+    WAR["glow"] = gg_
+    gp = plane("BladeGlow", 2.9 * RE, gmat, 0.3)
+    no_shadow(gp)
+    WAR["core"] = {gp}
+
+    # Gore Drinker: drops of blood drawn round inside the shield and in to the crossing
+    bmat, bgl = material("Gore")
+    ba = bgl.value("amt", 0.0)
+    # a hot pale heart in each drop, so it reads over Fury's own blood-red light
+    lw = bgl.node("ShaderNodeLayerWeight")
+    heart = bgl.m("POWER", lw.outputs["Facing"], 2.0)
+    bgl.additive(bgl.scalec(bgl.mixc(bgl.m("SUBTRACT", 1.0, heart), bgl.rgb("ff2a1e"), bgl.rgb("ffe0d0")), ba), 2.6)
+    WAR["drops"] = (bgl, [])
+    for i in range(3):
+        trail = []
+        for j in range(30):
+            o = ico(f"Gore{i}_{j}", 0.05 * S * (1 - j / 31.0) ** 1.5 + 0.004, bmat, sub=2)
+            no_shadow(o)
+            trail.append(o)
+        WAR["drops"][1].append(trail)
+    WAR["gore"] = {o for trail in WAR["drops"][1] for o in trail}
+
+    # Reckless Swings: blade arcs sweeping round the rim, four strokes a turn; orbs.py masks it to the vessel's rim
+    smat, sw = material("Swings")
+    Ps = sw.node("ShaderNodeTexCoord").outputs["Object"]
+    sx, sy, _ = sw.sep(Ps)
+    sa = sw.value("amt", 0.0)
+    st = sw.value("time", 0.0)
+    sr = sw.m("DIVIDE", sw.v("LENGTH", Ps), RE)
+    th = sw.m("DIVIDE", sw.m("ADD", sw.m("ARCTAN2", sy, sx), math.pi), 2 * math.pi)
+    # four strokes, each a bright head with a fading tail, turning once a loop
+    u = sw.m("FRACT", sw.m("MULTIPLY", sw.m("ADD", th, sw.m("MULTIPLY", st, 1.0 / 1.6)), 4.0))
+    head = sw.m("MULTIPLY", sw.m("POWER", u, 5.0), sw.m("SUBTRACT", 1.0, sw.smooth(u, 0.95, 1.0)))
+    ring_ = sw.m("EXPONENT", sw.m("MULTIPLY", sw.m("POWER", sw.m("DIVIDE", sw.m("SUBTRACT", sr, 0.92), 0.06), 2.0), -1.0))
+    ns_ = sw.node("ShaderNodeTexNoise")
+    sw.L.new(sw.xyz(sw.m("MULTIPLY", sx, 6.0), sw.m("MULTIPLY", sy, 6.0), sw.m("MULTIPLY", st, 1.2)), ns_.inputs["Vector"])
+    ns_.inputs["Scale"].default_value = 2.0
+    streak = sw.m("ADD", 0.6, sw.m("MULTIPLY", ns_.outputs["Fac"], 0.8))
+    amt = sw.m("MULTIPLY", sw.m("MULTIPLY", sw.m("MULTIPLY", head, ring_), streak), sa)
+    sw.additive(sw.ramp(sw.m("MINIMUM", amt, 1.0), [(0.0, "000000"), (0.3, "8a1206"), (0.6, "ff5a1a"), (0.85, "ffd27a"), (1.0, "ffffff")]), 1.4)
+    WAR["swings"] = sw
+    sd = disc("Swings", RE, smat, z=0.4)
+    no_shadow(sd)
+    WAR["reckless"] = {sd}
+
+
+def warrior_apply(s):
+    f = WAR["fire"]
+    for k in ("level", "power", "phase", "men"):
+        f.values[k].outputs[0].default_value = s[k]
+    f.values["time"].outputs[0].default_value = s["t"]
+    WAR["glow"].values["amt"].outputs[0].default_value = max(0.0, s["star"] - 0.6) * 0.9 + 0.6 * s["flash"]
+    WAR["glow"].values["time"].outputs[0].default_value = s["t"]
+    WAR["swings"].values["amt"].outputs[0].default_value = s["fire"]
+    WAR["swings"].values["time"].outputs[0].default_value = s["t"]
+    bgl, trails = WAR["drops"]
+    amt = s.get("bolts", 0.0)
+    bgl.values["amt"].outputs[0].default_value = amt
+    for i, trail in enumerate(trails):
+        for j, o in enumerate(trail):
+            gore_place(o, s["t"] / 1.6, i, j, len(trail))
+            o.hide_render = amt < 0.02
+
+
+def gore_place(o, turn, i, j, n):
+    """A drop of trail i, j behind its head, `turn` turns into the loop: three drops a third of a turn apart spiral in from
+    the rim towards the crossing and back out, one turn per loop, so the loop closes."""
+    a = 2 * math.pi * turn + i * 2 * math.pi / 3 - j * 0.03
+    rr = RE * (0.5 + 0.28 * math.cos(a * 2 + i))
+    o.location = (rr * math.cos(a), rr * math.sin(a), 0.3 - 0.2 * j / n)
+
+
 if KLASS == "hunter":
     hunter_build()
+if KLASS == "warrior":
+    warrior_build()
 
 
 # ----------------------------------------------------------------------------------------------- the rogue's vial
@@ -1843,6 +2069,8 @@ def apply(s):
         hunter_apply(s)
     if KLASS == "rogue":
         rogue_apply(s)
+    if KLASS == "warrior":
+        warrior_apply(s)
 
 
 if args.layer:
@@ -1864,7 +2092,12 @@ if args.layer:
         ORB += [o for k in ("light", "core", "vial", "mask") + PROC_LAYERS for o in ROGUE[k]]
         SHOW = {"vessel": VESSEL | {back}, "light": ROGUE["light"], "meniscus": ROGUE["light"], "core": ROGUE["core"],
                 "vial": ROGUE["vial"], "mask": ROGUE["mask"], **{k: ROGUE[k] for k in PROC_LAYERS}}[L]
-    solid = L in ("vessel", "bow", "vial")
+    if KLASS == "warrior":
+        # the shield and swords on clear film, lit as the vessel is, drawn solid over the fire; everything else on black for ADD
+        ORB += [o for k in ("light", "shield", "core", "gore", "reckless") for o in WAR[k]]
+        SHOW = {"vessel": VESSEL | {back}, "light": WAR["light"], "meniscus": WAR["light"], "core": WAR["core"],
+                "shield": WAR["shield"], "gore": WAR["gore"], "reckless": WAR["reckless"]}[L]
+    solid = L in ("vessel", "bow", "vial", "shield")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -1886,9 +2119,10 @@ if args.layer:
             "meniscus": dict(level=0.5, power=0.0, accent=0.0, men=1.0), "clear": dict(power=0.0, accent=0.0, clear=1.0),
             "heat": dict(power=0.0, accent=0.0, fire=1.0, fh=1.0), "barrage": dict(bolts=1.0), "rime1": dict(power=0.5, rime=0.5),
             "rime2": dict(power=0.5, rime=1.0), "bow": dict(star=0.3), "rapid": dict(bolts=1.0), "vial": dict(), "mask": dict(),
-            "cold": dict(cold=1.0), "venom": dict(venom=1.0), "premeditation": dict(premeditation=1.0), "mark": dict(mark=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask")
-    looped = L in ("barrage", "rapid")
+            "cold": dict(cold=1.0), "venom": dict(venom=1.0), "premeditation": dict(premeditation=1.0), "mark": dict(mark=1.0),
+            "shield": dict(star=0.3), "gore": dict(bolts=1.0), "reckless": dict(power=0.0, fire=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield")
+    looped = L in ("barrage", "rapid", "gore")
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()
     for f in range(n):
@@ -1906,6 +2140,10 @@ if args.layer:
                     a = 2 * math.pi * f / args.cells + i * 2 * math.pi / 3 - j * 0.022
                     rr = RE * (0.7 + 0.05 * math.sin(a * 3 + i))
                     o.location = (rr * math.cos(a), rr * math.sin(a), -0.2 * j / len(trail))
+        elif L == "gore":
+            for i, trail in enumerate(WAR["drops"][1]):
+                for j, o in enumerate(trail):
+                    gore_place(o, f / args.cells, i, j, len(trail))
         elif looped:
             # three missiles a third of a turn apart: one turn per loop closes it
             for i, trail in enumerate(BOLTS):

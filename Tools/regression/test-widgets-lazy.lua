@@ -334,6 +334,10 @@ do
 	-- before that is learned, from the rail and the cooldown row, so the lit rogue, 5,194 before it, comes to the measured 5,182 on
 	-- Combat, 5,186 on Assassination with Venom's proc and 5,190 on Subtlety with Premeditation's and Death Mark's; the lit story
 	-- learns neither tree's spell, so there the vial holds Vanish and the cooldown row builds no Vanish sigil.
+	-- The warrior's shield is the same piece again with the shield and crossed blades in place of the glass, and takes the
+	-- tree's great cooldown from the rail and the cooldown row. Measured with the shield switched off and on: Arms 5,184 to
+	-- 5,192; Fury 5,195 to 5,197, its shield building Gore Drinker's trails and Reckless Swings' arcs; Protection 5,184 to
+	-- 5,171, as Last Stand's burning rail seat and row sigil cost more regions than the shield.
 	-- Each signature pop-off the lit story knows (SlabPopoffs.lua) adds 10, its Blender sheet once in each motion face among
 	-- them, and Power Infusion's target and focus slots 16 more, each with the sheet, ring, late warning and flare the priest's own
 	-- slot has. The warlock and priest know one, and the hunter and mage none: the crest rail crowns their moments.
@@ -380,6 +384,17 @@ do
 		assert(next(vessels) and not next(vessels, next(vessels)), "ROGUE " .. each[2] .. " loads one race vessel")
 		assert(created <= each[3] and #measured._errors == 0, "ROGUE " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
+	end
+	for _, each in ipairs({ { "arms", "Arms", 5192 }, { "fury", "Fury", 5197 }, { "protection", "Prot", 5171 } }) do
+		tree, measured = nil, nil
+		collectgarbage("collect")
+		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_TRACKERS_SPEC" and each[1] or getenv(name) end)
+		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "WARRIOR", applyPreset = true }))
+		local created, orb = count(assert(measured)), nil
+		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
+		assert(orb and orb.school == each[2], "the lit warrior on " .. each[1] .. " shows its own shield")
+		assert(created <= each[3] and #measured._errors == 0, "WARRIOR " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
+		print("lazy regions actionbars lit WARRIOR " .. each[2] .. ": " .. created)
 	end
 	tree = nil
 	rawset(os, "getenv", getenv)

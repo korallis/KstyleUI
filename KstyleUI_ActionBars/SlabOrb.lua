@@ -1,4 +1,4 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow and the rogue's vial (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial).
+-- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial and the warrior's shield (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield).
 local _, ns = ...
 
 local K = KstyleUI
@@ -58,6 +58,20 @@ local CLASSES = {
 			{ token = "vialVenom", spells = { 1310703 }, school = "Assassination" },
 			{ token = "vialPremeditation", spells = { 14183 }, school = "Subtlety" },
 			{ token = "vialMark", spells = { 1316709, 1325756, 1325757, 1325758 }, unit = "target", filter = "HARMFUL|PLAYER", school = "Subtlety" },
+		},
+	},
+	WARRIOR = {
+		art = "shield", overlay = "shieldFrame", blend = "BLEND", burst = "medBurstWarrior", flare = HUNTER_BURST,
+		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
+		trees = {
+			{ school = "Arms", great = { 12292 } },
+			{ school = "Fury", great = { 12328 } },
+			{ school = "Prot", great = { 12975 }, buffs = { 12976 } },
+		},
+		fallback = { { 1719 }, { 25286, 11567, 11566, 11565, 11564, 1608, 285, 284, 78 } },
+		procs = {
+			{ token = "shieldGore", spells = { 1323969 }, school = "Fury" },
+			{ token = "shieldReckless", spells = { 1329555 }, stacks = 4, bands = true, school = "Fury", when = { 12319, 12971, 12972, 12973, 12974, 12292 } },
 		},
 	},
 }
@@ -143,10 +157,16 @@ function Orb.Choices(class)
 end
 
 function Orb.Holds(spells)
-	local held = Orb.Expected()
+	local held, tree = Orb.Expected(), Tree()
+	local buffs = held and tree.buffs and Medals.Known(tree.great) == held and tree.buffs or NONE
 	for _, id in ipairs(held and spells or NONE) do
 		if id == held then
 			return true
+		end
+		for _, buff in ipairs(buffs) do
+			if id == buff then
+				return true
+			end
 		end
 	end
 	return false
@@ -278,7 +298,7 @@ function Orb.Build(parent, spec, level)
 	Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)
 	p.procs = {}
 	for i, each in ipairs(class.procs) do
-		if not each.school or each.school == school then
+		if (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
 			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * (i - 1), class)
 		end
 	end

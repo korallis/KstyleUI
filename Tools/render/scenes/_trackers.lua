@@ -1,4 +1,4 @@
--- _trackers.lua: RENDER_TRACKERS_FORM sets GetShapeshiftFormID (a warrior's 18 or 19, a rogue's 30) and RENDER_TRACKERS_SPEC the talents a paladin (holy, prot) or rogue (assassination, combat, subtlety) knows; RENDER_TRACKERS draws a warrior's, paladin's or rogue's crest trackers through the game's own feeds (Tools/regression/aura_slots.lua): steel (every piece known, nothing up), lit (every piece up, its timer part spent) or moment, the class's moment RENDER_TRACKERS_T seconds in (Trackers.END when unset): a warrior's target dodges and Overpower lights, it is spent, Bloodrage ignites Enrage round the rim, and Execute lights; a paladin's Judgement comes off cooldown, the old Judgement falls off the target and a new one lands, the Seal draining throughout; a rogue spends five points on Slice and Dice, Rupture runs out, and the off hand carries no poison. In a moment the crest effects' loops run from the story's start and a strike's slide from its beat. A priest, druid or shaman plays its own story through the same feeds and the addon's own handlers (charge counts, casts, cooldowns, weapon enchants, forms and a queued Maul), steel showing every known piece with nothing up, lit the story at its own time and moment RENDER_TRACKERS_T seconds in; RENDER_TARGET=friend gives the druid a friendly target and RENDER_FORM chooses another crest: cat, bear or moonkin for the druid, shadowform or ending (an aura's fade in and ending flicker) for the priest, enhancement for the shaman, and RENDER_TARGET=friend a healer's friendly target for the priest too. RENDER_TRACKERS_OFF=1 turns every tracker switch off first (and for a healer plays nothing, for a pixel diff). RENDER_UNLEASHED_T draws a melee class's first major cooldown that many seconds after it was cast in combat (Unleashed's burst, corona and lift sampled from the cast), and RENDER_UNLEASHED_END that many seconds after it ended out of combat (the fold).
+-- _trackers.lua: RENDER_TRACKERS_FORM sets GetShapeshiftFormID (a warrior's 18 or 19, a rogue's 30) and RENDER_TRACKERS_SPEC the talents a paladin (holy, prot) or rogue (assassination, combat, subtlety) knows, or the warrior's tree (arms, fury, protection) its shield lights; RENDER_TRACKERS draws a warrior's, paladin's or rogue's crest trackers through the game's own feeds (Tools/regression/aura_slots.lua): steel (every piece known, nothing up), lit (every piece up, its timer part spent) or moment, the class's moment RENDER_TRACKERS_T seconds in (Trackers.END when unset): a warrior's target dodges and Overpower lights, it is spent, Bloodrage ignites Enrage round the rim, and Execute lights; a paladin's Judgement comes off cooldown, the old Judgement falls off the target and a new one lands, the Seal draining throughout; a rogue spends five points on Slice and Dice, Rupture runs out, and the off hand carries no poison. In a moment the crest effects' loops run from the story's start and a strike's slide from its beat. A priest, druid or shaman plays its own story through the same feeds and the addon's own handlers (charge counts, casts, cooldowns, weapon enchants, forms and a queued Maul), steel showing every known piece with nothing up, lit the story at its own time and moment RENDER_TRACKERS_T seconds in; RENDER_TARGET=friend gives the druid a friendly target and RENDER_FORM chooses another crest: cat, bear or moonkin for the druid, shadowform or ending (an aura's fade in and ending flicker) for the priest, enhancement for the shaman, and RENDER_TARGET=friend a healer's friendly target for the priest too. RENDER_TRACKERS_OFF=1 turns every tracker switch off first (and for a healer plays nothing, for a pixel diff). RENDER_UNLEASHED_T draws a melee class's first major cooldown that many seconds after it was cast in combat (Unleashed's burst, corona and lift sampled from the cast), and RENDER_UNLEASHED_END that many seconds after it ended out of combat (the fold).
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local Ranged = dofile("Tools/render/scenes/_ranged.lua")
 
@@ -11,6 +11,9 @@ local KNOWN = {
 	ROGUE = { 6774, 11275, 2842, 11269, 1833, 1857, 13877, 13750, 5277, 11305, 1769, 1329549, 1316709, 1329328, 14148 },
 }
 local SPECS = { holy = { 20473, 20216, 1328548, 1310911 }, prot = { 20925, 407632, 25780 }, ret = { 20049 }, assassination = { 14177 }, combat = { 14251 }, subtlety = { 16511 } }
+-- RENDER_TRACKERS_SPEC=arms, fury or protection picks the warrior's talent tree, so the shield (SlabOrb.lua) takes that tree's
+-- light; Fury also knows Flurry, so Reckless Swings lights inside the shield rather than in the groove.
+local WARRIOR_TREES = { arms = { 1 }, fury = { 2, 12319 }, protection = { 3 } }
 local COOLDOWNS = { WARRIOR = { 1719, 871 }, PALADIN = { 407788, 20216 }, ROGUE = { 13877, 13750, 5277 } }
 local OPENINGS = { [18] = 25288, [19] = 23894, [30] = 11269 }
 local ICONS = {
@@ -257,6 +260,12 @@ function Trackers.Install(env, class)
 	for _, id in ipairs(KNOWN[class]) do known[id] = true end
 	local spec = os.getenv("RENDER_TRACKERS_SPEC")
 	for _, id in ipairs(SPECS[spec and spec ~= "" and spec or class == "PALADIN" and "ret" or ""] or {}) do known[id] = true end
+	local tree = class == "WARRIOR" and WARRIOR_TREES[spec or ""]
+	if tree then
+		for i = 2, #tree do known[tree[i]] = true end
+		env.C_SpecializationInfo = env.C_SpecializationInfo or {}
+		env.C_SpecializationInfo.GetSpecialization = function() return tree[1] end
+	end
 	env.C_SpellBook = env.C_SpellBook or {}
 	local before = env.C_SpellBook.IsSpellKnown
 	env.C_SpellBook.IsSpellKnown = function(id, bank) return known[id] == true or before ~= nil and before(id, bank) end
@@ -353,6 +362,11 @@ function Trackers.Play(env, K, ns, notes)
 		end
 		env._usable[24239], env._usable[14251] = true, true
 		local extra = { WARRIOR = { 12292, 3, 2565, 2 }, PALADIN = { 25780, 0, 20925, 3 }, ROGUE = { 14143, 0, 1310703, 0 } }
+		-- the Fury shield: Death Wish halfway back, Gore Drinker up and two of Reckless Swings' four stacks
+		if class == "WARRIOR" and os.getenv("RENDER_TRACKERS_SPEC") == "fury" then
+			extra.WARRIOR = { 12292, 3, 2565, 2, 1323969, 3, 1329555, 2 }
+			env._cooldowns[12328] = { start = at(-90), finish = at(90) }
+		end
 		for i = 1, #extra[class], 2 do
 			player[#player + 1] = { id = extra[class][i], count = extra[class][i + 1], icon = ICONS[extra[class][i]], start = at(-4), duration = 30 }
 		end

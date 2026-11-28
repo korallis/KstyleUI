@@ -680,7 +680,7 @@ local function MoveRail(form)
 end
 
 local function Railing(hooks)
-	hooks.pick, hooks.commit, hooks.rail, hooks.paint, hooks.motion = Rail.Pick, Rail.Commit, Rail.Holds, PaintRail, MoveRail
+	hooks.pick, hooks.commit, hooks.rail, hooks.paint, hooks.motion = Rail.Pick, hooks.commit or Rail.Commit, hooks.rail or Rail.Holds, PaintRail, MoveRail
 	hooks.update = Trackers.Joined(hooks.update or {}, { "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" })
 	hooks.events = { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", { "UNIT_SPELLCAST_SUCCEEDED", "player" } }
 	return hooks
@@ -689,10 +689,19 @@ end
 local CLASS = UnitClass and select(2, UnitClass("player"))
 
 if CLASS == "WARRIOR" then
+	local Orb = ns.SlabOrb
+	local function Shown(spells, slot)
+		return Rail.Holds(spells, slot) or Orb.Holds(spells)
+	end
+	local function Commit()
+		local rail, orb = Rail.Commit(), Orb.Commit()
+		return rail or orb
+	end
 	Rail.Register("WARRIOR", {
 		color = "gilt",
 		tint = true,
 		burst = "medBurstWarrior",
+		held = Orb.Expected,
 		abilities = {
 			reck = { spells = { 1719 }, sigil = "Crossed", unit = "player" },
 			wish = { spells = { 12328 }, sigil = "Skull", unit = "player" },
@@ -728,7 +737,7 @@ if CLASS == "WARRIOR" then
 			color = "pipWarriorGlow", ambient = "medAmbientWarrior", ring = ns.SlabArmory.ART .. "Cracks.png", ringSize = 150, look = "flame" },
 		{ key = "crestCooldowns", seat = "cooldowns", color = "gilt", families = { { spells = { 1719 }, sigil = "Crossed", major = true }, { spells = { 12328 }, sigil = "Skull", major = true },
 			{ spells = { 871 }, sigil = "Wall", major = true }, { spells = { 12976 }, known = { 12975 }, sigil = "Heart", major = true }, { spells = { 12292 }, sigil = "Sweep" },
-			{ spells = { 20230 }, sigil = "Thorns", major = true } }, railed = Rail.Holds },
+			{ spells = { 20230 }, sigil = "Thorns", major = true } }, railed = Shown },
 		{ key = "crestThreat", seat = "topGem", feed = "threat", known = SHOUTS, choices = { { forms = DEFENSIVE, color = "gilt" }, { color = "plateHostile" } } },
 		{ key = "crestHipLeft", seat = LL, size = 50, feed = "cooldown", look = "grooveLL", color = "pipWarriorGlow", choices = {
 			{ forms = DEFENSIVE, feed = "aura", unit = "target", filter = "HARMFUL", spells = THUNDER, color = "pipStormGlow", loop = "crackle" },
@@ -750,8 +759,9 @@ if CLASS == "WARRIOR" then
 			{ known = { 11578, 6178, 100 } },
 		} },
 		Tank({ forms = DEFENSIVE, known = SHOUTS }),
+		{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("WARRIOR"), hold = Orb.Holding, crestOnly = true },
 		RAIL_ROW,
-	}, Railing({ burst = "medBurstWarrior", armory = true }))
+	}, Railing({ burst = "medBurstWarrior", armory = true, rail = Shown, commit = Commit }))
 end
 
 local SEALS = { 20154, 20287, 20288, 20289, 20290, 20291, 20292, 20293, 21084, 20375, 20915, 20918, 20919, 20920, 20162, 20305, 20306,

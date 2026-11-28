@@ -96,6 +96,8 @@ Forty-four procs in the sets had no crest piece. The Cooldown Manager hides 21 o
 | Mage | Fingers of Frost 400647 | No | Dedicated crest | Its buff 400670 lights rime inside the power orb (`crestOrb`), a layer per charge; the buff ID is not yet traced in the live client |
 | Mage | Heating Up 400624 | No | Dedicated crest | Its buff 400625 burns a third of the power orb's rim per stack (`crestOrb`); the buff ID is not yet traced in the live client |
 | Mage | Missile Barrage 400588 | No | Dedicated crest | Its buffs 400589 and 1326083 circle missiles inside the power orb (`crestOrb`); the buff IDs are not yet traced in the live client |
+| Warrior | Gore Drinker 1323967 | No | Dedicated crest | Its buff 1323969 draws trails of blood inside the warrior's shield on Fury (`crestOrb`); not in the supported build's ability catalog, so the in-game check confirms it |
+| Warrior | Reckless Swings 1329555 | No | Dedicated crest | The right hip groove counts its stacks while neither Flurry nor Sweeping Strikes is known; otherwise the warrior's shield burns a quarter of its rim per stack on Fury (`crestOrb`) |
 | Warlock | Aftermath 18119 | Yes | Deliberately quiet | A passive daze chance |
 | Warlock | Decimation 440870 | Yes | Deliberately quiet | Hidden by the client; changes Soul Fire, whose button's overlay glow can show it, not yet traced in the live client |
 | Warlock | Demonic Brand 1293695 | No | Row candidate | Its trigger is not confirmed in the live client |
@@ -186,6 +188,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Mage | The tree's great cooldown (Arcane Power, Combustion, Cold Snap) | Held by the power orb (`crestOrb`) while it shows; with the orb off it takes its seat |
 | Hunter | Bestial Wrath, Rapid Fire | Held by the hunter's bow (`crestOrb`) on its tree while it shows; with the bow off it takes its seat |
 | Rogue | Cold Blood, Adrenaline Rush (Blade Flurry without it), Premeditation | Held by the rogue's vial (`crestOrb`) on its tree while it shows; with the vial off it takes its seat |
+| Warrior | Sweeping Strikes, Death Wish, Last Stand, and Recklessness before them | Held by the warrior's shield (`crestOrb`) on its tree while it shows; with the shield off it takes its seat |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |
