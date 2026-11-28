@@ -1,4 +1,4 @@
--- test-setup-editmode-extra-bars.lua: picking Three rows of five out of combat re-places Blizzard's tracked buff icons and bars through Setup's Edit Mode restyle, clear of the lifted cooldown rows, cast bars and unit frames; Off puts both back, Two rows on the slab and Beside the slab save nothing to Edit Mode, a viewer the player moved without KstyleUI's stamp stays, and nothing is written in combat (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons).
+-- test-setup-editmode-extra-bars.lua: picking Three rows of five out of combat re-places Blizzard's tracked buff icons and bars through Setup's Edit Mode restyle, clear of the lifted cooldown rows, cast bars and unit frames; Off puts both back, Two rows on the slab and Beside the slab save nothing to Edit Mode, a viewer the player moved without KstyleUI's stamp stays, also through the automatic resize at 1366x768, and nothing is written in combat (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local VIEWER, BUFF_ICON, BUFF_BAR = EditModeFake.VIEWER, EditModeFake.BUFF_ICON, EditModeFake.BUFF_BAR
@@ -94,4 +94,35 @@ for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
 		collectgarbage("collect")
 	end
 end
-print("ok setup editmode extra bars: " .. checked .. " role and screen cases")
+
+-- 1366x768 is a 16:9 screen where Three rows of five lowers the automatic interface size, so Scale's refit
+-- reaches Setup's ScaleChanged restyle as well as the preset's own.
+local Suite = dofile("Tools/regression/suite_env.lua")
+local state = { saved = {}, active = 1 }
+local env, K = Suite.New(nil, 1366, 768, function(e) EditModeFake.Install(e, state) end, function(_, K)
+	local choice = K.Setup.NewChoice()
+	choice.hudStyle, choice.layout = "medallions", "DPS"
+	assert(K.Setup.Apply(choice), "the first-run setup must apply")
+end)
+env.RunTimers()
+local layout = Named(state, "KstyleUI DPS")
+assert(layout and Find(layout, VIEWER, BUFF_ICON), "Setup wrote the tracked buff viewers at 1366x768")
+K.Store.Account().editModeRows = nil
+local held = {}
+for i, index in ipairs({ BUFF_ICON, BUFF_BAR }) do
+	local moved = Find(layout, VIEWER, index)
+	moved.isInDefaultPosition = false
+	moved.anchorInfo = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 120 * i, offsetY = -40 }
+	held[index] = Copy(moved.anchorInfo)
+end
+local size = K.Scale.AppliedUserScale()
+K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+env.RunTimers()
+assert(K.Store.Module("ActionBars").extraBarsApplied == "fives", "1366x768: Three rows of five applies")
+assert(K.Scale.AppliedUserScale() < size, "1366x768: Three rows of five lowers the automatic interface size, got " .. K.Scale.AppliedUserScale() .. " from " .. size)
+for index, was in pairs(held) do
+	local kept = Find(Named(state, "KstyleUI DPS"), VIEWER, index).anchorInfo
+	assert(kept.point == was.point and kept.offsetX == was.offsetX and kept.offsetY == was.offsetY, "1366x768: a hand-moved viewer with no stamp keeps its place through the automatic resize")
+end
+assert(#env._errors + K.ErrorCount() == 0, "1366x768: no Lua error")
+print("ok setup editmode extra bars: " .. checked .. " role and screen cases and the 1366x768 automatic resize")

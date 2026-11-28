@@ -35,6 +35,12 @@ for _, screen in ipairs(screens) do
 		reloaded.SetCombat(false)
 		assert(RN.Config("extraBarsApplied") == "rows", "the pending login preset applies after combat")
 		assert(#reloaded._blocked == 0 and #reloaded._errors == 0, AB.Errors(reloaded))
+		local pending = C.DeepCopy(env.KstyleUIDB)
+		pending.profiles.Default.ActionBars.extraBarsLayout = "fives"
+		local cold, CK, CN = AB.New({ saved = pending })
+		AB.Enable(cold, CK)
+		assert(CN.Config("extraBarsApplied") == "fives" and CN.Config("bar1").buttons == 5, "a pending Three rows of five applies at an out-of-combat login")
+		assert(#cold._blocked == 0 and #cold._errors == 0 and CK.ErrorCount() == 0, AB.Errors(cold))
 	end
 	for _, kind in ipairs({ "rows", "beside", "fives" }) do
 		K.Options.Write("ActionBars", "extraBarsLayout", kind)
@@ -145,6 +151,17 @@ for _, screen in ipairs(screens) do
 	local hub, lower, upper = ns.Slab.hub, ns.bars.bar1.holder, ns.bars.bar4.holder
 	Near(select(2, hub:GetCenter()) * hub:GetEffectiveScale(), (lower:GetBottom() * lower:GetEffectiveScale() + upper:GetTop() * upper:GetEffectiveScale()) / 2, "crest centres across saved scaled rows")
 	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	local named = {
+		["actionbars.bar4"] = { anchor = "TOPLEFT", x = 300, y = -300 }, ["medallions:actionbars.bar4"] = { anchor = "TOPLEFT", x = 310, y = -310 },
+		["actionbars.bar5"] = { anchor = "TOPRIGHT", x = -300, y = -300 },
+	}
+	local namedCopy = C.DeepCopy(named)
+	K.Layout.ApplyNamed(named)
+	K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+	assert(C.DeepEqual(named, namedCopy), "Three rows of five leaves a saved named layout's positions alone")
+	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	assert(C.DeepEqual(named, namedCopy), "Off leaves a saved named layout's positions alone")
+	K.Layout.ApplyNamed(nil, named)
 	local offered = {}
 	for _, choice in ipairs(option.options()) do offered[choice.value] = true end
 	assert(offered.fives, "the selector offers Three rows of five")

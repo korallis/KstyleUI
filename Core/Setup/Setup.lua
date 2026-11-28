@@ -300,6 +300,7 @@ local function Screen()
 end
 
 local aspect, band, lane, factor = ns.Scale.Aspect(), ns.Scale.Band(), nil, Setup.EditMode.Factor()
+local fived
 local rootWidth, rootHeight
 local screenWidth, screenHeight = Screen()
 local parent, size, auto, game = ns.Scale.Sizing()
@@ -314,9 +315,13 @@ ns.Callbacks.Register("ScaleChanged", "Setup", function()
 	factor, rootWidth, rootHeight, screenWidth, screenHeight = k, rw, rh, sw, sh
 	parent, size, auto, game = p, s, a, g
 	local scaled = rescaled and not resized
+	local bars = ns.Store.IsLoaded() and ns.Store.Profile().ActionBars or {}
+	local five = bars.extraBarsApplied == "fives"
+	local shifted = fived ~= nil and five ~= fived
+	fived = five
 	if scaled or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
 		aspect, band = ns.Scale.Aspect(), ns.Scale.Band()
-		Restyle(scaled and sized)
+		Restyle(scaled and sized or shifted)
 	end
 	lane = width
 end)

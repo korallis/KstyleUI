@@ -237,7 +237,7 @@ function ns.ApplyExtraBars()
 	local main, preset = layouts.ExtraBarsMain(wanted, aspect)
 	local positions = K.Store.Layout()
 	local previous = settings.extraBarsPrevious
-	local fresh = settings.extraBarsApplied == "off"
+	local fresh, reshaped = settings.extraBarsApplied == "off", main ~= nil
 	for _, key in ipairs(EXTRA_BARS) do
 		local element = "actionbars." .. key
 		local upper = key == "bar4" or key == "bar5"
@@ -256,30 +256,37 @@ function ns.ApplyExtraBars()
 			if upper then
 				positions[element] = Copy(previous[key].position)
 				positions["medallions:" .. element] = Copy(previous[key].styled)
+			else
+				reshaped = true
 			end
 			previous[key] = nil
 		end
 	end
 	local was = settings.extraBarsApplied
 	settings.extraBarsApplied = wanted
-	K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", wanted, was)
+	if preset and reshaped then
+		for _, key in ipairs({ "bar1", "bar2" }) do
+			if ns.bars[key] then ns.bars[key]:Apply(true) end
+		end
+	end
 	if preset then
 		local rootWidth = K.Layout.RootSize()
 		local _, _, _, gap = layouts.ActionBarGrid(aspect, "actionbars.bar1", nil, "medallions")
 		local stacked = wanted == "rows" or wanted == "fives"
 		for i, key in ipairs({ "bar4", "bar5" }) do
 			local parent = i == 1 and "actionbars.bar1" or "actionbars.bar2"
-			local scale = stacked and K.Layout.Get(parent).scale or 1
 			local x, y, w, h = K.Layout.Rect(parent)
 			if x then
+				local scale = stacked and K.Layout.Get(parent).scale or 1
 				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
 				local center = x + w / 2 - rootWidth / 2
 				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
-				K.Layout.Update("actionbars." .. key, { anchor = "BOTTOM", x = center, y = stacked and y + h + gap * scale or y + h - bh, scale = scale })
+				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = stacked and y + h + gap * scale or y + h - bh, scale = scale }
 			end
 		end
 	end
 	if not preset then settings.extraBarsPrevious = {} end
+	K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", wanted, was)
 	return wanted
 end
 
