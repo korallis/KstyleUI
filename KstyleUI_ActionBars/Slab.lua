@@ -1084,7 +1084,7 @@ local function Split(cfg)
 		return
 	end
 	Seat(true)
-	hub:SetScale(1)
+	hub:SetScale(min(1, (2 * Widgets.Snap(crest, RING / 2 + MARGIN) - 2 * MARGIN) / RING))
 	hub:ClearAllPoints()
 	hub:SetPoint("CENTER", crest, "CENTER", 0, 0)
 	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())

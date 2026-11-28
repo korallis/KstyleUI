@@ -331,8 +331,8 @@ local function applyPreset(env, opts)
 		c[follower] = vertical and columns or rows
 		K.Callbacks.Fire("SettingChanged", "ActionBars", bar .. "." .. field, value)
 	end
-	if os.getenv("RENDER_SLAB") == "off" and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "slab", false) end
-	for key, dy in (os.getenv("RENDER_BAR_MOVE") or ""):gmatch("([%w%.]+)=(%-?[%d%.]+)") do
+	if (rawget(_G, "RENDER_SLAB") or os.getenv("RENDER_SLAB")) == "off" and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "slab", false) end
+	for key, dy in (rawget(_G, "RENDER_BAR_MOVE") or os.getenv("RENDER_BAR_MOVE") or ""):gmatch("([%w%.]+)=(%-?[%d%.]+)") do
 		local s = K.Layout.Get(key)
 		if s then assert(K.Layout.Set(key, "y", s.y + tonumber(dy))) end
 	end
