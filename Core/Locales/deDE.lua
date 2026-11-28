@@ -1524,6 +1524,7 @@ ns.Locale.Add({
 	["Fill the rest"] = "Rest f\195\188llen",
 	["Fill up"] = "Auff\195\188llen",
 	["Filled tile"] = "Gef\195\188llte Kachel",
+	["Fills a poison vial as your tree's great cooldown returns, and lights your procs inside it."] = "F\195\188llt eine Giftphiole, w\195\164hrend die gro\195\159e Abklingzeit deines Talentbaums zur\195\188ckkehrt, und l\195\164sst deine Procs darin aufleuchten.",
 	["Fills as your great cooldown returns or with Expose Prey's window, and lights your procs inside."] = "F\195\188llt sich, w\195\164hrend deine gro\195\159e Abklingzeit zur\195\188ckkehrt oder mit dem Fenster von Beute entlarven, und l\195\164sst deine Procs darin aufleuchten.",
 	["Fills from right to left, or from top to bottom."] = "F\195\188llt von rechts nach links oder von oben nach unten.",
 	["Fills the bar from the other end."] = "F\195\188llt die Leiste vom anderen Ende.",

@@ -1,0 +1,3 @@
+-- test-actionbars-crest-melee-reach-rogue.lua: the crest reach check (Tools/regression/ranged_reach.lua) for the rogue's Assassination and Subtlety trees in the centred layout: the rail and the vial, Venom's, Premeditation's and Death Mark's procs included, at 1280x720 and 1920x1080 (the other screens are test-actionbars-crest-melee-reach-rogue-1440.lua and test-actionbars-crest-melee-reach-rogue-wide.lua).
+dofile("Tools/regression/ranged_reach.lua").Check({ { 1280, 720 }, { 1920, 1080 } }, true, { "ROGUE" }, { 1, 3 }, { "crestRail", "crestOrb" })
+print("actionbars crest melee reach rogue ok")

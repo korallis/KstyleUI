@@ -860,6 +860,15 @@ end
 local POISON_STACKS = { 2818, 2819, 11353, 11354, 25349, 434312, 434313, 434314, 434315, 434316, 458820, 462286, 1214170 }
 
 if CLASS == "ROGUE" then
+	local Orb = ns.SlabOrb
+	local function Shown(spells, slot)
+		return Rail.Holds(spells, slot) or Orb.Holds(spells)
+	end
+	local function Commit()
+		local rail, orb = Rail.Commit(), Orb.Commit()
+		return rail or orb
+	end
+
 	Rail.Register("ROGUE", {
 		color = "pipPriestGlow",
 		tint = true,
@@ -877,6 +886,7 @@ if CLASS == "ROGUE" then
 			kidney = { spells = { 8643, 408 }, sigil = "Vortex" },
 		},
 		majors = { "rush", "flurry", "cold", "vanish", "evasion", "sprint", "premeditation", "preparation", "blind" },
+		held = Orb.Expected,
 		trees = {
 			{ majors = { "cold", "vanish", "evasion", "sprint", "blind" }, fill = { "kidney" } },
 			{ majors = { "flurry", "cold", "rush", "vanish", "evasion", "sprint", "blind" }, fill = { "kidney" } },
@@ -885,6 +895,8 @@ if CLASS == "ROGUE" then
 		signs = { { { 14177 }, { 16513, 14113 } }, { { 13877 }, { 13750 } }, { { 14183 }, { 14185 } } },
 	})
 
+	local hooks = Railing({ burst = "medBurstRogue", update = { "PLAYER_EQUIPMENT_CHANGED" }, armory = true })
+	hooks.commit, hooks.rail = Commit, Shown
 	Trackers.Register("ROGUE", {
 		{ key = "crestSlice", seat = "rim", look = "dagger", choices = {
 			{ forms = { 30 }, feed = "usable", seat = ARM_L, size = 42, veil = "schoolShadow", groups = { { 11269, 11268, 11267, 8725, 8724, 8676 }, { 1833 },
@@ -892,7 +904,7 @@ if CLASS == "ROGUE" then
 			{ feed = "aura", spells = { 6774, 5171 }, color = "pipPriestGlow", ring = ns.SlabArmory.ART .. "Fuse.png", spark = ns.SlabArmory.ART .. "Spark.png", ringSize = 150 },
 		} },
 		{ key = "crestRupture", seat = { 44.3, 0 }, size = 92, look = "stain", choices = {
-			{ forms = { 30 }, feed = "cooldown", known = function() return not Rail.Holds(VANISH) and Medals.Known(VANISH) end, color = "schoolShadow" },
+			{ forms = { 30 }, feed = "cooldown", known = function() return not Shown(VANISH) and Medals.Known(VANISH) end, color = "schoolShadow" },
 			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", color = "plateHostile",
 				spells = { 11275, 11274, 11273, 8640, 8639, 1943, 11290, 11289, 8633, 8632, 8631, 703 } },
 		} },
@@ -903,7 +915,7 @@ if CLASS == "ROGUE" then
 		{ key = "crestCooldowns", seat = "cooldowns", color = "pipPriestGlow", families = { { spells = { 13877 }, sigil = "Flurry", major = true },
 				{ spells = { 13750 }, sigil = "Rush", major = true }, { spells = { 5277 }, sigil = "Evade", major = true }, { spells = { 2983, 8696, 11305 }, sigil = "Dash" },
 				{ spells = { 14177 }, sigil = "Drop", major = true }, { spells = { 11327, 11329 }, known = VANISH, sigil = "Smoke", major = true }, { spells = { 14278 }, sigil = "Ghost" } },
-			railed = Rail.Holds },
+			railed = Shown },
 		{ key = "crestFootLeft", seat = BL, size = 27, feed = "cooldown", known = { 1769, 1768, 1767, 1766, 11286, 11285, 8629, 1777, 1776 },
 			look = "grooveBL", color = "schoolFrost" },
 		{ key = "crestFootRight", seat = BR, size = 27, look = "grooveBR", choices = {
@@ -917,6 +929,7 @@ if CLASS == "ROGUE" then
 		{ key = "crestFire", seat = "rim", feed = "aura", spells = { 14143, 1329326, 1328826 }, known = { 14144, 14148, 14278, 1328825 },
 			ambient = "medAmbientRogue", look = "flame", tint = "pipPriestGlow" },
 		{ key = "crestRing", seat = "rim", feed = "aura", spells = { 1310703 }, known = { 1329328 }, color = "jewelCombo", look = "vial" },
+		{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("ROGUE"), hold = Orb.Holding, crestOnly = true },
 		RAIL_ROW,
-	}, Railing({ burst = "medBurstRogue", update = { "PLAYER_EQUIPMENT_CHANGED" }, armory = true }))
+	}, hooks)
 end

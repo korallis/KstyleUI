@@ -608,6 +608,21 @@ TEXTURES.bowCoreSurvival = { file = "Textures\\Medallions\\Bow\\CoreSurvival.png
 TEXTURES.bowMeniscusSurvival = { file = "Textures\\Medallions\\Bow\\MeniscusSurvival.png" }
 TEXTURES.bowRapid = { file = "Textures\\Medallions\\Bow\\Rapid.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.bowFrame = { file = "Textures\\Medallions\\Bow\\Frame.png" }
+TEXTURES.vialLightAssassination = { file = "Textures\\Medallions\\Vial\\LightAssassination.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialCoreAssassination = { file = "Textures\\Medallions\\Vial\\CoreAssassination.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialMeniscusAssassination = { file = "Textures\\Medallions\\Vial\\MeniscusAssassination.png" }
+TEXTURES.vialLightCombat = { file = "Textures\\Medallions\\Vial\\LightCombat.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialCoreCombat = { file = "Textures\\Medallions\\Vial\\CoreCombat.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialMeniscusCombat = { file = "Textures\\Medallions\\Vial\\MeniscusCombat.png" }
+TEXTURES.vialLightSubtlety = { file = "Textures\\Medallions\\Vial\\LightSubtlety.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialCoreSubtlety = { file = "Textures\\Medallions\\Vial\\CoreSubtlety.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialMeniscusSubtlety = { file = "Textures\\Medallions\\Vial\\MeniscusSubtlety.png" }
+TEXTURES.vialCold = { file = "Textures\\Medallions\\Vial\\Cold.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialVenom = { file = "Textures\\Medallions\\Vial\\Venom.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialPremeditation = { file = "Textures\\Medallions\\Vial\\Premeditation.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialMark = { file = "Textures\\Medallions\\Vial\\Mark.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialFrame = { file = "Textures\\Medallions\\Vial\\Frame.png" }
+TEXTURES.vialMask = { file = "Textures\\Medallions\\Vial\\Mask.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },

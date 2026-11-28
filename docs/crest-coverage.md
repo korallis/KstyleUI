@@ -44,7 +44,7 @@ Twenty-four major cooldowns in the sets had no crest piece matched by spell ID w
 | Priest | Divine Grace 1277370 | 600 s | Row candidate | Its effect is not confirmed in the live client; the crest adds nothing for it until it is |
 | Druid | Rebirth 20484 | 1800 s | Row candidate | A resurrection on another player, out of the combat rotation |
 | Rogue | Preparation 14185 | 600 s | Dedicated crest | A Subtlety crest rail seat (`Moon`); its reset also shows on the cooldowns it resets |
-| Rogue | Premeditation 14183 | 120 s | Dedicated crest | A Subtlety crest rail seat (`Focus`); its combo points show on the crest's pips |
+| Rogue | Premeditation 14183 | 120 s | Dedicated crest | A Subtlety rogue's vial fills over it and lights its buff inside (`crestOrb`); with the vial off, a Subtlety crest rail seat (`Focus`); its combo points show on the crest's pips |
 | Mage | Cold Snap 12472 | 600 s | Dedicated crest | A Frost mage's power orb fills over it (`crestOrb`); in the other trees it stands on the crest rail (the second rail when the four seats are full) |
 
 Matched by hand rather than by spell ID:
@@ -185,6 +185,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Mage | Arcane Wrath | Already the crest's own charge piece (`crestSchool`); a medal would show it twice |
 | Mage | The tree's great cooldown (Arcane Power, Combustion, Cold Snap) | Held by the power orb (`crestOrb`) while it shows; with the orb off it takes its seat |
 | Hunter | Bestial Wrath, Rapid Fire | Held by the hunter's bow (`crestOrb`) on its tree while it shows; with the bow off it takes its seat |
+| Rogue | Cold Blood, Adrenaline Rush (Blade Flurry without it), Premeditation | Held by the rogue's vial (`crestOrb`) on its tree while it shows; with the vial off it takes its seat |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |

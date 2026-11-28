@@ -1,4 +1,4 @@
--- ranged_reach.lua: Reach.Check(sizes, low, classes, trees, only) builds the HUD scene's action bars for a hunter, mage and warlock (or the classes named) with every crest tracker lit (RENDER_TRACKERS=lit), and the hunter's hawk perches with their summon lift, at each screen size and asserts that no texture of a break-out piece, at full alpha (a waiting flare at its peak), swept through every pass of the Scale, Rotation and Translation animations on it and on every frame above it, draws a pixel (alpha at least a quarter, read from the texture: an additive RGB aura sheet by its brightest channel, a flipbook sheet folded into one cell, a still cell through its texture coordinates; an addon file the reader cannot read stops the check) on an action slot, the level badge, the player or target frame or either cast bar, or outside the crest's column. The warlock knows every summon and Demonic Sacrifice, so its demon piece builds each demon's mark and each Sacrifice copy, and each of those aura sheets must be among the measured textures. Each class's cooldown rail is measured at its widest, four abilities, the trinket and six round medals on its second rail, with the hunter's pet, its family ability and orders, Immolation Trap, Tranquilizing Shot and a potion known too, against the Medallions cooldown row's placed rows and may reach past the crest's column. With low true each screen is built with Cast bars on unit frames off instead, where the rail must take its own flat row and every crest piece, the rail included, must clear the centred cast bars too; each layout is a call of its own, so a test file can build one screen in one layout inside the hosted runner's CPU budget. With only set to a piece's key (crestRail), only that piece is measured, with no hawk perches, so a warrior's, paladin's or rogue's rail is checked alone (test-actionbars-crest-melee-reach and its 1440 and wide files) while its armory pieces are measured by test-actionbars-crest-armory. The pieces that ring the whole crest (moments, the ward, the Auto Shot ring, the cooldown sigils, the five-second ring) are the ring itself and are left out. Each second-rail medal's flight to the crown and its fold home are swept apart from the rest, through the lift's own animation alone, as the circle its drawn pixels reach from their centre, against those obstacles and every other rail medal (each the circle of its seat), at every sample from leaving its seat to settling in the crown and back. Only its own seat is left out, and in the crown only the other medals, and only while each of its textures stays inside the crown's own texture of that name at the largest scale a main seat's landing reaches. With trees, low must be true and the mage and hunter run once per talent tree named, the shown orb or bow and each of that tree's sheets and rail seat aura sheets among the measured textures; the hunter knows Expose Prey, so on Survival its bow follows the window. A seat cut from a full second rail stays built, hidden, and draws nothing, so it is left out.
+-- ranged_reach.lua: Reach.Check(sizes, low, classes, trees, only) builds the HUD scene's action bars for a hunter, mage and warlock (or the classes named) with every crest tracker lit (RENDER_TRACKERS=lit), and the hunter's hawk perches with their summon lift, at each screen size and asserts that no texture of a break-out piece, at full alpha (a waiting flare at its peak), swept through every pass of the Scale, Rotation and Translation animations on it and on every frame above it, draws a pixel (alpha at least a quarter, read from the texture: an additive RGB aura sheet by its brightest channel, a flipbook sheet folded into one cell, a still cell through its texture coordinates; an addon file the reader cannot read stops the check) on an action slot, the level badge, the player or target frame or either cast bar, or outside the crest's column. The warlock knows every summon and Demonic Sacrifice, so its demon piece builds each demon's mark and each Sacrifice copy, and each of those aura sheets must be among the measured textures. Each class's cooldown rail is measured at its widest, four abilities, the trinket and six round medals on its second rail, with the hunter's pet, its family ability and orders, Immolation Trap, Tranquilizing Shot and a potion known too, against the Medallions cooldown row's placed rows and may reach past the crest's column. With low true each screen is built with Cast bars on unit frames off instead, where the rail must take its own flat row and every crest piece, the rail included, must clear the centred cast bars too; each layout is a call of its own, so a test file can build one screen in one layout inside the hosted runner's CPU budget. With only set to a piece's key (crestRail) or a list of keys, only those pieces are measured, with no hawk perches, so a warrior's, paladin's or rogue's rail, and the rogue's vial, are checked alone (test-actionbars-crest-melee-reach and its 1440 and wide files) while their armory pieces are measured by test-actionbars-crest-armory. The pieces that ring the whole crest (moments, the ward, the Auto Shot ring, the cooldown sigils, the five-second ring) are the ring itself and are left out. Each second-rail medal's flight to the crown and its fold home are swept apart from the rest, through the lift's own animation alone, as the circle its drawn pixels reach from their centre, against those obstacles and every other rail medal (each the circle of its seat), at every sample from leaving its seat to settling in the crown and back. Only its own seat is left out, and in the crown only the other medals, and only while each of its textures stays inside the crown's own texture of that name at the largest scale a main seat's landing reaches. With trees, low must be true and the mage, hunter and rogue run once per talent tree named, the shown orb, bow or vial and each of that tree's sheets and rail seat aura sheets among the measured textures; the hunter knows Expose Prey, so on Survival its bow follows the window. Without trees the rogue runs on the lit story's own tree, its vial measured whenever it is. A seat cut from a full second rail stays built, hidden, and draws nothing, so it is left out.
 local Png = dofile("Tools/regression/png.lua")
 local Scene = dofile("Tools/render/scene.lua")
 local Pose = dofile("Tools/regression/anim_pose.lua")
@@ -287,6 +287,14 @@ local function OrbSheets(ns, Tokens, orb, class)
 end
 
 function Reach.Check(sizes, low, classes, trees, only)
+	local keys = type(only) == "table" and only or { only }
+	local function Measured(key)
+		if not only then return true end
+		for _, each in ipairs(keys) do
+			if each == key then return true end
+		end
+		return false
+	end
 	assert(type(low) == "boolean" and (low or not trees), "Reach.Check takes low: true for the centred cast bars, which trees need, or false for the cast bars on the unit frames")
 	local original, measured = dofile, nil
 	_G.dofile = function(path)
@@ -329,7 +337,7 @@ function Reach.Check(sizes, low, classes, trees, only)
 		for _, class in ipairs(classes or { "HUNTER", "MAGE", "WARLOCK" }) do
 			-- The mage's and hunter's trees are measured in the centred layout, where the rail's flat row sits lowest. Each tree is a
 			-- whole HUD build, so the other trees run in their own files (trees) to keep every file inside its wall-clock guard.
-			for _, tree in ipairs((class == "MAGE" or class == "HUNTER") and low and (trees or { 1 }) or { false }) do
+			for _, tree in ipairs((class == "MAGE" or class == "HUNTER") and low and (trees or { 1 }) or class == "ROGUE" and low and trees or { false }) do
 				runs[#runs + 1] = { class = class, tree = tree or nil }
 			end
 		end
@@ -371,7 +379,7 @@ function Reach.Check(sizes, low, classes, trees, only)
 			local checked, demons = 0, {}
 			local pieces = {}
 			for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
-				if not only or p.spec.key == only then
+				if Measured(p.spec.key) then
 					pieces[#pieces + 1] = { key = p.spec.key, regions = RING[p.spec.key] and {} or Textures(p, {}) }
 				end
 			end
@@ -434,7 +442,7 @@ function Reach.Check(sizes, low, classes, trees, only)
 				end
 			end
 			assert(checked > ((low or only) and 10 or 20), where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
-			if class == "MAGE" or class == "HUNTER" then
+			if ns.SlabOrb.CLASSES[class] and Measured("crestOrb") then
 				local Tokens, orb = measured.KstyleUI.Tokens, nil
 				for _, p in pairs(seated) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
 				local need = OrbSheets(ns, Tokens, assert(orb, where .. ": the " .. class .. " centrepiece shows"), class)

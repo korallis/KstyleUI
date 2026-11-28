@@ -1,5 +1,5 @@
 -- _ranged.lua: the hunter's, mage's and warlock's crest tracker stories (KstyleUI_ActionBars/SlabRanged.lua), and the warrior's,
--- paladin's and rogue's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full), which
+-- paladin's and rogue's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full) and the rogue's vial builds, which
 -- _trackers.lua plays for those classes under RENDER_TRACKERS: steel (every piece known, nothing up, no pet, empty
 -- bags), lit (the story at its LIT time, every piece up) or moment, the story RENDER_TRACKERS_T seconds in (6 when
 -- unset). Blizzard's aura slots (Tools/regression/aura_slots.lua) and the addon's own bag and pet handlers take every
@@ -18,11 +18,13 @@
 -- Amplify Curse, Fel Domination, Shadow Ward and the Voidwalker's Sacrifice), the hunter's bite (Mongoose Bite ready), aimed (Aimed Shot ready, no Multi-Shot) or raptor
 -- (no Aspect yet; Raptor Strike's cooldown ends at 6 s, so RENDER_TRACKERS=moment RENDER_TRACKERS_T=6.05 catches its flash), the hunter's bow_beast, bow_marks and
 -- bow_survival builds (the bow in each tree's wind: Bestial Wrath refilling, Rapid Fire refilling with Rapid Killing up from 4 s, and Expose Prey's
--- window open from 3 s), or each class's breakout story (and the mage's
+-- window open from 3 s), the rogue's vial_assassination, vial_combat and vial_subtlety builds (the vial in each tree's poison: Cold Blood
+-- refilling with Venom up from 3 s for 6 s, Adrenaline Rush refilling, and Premeditation full with its buff from 2 s and Death Mark on the
+-- target from 3 s), or each class's breakout story (and the mage's
 -- breakout_fire), timed as the break-out design's clips: an aura's warn time puts it in its pandemic window, a usable
 -- spell's window and the pet's health steps and leaving time play out on the clock. RENDER_TRACKERS_OFF=1 turns the class's
 -- tracker switches off first, for a pixel diff against a build without them; RENDER_TRACKERS_OFF=key[,key] turns off only
--- those switches (crestOrb for the mage's orb or the hunter's bow alone). RENDER_TRACKERS_SWAP=from:to[,from:to] plays the
+-- those switches (crestOrb for the mage's orb, the hunter's bow or the rogue's vial alone). RENDER_TRACKERS_SWAP=from:to[,from:to] plays the
 -- story with other aura spell IDs, so one seat shows each of its choices: 13165:13163 perches Aspect of the Monkey for
 -- the Hawk, 1978:3034 burns Viper Sting for Serpent Sting. RENDER_TRACKERS_COUNT=id:count[,id:count] gives
 -- an aura of the story another stack count, and RENDER_TRACKERS_COOL=id:start:seconds[,...] casts that spell at start,
@@ -244,7 +246,13 @@ local STORIES = {
 		known = { 13750, 13877, 14177, 1856, 5277, 2983, 14183, 14185, 2094, 20554 },
 		cooling = { [13750] = { 1, 300 } }, casts = { { 1, 13750 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
 		auras = { { unit = "player", id = 13750, icon = 136206, at = 1.5, duration = 15 } },
-		builds = { rail = {} },
+		builds = { rail = {},
+			vial_assassination = { known = { 14177, 1856, 5277, 2983, 2094, 20554, 1329328 }, cooling = { [14177] = { -60, 180 } }, casts = {},
+				auras = { { unit = "player", id = 1310703, icon = 132290, at = 3, duration = 6 } } },
+			vial_combat = { known = { 13750, 13877, 1856, 5277, 2983, 2094, 20554 }, cooling = { [13750] = { -100, 300 } }, casts = {}, auras = {} },
+			vial_subtlety = { known = { 14183, 14185, 14177, 1856, 5277, 2983, 2094, 20554, 1316709 }, cooling = {}, casts = {},
+				auras = { { unit = "player", id = 14183, icon = 136183, at = 2, duration = 20 },
+					{ unit = "target", id = 1316709, icon = 136181, at = 3, duration = 15, harmful = true } } } },
 	},
 }
 
@@ -291,7 +299,7 @@ end
 function Ranged.Story(class)
 	local story = rawget(_G, "RENDER_TRACKERS") or os.getenv("RENDER_TRACKERS")
 	if not (story and story ~= "" and STORIES[class]) then return nil end
-	if STORIES[class].railOnly and os.getenv("RENDER_TRACKERS_BUILD") ~= "rail" then return nil end
+	if STORIES[class].railOnly and not STORIES[class].builds[os.getenv("RENDER_TRACKERS_BUILD") or ""] then return nil end
 	return story, story == "steel" and -1 or story == "lit" and Of(class).lit or tonumber(os.getenv("RENDER_TRACKERS_T") or "") or 6
 end
 

@@ -25,7 +25,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -34,8 +34,8 @@ ap.add_argument("--samples", type=int, default=24)
 ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame's width in opening radii")
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
-ap.add_argument("--school", default="", help="arcane, fire or frost: light the orb in that tree's school colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid"])))
+ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's or a rogue's tree: light it in that tree's colour")
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -60,7 +60,7 @@ def srgb(hexv):
 
 
 # the class colour the preview's hub wears: the mage's (Core/Appearance.lua) or the hunter's jewelHawk (Core/Tokens.lua)
-MAGE = {"mage": "3fc7eb", "hunter": "aad372"}[args.klass]
+MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -97,7 +97,12 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
            # (Core/Tokens.lua); the accent tints the leaves that ride the wind
            "beast": ("ff8a3d", ["000000", "1a0a02", "6b2a08", "ff8a3d", "ffd4a8", "ffffff"], "ffd4a8"),
            "marks": ("6fd6ff", ["000000", "02141c", "0b4a66", "6fd6ff", "c8f2ff", "ffffff"], "e6fbff"),
-           "survival": ("6fdc5a", ["000000", "06160a", "1e5a1a", "6fdc5a", "cff4c4", "ffffff"], "e8ffd8")}
+           "survival": ("6fdc5a", ["000000", "06160a", "1e5a1a", "6fdc5a", "cff4c4", "ffffff"], "e8ffd8"),
+           # the rogue's three poisons: Assassination in schoolNature, Combat in the rogue rail's gold (pipPriestGlow), Subtlety in
+           # schoolShadow (Core/Tokens.lua)
+           "assassination": ("6fdc5a", ["000000", "041806", "1a6a14", "6fdc5a", "d4ffc0", "ffffff"], "e8ffd8"),
+           "combat": ("ffd36e", ["000000", "1e1002", "7a4a08", "ffc23a", "fff0b8", "ffffff"], "fff0b8"),
+           "subtlety": ("9d7bff", ["000000", "0e0626", "3a1f8a", "9d7bff", "e2d8ff", "ffffff"], "e2d8ff")}
 LIGHT = MAGE
 if args.school:
     LIGHT, R["ramp"], R["accent"] = SCHOOLS[args.school]
@@ -1416,6 +1421,285 @@ def hunter_apply(s):
 if KLASS == "hunter":
     hunter_build()
 
+
+# ----------------------------------------------------------------------------------------------- the rogue's vial
+# The vial's shape in glass radii: a round bulb on a short neck, stoppered, with two daggers crossed hilt-up behind it. The
+# liquid's own outline (VIAL_IN) is a little inside the glass's (VIAL_OUT); SlabOrb.lua masks the meniscus with the same
+# outline (Mask.png), so a change here is a change to both.
+VIAL_OUT = dict(cy=-0.28, r=0.52, w=0.13, top=0.62)
+VIAL_IN = dict(cy=-0.28, r=0.48, w=0.095, top=0.6)
+ROGUE = {}
+
+
+def vial_inside(g, P, shape, soft=0.012):
+    """1 inside the vial's outline at object point P, 0 outside, for an outline in glass radii."""
+    x, y, _ = g.sep(P)
+    cy, r, w, top = (shape[k] * RE for k in ("cy", "r", "w", "top"))
+    bulb = g.m("SUBTRACT", 1.0, g.smooth(g.v("LENGTH", g.v("SUBTRACT", P, (0.0, cy, 0.0))), r - soft * RE, r + soft * RE))
+    neck = g.m("MULTIPLY", g.m("SUBTRACT", 1.0, g.smooth(g.m("ABSOLUTE", x), w - soft * RE, w + soft * RE)),
+               g.m("MULTIPLY", g.smooth(y, cy, cy + r * 0.6), g.m("SUBTRACT", 1.0, g.smooth(y, top - soft * RE, top + soft * RE))))
+    return g.m("MAXIMUM", bulb, neck)
+
+
+def rogue_build():
+    """The rogue's centrepiece in place of the glass orb; ROGUE keeps its materials and its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    # the poison: a slow swirl of the tree's colour with bubbles rising through it, darker where the glass is thick, with a
+    # bright band at its surface while it refills
+    lmat, g = material("Poison")
+    P = g.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = g.sep(P)
+    lv, pw, ph, men, tm = g.value("level", 1.0), g.value("power", 0.6), g.value("phase", 0.0), g.value("men", 0.0), g.value("time", 0.0)
+    inside = vial_inside(g, P, VIAL_IN)
+    swirl = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    g.L.new(g.xyz(g.m("MULTIPLY", x, 2.4), g.m("SUBTRACT", g.m("MULTIPLY", y, 2.0), g.m("MULTIPLY", tm, 0.35)), 0.0), swirl.inputs["Vector"])
+    g.feed(swirl.inputs["W"], g.m("MULTIPLY", tm, 0.45))
+    swirl.inputs["Scale"].default_value = 1.4
+    swirl.inputs["Detail"].default_value = 4.0
+    swirl.inputs["Distortion"].default_value = 1.1
+    ridge = g.m("SUBTRACT", 1.0, g.m("ABSOLUTE", g.m("SUBTRACT", g.m("MULTIPLY", swirl.outputs["Fac"], 2.0), 1.0)))
+    dens = g.m("ADD", g.m("MULTIPLY", g.m("POWER", ridge, 4.0), 0.9), g.m("MULTIPLY", g.smooth(swirl.outputs["Fac"], 0.35, 0.8), 0.45))
+    rb = g.m("DIVIDE", g.v("LENGTH", g.v("SUBTRACT", P, (0.0, VIAL_IN["cy"] * RE, 0.0))), VIAL_IN["r"] * RE)
+    dens = g.m("MULTIPLY", dens, g.m("SUBTRACT", 1.15, g.m("MULTIPLY", g.smooth(rb, 0.45, 1.0), 0.6)))
+    # bubbles: cells rising up the liquid, each a bright rim round a clear middle
+    bub = g.node("ShaderNodeTexVoronoi", voronoi_dimensions="3D", feature="F1")
+    g.L.new(g.xyz(g.m("MULTIPLY", x, 7.0), g.m("SUBTRACT", g.m("MULTIPLY", y, 7.0), g.m("MULTIPLY", tm, 2.2)), g.m("MULTIPLY", tm, 0.3)), bub.inputs["Vector"])
+    bub.inputs["Scale"].default_value = 1.0
+    d = bub.outputs["Distance"]
+    rim_ = g.m("MULTIPLY", g.smooth(d, 0.1, 0.17), g.m("SUBTRACT", 1.0, g.smooth(d, 0.17, 0.22)))
+    sizes = g.smooth(bub.outputs["Color"], 0.55, 0.75)  # only some cells hold a bubble
+    bubbles = g.m("MULTIPLY", rim_, sizes)
+    lvl_y = g.m("MULTIPLY", g.m("SUBTRACT", g.m("MULTIPLY", lv, 2.08), 1.04), RE)
+    wave_ = g.m("MULTIPLY", g.m("SINE", g.m("ADD", g.m("MULTIPLY", x, 30.0), g.m("MULTIPLY", tm, 5.0))), 0.008 * RE)
+    yy = g.m("ADD", y, wave_)
+    fill = g.m("SUBTRACT", 1.0, g.smooth(g.m("SUBTRACT", yy, lvl_y), -0.01 * RE, 0.01 * RE))
+    tot = g.m("ADD", g.m("MULTIPLY", dens, g.m("MULTIPLY", pw, 0.9)), g.m("MULTIPLY", bubbles, g.m("MULTIPLY", pw, 0.9)))
+    tot = g.m("MULTIPLY", tot, g.m("ADD", g.m("MULTIPLY", fill, 0.96), 0.04))
+    band = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", yy, lvl_y), 0.025 * RE), 2.0), -1.0))
+    tot = g.m("ADD", tot, g.m("MULTIPLY", band, g.m("MULTIPLY", men, 0.9)))
+    col = g.ramp(g.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    g.additive(g.scalec(col, inside))
+    ROGUE["poison"] = g
+    ROGUE["light"] = {disc("Poison", RE, lmat, z=-0.4)}
+
+    # the heart: the poison glowing from the middle of the bulb while the cooldown is ready, motes winking in it and fumes
+    # curling from the stopper
+    hmat, h = material("VialHeart")
+    P = h.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = h.sep(P)
+    amt, tm = h.value("star", 1.0), h.value("time", 0.0)
+    rc = h.v("LENGTH", h.v("SUBTRACT", P, (0.0, VIAL_IN["cy"] * RE, 0.0)))
+    pulse = h.m("ADD", 0.85, h.m("MULTIPLY", h.m("SINE", h.m("MULTIPLY", tm, 2 * math.pi / args.seconds)), 0.15))
+    heart = h.m("MULTIPLY", h.m("EXPONENT", h.m("MULTIPLY", h.m("MULTIPLY", rc, rc), -22.0 / (RE * RE))), pulse)
+    tw = h.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature="F1")
+    h.L.new(P, tw.inputs["Vector"])
+    h.feed(tw.inputs["W"], h.m("MULTIPLY", tm, 1.6))
+    tw.inputs["Scale"].default_value = 16.0 / RE
+    motes = h.m("MULTIPLY", h.m("SUBTRACT", 1.0, h.smooth(tw.outputs["Distance"], 0.0, 0.07)), vial_inside(h, P, VIAL_IN))
+    fume = h.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    h.L.new(h.xyz(h.m("MULTIPLY", x, 3.2 / RE), h.m("SUBTRACT", h.m("MULTIPLY", y, 2.2 / RE), h.m("MULTIPLY", tm, 1.1)), 0.0), fume.inputs["Vector"])
+    h.feed(fume.inputs["W"], h.m("MULTIPLY", tm, 0.5))
+    fume.inputs["Scale"].default_value = 1.6
+    fume.inputs["Detail"].default_value = 3.0
+    fume.inputs["Distortion"].default_value = 0.9
+    up = h.m("SUBTRACT", h.m("DIVIDE", y, RE), 0.86)
+    column = h.m("SUBTRACT", 1.0, h.smooth(h.m("ABSOLUTE", h.m("DIVIDE", x, RE)), h.m("ADD", 0.04, h.m("MULTIPLY", up, 0.45)), h.m("ADD", 0.1, h.m("MULTIPLY", up, 0.9))))
+    rise = h.m("MULTIPLY", h.smooth(up, -0.02, 0.06), h.m("SUBTRACT", 1.0, h.smooth(up, 0.15, 0.5)))
+    wisps = h.m("MULTIPLY", h.m("MULTIPLY", h.smooth(fume.outputs["Fac"], 0.45, 0.75), column), rise)
+    tot = h.m("MULTIPLY", h.m("ADD", h.m("ADD", h.m("MULTIPLY", heart, 0.42), h.m("MULTIPLY", motes, 0.9)), h.m("MULTIPLY", wisps, 0.8)), amt)
+    col = h.ramp(h.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    h.additive(col)
+    ROGUE["heart"] = h
+    ROGUE["core"] = {plane("VialHeart", 3.0 * RE, hmat, 0.6)}
+
+    # the procs inside the poison, each its own shader over the liquid and inside its outline
+    def proc(name, build):
+        mat, p = material(name)
+        Pp = p.node("ShaderNodeTexCoord").outputs["Object"]
+        a = p.value("amt", 0.0)
+        t = p.value("time", 0.0)
+        col = build(p, Pp, t)
+        p.additive(p.scalec(col, p.m("MULTIPLY", a, vial_inside(p, Pp, VIAL_IN))))
+        ROGUE.setdefault("procs", {})[name] = p
+        return {disc(name, RE, mat, z=0.1)}
+
+    def cold(p, Pp, t):
+        # Cold Blood: crimson threads of blood winding up through the poison
+        x, y, _ = p.sep(Pp)
+        n = p.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        p.L.new(p.xyz(p.m("MULTIPLY", x, 2.0 / RE), p.m("SUBTRACT", p.m("MULTIPLY", y, 1.4 / RE), p.m("MULTIPLY", t, 0.6)), 0.0), n.inputs["Vector"])
+        p.feed(n.inputs["W"], p.m("MULTIPLY", t, 0.4))
+        n.inputs["Scale"].default_value = 1.3
+        n.inputs["Detail"].default_value = 3.0
+        n.inputs["Distortion"].default_value = 1.4
+        ridge = p.m("SUBTRACT", 1.0, p.m("ABSOLUTE", p.m("SUBTRACT", p.m("MULTIPLY", n.outputs["Fac"], 2.0), 1.0)))
+        v = p.m("POWER", ridge, 7.0)
+        return p.ramp(p.m("MINIMUM", v, 1.0), [(0.0, "000000"), (0.3, "4a0008"), (0.6, "d0182e"), (0.85, "ff6070"), (1.0, "ffe0e4")])
+
+    def venom(p, Pp, t):
+        # Venom: the poison boiling, bright bubbles racing up
+        x, y, _ = p.sep(Pp)
+        b = p.node("ShaderNodeTexVoronoi", voronoi_dimensions="3D", feature="F1")
+        p.L.new(p.xyz(p.m("MULTIPLY", x, 11.0 / RE), p.m("SUBTRACT", p.m("MULTIPLY", y, 11.0 / RE), p.m("MULTIPLY", t, 6.0)), p.m("MULTIPLY", t, 0.6)), b.inputs["Vector"])
+        d = b.outputs["Distance"]
+        ring = p.m("MULTIPLY", p.smooth(d, 0.06, 0.14), p.m("SUBTRACT", 1.0, p.smooth(d, 0.14, 0.2)))
+        dot = p.m("SUBTRACT", 1.0, p.smooth(d, 0.0, 0.05))
+        v = p.m("MULTIPLY", p.m("ADD", ring, p.m("MULTIPLY", dot, 0.6)), p.smooth(b.outputs["Color"], 0.35, 0.6))
+        glow = p.m("MULTIPLY", p.m("SUBTRACT", 1.0, p.smooth(p.m("DIVIDE", y, RE), -0.8, 0.5)), 0.08)
+        return p.ramp(p.m("MINIMUM", p.m("ADD", v, glow), 1.0), [(0.0, "000000"), (0.3, "0c4a06"), (0.6, "4ee03a"), (0.85, "c8ff9a"), (1.0, "ffffff")])
+
+    def premeditation(p, Pp, t):
+        # Premeditation: a ring of violet smoke circling inside the bulb
+        x, y, _ = p.sep(Pp)
+        c = p.v("SUBTRACT", Pp, (0.0, VIAL_IN["cy"] * RE, 0.0))
+        cx, cy_, _ = p.sep(c)
+        r = p.m("DIVIDE", p.v("LENGTH", c), RE)
+        th = p.m("ADD", p.m("ARCTAN2", cy_, cx), p.m("MULTIPLY", t, 2 * math.pi / (2 * args.seconds)))
+        n = p.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        p.L.new(p.xyz(p.m("MULTIPLY", p.m("COSINE", th), 1.5), p.m("MULTIPLY", p.m("SINE", th), 1.5), p.m("MULTIPLY", r, 4.0)), n.inputs["Vector"])
+        p.feed(n.inputs["W"], p.m("MULTIPLY", t, 0.5))
+        n.inputs["Scale"].default_value = 1.8
+        n.inputs["Detail"].default_value = 3.0
+        band = p.m("EXPONENT", p.m("MULTIPLY", p.m("POWER", p.m("DIVIDE", p.m("SUBTRACT", r, 0.3), 0.09), 2.0), -1.0))
+        v = p.m("MULTIPLY", band, p.smooth(n.outputs["Fac"], 0.35, 0.75))
+        return p.ramp(p.m("MINIMUM", p.m("MULTIPLY", v, 0.95), 1.0), [(0.0, "000000"), (0.3, "1e0a4a"), (0.6, "9d7bff"), (0.85, "dcd0ff"), (1.0, "ffffff")])
+
+    def mark(p, Pp, t):
+        # Death Mark: a crimson brand, crossed blades in a ring, burning on the bulb and pulsing as the stored damage waits
+        c = p.v("DIVIDE", p.v("SUBTRACT", Pp, (0.0, VIAL_IN["cy"] * RE, 0.0)), (RE, RE, RE))
+        cx, cy_, _ = p.sep(c)
+        r = p.v("LENGTH", c)
+        ring = p.m("EXPONENT", p.m("MULTIPLY", p.m("POWER", p.m("DIVIDE", p.m("SUBTRACT", r, 0.3), 0.022), 2.0), -1.0))
+        k = math.sqrt(0.5)
+        l1 = p.m("ABSOLUTE", p.m("ADD", p.m("MULTIPLY", cx, k), p.m("MULTIPLY", cy_, -k)))
+        l2 = p.m("ABSOLUTE", p.m("ADD", p.m("MULTIPLY", cx, k), p.m("MULTIPLY", cy_, k)))
+        blade = p.m("SUBTRACT", 1.0, p.smooth(r, 0.22, 0.27))
+        cross = p.m("MULTIPLY", p.m("MAXIMUM", p.m("SUBTRACT", 1.0, p.smooth(l1, 0.0, 0.03)), p.m("SUBTRACT", 1.0, p.smooth(l2, 0.0, 0.03))), blade)
+        glow = p.m("MULTIPLY", p.m("EXPONENT", p.m("MULTIPLY", p.m("MULTIPLY", r, r), -10.0)), 0.12)
+        pulse = p.m("ADD", 0.7, p.m("MULTIPLY", p.m("SINE", p.m("MULTIPLY", t, 2 * math.pi / args.seconds)), 0.3))
+        v = p.m("MULTIPLY", p.m("ADD", p.m("ADD", ring, cross), glow), pulse)
+        return p.ramp(p.m("MINIMUM", v, 1.0), [(0.0, "000000"), (0.3, "50000a"), (0.6, "e0203a"), (0.85, "ff8a96"), (1.0, "fff0f2")])
+
+    ROGUE["cold"] = proc("Cold", cold)
+    ROGUE["venom"] = proc("Venom", venom)
+    ROGUE["premeditation"] = proc("Premeditation", premeditation)
+    ROGUE["mark"] = proc("Mark", mark)
+
+    # the outline the game masks the meniscus with: the liquid's shape in white
+    mmat, mk = material("VialMask")
+    mk.additive(mk.scalec(mk.rgb("ffffff"), vial_inside(mk, mk.node("ShaderNodeTexCoord").outputs["Object"], VIAL_IN, 0.004)))
+    ROGUE["mask"] = {disc("VialMask", RE * 1.2, mmat, z=0.0)}
+
+    before = set(bpy.data.objects)
+    # the glass: clear, with a pale rim and a window highlight, so the empty vial reads as glass over the dark vessel
+    gmat, gl = material("VialGlass", blended=True)
+    lwv = gl.node("ShaderNodeLayerWeight")
+    lwv.inputs["Blend"].default_value = 0.3
+    Nv = gl.node("ShaderNodeNewGeometry").outputs["Normal"]
+    fres = gl.m("POWER", lwv.outputs["Facing"], 3.0)
+    d1 = gl.v("DOT_PRODUCT", Nv, tuple(Vector((-0.45, 0.5, 0.74)).normalized()))
+    hl = gl.m("ADD", gl.m("MULTIPLY", gl.smooth(d1, 0.95, 0.985), 0.9), gl.m("MULTIPLY", gl.smooth(d1, 0.6, 0.95), 0.12))
+    d2 = gl.v("DOT_PRODUCT", Nv, tuple(Vector((0.55, -0.45, 0.7)).normalized()))
+    hl = gl.m("ADD", hl, gl.m("MULTIPLY", gl.smooth(d2, 0.9, 0.97), 0.35))
+    alpha = gl.m("MINIMUM", gl.m("ADD", gl.m("ADD", gl.m("MULTIPLY", fres, 0.85), hl), 0.07), 1.0)
+    col = gl.addc(gl.scalec(gl.rgb("cfe0d6"), gl.m("ADD", 0.25, gl.m("MULTIPLY", fres, 0.8))), gl.scalec(gl.rgb("ffffff"), hl))
+    e = gl.node("ShaderNodeEmission")
+    gl.feed(e.inputs["Color"], col)
+    tr = gl.node("ShaderNodeBsdfTransparent")
+    mx = gl.node("ShaderNodeMixShader")
+    gl.feed(mx.inputs[0], alpha)
+    gl.L.new(tr.outputs[0], mx.inputs[1])
+    gl.L.new(e.outputs[0], mx.inputs[2])
+    out = gl.node("ShaderNodeOutputMaterial")
+    gl.L.new(mx.outputs[0], out.inputs["Surface"])
+    cy, r, w, top = (VIAL_OUT[k] * RE for k in ("cy", "r", "w", "top"))
+    bulb = uvsphere("VialBulb", r, gmat)
+    bulb.location = (0, cy, 0)
+    attach = cy + math.sqrt(r * r - w * w)
+    neck = cone("VialNeck", w, w, top - attach + 0.02 * RE, gmat, segs=48, loc=(0, attach - 0.01 * RE, 0), direction=(0, 1, 0))
+    # silver: the lip, a collar where the neck meets the bulb, a band round the bulb's waist
+    silver = metal("VialSilver", "d8dce4", 0.25, noise=0.06)
+    torus("VialLip", w + 0.012 * RE, 0.026 * RE, silver, segs=64, rsegs=12, loc=(0, top, 0.0), rot=(math.radians(90), 0, 0))
+    torus("VialCollar", w + 0.008 * RE, 0.018 * RE, silver, segs=64, rsegs=10, loc=(0, attach + 0.02 * RE, 0.0), rot=(math.radians(90), 0, 0))
+    torus("VialBand", r + 0.004 * RE, 0.014 * RE, silver, segs=96, rsegs=10, loc=(0, cy, 0.0), rot=(math.radians(90), 0, 0))
+    # the stopper: dark cork, a silver cap and a garnet set in it
+    cork = metal("VialCork", "5a3a24", 0.8, metallic=0.0, noise=0.12)
+    cone("VialCork", w * 0.9, w * 0.82, 0.17 * RE, cork, segs=48, loc=(0, top, 0.02), direction=(0, 1, 0))
+    cap = ico("VialCap", 0.085 * RE, silver, loc=(0, top + 0.2 * RE, 0.02), sub=3)
+    cap.scale = (1.3, 0.75, 1.0)
+    garnet = metal("VialGarnet", "a0102a", 0.08, metallic=0.0, emit=("c0182e", 0.8))
+    ico("VialGarnet", 0.032 * RE, garnet, loc=(0, top + 0.2 * RE, 0.11 * RE + 0.02), sub=2, smooth=False)
+
+    # two daggers crossed hilt-up behind the bulb: steel blades with a gilt guard, leather grip and pommel
+    steel = metal("DaggerSteel", "c4cad4", 0.2, noise=0.05)
+    edge = metal("DaggerEdge", "eef2f8", 0.12, noise=0.03)
+    giltm = metal("DaggerGilt", "d8b060", 0.25, noise=0.06)
+    grip = metal("DaggerGrip", "3a2418", 0.7, metallic=0.0, noise=0.12)
+    cross = (0.0, cy)
+    for sgn in (1, -1):
+        ang = math.radians(-38 * sgn)
+        xf = Matrix.Translation((cross[0], cross[1], -0.5)) @ Matrix.Rotation(ang, 4, "Z")
+
+        def blade(bm, xf=xf):
+            pts = [(0.0, -0.68), (0.03, -0.6), (0.048, -0.3), (0.052, 0.0), (0.05, 0.3), (0.046, 0.6), (-0.046, 0.6), (-0.05, 0.3),
+                   (-0.052, 0.0), (-0.048, -0.3), (-0.03, -0.6)]
+            prism(bm, [(px * RE, py * RE) for px, py in pts], 0.02, xf)
+
+        def fuller(bm, xf=xf):
+            prism(bm, strip([(0.0, -0.5 * RE), (0.0, 0.56 * RE)], [0.004 * RE, 0.016 * RE]), 0.006, xf, 0.012)
+
+        def guard(bm, xf=xf):
+            pts = [(-0.14, 0.6), (-0.15, 0.625), (-0.12, 0.645), (0.12, 0.645), (0.15, 0.625), (0.14, 0.6), (0.04, 0.61), (-0.04, 0.61)]
+            prism(bm, [(px * RE, py * RE) for px, py in pts], 0.04, xf)
+
+        mesh_obj(f"Blade{sgn}", blade, steel, smooth=False)
+        mesh_obj(f"Fuller{sgn}", fuller, edge, smooth=False)
+        mesh_obj(f"Guard{sgn}", guard, giltm, smooth=False)
+        a = Vector((math.sin(-ang), math.cos(ang), 0.0))
+        base = Vector((cross[0], cross[1], -0.5))
+        tube(f"Grip{sgn}", [tuple(base + a * 0.65 * RE), tuple(base + a * 0.83 * RE)], grip, bevel=0.03 * RE, res=4)
+        for k in range(4):
+            torus(f"Wrap{sgn}{k}", 0.031 * RE, 0.006 * RE, giltm, segs=24, rsegs=6, loc=tuple(base + a * (0.68 + 0.045 * k) * RE),
+                  rot=Vector((0, 0, 1)).rotation_difference(a).to_euler())
+        ico(f"Pommel{sgn}", 0.045 * RE, giltm, loc=tuple(base + a * 0.87 * RE), sub=2)
+    # the daggers stop at the glass: a holdout in the vial's outline between them and the glass clears what is behind it
+    hmat_ = bpy.data.materials.new("VialHoldout")
+    hmat_.use_nodes = True
+    hn = hmat_.node_tree.nodes
+    for n in list(hn):
+        hn.remove(n)
+    ho = hn.new("ShaderNodeHoldout")
+    hmat_.node_tree.links.new(ho.outputs[0], hn.new("ShaderNodeOutputMaterial").inputs["Surface"])
+
+    def outline(bm):
+        bmesh.ops.create_circle(bm, cap_ends=True, segments=96, radius=r, matrix=Matrix.Translation((0, cy, 0)))
+        prism(bm, [(-w, attach - 0.05 * RE), (w, attach - 0.05 * RE), (w, top), (-w, top)], 0.001)
+    hold = mesh_obj("VialHoldout", outline, hmat_)
+    hold.location.z = -0.2
+    ROGUE["vial"] = set(bpy.data.objects) - before
+    for o in ROGUE["vial"] | ROGUE["light"] | ROGUE["core"] | ROGUE["mask"]:
+        no_shadow(o)
+    for k in ("cold", "venom", "premeditation", "mark"):
+        no_shadow(*ROGUE[k])
+
+
+def rogue_apply(s):
+    g = ROGUE["poison"]
+    for k in ("level", "power", "phase", "men"):
+        g.values[k].outputs[0].default_value = s[k]
+    g.values["time"].outputs[0].default_value = s["t"]
+    h = ROGUE["heart"]
+    h.values["star"].outputs[0].default_value = s["star"]
+    h.values["time"].outputs[0].default_value = s["t"]
+    for name, p in ROGUE["procs"].items():
+        p.values["time"].outputs[0].default_value = s["t"]
+        p.values["amt"].outputs[0].default_value = s.get(name.lower(), 0.0)
+
+
+if KLASS == "rogue":
+    rogue_build()
+
 # ----------------------------------------------------------------------------------------------- camera, world, render, bloom
 cam_data = bpy.data.cameras.new("cam")
 cam_data.type = "ORTHO"
@@ -1557,6 +1841,8 @@ def apply(s):
         EXTRA.values["amt"].outputs[0].default_value = 0.25 + 0.9 * s["accent"] + 0.6 * s["fire"]
     if KLASS == "hunter":
         hunter_apply(s)
+    if KLASS == "rogue":
+        rogue_apply(s)
 
 
 if args.layer:
@@ -1572,7 +1858,13 @@ if args.layer:
         ORB += [o for k in ("light", "bow", "core", "rapid") for o in HUNT[k]]
         SHOW = {"vessel": VESSEL | {back}, "light": HUNT["light"] | {m[0] for m in MOTES}, "meniscus": HUNT["light"],
                 "core": HUNT["core"], "bow": HUNT["bow"], "rapid": HUNT["rapid"]}[L]
-    solid = L in ("vessel", "bow")
+    if KLASS == "rogue":
+        # the vial on clear film over the poison, its daggers cut at the glass; everything else on black for ADD
+        PROC_LAYERS = ("cold", "venom", "premeditation", "mark")
+        ORB += [o for k in ("light", "core", "vial", "mask") + PROC_LAYERS for o in ROGUE[k]]
+        SHOW = {"vessel": VESSEL | {back}, "light": ROGUE["light"], "meniscus": ROGUE["light"], "core": ROGUE["core"],
+                "vial": ROGUE["vial"], "mask": ROGUE["mask"], **{k: ROGUE[k] for k in PROC_LAYERS}}[L]
+    solid = L in ("vessel", "bow", "vial")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -1582,7 +1874,8 @@ if args.layer:
         scene.render.use_compositing = False
         scene.render.film_transparent = True
         scene.render.image_settings.color_mode = "RGBA"
-    cam_data.ortho_scale = 2.9 * RE if L == "core" else 2.05 * RE if L != "vessel" else 2.1
+    # the mask spans the glass's diameter (SlabOrb.lua sizes it 2 glass radii); every other layer but the vessel 2.05
+    cam_data.ortho_scale = 2.9 * RE if L == "core" else 2.0 * RE if L == "mask" else 2.05 * RE if L != "vessel" else 2.1
     if not solid:
         scene.render.film_transparent = False
         scene.render.image_settings.color_mode = "RGB"
@@ -1592,8 +1885,9 @@ if args.layer:
     LOOK = {"vessel": dict(), "light": dict(), "glass": dict(power=0.5), "core": dict(star=1.6, rays=0.7),
             "meniscus": dict(level=0.5, power=0.0, accent=0.0, men=1.0), "clear": dict(power=0.0, accent=0.0, clear=1.0),
             "heat": dict(power=0.0, accent=0.0, fire=1.0, fh=1.0), "barrage": dict(bolts=1.0), "rime1": dict(power=0.5, rime=0.5),
-            "rime2": dict(power=0.5, rime=1.0), "bow": dict(star=0.3), "rapid": dict(bolts=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow")
+            "rime2": dict(power=0.5, rime=1.0), "bow": dict(star=0.3), "rapid": dict(bolts=1.0), "vial": dict(), "mask": dict(),
+            "cold": dict(cold=1.0), "venom": dict(venom=1.0), "premeditation": dict(premeditation=1.0), "mark": dict(mark=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask")
     looped = L in ("barrage", "rapid")
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()

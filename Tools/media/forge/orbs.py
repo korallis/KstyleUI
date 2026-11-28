@@ -1,4 +1,5 @@
-"""Bake the class centrepieces: the race vessels and the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/.
+"""Bake the class centrepieces: the race vessels and the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
+the rogue's vial into Medallions/Vial/.
 
 The orb replaces the crest's painted emblem in the hub's opening (KstyleUI_ActionBars/SlabOrb.lua). orb.py, the Blender rig,
 renders each layer framed on its glass alone; this packs the frames for the game:
@@ -19,11 +20,20 @@ The hunter's bow (--klass hunter) packs into Media/Textures/Medallions/Bow/ in t
 - Frame: the bow and arrow on clear film over the wind, 256 px, drawn solid in place of the glass.
 - Rapid: Rapid Killing's three spectral arrows, 128 px cells, additive.
 
+The rogue's vial (--klass rogue) packs into Media/Textures/Medallions/Vial/ in the same shapes:
+
+- Light<Tree>, Core<Tree>, Meniscus<Tree>: the poison for Assassination, Combat and Subtlety, its glowing heart and fumes,
+  and its surface band, additive.
+- Frame: the glass vial, its stopper and the two daggers crossed behind it, on clear film over the poison, 256 px.
+- Mask: the poison's outline in white, 256 px over the glass's diameter, which masks the meniscus to the vial.
+- Cold, Venom, Premeditation, Mark: Cold Blood's threads of blood, Venom's boiling, Premeditation's ring of smoke and Death
+  Mark's brand, 128 px cells, additive.
+
 Layers framed on the glass are rendered with the glass at radius 1 and sized in game by the race's glass radius, so one
 light serves every vessel. A loop renders twice its frames and cross-fades the second half into the first in linear
 light, so it closes without a seam; the missiles circle exactly one turn instead.
 
-    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter]
+    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter|rogue]
 
 Needs Blender 5.x (BLENDER, --blender or blender on the PATH), numpy and Pillow.
 """
@@ -49,6 +59,7 @@ RACES = {"human": "Human", "gnome": "Gnome", "orc": "Orc", "scourge": "Scourge",
          "dwarf": "Dwarf", "nightelf": "NightElf", "tauren": "Tauren"}
 SCHOOLS = ("arcane", "fire", "frost")
 TREES = ("beast", "marks", "survival")
+POISONS = ("assassination", "combat", "subtlety")
 CELLS, SECONDS, MASTER, SAMPLES = 16, 1.6, 512, 24
 RIME = 1.8  # frost on glass is faint beside the light it covers
 # name: (layer, school, cell px, light gain, or a gain per channel); a proc is lit in its own school, and Clearcasting's
@@ -66,6 +77,14 @@ BOW = {
     **{f"Light{s.capitalize()}": ("light", s, 256, 1.0) for s in TREES},
     **{f"Core{s.capitalize()}": ("core", s, 128, 1.0) for s in TREES},
     "Rapid": ("rapid", "marks", 128, 1.0),
+}
+VIAL = {
+    **{f"Light{s.capitalize()}": ("light", s, 256, 1.0) for s in POISONS},
+    **{f"Core{s.capitalize()}": ("core", s, 128, 1.0) for s in POISONS},
+    "Cold": ("cold", "assassination", 128, 1.0),
+    "Venom": ("venom", "assassination", 128, 1.0),
+    "Premeditation": ("premeditation", "subtlety", 128, 1.0),
+    "Mark": ("mark", "subtlety", 128, 1.0),
 }
 
 
@@ -162,11 +181,12 @@ def main(argv=None):
     parser.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender"))
     parser.add_argument("--work", type=Path, help="keep the rendered frames here")
     parser.add_argument("--only", default="", help="comma-separated texture names (VesselHuman, LightArcane, Glass, Meniscus, Rime...)")
-    parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter")
-    parser.add_argument("--klass", default="mage", choices=("mage", "hunter"), help="mage: the vessels and the orb; hunter: the bow")
+    parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue")
+    parser.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue"), help="mage: the vessels and the orb; hunter: the bow; rogue: the vial")
     args = parser.parse_args(argv)
-    hunter = args.klass == "hunter"
-    args.out = args.out or ROOT / "Media/Textures/Medallions" / ("Bow" if hunter else "Orbs")
+    hunter, rogue = args.klass == "hunter", args.klass == "rogue"
+    own = hunter or rogue
+    args.out = args.out or ROOT / "Media/Textures/Medallions" / ("Bow" if hunter else "Vial" if rogue else "Orbs")
     if not args.blender:
         parser.error("no Blender found; set BLENDER or pass --blender")
     only = set(filter(None, args.only.split(",")))
@@ -178,13 +198,23 @@ def main(argv=None):
         return not only or name in only or any(name.startswith(o) for o in only)
 
     made = []
-    for race, title in ({} if hunter else RACES).items():
+    for race, title in ({} if own else RACES).items():
         name = "Vessel" + title
         if wanted(name):
             made.append(vessel(args.blender, env, work, race, args.out / f"{name}.png"))
     if hunter and wanted("Frame"):
         made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", "bow", "hunter"))
-    for name, (layer, school, cell, gain) in (BOW if hunter else SHEETS).items():
+    if rogue and wanted("Frame"):
+        made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", "vial", "rogue"))
+    if rogue and wanted("Mask"):
+        # white with the outline in alpha, as Textures/OrbMask.png is, so the game's mask reads the outline from alpha
+        white = linear(render(args.blender, env, work, "human", "mask", "", 1.0, "rogue")[0])
+        a = np.clip(np.asarray(Image.fromarray(white[..., 0].astype(np.float32)).resize((256, 256), Image.LANCZOS)), 0, 1)
+        rgba = np.concatenate([np.full((256, 256, 3), 255, np.uint8), (a[..., None] * 255 + 0.5).astype(np.uint8)], -1)
+        args.out.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(rgba, "RGBA").save(args.out / "Mask.png", optimize=True)
+        made.append(args.out / "Mask.png")
+    for name, (layer, school, cell, gain) in (BOW if hunter else VIAL if rogue else SHEETS).items():
         if wanted(name):
             # the glass's edge sits at 1/1.025 of the half cell (orb.py frames 2.05 glass radii); the core's rays fade out
             inner = 0.55 if layer == "core" else 0.95
@@ -193,10 +223,10 @@ def main(argv=None):
             frames = frames if layer in ("barrage", "rapid") else loop(frames)
             frames = [rim(f) for f in frames] if layer == "heat" else frames
             made.append(write_rgb(sheet(frames, cell, gain), args.out / f"{name}.png"))
-    if not hunter and wanted("Glass"):
+    if not own and wanted("Glass"):
         glass = linear(render(args.blender, env, work, "human", "glass", "", 1.0)[0])
         made.append(write_rgb(shrink(glass, 256), args.out / "Glass.png"))
-    for school in TREES if hunter else SCHOOLS:
+    for school in TREES if hunter else POISONS if rogue else SCHOOLS:
         name = "Meniscus" + school.capitalize()
         if wanted(name):
             band = linear(render(args.blender, env, work, "human", "meniscus", school, 1.0, args.klass)[0])
@@ -204,7 +234,7 @@ def main(argv=None):
             strip = band[mid - MASTER // 16:mid + MASTER // 16]
             chans = [Image.fromarray(strip[..., k].astype(np.float32)).resize((256, 32), Image.LANCZOS) for k in range(3)]
             made.append(write_rgb(np.clip(np.stack([np.asarray(c) for c in chans], -1), 0, None), args.out / f"{name}.png"))
-    if not hunter and wanted("Rime"):
+    if not own and wanted("Rime"):
         glass = linear(render(args.blender, env, work, "human", "glass", "frost", 1.0)[0])
         one = [linear(f) for f in render(args.blender, env, work, "human", "rime1", "frost", 1.0)]
         two = [linear(f) for f in render(args.blender, env, work, "human", "rime2", "frost", 1.0)]
