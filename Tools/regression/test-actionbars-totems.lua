@@ -271,7 +271,7 @@ end
 -- KSTY-171 part 1: split bars keep the crest, so Spirit Poles stay with it on the Crest element. Moving, scaling and
 -- hiding that element carry the poles, which are placed over the hub by coordinates so no protected frame anchors to
 -- it; the crest holds still in combat, so a split there waits for the end of combat to move it and the poles.
--- Only the crest's removal, or a place that cannot be read, gives Blizzard's bar back. Bar 2 back in combat, whether the
+-- The crest's removal, a place that cannot be read, or a Shown rule that can hide the crest gives Blizzard's bar back. Bar 2 back in combat, whether the
 -- combat split faded the joined plate or the bars were split before combat, shows the joined plate at once while the
 -- crest and its poles hold still, as the approved rejoin requires.
 do

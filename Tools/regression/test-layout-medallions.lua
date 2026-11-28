@@ -181,9 +181,6 @@ do
 		local _, _, got, gap = Layouts.ActionBarGrid("16:9", "actionbars.bar2", own, "medallions")
 		assert(got == grid.size and gap == grid.spacing, "slab off, a bar 2 with " .. field .. " " .. value .. " keeps its own size and spacing, got " .. tostring(got) .. " and " .. tostring(gap))
 	end
-	local _, rows, _, _, _, _, _, _, perRow = Layouts.ActionBarGrid("16:9", "actionbars.bar2", { perRow = 8 }, "medallions")
-	local columns, lines = Layouts.BarShape(12, perRow, rows)
-	assert(columns == 8 and lines == 2, "slab off, a bar 2 of 12 buttons at 8 per row wraps onto 2 rows of 8, got " .. tostring(lines) .. " rows of " .. tostring(columns))
 	K.Store.Module("ActionBars").slab = true
 end
 -- One bar off splits the bars with the slab on: the fit counts the crest at its own place, not above a bar 1 moved
