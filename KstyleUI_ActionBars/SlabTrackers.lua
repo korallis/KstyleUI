@@ -679,6 +679,15 @@ local function MoveRail(form)
 	end
 end
 
+local function Shown(spells, slot)
+	return Rail.Holds(spells, slot) or ns.SlabOrb.Holds(spells)
+end
+
+local function Commit()
+	local rail, orb = Rail.Commit(), ns.SlabOrb.Commit()
+	return rail or orb
+end
+
 local function Railing(hooks)
 	hooks.pick, hooks.commit, hooks.rail, hooks.paint, hooks.motion = Rail.Pick, hooks.commit or Rail.Commit, hooks.rail or Rail.Holds, PaintRail, MoveRail
 	hooks.update = Trackers.Joined(hooks.update or {}, { "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" })
@@ -691,13 +700,6 @@ local CLASS = UnitClass and select(2, UnitClass("player"))
 if CLASS == "WARRIOR" then
 	local Orb = ns.SlabOrb
 	local FLURRY, SWEEPING = { 12319, 12971, 12972, 12973, 12974 }, { 12292 }
-	local function Shown(spells, slot)
-		return Rail.Holds(spells, slot) or Orb.Holds(spells)
-	end
-	local function Commit()
-		local rail, orb = Rail.Commit(), Orb.Commit()
-		return rail or orb
-	end
 	Rail.Register("WARRIOR", {
 		color = "gilt",
 		tint = true,
@@ -787,13 +789,6 @@ local JUDGED_SCHOOLS = {
 
 if CLASS == "PALADIN" then
 	local FAVOR, Orb = { 20216 }, ns.SlabOrb
-	local function Shown(spells, slot)
-		return Rail.Holds(spells, slot) or Orb.Holds(spells)
-	end
-	local function Commit()
-		local rail, orb = Rail.Commit(), Orb.Commit()
-		return rail or orb
-	end
 	Rail.Register("PALADIN", {
 		color = "white",
 		tint = true,
@@ -883,13 +878,6 @@ local POISON_STACKS = { 2818, 2819, 11353, 11354, 25349, 434312, 434313, 434314,
 
 if CLASS == "ROGUE" then
 	local Orb = ns.SlabOrb
-	local function Shown(spells, slot)
-		return Rail.Holds(spells, slot) or Orb.Holds(spells)
-	end
-	local function Commit()
-		local rail, orb = Rail.Commit(), Orb.Commit()
-		return rail or orb
-	end
 
 	Rail.Register("ROGUE", {
 		color = "pipPriestGlow",
