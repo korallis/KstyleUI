@@ -75,7 +75,7 @@ local CLASSES = {
 		},
 	},
 	PALADIN = {
-		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = HUNTER_BURST,
+		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = HUNTER_BURST, compact = true,
 		levels = { spent = 2, procs = 3, overlay = 14, ready = 15, timer = 15, flare = 16 },
 		trees = {
 			{ school = "Holy", great = { 20216 } },
@@ -325,9 +325,9 @@ function Orb.Build(parent, spec, level)
 	end
 	Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)
 	p.procs = {}
-	for _, each in ipairs(class.procs) do
+	for i, each in ipairs(class.procs) do
 		if (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
-			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * #p.procs, class)
+			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * (class.compact and #p.procs or i - 1), class)
 		end
 	end
 	local over = Medals.Layer(p, level + at.overlay)

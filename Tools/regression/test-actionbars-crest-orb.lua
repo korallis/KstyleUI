@@ -883,6 +883,10 @@ do
 	local over = Over(orb):GetParent():GetFrameLevel()
 	assert(slice:GetFrameLevel() > over and slice:GetFrameLevel() > orb.ready:GetFrameLevel(),
 		"the veil and openers are drawn over the vial and its heart (" .. slice:GetFrameLevel() .. " over " .. over .. ")")
+	local premeditation
+	for _, lit in ipairs(orb.procs) do premeditation = File(lit.fires[1]) == "Premeditation" and lit.fires[1] or premeditation end
+	local lifted = assert(premeditation, "Subtlety: the vial holds Premeditation"):GetParent():GetFrameLevel()
+	assert(lifted > slice:GetFrameLevel(), "Premeditation's light is drawn over the veil (" .. lifted .. " over " .. slice:GetFrameLevel() .. ")")
 	Clean(env, K)
 end
 
