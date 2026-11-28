@@ -579,9 +579,10 @@ function ns.Schema()
 			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat4", label = string.format(L["Rail seat %d"], 4), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
 			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
-		{ type = "toggle", key = "crestOrb", label = L["Power orb"], help = (ns.class or select(2, UnitClass("player"))) == "HUNTER" and L["Fills as your great cooldown returns or with Expose Prey's window, and lights your procs inside."]
-			or (ns.class or select(2, UnitClass("player"))) == "ROGUE" and L["Fills a poison vial as your tree's great cooldown returns, and lights your procs inside it."]
-			or (ns.class or select(2, UnitClass("player"))) == "PALADIN" and L["Fills as your great cooldown returns or with your Vengeance stacks, and lights your procs inside."]
+		{ type = "toggle", key = "crestOrb", label = L["Power orb"], help = ({ HUNTER = L["Fills as your great cooldown returns or with Expose Prey's window, and lights your procs inside."],
+			ROGUE = L["Fills a poison vial as your tree's great cooldown returns, and lights your procs inside it."],
+			PALADIN = L["Fills as your great cooldown returns or with your Vengeance stacks, and lights your procs inside."],
+			WARLOCK = L["Fills as Amplify Curse returns or with Decimation, Flame and Shadow, and lights your procs inside."] })[ns.class or select(2, UnitClass("player"))]
 			or L["Fills the crest's opening as your tree's great cooldown returns, and lights your procs inside it."], showWhen = function() return ns.SlabOrb.CLASSES[ns.class] ~= nil end },
 		{ type = "toggle", key = "crestArmor", label = L["Armor crystals"], help = L["Shows your Frost, Ice or Mage Armor and its time left on the crest, grey steel when none is up."], showWhen = function() return ns.class == "MAGE" end },
 		{ type = "toggle", key = "crestManaGem", label = L["Hanging mana gem"], help = L["Shows your mana gem lit, cooling or gone; Arcane Intellect and its time before you conjure one."], showWhen = function() return ns.class == "MAGE" end },

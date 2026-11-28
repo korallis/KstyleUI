@@ -649,6 +649,18 @@ TEXTURES.hammerInfusion = { file = "Textures\\Medallions\\Hammer\\Infusion.png",
 TEXTURES.hammerShieldsworn = { file = "Textures\\Medallions\\Hammer\\Shieldsworn.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.hammerReckoning = { file = "Textures\\Medallions\\Hammer\\Reckoning.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.hammerFrame = { file = "Textures\\Medallions\\Hammer\\Frame.png" }
+TEXTURES.shardLightAffliction = { file = "Textures\\Medallions\\Shard\\LightAffliction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardCoreAffliction = { file = "Textures\\Medallions\\Shard\\CoreAffliction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardMeniscusAffliction = { file = "Textures\\Medallions\\Shard\\MeniscusAffliction.png" }
+TEXTURES.shardLightDemonology = { file = "Textures\\Medallions\\Shard\\LightDemonology.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardCoreDemonology = { file = "Textures\\Medallions\\Shard\\CoreDemonology.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardMeniscusDemonology = { file = "Textures\\Medallions\\Shard\\MeniscusDemonology.png" }
+TEXTURES.shardLightDestruction = { file = "Textures\\Medallions\\Shard\\LightDestruction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardCoreDestruction = { file = "Textures\\Medallions\\Shard\\CoreDestruction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardMeniscusDestruction = { file = "Textures\\Medallions\\Shard\\MeniscusDestruction.png" }
+TEXTURES.shardAmplify = { file = "Textures\\Medallions\\Shard\\Amplify.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardTrance = { file = "Textures\\Medallions\\Shard\\Trance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardFrame = { file = "Textures\\Medallions\\Shard\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },

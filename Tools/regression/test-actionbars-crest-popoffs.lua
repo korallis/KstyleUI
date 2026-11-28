@@ -121,9 +121,9 @@ do
 		{ class = "WARLOCK", tree = 1, known = { 603, 18288, 6789, 18708, 6353, 1122, 17877, 18094 }, key = "amplify", spell = 18288, unit = "player" },
 	}) do
 		local henv, hK, hns = R.New(case.class, { known = case.known, tree = case.tree })
-		-- The hunter's bow and the paladin's hammer hold their tree's great cooldown; switched off, Bestial Wrath and Divine Favor take
-		-- their rail seats.
-		if case.class == "HUNTER" or case.class == "PALADIN" then hK.Options.Write("ActionBars", "crestOrb", false) end
+		-- The hunter's bow, the paladin's hammer and the warlock's soul shard hold their tree's great cooldown; switched off,
+		-- Bestial Wrath, Divine Favor and Amplify Curse take their rail seats.
+		if case.class == "HUNTER" or case.class == "PALADIN" or case.class == "WARLOCK" then hK.Options.Write("ActionBars", "crestOrb", false) end
 		henv.SetTarget(true)
 		henv.RunTimers()
 		local rail = assert(R.Seated(hns, "crestRail"), case.class .. ": the rail is seated")

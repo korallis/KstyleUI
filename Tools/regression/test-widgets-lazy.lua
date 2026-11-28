@@ -256,7 +256,7 @@ do
 end
 
 do
-	local original, measured, tree = dofile, nil, nil
+	local original, measured, tree, talent = dofile, nil, nil, nil
 	_G.dofile = function(path)
 		local result = original(path)
 		if path == "Tools/render/scenes/_common.lua" then
@@ -267,7 +267,7 @@ do
 					local info, book = env.C_SpecializationInfo or {}, env.C_SpellBook or {}
 					local known = book.IsSpellKnown
 					info.GetSpecialization = function() return tree end
-					book.IsSpellKnown = function(id, ...) return id == 1310532 or known ~= nil and known(id, ...) end
+					book.IsSpellKnown = function(id, ...) return id == talent or known ~= nil and known(id, ...) end
 					env.C_SpecializationInfo, env.C_SpellBook = info, book
 				end
 				return force(env, ...)
@@ -338,25 +338,30 @@ do
 	-- tree's great cooldown from the rail and the cooldown row. Measured: Arms 5,192; Fury 5,197, its shield building Gore
 	-- Drinker's trails and Reckless Swings' arcs; Protection 5,168, where Last Stand gives up its burning rail seat and row
 	-- sigil to the shield.
+	-- The warlock's soul shard is the same piece again with the shard over its fire; it takes Amplify Curse from the rail and the
+	-- cooldown row, which leaves the lit warlock at the measured 5,255. Demonology's shard follows Decimation's window (5,275), and
+	-- Destruction's two halves follow Flame and Shadow through an aura slot each (5,280).
 	-- Each signature pop-off the lit story knows (SlabPopoffs.lua) adds 10, its Blender sheet once in each motion face among
 	-- them, and Power Infusion's target and focus slots 16 more, each with the sheet, ring, late warning and flare the priest's own
 	-- slot has. The warlock and priest know one, and the hunter and mage none: the crest rail crowns their moments.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4968, DRUID = 5280, SHAMAN = 4919, HUNTER = 5168, MAGE = 5021, WARLOCK = 5263, ROGUE = 5182 }) do
+	for class, limit in pairs({ PRIEST = 4968, DRUID = 5280, SHAMAN = 4919, HUNTER = 5168, MAGE = 5021, WARLOCK = 5255, ROGUE = 5182 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")
 		print("lazy regions actionbars lit " .. class .. ": " .. created)
 	end
-	for _, each in ipairs({ { 2, "Marks", 5172 }, { 3, "Survival", 5196 } }) do
-		tree = each[1]
-		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "HUNTER", applyPreset = true }))
+	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5172, 1310532 }, { "HUNTER", 3, "Survival", 5196, 1310532, true },
+		{ "WARLOCK", 2, "Demonology", 5275, 440870, true }, { "WARLOCK", 3, "Destruction", 5280, 18096, true } }) do
+		local class, school, limit = each[1], each[3], each[4]
+		tree, talent = each[2], each[5]
+		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created, orb = count(assert(measured)), nil
 		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
-		assert(orb and orb.school == each[2] and (orb.window == true) == (tree == 3), "the lit hunter on tree " .. tree .. " shows its own bow")
-		assert(created <= each[3] and #measured._errors == 0, "HUNTER " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
-		print("lazy regions actionbars lit HUNTER " .. each[2] .. ": " .. created)
+		assert(orb and orb.school == school and (orb.window == true) == (each[6] == true), "the lit " .. class .. " on tree " .. tree .. " shows its own centrepiece")
+		assert(created <= limit and #measured._errors == 0, class .. " " .. school .. " lit creates " .. created .. " action bar regions, over " .. limit)
+		print("lazy regions actionbars lit " .. class .. " " .. school .. ": " .. created)
 	end
 	-- The orb plan loads only the player's race vessel and the current tree's sheets: a cold build of each tree assigns no
 	-- other tree's poison, core, surface line or proc and no other race's vessel to any region, whatever the region count.
@@ -386,7 +391,7 @@ do
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
 	end
 	for _, each in ipairs({ { "arms", "Arms", 5192 }, { "fury", "Fury", 5197 }, { "protection", "Prot", 5168 } }) do
-		tree, measured = nil, nil
+		tree, talent, measured = nil, nil, nil
 		collectgarbage("collect")
 		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_TRACKERS_SPEC" and each[1] or getenv(name) end)
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "WARRIOR", applyPreset = true }))

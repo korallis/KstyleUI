@@ -20,11 +20,13 @@
 -- bow_survival builds (the bow in each tree's wind: Bestial Wrath refilling, Rapid Fire refilling with Rapid Killing up from 4 s, and Expose Prey's
 -- window open from 3 s), the rogue's vial_assassination, vial_combat and vial_subtlety builds (the vial in each tree's poison: Cold Blood
 -- refilling with Venom up from 3 s for 6 s, Adrenaline Rush refilling with Cold Blood's buff up from 3 s, and Premeditation full with its buff from 2 s and Death Mark on the
--- target from 3 s; RENDER_TRACKERS_COOL=<spell>:<from>:<span> spends the tree's spell at its own time), or each class's breakout story (and the mage's
+-- target from 3 s; RENDER_TRACKERS_COOL=<spell>:<from>:<span> spends the tree's spell at its own time), the warlock's shard_affliction, shard_demonology and
+-- shard_destruction builds (the soul shard in each tree's fire: Amplify Curse refilling with Shadow Trance from 3 s, Decimation's window open from 3 s, and
+-- Flame from 2 s and Shadow from 4 s), or each class's breakout story (and the mage's
 -- breakout_fire), timed as the break-out design's clips: an aura's warn time puts it in its pandemic window, a usable
 -- spell's window and the pet's health steps and leaving time play out on the clock. RENDER_TRACKERS_OFF=1 turns the class's
 -- tracker switches off first, for a pixel diff against a build without them; RENDER_TRACKERS_OFF=key[,key] turns off only
--- those switches (crestOrb for the mage's orb, the hunter's bow or the rogue's vial alone). RENDER_TRACKERS_SWAP=from:to[,from:to] plays the
+-- those switches (crestOrb for the mage's orb, the hunter's bow, the rogue's vial or the warlock's shard alone). RENDER_TRACKERS_SWAP=from:to[,from:to] plays the
 -- story with other aura spell IDs, so one seat shows each of its choices: 13165:13163 perches Aspect of the Monkey for
 -- the Hawk, 1978:3034 burns Viper Sting for Serpent Sting. RENDER_TRACKERS_COUNT=id:count[,id:count] gives
 -- an aura of the story another stack count, and RENDER_TRACKERS_COOL=id:start:seconds[,...] casts that spell at start,
@@ -206,6 +208,13 @@ local STORIES = {
 			sigils = { known = { 172, 702, 697, 18288, 18708, 6229, 706 }, pet = false, cooling = {},
 				auras = { { unit = "player", id = 18288, icon = 136132, at = 1, duration = 30 }, { unit = "player", id = 18708, icon = 237564, at = 1.5, duration = 15 },
 					{ unit = "player", id = 6229, icon = 136121, at = 2, duration = 30 }, { unit = "player", id = 7812, icon = 136190, at = 2.5, duration = 30 } } },
+			shard_affliction = { cooling = { [18288] = { -60, 180 } }, auras = { { unit = "target", id = 172, icon = 136118, at = 1, duration = 18, harmful = true },
+				{ unit = "player", id = 17941, icon = 136200, at = 3, duration = 10 } } },
+			shard_demonology = { known = { 172, 980, 348, 688, 6201, 702, 1293817, 18708, 440870 }, cooling = {},
+				auras = { { unit = "target", id = 172, icon = 136118, at = 1, duration = 18, harmful = true }, { unit = "player", id = 440873, icon = 135808, at = 3, duration = 10 } } },
+			shard_destruction = { known = { 172, 980, 348, 688, 6201, 702, 1293817, 17962, 18096 }, cooling = { [1293817] = { 4, 10 } },
+				auras = { { unit = "target", id = 348, icon = 135817, at = 1, duration = 15, harmful = true }, { unit = "player", id = 426311, icon = 135807, at = 2, duration = 20 },
+					{ unit = "player", id = 1293816, icon = 136197, at = 4, duration = 20 } } },
 			imp = { known = { 172, 980, 348, 688, 702 }, petSpells = { 3110 } },
 			voidwalker = { known = { 172, 980, 348, 697, 702 }, petSpells = { 3716 } },
 			succubus = { known = { 172, 980, 348, 712, 702 }, petSpells = { 7814 } },

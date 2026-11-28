@@ -4,12 +4,13 @@ One centrepiece per class, one vessel per race round it. The mage's is a glass o
 rings, wrapped in swirling mage light); the hunter's (--klass hunter) is a winged spirit bow, drawn and nocked, with the
 tree's wind rising behind it; the warrior's (--klass warrior) is two longswords crossed over a round shield's iron rim,
 with the tree's battle fire rising in the shield's face; the paladin's (--klass paladin) is a gilt warhammer standing in the
-tree's sunburst. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
+tree's sunburst; the warlock's (--klass warlock) is a soul shard in purple briars, soul fire rising behind it
+and its fault lines lit from within. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
 as the cooldown recovers. A proc floods it with its school's own effect.
 
-    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin]
-        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret]
-        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning] [--frames a:b|n,n] [--size 720] [--samples 24]
+    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock]
+        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction]
+        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify] [--frames a:b|n,n] [--size 720] [--samples 24]
 """
 import argparse
 import math
@@ -27,7 +28,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -36,8 +37,8 @@ ap.add_argument("--samples", type=int, default=24)
 ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame's width in opening radii")
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
-ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's or a paladin's tree: light it in that tree's colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning"])))
+ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's, a paladin's or a warlock's tree: light it in that tree's colour")
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -62,8 +63,8 @@ def srgb(hexv):
 
 
 # the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk, the rogue's gold, the
-# warrior's gilt or the paladin's jewelHoly (Core/Tokens.lua)
-MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e"}[args.klass]
+# warrior's gilt, the paladin's jewelHoly or the warlock's jewelShard (Core/Tokens.lua)
+MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e", "warlock": "a46bff"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -112,7 +113,12 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
            "prot": ("6ea6ea", ["000000", "02081a", "123c78", "6ea6ea", "d0e6ff", "ffffff"], "e0eeff"),
            # the paladin's sunburst: Holy in gold, Retribution in fire; its Protection follows below
            "holy": ("ffd24a", ["000000", "1a1002", "6b4a08", "ffd24a", "fff0b8", "ffffff"], "fff4d0"),
-           "ret": (FIRE, ["000000", "260600", "8a2604", FIRE, "ffd890", "fffbf0"], "ffd060")}
+           "ret": (FIRE, ["000000", "260600", "8a2604", FIRE, "ffd890", "fffbf0"], "ffd060"),
+           # the warlock's three trees' soul fire: Affliction in schoolArcane's violet, Demonology in fel green, Destruction in
+           # schoolFire; the accent tints the embers
+           "affliction": ("e07bff", ["000000", "160428", "4a1a8a", "e07bff", "f2d6ff", "ffffff"], "f2d6ff"),
+           "demonology": ("7cff3a", ["000000", "061a02", "1f6a08", "7cff3a", "d8ffb8", "ffffff"], "e0ffc0"),
+           "destruction": ("ff7a1a", ["000000", "260600", "8a2604", "ff7a1a", "ffd890", "fffbf0"], "ffd060")}
 # both Protection trees are named prot; the paladin's sunburst takes a softer steel blue than the warrior's fire
 if KLASS == "paladin":
     SCHOOLS["prot"] = ("7fa8d8", ["000000", "060e1a", "1c3a66", "7fa8d8", "d6e6f8", "ffffff"], "eef4ff")
@@ -137,7 +143,8 @@ def lerp(a, b, x):
 
 # ----------------------------------------------------------------------------------------------- the story
 BASE = dict(level=1.0, power=0.34, speed=0.05, star=0.35, sharp=5.0, accent=0.2, glyph=0.0, spin=0.015, men=0.0, light=0.6,
-            clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0, favor=0.0, infusion=0.0, shieldsworn=0.0, reckoning=0.0)
+            clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0, favor=0.0, infusion=0.0, shieldsworn=0.0, reckoning=0.0,
+            trance=0.0, amplify=0.0)
 IDLE = dict(BASE)
 CHARGE = dict(BASE, level=0.04, power=0.58, speed=0.10, star=0.22, sharp=5.0, accent=0.35, glyph=0.15, spin=0.22, men=1.0, light=0.7)
 READY = dict(BASE, power=0.64, speed=0.13, star=1.3, sharp=5.5, accent=0.45, glyph=0.6, spin=0.05, light=1.0, rays=0.22, arcs=0.05)
@@ -150,6 +157,8 @@ PROCS = {
     "infusion": dict(PROC_BASE, infusion=1.0),
     "shieldsworn": dict(PROC_BASE, shieldsworn=1.0),
     "reckoning": dict(PROC_BASE, reckoning=1.0),
+    "trance": dict(PROC_BASE, trance=1.0),  # the warlock's Shadow Trance: shadow wisps winding round the shard
+    "amplify": dict(PROC_BASE, amplify=1.0),  # Amplify Curse waiting: curse runes circling the shard
     "clearcasting": dict(PROC_BASE, clear=1.0),
     "missile": dict(PROC_BASE, bolts=1.0, clear=0.25),
     "heat1": dict(PROC_BASE, power=0.6, fire=0.95, fh=0.36, arcs=0.15, rays=0.25, speed=0.18, star=1.3),
@@ -1655,10 +1664,242 @@ def gore_place(o, turn, i, j, n):
     o.location = (rr * math.cos(a), rr * math.sin(a), 0.3 - 0.2 * j / n)
 
 
+# ----------------------------------------------------------------------------------------------- the warlock's soul shard
+WARL = {}
+
+
+def crystal(bm, cx, cy, length, width, angle, z, seed, rings=((-0.3, 1.0), (0.42, 0.72))):
+    """A soul shard's crystal: a hull of two uneven hexagonal rings between a point above and below, along angle (degrees from up)."""
+    rng_ = random.Random(seed)
+    xf = Matrix.Translation((cx, cy, z)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
+    pts = [Vector((rng_.uniform(-0.04, 0.04) * width, length * 0.58, 0)), Vector((0, -length * 0.42, 0))]
+    for y, w in rings:
+        twist = rng_.uniform(0, math.pi / 3)
+        for k in range(6):
+            a = twist + k * math.pi / 3 + rng_.uniform(-0.18, 0.18)
+            rr = width * w * rng_.uniform(0.86, 1.08)
+            pts.append(Vector((rr * math.cos(a), y * length + rng_.uniform(-0.03, 0.03) * length, 0.55 * rr * math.sin(a))))
+    verts = [bm.verts.new(xf @ p) for p in pts]
+    bmesh.ops.convex_hull(bm, input=verts)
+
+
+def warlock_build():
+    """The warlock's centrepiece in place of the glass orb; WARL keeps its materials and its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    S = RE
+    # the soul fire behind the shard: tongues of flame licking upward, a ragged surface at the fill line, embers in it
+    fmat, f = material("SoulFire")
+    Pf = f.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = f.sep(Pf)
+    lv = f.value("level", 1.0)
+    pw = f.value("power", 0.6)
+    ph = f.value("phase", 0.0)
+    men = f.value("men", 0.0)
+    tm = f.value("time", 0.0)
+    r = f.m("DIVIDE", f.v("LENGTH", Pf), RE)
+    bend = f.m("MULTIPLY", f.m("SINE", f.m("ADD", f.m("MULTIPLY", y, 4.0), f.m("MULTIPLY", ph, 7.0))), 0.08)
+    v = f.xyz(f.m("MULTIPLY", f.m("ADD", x, bend), 2.6), f.m("SUBTRACT", f.m("MULTIPLY", y, 0.7), f.m("MULTIPLY", ph, 11.0)), f.m("MULTIPLY", r, 1.2))
+    n = f.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    f.L.new(v, n.inputs["Vector"])
+    f.feed(n.inputs["W"], f.m("MULTIPLY", ph, 2.5))
+    n.inputs["Scale"].default_value = 1.8
+    n.inputs["Detail"].default_value = 5.0
+    n.inputs["Distortion"].default_value = 1.1
+    ridge = f.m("SUBTRACT", 1.0, f.m("ABSOLUTE", f.m("SUBTRACT", f.m("MULTIPLY", n.outputs["Fac"], 2.0), 1.0)))
+    tongue = f.m("POWER", ridge, 5.0)
+    body = f.smooth(n.outputs["Fac"], 0.38, 0.78)
+    yn = f.m("DIVIDE", y, RE)
+    hot = f.m("SUBTRACT", 1.15, f.m("MULTIPLY", f.smooth(yn, -1.0, 1.0), 0.55))
+    column = f.m("MULTIPLY", f.m("EXPONENT", f.m("MULTIPLY", f.m("MULTIPLY", x, x), -5.0 / (RE * RE))), 0.45)
+    dens = f.m("MULTIPLY", f.m("ADD", f.m("ADD", f.m("MULTIPLY", tongue, 1.15), f.m("MULTIPLY", body, 0.42)), column), hot)
+    lick = f.node("ShaderNodeTexNoise")
+    f.L.new(f.xyz(f.m("MULTIPLY", x, 3.4), f.m("MULTIPLY", tm, 1.1), 0.0), lick.inputs["Vector"])
+    lick.inputs["Scale"].default_value = 1.7
+    yy = f.m("ADD", yn, f.m("MULTIPLY", f.m("SUBTRACT", lick.outputs["Fac"], 0.5), 0.14))
+    ly = f.m("SUBTRACT", f.m("MULTIPLY", lv, 2.08), 1.04)
+    fill = f.m("SUBTRACT", 1.0, f.smooth(f.m("SUBTRACT", yy, ly), -0.03, 0.03))
+    tot = f.m("MULTIPLY", f.m("MULTIPLY", dens, f.m("MULTIPLY", pw, 0.8)), f.m("ADD", f.m("MULTIPLY", fill, 0.94), 0.06))
+    band = f.m("EXPONENT", f.m("MULTIPLY", f.m("POWER", f.m("DIVIDE", f.m("SUBTRACT", yy, ly), 0.035), 2.0), -1.0))
+    tot = f.m("ADD", tot, f.m("MULTIPLY", band, f.m("MULTIPLY", men, f.m("ADD", 0.45, f.m("MULTIPLY", tongue, 1.2)))))
+    inside = f.m("SUBTRACT", 1.0, f.smooth(r, 0.96, 1.0))
+    col = f.ramp(f.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    f.additive(f.scalec(col, inside))
+    WARL["fire"] = f
+    fire_disc = disc("SoulFire", RE, fmat, z=-0.5)
+    no_shadow(fire_disc)
+    WARL["light"] = {fire_disc}
+    before = set(bpy.data.objects)
+
+    # the shard: a tall dark amethyst crystal with two smaller ones at its foot, polished facets catching the studio light
+    amethyst = metal("Amethyst", "2c1046", 0.1, metallic=0.25, emit=("2a0c48", 0.55))
+    deep = metal("AmethystDeep", "1c0a2e", 0.16, metallic=0.2, emit=("1e0836", 0.45))
+    mesh_obj("Shard", lambda bm: crystal(bm, 0.0, 0.06 * S, 1.24 * S, 0.27 * S, -6, 0.16, 11), amethyst, smooth=False)
+    mesh_obj("ShardL", lambda bm: crystal(bm, -0.28 * S, -0.36 * S, 0.52 * S, 0.14 * S, 38, 0.1, 23), deep, smooth=False)
+    mesh_obj("ShardR", lambda bm: crystal(bm, 0.29 * S, -0.4 * S, 0.44 * S, 0.13 * S, -42, 0.1, 37), deep, smooth=False)
+    # the thorns: two purple briars climbing from the vessel's foot round the shard, one crossing in front of its base
+    thorn = metal("Thorn", "4a2560", 0.42, metallic=0.15, noise=0.1, emit=("220a34", 0.5))
+
+    def catmull(pts, n):
+        out = []
+        for i in range(len(pts) - 1):
+            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+            for k in range(n):
+                u = k / n
+                out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u * u
+                                         + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * u ** 3) for c in range(3)))
+        out.append(pts[-1])
+        return out
+
+    vines = [
+        [(-0.2, -0.95, 0.05), (-0.46, -0.66, 0.08), (-0.56, -0.28, 0.1), (-0.44, 0.08, 0.12), (-0.52, 0.42, 0.12), (-0.36, 0.72, 0.14), (-0.16, 0.66, 0.2)],
+        [(0.22, -0.95, 0.05), (0.5, -0.62, 0.08), (0.58, -0.2, 0.1), (0.46, 0.16, 0.12), (0.54, 0.5, 0.12), (0.32, 0.76, 0.14), (0.14, 0.7, 0.2)],
+        [(-0.62, -0.52, 0.06), (-0.3, -0.62, 0.26), (0.0, -0.5, 0.34), (0.3, -0.6, 0.26), (0.62, -0.46, 0.06)],
+    ]
+    rng_ = random.Random(5)
+    spikes = []
+    for i, path in enumerate(vines):
+        pts = catmull([(px_ * S, py_ * S, pz_) for px_, py_, pz_ in path], 6)
+        m = len(pts)
+        thick = 0.06 if i < 2 else 0.046
+        tube(f"Briar{i}", [(p[0], p[1], p[2], 1.0 - 0.65 * k / (m - 1)) for k, p in enumerate(pts)], thorn, bevel=thick * S, res=4)
+        for k in range(2, m - 2, 3):
+            a, b = Vector(pts[k - 1]), Vector(pts[k + 1])
+            d = (b - a)
+            d.z = 0
+            d.normalize()
+            side = 1 if (k // 3) % 2 else -1
+            nrm = Vector((-d.y * side, d.x * side, 0.0))
+            ln = rng_.uniform(0.11, 0.16) * S * (1.0 - 0.4 * k / m)
+            base = Vector(pts[k])
+            spikes.append(cone(f"Thorn{i}_{k}", 0.034 * S * (1.0 - 0.4 * k / m), 0.0, ln, thorn, segs=10, loc=tuple(base), direction=tuple((nrm + d * 0.55).normalized()), smooth=False))
+    WARL["shard"] = set(bpy.data.objects) - before
+    # the cracks: the shard's own hull lit from within along its fault lines in the tree's light while the spell is ready
+    cmat, cg = material("Cracks")
+    Pc = cg.node("ShaderNodeTexCoord").outputs["Object"]
+    hb = cg.value("star", 0.3)
+    ct = cg.value("time", 0.0)
+    vor = cg.node("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+    vor.inputs["Scale"].default_value = 3.2
+    cg.L.new(cg.v("MULTIPLY", Pc, (1.0 / S, 0.55 / S, 1.0 / S)), vor.inputs["Vector"])
+    lines = cg.m("SUBTRACT", 1.0, cg.smooth(vor.outputs["Distance"], 0.0, 0.04))
+    # only some of the cell edges are faults: a broad noise picks which, so the shard reads cracked, not tiled
+    pick = cg.node("ShaderNodeTexNoise")
+    cg.L.new(Pc, pick.inputs["Vector"])
+    pick.inputs["Scale"].default_value = 1.6 / S
+    lines = cg.m("MULTIPLY", lines, cg.smooth(pick.outputs["Fac"], 0.45, 0.6))
+    flow = cg.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    cg.L.new(Pc, flow.inputs["Vector"])
+    cg.feed(flow.inputs["W"], cg.m("MULTIPLY", ct, 0.7))
+    flow.inputs["Scale"].default_value = 3.0
+    pulse = cg.m("ADD", 0.45, cg.m("MULTIPLY", cg.smooth(flow.outputs["Fac"], 0.35, 0.7), 0.9))
+    lw_ = cg.node("ShaderNodeLayerWeight")
+    lw_.inputs["Blend"].default_value = 0.5
+    heart = cg.m("POWER", lw_.outputs["Facing"], 1.4)
+    amt = cg.m("MULTIPLY", cg.m("ADD", cg.m("MULTIPLY", lines, pulse), cg.m("MULTIPLY", heart, 0.16)), hb)
+    cg.additive(cg.ramp(cg.m("MINIMUM", amt, 1.0), [(0.0, "000000"), (0.25, tint(R["ramp"][2], 0.0)), (0.6, LIGHT), (1.0, tint(LIGHT, 0.5))]))
+    WARL["cracks"] = cg
+    cracks = mesh_obj("ShardCracks", lambda bm: crystal(bm, 0.0, 0.06 * S, 1.24 * S, 0.27 * S, -6, 0.16, 11), cmat, smooth=False)
+    cracks.scale = (1.012, 1.012, 1.012)
+    cracksL = mesh_obj("ShardCracksL", lambda bm: crystal(bm, -0.28 * S, -0.36 * S, 0.52 * S, 0.14 * S, 38, 0.1, 23), cmat, smooth=False)
+    cracksR = mesh_obj("ShardCracksR", lambda bm: crystal(bm, 0.29 * S, -0.4 * S, 0.44 * S, 0.13 * S, -42, 0.1, 37), cmat, smooth=False)
+    for o in (cracks, cracksL, cracksR):
+        o.location.z += 0.02
+        no_shadow(o)
+    # a soft glow round the shard's heart, and the tips of the thorns catching it
+    gmat, gl = material("ShardGlow")
+    Pg_ = gl.node("ShaderNodeTexCoord").outputs["Object"]
+    gx, gy, _ = gl.sep(Pg_)
+    ga = gl.value("amt", 0.0)
+    oval = gl.m("ADD", gl.m("MULTIPLY", gx, gx), gl.m("MULTIPLY", gl.m("MULTIPLY", gl.m("SUBTRACT", gy, 0.06 * S), gl.m("SUBTRACT", gy, 0.06 * S)), 0.45))
+    halo = gl.m("EXPONENT", gl.m("MULTIPLY", oval, -18.0 / (S * S)))
+    gl.additive(gl.scalec(gl.rgb(tint(LIGHT, 0.25)), gl.m("MULTIPLY", halo, ga)))
+    WARL["glow"] = gl
+    halo_plane = plane("ShardGlow", 2.0 * RE, gmat, 0.05)
+    no_shadow(halo_plane)
+    WARL["core"] = {cracks, cracksL, cracksR, halo_plane}
+    # Shadow Trance: three shadow wisps winding round the shard
+    tmat, tg = material("Trance")
+    ta = tg.value("amt", 0.0)
+    tg.additive(tg.scalec(tg.rgb("c4a2ff"), ta), 2.4)
+    WARL["trance"] = (tg, [])
+    for i in range(3):
+        trail = []
+        for j in range(48):
+            o = ico(f"Wisp{i}_{j}", 0.03 * S * (1 - j / 49.0) + 0.004, tmat, sub=1)
+            no_shadow(o)
+            trail.append(o)
+        WARL["trance"][1].append(trail)
+    # Amplify Curse waiting: six curse runes circling the shard
+    rmat, rg_ = material("Runes")
+    ra = rg_.value("amt", 0.0)
+    rg_.additive(rg_.scalec(rg_.rgb("f2a6ff"), ra), 2.6)
+    WARL["runes"] = (rg_, [])
+
+    def rune(bm, k):
+        w = 0.012 * S
+        shapes = [
+            [[(0, -0.06), (0, 0.06)], [(-0.04, 0.02), (0, 0.06), (0.04, 0.02)]],
+            [[(-0.04, -0.06), (0, 0.06), (0.04, -0.06)], [(-0.03, -0.01), (0.03, -0.01)]],
+            [[(-0.035, 0.06), (0.035, 0.0), (-0.035, -0.06)], [(0.03, 0.06), (0.03, -0.06)]],
+        ]
+        for line in shapes[k % 3]:
+            prism(bm, strip([(px_ * S, py_ * S) for px_, py_ in line], w), 0.01)
+    for k in range(6):
+        o = mesh_obj(f"Rune{k}", lambda bm, k=k: rune(bm, k), rmat, smooth=False)
+        no_shadow(o)
+        WARL["runes"][1].append(o)
+    WARL["trance_set"] = {o for trail in WARL["trance"][1] for o in trail}
+    WARL["amplify_set"] = set(WARL["runes"][1])
+    for o, *_ in MOTES:
+        o.scale = (0.8, 1.6, 0.4)
+
+
+def warlock_trance(t_turn):
+    tg, trails = WARL["trance"]
+    for i, trail in enumerate(trails):
+        for j, o in enumerate(trail):
+            a = t_turn + i * 2 * math.pi / 3 - j * 0.03
+            rr = RE * (0.62 + 0.12 * math.sin(a * 2 + i * 1.3))
+            o.location = (rr * math.cos(a), rr * math.sin(a) * 0.92, 0.3 + 0.1 * math.sin(a))
+
+
+def warlock_runes(t_turn, pulse):
+    for k, o in enumerate(WARL["runes"][1]):
+        a = t_turn + k * math.pi / 3
+        rr = RE * 0.8
+        o.location = (rr * math.cos(a), rr * math.sin(a), 0.3)
+        o.rotation_euler = (0, 0, a - math.pi / 2)
+        o.scale = (pulse, pulse, 1.0)
+
+
+def warlock_apply(s):
+    f = WARL["fire"]
+    for k in ("level", "power", "phase", "men"):
+        f.values[k].outputs[0].default_value = s[k]
+    f.values["time"].outputs[0].default_value = s["t"]
+    WARL["cracks"].values["star"].outputs[0].default_value = s["star"]
+    WARL["cracks"].values["time"].outputs[0].default_value = s["t"]
+    WARL["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.4 + 0.6 * s["flash"]
+    tg, trails = WARL["trance"]
+    amt = s.get("trance", 0.0)
+    tg.values["amt"].outputs[0].default_value = amt
+    warlock_trance(s["t"] * 3.4)
+    for o in WARL["trance_set"]:
+        o.hide_render = amt < 0.02
+    ra = s.get("amplify", 0.0)
+    WARL["runes"][0].values["amt"].outputs[0].default_value = ra
+    warlock_runes(s["t"] * 0.65, 1.0 + 0.08 * math.sin(s["t"] * 4.0))
+    for o in WARL["amplify_set"]:
+        o.hide_render = ra < 0.02
+
+
 if KLASS == "hunter":
     hunter_build()
 if KLASS == "warrior":
     warrior_build()
+if KLASS == "warlock":
+    warlock_build()
 
 
 # ----------------------------------------------------------------------------------------------- the rogue's vial
@@ -2300,6 +2541,8 @@ def apply(s):
         warrior_apply(s)
     if KLASS == "paladin":
         paladin_apply(s)
+    if KLASS == "warlock":
+        warlock_apply(s)
 
 
 if args.layer:
@@ -2332,7 +2575,12 @@ if args.layer:
         ORB += [o for k in ("light", "hammer", "core") for o in PAL[k]] + [o for v in procs.values() for o in v]
         SHOW = {"vessel": VESSEL | {back}, "light": PAL["light"] | {m[0] for m in MOTES}, "meniscus": PAL["light"],
                 "core": PAL["core"], "hammer": PAL["hammer"], **procs}[L]
-    solid = L in ("vessel", "bow", "vial", "shield", "hammer")
+    if KLASS == "warlock":
+        # the shard and briars on clear film, drawn solid over the soul fire; everything else on black for ADD
+        ORB += [o for k in ("light", "shard", "core", "trance_set", "amplify_set") for o in WARL[k]]
+        SHOW = {"vessel": VESSEL | {back}, "light": WARL["light"] | {m[0] for m in MOTES}, "meniscus": WARL["light"],
+                "core": WARL["core"], "shard": WARL["shard"], "trance": WARL["trance_set"], "amplify": WARL["amplify_set"]}[L]
+    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -2357,9 +2605,9 @@ if args.layer:
             "cold": dict(cold=1.0), "venom": dict(venom=1.0), "premeditation": dict(premeditation=1.0), "mark": dict(mark=1.0),
             "shield": dict(star=0.3), "gore": dict(bolts=1.0), "reckless": dict(power=0.0, fire=1.0),
             "hammer": dict(star=0.3), "favor": dict(favor=1.0), "infusion": dict(infusion=1.0), "shieldsworn": dict(shieldsworn=1.0),
-            "reckoning": dict(reckoning=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer")
-    looped = L in ("barrage", "rapid", "gore")
+            "reckoning": dict(reckoning=1.0), "shard": dict(star=0.3), "trance": dict(trance=1.0), "amplify": dict(amplify=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard")
+    looped = L in ("barrage", "rapid", "gore", "trance", "amplify")
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()
     for f in range(n):
@@ -2381,6 +2629,12 @@ if args.layer:
             for i, trail in enumerate(WAR["drops"][1]):
                 for j, o in enumerate(trail):
                     gore_place(o, f / args.cells, i, j, len(trail))
+        elif L == "trance":
+            # three wisps a third of a turn apart: one turn per loop closes it
+            warlock_trance(2 * math.pi * f / args.cells)
+        elif L == "amplify":
+            # six runes a sixth of a turn apart: a sixth of a turn per loop, with one breath, closes it
+            warlock_runes(math.pi / 3 * f / args.cells, 1.0 + 0.08 * math.sin(2 * math.pi * f / args.cells))
         elif looped:
             # three missiles a third of a turn apart: one turn per loop closes it
             for i, trail in enumerate(BOLTS):

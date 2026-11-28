@@ -254,7 +254,7 @@ end
 local WIDEST = {
 	HUNTER = { 1293241, 19574, 3045, 19577, 14305, 19263, 20572, 20554, 20594, 1259799, 20600, 1260270, 13795, 24579, 14916, 19801, 1310532 },
 	MAGE = { 12042, 12043, 12051, 11129, 11958, 12472, 10199, 1953, 10230, 13033, 13021, 1240047, 20589, 20572, 20554, 1260270 },
-	WARLOCK = { 6789, 1122, 18288, 18708, 6353, 20572, 20554, 1259821, 1299026, 7744, 1260270, 688, 697, 712, 691, 18788 },
+	WARLOCK = { 6789, 1122, 18288, 18708, 6353, 20572, 20554, 1259821, 1299026, 7744, 1260270, 688, 697, 712, 691, 18788, 440870, 18096 },
 	WARRIOR = { 1719, 12328, 871, 12975, 12292, 2687, 20230, 676, 20560, 5246, 1161, 20572, 20554 },
 	PALADIN = { 20216, 1311015, 642, 10310, 10278, 1310994, 5573, 19752, 20066, 10318, 1310897, 20594, 20554, 20049 },
 	ROGUE = { 13750, 13877, 14177, 1856, 5277, 2983, 14183, 14185, 2094, 20554, 20572 },
@@ -268,12 +268,15 @@ local function Key(path)
 end
 
 -- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds: its race's vessel, its
--- school's light, core and meniscus, the glass or the bow over them, and each of the tree's procs (one sheet per stack where a
--- proc draws its stacks apart).
+-- school's core, the light and meniscus of its school or of each step's school, the glass, bow or shard over them, and each of
+-- the tree's procs (one sheet per stack where a proc draws its stacks apart).
 local function OrbSheets(ns, Tokens, orb, class)
 	local school, own = orb.school, ns.SlabOrb.CLASSES[class]
 	local art = own.art
-	local names = { "orbVessel" .. orb.race, art .. "Light" .. school, art .. "Core" .. school, art .. "Meniscus" .. school, own.overlay }
+	local names = { "orbVessel" .. orb.race, art .. "Core" .. school, own.overlay }
+	for _, step in ipairs(orb.steps and orb.spec.steps or { { school = school } }) do
+		names[#names + 1], names[#names + 2] = art .. "Light" .. step.school, art .. "Meniscus" .. step.school
+	end
 	for _, each in ipairs(own.procs) do
 		if not each.school or each.school == school then
 			for n = 1, each.stacks and not each.bands and each.stacks or 1 do
@@ -338,10 +341,10 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 		end
 		local runs = {}
 		for _, class in ipairs(classes or { "HUNTER", "MAGE", "WARLOCK" }) do
-			-- The mage's, hunter's and warrior's trees are measured in the centred layout, where the rail's flat row sits lowest, and
-			-- the rogue's and paladin's when trees are named. Each tree is a whole HUD build, so the other trees run in their own files
-			-- (trees) to keep every file inside its wall-clock guard.
-			for _, tree in ipairs((class == "MAGE" or class == "HUNTER" or class == "WARRIOR") and low and (trees or { 1 }) or (class == "ROGUE" or class == "PALADIN") and low and trees or { false }) do
+			-- The mage's, hunter's, warrior's and warlock's trees are measured in the centred layout, where the rail's flat row sits
+			-- lowest, and the rogue's and paladin's when trees are named. Each tree is a whole HUD build, so the other trees run in their
+			-- own files (trees) to keep every file inside its wall-clock guard.
+			for _, tree in ipairs((class == "MAGE" or class == "HUNTER" or class == "WARRIOR" or class == "WARLOCK") and low and (trees or { 1 }) or (class == "ROGUE" or class == "PALADIN") and low and trees or { false }) do
 				runs[#runs + 1] = { class = class, tree = tree or nil }
 			end
 		end
@@ -454,6 +457,8 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 				local need = OrbSheets(ns, Tokens, assert(orb, where .. ": the " .. class .. " centrepiece shows"), class)
 				-- The paladin without trees runs on the lit story's tree, whichever that is.
 				assert(class ~= "HUNTER" and (class ~= "PALADIN" or not tree) or (orb.window == true) == (tree == 3), where .. ": the " .. class .. " centrepiece follows its window or stacks on the third tree alone")
+				assert(class ~= "WARLOCK" or not tree or (orb.window == true) == (tree > 1) and (orb.steps ~= nil) == (tree == 3),
+					where .. ": the warlock's shard follows Decimation's window on Demonology and Flame and Shadow on Destruction")
 				-- A run measuring the centrepiece without the rail leaves the rail seats' sheets to the rail's own reach files.
 				for _, list in ipairs(Measured("crestRail") and { railPiece.order, railPiece.spare } or {}) do
 					for _, seat in ipairs(list) do

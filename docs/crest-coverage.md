@@ -99,7 +99,8 @@ Forty-four procs in the sets had no crest piece. The Cooldown Manager hides 21 o
 | Warrior | Gore Drinker 1323967 | No | Dedicated crest | Its buff 1323969 draws trails of blood inside the warrior's shield on Fury (`crestOrb`); not in the supported build's ability catalog, so the in-game check confirms it |
 | Warrior | Reckless Swings 1329555 | No | Dedicated crest | The right hip groove counts its stacks while neither Flurry nor Sweeping Strikes is known; otherwise the warrior's shield burns a quarter of its rim per stack on Fury (`crestOrb`) |
 | Warlock | Aftermath 18119 | Yes | Deliberately quiet | A passive daze chance |
-| Warlock | Decimation 440870 | Yes | Deliberately quiet | Hidden by the client; changes Soul Fire, whose button's overlay glow can show it, not yet traced in the live client |
+| Warlock | Decimation 440870 | Yes | Dedicated crest | On Demonology its buff 440873 fills the warlock's soul shard (`crestOrb`) for its window; the buff ID is not yet traced in the live client |
+| Warlock | Apocalypse 18096 | No | Dedicated crest | On Destruction its buffs Flame 426311 and Shadow 1293816 each fill a half of the warlock's soul shard (`crestOrb`); the buff IDs are not yet traced in the live client |
 | Warlock | Demonic Brand 1293695 | No | Row candidate | Its trigger is not confirmed in the live client |
 | Warlock | Improved Shadow Bolt 17793 | No | Deliberately quiet | A passive debuff on the target |
 | Warlock | Soul Harvest 437032 | No | Row candidate | Its trigger is not confirmed in the live client |
@@ -190,6 +191,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Rogue | Cold Blood, Adrenaline Rush (Blade Flurry without it), Premeditation | Held by the rogue's vial (`crestOrb`) on its tree while it shows; with the vial off it takes its seat |
 | Warrior | Sweeping Strikes, Death Wish, Last Stand, and Recklessness before them | Held by the warrior's shield (`crestOrb`) on its tree while it shows; with the shield off it takes its seat |
 | Paladin | Divine Favor, Templar's Bulwark | Held by the paladin's hammer (`crestOrb`) on Holy and Protection while it shows; with the hammer off it takes its seat |
+| Warlock | Amplify Curse, Death Coil | Held by the warlock's soul shard (`crestOrb`) while it shows: Amplify Curse on Affliction, Death Coil on a tree whose own spell is not yet known; with the shard off it takes its seat |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |

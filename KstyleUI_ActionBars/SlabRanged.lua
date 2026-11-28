@@ -1622,6 +1622,14 @@ if CLASS == "WARLOCK" then
 	end
 
 	local COIL = { 17926, 17925, 6789 }
+	local function Shown(spells, slot)
+		return ns.SlabRail.Holds(spells, slot) or ns.SlabOrb.Holds(spells)
+	end
+	local function Commit()
+		local rail, orb = ns.SlabRail.Commit(), ns.SlabOrb.Commit()
+		return rail or orb
+	end
+
 	ns.SlabRail.Register("WARLOCK", {
 		color = "jewelShard",
 		burst = "medBurstWarlock",
@@ -1636,6 +1644,7 @@ if CLASS == "WARLOCK" then
 		},
 		majors = { "coil", "inferno", "amplify", "domination", "soulfire" },
 		overflow = { "soulstone", "ritual" },
+		held = ns.SlabOrb.Expected,
 		trees = {
 			{ majors = { "coil", "inferno", "amplify", "domination", "soulfire" } },
 			{ majors = { "coil", "inferno", "domination", "soulfire" } },
@@ -1667,7 +1676,7 @@ if CLASS == "WARLOCK" then
 		} },
 		{ key = "crestCooldowns", seat = "cooldowns", color = "jewelShard", families = { { spells = { 18288 }, sigil = "Curse", major = true },
 			{ spells = { 18708 }, sigil = "Horns", major = true }, { spells = { 6229, 11739, 11740, 28610 }, sigil = "Shade" },
-			{ spells = { 7812, 19438, 19440, 19441, 19442, 19443 }, known = {}, art = { 697 }, sigil = "Void" } }, railed = ns.SlabRail.Holds },
+			{ spells = { 7812, 19438, 19440, 19441, 19442, 19443 }, known = {}, art = { 697 }, sigil = "Void" } }, railed = Shown },
 		{ key = "crestWisps", seat = "rim", build = Wisps, place = PlaceWisps, items = { 6265 },
 			known = function() return Medals.Known({ 1120, 8288, 8289, 11675 }) or Count(6265) > 0 and 1120 end },
 		{ key = "crestTorments", seat = "rim", build = Spires, place = PlaceSpires, spires = {
@@ -1683,12 +1692,13 @@ if CLASS == "WARLOCK" then
 		end },
 		{ key = "crestTrance", seat = "rim", build = Moment, place = Ring, feed = "aura", spells = { 17941 }, known = NIGHTFALL,
 			color = "jewelShard", proc = "jewelShard" },
+		{ key = "crestOrb", seat = "rim", build = ns.SlabOrb.Build, place = ns.SlabOrb.Place, feed = "cooldown", choices = ns.SlabOrb.Choices("WARLOCK"), hold = ns.SlabOrb.Holding, crestOnly = true },
 		{ key = "crestRail", seat = "rim", build = ns.SlabRail.Build, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
 	}, {
 		burst = "medBurstWarlock",
 		pick = ns.SlabRail.Pick,
-		commit = ns.SlabRail.Commit,
-		rail = ns.SlabRail.Holds,
+		commit = Commit,
+		rail = Shown,
 		events = { PET_EVENTS[1], PET_EVENTS[2], "BAG_UPDATE_DELAYED", "PLAYER_TARGET_CHANGED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", { "UNIT_SPELLCAST_SUCCEEDED", "player" } },
 		update = { "UNIT_PET", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" },
 		paint = Paint,

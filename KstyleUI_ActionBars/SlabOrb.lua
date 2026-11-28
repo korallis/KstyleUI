@@ -1,4 +1,4 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield and the paladin's hammer (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer).
+-- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer and the warlock's soul shard (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard).
 local _, ns = ...
 
 local K = KstyleUI
@@ -11,7 +11,7 @@ ns.SlabOrb = Orb
 
 local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.5, 8
 local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
-local HUNTER_BURST = 1.35
+local CLEAR_BURST = 1.35
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local IDLE = 3
 local CLASSES = {
@@ -32,7 +32,7 @@ local CLASSES = {
 		},
 	},
 	HUNTER = {
-		art = "bow", overlay = "bowFrame", blend = "BLEND", burst = "medBurstHunter", flare = HUNTER_BURST,
+		art = "bow", overlay = "bowFrame", blend = "BLEND", burst = "medBurstHunter", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
 			{ school = "Beast", great = { 19574 } },
@@ -45,7 +45,7 @@ local CLASSES = {
 		},
 	},
 	ROGUE = {
-		art = "vial", overlay = "vialFrame", blend = "BLEND", mask = "vialMask", burst = "medBurstRogue", flare = HUNTER_BURST, fill = { -0.77, 0.62 },
+		art = "vial", overlay = "vialFrame", blend = "BLEND", mask = "vialMask", burst = "medBurstRogue", flare = CLEAR_BURST, fill = { -0.77, 0.62 },
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
 			{ school = "Assassination", great = { 14177 } },
@@ -60,8 +60,22 @@ local CLASSES = {
 			{ token = "vialMark", spells = { 1316709, 1325756, 1325757, 1325758 }, unit = "target", filter = "HARMFUL|PLAYER", school = "Subtlety" },
 		},
 	},
+	WARLOCK = {
+		art = "shard", overlay = "shardFrame", blend = "BLEND", burst = "medBurstWarlock", flare = CLEAR_BURST,
+		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
+		trees = {
+			{ school = "Affliction", great = { 18288 } },
+			{ school = "Demonology", window = { 440873 }, talent = { 440870 } },
+			{ school = "Destruction", talent = { 18096 }, steps = { { school = "Destruction", spells = { 426311 } }, { school = "Affliction", spells = { 1293816 } } } },
+		},
+		fallback = { { 17926, 17925, 6789 }, { 25307, 11661, 11660, 11659, 7641, 1106, 1088, 705, 695, 686 } },
+		procs = {
+			{ token = "shardAmplify", spells = { 18288 }, school = "Affliction" },
+			{ token = "shardTrance", spells = { 17941 }, school = "Affliction" },
+		},
+	},
 	WARRIOR = {
-		art = "shield", overlay = "shieldFrame", blend = "BLEND", burst = "medBurstWarrior", flare = HUNTER_BURST,
+		art = "shield", overlay = "shieldFrame", blend = "BLEND", burst = "medBurstWarrior", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
 			{ school = "Arms", great = { 12292 } },
@@ -75,7 +89,7 @@ local CLASSES = {
 		},
 	},
 	PALADIN = {
-		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = HUNTER_BURST, compact = true,
+		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = CLEAR_BURST, compact = true,
 		levels = { spent = 2, procs = 3, overlay = 14, ready = 15, timer = 15, flare = 16 },
 		trees = {
 			{ school = "Holy", great = { 20216 } },
@@ -115,12 +129,12 @@ end
 
 function Orb.Window()
 	local tree = Tree()
-	return tree.window and On() and Medals.Known(tree.talent) or nil
+	return tree.talent and On() and Medals.Known(tree.talent) or nil
 end
 
 function Orb.Spell()
 	local tree = Tree()
-	if tree.window and Medals.Known(tree.talent) then
+	if tree.talent and Medals.Known(tree.talent) then
 		return nil
 	end
 	local id = tree.great and Medals.Known(tree.great)
@@ -180,8 +194,15 @@ function Orb.Choices(class)
 				return Orb.School() == school and (with == "any" or (Orb.Kept(when) ~= nil) == with) and Orb.Want() or nil
 			end }
 		end
-		if tree.window then
-			choices[#choices + 1] = { school = school, feed = "aura", unit = "player", filter = "HELPFUL", spells = tree.window, window = true, stacks = tree.stacks,
+		local spells = tree.window
+		if tree.steps then
+			spells = {}
+			for _, step in ipairs(tree.steps) do
+				for _, id in ipairs(step.spells) do spells[#spells + 1] = id end
+			end
+		end
+		if spells then
+			choices[#choices + 1] = { school = school, feed = "aura", unit = "player", filter = "HELPFUL", spells = spells, window = true, stacks = tree.stacks, steps = tree.steps,
 				known = function() return Orb.School() == school and Orb.Window() or nil end }
 		end
 	end
@@ -267,6 +288,48 @@ local function Proc(p, each, level, class)
 	return lit
 end
 
+local function Meniscus(p, layer, token, bar)
+	local surface = layer:CreateTexture(nil, "ARTWORK")
+	surface:SetTexture(Path(token))
+	surface:SetBlendMode("ADD")
+	surface:SetSize(Widgets.Snap(p, p.light), Widgets.Snap(p, p.light / MENISCUS))
+	surface:SetPoint("CENTER", bar:GetStatusBarTexture(), "TOP", 0, 0)
+	local mask = layer:CreateMaskTexture()
+	mask:SetTexture(Path(Class().mask or "orbMask"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetSize(Widgets.Snap(p, 2 * p.radius), Widgets.Snap(p, 2 * p.radius))
+	mask:SetPoint("CENTER", p, "CENTER", 0, 0)
+	surface:AddMaskTexture(mask)
+	return surface
+end
+
+local function Countdown(slot, bar)
+	local timer = Enum and Enum.StatusBarTimerDirection
+	slot:SetDurationBar(bar, { direction = timer and timer.RemainingTime or 1 })
+end
+
+local function Fill(p, bar, token)
+	local hosts = p.hosts
+	return Medals.Aura(p, hosts.flame.layers, token, p.light, "white", nil, nil, nil, { flame = Clip(hosts.flame.layers, bar, p), calm = Clip(hosts.calm.layers, bar, p) })
+end
+
+local function Step(p, lit, level, step, n, of, art, at)
+	local ids = {}
+	for _, id in ipairs(step.spells) do
+		ids[id] = true
+	end
+	local slot = lit.container:AddAuraSlot("step" .. n, "HELPFUL", { candidateFilters = { includeSpellIDs = ids } })
+	pcall(slot.EnableMouse, slot, false)
+	slot:SetAllPoints(p)
+	slot:SetFrameLevel(level)
+	slot.container, slot.hold = lit.container, lit.hold
+	slot.bar = Band(p, slot, level, p.radius, n, of)
+	Countdown(slot, slot.bar)
+	slot.school = step.school
+	slot.fill = Fill(p, slot.bar, art .. "Light" .. step.school)
+	slot.meniscus = Meniscus(p, Medals.Layer(slot, level - 1 + at.spent), art .. "Meniscus" .. step.school, slot.bar)
+	p.lits[#p.lits + 1] = slot
+	return slot
+end
 
 function Orb.Build(parent, spec, level)
 	local class, race = Class(), Race()
@@ -277,34 +340,36 @@ function Orb.Build(parent, spec, level)
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	local lit = Medals.Lit(p, spec, level + 1)
-	p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
-	if spec.stacks then
-		lit:SetApplicationBar(p.bar, { minApplications = 0, maxApplications = spec.stacks })
-	elseif spec.window then
-		local timer = Enum and Enum.StatusBarTimerDirection
-		lit:SetDurationBar(p.bar, { direction = timer and timer.RemainingTime or 1 })
-	else
-		p.keeps = true
-		p.bar:SetValue(1)
-	end
 	local school = spec.school or Orb.School()
 	p.school, p.window = school, spec.window
-	p.fill = Medals.Aura(p, Clip(lit, p.bar, p), art .. "Light" .. school, p.light, "white")
-	if not spec.window then
-		p.fill.slow = Medals.Flip(p.fill, art .. "Light" .. school, IDLE)
-	end
 	p.spent = Medals.Layer(lit, level + at.spent)
 	p.spent:SetShown(spec.window == true)
-	p.meniscus = p.spent:CreateTexture(nil, "ARTWORK")
-	p.meniscus:SetTexture(Path(art .. "Meniscus" .. school))
-	p.meniscus:SetBlendMode("ADD")
-	p.meniscus:SetSize(Widgets.Snap(p, p.light), Widgets.Snap(p, p.light / MENISCUS))
-	p.meniscus:SetPoint("CENTER", p.bar:GetStatusBarTexture(), "TOP", 0, 0)
-	local mask = p.spent:CreateMaskTexture()
-	mask:SetTexture(Path(class.mask or "orbMask"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	mask:SetSize(Widgets.Snap(p, 2 * units), Widgets.Snap(p, 2 * units))
-	mask:SetPoint("CENTER", p, "CENTER", 0, 0)
-	p.meniscus:AddMaskTexture(mask)
+	if spec.window then
+		p.hosts = Medals.Lights(p, lit, level + 1, false)
+		p.hosts.flame.layers, p.hosts.calm.layers = Medals.Layer(p.hosts.flame, level + 2), Medals.Layer(p.hosts.calm, level + 2)
+	end
+	if spec.steps then
+		p.steps = {}
+		for n, step in ipairs(spec.steps) do
+			p.steps[n] = Step(p, lit, level + 1, step, n, #spec.steps, art, at)
+		end
+	else
+		p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
+		if spec.window then
+			if spec.stacks then
+				lit:SetApplicationBar(p.bar, { minApplications = 0, maxApplications = spec.stacks })
+			else
+				Countdown(lit, p.bar)
+			end
+			p.fill = Fill(p, p.bar, art .. "Light" .. school)
+		else
+			p.keeps = true
+			p.bar:SetValue(1)
+			p.fill = Medals.Aura(p, Clip(lit, p.bar, p), art .. "Light" .. school, p.light, "white")
+			p.fill.slow = Medals.Flip(p.fill, art .. "Light" .. school, IDLE)
+		end
+		p.meniscus = Meniscus(p, p.spent, art .. "Meniscus" .. school, p.bar)
+	end
 	p.ready = Medals.Layer(lit, level + at.ready)
 	local tree = Tree()
 	if tree.color then
@@ -312,8 +377,11 @@ function Orb.Build(parent, spec, level)
 		p.glow:SetAlpha(GLOW_ALPHA)
 		p.glow:SetVertexColor(Tokens.Color(tree.color))
 	end
-	p.core = Medals.Aura(p, p.ready, art .. "Core" .. school, units * CORE, "white")
-	if not spec.window then
+	if spec.window then
+		local flame, calm = Medals.Layer(p.hosts.flame, level + at.ready), Medals.Layer(p.hosts.calm, level + at.ready)
+		p.core = Medals.Aura(p, flame, art .. "Core" .. school, units * CORE, "white", nil, nil, nil, { flame = flame, calm = calm })
+	else
+		p.core = Medals.Aura(p, p.ready, art .. "Core" .. school, units * CORE, "white")
 		p.core.slow = Medals.Flip(p.core, art .. "Core" .. school, IDLE)
 		p.timer = p.add(Medals.Timer(lit, level + at.timer, "orbRing", "white"), 8)
 		p.timer:SetDrawSwipe(false)
