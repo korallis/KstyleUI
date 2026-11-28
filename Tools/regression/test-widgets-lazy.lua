@@ -359,6 +359,10 @@ do
 	local VIAL = { Assassination = { "Cold", "Venom" }, Combat = { "Cold" }, Subtlety = { "Cold", "Premeditation", "Mark" } }
 	for _, each in ipairs({ { 1, "Assassination", 5186 }, { 2, "Combat", 5182 }, { 3, "Subtlety", 5190 } }) do
 		tree = each[1]
+		-- Drop the last build first: held beside the new one with its uncollected garbage, three rogue HUDs went past the
+		-- 4,096 MB per-file budget.
+		measured = nil
+		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "ROGUE", applyPreset = true }))
 		local created, orb = count(assert(measured)), nil
 		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
