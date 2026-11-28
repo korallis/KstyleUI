@@ -379,7 +379,8 @@ end
 
 -- The warlock's soul shard and the hunter's bow plan (the orb plan's fifth and first pieces): a centrepiece that follows a window draws its fill and
 -- core on the aura feed's moving and still copies, so with Decimation, both of Apocalypse's halves or Expose Prey running, Calm and Off chosen under
--- hidden values leave no moving cue on screen. Each case holds the tree and its talent, with the window's buffs up.
+-- hidden values leave no moving cue on screen, while the still copy of the core and of each running fire stays drawn, so the window still reads.
+-- Each case holds the tree and its talent, with the window's buffs up.
 for _, case in ipairs({ { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } } }) do
 	local class, tree, buffs = case[1], case[2], case[3]
 	local env, K, ns = New(class, nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return tree end } end)
@@ -399,6 +400,13 @@ for _, case in ipairs({ { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 
 		Motion(env, K, level)
 		local seen = Moving(env)
 		assert(#seen == 0, class .. " tree " .. tree .. " with its window up: at " .. level .. ", chosen under hidden values, a slot that can show still holds a moving cue from " .. tostring(seen[1]))
+		env._engine = true
+		for _, lit in ipairs({ orb.core, unpack(orb.steps or { orb }) }) do
+			local fire, what = lit.fill or lit, lit == orb.core and "core" or "fire"
+			assert(fire.still:IsVisible() and fire.still:GetEffectiveAlpha() > 0 and fire:GetEffectiveAlpha() == 0,
+				class .. " tree " .. tree .. " at " .. level .. ": the " .. what .. " shows its still copy, not its moving one")
+		end
+		env._engine = nil
 	end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
