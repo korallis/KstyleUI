@@ -10,7 +10,7 @@ local function Cost(env, run)
 		before[frame] = #frame._calls
 		for _, region in ipairs(frame._regions) do before[region] = #region._calls end
 	end
-	local result = Budget.Count(env, run)
+	local result = Budget.Count(env, run, 1)
 	local writes, by = 0, {}
 	for o, start in pairs(before) do
 		for k = start + 1, #o._calls do
