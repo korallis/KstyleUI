@@ -1342,6 +1342,16 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
+-- Back(env, orb, name): once the return has flared, the cooldown event that follows it agrees the hammer is full and flares
+-- nothing more.
+local function Back(env, orb, name)
+	orb.flare.play:Stop()
+	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
+	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown() and not orb.flare.play:IsPlaying(), name .. ": the cooldown event after the return keeps the hammer full and flares it only once")
+end
+
 -- Templar's Bulwark spent empties the sunburst, which refills over its own five minutes; the global cooldown alone leaves it
 -- full, and its return flares the hammer once.
 do
@@ -1361,6 +1371,7 @@ do
 	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before it returns the hammer is still spent")
 	Elapse(env, orb, 2)
 	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the hammer flares")
+	Back(env, orb, "Templar's Bulwark")
 	Clean(env, K)
 end
 
@@ -1378,6 +1389,12 @@ do
 	Up(env, nil)
 	Cooling(env, 20216, 120)
 	assert(Lit(orb) == "00" and orb.spent:IsShown() and Timed(orb) == env._now + 120, "Divine Favor used: the crown goes and the sunburst refills over two minutes")
+	assert(not orb.flare.play:IsPlaying(), "Divine Favor used: the spend flares nothing")
+	Elapse(env, orb, 119)
+	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before Divine Favor returns the hammer is still spent")
+	Elapse(env, orb, 2)
+	assert(orb.ready:IsShown() and not orb.spent:IsShown() and orb.flare.play:IsPlaying(), "Divine Favor back: the sunburst is full again and the hammer flares")
+	Back(env, orb, "Divine Favor")
 	Clean(env, K)
 end
 
