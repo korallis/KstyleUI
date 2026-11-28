@@ -40,6 +40,11 @@ for _, screen in ipairs({ { 3456, 2234, #TWO_ROWS, 1 }, { 1920, 1080, 1, 0 } }) 
 			local cfg = K.Store.Module("ActionBars").bar2
 			assert(cfg.rows == 2, label .. ": Rows follows to 2")
 			assert(math.abs(live[case[4] + 1]:GetLeft() - live[1]:GetLeft()) < 0.01 and live[case[4]]:GetLeft() > live[1]:GetLeft(), label .. ": the second row starts at button " .. (case[4] + 1))
+			for slot = 1, #live do
+				local row = slot <= case[4] and live[1] or live[case[4] + 1]
+				assert(math.abs(live[slot]:GetTop() - row:GetTop()) < 0.01, label .. ": button " .. slot .. " sits on row " .. (slot <= case[4] and 1 or 2))
+			end
+			assert(math.abs(live[case[4] + 1]:GetTop() - live[1]:GetTop()) > 1, label .. ": the second row stands apart from the first")
 			-- Off the slab a bar at its own buttons per row keeps its own button size, not the slab's smaller slot size.
 			assert(not case[5] or math.abs(live[1]:GetWidth() - K.Setup.Layouts.Grid("actionbars.bar2").size) < 1, label .. ": bar 2 keeps its own button size, got " .. live[1]:GetWidth())
 		end
