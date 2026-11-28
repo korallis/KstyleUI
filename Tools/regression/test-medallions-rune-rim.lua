@@ -7,7 +7,7 @@ local function read(path)
 end
 
 local registered = {}
-for name, file in read("Core/Tokens.lua"):gmatch('(med%w+) = { file = "Textures\\\\Medallions\\\\([^"]+)"') do
+for name, file in read("Core/Tokens.lua"):gmatch('%f[%w](med%w+) = { file = "Textures\\\\Medallions\\\\([^"]+)"') do
 	registered[file] = name
 end
 local count = 0
