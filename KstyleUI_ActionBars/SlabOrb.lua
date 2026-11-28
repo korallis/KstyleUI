@@ -45,7 +45,7 @@ local CLASSES = {
 		},
 	},
 	ROGUE = {
-		art = "vial", overlay = "vialFrame", blend = "BLEND", mask = "vialMask", burst = "medBurstRogue", flare = HUNTER_BURST,
+		art = "vial", overlay = "vialFrame", blend = "BLEND", mask = "vialMask", burst = "medBurstRogue", flare = HUNTER_BURST, fill = { -0.77, 0.62 },
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
 			{ school = "Assassination", great = { 14177 } },
@@ -161,7 +161,7 @@ local function Path(token)
 	return (Tokens.Texture(token))
 end
 
-local function Band(p, parent, level, radius, n, of, wide)
+local function Band(p, parent, level, radius, n, of, wide, fill)
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetFrameLevel(level)
 	bar:SetOrientation("VERTICAL")
@@ -169,8 +169,11 @@ local function Band(p, parent, level, radius, n, of, wide)
 	bar:GetStatusBarTexture():SetAlpha(0)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
-	local high = of and 2 * radius / of or 2 * radius
-	local low, top = Widgets.Snap(p, -radius + (of and (n - 1) * high or 0)), Widgets.Snap(p, -radius + (of and n * high or high))
+	local from, high = -radius, of and 2 * radius / of or 2 * radius
+	if fill then
+		from, high = radius * fill[1], radius * (fill[2] - fill[1])
+	end
+	local low, top = Widgets.Snap(p, from + (of and (n - 1) * high or 0)), Widgets.Snap(p, from + (of and n * high or high))
 	bar:SetSize(Widgets.Snap(p, wide or p.light), top - low)
 	bar:SetPoint("BOTTOM", p, "CENTER", 0, low)
 	return bar
@@ -228,7 +231,7 @@ function Orb.Build(parent, spec, level)
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	local lit = Medals.Lit(p, spec, level + 1)
-	p.bar = Band(p, lit, level + 1, units)
+	p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
 	if spec.window then
 		local timer = Enum and Enum.StatusBarTimerDirection
 		lit:SetDurationBar(p.bar, { direction = timer and timer.RemainingTime or 1 })

@@ -254,6 +254,11 @@ local function Ready(need)
 	return type(need) == "function" and need() or type(need) == "table" and Medals.Known(need)
 end
 
+local function Railed(r, family)
+	local railed = r.spec.railed
+	return railed and (railed(family.spells) or family.known and family.known[1] and railed(family.known)) or false
+end
+
 function Medals.Later(piece, spells, make)
 	if not Medals.Locked() and Ready(spells) then
 		return make()
@@ -955,7 +960,7 @@ local function Sigil(r, lit, key, family, color, size, bloom)
 	if need and type(need) == "table" then
 		local spells = need
 		need = function()
-			return Ready(spells) and not (r.spec.railed and r.spec.railed(family.spells))
+			return Ready(spells) and not Railed(r, family)
 		end
 	end
 	if need then
@@ -1118,7 +1123,7 @@ local function Arrange(r)
 	local n = 0
 	for _, b in ipairs(r.sigils) do
 		local f = b.family
-		local on = (f.known and not f.known[1] or Medals.Known(f.known or f.spells) ~= nil) and not (r.spec.railed and r.spec.railed(f.spells))
+		local on = (f.known and not f.known[1] or Medals.Known(f.known or f.spells) ~= nil) and not Railed(r, f)
 		b.container:SetAuraSlotEnabled(b.key, on)
 		for _, slot in ipairs({ b.flashed or false, b.flame or false, b.calm or false }) do
 			if slot then
