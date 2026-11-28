@@ -1150,6 +1150,23 @@ do
 	env.RunTimers()
 	rim, grooved = Homes()
 	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328 and rim == 1 and grooved == 0, "restriction over: the shield holds Death Wish with Reckless Swings and the groove shows Flurry (" .. rim .. ", " .. grooved .. ")")
+	-- With both pieces of each display built, a restricted unlearn and relearn still moves the shield and the groove together.
+	for _, step in ipairs({ { learn = false, rim = 0 }, { learn = true, rim = 1 } }) do
+		orb = Seated(ns, "crestOrb")
+		groove = Seated(ns, "crestHipRight")
+		local before = groove.spec.spells[1]
+		env._aurasSecret = true
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		env._known[12319] = step.learn or nil
+		env.FireEvent("SPELLS_CHANGED")
+		assert(Seated(ns, "crestOrb") == orb and orb:IsVisible() and ns.SlabOrb.Held() == 12328, "Flurry " .. (step.learn and "relearned" or "unlearned") .. " while restricted: the same shield stays and holds Death Wish")
+		assert(Seated(ns, "crestHipRight").spec.spells[1] == before, "and the groove keeps what it showed (" .. Seated(ns, "crestHipRight").spec.spells[1] .. ")")
+		env._aurasSecret = false
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		env.RunTimers()
+		rim, grooved = Homes()
+		assert(ns.SlabOrb.Held() == 12328 and rim == step.rim and grooved == 1 - step.rim, "restriction over after Flurry " .. (step.learn and "relearned" or "unlearned") .. ": Reckless Swings shows once (" .. rim .. ", " .. grooved .. ")")
+	end
 	Clean(env, K)
 	for _, each in ipairs({ { ARMS, 1 }, { PROT, 3 } }) do
 		env, K, ns = Warrior(each[1], each[2])

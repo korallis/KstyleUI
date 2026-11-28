@@ -690,6 +690,7 @@ local CLASS = UnitClass and select(2, UnitClass("player"))
 
 if CLASS == "WARRIOR" then
 	local Orb = ns.SlabOrb
+	local FLURRY, SWEEPING = { 12319, 12971, 12972, 12973, 12974 }, { 12292 }
 	local function Shown(spells, slot)
 		return Rail.Holds(spells, slot) or Orb.Holds(spells)
 	end
@@ -746,8 +747,8 @@ if CLASS == "WARRIOR" then
 		} },
 		{ key = "crestHipRight", seat = LR, size = 50, feed = "aura", look = "grooveLR", choices = {
 			{ forms = DEFENSIVE, spells = { 2565 }, look = "ward", seat = CENTRE, size = 120, color = "pipStormGlow", pips = 2, pipsAt = { { -18, -36 }, { 18, -36 } } },
-			{ spells = { 12966 }, known = { 12319, 12971, 12972, 12973, 12974 }, color = "pipWarriorGlow", pips = 3, pipsAt = Along(322, 3) },
-			{ spells = { 12292 }, color = "gilt", pips = 5, pipsAt = Along(322, 5) },
+			{ spells = { 12966 }, known = function() return Orb.Kept(FLURRY) end, color = "pipWarriorGlow", pips = 3, pipsAt = Along(322, 3) },
+			{ spells = SWEEPING, known = function() return Orb.Kept(SWEEPING) end, color = "gilt", pips = 5, pipsAt = Along(322, 5) },
 			{ spells = { 1329555 }, color = "plateHostile", pips = 4, pipsAt = Along(322, 4) },
 		} },
 		{ key = "crestFootLeft", seat = BL, size = 27, feed = "cooldown", look = "grooveBL", color = "schoolFrost",

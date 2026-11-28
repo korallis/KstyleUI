@@ -143,7 +143,14 @@ function Orb.Commit()
 	return changed
 end
 
-Orb.with = {}
+Orb.kept = {}
+
+function Orb.Kept(spells)
+	if Orb.kept[spells] == nil or not Medals.Locked() then
+		Orb.kept[spells] = Medals.Known(spells) or false
+	end
+	return Orb.kept[spells] or nil
+end
 
 function Orb.Choices(class)
 	local choices = {}
@@ -154,10 +161,7 @@ function Orb.Choices(class)
 		end
 		for _, with in ipairs(when and { true, false } or { "any" }) do
 			choices[#choices + 1] = { school = school, known = function()
-				if when and not Medals.Locked() then
-					Orb.with[school] = Medals.Known(when) ~= nil
-				end
-				return Orb.School() == school and (with == "any" or Orb.with[school] == with) and Orb.Want() or nil
+				return Orb.School() == school and (with == "any" or (Orb.Kept(when) ~= nil) == with) and Orb.Want() or nil
 			end }
 		end
 		if tree.window then
