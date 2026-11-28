@@ -401,15 +401,57 @@ do
 	-- The paladin's hammer is the same piece again, lit from a lit paladin's 5,047 without it: Holy's carries Divine Favor and
 	-- Infusion of Light inside (5,066), Protection's Shieldsworn and Reckoning's four bands (5,076), and Retribution's
 	-- sunburst follows Vengeance's stacks through an aura slot and builds no cooldown timer (5,059).
+	-- Assigned(env) -> the centrepiece sheets (the orb, bow and hammer folders) any region was given while the scene was built.
+	local function Assigned(env)
+		local seen = {}
+		for _, frame in ipairs(env._frames) do
+			for _, region in ipairs(frame._regions) do
+				for _, call in ipairs(region._calls or {}) do
+					local path = call.method == "SetTexture" and type(call.args[1]) == "string" and call.args[1] or ""
+					local folder, file = path:match("Medallions[\\/](%a+)[\\/](%w+)%.png$")
+					if folder == "Orbs" or folder == "Bow" or folder == "Hammer" then seen[folder .. "/" .. file] = true end
+				end
+			end
+		end
+		return seen
+	end
+	-- Only the player's vessel and the current tree's hammer sheets load, never another tree's, the bow's or the mage's glass.
+	local SHEETS = { Holy = { "Favor", "Infusion" }, Prot = { "Shieldsworn", "Reckoning" }, Ret = {} }
 	for _, each in ipairs({ { 1, "Holy", 5066 }, { 2, "Prot", 5076 }, { 3, "Ret", 5059 } }) do
 		tree, measured = each[1], nil
 		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))
+		local allowed = { ["Orbs/Vessel" .. ns.SlabOrb.piece.race] = true, ["Hammer/Frame"] = true }
+		for _, part in ipairs({ "Light", "Core", "Meniscus" }) do allowed["Hammer/" .. part .. each[2]] = true end
+		for _, sheet in ipairs(SHEETS[each[2]]) do allowed["Hammer/" .. sheet] = true end
+		local seen = Assigned(measured)
+		for sheet in pairs(seen) do
+			assert(allowed[sheet], "PALADIN " .. each[2] .. " loads " .. sheet .. ", which its hammer does not draw")
+		end
+		for sheet in pairs(allowed) do
+			assert(seen[sheet], "PALADIN " .. each[2] .. " draws " .. sheet)
+		end
 		local created, orb = count(assert(measured)), nil
 		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
 		assert(orb and orb.school == each[2] and (orb.window == true) == (tree == 3), "the lit paladin on tree " .. tree .. " shows its own hammer")
 		assert(created <= each[3] and #measured._errors == 0, "PALADIN " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit PALADIN " .. each[2] .. ": " .. created)
+	end
+	-- Switched off, or under Frames, the paladin loads no centrepiece sheet at all.
+	for _, case in ipairs({ { "off", "Medallions" }, { "Frames", "Frames" } }) do
+		tree = 1
+		local style = rawget(_G, "RENDER_HUD_STYLE")
+		_G.RENDER_HUD_STYLE = case[2]
+		local opts = Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true })
+		if case[1] == "off" then
+			opts.settings.ActionBars = opts.settings.ActionBars or {}
+			opts.settings.ActionBars.crestOrb = false
+		end
+		Hud.Module("actionbars", opts)
+		_G.RENDER_HUD_STYLE = style
+		assert(#measured._errors == 0, table.concat(measured._errors, "\n"))
+		local sheet = next(Assigned(measured))
+		assert(sheet == nil, "PALADIN with the hammer " .. case[1] .. " loads " .. tostring(sheet))
 	end
 	tree = nil
 	rawset(os, "getenv", getenv)
