@@ -169,9 +169,9 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	local ocfg = OK.Store.Module("ActionBars")
 	assert(ocfg.slabApplied == false and math.abs(ocfg.bar2.size - cell) < 1e-6 and math.abs(ocfg.bar2.spacing - gap) < 1e-6, what .. " slab off before: the socket size once")
 	assert(ocfg.slabPrevious.bar2.settings.size == 50, what .. " slab off before: the own size is kept")
-	local ring = Rect(ons.Slab.hub)
+	local hubRect = Rect(ons.Slab.hub)
 	for i = 1, 12 do
-		assert(not Overlaps(Rect(ons.bars.bar2.buttons[i]), ring) and not Overlaps(Rect(ons.bars.bar1.buttons[i]), ring), what .. " slab off before: slot " .. i .. " clears the crest")
+		assert(not Overlaps(Rect(ons.bars.bar2.buttons[i]), hubRect) and not Overlaps(Rect(ons.bars.bar1.buttons[i]), hubRect), what .. " slab off before: slot " .. i .. " clears the crest")
 	end
 	OK.Options.Write("ActionBars", "bar2.size", 40)
 	old.RunTimers()
