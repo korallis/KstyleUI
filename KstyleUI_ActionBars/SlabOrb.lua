@@ -66,7 +66,7 @@ local CLASSES = {
 		trees = {
 			{ school = "Arms", great = { 12292 } },
 			{ school = "Fury", great = { 12328 } },
-			{ school = "Prot", great = { 12975 }, buffs = { 12976 } },
+			{ school = "Prot", great = { 12975 } },
 		},
 		fallback = { { 1719 }, { 25286, 11567, 11566, 11565, 11564, 1608, 285, 284, 78 } },
 		procs = {
@@ -173,16 +173,10 @@ function Orb.Choices(class)
 end
 
 function Orb.Holds(spells)
-	local held, tree = Orb.Expected(), Tree()
-	local buffs = held and tree.buffs and Medals.Known(tree.great) == held and tree.buffs or NONE
+	local held = Orb.Expected()
 	for _, id in ipairs(held and spells or NONE) do
 		if id == held then
 			return true
-		end
-		for _, buff in ipairs(buffs) do
-			if id == buff then
-				return true
-			end
 		end
 	end
 	return false
