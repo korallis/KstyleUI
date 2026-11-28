@@ -300,7 +300,7 @@ local function applyPreset(env, opts)
 			cfg.extraBarsApplied = extra
 			cfg.bar4, cfg.bar5 = preset, layouts.ExtraBarsPreset(extra, K.Scale.Aspect())
 			for _, key in ipairs({ "bar1", "bar2" }) do
-				for field, value in pairs(layouts.ExtraBarsMain(extra, K.Scale.Aspect(), cfg.slab) or {}) do
+				for field, value in pairs(layouts.ExtraBarsMain(extra, K.Scale.Aspect()) or {}) do
 					cfg[key] = cfg[key] or {}
 					cfg[key][field] = value
 				end

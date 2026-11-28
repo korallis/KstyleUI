@@ -26,6 +26,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 3456, 2234 }, { 3440, 1440 } }) do
 		local label = kind .. ", then Frames at " .. screen[1] .. "x" .. screen[2]
 		assert(cfg.extraBarsApplied == kind, label .. ": the preset is still applied")
 		assert(K.Scale.AppliedUserScale() >= K.Scale.MIN_USER_SCALE, label .. ": the HUD must keep its size, got " .. K.Scale.AppliedUserScale())
+		local kept = K.Scale.AppliedUserScale()
 		assert(Clear(K, "actionbars.bar4", "actionbars.bar5"), label .. ": bars 4 and 5 must not overlap")
 		for _, element in ipairs(K.Setup.Layouts.ELEMENTS) do
 			for _, bar in ipairs({ "actionbars.bar4", "actionbars.bar5" }) do
@@ -46,6 +47,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 3456, 2234 }, { 3440, 1440 } }) do
 		assert(table.concat(values, ",") == "off," .. kind, label .. ": Frames offers Off and the applied preset only, got " .. table.concat(values, ","))
 		K.Options.Write("ActionBars", "extraBarsLayout", "off")
 		env.RunTimers()
+		assert(kept == K.Scale.AppliedUserScale(), label .. ": the preset keeps the interface size Frames has without it, " .. K.Scale.AppliedUserScale() .. ", got " .. kept)
 		assert(cfg.extraBarsApplied == "off" and cfg.bar4.rows == before4 and cfg.bar5.rows == before5 and cfg.bar1.buttons == before1, label .. ": Off restores bars 1, 2, 4 and 5")
 		assert(Clear(K, "actionbars.bar4", "actionbars.bar5"), label .. ": restored bars 4 and 5 stand apart on the rail")
 		assert(not row.showWhen(cfg), label .. ": Frames hides the selector once nothing is left to undo")

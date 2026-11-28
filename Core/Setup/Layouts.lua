@@ -470,6 +470,10 @@ function Layouts.ActionBarGrid(class, key, cfg, style)
 		local _, _, _, _, cell, spacing = Layouts.MedallionsGroup(class)
 		size = saved.slab ~= false and saved.bar1 and saved.bar1.size or size
 		rows, perRow, gap, size = 1, count, spacing * size / grid.size, cell * size / grid.size
+	elseif saved.extraBarsApplied == "fives" and (key == "actionbars.bar1" or key == "actionbars.bar2") then
+		local _, _, _, _, cell, spacing = Layouts.MedallionsGroup(class)
+		if cfg.spacing == nil then gap = spacing * size / grid.size end
+		size = cell * size / grid.size
 	end
 	return count, rows, size, gap, saved, cfg, grid, side, perRow
 end
@@ -957,11 +961,9 @@ local function FivesSocket(class)
 	return size, cell * size / button, spacing * size / button
 end
 
-function Layouts.ExtraBarsMain(kind, class, slab)
+function Layouts.ExtraBarsMain(kind, class)
 	if kind ~= "fives" then return end
-	local size, drawn, gap = FivesSocket(class)
-	if slab == false then return { buttons = 5, rows = 1, perRow = 5, size = drawn, spacing = gap } end
-	return { buttons = 5, rows = 1, perRow = 5, size = size }
+	return { buttons = 5, rows = 1, perRow = 5, size = (FivesSocket(class)) }
 end
 
 function Layouts.ExtraBarsPreset(kind, class)

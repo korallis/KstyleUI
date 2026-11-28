@@ -249,7 +249,7 @@ function ns.ApplyExtraBars()
 	end
 	local layouts, aspect = K.Setup.Layouts, K.Scale.Aspect()
 	if wanted ~= "off" and not layouts.EXTRA_BAR_KINDS[wanted] then return false end
-	local main, preset = layouts.ExtraBarsMain(wanted, aspect, settings.slab)
+	local main, preset = layouts.ExtraBarsMain(wanted, aspect)
 	local positions = K.Store.Layout()
 	local previous = settings.extraBarsPrevious
 	local fresh, reshaped = settings.extraBarsApplied == "off", main ~= nil

@@ -38,7 +38,7 @@ for _, screen in ipairs(screens) do
 	end
 	for _, kind in ipairs({ "rows", "beside", "fives" }) do
 		K.Options.Write("ActionBars", "extraBarsLayout", kind)
-		local main = K.Setup.Layouts.ExtraBarsMain(kind, K.Scale.Aspect(), cfg.slab)
+		local main = K.Setup.Layouts.ExtraBarsMain(kind, K.Scale.Aspect())
 		assert((main ~= nil) == (kind == "fives"), kind .. ": only Three rows of five sets bars 1 and 2")
 		if main then
 			local size = K.Scale.Aspect() == "16:9" and 64 or 50
