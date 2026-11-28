@@ -225,9 +225,9 @@ for _, screen in ipairs(screens) do
 	end
 	assert(K.Layout.Enter(), label .. ": Layout Mode opens")
 	local Mode, overlay = K.Layout.Mode, K.Layout.Mode.Overlay()
-	local function Cursor(x, y)
+	local function Cursor(px, py)
 		local k = K.Scale.Root():GetEffectiveScale()
-		env._cursor = { (x + K.Scale.Origin()) * k, y * k }
+		env._cursor = { (px + K.Scale.Origin()) * k, py * k }
 	end
 	local l4, b4, w4, h4 = K.Layout.Rect("actionbars.bar4")
 	local plate = Mode.Plate("actionbars.bar4")
