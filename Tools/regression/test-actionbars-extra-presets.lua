@@ -1,4 +1,4 @@
--- test-actionbars-extra-presets.lua: one-shot extra-bar layouts, restoration, editing and combat on the four owner screens.
+-- test-actionbars-extra-presets.lua: one-shot extra-bar layouts, restoration, editing and combat on the four owner screens; Three rows of five also sets bars 1 and 2 (the approved three-rows-of-five plan).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local C = AB.CoreEnv
 local screens = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
@@ -17,6 +17,13 @@ for _, screen in ipairs(screens) do
 		assert(K.Layout.Set(key, "y", K.Layout.Get(key).y + 8))
 	end
 	local before4, before5 = C.DeepCopy(cfg.bar4), C.DeepCopy(cfg.bar5)
+	local before1, before2 = C.DeepCopy(cfg.bar1), C.DeepCopy(cfg.bar2)
+	AB.Slot(env, 9, { texture = 135807, type = "spell", id = 133 })
+	local function Restored(why)
+		for key, before in pairs({ bar1 = before1, bar2 = before2, bar4 = before4, bar5 = before5 }) do
+			assert(C.DeepEqual(cfg[key], before), why .. ": " .. key)
+		end
+	end
 	local original = C.DeepCopy(positions)
 	local baseline = K.Layout.Get("actionbars.bar1")
 	if screen[1] == 1920 then
@@ -29,15 +36,27 @@ for _, screen in ipairs(screens) do
 		assert(RN.Config("extraBarsApplied") == "rows", "the pending login preset applies after combat")
 		assert(#reloaded._blocked == 0 and #reloaded._errors == 0, AB.Errors(reloaded))
 	end
-	for _, kind in ipairs({ "rows", "beside" }) do
+	for _, kind in ipairs({ "rows", "beside", "fives" }) do
 		K.Options.Write("ActionBars", "extraBarsLayout", kind)
+		local main = K.Setup.Layouts.ExtraBarsMain(kind, K.Scale.Aspect(), cfg.slab)
+		assert((main ~= nil) == (kind == "fives"), kind .. ": only Three rows of five sets bars 1 and 2")
+		if main then
+			local size = K.Scale.Aspect() == "16:9" and 64 or 50
+			for _, key in ipairs({ "bar1", "bar2" }) do
+				assert(cfg[key].buttons == 5 and cfg[key].rows == 1 and cfg[key].perRow == 5 and cfg[key].size == size, "fives sets " .. key .. " to five buttons at orb height " .. size)
+				assert(ns.bars[key].count == 5 and not AB.Button(ns, key, 6):IsShown(), "fives hides " .. key .. "'s buttons 6 to 12")
+			end
+			assert(env._game.slots[9] and env._game.slots[9].id == 133, "fives keeps the spell in a hidden slot")
+			local _, _, drawn = K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), "actionbars.bar1", nil, "medallions")
+			Near(cfg.bar4.size, drawn, "bars 4 and 5 match the drawn size of bars 1 and 2")
+		end
 		for _, key in ipairs({ "bar4", "bar5" }) do
 			local expected = K.Setup.Layouts.ExtraBarsPreset(kind, K.Scale.Aspect())
 			for field, value in pairs(expected) do assert(cfg[key][field] == value, kind .. " writes " .. key .. "." .. field) end
 			local bar, base = ns.bars[key], ns.bars[key == "bar4" and "bar1" or "bar2"]
 			assert(bar.count == expected.buttons and bar.header:IsShown(), "preset enables both bars")
 			assert(math.abs(bar.holder:GetScale() - 1) < 1e-6, "preset resets layout scale")
-			if kind == "rows" then
+			if kind ~= "beside" then
 				assert(ns.Slab.joined[key], "the upper row joins the slab")
 				Near(bar.holder:GetLeft(), base.holder:GetLeft(), "rows align")
 				Near(bar.holder:GetBottom() - base.holder:GetTop(), expected.spacing, "slab socket gap")
@@ -47,8 +66,9 @@ for _, screen in ipairs(screens) do
 			end
 		end
 		assert(K.Layout.Get("actionbars.bar1").y == baseline.y, "main bars keep their baseline")
-		if kind == "rows" then
-			Near(select(2, ns.Slab.hub:GetCenter()), (ns.bars.bar1.holder:GetBottom() + ns.bars.bar4.holder:GetTop()) / 2, "crest centres across both rows")
+		if kind ~= "beside" then
+			Near(select(2, ns.Slab.hub:GetCenter()), (ns.bars.bar1.holder:GetBottom() + ns.bars.bar4.holder:GetTop()) / 2, "crest centres across every row")
+			Near(ns.Slab.frame:GetTop() - ns.bars.bar4.holder:GetTop(), K.Setup.Layouts.MEDALLIONS_SLAB.pad, "the plate covers the top row")
 		end
 		local schema = K.Options.Row("ActionBars", "bar4.rows")
 		cfg.editBar = "bar4"
@@ -67,11 +87,11 @@ for _, screen in ipairs(screens) do
 			AB.Enable(reloaded, RK)
 			assert(RN.Config("bar4").rows == 4 and RK.Layout.Get("actionbars.bar4").x == 600, "reload preserves the player's edits")
 			RK.Options.Write("ActionBars", "extraBarsLayout", "off")
-			assert(C.DeepEqual(RN.Config("bar4"), before4), "the original snapshot survives reload")
+			assert(C.DeepEqual(RN.Config("bar4"), before4) and C.DeepEqual(RN.Config("bar1"), before1), "the original snapshot survives reload")
 			assert(#reloaded._errors == 0 and #reloaded._blocked == 0, AB.Errors(reloaded))
 		end
 		K.Options.Write("ActionBars", "extraBarsLayout", "off")
-		assert(C.DeepEqual(cfg.bar4, before4) and C.DeepEqual(cfg.bar5, before5), "Off restores every previous bar setting")
+		Restored("Off restores every previous bar setting")
 		assert(C.DeepEqual(positions, original), "Off restores the raw saved positions exactly")
 	end
 	local width = ns.bars.bar4.holder:GetWidth()
@@ -107,6 +127,19 @@ for _, screen in ipairs(screens) do
 	K.Options.Write("ActionBars", "extraBarsLayout", "rows")
 	K.Options.Write("ActionBars", "extraBarsLayout", "off")
 	assert(C.DeepEqual(cfg.bar4, before4) and C.DeepEqual(cfg.bar5, before5), "switching C and D keeps the original restore point")
+	K.Options.Write("ActionBars", "extraBarsLayout", "rows")
+	K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+	K.Options.Write("ActionBars", "bar1.size", 40)
+	K.Options.Write("ActionBars", "extraBarsLayout", "rows")
+	assert(C.DeepEqual(cfg.bar1, before1) and C.DeepEqual(cfg.bar2, before2), "leaving Three rows of five for another choice restores bars 1 and 2")
+	assert(ns.Slab.joined.bar4 and ns.Slab.joined.bar5, "the rows choice joins again after five")
+	env.SetCombat(true)
+	K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+	assert(cfg.extraBarsApplied == "rows" and cfg.bar1.buttons == before1.buttons, "Three rows of five waits for combat to end")
+	env.SetCombat(false)
+	assert(cfg.extraBarsApplied == "fives" and cfg.bar1.buttons == 5, "combat end applies Three rows of five")
+	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	Restored("rows, five, then Off keeps the restore point taken before any choice")
 	for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do assert(K.Layout.Set(key, "scale", 0.8)) end
 	K.Options.Write("ActionBars", "extraBarsLayout", "rows")
 	local hub, lower, upper = ns.Slab.hub, ns.bars.bar1.holder, ns.bars.bar4.holder

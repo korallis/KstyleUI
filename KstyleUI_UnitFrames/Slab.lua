@@ -186,7 +186,7 @@ end
 local function Docked(view)
 	local bars = K.Store.Module("ActionBars") or {}
 	return DOCK[view.kind] ~= nil and view.s.fittedSlabs and K.HudStyle.Current() == "medallions" and bars.enabled ~= false
-		and bars.slab ~= false and bars.extraBarsApplied ~= "rows" and Home(Settings.ELEMENTS[view.kind]) and Home("actionbars.bar1", true) and Home("actionbars.bar2", true) or false
+		and bars.slab ~= false and bars.extraBarsApplied ~= "rows" and bars.extraBarsApplied ~= "fives" and Home(Settings.ELEMENTS[view.kind]) and Home("actionbars.bar1", true) and Home("actionbars.bar2", true) or false
 end
 
 local function Dock(view, g)

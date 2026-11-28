@@ -222,6 +222,23 @@ local function Copy(value)
 	return out
 end
 
+local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
+
+local function MainRect(element, scale)
+	local layouts, aspect = K.Setup.Layouts, K.Scale.Aspect()
+	local place = layouts.Place(K.Layout.Setting("preset"), "medallions", aspect, element, K.Scale.Band())
+	local el = K.Layout.Element(element)
+	local saved = el and K.Store.Layout()[el.style and el.style .. ":" .. element or element]
+	if not place then return end
+	local anchor, x, y = place.anchor, place.x, place.y
+	if type(saved) == "table" then anchor, x, y = saved.anchor or anchor, saved.x or x, saved.y or y end
+	local w, h = layouts.ActionBarFootprint(aspect, element, "medallions")
+	local rootWidth, rootHeight = K.Layout.RootSize()
+	w, h = w * scale, h * scale
+	local left, bottom = K.Layout.Geometry.Rect(anchor, x, y, w, h, rootWidth, rootHeight)
+	return left, bottom, w, h
+end
+
 function ns.ApplyExtraBars()
 	local settings = K.Store.Module("ActionBars")
 	local wanted = settings.extraBarsLayout
@@ -230,38 +247,51 @@ function ns.ApplyExtraBars()
 		ns.QueueApply()
 		return false
 	end
-	local preset = K.Setup.Layouts.ExtraBarsPreset(wanted, K.Scale.Aspect())
-	if wanted ~= "off" and not preset then return false end
+	local layouts, aspect = K.Setup.Layouts, K.Scale.Aspect()
+	if wanted ~= "off" and not layouts.EXTRA_BAR_KINDS[wanted] then return false end
+	local main, preset = layouts.ExtraBarsMain(wanted, aspect, settings.slab)
 	local positions = K.Store.Layout()
 	local previous = settings.extraBarsPrevious
-	for _, key in ipairs({ "bar4", "bar5" }) do
+	local fresh, reshaped = settings.extraBarsApplied == "off", main ~= nil
+	for _, key in ipairs(EXTRA_BARS) do
 		local element = "actionbars." .. key
-		if preset then
-			if settings.extraBarsApplied == "off" then
-				previous[key] = { settings = Copy(settings[key]), position = Copy(positions[element]), styled = Copy(positions["medallions:" .. element]) }
+		local upper = key == "bar4" or key == "bar5"
+		if key == "bar4" then preset = layouts.ExtraBarsPreset(wanted, aspect) end
+		local fields = upper and preset or not upper and main
+		if fields then
+			if fresh or not previous[key] then
+				previous[key] = { settings = Copy(settings[key]) }
+				if upper then previous[key].position, previous[key].styled = Copy(positions[element]), Copy(positions["medallions:" .. element]) end
 			end
-			for field, value in pairs(preset) do settings[key][field] = value end
-			positions["medallions:" .. element] = nil
+			for field, value in pairs(fields) do settings[key][field] = value end
+			if upper then positions["medallions:" .. element] = nil end
 		elseif previous[key] then
 			settings[key] = Copy(previous[key].settings)
 			for field, value in pairs(defaults[key]) do if settings[key][field] == nil then settings[key][field] = Copy(value) end end
-			positions[element] = Copy(previous[key].position)
-			positions["medallions:" .. element] = Copy(previous[key].styled)
+			if upper then
+				positions[element] = Copy(previous[key].position)
+				positions["medallions:" .. element] = Copy(previous[key].styled)
+			else
+				reshaped = true
+			end
+			previous[key] = nil
 		end
 	end
 	settings.extraBarsApplied = wanted
 	if preset then
-		local layouts, rootWidth = K.Setup.Layouts, K.Layout.RootSize()
-		local _, _, _, gap = layouts.ActionBarGrid(K.Scale.Aspect(), "actionbars.bar1", nil, "medallions")
+		local rootWidth = K.Layout.RootSize()
+		local _, _, _, gap = layouts.ActionBarGrid(aspect, "actionbars.bar1", nil, "medallions")
+		local stacked = wanted == "rows" or wanted == "fives"
 		for i, key in ipairs({ "bar4", "bar5" }) do
 			local parent = i == 1 and "actionbars.bar1" or "actionbars.bar2"
+			local scale = stacked and K.Layout.Get(parent).scale or 1
 			local x, y, w, h = K.Layout.Rect(parent)
+			if reshaped and x then x, y, w, h = MainRect(parent, scale) end
 			if x then
-				local bw, bh = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars." .. key, "medallions")
-				local scale = wanted == "rows" and K.Layout.Get(parent).scale or 1
+				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
 				local center = x + w / 2 - rootWidth / 2
 				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
-				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = wanted == "rows" and y + h + gap or y + h - bh, scale = scale }
+				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = stacked and y + h + gap or y + h - bh, scale = scale }
 			end
 		end
 	end
@@ -490,11 +520,11 @@ function ns.Schema()
 	BarRows(schema, ns.Consumables.def)
 	local shared = {
 		{ type = "header", label = L["Slab and cooldowns"] },
-		{ type = "dropdown", key = "extraBarsLayout", label = L["Extra bars layout"], help = L["Places bars 4 and 5 once; all controls stay editable. Off restores their previous settings."],
+		{ type = "dropdown", key = "extraBarsLayout", label = L["Extra bars layout"], help = L["Places bars 4 and 5 once; Three rows of five also sets bars 1 and 2. Off restores the bars it set."],
 			showWhen = function(settings) return K.HudStyle.Current() == "medallions" or settings.extraBarsApplied ~= "off" end,
 			options = function()
 				local applied, out = K.Store.Module("ActionBars").extraBarsApplied, { { value = "off", label = L["Off"] } }
-				for _, option in ipairs({ { value = "rows", label = L["Two rows on the slab"] }, { value = "beside", label = L["Beside the slab"] } }) do
+				for _, option in ipairs({ { value = "rows", label = L["Two rows on the slab"] }, { value = "beside", label = L["Beside the slab"] }, { value = "fives", label = L["Three rows of five"] } }) do
 					if K.HudStyle.Current() == "medallions" or option.value == applied then out[#out + 1] = option end
 				end
 				return out

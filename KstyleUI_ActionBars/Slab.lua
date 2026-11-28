@@ -1137,7 +1137,7 @@ function Slab.Refresh()
 	local rise = 0
 	Slab.joined = Slab.joined or {}
 	for key in pairs(Slab.joined) do Slab.joined[key] = nil end
-	if cfg.extraBarsApplied == "rows" then
+	if cfg.extraBarsApplied == "rows" or cfg.extraBarsApplied == "fives" then
 		for i, key in ipairs({ "bar4", "bar5" }) do
 			local bar, base = ns.bars[key], i == 1 and left or right
 			if bar and bar:Shown() and not bar.holderHidden and not bar.gateHidden then

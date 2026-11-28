@@ -947,8 +947,29 @@ function Layouts.MedallionsGroup(class)
 	return columns, 1, columns * size + (columns - 1) * gap, size, size, gap
 end
 
+Layouts.EXTRA_BAR_KINDS = { rows = true, beside = true, fives = true }
+Layouts.FIVES_SIZE = { [ASPECTS[1]] = 64, wide = 50 }
+
+local function FivesSocket(class)
+	local _, _, _, _, cell, spacing = Layouts.MedallionsGroup(class)
+	local button = GRIDS["actionbars.bar1"].size
+	local size = Layouts.FIVES_SIZE[class] or Layouts.FIVES_SIZE.wide
+	return size, cell * size / button, spacing * size / button
+end
+
+function Layouts.ExtraBarsMain(kind, class, slab)
+	if kind ~= "fives" then return end
+	local size, drawn, gap = FivesSocket(class)
+	if slab == false then return { buttons = 5, rows = 1, perRow = 5, size = drawn, spacing = gap } end
+	return { buttons = 5, rows = 1, perRow = 5, size = size }
+end
+
 function Layouts.ExtraBarsPreset(kind, class)
-	if kind ~= "rows" and kind ~= "beside" then return end
+	if not Layouts.EXTRA_BAR_KINDS[kind] then return end
+	if kind == "fives" then
+		local _, size, gap = FivesSocket(class)
+		return { enabled = true, buttons = 10, rows = 2, perRow = 5, size = size, spacing = gap, orientation = "HORIZONTAL", growth = "RIGHTUP", split = "off", showEmpty = true, backing = false }
+	end
 	local _, _, size, gap = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
 	if kind == "beside" then size, gap = size * 0.75, gap * 0.75 end
 	return { enabled = true, buttons = kind == "rows" and 12 or 8, rows = kind == "rows" and 1 or 2, perRow = kind == "rows" and 12 or 4,
@@ -967,7 +988,9 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	local group = Layouts.EXTRA_BAR_GROUPS[key]
 	if not group then return end
 	local kind = ns.Store.IsLoaded() and (ns.Store.Profile().ActionBars or {}).extraBarsApplied
-	if kind ~= "rows" and kind ~= "beside" then return end
+	if not Layouts.EXTRA_BAR_KINDS[kind] then return end
+	local fives = kind == "fives"
+	if fives then kind = "rows" end
 	if group == "third" then
 		if kind == "beside" and class == ASPECTS[1] then return { anchor = "BOTTOM", x = -800, y = 470 } end
 		return
@@ -980,12 +1003,19 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	local slab, side = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_SIDE
 	if group == "bars" then
 		local parent = key == "actionbars.bar4" and left or right
+		if fives then parent = Layouts.ActionBarPlace(class, name, key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2", "medallions") or parent end
 		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
 		if kind == "rows" then return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + gap } end
 		local sign = key == "actionbars.bar4" and -1 or 1
 		return { anchor = "BOTTOM", x = parent.x + sign * (width / 2 + 2 * slab.pad + gap + w / 2), y = parent.y + height - h }
 	end
 	local base = Base(key)
+	if fives then
+		if key == "combattext.player" then return end
+		local _, upper = Layouts.ActionBarFootprint(class, "actionbars.bar4", "medallions")
+		local _, _, _, usual = Layouts.MedallionsGroup(class)
+		height = upper + math.max(0, height - usual)
+	end
 	if kind == "rows" and group == "units" then
 		return { anchor = base.anchor, x = base.x, y = base.y + height + gap + 2, width = base.width, height = base.height }
 	elseif kind == "rows" and group == "casts" then
@@ -1138,7 +1168,7 @@ end
 function Layouts.RailStack(class, name, key)
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars")
 	local base = layouts[name] and layouts[name]["actionbars.bar4"]
-	if not (bars and base) or bars.extraBarsApplied ~= "rows" and bars.extraBarsApplied ~= "beside" then return end
+	if not (bars and base) or not Layouts.EXTRA_BAR_KINDS[bars.extraBarsApplied] then return end
 	local w4, h4 = Layouts.ActionBarFootprint(class, "actionbars.bar4", "frames")
 	local w5, h5 = Layouts.ActionBarFootprint(class, "actionbars.bar5", "frames")
 	if bars.bar4.enabled == false then w4, h4 = 0, -RAIL_PITCH end
@@ -1668,7 +1698,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	end
 	local _, groupHeight = Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")
 	state.hubLift = 0
-	if style == "medallions" and bars.extraBarsApplied == "rows" then
+	if style == "medallions" and (bars.extraBarsApplied == "rows" or bars.extraBarsApplied == "fives") then
 		local _, _, _, gap = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, style)
 		for _, key in ipairs({ "actionbars.bar4", "actionbars.bar5" }) do
 			local base, extra = layout[key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"], layout[key]

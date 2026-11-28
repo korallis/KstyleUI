@@ -291,7 +291,7 @@ end
 
 ns.Callbacks.Register("HudStyleChanged", "Setup", function() Restyle() end)
 ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key)
-	if Layouts.LiftSetting(module, key) then Restyle() end
+	if Layouts.LiftSetting(module, key) or module == "ActionBars" and key == "extraBarsApplied" then Restyle() end
 end)
 
 local function Screen()

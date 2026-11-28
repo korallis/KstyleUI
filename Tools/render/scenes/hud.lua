@@ -293,12 +293,18 @@ local function applyPreset(env, opts)
 	local extra = os.getenv("RENDER_EXTRA_BARS")
 	if extra and extra ~= "off" then
 		local cfg, layouts = K.Store.Module("ActionBars"), K.Setup.Layouts
-		local preset = assert(layouts.ExtraBarsPreset(extra, K.Scale.Aspect()), "RENDER_EXTRA_BARS must be off, rows or beside")
+		local preset = assert(layouts.ExtraBarsPreset(extra, K.Scale.Aspect()), "RENDER_EXTRA_BARS must be off, rows, beside or fives")
 		if K.Modules.IsEnabled("ActionBars") then
 			K.Options.Write("ActionBars", "extraBarsLayout", extra)
 		else
 			cfg.extraBarsApplied = extra
 			cfg.bar4, cfg.bar5 = preset, layouts.ExtraBarsPreset(extra, K.Scale.Aspect())
+			for _, key in ipairs({ "bar1", "bar2" }) do
+				for field, value in pairs(layouts.ExtraBarsMain(extra, K.Scale.Aspect(), cfg.slab) or {}) do
+					cfg[key] = cfg[key] or {}
+					cfg[key][field] = value
+				end
+			end
 			K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", extra)
 		end
 	end
