@@ -1153,15 +1153,15 @@ do
 	end
 	assert(ward and ward.spec.look == "ward", "Defensive Stance: Shield Block's ward shows")
 	assert(ward:GetFrameLevel() > over, "the ward is drawn over the shield (" .. ward:GetFrameLevel() .. " over " .. over .. ")")
-	local function Lit(p)
+	local function Warded(p)
 		for _, lit in ipairs(p.lits or {}) do
 			if lit:IsShown() then return true end
 		end
 		return false
 	end
-	assert(not Lit(ward), "Shield Block down: the ward is steel")
+	assert(not Warded(ward), "Shield Block down: the ward is steel")
 	Slots.Set(env, "player", { { id = 2565, auraInstanceID = 2565, start = env._now, duration = 5, count = 2 } })
-	assert(Lit(ward) and ward:IsVisible() and ward:GetFrameLevel() > over, "Shield Block up: the ward lights over the shield")
+	assert(Warded(ward) and ward:IsVisible() and ward:GetFrameLevel() > over, "Shield Block up: the ward lights over the shield")
 	assert(Seated(ns, "crestOrb"):IsVisible(), "and the shield still shows beneath it")
 	Clean(env, K)
 end
