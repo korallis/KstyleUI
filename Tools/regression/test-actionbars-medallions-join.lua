@@ -1,4 +1,4 @@
--- test-actionbars-medallions-join.lua: KSTY-171 part 2, the Join bars 1 and 2 in the slab switch. Detaching keeps every button where it was, at the slab's socket size, with the earlier values kept; joining restores them and the slab; a profile saved with the slab off takes the socket size once, so bar 2 no longer covers the crest (KSTY-179).
+-- test-actionbars-medallions-join.lua: KSTY-171 part 2, the Join bars 1 and 2 in the slab switch. Detaching keeps every button and the crest where they were, at the slab's socket size, with the earlier values kept; joining restores them and seats the slab; Frames keeps its own values; a profile saved with the slab off takes the socket size once only where bar 2 covered the crest (KSTY-179).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -37,11 +37,18 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	local px = 768 / height * 1.01
 	local _, _, _, _, cell, gap = K.Setup.Layouts.MedallionsGroup(K.Scale.Aspect())
 	local before, size1 = Buttons(ns), cfg.bar1.size
+	local crest = { Rect(Slab.hub) }
+	K.Options.Write("ActionBars", "bar1.backing", true)
+	env.RunTimers()
 
-	-- Detach: nothing moves or grows, each bar wears its own plate and the crest stays.
+	-- Detach: nothing moves or grows, each bar wears its own plate and the crest stays where and as large as it was.
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
 	Same(before, Buttons(ns), px, what .. " detached")
+	Same(crest, { Rect(Slab.hub) }, px, what .. " detached crest")
+	assert(cfg.bar1.backing == true, what .. " detached: Backing strip keeps its setting")
+	K.Options.Write("ActionBars", "bar1.backing", false)
+	env.RunTimers()
 	assert(not Slab.frame:IsShown() and Slab.sides.bar1:IsVisible() and Slab.sides.bar2:IsVisible() and Slab.hub:IsVisible(), what .. " detached: two plates and the crest")
 	for _, key in ipairs({ "bar1", "bar2" }) do
 		local bar = cfg[key]
@@ -65,33 +72,81 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	assert(cfg.bar1.size == size1 and cfg.bar1.perRow == 12 and next(cfg.slabPrevious) == nil, what .. " joined: the kept values are back")
 	assert(not K.Options.Row("ActionBars", "bar1.rows").showWhen(cfg), what .. " joined: the arrangement rows hide")
 
-	-- A joined slab scaled by Button size detaches at its own socket size and joined places.
+	-- Frames keeps its own values while Medallions is detached, and its edits survive a later Join.
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	local detached = Buttons(ns)
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	assert(cfg.bar1.size == size1 and cfg.bar2.spacing == ns.defaults.bar2.spacing, what .. " Frames: the bars keep their own size and spacing")
+	K.Options.Write("ActionBars", "bar1.size", 40)
+	K.Options.Write("HudStyle", "style", "medallions")
+	env.RunTimers()
+	assert(math.abs(cfg.bar1.size - cell) < 1e-6, what .. " back on Medallions: the detached size returns")
+	Same(detached, Buttons(ns), px, what .. " back on Medallions")
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(cfg.bar1.size == 40 and Slab.Pair(), what .. " joined: the Frames edit stays and the slab returns")
+	K.Options.Write("ActionBars", "bar1.size", size1)
+	env.RunTimers()
+
+	-- Joined bars already out of line (bar 2 nudged up) detach as they stand and Join seats them on the slab.
+	place = K.Layout.Get("actionbars.bar2")
+	assert(K.Layout.Set("actionbars.bar2", "y", place.y + 14))
+	env.RunTimers()
+	assert(not Slab.Pair(), what .. ": the nudge splits the slab")
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " joined after a nudge: the slab is seated")
+	Same(before, Buttons(ns), px, what .. " joined after a nudge")
+
+	-- A joined slab scaled by Button size and moved detaches at its own socket size and joined places; the crest stays put.
 	K.Options.Write("ActionBars", "bar1.size", 52)
 	env.RunTimers()
-	local scaled = Buttons(ns)
+	for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
+		local at = K.Layout.Get(key)
+		assert(K.Layout.Set(key, "x", at.x + 60))
+	end
+	env.RunTimers()
+	assert(Slab.Pair(), what .. " scaled and moved: still joined")
+	local scaled, ring = Buttons(ns), { Rect(Slab.hub) }
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
 	Same(scaled, Buttons(ns), px, what .. " scaled, detached")
+	Same(ring, { Rect(Slab.hub) }, px, what .. " scaled, detached crest")
 	assert(math.abs(cfg.bar2.size - cell * 52 / ns.defaults.bar1.size) < 1e-6, what .. " scaled, detached: the socket size follows the slab's scale")
 	K.Options.Write("ActionBars", "slab", true)
 	env.RunTimers()
 	Same(scaled, Buttons(ns), px, what .. " scaled, joined")
 	assert(cfg.bar1.size == 52, what .. " scaled, joined: the slab keeps its scale")
 	K.Options.Write("ActionBars", "bar1.size", size1)
+	for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do K.Layout.Reset(key) end
 	env.RunTimers()
+	Same(before, Buttons(ns), px, what .. " reset")
 
-	-- In combat the switch waits; nothing protected moves until combat ends.
+	-- In combat the switch waits, the slab included; nothing moves until combat ends.
+	local profile = K.Store.ProfileName()
+	assert(K.Store.CopyProfile(profile, "Joined"))
 	env.SetCombat(true)
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
-	assert(cfg.slabApplied == true and #env._blocked == 0, what .. " combat: the detach waits with nothing blocked")
+	Slab.Refresh()
+	assert(cfg.slabApplied == true and Slab.frame:IsShown() and Slab.Pair() and #env._blocked == 0, what .. " combat: the detach waits, the slab still drawn, nothing blocked")
+	-- The waiting switch belongs to its own profile: another profile chosen before combat ends stays joined.
+	assert(K.Store.SetProfile("Joined"))
 	env.SetCombat(false)
+	env.RunTimers()
+	local other = K.Store.Module("ActionBars")
+	assert(other ~= cfg and other.slab == true and K.Setup.Layouts.SlabJoined(other) and other.bar1.size == size1 and Slab.frame:IsShown(), what .. ": the other profile stays joined")
+	Same(before, Buttons(ns), px, what .. " other profile")
+	assert(K.Store.SetProfile(profile))
 	env.RunTimers()
 	assert(cfg.slabApplied == false and math.abs(cfg.bar1.size - cell) < 1e-6, what .. " after combat: detached")
 	Same(before, Buttons(ns), px, what .. " detached after combat")
 
-	-- A profile copy keeps its state; a fresh profile stays joined.
-	local profile = K.Store.ProfileName()
+	-- A profile copy keeps its state.
 	assert(K.Store.CopyProfile(profile, "Copy") and K.Store.SetProfile("Copy"))
 	env.RunTimers()
 	assert(cfg ~= K.Store.Module("ActionBars") and K.Store.Module("ActionBars").slabApplied == false and not Slab.frame:IsShown(), what .. ": the copy stays detached")
@@ -107,7 +162,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		bars[key].size, bars[key].spacing, bars[key].rows, bars[key].perRow = 50, 4, 1, 12
 	end
 	saved.layouts = {}
-	local old, OK, ons = AB.New({ width = width, height = height, class = "WARLOCK", saved = saved, setup = function(e) e._resolveRects = true end })
+	local old, OK, ons = AB.New({ width = width, height = height, class = "WARLOCK", saved = AB.CoreEnv.DeepCopy(saved), setup = function(e) e._resolveRects = true end })
 	AB.Hiding(old)
 	AB.Enable(old, OK)
 	old.RunTimers()
@@ -129,6 +184,24 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	reload.RunTimers()
 	assert(RK.Store.Module("ActionBars").bar1.size == 50, what .. " slab off before, joined: the own size scales the slab again")
 	assert(#old._errors == 0 and OK.ErrorCount() == 0 and #reload._errors == 0 and RK.ErrorCount() == 0, AB.Errors(old) .. AB.Errors(reload))
+
+	-- Saved with the slab off at a grid that clears the crest, or with the crest off: nothing is rewritten.
+	for _, case in ipairs({ { size = 24, crest = true }, { size = 50, crest = false } }) do
+		local clear = AB.CoreEnv.DeepCopy(saved)
+		local cb = clear.profiles[profile].ActionBars
+		cb.crest = case.crest
+		for _, key in ipairs({ "bar1", "bar2" }) do cb[key].size = case.size end
+		local cenv, CK, cns = AB.New({ width = width, height = height, class = "WARLOCK", saved = clear, setup = function(e) e._resolveRects = true end })
+		AB.Hiding(cenv)
+		AB.Enable(cenv, CK)
+		cenv.RunTimers()
+		local ccfg = CK.Store.Module("ActionBars")
+		assert(ccfg.bar1.size == case.size and ccfg.bar2.size == case.size and ccfg.bar2.spacing == 4 and next(ccfg.slabPrevious) == nil, what .. " slab off before at " .. case.size .. ": the grid stays")
+		if case.crest then
+			assert(ccfg.slabApplied == false and cns.Slab.Covered() == false, what .. " slab off before at " .. case.size .. ": checked once, clear of the crest")
+		end
+		assert(#cenv._errors == 0 and CK.ErrorCount() == 0, AB.Errors(cenv))
+	end
 end
 
 print("ok actionbars medallions join")

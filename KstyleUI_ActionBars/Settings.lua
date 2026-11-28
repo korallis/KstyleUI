@@ -88,7 +88,6 @@ local defaults = {
 	tray = true,
 	useTray = true,
 	slab = true,
-	slabApplied = true,
 	slabPrevious = {},
 	crest = true,
 	extraBarsLayout = "off",
@@ -295,8 +294,9 @@ function ns.ApplyExtraBars()
 	return wanted
 end
 
-local JOIN_FIELDS = { "size", "spacing", "rows", "perRow", "orientation", "growth", "split", "reverse", "showEmpty", "backing", "legacyLayout" }
+local JOIN_FIELDS = { "size", "spacing", "rows", "perRow", "orientation", "growth", "split", "reverse", "showEmpty" }
 local PLACE_FIELDS = { "anchor", "x", "y" }
+local PAIR = { "bar1", "bar2" }
 
 local function KeepPlace(entry)
 	local out = {}
@@ -304,34 +304,80 @@ local function KeepPlace(entry)
 	return out
 end
 
-function ns.ApplyJoin(toggled)
-	local settings = K.Store.Module("ActionBars")
-	local joined = settings.slab ~= false
-	if joined == (settings.slabApplied ~= false) or K.HudStyle.Current() ~= "medallions" then return false end
-	if InCombatLockdown() then
-		ns.QueueApply()
-		return nil
+local function Fields(cfg)
+	local out = {}
+	for _, field in ipairs(JOIN_FIELDS) do out[field] = Copy(cfg[field]) end
+	return out
+end
+
+local function Put(cfg, values)
+	for _, field in ipairs(JOIN_FIELDS) do cfg[field] = Copy(values[field]) end
+end
+
+local function Swap(settings, medallions)
+	local moved = false
+	for _, key in ipairs(PAIR) do
+		local kept, cfg = settings.slabPrevious[key], settings[key]
+		if kept and medallions and kept.own then
+			kept.settings = Fields(cfg)
+			Put(cfg, kept.own)
+			kept.own = nil
+			moved = true
+		elseif kept and not medallions and not kept.own then
+			kept.own = Fields(cfg)
+			Put(cfg, kept.settings)
+			kept.settings = nil
+			moved = true
+		end
 	end
-	local layouts, positions, previous, places = K.Setup.Layouts, K.Store.Layout(), settings.slabPrevious, {}
+	return moved
+end
+
+local function ClearPlaces(positions)
+	for _, key in ipairs(PAIR) do
+		local styled = "medallions:actionbars." .. key
+		local entry = positions[styled]
+		if entry then
+			for _, field in ipairs(PLACE_FIELDS) do entry[field] = nil end
+			positions[styled] = next(entry) and entry or nil
+		end
+	end
+end
+
+function ns.ApplyJoin(legacy)
+	local settings = K.Store.Module("ActionBars")
+	local layouts = K.Setup.Layouts
+	local medallions = K.HudStyle.Current() == "medallions"
+	local joined, applied = settings.slab ~= false, layouts.SlabJoined(settings)
+	local due = medallions and (legacy or joined ~= applied)
+	if InCombatLockdown() then
+		if due or next(settings.slabPrevious) then ns.QueueApply() return nil end
+		return false
+	end
+	local moved = Swap(settings, medallions)
+	if not due then
+		if moved then K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", applied) end
+		return false
+	end
+	local positions, previous, places = K.Store.Layout(), settings.slabPrevious, {}
 	local grid = layouts.Grid("actionbars.bar1")
 	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
-	local share = toggled and (settings.bar1.size or grid.size) / grid.size or 1
-	for _, key in ipairs({ "bar1", "bar2" }) do
+	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
+	if not joined and not legacy then ns.Slab.KeepCrest() end
+	for _, key in ipairs(PAIR) do
 		local cfg, styled = settings[key], "medallions:actionbars." .. key
 		local kept = previous[key]
 		if joined and kept then
-			for _, field in ipairs(JOIN_FIELDS) do cfg[field] = Copy(kept.settings[field]) end
+			Put(cfg, kept.settings)
 			local entry = positions[styled] or {}
 			for _, field in ipairs(PLACE_FIELDS) do entry[field] = kept.place[field] end
 			positions[styled] = next(entry) and entry or nil
 		elseif not joined then
-			kept = { settings = {}, place = KeepPlace(positions[styled]) }
-			for _, field in ipairs(JOIN_FIELDS) do kept.settings[field] = Copy(cfg[field]) end
-			previous[key] = kept
+			previous[key] = { settings = Fields(cfg), place = KeepPlace(positions[styled]) }
 			cfg.size, cfg.spacing = cell * share, gap * share
-			if toggled then
+			if not legacy then
 				cfg.rows, cfg.perRow, cfg.orientation, cfg.growth, cfg.split = 1, cfg.buttons, "HORIZONTAL", "RIGHTDOWN", "off"
-				cfg.reverse, cfg.showEmpty, cfg.backing, cfg.legacyLayout = false, true, false, nil
+				cfg.reverse, cfg.showEmpty = false, true
 				places[key] = KeepPlace(K.Layout.Get("actionbars." .. key))
 			end
 		end
@@ -344,7 +390,27 @@ function ns.ApplyJoin(toggled)
 		local now = K.Layout.Get(element)
 		if place.anchor and now and (now.anchor ~= place.anchor or now.x ~= place.x or now.y ~= place.y) then K.Layout.Update(element, place) end
 	end
-	return true
+	return true, joined
+end
+
+function ns.SettleJoin(seat)
+	if not ns.running or InCombatLockdown() or K.HudStyle.Current() ~= "medallions" then return end
+	local settings = K.Store.Module("ActionBars")
+	if seat then
+		if ns.Slab.Lined() == false then
+			ClearPlaces(K.Store.Layout())
+			K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", true)
+		end
+		return
+	end
+	if settings.slabApplied ~= nil or settings.slab ~= false then return end
+	local covered = ns.Slab.Covered()
+	if covered == true then
+		ns.ApplyJoin(true)
+		return true
+	elseif covered == false then
+		settings.slabApplied = false
+	end
 end
 
 function ns.ClearExtraChat()

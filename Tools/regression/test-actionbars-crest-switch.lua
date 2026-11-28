@@ -515,7 +515,7 @@ do
 	K.Options.Write("ActionBars", "slab", false)
 	ns.bars.bar1:RefreshSlab()
 	AB.W.Tick(env, 1)
-	assert(Moves() == moves and slab:GetAlpha() == 0 and hub:IsShown() and hub:GetAlpha() > 0, "a bar refresh in combat that finds the slab off fades the plate without hiding it and leaves the crest where it stands, through the wake combat started")
+	assert(Moves() == moves and slab:IsShown() and slab:GetAlpha() > 0 and hub:IsShown() and hub:GetAlpha() > 0, "the slab switched off in combat waits with the bars (KSTY-171 part 2): a bar refresh keeps the plate drawn and the crest where it stands, through the wake combat started")
 	env.SetCombat(false)
 	env.RunTimers()
 	AB.W.Tick(env, 1)

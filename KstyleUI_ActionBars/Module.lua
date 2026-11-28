@@ -98,9 +98,10 @@ local function ApplyAll(geometryOnly)
 		ns.QueueApply()
 		return
 	end
-	if ns.ApplyJoin(ns.slabToggled) ~= nil then ns.slabToggled = nil end
+	local _, seat = ns.ApplyJoin()
 	local extra = ns.ApplyExtraBars()
 	HoldSlab(function() ApplyBars(geometryOnly) end)
+	if seat then ns.SettleJoin(true) end
 	if extra == "beside" then ns.ClearExtraChat() end
 	if ns.flyout and ns.flyout.frame then
 		local frame = ns.flyout.frame
@@ -428,7 +429,8 @@ local function OnSetting(_, module, key)
 		ns.Slab.SyncCrest()
 		return
 	elseif key == "slab" then
-		ns.slabToggled = true
+		local settings = K.Store.Module(MODULE)
+		if settings.slabApplied == nil then settings.slabApplied = settings.slab == false end
 		ApplyAll()
 		return
 	elseif key == "trayColumn" or key == "useTray" or key == "safeDragging" then
@@ -457,6 +459,7 @@ local function OnProfile()
 	OnLayoutMode()
 	ns.Slab.SyncCrest()
 	ApplyAll()
+	if ns.SettleJoin() then ApplyAll() end
 	RefreshVisuals()
 end
 
@@ -554,6 +557,13 @@ local function Enable()
 	K.Callbacks.Register("ClassChanged", MODULE, ApplyAccent)
 	K.Callbacks.Register("LayoutChanged", MODULE, OnLayout)
 	K.Callbacks.Register("ScaleChanged", MODULE, function() ApplyAll(true) end)
+	K.Callbacks.Register("HudStyleChanged", MODULE, function()
+		local settings = K.Store.Module(MODULE)
+		if settings.slab == false or next(settings.slabPrevious) then
+			ApplyAll()
+			if ns.SettleJoin() then ApplyAll() end
+		end
+	end)
 	HookLayoutMode()
 	OnLayoutMode()
 	ns.Flyout.Build()
@@ -565,6 +575,7 @@ local function Enable()
 	ns.StylePossess()
 	UpdateAll()
 	ns.Slab.Enable()
+	if ns.SettleJoin() then ApplyAll() end
 	ns.Totems.SetEnabled(true)
 	ns.enabling = false
 	ns.Keybind.Enable()

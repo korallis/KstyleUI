@@ -83,7 +83,7 @@ function Slab.Spec()
 end
 
 local function Grouped(def)
-	return (def.key == "bar1" or def.key == "bar2") and K.HudStyle.Current() == STYLE and ns.Config("slab") ~= false
+	return (def.key == "bar1" or def.key == "bar2") and K.HudStyle.Current() == STYLE and Layouts().SlabJoined(K.Store.Module("ActionBars"))
 end
 Slab.Grouped = Grouped
 
@@ -827,13 +827,7 @@ local function Edges(frame)
 	return left * s, right * s, top * s, bottom * s
 end
 
-function Slab.Pair(cfg)
-	local bars = ns.bars
-	local left, right = bars and bars.bar1, bars and bars.bar2
-	cfg = cfg or K.Store.Module("ActionBars")
-	if not (left and right and ns.running and not ns.gamepad and cfg.bar1.enabled == true and cfg.bar2.enabled == true) or left.holderHidden or right.holderHidden or left.gateHidden or right.gateHidden or left.headerHidden or right.headerHidden then
-		return nil
-	end
+local function Lined(left, right)
 	local l1, r1, t1, b1 = Edges(left.holder)
 	local l2, r2, t2, b2 = Edges(right.holder)
 	if not (l1 and l2) then
@@ -841,10 +835,72 @@ function Slab.Pair(cfg)
 	end
 	local unit = K.Scale.Root():GetEffectiveScale()
 	local slack = 2 * K.Scale.Pixel(1) * (Plain(unit) and unit or 1)
-	if abs(b1 - b2) > slack or abs(t1 - t2) > slack or r1 >= l2 then
+	return not (abs(b1 - b2) > slack or abs(t1 - t2) > slack or r1 >= l2), l1, r1, l2, r2
+end
+
+function Slab.Pair(cfg)
+	local bars = ns.bars
+	local left, right = bars and bars.bar1, bars and bars.bar2
+	cfg = cfg or K.Store.Module("ActionBars")
+	if not (left and right and ns.running and not ns.gamepad and cfg.bar1.enabled == true and cfg.bar2.enabled == true) or left.holderHidden or right.holderHidden or left.gateHidden or right.gateHidden or left.headerHidden or right.headerHidden then
+		return nil
+	end
+	local lined, l1, r1, l2, r2 = Lined(left, right)
+	if not lined then
 		return nil
 	end
 	return left, right, l2 - r1, l1, r2
+end
+
+function Slab.Lined()
+	local bars = ns.bars
+	if not (bars and bars.bar1 and bars.bar2) then
+		return nil
+	end
+	return (Lined(bars.bar1, bars.bar2))
+end
+
+function Slab.Covered()
+	local hub = Slab.hub
+	if not (state.built and state.split and hub:IsShown()) then
+		return nil
+	end
+	local l, r, t, b = Edges(hub)
+	if not l then
+		return nil
+	end
+	for _, key in ipairs({ "bar1", "bar2" }) do
+		local bar = ns.bars and ns.bars[key]
+		for _, button in ipairs(bar and bar.buttons or {}) do
+			if button:IsShown() then
+				local bl, br, bt, bb = Edges(button)
+				if not bl then
+					return nil
+				end
+				if bl < r and l < br and bb < t and b < bt then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function Slab.KeepCrest()
+	local hub, crest, root = Slab.hub, Slab.crest, K.Scale.Root()
+	if not (state.built and not state.split and hub:IsShown()) then
+		return
+	end
+	local x, y = hub:GetCenter()
+	local hs, rs, rl, rb = hub:GetEffectiveScale(), root:GetEffectiveScale(), root:GetLeft(), root:GetBottom()
+	if not (Plain(x) and Plain(y) and Plain(hs) and Plain(rs) and Plain(rl) and Plain(rb) and rs > 0) then
+		return
+	end
+	local scale = min(2, max(0.5, hs / rs))
+	local w, h = crest:GetWidth() * scale, crest:GetHeight() * scale
+	local place = K.Layout.Movement(CREST_KEY, x * hs / rs - rl - w / 2, y * hs / rs - rb - h / 2, w, h)
+	place.scale = scale
+	K.Layout.Update(CREST_KEY, place)
 end
 
 local function Yield()
@@ -1113,7 +1169,8 @@ function Slab.Refresh()
 	local cfg = K.Store.Module("ActionBars")
 	state.extra = cfg.extraBarsApplied ~= "off"
 	local left, right, gapWidth, l1, r2
-	if cfg.slab ~= false then
+	local joined = Layouts().SlabJoined(cfg)
+	if joined then
 		left, right, gapWidth, l1, r2 = Slab.Pair(cfg)
 	end
 	local hold = left and state.split and InCombatLockdown()
@@ -1123,7 +1180,7 @@ function Slab.Refresh()
 	if not left then
 		if ns.gamepad or not (cfg.bar1.enabled == true or cfg.bar2.enabled == true) then
 			Hide()
-			if cfg.slab == false then Slab.PlaceSides(true, cfg) end
+			if not joined then Slab.PlaceSides(true, cfg) end
 		else
 			Split(cfg)
 		end
@@ -1189,6 +1246,7 @@ function Slab.Refresh()
 	end
 	if not (hold or pinned) then
 		hub:SetScale(max(0.01, min(1, (gapWidth / unit - 2 * MARGIN) / RING)))
+		Widgets.Size(hub, RING, RING)
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
 		hub:SetPoint("CENTER", gap, "TOP", 0, Widgets.Snap(hub, lift))
