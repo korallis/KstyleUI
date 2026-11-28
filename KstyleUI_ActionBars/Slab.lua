@@ -862,7 +862,7 @@ end
 
 function Slab.Covered()
 	local hub = Slab.hub
-	if not (state.built and state.split and hub:IsShown()) then
+	if not (state.built and state.split and hub:IsVisible()) then
 		return nil
 	end
 	local l, r, t, b = Edges(hub)
@@ -872,7 +872,7 @@ function Slab.Covered()
 	for _, key in ipairs({ "bar1", "bar2" }) do
 		local bar = ns.bars and ns.bars[key]
 		for _, button in ipairs(bar and bar.buttons or {}) do
-			if button:IsShown() then
+			if button:IsVisible() then
 				local bl, br, bt, bb = Edges(button)
 				if not bl then
 					return nil
@@ -901,6 +901,8 @@ function Slab.KeepCrest()
 	local place = K.Layout.Movement(CREST_KEY, x * hs / rs - rl - w / 2, y * hs / rs - rb - h / 2, w, h)
 	place.scale = scale
 	K.Layout.Update(CREST_KEY, place)
+	local shrink = hs / rs / scale
+	if shrink < 1 then return shrink end
 end
 
 local function Yield()
@@ -1015,7 +1017,7 @@ function Slab.CrestCanHide()
 end
 
 local function SplitScale(hub)
-	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING / 2 + MARGIN) - 2 * MARGIN) / RING))
+	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING / 2 + MARGIN) - 2 * MARGIN) / RING) * (K.Store.Module("ActionBars").slabPrevious.crest or 1))
 end
 
 function Slab.CrestMoved()

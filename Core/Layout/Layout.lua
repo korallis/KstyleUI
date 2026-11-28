@@ -1521,6 +1521,14 @@ function Layout.Get(key)
 	end
 end
 
+function Layout.Saved(key)
+	return Copy(Entry(key))
+end
+
+function Layout.Save(key, entry)
+	WriteEntries({ [key] = entry or {} })
+end
+
 function Layout.Element(key)
 	return elements[key]
 end

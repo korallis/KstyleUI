@@ -333,13 +333,13 @@ local function Swap(settings, medallions)
 	return moved
 end
 
-local function ClearPlaces(positions)
+local function ClearPlaces()
 	for _, key in ipairs(PAIR) do
 		local styled = "medallions:actionbars." .. key
-		local entry = positions[styled]
-		if entry then
+		local entry = K.Layout.Saved(styled)
+		if entry and entry.anchor then
 			for _, field in ipairs(PLACE_FIELDS) do entry[field] = nil end
-			positions[styled] = next(entry) and entry or nil
+			K.Layout.Save(styled, entry)
 		end
 	end
 end
@@ -359,21 +359,21 @@ function ns.ApplyJoin(legacy)
 		if moved then K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", applied) end
 		return false
 	end
-	local positions, previous, places = K.Store.Layout(), settings.slabPrevious, {}
+	local previous, places = settings.slabPrevious, {}
 	local grid = layouts.Grid("actionbars.bar1")
 	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
-	if not joined and not legacy then ns.Slab.KeepCrest() end
+	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
 	for _, key in ipairs(PAIR) do
 		local cfg, styled = settings[key], "medallions:actionbars." .. key
 		local kept = previous[key]
 		if joined and kept then
 			Put(cfg, kept.settings)
-			local entry = positions[styled] or {}
+			local entry = K.Layout.Saved(styled) or {}
 			for _, field in ipairs(PLACE_FIELDS) do entry[field] = kept.place[field] end
-			positions[styled] = next(entry) and entry or nil
+			K.Layout.Save(styled, entry)
 		elseif not joined then
-			previous[key] = { settings = Fields(cfg), place = KeepPlace(positions[styled]) }
+			previous[key] = { settings = Fields(cfg), place = KeepPlace(K.Layout.Saved(styled)) }
 			cfg.size, cfg.spacing = cell * share, gap * share
 			if not legacy then
 				cfg.rows, cfg.perRow, cfg.orientation, cfg.growth, cfg.split = 1, cfg.buttons, "HORIZONTAL", "RIGHTDOWN", "off"
@@ -394,11 +394,20 @@ function ns.ApplyJoin(legacy)
 end
 
 function ns.SettleJoin(seat)
-	if not ns.running or InCombatLockdown() or K.HudStyle.Current() ~= "medallions" then return end
+	if not ns.running then return end
+	if InCombatLockdown() then
+		if not seat then
+			ns.settlePending = true
+			ns.QueueApply()
+		end
+		return
+	end
+	if not seat then ns.settlePending = nil end
+	if K.HudStyle.Current() ~= "medallions" then return end
 	local settings = K.Store.Module("ActionBars")
 	if seat then
 		if ns.Slab.Lined() == false then
-			ClearPlaces(K.Store.Layout())
+			ClearPlaces()
 			K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", true)
 		end
 		return

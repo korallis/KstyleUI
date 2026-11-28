@@ -110,6 +110,7 @@ local function ApplyAll(geometryOnly)
 	if not geometryOnly then ns.ApplyBindings() end
 	ns.Vehicle.Update()
 	ns.Slab.SyncCrest()
+	if ns.settlePending and ns.SettleJoin() then ApplyAll() end
 end
 
 function ns.QueueApply()

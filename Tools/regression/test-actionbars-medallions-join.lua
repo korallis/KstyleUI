@@ -126,6 +126,50 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	env.RunTimers()
 	Same(before, Buttons(ns), px, what .. " reset")
 
+	-- Bar 2 dragged in while joined squeezes the crest under the Crest mover's half-size limit; detached, it stays as small as it was.
+	place = K.Layout.Get("actionbars.bar2")
+	assert(K.Layout.Set("actionbars.bar2", "x", place.x - 90))
+	env.RunTimers()
+	assert(Slab.Pair() and Slab.hub:GetEffectiveScale() / K.Scale.Root():GetEffectiveScale() < 0.5, what .. " squeezed: the joined crest is under half size")
+	local squeezed = { Rect(Slab.hub) }
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	Same(squeezed, { Rect(Slab.hub) }, px, what .. " squeezed, detached crest")
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	K.Layout.Reset("actionbars.bar2")
+	env.RunTimers()
+	assert(Slab.Pair() and next(cfg.slabPrevious) == nil, what .. " squeezed, joined")
+	Same(before, Buttons(ns), px, what .. " squeezed, reset")
+
+	-- Under a specialization's named layout, Join puts the places back in that layout and leaves the profile's own places alone.
+	local own, named = {}, {}
+	for _, key in ipairs({ "bar1", "bar2" }) do
+		local styled, at = "medallions:actionbars." .. key, K.Layout.Get("actionbars." .. key)
+		own[key] = AB.CoreEnv.DeepCopy(K.Store.Layout()[styled])
+		named[styled] = { anchor = at.anchor, x = at.x + 60, y = at.y }
+	end
+	K.Layout.ApplyNamed(named)
+	env.RunTimers()
+	assert(Slab.Pair(), what .. " named layout: joined")
+	local moved = Buttons(ns)
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	Same(moved, Buttons(ns), px, what .. " named layout, detached")
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " named layout, joined: the slab returns")
+	Same(moved, Buttons(ns), px, what .. " named layout, joined")
+	for _, key in ipairs({ "bar1", "bar2" }) do
+		local styled = "medallions:actionbars." .. key
+		local back, now = K.Layout.Saved(styled), K.Store.Layout()[styled]
+		assert(back and back.x == named[styled].x and back.y == named[styled].y, what .. " named layout, joined: " .. key .. " is back at its named place")
+		assert((own[key] and own[key].x) == (now and now.x) and (own[key] and own[key].anchor) == (now and now.anchor), what .. " named layout: the profile's own place of " .. key .. " is untouched")
+	end
+	K.Layout.ApplyNamed(nil, named)
+	env.RunTimers()
+	Same(before, Buttons(ns), px, what .. " named layout cleared")
+
 	-- In combat the switch waits, the slab included; nothing moves until combat ends.
 	local profile = K.Store.ProfileName()
 	assert(K.Store.CopyProfile(profile, "Joined"))
@@ -185,11 +229,44 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	assert(RK.Store.Module("ActionBars").bar1.size == 50, what .. " slab off before, joined: the own size scales the slab again")
 	assert(#old._errors == 0 and OK.ErrorCount() == 0 and #reload._errors == 0 and RK.ErrorCount() == 0, AB.Errors(old) .. AB.Errors(reload))
 
-	-- Saved with the slab off at a grid that clears the crest, or with the crest off: nothing is rewritten.
-	for _, case in ipairs({ { size = 24, crest = true }, { size = 50, crest = false } }) do
+	-- The same profile opened in combat (a reload mid-fight) waits, then takes the socket size once combat ends.
+	local fight, FK = AB.New({ width = width, height = height, class = "WARLOCK", saved = AB.CoreEnv.DeepCopy(saved), setup = function(e) e._resolveRects = true e.SetCombat(true) end })
+	AB.Hiding(fight)
+	AB.Enable(fight, FK)
+	fight.RunTimers()
+	local fcfg = FK.Store.Module("ActionBars")
+	assert(fcfg.slabApplied == nil and fcfg.bar2.size == 50, what .. " slab off before, in combat: nothing is rewritten yet")
+	fight.SetCombat(false)
+	fight.RunTimers()
+	assert(fcfg.slabApplied == false and math.abs(fcfg.bar2.size - cell) < 1e-6 and fcfg.slabPrevious.bar2.settings.size == 50, what .. " slab off before, after combat: the socket size once")
+	assert(#fight._errors == 0 and FK.ErrorCount() == 0 and #fight._blocked == 0, AB.Errors(fight))
+
+	-- Chosen in combat from a joined profile, the old profile waits too.
+	local pick, PK = AB.New({ width = width, height = height, class = "WARLOCK", setup = function(e) e._resolveRects = true end })
+	AB.Hiding(pick)
+	AB.Enable(pick, PK)
+	pick.RunTimers()
+	local fresh = PK.Store.ProfileName()
+	assert(PK.Store.CopyProfile(fresh, "Old"))
+	pick.KstyleUIDB.profiles.Old.ActionBars = AB.CoreEnv.DeepCopy(bars)
+	pick.SetCombat(true)
+	assert(PK.Store.SetProfile("Old"))
+	pick.RunTimers()
+	local pcfg = PK.Store.Module("ActionBars")
+	assert(pcfg.slabApplied == nil and pcfg.bar2.size == 50, what .. " slab off before, chosen in combat: nothing is rewritten yet")
+	pick.SetCombat(false)
+	pick.RunTimers()
+	assert(pcfg.slabApplied == false and math.abs(pcfg.bar2.size - cell) < 1e-6, what .. " slab off before, chosen in combat: the socket size once combat ends")
+	assert(#pick._errors == 0 and PK.ErrorCount() == 0 and #pick._blocked == 0, AB.Errors(pick))
+
+	-- Saved with the slab off at a grid that clears the crest, with the crest off, or with bars 1 and 2 hidden: nothing is rewritten.
+	for _, case in ipairs({ { size = 24, crest = true }, { size = 50, crest = false }, { size = 50, crest = true, hidden = true } }) do
 		local clear = AB.CoreEnv.DeepCopy(saved)
 		local cb = clear.profiles[profile].ActionBars
 		cb.crest = case.crest
+		if case.hidden then
+			clear.layouts[profile] = { ["actionbars.bar1"] = { shown = "never" }, ["actionbars.bar2"] = { shown = "never" } }
+		end
 		for _, key in ipairs({ "bar1", "bar2" }) do cb[key].size = case.size end
 		local cenv, CK, cns = AB.New({ width = width, height = height, class = "WARLOCK", saved = clear, setup = function(e) e._resolveRects = true end })
 		AB.Hiding(cenv)
