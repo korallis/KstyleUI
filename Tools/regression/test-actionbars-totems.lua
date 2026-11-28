@@ -271,7 +271,9 @@ end
 -- KSTY-171 part 1: split bars keep the crest, so Spirit Poles stay with it on the Crest element. Moving, scaling and
 -- hiding that element carry the poles, which are placed over the hub by coordinates so no protected frame anchors to
 -- it; the crest holds still in combat, so a split there waits for the end of combat to move it and the poles.
--- Only the crest's removal, or a place that cannot be read, gives Blizzard's bar back.
+-- Only the crest's removal, or a place that cannot be read, gives Blizzard's bar back. Bar 2 back in combat, whether the
+-- combat split faded the joined plate or the bars were split before combat, shows the joined plate at once while the
+-- crest and its poles hold still, as the approved rejoin requires.
 do
 	local env, K, ns = New("SHAMAN", { rects = true, toggle = true })
 	local state, Layout, hub = ns.Totems.state, K.Layout, ns.Slab.hub
@@ -300,18 +302,36 @@ do
 		Free(what)
 		Over(what)
 	end
-	local crest, root = ns.Slab.crest, K.Scale.Root()
+	local crest, root, Slab = ns.Slab.crest, K.Scale.Root(), ns.Slab
+	local function Joined(what)
+		assert(Slab.frame:IsShown() and Slab.frame:GetAlpha() > 0, what .. ": the joined plate shows")
+		assert(not (Slab.sides.bar1 and Slab.sides.bar1:IsShown()) and not (Slab.sides.bar2 and Slab.sides.bar2:IsShown()), what .. ": no plate of their own on joined bars")
+	end
 	Seated("joined", root)
 	env.SetCombat(true)
 	assert(AB.PressKey(env, "F10"))
 	env.RunTimers()
 	Seated("bar 2 toggled away in combat holds the crest in the gap", root)
+	assert(Slab.frame:GetAlpha() == 0 and Slab.sides.bar1:IsShown(), "split in combat: the joined plate fades and bar 1 wears its own")
+	assert(AB.PressKey(env, "F10"))
+	env.RunTimers()
+	Joined("bar 2 back before combat ends")
+	Seated("bar 2 back before combat ends", root)
+	assert(AB.PressKey(env, "F10"))
+	env.RunTimers()
 	assert(#env._blocked == 0, "split in combat: nothing protected moved: " .. table.concat(env._blocked, ", "))
 	env.SetCombat(false)
 	env.RunTimers()
 	Seated("after combat the split takes the crest", crest)
+	env.SetCombat(true)
 	assert(AB.PressKey(env, "F10"))
 	env.RunTimers()
+	Joined("bar 2 back in combat after a split before it")
+	Seated("bar 2 back in combat holds the crest on its element", crest)
+	assert(#env._blocked == 0, "rejoin in combat: nothing protected moved: " .. table.concat(env._blocked, ", "))
+	env.SetCombat(false)
+	env.RunTimers()
+	Joined("bar 2 back rejoins the bars")
 	Seated("bar 2 back rejoins the bars", root)
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()

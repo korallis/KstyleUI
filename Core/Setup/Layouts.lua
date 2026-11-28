@@ -502,7 +502,7 @@ end
 
 function Layouts.ActionBarSignature(style)
 	local saved = ns.Store and ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
-	local out = { tostring(saved.slab ~= false), tostring(saved.useTray ~= false), tostring(saved.trayColumn ~= false), saved.extraBarsApplied or "off" }
+	local out = { tostring(saved.slab ~= false), tostring(saved.crest ~= false), tostring(saved.useTray ~= false), tostring(saved.trayColumn ~= false), saved.extraBarsApplied or "off" }
 	local strip = ns.Store and ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip or {}
 	out[#out + 1] = strip.placement or "rail"
 	local height = Layouts.DataBarHeight(style)
@@ -1309,7 +1309,7 @@ end
 
 function Layouts.LiftSetting(module, key)
 	local field = module == "ActionBars" and key:match("^bar[12]%.(.+)$")
-	return module == "ActionBars" and (key == "slab" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "enabled") or false
+	return module == "ActionBars" and (key == "slab" or key == "crest" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "enabled") or false
 end
 
 function Layouts.Place(name, style, class, key, band)
@@ -1681,6 +1681,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	end
 	state.groupHeight = groupHeight + state.hubLift
 	state.slab = bars.slab ~= false
+	state.crest = bars.crest ~= false
 	state.crestY = Layouts.CrestPlace(class, name).y + Layouts.MEDALLIONS_HUB_GAP / 2
 	return state
 end
@@ -1789,8 +1790,8 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 			end
 		end
 	end
-	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) then
-		local split = not state.slab or enabled["actionbars.bar1"] == false or enabled["actionbars.bar2"] == false
+	local split = not state.slab or enabled["actionbars.bar1"] == false or enabled["actionbars.bar2"] == false
+	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) and (state.crest or not split) then
 		local centre = split and state.crestY or layout["actionbars.bar1"].y + state.groupHeight
 		local ring = max(1, floor(Layouts.MEDALLIONS_RING * pixelScale + 0.5))
 		local left = floor(physicalWidth / 2 - ring / 2 + 0.5)

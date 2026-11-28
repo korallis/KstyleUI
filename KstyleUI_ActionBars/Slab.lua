@@ -1153,7 +1153,7 @@ function Slab.Refresh()
 		end
 	end
 	local pinned, gap = Pinned(), slab.gap
-	if not pinned then
+	if not pinned or faded[slab] or not slab:IsShown() then
 		slab:ClearAllPoints()
 		slab:SetPoint("TOPLEFT", left.holder, "TOPLEFT", -pad, pad + Widgets.Snap(slab, rise))
 		slab:SetPoint("BOTTOMRIGHT", right.holder, "BOTTOMRIGHT", pad, -Widgets.Snap(slab, spec.stripGap + spec.strip + spec.bottom))

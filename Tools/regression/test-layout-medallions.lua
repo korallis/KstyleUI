@@ -157,8 +157,18 @@ do
 		at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
 		assert(not Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), what .. ": a class resource over the crest does not fit")
 	end
+	-- With Show the crest off no crest builds, so split bars leave its place to the rest of the HUD, as before the split
+	-- crest; joined, the fit keeps the gap it always counted.
+	K.Store.Module("ActionBars").crest = false
+	local at = Layouts.Positions("DPS", "medallions", "16:9")
+	at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
+	assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "split with the crest off: a class resource where the crest would stand fits")
+	K.Store.Module("ActionBars").slab = true
+	assert(not Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "joined with the crest off: the fit still keeps the gap")
+	K.Store.Module("ActionBars").crest = nil
+	K.Store.Module("ActionBars").slab = false
 	-- Off the slab a bar still on the default grid keeps the slab's slot size, clear of the crest; one with its own
-	-- size, centre gap, fill order or growth keeps its grid (the captain's choice: make room without overwriting custom arrangements).
+	-- size, centre gap, fill order, growth or buttons per row keeps its grid (the captain's choice: make room without overwriting custom arrangements).
 	K.Store.Module("ActionBars").slab = false
 	local _, _, _, _, cell = Layouts.MedallionsGroup("16:9")
 	local _, _, size = Layouts.ActionBarGrid("16:9", "actionbars.bar2", {}, "medallions")
@@ -166,11 +176,14 @@ do
 	_, _, size = Layouts.ActionBarGrid("16:9", "actionbars.bar2", { size = 40 }, "medallions")
 	assert(size == 40, "slab off, a bar 2 sized 40 keeps 40, got " .. tostring(size))
 	local grid = Layouts.Grid("actionbars.bar2")
-	for _, own in ipairs({ { split = "on" }, { orientation = "VERTICAL" }, { growth = "LEFTUP" } }) do
+	for _, own in ipairs({ { split = "on" }, { orientation = "VERTICAL" }, { growth = "LEFTUP" }, { perRow = 8 } }) do
 		local field, value = next(own)
 		local _, _, got, gap = Layouts.ActionBarGrid("16:9", "actionbars.bar2", own, "medallions")
 		assert(got == grid.size and gap == grid.spacing, "slab off, a bar 2 with " .. field .. " " .. value .. " keeps its own size and spacing, got " .. tostring(got) .. " and " .. tostring(gap))
 	end
+	local _, rows, _, _, _, _, _, _, perRow = Layouts.ActionBarGrid("16:9", "actionbars.bar2", { perRow = 8 }, "medallions")
+	local columns, lines = Layouts.BarShape(12, perRow, rows)
+	assert(columns == 8 and lines == 2, "slab off, a bar 2 of 12 buttons at 8 per row wraps onto 2 rows of 8, got " .. tostring(lines) .. " rows of " .. tostring(columns))
 	K.Store.Module("ActionBars").slab = true
 end
 -- One bar off splits the bars with the slab on: the fit counts the crest at its own place, not above a bar 1 moved

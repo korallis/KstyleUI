@@ -167,6 +167,22 @@ for _, class in ipairs(CLASSES) do
 	Clean(env, K, where)
 end
 
+-- Split bars keep their own plates (KSTY-171) without building the crest the switch keeps off: the slab switched off
+-- gives bars 1 and 2 a plate each and still makes no crest piece; switched on again, the joined plate returns.
+do
+	local env, K, ns, seen = Start("WARLOCK", { crest = false })
+	local Slab = ns.Slab
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	assert(not Slab.frame:IsShown() and Slab.sides.bar1:IsShown() and Slab.sides.bar2:IsShown(), "split with the crest off, bars 1 and 2 each wear their own plate")
+	assert(Slab.hub == nil and seen.made == 0, "split with the crest off builds no crest piece")
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(Slab.frame:IsShown() and not Slab.sides.bar1:IsShown() and not Slab.sides.bar2:IsShown(), "back in line with the crest off, the joined plate returns")
+	assert(Slab.hub == nil and seen.made == 0, "and still no crest piece is built")
+	Clean(env, K, "split with the crest off")
+end
+
 -- A mage who can conjure a mana gem and carries one: the crest hangs the gem with its low-mana glow.
 local function Mage(e)
 	e._known = { [759] = true }
@@ -423,7 +439,7 @@ do
 end
 
 -- A shaman's totems sit on the crest in secure frames placed over it. Switched off in combat, the crest and the
--- totems fade and stop listening at once; the protected hide and the totem frames wait for combat to end.
+-- totems fade and stop listening at once; the secure totem frames, and the crest held still under them, wait for combat to end to hide.
 do
 	local env, K, ns, seen = Start("SHAMAN", {}, { setup = Shaman })
 	local st, hub = ns.Totems.state, ns.Slab.hub
@@ -466,9 +482,9 @@ do
 	Clean(env, K, "the crest at rest")
 end
 
--- The secure totems on the crest pin it, the gap it hangs from and the slab plate holding that gap in combat.
--- A bar refresh or a level-up with the clear hub level off in combat leaves their place, scale and visibility until
--- combat ends. The slab switched off in combat fades the plate and keeps the crest, which split bars keep (KSTY-171);
+-- The secure totems on the crest are placed over it by coordinates, so the crest holds still under them in combat:
+-- a bar refresh or a level-up with the clear hub level off in combat leaves the crest's, its gap's and the shown
+-- plate's place, scale and visibility until combat ends. The slab switched off in combat fades the plate and keeps the crest, which split bars keep (KSTY-171);
 -- totems switched off let go of the crest, so it then hides at once.
 do
 	local env, K, ns = Start("SHAMAN", { hubNumber = false }, { setup = Shaman })
