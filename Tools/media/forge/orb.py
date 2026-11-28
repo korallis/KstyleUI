@@ -2066,8 +2066,9 @@ def paladin_build():
     rg_ = gl.v("LENGTH", rel)
     gth = gl.m("ARCTAN2", gl.sep(rel)[1], gl.sep(rel)[0])
     spokes = gl.m("POWER", gl.m("ADD", 0.5, gl.m("MULTIPLY", gl.m("COSINE", gl.m("ADD", gl.m("MULTIPLY", gth, 8.0), gl.m("MULTIPLY", gt, 0.6))), 0.5)), 16.0)
-    glow = gl.m("ADD", gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", gl.m("MULTIPLY", rg_, rg_), -60.0 / (S * S))), 1.2),
-                gl.m("MULTIPLY", spokes, gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", rg_, -7.0 / S)), 0.8)))
+    # held tight round the stone and faint over the steel, so the additive glory never washes out the head it sits on
+    glow = gl.m("ADD", gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", gl.m("MULTIPLY", rg_, rg_), -200.0 / (S * S))), 0.55),
+                gl.m("MULTIPLY", spokes, gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", rg_, -10.0 / S)), 0.35)))
     gl.additive(gl.scalec(gl.rgb(tint(LIGHT, 0.35)), gl.m("MULTIPLY", glow, ga)))
     PAL["glory"] = gl
     glory = plane("Glory", 2.6 * RE, gmat, 0.45)

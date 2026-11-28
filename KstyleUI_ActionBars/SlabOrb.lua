@@ -76,7 +76,7 @@ local CLASSES = {
 	},
 	PALADIN = {
 		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = HUNTER_BURST,
-		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
+		levels = { spent = 2, procs = 3, overlay = 14, ready = 15, timer = 15, flare = 16 },
 		trees = {
 			{ school = "Holy", great = { 20216 } },
 			{ school = "Prot", great = { 1311015 } },
