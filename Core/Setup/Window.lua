@@ -260,15 +260,20 @@ local function Changed()
 end
 
 local anchors = {}
+local function Shown(region)
+	local shown = region:IsShown()
+	return not Widgets.IsSecret(shown) and shown == true
+end
+
 local function Reanchor(frame)
 	for _, region in ipairs({ frame:GetRegions() }) do
-		local count = region:IsShown() and region:GetObjectType() == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+		local count = Shown(region) and region:GetObjectType() == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
 		local plain = count > 0
 		for i = 1, count do
 			local at = (i - 1) * 5
 			anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
-			plain = plain and anchors[at + 1] ~= nil
 			for j = at + 1, at + 5 do plain = plain and not Widgets.IsSecret(anchors[j]) end
+			plain = plain and anchors[at + 1] ~= nil
 		end
 		if plain then
 			region:ClearAllPoints()
@@ -279,7 +284,7 @@ local function Reanchor(frame)
 		end
 	end
 	for _, child in ipairs({ frame:GetChildren() }) do
-		if child:IsShown() and not child:IsProtected() then Reanchor(child) end
+		if Shown(child) and not child:IsProtected() then Reanchor(child) end
 	end
 end
 
