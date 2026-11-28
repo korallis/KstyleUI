@@ -1146,7 +1146,7 @@ function Slab.Refresh()
 				local _, _, _, spacing = Layouts().ActionBarGrid(K.Scale.Aspect(), base.def.element, nil, STYLE)
 				local unit = K.Scale.Root():GetEffectiveScale()
 				local slack = 2 * K.Scale.Pixel(1) * unit
-				if l and abs(l - bl) <= slack and abs(r - br) <= slack and abs(b - bt - spacing * unit) <= slack then
+				if l and abs(l - bl) <= slack and abs(r - br) <= slack and abs(b - bt - spacing * base.holder:GetEffectiveScale()) <= slack then
 					Slab.joined[key], rise = true, max(rise, (t - bt) / unit)
 				end
 			end

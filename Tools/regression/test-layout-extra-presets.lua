@@ -45,11 +45,16 @@ for _, screen in ipairs(screens) do
 					cfg.extraBarsApplied, cfg.bar1, cfg.bar2 = "off", bar1, bar2
 					local still = L.Place(name, "medallions", K.Scale.Aspect(), "combattext.player")
 					local plainPlayer, plainCast = L.Place(name, "medallions", K.Scale.Aspect(), "unitframes.player"), L.Place(name, "medallions", K.Scale.Aspect(), "unitframes.castbar.player")
+					local plainRows = { essential = L.Place(name, "medallions", K.Scale.Aspect(), "cooldowns.essential"), utility = L.Place(name, "medallions", K.Scale.Aspect(), "cooldowns.utility") }
 					local plainTop = L.Place(name, "medallions", K.Scale.Aspect(), "actionbars.bar1").y + select(2, L.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar1", "medallions"))
 					cfg.extraBarsApplied, cfg.bar1, cfg.bar2 = kind, main, L.ExtraBarsMain(kind, K.Scale.Aspect())
 					local added = top - plainTop
 					assert(math.abs(castbar.y - plainCast.y - added) < 0.01, label .. ": the cast bar lifts by the block's added height " .. added .. ", got " .. (castbar.y - plainCast.y))
 					assert(math.abs(player.y - plainPlayer.y - added - 2) < 0.01, label .. ": the unit frames lift by the block's added height and the usual 2 px clearance, got " .. (player.y - plainPlayer.y))
+					for row, plainRow in pairs(plainRows) do
+						local lifted = L.Place(name, "medallions", K.Scale.Aspect(), "cooldowns." .. row)
+						assert(math.abs(lifted.y - plainRow.y - added) < 0.01, label .. ": the " .. row .. " cooldown row lifts by the block's added height " .. added .. ", got " .. (lifted.y - plainRow.y))
+					end
 					assert(text.y == still.y, label .. ": combat text stays where it was")
 				end
 				local at = L.Positions(name, "medallions", K.Scale.Aspect())

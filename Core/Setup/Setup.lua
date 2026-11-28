@@ -290,8 +290,9 @@ local function Restyle(stamped)
 end
 
 ns.Callbacks.Register("HudStyleChanged", "Setup", function() Restyle() end)
-ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key)
-	if Layouts.LiftSetting(module, key) or module == "ActionBars" and key == "extraBarsApplied" then Restyle() end
+ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key, value, was)
+	if Layouts.LiftSetting(module, key) then Restyle() end
+	if module == "ActionBars" and key == "extraBarsApplied" and (value == "fives" or was == "fives") then Restyle(true) end
 end)
 
 local function Screen()

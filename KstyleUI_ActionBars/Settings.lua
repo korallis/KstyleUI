@@ -224,21 +224,6 @@ end
 
 local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
 
-local function MainRect(element, scale)
-	local layouts, aspect = K.Setup.Layouts, K.Scale.Aspect()
-	local place = layouts.Place(K.Layout.Setting("preset"), "medallions", aspect, element, K.Scale.Band())
-	local el = K.Layout.Element(element)
-	local saved = el and K.Store.Layout()[el.style and el.style .. ":" .. element or element]
-	if not place then return end
-	local anchor, x, y = place.anchor, place.x, place.y
-	if type(saved) == "table" then anchor, x, y = saved.anchor or anchor, saved.x or x, saved.y or y end
-	local w, h = layouts.ActionBarFootprint(aspect, element, "medallions")
-	local rootWidth, rootHeight = K.Layout.RootSize()
-	w, h = w * scale, h * scale
-	local left, bottom = K.Layout.Geometry.Rect(anchor, x, y, w, h, rootWidth, rootHeight)
-	return left, bottom, w, h
-end
-
 function ns.ApplyExtraBars()
 	local settings = K.Store.Module("ActionBars")
 	local wanted = settings.extraBarsLayout
@@ -252,7 +237,7 @@ function ns.ApplyExtraBars()
 	local main, preset = layouts.ExtraBarsMain(wanted, aspect)
 	local positions = K.Store.Layout()
 	local previous = settings.extraBarsPrevious
-	local fresh, reshaped = settings.extraBarsApplied == "off", main ~= nil
+	local fresh = settings.extraBarsApplied == "off"
 	for _, key in ipairs(EXTRA_BARS) do
 		local element = "actionbars." .. key
 		local upper = key == "bar4" or key == "bar5"
@@ -271,13 +256,13 @@ function ns.ApplyExtraBars()
 			if upper then
 				positions[element] = Copy(previous[key].position)
 				positions["medallions:" .. element] = Copy(previous[key].styled)
-			else
-				reshaped = true
 			end
 			previous[key] = nil
 		end
 	end
+	local was = settings.extraBarsApplied
 	settings.extraBarsApplied = wanted
+	K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", wanted, was)
 	if preset then
 		local rootWidth = K.Layout.RootSize()
 		local _, _, _, gap = layouts.ActionBarGrid(aspect, "actionbars.bar1", nil, "medallions")
@@ -286,17 +271,15 @@ function ns.ApplyExtraBars()
 			local parent = i == 1 and "actionbars.bar1" or "actionbars.bar2"
 			local scale = stacked and K.Layout.Get(parent).scale or 1
 			local x, y, w, h = K.Layout.Rect(parent)
-			if reshaped and x then x, y, w, h = MainRect(parent, scale) end
 			if x then
 				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
 				local center = x + w / 2 - rootWidth / 2
 				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
-				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = stacked and y + h + gap or y + h - bh, scale = scale }
+				K.Layout.Update("actionbars." .. key, { anchor = "BOTTOM", x = center, y = stacked and y + h + gap * scale or y + h - bh, scale = scale })
 			end
 		end
 	end
 	if not preset then settings.extraBarsPrevious = {} end
-	K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", wanted)
 	return wanted
 end
 

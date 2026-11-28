@@ -1,7 +1,7 @@
--- test-actionbars-extra-presets.lua: one-shot extra-bar layouts, restoration, editing and combat on the four owner screens; Three rows of five also sets bars 1 and 2 (the approved three-rows-of-five plan).
+-- test-actionbars-extra-presets.lua: one-shot extra-bar layouts, restoration, editing and combat on five owner screens; Three rows of five also sets bars 1 and 2 (the approved three-rows-of-five plan).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local C = AB.CoreEnv
-local screens = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
+local screens = { { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
 local function Near(a, b, why) assert(math.abs(a - b) < 2, why .. ": " .. a .. " ~= " .. b) end
 for _, screen in ipairs(screens) do
 	local env, K, ns = AB.New({ width = screen[1], height = screen[2] })
@@ -145,6 +145,46 @@ for _, screen in ipairs(screens) do
 	local hub, lower, upper = ns.Slab.hub, ns.bars.bar1.holder, ns.bars.bar4.holder
 	Near(select(2, hub:GetCenter()) * hub:GetEffectiveScale(), (lower:GetBottom() * lower:GetEffectiveScale() + upper:GetTop() * upper:GetEffectiveScale()) / 2, "crest centres across saved scaled rows")
 	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	local offered = {}
+	for _, choice in ipairs(option.options()) do offered[choice.value] = true end
+	assert(offered.fives, "the selector offers Three rows of five")
+	local unfived = C.DeepCopy(positions)
+	K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+	local label = "Three rows of five over moved bars scaled to 0.8 at " .. screen[1] .. "x" .. screen[2]
+	local _, _, _, _, cell, socketGap = K.Setup.Layouts.MedallionsGroup(K.Scale.Aspect())
+	local orb = K.Scale.Aspect() == "16:9" and 64 or 50
+	for i, key in ipairs({ "bar4", "bar5" }) do
+		local c, bar, base = cfg[key], ns.bars[key], ns.bars[i == 1 and "bar1" or "bar2"]
+		assert(c.buttons == 10 and c.rows == 2 and c.perRow == 5 and c.growth == "RIGHTUP" and c.orientation == "HORIZONTAL", label .. ": " .. key .. " holds two rows of five growing up")
+		Near(c.size, cell * orb / 45.125, label .. ": " .. key .. " buttons match the orb-height socket")
+		assert(ns.Slab.joined[key], label .. ": " .. key .. " joins its main bar")
+		local k, kb = bar.holder:GetEffectiveScale(), base.holder:GetEffectiveScale()
+		Near(bar.holder:GetLeft() * k, base.holder:GetLeft() * kb, label .. ": " .. key .. " aligns with its main bar")
+		local rise, want = bar.holder:GetBottom() * k - base.holder:GetTop() * kb, socketGap * orb / 45.125 * kb
+		assert(math.abs(rise - want) < 0.25 * kb, label .. ": " .. key .. " sits one scaled socket gap above its main bar: " .. rise .. " ~= " .. want)
+	end
+	upper = ns.bars.bar4.holder
+	Near(select(2, hub:GetCenter()) * hub:GetEffectiveScale(), (lower:GetBottom() * lower:GetEffectiveScale() + upper:GetTop() * upper:GetEffectiveScale()) / 2, label .. ": the crest centres across the three rows")
+	if screen[1] == 3440 then
+		local reloaded, RK, RN = AB.New({ width = screen[1], height = screen[2], saved = C.DeepCopy(env.KstyleUIDB) })
+		AB.Enable(reloaded, RK)
+		assert(RN.Config("extraBarsApplied") == "fives", label .. ": the choice survives a reload")
+		reloaded.SetCombat(true)
+		RK.Options.Write("ActionBars", "extraBarsLayout", "off")
+		assert(RN.Config("extraBarsApplied") == "fives", label .. ": Off waits for combat after a reload")
+		reloaded.SetCombat(false)
+		for key, before in pairs({ bar1 = before1, bar2 = before2, bar4 = before4, bar5 = before5 }) do
+			assert(C.DeepEqual(RN.Config(key), before), label .. ": queued Off after a reload restores " .. key)
+		end
+		assert(C.DeepEqual(RK.Store.Layout(), unfived), label .. ": queued Off after a reload restores the raw saved positions")
+		assert(#reloaded._errors == 0 and #reloaded._blocked == 0, AB.Errors(reloaded))
+	end
+	env.SetCombat(true)
+	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	assert(cfg.extraBarsApplied == "fives", label .. ": Off waits for combat")
+	env.SetCombat(false)
+	Restored(label .. ": queued Off restores the bar")
+	assert(C.DeepEqual(positions, unfived), label .. ": queued Off restores the raw saved positions")
 	local resource = env.CreateFrame("Frame", nil, K.Scale.Root())
 	resource:SetSize(120, 14)
 	K.Layout.Register(resource, "unitframes.resource", K.Setup.Layouts.Default("unitframes.resource"))
@@ -159,4 +199,4 @@ for _, screen in ipairs(screens) do
 	assert(#env._blocked == 0 and #env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env) .. table.concat(env._blocked, ", "))
 	collectgarbage("collect")
 end
-print("ok extra bar presets: settings, editing, restoration and combat on four screens")
+print("ok extra bar presets: settings, editing, restoration and combat on five screens")
