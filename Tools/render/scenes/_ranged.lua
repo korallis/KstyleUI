@@ -19,8 +19,8 @@
 -- (no Aspect yet; Raptor Strike's cooldown ends at 6 s, so RENDER_TRACKERS=moment RENDER_TRACKERS_T=6.05 catches its flash), the hunter's bow_beast, bow_marks and
 -- bow_survival builds (the bow in each tree's wind: Bestial Wrath refilling, Rapid Fire refilling with Rapid Killing up from 4 s, and Expose Prey's
 -- window open from 3 s), the rogue's vial_assassination, vial_combat and vial_subtlety builds (the vial in each tree's poison: Cold Blood
--- refilling with Venom up from 3 s for 6 s, Adrenaline Rush refilling, and Premeditation full with its buff from 2 s and Death Mark on the
--- target from 3 s), or each class's breakout story (and the mage's
+-- refilling with Venom up from 3 s for 6 s, Adrenaline Rush refilling with Cold Blood's buff up from 3 s, and Premeditation full with its buff from 2 s and Death Mark on the
+-- target from 3 s; RENDER_TRACKERS_COOL=<spell>:<from>:<span> spends the tree's spell at its own time), or each class's breakout story (and the mage's
 -- breakout_fire), timed as the break-out design's clips: an aura's warn time puts it in its pandemic window, a usable
 -- spell's window and the pet's health steps and leaving time play out on the clock. RENDER_TRACKERS_OFF=1 turns the class's
 -- tracker switches off first, for a pixel diff against a build without them; RENDER_TRACKERS_OFF=key[,key] turns off only
@@ -249,7 +249,8 @@ local STORIES = {
 		builds = { rail = {},
 			vial_assassination = { known = { 14177, 1856, 5277, 2983, 2094, 20554, 1329328 }, cooling = { [14177] = { -60, 180 } }, casts = {},
 				auras = { { unit = "player", id = 1310703, icon = 132290, at = 3, duration = 6 } } },
-			vial_combat = { known = { 13750, 13877, 1856, 5277, 2983, 2094, 20554 }, cooling = { [13750] = { -100, 300 } }, casts = {}, auras = {} },
+			vial_combat = { known = { 13750, 13877, 1856, 5277, 2983, 2094, 20554 }, cooling = { [13750] = { -100, 300 } }, casts = {},
+				auras = { { unit = "player", id = 14177, icon = 135988, at = 3, duration = 20 } } },
 			vial_subtlety = { known = { 14183, 14185, 14177, 1856, 5277, 2983, 2094, 20554, 1316709 }, cooling = {}, casts = {},
 				auras = { { unit = "player", id = 14183, icon = 136183, at = 2, duration = 20 },
 					{ unit = "target", id = 1316709, icon = 136181, at = 3, duration = 15, harmful = true } } } },
