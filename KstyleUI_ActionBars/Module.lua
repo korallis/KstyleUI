@@ -98,6 +98,7 @@ local function ApplyAll(geometryOnly)
 		ns.QueueApply()
 		return
 	end
+	if ns.ApplyJoin(ns.slabToggled) ~= nil then ns.slabToggled = nil end
 	local extra = ns.ApplyExtraBars()
 	HoldSlab(function() ApplyBars(geometryOnly) end)
 	if extra == "beside" then ns.ClearExtraChat() end
@@ -403,7 +404,7 @@ local function OnSetting(_, module, key)
 	if key == "extraBarsLayout" then
 		ns.QueueApply()
 		return
-	elseif key == "extraBarsApplied" then
+	elseif key == "extraBarsApplied" or key == "slabApplied" then
 		return
 	end
 	if key == "bindingHints" or key == "padGlyphs" then ns.UpdateHotkeys() end
@@ -426,7 +427,11 @@ local function OnSetting(_, module, key)
 	elseif key == "crest" then
 		ns.Slab.SyncCrest()
 		return
-	elseif key == "trayColumn" or key == "useTray" or key == "slab" or key == "safeDragging" then
+	elseif key == "slab" then
+		ns.slabToggled = true
+		ApplyAll()
+		return
+	elseif key == "trayColumn" or key == "useTray" or key == "safeDragging" then
 		ApplyAll()
 		return
 	elseif barKey and ns.BAR[barKey] then

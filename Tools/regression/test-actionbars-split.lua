@@ -1,4 +1,4 @@
--- test-actionbars-split.lua: bar 2 as two groups of six: the Split in two setting off the Medallions slab, the gap between the halves, the holder that grows by it, the slab that keeps both bars whole, and the Frames tray.
+-- test-actionbars-split.lua: bar 2 as two groups of six: the Split in two setting off the Medallions slab, the gap between the halves, the holder that grows by it, the slab that keeps both bars whole, a detach that keeps them whole until Always is chosen again, and the Frames tray.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function near(a, b, eps)
@@ -25,6 +25,8 @@ do
 	K.Options.Write("ActionBars", "bar2.split", "on")
 	assert(near(Split(bar2), 0), "the slab keeps bar 2 whole even when Always is chosen")
 	K.Options.Write("ActionBars", "slab", false)
+	assert(near(Split(bar2), 0), "detaching keeps bar 2 whole, as the slab drew it")
+	K.Options.Write("ActionBars", "bar2.split", "on")
 	local gap = K.Widgets.Snap(bar2.header, K.Setup.Layouts.SPLIT_GAP)
 	assert(near(Split(bar2), gap), "off the slab, Always parts bar 2 into two groups of six, got " .. Split(bar2))
 	assert(near(Split(bar1), 0), "bar 1 stays one row")

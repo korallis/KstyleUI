@@ -1347,7 +1347,7 @@ end
 
 function Layouts.LiftSetting(module, key)
 	local field = module == "ActionBars" and key:match("^bar[12]%.(.+)$")
-	return module == "ActionBars" and (key == "slab" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "enabled") or false
+	return module == "ActionBars" and (key == "slabApplied" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "enabled") or false
 end
 
 function Layouts.Place(name, style, class, key, band)

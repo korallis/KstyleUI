@@ -218,6 +218,10 @@ do
 	local env, K, ns = AB.New()
 	AB.Enable(env, K)
 	K.Options.Write("ActionBars", "slab", false)
+	-- Detaching seeds the slab's socket size; this block reshapes from the bar's own grid.
+	local own = K.Setup.Layouts.Grid("actionbars.bar1")
+	K.Options.Write("ActionBars", "bar1.size", own.size)
+	K.Options.Write("ActionBars", "bar1.spacing", own.spacing)
 	local bar1 = ns.bars.bar1
 	env.SetCombat(true)
 	K.Options.Write("ActionBars", "bar1.buttons", 6)

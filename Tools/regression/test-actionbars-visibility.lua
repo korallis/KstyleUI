@@ -109,7 +109,10 @@ AB.PressKey(env, "F9")
 env._combat = false
 Check()
 K.Options.Write("ActionBars", "slab", false)
-assert(bar.buttons[1]:GetLeft() > bar.buttons[12]:GetLeft(), "freeing the slab restores the saved reversal")
+-- Detaching keeps the order the slab drew (KSTY-171 part 2: nothing moves); Reverse then applies again.
+assert(bar.buttons[1]:GetLeft() < bar.buttons[12]:GetLeft(), "detaching keeps the slab's order")
+Write("reverse", true)
+assert(bar.buttons[1]:GetLeft() > bar.buttons[12]:GetLeft(), "Reverse applies again once detached")
 
 local pet = ns.bars.pet
 AB.PressKey(env, "F10")
