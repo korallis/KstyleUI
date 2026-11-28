@@ -1319,7 +1319,8 @@ for _, case in ipairs({
 	{ known = RET, tree = 3, race = "Human", spell = 20049, school = "Ret", window = true, seats = { "shield", "hands" } },
 	{ known = { 20154, 20271, 10310, 1020 }, tree = 3, race = "Dwarf", spell = 10310, school = "Ret", gone = "hands", seats = { "shield" } },
 	{ known = { 20154, 20271, 10310, 1020 }, tree = 1, race = "Human", spell = 10310, school = "Holy", gone = "hands", seats = { "shield" } },
-	{ known = { 20154 }, tree = 2, race = "Human", spell = 20154, school = "Prot", seats = {} },
+	{ known = { 20154 }, tree = 2, race = "Human", spell = 20154, school = "Prot", seats = {}, rest = true },
+	{ known = { 21084 }, tree = 1, race = "Human", spell = 21084, school = "Holy", seats = {}, rest = true },
 }) do
 	local env, K, ns = Paladin(case.known, case.tree, case.race)
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a paladin's crest shows the hammer")
@@ -1336,6 +1337,7 @@ for _, case in ipairs({
 	for _, key in ipairs(case.seats) do
 		assert(seats:find("," .. key .. ",", 1, true), case.school .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
+	assert(not case.rest or (orb.ready:IsShown() and not orb.spent:IsShown()), case.school .. ": a starter's Seal of Righteousness holds the sunburst full at rest")
 	assert(Updating(orb) == 0, "nothing in the hammer runs OnUpdate")
 	Clean(env, K)
 end
@@ -1432,13 +1434,24 @@ end
 
 -- Holy Shield's ward and the Holy oath's arcs stay drawn over the hammer.
 do
+	local function Drawn(frame, pick, best)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if region.GetTexture and region:GetTexture() then
+				best = best and pick(best, frame:GetFrameLevel()) or frame:GetFrameLevel()
+			end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			best = Drawn(child, pick, best)
+		end
+		return best
+	end
 	for _, case in ipairs({ { PROT, 2, "crestRing", "Holy Shield's ward" }, { { 20154, 20271, 20216, 20473, 1328548 }, 1, "crestHipRight", "the oath" } }) do
 		local env, K, ns = Paladin(case[1], case[2])
 		env.SetTarget(true)
 		env.RunTimers()
-		local over = Hammer(Seated(ns, "crestOrb")):GetParent():GetFrameLevel()
-		local piece = assert(Seated(ns, case[3]), case[4] .. " shows beside the hammer")
-		assert(piece:GetFrameLevel() > over, case[4] .. " is drawn over the hammer (" .. piece:GetFrameLevel() .. " over " .. over .. ")")
+		local over = Drawn(Seated(ns, "crestOrb"), math.max)
+		local piece = Drawn(assert(Seated(ns, case[3]), case[4] .. " shows beside the hammer"), math.min)
+		assert(piece > over, case[4] .. " is drawn over every hammer layer, its procs and flares included (" .. piece .. " over " .. over .. ")")
 		Clean(env, K)
 	end
 end

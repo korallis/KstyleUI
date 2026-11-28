@@ -82,7 +82,7 @@ local CLASSES = {
 			{ school = "Prot", great = { 1311015 } },
 			{ school = "Ret", window = { 20050 }, talent = { 20049, 20056, 20057, 20058, 20059 }, stacks = 5 },
 		},
-		fallback = { { 10310, 2800, 633 }, { 20154 } },
+		fallback = { { 10310, 2800, 633 }, { 20154, 21084 } },
 		procs = {
 			{ token = "hammerFavor", spells = { 20216 }, school = "Holy" },
 			{ token = "hammerInfusion", spells = { 426065 }, school = "Holy" },
@@ -325,9 +325,9 @@ function Orb.Build(parent, spec, level)
 	end
 	Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)
 	p.procs = {}
-	for i, each in ipairs(class.procs) do
+	for _, each in ipairs(class.procs) do
 		if (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
-			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * (i - 1), class)
+			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * #p.procs, class)
 		end
 	end
 	local over = Medals.Layer(p, level + at.overlay)
