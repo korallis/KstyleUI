@@ -49,8 +49,8 @@ The paladin's hammer (--klass paladin) packs into Media/Textures/Medallions/Hamm
 
 The warlock's soul shard (--klass warlock) packs into Media/Textures/Medallions/Shard/ the same way:
 
-- Light<Tree>, Core<Tree>, Meniscus<Tree>: the soul fire for Affliction, Demonology and Destruction, the shard's lit fault
-  lines and the fire's surface line, additive.
+- Light<Tree>, Core<Tree>, Meniscus<Tree>: the soul fire for Demonology and Destruction, the shard's lit fault lines and
+  the fire's surface line for all three trees, additive. Affliction's violet fill is the mage's LightArcane, shared by colour.
 - Frame: the shard and its briars on clear film over the fire, 256 px, drawn solid.
 - Amplify, Trance: Amplify Curse's six circling runes and Shadow Trance's three wisps, 128 px cells, additive.
 
@@ -129,7 +129,7 @@ HAMMER = {
     "Reckoning": ("reckoning", "prot", 128, 1.0),
 }
 SHARD = {
-    **{f"Light{s.capitalize()}": ("light", s, 256, 1.0) for s in SHARDS},
+    **{f"Light{s.capitalize()}": ("light", s, 256, 1.0) for s in SHARDS if s != "affliction"},
     **{f"Core{s.capitalize()}": ("core", s, 128, 1.0) for s in SHARDS},
     "Amplify": ("amplify", "affliction", 128, 1.0),
     "Trance": ("trance", "affliction", 128, 1.0),

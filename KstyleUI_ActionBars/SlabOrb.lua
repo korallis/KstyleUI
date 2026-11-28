@@ -342,8 +342,6 @@ function Orb.Build(parent, spec, level)
 	local lit = Medals.Lit(p, spec, level + 1)
 	local school = spec.school or Orb.School()
 	p.school, p.window = school, spec.window
-	p.spent = Medals.Layer(lit, level + at.spent)
-	p.spent:SetShown(spec.window == true)
 	if spec.window then
 		p.hosts = Medals.Lights(p, lit, level + 1, false)
 		p.hosts.flame.layers, p.hosts.calm.layers = Medals.Layer(p.hosts.flame, level + 2), Medals.Layer(p.hosts.calm, level + 2)
@@ -355,6 +353,8 @@ function Orb.Build(parent, spec, level)
 		end
 	else
 		p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
+		p.spent = Medals.Layer(lit, level + at.spent)
+		p.spent:SetShown(spec.window == true)
 		if spec.window then
 			if spec.stacks then
 				lit:SetApplicationBar(p.bar, { minApplications = 0, maxApplications = spec.stacks })
@@ -370,8 +370,10 @@ function Orb.Build(parent, spec, level)
 		end
 		p.meniscus = Meniscus(p, p.spent, art .. "Meniscus" .. school, p.bar)
 	end
-	p.ready = Medals.Layer(lit, level + at.ready)
 	local tree = Tree()
+	if not spec.window or tree.color then
+		p.ready = Medals.Layer(lit, level + at.ready)
+	end
 	if tree.color then
 		p.glow = p.add(Medals.Texture(p.ready, "BACKGROUND", 0, "glow", "white", p.light * GLOW, "ADD"))
 		p.glow:SetAlpha(GLOW_ALPHA)

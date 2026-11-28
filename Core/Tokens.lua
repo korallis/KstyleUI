@@ -649,7 +649,7 @@ TEXTURES.hammerInfusion = { file = "Textures\\Medallions\\Hammer\\Infusion.png",
 TEXTURES.hammerShieldsworn = { file = "Textures\\Medallions\\Hammer\\Shieldsworn.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.hammerReckoning = { file = "Textures\\Medallions\\Hammer\\Reckoning.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.hammerFrame = { file = "Textures\\Medallions\\Hammer\\Frame.png" }
-TEXTURES.shardLightAffliction = { file = "Textures\\Medallions\\Shard\\LightAffliction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardLightAffliction = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.shardCoreAffliction = { file = "Textures\\Medallions\\Shard\\CoreAffliction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.shardMeniscusAffliction = { file = "Textures\\Medallions\\Shard\\MeniscusAffliction.png" }
 TEXTURES.shardLightDemonology = { file = "Textures\\Medallions\\Shard\\LightDemonology.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }

@@ -377,6 +377,32 @@ local function Piece(ns, key)
 	end
 end
 
+-- The warlock's soul shard and the hunter's bow plan (the orb plan's fifth and first pieces): a centrepiece that follows a window draws its fill and
+-- core on the aura feed's moving and still copies, so with Decimation, both of Apocalypse's halves or Expose Prey running, Calm and Off chosen under
+-- hidden values leave no moving cue on screen. Each case holds the tree and its talent, with the window's buffs up.
+for _, case in ipairs({ { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } } }) do
+	local class, tree, buffs = case[1], case[2], case[3]
+	local env, K, ns = New(class, nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return tree end } end)
+	local orb = Piece(ns, "crestOrb")
+	assert(orb and orb.window, class .. " tree " .. tree .. ": the centrepiece follows a window")
+	local auras = {}
+	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 70 + i, start = 0, duration = 20 } end
+	Slots.Set(env, "player", auras)
+	env.RunTimers()
+	for _, lit in ipairs(orb.steps or { orb.fill }) do
+		assert(lit:IsVisible(), class .. " tree " .. tree .. ": the window's fire burns before the level changes")
+	end
+	env.SetCombat(true)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	for _, level in ipairs({ "calm", "off" }) do
+		Motion(env, K, level)
+		local seen = Moving(env)
+		assert(#seen == 0, class .. " tree " .. tree .. " with its window up: at " .. level .. ", chosen under hidden values, a slot that can show still holds a moving cue from " .. tostring(seen[1]))
+	end
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
+end
+
 -- Calm keeps the refresh cue as a still mark on every slot that flickers at Full: the engine holds the same part at the flicker's low alpha through the refresh window, on
 -- the ranged kit's mark, stacks, band and spire paths as on a figure. Off keeps neither.
 for _, case in ipairs({ { "HUNTER", "crestMark" }, { "HUNTER", "crestSting" }, { "WARLOCK", "crestCurse" }, { "WARLOCK", "crestDemon" }, { "SHAMAN", "crestFlameShock" } }) do

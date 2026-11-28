@@ -2633,8 +2633,9 @@ if args.layer:
             # three wisps a third of a turn apart: one turn per loop closes it
             warlock_trance(2 * math.pi * f / args.cells)
         elif L == "amplify":
-            # six runes a sixth of a turn apart: a sixth of a turn per loop, with one breath, closes it
-            warlock_runes(math.pi / 3 * f / args.cells, 1.0 + 0.08 * math.sin(2 * math.pi * f / args.cells))
+            # six runes a sixth of a turn apart whose three shapes repeat every half turn: half a turn per loop brings each
+            # rune onto the next one of its own shape, so the loop closes without a glyph changing at the wrap
+            warlock_runes(math.pi * f / args.cells, 1.0 + 0.08 * math.sin(2 * math.pi * f / args.cells))
         elif looped:
             # three missiles a third of a turn apart: one turn per loop closes it
             for i, trail in enumerate(BOLTS):

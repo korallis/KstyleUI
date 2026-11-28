@@ -1,4 +1,4 @@
--- test-actionbars-crest-shard.lua: the warlock's soul shard (KstyleUI_ActionBars/SlabOrb.lua's WARLOCK row). The orb plan's fifth piece gives the warlock its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Affliction's fire fills as Amplify Curse returns, and Amplify Curse waiting and Shadow Trance light inside it; Demonology's fills with Decimation's window; Destruction's two halves fill with Apocalypse's Flame and Shadow, each on its own time. Before a tree's spell is learned the shard holds Death Coil, else Shadow Bolt. The rail leaves the shard's spell out, the shard steps aside when switched off or under Frames, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-shard.lua: the warlock's soul shard (KstyleUI_ActionBars/SlabOrb.lua's WARLOCK row). The orb plan's fifth piece gives the warlock its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Affliction's fire fills as Amplify Curse returns, and Amplify Curse waiting and Shadow Trance light inside it; Demonology's fills with Decimation's window; Destruction's two halves fill with Apocalypse's Flame and Shadow, each on its own time. Before a tree's spell is learned the shard holds Death Coil, else Shadow Bolt. The global cooldown alone leaves the fire full and a return flares once. The rail and the cooldown row leave the shard's spell out and no crown rises for it, the shard steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -9,6 +9,11 @@ local AFFLICTION = { 18288, 18094 }
 local DEMONOLOGY = { 440870 }
 local DESTRUCTION = { 18096 }
 local FLAME, SHADOW, DECIMATION, AMPLIFY, TRANCE = 426311, 1293816, 440873, 18288, 17941
+
+-- Light(school) -> the fire's sheet: Affliction's violet is the mage's LightArcane, shared by colour, as the orb plan's table asks.
+local function Light(school)
+	return school == "Affliction" and "LightArcane" or "Light" .. school
+end
 
 local function Known(...)
 	local known = {}
@@ -70,6 +75,32 @@ local function Lit(orb)
 	return table.concat(on)
 end
 
+-- Rim(ns) -> the cooldown row's arranged families by their first spell, in whichever form shows.
+local function Rim(ns)
+	local on = {}
+	for _, p in pairs(ns.SlabTrackers.state.form.pieces) do
+		for _, b in ipairs(p.spec and p.spec.key == "crestCooldowns" and p.sigils or {}) do
+			if b.at then on[b.family.spells[1]] = true end
+		end
+	end
+	return on
+end
+
+-- Sheets(env) -> "," joined, sorted names of every soul shard sheet a region of the build was given, and the mage's violet fill
+-- when the shard takes it, so a test sees which art a build loads.
+local function Sheets(env)
+	local seen, list = {}, {}
+	for _, frame in ipairs(env._frames) do
+		for _, region in ipairs(frame._regions) do
+			local path = region.GetTexture and tostring(region:GetTexture())
+			local name = path and (path:match("Medallions[\\/]Shard[\\/](%w+)%.png$") or path:match("Medallions[\\/]Orbs[\\/](LightArcane)%.png$"))
+			if name and not seen[name] then seen[name], list[#list + 1] = true, name end
+		end
+	end
+	table.sort(list)
+	return "," .. table.concat(list, ",") .. ","
+end
+
 local function Buffs(env, list)
 	local auras = {}
 	for _, each in ipairs(list) do
@@ -98,10 +129,10 @@ for _, case in ipairs({
 	if case.steps then
 		assert(not orb.fill and #orb.steps == #case.steps, what .. ": the fire is one half per buff")
 		for n, school in ipairs(case.steps) do
-			assert(File(orb.steps[n].fill) == "Light" .. school and File(orb.steps[n].meniscus) == "Meniscus" .. school, what .. ": half " .. n .. " burns in " .. school .. "'s fire")
+			assert(File(orb.steps[n].fill) == Light(school) and File(orb.steps[n].meniscus) == "Meniscus" .. school, what .. ": half " .. n .. " burns in " .. school .. "'s fire")
 		end
 	else
-		assert(File(orb.fill) == "Light" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school, what .. ": the fire is the tree's own")
+		assert(File(orb.fill) == Light(case.school) and File(orb.meniscus) == "Meniscus" .. case.school, what .. ": the fire is the tree's own")
 	end
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), what .. ": the shard holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -128,6 +159,17 @@ do
 	env._spellCd[AMPLIFY] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the fire is full again and the shard flares")
+	orb.flare.play:Stop()
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	orb.timer:GetScript("OnCooldownDone")(orb.timer)
+	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "a second ready event and the completion timer after the return flare nothing more")
+	env._gcd[AMPLIFY], env._spellCd[AMPLIFY] = true, { env._now, 1.5 }
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the fire full")
+	env._now = env._now + 2
+	env._gcd[AMPLIFY], env._spellCd[AMPLIFY] = nil, nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "and its end flares nothing")
 	Clean(env, K)
 end
 
@@ -144,7 +186,8 @@ do
 	assert(Lit(orb) == "10", "Amplify Curse waiting: its runes circle the shard")
 	Buffs(env, { { TRANCE, 10 } })
 	assert(Lit(orb) == "01", "Amplify Curse spent, Shadow Trance up: the runes go and the wisps wind round the shard")
-	assert(Seated(ns, "crestTrance"), "and Shadow Trance keeps its own ring on the rim")
+	local ring = assert(Seated(ns, "crestTrance"), "and Shadow Trance keeps its own ring on the rim")
+	assert(ring.lit:IsShown(), "which lights with the buff")
 	Buffs(env, {})
 	assert(Lit(orb) == "00", "both gone: nothing lights inside")
 	Clean(env, K)
@@ -222,6 +265,82 @@ do
 	Clean(env, K)
 	env, K, ns = Warlock(Known(AFFLICTION), 1, nil, { frames = true })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no shard")
+	Clean(env, K)
+end
+
+-- With the rail off the cooldown row stands what the shard does not hold; Amplify Curse goes back to the row when the shard
+-- is switched off or the style changes to Frames with the shard still switched on.
+do
+	local rail = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end
+	local env, K, ns = Warlock(Known(AFFLICTION), 1, nil, { before = rail })
+	local rim = Rim(ns)
+	assert(Seated(ns, "crestOrb") and rim[18708] and not rim[AMPLIFY], "rail off: Fel Domination stands on the cooldown row and the shard keeps Amplify Curse")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(not Seated(ns, "crestOrb") and rim[AMPLIFY], "shard off too: Amplify Curse goes back to the cooldown row")
+	Clean(env, K)
+	env, K, ns = Warlock(Known(AFFLICTION), 1, nil, { before = rail })
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	rim = Rim(ns)
+	assert(K.Options.Read("ActionBars", "crestOrb") ~= false and not Seated(ns, "crestOrb") and rim[AMPLIFY], "changed to Frames: the shard leaves and the row takes Amplify Curse")
+	Clean(env, K)
+end
+
+-- With the shard on, a running Amplify Curse raises no crown on the rail: the rail has no Amplify Curse seat to crown.
+do
+	local env, K, ns = Warlock(Known(AFFLICTION), 1)
+	env.SetTarget(true)
+	env.RunTimers()
+	local rail = assert(Seated(ns, "crestRail"), "the rail is seated")
+	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. AMPLIFY, AMPLIFY)
+	Buffs(env, { { AMPLIFY, 30 } })
+	env.RunTimers()
+	assert(not rail.made.amplify and (rail.owner == nil or rail.owner.key ~= "amplify"), "Amplify Curse running: no rail seat crowns it while the shard holds it")
+	Clean(env, K)
+end
+
+-- Switching the shard off or on while the game holds the crest keeps one owner: the shard stays as it was until the
+-- restriction lifts, then hands Amplify Curse to the rail, or takes it back, in one step.
+do
+	local env, K, ns = Warlock(Known(AFFLICTION), 1)
+	local orb = Seated(ns, "crestOrb")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",amplify,", 1, true) and not Rim(ns)[AMPLIFY], "switched off while restricted, the shard keeps Amplify Curse")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",amplify,", 1, true), "the restriction lifted, Amplify Curse stands on the rail (" .. Seats(ns) .. ")")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	K.Options.Write("ActionBars", "crestOrb", true)
+	env.RunTimers()
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",amplify,", 1, true), "switched on while restricted, the rail keeps Amplify Curse and no shard shows beside it")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",amplify,", 1, true), "the restriction lifted, the shard takes Amplify Curse back")
+	Clean(env, K)
+end
+
+-- Only the current tree's sheets load, and only while the shard shows: a fresh build switched off or under Frames loads none.
+-- Affliction's fire is the mage's violet sheet, shared by colour; Destruction's Shadow half burns in it too.
+for _, case in ipairs({
+	{ known = Known(AFFLICTION), tree = 1, sheets = ",Amplify,CoreAffliction,Frame,LightArcane,MeniscusAffliction,Trance," },
+	{ known = Known(DEMONOLOGY), tree = 2, sheets = ",CoreDemonology,Frame,LightDemonology,MeniscusDemonology," },
+	{ known = Known(DESTRUCTION), tree = 3, sheets = ",CoreDestruction,Frame,LightArcane,LightDestruction,MeniscusAffliction,MeniscusDestruction," },
+	{ known = Known(AFFLICTION), tree = 1, off = true, sheets = ",," },
+	{ known = Known(AFFLICTION), tree = 1, frames = true, sheets = ",," },
+}) do
+	local opts = { frames = case.frames }
+	if case.off then opts.before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end end
+	local env, K = Warlock(case.known, case.tree, nil, opts)
+	local sheets = Sheets(env)
+	assert(sheets == case.sheets, "tree " .. case.tree .. (case.off and " switched off" or case.frames and " under Frames" or "") .. " loads " .. sheets .. ", not " .. case.sheets)
 	Clean(env, K)
 end
 

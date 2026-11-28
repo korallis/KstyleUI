@@ -121,8 +121,8 @@ do
 		{ class = "WARLOCK", tree = 1, known = { 603, 18288, 6789, 18708, 6353, 1122, 17877, 18094 }, key = "amplify", spell = 18288, unit = "player" },
 	}) do
 		local henv, hK, hns = R.New(case.class, { known = case.known, tree = case.tree })
-		-- The hunter's bow, the paladin's hammer and the warlock's soul shard hold their tree's great cooldown; switched off,
-		-- Bestial Wrath, Divine Favor and Amplify Curse take their rail seats.
+		-- On by default, the hunter's bow, the paladin's hammer and the warlock's soul shard hold this cooldown and no crown
+		-- rises for it; this case checks the rail-only path, so it switches the centrepiece off and the cooldown takes its rail seat.
 		if case.class == "HUNTER" or case.class == "PALADIN" or case.class == "WARLOCK" then hK.Options.Write("ActionBars", "crestOrb", false) end
 		henv.SetTarget(true)
 		henv.RunTimers()
