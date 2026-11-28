@@ -29,8 +29,7 @@ local Trackers = dofile("Tools/render/scenes/_trackers.lua")
 local Fx = dofile("Tools/render/scenes/_effects.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
--- The melee stories set their state from the time, so they replay only where it changes (_trackers.lua, Play).
-local MELEE = { WARRIOR = { 0.5, 2.5, 3, 9 }, PALADIN = { 1, 2, 4 }, ROGUE = { 1, 6 } }
+-- The melee stories set their state from the time, so they replay only where it changes (_trackers.lua, Beats).
 local HEALTH = { WARRIOR = { 0.62, 0.15, 9 }, DRUID = { 0.97, 0.82, 3 }, PRIEST = { 0.92, 0.6, 6 }, WARLOCK = { 1, 0.55, 6 } }
 
 local opts = Hud.Options({ layout = "DPS", class = CLASS })
@@ -129,7 +128,7 @@ local function engine(env, dt)
 	end
 end
 
-local melee = MELEE[CLASS]
+local melee = Trackers.Beats(CLASS)
 local health = HEALTH[CLASS] or { 0.8, 0.5, 6 }
 local hf, ht, hs = (getenv("CLIP_HEALTH") or ""):match("^([%d.]+),([%d.]+),([%d.]+)$")
 if hf then health = { tonumber(hf), tonumber(ht), tonumber(hs) } end

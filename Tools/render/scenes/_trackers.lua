@@ -241,6 +241,30 @@ end
 
 Trackers.END = 12
 
+-- A named paladin tree's moment plays its hammer: Retribution's Vengeance builds a stack a second from rise to five and falls
+-- off at drop; Protection spends Templar's Bulwark and Holy uses Divine Favor (waiting from wait) at spend. Each spent cooldown
+-- refills by back, over seconds here where its real one takes minutes, so a clip shows the sunburst rising and its return.
+local HAMMER = { ret = { rise = 1, drop = 9 }, prot = { spell = 1311015, spend = 3, back = 9 }, holy = { spell = 20216, wait = 1, spend = 4, back = 10 } }
+local MELEE = { WARRIOR = { 0.5, 2.5, 3, 9 }, PALADIN = { 1, 2, 4 }, ROGUE = { 1, 6 } }
+
+-- Beats(class) -> the story times at which a melee class's crest changes, sorted, for a clip that replays the story only
+-- there (Tools/render/clip.lua); nil for a class whose story replays every frame. A named paladin tree adds its hammer's.
+function Trackers.Beats(class)
+	if not MELEE[class] then return nil end
+	local times, beats = {}, {}
+	for _, t in ipairs(MELEE[class]) do times[t] = true end
+	local beat = class == "PALADIN" and HAMMER[os.getenv("RENDER_TRACKERS_SPEC") or ""]
+	for key, t in pairs(beat or {}) do
+		if key ~= "spell" then times[t] = true end
+	end
+	if beat and beat.rise then
+		for stack = 1, 4 do times[beat.rise + stack] = true end
+	end
+	for t in pairs(times) do beats[#beats + 1] = t end
+	table.sort(beats)
+	return beats
+end
+
 function Trackers.Story(class)
 	if Ranged.Story(class) then return Ranged.Story(class) end
 	local story = rawget(_G, "RENDER_TRACKERS") or os.getenv("RENDER_TRACKERS")
@@ -342,16 +366,15 @@ function Trackers.Play(env, K, ns, notes)
 			env._usable[20662] = story == "moment" and now >= 9
 		elseif class == "PALADIN" then
 			player[#player + 1] = { id = 20154, count = 0, icon = ICONS[20154], start = at(-6), duration = 30 }
-			local tree = os.getenv("RENDER_TRACKERS_SPEC")
-			-- A named tree's moment plays its hammer: Retribution's Vengeance builds a stack a second from 1 s to five and falls off at
-			-- 9 s; Protection spends Templar's Bulwark at 3 s; Holy's Divine Favor waits from 1 s and is used at 4 s. Each spent
-			-- cooldown refills over six seconds here (its real one is minutes) so the clip shows the sunburst rising and its return.
-			local vengeance = story == "moment" and tree == "ret" and (now >= 1 and now < 9 and math.min(5, math.floor(now)) or 0) or 3
+			local tree, beat = os.getenv("RENDER_TRACKERS_SPEC"), HAMMER[os.getenv("RENDER_TRACKERS_SPEC") or ""]
+			local moment = story == "moment" and beat
+			local vengeance = moment and tree == "ret" and (now >= beat.rise and now < beat.drop and math.min(5, math.floor(now - beat.rise) + 1) or 0) or 3
 			if vengeance > 0 then player[#player + 1] = { id = 20050, count = vengeance, icon = ICONS[20050], start = at(-4), duration = 30 } end
-			if story == "moment" and tree == "prot" and now >= 3 and now < 9 then env._cooldowns[1311015] = { start = at(3), finish = at(9) } end
-			if story == "moment" and tree == "holy" then
-				if now >= 1 and now < 4 then player[#player + 1] = { id = 20216, count = 0, icon = ICONS[20216], start = at(1), duration = 20 } end
-				if now >= 4 and now < 10 then env._cooldowns[20216] = { start = at(4), finish = at(10) } end
+			if moment and tree == "holy" and now >= beat.wait and now < beat.spend then
+				player[#player + 1] = { id = 20216, count = 0, icon = ICONS[20216], start = at(beat.wait), duration = 20 }
+			end
+			if moment and beat.spell then
+				env._cooldowns[beat.spell] = now >= beat.spend and now < beat.back and { start = at(beat.spend), finish = at(beat.back) } or nil
 			end
 			-- Each tree's procs inside the hammer, from 2 s in a moment: Infusion of Light on Holy, Shieldsworn and two Reckoning charges on Protection.
 			local procs = ({ holy = { 426065, 0 }, prot = { 1328544, 0, 1326084, 2 } })[tree] or {}
