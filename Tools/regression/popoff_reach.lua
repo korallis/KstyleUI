@@ -255,6 +255,7 @@ function Reach.Check(sizes, classes)
 			measured.GetInventoryItemID = function(_, slot) return slot == 13 and 5002 or nil end
 			measured.C_Item.GetItemSpell = function(id) if id == 5002 then return "Use", 9002 end end
 			measured.GetTotemInfo = measured.GetTotemInfo or function() return false, "", 0, 0, 0, 1, 0 end
+			if RAIL[class] and RAIL[class].orbOff then measured.KstyleUI.Options.Write("ActionBars", "crestOrb", false) end
 			if ns.SlabHawks then ns.SlabHawks.Update() end
 			ns.SlabTrackers.Update()
 			Light(measured, ns, class)
