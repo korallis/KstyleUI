@@ -872,7 +872,7 @@ function Slab.Covered()
 	for _, key in ipairs({ "bar1", "bar2" }) do
 		local bar = ns.bars and ns.bars[key]
 		for _, button in ipairs(bar and bar.buttons or {}) do
-			if button:IsVisible() then
+			if button:IsVisible() and button:GetAlpha() > 0 then
 				local bl, br, bt, bb = Edges(button)
 				if not bl then
 					return nil

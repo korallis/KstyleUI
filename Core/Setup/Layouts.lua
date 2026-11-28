@@ -442,8 +442,8 @@ end
 
 function Layouts.SlabJoined(saved)
 	local applied = saved.slabApplied
-	if applied == nil then applied = saved.slab end
-	return applied ~= false
+	if applied == "joined" or applied == "detached" then return applied == "joined" end
+	return saved.slab ~= false
 end
 
 local function Grouped(saved, key, style)

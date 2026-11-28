@@ -431,7 +431,7 @@ local function OnSetting(_, module, key)
 		return
 	elseif key == "slab" then
 		local settings = K.Store.Module(MODULE)
-		if settings.slabApplied == nil then settings.slabApplied = settings.slab == false end
+		if settings.slabApplied == "unset" then settings.slabApplied = settings.slab == false and "joined" or "detached" end
 		ApplyAll()
 		return
 	elseif key == "trayColumn" or key == "useTray" or key == "safeDragging" then

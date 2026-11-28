@@ -143,11 +143,18 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	Same(before, Buttons(ns), px, what .. " squeezed, reset")
 
 	-- Under a specialization's named layout, Join puts the places back in that layout and leaves the profile's own places alone.
-	local own, named = {}, {}
+	local own, named, spots = {}, {}, {}
+	local function Untouched(when)
+		for _, key in ipairs({ "bar1", "bar2" }) do
+			local now, was = K.Store.Layout()["medallions:actionbars." .. key] or {}, own[key] or {}
+			assert(now.anchor == was.anchor and now.x == was.x and now.y == was.y, what .. " " .. when .. ": the profile's own place of " .. key .. " is untouched")
+		end
+	end
 	for _, key in ipairs({ "bar1", "bar2" }) do
 		local styled, at = "medallions:actionbars." .. key, K.Layout.Get("actionbars." .. key)
 		own[key] = AB.CoreEnv.DeepCopy(K.Store.Layout()[styled])
 		named[styled] = { anchor = at.anchor, x = at.x + 60, y = at.y }
+		spots[key] = { x = at.x + 60, y = at.y }
 	end
 	K.Layout.ApplyNamed(named)
 	env.RunTimers()
@@ -156,19 +163,34 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
 	Same(moved, Buttons(ns), px, what .. " named layout, detached")
+	place = K.Layout.Get("actionbars.bar2")
+	assert(K.Layout.Set("actionbars.bar2", "y", place.y + 30))
+	env.RunTimers()
 	K.Options.Write("ActionBars", "slab", true)
 	env.RunTimers()
 	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " named layout, joined: the slab returns")
 	Same(moved, Buttons(ns), px, what .. " named layout, joined")
 	for _, key in ipairs({ "bar1", "bar2" }) do
-		local styled = "medallions:actionbars." .. key
-		local back, now = K.Layout.Saved(styled), K.Store.Layout()[styled]
-		assert(back and back.x == named[styled].x and back.y == named[styled].y, what .. " named layout, joined: " .. key .. " is back at its named place")
-		assert((own[key] and own[key].x) == (now and now.x) and (own[key] and own[key].anchor) == (now and now.anchor), what .. " named layout: the profile's own place of " .. key .. " is untouched")
+		local back = K.Layout.Saved("medallions:actionbars." .. key)
+		assert(back and back.x == spots[key].x and back.y == spots[key].y, what .. " named layout, joined: " .. key .. " is back at its named place")
 	end
+	Untouched("named layout, joined")
 	K.Layout.ApplyNamed(nil, named)
 	env.RunTimers()
 	Same(before, Buttons(ns), px, what .. " named layout cleared")
+
+	-- Detached under the named layout and joined after it is cleared: the named places stay out of the profile.
+	K.Layout.ApplyNamed(named)
+	env.RunTimers()
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	K.Layout.ApplyNamed(nil, named)
+	env.RunTimers()
+	K.Options.Write("ActionBars", "slab", true)
+	env.RunTimers()
+	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " joined after the named layout cleared: the slab returns")
+	Same(before, Buttons(ns), px, what .. " joined after the named layout cleared")
+	Untouched("joined after the named layout cleared")
 
 	-- In combat the switch waits, the slab included; nothing moves until combat ends.
 	local profile = K.Store.ProfileName()
@@ -177,7 +199,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
 	Slab.Refresh()
-	assert(cfg.slabApplied == true and Slab.frame:IsShown() and Slab.Pair() and #env._blocked == 0, what .. " combat: the detach waits, the slab still drawn, nothing blocked")
+	assert(cfg.slabApplied == "joined" and Slab.frame:IsShown() and Slab.Pair() and #env._blocked == 0, what .. " combat: the detach waits, the slab still drawn, nothing blocked")
 	-- The waiting switch belongs to its own profile: another profile chosen before combat ends stays joined.
 	assert(K.Store.SetProfile("Joined"))
 	env.SetCombat(false)
@@ -187,13 +209,23 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	Same(before, Buttons(ns), px, what .. " other profile")
 	assert(K.Store.SetProfile(profile))
 	env.RunTimers()
-	assert(cfg.slabApplied == false and math.abs(cfg.bar1.size - cell) < 1e-6, what .. " after combat: detached")
+	assert(cfg.slabApplied == "detached" and math.abs(cfg.bar1.size - cell) < 1e-6, what .. " after combat: detached")
 	Same(before, Buttons(ns), px, what .. " detached after combat")
 
 	-- A profile copy keeps its state.
 	assert(K.Store.CopyProfile(profile, "Copy") and K.Store.SetProfile("Copy"))
 	env.RunTimers()
-	assert(cfg ~= K.Store.Module("ActionBars") and K.Store.Module("ActionBars").slabApplied == false and not Slab.frame:IsShown(), what .. ": the copy stays detached")
+	assert(cfg ~= K.Store.Module("ActionBars") and K.Store.Module("ActionBars").slabApplied == "detached" and not Slab.frame:IsShown(), what .. ": the copy stays detached")
+	assert(K.Store.SetProfile(profile))
+	env.RunTimers()
+
+	-- A detached profile shared as text imports as it stands.
+	local text = assert(K.Store.Export())
+	local imported, why = K.Store.Import(text, "Shared")
+	assert(imported, what .. ": the detached profile imports: " .. tostring(why))
+	env.RunTimers()
+	local shared = K.Store.Module("ActionBars")
+	assert(shared ~= cfg and shared.slabApplied == "detached" and math.abs(shared.bar1.size - cell) < 1e-6 and not Slab.frame:IsShown(), what .. ": the imported profile stays detached")
 	assert(K.Store.SetProfile(profile))
 	env.RunTimers()
 	assert(#env._errors == 0 and K.ErrorCount() == 0 and #env._blocked == 0, AB.Errors(env))
@@ -211,7 +243,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	AB.Enable(old, OK)
 	old.RunTimers()
 	local ocfg = OK.Store.Module("ActionBars")
-	assert(ocfg.slabApplied == false and math.abs(ocfg.bar2.size - cell) < 1e-6 and math.abs(ocfg.bar2.spacing - gap) < 1e-6, what .. " slab off before: the socket size once")
+	assert(ocfg.slabApplied == "detached" and math.abs(ocfg.bar2.size - cell) < 1e-6 and math.abs(ocfg.bar2.spacing - gap) < 1e-6, what .. " slab off before: the socket size once")
 	assert(ocfg.slabPrevious.bar2.settings.size == 50, what .. " slab off before: the own size is kept")
 	local hubRect = Rect(ons.Slab.hub)
 	for i = 1, 12 do
@@ -235,10 +267,10 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	AB.Enable(fight, FK)
 	fight.RunTimers()
 	local fcfg = FK.Store.Module("ActionBars")
-	assert(fcfg.slabApplied == nil and fcfg.bar2.size == 50, what .. " slab off before, in combat: nothing is rewritten yet")
+	assert(fcfg.slabApplied == "unset" and fcfg.bar2.size == 50, what .. " slab off before, in combat: nothing is rewritten yet")
 	fight.SetCombat(false)
 	fight.RunTimers()
-	assert(fcfg.slabApplied == false and math.abs(fcfg.bar2.size - cell) < 1e-6 and fcfg.slabPrevious.bar2.settings.size == 50, what .. " slab off before, after combat: the socket size once")
+	assert(fcfg.slabApplied == "detached" and math.abs(fcfg.bar2.size - cell) < 1e-6 and fcfg.slabPrevious.bar2.settings.size == 50, what .. " slab off before, after combat: the socket size once")
 	assert(#fight._errors == 0 and FK.ErrorCount() == 0 and #fight._blocked == 0, AB.Errors(fight))
 
 	-- Chosen in combat from a joined profile, the old profile waits too.
@@ -253,17 +285,21 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	assert(PK.Store.SetProfile("Old"))
 	pick.RunTimers()
 	local pcfg = PK.Store.Module("ActionBars")
-	assert(pcfg.slabApplied == nil and pcfg.bar2.size == 50, what .. " slab off before, chosen in combat: nothing is rewritten yet")
+	assert(pcfg.slabApplied == "unset" and pcfg.bar2.size == 50, what .. " slab off before, chosen in combat: nothing is rewritten yet")
 	pick.SetCombat(false)
 	pick.RunTimers()
-	assert(pcfg.slabApplied == false and math.abs(pcfg.bar2.size - cell) < 1e-6, what .. " slab off before, chosen in combat: the socket size once combat ends")
+	assert(pcfg.slabApplied == "detached" and math.abs(pcfg.bar2.size - cell) < 1e-6, what .. " slab off before, chosen in combat: the socket size once combat ends")
 	assert(#pick._errors == 0 and PK.ErrorCount() == 0 and #pick._blocked == 0, AB.Errors(pick))
 
-	-- Saved with the slab off at a grid that clears the crest, with the crest off, or with bars 1 and 2 hidden: nothing is rewritten.
-	for _, case in ipairs({ { size = 24, crest = true }, { size = 50, crest = false }, { size = 50, crest = true, hidden = true } }) do
+	-- Saved with the slab off at a grid that clears the crest, with the crest off, with bars 1 and 2 hidden, or with only
+	-- empty sockets over the crest and Show empty buttons off: nothing is rewritten.
+	for _, case in ipairs({ { size = 24, crest = true }, { size = 50, crest = false }, { size = 50, crest = true, hidden = true }, { size = 50, crest = true, empty = true } }) do
 		local clear = AB.CoreEnv.DeepCopy(saved)
 		local cb = clear.profiles[profile].ActionBars
 		cb.crest = case.crest
+		if case.empty then
+			for _, key in ipairs({ "bar1", "bar2" }) do cb[key].showEmpty = false end
+		end
 		if case.hidden then
 			clear.layouts[profile] = { ["actionbars.bar1"] = { shown = "never" }, ["actionbars.bar2"] = { shown = "never" } }
 		end
@@ -275,7 +311,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		local ccfg = CK.Store.Module("ActionBars")
 		assert(ccfg.bar1.size == case.size and ccfg.bar2.size == case.size and ccfg.bar2.spacing == 4 and next(ccfg.slabPrevious) == nil, what .. " slab off before at " .. case.size .. ": the grid stays")
 		if case.crest then
-			assert(ccfg.slabApplied == false and cns.Slab.Covered() == false, what .. " slab off before at " .. case.size .. ": checked once, clear of the crest")
+			assert(ccfg.slabApplied == "detached" and cns.Slab.Covered() == false, what .. " slab off before at " .. case.size .. ": checked once, clear of the crest")
 		end
 		assert(#cenv._errors == 0 and CK.ErrorCount() == 0, AB.Errors(cenv))
 	end

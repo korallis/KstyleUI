@@ -88,6 +88,7 @@ local defaults = {
 	tray = true,
 	useTray = true,
 	slab = true,
+	slabApplied = "unset",
 	slabPrevious = {},
 	crest = true,
 	extraBarsLayout = "off",
@@ -333,6 +334,15 @@ local function Swap(settings, medallions)
 	return moved
 end
 
+local function LayoutName()
+	local named = K.Layout.Named()
+	if not named then return "" end
+	for name, positions in pairs(K.Profiles.Layouts()) do
+		if positions == named then return "named:" .. name end
+	end
+	return "named"
+end
+
 local function ClearPlaces()
 	for _, key in ipairs(PAIR) do
 		local styled = "medallions:actionbars." .. key
@@ -359,19 +369,22 @@ function ns.ApplyJoin(legacy)
 		if moved then K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", applied) end
 		return false
 	end
-	local previous, places = settings.slabPrevious, {}
+	local previous, places, layout = settings.slabPrevious, {}, LayoutName()
 	local grid = layouts.Grid("actionbars.bar1")
 	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
 	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
+	if not joined then previous.layout = layout end
 	for _, key in ipairs(PAIR) do
 		local cfg, styled = settings[key], "medallions:actionbars." .. key
 		local kept = previous[key]
 		if joined and kept then
 			Put(cfg, kept.settings)
-			local entry = K.Layout.Saved(styled) or {}
-			for _, field in ipairs(PLACE_FIELDS) do entry[field] = kept.place[field] end
-			K.Layout.Save(styled, entry)
+			if previous.layout == layout then
+				local entry = K.Layout.Saved(styled) or {}
+				for _, field in ipairs(PLACE_FIELDS) do entry[field] = kept.place[field] end
+				K.Layout.Save(styled, entry)
+			end
 		elseif not joined then
 			previous[key] = { settings = Fields(cfg), place = KeepPlace(K.Layout.Saved(styled)) }
 			cfg.size, cfg.spacing = cell * share, gap * share
@@ -383,7 +396,7 @@ function ns.ApplyJoin(legacy)
 		end
 	end
 	if joined then settings.slabPrevious = {} end
-	settings.slabApplied = joined
+	settings.slabApplied = joined and "joined" or "detached"
 	K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", joined)
 	for key, place in pairs(places) do
 		local element = "actionbars." .. key
@@ -412,13 +425,13 @@ function ns.SettleJoin(seat)
 		end
 		return
 	end
-	if settings.slabApplied ~= nil or settings.slab ~= false then return end
+	if settings.slabApplied ~= "unset" or settings.slab ~= false then return end
 	local covered = ns.Slab.Covered()
 	if covered == true then
 		ns.ApplyJoin(true)
 		return true
 	elseif covered == false then
-		settings.slabApplied = false
+		settings.slabApplied = "detached"
 	end
 end
 

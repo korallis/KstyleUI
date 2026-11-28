@@ -1521,6 +1521,10 @@ function Layout.Get(key)
 	end
 end
 
+function Layout.Named()
+	return namedPositions
+end
+
 function Layout.Saved(key)
 	return Copy(Entry(key))
 end
