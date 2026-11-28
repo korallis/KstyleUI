@@ -1133,6 +1133,23 @@ do
 	env.FireEvent("SPELLS_CHANGED")
 	rim, grooved = Homes()
 	assert(rim == 0 and grooved == 1, "Flurry unlearned: Reckless Swings goes back to the groove alone (" .. rim .. ", " .. grooved .. ")")
+	-- Learning Flurry while auras are secret keeps the built shield, its Death Wish and the groove's Reckless Swings until the
+	-- restriction lifts, then moves them together. A fresh character, so neither new piece was built before the restriction.
+	Clean(env, K)
+	env, K, ns = Warrior({ 1719, 871, 12328, 1329555 }, 2)
+	orb = Seated(ns, "crestOrb")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	R.Learn(env, 12319)
+	-- The shield's own proc art sits inside engine aura buttons, which the addon may not read while auras are secret.
+	local groove = Seated(ns, "crestHipRight")
+	assert(Seated(ns, "crestOrb") == orb and orb:IsVisible() and ns.SlabOrb.Held() == 12328, "Flurry learned while restricted: the same shield stays and holds Death Wish")
+	assert(groove and groove.spec.spells[1] == 1329555, "and the groove keeps Reckless Swings")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	rim, grooved = Homes()
+	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328 and rim == 1 and grooved == 0, "restriction over: the shield holds Death Wish with Reckless Swings and the groove shows Flurry (" .. rim .. ", " .. grooved .. ")")
 	Clean(env, K)
 	for _, each in ipairs({ { ARMS, 1 }, { PROT, 3 } }) do
 		env, K, ns = Warrior(each[1], each[2])
