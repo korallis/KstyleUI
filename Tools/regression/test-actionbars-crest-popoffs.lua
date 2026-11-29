@@ -385,6 +385,26 @@ local function Drains(slot)
 	return n
 end
 
+-- Power Infusion's rise, Calm still and fold draw the rising arrow its running sheet was baked from (kept as the rail's copy), never the
+-- priest crest's chalice of the same name, so the pop-off reads as one mark from rise to fold on every slot.
+local function Arrow(piece, what)
+	local flat, lits = {}, 0
+	for _, slot in ipairs(piece.lits) do
+		lits = lits + 1
+		for _, gate in ipairs({ slot.flareGate, slot.flareGate.other }) do
+			for _, region in ipairs({ gate.lit.flare:GetRegions() }) do flat[#flat + 1] = region:GetTexture() end
+		end
+	end
+	for _, region in ipairs({ piece.fold:GetRegions() }) do
+		if region:GetTexture():find("Sigils", 1, true) then flat[#flat + 1] = region:GetTexture() end
+	end
+	assert(lits > 1 and #flat == 2 * lits + 1, what .. ": each Power Infusion slot has two flares and the pop-off one fold (" .. #flat .. " over " .. lits .. " slots)")
+	for _, file in ipairs(flat) do
+		assert(file == "Interface\\AddOns\\KstyleUI\\Media\\Textures\\Sigils\\Rail\\Infusion.png", what .. ": Power Infusion's flare and fold draw the rising arrow, not " .. file)
+	end
+	return lits
+end
+
 do
 	local renv, rK, rns = New("PRIEST", { 10060 })
 	local same = {}
@@ -394,22 +414,7 @@ do
 	renv.RunTimers()
 	local infusion = assert(Pop(rns, "Infusion"), "Power Infusion builds once known")
 	local self = infusion.lits[1]
-	-- The KSTY-295 review: for the priest and every ally, the rise, the Calm still and the fold draw the rising arrow Power Infusion's
-	-- sheet was baked from (kept as the rail's copy), never the crest's chalice of the same name.
-	local flat, lits = {}, 0
-	for _, slot in ipairs(infusion.lits) do
-		lits = lits + 1
-		for _, gate in ipairs({ slot.flareGate, slot.flareGate.other }) do
-			for _, region in ipairs({ gate.lit.flare:GetRegions() }) do flat[#flat + 1] = region:GetTexture() end
-		end
-	end
-	for _, region in ipairs({ infusion.fold:GetRegions() }) do
-		if region:GetTexture():find("Sigils", 1, true) then flat[#flat + 1] = region:GetTexture() end
-	end
-	assert(lits > 1 and #flat == 2 * lits + 1, "each Power Infusion slot has two flares and the pop-off one fold (" .. #flat .. " over " .. lits .. " slots)")
-	for _, file in ipairs(flat) do
-		assert(file == "Interface\\AddOns\\KstyleUI\\Media\\Textures\\Sigils\\Rail\\Infusion.png", "Power Infusion's flare and fold draw the rising arrow, not " .. file)
-	end
+	Arrow(infusion, "on its own")
 	Gain(renv, "player", 10060)
 	local warned = Drains(self)
 	assert(self:IsShown() and self.flareGate.lit.flare.play:IsPlaying() and warned > 0, "on the priest the flare rises and the late warning drains")
@@ -521,6 +526,7 @@ do
 	genv.FireEvent("GROUP_ROSTER_UPDATE")
 	genv.RunTimers()
 	local party = assert(Shown(gns, "Infusion"), "in a party the pop-off shows")
+	Arrow(party, "in a party")
 	assert(party ~= solo and not solo:IsShown() and On(party, "party4") and not On(party, "raid1"), "in a party the pop-off watches the four party members")
 	local p2, p3 = On(party, "party2"), On(party, "party3")
 	local host = p3:GetParent()
@@ -595,6 +601,7 @@ do
 	genv.FireEvent("GROUP_ROSTER_UPDATE")
 	genv.RunTimers()
 	local band = assert(Shown(gns, "Infusion"), "in a raid the pop-off shows")
+	Arrow(band, "in a raid")
 	assert(band ~= party and On(band, "raid40") and not On(band, "party1"), "in a raid it watches the forty raid members")
 	local r1, r5 = On(band, "raid1"), On(band, "raid5")
 	Aura(genv, "raid5", 10060, { mine = true })
