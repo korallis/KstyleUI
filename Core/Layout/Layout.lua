@@ -761,6 +761,19 @@ local function Placeable(el, s)
 	return not el.opts.resizable or (IsFinite(s.width) and IsFinite(s.height))
 end
 
+local function OwnSize(el, frame, f, pixel)
+	local w, h = ns.Widgets.AskedSize(frame)
+	if not w then
+		local sw, sh = el.snapWidth, el.snapHeight
+		w, h = FrameSize(frame)
+		if sw and abs(w - sw) * f < pixel / 1000 and abs(h - sh) * f < pixel / 1000 then
+			return el.ownWidth, el.ownHeight
+		end
+	end
+	el.ownWidth, el.ownHeight = w, h
+	return w, h
+end
+
 local function ApplyGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
 	if not Placeable(el, s) then
@@ -792,10 +805,12 @@ local function ApplyGeometry(el, quiet)
 		if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
 		w, h = G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
 		frame:SetSize(w, h)
+		el.snapWidth, el.snapHeight = nil, nil
 	else
-		w, h = FrameSize(frame)
+		w, h = OwnSize(el, frame, f, pixel)
 		w, h = G.SnapSize(w, f, pixel), G.SnapSize(h, f, pixel)
 		frame:SetSize(w, h)
+		el.snapWidth, el.snapHeight = w, h
 	end
 	Place(el, s.anchor, s.x, s.y, w * f, h * f, f, pixel)
 	if not quiet and (restyle or oldWidth ~= w or oldHeight ~= h) then
@@ -1470,7 +1485,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			UnregisterStateDriver(el.frame, "visibility")
 		end
 		el.driver, el.hidden, el.alphaSet, el.strataSet, el.motionSet, el.hovered = nil, false, false, false, false, false
-		el.appliedScale = nil
+		el.appliedScale, el.snapWidth, el.snapHeight = nil, nil, nil
 		byFrame[el.frame] = nil
 		Log(key .. " registered again with another frame")
 	end
