@@ -33,13 +33,16 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		venv.RunTimers()
 		local vcfg, shots = VK.Store.Module("ActionBars"), { start = Shown(vns) }
 		for _, step in ipairs({ ... }) do
-			if step == "fives" or step == "off" then
+			if type(step) == "function" then
+				step(VK)
+			elseif step == "fives" or step == "off" then
 				VK.Options.Write("ActionBars", "extraBarsLayout", step)
 			else
 				VK.Options.Write("ActionBars", "slab", step == "join")
 			end
 			venv.RunTimers()
-			shots[#shots + 1] = { buttons = Shown(vns), crest = { Rect(vns.Slab.hub) }, joined = vns.Slab.frame:IsShown(), bar1 = AB.CoreEnv.DeepCopy(vcfg.bar1) }
+			shots[#shots + 1] = { buttons = Shown(vns), crest = { Rect(vns.Slab.hub) }, joined = vns.Slab.frame:IsShown(), bar1 = AB.CoreEnv.DeepCopy(vcfg.bar1),
+				saved = { bar1 = AB.CoreEnv.DeepCopy(VK.Layout.Saved("medallions:actionbars.bar1")), bar2 = AB.CoreEnv.DeepCopy(VK.Layout.Saved("medallions:actionbars.bar2")) } }
 		end
 		assert(#venv._errors == 0 and VK.ErrorCount() == 0 and #venv._blocked == 0, AB.Errors(venv))
 		return shots
@@ -63,6 +66,33 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	Same(cleared.start, cleared[3].buttons, px, what .. " fives cleared while detached")
 	Same(cleared.start, cleared[4].buttons, px, what .. " fives cleared while detached, then joined")
 	assert(cleared[4].joined and cleared[4].bar1.perRow == 12, what .. " fives cleared while detached, then joined: the default slab")
+	-- Clearing the layout while detached clears only the places Detach wrote: a bar the player moved keeps its place, and
+	-- a different layout's saved places are left alone.
+	local function Nudge(VK)
+		local l, b, w, h = VK.Layout.Rect("actionbars.bar2")
+		VK.Layout.Update("actionbars.bar2", VK.Layout.Movement("actionbars.bar2", l + 40, b, w, h), "nudge:actionbars.bar2")
+	end
+	local moved = Fives("fives", "detach", Nudge, "off")
+	local kept = moved[3].saved.bar2
+	assert(kept and kept.anchor and moved[4].saved.bar2 and moved[4].saved.bar2.x == kept.x and moved[4].saved.bar2.y == kept.y, what .. " fives cleared after bar 2 was moved: bar 2 keeps its place")
+	assert(not (moved[4].saved.bar1 or {}).anchor, what .. " fives cleared after bar 2 was moved: the place Detach wrote for bar 1 is cleared")
+	local function Named(VK)
+		assert(VK.Profiles.SaveLayout("Raid"))
+		VK.Layout.ApplyNamed(VK.Profiles.Layouts().Raid)
+	end
+	local named = Fives("fives", "detach", Named, "off")
+	for _, key in ipairs({ "bar1", "bar2" }) do
+		local was, now = named[3].saved[key] or {}, named[4].saved[key] or {}
+		assert(now.anchor == was.anchor and now.x == was.x and now.y == was.y, what .. " fives cleared under another layout: " .. key .. "'s place there is unchanged")
+	end
+	-- Join ends a Detach session: edits made in it do not come back when a later session clears the layout.
+	local function Rows(VK)
+		VK.Options.Write("ActionBars", "bar1.rows", 2)
+		VK.Options.Write("ActionBars", "bar1.perRow", 6)
+	end
+	local again = Fives("detach", Rows, "fives", "join", "detach", "off")
+	assert(again[2].bar1.rows == 2, what .. " detached and rearranged: two rows")
+	assert(again[6].bar1.rows == 1 and again[6].bar1.perRow == 12 and not again[6].joined, what .. " fives cleared in a later Detach: one detached row of twelve, not the earlier session's rows")
 end
 
 print("ok actionbars medallions join fives")

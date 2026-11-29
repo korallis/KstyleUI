@@ -285,6 +285,18 @@ local function ClearPlaces()
 	for _, key in ipairs(PAIR) do ClearPlace(key) end
 end
 
+local function Unplace(settings, key)
+	local kept = settings.slabPrevious
+	local wrote = kept[key] and kept[key].wrote
+	if not wrote or kept.layout ~= K.Layout.Identity() or K.Setup.Layouts.SlabSeated("actionbars." .. key, true) then return end
+	local entry = K.Layout.Saved("medallions:actionbars." .. key)
+	for _, field in ipairs(PLACE_FIELDS) do
+		if not entry or entry[field] ~= wrote[field] then return end
+	end
+	ClearPlace(key)
+	kept[key].wrote = nil
+end
+
 local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
 
 function ns.ApplyExtraBars()
@@ -344,7 +356,7 @@ function ns.ApplyExtraBars()
 			if main or not detached then
 				detached = Fields(cfg)
 				Detached(detached, share, cfg.buttons)
-				if not main then ClearPlace(key) end
+				if not main then Unplace(settings, key) end
 			end
 			if hold.kept.settings then
 				hold.kept.settings = Fields(cfg)
@@ -427,13 +439,22 @@ function ns.ApplyJoin(legacy)
 			if not legacy then places[key] = KeepPlace(K.Layout.Get("actionbars." .. key)) end
 		end
 	end
-	if joined then settings.slabPrevious = {} end
+	if joined then
+		settings.slabPrevious = {}
+		for _, key in ipairs(PAIR) do
+			local extra = settings.extraBarsPrevious[key]
+			if extra then extra.detached = nil end
+		end
+	end
 	settings.slabApplied = joined and "joined" or "detached"
 	K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", joined)
 	for key, place in pairs(places) do
 		local element = "actionbars." .. key
 		local now = K.Layout.Get(element)
-		if place.anchor and now and (now.anchor ~= place.anchor or now.x ~= place.x or now.y ~= place.y) then K.Layout.Update(element, place) end
+		if place.anchor and now and (now.anchor ~= place.anchor or now.x ~= place.x or now.y ~= place.y) then
+			K.Layout.Update(element, place)
+			previous[key].wrote = place
+		end
 	end
 	if next(seated) then
 		local kept = { layout = layout }
