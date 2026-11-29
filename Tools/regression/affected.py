@@ -74,9 +74,12 @@ def seen(record, root=".", memo=None, base=None, changes=None):
     read raises OSError: only a folder that is not there counts as missing.
 
     With base, a commit, and changes, changed_files' {path: status} against it, a file in changes counts as base
-    holds it instead: no file when it was added. Listings and tracked names still count as they are now."""
+    holds it instead: no file when it was added. Listings, tracked names and a module's TOC or XML (MODULE_LIST)
+    still count as they are now: select's module rule leaves out a test that read a changed TOC or XML but loads
+    none of that module's Lua files, which is safe only while the module lists nothing outside its folder, and no
+    check holds its XML to that."""
     memo = {} if memo is None else memo
-    changes = (changes or {}) if base else {}
+    changes = {path: status for path, status in (changes or {}).items() if not MODULE_LIST.match(path)} if base else {}
 
     def answer(kind, value):
         if (kind, value) not in memo:
@@ -128,8 +131,8 @@ def load_records(cwd=None, base=None, changes=None):
 
     With base and changes from changed_files, those records are weighed as base holds the changed files, so a
     change's own edits keep the records of the tests they reach. select runs every test whose record names a
-    changed file (a module's TOC or XML: every test that loads the module's Lua files), so a test it leaves out
-    read only files that are the same here as at base."""
+    changed file other than a module's TOC or XML, and seen weighs those as they are here, so a record that read
+    one is left out and its test runs: a test select leaves out read only files that are the same here as at base."""
     records = load_cache(cache_path(cwd))
     verify = os.environ.get("KSTYLEUI_DEPS_VERIFY") == "1"
     if not verify and (records or os.environ.get("KSTYLEUI_DEPS_CACHE")):
@@ -152,19 +155,23 @@ def save_records(records, cwd=None):
 
 
 def merge(paths, out, root="."):
-    """Write to out, for each test, the first record in the cache files at paths that holds under root, and return
-    (kept, dropped): {test: record} and the tests left with none. Nothing is written when nothing holds."""
+    """Write to out, for each test, the first record in the cache files at paths that holds under root and was made
+    from the test file as root holds it, and return (kept, dropped): {test: record} and the tests left with none.
+    Nothing is written when nothing holds. A record's seen rarely covers its own test file, so without the sha
+    check a slice's restored copy made from an older version of the test would win over the fresh one a later
+    slice traced, and a deleted test would keep a record."""
     memo, kept, tried = {}, {}, set()
     for path in paths:
         for test, record in load_cache(path).items():
-            if test in kept or (test, record.get("seen")) in tried:
+            key = (test, record.get("seen"), record.get("sha"))
+            if test in kept or key in tried:
                 continue
-            tried.add((test, record.get("seen")))
-            if holds(record, root, memo):
+            tried.add(key)
+            if record.get("sha") and record["sha"] == fingerprint(os.path.join(root, test)) and holds(record, root, memo):
                 kept[test] = record
     if kept:
         write_cache(out, kept)
-    return kept, {test for test, _ in tried} - set(kept)
+    return kept, {key[0] for key in tried} - set(kept)
 
 
 def load_cache(path):
@@ -427,8 +434,9 @@ def main(argv=None):
     joined.add_argument("caches", nargs="*", metavar="CACHE")
     args = parser.parse_args(argv)
     kept, dropped = merge(args.caches, args.out)
+    wrote = "wrote {0}, sha256 {1}".format(args.out, hashlib.sha256(Path(args.out).read_bytes()).hexdigest()) if kept else "wrote nothing"
     print("records: kept {0} that hold at this commit from {1} files and dropped {2}; {3}".format(
-        len(kept), len(args.caches), len(dropped), "wrote " + args.out if kept else "wrote nothing"))
+        len(kept), len(args.caches), len(dropped), wrote))
     return 0
 
 

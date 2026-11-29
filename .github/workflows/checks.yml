@@ -2,7 +2,8 @@
 # Lint covers the changed files; Lua runs only the test files the change can reach (none for docs); Python leaves out tool tests
 # whose tool is unchanged and the render comparison. A change to the gate or the Lua runner also runs the two gate commands
 # AGENTS.md names on Windows. nightly.yml runs everything. The base is the pushed range's start on a push, else HEAD^1.
-# A run for anything but a pull request saves what each Lua test loaded, so the next pull requests start from records one push old.
+# A run for anything but a pull request saves what each Lua test loaded at its commit; a pull request starts from the records
+# saved for its base commit once that commit's run has finished, else from the newest records saved.
 name: checks
 run-name: "${{ github.event_name == 'push' && format('{0}: {1}', github.ref_name, github.event.head_commit.message) || github.event.pull_request.title || 'checks (manual run)' }}"
 
@@ -73,14 +74,21 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
           persist-credentials: false
+      - name: Find the commit this change starts from
+        id: base
+        # An empty answer leaves only the newest records to restore.
+        run: echo "commit=$(git merge-base "$BASE" HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          # What each test loads, recorded on some earlier commit by the nightly run or the lua-deps job below. KSTYLEUI_DEPS_VERIFY
-          # keeps only the records whose files read the same here, the files this change edits as its merge base holds them;
-          # the other tests, and every test without this file, run.
+          # What each test loads, recorded by the nightly run or the lua-deps job below: at this change's merge base when that
+          # commit's run saved records, else at whichever commit saved the newest. KSTYLEUI_DEPS_VERIFY keeps only the records
+          # whose files read the same here, the files this change edits other than a module's TOC or XML as its merge base
+          # holds them; the other tests, and every test without this file, run.
           path: /home/runner/lua-deps.json
-          key: lua-deps-
-          restore-keys: lua-deps-
+          key: lua-deps-${{ steps.base.outputs.commit }}-
+          restore-keys: |
+            lua-deps-${{ steps.base.outputs.commit }}-
+            lua-deps-
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/lua51/*.deb
@@ -127,16 +135,17 @@ jobs:
         env:
           SHARDS: ${{ runner.temp }}/shards
           RECORDS: /home/runner/lua-deps.json
-        # Each slice's file also carries the records it restored, some made on an older commit; only those whose files,
-        # listings and tracked names are unchanged here are kept.
+        # Each slice's file also carries the records it restored, some made on an older commit; only those made from the
+        # test file as this commit holds it, whose files, listings and tracked names are unchanged here, are kept.
         run: |
           python3 Tools/regression/affected.py merge --out "$RECORDS" "$SHARDS"/*/lua-deps.json
           if [ -f "$RECORDS" ]; then echo saved=true >> "$GITHUB_OUTPUT"; fi
       - if: steps.merge.outputs.saved == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
+          # The commit comes first so a later change based on it restores these records before any newer ones.
           path: /home/runner/lua-deps.json
-          key: lua-deps-${{ github.run_id }}-${{ github.run_attempt }}
+          key: lua-deps-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   lint-python-package:
     name: lint, python and package

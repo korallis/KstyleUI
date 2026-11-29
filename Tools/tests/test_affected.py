@@ -1,6 +1,7 @@
 """Tests for Tools/regression/affected.py and run-all.sh --affected: picking the Lua tests a change can reach."""
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -433,41 +434,80 @@ class WeighAtTheBaseTest(GitRepoCase):
         self.assertEqual(weighed, {}, "an added name changes what both read")
         self.assertEqual(weighed.stale, frozenset(["lists", "tracks"]))
 
+    def test_a_changed_module_toc_or_xml_still_counts_as_it_is_now_so_its_readers_run(self):
+        # Review finding: a module XML may list a file outside its folder, so the module rule cannot stand in for its readers.
+        self.commit({"KstyleUI_X/X.toc": "a.lua\n", "KstyleUI_X/X.xml": "<Ui/>\n", "KstyleUI_X/a.lua": "1\n"})
+        affected.save_cache(self.cache, {"toc": self.made(files=["KstyleUI_X/X.toc"]), "xml": self.made(files=["KstyleUI_X/X.xml"]),
+                                         "lua": self.made(files=["KstyleUI_X/a.lua"])})
+        self.git("checkout", "-q", "-b", "work")
+        self.commit({"KstyleUI_X/X.toc": "a.lua\nb.lua\n", "KstyleUI_X/X.xml": '<Ui><Script file="..\\Core\\c.lua"/></Ui>\n',
+                     "KstyleUI_X/a.lua": "2\n"})
+        weighed, _ = self.load()
+        self.assertEqual(sorted(weighed), ["lua"], "the Lua file's edit still counts as the merge base holds it")
+        self.assertEqual(weighed.stale, frozenset(["toc", "xml"]))
+        _, changes = affected.changed_files("staging", cwd=self.repo)
+        chosen, _ = affected.select(["lua", "toc", "xml"], changes, weighed)
+        self.assertEqual(sorted(chosen), ["lua", "toc", "xml"])
+        self.assertEqual(chosen["xml"], "its saved record is out of date: something it read has changed since")
+
 
 class MergeTest(GitRepoCase):
     """Task intent: a push's checks run saves only records that hold at its commit, so none from an older commit
     stands where something it read has changed."""
 
+    def made(self, test, *files, sha=None):
+        """A record of test reading files, made from the test file as the repository holds it unless sha is given."""
+        return record(files=files, sha=affected.fingerprint(self.repo / test) if sha is None else sha,
+                      seen=affected.seen(record(files=files), self.repo))
+
     def test_keeps_for_each_test_the_first_record_that_holds_and_writes_nothing_when_none_does(self):
-        self.commit({"x.lua": "1\n", "y.lua": "1\n"})
-        old = record(files=["x.lua"], seen=affected.seen(record(files=["x.lua"]), self.repo))
+        self.commit({"x.lua": "1\n", "y.lua": "1\n", "test-a.lua": "a\n", "test-b.lua": "b\n", "test-gone.lua": "g\n"})
+        old, gone = self.made("test-a.lua", "x.lua"), self.made("test-gone.lua", "x.lua")
         self.commit({"x.lua": "2\n"})
-        fresh = record(files=["x.lua", "y.lua"], seen=affected.seen(record(files=["x.lua", "y.lua"]), self.repo))
-        same = record(files=["y.lua"], seen=affected.seen(record(files=["y.lua"]), self.repo))
+        fresh, same = self.made("test-a.lua", "x.lua", "y.lua"), self.made("test-b.lua", "y.lua")
         one, two, out = (self.repo / name for name in ("one.json", "two.json", "out.json"))
-        affected.save_cache(one, {"a": old, "b": same, "gone": old})
-        affected.save_cache(two, {"a": fresh, "b": same, "gone": old})
+        affected.save_cache(one, {"test-a.lua": old, "test-b.lua": same, "test-gone.lua": gone})
+        affected.save_cache(two, {"test-a.lua": fresh, "test-b.lua": same, "test-gone.lua": gone})
         kept, dropped = affected.merge([str(one), str(two), str(self.repo / "missing.json")], out, self.repo)
-        self.assertEqual(kept, {"a": fresh, "b": same})
-        self.assertEqual(dropped, {"gone"})
-        self.assertEqual(affected.load_cache(out), {"a": fresh, "b": same})
+        self.assertEqual(kept, {"test-a.lua": fresh, "test-b.lua": same})
+        self.assertEqual(dropped, {"test-gone.lua"})
+        self.assertEqual(affected.load_cache(out), {"test-a.lua": fresh, "test-b.lua": same})
         out.unlink()
-        self.assertEqual(affected.merge([str(one)], out, self.repo)[0], {"b": same})
+        self.assertEqual(affected.merge([str(one)], out, self.repo)[0], {"test-b.lua": same})
         self.assertEqual(affected.merge([str(self.repo / "missing.json")], out, self.repo), ({}, set()))
-        affected.write_cache(one, {"gone": old})
+        affected.write_cache(one, {"test-gone.lua": gone})
         out.unlink()
-        self.assertEqual(affected.merge([str(one)], out, self.repo), ({}, {"gone"}))
+        self.assertEqual(affected.merge([str(one)], out, self.repo), ({}, {"test-gone.lua"}))
         self.assertFalse(out.exists(), "nothing holds, so nothing is written for the workflow to save")
 
+    def test_a_copy_made_from_an_older_test_file_loses_to_the_fresh_one_and_a_deleted_test_keeps_none(self):
+        # Review finding: seen rarely covers the test file itself, so a restored copy of an edited test would otherwise win.
+        self.commit({"x.lua": "1\n", "test-a.lua": "old\n", "test-gone.lua": "1\n"})
+        restored, gone = self.made("test-a.lua", "x.lua"), self.made("test-gone.lua", "x.lua")
+        self.commit({"test-a.lua": "new\n"})
+        self.git("rm", "-q", "test-gone.lua")
+        traced = self.made("test-a.lua", "x.lua")
+        self.assertEqual(restored["seen"], traced["seen"], "both copies read the same files; only the test file differs")
+        one, two, out = (self.repo / name for name in ("one.json", "two.json", "out.json"))
+        affected.write_cache(one, {"test-a.lua": restored, "test-gone.lua": gone})
+        affected.write_cache(two, {"test-a.lua": traced, "test-gone.lua": gone})
+        self.assertEqual(affected.merge([str(one), str(two)], out, self.repo), ({"test-a.lua": traced}, {"test-gone.lua"}))
+        affected.write_cache(one, {"test-a.lua": dict(traced, sha=""), "test-gone.lua": dict(gone, sha="")})
+        out.unlink()
+        self.assertEqual(affected.merge([str(one)], out, self.repo), ({}, {"test-a.lua", "test-gone.lua"}),
+                         "a record with no test file hash is never kept, even for a test that is not there")
+
     def test_the_command_reports_what_it_kept(self):
-        self.commit({"y.lua": "1\n"})
+        self.commit({"y.lua": "1\n", "test-b.lua": "b\n"})
         cache = self.repo / "one.json"
-        affected.save_cache(cache, {"b": record(files=["y.lua"], seen=affected.seen(record(files=["y.lua"]), self.repo))})
+        affected.save_cache(cache, {"test-b.lua": self.made("test-b.lua", "y.lua")})
         done = subprocess.run([sys.executable, str(REGRESSION / "affected.py"), "merge", "--out", "out.json", "one.json"],
                               cwd=self.repo, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(done.stdout, "records: kept 1 that hold at this commit from 1 files and dropped 0; wrote out.json\n")
-        self.assertEqual(sorted(affected.load_cache(self.repo / "out.json")), ["b"])
+        digest = hashlib.sha256((self.repo / "out.json").read_bytes()).hexdigest()
+        self.assertEqual(done.stdout, "records: kept 1 that hold at this commit from 1 files and dropped 0; "
+                                      "wrote out.json, sha256 " + digest + "\n")
+        self.assertEqual(sorted(affected.load_cache(self.repo / "out.json")), ["test-b.lua"])
 
 
 @unittest.skipUnless(lua() and BASH, "needs a Lua interpreter and bash")

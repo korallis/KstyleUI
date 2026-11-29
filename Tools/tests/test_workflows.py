@@ -292,17 +292,20 @@ class WorkflowsTest(unittest.TestCase):
             return done.returncode, out
 
     def test_a_run_for_anything_but_a_pull_request_saves_the_records_that_hold_at_its_commit(self):
-        # Task intent: pull requests start from records one push old, not a day old, and no failing or stale record is saved.
+        # Task intent: pull requests start from records of their base commit, not a day old, and no failing or stale record is saved.
         jobs = jobs_of((WORKFLOWS / "checks.yml").read_text(encoding="utf-8"))
         upload = jobs["lua"][jobs["lua"].index("      - name: Keep this slice's records for the lua-deps job\n"):]
         self.assertIn("        if: github.event_name != 'pull_request'\n", upload)
         self.assertIn("          path: /home/runner/lua-deps.json\n", upload)
         self.assertIn("      KSTYLEUI_DEPS_CACHE: /home/runner/lua-deps.json\n", jobs["lua"])
         job = jobs["lua-deps"]
-        self.assertIn("    needs: [lua]\n    # Only after every slice passed", job, "an if with no status check keeps success()")
-        self.assertIn("    if: github.event_name != 'pull_request'\n", job)
-        self.assertIn("          path: /home/runner/lua-deps.json\n          key: lua-deps-${{ github.run_id }}-${{ github.run_attempt }}\n",
-                      job, "the save uses the path the lua job restores, under a key a rerun cannot collide with")
+        self.assertIn("\n    needs: [lua]\n", job)
+        self.assertEqual(re.findall(r"(?m)^ +(?:- )?if: (.*)$", job),
+                         ["github.event_name != 'pull_request'", "steps.merge.outputs.saved == 'true'"],
+                         "with no status function an if keeps success(), so a failed slice saves nothing")
+        self.assertIn("          path: /home/runner/lua-deps.json\n"
+                      "          key: lua-deps-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}\n",
+                      job, "the save uses the path the lua job restores, under its commit and a key a rerun cannot collide with")
         self.assertIn("      - if: steps.merge.outputs.saved == 'true'\n        uses: actions/cache/save@", job)
         step = job[job.index("      - name: Keep the records that hold at this commit\n"):]
         script = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0])
@@ -313,19 +316,25 @@ class WorkflowsTest(unittest.TestCase):
             (root / "Tools" / "regression").mkdir(parents=True)
             (root / "Tools" / "regression" / "affected.py").write_bytes((REPO / "Tools" / "regression" / "affected.py").read_bytes())
             (root / "x.lua").write_text("1\n", encoding="utf-8")
+            for name in ("test-1.lua", "test-2.lua"):
+                (root / "Tools" / "regression" / name).write_text("-- " + name + "\n", encoding="utf-8")
             subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
             subprocess.run(["git", "add", "-A"], cwd=root, env=env, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, env=env, check=True)
-            holds = subprocess.run(["python3", "-c", "import sys; sys.path.insert(0, 'Tools/regression'); import affected; "
-                                    "print(affected.seen({'files': ['x.lua']}))"], cwd=root, capture_output=True, text=True,
-                                   check=True).stdout.strip()
+            holds, sha = subprocess.run(["python3", "-c", "import sys; sys.path.insert(0, 'Tools/regression'); import affected; "
+                                         "print(affected.seen({'files': ['x.lua']}), affected.fingerprint('Tools/regression/test-1.lua'))"],
+                                        cwd=root, capture_output=True, text=True, check=True).stdout.split()
+
+            def record(seen, made_from, note):
+                return {"files": ["x.lua"], "idle": [], "listings": [], "names": [], "sha": made_from, "seen": seen, "note": note}
             shards = root / "shards"
-            for name, seen in (("lua-deps-1", holds), ("lua-deps-2", "made on another commit")):
+            slices = {"lua-deps-1": {"Tools/regression/test-1.lua": record(holds, "an older test-1.lua", "restored")},
+                      "lua-deps-2": {"Tools/regression/test-1.lua": record(holds, sha, "traced"),
+                                     "Tools/regression/test-2.lua": record("made on another commit", sha, "stale")}}
+            for name, tests in slices.items():
                 (shards / name).mkdir(parents=True)
-                (shards / name / "lua-deps.json").write_text(json.dumps({"version": 4, "tests": {
-                    "Tools/regression/test-" + name[-1] + ".lua": {"files": ["x.lua"], "idle": [], "listings": [], "names": [],
-                                                                    "sha": "", "seen": seen}}}), encoding="utf-8")
-            for folder, saved in ((shards, ["test-1.lua"]), (root / "none", None)):
+                (shards / name / "lua-deps.json").write_text(json.dumps({"version": 4, "tests": tests}), encoding="utf-8")
+            for folder, saved in ((shards, {"test-1.lua": "traced"}), (root / "none", None)):
                 with self.subTest(folder=folder.name):
                     out, records = root / ("out-" + folder.name), root / ("records-" + folder.name + ".json")
                     done = subprocess.run(["bash", "-e", "-c", script], cwd=root, capture_output=True, text=True,
@@ -336,7 +345,33 @@ class WorkflowsTest(unittest.TestCase):
                         continue
                     self.assertEqual(out.read_text(encoding="utf-8"), "saved=true\n")
                     tests = json.loads(records.read_text(encoding="utf-8"))["tests"]
-                    self.assertEqual([Path(test).name for test in tests], saved, "the record made on another commit is dropped")
+                    self.assertEqual({Path(test).name: record["note"] for test, record in tests.items()}, saved,
+                                     "the copy made from an older test file and the record made on another commit are dropped")
+
+    def test_a_pull_request_restores_the_records_saved_for_its_merge_base_first(self):
+        # Review finding: the newest records may belong to a commit after the base, which leaves out every test it reaches.
+        job = jobs_of((WORKFLOWS / "checks.yml").read_text(encoding="utf-8"))["lua"]
+        self.assertIn("          key: lua-deps-${{ steps.base.outputs.commit }}-\n          restore-keys: |\n"
+                      "            lua-deps-${{ steps.base.outputs.commit }}-\n            lua-deps-\n", job)
+        step = job[job.index("      - name: Find the commit this change starts from\n"):]
+        self.assertLess(step.index("        id: base\n"), step.index("      - uses: actions/cache/restore@"))
+        script = step.split("        run: ", 1)[1].split("\n", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@example.com", GIT_CONFIG_GLOBAL=os.devnull)
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            for message in ("base", "change"):
+                subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", message], cwd=root, env=env, check=True)
+            base = subprocess.run(["git", "rev-parse", "HEAD^1"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+            for given, commit in (("HEAD^1", base), ("no-such-commit", "")):
+                with self.subTest(base=given):
+                    out = root / ("out-" + given.replace("^", "-"))
+                    done = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=root, capture_output=True, text=True,
+                                          env=dict(env, BASE=given, GITHUB_OUTPUT=str(out)))
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                    self.assertEqual(out.read_text(encoding="utf-8"), "commit=" + commit + "\n",
+                                     "an unknown base restores only the newest records")
 
     def test_the_lua_jobs_skip_only_when_nothing_reaches_a_lua_test(self):
         # Review finding: a scope that cannot be worked out must fail, never skip the tests.
@@ -372,7 +407,7 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn('      KSTYLEUI_RELEASE: "1"\n', jobs["lint-python-package"])
         self.assertIn("run: bash scripts/gate.sh python\n", jobs["lint-python-package"])
         self.assertIn('--shard "$SHARD/$SHARD_TOTAL" --affected 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n', jobs["lua"])
-        self.assertIn("key: lua-deps-${{ github.run_id }}", jobs["lua-deps"])
+        self.assertIn("key: lua-deps-${{ github.sha }}-${{ github.run_id }}\n", jobs["lua-deps"])
 
     def test_a_pull_request_runs_the_full_suite_only_when_it_gets_the_full_suite_label(self):
         # The captain's choice on this change's review: see the full nightly run pass before merging.
