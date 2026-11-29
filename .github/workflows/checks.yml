@@ -112,6 +112,9 @@ jobs:
           path: /home/runner/lua-deps.json
           # A slice that ran no test and restored no records has no file.
           if-no-files-found: ignore
+          # A rerun slice replaces its own upload from the earlier attempt, which would otherwise fail on the name; a slice
+          # that is not rerun keeps its upload for the lua-deps job.
+          overwrite: true
           retention-days: 2
 
   lua-deps:

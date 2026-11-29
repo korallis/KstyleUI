@@ -79,6 +79,8 @@ jobs:
           name: lua-deps-${{ matrix.shard }}
           path: /home/runner/lua-deps.json
           if-no-files-found: error
+          # A rerun slice replaces its own upload from the earlier attempt, which would otherwise fail on the name.
+          overwrite: true
           retention-days: 2
 
   lua-deps:

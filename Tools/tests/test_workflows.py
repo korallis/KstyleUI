@@ -297,6 +297,7 @@ class WorkflowsTest(unittest.TestCase):
         upload = jobs["lua"][jobs["lua"].index("      - name: Keep this slice's records for the lua-deps job\n"):]
         self.assertIn("        if: github.event_name != 'pull_request'\n", upload)
         self.assertIn("          path: /home/runner/lua-deps.json\n", upload)
+        self.assertIn("          overwrite: true\n", steps_after(upload, 0), "a rerun slice must replace its own upload")
         self.assertIn("      KSTYLEUI_DEPS_CACHE: /home/runner/lua-deps.json\n", jobs["lua"])
         job = jobs["lua-deps"]
         self.assertIn("\n    needs: [lua]\n", job)
@@ -321,16 +322,17 @@ class WorkflowsTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
             subprocess.run(["git", "add", "-A"], cwd=root, env=env, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, env=env, check=True)
-            holds, sha = subprocess.run(["python3", "-c", "import sys; sys.path.insert(0, 'Tools/regression'); import affected; "
-                                         "print(affected.seen({'files': ['x.lua']}), affected.fingerprint('Tools/regression/test-1.lua'))"],
-                                        cwd=root, capture_output=True, text=True, check=True).stdout.split()
+            holds, sha1, sha2 = subprocess.run(
+                ["python3", "-c", "import sys; sys.path.insert(0, 'Tools/regression'); import affected; "
+                 "print(affected.seen({'files': ['x.lua']}), *(affected.fingerprint('Tools/regression/test-' + n + '.lua') for n in '12'))"],
+                cwd=root, capture_output=True, text=True, check=True).stdout.split()
 
             def record(seen, made_from, note):
                 return {"files": ["x.lua"], "idle": [], "listings": [], "names": [], "sha": made_from, "seen": seen, "note": note}
             shards = root / "shards"
             slices = {"lua-deps-1": {"Tools/regression/test-1.lua": record(holds, "an older test-1.lua", "restored")},
-                      "lua-deps-2": {"Tools/regression/test-1.lua": record(holds, sha, "traced"),
-                                     "Tools/regression/test-2.lua": record("made on another commit", sha, "stale")}}
+                      "lua-deps-2": {"Tools/regression/test-1.lua": record(holds, sha1, "traced"),
+                                     "Tools/regression/test-2.lua": record("made on another commit", sha2, "stale")}}
             for name, tests in slices.items():
                 (shards / name).mkdir(parents=True)
                 (shards / name / "lua-deps.json").write_text(json.dumps({"version": 4, "tests": tests}), encoding="utf-8")
@@ -407,6 +409,8 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn('      KSTYLEUI_RELEASE: "1"\n', jobs["lint-python-package"])
         self.assertIn("run: bash scripts/gate.sh python\n", jobs["lint-python-package"])
         self.assertIn('--shard "$SHARD/$SHARD_TOTAL" --affected 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n', jobs["lua"])
+        upload = jobs["lua"][jobs["lua"].index("      - uses: actions/upload-artifact@"):]
+        self.assertIn("          overwrite: true\n", steps_after(upload, 0), "a rerun slice must replace its own upload")
         self.assertIn("key: lua-deps-${{ github.sha }}-${{ github.run_id }}\n", jobs["lua-deps"])
 
     def test_a_pull_request_runs_the_full_suite_only_when_it_gets_the_full_suite_label(self):
