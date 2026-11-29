@@ -1,4 +1,4 @@
--- crest_badge_order.lua: Order.Check(split, classes) builds the HUD scene's action bars for each class named with every crest tracker lit (RENDER_TRACKERS=lit) and two trinkets worn, then builds every crest piece the class can show: each talent tree in turn, with the lit story's spells, every spell, and every spell but the centrepiece's talents and a priest's shadow spells, the hunter's hawk perches out, then with the rail and the centrepiece off, and the priest in a party and a raid. At each of six screens it asserts that every frame under the crest hub draws below the level badge's own frame, except the five-second ring, which draws above it round the badge, and that the crest and the badge draw below every shown action slot. The owner chose that crest bursts keep their size and pass behind the slots and the badge, so the order is checked whatever a piece's size, place or alpha. With split nil the bars stay joined, "slab" switches the Medallions slab off and "moved" moves bar 2 up out of line, so the crest stands on its own Crest Layout element.
+-- crest_badge_order.lua: Order.Check(split, classes) builds the HUD scene's action bars for each class named with every crest tracker lit (RENDER_TRACKERS=lit) and two trinkets worn, then builds every crest piece the class can show: each talent tree in turn, with the lit story's spells, every spell, and every spell but the centrepiece's talents and a priest's shadow spells, the hunter's hawk perches out, then with the rail and the centrepiece off, and the priest in a party and a raid. At each of six screens it checks the bar mode again, walks the hub's frames as they stand then, and asserts that every one draws below the level badge's own frame, except the five-second ring, which draws above it round the badge, and that the crest and the badge draw below every shown action slot. At each screen a slot's proc and a level-up then play the hub's 3D scenes, with the models behind the crest and on it, and each shown scene must draw below the badge and the slots too. At the first screen a crest piece raised to the badge, then to a slot, must be the first frame the check names, so the check is seen to reach the pieces and not only the hub's own art. The owner chose that crest bursts keep their size and pass behind the slots and the badge, so the order is checked whatever a piece's size, place or alpha. With split nil the bars stay joined, "slab" switches the Medallions slab off and "moved" moves bar 2 up out of line, so the crest stands on its own Crest Layout element.
 local Order = {}
 
 local SCREENS = { { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
@@ -8,6 +8,8 @@ local SPLIT_MOVE = 14
 -- Shadowform and Shadow Weaving's ranks (Forever spell IDs, as KstyleUI_ActionBars/SlabVigil.lua names them): a priest who knows
 -- neither builds the healer's crest pieces.
 local SHADOW = { 15473, 15257, 15331, 15332, 15333, 15334 }
+-- Core/EffectModels.lua refuses a second hub model within 2.5 s of the last, so each scene starts this much later on the clock.
+local MODEL_GAP = 3
 
 local function Strata(frame)
 	while frame do
@@ -25,6 +27,16 @@ end
 local function Under(frame, over)
 	local a, b = RANK[Strata(frame)], RANK[Strata(over)]
 	return a < b or a == b and frame:GetFrameLevel() < over:GetFrameLevel()
+end
+
+local function Above(frames, over)
+	local n, first = 0, nil
+	for _, f in ipairs(frames) do
+		if not Under(f, over) then
+			n, first = n + 1, first or f
+		end
+	end
+	return n, first
 end
 
 local function Walk(frame, skip, out)
@@ -79,7 +91,6 @@ function Order.Check(split, classes)
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local env, Slab = measured, ns.Slab
 		local hub = Slab.hub
-		assert((hub:GetParent() == Slab.crest) == (split ~= nil), class .. " " .. mode .. ": the crest stands " .. (split and "on its own element" or "in the joined slab's gap"))
 		env.GetInventoryItemID = function(_, slot) return slot == 13 and 5002 or slot == 14 and 5003 or nil end
 		env.C_Item.GetItemSpell = function(id) if id == 5002 or id == 5003 then return "Use", id + 4000 end end
 		env.GetTotemInfo = env.GetTotemInfo or function() return false, "", 0, 0, 0, 1, 0 end
@@ -122,36 +133,44 @@ function Order.Check(split, classes)
 				ns.SlabTrackers.Update()
 			end
 		end
-		local form = ns.SlabTrackers.state.forms.crest
-		assert(form, class .. " " .. mode .. ": the trackers stand on the crest")
-		local badge, owners, skip, rings = hub.badge, {}, {}, {}
-		assert(badge and hub.plaque:GetParent() == badge and hub.level:GetParent() == badge, class .. " " .. mode .. ": the plaque and the level number stand on the badge's own frame")
-		skip[badge] = true
-		for _, piece in pairs(form.pieces) do
-			for _, face in ipairs({ piece, unpack(piece.twins or {}) }) do
-				owners[face] = piece.spec.key
-				if piece.spec.key == "crestFiveSecond" then
-					skip[face], rings[#rings + 1] = true, face
+		local proc
+		for n = 1, 12 do
+			local action = env._game.slots[n]
+			if not proc and action and action.type == "spell" then proc = action.id end
+		end
+		assert(proc, class .. " " .. mode .. ": a spell on the first bar to proc")
+		local badge, frames, owners
+		local function Measure(at)
+			assert((hub:GetParent() == Slab.crest) == (split ~= nil), at .. ": the crest stands " .. (split and "on its own element" or "in the joined slab's gap"))
+			local form = ns.SlabTrackers.state.forms.crest
+			assert(form, at .. ": the trackers stand on the crest")
+			badge = hub.badge
+			assert(badge and hub.plaque:GetParent() == badge and hub.level:GetParent() == badge, at .. ": the plaque and the level number stand on the badge's own frame")
+			local skip, rings = { [badge] = true }, {}
+			owners = {}
+			for name, piece in pairs(form.pieces) do
+				for _, face in ipairs({ piece, unpack(piece.twins or {}) }) do
+					owners[face] = piece.spec.key or tostring(name)
+					if piece.spec.key == "crestFiveSecond" then
+						skip[face], rings[#rings + 1] = true, face
+					end
 				end
 			end
-		end
-		assert((#rings > 0) == (MANA[class] == true), class .. " " .. mode .. ": the five-second ring is built exactly for a mana class (" .. #rings .. ")")
-		local frames = Walk(hub, skip, {})
-		local ringFrames = {}
-		for _, ring in ipairs(rings) do
-			Walk(ring, {}, ringFrames)
-		end
-		local faces, built = 0, 0
-		for _, f in ipairs(frames) do
-			faces = faces + (owners[f] and 1 or 0)
-		end
-		for face in pairs(owners) do
-			built = built + (skip[face] and 0 or 1)
-		end
-		assert(faces == built, string.format("%s %s: every crest piece stands under the hub (%d of %d)", class, mode, faces, built))
-		for i, size in ipairs(SCREENS) do
-			local at = class .. " " .. mode .. " " .. size[1] .. "x" .. size[2]
-			if i > 1 then Screen(env, size[1], size[2]) end
+			assert((#rings > 0) == (MANA[class] == true), at .. ": the five-second ring is built exactly for a mana class (" .. #rings .. ")")
+			frames = Walk(hub, skip, {})
+			local ringFrames = {}
+			for _, ring in ipairs(rings) do
+				Walk(ring, {}, ringFrames)
+			end
+			local faces, built = 0, 0
+			for _, f in ipairs(frames) do
+				faces = faces + (owners[f] and 1 or 0)
+			end
+			for face in pairs(owners) do
+				built = built + (skip[face] and 0 or 1)
+			end
+			assert(faces == built, string.format("%s: every crest piece stands under the hub (%d of %d)", at, faces, built))
+			assert(#frames > 100 and faces > 10, string.format("%s: the hub's own art and the crest pieces are measured (%d frames, %d pieces)", at, #frames, faces))
 			assert(hub:IsVisible() and hub.level:IsVisible() and hub.level:GetText() ~= "", at .. ": the crest and its level number show")
 			local slot
 			for _, bar in pairs(ns.bars) do
@@ -161,19 +180,68 @@ function Order.Check(split, classes)
 			end
 			assert(slot, at .. ": a shown action slot to measure against")
 			assert(Under(badge, slot), at .. ": the level badge draws below the action slots")
-			local over, first = 0, nil
-			for _, f in ipairs(frames) do
-				assert(Under(f, slot), at .. ": a frame of " .. Name(f, owners, hub) .. " at " .. Strata(f) .. " level " .. f:GetFrameLevel() .. " draws at or above an action slot")
-				if not Under(f, badge) then
-					over, first = over + 1, first or f
-				end
-			end
-			assert(over == 0, first and string.format("%s: %d crest frames draw at or above the level badge (level %d), first %s at level %d", at, over, badge:GetFrameLevel(), Name(first, owners, hub), first:GetFrameLevel()))
+			local n, first = Above(frames, slot)
+			assert(n == 0, first and string.format("%s: %d crest frames draw at or above an action slot (%s level %d), first %s at %s level %d", at, n, Strata(slot), slot:GetFrameLevel(), Name(first, owners, hub), Strata(first), first:GetFrameLevel()))
+			n, first = Above(frames, badge)
+			assert(n == 0, first and string.format("%s: %d crest frames draw at or above the level badge (level %d), first %s at level %d", at, n, badge:GetFrameLevel(), Name(first, owners, hub), first:GetFrameLevel()))
 			for _, f in ipairs(ringFrames) do
 				assert(Under(badge, f) and Under(f, slot), at .. ": the five-second ring draws above the level badge and below the action slots")
 			end
+			return slot
 		end
-		assert(#frames > 100 and faces > 10, class .. " " .. mode .. ": the hub's own art and the crest pieces are measured (" .. #frames .. " frames, " .. faces .. " pieces)")
+		local function Scenes(at, slot)
+			local fires = {
+				{ "proc", function()
+					env.FireEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", proc)
+					env.RunTimers()
+					env.FireEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", proc)
+				end },
+				{ "level-up", function() env.FireEvent("PLAYER_LEVEL_UP", tonumber(hub.level:GetText()) or 60) end },
+			}
+			for _, behind in ipairs({ false, true }) do
+				env.KstyleUI.Options.Write("ActionBars", "bezelModels", behind)
+				env.RunTimers()
+				for _, fire in ipairs(fires) do
+					local what = string.format("%s: the hub's 3D %s scene with the models %s the crest", at, fire[1], behind and "behind" or "on")
+					env._time = env._time + MODEL_GAP
+					fire[2]()
+					local shown = 0
+					for _, f in ipairs(env._frames) do
+						if f:GetObjectType() == "ModelScene" and f:IsVisible() then
+							shown = shown + 1
+							assert(Under(f, badge) and Under(f, slot), string.format("%s draws at %s level %d, at or above the level badge (level %d) or an action slot", what, Strata(f), f:GetFrameLevel(), badge:GetFrameLevel()))
+						end
+					end
+					assert(shown > 0, what .. " shows")
+					env.KstyleUI.Effects.StopModels("hub")
+					env.RunTimers()
+				end
+			end
+		end
+		for i, size in ipairs(SCREENS) do
+			local at = class .. " " .. mode .. " " .. size[1] .. "x" .. size[2]
+			if i > 1 then Screen(env, size[1], size[2]) end
+			local slot = Measure(at)
+			if i == 1 then
+				local key, piece
+				for _, each in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
+					local k = each.spec.key
+					if k and k ~= "crestFiveSecond" and (not key or k < key) then key, piece = k, each end
+				end
+				local level, strata = piece:GetFrameLevel(), piece:GetFrameStrata()
+				piece:SetFrameLevel(badge:GetFrameLevel())
+				local _, first = Above(frames, badge)
+				assert(first == piece, at .. ": " .. key .. " raised to the level badge is the first frame the check names, not " .. (first and Name(first, owners, hub) or "none"))
+				piece:SetFrameStrata(Strata(slot))
+				piece:SetFrameLevel(slot:GetFrameLevel())
+				_, first = Above(frames, slot)
+				assert(first == piece, at .. ": " .. key .. " raised to an action slot is the first frame the check names, not " .. (first and Name(first, owners, hub) or "none"))
+				piece:SetFrameStrata(strata)
+				piece:SetFrameLevel(level)
+				Measure(at .. " after the raised piece is put back")
+			end
+			Scenes(at, slot)
+		end
 		assert(#env._errors == 0, class .. " " .. mode .. ": " .. tostring(env._errors[1]))
 	end
 	-- A class's scene holds about 700 MB; collecting once its locals are out of scope frees it before the next class builds.
