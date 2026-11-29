@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by up to a pixel keeps the HUD at the largest step under the size limit, under Auto and under Interface size 1, while a rounding touch of more than a pixel still keeps the step below and a real overlap of under a pixel still fails the fit test.
+-- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by under a pixel keeps the HUD at the largest step under the size limit, under Auto and under Interface size 1, with the cast bars on the player and target frames ending on bars 1 and 2, while a rounding touch of more than a pixel still keeps the step below and a real overlap of under a pixel still fails the fit test.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout)
@@ -44,6 +44,16 @@ do
 	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
 	assert(K.Scale.AppliedUserScale() == want, label .. ", Interface size 1: keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 
+	-- At this size rounding makes bar 1 meet the player frame, and a cast bar that filled the frames' reserve covered the top
+	-- pixel row of bars 1 and 2 while casting. The cast bars end on the last whole pixel inside the reserve instead.
+	local units = env._addons.KstyleUI_UnitFrames
+	for _, pair in ipairs({ { "player", "bar1" }, { "target", "bar2" } }) do
+		local strip = units.CastBars.Inline(pair[1])[1].frame
+		local bar = K.Layout.Element("actionbars." .. pair[2]).frame
+		local over = (bar:GetTop() * bar:GetEffectiveScale() - strip:GetBottom() * strip:GetEffectiveScale()) * height / 768
+		assert(over <= 1e-6, label .. ": the " .. pair[1] .. " frame's cast bar ends at or above " .. pair[2] .. ", got " .. over .. " pixels over it")
+	end
+
 	-- Rounding may let the two meet only while they stand apart without it. The size limit first keeps every pair that
 	-- overlaps at half the smallest size, with the story cards and the consumables bar off, so those pairs are kept here from
 	-- the unraised layout; then bar 1 is raised into the frame by a fraction of a pixel. That overlap is not kept and rounds to
@@ -68,7 +78,7 @@ end
 
 -- KSTY-315: the game aligns each frame to whole pixels, so a touch through rounding is drawn. At 3840x1600 under Healer the
 -- step under the size limit rounds bar 1 1.25 pixels into the player frame, and the cast bar under the frame then covers two
--- pixel rows of bar 1. Rounding alone may let the two meet by one pixel at most, as the micro menu and bag bar may.
+-- pixel rows of bar 1. Rounding alone may let the two meet by under a pixel, where the cast bar ends on bar 1.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer")
@@ -79,4 +89,4 @@ do
 	assert(math.abs(K.Scale.AppliedUserScale() - 21 * step) < 1e-9, label .. ": keep step 21, " .. 21 * step .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
-print("hud bar shapes rounding ok: a touch of up to a pixel keeps the largest step, one of more keeps the step below, a real overlap still fails")
+print("hud bar shapes rounding ok: a touch under a pixel keeps the largest step with the cast bars clear, one of more keeps the step below, a real overlap still fails")

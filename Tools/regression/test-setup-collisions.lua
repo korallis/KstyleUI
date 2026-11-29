@@ -359,8 +359,8 @@ do
 	assert(MK.ErrorCount() == 0 and #menv._errors == 0, tostring(menv._errors[1]))
 end
 
--- Only the shared micro/bags dock edge, and bar 1 on the player frame in the joined Medallions slab where only rounding makes
--- them meet, get a one-pixel contact allowance, never a general overlap tolerance.
+-- Only the shared micro/bags dock edge (one pixel) and bar 1 on the player frame in the joined Medallions slab where only
+-- rounding makes them meet (under a pixel) get a contact allowance, never a general overlap tolerance.
 do
 	local get = Layouts.Positions
 	local k = 0.6

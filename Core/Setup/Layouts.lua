@@ -1914,7 +1914,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
 						local barOnPlayer = joined and ((key == "actionbars.bar1" and rect.key == "unitframes.player") or (key == "unitframes.player" and rect.key == "actionbars.bar1"))
 						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key)
-							and (not barOnPlayer or state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1
+							and (not barOnPlayer or state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1 - EXACT_SLACK
 								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
 							return false
 						end
