@@ -2,6 +2,7 @@
 # Lint covers the changed files; Lua runs only the test files the change can reach (none for docs); Python leaves out tool tests
 # whose tool is unchanged and the render comparison. A change to the gate or the Lua runner also runs the two gate commands
 # AGENTS.md names on Windows. nightly.yml runs everything. The base is the pushed range's start on a push, else HEAD^1.
+# A run for anything but a pull request saves what each Lua test loaded, so the next pull requests start from records one push old.
 name: checks
 run-name: "${{ github.event_name == 'push' && format('{0}: {1}', github.ref_name, github.event.head_commit.message) || github.event.pull_request.title || 'checks (manual run)' }}"
 
@@ -74,8 +75,9 @@ jobs:
           persist-credentials: false
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          # What each test loads, recorded by the nightly run on some earlier commit. KSTYLEUI_DEPS_VERIFY keeps only the records
-          # whose files still read the same here; the other tests, and every test without this file, run.
+          # What each test loads, recorded on some earlier commit by the nightly run or the lua-deps job below. KSTYLEUI_DEPS_VERIFY
+          # keeps only the records whose files read the same here, the files this change edits as its merge base holds them;
+          # the other tests, and every test without this file, run.
           path: /home/runner/lua-deps.json
           key: lua-deps-
           restore-keys: lua-deps-
@@ -94,6 +96,47 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
         run: bash Tools/regression/run-all.sh --shard "$SHARD/$SHARD_TOTAL" --affected "$BASE"
+      - name: Keep this slice's records for the lua-deps job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lua-deps-${{ matrix.shard }}
+          path: /home/runner/lua-deps.json
+          # A slice that ran no test and restored no records has no file.
+          if-no-files-found: ignore
+          retention-days: 2
+
+  lua-deps:
+    name: record what each Lua test loads
+    needs: [lua]
+    # Only after every slice passed, so no failing test keeps a record. A pull request's run saves nothing: what it loaded
+    # belongs to its own change.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lua-deps-*
+          path: ${{ runner.temp }}/shards
+      - name: Keep the records that hold at this commit
+        id: merge
+        env:
+          SHARDS: ${{ runner.temp }}/shards
+          RECORDS: /home/runner/lua-deps.json
+        # Each slice's file also carries the records it restored, some made on an older commit; only those whose files,
+        # listings and tracked names are unchanged here are kept.
+        run: |
+          python3 Tools/regression/affected.py merge --out "$RECORDS" "$SHARDS"/*/lua-deps.json
+          if [ -f "$RECORDS" ]; then echo saved=true >> "$GITHUB_OUTPUT"; fi
+      - if: steps.merge.outputs.saved == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/lua-deps.json
+          key: lua-deps-${{ github.run_id }}-${{ github.run_attempt }}
 
   lint-python-package:
     name: lint, python and package

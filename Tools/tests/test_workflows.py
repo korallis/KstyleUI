@@ -1,5 +1,6 @@
 """Tests for .github: pinned actions, dropped credentials, minimal permissions, the checks workflow and the release."""
 
+import json
 import os
 import re
 import subprocess
@@ -232,7 +233,7 @@ class WorkflowsTest(unittest.TestCase):
         # The captain's ruling (d:d-qp9lxr): run only the checks a change can affect; a docs-only change runs no Lua tests.
         text = (WORKFLOWS / "checks.yml").read_text(encoding="utf-8")
         jobs = jobs_of(text)
-        self.assertEqual(list(jobs), ["scope", "lua", "lint-python-package", "windows", "checks"])
+        self.assertEqual(list(jobs), ["scope", "lua", "lua-deps", "lint-python-package", "windows", "checks"])
         self.assertIn("    needs: [scope]\n    if: needs.scope.outputs.lua == 'true'\n", jobs["lua"])
         self.assertIn('      KSTYLEUI_DEPS_VERIFY: "1"\n', jobs["lua"])
         self.assertIn('run: bash Tools/regression/run-all.sh --shard "$SHARD/$SHARD_TOTAL" --affected "$BASE"\n', jobs["lua"])
@@ -289,6 +290,53 @@ class WorkflowsTest(unittest.TestCase):
             done = subprocess.run(["bash", "-e", "-c", script], cwd=root, env=env, capture_output=True, text=True)
             out = (root / "out").read_text(encoding="utf-8").split() if (root / "out").exists() else []
             return done.returncode, out
+
+    def test_a_run_for_anything_but_a_pull_request_saves_the_records_that_hold_at_its_commit(self):
+        # Task intent: pull requests start from records one push old, not a day old, and no failing or stale record is saved.
+        jobs = jobs_of((WORKFLOWS / "checks.yml").read_text(encoding="utf-8"))
+        upload = jobs["lua"][jobs["lua"].index("      - name: Keep this slice's records for the lua-deps job\n"):]
+        self.assertIn("        if: github.event_name != 'pull_request'\n", upload)
+        self.assertIn("          path: /home/runner/lua-deps.json\n", upload)
+        self.assertIn("      KSTYLEUI_DEPS_CACHE: /home/runner/lua-deps.json\n", jobs["lua"])
+        job = jobs["lua-deps"]
+        self.assertIn("    needs: [lua]\n    # Only after every slice passed", job, "an if with no status check keeps success()")
+        self.assertIn("    if: github.event_name != 'pull_request'\n", job)
+        self.assertIn("          path: /home/runner/lua-deps.json\n          key: lua-deps-${{ github.run_id }}-${{ github.run_attempt }}\n",
+                      job, "the save uses the path the lua job restores, under a key a rerun cannot collide with")
+        self.assertIn("      - if: steps.merge.outputs.saved == 'true'\n        uses: actions/cache/save@", job)
+        step = job[job.index("      - name: Keep the records that hold at this commit\n"):]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@example.com", GIT_CONFIG_GLOBAL=os.devnull)
+            (root / "Tools" / "regression").mkdir(parents=True)
+            (root / "Tools" / "regression" / "affected.py").write_bytes((REPO / "Tools" / "regression" / "affected.py").read_bytes())
+            (root / "x.lua").write_text("1\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            subprocess.run(["git", "add", "-A"], cwd=root, env=env, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, env=env, check=True)
+            holds = subprocess.run(["python3", "-c", "import sys; sys.path.insert(0, 'Tools/regression'); import affected; "
+                                    "print(affected.seen({'files': ['x.lua']}))"], cwd=root, capture_output=True, text=True,
+                                   check=True).stdout.strip()
+            shards = root / "shards"
+            for name, seen in (("lua-deps-1", holds), ("lua-deps-2", "made on another commit")):
+                (shards / name).mkdir(parents=True)
+                (shards / name / "lua-deps.json").write_text(json.dumps({"version": 4, "tests": {
+                    "Tools/regression/test-" + name[-1] + ".lua": {"files": ["x.lua"], "idle": [], "listings": [], "names": [],
+                                                                    "sha": "", "seen": seen}}}), encoding="utf-8")
+            for folder, saved in ((shards, ["test-1.lua"]), (root / "none", None)):
+                with self.subTest(folder=folder.name):
+                    out, records = root / ("out-" + folder.name), root / ("records-" + folder.name + ".json")
+                    done = subprocess.run(["bash", "-e", "-c", script], cwd=root, capture_output=True, text=True,
+                                          env=dict(env, SHARDS=str(folder), RECORDS=str(records), GITHUB_OUTPUT=str(out)))
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                    if saved is None:
+                        self.assertFalse(out.exists() or records.exists(), "no slice left records, so nothing is saved")
+                        continue
+                    self.assertEqual(out.read_text(encoding="utf-8"), "saved=true\n")
+                    tests = json.loads(records.read_text(encoding="utf-8"))["tests"]
+                    self.assertEqual([Path(test).name for test in tests], saved, "the record made on another commit is dropped")
 
     def test_the_lua_jobs_skip_only_when_nothing_reaches_a_lua_test(self):
         # Review finding: a scope that cannot be worked out must fail, never skip the tests.

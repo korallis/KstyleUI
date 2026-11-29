@@ -434,6 +434,42 @@ class WeighAtTheBaseTest(GitRepoCase):
         self.assertEqual(weighed.stale, frozenset(["lists", "tracks"]))
 
 
+class MergeTest(GitRepoCase):
+    """Task intent: a push's checks run saves only records that hold at its commit, so none from an older commit
+    stands where something it read has changed."""
+
+    def test_keeps_for_each_test_the_first_record_that_holds_and_writes_nothing_when_none_does(self):
+        self.commit({"x.lua": "1\n", "y.lua": "1\n"})
+        old = record(files=["x.lua"], seen=affected.seen(record(files=["x.lua"]), self.repo))
+        self.commit({"x.lua": "2\n"})
+        fresh = record(files=["x.lua", "y.lua"], seen=affected.seen(record(files=["x.lua", "y.lua"]), self.repo))
+        same = record(files=["y.lua"], seen=affected.seen(record(files=["y.lua"]), self.repo))
+        one, two, out = (self.repo / name for name in ("one.json", "two.json", "out.json"))
+        affected.save_cache(one, {"a": old, "b": same, "gone": old})
+        affected.save_cache(two, {"a": fresh, "b": same, "gone": old})
+        kept, dropped = affected.merge([str(one), str(two), str(self.repo / "missing.json")], out, self.repo)
+        self.assertEqual(kept, {"a": fresh, "b": same})
+        self.assertEqual(dropped, {"gone"})
+        self.assertEqual(affected.load_cache(out), {"a": fresh, "b": same})
+        out.unlink()
+        self.assertEqual(affected.merge([str(one)], out, self.repo)[0], {"b": same})
+        self.assertEqual(affected.merge([str(self.repo / "missing.json")], out, self.repo), ({}, set()))
+        affected.write_cache(one, {"gone": old})
+        out.unlink()
+        self.assertEqual(affected.merge([str(one)], out, self.repo), ({}, {"gone"}))
+        self.assertFalse(out.exists(), "nothing holds, so nothing is written for the workflow to save")
+
+    def test_the_command_reports_what_it_kept(self):
+        self.commit({"y.lua": "1\n"})
+        cache = self.repo / "one.json"
+        affected.save_cache(cache, {"b": record(files=["y.lua"], seen=affected.seen(record(files=["y.lua"]), self.repo))})
+        done = subprocess.run([sys.executable, str(REGRESSION / "affected.py"), "merge", "--out", "out.json", "one.json"],
+                              cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, "records: kept 1 that hold at this commit from 1 files and dropped 0; wrote out.json\n")
+        self.assertEqual(sorted(affected.load_cache(self.repo / "out.json")), ["b"])
+
+
 @unittest.skipUnless(lua() and BASH, "needs a Lua interpreter and bash")
 class RunAllAffectedTest(GitRepoCase):
     def setUp(self):

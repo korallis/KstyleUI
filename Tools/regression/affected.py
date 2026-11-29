@@ -3,9 +3,11 @@
 run_all.py --affected BASE uses this. trace.lua records every file a test opens and every folder and tracked-file
 pattern it lists through fs.lua; this module turns those lines into a per-test record, keeps the records in the
 working copy's own git folder, and chooses the tests whose record meets a file that changed against BASE.
+`affected.py merge --out FILE CACHE...` joins the checks workflow's shard records into the ones that hold at this commit.
 Tools/regression/README.md describes the mode and its limits.
 """
 
+import argparse
 import fnmatch
 import hashlib
 import json
@@ -13,6 +15,7 @@ import os
 import posixpath
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -148,6 +151,22 @@ def save_records(records, cwd=None):
         save_cache(shared_path(), records)
 
 
+def merge(paths, out, root="."):
+    """Write to out, for each test, the first record in the cache files at paths that holds under root, and return
+    (kept, dropped): {test: record} and the tests left with none. Nothing is written when nothing holds."""
+    memo, kept, tried = {}, {}, set()
+    for path in paths:
+        for test, record in load_cache(path).items():
+            if test in kept or (test, record.get("seen")) in tried:
+                continue
+            tried.add((test, record.get("seen")))
+            if holds(record, root, memo):
+                kept[test] = record
+    if kept:
+        write_cache(out, kept)
+    return kept, {test for test, _ in tried} - set(kept)
+
+
 def load_cache(path):
     """Return {test path: record}; an unreadable or older cache is empty."""
     try:
@@ -162,9 +181,13 @@ def load_cache(path):
 def save_cache(path, records, start=None):
     """Merge records into the cache file, or into start when the file holds none. The write is atomic, so two
     runs at once never corrupt it."""
-    path = Path(path)
     tests = load_cache(path) or dict(start or {})
     tests.update(records)
+    write_cache(path, tests)
+
+
+def write_cache(path, tests):
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
@@ -395,3 +418,19 @@ def choose(tests, changes, cache, guards):
         notes.append("no test file loads " + shown)
     return chosen, notes
 
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Work with the records of what each Lua test loads.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    joined = commands.add_parser("merge", help="write the records in CACHE files that hold in this working copy to OUT")
+    joined.add_argument("--out", required=True, help="the cache file to write; left alone when no record holds")
+    joined.add_argument("caches", nargs="*", metavar="CACHE")
+    args = parser.parse_args(argv)
+    kept, dropped = merge(args.caches, args.out)
+    print("records: kept {0} that hold at this commit from {1} files and dropped {2}; {3}".format(
+        len(kept), len(args.caches), len(dropped), "wrote " + args.out if kept else "wrote nothing"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
