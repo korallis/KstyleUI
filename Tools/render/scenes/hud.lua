@@ -98,7 +98,7 @@ function Hud.Crown(opts)
 end
 
 -- SetCrown(env, kind, n) gives the crown's aura n stacks through the game's own feed (the same aura while it stays,
--- so the slots ease; a new one is assigned at once).
+-- so the slots ease; a new one is assigned at once) and the UNIT_AURA the client sends for its unit.
 local function SetCrown(env, kind, n)
 	local unit = (kind == "MAGE" or kind == "HUNTER" or kind == "SHAMAN" or kind == "PALADIN") and "player" or "target"
 	local aura = n > 0 and (env._crownAura or { id = CROWN_AURAS[kind], harmful = unit == "target", mine = true }) or nil
@@ -106,23 +106,20 @@ local function SetCrown(env, kind, n)
 		aura.count = n
 	end
 	env._crownAura = aura
-	dofile("Tools/regression/aura_slots.lua").Set(env, unit, aura and { aura } or nil)
-	if unit == "player" then
-		-- A hunter's arrows burn only for the stacks the player's aura reads, so the scene answers that read too.
+	if unit == "player" and not env._crownRead then
+		-- The crest's storm and vigil read the player's aura by spell ID, so the scene answers that read too.
 		env.C_UnitAuras = env.C_UnitAuras or {}
-		if not env._crownRead then
-			local read = env.C_UnitAuras.GetPlayerAuraBySpellID
-			env._crownRead = true
-			env.C_UnitAuras.GetPlayerAuraBySpellID = function(id)
-				local held = env._crownAura
-				if held and held.id == id then
-					return { spellId = id, applications = held.count }
-				end
-				return read and read(id) or nil
+		local read = env.C_UnitAuras.GetPlayerAuraBySpellID
+		env._crownRead = true
+		env.C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+			local held = env._crownAura
+			if held and held.id == id then
+				return { spellId = id, applications = held.count }
 			end
+			return read and read(id) or nil
 		end
-		env.FireEvent("UNIT_AURA", "player", {})
 	end
+	dofile("Tools/regression/aura_slots.lua").Deliver(env, unit, aura and { aura } or nil)
 end
 
 -- PlayPips(env, K, set) -> note: RENDER_PIPS=from,to moves the combo points from one count to the other RENDER_PIPS_T
@@ -678,7 +675,9 @@ function modules.unitframes(opts)
 				if target then target.combat, target.marker = true, 8 end
 			end
 			if crown then
-				dofile("Tools/regression/aura_slots.lua").Install(env)
+				local Slots = dofile("Tools/regression/aura_slots.lua")
+				Slots.Install(env)
+				Slots.Readings(env)
 				env.C_SpellBook = env.C_SpellBook or {}
 				env.C_SpellBook.IsSpellKnown = function(id) return id == CROWN_KNOWN[crown] end
 			end
@@ -830,7 +829,9 @@ function modules.actionbars(opts)
 			shared(env, opts)
 			local kind = Hud.Crown(opts)
 			if kind then
-				dofile("Tools/regression/aura_slots.lua").Install(env)
+				local Slots = dofile("Tools/regression/aura_slots.lua")
+				Slots.Install(env)
+				Slots.Readings(env)
 				-- A hunter's crown is drawn with its Summon Hawk perches (1293241), which share the crest, on or off.
 				env.C_SpellBook = env.C_SpellBook or {}
 				env.C_SpellBook.IsSpellKnown = function(id) return id == CROWN_KNOWN[kind] or kind == "HUNTER" and id == 1293241 end

@@ -388,6 +388,17 @@ for _, class in ipairs(ORDER) do
 	Stack(2)
 	ns.Slab.hub:Show()
 	assert(Burning() == Want(2), class .. ": shown again, the two held stacks burn")
+	-- A switch between two targets keeps the crest awake, so only the crown's unit decides what burns.
+	if spec.unit == "target" then
+		Slots.Set(env, "target", nil)
+	end
+	env.SetTarget(true)
+	env.RunTimers()
+	assert(not ns.Slab.Resting() and Burning() == Want(spec.unit == "target" and 0 or 2), class .. ": a new target without the stacks burns " .. (spec.unit == "target" and "none" or "the player's two still"))
+	Slots.Set(env, spec.unit, { stack })
+	env.SetTarget(true)
+	env.RunTimers()
+	assert(not ns.Slab.Resting() and Burning() == Want(2), class .. ": back on a target with two stacks, the two burn again")
 	env.SetTarget(false)
 	env.RunTimers()
 	assert(ns.Slab.Resting() and Burning() == Want(0), class .. ": the crest resting: every loop stops and the still copies show")
