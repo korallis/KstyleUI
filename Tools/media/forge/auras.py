@@ -137,6 +137,9 @@ for name, colour in (("Infusion", "schoolHoly"), ("Focus", "schoolArcane"),
                      ("Void", "schoolShadow"), ("Sweep", "schoolPhysical"), ("Veil", "schoolShadow"), ("Innervate", "schoolNature"),
                      ("Swift", "schoolNature"), ("Bolt", "schoolFrost")):
     MARKS["Pop/" + name] = ("popoffs", colour, None)
+# Power Infusion's pop-off keeps the rising arrow between two sparks its shipped sheet was baked from (sigils.RAIL's copy),
+# since the priest's crest sigil of that name became a chalice
+KEPT = {"Pop/Infusion"}
 
 
 def picture(path, mirror=False):
@@ -196,11 +199,12 @@ def palette(hexv):
     return [[pos, "".join(f"{int(round(v * 255)):02x}" for v in np.clip(col, 0, 1))] for pos, col in stops]
 
 
-def figure(name, kind, design, work, rail=False):
-    """The mark's figure mask and relief height in its own unit box, and whether it sits on a plate."""
+def figure(name, kind, design, work, kept=False):
+    """The mark's figure mask and relief height in its own unit box, and whether it sits on a plate; kept draws a sigil
+    from sigils.RAIL, the copy an approved sheet was baked from."""
     if kind in ("sigils", "popoffs") and not callable(design):
         pen = sigils.Pen()
-        (sigils.RAIL if rail else sigils.GLYPHS)[design or name](pen)
+        (sigils.RAIL if kept else sigils.GLYPHS)[design or name](pen)
         e = forge_lineart(name, pen.image, work / "maps")
         return e.M, e.H, False
     if kind == "effects":
@@ -333,7 +337,7 @@ def main(argv=None):
         if only and key not in only:
             continue
         name, tag = key.split("#")[0].split("/")[-1], key.replace("#", "-").replace("/", "")
-        mask, height, seated = figure(name, kind, design, work, key.endswith("#rail"))
+        mask, height, seated = figure(name, kind, design, work, key.endswith("#rail") or key in KEPT)
         band = BANDS.get(key, 0)
         if band:
             # the rig's light rises up the frame; a strip lies on its side so its light streams back along it, and its
