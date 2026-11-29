@@ -269,4 +269,27 @@ for _, screen in ipairs(screens) do
 	assert(#env._blocked == 0 and #env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env) .. table.concat(env._blocked, ", "))
 	collectgarbage("collect")
 end
+-- From the review of the Beside the slab links: a player who attached bar 1 to bar 5 and bar 2 to bar 4, then picked
+-- Beside the slab or Three rows of five, whose links run from bar 4 to bar 1 and bar 5 to bar 2. The four links close
+-- a loop, so bars 4 and 5 keep the places the preset gives them and bars 1 and 2 keep the player's links.
+for _, layout in ipairs({ "beside", "fives" }) do
+	local function Bars(links)
+		local env, K = AB.New({ width = 3440, height = 1440 })
+		AB.Enable(env, K)
+		for key, target in pairs(links) do assert(K.Layout.Set(key, "attachTo", target)) end
+		K.Options.Write("ActionBars", "extraBarsLayout", layout)
+		env.RunTimers()
+		local rects = {}
+		for _, key in ipairs({ "actionbars.bar4", "actionbars.bar5" }) do rects[key] = { K.Layout.Rect(key) } end
+		assert(#env._errors == 0 and K.ErrorCount() == 0, layout .. ": " .. AB.Errors(env))
+		return K, rects
+	end
+	local _, preset = Bars({})
+	local K, looped = Bars({ ["actionbars.bar1"] = "actionbars.bar5", ["actionbars.bar2"] = "actionbars.bar4" })
+	assert(K.Layout.Get("actionbars.bar1").attachTo == "actionbars.bar5" and K.Layout.Get("actionbars.bar2").attachTo == "actionbars.bar4", layout .. ": bars 1 and 2 keep the player's links")
+	for key, rect in pairs(looped) do
+		Near(rect[1], preset[key][1], layout .. ": " .. key .. " left at its preset place")
+		Near(rect[2], preset[key][2], layout .. ": " .. key .. " bottom at its preset place")
+	end
+end
 print("ok extra bar presets: settings, editing, restoration and combat on five screens")

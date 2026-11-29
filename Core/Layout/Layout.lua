@@ -602,6 +602,24 @@ local function Band(el, d)
 	return d
 end
 
+local function PresetLink(key, style, layouts)
+	local entry = Entry(key)
+	if entry and entry.attachTo ~= nil then return entry.attachTo end
+	local over = layouts.Style(Layout.Setting("preset"), key, style)
+	local place = over and over.attachTo and Entry(style .. ":" .. key)
+	return over and not (place and place.anchor) and over.attachTo or nil
+end
+
+local function PresetLoops(key, target, style, layouts)
+	local seen = {}
+	while not IsSecret(target) and type(target) == "string" and target ~= "" and not seen[target] do
+		if target == key then return true end
+		seen[target] = true
+		target = PresetLink(target, style, layouts)
+	end
+	return false
+end
+
 local function StyleDefault(el)
 	local d = Copy(el.base)
 	local position = el.opts.defaultPosition and el.opts.defaultPosition()
@@ -631,7 +649,7 @@ local function StyleDefault(el)
 			el.styled[field] = always or applies or nil
 		end
 		local saved = over.attachTo and Entry(style .. ":" .. el.key)
-		el.presetLink = over.attachTo and not (saved and saved.anchor) or nil
+		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
 		end
