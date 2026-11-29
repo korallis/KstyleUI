@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Button size whose bars overlap by about a pixel at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Interface size 1.5 applies whole when such a pair alone blocks it, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Button size whose bars overlap by about a pixel at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, a slab Button size whose bar 1 meets the player frame only through pixel rounding keeps the largest step under the size limit, Interface size 1.5 applies whole when such a pair alone blocks it, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style, layout)
@@ -182,6 +182,36 @@ do
 	local label = "Medallions slab, Healer, bars 1 and 2 at Button size 62 at 2560x1440"
 	assert(not FitsAt(K, 2560, 1440, floor) and not FitsAt(K, 2560, 1440, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
 	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	checked = checked + 1
+end
+-- KSTY-315: at Button size 59 the joined slab leaves bar 1's top under a tenth of a unit below the player frame's power
+-- reserve at every size. Pixel rounding overlapped the two at four of the five steps under the size limit, where the chat window
+-- meets the pet bar (KSTY-293), so the HUD at 2560x1080 fell from 13 / 16 to 10 / 16, under Auto and under Interface size 1.
+do
+	local width, height = 2560, 1080
+	local env, K = Fresh(width, height, "medallions")
+	K.Options.Write("ActionBars", "bar1.size", 59)
+	K.Options.Write("ActionBars", "bar2.size", 59)
+	env.RunTimers()
+	local label = "Medallions slab, DPS, bars 1 and 2 at Button size 59 at 2560x1080"
+	local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
+	local state = Layouts.PrepareFits(preset, width, height, Layouts.Enabled(preset, K.Store.Profile()), nil, true, "medallions")
+	local bar, player, positions = {}, {}, state.positions
+	for _, size in ipairs(state.sizes) do
+		if size[6] == "actionbars.bar1" then bar = size elseif size[6] == "unitframes.player" then player = size end
+	end
+	local gap = positions["unitframes.player"].y + player[4] - positions["actionbars.bar1"].y - bar[2]
+	local want = 13 / 16
+	assert(positions["unitframes.player"].anchor == "BOTTOM" and positions["actionbars.bar1"].anchor == "BOTTOM" and gap > 0 and gap * want < 1,
+		label .. ": bar 1 stands clear of the player frame's power reserve by less than a pixel at every size, which is the case this guards, got " .. gap .. " units")
+	assert(K.Scale.MaxUserScale() < 14 / 16, label .. ": the chat window must still meet the pet bar below the next step, got a limit of " .. K.Scale.MaxUserScale())
+	assert(K.Scale.AppliedUserScale() == want, label .. ": keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+	K.Options.Write("Appearance", "uiScaleAuto", false)
+	K.Options.Write("Appearance", "uiScale", 1)
+	env.RunTimers()
+	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
+	assert(K.Scale.AppliedUserScale() == want, label .. ", Interface size 1: keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end

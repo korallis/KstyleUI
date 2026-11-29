@@ -1701,6 +1701,42 @@ local function Exact(v)
 	return v
 end
 
+local EXACT_SLACK = 1e-6
+
+local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale)
+	local key, width, height, position, offsetX, offsetY, point
+	if i <= #ELEMENTS then
+		local size = state.sizes[i]
+		width, height, offsetX, offsetY, point, key = size[1], size[2], size[3], size[4], size[5], size[6]
+		position = state.positions[key]
+	else
+		position = i == #ELEMENTS + 1 and story.guide or story.quests
+		key, width, height = position.key, position.width, position.height
+		point = OFFSETS[position.anchor] or OFFSETS.CENTER
+	end
+	local w, h = snap(width * pixelScale), snap(height * pixelScale)
+	if w < 1 then w = 1 end
+	if h < 1 then h = 1 end
+	local left = snap(physicalWidth * point[1] + position.x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
+	local bottom = snap(physicalHeight * point[2] + position.y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
+	if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
+		bottom = math.min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
+	end
+	if not medal then
+		return left, bottom, left + w, bottom + h
+	end
+	local d = snap(medal.d * pixelScale)
+	local cx = medal.side < 0 and left + 2 * pixelScale or left + w - 2 * pixelScale
+	local cy = bottom + h / 2 - (offsetY or 0) * pixelScale / 2
+	return snap(cx - d / 2), snap(cy - d / 2), snap(cx - d / 2) + d, snap(cy - d / 2) + d
+end
+
+local function Unrounded(state, story, i, medal, rect, physicalWidth, physicalHeight, pixelScale)
+	local l, b, r, t = Place(state, story, i, medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale)
+	local l2, b2, r2, t2 = Place(state, story, rect.index, rect.medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale)
+	return b < t2 - EXACT_SLACK and b2 < t - EXACT_SLACK and l < r2 - EXACT_SLACK and l2 < r - EXACT_SLACK
+end
+
 local function Kept(kept, pair)
 	if not kept then return false end
 	if kept[1] then
@@ -1724,7 +1760,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		local damage = layout["meters.damage"]
 		layout["meters.threat"] = { anchor = damage.anchor, x = damage.x - DAMAGE_W - GAP, y = damage.y }
 	end
-	local state = { layout = layout, sizes = {}, positions = layout, rects = {}, boxes = { {}, {} }, story = { value = { guide = {}, quests = {} } }, span = HEIGHT }
+	local state = { layout = layout, sizes = {}, positions = layout, rects = {}, story = { value = { guide = {}, quests = {} } }, span = HEIGHT }
 	state.inset = Layouts.TopInset(style, enabled, layout["databars.strip"])
 	state.stripHeight = enabled["databars.strip"] ~= false and Layouts.DataBarHeight(style) or nil
 	if state.inset ~= 0 then
@@ -1830,13 +1866,13 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	local pixelScale = physicalHeight / rootHeight
 	local snap, cut, slack = Round, floor, 0
 	if state.exact then
-		snap, cut, slack = Exact, Exact, 1e-6
+		snap, cut, slack = Exact, Exact, EXACT_SLACK
 	end
 	if state.stripHeight then
 		local size, position = state.sizes[state.stripIndex], layout["databars.strip"]
 		size[1], size[2] = position.width or physicalWidth / pixelScale, position.height or state.stripHeight
 	end
-	local rects, boxes, count = state.rects, state.boxes, 0
+	local rects, count = state.rects, 0
 	local elements = #ELEMENTS
 	local medals = style == "medallions" and Layouts.MEDALLIONS_MEDALS
 	local story = Layouts.FitStory(state, name, physicalWidth, physicalHeight, user, style)
@@ -1847,45 +1883,27 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 		end
 	end
 	for i = 1, elements + 2 do
-		local key, width, height, position, offsetX, offsetY, point
+		local key, width, height, position
 		if i <= elements then
 			local size = state.sizes[i]
-			key = size[6]
-			width, height, offsetX, offsetY = size[1], size[2], size[3], size[4]
-			point = size[5]
+			key, width, height = size[6], size[1], size[2]
 			position = layout[key]
 		else
 			position = i == elements + 1 and story.guide or story.quests
 			key, width, height = position.key, position.width, position.height
-			point = OFFSETS[position.anchor] or OFFSETS.CENTER
 		end
 		if enabled[key] ~= false then
 			if width <= 0 or height < STORY_FLOOR and position.key or height <= 0 then
 				return false
 			end
-			local w, h = snap(width * pixelScale), snap(height * pixelScale)
-			if w < 1 then w = 1 end
-			if h < 1 then h = 1 end
-			local left = snap(physicalWidth * point[1] + position.x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
-			local bottom = snap(physicalHeight * point[2] + position.y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
-			if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
-				bottom = min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
-			end
-			local box = boxes[1]
-			box[1], box[2], box[3], box[4] = left, bottom, left + w, bottom + h
 			local medal = medals and medals[key]
-			if medal then
-				local d = snap(medal.d * pixelScale)
-				if d <= 0 then return false end
-				local cx = medal.side < 0 and left + 2 * pixelScale or left + w - 2 * pixelScale
-				local cy = bottom + h / 2 - (offsetY or 0) * pixelScale / 2
-				box = boxes[2]
-				box[1], box[2], box[3], box[4] = snap(cx - d / 2), snap(cy - d / 2), snap(cx - d / 2) + d, snap(cy - d / 2) + d
+			if medal and snap(medal.d * pixelScale) <= 0 then
+				return false
 			end
 			local neighbours = count
 			for j = 1, medal and 2 or 1 do
-				box = boxes[j]
-				local l, b, r, t = box[1], box[2], box[3], box[4]
+				local disc = j == 2 and medal
+				local l, b, r, t = Place(state, story, i, disc, snap, cut, physicalWidth, physicalHeight, pixelScale)
 				if l < -slack or b < -slack or r > physicalWidth + slack or t > physicalHeight + slack then
 					return false
 				end
@@ -1893,14 +1911,15 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 					local rect = rects[index]
 					if b < rect[4] - slack and rect[2] < t - slack and l < rect[3] - slack and rect[1] < r - slack and Apart(key, rect.key) then
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
-						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key) then
+						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key)
+							and (state.exact or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
 							return false
 						end
 					end
 				end
 				count = count + 1
 				local rect = rects[count]
-				rect[1], rect[2], rect[3], rect[4], rect.key = l, b, r, t, key
+				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal = l, b, r, t, key, i, disc
 			end
 		end
 	end
