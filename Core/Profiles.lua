@@ -68,6 +68,25 @@ function Profiles.Layouts()
 	return Store.Account().namedLayouts or {}
 end
 
+local stamps = 0
+
+function Profiles.LayoutStamp(positions)
+	if type(positions) ~= "table" then return nil end
+	for name, saved in pairs(Profiles.Layouts()) do
+		if saved == positions then
+			local account = Store.Account()
+			account.namedLayoutStamps = account.namedLayoutStamps or {}
+			local stamp = account.namedLayoutStamps[name]
+			if type(stamp) ~= "string" then
+				stamps = stamps + 1
+				stamp = format("%d.%d.%d", time and time() or 0, stamps, math.random(1, 1073741823))
+				account.namedLayoutStamps[name] = stamp
+			end
+			return stamp
+		end
+	end
+end
+
 function Profiles.SaveLayout(name)
 	if type(name) ~= "string" then return false, L["Name the layout."] end
 	name = name:match("^%s*(.-)%s*$")
@@ -76,6 +95,7 @@ function Profiles.SaveLayout(name)
 	local account = Store.Account()
 	account.namedLayouts = account.namedLayouts or {}
 	account.namedLayouts[name] = K.Layout.CapturePositions()
+	if account.namedLayoutStamps then account.namedLayoutStamps[name] = nil end
 	return true, name
 end
 
@@ -83,6 +103,7 @@ function Profiles.DeleteLayout(name)
 	local positions = Profiles.Layouts()[name]
 	if not positions then return false end
 	Store.Account().namedLayouts[name] = nil
+	if Store.Account().namedLayoutStamps then Store.Account().namedLayoutStamps[name] = nil end
 	for _, config in pairs(Store.Account().specializationProfiles or {}) do
 		for key, assigned in pairs(config.layouts or {}) do
 			if assigned == name then config.layouts[key] = nil end

@@ -691,6 +691,9 @@ local function Resolve(el)
 	end
 	links[el.key] = (s.attachTo ~= "" or s.link and (s.link.width or s.link.height)) and el or nil
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
+	if el.style and ns.Setup.Layouts.SlabSeated(el.key) then
+		s.anchor, s.x, s.y = d.anchor, d.x, d.y
+	end
 	if el.key == "databars.strip" and ns.Setup.Layouts.DataBarDock() then
 		s.anchor, s.x, s.y, s.width, s.height = d.anchor, d.x, d.y, d.width, d.height
 	end
@@ -1521,8 +1524,10 @@ function Layout.Get(key)
 	end
 end
 
-function Layout.Named()
-	return namedPositions
+function Layout.Identity()
+	if not namedPositions then return "profile" end
+	local stamp = ns.Profiles and ns.Profiles.LayoutStamp(namedPositions)
+	return stamp and "named:" .. stamp or nil
 end
 
 function Layout.Saved(key)

@@ -101,7 +101,7 @@ local function ApplyAll(geometryOnly)
 	local _, seat = ns.ApplyJoin()
 	local extra = ns.ApplyExtraBars()
 	HoldSlab(function() ApplyBars(geometryOnly) end)
-	if seat then ns.SettleJoin(true) end
+	if seat then ns.SettleJoin(seat) end
 	if extra == "beside" then ns.ClearExtraChat() end
 	if ns.flyout and ns.flyout.frame then
 		local frame = ns.flyout.frame
@@ -466,6 +466,10 @@ end
 
 local function OnLayout(_, key, reason)
 	if key == "actionbars.crest" then ns.Slab.CrestMoved() end
+	if (key == "actionbars.bar1" or key == "actionbars.bar2") and next(ns.Config("slabSeat") or {}) and not K.Setup.Layouts.SlabSeated(key) then
+		K.Store.Module(MODULE).slabSeat = {}
+		K.Callbacks.Fire("SettingChanged", MODULE, "slabApplied", true)
+	end
 	if reason == "scale" then return end
 	for _, def in ipairs(ns.BARS) do
 		local bar = ns.bars[def.key]

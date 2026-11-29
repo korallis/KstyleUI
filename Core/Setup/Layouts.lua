@@ -446,6 +446,22 @@ function Layouts.SlabJoined(saved)
 	return saved.slab ~= false
 end
 
+local SEAT_FIELDS = { "anchor", "x", "y" }
+
+function Layouts.SlabSeated(key)
+	if key ~= "actionbars.bar1" and key ~= "actionbars.bar2" or not ns.Store.IsLoaded() then return false end
+	local bars = ns.Store.Module("ActionBars")
+	local seat = bars.slabSeat
+	if type(seat) ~= "table" or seat.layout == nil or seat.layout ~= ns.Layout.Identity() or not Layouts.SlabJoined(bars) then return false end
+	for _, bar in ipairs({ "bar1", "bar2" }) do
+		local now, kept = ns.Layout.Saved("medallions:actionbars." .. bar) or {}, seat[bar] or {}
+		for _, field in ipairs(SEAT_FIELDS) do
+			if now[field] ~= kept[field] then return false end
+		end
+	end
+	return true
+end
+
 local function Grouped(saved, key, style)
 	return style == "medallions" and Layouts.SlabJoined(saved) and (key == "actionbars.bar1" or key == "actionbars.bar2")
 end

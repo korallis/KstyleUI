@@ -90,6 +90,7 @@ local defaults = {
 	slab = true,
 	slabApplied = "unset",
 	slabPrevious = {},
+	slabSeat = {},
 	crest = true,
 	extraBarsLayout = "off",
 	extraBarsApplied = "off",
@@ -334,13 +335,6 @@ local function Swap(settings, medallions)
 	return moved
 end
 
-local origins = setmetatable({}, { __mode = "k" })
-
-local function SameLayout(previous)
-	local named = K.Layout.Named()
-	if previous.layout == "profile" then return named == nil end
-	return previous.layout == "named" and named ~= nil and origins[previous] == named
-end
 
 local function ClearPlaces()
 	for _, key in ipairs(PAIR) do
@@ -369,14 +363,13 @@ function ns.ApplyJoin(legacy)
 		return false
 	end
 	local previous, places = settings.slabPrevious, {}
-	local restore = joined and SameLayout(previous)
+	local layout = K.Layout.Identity()
+	local restore = joined and layout ~= nil and previous.layout == layout
 	local grid = layouts.Grid("actionbars.bar1")
 	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
 	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
-	if not joined then
-		previous.layout, origins[previous] = K.Layout.Named() and "named" or "profile", K.Layout.Named()
-	end
+	if not joined then previous.layout, settings.slabSeat = layout, {} end
 	for _, key in ipairs(PAIR) do
 		local cfg, styled = settings[key], "medallions:actionbars." .. key
 		local kept = previous[key]
@@ -405,7 +398,7 @@ function ns.ApplyJoin(legacy)
 		local now = K.Layout.Get(element)
 		if place.anchor and now and (now.anchor ~= place.anchor or now.x ~= place.x or now.y ~= place.y) then K.Layout.Update(element, place) end
 	end
-	return true, joined
+	return true, joined and (restore and "restored" or "other")
 end
 
 function ns.SettleJoin(seat)
@@ -422,7 +415,13 @@ function ns.SettleJoin(seat)
 	local settings = K.Store.Module("ActionBars")
 	if seat then
 		if ns.Slab.Lined() == false then
-			ClearPlaces()
+			if seat == "restored" then
+				ClearPlaces()
+			else
+				local kept = { layout = K.Layout.Identity() }
+				for _, key in ipairs(PAIR) do kept[key] = KeepPlace(K.Layout.Saved("medallions:actionbars." .. key)) end
+				settings.slabSeat = kept
+			end
 			K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", true)
 		end
 		return
