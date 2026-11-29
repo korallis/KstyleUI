@@ -267,9 +267,9 @@ local STORIES = {
 	-- The priest's, druid's and shaman's rails, drawn only under RENDER_TRACKERS_BUILD=rail in the same way: Elune's Grace
 	-- (15 s, ready again at 301 s) from the second rail of a Discipline priest with both rails full (Power Infusion's moment
 	-- is its pop-off's, so its seat raises no crown), Barkskin (15 s, ready at 61 s) on a Feral
-	-- druid with both rails full, and Lightning Mastery (15 s, ready at 181 s) on a troll Elemental shaman, the largest
-	-- rail a shaman can build on that tree (Tools/regression/ranged_reach.lua's ATTAINABLE), its second rail Nature's
-	-- Swiftness and Berserking. The rail_infusion build presses Power Infusion at 1 s instead (180 s, its buff 15 s), whose
+	-- druid with both rails full, and Lightning Mastery (15 s, ready at 181 s) on a troll Elemental shaman (race pins the
+	-- HUD's race unless RENDER_RACE names another), the largest rail a shaman can build on that tree
+	-- (Tools/regression/ranged_reach.lua's ATTAINABLE), its second rail Rapid Regeneration and Berserking. The rail_infusion build presses Power Infusion at 1 s instead (180 s, its buff 15 s), whose
 	-- pop-off plays and whose seat cools with no crown; rail_tide drops Mana Tide Totem at 1 s (300 s, the totem 12 s) under
 	-- RENDER_TOTEMS=story RENDER_TOTEMS_T=0, its seat cooling beside the water spire burning down (totems: slot, spell, drop, life).
 	PRIEST = {
@@ -289,7 +289,7 @@ local STORIES = {
 		builds = { rail = {} },
 	},
 	SHAMAN = {
-		railOnly = true, lit = 5, icons = {},
+		railOnly = true, lit = 5, icons = {}, race = "Troll",
 		known = { 16166, 20554, 1260270, 408345, 1325256, 425336, 1239243, 20608 },
 		cooling = { [16166] = { 1, 180 } }, casts = { { 1, 16166 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
 		auras = { { unit = "player", id = 16166, icon = 135990, at = 1.5, duration = 15 } },
@@ -352,6 +352,9 @@ function Ranged.Install(env, class)
 	local s = Of(class)
 	if not env._slotContainers then Slots.Install(env) end
 	env._story = -1
+	if s.race and not os.getenv("RENDER_RACE") then
+		env.UnitRace = function() return s.race, s.race, 1 end
+	end
 	local known = {}
 	for _, id in ipairs(s.known) do known[id] = true end
 	known[2973] = class == "HUNTER" and os.getenv("RENDER_RANGE") ~= nil or known[2973]
