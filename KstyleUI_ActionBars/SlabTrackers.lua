@@ -310,7 +310,7 @@ local function Clear(form, bottom, height, left, right)
 				end
 				if not (IsSecret(l) or IsSecret(r) or IsSecret(b) or IsSecret(t) or IsSecret(scale)) and l and r and b and t then
 					local k, reach = scale / own, (t - b) * REACH[key]
-					l, r, b, t = l * k, r * k, (b - reach) * k, (t + reach) * k
+					l, r, b, t = (l - reach) * k, (r + reach) * k, (b - reach) * k, (t + reach) * k
 					if l < right and left < r and b < bottom + height + pad and bottom - pad < t then
 						bottom, moved = t + pad, true
 					end

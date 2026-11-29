@@ -503,7 +503,7 @@ do
 end
 
 -- Frames: the strip stands clear of the class resource row and the swing timer (KSTY-325: a plate and its medal covered
--- the middle pips). The row's pieces and their auras reach up to one row height past its box. The strip's art reaches past
+-- the middle pips). The row's pieces and their auras reach up to one row height past its box on every side. The strip's art reaches past
 -- its plates: a medal's dark shade is 1.9 medals across (SlabMedals.lua SHADE) and shows to seven eighths of its radius
 -- (Media/Textures/Glow.png's alpha is under 2% of full in the outer eighth), and a cooldown sigil stands on the strip's
 -- upper line in 18-unit steps from its first column. A bar counts only while its drawn part shows, and the strip follows a
@@ -599,8 +599,10 @@ do
 	local left = c.Plates()
 	c.Move(ROW, left - c.pad / 2 - 120 * c.unit)
 	c.Strip(above.row, "a pip row just left of the plates, under a medal's shade")
-	c.Move(ROW, left - c.pad - c.unit - 120 * c.unit)
-	c.Strip(above.cast, "a pip row past the shade's reach")
+	c.Move(ROW, left - c.pad - 7 * c.unit - 120 * c.unit)
+	c.Strip(above.row, "a pip row beside the shade, its pieces reaching under it")
+	c.Move(ROW, left - c.pad - 15 * c.unit - 120 * c.unit)
+	c.Strip(above.cast, "a pip row past the shade's and its pieces' reach")
 	c.Move(ROW, left - 400 * c.unit)
 	c.Strip(above.cast, "the pip row moved out of its column by a link")
 	live[SWING] = true
@@ -629,8 +631,8 @@ do
 	Clean(c.env, K, "frames strip clearance")
 end
 
--- One medal and two cooldown sigils, the second 18 units right of the first column: a pip row past the medal's shade but
--- under the second sigil's is cleared too.
+-- One medal and two cooldown sigils, the second 18 units right of the first column: a pip row whose pieces reach past the
+-- medal's shade but under the second sigil's is cleared too.
 do
 	local c = Clearance({ 1719 })
 	local sigils = 0
@@ -642,7 +644,7 @@ do
 	local _, right = c.Plates()
 	assert(sigils == 2 and right - c.Plates() < 26.01 * c.ns.SlabTrackers.state.forms.row.frame:GetEffectiveScale(), "the strip shows one plate and two sigils")
 	c.live[c.ROW] = true
-	c.Move(c.ROW, right + c.pad + c.unit)
+	c.Move(c.ROW, right + c.pad + 15 * c.unit)
 	c.Strip(c.Top(c.ROW) + 14 * c.unit + c.pad, "a pip row under the second sigil")
 	Clean(c.env, c.K, "sparse strip clearance")
 end
