@@ -226,7 +226,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	K.Layout.ApplyNamed(nil, replaced)
 	env.RunTimers()
 
-	-- A profile detached under a named layout and imported on another account whose layout of that name differs: Join leaves that layout alone.
+	-- A profile detached under a named layout and imported on another account whose layout of that name differs, out of line and with bar 2 attached to bar 1: Join seats the slab and leaves that layout and the attachment alone.
 	K.Layout.ApplyNamed(replaced)
 	env.RunTimers()
 	K.Options.Write("ActionBars", "slab", false)
@@ -236,16 +236,26 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	AB.Hiding(far)
 	AB.Enable(far, FK2)
 	far.RunTimers()
-	local theirs, theirAt = Shifted(FK2.Profiles, "Raid", 180, 0)
+	local theirs, theirAt = Shifted(FK2.Profiles, "Raid", 180, 14)
 	assert(FK2.Store.Import(sharedText, "Moved"))
 	far.RunTimers()
 	assert(FK2.Profiles.Layouts()["Raid 2"], what .. ": the incoming layout takes a new name")
 	FK2.Layout.ApplyNamed(theirs)
 	far.RunTimers()
+	assert(FK2.Layout.Set("actionbars.bar2", "attachTo", "actionbars.bar1"))
+	far.RunTimers()
+	assert(not fns.Slab.Pair(), what .. " imported under a same-name layout: out of line before Join")
 	FK2.Options.Write("ActionBars", "slab", true)
 	far.RunTimers()
-	assert(fns.Slab.frame:IsShown() and fns.Slab.Pair(), what .. " imported under a same-name layout, joined: the slab returns")
+	assert(fns.Slab.frame:IsShown() and fns.Slab.Pair() and next(FK2.Store.Module("ActionBars").slabSeat), what .. " imported under a same-name layout, joined: the slab is seated")
 	At(FK2.Layout, theirAt, "imported under a same-name layout, joined")
+	local link = FK2.Layout.Saved("actionbars.bar2")
+	assert(link.attachTo == "actionbars.bar1", what .. " imported under a same-name layout, joined: bar 2 keeps its attachment")
+	-- Dragging the attached bar 2 while seated saves a place, which ends the seat.
+	local l, b, w, h = FK2.Layout.Rect("actionbars.bar2")
+	FK2.Layout.Update("actionbars.bar2", FK2.Layout.Movement("actionbars.bar2", l + 8, b, w, h), "nudge:actionbars.bar2")
+	far.RunTimers()
+	assert(next(FK2.Store.Module("ActionBars").slabSeat) == nil and not fns.Slab.Pair(), what .. " seated with bar 2 attached, then dragged: the seat ends")
 	assert(#far._errors == 0 and FK2.ErrorCount() == 0, AB.Errors(far))
 
 	-- Back on the profile's own layout, the profile detached under the named layout joins at its own places.

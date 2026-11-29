@@ -513,7 +513,7 @@ end
 local function LinkTarget(el)
 	local key = el.settings.attachTo
 	local target = key ~= "" and elements[key]
-	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) then
+	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) and not ns.Setup.Layouts.SlabSeated(el.key) then
 		return target
 	end
 end
