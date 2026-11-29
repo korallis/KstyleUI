@@ -81,14 +81,12 @@ for _, screen in ipairs(SCREENS) do
 	end
 	assert(math.abs(bar1.buttons[1]:GetBottom() - bar2.buttons[1]:GetBottom()) < EPS, what .. ": both groups share one baseline")
 
-	for _, combat in ipairs({ false, true }) do
-		local state = combat and "in combat" or "at rest"
-		Slab.SetCombat(combat)
+	local function Joined(label)
 		local slabRect, xp = Rect(slab), Rect(strip)
 		local pieces = { slab = slabRect, hub = Rect(hub), xp = xp }
 		for _, pair in ipairs({ { "slab", "hub" }, { "slab", "xp" } }) do
 			local gap = Gap(pieces[pair[1]], pieces[pair[2]])
-			assert(gap <= EPS, string.format("%s %s: the %s and the %s stand %.3f apart", what, state, pair[1], pair[2], gap))
+			assert(gap <= EPS, string.format("%s: the %s and the %s stand %.3f apart", label, pair[1], pair[2], gap))
 		end
 		local lowest = math.huge
 		for _, bar in ipairs({ bar1, bar2 }) do
@@ -97,11 +95,17 @@ for _, screen in ipairs(SCREENS) do
 			end
 		end
 		assert(xp[1] >= slabRect[1] - EPS and xp[3] <= slabRect[3] + EPS and xp[2] >= slabRect[2] - EPS and xp[4] <= lowest + EPS,
-			what .. " " .. state .. ": the experience strip lies inside the slab, under the slots")
-		assert(xp[3] - xp[1] >= (slabRect[3] - slabRect[1]) * 0.95, what .. " " .. state .. ": the experience strip runs the slab's whole width")
+			label .. ": the experience strip lies inside the slab, under the slots")
+		assert(xp[3] - xp[1] >= (slabRect[3] - slabRect[1]) * 0.95, label .. ": the experience strip runs the slab's whole width")
 		for k, edge in ipairs(slabRect) do
-			assert(Whole(edge, height), what .. ": the slab's " .. ({ "left", "bottom", "right", "top" })[k] .. " edge is on a whole physical pixel")
+			assert(Whole(edge, height), label .. ": the slab's " .. ({ "left", "bottom", "right", "top" })[k] .. " edge is on a whole physical pixel")
 		end
+		return slabRect
+	end
+	local usualSlab
+	for _, combat in ipairs({ false, true }) do
+		Slab.SetCombat(combat)
+		usualSlab = Joined(what .. " " .. (combat and "in combat" or "at rest"))
 	end
 	Slab.SetCombat(false)
 
@@ -142,6 +146,12 @@ for _, screen in ipairs(SCREENS) do
 			K.Options.Write("ActionBars", "bar2.size", buttonSize)
 			env.RunTimers()
 			local label = what .. " at Button size " .. buttonSize
+			local action = Joined(label)
+			-- A lower bound from the twelve sockets' growth alone; the gaps' share is left to pixel snapping.
+			local grown = 12 * Layouts.MEDALLIONS_SLOT.size * (buttonSize / Layouts.Grid("actionbars.bar1").size - 1) * unit
+			assert(usualSlab[1] - action[1] >= grown - 2 * px * unit and action[3] - usualSlab[3] >= grown - 2 * px * unit,
+				string.format("%s: the slab widens away from the crest by at least %.1f a side, got %.1f left and %.1f right",
+					label, grown, usualSlab[1] - action[1], action[3] - usualSlab[3]))
 			local side, xp = Docked(label), Rect(strip)
 			assert(side[3] <= xp[1] + EPS, string.format("%s: the pet slab ends at %.1f, over the experience strip from %.1f", label, side[3], xp[1]))
 		end
