@@ -1672,6 +1672,15 @@ local function Apart(a, b)
 	return true
 end
 
+local function Kept(kept, pair)
+	if not kept then return false end
+	if kept[1] then
+		kept[pair] = true
+		return true
+	end
+	return kept[pair] == true
+end
+
 do
 function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, positions, search, style)
 	style = style or ns.HudStyle.Current()
@@ -1851,10 +1860,8 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 					local rect = rects[index]
 					if b < rect[4] and rect[2] < t and l < rect[3] and rect[1] < r and Apart(key, rect.key) then
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
-						if not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1 then
-							local kept, pair = state.kept, key .. rect.key
-							if not kept then return false end
-							if kept[1] then kept[pair] = true elseif not kept[pair] then return false end
+						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key) then
+							return false
 						end
 					end
 				end
@@ -1879,7 +1886,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 			local position = layout[rect.key]
 			local docked = dock and position.anchor == dock.anchor and position.x == dock.x and position.y == dock.y
 			local own = split and (rect.key == "actionbars.bar1" or rect.key == "actionbars.bar2")
-			if rect.key ~= "databars.xp" and not docked and not own and left < rect[3] and rect[1] < left + ring and bottom < rect[4] and rect[2] < bottom + ring then
+			if rect.key ~= "databars.xp" and not docked and not own and left < rect[3] and rect[1] < left + ring and bottom < rect[4] and rect[2] < bottom + ring and not Kept(state.kept, "crest:" .. rect.key) then
 				return false
 			end
 		end
@@ -1923,6 +1930,7 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 	if not fits(low) and not fits(low / 2) then
 		state.kept = { true }
 		fits(low / 2)
+		fits(low)
 		state.kept[1] = false
 	end
 	if not fits(low) and fits(low / 2) then low = low / 2 end

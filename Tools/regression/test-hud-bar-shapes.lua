@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style)
@@ -68,5 +68,32 @@ for _, screen in ipairs({ { 3456, 2234, #TWO_ROWS, 1 }, { 1920, 1080, 1, 0 } }) 
 		assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 		checked = checked + 1
 	end
+end
+-- KSTY-174: from Button size 55 the slab's crest ring sits on the resource bar at every size, and at 64 bar 1 also reaches the
+-- player frame. v0.3.5.2 promised that a shape which fits at no size keeps the HUD its size.
+local function FitsAt(K, width, height, size)
+	local Layouts = K.Setup.Layouts
+	local preset = K.Store.Module("Layout").preset
+	local enabled = Layouts.Enabled(preset, K.Store.Profile())
+	enabled["consumables.bar"] = false
+	return Layouts.Fits(preset, width, height, size, enabled, nil, nil, K.HudStyle.Current())
+end
+for _, screen in ipairs({ { 1920, 1080 }, { 3456, 2234 } }) do
+	local env, K = Fresh(screen[1], screen[2], "medallions")
+	local floor, label = K.Scale.MIN_USER_SCALE
+	for _, size in ipairs({ 55, 64 }) do
+		K.Options.Write("ActionBars", "bar1.size", size)
+		env.RunTimers()
+		label = "Medallions slab, Button size " .. size .. " at " .. screen[1] .. "x" .. screen[2]
+		assert(not FitsAt(K, screen[1], screen[2], floor) and not FitsAt(K, screen[1], screen[2], floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
+		assert(K.Scale.AppliedUserScale() >= floor, label .. ": a size that fits at no size must keep the HUD at or above the smallest Interface size, got " .. K.Scale.AppliedUserScale())
+		checked = checked + 1
+	end
+	K.Options.Write("Appearance", "uiScaleAuto", false)
+	K.Options.Write("Appearance", "uiScale", 1)
+	env.RunTimers()
+	assert(K.Scale.AppliedUserScale() >= floor, label .. ", Interface size 1: the HUD must stay at or above the smallest Interface size, got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	checked = checked + 1
 end
 print("hud bar shapes ok: " .. checked .. " shapes keep the HUD size and two-row bars clear of the frames above")
