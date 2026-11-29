@@ -47,6 +47,18 @@ local function Inbox(frame)
 	Kit.Button(frame.OpenAllMail)
 end
 
+local function Body(body)
+	if type(body) ~= "table" or type(body.SetFont) ~= "function" or type(body.GetObjectType) ~= "function" then
+		return
+	end
+	if body:GetObjectType() == "SimpleHTML" then
+		ns.Style.Html(body, "body", "textEmphasis", ns.Style.MetricsEnabled() and 13 or nil)
+		return
+	end
+	Kit.Text(body, "body", "textEmphasis")
+	body:SetJustifyH("LEFT")
+end
+
 local function SendForm(frame)
 	if not Kit.Have(frame, "SendMailFrame") then
 		return
@@ -57,6 +69,7 @@ local function SendForm(frame)
 	end
 	Skin.Strip(frame, { keep = keep })
 	Kit.InputScroll(SendMailScrollFrame)
+	Body(SendMailBodyEditBox)
 	Kit.EditBox(SendMailNameEditBox)
 	Kit.EditBox(SendMailSubjectEditBox)
 	Numbered("SendMailAttachment", ATTACHMENTS, function(button)
@@ -74,18 +87,6 @@ local function SendForm(frame)
 	Skin.Strip(SendMailMoneyBg)
 	Kit.Button(SendMailCancelButton)
 	Kit.Button(SendMailMailButton)
-end
-
-local function Body(body)
-	if type(body) ~= "table" or type(body.SetFont) ~= "function" or type(body.GetObjectType) ~= "function" then
-		return
-	end
-	if body:GetObjectType() == "SimpleHTML" then
-		ns.Style.Html(body, "body", "textEmphasis", ns.Style.MetricsEnabled() and 13 or nil)
-		return
-	end
-	Kit.Text(body, "body", "textEmphasis")
-	body:SetJustifyH("LEFT")
 end
 
 local function Letter(frame)

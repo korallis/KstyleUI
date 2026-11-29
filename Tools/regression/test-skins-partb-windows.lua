@@ -369,6 +369,11 @@ do
 		local coin = B.texture(send)
 		env.SendMailErrorCoin = coin
 		P.EditBox(B, send, "SendMailNameEditBox")
+		-- MailFrame.xml:563-583: the compose body box draws in MailTextFontNormal, which GameFontStyles.xml:102
+		-- inks 0.18, 0.12, 0.06 for the parchment the skin hides.
+		local scroll = B.frame("ScrollFrame", send, "SendMailScrollFrame")
+		local compose = B.frame("EditBox", B.frame("Frame", scroll, "SendMailScrollChildFrame"), "SendMailBodyEditBox")
+		compose:SetTextColor(0.18, 0.12, 0.06)
 		local money = B.frame("Frame", send, "SendMailMoney")
 		money.gold = P.EditBox(B, money)
 		money.gold.texture = B.texture(money.gold)
@@ -381,7 +386,7 @@ do
 		-- The letter's body is a SimpleHTML (MailFrame.xml:1010): its font, colour and justification calls name the
 		-- text type first.
 		local body = B.frame("SimpleHTML", letter, "OpenMailBodyText")
-		return { mail = mail, inboxBg = inboxBg, mailItem = mailItem, cod = cod, bar = bar, coin = coin, money = money, letter = letter, body = body }
+		return { mail = mail, inboxBg = inboxBg, mailItem = mailItem, cod = cod, bar = bar, coin = coin, money = money, letter = letter, body = body, scroll = scroll, compose = compose }
 	end)
 	local font = W.LastCall(made.body, "SetFont")
 	assert(font and font[1] == "H3" and font[2] == ns.Style.Font("body"), "the body's SetFont names the text type, then the body face: " .. tostring(font and font[1]))
@@ -396,6 +401,20 @@ do
 	K.Options.Write("Skins", "text.size", 1.5)
 	font = W.LastCall(made.body, "SetFont")
 	assert(FontSize(K, made.body, font[3], 13 * K.Theme.FontScale() * ns.Style.Setting("text", "size")), "a text size change preserves the mail body's reading size, got " .. tostring(font[3]))
+	-- A tester found the compose text hard to read: it must meet 4.5:1 on its box over a black or a white world.
+	local fill = K.Skin.Parts(made.scroll).backdrop.chrome.fillName
+	local ink = K.Widgets.InkLuminance(made.compose:GetTextColor())
+	local surface, box = { K.Tokens.Color("surface") }, { K.Tokens.Color(fill) }
+	for _, world in ipairs({ 0, 1 }) do
+		local back = {}
+		for i = 1, 3 do
+			local glass = surface[i] * surface[4] + world * (1 - surface[4])
+			back[i] = box[i] * box[4] + glass * (1 - box[4])
+		end
+		local under = K.Widgets.InkLuminance(back[1], back[2], back[3])
+		local ratio = (math.max(ink, under) + 0.05) / (math.min(ink, under) + 0.05)
+		assert(ratio >= 4.5, ("the compose body text reads at %.2f:1 on the send form's %s box over world %d; body text needs 4.5:1"):format(ratio, fill, world))
+	end
 	assert(Skinned(K, made.mail, "Window") and Skinned(K, made.letter, "Window"), "the mailbox and open letters are glass windows")
 	assert(Skinned(K, made.mail, "Tabs"), "the inbox and send tabs are skinned")
 	assert(Hidden(made.inboxBg) and Hidden(made.bar), "the inbox paper and the send form's bars are hidden")
