@@ -13,6 +13,10 @@ local SPEC = {
 	PALADIN = { art = "PipShard", count = 5, unit = "player", known = 20049, aura = 20050 },
 }
 local ORDER = { "WARRIOR", "PRIEST", "MAGE", "HUNTER", "DRUID", "SHAMAN", "PALADIN" }
+-- Each crown's upright aura sheet (Core/Tokens.lua auraPip<Name>90; the hunter's is the arrow figure's, the paladin's the
+-- shard in holy light).
+local SHEETS = { WARRIOR = "Auras\\Pips\\Banner90", PRIEST = "Auras\\Pips\\Candle90", MAGE = "Auras\\Pips\\Shard90", HUNTER = "Auras\\Figures\\Arrow90",
+	DRUID = "Auras\\Pips\\Talon90", SHAMAN = "Auras\\Pips\\Storm90", PALADIN = "Auras\\Pips\\ShardHoly90" }
 
 local function New(class, opts)
 	opts = opts or {}
@@ -30,9 +34,9 @@ local function New(class, opts)
 			e.C_SpellBook = e.C_SpellBook or {}
 			e.C_SpellBook.IsSpellKnown = function(id) return opts.known ~= false and SPEC[class] and id == SPEC[class].known end
 			e.C_UnitAuras = e.C_UnitAuras or {}
-			e.C_UnitAuras.GetPlayerAuraBySpellID = function(id)
-				for _, a in ipairs(e._slotAuras.player or {}) do
-					if a.id == id then return { spellId = id, applications = a.count } end
+			e.C_UnitAuras.GetUnitAuraBySpellID = function(unit, id)
+				for _, a in ipairs(e._slotAuras[unit] or {}) do
+					if a.id == id then return { spellId = id, applications = a.count, sourceUnit = a.mine == false and "party9" or "player" } end
 				end
 			end
 			if opts.setup then opts.setup(e) end
@@ -87,13 +91,10 @@ for _, class in ipairs(ORDER) do
 	local n = spec.count
 	for i, p in ipairs(crown.pips) do
 		assert(tostring(W.LastCall(p.steel, "SetTexture")[1]):find(spec.art .. "Steel90.png", 1, true), class .. " piece " .. i .. " is upright dormant steel")
-		if class == "HUNTER" then
-			-- The aura plan: under Frames too a hunter's arrow burns as the upright arrow figure's aura.
-			assert(tostring(W.LastCall(p.aura.moving, "SetTexture")[1]):find("Auras\\Figures\\Arrow90.png", 1, true), "hunter arrow " .. i .. " burns the upright arrow's aura")
-			assert(not p.aura.loop:IsPlaying(), "and with no stack held its loop waits")
-		else
-			assert(tostring(W.LastCall(p.blade, "SetStatusBarTexture")[1]):find(spec.art .. "90.png", 1, true), class .. " piece " .. i .. " lights its upright art")
-		end
+		-- The crown pip auras: under Frames too every crown's piece burns its upright figure's aura over its art drawn black.
+		assert(tostring(W.LastCall(p.aura.moving, "SetTexture")[1]):find(SHEETS[class] .. ".png", 1, true), class .. " piece " .. i .. " burns its upright figure's aura")
+		assert(not p.aura.loop:IsPlaying(), class .. ": and with no stack held its loop waits")
+		assert(tostring(W.LastCall(p.blade, "SetStatusBarTexture")[1]):find(spec.art .. "90.png", 1, true), class .. " piece " .. i .. " lights its upright art")
 		assert(math.abs(p.frame:GetWidth() - (class == "DRUID" and claw or dagger)) < 1e-6, class .. " piece " .. i .. " is the size of the combo pieces")
 		local point, anchor, rel, x, y = p.frame:GetPoint(1)
 		local mirror = select(4, crown.pips[n + 1 - i].frame:GetPoint(1))
@@ -135,12 +136,14 @@ for _, class in ipairs(ORDER) do
 	end
 	aura.count = n
 	Slots.Set(env, spec.unit, { aura })
-	if class == "HUNTER" then
-		env.FireEvent("UNIT_AURA", "player", {})
-		for i, p in ipairs(crown.pips) do
-			assert(p.aura.loop:IsPlaying() and p.aura.lit:IsShown(), "at Full under Frames three stacks burn hunter arrow " .. i)
-		end
+	env.FireEvent("UNIT_AURA", spec.unit, {})
+	for i, p in ipairs(crown.pips) do
+		assert(p.aura.loop:IsPlaying() and p.aura.lit:IsShown(), class .. ": at Full under Frames the maximum burns piece " .. i)
 	end
+	K.Options.Write("Medallions", "motion", "calm")
+	assert(not crown.pips[1].aura.loop:IsPlaying() and crown.pips[1].aura.gate:GetAlpha() == 1, class .. ": Calm shows the still frame")
+	K.Options.Write("Medallions", "motion", "full")
+	assert(crown.pips[1].aura.loop:IsPlaying(), class .. ": back to Full it burns")
 	for i, p in ipairs(crown.pips) do
 		assert(Lit(env, p) and env.issecretvalue(W.LastCall(p.blade, "SetValue")[1]), class .. " piece " .. i .. " lights from the game's secret count")
 	end

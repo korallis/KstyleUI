@@ -175,6 +175,17 @@ MARKS["HawkPerch"] = ("figures", "gilt", picture("Media/Textures/Medallions/Hawk
 MARKS["HawkPerchMirror"] = ("figures", "gilt", picture("Media/Textures/Medallions/Hawks/HawkSigil.png", True))
 MARKS.update({f"Arrow{angle}": ("figures", "giltLit", picture(f"Media/Textures/Pips/PipArrow{angle}.png")) for angle in (105, 90, 75)})
 
+# Every other crown piece (Core/Widgets/ClassPip.lua): a "pips" mark is the lit picture of Media/Textures/Pips/Pip<Art><angle>.png
+# where it stands, in its class's glow colour, baked into Pips/<Name><angle>.png. The paladin's shards are the mage's
+# picture in holy light (ShardHoly).
+FAN = (130, 110, 90, 70, 50)
+for name, art, colour, angles in (("Shard", "Shard", "pipMageGlow", FAN), ("ShardHoly", "Shard", "jewelHoly", FAN),
+                                  ("Banner", "Banner", "pipWarriorGlow", FAN), ("Candle", "Candle", "pipPriestGlow", FAN),
+                                  ("Talon", "Talon", "pipBearGlow", FAN), ("Blade", "Blade", "jewelCombo", FAN),
+                                  ("Claw", "Claw", "pipDruidGlow", FAN), ("Storm", "Storm", "pipStormGlow", (90,))):
+    for angle in angles:
+        MARKS[f"{name}{angle}"] = ("pips", colour, picture(f"Media/Textures/Pips/Pip{art}{angle}.png"))
+
 # Priest, druid and shaman: Tools/media/forge/designs_healers.py.
 MARKS.update(designs_healers.MARKS)
 

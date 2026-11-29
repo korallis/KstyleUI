@@ -152,7 +152,7 @@ for _, most in ipairs({ 4, 5, 4, 5, 4, 5 }) do
 	env.FireEvent("UNIT_MAXPOWER", "player", "COMBO_POINTS")
 	assert(#C.pips == most, "the crown has " .. most .. " pieces")
 end
-assert(#env._frames - before == 4 * 9 + 4 * 2 + 1, "only the four-piece crown and its four Rising heat steps and their holder are new, got " .. (#env._frames - before) .. " frames")
+assert(#env._frames - before == 4 * (9 + 4) + 4 * 2 + 1, "only the four-piece crown (each piece with its aura's gate, bar and two clips) and its four Rising heat steps and their holder are new, got " .. (#env._frames - before) .. " frames")
 
 -- The unit frames' Class-themed pips setting turns it off and on, even with Unit Frames not loaded.
 K.Store.Profile().UnitFrames = K.Store.Profile().UnitFrames or {}
@@ -222,6 +222,69 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "WARLOCK" }) do
 	local cenv, CK, cns = New(class)
 	assert(not cns.SlabCrown.state.shown and #cns.SlabCrown.state.pips == 0, class .. " has no crown")
 	assert(#cenv._errors == 0 and CK.ErrorCount() == 0, class .. ": " .. tostring(cenv._errors[1]))
+end
+
+-- The crown pip auras: each lit piece burns its figure's Blender aura over its art drawn black, clipped to its own
+-- one-point bar's fill, and loops only for a readable count at Full with the crest awake and shown; otherwise its first frame.
+for _, class in ipairs({ "ROGUE", "DRUID" }) do
+	local benv, BK, bns = New(class)
+	local state, art = bns.SlabCrown.state, class == "ROGUE" and "Blade" or "Claw"
+	for i, p in ipairs(state.pips) do
+		local a, angle = p.aura, ANGLES[i]
+		local bar = a.bars[1]
+		local low, high = bar:GetMinMaxValues()
+		assert(low == i - 1 and high == i, class .. " piece " .. i .. "'s aura is a one-point bar")
+		for _, t in ipairs({ a.moving, a.still }) do
+			local clip = t:GetParent()
+			assert(select(2, clip:GetPoint(1)) == bar:GetStatusBarTexture() and Last(clip, "SetClipsChildren")[1] == true, class .. " piece " .. i .. " shows only inside its fill")
+			assert(tostring(Last(t, "SetTexture")[1]):find("Auras\\Pips\\" .. art .. angle .. ".png", 1, true) and Last(t, "SetBlendMode")[1] == "ADD", class .. " piece " .. i .. " burns the " .. art .. " aura at " .. angle)
+		end
+		local r, g, b = unpack(Last(p.blade, "SetStatusBarColor"))
+		assert(r + g + b == 0, class .. " piece " .. i .. "'s lit art is drawn black under its aura")
+		assert(a.moving:GetParent():GetParent() == p.blade, "the burning copy fades with the lit art on a gain")
+	end
+	local function Burning()
+		local lit = {}
+		for i, p in ipairs(state.pips) do
+			local a = p.aura
+			assert(a.loop:IsPlaying() == a.lit:IsShown() and a.gate:GetAlpha() == (a.lit:IsShown() and 0 or 1), class .. " piece " .. i .. " loops exactly while its still copy hides")
+			lit[i] = a.loop:IsPlaying() and "1" or "0"
+		end
+		return table.concat(lit)
+	end
+	benv.SetTarget(true)
+	benv.RunTimers()
+	assert(Burning() == "00000", class .. ": no points, nothing loops")
+	Points(benv, 2)
+	assert(Burning() == "11000", class .. ": two points burn two pieces")
+	assert(Reveal(benv, Last(state.pips[2].aura.bars[1], "SetValue")[1]) == 2, "each aura's bar is fed the count")
+	Points(benv, 5)
+	assert(Burning() == "11111", class .. ": five burn all five")
+	Points(benv, 1)
+	assert(Burning() == "10000", class .. ": a spend stops the spent pieces' loops")
+	Points(benv, 3)
+	benv._restricted = true
+	Points(benv, 4)
+	assert(Burning() == "00000", class .. ": a secret count shows every lit piece's still frame, never compared")
+	benv._restricted = false
+	Points(benv, 3)
+	assert(Burning() == "11100", class .. ": a readable count burns again")
+	BK.Options.Write("Medallions", "motion", "calm")
+	assert(Burning() == "00000", class .. ": Calm shows the still frames")
+	BK.Options.Write("Medallions", "motion", "full")
+	assert(Burning() == "11100", class .. ": back to Full they burn")
+	benv.SetTarget(false)
+	benv.RunTimers()
+	assert(bns.Slab.Resting() and Burning() == "00000", class .. ": the resting crest shows the still frames")
+	benv.SetTarget(true)
+	benv.RunTimers()
+	assert(Burning() == "11100", class .. ": woken, they burn again")
+	AB.Hiding(benv)
+	bns.Slab.hub:Hide()
+	assert(Burning() == "00000", class .. ": the crest hidden: every loop stops")
+	bns.Slab.hub:Show()
+	assert(Burning() == "11100", class .. ": shown again they burn")
+	assert(#benv._errors == 0 and BK.ErrorCount() == 0, class .. " auras: " .. tostring(benv._errors[1]))
 end
 
 -- The blades are whole pixels at every owner screen.

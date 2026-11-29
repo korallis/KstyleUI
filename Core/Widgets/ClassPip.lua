@@ -1,4 +1,4 @@
--- ClassPip.lua: one class-themed resource pip, an art set (lit, dormant, shape, glow) seen along an axis; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum, so the engine compares and Lua never reads a secret: a gain slides the art out along its axis under a flare, a spend holds, slashes and cools to the dormant art, and the maximum runs a glint up the axis. Widgets.FedCrown builds the crowns the game feeds instead: an aura's stacks through Blizzard's aura slots, each piece's glow and lit art an application bar (the art sweeping up from its base on a gain and draining on a loss), with a gate shown only at the maximum (a hunter's arrows instead burn the arrow figure's aura inside a frame clipped to that bar's fill); STORM is a shaman's Lightning Shield charges as storm orbs, a kind no class maps to, so only the Frames row asks for it. While the crest's crown shows a class's points it hands SetClassCrown a seat just above its tips, so the unit frames hand the points over only then and seat the druid bar there.
+-- ClassPip.lua: one class-themed resource pip, an art set (lit, dormant, shape, glow) seen along an axis; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum, so the engine compares and Lua never reads a secret: a gain slides the art out along its axis under a flare, a spend holds, slashes and cools to the dormant art, and the maximum runs a glint up the axis. Widgets.FedCrown builds the crowns the game feeds instead: an aura's stacks through Blizzard's aura slots, each piece's glow and lit art an application bar (the art sweeping up from its base on a gain and draining on a loss), with a gate shown only at the maximum; STORM is a shaman's Lightning Shield charges as storm orbs, a kind no class maps to, so only the Frames row asks for it. Every piece of either kind burns by one rule: its lit art is drawn black and its figure's Blender aura (auraPip<Name><angle>, the hunter's arrow figures) burns over it inside a frame clipped to a one-point bar's fill, the still first frame under a gate and the looping copy over it, the loop playing only on a piece the readable count or stacks light, at Full with the crest awake and the piece visible, and never while the count or auras are secret. While the crest's crown shows a class's points it hands SetClassCrown a seat just above its tips, so the unit frames hand the points over only then and seat the druid bar there.
 local _, ns = ...
 
 local Widgets, Tokens = ns.Widgets, ns.Tokens
@@ -22,25 +22,66 @@ local LAYERS = {
 }
 
 local CLASSES = {
-	ROGUE = { art = "pipBlade", glowColor = "jewelCombo", coreColor = "jewelComboCore" },
-	DRUID = { art = "pipClaw", glowColor = "pipDruidGlow", coreColor = "pipDruidCore" },
-	WARRIOR = { art = "pipBanner", glowColor = "pipWarriorGlow", count = 5, unit = "target", filter = "HARMFUL", spells = { 7386, 7405, 8380, 11596, 11597, 20243 } },
-	PRIEST = { art = "pipCandle", glowColor = "pipPriestGlow", count = 5, unit = "target", filter = "HARMFUL", spells = { 15258 }, known = { 15257 } },
+	ROGUE = { art = "pipBlade", aura = "auraPipBlade", glowColor = "jewelCombo", coreColor = "jewelComboCore" },
+	DRUID = { art = "pipClaw", aura = "auraPipClaw", glowColor = "pipDruidGlow", coreColor = "pipDruidCore" },
+	WARRIOR = { art = "pipBanner", aura = "auraPipBanner", glowColor = "pipWarriorGlow", count = 5, unit = "target", filter = "HARMFUL", spells = { 7386, 7405, 8380, 11596, 11597, 20243 } },
+	PRIEST = { art = "pipCandle", aura = "auraPipCandle", glowColor = "pipPriestGlow", count = 5, unit = "target", filter = "HARMFUL", spells = { 15258 }, known = { 15257 } },
 	MAGE = {
-		art = "pipShard", glowColor = "pipMageGlow", count = 4, unit = "player", filter = "HELPFUL",
+		art = "pipShard", aura = "auraPipShard", glowColor = "pipMageGlow", count = 4, unit = "player", filter = "HELPFUL",
 		spells = { 400573, 1300176, 1300177, 400586 }, known = { 400574, 1239696, 1239697, 1239699, 1239700 },
 	},
 	HUNTER = { art = "pipArrow", aura = "auraFigureArrow", glowColor = "jewelHawk", count = 3, unit = "player", filter = "HELPFUL", spells = ns.SpellFamilies.HUNTER.sniper.spells },
-	BEAR = { art = "pipTalon", glowColor = "pipBearGlow", count = 5, unit = "target", filter = "HARMFUL|PLAYER", spells = { 1328617, 1328616, 414644, 1235826, 1235827 } },
-	STORM = { art = "pipStorm", glowColor = "pipStormGlow", count = 3, unit = "player", filter = "HELPFUL", spells = { 10432, 10431, 8134, 945, 905, 325, 324 } },
+	BEAR = { art = "pipTalon", aura = "auraPipTalon", glowColor = "pipBearGlow", count = 5, unit = "target", filter = "HARMFUL|PLAYER", spells = { 1328617, 1328616, 414644, 1235826, 1235827 } },
+	STORM = { art = "pipStorm", aura = "auraPipStorm", glowColor = "pipStormGlow", count = 3, unit = "player", filter = "HELPFUL", spells = { 10432, 10431, 8134, 945, 905, 325, 324 } },
 	PALADIN = {
-		art = "pipShard", glowColor = "jewelHoly", count = 5, unit = "player", filter = "HELPFUL", spells = { 20050, 20925, 20927, 20928, 1239570, 1326084 },
+		art = "pipShard", aura = "auraPipShardHoly", glowColor = "jewelHoly", count = 5, unit = "player", filter = "HELPFUL", spells = { 20050, 20925, 20927, 20928, 1239570, 1326084 },
 		known = { 20049, 20056, 20057, 20058, 20059, 20925, 20927, 20928, 1239570, 20177, 20179, 20180, 20181, 20182 },
 	},
 }
 
 local Pip = {}
 local crown, follower = nil, nil
+
+local function Copy(owner, fill, size, token, rows, columns)
+	local clip = CreateFrame("Frame", nil, owner)
+	clip:SetClipsChildren(true)
+	clip:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+	clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+	local t = clip:CreateTexture(nil, "ARTWORK")
+	t:SetTexture((Tokens.Texture(token)))
+	t:SetBlendMode("ADD")
+	t:SetAllPoints(size)
+	t:SetTexCoord(0, 1 / columns, 0, 1 / rows)
+	return t, clip
+end
+
+local function Burn(bar, token, over, gate)
+	local rows, columns, frames, seconds, span = Tokens.Flipbook(token)
+	local fill = bar:GetStatusBarTexture()
+	fill:SetAlpha(0)
+	local a = { span = span or 1, bars = { bar }, gate = gate }
+	a.still = Copy(bar, fill, bar, token, rows, columns)
+	a.moving, a.lit = Copy(over, fill, bar, token, rows, columns)
+	a.lit:Hide()
+	a.loop = a.moving:CreateAnimationGroup()
+	a.loop:SetLooping("REPEAT")
+	local flip = a.loop:CreateAnimation("FlipBook")
+	flip:SetFlipBookRows(rows)
+	flip:SetFlipBookColumns(columns)
+	flip:SetFlipBookFrames(frames)
+	flip:SetDuration(seconds)
+	return a
+end
+
+local function Light(a, lit)
+	a.lit:SetShown(lit)
+	a.gate:SetAlpha(lit and 0 or 1)
+	if not lit then
+		a.loop:Stop()
+	elseif not a.loop:IsPlaying() then
+		a.loop:Play()
+	end
+end
 
 local function Create(bar, kind, order, duration, smoothing)
 	bar.anim = bar.anim or bar:CreateAnimationGroup()
@@ -82,10 +123,29 @@ function Pip:Layout(size)
 	self.slideTo:SetOffset(x * SLIDE, y * SLIDE)
 	self.shineFrom:SetOffset(-x * RUN, -y * RUN)
 	self.shineTo:SetOffset(2 * x * RUN, 2 * y * RUN)
+	if self.aura then
+		local side = Widgets.Snap(self.frame, px * self.aura.span)
+		self.aura.bars[1]:SetSize(side, side)
+	end
 end
 
-function Pip:Set(now, was, moving, idle)
-	self.idle = idle
+function Pip:Light()
+	local now = self.now
+	if self.aura then
+		Light(self.aura, self.burning == true and self.frame:IsVisible() and not IsSecret(now) and type(now) == "number" and now >= self.i)
+	end
+end
+
+function Pip:SetBurning(burning)
+	self.burning = burning
+	self:Light()
+end
+
+function Pip:Set(now, was, moving, idle, burning)
+	self.idle, self.now, self.burning = idle, now, burning
+	if self.aura then
+		self.aura.bars[1]:SetValue(now)
+	end
 	for _, layer in ipairs(LAYERS) do
 		local bar = self[layer.key]
 		bar.anim:Stop()
@@ -106,6 +166,7 @@ function Pip:Set(now, was, moving, idle)
 	elseif idle then
 		self:Idle(REST + (self.i - 1) * STAGGER)
 	end
+	self:Light()
 end
 
 function Widgets.SetClassCrown(seat)
@@ -134,7 +195,7 @@ function Widgets.ClassPipSet(kind, angle)
 	if not set then
 		set = {
 			lit = c.art .. angle, steel = c.art .. "Steel" .. angle, shape = c.art .. "Shape" .. angle, glow = c.art .. "Glow" .. angle,
-			glowColor = c.glowColor, coreColor = c.coreColor, axis = angle,
+			glowColor = c.glowColor, coreColor = c.coreColor, axis = angle, aura = c.aura and c.aura .. angle,
 		}
 		sets[kind][angle] = set
 	end
@@ -172,6 +233,25 @@ function Widgets.ClassPip(parent, set, i, count)
 	end
 	for _, key in ipairs({ "rise", "flare", "ember", "blade" }) do
 		p[key]:SetAllPoints(frame)
+	end
+	if set.aura then
+		for _, layer in ipairs(LAYERS) do
+			if layer.art == "lit" then
+				p[layer.key]:SetStatusBarColor(Tokens.Color("black"))
+			end
+		end
+		local gate = CreateFrame("Frame", nil, p.blade)
+		gate:SetAllPoints(frame)
+		local bar = CreateFrame("StatusBar", nil, gate)
+		bar:SetPoint("CENTER", frame, "CENTER", 0, 0)
+		bar:SetStatusBarTexture((Tokens.Texture("barFlat")))
+		bar:SetOrientation("VERTICAL")
+		bar:SetMinMaxValues(i - 1, i)
+		bar:SetValue(0)
+		p.aura = Burn(bar, set.aura, p.blade, gate)
+		local function Relight() p:Light() end
+		frame:SetScript("OnShow", Relight)
+		frame:SetScript("OnHide", Relight)
 	end
 	p.halo:SetAlpha(ALPHA)
 	p.haloWas:SetAlpha(ALPHA)
@@ -295,38 +375,13 @@ local function Gate(fed, level)
 end
 
 local function Ember(fed, p, token, level)
-	local rows, columns, frames, seconds, span = Tokens.Flipbook(token)
 	local gate = Gate(fed, level)
 	local bar = Slot(fed, "lit" .. p.i, p.frame, level + 1, p.i - 1, true, nil, nil, nil, gate.container)
 	bar:ClearAllPoints()
 	bar:SetPoint("CENTER", p.frame, "CENTER", 0, 0)
 	bar:SetStatusBarTexture((Tokens.Texture("barFlat")))
 	bar:SetOrientation("VERTICAL")
-	local fill = bar:GetStatusBarTexture()
-	fill:SetAlpha(0)
-	local function Copy(owner)
-		local clip = CreateFrame("Frame", nil, owner)
-		clip:SetClipsChildren(true)
-		clip:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
-		clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
-		local t = clip:CreateTexture(nil, "ARTWORK")
-		t:SetTexture((Tokens.Texture(token)))
-		t:SetBlendMode("ADD")
-		t:SetAllPoints(bar)
-		t:SetTexCoord(0, 1 / columns, 0, 1 / rows)
-		return t, clip
-	end
-	local a = { span = span or 1, bars = { bar }, gate = gate }
-	a.still = Copy(bar)
-	a.moving, a.lit = Copy(fed.burn)
-	a.lit:Hide()
-	a.loop = a.moving:CreateAnimationGroup()
-	a.loop:SetLooping("REPEAT")
-	local flip = a.loop:CreateAnimation("FlipBook")
-	flip:SetFlipBookRows(rows)
-	flip:SetFlipBookColumns(columns)
-	flip:SetFlipBookFrames(frames)
-	flip:SetDuration(seconds)
+	local a = Burn(bar, token, fed.burn, gate)
 	fed.auras[#fed.auras + 1] = a
 	p.aura = a
 end
@@ -338,21 +393,24 @@ local function Bind(feeds, moving)
 end
 
 local function Stacks(c)
-	local read = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
-	if c.unit ~= "player" or type(read) ~= "function" or not Widgets.CrownOpen() then
+	local read = C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID
+	if type(read) ~= "function" or not Widgets.CrownOpen() then
 		return nil
 	end
+	local mine = c.filter:find("PLAYER", 1, true) ~= nil
 	for _, id in ipairs(c.spells) do
-		local ok, aura = pcall(read, id)
+		local ok, aura = pcall(read, c.unit, id)
 		if not ok or IsSecret(aura) then
 			return nil
 		end
-		if aura then
-			local n = aura.applications
-			if IsSecret(n) or type(n) ~= "number" then
+		if type(aura) == "table" then
+			local n, from = aura.applications, aura.sourceUnit
+			if IsSecret(n) or IsSecret(from) or type(n) ~= "number" then
 				return nil
 			end
-			return n
+			if not mine or from == "player" then
+				return n
+			end
 		end
 	end
 	return 0
@@ -364,14 +422,7 @@ function Crown:Pace()
 	end
 	local n = self.burning and self.holder:IsVisible() and Stacks(self.c) or 0
 	for i, a in ipairs(self.auras) do
-		local lit = i <= n
-		a.lit:SetShown(lit)
-		a.gate:SetAlpha(lit and 0 or 1)
-		if not lit then
-			a.loop:Stop()
-		elseif not a.loop:IsPlaying() then
-			a.loop:Play()
-		end
+		Light(a, i <= n)
 	end
 end
 
@@ -396,14 +447,15 @@ function Crown:Listen(owner, on)
 	self.listening = on
 	local Events = ns.Events
 	Events.UnregisterAll(owner)
+	local function Pace() self:Pace() end
 	if on and self.c.unit == "target" then
 		Events.Register(owner, "PLAYER_TARGET_CHANGED", function()
 			for _, container in ipairs(self.containers) do container:UpdateAllAuras() end
+			Pace()
 		end)
 	end
 	if on and self.burn then
-		local function Pace() self:Pace() end
-		Events.RegisterUnit(owner, "UNIT_AURA", Pace, "player")
+		Events.RegisterUnit(owner, "UNIT_AURA", Pace, self.c.unit)
 		Events.Register(owner, "ADDON_RESTRICTION_STATE_CHANGED", Pace)
 	end
 end

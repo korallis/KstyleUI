@@ -285,6 +285,44 @@ denv.FireEvent("UPDATE_SHAPESHIFT_FORM")
 assert(not DR.themed and not DP.pips[1].frame:IsShown(), "caster form: no pips")
 noErrors(denv, DK, "druid")
 
+-- The crown pip auras: under Frames too each lit dagger burns its upright Blender aura over its art drawn black, looping
+-- only for a readable count at Full and while the row shows; otherwise its first frame.
+do
+	local aenv, AK, ans = U.New({ setup = rogue })
+	local AP = ans.Pips.state
+	dofile("Tools/regression/actionbars_env.lua").Hiding(aenv)
+	local function Burning()
+		local lit = {}
+		for i, p in ipairs(AP.pips) do
+			local a = p.aura
+			assert(a.loop:IsPlaying() == a.lit:IsShown() and a.gate:GetAlpha() == (a.lit:IsShown() and 0 or 1), "dagger " .. i .. " loops exactly while its still copy hides")
+			lit[i] = a.loop:IsPlaying() and "1" or "0"
+		end
+		return table.concat(lit)
+	end
+	assert(File(AP.pips[1].aura.moving, "SetTexture"):find("Auras\\Pips\\Blade90.png", 1, true), "a dagger burns the upright Blade aura")
+	assert(W.LastCall(AP.pips[1].blade, "SetStatusBarColor")[1] == 0, "over its lit art drawn black")
+	Points(aenv, 0)
+	assert(Burning() == "00000", "no points, nothing loops")
+	Points(aenv, 3)
+	assert(Burning() == "11100", "three points burn three daggers")
+	aenv._restricted = true
+	Points(aenv, 4)
+	assert(Burning() == "00000", "a secret count shows the still frames")
+	aenv._restricted = false
+	Points(aenv, 4)
+	assert(Burning() == "11110", "a readable count burns again")
+	AK.Options.Write("Medallions", "motion", "calm")
+	assert(Burning() == "00000", "Calm shows the still frames")
+	AK.Options.Write("Medallions", "motion", "full")
+	assert(Burning() == "11110", "back to Full they burn")
+	AK.Options.Write("UnitFrames", "resource.classPips", false)
+	assert(Burning() == "00000", "the themed row off: every loop stops")
+	AK.Options.Write("UnitFrames", "resource.classPips", true)
+	assert(Burning() == "11110", "on again they burn")
+	noErrors(aenv, AK, "dagger auras")
+end
+
 -- A paladin or warlock has no pip resource on Forever and shows nothing, themed or not.
 for _, class in ipairs({ "PALADIN", "WARLOCK" }) do
 	local cenv, CK, cns = U.New({ setup = function(e) e._units.player.class = class end })

@@ -500,6 +500,13 @@ for set, pip in pairs(PIPS) do
 			TEXTURES["pip" .. set .. kind .. angle] = { file = "Textures\\Pips\\Pip" .. set .. kind .. angle .. ".png" }
 		end
 	end
+	if set ~= "Arrow" then
+		for _, name in ipairs(set == "Shard" and { "Shard", "ShardHoly" } or { set }) do
+			for _, angle in ipairs(pip[1]) do
+				TEXTURES["auraPip" .. name .. angle] = { file = "Textures\\Auras\\Pips\\" .. name .. angle .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+			end
+		end
+	end
 end
 for _, kind in ipairs({ "", "Steel", "Core", "Glow" }) do
 	for _, angle in ipairs({ 126, 102, 90, 78, 54 }) do

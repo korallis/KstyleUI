@@ -1,4 +1,4 @@
--- Pips.lua: the class-themed combo point row over the plain pips' places for Frames, Widgets.ClassPip daggers for a rogue and claws for a cat-form druid, with a glow under the full row; while the Medallions crest's crown shows them the row hides. Under Frames the same row holds the crowns the game feeds, upright Widgets.FedCrown pieces centred on the pips' places (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons, a shaman's Lightning Shield charges as storm orbs) with the same glow at the maximum, standing on the druid bar when it shows (a bear's talons at a cat's claws' size); a build or rebind that meets secret auras waits for the end of combat.
+-- Pips.lua: the class-themed combo point row over the plain pips' places for Frames, Widgets.ClassPip daggers for a rogue and claws for a cat-form druid, with a glow under the full row; while the Medallions crest's crown shows them the row hides. Under Frames the same row holds the crowns the game feeds, upright Widgets.FedCrown pieces centred on the pips' places (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons, a shaman's Lightning Shield charges as storm orbs) with the same glow at the maximum, every lit piece of either row burning its figure's Blender aura at Full, standing on the druid bar when it shows (a bear's talons at a cat's claws' size); a build or rebind that meets secret auras waits for the end of combat.
 local _, ns = ...
 
 local K = KstyleUI
@@ -210,14 +210,15 @@ function Pips.Set(points, animate)
 	local was = points
 	if state.seen then
 		was = state.points
-		if not IsSecret(points) and not IsSecret(was) and points == was and (animate or Effects.Allows("flare") == state.flare) then
+		if not IsSecret(points) and not IsSecret(was) and points == was
+			and (animate or Effects.Allows("flare") == state.flare and Effects.Allows("ambient") == state.burning) then
 			return
 		end
 	end
-	state.points, state.seen, state.flare = points, true, Effects.Allows("flare")
+	state.points, state.seen, state.flare, state.burning = points, true, Effects.Allows("flare"), Effects.Allows("ambient")
 	local moving = animate and state.flare
 	for _, p in ipairs(state.pips) do
-		p:Set(points, was, moving, false)
+		p:Set(points, was, moving, false, state.burning)
 	end
 	local row = state.row
 	row.now.anim:Stop()

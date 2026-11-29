@@ -1,4 +1,4 @@
--- SlabCrown.lua: the Medallions crest's crown, one piece per point fanned out of the top of the rune ring, dormant until each point ignites one: Widgets.ClassPip pieces fed the combo points (a rogue's daggers, a cat-form druid's claws), or a Widgets.FedCrown the game feeds (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons) whose maximum lights the rune ring in the class colour; on while the unit frames' Class resource and Class-themed pips settings are on (Combo points too for the combo pieces), which they are by default and when Unit Frames is off, and while it shows it gives the unit frames a seat just above its tips for the druid bar.
+-- SlabCrown.lua: the Medallions crest's crown, one piece per point fanned out of the top of the rune ring, dormant until each point ignites one: Widgets.ClassPip pieces fed the combo points (a rogue's daggers, a cat-form druid's claws), or a Widgets.FedCrown the game feeds (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons) whose maximum lights the rune ring in the class colour, every lit piece burning its figure's Blender aura at Full while the crest is awake (still while it rests); on while the unit frames' Class resource and Class-themed pips settings are on (Combo points too for the combo pieces), which they are by default and when Unit Frames is off, and while it shows it gives the unit frames a seat just above its tips for the druid bar.
 local _, ns = ...
 
 local K = KstyleUI
@@ -109,8 +109,9 @@ local function Points(event)
 	state.points, state.seen = points, true
 	local moving = event ~= nil and event ~= "PLAYER_TARGET_CHANGED" and Effects.Allows("flare")
 	local idle = Effects.Allows("pulse") and not IsSecret(points) and type(points) == "number" and points >= #state.pips
+	local burning = Effects.Allows("ambient") and not ns.Slab.Resting()
 	for _, p in ipairs(state.pips) do
-		p:Set(points, was, moving, idle)
+		p:Set(points, was, moving, idle, burning)
 	end
 	ns.SlabHeat.Set(state.pips.heat, points, moving)
 end
@@ -199,6 +200,9 @@ function Crown.Update(event)
 end
 
 local function Rest(still)
+	for _, p in ipairs(state.pips) do
+		p:SetBurning(not still)
+	end
 	local c = state.crown
 	if c then
 		c:SetBurning(not still)
