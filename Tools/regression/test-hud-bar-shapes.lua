@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style, layout, game)
@@ -211,6 +211,57 @@ for _, screen in ipairs({ { 1920, 1080, { 50, 64 }, { "DPS", "Tank", "Healer" } 
 		end
 		assert(#env._errors + K.ErrorCount() == 0, "Frames, " .. layout .. " at " .. width .. "x" .. height .. ": no Lua error")
 	end
+end
+-- A raid of 21 to 25 draws the raid frames' tallest card. Lifted with the Button size, the Frames focus frame stood up to 37 units
+-- inside that card at 2560x1440 (every layout) and 2560x1600 (Healer) at Button size 64; its footprint, the debuff room above the
+-- frame included, stays clear of it.
+local Group = dofile("Tools/regression/group_env.lua")
+for _, screen in ipairs({ { 2560, 1440, "DPS" }, { 2560, 1600, "Healer" } }) do
+	local width, height, layout = screen[1], screen[2], screen[3]
+	local player, game = Player(layout)
+	local env, K = Fresh(width, height, "frames", layout, function(e)
+		Group.Install(e)
+		local unitClass = e.UnitClass
+		game(e)
+		local playerClass = e.UnitClass
+		e.UnitClass = function(unit) if unit == "player" then return playerClass(unit) end return unitClass(unit) end
+		e._units = e._units or {}
+		e._units.focus = { name = "Focus", class = "WARRIOR", reaction = 2, hostile = true, exists = true, health = 3000, maxHealth = 4000, power = 60, maxPower = 100, level = 60 }
+		Group.SetRoster(e, "raid", Group.Members(25, function(i, m) m.name = "M" .. i end), { name = "Tester", class = player[2], health = 3000, maxHealth = 4000, power = 60, maxPower = 100, level = 60 }, true)
+	end)
+	K.Options.Write("ActionBars", "bar1.size", 64)
+	K.Options.Write("ActionBars", "bar2.size", 64)
+	env.RunTimers()
+	env.FireEvent("GROUP_ROSTER_UPDATE")
+	env.FireEvent("PLAYER_FOCUS_CHANGED")
+	env.RunStateDrivers()
+	env.UpdateHeaders()
+	env.RunTimers()
+	local label = "Frames, " .. layout .. ", bars 1 and 2 at Button size 64 at " .. width .. "x" .. height .. " in a raid of 25"
+	local groups, root = env._addons.KstyleUI_GroupFrames.Headers, env.KstyleUI_Root
+	local shown = 0
+	for _, header in ipairs(groups.raid) do
+		local i = 1
+		while header._attributes["child" .. i] do
+			if header._attributes["child" .. i]:IsVisible() then shown = shown + 1 end
+			i = i + 1
+		end
+	end
+	assert(shown == 25, label .. ": the raid card must show all 25 members, showed " .. shown)
+	local function Box(frame)
+		local s = frame:GetEffectiveScale() / root:GetEffectiveScale()
+		local left, bottom = frame:GetLeft() * s, frame:GetBottom() * s
+		return left, bottom, frame:GetRight() * s - left, frame:GetTop() * s - bottom
+	end
+	local card, focus = groups.cards.raid.frame, K.Layout.Element("unitframes.focus").frame
+	assert(card:IsVisible() and focus:IsVisible(), label .. ": the raid card and the focus frame must both show")
+	local cx, cy, cw, ch = Box(card)
+	local fx, fy, fw = Box(focus)
+	local _, reserve = K.Setup.Layouts.Footprint(layout, "unitframes.focus")
+	assert(Apart(cx, cy, cw, ch, fx, fy, fw, reserve), label .. ": the focus frame and its debuff room must stand clear of the raid card, they reach "
+		.. (fy + reserve) .. " and the card's foot is at " .. cy)
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	checked = checked + 1
 end
 -- KSTY-284: from Button size 55 the crest ring overlaps the resource bar at every size; at 1280x720 rounding parted the two at
 -- 0.5625, so Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave the HUD larger.

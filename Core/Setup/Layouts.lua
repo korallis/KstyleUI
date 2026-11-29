@@ -1405,7 +1405,7 @@ function Layouts.BarLift(class, key, style)
 	style = style or ns.HudStyle.Current()
 	local above = key ~= "unitframes.boss" and (key:match("^unitframes%.") or key:match("^cooldowns%.") or key == "meters.swing" or key == "combattext.player")
 	if not (above or key == "actionbars.bar2" and style ~= "medallions") then return 0 end
-	local grow = style ~= "medallions" and ns.HudStyle.Current() ~= "medallions"
+	local grow = style ~= "medallions" and ns.HudStyle.Current() ~= "medallions" and key ~= "unitframes.focus" and key ~= "unitframes.focustarget"
 	local function Extra(bar)
 		local count, rows, size, gap, saved, cfg, grid, _, perRow = Layouts.ActionBarGrid(class, bar, nil, style)
 		if cfg.enabled == false then return 0 end
