@@ -17,8 +17,8 @@ local Late = dofile("Tools/regression/popoff_warnings.lua")
 
 -- COMBO is the peak with five combo points lit as well: before the crown pip auras the rogue drew 1,802 and the cat 1,846 there,
 -- already past the ceiling, and each piece's aura adds one texture for a readable count and two (its bar's fill and its first
--- frame) for a secret one, so 1,812 and 1,856.
-local Draw = { CEILING = 1732, LIMIT = { DRUID = 1785 }, COMBO = { ROGUE = 1812, DRUID = 1856 } }
+-- frame) for a secret one, so 1,812 and 1,856; the druid's crest rail adds its 10 to the cat as well, 1,866.
+local Draw = { CEILING = 1732, LIMIT = { DRUID = 1785 }, COMBO = { ROGUE = 1812, DRUID = 1866 } }
 local LENGTH = 30
 local GROUP = { party = "party2", raid = "raid23" }
 
