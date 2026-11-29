@@ -166,7 +166,13 @@ local function Listen()
 end
 
 function Target.Relisten()
-	if Listen() then
+	if not Listen() then
+		return
+	end
+	local l = Target.lock
+	if l and l.on and l.hostile then
+		Lock(l)
+	else
 		OnEvent("PLAYER_TARGET_CHANGED")
 	end
 end

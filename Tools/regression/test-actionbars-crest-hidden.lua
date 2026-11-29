@@ -255,6 +255,28 @@ local function Element(env, K, ns, heard, class, effects)
 	env.RunTimers()
 	assert(Slab.hub:IsVisible() and Same(Heard(env, heard), split), class .. ": after combat the gate shows the crest with the same listeners")
 	if effects then effects(env, ns, class .. " shown by the gate after combat") end
+	-- Back from a combat, the target lock rereads the target in place: the claws stay still for the same hostile target,
+	-- the lock lets go of a target cleared while it was hidden, and only a new target closes them.
+	env.SetTarget(true)
+	env.RunTimers()
+	local strikes, play = 0, lock.claws[1].play.Play
+	lock.claws[1].play.Play = function(...) strikes = strikes + 1 return play(...) end
+	env.SetCombat(true)
+	env.RunTimers()
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and lock.hostile == true and strikes == 0, class .. ": back from a combat with the same hostile target, the crest reads it without closing the claws again")
+	env.SetCombat(true)
+	env.RunTimers()
+	env.SetTarget(false)
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and not lock.hostile and not lock.shown and strikes == 0, class .. ": back from a combat in which the target was cleared, the lock lets it go")
+	env.SetTarget(true)
+	assert(strikes == 1, class .. ": a new hostile target then closes the claws")
+	lock.claws[1].play.Play = play
+	env.SetTarget(false)
+	env.RunTimers()
 	assert(K.Layout.Set(CREST, "shown", "always"))
 	K.Options.Write("ActionBars", "bar2.enabled", true)
 	env.RunTimers()
