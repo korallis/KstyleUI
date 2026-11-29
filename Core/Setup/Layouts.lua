@@ -1912,7 +1912,8 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 					if b < rect[4] - slack and rect[2] < t - slack and l < rect[3] - slack and rect[1] < r - slack and Apart(key, rect.key) then
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
 						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key)
-							and (state.exact or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
+							and (state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1
+								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
 							return false
 						end
 					end

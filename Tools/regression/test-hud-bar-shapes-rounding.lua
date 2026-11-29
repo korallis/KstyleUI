@@ -1,0 +1,62 @@
+-- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by up to a pixel keeps the HUD at the largest step under the size limit, under Auto and under Interface size 1, while a rounding touch of more than a pixel still keeps the step below.
+local Suite = dofile("Tools/regression/suite_env.lua")
+
+local function Fresh(width, height, layout)
+	local env, K = Suite.New(nil, width, height, nil, function(_, K)
+		local choice = K.Setup.NewChoice()
+		choice.hudStyle, choice.layout = "medallions", layout
+		assert(K.Setup.Apply(choice), "the first-run setup must apply")
+	end)
+	env.RunTimers()
+	K.Options.Write("ActionBars", "bar1.size", 59)
+	K.Options.Write("ActionBars", "bar2.size", 59)
+	env.RunTimers()
+	return env, K
+end
+
+-- Root units from bar 1's top up to the bottom of the player frame's power reserve. Both are BOTTOM-anchored, so the gap is
+-- the same at every size; a positive gap means the two never overlap without pixel rounding.
+local function Gap(K, width, height, label)
+	local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
+	local state = Layouts.PrepareFits(preset, width, height, Layouts.Enabled(preset, K.Store.Profile()), nil, true, "medallions")
+	local bar, player, positions = {}, {}, state.positions
+	for _, size in ipairs(state.sizes) do
+		if size[6] == "actionbars.bar1" then bar = size elseif size[6] == "unitframes.player" then player = size end
+	end
+	assert(positions["unitframes.player"].anchor == "BOTTOM" and positions["actionbars.bar1"].anchor == "BOTTOM", label .. ": bar 1 and the player frame share the bottom anchor")
+	return positions["unitframes.player"].y + player[4] - positions["actionbars.bar1"].y - bar[2]
+end
+
+-- KSTY-315: rounding overlapped bar 1 and the player frame at four of the five steps under the size limit, where the chat
+-- window meets the pet bar (KSTY-293), so the HUD at 2560x1080 fell from 13 / 16 to 10 / 16, under Auto and under Interface size 1.
+do
+	local width, height = 2560, 1080
+	local env, K = Fresh(width, height, "DPS")
+	local label = "Medallions slab, DPS, bars 1 and 2 at Button size 59 at 2560x1080"
+	local want = 13 / 16
+	local gap = Gap(K, width, height, label)
+	assert(gap > 0 and gap * want < 1, label .. ": bar 1 stands clear of the player frame by less than a pixel, which is the case this guards, got " .. gap .. " units")
+	assert(K.Scale.MaxUserScale() < 14 / 16, label .. ": the chat window must still meet the pet bar below the next step, got a limit of " .. K.Scale.MaxUserScale())
+	assert(K.Scale.AppliedUserScale() == want, label .. ": keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+	K.Options.Write("Appearance", "uiScaleAuto", false)
+	K.Options.Write("Appearance", "uiScale", 1)
+	env.RunTimers()
+	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
+	assert(K.Scale.AppliedUserScale() == want, label .. ", Interface size 1: keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+end
+
+-- KSTY-315: the game aligns each frame to whole pixels, so a touch through rounding is drawn. At 3840x1600 under Healer the
+-- step under the size limit rounds bar 1 1.25 pixels into the player frame, and the cast bar under the frame then covers two
+-- pixel rows of bar 1. Rounding alone may let two frames meet by one pixel at most, as the micro menu and bag bar may.
+do
+	local width, height = 3840, 1600
+	local env, K = Fresh(width, height, "Healer")
+	local label = "Medallions slab, Healer, bars 1 and 2 at Button size 59 at 3840x1600"
+	local step = 1080 / (16 * height)
+	assert(Gap(K, width, height, label) > 0, label .. ": bar 1 stands clear of the player frame without rounding, which is the case this guards")
+	assert(K.Scale.MaxUserScale() >= 22 * step, label .. ": the size limit alone must allow step 22, got a limit of " .. K.Scale.MaxUserScale())
+	assert(math.abs(K.Scale.AppliedUserScale() - 21 * step) < 1e-9, label .. ": keep step 21, " .. 21 * step .. ", got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+end
+print("hud bar shapes rounding ok: a touch of up to a pixel keeps the largest step, one of more keeps the step below")
