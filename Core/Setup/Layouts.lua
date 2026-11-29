@@ -1676,6 +1676,14 @@ local function Joined(state, enabled, style)
 	return style == "medallions" and state.slab and enabled["actionbars.bar1"] ~= false and enabled["actionbars.bar2"] ~= false
 end
 
+local function Round(v)
+	return math.floor(v + 0.5)
+end
+
+local function Exact(v)
+	return v
+end
+
 local function Kept(kept, pair)
 	if not kept then return false end
 	if kept[1] then
@@ -1803,6 +1811,10 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	end
 	local layout = state.positions
 	local pixelScale = physicalHeight / rootHeight
+	local snap, cut, slack = Round, floor, 0
+	if state.exact then
+		snap, cut, slack = Exact, Exact, 1e-6
+	end
 	if state.stripHeight then
 		local size, position = state.sizes[state.stripIndex], layout["databars.strip"]
 		size[1], size[2] = position.width or physicalWidth / pixelScale, position.height or state.stripHeight
@@ -1834,35 +1846,35 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 			if width <= 0 or height < STORY_FLOOR and position.key or height <= 0 then
 				return false
 			end
-			local w, h = floor(width * pixelScale + 0.5), floor(height * pixelScale + 0.5)
+			local w, h = snap(width * pixelScale), snap(height * pixelScale)
 			if w < 1 then w = 1 end
 			if h < 1 then h = 1 end
-			local left = floor(physicalWidth * point[1] + position.x * pixelScale - w * point[1] + 0.5) + (offsetX or 0) * pixelScale
-			local bottom = floor(physicalHeight * point[2] + position.y * pixelScale - h * point[2] + 0.5) + (offsetY or 0) * pixelScale
+			local left = snap(physicalWidth * point[1] + position.x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
+			local bottom = snap(physicalHeight * point[2] + position.y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
 			if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
-				bottom = min(bottom, floor(physicalHeight - EDGE * pixelScale) - h)
+				bottom = min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
 			end
 			local box = boxes[1]
 			box[1], box[2], box[3], box[4] = left, bottom, left + w, bottom + h
 			local medal = medals and medals[key]
 			if medal then
-				local d = floor(medal.d * pixelScale + 0.5)
+				local d = snap(medal.d * pixelScale)
 				if d <= 0 then return false end
 				local cx = medal.side < 0 and left + 2 * pixelScale or left + w - 2 * pixelScale
 				local cy = bottom + h / 2 - (offsetY or 0) * pixelScale / 2
 				box = boxes[2]
-				box[1], box[2], box[3], box[4] = floor(cx - d / 2 + 0.5), floor(cy - d / 2 + 0.5), floor(cx - d / 2 + 0.5) + d, floor(cy - d / 2 + 0.5) + d
+				box[1], box[2], box[3], box[4] = snap(cx - d / 2), snap(cy - d / 2), snap(cx - d / 2) + d, snap(cy - d / 2) + d
 			end
 			local neighbours = count
 			for j = 1, medal and 2 or 1 do
 				box = boxes[j]
 				local l, b, r, t = box[1], box[2], box[3], box[4]
-				if l < 0 or b < 0 or r > physicalWidth or t > physicalHeight then
+				if l < -slack or b < -slack or r > physicalWidth + slack or t > physicalHeight + slack then
 					return false
 				end
 				for index = 1, neighbours do
 					local rect = rects[index]
-					if b < rect[4] and rect[2] < t and l < rect[3] and rect[1] < r and Apart(key, rect.key) then
+					if b < rect[4] - slack and rect[2] < t - slack and l < rect[3] - slack and rect[1] < r - slack and Apart(key, rect.key) then
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
 						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key) then
 							return false
@@ -1878,10 +1890,10 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	local split = not Joined(state, enabled, style)
 	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) and (state.hub or not split) then
 		local centre = split and state.crestY or layout["actionbars.bar1"].y + state.groupHeight
-		local ring = max(1, floor(Layouts.MEDALLIONS_RING * pixelScale + 0.5))
-		local left = floor(physicalWidth / 2 - ring / 2 + 0.5)
-		local bottom = floor(centre * pixelScale - ring / 2 + 0.5)
-		if left < 0 or bottom < 0 or bottom + ring > physicalHeight then
+		local ring = max(1, snap(Layouts.MEDALLIONS_RING * pixelScale))
+		local left = snap(physicalWidth / 2 - ring / 2)
+		local bottom = snap(centre * pixelScale - ring / 2)
+		if left < -slack or bottom < -slack or bottom + ring > physicalHeight + slack then
 			return false
 		end
 		for index = 1, count do
@@ -1890,7 +1902,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 			local position = layout[rect.key]
 			local docked = dock and position.anchor == dock.anchor and position.x == dock.x and position.y == dock.y
 			local own = split and (rect.key == "actionbars.bar1" or rect.key == "actionbars.bar2")
-			if rect.key ~= "databars.xp" and not docked and not own and left < rect[3] and rect[1] < left + ring and bottom < rect[4] and rect[2] < bottom + ring and (split or not Kept(state.kept, "crest:" .. rect.key)) then
+			if rect.key ~= "databars.xp" and not docked and not own and left < rect[3] - slack and rect[1] < left + ring - slack and bottom < rect[4] - slack and rect[2] < bottom + ring - slack and (split or not Kept(state.kept, "crest:" .. rect.key)) then
 				return false
 			end
 		end
@@ -1931,8 +1943,14 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 		limits[preset] = { width = physicalWidth, height = physicalHeight, signature = signature, scale = high, fits = fits }
 		return high, fits
 	end
+	local fixed = {}
+	for key, value in pairs(enabled) do fixed[key] = value end
+	fixed[STORY_KEYS.guide], fixed[STORY_KEYS.quests] = false, false
+	state.kept, state.exact = { true }, true
+	Layouts.Fits(preset, physicalWidth, physicalHeight, low / 2, fixed, positions, state, style)
+	state.kept[1], state.exact = false, false
 	if not fits(low) and not fits(low / 2) then
-		state.kept = { true }
+		state.kept[1] = true
 		fits(low / 2)
 		if Joined(state, enabled, style) then fits(low) end
 		state.kept[1] = false

@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Button size whose bars overlap by about a pixel at every size keeps the setup's size, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style)
@@ -101,4 +101,37 @@ for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 } }, { 3456, 2234
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
+-- KSTY-284: at Button size 50 a Frames bar 2, placed for the default buttons, overlaps bar 1 by about a pixel at every size,
+-- and pixel rounding parts the two only at some small sizes; the HUD must keep the setup's size instead of dropping there.
+for _, screen in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 3840, 2160 } }) do
+	local width, height = screen[1], screen[2]
+	local env, K = Fresh(width, height, "frames")
+	local floor, setup = K.Scale.MIN_USER_SCALE, K.Scale.AppliedUserScale()
+	K.Options.Write("ActionBars", "bar1.size", 50)
+	K.Options.Write("ActionBars", "bar2.size", 50)
+	env.RunTimers()
+	local label = "Frames, bars 1 and 2 at Button size 50 at " .. width .. "x" .. height
+	local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
+	local alone = Layouts.Enabled(preset, K.Store.Profile())
+	alone["consumables.bar"], alone["actionbars.bar2"] = false, false
+	assert(not FitsAt(K, width, height, setup) and (FitsAt(K, width, height, floor) or FitsAt(K, width, height, floor / 2))
+		and Layouts.Fits(preset, width, height, setup, alone, nil, nil, "frames"),
+		label .. ": bar 2 overlaps bar 1 at the setup's size and rounding parts them at the smallest Interface size or half of it, which is the case this guards")
+	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	checked = checked + 1
+end
+-- KSTY-284: from Button size 55 the crest ring overlaps the resource bar at every size; at 1280x720 rounding parted the two at
+-- 0.5625, so Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave the HUD larger.
+local slab = {}
+for _, size in ipairs({ 53, 55, 58 }) do
+	local env, K = Fresh(1280, 720, "medallions")
+	K.Options.Write("ActionBars", "bar1.size", size)
+	env.RunTimers()
+	slab[#slab + 1] = K.Scale.AppliedUserScale()
+	assert(#env._errors + K.ErrorCount() == 0, "Medallions slab, Button size " .. size .. " at 1280x720: no Lua error")
+end
+assert(slab[1] >= slab[2] and slab[2] >= slab[3], "Medallions slab at 1280x720: Button sizes 53, 55 and 58 must leave the HUD no larger as the size grows, got "
+	.. table.concat(slab, ", "))
+checked = checked + 1
 print("hud bar shapes ok: " .. checked .. " shapes keep the HUD size and two-row bars clear of the frames above")
