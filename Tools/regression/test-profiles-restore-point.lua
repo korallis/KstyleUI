@@ -1,4 +1,4 @@
--- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to; and saved data that names a backup that is gone loads with no restore point.
+-- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to, and never on a profile made by hand after one of them was deleted, in either order of rename and delete; and saved data that names a backup, or account-import profiles, that are gone loads without those names.
 local O = dofile("Tools/regression/options_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 local W = O.W
@@ -117,11 +117,10 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- Profiles renamed after an account import: Restore puts this character, the other characters, hotkey 1 and the
--- specialization choice back on the profiles they used before under their new names, never on a profile made by hand
--- under an old name. This character's Other is renamed twice, to Main; the alt's AltLook becomes AltMine; Tanking,
--- which the specialization choice names, becomes Tank look.
-do
+-- After an account import of every profile: this character came from Other (outline OUTLINE, hotkey 1), the alt
+-- Realm-Alt from AltLook (outline SHADOW) and the Tank choice from Tanking. The player then sets the imported copy's
+-- outline to THICKOUTLINE. Returns env, K and the imported copy this character is on.
+local function Imported()
 	local saved = { version = 1, profiles = { Default = {}, AltLook = { Appearance = { outline = "SHADOW" } } }, characters = { ["Realm-Alt"] = "AltLook" } }
 	local env, K = Boot(saved)
 	assert(K.Store.CreateProfile("Tanking") and K.Store.CreateProfile("Other") and K.Store.SetProfile("Other"))
@@ -132,6 +131,22 @@ do
 	local imported, alt = K.Store.ProfileName(), K.Store.Data().characters["Realm-Alt"]
 	assert(imported ~= "Other" and alt ~= "AltLook", "the account import moves this character and the alt to its copies: " .. imported .. ", " .. tostring(alt))
 	K.Options.Write("Appearance", "outline", "THICKOUTLINE")
+	return env, K, imported
+end
+
+-- The alt's next login, on a copy of the saved settings this session left.
+local function AltLogin(env, K)
+	local altEnv, altK = O.New({ saved = K.Options.Copy(env.KstyleUIDB), player = "Alt" })
+	assert(altK.Store.CharacterKey() == "Realm-Alt", "the second login is the alt's")
+	return altEnv, altK
+end
+
+-- Profiles renamed after an account import: Restore puts this character, the other characters, hotkey 1 and the
+-- specialization choice back on the profiles they used before under their new names, never on a profile made by hand
+-- under an old name. This character's Other is renamed twice, to Main; the alt's AltLook becomes AltMine; Tanking,
+-- which the specialization choice names, becomes Tank look.
+do
+	local env, K, imported = Imported()
 	Rename(K, "Other", "Mine")
 	Rename(K, "Mine", "Main")
 	Rename(K, "AltLook", "AltMine")
@@ -150,18 +165,82 @@ do
 	env.RunTimers()
 	assert(K.Store.ProfileName() == "Main", "hotkey 1 switches to Main: " .. K.Store.ProfileName())
 	assert(#env._errors == 0, tostring(env._errors[1]))
-
-	-- The alt's next login reads the saved settings Restore left.
-	local function Copy(value)
-		if type(value) ~= "table" then return value end
-		local out = {}
-		for key, field in pairs(value) do out[key] = Copy(field) end
-		return out
-	end
-	local altEnv, altK = O.New({ saved = Copy(env.KstyleUIDB), player = "Alt" })
-	assert(altK.Store.CharacterKey() == "Realm-Alt" and altK.Store.ProfileName() == "AltMine", "the alt logs in on AltMine: " .. altK.Store.ProfileName())
+	local altEnv, altK = AltLogin(env, K)
+	assert(altK.Store.ProfileName() == "AltMine", "the alt logs in on AltMine: " .. altK.Store.ProfileName())
 	assert(altK.Options.Read("Appearance", "outline") == "SHADOW", "the alt keeps AltLook's outline under its new name")
 	assert(not altK.Store.Data().profiles.AltLook, "the alt's login makes no empty profile under the old name")
+	assert(#altEnv._errors == 0, tostring(altEnv._errors[1]))
+end
+
+-- Profiles deleted after an account import, in each order a player can reach a replacement under a name Restore once
+-- saved: Restore never switches to, copies over, assigns or names a profile made by hand afterwards. A deleted
+-- profile's place falls back as Store.DeleteProfile does for live choices: this character stays on its profile and
+-- gets the backup's settings, the alt loses its assignment and uses Default at its next login, the hotkey slot is
+-- freed, and the specialization choice uses the profile this character is on.
+for _, case in ipairs({
+	{ name = "deleted, then a replacement under the old name", steps = function(K, profile)
+		assert(K.Store.DeleteProfile(profile))
+		HandMade(K, profile, "SHADOW")
+		return profile
+	end },
+	{ name = "deleted, then a replacement under the old name, renamed", steps = function(K, profile)
+		assert(K.Store.DeleteProfile(profile))
+		HandMade(K, profile, "SHADOW")
+		Rename(K, profile, profile .. " new")
+		return profile .. " new"
+	end },
+	{ name = "renamed, deleted, then a replacement under the new name", steps = function(K, profile)
+		Rename(K, profile, profile .. " new")
+		assert(K.Store.DeleteProfile(profile .. " new"))
+		HandMade(K, profile .. " new", "SHADOW")
+		return profile .. " new"
+	end },
+}) do
+	local env, K, imported = Imported()
+	local replacements = {}
+	for _, profile in ipairs({ "Other", "AltLook", "Tanking" }) do replacements[profile] = case.steps(K, profile) end
+	local count = #K.Store.ListProfiles()
+	assert(K.Profiles.Restore(), case.name .. ": Restore")
+	env.RunTimers()
+	local where = case.name .. ": "
+	assert(K.Store.ProfileName() == imported and K.Options.Read("Appearance", "outline") == "OUTLINE", where .. "this character stays on the imported copy with its outline from before the import: " .. K.Store.ProfileName())
+	for profile, replacement in pairs(replacements) do
+		assert(K.Store.Data().profiles[replacement].Appearance.outline == "SHADOW", where .. "the replacement " .. replacement .. " for " .. profile .. " keeps its own outline")
+	end
+	assert(K.Store.Data().characters["Realm-Alt"] == nil, where .. "the alt's assignment is cleared, not " .. tostring(K.Store.Data().characters["Realm-Alt"]))
+	assert(K.Profiles.Hotkey(1) == "", where .. "hotkey 1 is free, not " .. K.Profiles.Hotkey(1))
+	assert(K.Specialization.Profile("role:TANK") == imported, where .. "the Tank choice uses this character's profile, not " .. K.Specialization.Profile("role:TANK"))
+	assert(#K.Store.ListProfiles() == count, where .. "Restore makes no profile")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+	local altEnv, altK = AltLogin(env, K)
+	assert(altK.Store.ProfileName() == "Default", where .. "the alt logs in on Default: " .. altK.Store.ProfileName())
+	assert(#altK.Store.ListProfiles() == count, where .. "the alt's login makes no profile")
+	assert(#altEnv._errors == 0, tostring(altEnv._errors[1]))
+end
+
+-- Saved data from an earlier version whose account-import record still names profiles renamed or deleted before this
+-- fix: loading forgets those names, so profiles made by hand under them later are never restored over, assigned or
+-- named by a hotkey or specialization choice, and the alt's login makes no profile.
+do
+	local saved = { version = 1,
+		profiles = { Default = { Appearance = { outline = "THICKOUTLINE" } }, ["Before import"] = { Appearance = { outline = "OUTLINE" } } },
+		characters = { ["Realm-Tester"] = "Default", ["Realm-Alt"] = "Default" },
+		account = { restoreProfile = "Before import", profileKeys = { "Default" },
+			restoreCharacters = { profile = "Before import", current = "Gone", characters = { ["Realm-Alt"] = "Alt gone" },
+				account = { prefs = {}, keys = { "Gone" }, specs = { ["Realm-Tester"] = { profiles = { ["role:TANK"] = "Tank gone" } } } } } } }
+	local env, K = Boot(saved)
+	for _, name in ipairs({ "Gone", "Alt gone", "Tank gone" }) do HandMade(K, name, "SHADOW") end
+	local count = #K.Store.ListProfiles()
+	assert(K.Profiles.Restore(), "Restore after loading the older record")
+	env.RunTimers()
+	assert(K.Store.ProfileName() == "Default" and K.Options.Read("Appearance", "outline") == "OUTLINE", "Restore keeps this character on Default with the backup's outline: " .. K.Store.ProfileName())
+	assert(K.Store.Data().profiles.Gone.Appearance.outline == "SHADOW", "the hand-made Gone keeps its own outline")
+	assert(K.Store.Data().characters["Realm-Alt"] == nil, "the alt's assignment to a missing profile is cleared")
+	assert(K.Profiles.Hotkey(1) == "", "hotkey 1 is free, not " .. K.Profiles.Hotkey(1))
+	assert(K.Specialization.Profile("role:TANK") == "Default", "the Tank choice uses this character's profile, not " .. K.Specialization.Profile("role:TANK"))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+	local altEnv, altK = AltLogin(env, K)
+	assert(altK.Store.ProfileName() == "Default" and #altK.Store.ListProfiles() == count, "the alt logs in on Default and makes no profile: " .. altK.Store.ProfileName())
 	assert(#altEnv._errors == 0, tostring(altEnv._errors[1]))
 end
 
