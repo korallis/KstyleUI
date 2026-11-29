@@ -314,8 +314,27 @@ local function Bind()
 	end
 end
 
+local function Listen()
+	local on, crest = ns.Config("crestUnleashed") ~= false, false
+	for _, set in ipairs(sets) do
+		crest = crest or on and set.crest and set.piece:IsVisible()
+	end
+	if crest ~= state.listening then
+		state.listening = crest
+		if crest then
+			K.Events.RegisterUnit(OWNER, "UNIT_SPELLCAST_SUCCEEDED", OnCast, "player")
+			K.Events.RegisterUnit(OWNER, "UNIT_AURA", OnAura, "player", "pet")
+			Scan()
+		else
+			K.Events.UnregisterAll(OWNER)
+			state.live = nil
+		end
+	end
+end
+Unleashed.Relisten = Listen
+
 function Unleashed.Paint()
-	local on, crest, shown = ns.Config("crestUnleashed") ~= false, false, false
+	local on, shown = ns.Config("crestUnleashed") ~= false, false
 	for _, set in ipairs(sets) do
 		local moving = Moving(set)
 		set.awake:SetShown(on)
@@ -327,7 +346,6 @@ function Unleashed.Paint()
 		end
 		set.still:SetAlpha(moving and 0 or 1)
 		shown = shown or on and set.piece:IsVisible()
-		crest = crest or on and set.crest and set.piece:IsVisible()
 		if not on and set.fold then
 			set.fold.play:Stop()
 			set.cool.play:Stop()
@@ -345,17 +363,7 @@ function Unleashed.Paint()
 			listen(event, OWNER, Unleashed.Paint)
 		end
 	end
-	if crest ~= state.listening then
-		state.listening = crest
-		if crest then
-			K.Events.RegisterUnit(OWNER, "UNIT_SPELLCAST_SUCCEEDED", OnCast, "player")
-			K.Events.RegisterUnit(OWNER, "UNIT_AURA", OnAura, "player", "pet")
-			Scan()
-		else
-			K.Events.UnregisterAll(OWNER)
-			state.live = nil
-		end
-	end
+	Listen()
 end
 
 function Unleashed.SetEnabled(on)

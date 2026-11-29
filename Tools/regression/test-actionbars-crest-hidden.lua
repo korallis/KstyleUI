@@ -62,6 +62,13 @@ local function Start(class, known, opts)
 	return env, K, ns, heard
 end
 
+local function Keys(heard)
+	local list = {}
+	for key in pairs(heard) do list[#list + 1] = key end
+	table.sort(list)
+	return list
+end
+
 -- A hostile target comes and goes, its health changes, and auras change on it and on the player.
 local function Heard(env, heard)
 	for key in pairs(heard) do heard[key] = nil end
@@ -71,10 +78,16 @@ local function Heard(env, heard)
 	env.FireEvent("UNIT_AURA", "player")
 	env.SetTarget(false)
 	env.RunTimers()
-	local list = {}
-	for key in pairs(heard) do list[#list + 1] = key end
-	table.sort(list)
-	return list
+	return Keys(heard)
+end
+
+-- The target stays as it is while its health changes and auras change on it and on the player.
+local function Felt(env, heard)
+	for key in pairs(heard) do heard[key] = nil end
+	env.FireEvent("UNIT_HEALTH", "target")
+	env.FireEvent("UNIT_AURA", "target")
+	env.FireEvent("UNIT_AURA", "player")
+	return Keys(heard)
 end
 
 local function Same(a, b)
@@ -213,7 +226,19 @@ local function Element(env, K, ns, heard, class, effects)
 	assert(not opening or opening.lit:IsShown(), class .. ": Execute's medal lights for the target that brought the crest in")
 	env.C_Spell.IsSpellUsable = usable
 	env._health = 1
+	local felt = Felt(env, heard)
+	assert(class ~= "WARRIOR" or Has(felt, "ActionBars.SlabUnleashed UNIT_AURA"), class .. ": with Recklessness learned, the crest hears the player's auras for its Unleashed fire")
+	-- In combat no rest repaint follows the hide, so only the crest's visibility hooks can quiet it.
+	env.SetCombat(true)
+	env.RunTimers()
 	env.SetTarget(false)
+	assert(not Slab.hub:IsVisible(), class .. ": in combat, clearing the target hides the crest again")
+	hidden = Felt(env, heard)
+	assert(#hidden == 0, class .. ": hidden in combat by clearing its target, the crest still handles " .. table.concat(hidden, ", "))
+	env.SetTarget(true)
+	assert(Slab.hub:IsVisible() and Same(Felt(env, heard), felt), class .. ": in combat a new target brings the crest back hearing the same auras and health")
+	env.SetTarget(false)
+	env.SetCombat(false)
 	env.RunTimers()
 	assert(not Slab.hub:IsVisible(), class .. ": clearing the target hides the crest again")
 	assert(K.Layout.Set(CREST, "shown", "always"))
