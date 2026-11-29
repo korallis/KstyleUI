@@ -170,6 +170,29 @@ for _, class in ipairs(ORDER) do
 	K.Options.Write("Medallions", "motion", "full")
 	Slots.Set(env, spec.unit, nil)
 	assert(not Lit(env, crown.pips[1]) and crown.pips[1].frame:IsShown(), class .. ": a lost aura leaves the dormant row")
+	local function Loops()
+		local lit = 0
+		for _, p in ipairs(crown.pips) do
+			if p.aura.loop:IsPlaying() then lit = lit + 1 end
+		end
+		return lit
+	end
+	aura.count = 3
+	Slots.Set(env, spec.unit, { aura })
+	env.FireEvent("UNIT_AURA", spec.unit, {})
+	assert(Loops() == 3, class .. ": three stacks burn three pieces")
+	-- A new target arrives with only PLAYER_TARGET_CHANGED: its auras are already the engine's, with no UNIT_AURA for it.
+	if spec.unit == "target" then
+		Slots.Set(env, "target", nil)
+	end
+	env.SetTarget(true)
+	assert(Loops() == (spec.unit == "target" and 0 or 3), class .. ": a switch to a target without the stacks burns " .. (spec.unit == "target" and "none" or "the player's three still"))
+	Slots.Set(env, spec.unit, { aura })
+	env.SetTarget(true)
+	assert(Loops() == 3, class .. ": back on a target with three stacks, the three burn again")
+	Slots.Set(env, spec.unit, nil)
+	env.FireEvent("UNIT_AURA", spec.unit, {})
+	assert(Loops() == 0, class .. ": the aura gone, nothing burns")
 
 	local target = Listening(env, "PLAYER_TARGET_CHANGED")
 	K.Options.Write("UnitFrames", "resource.classPips", false)
