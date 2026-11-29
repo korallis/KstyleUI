@@ -414,20 +414,33 @@ do
 	Clean(env, K, "priest faded in a boss pull")
 end
 
--- Hidden in combat while auras are secret: the bars change once combat ends, and the hidden crest hears nothing even
--- before the restriction lifts. Shown again while auras are still secret, it rereads the target medals for the
--- target picked while it was hidden, and once the restriction lifts it works whole.
+-- The warrior's crest in a boss pull: Show the crest off quiets it at once; bars 1 and 2 off wait for combat to end;
+-- the split crest's gate hides it at once. Shown again while auras are still secret, it rereads its target medals
+-- for the target picked while it was hidden; once the restriction lifts it works whole.
 do
 	local env, K, ns, heard = Start("WARRIOR", WARRIOR, {})
-	env._combat, env._aurasSecret = true, true
-	env.FireEvent("PLAYER_REGEN_DISABLED")
+	env._aurasSecret = true
+	env.SetCombat(true)
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-	Bars(env, K, false)
-	env._combat = false
-	env.FireEvent("PLAYER_REGEN_ENABLED")
 	env.RunTimers()
-	assert(not ns.Slab.HubShown(), "out of combat bars 1 and 2 off hide the crest while auras are still secret")
+	K.Options.Write("ActionBars", "crest", false)
+	env.RunTimers()
+	assert(not ns.Slab.HubShown(), "in combat Show the crest off fades the crest at once")
 	local hidden = Heard(env, heard)
+	assert(#hidden == 0, "faded in combat while auras are secret, the crest still handles " .. table.concat(hidden, ", "))
+	K.Options.Write("ActionBars", "crest", true)
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(ns.Slab.HubShown(), "once combat ends Show the crest on brings the crest back")
+	env.SetCombat(true)
+	env.RunTimers()
+
+	Bars(env, K, false)
+	assert(ns.Slab.HubShown(), "in combat bars 1 and 2 off wait for combat to end")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not ns.Slab.HubShown(), "once combat ends they hide the crest, with auras still secret")
+	hidden = Heard(env, heard)
 	assert(#hidden == 0, "hidden while auras are secret, the crest still handles " .. table.concat(hidden, ", "))
 	local reread = 0
 	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
@@ -443,6 +456,20 @@ do
 	Bars(env, K, true)
 	assert(reread > 0, "shown again while auras are secret, the crest rereads its target medals for the target picked while it was hidden")
 	env.SetTarget(false)
+
+	K.Options.Write("ActionBars", "bar2.enabled", false)
+	assert(K.Layout.Set(CREST, "shown", "noCombat"))
+	env.RunTimers()
+	env.SetCombat(true)
+	env.RunTimers()
+	assert(not ns.Slab.hub:IsVisible(), "in a boss pull the gate hides a split crest shown only out of combat")
+	hidden = Heard(env, heard)
+	assert(#hidden == 0, "hidden by the gate while auras are secret, the crest still handles " .. table.concat(hidden, ", "))
+	env.SetCombat(false)
+	assert(K.Layout.Set(CREST, "shown", "always"))
+	K.Options.Write("ActionBars", "bar2.enabled", true)
+	env.RunTimers()
+
 	Bars(env, K, false)
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
@@ -451,7 +478,7 @@ do
 	assert(#hidden == 0, "once the restriction lifts, the hidden crest handles " .. table.concat(hidden, ", "))
 	Bars(env, K, true)
 	EFFECTS.WARRIOR(env, ns, "shown again after hiding while auras were secret")
-	Clean(env, K, "hidden while auras are secret")
+	Clean(env, K, "warrior hidden in a boss pull")
 end
 
 print("test-actionbars-crest-hidden: ok")
