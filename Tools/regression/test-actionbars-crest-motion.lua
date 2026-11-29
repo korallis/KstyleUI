@@ -377,12 +377,22 @@ local function Piece(ns, key)
 	end
 end
 
+local function BossPull(env, on)
+	if on then env.SetCombat(true) end
+	env._aurasSecret = on
+	if not on then env.SetCombat(false) end
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+end
+
 -- The warlock's soul shard and the hunter's bow plan (the orb plan's fifth and first pieces): a centrepiece that follows a window draws its fill and
 -- core on the aura feed's moving and still copies, so with Decimation, both of Apocalypse's halves, Expose Prey or a partial Vengeance running, Calm and
 -- Off chosen under hidden values leave no moving cue on screen, while the still copy of the core and of each running fire stays drawn, so the window
 -- still reads. The paladin's hammer fills a fifth per Vengeance stack (the orb plan's third piece), and two stacks stay two fifths on the still copy.
--- Each case holds the tree and its talent, with the window's buffs up, and the stack count where the window counts stacks.
-for _, case in ipairs({ { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } }, { "PALADIN", 3, { 20050 }, 2 } }) do
+-- Each case holds the tree and its talent, with the window's buffs up, and the stack count where the window counts stacks. Full chosen after the pull
+-- binds the moving cues the first build bound, so no cue of a window waits for a level change to be bound.
+local WINDOWS = { { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } }, { "PALADIN", 3, { 20050 }, 2 } }
+for _, case in ipairs(WINDOWS) do
 	local class, tree, buffs, count = case[1], case[2], case[3], case[4]
 	local env, K, ns = New(class, nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return tree end } end)
 	local orb = Piece(ns, "crestOrb")
@@ -394,9 +404,10 @@ for _, case in ipairs({ { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 
 	for _, lit in ipairs(orb.steps or { orb.fill }) do
 		assert(lit:IsVisible(), class .. " tree " .. tree .. ": the window's fire burns before the level changes")
 	end
-	env.SetCombat(true)
-	env._aurasSecret = true
-	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	BossPull(env, true)
+	-- The window opened while the crest rested, so its arrival flare began on a dark layer, and waking the crest keeps that layer dark for the rest of
+	-- the flare's 0.45 s (Medals.Reveal). The stub's clock stands still, so BossPull runs the timers the game has run by then before Full is counted.
+	local full = #Moving(env)
 	for _, level in ipairs({ "calm", "off" }) do
 		Motion(env, K, level)
 		local seen = Moving(env)
@@ -412,6 +423,53 @@ for _, case in ipairs({ { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 
 		end
 		env._engine = nil
 	end
+	-- A slot keeps the cues it was bound with until the restriction ends, so a level round trip binds again only after the pull.
+	BossPull(env, false)
+	Motion(env, K, "full")
+	BossPull(env, true)
+	local again = #Moving(env)
+	assert(again == full, class .. " tree " .. tree .. " with its window up: after Calm, Off and Full again the next pull holds " .. again .. " moving cues, not the first build's " .. full)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
+end
+
+-- The assigned cues playing on slots under a piece that can show: an aura's arrival flare as the engine starts it.
+local function Arriving(env, piece)
+	local n = 0
+	env._engine = true
+	for _, frame in ipairs(env._frames) do
+		local up = frame:GetParent()
+		while up and up ~= piece do up = up:GetParent() end
+		for _, group in ipairs(up and rawget(frame, "_assignedAnimations") or {}) do
+			if Moves(group) and group:IsPlaying() and frame:IsVisible() and frame:GetEffectiveAlpha() > 0 then n = n + 1 end
+		end
+	end
+	env._engine = nil
+	return n
+end
+
+-- Full flares a piece in its class burst when it lights (the effects doc's crest pieces), so a window centrepiece flares as its window opens in a pull at
+-- Full on its first build, before any level is chosen, and the same in a pull after Calm and Full were chosen.
+for _, case in ipairs(WINDOWS) do
+	local class, tree, buffs, count = case[1], case[2], case[3], case[4]
+	local env, K, ns = New(class, nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return tree end } end)
+	local orb = Piece(ns, "crestOrb")
+	local auras = {}
+	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 80 + i, start = 0, duration = 20, count = count } end
+	local function Open()
+		Slots.Set(env, "player", auras)
+		local n = Arriving(env, orb)
+		Slots.Set(env, "player", nil)
+		return n
+	end
+	BossPull(env, true)
+	local first = Open()
+	assert(first > 0, class .. " tree " .. tree .. ": the window's arrival flare plays at Full on the first build, before any level is chosen")
+	BossPull(env, false)
+	Motion(env, K, "calm")
+	Motion(env, K, "full")
+	BossPull(env, true)
+	local again = Open()
+	assert(again == first, class .. " tree " .. tree .. ": after Calm and back to Full the window's arrival in the next pull plays " .. again .. " flare cues, not the first build's " .. first)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 
