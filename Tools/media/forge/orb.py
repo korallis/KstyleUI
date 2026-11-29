@@ -5,12 +5,14 @@ rings, wrapped in swirling mage light); the hunter's (--klass hunter) is a winge
 tree's wind rising behind it; the warrior's (--klass warrior) is two longswords crossed over a round shield's iron rim,
 with the tree's battle fire rising in the shield's face; the paladin's (--klass paladin) is a gilt warhammer standing in the
 tree's sunburst; the warlock's (--klass warlock) is a soul shard in purple briars, soul fire rising behind it
-and its fault lines lit from within; the shaman's (--klass shaman) is a carved thunderbird totem standing in the tree's storm. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
+and its fault lines lit from within; the shaman's (--klass shaman) is a carved thunderbird totem standing in the tree's storm;
+the druid's (--klass druid) is a pair of stag antlers cradling a silver moon over oak leaves and an acorn, moonlight, fire
+or green rising behind them. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
 as the cooldown recovers. A proc floods it with its school's own effect.
 
-    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock|shaman]
-        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction|elemental|enhancement|restoration]
-        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify|static|globe1|maelstrom|stormstrike|swift] [--frames a:b|n,n] [--size 720] [--samples 24]
+    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock|shaman|druid]
+        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction|elemental|enhancement|restoration|balance|feral]
+        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify|static|globe1|maelstrom|stormstrike|swift|omen|lacerate] [--frames a:b|n,n] [--size 720] [--samples 24]
 """
 import argparse
 import math
@@ -28,7 +30,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock", "shaman"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock", "shaman", "druid"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -38,7 +40,7 @@ ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
 ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's, a paladin's or a warlock's tree: light it in that tree's colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance", "totem", "static", "globe1", "globe2", "globe3", "maelstrom", "stormstrike", "swift"])))
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance", "totem", "static", "globe1", "globe2", "globe3", "maelstrom", "stormstrike", "swift", "antler", "omen", "lacerate"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -63,9 +65,9 @@ def srgb(hexv):
 
 
 # the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk, the rogue's gold, the
-# warrior's gilt, the paladin's jewelHoly or the warlock's jewelShard (Core/Tokens.lua)
+# warrior's gilt, the paladin's jewelHoly, the warlock's jewelShard or the druid's pipDruidGlow (Core/Tokens.lua)
 MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e", "warlock": "a46bff",
-        "shaman": "2a8cff"}[args.klass]
+        "shaman": "2a8cff", "druid": "ffa62e"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -123,7 +125,13 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
            # the shaman's three trees' storm, the plan's colours: Elemental in schoolFrost, Enhancement in gold, Restoration in sea teal
            "elemental": (FROST, ["000000", "021a2e", "0b5a80", FROST, "d6f8ff", "ffffff"], "e6fbff"),
            "enhancement": ("ffc23a", ["000000", "1e1002", "7a4a08", "ffc23a", "fff0b8", "ffffff"], "fff0b8"),
-           "restoration": ("2ee6c8", ["000000", "021a16", "0a5a50", "2ee6c8", "c8fff4", "ffffff"], "e0fffa")}
+           "restoration": ("2ee6c8", ["000000", "021a16", "0a5a50", "2ee6c8", "c8fff4", "ffffff"], "e0fffa"),
+           # the druid's Balance in moonlight and Feral in the hunter's Beast Mastery fire, whose light it shares by colour
+           "balance": ("dfe6ff", ["000000", "0a0e24", "34447e", "b8c6ff", "eef2ff", "ffffff"], "ffffff"),
+           "feral": ("ff8a3d", ["000000", "1a0a02", "6b2a08", "ff8a3d", "ffd4a8", "ffffff"], "ffd4a8")}
+# the shaman's and the druid's Restoration share a name; the druid's takes the hunter's Survival green, whose light it shares
+if KLASS == "druid":
+    SCHOOLS["restoration"] = ("6fdc5a", ["000000", "06160a", "1e5a1a", "6fdc5a", "cff4c4", "ffffff"], "e8ffd8")
 # both Protection trees are named prot; the paladin's sunburst takes a softer steel blue than the warrior's fire
 if KLASS == "paladin":
     SCHOOLS["prot"] = ("7fa8d8", ["000000", "060e1a", "1c3a66", "7fa8d8", "d6e6f8", "ffffff"], "eef4ff")
@@ -132,7 +140,7 @@ if args.school:
     LIGHT, R["ramp"], R["accent"] = SCHOOLS[args.school]
 if args.re:
     R["re"] = args.re
-for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning", "static", "globe1", "maelstrom", "stormstrike", "swift"):
+for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning", "static", "globe1", "maelstrom", "stormstrike", "swift", "omen", "lacerate"):
     SCHOOL[_k] = LIGHT
 RE = R["re"]
 
@@ -149,7 +157,8 @@ def lerp(a, b, x):
 # ----------------------------------------------------------------------------------------------- the story
 BASE = dict(level=1.0, power=0.34, speed=0.05, star=0.35, sharp=5.0, accent=0.2, glyph=0.0, spin=0.015, men=0.0, light=0.6,
             clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0, favor=0.0, infusion=0.0, shieldsworn=0.0, reckoning=0.0,
-            trance=0.0, amplify=0.0, static=0.0, globe1=0.0, globe2=0.0, globe3=0.0, maelstrom=0.0, stormstrike=0.0, swift=0.0)
+            trance=0.0, amplify=0.0, static=0.0, globe1=0.0, globe2=0.0, globe3=0.0, maelstrom=0.0, stormstrike=0.0, swift=0.0,
+            omen=0.0, lacerate=0.0)
 IDLE = dict(BASE)
 CHARGE = dict(BASE, level=0.04, power=0.58, speed=0.10, star=0.22, sharp=5.0, accent=0.35, glyph=0.15, spin=0.22, men=1.0, light=0.7)
 READY = dict(BASE, power=0.64, speed=0.13, star=1.3, sharp=5.5, accent=0.45, glyph=0.6, spin=0.05, light=1.0, rays=0.22, arcs=0.05)
@@ -168,7 +177,10 @@ PROCS = {
     "globe1": dict(PROC_BASE, globe1=1.0, globe2=1.0, globe3=1.0),
     "maelstrom": dict(PROC_BASE, maelstrom=1.0),
     "stormstrike": dict(PROC_BASE, stormstrike=1.0),
+    # Nature's Swiftness waiting: the shaman's ring of wind round the totem, or the druid's green streaks round the antlers
     "swift": dict(PROC_BASE, swift=1.0),
+    "omen": dict(PROC_BASE, omen=1.0),  # the druid's Clearcasting: pale oak leaves drifting round the moon
+    "lacerate": dict(PROC_BASE, lacerate=1.0),  # Lacerate on the target: claw marks bleeding round the rim
     "clearcasting": dict(PROC_BASE, clear=1.0),
     "missile": dict(PROC_BASE, bolts=1.0, clear=0.25),
     "heat1": dict(PROC_BASE, power=0.6, fire=0.95, fh=0.36, arcs=0.15, rays=0.25, speed=0.18, star=1.3),
@@ -1890,7 +1902,7 @@ def warlock_apply(s):
     f.values["time"].outputs[0].default_value = s["t"]
     WARL["cracks"].values["star"].outputs[0].default_value = s["star"]
     WARL["cracks"].values["time"].outputs[0].default_value = s["t"]
-    WARL["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.4 + 0.6 * s["flash"]
+    WARL["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.08 + 0.6 * s["flash"]
     tg, trails = WARL["trance"]
     amt = s.get("trance", 0.0)
     tg.values["amt"].outputs[0].default_value = amt
@@ -1904,12 +1916,304 @@ def warlock_apply(s):
         o.hide_render = ra < 0.02
 
 
+# ----------------------------------------------------------------------------------------------- the druid's antlers
+DRU = {}
+
+
+def oakleaf(bm, length, width, xf, lobes=4.0, depth=0.016):
+    """An oak leaf along +y from the origin: a lobed outline, its widest third from the stalk."""
+    n = 28
+    right = []
+    for i in range(n + 1):
+        u = i / n
+        w = width * (math.sin(math.pi * u) ** 0.7) * (1 + 0.5 * math.cos(2 * math.pi * lobes * u - 0.6)) * (1 - 0.2 * u)
+        right.append((w, length * u))
+    left = [(-x, y) for x, y in right[n - 1:0:-1]]
+    prism(bm, right + left, depth, xf)
+
+
+# the left antler in glass radii: its beam from the foot to the crown, then each tine from its root on the beam; the right
+# antler mirrors it
+ANTLER_BEAM = [(-0.12, -0.4, 0.1, 1.0), (-0.3, -0.25, 0.12, 0.92), (-0.52, -0.02, 0.13, 0.8), (-0.66, 0.26, 0.14, 0.64),
+               (-0.68, 0.52, 0.14, 0.46), (-0.58, 0.76, 0.14, 0.2)]
+ANTLER_TINES = [[(-0.36, -0.18, 0.13, 0.8), (-0.26, -0.05, 0.15, 0.5), (-0.17, 0.0, 0.16, 0.15)],
+                [(-0.57, 0.06, 0.13, 0.75), (-0.5, 0.26, 0.14, 0.45), (-0.42, 0.36, 0.15, 0.12)],
+                [(-0.67, 0.36, 0.14, 0.62), (-0.58, 0.53, 0.15, 0.38), (-0.5, 0.61, 0.15, 0.1)],
+                [(-0.68, 0.48, 0.14, 0.55), (-0.75, 0.54, 0.14, 0.32), (-0.8, 0.6, 0.14, 0.1)]]
+MOON = dict(cx=0.0, cy=0.2, r=0.27, a0=150, a1=390, w=0.11, face=0.19)
+
+
+def antler_paths(S):
+    paths = []
+    for sgn in (1, -1):
+        for path, bevel in [(ANTLER_BEAM, 0.072)] + [(t, 0.048) for t in ANTLER_TINES]:
+            paths.append(([(sgn * x * S, y * S, z, rad) for x, y, z, rad in path], bevel * S))
+    return paths
+
+
+def crescent(bm, S, z=0.18, depth=0.06):
+    """The crescent as a band of quads: one ngon over 240 degrees of arc is too concave to fill cleanly."""
+    n = 44
+    p = arcpath(MOON["cx"] * S, MOON["cy"] * S, MOON["r"] * S, MOON["a0"], MOON["a1"], n)
+    outline = strip(p, taper(n, MOON["w"] * S, 0.08))
+    left, right = outline[:n], list(reversed(outline[n:]))
+    rows = [[bm.verts.new((x, y, z + h)) for x, y in side] for side in (left, right) for h in (depth / 2, -depth / 2)]
+    lf, lb, rf, rb = rows
+    for i in range(n - 1):
+        for quad in ((lf[i], rf[i], rf[i + 1], lf[i + 1]), (lb[i + 1], rb[i + 1], rb[i], lb[i]),
+                     (lb[i], lf[i], lf[i + 1], lb[i + 1]), (rf[i], rb[i], rb[i + 1], rf[i + 1])):
+            bm.faces.new(quad)
+    bm.faces.new((lf[0], lb[0], rb[0], rf[0]))
+    bm.faces.new((rf[-1], rb[-1], lb[-1], lf[-1]))
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+
+def druid_build():
+    """The druid's centrepiece in place of the glass orb: stag antlers cradling a silver crescent moon over oak leaves and an
+    acorn, the tree's light rising behind them; DRU keeps its materials and its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    S = RE
+    # the light behind the antlers: a slow drifting mist with stars twinkling in it, a soft line at the fill
+    lmat, f = material("Moonlight")
+    Pf = f.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = f.sep(Pf)
+    lv = f.value("level", 1.0)
+    pw = f.value("power", 0.6)
+    ph = f.value("phase", 0.0)
+    men = f.value("men", 0.0)
+    tm = f.value("time", 0.0)
+    r = f.m("DIVIDE", f.v("LENGTH", Pf), RE)
+    sway = f.m("MULTIPLY", f.m("SINE", f.m("ADD", f.m("MULTIPLY", y, 3.0), f.m("MULTIPLY", ph, 5.0))), 0.12)
+    v = f.xyz(f.m("MULTIPLY", f.m("ADD", x, sway), 1.6), f.m("SUBTRACT", f.m("MULTIPLY", y, 1.6), f.m("MULTIPLY", ph, 4.0)), f.m("MULTIPLY", r, 0.8))
+    n = f.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    f.L.new(v, n.inputs["Vector"])
+    f.feed(n.inputs["W"], f.m("MULTIPLY", ph, 1.5))
+    n.inputs["Scale"].default_value = 1.4
+    n.inputs["Detail"].default_value = 6.0
+    n.inputs["Roughness"].default_value = 0.6
+    n.inputs["Distortion"].default_value = 0.4
+    mist = f.smooth(n.outputs["Fac"], 0.35, 0.85)
+    wisp = f.m("POWER", f.m("SUBTRACT", 1.0, f.m("ABSOLUTE", f.m("SUBTRACT", f.m("MULTIPLY", n.outputs["Fac"], 2.0), 1.0))), 3.0)
+    yn = f.m("DIVIDE", y, RE)
+    heart = f.m("EXPONENT", f.m("MULTIPLY", f.m("ADD", f.m("MULTIPLY", x, x), f.m("MULTIPLY", f.m("SUBTRACT", y, 0.22 * RE), f.m("SUBTRACT", y, 0.22 * RE))), -4.0 / (RE * RE)))
+    dens = f.m("ADD", f.m("ADD", f.m("MULTIPLY", mist, 0.36), f.m("MULTIPLY", wisp, 0.62)), f.m("MULTIPLY", heart, 0.14))
+    dens = f.m("MULTIPLY", dens, f.m("ADD", 0.8, f.m("MULTIPLY", f.smooth(yn, -1.0, 1.0), 0.35)))
+    # the stars: sparse Voronoi cell points drifting up with the mist, each twinkling at its own phase
+    vor = f.node("ShaderNodeTexVoronoi", feature="F1")
+    vor.inputs["Scale"].default_value = 7.0
+    f.L.new(f.xyz(f.m("DIVIDE", x, RE), f.m("SUBTRACT", f.m("DIVIDE", y, RE), f.m("MULTIPLY", ph, 1.2)), 0.0), vor.inputs["Vector"])
+    seed, _, _ = f.sep(vor.outputs["Color"])
+    point = f.m("SUBTRACT", 1.0, f.smooth(vor.outputs["Distance"], 0.0, 0.07))
+    pick = f.smooth(seed, 0.55, 0.6)
+    twinkle = f.m("ADD", 0.5, f.m("MULTIPLY", f.m("SINE", f.m("ADD", f.m("MULTIPLY", tm, 3.9), f.m("MULTIPLY", seed, 40.0))), 0.5))
+    stars = f.m("MULTIPLY", f.m("MULTIPLY", f.m("POWER", point, 3.0), pick), twinkle)
+    lick = f.node("ShaderNodeTexNoise")
+    f.L.new(f.xyz(f.m("MULTIPLY", x, 3.0), f.m("MULTIPLY", tm, 0.8), 0.0), lick.inputs["Vector"])
+    lick.inputs["Scale"].default_value = 1.6
+    yy = f.m("ADD", yn, f.m("MULTIPLY", f.m("SUBTRACT", lick.outputs["Fac"], 0.5), 0.08))
+    ly = f.m("SUBTRACT", f.m("MULTIPLY", lv, 2.08), 1.04)
+    fill = f.m("SUBTRACT", 1.0, f.smooth(f.m("SUBTRACT", yy, ly), -0.03, 0.03))
+    tot = f.m("MULTIPLY", f.m("ADD", f.m("MULTIPLY", dens, 0.8), f.m("MULTIPLY", stars, 1.3)), f.m("MULTIPLY", pw, f.m("ADD", f.m("MULTIPLY", fill, 0.94), 0.06)))
+    band = f.m("EXPONENT", f.m("MULTIPLY", f.m("POWER", f.m("DIVIDE", f.m("SUBTRACT", yy, ly), 0.035), 2.0), -1.0))
+    tot = f.m("ADD", tot, f.m("MULTIPLY", band, f.m("MULTIPLY", men, f.m("ADD", 0.5, f.m("MULTIPLY", wisp, 0.9)))))
+    inside = f.m("SUBTRACT", 1.0, f.smooth(r, 0.96, 1.0))
+    col = f.ramp(f.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    f.additive(f.scalec(col, inside))
+    DRU["mist"] = f
+    light_disc = disc("Moonlight", RE, lmat, z=-0.5)
+    no_shadow(light_disc)
+    DRU["light"] = {light_disc}
+    before = set(bpy.data.objects)
+
+    # the antlers in aged antler brown, so they read against the white moonlight, the moon in polished silver, the oak leaves in gilt with a darker rib, the acorn at their stalks
+    bone = metal("Antler", "735638", 0.5, metallic=0.0, noise=0.15)
+    silver = metal("MoonSilver", "e8ecff", 0.18, metallic=0.85, emit=("dfe6ff", 0.35))
+    oak = metal("OakGilt", "c8902e", 0.32, metallic=0.85, noise=0.08)
+    rib = metal("OakRib", "7a5218", 0.4, metallic=0.7)
+    nut = metal("Acorn", "9a6430", 0.4, metallic=0.2)
+    cap = metal("AcornCap", "5e3e1e", 0.7, metallic=0.0, noise=0.15)
+    for i, (pts, bevel) in enumerate(antler_paths(S)):
+        tube(f"Antler{i}", pts, bone, bevel=bevel, res=16)
+    mesh_obj("Moon", lambda bm: crescent(bm, S), silver, smooth=False)
+    # the full moon in the crescent's cradle: a pale stone with darker seas
+    face = bpy.data.materials.new("MoonFace")
+    face.use_nodes = True
+    fb = face.node_tree.nodes["Principled BSDF"]
+    seas = face.node_tree.nodes.new("ShaderNodeTexNoise")
+    seas.inputs["Scale"].default_value = 3.5
+    seas.inputs["Detail"].default_value = 4.0
+    tone = face.node_tree.nodes.new("ShaderNodeValToRGB")
+    tone.color_ramp.elements[0].position, tone.color_ramp.elements[1].position = 0.42, 0.62
+    tone.color_ramp.elements[0].color, tone.color_ramp.elements[1].color = srgb("9aa2c0"), srgb("f2f4ff")
+    face.node_tree.links.new(seas.outputs["Fac"], tone.inputs["Fac"])
+    face.node_tree.links.new(tone.outputs["Color"], fb.inputs["Base Color"])
+    fb.inputs["Roughness"].default_value = 0.6
+    fb.inputs["Emission Color"].default_value = srgb("dfe6ff")
+    fb.inputs["Emission Strength"].default_value = 0.25
+    moon_face = uvsphere("MoonFace", MOON["face"] * S, face, segs=48, rings=24)
+    moon_face.location = (MOON["cx"] * S, MOON["cy"] * S, 0.1)
+    moon_face.scale = (1.0, 1.0, 0.5)
+    leaves = [(0.0, -0.38, 180, 0.42, 0.13), (-0.06, -0.38, 112, 0.42, 0.13), (0.06, -0.38, -112, 0.42, 0.13)]
+
+    def oaks(bm):
+        for k, (lx, ly_, ang, ln, wd) in enumerate(leaves):
+            oakleaf(bm, ln * S, wd * S, Matrix.Translation((lx * S, ly_ * S, 0.16 + 0.01 * k)) @ Matrix.Rotation(math.radians(ang), 4, "Z")
+                    @ Matrix.Rotation(0.35 if k else -0.25, 4, "Y"))
+    mesh_obj("OakLeaves", oaks, oak, smooth=False)
+    for k, (lx, ly_, ang, ln, wd) in enumerate(leaves):
+        a = math.radians(ang + 90)
+        tube(f"OakRib{k}", [(lx * S, ly_ * S, 0.18 + 0.01 * k, 1.0), ((lx + 0.85 * ln * math.cos(a)) * S, (ly_ + 0.85 * ln * math.sin(a)) * S, 0.18 + 0.01 * k, 0.3)],
+             rib, bevel=0.008 * S, res=4)
+    acorn = ico("Acorn", 0.085 * S, nut, loc=(0, -0.42 * S, 0.24), sub=3)
+    acorn.scale = (1.0, 1.25, 1.0)
+    cone("AcornCap", 0.094 * S, 0.06 * S, 0.07 * S, cap, segs=24, loc=(0, -0.37 * S, 0.24), direction=(0, 1, 0.2))
+    cone("AcornStem", 0.014 * S, 0.007 * S, 0.06 * S, cap, segs=8, loc=(0, -0.31 * S, 0.25), direction=(0.3, 1, 0.2))
+    DRU["antler"] = set(bpy.data.objects) - before
+
+    # the core: the moon and the antlers' edges lit in the tree's light while the spell is ready, and a halo round the moon
+    def glowing(name, flat, gain=0.9):
+        mat, cg = material(name)
+        hb = cg.value("star", 0.3)
+        ct = cg.value("time", 0.0)
+        Pc = cg.node("ShaderNodeTexCoord").outputs["Object"]
+        flow = cg.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        cg.L.new(Pc, flow.inputs["Vector"])
+        cg.feed(flow.inputs["W"], cg.m("MULTIPLY", ct, 0.7))
+        flow.inputs["Scale"].default_value = 3.0
+        pulse = cg.m("ADD", 0.55, cg.m("MULTIPLY", cg.smooth(flow.outputs["Fac"], 0.35, 0.7), 0.8))
+        lw_ = cg.node("ShaderNodeLayerWeight")
+        lw_.inputs["Blend"].default_value = 0.5
+        edge = cg.m("POWER", lw_.outputs["Facing"], 1.5)
+        amt = cg.m("MULTIPLY", cg.m("MULTIPLY", cg.m("ADD", flat, cg.m("MULTIPLY", edge, gain)), pulse), hb)
+        cg.additive(cg.ramp(cg.m("MINIMUM", amt, 1.0), [(0.0, "000000"), (0.25, R["ramp"][2]), (0.6, LIGHT), (1.0, tint(LIGHT, 0.5))]))
+        return mat, cg
+    moon_mat, moon_g = glowing("MoonCore", 0.12, 0.6)
+    tine_mat, tine_g = glowing("AntlerCore", 0.0, 0.35)
+    DRU["cores"] = (moon_g, tine_g)
+    core = set()
+    lit_moon = mesh_obj("MoonLit", lambda bm: crescent(bm, S, z=0.2, depth=0.065), moon_mat, smooth=False)
+    core.add(lit_moon)
+    lit_face = uvsphere("MoonFaceLit", MOON["face"] * S * 1.01, moon_mat, segs=48, rings=24)
+    lit_face.location = (MOON["cx"] * S, MOON["cy"] * S, 0.11)
+    lit_face.scale = (1.0, 1.0, 0.5)
+    core.add(lit_face)
+    for i, (pts, bevel) in enumerate(antler_paths(S)):
+        core.add(tube(f"AntlerLit{i}", [(p[0], p[1], p[2] + 0.01, p[3]) for p in pts], tine_mat, bevel=bevel * 1.04, res=16))
+    gmat, gl = material("MoonGlow")
+    Pg_ = gl.node("ShaderNodeTexCoord").outputs["Object"]
+    gx, gy, _ = gl.sep(Pg_)
+    ga = gl.value("amt", 0.0)
+    oval = gl.m("ADD", gl.m("MULTIPLY", gx, gx), gl.m("MULTIPLY", gl.m("SUBTRACT", gy, MOON["cy"] * S), gl.m("SUBTRACT", gy, MOON["cy"] * S)))
+    halo = gl.m("EXPONENT", gl.m("MULTIPLY", oval, -14.0 / (S * S)))
+    gl.additive(gl.scalec(gl.rgb(tint(LIGHT, 0.25)), gl.m("MULTIPLY", halo, ga)))
+    DRU["glow"] = gl
+    halo_plane = plane("MoonGlow", 2.0 * RE, gmat, 0.05)
+    core.add(halo_plane)
+    for o in core:
+        no_shadow(o)
+    DRU["core"] = core
+
+    # Nature's Swiftness waiting: three green streaks racing round the antlers
+    smat, sg_ = material("Swift")
+    sa = sg_.value("amt", 0.0)
+    sg_.additive(sg_.scalec(sg_.rgb("c8ffb0"), sa), 2.4)
+    DRU["swift"] = (sg_, [])
+    for i in range(3):
+        trail = []
+        for j in range(40):
+            o = ico(f"Streak{i}_{j}", 0.026 * S * (1 - j / 41.0) + 0.004, smat, sub=1)
+            no_shadow(o)
+            trail.append(o)
+        DRU["swift"][1].append(trail)
+    # Clearcasting: six pale oak leaves drifting round the moon
+    omat, og_ = material("Omen")
+    oa = og_.value("amt", 0.0)
+    og_.additive(og_.scalec(og_.rgb("b8f5a0"), oa), 1.3)
+    DRU["omen"] = (og_, [])
+    for k in range(6):
+        o = mesh_obj(f"OmenLeaf{k}", lambda bm: oakleaf(bm, 0.3 * S, 0.11 * S, Matrix.Translation((0, -0.15 * S, 0))), omat, smooth=False)
+        no_shadow(o)
+        DRU["omen"][1].append(o)
+    # Lacerate on the target: claw marks raked into the band round the glass's edge, bleeding in a slow flicker
+    cmat, cl = material("Lacerate")
+    la = cl.value("amt", 0.0)
+    lt = cl.value("time", 0.0)
+    Pl = cl.node("ShaderNodeTexCoord").outputs["Object"]
+    flick = cl.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    cl.L.new(cl.v("MULTIPLY", Pl, (3.0, 3.0, 3.0)), flick.inputs["Vector"])
+    cl.feed(flick.inputs["W"], cl.m("MULTIPLY", lt, 0.9))
+    hot_ = cl.m("ADD", 0.6, cl.m("MULTIPLY", cl.smooth(flick.outputs["Fac"], 0.35, 0.7), 0.8))
+    cl.additive(cl.scalec(cl.rgb("ff2a1a"), cl.m("MULTIPLY", hot_, la)), 2.2)
+    DRU["lacerate"] = cl
+
+    def claws(bm):
+        for g in range(8):
+            base = math.radians(90 + 45 * g + 22.5)
+            for c in (-1, 0, 1):
+                a = base + c * 0.12
+                pts = []
+                for i in range(12):
+                    u = i / 11
+                    rr = (0.78 + 0.2 * u) * S
+                    aa = a + 0.22 * (u - 0.5)
+                    pts.append((rr * math.cos(aa), rr * math.sin(aa)))
+                prism(bm, strip(pts, taper(12, 0.032 * S, 0.12)), 0.01, z=0.3)
+    DRU["lacerate_set"] = {mesh_obj("Claws", claws, cmat, smooth=False)}
+    for o in DRU["lacerate_set"]:
+        no_shadow(o)
+    DRU["swift_set"] = {o for trail in DRU["swift"][1] for o in trail}
+    DRU["omen_set"] = set(DRU["omen"][1])
+
+
+def druid_swift(t_turn):
+    for i, trail in enumerate(DRU["swift"][1]):
+        for j, o in enumerate(trail):
+            a = t_turn + i * 2 * math.pi / 3 - j * 0.04
+            rr = RE * (0.7 + 0.08 * math.sin(3 * a + i))
+            o.location = (rr * math.cos(a), rr * math.sin(a), 0.3 + 0.1 * math.sin(a + i))
+
+
+def druid_leaves(t_turn):
+    for k, o in enumerate(DRU["omen"][1]):
+        a = t_turn + k * math.pi / 3
+        rr = RE * 0.72
+        o.location = (rr * math.cos(a), rr * math.sin(a), 0.3)
+        o.rotation_euler = (0.35 * math.sin(6 * a), 0, a + math.pi)
+
+
+def druid_apply(s):
+    f = DRU["mist"]
+    for k in ("level", "power", "phase", "men"):
+        f.values[k].outputs[0].default_value = s[k]
+    f.values["time"].outputs[0].default_value = s["t"]
+    for g in DRU["cores"]:
+        g.values["star"].outputs[0].default_value = s["star"] * 0.6
+        g.values["time"].outputs[0].default_value = s["t"]
+    DRU["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.4 + 0.6 * s["flash"]
+    for key, place, rate in (("swift", druid_swift, 3.4), ("omen", druid_leaves, 0.6)):
+        g, _ = DRU[key]
+        amt = s.get(key, 0.0)
+        g.values["amt"].outputs[0].default_value = amt
+        place(s["t"] * rate)
+        for o in DRU[key + "_set"]:
+            o.hide_render = amt < 0.02
+    la = s.get("lacerate", 0.0)
+    DRU["lacerate"].values["amt"].outputs[0].default_value = la
+    DRU["lacerate"].values["time"].outputs[0].default_value = s["t"]
+    for o in DRU["lacerate_set"]:
+        o.hide_render = la < 0.02
+
+
 if KLASS == "hunter":
     hunter_build()
 if KLASS == "warrior":
     warrior_build()
 if KLASS == "warlock":
     warlock_build()
+if KLASS == "druid":
+    druid_build()
 
 
 # ----------------------------------------------------------------------------------------------- the rogue's vial
@@ -2896,6 +3200,8 @@ def apply(s):
         warlock_apply(s)
     if KLASS == "shaman":
         shaman_apply(s)
+    if KLASS == "druid":
+        druid_apply(s)
 
 
 if args.layer:
@@ -2939,7 +3245,13 @@ if args.layer:
         ORB += [o for k in ("light", "totem", "core") for o in SHAM[k]] + [o for v in procs.values() for o in v]
         SHOW = {"vessel": VESSEL | {back}, "light": SHAM["light"], "meniscus": SHAM["light"], "core": SHAM["core"],
                 "totem": SHAM["totem"], **procs}[L]
-    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard", "totem")
+    if KLASS == "druid":
+        # the antlers, moon and oak leaves on clear film, drawn solid over the light; everything else on black for ADD
+        ORB += [o for k in ("light", "antler", "core", "swift_set", "omen_set", "lacerate_set") for o in DRU[k]]
+        SHOW = {"vessel": VESSEL | {back}, "light": DRU["light"] | {m[0] for m in MOTES}, "meniscus": DRU["light"],
+                "core": DRU["core"], "antler": DRU["antler"], "swift": DRU["swift_set"], "omen": DRU["omen_set"],
+                "lacerate": DRU["lacerate_set"]}[L]
+    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard", "totem", "antler")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -2966,9 +3278,11 @@ if args.layer:
             "hammer": dict(star=0.3), "favor": dict(favor=1.0), "infusion": dict(infusion=1.0), "shieldsworn": dict(shieldsworn=1.0),
             "reckoning": dict(reckoning=1.0), "shard": dict(star=0.3), "trance": dict(trance=1.0), "amplify": dict(amplify=1.0),
             "totem": dict(star=0.3), "static": dict(static=1.0), "globe1": dict(globe1=1.0), "globe2": dict(globe2=1.0),
-            "globe3": dict(globe3=1.0), "maelstrom": dict(maelstrom=1.0), "stormstrike": dict(stormstrike=1.0), "swift": dict(swift=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard", "totem")
-    looped = L in ("barrage", "rapid", "gore", "trance", "amplify")
+            "globe3": dict(globe3=1.0), "maelstrom": dict(maelstrom=1.0), "stormstrike": dict(stormstrike=1.0), "swift": dict(swift=1.0),
+            "antler": dict(star=0.3), "omen": dict(omen=1.0), "lacerate": dict(lacerate=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard", "totem", "antler")
+    # the druid's Nature's Swiftness and Clearcasting turn exactly once per loop; the shaman's Swift crossfades its halves
+    looped = L in ("barrage", "rapid", "gore", "trance", "amplify") or (KLASS == "druid" and L in ("swift", "omen"))
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()
     for f in range(n):
@@ -2997,6 +3311,12 @@ if args.layer:
             # six runes a sixth of a turn apart whose three shapes repeat every half turn: half a turn per loop brings each
             # rune onto the next one of its own shape, so the loop closes without a glyph changing at the wrap
             warlock_runes(math.pi * f / args.cells, 1.0 + 0.08 * math.sin(2 * math.pi * f / args.cells))
+        elif L == "swift" and KLASS == "druid":
+            # three streaks a third of a turn apart: one turn per loop closes it
+            druid_swift(2 * math.pi * f / args.cells)
+        elif L == "omen":
+            # six like leaves a sixth of a turn apart: a sixth of a turn per loop brings each onto the next
+            druid_leaves(math.pi / 3 * f / args.cells)
         elif looped:
             # three missiles a third of a turn apart: one turn per loop closes it
             for i, trail in enumerate(BOLTS):

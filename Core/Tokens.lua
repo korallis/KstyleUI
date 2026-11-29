@@ -709,6 +709,19 @@ TEXTURES.totemMaelstrom = { file = "Textures\\Medallions\\Totem\\Maelstrom.png",
 TEXTURES.totemStormstrike = { file = "Textures\\Medallions\\Totem\\Stormstrike.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.totemSwift = { file = "Textures\\Medallions\\Totem\\Swift.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.totemFrame = { file = "Textures\\Medallions\\Totem\\Frame.png" }
+TEXTURES.antlerLightBalance = { file = "Textures\\Medallions\\Antler\\LightBalance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerCoreBalance = { file = "Textures\\Medallions\\Antler\\CoreBalance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerMeniscusBalance = { file = "Textures\\Medallions\\Antler\\MeniscusBalance.png" }
+TEXTURES.antlerLightFeral = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerCoreFeral = { file = "Textures\\Medallions\\Antler\\CoreFeral.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerMeniscusFeral = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }
+TEXTURES.antlerLightRestoration = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerCoreRestoration = { file = "Textures\\Medallions\\Antler\\CoreRestoration.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerMeniscusRestoration = { file = "Textures\\Medallions\\Bow\\MeniscusSurvival.png" }
+TEXTURES.antlerSwift = { file = "Textures\\Medallions\\Antler\\Swift.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerClear = { file = "Textures\\Medallions\\Antler\\Clear.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerLacerate = { file = "Textures\\Medallions\\Antler\\Lacerate.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerFrame = { file = "Textures\\Medallions\\Antler\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },
