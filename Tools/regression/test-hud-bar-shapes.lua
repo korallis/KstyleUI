@@ -121,6 +121,22 @@ for _, screen in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 3840, 2160 } }) do
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
+-- KSTY-291: at 1280x720 a Frames Button size of 58 or 58.5 fits at neither the smallest Interface size nor half of it with
+-- rounding, and bar 1 meets bar 2, the pet bar and the stance bar at every size; the HUD dropped to 0.47 and 0.375.
+do
+	local env, K = Fresh(1280, 720, "frames")
+	local floor, setup = K.Scale.MIN_USER_SCALE, K.Scale.AppliedUserScale()
+	for _, size in ipairs({ 58, 58.5 }) do
+		K.Options.Write("ActionBars", "bar1.size", size)
+		K.Options.Write("ActionBars", "bar2.size", size)
+		env.RunTimers()
+		local label = "Frames, bars 1 and 2 at Button size " .. size .. " at 1280x720"
+		assert(not FitsAt(K, 1280, 720, floor) and not FitsAt(K, 1280, 720, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
+		assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+		checked = checked + 1
+	end
+	assert(#env._errors + K.ErrorCount() == 0, "Frames at 1280x720: no Lua error")
+end
 -- KSTY-284: from Button size 55 the crest ring overlaps the resource bar at every size; at 1280x720 rounding parted the two at
 -- 0.5625, so Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave the HUD larger.
 local slab = {}
