@@ -1,4 +1,4 @@
--- test-actionbars-totems.lua: the shaman's Spirit Poles on the Medallions crest: a shaman who knows a totem gets KstyleUI's secure totem bar and Blizzard's MultiCastActionBarFrame goes to Safe's hidden parent, nobody else gets a frame, an event or a callback; the sockets drop their multi-cast action slots, right click fans out the element's totems as multispell buttons that set the slot and close, shift right click dismisses, Call casts Call of the Elements and right click Totemic Recall; each spire lights from the slot's own boolean and drains from its duration object, secret or not, hidden rather than alpha 0 when Lua can read it; toggling in combat waits for the end of combat with nothing blocked; turning the setting off, or hiding the crest, gives Blizzard's bar and the Ghost Wolf stance bar back, as does a Crest element whose Shown rule can hide it, joined or split, while split bars keep the crest and the poles on it, which are placed over it once and only take over once that place can be read; Motion Off shows end states and nothing runs OnUpdate; the sockets sit on an arc above the crest with the medals on its shoulders, clear of each other, the cooldown row and the crest debuff fan, at four screen sizes.
+-- test-actionbars-totems.lua: the shaman's Spirit Poles on the Medallions crest: a shaman who knows a totem gets KstyleUI's secure totem bar and Blizzard's MultiCastActionBarFrame goes to Safe's hidden parent, nobody else gets a frame, an event or a callback; the sockets drop their multi-cast action slots, right click fans out the element's totems as multispell buttons that set the slot and close, shift right click dismisses, Call casts Call of the Elements and right click Totemic Recall; each spire lights from the slot's own boolean and drains from its duration object, secret or not, hidden rather than alpha 0 when Lua can read it, and burns its element's aura over its steel drawn black, looping at Full with the crest awake and still at Calm, Off, rest and while the slot is secret; toggling in combat waits for the end of combat with nothing blocked; turning the setting off, or hiding the crest, gives Blizzard's bar and the Ghost Wolf stance bar back, as does a Crest element whose Shown rule can hide it, joined or split, while split bars keep the crest and the poles on it, which are placed over it once and only take over once that place can be read; Motion Off shows end states and nothing runs OnUpdate; the sockets sit on an arc above the crest with the medals on its shoulders, clear of each other, the cooldown row and the crest debuff fan, at four screen sizes.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local SIZES = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
@@ -241,6 +241,53 @@ do
 	Drop(env, 1, 310)
 	assert(s.flare.anim:IsPlaying(), "Calm still flares a drop")
 	Clean(env, K, "spire")
+end
+
+-- Each spire burns as the crown pips do (Core/Widgets/ClassPip.lua; docs/medallions-effects.md, Class crown): its steel is drawn black
+-- under its element's Blender aura, clipped to the draining fill. The aura loops at Full with the crest awake while the slot reads,
+-- and holds its first frame at Calm, at Off, on the resting crest and while the slot's boolean is secret, looping again once the
+-- slot reads again. An element with no known totem loads no sheet.
+do
+	KNOWN[4] = nil
+	local env, K, ns = New("SHAMAN")
+	local state = ns.Totems.state
+	local s, air = state.sockets[2].spire, state.sockets[4].spire
+	local function File(t) return ((t._state or {}).Texture or {})[1] end
+	local function Burning() return s.fire:GetAlpha() == 1 and s.fire.still:GetAlpha() == 0 and s.fire.loop:IsPlaying() end
+	local function Still() return s.fire:GetAlpha() == 0 and s.fire.still:GetAlpha() == 1 and not s.fire.loop:IsPlaying() end
+	local function Motion(level)
+		K.Options.Write("Medallions", "motion", level)
+		env.RunTimers()
+	end
+	local r, g, b = s.lit:GetStatusBarColor()
+	assert(r + g + b == 0, "the fire spire's steel is drawn black under its aura")
+	assert(File(s.fire) == K.Tokens.Texture("auraPipSpireFire102") and File(s.fire.still) == File(s.fire), "the fire spire burns the fire sheet baked at its angle, its loop and its first frame")
+	assert(File(air.fire) == nil, "an element with no known totem loads no sheet")
+	assert(select(2, s.fire:GetParent():GetPoint(1)) == s.lit:GetStatusBarTexture(), "the aura burns inside a clip that follows the draining fill")
+	Drop(env, 1, 100)
+	assert(s.fire:IsRectValid() and s.fire.still:IsRectValid(), "the aura, built while its spire was dark, is anchored again as the totem first lights it")
+	assert(ns.Slab.Resting() and Still(), "on the resting crest a dropped totem's spire shows its aura's first frame")
+	env.SetTarget(true)
+	env.RunTimers()
+	assert(not ns.Slab.Resting() and Burning(), "at Full with the crest awake the aura loops")
+	Motion("calm")
+	assert(Still(), "at Calm the spire shows its aura's first frame")
+	Motion("off")
+	assert(Still(), "at Off the spire shows its aura's first frame")
+	Motion("full")
+	assert(Burning(), "at Full again the aura loops")
+	Expire(env, 1)
+	assert(not s.fire.loop:IsPlaying(), "an expired totem's dark spire plays no aura")
+	Drop(env, 1, 200, true)
+	assert(Still(), "while the slot's boolean is secret the spire holds its aura's first frame")
+	env._totems[1] = { have = true, start = 200, duration = 20, finish = 220 }
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(Burning(), "once the slot reads again the aura loops, with no totem update")
+	KNOWN[4] = { 8512 }
+	ns.Totems.Update()
+	env.RunTimers()
+	assert(File(air.fire) == K.Tokens.Texture("auraPipSpireAir54"), "learning an air totem loads the air spire's sheet")
+	Clean(env, K, "spire aura")
 end
 
 -- Combat lockdown: the setting changes in combat wait; totem updates in combat paint without a blocked call.

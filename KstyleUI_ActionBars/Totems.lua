@@ -171,12 +171,22 @@ local function Spire(parent, e)
 	s.flicker.anim = ns.Slab.Flicker(s.flicker)
 	s.glow = Bar(s.flicker, color, "pipSpireGlow" .. angle, "ADD")
 	s.glow:SetPoint("CENTER", s, "CENTER", 0, 0)
-	s.lit = Bar(s.flicker, "white", "pipSpire" .. angle)
-	local r, g, b = Tokens.Color(color)
-	s.lit:SetStatusBarColor(0.55 + 0.45 * r, 0.55 + 0.45 * g, 0.55 + 0.45 * b)
+	s.lit = Bar(s.flicker, "black", "pipSpire" .. angle)
 	s.lit:SetAllPoints(s)
 	s.core = Bar(s.flicker, color, "pipSpireCore" .. angle, "ADD")
 	s.core:SetAllPoints(s)
+	local token = "auraPipSpire" .. e.name .. angle
+	local clip = Medals.Clip(s.lit, SPIRE * (select(5, Tokens.Flipbook(token)) - 1) / 2)
+	s.name, s.parts = e.name, {}
+	s.fire = Medals.Aura({ lazy = true, add = function(part) s.parts[#s.parts + 1] = part return part end }, clip, token, 1)
+	clip:HookScript("OnShow", function()
+		for _, t in ipairs(s.parts) do
+			if t:IsVisible() and not Widgets.Restricted(t) and not t:IsRectValid() then
+				t:ClearAllPoints()
+				t:SetPoint("CENTER", s, "CENTER", 0, 0)
+			end
+		end
+	end)
 	s.ignite = s.gate:CreateAnimationGroup()
 	local scale = s.ignite:CreateAnimation("Scale")
 	scale:SetScaleFrom(1, 0.1)
@@ -204,6 +214,8 @@ local function Skin(s, angle)
 	s.angle = angle
 	s.steel:SetTexture((Tokens.Texture("pipSpireSteel" .. angle)))
 	s.flareArt:SetTexture((Tokens.Texture("pipSpireCore" .. angle)))
+	s.fire.sheet = "auraPipSpire" .. s.name .. angle
+	s.fire.token = s.fire.sheet
 	for bar, art in pairs({ [s.glow] = "pipSpireGlow", [s.lit] = "pipSpire", [s.core] = "pipSpireCore" }) do
 		bar:SetStatusBarTexture((Tokens.Texture(art .. angle)))
 		if bar ~= s.lit then bar:GetStatusBarTexture():SetBlendMode("ADD") end
@@ -258,6 +270,7 @@ local function PaintSpire(b, moving)
 	local have, _, start, duration, _, _, id = GetTotemInfo(slot)
 	b.have, b.active = have, id
 	Gate(s.gate, have)
+	Medals.Settle(s.fire, IsSecret(have))
 	Rest(b)
 	Flicker(s, slot, have, start, duration)
 	local object = type(GetTotemDuration) == "function" and GetTotemDuration(slot)
@@ -540,6 +553,8 @@ local function Place()
 		local reach, size = half + SPIRE_LIFT + SPIRE / 2, Widgets.Snap(b.spire, SPIRE)
 		b.spire:SetSize(size, size)
 		b.spire.glow:SetSize(size * HALO, size * HALO)
+		for _, t in ipairs(b.spire.parts) do Put(t, b.spire, 0, 0, size * t.units) end
+		if b.known then Medals.Load(b.spire.fire) end
 		Put(b.spire, anchor, x + reach * cos(rad(angle)), y + reach * sin(rad(angle)))
 		b.spire.rim:ClearAllPoints()
 		b.spire.rim:SetAllPoints(b)
@@ -639,10 +654,18 @@ local function OnUsable()
 	end
 end
 
-local function OnMotion()
+local function OnReadable()
 	for _, b in ipairs(state.sockets) do PaintSpire(b, false) end
 	PaintRing()
+end
+
+local function OnMotion()
 	local restless = Seat() ~= ns.Slab.hub
+	for _, b in ipairs(state.sockets) do
+		PaintSpire(b, false)
+		Medals.Burn(b.spire.fire, restless)
+	end
+	PaintRing()
 	for _, fire in ipairs(state.call.runes) do Medals.Burn(fire, restless) end
 	Medals.Burn(state.wolf.figure, restless)
 end
@@ -656,6 +679,9 @@ local function Listen(on)
 	if not on then return end
 	K.Callbacks.Register("EffectsLevelChanged", OWNER, OnMotion)
 	Events.Register(OWNER, "PLAYER_TOTEM_UPDATE", OnTotem)
+	for _, event in ipairs({ "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+		Events.Register(OWNER, event, OnReadable)
+	end
 	Events.Register(OWNER, "ACTIONBAR_SLOT_CHANGED", OnSlot)
 	Events.Register(OWNER, "ACTIONBAR_UPDATE_COOLDOWN", OnCooldown)
 	Events.Register(OWNER, "SPELL_UPDATE_COOLDOWN", OnCooldown)

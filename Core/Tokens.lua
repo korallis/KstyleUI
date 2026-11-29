@@ -513,6 +513,11 @@ for _, kind in ipairs({ "", "Steel", "Core", "Glow" }) do
 		TEXTURES["pipSpire" .. kind .. angle] = { file = "Textures\\Pips\\PipSpire" .. kind .. angle .. ".png" }
 	end
 end
+for name, angles in pairs({ Earth = { 126, 90 }, Shard = { 102, 90 }, Fire = { 102, 90, 78 }, Blood = { 54, 90 }, Water = { 78, 90 }, Air = { 54, 90 } }) do
+	for _, angle in ipairs(angles) do
+		TEXTURES["auraPipSpire" .. name .. angle] = { file = "Textures\\Auras\\Pips\\Spire" .. name .. angle .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+	end
+end
 for _, element in ipairs({ "Earth", "Fire", "Water", "Air" }) do
 	TEXTURES["totemRune" .. element] = { file = "Textures\\Totems\\Rune" .. element .. ".png" }
 end

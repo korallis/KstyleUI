@@ -1,4 +1,4 @@
--- test-actionbars-frames-totems.lua: the shaman's Spirit Poles under Frames: the same secure sockets, spires, fans and medals stand upright in a row at the stance bar's place beside the tray, sized as the stance bar's buttons, in the game's bar order with Ghost Wolf and Call after them and no rune ring; Blizzard's totem bar and the lone Ghost Wolf stance bar hide; each fan is a column rising from its socket that unfolds from it; the slab setting does not matter, the Shaman totem bar setting shows and works under Frames, and switching to Medallions puts the poles back on the crest; the row stays on screen and clear of every other element of the DPS, Tank and Healer layouts, centred and spread, at four screen sizes, with no plate or socket edge while the fans are shut, and an open fan clears the unit frames and leaves every spire's timer in sight.
+-- test-actionbars-frames-totems.lua: the shaman's Spirit Poles under Frames: the same secure sockets, spires, fans and medals stand upright in a row at the stance bar's place beside the tray, sized as the stance bar's buttons, in the game's bar order with Ghost Wolf and Call after them and no rune ring; Blizzard's totem bar and the lone Ghost Wolf stance bar hide; each fan is a column rising from its socket that unfolds from it; each upright spire burns its element's upright aura sheet, looping at Full though no crest wakes it; the slab setting does not matter, the Shaman totem bar setting shows and works under Frames, and switching to Medallions puts the poles back on the crest; the row stays on screen and clear of every other element of the DPS, Tank and Healer layouts, centred and spread, at four screen sizes, with no plate or socket edge while the fans are shut, and an open fan clears the unit frames and leaves every spire's timer in sight.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local SIZES = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
@@ -117,6 +117,12 @@ do
 		env.FireEvent("PLAYER_TOTEM_UPDATE", i)
 	end
 	assert(fire.spire.gate:IsShown(), "a totem lights its spire")
+	assert(ns.Slab.Resting(), "with no target out of combat the hidden crest counts as resting")
+	for i, b in ipairs(st.sockets) do
+		local aura = b.spire.fire
+		assert(tostring(aura._state.Texture[1]):find("Pips\\Spire" .. b.element.name .. "90.png", 1, true) and aura.loop:IsPlaying() and aura:GetAlpha() == 1,
+			"spire " .. i .. " burns its element's upright aura sheet, looping at Full since the crest's rest does not apply under Frames")
+	end
 	assert(not st.ring.breath:IsPlaying(), "the hidden ring does not breathe with all four up")
 	K.Options.Write("ActionBars", "slab", false)
 	env.RunTimers()
@@ -140,6 +146,7 @@ do
 	assert(st.shown and select(2, st.header:GetPoint(1)) ~= ns.bars.stance.holder and st.ring[5]:IsShown() and st.ring.breath:IsPlaying(), "Medallions: the poles on the crest, the ring back and breathing")
 	assert(#AB.Band(st.header, root) == 0 and not (fire.edge and fire.edge:IsVisible()), "Medallions: the closed bar keeps its look, no plate and no socket edge")
 	assert(tostring(AB.W.LastCall(fire.spire.steel, "SetTexture")[1]):find("PipSpireSteel102.png", 1, true), "the crest's fire spire leans at its own angle")
+	assert(tostring(fire.spire.fire._state.Texture[1]):find("Pips\\SpireFire102.png", 1, true), "and burns the aura sheet baked at that angle")
 	K.Options.Write("HudStyle", "style", "frames")
 	env.RunTimers()
 	env.RunTickers()

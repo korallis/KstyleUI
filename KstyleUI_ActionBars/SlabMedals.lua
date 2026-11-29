@@ -24,7 +24,7 @@ local FLARE = { { 0, 1, 0.05 }, { 1, 0, 0.4 } }
 local HELD = FLARE[1][3] + FLARE[2][3]
 local OWNER = "ActionBars.SlabMedals"
 local AURA_STILL = 0
-local refreshed, refreshing, rims, auras, feds, watchers, gates, breaths, rearm, NONE = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+local refreshed, refreshing, rims, auras, feds, watchers, gates, breaths, rearm, drains, NONE = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 local REFRESH = { target = { "PLAYER_TARGET_CHANGED" }, pet = { "UNIT_PET", "player" }, focus = { "PLAYER_FOCUS_CHANGED" } }
 Medals.SIZE, Medals.FOOT, Medals.LINE, Medals.GAP, Medals.PIP, Medals.SETTING = SIZE, 16, 10, 4, PIP, SETTING
 Medals.SPREAD = SIZE * SHADE * 7 / 16
@@ -244,7 +244,7 @@ end
 function Medals.Settle(fire, settled)
 	if fire.loop then
 		fire.settled = settled or nil
-		Burn(fire, Moving())
+		Burn(fire, Moving(fire))
 	end
 end
 
@@ -258,13 +258,39 @@ function Medals.Dim(piece, host, art, size, color)
 	return piece.add(Cell(Medals.Texture(host, "ARTWORK", 0, aura, color, size * span, "ADD"), aura, AURA_STILL)), socket
 end
 
-function Medals.Sheet(piece, host, art, size)
-	local token = select(5, Tokens.Texture(art))
+local function Looped(piece, host, token, size)
 	local fire = piece.add(Cell(Medals.Texture(host, "ARTWORK", 0, token, "white", size * select(5, Tokens.Flipbook(token)), "ADD"), token, AURA_STILL))
 	local fed = Fed(host)
 	fed.auraLoops = fed.auraLoops or {}
 	fed.auraLoops[#fed.auraLoops + 1] = Medals.Flip(fire, token, 1)
 	feds[#feds + 1] = fed
+	return fire
+end
+
+function Medals.Sheet(piece, host, art, size)
+	return Looped(piece, host, select(5, Tokens.Texture(art)), size)
+end
+
+function Medals.Clip(bar, pad, parent)
+	local fill, clip = bar:GetStatusBarTexture(), CreateFrame("Frame", nil, parent or bar)
+	clip:SetClipsChildren(true)
+	clip:SetPoint("TOPLEFT", fill, "TOPLEFT", -pad, 0)
+	clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", pad, -pad)
+	return clip
+end
+
+function Medals.Drain(piece, bar, token, size)
+	local clip = Medals.Clip(bar, size * (select(5, Tokens.Flipbook(token)) - 1) / 2)
+	local fire = Looped(piece, clip, token, size)
+	local function Seat(again)
+		if not again or not Medals.Restricted() and fire:IsVisible() and not Widgets.Restricted(fire) and not fire:IsRectValid() then
+			fire:ClearAllPoints()
+			fire:SetPoint("CENTER", piece, "CENTER", 0, 0)
+		end
+	end
+	Seat()
+	clip:SetScript("OnShow", function() Seat(true) end)
+	drains[#drains + 1] = Seat
 	return fire
 end
 
@@ -891,13 +917,6 @@ function Medals.Fill(piece, bar, aura, size, color, bare, plain)
 	fill:SetBlendMode("BLEND")
 	bar:SetStatusBarColor(Tokens.Color("black"))
 	local pad = size * (select(5, Tokens.Flipbook(aura)) - 1) / 2
-	local function Clip(parent)
-		local clip = CreateFrame("Frame", nil, parent)
-		clip:SetClipsChildren(true)
-		clip:SetPoint("TOPLEFT", fill, "TOPLEFT", -pad, 0)
-		clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", pad, -pad)
-		return clip
-	end
 	local lit, lights = Fed(bar)
 	if lit and lit.spec then
 		bar.copies = {}
@@ -911,11 +930,11 @@ function Medals.Fill(piece, bar, aura, size, color, bare, plain)
 				under:SetStatusBarTexture(fill:GetTexture())
 				under:GetStatusBarTexture():SetAlpha(0)
 			end
-			lights[name] = Clip(under)
+			lights[name] = Medals.Clip(bar, pad, under)
 			bar.copies[#bar.copies + 1] = { button = copy, bar = plain and lights[name] or under }
 		end
 	end
-	local clip = lights and lights.calm or Clip(bar)
+	local clip = lights and lights.calm or Medals.Clip(bar, pad)
 	local fire = Medals.Aura(piece, clip, aura, size, color, nil, nil, nil, lights)
 	for _, t in ipairs({ fire, fire.still, fire.bare }) do
 		t:ClearAllPoints()
@@ -1538,6 +1557,9 @@ function Medals.Rest()
 			Burn(fire, Moving(fire))
 		end
 	end
+	for _, seat in ipairs(restricted and NONE or drains) do
+		seat(true)
+	end
 	for _, button in ipairs(restricted and NONE or feds) do
 		if button.full ~= nil and Animate(button, button.full) then
 			rearm[button.container] = true
@@ -1545,12 +1567,13 @@ function Medals.Rest()
 	end
 	Rearm(rearm)
 	local dark, mode = not Effects.Allows("flare") or ns.Slab.Resting(), Effects.Allows("ambient") or Effects.Allows("flare") and "calm" or false
+	local sealed = restricted and mode == true and "calm" or mode
 	for _, gate in ipairs(gates) do
 		local bound = gate.lit and gate.lit.full
 		if gate.art then
-			local pick = gate
+			local want, pick = gate.sealed and sealed or mode, gate
 			for _, each in ipairs(gate.face.gates) do
-				if (each.lit.full or false) == mode then
+				if (each.lit.full or false) == want then
 					pick = each
 					break
 				end

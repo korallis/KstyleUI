@@ -186,6 +186,16 @@ for name, art, colour, angles in (("Shard", "Shard", "pipMageGlow", FAN), ("Shar
     for angle in angles:
         MARKS[f"{name}{angle}"] = ("pips", colour, picture(f"Media/Textures/Pips/Pip{art}{angle}.png"))
 
+# The spires (the warlock's torments in KstyleUI_ActionBars/SlabRanged.lua, the shaman's Spirit Poles in Totems.lua): the
+# lit picture of Media/Textures/Pips/PipSpire<angle>.png in each spire's colour, at its crest angle and upright (90) for
+# the Frames row, baked into Pips/Spire<Name><angle>.png. A colour two spires share at one angle is one sheet: Corruption
+# and the earth totem are both totemEarth at 126, and Immolate's schoolFire is the fire totem's totemFire.
+for name, colour, angles in (("Earth", "totemEarth", (126, 90)), ("Shard", "jewelShard", (102, 90)),
+                             ("Fire", "schoolFire", (102, 90, 78)), ("Blood", "healthHostile", (54, 90)),
+                             ("Water", "totemWater", (78, 90)), ("Air", "totemAir", (54, 90))):
+    for angle in angles:
+        MARKS[f"Spire{name}{angle}"] = ("pips", colour, picture(f"Media/Textures/Pips/PipSpire{angle}.png"))
+
 # Priest, druid and shaman: Tools/media/forge/designs_healers.py.
 MARKS.update(designs_healers.MARKS)
 

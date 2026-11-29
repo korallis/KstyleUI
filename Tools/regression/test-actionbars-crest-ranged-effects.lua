@@ -1,4 +1,4 @@
--- test-actionbars-crest-ranged-effects.lua: a hunter's, mage's and warlock's crest pieces break out of the medal into the crest: on the crest and under Frames, at rest and with every piece lit, none is a spell or item icon or sits in a round socket frame (a medal disc, an orb or medal ring, a rune stone, a spire socket), save the hunter's and mage's cooldown rails, whose forged medals the crest plans ask for, and the mage's power orb, whose vessel fills the crest's opening; each piece takes its feed and shows its states: your damage over time a fuse down the right band whose head rides what is left and blinks in the aura's pandemic window, the Mark's reticle closing in on the left band, off the emblem as the crest plan asks, a mage's armor crystals thawing from the far end, Frost Nova's frost over the inner ring, a school's stacks as embers and a cooldown as an arc filling along the left band, a bag gem hanging from the band and charging when used, an interrupt's blade charging on the lower left, the demon's health and sigil on the left band and Demonic Sacrifice's fel flames; each sits on its break-out seat; with auras secret in combat no event or ended cooldown touches a region under an engine aura button.
+-- test-actionbars-crest-ranged-effects.lua: a hunter's, mage's and warlock's crest pieces break out of the medal into the crest: on the crest and under Frames, at rest and with every piece lit, none is a spell or item icon or sits in a round socket frame (a medal disc, an orb or medal ring, a rune stone, a spire socket), save the hunter's and mage's cooldown rails, whose forged medals the crest plans ask for, and the mage's power orb, whose vessel fills the crest's opening; each piece takes its feed and shows its states: your damage over time a fuse down the right band whose head rides what is left and blinks in the aura's pandemic window, the Mark's reticle closing in on the left band, off the emblem as the crest plan asks, a mage's armor crystals thawing from the far end, Frost Nova's frost over the inner ring, a school's stacks as embers and a cooldown as an arc filling along the left band, a bag gem hanging from the band and charging when used, an interrupt's blade charging on the lower left, the demon's health and sigil on the left band and Demonic Sacrifice's fel flames, the torment spires burning their elements' auras over their steel drawn black, still at Calm, Off, rest and while auras are secret; each sits on its break-out seat; with auras secret in combat no event or ended cooldown touches a region under an engine aura button.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Budget = dofile("Tools/regression/path_budget.lua")
 local Png = dofile("Tools/regression/png.lua")
@@ -631,6 +631,97 @@ for class in pairs(LIGHT) do
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	Clean(env, K)
+end
+
+-- The warlock's torment spires burn as the crown pips do (Core/Widgets/ClassPip.lua; docs/medallions-effects.md, Class crown): each
+-- spire's steel is drawn black under its element's Blender aura, clipped to the fill so it drains with the curse or DoT. The aura
+-- loops at Full with the crest awake and holds its first frame at Calm, at Off, on the resting crest and while auras are secret,
+-- and a spire's sheet loads only once its spell is known. Under Frames the spires stand upright and draw the upright sheets.
+do
+	local env, K, ns = New("WARLOCK", { known = { 172, 980, 348 } })
+	env.SetTarget(true)
+	env.RunTimers()
+	local spires = Piece(ns, "crestTorments")
+	local faces = { spires, unpack(spires.twins) }
+	-- The engine's aura buttons refuse addon code while auras are secret, so the test reads them as the engine.
+	local function Engine(fn)
+		local was = env._engine
+		env._engine = true
+		local a, b = fn()
+		env._engine = was
+		return a, b
+	end
+	-- Burns(i) -> how many motion faces show spire i's aura looping, and how many show it still.
+	local function Burns(i)
+		return Engine(function()
+			local moving, still = 0, 0
+			for _, face in ipairs(faces) do
+				local fire, lit = face.spires[i].aura, face.lits[i]
+				if fire and fire:IsVisible() and fire:GetEffectiveAlpha() > 0 then
+					local loop
+					for _, group in ipairs(lit.auraLoops) do loop = group:GetParent() == fire and group or loop end
+					if loop:IsPlaying() then moving = moving + 1 else still = still + 1 end
+				end
+			end
+			return moving, still
+		end)
+	end
+	local function Motion(level)
+		K.Options.Write("Medallions", "motion", level)
+		env.RunTimers()
+	end
+	local function Expect(i, moving, still, what)
+		local m, s = Burns(i)
+		assert(m == moving and s == still, what .. " (" .. m .. " looping, " .. s .. " still)")
+	end
+	for i, sheet in ipairs({ "SpireEarth126", "SpireShard102", "SpireFire78" }) do
+		local t = spires.spires[i]
+		local r, g, b = t.lit:GetStatusBarColor()
+		assert(r + g + b == 0 and Aura(t.aura, "Pips\\" .. sheet), "torment spire " .. i .. " draws its steel black under its own aura sheet, " .. sheet)
+	end
+	assert(spires.spires[4].aura == nil, "Siphon Life, not known, loads no aura sheet")
+	local corruption = spires.spires[1]
+	Slots.Set(env, "target", { { id = 172, harmful = true, start = 0, duration = 18 } })
+	assert(corruption.aura:IsRectValid(), "Corruption's aura, built while its spire was dark, is anchored again as it first shows")
+	assert(select(2, corruption.aura:GetParent():GetPoint(1)) == corruption.lit:GetStatusBarTexture(), "and burns inside a clip that follows the draining fill")
+	Expect(1, 1, 0, "Corruption on the target: at Full with the crest awake its spire's aura loops on one face")
+	Motion("calm")
+	Expect(1, 0, 1, "at Calm the spire shows its aura's first frame")
+	Motion("off")
+	Expect(1, 0, 1, "at Off the spire shows its aura's first frame")
+	Motion("full")
+	Expect(1, 1, 0, "at Full again the aura loops")
+	env.SetTarget(false)
+	env.RunTimers()
+	assert(ns.Slab.Resting(), "with no target out of combat the crest rests")
+	Expect(1, 0, 1, "on the resting crest the spire shows its aura's first frame")
+	env.SetTarget(true)
+	env.RunTimers()
+	Expect(1, 1, 0, "woken, the aura loops again")
+	env.SetCombat(true)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	Expect(1, 0, 1, "while auras are secret at Full the spire holds its aura's first frame")
+	Slots.Set(env, "target", { { id = 172, harmful = true, start = 0, duration = 18 }, { id = 348, harmful = true, start = 0, duration = 15 } })
+	Motion("calm")
+	Expect(1, 0, 1, "Calm chosen while auras are secret keeps the first frame")
+	Motion("full")
+	Expect(1, 0, 1, "and Full chosen while auras are secret keeps it too")
+	env._aurasSecret = false
+	env.SetCombat(false)
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	Expect(1, 1, 0, "once the restriction ends Corruption's aura loops again")
+	Expect(3, 1, 0, "and Immolate, applied while auras were secret, loops too")
+	assert(spires.spires[3].aura:IsRectValid(), "Immolate's aura, first shown while auras were secret, is anchored once the restriction ends")
+	R.Learn(env, 18265)
+	assert(Aura(spires.spires[4].aura, "Pips\\SpireBlood54"), "learning Siphon Life loads its spire's aura sheet")
+	Clean(env, K)
+	local fenv, FK, fns = New("WARLOCK", { frames = true, known = { 172 } })
+	local upright = Piece(fns, "crestTorments").spires[1]
+	assert(Aura(upright.aura, "Pips\\SpireEarth90"), "under Frames Corruption's upright spire draws the upright sheet")
+	Clean(fenv, FK)
 end
 
 print("actionbars crest ranged effects ok")

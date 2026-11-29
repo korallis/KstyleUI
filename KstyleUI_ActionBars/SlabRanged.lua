@@ -853,9 +853,8 @@ local function Spire(p, container, i, s, angle, level)
 		return b
 	end
 	Slot("glow", "pipSpireGlow", s.color, "ADD", SPIRE * 1.5, 1)
-	local lit = Slot("lit", "pipSpire", "white", nil, SPIRE, 2)
+	local lit = Slot("lit", "pipSpire", "black", nil, SPIRE, 2)
 	lit.spec = { feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = s.spells }
-	t.lit:SetStatusBarColor(Lift(s.color, 0.55))
 	lit.flicker = ns.Slab.Flicker(t.lit)
 	Slot("core", "pipSpireCore", s.color, "ADD", SPIRE, 3)
 	local foot = CreateFrame("Frame", nil, lit)
@@ -870,7 +869,8 @@ local function Spire(p, container, i, s, angle, level)
 		end
 		local r, g, b = Lift(s.color)
 		t.rune = Medals.Mark(t.base, foot, s.glyph, BASE - 3, s.color, r, g, b, nil, Medals.Lights(p, lit, level + 2, foot))
-		t.base.sized = nil
+		t.aura = Medals.Drain(t.spire, t.lit, "auraPipSpire" .. s.aura .. angle, SPIRE)
+		t.base.sized, t.spire.sized = nil, nil
 	end)
 	t.neck = lit:CreateTexture(nil, "OVERLAY")
 	t.neck:SetTexture((Tokens.Texture("glow")))
@@ -887,6 +887,7 @@ local function Spires(parent, spec, level, form)
 	p:SetFrameLevel(level)
 	p.spires, p.lits = {}, {}
 	p.hold = Medals.Layer(p, level)
+	p.hold.sealed = true
 	p.container = CreateFrame("AuraContainer", nil, p.hold, "CustomAuraContainerTemplate")
 	Widgets.KeepOut(p.container)
 	p.container:SetUnit("target")
@@ -1680,10 +1681,10 @@ if CLASS == "WARLOCK" then
 		{ key = "crestWisps", seat = "rim", build = Wisps, place = PlaceWisps, items = { 6265 },
 			known = function() return Medals.Known({ 1120, 8288, 8289, 11675 }) or Count(6265) > 0 and 1120 end },
 		{ key = "crestTorments", seat = "rim", build = Spires, place = PlaceSpires, spires = {
-			{ angle = 126, glyph = "glyphSwirl", color = "totemEarth", spells = { 172, 6222, 6223, 7648, 11671, 11672, 25311 } },
-			{ angle = 102, glyph = "glyphEye", color = "jewelShard", spells = { 980, 1014, 6217, 11711, 11712, 11713, 603, 1225228 } },
-			{ angle = 78, glyph = "glyphFireTongue", color = "schoolFire", spells = { 348, 707, 1094, 2941, 11665, 11667, 11668, 25309 } },
-			{ angle = 54, glyph = "glyphSiphon", color = "healthHostile", spells = { 18265, 18879, 18880, 18881 } },
+			{ angle = 126, glyph = "glyphSwirl", color = "totemEarth", aura = "Earth", spells = { 172, 6222, 6223, 7648, 11671, 11672, 25311 } },
+			{ angle = 102, glyph = "glyphEye", color = "jewelShard", aura = "Shard", spells = { 980, 1014, 6217, 11711, 11712, 11713, 603, 1225228 } },
+			{ angle = 78, glyph = "glyphFireTongue", color = "schoolFire", aura = "Fire", spells = { 348, 707, 1094, 2941, 11665, 11667, 11668, 25309 } },
+			{ angle = 54, glyph = "glyphSiphon", color = "healthHostile", aura = "Blood", spells = { 18265, 18879, 18880, 18881 } },
 		}, known = function(row)
 			for _, s in ipairs(row.spires) do
 				local id = Medals.Known(s.spells)
