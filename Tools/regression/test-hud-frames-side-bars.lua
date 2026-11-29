@@ -1,4 +1,4 @@
--- test-hud-frames-side-bars.lua: under Frames with bars 1 and 2 at Button size 64 on 1920x1080, turning Use the tray or Tray on the centre column off, or Split in two on for bar 1 or bar 2, moves both the pet and stance bars at once to the places a reload gives them, clear of bars 1 and 2, and a bar 2 and pet bar placed by hand in Layout Mode stay where they were put when the Button size rises, and at Button size 60 on 2560x1600 the HUD keeps its setup size, since the fit keeps no Medallions plate room around the Frames side bars.
+-- test-hud-frames-side-bars.lua: under Frames with bars 1 and 2 at Button size 64 on 1920x1080, turning Use the tray or Tray on the centre column off, or Split in two on for bar 1 or bar 2, moves both the pet and stance bars at once to the places a reload gives them, clear of bars 1 and 2, and a bar 2 and pet bar placed by hand in Layout Mode stay where they were put when the Button size rises, at Button size 60 on 2560x1600 the HUD keeps its setup size, since the fit keeps no Medallions plate room around the Frames side bars, and at Button size 60 on 1280x1024 and 55.6 on 1024x768 every drawn pet button stands clear of the chat window.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
@@ -26,10 +26,13 @@ local function Fresh()
 	return env, K
 end
 
+local function Apart(ax, ay, aw, ah, bx, by, bw, bh)
+	return ax + aw <= bx + 0.5 or bx + bw <= ax + 0.5 or ay + ah <= by + 0.5 or by + bh <= ay + 0.5
+end
+
 local function Clear(K, a, b)
 	local ax, ay, aw, ah = K.Layout.Rect(a)
-	local bx, by, bw, bh = K.Layout.Rect(b)
-	return ax + aw <= bx + 0.5 or bx + bw <= ax + 0.5 or ay + ah <= by + 0.5 or by + bh <= ay + 0.5
+	return Apart(ax, ay, aw, ah, K.Layout.Rect(b))
 end
 
 local function Size(env, K, size)
@@ -115,6 +118,32 @@ do
 	local label = "Frames, bars 1 and 2 at Button size 60 at 2560x1600"
 	assert(Clear(K, "actionbars.pet", "chat.main"), label .. ": the pet bar stands clear of the chat window")
 	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	checked = checked + 1
+end
+
+-- The pet bar snaps each button and gap to whole pixels, so it can draw a pixel wider than its size rounded as a whole. At these two
+-- sizes the fit once kept a HUD size where the bar's outer button stood one pixel over the chat window.
+for _, case in ipairs({ { 1280, 1024, 60 }, { 1024, 768, 55.6 } }) do
+	local env, K = Suite.New(nil, case[1], case[2], Warlock, function(_, K)
+		local choice = K.Setup.NewChoice()
+		choice.hudStyle, choice.layout = "frames", "DPS"
+		assert(K.Setup.Apply(choice), "the first-run setup must apply")
+	end)
+	env.RunTimers()
+	Size(env, K, case[3])
+	local label = "Frames, bars 1 and 2 at Button size " .. case[3] .. " at " .. case[1] .. "x" .. case[2]
+	local cx, cy, cw, ch = K.Layout.Rect("chat.main")
+	local shown = 0
+	for i, button in ipairs(env._addons.KstyleUI_ActionBars.bars.pet.buttons) do
+		if button:IsVisible() then
+			shown = shown + 1
+			local left, bottom = button:GetLeft(), button:GetBottom()
+			assert(Apart(left, bottom, button:GetRight() - left, button:GetTop() - bottom, cx, cy, cw, ch),
+				label .. ": pet button " .. i .. " must stand clear of the chat window, its left edge is at " .. left .. " and the chat window's right edge at " .. (cx + cw))
+		end
+	end
+	assert(shown > 0, label .. ": the pet bar must draw buttons")
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end

@@ -1724,17 +1724,23 @@ end
 local EXACT_SLACK = 1e-6
 
 local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale)
-	local key, width, height, position, offsetX, offsetY, point
+	local key, width, height, position, offsetX, offsetY, point, cells
 	if i <= #ELEMENTS then
 		local size = state.sizes[i]
-		width, height, offsetX, offsetY, point, key = size[1], size[2], size[3], size[4], size[5], size[6]
+		width, height, offsetX, offsetY, point, key, cells = size[1], size[2], size[3], size[4], size[5], size[6], size[7]
 		position = state.positions[key]
 	else
 		position = i == #ELEMENTS + 1 and story.guide or story.quests
 		key, width, height = position.key, position.width, position.height
 		point = OFFSETS[position.anchor] or OFFSETS.CENTER
 	end
-	local w, h = snap(width * pixelScale), snap(height * pixelScale)
+	local w, h
+	if cells then
+		local cell, gap = snap(cells[3] * pixelScale), snap(cells[4] * pixelScale)
+		w, h = cells[1] * cell + (cells[1] - 1) * gap, cells[2] * cell + (cells[2] - 1) * gap
+	else
+		w, h = snap(width * pixelScale), snap(height * pixelScale)
+	end
 	if w < 1 then w = 1 end
 	if h < 1 then h = 1 end
 	local left = snap(physicalWidth * point[1] + position.x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
@@ -1825,7 +1831,15 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 			width, offsetX = width + 2 * Layouts.MEDALLIONS_SIDE.pad, (2 * OFFSETS[layout[key].anchor][1] - 1) * Layouts.MEDALLIONS_SIDE.pad
 		end
 		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, DAMAGE_H end
-		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key }
+		local cells
+		if style == "frames" and (key == "actionbars.pet" or key == "actionbars.stance") then
+			local count, rows, size, gap, _, cfg, _, _, perRow = Layouts.ActionBarGrid(class, key, nil, style)
+			if count then
+				local columns, lines = Layouts.BarShape(count, perRow, rows, cfg.orientation)
+				cells = { columns, lines, size, gap }
+			end
+		end
+		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells }
 	end
 	local rectCount = #ELEMENTS + 2
 	for _ in pairs(Layouts.MEDALLIONS_MEDALS) do
