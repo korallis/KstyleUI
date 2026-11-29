@@ -1146,7 +1146,7 @@ function Layouts.ActionBarPlace(class, name, key, style)
 		if left <= usual then return end
 		return { anchor = place.anchor, x = place.x - (left - usual), y = place.y }
 	end
-	if not joined and (class == ASPECTS[1] or (key == "actionbars.bar1" and left or right) <= usual) then return end
+	if not joined and (key == "actionbars.bar1" and left or right) <= usual then return end
 	local hub = Layouts.MEDALLIONS_HUB_GAP
 	local x = key == "actionbars.bar1" and -(hub + left) / 2 or (hub + right) / 2
 	if key == "databars.xp" then return { anchor = place.anchor, x = (right - left) / 2, y = place.y, width = left + right + hub, height = place.height } end
