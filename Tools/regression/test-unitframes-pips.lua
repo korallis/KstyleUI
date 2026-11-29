@@ -311,9 +311,9 @@ for _, class in ipairs({ "ROGUE", "DRUID" }) do
 		local lit = {}
 		for i, p in ipairs(AP.pips) do
 			local a = p.aura
-			local bar, shown, playing = a.bars[1]:IsShown(), a.lit:IsShown(), a.loop:IsPlaying()
-			assert(not (bar and shown) and (shown or not playing), art .. " " .. i .. " shows one aura copy at most and loops only the one shown")
-			lit[i] = playing and "1" or shown and "s" or bar and "b" or "0"
+			local bar, seen, moving = a.bars[1]:IsShown(), a.lit:IsShown(), a.loop:IsPlaying()
+			assert(not (bar and seen) and (seen or not moving), art .. " " .. i .. " shows one aura copy at most and loops only the one shown")
+			lit[i] = moving and "1" or seen and "s" or bar and "b" or "0"
 		end
 		return table.concat(lit)
 	end

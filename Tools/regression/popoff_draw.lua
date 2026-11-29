@@ -149,7 +149,7 @@ local function Run(class, group)
 		local points, held, playing = 5, limit, {}
 		limit = Draw.COMBO[class]
 		for _, f in ipairs(env._frames) do
-			for _, group in ipairs(f._groups or {}) do playing[group] = group._playedAt end
+			for _, g in ipairs(f._groups or {}) do playing[g] = g._playedAt end
 		end
 		env.GetComboPoints = function() return points end
 		env.FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
@@ -161,7 +161,7 @@ local function Run(class, group)
 		env.FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
 		Sample("as the points are spent", 2)
 		-- The pop-offs' rings keep running; only what the points started settles.
-		W.FinishGroups(env, function(group) return playing[group] ~= group._playedAt end)
+		W.FinishGroups(env, function(g) return playing[g] ~= g._playedAt end)
 		limit = held
 	end
 	local function Phase(what, amber, red)
