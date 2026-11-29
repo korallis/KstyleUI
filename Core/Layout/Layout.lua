@@ -510,10 +510,10 @@ function Layout.CanAttach(key, target)
 	return true
 end
 
-local function LinkTarget(el, seated)
+local function LinkTarget(el)
 	local key = el.settings.attachTo
 	local target = key ~= "" and elements[key]
-	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) and (seated or not ns.Setup.Layouts.SlabSeated(el.key)) then
+	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) then
 		return target
 	end
 end
@@ -531,8 +531,8 @@ function Layout.SideOptions()
 	return sideOptions
 end
 
-local function LinkedRect(el, w, h, offset, seated)
-	local target = LinkTarget(el, seated)
+local function LinkedRect(el, w, h, offset)
+	local target = LinkTarget(el)
 	if not target then return end
 	local l, b, tw, th = Layout.Rect(target.key)
 	local link = el.settings.link
@@ -691,7 +691,8 @@ local function Resolve(el)
 	end
 	links[el.key] = (s.attachTo ~= "" or s.link and (s.link.width or s.link.height)) and el or nil
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
-	if el.style and ns.Setup.Layouts.SlabSeated(el.key) then
+	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
+	if el.seated then
 		s.anchor, s.x, s.y = d.anchor, d.x, d.y
 	end
 	if el.key == "databars.strip" and ns.Setup.Layouts.DataBarDock() then
@@ -730,6 +731,7 @@ local function Place(el, anchor, x, y, w, h, f, pixel)
 	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
 	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
+	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
 	left, bottom = Layout.Clamp(el.key, left, bottom, w, h)
 	left, bottom = G.Align(left, pixel), G.Align(bottom, pixel)
@@ -1677,6 +1679,7 @@ function Layout.Rect(key)
 	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
 	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
+	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
 	left, bottom = Layout.Clamp(key, left, bottom, w, h)
 	return G.Align(left, pixel), G.Align(bottom, pixel), w, h
@@ -1684,7 +1687,7 @@ end
 
 function Layout.Movement(key, left, bottom, w, h)
 	local el = elements[key]
-	local l, b, side = LinkedRect(el, w, h, 0, true)
+	local l, b, side = LinkedRect(el, w, h, 0)
 	if el.presetLink and not (Entry(el.key) or {}).attachTo then l, side = nil, nil end
 	if side == "point" then
 		local link = Copy(el.settings.link)
@@ -1715,7 +1718,7 @@ function Layout.Preview(key, left, bottom, w, h, scale)
 	end
 	local rw, rh = Layout.RootSize()
 	local move = Layout.Movement(key, left, bottom, w, h)
-	if move.offset then left, bottom = LinkedRect(el, w, h, move.offset, true) end
+	if move.offset then left, bottom = LinkedRect(el, w, h, move.offset) end
 	left, bottom = Layout.Clamp(key, left, bottom, w, h)
 	local anchor, x, y = G.Position(left, bottom, w, h, rw, rh, el.settings.anchor)
 	frame:ClearAllPoints()
