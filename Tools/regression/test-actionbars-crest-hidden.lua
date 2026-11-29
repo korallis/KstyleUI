@@ -235,14 +235,15 @@ local function Element(env, K, ns, heard, class, effects)
 	env.RunTimers()
 end
 
+-- Each class, the events its shown crest must handle, and whether its Frames row has a ring on the target.
 local CASES = {
 	{ "WARRIOR", WARRIOR, { "ActionBars.Slab PLAYER_TARGET_CHANGED", "ActionBars.SlabTarget PLAYER_TARGET_CHANGED", "ActionBars.SlabTarget UNIT_HEALTH",
-		"ActionBars.SlabRings UNIT_AURA", "ActionBars.SlabRings PLAYER_TARGET_CHANGED", "ActionBars.SlabMedals PLAYER_TARGET_CHANGED" } },
-	{ "PRIEST", PRIEST, { "ActionBars.SlabPopoffs PLAYER_TARGET_CHANGED", "ActionBars.SlabTarget PLAYER_TARGET_CHANGED", "ActionBars.SlabRings UNIT_AURA" } },
+		"ActionBars.SlabRings UNIT_AURA", "ActionBars.SlabRings PLAYER_TARGET_CHANGED", "ActionBars.SlabMedals PLAYER_TARGET_CHANGED" }, true },
+	{ "PRIEST", PRIEST, { "ActionBars.SlabPopoffs PLAYER_TARGET_CHANGED", "ActionBars.SlabTarget PLAYER_TARGET_CHANGED", "ActionBars.SlabRings UNIT_AURA" }, false },
 }
 
 for _, case in ipairs(CASES) do
-	local class, known, crest = case[1], case[2], case[3]
+	local class, known, crest, rowTarget = case[1], case[2], case[3], case[4]
 	local env, K, ns, heard = Start(class, known, {})
 	local Slab = ns.Slab
 	assert(Slab.HubShown(), class .. " shows its crest")
@@ -286,6 +287,8 @@ for _, case in ipairs(CASES) do
 	assert(PN.Slab.hub == nil, class .. ": Frames from login builds no crest")
 	local row = Heard(plain, plainHeard)
 	assert(table.concat(frames, ", ") == table.concat(row, ", "), class .. ": Frames over a built crest handles " .. table.concat(frames, ", ") .. "; the Frames row alone handles " .. table.concat(row, ", "))
+	assert(Has(row, "ActionBars.SlabRings UNIT_AURA") and Has(row, "ActionBars.SlabRings PLAYER_TARGET_CHANGED") == rowTarget,
+		class .. (rowTarget and ": the Frames row has a ring on the target, so its rings hear a new target" or ": the Frames row's rings watch only the player, so they ignore a new target"))
 	Clean(plain, PK, class .. " Frames without a crest")
 end
 

@@ -560,7 +560,9 @@ local function Listen()
 			state.pairs = state.pairs + 1
 			Events.RegisterUnit(OWNER .. ".Group" .. state.pairs, "UNIT_AURA", Readable, members[i], members[i + 1])
 		end
-		Events.Register(OWNER, "PLAYER_TARGET_CHANGED", Readable)
+		if picked.target then
+			Events.Register(OWNER, "PLAYER_TARGET_CHANGED", Readable)
+		end
 		Events.Register(OWNER, "PLAYER_REGEN_DISABLED", Readable)
 	end
 	if swing then
