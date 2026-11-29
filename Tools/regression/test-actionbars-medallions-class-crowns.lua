@@ -168,6 +168,20 @@ for _, class in ipairs(ORDER) do
 	-- No source, no crown: the spell unknown, or the game's aura slots missing.
 	local nenv, NK, nns = New(class, { known = false })
 	assert(not nns.SlabCrown.state.crown and #nenv._slotContainers == (class == "DRUID" and 1 + SPEC.DRUID.count or 0), class .. " without the spell has no crown (a druid builds its talons, one container and a gate per talon, for the first shift)")
+	if class == "DRUID" then
+		-- Review of the crown pip auras: a druid who has not learned Lacerate keeps the talons' shell built for the first shift, but
+		-- loads none of their aura pictures until it learns the spell.
+		local talons = nns.SlabCrown.state.crowns.BEAR
+		for i, p in ipairs(talons.pips) do
+			assert(Last(p.aura.still, "SetTexture") == nil and Last(p.aura.moving, "SetTexture") == nil, "an unlearned druid loads no aura picture for talon " .. i)
+		end
+		nenv.C_SpellBook.IsSpellKnown = function(id) return id == KNOWN.DRUID end
+		nenv.FireEvent("SPELLS_CHANGED")
+		for i, p in ipairs(talons.pips) do
+			local file = "Auras\\Pips\\Talon" .. SPEC.DRUID.angles[i] .. ".png"
+			assert(tostring((Last(p.aura.still, "SetTexture") or {})[1]):find(file, 1, true) and tostring((Last(p.aura.moving, "SetTexture") or {})[1]):find(file, 1, true), "learning Lacerate loads talon " .. i .. "'s aura")
+		end
+	end
 	Clean(nenv, NK, class .. " unknown")
 	local menv, MK, mns = New(class, { engine = false })
 	assert(not mns.SlabCrown.state.crown, class .. " without the aura engine draws nothing")

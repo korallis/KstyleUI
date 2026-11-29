@@ -42,13 +42,12 @@ local CLASSES = {
 local Pip = {}
 local crown, follower = nil, nil
 
-local function Copy(owner, fill, size, token, rows, columns)
+local function Copy(owner, fill, size, rows, columns)
 	local clip = CreateFrame("Frame", nil, owner)
 	clip:SetClipsChildren(true)
 	clip:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
 	clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
 	local t = clip:CreateTexture(nil, "ARTWORK")
-	t:SetTexture((Tokens.Texture(token)))
 	t:SetBlendMode("ADD")
 	t:SetAllPoints(size)
 	t:SetTexCoord(0, 1 / columns, 0, 1 / rows)
@@ -59,9 +58,9 @@ local function Burn(bar, token, over, gate)
 	local rows, columns, frames, seconds, span = Tokens.Flipbook(token)
 	local fill = bar:GetStatusBarTexture()
 	fill:SetAlpha(0)
-	local a = { span = span or 1, bars = { bar }, gate = gate }
-	a.still = Copy(bar, fill, bar, token, rows, columns)
-	a.moving, a.lit = Copy(over, fill, bar, token, rows, columns)
+	local a = { span = span or 1, bars = { bar }, gate = gate, token = token }
+	a.still = Copy(bar, fill, bar, rows, columns)
+	a.moving, a.lit = Copy(over, fill, bar, rows, columns)
 	a.lit:Hide()
 	a.loop = a.moving:CreateAnimationGroup()
 	a.loop:SetLooping("REPEAT")
@@ -71,6 +70,15 @@ local function Burn(bar, token, over, gate)
 	flip:SetFlipBookFrames(frames)
 	flip:SetDuration(seconds)
 	return a
+end
+
+local function Dress(a)
+	if not a.dressed then
+		local file = Tokens.Texture(a.token)
+		a.still:SetTexture(file)
+		a.moving:SetTexture(file)
+		a.dressed = true
+	end
 end
 
 local function Light(a, lit)
@@ -247,6 +255,7 @@ function Widgets.ClassPip(parent, set, i, count)
 		bar:SetMinMaxValues(i - 1, i)
 		bar:SetValue(0)
 		p.aura = Burn(bar, set.aura, p.blade, gate)
+		Dress(p.aura)
 		local function Relight() p:Light() end
 		frame:SetScript("OnShow", Relight)
 		frame:SetScript("OnHide", Relight)
@@ -486,6 +495,15 @@ function Crown:Layout(size)
 	end
 end
 
+function Crown:Dress()
+	if not self.dressed and Widgets.CrownOpen() then
+		self.dressed = pcall(function()
+			for _, a in ipairs(self.auras) do Dress(a) end
+		end)
+	end
+	return self.dressed == true
+end
+
 function Crown:SetShown(on)
 	self.holder:SetShown(on)
 	for _, container in ipairs(self.containers) do container:SetEnabled(on) end
@@ -536,6 +554,9 @@ function Widgets.FedCrown(parent, kind, angles, size, moving)
 		fed.pips[i] = p
 	end
 	fed.max = Slot(fed, "max", holder, level + 1, #angles)
+	if Known(c.known or c.spells) then
+		fed:Dress()
+	end
 	fed:Layout(size)
 	if not fed:SetMotion(moving) then
 		holder:Hide()

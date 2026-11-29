@@ -177,6 +177,9 @@ function Crown.Update(event)
 			local burning = Effects.Allows("ambient") and not ns.Slab.Resting()
 			c:SetBurning(burning)
 			pending = not (open and c:SetMotion(moving, burning)) or pending
+			if Widgets.CrownKind(name) then
+				pending = not c:Dress() or pending
+			end
 			if open then
 				local r, g, b = K.Theme.ClassColor(name == "BEAR" and "DRUID" or name)
 				for _, t in ipairs(c.ring) do
