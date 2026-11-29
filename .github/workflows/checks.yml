@@ -105,6 +105,15 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
         run: bash Tools/regression/run-all.sh --shard "$SHARD/$SHARD_TOTAL" --affected "$BASE"
+      - name: Mark a slice that could not say which tests it ran
+        if: github.event_name != 'pull_request'
+        # The upload replaces an earlier attempt's artifact of this name only when it finds a file, so this slice always
+        # has its second file: when run_all.py could not write it, a marker the lua-deps job rejects, saving nothing.
+        run: |
+          if [ ! -f "$KSTYLEUI_DEPS_TRACED" ]; then
+            echo "::warning::this slice could not save which tests it ran, so the lua-deps job saves no records"
+            echo '{"missing": "this slice could not save which tests it ran"}' > "$KSTYLEUI_DEPS_TRACED"
+          fi
       - name: Keep this slice's records for the lua-deps job
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,9 +124,8 @@ jobs:
           path: |
             /home/runner/lua-deps.json
             /home/runner/lua-deps-traced.json
-          # Every run writes the second file, even one that ran no test. A slice that could not write it still passes its
-          # tests; the lua-deps job then saves nothing.
-          if-no-files-found: warn
+          # The step before always leaves the second file; without it this upload would keep an earlier attempt's in place.
+          if-no-files-found: error
           # A rerun slice replaces its own upload from the earlier attempt, which would otherwise fail on the name; a slice
           # that is not rerun keeps its upload for the lua-deps job.
           overwrite: true
