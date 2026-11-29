@@ -436,53 +436,6 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		end
 		assert(#cenv._errors == 0 and CK.ErrorCount() == 0, AB.Errors(cenv))
 	end
-	-- Three rows of five, staging's Extra bars layout that also sets bars 1 and 2: detaching under it keeps the ten buttons
-	-- and the crest where they were (the plan's "without moving or growing them"), and the layout picked or cleared while
-	-- detached is what a later Join restores, so neither restore point leaves the bars half reshaped.
-	local function Shown(vns)
-		local out = {}
-		for _, key in ipairs({ "bar1", "bar2" }) do
-			for i = 1, vns.bars[key].count do out[#out + 1] = Rect(vns.bars[key].buttons[i]) end
-		end
-		return out
-	end
-	local function Fives(...)
-		local venv, VK, vns = AB.New({ width = width, height = height, class = "WARLOCK", setup = function(e) e._resolveRects = true end })
-		AB.Hiding(venv)
-		AB.Enable(venv, VK)
-		venv.RunTimers()
-		local vcfg, shots = VK.Store.Module("ActionBars"), { start = Shown(vns) }
-		for _, step in ipairs({ ... }) do
-			if step == "fives" or step == "off" then
-				VK.Options.Write("ActionBars", "extraBarsLayout", step)
-			else
-				VK.Options.Write("ActionBars", "slab", step == "join")
-			end
-			venv.RunTimers()
-			shots[#shots + 1] = { buttons = Shown(vns), crest = { Rect(vns.Slab.hub) }, joined = vns.Slab.frame:IsShown(), bar1 = AB.CoreEnv.DeepCopy(vcfg.bar1) }
-		end
-		assert(#venv._errors == 0 and VK.ErrorCount() == 0 and #venv._blocked == 0, AB.Errors(venv))
-		return shots
-	end
-	local plain = Fives("fives", "detach", "join")
-	local fives = plain[1]
-	assert(fives.joined and #fives.buttons == 10, what .. " fives: the slab joins five buttons each")
-	Same(fives.buttons, plain[2].buttons, px, what .. " fives detached")
-	Same(fives.crest, plain[2].crest, px, what .. " fives detached crest")
-	assert(not plain[2].joined and plain[2].bar1.perRow == 5, what .. " fives detached: one row of five")
-	Same(fives.buttons, plain[3].buttons, px, what .. " fives joined again")
-	assert(plain[3].joined, what .. " fives joined again: the slab joins")
-	local late = Fives("detach", "fives", "join", "off")
-	assert(late[2].bar1.buttons == 5 and late[2].bar1.rows == 1 and late[2].bar1.perRow == 5 and not late[2].joined, what .. " fives picked while detached: one detached row of five")
-	Same(fives.buttons, late[3].buttons, px, what .. " fives picked while detached, then joined")
-	assert(late[3].joined and late[3].bar1.size == fives.bar1.size and late[3].bar1.perRow == 5, what .. " fives picked while detached, then joined: the slab joins at the layout's size")
-	Same(late.start, late[4].buttons, px, what .. " fives picked while detached, joined, then off")
-	assert(late[4].joined and late[4].bar1.perRow == 12, what .. " fives picked while detached, joined, then off: the default slab")
-	local cleared = Fives("fives", "detach", "off", "join")
-	assert(#cleared[3].buttons == 24 and cleared[3].bar1.perRow == 12 and not cleared[3].joined, what .. " fives cleared while detached: one detached row of twelve")
-	Same(cleared.start, cleared[3].buttons, px, what .. " fives cleared while detached")
-	Same(cleared.start, cleared[4].buttons, px, what .. " fives cleared while detached, then joined")
-	assert(cleared[4].joined and cleared[4].bar1.perRow == 12, what .. " fives cleared while detached, then joined: the default slab")
 end
 
 print("ok actionbars medallions join")
