@@ -37,7 +37,10 @@ function Profiles.Backup(label, source)
 	local names, name, i = K.API:GetProfileKeys(), label, 1
 	while names[name] do i = i + 1; name = label .. " " .. i end
 	local ok, why = Store.CopyProfile(source or Store.ProfileName(), name)
-	if ok then Store.Account().restoreProfile = name end
+	if ok then
+		local account = Store.Account()
+		account.restoreProfile, account.editModeBackup, account.restoreCharacters = name, nil, nil
+	end
 	return ok, ok and name or why
 end
 
