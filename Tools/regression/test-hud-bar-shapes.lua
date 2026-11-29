@@ -69,8 +69,10 @@ for _, screen in ipairs({ { 3456, 2234, #TWO_ROWS, 1 }, { 1920, 1080, 1, 0 } }) 
 		checked = checked + 1
 	end
 end
--- KSTY-174: from Button size 55 the slab's crest ring sits on the resource bar at every size, and at 64 bar 1 also reaches the
--- player frame. v0.3.5.2 promised that a shape which fits at no size keeps the HUD its size.
+-- KSTY-174: with bars 1 and 2 joined in the Medallions slab, from Button size 55 the crest ring sits on the resource bar at every
+-- size, and at 64 bar 1 also meets the player frame at the smallest Interface size. v0.3.5.2 promised that such a size keeps the HUD
+-- at the largest size the rest of the layout allows: here the largest pixel step, 1080 / (16 * screen height), at which bar 1 clears
+-- the chat window.
 local function FitsAt(K, width, height, size)
 	local Layouts = K.Setup.Layouts
 	local preset = K.Store.Module("Layout").preset
@@ -78,21 +80,24 @@ local function FitsAt(K, width, height, size)
 	enabled["consumables.bar"] = false
 	return Layouts.Fits(preset, width, height, size, enabled, nil, nil, K.HudStyle.Current())
 end
-for _, screen in ipairs({ { 1920, 1080 }, { 3456, 2234 } }) do
+for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 } }, { 3456, 2234, { [55] = 25, [64] = 24 } } }) do
 	local env, K = Fresh(screen[1], screen[2], "medallions")
-	local floor, label = K.Scale.MIN_USER_SCALE
+	local floor, step, label = K.Scale.MIN_USER_SCALE, 1080 / (16 * screen[2])
 	for _, size in ipairs({ 55, 64 }) do
 		K.Options.Write("ActionBars", "bar1.size", size)
 		env.RunTimers()
 		label = "Medallions slab, Button size " .. size .. " at " .. screen[1] .. "x" .. screen[2]
 		assert(not FitsAt(K, screen[1], screen[2], floor) and not FitsAt(K, screen[1], screen[2], floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
-		assert(K.Scale.AppliedUserScale() >= floor, label .. ": a size that fits at no size must keep the HUD at or above the smallest Interface size, got " .. K.Scale.AppliedUserScale())
+		local want = screen[3][size] * step
+		assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ": the HUD must take the largest step at which bar 1 clears the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 		checked = checked + 1
 	end
 	K.Options.Write("Appearance", "uiScaleAuto", false)
 	K.Options.Write("Appearance", "uiScale", 1)
 	env.RunTimers()
-	assert(K.Scale.AppliedUserScale() >= floor, label .. ", Interface size 1: the HUD must stay at or above the smallest Interface size, got " .. K.Scale.AppliedUserScale())
+	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
+	local want = screen[3][64] * step
+	assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ", Interface size 1: the HUD must take the largest step at which bar 1 clears the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
