@@ -1821,7 +1821,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		if style == "medallions" and bars.extraBarsApplied == "beside" and (key == "actionbars.bar4" or key == "actionbars.bar5") then
 			local pad, point = Layouts.MEDALLIONS_SLAB.pad, OFFSETS[layout[key].anchor]
 			width, height, offsetX, offsetY = width + 2 * pad, height + 2 * pad, (2 * point[1] - 1) * pad, (2 * point[2] - 1) * pad
-		elseif (key == "actionbars.pet" or key == "actionbars.stance") and (Layouts.SlabJoined(bars) or Layouts.ActionBarPlace(class, name, key, style)) then
+		elseif style == "medallions" and (key == "actionbars.pet" or key == "actionbars.stance") and (Layouts.SlabJoined(bars) or Layouts.ActionBarPlace(class, name, key, style)) then
 			width, offsetX = width + 2 * Layouts.MEDALLIONS_SIDE.pad, (2 * OFFSETS[layout[key].anchor][1] - 1) * Layouts.MEDALLIONS_SIDE.pad
 		end
 		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, DAMAGE_H end
