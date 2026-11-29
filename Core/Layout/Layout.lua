@@ -533,7 +533,7 @@ end
 
 local function Cleared(el, left, bottom, w, h)
 	local key = el.clear
-	if not key or (Entry(el.key) or {}).attachTo or not elements[key] then return bottom end
+	if (Entry(el.key) or {}).attachTo or not elements[key] then return bottom end
 	local saved = Entry(key)
 	if not (saved and (saved.anchor or saved.x or saved.y)) or saved.attachTo and saved.attachTo ~= "" then return bottom end
 	local cl, cb, cw, ch = Layout.Rect(key)
@@ -564,7 +564,8 @@ local function LinkedRect(el, w, h, offset)
 	elseif side == "below" then l, b = l + (tw - w) * along, b - h - offset
 	elseif side == "left" then l, b = l - w - offset, b + (th - h) * along
 	else l, b = l + tw + offset, b + (th - h) * along end
-	return l, Cleared(el, l, b, w, h), side
+	if el.clear then b = Cleared(el, l, b, w, h) end
+	return l, b, side
 end
 
 local MATCH = { width = "matchWidth", height = "matchHeight" }
