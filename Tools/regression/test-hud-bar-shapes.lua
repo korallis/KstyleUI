@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Button size whose bars overlap by about a pixel at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Interface size 1.5 applies whole when such a pair alone blocks it, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style, layout)
@@ -101,56 +101,69 @@ for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 } }, { 3456, 2234
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
--- KSTY-284: at Button size 50 a Frames bar 2, placed for the default buttons, overlaps bar 1 by about a pixel at every size,
--- and pixel rounding parts the two only at some small sizes; the HUD must keep the setup's size instead of dropping there.
-for _, screen in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 3840, 2160 } }) do
-	local width, height = screen[1], screen[2]
-	local env, K = Fresh(width, height, "frames")
-	local floor, setup = K.Scale.MIN_USER_SCALE, K.Scale.AppliedUserScale()
-	K.Options.Write("ActionBars", "bar1.size", 50)
-	K.Options.Write("ActionBars", "bar2.size", 50)
-	env.RunTimers()
-	local label = "Frames, bars 1 and 2 at Button size 50 at " .. width .. "x" .. height
-	local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
-	local alone = Layouts.Enabled(preset, K.Store.Profile())
-	alone["consumables.bar"], alone["actionbars.bar2"] = false, false
-	assert(not FitsAt(K, width, height, setup) and (FitsAt(K, width, height, floor) or FitsAt(K, width, height, floor / 2))
-		and Layouts.Fits(preset, width, height, setup, alone, nil, nil, "frames"),
-		label .. ": bar 2 overlaps bar 1 at the setup's size and rounding parts them at the smallest Interface size or half of it, which is the case this guards")
-	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
-	if width == 1920 then
-		-- With only bars 1 and 2 and no story cards, the pair alone blocks the largest Interface size. Once the limit exempts
-		-- the pair it must try that size again: a limit a hair under 1.5 made Interface size 1.5 fall a whole step to 1.4375.
-		local bars = {}
-		for _, element in ipairs(Layouts.ELEMENTS) do bars[element.key] = false end
-		bars["actionbars.bar1"], bars[Layouts.STORY_KEYS.guide], bars[Layouts.STORY_KEYS.quests] = true, false, false
-		local single = Layouts.Fits(preset, width, height, 1.5, bars, nil, nil, "frames")
-		bars["actionbars.bar2"] = true
-		assert(single and not Layouts.Fits(preset, width, height, 1.5, bars, nil, nil, "frames"),
-			label .. ", bars 1 and 2 alone: only the pair blocks Interface size 1.5, which is the case this guards")
-		local limit, fits = Layouts.ScaleLimit(width, height, preset, bars, "frames")
-		assert(K.Scale.Nearest(1.5, height, limit, fits) == 1.5, label .. ", bars 1 and 2 alone: Interface size 1.5 must apply whole, got "
-			.. K.Scale.Nearest(1.5, height, limit, fits))
-		checked = checked + 1
+-- Frames, bars 1 and 2 at a raised Button size: bar 2 and the frames above them rise by the added button height and the pet and
+-- stance bars move out past the wider tray, so no bar covers another and the HUD keeps the setup's size. KSTY-284: at 50 bar 2,
+-- placed for the default buttons, sat about a pixel into bar 1. KSTY-291: at 58 and 58.5 on 1280x720 bar 1 met bar 2, the pet bar
+-- and the stance bar at every size, and the HUD dropped to 0.47 and 0.375. At 64 on 1920x1080 (found while fixing the split
+-- Medallions bars) bar 2's buttons sat over bar 1's, the pet and stance bars over bar 1's ends, and bar 2 under the player frame.
+local function Drawn(bar)
+	local left, right, bottom, top = math.huge, -math.huge, math.huge, -math.huge
+	for _, button in ipairs(bar.buttons) do
+		if button:IsShown() then
+			left, right = math.min(left, button:GetLeft()), math.max(right, button:GetRight())
+			bottom, top = math.min(bottom, button:GetBottom()), math.max(top, button:GetTop())
+		end
 	end
-	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
-	checked = checked + 1
+	return left, bottom, right - left, top - bottom
 end
--- KSTY-291: at 1280x720 a Frames Button size of 58 or 58.5 fits at neither the smallest Interface size nor half of it with
--- rounding, and bar 1 meets bar 2, the pet bar and the stance bar at every size; the HUD dropped to 0.47 and 0.375.
-do
-	local env, K = Fresh(1280, 720, "frames")
-	local floor, setup = K.Scale.MIN_USER_SCALE, K.Scale.AppliedUserScale()
-	for _, size in ipairs({ 58, 58.5 }) do
-		K.Options.Write("ActionBars", "bar1.size", size)
-		K.Options.Write("ActionBars", "bar2.size", size)
-		env.RunTimers()
-		local label = "Frames, bars 1 and 2 at Button size " .. size .. " at 1280x720"
-		assert(not FitsAt(K, 1280, 720, floor) and not FitsAt(K, 1280, 720, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
-		assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
-		checked = checked + 1
+local function Apart(ax, ay, aw, ah, bx, by, bw, bh)
+	return ax + aw <= bx + 0.5 or bx + bw <= ax + 0.5 or ay + ah <= by + 0.5 or by + bh <= ay + 0.5
+end
+local SIDES = { "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
+for _, screen in ipairs({ { 1920, 1080, { 50, 64 }, { "DPS", "Tank", "Healer" } }, { 1280, 720, { 50, 58, 58.5 } }, { 3840, 2160, { 50 } } }) do
+	local width, height = screen[1], screen[2]
+	for _, layout in ipairs(screen[4] or { "DPS" }) do
+		local env, K = Fresh(width, height, "frames", layout)
+		local setup, bars = K.Scale.AppliedUserScale(), env._addons.KstyleUI_ActionBars
+		for _, size in ipairs(screen[3]) do
+			K.Options.Write("ActionBars", "bar1.size", size)
+			K.Options.Write("ActionBars", "bar2.size", size)
+			env.RunTimers()
+			local label = "Frames, " .. layout .. ", bars 1 and 2 at Button size " .. size .. " at " .. width .. "x" .. height
+			for i = 1, #SIDES do
+				for j = i + 1, #SIDES do
+					assert(Clear(K, SIDES[i], SIDES[j]), label .. ": " .. SIDES[i] .. " must not overlap " .. SIDES[j])
+				end
+			end
+			local x1, y1, w1, h1 = Drawn(bars.bars.bar1)
+			local x2, y2, w2, h2 = Drawn(bars.bars.bar2)
+			assert(Apart(x1, y1, w1, h1, x2, y2, w2, h2), label .. ": bar 2's buttons must not cover bar 1's")
+			local card = bars.Tray.card
+			assert(card and card:IsShown(), label .. ": the tray card stays behind the stacked bars")
+			for _, side in ipairs({ "actionbars.pet", "actionbars.stance" }) do
+				local sx, sy, sw, sh = K.Layout.Rect(side)
+				assert(Apart(sx, sy, sw, sh, card:GetLeft(), card:GetBottom(), card:GetRight() - card:GetLeft(), card:GetTop() - card:GetBottom()), label .. ": " .. side .. " must stand clear of the tray card")
+			end
+			for _, frame in ipairs({ "unitframes.player", "unitframes.target" }) do
+				assert(Clear(K, "actionbars.bar2", frame), label .. ": bar 2 must stand clear of " .. frame)
+			end
+			assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+			checked = checked + 1
+			if width == 1920 and size == 50 and layout == "DPS" then
+				-- KSTY-284: with only bars 1 and 2 and no story cards, Interface size 1.5 must apply whole; a limit a hair under
+				-- 1.5 made it fall a whole step to 1.4375 while bar 2 sat on bar 1.
+				local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
+				local alone = {}
+				for _, element in ipairs(Layouts.ELEMENTS) do alone[element.key] = false end
+				alone["actionbars.bar1"], alone["actionbars.bar2"], alone[Layouts.STORY_KEYS.guide], alone[Layouts.STORY_KEYS.quests] = true, true, false, false
+				local limit, fits = Layouts.ScaleLimit(width, height, preset, alone, "frames")
+				assert(K.Scale.Nearest(1.5, height, limit, fits) == 1.5, label .. ", bars 1 and 2 alone: Interface size 1.5 must apply whole, got "
+					.. K.Scale.Nearest(1.5, height, limit, fits))
+				checked = checked + 1
+			end
+		end
+		assert(#env._errors + K.ErrorCount() == 0, "Frames, " .. layout .. " at " .. width .. "x" .. height .. ": no Lua error")
 	end
-	assert(#env._errors + K.ErrorCount() == 0, "Frames at 1280x720: no Lua error")
 end
 -- KSTY-284: from Button size 55 the crest ring overlaps the resource bar at every size; at 1280x720 rounding parted the two at
 -- 0.5625, so Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave the HUD larger.

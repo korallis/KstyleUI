@@ -1243,6 +1243,19 @@ function Layouts.RailStack(class, name, key)
 	return { anchor = base.anchor, x = base.x, y = y }
 end
 
+function Layouts.TraySides(class, name, key)
+	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+	local base = layouts[name] and layouts[name][key]
+	if not base then return end
+	local width = 0
+	for _, bar in ipairs({ "bar1", "bar2" }) do
+		if (bars[bar] or {}).enabled ~= false then width = math.max(width, (Layouts.ActionBarFootprint(class, "actionbars." .. bar, "frames"))) end
+	end
+	local push = width / 2 + (bars.useTray ~= false and TRAY_PAD or 0) - TRAY_WIDTH / 2
+	if push <= 0 then return end
+	return { anchor = base.anchor, x = base.x + (base.x < 0 and -push or push), y = base.y }
+end
+
 function Layouts.Aspect(class, style, name, key)
 	if key == "unitframes.resource" and (style == "medallions" or style == "frames" and ns.HudStyle.Current() == "medallions") then
 		return Layouts.ExtraBarsPlace(class, name, key) or PLACES[class].medallions[key] or STYLES.medallions[name][key]
@@ -1265,6 +1278,8 @@ function Layouts.Aspect(class, style, name, key)
 		local stacked = Layouts.RailStack(class, name, key)
 		if stacked then return stacked end
 	end
+	local sides = style == "frames" and (key == "actionbars.pet" or key == "actionbars.stance") and Layouts.TraySides(class, name, key)
+	if sides then return sides end
 	local bar = SLAB_PLACED[key] and Layouts.ActionBarPlace(class, name, key, style)
 	if bar then return bar end
 	if key == "actionbars.bar3" and not Layouts.ThirdBarFinished() then return Layouts.LegacyThirdBar() end
@@ -1390,12 +1405,13 @@ function Layouts.BarLift(class, key, style)
 	style = style or ns.HudStyle.Current()
 	local above = key ~= "unitframes.boss" and (key:match("^unitframes%.") or key:match("^cooldowns%.") or key == "meters.swing" or key == "combattext.player")
 	if not (above or key == "actionbars.bar2" and style ~= "medallions") then return 0 end
+	local grow = style ~= "medallions" and ns.HudStyle.Current() ~= "medallions"
 	local function Extra(bar)
-		local count, rows, size, gap, saved, cfg, _, _, perRow = Layouts.ActionBarGrid(class, bar, nil, style)
+		local count, rows, size, gap, saved, cfg, grid, _, perRow = Layouts.ActionBarGrid(class, bar, nil, style)
 		if cfg.enabled == false then return 0 end
 		local grouped = style == "medallions" and Layouts.SlabJoined(saved)
 		rows = select(2, Layouts.BarShape(count, perRow, rows, not grouped and cfg.orientation or nil))
-		return (rows - 1) * (size + gap)
+		return (rows - 1) * (size + gap) + (grow and math.max(0, size - grid.size) or 0)
 	end
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
 	if style == "medallions" then return math.max(first, second) end
