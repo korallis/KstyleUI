@@ -374,16 +374,20 @@ class WorkflowsTest(unittest.TestCase):
                                      "a test a slice ran keeps the record it traced over a restored copy that also holds, "
                                      "and a test no slice ran keeps its restored copy that holds")
             # Review finding: a rerun slice whose upload finds no file leaves the earlier attempt's artifact, which still
-            # says which tests that attempt ran. Slice 1 is rerun over shards' artifacts; slice 2 is not and keeps its own.
-            for left, saves in (("lua-deps.json lua-deps-traced.json", True), ("lua-deps.json", False), ("", False)):
-                with self.subTest(rerun=left or "neither file"):
+            # says which tests that attempt ran. Slice 1 is rerun over shards' artifacts and this time ran and traced
+            # test-4; slice 2 is not rerun, and only its artifact carries test-3's trace.
+            rerun = {test(4): record(holds, sha4, "traced in the rerun")}
+            rerun_files = {"lua-deps.json": {"version": 4, "tests": dict(restored, **rerun)},
+                           "lua-deps-traced.json": {"version": 4, "shard": [1, 2], "ran": [test(4)], "tests": rerun}}
+            for left, saves in ((("lua-deps.json", "lua-deps-traced.json"), True), (("lua-deps.json",), False), ((), False)):
+                with self.subTest(rerun=" ".join(left) or "neither file"):
                     home, folder = Path(tempfile.mkdtemp(dir=root)), Path(tempfile.mkdtemp(dir=root))
                     for name in slices:
                         (folder / name).mkdir()
                         for file in slices[name]:
                             (folder / name / file).write_bytes((shards / name / file).read_bytes())
-                    for file in left.split():
-                        (home / file).write_bytes((shards / "lua-deps-1" / file).read_bytes())
+                    for file in left:
+                        (home / file).write_text(json.dumps(rerun_files[file]), encoding="utf-8")
                     done = subprocess.run(["bash", "-e", "-c", mark_script], cwd=root, capture_output=True, text=True,
                                           env=dict(env, KSTYLEUI_DEPS_TRACED=str(home / "lua-deps-traced.json")))
                     self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -398,9 +402,14 @@ class WorkflowsTest(unittest.TestCase):
                     done = subprocess.run(["bash", "-e", "-c", script], cwd=root, capture_output=True, text=True,
                                           env=dict(env, SHARDS=str(folder), RECORDS=str(records), GITHUB_OUTPUT=str(out)))
                     self.assertEqual(done.returncode == 0, saves, done.stdout + done.stderr)
-                    self.assertEqual(out.exists() and records.exists(), saves, "a rerun slice with no traced file saves nothing")
-                    for file in slices["lua-deps-2"]:
-                        self.assertEqual((folder / "lua-deps-2" / file).read_bytes(), (shards / "lua-deps-2" / file).read_bytes())
+                    self.assertEqual(out.exists(), saves, "a rerun slice with no traced file marks nothing saved")
+                    self.assertEqual(records.exists(), saves, "and writes no records")
+                    if saves:
+                        self.assertEqual(out.read_text(encoding="utf-8"), "saved=true\n")
+                        tests = json.loads(records.read_text(encoding="utf-8"))["tests"]
+                        self.assertEqual({Path(test).name: record["note"] for test, record in tests.items()},
+                                         {"test-3.lua": "traced", "test-4.lua": "traced in the rerun"},
+                                         "the save reads the rerun slice's new upload and the slice that was not rerun")
 
     def test_a_pull_request_restores_the_records_saved_for_its_merge_base_first(self):
         # Review finding: the newest records may belong to a commit after the base, which leaves out every test it reaches.
