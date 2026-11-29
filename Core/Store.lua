@@ -1704,8 +1704,7 @@ function Store.CopyProfile(source, target)
 	return true
 end
 
-local function reassignSpecializations(from, to, hotkey)
-	local assignments = account.specializationProfiles
+local function reassignChoices(assignments, keys, from, to, hotkey)
 	for _, config in pairs(type(assignments) == "table" and assignments or {}) do
 		local profiles = type(config) == "table" and config.profiles
 		for key, name in pairs(type(profiles) == "table" and profiles or {}) do
@@ -1714,10 +1713,31 @@ local function reassignSpecializations(from, to, hotkey)
 			end
 		end
 	end
-	local keys = type(account.profileKeys) == "table" and account.profileKeys or {}
-	for i, name in pairs(keys) do
+	for i, name in pairs(type(keys) == "table" and keys or {}) do
 		if name == from then keys[i] = hotkey end
 	end
+end
+
+local function reassignSpecializations(from, to, hotkey)
+	reassignChoices(account.specializationProfiles, account.profileKeys, from, to, hotkey)
+end
+
+local function renameRestoreChoices(from, to)
+	local saved = account.restoreCharacters
+	if type(saved) ~= "table" then
+		return
+	end
+	if saved.current == from then
+		saved.current = to
+	end
+	local characters = type(saved.characters) == "table" and saved.characters or {}
+	for key, name in pairs(characters) do
+		if name == from then
+			characters[key] = to
+		end
+	end
+	local choices = type(saved.account) == "table" and saved.account or {}
+	reassignChoices(choices.specs, choices.keys, from, to, to)
 end
 
 function Store.RenameProfile(old, new)
@@ -1742,6 +1762,7 @@ function Store.RenameProfile(old, new)
 	db.profiles[to], db.profiles[from] = db.profiles[from], nil
 	db.layouts[to], db.layouts[from] = db.layouts[from] or {}, nil
 	reassignSpecializations(from, to, to)
+	renameRestoreChoices(from, to)
 	retargetBackup(from, to)
 	for key, name in pairs(db.characters) do
 		if name == from then

@@ -1,4 +1,4 @@
--- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices, and saved data that names a backup that is gone loads with no restore point.
+-- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to; and saved data that names a backup that is gone loads with no restore point.
 local O = dofile("Tools/regression/options_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 local W = O.W
@@ -45,8 +45,8 @@ local function HandMade(K, name, outline)
 	assert(K.Store.SetProfile(back))
 end
 
--- Profiles > Rename works on the active profile, so the player switches to the backup first.
-local function RenameBackup(K, from, to)
+-- Profiles > Rename works on the active profile, so the player switches to the profile first.
+local function Rename(K, from, to)
 	local back = K.Store.ProfileName()
 	assert(K.Store.SetProfile(from) and K.Store.RenameProfile(from, to) and K.Store.SetProfile(back))
 end
@@ -93,7 +93,7 @@ do
 	W.Settle(env)
 	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI DPS (active)", "setup writes KstyleUI DPS: " .. Layouts(state))
 	K.Options.Write("Appearance", "outline", "THICKOUTLINE")
-	RenameBackup(K, "Before setup", "Old look")
+	Rename(K, "Before setup", "Old look")
 	local row = RestoreRow(ns)
 	assert(row.help == "Old look" and not row.disabled, "Restore backup names the renamed backup: " .. tostring(row.help))
 	HandMade(K, "Before setup", "SHADOW")
@@ -111,10 +111,58 @@ do
 	K.Profiles.SetHotkey(1, "Other")
 	assert(K.Profiles.ImportAccount(assert(K.Profiles.ExportAccount())))
 	assert(K.Store.ProfileName() ~= "Other" and K.Profiles.Hotkey(1) ~= "Other", "the account import moves this character and hotkey 1 to its copies")
-	RenameBackup(K, "Before import", "Before my import")
+	Rename(K, "Before import", "Before my import")
 	assert(K.Profiles.Restore(), "Restore uses the renamed Before import")
 	assert(K.Store.ProfileName() == "Other" and K.Profiles.Hotkey(1) == "Other", "Restore puts back the profile and hotkey the account import changed")
 	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Profiles renamed after an account import: Restore puts this character, the other characters, hotkey 1 and the
+-- specialization choice back on the profiles they used before under their new names, never on a profile made by hand
+-- under an old name. This character's Other is renamed twice, to Main; the alt's AltLook becomes AltMine; Tanking,
+-- which the specialization choice names, becomes Tank look.
+do
+	local saved = { version = 1, profiles = { Default = {}, AltLook = { Appearance = { outline = "SHADOW" } } }, characters = { ["Realm-Alt"] = "AltLook" } }
+	local env, K = Boot(saved)
+	assert(K.Store.CreateProfile("Tanking") and K.Store.CreateProfile("Other") and K.Store.SetProfile("Other"))
+	K.Options.Write("Appearance", "outline", "OUTLINE")
+	K.Profiles.SetHotkey(1, "Other")
+	assert(K.Specialization.Assign("role:TANK", "Tanking"))
+	assert(K.Profiles.ImportAccount(assert(K.Profiles.ExportAccount())))
+	local imported, alt = K.Store.ProfileName(), K.Store.Data().characters["Realm-Alt"]
+	assert(imported ~= "Other" and alt ~= "AltLook", "the account import moves this character and the alt to its copies: " .. imported .. ", " .. tostring(alt))
+	K.Options.Write("Appearance", "outline", "THICKOUTLINE")
+	Rename(K, "Other", "Mine")
+	Rename(K, "Mine", "Main")
+	Rename(K, "AltLook", "AltMine")
+	Rename(K, "Tanking", "Tank look")
+	HandMade(K, "Other", "SHADOW")
+	assert(K.Profiles.Restore(), "Restore after the renames")
+	env.RunTimers()
+	assert(K.Store.ProfileName() == "Main" and K.Options.Read("Appearance", "outline") == "OUTLINE", "Restore puts this character on Main with its outline from before the import: " .. K.Store.ProfileName())
+	assert(K.Store.Data().profiles[imported].Appearance.outline == "THICKOUTLINE", "the imported copy keeps the outline set on it after the import")
+	assert(K.Store.Data().profiles.Other.Appearance.outline == "SHADOW", "the hand-made Other keeps its own outline")
+	assert(K.Store.Data().characters["Realm-Alt"] == "AltMine", "Restore puts the alt back on AltMine: " .. tostring(K.Store.Data().characters["Realm-Alt"]))
+	assert(K.Profiles.Hotkey(1) == "Main", "Restore puts hotkey 1 back on Main: " .. K.Profiles.Hotkey(1))
+	assert(K.Specialization.Profile("role:TANK") == "Tank look", "Restore puts the specialization choice back on Tank look: " .. K.Specialization.Profile("role:TANK"))
+	assert(K.Store.SetProfile("Default"))
+	env.KstyleUI_Profile1:GetScript("OnClick")(env.KstyleUI_Profile1)
+	env.RunTimers()
+	assert(K.Store.ProfileName() == "Main", "hotkey 1 switches to Main: " .. K.Store.ProfileName())
+	assert(#env._errors == 0, tostring(env._errors[1]))
+
+	-- The alt's next login reads the saved settings Restore left.
+	local function Copy(value)
+		if type(value) ~= "table" then return value end
+		local out = {}
+		for key, field in pairs(value) do out[key] = Copy(field) end
+		return out
+	end
+	local altEnv, altK = O.New({ saved = Copy(env.KstyleUIDB), player = "Alt" })
+	assert(altK.Store.CharacterKey() == "Realm-Alt" and altK.Store.ProfileName() == "AltMine", "the alt logs in on AltMine: " .. altK.Store.ProfileName())
+	assert(altK.Options.Read("Appearance", "outline") == "SHADOW", "the alt keeps AltLook's outline under its new name")
+	assert(not altK.Store.Data().profiles.AltLook, "the alt's login makes no empty profile under the old name")
+	assert(#altEnv._errors == 0, tostring(altEnv._errors[1]))
 end
 
 -- Saved data that names a backup deleted by an earlier version loads with no restore point, so a profile made by hand
