@@ -126,9 +126,11 @@ local function Has(list, key)
 	return false
 end
 
-local function Crest(ns, key)
+-- art picks one piece of a key that seats several: the priest's Power Infusion and Inner Focus pop-offs share
+-- crestPopoffs, and the order pairs walks them in changes whenever the crest builds another piece.
+local function Crest(ns, key, art)
 	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
-		if p.spec.key == key and p:IsVisible() then return p end
+		if p.spec.key == key and (art == nil or p.spec.art == art) and p:IsVisible() then return p end
 	end
 end
 
@@ -180,7 +182,7 @@ local EFFECTS = {
 		env.RunTimers()
 	end,
 	PRIEST = function(env, ns, where)
-		local infusion = assert(Crest(ns, "crestPopoffs"), where .. ": Power Infusion's pop-off shows")
+		local infusion = assert(Crest(ns, "crestPopoffs", "Infusion"), where .. ": Power Infusion's pop-off shows")
 		local target
 		for _, lit in ipairs(infusion.lits) do
 			if lit.container._unit == "target" then target = lit end
@@ -569,7 +571,7 @@ end
 -- armed for the new target when it shows again before the restriction lifts.
 do
 	local env, K, ns, heard = Start("PRIEST", PRIEST, {})
-	assert(Crest(ns, "crestPopoffs"), "Power Infusion's pop-off shows")
+	assert(Crest(ns, "crestPopoffs", "Infusion"), "Power Infusion's pop-off shows")
 	env.SetTarget(true)
 	Slots.Set(env, "target", { { id = 10060, start = 0, duration = 15, mine = true } })
 	local ring
