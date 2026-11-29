@@ -1,5 +1,5 @@
 -- _ranged.lua: the hunter's, mage's and warlock's crest tracker stories (KstyleUI_ActionBars/SlabRanged.lua), and the warrior's,
--- paladin's, rogue's, priest's, druid's and shaman's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full) and the rogue's vial builds, which
+-- paladin's, rogue's, priest's, druid's and shaman's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full), the priest's rail_infusion and shaman's rail_tide builds and the rogue's vial builds, which
 -- _trackers.lua plays for those classes under RENDER_TRACKERS: steel (every piece known, nothing up, no pet, empty
 -- bags), lit (the story at its LIT time, every piece up) or moment, the story RENDER_TRACKERS_T seconds in (6 when
 -- unset). Blizzard's aura slots (Tools/regression/aura_slots.lua) and the addon's own bag and pet handlers take every
@@ -267,14 +267,19 @@ local STORIES = {
 	-- The priest's, druid's and shaman's rails, drawn only under RENDER_TRACKERS_BUILD=rail in the same way: Elune's Grace
 	-- (15 s, ready again at 301 s) from the second rail of a Discipline priest with both rails full (Power Infusion's moment
 	-- is its pop-off's, so its seat raises no crown), Barkskin (15 s, ready at 61 s) on a Feral
-	-- druid with both rails full, and Lightning Mastery (15 s, ready at 181 s) on an Elemental shaman, whose class has too few
-	-- long cooldowns to fill its second rail.
+	-- druid with both rails full, and Lightning Mastery (15 s, ready at 181 s) on a troll Elemental shaman, the largest
+	-- rail a shaman can build on that tree (Tools/regression/ranged_reach.lua's ATTAINABLE), its second rail Nature's
+	-- Swiftness and Berserking. The rail_infusion build presses Power Infusion at 1 s instead (180 s, its buff 15 s), whose
+	-- pop-off plays and whose seat cools with no crown; rail_tide drops Mana Tide Totem at 1 s (300 s, the totem 12 s) under
+	-- RENDER_TOTEMS=story RENDER_TOTEMS_T=0, its seat cooling beside the water spire burning down (totems: slot, spell, drop, life).
 	PRIEST = {
 		railOnly = true, lit = 5, icons = {},
 		known = { 14751, 10060, 6346, 19243, 19275, 2651, 1277328, 1277640, 1277335, 1277455, 20594 },
 		cooling = { [2651] = { 1, 300 } }, casts = { { 1, 2651 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
 		auras = { { unit = "player", id = 2651, icon = 136091, at = 1.5, duration = 15 } },
-		builds = { rail = {} },
+		builds = { rail = {},
+			rail_infusion = { cooling = { [10060] = { 1, 180 } }, casts = { { 1, 10060 } },
+				auras = { { unit = "player", id = 10060, icon = 135939, at = 1.05, duration = 15 } } } },
 	},
 	DRUID = {
 		railOnly = true, lit = 5, icons = {},
@@ -285,10 +290,12 @@ local STORIES = {
 	},
 	SHAMAN = {
 		railOnly = true, lit = 5, icons = {},
-		known = { 16166, 1325256, 20608, 425336, 16188, 408345, 20572 },
+		known = { 16166, 20554, 1260270, 408345, 1325256, 425336, 1239243, 20608 },
 		cooling = { [16166] = { 1, 180 } }, casts = { { 1, 16166 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
 		auras = { { unit = "player", id = 16166, icon = 135990, at = 1.5, duration = 15 } },
-		builds = { rail = {} },
+		builds = { rail = {},
+			rail_tide = { cooling = { [1325256] = { 1, 300 } }, casts = { { 1, 1325256 } }, auras = {},
+				totems = { { 3, 1325256, 1, 12 } } } },
 	},
 }
 
@@ -482,6 +489,7 @@ function Ranged.Play(env, K, ns, notes)
 	end
 	for _, when in ipairs(s.swings or {}) do times[#times + 1] = when end
 	for _, cast in ipairs(s.casts or {}) do times[#times + 1] = cast[1] end
+	for _, t in ipairs(s.totems or {}) do times[#times + 1], times[#times + 2] = t[3], t[3] + t[4] end
 	times[#times + 1] = s.trinket and s.trinket.used + s.trinket.cooldown or nil
 	local ends = {}
 	for _, c in pairs(s.cooling or {}) do
@@ -543,6 +551,19 @@ function Ranged.Play(env, K, ns, notes)
 			end
 			for _, cast in ipairs(s.casts or {}) do
 				if cast[1] == when then env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "story", cast[2]) end
+			end
+			for _, t in ipairs(env._totems and s.totems or {}) do
+				local up = when >= t[3] and when < t[3] + t[4]
+				env._totems[t[1]] = up and { spell = t[2], start = env._time - (at - t[3]), life = t[4] } or nil
+				env.FireEvent("PLAYER_TOTEM_UPDATE", t[1])
+				-- The spire's ignite and flare play from the drop, as _totems.lua samples them; unsampled they draw at their first frame.
+				for _, socket in ipairs(up and ns.Totems and ns.Totems.state.sockets or {}) do
+					if socket.element.slot == t[1] then
+						for _, group in ipairs({ socket.spire.ignite, socket.spire.flare.anim }) do
+							if group._playedAt then group._playedAt = env._time - (at - t[3]) end
+						end
+					end
+				end
 			end
 		end
 	end
