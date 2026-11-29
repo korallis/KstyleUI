@@ -31,58 +31,22 @@ local function Encode(payload)
 	return "KSUI1:" .. Codec.EncodeBase64("KSL1:" .. #body .. ":" .. Codec.Adler32(body) .. ":" .. body)
 end
 
-local function SetRestorePoint(name)
-	local account = Store.Account()
-	account.restoreProfile, account.editModeBackup, account.restoreCharacters = name, nil, nil
-end
-
 function Profiles.Backup(label, source)
 	if not Store.IsLoaded() then return false end
 	if not Store.Module("ProfileTools").backups then return true end
 	local names, name, i = K.API:GetProfileKeys(), label, 1
 	while names[name] do i = i + 1; name = label .. " " .. i end
 	local ok, why = Store.CopyProfile(source or Store.ProfileName(), name)
-	if ok then SetRestorePoint(name) end
+	if ok then
+		local account = Store.Account()
+		account.restoreProfile, account.editModeBackup, account.restoreCharacters = name, nil, nil
+	end
 	return ok, ok and name or why
 end
 
 function Profiles.RestorePoint()
 	return Store.Data().profiles[Store.Account().restoreProfile]
 end
-
-local function Follow(saved, from, to)
-	if type(saved) == "table" and saved.profile == from then saved.profile = to end
-end
-
-local rename, delete = Store.RenameProfile, Store.DeleteProfile
-function Store.RenameProfile(old, new)
-	local point = Store.IsLoaded() and Profiles.RestorePoint()
-	local ok, why = rename(old, new)
-	if ok and point and point ~= Profiles.RestorePoint() then
-		local account = Store.Account()
-		for name, profile in pairs(Store.Data().profiles) do
-			if profile == point then
-				Follow(account.editModeBackup, account.restoreProfile, name)
-				Follow(account.restoreCharacters, account.restoreProfile, name)
-				account.restoreProfile = name
-				break
-			end
-		end
-	end
-	return ok, why
-end
-
-function Store.DeleteProfile(name)
-	local point = Store.IsLoaded() and Profiles.RestorePoint()
-	local ok, why = delete(name)
-	if ok and point and not Profiles.RestorePoint() then SetRestorePoint(nil) end
-	return ok, why
-end
-
-K.Events.Register("ProfileBackup", "PLAYER_LOGIN", function()
-	K.Events.Unregister("ProfileBackup", "PLAYER_LOGIN")
-	if Store.IsLoaded() and not Profiles.RestorePoint() then SetRestorePoint(nil) end
-end)
 
 function Profiles.Restore()
 	local name = Store.Account().restoreProfile

@@ -17,6 +17,19 @@ local function RestoreRow(ns)
 	return assert(O.Find(items, function(item) return item.label == "Restore backup" end), "Profiles shows Restore backup")
 end
 
+-- The Restore backup row the open settings window draws now: its help text and whether its button can be pressed.
+local function DrawnRestoreRow(env, ns)
+	env.RunTimers()
+	W.Settle(env)
+	local _, index = O.Find(ns.Window.State().items, function(item) return item.label == "Restore backup" end)
+	ns.Window.Parts().content:ScrollToIndex(assert(index, "the open Profiles page lists Restore backup"), true, "TOP")
+	W.Settle(env)
+	for _, row in ipairs(ns.Window.Parts().content.rows) do
+		if row:IsShown() and row.item and row.item.label == "Restore backup" then return row.help:GetText(), row.controls.button.buttons[1]:IsEnabled() end
+	end
+	error("the open Profiles page draws no Restore backup row")
+end
+
 local function Layouts(state)
 	local out = {}
 	for i, layout in ipairs(state.saved) do out[#out + 1] = layout.layoutName .. (state.active == i + 2 and " (active)" or "") end
@@ -38,18 +51,22 @@ local function RenameBackup(K, from, to)
 	assert(K.Store.SetProfile(from) and K.Store.RenameProfile(from, to) and K.Store.SetProfile(back))
 end
 
--- Deleted: Reset saves Before reset; deleting another profile keeps it as the restore point, deleting Before reset
--- leaves none, and a profile made by hand under that name later is never restored.
+-- Deleted: Reset saves Before reset; deleting another profile keeps it as the restore point. With Profiles open,
+-- /kstyle profile delete Before reset leaves none: the open page's Restore backup turns off at once, and a profile
+-- made by hand under that name later is never restored.
 do
 	local env, K, ns = Boot()
 	K.Options.Write("Appearance", "outline", "OUTLINE")
 	assert(K.Store.ResetProfile())
 	K.Options.Write("Appearance", "outline", "THICKOUTLINE")
 	assert(K.Store.CreateProfile("Spare") and K.Store.DeleteProfile("Spare"))
-	assert(RestoreRow(ns).help == "Before reset" and not RestoreRow(ns).disabled, "deleting another profile keeps Before reset as the restore point")
-	assert(K.Store.DeleteProfile("Before reset"))
-	local row = RestoreRow(ns)
-	assert(row.disabled and row.help == "No backup is available.", "Restore backup is off once its backup is deleted: " .. tostring(row.help))
+	assert(K.Options.Open("Profiles"))
+	local help, enabled = DrawnRestoreRow(env, ns)
+	assert(help == "Before reset" and enabled, "deleting another profile keeps Before reset as the restore point: " .. tostring(help))
+	env.SlashCmdList.KSTYLE("profile delete Before reset")
+	assert(not K.Store.Data().profiles["Before reset"], "the chat command deletes Before reset")
+	help, enabled = DrawnRestoreRow(env, ns)
+	assert(help == "No backup is available." and not enabled, "the open Restore backup row turns off once its backup is deleted: " .. tostring(help))
 	local ok, why = K.Profiles.Restore()
 	assert(ok == false and why == "No backup is available.", "Restore says there is no backup, not: " .. tostring(why))
 	assert(K.Options.Read("Appearance", "outline") == "THICKOUTLINE", "Restore leaves the active profile alone")
@@ -100,11 +117,11 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- Saved data that names a backup deleted before this check loads with no restore point, so a profile made by hand
+-- Saved data that names a backup deleted by an earlier version loads with no restore point, so a profile made by hand
 -- under that name later is never restored.
 do
 	local env, K, ns = Boot({ version = 1, profiles = { Default = { Appearance = { outline = "THICKOUTLINE" } } }, account = { restoreProfile = "Before setup" } })
-	assert(K.Store.Account().restoreProfile == nil, "login forgets a backup that is gone")
+	assert(K.Store.Account().restoreProfile == nil, "loading the saved settings forgets a backup that is gone")
 	assert(RestoreRow(ns).disabled, "Restore backup is off")
 	HandMade(K, "Before setup", "SHADOW")
 	local ok, why = K.Profiles.Restore()

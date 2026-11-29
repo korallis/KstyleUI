@@ -1440,6 +1440,24 @@ local function activate(name)
 	end
 end
 
+local function retargetBackup(from, to)
+	if account.restoreProfile ~= from then
+		return
+	end
+	if to == nil then
+		account.restoreProfile, account.editModeBackup, account.restoreCharacters = nil, nil, nil
+		return
+	end
+	account.restoreProfile = to
+	local layouts, characters = account.editModeBackup, account.restoreCharacters
+	if type(layouts) == "table" and layouts.profile == from then
+		layouts.profile = to
+	end
+	if type(characters) == "table" and characters.profile == from then
+		characters.profile = to
+	end
+end
+
 local function load()
 	local data = KstyleUIDB
 	local fresh = type(data) ~= "table"
@@ -1462,6 +1480,9 @@ local function load()
 	db = data
 	account = data.account
 	fill(account, ns.Features.account)
+	if account.restoreProfile ~= nil and type(db.profiles[account.restoreProfile]) ~= "table" then
+		retargetBackup(account.restoreProfile, nil)
+	end
 	charKey = resolveCharacter()
 	local name = charKey and validName(db.characters[charKey]) or DEFAULT_PROFILE
 	activate(name)
@@ -1721,6 +1742,7 @@ function Store.RenameProfile(old, new)
 	db.profiles[to], db.profiles[from] = db.profiles[from], nil
 	db.layouts[to], db.layouts[from] = db.layouts[from] or {}, nil
 	reassignSpecializations(from, to, to)
+	retargetBackup(from, to)
 	for key, name in pairs(db.characters) do
 		if name == from then
 			db.characters[key] = to
@@ -1747,11 +1769,13 @@ function Store.DeleteProfile(name)
 	db.profiles[clean] = nil
 	db.layouts[clean] = nil
 	reassignSpecializations(clean, activeName)
+	retargetBackup(clean, nil)
 	for key, assigned in pairs(db.characters) do
 		if assigned == clean then
 			db.characters[key] = nil
 		end
 	end
+	ns.Callbacks.Fire("ProfileDeleted", clean)
 	return true
 end
 
