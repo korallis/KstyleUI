@@ -369,7 +369,11 @@ function ns.ApplyJoin(legacy)
 	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
 	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
-	if not joined then previous.layout, settings.slabSeat = layout, {} end
+	local seated = {}
+	if not joined then
+		for _, key in ipairs(PAIR) do seated[key] = layouts.SlabSeated("actionbars." .. key) or nil end
+		previous.layout, settings.slabSeat = layout, {}
+	end
 	for _, key in ipairs(PAIR) do
 		local cfg, styled = settings[key], "medallions:actionbars." .. key
 		local kept = previous[key]
@@ -398,6 +402,12 @@ function ns.ApplyJoin(legacy)
 		local now = K.Layout.Get(element)
 		if place.anchor and now and (now.anchor ~= place.anchor or now.x ~= place.x or now.y ~= place.y) then K.Layout.Update(element, place) end
 	end
+	if next(seated) then
+		local kept = { layout = layout }
+		for key in pairs(seated) do kept[key] = layouts.SlabSeat(key) end
+		settings.slabSeat = kept
+		K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", false)
+	end
 	return true, joined and (restore and "restored" or "other")
 end
 
@@ -415,9 +425,13 @@ function ns.SettleJoin(seat)
 	local settings = K.Store.Module("ActionBars")
 	if seat then
 		if ns.Slab.Lined() == false then
-			if seat == "restored" then
-				ClearPlaces()
-			else
+			if seat == "restored" then ClearPlaces() end
+			local attached = false
+			for _, key in ipairs(PAIR) do
+				local to = K.Setup.Layouts.SlabSeat(key).attachTo
+				attached = attached or to ~= nil and to ~= ""
+			end
+			if seat ~= "restored" or attached then
 				local kept = { layout = K.Layout.Identity() }
 				for _, key in ipairs(PAIR) do kept[key] = K.Setup.Layouts.SlabSeat(key) end
 				settings.slabSeat = kept

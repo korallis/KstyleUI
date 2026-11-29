@@ -692,7 +692,7 @@ local function Resolve(el)
 	links[el.key] = (s.attachTo ~= "" or s.link and (s.link.width or s.link.height)) and el or nil
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
 	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
-	if el.seated then
+	if el.seated and ns.Setup.Layouts.SlabJoined(Store.Module("ActionBars")) then
 		s.anchor, s.x, s.y = d.anchor, d.x, d.y
 	end
 	if el.key == "databars.strip" and ns.Setup.Layouts.DataBarDock() then

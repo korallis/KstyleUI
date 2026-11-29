@@ -471,7 +471,7 @@ function Layouts.SlabSeated(key, anyStyle)
 	local bars = ns.Store.Module("ActionBars")
 	local seat = bars.slabSeat
 	if type(seat) ~= "table" or seat.layout == nil or not anyStyle and ns.HudStyle.Current() ~= "medallions" then return false end
-	if seat.layout ~= ns.Layout.Identity() or not Layouts.SlabJoined(bars) then return false end
+	if seat.layout ~= ns.Layout.Identity() then return false end
 	local bar = key:match("%.(.+)$")
 	return seat[bar] ~= nil and Same(Layouts.SlabSeat(bar), seat[bar])
 end

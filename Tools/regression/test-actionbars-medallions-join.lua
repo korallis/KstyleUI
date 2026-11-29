@@ -277,6 +277,26 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	assert(math.abs(shown[2] - (b + 6)) <= px, what .. " seated with bar 2 attached, dragged: the drag shows the drop's height")
 	Same({ shown }, { { FK2.Layout.Rect("actionbars.bar2") } }, px, what .. " seated with bar 2 attached, then dragged: bar 2 stays where the drag showed it")
 	assert(FK2.Layout.Saved("actionbars.bar2").attachTo == "actionbars.bar1", what .. " seated with bar 2 attached, then dragged: the attachment stays")
+	-- Detached and joined again in the same layout, bar 2's attachment still holds the pair out of line: Join seats it over the attachment.
+	local reach = FK2.Layout.Saved("actionbars.bar2").offset
+	FK2.Options.Write("ActionBars", "slab", false)
+	far.RunTimers()
+	FK2.Options.Write("ActionBars", "slab", true)
+	far.RunTimers()
+	assert(fns.Slab.frame:IsShown() and fns.Slab.Pair() and next(FK2.Store.Module("ActionBars").slabSeat), what .. " attached pair joined in its own layout: the slab is seated")
+	-- Detached from that seat with the slab scaled up, the bars stay where they were drawn and bar 2 keeps its saved attachment.
+	FK2.Options.Write("ActionBars", "bar1.size", 52)
+	far.RunTimers()
+	assert(fns.Slab.Pair(), what .. " seated attached pair, scaled")
+	local drawn = { { FK2.Layout.Rect("actionbars.bar1") }, { FK2.Layout.Rect("actionbars.bar2") } }
+	FK2.Options.Write("ActionBars", "slab", false)
+	far.RunTimers()
+	Same(drawn, { { FK2.Layout.Rect("actionbars.bar1") }, { FK2.Layout.Rect("actionbars.bar2") } }, px, what .. " seated attached pair, detached")
+	link = FK2.Layout.Saved("actionbars.bar2")
+	assert(link.attachTo == "actionbars.bar1" and link.offset == reach, what .. " seated attached pair, detached: the attachment is unchanged")
+	FK2.Options.Write("ActionBars", "slab", true)
+	far.RunTimers()
+	assert(fns.Slab.Pair(), what .. " seated attached pair, joined again")
 	assert(#far._errors == 0 and FK2.ErrorCount() == 0, AB.Errors(far))
 
 	-- Back on the profile's own layout, the profile detached under the named layout joins at its own places.
