@@ -16,7 +16,7 @@ local ARRIVE = { { 0, 0, RISE_RUN - 0.08 }, { 0, 1, 0.1 } }
 local FOLD, FOLD_RUN = 1.4, 0.4
 local OWNER = "ActionBars.SlabPopoffs"
 local pieces = {}
-local seen, present, live = { target = {}, focus = {}, roster = {} }, {}, {}
+local seen, present, allied, listening = { target = {}, focus = {}, roster = {} }, {}, {}, false
 local PARTY, RAID, kind = {}, {}, nil
 for i = 1, 4 do
 	PARTY[i] = "party" .. i
@@ -122,13 +122,12 @@ local function Unseen(parent, unit, other, level)
 	return twin
 end
 
-local function Listening(piece, on)
-	live[piece] = on or nil
-	local any = false
-	for each in pairs(live) do
-		live[each] = each:IsShown() or nil
-		any = any or each:IsShown()
+local function Listening(shown)
+	local any, was = false, listening
+	for _, each in ipairs(allied) do
+		any = any or each:IsShown() and Medals.Live(each)
 	end
+	listening = any
 	for event, fn in pairs({ PLAYER_TARGET_CHANGED = OnTarget, PLAYER_FOCUS_CHANGED = OnFocus, GROUP_ROSTER_UPDATE = OnRoster }) do
 		if any then
 			K.Events.Register(OWNER, event, fn)
@@ -136,7 +135,7 @@ local function Listening(piece, on)
 			K.Events.Unregister(OWNER, event)
 		end
 	end
-	if on then
+	if any and (shown or not was) then
 		kind = Kind()
 		OnRoster()
 		OnTarget()
@@ -165,6 +164,10 @@ local function Calm(still)
 			piece.fold.play:Stop()
 		end
 	end
+end
+
+function Popoffs.Relisten()
+	Listening(false)
 end
 
 function Popoffs.SetEnabled(on)
@@ -265,9 +268,10 @@ function Popoffs.Build(parent, spec, level)
 		end
 		piece:HookScript("OnHide", Hidden)
 		if spec.allies then
-			piece:HookScript("OnShow", function() Listening(piece, true) end)
-			piece:HookScript("OnHide", function() Listening(piece, false) end)
-			Listening(piece, piece:IsVisible())
+			allied[#allied + 1] = piece
+			piece:HookScript("OnShow", function() Listening(true) end)
+			piece:HookScript("OnHide", function() Listening(false) end)
+			Listening(piece:IsVisible())
 		end
 	end
 	piece.spec = spec

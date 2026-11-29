@@ -24,7 +24,7 @@ local FLARE = { { 0, 1, 0.05 }, { 1, 0, 0.4 } }
 local HELD = FLARE[1][3] + FLARE[2][3]
 local OWNER = "ActionBars.SlabMedals"
 local AURA_STILL = 0
-local refreshed, rims, auras, feds, watchers, gates, breaths, rearm, NONE = {}, {}, {}, {}, {}, {}, {}, {}, {}
+local refreshed, refreshing, rims, auras, feds, watchers, gates, breaths, rearm, NONE = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 local REFRESH = { target = { "PLAYER_TARGET_CHANGED" }, pet = { "UNIT_PET", "player" }, focus = { "PLAYER_FOCUS_CHANGED" } }
 Medals.SIZE, Medals.FOOT, Medals.LINE, Medals.GAP, Medals.PIP, Medals.SETTING = SIZE, 16, 10, 4, PIP, SETTING
 
@@ -55,6 +55,17 @@ end
 function Medals.Locked()
 	local lock = InCombatLockdown and InCombatLockdown()
 	return Medals.Restricted() or IsSecret(lock) or lock == true
+end
+
+function Medals.Live(region)
+	local hub, root, top = ns.Slab.hub, K.Scale.Root(), region
+	while region and region ~= root and region ~= UIParent do
+		if region == hub then
+			return ns.Slab.HubShown()
+		end
+		top, region = region, region:GetParent()
+	end
+	return top:IsShown()
 end
 
 function Medals.Even(region)
@@ -406,28 +417,43 @@ local function Container(parent, spec)
 	local container = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
 	Widgets.KeepOut(container)
 	container:SetUnit(spec.unit or "player")
-	local refresh = REFRESH[spec.unit]
-	if refresh then
-		local list = refreshed[spec.unit]
-		if not list then
-			list = {}
-			refreshed[spec.unit] = list
-			local function update()
+	if REFRESH[spec.unit] then
+		local list = refreshed[spec.unit] or {}
+		refreshed[spec.unit] = list
+		list[#list + 1] = container
+	end
+	return container
+end
+
+local function Refreshing()
+	for unit, list in pairs(refreshed) do
+		local on = false
+		for _, c in ipairs(list) do
+			on = on or c.on == true
+		end
+		local listen = refreshing[unit]
+		if not listen then
+			listen = { update = function()
 				for _, c in ipairs(list) do
 					if c.on then
 						c:UpdateAllAuras()
 					end
 				end
-			end
-			if refresh[2] then
-				K.Events.RegisterUnit(OWNER, refresh[1], update, refresh[2])
+			end }
+			refreshing[unit] = listen
+		end
+		if listen.on ~= on then
+			listen.on = on
+			local refresh = REFRESH[unit]
+			if not on then
+				K.Events.Unregister(OWNER, refresh[1])
+			elseif refresh[2] then
+				K.Events.RegisterUnit(OWNER, refresh[1], listen.update, refresh[2])
 			else
-				K.Events.Register(OWNER, refresh[1], update)
+				K.Events.Register(OWNER, refresh[1], listen.update)
 			end
 		end
-		list[#list + 1] = container
 	end
-	return container
 end
 
 function Medals.Feed(parent, spec, level, share)
@@ -1461,6 +1487,7 @@ function Medals.Engine(pieces, on, full)
 			Bind(twin, OTHERS[full or false][i])
 		end
 	end
+	Refreshing()
 	return true
 end
 

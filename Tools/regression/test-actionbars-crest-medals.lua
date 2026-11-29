@@ -1,4 +1,4 @@
--- test-actionbars-crest-medals.lua: the crest's shared medals and sockets (SlabMedals.lua): Engine hands the engine every lit layer's flare, with or without a fire loop, each on a second slot under the piece's own gate, and changes nothing while auras are secret; a rim builds its fire only with an ambient flipbook and its ring only with a colour; a two-feed medal keeps one icon and ring per aura slot; target slots refresh on a new target through one registration; a cooldown socket refills over the cooldown and stands full when ready; a usable medal lights the first usable strike off cooldown and keeps its state on a secret answer.
+-- test-actionbars-crest-medals.lua: the crest's shared medals and sockets (SlabMedals.lua): Engine hands the engine every lit layer's flare, with or without a fire loop, each on a second slot under the piece's own gate, and changes nothing while auras are secret; a rim builds its fire only with an ambient flipbook and its ring only with a colour; a two-feed medal keeps one icon and ring per aura slot; target slots refresh on a new target through one registration, made once one of them is enabled; a cooldown socket refills over the cooldown and stands full when ready; a usable medal lights the first usable strike off cooldown and keeps its state on a secret answer.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
@@ -81,10 +81,14 @@ do
 	} }, 5)
 	assert(#two.lits == 2 and two.lits[1].icon ~= two.lits[2].icon and two.lits[1].timer ~= two.lits[2].timer, "two feeds, two icons and two rings")
 	local again = Medals.Medal(parent, { feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = { 1943 }, color = "plateHostile" }, 5)
-	local n = 0
-	for _, event in ipairs(registered) do n = n + (event == "PLAYER_TARGET_CHANGED" and 1 or 0) end
-	assert(n == 1, "one target registration for every target slot")
+	local function Targets()
+		local n = 0
+		for _, event in ipairs(registered) do n = n + (event == "PLAYER_TARGET_CHANGED" and 1 or 0) end
+		return n
+	end
+	assert(Targets() == 0, "a target slot that is not enabled starts no target listener")
 	Medals.Engine({ two, again }, true, true)
+	assert(Targets() == 1, "one target registration for every enabled target slot")
 	local calls = 0
 	again.lit.container.UpdateAllAuras = function() calls = calls + 1 end
 	env.FireEvent("PLAYER_TARGET_CHANGED")

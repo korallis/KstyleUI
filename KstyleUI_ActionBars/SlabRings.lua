@@ -507,25 +507,24 @@ local function Member(unit)
 	return unit:find("^party%d") ~= nil or unit:find("^raid%d") ~= nil
 end
 
-local function Listen(cast, spark)
-	local ember, swing = state.enabled and (EmberOn() or Calls()) and next(state.units) ~= nil, state.enabled and MELEE_FORMS and ns.Config("crestSwing") ~= false
+local function Listen()
+	local cast, spark = state.cast == true, state.spark == true
+	local ember, swing = state.enabled and (EmberOn() or Calls()), state.enabled and MELEE_FORMS and ns.Config("crestSwing") ~= false and Trackers.state.form ~= nil
 	local units, members, picked = {}, {}, {}
-	for unit in pairs(ember and state.units or NONE) do
-		if not Member(unit) then
-			units[#units + 1] = unit
-		end
-	end
 	for _, e in ipairs(ember and state.watched or NONE) do
-		if Member(e.unit) and not picked[e.unit] and (e.piece.top or e.piece):IsVisible() then
+		local member = Member(e.unit)
+		if not picked[e.unit] and Medals.Live(e.piece) and (not member or (e.piece.top or e.piece):IsVisible()) then
 			picked[e.unit] = true
-			members[#members + 1] = e.unit
+			local list = member and members or units
+			list[#list + 1] = e.unit
 		end
 	end
+	ember = ember and (units[1] ~= nil or members[1] ~= nil)
 	table.sort(units)
 	table.sort(members)
-	local key = table.concat({ tostring(state.enabled), tostring(cast), tostring(spark), tostring(ember), tostring(swing), table.concat(members, " ") }, ",")
+	local key = table.concat({ tostring(state.enabled), tostring(cast), tostring(spark), tostring(ember), tostring(swing), table.concat(units, " "), table.concat(members, " ") }, ",")
 	if state.listening == key then
-		return
+		return false
 	end
 	state.listening = key
 	local Events = K.Events
@@ -536,7 +535,7 @@ local function Listen(cast, spark)
 	end
 	state.pairs = 0
 	if not state.enabled then
-		return
+		return false
 	end
 	Events.Register(OWNER, "PLAYER_REGEN_ENABLED", Rings.Update)
 	Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Rings.Update)
@@ -563,6 +562,13 @@ local function Listen(cast, spark)
 	if spark then
 		Events.Register(OWNER, "SPELL_UPDATE_COOLDOWN", Gcd)
 	end
+	return true
+end
+
+function Rings.Relisten()
+	if Listen() then
+		Readable()
+	end
 end
 
 function Rings.Update()
@@ -573,7 +579,8 @@ function Rings.Update()
 		state.piece = Build(hub)
 	end
 	local p = state.piece
-	Listen(cast and p ~= nil, spark and p ~= nil)
+	state.cast, state.spark = cast and p ~= nil, spark and p ~= nil
+	Listen()
 	if p then
 		if hub and not Medals.Locked() then
 			Medals.Place(p, hub, 0, 0)

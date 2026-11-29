@@ -1047,6 +1047,7 @@ function Slab.CrestMoved()
 end
 
 local function HideHub()
+	K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
 	if not state.built then
 		ns.Totems.Update()
 		return
@@ -1130,6 +1131,8 @@ local function Light(cfg, pinned)
 	ns.Totems.Update()
 	ns.SlabRings.Update()
 	if ns.Travel then ns.Travel.Refresh() end
+	local listen = Slab.HubShown() and K.Events.Register or K.Events.Unregister
+	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
 end
 
 local function Split(cfg)
@@ -1735,7 +1738,6 @@ function Slab.SyncCrest()
 		K.Events.Register(OWNER, "PLAYER_REGEN_DISABLED", OnCombat)
 		K.Events.Register(OWNER, "PLAYER_REGEN_ENABLED", OnCombat)
 		K.Events.Register(OWNER, "PLAYER_LEVEL_UP", OnLevel)
-		K.Events.Register(OWNER, "PLAYER_TARGET_CHANGED", Wake)
 		ns.Travel.Enable()
 		ns.SlabEffects.Enable()
 	else

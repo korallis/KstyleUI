@@ -285,6 +285,12 @@ local function Plates(form, n)
 	end
 end
 
+local function Relisten()
+	ns.SlabTarget.Relisten()
+	ns.SlabRings.Relisten()
+	ns.SlabPopoffs.Relisten()
+end
+
 local function Lay(form, name, seat, shown, order, specs)
 	order, form.claims, form.refused = ns.SlabSeats.Claim(order, specs, name == "crest")
 	for _, line in ipairs(form.refused) do
@@ -334,6 +340,7 @@ local function Lay(form, name, seat, shown, order, specs)
 		form.frame:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x * k + (Medals.SIZE - width) / 2, top * k + Medals.GAP)
 	end
 	ns.SlabTarget.Seat()
+	Relisten()
 end
 
 local function Lists(form, shown)
@@ -470,6 +477,7 @@ local function Stop()
 	for _, event in ipairs(GATES) do
 		listen(OWNER, event, Trackers.Update)
 	end
+	Relisten()
 end
 
 local function Pick(row, pieces, stance)

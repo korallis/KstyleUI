@@ -21,7 +21,7 @@ local CORNERS = {
 }
 local RANKS = { elite = "gilt", rare = "steelLit", rareelite = "steelLit", worldboss = "plateHostile" }
 local GATES = { "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }
-local kills, curve = {}, nil
+local kills, curve, enabled = {}, nil, false
 Target.kills = kills
 
 local function Curve()
@@ -140,18 +140,32 @@ local function OnEvent(event)
 	end
 end
 
-local function Listen()
-	K.Events.Register(OWNER, "PLAYER_TARGET_CHANGED", OnEvent)
-	K.Events.RegisterUnit(OWNER, "UNIT_HEALTH", OnEvent, "target")
+local function Wanted()
+	if Target.lock and Target.lock.on then
+		return true
+	end
+	for _, k in ipairs(kills) do
+		if k:IsShown() and Medals.Live(k) then
+			return true
+		end
+	end
+	return false
 end
 
-function Target.SetEnabled(on)
-	if on and (Target.lock or kills[1]) then
-		Listen()
-	elseif not on then
+local function Listen()
+	if enabled and Wanted() then
+		K.Events.Register(OWNER, "PLAYER_TARGET_CHANGED", OnEvent)
+		K.Events.RegisterUnit(OWNER, "UNIT_HEALTH", OnEvent, "target")
+	else
 		K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
 		K.Events.Unregister(OWNER, "UNIT_HEALTH")
 	end
+end
+Target.Relisten = Listen
+
+function Target.SetEnabled(on)
+	enabled = on
+	Listen()
 end
 
 local function Arc(parent, token, color, size, feather)
@@ -216,7 +230,6 @@ local function Kill(parent, _, level, form)
 		end
 	end)
 	kills[#kills + 1] = k
-	Listen()
 	return k
 end
 
@@ -289,7 +302,7 @@ function Target.Update()
 	local l = Target.lock or on and not locked and Lockup(hub) or nil
 	Target.lock = l
 	if not l then
-		return
+		return Listen()
 	end
 	l.on = on
 	l:SetShown(on)
@@ -298,7 +311,7 @@ function Target.Update()
 		Effects.Release("hub", l.token)
 		l.token, l.hostile = nil, nil
 		Target.Seat()
-		return
+		return Listen()
 	end
 	local px = not locked and Widgets.Border(l)
 	if px and l.px ~= px then
