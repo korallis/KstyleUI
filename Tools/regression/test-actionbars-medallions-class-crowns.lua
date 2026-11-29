@@ -11,6 +11,10 @@ local SPEC = {
 	HUNTER = { art = "PipArrow", count = 3, unit = "player", angles = { 105, 90, 75 } },
 	DRUID = { art = "PipTalon", count = 5, unit = "target", angles = { 130, 110, 90, 70, 50 } },
 }
+-- The target debuffs the crowns read by name with their filter (Sunder Armor's ranks share one name; 20243 is Devastate's own).
+local NAMES = { [7386] = "Sunder Armor", [7405] = "Sunder Armor", [8380] = "Sunder Armor", [11596] = "Sunder Armor", [11597] = "Sunder Armor",
+	[20243] = "Devastate", [15258] = "Shadow Weaving", [1328617] = "Lacerate", [1328616] = "Lacerate", [414644] = "Lacerate",
+	[1235826] = "Lacerate", [1235827] = "Lacerate" }
 local ORDER = { "WARRIOR", "PRIEST", "MAGE", "HUNTER", "DRUID" }
 -- Each crown's aura sheets (Core/Tokens.lua auraPip<Name><angle>; the hunter's are the arrow figures).
 local SHEETS = { WARRIOR = "Auras\\Pips\\Banner", PRIEST = "Auras\\Pips\\Candle", MAGE = "Auras\\Pips\\Shard", HUNTER = "Auras\\Figures\\Arrow", DRUID = "Auras\\Pips\\Talon" }
@@ -306,12 +310,15 @@ for _, class in ipairs(ORDER) do
 	local spec, reads = SPEC[class], 0
 	local env, K, ns = New(class, { setup = function(e)
 		e.C_Secrets = { ShouldAurasBeSecret = function() return e._aurasSecret == true end }
-		e.C_UnitAuras = e.C_UnitAuras or {}
-		e.C_UnitAuras.GetUnitAuraBySpellID = function(unit, id)
-			if e._aurasSecret then reads = reads + 1 return nil end
-			if unit == "target" and not e._target then return nil end
-			for _, a in ipairs(e._slotAuras[unit] or {}) do
-				if a.id == id then return { spellId = id, applications = a.count, sourceUnit = a.mine == false and "party9" or "player" } end
+		local base = e.C_Spell.GetSpellName
+		e.C_Spell.GetSpellName = function(id) return NAMES[id] or base(id) end
+		Slots.Readings(e)
+		for _, api in ipairs({ "GetUnitAuraBySpellID", "GetAuraDataBySpellName" }) do
+			local read = e.C_UnitAuras[api]
+			e.C_UnitAuras[api] = function(unit, ...)
+				if e._aurasSecret then reads = reads + 1 return nil end
+				if unit == "target" and not e._target then return nil end
+				return read(unit, ...)
 			end
 		end
 	end })
@@ -349,12 +356,14 @@ for _, class in ipairs(ORDER) do
 	local last = crown.pips[spec.count].aura
 	assert(last.still:GetParent():GetParent() == last.bars[1] and last.gate:GetAlpha() == 1, class .. ": and hands each back to its still copy on the stack's fill, which drains")
 	if class == "DRUID" then
-		stack.mine = false
-		Stack(3)
+		local other = { id = AURAS[class], count = 4, harmful = true, mine = false }
+		Slots.Set(env, spec.unit, { other })
+		env.FireEvent("UNIT_AURA", spec.unit, {})
 		assert(Burning() == Want(0), "another druid's Lacerate on the target burns none of the bear's talons")
-		stack.mine = true
-		Stack(3)
-		assert(Burning() == Want(3), "its own three stacks burn three")
+		stack.count = 3
+		Slots.Set(env, spec.unit, { other, stack })
+		env.FireEvent("UNIT_AURA", spec.unit, {})
+		assert(Burning() == Want(3), "beside another druid's four, the bear's own three stacks burn three")
 	end
 	Stack(2)
 	AB.Hiding(env)

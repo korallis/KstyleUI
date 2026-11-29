@@ -18,6 +18,15 @@ local ORDER = { "WARRIOR", "PRIEST", "MAGE", "HUNTER", "DRUID", "SHAMAN", "PALAD
 local SHEETS = { WARRIOR = "Auras\\Pips\\Banner90", PRIEST = "Auras\\Pips\\Candle90", MAGE = "Auras\\Pips\\Shard90", HUNTER = "Auras\\Figures\\Arrow90",
 	DRUID = "Auras\\Pips\\Talon90", SHAMAN = "Auras\\Pips\\Storm90", PALADIN = "Auras\\Pips\\ShardHoly90" }
 
+-- The target debuffs the crowns read by name with their filter (Sunder Armor's ranks share one name; 20243 is Devastate's own).
+local NAMES = { [7386] = "Sunder Armor", [7405] = "Sunder Armor", [8380] = "Sunder Armor", [11596] = "Sunder Armor", [11597] = "Sunder Armor",
+	[20243] = "Devastate", [15258] = "Shadow Weaving", [1328617] = "Lacerate", [1328616] = "Lacerate", [414644] = "Lacerate",
+	[1235826] = "Lacerate", [1235827] = "Lacerate" }
+local function Names(e)
+	local base = e.C_Spell.GetSpellName
+	e.C_Spell.GetSpellName = function(id) return NAMES[id] or base(id) end
+end
+
 local function New(class, opts)
 	opts = opts or {}
 	local env, K, ns = U.New({
@@ -33,12 +42,8 @@ local function New(class, opts)
 			player.powerType, player.powerToken = class == "DRUID" and 1 or class == "ROGUE" and 3 or 0, class == "DRUID" and "RAGE" or "MANA"
 			e.C_SpellBook = e.C_SpellBook or {}
 			e.C_SpellBook.IsSpellKnown = function(id) return opts.known ~= false and SPEC[class] and id == SPEC[class].known end
-			e.C_UnitAuras = e.C_UnitAuras or {}
-			e.C_UnitAuras.GetUnitAuraBySpellID = function(unit, id)
-				for _, a in ipairs(e._slotAuras[unit] or {}) do
-					if a.id == id then return { spellId = id, applications = a.count, sourceUnit = a.mine == false and "party9" or "player" } end
-				end
-			end
+			Names(e)
+			Slots.Readings(e)
 			if opts.setup then opts.setup(e) end
 		end,
 	})

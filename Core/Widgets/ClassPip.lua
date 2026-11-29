@@ -395,23 +395,38 @@ local function Bind(feeds, moving)
 end
 
 local function Stacks(c)
-	local read = C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID
-	if type(read) ~= "function" or not Widgets.CrownOpen() then
+	local auras = C_UnitAuras
+	if not (auras and Widgets.CrownOpen()) then
 		return nil
 	end
+	local harmful = c.filter:find("HARMFUL", 1, true) ~= nil
 	local mine = c.filter:find("PLAYER", 1, true) ~= nil
+	local read = harmful and auras.GetAuraDataBySpellName or auras.GetUnitAuraBySpellID
+	local name = harmful and C_Spell and C_Spell.GetSpellName
+	if type(read) ~= "function" or harmful and type(name) ~= "function" then
+		return nil
+	end
+	local last
 	for _, id in ipairs(c.spells) do
-		local ok, aura = pcall(read, c.unit, id)
-		if not ok or IsSecret(aura) then
-			return nil
+		local key = id
+		if harmful then
+			local ok, spell = pcall(name, id)
+			key = ok and not IsSecret(spell) and type(spell) == "string" and spell ~= last and spell or nil
+			last = key or last
 		end
-		if type(aura) == "table" then
-			local n, from = aura.applications, aura.sourceUnit
-			if IsSecret(n) or IsSecret(from) or type(n) ~= "number" then
+		if key then
+			local ok, aura = pcall(read, c.unit, key, harmful and c.filter or nil)
+			if not ok or IsSecret(aura) then
 				return nil
 			end
-			if not mine or from == "player" then
-				return n
+			if type(aura) == "table" then
+				local n, from = aura.applications, aura.sourceUnit
+				if IsSecret(n) or IsSecret(from) or type(n) ~= "number" then
+					return nil
+				end
+				if not mine or from == "player" then
+					return n
+				end
 			end
 		end
 	end

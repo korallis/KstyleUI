@@ -372,8 +372,9 @@ function Slots.Rebuild(env)
 	end
 end
 
--- Readings(env) answers C_UnitAuras.GetUnitAuraBySpellID from the helpful auras Set gave each unit, as the client reads them out of combat:
--- one instance id per aura table, the priest's own unless the aura says mine = false, and no expiration time for an aura with no duration.
+-- Readings(env) answers C_UnitAuras.GetUnitAuraBySpellID from the helpful auras Set gave each unit, as the client reads them out of combat,
+-- and GetAuraDataBySpellName by name and filter: one instance id per aura table, the priest's own unless the aura says mine = false, its
+-- count as applications, and no expiration time for an aura with no duration.
 function Slots.Readings(env)
 	local ids, serial = setmetatable({}, { __mode = "k" }), 0
 	env.C_UnitAuras = env.C_UnitAuras or {}
@@ -382,7 +383,19 @@ function Slots.Readings(env)
 			if a.id == id and not a.harmful then
 				if not ids[a] then serial = serial + 1 ids[a] = serial end
 				local length = a.duration or 0
-				return { auraInstanceID = ids[a], spellId = id, sourceUnit = a.mine == false and "party9" or "player", expirationTime = length > 0 and (a.start or 0) + length or 0, duration = length }
+				return { auraInstanceID = ids[a], spellId = id, applications = a.count or 0, sourceUnit = a.mine == false and "party9" or "player", expirationTime = length > 0 and (a.start or 0) + length or 0, duration = length }
+			end
+		end
+	end
+	-- GetAuraDataBySpellName(unit, name, filter) answers from every aura Set gave the unit, harmful ones too: the first whose spell's
+	-- name (C_Spell.GetSpellName) matches and that passes the filter string, HELPFUL when none is given, so "HARMFUL|PLAYER" skips
+	-- another caster's copy of the same debuff.
+	env.C_UnitAuras.GetAuraDataBySpellName = function(unit, name, filter)
+		for _, a in ipairs(env._slotAuras[unit] or {}) do
+			if Matches(a, filter or "HELPFUL") and env.C_Spell and env.C_Spell.GetSpellName(a.id) == name then
+				if not ids[a] then serial = serial + 1 ids[a] = serial end
+				local length = a.duration or 0
+				return { auraInstanceID = ids[a], spellId = a.id, applications = a.count or 0, sourceUnit = a.mine == false and "party9" or "player", expirationTime = length > 0 and (a.start or 0) + length or 0, duration = length }
 			end
 		end
 	end
