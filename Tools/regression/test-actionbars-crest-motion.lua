@@ -415,13 +415,23 @@ end
 -- core on the aura feed's moving and still copies, so with Decimation, both of Apocalypse's halves, Expose Prey or a partial Vengeance running, Calm and
 -- Off chosen under hidden values leave no moving cue on screen, while the still copy of the core and of each running fire stays drawn, so the window
 -- still reads. The paladin's hammer fills a fifth per Vengeance stack (the orb plan's third piece), and two stacks stay two fifths on the still copy.
--- Each case holds the tree and its talent, with the window's buffs up, and the stack count where the window counts stacks. The window's flare copy that
--- shows at Full holds the flare on the first build, when Full is chosen again in the same pull, and after a level round trip between pulls, so no flare
--- of a window waits for a level change to be bound.
-local WINDOWS = { { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } }, { "PALADIN", 3, { 20050 }, 2 } }
+-- The druid's antlers (the orb plan's seventh piece) fill a quarter per Eclipse charge on Balance and follow Tiger's Fury in Cat Form on Feral.
+-- Each case holds the tree and its talent, with the window's buffs up, the stack count where the window counts stacks, and the form it is in. The window's
+-- flare copy that shows at Full holds the flare on the first build, when Full is chosen again in the same pull, and after a level round trip between pulls,
+-- so no flare of a window waits for a level change to be bound.
+local WINDOWS = { { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } }, { "PALADIN", 3, { 20050 }, 2 },
+	{ "DRUID", 1, { 408255 }, 3 }, { "DRUID", 2, { 5217 }, nil, 1 } }
+
+-- Holding(tree, stance) -> the setup hook that names the case's talent tree and, for a druid's form, the form it is in.
+local function Holding(tree, stance)
+	return function(e)
+		e.C_SpecializationInfo = { GetSpecialization = function() return tree end }
+		if stance then e.GetShapeshiftFormID = function() return stance end end
+	end
+end
 for _, case in ipairs(WINDOWS) do
 	local class, tree, buffs, count = case[1], case[2], case[3], case[4]
-	local env, K, ns = New(class, nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return tree end } end)
+	local env, K, ns = New(class, nil, Holding(tree, case[5]))
 	local orb = Piece(ns, "crestOrb")
 	assert(orb and orb.window, class .. " tree " .. tree .. ": the centrepiece follows a window")
 	local auras = {}
@@ -474,7 +484,7 @@ end
 -- Full on its first build, before any level is chosen, and the same in a pull after Calm and Full were chosen.
 for _, case in ipairs(WINDOWS) do
 	local class, tree, buffs, count = case[1], case[2], case[3], case[4]
-	local env, K, ns = New(class, nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return tree end } end)
+	local env, K, ns = New(class, nil, Holding(tree, case[5]))
 	local orb = Piece(ns, "crestOrb")
 	local auras = {}
 	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 80 + i, start = 0, duration = 20, count = count } end

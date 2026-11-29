@@ -3,13 +3,13 @@ local R = dofile("Tools/regression/ranged_env.lua")
 local Slots, Seated, Updating, Clean = R.Slots, R.Seated, R.Updating, R.Clean
 local Pose = dofile("Tools/regression/anim_pose.lua")
 
--- A mage's power orb, a hunter's bow, a rogue's vial, a warrior's shield, a paladin's hammer, a warlock's soul shard and a
--- shaman's totem hold the tree's great cooldown and the rail leaves it out (test-actionbars-crest-orb.lua,
--- test-actionbars-crest-shard.lua and test-actionbars-crest-totem.lua own that), so this file's mage, hunter, rogue, warrior,
--- paladin, warlock and shaman rails run with the orb switched off and keep every cooldown on the rail.
+-- A mage's power orb, a hunter's bow, a rogue's vial, a warrior's shield, a paladin's hammer, a warlock's soul shard, a
+-- shaman's totem and a druid's antlers hold the tree's great cooldown and the rail leaves it out (test-actionbars-crest-orb.lua,
+-- test-actionbars-crest-shard.lua, test-actionbars-crest-totem.lua and test-actionbars-crest-antler.lua own that), so this
+-- file's rails for those classes run with the orb switched off and keep every cooldown on the rail.
 local function New(class, opts)
 	if class == "MAGE" or class == "HUNTER" or class == "ROGUE" or class == "WARRIOR" or class == "PALADIN" or class == "WARLOCK"
-		or class == "SHAMAN" then
+		or class == "SHAMAN" or class == "DRUID" then
 		opts = opts or {}
 		local before = opts.before
 		opts.before = function(env, K, ns)

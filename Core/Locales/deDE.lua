@@ -1539,6 +1539,7 @@ ns.Locale.Add({
 	["Fills the crest's opening as your tree's great cooldown returns, and lights your procs inside it."] = "F\195\188llt die \195\150ffnung des Wappens, w\195\164hrend die gro\195\159e Abklingzeit deines Baums zur\195\188ckkehrt, und l\195\164sst deine Procs darin aufleuchten.",
 	["Fills the health bar across or upward."] = "F\195\188llt den Gesundheitsbalken quer oder nach oben.",
 	["Fills the health bar from left to right or from the bottom up."] = "F\195\188llt den Gesundheitsbalken von links nach rechts oder von unten nach oben.",
+	["Fills with Eclipse's charges, Tiger's Fury or your great cooldown, and lights your procs inside."] = "F\195\188llt sich mit den Aufladungen von Finsternis, mit Tigerfuror oder mit deiner gro\195\159en Abklingzeit und l\195\164sst deine Procs darin leuchten.",
 	["Find Layout Mode elements"] = "Elemente im Layoutmodus suchen",
 	["Find an element"] = "Element suchen",
 	["Find settings with words like kicks, bigger text and healing clicks. Off matches labels and help."] = "Findet Optionen mit Begriffen wie unterbrechen, gr\195\182\195\159ere Schrift oder Klickheilung. Aus sucht nur in Beschriftung und Hilfe.",

@@ -1,4 +1,4 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer, the warlock's soul shard and the shaman's totem (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard, #shamans-totem).
+-- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer, the warlock's soul shard, the shaman's totem and the druid's antlers (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard, #shamans-totem, #druids-antlers).
 local _, ns = ...
 
 local K = KstyleUI
@@ -86,6 +86,22 @@ local CLASSES = {
 		procs = {
 			{ token = "shieldGore", spells = { 1323969 }, school = "Fury" },
 			{ token = "shieldReckless", spells = { 1329555 }, stacks = 4, bands = true, school = "Fury", when = { 12319, 12971, 12972, 12973, 12974, 12292 } },
+		},
+	},
+	DRUID = {
+		art = "antler", overlay = "antlerFrame", blend = "BLEND", burst = "medBurstDruid", flare = CLEAR_BURST,
+		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
+		trees = {
+			{ school = "Balance", window = { 408255 }, talent = { 408248 }, stacks = 4 },
+			{ school = "Feral", great = { 22842 }, form = { forms = { 1 }, window = { 5217 } } },
+			{ school = "Restoration", great = { 17116 } },
+		},
+		fallback = { { 29166 }, { 9912, 8905, 6780, 5180, 5179, 5178, 5177, 5176 } },
+		procs = {
+			{ token = "antlerSwift", spells = { 17116 }, school = "Restoration" },
+			{ token = "antlerClear", spells = { 16870, 457342, 467735 }, school = "Feral" },
+			{ token = "antlerClear", spells = { 16870, 457342, 467735 }, school = "Restoration" },
+			{ token = "antlerLacerate", spells = { 1328617, 1328616, 414644, 1235826, 1235827, 414647 }, unit = "target", filter = "HARMFUL|PLAYER", stacks = 5, bands = true, school = "Feral" },
 		},
 	},
 	PALADIN = {
@@ -212,7 +228,11 @@ end
 function Orb.Choices(class)
 	local choices = {}
 	for _, tree in ipairs(CLASSES[class].trees) do
-		local school, when = tree.school, nil
+		local school, when, form = tree.school, nil, tree.form
+		if form then
+			choices[#choices + 1] = { school = school, forms = form.forms, feed = "aura", unit = "player", filter = "HELPFUL", spells = form.window, window = true,
+				known = function() return Orb.School() == school and On() and Medals.Known(form.window) or nil end }
+		end
 		for _, each in ipairs(CLASSES[class].procs) do
 			when = each.school == school and each.when or when
 		end

@@ -61,6 +61,9 @@ local function New(class, spells, opts)
 			e.AuraContainerSortMethod, e.AuraContainerSortDirection = { Default = 0, AuraInstanceIDOnly = 8 }, { Normal = 0, Reverse = 1 }
 		end,
 	})
+	-- The druid's antlers hold a long cooldown off the rim and the top gem (test-actionbars-crest-antler.lua owns them), so this
+	-- file builds without them.
+	K.Options.Write("ActionBars", "crestOrb", false)
 	AB.Enable(env, K)
 	-- The crest rail takes the long cooldowns it seats off the rim, the top gem and the ankh, and test-actionbars-crest-rail.lua
 	-- owns the rail and that hand-back, so this file reads the other pieces with the rail off and leaves its piece out.

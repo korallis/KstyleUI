@@ -1539,6 +1539,7 @@ ns.Locale.Add({
 	["Fills the crest's opening as your tree's great cooldown returns, and lights your procs inside it."] = "Llena la abertura del emblema a medida que vuelve el gran tiempo de reutilizaci\195\179n de tu rama, y enciende dentro tus efectos activados.",
 	["Fills the health bar across or upward."] = "Llena la barra de salud a lo ancho o hacia arriba.",
 	["Fills the health bar from left to right or from the bottom up."] = "Llena la barra de salud de izquierda a derecha o de abajo arriba.",
+	["Fills with Eclipse's charges, Tiger's Fury or your great cooldown, and lights your procs inside."] = "Se llena con las cargas de Eclipse, con Furia del tigre o con tu gran tiempo de reutilizaci\195\179n, e ilumina tus procs en su interior.",
 	["Find Layout Mode elements"] = "Buscar elementos del modo Dise\195\177o",
 	["Find an element"] = "Buscar un elemento",
 	["Find settings with words like kicks, bigger text and healing clicks. Off matches labels and help."] = "Busca ajustes con palabras como cortes, texto grande o curar con clics. Al desactivar solo busca en etiquetas y ayuda.",
