@@ -173,10 +173,11 @@ do
 end
 
 -- Profiles deleted after an account import, in each order a player can reach a replacement under a name Restore once
--- saved: Restore never switches to, copies over, assigns or names a profile made by hand afterwards. A deleted
--- profile's place falls back as Store.DeleteProfile does for live choices: this character stays on its profile and
--- gets the backup's settings, the alt loses its assignment and uses Default at its next login, the hotkey slot is
--- freed, and the specialization choice uses the profile this character is on.
+-- saved: with the player back on the imported copy, Restore never switches to, copies over, assigns or names a
+-- profile made by hand afterwards. A deleted profile's place falls back as Store.DeleteProfile does for live
+-- choices: this character stays on its profile and gets the backup's settings, the alt loses its assignment and
+-- uses Default at its next login, the hotkey slot is freed, and the specialization choice uses the profile this
+-- character is on.
 for _, case in ipairs({
 	{ name = "deleted, then a replacement under the old name", steps = function(K, profile)
 		assert(K.Store.DeleteProfile(profile))
