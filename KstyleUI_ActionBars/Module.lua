@@ -466,8 +466,10 @@ end
 
 local function OnLayout(_, key, reason)
 	if key == "actionbars.crest" then ns.Slab.CrestMoved() end
-	if (key == "actionbars.bar1" or key == "actionbars.bar2") and next(ns.Config("slabSeat") or {}) and not K.Setup.Layouts.SlabSeated(key) then
-		K.Store.Module(MODULE).slabSeat = {}
+	local seat = (key == "actionbars.bar1" or key == "actionbars.bar2") and K.Store.Module(MODULE).slabSeat
+	if seat and seat[key:match("%.(.+)$")] and not K.Setup.Layouts.SlabSeated(key, true) then
+		seat[key:match("%.(.+)$")] = nil
+		if not (seat.bar1 or seat.bar2) then K.Store.Module(MODULE).slabSeat = {} end
 		K.Callbacks.Fire("SettingChanged", MODULE, "slabApplied", true)
 	end
 	if reason == "scale" then return end

@@ -419,7 +419,7 @@ function ns.SettleJoin(seat)
 				ClearPlaces()
 			else
 				local kept = { layout = K.Layout.Identity() }
-				for _, key in ipairs(PAIR) do kept[key] = KeepPlace(K.Layout.Saved("medallions:actionbars." .. key)) end
+				for _, key in ipairs(PAIR) do kept[key] = K.Setup.Layouts.SlabSeat(key) end
 				settings.slabSeat = kept
 			end
 			K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", true)

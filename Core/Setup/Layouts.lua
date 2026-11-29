@@ -446,20 +446,34 @@ function Layouts.SlabJoined(saved)
 	return saved.slab ~= false
 end
 
-local SEAT_FIELDS = { "anchor", "x", "y" }
+local SEAT_PLACE, SEAT_LINK = { "anchor", "x", "y" }, { "attachTo", "side", "offset", "link" }
 
-function Layouts.SlabSeated(key)
+local function Same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+	for k, v in pairs(a) do
+		if not Same(v, b[k]) then return false end
+	end
+	for k in pairs(b) do
+		if a[k] == nil then return false end
+	end
+	return true
+end
+
+function Layouts.SlabSeat(bar)
+	local styled, plain, out = ns.Layout.Saved("medallions:actionbars." .. bar) or {}, ns.Layout.Saved("actionbars." .. bar) or {}, {}
+	for _, field in ipairs(SEAT_PLACE) do out[field] = styled[field] end
+	for _, field in ipairs(SEAT_LINK) do out[field] = plain[field] end
+	return out
+end
+
+function Layouts.SlabSeated(key, anyStyle)
 	if key ~= "actionbars.bar1" and key ~= "actionbars.bar2" or not ns.Store.IsLoaded() then return false end
 	local bars = ns.Store.Module("ActionBars")
 	local seat = bars.slabSeat
-	if type(seat) ~= "table" or seat.layout == nil or seat.layout ~= ns.Layout.Identity() or not Layouts.SlabJoined(bars) then return false end
-	for _, bar in ipairs({ "bar1", "bar2" }) do
-		local now, kept = ns.Layout.Saved("medallions:actionbars." .. bar) or {}, seat[bar] or {}
-		for _, field in ipairs(SEAT_FIELDS) do
-			if now[field] ~= kept[field] then return false end
-		end
-	end
-	return true
+	if type(seat) ~= "table" or seat.layout == nil or not anyStyle and ns.HudStyle.Current() ~= "medallions" then return false end
+	if seat.layout ~= ns.Layout.Identity() or not Layouts.SlabJoined(bars) then return false end
+	local bar = key:match("%.(.+)$")
+	return seat[bar] ~= nil and Same(Layouts.SlabSeat(bar), seat[bar])
 end
 
 local function Grouped(saved, key, style)

@@ -217,11 +217,18 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	assert(Slab.frame:IsShown() and Slab.Pair(), what .. " same-name replacement out of line, joined: the slab is seated")
 	At(K.Layout, replacedAt, "same-name replacement, joined")
 	Untouched("same-name replacement, joined")
-	-- Moving bar 2 in that layout ends the seat: the bars stand where the layout now says.
+	-- Moving bar 2 in that layout ends its seat only: bar 2 stands where it was moved and bar 1, untouched, stays where it was drawn.
+	local seated1 = { K.Layout.Rect("actionbars.bar1") }
 	place = K.Layout.Get("actionbars.bar2")
 	assert(K.Layout.Set("actionbars.bar2", "x", place.x + 8))
 	env.RunTimers()
-	assert(next(cfg.slabSeat) == nil and not Slab.Pair(), what .. " seated, then bar 2 moved: the seat ends")
+	assert(cfg.slabSeat.bar2 == nil and cfg.slabSeat.bar1 and not Slab.Pair(), what .. " seated, then bar 2 moved: bar 2's seat ends")
+	Same({ seated1 }, { { K.Layout.Rect("actionbars.bar1") } }, px, what .. " seated, then bar 2 moved: bar 1 stays")
+	assert(K.Layout.Get("actionbars.bar2").x == place.x + 8, what .. " seated, then bar 2 moved: bar 2 is where it was moved")
+	place = K.Layout.Get("actionbars.bar1")
+	assert(K.Layout.Set("actionbars.bar1", "y", place.y + 4))
+	env.RunTimers()
+	assert(next(cfg.slabSeat) == nil, what .. " seated, then bar 1 moved too: the seat ends")
 	assert(K.Layout.Saved("medallions:actionbars.bar2").y == replacedAt.bar2.y and K.Layout.Saved("medallions:actionbars.bar1").x == replacedAt.bar1.x, what .. " seated, then bar 2 moved: the layout keeps its other places")
 	K.Layout.ApplyNamed(nil, replaced)
 	env.RunTimers()
@@ -251,11 +258,25 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	At(FK2.Layout, theirAt, "imported under a same-name layout, joined")
 	local link = FK2.Layout.Saved("actionbars.bar2")
 	assert(link.attachTo == "actionbars.bar1", what .. " imported under a same-name layout, joined: bar 2 keeps its attachment")
-	-- Dragging the attached bar 2 while seated saves a place, which ends the seat.
-	local l, b, w, h = FK2.Layout.Rect("actionbars.bar2")
-	FK2.Layout.Update("actionbars.bar2", FK2.Layout.Movement("actionbars.bar2", l + 8, b, w, h), "nudge:actionbars.bar2")
+	-- Frames ignores the Medallions seat: bar 2 stands on its saved attachment above bar 1, and the seat waits for Medallions.
+	FK2.Options.Write("HudStyle", "style", "frames")
 	far.RunTimers()
-	assert(next(FK2.Store.Module("ActionBars").slabSeat) == nil and not fns.Slab.Pair(), what .. " seated with bar 2 attached, then dragged: the seat ends")
+	local l1, b1, _, h1 = FK2.Layout.Rect("actionbars.bar1")
+	local _, b2 = FK2.Layout.Rect("actionbars.bar2")
+	assert(math.abs(b2 - (b1 + h1 + (link.offset or 0))) <= px and next(FK2.Store.Module("ActionBars").slabSeat), what .. " seated, under Frames: bar 2 follows its attachment above bar 1")
+	FK2.Options.Write("HudStyle", "style", "medallions")
+	far.RunTimers()
+	assert(fns.Slab.Pair(), what .. " seated, back under Medallions: the slab is seated again")
+	-- Dragging the attached bar 2 while seated saves the drop through its attachment, which ends its seat and leaves the bar where the drag showed it.
+	local l, b, w, h = FK2.Layout.Rect("actionbars.bar2")
+	FK2.Layout.Preview("actionbars.bar2", l + 8, b + 6, w, h)
+	local shown = { FK2.Layout.Rect("actionbars.bar2") }
+	FK2.Layout.Update("actionbars.bar2", FK2.Layout.Movement("actionbars.bar2", l + 8, b + 6, w, h), "nudge:actionbars.bar2")
+	far.RunTimers()
+	assert(FK2.Store.Module("ActionBars").slabSeat.bar2 == nil and not fns.Slab.Pair(), what .. " seated with bar 2 attached, then dragged: bar 2's seat ends")
+	assert(math.abs(shown[2] - (b + 6)) <= px, what .. " seated with bar 2 attached, dragged: the drag shows the drop's height")
+	Same({ shown }, { { FK2.Layout.Rect("actionbars.bar2") } }, px, what .. " seated with bar 2 attached, then dragged: bar 2 stays where the drag showed it")
+	assert(FK2.Layout.Saved("actionbars.bar2").attachTo == "actionbars.bar1", what .. " seated with bar 2 attached, then dragged: the attachment stays")
 	assert(#far._errors == 0 and FK2.ErrorCount() == 0, AB.Errors(far))
 
 	-- Back on the profile's own layout, the profile detached under the named layout joins at its own places.

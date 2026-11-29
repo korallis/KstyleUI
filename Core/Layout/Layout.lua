@@ -510,10 +510,10 @@ function Layout.CanAttach(key, target)
 	return true
 end
 
-local function LinkTarget(el)
+local function LinkTarget(el, seated)
 	local key = el.settings.attachTo
 	local target = key ~= "" and elements[key]
-	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) and not ns.Setup.Layouts.SlabSeated(el.key) then
+	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) and (seated or not ns.Setup.Layouts.SlabSeated(el.key)) then
 		return target
 	end
 end
@@ -531,8 +531,8 @@ function Layout.SideOptions()
 	return sideOptions
 end
 
-local function LinkedRect(el, w, h, offset)
-	local target = LinkTarget(el)
+local function LinkedRect(el, w, h, offset, seated)
+	local target = LinkTarget(el, seated)
 	if not target then return end
 	local l, b, tw, th = Layout.Rect(target.key)
 	local link = el.settings.link
@@ -1684,7 +1684,7 @@ end
 
 function Layout.Movement(key, left, bottom, w, h)
 	local el = elements[key]
-	local l, b, side = LinkedRect(el, w, h, 0)
+	local l, b, side = LinkedRect(el, w, h, 0, true)
 	if el.presetLink and not (Entry(el.key) or {}).attachTo then l, side = nil, nil end
 	if side == "point" then
 		local link = Copy(el.settings.link)
@@ -1715,7 +1715,7 @@ function Layout.Preview(key, left, bottom, w, h, scale)
 	end
 	local rw, rh = Layout.RootSize()
 	local move = Layout.Movement(key, left, bottom, w, h)
-	if move.offset then left, bottom = LinkedRect(el, w, h, move.offset) end
+	if move.offset then left, bottom = LinkedRect(el, w, h, move.offset, true) end
 	left, bottom = Layout.Clamp(key, left, bottom, w, h)
 	local anchor, x, y = G.Position(left, bottom, w, h, rw, rh, el.settings.anchor)
 	frame:ClearAllPoints()
