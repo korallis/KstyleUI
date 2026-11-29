@@ -415,6 +415,8 @@ do
 		local ratio = (math.max(ink, under) + 0.05) / (math.min(ink, under) + 0.05)
 		assert(ratio >= 4.5, ("the compose body text reads at %.2f:1 on the send form's %s box over world %d; body text needs 4.5:1"):format(ratio, fill, world))
 	end
+	-- The owner chose to brighten the compose text and keep Blizzard's font, so drafts wrap as before.
+	assert(W.LastCall(made.compose, "SetFont") == nil and W.LastCall(made.compose, "SetFontObject") == nil, "the compose box keeps its own font")
 	assert(Skinned(K, made.mail, "Window") and Skinned(K, made.letter, "Window"), "the mailbox and open letters are glass windows")
 	assert(Skinned(K, made.mail, "Tabs"), "the inbox and send tabs are skinned")
 	assert(Hidden(made.inboxBg) and Hidden(made.bar), "the inbox paper and the send form's bars are hidden")
