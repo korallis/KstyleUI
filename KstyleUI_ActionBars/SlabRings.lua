@@ -24,7 +24,7 @@ local CAST_EVENTS = {
 	UNIT_SPELLCAST_STOP = "clear",
 }
 local NONE = {}
-local state = { embers = {}, lates = {}, watched = {}, units = {} }
+local state = { embers = {}, lates = {}, watched = {}, units = {}, live = {} }
 Rings.state = state
 
 local function Pop(region, seconds)
@@ -310,11 +310,11 @@ local function Readable(event, unit, info)
 	if Medals.Locked() then
 		if not state.quiet then
 			state.quiet = true
-			for _, e in ipairs(state.watched) do
+			for _, e in ipairs(state.live) do
 				Quiet(e)
 			end
 		end
-		for _, e in ipairs(state.watched) do
+		for _, e in ipairs(state.live) do
 			if not ember or event == "UNIT_AURA" and unit == e.unit and Touches(e, info) or event == "PLAYER_TARGET_CHANGED" and e.unit == "target" then
 				Douse(e)
 			end
@@ -324,7 +324,7 @@ local function Readable(event, unit, info)
 	unit = event == "PLAYER_TARGET_CHANGED" and "target" or unit
 	local full, now = state.quiet ~= false or unit == nil, type(GetTime) == "function" and GetTime() or 0
 	state.quiet = false
-	for _, e in ipairs(state.watched) do
+	for _, e in ipairs(state.live) do
 		if not (e.piece:IsVisible() and (ember or e.piece.recall)) then
 			Quiet(e)
 			Douse(e)
@@ -510,16 +510,26 @@ end
 local function Listen()
 	local cast, spark = state.cast == true, state.spark == true
 	local ember, swing = state.enabled and (EmberOn() or Calls()), state.enabled and MELEE_FORMS and ns.Config("crestSwing") ~= false and Trackers.state.form ~= nil
-	local units, members, picked = {}, {}, {}
+	local live, alive, units, members, picked = {}, {}, {}, {}, {}
 	for _, e in ipairs(ember and state.watched or NONE) do
 		local member = Member(e.unit)
-		if not picked[e.unit] and Medals.Live(e.piece) and (not member or (e.piece.top or e.piece):IsVisible()) then
-			picked[e.unit] = true
-			local list = member and members or units
-			list[#list + 1] = e.unit
+		if Medals.Live(e.piece) and (not member or (e.piece.top or e.piece):IsVisible()) then
+			live[#live + 1], alive[e] = e, true
+			if not picked[e.unit] then
+				picked[e.unit] = true
+				local list = member and members or units
+				list[#list + 1] = e.unit
+			end
 		end
 	end
-	ember = ember and (units[1] ~= nil or members[1] ~= nil)
+	for _, e in ipairs(state.live) do
+		if not alive[e] then
+			Quiet(e)
+			Douse(e)
+		end
+	end
+	state.live = live
+	ember = ember and live[1] ~= nil
 	table.sort(units)
 	table.sort(members)
 	local key = table.concat({ tostring(state.enabled), tostring(cast), tostring(spark), tostring(ember), tostring(swing), table.concat(units, " "), table.concat(members, " ") }, ",")

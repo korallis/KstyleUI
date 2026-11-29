@@ -298,6 +298,119 @@ for _, case in ipairs({ { "ROGUE", { 1752, 2098 }, "ActionBars.SlabJewels PLAYER
 	Clean(env, K, case[1] .. " Crest element")
 end
 
+-- Frames over a built crest: the crest's own ring watchers are doused once as it goes, the row's rings read the
+-- player's auras at once, then the row's aura and target work, restricted or not, touches only the row's watchers.
+do
+	local env, K, ns = Start("PRIEST", PRIEST, {})
+	local R = ns.SlabRings.state
+	env._now = 100
+	env._auraData["player10060"] = { auraInstanceID = 3, expirationTime = 110, duration = 15, sourceUnit = "player" }
+	env.FireEvent("UNIT_AURA", "player")
+	local lit = {}
+	for _, e in ipairs(R.live) do
+		if e.lit and e.late.start == 95 then lit[#lit + 1] = e end
+	end
+	assert(lit[1], "Power Infusion on the player with 10 s of 15 left arms the crest's ring timing")
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	local live, cached, touched, row = {}, 0, 0
+	for _, e in ipairs(R.live) do
+		live[e] = true
+		if e.ids[10060] and e.unit == "player" then row = e end
+	end
+	for _, e in ipairs(lit) do
+		assert(not live[e] and not e.lit and e.late.start == nil, "Frames clears the hidden crest's ring timing as it goes")
+	end
+	assert(row and row.lit and row.late.start == 95, "the Frames row's Power Infusion ring reads the player's aura at once")
+	for _, e in ipairs(R.watched) do
+		if not live[e] then
+			cached = cached + 1
+			for _, g in ipairs({ e.flicker or false, e.late and e.late.show or false }) do
+				if g then
+					local stop = g.Stop
+					g.Stop = function(...) touched = touched + 1 return stop(...) end
+				end
+			end
+		end
+	end
+	assert(cached > 0, "the hidden crest keeps cached ring watchers")
+	env.FireEvent("UNIT_AURA", "player")
+	assert(touched == 0, "an aura change on the player under Frames reworks " .. touched .. " of the hidden crest's ring watchers")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	env.FireEvent("UNIT_AURA", "player")
+	env.SetTarget(true)
+	env.SetTarget(false)
+	assert(touched == 0, "while auras are secret, the Frames row's aura and target work reworks " .. touched .. " of the hidden crest's ring watchers")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	Clean(env, K, "priest Frames over a built crest")
+end
+
+-- Frames over a warrior's built crest, which watches the same units as the warrior's row: an expiring Battle Shout
+-- stops flickering on the crest as it goes and flickers on the row at once.
+do
+	local env, K, ns = Start("WARRIOR", WARRIOR, {})
+	local R, shout, crest = ns.SlabRings.state, Crest(ns, "crestShout")
+	for _, e in ipairs(R.watched) do
+		if e.piece == shout and e.flicker then crest = e end
+	end
+	env._now = 100
+	env._auraData["player6673"] = { auraInstanceID = 1, expirationTime = 110, duration = 120, sourceUnit = "player" }
+	env.FireEvent("UNIT_AURA", "player")
+	assert(crest and crest.flicker:IsPlaying(), "Battle Shout with 10 s of 120 left flickers its crest medal")
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	local row
+	for _, e in ipairs(R.live) do
+		if e.ids[6673] and e.flicker then row = e end
+	end
+	assert(not crest.flicker:IsPlaying(), "Frames stops the hidden crest's Battle Shout flicker")
+	assert(row and row ~= crest and row.flicker:IsPlaying(), "the Frames row's Battle Shout flickers at once")
+	env._auraData["player6673"] = nil
+	Clean(env, K, "warrior Frames over a built crest")
+end
+
+-- In a boss pull auras are secret, and Show the crest off fades the crest at once. A priest's Power Infusion on the
+-- target arms its ring's amber and red timing; a target swap while the crest is faded must not leave that timing
+-- armed for the new target when it shows again before the restriction lifts.
+do
+	local env, K, ns, heard = Start("PRIEST", PRIEST, {})
+	assert(Crest(ns, "crestPopoffs"), "Power Infusion's pop-off shows")
+	env.SetTarget(true)
+	Slots.Set(env, "target", { { id = 10060, start = 0, duration = 15, mine = true } })
+	local ring
+	for _, e in ipairs(ns.SlabRings.state.watched) do
+		if e.unit == "target" and e.late and e.ids[10060] and e.piece:IsVisible() then ring = e end
+	end
+	assert(ring, "the pop-off's target slot shows with its ring")
+	env._now = 100
+	env._auraData["target10060"] = { auraInstanceID = 7, expirationTime = 110, duration = 15, sourceUnit = "player" }
+	env.FireEvent("UNIT_AURA", "target")
+	assert(ring.lit and ring.late.start == 95, "Power Infusion with 10 s of 15 left arms the target ring's timing")
+	env._aurasSecret = true
+	env.SetCombat(true)
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	K.Options.Write("ActionBars", "crest", false)
+	env.RunTimers()
+	assert(not ns.Slab.HubShown(), "in combat Show the crest off fades the crest at once")
+	local hidden = Heard(env, heard)
+	assert(#hidden == 0, "faded in combat while auras are secret, the crest still handles " .. table.concat(hidden, ", "))
+	env._auraData["target10060"] = nil
+	K.Options.Write("ActionBars", "crest", true)
+	env.RunTimers()
+	assert(not ns.Slab.HubShown(), "in combat Show the crest on waits for combat to end")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(ns.Slab.HubShown(), "once combat ends the crest shows again, with auras still secret")
+	assert(not ring.lit and ring.late.start == nil, "shown again while auras are secret after a target swap, the target ring holds no timing from the old target")
+	Slots.Set(env, "target", nil)
+	Clean(env, K, "priest faded in a boss pull")
+end
+
 -- Hidden in combat while auras are secret: the bars change once combat ends, and the hidden crest hears nothing even
 -- before the restriction lifts. Shown again while auras are still secret, it rereads the target medals for the
 -- target picked while it was hidden, and once the restriction lifts it works whole.
