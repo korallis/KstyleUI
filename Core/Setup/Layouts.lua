@@ -1056,7 +1056,9 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
 		local sign, offset = key == "actionbars.bar4" and -1 or 1, 2 * slab.pad + gap
 		parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or parent
-		return { anchor = "BOTTOM", x = parent.x + sign * (reach / 2 + offset + w / 2), y = parent.y + tall - h, attachTo = lower, side = sign < 0 and "leftTop" or "rightTop", offset = offset }
+		local place = { anchor = "BOTTOM", x = parent.x + sign * (reach / 2 + offset + w / 2), y = parent.y + tall - h, attachTo = lower, side = sign < 0 and "leftTop" or "rightTop", offset = offset }
+		if sign < 0 then place.clear, place.clearPad, place.clearGap = "chat.main", slab.pad, gap end
+		return place
 	end
 	local base = Base(key)
 	if fives then

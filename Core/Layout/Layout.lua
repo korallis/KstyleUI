@@ -531,6 +531,19 @@ function Layout.SideOptions()
 	return sideOptions
 end
 
+local function Cleared(el, left, bottom, w, h)
+	local key = el.clear
+	if not key or (Entry(el.key) or {}).attachTo or not elements[key] then return bottom end
+	local saved = Entry(key)
+	if not (saved and (saved.anchor or saved.x or saved.y)) or saved.attachTo and saved.attachTo ~= "" then return bottom end
+	local cl, cb, cw, ch = Layout.Rect(key)
+	local pad = el.clearPad
+	if cl and left - pad < cl + cw and cl < left + w + pad and bottom - pad < cb + ch and cb < bottom + h + pad then
+		return cb + ch + pad + el.clearGap
+	end
+	return bottom
+end
+
 local function LinkedRect(el, w, h, offset)
 	local target = LinkTarget(el)
 	if not target then return end
@@ -547,10 +560,11 @@ local function LinkedRect(el, w, h, offset)
 	local s = SIDES[el.settings.side]
 	local side, along = s[1], s[2]
 	offset = offset or el.settings.offset
-	if side == "above" then return l + (tw - w) * along, b + th + offset, side end
-	if side == "below" then return l + (tw - w) * along, b - h - offset, side end
-	if side == "left" then return l - w - offset, b + (th - h) * along, side end
-	return l + tw + offset, b + (th - h) * along, side
+	if side == "above" then l, b = l + (tw - w) * along, b + th + offset
+	elseif side == "below" then l, b = l + (tw - w) * along, b - h - offset
+	elseif side == "left" then l, b = l - w - offset, b + (th - h) * along
+	else l, b = l + tw + offset, b + (th - h) * along end
+	return l, Cleared(el, l, b, w, h), side
 end
 
 local MATCH = { width = "matchWidth", height = "matchHeight" }
@@ -638,7 +652,7 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled, el.presetLink = {}, nil
+	el.styled, el.presetLink, el.clear = {}, nil, nil
 	if over then
 		for field, always in pairs(STYLED) do
 			local opt = STYLED_OPT[field]
@@ -652,6 +666,7 @@ local function StyleDefault(el)
 		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
+			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
 		end
 		Aspect(el, d, style)
 	end

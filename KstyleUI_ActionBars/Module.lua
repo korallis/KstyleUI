@@ -99,10 +99,9 @@ local function ApplyAll(geometryOnly)
 		return
 	end
 	local _, seat = ns.ApplyJoin()
-	local extra = ns.ApplyExtraBars()
+	ns.ApplyExtraBars()
 	HoldSlab(function() ApplyBars(geometryOnly) end)
 	if seat then ns.SettleJoin(seat) end
-	if extra == "beside" then ns.ClearExtraChat() end
 	if ns.flyout and ns.flyout.frame then
 		local frame = ns.flyout.frame
 		frame:SetAttribute("gap", K.Widgets.Snap(frame, K.Tokens.Size("actionGap")))

@@ -292,4 +292,42 @@ for _, layout in ipairs({ "beside", "fives" }) do
 		Near(rect[2], preset[key][2], layout .. ": " .. key .. " bottom at its preset place")
 	end
 end
+-- From the review of the Beside the slab links: a saved chat window where bar 4 would stand lifts bar 4 over it
+-- without saving a place, so bar 4 still follows bar 1 when its Button size grows, and Off leaves the saved places as
+-- they were, in the profile's own layout or in a named layout that holds the chat window.
+for _, inNamed in ipairs({ false, true }) do
+	local what = inNamed and "a named layout's chat" or "the profile's chat"
+	local env, K = AB.New({ width = 1920, height = 1080 })
+	AB.Enable(env, K)
+	local chat = env.CreateFrame("Frame", nil, K.Scale.Root())
+	chat:SetSize(442, 186)
+	K.Layout.Register(chat, "chat.main", K.Setup.Layouts.Default("chat.main"), { module = "Chat" })
+	local named = inNamed and { ["chat.main"] = { anchor = "BOTTOMLEFT", x = 18, y = 18 } } or nil
+	if named then K.Layout.ApplyNamed(named) else K.Layout.Update("chat.main", { anchor = "BOTTOMLEFT", x = 18, y = 18 }) end
+	env.RunTimers()
+	local positions = K.Store.Layout()
+	local profile, namedCopy = C.DeepCopy(positions), C.DeepCopy(named)
+	local pad = K.Setup.Layouts.MEDALLIONS_SLAB.pad
+	local function Clear(why)
+		local x, y, w, h = K.Layout.Rect("actionbars.bar4")
+		local cx, cy, cw, ch = K.Layout.Rect("chat.main")
+		local bx = K.Layout.Rect("actionbars.bar1")
+		assert(x + w + pad <= cx or cx + cw <= x - pad or y + h + pad <= cy or cy + ch <= y - pad, why .. ": bar 4 is clear of " .. what)
+		assert(x + w <= bx, why .. ": bar 4 stays on bar 1's outer side")
+	end
+	K.Options.Write("ActionBars", "extraBarsLayout", "beside")
+	env.RunTimers()
+	Clear("Beside the slab")
+	assert(not positions["medallions:actionbars.bar4"] and not positions["actionbars.bar4"], what .. ": the lift saves no place for bar 4")
+	assert(C.DeepEqual(named, namedCopy), what .. ": the lift leaves the named layout alone")
+	K.Options.Write("ActionBars", "bar1.size", 64)
+	K.Options.Write("ActionBars", "bar2.size", 64)
+	env.RunTimers()
+	Clear("Button size 64")
+	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	env.RunTimers()
+	assert(C.DeepEqual(positions, profile), what .. ": Off leaves the profile's saved places as they were")
+	assert(C.DeepEqual(named, namedCopy), what .. ": Off leaves the named layout as it was")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
+end
 print("ok extra bar presets: settings, editing, restoration and combat on five screens")

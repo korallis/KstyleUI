@@ -511,19 +511,6 @@ function ns.SettleJoin(seat)
 	end
 end
 
-function ns.ClearExtraChat()
-	local saved = K.Store.Layout()["chat.main"]
-	if not (saved and (saved.anchor or saved.x or saved.y)) then return end
-	local l, b, w, h = K.Layout.Rect("chat.main")
-	local x, y, bw, bh = K.Layout.Rect("actionbars.bar4")
-	if not (l and x) then return end
-	local pad = K.Setup.Layouts.MEDALLIONS_SLAB.pad
-	if x - pad < l + w and l < x + bw + pad and y - pad < b + h and b < y + bh + pad then
-		local _, _, _, gap = K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), "actionbars.bar1", nil, "medallions")
-		K.Layout.Update("actionbars.bar4", K.Layout.Movement("actionbars.bar4", x, b + h + pad + gap, bw, bh))
-	end
-end
-
 local function Label(def)
 	local element = K.Setup and K.Setup.Layouts and K.Setup.Layouts.Element(def.element)
 	return element and element.label or def.key
