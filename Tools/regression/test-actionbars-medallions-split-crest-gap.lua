@@ -3,12 +3,12 @@ local Suite = dofile("Tools/regression/suite_env.lua")
 
 -- Screens the report measured, from the coarsest pixel to the finest; 3456x2234 is a 16:10 laptop, which Scale files
 -- under 16:9. joined is the Button size the player raised before turning Join off: Join off then keeps the bars where
--- the joined slab stood them, which is where they now stand detached, so it saves no place, while a saved place
--- would hold each bar's centre and grow it back over the crest at 64. 52 is the size whose joined place came a
+-- the joined slab stood them, which is also their detached default place, so it saves no place; a saved place would
+-- hold each bar's centre and grow it back over the crest at 64. 52 is the size whose joined place came a
 -- rounding error off the detached one at 3440x1440 (KSTY-297).
 local SCREENS = { { 1280, 720 }, { 1920, 1080, joined = 49 }, { 3456, 2234 }, { 3840, 2160, joined = 52 } }
 -- The report's smallest and largest sizes: at 49 the bars stood about 27 units over each other at 1920x1080, and
--- 64 is the largest Button size. Beside the slab then joins on the same HUD, so its sizes run back down.
+-- 64 is the largest Button size. Beside the slab then goes on for the same HUD, so its sizes run back down.
 local MODES = {
 	{ label = "Join off", sizes = { 49, 64 } },
 	{ label = "Join off with Beside the slab", extra = "beside", sizes = { 64, 49 } },
