@@ -1078,6 +1078,7 @@ end
 local function Hide()
 	state.apart = false
 	Seat(false)
+	for key in pairs(Slab.joined or {}) do Slab.joined[key] = nil end
 	Slab.PlaceSides(false)
 	if Slab.frame and Pinned() then
 		FadeOut(Slab.frame)
@@ -1365,12 +1366,10 @@ local function FitRect(key, bar, plate)
 	local own = plate:GetEffectiveScale()
 	local left, bottom, width, height
 	if key == "consumables" then
-		local header = bar.header
-		local x, y, rx, ry = header:GetLeft(), header:GetBottom(), root:GetLeft(), root:GetBottom()
-		local hs = header:GetEffectiveScale()
-		if Plain(x) and Plain(y) and Plain(rx) and Plain(ry) and Plain(hs) and Plain(unit) and unit > 0 then
-			left, bottom = (x * hs - rx * unit) / unit, (y * hs - ry * unit) / unit
-			width, height = header:GetWidth() * hs / unit, header:GetHeight() * hs / unit
+		local l, r, t, b = Edges(bar.header)
+		local rl, _, _, rb = Edges(root)
+		if l and rl and Plain(unit) and unit > 0 then
+			left, bottom, width, height = (l - rl) / unit, (b - rb) / unit, (r - l) / unit, (t - b) / unit
 		end
 	else
 		left, bottom, width, height = K.Layout.Rect(bar.def.element)

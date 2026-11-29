@@ -1,4 +1,4 @@
--- test-actionbars-medallions-panel-life.lua: the per-bar Panel choice (the backdrop plan's part 3) through a player's whole session. Joined bars 1 and 2 hide the row by the applied join, not a pending one. The Rows preset keeps its shared slab under bars 4 and 5 until either picks another panel or Backing strip, when each draws its own; while totems hold the slab still in combat, the change waits and lands with the slab. Free size seeds from the fit without saving anything, so Layout undo, reset and a profile switch leave no panel geometry behind, and an attached panel follows its target. Gamepad mode takes free panels out of Layout Mode with their bars. A saved free panel comes back after a reload, hides with a combat-only bar and fades with it. A pet panel chosen on purpose stays while both main bars are off. The Consumables bar has no plate by default, its free panel starts on the docked bar's fit, and its saved panel returns once the bar is built. Checked at 1920x1080, 2560x1440 and 5120x1440.
+-- test-actionbars-medallions-panel-life.lua: the per-bar Panel choice (the backdrop plan's part 3) through a player's whole session. Joined bars 1 and 2 hide the row by the applied join, not a pending one. The Rows preset keeps its shared slab under bars 4 and 5 until either picks another panel or Backing strip, when each draws its own; while totems hold the slab still in combat, the change waits and lands with the slab. Free size seeds from the fit without saving anything, so Layout undo, reset and a profile switch leave no panel geometry behind, and an attached panel follows its target and matches its width. A chosen bar 4 panel shows on the first refresh after both main bars go off. Gamepad mode takes free panels out of Layout Mode with their bars. A saved free panel comes back after a reload, hides with a combat-only bar and fades with it. A pet panel chosen on purpose stays while both main bars are off. The Consumables bar has no plate by default, its free panel starts on the docked bar's fit, and its saved panel returns once the bar is built. Checked at 1920x1080, 2560x1440 and 5120x1440.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -88,6 +88,17 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	env.SetCombat(false)
 	env.RunTimers()
 	assert(not Slab.joined.bar4 and Plate("bar4") and Plate("bar5"), what .. " rows after combat: bar 4's free panel and bar 5's own plate land with the lower slab")
+	Write("bar4.panel", "fit")
+	-- One refresh with both main bars off, so no later refresh can mend what the first one placed.
+	cfg.bar1.enabled, cfg.bar2.enabled = false, false
+	Slab.Refresh()
+	assert(Plate("bar4") and not Plate("bar5"), what .. " rows, one refresh with both main bars off: bar 4's chosen panel shows as the slab goes")
+	cfg.bar1.enabled, cfg.bar2.enabled = true, true
+	Write("bar1.enabled", false)
+	Write("bar2.enabled", false)
+	assert(Plate("bar4") and not Plate("bar5"), what .. " rows with both main bars off: bar 4's chosen panel shows once the slab goes, bar 5 left on its default stays bare")
+	Write("bar1.enabled", true)
+	Write("bar2.enabled", true)
 	Write("bar4.panel", "")
 	Write("extraBarsLayout", "off")
 
@@ -122,7 +133,14 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	Near(moved, { attached[1] + 60 * unit, attached[2] + 30 * unit, attached[3] + 60 * unit, attached[4] + 30 * unit }, px, what .. ": the attached panel follows bar 2")
 	assert(K.Layout.Update("actionbars.bar2", { x = bar2.x, y = bar2.y }))
 	env.RunTimers()
-	assert(K.Layout.Update(PANEL, { attachTo = "", width = w + 200 }))
+	assert(K.Layout.Update(PANEL, { matchWidth = true }))
+	env.RunTimers()
+	local function Wide(region) local e = Rect(region); return e[3] - e[1] end
+	assert(math.abs(Wide(Plate("bar1")) - Wide(ns.bars.bar2.holder)) <= px, what .. ": Match width sizes the panel to bar 2")
+	Write("bar2.buttons", 6)
+	assert(math.abs(Wide(Plate("bar1")) - Wide(ns.bars.bar2.holder)) <= px and Wide(Plate("bar1")) < fitted[3] - fitted[1], what .. ": a narrower bar 2 narrows the matched panel")
+	Write("bar2.buttons", 12)
+	assert(K.Layout.Update(PANEL, { attachTo = "", matchWidth = false, width = w + 200 }))
 	env.RunTimers()
 	K.Layout.Exit(true)
 	env.RunTimers()
