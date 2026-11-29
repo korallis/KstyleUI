@@ -463,10 +463,10 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 				for _, list in ipairs(Measured("crestRail") and { railPiece.order, railPiece.spare } or {}) do
 					for _, seat in ipairs(list) do
 						-- Only the aura sheet each mage seat's sigil publishes; the rail's own sheets and its lookup order are test-actionbars-crest-rail's.
-						-- A sigil with a rail copy (`rail<Name>`, SlabRail.lua's Mark) draws that copy, never the healers' sheet of the same name.
+						-- A sigil with the rail's own animated aura (`auraRail<Name>`, SlabRail.lua's Baked) burns that sheet; only one without it falls back to the sigil's sheet.
 						local sigil = seat.ability.sigil
 						local found, _, _, _, _, aura = pcall(Tokens.Texture, "sigil" .. tostring(sigil))
-						if sigil and found and aura and not pcall(Tokens.Texture, "rail" .. sigil) then need[#need + 1] = Key((Tokens.Texture(aura))) end
+						if sigil and found and aura and not pcall(Tokens.Flipbook, "auraRail" .. sigil) then need[#need + 1] = Key((Tokens.Texture(aura))) end
 					end
 				end
 				for _, name in ipairs(need) do
