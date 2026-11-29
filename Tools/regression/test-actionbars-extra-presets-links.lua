@@ -1,7 +1,9 @@
 -- test-actionbars-extra-presets-links.lua: Beside the slab and Three rows of five link bars 4 and 5 to bars 1 and 2 without closing a loop through the player's saved links, made before or after the pick, and lift bar 4 over a saved chat window without saving a place, also after the chat moves and at a larger Button size (the reviews of the Beside the slab links).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local C = AB.CoreEnv
-local function Near(a, b, why) assert(math.abs(a - b) < 2, why .. ": " .. a .. " ~= " .. b) end
+-- Bars 4 and 5 that leave the preset link out take the preset's anchor, X and Y, which can round to the next
+-- physical pixel from the linked place: bar 5 under Beside the slab stands one pixel (0.75 units at 3440x1440) off.
+local function Near(a, b, px, why) assert(math.abs(a - b) <= px + 1e-6, why .. ": " .. a .. " ~= " .. b) end
 -- From the reviews of the Beside the slab links: a player who attached bar 1 to bar 5 and bar 2 to bar 4, before
 -- picking Beside the slab or Three rows of five or after it applied, in either order, closes a loop with the preset's
 -- links from bar 4 to bar 1 and bar 5 to bar 2. Bars 4 and 5 then keep the places the preset gives them and bars 1 and
@@ -38,9 +40,10 @@ for _, layout in ipairs({ "beside", "fives" }) do
 			assert(K.Layout.Get("actionbars.bar1").attachTo == "actionbars.bar5" and K.Layout.Get("actionbars.bar2").attachTo == "actionbars.bar4", why .. ": bars 1 and 2 keep the player's links")
 		end
 		Linked(what)
+		local px = K.Scale.Pixel(1)
 		for key, rect in pairs(looped) do
-			Near(rect[1], preset[key][1], what .. ": " .. key .. " left at its preset place")
-			Near(rect[2], preset[key][2], what .. ": " .. key .. " bottom at its preset place")
+			Near(rect[1], preset[key][1], px, what .. ": " .. key .. " left at its preset place")
+			Near(rect[2], preset[key][2], px, what .. ": " .. key .. " bottom at its preset place")
 		end
 		K.Options.Write("ActionBars", "bar1.size", 64)
 		K.Options.Write("ActionBars", "bar2.size", 64)
