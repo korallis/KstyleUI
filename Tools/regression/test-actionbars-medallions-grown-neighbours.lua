@@ -1,4 +1,4 @@
--- test-actionbars-medallions-grown-neighbours.lua: KSTY-297, from a 21:9 player's measurements: with Join bars 1 and 2 in the slab off, or with Beside the slab, a bars 1 and 2 Button size above the default keeps bar 1's buttons and plate clear of the pet bar's, bar 2's and bar 4's at 21:9 and wider, also when the size was raised before Join was turned off.
+-- test-actionbars-medallions-grown-neighbours.lua: KSTY-297, from a 21:9 player's measurements: with Join bars 1 and 2 in the slab off, or with Beside the slab, a bars 1 and 2 Button size above the default keeps bar 1's buttons and plate clear of the pet bar's, bar 2's and bar 4's at 21:9 and wider, also when the size was raised before Join was turned off, with the automatic interface size leaving the moved pet and stance plates clear of the chat window.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 
@@ -100,6 +100,8 @@ end
 -- A first-run HUD, joined, whose Button size the player raised before turning Join off. Turning Join off changes
 -- the automatic interface size before the detach applies at 49, and 52 detaches to a place a rounding error off
 -- the detached default; either way Detach must not save a place that holds the bars apart from their default.
+-- The larger bar 1 moves the pet and stance bars out toward the chat window, and their plates reach the side pad
+-- past the buttons: at 49 the plate stood 1.2 units over the chat window until the size check counted that pad.
 -- 3440x1440 is the screen of the report.
 do
 	local screen = { 3440, 1440 }
@@ -110,21 +112,33 @@ do
 			assert(K.Setup.Apply(choice))
 		end)
 		env.RunTimers()
-		SetSize(env, K, joinedSize)
-		K.Options.Write("ActionBars", "slab", false)
-		env.RunTimers()
-		SetSize(env, K, 64)
-		local what = string.format("%dx%d, Button size %d joined, Join off, then 64", screen[1], screen[2], joinedSize)
 		local function Box(key)
 			local x, y, w, h = K.Layout.Rect(key)
 			return { x, y, x + w, y + h }
 		end
+		local pad = K.Setup.Layouts.MEDALLIONS_SIDE.pad
+		local function PlatesClearChat(when)
+			local chat = Box("chat.main")
+			for _, key in ipairs({ "actionbars.pet", "actionbars.stance" }) do
+				local r = Box(key)
+				local plate = { r[1] - pad, r[2] - pad, r[3] + pad, r[4] + pad }
+				assert(Gap(plate, chat) > 0, string.format("%s: %s's plate (left %.1f) is clear of the chat window (right %.1f)", when, key, plate[1], chat[3]))
+				checked = checked + 1
+			end
+		end
+		SetSize(env, K, joinedSize)
+		K.Options.Write("ActionBars", "slab", false)
+		env.RunTimers()
+		PlatesClearChat(string.format("%dx%d, Button size %d joined, then Join off", screen[1], screen[2], joinedSize))
+		SetSize(env, K, 64)
+		local what = string.format("%dx%d, Button size %d joined, Join off, then 64", screen[1], screen[2], joinedSize)
 		local bar1 = Box("actionbars.bar1")
 		for _, key in ipairs({ "actionbars.pet", "actionbars.bar2" }) do
 			local rect = Box(key)
 			assert(Gap(bar1, rect) > 0, string.format("%s: bar 1 (%.1f..%.1f) is clear of %s (%.1f..%.1f)", what, bar1[1], bar1[3], key, rect[1], rect[3]))
 			checked = checked + 1
 		end
+		PlatesClearChat(what)
 		assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. tostring(env._errors[1]))
 	end
 end
