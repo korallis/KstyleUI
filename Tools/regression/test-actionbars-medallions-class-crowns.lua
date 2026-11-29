@@ -20,6 +20,28 @@ local ORDER = { "WARRIOR", "PRIEST", "MAGE", "HUNTER", "DRUID" }
 local SHEETS = { WARRIOR = "Auras\\Pips\\Banner", PRIEST = "Auras\\Pips\\Candle", MAGE = "Auras\\Pips\\Shard", HUNTER = "Auras\\Figures\\Arrow", DRUID = "Auras\\Pips\\Talon" }
 local EXTRA = { "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UPDATE_SHAPESHIFT_FORM", "PLAYER_REGEN_ENABLED" }
 
+-- AGENTS.md, Draw on first show: in game a texture anchored while hidden read IsRectValid false and was not drawn when it
+-- showed, so every shown texture of each piece and of its aura's copies is walked. The maximum's glow is not walked yet.
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+
+local function Pieces(crown)
+	local into = {}
+	for _, p in ipairs(crown.pips) do
+		Undrawn(p.frame, into)
+		for _, bar in ipairs(p.aura.bars) do Undrawn(bar, into) end
+		if p.aura.lit:IsVisible() then Undrawn(p.aura.lit, into) end
+	end
+	return into
+end
+
 local function New(class, opts)
 	opts = opts or {}
 	local env, K, ns = AB.New({
@@ -338,6 +360,8 @@ for _, class in ipairs(ORDER) do
 	end })
 	local crown = ns.SlabCrown.state.crown
 	local function Burning()
+		local undrawn = not env._aurasSecret and Pieces(crown) or {}
+		assert(#undrawn == 0, class .. ": " .. #undrawn .. " shown crown textures have an invalid rect and are not drawn, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
 		local lit = {}
 		for i, p in ipairs(crown.pips) do
 			local a = p.aura

@@ -58,7 +58,7 @@ local function Burn(bar, token, over, gate, whole)
 	local rows, columns, frames, seconds, span = Tokens.Flipbook(token)
 	local fill = bar:GetStatusBarTexture()
 	fill:SetAlpha(0)
-	local a = { span = span or 1, bars = { bar }, gate = gate, token = token }
+	local a = { span = span or 1, bars = { bar }, gate = gate, token = token, size = bar }
 	a.still = Copy(bar, fill, bar, rows, columns)
 	a.moving, a.lit = Copy(over, whole and bar or fill, bar, rows, columns)
 	a.lit:Hide()
@@ -78,6 +78,15 @@ local function Dress(a)
 		a.still:SetTexture(file)
 		a.moving:SetTexture(file)
 		a.dressed = true
+	end
+end
+
+local function Anchor(a)
+	for _, t in ipairs({ a.still, a.moving }) do
+		if t:IsVisible() and not Widgets.Restricted(t) and not t:IsRectValid() then
+			t:ClearAllPoints()
+			t:SetAllPoints(a.size)
+		end
 	end
 end
 
@@ -451,8 +460,12 @@ function Crown:Pace()
 		return
 	end
 	local n = self.burning and self.holder:IsVisible() and Stacks(self.c) or 0
+	local open = Widgets.CrownOpen()
 	for i, a in ipairs(self.auras) do
 		Light(a, i <= n)
+		if open then
+			Anchor(a)
+		end
 	end
 end
 

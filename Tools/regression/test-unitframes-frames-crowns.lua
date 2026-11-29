@@ -27,6 +27,28 @@ local function Names(e)
 	e.C_Spell.GetSpellName = function(id) return NAMES[id] or base(id) end
 end
 
+-- AGENTS.md, Draw on first show: in game a texture anchored while hidden read IsRectValid false and was not drawn when it
+-- showed, so every shown texture of each piece and of its aura's copies is walked. The maximum's glow is not walked yet.
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+
+local function Pieces(crown)
+	local into = {}
+	for _, p in ipairs(crown.pips) do
+		Undrawn(p.frame, into)
+		for _, bar in ipairs(p.aura.bars) do Undrawn(bar, into) end
+		if p.aura.lit:IsVisible() then Undrawn(p.aura.lit, into) end
+	end
+	return into
+end
+
 local function New(class, opts)
 	opts = opts or {}
 	local env, K, ns = U.New({
@@ -171,6 +193,8 @@ for _, class in ipairs(ORDER) do
 	Slots.Set(env, spec.unit, nil)
 	assert(not Lit(env, crown.pips[1]) and crown.pips[1].frame:IsShown(), class .. ": a lost aura leaves the dormant row")
 	local function Loops()
+		local undrawn = Pieces(crown)
+		assert(#undrawn == 0, class .. ": " .. #undrawn .. " shown row textures have an invalid rect and are not drawn, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
 		local lit = 0
 		for _, p in ipairs(crown.pips) do
 			if p.aura.loop:IsPlaying() then lit = lit + 1 end
