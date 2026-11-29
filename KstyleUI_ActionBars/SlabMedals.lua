@@ -429,7 +429,7 @@ local function Refreshing()
 	for unit, list in pairs(refreshed) do
 		local on = false
 		for _, c in ipairs(list) do
-			on = on or c.on == true
+			on = on or c.on == true and Medals.Live(c)
 		end
 		local listen = refreshing[unit]
 		if not listen then
@@ -452,9 +452,13 @@ local function Refreshing()
 			else
 				K.Events.Register(OWNER, refresh[1], listen.update)
 			end
+			if on then
+				listen.update()
+			end
 		end
 	end
 end
+Medals.Relisten = Refreshing
 
 function Medals.Feed(parent, spec, level, share)
 	if spec.feed ~= "aura" and spec.feed ~= "enchant" then

@@ -286,6 +286,7 @@ local function Plates(form, n)
 end
 
 local function Relisten()
+	Medals.Relisten()
 	ns.SlabTarget.Relisten()
 	ns.SlabRings.Relisten()
 	ns.SlabPopoffs.Relisten()

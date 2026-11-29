@@ -156,6 +156,12 @@ local EFFECTS = {
 	end,
 }
 
+local function Bars(env, K, on)
+	K.Options.Write("ActionBars", "bar1.enabled", on)
+	K.Options.Write("ActionBars", "bar2.enabled", on)
+	env.RunTimers()
+end
+
 local function Clean(env, K, what)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
 end
@@ -177,16 +183,12 @@ for _, case in ipairs(CASES) do
 	end
 	EFFECTS[class](env, ns, class .. " at login")
 
-	K.Options.Write("ActionBars", "bar1.enabled", false)
-	K.Options.Write("ActionBars", "bar2.enabled", false)
-	env.RunTimers()
+	Bars(env, K, false)
 	assert(not Slab.HubShown(), class .. ": bars 1 and 2 off hide the crest")
 	local hidden = Heard(env, heard)
 	assert(#hidden == 0, class .. ": with bars 1 and 2 off the hidden crest still handles " .. table.concat(hidden, ", "))
 
-	K.Options.Write("ActionBars", "bar1.enabled", true)
-	K.Options.Write("ActionBars", "bar2.enabled", true)
-	env.RunTimers()
+	Bars(env, K, true)
 	assert(Slab.HubShown() and table.concat(Heard(env, heard), ", ") == table.concat(shown, ", "), class .. ": the bars back on show the crest and it handles the same events again")
 	EFFECTS[class](env, ns, class .. " with the bars back on")
 
@@ -217,24 +219,42 @@ for _, case in ipairs(CASES) do
 	Clean(plain, PK, class .. " Frames without a crest")
 end
 
--- Hidden while auras are secret: the medals cannot change until the restriction lifts, then the crest's listeners go.
+-- Hidden in combat while auras are secret: the bars change once combat ends, and the hidden crest hears nothing even
+-- before the restriction lifts. Shown again while auras are still secret, it rereads the target medals for the
+-- target picked while it was hidden, and once the restriction lifts it works whole.
 do
 	local env, K, ns, heard = Start("WARRIOR", WARRIOR, {})
-	env._aurasSecret = true
+	env._combat, env._aurasSecret = true, true
+	env.FireEvent("PLAYER_REGEN_DISABLED")
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-	K.Options.Write("ActionBars", "bar1.enabled", false)
-	K.Options.Write("ActionBars", "bar2.enabled", false)
+	Bars(env, K, false)
+	env._combat = false
+	env.FireEvent("PLAYER_REGEN_ENABLED")
 	env.RunTimers()
-	assert(not ns.Slab.HubShown(), "bars 1 and 2 off hide the crest while auras are secret")
+	assert(not ns.Slab.HubShown(), "out of combat bars 1 and 2 off hide the crest while auras are still secret")
+	local hidden = Heard(env, heard)
+	assert(#hidden == 0, "hidden while auras are secret, the crest still handles " .. table.concat(hidden, ", "))
+	local reread = 0
+	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
+		for _, lit in ipairs(p.lits or {}) do
+			local c = lit.container
+			if c and c.on and c._unit == "target" then
+				local update = c.UpdateAllAuras
+				c.UpdateAllAuras = function(...) reread = reread + 1 return update(...) end
+			end
+		end
+	end
+	env.SetTarget(true)
+	Bars(env, K, true)
+	assert(reread > 0, "shown again while auras are secret, the crest rereads its target medals for the target picked while it was hidden")
+	env.SetTarget(false)
+	Bars(env, K, false)
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
-	local hidden = Heard(env, heard)
-	assert(#hidden == 0, "once the restriction lifts, the crest hidden under it handles " .. table.concat(hidden, ", "))
-	K.Options.Write("ActionBars", "bar1.enabled", true)
-	K.Options.Write("ActionBars", "bar2.enabled", true)
-	env.RunTimers()
-	assert(Has(Heard(env, heard), "ActionBars.SlabMedals PLAYER_TARGET_CHANGED"), "shown again, its target medals listen for a new target")
+	hidden = Heard(env, heard)
+	assert(#hidden == 0, "once the restriction lifts, the hidden crest handles " .. table.concat(hidden, ", "))
+	Bars(env, K, true)
 	EFFECTS.WARRIOR(env, ns, "shown again after hiding while auras were secret")
 	Clean(env, K, "hidden while auras are secret")
 end
