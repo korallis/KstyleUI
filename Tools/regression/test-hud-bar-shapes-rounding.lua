@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by up to a pixel keeps the HUD at the largest step under the size limit, under Auto and under Interface size 1, while a rounding touch of more than a pixel still keeps the step below.
+-- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by up to a pixel keeps the HUD at the largest step under the size limit, under Auto and under Interface size 1, while a rounding touch of more than a pixel still keeps the step below and a real overlap of under a pixel still fails the fit test.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout)
@@ -43,12 +43,32 @@ do
 	env.RunTimers()
 	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
 	assert(K.Scale.AppliedUserScale() == want, label .. ", Interface size 1: keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+
+	-- Rounding may let the two meet only while they stand apart without it. The size limit first keeps every pair that
+	-- overlaps at half the smallest size, with the story cards and the consumables bar off, so those pairs are kept here from
+	-- the unraised layout; then bar 1 is raised into the frame by a fraction of a pixel. That overlap is not kept and rounds to
+	-- under a pixel at 13 / 16, so only the unrounded check refuses that step.
+	local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
+	local enabled, fixed = {}, {}
+	for key, value in pairs(Layouts.Enabled(preset, K.Store.Profile())) do enabled[key], fixed[key] = value, value end
+	enabled["consumables.bar"], fixed["consumables.bar"] = false, false
+	fixed[Layouts.STORY_KEYS.guide], fixed[Layouts.STORY_KEYS.quests] = false, false
+	local state = Layouts.PrepareFits(preset, width, height, enabled, nil, true, "medallions")
+	state.kept, state.exact = { true }, true
+	Layouts.Fits(preset, width, height, K.Scale.MIN_USER_SCALE / 2, fixed, nil, state, "medallions")
+	state.kept[1], state.exact = false, false
+	assert(not state.kept["actionbars.bar1unitframes.player"] and not state.kept["unitframes.playeractionbars.bar1"], label .. ": bar 1 and the player frame are not a kept overlap")
+	assert(Layouts.Fits(preset, width, height, want, enabled, nil, state, "medallions"), label .. ": " .. want .. " fits before bar 1 is raised")
+	local raise = 0.1
+	assert(raise > gap and (raise - gap) * want < 1, label .. ": the raise puts bar 1 into the player frame by under a pixel, got " .. (raise - gap) .. " units")
+	state.positions["actionbars.bar1"].y = state.positions["actionbars.bar1"].y + raise
+	assert(not Layouts.Fits(preset, width, height, want, enabled, nil, state, "medallions"), label .. ", bar 1 raised " .. raise .. " units into the player frame: " .. want .. " must not fit")
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
 
 -- KSTY-315: the game aligns each frame to whole pixels, so a touch through rounding is drawn. At 3840x1600 under Healer the
 -- step under the size limit rounds bar 1 1.25 pixels into the player frame, and the cast bar under the frame then covers two
--- pixel rows of bar 1. Rounding alone may let two frames meet by one pixel at most, as the micro menu and bag bar may.
+-- pixel rows of bar 1. Rounding alone may let the two meet by one pixel at most, as the micro menu and bag bar may.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer")
@@ -59,4 +79,4 @@ do
 	assert(math.abs(K.Scale.AppliedUserScale() - 21 * step) < 1e-9, label .. ": keep step 21, " .. 21 * step .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
-print("hud bar shapes rounding ok: a touch of up to a pixel keeps the largest step, one of more keeps the step below")
+print("hud bar shapes rounding ok: a touch of up to a pixel keeps the largest step, one of more keeps the step below, a real overlap still fails")

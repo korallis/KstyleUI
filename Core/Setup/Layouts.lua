@@ -1876,6 +1876,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	local elements = #ELEMENTS
 	local medals = style == "medallions" and Layouts.MEDALLIONS_MEDALS
 	local story = Layouts.FitStory(state, name, physicalWidth, physicalHeight, user, style)
+	local joined = Joined(state, enabled, style)
 	for i = 1, 2 do
 		local card = i == 1 and story.guide or story.quests
 		if enabled[card.key] ~= false and (card.width <= 0 or card.height < STORY_FLOOR or i == 1 and story.slot < STORY_FLOOR) then
@@ -1911,8 +1912,9 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 					local rect = rects[index]
 					if b < rect[4] - slack and rect[2] < t - slack and l < rect[3] - slack and rect[1] < r - slack and Apart(key, rect.key) then
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
+						local barOnPlayer = joined and ((key == "actionbars.bar1" and rect.key == "unitframes.player") or (key == "unitframes.player" and rect.key == "actionbars.bar1"))
 						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key)
-							and (state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1
+							and (not barOnPlayer or state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1
 								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
 							return false
 						end
@@ -1924,7 +1926,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 			end
 		end
 	end
-	local split = not Joined(state, enabled, style)
+	local split = not joined
 	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) and (state.hub or not split) then
 		local centre = split and state.crestY or layout["actionbars.bar1"].y + state.groupHeight
 		local ring = max(1, snap(Layouts.MEDALLIONS_RING * pixelScale))
