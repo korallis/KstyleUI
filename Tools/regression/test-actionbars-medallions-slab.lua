@@ -109,7 +109,7 @@ for _, screen in ipairs(SCREENS) do
 	local plate = Slab.sides and Slab.sides.pet
 	assert(pet.buttons[1]:IsVisible() and plate and plate:IsVisible(), what .. ": the imp's bar is out in its own small slab")
 	assert(plate:GetFrameStrata() == Slab.STRATA, what .. ": the pet slab draws at the slab's strata, under its slots")
-	local petRect, slabRect = Rect(plate), Rect(slab)
+	local petRect = Rect(plate)
 	for _, b in ipairs(pet.buttons) do
 		if b:IsShown() then
 			local r = Rect(b)
@@ -120,15 +120,34 @@ for _, screen in ipairs(SCREENS) do
 			end
 		end
 	end
-	local stanceRect = Rect(assert(Slab.sides.stance))
-	local apart = (slabRect[1] - petRect[3]) / unit
-	if K.Scale.Aspect() == Layouts.ASPECTS[1] then apart = apart + select(3, Layouts.MedallionsSide(K.Scale.Aspect(), "actionbars.pet")) - Layouts.GAP - K.Tokens.Size("gapSmall") + Layouts.MEDALLIONS_SIDE.pad + 1 end
-	assert(math.abs(apart - Layouts.MEDALLIONS_SIDE.clear) < 2 * px, what .. ": both side bars dock to the slab's left edge")
-	assert(math.abs(petRect[1] - stanceRect[1]) < 2 * px * unit and math.abs(petRect[3] - stanceRect[3]) < 2 * px * unit,
-		what .. ": align pet and stance slab edges; derive both positions from the action slab")
-	assert(stanceRect[2] >= petRect[4] - EPS, what .. ": keep the stacked pet and stance slabs apart")
+	local function Docked(label)
+		local side, action, stance = Rect(plate), Rect(slab), Rect(assert(Slab.sides.stance))
+		local apart = (action[1] - side[3]) / unit
+		if K.Scale.Aspect() == Layouts.ASPECTS[1] then apart = apart + select(3, Layouts.MedallionsSide(K.Scale.Aspect(), "actionbars.pet")) - Layouts.GAP - K.Tokens.Size("gapSmall") + Layouts.MEDALLIONS_SIDE.pad + 1 end
+		assert(math.abs(apart - Layouts.MEDALLIONS_SIDE.clear) < 2 * px, string.format("%s: both side bars dock to the slab's left edge, %.2f units apart", label, apart))
+		assert(math.abs(side[1] - stance[1]) < 2 * px * unit and math.abs(side[3] - stance[3]) < 2 * px * unit,
+			label .. ": align pet and stance slab edges; derive both positions from the action slab")
+		assert(stance[2] >= side[4] - EPS, label .. ": keep the stacked pet and stance slabs apart")
+		if K.Scale.Aspect() ~= Layouts.ASPECTS[1] then
+			assert(math.abs((side[2] - action[2]) / unit + 8) < 2 * px, label .. ": the pet slab sits eight units below the action slab's lower edge")
+		end
+		return side
+	end
+	Docked(what)
+	-- KSTY-293: at 21:9 and wider a bars 1 and 2 Button size above the default widens the slab away from the crest, and
+	-- the side slabs stay docked to its new left edge, clear of its buttons and the experience strip under them.
 	if K.Scale.Aspect() ~= Layouts.ASPECTS[1] then
-		assert(math.abs((petRect[2] - slabRect[2]) / unit + 8) < 2 * px, what .. ": the pet slab sits eight units below the action slab's lower edge")
+		for _, buttonSize in ipairs({ 49, 64 }) do
+			K.Options.Write("ActionBars", "bar1.size", buttonSize)
+			K.Options.Write("ActionBars", "bar2.size", buttonSize)
+			env.RunTimers()
+			local label = what .. " at Button size " .. buttonSize
+			local side, xp = Docked(label), Rect(strip)
+			assert(side[3] <= xp[1] + EPS, string.format("%s: the pet slab ends at %.1f, over the experience strip from %.1f", label, side[3], xp[1]))
+		end
+		K.Options.Write("ActionBars", "bar1.size", Layouts.Grid("actionbars.bar1").size)
+		K.Options.Write("ActionBars", "bar2.size", Layouts.Grid("actionbars.bar2").size)
+		env.RunTimers()
 	end
 	-- One form (a rogue's Stealth): the stance slab hugs its one slot, not the two rows of five it keeps room for.
 	env._game.forms = { env._game.forms[1] }

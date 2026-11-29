@@ -929,6 +929,8 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 	return style == "medallions" and (key == "databars.rep" or key == "databars.honor") and Layouts.DataBarDock(name, class, style)
 end
 
+local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
+
 function Layouts.Style(name, key, style)
 	style = style or ns.HudStyle.Current()
 	if style == "medallions" and (key == "meters.damage" or key == "meters.threat") and ns.Store.IsLoaded() and ns.Store.Layout()["medallions:" .. key] then
@@ -946,7 +948,7 @@ function Layouts.Style(name, key, style)
 		local position = layouts[name][key]
 		return { anchor = position.anchor, x = position.x, y = position.y, width = STORY_W, height = READOUT_H }
 	end
-	local bar = (key == "actionbars.bar1" or key == "actionbars.bar2" or key == "databars.xp") and Layouts.ActionBarPlace(ns.Scale.Aspect(), name, key, style)
+	local bar = SLAB_PLACED[key] and Layouts.ActionBarPlace(ns.Scale.Aspect(), name, key, style)
 	if bar then return bar end
 	if style == "medallions" and key == "combattext.player" and ns.Store.IsLoaded() and ns.Store.Defaults("CombatText")
 		and ns.Store.Module("CombatText").clearLanes == false then
@@ -1086,7 +1088,8 @@ end
 
 function Layouts.ActionBarPlace(class, name, key, style)
 	style = style or ns.HudStyle.Current()
-	if style ~= "medallions" or not (key == "actionbars.bar1" or key == "actionbars.bar2" or key == "databars.xp") then return end
+	local side = key == "actionbars.pet" or key == "actionbars.stance"
+	if style ~= "medallions" or not SLAB_PLACED[key] or side and class == ASPECTS[1] then return end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	if not Layouts.SlabJoined(bars) then return end
 	local leftBar, rightBar = bars.bar1 or {}, bars.bar2 or {}
@@ -1095,6 +1098,11 @@ function Layouts.ActionBarPlace(class, name, key, style)
 	if not place then return end
 	local left = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
 	local right = Layouts.ActionBarFootprint(class, "actionbars.bar2", style)
+	if side then
+		local _, _, usual = Layouts.MedallionsGroup(class)
+		if left <= usual then return end
+		return { anchor = place.anchor, x = place.x - (left - usual), y = place.y }
+	end
 	local hub = Layouts.MEDALLIONS_HUB_GAP
 	local x = key == "actionbars.bar1" and -(hub + left) / 2 or (hub + right) / 2
 	if key == "databars.xp" then return { anchor = place.anchor, x = (right - left) / 2, y = place.y, width = left + right + hub, height = place.height } end
@@ -1244,7 +1252,7 @@ function Layouts.Aspect(class, style, name, key)
 		local stacked = Layouts.RailStack(class, name, key)
 		if stacked then return stacked end
 	end
-	local bar = (key == "actionbars.bar1" or key == "actionbars.bar2" or key == "databars.xp") and Layouts.ActionBarPlace(class, name, key, style)
+	local bar = SLAB_PLACED[key] and Layouts.ActionBarPlace(class, name, key, style)
 	if bar then return bar end
 	if key == "actionbars.bar3" and not Layouts.ThirdBarFinished() then return Layouts.LegacyThirdBar() end
 	local attached = Layouts.Attached(name, key, class, style)
