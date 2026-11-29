@@ -147,28 +147,37 @@ def load_records(cwd=None, base=None, changes=None):
 
 def save_records(records, cwd=None):
     """Merge records into this working copy's file and into the shared copy the next new working copy starts from.
-    The seed is weighed against this working copy as it is, not a base: the file it starts is trusted unweighed."""
+    The seed is weighed against this working copy as it is, not a base: the file it starts is trusted unweighed.
+    KSTYLEUI_DEPS_TRACED names a file that gets only these records, the ones this run traced, for merge's traced."""
     own = cache_path(cwd)
     save_cache(own, records, None if own.exists() else load_records(cwd))
     if not os.environ.get("KSTYLEUI_DEPS_CACHE") and own != shared_path():
         save_cache(shared_path(), records)
+    traced = os.environ.get("KSTYLEUI_DEPS_TRACED")
+    if traced:
+        write_cache(traced, records)
 
 
-def merge(paths, out, root="."):
-    """Write to out, for each test, the first record in the cache files at paths that holds under root and was made
-    from the test file as root holds it, and return (kept, dropped): {test: record} and the tests left with none.
-    Nothing is written when nothing holds. A record's seen rarely covers its own test file, so without the sha
-    check a slice's restored copy made from an older version of the test would win over the fresh one a later
-    slice traced, and a deleted test would keep a record."""
-    memo, kept, tried = {}, {}, set()
-    for path in paths:
-        for test, record in load_cache(path).items():
-            key = (test, record.get("seen"), record.get("sha"))
-            if test in kept or key in tried:
-                continue
-            tried.add(key)
-            if record.get("sha") and record["sha"] == fingerprint(os.path.join(root, test)) and holds(record, root, memo):
-                kept[test] = record
+def merge(paths, out, root=".", traced=()):
+    """Write to out, for each test, the first record that holds under root and was made from the test file as root
+    holds it, and return (kept, dropped): {test: record} and the tests left with none. A test named in a traced file
+    (save_records' KSTYLEUI_DEPS_TRACED, what a slice traced in this run) takes its record only from those; any other
+    test takes the first such record in the cache files at paths. Nothing is written when nothing holds.
+    A record's seen rarely covers its own test file, so without the sha check a slice's restored copy made from an
+    older version of the test would win over the fresh one a later slice traced, and a deleted test would keep a
+    record. seen covers only what its own record names, so a restored copy can hold while missing a file the fresh
+    trace read: for a test that ran, the copy it was traced from is the only one that counts."""
+    memo, kept, tried, ran = {}, {}, set(), set()
+    for group in (traced, paths):
+        for path in group:
+            for test, record in load_cache(path).items():
+                key = (test, record.get("seen"), record.get("sha"))
+                if test in kept or test in ran or key in tried:
+                    continue
+                tried.add(key)
+                if record.get("sha") and record["sha"] == fingerprint(os.path.join(root, test)) and holds(record, root, memo):
+                    kept[test] = record
+        ran = {key[0] for key in tried}
     if kept:
         write_cache(out, kept)
     return kept, {key[0] for key in tried} - set(kept)
@@ -432,11 +441,14 @@ def main(argv=None):
     joined = commands.add_parser("merge", help="write the records in CACHE files that hold in this working copy to OUT")
     joined.add_argument("--out", required=True, help="the cache file to write; left alone when no record holds")
     joined.add_argument("caches", nargs="*", metavar="CACHE")
+    joined.add_argument("--traced", nargs="*", default=[], metavar="TRACED",
+                        help="files of the records traced in this run; a test they name takes its record only from them")
     args = parser.parse_args(argv)
-    kept, dropped = merge(args.caches, args.out)
+    kept, dropped = merge(args.caches, args.out, traced=args.traced)
+    fresh = set().union(*(load_cache(path) for path in args.traced)) & set(kept)
     wrote = "wrote {0}, sha256 {1}".format(args.out, hashlib.sha256(Path(args.out).read_bytes()).hexdigest()) if kept else "wrote nothing"
-    print("records: kept {0} that hold at this commit from {1} files and dropped {2}; {3}".format(
-        len(kept), len(args.caches), len(dropped), wrote))
+    print("records: kept {0} that hold at this commit, {1} of them traced in this run, from {2} files and dropped {3}; {4}".format(
+        len(kept), len(fresh), sum(1 for path in args.caches + args.traced if Path(path).is_file()), len(dropped), wrote))
     return 0
 
 
