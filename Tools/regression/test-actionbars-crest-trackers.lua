@@ -561,6 +561,17 @@ do
 	live[ROW], live[SWING] = false, true
 	K.Callbacks.Fire("ModuleChanged", "Meters", true)
 	Strip(Top(SWING) + gap, "a swing timer and no pip row, as a warlock")
+	-- A frame anchored to a secret answers its edges as secrets (SecretWhenAnchoringSecret,
+	-- SimpleScriptRegionAPIDocumentation.lua); the strip leaves it out rather than measure it.
+	local feed = env.CreateFrame("StatusBar", nil, K.Scale.Root())
+	feed:SetSize(260, 14)
+	feed:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, 357.5)
+	feed:SetMinMaxValues(0, 1)
+	feed:SetValue(env.Secret(1))
+	bars[SWING]:ClearAllPoints()
+	bars[SWING]:SetAllPoints(feed)
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	Strip(Top(CAST) + gap, "a swing timer anchored to a secret")
 	Clean(env, K, "frames strip clearance")
 end
 

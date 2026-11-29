@@ -295,11 +295,12 @@ local function Clear(form, bottom, height, left, right)
 		for _, key in ipairs(CLEAR) do
 			local el = K.Layout.Live(key) and K.Layout.Element(key)
 			local frame = el and el.frame
+			local visible = frame and frame:IsVisible()
 			local l, r, b, t
-			if frame and frame:IsVisible() then
+			if not IsSecret(visible) and visible then
 				l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
 			end
-			if l and r and b and t then
+			if not (IsSecret(l) or IsSecret(r) or IsSecret(b) or IsSecret(t)) and l and r and b and t then
 				local k, reach = frame:GetEffectiveScale() / own, (t - b) * REACH[key]
 				l, r, b, t = l * k, r * k, (b - reach) * k, (t + reach) * k
 				if l < right and left < r and b < bottom + height + Medals.GAP and bottom < t + Medals.GAP then
