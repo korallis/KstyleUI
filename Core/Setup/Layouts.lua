@@ -1043,7 +1043,8 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	local slab, side = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_SIDE
 	if group == "bars" then
 		local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
-		local parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or (key == "actionbars.bar4" and left or right)
+		local moved = Layouts.ActionBarPlace(class, name, lower, "medallions")
+		local parent = moved or (key == "actionbars.bar4" and left or right)
 		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
 		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
 		local sign = key == "actionbars.bar4" and -1 or 1
@@ -1051,6 +1052,8 @@ function Layouts.ExtraBarsPlace(class, name, key)
 			local saved = ns.Store.IsLoaded() and ns.Store.Layout()["medallions:" .. lower]
 			local offset = gap * (type(saved) == "table" and tonumber(saved.scale) or 1)
 			return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + offset, attachTo = lower, side = "above", offset = offset }
+		elseif kind == "rows" and not moved then
+			return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + gap, attachTo = lower, side = "above", offset = gap }
 		elseif kind == "rows" then
 			return { anchor = "BOTTOM", x = parent.x - sign * (reach - w) / 2, y = parent.y + height + gap, attachTo = lower, side = sign < 0 and "aboveRight" or "aboveLeft", offset = gap }
 		end
