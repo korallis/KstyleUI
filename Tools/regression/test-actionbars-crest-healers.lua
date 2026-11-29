@@ -1350,7 +1350,8 @@ end
 -- picture loads only when it is needed). For each character below, in both HUD styles, the shown pieces hold exactly
 -- these sheets, each owned by something that plays its loop: an engine aura button that has it among its shown
 -- loops, or the frame whose show and hide start and stop it. No mark of these classes' own is left a flat additive
--- drawing; the sigils every class shares (race spells, potions and Dash) belong to the melee auras' test.
+-- drawing; the sigils every class shares (race spells, potions and Dash) belong to the melee auras' test, and the
+-- signature pop-offs (SlabPopoffs.lua), whose sheet, fold and flare every class's pop-off shares, to the pop-offs' test.
 do
 	local COMMON = { Axe = true, Eye = true, Gear = true, Grave = true, Potion = true, Regen = true, Shatter = true, Star = true, Stone = true, Tusks = true, Dash = true }
 	local HOLY = "Figures\\Dome Figures\\Fiend Figures\\Lance Figures\\Mending Figures\\Renew Sigils\\Infusion Trackers\\Flame"
@@ -1383,7 +1384,7 @@ do
 		local seen, flat = {}, {}
 		for _, form in pairs(ns.SlabTrackers.state.forms) do
 			for key, piece in pairs(form.pieces) do
-				if piece:IsVisible() then
+				if piece:IsVisible() and piece.spec.build ~= ns.SlabPopoffs.Build then
 					Walk(piece, function(t)
 						local file = t._state and t._state.Texture and t._state.Texture[1]
 						if type(file) ~= "string" then return end
