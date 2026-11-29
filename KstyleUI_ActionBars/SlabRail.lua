@@ -393,19 +393,24 @@ local function Face(piece, parent, size, seat)
 	piece.add(Medals.Texture(parent, "OVERLAY", 0, "medRing", "white", size))
 end
 
+local function Sheet(token)
+	local found, _, _, _, _, span, tint = pcall(Tokens.Flipbook, token)
+	return found, span, tint
+end
+
 local function Baked(sigil)
 	if not sigil then
 		return nil
 	end
 	local token = "auraRail" .. sigil
-	local found, _, _, _, _, span, tint = false
+	local found, span, tint = false
 	if Data().copies then
-		found, _, _, _, _, span, tint = pcall(Tokens.Flipbook, token)
+		found, span, tint = Sheet(token)
 	end
 	if not found then
 		local linked, _, _, _, _, aura = pcall(Tokens.Texture, "sigil" .. sigil)
 		token = linked and aura or "auraSigil" .. sigil
-		found, _, _, _, _, span, tint = pcall(Tokens.Flipbook, token)
+		found, span, tint = Sheet(token)
 	end
 	if found then
 		return token, SIGIL * span, tint
