@@ -1,4 +1,4 @@
--- test-unitframes-pips.lua: the class-themed combo point row (on by default) draws Widgets.ClassPip daggers for a rogue and claws for a cat-form druid over the plain pips' places; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum; a power event plays the gain, spend and maximum fades only when motion allows and, for a readable count, only on the pips it lit or spent, a layer fed a readable count that lights nothing staying hidden, a target change and Off show the end states, transient layers are hidden rather than alpha 0, nothing runs OnUpdate and no cue loops (only a lit piece's aura, at Full), under Medallions the row gives way to the crest's crown only while it shows and a cat-form druid's bar sits above it, and switching the pips off restores the plain ones; a paladin or warlock shows nothing, as before.
+-- test-unitframes-pips.lua: the class-themed combo point row (on by default) draws Widgets.ClassPip daggers for a rogue and claws for a cat-form druid over the plain pips' places; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum; a power event plays the gain, spend and maximum fades only when motion allows and, for a readable count, only on the pips it lit or spent, a fade fed a readable count that lights nothing staying hidden and one still playing on a held pip keeping the value it started on, a target change and Off show the end states, transient layers are hidden rather than alpha 0, nothing runs OnUpdate and no cue loops (only a lit piece's aura, at Full), under Medallions the row gives way to the crest's crown only while it shows and a cat-form druid's bar sits above it, and switching the pips off restores the plain ones; a paladin or warlock shows nothing, as before.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Budget = dofile("Tools/regression/path_budget.lua")
 local W = U.W
@@ -133,7 +133,19 @@ assert(Loops(P) == 0, "no cue loops below the maximum")
 Points(env, 0)
 local was = W.LastCall(P.pips[2].ember, "SetValue")[1]
 assert(env.issecretvalue(was) and Reveal(was) == 2, "a spend drains the pips lit before with the secret count before, kept unread")
+-- Counts faster than the fades: a readable four after a secret 0 replays every pip, and a five before those fades end leaves the four
+-- held pips' drains and glows before on the secret 0 they started from, which lights nothing, instead of the lit art a readable 4 lights.
 env._restricted = false
+Points(env, 4)
+Points(env, 5)
+for i = 1, 4 do
+	for _, key in ipairs({ "haloWas", "ember", "slash" }) do
+		local bar = P.pips[i][key]
+		local value = W.LastCall(bar, "SetValue")[1]
+		assert(bar.anim:IsPlaying() and env.issecretvalue(value) and Reveal(value) == 0, "held pip " .. i .. "'s " .. key .. " keeps playing from the secret 0 it started on")
+	end
+end
+Points(env, 0)
 noErrors(env, K, "secret gain")
 
 -- Rising heat: each point lights its share of the row's glow, easing in when motion allows; ActionBars' switch hides it.

@@ -299,6 +299,14 @@ local function Empty(value, top)
 	return not IsSecret(value) and type(value) == "number" and value < top
 end
 
+local function Feed(bar, value, top, crossed)
+	if crossed or not bar.fleeting then
+		bar:SetValue(value)
+	elseif Empty(value, top) then
+		Restart(bar.fade, false)
+	end
+end
+
 local function Points(event)
 	local kind = state.kind
 	if not kind or state.count == 0 or state.feed then
@@ -324,12 +332,13 @@ local function Points(event)
 	local readable = moving and not IsSecret(points) and not IsSecret(was) and type(points) == "number" and type(was) == "number"
 	for i = 1, state.count do
 		local jewel = state.jewels[i]
+		local crossed = not readable or (points >= i) ~= (was >= i)
 		for _, key in ipairs(NOW) do
-			jewel[key]:SetValue(points)
+			Feed(jewel[key], points, i, crossed)
 		end
-		jewel.haloWas:SetValue(was)
-		jewel.ember:SetValue(was)
-		if not readable or (points >= i) ~= (was >= i) then
+		Feed(jewel.haloWas, was, i, crossed)
+		Feed(jewel.ember, was, i, crossed)
+		if crossed then
 			local up, down = moving and not Empty(points, i), moving and not Empty(was, i)
 			Restart(jewel.halo.fade, up)
 			Restart(jewel.haloWas.fade, down)
@@ -341,12 +350,14 @@ local function Points(event)
 	if ring and ring:IsShown() then
 		ring.now.glyphs:SetValue(points)
 		ring.now.halo:SetValue(points)
-		ring.was.glyphs:SetValue(was)
-		ring.was.halo:SetValue(was)
 		local count = state.count
 		if not readable or (points >= count) ~= (was >= count) then
+			ring.was.glyphs:SetValue(was)
+			ring.was.halo:SetValue(was)
 			Restart(ring.now.fade, moving and not Empty(points, count))
 			Restart(ring.was.fade, moving and not Empty(was, count))
+		elseif Empty(was, count) then
+			Restart(ring.was.fade, false)
 		end
 	end
 end

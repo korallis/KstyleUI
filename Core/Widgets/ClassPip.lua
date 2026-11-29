@@ -187,13 +187,16 @@ function Pip:Set(now, was, moving, idle, burning)
 		end
 		local empty = Empty(value, layer.feed == "max" and self.count or self.i)
 		local plays = moving and not empty and (not readable or changed or layer.feed == "max")
-		if plays or not readable or changed or layer.transient and empty then
+		local stops = plays or not readable or changed or layer.transient and empty
+		if stops then
 			bar.anim:Stop()
 			if layer.transient then
 				bar:Hide()
 			end
 		end
-		bar:SetValue(value)
+		if stops or not layer.transient then
+			bar:SetValue(value)
+		end
 		if plays then
 			Restart(bar)
 		end
