@@ -1384,6 +1384,29 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
+-- War Stomp (20549), the tauren's racial, stands on the second rail by race like the others, as a cooldown-only medal with no
+-- crown (it has no buff to time), burning its Stomp aura; a full druid rail keeps it as the sixth medal as it kept the night
+-- elf's star, and a tauren shaman holds it beside Nature's Swiftness. A shaman of another race gets none.
+for _, case in ipairs({
+	{ "DRUID", 2, { 22812, 22842, 29166, 20748, 9863, 17116, 5229, 5209, 17329, 9821, 20549 }, "enrage,challenge,tranquility,grasp,dash,warStomp" },
+	{ "SHAMAN", 1, { 16166, 1325256, 20608, 425336, 16188, 408345, 17364, 1239243, 20549 }, "swiftness,warStomp" },
+	{ "SHAMAN", 1, HEALERS.SHAMAN, "swiftness,bloodFury" },
+}) do
+	local env, K, ns = New(case[1], { known = case[3], tree = case[2], trinket = true })
+	Awake(env)
+	local rail = Rail(ns)
+	local at = case[1] .. " tree " .. case[2]
+	assert(Spares(rail) == case[4], at .. ": the racial the character's race knows stands on the second rail: " .. Spares(rail))
+	local stomp
+	for _, seat in ipairs(rail.spare) do stomp = seat.key == "warStomp" and seat or stomp end
+	assert((stomp ~= nil) == (case[4]:find("warStomp") ~= nil), at .. ": War Stomp stands only for a tauren")
+	if stomp then
+		assert(not stomp.crowned and not stomp.lift, at .. ": War Stomp has no buff, so it never rises to the crown")
+		assert(Burning(stomp) and stomp.aura.moving._state.Texture[1]:find("Auras\\Sigils\\Stomp%.png$"), at .. ": a ready War Stomp burns its Stomp aura")
+	end
+	Clean(env, K)
+end
+
 -- With no tree from the game, the tree's signature spells choose it.
 for _, case in ipairs({
 	{ "PRIEST", { 14751, 10060, 6346 }, "focus,infusion,ward" },

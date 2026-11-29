@@ -1357,7 +1357,7 @@ end
 -- drawing; the sigils every class shares (race spells, potions and Dash) belong to the melee auras' test, and the
 -- signature pop-offs (SlabPopoffs.lua), whose sheet, fold and flare every class's pop-off shares, to the pop-offs' test.
 do
-	local COMMON = { Axe = true, Eye = true, Gear = true, Grave = true, Potion = true, Regen = true, Shatter = true, Star = true, Stone = true, Tusks = true, Dash = true }
+	local COMMON = { Axe = true, Eye = true, Gear = true, Grave = true, Potion = true, Regen = true, Shatter = true, Star = true, Stomp = true, Stone = true, Tusks = true, Dash = true }
 	local HOLY = "Figures\\Dome Figures\\Fiend Figures\\Lance Figures\\Mending Figures\\Renew Sigils\\Infusion Trackers\\Flame"
 	local SHADOW = "Figures\\Fangs Figures\\MindOrb Figures\\Plague Figures\\Reaper Trackers\\Flame"
 	local CASTER = "Figures\\Bud Figures\\Faerie Figures\\Moon Figures\\Sprout Figures\\Swarm Sigils\\Bark Trackers\\Leaf"

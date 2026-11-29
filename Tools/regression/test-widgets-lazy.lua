@@ -350,9 +350,12 @@ do
 	-- three textures a piece, its still and burning copies and its bar's fill: the druid's 5,446 and the rogue's 5,197.
 	-- The crest rail and its second rail then came to the priest, druid and shaman, with their seats' animated sigils, less the
 	-- rim sigils and sockets the rail takes over: measured, the priest 5,009, the druid, a rail for each form, 5,482 and the shaman 4,990.
+	-- War Stomp joined the shared racials, so every lit class, which knows every racial, adds its rim cooldown: four regions, and the
+	-- druid's second rail seats it too. The shaman's ankh left the rail for its own stock cue. Measured: priest 5,014, druid 5,497,
+	-- shaman 4,987, hunter 5,172, mage 5,019, warlock 5,259, rogue 5,201.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 5009, DRUID = 5482, SHAMAN = 4990, HUNTER = 5168, MAGE = 5021, WARLOCK = 5255, ROGUE = 5197 }) do
+	for class, limit in pairs({ PRIEST = 5014, DRUID = 5497, SHAMAN = 4987, HUNTER = 5172, MAGE = 5019, WARLOCK = 5259, ROGUE = 5201 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

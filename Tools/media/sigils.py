@@ -885,6 +885,16 @@ def Gear(p):
 
 
 @glyph
+def Stomp(p):
+    # War Stomp (tauren): a cloven hoof's two toes striking the ground, the shock flying out low to both sides
+    for s in (-1, 1):
+        p.fill((0.5 + s * 0.08, 0.16), (0.5 + s * 0.16, 0.24), (0.5 + s * 0.2, 0.42), (0.5 + s * 0.17, 0.62), (0.5 + s * 0.08, 0.64))
+        p.line((0.5 + s * 0.27, 0.66), (0.5 + s * 0.4, 0.56))
+        p.line((0.5 + s * 0.29, 0.74), (0.5 + s * 0.42, 0.74))
+    p.line((0.3, 0.82), (0.7, 0.82))
+
+
+@glyph
 def Regen(p):
     p.arc(0.5, 0.5, 0.3, 200, 500)
     p.line((0.5 + 0.3 * math.cos(math.radians(140)), 0.5 + 0.3 * math.sin(math.radians(140))), (0.14, 0.62))

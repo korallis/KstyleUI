@@ -33,6 +33,7 @@ local RACIALS = {
 	{ key = "eluneLight", spells = { 1259799 }, sigil = "Star", race = true, unit = "player" },
 	{ key = "eureka", spells = { 1259812, 1259813, 1259817, 1259821, 1259823 }, sigil = "Gear", race = true, unit = "player" },
 	{ key = "rapidRegen", spells = { 1260270 }, sigil = "Regen", race = true, unit = "player" },
+	{ key = "warStomp", spells = { 20549 }, sigil = "Stomp", race = true },
 }
 Rail.RACIALS = RACIALS
 local RACIAL = {}

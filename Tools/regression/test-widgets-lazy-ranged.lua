@@ -34,8 +34,8 @@ do
 	local Hud = dofile("Tools/render/scenes/hud.lua")
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5172, 1310532 }, { "HUNTER", 3, "Survival", 5196, 1310532, true },
-		{ "WARLOCK", 2, "Demonology", 5275, 440870, true }, { "WARLOCK", 3, "Destruction", 5280, 18096, true } }) do
+	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5176, 1310532 }, { "HUNTER", 3, "Survival", 5200, 1310532, true },
+		{ "WARLOCK", 2, "Demonology", 5279, 440870, true }, { "WARLOCK", 3, "Destruction", 5284, 18096, true } }) do
 		local class, school, limit = each[1], each[3], each[4]
 		tree, talent = each[2], each[5]
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))

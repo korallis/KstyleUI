@@ -200,7 +200,7 @@ do
 	K.Options.Write("ActionBars", "crestRail", false)
 	K.Options.Write("ActionBars", "crestOrb", false)
 	local rim = Pieces(ns)[5]
-	assert(rim and rim.sigils and #rim.sigils == 17, "a rogue with Blade Flurry gets the cooldown rim: one slot for each of its seven families, the racials and the potions")
+	assert(rim and rim.sigils and #rim.sigils == 18, "a rogue with Blade Flurry gets the cooldown rim: one slot for each of its seven families, the racials and the potions")
 	local placed = {}
 	for _, b in ipairs(rim.sigils) do placed[#placed + 1] = b.at and b.family.sigil or nil end
 	assert(table.concat(placed, ",") == "Flurry,Evade,Potion", "only Blade Flurry, Evasion and the potions take places: " .. table.concat(placed, ","))
@@ -943,7 +943,7 @@ for _, size in ipairs(SIZES) do
 end
 
 -- Every class's cooldown families wear a sigil that ships (the shared racials and potions are proved by the rogue's
--- seventeen above): a family with none would drop the whole cooldown row, which the build's pcall only logs.
+-- eighteen above): a family with none would drop the whole cooldown row, which the build's pcall only logs.
 for _, class in ipairs({ "WARRIOR", "PALADIN", "ROGUE", "HUNTER", "MAGE", "WARLOCK", "PRIEST", "DRUID", "SHAMAN" }) do
 	local env, K, ns = New(class, {})
 	local families = 0

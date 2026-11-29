@@ -206,7 +206,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 
 ## Conditional racials
 
-Some racial spells sit in every class's set but only for the race that owns them. Those with a buff the player times are shared crest sigils (Blood Fury, Berserking, Stoneform, Perception, Will of the Forsaken, Shatter Curse, Elune's Light, Eureka!, Rapid Regeneration). The rest, Walk on Air 1259416, War Stomp, Escape Artist, Cannibalize, Shadowmeld, Will to Survive, Read Leyline and Skysight, are movement, escape or utility spells with no buff to time, so they are row candidates.
+Some racial spells sit in every class's set but only for the race that owns them. Those with a buff the player times are shared crest sigils (Blood Fury, Berserking, Stoneform, Perception, Will of the Forsaken, Shatter Curse, Elune's Light, Eureka!, Rapid Regeneration). War Stomp 20549 has no buff but a two-minute cooldown, so the crest rail seats it as a cooldown-only racial with no crown. The rest, Walk on Air 1259416, Escape Artist, Cannibalize, Shadowmeld, Will to Survive, Read Leyline and Skysight, are movement, escape or utility spells with no buff to time, so they are row candidates.
 
 ## Shorter cooldowns not classified here
 

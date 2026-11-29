@@ -73,7 +73,7 @@ for colour, names in (("gilt", "Crossed Skull Wall Heart Sweep Thorns"),
                       ("white", "Bubble Aegis Sun Hand Wing Bulwark Voice"),
                       ("pipPriestGlow", "Flurry Rush Evade Drop Smoke Ghost"),
                       ("pipMageGlow", "Blink FrostNova FireBlast BlastWave ColdSnap IceBarrier IceLance"),
-                      (NEUTRAL, "Dash Axe Tusks Stone Eye Grave Shatter Star Gear Regen Potion Escape")):
+                      (NEUTRAL, "Dash Axe Tusks Stone Eye Grave Shatter Star Gear Regen Stomp Potion Escape")):
     for name in names.split():
         MARKS[name] = ("sigils", colour, None)
 # The rail's other melee abilities borrow sigils the healers' cooldown rows also draw. Their sheets are the rail's alone,
