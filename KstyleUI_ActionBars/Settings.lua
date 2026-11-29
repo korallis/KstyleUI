@@ -288,10 +288,14 @@ end
 local function Unplace(settings, key)
 	local kept = settings.slabPrevious
 	local wrote = kept[key] and kept[key].wrote
-	if not wrote or kept.layout ~= K.Layout.Identity() or K.Setup.Layouts.SlabSeated("actionbars." .. key, true) then return end
+	if not wrote or kept.layout ~= K.Layout.Identity() then return end
 	local entry = K.Layout.Saved("medallions:actionbars." .. key)
 	for _, field in ipairs(PLACE_FIELDS) do
 		if not entry or entry[field] ~= wrote[field] then return end
+	end
+	if K.Setup.Layouts.SlabSeated("actionbars." .. key, true) then
+		local seat = settings.slabSeat[key]
+		for _, field in ipairs(PLACE_FIELDS) do seat[field] = nil end
 	end
 	ClearPlace(key)
 	kept[key].wrote = nil

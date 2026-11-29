@@ -85,6 +85,24 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		local was, now = named[3].saved[key] or {}, named[4].saved[key] or {}
 		assert(now.anchor == was.anchor and now.x == was.x and now.y == was.y, what .. " fives cleared under another layout: " .. key .. "'s place there is unchanged")
 	end
+	-- Bar 2 attached to bar 1 holds the pair out of line, so Join seats the slab over the attachment. Detached from that seat,
+	-- clearing the layout grows both bars to twelve at the detached places, not over the crest at the five-button ones, and
+	-- the seat keeps the saved attachment from taking over.
+	local function Attach(VK)
+		assert(VK.Layout.Set("actionbars.bar2", "attachTo", "actionbars.bar1"))
+	end
+	local seat
+	local function Seat(VK)
+		local cfg = VK.Store.Module("ActionBars")
+		seat = { held = cfg.slabSeat.bar1 ~= nil and cfg.slabSeat.bar2 ~= nil and VK.Setup.Layouts.SlabSeated("actionbars.bar2"), link = VK.Layout.Saved("actionbars.bar2").attachTo }
+	end
+	local seated = Fives("fives", "detach", Attach, "join", "detach", "off", Seat)
+	assert(seated[4].joined, what .. " fives with bar 2 attached, joined: the slab is seated")
+	assert(seated[5].saved.bar2.anchor and not seated[5].joined, what .. " fives with bar 2 attached, detached from the seat: Detach saves the drawn place")
+	assert(#seated[6].buttons == 24 and seated[6].bar1.perRow == 12 and not seated[6].joined, what .. " fives cleared after a seated Detach: one detached row of twelve")
+	Same(cleared[3].buttons, seated[6].buttons, px, what .. " fives cleared after a seated Detach: the bars stand where an unseated Detach puts them")
+	assert(not (seated[6].saved.bar1 or {}).anchor and not (seated[6].saved.bar2 or {}).anchor, what .. " fives cleared after a seated Detach: the places Detach wrote are cleared")
+	assert(seat.held and seat.link == "actionbars.bar1", what .. " fives cleared after a seated Detach: the seat holds and bar 2 keeps its attachment")
 	-- Join ends a Detach session: edits made in it do not come back when a later session clears the layout.
 	local function Rows(VK)
 		VK.Options.Write("ActionBars", "bar1.rows", 2)
