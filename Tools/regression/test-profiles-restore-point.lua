@@ -1,4 +1,4 @@
--- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to, and never on a profile made by hand after one of them was deleted, in either order of rename and delete; when this character's profile from before the import is gone, Restore leaves its settings in the backup and says so, even with a replacement active; an alt whose fallback Default is gone keeps its imported profile; and saved data that names a backup, or account-import profiles, that are gone loads without those names.
+-- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to, and never on a profile made by hand after one of them was deleted, in either order of rename and delete; when this character's profile from before the import is gone, Restore leaves its settings in the backup and says so, even with a replacement active or when a restored specialization choice switches the character; an alt whose fallback Default is gone keeps its imported profile; and saved data that names a backup, or account-import profiles, that are gone loads without those names.
 local O = dofile("Tools/regression/options_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 local W = O.W
@@ -255,6 +255,30 @@ do
 	BackupKept(K, "")
 	assert(env._printed[#env._printed] == "KstyleUI: " .. KEPT, "chat says the settings stay in Before import: " .. tostring(env._printed[#env._printed]))
 	assert(K.Store.Data().characters["Realm-Alt"] == "AltLook", "the alt goes back to AltLook: " .. tostring(K.Store.Data().characters["Realm-Alt"]))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A deleted original while the player is in the Tank role, whose choice, Tanking, survives: Restore puts the Tank
+-- choice back, and applying it switches this character to Tanking as a restored choice does. The switch copies the
+-- backup into neither Tanking nor the imported copy this character was on.
+do
+	local env, K, imported = Imported()
+	assert(K.Store.DeleteProfile("Other"))
+	assert(K.Store.SetProfile("Tanking"))
+	K.Options.Write("Appearance", "outline", "SHADOW")
+	K.Store.Layout()["unitframes.player"] = { anchor = "BOTTOM", x = 0, y = 320 }
+	assert(K.Store.SetProfile(imported))
+	K.Store.Layout()["unitframes.player"] = { anchor = "BOTTOM", x = 0, y = 260 }
+	env.UnitGroupRolesAssigned = function() return "TANK" end
+	local ok, why, done = K.Profiles.Restore()
+	env.RunTimers()
+	assert(ok and done == KEPT, "Restore says the settings stay in the backup: " .. tostring(done or why))
+	assert(K.Specialization.Profile("role:TANK") == "Tanking", "Restore puts the Tank choice back on Tanking: " .. K.Specialization.Profile("role:TANK"))
+	assert(K.Store.ProfileName() == "Tanking", "the restored Tank choice switches this character to Tanking: " .. K.Store.ProfileName())
+	local data = K.Store.Data()
+	assert(data.profiles.Tanking.Appearance.outline == "SHADOW" and data.layouts.Tanking["unitframes.player"].y == 320, "Tanking keeps its own outline and layout")
+	assert(data.profiles[imported].Appearance.outline == "THICKOUTLINE" and data.layouts[imported]["unitframes.player"].y == 260, "the imported copy keeps its own outline and layout")
+	BackupKept(K, "")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
