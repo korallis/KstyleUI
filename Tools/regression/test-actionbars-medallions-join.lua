@@ -261,7 +261,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	-- Frames ignores the Medallions seat: bar 2 stands on its saved attachment above bar 1, and the seat waits for Medallions.
 	FK2.Options.Write("HudStyle", "style", "frames")
 	far.RunTimers()
-	local l1, b1, _, h1 = FK2.Layout.Rect("actionbars.bar1")
+	local _, b1, _, h1 = FK2.Layout.Rect("actionbars.bar1")
 	local _, b2 = FK2.Layout.Rect("actionbars.bar2")
 	assert(math.abs(b2 - (b1 + h1 + (link.offset or 0))) <= px and next(FK2.Store.Module("ActionBars").slabSeat), what .. " seated, under Frames: bar 2 follows its attachment above bar 1")
 	FK2.Options.Write("HudStyle", "style", "medallions")
