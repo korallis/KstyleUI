@@ -61,8 +61,28 @@ for _, rail in ipairs(RAILS) do
 		end
 	end
 	assert(#Drawn(rim, Sheet("Sigils", "Tusks")) == 0, class .. ": an unknown racial never loads its sheet")
-	assert(#Drawn(rim, (K.Tokens.Texture("sigilTusks"))) == 1, class .. ": and draws its flat line art instead")
+	assert(#Drawn(rim, (K.Tokens.Texture("sigilTusks"))) == 0, class .. ": nor its flat line art, until the character learns it")
 	Clean(env, K, class .. " rail")
+end
+
+-- A racial's rim sigil is built only for a character who knows it, so a rogue of another race loads none of War Stomp's
+-- art; once the spellbook gains War Stomp the next refresh builds it in its racial's place, before the potions.
+do
+	local env, K, ns = New("ROGUE", { 13877, 20572 })
+	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	local rim = assert(Find(ns, "crestCooldowns"), "the rogue builds its cooldown rim")
+	local stomp = (K.Tokens.Texture("sigilStomp"))
+	assert(#Drawn(rim, stomp) == 0 and #Drawn(rim, Sheet("Sigils", "Stomp")) == 0, "a rogue who lacks War Stomp loads none of its art")
+	env._known[20549] = true
+	env.FireEvent("SPELLS_CHANGED")
+	env.RunTimers()
+	assert(#Drawn(rim, Sheet("Sigils", "Stomp")) == 2, "once learned, War Stomp burns its sheet as a fire and a still")
+	local order = {}
+	for _, b in ipairs(rim.sigils) do order[#order + 1] = b.family.sigil end
+	assert(table.concat(order, ","):find("Axe,Stomp,Potion$"), "War Stomp takes its racial's place, before the potions: " .. table.concat(order, ","))
+	Clean(env, K, "late racial")
 end
 
 -- The warrior's Battle Shout horn: its light burns inside the lit fill, in the piece's colour, on its own copy of the aura slot.

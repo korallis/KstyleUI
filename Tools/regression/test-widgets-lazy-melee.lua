@@ -35,7 +35,7 @@ do
 	-- The orb plan loads only the player's race vessel and the current tree's sheets: a cold build of each tree assigns no
 	-- other tree's poison, core, surface line or proc and no other race's vessel to any region, whatever the region count.
 	local VIAL = { Assassination = { "Cold", "Venom" }, Combat = { "Cold" }, Subtlety = { "Cold", "Premeditation", "Mark" } }
-	for _, each in ipairs({ { 1, "Assassination", 5205 }, { 2, "Combat", 5201 }, { 3, "Subtlety", 5209 } }) do
+	for _, each in ipairs({ { 1, "Assassination", 5165 }, { 2, "Combat", 5161 }, { 3, "Subtlety", 5169 } }) do
 		tree = each[1]
 		-- Drop the last build first: held beside the new one with its uncollected garbage, three rogue HUDs went past the
 		-- 4,096 MB per-file budget.
@@ -59,7 +59,7 @@ do
 		assert(created <= each[3] and #measured._errors == 0, "ROGUE " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
 	end
-	for _, each in ipairs({ { "arms", "Arms", 5196 }, { "fury", "Fury", 5201 }, { "protection", "Prot", 5172 } }) do
+	for _, each in ipairs({ { "arms", "Arms", 5156 }, { "fury", "Fury", 5161 }, { "protection", "Prot", 5132 } }) do
 		tree, measured = nil, nil
 		collectgarbage("collect")
 		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_TRACKERS_SPEC" and each[1] or getenv(name) end)
@@ -91,7 +91,7 @@ do
 	end
 	-- Only the player's vessel and the current tree's hammer sheets load, never another tree's, the bow's, the vial's, the shield's or the mage's glass.
 	local SHEETS = { Holy = { "Favor", "Infusion" }, Prot = { "Shieldsworn", "Reckoning" }, Ret = {} }
-	for _, each in ipairs({ { 1, "Holy", 5070 }, { 2, "Prot", 5080 }, { 3, "Ret", 5063 } }) do
+	for _, each in ipairs({ { 1, "Holy", 5030 }, { 2, "Prot", 5040 }, { 3, "Ret", 5023 } }) do
 		tree, measured = each[1], nil
 		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))

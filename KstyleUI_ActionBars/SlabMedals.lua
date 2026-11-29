@@ -1054,7 +1054,7 @@ local function Seated(r, f)
 	return Learned(f) and not Railed(r, f)
 end
 
-local function Sigil(r, lit, key, family, color, size, bloom)
+local function Sigil(r, lit, key, family, color, size, bloom, rank)
 	local container = lit.container
 	local ids = {}
 	for _, id in ipairs(family.spells) do
@@ -1097,9 +1097,7 @@ local function Sigil(r, lit, key, family, color, size, bloom)
 	local pale = select(4, Tokens.Texture(art)) and 1 or nil
 	button.container, button.key, button.family = container, key, family
 	local lights
-	if family.race and not Medals.Known(family.spells) then
-		lights = false
-	elseif select(5, Tokens.Texture(art)) then
+	if select(5, Tokens.Texture(art)) then
 		local flames, stills = Medals.Gates(r, lit, r:GetFrameLevel() + ABOVE, true)
 		lights = {}
 		for name, mirror in pairs({ flame = flames, calm = stills }) do
@@ -1132,7 +1130,12 @@ local function Sigil(r, lit, key, family, color, size, bloom)
 	button.timer:SetAllPoints(button)
 	button:SetDurationCooldown(button.timer)
 	button.ember = Medals.EmberSlot(r, lit, family, size, r:GetFrameLevel() + ABOVE + 2)
-	r.sigils[#r.sigils + 1] = button
+	button.rank = rank
+	local at = #r.sigils + 1
+	while at > 1 and r.sigils[at - 1].rank > rank do
+		at = at - 1
+	end
+	table.insert(r.sigils, at, button)
 end
 
 function Medals.CooldownRim(parent, spec, level, form)
@@ -1155,6 +1158,7 @@ function Medals.CooldownRim(parent, spec, level, form)
 	local size = row and ROW_SIGIL or STACK
 	r.pitch, r.per = size + (row and 2 or STACK_GAP), row and 10 or 3
 	r.left, r.first, r.rise = row and 0 or -r.pitch, row and 0 or -STACK_DROP - size / 2, r.pitch
+	local rank = 0
 	for i, unit in ipairs(order) do
 		local each = units[unit]
 		local base = level + 5 * (#order - i)
@@ -1166,7 +1170,16 @@ function Medals.CooldownRim(parent, spec, level, form)
 			Medals.Flare(r, lit, base + 3, spec.burst or "glow", RIM)
 		end
 		for k, family in ipairs(each.families) do
-			Sigil(r, lit, "sigil" .. k, family, spec.color, size, spec.bloom)
+			rank = rank + 1
+			local at = rank
+			local function Make()
+				Sigil(r, lit, "sigil" .. k, family, spec.color, size, spec.bloom, at)
+			end
+			if family.race then
+				Medals.Later(r, family.spells, Make)
+			else
+				Make()
+			end
 		end
 	end
 	r.timer = r.lit.timer
