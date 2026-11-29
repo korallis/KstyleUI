@@ -1,4 +1,4 @@
--- test-actionbars-medallions-grown-neighbours.lua: KSTY-297, from a 21:9 player's measurements: with Join bars 1 and 2 in the slab off, or with Beside the slab, a bars 1 and 2 Button size above the default keeps bar 1 clear of the pet bar, bar 2 and bar 4 at 21:9 and wider, also when the size was raised before Join was turned off.
+-- test-actionbars-medallions-grown-neighbours.lua: KSTY-297, from a 21:9 player's measurements: with Join bars 1 and 2 in the slab off, or with Beside the slab, a bars 1 and 2 Button size above the default keeps bar 1's buttons and plate clear of the pet bar's, bar 2's and bar 4's at 21:9 and wider, also when the size was raised before Join was turned off.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 
@@ -26,6 +26,18 @@ local function Drawn(bar)
 	return { l, b, r, t }
 end
 
+-- Plate(ns, key) -> the screen rect of the plate the bar wears, and true when it is the joined slab bars 1 and 2 share.
+-- Plates reach a pad past the buttons, so buttons can stand apart while their plates overlap.
+local function Plate(ns, key)
+	local Slab = ns.Slab
+	local region = Slab.sides and Slab.sides[key]
+	local shared = false
+	if not (region and region:IsVisible()) and (key == "bar1" or key == "bar2") then region, shared = Slab.frame, true end
+	assert(region and region:IsVisible(), key .. " wears a shown plate")
+	local s = region:GetEffectiveScale()
+	return { region:GetLeft() * s, region:GetBottom() * s, region:GetRight() * s, region:GetTop() * s }, shared
+end
+
 -- Gap(a, b) -> how far apart two rects stand: 0 when they touch or overlap, else the larger of the two axis gaps.
 local function Gap(a, b)
 	return math.max(0, a[1] - b[3], b[1] - a[3], a[2] - b[4], b[2] - a[4])
@@ -37,7 +49,7 @@ local function SetSize(env, K, size)
 	env.RunTimers()
 end
 
-local checked = 0
+local checked, plates = 0, 0
 for _, screen in ipairs(SCREENS) do
 	for _, mode in ipairs(MODES) do
 		local env, K, ns = AB.New({ width = screen[1], height = screen[2], class = "WARLOCK" })
@@ -70,6 +82,15 @@ for _, screen in ipairs(SCREENS) do
 			end
 			if neighbours.bar4 then
 				assert(neighbours.bar4[3] <= bar1[1], what .. ": bar 4 stays on bar 1's outer side")
+			end
+			local plate1, shared = Plate(ns, "bar1")
+			for key in pairs(neighbours) do
+				if not (key == "bar2" and shared) then
+					local rect = Plate(ns, key)
+					local gap = Gap(plate1, rect) / unit
+					assert(gap > 0, string.format("%s: bar 1's plate (%.1f..%.1f) is clear of %s's plate (%.1f..%.1f), got a gap of %.2f units", what, plate1[1], plate1[3], key, rect[1], rect[3], gap))
+					plates = plates + 1
+				end
 			end
 		end
 		assert(#env._blocked == 0 and #env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
@@ -107,4 +128,4 @@ do
 		assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. tostring(env._errors[1]))
 	end
 end
-print("ok - test-actionbars-medallions-grown-neighbours (" .. checked .. " pairs)")
+print("ok - test-actionbars-medallions-grown-neighbours (" .. checked .. " pairs, " .. plates .. " plate pairs)")
