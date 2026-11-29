@@ -316,6 +316,7 @@ end
 
 local elements, order = {}, {}
 local links = {}
+local presetLinked = {}
 local RefreshLinks
 local byFrame = setmetatable({}, { __mode = "k" })
 local showHooked = setmetatable({}, { __mode = "k" })
@@ -654,6 +655,7 @@ local function StyleDefault(el)
 	end
 	el.style = over and style or nil
 	el.styled, el.presetLink, el.clear = {}, nil, nil
+	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
 			local opt = STYLED_OPT[field]
@@ -1294,6 +1296,16 @@ end
 
 local function Changed(el)
 	Resolve(el)
+	for _, other in pairs(presetLinked) do
+		local linked = other.presetLink
+		if other ~= el then
+			Resolve(other)
+			if other.presetLink ~= linked then
+				Apply(other)
+				if state.active then Mode("Changed", other.key) end
+			end
+		end
+	end
 	UpdateEvents()
 	Apply(el)
 	if el.key == "databars.strip" and TopInset() ~= state.topInset then ApplyAll() end

@@ -1,41 +1,56 @@
--- test-actionbars-extra-presets-links.lua: Beside the slab and Three rows of five link bars 4 and 5 to bars 1 and 2 without closing a loop through the player's saved links, and lift bar 4 over a saved chat window without saving a place, also at a larger Button size (the review of the Beside the slab links).
+-- test-actionbars-extra-presets-links.lua: Beside the slab and Three rows of five link bars 4 and 5 to bars 1 and 2 without closing a loop through the player's saved links, made before or after the pick, and lift bar 4 over a saved chat window without saving a place, also at a larger Button size (the reviews of the Beside the slab links).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local C = AB.CoreEnv
 local function Near(a, b, why) assert(math.abs(a - b) < 2, why .. ": " .. a .. " ~= " .. b) end
--- From the review of the Beside the slab links: a player who attached bar 1 to bar 5 and bar 2 to bar 4, then picked
--- Beside the slab or Three rows of five, whose links run from bar 4 to bar 1 and bar 5 to bar 2. The four links close
--- a loop, so bars 4 and 5 keep the places the preset gives them and bars 1 and 2 keep the player's links, also after
--- a larger Button size restyles the bars.
+-- From the reviews of the Beside the slab links: a player who attached bar 1 to bar 5 and bar 2 to bar 4, before
+-- picking Beside the slab or Three rows of five or after it applied, in either order, closes a loop with the preset's
+-- links from bar 4 to bar 1 and bar 5 to bar 2. Bars 4 and 5 then keep the places the preset gives them and bars 1 and
+-- 2 keep the player's links, also after a larger Button size restyles the bars.
+local CROSS = { { "actionbars.bar1", "actionbars.bar5" }, { "actionbars.bar2", "actionbars.bar4" } }
 for _, layout in ipairs({ "beside", "fives" }) do
-	local function Bars(links)
+	local function Bars(links, after)
 		local env, K = AB.New({ width = 3440, height = 1440 })
 		AB.Enable(env, K)
-		for key, target in pairs(links) do assert(K.Layout.Set(key, "attachTo", target)) end
+		local function Link()
+			for _, link in ipairs(links) do assert(K.Layout.Set(link[1], "attachTo", link[2])) end
+		end
+		if not after then Link() end
 		K.Options.Write("ActionBars", "extraBarsLayout", layout)
 		env.RunTimers()
+		if after then
+			Link()
+			env.RunTimers()
+		end
 		local rects = {}
 		for _, key in ipairs({ "actionbars.bar4", "actionbars.bar5" }) do rects[key] = { K.Layout.Rect(key) } end
 		assert(#env._errors == 0 and K.ErrorCount() == 0, layout .. ": " .. AB.Errors(env))
 		return K, rects, env
 	end
 	local _, preset = Bars({})
-	local K, looped, env = Bars({ ["actionbars.bar1"] = "actionbars.bar5", ["actionbars.bar2"] = "actionbars.bar4" })
-	local function Linked(what)
-		assert(K.Layout.Get("actionbars.bar1").attachTo == "actionbars.bar5" and K.Layout.Get("actionbars.bar2").attachTo == "actionbars.bar4", what .. ": bars 1 and 2 keep the player's links")
+	for _, case in ipairs({
+		{ "linked before the pick", CROSS },
+		{ "bar 1 linked after the pick, then bar 2", CROSS, true },
+		{ "bar 2 linked after the pick, then bar 1", { CROSS[2], CROSS[1] }, true },
+	}) do
+		local what = layout .. ", " .. case[1]
+		local K, looped, env = Bars(case[2], case[3])
+		local function Linked(why)
+			assert(K.Layout.Get("actionbars.bar1").attachTo == "actionbars.bar5" and K.Layout.Get("actionbars.bar2").attachTo == "actionbars.bar4", why .. ": bars 1 and 2 keep the player's links")
+		end
+		Linked(what)
+		for key, rect in pairs(looped) do
+			Near(rect[1], preset[key][1], what .. ": " .. key .. " left at its preset place")
+			Near(rect[2], preset[key][2], what .. ": " .. key .. " bottom at its preset place")
+		end
+		K.Options.Write("ActionBars", "bar1.size", 64)
+		K.Options.Write("ActionBars", "bar2.size", 64)
+		env.RunTimers()
+		for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2", "actionbars.bar4", "actionbars.bar5" }) do
+			assert(K.Layout.Rect(key), what .. " at Button size 64: " .. key .. " has a place")
+		end
+		assert(#env._errors == 0 and K.ErrorCount() == 0, what .. " at Button size 64: " .. AB.Errors(env))
+		Linked(what .. " at Button size 64")
 	end
-	Linked(layout)
-	for key, rect in pairs(looped) do
-		Near(rect[1], preset[key][1], layout .. ": " .. key .. " left at its preset place")
-		Near(rect[2], preset[key][2], layout .. ": " .. key .. " bottom at its preset place")
-	end
-	K.Options.Write("ActionBars", "bar1.size", 64)
-	K.Options.Write("ActionBars", "bar2.size", 64)
-	env.RunTimers()
-	for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2", "actionbars.bar4", "actionbars.bar5" }) do
-		assert(K.Layout.Rect(key), layout .. " at Button size 64: " .. key .. " has a place")
-	end
-	assert(#env._errors == 0 and K.ErrorCount() == 0, layout .. " at Button size 64: " .. AB.Errors(env))
-	Linked(layout .. " at Button size 64")
 end
 -- From the review of the Beside the slab links: a saved chat window where bar 4 would stand lifts bar 4 over it
 -- without saving a place, so bar 4 still follows bar 1 when its Button size grows, and Off leaves the saved places as
@@ -75,4 +90,4 @@ for _, inNamed in ipairs({ false, true }) do
 	assert(C.DeepEqual(named, namedCopy), what .. ": Off leaves the named layout as it was")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
 end
-print("ok extra bar preset links: saved loops and a saved chat window, also at Button size 64")
+print("ok extra bar preset links: saved loops before and after the pick and a saved chat window, also at Button size 64")
