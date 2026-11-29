@@ -146,7 +146,7 @@ end
 
 local function Fold(piece, spec, size, level)
 	local fold = Medals.Layer(piece, level)
-	piece.add(Medals.Texture(fold, "ARTWORK", 0, "sigil" .. spec.art, spec.color, size, "ADD"))
+	piece.add(Medals.Texture(fold, "ARTWORK", 0, "pop" .. spec.art, spec.color, size, "ADD"))
 	piece.add(Medals.Texture(fold, "BACKGROUND", 0, "glow", spec.color, size, "ADD"))
 	fold:SetAlpha(0)
 	fold:Hide()
@@ -217,7 +217,7 @@ local function Life(piece, lit, spec, size, level)
 	lit:SetDurationCooldown(lit.timer)
 	piece.add(Medals.Ember(piece, lit, lit.timer, "RingLine16", level + 2, size + TRACK))
 	lit.loops = { Medals.Steps(lit, ARRIVE) }
-	for _, flare in ipairs(Medals.Flare(piece, lit, level + 4, "sigil" .. spec.art, size * BURST)) do
+	for _, flare in ipairs(Medals.Flare(piece, lit, level + 4, "pop" .. spec.art, size * BURST)) do
 		flare:SetVertexColor(K.Tokens.Color(spec.color))
 	end
 	local gate, seat = lit.flareGate, spec.seat

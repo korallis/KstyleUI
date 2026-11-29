@@ -394,6 +394,22 @@ do
 	renv.RunTimers()
 	local infusion = assert(Pop(rns, "Infusion"), "Power Infusion builds once known")
 	local self = infusion.lits[1]
+	-- The KSTY-295 review: for the priest and every ally, the rise, the Calm still and the fold draw the rising arrow Power Infusion's
+	-- sheet was baked from (kept as the rail's copy), never the crest's chalice of the same name.
+	local flat, lits = {}, 0
+	for _, slot in ipairs(infusion.lits) do
+		lits = lits + 1
+		for _, gate in ipairs({ slot.flareGate, slot.flareGate.other }) do
+			for _, region in ipairs({ gate.lit.flare:GetRegions() }) do flat[#flat + 1] = region:GetTexture() end
+		end
+	end
+	for _, region in ipairs({ infusion.fold:GetRegions() }) do
+		if region:GetTexture():find("Sigils", 1, true) then flat[#flat + 1] = region:GetTexture() end
+	end
+	assert(lits > 1 and #flat == 2 * lits + 1, "each Power Infusion slot has two flares and the pop-off one fold (" .. #flat .. " over " .. lits .. " slots)")
+	for _, file in ipairs(flat) do
+		assert(file == "Interface\\AddOns\\KstyleUI\\Media\\Textures\\Sigils\\Rail\\Infusion.png", "Power Infusion's flare and fold draw the rising arrow, not " .. file)
+	end
 	Gain(renv, "player", 10060)
 	local warned = Drains(self)
 	assert(self:IsShown() and self.flareGate.lit.flare.play:IsPlaying() and warned > 0, "on the priest the flare rises and the late warning drains")
