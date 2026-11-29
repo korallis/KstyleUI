@@ -127,12 +127,16 @@ local function Lock(l, event)
 	end
 end
 
-local function OnEvent(event)
+local function Burns()
 	for _, k in ipairs(kills) do
 		if k:IsVisible() then
 			Burn(k)
 		end
 	end
+end
+
+local function OnEvent(event)
+	Burns()
 	local l = Target.lock
 	local dead = event == "UNIT_HEALTH" and l and l.hostile and UnitIsDead and UnitIsDead("target")
 	if l and l.on and (event == "PLAYER_TARGET_CHANGED" or not IsSecret(dead) and dead == true) then
@@ -171,6 +175,7 @@ function Target.Relisten()
 	end
 	local l = Target.lock
 	if l and l.on and l.hostile then
+		Burns()
 		Lock(l)
 	else
 		OnEvent("PLAYER_TARGET_CHANGED")

@@ -277,6 +277,29 @@ local function Element(env, K, ns, heard, class, effects)
 	lock.claws[1].play.Play = play
 	env.SetTarget(false)
 	env.RunTimers()
+	-- Mounting brings a crest shown only while mounted back through its gate alone, with no layout, so the kill
+	-- window must burn for the health its target lost while the crest was hidden before that health changes again.
+	assert(K.Layout.Set(CREST, "shown", "always"))
+	env.RunTimers()
+	env.IsMounted = function() return env._game.mounted == true end
+	env.SetTarget(true)
+	env.RunTimers()
+	assert(K.Layout.Set(CREST, "shown", "mounted"))
+	env.RunTimers()
+	assert(not Slab.hub:IsVisible(), class .. ": a crest shown only while mounted hides on foot")
+	env._health = 0.1
+	env.FireEvent("UNIT_HEALTH", "target")
+	env._game.mounted = true
+	env.FireEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
+	env.RunStateDrivers()
+	assert(Slab.hub:IsVisible(), class .. ": mounting brings the crest back")
+	assert(not kill or Alpha(env, kill) == 1, class .. ": back on a mount, the kill window burns for the 10% health the target fell to while the crest was hidden")
+	env._game.mounted = nil
+	env.FireEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
+	env.RunStateDrivers()
+	env._health = 1
+	env.SetTarget(false)
+	env.RunTimers()
 	assert(K.Layout.Set(CREST, "shown", "always"))
 	K.Options.Write("ActionBars", "bar2.enabled", true)
 	env.RunTimers()
