@@ -177,9 +177,9 @@ MARKS.update({f"Arrow{angle}": ("figures", "giltLit", picture(f"Media/Textures/P
 
 # Every other crown piece (Core/Widgets/ClassPip.lua): a "pips" mark is the lit picture of Media/Textures/Pips/Pip<Art><angle>.png
 # where it stands, in its class's glow colour, baked into Pips/<Name><angle>.png. The paladin's shards are the mage's
-# picture in holy light (ShardHoly).
+# picture in holy light (ShardHoly), upright only, as only the Frames row shows them.
 FAN = (130, 110, 90, 70, 50)
-for name, art, colour, angles in (("Shard", "Shard", "pipMageGlow", FAN), ("ShardHoly", "Shard", "jewelHoly", FAN),
+for name, art, colour, angles in (("Shard", "Shard", "pipMageGlow", FAN), ("ShardHoly", "Shard", "jewelHoly", (90,)),
                                   ("Banner", "Banner", "pipWarriorGlow", FAN), ("Candle", "Candle", "pipPriestGlow", FAN),
                                   ("Talon", "Talon", "pipBearGlow", FAN), ("Blade", "Blade", "jewelCombo", FAN),
                                   ("Claw", "Claw", "pipDruidGlow", FAN), ("Storm", "Storm", "pipStormGlow", (90,))):

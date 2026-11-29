@@ -502,7 +502,7 @@ for set, pip in pairs(PIPS) do
 	end
 	if set ~= "Arrow" then
 		for _, name in ipairs(set == "Shard" and { "Shard", "ShardHoly" } or { set }) do
-			for _, angle in ipairs(pip[1]) do
+			for _, angle in ipairs(name == "ShardHoly" and { 90 } or pip[1]) do
 				TEXTURES["auraPip" .. name .. angle] = { file = "Textures\\Auras\\Pips\\" .. name .. angle .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
 			end
 		end
