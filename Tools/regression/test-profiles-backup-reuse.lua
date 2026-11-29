@@ -1,4 +1,4 @@
--- test-profiles-backup-reuse.lua: a recovery backup that takes the name of a deleted backup starts without the Edit Mode layouts and character choices saved for that older backup, so Restore puts back only what was saved for the backup it names.
+-- test-profiles-backup-reuse.lua: a recovery backup that takes the name of a deleted backup starts without the Edit Mode layouts and character choices saved for that older backup, and an Edit Mode write waiting for combat saves its layouts only for the backup that stood when it was asked for, so Restore puts back only what was saved for the backup it names.
 local W = dofile("Tools/regression/widget_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 
@@ -134,6 +134,82 @@ do
 	assert(K.Profiles.Hotkey(1) ~= "Other", "the account import points hotkey 1 at its own copy of Other")
 	assert(K.Profiles.Restore())
 	assert(K.Store.ProfileName() == "Other" and K.Profiles.Hotkey(1) == "Other", "Restore puts back the profile and hotkey the second account import saved")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Combat: an import that shares Edit Mode, a setup Apply and Try again each wait for combat to end before writing Edit
+-- Mode. A plain import made meanwhile, under a reused or another name, becomes the restore point without layouts of its
+-- own; the waiting write saves none for it, so Restore leaves Edit Mode as the write left it. First the control: with
+-- nothing made meanwhile, the import's own Before import keeps the layouts its write saved.
+do
+	local env, K, state = Boot()
+	env.SetCombat(true)
+	local first = ImportWithEditMode(K)
+	assert(Layouts(state) == "Mine 1 (active), Mine 2", "the shared import waits for combat to end: " .. Layouts(state))
+	env.SetCombat(false)
+	W.Settle(env)
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI " .. first .. " (active)", "leaving combat adds the shared layout: " .. Layouts(state))
+	assert(K.Profiles.Restore())
+	assert(Layouts(state) == "Mine 1 (active), Mine 2", "with no other backup meanwhile, Restore puts back the layouts saved after combat: " .. Layouts(state))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K, state = Boot()
+	env.SetCombat(true)
+	local first = ImportWithEditMode(K)
+	assert(K.Store.DeleteProfile("Before import"))
+	ImportChat(K)
+	assert(K.Store.Account().restoreProfile == "Before import", "the plain import in combat saves Before import again")
+	env.SetCombat(false)
+	W.Settle(env)
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI " .. first .. " (active)", "leaving combat adds the first import's shared layout: " .. Layouts(state))
+	assert(K.Profiles.Restore())
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI " .. first .. " (active)", "Restore of the plain import's Before import leaves Edit Mode alone: " .. Layouts(state))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K, state = Boot()
+	K.Setup.Open()
+	W.Settle(env)
+	K.Setup.Go(5)
+	W.Settle(env)
+	env.SetCombat(true)
+	W.Click(K.Setup.window.apply)
+	W.Settle(env)
+	assert(K.Setup.EditMode.Last().state == "waiting", "setup's Apply in combat waits to write Edit Mode")
+	ImportChat(K)
+	env.SetCombat(false)
+	W.Settle(env)
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI DPS (active)", "leaving combat writes KstyleUI DPS: " .. Layouts(state))
+	assert(K.Store.Account().restoreProfile == "Before import" and K.Profiles.Restore())
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI DPS (active)", "Restore of the plain import's Before import leaves setup's Edit Mode write: " .. Layouts(state))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K, state = Boot()
+	K.Setup.Open()
+	W.Settle(env)
+	K.Setup.Go(5)
+	W.Settle(env)
+	local read = env.C_EditMode.GetLayouts
+	env.C_EditMode.GetLayouts = function() return nil end
+	W.Click(K.Setup.window.apply)
+	W.Settle(env)
+	env.C_EditMode.GetLayouts = read
+	assert(K.Setup.EditMode.Last().state == "failed", "setup's Edit Mode write fails while the layouts cannot be read")
+	env.SetCombat(true)
+	W.Click(K.Setup.window.retry)
+	W.Settle(env)
+	assert(K.Setup.EditMode.Last().state == "waiting", "Try again in combat waits to write Edit Mode")
+	ImportChat(K)
+	env.SetCombat(false)
+	W.Settle(env)
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI DPS (active)", "leaving combat writes KstyleUI DPS: " .. Layouts(state))
+	assert(K.Store.Account().restoreProfile == "Before import" and K.Profiles.Restore())
+	assert(Layouts(state) == "Mine 1, Mine 2, KstyleUI DPS (active)", "Restore of the plain import's Before import leaves Try again's Edit Mode write: " .. Layouts(state))
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

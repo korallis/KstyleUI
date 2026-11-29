@@ -843,7 +843,7 @@ local function Read()
 	return all, #presetList, type(info.activeLayout) == "number" and info.activeLayout or 1
 end
 
-function EditMode.Write(name, story, replace, keep)
+function EditMode.Write(name, story, replace, keep, backup)
 	local all, presets, active = Read()
 	if not all then
 		return Fail(name, presets, active)
@@ -851,7 +851,7 @@ function EditMode.Write(name, story, replace, keep)
 	local layoutName = PREFIX .. name
 	local account = ns.Store.Account()
 	local kept = keep and account.editModeBackup
-	if ns.Store.Module("ProfileTools").backups and not (kept and kept.profile == account.restoreProfile) then
+	if ns.Store.Module("ProfileTools").backups and backup and backup == ns.Profiles.RestorePoint() and not (kept and kept.profile == account.restoreProfile) then
 		account.editModeBackup = { name = L["Before setup"], profile = account.restoreProfile, layouts = Copy(all), activeLayout = active }
 	end
 	local index, reason, why, full = Target(all, presets, layoutName, active, replace)

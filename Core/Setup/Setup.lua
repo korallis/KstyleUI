@@ -261,8 +261,9 @@ end
 
 local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
+	local backup = ns.Profiles.RestorePoint()
 	ns.Combat.Queue(function()
-		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep)
+		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
 	end)
 end
