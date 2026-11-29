@@ -127,7 +127,7 @@ local function Has(list, key)
 end
 
 -- art picks one piece of a key that seats several: the priest's Power Infusion and Inner Focus pop-offs share
--- crestPopoffs, and the order pairs walks them in changes whenever the crest builds another piece.
+-- crestPopoffs, and pairs walks them in no fixed order: building another crest piece can change which comes first.
 local function Crest(ns, key, art)
 	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
 		if p.spec.key == key and (art == nil or p.spec.art == art) and p:IsVisible() then return p end
