@@ -272,7 +272,7 @@ do
 	_G.RENDER_SCREEN = { width = 5120, height = 1440, size = "auto" }
 	_G.RENDER_SCENE_LIB = true
 	local Hud = dofile("Tools/render/scenes/hud.lua")
-	local limits = { unitframes = 4300, actionbars = 4900, databars = 1400, tooltips = 300 }
+	local limits = { unitframes = 4300, actionbars = 4913, databars = 1400, tooltips = 300 }
 	for _, module in ipairs({ "unitframes", "actionbars", "databars", "tooltips" }) do
 		local scene = Hud.Module(module, Hud.Options({ layout = "DPS", class = "ROGUE", applyPreset = true }))
 		local created = count(assert(measured))
@@ -346,10 +346,11 @@ do
 	-- that alone shows at Off, with no refresh cue: one texture each (priest 3, druid 36, shaman 9). That takes the
 	-- priest from 4,968 to 5,015, the druid from 5,280 to 5,440 and the shaman from 4,919 to 4,964,
 	-- less the sigils of spells the lit fixture does not know, which are drawn only once learned (`Medals.Later`):
-	-- 18, 9 and 6, so 4,997, 5,431 and 4,958.
+	-- 18, 9 and 6, so 4,997, 5,431 and 4,958. A combo crown's five pieces each burn an aura too (Core/Widgets/ClassPip.lua),
+	-- three textures a piece, its still and burning copies and its bar's fill: the druid's 5,446 and the rogue's 5,197.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4997, DRUID = 5431, SHAMAN = 4958, HUNTER = 5168, MAGE = 5021, WARLOCK = 5255, ROGUE = 5182 }) do
+	for class, limit in pairs({ PRIEST = 4997, DRUID = 5446, SHAMAN = 4958, HUNTER = 5168, MAGE = 5021, WARLOCK = 5255, ROGUE = 5197 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

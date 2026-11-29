@@ -130,9 +130,11 @@ function Pip:Layout(size)
 end
 
 function Pip:Light()
-	local now = self.now
-	if self.aura then
-		Light(self.aura, self.burning == true and self.frame:IsVisible() and not IsSecret(now) and type(now) == "number" and now >= self.i)
+	local now, a = self.now, self.aura
+	if a then
+		local lit = IsSecret(now) or type(now) == "number" and now >= self.i
+		a.bars[1]:SetShown(lit)
+		Light(a, lit and not IsSecret(now) and self.burning == true and self.frame:IsVisible())
 	end
 end
 
