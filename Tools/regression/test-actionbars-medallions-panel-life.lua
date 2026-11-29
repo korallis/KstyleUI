@@ -181,6 +181,13 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	local renv, RK, rns = Start(width, height, saved)
 	local plate = rns.Slab.sides and rns.Slab.sides.bar1
 	assert(plate and plate:IsVisible() and RK.Layout.Live(PANEL), what .. " reload: the free panel is back")
+	-- The same stand-in player frame as before the reload, so the Consumables bar docks again in the fresh session.
+	local rplayer = renv.CreateFrame("Frame", nil, RK.Scale.Root())
+	rplayer:SetSize(491, 77.5)
+	RK.Layout.Register(rplayer, "unitframes.player", RK.Setup.Layouts.Default("unitframes.player"))
+	rns.Consumables.Apply()
+	renv.RunTimers()
+	assert(select(2, rns.Consumables.holder:GetPoint()) == rplayer, what .. " reload: the Consumables bar docks to the player frame again")
 	local cplate = rns.Slab.sides.consumables
 	assert(cplate and cplate:IsVisible() and RK.Layout.Live("actionbars.consumables.panel"), what .. " reload: the Consumables bar's free panel is back once the bar is built")
 	Near(Rect(cplate), consumablesFree, px, what .. " reload: the Consumables panel keeps its saved size and place")
