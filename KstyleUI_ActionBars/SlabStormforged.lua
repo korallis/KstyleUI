@@ -1,4 +1,4 @@
--- SlabStormforged.lua: the shaman's crest trackers beside the Spirit Poles and storm orbs, registered with SlabTrackers, each on its own switch: a rune stone set into the ring's lower left for the main hand's imbue and its lower right for the off hand's (only with an off-hand weapon), its rune lit in the imbue's element colour while the enchant's own frame shows, guttering through the last five minutes and dark under a pulsing gilt rim when there is none or another temporary enchant (under Frames the same stone inside a gilt ring the enchant's timer drains, guttering too); the shock cooldown, the shaman's interrupt, as a sweep that dims the class emblem until it is ready, then sparks, a bolt charging over it under Frames; on the left foot perch your Flame Shock's flame on an enemy, Stormstrike's bolt drawn over it, or Riptide's wave on a friend, burning down; Reincarnation's ankh charging on the right foot perch, greyed without an Ankh in the bags, unless the crest rail holds it; and the major cooldowns burning on the rim, or on the shaman's crest rail (SlabRail.lua), which takes them off the rim while it shows. The weapon enchant's frame and the cooldown's duration object draw the timers; the enchant, the cooldown state and the item count are values the client never makes secret.
+-- SlabStormforged.lua: the shaman's crest trackers beside the Spirit Poles and storm orbs, registered with SlabTrackers, each on its own switch: a rune stone set into the ring's lower left for the main hand's imbue and its lower right for the off hand's (only with an off-hand weapon), its rune lit in the imbue's element colour while the enchant's own frame shows, guttering through the last five minutes and dark under a pulsing gilt rim when there is none or another temporary enchant (under Frames the same stone inside a gilt ring the enchant's timer drains, guttering too); the shock cooldown, the shaman's interrupt, as a sweep that dims the class emblem until it is ready, then sparks, a bolt charging over it under Frames; on the left foot perch your Flame Shock's flame on an enemy, Stormstrike's bolt drawn over it, or Riptide's wave on a friend, burning down; Reincarnation's ankh charging on the right foot perch, greyed without an Ankh in the bags; and the major cooldowns burning on the rim, or on the shaman's crest rail (SlabRail.lua), which takes them off the rim while it shows. The weapon enchant's frame and the cooldown's duration object draw the timers; the enchant, the cooldown state and the item count are values the client never makes secret.
 local _, ns = ...
 if not (UnitClass and select(2, UnitClass("player")) == "SHAMAN") then
 	return
@@ -148,18 +148,17 @@ Rail.Register("SHAMAN", {
 	abilities = {
 		mastery = { spells = { 16166 }, sigil = "Bolt", unit = "player" },
 		tide = { spells = { 1325256, 17359, 17354, 16190 }, sigil = "ManaTide" },
-		ankh = { spells = REINCARNATION, sigil = "Ankh" },
 		farseer = { spells = { 425336 }, sigil = "Farseer", unit = "player" },
 		swiftness = { spells = { 16188 }, sigil = "Swift" },
 		nova = { spells = { 408345, 408344, 408343, 408342, 408341 }, sigil = "Nova" },
 		stormstrike = { spells = STORMSTRIKE, sigil = "Stormstrike" },
 		riptide = { spells = RIPTIDE, sigil = "Riptide" },
 	},
-	majors = { "mastery", "farseer", "swiftness", "tide", "ankh" },
+	majors = { "mastery", "farseer", "swiftness", "tide" },
 	trees = {
-		{ majors = { "mastery", "tide", "ankh" }, fill = { "nova" } },
-		{ majors = { "farseer", "ankh" }, fill = { "nova", "stormstrike" } },
-		{ majors = { "swiftness", "tide", "ankh" }, fill = { "riptide" } },
+		{ majors = { "mastery", "tide" }, fill = { "nova" } },
+		{ majors = { "farseer" }, fill = { "nova", "stormstrike" } },
+		{ majors = { "swiftness", "tide" }, fill = { "riptide" } },
 	},
 	signs = { { { 16166 }, { 16089 } }, { STORMSTRIKE, { 425336 } }, { { 16190 }, { 16188 } } },
 })
@@ -168,7 +167,7 @@ Trackers.Register("SHAMAN", {
 	{ key = "crestImbues", seat = "lowerLeft", feed = "enchant", slot = "MainHand", spells = IMBUES, build = Stone },
 	{ key = "crestImbues", seat = "lowerRight", feed = "enchant", slot = "OffHand", spells = IMBUES, active = OffHand, build = Stone },
 	{ key = "crestShock", seat = { 0, 0 }, feed = "cooldown", known = SHOCKS, build = Shock, figure = "figureShock", bloom = "totemEarth" },
-	{ key = "crestAnkh", seat = { 30, -60 }, size = 22, feed = "cooldown", known = function() return not Rail.Holds(REINCARNATION) and Medals.Known(REINCARNATION) end, build = Ankh, figure = "figureAnkh", bloom = "gilt" },
+	{ key = "crestAnkh", seat = { 30, -60 }, size = 22, feed = "cooldown", known = REINCARNATION, build = Ankh, figure = "figureAnkh", bloom = "gilt" },
 	{ key = "crestFlameShock", seat = { -30, -60 }, size = 22, spells = FLAME, known = function() return Medals.Known(FLAME) or Medals.Known(STORMSTRIKE) or Medals.Known(RIPTIDE) end,
 		build = Medals.Figure, feeds = {
 			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = FLAME, learn = FLAME, figure = "trackerFlame", color = "totemFire", bloom = "totemFire" },

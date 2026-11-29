@@ -1358,7 +1358,8 @@ end
 
 -- The priest's, druid's and shaman's rails, per tree from the Forever guides read for the crest plan (KSTY-60 Part 3, KSTY-97
 -- ledger): the tree's long cooldowns, its rotation cooldowns in any free seat, the trinket fifth, the class's other long
--- cooldowns and the player's racial on the second rail, six at most with the racial kept.
+-- cooldowns and the player's racial on the second rail, six at most with the racial kept. The shaman knows Reincarnation,
+-- which stays on the ankh perch, the only cue that greys without an Ankh in the bags, so neither rail seats it.
 local HEALERS = {
 	PRIEST = { 14751, 10060, 6346, 19243, 19275, 2651, 1277328, 1277640, 1277335, 1277455, 20594 },
 	DRUID = { 22812, 22842, 29166, 20748, 9863, 17116, 5229, 5209, 17329, 9821, 1259799 },
@@ -1371,9 +1372,9 @@ for _, case in ipairs({
 	{ "DRUID", 1, "bark,innervate,rebirth,tranquility", "grasp,dash,swiftness,eluneLight" },
 	{ "DRUID", 2, "bark,frenzied,innervate,rebirth", "enrage,challenge,tranquility,grasp,dash,eluneLight" },
 	{ "DRUID", 3, "swiftness,bark,innervate,rebirth", "tranquility,grasp,dash,eluneLight" },
-	{ "SHAMAN", 1, "mastery,tide,ankh,nova", "farseer,swiftness,bloodFury" },
-	{ "SHAMAN", 2, "farseer,ankh,nova,stormstrike", "mastery,swiftness,tide,bloodFury" },
-	{ "SHAMAN", 3, "swiftness,tide,ankh,riptide", "mastery,farseer,bloodFury" },
+	{ "SHAMAN", 1, "mastery,tide,nova,farseer", "swiftness,bloodFury" },
+	{ "SHAMAN", 2, "farseer,nova,stormstrike,mastery", "swiftness,tide,bloodFury" },
+	{ "SHAMAN", 3, "swiftness,tide,riptide,mastery", "farseer,bloodFury" },
 }) do
 	local env, K, ns = New(case[1], { known = HEALERS[case[1]], tree = case[2], trinket = true })
 	local rail = assert(Rail(ns), case[1] .. ": a healer who knows a rail ability sees the rail")
@@ -1509,7 +1510,7 @@ for _, case in ipairs({ { "PRIEST", { 10060, 14751 }, 1, { infusion = 10060, foc
 end
 
 -- A railed healer cooldown is drawn once: it leaves the cooldown rim and the trinket leaves the crest's socket, a druid's top gem
--- stops counting Nature's Swiftness or Innervate and a shaman's ankh stands down while Reincarnation is railed; switching the
+-- stops counting Nature's Swiftness or Innervate, and a shaman's ankh keeps Reincarnation, which no rail seats; switching the
 -- rail off gives each back.
 for _, case in ipairs({
 	{ "PRIEST", { 10060, 6346, 19243 }, 1, "Infusion,Brave,Potion" },
@@ -1519,14 +1520,29 @@ for _, case in ipairs({
 	local env, K, ns = New(case[1], { known = case[2], tree = case[3], trinket = true })
 	local at = case[1]
 	assert(Placed(ns) == "Potion" and Sockets(ns) == "", at .. ": the rail holds the railed cooldowns and the trinket; the rim keeps the potions: " .. Placed(ns) .. " / " .. Sockets(ns))
-	assert(not Seated(ns, "crestSwiftmend") and not Seated(ns, "crestAnkh"), at .. ": the top gem and the ankh leave a railed cooldown to the rail")
+	assert(not Seated(ns, "crestSwiftmend"), at .. ": the top gem leaves a railed cooldown to the rail")
+	assert((Seated(ns, "crestAnkh") ~= nil) == (case[1] == "SHAMAN"), at .. ": the ankh keeps Reincarnation beside the rail")
+	if case[1] == "SHAMAN" then
+		-- The ankh is still the only cue that counts the Ankhs Reincarnation spends: it greys at none and lights again on restock.
+		local ankh = Seated(ns, "crestAnkh")
+		for _, step in ipairs({ { 1, true }, { 0, false }, { 2, true } }) do
+			env._bags[17030] = step[1]
+			env.FireEvent("BAG_UPDATE_DELAYED")
+			assert((ankh.lit.bar:GetAlpha() == 1) == step[2] and ankh.lit.bloom:IsShown() == step[2], at .. ": with the rail on, " .. step[1] .. " Ankhs " .. (step[2] and "light" or "grey") .. " the ankh")
+		end
+		env._spellCd[20608] = { 0, 3600 }
+		env.FireEvent("SPELL_UPDATE_COOLDOWN")
+		assert(ankh.timer and R.AB.W.LastCall(ankh.bar, "SetTimerDuration"), at .. ": with the rail on, Reincarnation's cooldown charges the ankh")
+		env._spellCd[20608] = nil
+		env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	end
 	K.Options.Write("ActionBars", "crestRail", false)
 	assert(Placed(ns) == case[4] and Sockets(ns) == "13", at .. ": switched off, the rim places their sigils and the crest its trinket again: " .. Placed(ns) .. " / " .. Sockets(ns))
 	if case[1] == "DRUID" then
 		local gem = Seated(ns, "crestSwiftmend")
 		assert(gem and gem.spec.spell == 17116, "switched off, the druid's top gem counts Nature's Swiftness again")
 	elseif case[1] == "SHAMAN" then
-		assert(Seated(ns, "crestAnkh"), "switched off, the shaman's ankh counts Reincarnation again")
+		assert(Seated(ns, "crestAnkh"), "switched off, the shaman's ankh still counts Reincarnation")
 	end
 	Clean(env, K)
 end

@@ -695,14 +695,6 @@ def ManaTide(p):
 
 
 @glyph
-def Ankh(p):
-    # Reincarnation: the ankh
-    p.curve(lambda t: (0.5 + 0.12 * math.cos(t), 0.3 + 0.16 * math.sin(t)), 0, 2 * math.pi)
-    p.line((0.5, 0.46), (0.5, 0.88))
-    p.line((0.26, 0.52), (0.74, 0.52))
-
-
-@glyph
 def Nova(p):
     # Fire Nova: a ring of fire bursting outward
     p.ring(0.5, 0.5, 0.16)

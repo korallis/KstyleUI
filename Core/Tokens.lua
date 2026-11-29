@@ -517,7 +517,7 @@ for _, element in ipairs({ "Earth", "Fire", "Water", "Air" }) do
 	TEXTURES["totemRune" .. element] = { file = "Textures\\Totems\\Rune" .. element .. ".png" }
 end
 for _, name in ipairs({
-	"Aegis", "Aimed", "Ankh", "Arcane", "Axe", "Bark", "BlastWave", "Blink", "Bolt", "Brave", "Bubble", "Bulwark", "Challenge", "Charm", "Chastise", "ColdSnap",
+	"Aegis", "Aimed", "Arcane", "Axe", "Bark", "BlastWave", "Blink", "Bolt", "Brave", "Bubble", "Bulwark", "Challenge", "Charm", "Chastise", "ColdSnap",
 	"Crossed", "Crystal", "Curse", "Dash", "Deflect", "Drop", "Escape", "Evade", "Eye", "Fang", "Farseer", "Feedback", "FireBlast", "FireTrap", "Flame", "Flash",
 	"Flurry", "Focus", "FrostNova", "Gear", "Ghost", "Grave", "Hand", "Heart", "Horns", "Hourglass", "IceBarrier", "IceLance", "Infusion", "Innervate", "Intimidate",
 	"Lifeline", "ManaTide", "Mend", "Moon", "Nova", "Paw", "Potion", "Prayer", "Rebirth", "Regen", "Riptide", "Roots", "Rush", "Sacrifice", "Shade", "Shatter",
@@ -581,7 +581,7 @@ for _, name in ipairs({ "auraGlyphFacet", "auraGlyphHealthstone", "auraSigilArca
 end
 TEXTURES.auraTrackerGust = { file = "Textures\\Auras\\Trackers\\Gust.png", rows = 8, columns = 2, frames = 16, seconds = 1.44 }
 for _, mark in ipairs({
-	{ "sigil", "Sigil", "Sigils\\", { "Ankh", "Bark", "Bolt", "Brave", "Challenge", "Chastise", "Fang", "Farseer", "Feedback", "Flash", "Focus", "Infusion",
+	{ "sigil", "Sigil", "Sigils\\", { "Bark", "Bolt", "Brave", "Challenge", "Chastise", "Fang", "Farseer", "Feedback", "Flash", "Focus", "Infusion",
 		"Innervate", "Lifeline", "ManaTide", "Mend", "Moon", "Nova", "Prayer", "Rebirth", "Riptide", "Roots", "Sacrifice", "Stormstrike", "Swift", "Tranquil", "Veil" } },
 	{ "figure", "Figure", "Figures\\", { "Ankh", "Bud", "Charge", "Dome", "Faerie", "Fangs", "Fiend", "Growl", "Growth", "Lance", "Mending",
 		"MindOrb", "Moon", "Plague", "Rake", "Reaper", "Renew", "Rip", "Roar", "Shock", "Shroud", "Sprout", "Strike", "Swarm", "Tide", "Wolf" } },

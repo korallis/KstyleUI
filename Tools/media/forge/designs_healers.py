@@ -27,7 +27,7 @@ import sigils
 
 PRIEST = ("Brave", "Chastise", "Feedback", "Flash", "Focus", "Infusion", "Lifeline", "Moon", "Prayer", "Sacrifice", "Veil")
 DRUID = ("Bark", "Challenge", "Fang", "Innervate", "Mend", "Rebirth", "Roots", "Tranquil")
-SHAMAN = ("Ankh", "Bolt", "Farseer", "ManaTide", "Nova", "Riptide", "Stormstrike")
+SHAMAN = ("Bolt", "Farseer", "ManaTide", "Nova", "Riptide", "Stormstrike")
 COLOURS = {name: "pipPriestGlow" for name in PRIEST}
 COLOURS.update({name: "pipDruidGlow" for name in DRUID})
 COLOURS.update({name: "pipStormGlow" for name in SHAMAN})
