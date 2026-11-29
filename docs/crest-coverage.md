@@ -106,7 +106,7 @@ Forty-four procs in the sets had no crest piece. The Cooldown Manager hides 21 o
 | Warlock | Soul Harvest 437032 | No | Row candidate | Its trigger is not confirmed in the live client |
 | Druid | Improved Starfire 16850 | Yes | Deliberately quiet | Hidden by the client; a passive |
 | Druid | Leader of the Pack 17007 | Yes | Deliberately quiet | A passive party aura |
-| Druid | Eclipse 408248 | No | Row candidate | Changes which spell to press; the buttons' overlay glow can show it, not yet traced in the live client |
+| Druid | Eclipse 408248 | No | Dedicated crest | On Balance its buff 408255 fills the druid's antlers (`crestOrb`) a quarter per charge, up to four; the buff ID and its stack limit are not yet traced in the live client |
 | Druid | Nature's Grace 16880 | No | Deliberately quiet | A passive haste after a critical hit |
 
 ## Hunter homes
@@ -193,6 +193,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Paladin | Divine Favor, Templar's Bulwark | Held by the paladin's hammer (`crestOrb`) on Holy and Protection while it shows; with the hammer off it takes its seat |
 | Warlock | Amplify Curse, Death Coil | Held by the warlock's soul shard (`crestOrb`) while it shows: Amplify Curse on Affliction, Death Coil on a tree whose own spell is not yet known; with the shard off it takes its seat |
 | Shaman | Lightning Mastery, Rage of the Farseer, Nature's Swiftness | Held by the shaman's totem (`crestOrb`) on its tree while it shows; with the totem off it takes its seat. Before the tree's spell is known the totem follows Astral Recall, which has no seat on the rail or the cooldown row, so with the totem off nothing takes its place |
+| Druid | Frenzied Regeneration, Nature's Swiftness, Innervate | Held by the druid's antlers (`crestOrb`) while they show: Frenzied Regeneration on Feral in every form, Nature's Swiftness on Restoration, Innervate on a tree whose own spell is not yet known; with the antlers off it takes its seat |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |
