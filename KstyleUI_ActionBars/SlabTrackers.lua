@@ -12,6 +12,7 @@ ns.SlabTrackers = Trackers
 local OWNER = "ActionBars.SlabTrackers"
 local STRIP = "unitframes.castbar.player"
 local CLEAR, REACH = { "unitframes.resource", "meters.swing" }, { ["unitframes.resource"] = 1, ["meters.swing"] = 0 }
+local CHANGES, watched = { "OnShow", "OnHide", "OnSizeChanged" }, setmetatable({}, { __mode = "k" })
 local RELIQUARY, MAIN_HAND, OFF_HAND, TRINKET, ARMORY_TRINKET = 30, 16, 17, { 44, 0 }, { 33, -24 }
 local LUA = {
 	cooldown = { "SPELL_UPDATE_COOLDOWN" },
@@ -288,23 +289,31 @@ local function Plates(form, n)
 	end
 end
 
+local function Parts(frame)
+	local count = frame and frame:GetNumChildren()
+	return not IsSecret(count) and count or 0
+end
+
 local function Clear(form, bottom, height, left, right)
-	local own = form.frame:GetEffectiveScale()
+	local own, pad = form.frame:GetEffectiveScale(), Medals.SPREAD - Medals.SIZE / 2
 	for _ = 1, #CLEAR do
 		local moved = false
 		for _, key in ipairs(CLEAR) do
 			local el = K.Layout.Live(key) and K.Layout.Element(key)
 			local frame = el and el.frame
-			local visible = frame and frame:IsVisible()
-			local l, r, b, t
-			if not IsSecret(visible) and visible then
-				l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
-			end
-			if not (IsSecret(l) or IsSecret(r) or IsSecret(b) or IsSecret(t)) and l and r and b and t then
-				local k, reach = frame:GetEffectiveScale() / own, (t - b) * REACH[key]
-				l, r, b, t = l * k, r * k, (b - reach) * k, (t + reach) * k
-				if l < right and left < r and b < bottom + height + Medals.GAP and bottom < t + Medals.GAP then
-					bottom, moved = t + Medals.GAP, true
+			for i = 1, Parts(frame) do
+				local part = select(i, frame:GetChildren())
+				local visible = part:IsVisible()
+				local l, r, b, t, scale
+				if not IsSecret(visible) and visible then
+					l, r, b, t, scale = part:GetLeft(), part:GetRight(), part:GetBottom(), part:GetTop(), part:GetEffectiveScale()
+				end
+				if not (IsSecret(l) or IsSecret(r) or IsSecret(b) or IsSecret(t) or IsSecret(scale)) and l and r and b and t then
+					local k, reach = scale / own, (t - b) * REACH[key]
+					l, r, b, t = l * k, r * k, (b - reach) * k, (t + reach) * k
+					if l < right and left < r and b < bottom + height + pad and bottom - pad < t then
+						bottom, moved = t + pad, true
+					end
 				end
 			end
 		end
@@ -313,6 +322,43 @@ local function Clear(form, bottom, height, left, right)
 		end
 	end
 	return bottom
+end
+
+local function Stand(form)
+	local x, top = form.strip and form.strip:GetCenter(), form.strip and form.strip:GetTop()
+	if not (top and form.width) then
+		return
+	end
+	local k = form.strip:GetEffectiveScale() / form.frame:GetEffectiveScale()
+	local first = x * k + (Medals.SIZE - form.width) / 2
+	local bottom = Clear(form, top * k + Medals.GAP, form.height, first - Medals.SPREAD, first + form.reach + Medals.SPREAD)
+	form.frame:ClearAllPoints()
+	form.frame:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", first, bottom)
+end
+
+local function Restand()
+	if state.form and state.form == state.forms.row then
+		Stand(state.form)
+	end
+end
+
+local function Watch()
+	for _, key in ipairs(CLEAR) do
+		local el = K.Layout.Element(key)
+		local frame = el and el.frame
+		if frame and not watched[frame] then
+			watched[frame] = true
+			hooksecurefunc(frame, "SetPoint", Restand)
+			for _, script in ipairs(CHANGES) do
+				frame:HookScript(script, Restand)
+			end
+			for i = 1, Parts(frame) do
+				local part = select(i, frame:GetChildren())
+				part:HookScript("OnShow", Restand)
+				part:HookScript("OnHide", Restand)
+			end
+		end
+	end
 end
 
 local function Relisten()
@@ -361,19 +407,16 @@ local function Lay(form, name, seat, shown, order, specs)
 	if strip then
 		Medals.Place(strip, form.frame, Medals.Cell(math.ceil(n / Medals.LINE) * Medals.LINE + over))
 	end
-	local x, top = form.strip and form.strip:GetCenter(), form.strip and form.strip:GetTop()
-	local k = top and form.strip:GetEffectiveScale() / form.frame:GetEffectiveScale()
 	if name == "row" then
 		Plates(form, n)
-	end
-	if name == "row" and k then
-		local pitch = Medals.SIZE + Medals.GAP
-		local width = math.max(1, math.min(n, Medals.LINE)) * pitch - Medals.GAP
+		local pitch, line = Medals.SIZE + Medals.GAP, math.max(1, math.min(n, Medals.LINE))
 		local last = (strip and math.ceil(n / Medals.LINE) * Medals.LINE or math.max(n - 1, 0)) + over
-		local height = math.floor(last / Medals.LINE) * pitch + Medals.SIZE
-		local bottom = Clear(form, top * k + Medals.GAP, height, x * k - width / 2, x * k + width / 2)
-		form.frame:ClearAllPoints()
-		form.frame:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x * k + (Medals.SIZE - width) / 2, bottom)
+		form.width, form.height, form.reach = line * pitch - Medals.GAP, math.floor(last / Medals.LINE) * pitch + Medals.SIZE, (line - 1) * pitch
+		for _, sigil in ipairs(strip and strip.sigils or {}) do
+			form.reach = sigil.at and math.max(form.reach, sigil.at[1]) or form.reach
+		end
+		Watch()
+		Stand(form)
 	end
 	ns.SlabTarget.Seat()
 	Relisten()

@@ -503,36 +503,46 @@ do
 end
 
 -- Frames: the strip stands clear of the class resource row and the swing timer (KSTY-325: a plate and its medal covered
--- the middle pips). The row's pieces and their auras reach up to one row height past its box, so the strip clears that
--- by the medal gap; the swing timer it clears by the gap alone. The bars keep the Frames layout's spacing in root units
--- (Core/Setup/Layouts.lua): the row 5.5 units above the cast bar, the swing timer 8 above the row.
-do
-	local env, K, ns = New("WARRIOR", { 25289, 20662, 2687 }, { frames = true })
+-- the middle pips). The row's pieces and their auras reach up to one row height past its box. The strip's art reaches past
+-- its plates: a medal's dark shade is 1.9 medals across (SlabMedals.lua SHADE) and shows to seven eighths of its radius
+-- (Media/Textures/Glow.png's alpha is under 2% of full in the outer eighth), and a cooldown sigil stands on the strip's
+-- upper line in 18-unit steps from its first column. A bar counts only while its drawn part shows, and the strip follows a
+-- bar's own show, hide and move with no layout callback, as a druid's form, an idle swing timer, a visibility rule or a
+-- link changes them. Each bar is a holder with its drawn part inside, as both modules build them. The bars keep the Frames
+-- layout's spacing in root units (Core/Setup/Layouts.lua): the row 5.5 units above the cast bar, the swing timer 8 above it.
+local SHADE = 26 * 1.9 * 7 / 16 - 13
+
+local function Clearance(known)
+	local env, K, ns = New("WARRIOR", known, { frames = true })
 	env._resolveRects = true
+	AB.Hiding(env)
 	local function Bar(w, h, y)
-		local bar = env.CreateFrame("Frame", nil, K.Scale.Root())
-		bar:SetSize(w, h)
-		bar:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, y)
-		return bar
+		local holder = env.CreateFrame("Frame", nil, K.Scale.Root())
+		holder:SetSize(w, h)
+		holder:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, y)
+		holder.drawn = env.CreateFrame("Frame", nil, holder)
+		holder.drawn:SetAllPoints(holder)
+		return holder
 	end
-	local CAST, ROW, SWING = "unitframes.castbar.player", "unitframes.resource", "meters.swing"
-	local bars, live = { [CAST] = Bar(347, 30, 300), [ROW] = Bar(120, 14, 335.5), [SWING] = Bar(260, 14, 357.5) }, {}
+	local c = { env = env, K = K, ns = ns, CAST = "unitframes.castbar.player", ROW = "unitframes.resource", SWING = "meters.swing" }
+	c.bars, c.live = { [c.CAST] = Bar(347, 30, 300), [c.ROW] = Bar(120, 14, 335.5), [c.SWING] = Bar(260, 14, 357.5) }, {}
 	local Element, Live = K.Layout.Element, K.Layout.Live
 	K.Layout.Element = function(key)
-		return bars[key] and { frame = bars[key] } or Element(key)
+		return c.bars[key] and { frame = c.bars[key] } or Element(key)
 	end
 	K.Layout.Live = function(key)
-		if bars[key] then return live[key] == true end
+		if c.bars[key] then return c.live[key] == true end
 		return Live(key)
 	end
 	K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
 	env.RunTimers()
 	local _, form = Pieces(ns, "row")
-	local gap, unit = ns.SlabMedals.GAP * form.frame:GetEffectiveScale(), K.Scale.Root():GetEffectiveScale()
-	local function Top(key)
-		return bars[key]:GetTop() * bars[key]:GetEffectiveScale()
+	local scale = form.frame:GetEffectiveScale()
+	c.gap, c.pad, c.unit = ns.SlabMedals.GAP * scale, SHADE * scale, K.Scale.Root():GetEffectiveScale()
+	function c.Top(key)
+		return c.bars[key]:GetTop() * c.bars[key]:GetEffectiveScale()
 	end
-	local function Strip(expected, what)
+	function c.Plates()
 		local left, right, bottom = math.huge, -math.huge, math.huge
 		for _, plate in ipairs(form.plates) do
 			if plate[1]:IsShown() then
@@ -541,38 +551,100 @@ do
 				left, right, bottom = math.min(left, x * s), math.max(right, (x + w) * s), math.min(bottom, y * s)
 			end
 		end
-		local cx = bars[CAST]:GetCenter() * bars[CAST]:GetEffectiveScale()
+		return left, right, bottom
+	end
+	function c.Strip(expected, what)
+		local left, right, bottom = c.Plates()
+		local cx = c.bars[c.CAST]:GetCenter() * c.bars[c.CAST]:GetEffectiveScale()
 		assert(math.abs((left + right) / 2 - cx) < 0.5, what .. ": the strip stays centred on the cast bar")
 		assert(math.abs(bottom - expected) < 0.01, what .. ": the strip's bottom is " .. bottom .. ", expected " .. expected)
 	end
-	Strip(Top(CAST) + gap, "nothing in its column")
+	-- Puts a bar's left edge at a screen x, as a link moving it would, with no layout callback.
+	function c.Move(key, left)
+		local root = K.Scale.Root()
+		local bar = c.bars[key]
+		local bottom = bar:GetBottom() - root:GetBottom()
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", left / c.unit - root:GetLeft(), bottom)
+	end
+	return c
+end
+
+do
+	local c = Clearance({ 25289, 20662, 2687 })
+	local K, bars, live, CAST, ROW, SWING = c.K, c.bars, c.live, c.CAST, c.ROW, c.SWING
+	local above = { row = c.Top(ROW) + 14 * c.unit + c.pad, swing = c.Top(SWING) + c.pad, cast = c.Top(CAST) + c.gap }
+	c.Strip(above.cast, "nothing in its column")
 	live[ROW] = true
 	K.Callbacks.Fire("LayoutChanged", ROW)
-	Strip(Top(ROW) + 14 * unit + gap, "a pip row in its column")
+	c.Strip(above.row, "a pip row in its column")
 	live[SWING] = true
 	K.Callbacks.Fire("LayoutChanged", SWING)
-	Strip(Top(SWING) + gap, "the swing timer above the pip row")
+	c.Strip(above.swing, "the swing timer above the pip row")
+	bars[SWING].drawn:Hide()
+	c.Strip(above.row, "an idle swing timer, its bars hidden, reserves nothing")
+	bars[SWING].drawn:Show()
+	c.Strip(above.swing, "a swing showing the bars lifts the strip over them")
+	bars[SWING]:Hide()
+	c.Strip(above.row, "a swing timer its visibility rule hides reserves nothing")
+	bars[SWING]:Show()
+	c.Strip(above.swing, "the swing timer shown again")
 	live[SWING] = false
 	K.Callbacks.Fire("LayoutChanged", SWING)
-	bars[ROW]:ClearAllPoints()
-	bars[ROW]:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", -400, 335.5)
-	K.Callbacks.Fire("LayoutChanged", ROW)
-	Strip(Top(CAST) + gap, "the pip row moved out of its column")
-	live[ROW], live[SWING] = false, true
+	c.Strip(above.row, "the swing timer turned off")
+	bars[ROW].drawn:Hide()
+	c.Strip(above.cast, "a caster-form druid's row, nothing drawn, reserves nothing")
+	bars[ROW].drawn:Show()
+	c.Strip(above.row, "the row drawn again in cat form")
+	local left = c.Plates()
+	c.Move(ROW, left - c.pad / 2 - 120 * c.unit)
+	c.Strip(above.row, "a pip row just left of the plates, under a medal's shade")
+	c.Move(ROW, left - c.pad - c.unit - 120 * c.unit)
+	c.Strip(above.cast, "a pip row past the shade's reach")
+	c.Move(ROW, left - 400 * c.unit)
+	c.Strip(above.cast, "the pip row moved out of its column by a link")
+	live[SWING] = true
 	K.Callbacks.Fire("ModuleChanged", "Meters", true)
-	Strip(Top(SWING) + gap, "a swing timer and no pip row, as a warlock")
+	c.Strip(above.swing, "a swing timer and no pip row, as a warlock")
+	-- A frame scaled by a secret answers its effective scale as one (SecretReturnsForAspect Scale,
+	-- SimpleFrameAPIDocumentation.lua); the strip leaves that bar out too.
+	bars[SWING].drawn.GetEffectiveScale = function()
+		return c.env.Secret(1)
+	end
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	c.Strip(above.cast, "a swing timer scaled by a secret")
+	bars[SWING].drawn.GetEffectiveScale = nil
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	c.Strip(above.swing, "the swing timer's scale readable again")
 	-- A frame anchored to a secret answers its edges as secrets (SecretWhenAnchoringSecret,
 	-- SimpleScriptRegionAPIDocumentation.lua); the strip leaves it out rather than measure it.
-	local feed = env.CreateFrame("StatusBar", nil, K.Scale.Root())
+	local feed = c.env.CreateFrame("StatusBar", nil, K.Scale.Root())
 	feed:SetSize(260, 14)
 	feed:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, 357.5)
 	feed:SetMinMaxValues(0, 1)
-	feed:SetValue(env.Secret(1))
+	feed:SetValue(c.env.Secret(1))
 	bars[SWING]:ClearAllPoints()
 	bars[SWING]:SetAllPoints(feed)
-	K.Callbacks.Fire("LayoutChanged", SWING)
-	Strip(Top(CAST) + gap, "a swing timer anchored to a secret")
-	Clean(env, K, "frames strip clearance")
+	c.Strip(above.cast, "a swing timer anchored to a secret")
+	Clean(c.env, K, "frames strip clearance")
+end
+
+-- One medal and two cooldown sigils, the second 18 units right of the first column: a pip row past the medal's shade but
+-- under the second sigil's is cleared too.
+do
+	local c = Clearance({ 1719 })
+	local sigils = 0
+	for _, piece in pairs(c.ns.SlabTrackers.state.forms.row.pieces) do
+		for _, sigil in ipairs(piece:IsShown() and piece.sigils or {}) do
+			sigils = sigils + (sigil.at and 1 or 0)
+		end
+	end
+	local _, right = c.Plates()
+	assert(sigils == 2 and right - c.Plates() < 26.01 * c.ns.SlabTrackers.state.forms.row.frame:GetEffectiveScale(), "the strip shows one plate and two sigils")
+	c.live[c.ROW] = true
+	c.Move(c.ROW, right + c.pad + c.unit)
+	c.Strip(c.Top(c.ROW) + 14 * c.unit + c.pad, "a pip row under the second sigil")
+	Clean(c.env, c.K, "sparse strip clearance")
 end
 
 -- A shaman's Spirit Poles under Frames: the row stands above the poles, not on their spires.
@@ -855,13 +927,17 @@ for _, frames in ipairs({ false, true }) do
 	Clean(env, K, "pips " .. tostring(frames))
 end
 
+-- A rogue with Cold Blood and poisons gets the right foot's poison choice: Deadly Poison's stacks on the target, in pips.
 do
 	local env, K, ns = New("ROGUE", { 2842, 14177 })
+	local foot
 	for _, piece in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
-		if piece.spec.seat == "footRight" and piece.spec.feed == "aura" and piece.spec.unit == "target" and piece.spec.spells[1] == 2818 then
-			assert(not piece.lit.count and piece.spec.pips == 5, "the poison foot counts its stacks in pips")
+		if piece.spec.key == "crestFootRight" and piece.spec.feed == "aura" and piece.spec.unit == "target" and piece.spec.spells[1] == 2818 then
+			foot = piece
 		end
 	end
+	assert(foot, "the right foot tracks Deadly Poison on the target")
+	assert(not foot.lit.count and foot.spec.pips == 5, "the poison foot counts its stacks in pips")
 	Clean(env, K, "foot pips")
 end
 

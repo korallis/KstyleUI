@@ -1060,21 +1060,26 @@ function modules.actionbars(opts)
 		local lent = {}
 		for key, module in pairs(STRIP_ELEMENTS) do
 			local built = Hud.built and Hud.built[module]
-			local el = built and built.KstyleUI.Layout.Element(key)
-			if el and not K.Layout.Element(key) then
-				lent[key] = { el = el, live = built.KstyleUI.Layout.Live(key) }
+			if built and built.KstyleUI.Layout.Element(key) and not K.Layout.Element(key) then
+				lent[key] = built.KstyleUI
 			end
 		end
 		if lent[STRIP_CAST] then
 			local Element, Live = K.Layout.Element, K.Layout.Live
 			K.Layout.Element = function(key)
-				return Element(key) or lent[key] and lent[key].el or nil
+				return Element(key) or lent[key] and lent[key].Layout.Element(key) or nil
 			end
 			K.Layout.Live = function(key)
 				if lent[key] then
-					return lent[key].live
+					return lent[key].Layout.Live(key)
 				end
 				return Live(key)
+			end
+			-- An element's change in its own environment reaches the strip as the one registry's LayoutChanged would.
+			for key, owner in pairs(lent) do
+				owner.Callbacks.Register("LayoutChanged", "Hud.Strip." .. key, function(_, changed)
+					if changed == key then K.Callbacks.Fire("LayoutChanged", key) end
+				end)
 			end
 			K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
 		end

@@ -27,6 +27,7 @@ local AURA_STILL = 0
 local refreshed, refreshing, rims, auras, feds, watchers, gates, breaths, rearm, NONE = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 local REFRESH = { target = { "PLAYER_TARGET_CHANGED" }, pet = { "UNIT_PET", "player" }, focus = { "PLAYER_FOCUS_CHANGED" } }
 Medals.SIZE, Medals.FOOT, Medals.LINE, Medals.GAP, Medals.PIP, Medals.SETTING = SIZE, 16, 10, 4, PIP, SETTING
+Medals.SPREAD = SIZE * SHADE * 7 / 16
 
 function Medals.Cell(n)
 	local pitch = SIZE + Medals.GAP
