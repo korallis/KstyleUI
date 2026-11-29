@@ -605,6 +605,29 @@ function Rail.Fold(r, seat)
 	Crown(r)
 end
 
+local function Gemmed()
+	for _, row in ipairs(ns.SlabTrackers.CLASSES[ns.class] or NONE) do
+		if row.seat == "topGem" then
+			return true
+		end
+	end
+	return false
+end
+
+local function Tag(r, lit)
+	local tag = lit.timer.GetCountdownFontString and lit.timer:GetCountdownFontString()
+	if tag then
+		tag:ClearAllPoints()
+		if r.low then
+			tag:SetPoint("CENTER", lit.timer, "CENTER", 0, -CROWN * MARK_DROP)
+		elseif not Gemmed() then
+			tag:SetPoint("TOP", lit.timer, "BOTTOM", 0, -1)
+		else
+			tag:SetPoint("LEFT", lit.timer, "RIGHT", 1, 0)
+		end
+	end
+end
+
 local function Major(r, seat, ability)
 	local data = Data()
 	local size = seat.size
@@ -632,11 +655,7 @@ local function Major(r, seat, ability)
 	local turned = lit.timer.SetRotation ~= nil and pcall(lit.timer.SetRotation, lit.timer, rad(90))
 	ns.SlabRings.Head(lit.timer, 1.4)
 	lit.timer:SetHideCountdownNumbers(false)
-	local tag = lit.timer.GetCountdownFontString and lit.timer:GetCountdownFontString()
-	if tag then
-		tag:ClearAllPoints()
-		tag:SetPoint("TOP", lit.timer, "BOTTOM", 0, -1)
-	end
+	Tag(r, lit)
 	lit:SetDurationCooldown(lit.timer)
 	lit.timer:SetScript("OnCooldownDone", function()
 		Rail.Fold(r, seat)
@@ -979,6 +998,7 @@ function Rail.Place(r, anchor)
 			r.all[#r.all + 1] = seat
 			if seat.crowned then
 				Aim(r, seat)
+				Tag(r, seat.crowned)
 			end
 		end
 	end
