@@ -18,8 +18,9 @@ end
 
 -- The stubs record every widget call in each object's _calls, and no check here reads that record. One class's hides
 -- and shows recorded over four million calls, 1.2 GB that took the file past its 4,096 MB memory limit on Windows, so
--- every object's record is one shared table that keeps nothing: set once the crest is built, and before each measure
--- for objects made since.
+-- the records of UIParent, every frame from CreateFrame and their regions, animation groups and animations point at
+-- one shared table that keeps nothing: once the crest is built, and before each measure for objects made since. Fonts
+-- from CreateFont keep theirs.
 local KEEP_NOTHING = setmetatable({}, { __newindex = function() end })
 
 local function Unrecord(object)
