@@ -393,19 +393,23 @@ local function Motion()
 	end
 end
 
+local SEEN = { PLAYER_TARGET_CHANGED = true, UNIT_HEALTH = true, UNIT_AURA = true }
+
 local function Listen(on, lua, forms)
-	local key = tostring(on) .. table.concat(lua or {}, ",") .. tostring(forms)
+	local live = on and state.form ~= nil and Medals.Live(state.form.frame)
+	local key = tostring(on) .. table.concat(lua or {}, ",") .. tostring(forms) .. (on and not live and ":unseen" or "")
 	if state.listening == key then
-		return
+		return false
 	end
-	state.listening = key
+	local back = live and not state.live
+	state.listening, state.live, state.routes, state.shifting = key, live, lua, forms
 	local Events = K.Events
 	Events.UnregisterAll(OWNER)
 	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
 	K.Callbacks.Unregister("LayoutChanged", OWNER)
 	K.Callbacks.Unregister("ModuleChanged", OWNER)
 	if not on then
-		return
+		return false
 	end
 	local hooks = HOOKS[ns.class] or {}
 	Events.Register(OWNER, "PLAYER_REGEN_ENABLED", Trackers.Update)
@@ -450,12 +454,15 @@ local function Listen(on, lua, forms)
 		events[event] = nil
 	end
 	for event, unit in pairs(events) do
-		if unit then
-			Events.RegisterUnit(OWNER, event, Paint, unit)
-		else
-			Events.Register(OWNER, event, Paint)
+		if live or not SEEN[event] then
+			if unit then
+				Events.RegisterUnit(OWNER, event, Paint, unit)
+			else
+				Events.Register(OWNER, event, Paint)
+			end
 		end
 	end
+	return back
 end
 
 local function Stop()
@@ -477,6 +484,13 @@ local function Stop()
 	local listen = done and K.Events.Unregister or K.Events.Register
 	for _, event in ipairs(GATES) do
 		listen(OWNER, event, Trackers.Update)
+	end
+	Relisten()
+end
+
+function Trackers.Relisten()
+	if state.form and Listen(true, state.routes, state.shifting) then
+		Paint()
 	end
 	Relisten()
 end

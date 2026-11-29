@@ -622,7 +622,10 @@ local function Build()
 	K.Layout.SetLive(CREST_KEY, false)
 	Slab.crest = crest
 	local function Crowned()
-		if state.split then ns.SlabCrown.Update() end
+		if state.split then
+			ns.SlabCrown.Update()
+			Slab.Relisten()
+		end
 	end
 	crest:HookScript("OnShow", Crowned)
 	crest:HookScript("OnHide", Crowned)
@@ -825,6 +828,20 @@ local function Wake()
 	if state.built and Resting(Held()) ~= state.rest and Slab.HubShown() then Animate() end
 end
 
+function Slab.Relisten()
+	local live = Slab.CrestVisible()
+	local listen = live and K.Events.Register or K.Events.Unregister
+	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
+	if live then
+		Wake()
+	end
+	if state.built then
+		ns.SlabJewels.Update()
+		ns.SlabStorm.Update()
+	end
+	ns.SlabTrackers.Relisten()
+end
+
 local function Edges(frame)
 	local left, right, top, bottom = Widgets.Edges(frame)
 	local s = frame:GetEffectiveScale()
@@ -933,6 +950,7 @@ local BAR_GATE = "local self = control\n" .. GATE
 local function Gated(gate)
 	state.gated = not gate:IsShown()
 	if ns.SlabCrown then ns.SlabCrown.Update() end
+	Slab.Relisten()
 end
 
 function Slab.Gate()
@@ -1131,7 +1149,7 @@ local function Light(cfg, pinned)
 	ns.Totems.Update()
 	ns.SlabRings.Update()
 	if ns.Travel then ns.Travel.Refresh() end
-	local listen = Slab.HubShown() and K.Events.Register or K.Events.Unregister
+	local listen = Slab.CrestVisible() and K.Events.Register or K.Events.Unregister
 	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
 end
 

@@ -1,4 +1,4 @@
--- test-actionbars-crest-hidden.lua: a built crest that hides (bars 1 and 2 off, Show the crest off, or the Frames style) handles no PLAYER_TARGET_CHANGED, target UNIT_HEALTH or UNIT_AURA of its own, the Frames row keeps exactly what it needs, and showing the crest again brings its listeners back with what they drive (the target lock's claws, the kill window's burn, the target medals' refresh, the expiring ember's flicker and a pop-off's target check), also when it hides while auras are secret.
+-- test-actionbars-crest-hidden.lua: a built crest that hides (bars 1 and 2 off, Show the crest off, the Frames style, or its split Crest element and combat gate) handles no PLAYER_TARGET_CHANGED, target UNIT_HEALTH or UNIT_AURA of its own, the Frames row keeps exactly what it needs, and showing the crest again brings its listeners back with what they drive (the target lock's claws, the kill window's burn, the target medals' refresh, the expiring ember's flicker and a pop-off's target check), also when it hides while auras are secret.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local FX = dofile("Tools/regression/effects_env.lua")
@@ -55,6 +55,7 @@ local function Start(class, known, opts)
 		Events.Register = function(owner, event, fn) return register(owner, event, Counted(owner, event, fn)) end
 		Events.RegisterUnit = function(owner, event, fn, ...) return registerUnit(owner, event, Counted(owner, event, fn), ...) end
 	end })
+	AB.Hiding(env)
 	AB.Enable(env, K)
 	env.FireEvent("PLAYER_ENTERING_WORLD", true, false)
 	env.RunTimers()
@@ -74,6 +75,10 @@ local function Heard(env, heard)
 	for key in pairs(heard) do list[#list + 1] = key end
 	table.sort(list)
 	return list
+end
+
+local function Same(a, b)
+	return table.concat(a, ", ") == table.concat(b, ", ")
 end
 
 local function Has(list, key)
@@ -166,6 +171,70 @@ local function Clean(env, K, what)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
 end
 
+local CREST = "actionbars.crest"
+
+-- Bar 2 off splits the crest onto its own Crest element, whose Shown setting hides it: Never at once, Out of combat
+-- only through the secure gate once combat starts.
+local function Element(env, K, ns, heard, class, effects)
+	local Slab = ns.Slab
+	K.Options.Write("ActionBars", "bar2.enabled", false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and Slab.hub:GetParent() == Slab.crest, class .. ": bar 2 off splits the crest onto its element and keeps it shown")
+	local split = Heard(env, heard)
+	local lock, kill, opening = ns.SlabTarget.lock, Crest(ns, "crestKill"), Crest(ns, "crestOpening")
+	assert(class ~= "WARRIOR" or kill and opening, class .. ": the split crest shows the kill window and the opening medal")
+	assert(K.Layout.Set(CREST, "shown", "never"))
+	env.RunTimers()
+	assert(not Slab.hub:IsVisible(), class .. ": Shown never on the Crest element hides the split crest")
+	local hidden = Heard(env, heard)
+	assert(#hidden == 0, class .. ": with its Crest element Shown never the crest still handles " .. table.concat(hidden, ", "))
+	local size = K.Store.Module("ActionBars").bar1.size
+	K.Options.Write("ActionBars", "bar1.size", size + 4)
+	env.RunTimers()
+	hidden = Heard(env, heard)
+	assert(#hidden == 0, class .. ": bar 1 resized while its Crest element is Shown never, the crest still handles " .. table.concat(hidden, ", "))
+	K.Options.Write("ActionBars", "bar1.size", size)
+	env.RunTimers()
+	assert(K.Layout.Set(CREST, "shown", "always"))
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and Same(Heard(env, heard), split), class .. ": Shown always brings the crest back with the same listeners")
+	-- Shown only with a target: a hostile target at 10% health, on which Execute is usable, brings the crest in, and the
+	-- crest reads the target change it was too hidden to hear.
+	assert(K.Layout.Set(CREST, "shown", "target"))
+	env.RunTimers()
+	assert(not Slab.hub:IsVisible() and Slab.Resting() and not lock.hostile, class .. ": with no target a crest shown only with a target hides, resting, its target lock reading no hostile target")
+	local usable = env.C_Spell.IsSpellUsable
+	env.C_Spell.IsSpellUsable = function(id) return id == 20662 and env._target == true, false end
+	env._health = 0.1
+	env.SetTarget(true)
+	assert(Slab.hub:IsVisible() and not Slab.Resting(), class .. ": a hostile target brings the crest in, awake")
+	assert(lock.hostile == true and lock.claws[1].play:IsPlaying(), class .. ": the claws close on the target that brought the crest in")
+	assert(not kill or Alpha(env, kill) == 1, class .. ": the kill window burns for the target's 10% health")
+	assert(not opening or opening.lit:IsShown(), class .. ": Execute's medal lights for the target that brought the crest in")
+	env.C_Spell.IsSpellUsable = usable
+	env._health = 1
+	env.SetTarget(false)
+	env.RunTimers()
+	assert(not Slab.hub:IsVisible(), class .. ": clearing the target hides the crest again")
+	assert(K.Layout.Set(CREST, "shown", "always"))
+	env.RunTimers()
+	if effects then effects(env, ns, class .. " with its Crest element Shown always again") end
+	assert(K.Layout.Set(CREST, "shown", "noCombat"))
+	env.RunTimers()
+	env.SetCombat(true)
+	env.RunTimers()
+	assert(not Slab.hub:IsVisible(), class .. ": in combat the secure gate hides a crest shown only out of combat")
+	hidden = Heard(env, heard)
+	assert(#hidden == 0, class .. ": hidden by the gate in combat the crest still handles " .. table.concat(hidden, ", "))
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and Same(Heard(env, heard), split), class .. ": after combat the gate shows the crest with the same listeners")
+	if effects then effects(env, ns, class .. " shown by the gate after combat") end
+	assert(K.Layout.Set(CREST, "shown", "always"))
+	K.Options.Write("ActionBars", "bar2.enabled", true)
+	env.RunTimers()
+end
+
 local CASES = {
 	{ "WARRIOR", WARRIOR, { "ActionBars.Slab PLAYER_TARGET_CHANGED", "ActionBars.SlabTarget PLAYER_TARGET_CHANGED", "ActionBars.SlabTarget UNIT_HEALTH",
 		"ActionBars.SlabRings UNIT_AURA", "ActionBars.SlabRings PLAYER_TARGET_CHANGED", "ActionBars.SlabMedals PLAYER_TARGET_CHANGED" } },
@@ -209,6 +278,7 @@ for _, case in ipairs(CASES) do
 	env.RunTimers()
 	assert(Slab.HubShown() and table.concat(Heard(env, heard), ", ") == table.concat(shown, ", "), class .. ": Show the crest on again shows it and it handles the same events again")
 	EFFECTS[class](env, ns, class .. " with Show the crest on again")
+	Element(env, K, ns, heard, class, EFFECTS[class])
 	Clean(env, K, class .. " hide and show")
 
 	-- Frames from login builds no crest, so what it handles is what the Frames row itself needs.
@@ -217,6 +287,15 @@ for _, case in ipairs(CASES) do
 	local row = Heard(plain, plainHeard)
 	assert(table.concat(frames, ", ") == table.concat(row, ", "), class .. ": Frames over a built crest handles " .. table.concat(frames, ", ") .. "; the Frames row alone handles " .. table.concat(row, ", "))
 	Clean(plain, PK, class .. " Frames without a crest")
+end
+
+-- A rogue's combo jewels follow the target and a shaman's Lightning Shield orbs their own aura; the split crest's
+-- Crest element quiets both.
+for _, case in ipairs({ { "ROGUE", { 1752, 2098 }, "ActionBars.SlabJewels PLAYER_TARGET_CHANGED" }, { "SHAMAN", { 324 }, "ActionBars.SlabStorm UNIT_AURA" } }) do
+	local env, K, ns, heard = Start(case[1], case[2], {})
+	assert(Has(Heard(env, heard), case[3]), case[1] .. ": the shown crest handles " .. case[3])
+	Element(env, K, ns, heard, case[1])
+	Clean(env, K, case[1] .. " Crest element")
 end
 
 -- Hidden in combat while auras are secret: the bars change once combat ends, and the hidden crest hears nothing even

@@ -61,7 +61,7 @@ function Medals.Live(region)
 	local hub, root, top = ns.Slab.hub, K.Scale.Root(), region
 	while region and region ~= root and region ~= UIParent do
 		if region == hub then
-			return ns.Slab.HubShown()
+			return ns.Slab.CrestVisible()
 		end
 		top, region = region, region:GetParent()
 	end

@@ -21,7 +21,7 @@ local CORNERS = {
 }
 local RANKS = { elite = "gilt", rare = "steelLit", rareelite = "steelLit", worldboss = "plateHostile" }
 local GATES = { "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }
-local kills, curve, enabled = {}, nil, false
+local kills, curve, enabled, listening = {}, nil, false, false
 Target.kills = kills
 
 local function Curve()
@@ -141,7 +141,7 @@ local function OnEvent(event)
 end
 
 local function Wanted()
-	if Target.lock and Target.lock.on then
+	if Target.lock and Target.lock.on and Medals.Live(Target.lock) then
 		return true
 	end
 	for _, k in ipairs(kills) do
@@ -153,15 +153,23 @@ local function Wanted()
 end
 
 local function Listen()
-	if enabled and Wanted() then
+	local want, was = enabled and Wanted(), listening
+	listening = want
+	if want then
 		K.Events.Register(OWNER, "PLAYER_TARGET_CHANGED", OnEvent)
 		K.Events.RegisterUnit(OWNER, "UNIT_HEALTH", OnEvent, "target")
 	else
 		K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
 		K.Events.Unregister(OWNER, "UNIT_HEALTH")
 	end
+	return want and not was
 end
-Target.Relisten = Listen
+
+function Target.Relisten()
+	if Listen() then
+		OnEvent("PLAYER_TARGET_CHANGED")
+	end
+end
 
 function Target.SetEnabled(on)
 	enabled = on
