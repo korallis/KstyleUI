@@ -111,6 +111,16 @@ for _, class in ipairs(ORDER) do
 	local R, P = ns.Resource.state, ns.Pips.state
 	local crown = P.crown
 	assert(R.fed and crown and #crown.pips == spec.count, class .. ": the Frames row holds a fed crown of " .. spec.count)
+	local function Loops()
+		local undrawn = Pieces(crown)
+		assert(#undrawn == 0, class .. ": " .. #undrawn .. " shown row textures have an invalid rect and are not drawn, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
+		local lit = 0
+		for _, p in ipairs(crown.pips) do
+			if p.aura.loop:IsPlaying() then lit = lit + 1 end
+		end
+		return lit
+	end
+	assert(Loops() == 0, class .. ": on its first show the dormant row draws every texture")
 	assert(R.content:IsShown() and crown.holder:IsShown() and K.Layout.Live("unitframes.resource"), class .. ": the row shows and has a mover")
 	for i, pip in ipairs(R.pips) do
 		assert(not pip:IsShown(), class .. ": plain pip " .. i .. " stays hidden")
@@ -148,6 +158,11 @@ for _, class in ipairs(ORDER) do
 	local aura = { id = spec.aura, count = 1, harmful = spec.unit == "target", mine = true }
 	Slots.Set(env, spec.unit, { aura })
 	assert(Lit(env, crown.pips[1]) and not Lit(env, crown.pips[2]), class .. ": one stack lights one piece")
+	-- The engine shows the piece's aura before the addon hears UNIT_AURA, so its first show draws without the event.
+	local first = Pieces(crown)
+	assert(#first == 0, class .. ": the first lit piece's aura draws on its first show, before UNIT_AURA, but " .. tostring(first[1] and first[1]:GetTexture()) .. " does not")
+	env.FireEvent("UNIT_AURA", spec.unit, {})
+	assert(Loops() == 1, class .. ": the event burns the first lit piece")
 	assert(not crown.max:IsShown(), class .. ": below the maximum the row does not glow")
 	local function Warmth(i)
 		local slot = crown.container._slots["heat" .. i]
@@ -192,19 +207,13 @@ for _, class in ipairs(ORDER) do
 	K.Options.Write("Medallions", "motion", "full")
 	Slots.Set(env, spec.unit, nil)
 	assert(not Lit(env, crown.pips[1]) and crown.pips[1].frame:IsShown(), class .. ": a lost aura leaves the dormant row")
-	local function Loops()
-		local undrawn = Pieces(crown)
-		assert(#undrawn == 0, class .. ": " .. #undrawn .. " shown row textures have an invalid rect and are not drawn, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
-		local lit = 0
-		for _, p in ipairs(crown.pips) do
-			if p.aura.loop:IsPlaying() then lit = lit + 1 end
-		end
-		return lit
-	end
 	aura.count = 3
 	Slots.Set(env, spec.unit, { aura })
 	env.FireEvent("UNIT_AURA", spec.unit, {})
 	assert(Loops() == 3, class .. ": three stacks burn three pieces")
+	R.content:Hide()
+	R.content:Show()
+	assert(Loops() == 3, class .. ": shown again, the three lit pieces draw and burn")
 	-- A new target arrives with only PLAYER_TARGET_CHANGED: its auras are already the engine's, with no UNIT_AURA for it.
 	if spec.unit == "target" then
 		Slots.Set(env, "target", nil)
@@ -232,6 +241,30 @@ for _, class in ipairs(ORDER) do
 	env.RunTimers()
 	assert(R.fed and crown.holder:IsShown(), class .. ": Frames brings it back")
 	Clean(env, K, class)
+
+	-- A row whose auras go secret before any stack shows its still copies first while it may not anchor them, so the
+	-- restriction's end is what anchors them again.
+	local secret = false
+	local senv, SK, sns = New(class, { setup = function(e)
+		e.C_Secrets = e.C_Secrets or {}
+		e.C_Secrets.ShouldAurasBeSecret = function() return secret end
+	end })
+	local scrown = sns.Pips.state.crown
+	secret = true
+	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+	aura.count = 3
+	Slots.Set(senv, spec.unit, { aura })
+	senv.FireEvent("UNIT_AURA", spec.unit, {})
+	-- The engine's aura buttons are forbidden to addon code while auras are secret, so the stub's own fields are read.
+	local node = scrown.pips[3].aura.still
+	while node and rawget(node, "_shown") do node = rawget(node, "_parent") end
+	assert(node == nil and rawget(scrown.pips[3].aura.still, "_rectInvalid"), class .. ": under secret auras the third piece first shows its still copy, not yet anchored")
+	secret = false
+	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+	local undrawn = Pieces(scrown)
+	assert(#undrawn == 0, class .. ": once the restriction ends " .. #undrawn .. " shown row textures still have an invalid rect, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
+	assert(scrown.pips[3].aura.loop:IsPlaying() and not (scrown.pips[4] and scrown.pips[4].aura.loop:IsPlaying()), class .. ": and its three held stacks burn")
+	Clean(senv, SK, class .. " row first shown under secret auras")
 
 	local menv, MK, mns = New(class, { style = "medallions" })
 	assert(not mns.Resource.state.fed and next(mns.Pips.state.fed) == nil, class .. ": under Medallions the unit frames build nothing")

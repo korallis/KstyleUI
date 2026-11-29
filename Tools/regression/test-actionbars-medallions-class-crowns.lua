@@ -449,6 +449,33 @@ for _, class in ipairs(ORDER) do
 	Stack(0)
 	assert(Burning() == Want(0), class .. ": the aura gone, nothing loops")
 	Clean(env, K, class .. " crown auras")
+
+	-- A crest whose auras go secret before any stack shows its still copies first while it may not anchor them, so the
+	-- restriction's end is what anchors them again.
+	local senv, SK, sns = New(class, { setup = function(e)
+		e.C_Secrets = { ShouldAurasBeSecret = function() return e._aurasSecret == true end }
+		local base = e.C_Spell.GetSpellName
+		e.C_Spell.GetSpellName = function(id) return NAMES[id] or base(id) end
+		Slots.Readings(e)
+	end })
+	local scrown = sns.SlabCrown.state.crown
+	senv.SetTarget(true)
+	senv.RunTimers()
+	senv._aurasSecret = true
+	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+	stack.count = 3
+	Slots.Set(senv, spec.unit, { stack })
+	senv.FireEvent("UNIT_AURA", spec.unit, {})
+	-- The engine's aura buttons are forbidden to addon code while auras are secret, so the stub's own fields are read.
+	local node = scrown.pips[3].aura.still
+	while node and rawget(node, "_shown") do node = rawget(node, "_parent") end
+	assert(node == nil and rawget(scrown.pips[3].aura.still, "_rectInvalid"), class .. ": under secret auras the third piece first shows its still copy, not yet anchored")
+	senv._aurasSecret = false
+	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+	local undrawn = Pieces(scrown)
+	assert(#undrawn == 0, class .. ": once the restriction ends " .. #undrawn .. " shown crown textures still have an invalid rect, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
+	assert(scrown.pips[3].aura.loop:IsPlaying() and not (scrown.pips[4] and scrown.pips[4].aura.loop:IsPlaying()), class .. ": and its three held stacks burn")
+	Clean(senv, SK, class .. " crown first shown under secret auras")
 end
 
 -- The hunter's arrows stay clear of the hawk perches.

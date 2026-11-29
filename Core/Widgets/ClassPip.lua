@@ -81,12 +81,10 @@ local function Dress(a)
 	end
 end
 
-local function Anchor(a)
-	for _, t in ipairs({ a.still, a.moving }) do
-		if t:IsVisible() and not Widgets.Restricted(t) and not t:IsRectValid() then
-			t:ClearAllPoints()
-			t:SetAllPoints(a.size)
-		end
+local function Anchor(t, to)
+	if t:IsVisible() and not Widgets.Restricted(t) and not t:IsRectValid() then
+		t:ClearAllPoints()
+		t:SetAllPoints(to)
 	end
 end
 
@@ -406,6 +404,11 @@ local function Ember(fed, p, token, level)
 	bar:SetStatusBarTexture((Tokens.Texture("barFlat")))
 	bar:SetOrientation("VERTICAL")
 	local a = Burn(bar, token, fed.burn, gate)
+	bar:SetScript("OnShow", function()
+		if Widgets.CrownOpen() then
+			Anchor(a.still, a.size)
+		end
+	end)
 	fed.auras[#fed.auras + 1] = a
 	p.aura = a
 end
@@ -416,9 +419,9 @@ local function Bind(feeds, moving)
 	end
 end
 
-local function Stacks(c)
+local function Stacks(c, open)
 	local auras = C_UnitAuras
-	if not (auras and Widgets.CrownOpen()) then
+	if not (auras and open) then
 		return nil
 	end
 	local harmful = c.filter:find("HARMFUL", 1, true) ~= nil
@@ -459,12 +462,13 @@ function Crown:Pace()
 	if not self.burn then
 		return
 	end
-	local n = self.burning and self.holder:IsVisible() and Stacks(self.c) or 0
 	local open = Widgets.CrownOpen()
+	local n = self.burning and self.holder:IsVisible() and Stacks(self.c, open) or 0
 	for i, a in ipairs(self.auras) do
 		Light(a, i <= n)
 		if open then
-			Anchor(a)
+			Anchor(a.still, a.size)
+			Anchor(a.moving, a.size)
 		end
 	end
 end
