@@ -439,29 +439,29 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	-- Three rows of five, staging's Extra bars layout that also sets bars 1 and 2: detaching under it keeps the ten buttons
 	-- and the crest where they were (the plan's "without moving or growing them"), and the layout picked or cleared while
 	-- detached is what a later Join restores, so neither restore point leaves the bars half reshaped.
-	local function Shown(fns)
+	local function Shown(vns)
 		local out = {}
 		for _, key in ipairs({ "bar1", "bar2" }) do
-			for i = 1, fns.bars[key].count do out[#out + 1] = Rect(fns.bars[key].buttons[i]) end
+			for i = 1, vns.bars[key].count do out[#out + 1] = Rect(vns.bars[key].buttons[i]) end
 		end
 		return out
 	end
 	local function Fives(...)
-		local fenv, FK, fns = AB.New({ width = width, height = height, class = "WARLOCK", setup = function(e) e._resolveRects = true end })
-		AB.Hiding(fenv)
-		AB.Enable(fenv, FK)
-		fenv.RunTimers()
-		local fcfg, shots = FK.Store.Module("ActionBars"), { start = Shown(fns) }
+		local venv, VK, vns = AB.New({ width = width, height = height, class = "WARLOCK", setup = function(e) e._resolveRects = true end })
+		AB.Hiding(venv)
+		AB.Enable(venv, VK)
+		venv.RunTimers()
+		local vcfg, shots = VK.Store.Module("ActionBars"), { start = Shown(vns) }
 		for _, step in ipairs({ ... }) do
 			if step == "fives" or step == "off" then
-				FK.Options.Write("ActionBars", "extraBarsLayout", step)
+				VK.Options.Write("ActionBars", "extraBarsLayout", step)
 			else
-				FK.Options.Write("ActionBars", "slab", step == "join")
+				VK.Options.Write("ActionBars", "slab", step == "join")
 			end
-			fenv.RunTimers()
-			shots[#shots + 1] = { buttons = Shown(fns), crest = { Rect(fns.Slab.hub) }, joined = fns.Slab.frame:IsShown(), bar1 = AB.CoreEnv.DeepCopy(fcfg.bar1) }
+			venv.RunTimers()
+			shots[#shots + 1] = { buttons = Shown(vns), crest = { Rect(vns.Slab.hub) }, joined = vns.Slab.frame:IsShown(), bar1 = AB.CoreEnv.DeepCopy(vcfg.bar1) }
 		end
-		assert(#fenv._errors == 0 and FK.ErrorCount() == 0 and #fenv._blocked == 0, AB.Errors(fenv))
+		assert(#venv._errors == 0 and VK.ErrorCount() == 0 and #venv._blocked == 0, AB.Errors(venv))
 		return shots
 	end
 	local plain = Fives("fives", "detach", "join")
