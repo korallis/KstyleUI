@@ -62,6 +62,9 @@ local function New(class, spells, opts)
 		end,
 	})
 	AB.Enable(env, K)
+	-- The crest rail takes the long cooldowns it seats off the rim, the top gem and the ankh, and test-actionbars-crest-rail.lua
+	-- owns the rail and that hand-back, so this file reads the other pieces with the rail off and leaves its piece out.
+	K.Options.Write("ActionBars", "crestRail", false)
 	env.RunTimers()
 	return env, K, ns
 end
@@ -75,7 +78,7 @@ local function Tracker(ns, class)
 				for key, piece in pairs(f.pieces) do
 					local row, choice = key:match("^(%d+):(%d+)$")
 					local name = row == "1" and "fiveSecond" or NAMES[class][(row - 1) .. ":" .. choice]
-					if piece.spec.key ~= "crestSwing" and piece.spec.key ~= "crestPopoffs" then built[name .. (form == "row" and "Row" or "")] = piece end
+					if piece.spec.key ~= "crestSwing" and piece.spec.key ~= "crestPopoffs" and piece.spec.key ~= "crestRail" then built[name .. (form == "row" and "Row" or "")] = piece end
 				end
 			end
 			return built
@@ -883,8 +886,9 @@ end
 
 -- No crest piece of these classes draws a spell or item icon, on the crest or in the Frames row, in any form or
 -- spec: every texture is the crest's own art (a path, never a file ID) and no aura button is handed an icon region.
--- Only the shared cooldown sigils (#809) and the swing ring (#808) keep their forged rings.
-local SOCKET, SHARED = { "Ring128", "Ring256", "Enamel128", "Enamel256" }, { crestCooldowns = true, crestSwing = true }
+-- Only the shared cooldown sigils (#809), the swing ring (#808) and the crest rail's medals keep their forged rings; the
+-- rail's file checks it shows no icon.
+local SOCKET, SHARED = { "Ring128", "Ring256", "Enamel128", "Enamel256" }, { crestCooldowns = true, crestSwing = true, crestRail = true }
 local function Icons(frame, found, mine)
 	if frame._icon then
 		found[#found + 1] = "an aura button's icon"

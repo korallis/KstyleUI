@@ -1,5 +1,5 @@
 -- _ranged.lua: the hunter's, mage's and warlock's crest tracker stories (KstyleUI_ActionBars/SlabRanged.lua), and the warrior's,
--- paladin's and rogue's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full) and the rogue's vial builds, which
+-- paladin's, rogue's, priest's, druid's and shaman's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full) and the rogue's vial builds, which
 -- _trackers.lua plays for those classes under RENDER_TRACKERS: steel (every piece known, nothing up, no pet, empty
 -- bags), lit (the story at its LIT time, every piece up) or moment, the story RENDER_TRACKERS_T seconds in (6 when
 -- unset). Blizzard's aura slots (Tools/regression/aura_slots.lua) and the addon's own bag and pet handlers take every
@@ -263,6 +263,32 @@ local STORIES = {
 			vial_subtlety = { known = { 14183, 14185, 14177, 1856, 5277, 2983, 2094, 20554, 1316709 }, cooling = {}, casts = {},
 				auras = { { unit = "player", id = 14183, icon = 136183, at = 2, duration = 20 },
 					{ unit = "target", id = 1316709, icon = 136181, at = 3, duration = 15, harmful = true } } } },
+	},
+	-- The priest's, druid's and shaman's rails, drawn only under RENDER_TRACKERS_BUILD=rail in the same way: Elune's Grace
+	-- (15 s, ready again at 301 s) from the second rail of a Discipline priest with both rails full (Power Infusion's moment
+	-- is its pop-off's, so its seat raises no crown), Barkskin (15 s, ready at 61 s) on a Feral
+	-- druid with both rails full, and Lightning Mastery (15 s, ready at 181 s) on an Elemental shaman, whose class has too few
+	-- long cooldowns to fill its second rail.
+	PRIEST = {
+		railOnly = true, lit = 5, icons = {},
+		known = { 14751, 10060, 6346, 19243, 19275, 2651, 1277328, 1277640, 1277335, 1277455, 20594 },
+		cooling = { [2651] = { 1, 300 } }, casts = { { 1, 2651 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
+		auras = { { unit = "player", id = 2651, icon = 136091, at = 1.5, duration = 15 } },
+		builds = { rail = {} },
+	},
+	DRUID = {
+		railOnly = true, lit = 5, icons = {},
+		known = { 22812, 22842, 29166, 20748, 9863, 17116, 5229, 5209, 17329, 9821, 17007, 1259799 },
+		cooling = { [22812] = { 1, 60 } }, casts = { { 1, 22812 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
+		auras = { { unit = "player", id = 22812, icon = 136097, at = 1.5, duration = 15 } },
+		builds = { rail = {} },
+	},
+	SHAMAN = {
+		railOnly = true, lit = 5, icons = {},
+		known = { 16166, 1325256, 20608, 425336, 16188, 408345, 20572 },
+		cooling = { [16166] = { 1, 180 } }, casts = { { 1, 16166 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
+		auras = { { unit = "player", id = 16166, icon = 135990, at = 1.5, duration = 15 } },
+		builds = { rail = {} },
 	},
 }
 

@@ -1,4 +1,4 @@
--- SlabVigil.lua: the priest's crest trackers, registered with SlabTrackers, each on its own switch: Inner Fire as a halo round the inner rim and four flames on gilt studs, five charges each, burning down from the top right as hits spend them (the last flickers and the halo dims while Lua can read the count); Penance's lance of light, or Mind Blast's orb before it and for a shadow priest, charging on the left shoulder and flaring when ready; on the right Shadowfiend's fiend charging for a holy or discipline priest, Shadowform's shroud for a shadow priest (steel until worn) and in Shadowform the crest flooded violet and your Vampiric Embrace's fangs burning down; your Shadow Word: Pain as a shadow gem at the top of the ring (a healer's Prayer of Mending ready from level 40); a healer's shield on the target as a dome of light over the crest and Renew and Prayer of Mending at the feet, each burning down; a shadow priest's Devouring Plague cloud and Shadow Word: Death's reaper blade on the foot perches and Silence ready in a ring socket; a main-hand oil socket while an oil is in the bags or on the weapon; and the major cooldowns burning on the rim. Under Frames Inner Fire is one flame burning down with its charges, and every piece keeps its figure or jewel, never an icon. Aura slots, cooldown duration objects and the engine's shown animations draw every piece, so Lua never reads or compares a secret.
+-- SlabVigil.lua: the priest's crest trackers, registered with SlabTrackers, each on its own switch: Inner Fire as a halo round the inner rim and four flames on gilt studs, five charges each, burning down from the top right as hits spend them (the last flickers and the halo dims while Lua can read the count); Penance's lance of light, or Mind Blast's orb before it and for a shadow priest, charging on the left shoulder and flaring when ready; on the right Shadowfiend's fiend charging for a holy or discipline priest, Shadowform's shroud for a shadow priest (steel until worn) and in Shadowform the crest flooded violet and your Vampiric Embrace's fangs burning down; your Shadow Word: Pain as a shadow gem at the top of the ring (a healer's Prayer of Mending ready from level 40); a healer's shield on the target as a dome of light over the crest and Renew and Prayer of Mending at the feet, each burning down; a shadow priest's Devouring Plague cloud and Shadow Word: Death's reaper blade on the foot perches and Silence ready in a ring socket; a main-hand oil socket while an oil is in the bags or on the weapon; and the major cooldowns burning on the rim, or on the priest's crest rail (SlabRail.lua), which takes them off the rim while it shows. Under Frames Inner Fire is one flame burning down with its charges, and every piece keeps its figure or jewel, never an icon. Aura slots, cooldown duration objects and the engine's shown animations draw every piece, so Lua never reads or compares a secret.
 local _, ns = ...
 local class = UnitClass and select(2, UnitClass("player"))
 if class ~= "PRIEST" and class ~= "DRUID" then
@@ -176,7 +176,29 @@ if class ~= "PRIEST" then
 	return
 end
 
-ns.SlabTrackers.Register("PRIEST", {
+local Rail, Trackers = ns.SlabRail, ns.SlabTrackers
+Rail.Register("PRIEST", {
+	color = "pipPriestGlow",
+	tint = true,
+	burst = "medBurstPriest",
+	abilities = {
+		focus = { spells = { 14751 }, sigil = "Focus" },
+		infusion = { spells = { 10060 }, sigil = "Infusion" },
+		ward = { spells = { 6346 }, sigil = "Brave" },
+		prayer = { spells = { 19243, 19242, 19241, 19240, 19238, 19236, 13908 }, sigil = "Prayer" },
+		feedback = { spells = { 19275, 19274, 19273, 19271, 13896 }, sigil = "Feedback", unit = "player" },
+		grace = { spells = { 2651 }, sigil = "Moon", unit = "player" },
+		sacrifice = { spells = { 1277328, 1277327, 1277326, 1277325, 1277324 }, sigil = "Sacrifice" },
+		contingency = { spells = { 1277640, 1277639, 1277638, 1277634, 1277462 }, sigil = "Lifeline" },
+		chastise = { spells = { 1277335, 1277334, 1277333, 1277332, 1277331 }, sigil = "Chastise" },
+		flash = { spells = { 1277455 }, sigil = "Flash" },
+	},
+	majors = { "focus", "infusion", "ward", "prayer", "feedback", "grace", "sacrifice", "contingency", "chastise", "flash" },
+	trees = { { majors = { "focus", "infusion", "ward" } }, { majors = { "focus", "ward" } }, { majors = { "focus", "ward" } } },
+	signs = { { { 10060 }, { 14751 } }, { { 20711 }, { 724 }, { 15237 } }, { SHADOWFORM, EMBRACE } },
+})
+
+Trackers.Register("PRIEST", {
 	{ key = "crestInnerFire", seat = "rim", feed = "aura", spells = INNER_FIRE, build = Fire, place = Ring },
 	{ key = "crestPenance", seat = { -62, 40 }, size = PERCH, feed = "cooldown", build = Medals.Figure, choices = {
 		{ known = Healer(PENANCE), figure = "figureLance", bloom = "jewelHoly" },
@@ -204,12 +226,13 @@ ns.SlabTrackers.Register("PRIEST", {
 		{ spells = { 586, 9578, 9579, 9592, 10941, 10942 }, sigil = "Veil" }, { spells = { 6346 }, sigil = "Brave" }, { spells = { 2651 }, sigil = "Moon", major = true },
 		{ spells = { 13896, 19271, 19273, 19274, 19275 }, sigil = "Feedback", major = true }, { spells = { 1277328, 1277327, 1277326, 1277325, 1277324 }, sigil = "Sacrifice" },
 		{ spells = { 1277640, 1277639, 1277638, 1277634, 1277462 }, sigil = "Lifeline" },
-	} },
-}, {
+	}, railed = Rail.Holds },
+	Trackers.RAIL_ROW,
+}, Trackers.Railing({
 	figures = true,
 	burst = "medBurstPriest",
 	update = { "BAG_UPDATE_DELAYED", "WEAPON_ENCHANT_CHANGED" },
 	events = { { "UNIT_AURA", "player" }, { "UNIT_SPELLCAST_SUCCEEDED", "player" } },
 	paint = Paint,
 	motion = Motion,
-})
+}))

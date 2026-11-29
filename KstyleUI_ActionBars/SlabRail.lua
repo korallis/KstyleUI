@@ -372,7 +372,7 @@ end
 local function Mark(piece, parent, layer, sublevel, seat, color, size)
 	local sigil = seat.ability.sigil
 	if sigil then
-		local own = pcall(Tokens.Texture, "rail" .. sigil)
+		local own = Data().copies and pcall(Tokens.Texture, "rail" .. sigil)
 		return piece.add(Medals.Texture(parent, layer, sublevel, (own and "rail" or "sigil") .. sigil, color, size))
 	end
 	local t = Medals.Round(parent)
@@ -398,7 +398,10 @@ local function Baked(sigil)
 		return nil
 	end
 	local token = "auraRail" .. sigil
-	local found, _, _, _, _, span, tint = pcall(Tokens.Flipbook, token)
+	local found, _, _, _, _, span, tint = false
+	if Data().copies then
+		found, _, _, _, _, span, tint = pcall(Tokens.Flipbook, token)
+	end
 	if not found then
 		local linked, _, _, _, _, aura = pcall(Tokens.Texture, "sigil" .. sigil)
 		token = linked and aura or "auraSigil" .. sigil

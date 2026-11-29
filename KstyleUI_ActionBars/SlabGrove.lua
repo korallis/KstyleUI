@@ -1,4 +1,4 @@
--- SlabGrove.lua: the druid's crest trackers, registered with SlabTrackers, each on its own switch and a full crest in every form: the shoulder figures burn down with your effects on the target (a moon, swarm, bud, sprout, claw marks, tear, roar or sparkle) (as a caster, moonkin or in travel and aquatic form Moonfire or Rejuvenation on the left and Insect Swarm or Regrowth on the right; Rake and Rip tearing across the crest in Cat Form; Demoralizing Roar over the crown and Faerie Fire in Bear Form); Clearcasting blooms leaves round the inner rim over a druid glow; the gem at the top of the ring follows the form: Swiftmend's cooldown (or Nature's Swiftness's, or Innervate's) as a caster, Nature's Swiftness's (or Innervate's) as a moonkin, your Faerie Fire on the target in Cat Form and Maul queued in Bear Form; a third figure above the crown burns down with your Faerie Fire on an enemy or Wild Growth on a friend as a caster and Faerie Fire as a moonkin; Rake shares its figure with Pounce's bleed; a bear gets the tank glow while it holds the target's threat, Growl's fang and Feral Charge's lunging bear head charging on the foot perches and Primal Bite and Bash ready in the ring sockets, where a caster sees a main-hand oil socket while an oil is in the bags or on the weapon; and the major cooldowns burn on the rim. Every form's choice is built out of combat, so a shift only shows one; aura slots, cooldown duration objects and the engine's shown animations draw the timers, so Lua never reads or compares a secret.
+-- SlabGrove.lua: the druid's crest trackers, registered with SlabTrackers, each on its own switch and a full crest in every form: the shoulder figures burn down with your effects on the target (a moon, swarm, bud, sprout, claw marks, tear, roar or sparkle) (as a caster, moonkin or in travel and aquatic form Moonfire or Rejuvenation on the left and Insect Swarm or Regrowth on the right; Rake and Rip tearing across the crest in Cat Form; Demoralizing Roar over the crown and Faerie Fire in Bear Form); Clearcasting blooms leaves round the inner rim over a druid glow; the gem at the top of the ring follows the form: Swiftmend's cooldown (or Nature's Swiftness's, or Innervate's, unless the crest rail holds it) as a caster, Nature's Swiftness's (or Innervate's, likewise) as a moonkin, your Faerie Fire on the target in Cat Form and Maul queued in Bear Form; a third figure above the crown burns down with your Faerie Fire on an enemy or Wild Growth on a friend as a caster and Faerie Fire as a moonkin; Rake shares its figure with Pounce's bleed; a bear gets the tank glow while it holds the target's threat, Growl's fang and Feral Charge's lunging bear head charging on the foot perches and Primal Bite and Bash ready in the ring sockets, where a caster sees a main-hand oil socket while an oil is in the bags or on the weapon; and the major cooldowns burn on the rim, or on the druid's crest rail (SlabRail.lua), seated by talent tree whatever the form, which takes them off the rim while it shows. Every form's choice is built out of combat, so a shift only shows one; aura slots, cooldown duration objects and the engine's shown animations draw the timers, so Lua never reads or compares a secret.
 local _, ns = ...
 if not (UnitClass and select(2, UnitClass("player")) == "DRUID") then
 	return
@@ -120,7 +120,41 @@ local function Gems(choice)
 	return choice
 end
 
-ns.SlabTrackers.Register("DRUID", {
+local Rail, Trackers = ns.SlabRail, ns.SlabTrackers
+local SWIFTNESS, INNERVATE = { 17116 }, { 29166 }
+
+local function Unrailed(spells)
+	return function()
+		return not Rail.Holds(spells) and Medals.Known(spells)
+	end
+end
+
+Rail.Register("DRUID", {
+	color = "pipDruidGlow",
+	tint = true,
+	burst = "medBurstDruid",
+	abilities = {
+		bark = { spells = BARKSKIN.spells, sigil = "Bark", unit = "player" },
+		frenzied = { spells = { 22842 }, sigil = "Mend", unit = "player" },
+		innervate = { spells = INNERVATE, sigil = "Innervate" },
+		rebirth = { spells = { 20748, 20747, 20742, 20739, 20484 }, sigil = "Rebirth" },
+		tranquility = { spells = { 9863, 9862, 8918, 740 }, sigil = "Tranquil" },
+		swiftness = { spells = SWIFTNESS, sigil = "Swift" },
+		enrage = { spells = { 5229 }, sigil = "Fang", unit = "player" },
+		challenge = { spells = { 5209 }, sigil = "Challenge" },
+		grasp = { spells = { 17329, 16813, 16812, 16811, 16810, 16689 }, sigil = "Roots", unit = "player" },
+		dash = { spells = { 9821, 1850 }, sigil = "Dash", unit = "player" },
+	},
+	majors = { "swiftness" },
+	trees = {
+		{ majors = { "bark", "innervate", "rebirth", "tranquility", "grasp", "dash" } },
+		{ majors = { "bark", "frenzied", "innervate", "rebirth", "enrage", "challenge", "tranquility", "grasp", "dash" } },
+		{ majors = { "swiftness", "bark", "innervate", "rebirth", "tranquility", "grasp", "dash" } },
+	},
+	signs = { { { 24858 }, SWARM }, { { 17007 }, { 16979 } }, { { 18562 }, SWIFTNESS } },
+})
+
+Trackers.Register("DRUID", {
 	{ key = "crestSeeds", seat = { -62, 40 }, size = PERCH, build = Medals.Figure, choices = {
 		Effect(ROAR, "figureRoar", "jewelCombo", nil, BEAR, { 0, 88 }, 40),
 		{ forms = CAT, known = Join(RAKE, POUNCE), seat = { -44, 6 }, size = 60, feeds = { Effect(POUNCE, "figureRake", "jewelCombo"), Effect(RAKE, "figureRake", "plateHostile") } },
@@ -146,8 +180,8 @@ ns.SlabTrackers.Register("DRUID", {
 	{ key = "crestLeaves", seat = "rim", known = OMEN, spells = CLEARCASTING, build = Bloom, place = Ring },
 	{ key = "crestSwiftmend", seat = "topGem", feed = "cooldown", choices = {
 		Gems({ forms = BEAR, known = MAUL, color = "jewelCombo", build = Maul }),
-		Gems({ forms = MOONKIN, known = { 17116 } }), Gems({ forms = MOONKIN, known = { 29166 } }),
-		Gems({ forms = CASTER, known = { 18562 } }), Gems({ forms = CASTER, known = { 17116 } }), Gems({ forms = CASTER, known = { 29166 } }),
+		Gems({ forms = MOONKIN, known = Unrailed(SWIFTNESS) }), Gems({ forms = MOONKIN, known = Unrailed(INNERVATE) }),
+		Gems({ forms = CASTER, known = { 18562 } }), Gems({ forms = CASTER, known = Unrailed(SWIFTNESS) }), Gems({ forms = CASTER, known = Unrailed(INNERVATE) }),
 	} },
 	{ key = "crestTankGlow", seat = "rim", feed = "threat", build = Emblem, color = "gilt", forms = BEAR, known = { 9634, 5487 } },
 	{ key = "crestCooldowns", seat = "cooldowns", color = "pipDruidGlow", bloom = "pipDruidGlow", choices = {
@@ -155,5 +189,7 @@ ns.SlabTrackers.Register("DRUID", {
 		{ forms = CAT, families = { DASH, BARKSKIN } },
 		{ families = { { spells = { 29166 }, sigil = "Innervate", major = true }, { spells = { 17116 }, sigil = "Swift", major = true }, BARKSKIN, DASH,
 				{ spells = { 16689, 16810, 16811, 16812, 16813, 17329 }, sigil = "Roots" } } },
-	} },
-}, { figures = true, lowTrinkets = true, burst = "medBurstDruid", fiveSecondForms = Join(CASTER, MOONKIN), events = { "CURRENT_SPELL_CAST_CHANGED" }, update = { "BAG_UPDATE_DELAYED", "WEAPON_ENCHANT_CHANGED" }, paint = Queued, motion = Unfurl })
+	}, railed = Rail.Holds },
+	Trackers.RAIL_ROW,
+}, Trackers.Railing({ figures = true, lowTrinkets = true, burst = "medBurstDruid", fiveSecondForms = Join(CASTER, MOONKIN), events = { "CURRENT_SPELL_CAST_CHANGED" },
+	update = { "BAG_UPDATE_DELAYED", "WEAPON_ENCHANT_CHANGED" }, paint = Queued, motion = Unfurl }))

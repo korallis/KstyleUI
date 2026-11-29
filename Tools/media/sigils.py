@@ -577,6 +577,30 @@ def Lifeline(p):
         p.line((0.5 + 0.15 * math.cos(r), 0.5 + 0.15 * math.sin(r)), (0.5 + 0.34 * math.cos(r), 0.5 + 0.34 * math.sin(r)), width=0.15)
 
 
+@glyph
+def Prayer(p):
+    # Desperate Prayer: two hands pressed together under a spark of light
+    for s in (-1, 1):
+        p.line((0.5, 0.3), (0.5 + s * 0.13, 0.5), (0.5 + s * 0.14, 0.76), (0.5 + s * 0.26, 0.88))
+    p.line((0.5, 0.3), (0.5, 0.76))
+    star(p, 0.5, 0.14, 0.09, 0.03, 4)
+
+
+@glyph
+def Chastise(p):
+    # Chastise: a falling shaft of light that chains the target where it stands
+    arrow(p, 0.5, 0.12, 0.5, 0.44, 0.13)
+    p.ring(0.36, 0.7, 0.14)
+    p.ring(0.64, 0.7, 0.14)
+
+
+@glyph
+def Flash(p):
+    # Confounding Flash: a burst of light with a dizzy spiral at its heart
+    star(p, 0.5, 0.5, 0.42, 0.26, 8, -90)
+    spiral(p, 0.5, 0.5, 0.03, 0.15, 1.6)
+
+
 # Druid
 @glyph
 def Mend(p):
@@ -623,11 +647,84 @@ def Roots(p):
     p.line((0.7, 0.68), (0.84, 0.66))
 
 
+@glyph
+def Rebirth(p):
+    # Rebirth: a seed in the earth sending up a shoot and two leaves
+    p.ring(0.5, 0.74, 0.12)
+    p.line((0.5, 0.62), (0.5, 0.2))
+    leaf(p, 0.5, 0.42, 0.26, -35, 0.07)
+    leaf(p, 0.5, 0.42, 0.26, -145, 0.07)
+
+
+@glyph
+def Tranquil(p):
+    # Tranquility: a crescent over three still waves
+    p.arc(0.5, 0.3, 0.16, 120, 420)
+    p.dot(0.56, 0.26, 0.1)
+    for y in (0.56, 0.7, 0.84):
+        wave(p, y, 0.16, 0.84, 0.035, 2)
+
+
+@glyph
+def Challenge(p):
+    # Challenging Roar: open fanged jaws with the roar spreading to both sides
+    p.arc(0.5, 0.36, 0.2, 200, 340)
+    p.arc(0.5, 0.64, 0.2, 20, 160)
+    for x in (0.4, 0.6):
+        p.line((x, 0.31), (x, 0.43))
+        p.line((x, 0.69), (x, 0.57))
+    for s in (-1, 1):
+        for r in (0.3, 0.4):
+            p.arc(0.5, 0.5, r, 90 - s * 90 - 28, 90 - s * 90 + 28)
+
+
 # Shaman
 @glyph
 def Farseer(p):
     p.poly((0.5, 0.14), (0.86, 0.8), (0.14, 0.8))
     eye(p, 0.5, 0.58, 0.18, 0.1)
+
+@glyph
+def ManaTide(p):
+    # Mana Tide Totem: a totem post rising out of the tide
+    p.poly((0.4, 0.16), (0.6, 0.16), (0.6, 0.62), (0.4, 0.62))
+    p.line((0.32, 0.3), (0.68, 0.3))
+    p.dot(0.5, 0.42, 0.05)
+    wave(p, 0.72, 0.14, 0.86, 0.05, 2)
+    wave(p, 0.86, 0.2, 0.8, 0.04, 1.5)
+
+
+@glyph
+def Ankh(p):
+    # Reincarnation: the ankh
+    p.curve(lambda t: (0.5 + 0.12 * math.cos(t), 0.3 + 0.16 * math.sin(t)), 0, 2 * math.pi)
+    p.line((0.5, 0.46), (0.5, 0.88))
+    p.line((0.26, 0.52), (0.74, 0.52))
+
+
+@glyph
+def Nova(p):
+    # Fire Nova: a ring of fire bursting outward
+    p.ring(0.5, 0.5, 0.16)
+    for k in range(8):
+        a = math.radians(k * 45)
+        c, s = math.cos(a), math.sin(a)
+        bezier(p, (0.5 + 0.22 * c, 0.5 + 0.22 * s), (0.5 + 0.34 * c - 0.08 * s, 0.5 + 0.34 * s + 0.08 * c),
+               (0.5 + 0.42 * c, 0.5 + 0.42 * s))
+
+
+@glyph
+def Stormstrike(p):
+    # Stormstrike: a striking blade crossed by a bolt
+    blade(p, 0.24, 0.86, 0.66, 0.2)
+    bolt(p, 0.62, 0.7)
+
+
+@glyph
+def Riptide(p):
+    # Riptide: a curling wave
+    spiral(p, 0.54, 0.44, 0.04, 0.24, 1.15, math.pi)
+    wave(p, 0.8, 0.14, 0.86, 0.05, 1.5)
 
 
 # The melee crest rail's own copies of the healer sigils it borrows (KstyleUI_ActionBars/SlabRail.lua, Core/Tokens.lua rail<Name>),

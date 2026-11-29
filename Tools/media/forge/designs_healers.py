@@ -25,9 +25,9 @@ sys.path[:0] = [str(HERE.parent)]
 import figures
 import sigils
 
-PRIEST = ("Brave", "Feedback", "Focus", "Infusion", "Lifeline", "Moon", "Sacrifice", "Veil")
-DRUID = ("Bark", "Fang", "Innervate", "Mend", "Roots")
-SHAMAN = ("Bolt", "Farseer")
+PRIEST = ("Brave", "Chastise", "Feedback", "Flash", "Focus", "Infusion", "Lifeline", "Moon", "Prayer", "Sacrifice", "Veil")
+DRUID = ("Bark", "Challenge", "Fang", "Innervate", "Mend", "Rebirth", "Roots", "Tranquil")
+SHAMAN = ("Ankh", "Bolt", "Farseer", "ManaTide", "Nova", "Riptide", "Stormstrike")
 COLOURS = {name: "pipPriestGlow" for name in PRIEST}
 COLOURS.update({name: "pipDruidGlow" for name in DRUID})
 COLOURS.update({name: "pipStormGlow" for name in SHAMAN})

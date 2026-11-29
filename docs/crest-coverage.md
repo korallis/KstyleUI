@@ -24,15 +24,15 @@ Twenty-four major cooldowns in the sets had no crest piece matched by spell ID w
 | Priest | Eureka! 1259823 | 120 s | Shared crest | As above |
 | Mage | Eureka! 1259817 | 120 s | Shared crest | As above |
 | Warlock | Eureka! 1259821 | 120 s | Shared crest | As above (the rogue's 1259812 already lit it) |
-| Druid | Tranquility 740 | 300 s | Shared crest | A channel, which the crest's cast ring draws round the rim while it runs |
+| Druid | Tranquility 740 | 300 s | Dedicated crest | A crest rail medal (`Tranquil`) in every tree, a Balance seat; the cast ring still draws the channel round the rim while it runs |
 | Warrior | Intimidating Shout 5246 | 180 s | Dedicated crest | A crest rail medal (`Farseer`) in every tree, its cooldown counted on the medal; the second rail unless picked |
 | Warrior | Disarm 676 | 60 s | Dedicated crest | As above (`Bolt`) |
 | Paladin | Repentance 20066 | 60 s | Dedicated crest | A Retribution crest rail medal (`Lifeline`), on the second rail unless picked |
 | Hunter | Intimidation 19577 | 60 s | Dedicated crest | A Beast Mastery seat on the crest rail, its cooldown counted on the medal; the second rail for the other trees |
 | Rogue | Blind 2094 | 300 s | Dedicated crest | A crest rail medal (`Veil`) in every tree, a seat when the tree leaves one free |
-| Priest | Chastise 1277331 | 120 s | Row candidate | As above |
-| Priest | Confounding Flash 1277455 | 120 s | Row candidate | As above |
-| Druid | Challenging Roar 5209 | 600 s | Row candidate | A taunt on enemies; no buff on the player |
+| Priest | Chastise 1277331 | 120 s | Dedicated crest | A crest rail medal (`Chastise`) on the priest's second rail in every tree |
+| Priest | Confounding Flash 1277455 | 120 s | Dedicated crest | A crest rail medal (`Flash`) on the priest's second rail in every tree while it has room; a racial keeps its place first |
+| Druid | Challenging Roar 5209 | 600 s | Dedicated crest | A Feral crest rail medal (`Challenge`), on the second rail unless picked |
 | Paladin | Holy Wrath 2812 | 60 s | Dedicated crest | A crest rail medal (`Infusion`) in every tree, on the second rail unless picked |
 | Warlock | Soul Fire 6353 | 60 s | Dedicated crest | A seat on the crest rail in every tree (the second rail when Fel Domination takes its seat); the cast ring shows it while it casts |
 | Warlock | Inferno 1122 | 3600 s | Dedicated crest | A seat on the crest rail in every tree, as the crest plan's ledger seats it; the pet's own frame carries the Infernal |
@@ -40,9 +40,9 @@ Twenty-four major cooldowns in the sets had no crest piece matched by spell ID w
 | Warlock | Ritual of Doom 18540 | 3600 s | Dedicated crest | A round medal on the crest rail's second rail in every tree, never a main seat |
 | Paladin | Lay on Hands 633 | 1200 s | Dedicated crest | A crest rail seat (`Mend`) in every tree |
 | Paladin | Divine Intervention 19752 | 3600 s | Dedicated crest | A crest rail medal (`Sacrifice`) in every tree, on the second rail unless picked |
-| Priest | Desperate Prayer 13908 | 600 s | Row candidate | An instant emergency heal with no buff to time |
+| Priest | Desperate Prayer 13908 | 600 s | Dedicated crest | A crest rail medal (`Prayer`) in every tree, a seat when the tree leaves one free |
 | Priest | Divine Grace 1277370 | 600 s | Row candidate | Its effect is not confirmed in the live client; the crest adds nothing for it until it is |
-| Druid | Rebirth 20484 | 1800 s | Row candidate | A resurrection on another player, out of the combat rotation |
+| Druid | Rebirth 20484 | 1800 s | Dedicated crest | A crest rail seat (`Rebirth`) in every tree |
 | Rogue | Preparation 14185 | 600 s | Dedicated crest | A Subtlety crest rail seat (`Moon`); its reset also shows on the cooldowns it resets |
 | Rogue | Premeditation 14183 | 120 s | Dedicated crest | A Subtlety rogue's vial fills over it and lights its buff inside (`crestOrb`); with the vial off, a Subtlety crest rail seat (`Focus`); its combo points show on the crest's pips |
 | Mage | Cold Snap 12472 | 600 s | Dedicated crest | A Frost mage's power orb fills over it (`crestOrb`); in the other trees it stands on the crest rail (the second rail when the four seats are full) |
@@ -51,7 +51,7 @@ Matched by hand rather than by spell ID:
 
 | Class | Spell | Cooldown | Class in this ledger | Why |
 | --- | --- | --- | --- | --- |
-| Shaman | Mana Tide Totem 16190 | 300 s | Shared crest | A totem: its water socket on the Spirit Poles lights and drains its spire from the totem slot while it stands |
+| Shaman | Mana Tide Totem 16190 | 300 s | Dedicated crest | An Elemental and Restoration crest rail seat (`ManaTide`) that counts its cooldown; its water socket on the Spirit Poles still lights and drains its spire from the totem slot while it stands |
 | Mage | Mana Gems 1318827 | 120 s | Shared crest | The hanging mana gem (`crestManaGem`) follows the gem items and their shared cooldown, not this spell ID |
 | Warlock | Healthstone 1326057 | 120 s | Shared crest | The hanging Healthstone (`crestHealthstone`) follows the Healthstone items and their cooldown, not this spell ID |
 
@@ -179,7 +179,7 @@ The crest needs ledger (the 25 November 2026 audit of what each class tracks, 61
 
 ## Crest rail
 
-The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats each talent tree's long cooldowns, then its rotation cooldowns, for the hunter, the mage, the warlock, the warrior, the paladin and the rogue, from Forever class guides checked against Forever's spell data; the priest, druid and shaman have no rail yet. Long cooldowns beyond the four seats and the racials above stand on its second rail. These abilities have no rail medal, each for a recorded reason:
+The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats each talent tree's long cooldowns, then its rotation cooldowns, for every class, from Forever class guides checked against Forever's spell data. Long cooldowns beyond the four seats and the racials above stand on its second rail. These abilities have no rail medal, each for a recorded reason:
 
 | Class | Ability | Why it has no rail medal |
 | --- | --- | --- |
@@ -198,6 +198,9 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Warlock | Shadowburn | A Destruction rotation button under 60 s, outside the ledger's rail order |
 | Warrior | Rallying Cry, Enraged Regeneration | Not confirmed for any Forever tree: no Cooldown Manager row and no guide names them; their spell records read as former runes |
 | Paladin | Avenging Wrath | Not confirmed for Forever: no Cooldown Manager row, and two guides say Retribution has no damage cooldown there |
+| Priest | Divine Grace | Its effect is not confirmed in the live client |
+| Priest | Shadowfiend | Already the crest's own right-shoulder medal (`crestShadowfiend`) |
+| Druid | Bash | Already the crest's own stun piece (`crestBash`) in Bear Form |
 | Paladin | Hammer of Justice | Already the crest's lower-left foot groove (`crestFootLeft`), which counts its cooldown |
 | Rogue | Blade Dance | Not confirmed for Forever: no Cooldown Manager row and no guide names it; its spell record reads as a former rune |
 
