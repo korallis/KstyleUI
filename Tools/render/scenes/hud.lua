@@ -85,6 +85,11 @@ function Hud.Pips()
 	return tonumber(from), tonumber(to), value == "off"
 end
 
+-- FormSetting() -> RENDER_FORM, set as a global by a test or in the environment.
+function Hud.FormSetting()
+	return rawget(_G, "RENDER_FORM") or os.getenv("RENDER_FORM")
+end
+
 -- Crown(opts) -> under RENDER_PIPS (off too, so the setting is the only change), the crown the game feeds for the
 -- scene's class (a druid's in bear form with RENDER_FORM=bear), whose spell the player then knows; nil for the combo
 -- point classes and the rest.
@@ -92,7 +97,7 @@ local CROWN_AURAS = { WARRIOR = 7386, PRIEST = 15258, MAGE = 400573, HUNTER = 13
 local CROWN_KNOWN = { WARRIOR = 7386, PRIEST = 15257, MAGE = 400574, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432, PALADIN = 20049 }
 function Hud.Crown(opts)
 	local class = Hud.Class(opts)
-	local kind = class == "DRUID" and os.getenv("RENDER_FORM") == "bear" and "BEAR" or class
+	local kind = class == "DRUID" and Hud.FormSetting() == "bear" and "BEAR" or class
 	local from, _, off = Hud.Pips()
 	return (from or off) and CROWN_KNOWN[kind] and kind or nil
 end
@@ -145,7 +150,7 @@ end
 
 -- Form(class) -> a druid's form: RENDER_FORM, else cat form under RENDER_PIPS; nil in caster form and for the rest.
 local function Form(class)
-	return class == "DRUID" and (os.getenv("RENDER_FORM") or Hud.Pips() and "cat") or nil
+	return class == "DRUID" and (Hud.FormSetting() or Hud.Pips() and "cat") or nil
 end
 
 -- Player(opts) -> the player unit for the scene's class, as unitframes_env takes it: a bear on rage, a cat on energy.
@@ -814,6 +819,7 @@ end
 -- disabled; the stance bar when the class has forms; the pet bar when it has a pet.
 
 local STRIP_CAST = "unitframes.castbar.player"
+local STRIP_ELEMENTS = { [STRIP_CAST] = "unitframes", ["unitframes.resource"] = "unitframes", ["meters.swing"] = "meters" }
 
 function modules.actionbars(opts)
 	local AB = dofile("Tools/regression/actionbars_env.lua")
@@ -1048,14 +1054,27 @@ function modules.actionbars(opts)
 		if crown then SetCrown(env, crown, n) end
 	end) }
 	local scene = build(env, opts, { time = env._time }, function()
-		-- The Frames tracker strip sits on the player cast bar, which the unit frames built in their own environment;
-		-- the game's one Layout registry holds both, and enabling the unit frames lays the strip again.
-		local frames = Hud.built and Hud.built.unitframes
-		local cast = frames and frames.KstyleUI.Layout.Element(STRIP_CAST)
-		if cast and not K.Layout.Element(STRIP_CAST) then
-			local Element = K.Layout.Element
+		-- The Frames tracker strip sits on the player cast bar and stands clear of the class resource row and the swing
+		-- timer, which the unit frames and the meters built in their own environments; the game's one Layout registry
+		-- holds them all, and enabling the unit frames lays the strip again.
+		local lent = {}
+		for key, module in pairs(STRIP_ELEMENTS) do
+			local built = Hud.built and Hud.built[module]
+			local el = built and built.KstyleUI.Layout.Element(key)
+			if el and not K.Layout.Element(key) then
+				lent[key] = { el = el, live = built.KstyleUI.Layout.Live(key) }
+			end
+		end
+		if lent[STRIP_CAST] then
+			local Element, Live = K.Layout.Element, K.Layout.Live
 			K.Layout.Element = function(key)
-				return Element(key) or key == STRIP_CAST and cast or nil
+				return Element(key) or lent[key] and lent[key].el or nil
+			end
+			K.Layout.Live = function(key)
+				if lent[key] then
+					return lent[key].live
+				end
+				return Live(key)
 			end
 			K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
 		end

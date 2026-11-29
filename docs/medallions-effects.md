@@ -205,7 +205,7 @@ A proc (mage Clearcasting, warlock Shadow Trance, druid Clearcasting) is a rim p
 ns.SlabTrackers.Register("PRIEST", rows, hooks)
 ```
 
-Each row is one seat, built only while its switch (`key`, a saved ActionBars setting that defaults on) is on and its class knows a spell, on the crest under Medallions and as a medal in a strip centred above the player cast bar under Frames.
+Each row is one seat, built only while its switch (`key`, a saved ActionBars setting that defaults on) is on and its class knows a spell, on the crest under Medallions and as a medal in a strip centred above the player cast bar under Frames, standing clear of the class resource row and the swing timer ([Action Bars](../KstyleUI_ActionBars/README.md) says by how much).
 
 | Row field | Meaning |
 | --- | --- |

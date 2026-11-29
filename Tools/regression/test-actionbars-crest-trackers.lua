@@ -502,6 +502,68 @@ do
 	Clean(env, K, "frames strip")
 end
 
+-- Frames: the strip stands clear of the class resource row and the swing timer (KSTY-325: a plate and its medal covered
+-- the middle pips). The row's pieces and their auras reach up to one row height past its box, so the strip clears that
+-- by the medal gap; the swing timer it clears by the gap alone. The bars keep the Frames layout's spacing in root units
+-- (Core/Setup/Layouts.lua): the row 5.5 units above the cast bar, the swing timer 8 above the row.
+do
+	local env, K, ns = New("WARRIOR", { 25289, 20662, 2687 }, { frames = true })
+	env._resolveRects = true
+	local function Bar(w, h, y)
+		local bar = env.CreateFrame("Frame", nil, K.Scale.Root())
+		bar:SetSize(w, h)
+		bar:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, y)
+		return bar
+	end
+	local CAST, ROW, SWING = "unitframes.castbar.player", "unitframes.resource", "meters.swing"
+	local bars, live = { [CAST] = Bar(347, 30, 300), [ROW] = Bar(120, 14, 335.5), [SWING] = Bar(260, 14, 357.5) }, {}
+	local Element, Live = K.Layout.Element, K.Layout.Live
+	K.Layout.Element = function(key)
+		return bars[key] and { frame = bars[key] } or Element(key)
+	end
+	K.Layout.Live = function(key)
+		if bars[key] then return live[key] == true end
+		return Live(key)
+	end
+	K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
+	env.RunTimers()
+	local _, form = Pieces(ns, "row")
+	local gap, unit = ns.SlabMedals.GAP * form.frame:GetEffectiveScale(), K.Scale.Root():GetEffectiveScale()
+	local function Top(key)
+		return bars[key]:GetTop() * bars[key]:GetEffectiveScale()
+	end
+	local function Strip(expected, what)
+		local left, right, bottom = math.huge, -math.huge, math.huge
+		for _, plate in ipairs(form.plates) do
+			if plate[1]:IsShown() then
+				local x, y, w = plate[1]:GetRect()
+				local s = plate[1]:GetEffectiveScale()
+				left, right, bottom = math.min(left, x * s), math.max(right, (x + w) * s), math.min(bottom, y * s)
+			end
+		end
+		local cx = bars[CAST]:GetCenter() * bars[CAST]:GetEffectiveScale()
+		assert(math.abs((left + right) / 2 - cx) < 0.5, what .. ": the strip stays centred on the cast bar")
+		assert(math.abs(bottom - expected) < 0.01, what .. ": the strip's bottom is " .. bottom .. ", expected " .. expected)
+	end
+	Strip(Top(CAST) + gap, "nothing in its column")
+	live[ROW] = true
+	K.Callbacks.Fire("LayoutChanged", ROW)
+	Strip(Top(ROW) + 14 * unit + gap, "a pip row in its column")
+	live[SWING] = true
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	Strip(Top(SWING) + gap, "the swing timer above the pip row")
+	live[SWING] = false
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	bars[ROW]:ClearAllPoints()
+	bars[ROW]:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", -400, 335.5)
+	K.Callbacks.Fire("LayoutChanged", ROW)
+	Strip(Top(CAST) + gap, "the pip row moved out of its column")
+	live[ROW], live[SWING] = false, true
+	K.Callbacks.Fire("ModuleChanged", "Meters", true)
+	Strip(Top(SWING) + gap, "a swing timer and no pip row, as a warlock")
+	Clean(env, K, "frames strip clearance")
+end
+
 -- A shaman's Spirit Poles under Frames: the row stands above the poles, not on their spires.
 do
 	local env, K, ns = New("SHAMAN", { 10432 }, { frames = true, setup = function(e)

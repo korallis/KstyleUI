@@ -1,4 +1,4 @@
--- SlabTrackers.lua: the crest trackers' one lifecycle for every class (docs/medallions-effects.md#crest-trackers lists the API): a class registers its rows with Register, each row a piece built from SlabMedals (or its own builder) only while the class knows its spell and its switch is on, on the crest under Medallions and as a row of medals above the stance bar under Frames; the melee classes' rows live here: a warrior's Battle Shout, the opening and Enrage, a paladin's Seal, Judgement and its Judgement on the target, a rogue's Slice and Dice, Rupture and poison vials, each class's major cooldowns burning round the rim, and the warrior's, paladin's and rogue's crest rails (SlabRail.lua), with Railing and RAIL_ROW for the healers' files; a class's own feed kinds (hooks.kinds) listen only while a piece of that kind is prepared.
+-- SlabTrackers.lua: the crest trackers' one lifecycle for every class (docs/medallions-effects.md#crest-trackers lists the API): a class registers its rows with Register, each row a piece built from SlabMedals (or its own builder) only while the class knows its spell and its switch is on, on the crest under Medallions and under Frames as a strip of medals centred above the player cast bar, standing clear of the class resource row and the swing timer (above the stance bar without that cast bar); the melee classes' rows live here: a warrior's Battle Shout, the opening and Enrage, a paladin's Seal, Judgement and its Judgement on the target, a rogue's Slice and Dice, Rupture and poison vials, each class's major cooldowns burning round the rim, and the warrior's, paladin's and rogue's crest rails (SlabRail.lua), with Railing and RAIL_ROW for the healers' files; a class's own feed kinds (hooks.kinds) listen only while a piece of that kind is prepared.
 local _, ns = ...
 
 local K = KstyleUI
@@ -11,6 +11,7 @@ ns.SlabTrackers = Trackers
 
 local OWNER = "ActionBars.SlabTrackers"
 local STRIP = "unitframes.castbar.player"
+local CLEAR, REACH = { "unitframes.resource", "meters.swing" }, { ["unitframes.resource"] = 1, ["meters.swing"] = 0 }
 local RELIQUARY, MAIN_HAND, OFF_HAND, TRINKET, ARMORY_TRINKET = 30, 16, 17, { 44, 0 }, { 33, -24 }
 local LUA = {
 	cooldown = { "SPELL_UPDATE_COOLDOWN" },
@@ -287,6 +288,32 @@ local function Plates(form, n)
 	end
 end
 
+local function Clear(form, bottom, height, left, right)
+	local own = form.frame:GetEffectiveScale()
+	for _ = 1, #CLEAR do
+		local moved = false
+		for _, key in ipairs(CLEAR) do
+			local el = K.Layout.Live(key) and K.Layout.Element(key)
+			local frame = el and el.frame
+			local l, r, b, t
+			if frame and frame:IsVisible() then
+				l, r, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+			end
+			if l and r and b and t then
+				local k, reach = frame:GetEffectiveScale() / own, (t - b) * REACH[key]
+				l, r, b, t = l * k, r * k, (b - reach) * k, (t + reach) * k
+				if l < right and left < r and b < bottom + height + Medals.GAP and bottom < t + Medals.GAP then
+					bottom, moved = t + Medals.GAP, true
+				end
+			end
+		end
+		if not moved then
+			break
+		end
+	end
+	return bottom
+end
+
 local function Relisten()
 	Medals.Relisten()
 	ns.SlabTarget.Relisten()
@@ -339,9 +366,13 @@ local function Lay(form, name, seat, shown, order, specs)
 		Plates(form, n)
 	end
 	if name == "row" and k then
-		local width = math.max(1, math.min(n, Medals.LINE)) * (Medals.SIZE + Medals.GAP) - Medals.GAP
+		local pitch = Medals.SIZE + Medals.GAP
+		local width = math.max(1, math.min(n, Medals.LINE)) * pitch - Medals.GAP
+		local last = (strip and math.ceil(n / Medals.LINE) * Medals.LINE or math.max(n - 1, 0)) + over
+		local height = math.floor(last / Medals.LINE) * pitch + Medals.SIZE
+		local bottom = Clear(form, top * k + Medals.GAP, height, x * k - width / 2, x * k + width / 2)
 		form.frame:ClearAllPoints()
-		form.frame:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x * k + (Medals.SIZE - width) / 2, top * k + Medals.GAP)
+		form.frame:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x * k + (Medals.SIZE - width) / 2, bottom)
 	end
 	ns.SlabTarget.Seat()
 	Relisten()
@@ -419,12 +450,12 @@ local function Listen(on, lua, forms)
 	Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Trackers.Update)
 	K.Callbacks.Register("EffectsLevelChanged", OWNER, Trackers.Update)
 	K.Callbacks.Register("LayoutChanged", OWNER, function(_, element)
-		if element == STRIP then
+		if element == STRIP or REACH[element] then
 			Trackers.Update()
 		end
 	end)
 	K.Callbacks.Register("ModuleChanged", OWNER, function(_, module)
-		if module == "UnitFrames" then
+		if module == "UnitFrames" or module == "Meters" then
 			Trackers.Update()
 		end
 	end)
