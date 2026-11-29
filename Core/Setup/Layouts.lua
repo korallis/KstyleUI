@@ -1939,21 +1939,26 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 	local function fits(size)
 		return Layouts.Fits(preset, physicalWidth, physicalHeight, size, enabled, positions, state, style)
 	end
-	if fits(high) then
+	local fit = fits(high)
+	if not fit then
+		if not fits(low) and not fits(low / 2) then
+			state.kept = { true }
+			fits(low / 2)
+			if Joined(state, enabled, style) then fits(low) end
+			state.kept[1] = false
+		end
+		local fixed = {}
+		for key, value in pairs(enabled) do fixed[key] = value end
+		fixed[STORY_KEYS.guide], fixed[STORY_KEYS.quests] = false, false
+		state.kept = state.kept or {}
+		state.kept[1], state.exact = true, true
+		Layouts.Fits(preset, physicalWidth, physicalHeight, low / 2, fixed, positions, state, style)
+		state.kept[1], state.exact = false, false
+		fit = fits(high)
+	end
+	if fit then
 		limits[preset] = { width = physicalWidth, height = physicalHeight, signature = signature, scale = high, fits = fits }
 		return high, fits
-	end
-	local fixed = {}
-	for key, value in pairs(enabled) do fixed[key] = value end
-	fixed[STORY_KEYS.guide], fixed[STORY_KEYS.quests] = false, false
-	state.kept, state.exact = { true }, true
-	Layouts.Fits(preset, physicalWidth, physicalHeight, low / 2, fixed, positions, state, style)
-	state.kept[1], state.exact = false, false
-	if not fits(low) and not fits(low / 2) then
-		state.kept[1] = true
-		fits(low / 2)
-		if Joined(state, enabled, style) then fits(low) end
-		state.kept[1] = false
 	end
 	if not fits(low) and fits(low / 2) then low = low / 2 end
 	local step = 1080 / (physicalHeight * 2 * state.span)

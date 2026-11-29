@@ -139,9 +139,12 @@ do
 end
 -- KSTY-284: from Button size 55 the crest ring overlaps the resource bar at every size; at 1280x720 rounding parted the two at
 -- 0.5625, so Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave the HUD larger.
-local slab = {}
+-- Pixel perfect sizing at 1280x720 moves in whole steps of 1080 / (16 * 720).
+local slab, lowest = {}
 for _, size in ipairs({ 53, 55, 58 }) do
 	local env, K = Fresh(1280, 720, "medallions")
+	local step = 1080 / (16 * 720)
+	lowest = math.ceil(K.Scale.MIN_USER_SCALE / step) * step
 	K.Options.Write("ActionBars", "bar1.size", size)
 	env.RunTimers()
 	slab[#slab + 1] = K.Scale.AppliedUserScale()
@@ -149,5 +152,6 @@ for _, size in ipairs({ 53, 55, 58 }) do
 end
 assert(slab[1] >= slab[2] and slab[2] >= slab[3], "Medallions slab at 1280x720: Button sizes 53, 55 and 58 must leave the HUD no larger as the size grows, got "
 	.. table.concat(slab, ", "))
+assert(slab[2] > lowest, "Medallions slab at 1280x720: Button size 55 must keep the HUD above the lowest step " .. lowest .. ", got " .. slab[2])
 checked = checked + 1
 print("hud bar shapes ok: " .. checked .. " shapes keep the HUD size and two-row bars clear of the frames above")
