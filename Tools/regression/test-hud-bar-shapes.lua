@@ -1,10 +1,10 @@
--- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Button size whose bars overlap by about a pixel at every size keeps the setup's size, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Button size whose bars overlap by about a pixel at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Interface size 1.5 applies whole when such a pair alone blocks it, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
-local function Fresh(width, height, style)
+local function Fresh(width, height, style, layout)
 	local env, K = Suite.New(nil, width, height, nil, function(_, K)
 		local choice = K.Setup.NewChoice()
-		choice.hudStyle, choice.layout = style, "DPS"
+		choice.hudStyle, choice.layout = style, layout or "DPS"
 		assert(K.Setup.Apply(choice), "the first-run setup must apply")
 	end)
 	env.RunTimers()
@@ -118,6 +118,21 @@ for _, screen in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 3840, 2160 } }) do
 		and Layouts.Fits(preset, width, height, setup, alone, nil, nil, "frames"),
 		label .. ": bar 2 overlaps bar 1 at the setup's size and rounding parts them at the smallest Interface size or half of it, which is the case this guards")
 	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+	if width == 1920 then
+		-- With only bars 1 and 2 and no story cards, the pair alone blocks the largest Interface size. Once the limit exempts
+		-- the pair it must try that size again: a limit a hair under 1.5 made Interface size 1.5 fall a whole step to 1.4375.
+		local bars = {}
+		for _, element in ipairs(Layouts.ELEMENTS) do bars[element.key] = false end
+		bars["actionbars.bar1"], bars[Layouts.STORY_KEYS.guide], bars[Layouts.STORY_KEYS.quests] = true, false, false
+		local single = Layouts.Fits(preset, width, height, 1.5, bars, nil, nil, "frames")
+		bars["actionbars.bar2"] = true
+		assert(single and not Layouts.Fits(preset, width, height, 1.5, bars, nil, nil, "frames"),
+			label .. ", bars 1 and 2 alone: only the pair blocks Interface size 1.5, which is the case this guards")
+		local limit, fits = Layouts.ScaleLimit(width, height, preset, bars, "frames")
+		assert(K.Scale.Nearest(1.5, height, limit, fits) == 1.5, label .. ", bars 1 and 2 alone: Interface size 1.5 must apply whole, got "
+			.. K.Scale.Nearest(1.5, height, limit, fits))
+		checked = checked + 1
+	end
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
@@ -154,4 +169,20 @@ assert(slab[1] >= slab[2] and slab[2] >= slab[3], "Medallions slab at 1280x720: 
 	.. table.concat(slab, ", "))
 assert(slab[2] > lowest, "Medallions slab at 1280x720: Button size 55 must keep the HUD above the lowest step " .. lowest .. ", got " .. slab[2])
 checked = checked + 1
+-- In the joined slab at Button size 62, a sample without rounding exempts only the crest ring on the resource bar, and that
+-- exemption lets half the smallest Interface size fit. Bar 1 still meets the player frame with rounding at the smallest size, a
+-- pair only the rounded fallback exempts, so that fallback keeps its own trigger: run after the unrounded sample, it never ran
+-- and the HUD fell from 0.9375 to 0.84375 here.
+do
+	local env, K = Fresh(2560, 1440, "medallions", "Healer")
+	local floor, setup = K.Scale.MIN_USER_SCALE, K.Scale.AppliedUserScale()
+	K.Options.Write("ActionBars", "bar1.size", 62)
+	K.Options.Write("ActionBars", "bar2.size", 62)
+	env.RunTimers()
+	local label = "Medallions slab, Healer, bars 1 and 2 at Button size 62 at 2560x1440"
+	assert(not FitsAt(K, 2560, 1440, floor) and not FitsAt(K, 2560, 1440, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
+	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	checked = checked + 1
+end
 print("hud bar shapes ok: " .. checked .. " shapes keep the HUD size and two-row bars clear of the frames above")
