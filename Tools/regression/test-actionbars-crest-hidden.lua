@@ -31,6 +31,9 @@ local function Start(class, known, opts)
 		e.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
 		e.C_Spell.GetSpellTexture = function(id) return 100000 + id end
 		e.UnitCanAttack = function() return e._target == true end
+		-- A creature's GUID in the client's form; the target lock tells one target from another by it.
+		e._guid = "Creature-0-4469-229-30-9583-00004A1B2C"
+		e.UnitGUID = function(unit) if unit == "target" and e._target == true then return e._guid end end
 		e.UnitIsDead = function() return false end
 		e.UnitIsDeadOrGhost = function() return false end
 		e._same = {}
@@ -274,6 +277,38 @@ local function Element(env, K, ns, heard, class, effects)
 	assert(Slab.hub:IsVisible() and not lock.hostile and not lock.shown and strikes == 0, class .. ": back from a combat in which the target was cleared, the lock lets it go")
 	env.SetTarget(true)
 	assert(strikes == 1, class .. ": a new hostile target then closes the claws")
+	-- A different hostile target picked while the gate hid the crest is a new target the lock never heard, also when
+	-- a layout while the crest was hidden already read it in place.
+	local first = env._guid
+	env.SetCombat(true)
+	env.RunTimers()
+	env._guid = "Creature-0-4469-229-30-9216-00004A1C7E"
+	env.SetTarget(true)
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and lock.hostile == true and strikes == 2, class .. ": back from a combat in which a different hostile target was picked, the claws close on it")
+	assert(K.Layout.Set(CREST, "shown", "never"))
+	env.RunTimers()
+	env._guid = "Creature-0-4469-229-30-9583-00004A1D15"
+	env.SetTarget(true)
+	K.Options.Write("ActionBars", "bar1.size", size + 4)
+	env.RunTimers()
+	assert(not Slab.hub:IsVisible() and strikes == 2, class .. ": a bar 1 resize reads the new target while the crest is hidden without closing claws no one can see")
+	assert(K.Layout.Set(CREST, "shown", "noCombat"))
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and strikes == 3, class .. ": shown again after a bar 1 resize read a new hostile target while it was hidden, the claws close on it")
+	K.Options.Write("ActionBars", "bar1.size", size)
+	env.RunTimers()
+	-- While the target's identity is secret the lock cannot tell, so it keeps the claws still rather than guess.
+	env.SetCombat(true)
+	env.RunTimers()
+	env._guid = env.Secret(first)
+	env.SetTarget(true)
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and lock.hostile == true and strikes == 3, class .. ": back from a combat with the target's identity secret, the claws stay still")
+	Clean(env, K, class .. " with the target's identity secret")
+	env._guid = first
 	lock.claws[1].play.Play = play
 	env.SetTarget(false)
 	env.RunTimers()
@@ -302,6 +337,38 @@ local function Element(env, K, ns, heard, class, effects)
 	env.RunTimers()
 	assert(K.Layout.Set(CREST, "shown", "always"))
 	K.Options.Write("ActionBars", "bar2.enabled", true)
+	env.RunTimers()
+end
+
+-- Bars 1 and 2 off, Frames and Show the crest off bring the crest back through its layout, where the target lock
+-- rereads the target: the claws stay still for the hostile target it last heard and close on one picked meanwhile.
+local HIDES = {
+	{ "bars 1 and 2", function(env, K, on) Bars(env, K, on) end },
+	{ "Medallions", function(env, K, on) K.Options.Write("HudStyle", "style", on and "medallions" or "frames") env.RunTimers() end },
+	{ "Show the crest", function(env, K, on) K.Options.Write("ActionBars", "crest", on) env.RunTimers() end },
+}
+local OTHERS = { "Creature-0-4469-229-30-9216-00004A1C7E", "Creature-0-4469-229-30-9583-00004A1D15", "Creature-0-4469-229-30-9216-00004A1E02" }
+
+local function Returns(env, K, ns, class)
+	local lock, first = ns.SlabTarget.lock, env._guid
+	env.SetTarget(true)
+	env.RunTimers()
+	local strikes, play = 0, lock.claws[1].play.Play
+	lock.claws[1].play.Play = function(...) strikes = strikes + 1 return play(...) end
+	for i, hide in ipairs(HIDES) do
+		local what, Show = hide[1], hide[2]
+		Show(env, K, false)
+		Show(env, K, true)
+		assert(ns.Slab.hub:IsVisible() and lock.hostile == true and strikes == i - 1, class .. ": " .. what .. " back on with the same hostile target, the claws stay still")
+		Show(env, K, false)
+		env._guid = OTHERS[i]
+		env.SetTarget(true)
+		Show(env, K, true)
+		assert(ns.Slab.hub:IsVisible() and strikes == i, class .. ": " .. what .. " back on with a different hostile target picked while the crest was hidden, the claws close on it")
+	end
+	lock.claws[1].play.Play = play
+	env._guid = first
+	env.SetTarget(false)
 	env.RunTimers()
 end
 
@@ -349,6 +416,7 @@ for _, case in ipairs(CASES) do
 	env.RunTimers()
 	assert(Slab.HubShown() and table.concat(Heard(env, heard), ", ") == table.concat(shown, ", "), class .. ": Show the crest on again shows it and it handles the same events again")
 	EFFECTS[class](env, ns, class .. " with Show the crest on again")
+	Returns(env, K, ns, class)
 	Element(env, K, ns, heard, class, EFFECTS[class])
 	Clean(env, K, class .. " hide and show")
 

@@ -65,6 +65,17 @@ local function Burn(k)
 	end
 end
 
+local function Who()
+	if not UnitGUID then
+		return nil
+	end
+	local guid = UnitGUID("target")
+	if IsSecret(guid) then
+		return nil
+	end
+	return type(guid) == "string" and guid or false
+end
+
 local function Rank()
 	local level = UnitLevel and UnitLevel("target")
 	if not IsSecret(level) and type(level) == "number" and level <= 0 then
@@ -103,11 +114,16 @@ local function Still(l)
 end
 
 local function Lock(l, event)
-	local hostile = Hostile()
+	local hostile, new = Hostile(), event ~= nil
+	if listening then
+		local who = Who()
+		new = new or who and l.seen ~= nil and who ~= l.seen
+		l.seen = who
+	end
 	if not (hostile or l.hostile) then
 		return
 	end
-	if event or not hostile then
+	if new or not hostile then
 		Still(l)
 		Effects.Release("hub", l.token)
 		l.token = nil
@@ -119,7 +135,7 @@ local function Lock(l, event)
 		l.stone:SetVertexColor(Tokens.Color(rank))
 	end
 	Target.Seat()
-	if event and hostile and Effects.Allows("flare") then
+	if new and hostile and Effects.Allows("flare") then
 		l.token = Effects.ClaimFor("hub", Effects.PRIORITY.target, CLOSE + HOLD + GO, l.still)
 		for _, c in ipairs(l.token and l.claws or {}) do
 			c.play:Play()
@@ -184,7 +200,7 @@ end
 
 function Target.SetEnabled(on)
 	enabled = on
-	Listen()
+	Target.Relisten()
 end
 
 local function Arc(parent, token, color, size, feather)
