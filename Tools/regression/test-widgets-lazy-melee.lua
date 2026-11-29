@@ -1,4 +1,4 @@
--- test-widgets-lazy-melee.lua: the rogue's vial, the warrior's shield and the paladin's hammer, lit on each of their trees, stay within that tree's action bar region ceiling and show that tree's own centrepiece; the rogue's and the paladin's load only that tree's sheets, and the paladin's none when switched off. Why each ceiling is what it is sits beside the lit class ceilings in test-widgets-lazy.lua.
+-- test-widgets-lazy-melee.lua: the rogue's vial, the warrior's shield and the paladin's hammer, lit on each of their trees, stay within that tree's action bar region ceiling and show that tree's own centrepiece; the rogue's and the paladin's load only that tree's sheets, and the paladin's none when switched off. Why the rogue's and warrior's ceilings are what they are sits beside the lit class ceilings in test-widgets-lazy.lua; the paladin's is explained here.
 
 local function count(env)
 	local n = 0
@@ -9,7 +9,7 @@ local function count(env)
 end
 
 do
-	local original, measured, tree, talent = dofile, nil, nil, nil
+	local original, measured, tree = dofile, nil, nil
 	_G.dofile = function(path)
 		local result = original(path)
 		if path == "Tools/render/scenes/_common.lua" then
@@ -17,11 +17,9 @@ do
 			result.ForceScreen = function(env, ...)
 				measured = env
 				if tree then
-					local info, book = env.C_SpecializationInfo or {}, env.C_SpellBook or {}
-					local known = book.IsSpellKnown
+					local info = env.C_SpecializationInfo or {}
 					info.GetSpecialization = function() return tree end
-					book.IsSpellKnown = function(id, ...) return id == talent or known ~= nil and known(id, ...) end
-					env.C_SpecializationInfo, env.C_SpellBook = info, book
+					env.C_SpecializationInfo = info
 				end
 				return force(env, ...)
 			end
@@ -62,7 +60,7 @@ do
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
 	end
 	for _, each in ipairs({ { "arms", "Arms", 5192 }, { "fury", "Fury", 5197 }, { "protection", "Prot", 5168 } }) do
-		tree, talent, measured = nil, nil, nil
+		tree, measured = nil, nil
 		collectgarbage("collect")
 		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_TRACKERS_SPEC" and each[1] or getenv(name) end)
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "WARRIOR", applyPreset = true }))

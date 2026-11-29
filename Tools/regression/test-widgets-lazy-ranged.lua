@@ -1,4 +1,4 @@
--- test-widgets-lazy-ranged.lua: the hunter's bow and the warlock's soul shard, lit on each of their trees, stay within that tree's action bar region ceiling and show that tree's own centrepiece. Why each ceiling is what it is sits beside the lit class ceilings in test-widgets-lazy.lua.
+-- test-widgets-lazy-ranged.lua: the hunter's bow on Marksmanship and Survival and the warlock's soul shard on Demonology and Destruction, lit, stay within that tree's action bar region ceiling and show that tree's own centrepiece. The lit story's own trees for them, Beast Mastery and Affliction, are among the lit class ceilings in test-widgets-lazy.lua, beside the comment that says why each ceiling is what it is.
 
 local function count(env)
 	local n = 0
