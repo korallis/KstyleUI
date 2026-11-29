@@ -1042,20 +1042,19 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	local _, _, _, gap = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
 	local slab, side = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_SIDE
 	if group == "bars" then
-		local parent = key == "actionbars.bar4" and left or right
+		local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
+		local parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or (key == "actionbars.bar4" and left or right)
+		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
+		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
+		local sign = key == "actionbars.bar4" and -1 or 1
 		if fives then
-			local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
-			parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or parent
 			local saved = ns.Store.IsLoaded() and ns.Store.Layout()["medallions:" .. lower]
 			local offset = gap * (type(saved) == "table" and tonumber(saved.scale) or 1)
 			return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + offset, attachTo = lower, side = "above", offset = offset }
+		elseif kind == "rows" then
+			return { anchor = "BOTTOM", x = parent.x - sign * (reach - w) / 2, y = parent.y + height + gap, attachTo = lower, side = sign < 0 and "aboveRight" or "aboveLeft", offset = gap }
 		end
-		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
-		if kind == "rows" then return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + gap } end
-		local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
-		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
-		local sign, offset = key == "actionbars.bar4" and -1 or 1, 2 * slab.pad + gap
-		parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or parent
+		local offset = 2 * slab.pad + gap
 		local place = { anchor = "BOTTOM", x = parent.x + sign * (reach / 2 + offset + w / 2), y = parent.y + tall - h, attachTo = lower, side = sign < 0 and "leftTop" or "rightTop", offset = offset }
 		if sign < 0 then place.clear, place.clearPad, place.clearGap = "chat.main", slab.pad, gap end
 		return place
