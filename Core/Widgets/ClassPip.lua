@@ -237,11 +237,7 @@ function Widgets.ClassPip(parent, set, i, count)
 		p[key]:SetAllPoints(frame)
 	end
 	if set.aura then
-		for _, layer in ipairs(LAYERS) do
-			if layer.art == "lit" then
-				p[layer.key]:SetStatusBarColor(Tokens.Color("black"))
-			end
-		end
+		p.blade:SetStatusBarColor(Tokens.Color("black"))
 		local gate = CreateFrame("Frame", nil, p.blade)
 		gate:SetAllPoints(frame)
 		local bar = CreateFrame("StatusBar", nil, gate)

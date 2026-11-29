@@ -226,6 +226,10 @@ end
 
 -- The crown pip auras: each lit piece burns its figure's Blender aura over its art drawn black, clipped to its own
 -- one-point bar's fill, and loops only for a readable count at Full with the crest awake and shown; otherwise its first frame.
+local function Black(bar)
+	local c = Last(bar, "SetStatusBarColor")
+	return c ~= nil and c[1] + c[2] + c[3] == 0
+end
 for _, class in ipairs({ "ROGUE", "DRUID" }) do
 	local benv, BK, bns = New(class)
 	local state, art = bns.SlabCrown.state, class == "ROGUE" and "Blade" or "Claw"
@@ -241,6 +245,7 @@ for _, class in ipairs({ "ROGUE", "DRUID" }) do
 		end
 		local r, g, b = unpack(Last(p.blade, "SetStatusBarColor"))
 		assert(r + g + b == 0, class .. " piece " .. i .. "'s lit art is drawn black under its aura")
+		assert(not Black(p.rise) and not Black(p.ember), class .. " piece " .. i .. "'s sliding and draining art keep their light")
 		assert(a.moving:GetParent():GetParent() == p.blade, "the burning copy fades with the lit art on a gain")
 	end
 	local function Burning()
@@ -257,11 +262,15 @@ for _, class in ipairs({ "ROGUE", "DRUID" }) do
 	assert(Burning() == "00000", class .. ": no points, nothing loops")
 	Points(benv, 2)
 	assert(Burning() == "11000", class .. ": two points burn two pieces")
+	-- Review of the crown pip auras: blackening every lit layer left a gain and a spend with no visible piece while the aura
+	-- copies sat under the blade's hold.
+	assert(state.pips[2].rise:IsShown() and not Black(state.pips[2].rise), class .. ": a gained piece slides out in its light")
 	assert(Reveal(benv, Last(state.pips[2].aura.bars[1], "SetValue")[1]) == 2, "each aura's bar is fed the count")
 	Points(benv, 5)
 	assert(Burning() == "11111", class .. ": five burn all five")
 	Points(benv, 1)
 	assert(Burning() == "10000", class .. ": a spend stops the spent pieces' loops")
+	assert(state.pips[5].ember:IsShown() and not Black(state.pips[5].ember), class .. ": a spent piece holds and drains in its light")
 	Points(benv, 3)
 	benv._restricted = true
 	Points(benv, 4)
