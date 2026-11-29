@@ -1,4 +1,4 @@
--- test-actionbars-medallions-panel-life.lua: the per-bar Panel choice (the backdrop plan's part 3) through a player's whole session. Joined bars 1 and 2 hide the row by the applied join, not a pending one. The Rows preset keeps its shared slab under bars 4 and 5 until either picks another panel or Backing strip, when each draws its own; while totems hold the slab still in combat, the change waits and lands with the slab. Free size seeds from the fit without saving anything, so Layout undo, reset and a profile switch leave no panel geometry behind, and an attached panel follows its target and matches its width. A chosen bar 4 panel shows on the first refresh after both main bars go off. Gamepad mode takes free panels out of Layout Mode with their bars. A saved free panel comes back after a reload, hides with a combat-only bar and fades with it. A pet panel chosen on purpose stays while both main bars are off. The Consumables bar has no plate by default, its free panel starts on the docked bar's fit, and its saved panel returns once the bar is built. Checked at 1920x1080, 2560x1440 and 5120x1440.
+-- test-actionbars-medallions-panel-life.lua: the per-bar Panel choice (the backdrop plan's part 3) through a player's whole session. Joined bars 1 and 2 hide the row by the applied join, not a pending one. The Rows preset keeps its shared slab under bars 4 and 5 until either picks another panel or Backing strip, when each draws its own; while totems hold the slab still in combat, the change waits and lands with the slab. Free size seeds from the fit without saving anything, so Layout undo, reset and a profile switch leave no panel geometry behind, and an attached panel follows its target and matches its width. A chosen bar 4 panel shows on the first refresh after both main bars go off. Gamepad mode takes free panels out of Layout Mode with their bars. A saved free panel comes back after a reload, hides with a combat-only bar and fades with it. A pet panel chosen on purpose stays while both main bars are off. The Consumables bar has no plate by default; its free panel starts on the docked bar's fit, follows a resize and move, and returns at that size and place after a reload. Checked at 1920x1080, 2560x1440 and 5120x1440.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -52,10 +52,18 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	local docked = Rect(Plate("consumables"))
 	Write("consumables.panel", "free")
 	Near(Rect(assert(Plate("consumables"), what .. ": a free Consumables panel shows")), docked, px, what .. ": a free Consumables panel starts where the docked bar's fitted panel was")
-	Write("consumables.panel", "fit")
+	local CPANEL = "actionbars.consumables.panel"
+	assert(K.Layout.Live(CPANEL) and K.Layout.Saved(CPANEL) == nil, what .. ": the free Consumables panel is in Layout Mode with nothing saved")
+	local cl, cb, cw, ch = K.Layout.Rect(CPANEL)
+	assert(K.Layout.Update(CPANEL, { width = cw + 40, height = ch + 20, x = cl - 30, y = cb + 15 }))
+	env.RunTimers()
+	local cunit = K.Scale.Root():GetEffectiveScale()
+	local consumablesFree = Rect(Plate("consumables"))
+	Near(consumablesFree, { docked[1] - 30 * cunit, docked[2] + 15 * cunit, docked[3] + 10 * cunit, docked[4] + 35 * cunit }, px, what .. ": the free Consumables plate follows its resize and move")
 	Write("consumables.backing", true)
 	assert(not Plate("consumables"), what .. ": Backing strip replaces the Consumables plate")
 	Write("consumables.backing", false)
+	Near(Rect(assert(Plate("consumables"))), consumablesFree, px, what .. ": Backing strip off brings the moved Consumables panel back")
 	cfg.editBar = "bar1"
 	local applied = cfg.slabApplied
 	cfg.slab, cfg.slabApplied = false, "joined"
@@ -173,7 +181,9 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	local renv, RK, rns = Start(width, height, saved)
 	local plate = rns.Slab.sides and rns.Slab.sides.bar1
 	assert(plate and plate:IsVisible() and RK.Layout.Live(PANEL), what .. " reload: the free panel is back")
-	assert(rns.Slab.sides.consumables and rns.Slab.sides.consumables:IsVisible(), what .. " reload: the Consumables bar's saved panel is back once the bar is built")
+	local cplate = rns.Slab.sides.consumables
+	assert(cplate and cplate:IsVisible() and RK.Layout.Live("actionbars.consumables.panel"), what .. " reload: the Consumables bar's free panel is back once the bar is built")
+	Near(Rect(cplate), consumablesFree, px, what .. " reload: the Consumables panel keeps its saved size and place")
 	Near(Rect(plate), grown, px, what .. " reload: at its saved size")
 
 	-- A combat-only bar hides its free panel out of combat; a faded bar fades it.
