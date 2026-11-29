@@ -1038,7 +1038,7 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	local places = PLACES[class] and PLACES[class].medallions or {}
 	local function Base(id) return places[id] or STYLES.medallions[name][id] or layouts[name][id] end
 	local left, right = Base("actionbars.bar1"), Base("actionbars.bar2")
-	local width, height = Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")
+	local _, height = Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")
 	local _, _, _, gap = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
 	local slab, side = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_SIDE
 	if group == "bars" then
@@ -1052,8 +1052,11 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		end
 		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
 		if kind == "rows" then return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + gap } end
-		local sign = key == "actionbars.bar4" and -1 or 1
-		return { anchor = "BOTTOM", x = parent.x + sign * (width / 2 + 2 * slab.pad + gap + w / 2), y = parent.y + height - h }
+		local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
+		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
+		local sign, offset = key == "actionbars.bar4" and -1 or 1, 2 * slab.pad + gap
+		parent = Layouts.ActionBarPlace(class, name, lower, "medallions") or parent
+		return { anchor = "BOTTOM", x = parent.x + sign * (reach / 2 + offset + w / 2), y = parent.y + tall - h, attachTo = lower, side = sign < 0 and "leftTop" or "rightTop", offset = offset }
 	end
 	local base = Base(key)
 	if fives then
@@ -1072,7 +1075,9 @@ function Layouts.ExtraBarsPlace(class, name, key)
 			local lift = math.max(h + side.pad, left.y + height + slab.pad + gap - layouts[name]["chat.main"].y)
 			return { anchor = base.anchor, x = base.x - 12, y = base.y + lift }
 		end
-		return { anchor = base.anchor, x = base.x, y = base.y + h + side.pad }
+		local _, _, _, usual = Layouts.MedallionsGroup(class)
+		local moved = Layouts.ActionBarPlace(class, name, key, "medallions") or base
+		return { anchor = base.anchor, x = moved.x, y = base.y + h + side.pad + math.max(0, height - usual) }
 	elseif kind == "beside" and class == ASPECTS[1] and group == "chat" then
 		local chat = layouts[name]["chat.main"]
 		local lift = math.max(0, left.y + height + slab.pad + gap - chat.y)
@@ -1091,18 +1096,20 @@ function Layouts.ActionBarPlace(class, name, key, style)
 	local side = key == "actionbars.pet" or key == "actionbars.stance"
 	if style ~= "medallions" or not SLAB_PLACED[key] or side and class == ASPECTS[1] then return end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
-	if not Layouts.SlabJoined(bars) then return end
+	local joined = Layouts.SlabJoined(bars)
+	if not joined and key == "databars.xp" then return end
 	local leftBar, rightBar = bars.bar1 or {}, bars.bar2 or {}
-	if (leftBar.buttons or 12) == 12 and (rightBar.buttons or 12) == 12 and (leftBar.size or TRAY_BUTTON) == TRAY_BUTTON then return end
+	if joined and (leftBar.buttons or 12) == 12 and (rightBar.buttons or 12) == 12 and (leftBar.size or TRAY_BUTTON) == TRAY_BUTTON then return end
 	local place = PLACES[class] and PLACES[class].medallions[key] or STYLES[style][name] and STYLES[style][name][key]
 	if not place then return end
 	local left = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
 	local right = Layouts.ActionBarFootprint(class, "actionbars.bar2", style)
+	local _, _, usual = Layouts.MedallionsGroup(class)
 	if side then
-		local _, _, usual = Layouts.MedallionsGroup(class)
 		if left <= usual then return end
 		return { anchor = place.anchor, x = place.x - (left - usual), y = place.y }
 	end
+	if not joined and (class == ASPECTS[1] or (key == "actionbars.bar1" and left or right) <= usual) then return end
 	local hub = Layouts.MEDALLIONS_HUB_GAP
 	local x = key == "actionbars.bar1" and -(hub + left) / 2 or (hub + right) / 2
 	if key == "databars.xp" then return { anchor = place.anchor, x = (right - left) / 2, y = place.y, width = left + right + hub, height = place.height } end

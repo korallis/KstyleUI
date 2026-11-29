@@ -228,6 +228,7 @@ end
 
 local JOIN_FIELDS = { "size", "spacing", "rows", "perRow", "orientation", "growth", "split", "reverse", "showEmpty" }
 local PLACE_FIELDS = { "anchor", "x", "y" }
+local PLACE_SLACK = 0.01
 local PAIR = { "bar1", "bar2" }
 
 local function KeepPlace(entry)
@@ -388,12 +389,8 @@ function ns.ApplyExtraBars()
 				local lower = positions["medallions:" .. parent]
 				local scale = type(lower) == "table" and lower.scale
 				positions["medallions:actionbars." .. key] = scale and { scale = scale } or nil
-			elseif x then
-				local scale = wanted == "rows" and K.Layout.Get(parent).scale or 1
-				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
-				local center = x + w / 2 - rootWidth / 2
-				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
-				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = wanted == "rows" and y + h + gap or y + h - bh, scale = scale }
+			elseif wanted == "rows" and x then
+				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = x + w / 2 - rootWidth / 2, y = y + h + gap, scale = K.Layout.Get(parent).scale }
 			end
 		end
 	end
@@ -422,7 +419,12 @@ function ns.ApplyJoin(legacy)
 	local restore = joined and layout ~= nil and previous.layout == layout
 	local grid = layouts.Grid("actionbars.bar1")
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
-	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
+	if not joined and not legacy then
+		for _, key in ipairs(PAIR) do
+			if ns.bars[key] then ns.bars[key]:Apply(true) end
+		end
+		previous.crest = ns.Slab.KeepCrest()
+	end
 	local seated = {}
 	if not joined then
 		for _, key in ipairs(PAIR) do seated[key] = layouts.SlabSeated("actionbars." .. key) or nil end
@@ -456,7 +458,7 @@ function ns.ApplyJoin(legacy)
 	for key, place in pairs(places) do
 		local element = "actionbars." .. key
 		local now = K.Layout.Get(element)
-		if place.anchor and now and (now.anchor ~= place.anchor or now.x ~= place.x or now.y ~= place.y) then
+		if place.anchor and now and (now.anchor ~= place.anchor or math.abs(now.x - place.x) > PLACE_SLACK or math.abs(now.y - place.y) > PLACE_SLACK) then
 			K.Layout.Update(element, place)
 			previous[key].wrote = place
 		end
@@ -517,9 +519,8 @@ function ns.ClearExtraChat()
 	if not (l and x) then return end
 	local pad = K.Setup.Layouts.MEDALLIONS_SLAB.pad
 	if x - pad < l + w and l < x + bw + pad and y - pad < b + h and b < y + bh + pad then
-		local position = K.Layout.Get("actionbars.bar4")
 		local _, _, _, gap = K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), "actionbars.bar1", nil, "medallions")
-		K.Layout.Set("actionbars.bar4", "y", position.y + b + h + pad + gap - y)
+		K.Layout.Update("actionbars.bar4", K.Layout.Movement("actionbars.bar4", x, b + h + pad + gap, bw, bh))
 	end
 end
 
