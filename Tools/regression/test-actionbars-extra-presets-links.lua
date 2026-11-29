@@ -1,4 +1,4 @@
--- test-actionbars-extra-presets-links.lua: Beside the slab and Three rows of five link bars 4 and 5 to bars 1 and 2 without closing a loop through the player's saved links, made before or after the pick, and lift bar 4 over a saved chat window without saving a place, also after the chat moves and at a larger Button size (the reviews of the Beside the slab links).
+-- test-actionbars-extra-presets-links.lua: Beside the slab and Three rows of five link bars 4 and 5 to bars 1 and 2 without closing a loop through the player's saved links, made before or after the pick, and lift bar 4 over a saved chat window without saving a place, also after the chat moves, when it follows another element and at a larger Button size (the reviews of the Beside the slab links).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local C = AB.CoreEnv
 -- Bars 4 and 5 that leave the preset link out take the preset's anchor, X and Y, which can round to the next
@@ -57,8 +57,9 @@ for _, layout in ipairs({ "beside", "fives" }) do
 end
 -- From the reviews of the Beside the slab links: a saved chat window where bar 4 would stand lifts bar 4 over it
 -- without saving a place, so bar 4 still follows bar 1 when its Button size grows, the drawn bar rises again at once
--- when the player moves the chat window or it grows taller, and Off leaves the saved places as they were, in the
--- profile's own layout or in a named layout that holds the chat window.
+-- when the player moves the chat window or it grows taller, also when the chat window follows another element that
+-- moves, and Off leaves the saved places as they were, in the profile's own layout or in a named layout that holds the
+-- chat window. A chat window whose links lead back to bar 4 places nothing over it and raises no error.
 for _, inNamed in ipairs({ false, true }) do
 	local what = inNamed and "a named layout's chat" or "the profile's chat"
 	local env, K = AB.New({ width = 1920, height = 1080 })
@@ -66,6 +67,9 @@ for _, inNamed in ipairs({ false, true }) do
 	local chat = env.CreateFrame("Frame", nil, K.Scale.Root())
 	chat:SetSize(442, 186)
 	K.Layout.Register(chat, "chat.main", K.Setup.Layouts.Default("chat.main"), { module = "Chat" })
+	local feed = env.CreateFrame("Frame", nil, K.Scale.Root())
+	feed:SetSize(200, 40)
+	K.Layout.Register(feed, "qol.lootfeed", K.Setup.Layouts.Default("qol.lootfeed"), { module = "QoL" })
 	local named = inNamed and { ["chat.main"] = { anchor = "BOTTOMLEFT", x = 18, y = 18 } } or nil
 	if named then K.Layout.ApplyNamed(named) else K.Layout.Update("chat.main", { anchor = "BOTTOMLEFT", x = 18, y = 18 }) end
 	env.RunTimers()
@@ -95,6 +99,13 @@ for _, inNamed in ipairs({ false, true }) do
 	chat:SetSize(442, 240)
 	env.RunTimers()
 	Clear("the chat window grew taller")
+	assert(K.Layout.Update("qol.lootfeed", { anchor = "BOTTOMLEFT", x = 18, y = 300 }))
+	assert(K.Layout.Update("chat.main", { attachTo = "qol.lootfeed", side = "belowLeft", offset = 0 }))
+	env.RunTimers()
+	Clear("the chat window follows the loot feed")
+	assert(K.Layout.Update("qol.lootfeed", { y = 340 }))
+	env.RunTimers()
+	Clear("the loot feed the chat window follows moved up")
 	local profile = C.DeepCopy(positions)
 	namedCopy = C.DeepCopy(named)
 	K.Options.Write("ActionBars", "bar1.size", 64)
@@ -106,5 +117,21 @@ for _, inNamed in ipairs({ false, true }) do
 	assert(C.DeepEqual(positions, profile), what .. ": Off leaves the profile's saved places as they were")
 	assert(C.DeepEqual(named, namedCopy), what .. ": Off leaves the named layout as it was")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
+	if not inNamed then
+		K.Options.Write("ActionBars", "extraBarsLayout", "beside")
+		env.RunTimers()
+		for _, case in ipairs({
+			{ "the chat window attached to bar 4", { ["chat.main"] = "actionbars.bar4" } },
+			{ "the chat window attached to bar 5 and bar 2 to bar 4", { ["chat.main"] = "actionbars.bar5", ["actionbars.bar2"] = "actionbars.bar4" } },
+		}) do
+			for key, target in pairs(case[2]) do assert(K.Layout.Set(key, "attachTo", target)) end
+			env.RunTimers()
+			for _, key in ipairs({ "chat.main", "actionbars.bar1", "actionbars.bar2", "actionbars.bar4", "actionbars.bar5" }) do
+				assert(K.Layout.Rect(key), case[1] .. ": " .. key .. " has a place")
+			end
+			assert(not positions["medallions:actionbars.bar4"] and not positions["actionbars.bar4"], case[1] .. ": nothing saves a place for bar 4")
+			assert(#env._errors == 0 and K.ErrorCount() == 0, case[1] .. ": " .. AB.Errors(env))
+		end
+	end
 end
-print("ok extra bar preset links: saved loops before and after the pick, and a saved chat window that moves, also at Button size 64")
+print("ok extra bar preset links: saved loops before and after the pick, and a saved chat window that moves or follows another element, also at Button size 64")

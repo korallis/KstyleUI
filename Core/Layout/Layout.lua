@@ -532,11 +532,21 @@ function Layout.SideOptions()
 	return sideOptions
 end
 
+local function Leads(from, key)
+	for _ = 1, 32 do
+		if from == key then return true end
+		local at = elements[from]
+		from = at and at.settings.attachTo
+		if IsSecret(from) or type(from) ~= "string" or from == "" then return false end
+	end
+	return true
+end
+
 local function Cleared(el, left, bottom, w, h)
 	local key = el.clear
 	if (Entry(el.key) or {}).attachTo or not elements[key] then return bottom end
 	local saved = Entry(key)
-	if not (saved and (saved.anchor or saved.x or saved.y)) or saved.attachTo and saved.attachTo ~= "" then return bottom end
+	if not (saved and (saved.anchor or saved.x or saved.y)) or Leads(key, el.key) then return bottom end
 	local cl, cb, cw, ch = Layout.Rect(key)
 	local pad = el.clearPad
 	if cl and left - pad < cl + cw and cl < left + w + pad and bottom - pad < cb + ch and cb < bottom + h + pad then
