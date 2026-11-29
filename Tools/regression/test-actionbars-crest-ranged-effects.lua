@@ -642,20 +642,20 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local spires = Piece(ns, "crestTorments")
-	local faces = { spires, unpack(spires.twins) }
+	local crest = { env = env, K = K, faces = { spires, unpack(spires.twins) } }
 	-- The engine's aura buttons refuse addon code while auras are secret, so the test reads them as the engine.
-	local function Engine(fn)
-		local was = env._engine
-		env._engine = true
+	local function Engine(e, fn)
+		local was = e._engine
+		e._engine = true
 		local a, b = fn()
-		env._engine = was
+		e._engine = was
 		return a, b
 	end
-	-- Burns(i) -> how many motion faces show spire i's aura looping, and how many show it still.
-	local function Burns(i)
-		return Engine(function()
+	-- Burns(i, side) -> how many motion faces of side's torments show spire i's aura looping, and how many show it still.
+	local function Burns(i, side)
+		return Engine(side.env, function()
 			local moving, still = 0, 0
-			for _, face in ipairs(faces) do
+			for _, face in ipairs(side.faces) do
 				local fire, lit = face.spires[i].aura, face.lits[i]
 				if fire and fire:IsVisible() and fire:GetEffectiveAlpha() > 0 then
 					local loop
@@ -666,12 +666,13 @@ do
 			return moving, still
 		end)
 	end
-	local function Motion(level)
-		K.Options.Write("Medallions", "motion", level)
-		env.RunTimers()
+	local function Motion(level, side)
+		side = side or crest
+		side.K.Options.Write("Medallions", "motion", level)
+		side.env.RunTimers()
 	end
-	local function Expect(i, moving, still, what)
-		local m, s = Burns(i)
+	local function Expect(i, moving, still, what, side)
+		local m, s = Burns(i, side or crest)
 		assert(m == moving and s == still, what .. " (" .. m .. " looping, " .. s .. " still)")
 	end
 	for i, sheet in ipairs({ "SpireEarth126", "SpireShard102", "SpireFire78" }) do
@@ -698,6 +699,12 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	Expect(1, 1, 0, "woken, the aura loops again")
+	Slots.Set(env, "target", {})
+	env.RunTimers()
+	Expect(1, 0, 0, "with Corruption gone from the target its spire shows no aura")
+	Slots.Set(env, "target", { { id = 172, harmful = true, start = 0, duration = 18 } })
+	env.RunTimers()
+	Expect(1, 1, 0, "Corruption back on the target, the aura loops again")
 	env.SetCombat(true)
 	env._aurasSecret = true
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
@@ -719,8 +726,16 @@ do
 	assert(Aura(spires.spires[4].aura, "Pips\\SpireBlood54"), "learning Siphon Life loads its spire's aura sheet")
 	Clean(env, K)
 	local fenv, FK, fns = New("WARLOCK", { frames = true, known = { 172 } })
-	local upright = Piece(fns, "crestTorments").spires[1]
-	assert(Aura(upright.aura, "Pips\\SpireEarth90"), "under Frames Corruption's upright spire draws the upright sheet")
+	fenv.SetTarget(true)
+	fenv.RunTimers()
+	local row = Piece(fns, "crestTorments")
+	local frames = { env = fenv, K = FK, faces = { row, unpack(row.twins) } }
+	assert(Aura(row.spires[1].aura, "Pips\\SpireEarth90"), "under Frames Corruption's upright spire draws the upright sheet")
+	Slots.Set(fenv, "target", { { id = 172, harmful = true, start = 0, duration = 18 } })
+	fenv.RunTimers()
+	Expect(1, 1, 0, "under Frames at Full Corruption's upright aura loops", frames)
+	Motion("calm", frames)
+	Expect(1, 0, 1, "under Frames at Calm it shows its first frame", frames)
 	Clean(fenv, FK)
 end
 
