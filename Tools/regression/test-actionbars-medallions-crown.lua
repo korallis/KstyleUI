@@ -1,4 +1,4 @@
--- test-actionbars-medallions-crown.lua: the Medallions crest's crown: five ClassPip daggers fanned out of the top of the rune ring for a rogue, claws for a cat-form druid (its mana stays on the unit frames' druid bar), none for other classes, on by default and with Unit Frames not loaded, off when the unit frames' Class resource, Combo points or Class-themed pips setting is off, and it tells the unit frames whether it shows; each piece's art is drawn at its own angle, every lit layer is a one-point status bar fed the raw combo points now, before or at the maximum, a power event plays the fades only when motion allows, a target change and Off show the end states, the glints return on one common period only at a known maximum at Full, a changed maximum reuses the pieces built for it, nothing runs OnUpdate, and it listens only while it shows.
+-- test-actionbars-medallions-crown.lua: the Medallions crest's crown: five ClassPip daggers fanned out of the top of the rune ring for a rogue, claws for a cat-form druid (its mana stays on the unit frames' druid bar), none for other classes, on by default and with Unit Frames not loaded, off when the unit frames' Class resource, Combo points or Class-themed pips setting is off, and it tells the unit frames whether it shows; each piece's art is drawn at its own angle, every lit layer is a one-point status bar fed the raw combo points now, before or at the maximum, a power event plays the fades only when motion allows and, for a readable count, only on the pieces it lit or spent and the glints at the maximum, a layer fed a readable count that lights nothing staying hidden, a target change and Off show the end states, the glints return on one common period only at a known maximum at Full, a changed maximum reuses the pieces built for it, nothing runs OnUpdate, and it listens only while it shows.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local ANGLES = { 130, 110, 90, 70, 50 }
@@ -82,7 +82,8 @@ end
 local listening = Listeners(env)
 assert(listening >= 1, "the crown listens for combo points while it shows")
 
--- A gain under restriction: every layer gets the secret count, and only the fades play.
+-- A gain under restriction: every layer gets the secret count, and only the fades play: the slide, flare and glint fed the secret,
+-- not the hold, slash and fading halo fed the readable 0 before, which light nothing.
 env._restricted = true
 Points(env, 2)
 for _, p in ipairs(C.pips) do
@@ -94,7 +95,7 @@ for _, p in ipairs(C.pips) do
 	assert(low == 4 and high == 5, "the glint lights only at the maximum")
 end
 local shown, playing, loops = Moving(C)
-assert(shown == 6 * 5 and playing == 6 * 5 and loops == 0, "a gain plays every transient layer once")
+assert(shown == 3 * 5 and playing == 3 * 5 and loops == 0, "a secret gain plays the three transient layers fed the secret on every piece once, got " .. shown .. " and " .. playing)
 Points(env, 0)
 assert(Reveal(env, Last(C.pips[2].ember, "SetValue")[1]) == 2, "a spend drains with the count before, kept unread")
 env._restricted = false
@@ -111,7 +112,7 @@ K.Options.Write("Medallions", "motion", "calm")
 Points(env, 4)
 Points(env, 5)
 shown, playing, loops = Moving(C)
-assert(shown == 6 * 5 and playing == 6 * 5 and loops == 0, "Calm plays the fades and never loops")
+assert(shown == 2 + 5 and playing == 2 + 5 and loops == 0, "Calm plays the gained piece's slide and flare and every glint at the maximum, and never loops, got " .. shown .. " and " .. playing)
 
 -- At a known maximum at Full the glints sweep 0.05 s apart, then all return on one 3.5 s rest, so the wave keeps its
 -- shape (review 678 #4); below it, or at a secret count, they stop.

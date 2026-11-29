@@ -119,6 +119,10 @@ local function Restart(bar)
 	bar.anim:Play()
 end
 
+local function Empty(value, top)
+	return not IsSecret(value) and type(value) == "number" and value < top
+end
+
 function Pip:Idle(wait)
 	self.shineWait:SetDuration(wait)
 	Restart(self.shine)
@@ -171,24 +175,30 @@ function Pip:Set(now, was, moving, idle, burning)
 	if self.aura then
 		self.aura.bars[1]:SetValue(now)
 	end
-	for _, layer in ipairs(LAYERS) do
-		local bar = self[layer.key]
-		bar.anim:Stop()
-		if layer.transient then
-			bar:Hide()
-		end
-		if layer.feed == "was" then
-			bar:SetValue(was)
-		else
-			bar:SetValue(now)
-		end
-	end
+	local readable = moving and not IsSecret(now) and not IsSecret(was) and type(now) == "number" and type(was) == "number"
+	local changed = readable and (now >= self.i) ~= (was >= self.i)
 	if moving then
 		self.shineWait:SetDuration(HOLD + (self.i - 1) * STAGGER)
-		for _, layer in ipairs(LAYERS) do
-			Restart(self[layer.key])
+	end
+	for _, layer in ipairs(LAYERS) do
+		local bar, value = self[layer.key], now
+		if layer.feed == "was" then
+			value = was
 		end
-	elseif idle then
+		local empty = Empty(value, layer.feed == "max" and self.count or self.i)
+		local plays = moving and not empty and (not readable or changed or layer.feed == "max")
+		if plays or not readable or changed or layer.transient and empty then
+			bar.anim:Stop()
+			if layer.transient then
+				bar:Hide()
+			end
+		end
+		bar:SetValue(value)
+		if plays then
+			Restart(bar)
+		end
+	end
+	if idle and not moving then
 		self:Idle(REST + (self.i - 1) * STAGGER)
 	end
 	self:Light()
@@ -231,7 +241,7 @@ function Widgets.ClassPip(parent, set, i, count)
 	local frame = CreateFrame("Frame", nil, parent)
 	local level = parent:GetFrameLevel() + 2
 	frame:SetFrameLevel(level)
-	local p = setmetatable({ frame = frame, i = i, axis = set.axis }, { __index = Pip })
+	local p = setmetatable({ frame = frame, i = i, count = count, axis = set.axis }, { __index = Pip })
 	p.steel = frame:CreateTexture(nil, "BACKGROUND")
 	p.steel:SetTexture((Tokens.Texture(set.steel)))
 	p.steel:SetAllPoints(frame)

@@ -167,7 +167,6 @@ local function Build(hub, i, feed)
 	for _, key in ipairs({ "haloWas", "flare", "ember" }) do
 		Fleeting(jewel[key])
 	end
-	jewel.fades = { jewel.halo.fade, jewel.haloWas.fade, jewel.flare.fade, jewel.ember.fade }
 	return jewel
 end
 
@@ -296,6 +295,10 @@ local function Restart(group, moving)
 	end
 end
 
+local function Empty(value, top)
+	return not IsSecret(value) and type(value) == "number" and value < top
+end
+
 local function Points(event)
 	local kind = state.kind
 	if not kind or state.count == 0 or state.feed then
@@ -318,6 +321,7 @@ local function Points(event)
 	end
 	state.points, state.seen = points, true
 	local moving = Effects.Allows("flare")
+	local readable = moving and not IsSecret(points) and not IsSecret(was) and type(points) == "number" and type(was) == "number"
 	for i = 1, state.count do
 		local jewel = state.jewels[i]
 		for _, key in ipairs(NOW) do
@@ -325,8 +329,12 @@ local function Points(event)
 		end
 		jewel.haloWas:SetValue(was)
 		jewel.ember:SetValue(was)
-		for _, group in ipairs(jewel.fades) do
-			Restart(group, moving)
+		if not readable or (points >= i) ~= (was >= i) then
+			local up, down = moving and not Empty(points, i), moving and not Empty(was, i)
+			Restart(jewel.halo.fade, up)
+			Restart(jewel.haloWas.fade, down)
+			Restart(jewel.flare.fade, up)
+			Restart(jewel.ember.fade, down)
 		end
 	end
 	local ring = state.ring
@@ -335,8 +343,11 @@ local function Points(event)
 		ring.now.halo:SetValue(points)
 		ring.was.glyphs:SetValue(was)
 		ring.was.halo:SetValue(was)
-		Restart(ring.now.fade, moving)
-		Restart(ring.was.fade, moving)
+		local count = state.count
+		if not readable or (points >= count) ~= (was >= count) then
+			Restart(ring.now.fade, moving and not Empty(points, count))
+			Restart(ring.was.fade, moving and not Empty(was, count))
+		end
 	end
 end
 
