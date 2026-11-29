@@ -199,6 +199,21 @@ class SelectTest(unittest.TestCase):
         chosen, _ = self.choose({"docs/note.md": "M"}, {})
         self.assertEqual(len(chosen), 4)
 
+    def test_a_record_left_out_as_out_of_date_runs_with_its_own_reason_and_the_kept_count_comes_first(self):
+        # Task intent: a restored record that no longer holds must say so, not read as a test never recorded.
+        cache = affected.Records(self.cache())
+        del cache[self.tests[2]]
+        cache.checked, cache.stale = 5, frozenset([self.tests[2], "Tools/regression/test-gone.lua"])
+        chosen, notes = self.choose({"docs/note.md": "M"}, cache)
+        self.assertEqual(chosen[self.tests[2]], "its saved record is out of date: something it read has changed since")
+        self.assertEqual(notes, ["kept 3 of 5 saved records; the other 2 read something that has changed since they were made",
+                                 "no test file loads docs/note.md"])
+        empty = affected.Records()
+        empty.checked = 0
+        chosen, notes = self.choose({"Tools/regression/b_env.lua": "M"}, empty)
+        self.assertEqual(len(chosen), 4)
+        self.assertEqual(notes[0], "no saved records of what the tests load to start from")
+
 
 class CacheTest(unittest.TestCase):
     def setUp(self):
@@ -366,6 +381,59 @@ class ChangedFilesTest(GitRepoCase):
             affected.changed_files("origin/nowhere", cwd=self.repo)
 
 
+class WeighAtTheBaseTest(GitRepoCase):
+    """Task intent: a pull request's own edits must not cost the records of the tests they reach, while a record that
+    no longer holds at the merge base is still left out."""
+
+    def setUp(self):
+        super().setUp()
+        self.cache = self.repo / "cache.json"
+        environment = dict(os.environ, KSTYLEUI_DEPS_CACHE=str(self.cache), KSTYLEUI_DEPS_VERIFY="1")
+        patch = mock.patch.dict(os.environ, environment, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def made(self, **parts):
+        return record(seen=affected.seen(record(**parts), self.repo), **parts)
+
+    def load(self, base="staging"):
+        merge_base, changes = affected.changed_files(base, cwd=self.repo)
+        return affected.load_records(self.repo, merge_base, changes), affected.load_records(self.repo)
+
+    def test_edited_deleted_and_added_files_count_as_the_merge_base_holds_them(self):
+        self.commit({"x.lua": "1\n", "y.lua": "1\n", "z.lua": "1\n"})
+        affected.save_cache(self.cache, {"edit": self.made(files=["x.lua"]), "gone": self.made(files=["y.lua"]),
+                                         "new": self.made(files=["new.lua"]), "same": self.made(files=["z.lua"])})
+        self.git("checkout", "-q", "-b", "work")
+        self.commit({"x.lua": "2\n", "new.lua": "1\n"})
+        self.git("rm", "-q", "y.lua")
+        self.write({"x.lua": "3\n"})
+        weighed, now = self.load()
+        self.assertEqual(sorted(weighed), ["edit", "gone", "new", "same"])
+        self.assertEqual((weighed.checked, weighed.stale), (4, frozenset()))
+        self.assertEqual(sorted(now), ["same"], "weighed as the working copy is, the change's own edits cost three records")
+        self.assertEqual(now.stale, frozenset(["edit", "gone", "new"]))
+
+    def test_a_record_made_where_a_file_differed_from_the_merge_base_is_still_left_out(self):
+        self.commit({"x.lua": "1\n", "z.lua": "1\n"})
+        affected.save_cache(self.cache, {"old": self.made(files=["x.lua"]), "same": self.made(files=["z.lua"])})
+        self.commit({"x.lua": "2\n"}, "staging moves on")
+        self.git("checkout", "-q", "-b", "work")
+        self.commit({"x.lua": "3\n"})
+        weighed, _ = self.load()
+        self.assertEqual(sorted(weighed), ["same"])
+        self.assertEqual(weighed.stale, frozenset(["old"]))
+
+    def test_listings_and_tracked_names_still_count_as_they_are_now(self):
+        self.commit({"Mod/a.lua": "1\n"})
+        affected.save_cache(self.cache, {"lists": self.made(listings=["Mod/*"]), "tracks": self.made(names=["Mod/*.lua"])})
+        self.git("checkout", "-q", "-b", "work")
+        self.commit({"Mod/b.lua": "1\n"})
+        weighed, _ = self.load()
+        self.assertEqual(weighed, {}, "an added name changes what both read")
+        self.assertEqual(weighed.stale, frozenset(["lists", "tracks"]))
+
+
 @unittest.skipUnless(lua() and BASH, "needs a Lua interpreter and bash")
 class RunAllAffectedTest(GitRepoCase):
     def setUp(self):
@@ -435,7 +503,31 @@ class RunAllAffectedTest(GitRepoCase):
         result = self.affected(verify="1")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.ran(result), ["test-a", "test-b", "test-d"], "verified, the records that read the old Mod/a.lua count as none")
-        self.assertIn("no record of what it loads yet", result.stdout)
+        self.assertIn("test-a: its saved record is out of date: something it read has changed since", result.stdout)
+        self.assertIn("affected: kept 1 of 4 saved records; the other 3 read something that has changed since they were made", result.stdout)
+
+    def test_verified_records_survive_a_change_to_what_they_read_and_its_readers_still_run(self):
+        # Task intent: the checks workflow restores records and a pull request edits a file; the readers run because the
+        # file changed, and an env helper change selects only its readers instead of every test file.
+        self.commit({"Tools/regression/m_env.lua": "return 3\n",
+                     "Tools/regression/test-b.lua": 'assert(dofile("Tools/regression/m_env.lua") == 3)\n'}, "b loads an env helper")
+        self.affected()
+        saved = self.cache.read_bytes()
+
+        def change(branch, path, text):
+            self.git("checkout", "-q", "-b", branch, "staging")
+            self.write({path: text})
+            self.git("commit", "-q", "-m", "edit", "--", path)
+            self.cache.write_bytes(saved)
+            return self.affected(base="staging", verify="1")
+
+        result = change("change", "Mod/a.lua", "return 1 -- edited\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.ran(result), ["test-a", "test-d"])
+        self.assertIn("test-a: Mod/a.lua changed", result.stdout)
+        self.assertIn("affected: kept 4 of 4 saved records", result.stdout)
+        result = change("env", "Tools/regression/m_env.lua", "return 3 -- edited\n")
+        self.assertEqual(self.ran(result), ["test-b"], "the helper's reader only, not every test file")
 
     def test_a_language_file_change_runs_the_test_that_sets_a_language_and_not_the_one_that_does_not(self):
         # Intent: the approved faster-gate plan. A language file returns on its first line where GetLocale is unset.

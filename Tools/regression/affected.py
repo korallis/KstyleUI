@@ -64,16 +64,22 @@ def cache_path(cwd=None):
         return shared_path()
 
 
-def seen(record, root=".", memo=None):
+def seen(record, root=".", memo=None, base=None, changes=None):
     """Return one hash of what a record's test read, as it is under root now: the bytes of each file, whether
     each listed folder exists and the names its glob matches with which of them are folders (fs.list's dirs
     option tells them apart), and the paths git tracks for each pattern. A folder that is there and cannot be
-    read raises OSError: only a folder that is not there counts as missing."""
+    read raises OSError: only a folder that is not there counts as missing.
+
+    With base, a commit, and changes, changed_files' {path: status} against it, a file in changes counts as base
+    holds it instead: no file when it was added. Listings and tracked names still count as they are now."""
     memo = {} if memo is None else memo
+    changes = (changes or {}) if base else {}
 
     def answer(kind, value):
         if (kind, value) not in memo:
-            if kind == "f":
+            if kind == "f" and value in changes:
+                found = "" if changes[value] == "A" else blob_fingerprint(base, value, root)
+            elif kind == "f":
                 found = fingerprint(os.path.join(root, value))
             elif kind == "n":
                 folder, _, glob = value.rpartition("/")
@@ -94,28 +100,48 @@ def seen(record, root=".", memo=None):
     return digest.hexdigest()
 
 
-def load_records(cwd=None):
+class Records(dict):
+    """{test path: record}. When load_records weighed saved records, checked counts them and stale names the
+    tests whose record it left out because something the record read has changed since it was made."""
+
+    checked = None
+    stale = frozenset()
+
+
+def holds(record, root, memo, base=None, changes=None):
+    """True when what a record's test read is unchanged under root (see seen); a folder it cannot read holds nothing."""
+    try:
+        return record.get("seen") == seen(record, root, memo, base, changes)
+    except (OSError, RuntimeError):
+        return False
+
+
+def load_records(cwd=None, base=None, changes=None):
     """Return this working copy's records. A working copy with none yet starts from the shared copy's records
     whose files, listings and tracked names are what this working copy holds: a record made on a tree where one
     of them differed may name the wrong files, so its test has no record and runs. KSTYLEUI_DEPS_VERIFY=1 holds the
-    records in KSTYLEUI_DEPS_CACHE to the same rule: the checks workflow restores them from a nightly run on another
-    commit, where a shared helper may have loaded other files."""
+    records in KSTYLEUI_DEPS_CACHE to the same rule: the checks workflow restores them from a run on another
+    commit, where a shared helper may have loaded other files.
+
+    With base and changes from changed_files, those records are weighed as base holds the changed files, so a
+    change's own edits keep the records of the tests they reach. select runs every test whose record names a
+    changed file (a module's TOC or XML: every test that loads the module's Lua files), so a test it leaves out
+    read only files that are the same here as at base."""
     records = load_cache(cache_path(cwd))
     verify = os.environ.get("KSTYLEUI_DEPS_VERIFY") == "1"
     if not verify and (records or os.environ.get("KSTYLEUI_DEPS_CACHE")):
-        return records
-    memo, source, records = {}, records if verify else load_cache(shared_path()), {}
+        return Records(records)
+    memo, source, kept = {}, records if verify else load_cache(shared_path()), Records()
     for test, record in source.items():
-        try:
-            if record.get("seen") == seen(record, cwd or ".", memo):
-                records[test] = record
-        except (OSError, RuntimeError):
-            pass
-    return records
+        if holds(record, cwd or ".", memo, base, changes):
+            kept[test] = record
+    kept.checked, kept.stale = len(source), frozenset(source) - frozenset(kept)
+    return kept
 
 
 def save_records(records, cwd=None):
-    """Merge records into this working copy's file and into the shared copy the next new working copy starts from."""
+    """Merge records into this working copy's file and into the shared copy the next new working copy starts from.
+    The seed is weighed against this working copy as it is, not a base: the file it starts is trusted unweighed."""
     own = cache_path(cwd)
     save_cache(own, records, None if own.exists() else load_records(cwd))
     if not os.environ.get("KSTYLEUI_DEPS_CACHE") and own != shared_path():
@@ -170,6 +196,13 @@ def fingerprint(path):
         return hashlib.sha1(Path(path).read_bytes()).hexdigest()
     except OSError:
         return ""
+
+
+def blob_fingerprint(commit, path, cwd=None):
+    """Return fingerprint's answer for path as commit holds it, or "" when it holds no file there. The repository
+    turns off line-ending conversion (.gitattributes), so a blob's bytes are the bytes a checkout writes."""
+    result = subprocess.run(("git", "cat-file", "blob", commit + ":" + path), cwd=cwd, capture_output=True)
+    return hashlib.sha1(result.stdout).hexdigest() if result.returncode == 0 else ""
 
 
 def record_from_trace(text, root):
@@ -300,8 +333,20 @@ def select(tests, changes, cache, guards=GUARDS):
     Every test runs when a shared file changed, when a changed file is loaded by half the tests or more,
     and when nothing is known about it. The source guards always run. A module's TOC or XML only lists
     that module's files, so it selects the tests that load the module's Lua files, not every test that
-    walks the TOCs.
+    walks the TOCs. When cache is load_records' weighed Records, the first note says how many it kept.
     """
+    chosen, notes = choose(tests, changes, cache, guards)
+    checked = getattr(cache, "checked", None)
+    if checked == 0:
+        notes.insert(0, "no saved records of what the tests load to start from")
+    elif checked is not None:
+        notes.insert(0, "kept {0} of {1} saved records; the other {2} read something that has changed since they were made".format(
+            checked - len(cache.stale), checked, len(cache.stale)))
+    return chosen, notes
+
+
+def choose(tests, changes, cache, guards):
+    stale = getattr(cache, "stale", frozenset())
     for path in sorted(changes):
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in SHARED_PATHS):
             return everything(tests, path + " is shared by the whole suite, so every test file runs")
@@ -326,7 +371,8 @@ def select(tests, changes, cache, guards=GUARDS):
         record = cache.get(test)
         stem = Path(test).stem
         if record is None:
-            chosen[test] = "no record of what it loads yet"
+            chosen[test] = ("its saved record is out of date: something it read has changed since" if test in stale
+                            else "no record of what it loads yet")
             continue
         if record.get("sha") != fingerprint(test):
             chosen[test] = "the record was made from another version of this test file"
@@ -348,3 +394,4 @@ def select(tests, changes, cache, guards=GUARDS):
         shown = ", ".join(unread[:8]) + (" and {0} more".format(len(unread) - 8) if len(unread) > 8 else "")
         notes.append("no test file loads " + shown)
     return chosen, notes
+
