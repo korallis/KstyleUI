@@ -763,12 +763,16 @@ end
 
 local function OwnSize(el, frame, f, pixel)
 	local w, h = ns.Widgets.TakeSize(frame)
+	local fw, fh = FrameSize(frame)
 	if not w then
-		w, h = FrameSize(frame)
-		if el.snapWidth and abs(w - el.snapWidth) * f < pixel / 1000 then
+		w = fw
+		if el.snapWidth and abs(fw - el.snapWidth) * f < pixel / 1000 then
 			w = el.ownWidth
 		end
-		if el.snapHeight and abs(h - el.snapHeight) * f < pixel / 1000 then
+	end
+	if not h then
+		h = fh
+		if el.snapHeight and abs(fh - el.snapHeight) * f < pixel / 1000 then
 			h = el.ownHeight
 		end
 	end

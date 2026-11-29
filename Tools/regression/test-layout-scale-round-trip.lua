@@ -1,4 +1,4 @@
--- test-layout-scale-round-trip.lua: from a report that the Medallions Crest element at 1280x720 stood 99 pixels wide at scale 1 and 100 after its scale went to 0.5 and back to 1, its top a pixel higher, because Layout snapped an element it does not size from the size its own last snap left. A scalable element Layout does not size comes back to its pixel size and place when its scale returns, whether its owner sized it through the widget kit or with a plain SetSize, and a size its owner sets while it is scaled, after a round trip, on one side only, or equal to the kit's size from before a rescale is the size it keeps.
+-- test-layout-scale-round-trip.lua: from a report that the Medallions Crest element at 1280x720 stood 99 pixels wide at scale 1 and 100 after its scale went to 0.5 and back to 1, its top a pixel higher, because Layout snapped an element it does not size from the size its own last snap left. A scalable element Layout does not size comes back to its pixel size and place when its scale returns, whether its owner sized it through the widget kit or with a plain SetSize, and a size its owner sets while it is scaled, after a round trip, on one side only, on one side after asking the kit for both, or equal to the kit's size from before a rescale is the size it keeps.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local CREST = 158 -- the Crest element's frame: RING + 2 * MARGIN units in KstyleUI_ActionBars/Slab.lua
@@ -61,8 +61,8 @@ for _, kit in ipairs({ true, false }) do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- At 3840x2160 the kit snaps the crest again at each scale from the 158 units it was asked for; at scale 2 that is a
--- pixel more than twice its 296, and the element must still come back to 296 from there.
+-- At 3840x2160 Layout snaps the crest at each scale from the 158 units the kit was asked for; at scale 2 that is 593
+-- pixels, a pixel more than twice its 296, and the element must still come back to 296 from there.
 do
 	local pixel = 1.6 / 3
 	local env, K = Screen(3840, 2160, pixel)
@@ -126,6 +126,22 @@ do
 	HasPixels("a new width at half scale", frame, 0.5, 59, 49)
 	Scales(env, K, "Test.Crest", { 1 })
 	HasPixels("back at 1 with the new width", frame, 1, 119, 99)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A side the owner changes after asking the kit for a size keeps the kit's request on the other side: at half scale
+-- 203 units through the kit, then a width of 190, is 59x63 pixels there and 119x127 back at 1, not the 126 the kit's
+-- half-scale 201.6 units would give.
+do
+	local env, K = Screen(1280, 720, 1.6)
+	local frame = Crest(env, K, "Test.Crest", true)
+	Scales(env, K, "Test.Crest", { 0.5 })
+	K.Widgets.Size(frame, 203, 203)
+	frame:SetWidth(190)
+	env.RunTimers()
+	HasPixels("a kit size and then a new width at half scale", frame, 0.5, 59, 63)
+	Scales(env, K, "Test.Crest", { 1 })
+	HasPixels("back at 1 with the kit's height and the new width", frame, 1, 119, 127)
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
