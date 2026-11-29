@@ -1,8 +1,8 @@
--- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape or Medallions slab Button size the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
-local function Fresh(width, height, style, layout)
-	local env, K = Suite.New(nil, width, height, nil, function(_, K)
+local function Fresh(width, height, style, layout, game)
+	local env, K = Suite.New(nil, width, height, game, function(_, K)
 		local choice = K.Setup.NewChoice()
 		choice.hudStyle, choice.layout = style, layout or "DPS"
 		assert(K.Setup.Apply(choice), "the first-run setup must apply")
@@ -65,6 +65,18 @@ for _, screen in ipairs({ { 3456, 2234, #TWO_ROWS, 1 }, { 1920, 1080, 1, 0 } }) 
 		local label = "Frames, bar 4 set to one row" .. where
 		assert(not Clear(K, "actionbars.bar4", "actionbars.bar5"), label .. ": a one-row bar 4 overlaps bar 5 on the right rail at every size, which is the case this guards")
 		assert(K.Scale.AppliedUserScale() >= K.Scale.MIN_USER_SCALE, label .. ": an overlap no size cures must not shrink the HUD, got " .. K.Scale.AppliedUserScale())
+		-- KSTY-284: with only that pair and no story cards, the pair alone blocks the largest Interface size. Once the limit
+		-- exempts the pair it must try that size again: a limit a hair under it made Interface size 1.5 fall a whole step.
+		local Layouts, preset, top = K.Setup.Layouts, K.Store.Module("Layout").preset, K.Scale.MAX_USER_SCALE
+		local alone = {}
+		for _, element in ipairs(Layouts.ELEMENTS) do alone[element.key] = false end
+		alone["actionbars.bar4"], alone[Layouts.STORY_KEYS.guide], alone[Layouts.STORY_KEYS.quests] = true, false, false
+		local single = Layouts.Fits(preset, screen[1], screen[2], top, alone, nil, nil, "frames")
+		alone["actionbars.bar5"] = true
+		assert(single and not Layouts.Fits(preset, screen[1], screen[2], top, alone, nil, nil, "frames"),
+			label .. ", bars 4 and 5 alone: only the pair blocks the largest Interface size, which is the case this guards")
+		local limit = Layouts.ScaleLimit(screen[1], screen[2], preset, alone, "frames")
+		assert(limit == top, label .. ", bars 4 and 5 alone: the limit must be the largest Interface size " .. top .. ", got " .. string.format("%.17g", limit))
 		assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 		checked = checked + 1
 	end
@@ -107,42 +119,77 @@ end
 -- and the stance bar at every size, and the HUD dropped to 0.47 and 0.375. At 64 on 1920x1080 (found while fixing the split
 -- Medallions bars) bar 2's buttons sat over bar 1's, the pet and stance bars over bar 1's ends, and bar 2 under the player frame.
 local function Drawn(bar)
-	local left, right, bottom, top = math.huge, -math.huge, math.huge, -math.huge
+	local left, right, bottom, top, count = math.huge, -math.huge, math.huge, -math.huge, 0
 	for _, button in ipairs(bar.buttons) do
-		if button:IsShown() then
+		if button:IsVisible() then
 			left, right = math.min(left, button:GetLeft()), math.max(right, button:GetRight())
 			bottom, top = math.min(bottom, button:GetBottom()), math.max(top, button:GetTop())
+			count = count + 1
 		end
 	end
-	return left, bottom, right - left, top - bottom
+	return count, left, bottom, right - left, top - bottom
 end
 local function Apart(ax, ay, aw, ah, bx, by, bw, bh)
 	return ax + aw <= bx + 0.5 or bx + bw <= ax + 0.5 or ay + ah <= by + 0.5 or by + bh <= ay + 0.5
+end
+-- Each layout plays a class whose side bar draws buttons: a warlock with its imp's Firebolt, Blood Pact, Fire Shield and Phase
+-- Shift from pet slot 4, a warrior with its three stances, a druid with Bear, Aquatic, Cat and Travel Form.
+local PLAYERS = {
+	DPS = { "Warlock", "WARLOCK", 9, side = "pet", pet = { { 3110, 135809 }, { 6307, 136168 }, { 2947, 135806 }, { 4511, 136164 } } },
+	Tank = { "Warrior", "WARRIOR", 1, side = "stance", forms = { { 2457, 132349 }, { 71, 132341 }, { 2458, 132275 } } },
+	Healer = { "Druid", "DRUID", 11, side = "stance", forms = { { 5487, 132276 }, { 1066, 132112 }, { 768, 132115 }, { 783, 132144 } } },
+}
+local function Player(layout)
+	local player = PLAYERS[layout]
+	return player, function(e)
+		e.UnitClass = function(unit) if unit == "player" then return player[1], player[2], player[3] end end
+		local forms, pet = player.forms or {}, player.pet
+		e.GetNumShapeshiftForms = function() return #forms end
+		e.GetShapeshiftFormInfo = function(i) if forms[i] then return forms[i][2], i == 1, true, forms[i][1] end end
+		e.GetPetActionInfo = function(i)
+			local spell = pet and pet[i - 3]
+			if spell then return "Pet " .. spell[1], spell[2], false, false, true, true, spell[1] end
+		end
+		local exists = e.UnitExists
+		e.UnitExists = function(unit) if unit == "pet" then return pet ~= nil end return exists(unit) end
+		e.UnitReaction = function() return 5 end
+	end
 end
 local SIDES = { "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
 for _, screen in ipairs({ { 1920, 1080, { 50, 64 }, { "DPS", "Tank", "Healer" } }, { 1280, 720, { 50, 58, 58.5 } }, { 3840, 2160, { 50 } } }) do
 	local width, height = screen[1], screen[2]
 	for _, layout in ipairs(screen[4] or { "DPS" }) do
-		local env, K = Fresh(width, height, "frames", layout)
+		local player, game = Player(layout)
+		local env, K = Fresh(width, height, "frames", layout, game)
 		local setup, bars = K.Scale.AppliedUserScale(), env._addons.KstyleUI_ActionBars
 		for _, size in ipairs(screen[3]) do
 			K.Options.Write("ActionBars", "bar1.size", size)
 			K.Options.Write("ActionBars", "bar2.size", size)
 			env.RunTimers()
-			local label = "Frames, " .. layout .. ", bars 1 and 2 at Button size " .. size .. " at " .. width .. "x" .. height
+			local label = "Frames, " .. layout .. " " .. player[1] .. ", bars 1 and 2 at Button size " .. size .. " at " .. width .. "x" .. height
 			for i = 1, #SIDES do
 				for j = i + 1, #SIDES do
 					assert(Clear(K, SIDES[i], SIDES[j]), label .. ": " .. SIDES[i] .. " must not overlap " .. SIDES[j])
 				end
 			end
-			local x1, y1, w1, h1 = Drawn(bars.bars.bar1)
-			local x2, y2, w2, h2 = Drawn(bars.bars.bar2)
-			assert(Apart(x1, y1, w1, h1, x2, y2, w2, h2), label .. ": bar 2's buttons must not cover bar 1's")
 			local card = bars.Tray.card
 			assert(card and card:IsShown(), label .. ": the tray card stays behind the stacked bars")
+			local drawn = {
+				{ "bar 1", Drawn(bars.bars.bar1) }, { "bar 2", Drawn(bars.bars.bar2) }, { "the " .. player.side .. " bar", Drawn(bars.bars[player.side]) },
+				{ "the tray card", 1, card:GetLeft(), card:GetBottom(), card:GetRight() - card:GetLeft(), card:GetTop() - card:GetBottom() },
+			}
+			for i = 1, 3 do
+				assert(drawn[i][2] > 0, label .. ": " .. drawn[i][1] .. " draws its buttons")
+			end
+			for i = 1, #drawn do
+				for j = i + 1, #drawn do
+					local a, b = drawn[i], drawn[j]
+					assert((i <= 2 and j == 4) or Apart(a[3], a[4], a[5], a[6], b[3], b[4], b[5], b[6]), label .. ": " .. a[1] .. "'s buttons must not cover " .. b[1] .. (j < 4 and "'s" or ""))
+				end
+			end
 			for _, side in ipairs({ "actionbars.pet", "actionbars.stance" }) do
 				local sx, sy, sw, sh = K.Layout.Rect(side)
-				assert(Apart(sx, sy, sw, sh, card:GetLeft(), card:GetBottom(), card:GetRight() - card:GetLeft(), card:GetTop() - card:GetBottom()), label .. ": " .. side .. " must stand clear of the tray card")
+				assert(Apart(sx, sy, sw, sh, drawn[4][3], drawn[4][4], drawn[4][5], drawn[4][6]), label .. ": " .. side .. " must stand clear of the tray card")
 			end
 			for _, frame in ipairs({ "unitframes.player", "unitframes.target" }) do
 				assert(Clear(K, "actionbars.bar2", frame), label .. ": bar 2 must stand clear of " .. frame)
@@ -150,8 +197,8 @@ for _, screen in ipairs({ { 1920, 1080, { 50, 64 }, { "DPS", "Tank", "Healer" } 
 			assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
 			checked = checked + 1
 			if width == 1920 and size == 50 and layout == "DPS" then
-				-- KSTY-284: with only bars 1 and 2 and no story cards, Interface size 1.5 must apply whole; a limit a hair under
-				-- 1.5 made it fall a whole step to 1.4375 while bar 2 sat on bar 1.
+				-- KSTY-284: with only bars 1 and 2 and no story cards, Interface size 1.5 must apply whole; it fell a whole step
+				-- to 1.4375 while bar 2 sat on bar 1.
 				local Layouts, preset = K.Setup.Layouts, K.Store.Module("Layout").preset
 				local alone = {}
 				for _, element in ipairs(Layouts.ELEMENTS) do alone[element.key] = false end
