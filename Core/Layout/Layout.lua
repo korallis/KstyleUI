@@ -1167,7 +1167,7 @@ local refreshing = {}
 function RefreshLinks(key)
 	for _, el in pairs(links) do
 		local s = el.settings
-		if (s.attachTo == key and Layout.CanAttach(el.key, key) or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] then
+		if (s.attachTo == key and Layout.CanAttach(el.key, key) or el.clear == key or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] then
 			refreshing[el] = true
 			Apply(el)
 			refreshing[el] = nil
