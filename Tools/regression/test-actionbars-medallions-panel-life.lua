@@ -1,4 +1,4 @@
--- test-actionbars-medallions-panel-life.lua: the per-bar Panel choice (the backdrop plan's part 3) through a player's whole session. Every bar offers the choice under Medallions and none under Frames; joined bars 1 and 2 hide it by the applied join, not a pending one. The Rows preset keeps its shared slab under bars 4 and 5 until either picks another panel or Backing strip, when each draws its own. Free size seeds from the fit without saving anything, so Layout undo, reset and a profile switch leave no panel geometry behind, and it can attach to another element. A saved free panel comes back after a reload, hides with a combat-only bar and fades with it. Pet and stance panels chosen on purpose stay while both main bars are off. The Consumables bar gains the choice with no plate by default. Checked at 1920x1080, 2560x1440 and 5120x1440.
+-- test-actionbars-medallions-panel-life.lua: the per-bar Panel choice (the backdrop plan's part 3) through a player's whole session. Joined bars 1 and 2 hide the row by the applied join, not a pending one. The Rows preset keeps its shared slab under bars 4 and 5 until either picks another panel or Backing strip, when each draws its own; while totems hold the slab still in combat, the change waits and lands with the slab. Free size seeds from the fit without saving anything, so Layout undo, reset and a profile switch leave no panel geometry behind, and an attached panel follows its target. Gamepad mode takes free panels out of Layout Mode with their bars. A saved free panel comes back after a reload, hides with a combat-only bar and fades with it. A pet panel chosen on purpose stays while both main bars are off. The Consumables bar has no plate by default, its free panel starts on the docked bar's fit, and its saved panel returns once the bar is built. Checked at 1920x1080, 2560x1440 and 5120x1440.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -34,29 +34,28 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	local function Plate(key) local plate = Slab.sides and Slab.sides[key]; return plate ~= nil and plate:IsVisible() and plate or nil end
 	local PANEL = "actionbars.bar1.panel"
 
-	-- The picker: every bar has a Panel row under Medallions and none under Frames.
-	for _, key in ipairs({ "pet", "stance", "bar1", "bar2", "bar3", "bar4", "bar5", "bar6", "consumables" }) do
-		local row = assert(K.Options.Row("ActionBars", key .. ".panel"), what .. ": " .. key .. " has a Panel row")
-		cfg.editBar = key
-		local joinedMain = (key == "bar1" or key == "bar2") and cfg.slab ~= false
-		assert(row.showWhen(cfg) == (cfg[key].enabled == true and not joinedMain), what .. ": " .. key .. " Panel row under Medallions")
-		local current = K.HudStyle.Current
-		K.HudStyle.Current = function() return "frames" end
-		assert(not row.showWhen(cfg), what .. ": " .. key .. " has no Panel row under Frames")
-		K.HudStyle.Current = current
-		local values = {}
-		for _, option in ipairs(row.options(true)) do values[option.value] = true end
-		assert(values[""] and values.fit and values.free and values.none, what .. ": " .. key .. " offers every choice")
-	end
+	-- The picker itself is test-actionbars-medallions-panel-picker's; here, the bar 1 row follows the applied join.
+	cfg.editBar = "bar1"
 	assert(not Plate("consumables"), what .. ": the Consumables bar draws no Medallions plate by default")
 	Write("consumables.hideEmpty", false)
 	Write("consumables.backing", false)
 	Write("consumables.panel", "fit")
 	assert(Plate("consumables"), what .. ": Fits the buttons gives the Consumables bar a plate")
+	-- The unit frames are not loaded here; a stand-in player frame, as in test-consumables-move, lets Consumables.Dock
+	-- anchor the bar to it, away from the bar's own Layout place.
+	local player = env.CreateFrame("Frame", nil, K.Scale.Root())
+	player:SetSize(491, 77.5)
+	K.Layout.Register(player, "unitframes.player", K.Setup.Layouts.Default("unitframes.player"))
+	ns.Consumables.Apply()
+	env.RunTimers()
+	assert(select(2, ns.Consumables.holder:GetPoint()) == player, what .. ": the Consumables bar docks to the player frame")
+	local docked = Rect(Plate("consumables"))
+	Write("consumables.panel", "free")
+	Near(Rect(assert(Plate("consumables"), what .. ": a free Consumables panel shows")), docked, px, what .. ": a free Consumables panel starts where the docked bar's fitted panel was")
+	Write("consumables.panel", "fit")
 	Write("consumables.backing", true)
 	assert(not Plate("consumables"), what .. ": Backing strip replaces the Consumables plate")
-	Write("consumables.panel", "")
-	Write("consumables.hideEmpty", true)
+	Write("consumables.backing", false)
 	cfg.editBar = "bar1"
 	local applied = cfg.slabApplied
 	cfg.slab, cfg.slabApplied = false, "joined"
@@ -76,6 +75,20 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	assert(not Slab.joined.bar5 and not Plate("bar5"), what .. " rows: Backing strip on bar 5 replaces its panel and lowers the slab")
 	Write("bar5.backing", false)
 	assert(Slab.joined.bar4 and Slab.joined.bar5 and not Plate("bar4"), what .. " rows: untouched again, the shared slab returns")
+	-- Totems on the crest hold the slab still in combat (test-actionbars-crest-switch owns that rule; OnCrest stands in
+	-- for a shaman's totem bar here). A Panel change then waits with the drawn slab and lands with it when combat ends.
+	local onCrest = ns.Totems.OnCrest
+	ns.Totems.OnCrest = function() return true end
+	env.SetCombat(true)
+	Write("bar4.panel", "free")
+	Slab.Refresh()
+	assert(Slab.joined.bar4 and not Plate("bar4") and not Plate("bar5"), what .. " rows in combat: the held slab still covers bars 4 and 5, with no second plate")
+	Near(Rect(Slab.frame), tall, px, what .. " rows in combat: the held slab keeps its height")
+	ns.Totems.OnCrest = onCrest
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not Slab.joined.bar4 and Plate("bar4") and Plate("bar5"), what .. " rows after combat: bar 4's free panel and bar 5's own plate land with the lower slab")
+	Write("bar4.panel", "")
 	Write("extraBarsLayout", "off")
 
 	-- Free size seeds from the fit without saving, and undo, reset and attachment work on it.
@@ -101,12 +114,31 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	Near(Rect(Plate("bar1")), fitted, px, what .. ": reset returns the panel to the fit")
 	assert(K.Layout.Update(PANEL, { attachTo = "actionbars.bar2" }))
 	env.RunTimers()
-	assert(K.Layout.Get(PANEL).attachTo == "actionbars.bar2" and Plate("bar1"), what .. ": the panel attaches to bar 2")
+	local attached = Rect(Plate("bar1"))
+	local bar2 = K.Layout.Get("actionbars.bar2")
+	assert(K.Layout.Update("actionbars.bar2", { x = bar2.x + 60, y = bar2.y + 30 }))
+	env.RunTimers()
+	local moved, unit = Rect(Plate("bar1")), K.Scale.Root():GetEffectiveScale()
+	Near(moved, { attached[1] + 60 * unit, attached[2] + 30 * unit, attached[3] + 60 * unit, attached[4] + 30 * unit }, px, what .. ": the attached panel follows bar 2")
+	assert(K.Layout.Update("actionbars.bar2", { x = bar2.x, y = bar2.y }))
+	env.RunTimers()
 	assert(K.Layout.Update(PANEL, { attachTo = "", width = w + 200 }))
 	env.RunTimers()
 	K.Layout.Exit(true)
 	env.RunTimers()
 	local grown = Rect(Plate("bar1"))
+
+	-- Gamepad mode stands the keyboard bars aside, and their free panels leave Layout Mode with them.
+	Write("bar3.enabled", true)
+	Write("bar3.panel", "free")
+	assert(K.Layout.Live("actionbars.bar3.panel"), what .. ": bar 3's free panel is in Layout Mode")
+	ns.gamepad = true
+	Slab.Refresh()
+	assert(not K.Layout.Live("actionbars.bar3.panel") and not K.Layout.Live(PANEL), what .. ": gamepad mode takes the free panels out of Layout Mode")
+	ns.gamepad = false
+	Slab.Refresh()
+	assert(K.Layout.Live("actionbars.bar3.panel") and K.Layout.Live(PANEL), what .. ": leaving gamepad mode brings them back")
+	Write("bar3.panel", "")
 
 	-- A profile switch carries no panel geometry into a fresh profile.
 	local name = K.Store.ProfileName()
@@ -123,6 +155,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	local renv, RK, rns = Start(width, height, saved)
 	local plate = rns.Slab.sides and rns.Slab.sides.bar1
 	assert(plate and plate:IsVisible() and RK.Layout.Live(PANEL), what .. " reload: the free panel is back")
+	assert(rns.Slab.sides.consumables and rns.Slab.sides.consumables:IsVisible(), what .. " reload: the Consumables bar's saved panel is back once the bar is built")
 	Near(Rect(plate), grown, px, what .. " reload: at its saved size")
 
 	-- A combat-only bar hides its free panel out of combat; a faded bar fades it.

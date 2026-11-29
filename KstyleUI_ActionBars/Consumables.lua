@@ -72,6 +72,7 @@ function C.Dock()
 	local defaultWidth = (layouts.Aspect(class, style, name, key) or layouts.Style(name, key, style) or layouts.Element(key)).width
 	holder:ClearAllPoints()
 	holder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", position.x + width / 2 - reference.x + defaultWidth / 2, position.y - reference.y)
+	ns.Slab.PlaceConsumables()
 end
 
 local function Moved(key, values, merge)
@@ -206,6 +207,7 @@ function C.Apply()
 	C:RefreshFade()
 	C.Counts()
 	C.Update()
+	ns.Slab.PlaceConsumables()
 	applying = false
 end
 

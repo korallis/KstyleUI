@@ -1228,7 +1228,10 @@ function Slab.Refresh()
 		for key in pairs(Slab.joined) do Slab.joined[key] = nil end
 	end
 	local pinned, gap = Pinned(), slab.gap
+	state.drawn = state.drawn or {}
 	if not pinned or faded[slab] or not slab:IsShown() then
+		for key in pairs(state.drawn) do state.drawn[key] = nil end
+		for key in pairs(Slab.joined) do state.drawn[key] = true end
 		slab:ClearAllPoints()
 		slab:SetPoint("TOPLEFT", left.holder, "TOPLEFT", -pad, pad + Widgets.Snap(slab, covered and rise or 0))
 		slab:SetPoint("BOTTOMRIGHT", right.holder, "BOTTOMRIGHT", pad, -Widgets.Snap(slab, spec.stripGap + spec.strip + spec.bottom))
@@ -1238,6 +1241,9 @@ function Slab.Refresh()
 		slab:SetFrameLevel(K.Scale.Root():GetFrameLevel())
 		Unfaded(slab)
 		slab:Show()
+	else
+		for key in pairs(Slab.joined) do Slab.joined[key] = nil end
+		for key in pairs(state.drawn) do Slab.joined[key] = true end
 	end
 	LayPlate(slab)
 	if not hub then
@@ -1354,18 +1360,23 @@ local function Fit(key, bar, plate)
 end
 
 local function FitRect(key, bar, plate)
-	local left, bottom, width, height = K.Layout.Rect(bar.def.element)
-	local unit = K.Scale.Root():GetEffectiveScale()
+	local root = K.Scale.Root()
+	local unit = root:GetEffectiveScale()
 	local own = plate:GetEffectiveScale()
+	local left, bottom, width, height
+	if key == "consumables" then
+		local header = bar.header
+		local x, y, rx, ry = header:GetLeft(), header:GetBottom(), root:GetLeft(), root:GetBottom()
+		local hs = header:GetEffectiveScale()
+		if Plain(x) and Plain(y) and Plain(rx) and Plain(ry) and Plain(hs) and Plain(unit) and unit > 0 then
+			left, bottom = (x * hs - rx * unit) / unit, (y * hs - ry * unit) / unit
+			width, height = header:GetWidth() * hs / unit, header:GetHeight() * hs / unit
+		end
+	else
+		left, bottom, width, height = K.Layout.Rect(bar.def.element)
+	end
 	if not (left and Plain(unit) and unit > 0 and Plain(own)) then return end
 	local k = own / unit
-	if key == "consumables" then
-		local w, h = bar.header:GetWidth() * k, bar.header:GetHeight() * k
-		local growth = ns.Config("consumables").growth or ""
-		if growth:find("LEFT") then left = left + width - w end
-		if not growth:find("UP") then bottom = bottom + height - h end
-		width, height = w, h
-	end
 	local _, l, t, r, b = Fit(key, bar, plate)
 	return left + l * k, bottom - b * k, max(PANEL_MIN, width + (r - l) * k), max(PANEL_MIN, height + (t + b) * k)
 end
@@ -1386,50 +1397,60 @@ local function PanelFrame(key, bar, plate)
 	return frame
 end
 
+local function Place(key, on, cfg, active)
+	local bar = Side(key)
+	local plate = sides[key]
+	local gate = on
+	if key == "bar1" or key == "bar2" then
+		gate = on and state.apart == true
+	elseif key == "bar3" or key == "bar6" or key == "consumables" then
+		gate = active
+	elseif not on then
+		gate = active and cfg[key].panel ~= ""
+	end
+	local choice = gate and Slab.Panel(key, cfg) or "none"
+	local onSlab = (key == "bar4" or key == "bar5") and Slab.joined and Slab.joined[key] and Slab.frame:IsShown()
+	local wanted = not onSlab and (choice == "free" or choice == "fit")
+	local free = bar and wanted and choice == "free" and bar:Shown()
+	if free or panels[key] then
+		K.Layout.SetLive(PanelKey(key), free and true or false)
+	end
+	if bar and wanted and not plate then
+		plate = Plate(bar.header)
+		sides[key] = plate
+	end
+	if plate then
+		local shown = wanted and bar:Shown() and not bar.holderHidden and not bar.gateHidden and not bar.headerHidden and not cfg[key].backing
+		if free then
+			local frame = PanelFrame(key, bar, plate)
+			plate:ClearAllPoints()
+			plate:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+			plate:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+			LayPlate(plate)
+		elseif shown then
+			local anchor, l, t, r, b = Fit(key, bar, plate)
+			plate:ClearAllPoints()
+			plate:SetPoint("TOPLEFT", anchor, "TOPLEFT", l, t)
+			plate:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", r, -b)
+			LayPlate(plate)
+		end
+		plate:SetShown(shown)
+	end
+end
+
 function Slab.PlaceSides(on, cfg)
 	local active = Slab.Active()
 	cfg = cfg or (on or active) and K.Store.Module("ActionBars")
-	for _, key in ipairs(SIDE_BARS) do
-		local bar = Side(key)
-		local plate = sides[key]
-		local gate = on
-		if key == "bar1" or key == "bar2" then
-			gate = on and state.apart == true
-		elseif key == "bar3" or key == "bar6" or key == "consumables" then
-			gate = active
-		elseif not on then
-			gate = active and cfg[key].panel ~= ""
-		end
-		local choice = gate and Slab.Panel(key, cfg) or "none"
-		local onSlab = (key == "bar4" or key == "bar5") and Slab.joined and Slab.joined[key] and Slab.frame:IsShown()
-		local wanted = choice == "free" or choice == "fit" and not onSlab
-		local free = bar and wanted and choice == "free" and cfg[key].enabled == true
-		if free or panels[key] then
-			K.Layout.SetLive(PanelKey(key), free and true or false)
-		end
-		if bar and wanted and not plate then
-			plate = Plate(bar.header)
-			sides[key] = plate
-		end
-		if plate then
-			local shown = wanted and bar:Shown() and not bar.holderHidden and not bar.gateHidden and not bar.headerHidden and not cfg[key].backing
-			if free then
-				local frame = PanelFrame(key, bar, plate)
-				plate:ClearAllPoints()
-				plate:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-				plate:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-				LayPlate(plate)
-			elseif shown then
-				local anchor, l, t, r, b = Fit(key, bar, plate)
-				plate:ClearAllPoints()
-				plate:SetPoint("TOPLEFT", anchor, "TOPLEFT", l, t)
-				plate:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", r, -b)
-				LayPlate(plate)
-			end
-			plate:SetShown(shown)
-		end
-	end
+	for _, key in ipairs(SIDE_BARS) do Place(key, on, cfg, active) end
 	Slab.sides = sides
+end
+
+function Slab.PlaceConsumables()
+	local active = Slab.Active()
+	if active or sides.consumables then
+		Place("consumables", nil, active and K.Store.Module("ActionBars"), active)
+		Slab.sides = sides
+	end
 end
 
 local function SocketMask()
