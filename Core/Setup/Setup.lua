@@ -55,6 +55,7 @@ local PICKER = {
 
 local choice
 local firstRun, kept = false, false
+local run
 
 Setup.PICKER = PICKER
 
@@ -258,10 +259,10 @@ local function EditModeChanged()
 	end
 end
 
-local function WriteEditMode(name, replace, retry)
+local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
 	ns.Combat.Queue(function()
-		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, retry)
+		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep)
 		EditModeChanged()
 	end)
 end
@@ -336,10 +337,17 @@ function Setup.Apply(picked)
 		log("Apply refused an unknown layout " .. tostring(picked and picked.layout))
 		return false
 	end
-	local backed, why = ns.Profiles.Backup(L["Before setup"])
-	if not backed then
-		ns.Print(tostring(why))
-		return false
+	local profile = Store.ProfileName()
+	local again = run and run.backup and run.profile == profile and Store.Account().restoreProfile == run.backup and Store.Data().profiles[run.backup] ~= nil
+	if not again then
+		local backed, why = ns.Profiles.Backup(L["Before setup"])
+		if not backed then
+			ns.Print(tostring(why))
+			return false
+		end
+		if run then
+			run.backup, run.profile = why, profile
+		end
 	end
 	local on, off = {}, {}
 	local modules = type(picked.modules) == "table" and picked.modules or {}
@@ -369,7 +377,7 @@ function Setup.Apply(picked)
 		ns.Call(ns.Options.Write, "HudStyle", "style", hudStyle)
 		applying = false
 	end
-	WriteEditMode(picked.layout, picked.replaceLayout)
+	WriteEditMode(picked.layout, picked.replaceLayout, again)
 	local nameplates = Store.Defaults("Nameplates")
 	if nameplates and type(nameplates.personalResource) == "boolean" then
 		ns.Options.Write("Nameplates", "personalResource", false)
@@ -386,7 +394,7 @@ function Setup.Open(first)
 		ns.Print(L["KstyleUI has not loaded its saved settings yet."])
 		return false
 	end
-	firstRun, kept = first == true, false
+	firstRun, kept, run = first == true, false, {}
 	choice = Setup.NewChoice(first ~= true)
 	local show = Setup.ShowWindow
 	if type(show) ~= "function" then
@@ -408,11 +416,11 @@ end
 function Setup.Closed(applied)
 	local first, keep = firstRun, kept
 	firstRun, kept = false, false
-	if first and not applied and not keep and ns.Store.Module("Setup").closeBehaviour == "apply" then
-		if Setup.Apply(Setup.Choice()) then
-			ns.Print(string.format(L["KstyleUI applied the %s layout. Type /reload to finish, or /kstyle setup to change it."], Layouts.Label(Setup.Choice().layout)))
-			return
-		end
+	local closing = first and not applied and not keep and ns.Store.Module("Setup").closeBehaviour == "apply" and Setup.Apply(Setup.Choice())
+	run = nil
+	if closing then
+		ns.Print(string.format(L["KstyleUI applied the %s layout. Type /reload to finish, or /kstyle setup to change it."], Layouts.Label(Setup.Choice().layout)))
+		return
 	end
 	if applied or keep or not first then Setup.MarkSeen() end
 	if not applied then
