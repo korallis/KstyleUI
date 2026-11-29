@@ -284,14 +284,17 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 	FK2.Options.Write("ActionBars", "slab", true)
 	far.RunTimers()
 	assert(fns.Slab.frame:IsShown() and fns.Slab.Pair() and next(FK2.Store.Module("ActionBars").slabSeat), what .. " attached pair joined in its own layout: the slab is seated")
-	-- Detached from that seat with the slab scaled up, the bars stay where they were drawn and bar 2 keeps its saved attachment.
+	-- Detached from that seat with the slab scaled up, every drawn button and the crest stay where they were and bar 2 keeps its saved attachment.
 	FK2.Options.Write("ActionBars", "bar1.size", 52)
 	far.RunTimers()
 	assert(fns.Slab.Pair(), what .. " seated attached pair, scaled")
-	local drawn = { { FK2.Layout.Rect("actionbars.bar1") }, { FK2.Layout.Rect("actionbars.bar2") } }
+	local drawn = Buttons(fns)
+	drawn[#drawn + 1] = Rect(fns.Slab.hub)
 	FK2.Options.Write("ActionBars", "slab", false)
 	far.RunTimers()
-	Same(drawn, { { FK2.Layout.Rect("actionbars.bar1") }, { FK2.Layout.Rect("actionbars.bar2") } }, px, what .. " seated attached pair, detached")
+	local now = Buttons(fns)
+	now[#now + 1] = Rect(fns.Slab.hub)
+	Same(drawn, now, px, what .. " seated attached pair, detached: the buttons and the crest stay")
 	link = FK2.Layout.Saved("actionbars.bar2")
 	assert(link.attachTo == "actionbars.bar1" and link.offset == reach, what .. " seated attached pair, detached: the attachment is unchanged")
 	FK2.Options.Write("ActionBars", "slab", true)
