@@ -1,4 +1,4 @@
--- test-hud-frames-side-bars.lua: under Frames with bars 1 and 2 at Button size 64 on 1920x1080, turning Use the tray or Tray on the centre column off, or Split in two on for bars 1 and 2, moves the pet and stance bars at once to the places a reload gives them, clear of bars 1 and 2, and a bar 2 and pet bar placed by hand in Layout Mode stay where they were put when the Button size rises, and at Button size 60 on 2560x1600 the HUD keeps its setup size, since the fit keeps no Medallions plate room around the Frames side bars.
+-- test-hud-frames-side-bars.lua: under Frames with bars 1 and 2 at Button size 64 on 1920x1080, turning Use the tray or Tray on the centre column off, or Split in two on for bar 1 or bar 2, moves both the pet and stance bars at once to the places a reload gives them, clear of bars 1 and 2, and a bar 2 and pet bar placed by hand in Layout Mode stay where they were put when the Button size rises, and at Button size 60 on 2560x1600 the HUD keeps its setup size, since the fit keeps no Medallions plate room around the Frames side bars.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
@@ -41,37 +41,39 @@ end
 local SIDES = { "actionbars.pet", "actionbars.stance" }
 local checked = 0
 -- Each of these settings changes how wide bars 1 and 2 are drawn, or whether the tray card's pad stands around them, and so how
--- far out the pet and stance bars stand. The change itself must move them, not the next Button size change or a reload.
+-- far out the pet and stance bars stand. The change itself must move them, not the next Button size change or a reload. Each
+-- setting gets its own fresh setup, so a refresh one write triggers cannot hide another write that triggered none.
 for _, change in ipairs({
-	{ "Use the tray off", { { "useTray", false } } },
-	{ "Tray on the centre column off", { { "trayColumn", false } } },
-	{ "Split in two on for bars 1 and 2", { { "bar1.split", "on" }, { "bar2.split", "on" } } },
+	{ "Use the tray off", "useTray", false },
+	{ "Tray on the centre column off", "trayColumn", false },
+	{ "Split in two on for bar 1", "bar1.split", "on" },
+	{ "Split in two on for bar 2", "bar2.split", "on" },
 }) do
 	local env, K = Fresh()
 	Size(env, K, 64)
 	local before = {}
 	for _, key in ipairs(SIDES) do before[key] = { K.Layout.Rect(key) } end
-	for _, write in ipairs(change[2]) do
-		K.Options.Write("ActionBars", write[1], write[2])
-		env.RunTimers()
-	end
+	K.Options.Write("ActionBars", change[2], change[3])
+	env.RunTimers()
 	local label = "Frames, bars 1 and 2 at Button size 64 at 1920x1080, " .. change[1]
-	env.FireEvent("PLAYER_LOGOUT")
-	local reloaded, RK = Suite.New(CoreEnv.DeepCopy(env.KstyleUIDB), W, H, Warlock)
-	reloaded.FireEvent("PLAYER_ENTERING_WORLD", false, true)
-	reloaded.RunTimers()
-	local moved = false
+	local live = {}
 	for _, key in ipairs(SIDES) do
-		local live, fresh = { K.Layout.Rect(key) }, { RK.Layout.Rect(key) }
-		for i = 1, 4 do
-			assert(math.abs(live[i] - fresh[i]) < 0.01, label .. ": " .. key .. " must stand where a reload places it, field " .. i .. " is " .. live[i] .. ", the reload's " .. fresh[i])
-		end
-		moved = moved or math.abs(live[1] - before[key][1]) > 1
+		live[key] = { K.Layout.Rect(key) }
+		assert(math.abs(live[key][1] - before[key][1]) > 1, label .. ": " .. key .. " must move at once, it stayed at " .. live[key][1])
 		for _, bar in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
 			assert(Clear(K, key, bar), label .. ": " .. key .. " must stand clear of " .. bar)
 		end
 	end
-	assert(moved, label .. ": the change moves the side bars, which is the case this guards")
+	env.FireEvent("PLAYER_LOGOUT")
+	local reloaded, RK = Suite.New(CoreEnv.DeepCopy(env.KstyleUIDB), W, H, Warlock)
+	reloaded.FireEvent("PLAYER_ENTERING_WORLD", false, true)
+	reloaded.RunTimers()
+	for _, key in ipairs(SIDES) do
+		local fresh = { RK.Layout.Rect(key) }
+		for i = 1, 4 do
+			assert(math.abs(live[key][i] - fresh[i]) < 0.01, label .. ": " .. key .. " must stand where a reload places it, field " .. i .. " is " .. live[key][i] .. ", the reload's " .. fresh[i])
+		end
+	end
 	assert(#env._errors + K.ErrorCount() == 0 and #reloaded._errors + RK.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
