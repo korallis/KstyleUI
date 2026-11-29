@@ -1,9 +1,9 @@
 -- popoff_draw.lua: Check(classes) boots the saved suite once per class, lights every one of the class's signature pop-offs at once
 -- (KstyleUI_ActionBars/SlabPopoffs.lua; the priest's on the priest, target, focus and a group member, once in a party and once in a raid)
 -- and counts every shown region through the rise, the running aura, the ring's amber and red warnings and the fold, against the crest
--- plan's 1,732 ceiling; the druid's limit is its measured 1,773, because the druid's crest draws about a hundred more regions than the
--- others before any pop-off lights, and 4 more since Innervate's and Nature's Swiftness's own crest sigils burn as auras: each lit
--- sigil shows a moving and a still copy over its black figure in place of one flat drawing (test-actionbars-crest-healers). The crest is kept awake, as it is in combat or with a target, so the auras' ends fold at Full; the
+-- plan's 1,732 ceiling; the druid's limit is its measured peak, 1,775, because the druid's crest draws about a hundred more regions
+-- than the others before any pop-off lights, and 4 more since Innervate's and Nature's Swiftness's own crest sigils burn as auras: each
+-- lit sigil shows a moving and a still copy over its black figure in place of one flat drawing (test-actionbars-crest-healers). The crest is kept awake, as it is in combat or with a target, so the auras' ends fold at Full; the
 -- count is the literal one, the awake crest's own art included. The auras reach the late warnings the way the client delivers them, a
 -- UNIT_AURA per unit read back through C_UnitAuras, and each warning's amber and red swipes are checked drawing at their samples. Once
 -- the auras and folds are gone the count is back where it was before they lit, so nothing a pop-off showed stays drawn.
@@ -12,7 +12,7 @@ local W = dofile("Tools/regression/widget_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local Late = dofile("Tools/regression/popoff_warnings.lua")
 
-local Draw = { CEILING = 1732, LIMIT = { DRUID = 1777 } }
+local Draw = { CEILING = 1732, LIMIT = { DRUID = 1775 } }
 local LENGTH = 30
 local GROUP = { party = "party2", raid = "raid23" }
 
