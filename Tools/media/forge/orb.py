@@ -5,12 +5,12 @@ rings, wrapped in swirling mage light); the hunter's (--klass hunter) is a winge
 tree's wind rising behind it; the warrior's (--klass warrior) is two longswords crossed over a round shield's iron rim,
 with the tree's battle fire rising in the shield's face; the paladin's (--klass paladin) is a gilt warhammer standing in the
 tree's sunburst; the warlock's (--klass warlock) is a soul shard in purple briars, soul fire rising behind it
-and its fault lines lit from within. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
+and its fault lines lit from within; the shaman's (--klass shaman) is a carved thunderbird totem standing in the tree's storm. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
 as the cooldown recovers. A proc floods it with its school's own effect.
 
-    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock]
-        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction]
-        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify] [--frames a:b|n,n] [--size 720] [--samples 24]
+    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock|shaman]
+        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction|elemental|enhancement|restoration]
+        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify|static|globe1|maelstrom|stormstrike|swift] [--frames a:b|n,n] [--size 720] [--samples 24]
 """
 import argparse
 import math
@@ -28,7 +28,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock", "shaman"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -38,7 +38,7 @@ ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
 ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's, a paladin's or a warlock's tree: light it in that tree's colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance"])))
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance", "totem", "static", "globe1", "globe2", "globe3", "maelstrom", "stormstrike", "swift"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -64,7 +64,8 @@ def srgb(hexv):
 
 # the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk, the rogue's gold, the
 # warrior's gilt, the paladin's jewelHoly or the warlock's jewelShard (Core/Tokens.lua)
-MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e", "warlock": "a46bff"}[args.klass]
+MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e", "warlock": "a46bff",
+        "shaman": "2a8cff"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -118,7 +119,11 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
            # schoolFire; the accent tints the embers
            "affliction": ("e07bff", ["000000", "160428", "4a1a8a", "e07bff", "f2d6ff", "ffffff"], "f2d6ff"),
            "demonology": ("7cff3a", ["000000", "061a02", "1f6a08", "7cff3a", "d8ffb8", "ffffff"], "e0ffc0"),
-           "destruction": ("ff7a1a", ["000000", "260600", "8a2604", "ff7a1a", "ffd890", "fffbf0"], "ffd060")}
+           "destruction": ("ff7a1a", ["000000", "260600", "8a2604", "ff7a1a", "ffd890", "fffbf0"], "ffd060"),
+           # the shaman's three trees' storm, the plan's colours: Elemental in schoolFrost, Enhancement in gold, Restoration in sea teal
+           "elemental": (FROST, ["000000", "021a2e", "0b5a80", FROST, "d6f8ff", "ffffff"], "e6fbff"),
+           "enhancement": ("ffc23a", ["000000", "1e1002", "7a4a08", "ffc23a", "fff0b8", "ffffff"], "fff0b8"),
+           "restoration": ("2ee6c8", ["000000", "021a16", "0a5a50", "2ee6c8", "c8fff4", "ffffff"], "e0fffa")}
 # both Protection trees are named prot; the paladin's sunburst takes a softer steel blue than the warrior's fire
 if KLASS == "paladin":
     SCHOOLS["prot"] = ("7fa8d8", ["000000", "060e1a", "1c3a66", "7fa8d8", "d6e6f8", "ffffff"], "eef4ff")
@@ -127,7 +132,7 @@ if args.school:
     LIGHT, R["ramp"], R["accent"] = SCHOOLS[args.school]
 if args.re:
     R["re"] = args.re
-for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning"):
+for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning", "static", "globe1", "maelstrom", "stormstrike", "swift"):
     SCHOOL[_k] = LIGHT
 RE = R["re"]
 
@@ -144,7 +149,7 @@ def lerp(a, b, x):
 # ----------------------------------------------------------------------------------------------- the story
 BASE = dict(level=1.0, power=0.34, speed=0.05, star=0.35, sharp=5.0, accent=0.2, glyph=0.0, spin=0.015, men=0.0, light=0.6,
             clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0, favor=0.0, infusion=0.0, shieldsworn=0.0, reckoning=0.0,
-            trance=0.0, amplify=0.0)
+            trance=0.0, amplify=0.0, static=0.0, globe1=0.0, globe2=0.0, globe3=0.0, maelstrom=0.0, stormstrike=0.0, swift=0.0)
 IDLE = dict(BASE)
 CHARGE = dict(BASE, level=0.04, power=0.58, speed=0.10, star=0.22, sharp=5.0, accent=0.35, glyph=0.15, spin=0.22, men=1.0, light=0.7)
 READY = dict(BASE, power=0.64, speed=0.13, star=1.3, sharp=5.5, accent=0.45, glyph=0.6, spin=0.05, light=1.0, rays=0.22, arcs=0.05)
@@ -159,6 +164,11 @@ PROCS = {
     "reckoning": dict(PROC_BASE, reckoning=1.0),
     "trance": dict(PROC_BASE, trance=1.0),  # the warlock's Shadow Trance: shadow wisps winding round the shard
     "amplify": dict(PROC_BASE, amplify=1.0),  # Amplify Curse waiting: curse runes circling the shard
+    "static": dict(PROC_BASE, static=1.0),  # the shaman's procs, each its own layer over the totem
+    "globe1": dict(PROC_BASE, globe1=1.0, globe2=1.0, globe3=1.0),
+    "maelstrom": dict(PROC_BASE, maelstrom=1.0),
+    "stormstrike": dict(PROC_BASE, stormstrike=1.0),
+    "swift": dict(PROC_BASE, swift=1.0),
     "clearcasting": dict(PROC_BASE, clear=1.0),
     "missile": dict(PROC_BASE, bolts=1.0, clear=0.25),
     "heat1": dict(PROC_BASE, power=0.6, fire=0.95, fh=0.36, arcs=0.15, rays=0.25, speed=0.18, star=1.3),
@@ -2394,6 +2404,347 @@ def paladin_apply(s):
 if KLASS == "paladin":
     paladin_build()
 
+
+# ----------------------------------------------------------------------------------------------- the shaman's storm totem
+SHAM = {}
+
+
+def shaman_build():
+    """The shaman's centrepiece in place of the glass orb: a carved thunderbird totem standing in the tree's storm; SHAM keeps its
+    materials and its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    # the storm behind the totem: billowing cloud lit from within and forks of lightning flickering through it, or on
+    # Restoration a tide of rolling swells and caustic light; it fills from the bottom as the cooldown returns
+    tide = args.school == "restoration"
+    smat, w = material("Storm")
+    Ps = w.node("ShaderNodeTexCoord").outputs["Object"]
+    x, y, _ = w.sep(Ps)
+    lv = w.value("level", 1.0)
+    pw = w.value("power", 0.6)
+    ph = w.value("phase", 0.0)
+    men = w.value("men", 0.0)
+    tm = w.value("time", 0.0)
+    r = w.m("DIVIDE", w.v("LENGTH", Ps), RE)
+    cloud = w.node("ShaderNodeTexNoise", noise_dimensions="4D")
+    w.L.new(w.xyz(w.m("MULTIPLY", x, 2.0), w.m("SUBTRACT", w.m("MULTIPLY", y, 2.0), w.m("MULTIPLY", ph, 5.0)), w.m("MULTIPLY", r, 0.8)), cloud.inputs["Vector"])
+    w.feed(cloud.inputs["W"], w.m("MULTIPLY", tm, 0.35))
+    cloud.inputs["Scale"].default_value = 1.6
+    cloud.inputs["Detail"].default_value = 5.0
+    cloud.inputs["Roughness"].default_value = 0.55
+    billow = w.smooth(cloud.outputs["Fac"], 0.3, 0.85)
+    if tide:
+        # swells rolling upward, bent by the cloud noise, and caustic light dancing where they cross
+        sw = w.m("SINE", w.m("SUBTRACT", w.m("ADD", w.m("MULTIPLY", y, 9.0), w.m("MULTIPLY", cloud.outputs["Fac"], 5.0)), w.m("MULTIPLY", tm, 2 * math.pi / args.seconds)))
+        swell = w.m("POWER", w.m("ADD", 0.5, w.m("MULTIPLY", sw, 0.5)), 3.0)
+        ca = w.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature="DISTANCE_TO_EDGE")
+        warp = w.m("MULTIPLY", w.m("SUBTRACT", cloud.outputs["Fac"], 0.5), 0.5)
+        w.L.new(w.xyz(w.m("MULTIPLY", w.m("ADD", x, warp), 1.6), w.m("MULTIPLY", w.m("SUBTRACT", y, warp), 1.6), 0.0), ca.inputs["Vector"])
+        w.feed(ca.inputs["W"], w.m("MULTIPLY", tm, 0.6))
+        ca.inputs["Scale"].default_value = 2.0
+        caustic = w.m("MULTIPLY", w.m("SUBTRACT", 1.0, w.smooth(ca.outputs["Distance"], 0.0, 0.035)), w.smooth(cloud.outputs["Fac"], 0.4, 0.7))
+        bright = w.m("ADD", w.m("MULTIPLY", swell, 0.85), w.m("MULTIPLY", caustic, 0.45))
+    else:
+        # forks: a ridged noise turned into thin bright lines, gated so a few flicker at a time
+        an = w.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        w.L.new(w.xyz(w.m("MULTIPLY", x, 1.6), w.m("MULTIPLY", y, 1.1), 0.0), an.inputs["Vector"])
+        w.feed(an.inputs["W"], w.m("MULTIPLY", tm, 1.1))
+        an.inputs["Scale"].default_value = 1.5
+        an.inputs["Detail"].default_value = 4.0
+        an.inputs["Distortion"].default_value = 0.5
+        ridge = w.m("SUBTRACT", 1.0, w.m("ABSOLUTE", w.m("SUBTRACT", w.m("MULTIPLY", an.outputs["Fac"], 2.0), 1.0)))
+        gate = w.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        w.L.new(w.xyz(w.m("MULTIPLY", x, 0.8), w.m("MULTIPLY", y, 0.8), 0.0), gate.inputs["Vector"])
+        w.feed(gate.inputs["W"], w.m("MULTIPLY", tm, 1.6))
+        gate.inputs["Scale"].default_value = 1.2
+        on = w.smooth(gate.outputs["Fac"], 0.48, 0.62)
+        fork = w.m("MULTIPLY", w.smooth(ridge, 0.93, 0.99), on)
+        bright = w.m("ADD", w.m("MULTIPLY", fork, 1.6), w.m("MULTIPLY", w.m("MULTIPLY", w.smooth(ridge, 0.7, 0.95), on), 0.25))
+    heart = w.m("EXPONENT", w.m("MULTIPLY", w.m("MULTIPLY", r, r), -2.5))
+    edge = w.m("MULTIPLY", w.m("EXPONENT", w.m("MULTIPLY", w.m("POWER", w.m("DIVIDE", w.m("SUBTRACT", r, 0.95), 0.05), 2.0), -1.0)), 0.5)
+    dens = w.m("ADD", w.m("ADD", w.m("MULTIPLY", billow, w.m("ADD", 0.35, w.m("MULTIPLY", heart, 0.5))), bright), edge)
+    wav = w.node("ShaderNodeTexNoise")
+    w.L.new(w.xyz(w.m("MULTIPLY", x, 3.0), w.m("MULTIPLY", tm, 0.9), 0.0), wav.inputs["Vector"])
+    wav.inputs["Scale"].default_value = 1.6
+    yy = w.m("ADD", w.m("DIVIDE", y, RE), w.m("MULTIPLY", w.m("SUBTRACT", wav.outputs["Fac"], 0.5), 0.1))
+    ly = w.m("SUBTRACT", w.m("MULTIPLY", lv, 2.08), 1.04)
+    fill = w.m("SUBTRACT", 1.0, w.smooth(w.m("SUBTRACT", yy, ly), -0.03, 0.03))
+    tot = w.m("MULTIPLY", w.m("MULTIPLY", dens, w.m("MULTIPLY", pw, 0.8)), w.m("ADD", w.m("MULTIPLY", fill, 0.94), 0.06))
+    band = w.m("EXPONENT", w.m("MULTIPLY", w.m("POWER", w.m("DIVIDE", w.m("SUBTRACT", yy, ly), 0.035), 2.0), -1.0))
+    tot = w.m("ADD", tot, w.m("MULTIPLY", band, w.m("MULTIPLY", men, w.m("ADD", 0.45, w.m("MULTIPLY", bright, 1.0)))))
+    inside = w.m("SUBTRACT", 1.0, w.smooth(r, 0.97, 1.0))
+    col = w.ramp(w.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
+    w.additive(w.scalec(col, inside))
+    SHAM["storm"] = w
+    sky = disc("Storm", RE, smat, z=-0.5)
+    no_shadow(sky)
+    SHAM["light"] = {sky}
+
+    # the totem: a carved cedar pole on a squat plinth, a grim face low on it with bone tusks, a gilt band set with the four
+    # element stones, a thunderbird above with its wings spread and painted, its hooked beak and crest feathers at the top
+    before = set(bpy.data.objects)
+    S = RE
+    def cedar(name, light, deep):
+        mat = metal(name, light, 0.7, metallic=0.0, noise=0.12)
+        nt = mat.node_tree
+        b = nt.nodes["Principled BSDF"]
+        wv = nt.nodes.new("ShaderNodeTexWave")
+        wv.bands_direction = "X"
+        wv.inputs["Scale"].default_value = 6.0
+        wv.inputs["Distortion"].default_value = 3.0
+        wv.inputs["Detail"].default_value = 3.0
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        cr.color_ramp.elements[0].color = srgb(deep)
+        cr.color_ramp.elements[1].color = srgb(light)
+        cr.color_ramp.elements[0].position = 0.2
+        nt.links.new(wv.outputs["Fac"], cr.inputs["Fac"])
+        nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.25
+        nt.links.new(wv.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+        return mat
+
+    wood = cedar("Cedar", "8a5532", "4a2a16")
+    dark = cedar("DarkCedar", "4e2e18", "26140a")
+    gilt = metal("TotemGilt", GILT, 0.26, noise=0.06)
+    bone = metal("Bone", "e8dcc0", 0.45, metallic=0.0, noise=0.08)
+    teal = metal("PaintTeal", "1f9e94", 0.55, metallic=0.0, noise=0.1)
+    red = metal("PaintRed", "a02a18", 0.55, metallic=0.0, noise=0.1)
+    sock = metal("Socket", "120a06", 0.9, metallic=0.0)
+
+    def block(name, pts, depth, z, mat, bevel=0.012):
+        def build(bm):
+            prism(bm, [(px_ * S, py_ * S) for px_, py_ in pts], depth * S, None, z)
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel * S, segments=2, affect="EDGES", profile=0.5)
+        return mesh_obj(name, build, mat)
+
+    def box(x0, y0, x1, y1):
+        return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+    # the pole and plinth
+    block("Plinth", [(-0.24, -0.86), (0.24, -0.86), (0.2, -0.7), (-0.2, -0.7)], 0.22, -0.05, dark, 0.016)
+    block("Pole", box(-0.15, -0.72, 0.15, 0.5), 0.2, 0.0, wood, 0.03)
+    for yy_ in (-0.7, -0.17, 0.12):
+        block(f"Band{yy_}", box(-0.165, yy_ - 0.035, 0.165, yy_ + 0.035), 0.235, 0.0, gilt, 0.01)
+    # the low face: brow, sunken eyes, a broad nose, a grim mouth with two tusks
+    block("Brow", [(-0.17, -0.31), (0.17, -0.31), (0.13, -0.26), (-0.13, -0.26)], 0.08, 0.12, dark, 0.008)
+    for sg in (-1, 1):
+        o = mesh_obj(f"EyeSocket{sg}", lambda bm: bmesh.ops.create_circle(bm, cap_ends=True, segments=24, radius=0.045 * S), sock)
+        o.location = (sg * 0.068 * S, -0.355 * S, 0.105)
+        o.scale.y = 0.62
+    block("Nose", [(-0.035, -0.37), (0.035, -0.37), (0.05, -0.47), (-0.05, -0.47)], 0.07, 0.12, wood, 0.01)
+    block("Mouth", box(-0.1, -0.56, 0.1, -0.51), 0.06, 0.1, sock, 0.006)
+    for sg in (-1, 1):
+        cone(f"Tusk{sg}", 0.022 * S, 0.0, 0.11 * S, bone, segs=12, loc=(sg * 0.075 * S, -0.56 * S, 0.12), direction=(sg * 0.25, 1.0, 0.0))
+    block("Chin", box(-0.11, -0.64, 0.11, -0.58), 0.05, 0.11, red, 0.008)
+    # the element stones on the band under the bird: earth, fire, water and air
+    for i, hexv in enumerate(("8cc152", "ff8a3d", "4aa8ff", "b79cff")):
+        stone_m = metal(f"Stone{i}", hexv, 0.12, metallic=0.0, emit=(hexv, 0.6))
+        o = ico(f"ElementStone{i}", 0.026 * S, stone_m, loc=((-0.105 + 0.07 * i) * S, -0.17 * S, 0.135), sub=2)
+        o.scale.z = 0.6
+    # the thunderbird: a painted breast, wings spread with feathered trailing edges, a front-facing head, beak and crest
+    block("Breast", [(-0.15, -0.12), (0.15, -0.12), (0.17, 0.3), (-0.17, 0.3)], 0.08, 0.11, teal, 0.012)
+    for k in range(3):
+        yy_ = -0.04 + 0.11 * k
+        block(f"Chevron{k}", [(-0.13, yy_), (0.0, yy_ - 0.05), (0.13, yy_), (0.13, yy_ + 0.03), (0.0, yy_ - 0.02), (-0.13, yy_ + 0.03)], 0.04, 0.155, red, 0.005)
+    for sg in (-1, 1):
+        # the arm of the wing rising to its tip, five carved feathers hanging from it, each tipped in paint
+        arm = [(0.14, 0.47), (0.38, 0.52), (0.58, 0.565), (0.72, 0.585)]
+        block(f"WingArm{sg}", strip([(sg * px_, py_) for px_, py_ in arm], [0.13, 0.1, 0.075, 0.04]), 0.1, 0.03, wood, 0.012)
+        tube(f"WingEdge{sg}", [(sg * px_ * S, (py_ + 0.035) * S, 0.08) for px_, py_ in arm[:-1]] + [(sg * 0.72 * S, 0.6 * S, 0.08)], gilt,
+             bevel=0.01 * S, res=12)
+        for k in range(5):
+            fx = 0.22 + 0.115 * k
+            fy = 0.47 + (fx - 0.14) * 0.2
+            ln_ = 0.24 - 0.028 * k
+            dx_, dy_ = 0.3 + 0.08 * k, -1.0
+            dl = math.hypot(dx_, dy_)
+            dx_, dy_ = dx_ / dl, dy_ / dl
+            path = [(fx + dx_ * ln_ * u, fy + dy_ * ln_ * u) for u in (0.0, 0.4, 0.8, 1.0)]
+            z_ = -0.01 * k
+            block(f"Feather{sg}{k}", strip([(sg * px_, py_) for px_, py_ in path], [0.075, 0.08, 0.05, 0.004]), 0.06, z_, dark if k % 2 else wood, 0.008)
+            tip = [(fx + dx_ * ln_ * u, fy + dy_ * ln_ * u) for u in (0.62, 0.8, 0.97)]
+            block(f"FeatherTip{sg}{k}", strip([(sg * px_, py_) for px_, py_ in tip], [0.06, 0.045, 0.006]), 0.02, z_ + 0.035, red if k % 2 else teal, 0.003)
+            tube(f"FeatherVane{sg}{k}", [(sg * px_ * S, py_ * S, z_ + 0.033) for px_, py_ in path[:3]], dark, bevel=0.004 * S, res=4)
+    block("Head", [(-0.15, 0.48), (0.15, 0.48), (0.16, 0.66), (0.08, 0.76), (-0.08, 0.76), (-0.16, 0.66)], 0.14, 0.06, wood, 0.02)
+    for sg in (-1, 1):
+        o = mesh_obj(f"BirdEye{sg}", lambda bm: bmesh.ops.create_circle(bm, cap_ends=True, segments=24, radius=0.04 * S), bone)
+        o.location = (sg * 0.075 * S, 0.65 * S, 0.135)
+        p_ = mesh_obj(f"BirdPupil{sg}", lambda bm: bmesh.ops.create_circle(bm, cap_ends=True, segments=16, radius=0.022 * S), sock)
+        p_.location = (sg * 0.075 * S, 0.65 * S, 0.14)
+    block("Beak", [(-0.07, 0.6), (0.07, 0.6), (0.0, 0.43)], 0.08, 0.15, gilt, 0.008)
+    for k, (cx, ang) in enumerate(((-0.08, 18.0), (0.0, 0.0), (0.08, -18.0))):
+        cone(f"Crest{k}", 0.035 * S, 0.0, 0.17 * S, red if k != 1 else teal, segs=4, loc=(cx * S, 0.74 * S, 0.05),
+             direction=(math.sin(math.radians(-ang)), math.cos(math.radians(ang)), 0.0), smooth=False)
+    SHAM["totem"] = set(bpy.data.objects) - before
+
+    # ready: the totem's eyes and the element stones burn in the tree's light and lightning arcs from each wing tip to the beak
+    cmat, cg = material("TotemSpirit")
+    Pc = cg.node("ShaderNodeTexCoord").outputs["Object"]
+    cx_, cy_, _ = cg.sep(Pc)
+    ca = cg.value("amt", 0.0)
+    ct = cg.value("time", 0.0)
+
+    def spot(px_, py_, k):
+        d2 = cg.m("ADD", cg.m("POWER", cg.m("SUBTRACT", cx_, px_ * S), 2.0), cg.m("POWER", cg.m("SUBTRACT", cy_, py_ * S), 2.0))
+        return cg.m("EXPONENT", cg.m("MULTIPLY", d2, -k / (S * S)))
+
+    eyes = cg.m("ADD", cg.m("ADD", spot(-0.068, -0.355, 900.0), spot(0.068, -0.355, 900.0)), cg.m("ADD", spot(-0.075, 0.65, 900.0), spot(0.075, 0.65, 900.0)))
+    halo = cg.m("ADD", cg.m("ADD", spot(-0.068, -0.355, 90.0), spot(0.068, -0.355, 90.0)), cg.m("ADD", spot(-0.075, 0.65, 90.0), spot(0.075, 0.65, 90.0)))
+    band_ = cg.m("MULTIPLY", cg.m("EXPONENT", cg.m("MULTIPLY", cg.m("POWER", cg.m("DIVIDE", cg.m("ADD", cy_, 0.17 * S), 0.02 * S), 2.0), -1.0)),
+                 cg.m("SUBTRACT", 1.0, cg.smooth(cg.m("ABSOLUTE", cx_), 0.13 * S, 0.17 * S)))
+
+    def arc(sg):
+        # the arc between the wing tip and the beak, as a parabola bowed upward, its distance jittered by noise so it crackles
+        u = cg.m("DIVIDE", cg.m("MULTIPLY", cx_, sg), 0.74 * S)
+        base_y = cg.m("ADD", cg.m("MULTIPLY", u, 0.12 * S), cg.m("MULTIPLY", cg.m("MULTIPLY", u, cg.m("SUBTRACT", 1.0, u)), 0.45 * S))
+        base_y = cg.m("ADD", base_y, 0.48 * S)
+        jn = cg.node("ShaderNodeTexNoise", noise_dimensions="2D")
+        cg.L.new(cg.xyz(cg.m("ADD", cg.m("MULTIPLY", cx_, 9.0), cg.m("MULTIPLY", ct, 7.0 * sg)), 0.0, 0.0), jn.inputs["Vector"])
+        jn.inputs["Scale"].default_value = 1.0
+        jn.inputs["Detail"].default_value = 3.0
+        off = cg.m("MULTIPLY", cg.m("SUBTRACT", jn.outputs["Fac"], 0.5), 0.16 * S)
+        d = cg.m("ABSOLUTE", cg.m("SUBTRACT", cy_, cg.m("ADD", base_y, off)))
+        span = cg.m("MULTIPLY", cg.smooth(u, 0.08, 0.2), cg.m("SUBTRACT", 1.0, cg.smooth(u, 0.92, 1.0)))
+        line = cg.m("ADD", cg.m("EXPONENT", cg.m("MULTIPLY", cg.m("MULTIPLY", d, d), -6000.0 / (S * S))),
+                    cg.m("MULTIPLY", cg.m("EXPONENT", cg.m("MULTIPLY", cg.m("MULTIPLY", d, d), -400.0 / (S * S))), 0.25))
+        # the arc flickers: on for most of a beat, off for a little, the two wings out of step
+        beat = cg.smooth(cg.m("SINE", cg.m("ADD", cg.m("MULTIPLY", ct, 2 * math.pi * 2 / args.seconds), 1.3 * (sg + 1))), -0.6, -0.2)
+        return cg.m("MULTIPLY", cg.m("MULTIPLY", line, span), beat)
+
+    glow = cg.m("ADD", cg.m("ADD", cg.m("MULTIPLY", eyes, 1.6), cg.m("MULTIPLY", halo, 0.3)), cg.m("ADD", cg.m("MULTIPLY", band_, 0.12), cg.m("ADD", arc(1), arc(-1))))
+    cg.additive(cg.scalec(cg.ramp(cg.m("MINIMUM", cg.m("MULTIPLY", glow, ca), 1.0), [(0.0, "000000"), (0.35, LIGHT), (0.8, tint(LIGHT, 0.6)), (1.0, "ffffff")]), 1.0), 1.0)
+    SHAM["spirit"] = cg
+    sp = plane("TotemSpirit", 2.9 * RE, cmat, 0.3)
+    no_shadow(sp)
+    SHAM["core"] = {sp}
+
+    # Clearcasting: static sparks crackling up through the storm round the totem
+    def static(g, x, y, r, th, t):
+        vo = g.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature="F1")
+        g.L.new(g.xyz(x, g.m("SUBTRACT", y, g.m("MULTIPLY", t, 0.7)), 0.0), vo.inputs["Vector"])
+        g.feed(vo.inputs["W"], g.m("MULTIPLY", t, 1.5))
+        vo.inputs["Scale"].default_value = 7.0
+        spark = g.m("POWER", g.m("SUBTRACT", 1.0, g.smooth(vo.outputs["Distance"], 0.0, 0.32)), 3.0)
+        ri = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        g.L.new(g.xyz(g.m("MULTIPLY", x, 3.0), g.m("MULTIPLY", y, 3.0), 0.0), ri.inputs["Vector"])
+        g.feed(ri.inputs["W"], g.m("MULTIPLY", t, 2.2))
+        ri.inputs["Scale"].default_value = 1.4
+        ri.inputs["Detail"].default_value = 3.0
+        ridge = g.m("SUBTRACT", 1.0, g.m("ABSOLUTE", g.m("SUBTRACT", g.m("MULTIPLY", ri.outputs["Fac"], 2.0), 1.0)))
+        gt = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        g.L.new(g.xyz(x, y, 0.0), gt.inputs["Vector"])
+        g.feed(gt.inputs["W"], g.m("MULTIPLY", t, 1.4))
+        gt.inputs["Scale"].default_value = 2.5
+        crack = g.m("MULTIPLY", g.m("MULTIPLY", g.smooth(ridge, 0.96, 0.995), g.smooth(r, 0.25, 0.5)), g.smooth(gt.outputs["Fac"], 0.55, 0.65))
+        inside_ = g.m("SUBTRACT", 1.0, g.smooth(r, 0.85, 0.97))
+        v = g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", spark, 2.6), g.m("MULTIPLY", crack, 1.2)), inside_)
+        return g.scalec(g.mixc(g.m("MINIMUM", v, 1.0), g.rgb("4aa8ff"), g.rgb("f0fbff")), v)
+
+    # Water Shield: a globe of water for each charge, bobbing in its place beside or below the totem, a bright rim and a
+    # caustic swirl inside
+    GLOBES = ((-0.56, -0.42), (0.56, -0.42), (0.0, -0.8))
+
+    def globe(n):
+        gx_, gy_ = GLOBES[n]
+
+        def build(g, x, y, r, th, t):
+            bob = g.m("MULTIPLY", g.m("SINE", g.m("ADD", g.m("MULTIPLY", t, 2 * math.pi / args.seconds), n * 2.1)), 0.025 * RE)
+            dx = g.m("SUBTRACT", x, gx_ * RE)
+            dy = g.m("SUBTRACT", y, g.m("ADD", gy_ * RE, bob))
+            d = g.m("DIVIDE", g.m("SQRT", g.m("ADD", g.m("MULTIPLY", dx, dx), g.m("MULTIPLY", dy, dy))), 0.15 * RE)
+            rim_ = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", d, 0.92), 0.12), 2.0), -1.0))
+            body = g.m("MULTIPLY", g.m("SUBTRACT", 1.0, g.smooth(d, 0.85, 1.0)), 0.35)
+            sw = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+            g.L.new(g.xyz(g.m("MULTIPLY", dx, 14.0), g.m("MULTIPLY", dy, 14.0), 0.0), sw.inputs["Vector"])
+            g.feed(sw.inputs["W"], g.m("MULTIPLY", t, 1.3))
+            sw.inputs["Scale"].default_value = 1.2
+            swirl = g.m("MULTIPLY", g.smooth(sw.outputs["Fac"], 0.55, 0.75), g.m("SUBTRACT", 1.0, g.smooth(d, 0.6, 0.9)))
+            shine = g.m("EXPONENT", g.m("MULTIPLY", g.m("ADD", g.m("POWER", g.m("ADD", g.m("DIVIDE", dx, 0.15 * RE), 0.35), 2.0),
+                                                            g.m("POWER", g.m("SUBTRACT", g.m("DIVIDE", dy, 0.15 * RE), 0.4), 2.0)), -40.0))
+            a_ = g.m("ADD", g.m("MULTIPLY", t, 2 * math.pi / args.seconds), n * 2.1)
+            ddx = g.m("SUBTRACT", g.m("DIVIDE", dx, 0.15 * RE), g.m("MULTIPLY", g.m("COSINE", a_), 1.3))
+            ddy = g.m("SUBTRACT", g.m("DIVIDE", dy, 0.15 * RE), g.m("MULTIPLY", g.m("SINE", a_), 0.5))
+            drop = g.m("EXPONENT", g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", ddx, ddx), g.m("MULTIPLY", ddy, ddy)), -60.0))
+            v = g.m("ADD", g.m("ADD", g.m("MULTIPLY", rim_, 1.6), g.m("MULTIPLY", body, 1.5)),
+                    g.m("ADD", g.m("ADD", g.m("MULTIPLY", swirl, 1.2), g.m("MULTIPLY", shine, 2.0)), g.m("MULTIPLY", drop, 1.4)))
+            return g.scalec(g.mixc(g.m("MINIMUM", g.m("ADD", g.m("MULTIPLY", shine, 1.5), g.m("MULTIPLY", swirl, 0.5)), 1.0), g.rgb("3aa0ff"), g.rgb("e8fbff")), v)
+        return build
+
+    # Maelstrom Weapon: wind and lightning whirling round the rim; orbs.py masks it to the vessel's rim and the game lights a
+    # fifth of it per stack
+    def maelstrom(g, x, y, r, th, t):
+        u = g.m("FRACT", g.m("MULTIPLY", g.m("ADD", g.m("DIVIDE", g.m("ADD", th, math.pi), 2 * math.pi), g.m("MULTIPLY", t, 1.0 / args.seconds)), 5.0))
+        head = g.m("MULTIPLY", g.m("POWER", u, 3.0), g.m("SUBTRACT", 1.0, g.smooth(u, 0.9, 1.0)))
+        ring_ = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", r, 0.92), 0.07), 2.0), -1.0))
+        an = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        g.L.new(g.xyz(g.m("MULTIPLY", g.m("COSINE", th), 3.0), g.m("MULTIPLY", g.m("SINE", th), 3.0), g.m("MULTIPLY", r, 5.0)), an.inputs["Vector"])
+        g.feed(an.inputs["W"], g.m("MULTIPLY", t, 2.0))
+        an.inputs["Scale"].default_value = 1.8
+        an.inputs["Detail"].default_value = 3.0
+        ridge = g.m("SUBTRACT", 1.0, g.m("ABSOLUTE", g.m("SUBTRACT", g.m("MULTIPLY", an.outputs["Fac"], 2.0), 1.0)))
+        bolt = g.m("MULTIPLY", g.smooth(ridge, 0.94, 0.99), ring_)
+        v = g.m("ADD", g.m("MULTIPLY", g.m("MULTIPLY", head, ring_), 1.2), g.m("MULTIPLY", bolt, 1.8))
+        return g.scalec(g.mixc(g.m("MINIMUM", g.m("MULTIPLY", bolt, 1.2), 1.0), g.rgb("ffb21e"), g.rgb("fffbe8")), v)
+
+    # Improved Stormstrike: lightning crackling along both wings and down through the totem from the beak
+    def stormstrike(g, x, y, r, th, t):
+        an = g.node("ShaderNodeTexNoise", noise_dimensions="4D")
+        g.L.new(g.xyz(g.m("MULTIPLY", x, 2.4), g.m("MULTIPLY", y, 2.4), 0.0), an.inputs["Vector"])
+        g.feed(an.inputs["W"], g.m("MULTIPLY", t, 1.8))
+        an.inputs["Scale"].default_value = 1.6
+        an.inputs["Detail"].default_value = 4.0
+        an.inputs["Distortion"].default_value = 0.4
+        ridge = g.m("SUBTRACT", 1.0, g.m("ABSOLUTE", g.m("SUBTRACT", g.m("MULTIPLY", an.outputs["Fac"], 2.0), 1.0)))
+        wings = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", y, g.m("ADD", 0.45 * RE, g.m("MULTIPLY", g.m("ABSOLUTE", x), 0.22))), 0.13 * RE), 2.0), -1.0))
+        spine = g.m("MULTIPLY", g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", x, 0.2 * RE), 2.0), -1.0)), g.smooth(y, -0.8 * RE, 0.5 * RE))
+        zone = g.m("MINIMUM", g.m("ADD", wings, spine), 1.0)
+        pulse = g.m("ADD", 0.6, g.m("MULTIPLY", g.m("SINE", g.m("MULTIPLY", t, 2 * math.pi * 2 / args.seconds)), 0.4))
+        bolt = g.m("MULTIPLY", g.m("MULTIPLY", g.smooth(ridge, 0.93, 0.99), zone), pulse)
+        glow_ = g.m("MULTIPLY", g.m("MULTIPLY", g.smooth(ridge, 0.7, 0.95), zone), 0.18)
+        inside_ = g.m("SUBTRACT", 1.0, g.smooth(r, 0.9, 0.99))
+        v = g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", bolt, 2.2), glow_), inside_)
+        return g.scalec(g.mixc(g.m("MINIMUM", g.m("MULTIPLY", bolt, 1.2), 1.0), g.rgb("6fb8ff"), g.rgb("ffffff")), v)
+
+    # Nature's Swiftness waiting: a ring of green wind spiralling round the storm's edge, leaves riding it, pulsing until spent
+    def swift(g, x, y, r, th, t):
+        sp_ = g.m("POWER", g.m("ADD", 0.5, g.m("MULTIPLY", g.m("COSINE", g.m("SUBTRACT", g.m("ADD", g.m("MULTIPLY", th, 3.0), g.m("MULTIPLY", r, 14.0)), g.m("MULTIPLY", t, 2 * math.pi / args.seconds))), 0.5)), 6.0)
+        span = g.m("MULTIPLY", g.smooth(r, 0.6, 0.76), g.m("SUBTRACT", 1.0, g.smooth(r, 0.9, 0.99)))
+        vo = g.node("ShaderNodeTexVoronoi", voronoi_dimensions="4D", feature="F1")
+        g.L.new(g.xyz(g.m("MULTIPLY", g.m("ADD", th, g.m("MULTIPLY", t, 2 * math.pi / args.seconds)), 1.2), g.m("MULTIPLY", r, 4.0), 0.0), vo.inputs["Vector"])
+        g.feed(vo.inputs["W"], g.m("MULTIPLY", t, 0.4))
+        vo.inputs["Scale"].default_value = 2.0
+        leaf = g.m("MULTIPLY", g.m("POWER", g.m("SUBTRACT", 1.0, g.smooth(vo.outputs["Distance"], 0.0, 0.22)), 3.0), span)
+        pulse = g.m("ADD", 0.7, g.m("MULTIPLY", g.m("SINE", g.m("MULTIPLY", t, 2 * math.pi / args.seconds)), 0.3))
+        v = g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", sp_, span), g.m("MULTIPLY", leaf, 1.6)), pulse)
+        return g.scalec(g.mixc(g.m("MINIMUM", leaf, 1.0), g.rgb("3ad06a"), g.rgb("e8ffd8")), v)
+
+    SHAM["procs"] = {}
+    for key, fn in (("static", static), ("globe1", globe(0)), ("globe2", globe(1)), ("globe3", globe(2)), ("maelstrom", maelstrom),
+                    ("stormstrike", stormstrike), ("swift", swift)):
+        SHAM["procs"][key] = proc_plane("Proc" + key, 2.1 * RE, fn)
+    for o, *_ in MOTES:
+        o.hide_render = True
+
+
+def shaman_apply(s):
+    w = SHAM["storm"]
+    for k in ("level", "power", "phase", "men"):
+        w.values[k].outputs[0].default_value = s[k]
+    w.values["time"].outputs[0].default_value = s["t"]
+    SHAM["spirit"].values["amt"].outputs[0].default_value = max(0.0, s["star"] - 0.6) * 0.9 + 0.6 * s["flash"]
+    SHAM["spirit"].values["time"].outputs[0].default_value = s["t"]
+    for key, (ob, g) in SHAM["procs"].items():
+        amt = s.get(key, 0.0)
+        g.values["amt"].outputs[0].default_value = amt
+        g.values["time"].outputs[0].default_value = s["t"]
+        ob.hide_render = amt < 0.02
+
+
+if KLASS == "shaman":
+    shaman_build()
+
 # ----------------------------------------------------------------------------------------------- camera, world, render, bloom
 cam_data = bpy.data.cameras.new("cam")
 cam_data.type = "ORTHO"
@@ -2543,6 +2894,8 @@ def apply(s):
         paladin_apply(s)
     if KLASS == "warlock":
         warlock_apply(s)
+    if KLASS == "shaman":
+        shaman_apply(s)
 
 
 if args.layer:
@@ -2580,7 +2933,13 @@ if args.layer:
         ORB += [o for k in ("light", "shard", "core", "trance_set", "amplify_set") for o in WARL[k]]
         SHOW = {"vessel": VESSEL | {back}, "light": WARL["light"] | {m[0] for m in MOTES}, "meniscus": WARL["light"],
                 "core": WARL["core"], "shard": WARL["shard"], "trance": WARL["trance_set"], "amplify": WARL["amplify_set"]}[L]
-    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard")
+    if KLASS == "shaman":
+        # the totem on clear film, drawn solid over the storm; the light, core and procs on black for ADD
+        procs = {k: {ob} for k, (ob, _) in SHAM["procs"].items()}
+        ORB += [o for k in ("light", "totem", "core") for o in SHAM[k]] + [o for v in procs.values() for o in v]
+        SHOW = {"vessel": VESSEL | {back}, "light": SHAM["light"], "meniscus": SHAM["light"], "core": SHAM["core"],
+                "totem": SHAM["totem"], **procs}[L]
+    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard", "totem")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -2605,9 +2964,11 @@ if args.layer:
             "cold": dict(cold=1.0), "venom": dict(venom=1.0), "premeditation": dict(premeditation=1.0), "mark": dict(mark=1.0),
             "shield": dict(star=0.3), "gore": dict(bolts=1.0), "reckless": dict(power=0.0, fire=1.0),
             "hammer": dict(star=0.3), "favor": dict(favor=1.0), "infusion": dict(infusion=1.0), "shieldsworn": dict(shieldsworn=1.0),
-            "reckoning": dict(reckoning=1.0), "shard": dict(star=0.3), "trance": dict(trance=1.0), "amplify": dict(amplify=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard")
-    looped = L in ("barrage", "rapid", "gore", "trance", "amplify")
+            "reckoning": dict(reckoning=1.0), "shard": dict(star=0.3), "trance": dict(trance=1.0), "amplify": dict(amplify=1.0),
+            "totem": dict(star=0.3), "static": dict(static=1.0), "globe1": dict(globe1=1.0), "globe2": dict(globe2=1.0),
+            "globe3": dict(globe3=1.0), "maelstrom": dict(maelstrom=1.0), "stormstrike": dict(stormstrike=1.0), "swift": dict(swift=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard", "totem")
+    looped = L in ("barrage", "rapid", "gore", "trance", "amplify", "maelstrom")
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()
     for f in range(n):
@@ -2636,6 +2997,8 @@ if args.layer:
             # six runes a sixth of a turn apart whose three shapes repeat every half turn: half a turn per loop brings each
             # rune onto the next one of its own shape, so the loop closes without a glyph changing at the wrap
             warlock_runes(math.pi * f / args.cells, 1.0 + 0.08 * math.sin(2 * math.pi * f / args.cells))
+        elif L == "maelstrom":
+            pass
         elif looped:
             # three missiles a third of a turn apart: one turn per loop closes it
             for i, trail in enumerate(BOLTS):

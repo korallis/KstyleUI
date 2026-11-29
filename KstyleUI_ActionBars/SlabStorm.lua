@@ -15,7 +15,7 @@ local OWNER = "ActionBars.SlabStorm"
 local RANKS = { 10432, 10431, 8134, 945, 905, 325, 324 }
 local STRIKES = { [26363] = true, [26364] = true, [26365] = true, [26366] = true, [26367] = true, [26369] = true, [26370] = true }
 local CHARGES, REST, CLOUDS, DIM = 3, { 30, 150, 270 }, { 0, 4, 8, 12 }, 0.5
-local ORBIT, PERIOD, STEPS = 54, 9, 24
+local ORBIT, PERIOD, STEPS, LIFT = 54, 9, 24, 17
 local ORB, STUD, WELL, PIN, HALO, BURST, FLARE, BOLT = 26, 12, 10, 4, 150, 160, 44, 64
 local IGNITE = { { 0, 1, 0.05 }, { 1, 0, 0.4 } }
 local STRIKE = { { 0, 1, 0.03 }, { 1, 0, 0.32 } }
@@ -118,7 +118,7 @@ local function Build(hub)
 	local holder = CreateFrame("Frame", nil, hub.top)
 	holder:SetAllPoints(hub)
 	holder:Hide()
-	local base = hub.top:GetFrameLevel() + 1
+	local base = hub.top:GetFrameLevel() + LIFT
 	holder:SetFrameLevel(base)
 	local function add(part) state.parts[#state.parts + 1] = part return part end
 	local ring = add(CreateFrame("Frame", nil, holder))

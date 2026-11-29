@@ -805,7 +805,7 @@ local function Railing(hooks)
 	hooks.events = Trackers.Joined(hooks.events or {}, { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", { "UNIT_SPELLCAST_SUCCEEDED", "player" } })
 	return hooks
 end
-Trackers.Railing, Trackers.RAIL_ROW = Railing, RAIL_ROW
+Trackers.Railing, Trackers.RAIL_ROW, Trackers.Shown, Trackers.Commit = Railing, RAIL_ROW, Shown, Commit
 
 local CLASS = UnitClass and select(2, UnitClass("player"))
 

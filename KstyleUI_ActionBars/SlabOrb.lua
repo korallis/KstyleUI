@@ -1,4 +1,4 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer and the warlock's soul shard (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard).
+-- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer, the warlock's soul shard and the shaman's totem (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard, #shamans-totem).
 local _, ns = ...
 
 local K = KstyleUI
@@ -102,6 +102,24 @@ local CLASSES = {
 			{ token = "hammerInfusion", spells = { 426065 }, school = "Holy" },
 			{ token = "hammerShieldsworn", spells = { 1328544 }, school = "Prot" },
 			{ token = "hammerReckoning", spells = { 1326084 }, stacks = 4, bands = true, school = "Prot" },
+		},
+	},
+	SHAMAN = {
+		art = "totem", overlay = "totemFrame", blend = "BLEND", burst = "medBurstShaman", flare = CLEAR_BURST, compact = true,
+		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
+		trees = {
+			{ school = "Elemental", great = { 16166 } },
+			{ school = "Enhancement", great = { 425336 } },
+			{ school = "Restoration", great = { 16188 } },
+		},
+		fallback = { { 556 }, { 15208, 15207, 10392, 10391, 6041, 943, 915, 548, 529, 403 } },
+		procs = {
+			{ token = "totemStatic", spells = { 16246 }, school = "Elemental" },
+			{ token = "totemGlobe", spells = { 408510 }, stacks = 3, school = "Elemental" },
+			{ token = "totemMaelstrom", spells = { 408505 }, stacks = 5, bands = true, school = "Enhancement" },
+			{ token = "totemStormstrike", spells = { 1238931 }, school = "Enhancement" },
+			{ token = "totemSwift", spells = { 16188 }, school = "Restoration" },
+			{ token = "totemGlobe", spells = { 408510 }, stacks = 3, school = "Restoration" },
 		},
 	},
 }

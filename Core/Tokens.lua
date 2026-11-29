@@ -687,6 +687,23 @@ TEXTURES.shardMeniscusDestruction = { file = "Textures\\Medallions\\Shard\\Menis
 TEXTURES.shardAmplify = { file = "Textures\\Medallions\\Shard\\Amplify.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.shardTrance = { file = "Textures\\Medallions\\Shard\\Trance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.shardFrame = { file = "Textures\\Medallions\\Shard\\Frame.png" }
+TEXTURES.totemLightElemental = { file = "Textures\\Medallions\\Totem\\LightElemental.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemCoreElemental = { file = "Textures\\Medallions\\Totem\\CoreElemental.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemMeniscusElemental = { file = "Textures\\Medallions\\Totem\\MeniscusElemental.png" }
+TEXTURES.totemLightEnhancement = { file = "Textures\\Medallions\\Totem\\LightEnhancement.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemCoreEnhancement = { file = "Textures\\Medallions\\Totem\\CoreEnhancement.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemMeniscusEnhancement = { file = "Textures\\Medallions\\Totem\\MeniscusEnhancement.png" }
+TEXTURES.totemLightRestoration = { file = "Textures\\Medallions\\Totem\\LightRestoration.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemCoreRestoration = { file = "Textures\\Medallions\\Totem\\CoreRestoration.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemMeniscusRestoration = { file = "Textures\\Medallions\\Totem\\MeniscusRestoration.png" }
+TEXTURES.totemStatic = { file = "Textures\\Medallions\\Totem\\Static.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemGlobe1 = { file = "Textures\\Medallions\\Totem\\Globe1.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemGlobe2 = { file = "Textures\\Medallions\\Totem\\Globe2.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemGlobe3 = { file = "Textures\\Medallions\\Totem\\Globe3.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemMaelstrom = { file = "Textures\\Medallions\\Totem\\Maelstrom.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemStormstrike = { file = "Textures\\Medallions\\Totem\\Stormstrike.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemSwift = { file = "Textures\\Medallions\\Totem\\Swift.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemFrame = { file = "Textures\\Medallions\\Totem\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },
