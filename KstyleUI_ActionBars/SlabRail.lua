@@ -616,6 +616,9 @@ function Rail.Fold(r, seat)
 end
 
 local function Gemmed()
+	if ns.SlabJewels.Jeweled(ns.class) then
+		return true
+	end
 	for _, row in ipairs(ns.SlabTrackers.CLASSES[ns.class] or NONE) do
 		if row.seat == "topGem" then
 			return true

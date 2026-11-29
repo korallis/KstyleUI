@@ -553,17 +553,23 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 				end
 			end
 			-- Each crowned buff's countdown, a two-digit number as the engine draws it, must stay off the crest's top gem (the warrior's
-			-- threat, the priest's Pain, the druid's gem), every rail medal, the action slots, unit frames, cast bars and the cooldown row.
+			-- threat, the priest's Pain, the druid's gem) and the rune ring's resource jewels (the rogue's combo points, whose middle
+			-- jewel sits under the crown), every rail medal, the action slots, unit frames, cast bars and the cooldown row.
 			local gems, tags = {}, 0
+			local tops = {}
 			for _, p in pairs(seated) do
-				if p.spec.seat == "topGem" and p:IsShown() then
-					for _, region in ipairs(Textures(p, {})) do
-						local box = region:IsVisible() and region._state.Texture and solver:rect(region)
-						local content = box and Content(region)
-						if content then
-							local w, h = box[3] - box[1], box[4] - box[2]
-							gems[#gems + 1] = { box[1] + content[1] * w, box[4] - content[4] * h, box[1] + content[2] * w, box[4] - content[3] * h }
-						end
+				if p.spec.seat == "topGem" and p:IsShown() then tops[#tops + 1] = p end
+			end
+			for _, jewel in ipairs(ns.SlabJewels.state.jewels) do
+				if jewel.holder:IsShown() then tops[#tops + 1] = jewel.holder end
+			end
+			for _, p in ipairs(tops) do
+				for _, region in ipairs(Textures(p, {})) do
+					local box = region:IsVisible() and region._state.Texture and solver:rect(region)
+					local content = box and Content(region)
+					if content then
+						local w, h = box[3] - box[1], box[4] - box[2]
+						gems[#gems + 1] = { box[1] + content[1] * w, box[4] - content[4] * h, box[1] + content[2] * w, box[4] - content[3] * h }
 					end
 				end
 			end
@@ -590,7 +596,7 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 					end
 				end
 			end
-			local gemmed = false
+			local gemmed = ns.SlabJewels.state.count > 0
 			for _, row in ipairs(ns.SlabTrackers.CLASSES[class] or {}) do gemmed = gemmed or row.seat == "topGem" end
 			assert(tags > 0 and (#gems > 0) == gemmed, where .. " " .. class .. ": the crown countdowns are measured beside the shown top gem (" .. tags .. " countdowns, " .. #gems .. " gem textures)")
 			-- The Fire mage's orb holds Combustion and its main seats take Arcane Power and Presence of Mind, and the tauren shaman's

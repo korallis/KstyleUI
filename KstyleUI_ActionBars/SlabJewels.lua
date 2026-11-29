@@ -67,6 +67,10 @@ local function Kind(class)
 	end
 end
 
+function Jewels.Jeweled(class)
+	return CLASS_KIND[class] ~= nil
+end
+
 local function Count(kind)
 	local most = UnitPowerMax and UnitPowerMax("player", PowerType(KINDS[kind].power))
 	if IsSecret(most) or type(most) ~= "number" then
