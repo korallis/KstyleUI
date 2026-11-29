@@ -1403,8 +1403,15 @@ for _, case in ipairs({
 	if stomp then
 		assert(not stomp.crowned and not stomp.lift, at .. ": War Stomp has no buff, so it never rises to the crown")
 		assert(Burning(stomp) and stomp.aura.moving._state.Texture[1]:find("Auras\\Sigils\\Stomp%.png$"), at .. ": a ready War Stomp burns its Stomp aura")
+		local ready, stomped = env.C_Spell.GetSpellCooldownDuration, { start = env._now, finish = env._now + 120 }
+		env.C_Spell.GetSpellCooldownDuration = function(spell, ...) if spell == 20549 then return stomped end return ready(spell, ...) end
 		Cooling(env, 20549, true)
-		assert(stomp.lit:GetAlpha() == 0 and R.AB.W.LastCall(stomp.sweep, "SetCooldownFromDurationObject"), at .. ": a cooling War Stomp turns steel under the engine's sweep")
+		assert(stomp.lit:GetAlpha() == 0, at .. ": a cooling War Stomp turns steel")
+		for _, timer in ipairs({ stomp.sweep, stomp.refill }) do
+			local fed = R.AB.W.LastCall(timer, "SetCooldownFromDurationObject")
+			assert(fed and fed[1] == stomped, at .. ": War Stomp's dark sweep and steel ring count the two-minute duration the client reports")
+		end
+		env.C_Spell.GetSpellCooldownDuration = ready
 	end
 	Clean(env, K)
 end

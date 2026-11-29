@@ -350,9 +350,9 @@ do
 	-- three textures a piece, its still and burning copies and its bar's fill: the druid's 5,446 and the rogue's 5,197.
 	-- The crest rail and its second rail then came to the priest, druid and shaman, with their seats' animated sigils, less the
 	-- rim sigils and sockets the rail takes over: measured, the priest 5,009, the druid, a rail for each form, 5,482 and the shaman 4,990.
-	-- War Stomp joined the shared racials and the shaman's ankh left the rail for its own stock cue. A racial's rim sigil is now
-	-- built only once the character knows it, and the lit fixture knows none of the rim's racials, so each class sheds forty
-	-- regions and the druid, with a rim for each form, 150. Measured: priest 4,964, druid 5,347, shaman 4,937, hunter 5,132,
+	-- War Stomp joined the rail's racials, off the buff-only rim, and the shaman's ankh left the rail for its own stock cue. A
+	-- racial's rim sigil is now built only once the character knows it, and the lit fixture knows none of the rim's racials:
+	-- measured, the hunter, mage, warlock and rogue each shed 40 regions, the priest and shaman 50 and the druid 150. Measured: priest 4,964, druid 5,347, shaman 4,937, hunter 5,132,
 	-- mage 4,979, warlock 5,219, rogue 5,161.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
