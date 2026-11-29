@@ -31,8 +31,10 @@ for kind, events in pairs(LUA) do
 end
 local RACIALS = ns.SlabRail.RACIALS
 local SHARED = { { spells = { 17528, 6615, 3169, 17540, 2379, 11359, 16323 }, known = {}, sigil = "Potion" } }
-for i, racial in ipairs(RACIALS) do
-	table.insert(SHARED, i, racial)
+for _, racial in ipairs(RACIALS) do
+	if racial.unit then
+		table.insert(SHARED, #SHARED, racial)
+	end
 end
 local CLASSES, HOOKS, JOINED, HOOKED = {}, {}, {}, {}
 local GATES = { "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }

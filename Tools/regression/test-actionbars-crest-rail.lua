@@ -1403,6 +1403,8 @@ for _, case in ipairs({
 	if stomp then
 		assert(not stomp.crowned and not stomp.lift, at .. ": War Stomp has no buff, so it never rises to the crown")
 		assert(Burning(stomp) and stomp.aura.moving._state.Texture[1]:find("Auras\\Sigils\\Stomp%.png$"), at .. ": a ready War Stomp burns its Stomp aura")
+		Cooling(env, 20549, true)
+		assert(stomp.lit:GetAlpha() == 0 and R.AB.W.LastCall(stomp.sweep, "SetCooldownFromDurationObject"), at .. ": a cooling War Stomp turns steel under the engine's sweep")
 	end
 	Clean(env, K)
 end

@@ -65,23 +65,24 @@ for _, rail in ipairs(RAILS) do
 	Clean(env, K, class .. " rail")
 end
 
--- A racial's rim sigil is built only for a character who knows it, so a rogue of another race loads none of War Stomp's
--- art; once the spellbook gains War Stomp the next refresh builds it in its racial's place, before the potions.
+-- A racial's rim sigil is built only for a character who knows it: a rogue without Berserking loads none of its art, and once
+-- the spellbook gains it the next refresh builds it in its racial's place, before the potions. War Stomp has no buff for the
+-- rim's aura slots to show, so even a character who knows it gets no rim sigil; its cooldown stands on the rail alone.
 do
-	local env, K, ns = New("ROGUE", { 13877, 20572 })
+	local env, K, ns = New("ROGUE", { 13877, 20572, 20549 })
 	K.Options.Write("ActionBars", "crestRail", false)
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
 	local rim = assert(Find(ns, "crestCooldowns"), "the rogue builds its cooldown rim")
-	local stomp = (K.Tokens.Texture("sigilStomp"))
-	assert(#Drawn(rim, stomp) == 0 and #Drawn(rim, Sheet("Sigils", "Stomp")) == 0, "a rogue who lacks War Stomp loads none of its art")
-	env._known[20549] = true
+	assert(#Drawn(rim, (K.Tokens.Texture("sigilTusks"))) == 0 and #Drawn(rim, Sheet("Sigils", "Tusks")) == 0, "a rogue who lacks Berserking loads none of its art")
+	env._known[20554] = true
 	env.FireEvent("SPELLS_CHANGED")
 	env.RunTimers()
-	assert(#Drawn(rim, Sheet("Sigils", "Stomp")) == 2, "once learned, War Stomp burns its sheet as a fire and a still")
+	assert(#Drawn(rim, Sheet("Sigils", "Tusks")) == 2, "once learned, Berserking burns its sheet as a fire and a still")
 	local order = {}
 	for _, b in ipairs(rim.sigils) do order[#order + 1] = b.family.sigil end
-	assert(table.concat(order, ","):find("Axe,Stomp,Potion$"), "War Stomp takes its racial's place, before the potions: " .. table.concat(order, ","))
+	assert(table.concat(order, ","):find("Axe,Tusks,Potion$"), "Berserking takes its racial's place, before the potions: " .. table.concat(order, ","))
+	assert(#Drawn(rim, (K.Tokens.Texture("sigilStomp"))) == 0 and #Drawn(rim, Sheet("Sigils", "Stomp")) == 0, "War Stomp, known but buffless, loads no rim art")
 	Clean(env, K, "late racial")
 end
 
