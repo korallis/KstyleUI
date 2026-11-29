@@ -33,7 +33,7 @@ local RACIALS = {
 	{ key = "eluneLight", spells = { 1259799 }, sigil = "Star", race = true, unit = "player" },
 	{ key = "eureka", spells = { 1259812, 1259813, 1259817, 1259821, 1259823 }, sigil = "Gear", race = true, unit = "player" },
 	{ key = "rapidRegen", spells = { 1260270 }, sigil = "Regen", race = true, unit = "player" },
-	{ key = "warStomp", spells = { 20549 }, sigil = "Stomp", race = true },
+	{ key = "warStomp", spells = { 20549 }, sigil = "Stomp", race = true, second = true },
 }
 Rail.RACIALS = RACIALS
 local RACIAL = {}
@@ -50,6 +50,9 @@ function Rail.Register(_, data)
 	data.second = {}
 	for _, key in ipairs(data.overflow or NONE) do
 		data.second[key] = true
+	end
+	for _, racial in ipairs(RACIALS) do
+		data.second[racial.key] = racial.second
 	end
 	Rail.data = data
 end
@@ -166,10 +169,12 @@ local function Order(data)
 	end
 	local picks, picked = Picked(data)
 	if next(picks) then
-		local rest, out = {}, {}
+		local rest, out, stay = {}, {}, {}
 		for _, list in ipairs({ seats, spare }) do
 			for _, key in ipairs(list) do
-				if not picked[key] then
+				if data.second[key] then
+					stay[#stay + 1] = key
+				elseif not picked[key] then
 					rest[#rest + 1] = key
 				end
 			end
@@ -198,6 +203,9 @@ local function Order(data)
 			if not filling[key] then
 				spare[#spare + 1] = key
 			end
+		end
+		for _, key in ipairs(stay) do
+			spare[#spare + 1] = key
 		end
 	end
 	local at = #spare + 1
@@ -267,7 +275,9 @@ function Rail.Choices()
 		end
 	end
 	for _, racial in ipairs(data and RACIALS or NONE) do
-		add(racial.key)
+		if not racial.second then
+			add(racial.key)
+		end
 	end
 	return out
 end

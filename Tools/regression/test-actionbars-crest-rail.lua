@@ -1407,6 +1407,20 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
+-- War Stomp stays on the second rail through the seat picks: a sparse tauren tree with a pick for another seat, or a saved pick
+-- naming War Stomp itself, never seats it, and the settings list never offers it.
+for _, picks in ipairs({ { crestRailSeat3 = "mastery" }, { crestRailSeat1 = "warStomp" }, { crestRailSeat1 = "warStomp", crestRailSeat2 = "mastery" } }) do
+	local env, K, ns = New("SHAMAN", { known = { 16166, 408345, 20549 }, tree = 1, trinket = true })
+	env.C_Spell.GetSpellName = function(id) return "spell " .. id end
+	for key, value in pairs(picks) do K.Options.Write("ActionBars", key, value) end
+	env.RunTimers()
+	local rail = Rail(ns)
+	assert(not ("," .. Keys(rail) .. ","):find(",warStomp,"), "War Stomp never takes a seat: " .. Keys(rail))
+	assert(Spares(rail) == "warStomp", "War Stomp stands alone on the second rail: " .. Spares(rail))
+	for _, option in ipairs(ns.SlabRail.Choices()) do assert(option.value ~= "warStomp", "the settings list never offers War Stomp") end
+	Clean(env, K)
+end
+
 -- With no tree from the game, the tree's signature spells choose it.
 for _, case in ipairs({
 	{ "PRIEST", { 14751, 10060, 6346 }, "focus,infusion,ward" },
