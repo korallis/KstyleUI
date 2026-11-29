@@ -4662,6 +4662,7 @@ ns.Locale.Add({
 	["The profile is nested too deeply at %s."] = "El perfil est\195\161 anidado a demasiada profundidad en %s.",
 	["The profile needs a finite number of seconds, such as /kstyle perf 30."] = "El perfil necesita un n\195\186mero finito de segundos, por ejemplo /kstyle perf 30.",
 	["The profile stopped before its first frame, so there is nothing to report."] = "El perfil se detuvo antes de su primer fotograma, as\195\173 que no hay nada que informar.",
+	["The profile this character used before the import is gone, so its settings stay in %s. Pick that profile in Copy from to use them."] = "El perfil que usaba este personaje antes de importar ya no existe, as\195\173 que sus ajustes se quedan en %s. Elige ese perfil en Copiar desde para usarlos.",
 	["The profile this character uses."] = "El perfil que usa este personaje.",
 	["The profile's layout entry %s is not a table."] = "La entrada de dise\195\177o %s del perfil no es una tabla.",
 	["The profile's layout has an element name that is not text."] = "El dise\195\177o del perfil tiene un nombre de elemento que no es texto.",

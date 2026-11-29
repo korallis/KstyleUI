@@ -4655,6 +4655,7 @@
 	"The profile is nested too deeply at %s.": "Das Profil ist bei %s zu tief verschachtelt.",
 	"The profile needs a finite number of seconds, such as /kstyle perf 30.": "Das Profil braucht eine endliche Zahl von Sekunden, zum Beispiel /kstyle perf 30.",
 	"The profile stopped before its first frame, so there is nothing to report.": "Das Profil endete vor seinem ersten Bild, daher gibt es nichts zu berichten.",
+	"The profile this character used before the import is gone, so its settings stay in %s. Pick that profile in Copy from to use them.": "Das Profil, das dieser Charakter vor dem Import genutzt hat, gibt es nicht mehr, daher bleiben seine Optionen in %s. Wählt dieses Profil unter Kopieren von, um sie zu nutzen.",
 	"The profile this character uses.": "Das Profil, das dieser Charakter nutzt.",
 	"The profile's layout entry %s is not a table.": "Der Layouteintrag %s des Profils ist keine Tabelle.",
 	"The profile's layout has an element name that is not text.": "Das Layout des Profils hat einen Elementnamen, der kein Text ist.",

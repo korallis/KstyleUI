@@ -1463,8 +1463,8 @@ local function mapRestoreChoices(map)
 	if type(saved) ~= "table" then
 		return
 	end
-	if saved.current ~= nil then
-		saved.current = map(saved.current)
+	if type(saved.current) == "string" then
+		saved.current = map(saved.current) or false
 	end
 	local characters = type(saved.characters) == "table" and saved.characters or {}
 	for key, name in pairs(characters) do

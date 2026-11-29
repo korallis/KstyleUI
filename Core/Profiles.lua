@@ -52,10 +52,19 @@ function Profiles.Restore()
 	local name = Store.Account().restoreProfile
 	if not name then return false, L["No backup is available."] end
 	local backup, characters = Store.Account().editModeBackup, Store.Account().restoreCharacters
-	if characters and characters.profile == name and Store.Data().profiles[characters.current] then Store.SetProfile(characters.current) end
-	local ok, why = Store.CopyProfile(name, Store.ProfileName())
-	if ok and characters and characters.profile == name then
-		for key, profile in pairs(characters.characters) do Store.Data().characters[key] = profile or nil end
+	if characters and characters.profile ~= name then characters = nil end
+	local ok, why, done = true, nil, nil
+	if characters and characters.current == false then
+		done = format(L["The profile this character used before the import is gone, so its settings stay in %s. Pick that profile in Copy from to use them."], name)
+	else
+		if characters and Store.Data().profiles[characters.current] then Store.SetProfile(characters.current) end
+		ok, why = Store.CopyProfile(name, Store.ProfileName())
+	end
+	if ok and characters then
+		local profiles, assigned = Store.Data().profiles, Store.Data().characters
+		for key, profile in pairs(characters.characters) do
+			if profile or profiles.Default then assigned[key] = profile or nil end
+		end
 		if characters.account then SetAccount(Copy(characters.account)) end
 	end
 	if ok and backup and backup.profile == name then
@@ -68,7 +77,7 @@ function Profiles.Restore()
 			end
 		end)
 	end
-	return ok, why
+	return ok, why, done
 end
 
 function Profiles.Layouts()

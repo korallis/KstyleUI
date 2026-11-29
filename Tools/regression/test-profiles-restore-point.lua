@@ -1,4 +1,4 @@
--- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to, and never on a profile made by hand after one of them was deleted, in either order of rename and delete; and saved data that names a backup, or account-import profiles, that are gone loads without those names.
+-- test-profiles-restore-point.lua: after a player deletes or renames the recovery backup profile, Restore backup never fails with "There is no profile named ..." and never copies a profile made by hand under the backup's name over the active profile; a renamed backup stays the restore point with its Edit Mode layouts and account import choices; after an account import, Restore puts this character, the other characters, hotkeys and specialization choices back on their profiles under the names they were renamed to, and never on a profile made by hand after one of them was deleted, in either order of rename and delete; when this character's profile from before the import is gone, Restore leaves its settings in the backup and says so, even with a replacement active; an alt whose fallback Default is gone keeps its imported profile; and saved data that names a backup, or account-import profiles, that are gone loads without those names.
 local O = dofile("Tools/regression/options_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 local W = O.W
@@ -17,7 +17,8 @@ local function RestoreRow(ns)
 	return assert(O.Find(items, function(item) return item.label == "Restore backup" end), "Profiles shows Restore backup")
 end
 
--- The Restore backup row the open settings window draws now: its help text and whether its button can be pressed.
+-- The Restore backup row the open settings window draws now: its help text, whether its button can be pressed, and
+-- the button.
 local function DrawnRestoreRow(env, ns)
 	env.RunTimers()
 	W.Settle(env)
@@ -25,7 +26,7 @@ local function DrawnRestoreRow(env, ns)
 	ns.Window.Parts().content:ScrollToIndex(assert(index, "the open Profiles page lists Restore backup"), true, "TOP")
 	W.Settle(env)
 	for _, row in ipairs(ns.Window.Parts().content.rows) do
-		if row:IsShown() and row.item and row.item.label == "Restore backup" then return row.help:GetText(), row.controls.button.buttons[1]:IsEnabled() end
+		if row:IsShown() and row.item and row.item.label == "Restore backup" then return row.help:GetText(), row.controls.button.buttons[1]:IsEnabled(), row.controls.button.buttons[1] end
 	end
 	error("the open Profiles page draws no Restore backup row")
 end
@@ -120,18 +121,31 @@ end
 -- After an account import of every profile: this character came from Other (outline OUTLINE, hotkey 1), the alt
 -- Realm-Alt from AltLook (outline SHADOW) and the Tank choice from Tanking. The player then sets the imported copy's
 -- outline to THICKOUTLINE. Returns env, K and the imported copy this character is on.
-local function Imported()
-	local saved = { version = 1, profiles = { Default = {}, AltLook = { Appearance = { outline = "SHADOW" } } }, characters = { ["Realm-Alt"] = "AltLook" } }
-	local env, K = Boot(saved)
+local function Imported(altProfile)
+	altProfile = altProfile or "AltLook"
+	local saved = { version = 1, profiles = { Default = {}, AltLook = { Appearance = { outline = "SHADOW" } } }, characters = { ["Realm-Alt"] = altProfile } }
+	local env, K, ns = Boot(saved)
 	assert(K.Store.CreateProfile("Tanking") and K.Store.CreateProfile("Other") and K.Store.SetProfile("Other"))
 	K.Options.Write("Appearance", "outline", "OUTLINE")
+	K.Store.Layout()["unitframes.player"] = { anchor = "BOTTOM", x = 0, y = 240 }
 	K.Profiles.SetHotkey(1, "Other")
 	assert(K.Specialization.Assign("role:TANK", "Tanking"))
 	assert(K.Profiles.ImportAccount(assert(K.Profiles.ExportAccount())))
 	local imported, alt = K.Store.ProfileName(), K.Store.Data().characters["Realm-Alt"]
-	assert(imported ~= "Other" and alt ~= "AltLook", "the account import moves this character and the alt to its copies: " .. imported .. ", " .. tostring(alt))
+	assert(imported ~= "Other" and alt ~= altProfile, "the account import moves this character and the alt to its copies: " .. imported .. ", " .. tostring(alt))
 	K.Options.Write("Appearance", "outline", "THICKOUTLINE")
-	return env, K, imported
+	return env, K, imported, ns
+end
+
+-- What Restore says when the profile this character used before the import is gone: its settings stay in the backup.
+local KEPT = "The profile this character used before the import is gone, so its settings stay in Before import. Pick that profile in Copy from to use them."
+
+-- The backup keeps the settings and layout this character had before the import.
+local function BackupKept(K, where)
+	local data = K.Store.Data()
+	assert(K.Store.Account().restoreProfile == "Before import", where .. "Before import is still the restore point")
+	assert(data.profiles["Before import"].Appearance.outline == "OUTLINE", where .. "Before import keeps the outline from before the import")
+	assert(data.layouts["Before import"]["unitframes.player"].y == 240, where .. "Before import keeps the layout from before the import")
 end
 
 -- The alt's next login, on a copy of the saved settings this session left.
@@ -174,10 +188,10 @@ end
 
 -- Profiles deleted after an account import, in each order a player can reach a replacement under a name Restore once
 -- saved: with the player back on the imported copy, Restore never switches to, copies over, assigns or names a
--- profile made by hand afterwards. A deleted profile's place falls back as Store.DeleteProfile does for live
--- choices: this character stays on its profile and gets the backup's settings, the alt loses its assignment and
--- uses Default at its next login, the hotkey slot is freed, and the specialization choice uses the profile this
--- character is on.
+-- profile made by hand afterwards. This character's own profile is gone, so Restore leaves its settings in the
+-- backup and says so; the other places fall back as Store.DeleteProfile does for live choices: the alt loses its
+-- assignment and uses Default at its next login, the hotkey slot is freed, and the specialization choice uses the
+-- profile this character is on.
 for _, case in ipairs({
 	{ name = "deleted, then a replacement under the old name", steps = function(K, profile)
 		assert(K.Store.DeleteProfile(profile))
@@ -201,10 +215,12 @@ for _, case in ipairs({
 	local replacements = {}
 	for _, profile in ipairs({ "Other", "AltLook", "Tanking" }) do replacements[profile] = case.steps(K, profile) end
 	local count = #K.Store.ListProfiles()
-	assert(K.Profiles.Restore(), case.name .. ": Restore")
+	local ok, why, done = K.Profiles.Restore()
 	env.RunTimers()
 	local where = case.name .. ": "
-	assert(K.Store.ProfileName() == imported and K.Options.Read("Appearance", "outline") == "OUTLINE", where .. "this character stays on the imported copy with its outline from before the import: " .. K.Store.ProfileName())
+	assert(ok and done == KEPT, where .. "Restore says the settings stay in the backup: " .. tostring(done or why))
+	assert(K.Store.ProfileName() == imported and K.Options.Read("Appearance", "outline") == "THICKOUTLINE", where .. "this character stays on the imported copy with its own outline: " .. K.Store.ProfileName())
+	BackupKept(K, where)
 	for profile, replacement in pairs(replacements) do
 		assert(K.Store.Data().profiles[replacement].Appearance.outline == "SHADOW", where .. "the replacement " .. replacement .. " for " .. profile .. " keeps its own outline")
 	end
@@ -216,6 +232,50 @@ for _, case in ipairs({
 	local altEnv, altK = AltLogin(env, K)
 	assert(altK.Store.ProfileName() == "Default", where .. "the alt logs in on Default: " .. altK.Store.ProfileName())
 	assert(#altK.Store.ListProfiles() == count, where .. "the alt's login makes no profile")
+	assert(#altEnv._errors == 0, tostring(altEnv._errors[1]))
+end
+
+-- A deleted original with a replacement left active: after an account import the player deletes Other, makes a new
+-- Other, stays on it and presses Restore on the Profiles page. The new Other keeps its settings and layout, the settings
+-- from before the import stay in Before import, chat says where they are, and the alt, whose AltLook survives, goes
+-- back to it.
+do
+	local env, K, _, ns = Imported()
+	assert(K.Store.DeleteProfile("Other"))
+	HandMade(K, "Other", "SHADOW")
+	assert(K.Store.SetProfile("Other"))
+	K.Store.Layout()["unitframes.player"] = { anchor = "BOTTOM", x = 0, y = 300 }
+	assert(K.Options.Open("Profiles"))
+	local _, enabled, restore = DrawnRestoreRow(env, ns)
+	assert(enabled, "Restore backup can be pressed")
+	W.Click(restore)
+	env.RunTimers()
+	assert(K.Store.ProfileName() == "Other" and K.Options.Read("Appearance", "outline") == "SHADOW", "the new Other stays active with its own outline: " .. K.Store.ProfileName())
+	assert(K.Store.Layout()["unitframes.player"].y == 300, "the new Other keeps its own layout")
+	BackupKept(K, "")
+	assert(env._printed[#env._printed] == "KstyleUI: " .. KEPT, "chat says the settings stay in Before import: " .. tostring(env._printed[#env._printed]))
+	assert(K.Store.Data().characters["Realm-Alt"] == "AltLook", "the alt goes back to AltLook: " .. tostring(K.Store.Data().characters["Realm-Alt"]))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- An alt whose profile from before the import was Default, or was deleted, when Default is deleted too: Restore
+-- keeps the alt on its imported copy, and the alt's next login makes no empty Default.
+for _, case in ipairs({
+	{ name = "the alt was on Default", alt = "Default", deletes = { "Default" } },
+	{ name = "the alt was on AltLook", alt = "AltLook", deletes = { "AltLook", "Default" } },
+}) do
+	local env, K = Imported(case.alt)
+	local altCopy = K.Store.Data().characters["Realm-Alt"]
+	for _, name in ipairs(case.deletes) do assert(K.Store.DeleteProfile(name)) end
+	local count = #K.Store.ListProfiles()
+	assert(K.Profiles.Restore(), case.name .. ": Restore")
+	env.RunTimers()
+	local where = case.name .. ": "
+	assert(K.Store.Data().characters["Realm-Alt"] == altCopy, where .. "the alt stays on " .. altCopy .. ", not " .. tostring(K.Store.Data().characters["Realm-Alt"]))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+	local altEnv, altK = AltLogin(env, K)
+	assert(altK.Store.ProfileName() == altCopy, where .. "the alt logs in on " .. altCopy .. ": " .. altK.Store.ProfileName())
+	assert(not altK.Store.Data().profiles.Default and #altK.Store.ListProfiles() == count, where .. "the alt's login makes no empty Default")
 	assert(#altEnv._errors == 0, tostring(altEnv._errors[1]))
 end
 
@@ -232,9 +292,11 @@ do
 	local env, K = Boot(saved)
 	for _, name in ipairs({ "Gone", "Alt gone", "Tank gone" }) do HandMade(K, name, "SHADOW") end
 	local count = #K.Store.ListProfiles()
-	assert(K.Profiles.Restore(), "Restore after loading the older record")
+	local ok, why, done = K.Profiles.Restore()
 	env.RunTimers()
-	assert(K.Store.ProfileName() == "Default" and K.Options.Read("Appearance", "outline") == "OUTLINE", "Restore keeps this character on Default with the backup's outline: " .. K.Store.ProfileName())
+	assert(ok and done == KEPT, "Restore says the settings stay in the backup: " .. tostring(done or why))
+	assert(K.Store.ProfileName() == "Default" and K.Options.Read("Appearance", "outline") == "THICKOUTLINE", "Restore keeps this character on Default with its own outline: " .. K.Store.ProfileName())
+	assert(K.Store.Data().profiles["Before import"].Appearance.outline == "OUTLINE", "Before import keeps its outline")
 	assert(K.Store.Data().profiles.Gone.Appearance.outline == "SHADOW", "the hand-made Gone keeps its own outline")
 	assert(K.Store.Data().characters["Realm-Alt"] == nil, "the alt's assignment to a missing profile is cleared")
 	assert(K.Profiles.Hotkey(1) == "", "hotkey 1 is free, not " .. K.Profiles.Hotkey(1))

@@ -4655,6 +4655,7 @@
 	"The profile is nested too deeply at %s.": "配置文件在 %s 处嵌套过深。",
 	"The profile needs a finite number of seconds, such as /kstyle perf 30.": "分析时长需要有限的秒数，例如 /kstyle perf 30。",
 	"The profile stopped before its first frame, so there is nothing to report.": "分析在第一帧之前就停止了，没有可报告的内容。",
+	"The profile this character used before the import is gone, so its settings stay in %s. Pick that profile in Copy from to use them.": "此角色导入之前使用的配置文件已不存在，因此其设置保留在 %s 中。请在“复制自”中选择该配置文件以使用这些设置。",
 	"The profile this character uses.": "此角色使用的配置文件。",
 	"The profile's layout entry %s is not a table.": "配置文件的布局条目 %s 不是表。",
 	"The profile's layout has an element name that is not text.": "配置文件的布局中有一个不是文本的元素名称。",
