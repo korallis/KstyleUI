@@ -88,8 +88,8 @@ end
 -- Crown(opts) -> under RENDER_PIPS (off too, so the setting is the only change), the crown the game feeds for the
 -- scene's class (a druid's in bear form with RENDER_FORM=bear), whose spell the player then knows; nil for the combo
 -- point classes and the rest.
-local CROWN_AURAS = { WARRIOR = 7386, PRIEST = 15258, MAGE = 400573, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432 }
-local CROWN_KNOWN = { WARRIOR = 7386, PRIEST = 15257, MAGE = 400574, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432 }
+local CROWN_AURAS = { WARRIOR = 7386, PRIEST = 15258, MAGE = 400573, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432, PALADIN = 20050 }
+local CROWN_KNOWN = { WARRIOR = 7386, PRIEST = 15257, MAGE = 400574, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432, PALADIN = 20049 }
 function Hud.Crown(opts)
 	local class = Hud.Class(opts)
 	local kind = class == "DRUID" and os.getenv("RENDER_FORM") == "bear" and "BEAR" or class
@@ -100,7 +100,7 @@ end
 -- SetCrown(env, kind, n) gives the crown's aura n stacks through the game's own feed (the same aura while it stays,
 -- so the slots ease; a new one is assigned at once).
 local function SetCrown(env, kind, n)
-	local unit = (kind == "MAGE" or kind == "HUNTER" or kind == "SHAMAN") and "player" or "target"
+	local unit = (kind == "MAGE" or kind == "HUNTER" or kind == "SHAMAN" or kind == "PALADIN") and "player" or "target"
 	local aura = n > 0 and (env._crownAura or { id = CROWN_AURAS[kind], harmful = unit == "target", mine = true }) or nil
 	if aura then
 		aura.count = n
