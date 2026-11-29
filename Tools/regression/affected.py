@@ -3,7 +3,8 @@
 run_all.py --affected BASE uses this. trace.lua records every file a test opens and every folder and tracked-file
 pattern it lists through fs.lua; this module turns those lines into a per-test record, keeps the records in the
 working copy's own git folder, and chooses the tests whose record meets a file that changed against BASE.
-`affected.py merge --out FILE CACHE...` joins the checks workflow's shard records into the ones that hold at this commit.
+`affected.py merge --out FILE CACHE... --traced TRACED...` joins the checks workflow's shard records into the ones that
+hold at this commit.
 Tools/regression/README.md describes the mode and its limits.
 """
 
@@ -147,40 +148,73 @@ def load_records(cwd=None, base=None, changes=None):
 
 def save_records(records, cwd=None):
     """Merge records into this working copy's file and into the shared copy the next new working copy starts from.
-    The seed is weighed against this working copy as it is, not a base: the file it starts is trusted unweighed.
-    KSTYLEUI_DEPS_TRACED names a file that gets only these records, the ones this run traced, for merge's traced."""
+    The seed is weighed against this working copy as it is, not a base: the file it starts is trusted unweighed."""
     own = cache_path(cwd)
     save_cache(own, records, None if own.exists() else load_records(cwd))
     if not os.environ.get("KSTYLEUI_DEPS_CACHE") and own != shared_path():
         save_cache(shared_path(), records)
-    traced = os.environ.get("KSTYLEUI_DEPS_TRACED")
-    if traced:
-        write_cache(traced, records)
 
 
-def merge(paths, out, root=".", traced=()):
+def save_traced(ran, records, shard=None):
+    """Write to KSTYLEUI_DEPS_TRACED, when set, which slice of how many this run was (shard, default (1, 1)), every
+    test it ran, and the records it traced: merge's evidence of which tests a slice ran. A test that passed with no
+    readable trace is in ran with no record, so its restored copy is not taken for it."""
+    path = os.environ.get("KSTYLEUI_DEPS_TRACED")
+    if path:
+        index, count = shard or (1, 1)
+        write_json(path, {"version": VERSION, "shard": [index, count], "ran": sorted(ran), "tests": records})
+
+
+class MissingSlices(Exception):
+    """merge's traced files do not show which tests every slice ran."""
+
+
+def load_traced(paths):
+    """Return (ran, traced) from save_traced's files at paths: every test the slices ran and each slice's records.
+    Raises MissingSlices unless the files are slices 1 to N of one N, each once: a slice with no readable file
+    could have run any test, so no restored record could be known to belong to a test that did not run."""
+    slices = {}
+    for path in paths:
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            index, count = data["shard"]
+            ran, tests = set(data["ran"]), data["tests"]
+            if data["version"] != VERSION or not isinstance(tests, dict) or not 1 <= index <= count:
+                raise ValueError("an older or damaged file")
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise MissingSlices("{0} does not say which tests its slice ran ({1})".format(path, error))
+        if (index, count) in slices:
+            raise MissingSlices("two files say they are slice {0}/{1}".format(index, count))
+        slices[(index, count)] = (ran | set(tests), tests)
+    counts = {count for _, count in slices}
+    if len(counts) != 1 or len(slices) != min(counts):
+        raise MissingSlices("the traced files are slices {0}, not every slice of one run".format(
+            ", ".join("{0}/{1}".format(*shard) for shard in sorted(slices)) or "none"))
+    return set().union(*(ran for ran, _ in slices.values())), [tests for _, tests in slices.values()]
+
+
+def merge(paths, out, root=".", traced=None):
     """Write to out, for each test, the first record that holds under root and was made from the test file as root
-    holds it, and return (kept, dropped): {test: record} and the tests left with none. A test named in a traced file
-    (save_records' KSTYLEUI_DEPS_TRACED, what a slice traced in this run) takes its record only from those; any other
-    test takes the first such record in the cache files at paths. Nothing is written when nothing holds.
-    A record's seen rarely covers its own test file, so without the sha check a slice's restored copy made from an
-    older version of the test would win over the fresh one a later slice traced, and a deleted test would keep a
-    record. seen covers only what its own record names, so a restored copy can hold while missing a file the fresh
-    trace read: for a test that ran, the copy it was traced from is the only one that counts."""
-    memo, kept, tried, ran = {}, {}, set(), set()
-    for group in (traced, paths):
-        for path in group:
-            for test, record in load_cache(path).items():
+    holds it, and return (kept, dropped): {test: record} and the tests left with none. With traced (load_traced's
+    files), a test a slice ran takes its record only from the records that slice traced, and any other test the
+    first such record in the cache files at paths. Nothing is written when nothing holds or traced misses a slice.
+    A record's seen rarely covers its own test file, so without the sha check a restored copy made from an older
+    version of the test would be kept, and a deleted test would keep a record. seen covers only what its own record
+    names, so a restored copy can hold while missing a file a new trace read: for a test that ran, only its trace counts."""
+    ran, fresh = load_traced(traced) if traced is not None else (set(), [])
+    memo, kept, tried = {}, {}, set()
+    for group, skip in ((fresh, set()), ([load_cache(path) for path in paths], ran)):
+        for tests in group:
+            for test, record in tests.items():
                 key = (test, record.get("seen"), record.get("sha"))
-                if test in kept or test in ran or key in tried:
+                if test in kept or test in skip or key in tried:
                     continue
                 tried.add(key)
                 if record.get("sha") and record["sha"] == fingerprint(os.path.join(root, test)) and holds(record, root, memo):
                     kept[test] = record
-        ran = {key[0] for key in tried}
     if kept:
         write_cache(out, kept)
-    return kept, {key[0] for key in tried} - set(kept)
+    return kept, ({key[0] for key in tried} | ran) - set(kept)
 
 
 def load_cache(path):
@@ -203,11 +237,15 @@ def save_cache(path, records, start=None):
 
 
 def write_cache(path, tests):
+    write_json(path, {"version": VERSION, "tests": tests})
+
+
+def write_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
-        json.dump({"version": VERSION, "tests": tests}, out, indent=1, sort_keys=True)
+        json.dump(data, out, indent=1, sort_keys=True)
         out.write("\n")
     os.replace(temp, path)
 
@@ -441,11 +479,15 @@ def main(argv=None):
     joined = commands.add_parser("merge", help="write the records in CACHE files that hold in this working copy to OUT")
     joined.add_argument("--out", required=True, help="the cache file to write; left alone when no record holds")
     joined.add_argument("caches", nargs="*", metavar="CACHE")
-    joined.add_argument("--traced", nargs="*", default=[], metavar="TRACED",
-                        help="files of the records traced in this run; a test they name takes its record only from them")
+    joined.add_argument("--traced", nargs="+", required=True, metavar="TRACED",
+                        help="every slice's file of the tests it ran and the records it traced (KSTYLEUI_DEPS_TRACED)")
     args = parser.parse_args(argv)
-    kept, dropped = merge(args.caches, args.out, traced=args.traced)
-    fresh = set().union(*(load_cache(path) for path in args.traced)) & set(kept)
+    try:
+        kept, dropped = merge(args.caches, args.out, traced=args.traced)
+    except MissingSlices as error:
+        print("records: {0}; wrote nothing".format(error))
+        return 1
+    fresh = load_traced(args.traced)[0] & set(kept)
     wrote = "wrote {0}, sha256 {1}".format(args.out, hashlib.sha256(Path(args.out).read_bytes()).hexdigest()) if kept else "wrote nothing"
     print("records: kept {0} that hold at this commit, {1} of them traced in this run, from {2} files and dropped {3}; {4}".format(
         len(kept), len(fresh), sum(1 for path in args.caches + args.traced if Path(path).is_file()), len(dropped), wrote))

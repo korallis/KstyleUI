@@ -497,39 +497,79 @@ class MergeTest(GitRepoCase):
         self.assertEqual(affected.merge([str(one)], out, self.repo), ({}, {"test-a.lua", "test-gone.lua"}),
                          "a record with no test file hash is never kept, even for a test that is not there")
 
+    def traced(self, name, shard, ran, tests=None):
+        """Write save_traced's file for slice shard (I, N) that ran the tests ran and traced tests, and return its path."""
+        path = self.repo / name
+        with mock.patch.dict(os.environ, {"KSTYLEUI_DEPS_TRACED": str(path)}):
+            affected.save_traced(ran, tests or {}, shard)
+        return str(path)
+
     def test_a_test_that_ran_keeps_only_the_record_it_traced_even_where_a_restored_copy_holds(self):
         # Review finding: seen covers only the files its own record names, so a restored copy that never listed y.lua
         # still holds; only the new trace knows the test reads y.lua.
-        self.commit({"x.lua": "1\n", "y.lua": "1\n", "test-a.lua": "a\n", "test-b.lua": "b\n", "test-c.lua": "c\n"})
+        self.commit({"x.lua": "1\n", "y.lua": "1\n", "test-a.lua": "a\n", "test-b.lua": "b\n", "test-c.lua": "c\n",
+                     "test-d.lua": "d\n"})
         restored, traced = self.made("test-a.lua", "x.lua"), self.made("test-a.lua", "x.lua", "y.lua")
         other, unweighed = self.made("test-b.lua", "y.lua"), self.made("test-c.lua", "x.lua")
         del unweighed["seen"]
         self.assertTrue(affected.holds(restored, str(self.repo), {}), "the restored copy holds at this commit")
-        one, two, fresh, out = (self.repo / name for name in ("one.json", "two.json", "fresh.json", "out.json"))
-        affected.write_cache(one, {"test-a.lua": restored, "test-b.lua": other, "test-c.lua": self.made("test-c.lua", "x.lua")})
-        affected.write_cache(two, {"test-a.lua": traced, "test-b.lua": other, "test-c.lua": unweighed})
-        affected.write_cache(fresh, {"test-a.lua": traced, "test-c.lua": unweighed})
+        restored_all = {"test-a.lua": restored, "test-b.lua": other, "test-c.lua": self.made("test-c.lua", "x.lua"),
+                        "test-d.lua": self.made("test-d.lua", "x.lua")}
+        one, two, out = (self.repo / name for name in ("one.json", "two.json", "out.json"))
+        affected.write_cache(one, restored_all)
+        affected.write_cache(two, dict(restored_all, **{"test-a.lua": traced, "test-c.lua": unweighed}))
         self.assertEqual(affected.merge([str(one), str(two)], out, self.repo)[0]["test-a.lua"], restored,
                          "told nothing of what ran, the first copy that holds wins")
-        kept, dropped = affected.merge([str(one), str(two)], out, self.repo, traced=[str(fresh), str(self.repo / "missing.json")])
+        # Slice 2 ran test-a, test-c and test-d; test-d passed with no readable trace, so it ran with no record.
+        slices = [self.traced("t1.json", (1, 2), []),
+                  self.traced("t2.json", (2, 2), ["test-a.lua", "test-c.lua", "test-d.lua"],
+                              {"test-a.lua": traced, "test-c.lua": unweighed})]
+        kept, dropped = affected.merge([str(one), str(two)], out, self.repo, traced=slices)
         self.assertEqual(kept, {"test-a.lua": traced, "test-b.lua": other}, "test-b did not run, so its restored copy stands")
-        self.assertEqual(dropped, {"test-c.lua"}, "test-c ran, so a trace that cannot be weighed leaves it with no record, not the restored one")
+        self.assertEqual(dropped, {"test-c.lua", "test-d.lua"},
+                         "a test that ran with a trace that cannot be weighed, or with none, keeps no restored copy")
         self.assertEqual(affected.load_cache(out), kept)
+
+    def test_traced_files_must_show_every_slice_or_nothing_is_written(self):
+        # Review finding: a slice whose file is missing could have run any test, so its restored copies prove nothing.
+        self.commit({"x.lua": "1\n", "test-a.lua": "a\n"})
+        one, out = self.repo / "one.json", self.repo / "out.json"
+        affected.write_cache(one, {"test-a.lua": self.made("test-a.lua", "x.lua")})
+        first, second = self.traced("t1.json", (1, 2), []), self.traced("t2.json", (2, 2), [])
+        (self.repo / "old.json").write_text(json.dumps({"version": affected.VERSION, "tests": {}}), encoding="utf-8")
+        older = self.traced("t3.json", (1, 2), [])
+        data = json.loads(Path(older).read_text(encoding="utf-8"))
+        Path(older).write_text(json.dumps(dict(data, version=affected.VERSION - 1)), encoding="utf-8")
+        for traced, why in (([], "none"), ([first], "slice 2 of 2 is missing"), ([first, first], "slice 1 twice"),
+                            ([first, second, self.traced("t4.json", (3, 3), [])], "slices of two different runs"),
+                            ([first, str(self.repo / "missing.json")], "a file that is not there"),
+                            ([first, str(self.repo / "old.json")], "a records file that does not say which tests ran"),
+                            ([older, second], "an older version's file")):
+            with self.subTest(why):
+                with self.assertRaises(affected.MissingSlices):
+                    affected.merge([str(one)], out, self.repo, traced=traced)
+                self.assertFalse(out.exists())
+        self.assertEqual(affected.merge([str(one)], out, self.repo, traced=[second, first])[0], affected.load_cache(one))
 
     def test_the_command_reports_what_it_kept(self):
         self.commit({"y.lua": "1\n", "test-b.lua": "b\n", "test-c.lua": "c\n"})
-        cache, fresh = self.repo / "one.json", self.repo / "fresh.json"
-        affected.save_cache(cache, {"test-b.lua": self.made("test-b.lua", "y.lua"), "test-c.lua": self.made("test-c.lua", "y.lua")})
-        affected.save_cache(fresh, {"test-c.lua": self.made("test-c.lua", "y.lua")})
-        command = [sys.executable, str(REGRESSION / "affected.py"), "merge", "--out", "out.json", "one.json"]
-        for extra, traced, files in (([], 0, 1), (["--traced", "fresh.json", "missing.json"], 1, 2)):
-            with self.subTest(traced=extra):
-                done = subprocess.run(command + extra, cwd=self.repo, capture_output=True, text=True)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                digest = hashlib.sha256((self.repo / "out.json").read_bytes()).hexdigest()
-                self.assertEqual(done.stdout, "records: kept 2 that hold at this commit, {0} of them traced in this run, from {1} files "
-                                              "and dropped 0; wrote out.json, sha256 {2}\n".format(traced, files, digest))
-                self.assertEqual(sorted(affected.load_cache(self.repo / "out.json")), ["test-b.lua", "test-c.lua"])
+        cache = self.repo / "one.json"
+        records = {"test-b.lua": self.made("test-b.lua", "y.lua"), "test-c.lua": self.made("test-c.lua", "y.lua")}
+        affected.save_cache(cache, records)
+        self.traced("fresh.json", None, ["test-c.lua"], {"test-c.lua": records["test-c.lua"]})
+        command = [sys.executable, str(REGRESSION / "affected.py"), "merge", "--out", "out.json", "one.json", "--traced"]
+        done = subprocess.run(command + ["fresh.json"], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        digest = hashlib.sha256((self.repo / "out.json").read_bytes()).hexdigest()
+        self.assertEqual(done.stdout, "records: kept 2 that hold at this commit, 1 of them traced in this run, from 2 files "
+                                      "and dropped 0; wrote out.json, sha256 " + digest + "\n")
+        self.assertEqual(sorted(affected.load_cache(self.repo / "out.json")), ["test-b.lua", "test-c.lua"])
+        (self.repo / "out.json").unlink()
+        done = subprocess.run(command + ["missing.json"], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertTrue(done.stdout.startswith("records: missing.json does not say which tests its slice ran"), done.stdout)
+        self.assertTrue(done.stdout.endswith("; wrote nothing\n"), done.stdout)
+        self.assertFalse((self.repo / "out.json").exists())
 
 
 @unittest.skipUnless(lua() and BASH, "needs a Lua interpreter and bash")
@@ -594,18 +634,38 @@ class RunAllAffectedTest(GitRepoCase):
         self.assertIn("Mod/a.lua changed", result.stdout)
         self.assertTrue(result.stdout.rstrip().endswith("(affected mode: 2 of 4 test files ran; the other 2 did not; the nightly run runs them all)"))
 
-    def test_a_run_writes_the_records_it_traced_and_only_those_to_the_traced_file(self):
-        # Review finding: the checks workflow's save job must tell a slice's new traces from the records it restored.
+    def test_a_run_writes_its_slice_the_tests_it_ran_and_the_records_it_traced_to_the_traced_file(self):
+        # Review findings: the checks workflow's save job must tell a slice's new traces from the records it restored,
+        # and know which tests ran even where a trace is missing or no test ran.
         self.affected()
         traced = self.repo / "traced.json"
+        result = self.affected(verify="1", traced=traced)
+        self.assertEqual(self.ran(result), [])
+        self.assertEqual(json.loads(traced.read_text(encoding="utf-8"))["ran"], [], "a run of no test still says so")
         self.write({"Mod/a.lua": "return 1 -- edited\n"})
         result = self.affected(verify="1", traced=traced)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.ran(result), ["test-a", "test-d"])
-        written, cache = affected.load_cache(traced), affected.load_cache(self.cache)
-        self.assertEqual(sorted(written), ["Tools/regression/test-a.lua", "Tools/regression/test-d.lua"])
+        written, cache = json.loads(traced.read_text(encoding="utf-8")), affected.load_cache(self.cache)
+        self.assertEqual((written["shard"], written["ran"]), ([1, 1], ["Tools/regression/test-a.lua", "Tools/regression/test-d.lua"]))
         self.assertEqual(len(cache), 4, "the cache file still carries the records of the tests that did not run")
-        self.assertEqual(written, {test: cache[test] for test in written})
+        self.assertEqual(written["tests"], {test: cache[test] for test in written["ran"]})
+
+    def test_a_test_that_passes_with_no_readable_trace_is_listed_as_run_with_no_record(self):
+        # Review finding: the run still passes, as records never decide the gate, but the save must not take the
+        # restored copy for a test that ran.
+        self.affected()
+        before = affected.load_cache(self.cache)["Tools/regression/test-c.lua"]
+        self.commit({"Tools/regression/test-c.lua": 'assert(os.remove(os.getenv("KSTYLEUI_TRACE")))\n'}, "c drops its trace")
+        traced = self.repo / "traced.json"
+        result = self.affected(verify="1", traced=traced)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.ran(result), ["test-c"])
+        written = json.loads(traced.read_text(encoding="utf-8"))
+        self.assertEqual((written["ran"], written["tests"]), (["Tools/regression/test-c.lua"], {}))
+        self.assertEqual(affected.load_cache(self.cache)["Tools/regression/test-c.lua"], before)
+        ran, fresh = affected.load_traced([str(traced)])
+        self.assertEqual((ran, fresh), ({"Tools/regression/test-c.lua"}, [{}]))
 
     def test_a_record_restored_from_another_commit_counts_only_where_the_files_it_read_are_unchanged(self):
         # Review finding on the checks workflow: a nightly record made before a helper started loading Mod/b.lua

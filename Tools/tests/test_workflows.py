@@ -298,6 +298,8 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn("        if: github.event_name != 'pull_request'\n", upload)
         self.assertIn("          path: |\n            /home/runner/lua-deps.json\n            /home/runner/lua-deps-traced.json\n", upload)
         self.assertIn("          overwrite: true\n", steps_after(upload, 0), "a rerun slice must replace its own upload")
+        self.assertIn("          if-no-files-found: warn\n", steps_after(upload, 0),
+                      "a slice with no traced file is shown, and its tests still decide whether it passes")
         self.assertIn("      KSTYLEUI_DEPS_CACHE: /home/runner/lua-deps.json\n", jobs["lua"])
         self.assertIn("      KSTYLEUI_DEPS_TRACED: /home/runner/lua-deps-traced.json\n", jobs["lua"])
         job = jobs["lua-deps"]
@@ -319,45 +321,53 @@ class WorkflowsTest(unittest.TestCase):
             (root / "Tools" / "regression" / "affected.py").write_bytes((REPO / "Tools" / "regression" / "affected.py").read_bytes())
             (root / "x.lua").write_text("1\n", encoding="utf-8")
             (root / "y.lua").write_text("1\n", encoding="utf-8")
-            for name in ("test-1.lua", "test-2.lua", "test-3.lua"):
+            for name in ("test-1.lua", "test-2.lua", "test-3.lua", "test-4.lua"):
                 (root / "Tools" / "regression" / name).write_text("-- " + name + "\n", encoding="utf-8")
             subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
             subprocess.run(["git", "add", "-A"], cwd=root, env=env, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, env=env, check=True)
-            holds, both, sha1, sha2, sha3 = subprocess.run(
+            holds, both, sha2, sha3, sha4 = subprocess.run(
                 ["python3", "-c", "import sys; sys.path.insert(0, 'Tools/regression'); import affected; "
                  "print(affected.seen({'files': ['x.lua']}), affected.seen({'files': ['x.lua', 'y.lua']}), "
-                 "*(affected.fingerprint('Tools/regression/test-' + n + '.lua') for n in '123'))"],
+                 "*(affected.fingerprint('Tools/regression/test-' + n + '.lua') for n in '234'))"],
                 cwd=root, capture_output=True, text=True, check=True).stdout.split()
 
             def record(seen, made_from, note, files=("x.lua",)):
                 return {"files": list(files), "idle": [], "listings": [], "names": [], "sha": made_from, "seen": seen, "note": note}
-            shards = root / "shards"
-            fresh = {"Tools/regression/test-1.lua": record(holds, sha1, "traced"),
-                     "Tools/regression/test-3.lua": record(both, sha3, "traced", ("x.lua", "y.lua"))}
-            # Slice 1 restored a copy of test-3 that holds but never listed y.lua; slice 2 ran test-1 and test-3.
-            slices = {"lua-deps-1": {"lua-deps.json": {"Tools/regression/test-1.lua": record(holds, "an older test-1.lua", "restored"),
-                                                       "Tools/regression/test-3.lua": record(holds, sha3, "restored")}},
-                      "lua-deps-2": {"lua-deps.json": dict(fresh, **{"Tools/regression/test-2.lua": record("made on another commit", sha2, "stale")}),
-                                     "lua-deps-traced.json": fresh}}
+            test = "Tools/regression/test-{0}.lua".format
+            fresh = {test(3): record(both, sha3, "traced", ("x.lua", "y.lua"))}
+            # No slice ran test-1, test-2 or test-4, so their restored copies stand only where they hold: test-1's was made
+            # from an older test file and test-2's read hash is another commit's. Slice 2 ran test-3, whose restored copy in
+            # slice 1 holds but never listed y.lua.
+            restored = {test(1): record(holds, "an older test-1.lua", "restored"), test(2): record("made on another commit", sha2, "stale"),
+                        test(3): record(holds, sha3, "restored"), test(4): record(holds, sha4, "restored")}
+            slices = {"lua-deps-1": {"lua-deps.json": {"version": 4, "tests": restored},
+                                     "lua-deps-traced.json": {"version": 4, "shard": [1, 2], "ran": [], "tests": {}}},
+                      "lua-deps-2": {"lua-deps.json": {"version": 4, "tests": dict(restored, **fresh)},
+                                     "lua-deps-traced.json": {"version": 4, "shard": [2, 2], "ran": [test(3)], "tests": fresh}}}
+            shards, partial = root / "shards", root / "partial"
             for name, files in slices.items():
-                (shards / name).mkdir(parents=True)
-                for file, tests in files.items():
-                    (shards / name / file).write_text(json.dumps({"version": 4, "tests": tests}), encoding="utf-8")
-            for folder, saved in ((shards, {"test-1.lua": "traced", "test-3.lua": "traced"}), (root / "none", None)):
+                for folder in (shards, partial):
+                    (folder / name).mkdir(parents=True)
+                    for file, data in files.items():
+                        (folder / name / file).write_text(json.dumps(data), encoding="utf-8")
+            (partial / "lua-deps-1" / "lua-deps-traced.json").unlink()
+            for folder, saved in ((shards, {"test-3.lua": "traced", "test-4.lua": "restored"}), (partial, None), (root / "none", None)):
                 with self.subTest(folder=folder.name):
                     out, records = root / ("out-" + folder.name), root / ("records-" + folder.name + ".json")
                     done = subprocess.run(["bash", "-e", "-c", script], cwd=root, capture_output=True, text=True,
                                           env=dict(env, SHARDS=str(folder), RECORDS=str(records), GITHUB_OUTPUT=str(out)))
-                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                     if saved is None:
-                        self.assertFalse(out.exists() or records.exists(), "no slice left records, so nothing is saved")
+                        self.assertNotEqual(done.returncode, 0, "a slice with no file of the tests it ran fails the save")
+                        self.assertFalse(out.exists() or records.exists(), "and nothing is saved")
                         continue
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                     self.assertEqual(out.read_text(encoding="utf-8"), "saved=true\n")
                     tests = json.loads(records.read_text(encoding="utf-8"))["tests"]
                     self.assertEqual({Path(test).name: record["note"] for test, record in tests.items()}, saved,
                                      "the copy made from an older test file and the record made on another commit are dropped, "
-                                     "and a test a slice ran keeps the record it traced over a restored copy that also holds")
+                                     "a test a slice ran keeps the record it traced over a restored copy that also holds, "
+                                     "and a test no slice ran keeps its restored copy that holds")
 
     def test_a_pull_request_restores_the_records_saved_for_its_merge_base_first(self):
         # Review finding: the newest records may belong to a commit after the base, which leaves out every test it reaches.

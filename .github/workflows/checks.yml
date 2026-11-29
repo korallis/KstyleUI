@@ -110,12 +110,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lua-deps-${{ matrix.shard }}
-          # The records this slice restored, updated with the ones it traced, and the traced ones alone.
+          # The records this slice restored, updated with the ones it traced, and which slice it was, the tests it ran
+          # and the records it traced.
           path: |
             /home/runner/lua-deps.json
             /home/runner/lua-deps-traced.json
-          # A slice that ran no test and restored no records has no file.
-          if-no-files-found: ignore
+          # Every run writes the second file, even one that ran no test. A slice that could not write it still passes its
+          # tests; the lua-deps job then saves nothing.
+          if-no-files-found: warn
           # A rerun slice replaces its own upload from the earlier attempt, which would otherwise fail on the name; a slice
           # that is not rerun keeps its upload for the lua-deps job.
           overwrite: true
@@ -145,6 +147,7 @@ jobs:
         # Each slice's file also carries the records it restored, some made on an older commit; only those made from the
         # test file as this commit holds it, whose files, listings and tracked names are unchanged here, are kept. A test
         # a slice ran keeps only the record it traced: a restored copy can hold while missing a file the new trace read.
+        # The merge fails, saving nothing, unless every slice's second file says which tests it ran.
         run: |
           python3 Tools/regression/affected.py merge --out "$RECORDS" "$SHARDS"/*/lua-deps.json --traced "$SHARDS"/*/lua-deps-traced.json
           if [ -f "$RECORDS" ]; then echo saved=true >> "$GITHUB_OUTPUT"; fi

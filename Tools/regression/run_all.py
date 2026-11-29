@@ -553,6 +553,11 @@ def main(argv):
             affected.save_records(records)
         except OSError as error:
             print("affected: could not save what the tests load to {0}: {1}".format(affected.cache_path(), error))
+    if args.affected:
+        try:
+            affected.save_traced(tests, records, args.slice)
+        except OSError as error:
+            print("affected: could not save which tests ran to {0}: {1}".format(os.environ.get("KSTYLEUI_DEPS_TRACED"), error))
 
     print("slowest:")
     ranked = sorted(tests, key=lambda path: results[path]["seconds"], reverse=True)
