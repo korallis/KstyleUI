@@ -506,7 +506,7 @@ function Layouts.ActionBarGrid(class, key, cfg, style)
 		local _, _, _, _, cell, spacing = Layouts.MedallionsGroup(class)
 		size = Layouts.SlabJoined(saved) and saved.bar1 and saved.bar1.size or size
 		rows, perRow, gap, size = 1, count, spacing * size / grid.size, cell * size / grid.size
-	elseif saved.extraBarsApplied == "fives" and (key == "actionbars.bar1" or key == "actionbars.bar2") then
+	elseif saved.extraBarsApplied == "fives" and (key == "actionbars.bar1" or key == "actionbars.bar2") and (style ~= "medallions" or saved.slabApplied ~= "detached") then
 		local _, _, _, _, cell, spacing = Layouts.MedallionsGroup(class)
 		if cfg.spacing == nil then gap = spacing * size / grid.size end
 		size = cell * size / grid.size

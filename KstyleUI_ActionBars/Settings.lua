@@ -225,77 +225,6 @@ local function Copy(value)
 	return out
 end
 
-local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
-
-function ns.ApplyExtraBars()
-	local settings = K.Store.Module("ActionBars")
-	local wanted = settings.extraBarsLayout
-	if wanted == settings.extraBarsApplied then return false end
-	if InCombatLockdown() then
-		ns.QueueApply()
-		return false
-	end
-	local layouts, aspect = K.Setup.Layouts, K.Scale.Aspect()
-	if wanted ~= "off" and not layouts.EXTRA_BAR_KINDS[wanted] then return false end
-	local main, preset = layouts.ExtraBarsMain(wanted, aspect)
-	local positions = K.Store.Layout()
-	local previous = settings.extraBarsPrevious
-	local fresh, reshaped = settings.extraBarsApplied == "off", main ~= nil
-	for _, key in ipairs(EXTRA_BARS) do
-		local element = "actionbars." .. key
-		local upper = key == "bar4" or key == "bar5"
-		if key == "bar4" then preset = layouts.ExtraBarsPreset(wanted, aspect) end
-		local fields = upper and preset or not upper and main
-		if fields then
-			if fresh or not previous[key] then
-				previous[key] = { settings = Copy(settings[key]) }
-				if upper then previous[key].position, previous[key].styled = Copy(positions[element]), Copy(positions["medallions:" .. element]) end
-			end
-			for field, value in pairs(fields) do settings[key][field] = value end
-			if upper then positions["medallions:" .. element] = nil end
-		elseif previous[key] then
-			settings[key] = Copy(previous[key].settings)
-			for field, value in pairs(defaults[key]) do if settings[key][field] == nil then settings[key][field] = Copy(value) end end
-			if upper then
-				positions[element] = Copy(previous[key].position)
-				positions["medallions:" .. element] = Copy(previous[key].styled)
-			else
-				reshaped = true
-			end
-			previous[key] = nil
-		end
-	end
-	local was = settings.extraBarsApplied
-	settings.extraBarsApplied = wanted
-	if preset and reshaped then
-		for _, key in ipairs({ "bar1", "bar2" }) do
-			if ns.bars[key] then ns.bars[key]:Apply(true) end
-		end
-	end
-	if preset then
-		local rootWidth = K.Layout.RootSize()
-		local _, _, _, gap = layouts.ActionBarGrid(aspect, "actionbars.bar1", nil, "medallions")
-		for i, key in ipairs({ "bar4", "bar5" }) do
-			local parent = i == 1 and "actionbars.bar1" or "actionbars.bar2"
-			local x, y, w, h = K.Layout.Rect(parent)
-			if wanted == "fives" then
-				local lower = positions["medallions:" .. parent]
-				local scale = type(lower) == "table" and lower.scale
-				positions["medallions:actionbars." .. key] = scale and { scale = scale } or nil
-			elseif x then
-				local scale = wanted == "rows" and K.Layout.Get(parent).scale or 1
-				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
-				local center = x + w / 2 - rootWidth / 2
-				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
-				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = wanted == "rows" and y + h + gap or y + h - bh, scale = scale }
-			end
-		end
-	end
-	if not preset then settings.extraBarsPrevious = {} end
-	K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", wanted, was)
-	return wanted
-end
-
 local JOIN_FIELDS = { "size", "spacing", "rows", "perRow", "orientation", "growth", "split", "reverse", "showEmpty" }
 local PLACE_FIELDS = { "anchor", "x", "y" }
 local PAIR = { "bar1", "bar2" }
@@ -335,16 +264,125 @@ local function Swap(settings, medallions)
 	return moved
 end
 
+local function Detached(cfg, share, buttons, legacy)
+	local _, _, _, _, cell, gap = K.Setup.Layouts.MedallionsGroup(K.Scale.Aspect())
+	cfg.size, cfg.spacing = cell * share, gap * share
+	if legacy then return end
+	cfg.rows, cfg.perRow, cfg.orientation, cfg.growth, cfg.split = 1, buttons, "HORIZONTAL", "RIGHTDOWN", "off"
+	cfg.reverse, cfg.showEmpty = false, true
+end
+
+local function ClearPlace(key)
+	local styled = "medallions:actionbars." .. key
+	local entry = K.Layout.Saved(styled)
+	if entry and entry.anchor then
+		for _, field in ipairs(PLACE_FIELDS) do entry[field] = nil end
+		K.Layout.Save(styled, entry)
+	end
+end
 
 local function ClearPlaces()
-	for _, key in ipairs(PAIR) do
-		local styled = "medallions:actionbars." .. key
-		local entry = K.Layout.Saved(styled)
-		if entry and entry.anchor then
-			for _, field in ipairs(PLACE_FIELDS) do entry[field] = nil end
-			K.Layout.Save(styled, entry)
+	for _, key in ipairs(PAIR) do ClearPlace(key) end
+end
+
+local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
+
+function ns.ApplyExtraBars()
+	local settings = K.Store.Module("ActionBars")
+	local wanted = settings.extraBarsLayout
+	if wanted == settings.extraBarsApplied then return false end
+	if InCombatLockdown() then
+		ns.QueueApply()
+		return false
+	end
+	local layouts, aspect = K.Setup.Layouts, K.Scale.Aspect()
+	if wanted ~= "off" and not layouts.EXTRA_BAR_KINDS[wanted] then return false end
+	local main, preset = layouts.ExtraBarsMain(wanted, aspect)
+	local positions = K.Store.Layout()
+	local previous = settings.extraBarsPrevious
+	local fresh, reshaped = settings.extraBarsApplied == "off", main ~= nil
+	local held = {}
+	for _, key in ipairs(EXTRA_BARS) do
+		local element = "actionbars." .. key
+		local upper = key == "bar4" or key == "bar5"
+		if key == "bar4" then preset = layouts.ExtraBarsPreset(wanted, aspect) end
+		local fields = upper and preset or not upper and main
+		local kept = not upper and (fields or previous[key]) and settings.slabPrevious[key]
+		if kept then
+			local now = kept.own
+			if kept.settings then
+				now = Fields(settings[key])
+				Put(settings[key], kept.settings)
+			end
+			held[key] = { kept = kept, detached = now, earlier = previous[key] and previous[key].detached }
+		end
+		if fields then
+			if fresh or not previous[key] then
+				previous[key] = { settings = Copy(settings[key]), detached = held[key] and Copy(held[key].detached) }
+				if upper then previous[key].position, previous[key].styled = Copy(positions[element]), Copy(positions["medallions:" .. element]) end
+			end
+			for field, value in pairs(fields) do settings[key][field] = value end
+			if upper then positions["medallions:" .. element] = nil end
+		elseif previous[key] then
+			settings[key] = Copy(previous[key].settings)
+			for field, value in pairs(defaults[key]) do if settings[key][field] == nil then settings[key][field] = Copy(value) end end
+			if upper then
+				positions[element] = Copy(previous[key].position)
+				positions["medallions:" .. element] = Copy(previous[key].styled)
+			else
+				reshaped = true
+			end
+			previous[key] = nil
 		end
 	end
+	local grid = layouts.Grid("actionbars.bar1")
+	local share = (settings.bar1.size or grid.size) / grid.size
+	for _, key in ipairs(PAIR) do
+		local hold = held[key]
+		if hold then
+			local cfg, detached = settings[key], hold.earlier
+			if main or not detached then
+				detached = Fields(cfg)
+				Detached(detached, share, cfg.buttons)
+				if not main then ClearPlace(key) end
+			end
+			if hold.kept.settings then
+				hold.kept.settings = Fields(cfg)
+				Put(cfg, detached)
+			else
+				hold.kept.own = detached
+			end
+		end
+	end
+	local was = settings.extraBarsApplied
+	settings.extraBarsApplied = wanted
+	if preset and reshaped then
+		for _, key in ipairs({ "bar1", "bar2" }) do
+			if ns.bars[key] then ns.bars[key]:Apply(true) end
+		end
+	end
+	if preset then
+		local rootWidth = K.Layout.RootSize()
+		local _, _, _, gap = layouts.ActionBarGrid(aspect, "actionbars.bar1", nil, "medallions")
+		for i, key in ipairs({ "bar4", "bar5" }) do
+			local parent = i == 1 and "actionbars.bar1" or "actionbars.bar2"
+			local x, y, w, h = K.Layout.Rect(parent)
+			if wanted == "fives" then
+				local lower = positions["medallions:" .. parent]
+				local scale = type(lower) == "table" and lower.scale
+				positions["medallions:actionbars." .. key] = scale and { scale = scale } or nil
+			elseif x then
+				local scale = wanted == "rows" and K.Layout.Get(parent).scale or 1
+				local bw, bh = layouts.ActionBarFootprint(aspect, "actionbars." .. key, "medallions")
+				local center = x + w / 2 - rootWidth / 2
+				if wanted == "beside" then center = center + (i == 1 and -1 or 1) * (w / 2 + 2 * layouts.MEDALLIONS_SLAB.pad + gap + bw / 2) end
+				positions["medallions:actionbars." .. key] = { anchor = "BOTTOM", x = center, y = wanted == "rows" and y + h + gap or y + h - bh, scale = scale }
+			end
+		end
+	end
+	if not preset then settings.extraBarsPrevious = {} end
+	K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", wanted, was)
+	return wanted
 end
 
 function ns.ApplyJoin(legacy)
@@ -366,7 +404,6 @@ function ns.ApplyJoin(legacy)
 	local layout = K.Layout.Identity()
 	local restore = joined and layout ~= nil and previous.layout == layout
 	local grid = layouts.Grid("actionbars.bar1")
-	local _, _, _, _, cell, gap = layouts.MedallionsGroup(K.Scale.Aspect())
 	local share = legacy and 1 or (settings.bar1.size or grid.size) / grid.size
 	if not joined and not legacy then previous.crest = ns.Slab.KeepCrest() end
 	local seated = {}
@@ -386,12 +423,8 @@ function ns.ApplyJoin(legacy)
 			end
 		elseif not joined then
 			previous[key] = { settings = Fields(cfg), place = KeepPlace(K.Layout.Saved(styled)) }
-			cfg.size, cfg.spacing = cell * share, gap * share
-			if not legacy then
-				cfg.rows, cfg.perRow, cfg.orientation, cfg.growth, cfg.split = 1, cfg.buttons, "HORIZONTAL", "RIGHTDOWN", "off"
-				cfg.reverse, cfg.showEmpty = false, true
-				places[key] = KeepPlace(K.Layout.Get("actionbars." .. key))
-			end
+			Detached(cfg, share, cfg.buttons, legacy)
+			if not legacy then places[key] = KeepPlace(K.Layout.Get("actionbars." .. key)) end
 		end
 	end
 	if joined then settings.slabPrevious = {} end
