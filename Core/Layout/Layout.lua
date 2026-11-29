@@ -762,12 +762,14 @@ local function Placeable(el, s)
 end
 
 local function OwnSize(el, frame, f, pixel)
-	local w, h = ns.Widgets.AskedSize(frame)
+	local w, h = ns.Widgets.TakeSize(frame)
 	if not w then
-		local sw, sh = el.snapWidth, el.snapHeight
 		w, h = FrameSize(frame)
-		if sw and abs(w - sw) * f < pixel / 1000 and abs(h - sh) * f < pixel / 1000 then
-			return el.ownWidth, el.ownHeight
+		if el.snapWidth and abs(w - el.snapWidth) * f < pixel / 1000 then
+			w = el.ownWidth
+		end
+		if el.snapHeight and abs(h - el.snapHeight) * f < pixel / 1000 then
+			h = el.ownHeight
 		end
 	end
 	el.ownWidth, el.ownHeight = w, h

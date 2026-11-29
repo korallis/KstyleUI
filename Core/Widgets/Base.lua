@@ -1288,8 +1288,13 @@ local function Asked(region, record)
 	return nil
 end
 
-function Widgets.AskedSize(region)
-	return Asked(region, helped[region])
+function Widgets.TakeSize(region)
+	local record = helped[region]
+	local w, h = Asked(region, record)
+	if record then
+		record.size = nil
+	end
+	return w, h
 end
 
 local function PlaceRecorded(region, record)
