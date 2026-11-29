@@ -45,7 +45,7 @@ local function Gap(a, b)
 	return math.max(0, a[1] - b[3], b[1] - a[3], a[2] - b[4], b[2] - a[4])
 end
 
-local checked, modelled = 0, 0
+local checked = 0
 local function Check(env, K, case, label, sizes)
 	local ns = env._addons.KstyleUI_ActionBars
 	-- A plate reaches this pad past its buttons, so an upper row further up than this would no longer read as part of the slab.
@@ -67,16 +67,14 @@ local function Check(env, K, case, label, sizes)
 		assert(upper[1] >= lower[1] - pixel and upper[3] <= lower[3] + pixel, string.format("%s: it stands over the lower bar (%.1f..%.1f within %.1f..%.1f)", what, upper[1], upper[3], lower[1], lower[3]))
 		-- With Join off on a 16:9 screen a larger bar 1 grows in place across the crest, so standing over it must not carry bar 4 onto the crest too.
 		assert(Gap(upper, ring) > 0, string.format("%s: it stays off the drawn crest ring (%.1f..%.1f against %.1f..%.1f)", what, upper[1], upper[3], ring[1], ring[3]))
+		-- The crest's layout box, which the automatic interface size keeps clear, reaches past the drawn ring; where pixel snapping puts bars 1 and 2 one pixel into it, a row lined up with them lands there too.
 		local across = math.min(upper[3], cx + cw) - math.max(upper[1], cx)
 		assert(across <= pixel or upper[2] >= cy + ch or upper[4] <= cy, string.format("%s: it stays off the crest's layout box (%.2f units across it)", what, across))
-		do
-			-- The automatic interface size fits the places Positions gives; they must be where the row is drawn.
-			local place = positions["actionbars." .. pair[2]]
-			assert(place.anchor == "BOTTOM", what .. ": the size calculation places it by its bottom")
-			local centre = (upper[1] + upper[3]) / 2 - rootWidth / 2
-			assert(math.abs(upper[2] - place.y) <= pixel and math.abs(centre - place.x) <= pixel, string.format("%s: the size calculation counts it where it is drawn (bottom %.1f, centre %.1f; counted %.1f, %.1f)", what, upper[2], centre, place.y, place.x))
-			modelled = modelled + 1
-		end
+		-- The automatic interface size fits the places Positions gives, so they must be where the row is drawn.
+		local place = positions["actionbars." .. pair[2]]
+		assert(place.anchor == "BOTTOM", what .. ": the size calculation places it by its bottom")
+		local centre = (upper[1] + upper[3]) / 2 - rootWidth / 2
+		assert(math.abs(upper[2] - place.y) <= pixel and math.abs(centre - place.x) <= pixel, string.format("%s: the size calculation counts it where it is drawn (bottom %.1f, centre %.1f; counted %.1f, %.1f)", what, upper[2], centre, place.y, place.x))
 		checked = checked + 1
 	end
 end
@@ -124,4 +122,4 @@ for _, case in ipairs(UNEVEN) do
 	end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, label .. ": " .. tostring(env._errors[1]))
 end
-print("ok - test-actionbars-medallions-rows-raised (" .. checked .. " pairs, " .. modelled .. " against the size calculation)")
+print("ok - test-actionbars-medallions-rows-raised (" .. checked .. " pairs, each against the size calculation)")
