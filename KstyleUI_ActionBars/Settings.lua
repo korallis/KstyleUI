@@ -52,6 +52,7 @@ local function BarDefaults(def)
 		hotkey = true,
 		cooldown = true,
 		backing = false,
+		panel = "",
 	}
 	if def.kind ~= "stance" then
 		out.showEmpty = def.key ~= "bar4" and def.key ~= "bar5"
@@ -644,6 +645,25 @@ local function BarRows(schema, def)
 		add({ type = "toggle", key = key .. ".showEmpty", label = L["Show empty buttons"], help = L["Shows slots with no action as empty tiles."] })
 	end
 	add({ type = "toggle", key = key .. ".backing", label = L["Backing strip"], help = L["Draws a strip of smoked glass behind the bar's buttons."] })
+	if key ~= "consumables" then
+		add({ type = "dropdown", key = key .. ".panel", label = L["Panel"], help = L["The Medallions backdrop behind this bar. Free size draws it any size in Layout Mode."],
+			showWhen = function(settings)
+				return editing(settings) and K.HudStyle.Current() == "medallions" and not ((key == "bar1" or key == "bar2") and settings.slab ~= false)
+			end,
+			options = function(all)
+				local out = { { value = "fit", label = L["Fits the buttons"] }, { value = "free", label = L["Free size"] }, { value = "none", label = L["None"] } }
+				local cfg = K.Store.IsLoaded() and K.Store.Module("ActionBars")
+				if all then
+					out[4] = { value = "", label = L["Fits the buttons"] }
+				elseif cfg and cfg[key].panel == "" then
+					local default = ns.Slab.PanelDefault(key, cfg)
+					for _, option in ipairs(out) do
+						if option.value == default then option.value = "" end
+					end
+				end
+				return out
+			end })
+	end
 	add({ type = "toggle", key = key .. ".clickThrough", label = L["Click through"], help = L["Ignores the mouse while keys still work. Move the bar with its Layout Mode handle."] })
 	add({ type = "toggle", key = key .. ".fade", label = L["Fade until hovered"], help = L["Fades the bar until the pointer is over it."] })
 	add({

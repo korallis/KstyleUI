@@ -351,6 +351,21 @@ local function applyPreset(env, opts)
 			end
 		end
 	end
+	-- RENDER_PANELS ("bar1=free,bar2=none") picks each bar's Panel; RENDER_PANEL_SPAN ("bar1=bar2") then widens a free
+	-- panel's element from the fitted rect it was seeded with so it reaches as far past the other bar as it did past its own.
+	if K.Modules.IsEnabled("ActionBars") then
+		for bar, choice in (os.getenv("RENDER_PANELS") or ""):gmatch("([%w]+)=(%a+)") do K.Options.Write("ActionBars", bar .. ".panel", choice) end
+		env.RunTimers()
+		for bar, other in (os.getenv("RENDER_PANEL_SPAN") or ""):gmatch("([%w]+)=([%w]+)") do
+			local key = "actionbars." .. bar .. ".panel"
+			local left, bottom, width, height = K.Layout.Rect(key)
+			local own = K.Layout.Rect("actionbars." .. bar)
+			local ol, _, ow = K.Layout.Rect("actionbars." .. other)
+			assert(left and own and ol, "RENDER_PANEL_SPAN needs " .. bar .. " on Free size and " .. other .. " placed")
+			local reach = math.max(left + width, ol + ow + (own - left))
+			assert(K.Layout.Update(key, { anchor = "BOTTOMLEFT", x = math.min(left, ol - (own - left)), y = bottom, width = reach - math.min(left, ol - (own - left)), height = height }))
+		end
+	end
 	env._renderPreset = opts.layout
 	env.RunTimers()
 end

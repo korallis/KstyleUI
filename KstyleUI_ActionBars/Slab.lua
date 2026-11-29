@@ -1,4 +1,4 @@
--- Slab.lua: Medallions action slabs, editable extra rows, crest hub, pet and stance plates, sockets and effects.
+-- Slab.lua: Medallions action slabs, editable extra rows, crest hub, per-bar panels, sockets and effects.
 local _, ns = ...
 
 local K = KstyleUI
@@ -1308,20 +1308,85 @@ function Slab.LevelUp(level)
 	end
 end
 
-local sides, SIDE_BARS = {}, { "pet", "stance", "bar1", "bar2", "bar3", "bar4", "bar5" }
+local sides, panels, SIDE_BARS = {}, {}, { "pet", "stance", "bar1", "bar2", "bar3", "bar4", "bar5", "bar6" }
+local PANEL_MIN = 24
+local PANEL_FIELDS = { "anchor", "x", "y", "width", "height", "attachTo" }
+local CHOICES = { fit = true, free = true, none = true }
+
+function Slab.PanelDefault(key, cfg)
+	if key == "bar6" then
+		return "none"
+	elseif key == "bar4" or key == "bar5" then
+		return cfg.extraBarsApplied ~= "off" and "fit" or "none"
+	elseif key == "bar3" then
+		return cfg.bar3.finished and "fit" or "none"
+	end
+	return "fit"
+end
+
+function Slab.Panel(key, cfg)
+	cfg = cfg or K.Store.Module("ActionBars")
+	local choice = cfg[key] and cfg[key].panel
+	return CHOICES[choice] and choice or Slab.PanelDefault(key, cfg)
+end
+
+local function PanelKey(key)
+	return "actionbars." .. key .. ".panel"
+end
+
+local function FitInsets(key, bar, plate)
+	local action = key ~= "pet" and key ~= "stance"
+	local pad = Widgets.Snap(plate, action and Slab.Spec().pad or Slab.Side().pad)
+	local rail = key == "bar4" or key == "bar5" or key == "bar6"
+	local vertical = pad - (not rail and K.Scale.Aspect() == "16:9" and Widgets.Border(plate) or 0)
+	return bar.insetLeft - pad, vertical, pad - bar.insetRight, vertical
+end
+
+local function Seed(key, bar, plate)
+	local saved = K.Layout.Saved(PanelKey(key))
+	if saved and next(saved) then return end
+	local left, bottom, width, height = K.Layout.Rect(bar.def.element)
+	local unit = K.Scale.Root():GetEffectiveScale()
+	local own = plate:GetEffectiveScale()
+	if not (left and Plain(unit) and unit > 0 and Plain(own)) then return end
+	local l, t, r, b = FitInsets(key, bar, plate)
+	local k = own / unit
+	K.Layout.Update(PanelKey(key), {
+		anchor = "BOTTOMLEFT", x = left + l * k, y = bottom - b * k,
+		width = max(PANEL_MIN, width + (r - l) * k), height = max(PANEL_MIN, height + (t + b) * k),
+	})
+end
+
+local function PanelFrame(key, bar)
+	local frame = panels[key]
+	if not frame then
+		frame = CreateFrame("Frame", nil, K.Scale.Root())
+		Widgets.Size(frame, PANEL_MIN, PANEL_MIN)
+		K.Layout.Register(frame, PanelKey(key), { anchor = "CENTER", x = 0, y = 0 }, {
+			label = string.format(L["%s panel"], ns.Label(bar.def)), module = "ActionBars",
+			resizable = true, minWidth = PANEL_MIN, minHeight = PANEL_MIN, fields = PANEL_FIELDS,
+		})
+		panels[key] = frame
+	end
+	return frame
+end
 
 function Slab.PlaceSides(on, cfg)
 	local active = Slab.Active()
 	cfg = cfg or (on or active) and K.Store.Module("ActionBars")
-	local extra = on and state.extra
 	for _, key in ipairs(SIDE_BARS) do
 		local bar = ns.bars and ns.bars[key]
 		local plate = sides[key]
-		local wanted = key == "bar3" and active and cfg.bar3.finished or key ~= "bar3" and on
-		if key == "bar4" or key == "bar5" then
-			wanted = extra and not (Slab.joined and Slab.joined[key] and Slab.frame:IsShown())
-		elseif key == "bar1" or key == "bar2" then
-			wanted = on and state.apart == true
+		local gate = (key == "bar3" or key == "bar6") and active or key ~= "bar3" and key ~= "bar6" and on
+		if key == "bar1" or key == "bar2" then
+			gate = on and state.apart == true
+		end
+		local choice = gate and Slab.Panel(key, cfg) or "none"
+		local onSlab = (key == "bar4" or key == "bar5") and Slab.joined and Slab.joined[key] and Slab.frame:IsShown()
+		local wanted = choice == "free" or choice == "fit" and not onSlab
+		local free = bar and wanted and choice == "free" and cfg[key].enabled == true
+		if free or panels[key] then
+			K.Layout.SetLive(PanelKey(key), free and true or false)
 		end
 		if bar and wanted and not plate then
 			plate = Plate(bar.header)
@@ -1329,19 +1394,29 @@ function Slab.PlaceSides(on, cfg)
 		end
 		if plate then
 			local shown = wanted and bar:Shown() and not bar.holderHidden and not bar.gateHidden and not bar.headerHidden and not cfg[key].backing
-			if shown then
-				local action = key ~= "pet" and key ~= "stance"
-				local pad = Widgets.Snap(plate, action and Slab.Spec().pad or Slab.Side().pad)
-				local vertical = pad - (key ~= "bar4" and key ~= "bar5" and K.Scale.Aspect() == "16:9" and Widgets.Border(plate) or 0)
+			if free then
+				local frame = PanelFrame(key, bar)
+				Seed(key, bar, plate)
 				plate:ClearAllPoints()
-				plate:SetPoint("TOPLEFT", bar.holder, "TOPLEFT", bar.insetLeft - pad, vertical)
-				plate:SetPoint("BOTTOMRIGHT", bar.holder, "BOTTOMRIGHT", pad - bar.insetRight, -vertical)
+				plate:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+				plate:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+				LayPlate(plate)
+			elseif shown then
+				local l, t, r, b = FitInsets(key, bar, plate)
+				plate:ClearAllPoints()
+				plate:SetPoint("TOPLEFT", bar.holder, "TOPLEFT", l, t)
+				plate:SetPoint("BOTTOMRIGHT", bar.holder, "BOTTOMRIGHT", r, -b)
 				LayPlate(plate)
 			end
 			plate:SetShown(shown)
 		end
 	end
 	Slab.sides = sides
+end
+
+function Slab.PanelReset(key)
+	local bar, plate = ns.bars and ns.bars[key], sides[key]
+	if bar and plate and panels[key] and K.Layout.Live(PanelKey(key)) then Seed(key, bar, plate) end
 end
 
 local function SocketMask()

@@ -442,6 +442,10 @@ local function OnSetting(_, module, key)
 			RefreshVisuals()
 			return
 		end
+		if field == "panel" then
+			RefreshSlab()
+			return
+		end
 		local bar = ns.bars[barKey]
 		if bar then
 			bar:Apply()
@@ -466,6 +470,11 @@ end
 
 local function OnLayout(_, key, reason)
 	if key == "actionbars.crest" then ns.Slab.CrestMoved() end
+	local panel = type(key) == "string" and key:match("^actionbars%.(%w+)%.panel$")
+	if panel then
+		ns.Slab.PanelReset(panel)
+		return
+	end
 	local seat = (key == "actionbars.bar1" or key == "actionbars.bar2") and K.Store.Module(MODULE).slabSeat
 	if seat and seat[key:match("%.(.+)$")] and not K.Setup.Layouts.SlabSeated(key, true) then
 		seat[key:match("%.(.+)$")] = nil
