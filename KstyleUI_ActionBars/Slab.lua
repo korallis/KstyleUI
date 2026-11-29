@@ -17,7 +17,7 @@ local MARGIN, HUB_LIFT = 4, 8
 local SLAB = { pad = 9, stripGap = 3, strip = 3, bottom = 3 }
 local SIDE = { rows = 2, gap = 4, pad = 6, clear = 12 }
 local GLOW_SHARE, BLOOM_SHARE = 1.5, 1.08
-local BADGE, BADGE_RISE = 18, 4
+local BADGE, BADGE_RISE, BADGE_LIFT = 18, 4, 40
 local CREST_REST = 1
 local ICON_INSET, ICON_CROP, KEYBIND = 3, 0.08, 10
 local PARTICLES, CALM_PARTICLES, PARTICLE_SIZE, PARTICLE_RISE = 10, 5, 7, 30
@@ -197,6 +197,10 @@ local function Region(parent, layer, sublevel, path, additive)
 		t:SetBlendMode("ADD")
 	end
 	return t
+end
+
+local function LiftBadge(hub)
+	hub.badge:SetFrameLevel(hub.top:GetFrameLevel() + BADGE_LIFT)
 end
 
 local function Group(region, looping)
@@ -546,11 +550,11 @@ local function BuildMoments(hub)
 	end
 	hub.burst = burst
 
-	local plaque = Region(hub.top, "OVERLAY", 3, Slab.Texture("medLevelPlaque"))
+	local plaque = Region(hub.badge, "OVERLAY", 3, Slab.Texture("medLevelPlaque"))
 	Widgets.Size(plaque, BADGE, BADGE)
 	plaque:SetPoint("CENTER", hub, "BOTTOM", 0, Widgets.Snap(hub, BADGE_RISE))
 	hub.plaque = plaque
-	local level = Widgets.Text(hub.top, "caption", "text")
+	local level = Widgets.Text(hub.badge, "caption", "text")
 	level:SetDrawLayer("OVERLAY", select(2, plaque:GetDrawLayer()) + 1)
 	level:SetPoint("CENTER", plaque, "CENTER", 0, 0)
 	level:SetJustifyH("CENTER")
@@ -629,6 +633,9 @@ local function Build()
 	hub:Hide()
 	hub.top = CreateFrame("Frame", nil, hub)
 	hub.top:SetAllPoints(hub)
+	hub.badge = CreateFrame("Frame", nil, hub.top)
+	hub.badge:SetAllPoints(hub)
+	LiftBadge(hub)
 	hub:HookScript("OnHide", function()
 		if K.Effects.StopModels then K.Effects.StopModels("hub") end
 	end)
@@ -1161,6 +1168,7 @@ local function Split(cfg)
 	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())
 	hub:SetFrameLevel(crest:GetFrameLevel() + HUB_LIFT)
 	hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
+	LiftBadge(hub)
 	Light(cfg)
 end
 
@@ -1264,6 +1272,7 @@ function Slab.Refresh()
 		hub:SetPoint("CENTER", gap, "TOP", 0, Widgets.Snap(hub, lift))
 		hub:SetFrameLevel(slab:GetFrameLevel() + HUB_LIFT)
 		hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
+		LiftBadge(hub)
 	end
 	Light(cfg, pinned)
 	return true

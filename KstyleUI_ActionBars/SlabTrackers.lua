@@ -215,7 +215,8 @@ local function Build(form, name, key, spec)
 		or name == "crest" and (spec.seat == "rim" and Medals.Rim or spec.slot and not spec.perch and Medals.Socket) or spec.look and ns.SlabArmory.Build or Medals.Medal
 	local under = spec.seat == "rim" or spec.seat == "cooldowns" or spec.seat == "plaque"
 	local function Make()
-		local ok, piece = pcall(make, form.frame, spec, form.frame:GetFrameLevel() + (under and 1 or 16), name)
+		local level = name == "crest" and spec.seat == "plaque" and ns.Slab.hub.badge:GetFrameLevel() + 1 or form.frame:GetFrameLevel() + (under and 1 or 16)
+		local ok, piece = pcall(make, form.frame, spec, level, name)
 		if not ok or not piece then
 			K.DevTest.Log("ActionBars", tostring(spec.key) .. " on the crest unavailable: " .. tostring(piece))
 			return nil
