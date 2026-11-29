@@ -61,6 +61,30 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- An Apply pressed in combat waits to write Edit Mode until combat ends, by which time the window may be closed and
+-- the run over. That write still keeps the Edit Mode layouts saved with the first backup.
+do
+	local env, K, state = Boot()
+	K.Setup.Open()
+	W.Settle(env)
+	Apply(env, K)
+	Pick(env, K, "Tank")
+	env.SetCombat(true)
+	Apply(env, K)
+	assert(K.Setup.EditMode.Last().state == "waiting" and not Fake.Named(state, "KstyleUI Tank"), "an Apply in combat leaves Edit Mode alone until combat ends")
+	W.Click(K.Setup.window.later)
+	W.Settle(env)
+	env.SetCombat(false)
+	W.Settle(env)
+	assert(K.Setup.EditMode.Last().state == "written" and Fake.Named(state, "KstyleUI Tank"), "leaving combat writes the Tank layout")
+	assert(K.Store.Account().restoreProfile == "Before setup" and Profiles(K) == "Before setup, Default", "the combat Apply keeps the first backup: " .. Profiles(K))
+	assert(K.Profiles.Restore())
+	Modules(K, false, "Restore after the combat Apply returns to the UI from before setup")
+	assert(Fake.Named(state, "Mine 1") and Fake.Named(state, "Mine 2") and state.active == 3, "Restore after the combat Apply brings back the player's layouts with Mine 1 active")
+	assert(not Fake.Named(state, "KstyleUI DPS") and not Fake.Named(state, "KstyleUI Tank"), "Restore after the combat Apply leaves no KstyleUI Edit Mode layout")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- The first-run window's default close applies a changed choice; that Apply keeps the first backup too.
 do
 	local env, K = Boot()
@@ -113,6 +137,20 @@ local STALE = {
 			assert(K.Store.DeleteProfile("Before setup"))
 		end,
 		backup = "Before setup", on = true, profile = "Default",
+	},
+	{
+		name = "deleting Before setup and making a new profile with its name",
+		change = function(K)
+			assert(K.Store.DeleteProfile("Before setup") and K.Store.CreateProfile("Before setup"))
+		end,
+		backup = "Before setup 2", on = true, profile = "Default",
+	},
+	{
+		name = "copying the current profile over Before setup",
+		change = function(K)
+			assert(K.Store.CopyProfile("Default", "Before setup"))
+		end,
+		backup = "Before setup 2", on = true, profile = "Default",
 	},
 	{
 		name = "a reset, which saves Before reset",
