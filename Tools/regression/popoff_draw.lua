@@ -10,9 +10,10 @@
 -- UNIT_AURA per unit read back through C_UnitAuras, and each warning's amber and red swipes are checked drawing at their samples. Once
 -- the auras and folds are gone the count is back where it was before they lit, so nothing a pop-off showed stays drawn.
 -- A rogue and a cat also gain, hold and spend their combo points through those phases, one point and all five, readable and secret,
--- and turn them from one to the other; each change is sampled for 20 frames, a third of a second, longer than every fade it starts
--- but the maximum's glint, and the crown and jewels are checked drawing five at the readable and the secret maximum. Every class
--- reads 0 combo points from login out of a most of 5, as the game gives a rogue or a cat.
+-- and turn them from one to the other; a second run gains five secret points as the pop-offs rise, holds them through both warnings
+-- and spends them, still secret, as the pop-offs fold. Each change is sampled for at least 20 frames, a third of a second, longer than
+-- every fade it starts but the maximum's glint, and the crown and jewels are checked drawing five at the readable and the secret
+-- maximum. Every class reads 0 combo points from login out of a most of 5, as the game gives a rogue or a cat.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
@@ -22,8 +23,10 @@ local Pose = dofile("Tools/regression/anim_pose.lua")
 -- SECRET is the measured peak of a change from or to a secret count and of its fades. Lua cannot tell which crown pieces and jewels
 -- such a change moved, so each one shows every moving layer not known to be empty and the engine's fills decide what draws; each lit
 -- piece's aura also shows its bar and first frame in place of one texture. That is 31 regions past the readable peak of 1,726 for the
--- rogue and 1,780 for the cat. A change Lua reads both sides of shows the moving layers only of the pieces and jewels it lit or spent,
--- and hides any moving layer whose own value it leaves empty, so readable gains, holds and spends stay under LIMIT or CEILING.
+-- rogue and 1,780 for the cat, with the auras running; the second run's secret gain as the pop-offs rise, whose spent side Lua reads
+-- as 0, and its secret spend as they fold peak under it. A change Lua reads both sides of shows the moving layers only of the pieces
+-- and jewels it lit or spent, and hides any moving layer whose own value it leaves empty, so readable gains, holds and spends stay
+-- under LIMIT or CEILING.
 local Draw = { CEILING = 1732, LIMIT = { DRUID = 1780 }, SECRET = { ROGUE = 1757, DRUID = 1811 } }
 local LENGTH = 30
 -- Enum.PowerType.ComboPoints; the stubs carry no Enum, so the addon falls back to the same number.
@@ -73,8 +76,8 @@ local function Count(env)
 	return n
 end
 
-local function Run(class, group)
-	local label = class .. (group and " in a " .. group or "")
+local function Run(class, group, veil)
+	local label = class .. (group and " in a " .. group or "") .. (veil and " with secret combo points from rise to fold" or "")
 	local points = 0
 	local function Class(e)
 		e.UnitClass = function(unit) if unit == "player" then return class, class, 1 end end
@@ -186,10 +189,11 @@ local function Run(class, group)
 			assert((readable and aura.lit or aura.bars[1]):IsVisible(), string.format("%s: crown piece %d burns its aura at five %s combo points", label, i, what))
 		end
 	end
+	local word = veil and "secret" or "readable"
 	if combo then
-		Points(5, false)
+		Points(veil and env.Secret(5) or 5, veil)
 	end
-	Sample(combo and "as the pop-offs rise and five readable combo points are gained" or "as the pop-offs rise", 40)
+	Sample(combo and "as the pop-offs rise and five " .. word .. " combo points are gained" or "as the pop-offs rise", 40)
 	local lit = 0
 	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
 		if p.spec.key == "crestPopoffs" and p:IsShown() and p.lits[1]:IsShown() then
@@ -205,10 +209,10 @@ local function Run(class, group)
 	assert(lit == #rows, string.format("%s: every pop-off lights at once (%d of %d)", label, lit, #rows))
 	assert(member == nil, label .. ": the pop-off shown watches " .. tostring(member))
 	if combo then
-		Five(true)
+		Five(not veil)
 	end
 	Sample("with the auras running", 2)
-	if combo then
+	if combo and not veil then
 		Points(4, false)
 		Sample("as one readable combo point is spent", 20)
 		Points(5, false)
@@ -237,16 +241,16 @@ local function Run(class, group)
 	env._now = start + LENGTH * 0.8 + 0.5
 	Sample(combo and "in the ring's amber warning with five secret combo points held" or "in the ring's amber warning", 4)
 	Phase("in its last fifth", true, false)
-	if combo then
+	if combo and not veil then
 		Points(5, true)
 		Sample("as the five turn readable", 20)
 		limit, veiled = held, false
 	end
 	env._now = start + LENGTH * 11 / 12 + 0.5
-	Sample(combo and "in the ring's red warning with five readable combo points held" or "in the ring's red warning", 4)
+	Sample(combo and "in the ring's red warning with five " .. word .. " combo points held" or "in the ring's red warning", 4)
 	Phase("in its last twelfth", false, true)
 	if combo then
-		Points(0, false)
+		Points(veil and env.Secret(0) or 0, veil)
 	end
 	for unit in pairs(auras) do
 		Slots.Deliver(env, unit, nil)
@@ -258,13 +262,18 @@ local function Run(class, group)
 		if p.spec.key == "crestPopoffs" and p.fold and p.fold.play:IsPlaying() then folding = folding + 1 end
 	end
 	assert(folding == #rows, string.format("%s: every pop-off folds as its aura ends (%d of %d)", label, folding, #rows))
-	Sample(combo and "as the pop-offs fold and five readable combo points are spent" or "as the pop-offs fold", 40)
+	Sample(combo and "as the pop-offs fold and five " .. word .. " combo points are spent" or "as the pop-offs fold", 40)
+	-- A secret 0 keeps each crown piece's aura bar and the rising heat's steps (SlabHeat.lua) shown for the engine to empty; the count
+	-- before the pop-offs lit read a readable 0, so the run ends on one.
+	if combo and veil then
+		Points(0, true)
+	end
 	Settle(env)
 	local after = Count(env)
 	assert(after == base, string.format("%s: %d shown regions once the auras and folds are gone, %d before they lit; what a pop-off showed stays drawn", label, after, base))
 	assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
-	local hidden = Draw.SECRET[class] and string.format(", %d while its combo points are secret (limit %d)", secret, Draw.SECRET[class]) or ""
-	print(string.format("pop-off draw ok: %s peaks at %d shown regions (limit %d)%s, %d before the pop-offs lit and after they folded, %d late warnings through amber and red, sampled %s", label, peak, limit, hidden, base, timed, table.concat(moments, ", ")))
+	local hidden = Draw.SECRET[class] and string.format(" while Lua reads its combo points, %d while they are secret (limit %d)", secret, Draw.SECRET[class]) or ""
+	print(string.format("pop-off draw ok: %s peaks at %d shown regions (limit %d)%s, %d before the pop-offs lit and after they folded, %d late warnings through amber and red, sampled %s", label, peak, held, hidden, base, timed, table.concat(moments, ", ")))
 end
 
 function Draw.Check(classes)
@@ -274,6 +283,9 @@ function Draw.Check(classes)
 			Run(class, "raid")
 		else
 			Run(class)
+			if Draw.SECRET[class] then
+				Run(class, nil, true)
+			end
 		end
 	end
 end
