@@ -1,4 +1,4 @@
--- test-unitframes-pips.lua: the class-themed combo point row (on by default) draws Widgets.ClassPip daggers for a rogue and claws for a cat-form druid over the plain pips' places; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum; a power event plays the gain, spend and maximum fades only when motion allows, a target change and Off show the end states, transient layers are hidden rather than alpha 0, nothing runs OnUpdate or loops, under Medallions the row gives way to the crest's crown only while it shows and a cat-form druid's bar sits above it, and switching the pips off restores the plain ones; a paladin or warlock shows nothing, as before.
+-- test-unitframes-pips.lua: the class-themed combo point row (on by default) draws Widgets.ClassPip daggers for a rogue and claws for a cat-form druid over the plain pips' places; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum; a power event plays the gain, spend and maximum fades only when motion allows, a target change and Off show the end states, transient layers are hidden rather than alpha 0, nothing runs OnUpdate and no cue loops (only a lit piece's aura, at Full), under Medallions the row gives way to the crest's crown only while it shows and a cat-form druid's bar sits above it, and switching the pips off restores the plain ones; a paladin or warlock shows nothing, as before.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Budget = dofile("Tools/regression/path_budget.lua")
 local W = U.W
@@ -47,6 +47,14 @@ local function Loops(state)
 	for _, bar in ipairs(Bars(state)) do
 		local group = bar.anim
 		if group and group:IsPlaying() and (group:GetLooping() or "NONE") ~= "NONE" then n = n + 1 end
+	end
+	return n
+end
+
+local function Auras(state)
+	local n = 0
+	for _, p in ipairs(state.pips) do
+		if p.aura and p.aura.loop:IsPlaying() then n = n + 1 end
 	end
 	return n
 end
@@ -120,7 +128,7 @@ end
 shown, playing = Moving(P)
 assert(shown == 6 * 5 and playing == 6 * 5, "a gain shows and plays every transient layer, got " .. shown .. " and " .. playing)
 assert(P.pips[3].blade.anim:IsPlaying() and P.pips[3].halo.anim:IsPlaying(), "the lit layers hold and fade in")
-assert(Loops(P) == 0, "nothing loops below the maximum")
+assert(Loops(P) == 0, "no cue loops below the maximum")
 Points(env, 0)
 local was = W.LastCall(P.pips[2].ember, "SetValue")[1]
 assert(env.issecretvalue(was) and Reveal(was) == 2, "a spend drains the pips lit before with the secret count before, kept unread")
@@ -163,7 +171,7 @@ Points(env, 5)
 assert(Moving(P) == 6 * 5, "Calm plays the fades")
 K.Options.Write("Medallions", "motion", "full")
 Points(env, 5)
-assert(Loops(P) == 0, "Frames loops nothing, even at the maximum at Full")
+assert(Loops(P) == 0 and Auras(P) == 5, "at the maximum at Full no cue loops, only the five daggers' auras")
 noErrors(env, K, "motion")
 
 -- Turning motion Off settles a row that is still playing at once (review 678 #4).
@@ -267,7 +275,7 @@ assert(File(DP.pips[1].blade, "SetStatusBarTexture"):find("PipClaw90.png", 1, tr
 assert(File(DP.pips[1].steel, "SetTexture"):find("PipClawSteel90.png", 1, true), "dormant when empty")
 assert(W.LastCall(DP.pips[1].halo, "SetStatusBarColor")[1] == DK.Tokens.Color("pipDruidGlow"), "glowing pipDruidGlow")
 Points(denv, 5)
-assert(Loops(DP) == 0, "the row loops nothing, even at the maximum")
+assert(Loops(DP) == 0 and Auras(DP) == 5, "at the maximum no cue loops, only the five claws' auras")
 local dcrest = denv.CreateFrame("Frame", nil, denv.UIParent)
 DK.Widgets.SetClassCrown(dcrest)
 assert(not DR.showCombo and DR.showMana and DR.content:IsShown(), "under Medallions the crown takes the claws and the druid bar stays")
@@ -285,42 +293,55 @@ denv.FireEvent("UPDATE_SHAPESHIFT_FORM")
 assert(not DR.themed and not DP.pips[1].frame:IsShown(), "caster form: no pips")
 noErrors(denv, DK, "druid")
 
--- The crown pip auras: under Frames too each lit dagger burns its upright Blender aura over its art drawn black, looping
--- only for a readable count at Full and while the row shows; otherwise its first frame.
-do
-	local aenv, AK, ans = U.New({ setup = rogue })
+-- The crown pip auras: under Frames too each lit dagger or claw burns its upright Blender aura over its art drawn black. A
+-- readable count shows one aura texture on each lit piece, looping only at Full while the row shows and otherwise held on its
+-- first frame, and hides the dark pieces' aura entirely; a secret count shows each piece's aura bar instead, its first frame
+-- clipped to the fill the count feeds, and loops nothing.
+for _, class in ipairs({ "ROGUE", "DRUID" }) do
+	local art = class == "ROGUE" and "Blade" or "Claw"
+	local aenv, AK, ans = U.New({ setup = function(e)
+		e._units.player.class = class
+		e._units.player.powerType, e._units.player.powerToken = 3, "ENERGY"
+		e._units.player.powers, e._units.player.powerMaxes = { [0] = 1500 }, { [0] = 3000 }
+	end })
 	local AP = ans.Pips.state
 	dofile("Tools/regression/actionbars_env.lua").Hiding(aenv)
+	-- Per piece: 1 loops, s holds its first frame, b shows the secret count's bar, 0 draws no aura.
 	local function Burning()
 		local lit = {}
 		for i, p in ipairs(AP.pips) do
 			local a = p.aura
-			assert(a.loop:IsPlaying() == a.lit:IsShown() and a.gate:GetAlpha() == (a.lit:IsShown() and 0 or 1), "dagger " .. i .. " loops exactly while its still copy hides")
-			lit[i] = a.loop:IsPlaying() and "1" or "0"
+			local bar, shown, playing = a.bars[1]:IsShown(), a.lit:IsShown(), a.loop:IsPlaying()
+			assert(not (bar and shown) and (shown or not playing), art .. " " .. i .. " shows one aura copy at most and loops only the one shown")
+			lit[i] = playing and "1" or shown and "s" or bar and "b" or "0"
 		end
 		return table.concat(lit)
 	end
-	assert(File(AP.pips[1].aura.moving, "SetTexture"):find("Auras\\Pips\\Blade90.png", 1, true), "a dagger burns the upright Blade aura")
-	assert(W.LastCall(AP.pips[1].blade, "SetStatusBarColor")[1] == 0, "over its lit art drawn black")
+	local a1 = AP.pips[1].aura
+	assert(File(a1.moving, "SetTexture"):find("Auras\\Pips\\" .. art .. "90.png", 1, true) and File(a1.still, "SetTexture"):find("Auras\\Pips\\" .. art .. "90.png", 1, true), class .. ": a piece burns the upright " .. art .. " aura")
+	assert(W.LastCall(AP.pips[1].blade, "SetStatusBarColor")[1] == 0, class .. ": over its lit art drawn black")
+	assert(select(2, a1.still:GetParent():GetPoint(1)) == a1.bars[1]:GetStatusBarTexture(), class .. ": the secret count's copy shows only inside its bar's fill")
 	Points(aenv, 0)
-	assert(Burning() == "00000", "no points, nothing loops")
+	assert(Burning() == "00000", class .. ": no points, no aura drawn")
 	Points(aenv, 3)
-	assert(Burning() == "11100", "three points burn three daggers")
+	assert(Burning() == "11100", class .. ": three points burn three pieces")
 	aenv._restricted = true
 	Points(aenv, 4)
-	assert(Burning() == "00000", "a secret count shows the still frames")
+	assert(Burning() == "bbbbb", class .. ": a secret count shows every bar, which the count fills, and loops nothing")
 	aenv._restricted = false
 	Points(aenv, 4)
-	assert(Burning() == "11110", "a readable count burns again")
-	AK.Options.Write("Medallions", "motion", "calm")
-	assert(Burning() == "00000", "Calm shows the still frames")
+	assert(Burning() == "11110", class .. ": a readable count burns again")
+	for _, motion in ipairs({ "calm", "off" }) do
+		AK.Options.Write("Medallions", "motion", motion)
+		assert(Burning() == "ssss0", class .. ": " .. motion .. " holds each lit piece's first frame")
+	end
 	AK.Options.Write("Medallions", "motion", "full")
-	assert(Burning() == "11110", "back to Full they burn")
+	assert(Burning() == "11110", class .. ": back to Full they burn")
 	AK.Options.Write("UnitFrames", "resource.classPips", false)
-	assert(Burning() == "00000", "the themed row off: every loop stops")
+	assert(Burning() == "ssss0", class .. ": the themed row off: every loop stops")
 	AK.Options.Write("UnitFrames", "resource.classPips", true)
-	assert(Burning() == "11110", "on again they burn")
-	noErrors(aenv, AK, "dagger auras")
+	assert(Burning() == "11110", class .. ": on again they burn")
+	noErrors(aenv, AK, class .. " auras")
 end
 
 -- A paladin or warlock has no pip resource on Forever and shows nothing, themed or not.

@@ -54,13 +54,13 @@ local function Copy(owner, fill, size, rows, columns)
 	return t, clip
 end
 
-local function Burn(bar, token, over, gate)
+local function Burn(bar, token, over, gate, whole)
 	local rows, columns, frames, seconds, span = Tokens.Flipbook(token)
 	local fill = bar:GetStatusBarTexture()
 	fill:SetAlpha(0)
 	local a = { span = span or 1, bars = { bar }, gate = gate, token = token }
 	a.still = Copy(bar, fill, bar, rows, columns)
-	a.moving, a.lit = Copy(over, fill, bar, rows, columns)
+	a.moving, a.lit = Copy(over, whole and bar or fill, bar, rows, columns)
 	a.lit:Hide()
 	a.loop = a.moving:CreateAnimationGroup()
 	a.loop:SetLooping("REPEAT")
@@ -140,9 +140,17 @@ end
 function Pip:Light()
 	local now, a = self.now, self.aura
 	if a then
-		local lit = IsSecret(now) or type(now) == "number" and now >= self.i
-		a.bars[1]:SetShown(lit)
-		Light(a, lit and not IsSecret(now) and self.burning == true and self.frame:IsVisible())
+		local secret = IsSecret(now)
+		local lit = not secret and type(now) == "number" and now >= self.i
+		a.bars[1]:SetShown(secret)
+		a.lit:SetShown(lit)
+		if lit and self.burning == true and self.frame:IsVisible() then
+			if not a.loop:IsPlaying() then
+				a.loop:Play()
+			end
+		else
+			a.loop:Stop()
+		end
 	end
 end
 
@@ -254,7 +262,7 @@ function Widgets.ClassPip(parent, set, i, count)
 		bar:SetOrientation("VERTICAL")
 		bar:SetMinMaxValues(i - 1, i)
 		bar:SetValue(0)
-		p.aura = Burn(bar, set.aura, p.blade, gate)
+		p.aura = Burn(bar, set.aura, p.blade, gate, true)
 		Dress(p.aura)
 		local function Relight() p:Light() end
 		frame:SetScript("OnShow", Relight)

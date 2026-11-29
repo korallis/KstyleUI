@@ -61,16 +61,17 @@ function W.Tick(env, dt)
 	end
 end
 
--- FinishGroups(env) ends every animation group still playing on a shown frame that does not loop, leaves its end
+-- FinishGroups(env, only) ends every animation group still playing on a shown frame that does not loop (only those
+-- only(group) accepts, when it is given), leaves its end
 -- alpha on the frame when it is set to final alpha, and runs its OnFinished, as the client does once its animations
 -- have run; it reports whether it ended any. With env._stalled set it ends none, as a client that never steps them.
-function W.FinishGroups(env)
+function W.FinishGroups(env, only)
 	local finished = false
 	if env._stalled then return finished end
 	for _, frame in ipairs(env._frames) do
 		for _, group in ipairs(frame._groups or {}) do
 			local looping = group._state.Looping
-			if group._playedAt and frame:IsShown() and not (looping and looping[1] ~= "NONE") then
+			if group._playedAt and frame:IsShown() and not (looping and looping[1] ~= "NONE") and (not only or only(group)) then
 				group._playedAt = nil
 				finished = true
 				local final = group._state.ToFinalAlpha

@@ -7,12 +7,17 @@
 -- count is the literal one, the awake crest's own art included. The auras reach the late warnings the way the client delivers them, a
 -- UNIT_AURA per unit read back through C_UnitAuras, and each warning's amber and red swipes are checked drawing at their samples. Once
 -- the auras and folds are gone the count is back where it was before they lit, so nothing a pop-off showed stays drawn.
+-- A rogue and a cat also count their crown with the pop-offs up: five readable combo points at their gain and five secret ones,
+-- against COMBO.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local Late = dofile("Tools/regression/popoff_warnings.lua")
 
-local Draw = { CEILING = 1732, LIMIT = { DRUID = 1775 } }
+-- COMBO is the peak with five combo points lit as well: before the crown pip auras the rogue drew 1,802 and the cat 1,846 there,
+-- already past the ceiling, and each piece's aura adds one texture for a readable count and two (its bar's fill and its first
+-- frame) for a secret one, so 1,812 and 1,856.
+local Draw = { CEILING = 1732, LIMIT = { DRUID = 1775 }, COMBO = { ROGUE = 1812, DRUID = 1856 } }
 local LENGTH = 30
 local GROUP = { party = "party2", raid = "raid23" }
 
@@ -138,6 +143,27 @@ local function Run(class, group)
 	assert(lit == #rows, string.format("%s: every pop-off lights at once (%d of %d)", label, lit, #rows))
 	assert(member == nil, label .. ": the pop-off shown watches " .. tostring(member))
 	Sample("with the auras running", 2)
+	-- A rogue's or cat's crown pieces each draw their lit art and burning aura (Core/Widgets/ClassPip.lua): five readable points, at their
+	-- gain and once settled, then five secret points, which the game's own bars reveal, are counted with the pop-offs up.
+	if Draw.COMBO[class] then
+		local points, held, playing = 5, limit, {}
+		limit = Draw.COMBO[class]
+		for _, f in ipairs(env._frames) do
+			for _, group in ipairs(f._groups or {}) do playing[group] = group._playedAt end
+		end
+		env.GetComboPoints = function() return points end
+		env.FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+		Sample("with five combo points gained", 20)
+		points = env.Secret(5)
+		env.FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+		Sample("with five secret combo points", 20)
+		points = 0
+		env.FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+		Sample("as the points are spent", 2)
+		-- The pop-offs' rings keep running; only what the points started settles.
+		W.FinishGroups(env, function(group) return playing[group] ~= group._playedAt end)
+		limit = held
+	end
 	local function Phase(what, amber, red)
 		local n = 0
 		for key, w in pairs(Late.Read(env, ns)) do
