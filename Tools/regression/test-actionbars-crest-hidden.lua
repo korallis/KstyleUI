@@ -1,6 +1,7 @@
--- test-actionbars-crest-hidden.lua: a built crest that hides (bars 1 and 2 off, Show the crest off, or the Frames style) handles no PLAYER_TARGET_CHANGED, target UNIT_HEALTH or UNIT_AURA of its own, the Frames row keeps exactly what it needs, and showing the crest again brings its listeners back, also when it hides while auras are secret.
+-- test-actionbars-crest-hidden.lua: a built crest that hides (bars 1 and 2 off, Show the crest off, or the Frames style) handles no PLAYER_TARGET_CHANGED, target UNIT_HEALTH or UNIT_AURA of its own, the Frames row keeps exactly what it needs, and showing the crest again brings its listeners back with what they drive (the target lock's claws, the kill window's burn, the target medals' refresh, the expiring ember's flicker and a pop-off's target check), also when it hides while auras are secret.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
+local FX = dofile("Tools/regression/effects_env.lua")
 
 -- Source: the owner's report that a hidden crest kept its target lock, rings and medals listening, so a crest no one
 -- could see still handled every target change, target health change and aura change.
@@ -19,6 +20,7 @@ local function Start(class, known, opts)
 	local heard = {}
 	local saved = { version = 49, profiles = { Default = { HudStyle = { style = opts.style or "medallions" }, ActionBars = { crest = opts.crest ~= false } } } }
 	local env, K, ns = AB.New({ class = class, width = 2560, height = 1440, saved = saved, setup = function(e)
+		FX.Install(e)
 		e._known = {}
 		for _, id in ipairs(known) do e._known[id] = true end
 		e.C_SpellBook = e.C_SpellBook or {}
@@ -31,6 +33,11 @@ local function Start(class, known, opts)
 		e.UnitCanAttack = function() return e._target == true end
 		e.UnitIsDead = function() return false end
 		e.UnitIsDeadOrGhost = function() return false end
+		e._same = {}
+		e.UnitIsUnit = function(a, b) return a == b or e._same[a .. "=" .. b] or e._same[b .. "=" .. a] or false end
+		e._now, e._auraData = 0, {}
+		e.GetTime = function() return e._now end
+		e.C_UnitAuras = { GetUnitAuraBySpellID = function(unit, id) return e._auraData[unit .. id] end }
 		e._slotGroups = true
 		Slots.Install(e)
 		e.AuraContainerSortMethod, e.AuraContainerSortDirection = { Default = 0, AuraInstanceIDOnly = 8 }, { Normal = 0, Reverse = 1 }
@@ -76,6 +83,79 @@ local function Has(list, key)
 	return false
 end
 
+local function Crest(ns, key)
+	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
+		if p.spec.key == key and p:IsVisible() then return p end
+	end
+end
+
+local function Alpha(env, region)
+	local a = region:GetAlpha()
+	return env.issecretvalue(a) and env.Reveal(a) or a
+end
+
+-- One effect from each listener the shown crest keeps, driven through the event it listens for.
+local EFFECTS = {
+	WARRIOR = function(env, ns, where)
+		env.SetTarget(false)
+		env.RunTimers()
+		env.SetTarget(true)
+		local lock = ns.SlabTarget.lock
+		assert(lock:IsVisible() and lock.claws[1].play:IsPlaying(), where .. ": a new hostile target closes the claws")
+		local kill = assert(Crest(ns, "crestKill"), where .. ": the kill window shows")
+		env._health = 0.1
+		env.FireEvent("UNIT_HEALTH", "target")
+		assert(Alpha(env, kill) == 1, where .. ": a target under 20% health burns the kill window")
+		env._health = 1
+		env.FireEvent("UNIT_HEALTH", "target")
+		assert(Alpha(env, kill) == 0, where .. ": and it goes dark again above the line")
+		local refreshed, counted = 0, {}
+		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
+			for _, lit in ipairs(p.lits or {}) do
+				local c = lit.container
+				if c and c.on and c._unit == "target" and not counted[c] then
+					counted[c] = c.UpdateAllAuras
+					c.UpdateAllAuras = function(...) refreshed = refreshed + 1 return counted[c](...) end
+				end
+			end
+		end
+		env.SetTarget(false)
+		for c, update in pairs(counted) do c.UpdateAllAuras = update end
+		assert(refreshed > 0, where .. ": a target change refreshes the target medals")
+		local shout = assert(Crest(ns, "crestShout"), where .. ": Battle Shout's medal shows")
+		local watched
+		for _, e in ipairs(ns.SlabRings.state.watched) do
+			if e.piece == shout and e.flicker then watched = e end
+		end
+		assert(watched, where .. ": Battle Shout's medal has an expiring ember")
+		env._now = 100
+		env._auraData["player6673"] = { auraInstanceID = 1, expirationTime = 110, duration = 120, sourceUnit = "player" }
+		env.FireEvent("UNIT_AURA", "player")
+		assert(watched.flicker:IsPlaying(), where .. ": Battle Shout with 10 s of 120 left flickers its medal")
+		env._auraData["player6673"] = nil
+		env.FireEvent("UNIT_AURA", "player")
+		env.RunTimers()
+	end,
+	PRIEST = function(env, ns, where)
+		local infusion = assert(Crest(ns, "crestPopoffs"), where .. ": Power Infusion's pop-off shows")
+		local target
+		for _, lit in ipairs(infusion.lits) do
+			if lit.container._unit == "target" then target = lit end
+		end
+		assert(target, where .. ": the pop-off has a slot for the target")
+		env.SetTarget(true)
+		Slots.Set(env, "target", { { id = 10060, start = env._now, duration = 15, mine = true } })
+		assert(target:IsShown() and target:IsVisible(), where .. ": the priest's Power Infusion on a target who is someone else draws")
+		env._same["target=player"] = true
+		env.FireEvent("PLAYER_TARGET_CHANGED")
+		assert(target:IsShown() and not target:IsVisible(), where .. ": a new target who is the priest draws it only once")
+		env._same["target=player"] = nil
+		Slots.Set(env, "target", nil)
+		env.SetTarget(false)
+		env.RunTimers()
+	end,
+}
+
 local function Clean(env, K, what)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
 end
@@ -95,6 +175,7 @@ for _, case in ipairs(CASES) do
 	for _, key in ipairs(crest) do
 		assert(Has(shown, key), class .. ": the shown crest handles " .. key .. "; it handled " .. table.concat(shown, ", "))
 	end
+	EFFECTS[class](env, ns, class .. " at login")
 
 	K.Options.Write("ActionBars", "bar1.enabled", false)
 	K.Options.Write("ActionBars", "bar2.enabled", false)
@@ -107,6 +188,7 @@ for _, case in ipairs(CASES) do
 	K.Options.Write("ActionBars", "bar2.enabled", true)
 	env.RunTimers()
 	assert(Slab.HubShown() and table.concat(Heard(env, heard), ", ") == table.concat(shown, ", "), class .. ": the bars back on show the crest and it handles the same events again")
+	EFFECTS[class](env, ns, class .. " with the bars back on")
 
 	K.Options.Write("HudStyle", "style", "frames")
 	env.RunTimers()
@@ -115,11 +197,16 @@ for _, case in ipairs(CASES) do
 	K.Options.Write("HudStyle", "style", "medallions")
 	env.RunTimers()
 	assert(table.concat(Heard(env, heard), ", ") == table.concat(shown, ", "), class .. ": back on Medallions the crest handles the same events again")
+	EFFECTS[class](env, ns, class .. " back on Medallions")
 
 	K.Options.Write("ActionBars", "crest", false)
 	env.RunTimers()
 	hidden = Heard(env, heard)
 	assert(#hidden == 0, class .. ": with Show the crest off the hidden crest still handles " .. table.concat(hidden, ", "))
+	K.Options.Write("ActionBars", "crest", true)
+	env.RunTimers()
+	assert(Slab.HubShown() and table.concat(Heard(env, heard), ", ") == table.concat(shown, ", "), class .. ": Show the crest on again shows it and it handles the same events again")
+	EFFECTS[class](env, ns, class .. " with Show the crest on again")
 	Clean(env, K, class .. " hide and show")
 
 	-- Frames from login builds no crest, so what it handles is what the Frames row itself needs.
@@ -147,7 +234,8 @@ do
 	K.Options.Write("ActionBars", "bar1.enabled", true)
 	K.Options.Write("ActionBars", "bar2.enabled", true)
 	env.RunTimers()
-	assert(Has(Heard(env, heard), "ActionBars.SlabMedals PLAYER_TARGET_CHANGED"), "shown again, its target medals refresh on a new target")
+	assert(Has(Heard(env, heard), "ActionBars.SlabMedals PLAYER_TARGET_CHANGED"), "shown again, its target medals listen for a new target")
+	EFFECTS.WARRIOR(env, ns, "shown again after hiding while auras were secret")
 	Clean(env, K, "hidden while auras are secret")
 end
 
