@@ -337,8 +337,8 @@ function Setup.Apply(picked)
 		log("Apply refused an unknown layout " .. tostring(picked and picked.layout))
 		return false
 	end
-	local profile = Store.ProfileName()
-	local again = run and run.saved and run.profile == profile and Store.Account().restoreProfile == run.backup and Store.Data().profiles[run.backup] == run.saved
+	local active = Store.Data().profiles[Store.ProfileName()]
+	local again = run and run.saved and run.active == active and Store.Account().restoreProfile == run.backup and Store.Data().profiles[run.backup] == run.saved
 	if not again then
 		local backed, why = ns.Profiles.Backup(L["Before setup"])
 		if not backed then
@@ -346,7 +346,7 @@ function Setup.Apply(picked)
 			return false
 		end
 		if run then
-			run.backup, run.profile, run.saved = why, profile, why and Store.Data().profiles[why]
+			run.backup, run.active, run.saved = why, active, why and Store.Data().profiles[why]
 		end
 	end
 	local on, off = {}, {}

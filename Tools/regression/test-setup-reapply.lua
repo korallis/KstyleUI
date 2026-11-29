@@ -153,6 +153,33 @@ local STALE = {
 		backup = "Before setup 2", on = true, profile = "Default",
 	},
 	{
+		name = "Profiles > Copy from another profile into the active one",
+		change = function(K)
+			assert(K.Store.CopyProfile("Default", "Alt") and K.Store.SetProfile("Alt"))
+			K.Store.Layout()["test.copied"] = { anchor = "CENTER", x = 12, y = 34 }
+			K.Options.Write("Chat", "enabled", false)
+			assert(K.Store.SetProfile("Default") and K.Store.CopyProfile("Alt", K.Store.ProfileName()))
+		end,
+		backup = "Before setup 2", profile = "Default",
+		check = function(K, why)
+			assert(K.Modules.IsEnabled("UnitFrames") and K.Modules.IsEnabled("ActionBars") and not K.Modules.IsEnabled("Chat"), why .. ": the modules copied from Alt")
+			local copied = K.Store.Layout()["test.copied"]
+			assert(copied and copied.x == 12 and copied.y == 34, why .. ": the position copied from Alt")
+		end,
+	},
+	{
+		name = "an account import from a string without this character, which saves Before import and stays on Default",
+		change = function(K)
+			local characters, me = K.Store.Data().characters, K.Store.CharacterKey()
+			local mine = characters[me]
+			characters[me] = nil
+			local text = assert(K.Profiles.ExportAccount())
+			characters[me] = mine
+			assert(K.Profiles.ImportAccount(text) and K.Store.Account().restoreProfile == "Before import" and K.Store.ProfileName() == "Default")
+		end,
+		backup = "Before setup 2", on = true, profile = "Default",
+	},
+	{
 		name = "a reset, which saves Before reset",
 		change = function(K)
 			assert(K.Store.ResetProfile() and K.Store.Account().restoreProfile == "Before reset")
@@ -172,7 +199,8 @@ for _, case in ipairs(STALE) do
 	assert(K.Store.Account().restoreProfile == case.backup, "after " .. case.name .. ", Apply saves a fresh backup: " .. tostring(K.Store.Account().restoreProfile))
 	assert(K.Profiles.Restore(), "after " .. case.name .. ", Restore finds its backup")
 	assert(K.Store.ProfileName() == case.profile, "after " .. case.name .. ", Restore stays on " .. case.profile)
-	Modules(K, case.on, "after " .. case.name .. ", Restore returns to the UI as the second Apply found it")
+	local why = "after " .. case.name .. ", Restore returns to the UI as the second Apply found it"
+	if case.check then case.check(K, why) else Modules(K, case.on, why) end
 	assert(K.Store.Module("Layout").preset ~= "Tank", "after " .. case.name .. ", Restore undoes the second Apply's Tank layout")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
