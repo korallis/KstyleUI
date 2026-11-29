@@ -307,6 +307,17 @@ local function Element(env, K, ns, heard, class, effects)
 	env.SetCombat(false)
 	env.RunTimers()
 	assert(Slab.hub:IsVisible() and lock.hostile == true and strikes == 3, class .. ": back from a combat with the target's identity secret, the claws stay still")
+	-- A lock that held no hostile target cannot read a secret new target either, so it takes the target in quietly;
+	-- a target change it hears while shown still closes the claws.
+	env.SetTarget(false)
+	env.SetCombat(true)
+	env.RunTimers()
+	env.SetTarget(true)
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Slab.hub:IsVisible() and lock.hostile == true and strikes == 3, class .. ": back from a combat in which a target with a secret identity replaced none, the lock reads it without closing the claws")
+	env.SetTarget(true)
+	assert(strikes == 4, class .. ": a target change heard while shown closes the claws with the target's identity secret")
 	Clean(env, K, class .. " with the target's identity secret")
 	env._guid = first
 	lock.claws[1].play.Play = play
@@ -365,6 +376,23 @@ local function Returns(env, K, ns, class)
 		env.SetTarget(true)
 		Show(env, K, true)
 		assert(ns.Slab.hub:IsVisible() and strikes == i, class .. ": " .. what .. " back on with a different hostile target picked while the crest was hidden, the claws close on it")
+	end
+	-- With the target's identity secret a restore cannot tell a new target from none, so it takes the target in
+	-- quietly, while a target change heard on the shown crest still closes the claws.
+	local heard = strikes
+	for _, hide in ipairs(HIDES) do
+		local what, Show = hide[1], hide[2]
+		env._guid = first
+		env.SetTarget(false)
+		env.RunTimers()
+		Show(env, K, false)
+		env._guid = env.Secret(OTHERS[1])
+		env.SetTarget(true)
+		Show(env, K, true)
+		assert(ns.Slab.hub:IsVisible() and lock.hostile == true and strikes == heard, class .. ": " .. what .. " back on with a target whose identity is secret, the lock reads it without closing the claws")
+		env.SetTarget(true)
+		heard = heard + 1
+		assert(strikes == heard, class .. ": " .. what .. " back on, a target change heard with the identity secret closes the claws")
 	end
 	lock.claws[1].play.Play = play
 	env._guid = first

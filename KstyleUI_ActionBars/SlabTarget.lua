@@ -189,12 +189,10 @@ function Target.Relisten()
 	if not Listen() then
 		return
 	end
+	Burns()
 	local l = Target.lock
-	if l and l.on and l.hostile then
-		Burns()
+	if l and l.on then
 		Lock(l)
-	else
-		OnEvent("PLAYER_TARGET_CHANGED")
 	end
 end
 
