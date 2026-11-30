@@ -1,7 +1,8 @@
--- test-layout-crest-free.lua: with the Crest page's Free to move placement, every role's Medallions layout with the upper bars in rows and in three rows of five fits each of the six screens the crest's reach files measure (1280x720, 1920x1080, 2560x1080, 2560x1440, 3440x1440 and 3840x2160), centred and spread: the setup's collision guard (Layouts.Fits) finds nothing off screen and nothing overlapping, the crest's own ring included, at the largest interface size it allows, and the Free crest stands clear above the top upper row; without upper bars, at the default Button size and at Button size 64, where the unit frames also lift clear of the larger bars and the Free crest rises with them, a fresh run of the same guard, which sets aside no overlap its search has kept, finds nothing overlapping, the side bars and the class resource against the crest included, from the owner's ask to "move the orb, detatch it from actionbars". test-layout-extra-presets.lua owns the same layouts with the crest in the slab.
+-- test-layout-crest-free.lua: with the Crest page's Free to move placement, every role's Medallions layout with the upper bars in rows and in three rows of five fits each of the six screens the crest's reach files measure (1280x720, 1920x1080, 2560x1080, 2560x1440, 3440x1440 and 3840x2160), centred and spread: the setup's collision guard (Layouts.Fits) finds nothing off screen and nothing overlapping, the crest's own ring included, at the largest interface size it allows, and the Free crest stands clear above the top upper row; without upper bars, at the default Button size and at Button size 64, where the Free crest rises with bar 1 and the column above the slab (the class resource, both cast bars and the cooldown rows) rises by exactly as much and no more, a fresh run of the same guard, which sets aside no overlap its search has kept, finds nothing overlapping, the side bars and the class resource against the crest included, from the owner's ask to "move the orb, detatch it from actionbars". test-layout-extra-presets.lua owns the same layouts with the crest in the slab.
 local C = dofile("Tools/regression/core_env.lua")
 local SCREENS = { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } }
 local checked = 0
+local COLUMN = { "unitframes.resource", "unitframes.castbar.player", "unitframes.castbar.target", "cooldowns.essential", "cooldowns.utility", "cooldowns.buffs" }
 for _, screen in ipairs(SCREENS) do
 	local env, K = C.New({ width = screen[1], height = screen[2], fit = true })
 	C.Boot(env)
@@ -36,19 +37,29 @@ for _, screen in ipairs(SCREENS) do
 				cfg.extraBarsApplied, cfg.bar1, cfg.bar2, cfg.bar4, cfg.bar5 = "off", bar1, bar2, bar4, bar5
 				checked = checked + 1
 			end
-			-- Without upper bars the side bars keep their slab place beside the closed slab, and at Button size 64 the unit
-			-- frames' lift clear of the larger bars runs beside the Free crest's column lift, which also rises with bar 1.
+			-- Without upper bars the side bars keep their slab place beside the closed slab, and at Button size 64 the Free
+			-- crest rises with bar 1. The column must rise by exactly what the crest rose: the joined slab's own lift for
+			-- large bars covers the same growth, so adding it on top would lift the column twice.
 			-- ScaleLimit's own fits keeps overlaps its search found at every size, so a fresh state checks clearance here.
 			local cfg = K.Store.Module("ActionBars")
 			local enabledBefore, bar1, bar2 = cfg.enabled, cfg.bar1, cfg.bar2
+			local crestAt, liftAt = nil, {}
 			for _, size in ipairs({ false, 64 }) do
 				cfg.enabled = true
 				if size then cfg.bar1, cfg.bar2 = { size = size }, { size = size } end
 				local label = string.format("%s without upper bars at %s %dx%d %s", name, size and "Button size " .. size or "the default Button size", screen[1], screen[2], arrangement)
-				if size then
-					local column = L.CrestLift("unitframes.castbar.player")
-					assert(column > 0 and L.BarLift(aspect, "unitframes.castbar.player", "medallions") > column, label .. ": the frames' lift for the larger bars runs on top of the Free crest's column lift")
+				local crestY = L.CrestPlace(aspect, name, cfg).y
+				for _, key in ipairs(COLUMN) do
+					local lift = L.BarLift(aspect, key, "medallions")
+					if size then
+						local want = liftAt[key] + crestY - crestAt
+						assert(math.abs(lift - want) < 0.01, string.format("%s: %s lifts %.2f, the %.2f the crest rose above its default place plus its default lift, not more", label, key, lift, want))
+					else
+						assert(math.abs(lift - L.CrestLift(key)) < 0.01, string.format("%s: %s lifts only the crest's own %.2f at the default Button size, got %.2f", label, key, L.CrestLift(key), lift))
+						liftAt[key] = lift
+					end
 				end
+				crestAt = crestY
 				local enabled = L.Enabled(name)
 				enabled["consumables.bar"] = false
 				local cap = L.ScaleLimit(width, screen[2], name, enabled, "medallions")
