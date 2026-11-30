@@ -2090,14 +2090,11 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 			end
 		end
 	end
+	if name == "ActionBars" and ns.Setup then RestyleLifted() end
 end)
 
 ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
-	if module == "ActionBars" and key == "enabled" and ns.Setup then
-		RestyleLifted()
-	elseif module == "ActionBars" and key == "extraBarsApplied" or ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then
-		Restyle()
-	end
+	if module == "ActionBars" and key == "extraBarsApplied" or key ~= "enabled" and ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then Restyle() end
 	local field = module == "ActionBars" and type(key) == "string" and key:match("^bar[45]%.(.+)$")
 	if (field == "rows" or field == "perRow" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled")
 		and ns.Store.Module("ActionBars").extraBarsApplied ~= "off" then

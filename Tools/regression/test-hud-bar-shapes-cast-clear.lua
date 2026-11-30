@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on takes the move away and brings it back without placing anything else again.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on, also in combat, takes the move away and brings it back with the bars without placing anything else again.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout, game)
@@ -134,30 +134,48 @@ end
 -- The independent review: the lift ran with Action Bars turned off, and once it no longer did, turning Action Bars off or
 -- back on left the frames where they were until a Button size changed. Button size stays at 64 between the switches here.
 -- Following the game's UI scale keeps the HUD the same size with Action Bars off, so the frames' places compare exactly.
+-- In combat Action Bars starts and stops only when combat ends, and the frames dropped at once onto bars 1 and 2 still
+-- shown, where both cast bars covered 7 pixel rows until combat ended; the frames now move when the bars do.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer", 0.8)
 	local label = "Medallions slab, Healer at 3840x1600 following the game's UI scale, bars 1 and 2 at Button size 64"
 	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
-	local function Places()
-		local out = {}
-		for _, key in ipairs(keys) do out[key] = K.Layout.Element(key).frame:GetBottom() end
-		return out
+	local function Expect(want, state)
+		for _, key in ipairs(keys) do
+			local got = K.Layout.Element(key).frame:GetBottom()
+			assert(got == want[key], label .. ", " .. state .. ": " .. key .. " stands at " .. want[key] .. ", got " .. got)
+		end
 	end
+	local function Switch(on, combat)
+		env.SetCombat(combat)
+		K.Options.Write("ActionBars", "enabled", on)
+		env.RunTimers()
+	end
+	local function EndCombat()
+		env.SetCombat(false)
+		env.FireEvent("PLAYER_REGEN_ENABLED")
+		env.RunTimers()
+	end
+	local still, lifted = {}, {}
 	Size(env, K, 59)
-	local still = Places()
+	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(env, K, 64)
-	local lifted = Places()
+	for _, key in ipairs(keys) do lifted[key] = K.Layout.Element(key).frame:GetBottom() end
 	assert(lifted["unitframes.player"] > still["unitframes.player"], label .. ": the player frame moves up")
-	K.Options.Write("ActionBars", "enabled", false)
-	env.RunTimers()
-	local off = Places()
-	for _, key in ipairs(keys) do assert(off[key] == still[key], label .. ", Action Bars off: " .. key .. " goes back to " .. still[key] .. ", got " .. off[key]) end
-	K.Options.Write("ActionBars", "enabled", true)
-	env.RunTimers()
-	local on = Places()
-	for _, key in ipairs(keys) do assert(on[key] == lifted[key], label .. ", Action Bars back on: " .. key .. " moves back up to " .. lifted[key] .. ", got " .. on[key]) end
+	Switch(false, false)
+	Expect(still, "Action Bars off")
+	Switch(true, false)
+	Expect(lifted, "Action Bars back on")
 	Clear(env, K, height, label .. ", Action Bars back on")
+	Switch(false, true)
+	Clear(env, K, height, label .. ", Action Bars off in combat while the bars still show")
+	EndCombat()
+	Expect(still, "Action Bars off once combat ends")
+	Switch(true, true)
+	EndCombat()
+	Expect(lifted, "Action Bars on in combat, once combat ends")
+	Clear(env, K, height, label .. ", Action Bars on in combat, once combat ends")
 end
 -- The independent review: turning Action Bars off placed every element again, and under Auto at 2560x1080 the minimap moved
 -- a unit at once, where it otherwise keeps its place until the next layout refresh. The switch places only the group the
