@@ -82,7 +82,7 @@ stateDiagram-v2
 
 ## Medallions in the module listeners
 
-The style switch itself has no Medallions state: `HudStyle.Valid` accepts the value and `HudStyle.Current()` answers `"medallions"`. Medallions places the unit slabs 14 units above the action slab, with one row of twelve action sockets on each side of the crest hub. The unit frames use Medallions slabs and debuff underlines; Frames uses its own creation paths.
+The style switch itself has no Medallions state: `HudStyle.Valid` accepts the value and `HudStyle.Current()` answers `"medallions"`. Medallions places the unit slabs 14 units above the action slab, except that the player and target slabs stand higher where bars 1 and 2, joined at a Button size above 59, come within a unit of the cast bars' reserve under them ([Action Bars](../../KstyleUI_ActionBars/README.md)), with one row of twelve action sockets on each side of the crest hub. The unit frames use Medallions slabs and debuff underlines; Frames uses its own creation paths.
 
 ## Aura tile pools
 
