@@ -443,7 +443,6 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 			-- (rim, cooldown ring, plaque and the RING pieces) are drawn over them on purpose. The antlers' own drawing (the frame,
 			-- the lit moon and the Clearcasting and Swiftness sheets) must leave each cue on a point seat (the top gem, the
 			-- sockets, the seeds and pop-offs) uncovered, pixel for pixel, at every swept pose.
-			local cues = 0
 			local cued = {}
 			for _, q in pairs(class == "DRUID" and ns.SlabTrackers.state.forms.crest.pieces or {}) do
 				local seat = q.spec.seat
