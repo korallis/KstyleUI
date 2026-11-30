@@ -537,8 +537,9 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 					end
 				end
 			end
-			-- Discipline's halo lights no proc, so the halo measured alone draws ten textures.
-			assert(checked > ((low or only) and 9 or 20), where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
+			-- Discipline's halo lights no proc, so the halo measured alone on that tree draws ten textures.
+			local fewest = only == "crestOrb" and class == "PRIEST" and tree == 1 and 9 or (low or only) and 10 or 20
+			assert(checked > fewest, where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
 			if ns.SlabOrb.CLASSES[class] and Measured("crestOrb") then
 				local Tokens, orb = measured.KstyleUI.Tokens, nil
 				for _, p in pairs(seated) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end

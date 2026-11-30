@@ -1,4 +1,4 @@
--- test-actionbars-crest-halo.lua: the priest's halo (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The orb plan's sixth piece gives the priest its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Discipline's moon-white sunburst fills as Power Infusion returns; Holy's gold one as Inner Focus returns, and Inner Focus waiting and Holy Purpose light inside it; Shadow's violet one fills with Shadow Weaving's five stacks on the target. Before a tree's spell is learned the halo holds Desperate Prayer, else Smite. A return flares once. The rail and the cooldown row leave the halo's spell out, Inner Fire's flames and the shield dome stay drawn over it, the halo steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-halo.lua: the priest's halo (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The orb plan's sixth piece gives the priest its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Discipline's moon-white sunburst fills as Power Infusion returns; Holy's gold one as Inner Focus returns, and Inner Focus waiting and Holy Purpose light inside it; Shadow's violet one fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the halo holds Desperate Prayer, else Smite. A return flares once. The rail and the cooldown row leave the halo's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's rune glyphs stay drawn over it (the form's tint of the crest art under it), the halo steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -216,12 +216,18 @@ do
 	assert(orb.bar._count == 2, "a Shadow Weaving on yourself is not the target's and changes nothing")
 	Weaving(env, nil)
 	assert(not orb.fill:IsVisible(), "Shadow Weaving gone: the sunburst is empty")
+	local foreign = { id = WEAVING, auraInstanceID = WEAVING + 1, harmful = true, mine = false, start = env._now, duration = 15, count = 4 }
+	Slots.Set(env, "target", { foreign })
+	assert(not orb.fill:IsVisible() and not orb.core:IsVisible(), "another priest's four Shadow Weaving stacks on the target leave the sunburst empty")
+	Slots.Set(env, "target", { foreign, { id = WEAVING, auraInstanceID = WEAVING, harmful = true, start = env._now, duration = 15, count = 2 } })
+	assert(orb.fill:IsVisible() and orb.bar._count == 2, "beside another priest's four stacks, your own two fill two fifths (" .. tostring(orb.bar._count) .. ")")
+	Weaving(env, nil)
 	assert(Updating(orb) == 0, "nothing in the halo runs OnUpdate")
 	Clean(env, K)
 end
 
 -- Inner Fire's flames and the shield dome stay drawn over every halo layer, its procs and flares included; the procs light
--- beneath the star and only the jewel sits on it; Shadowform's flood stays beneath it.
+-- beneath the star and only the jewel sits on it; Shadowform's tint of the crest art stays beneath it and its rune glyphs over it.
 do
 	local function Drawn(frame, pick, best)
 		for _, region in ipairs({ frame:GetRegions() }) do
@@ -252,7 +258,8 @@ do
 	end
 	assert(orb.core:GetParent():GetFrameLevel() > star, "the lit jewel sits on the star")
 	Clean(env, K)
-	-- Shadowform's flood repaints the crest's own art in violet, so it stays beneath the halo rather than over the star.
+	-- Shadowform's flood repaints the crest's own art in violet; that tint stays beneath the halo so the old emblem never covers the
+	-- star, while the form's glow and rune glyphs, the effect a player reads, draw over the halo as the plan keeps them.
 	env, K, ns = Priest(Known(SHADOW), 3, nil, { before = function(e) e.GetShapeshiftFormID = function() return e._form end end })
 	env._form = 28
 	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
@@ -265,7 +272,19 @@ do
 		end
 	end
 	assert(flood and flood:IsShown(), "in Shadowform the crest floods violet beside the halo")
-	assert(Drawn(flood, math.max) < Drawn(orb, math.min), "the flood is drawn beneath every halo layer (" .. Drawn(flood, math.max) .. " under " .. Drawn(orb, math.min) .. ")")
+	local tint, glyphs
+	local function Find(frame)
+		for _, region in ipairs(frame._regions or {}) do
+			local file = region._state.Texture and tostring(region._state.Texture[1]) or ""
+			tint = file == ns.Slab.hub.crestPath and region or tint
+			glyphs = file:find("RuneGlyphs", 1, true) and region or glyphs
+		end
+		for _, kid in ipairs(frame._kids or {}) do Find(kid) end
+	end
+	Find(flood)
+	assert(tint and glyphs and glyphs:IsVisible(), "the flood has its tint and its rune glyphs, shown")
+	assert(tint:GetParent():GetFrameLevel() < Drawn(orb, math.min), "the flood's crest tint is drawn beneath every halo layer (" .. tint:GetParent():GetFrameLevel() .. " under " .. Drawn(orb, math.min) .. ")")
+	assert(glyphs:GetParent():GetFrameLevel() > Drawn(orb, math.max), "the flood's rune glyphs are drawn over every halo layer (" .. glyphs:GetParent():GetFrameLevel() .. " over " .. Drawn(orb, math.max) .. ")")
 	Clean(env, K)
 end
 
@@ -289,10 +308,28 @@ do
 	Clean(env, K)
 end
 
--- Switched off, or under Frames, the halo steps aside and Power Infusion goes back to the rail.
+-- Press(env) casts Power Infusion on yourself: its buff, its cooldown and the cast, as the game sends them.
+local function Press(env)
+	Buffs(env, { { INFUSION, 15 } })
+	env._spellCd[INFUSION] = { env._now, 180 }
+	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-halo", INFUSION)
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	env.RunTimers()
+end
+
+-- Switched off, or under Frames, the halo steps aside and Power Infusion goes back to the rail. With the halo on, pressing Power
+-- Infusion empties the halo and puts nothing on the rail: no seat for it appears and nothing takes the rail's crown.
 do
 	local env, K, ns = Priest(Known(DISC), 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
 	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",infusion,", 1, true), "switched off, no halo shows and Power Infusion stands on the rail (" .. Seats(ns) .. ")")
+	Clean(env, K)
+	env, K, ns = Priest(Known(DISC, HOLY), 1)
+	assert(Seated(ns, "crestOrb") and Seats(ns) == ",focus,", "with the halo on, the halo takes Power Infusion and the rail stands Inner Focus (" .. Seats(ns) .. ")")
+	Press(env)
+	assert(Seated(ns, "crestOrb").spent:IsShown() and Seats(ns) == ",focus," and Seated(ns, "crestRail").owner == nil,
+		"with the halo on, Power Infusion pressed empties the halo and the rail neither seats nor crowns it (" .. Seats(ns) .. ")")
+	Clean(env, K)
+	env, K, ns = Priest(Known(DISC), 1, nil, { before = function(_, kit) kit.Options.Write("ActionBars", "crestOrb", false) end })
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",infusion,", 1, true), "switched back on, the halo takes Power Infusion")
@@ -309,6 +346,9 @@ do
 	local env, K, ns = Priest(Known(DISC, HOLY), 1, nil, { before = rail })
 	local rim = Rim(ns)
 	assert(Seated(ns, "crestOrb") and rim[FOCUS] and not rim[INFUSION], "rail off: Inner Focus stands on the cooldown row and the halo keeps Power Infusion")
+	Press(env)
+	rim = Rim(ns)
+	assert(Seated(ns, "crestOrb").spent:IsShown() and not rim[INFUSION], "rail off: Power Infusion pressed empties the halo and the cooldown row still leaves it out")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
 	rim = Rim(ns)

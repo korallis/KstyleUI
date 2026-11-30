@@ -416,11 +416,13 @@ end
 -- Off chosen under hidden values leave no moving cue on screen, while the still copy of the core and of each running fire stays drawn, so the window
 -- still reads. The paladin's hammer fills a fifth per Vengeance stack (the orb plan's third piece), and two stacks stay two fifths on the still copy.
 -- The druid's antlers (the orb plan's seventh piece) fill a quarter per Eclipse charge on Balance and follow Tiger's Fury in Cat Form on Feral.
--- Each case holds the tree and its talent, with the window's buffs up, the stack count where the window counts stacks, and the form it is in. The window's
--- flare copy that shows at Full holds the flare on the first build, when Full is chosen again in the same pull, and after a level round trip between pulls,
--- so no flare of a window waits for a level change to be bound.
+-- The priest's halo (the orb plan's sixth piece) fills a fifth per stack of your Shadow Weaving on the target, so its case names the target as the
+-- window's unit and its debuff as harmful.
+-- Each case holds the tree and its talent, with the window's buffs up, the stack count where the window counts stacks, the form it is in and the
+-- window's unit. The window's flare copy that shows at Full holds the flare on the first build, when Full is chosen again in the same pull, and after
+-- a level round trip between pulls, so no flare of a window waits for a level change to be bound.
 local WINDOWS = { { "WARLOCK", 2, { 440873 } }, { "WARLOCK", 3, { 426311, 1293816 } }, { "HUNTER", 3, { 1310726 } }, { "PALADIN", 3, { 20050 }, 2 },
-	{ "DRUID", 1, { 408255 }, 3 }, { "DRUID", 2, { 5217 }, nil, 1 } }
+	{ "DRUID", 1, { 408255 }, 3 }, { "DRUID", 2, { 5217 }, nil, 1 }, { "PRIEST", 3, { 15258 }, 3, nil, "target" } }
 
 -- Holding(tree, stance) -> the setup hook that names the case's talent tree and, for a druid's form, the form it is in.
 local function Holding(tree, stance)
@@ -430,13 +432,13 @@ local function Holding(tree, stance)
 	end
 end
 for _, case in ipairs(WINDOWS) do
-	local class, tree, buffs, count = case[1], case[2], case[3], case[4]
+	local class, tree, buffs, count, unit = case[1], case[2], case[3], case[4], case[6] or "player"
 	local env, K, ns = New(class, nil, Holding(tree, case[5]))
 	local orb = Piece(ns, "crestOrb")
 	assert(orb and orb.window, class .. " tree " .. tree .. ": the centrepiece follows a window")
 	local auras = {}
-	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 70 + i, start = 0, duration = 20, count = count } end
-	Slots.Set(env, "player", auras)
+	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 70 + i, start = 0, duration = 20, count = count, harmful = unit == "target" } end
+	Slots.Set(env, unit, auras)
 	env.RunTimers()
 	for _, lit in ipairs(orb.steps or { orb.fill }) do
 		assert(lit:IsVisible(), class .. " tree " .. tree .. ": the window's fire burns before the level changes")
@@ -483,18 +485,18 @@ end
 -- Full flares a piece in its class burst when it lights (the effects doc's crest pieces), so a window centrepiece flares as its window opens in a pull at
 -- Full on its first build, before any level is chosen, and the same in a pull after Calm and Full were chosen.
 for _, case in ipairs(WINDOWS) do
-	local class, tree, buffs, count = case[1], case[2], case[3], case[4]
+	local class, tree, buffs, count, unit = case[1], case[2], case[3], case[4], case[6] or "player"
 	local env, K, ns = New(class, nil, Holding(tree, case[5]))
 	local orb = Piece(ns, "crestOrb")
 	local auras = {}
-	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 80 + i, start = 0, duration = 20, count = count } end
+	for i, id in ipairs(buffs) do auras[i] = { id = id, auraInstanceID = 80 + i, start = 0, duration = 20, count = count, harmful = unit == "target" } end
 	local function Open(what)
-		Slots.Set(env, "player", auras)
+		Slots.Set(env, unit, auras)
 		local slot = FullFlare(env, orb, what)
 		env._engine = true
 		assert(slot.flare.play:IsPlaying(), what .. ": the window's arrival plays the flare on the copy that shows at Full")
 		env._engine = nil
-		Slots.Set(env, "player", nil)
+		Slots.Set(env, unit, nil)
 		return slot
 	end
 	BossPull(env, true)
@@ -505,6 +507,46 @@ for _, case in ipairs(WINDOWS) do
 	BossPull(env, true)
 	local again = Open(class .. " tree " .. tree .. ", the window opening in the pull after Calm and back to Full")
 	assert(again == first, class .. " tree " .. tree .. ": after Calm and back to Full the window flares on the first build's copy")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
+end
+
+-- The priest's halo on Holy (the orb plan's sixth piece): Inner Focus waiting keeps the sunburst full and lights its rings inside, so with the buff up
+-- in a boss pull Calm and Off leave no moving cue on screen while the still copies of the jewel and the rings stay drawn, and Full shows the moving ones
+-- again in the same pull and after a level round trip between pulls.
+do
+	local env, K, ns = New("PRIEST", nil, function(e) e.C_SpecializationInfo = { GetSpecialization = function() return 2 end } end)
+	local orb = Piece(ns, "crestOrb")
+	assert(orb and orb.school == "Holy" and not orb.window, "a Holy priest's halo follows Inner Focus")
+	local focus
+	for _, lit in ipairs(orb.procs) do focus = lit.spec.spells[1] == 14751 and lit.fires[1] or focus end
+	assert(focus, "the Holy halo builds Inner Focus's rings")
+	Slots.Set(env, "player", { { id = 14751, auraInstanceID = 91, start = 0, duration = 600 } })
+	env.RunTimers()
+	local function Shows(level, still)
+		env._engine = true
+		for what, fire in pairs({ jewel = orb.core.fill or orb.core, rings = focus }) do
+			local shown, hidden = still and fire.still or fire, still and fire or fire.still
+			assert(shown:IsVisible() and shown:GetEffectiveAlpha() > 0 and hidden:GetEffectiveAlpha() == 0,
+				"Holy with Inner Focus waiting at " .. level .. ": the " .. what .. " show " .. (still and "the still copy, not the moving one" or "the moving copy, not the still one"))
+		end
+		env._engine = nil
+	end
+	BossPull(env, true)
+	Shows("full", false)
+	for _, level in ipairs({ "calm", "off" }) do
+		Motion(env, K, level)
+		local seen = Moving(env)
+		assert(#seen == 0, "Holy with Inner Focus waiting: at " .. level .. ", chosen under hidden values, a slot that can show still holds a moving cue from " .. tostring(seen[1]))
+		Shows(level, true)
+	end
+	Motion(env, K, "full")
+	Shows("full in the pull", false)
+	BossPull(env, false)
+	Motion(env, K, "calm")
+	Motion(env, K, "off")
+	Motion(env, K, "full")
+	BossPull(env, true)
+	Shows("full after a round trip", false)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 

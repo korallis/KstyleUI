@@ -1,4 +1,4 @@
--- test-widgets-lazy.lua: unused chrome and effects allocate no regions, and first use preserves eager state. The lit classes here keep the lit story's own tree (the hunter's Beast Mastery and the warlock's Affliction among them); the hunter's and warlock's other trees are in test-widgets-lazy-ranged.lua and the rogue's, warrior's and paladin's trees in test-widgets-lazy-melee.lua, so no file goes past the 4096 MB per-file budget.
+-- test-widgets-lazy.lua: unused chrome and effects allocate no regions, and first use preserves eager state. The lit classes here keep the lit story's own tree (the hunter's Beast Mastery and the warlock's Affliction among them); the hunter's and warlock's other trees are in test-widgets-lazy-ranged.lua the rogue's, warrior's and paladin's trees in test-widgets-lazy-melee.lua and the priest's in test-widgets-lazy-priest.lua, so no file goes past the 4096 MB per-file budget.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local function count(env)
