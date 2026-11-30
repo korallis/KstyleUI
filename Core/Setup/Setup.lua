@@ -295,7 +295,7 @@ end
 ns.Callbacks.Register("HudStyleChanged", "Setup", function() Restyle() end)
 ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key, value, was)
 	if Layouts.LiftSetting(module, key) then Restyle() end
-	if module == "ActionBars" and key == "extraBarsApplied" and (value == "fives" or was == "fives") then Restyle(true) end
+	if module == "ActionBars" and key == "extraBarsApplied" and (value or "off") ~= (was or "off") then Restyle(true) end
 end)
 
 local function Screen()
@@ -303,7 +303,7 @@ local function Screen()
 end
 
 local aspect, band, lane, factor = ns.Scale.Aspect(), ns.Scale.Band(), nil, Setup.EditMode.Factor()
-local fived
+local applied
 local rootWidth, rootHeight
 local screenWidth, screenHeight = Screen()
 local parent, size, auto, game = ns.Scale.Sizing()
@@ -319,9 +319,9 @@ ns.Callbacks.Register("ScaleChanged", "Setup", function()
 	parent, size, auto, game = p, s, a, g
 	local scaled = rescaled and not resized
 	local bars = ns.Store.IsLoaded() and ns.Store.Profile().ActionBars or {}
-	local five = bars.extraBarsApplied == "fives"
-	local shifted = fived ~= nil and five ~= fived
-	fived = five
+	local extra = bars.extraBarsApplied or "off"
+	local shifted = applied ~= nil and extra ~= applied
+	applied = extra
 	if scaled or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
 		aspect, band = ns.Scale.Aspect(), ns.Scale.Band()
 		Restyle(scaled and sized or shifted)
