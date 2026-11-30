@@ -36,7 +36,7 @@ local LEVEL_FLIP = { rows = 4, columns = 4, frames = 16, seconds = 1.2 }
 local PARTICLE_CELLS = { rows = 2, columns = 2, frames = 4 }
 
 local FALLBACK = {
-	medHubSocket = "dot", medBezel = "ringBevel", medBezelRim = "ring", medBezelGlyphs = "ring", medBezelWave = "ring",
+	medHubSocket = "dot", crestBezel = "ringBevel", crestBezelRim = "ring", crestBezelGlyphs = "ring", crestBezelWave = "ring",
 	medLevelPlaque = "diamond", medPortraitSheen = "barSheen", medProcStart = "glow", medReadyFlash = "glow",
 	medCombatSweep = "barSheen", medLevelUp = "glow", medProc = "glow", medParticle = "dot", medCrest = "logoLarge",
 }
@@ -433,14 +433,14 @@ local function BuildRing(hub)
 	Fade(glow.breath, BREATH_LOW, BREATH_HIGH, BREATH / 2)
 	hub.glow = glow
 
-	local ring = Region(hub, "ARTWORK", 3, Slab.Texture("medBezel"))
+	local ring = Region(hub, "ARTWORK", 3, Slab.Texture("crestBezel"))
 	ring:SetAllPoints(hub)
-	if not Known("medBezel") then
+	if not Known("crestBezel") then
 		Widgets.Tint(ring, "deep")
 	end
 	hub.ring = ring
 
-	local glyphs = Region(hub, "ARTWORK", 4, Slab.Texture("medBezelRim"))
+	local glyphs = Region(hub, "ARTWORK", 4, Slab.Texture("crestBezelRim"))
 	glyphs:SetAllPoints(hub)
 	glyphs:SetAlpha(GLYPH_REST)
 	glyphs.flash = Group(glyphs)
@@ -448,7 +448,7 @@ local function BuildRing(hub)
 	Fade(glyphs.flash, 1, GLYPH_REST, PULSE_RUN, 2)
 	hub.glyphs = glyphs
 
-	local runes = Region(hub, "ARTWORK", 5, Slab.Texture("medBezelGlyphs"), true)
+	local runes = Region(hub, "ARTWORK", 5, Slab.Texture("crestBezelGlyphs"), true)
 	runes:SetAllPoints(hub)
 	runes:SetAlpha(RUNE_REST)
 	runes.turn = Turn(runes)
@@ -532,7 +532,7 @@ local function BuildMoments(hub)
 	Fade(flash.anim, 0.8, 0, SHOCK_RUN * 0.7, 2)
 	hub.flash = flash
 
-	local shock = Region(hub.top, "OVERLAY", 1, Slab.Texture("medBezelWave"), true)
+	local shock = Region(hub.top, "OVERLAY", 1, Slab.Texture("ring", "medProc"), true)
 	Widgets.Size(shock, RING, RING)
 	shock:SetPoint("CENTER", hub, "CENTER", 0, 0)
 	shock:SetAlpha(0)
@@ -540,6 +540,16 @@ local function BuildMoments(hub)
 	Grow(shock.anim, 1, SHOCK_SCALE, SHOCK_RUN)
 	Fade(shock.anim, 0.8, 0, SHOCK_RUN)
 	hub.shock = shock
+
+	-- Combat entry has its own wave from the bezel's rim; level-up keeps the shock above.
+	local wave = Region(hub.top, "OVERLAY", 1, Slab.Texture("crestBezelWave"), true)
+	Widgets.Size(wave, RING, RING)
+	wave:SetPoint("CENTER", hub, "CENTER", 0, 0)
+	wave:SetAlpha(0)
+	wave.anim = Group(wave)
+	Grow(wave.anim, 1, SHOCK_SCALE, SHOCK_RUN)
+	Fade(wave.anim, 0.8, 0, SHOCK_RUN)
+	hub.wave = wave
 
 	local burst = Region(hub, "BACKGROUND", 1, Slab.Texture("medLevelUp"), true)
 	Widgets.Size(burst, RING * BURST_SHARE, RING * BURST_SHARE)
@@ -798,7 +808,7 @@ local function Paint()
 	hub.crest:SetVertexColor(CREST_REST, CREST_REST, CREST_REST, 1)
 	if hub.bloomPath ~= glow then hub.bloom:SetTexture(glow) end
 	hub.crestPath, hub.bloomPath, hub.r, hub.g, hub.b = crest, glow, r, g, b
-	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.runes, hub.shock, hub.flash }
+	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.runes, hub.shock, hub.wave, hub.flash }
 	for _, region in ipairs(hub.tinted) do
 		region:SetVertexColor(r, g, b, region:GetAlpha())
 	end
@@ -1416,7 +1426,7 @@ function Slab.SetCombat(on)
 	end
 	if on and Moving() then
 		local hub = Slab.hub
-		Play(hub.shock.anim)
+		Play(hub.wave.anim)
 		Play(hub.flash.anim)
 		Each(Slab.frame.sweeps, function(sweep)
 			Play(sweep.anim)

@@ -198,7 +198,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender"))
     parser.add_argument("--work", type=Path, help="keep the 1024 px renders here")
-    parser.add_argument("--out", type=Path, default=root / "Media/Textures/Medallions")
+    parser.add_argument("--out", type=Path, default=root / "Media/Textures/Medallions/Bezel")
     args = parser.parse_args()
     if not args.blender:
         parser.error("no Blender found; set BLENDER or pass --blender")

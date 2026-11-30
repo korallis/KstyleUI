@@ -1,4 +1,4 @@
--- test-actionbars-medallions-effects.lua: the Medallions slab's motion: a proc draws a class-colour border inside its socket and runs a loop clipped to the socket's opening, and pulses the hub's crest and glyphs, and its hide stops all of it; entering combat fires the shockwave, crest flash and slab sweep and speeds the rune ring, and leaving settles it; with no target or proc the resting crest holds its runes, drops its sheen and sparks and breathes at half speed until a target or a proc wakes it, and Calm crest at rest off keeps the full idle motion; a level-up paints the plaque gold, writes the caption and plays the burst; motion off places everything with no animation, the Ambient hub effects switch off stills and hides the hub's loops while flashes still fire, and the effects layer's Calm keeps the idle loops and one-shot flares but holds the slot loop and particles; the crest comes from KstyleUI.Medallions.Crest when it answers, which reads KstyleUI.MedallionAssets by the player's race and class, else a placeholder; slots wear the recessed socket, with the keybind only on a slot that holds an action; none of it runs under Frames; and the RENDER_FX=crest render story rests and wakes the crest through the addon's own events.
+-- test-actionbars-medallions-effects.lua: the Medallions slab's motion: a proc draws a class-colour border inside its socket and runs a loop clipped to the socket's opening, and pulses the hub's crest and glyphs, and its hide stops all of it; entering combat fires the bezel's wave, crest flash and slab sweep and speeds the rune ring, and leaving settles it; with no target or proc the resting crest holds its runes, drops its sheen and sparks and breathes at half speed until a target or a proc wakes it, and Calm crest at rest off keeps the full idle motion; a level-up paints the plaque gold, writes the caption and plays the burst and its shock, not the combat wave; motion off places everything with no animation, the Ambient hub effects switch off stills and hides the hub's loops while flashes still fire, and the effects layer's Calm keeps the idle loops and one-shot flares but holds the slot loop and particles; the crest comes from KstyleUI.Medallions.Crest when it answers, which reads KstyleUI.MedallionAssets by the player's race and class, else a placeholder; slots wear the recessed socket, with the keybind only on a slot that holds an action; none of it runs under Frames; and the RENDER_FX=crest render story rests and wakes the crest through the addon's own events.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function New(opts)
@@ -68,7 +68,9 @@ do
 	assert(not Slab.InCombat(), "out of combat at the start")
 	env.SetCombat(true)
 	assert(Slab.InCombat(), "entering combat is seen")
-	assert(hub.shock.anim:IsPlaying() and hub.flash.anim:IsPlaying(), "the shockwave and crest flash fire")
+	-- The approved crest plan: a ring of light pushes out from the bezel as combat starts.
+	assert(hub.wave.anim:IsPlaying() and hub.flash.anim:IsPlaying(), "the bezel's wave and crest flash fire")
+	assert(hub.wave:GetTexture():find("BezelWave", 1, true) and not hub.shock.anim:IsPlaying(), "combat sends the bezel's wave, not the level-up shock")
 	for _, sweep in ipairs(Slab.frame.sweeps) do
 		assert(sweep.anim:IsPlaying() and sweep.move:GetOffset() * sweep.side > 0, "light runs along the slab both ways")
 	end
@@ -127,7 +129,9 @@ do
 	assert(writes == 0, "with Calm crest at rest off a first or last proc leaves the idle motion alone")
 	K.Options.Write("Medallions", "restingCrest", true)
 
+	hub.wave.anim:Stop()
 	env.FireEvent("PLAYER_LEVEL_UP", 12)
+	assert(hub.shock.anim:IsPlaying() and not hub.wave.anim:IsPlaying(), "a level-up keeps its shock and sends no combat wave")
 	assert(hub.level:GetText() == "12", "the plaque shows the new level")
 	assert(hub.caption:GetText() == string.format(K.L["Level %d"], 12), "the caption names the level")
 	assert(hub.burst.anim:IsPlaying() and hub.caption.anim:IsPlaying(), "the level-up burst plays")
@@ -148,7 +152,7 @@ do
 	local hub = ns.Slab.hub
 	assert(not hub.runes.turn:IsPlaying() and not hub.glow.breath:IsPlaying(), "motion off keeps the hub still")
 	env.SetCombat(true)
-	assert(not hub.shock.anim:IsPlaying() and not hub.flash.anim:IsPlaying(), "motion off plays no combat effect")
+	assert(not hub.wave.anim:IsPlaying() and not hub.flash.anim:IsPlaying(), "motion off plays no combat effect")
 	env.SetCombat(false)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
@@ -206,7 +210,7 @@ do
 	env.FireEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 100)
 	env.SetCombat(true)
 	assert(Ambient() == 0, "combat starts no ambient loop with the switch off")
-	assert(hub.crest.pulse:IsPlaying() and hub.shock.anim:IsPlaying() and hub.flash.anim:IsPlaying(), "proc and combat flashes still fire")
+	assert(hub.crest.pulse:IsPlaying() and hub.wave.anim:IsPlaying() and hub.flash.anim:IsPlaying(), "proc and combat flashes still fire")
 	env.FireEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 100)
 	env.SetCombat(false)
 	env.RunTimers()
@@ -233,7 +237,7 @@ do
 		assert(not p.anim:IsPlaying(), "calm has no particles")
 	end
 	env.SetCombat(true)
-	assert(hub.shock.anim:IsPlaying() and hub.flash.anim:IsPlaying(), "calm keeps the one-shot flares: the shockwave and crest flash fire")
+	assert(hub.wave.anim:IsPlaying() and hub.flash.anim:IsPlaying(), "calm keeps the one-shot flares: the bezel's wave and crest flash fire")
 	assert(ns.Slab.Allows("flare") and not ns.Slab.Allows("pulse") and not ns.Slab.Allows("particle"), "calm allows ambient and flares, no loops or particles")
 	AB.Slot(env, 1, { texture = 1, type = "spell", id = 100 })
 	local b = AB.Button(ns, "bar1", 1)
