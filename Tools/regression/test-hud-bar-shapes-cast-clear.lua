@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on, also in combat, takes the move away and brings it back with the bars without placing anything else again.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars without placing anything else again.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout, game)
@@ -135,7 +135,9 @@ end
 -- back on left the frames where they were until a Button size changed. Button size stays at 64 between the switches here.
 -- Following the game's UI scale keeps the HUD the same size with Action Bars off, so the frames' places compare exactly.
 -- In combat Action Bars starts and stops only when combat ends, and the frames dropped at once onto bars 1 and 2 still
--- shown, where both cast bars covered 7 pixel rows until combat ended; the frames now move when the bars do.
+-- shown, where both cast bars covered 7 pixel rows until combat ended; the frames now move when the bars do. The bars take
+-- a new Button size only when combat ends too, and the review found the frames dropping the same way when Button size
+-- changed in combat after Action Bars was turned off; so did a smaller Button size in combat.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer", 0.8)
@@ -170,12 +172,20 @@ do
 	Clear(env, K, height, label .. ", Action Bars back on")
 	Switch(false, true)
 	Clear(env, K, height, label .. ", Action Bars off in combat while the bars still show")
+	Size(env, K, 63)
+	Clear(env, K, height, label .. ", Action Bars off in combat, then Button size 63 while the bars still show at 64")
 	EndCombat()
 	Expect(still, "Action Bars off once combat ends")
+	Size(env, K, 64)
 	Switch(true, true)
 	EndCombat()
 	Expect(lifted, "Action Bars on in combat, once combat ends")
 	Clear(env, K, height, label .. ", Action Bars on in combat, once combat ends")
+	env.SetCombat(true)
+	Size(env, K, 59)
+	Clear(env, K, height, label .. ", Button size 59 in combat while the bars still show at 64")
+	EndCombat()
+	Expect(still, "Button size 59 in combat, once combat ends")
 end
 -- The independent review: turning Action Bars off placed every element again, and under Auto at 2560x1080 the minimap moved
 -- a unit at once, where it otherwise keeps its place until the next layout refresh. The switch places only the group the
