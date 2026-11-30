@@ -789,7 +789,6 @@ local function Commit()
 	local rail, orb = Rail.Commit(), ns.SlabOrb.Commit()
 	return rail or orb
 end
-Trackers.Shown, Trackers.Commit = Shown, Commit
 
 local function Railing(hooks)
 	local paint, motion = hooks.paint, hooks.motion
