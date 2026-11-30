@@ -123,15 +123,12 @@ local function Build(kind, parent, moving)
 	if not crown then
 		return false
 	end
-	crown.glow = crown:AtMax(parent:GetFrameLevel() + 1)
-	crown.glow:SetTexture((Tokens.Texture("glow")))
-	local frame = crown.glow:GetParent()
 	local set = Widgets.ClassPipSet(kind, 90)
-	crown.glow:SetVertexColor(Tokens.Color(set.glowColor))
+	crown.glow, crown.glowFrame = crown:AtMax(parent:GetFrameLevel() + 1, "glow", set.glowColor)
 	for i = 1, kind ~= "PALADIN" and #angles or 0 do
 		local button = crown.container:AddAuraSlot("heat" .. i, crown.c.filter, crown.options)
 		pcall(button.EnableMouse, button, false)
-		button:SetAllPoints(frame)
+		button:SetAllPoints(crown.glowFrame)
 		local bar = Heat(Glow(button, set, i), #angles)
 		bar.fed = true
 		crown.feeds[#crown.feeds + 1] = { button = button, bar = bar, low = i - 1, ease = true }
@@ -181,10 +178,9 @@ function Pips.Layout(cells, size, spacing, floor)
 			end
 		end
 		crown:Layout(art)
-		local glow = crown.glow:GetParent()
-		glow:ClearAllPoints()
-		glow:SetPoint("TOPLEFT", crown.pips[1].frame, "CENTER", -Widgets.Snap(parent, half), Widgets.Snap(parent, half))
-		glow:SetPoint("BOTTOMRIGHT", crown.pips[n].frame, "CENTER", Widgets.Snap(parent, half), -Widgets.Snap(parent, half))
+		crown.glowFrame:ClearAllPoints()
+		crown.glowFrame:SetPoint("TOPLEFT", crown.pips[1].frame, "CENTER", -Widgets.Snap(parent, half), Widgets.Snap(parent, half))
+		crown.glowFrame:SetPoint("BOTTOMRIGHT", crown.pips[n].frame, "CENTER", Widgets.Snap(parent, half), -Widgets.Snap(parent, half))
 	end
 	if not state.theme then
 		return
