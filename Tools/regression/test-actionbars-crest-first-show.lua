@@ -1,4 +1,4 @@
--- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret, and hides them when the buff ends.
+-- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Slots = R.Slots
 
@@ -124,49 +124,66 @@ for _, class in ipairs(CLASSES) do
 end
 
 -- The engine shows the Rapid Fire seat's and the crown's aura slots when the buff arrives, after the addon placed its
--- textures under them while they were hidden, so a crown or seat backing kept under a slot stays undrawn.
+-- textures under them while they were hidden, so a crown or seat backing kept under a slot stays undrawn. A rail freed
+-- from the crest and hidden when the hunter learns Rapid Fire builds the crown away from the hub's own walk.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
-local function Lit(env, root)
-	local lit = {}
-	for _, t in ipairs(Slots.Engine(env, function(frame, into)
-		local function Walk(f)
-			for _, region in ipairs({ f:GetRegions() }) do
-				if region:IsVisible() and region:GetObjectType() == "Texture" and region:GetEffectiveAlpha() > 0 then into[#into + 1] = region end
-			end
-			for _, child in ipairs({ f:GetChildren() }) do
-				if child:IsVisible() then Walk(child) end
-			end
-		end
-		Walk(frame)
-		return into
-	end, root, {})) do
-		lit[tostring(t:GetTexture())] = true
+local KNOWN = { 13165, 883, 75, 19574, 19577, 14305 }
+local function Pieces(frame)
+	local found = {}
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:GetObjectType() == "Texture" then found[tostring(region:GetTexture())] = region end
 	end
-	return lit
+	return found
 end
-for _, secret in ipairs({ false, true }) do
-	local when = secret and "arriving while auras are secret" or "arriving"
-	local env, K, ns = L.New("HUNTER", { known = { 13165, 883, 75, 19574, 3045, 19577, 14305 }, tree = 1, sigils = true })
-	local r, ENAMEL = L.Rail(ns), tostring((K.Tokens.Texture("medEnamel")))
+for _, case in ipairs({ { when = "arriving" }, { when = "arriving while auras are secret", secret = true },
+	{ when = "on a freed rail that was hidden when Rapid Fire was learned", free = true } }) do
+	local env, K, ns = L.New("HUNTER", { known = case.free and KNOWN or { 3045, unpack(KNOWN) }, tree = 1, sigils = true })
+	local r = L.Rail(ns)
 	L.Awake(env)
-	assert(not Lit(env, r.crown)[ENAMEL], "the crown's enamel is hidden before Rapid Fire's buff")
-	if secret then
+	if case.free then
+		K.Options.Write("Crest", "placement", "free")
+		K.Options.Write("Crest", "rail", "free")
+		K.Layout.Set("actionbars.rail", "shown", "never")
+		env.RunTimers()
+		assert(not r:IsVisible(), "the freed rail is hidden")
+		L.R.Learn(env, 3045)
+		env.RunTimers()
+		K.Layout.Set("actionbars.rail", "shown", "always")
+		env.RunTimers()
+		assert(r:IsVisible(), "the freed rail shows again")
+	end
+	local seat = r.made.rapid
+	local function Texture(token) return tostring((K.Tokens.Texture(token))) end
+	assert(seat.face and seat.back, "the crown's face and the seat's backing sit on the rail's own layers, not inside the game's aura slots")
+	local face, back = Pieces(seat.face), Pieces(seat.back)
+	-- The crown's glow, enamel, ring, last-fifth notch and signal dot, and the seat's dark backing (SlabRail.lua Major).
+	local pieces = { glow = face[Texture("glow")], enamel = face[Texture("medEnamel")], ring = face[Texture("medRing")],
+		notch = face[Texture("diamond")], dot = face[Texture("dot")], backing = back[Texture("dot")] }
+	local NAMES = { "glow", "enamel", "ring", "notch", "dot", "backing" }
+	for _, name in ipairs(NAMES) do assert(pieces[name], "Rapid Fire's crown or seat has its " .. name) end
+	assert(seat.face:GetEffectiveAlpha() == 0 and seat.back:GetEffectiveAlpha() == 0, "the crown's face and the seat's backing are dark before Rapid Fire's buff " .. case.when)
+	if case.secret then
 		env._aurasSecret = true
 		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	end
 	L.Cast(env, 3045)
 	L.Auras(env, { { 3045, 15 } })
 	env.RunTimers()
-	assert(r.owner == r.made.rapid, "Rapid Fire owns the crown with its buff " .. when)
-	for what, root in pairs({ crown = r.crown, ["Rapid Fire seat"] = r.made.rapid }) do
+	assert(r.owner == seat, "Rapid Fire owns the crown with its buff " .. case.when)
+	for what, root in pairs({ crown = r.crown, ["Rapid Fire seat"] = seat }) do
 		local undrawn = Slots.Engine(env, Undrawn, root, {})
-		assert(#undrawn == 0, "Rapid Fire's buff " .. when .. ": " .. #undrawn .. " shown textures under the " .. what
+		assert(#undrawn == 0, "Rapid Fire's buff " .. case.when .. ": " .. #undrawn .. " shown textures under the " .. what
 			.. " have an invalid rect and are not drawn, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
 	end
-	assert(Lit(env, r.crown)[ENAMEL], "the crown's enamel shows with Rapid Fire's buff " .. when)
+	for _, name in ipairs(NAMES) do
+		local t = pieces[name]
+		assert(t:IsVisible() and t:IsRectValid(), "Rapid Fire's " .. name .. " shows with a valid rect with its buff " .. case.when)
+		local lit = t:GetEffectiveAlpha() > 0
+		assert(lit == (name ~= "dot"), "Rapid Fire's " .. name .. (name == "dot" and " stays at zero alpha" or " is lit") .. " with its buff " .. case.when)
+	end
 	L.Auras(env, {})
 	env.RunTimers()
-	assert(not Lit(env, r.crown)[ENAMEL], "the crown's enamel hides when Rapid Fire's buff " .. when .. " ends")
+	assert(seat.face:GetEffectiveAlpha() == 0 and seat.back:GetEffectiveAlpha() == 0, "the crown's face and the seat's backing go dark when Rapid Fire's buff " .. case.when .. " ends")
 	R.Clean(env, K)
 end
 print("crest first show ok")

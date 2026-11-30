@@ -818,6 +818,7 @@ local function Major(r, seat, ability)
 	local notch = crown.add(Medals.Texture(seat.face, "OVERLAY", 2, "diamond", "gilt", NOTCH))
 	notch:SetPoint("CENTER", seat.face, "CENTER", (CROWN + PAD) / 2 * math.sin(at), (CROWN + PAD) / 2 * math.cos(at))
 	crown.add(Medals.Ember(seat.lift, lit, lit.timer, "Band", top + 4, CROWN))
+	crown.add(Medals.Texture(seat.face, "BACKGROUND", 0, "dot", "black", 1)):SetAlpha(0)
 	local signal = ns.Slab.Group(CreateFrame("Frame", nil, lit), "REPEAT")
 	ns.Slab.Fade(signal, 0, 0, 3600)
 	signal:SetScript("OnPlay", function()
@@ -1079,6 +1080,9 @@ function Rail.Build(parent, spec, level)
 	r.rail, r.order, r.spare, r.all, r.made, r.majors, r.running, r.stamps = true, {}, {}, {}, {}, {}, {}, {}
 	r.crown = Medals.Piece(r, level + 12, CROWN)
 	r.add(r.crown)
+	r.crown:HookScript("OnShow", function()
+		Widgets.Reanchor(r.crown)
+	end)
 	r.spec = spec
 	Rail.piece = r
 	r:SetScript("OnHide", function()
