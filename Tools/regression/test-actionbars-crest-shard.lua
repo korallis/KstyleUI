@@ -1,4 +1,4 @@
--- test-actionbars-crest-shard.lua: the warlock's soul shard (KstyleUI_ActionBars/SlabOrb.lua's WARLOCK row). The orb plan's fifth piece gives the warlock its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Affliction's fire fills as Amplify Curse returns, and Amplify Curse waiting and Shadow Trance light inside it; Demonology's fills with Decimation's window; Destruction's two halves fill with Apocalypse's Flame and Shadow, each on its own time. Before a tree's spell is learned the shard holds Death Coil, else Shadow Bolt. The global cooldown alone leaves the fire full and a return flares once. The rail and the cooldown row leave the shard's spell out and no crown rises for it, the shard steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-shard.lua: the warlock's centrepiece (KstyleUI_ActionBars/SlabOrb.lua's WARLOCK row), the dark glass orb in the crest's opening, inside the vessel of the player's race and lit in each tree's colour by its own cooldown, window or halves: Affliction's light, in shadow's violet, empties grey as Amplify Curse is spent and refills on its own time, and Amplify Curse waiting and Shadow Trance each turn a sigil inside it; Demonology's fills with Decimation's window; Destruction's two halves fill with Apocalypse's Flame, in fire's colour, and Shadow, in shadow's, each on its own time. Before a tree's spell is learned the orb holds Death Coil, else Shadow Bolt. The global cooldown alone leaves the light full and a return flares once. The rail and the cooldown row leave the orb's spell out and no crown rises for it, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; its glass sheets load only while it shows and no burst before a spell lands, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -10,9 +10,24 @@ local DEMONOLOGY = { 440870 }
 local DESTRUCTION = { 18096 }
 local FLAME, SHADOW, DECIMATION, AMPLIFY, TRANCE = 426311, 1293816, 440873, 18288, 17941
 
--- Light(school) -> the fire's sheet: Affliction's violet is the mage's LightArcane, shared by colour, as the orb plan's table asks.
-local function Light(school)
-	return school == "Affliction" and "LightArcane" or "Light" .. school
+-- Colour(school) -> the colour token the WARLOCK row gives that tree, read from SlabOrb's own table so the test follows its plan.
+local function Colour(ns, school)
+	for _, tree in ipairs(ns.SlabOrb.CLASSES.WARLOCK.trees) do
+		if tree.school == school then return tree.color end
+	end
+end
+
+-- Hue(region, K, token) -> whether the region is tinted in the token's colour at some brightness: each channel the same share of it.
+local function Hue(region, K, token)
+	local r, g, b = K.Tokens.Color(token)
+	local vr, vg, vb = region:GetVertexColor()
+	local share = vr / r
+	return share > 0 and math.abs(vg - g * share) + math.abs(vb - b * share) < 1e-3
+end
+
+-- Glass(region, name) -> whether the region draws that glass orb sheet.
+local function Glass(region, name)
+	return tostring(region:GetTexture()):find("Medallions[\\/]Glass[\\/]" .. name .. "%.png$") ~= nil
 end
 
 local function Known(...)
@@ -86,14 +101,14 @@ local function Rim(ns)
 	return on
 end
 
--- Sheets(env) -> "," joined, sorted names of every soul shard sheet a region of the build was given, and the mage's violet fill
--- when the shard takes it, so a test sees which art a build loads.
+-- Sheets(env) -> "," joined, sorted names of every glass orb sheet a region of the build was given, so a test sees which art a
+-- build loads.
 local function Sheets(env)
 	local seen, list = {}, {}
 	for _, frame in ipairs(env._frames) do
 		for _, region in ipairs(frame._regions) do
 			local path = region.GetTexture and tostring(region:GetTexture())
-			local name = path and (path:match("Medallions[\\/]Shard[\\/](%w+)%.png$") or path:match("Medallions[\\/]Orbs[\\/](LightArcane)%.png$"))
+			local name = path and path:match("Medallions[\\/]Glass[\\/](%w+)%.png$")
 			if name and not seen[name] then seen[name], list[#list + 1] = true, name end
 		end
 	end
@@ -109,7 +124,7 @@ local function Buffs(env, list)
 	Slots.Set(env, "player", #auras > 0 and auras or nil)
 end
 
--- Each tree's shard holds its own spell in its own fire, with no race vessel (the approved crest plan); before the tree's spell is learned
+-- Each tree's orb holds its own spell in its own colour, in the vessel of the player's race; before the tree's spell is learned
 -- it holds Death Coil, else Shadow Bolt; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(AFFLICTION), tree = 1, race = "Human", spell = AMPLIFY, school = "Affliction", gone = "amplify", seats = { "coil", "inferno", "domination", "soulfire" } },
@@ -122,17 +137,18 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a warlock's crest shows the soul shard")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the shard holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(not Vessel(orb), what .. ": no race vessel")
-	assert(File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Shard[\\/]"), what .. ": the shard and its briars are drawn over the fire")
-	assert(File(orb.core) == "Core" .. case.school, what .. ": the shard's fault lines light in the tree's own fire (" .. tostring(File(orb.core)) .. ")")
+	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(Glass(orb.over, "Sheen"), what .. ": the glass's sheen is drawn over the light")
+	assert(Glass(orb.core, "Core") and Hue(orb.core, K, Colour(ns, case.school)), what .. ": the core burns in the tree's own colour")
 	assert((orb.window == true) == (case.window == true), what .. ": the shard follows a window only on Demonology and Destruction with their talent")
 	if case.steps then
 		assert(not orb.fill and #orb.steps == #case.steps, what .. ": the fire is one half per buff")
 		for n, school in ipairs(case.steps) do
-			assert(File(orb.steps[n].fill) == Light(school) and File(orb.steps[n].meniscus) == "Meniscus" .. school, what .. ": half " .. n .. " burns in " .. school .. "'s fire")
+			local step = orb.steps[n]
+			assert(Glass(step.fill, "Light") and Glass(step.meniscus, "Meniscus") and Hue(step.fill, K, Colour(ns, school)) and Hue(step.meniscus, K, Colour(ns, school)), what .. ": half " .. n .. " burns in " .. school .. "'s colour")
 		end
 	else
-		assert(File(orb.fill) == Light(case.school) and File(orb.meniscus) == "Meniscus" .. case.school, what .. ": the fire is the tree's own")
+		assert(Glass(orb.fill, "Light") and Glass(orb.meniscus, "Meniscus") and Hue(orb.fill, K, Colour(ns, case.school)), what .. ": the light is the tree's own colour")
 	end
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), what .. ": the shard holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -152,13 +168,15 @@ do
 	local orb = Seated(ns, "crestOrb")
 	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Amplify Curse ready: the fire is full and the fault lines lit")
 	Cooling(env, AMPLIFY, 180)
-	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the fault lines go dark and the fire's surface rides the fill")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the core goes dark and the light's surface rides the fill")
+	assert(Hue(orb.fill, K, "orbSpent") and Hue(orb.meniscus, K, "orbSpent"), "spent: the light turns grey")
 	assert(Timed(orb.bar) == env._now + 180, "the fire refills over Amplify Curse's own three minutes")
 	orb.flare.play:Stop()
 	env._now = env._now + 181
 	env._spellCd[AMPLIFY] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the fire is full again and the shard flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the light is full again and the orb flares")
+	assert(Hue(orb.fill, K, Colour(ns, "Affliction")), "back: the light is the tree's colour again")
 	orb.flare.play:Stop()
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	orb.timer:GetScript("OnCooldownDone")(orb.timer)
@@ -173,26 +191,28 @@ do
 	Clean(env, K)
 end
 
--- Amplify Curse waiting for the next curse lights its runes inside the shard until spent, and Shadow Trance lights its wisps
--- while its own rim ring stays.
+-- Amplify Curse waiting for the next curse turns a sigil round the orb until spent, and Shadow Trance turns its own while its
+-- rim ring stays.
 do
 	local env, K, ns = Warlock(Known(AFFLICTION), 1)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Amplify" and File(orb.procs[2].fires[1]) == "Trance", "Affliction: the shard holds Amplify Curse's runes and Shadow Trance's wisps")
+	assert(#orb.procs == 2 and Glass(orb.procs[1].fires[1], "Sigil") and Glass(orb.procs[2].fires[1], "Sigil"), "Affliction: Amplify Curse and Shadow Trance each turn a sigil")
+	assert(Hue(orb.procs[1].fires[1], K, Colour(ns, "Affliction")) and Hue(orb.procs[2].fires[1], K, Colour(ns, "Affliction")), "each sigil is the tree's colour")
+	assert(orb.procs[2].fires[1]:GetWidth() < orb.procs[1].fires[1]:GetWidth(), "the second sigil turns inside the first, so both read at once and stay on the glass")
 	assert(Lit(orb) == "00", "neither buff: nothing lights inside")
 	Buffs(env, { { AMPLIFY, 30 } })
-	assert(Lit(orb) == "10", "Amplify Curse waiting: its runes circle the shard")
+	assert(Lit(orb) == "10", "Amplify Curse waiting: its sigil turns round the orb")
 	Buffs(env, { { TRANCE, 10 } })
-	assert(Lit(orb) == "01", "Amplify Curse spent, Shadow Trance up: the runes go and the wisps wind round the shard")
+	assert(Lit(orb) == "01", "Amplify Curse spent, Shadow Trance up: its sigil goes and Shadow Trance's turns")
 	local ring = assert(Seated(ns, "crestTrance"), "and Shadow Trance keeps its own ring on the rim")
 	assert(ring.lit:IsShown(), "which lights with the buff")
 	Buffs(env, {})
 	assert(Lit(orb) == "00", "both gone: nothing lights inside")
 	Clean(env, K)
 	env, K, ns = Warlock(Known(DEMONOLOGY), 2)
-	assert(#Seated(ns, "crestOrb").procs == 0, "Demonology: no proc art is built")
+	assert(#Seated(ns, "crestOrb").procs == 0, "Demonology: no proc sigil is built")
 	Clean(env, K)
 end
 
@@ -327,12 +347,12 @@ do
 	Clean(env, K)
 end
 
--- Only the current tree's sheets load, and only while the shard shows: a fresh build switched off or under Frames loads none.
--- Affliction's fire is the mage's violet sheet, shared by colour; Destruction's Shadow half burns in it too.
+-- The glass sheets load only while the orb shows: a fresh build switched off or under Frames loads none, and no tree loads a
+-- school's burst before a spell of it lands.
 for _, case in ipairs({
-	{ known = Known(AFFLICTION), tree = 1, sheets = ",Amplify,CoreAffliction,Frame,LightArcane,MeniscusAffliction,Trance," },
-	{ known = Known(DEMONOLOGY), tree = 2, sheets = ",CoreDemonology,Frame,LightDemonology,MeniscusDemonology," },
-	{ known = Known(DESTRUCTION), tree = 3, sheets = ",CoreDestruction,Frame,LightArcane,LightDestruction,MeniscusAffliction,MeniscusDestruction," },
+	{ known = Known(AFFLICTION), tree = 1, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(DEMONOLOGY), tree = 2, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(DESTRUCTION), tree = 3, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
 	{ known = Known(AFFLICTION), tree = 1, off = true, sheets = ",," },
 	{ known = Known(AFFLICTION), tree = 1, frames = true, sheets = ",," },
 }) do

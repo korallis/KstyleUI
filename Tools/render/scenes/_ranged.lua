@@ -583,7 +583,16 @@ function Ranged.Play(env, K, ns, notes)
 				if swing == when then env.FireEvent("PLAYER_SWING", 2.8, 2) end
 			end
 			for _, cast in ipairs(s.casts or {}) do
-				if cast[1] == when then env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "story", cast[2]) end
+				if cast[1] == when then
+					env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "story", cast[2])
+					-- The orb's landing plays from its cast, as the totems' drop does below; unsampled it draws its first cell.
+					local orb = not env._clip and ns.SlabOrb and ns.SlabOrb.piece
+					for _, burst in pairs(orb and orb.landings or {}) do
+						for _, group in ipairs({ burst.full, burst.calm }) do
+							if group._playedAt then group._playedAt = env._time - (at - when) end
+						end
+					end
+				end
 			end
 			for _, t in ipairs(env._totems and s.totems or {}) do
 				local up = when >= t[3] and when < t[3] + t[4]

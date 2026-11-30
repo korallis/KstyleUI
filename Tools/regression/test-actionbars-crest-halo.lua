@@ -1,4 +1,4 @@
--- test-actionbars-crest-halo.lua: the priest's halo (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The orb plan's sixth piece gives the priest its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Discipline's moon-white sunburst fills as Power Infusion returns; Holy's gold one as Inner Focus returns, and Inner Focus waiting and Holy Purpose light inside it; Shadow's violet one fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the halo rests full on Smite for every race. A return flares once. The rail and the cooldown row leave the halo's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's glow and rune glyphs stay drawn over it (the form's tint of the crest art under it) and, with the halo switched off either way, keep the levels they had before it, the halo steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-halo.lua: the priest's glass orb (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The priest's centrepiece is the dark glass orb in the crest's opening, inside the vessel of the player's race, its light tinted in each tree's colour and lit by the tree's own stacks, charges or window: Discipline's holy light fills as Power Infusion returns; Holy's as Inner Focus returns, and Inner Focus waiting and Holy Purpose turn sigils inside it; Shadow's violet light fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the orb rests full on Smite for every race. A return flares once. The rail and the cooldown row leave the orb's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's glow and rune glyphs stay drawn over it (the form's tint of the crest art under it) and, with the orb switched off either way, keep the levels they had before it, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the glass sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -32,9 +32,17 @@ local function File(region)
 	return (tostring(region:GetTexture()):match("([%w]+)%.png$"))
 end
 
--- Folder(region) -> the Medallions folder a region's sheet lives in: Holy's sunburst is the paladin's, shared by colour.
+-- Folder(region) -> the Medallions folder a region's sheet lives in.
 local function Folder(region)
 	return (tostring(region:GetTexture()):match("Medallions[\\/](%w+)[\\/]"))
+end
+
+-- Tinted(K, region, token) -> whether the region's vertex colour is the colour token at some brightness.
+local function Tinted(K, region, token)
+	local r, g, b = region:GetVertexColor()
+	local tr, tg, tb = K.Tokens.Color(token)
+	local k = (r + g + b) / (tr + tg + tb)
+	return k > 0 and math.abs(r - k * tr) < 1e-4 and math.abs(g - k * tg) < 1e-4 and math.abs(b - k * tb) < 1e-4
 end
 
 local function Vessel(orb)
@@ -84,15 +92,15 @@ local function Rim(ns)
 	return on
 end
 
--- Sheets(env) -> "," joined, sorted names of every halo sheet a region of the build was given, and the paladin's gold sunburst
--- and fill line when the halo takes them, so a test sees which art a build loads.
+-- Sheets(env) -> "," joined, sorted names of every glass orb sheet a region of the build was given, so a test sees which
+-- art a build loads.
 local function Sheets(env)
 	local seen, list = {}, {}
 	for _, frame in ipairs(env._frames) do
 		for _, region in ipairs(frame._regions) do
 			local path = region.GetTexture and tostring(region:GetTexture())
-			local name = path and (path:match("Medallions[\\/]Halo[\\/](%w+)%.png$") or path:match("Medallions[\\/](Hammer[\\/]%w+)%.png$"))
-			if name and not seen[name] then seen[name], list[#list + 1] = true, (name:gsub("\\", "/")) end
+			local name = path and path:match("Medallions[\\/]Glass[\\/](%w+)%.png$")
+			if name and not seen[name] then seen[name], list[#list + 1] = true, name end
 		end
 	end
 	table.sort(list)
@@ -111,7 +119,7 @@ local function Weaving(env, count)
 	Slots.Set(env, "target", count and { { id = WEAVING, auraInstanceID = WEAVING, harmful = true, start = env._now, duration = 15, count = count } } or nil)
 end
 
--- Each tree's halo holds its own spell in its own sunburst, with no race vessel (the approved crest plan); before the tree's spell is
+-- Each tree's orb holds its own spell in its own colour, in the vessel of the player's race; before the tree's spell is
 -- learned it rests full on Smite for every race, Desperate Prayer keeps its rail seat and Shadowfiend its figure on the right
 -- shoulder; the rail stands the rest.
 for _, case in ipairs({
@@ -123,51 +131,52 @@ for _, case in ipairs({
 }) do
 	local env, K, ns = Priest(case.known, case.tree, case.race)
 	local what = case.school .. " with " .. case.spell
-	local orb = assert(Seated(ns, "crestOrb"), what .. ": a priest's crest shows the halo")
-	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the halo holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
-	assert(not Vessel(orb), what .. ": no race vessel")
-	assert(File(orb.over) == "Frame" and Folder(orb.over) == "Halo", what .. ": the star and its halo are drawn over the sunburst")
-	assert(File(orb.core) == "Core" .. case.school and Folder(orb.core) == "Halo", what .. ": the star's jewel lights in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school, what .. ": the sunburst and its fill line are the tree's own")
-	assert(Folder(orb.fill) == (case.school == "Holy" and "Hammer" or "Halo"), what .. ": Holy's gold sunburst is the paladin's sheet, shared by colour; the others are the halo's own")
-	assert((orb.window == true) == (case.window == true), what .. ": the halo follows stacks only on Shadow with Shadow Weaving")
-	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), what .. ": the halo holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	local orb = assert(Seated(ns, "crestOrb"), what .. ": a priest's crest shows the glass orb")
+	local color = ns.SlabOrb.CLASSES.PRIEST.trees[case.tree].color
+	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the orb holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
+	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(File(orb.over) == "Sheen" and Folder(orb.over) == "Glass", what .. ": the glass's sheen is drawn over the light")
+	assert(File(orb.core) == "Core" and Folder(orb.core) == "Glass" and Tinted(K, orb.core, color), what .. ": the core lights in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
+	assert(File(orb.fill) == "Light" and File(orb.meniscus) == "Meniscus" and Folder(orb.fill) == "Glass", what .. ": the light and its fill line are the glass orb's sheets")
+	assert(Tinted(K, orb.fill, color) and (not case.window or Tinted(K, orb.meniscus, color)), what .. ": the light is the tree's own colour")
+	assert((orb.window == true) == (case.window == true), what .. ": the orb follows stacks only on Shadow with Shadow Weaving")
+	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), what .. ": the orb holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
-	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the halo's spell to the halo (" .. seats .. ")")
+	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the orb's spell to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
 		assert(seats:find("," .. key .. ",", 1, true), what .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
-	assert(not case.rest or (R.Showing(orb.ready) and not R.Showing(orb.spent)), what .. ": Smite, with no cooldown of its own, holds the sunburst full at rest")
+	assert(not case.rest or (R.Showing(orb.ready) and not R.Showing(orb.spent)), what .. ": Smite, with no cooldown of its own, holds the light full at rest")
 	local fiend = case.fiend and Seated(ns, "crestShadowfiend")
-	assert(not case.fiend or (fiend and fiend.spec.spell == FIEND and fiend.spec.figure == "figureFiend"), what .. ": Shadowfiend keeps its figure on the right shoulder beside the halo")
-	assert(Updating(orb) == 0, "nothing in the halo runs OnUpdate")
+	assert(not case.fiend or (fiend and fiend.spec.spell == FIEND and fiend.spec.figure == "figureFiend"), what .. ": Shadowfiend keeps its figure on the right shoulder beside the orb")
+	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
--- Power Infusion spent empties the sunburst, which refills over its own three minutes; the global cooldown alone leaves it full,
--- and its return flares the halo once.
+-- Power Infusion spent empties the light, which refills over its own three minutes; the global cooldown alone leaves it full,
+-- and its return flares the orb once.
 do
 	local env, K, ns = Priest(Known(DISC), 1)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
 	assert(#orb.procs == 0, "Discipline: no proc art is built")
-	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Power Infusion ready: the sunburst is full and the jewel lit")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Power Infusion ready: the light is full and the core lit")
 	Cooling(env, INFUSION, 180)
-	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the jewel goes dark and the fill line rides the sunburst")
-	assert(Timed(orb.bar) == env._now + 180, "the sunburst refills over Power Infusion's own three minutes")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the core goes dark and the fill line rides the light")
+	assert(Timed(orb.bar) == env._now + 180, "the light refills over Power Infusion's own three minutes")
 	orb.flare.play:Stop()
 	env._now = env._now + 181
 	env._spellCd[INFUSION] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the halo flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the light is full again and the orb flares")
 	orb.flare.play:Stop()
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	orb.timer:GetScript("OnCooldownDone")(orb.timer)
 	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "a second ready event and the completion timer after the return flare nothing more")
 	env._gcd[INFUSION], env._spellCd[INFUSION] = true, { env._now, 1.5 }
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the sunburst full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the light full")
 	env._now = env._now + 2
 	env._gcd[INFUSION], env._spellCd[INFUSION] = nil, nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
@@ -175,22 +184,22 @@ do
 	Clean(env, K)
 end
 
--- Inner Focus starts its cooldown only once its buff is used: while the buff waits the sunburst stays full and its rings light
--- inside the halo; used, the sunburst empties over three minutes. Holy Purpose lights its shafts of gold while it lasts.
+-- Inner Focus starts its cooldown only once its buff is used: while the buff waits the light stays full and its sigil turns
+-- inside the orb; used, the light empties over three minutes. Holy Purpose turns its sigil while it lasts.
 do
 	local env, K, ns = Priest(Known(HOLY), 2)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Focus" and File(orb.procs[2].fires[1]) == "Purpose", "Holy: the halo holds Inner Focus's rings and Holy Purpose's shafts")
+	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Sigil" and File(orb.procs[2].fires[1]) == "Sigil", "Holy: the orb holds Inner Focus's and Holy Purpose's sigils")
 	assert(Lit(orb) == "00", "neither buff: nothing lights inside")
 	Buffs(env, { { FOCUS, 0 } })
-	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Inner Focus waiting: its rings light and the sunburst stays full")
-	assert(not orb.flare.play:IsPlaying(), "Inner Focus waiting: the halo flares only when the cooldown returns")
+	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Inner Focus waiting: its sigil turns and the light stays full")
+	assert(not orb.flare.play:IsPlaying(), "Inner Focus waiting: the orb flares only when the cooldown returns")
 	Buffs(env, { { PURPOSE, 10 } })
-	assert(Lit(orb) == "01", "Inner Focus spent, Holy Purpose up: the rings go and the shafts of gold light")
+	assert(Lit(orb) == "01", "Inner Focus spent, Holy Purpose up: Inner Focus's sigil goes and Holy Purpose's turns")
 	Cooling(env, FOCUS, 180)
-	assert(R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Inner Focus used: the sunburst refills over three minutes")
+	assert(R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Inner Focus used: the light refills over three minutes")
 	Buffs(env, {})
 	assert(Lit(orb) == "00", "both gone: nothing lights inside")
 	Clean(env, K)
@@ -199,38 +208,37 @@ do
 	Clean(env, K)
 end
 
--- Shadow's sunburst is Shadow Weaving on your target: it fills a fifth per stack from an aura slot that reads only your own
--- debuff on the target, keeps the jewel lit while any stack is up, and builds no cooldown timer.
+-- Shadow's light is Shadow Weaving on your target: it fills a fifth per stack from an aura slot that reads only your own
+-- debuff on the target, keeps the core lit while any stack is up, and builds no cooldown timer.
 do
 	local env, K, ns = Priest(Known(SHADOW), 3)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
 	assert(not orb.timer, "Shadow: no cooldown timer is built")
-	assert(orb.lit.container._unit == "target" and orb.lit.container._slots.lit.filter == "HARMFUL|PLAYER", "the halo watches your own Shadow Weaving on the target")
-	assert(not orb.fill:IsVisible() and orb.over:IsVisible(), "no Shadow Weaving: the star stands over an empty sunburst")
+	assert(orb.lit.container._unit == "target" and orb.lit.container._slots.lit.filter == "HARMFUL|PLAYER", "the orb watches your own Shadow Weaving on the target")
+	assert(not orb.fill:IsVisible() and orb.over:IsVisible(), "no Shadow Weaving: the glass stands empty")
 	for _, count in ipairs({ 1, 3, 5, 2 }) do
 		Weaving(env, count)
 		local low, high = orb.bar:GetMinMaxValues()
-		assert(low == 0 and high == 5 and orb.bar._count == count, count .. " Shadow Weaving stacks fill " .. count .. " fifths of the sunburst (" .. tostring(orb.bar._count) .. " of " .. high .. ")")
-		assert(orb.fill:IsVisible() and orb.core:IsVisible(), count .. " Shadow Weaving stacks light the sunburst and the jewel")
+		assert(low == 0 and high == 5 and orb.bar._count == count, count .. " Shadow Weaving stacks fill " .. count .. " fifths of the light (" .. tostring(orb.bar._count) .. " of " .. high .. ")")
+		assert(orb.fill:IsVisible() and orb.core:IsVisible(), count .. " Shadow Weaving stacks light the orb and its core")
 	end
 	Buffs(env, { { WEAVING, 15 } })
 	assert(orb.bar._count == 2, "a Shadow Weaving on yourself is not the target's and changes nothing")
 	Weaving(env, nil)
-	assert(not orb.fill:IsVisible(), "Shadow Weaving gone: the sunburst is empty")
+	assert(not orb.fill:IsVisible(), "Shadow Weaving gone: the light is empty")
 	local foreign = { id = WEAVING, auraInstanceID = WEAVING + 1, harmful = true, mine = false, start = env._now, duration = 15, count = 4 }
 	Slots.Set(env, "target", { foreign })
-	assert(not orb.fill:IsVisible() and not orb.core:IsVisible(), "another priest's four Shadow Weaving stacks on the target leave the sunburst empty")
+	assert(not orb.fill:IsVisible() and not orb.core:IsVisible(), "another priest's four Shadow Weaving stacks on the target leave the light empty")
 	Slots.Set(env, "target", { foreign, { id = WEAVING, auraInstanceID = WEAVING, harmful = true, start = env._now, duration = 15, count = 2 } })
 	assert(orb.fill:IsVisible() and orb.bar._count == 2, "beside another priest's four stacks, your own two fill two fifths (" .. tostring(orb.bar._count) .. ")")
 	Weaving(env, nil)
-	assert(Updating(orb) == 0, "nothing in the halo runs OnUpdate")
+	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
--- Inner Fire's flames and the shield dome stay drawn over every halo layer, its procs and flares included; the procs light
--- beneath the star and only the jewel sits on it.
+-- Inner Fire's flames and the shield dome stay drawn over every orb layer, its procs and flares included.
 do
 	local function Drawn(frame, pick, best)
 		for _, region in ipairs({ frame:GetRegions() }) do
@@ -249,25 +257,17 @@ do
 	local orb = Seated(ns, "crestOrb")
 	local over = Drawn(orb, math.max)
 	for _, case in ipairs({ { "crestInnerFire", "Inner Fire's flames" }, { "crestMend", "the shield dome" } }) do
-		local piece = Drawn(assert(Seated(ns, case[1]), case[2] .. " shows beside the halo"), math.min)
-		assert(piece > over, case[2] .. " is drawn over every halo layer (" .. piece .. " over " .. over .. ")")
+		local piece = Drawn(assert(Seated(ns, case[1]), case[2] .. " shows beside the orb"), math.min)
+		assert(piece > over, case[2] .. " is drawn over every orb layer (" .. piece .. " over " .. over .. ")")
 	end
-	local star = orb.over:GetParent():GetFrameLevel()
-	for _, proc in ipairs(orb.procs) do
-		for _, fire in ipairs(proc.fires) do
-			local at = fire:GetParent():GetFrameLevel()
-			assert(at < star, File(fire) .. " lights beneath the star (" .. at .. " under " .. star .. ")")
-		end
-	end
-	assert(orb.core:GetParent():GetFrameLevel() > star, "the lit jewel sits on the star")
 	Clean(env, K)
 	Clean(env, K)
 end
 
--- Shadowform's flood repaints the crest's own art in violet; while the halo shows, that tint stays beneath it so the old
--- emblem never covers the star, and the form's glow and rune glyphs, the effect a player reads, draw over it as the plan
--- keeps them, with Inner Fire's flames over it too. With the halo switched off the healer auras keep the layering they had
--- before the halo: tint, glow and glyphs drawn by one frame, Inner Fire at its seat. Switching either way changes only that.
+-- Shadowform's flood repaints the crest's own art in violet; while the orb shows, that tint stays beneath it so the old
+-- emblem never covers the orb, and the form's glow and rune glyphs, the effect a player reads, draw over it as the plan
+-- keeps them, with Inner Fire's flames over it too. With the orb switched off the healer auras keep the layering they had
+-- before the orb: tint, glow and glyphs drawn by one frame, Inner Fire at its seat. Switching either way changes only that.
 do
 	local function Drawn(frame, pick, best)
 		for _, region in ipairs({ frame:GetRegions() }) do
@@ -326,32 +326,32 @@ do
 	local orb = Seated(ns, "crestOrb")
 	local low, high = Drawn(orb, math.min), Drawn(orb, math.max)
 	local on = Levels(ns)
-	assert(on.tint < low, "the flood's crest tint is drawn beneath every halo layer (" .. on.tint .. " under " .. low .. ")")
+	assert(on.tint < low, "the flood's crest tint is drawn beneath every orb layer (" .. on.tint .. " under " .. low .. ")")
 	for _, key in ipairs({ "glow", "glyphs", "fire" }) do
-		assert(on[key] > high, "the halo shows: " .. key .. " is drawn over every halo layer (" .. on[key] .. " over " .. high .. ")")
+		assert(on[key] > high, "the orb shows: " .. key .. " is drawn over every orb layer (" .. on[key] .. " over " .. high .. ")")
 	end
-	assert(not on.shared, "the halo shows: the glow and glyphs leave the tint's frame to draw over the halo")
+	assert(not on.shared, "the orb shows: the glow and glyphs leave the tint's frame to draw over the orb")
 	local env2, K2, ns2 = Shadow(true)
-	assert(not Seated(ns2, "crestOrb"), "switched off before the crest builds, no halo shows")
+	assert(not Seated(ns2, "crestOrb"), "switched off before the crest builds, no orb shows")
 	local never = Levels(ns2)
 	-- One frame keeps the flood's own order, the glow under the tint and the glyphs over it, by draw layer.
-	assert(never.shared, "without the halo the tint, glow and glyphs are drawn by one frame")
+	assert(never.shared, "without the orb the tint, glow and glyphs are drawn by one frame")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
-	assert(not Seated(ns, "crestOrb"), "switched off, the halo leaves")
-	Same(Levels(ns), never, "switched off after the halo showed, the healer auras are as if it never had")
+	assert(not Seated(ns, "crestOrb"), "switched off, the orb leaves")
+	Same(Levels(ns), never, "switched off after the orb showed, the healer auras are as if it never had")
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
-	Same(Levels(ns), on, "switched on again, the halo's layering returns")
+	Same(Levels(ns), on, "switched on again, the orb's layering returns")
 	K2.Options.Write("ActionBars", "crestOrb", true)
 	env2.RunTimers()
-	assert(Seated(ns2, "crestOrb"), "switched on after building without it, the halo shows")
-	Same(Levels(ns2), on, "switched on after building without the halo, its layering is the same as built with it")
+	assert(Seated(ns2, "crestOrb"), "switched on after building without it, the orb shows")
+	Same(Levels(ns2), on, "switched on after building without the orb, its layering is the same as built with it")
 	Clean(env, K)
 	Clean(env2, K2)
 end
 
--- Aura data going secret with Shadow Weaving up raises no error and keeps the halo; the engine keeps drawing the stacks.
+-- Aura data going secret with Shadow Weaving up raises no error and keeps the orb; the engine keeps drawing the stacks.
 do
 	local env, K, ns = Priest(Known(SHADOW), 3)
 	env.SetTarget(true)
@@ -362,7 +362,7 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	assert(Slots.Engine(env, function(o) return o.fill:IsVisible() end, orb) == true, "as auras go secret the stacks stay drawn")
 	Weaving(env, nil)
-	assert(Seated(ns, "crestOrb") == orb, "while auras are secret the halo stays")
+	assert(Seated(ns, "crestOrb") == orb, "while auras are secret the orb stays")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
@@ -380,52 +380,52 @@ local function Press(env)
 	env.RunTimers()
 end
 
--- Switched off, or under Frames, the halo steps aside and Power Infusion goes back to the rail. With the halo on, pressing Power
--- Infusion empties the halo and puts nothing on the rail: no seat for it appears and nothing takes the rail's crown.
+-- Switched off, or under Frames, the orb steps aside and Power Infusion goes back to the rail. With the orb on, pressing Power
+-- Infusion empties the orb and puts nothing on the rail: no seat for it appears and nothing takes the rail's crown.
 do
 	local env, K, ns = Priest(Known(DISC), 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
-	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",infusion,", 1, true), "switched off, no halo shows and Power Infusion stands on the rail (" .. Seats(ns) .. ")")
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",infusion,", 1, true), "switched off, no orb shows and Power Infusion stands on the rail (" .. Seats(ns) .. ")")
 	Clean(env, K)
 	env, K, ns = Priest(Known(DISC, HOLY), 1)
-	assert(Seated(ns, "crestOrb") and Seats(ns) == ",focus,", "with the halo on, the halo takes Power Infusion and the rail stands Inner Focus (" .. Seats(ns) .. ")")
+	assert(Seated(ns, "crestOrb") and Seats(ns) == ",focus,", "with the orb on, the orb takes Power Infusion and the rail stands Inner Focus (" .. Seats(ns) .. ")")
 	Press(env)
 	assert(Seated(ns, "crestOrb").spent:IsShown() and Seats(ns) == ",focus," and Seated(ns, "crestRail").owner == nil,
-		"with the halo on, Power Infusion pressed empties the halo and the rail neither seats nor crowns it (" .. Seats(ns) .. ")")
+		"with the orb on, Power Infusion pressed empties the orb and the rail neither seats nor crowns it (" .. Seats(ns) .. ")")
 	Clean(env, K)
 	env, K, ns = Priest(Known(DISC), 1, nil, { before = function(_, kit) kit.Options.Write("ActionBars", "crestOrb", false) end })
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",infusion,", 1, true), "switched back on, the halo takes Power Infusion")
+	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",infusion,", 1, true), "switched back on, the orb takes Power Infusion")
 	Clean(env, K)
 	env, K, ns = Priest(Known(DISC), 1, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no halo")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no orb")
 	Clean(env, K)
 end
 
--- With the rail off the cooldown row stands what the halo does not hold; Power Infusion goes back to the row when the halo is
--- switched off or the style changes to Frames with the halo still switched on.
+-- With the rail off the cooldown row stands what the orb does not hold; Power Infusion goes back to the row when the orb is
+-- switched off or the style changes to Frames with the orb still switched on.
 do
 	local rail = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end
 	local env, K, ns = Priest(Known(DISC, HOLY), 1, nil, { before = rail })
 	local rim = Rim(ns)
-	assert(Seated(ns, "crestOrb") and rim[FOCUS] and not rim[INFUSION], "rail off: Inner Focus stands on the cooldown row and the halo keeps Power Infusion")
+	assert(Seated(ns, "crestOrb") and rim[FOCUS] and not rim[INFUSION], "rail off: Inner Focus stands on the cooldown row and the orb keeps Power Infusion")
 	Press(env)
 	rim = Rim(ns)
-	assert(Seated(ns, "crestOrb").spent:IsShown() and not rim[INFUSION], "rail off: Power Infusion pressed empties the halo and the cooldown row still leaves it out")
+	assert(Seated(ns, "crestOrb").spent:IsShown() and not rim[INFUSION], "rail off: Power Infusion pressed empties the orb and the cooldown row still leaves it out")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
 	rim = Rim(ns)
-	assert(not Seated(ns, "crestOrb") and rim[INFUSION], "halo off too: Power Infusion goes back to the cooldown row")
+	assert(not Seated(ns, "crestOrb") and rim[INFUSION], "orb off too: Power Infusion goes back to the cooldown row")
 	Clean(env, K)
 	env, K, ns = Priest(Known(DISC, HOLY), 1, nil, { before = rail })
 	K.Options.Write("HudStyle", "style", "frames")
 	env.RunTimers()
 	rim = Rim(ns)
-	assert(K.Options.Read("ActionBars", "crestOrb") ~= false and not Seated(ns, "crestOrb") and rim[INFUSION], "changed to Frames: the halo leaves and the row takes Power Infusion")
+	assert(K.Options.Read("ActionBars", "crestOrb") ~= false and not Seated(ns, "crestOrb") and rim[INFUSION], "changed to Frames: the orb leaves and the row takes Power Infusion")
 	Clean(env, K)
 end
 
--- Switching the halo off or on while the game holds the crest keeps one owner: the halo stays as it was until the restriction
+-- Switching the orb off or on while the game holds the crest keeps one owner: the orb stays as it was until the restriction
 -- lifts, then hands Power Infusion to the rail, or takes it back, in one step.
 do
 	local env, K, ns = Priest(Known(DISC), 1)
@@ -436,33 +436,33 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",infusion,", 1, true), "switched off while restricted, the halo keeps Power Infusion")
-	assert(fire:GetFrameLevel() == raised, "while restricted Inner Fire keeps its level over the halo")
+	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",infusion,", 1, true), "switched off while restricted, the orb keeps Power Infusion")
+	assert(fire:GetFrameLevel() == raised, "while restricted Inner Fire keeps its level over the orb")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
 	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",infusion,", 1, true), "the restriction lifted, Power Infusion stands on the rail (" .. Seats(ns) .. ")")
 	local seat = fire:GetFrameLevel()
-	assert(seat < raised, "the restriction lifted with the halo gone, Inner Fire settles back to its seat (" .. seat .. " under " .. raised .. ")")
+	assert(seat < raised, "the restriction lifted with the orb gone, Inner Fire settles back to its seat (" .. seat .. " under " .. raised .. ")")
 	env._aurasSecret = true
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
-	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",infusion,", 1, true), "switched on while restricted, the rail keeps Power Infusion and no halo shows beside it")
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",infusion,", 1, true), "switched on while restricted, the rail keeps Power Infusion and no orb shows beside it")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",infusion,", 1, true), "the restriction lifted, the halo takes Power Infusion back")
-	assert(fire:GetFrameLevel() == raised, "the halo back, Inner Fire rises over it again")
+	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",infusion,", 1, true), "the restriction lifted, the orb takes Power Infusion back")
+	assert(fire:GetFrameLevel() == raised, "the orb back, Inner Fire rises over it again")
 	Clean(env, K)
 end
 
--- Only the current tree's sheets load, and only while the halo shows: a fresh build switched off or under Frames loads none.
--- Holy's gold sunburst and fill line are the paladin's, shared by colour.
+-- Only the glass sheets the tree draws load, the proc sigil only for a tree with procs, and only while the orb shows: a fresh
+-- build switched off or under Frames loads none.
 for _, case in ipairs({
-	{ known = Known(DISC), tree = 1, sheets = ",CoreDisc,Frame,LightDisc,MeniscusDisc," },
-	{ known = Known(HOLY), tree = 2, sheets = ",CoreHoly,Focus,Frame,Hammer/LightHoly,Hammer/MeniscusHoly,Purpose," },
-	{ known = Known(SHADOW), tree = 3, sheets = ",CoreShadow,Frame,LightShadow,MeniscusShadow," },
+	{ known = Known(DISC), tree = 1, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(HOLY), tree = 2, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(SHADOW), tree = 3, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
 	{ known = Known(DISC), tree = 1, off = true, sheets = ",," },
 	{ known = Known(DISC), tree = 1, frames = true, sheets = ",," },
 }) do

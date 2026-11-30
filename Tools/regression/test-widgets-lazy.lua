@@ -365,13 +365,11 @@ do
 	-- Hunter's Mark's reticle then looped its Blender sheet over the emblem, and the crest bands an aura feeds burn theirs along
 	-- their fill (Medals.Drain), drawn only once their spell is known: measured, the lit hunter 5,165, Marksmanship 5,169 and
 	-- Survival 5,205, and the lit mage 5,011 (its armor, frost and spell fuse); the warlock's lit story stays within its ceiling.
-	-- The approved crest plan (KSTY-507) then rimmed every rail medal with a gold hairline, one texture a medal, its ready
-	-- starburst and Calm ring taking the two flare textures they replace: measured, the lit hunter 5,170, mage 5,015, druid
-	-- 5,375 and rogue 5,217 (and the trees in test-widgets-lazy-ranged.lua and -melee.lua).
-	-- The crest's combat-entry wave from the bezel then added one region: measured, the lit druid 5,376.
+	-- The glass orb then replaced each tree's art with one orb in the race's vessel, and draws a school's landing burst, one
+	-- texture, only once a spell of that school lands: measured, the lit hunter 5,166, shaman 4,938 and rogue 5,211.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5376, SHAMAN = 4936, HUNTER = 5170, MAGE = 5015, WARLOCK = 5227, ROGUE = 5217 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4938, HUNTER = 5166, MAGE = 5011, WARLOCK = 5227, ROGUE = 5211 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

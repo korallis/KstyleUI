@@ -1,17 +1,20 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer, the warlock's soul shard, the shaman's totem, the druid's antlers and the priest's halo (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard, #shamans-totem, #druids-antlers, #priests-halo).
+-- SlabOrb.lua: every class's centrepiece in the crest's opening, a dark glass orb in the tree's colour that answers events: a burst in the school of each spell you land, a flash as combat starts, a turning sigil while a proc lasts, grey glass and a violet refill arc while the tree's great cooldown is spent, a corona as it returns, and its light draining with a window (docs/medallions-effects.md#the-glass-orb).
 local _, ns = ...
 
 local K = KstyleUI
-local Widgets, Tokens, Effects = K.Widgets, K.Tokens, K.Effects
+local Widgets, Tokens, Effects, Events = K.Widgets, K.Tokens, K.Effects, K.Events
 local Medals = ns.SlabMedals
+local IsSecret = Widgets.IsSecret
 
 local Orb = {}
 local NONE = {}
 ns.SlabOrb = Orb
 
-local OPENING, LIGHT, CORE, BURST, MENISCUS = 118, 2.05, 2.9, 1.5, 8
-local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
-local CLEAR_BURST, FREE_BURST = 1.35, 1.47
+local OWNER = "ActionBars.SlabOrb"
+local OPENING, RADIUS, BODY, COVER, MENISCUS, VESSEL = 118, 56, 1 / 0.94, 2, 8, 1.05
+local CORE, SIGIL, SIGIL_STEP, ARC, CORONA, LAND, START = 0.55, 1.04, 0.1, 1.06, 1.04, 1.04, 1.04
+local LIGHT, ASH, GLASS, STAR = 0.34, 0.3, 0.414, 0.25
+local LAND_CALM, CALM_CELL, CALM_SCALE, START_FULL, START_CALM = 0.35, 6, 0.8, 0.5, 0.3
 local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
@@ -21,146 +24,160 @@ local SHOWS = {
 	spent = { ready = 0, spent = 1 },
 	window = { ready = 1, spent = 1 },
 }
+local UNSEEN = { [75] = true, [5019] = true, [6603] = true }
+local SPELLS = {}
+for school, ids in pairs({
+	Frost = { 116, 205, 837, 7322, 8406, 8407, 8408, 10179, 10180, 10181, 25304, 122, 865, 6131, 10230, 120, 8492, 10159, 10160, 10161 },
+	Fire = { 133, 143, 145, 3140, 8400, 8401, 8402, 10148, 10149, 10150, 10151, 25306, 2136, 2137, 2138, 8412, 8413, 10197, 10199,
+		2948, 8444, 8445, 8446, 10205, 10206, 10207, 11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809 },
+	Arcane = { 5143, 5144, 5145, 8416, 8417, 10211, 10212, 25345, 1449, 8437, 8438, 8439, 10201, 10202 },
+}) do
+	for _, id in ipairs(ids) do
+		SPELLS[id] = school
+	end
+end
 local CLASSES = {
 	MAGE = {
-		art = "orb", overlay = "orbGlass", blend = "ADD", burst = "medBurstMage", flare = BURST,
 		levels = { spent = 3, ready = 3, timer = 3, flare = 4, procs = 5, overlay = 26 },
 		trees = {
-			{ school = "Arcane", color = "schoolArcane", great = { 12042 } },
-			{ school = "Fire", color = "schoolFire", great = { 11129 } },
-			{ school = "Frost", color = "schoolFrost", great = { 12472, 11958 } },
+			{ school = "Arcane", color = "schoolArcane", burst = "Arcane", great = { 12042 } },
+			{ school = "Fire", color = "schoolFire", burst = "Fire", great = { 11129 } },
+			{ school = "Frost", color = "schoolFrost", burst = "Frost", great = { 12472, 11958 } },
 		},
 		fallback = { { 12051 }, { 25306, 10151, 10150, 10149, 10148, 8402, 8401, 8400, 3140, 145, 143, 133 } },
+		spells = SPELLS,
 		procs = {
-			{ token = "orbClear", spells = { 12536 } },
-			{ token = "orbBarrage", spells = { 400589, 1326083 } },
-			{ token = "orbHeat", spells = { 400625 }, stacks = 3, bands = true, school = "Fire" },
-			{ token = "orbRime", spells = { 400670 }, stacks = 2, school = "Frost" },
+			{ spells = { 12536 } },
+			{ spells = { 400589, 1326083 } },
+			{ spells = { 400625 }, stacks = 3, school = "Fire" },
+			{ spells = { 400670 }, stacks = 2, school = "Frost" },
 		},
 	},
 	HUNTER = {
-		art = "bow", overlay = "bowFrame", blend = "BLEND", burst = "medBurstHunter", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
-			{ school = "Beast", great = { 19574 } },
-			{ school = "Marks", great = { 3045 } },
-			{ school = "Survival", window = { 1310726 }, talent = { 1310532 } },
+			{ school = "Beast", color = "schoolNature", burst = "Nature", great = { 19574 } },
+			{ school = "Marks", color = "schoolArcane", burst = "Arcane", great = { 3045 } },
+			{ school = "Survival", color = "schoolPhysical", burst = "Physical", window = { 1310726 }, talent = { 1310532 } },
 		},
 		fallback = { { 3045 }, { 75 } },
 		procs = {
-			{ token = "bowRapid", spells = { 415407 }, school = "Marks" },
+			{ spells = { 415407 }, school = "Marks" },
 		},
 	},
 	ROGUE = {
-		art = "vial", overlay = "vialFrame", blend = "BLEND", mask = "vialMask", burst = "medBurstRogue", flare = CLEAR_BURST, fill = { -0.77, 0.62 },
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
-			{ school = "Assassination", great = { 14177 } },
-			{ school = "Combat", great = { 13750, 13877 } },
-			{ school = "Subtlety", great = { 14183 } },
+			{ school = "Assassination", color = "schoolNature", burst = "Nature", great = { 14177 } },
+			{ school = "Combat", color = "schoolPhysical", burst = "Physical", great = { 13750, 13877 } },
+			{ school = "Subtlety", color = "schoolShadow", burst = "Shadow", great = { 14183 } },
 		},
 		fallback = { { 1857, 1856 }, { 5277 } },
 		procs = {
-			{ token = "vialCold", spells = { 14177 } },
-			{ token = "vialVenom", spells = { 1310703 }, school = "Assassination" },
-			{ token = "vialPremeditation", spells = { 14183 }, school = "Subtlety" },
-			{ token = "vialMark", spells = { 1316709, 1325756, 1325757, 1325758 }, unit = "target", filter = "HARMFUL|PLAYER", school = "Subtlety" },
+			{ spells = { 14177 } },
+			{ spells = { 1310703 }, school = "Assassination" },
+			{ spells = { 14183 }, school = "Subtlety" },
+			{ spells = { 1316709, 1325756, 1325757, 1325758 }, unit = "target", filter = "HARMFUL|PLAYER", school = "Subtlety" },
 		},
 	},
 	WARLOCK = {
-		art = "shard", overlay = "shardFrame", blend = "BLEND", burst = "medBurstWarlock", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
-			{ school = "Affliction", great = { 18288 } },
-			{ school = "Demonology", window = { 440873 }, talent = { 440870 } },
-			{ school = "Destruction", talent = { 18096 }, steps = { { school = "Destruction", spells = { 426311 } }, { school = "Affliction", spells = { 1293816 } } } },
+			{ school = "Affliction", color = "schoolShadow", burst = "Shadow", great = { 18288 } },
+			{ school = "Demonology", color = "schoolShadow", burst = "Shadow", window = { 440873 }, talent = { 440870 } },
+			{ school = "Destruction", color = "schoolFire", burst = "Fire", talent = { 18096 },
+				steps = { { school = "Destruction", spells = { 426311 } }, { school = "Affliction", spells = { 1293816 } } } },
 		},
 		fallback = { { 17926, 17925, 6789 }, { 25307, 11661, 11660, 11659, 7641, 1106, 1088, 705, 695, 686 } },
 		procs = {
-			{ token = "shardAmplify", spells = { 18288 }, school = "Affliction" },
-			{ token = "shardTrance", spells = { 17941 }, school = "Affliction" },
+			{ spells = { 18288 }, school = "Affliction" },
+			{ spells = { 17941 }, school = "Affliction" },
 		},
 	},
 	WARRIOR = {
-		art = "shield", overlay = "shieldFrame", blend = "BLEND", burst = "medBurstWarrior", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
-			{ school = "Arms", great = { 12292 } },
-			{ school = "Fury", great = { 12328 } },
-			{ school = "Prot", great = { 12975 } },
+			{ school = "Arms", color = "schoolPhysical", burst = "Physical", great = { 12292 } },
+			{ school = "Fury", color = "schoolFire", burst = "Physical", great = { 12328 } },
+			{ school = "Prot", color = "schoolFrost", burst = "Physical", great = { 12975 } },
 		},
 		fallback = { { 1719 }, { 25286, 11567, 11566, 11565, 11564, 1608, 285, 284, 78 } },
 		procs = {
-			{ token = "shieldGore", spells = { 1323969 }, school = "Fury" },
-			{ token = "shieldReckless", spells = { 1329555 }, stacks = 4, bands = true, school = "Fury", when = { 12319, 12971, 12972, 12973, 12974, 12292 } },
+			{ spells = { 1323969 }, school = "Fury" },
+			{ spells = { 1329555 }, stacks = 4, school = "Fury", when = { 12319, 12971, 12972, 12973, 12974, 12292 } },
 		},
 	},
 	DRUID = {
-		art = "antler", overlay = "antlerFrame", under = true, blend = "BLEND", burst = "medBurstDruid", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
-			{ school = "Balance", window = { 408255 }, talent = { 408248 }, stacks = 4 },
-			{ school = "Feral", great = { 22842 }, form = { forms = { 1 }, window = { 5217 } } },
-			{ school = "Restoration", great = { 17116 } },
+			{ school = "Balance", color = "schoolArcane", burst = "Arcane", window = { 408255 }, talent = { 408248 }, stacks = 4 },
+			{ school = "Feral", color = "schoolPhysical", burst = "Physical", great = { 22842 }, form = { forms = { 1 }, window = { 5217 } } },
+			{ school = "Restoration", color = "schoolNature", burst = "Nature", great = { 17116 } },
 		},
 		fallback = { { 29166 }, { 9912, 8905, 6780, 5180, 5179, 5178, 5177, 5176 } },
 		procs = {
-			{ token = "antlerSwift", spells = { 17116 }, school = "Restoration" },
-			{ token = "antlerClear", spells = { 16870, 457342, 467735 }, school = "Feral" },
-			{ token = "antlerClear", spells = { 16870, 457342, 467735 }, school = "Restoration" },
-			{ token = "antlerLacerate", spells = { 1328617, 1328616, 414644, 1235826, 1235827, 414647 }, unit = "target", filter = "HARMFUL|PLAYER", stacks = 5, bands = true, school = "Feral", forms = { 5, 8 } },
+			{ spells = { 17116 }, school = "Restoration" },
+			{ spells = { 16870, 457342, 467735 }, school = "Feral" },
+			{ spells = { 16870, 457342, 467735 }, school = "Restoration" },
+			{ spells = { 1328617, 1328616, 414644, 1235826, 1235827, 414647 }, unit = "target", filter = "HARMFUL|PLAYER", stacks = 5, school = "Feral", forms = { 5, 8 } },
 		},
 	},
 	PALADIN = {
-		art = "hammer", overlay = "hammerFrame", blend = "BLEND", burst = "medBurstPaladin", flare = CLEAR_BURST, compact = true,
+		compact = true,
 		levels = { spent = 2, procs = 3, overlay = 14, ready = 15, timer = 15, flare = 16 },
 		trees = {
-			{ school = "Holy", great = { 20216 } },
-			{ school = "Prot", great = { 1311015 } },
-			{ school = "Ret", window = { 20050 }, talent = { 20049, 20056, 20057, 20058, 20059 }, stacks = 5 },
+			{ school = "Holy", color = "schoolHoly", burst = "Holy", great = { 20216 } },
+			{ school = "Prot", color = "schoolHoly", burst = "Holy", great = { 1311015 } },
+			{ school = "Ret", color = "schoolHoly", burst = "Holy", window = { 20050 }, talent = { 20049, 20056, 20057, 20058, 20059 }, stacks = 5 },
 		},
 		fallback = { { 10310, 2800, 633 }, { 20154, 21084 } },
 		procs = {
-			{ token = "hammerFavor", spells = { 20216 }, school = "Holy" },
-			{ token = "hammerInfusion", spells = { 426065 }, school = "Holy" },
-			{ token = "hammerShieldsworn", spells = { 1328544 }, school = "Prot" },
-			{ token = "hammerReckoning", spells = { 1326084 }, stacks = 4, bands = true, school = "Prot" },
+			{ spells = { 20216 }, school = "Holy" },
+			{ spells = { 426065 }, school = "Holy" },
+			{ spells = { 1328544 }, school = "Prot" },
+			{ spells = { 1326084 }, stacks = 4, school = "Prot" },
 		},
 	},
 	SHAMAN = {
-		art = "totem", overlay = "totemFrame", blend = "BLEND", burst = "medBurstShaman", flare = CLEAR_BURST, compact = true,
+		compact = true,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
-			{ school = "Elemental", great = { 16166 } },
-			{ school = "Enhancement", great = { 425336 } },
-			{ school = "Restoration", great = { 16188 } },
+			{ school = "Elemental", color = "schoolFire", burst = "Fire", great = { 16166 } },
+			{ school = "Enhancement", color = "schoolNature", burst = "Nature", great = { 425336 } },
+			{ school = "Restoration", color = "schoolFrost", burst = "Frost", great = { 16188 } },
 		},
 		fallback = { { 556 }, { 15208, 15207, 10392, 10391, 6041, 943, 915, 548, 529, 403 } },
 		procs = {
-			{ token = "totemStatic", spells = { 16246 }, school = "Elemental" },
-			{ token = "totemGlobe", spells = { 408510 }, stacks = 3, school = "Elemental" },
-			{ token = "totemMaelstrom", spells = { 408505 }, stacks = 5, bands = true, school = "Enhancement" },
-			{ token = "totemStormstrike", spells = { 1238931 }, school = "Enhancement" },
-			{ token = "totemSwift", spells = { 16188 }, school = "Restoration" },
-			{ token = "totemGlobe", spells = { 408510 }, stacks = 3, school = "Restoration" },
+			{ spells = { 16246 }, school = "Elemental" },
+			{ spells = { 408510 }, stacks = 3, school = "Elemental" },
+			{ spells = { 408505 }, stacks = 5, school = "Enhancement" },
+			{ spells = { 1238931 }, school = "Enhancement" },
+			{ spells = { 16188 }, school = "Restoration" },
+			{ spells = { 408510 }, stacks = 3, school = "Restoration" },
 		},
 	},
 	PRIEST = {
-		art = "halo", overlay = "haloFrame", blend = "BLEND", burst = "medBurstPriest", flare = CLEAR_BURST, compact = true,
+		compact = true,
 		levels = { spent = 2, procs = 3, overlay = 14, ready = 15, timer = 15, flare = 16 },
 		trees = {
-			{ school = "Disc", great = { 10060 } },
-			{ school = "Holy", great = { 14751 } },
-			{ school = "Shadow", window = { 15258 }, unit = "target", filter = "HARMFUL|PLAYER", talent = { 15334, 15333, 15332, 15331, 15257 }, stacks = 5 },
+			{ school = "Disc", color = "schoolHoly", burst = "Holy", great = { 10060 } },
+			{ school = "Holy", color = "schoolHoly", burst = "Holy", great = { 14751 } },
+			{ school = "Shadow", color = "schoolShadow", burst = "Shadow", window = { 15258 }, unit = "target", filter = "HARMFUL|PLAYER",
+				talent = { 15334, 15333, 15332, 15331, 15257 }, stacks = 5 },
 		},
 		fallback = { { 10934, 10933, 6060, 1004, 984, 598, 591, 585 } },
 		procs = {
-			{ token = "haloFocus", spells = { 14751 }, school = "Holy" },
-			{ token = "haloPurpose", spells = { 1284536 }, school = "Holy" },
+			{ spells = { 14751 }, school = "Holy" },
+			{ spells = { 1284536 }, school = "Holy" },
 		},
 	},
 }
-Orb.RACES, Orb.CLASSES = RACES, CLASSES
+Orb.RACES, Orb.CLASSES, Orb.SPELLS = RACES, CLASSES, SPELLS
+
+local function Race()
+	local race = K.Medallions and K.Medallions.Identity and K.Medallions.Identity("player")
+	return RACES[race] and race or "Human"
+end
 
 local function Class()
 	return CLASSES[ns.class] or CLASSES.MAGE
@@ -172,6 +189,15 @@ local function Tree()
 	end
 	local trees = Class().trees
 	return trees[Orb.tree] or trees[1]
+end
+
+local function Named(school)
+	for _, tree in ipairs(Class().trees) do
+		if tree.school == school then
+			return tree
+		end
+	end
+	return Tree()
 end
 
 function Orb.School()
@@ -291,16 +317,16 @@ function Orb.Holds(spells)
 	return false
 end
 
-local function Race()
-	local race = K.Medallions and K.Medallions.Identity and K.Medallions.Identity("player")
-	return RACES[race] and race or "Human"
-end
-
 local function Path(token)
 	return (Tokens.Texture(token))
 end
 
-local function Band(p, parent, level, radius, n, of, wide, fill)
+local function Tint(color, share)
+	local r, g, b = Tokens.Color(color)
+	return r * share, g * share, b * share
+end
+
+local function Band(p, parent, level, radius, n, of, wide)
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetFrameLevel(level)
 	bar:SetOrientation("VERTICAL")
@@ -309,23 +335,17 @@ local function Band(p, parent, level, radius, n, of, wide, fill)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
 	local from, high = -radius, of and 2 * radius / of or 2 * radius
-	if fill then
-		from, high = radius * fill[1], radius * (fill[2] - fill[1])
-	end
 	local low, top = Widgets.Snap(p, from + (of and (n - 1) * high or 0)), Widgets.Snap(p, from + (of and n * high or high))
 	bar:SetSize(Widgets.Snap(p, wide or p.light), top - low)
 	bar:SetPoint("BOTTOM", p, "CENTER", 0, low)
 	return bar
 end
 
-local function Clip(owner, bar, p, under)
+local function Clip(owner, bar, p)
 	local clip = CreateFrame("Frame", nil, owner)
 	clip:SetAllPoints(bar:GetStatusBarTexture())
 	clip:SetClipsChildren(true)
 	local seat = CreateFrame("Frame", nil, clip)
-	if under then
-		seat:SetFrameLevel(owner:GetFrameLevel())
-	end
 	seat:SetSize(1, 1)
 	seat:SetPoint("CENTER", p, "CENTER", 0, 0)
 	return seat
@@ -342,13 +362,21 @@ local function Enter(button, target)
 	button.enters[#button.enters + 1] = group
 end
 
-local function Proc(p, each, level, class)
+local function Flares(p, lit, level, color)
+	for _, t in ipairs(Medals.Flare(p, lit, level, "glassCorona", p.light * CORONA)) do
+		t:SetVertexColor(Tokens.Color(color))
+		p.bursts[#p.bursts + 1] = t
+	end
+end
+
+local function Proc(p, each, level, n, color)
 	local spec = { feed = "aura", unit = each.unit or "player", filter = each.filter or "HELPFUL", spells = each.spells }
+	local size = p.light * SIGIL * (each.stacks and 1 or 1 - SIGIL_STEP * (n - 1))
 	local lit = Medals.Lit(p, spec, level)
 	lit.fires = {}
 	if not each.stacks then
 		local lights = Medals.Lights(p, lit, level + 1, p)
-		lit.fires[1] = Medals.Aura(p, lights.flame, each.token, p.light, "white", nil, nil, nil, lights)
+		lit.fires[1] = Medals.Aura(p, lights.flame, "glassSigil", size, color, nil, nil, nil, lights)
 		Enter(lights.flame:GetParent(), lights.flame)
 	else
 		local hosts = Medals.Lights(p, lit, level + 1, false)
@@ -357,33 +385,32 @@ local function Proc(p, each, level, class)
 			flame.layers, calm.layers = Medals.Layer(flame, level + 2), Medals.Layer(calm, level + 2)
 			Enter(flame, flame.layers)
 		end
-		for n = 1, lit.container and each.stacks or 0 do
-			local slot = lit.container:AddAuraSlot("stack" .. n, spec.filter, spec.options)
+		for k = 1, lit.container and each.stacks or 0 do
+			local slot = lit.container:AddAuraSlot("stack" .. k, spec.filter, spec.options)
 			pcall(slot.EnableMouse, slot, false)
 			slot:SetAllPoints(p)
 			slot:SetFrameLevel(level + 1)
 			slot.container, slot.hold = lit.container, lit.hold
-			local reach = each.bands and RIM or 1
-			local bar = Band(p, slot, level + 1, p.radius * reach, n, each.bands and each.stacks, p.light * reach)
-			local token = each.bands and each.token or each.token .. n
-			lit.fires[n] = Medals.Aura(p, flame.layers, token, p.light * reach, "white", nil, nil, nil, { flame = Clip(flame.layers, bar, p), calm = Clip(calm.layers, bar, p) })
+			local bar = Band(p, slot, level + 1, size / 2, k, each.stacks, size)
+			lit.fires[k] = Medals.Aura(p, flame.layers, "glassSigil", size, color, nil, nil, nil, { flame = Clip(flame.layers, bar, p), calm = Clip(calm.layers, bar, p) })
 			slot.bar = bar
-			slot:SetApplicationBar(bar, { minApplications = n - 1, maxApplications = n })
+			slot:SetApplicationBar(bar, { minApplications = k - 1, maxApplications = k })
 			p.lits[#p.lits + 1] = slot
 		end
 	end
-	for _, t in ipairs(Medals.Flare(p, lit, level + 4, class.burst, p.light * class.flare)) do p.bursts[#p.bursts + 1] = t end
+	Flares(p, lit, level + 4, color)
 	return lit
 end
 
-local function Meniscus(p, layer, token, bar)
+local function Meniscus(p, layer, color, bar)
 	local surface = layer:CreateTexture(nil, "ARTWORK")
-	surface:SetTexture(Path(token))
+	surface:SetTexture(Path("glassMeniscus"))
 	surface:SetBlendMode("ADD")
+	surface:SetVertexColor(Tokens.Color(color))
 	surface:SetSize(Widgets.Snap(p, p.light), Widgets.Snap(p, p.light / MENISCUS))
 	surface:SetPoint("CENTER", bar:GetStatusBarTexture(), "TOP", 0, 0)
 	local mask = layer:CreateMaskTexture()
-	mask:SetTexture(Path(Class().mask or "orbMask"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetTexture(Path("orbMask"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	mask:SetSize(Widgets.Snap(p, 2 * p.radius), Widgets.Snap(p, 2 * p.radius))
 	mask:SetPoint("CENTER", p, "CENTER", 0, 0)
 	surface:AddMaskTexture(mask)
@@ -395,12 +422,13 @@ local function Countdown(slot, bar)
 	slot:SetDurationBar(bar, { direction = timer and timer.RemainingTime or 1 })
 end
 
-local function Fill(p, bar, token)
-	local hosts, under = p.hosts, Class().under
-	return Medals.Aura(p, hosts.flame.layers, token, p.light, "white", nil, nil, nil, { flame = Clip(hosts.flame.layers, bar, p, under), calm = Clip(hosts.calm.layers, bar, p, under) })
+local function Fill(p, bar, color)
+	local hosts = p.hosts
+	local r, g, b = Tint(color, LIGHT)
+	return Medals.Aura(p, hosts.flame.layers, "glassLight", p.light, color, r, g, b, { flame = Clip(hosts.flame.layers, bar, p), calm = Clip(hosts.calm.layers, bar, p) })
 end
 
-local function Step(p, lit, level, step, n, of, art, at)
+local function Step(p, lit, level, step, n, of, at)
 	local ids = {}
 	for _, id in ipairs(step.spells) do
 		ids[id] = true
@@ -410,17 +438,23 @@ local function Step(p, lit, level, step, n, of, art, at)
 	slot:SetAllPoints(p)
 	slot:SetFrameLevel(level)
 	slot.container, slot.hold = lit.container, lit.hold
-	slot.bar = Band(p, slot, level, p.radius, n, of)
+	slot.bar = Band(p, slot, level, p.light * GLASS, n, of)
 	Countdown(slot, slot.bar)
 	slot.school = step.school
-	slot.fill = Fill(p, slot.bar, art .. "Light" .. step.school)
-	slot.meniscus = Meniscus(p, Medals.Layer(slot, level - 1 + at.spent), art .. "Meniscus" .. step.school, slot.bar)
+	local color = Named(step.school).color
+	slot.fill = Fill(p, slot.bar, color)
+	slot.meniscus = Meniscus(p, Medals.Layer(slot, level - 1 + at.spent), color, slot.bar)
 	p.lits[#p.lits + 1] = slot
 	return slot
 end
 
 local function Swap(p, state, cut)
 	p.state = state
+	if p.keeps then
+		local r, g, b = Tint(state == "spent" and "orbSpent" or p.color, state == "spent" and ASH or LIGHT)
+		p.fill:SetVertexColor(r, g, b)
+		p.fill.still:SetVertexColor(r, g, b)
+	end
 	cut = cut or not (Effects.Allows("flare") and p:IsVisible())
 	for name, to in pairs(SHOWS[state]) do
 		local layer = p[name]
@@ -463,16 +497,133 @@ local function Settle(p)
 	end
 end
 
+local function Cell(t, cell)
+	local x, y = cell % 4, math.floor(cell / 4)
+	t:SetTexCoord(x / 4, (x + 1) / 4, y / 4, (y + 1) / 4)
+end
+
+local function Effect(p, token, units, color)
+	local layer = Medals.Layer(p, p.effects)
+	local t = layer:CreateTexture(nil, "ARTWORK")
+	t:SetTexture(Path(token))
+	t:SetBlendMode("ADD")
+	t:SetPoint("CENTER", p, "CENTER", 0, 0)
+	if color then
+		t:SetVertexColor(Tokens.Color(color))
+	end
+	t:SetSize(Widgets.Snap(p, units), Widgets.Snap(p, units))
+	t:Hide()
+	return t
+end
+
+local function Once(t, group)
+	group:SetScript("OnFinished", function()
+		t:Hide()
+	end)
+	return group
+end
+
+local function Landing(p, school)
+	local t = p.landings[school]
+	if t then
+		return t
+	end
+	local token = "glassBurst" .. school
+	t = Effect(p, token, p.light * LAND)
+	local rows, columns, frames, seconds = Tokens.Flipbook(token)
+	t.full = Once(t, ns.Slab.Group(t))
+	local flip = t.full:CreateAnimation("FlipBook")
+	flip:SetFlipBookRows(rows)
+	flip:SetFlipBookColumns(columns)
+	flip:SetFlipBookFrames(frames)
+	flip:SetDuration(seconds)
+	t.calm = Once(t, ns.Slab.Group(t))
+	ns.Slab.Grow(t.calm, CALM_SCALE, CALM_SCALE, LAND_CALM)
+	ns.Slab.Fade(t.calm, 1, 0, LAND_CALM)
+	p.landings[school] = t
+	return t
+end
+
+local function Play(t)
+	local full = Effects.Allows("ambient")
+	t.full:Stop()
+	t.calm:Stop()
+	Cell(t, full and 0 or CALM_CELL)
+	t:Show()
+	if full then
+		t.full:Play()
+	else
+		t.calm:Play()
+	end
+end
+
+function Orb.Land(spell)
+	local p = Orb.piece
+	if not (p and p.landings and p:IsVisible() and Effects.Allows("flare")) then
+		return
+	end
+	local school
+	if not IsSecret(spell) then
+		if UNSEEN[spell] then
+			return
+		end
+		school = Class().spells and Class().spells[spell]
+	end
+	Play(Landing(p, school or Named(p.school).burst))
+end
+
+function Orb.Start()
+	local p = Orb.piece
+	if not (p and p.landings and p:IsVisible() and Effects.Allows("flare")) then
+		return
+	end
+	local t = p.start
+	if not t then
+		t = Effect(p, "glassCorona", p.light * START, Named(p.school).color)
+		t.full = Once(t, ns.Slab.Group(t))
+		ns.Slab.Grow(t.full, 0.85, 1.1, START_FULL)
+		ns.Slab.Fade(t.full, 0.9, 0, START_FULL)
+		t.calm = Once(t, ns.Slab.Group(t))
+		ns.Slab.Fade(t.calm, 0.6, 0, START_CALM)
+		p.start = t
+	end
+	t.full:Stop()
+	t.calm:Stop()
+	t:Show()
+	if Effects.Allows("ambient") then
+		t.full:Play()
+	else
+		t.calm:Play()
+	end
+end
+
+local function Cast(_, _, _, spell)
+	Orb.Land(spell)
+end
+
+function Orb.SetEnabled(on)
+	if on then
+		Events.RegisterUnit(OWNER, "UNIT_SPELLCAST_SUCCEEDED", Cast, "player")
+		Events.Register(OWNER, "PLAYER_REGEN_DISABLED", Orb.Start)
+	else
+		Events.UnregisterAll(OWNER)
+	end
+end
+
 function Orb.Build(parent, spec, level)
 	local class, race = Class(), Race()
-	local art, at = class.art, class.levels
-	local units = OPENING / 2 * RACES[race]
+	local at = class.levels
 	local p = Medals.Piece(parent, level, OPENING)
-	p.race, p.radius, p.light, p.flares, p.bursts, p.spread = race, units, units * LIGHT, FLARES, {}, class.flare
+	local light = 2 * RADIUS * BODY
+	p.race, p.radius, p.light, p.flares, p.bursts, p.effects = race, RADIUS, light, FLARES, {}, level + at.flare + 1
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
+	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
+	p.add(Medals.Texture(p, "BORDER", -1, "glassOrb", "white", light))
 	local lit = Medals.Lit(p, spec, level + 1)
 	local school = spec.school or Orb.School()
-	p.school, p.window = school, spec.window
+	local tree = Named(school)
+	local color = tree.color
+	p.school, p.window, p.color = school, spec.window, color
 	if spec.window then
 		p.hosts = Medals.Lights(p, lit, level + 1, false)
 		p.hosts.flame.layers, p.hosts.calm.layers = Medals.Layer(p.hosts.flame, level + 2), Medals.Layer(p.hosts.calm, level + 2)
@@ -480,10 +631,10 @@ function Orb.Build(parent, spec, level)
 	if spec.steps then
 		p.steps = {}
 		for n, step in ipairs(spec.steps) do
-			p.steps[n] = Step(p, lit, level + 1, step, n, #spec.steps, art, at)
+			p.steps[n] = Step(p, lit, level + 1, step, n, #spec.steps, at)
 		end
 	else
-		p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
+		p.bar = Band(p, lit, level + 1, p.light * GLASS)
 		p.spent = Medals.Layer(lit, level + at.spent)
 		if spec.window then
 			if spec.stacks then
@@ -491,39 +642,33 @@ function Orb.Build(parent, spec, level)
 			else
 				Countdown(lit, p.bar)
 			end
-			p.fill = Fill(p, p.bar, art .. "Light" .. school)
+			p.fill = Fill(p, p.bar, color)
+			p.meniscus = Meniscus(p, p.spent, color, p.bar)
 		else
 			p.keeps = true
 			p.bar:SetValue(1)
-			p.fill = Medals.Aura(p, Clip(lit, p.bar, p, Class().under), art .. "Light" .. school, p.light, "white")
+			p.fill = Medals.Aura(p, Clip(lit, p.bar, p), "glassLight", light, color)
 			Medals.Burn(p.fill, true)
+			p.meniscus = Meniscus(p, p.spent, "orbSpent", p.bar)
 		end
-		p.meniscus = Meniscus(p, p.spent, art .. "Meniscus" .. school, p.bar)
-	end
-	local tree = Tree()
-	if not spec.window or tree.color then
-		p.ready = Medals.Layer(lit, level + at.ready)
-	end
-	if tree.color then
-		p.glow = p.add(Medals.Texture(p.ready, "BACKGROUND", 0, "glow", "white", p.light * GLOW, "ADD"))
-		p.glow:SetAlpha(GLOW_ALPHA)
-		p.glow:SetVertexColor(Tokens.Color(tree.color))
 	end
 	if spec.window then
 		local flame, calm = Medals.Layer(p.hosts.flame, level + at.ready), Medals.Layer(p.hosts.calm, level + at.ready)
-		p.core = Medals.Aura(p, flame, art .. "Core" .. school, units * CORE, "white", nil, nil, nil, { flame = flame, calm = calm })
+		local r, g, b = Tint(color, STAR)
+		p.core = Medals.Aura(p, flame, "glassCore", light * CORE, color, r, g, b, { flame = flame, calm = calm })
 	else
-		p.core = Medals.Aura(p, p.ready, art .. "Core" .. school, units * CORE, "white")
+		p.ready = Medals.Layer(lit, level + at.ready)
+		p.core = Medals.Aura(p, p.ready, "glassCore", light * CORE, color, Tint(color, STAR))
 		Medals.Burn(p.core, true)
-		p.timer = p.add(Medals.Timer(lit, level + at.timer, "orbRing", "white"), 8)
-		p.timer:SetDrawSwipe(false)
+		p.timer = p.add(Medals.Timer(lit, level + at.timer, nil, "orbArc", nil, Path("glassArc")), light * ARC)
+		p.timer:SetReverse(true)
 		p.timer:SetScript("OnCooldownDone", function()
 			if p.cooled then
 				Medals.Confirm(p, false)
 			end
 		end)
 	end
-	for _, t in ipairs(Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)) do p.bursts[#p.bursts + 1] = t end
+	Flares(p, lit, level + at.flare, color)
 	p.procs = {}
 	for i, each in ipairs(class.procs) do
 		local stance = not each.forms
@@ -533,11 +678,12 @@ function Orb.Build(parent, spec, level)
 			end
 		end
 		if stance and (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
-			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * (class.compact and #p.procs or i - 1), class)
+			local n = #p.procs + 1
+			p.procs[n] = Proc(p, each, level + at.procs + 5 * (class.compact and n - 1 or i - 1), n, color)
 		end
 	end
 	local over = Medals.Layer(p, level + at.overlay)
-	p.over = p.add(Medals.Texture(over, "OVERLAY", 0, class.overlay, "white", p.light, class.blend))
+	p.over = p.add(Medals.Texture(over, "OVERLAY", 0, "glassSheen", "white", light, "ADD"))
 	for _, each in ipairs(p.lits) do
 		Medals.Restless(each)
 	end
@@ -556,12 +702,7 @@ function Orb.Place(p, anchor)
 	local crest = K.Store.Defaults("Crest") and K.Store.Module("Crest")
 	local size = crest and tonumber(crest.centrepiece) or 1
 	p:SetScale(math.min(CENTRE_MAX, math.max(CENTRE_MIN, size)))
-	local free = p.spread == BURST and K.Setup and K.Setup.Layouts and K.Setup.Layouts.CrestFree and K.Setup.Layouts.CrestFree()
-	local burst = p.light * (free and FREE_BURST or p.spread or BURST)
-	if p.bursts and p.burst ~= burst then
-		p.burst, p.sized = burst, nil
-		for _, t in ipairs(p.bursts) do t.units = burst end
-	end
 	Medals.Place(p, anchor, 0, 0)
+	p.landings = p.landings or {}
 	Orb.piece = p
 end

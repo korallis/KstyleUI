@@ -1,4 +1,4 @@
--- test-actionbars-crest-antler.lua: the druid's antlers (KstyleUI_ActionBars/SlabOrb.lua's DRUID row). The orb plan's seventh piece gives the druid its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Balance's moonlight fills a quarter per Eclipse charge; Feral's fire fills as Frenzied Regeneration returns, and in Cat Form with Tiger's Fury's window, while Clearcasting and, in Bear Form, Lacerate's stacks on the target (a fifth of the rim each) light inside it; Restoration's green fills as Nature's Swiftness returns, Nature's Swiftness waiting lights inside it over a full light until its spell spends it, and Clearcasting lights inside too; the light is drawn under the antlers. Before a tree's spell is learned the antlers hold Innervate, else Wrath. The rail, the cooldown row and the top gem leave the antlers' spell out, the antlers step aside when switched off or under Frames and, switched while restricted, hand over in one step once the restriction lifts; only the current tree's sheets load, Feral's and Restoration's lights are the hunter's, shared by colour, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-antler.lua: the druid's glass orb (KstyleUI_ActionBars/SlabOrb.lua's DRUID row). The druid's centrepiece is the dark glass orb in the crest's opening, inside the vessel of the player's race, its light tinted in each tree's colour and lit by the tree's own stacks, charges or window: Balance's light fills a quarter per Eclipse charge; Feral's fills as Frenzied Regeneration returns, and in Cat Form with Tiger's Fury's window, while Clearcasting and, in Bear Form, Lacerate's stacks on the target (a fifth of the rim each) turn a sigil inside it; Restoration's fills as Nature's Swiftness returns, Nature's Swiftness waiting turns a sigil inside it over a full light until its spell spends it, and Clearcasting turns one too; the glass's sheen is drawn over the light. Before a tree's spell is learned the orb holds Innervate, else Wrath. The rail, the cooldown row and the top gem leave the orb's spell out, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the glass sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -11,17 +11,6 @@ local FERAL = { 22842, 5229, 17007, 5217 }
 local RESTORATION = { 17116, 18562 }
 local ECLIPSE, FURY, FRENZIED, SWIFTNESS, INNERVATE, CLEARCASTING, LACERATE = 408255, 5217, 22842, 17116, 29166, 16870, 414644
 local CAT, BEAR = 1, 8
-
--- Light(school), Meniscus(school) -> the light's sheets: Feral's fire and Restoration's green are the hunter's Beast Mastery and
--- Survival sheets, shared by colour, as the orb plan's table asks.
-local SHARED = { Feral = "Beast", Restoration = "Survival" }
-local function Light(school)
-	return "Light" .. (SHARED[school] or school)
-end
-
-local function Meniscus(school)
-	return "Meniscus" .. (SHARED[school] or school)
-end
 
 local function Known(...)
 	local known = {}
@@ -53,6 +42,14 @@ end
 
 local function File(region)
 	return (tostring(region:GetTexture()):match("([%w]+)%.png$"))
+end
+
+-- Tinted(region, token) -> whether the region's vertex colour is the colour token at some brightness.
+local function Tinted(K, region, token)
+	local r, g, b = region:GetVertexColor()
+	local tr, tg, tb = K.Tokens.Color(token)
+	local k = (r + g + b) / (tr + tg + tb)
+	return k > 0 and math.abs(r - k * tr) < 1e-4 and math.abs(g - k * tg) < 1e-4 and math.abs(b - k * tb) < 1e-4
 end
 
 local function Vessel(orb)
@@ -115,15 +112,14 @@ local function Row(ns)
 	return on
 end
 
--- Sheets(env) -> "," joined, sorted names of every antler sheet a region of the build was given, and the hunter's Beast Mastery
--- and Survival lights when the antlers take them, so a test sees which art a build loads.
+-- Sheets(env) -> "," joined, sorted names of every glass orb sheet a region of the build was given, so a test sees which
+-- art a build loads.
 local function Sheets(env)
 	local seen, list = {}, {}
 	for _, frame in ipairs(env._frames) do
 		for _, region in ipairs(frame._regions) do
 			local path = region.GetTexture and tostring(region:GetTexture())
-			local name = path and (path:match("Medallions[\\/]Antler[\\/](%w+)%.png$") or path:match("Medallions[\\/]Bow[\\/](%w+Beast)%.png$")
-				or path:match("Medallions[\\/]Bow[\\/](%w+Survival)%.png$"))
+			local name = path and path:match("Medallions[\\/]Glass[\\/](%w+)%.png$")
 			if name and not seen[name] then seen[name], list[#list + 1] = true, name end
 		end
 	end
@@ -139,8 +135,8 @@ local function Buffs(env, list)
 	Slots.Set(env, "player", #auras > 0 and auras or nil)
 end
 
--- Each tree's antlers hold its own spell in its own light, with no race vessel (the approved crest plan); Feral follows Tiger's Fury in Cat
--- Form and keeps Frenzied Regeneration off the rail in every form; before the tree's spell is learned they hold Innervate, else
+-- Each tree's glass orb holds its own spell in its own colour, in the vessel of the player's race; Feral follows Tiger's Fury in Cat
+-- Form and keeps Frenzied Regeneration off the rail in every form; before the tree's spell is learned it holds Innervate, else
 -- Wrath; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(BALANCE), tree = 1, race = "NightElf", spell = 408248, school = "Balance", window = true, seats = { "bark", "innervate", "rebirth", "tranquility" } },
@@ -152,78 +148,77 @@ for _, case in ipairs({
 }) do
 	local env, K, ns = Druid(case.known, case.tree, case.race, { stance = case.stance })
 	local what = case.school .. " with " .. case.spell
-	local orb = assert(Seated(ns, "crestOrb"), what .. ": a druid's crest shows the antlers")
-	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the antlers hold " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(not Vessel(orb), what .. ": no race vessel")
-	assert(File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Antler[\\/]"), what .. ": the antlers, moon and oak leaves are drawn over the light")
-	assert(File(orb.core) == "Core" .. case.school, what .. ": the moon and antlers light in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
-	assert((orb.window == true) == (case.window == true), what .. ": the antlers follow a window only for Eclipse and Tiger's Fury")
-	assert(File(orb.fill) == Light(case.school) and File(orb.meniscus) == Meniscus(case.school), what .. ": the light is the tree's own (" .. tostring(File(orb.fill)) .. ")")
-	local over = orb.over:GetParent():GetFrameLevel()
-	for _, copy in ipairs({ orb.fill, orb.fill.still, orb.meniscus }) do
-		assert(copy:GetParent():GetFrameLevel() < over, what .. ": the light is drawn under the antlers, so the light never washes over them")
-	end
+	local orb = assert(Seated(ns, "crestOrb"), what .. ": a druid's crest shows the glass orb")
+	local color = ns.SlabOrb.CLASSES.DRUID.trees[case.tree].color
+	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the orb holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
+	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(File(orb.over) == "Sheen" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Glass[\\/]"), what .. ": the glass's sheen is drawn over the light")
+	assert(File(orb.core) == "Core" and Tinted(K, orb.core, color), what .. ": the core lights in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
+	assert((orb.window == true) == (case.window == true), what .. ": the orb follows a window only for Eclipse and Tiger's Fury")
+	assert(File(orb.fill) == "Light" and File(orb.meniscus) == "Meniscus" and Tinted(K, orb.fill, color), what .. ": the light is the tree's own colour (" .. tostring(File(orb.fill)) .. ")")
+	assert(not case.window or Tinted(K, orb.meniscus, color), what .. ": a window's surface is the tree's own colour")
 	local held = case.held or not case.window and case.spell or nil
-	assert(ns.SlabOrb.Held() == held, what .. ": the antlers hold " .. tostring(held) .. " from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.Held() == held, what .. ": the orb holds " .. tostring(held) .. " from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
-	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the antlers' spell to the antlers (" .. seats .. ")")
+	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the orb's spell to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
 		assert(seats:find("," .. key .. ",", 1, true), what .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
-	assert(Updating(orb) == 0, "nothing in the antlers runs OnUpdate")
+	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
--- Balance's moonlight is Eclipse: it fills a quarter per charge, lights the moon while any charge is up, and builds no cooldown
--- timer and no proc art.
+-- Balance's moonlight is Eclipse: it fills a quarter per charge, lights the core while any charge is up, and builds no cooldown
+-- timer and no proc sigil.
 do
 	local env, K, ns = Druid(Known(BALANCE), 1)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
 	assert(not orb.timer and #orb.procs == 0, "Balance: no cooldown timer and no proc art is built")
-	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and orb.over:IsVisible(), "no Eclipse: the antlers stand over an empty vessel")
+	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and orb.over:IsVisible(), "no Eclipse: the glass stands empty in its vessel")
 	for _, count in ipairs({ 1, 4, 2 }) do
 		Buffs(env, { { ECLIPSE, 15, count } })
 		local low, high = orb.bar:GetMinMaxValues()
 		assert(low == 0 and high == 4 and orb.bar._count == count, count .. " Eclipse charges fill " .. count .. " quarters of the moonlight (" .. tostring(orb.bar._count) .. " of " .. high .. ")")
-		assert(orb.fill:IsVisible() and orb.core:IsVisible(), count .. " Eclipse charges light the moonlight and the moon")
+		assert(orb.fill:IsVisible() and orb.core:IsVisible(), count .. " Eclipse charges light the orb and its core")
 	end
 	Buffs(env, {})
 	assert(not orb.fill:IsVisible(), "Eclipse gone: the moonlight is empty")
-	assert(Updating(orb) == 0, "nothing in the antlers runs OnUpdate")
+	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
--- Feral in Cat Form: the fire fills with Tiger's Fury's window and runs down with its own six seconds; in Bear Form it is
--- Frenzied Regeneration's cooldown, spent and refilling over its own three minutes; the shift swaps the piece, not the art.
+-- Feral in Cat Form: the light fills with Tiger's Fury's window and runs down with its own six seconds; in Bear Form it is
+-- Frenzied Regeneration's cooldown, spent and refilling over its own three minutes; the shift swaps the piece.
 do
 	local env, K, ns = Druid(Known(FERAL), 2, nil, { stance = CAT })
 	env.SetTarget(true)
 	env.RunTimers()
 	local cat = Seated(ns, "crestOrb")
-	assert(cat.window and not cat.fill:IsVisible(), "Cat Form, no Tiger's Fury: the antlers stand over an empty vessel")
+	assert(cat.window and not cat.fill:IsVisible(), "Cat Form, no Tiger's Fury: the glass stands empty in its vessel")
 	Buffs(env, { { FURY, 6 } })
 	local finish, direction = Timed(cat.bar)
-	assert(cat.fill:IsVisible() and cat.core:IsVisible(), "Tiger's Fury up: the fire fills and the antlers light")
-	assert(finish == env._now + 6 and direction == env.Enum.StatusBarTimerDirection.RemainingTime, "the fire runs down with Tiger's Fury's own six seconds")
+	assert(cat.fill:IsVisible() and cat.core:IsVisible(), "Tiger's Fury up: the light fills and the core lights")
+	assert(finish == env._now + 6 and direction == env.Enum.StatusBarTimerDirection.RemainingTime, "the light runs down with Tiger's Fury's own six seconds")
 	Buffs(env, {})
-	assert(not cat.fill:IsVisible(), "the window closed: the fire is gone")
+	assert(not cat.fill:IsVisible(), "the window closed: the light is gone")
 	Shift(env, BEAR)
 	local bear = Seated(ns, "crestOrb")
-	assert(bear ~= cat and not bear.window and bear.spec.spell == FRENZIED, "Bear Form: the antlers follow Frenzied Regeneration")
-	assert(R.Showing(bear.ready) and not R.Showing(bear.spent), "Frenzied Regeneration ready: the fire is full and the antlers lit")
+	assert(bear ~= cat and not bear.window and bear.spec.spell == FRENZIED, "Bear Form: the orb follows Frenzied Regeneration")
+	assert(R.Showing(bear.ready) and not R.Showing(bear.spent), "Frenzied Regeneration ready: the light is full and the core lit")
 	Cooling(env, FRENZIED, 180)
-	assert(not R.Showing(bear.ready) and R.Showing(bear.spent), "spent: the antlers go dark and the fire's surface rides the fill")
-	assert(Timed(bear.bar) == env._now + 180, "the fire refills over Frenzied Regeneration's own three minutes")
+	assert(not R.Showing(bear.ready) and R.Showing(bear.spent), "spent: the core goes dark and the light's surface rides the fill")
+	assert(Tinted(K, bear.fill, "orbSpent"), "spent: the glass turns grey")
+	assert(Timed(bear.bar) == env._now + 180, "the light refills over Frenzied Regeneration's own three minutes")
 	Shift(env, CAT)
 	assert(Seated(ns, "crestOrb") == cat, "back in Cat Form the Tiger's Fury piece shows again")
-	assert(ns.SlabOrb.Held() == FRENZIED and not Seats(ns):find(",frenzied,", 1, true), "in Cat Form the rail still leaves Frenzied Regeneration to the antlers")
-	assert(Updating(cat) == 0 and Updating(bear) == 0, "nothing in the antlers runs OnUpdate")
+	assert(ns.SlabOrb.Held() == FRENZIED and not Seats(ns):find(",frenzied,", 1, true), "in Cat Form the rail still leaves Frenzied Regeneration to the orb")
+	assert(Updating(cat) == 0 and Updating(bear) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
--- Feral lights Clearcasting inside the antlers and, in Bear Form, Lacerate's stacks on your target as a fifth of the rim each
+-- Feral lights Clearcasting inside the orb and, in Bear Form, Lacerate's stacks on your target as a fifth of the rim each
 -- (the orb plan's "Lacerate stacks on your target in bear form"): shifting out with stacks still up lights none, and back in
 -- lights them again.
 do
@@ -231,11 +226,11 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Clear" and File(orb.procs[2].fires[1]) == "Lacerate", "Feral: the antlers hold Clearcasting's leaves and Lacerate's claw marks")
+	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Sigil" and File(orb.procs[2].fires[1]) == "Sigil", "Feral: the orb holds Clearcasting's sigil and Lacerate's banded sigil")
 	assert(#orb.procs[2].fires == 5, "Lacerate has five stacks")
 	assert(Lit(orb) == "00", "nothing up: nothing lights inside")
 	Buffs(env, { { CLEARCASTING, 15 } })
-	assert(Lit(orb) == "10", "Clearcasting up: its leaves drift round the moon (" .. Lit(orb) .. ")")
+	assert(Lit(orb) == "10", "Clearcasting up: its sigil turns round the crest (" .. Lit(orb) .. ")")
 	for _, count in ipairs({ 1, 3, 5, 2 }) do
 		Slots.Set(env, "target", { { id = LACERATE, count = count, harmful = true } })
 		assert(Rim(orb, orb.procs[2]) == count, count .. " Lacerate stacks light " .. count .. " fifths of the rim, not " .. Rim(orb, orb.procs[2]))
@@ -246,11 +241,11 @@ do
 	for _, stance in ipairs({ CAT, false }) do
 		Shift(env, stance or nil)
 		local other = Seated(ns, "crestOrb")
-		assert(other ~= orb and #other.procs == 1 and File(other.procs[1].fires[1]) == "Clear", (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: only Clearcasting's leaves are built, no claw marks")
+		assert(other ~= orb and #other.procs == 1 and #other.procs[1].fires == 1, (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: only Clearcasting's sigil is built, not Lacerate's bands")
 		for _, piece in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
 			for _, proc in ipairs(piece.spec.key == "crestOrb" and piece.procs or {}) do
-				for n, fire in ipairs(File(proc.fires[1]) == "Lacerate" and proc.fires or {}) do
-					assert(not fire:IsVisible(), (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: the claw marks go dark, but stack " .. n .. " still shows")
+				for n, fire in ipairs(#proc.fires == 5 and proc.fires or {}) do
+					assert(not fire:IsVisible(), (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: Lacerate's bands go dark, but stack " .. n .. " still shows")
 				end
 			end
 		end
@@ -264,25 +259,25 @@ do
 end
 
 -- Restoration's green fills as Nature's Swiftness returns. Pressed, Nature's Swiftness waits for its spell with the green still
--- full and its streaks lit; the spell spends it and starts the cooldown, so the green empties and refills over three minutes and
+-- full and its sigil lit; the spell spends it and starts the cooldown, so the green empties and refills over three minutes and
 -- flares once when back. The global cooldown alone neither empties nor flares it. Clearcasting lights inside too.
 do
 	local env, K, ns = Druid(Known(RESTORATION), 3)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Swift" and File(orb.procs[2].fires[1]) == "Clear", "Restoration: the antlers hold Nature's Swiftness's streaks and Clearcasting's leaves")
-	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Nature's Swiftness ready: the green is full and the antlers lit")
+	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Sigil" and File(orb.procs[2].fires[1]) == "Sigil", "Restoration: the orb holds Nature's Swiftness's and Clearcasting's sigils")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Nature's Swiftness ready: the green is full and the core lit")
 	Buffs(env, { { SWIFTNESS, 0 } })
-	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Nature's Swiftness waiting: its streaks race round the antlers over a full green (" .. Lit(orb) .. ")")
+	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Nature's Swiftness waiting: its sigil turns over a full green (" .. Lit(orb) .. ")")
 	Buffs(env, {})
 	Cooling(env, SWIFTNESS, 180)
-	assert(Lit(orb) == "00" and not R.Showing(orb.ready) and R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "spent by the spell: the streaks go and the green refills over Nature's Swiftness's own three minutes")
+	assert(Lit(orb) == "00" and not R.Showing(orb.ready) and R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "spent by the spell: the sigil goes and the light refills over Nature's Swiftness's own three minutes")
 	orb.flare.play:Stop()
 	env._now = env._now + 181
 	env._spellCd[SWIFTNESS] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the green is full again and the antlers flare")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the green is full again and the orb flares")
 	orb.flare.play:Stop()
 	env._gcd[SWIFTNESS], env._spellCd[SWIFTNESS] = true, { env._now, 1.5 }
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
@@ -292,13 +287,13 @@ do
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "and its end flares nothing")
 	Buffs(env, { { CLEARCASTING, 15 } })
-	assert(Lit(orb) == "01", "Clearcasting up: the leaves drift round the moon (" .. Lit(orb) .. ")")
+	assert(Lit(orb) == "01", "Clearcasting up: its sigil turns round the crest (" .. Lit(orb) .. ")")
 	Buffs(env, {})
 	assert(Lit(orb) == "00", "gone: nothing lights inside")
 	Clean(env, K)
 end
 
--- Aura data going secret with Eclipse up raises no error and keeps the antlers; the engine keeps drawing the charges.
+-- Aura data going secret with Eclipse up raises no error and keeps the orb; the engine keeps drawing the charges.
 do
 	local env, K, ns = Druid(Known(BALANCE), 1)
 	env.SetTarget(true)
@@ -309,7 +304,7 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	assert(Slots.Engine(env, function(o) return o.fill:IsVisible() and o.bar._count == 3 end, orb) == true, "as auras go secret the three charges stay drawn")
 	Buffs(env, {})
-	assert(Seated(ns, "crestOrb") == orb, "while auras are secret the antlers stay")
+	assert(Seated(ns, "crestOrb") == orb, "while auras are secret the orb stays")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
@@ -318,37 +313,37 @@ do
 	Clean(env, K)
 end
 
--- Switched off, or under Frames, the antlers step aside and Nature's Swiftness goes back to the rail.
+-- Switched off, or under Frames, the orb steps aside and Nature's Swiftness goes back to the rail.
 do
 	local env, K, ns = Druid(Known(RESTORATION), 3, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
-	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",swiftness,", 1, true), "switched off, no antlers show and Nature's Swiftness stands on the rail (" .. Seats(ns) .. ")")
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",swiftness,", 1, true), "switched off, no orb shows and Nature's Swiftness stands on the rail (" .. Seats(ns) .. ")")
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",swiftness,", 1, true), "switched back on, the antlers take Nature's Swiftness")
+	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",swiftness,", 1, true), "switched back on, the orb takes Nature's Swiftness")
 	Clean(env, K)
 	env, K, ns = Druid(Known(RESTORATION), 3, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no antlers")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no orb")
 	Clean(env, K)
 end
 
--- With the rail off the cooldown row and the caster's top gem stand what the antlers do not hold; Nature's Swiftness goes back to
--- both when the antlers are switched off.
+-- With the rail off the cooldown row and the caster's top gem stand what the orb does not hold; Nature's Swiftness goes back to
+-- both when the orb is switched off.
 do
 	local rail = function(_, K) K.Options.Write("ActionBars", "crestRail", false) end
 	local env, K, ns = Druid({ 9912, 22812, INNERVATE, SWIFTNESS }, 3, nil, { before = rail })
 	local row = Row(ns)
 	local gem = Seated(ns, "crestSwiftmend")
-	assert(Seated(ns, "crestOrb") and row[INNERVATE] and not row[SWIFTNESS], "rail off: Innervate stands on the cooldown row and the antlers keep Nature's Swiftness")
-	assert(gem and gem.spec.spell == INNERVATE, "the caster's top gem leaves Nature's Swiftness to the antlers and shows Innervate (" .. tostring(gem and gem.spec.spell) .. ")")
+	assert(Seated(ns, "crestOrb") and row[INNERVATE] and not row[SWIFTNESS], "rail off: Innervate stands on the cooldown row and the orb keeps Nature's Swiftness")
+	assert(gem and gem.spec.spell == INNERVATE, "the caster's top gem leaves Nature's Swiftness to the orb and shows Innervate (" .. tostring(gem and gem.spec.spell) .. ")")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
 	row, gem = Row(ns), Seated(ns, "crestSwiftmend")
-	assert(not Seated(ns, "crestOrb") and row[SWIFTNESS], "antlers off too: Nature's Swiftness goes back to the cooldown row")
+	assert(not Seated(ns, "crestOrb") and row[SWIFTNESS], "orb off too: Nature's Swiftness goes back to the cooldown row")
 	assert(gem and gem.spec.spell == SWIFTNESS, "and back to the top gem (" .. tostring(gem and gem.spec.spell) .. ")")
 	Clean(env, K)
 end
 
--- Switching the antlers off or on while the game holds the crest keeps one owner: the antlers stay as they were until the
+-- Switching the orb off or on while the game holds the crest keeps one owner: the orb stays as it was until the
 -- restriction lifts, then hand Nature's Swiftness to the rail, or take it back, in one step.
 do
 	local env, K, ns = Druid(Known(RESTORATION), 3)
@@ -357,7 +352,7 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",swiftness,", 1, true) and not Row(ns)[SWIFTNESS], "switched off while restricted, the antlers keep Nature's Swiftness")
+	assert(Seated(ns, "crestOrb") == orb and not Seats(ns):find(",swiftness,", 1, true) and not Row(ns)[SWIFTNESS], "switched off while restricted, the orb keeps Nature's Swiftness")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
@@ -366,20 +361,20 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
-	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",swiftness,", 1, true), "switched on while restricted, the rail keeps Nature's Swiftness and no antlers show beside it")
+	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",swiftness,", 1, true), "switched on while restricted, the rail keeps Nature's Swiftness and no orb shows beside it")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",swiftness,", 1, true), "the restriction lifted, the antlers take Nature's Swiftness back")
+	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",swiftness,", 1, true), "the restriction lifted, the orb takes Nature's Swiftness back")
 	Clean(env, K)
 end
 
--- Only the current tree's sheets load, and only while the antlers show: a fresh build switched off or under Frames loads none.
--- Feral builds its Cat Form and Bear Form pieces out of combat, both in the same fire.
+-- Only the glass sheets the tree draws load, the proc sigil only for a tree with procs, and only while the orb shows: a fresh
+-- build switched off or under Frames loads none. Feral builds its Cat Form and Bear Form pieces out of combat from the same sheets.
 for _, case in ipairs({
-	{ known = Known(BALANCE), tree = 1, sheets = ",CoreBalance,Frame,LightBalance,MeniscusBalance," },
-	{ known = Known(FERAL), tree = 2, stance = CAT, sheets = ",Clear,CoreFeral,Frame,Lacerate,LightBeast,MeniscusBeast," },
-	{ known = Known(RESTORATION), tree = 3, sheets = ",Clear,CoreRestoration,Frame,LightSurvival,MeniscusSurvival,Swift," },
+	{ known = Known(BALANCE), tree = 1, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(FERAL), tree = 2, stance = CAT, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(RESTORATION), tree = 3, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
 	{ known = Known(RESTORATION), tree = 3, off = true, sheets = ",," },
 	{ known = Known(RESTORATION), tree = 3, frames = true, sheets = ",," },
 }) do

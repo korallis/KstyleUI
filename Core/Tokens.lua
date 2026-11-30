@@ -119,6 +119,8 @@ local COLORS = {
 	meterShadow = { "5e4a8c", 1 },
 	meterArcane = { "8a4f9e", 1 },
 	meterHoly = { "94803a", 1 },
+	orbArc = { "9d7bff", 1 },
+	orbSpent = { "8a8f99", 1 },
 	medOutline = { "000000", 1 },
 	medRimLit = { "2c2f34", 1 },
 	medRimLow = { "15171a", 1 },
@@ -638,6 +640,21 @@ TEXTURES.orbHeat = { file = "Textures\\Medallions\\Orbs\\Heat.png", rows = 4, co
 TEXTURES.orbRime1 = { file = "Textures\\Medallions\\Orbs\\Rime1.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbRime2 = { file = "Textures\\Medallions\\Orbs\\Rime2.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbGlass = { file = "Textures\\Medallions\\Orbs\\Glass.png" }
+TEXTURES.glassOrb = { file = "Textures\\Medallions\\Glass\\Orb.png" }
+TEXTURES.glassSheen = { file = "Textures\\Medallions\\Glass\\Sheen.png" }
+TEXTURES.glassMeniscus = { file = "Textures\\Medallions\\Glass\\Meniscus.png" }
+TEXTURES.glassCorona = { file = "Textures\\Medallions\\Glass\\Corona.png" }
+TEXTURES.glassArc = { file = "Textures\\Medallions\\Glass\\Arc.png" }
+TEXTURES.glassLight = { file = "Textures\\Medallions\\Glass\\Light.png", rows = 4, columns = 4, frames = 16, seconds = 4.8, tint = true }
+TEXTURES.glassCore = { file = "Textures\\Medallions\\Glass\\Core.png", rows = 4, columns = 4, frames = 16, seconds = 1.6, tint = true }
+TEXTURES.glassSigil = { file = "Textures\\Medallions\\Glass\\Sigil.png", rows = 4, columns = 4, frames = 16, seconds = 1.2, tint = true }
+TEXTURES.glassBurstArcane = { file = "Textures\\Medallions\\Glass\\BurstArcane.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstFire = { file = "Textures\\Medallions\\Glass\\BurstFire.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstFrost = { file = "Textures\\Medallions\\Glass\\BurstFrost.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstHoly = { file = "Textures\\Medallions\\Glass\\BurstHoly.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstNature = { file = "Textures\\Medallions\\Glass\\BurstNature.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstShadow = { file = "Textures\\Medallions\\Glass\\BurstShadow.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstPhysical = { file = "Textures\\Medallions\\Glass\\BurstPhysical.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
 TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowCoreBeast = { file = "Textures\\Medallions\\Bow\\CoreBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowMeniscusBeast = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }

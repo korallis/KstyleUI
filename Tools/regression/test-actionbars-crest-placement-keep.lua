@@ -65,8 +65,8 @@ local function Place(value)
 	env.RunTimers()
 end
 
--- The mage's burst keeps its 1.5 times the light in the slab, and only the Free crest, whose column the setup lifts and
--- sizes smaller, draws it at 1.47 so it stays clear of the level badge (ranged_reach's free fixtures measure the clearance).
+-- The mage's burst keeps one size, 1.04 times the light, in the slab and Free alike: the glass orb's burst stays on its rim,
+-- which clears the level badge in both places (ranged_reach's free fixtures measure the clearance).
 local function Burst(ratio, what)
 	local orb = assert(R.Seated(ns, "crestOrb"), what .. ": the mage's crest shows the power orb")
 	orb.flare.play:Play()
@@ -76,11 +76,11 @@ local function Burst(ratio, what)
 	assert(math.abs(burst:GetWidth() - orb.light * ratio) <= pixel, string.format("%s: the burst is %.2f times the light, drawn %.2f against %.2f", what, ratio, burst:GetWidth(), orb.light * ratio))
 	orb.flare.play:Stop()
 end
-Burst(1.5, "in the slab")
+Burst(1.04, "in the slab")
 Place("free")
-Burst(1.47, "Free to move")
+Burst(1.04, "Free to move")
 Place("slab")
-Burst(1.5, "back in the slab")
+Burst(1.04, "back in the slab")
 -- A place the player drags the Free crest to, and the opacity they give it, survive going back into the slab and out.
 Place("free")
 local fx, fy = Centre(hub)
