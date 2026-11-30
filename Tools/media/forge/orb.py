@@ -2968,7 +2968,7 @@ if args.layer:
             "totem": dict(star=0.3), "static": dict(static=1.0), "globe1": dict(globe1=1.0), "globe2": dict(globe2=1.0),
             "globe3": dict(globe3=1.0), "maelstrom": dict(maelstrom=1.0), "stormstrike": dict(stormstrike=1.0), "swift": dict(swift=1.0)}[L]
     still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard", "totem")
-    looped = L in ("barrage", "rapid", "gore", "trance", "amplify", "maelstrom")
+    looped = L in ("barrage", "rapid", "gore", "trance", "amplify")
     n = 1 if still else args.cells if looped else 2 * args.cells
     t0 = time.time()
     for f in range(n):
@@ -2997,8 +2997,6 @@ if args.layer:
             # six runes a sixth of a turn apart whose three shapes repeat every half turn: half a turn per loop brings each
             # rune onto the next one of its own shape, so the loop closes without a glyph changing at the wrap
             warlock_runes(math.pi * f / args.cells, 1.0 + 0.08 * math.sin(2 * math.pi * f / args.cells))
-        elif L == "maelstrom":
-            pass
         elif looped:
             # three missiles a third of a turn apart: one turn per loop closes it
             for i, trail in enumerate(BOLTS):

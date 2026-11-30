@@ -61,7 +61,7 @@ The shaman's totem (--klass shaman) packs into Media/Textures/Medallions/Totem/ 
 - Frame: the carved thunderbird totem on clear film over the storm, 256 px, drawn solid.
 - Static, Globe1, Globe2, Globe3, Maelstrom, Stormstrike, Swift: Clearcasting's static, Water Shield's three globes (one
   layer each, so a globe goes out with each charge spent), Maelstrom Weapon's whirl round the rim, shown a fifth of the
-  rim per stack and one exact turn, Improved Stormstrike's crackle along the wings and Nature's Swiftness's ring of wind,
+  rim per stack, Improved Stormstrike's crackle along the wings and Nature's Swiftness's ring of wind,
   128 px cells, additive.
 
 Layers framed on the glass are rendered with the glass at radius 1 and sized in game by the race's glass radius, so one
@@ -286,9 +286,9 @@ def main(argv=None):
             # the glass's edge sits at 1/1.025 of the half cell (orb.py frames 2.05 glass radii); the core's rays fade out
             inner = 0.55 if layer == "core" else 0.95
             frames = [fade(linear(f), inner) for f in render(args.blender, env, work, "human", layer, school, 1.0, args.klass)]
-            # the barrage, Rapid Killing, Gore Drinker, Shadow Trance, Amplify Curse and Maelstrom Weapon render one exact turn (orb.py);
-            # every other layer crossfades its two halves
-            frames = frames if layer in ("barrage", "rapid", "gore", "trance", "amplify", "maelstrom") else loop(frames)
+            # the barrage, Rapid Killing, Gore Drinker, Shadow Trance and Amplify Curse render one exact turn (orb.py); every other
+            # layer crossfades its two halves
+            frames = frames if layer in ("barrage", "rapid", "gore", "trance", "amplify") else loop(frames)
             frames = [rim(f) for f in frames] if layer in ("heat", "reckless", "reckoning", "maelstrom") else frames
             made.append(write_rgb(sheet(frames, cell, gain), args.out / f"{name}.png"))
     if not other and wanted("Glass"):
