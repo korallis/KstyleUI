@@ -336,6 +336,7 @@ Work through the modules in any order. Every module has the same three checks at
 - [ ] In a party in combat, the threat meter lists the group highest first. Near aggro as damage, the count at the right of THREAT turns yellow at 80% and red at 95%; the card itself never changes.
 - [ ] With Blizzard's swing timer on (Options, Combat), melee: KstyleUI's bar fills once per swing. Dual-wield shows two bars; a hunter shows a ranged bar.
 - [ ] Switch the threat meter or swing timer off: its mover disappears from Layout Mode.
+- [ ] After a Medallions setup, switch General > HUD style to Frames: the swing timer is as wide as after a fresh Frames setup, with no reload. Run `/kstyle setup` again from Medallions and pick Frames: the same.
 
 ### Skins
 
