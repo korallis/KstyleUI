@@ -85,6 +85,13 @@ local function Full(env, bar)
 	return bar:IsVisible() and value ~= nil and Reveal(env, value[1]) >= high
 end
 
+-- Dark draws no fill at all: hidden, or fed no more than its minimum, so a part-filled glow fails it as a full one does.
+local function Dark(env, bar)
+	local low = bar:GetMinMaxValues()
+	local value = W.LastCall(bar, "SetValue")
+	return not bar:IsVisible() or value == nil or Reveal(env, value[1]) <= low
+end
+
 local function Clean(env, K, where)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, where .. ": " .. tostring(env._errors[1]))
 end
@@ -180,7 +187,7 @@ for _, class in ipairs(ORDER) do
 	assert(#first == 0, class .. ": the first lit piece's aura draws on its first show, before UNIT_AURA, but " .. tostring(first[1] and first[1]:GetTexture()) .. " does not")
 	env.FireEvent("UNIT_AURA", spec.unit, {})
 	assert(Loops() == 1, class .. ": the event burns the first lit piece")
-	assert(not Full(env, crown.glow), class .. ": below the maximum the row does not glow")
+	assert(Dark(env, crown.glow), class .. ": one stack lights none of the full row's glow")
 	local function Warmth(i)
 		local slot = crown.container._slots["heat" .. i]
 		local bar = slot and slot.frame._applicationBar[1]
@@ -193,6 +200,9 @@ for _, class in ipairs(ORDER) do
 	else
 		assert(Warmth(1) and not Warmth(2), class .. ": Rising heat lights one step of the row's glow per stack")
 	end
+	aura.count = n - 1
+	Slots.Set(env, spec.unit, { aura })
+	assert(Dark(env, crown.glow), class .. ": one stack below the maximum the full row's glow draws no fill")
 	aura.count = n
 	Slots.Set(env, spec.unit, { aura })
 	local art, peak = crown.glow:GetStatusBarTexture(), Pieces(crown)

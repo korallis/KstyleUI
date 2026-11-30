@@ -96,6 +96,13 @@ local function Full(env, bar)
 	return bar:IsVisible() and value ~= nil and Reveal(env, value[1]) >= high
 end
 
+-- Dark draws no fill at all: hidden, or fed no more than its minimum, so a part-filled ring fails it as a full one does.
+local function Dark(env, bar)
+	local low = bar:GetMinMaxValues()
+	local value = Last(bar, "SetValue")
+	return not bar:IsVisible() or value == nil or Reveal(env, value[1]) <= low
+end
+
 local function Lit(p)
 	return Slots.Engine(p.env, function()
 		local bar = p.blade
@@ -156,7 +163,9 @@ for _, class in ipairs(ORDER) do
 		assert(mode == 1 and Last(p.halo, "SetValue")[2] == 0, class .. ": the art eases in over the glow, which lights at once")
 		assert(Lit(p) == (i < spec.count), class .. " piece " .. i .. " at " .. aura.count)
 	end
-	assert(not Full(env, crown.ring[1]) and not Full(env, crown.ring[2]), class .. ": below the maximum the ring stays dark")
+	for i, part in ipairs({ "glyphs", "halo" }) do
+		assert(Dark(env, crown.ring[i]), class .. ": one stack below the maximum, no fill shows in the ring's " .. part)
+	end
 	aura.count = spec.count
 	Slots.Set(env, spec.unit, { aura })
 	-- The engine lights the maximum before the addon hears UNIT_AURA, so the ring draws on that first show without the event.
