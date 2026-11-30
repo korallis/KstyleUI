@@ -355,11 +355,11 @@ do
 	-- measured, the hunter, mage, warlock and rogue each shed 40 regions, the priest and shaman 50 and the druid 150. Measured: priest 4,964, druid 5,347, shaman 4,937, hunter 5,132,
 	-- mage 4,979, warlock 5,219, rogue 5,161. The shaman's totem then took Lightning Mastery, the lit rail's only seat, so the
 	-- lit shaman shows no rail: measured, 4,936. Each of the warlock's four torment spires then burns its aura over its fill drawn
-	-- black, one texture on each of its three motion faces (12): measured, the lit warlock 5,231, Demonology 5,251 and
-	-- Destruction 5,256 (test-widgets-lazy-ranged.lua).
+	-- black, a moving and a still copy on its first motion face only (8): measured, the lit warlock 5,227, Demonology 5,247 and
+	-- Destruction 5,252 (test-widgets-lazy-ranged.lua).
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5347, SHAMAN = 4936, HUNTER = 5132, MAGE = 4979, WARLOCK = 5231, ROGUE = 5161 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5347, SHAMAN = 4936, HUNTER = 5132, MAGE = 4979, WARLOCK = 5227, ROGUE = 5161 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

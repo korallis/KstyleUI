@@ -258,17 +258,14 @@ function Medals.Dim(piece, host, art, size, color)
 	return piece.add(Cell(Medals.Texture(host, "ARTWORK", 0, aura, color, size * span, "ADD"), aura, AURA_STILL)), socket
 end
 
-local function Looped(piece, host, token, size)
+function Medals.Sheet(piece, host, art, size)
+	local token = select(5, Tokens.Texture(art))
 	local fire = piece.add(Cell(Medals.Texture(host, "ARTWORK", 0, token, "white", size * select(5, Tokens.Flipbook(token)), "ADD"), token, AURA_STILL))
 	local fed = Fed(host)
 	fed.auraLoops = fed.auraLoops or {}
 	fed.auraLoops[#fed.auraLoops + 1] = Medals.Flip(fire, token, 1)
 	feds[#feds + 1] = fed
 	return fire
-end
-
-function Medals.Sheet(piece, host, art, size)
-	return Looped(piece, host, select(5, Tokens.Texture(art)), size)
 end
 
 function Medals.Clip(bar, pad, parent)
@@ -279,19 +276,35 @@ function Medals.Clip(bar, pad, parent)
 	return clip
 end
 
-function Medals.Drain(piece, bar, token, size)
-	local clip = Medals.Clip(bar, size * (select(5, Tokens.Flipbook(token)) - 1) / 2)
-	local fire = Looped(piece, clip, token, size)
-	local function Seat(again)
-		if not again or not Medals.Restricted() and fire:IsVisible() and not Widgets.Restricted(fire) and not fire:IsRectValid() then
-			fire:ClearAllPoints()
-			fire:SetPoint("CENTER", piece, "CENTER", 0, 0)
+function Medals.Drain(piece, bar, token, size, hosts)
+	local span = select(5, Tokens.Flipbook(token))
+	local copies = {}
+	for i, name in ipairs({ "moving", "still" }) do
+		local host = hosts[name]
+		local clip = Medals.Clip(bar, size * (span - 1) / 2, host)
+		copies[i] = { clip = clip, host = host, aura = piece.add(Cell(Medals.Texture(clip, "ARTWORK", 0, token, "white", size * span, "ADD"), token, AURA_STILL)) }
+	end
+	local fed = hosts.moving
+	fed.auraLoops = fed.auraLoops or {}
+	fed.auraLoops[#fed.auraLoops + 1] = Medals.Flip(copies[1].aura, token, 1)
+	feds[#feds + 1] = fed
+	local function Seat(force)
+		if force or not Medals.Restricted() and piece:IsVisible() then
+			for _, copy in ipairs(copies) do
+				if force or not copy.aura:IsRectValid() then
+					copy.clip:SetParent(piece)
+					copy.aura:ClearAllPoints()
+					copy.aura:SetPoint("CENTER", piece, "CENTER", 0, 0)
+					copy.clip:SetParent(copy.host)
+					copy.clip:SetFrameLevel(copy.host:GetFrameLevel() + 1)
+				end
+			end
 		end
 	end
-	Seat()
-	clip:SetScript("OnShow", function() Seat(true) end)
+	Seat(true)
+	piece:HookScript("OnShow", function() Seat() end)
 	drains[#drains + 1] = Seat
-	return fire
+	return copies[1].aura, copies[2].aura
 end
 
 function Medals.Mark(piece, parent, art, size, color, r, g, b, level, lights)
@@ -528,7 +541,9 @@ Medals.Mirror, Medals.Timer = Mirror, Timer
 
 local function Shade(gate)
 	local still, off = not Effects.Allows("ambient") or ns.Slab.Resting(), not Effects.Allows("flare")
-	if gate.burning then
+	if gate.sealed then
+		return ((gate.sealed == "moving") == not (still or Medals.Restricted())) and 1 or 0
+	elseif gate.burning then
 		return still and 0 or 1
 	elseif gate.bare then
 		return off and 1 or 0
@@ -567,6 +582,23 @@ function Medals.Gates(piece, lit, level, still, bare)
 		end
 	end
 	return lit.lights.flame, lit.lights.calm, lit.lights.bare
+end
+
+function Medals.Seals(piece, lit, level)
+	local hosts = {}
+	for _, name in ipairs({ "moving", "still" }) do
+		local key = name .. "Seal"
+		local shared = lit.share and lit.share[key]
+		local gate = Mirror(piece, lit, level, key)
+		if not shared then
+			gate.sealed = name
+			gates[#gates + 1] = gate
+			Medals.Gate(gate, Shade(gate))
+		end
+		lit[key] = gate
+		hosts[name] = gate.lit
+	end
+	return hosts
 end
 
 function Medals.Cue(piece, lit, level, at, art, fire, size, from)
@@ -1558,7 +1590,7 @@ function Medals.Rest()
 		end
 	end
 	for _, seat in ipairs(restricted and NONE or drains) do
-		seat(true)
+		seat()
 	end
 	for _, button in ipairs(restricted and NONE or feds) do
 		if button.full ~= nil and Animate(button, button.full) then
@@ -1567,13 +1599,12 @@ function Medals.Rest()
 	end
 	Rearm(rearm)
 	local dark, mode = not Effects.Allows("flare") or ns.Slab.Resting(), Effects.Allows("ambient") or Effects.Allows("flare") and "calm" or false
-	local sealed = restricted and mode == true and "calm" or mode
 	for _, gate in ipairs(gates) do
 		local bound = gate.lit and gate.lit.full
 		if gate.art then
-			local want, pick = gate.sealed and sealed or mode, gate
+			local pick = gate
 			for _, each in ipairs(gate.face.gates) do
-				if (each.lit.full or false) == want then
+				if (each.lit.full or false) == mode then
 					pick = each
 					break
 				end
@@ -1583,7 +1614,7 @@ function Medals.Rest()
 			end
 		elseif gate.moving then
 			Medals.Reveal(gate, mode == true and 1 or 0)
-		elseif gate.burning or gate.calm or gate.bare then
+		elseif gate.burning or gate.calm or gate.bare or gate.sealed then
 			Medals.Reveal(gate, Shade(gate))
 		else
 			Medals.Reveal(gate, (dark or bound ~= nil and bound ~= mode) and 0 or 1)

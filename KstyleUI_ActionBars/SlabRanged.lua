@@ -869,7 +869,9 @@ local function Spire(p, container, i, s, angle, level)
 		end
 		local r, g, b = Lift(s.color)
 		t.rune = Medals.Mark(t.base, foot, s.glyph, BASE - 3, s.color, r, g, b, nil, Medals.Lights(p, lit, level + 2, foot))
-		t.aura = Medals.Drain(t.spire, t.lit, "auraPipSpire" .. s.aura .. angle, SPIRE)
+		if not Medals.twin then
+			t.aura, t.still = Medals.Drain(t.spire, t.lit, "auraPipSpire" .. s.aura .. angle, SPIRE, Medals.Seals(p, lit, level + 3))
+		end
 		t.base.sized, t.spire.sized = nil, nil
 	end)
 	t.neck = lit:CreateTexture(nil, "OVERLAY")
@@ -887,7 +889,6 @@ local function Spires(parent, spec, level, form)
 	p:SetFrameLevel(level)
 	p.spires, p.lits = {}, {}
 	p.hold = Medals.Layer(p, level)
-	p.hold.sealed = true
 	p.container = CreateFrame("AuraContainer", nil, p.hold, "CustomAuraContainerTemplate")
 	Widgets.KeepOut(p.container)
 	p.container:SetUnit("target")

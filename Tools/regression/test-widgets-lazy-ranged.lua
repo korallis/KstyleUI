@@ -35,7 +35,7 @@ do
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
 	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5136, 1310532 }, { "HUNTER", 3, "Survival", 5160, 1310532, true },
-		{ "WARLOCK", 2, "Demonology", 5251, 440870, true }, { "WARLOCK", 3, "Destruction", 5256, 18096, true },
+		{ "WARLOCK", 2, "Demonology", 5247, 440870, true }, { "WARLOCK", 3, "Destruction", 5252, 18096, true },
 		{ "SHAMAN", 2, "Enhancement", 4969, 425336 }, { "SHAMAN", 3, "Restoration", 4973, 16188 } }) do
 		local class, school, limit = each[1], each[3], each[4]
 		tree, talent = each[2], each[5]

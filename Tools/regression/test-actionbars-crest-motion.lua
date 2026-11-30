@@ -261,9 +261,10 @@ end
 
 -- The owner's choice (review of 5fd726b9): a motion level changed in combat applies at once, to every cue. Under hidden values the engine keeps each slot's cues, so
 -- no slot that still holds a moving cue may reach the screen at Calm or Off: its layer is dark and a copy bound for the level in use shows instead.
--- The warlock's four torment spires burn auras that hold still while auras are secret, as the crown pips' do (Core/Widgets/ClassPip.lua), so at Full under
--- hidden values each spire shows its Calm copy: its aura loop and its end-warning flicker, two cues a spire, stay off the screen.
-local SEALED = { WARLOCK = 8 }
+-- Each of the warlock's four torment spires burns an aura that holds its first frame while auras are secret, as the crown pips' do
+-- (Core/Widgets/ClassPip.lua), so at Full under hidden values those four loops stay dark; every other cue, the spires' end warnings
+-- among them, shows again.
+local HELD = { WARLOCK = 4 }
 local function Quieted(env, K, class)
 	env.SetCombat(true)
 	local full = #Moving(env)
@@ -279,7 +280,7 @@ local function Quieted(env, K, class)
 	end
 	K.Options.Write("Medallions", "motion", "full")
 	env.RunTimers()
-	assert(#Moving(env) == full - (SEALED[class] or 0), class .. ": Full, chosen under hidden values, shows every moving cue again but a sealed spire's")
+	assert(#Moving(env) == full - (HELD[class] or 0), class .. ": Full, chosen under hidden values, shows every moving cue again but the torment spires' aura loops")
 	env._aurasSecret = false
 	env.SetCombat(false)
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
@@ -675,8 +676,7 @@ do
 end
 
 -- The same holds for a cue on a slot the piece adds beside its first one: a mage's stack embers (Scorch, Winter's Chill) and a warlock's torment spires. A live
--- warning is followed through the three levels under hidden values. A torment spire's aura holds still while auras are secret (SEALED above), so at Full under
--- hidden values the spire shows its Calm copy, and its moving copy only once the restriction ends.
+-- warning is followed through the three levels under hidden values.
 for _, case in ipairs({ { "MAGE", "crestSchool" }, { "WARLOCK", "crestTorments" } }) do
 	local env, K, ns = New(case[1])
 	K.Options.Write("Medallions", "restingCrest", false)
@@ -704,9 +704,8 @@ for _, case in ipairs({ { "MAGE", "crestSchool" }, { "WARLOCK", "crestTorments" 
 	local harmful = (spec.filter or "HELPFUL"):find("HARMFUL", 1, true) ~= nil
 	Slots.Set(env, spec.unit or "player", { { id = spec.spells[1], count = 5, start = 0, duration = 30, harmful = harmful, mine = true, pandemic = true } })
 	local cue = full.flicker or full.loop
-	local moving = SEALED[case[1]] and "calm" or "full"
 	assert(Engine(function() return full:IsShown() and calm:IsShown() and off:IsShown() and cue:IsPlaying() end), what .. "one aura lights the slot and both copies, and the cue plays")
-	assert(Seen() == moving, what .. "at Full the " .. moving .. " slot shows (" .. Seen() .. ")")
+	assert(Seen() == "full", what .. "at Full the moving slot shows (" .. Seen() .. ")")
 	Motion(env, K, "calm")
 	assert(Seen() == "calm" and Engine(function() return cue:IsPlaying() end), what .. "calm under hidden values: the cue the engine still plays is dark and the calm copy shows (" .. Seen() .. ")")
 	if full.flicker then
@@ -717,11 +716,7 @@ for _, case in ipairs({ { "MAGE", "crestSchool" }, { "WARLOCK", "crestTorments" 
 	Motion(env, K, "off")
 	assert(Seen() == "off" and #off._pandemicAnimations == 0 and #off._shownAnimations == 0, what .. "off under hidden values: the copy with no cue shows (" .. Seen() .. ")")
 	Motion(env, K, "full")
-	assert(Seen() == moving, what .. "full under hidden values: the " .. moving .. " slot shows again (" .. Seen() .. ")")
-	env._aurasSecret = false
-	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-	env.RunTimers()
-	assert(Seen() == "full", what .. "at Full with readable auras the moving slot shows (" .. Seen() .. ")")
+	assert(Seen() == "full", what .. "full under hidden values: the moving slot shows again (" .. Seen() .. ")")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 
