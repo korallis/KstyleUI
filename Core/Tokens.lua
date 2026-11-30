@@ -571,6 +571,9 @@ for name, tint in pairs({ ArmorFrost = false, ArmorArcane = false, Runes = false
 	TEXTURES[token] = { file = "Textures\\Auras\\Bands\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, tint = tint }
 	TEXTURES["glyph" .. name].aura = token
 end
+for _, name in ipairs({ "auraBandArmorFrost", "auraBandArmorArcane", "auraBandRunes" }) do
+	TEXTURES[name].seconds = 2.88
+end
 for name, base in pairs({ HornsPet = "Horns", ImpFel = "Imp", VoidwalkerFel = "Voidwalker", SuccubusFel = "Succubus", FangsFel = "Fangs" }) do
 	TEXTURES["glyph" .. name] = { file = TEXTURES["glyph" .. base].file }
 end

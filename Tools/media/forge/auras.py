@@ -164,11 +164,11 @@ MARKS.update({f"Arrow{angle}": ("figures", "giltLit", picture(f"Media/Textures/P
 # The ranged crest's aura-fed break-out bands (KstyleUI_ActionBars/SlabRanged.lua Band and Mark), baked into
 # Bands/<Name>.png: the figure of Blender's picture of the piece (Tools/media/forge/breakouts.py) as moving light, played
 # clipped to the band's fill (Medals.Drain) so it burns down with the aura, or looped over the emblem for Hunter's Mark.
-# The armors, Frost Nova's frost, Arcane Intellect's runes and Hunter's Mark keep their one spell's colour; the right band's
-# fuse carries many spells, so it bakes neutral light the crest tints. The left and pet bands fill from cooldowns, stacks
-# and health, not from an aura slot, so they keep the flat Blender picture alone.
-for name, colour in (("ArmorFrost", "schoolFrost"), ("ArmorArcane", "schoolArcane"), ("Runes", "schoolArcane"),
-                     ("Frost", "schoolFrost"), ("MarkReticle", "hostile"), ("ArcRight", NEUTRAL)):
+# Frost Nova's frost and Hunter's Mark keep their one spell's colour; the right band's fuse carries many spells, so it
+# bakes neutral light the crest tints. The left and pet bands fill from cooldowns, stacks and health, not from an aura slot,
+# so they keep the flat Blender picture alone. The mage's armors and Arcane Intellect are mist, baked by
+# Tools/media/forge/mists.py into the same folder.
+for name, colour in (("Frost", "schoolFrost"), ("MarkReticle", "hostile"), ("ArcRight", NEUTRAL)):
     MARKS[name + "#band"] = ("bands", colour, picture(f"Media/Textures/Glyphs/{name}.png", threshold=0.72))
 
 # Every other crown piece (Core/Widgets/ClassPip.lua): a "pips" mark is the lit picture of Media/Textures/Pips/Pip<Art><angle>.png

@@ -385,7 +385,7 @@ ns.Locale.Add({
 	["Arc"] = "Bogen",
 	["Arcane Intellect"] = "Arkane Intelligenz",
 	["Arm"] = "R\195\188st",
-	["Armor crystals"] = "R\195\188stungskristalle",
+	["Armor mist"] = "R\195\188stungsnebel",
 	["Armour"] = "R\195\188stung",
 	["Arrangement: %s."] = "Anordnung: %s.",
 	["Arrival at your own pins"] = "Ankunft an eigenen Markierungen",

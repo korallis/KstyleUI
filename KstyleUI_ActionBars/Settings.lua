@@ -811,7 +811,7 @@ function ns.CrestPieceRows()
 				DRUID = L["Fills with Eclipse's charges, Tiger's Fury or your great cooldown, and lights your procs inside."],
 				PRIEST = L["Fills a halo as your great cooldown returns or with Shadow Weaving, and lights Holy's procs inside."] })[ns.class or select(2, UnitClass("player"))]
 				or L["Fills the crest's opening as your tree's great cooldown returns, and lights your procs inside it."], showWhen = function() return ns.SlabOrb.CLASSES[ns.class] ~= nil end },
-			{ type = "toggle", key = "crestArmor", label = L["Armor crystals"], help = L["Shows your Frost, Ice or Mage Armor and its time left on the crest, grey steel when none is up."], showWhen = function() return ns.class == "MAGE" end },
+			{ type = "toggle", key = "crestArmor", label = L["Armor mist"], help = L["Shows your Frost, Ice or Mage Armor and its time left on the crest, grey steel when none is up."], showWhen = function() return ns.class == "MAGE" end },
 			{ type = "toggle", key = "crestManaGem", label = L["Hanging mana gem"], help = L["Shows your mana gem lit, cooling or gone; Arcane Intellect and its time before you conjure one."], showWhen = function() return ns.class == "MAGE" end },
 			{ type = "toggle", key = "crestShot", label = L["Ready shots"], help = L["Lights Counterattack or Mongoose Bite when usable, else Aimed Shot or Multi-Shot when ready."], showWhen = function() return ns.class == "HUNTER" end },
 			{ type = "toggle", key = "crestAutoShot", label = L["Auto Shot ring"], help = L["Drains a ring round the crest over each Auto Shot or swing, amber on low ammo, red when out."], showWhen = function() return ns.class == "HUNTER" end },

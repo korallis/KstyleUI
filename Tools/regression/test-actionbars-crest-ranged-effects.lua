@@ -1,4 +1,4 @@
--- test-actionbars-crest-ranged-effects.lua: a hunter's, mage's and warlock's crest pieces break out of the medal into the crest: on the crest and under Frames, at rest and with every piece lit, none is a spell or item icon or sits in a round socket frame (a medal disc, an orb or medal ring, a rune stone, a spire socket), save the hunter's and mage's cooldown rails, whose forged medals the crest plans ask for, and the mage's power orb, whose vessel fills the crest's opening; each piece takes its feed and shows its states: your damage over time a fuse down the right band whose head rides what is left and blinks in the aura's pandemic window, the Mark's reticle closing in on the left band, off the emblem as the crest plan asks, a mage's armor crystals thawing from the far end, Frost Nova's frost over the inner ring, a school's stacks as embers and a cooldown as an arc filling along the left band, a bag gem hanging from the band and charging when used, an interrupt's blade charging on the lower left, the demon's health and sigil on the left band and Demonic Sacrifice's fel flames, the torment spires burning their elements' auras over their steel drawn black, still at Calm, Off, rest and while auras are secret; each sits on its break-out seat; with auras secret in combat no event or ended cooldown touches a region under an engine aura button.
+-- test-actionbars-crest-ranged-effects.lua: a hunter's, mage's and warlock's crest pieces break out of the medal into the crest: on the crest and under Frames, at rest and with every piece lit, none is a spell or item icon or sits in a round socket frame (a medal disc, an orb or medal ring, a rune stone, a spire socket), save the hunter's and mage's cooldown rails, whose forged medals the crest plans ask for, and the mage's power orb, whose vessel fills the crest's opening; each piece takes its feed and shows its states: your damage over time a fuse down the right band whose head rides what is left and blinks in the aura's pandemic window, the Mark's reticle closing in on the left band, off the emblem as the crest plan asks, a mage's armor mist shortening from the far end, Frost Nova's frost over the inner ring, a school's stacks as embers and a cooldown as an arc filling along the left band, a bag gem hanging from the band and charging when used, an interrupt's blade charging on the lower left, the demon's health and sigil on the left band and Demonic Sacrifice's fel flames, the torment spires burning their elements' auras over their steel drawn black, still at Calm, Off, rest and while auras are secret; each sits on its break-out seat; with auras secret in combat no event or ended cooldown touches a region under an engine aura button.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Budget = dofile("Tools/regression/path_budget.lua")
 local Png = dofile("Tools/regression/png.lua")
@@ -308,12 +308,12 @@ do
 	Slots.Set(env, "player", { ice })
 	local frost = armor.lits[1]
 	assert(frost:IsShown() and not armor.lits[2]:IsShown() and frost._durationBar[1] == frost.art and frost.art:GetReverseFill() and frost.art:GetOrientation() == "HORIZONTAL",
-		"Ice Armor's crystals are a duration bar that thaws from the far end")
-	assert(Shown(frost, frost.loops[1]) and Art(frost.art):find("ArmorFrost"), "the crystals grow in on apply")
+		"Ice Armor's frost mist is a duration bar that shortens from the far end")
+	assert(Shown(frost, frost.loops[1]) and Art(frost.art):find("ArmorFrost"), "the frost mist grows in on apply")
 	Pandemic(env, "player", ice)
 	assert(frost.flicker:IsPlaying(), "the armor blinks as it runs out")
 	Slots.Set(env, "player", { { id = 22782, start = 0, duration = 1800 } })
-	assert(armor.lits[2]:IsShown() and not frost:IsShown() and Art(armor.lits[2].art):find("ArmorArcane"), "Mage Armor grows its own arcane runes")
+	assert(armor.lits[2]:IsShown() and not frost:IsShown() and Art(armor.lits[2].art):find("ArmorArcane"), "Mage Armor grows its own arcane mist")
 	assert(counter.spec.look == "shard" and counter.bar and counter.bar:GetStatusBarTexture()._state.Desaturated ~= true, "Counterspell is a crystal blade in its own colours")
 	Slots.Set(env, "target", { { id = 122, harmful = true, start = 0, duration = 8 } })
 	assert(frozen.lit:IsShown() and frozen.lit._durationBar[1] == frozen.lit.art and Art(frozen.lit.art):find("Frost") and frozen.lit.art._state.FillStyle[1] == "CENTER",
@@ -578,7 +578,7 @@ do
 	Clean(tenv, TK)
 end
 
--- Frames stands the crest's own objects in the row, sized to it: the same fuse with its head, reticle closing in, crystals, frost and arc.
+-- Frames stands the crest's own objects in the row, sized to it: the same fuse with its head, reticle closing in, armor mist, frost and arc.
 for class, keys in pairs({ HUNTER = { crestSting = "ArcRight", crestMark = "MarkReticle" }, MAGE = { crestArmor = "ArmorFrost", crestFrozen = "Frost", crestYourSpell = "ArcRight" },
 	WARLOCK = { crestCurse = "ArcRight" } }) do
 	local env, K, ns = New(class, { frames = true, known = class == "MAGE" and { 168, 759, 2139, 122, 116, 118, 1326079 } or nil })

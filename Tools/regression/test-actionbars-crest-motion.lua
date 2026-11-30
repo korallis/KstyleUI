@@ -785,7 +785,7 @@ local function Unknown(...)
 	end
 	return set
 end
--- Each build seats one choice per seat: a mage without the Scorch talents stacks Winter's Chill embers (one who conjures no gem wears Arcane Intellect's runes, a
+-- Each build seats one choice per seat: a mage without the Scorch talents stacks Winter's Chill embers (one who conjures no gem wears Arcane Intellect's mist, a
 -- band drained along its fill that burns no flame copy, so it is not counted here), and a
 -- warlock who makes no healthstone wears the armor perch. The counts are the fires each fed seat shows: one head or perch, a fire per curse (five), per Torment
 -- foot (four) and per stack ember (five, the spec's stacks); one sacrificed demon, the Imp's buff fed alone; one gust; and a sigil per cooldown-row family with
