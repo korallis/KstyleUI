@@ -1,4 +1,4 @@
--- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, even when an aura container answers the generic type Frame or a secret type, with auras readable or secret, or an unmarked frame's type cannot be read, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
+-- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, even when an aura container answers the generic type Frame or a secret type, with auras readable or secret, or an unmarked frame's or texture's type cannot be read, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Slots = R.Slots
 
@@ -267,6 +267,21 @@ for _, secretAuras in ipairs({ false, true }) do
 		ShowAgain(env, K, hub, secretAuras, what)
 		Untouched({ unread }, { [unread] = 0 }, { IsProtected = true, IsShown = true, GetRegions = true, GetChildren = true }, what)
 		Untouched({ inner }, { [inner] = 0 }, WALK, what)
+		R.Clean(env, K)
+	end
+	-- A shown texture whose type raises is skipped, and the walk still lays out its readable sibling again.
+	do
+		local env, K, hub = Hunter()
+		local what = "a hunter's crest shown again" .. auras .. " with a texture whose type raises"
+		local unread, sibling = hub:CreateTexture(nil, "ARTWORK"), hub:CreateTexture(nil, "ARTWORK")
+		for _, texture in ipairs({ unread, sibling }) do
+			texture:SetSize(8, 8)
+			texture:SetPoint("CENTER", hub, "CENTER", 0, 0)
+		end
+		unread.GetObjectType = function() error("type unreadable") end
+		assert(not sibling:IsRectValid(), what .. ": the sibling is anchored while the crest is hidden")
+		ShowAgain(env, K, hub, secretAuras, what)
+		assert(sibling:IsRectValid(), what .. ": the readable sibling is not laid out again")
 		R.Clean(env, K)
 	end
 end
