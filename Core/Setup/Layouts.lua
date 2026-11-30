@@ -1816,10 +1816,12 @@ local function Unrounded(state, story, i, medal, rect, physicalWidth, physicalHe
 	return b < t2 - EXACT_SLACK and b2 < t - EXACT_SLACK and l < r2 - EXACT_SLACK and l2 < r - EXACT_SLACK
 end
 
-local function Kept(kept, pair)
+local ANCHORED = "anchored"
+
+local function Kept(kept, pair, apart)
 	if not kept then return false end
 	if kept[1] then
-		kept[pair] = true
+		if kept[1] ~= ANCHORED or not apart then kept[pair] = true end
 		return true
 	end
 	return kept[pair] == true
@@ -2008,7 +2010,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 					if b < rect[4] - slack and rect[2] < t - slack and l < rect[3] - slack and rect[1] < r - slack and Apart(key, rect.key) then
 						local dockBoundary = (key == "databars.micro" and rect.key == "databars.bags") or (key == "databars.bags" and rect.key == "databars.micro")
 						local barOnPlayer = joined and ((key == "actionbars.bar1" and rect.key == "unitframes.player") or (key == "unitframes.player" and rect.key == "actionbars.bar1"))
-						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key)
+						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key, position.anchor ~= rect.anchor)
 							and (not barOnPlayer or state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1 - EXACT_SLACK
 								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
 							return false
@@ -2017,7 +2019,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 				end
 				count = count + 1
 				local rect = rects[count]
-				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal = l, b, r, t, key, i, disc
+				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal, rect.anchor = l, b, r, t, key, i, disc, position.anchor
 			end
 		end
 	end
@@ -2036,7 +2038,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 			local position = layout[rect.key]
 			local docked = dock and position.anchor == dock.anchor and position.x == dock.x and position.y == dock.y
 			local own = split and (rect.key == "actionbars.bar1" or rect.key == "actionbars.bar2")
-			if rect.key ~= "databars.xp" and not docked and not own and left < rect[3] - slack and rect[1] < left + ring - slack and bottom < rect[4] - slack and rect[2] < bottom + ring - slack and (split or not Kept(state.kept, "crest:" .. rect.key)) then
+			if rect.key ~= "databars.xp" and not docked and not own and left < rect[3] - slack and rect[1] < left + ring - slack and bottom < rect[4] - slack and rect[2] < bottom + ring - slack and (split or not Kept(state.kept, "crest:" .. rect.key, rect.anchor ~= layout["actionbars.bar1"].anchor)) then
 				return false
 			end
 		end
@@ -2078,7 +2080,10 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 		if not fits(low) and not fits(low / 2) then
 			state.kept = { true }
 			fits(low / 2)
-			if Joined(state, enabled, style) then fits(low) end
+			if Joined(state, enabled, style) then
+				state.kept[1] = ANCHORED
+				fits(low)
+			end
 			state.kept[1] = false
 		end
 		local fixed = {}
