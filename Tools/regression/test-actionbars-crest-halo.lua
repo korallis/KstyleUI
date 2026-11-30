@@ -264,7 +264,7 @@ end
 -- Shadowform's flood repaints the crest's own art in violet; while the halo shows, that tint stays beneath it so the old
 -- emblem never covers the star, and the form's glow and rune glyphs, the effect a player reads, draw over it as the plan
 -- keeps them, with Inner Fire's flames over it too. With the halo switched off the healer auras keep the layering they had
--- before the halo: tint, glow and glyphs on one level, Inner Fire at its seat. Switching either way changes only that.
+-- before the halo: tint, glow and glyphs drawn by one frame, Inner Fire at its seat. Switching either way changes only that.
 do
 	local function Drawn(frame, pick, best)
 		for _, region in ipairs({ frame:GetRegions() }) do
@@ -310,12 +310,13 @@ do
 		Find(flood)
 		assert(found.tint and found.glow and found.glyphs and found.glyphs:IsVisible(), "the flood has its tint, glow and rune glyphs, shown")
 		local fire = assert(Seated(ns, "crestInnerFire"), "Inner Fire's flames show in Shadowform")
+		local shared = found.glow:GetParent() == found.tint:GetParent() and found.glyphs:GetParent() == found.tint:GetParent()
 		return { tint = found.tint:GetParent():GetFrameLevel(), glow = found.glow:GetParent():GetFrameLevel(),
-			glyphs = found.glyphs:GetParent():GetFrameLevel(), fire = Drawn(fire, math.min) }
+			glyphs = found.glyphs:GetParent():GetFrameLevel(), fire = Drawn(fire, math.min), shared = shared }
 	end
 	local function Same(got, want, what)
-		for _, key in ipairs({ "tint", "glow", "glyphs", "fire" }) do
-			assert(got[key] == want[key], what .. ": " .. key .. " at " .. got[key] .. ", not " .. want[key])
+		for _, key in ipairs({ "tint", "glow", "glyphs", "fire", "shared" }) do
+			assert(got[key] == want[key], what .. ": " .. key .. " at " .. tostring(got[key]) .. ", not " .. tostring(want[key]))
 		end
 	end
 	local env, K, ns = Shadow(false)
@@ -326,10 +327,12 @@ do
 	for _, key in ipairs({ "glow", "glyphs", "fire" }) do
 		assert(on[key] > high, "the halo shows: " .. key .. " is drawn over every halo layer (" .. on[key] .. " over " .. high .. ")")
 	end
+	assert(not on.shared, "the halo shows: the glow and glyphs leave the tint's frame to draw over the halo")
 	local env2, K2, ns2 = Shadow(true)
 	assert(not Seated(ns2, "crestOrb"), "switched off before the crest builds, no halo shows")
 	local never = Levels(ns2)
-	assert(never.tint == never.glow and never.glow == never.glyphs, "without the halo the tint, glow and glyphs share one level")
+	-- One frame keeps the flood's own order, the glow under the tint and the glyphs over it, by draw layer.
+	assert(never.shared, "without the halo the tint, glow and glyphs are drawn by one frame")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
 	assert(not Seated(ns, "crestOrb"), "switched off, the halo leaves")

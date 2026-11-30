@@ -53,6 +53,12 @@ local function Lift(built)
 			each[1]:SetFrameLevel(each[2] + (up and each[3] or 0))
 		end
 	end
+	local flood = state.flood
+	if flood then
+		for _, region in ipairs(flood.moved) do
+			region:SetParent(up and flood.over or flood)
+		end
+	end
 end
 
 local function Fire(parent, spec, level, form)
@@ -141,8 +147,10 @@ local function Flood(parent, spec, level, form)
 	over:SetAllPoints(f)
 	over:SetFrameLevel(level)
 	state.lifts.flood = Record(lifts, over, ABOVE + 1)
-	f.add(Medals.Texture(over, "BACKGROUND", 0, "glow", "schoolShadow", ns.Slab.RING * 1.5, "ADD")):SetAlpha(0.8)
-	f.add(Medals.Texture(over, "OVERLAY", 0, "medRuneGlyphs", "schoolShadow", ns.Slab.RING, "ADD"))
+	local glow = f.add(Medals.Texture(over, "BACKGROUND", 0, "glow", "schoolShadow", ns.Slab.RING * 1.5, "ADD"))
+	glow:SetAlpha(0.8)
+	f.over, f.moved = over, { glow, f.add(Medals.Texture(over, "OVERLAY", 0, "medRuneGlyphs", "schoolShadow", ns.Slab.RING, "ADD")) }
+	state.flood = f
 	Lift(true)
 	return f
 end
