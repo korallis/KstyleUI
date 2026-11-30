@@ -195,6 +195,7 @@ Work through the modules in any order. Every module has the same three checks at
 - [ ] In a raid, the party frames hide and eight group columns appear. Switch **Sort by** between Group, Role and Class out of combat: the raid reorders.
 - [ ] Have people join and leave quickly: the frames end up with the right names, classes and health.
 - [ ] Change width, height, spacing and growth in combat: the change applies when combat ends, with no "Interface action blocked" message.
+- [ ] In a raid, pick General > Look > Readable: the raid frames grow taller. Type `/run KstyleUI.Setup.Looks.Apply("Forged", nil, {"Readability.preset"})`, which changes only the text setting: the raid frames return to their usual height at once, with the text still large. Type `/run KstyleUI.Setup.Looks.Apply("Readable")`: they grow taller again at once. Repeat both in a party, and once in combat, where the change applies when combat ends with no "Interface action blocked" message.
 - [ ] Role icons, the leader crown, raid markers and ready-check marks show. Pull aggro onto a member: a yellow, orange or red border, in the same colours as the unit frames and nameplates.
 - [ ] A heal with a cast time shows a lighter segment on the member's bar; Power Word: Shield shows a pale one.
 - [ ] A debuff shows its icon with a swipe; clicking through it targets the member. A debuff you can dispel outlines the frame in the debuff type's colour.
