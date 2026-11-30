@@ -1,4 +1,4 @@
--- test-skins-text-fit.lua: skinned window texts read LEFT and sit inside their pane (the reputation description, the mail body, the trainer's skill bar label and rank), and the character sheet's mode tabs stand inside the window's glass.
+-- test-skins-text-fit.lua: skinned window texts read LEFT and sit inside their pane (the reputation description, the mail body, the trainer's skill bar label and rank), and the Send Mail Subject box and the character sheet's mode tabs stand inside the window's glass.
 local S = dofile("Tools/regression/skins_env.lua")
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
@@ -7,8 +7,9 @@ local W = S.W
 
 local EPS = 0.01
 
--- Open(key) -> env, K, ns, parts: the stand-in window built as the gallery builds it, shown, its skins applied.
-local function Open(key, setup)
+-- Open(key, setup, built) -> env, K, ns, parts: the stand-in window built as the gallery builds it, shown, its skins
+-- applied; built(env) runs once the stand-in is built, before the window first shows.
+local function Open(key, setup, built)
 	local spec = Windows.Spec(key)
 	local B, parts
 	local env, K, ns = S.New({
@@ -21,6 +22,9 @@ local function Open(key, setup)
 		before = function(env)
 			B = S.Blizzard(env)
 			parts = select(2, Windows.Build(key, env, B))
+			if built then
+				built(env)
+			end
 		end,
 	})
 	K.Modules.Enable("Skins")
@@ -95,6 +99,28 @@ do
 	assert(Justify(body) == "LEFT", "the letter body is justified LEFT, got " .. tostring(Justify(body)))
 	assert((body:GetFont()) == ns.Style.Font("body"), "and wears the body face")
 	Inside(Rect(body, root), Rect(env.OpenMailScrollFrame, root), "the body lies inside the letter's scroll frame")
+end
+
+-- Mail: the Send Mail Subject box ends inside the window on every client language --------------------------
+-- A crewmate measured the skinned Subject box running about 7 units past the mail window on Chinese clients:
+-- Blizzard_MailFrame's Localization.lua moves the To box in and narrows only the Subject box's border art, and the
+-- skin draws its tile on the box. MailFrame.xml ends the Subject box 310 units in (90 + 220), where the moved To box
+-- ends on the clients that move it.
+
+for _, locale in ipairs({ "enUS", "zhCN", "zhTW", "esES", "esMX", "koKR" }) do
+	local env, K = Open("mail", nil, function(e)
+		Windows.MailLocale(e, locale)
+	end)
+	env.InboxFrame:Hide()
+	S.Show(env.SendMailFrame)
+	W.Settle(env)
+	local root = env.UIParent
+	local send, name, subject = env.SendMailFrame, env.SendMailNameEditBox, env.SendMailSubjectEditBox
+	assert(math.abs(subject:GetLeft() - name:GetLeft()) <= EPS, locale .. ": the Subject box stays under the To box")
+	local right = subject:GetRight() - send:GetLeft()
+	assert(math.abs(right - 310) <= EPS, ("%s: the Subject box ends 310 units in, got %.2f"):format(locale, right))
+	Inside(Rect(K.Skin.Parts(subject).backdrop, root), Rect(env.MailFrame, root), locale .. ": the Subject box's tile stands inside the mail window")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, locale .. ": " .. tostring(env._errors[1]))
 end
 
 -- Trainer: the skill bar is the kit capsule, the skill's name LEFT inside it, the rank beside it on the right ----

@@ -19,10 +19,11 @@ return {
 		},
 	},
 	["KstyleUI_Skins/PartB/Mail.lua"] = {
-		why = "MailFrame.xml anchors the first inbox row below the old portrait header; the skin moves that plain row to twelve units below its 32-unit title band, only when Widgets.MayMove permits it outside combat. Its child item button keeps its own actions and scripts, and MailItem1 is not a protected action frame. With the 28-unit To and Subject boxes the skin also hangs the send form's body scroll frame a gapMedium under the Subject box, under the same Widgets.MayMove check; SendMailScrollFrame is a plain ScrollFrameTemplate that Blizzard only resizes (SendMailFrame_Update), and the compose box inside keeps its own scripts.",
+		why = "MailFrame.xml anchors the first inbox row below the old portrait header; the skin moves that plain row to twelve units below its 32-unit title band, only when Widgets.MayMove permits it outside combat. Its child item button keeps its own actions and scripts, and MailItem1 is not a protected action frame. With the 28-unit To and Subject boxes the skin also hangs the send form's body scroll frame a gapMedium under the Subject box, under the same Widgets.MayMove check; SendMailScrollFrame is a plain ScrollFrameTemplate that Blizzard only resizes (SendMailFrame_Update), and the compose box inside keeps its own scripts. The send form's Subject box takes the width of its own middle border art less one, as MailFrame.xml sizes them, because Localization.lua narrows only that art on Chinese, Spanish and Korean clients and the skin's tile sits on the box; SendMailSubjectEditBox is a plain EditBox Blizzard never sizes again, the skin sizes it only when Widgets.MayMove permits, and its scripts and text stay Blizzard's.",
 		calls = {
 			["MailItem1:ClearAllPoints"] = 1,
 			["SendMailScrollFrame:ClearAllPoints"] = 1,
+			["SendMailSubjectEditBox:SetWidth"] = 1,
 		},
 	},
 	["KstyleUI_Skins/PartB/Trainer.lua"] = {

@@ -90,6 +90,18 @@ local function BodyUnderSubject(frame)
 	K.Widgets.Point(scroll, "TOPLEFT", subject, "BOTTOMLEFT", scrollX - nameX - subjectX, -K.Tokens.Size("gapMedium"))
 end
 
+local function SubjectSpan()
+	local box, art = SendMailSubjectEditBox, SendMailSubjectEditBoxMiddle
+	if type(box) ~= "table" or type(art) ~= "table" or type(art.GetWidth) ~= "function" or not K.Widgets.MayMove(box) then
+		return
+	end
+	local width = art:GetWidth()
+	if (issecretvalue and issecretvalue(width)) or type(width) ~= "number" or width <= 1 then
+		return
+	end
+	box:SetWidth(width - 1)
+end
+
 local function SendForm(frame)
 	if not Kit.Have(frame, "SendMailFrame") then
 		return
@@ -105,6 +117,7 @@ local function SendForm(frame)
 	end
 	Field(SendMailNameEditBox)
 	Field(SendMailSubjectEditBox)
+	SubjectSpan()
 	BodyUnderSubject(frame)
 	Numbered("SendMailAttachment", ATTACHMENTS, function(button)
 		Kit.Item(button, { window = WINDOW, normal = true })

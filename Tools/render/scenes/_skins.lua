@@ -141,6 +141,9 @@ function Skins.Scene(key)
 		env.LegacySystemFrame.RewardTrackPage:Hide()
 		parts.show[#parts.show + 1] = env.LegacySystemFrame.ChallengesPage
 	end
+	if key == "mail" and os.getenv("RENDER_MAIL_LOCALE") then
+		Windows.MailLocale(env, os.getenv("RENDER_MAIL_LOCALE"))
+	end
 	if key == "mail" and os.getenv("RENDER_MAIL_TAB") == "send" then
 		env.InboxFrame:Hide()
 		env.MailFrameTab1:Enable()

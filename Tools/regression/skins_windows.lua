@@ -1181,6 +1181,20 @@ function build.mail(env, B)
 	local subject = Typed(B, send, "Hide from the raid", 220, 20, "SendMailSubjectEditBox", "ChatFontNormal")
 	Anchor(subject, name, "TOPLEFT", "BOTTOMLEFT", 0, 0)
 	Text(B.text(subject), "Subject:", "RIGHT", subject, "LEFT", -12, 0)
+	-- MailFrame.xml:693-713: the Subject box's border art, an 8-unit cap 8 left of the box, a 221-unit middle and an
+	-- 8-unit cap, so it ends 9 units past the box's right edge.
+	local last
+	for _, piece in ipairs({ { "Left", 8 }, { "Middle", 221 }, { "Right", 8 } }) do
+		local art = B.texture(subject, "BACKGROUND")
+		art:SetSize(piece[2], 20)
+		if last then
+			Anchor(art, last, "LEFT", "RIGHT", 0, 0)
+		else
+			Anchor(art, subject, "TOPLEFT", -8, 0)
+		end
+		env["SendMailSubjectEditBox" .. piece[1]] = art
+		last = art
+	end
 	-- MailFrame.xml:660: the postage, its money frame 4 in from the right and 34 down with its label to the left.
 	Text(B.text(send), "Postage: 30", "TOPRIGHT", send, "TOPRIGHT", -4, -34)
 	local money = B.frame("Frame", send, "SendMailMoney")
@@ -2200,6 +2214,28 @@ function Windows.Build(key, env, B)
 	parts.show = parts.show or { frame }
 	parts.bounds = parts.bounds or { frame }
 	return frame, parts
+end
+
+-- Blizzard_MailFrame's Localization.lua (forever 9dc84f0): on these clients the Send Mail To box's left edge and
+-- width, so it ends 310 units in, and the width of the Subject border's middle art, one more than the To box's. It
+-- never sizes the Subject box itself. Every other client keeps MailFrame.xml's layout.
+local MAIL_LOCALES = {
+	zhCN = { 125, 185, 186 },
+	zhTW = { 125, 185, 186 },
+	esES = { 100, 210, 211 },
+	esMX = { 100, 210, 211 },
+	koKR = { 107, 203, 204 },
+}
+
+-- MailLocale(env, locale) lays out the stand-in Send Mail form as that client's localizeFrames does; the game runs
+-- it at VARIABLES_LOADED, before the mail window first shows.
+function Windows.MailLocale(env, locale)
+	local moved = MAIL_LOCALES[locale]
+	if moved then
+		env.SendMailNameEditBox:SetPoint("TOPLEFT", env.SendMailFrame, "TOPLEFT", moved[1], -30)
+		env.SendMailNameEditBox:SetWidth(moved[2])
+		env.SendMailSubjectEditBoxMiddle:SetWidth(moved[3])
+	end
 end
 
 function Windows.Spec(key)
