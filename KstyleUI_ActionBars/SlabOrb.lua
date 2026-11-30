@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local K = KstyleUI
-local Widgets, Tokens = K.Widgets, K.Tokens
+local Widgets, Tokens, Effects = K.Widgets, K.Tokens, K.Effects
 local Medals = ns.SlabMedals
 
 local Orb = {}
@@ -13,7 +13,13 @@ local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.5,
 local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
 local CLEAR_BURST = 1.35
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
-local IDLE = 3
+local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
+local FLARES = { { 0, 1, 0.05, "OUT" }, { 1, 0, 0.25, "OUT" } }
+local SHOWS = {
+	ready = { ready = 1, spent = 0 },
+	spent = { ready = 0, spent = 1 },
+	window = { ready = 1, spent = 1 },
+}
 local CLASSES = {
 	MAGE = {
 		art = "orb", overlay = "orbGlass", blend = "ADD", burst = "medBurstMage", flare = BURST,
@@ -324,6 +330,17 @@ local function Clip(owner, bar, p, under)
 	return seat
 end
 
+local function Enter(button, target)
+	if not (button and button.container) then
+		return
+	end
+	local group = ns.Slab.Group(target)
+	ns.Slab.Fade(group, 0, 1, ENTER)
+	ns.Slab.Grow(group, GROW, 1, ENTER, 1, "OUT")
+	button.enters = button.enters or {}
+	button.enters[#button.enters + 1] = group
+end
+
 local function Proc(p, each, level, class)
 	local spec = { feed = "aura", unit = each.unit or "player", filter = each.filter or "HELPFUL", spells = each.spells }
 	local lit = Medals.Lit(p, spec, level)
@@ -331,11 +348,13 @@ local function Proc(p, each, level, class)
 	if not each.stacks then
 		local lights = Medals.Lights(p, lit, level + 1, p)
 		lit.fires[1] = Medals.Aura(p, lights.flame, each.token, p.light, "white", nil, nil, nil, lights)
+		Enter(lights.flame:GetParent(), lights.flame)
 	else
 		local hosts = Medals.Lights(p, lit, level + 1, false)
 		local flame, calm = hosts.flame, hosts.calm
 		if not flame.layers then
 			flame.layers, calm.layers = Medals.Layer(flame, level + 2), Medals.Layer(calm, level + 2)
+			Enter(flame, flame.layers)
 		end
 		for n = 1, lit.container and each.stacks or 0 do
 			local slot = lit.container:AddAuraSlot("stack" .. n, spec.filter, spec.options)
@@ -399,12 +418,56 @@ local function Step(p, lit, level, step, n, of, art, at)
 	return slot
 end
 
+local function Swap(p, state, cut)
+	p.state = state
+	cut = cut or not (Effects.Allows("flare") and p:IsVisible())
+	for name, to in pairs(SHOWS[state]) do
+		local layer = p[name]
+		if layer and layer.to ~= to then
+			local from = layer.to or 1 - to
+			layer.to = to
+			layer.fade:Stop()
+			layer:SetAlpha(to)
+			if to == 1 then
+				layer:Show()
+			end
+			if cut then
+				layer:SetShown(to == 1)
+			else
+				layer.fade.alpha:SetFromAlpha(from)
+				layer.fade.alpha:SetToAlpha(to)
+				layer.fade:Play()
+			end
+		end
+	end
+end
+
+local function Fader(layer)
+	layer.fade = ns.Slab.Group(layer)
+	layer.fade.alpha = ns.Slab.Fade(layer.fade, 0, 1, SWAP)
+	layer.fade.alpha:SetSmoothing("OUT")
+	layer.fade:SetScript("OnFinished", function()
+		if layer.to == 0 then
+			layer:Hide()
+		end
+	end)
+end
+
+local function Settle(p)
+	for name in pairs(SHOWS.window) do
+		local layer = p[name]
+		if layer and layer.to == 0 then
+			layer:Hide()
+		end
+	end
+end
+
 function Orb.Build(parent, spec, level)
 	local class, race = Class(), Race()
 	local art, at = class.art, class.levels
 	local units = OPENING / 2 * RACES[race]
 	local p = Medals.Piece(parent, level, OPENING)
-	p.race, p.radius, p.light = race, units, units * LIGHT
+	p.race, p.radius, p.light, p.flares = race, units, units * LIGHT, FLARES
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	local lit = Medals.Lit(p, spec, level + 1)
@@ -422,7 +485,6 @@ function Orb.Build(parent, spec, level)
 	else
 		p.bar = Band(p, lit, level + 1, units, nil, nil, nil, class.fill)
 		p.spent = Medals.Layer(lit, level + at.spent)
-		p.spent:SetShown(spec.window == true)
 		if spec.window then
 			if spec.stacks then
 				lit:SetApplicationBar(p.bar, { minApplications = 0, maxApplications = spec.stacks })
@@ -434,7 +496,7 @@ function Orb.Build(parent, spec, level)
 			p.keeps = true
 			p.bar:SetValue(1)
 			p.fill = Medals.Aura(p, Clip(lit, p.bar, p, Class().under), art .. "Light" .. school, p.light, "white")
-			p.fill.slow = Medals.Flip(p.fill, art .. "Light" .. school, IDLE)
+			Medals.Burn(p.fill, true)
 		end
 		p.meniscus = Meniscus(p, p.spent, art .. "Meniscus" .. school, p.bar)
 	end
@@ -452,7 +514,7 @@ function Orb.Build(parent, spec, level)
 		p.core = Medals.Aura(p, flame, art .. "Core" .. school, units * CORE, "white", nil, nil, nil, { flame = flame, calm = calm })
 	else
 		p.core = Medals.Aura(p, p.ready, art .. "Core" .. school, units * CORE, "white")
-		p.core.slow = Medals.Flip(p.core, art .. "Core" .. school, IDLE)
+		Medals.Burn(p.core, true)
 		p.timer = p.add(Medals.Timer(lit, level + at.timer, "orbRing", "white"), 8)
 		p.timer:SetDrawSwipe(false)
 		p.timer:SetScript("OnCooldownDone", function()
@@ -476,6 +538,17 @@ function Orb.Build(parent, spec, level)
 	end
 	local over = Medals.Layer(p, level + at.overlay)
 	p.over = p.add(Medals.Texture(over, "OVERLAY", 0, class.overlay, "white", p.light, class.blend))
+	for _, each in ipairs(p.lits) do
+		Medals.Restless(each)
+	end
+	for name in pairs(SHOWS.window) do
+		if p[name] then
+			Fader(p[name])
+		end
+	end
+	p.swap = Swap
+	Swap(p, spec.window and "window" or "ready", true)
+	p:HookScript("OnShow", Settle)
 	return p
 end
 

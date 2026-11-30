@@ -137,7 +137,7 @@ for _, case in ipairs({
 	for _, key in ipairs(case.seats) do
 		assert(seats:find("," .. key .. ",", 1, true), what .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
-	assert(not case.rest or (orb.ready:IsShown() and not orb.spent:IsShown()), what .. ": Smite, with no cooldown of its own, holds the sunburst full at rest")
+	assert(not case.rest or (R.Showing(orb.ready) and not R.Showing(orb.spent)), what .. ": Smite, with no cooldown of its own, holds the sunburst full at rest")
 	local fiend = case.fiend and Seated(ns, "crestShadowfiend")
 	assert(not case.fiend or (fiend and fiend.spec.spell == FIEND and fiend.spec.figure == "figureFiend"), what .. ": Shadowfiend keeps its figure on the right shoulder beside the halo")
 	assert(Updating(orb) == 0, "nothing in the halo runs OnUpdate")
@@ -152,26 +152,26 @@ do
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
 	assert(#orb.procs == 0, "Discipline: no proc art is built")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Power Infusion ready: the sunburst is full and the jewel lit")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Power Infusion ready: the sunburst is full and the jewel lit")
 	Cooling(env, INFUSION, 180)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown(), "spent: the jewel goes dark and the fill line rides the sunburst")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the jewel goes dark and the fill line rides the sunburst")
 	assert(Timed(orb.bar) == env._now + 180, "the sunburst refills over Power Infusion's own three minutes")
 	orb.flare.play:Stop()
 	env._now = env._now + 181
 	env._spellCd[INFUSION] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the halo flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the halo flares")
 	orb.flare.play:Stop()
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	orb.timer:GetScript("OnCooldownDone")(orb.timer)
-	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "a second ready event and the completion timer after the return flare nothing more")
+	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "a second ready event and the completion timer after the return flare nothing more")
 	env._gcd[INFUSION], env._spellCd[INFUSION] = true, { env._now, 1.5 }
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the sunburst full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the sunburst full")
 	env._now = env._now + 2
 	env._gcd[INFUSION], env._spellCd[INFUSION] = nil, nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "and its end flares nothing")
+	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "and its end flares nothing")
 	Clean(env, K)
 end
 
@@ -185,12 +185,12 @@ do
 	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Focus" and File(orb.procs[2].fires[1]) == "Purpose", "Holy: the halo holds Inner Focus's rings and Holy Purpose's shafts")
 	assert(Lit(orb) == "00", "neither buff: nothing lights inside")
 	Buffs(env, { { FOCUS, 0 } })
-	assert(Lit(orb) == "10" and orb.ready:IsShown() and not orb.spent:IsShown(), "Inner Focus waiting: its rings light and the sunburst stays full")
+	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Inner Focus waiting: its rings light and the sunburst stays full")
 	assert(not orb.flare.play:IsPlaying(), "Inner Focus waiting: the halo flares only when the cooldown returns")
 	Buffs(env, { { PURPOSE, 10 } })
 	assert(Lit(orb) == "01", "Inner Focus spent, Holy Purpose up: the rings go and the shafts of gold light")
 	Cooling(env, FOCUS, 180)
-	assert(orb.spent:IsShown() and Timed(orb.bar) == env._now + 180, "Inner Focus used: the sunburst refills over three minutes")
+	assert(R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Inner Focus used: the sunburst refills over three minutes")
 	Buffs(env, {})
 	assert(Lit(orb) == "00", "both gone: nothing lights inside")
 	Clean(env, K)

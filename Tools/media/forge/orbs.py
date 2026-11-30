@@ -7,7 +7,7 @@ The orb replaces the crest's painted emblem in the hub's opening (KstyleUI_Actio
 renders each layer framed on its glass alone; this packs the frames for the game:
 
 - Vessel<Race>: the race's vessel and the empty dark glass on clear film, 256 px, drawn solid.
-- Light<School>: the light that fills the glass, a 16-frame loop in 256 px cells of a 4x4 sheet, additive.
+- Light<School>: the light that fills the glass, a 32-frame loop in 256 px cells of an 8x4 sheet (8 across, 4 down), additive.
 - Core<School>: the star's bright heart and the rays it sheds while the cooldown is ready, 128 px cells, additive.
 - Meniscus<School>: the bright band at the light's surface while it rises, a 256x32 strip, additive.
 - Glass: the glass's rim and highlight over everything, 256 px, additive.
@@ -121,7 +121,8 @@ SHARDS = ("affliction", "demonology", "destruction")
 STORMS = ("elemental", "enhancement", "restoration")
 GROVES = ("balance", "feral", "restoration")
 PRAYERS = ("disc", "holy", "shadow")
-CELLS, SECONDS, MASTER, SAMPLES = 16, 1.6, 512, 24
+CELLS, SECONDS, MASTER, SAMPLES = 32, 1.6, 512, 24
+COLUMNS = 8  # 32 frames pack 8 across and 4 down, so a 256 px cell sheet stays 2048x1024
 RIME = 1.8  # frost on glass is faint beside the light it covers
 # name: (layer, school, cell px, light gain, or a gain per channel); a proc is lit in its own school, and Clearcasting's
 # pale mist is tinted arcane and kept faint so the light under it still reads; Heating Up's flames
@@ -263,10 +264,10 @@ def rim(lin):
 
 
 def sheet(frames, cell, gain):
-    grid = int(round(len(frames) ** 0.5))
-    out = np.zeros((cell * grid, cell * grid, 3), np.float32)
+    rows = -(-len(frames) // COLUMNS)
+    out = np.zeros((cell * rows, cell * COLUMNS, 3), np.float32)
     for i, f in enumerate(frames):
-        y, x = divmod(i, grid)
+        y, x = divmod(i, COLUMNS)
         out[y * cell:(y + 1) * cell, x * cell:(x + 1) * cell] = shrink(f, cell) * np.asarray(gain, np.float32)
     return out
 

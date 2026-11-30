@@ -150,26 +150,26 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Amplify Curse ready: the fire is full and the fault lines lit")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Amplify Curse ready: the fire is full and the fault lines lit")
 	Cooling(env, AMPLIFY, 180)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown(), "spent: the fault lines go dark and the fire's surface rides the fill")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the fault lines go dark and the fire's surface rides the fill")
 	assert(Timed(orb.bar) == env._now + 180, "the fire refills over Amplify Curse's own three minutes")
 	orb.flare.play:Stop()
 	env._now = env._now + 181
 	env._spellCd[AMPLIFY] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the fire is full again and the shard flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the fire is full again and the shard flares")
 	orb.flare.play:Stop()
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	orb.timer:GetScript("OnCooldownDone")(orb.timer)
-	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "a second ready event and the completion timer after the return flare nothing more")
+	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "a second ready event and the completion timer after the return flare nothing more")
 	env._gcd[AMPLIFY], env._spellCd[AMPLIFY] = true, { env._now, 1.5 }
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the fire full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the fire full")
 	env._now = env._now + 2
 	env._gcd[AMPLIFY], env._spellCd[AMPLIFY] = nil, nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "and its end flares nothing")
+	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "and its end flares nothing")
 	Clean(env, K)
 end
 

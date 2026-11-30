@@ -613,126 +613,126 @@ TEXTURES.orbVesselSkyborne = { file = "Textures\\Medallions\\Orbs\\VesselSkyborn
 TEXTURES.orbVesselDwarf = { file = "Textures\\Medallions\\Orbs\\VesselDwarf.png" }
 TEXTURES.orbVesselNightElf = { file = "Textures\\Medallions\\Orbs\\VesselNightElf.png" }
 TEXTURES.orbVesselTauren = { file = "Textures\\Medallions\\Orbs\\VesselTauren.png" }
-TEXTURES.orbLightArcane = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbCoreArcane = { file = "Textures\\Medallions\\Orbs\\CoreArcane.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.orbLightArcane = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbCoreArcane = { file = "Textures\\Medallions\\Orbs\\CoreArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbMeniscusArcane = { file = "Textures\\Medallions\\Orbs\\MeniscusArcane.png" }
-TEXTURES.orbLightFire = { file = "Textures\\Medallions\\Orbs\\LightFire.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbCoreFire = { file = "Textures\\Medallions\\Orbs\\CoreFire.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.orbLightFire = { file = "Textures\\Medallions\\Orbs\\LightFire.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbCoreFire = { file = "Textures\\Medallions\\Orbs\\CoreFire.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbMeniscusFire = { file = "Textures\\Medallions\\Orbs\\MeniscusFire.png" }
-TEXTURES.orbLightFrost = { file = "Textures\\Medallions\\Orbs\\LightFrost.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbCoreFrost = { file = "Textures\\Medallions\\Orbs\\CoreFrost.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.orbLightFrost = { file = "Textures\\Medallions\\Orbs\\LightFrost.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbCoreFrost = { file = "Textures\\Medallions\\Orbs\\CoreFrost.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbMeniscusFrost = { file = "Textures\\Medallions\\Orbs\\MeniscusFrost.png" }
-TEXTURES.orbClear = { file = "Textures\\Medallions\\Orbs\\Clear.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbBarrage = { file = "Textures\\Medallions\\Orbs\\Barrage.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbHeat = { file = "Textures\\Medallions\\Orbs\\Heat.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbRime1 = { file = "Textures\\Medallions\\Orbs\\Rime1.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.orbRime2 = { file = "Textures\\Medallions\\Orbs\\Rime2.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.orbClear = { file = "Textures\\Medallions\\Orbs\\Clear.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbBarrage = { file = "Textures\\Medallions\\Orbs\\Barrage.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbHeat = { file = "Textures\\Medallions\\Orbs\\Heat.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbRime1 = { file = "Textures\\Medallions\\Orbs\\Rime1.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbRime2 = { file = "Textures\\Medallions\\Orbs\\Rime2.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbGlass = { file = "Textures\\Medallions\\Orbs\\Glass.png" }
-TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.bowCoreBeast = { file = "Textures\\Medallions\\Bow\\CoreBeast.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowCoreBeast = { file = "Textures\\Medallions\\Bow\\CoreBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowMeniscusBeast = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }
-TEXTURES.bowLightMarks = { file = "Textures\\Medallions\\Bow\\LightMarks.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.bowCoreMarks = { file = "Textures\\Medallions\\Bow\\CoreMarks.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.bowLightMarks = { file = "Textures\\Medallions\\Bow\\LightMarks.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowCoreMarks = { file = "Textures\\Medallions\\Bow\\CoreMarks.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowMeniscusMarks = { file = "Textures\\Medallions\\Bow\\MeniscusMarks.png" }
-TEXTURES.bowLightSurvival = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.bowCoreSurvival = { file = "Textures\\Medallions\\Bow\\CoreSurvival.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.bowLightSurvival = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowCoreSurvival = { file = "Textures\\Medallions\\Bow\\CoreSurvival.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowMeniscusSurvival = { file = "Textures\\Medallions\\Bow\\MeniscusSurvival.png" }
-TEXTURES.bowRapid = { file = "Textures\\Medallions\\Bow\\Rapid.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.bowRapid = { file = "Textures\\Medallions\\Bow\\Rapid.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowFrame = { file = "Textures\\Medallions\\Bow\\Frame.png" }
-TEXTURES.vialLightAssassination = { file = "Textures\\Medallions\\Vial\\LightAssassination.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.vialCoreAssassination = { file = "Textures\\Medallions\\Vial\\CoreAssassination.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialLightAssassination = { file = "Textures\\Medallions\\Vial\\LightAssassination.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialCoreAssassination = { file = "Textures\\Medallions\\Vial\\CoreAssassination.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.vialMeniscusAssassination = { file = "Textures\\Medallions\\Vial\\MeniscusAssassination.png" }
-TEXTURES.vialLightCombat = { file = "Textures\\Medallions\\Vial\\LightCombat.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.vialCoreCombat = { file = "Textures\\Medallions\\Vial\\CoreCombat.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialLightCombat = { file = "Textures\\Medallions\\Vial\\LightCombat.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialCoreCombat = { file = "Textures\\Medallions\\Vial\\CoreCombat.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.vialMeniscusCombat = { file = "Textures\\Medallions\\Vial\\MeniscusCombat.png" }
-TEXTURES.vialLightSubtlety = { file = "Textures\\Medallions\\Vial\\LightSubtlety.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.vialCoreSubtlety = { file = "Textures\\Medallions\\Vial\\CoreSubtlety.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialLightSubtlety = { file = "Textures\\Medallions\\Vial\\LightSubtlety.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialCoreSubtlety = { file = "Textures\\Medallions\\Vial\\CoreSubtlety.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.vialMeniscusSubtlety = { file = "Textures\\Medallions\\Vial\\MeniscusSubtlety.png" }
-TEXTURES.vialCold = { file = "Textures\\Medallions\\Vial\\Cold.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.vialVenom = { file = "Textures\\Medallions\\Vial\\Venom.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.vialPremeditation = { file = "Textures\\Medallions\\Vial\\Premeditation.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.vialMark = { file = "Textures\\Medallions\\Vial\\Mark.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.vialCold = { file = "Textures\\Medallions\\Vial\\Cold.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialVenom = { file = "Textures\\Medallions\\Vial\\Venom.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialPremeditation = { file = "Textures\\Medallions\\Vial\\Premeditation.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialMark = { file = "Textures\\Medallions\\Vial\\Mark.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.vialFrame = { file = "Textures\\Medallions\\Vial\\Frame.png" }
 TEXTURES.vialMask = { file = "Textures\\Medallions\\Vial\\Mask.png" }
-TEXTURES.shieldLightArms = { file = "Textures\\Medallions\\Shield\\LightArms.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shieldCoreArms = { file = "Textures\\Medallions\\Shield\\CoreArms.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldLightArms = { file = "Textures\\Medallions\\Shield\\LightArms.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldCoreArms = { file = "Textures\\Medallions\\Shield\\CoreArms.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shieldMeniscusArms = { file = "Textures\\Medallions\\Shield\\MeniscusArms.png" }
-TEXTURES.shieldLightFury = { file = "Textures\\Medallions\\Shield\\LightFury.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shieldCoreFury = { file = "Textures\\Medallions\\Shield\\CoreFury.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldLightFury = { file = "Textures\\Medallions\\Shield\\LightFury.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldCoreFury = { file = "Textures\\Medallions\\Shield\\CoreFury.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shieldMeniscusFury = { file = "Textures\\Medallions\\Shield\\MeniscusFury.png" }
-TEXTURES.shieldLightProt = { file = "Textures\\Medallions\\Shield\\LightProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shieldCoreProt = { file = "Textures\\Medallions\\Shield\\CoreProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldLightProt = { file = "Textures\\Medallions\\Shield\\LightProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldCoreProt = { file = "Textures\\Medallions\\Shield\\CoreProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shieldMeniscusProt = { file = "Textures\\Medallions\\Shield\\MeniscusProt.png" }
-TEXTURES.shieldGore = { file = "Textures\\Medallions\\Shield\\Gore.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shieldReckless = { file = "Textures\\Medallions\\Shield\\Reckless.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shieldGore = { file = "Textures\\Medallions\\Shield\\Gore.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldReckless = { file = "Textures\\Medallions\\Shield\\Reckless.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shieldFrame = { file = "Textures\\Medallions\\Shield\\Frame.png" }
-TEXTURES.hammerLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.hammerCoreHoly = { file = "Textures\\Medallions\\Hammer\\CoreHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerCoreHoly = { file = "Textures\\Medallions\\Hammer\\CoreHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.hammerMeniscusHoly = { file = "Textures\\Medallions\\Hammer\\MeniscusHoly.png" }
-TEXTURES.hammerLightProt = { file = "Textures\\Medallions\\Hammer\\LightProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.hammerCoreProt = { file = "Textures\\Medallions\\Hammer\\CoreProt.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerLightProt = { file = "Textures\\Medallions\\Hammer\\LightProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerCoreProt = { file = "Textures\\Medallions\\Hammer\\CoreProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.hammerMeniscusProt = { file = "Textures\\Medallions\\Hammer\\MeniscusProt.png" }
-TEXTURES.hammerLightRet = { file = "Textures\\Medallions\\Hammer\\LightRet.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.hammerCoreRet = { file = "Textures\\Medallions\\Hammer\\CoreRet.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerLightRet = { file = "Textures\\Medallions\\Hammer\\LightRet.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerCoreRet = { file = "Textures\\Medallions\\Hammer\\CoreRet.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.hammerMeniscusRet = { file = "Textures\\Medallions\\Hammer\\MeniscusRet.png" }
-TEXTURES.hammerFavor = { file = "Textures\\Medallions\\Hammer\\Favor.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.hammerInfusion = { file = "Textures\\Medallions\\Hammer\\Infusion.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.hammerShieldsworn = { file = "Textures\\Medallions\\Hammer\\Shieldsworn.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.hammerReckoning = { file = "Textures\\Medallions\\Hammer\\Reckoning.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.hammerFavor = { file = "Textures\\Medallions\\Hammer\\Favor.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerInfusion = { file = "Textures\\Medallions\\Hammer\\Infusion.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerShieldsworn = { file = "Textures\\Medallions\\Hammer\\Shieldsworn.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerReckoning = { file = "Textures\\Medallions\\Hammer\\Reckoning.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.hammerFrame = { file = "Textures\\Medallions\\Hammer\\Frame.png" }
-TEXTURES.shardLightAffliction = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shardCoreAffliction = { file = "Textures\\Medallions\\Shard\\CoreAffliction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardLightAffliction = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardCoreAffliction = { file = "Textures\\Medallions\\Shard\\CoreAffliction.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shardMeniscusAffliction = { file = "Textures\\Medallions\\Shard\\MeniscusAffliction.png" }
-TEXTURES.shardLightDemonology = { file = "Textures\\Medallions\\Shard\\LightDemonology.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shardCoreDemonology = { file = "Textures\\Medallions\\Shard\\CoreDemonology.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardLightDemonology = { file = "Textures\\Medallions\\Shard\\LightDemonology.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardCoreDemonology = { file = "Textures\\Medallions\\Shard\\CoreDemonology.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shardMeniscusDemonology = { file = "Textures\\Medallions\\Shard\\MeniscusDemonology.png" }
-TEXTURES.shardLightDestruction = { file = "Textures\\Medallions\\Shard\\LightDestruction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shardCoreDestruction = { file = "Textures\\Medallions\\Shard\\CoreDestruction.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardLightDestruction = { file = "Textures\\Medallions\\Shard\\LightDestruction.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardCoreDestruction = { file = "Textures\\Medallions\\Shard\\CoreDestruction.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shardMeniscusDestruction = { file = "Textures\\Medallions\\Shard\\MeniscusDestruction.png" }
-TEXTURES.shardAmplify = { file = "Textures\\Medallions\\Shard\\Amplify.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.shardTrance = { file = "Textures\\Medallions\\Shard\\Trance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.shardAmplify = { file = "Textures\\Medallions\\Shard\\Amplify.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardTrance = { file = "Textures\\Medallions\\Shard\\Trance.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.shardFrame = { file = "Textures\\Medallions\\Shard\\Frame.png" }
-TEXTURES.totemLightElemental = { file = "Textures\\Medallions\\Totem\\LightElemental.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemCoreElemental = { file = "Textures\\Medallions\\Totem\\CoreElemental.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemLightElemental = { file = "Textures\\Medallions\\Totem\\LightElemental.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemCoreElemental = { file = "Textures\\Medallions\\Totem\\CoreElemental.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.totemMeniscusElemental = { file = "Textures\\Medallions\\Totem\\MeniscusElemental.png" }
-TEXTURES.totemLightEnhancement = { file = "Textures\\Medallions\\Totem\\LightEnhancement.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemCoreEnhancement = { file = "Textures\\Medallions\\Totem\\CoreEnhancement.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemLightEnhancement = { file = "Textures\\Medallions\\Totem\\LightEnhancement.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemCoreEnhancement = { file = "Textures\\Medallions\\Totem\\CoreEnhancement.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.totemMeniscusEnhancement = { file = "Textures\\Medallions\\Totem\\MeniscusEnhancement.png" }
-TEXTURES.totemLightRestoration = { file = "Textures\\Medallions\\Totem\\LightRestoration.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemCoreRestoration = { file = "Textures\\Medallions\\Totem\\CoreRestoration.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemLightRestoration = { file = "Textures\\Medallions\\Totem\\LightRestoration.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemCoreRestoration = { file = "Textures\\Medallions\\Totem\\CoreRestoration.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.totemMeniscusRestoration = { file = "Textures\\Medallions\\Totem\\MeniscusRestoration.png" }
-TEXTURES.totemStatic = { file = "Textures\\Medallions\\Totem\\Static.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemGlobe1 = { file = "Textures\\Medallions\\Totem\\Globe1.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemGlobe2 = { file = "Textures\\Medallions\\Totem\\Globe2.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemGlobe3 = { file = "Textures\\Medallions\\Totem\\Globe3.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemMaelstrom = { file = "Textures\\Medallions\\Totem\\Maelstrom.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemStormstrike = { file = "Textures\\Medallions\\Totem\\Stormstrike.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.totemSwift = { file = "Textures\\Medallions\\Totem\\Swift.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.totemStatic = { file = "Textures\\Medallions\\Totem\\Static.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemGlobe1 = { file = "Textures\\Medallions\\Totem\\Globe1.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemGlobe2 = { file = "Textures\\Medallions\\Totem\\Globe2.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemGlobe3 = { file = "Textures\\Medallions\\Totem\\Globe3.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemMaelstrom = { file = "Textures\\Medallions\\Totem\\Maelstrom.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemStormstrike = { file = "Textures\\Medallions\\Totem\\Stormstrike.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemSwift = { file = "Textures\\Medallions\\Totem\\Swift.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.totemFrame = { file = "Textures\\Medallions\\Totem\\Frame.png" }
-TEXTURES.antlerLightBalance = { file = "Textures\\Medallions\\Antler\\LightBalance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.antlerCoreBalance = { file = "Textures\\Medallions\\Antler\\CoreBalance.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerLightBalance = { file = "Textures\\Medallions\\Antler\\LightBalance.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerCoreBalance = { file = "Textures\\Medallions\\Antler\\CoreBalance.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.antlerMeniscusBalance = { file = "Textures\\Medallions\\Antler\\MeniscusBalance.png" }
-TEXTURES.antlerLightFeral = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.antlerCoreFeral = { file = "Textures\\Medallions\\Antler\\CoreFeral.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerLightFeral = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerCoreFeral = { file = "Textures\\Medallions\\Antler\\CoreFeral.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.antlerMeniscusFeral = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }
-TEXTURES.antlerLightRestoration = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.antlerCoreRestoration = { file = "Textures\\Medallions\\Antler\\CoreRestoration.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerLightRestoration = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerCoreRestoration = { file = "Textures\\Medallions\\Antler\\CoreRestoration.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.antlerMeniscusRestoration = { file = "Textures\\Medallions\\Bow\\MeniscusSurvival.png" }
-TEXTURES.antlerSwift = { file = "Textures\\Medallions\\Antler\\Swift.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.antlerClear = { file = "Textures\\Medallions\\Antler\\Clear.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.antlerLacerate = { file = "Textures\\Medallions\\Antler\\Lacerate.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.antlerSwift = { file = "Textures\\Medallions\\Antler\\Swift.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerClear = { file = "Textures\\Medallions\\Antler\\Clear.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerLacerate = { file = "Textures\\Medallions\\Antler\\Lacerate.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.antlerFrame = { file = "Textures\\Medallions\\Antler\\Frame.png" }
-TEXTURES.haloLightDisc = { file = "Textures\\Medallions\\Halo\\LightDisc.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.haloCoreDisc = { file = "Textures\\Medallions\\Halo\\CoreDisc.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloLightDisc = { file = "Textures\\Medallions\\Halo\\LightDisc.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloCoreDisc = { file = "Textures\\Medallions\\Halo\\CoreDisc.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.haloMeniscusDisc = { file = "Textures\\Medallions\\Halo\\MeniscusDisc.png" }
-TEXTURES.haloLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.haloCoreHoly = { file = "Textures\\Medallions\\Halo\\CoreHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloCoreHoly = { file = "Textures\\Medallions\\Halo\\CoreHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.haloMeniscusHoly = { file = "Textures\\Medallions\\Hammer\\MeniscusHoly.png" }
-TEXTURES.haloLightShadow = { file = "Textures\\Medallions\\Halo\\LightShadow.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.haloCoreShadow = { file = "Textures\\Medallions\\Halo\\CoreShadow.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloLightShadow = { file = "Textures\\Medallions\\Halo\\LightShadow.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloCoreShadow = { file = "Textures\\Medallions\\Halo\\CoreShadow.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.haloMeniscusShadow = { file = "Textures\\Medallions\\Halo\\MeniscusShadow.png" }
-TEXTURES.haloFocus = { file = "Textures\\Medallions\\Halo\\Focus.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
-TEXTURES.haloPurpose = { file = "Textures\\Medallions\\Halo\\Purpose.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloFocus = { file = "Textures\\Medallions\\Halo\\Focus.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloPurpose = { file = "Textures\\Medallions\\Halo\\Purpose.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.haloFrame = { file = "Textures\\Medallions\\Halo\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",

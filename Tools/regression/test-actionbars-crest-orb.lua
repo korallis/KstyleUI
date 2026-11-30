@@ -99,43 +99,107 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Arcane Power ready: the orb is full, its core burning")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Arcane Power ready: the orb is full, its core burning")
 	assert(orb.fill.loop:IsPlaying() and orb.core.loop:IsPlaying(), "at full motion the light and the core loop their flip-books")
 	Cooling(env, 12042)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown(), "spent: the core goes out and the meniscus rides the light's surface")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the core goes out and the meniscus rides the light's surface")
 	local finish, direction = Timed(orb)
 	assert(finish == env._now + 180 and direction == env.Enum.StatusBarTimerDirection.ElapsedTime,
 		"the light refills from the cooldown's own duration as it elapses, which the game advances")
 	assert(Due(env, orb) == env._now + 180, "the completion timer counts the same cooldown (" .. tostring(Due(env, orb)) .. ")")
 	Cooling(env, 12042, 60)
-	assert(Timed(orb) == env._now + 60 and Due(env, orb) == env._now + 60 and orb.spent:IsShown(),
+	assert(Timed(orb) == env._now + 60 and Due(env, orb) == env._now + 60 and R.Showing(orb.spent),
 		"a cooldown cut short while spent moves the light and the completion timer onto the new timer (" .. tostring(Due(env, orb)) .. ")")
 	orb.flare.play:Stop()
 	Elapse(env, orb, 59)
-	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before the shortened cooldown ends the orb is still spent")
+	assert(R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), "a second before the shortened cooldown ends the orb is still spent")
 	Elapse(env, orb, 2)
-	assert(orb.ready:IsShown() and not orb.spent:IsShown() and orb.flare.play:IsPlaying(), "back: the completion timer ends with the cooldown, the orb is full again and bursts")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent) and orb.flare.play:IsPlaying(), "back: the completion timer ends with the cooldown, the orb is full again and bursts")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the cooldown event after the timer agrees the orb is full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the cooldown event after the timer agrees the orb is full")
 	K.Options.Write("Medallions", "motion", "calm")
 	env.RunTimers()
 	assert(not orb.fill.loop:IsPlaying() and orb.fill:GetAlpha() == 0 and orb.fill.still:GetAlpha() == 1, "Calm holds the light on a still frame")
 	K.Options.Write("Medallions", "motion", "full")
 	env.RunTimers()
 	assert(orb.fill.loop:IsPlaying(), "full motion plays the light again")
+	-- The captain's orb plan: at rest the light keeps moving at full pace, no slowed copy of its loop.
 	env.SetTarget(false)
 	env.RunTimers()
-	assert(not orb.fill.loop:IsPlaying() and orb.fill.slow:IsPlaying() and orb.core.slow:IsPlaying() and orb.fill:GetAlpha() == 1,
-		"at rest under full motion the light and core keep a slow idle loop")
+	assert(ns.Slab.Resting(), "no target out of combat: the crest is at rest")
+	assert(orb.fill.loop:IsPlaying() and orb.core.loop:IsPlaying() and orb.fill:GetAlpha() == 1 and orb.fill.still:GetAlpha() == 0,
+		"at rest under full motion the light and core keep playing their own loops")
+	for _, fire in ipairs({ orb.fill, orb.core }) do
+		local flip = fire.loop._anims[1]._state
+		assert(flip.FlipBookFrames[1] == 32 and flip.Duration[1] == 1.6,
+			"at rest the loop runs its 32 frames over 1.6 s (" .. flip.FlipBookFrames[1] .. " over " .. flip.Duration[1] .. ")")
+	end
 	K.Options.Write("Medallions", "motion", "calm")
 	env.RunTimers()
-	assert(not orb.fill.slow:IsPlaying() and not orb.core.slow:IsPlaying() and orb.fill.still:GetAlpha() == 1, "Calm at rest holds the light still")
+	assert(not orb.fill.loop:IsPlaying() and not orb.core.loop:IsPlaying() and orb.fill.still:GetAlpha() == 1, "Calm at rest holds the light still")
 	K.Options.Write("Medallions", "motion", "off")
 	env.RunTimers()
-	assert(not orb.fill.slow:IsPlaying() and not orb.fill.loop:IsPlaying(), "motion off at rest plays nothing")
+	assert(not orb.fill.loop:IsPlaying() and not orb.core.loop:IsPlaying(), "motion off at rest plays nothing")
 	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
+	Clean(env, K)
+end
+
+-- The captain's orb plan: ready and spent cross-fade in a quarter second with a fast start and a soft landing, the leaving
+-- layer hides when its fade ends, Off cuts straight to the state, and the cooldown's return flare lasts 0.30 s.
+do
+	local env, K, ns = New("MAGE", { known = ARCANE })
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	Cooling(env, 12042)
+	local out, back = orb.ready.fade, orb.spent.fade
+	assert(out:IsPlaying() and back:IsPlaying(), "spending the cooldown fades the core out and the spent layer in together")
+	for _, case in ipairs({ { out, 1, 0 }, { back, 0, 1 } }) do
+		local alpha = case[1]._anims[1]._state
+		assert(alpha.FromAlpha[1] == case[2] and alpha.ToAlpha[1] == case[3] and alpha.Duration[1] == 0.25 and alpha.Smoothing[1] == "OUT",
+			"each layer fades " .. case[2] .. " to " .. case[3] .. " over 0.25 s, easing out")
+	end
+	assert(orb.ready:IsShown(), "the core stays drawn while it fades out")
+	out:GetScript("OnFinished")(out)
+	assert(not orb.ready:IsShown() and orb.spent:IsShown(), "when its fade ends the core hides, so its loop stops")
+	orb.flare.play:Stop()
+	Elapse(env, orb, 181)
+	assert(orb.ready:IsShown() and orb.ready.fade:IsPlaying() and orb.spent.fade:IsPlaying(), "the cooldown's return fades the core back in")
+	local flare, held = orb.flare.play._anims, 0
+	for _, step in ipairs(flare) do
+		held = held + step._state.Duration[1]
+		assert(step._state.Smoothing[1] == "OUT", "each step of the flare starts fast and lands softly")
+	end
+	assert(orb.flare.play:IsPlaying() and math.abs(held - 0.3) < 1e-9 and orb.flare.play.held == held,
+		"the return flare plays for 0.30 s and claims the crest for as long (" .. held .. ")")
+	K.Options.Write("Medallions", "motion", "off")
+	env.RunTimers()
+	Cooling(env, 12042)
+	assert(not orb.ready:IsShown() and orb.spent:IsShown() and not orb.ready.fade:IsPlaying(), "with motion off the orb cuts straight to spent")
+	Clean(env, K)
+end
+
+-- The captain's orb plan: a proc enters the orb in a quarter second, growing from 0.85 as it fades in, with no overshoot,
+-- played by the engine when the aura shows, on the moving copy that only full motion draws.
+do
+	local env, K, ns = New("MAGE", { known = ARCANE })
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	local button = orb.procs[1].fires[1]:GetParent():GetParent()
+	local enter = assert(button.enters and button.enters[1], "Clearcasting's light has an entrance")
+	local fade, grow = enter._anims[1]._state, enter._anims[2]._state
+	assert(fade.FromAlpha[1] == 0 and fade.ToAlpha[1] == 1 and fade.Duration[1] == 0.25 and fade.Smoothing[1] == "OUT",
+		"the proc fades in over 0.25 s, easing out")
+	assert(grow.ScaleFrom[1] == 0.85 and grow.ScaleTo[1] == 1 and grow.Duration[1] == 0.25 and grow.Smoothing[1] == "OUT",
+		"and grows from 0.85 to its own size, ending there with no overshoot")
+	assert(R.Shown(button, enter), "at full motion the engine plays the entrance when the aura shows")
+	K.Options.Write("Medallions", "motion", "off")
+	env.RunTimers()
+	local lit = orb.procs[1]
+	assert(lit.flames:GetAlpha() == 0 and lit.stills:GetAlpha() == 1, "with motion off the proc shows as its still copy, which has no entrance")
 	Clean(env, K)
 end
 
@@ -148,7 +212,7 @@ do
 	Tree(env, ARCANE, FIRE)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.school == "Fire" and orb.spent:IsShown() and Timed(orb) == env._now + 45 and Due(env, orb) == env._now + 45,
+	assert(orb.school == "Fire" and R.Showing(orb.spent) and Timed(orb) == env._now + 45 and Due(env, orb) == env._now + 45,
 		"a talent swap to a cooling Combustion shows the fire orb on Combustion's own timer, light and completion (" .. tostring(Timed(orb)) .. ", " .. tostring(Due(env, orb)) .. ")")
 	K.Options.Write("ActionBars", "crestOrb", false)
 	env.RunTimers()
@@ -156,7 +220,7 @@ do
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
 	orb = Seated(ns, "crestOrb")
-	assert(orb.spent:IsShown() and Timed(orb) == env._now + 30 and Due(env, orb) == env._now + 30,
+	assert(R.Showing(orb.spent) and Timed(orb) == env._now + 30 and Due(env, orb) == env._now + 30,
 		"coming back, the orb reads the cooldown afresh, light and completion (" .. tostring(Timed(orb)) .. ", " .. tostring(Due(env, orb)) .. ")")
 	Clean(env, K)
 end
@@ -169,7 +233,7 @@ do
 	local orb = Seated(ns, "crestOrb")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the orb full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the orb full")
 	-- Outside the event isOnGCD means nothing (SpellSharedDocumentation.lua), so a rebuild tells the global cooldown by its
 	-- recovery category and keeps the orb full.
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = false, activeCategory = 133 } end
@@ -178,7 +242,7 @@ do
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
 	orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "rebuilt during the global cooldown alone, the orb stays full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "rebuilt during the global cooldown alone, the orb stays full")
 	Clean(env, K)
 end
 
@@ -193,10 +257,10 @@ do
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = env.Secret(true), activeCategory = env.Secret(133) } end
 	env.C_Spell.GetSpellCooldownDuration = function() return { start = env._now, finish = env._now + 1.5 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "a hidden global cooldown marker leaves the known-ready orb full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "a hidden global cooldown marker leaves the known-ready orb full")
 	orb.flare.play:Stop()
 	Elapse(env, orb, 2)
-	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "the global cooldown's timer running out plays no flare")
+	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "the global cooldown's timer running out plays no flare")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
@@ -207,16 +271,16 @@ do
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
 	orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "rebuilt while the recovery category is secret, the orb is not emptied on a guess")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "rebuilt while the recovery category is secret, the orb is not emptied on a guess")
 	Cooling(env, 12042, 30)
-	assert(orb.spent:IsShown(), "a cooldown event that reads the global cooldown flag false confirms the spend")
+	assert(R.Showing(orb.spent), "a cooldown event that reads the global cooldown flag false confirms the spend")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = env.Secret(false) } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.spent:IsShown() and not orb.ready:IsShown(), "a hidden marker on a later event keeps the confirmed spend")
+	assert(R.Showing(orb.spent) and not R.Showing(orb.ready), "a hidden marker on a later event keeps the confirmed spend")
 	orb.flare.play:Stop()
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown() and orb.flare.play:IsPlaying(), "the event that reads the cooldown over first flares the orb")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent) and orb.flare.play:IsPlaying(), "the event that reads the cooldown over first flares the orb")
 	orb.flare.play:Stop()
 	Elapse(env, orb, 31)
 	assert(not orb.flare.play:IsPlaying(), "and the completion timer after it does not flare a second time")
@@ -233,12 +297,12 @@ do
 	Cooling(env, 12042, 30)
 	orb.flare.play:Stop()
 	Elapse(env, orb, 31)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "the completion timer ends the spend first and flares the orb")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "the completion timer ends the spend first and flares the orb")
 	orb.flare.play:Stop()
 	Cooling(env, 12042, 30)
-	assert(orb.spent:IsShown() and not orb.ready:IsShown(), "the next confirmed spend empties the orb again with no ready event between")
+	assert(R.Showing(orb.spent) and not R.Showing(orb.ready), "the next confirmed spend empties the orb again with no ready event between")
 	Elapse(env, orb, 31)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "and its completion flares again")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "and its completion flares again")
 	Clean(env, K)
 end
 
@@ -250,7 +314,7 @@ do
 	env.RunTimers()
 	Cooling(env, 12051, 480)
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.spent:IsShown(), "without Arcane Power the orb holds a spent Evocation")
+	assert(R.Showing(orb.spent), "without Arcane Power the orb holds a spent Evocation")
 	-- The crest's rebuild stops whatever its pieces were playing, so the flare is counted where it is asked for.
 	local fire, flared = ns.SlabMedals.Fire, 0
 	ns.SlabMedals.Fire = function(piece)
@@ -260,12 +324,12 @@ do
 	R.Learn(env, 12042)
 	env.RunTimers()
 	assert(Seated(ns, "crestOrb") == orb and orb.spec.spell == 12042, "learning Arcane Power keeps the same orb on the new spell")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "learning Arcane Power moves the orb onto its ready cooldown")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "learning Arcane Power moves the orb onto its ready cooldown")
 	assert(flared == 0, "the ready replacement asks for no flare that Evocation's spend armed (" .. flared .. ")")
 	Cooling(env, 12042, 30)
-	assert(orb.spent:IsShown(), "Arcane Power's own spend empties the orb")
+	assert(R.Showing(orb.spent), "Arcane Power's own spend empties the orb")
 	Elapse(env, orb, 31)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying() and flared == 1, "and its own completion flares it once (" .. flared .. ")")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying() and flared == 1, "and its own completion flares it once (" .. flared .. ")")
 	ns.SlabMedals.Fire = fire
 	Clean(env, K)
 end
@@ -286,10 +350,10 @@ do
 	R.Learn(env, 12042)
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	env.RunTimers()
-	assert(orb.spec.spell == 12042 and orb.spent:IsShown() and Due(env, orb) == env._now + 20, "the orb takes Arcane Power's own cooldown, still spent")
+	assert(orb.spec.spell == 12042 and R.Showing(orb.spent) and Due(env, orb) == env._now + 20, "the orb takes Arcane Power's own cooldown, still spent")
 	orb.flare.play:Stop()
 	Elapse(env, orb, 21)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "Arcane Power's completion flares the orb")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "Arcane Power's completion flares the orb")
 	Clean(env, K)
 end
 
@@ -409,12 +473,12 @@ do
 	Cooling(env, 12042)
 	Up(env, 12536)
 	assert(Slots.Engine(env, Lit, orb) == "10", "during the freeze the engine swaps in the Clearcasting that rose and drops the Barrage (" .. Slots.Engine(env, Lit, orb) .. ")")
-	assert(Seated(ns, "crestOrb") == orb and orb.spent:IsShown(), "while auras are secret the orb stays and the cooldown still empties it")
+	assert(Seated(ns, "crestOrb") == orb and R.Showing(orb.spent), "while auras are secret the orb stays and the cooldown still empties it")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
 	orb = Seated(ns, "crestOrb")
-	assert(orb and orb.spent:IsShown() and Lit(orb) == "10", "after the restriction the orb shows the spent cooldown and the proc that came up during it (" .. Lit(orb) .. ")")
+	assert(orb and R.Showing(orb.spent) and Lit(orb) == "10", "after the restriction the orb shows the spent cooldown and the proc that came up during it (" .. Lit(orb) .. ")")
 	Clean(env, K)
 end
 
@@ -499,13 +563,13 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Bestial Wrath ready: the wind is full and the broadhead lit")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Bestial Wrath ready: the wind is full and the broadhead lit")
 	Cooling(env, 19574, 120)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown(), "spent: the broadhead goes dark and the gust line rides the wind")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the broadhead goes dark and the gust line rides the wind")
 	assert(Timed(orb) == env._now + 120 and Due(env, orb) == env._now + 120, "the wind refills over Bestial Wrath's own two minutes")
 	orb.flare.play:Stop()
 	Elapse(env, orb, 121)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the wind is full again and the bow flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the wind is full again and the bow flares")
 	Clean(env, K)
 end
 
@@ -518,15 +582,15 @@ do
 	local orb = Seated(ns, "crestOrb")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the Marksmanship wind full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the Marksmanship wind full")
 	orb.flare.play:Stop()
 	Cooling(env, 3045, 300)
-	assert(orb.spent:IsShown() and not orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "Rapid Fire spent: the wind empties with no flare")
+	assert(R.Showing(orb.spent) and not R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "Rapid Fire spent: the wind empties with no flare")
 	assert(Timed(orb) == env._now + 300, "the wind refills over Rapid Fire's own five minutes")
 	env._now = env._now + 300
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "the event that reads Rapid Fire over flares the bow")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "the event that reads Rapid Fire over flares the bow")
 	orb.flare.play:Stop()
 	orb.timer:GetScript("OnCooldownDone")(orb.timer)
 	assert(not orb.flare.play:IsPlaying(), "and the completion timer after it does not flare a second time")
@@ -793,16 +857,16 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Cold Blood ready: the vial is full and its heart glows")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Cold Blood ready: the vial is full and its heart glows")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the vial full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the vial full")
 	orb.flare.play:Stop()
 	Cooling(env, 14177, 180)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "spent: the heart goes dark and the surface line rides the poison, with no flare")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), "spent: the heart goes dark and the surface line rides the poison, with no flare")
 	assert(Timed(orb) == env._now + 180 and Due(env, orb) == env._now + 180, "the vial refills over Cold Blood's own three minutes")
 	Elapse(env, orb, 181)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the vial is full again and flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the vial is full again and flares")
 	orb.flare.play:Stop()
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
@@ -932,12 +996,12 @@ do
 	assert(Slots.Engine(env, Lit, orb) == "10", "as auras go secret Cold Blood's buff stays lit (" .. Slots.Engine(env, Lit, orb) .. ")")
 	Cooling(env, 14177)
 	Up(env, nil)
-	assert(Seated(ns, "crestOrb") == orb and orb.spent:IsShown(), "while auras are secret the vial stays and the cooldown still empties it")
+	assert(Seated(ns, "crestOrb") == orb and R.Showing(orb.spent), "while auras are secret the vial stays and the cooldown still empties it")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
 	orb = Seated(ns, "crestOrb")
-	assert(orb and orb.spent:IsShown() and Lit(orb) == "00", "after the restriction the vial shows the spent cooldown and no buff (" .. Lit(orb) .. ")")
+	assert(orb and R.Showing(orb.spent) and Lit(orb) == "00", "after the restriction the vial shows the spent cooldown and no buff (" .. Lit(orb) .. ")")
 	Clean(env, K)
 end
 
@@ -1067,25 +1131,25 @@ for _, case in ipairs({
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.spec.spell == case.spell and orb.ready:IsShown() and not orb.spent:IsShown(), case.name .. " ready: the fire is full and the blades lit")
+	assert(orb.spec.spell == case.spell and R.Showing(orb.ready) and not R.Showing(orb.spent), case.name .. " ready: the fire is full and the blades lit")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), case.name .. ": the global cooldown alone leaves the fire full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), case.name .. ": the global cooldown alone leaves the fire full")
 	orb.flare.play:Stop()
 	Cooling(env, case.spell, case.left)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown() and not orb.flare.play:IsPlaying(), case.name .. " spent: the blades go dark and the fire's surface rides it down, with no flare")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), case.name .. " spent: the blades go dark and the fire's surface rides it down, with no flare")
 	local finish, direction = Timed(orb)
 	assert(finish == env._now + case.left and direction == env.Enum.StatusBarTimerDirection.ElapsedTime and Due(env, orb) == env._now + case.left,
 		"the fire refills over " .. case.name .. "'s own " .. case.left .. " seconds, which the game advances")
 	Elapse(env, orb, case.left - 1)
-	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before " .. case.name .. " returns the shield is still spent")
+	assert(R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), "a second before " .. case.name .. " returns the shield is still spent")
 	Elapse(env, orb, 2)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), case.name .. " back: the fire is full again and the shield flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), case.name .. " back: the fire is full again and the shield flares")
 	orb.flare.play:Stop()
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "and the cooldown event after the timer does not flare a second time")
+	assert(R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "and the cooldown event after the timer does not flare a second time")
 	Clean(env, K)
 end
 
@@ -1341,7 +1405,7 @@ for _, case in ipairs({
 	for _, key in ipairs(case.seats) do
 		assert(seats:find("," .. key .. ",", 1, true), case.school .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
-	assert(not case.rest or (orb.ready:IsShown() and not orb.spent:IsShown()), case.school .. ": a starter's Seal of Righteousness holds the sunburst full at rest")
+	assert(not case.rest or (R.Showing(orb.ready) and not R.Showing(orb.spent)), case.school .. ": a starter's Seal of Righteousness holds the sunburst full at rest")
 	assert(Updating(orb) == 0, "nothing in the hammer runs OnUpdate")
 	Clean(env, K)
 end
@@ -1353,7 +1417,7 @@ local function Back(env, orb, name)
 	env.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
 	env.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown() and not orb.flare.play:IsPlaying(), name .. ": the cooldown event after the return keeps the hammer full and flares it only once")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), name .. ": the cooldown event after the return keeps the hammer full and flares it only once")
 end
 
 -- Templar's Bulwark spent empties the sunburst, which refills over its own five minutes; the global cooldown alone leaves it
@@ -1363,18 +1427,18 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Templar's Bulwark ready: the sunburst is full and the sun stone lit")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Templar's Bulwark ready: the sunburst is full and the sun stone lit")
 	env.C_Spell.GetSpellCooldown = function() return { isActive = true, isOnGCD = true, activeCategory = 133 } end
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the sunburst full")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "the global cooldown alone leaves the sunburst full")
 	orb.flare.play:Stop()
 	Cooling(env, 1311015, 300)
-	assert(orb.spent:IsShown() and not orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "spent: the sun stone goes dark and the fill line rides the sunburst")
+	assert(R.Showing(orb.spent) and not R.Showing(orb.ready) and not orb.flare.play:IsPlaying(), "spent: the sun stone goes dark and the fill line rides the sunburst")
 	assert(Timed(orb) == env._now + 300 and Due(env, orb) == env._now + 300, "the sunburst refills over Templar's Bulwark's own five minutes")
 	Elapse(env, orb, 299)
-	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before it returns the hammer is still spent")
+	assert(R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), "a second before it returns the hammer is still spent")
 	Elapse(env, orb, 2)
-	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the hammer flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the sunburst is full again and the hammer flares")
 	Back(env, orb, "Templar's Bulwark")
 	Clean(env, K)
 end
@@ -1388,16 +1452,16 @@ do
 	local orb = Seated(ns, "crestOrb")
 	assert(Lit(orb) == "00", "Holy: the hammer holds Divine Favor and Infusion of Light, none lit (" .. Lit(orb) .. ")")
 	Up(env, 20216)
-	assert(Lit(orb) == "10" and orb.ready:IsShown() and not orb.spent:IsShown(), "Divine Favor waiting: its crown lights and the sunburst stays full")
+	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Divine Favor waiting: its crown lights and the sunburst stays full")
 	assert(not orb.flare.play:IsPlaying(), "Divine Favor waiting: the hammer flares only when the cooldown returns, not when the favour lights")
 	Up(env, nil)
 	Cooling(env, 20216, 120)
-	assert(Lit(orb) == "00" and orb.spent:IsShown() and Timed(orb) == env._now + 120, "Divine Favor used: the crown goes and the sunburst refills over two minutes")
+	assert(Lit(orb) == "00" and R.Showing(orb.spent) and Timed(orb) == env._now + 120, "Divine Favor used: the crown goes and the sunburst refills over two minutes")
 	assert(not orb.flare.play:IsPlaying(), "Divine Favor used: the spend flares nothing")
 	Elapse(env, orb, 119)
-	assert(orb.spent:IsShown() and not orb.flare.play:IsPlaying(), "a second before Divine Favor returns the hammer is still spent")
+	assert(R.Showing(orb.spent) and not orb.flare.play:IsPlaying(), "a second before Divine Favor returns the hammer is still spent")
 	Elapse(env, orb, 2)
-	assert(orb.ready:IsShown() and not orb.spent:IsShown() and orb.flare.play:IsPlaying(), "Divine Favor back: the sunburst is full again and the hammer flares")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent) and orb.flare.play:IsPlaying(), "Divine Favor back: the sunburst is full again and the hammer flares")
 	Back(env, orb, "Divine Favor")
 	Clean(env, K)
 end

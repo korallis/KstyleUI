@@ -102,16 +102,11 @@ end
 
 local function Burn(fire, moving)
 	moving = moving and not fire.settled and not fire.quiet
-	local idle = fire.slow and not moving and Effects.Allows("ambient")
-	local loop = idle and fire.slow or fire.loop
-	moving = moving or idle
+	local loop = fire.loop
 	fire:SetAlpha((moving or fire.gated) and 1 or 0)
 	fire.still:SetAlpha((fire.calm or not (fire.gated or moving)) and 1 or 0)
 	if fire.fed then
 		return
-	end
-	if fire.slow then
-		(idle and fire.loop or fire.slow):Stop()
 	end
 	if not (moving and fire:IsVisible()) then
 		loop:Stop()
@@ -168,9 +163,6 @@ end
 local function Hiding(host)
 	for _, fire in ipairs(host.fires) do
 		fire.loop:Stop()
-		if fire.slow then
-			fire.slow:Stop()
-		end
 	end
 end
 
@@ -382,7 +374,10 @@ end
 function Medals.Steps(target, steps, looping)
 	local group = ns.Slab.Group(target, looping and "REPEAT")
 	for i, s in ipairs(steps) do
-		ns.Slab.Fade(group, s[1], s[2], s[3], i)
+		local fade = ns.Slab.Fade(group, s[1], s[2], s[3], i)
+		if s[4] then
+			fade:SetSmoothing(s[4])
+		end
 	end
 	return group
 end
@@ -540,7 +535,7 @@ end
 Medals.Mirror, Medals.Timer = Mirror, Timer
 
 local function Shade(gate)
-	local still, off = not Effects.Allows("ambient") or ns.Slab.Resting(), not Effects.Allows("flare")
+	local still, off = not Effects.Allows("ambient") or ns.Slab.Resting() and not gate.restless, not Effects.Allows("flare")
 	if gate.sealed then
 		return ((gate.sealed == "moving") == not (still or Medals.Restricted())) and 1 or 0
 	elseif gate.burning then
@@ -582,6 +577,16 @@ function Medals.Gates(piece, lit, level, still, bare)
 		end
 	end
 	return lit.lights.flame, lit.lights.calm, lit.lights.bare
+end
+
+function Medals.Restless(lit)
+	for _, key in ipairs({ "flames", "stills" }) do
+		local gate = lit[key]
+		if gate and not gate.restless then
+			gate.restless = true
+			Medals.Gate(gate, Shade(gate))
+		end
+	end
 end
 
 function Medals.Seals(piece, lit, level)
@@ -741,7 +746,14 @@ function Medals.Flare(piece, lit, level, token, size, lua, color)
 			made[i] = piece.add(Medals.Texture(flare, "ARTWORK", 0, token, "white", size, "ADD"))
 		end
 		flare:SetAlpha(0)
-		flare.play = Medals.Steps(flare, FLARE)
+		flare.play = Medals.Steps(flare, piece.flares or FLARE)
+		if piece.flares then
+			flare.held = 0
+			for _, step in ipairs(piece.flares) do
+				flare.held = flare.held + step[3]
+			end
+			flare.play.held = flare.held
+		end
 		if fed then
 			gate.lit.alt = i
 		end
@@ -1387,7 +1399,8 @@ end
 local function Hold(flare)
 	if not flare.still then
 		flare.still = ns.Slab.Group(flare)
-		ns.Slab.Fade(flare.still, 1, 1, HELD)
+		ns.Slab.Fade(flare.still, 1, 1, flare.held or HELD)
+		flare.still.held = flare.held
 	end
 	return flare.still
 end
@@ -1459,7 +1472,7 @@ end
 
 local function Shown(button, awake)
 	local list = {}
-	for _, each in ipairs({ button.loops or { button.loop }, awake and button.auraLoops or NONE }) do
+	for _, each in ipairs({ button.loops or { button.loop }, awake and button.auraLoops or NONE, button.enters or NONE }) do
 		for _, group in ipairs(each) do
 			list[#list + 1] = group
 		end
@@ -1732,6 +1745,10 @@ function Medals.Confirm(m, cooling)
 		if due then
 			Medals.Fire(m)
 		end
+	end
+	if m.swap then
+		m.swap(m, cooling and "spent" or "ready")
+		return
 	end
 	if m.ready then
 		m.ready:SetShown(not cooling)

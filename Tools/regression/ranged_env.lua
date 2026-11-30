@@ -1,4 +1,4 @@
--- ranged_env.lua: the stub game a hunter, mage or warlock crest test boots (KstyleUI_ActionBars/SlabRanged.lua): New builds the class with its known spells, bags, an on-use trinket in slot 13 (opts.trinket), a change to the addon before it is enabled (opts.before), pet, ammo, the minimap's tracking (opts.tracking, a Track spell; env._herbs adds Find Herbs) the target's creature type number (opts.creature) and whether it can be attacked (env._attackable), the pet's focus, spellbook (opts.petSpells) and autocast (env._autocast), the group (env._grouped), the pet's target (env._petTarget) and spell range (env._range), usable strikes, item and spell cooldowns (env._spellCd[id] = { start, duration }, env._gcd[id] for the global cooldown flag, true or a secret), the pet bar (the pet's known spells from slot 4, while a pet is out and env._petBarEmpty is not set) and its cooldowns (env._petCd[id]) and secret auras behind Blizzard's aura slots; Piece and Seated find a switch's piece, Shown asks whether the engine plays a group, Tint compares a region's colour, Icons lists every spell or item icon under a frame, Clean asserts no error, and Listening says whether the tracker lifecycle holds an event.
+-- ranged_env.lua: the stub game a hunter, mage or warlock crest test boots (KstyleUI_ActionBars/SlabRanged.lua): New builds the class with its known spells, bags, an on-use trinket in slot 13 (opts.trinket), a change to the addon before it is enabled (opts.before), pet, ammo, the minimap's tracking (opts.tracking, a Track spell; env._herbs adds Find Herbs) the target's creature type number (opts.creature) and whether it can be attacked (env._attackable), the pet's focus, spellbook (opts.petSpells) and autocast (env._autocast), the group (env._grouped), the pet's target (env._petTarget) and spell range (env._range), usable strikes, item and spell cooldowns (env._spellCd[id] = { start, duration }, env._gcd[id] for the global cooldown flag, true or a secret), the pet bar (the pet's known spells from slot 4, while a pet is out and env._petBarEmpty is not set) and its cooldowns (env._petCd[id]) and secret auras behind Blizzard's aura slots; Piece and Seated find a switch's piece, Shown asks whether the engine plays a group, Tint compares a region's colour, Icons lists every spell or item icon under a frame, Showing says whether a centrepiece's ready or spent layer belongs to its piece's state, Clean asserts no error, and Listening says whether the tracker lifecycle holds an event.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
@@ -229,6 +229,12 @@ local function Icons(frame, found)
 	return found
 end
 
+-- Showing(layer) -> whether a centrepiece's ready or spent layer belongs to the state its piece is in: shown and not
+-- fading out, since the ready and spent crossfade keeps a leaving layer shown until its fade's OnFinished.
+local function Showing(layer)
+	return layer:IsShown() and layer.to ~= 0
+end
+
 local function Learn(env, ...)
 	for _, id in ipairs({ ... }) do env._known[id] = true end
 	env.FireEvent("SPELLS_CHANGED")
@@ -240,5 +246,5 @@ local function Listening(env, event)
 	return owned ~= nil and owned[event] == true
 end
 
-return { AB = AB, Slots = Slots, SIZES = SIZES, KNOWN = KNOWN, New = New, Piece = Piece, Seated = Seated, Shown = Shown, Updating = Updating, Clean = Clean, Tint = Tint, Aura = Aura, Halo = Halo, Icons = Icons, Learn = Learn,
+return { AB = AB, Slots = Slots, SIZES = SIZES, KNOWN = KNOWN, New = New, Piece = Piece, Seated = Seated, Shown = Shown, Updating = Updating, Clean = Clean, Tint = Tint, Aura = Aura, Halo = Halo, Icons = Icons, Showing = Showing, Learn = Learn,
 	Listening = Listening }
