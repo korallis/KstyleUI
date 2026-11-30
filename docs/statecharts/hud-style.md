@@ -117,7 +117,7 @@ stateDiagram-v2
 ```
 
 - Minimal: the crest, with its pieces and a rail on the crest, draws at 0.6 (`Layouts.CREST_MINIMAL`); the joined gap narrows from 158 to 98 units and the Crest element to the same side (`Layouts.CrestSide`), so bars 1 and 2 and the experience and data strips move in. Free to move still closes the gap and lifts the column as for a full crest (`Layouts.CrestLift`), since a lift sized to the smaller ring puts the swing timer on the pet frame at 1280x720. The fit counts a ring 90 units wide.
-- Off: joined bars close the gap to their own spacing, as Free to move does, and the fit counts no hub rect. Split bars keep their places.
+- Off: joined bars close the gap to their own spacing, as Free to move does, and the fit counts no hub rect. Split bars keep their places. The player and target slabs drop the arms that dock them under the ring (the unit frames' `Slab.Dock`).
 - In combat: `Slab.lua` holds the scale it drew, so the crest, its element and the secure travel button over it keep their size until combat ends, and the bars' restyle waits for combat as for any lift setting. Off picked in combat follows the crest switch's On to Off.
 
 ## Medallions in the module listeners
