@@ -30,16 +30,16 @@ Before using any API, event, template, mixin, CVar or Blizzard frame name, use t
 
 1. Once per task, match the lookup's Forever build and commit to `source` in `Tools/data/forever_api_contracts.json`.
 2. Look the name up with `flavor` set to `forever`. Read its signature, payload and secret flags.
-3. Read its generated documentation or `Camelot/` override in the [Forever UI source](https://github.com/Gethe/wow-ui-source/tree/forever). Cite the file and pinned commit in the pull request.
+3. Read its generated documentation or `Camelot/` override in the [Forever UI source](https://github.com/Gethe/wow-ui-source/tree/forever). Cite the file and pinned commit, or the native CVar proof, in the pull request.
 4. Test the behavior a player triggers.
 
-If the lookup is missing, mismatched or inconclusive, read the source at the pinned commit, never the branch tip. An engine CVar the source does not name needs the catalog's [build-matched client proof](docs/API_CONFORMANCE.md#cvar-proof) and a `GetCVarInfo` check before writing. If a name stays unproven, skip it safely and report it. Never silence a global in `.luacheckrc` or edit generated data to pass. Luacheck and the contract guard check names, not safe use.
+If the lookup is missing, mismatched or inconclusive, read the source at the pinned commit, never the branch tip. An engine CVar the source does not name needs the catalog's [build-matched client proof](docs/API_CONFORMANCE.md#cvar-proof) and a `GetCVarInfo` check before writing. In code, check availability at runtime and skip the operation when it is missing or its safety is uncertain; if a name stays unproven, skip it and report it. Never silence a global in `.luacheckrc` or edit generated data to pass. Luacheck and the contract guard check names, not safe use.
 
 ## Runtime rules
 
 **Forever only.** No retail branches. Use classic-era spell IDs from Wowhead Forever. No deprecated shims: `C_SpellBook.IsSpellKnown`, not `IsPlayerSpell`. The combat log is closed: never register `COMBAT_LOG_EVENT_UNFILTERED` or call `CombatLogGetCurrentEventInfo`.
 
-**Cheap while on, nothing while off.** Modules use core public services, never each other's internals, and default to off. Declare load order in XML. Create frames, hooks and handlers on enable, not at file load. One handler per owner and event; stop all work on disable. Run `OnUpdate` only while something animates. Reuse frames and buffers in hot paths.
+**Cheap while on, nothing while off.** Modules use core public services, never each other's internals, and default to off. Declare load order in XML and register the module at load; create frames, hooks and handlers on enable, not at file load. Be event-driven, with one handler per owner and event; stop all work on disable. Run `OnUpdate` only while something animates or counts down, and stop it when done. Reuse frames and buffers in hot paths.
 
 **No taint, no Lua errors.** Code that can throw in combat or taint Blizzard's UI does not merge.
 
@@ -53,7 +53,7 @@ If the lookup is missing, mismatched or inconclusive, read the source at the pin
 
 ### Draw on first show
 
-A page built while hidden lays itself out again each time it shows. In game, a texture anchored while hidden read `IsRectValid()` false and was not drawn (measured on the setup's Your addons step; suspected, not measured, on Modules). Its test opens the window as a player does, walks every page and fails on any shown texture with an invalid rect, as `Tools/regression/test-setup-first-show.lua` does. Headless renders draw every texture, so they cannot show this; list the client check for staging.
+A window, page or piece built while hidden lays itself out again each time it shows. In game, a texture anchored while hidden read `IsRectValid()` false and was not drawn (measured on the setup's Your addons step; suspected, not measured, on Modules). Its test opens it as a player does, walks every page or state it applies to and fails on any shown texture with an invalid rect, as `Tools/regression/test-setup-first-show.lua` does. Headless renders draw every texture, so they cannot show this; list the client check for staging.
 
 **Prevent a repeat.** Reproduce the player's action, fix the cause and teach the cheapest existing test or stub the client rule you saw. Explain it in the module `README.md`. Add a rule here only for a hazard across modules, naming its check. Remove a rule only when its failure can no longer happen.
 
@@ -67,7 +67,7 @@ A page built while hidden lays itself out again each time it shows. In game, a t
 
 ## Art
 
-Make crest, aura and animation art in Blender: original, animated spell effects that read at a glance and match the forged look, not static icons. `Tools/media/proc_aura.py` is a working bake; record each asset in `Media/PROVENANCE.md`. Bake small and load art only when needed. Animate with engine animations, flipbooks or curves that honour Full, Calm and Off motion; with motion off the spell state must still read. Older generators are not a pattern for new crests.
+Make crest, aura and animation art in Blender, through a Blender skill where your environment provides one: original, animated spell effects that read at a glance and match the forged look, not static icons. Render in the background by default; work in a live open scene only when the owner asks. `Tools/media/proc_aura.py` is a working bake; record each asset in `Media/PROVENANCE.md`. Bake small, load art only when needed and draw nothing while it is unseen. Animate with engine animations, flipbooks or curves that honour Full, Calm and Off motion; with motion off the spell state must still read. Older generators are not a pattern for new crests.
 
 ## App driver
 
@@ -83,13 +83,13 @@ Gate: bash scripts/gate.sh
 
 1. Branch from `origin/staging`; one coherent change per pull request.
 2. Commit, then run the gate once from the root before each push with `PR_TITLE`, `PR_BODY` or `PR_BODY_FILE`, and `PR_LABELS` set and `LUA` unset. It checks the commit and runs no tests. Read its exit code. Do not install shared Git hooks.
-3. Run only what the change can affect: `bash scripts/gate.sh lua` and `bash scripts/gate.sh python` for code, strict renders for visuals, nothing more for docs. `bash scripts/gate.sh lint` lints every file and rechecks wording. The full suite runs nightly or before a release. [Developing KstyleUI](docs/DEVELOPING.md) and the [regression guide](Tools/regression/README.md) own the details.
+3. Run only what the change can affect: `bash scripts/gate.sh lua` and `bash scripts/gate.sh python` for code, strict renders for visuals. A docs-only change runs no Lua tests; its own checks, such as a guide's mirror test, still run. `bash scripts/gate.sh lint` lints every file; after editing pull request text or labels, recheck the wording with it and the same variables. The full suite runs nightly or before a release. [Developing KstyleUI](docs/DEVELOPING.md) and the [regression guide](Tools/regression/README.md) own the details.
 4. Before opening the pull request, have the latest GPT Sol model review the diff against `origin/staging`; a self-review does not count.
 5. Target `staging` for squash merge: title `type(scope): summary`, a `## Changelog` line starting `Added:`, `Changed:` or `Fixed:` (or the `no changelog` label for docs and tooling), and `## In-game checks`. Explain changes to `.github/workflows/`, `.pkgmeta` or `Core/Tokens.lua`. A change to `scripts/gate.sh`, `Tools/regression/run-all.sh` or `Tools/regression/run_all.py` cites the `checks` run's native Windows exit codes.
 6. Wait for `checks` and `pr-rules` to pass on the newest commit. Do not rerun the gate after pushing.
 
-Reviewed work with passing checks merges to `staging`. Never ask for an in-game test before merging: list client-only checks as untested for the testers' pass on `staging`, and never claim a render proves no taint. Hosted nightly and release checks are free and need no consent; that does not cover merging, tagging or publishing.
+Reviewed work with passing checks squash-merges to `staging` through its pull request once the required checks pass; never push to `staging` or `main` or bypass their rules. Never ask for an in-game test before merging: list client-only checks as untested for the testers' pass on `staging`, and never claim a render proves no taint. Hosted nightly and release checks are free and need no consent; that does not cover merging, tagging or publishing.
 
 ## Release
 
-`main` moves only after the owner's in-game pass on `staging`. Release from `main` once each class completes its crest and cooldown work; hotfixes may release in between. Before any tag, hotfixes included, run `nightly` on `staging` with `commit` set to `main`'s newest full commit id, wait for it to pass, check `main` has not moved, and cite the run. Use `bash scripts/gate.sh release` only when GitHub cannot run `nightly`. Bump versions only in a release, and release only on the owner's word.
+`main` moves only after the owner's in-game pass on `staging`. Release from `main` once each class completes its crest and cooldown work; hotfixes may release in between. Before any tag, hotfixes included, run `nightly` on `staging` with `commit` set to `main`'s newest full commit id, wait for it to pass, check `main` has not moved, and cite the run. Run `bash scripts/gate.sh release` on that exact commit only when GitHub cannot run `nightly`. Bump versions only in a release, and release only on the owner's word.
