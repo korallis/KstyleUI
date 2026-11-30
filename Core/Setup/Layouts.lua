@@ -1408,11 +1408,10 @@ end
 end
 
 function Layouts.BarLift(class, key, style)
-	local current = ns.HudStyle.Current()
-	if current == "medallions" or not style then style = current end
+	style = style or ns.HudStyle.Current()
 	local above = key ~= "unitframes.boss" and (key:match("^unitframes%.") or key:match("^cooldowns%.") or key == "meters.swing" or key == "combattext.player")
 	if not (above or key == "actionbars.bar2" and style ~= "medallions") then return 0 end
-	local grow = style ~= "medallions" and key ~= "unitframes.focus" and key ~= "unitframes.focustarget"
+	local grow = style ~= "medallions" and ns.HudStyle.Current() ~= "medallions" and key ~= "unitframes.focus" and key ~= "unitframes.focustarget"
 	local function Extra(bar)
 		local count, rows, size, gap, saved, cfg, grid, _, perRow = Layouts.ActionBarGrid(class, bar, nil, style)
 		if cfg.enabled == false then return 0 end
@@ -1430,19 +1429,19 @@ function Layouts.LiftSetting(module, key)
 	return module == "ActionBars" and (key == "slabApplied" or key == "useTray" or key == "trayColumn" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled") or false
 end
 
-function Layouts.Place(name, style, class, key, band)
+function Layouts.Place(name, style, class, key, band, lift)
 	local base = layouts[name] and layouts[name][key]
 	if not base then
 		return nil
 	end
 	local place = Layouts.Aspect(class, style, name, key) or Layouts.Style(name, key, style) or base
-	return { anchor = place.anchor, x = Layouts.Band(key, place.anchor, place.x, band), y = place.y + Layouts.BarLift(class, key, style) }
+	return { anchor = place.anchor, x = Layouts.Band(key, place.anchor, place.x, band), y = place.y + Layouts.BarLift(class, key, lift or style) }
 end
 
-function Layouts.Positions(name, style, class, band)
+function Layouts.Positions(name, style, class, band, lift)
 	local out = Layouts.Get(name)
 	for key, position in pairs(out or {}) do
-		local place = Layouts.Place(name, style, class, key, band)
+		local place = Layouts.Place(name, style, class, key, band, lift)
 		position.anchor, position.x, position.y = place.anchor, place.x, place.y
 	end
 	if out and Layouts.DataBarHeight(style) then out["databars.strip"] = { anchor = "TOP", x = 0, y = 0 } end

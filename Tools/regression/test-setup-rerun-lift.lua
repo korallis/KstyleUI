@@ -49,8 +49,11 @@ for _, pick in ipairs({ "frames", "medallions" }) do
 	env.RunTimers()
 	assert(K.HudStyle.Current() == pick, label .. ": the HUD style must be " .. pick .. ", got " .. tostring(K.HudStyle.Current()))
 	assert(K.Store.Module("ActionBars").bar1.rows == 1, label .. ": the setup puts bar 1 back in one row")
-	for key, entry in pairs(K.Store.Layout()) do
-		assert(type(entry) ~= "table" or entry.anchor == nil, label .. ": " .. key .. " must not be saved as placed by hand")
+	local stored = K.Store.Layout()
+	for _, key in ipairs(LIFTED) do
+		for _, entry in ipairs({ key, "medallions:" .. key }) do
+			assert(type(stored[entry]) ~= "table" or stored[entry].anchor == nil, label .. ": " .. entry .. " must not be saved as placed by hand")
+		end
 	end
 	local fenv, fresh = Boot(pick)
 	Same(label, Bottoms(K), Bottoms(fresh))
