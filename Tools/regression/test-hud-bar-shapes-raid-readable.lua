@@ -7,6 +7,7 @@ local Raid = dofile("Tools/regression/hud_raid_card_lib.lua")
 local env, K = Raid.New(2560, 1440, "DPS", "HEALER", 21)
 local Looks = K.Setup.Looks
 local function Check(members, look)
+	collectgarbage("collect")
 	return Raid.Check(env, K, "Frames, DPS layout, assigned healer, " .. look .. ", bars 1 and 2 in two rows at 2560x1440 in a raid of " .. members)
 end
 local function Rows(look, units)
@@ -16,6 +17,7 @@ end
 local written = {}
 K.Callbacks.Register("SettingChanged", "raid-readable-test", function(_, module, key) written[#written + 1] = module .. "." .. key end)
 local function Apply(name, keys)
+	collectgarbage("collect")
 	for i = #written, 1, -1 do written[i] = nil end
 	assert(Looks.Apply(name, nil, keys), "the " .. name .. " look must apply")
 	env.RunTimers()
