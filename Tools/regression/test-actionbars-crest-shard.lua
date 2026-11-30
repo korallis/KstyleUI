@@ -2,7 +2,7 @@
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
--- The rail test's warlock kit (test-actionbars-crest-rail.lua), with each tree's own spell: Amplify Curse, Decimation's
+-- The rail test's warlock kit (test-actionbars-crest-rail-casters.lua), with each tree's own spell: Amplify Curse, Decimation's
 -- talent or Apocalypse's; Affliction knows Nightfall, whose Shadow Trance keeps its rim ring.
 local KIT = { 172, 686, 603, 6789, 18708, 6353, 1122, 17877 }
 local AFFLICTION = { 18288, 18094 }

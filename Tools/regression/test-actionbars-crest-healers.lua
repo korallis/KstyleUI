@@ -67,7 +67,7 @@ local function New(class, spells, opts)
 		K.Options.Write("ActionBars", "crestOrb", false)
 	end
 	AB.Enable(env, K)
-	-- The crest rail takes the long cooldowns it seats off the rim, the top gem and the ankh, and test-actionbars-crest-rail.lua
+	-- The crest rail takes the long cooldowns it seats off the rim, the top gem and the ankh, and test-actionbars-crest-rail-healers.lua
 	-- owns the rail and that hand-back, so this file reads the other pieces with the rail off and leaves its piece out.
 	K.Options.Write("ActionBars", "crestRail", false)
 	env.RunTimers()

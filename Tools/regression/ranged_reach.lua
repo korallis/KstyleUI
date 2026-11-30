@@ -551,7 +551,7 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 				-- A run measuring the centrepiece without the rail leaves the rail seats' sheets to the rail's own reach files.
 				for _, list in ipairs(Measured("crestRail") and { railPiece.order, railPiece.spare } or {}) do
 					for _, seat in ipairs(list) do
-						-- Only the aura sheet each mage seat's sigil publishes; the rail's own sheets and its lookup order are test-actionbars-crest-rail's.
+						-- Only the aura sheet each mage seat's sigil publishes; the rail's own sheets and its lookup order are the test-actionbars-crest-rail*.lua files'.
 						-- A sigil with the rail's own animated aura (`auraRail<Name>`, SlabRail.lua's Baked) burns that sheet; only one without it falls back to the sigil's sheet.
 						local sigil = seat.ability.sigil
 						local found, _, _, _, _, aura = pcall(Tokens.Texture, "sigil" .. tostring(sigil))
