@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-chat.lua: on a 1280x1024 screen under Medallions DPS and Tank, bars 1 and 2 joined in the slab at Button size 64 fit at neither the smallest Interface size nor half of it, and the HUD takes the largest step at which bar 1 and the slab's plate clear the chat window, below the smallest Interface size, under Auto and under Interface size 1, with bar 1's twelve buttons and the slab drawn clear of the chat window.
+-- test-hud-bar-shapes-chat.lua: on a 1280x1024 screen under Medallions DPS and Tank, bars 1 and 2 joined in the slab at Button size 64 fit only below the smallest Interface size, and the HUD takes the largest step at which bar 1 and the slab's plate clear the chat window, below the smallest Interface size, under Auto and under Interface size 1, with bar 1's twelve buttons and the slab drawn clear of the chat window.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local WIDTH, HEIGHT = 1280, 1024
@@ -43,7 +43,7 @@ for _, layout in ipairs({ "DPS", "Tank" }) do
 	K.Options.Write("ActionBars", "bar2.size", 64)
 	env.RunTimers()
 	local label = "Medallions slab, " .. layout .. ", bars 1 and 2 at Button size 64 at 1280x1024"
-	assert(not FitsAt(K, floor) and not FitsAt(K, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
+	assert(not FitsAt(K, floor) and FitsAt(K, floor / 2), label .. ": the layout fits only below the smallest Interface size, which is the case this guards")
 	for _, mode in ipairs({ "Auto", "Interface size 1" }) do
 		if mode ~= "Auto" then
 			K.Options.Write("Appearance", "uiScaleAuto", false)

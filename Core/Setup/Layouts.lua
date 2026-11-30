@@ -1457,6 +1457,7 @@ function Layouts.SlabLifts(key)
 end
 
 local drawn = {}
+local CREST_COLUMN = { ["unitframes.resource"] = true, ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["cooldowns.essential"] = true, ["cooldowns.utility"] = true, ["cooldowns.buffs"] = true }
 
 local function SlabReach(class, key, live)
 	if not Layouts.SlabLifts(key) then return 0 end
@@ -1470,9 +1471,12 @@ local function SlabReach(class, key, live)
 		game = ns.Scale.IsGame()
 		if live then drawn.size, drawn.on, drawn.game = size, on, game end
 	end
-	if not on or size <= units.clearFrom and not game then return 0 end
+	if not on then return 0 end
 	local _, _, _, usual, cell = Layouts.MedallionsGroup(class)
-	local over = cell * size / GRIDS["actionbars.bar1"].size - usual - (slab.pad + units.lift - units.powerReserve)
+	local grow = cell * size / GRIDS["actionbars.bar1"].size - usual
+	if CREST_COLUMN[key] then return math.max(0, grow) end
+	if size <= units.clearFrom and not game then return 0 end
+	local over = grow - (slab.pad + units.lift - units.powerReserve)
 	return over > -units.barClear and over + units.barClear or 0
 end
 

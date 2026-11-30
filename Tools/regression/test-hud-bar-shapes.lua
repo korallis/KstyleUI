@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, a raised Medallions slab Button size keeps the setup's size at 2560x1440, never leaves the HUD larger than a smaller Button size does, and takes the largest step at which bar 1 and the slab's plate clear the chat window, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style, layout, game)
@@ -81,26 +81,17 @@ for _, screen in ipairs({ { 3456, 2234, #TWO_ROWS, 1 }, { 1920, 1080, 1, 0 } }) 
 		checked = checked + 1
 	end
 end
--- KSTY-174: with bars 1 and 2 joined in the Medallions slab, from Button size 55 the crest ring sits on the resource bar at every
--- size, and at 64 bar 1 also meets the player frame at the smallest Interface size. v0.3.5.2 promised that such a size keeps the HUD
--- at the largest size the rest of the layout allows: here the largest pixel step, 1080 / (16 * screen height), at which bar 1 and
--- the slab's plate round it clear the chat window. KSTY-449: at 64 on 3456x2234 the 24th step left the plate's 9-unit outer pad
--- 9.33 units into the chat window, so the HUD takes the 23rd.
-local function FitsAt(K, width, height, size)
-	local Layouts = K.Setup.Layouts
-	local preset = K.Store.Module("Layout").preset
-	local enabled = Layouts.Enabled(preset, K.Store.Profile())
-	enabled["consumables.bar"] = false
-	return Layouts.Fits(preset, width, height, size, enabled, nil, nil, K.HudStyle.Current())
-end
+-- KSTY-174: with bars 1 and 2 joined in the Medallions slab, Button sizes 55 and 64 shrank the HUD below the size the rest of the
+-- layout allows. v0.3.5.2 promised that such a size keeps the HUD at the largest size the layout allows: here the largest pixel
+-- step, 1080 / (16 * screen height), at which bar 1 and the slab's plate round it clear the chat window. KSTY-449: at 64 on
+-- 3456x2234 the 24th step left the plate's 9-unit outer pad 9.33 units into the chat window, so the HUD takes the 23rd.
 for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 } }, { 3456, 2234, { [55] = 25, [64] = 23 } } }) do
 	local env, K = Fresh(screen[1], screen[2], "medallions")
-	local floor, step, label = K.Scale.MIN_USER_SCALE, 1080 / (16 * screen[2])
+	local step, label = 1080 / (16 * screen[2])
 	for _, size in ipairs({ 55, 64 }) do
 		K.Options.Write("ActionBars", "bar1.size", size)
 		env.RunTimers()
 		label = "Medallions slab, Button size " .. size .. " at " .. screen[1] .. "x" .. screen[2]
-		assert(not FitsAt(K, screen[1], screen[2], floor) and not FitsAt(K, screen[1], screen[2], floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
 		local want = screen[3][size] * step
 		assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ": the HUD must take the largest step at which bar 1 and its plate clear the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 		checked = checked + 1
@@ -264,8 +255,8 @@ for _, screen in ipairs({ { 2560, 1440, "DPS" }, { 2560, 1600, "Healer" } }) do
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end
--- KSTY-284: from Button size 55 the crest ring overlaps the resource bar at every size; at 1280x720 rounding parted the two at
--- 0.5625, so Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave the HUD larger.
+-- KSTY-284: at 1280x720 the joined slab at Button size 55 left a smaller HUD than 58 did. A larger Button size must never leave
+-- the HUD larger.
 -- Pixel perfect sizing at 1280x720 moves in whole steps of 1080 / (16 * 720).
 local slab, lowest = {}
 for _, size in ipairs({ 53, 55, 58 }) do
@@ -281,18 +272,14 @@ assert(slab[1] >= slab[2] and slab[2] >= slab[3], "Medallions slab at 1280x720: 
 	.. table.concat(slab, ", "))
 assert(slab[2] > lowest, "Medallions slab at 1280x720: Button size 55 must keep the HUD above the lowest step " .. lowest .. ", got " .. slab[2])
 checked = checked + 1
--- In the joined slab at Button size 62, a sample without rounding exempts only the crest ring on the resource bar, and that
--- exemption lets half the smallest Interface size fit. Bar 1 still meets the player frame with rounding at the smallest size, a
--- pair only the rounded fallback exempts, so that fallback keeps its own trigger: run after the unrounded sample, it never ran
--- and the HUD fell from 0.9375 to 0.84375 here.
+-- In the joined slab at Button size 62 the HUD fell from 0.9375 to 0.84375 here.
 do
 	local env, K = Fresh(2560, 1440, "medallions", "Healer")
-	local floor, setup = K.Scale.MIN_USER_SCALE, K.Scale.AppliedUserScale()
+	local setup = K.Scale.AppliedUserScale()
 	K.Options.Write("ActionBars", "bar1.size", 62)
 	K.Options.Write("ActionBars", "bar2.size", 62)
 	env.RunTimers()
 	local label = "Medallions slab, Healer, bars 1 and 2 at Button size 62 at 2560x1440"
-	assert(not FitsAt(K, 2560, 1440, floor) and not FitsAt(K, 2560, 1440, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
 	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1

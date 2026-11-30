@@ -102,10 +102,19 @@ do
 end
 -- The independent review: the lift reached the focus frame, its target, your combat text and a detached swing timer, which
 -- stand far from bars 1 and 2. Like Two rows on the slab, it moves the player and target frames with the pet, the target of
--- target, the cast bars, the class resource and a swing timer attached to them.
+-- target and a swing timer attached to them. The cast bars and the class resource stand over the crest, so they keep their
+-- place over its ring from the default Button size instead.
 do
 	local env, K = Fresh(3840, 1600, "Healer")
-	local follow = { "unitframes.player", "unitframes.target", "unitframes.pet", "unitframes.targettarget", "unitframes.castbar.player", "unitframes.castbar.target", "unitframes.resource" }
+	local follow = { "unitframes.player", "unitframes.target", "unitframes.pet", "unitframes.targettarget" }
+	local column = { "unitframes.castbar.player", "unitframes.castbar.target", "unitframes.resource" }
+	local hub = env._addons.KstyleUI_ActionBars.Slab.hub
+	local function Above(key)
+		local frame = K.Layout.Element(key).frame
+		return (frame:GetBottom() * frame:GetEffectiveScale() - hub:GetTop() * hub:GetEffectiveScale()) / K.Scale.Root():GetEffectiveScale()
+	end
+	local over = {}
+	for _, key in ipairs(column) do over[key] = Above(key) end
 	local stay = { "unitframes.focus", "unitframes.focustarget", "combattext.player" }
 	local function Rise(keys)
 		local before = {}
@@ -125,6 +134,9 @@ do
 	for _, key in ipairs(follow) do
 		assert(math.abs(rise[key] - up) <= pixel, label .. ": " .. key .. " moves with the player frame, " .. up .. ", got " .. rise[key])
 	end
+	for _, key in ipairs(column) do
+		assert(math.abs(Above(key) - over[key]) <= pixel, string.format("%s: %s keeps its place %.2f units over the crest's ring from the default Button size, got %.2f", label, key, over[key], Above(key)))
+	end
 	assert(math.abs(rise["meters.swing"] - up) <= pixel, label .. ": the attached swing timer moves with the player frame, got " .. rise["meters.swing"])
 	for _, key in ipairs(stay) do assert(rise[key] == 0, label .. ": " .. key .. " stays where it is, moved " .. rise[key]) end
 	K.Options.Write("Meters", "swing.attached", false)
@@ -141,7 +153,9 @@ end
 -- changed in combat after Action Bars was turned off; so did a smaller Button size in combat. Turning the data bar off or
 -- moving it places every frame again at once, also in combat, and the review found that placing the frames from the
 -- pending switch and Button size dropped them onto the bars still shown at 64 the same way. Following the game's UI scale
--- on this screen the frames keep clear of the bars from Button size 58.1, so 58 is the size where they stand unlifted.
+-- on this screen the frames keep clear of the bars from Button size 58.1, so 58 is the size where they stand unlifted. The
+-- cast bars rise with the crest at every Button size above the default, so they stand unlifted only at the default size or
+-- with Action Bars off.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer", 0.8)
@@ -170,14 +184,15 @@ do
 			Clear(env, K, height, label .. ", " .. state .. ", then the data bar " .. change[3])
 		end
 	end
-	local still, lifted = {}, {}
+	local rest, still, lifted = {}, {}, {}
+	for _, key in ipairs(keys) do rest[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(env, K, 58)
 	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(env, K, 64)
 	for _, key in ipairs(keys) do lifted[key] = K.Layout.Element(key).frame:GetBottom() end
 	assert(lifted["unitframes.player"] > still["unitframes.player"], label .. ": the player frame moves up")
 	Switch(false, false)
-	Expect(still, "Action Bars off")
+	Expect(rest, "Action Bars off")
 	Switch(true, false)
 	Expect(lifted, "Action Bars back on")
 	Clear(env, K, height, label .. ", Action Bars back on")
@@ -187,7 +202,7 @@ do
 	Clear(env, K, height, label .. ", Action Bars off in combat, then Button size 63 while the bars still show at 64")
 	DataBar("Action Bars off and Button size 63 in combat while the bars still show at 64")
 	EndCombat()
-	Expect(still, "Action Bars off once combat ends")
+	Expect(rest, "Action Bars off once combat ends")
 	Size(env, K, 64)
 	Switch(true, true)
 	EndCombat()
@@ -205,7 +220,8 @@ end
 -- dropped the frames onto the bars still shown at 64 the same way. Combat lockdown is already on at login here, so the cast
 -- bars on the frames stay hidden through that first fight and draw nothing to measure; a cast still going shows once combat
 -- ends and the frames lay out again. The frames and both cast bars must stand where a session at Button size 64 places
--- them, where the cases above find the cast bars clear. As above, 58 is the size where the frames stand unlifted here.
+-- them, where the cases above find the cast bars clear. As above, 58 is the size where the frames stand unlifted here, and
+-- the cast bars stand unlifted only at the default Button size or with Action Bars off.
 do
 	local width, height, game = 3840, 1600, 0.8
 	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
@@ -216,14 +232,15 @@ do
 		end
 	end
 	local first, K = Fresh(width, height, "Healer", game)
-	local still, lifted = {}, {}
+	local rest, still, lifted = {}, {}, {}
+	for _, key in ipairs(keys) do rest[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(first, K, 58)
 	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(first, K, 64)
 	for _, key in ipairs(keys) do lifted[key] = K.Layout.Element(key).frame:GetBottom() end
 	assert(lifted["unitframes.player"] > still["unitframes.player"], "at Button size 64 the player frame moves up")
 	first.FireEvent("PLAYER_LOGOUT")
-	for _, pending in ipairs({ { "Button size 58", { { "bar1.size", 58 }, { "bar2.size", 58 } } }, { "Action Bars off", { { "enabled", false } } } }) do
+	for _, pending in ipairs({ { "Button size 58", { { "bar1.size", 58 }, { "bar2.size", 58 } }, still }, { "Action Bars off", { { "enabled", false } }, rest } }) do
 		local env
 		env, K = Suite.New(CoreEnv.DeepCopy(first.KstyleUIDB), width, height, function(boot)
 			boot.UIParent._scale = game
@@ -246,7 +263,7 @@ do
 		env.SetCombat(false)
 		env.FireEvent("PLAYER_REGEN_ENABLED")
 		env.RunTimers()
-		Expect(K, still, label .. ", once combat ends")
+		Expect(K, pending[3], label .. ", once combat ends")
 		assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	end
 end
