@@ -192,7 +192,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Warrior | Sweeping Strikes, Death Wish, Last Stand, and Recklessness before them | Held by the warrior's shield (`crestOrb`) on its tree while it shows; with the shield off it takes its seat |
 | Paladin | Divine Favor, Templar's Bulwark | Held by the paladin's hammer (`crestOrb`) on Holy and Protection while it shows; with the hammer off it takes its seat |
 | Warlock | Amplify Curse, Death Coil | Held by the warlock's soul shard (`crestOrb`) while it shows: Amplify Curse on Affliction, Death Coil on a tree whose own spell is not yet known; with the shard off it takes its seat |
-| Shaman | Lightning Mastery, Rage of the Farseer, Nature's Swiftness, and Astral Recall before them | Held by the shaman's totem (`crestOrb`) on its tree while it shows; with the totem off it takes its seat |
+| Shaman | Lightning Mastery, Rage of the Farseer, Nature's Swiftness | Held by the shaman's totem (`crestOrb`) on its tree while it shows; with the totem off it takes its seat. Before the tree's spell is known the totem follows Astral Recall, which has no seat on the rail or the cooldown row, so with the totem off nothing takes its place |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |
