@@ -8,7 +8,7 @@ Highlights:
 
 - Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue.
 - Every class gets a new crest centrepiece, animated effects and a cooldown rail.
-- Move the crest and rail, or choose Full, Minimal or Off for the crest.
+- Under Crest, move the crest and rail, or choose Full, Minimal or Off.
 - Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab.
 
 ### Added
@@ -16,7 +16,7 @@ Highlights:
 - Hunter: the winged bow centrepiece, five-seat rail and homes for tracked abilities show the spells and cooldowns your hunter knows.
 - Hunter: a forged haunch shows pet happiness; the pet frame can show it always, only when not happy, or never.
 - All classes: animated crest marks, class centrepieces, cooldown rails and signature effects give each class its own spell cues.
-- Action Bars: move the crest and its rail, choose Full, Minimal or Off, and select the pieces the crest shows.
+- Crest: move the crest and its rail, choose Full, Minimal or Off, and select the pieces the crest shows under Medallions.
 - Action Bars: Buttons per row, individual bar panels, backdrop opacity and a three-row extra-bars arrangement offer more layout choices.
 
 ### Changed

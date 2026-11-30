@@ -1,18 +1,18 @@
 # KstyleUI roadmap
 
-What's coming next, release by release. Dates are estimates; we'll keep this post up to date as each release ships. v0.3.5 is out now: the crest comes alive, with every class's tracking built into the crest itself and ten new crest effects. A new release lands each time a class's crest and cooldown work is finished, with hotfixes in between.
+The v0.4.0 release brings class crest and cooldown work, with further in-game tuning and fixes guided by feedback.
 
-## v0.3.6 — the crest, tuned in game
+## v0.4.0 — class crests and cooldowns
 
-Estimated: within a few days.
+Estimated: With the v0.4.0 release.
 
-The new crest checked on the live client and tuned from your feedback, class by class.
+The hunter's winged bow, pet mood cue and cooldown rail arrive alongside class centrepieces and animated effects.
 
 Highlights:
 
-- Anything on the crest that doesn't look or behave right in game gets fixed, class by class.
-- Your ideas for what each class should show on the crest, built in.
-- A lighter crest: fewer textures with everything lit, for smoother frames in big fights.
+- Hunters get a winged bow, a five-seat cooldown rail and a pet mood cue.
+- Every class gets a crest centrepiece, animated effects and a cooldown rail.
+- Move the crest and rail, or choose Full, Minimal or Off on the Crest page.
 
 ## Later
 
