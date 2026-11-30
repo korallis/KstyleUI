@@ -1137,18 +1137,18 @@ end
 
 function Rail.Place(r, anchor)
 	r.anchor, r.home = anchor, r.home or r:GetParent()
+	if InCombatLockdown() then
+		if not r.placing then
+			r.placing = true
+			K.Combat.Queue(function()
+				r.placing = false
+				Rail.Place(r, r.anchor)
+			end)
+		end
+		return
+	end
 	local own = ns.Slab.RailFree() and ns.Slab.rail
 	if r:GetParent() ~= (own or r.home) then
-		if InCombatLockdown() then
-			if not r.moving then
-				r.moving = true
-				K.Combat.Queue(function()
-					r.moving = false
-					Rail.Place(r, r.anchor)
-				end)
-			end
-			return
-		end
 		r:SetParent(own or r.home)
 	end
 	if own then
