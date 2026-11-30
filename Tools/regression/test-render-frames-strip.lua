@@ -1,4 +1,4 @@
--- test-render-frames-strip.lua: under Frames, every class's crown pips in the HUD scene draw clear of the crest tracker strip (KSTY-325: a strip plate and its medal covered the middle pips): each fixture draws its class's lit pieces, no plate or medal the strip draws overlaps any piece, aura or glow of the class resource row beyond a medal shade's faint rim, and the strip stays centred above the player cast bar; and the real resource row and swing timer move the strip as they show, hide and change: a druid's form, a swing starting and ending, the swing timer's own settings, and a row resized and nudged until only its pieces reach under the strip.
+-- test-render-frames-strip.lua: under Frames, every class's crown pips in the HUD scene draw clear of the crest tracker strip (KSTY-325: a strip plate and its medal covered the middle pips): each fixture draws its class's lit pieces, no plate or medal the strip draws overlaps any piece, aura or glow of the class resource row beyond a medal shade's faint rim, and the strip stays centred above the player cast bar; and the real resource row and swing timer move the strip as they show, hide and change: a druid's form, a swing starting and ending, the swing timer's own settings, and a row resized and nudged until only its pieces reach under the strip; and while a swing shows the swing timer above the row, a bear's talons, their glow and their aura end below it.
 local L = dofile("Tools/regression/render_scenes_lib.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Meters = dofile("Tools/regression/meters_env.lua")
@@ -28,7 +28,7 @@ local function Drawn(scene, root)
 		local r = item.rect
 		if r[3] > 0 and r[4] > 0 and Under(item.object, root) then
 			local file = tostring(item.file or item.kind)
-			rects[#rects + 1] = { x = r[1], y = r[2], w = r[3], h = r[4], asset = file, soft = file:find("/Glow%.png$") ~= nil, light = item.blend == "ADD" }
+			rects[#rects + 1] = { x = r[1], y = r[2], w = r[3], h = r[4], asset = file, soft = file:find("/Glow%.png$") ~= nil, light = item.blend == "ADD", alpha = item.alpha or 1 }
 		end
 	end
 	return rects
@@ -181,6 +181,37 @@ do
 	Meters.Write(p.me, MK, "swing.attached", true)
 	Expect(p, "swing", "the HUD's swing timer again")
 	check("warrior strip beside the swing timer", p.bars)
+end
+
+-- A bear's talons stand on its druid bar, and the Frames layout stacks the swing timer above the row. While a swing
+-- shows it, every texture of the row (the talons, their glow and their Blender aura) ends below the swing timer's solid
+-- border, and the talons' own art below its shadow too. With the druid bar in the row's middle the talons reached into
+-- the swing timer, their tips drawn under its bar.
+do
+	local p = Build("DRUID", "bear", true)
+	local swing = p.M.Swing
+	p.me.FireEvent("PLAYER_SWING", 2.6, Meters.SWING.MainHand)
+	Meters.Tick(p.me)
+	assert(swing.content:IsVisible(), "a bear's swing shows the swing timer")
+	local scene = L.Common.Scene
+	local pips = Drawn(scene.Build(p.ue, { iconDirs = L.Common.IconDirs(), time = p.ue._time }), p.U.Resource.state.content)
+	local bar = Drawn(scene.Build(p.me, { iconDirs = L.Common.IconDirs(), time = p.me._time }), swing.content)
+	local lit = 0
+	for _, pip in ipairs(pips) do
+		lit = lit + (pip.asset:find("/PipTalon90%.png$") and 1 or 0)
+	end
+	assert(lit == 4 and #bar > 0, "the bear draws four lit PipTalon90 talons (" .. lit .. ") and the swing timer (" .. #bar .. ")")
+	local border, shadow = -math.huge, -math.huge
+	for _, s in ipairs(bar) do
+		shadow = math.max(shadow, s.y + s.h)
+		if s.alpha >= 1 then
+			border = math.max(border, s.y + s.h)
+		end
+	end
+	for _, pip in ipairs(pips) do
+		assert(pip.y >= border - 1e-6, "a bear's " .. pip.asset .. " reaches " .. (border - pip.y) .. " px under the swing timer's border")
+		assert(pip.light or pip.y >= shadow - 1e-6, "a bear's " .. pip.asset .. " reaches " .. (shadow - pip.y) .. " px under the swing timer's shadow")
+	end
 end
 
 -- A druid's resource row draws nothing in caster form, the cat's combo pips in cat form.

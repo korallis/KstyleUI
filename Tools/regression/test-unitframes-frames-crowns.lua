@@ -1,4 +1,4 @@
--- test-unitframes-frames-crowns.lua: under Frames the player's class resource row holds the crowns the game feeds, upright, as the rogue's daggers stand: a warrior's 5 banners, a priest's 5 candles (with Shadow Weaving only), a mage's 4 shards, a hunter's 3 arrows, a bear's 5 talons standing on its druid bar, which keeps its own height and place and a shaman's 3 Lightning Shield storm orbs; each piece is the dagger's size, centred on the plain pips' places, its glow and lit art application bars Blizzard's aura slots feed (Immediate at Motion Off), the full row glows at the maximum, and the row has a mover; Class-themed pips off, Medallions or no source shows nothing; a spellbook update brings a learnt crown and secret auras put the build off until combat ends.
+-- test-unitframes-frames-crowns.lua: under Frames the player's class resource row holds the crowns the game feeds, upright, as the rogue's daggers stand: a warrior's 5 banners, a priest's 5 candles (with Shadow Weaving only), a mage's 4 shards, a hunter's 3 arrows, a bear's 5 talons standing on its druid bar, which sits where a cat's does (in the row's middle at full height without them), and a shaman's 3 Lightning Shield storm orbs; each piece is the dagger's size, centred on the plain pips' places, its glow and lit art application bars Blizzard's aura slots feed (Immediate at Motion Off), the full row glows at the maximum, and the row has a mover; Class-themed pips off, Medallions or no source shows nothing; a spellbook update brings a learnt crown and secret auras put the build off until combat ends.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local W = U.W
@@ -148,10 +148,15 @@ for _, class in ipairs(ORDER) do
 	end
 	if class == "DRUID" then
 		assert(R.showMana and R.mana:IsShown(), "a bear keeps its druid bar under the talons")
+		-- Standing on the druid bar in the row's middle, the talons reached up into the swing timer the Frames layout
+		-- stacks above the row; seated along the row's foot, where a cat's druid bar sits, they stand as low as its claws.
 		local place, height = { R.mana:GetPoint(1) }, R.mana.opts.height
+		local catBar = cns.Resource.state.mana
+		local cat = { catBar:GetPoint(1) }
+		assert(height == catBar.opts.height and place[4] == cat[4] and place[5] == cat[5], "the talons seat the druid bar where a cat's sits, at its height (" .. height .. " at " .. place[5] .. ", a cat's " .. catBar.opts.height .. " at " .. cat[5] .. ")")
 		K.Options.Write("UnitFrames", "resource.classPips", false)
-		local plain = { R.mana:GetPoint(1) }
-		assert(height == R.mana.opts.height and height == ns.Resource.MANA_MAX and plain[4] == place[4] and plain[5] == place[5], "the talons leave the druid bar its full height and place, as without them (" .. height .. " at " .. place[5] .. ")")
+		local plain, rowHeight = { R.mana:GetPoint(1) }, K.Setup.Layouts.Element("unitframes.resource").height
+		assert(R.mana.opts.height == ns.Resource.MANA_MAX and math.abs(plain[5] + (rowHeight - ns.Resource.MANA_MAX) / 2) < 1e-6, "without the talons the druid bar keeps its full height in the row's middle (" .. R.mana.opts.height .. " at " .. plain[5] .. ")")
 		K.Options.Write("UnitFrames", "resource.classPips", true)
 	end
 
