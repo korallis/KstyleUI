@@ -204,21 +204,33 @@ local function Mark(store)
 	end
 end
 
+local function Pending(store)
+	local id, mark = Mark(store)
+	local note, saved = store.kept.scale, K.Layout.Saved(CREST_KEY)
+	if type(note) ~= "table" or type(saved) ~= "table" or saved.scale ~= note.split then
+		note = nil
+	end
+	return id, mark, note
+end
+
 function Show.Unkeep()
 	local store = K.Store.Module(SECTION)
-	local id, mark = Mark(store)
-	if not id then return end
+	local id, mark, note = Pending(store)
+	if not (id or note) then return end
 	K.Combat.Queue(function()
-		if K.Layout.Identity() ~= id or K.Store.Module(SECTION) ~= store or store.kept[id] ~= mark then return end
-		local saved, was = K.Layout.Saved(CREST_KEY), mark.was
-		if not Placed(saved, mark) then return end
-		local note = store.kept.scale
-		if type(note) == "table" and saved.scale == note.split then
-			saved.scale = note.was
+		if K.Store.Module(SECTION) ~= store or store.placement ~= "free" then return end
+		local now, current, scale = Pending(store)
+		if now ~= id or current ~= mark then now = nil end
+		if not (now or scale) then return end
+		local saved = K.Layout.Saved(CREST_KEY)
+		if scale then
+			saved.scale = scale.was
 			store.kept.scale = nil
 		end
-		saved.anchor, saved.x, saved.y = was.anchor, was.x, was.y
-		store.kept[id] = nil
+		if now then
+			saved.anchor, saved.x, saved.y = mark.was.anchor, mark.was.x, mark.was.y
+			store.kept[now] = nil
+		end
 		K.Layout.Save(CREST_KEY, saved)
 	end)
 end
