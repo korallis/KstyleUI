@@ -2704,9 +2704,9 @@ local function Open(object)
 	local ok, allowed = pcall(check, object)
 	return ok and not IsSecret(allowed) and allowed ~= false
 end
-local function Walkable(child)
-	local ok, kind = pcall(child.GetObjectType, child)
-	return ok and not IsSecret(kind) and type(kind) == "string" and kind ~= "AuraContainer"
+local function Kind(object)
+	local ok, kind = pcall(object.GetObjectType, object)
+	if ok and not IsSecret(kind) and type(kind) == "string" then return kind end
 end
 local function Shown(region)
 	local shown = region:IsShown()
@@ -2715,7 +2715,7 @@ end
 
 function Widgets.Reanchor(frame)
 	for _, region in ipairs({ frame:GetRegions() }) do
-		local count = Shown(region) and region:GetObjectType() == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+		local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
 		local plain = count > 0
 		for i = 1, count do
 			local at = (i - 1) * 5
@@ -2732,7 +2732,8 @@ function Widgets.Reanchor(frame)
 		end
 	end
 	for _, child in ipairs({ frame:GetChildren() }) do
-		if not keptOut[child] and Open(child) and Walkable(child) then
+		local kind = not keptOut[child] and Open(child) and Kind(child)
+		if kind and kind ~= "AuraContainer" then
 			local protected = child:IsProtected()
 			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
 		end

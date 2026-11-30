@@ -204,10 +204,6 @@ for _, case in ipairs({ { when = "arriving" }, { when = "arriving while auras ar
 	R.Clean(env, K)
 end
 
--- An independent review of the crest's first-show fix found that an engine aura container answering the generic type
--- Frame let the show hook call IsProtected on its slot buttons 24 times on a hunter while auras were readable, and the
--- pinned Forever documentation marks GetObjectType secret under the ObjectType aspect. The walk skips every container
--- the kit marked with KeepOut before calling its methods, and any child whose type is secret or cannot be read.
 local function Hunter()
 	local env, K, ns = L.New("HUNTER", { known = { 13165, 883, 75, 19574, 3045, 19577, 14305 }, tree = 1, sigils = true })
 	K.Options.Write("Crest", "look", "off")
@@ -223,16 +219,13 @@ local function ShowAgain(env, K, hub, secretAuras, what)
 	env.RunTimers()
 	assert(hub:IsVisible(), what .. ": the crest shows")
 end
-local function Untouched(frames, from, what)
-	local protected = 0
+local function Untouched(frames, from, calls, what)
 	for _, frame in ipairs(frames) do
 		for i = from[frame] + 1, #frame._calls do
 			local method = frame._calls[i].method
-			if method == "IsProtected" then protected = protected + 1 end
-			assert(not WALK[method], what .. ": the walk calls " .. method .. " on " .. (rawget(frame, "_shownAspect") and "the engine's aura button" or "a frame it cannot read the type of"))
+			assert(not calls[method], what .. ": the walk calls " .. method .. " on " .. frame._seen)
 		end
 	end
-	assert(protected == 0, what .. ": " .. protected .. " IsProtected calls on the engine's aura buttons")
 end
 for _, secretAuras in ipairs({ false, true }) do
 	local auras = " with auras " .. (secretAuras and "secret" or "readable")
@@ -240,29 +233,40 @@ for _, secretAuras in ipairs({ false, true }) do
 		local env, K, hub = Hunter()
 		local what = "a hunter's crest shown again" .. auras .. " and its aura containers answering " .. answer
 		local kind = answer == "Frame" and "Frame" or env.Secret("AuraContainer")
+		local containers, typed = {}, 0
 		local function Disguise(frame)
 			for _, child in ipairs({ frame:GetChildren() }) do
-				if child._type == "AuraContainer" then child.GetObjectType = function() return kind end end
+				if child._type == "AuraContainer" then
+					containers[#containers + 1] = child
+					child._seen = "a container marked with KeepOut"
+					child.GetObjectType = function() typed = typed + 1 return kind end
+				end
 				Disguise(child)
 			end
 		end
 		Slots.Engine(env, Disguise, hub)
 		local buttons, from = Slots.Engine(env, Buttons, hub, {}), {}
-		assert(#buttons > 0, what .. ": the crest has engine aura buttons to guard")
-		for _, button in ipairs(buttons) do from[button] = #button._calls end
+		assert(#buttons > 0 and #containers > 0, what .. ": the crest has aura containers and engine aura buttons to guard")
+		for _, button in ipairs(buttons) do from[button], button._seen = #button._calls, "the engine's aura button" end
+		for _, container in ipairs(containers) do from[container] = #container._calls end
 		ShowAgain(env, K, hub, secretAuras, what)
-		Untouched(buttons, from, what)
+		Untouched(buttons, from, WALK, what)
+		Untouched(containers, from, WALK, what)
+		assert(typed == 0, what .. ": the walk reads the type of a container marked with KeepOut " .. typed .. " times")
 		R.Clean(env, K)
 	end
-	-- A frame of the addon's own, not marked with KeepOut, whose type is secret or raises: the walk must not enter it.
+	-- A frame of the addon's own, not marked with KeepOut, whose type is secret or raises: the walk skips it before
+	-- IsProtected and never enters it.
 	for _, answer in ipairs({ "secret", "an error" }) do
 		local env, K, hub = Hunter()
 		local what = "a hunter's crest shown again" .. auras .. " over a frame whose type answers " .. answer
 		local unread = env.CreateFrame("Frame", nil, hub)
 		local inner = env.CreateFrame("Frame", nil, unread)
+		unread._seen, inner._seen = "a frame it cannot read the type of", "a child of a frame it cannot read the type of"
 		unread.GetObjectType = answer == "secret" and function() return env.Secret("Frame") end or function() error("type unreadable") end
 		ShowAgain(env, K, hub, secretAuras, what)
-		Untouched({ inner }, { [inner] = 0 }, what)
+		Untouched({ unread }, { [unread] = 0 }, { IsProtected = true, IsShown = true, GetRegions = true, GetChildren = true }, what)
+		Untouched({ inner }, { [inner] = 0 }, WALK, what)
 		R.Clean(env, K)
 	end
 end
