@@ -1217,9 +1217,19 @@ function build.mail(env, B)
 	compose:SetFont("Fonts\\FRIZQT__.TTF", 15, "")
 	compose:SetTextColor(0.18, 0.12, 0.06)
 	-- MailFrame.lua:1370-1413 (SendMailFrame_Update): with nothing attached, one row of seven 37-unit slots, 45 apart
-	-- from 15 in, their tops 127 up from the form's bottom, 16 under the body; the other five slots hidden.
+	-- from 15 in, their tops 127 up from the form's bottom, 16 under the body; the other five slots hidden. An attached
+	-- item's icon is the slot's normal texture (MailFrame.lua:1298), which the client makes on the first
+	-- SetNormalTexture and GetNormalTexture returns as a Texture.
 	for i = 1, 12 do
 		local slot = Item(B, send, nil, 37, "SendMailAttachment" .. i)
+		local normal
+		function slot:SetNormalTexture(asset)
+			normal = normal or B.texture(self, "ARTWORK")
+			normal:SetTexture(asset)
+		end
+		function slot:GetNormalTexture()
+			return normal
+		end
 		slot:SetPoint("TOPLEFT", send, "BOTTOMLEFT", 15 + (i - 1) * 45, 127)
 		if i > 7 then
 			slot:Hide()
