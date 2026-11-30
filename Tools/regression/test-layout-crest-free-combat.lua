@@ -1,4 +1,4 @@
--- test-layout-crest-free-combat.lua: with the Crest page's Free to move placement and bars 1 and 2 joined at Button size 64, the column above the slab (the class resource, both cast bars and the swing timer) rises with bar 1 so the crest above the slab stays clear, and a Button size made smaller in combat, which the bars draw only once combat ends, leaves that column where the drawn bars put it through every data bar change in that fight, from the owner's ask to "move the orb, detatch it from actionbars".
+-- test-layout-crest-free-combat.lua: with the Crest page's Free to move placement and bars 1 and 2 joined at Button size 64, the column above the slab (the class resource, both cast bars and the swing timer) rises with bar 1 so the crest above the slab stays clear, and a Button size made smaller in combat, which the bars draw only once combat ends, leaves that column where the drawn bars put it through every data bar change in that fight, and Free chosen in combat leaves the column where the crest In the slab puts it until combat ends and the crest moves, from the owner's ask to "move the orb, detatch it from actionbars".
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local env, K = Suite.New(nil, 1920, 1080, nil, function(_, K)
@@ -55,5 +55,30 @@ env.SetCombat(false)
 env.FireEvent("PLAYER_REGEN_ENABLED")
 env.RunTimers()
 Expect(small, "Button size 59 in combat, once combat ends")
+
+-- The independent review: the held rise was recorded only while the crest stood Free, so after Free at Button size 64,
+-- then In the slab at 59 out of combat, choosing Free in combat and then a data bar change lifted the column by the stale
+-- size-64 rise, and by the Free lift itself, before the crest had moved. The column keeps the applied placement until
+-- combat ends, when the queued Free placement applies and the column takes its Free places.
+Size(64)
+K.Options.Write("Crest", "placement", "slab")
+env.RunTimers()
+Size(59)
+local slab = Bottoms()
+assert(slab["unitframes.resource"] < small["unitframes.resource"], "In the slab the column stands lower than with the crest Free")
+env.SetCombat(true)
+K.Options.Write("Crest", "placement", "free")
+env.RunTimers()
+Expect(slab, "Free chosen in combat while the crest still stands in the slab")
+for _, change in ipairs({ { "strip.enabled", false, "turned off" }, { "strip.enabled", true, "turned back on" }, { "strip.placement", "rail", "moved to the rail" }, { "strip.placement", "dock", "moved back to the dock" } }) do
+	K.Options.Write("DataBars", change[1], change[2])
+	env.RunTimers()
+	Expect(slab, "Free chosen in combat while the crest still stands in the slab, then the data bar " .. change[3])
+end
+env.SetCombat(false)
+env.FireEvent("PLAYER_REGEN_ENABLED")
+env.RunTimers()
+assert(K.Layout.Live("actionbars.crest"), "once combat ends the queued Free placement stands the crest on its own element")
+Expect(small, "Free chosen in combat, once combat ends")
 assert(#env._errors + K.ErrorCount() == 0, "no Lua error")
 print("layout crest free combat ok")

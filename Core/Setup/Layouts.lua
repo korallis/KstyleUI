@@ -1525,17 +1525,16 @@ function Layouts.BarLift(class, key, style, live)
 	end
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
 	if style == "medallions" then
-		local crest, reach = Layouts.CrestLift(key), SlabReach(class, key, live)
-		if crest > 0 then
-			local rise = drawn.rise
-			if not (live and InCombatLockdown() and rise) then
-				local upper = ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied
-				local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
-				rise = (upper == "rows" or upper == "fives") and 0 or (tall or 0) - select(4, Layouts.MedallionsGroup(class))
-				if live then drawn.rise = rise end
-			end
-			reach = math.max(reach, rise)
+		local free, rise = drawn.free, drawn.rise
+		if not (live and InCombatLockdown() and free ~= nil) then
+			local upper = ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied
+			local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
+			free = Layouts.CrestFree()
+			rise = free and upper ~= "rows" and upper ~= "fives" and (tall or 0) - select(4, Layouts.MedallionsGroup(class)) or 0
+			if live then drawn.free, drawn.rise = free, rise end
 		end
+		local crest, reach = Layouts.CrestLift(key, free), SlabReach(class, key, live)
+		if crest > 0 then reach = math.max(reach, rise) end
 		return math.max(first, second, reach) + crest
 	end
 	return above and first + second or first
@@ -1544,9 +1543,10 @@ end
 local CREST_COLUMN = { ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["unitframes.resource"] = true,
 	["cooldowns.essential"] = true, ["cooldowns.utility"] = true, ["cooldowns.buffs"] = true, ["cooldowns.bars"] = true, ["meters.swing"] = true }
 
-function Layouts.CrestLift(key)
+function Layouts.CrestLift(key, free)
 	local fives = key == "combattext.player" and ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied == "fives"
-	if not ((CREST_COLUMN[key] or fives) and Layouts.CrestFree()) then return 0 end
+	if free == nil then free = Layouts.CrestFree() end
+	if not ((CREST_COLUMN[key] or fives) and free) then return 0 end
 	return Layouts.MEDALLIONS_RING / 2 + Layouts.MEDALLIONS_SLAB.pad
 end
 
