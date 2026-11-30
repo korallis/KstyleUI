@@ -1,5 +1,6 @@
--- test-setup-rerun-xp.lua: after setup runs again or the HUD style switches from Medallions to Frames, the experience bar takes the width and height a first-run Frames setup gives it, not the Medallions slab strip's, while Medallions keeps its strip and a size set by hand survives a round trip.
+-- test-setup-rerun-xp.lua: after setup runs again, or General > HUD style switches, from Medallions to Frames, the experience bar takes the width and height a first-run Frames setup gives it, not the Medallions slab strip's, while Medallions keeps its strip and a size set by hand survives a round trip.
 local Suite = dofile("Tools/regression/suite_env.lua")
+local W = dofile("Tools/regression/widget_env.lua")
 
 local function Boot(style)
 	local env, K = Suite.New(nil, 1920, 1080, nil, function(_, K)
@@ -13,6 +14,38 @@ end
 
 local function Click(frame)
 	frame:GetScript("OnClick")(frame, "LeftButton", false)
+end
+
+local function Settle(env)
+	env.RunTimers()
+	W.Settle(env)
+	env.RunTimers()
+end
+
+-- Picks a HUD style on its card in General > HUD style, as a player does.
+local function Pick(env, K, style)
+	assert(K.Options.Open("General") == true, "the General page must open")
+	Settle(env)
+	local ns = env._addons.KstyleUI_Options
+	local index
+	for i, item in ipairs(ns.Window.State().items) do
+		if item.label == K.L["HUD style"] then index = i end
+	end
+	assert(index, "General must have a HUD style row")
+	local content = ns.Window.Parts().content
+	content:ScrollToIndex(index, true)
+	local card
+	for _, row in ipairs(content.rows) do
+		if row.index == index and row:IsShown() then
+			for _, each in ipairs(row.controls.pictures.cards) do
+				if each.value == style then card = each end
+			end
+		end
+	end
+	assert(card, "the HUD style row must show a " .. style .. " card")
+	W.Click(card)
+	Settle(env)
+	assert(K.HudStyle.Current() == style, "a click on the " .. style .. " card must switch to it, got " .. tostring(K.HudStyle.Current()))
 end
 
 local function Rect(K)
@@ -53,13 +86,11 @@ for _, rows in ipairs({ 1, 2 }) do
 end
 
 do
-	local label = "HUD style switched from Medallions to Frames"
+	local label = "General > HUD style switched from Medallions to Frames"
 	local env, K = Boot("medallions")
-	K.Options.Write("HudStyle", "style", "frames")
-	env.RunTimers()
+	Pick(env, K, "frames")
 	Same(label, Rect(K), FRAMES)
-	K.Options.Write("HudStyle", "style", "medallions")
-	env.RunTimers()
+	Pick(env, K, "medallions")
 	Same(label .. ", then back to Medallions", Rect(K), MEDALLIONS)
 	Clean(label, env, K)
 end
@@ -71,11 +102,9 @@ do
 	env.RunTimers()
 	local hand = Rect(K)
 	assert(math.abs(hand[3] - 612) < 1 and math.abs(hand[4] - 12) < 1, label .. ": the hand-set size must apply, got " .. hand[3] .. " x " .. hand[4])
-	K.Options.Write("HudStyle", "style", "medallions")
-	env.RunTimers()
+	Pick(env, K, "medallions")
 	Same(label .. ", under Medallions", Rect(K), MEDALLIONS)
-	K.Options.Write("HudStyle", "style", "frames")
-	env.RunTimers()
+	Pick(env, K, "frames")
 	Same(label .. ", back under Frames", Rect(K), hand)
 	Clean(label, env, K)
 end
