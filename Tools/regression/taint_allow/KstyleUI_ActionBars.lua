@@ -6,6 +6,16 @@ return {
 			["Slab.hub:SetParent"] = 1,
 		},
 	},
+	["KstyleUI_ActionBars/SlabTrackers.lua"] = {
+		why = "frame is the layout holder of KstyleUI's own class resource row or swing timer (unitframes.resource, meters.swing), never a Blizzard frame. "
+			.. "Only KstyleUI's Layout places them: when their layout changes, when a link, visibility rule or re-registration places them again "
+			.. "without a LayoutChanged, and while the player drags one in Layout Mode, once per frame the cursor moves (Layout.Preview). "
+			.. "The hook is how the Frames tracker strip follows those moves. Restand returns at once unless that strip is shown, then reads "
+			.. "each bar's child frames (each module draws inside one) and places the strip; it never moves the hooked frame.",
+		calls = {
+			["frame:SetPoint"] = 1,
+		},
+	},
 	["KstyleUI_ActionBars/Button.lua"] = {
 		why = "GameTooltip is hidden when the pointer leaves a KstyleUI action button that showed it, and only while that button owns it, as Blizzard's own action buttons do. GameTooltip is not a layout frame.",
 		calls = {
