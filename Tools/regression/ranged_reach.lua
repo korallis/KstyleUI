@@ -600,7 +600,8 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 			end
 			local gemmed = ns.SlabJewels.state.count > 0
 			for _, row in ipairs(ns.SlabTrackers.CLASSES[class] or {}) do gemmed = gemmed or row.seat == "topGem" end
-			assert((build and build.crowns == 0 and tags == 0 or tags > 0) and (#gems > 0) == gemmed, where .. " " .. class .. ": the crown countdowns are measured beside the shown top gem (" .. tags .. " countdowns, " .. #gems .. " gem textures)")
+			local crownless = build and build.crowns == 0
+			assert((crownless and tags == 0 or not crownless and tags > 0) and (#gems > 0) == gemmed, where .. " " .. class .. ": the crown countdowns are measured beside the shown top gem (" .. tags .. " countdowns, " .. #gems .. " gem textures)")
 			-- The Fire mage's orb holds Combustion and its main seats take Arcane Power and Presence of Mind, and the tauren shaman's
 			-- second rail holds War Stomp beside no buff, so neither has a second-rail flight; every other run has one to measure.
 			local buffed = false

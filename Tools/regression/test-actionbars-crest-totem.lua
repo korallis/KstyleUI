@@ -1,4 +1,4 @@
--- test-actionbars-crest-totem.lua: the shaman's totem (KstyleUI_ActionBars/SlabOrb.lua's SHAMAN row). The orb plan's eighth piece gives the shaman its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Elemental's storm fills as Lightning Mastery returns and lights Clearcasting and Water Shield's three globes inside; Enhancement's fills as Rage of the Farseer returns and lights Maelstrom Weapon (a fifth of the rim per stack) and Improved Stormstrike; Restoration's tide fills as Nature's Swiftness returns, lights it inside while it waits and lights Water Shield's globes. Before a tree's spell is learned the totem holds Astral Recall, else Lightning Bolt. The global cooldown alone leaves the storm full and a return flares once. The rail and the cooldown row leave the totem's spell out, the Shock sweep and the storm orbs stay drawn over it, it steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-totem.lua: the shaman's totem (KstyleUI_ActionBars/SlabOrb.lua's SHAMAN row). The orb plan's eighth piece gives the shaman its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Elemental's storm fills as Lightning Mastery returns and lights Clearcasting and Water Shield's three globes inside; Enhancement's fills as Rage of the Farseer returns and lights Maelstrom Weapon (a fifth of the rim per stack) and Improved Stormstrike; Restoration's tide fills as Nature's Swiftness returns, lights it inside while it waits and lights Water Shield's globes. Before a tree's spell is learned the totem holds Astral Recall, else Lightning Bolt. The global cooldown alone leaves the storm full and a return flares once. The rail and the cooldown row leave the totem's spell out, the Shock sweep and the storm orbs stay drawn over it, it steps aside when switched off or under Frames, where Lightning Mastery's crown and cooldown return to the rail or the cooldown row, and, switched or with the talents changed while restricted, hands over in one step once the restriction lifts; only the current tree's sheets and the player's own vessel load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -58,6 +58,10 @@ local function Cooling(env, id, left)
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 end
 
+local function Cast(env, id)
+	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. id, id)
+end
+
 -- Timed(bar) -> the finish of the last duration the engine bound to a status bar.
 local function Timed(bar)
 	local timed = AB.W.LastCall(bar, "SetTimerDuration")
@@ -100,14 +104,14 @@ local function Rim(ns)
 	return on
 end
 
--- Sheets(env) -> "," joined, sorted names of every totem sheet a region of the build was given, so a test sees which art a
--- build loads.
-local function Sheets(env)
+-- Sheets(env, pattern) -> "," joined, sorted names of every sheet matching pattern that a region of the build was given, so a
+-- test sees which art a build loads: the totem's own sheets, or the race vessels.
+local function Sheets(env, pattern)
 	local seen, list = {}, {}
 	for _, frame in ipairs(env._frames) do
 		for _, region in ipairs(frame._regions) do
 			local path = region.GetTexture and tostring(region:GetTexture())
-			local name = path and path:match("Medallions[\\/]Totem[\\/](%w+)%.png$")
+			local name = path and path:match(pattern)
 			if name and not seen[name] then seen[name], list[#list + 1] = true, name end
 		end
 	end
@@ -231,6 +235,17 @@ do
 	Up(env, CLEARCASTING)
 	assert(Lit(orb) == "00", "Clearcasting lights nothing in the Enhancement totem")
 	Up(env, nil)
+	orb.flare.play:Stop()
+	Cast(env, FARSEER)
+	Cooling(env, FARSEER, 180)
+	assert(not orb.ready:IsShown() and orb.spent:IsShown() and Timed(orb.bar) == env._now + 180, "Rage of the Farseer spent: the storm empties and refills over its three minutes")
+	env._now = env._now + 181
+	env._spellCd[FARSEER] = nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown() and orb.flare.play:IsPlaying(), "Rage of the Farseer back: the storm is full and the totem flares")
+	orb.flare.play:Stop()
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(not orb.flare.play:IsPlaying(), "a second ready event flares nothing more")
 	Clean(env, K)
 end
 
@@ -294,6 +309,45 @@ do
 	Clean(env, K)
 end
 
+-- Lightning Mastery cast with the totem showing empties the storm and raises no crown on the rail; with the totem off the rail's
+-- own seat cools and its buff rises to the crown, and under Frames the cooldown row drains its sigil with the buff.
+do
+	local env, K, ns = Shaman(Known(ELEMENTAL), 1)
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb, rail = Seated(ns, "crestOrb"), Seated(ns, "crestRail")
+	Cast(env, MASTERY)
+	Cooling(env, MASTERY, 180)
+	Up(env, MASTERY)
+	assert(orb.spent:IsShown() and Timed(orb.bar) == env._now + 180, "totem on: Lightning Mastery cast empties the storm over three minutes")
+	assert(rail.owner == nil and not rail.made.mastery, "totem on: the rail has no Lightning Mastery seat and raises no crown")
+	Clean(env, K)
+	env, K, ns = Shaman(Known(ELEMENTAL), 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
+	env.SetTarget(true)
+	env.RunTimers()
+	rail = Seated(ns, "crestRail")
+	local seat = assert(rail.made.mastery, "totem off: the rail seats Lightning Mastery")
+	Cast(env, MASTERY)
+	Cooling(env, MASTERY, 180)
+	Up(env, MASTERY)
+	assert(rail.owner == seat and seat.crowned:IsShown(), "totem off: Lightning Mastery's buff rises to the rail's crown")
+	assert(AB.W.LastCall(seat.sweep, "SetCooldownFromDurationObject"), "totem off: the rail's Lightning Mastery seat sweeps its cooldown")
+	Clean(env, K)
+	env, K, ns = Shaman(Known(ELEMENTAL), 1, nil, { frames = true })
+	Cast(env, MASTERY)
+	Cooling(env, MASTERY, 180)
+	Up(env, MASTERY)
+	local sigil
+	for _, p in pairs(ns.SlabTrackers.state.form.pieces) do
+		for _, b in ipairs(p.spec and p.spec.key == "crestCooldowns" and p.sigils or {}) do
+			if b.at and b.family.spells[1] == MASTERY then sigil = b end
+		end
+	end
+	local drain = sigil and AB.W.LastCall(sigil.timer, "SetCooldownFromDurationObject")
+	assert(drain and drain[1].finish == env._now + 15, "under Frames: the cooldown row drains Lightning Mastery's sigil with its fifteen-second buff")
+	Clean(env, K)
+end
+
 -- Switched off, or under Frames, the totem steps aside and Lightning Mastery goes back to the rail.
 do
 	local env, K, ns = Shaman(Known(ELEMENTAL), 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
@@ -353,19 +407,50 @@ do
 	Clean(env, K)
 end
 
--- Only the current tree's sheets load, and only while the totem shows: a fresh build switched off or under Frames loads none.
+-- A talent change while the game holds the crest keeps the totem's tree and spell with the rail's seats: the Elemental totem
+-- and its seats stand until the restriction lifts, then the Restoration totem takes Nature's Swiftness off the rail in one step.
+do
+	local env, K, ns = Shaman(Known(ELEMENTAL, RESTORATION), 1)
+	local tree = 1
+	env.C_SpecializationInfo = { GetSpecialization = function() return tree end }
+	env.FireEvent("ACTIVE_TALENT_GROUP_CHANGED")
+	env.RunTimers()
+	local orb, seats = Seated(ns, "crestOrb"), Seats(ns)
+	assert(orb.school == "Elemental" and ns.SlabOrb.Held() == MASTERY and seats:find(",swiftness,", 1, true), "Elemental before the restriction: " .. seats)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	tree = 3
+	env.FireEvent("ACTIVE_TALENT_GROUP_CHANGED")
+	env.RunTimers()
+	orb = Seated(ns, "crestOrb")
+	assert(orb and orb.school == "Elemental" and orb.spec.spell == MASTERY and Seats(ns) == seats,
+		"restricted, the Elemental totem and its seats stand: " .. tostring(orb and orb.school) .. " | " .. Seats(ns))
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	orb, seats = Seated(ns, "crestOrb"), Seats(ns)
+	assert(orb and orb.school == "Restoration" and orb.spec.spell == SWIFT and ns.SlabOrb.Held() == SWIFT and not seats:find(",swiftness,", 1, true),
+		"released, the Restoration totem takes Nature's Swiftness: " .. tostring(orb and orb.school) .. " | " .. seats)
+	Clean(env, K)
+end
+
+-- Only the current tree's sheets and the player's own race vessel load, and only while the totem shows: a fresh build switched
+-- off or under Frames loads none.
 for _, case in ipairs({
-	{ known = Known(ELEMENTAL), tree = 1, sheets = ",CoreElemental,Frame,Globe1,Globe2,Globe3,LightElemental,MeniscusElemental,Static," },
-	{ known = Known(ENHANCEMENT), tree = 2, sheets = ",CoreEnhancement,Frame,LightEnhancement,Maelstrom,MeniscusEnhancement,Stormstrike," },
-	{ known = Known(RESTORATION), tree = 3, sheets = ",CoreRestoration,Frame,Globe1,Globe2,Globe3,LightRestoration,MeniscusRestoration,Swift," },
-	{ known = Known(ELEMENTAL), tree = 1, off = true, sheets = ",," },
-	{ known = Known(ELEMENTAL), tree = 1, frames = true, sheets = ",," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",VesselTroll,", sheets = ",CoreElemental,Frame,Globe1,Globe2,Globe3,LightElemental,MeniscusElemental,Static," },
+	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",VesselTauren,", sheets = ",CoreEnhancement,Frame,LightEnhancement,Maelstrom,MeniscusEnhancement,Stormstrike," },
+	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",VesselOrc,", sheets = ",CoreRestoration,Frame,Globe1,Globe2,Globe3,LightRestoration,MeniscusRestoration,Swift," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", off = true, vessels = ",,", sheets = ",," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", frames = true, vessels = ",,", sheets = ",," },
 }) do
 	local opts = { frames = case.frames }
 	if case.off then opts.before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end end
-	local env, K = Shaman(case.known, case.tree, nil, opts)
-	local sheets = Sheets(env)
-	assert(sheets == case.sheets, "tree " .. case.tree .. (case.off and " switched off" or case.frames and " under Frames" or "") .. " loads " .. sheets .. ", not " .. case.sheets)
+	local env, K = Shaman(case.known, case.tree, case.race, opts)
+	local what = case.race .. " tree " .. case.tree .. (case.off and " switched off" or case.frames and " under Frames" or "")
+	local vessels = Sheets(env, "[\\/](Vessel%w+)%.png$")
+	assert(vessels == case.vessels, what .. " loads the vessels " .. vessels .. ", not " .. case.vessels)
+	local sheets = Sheets(env, "Medallions[\\/]Totem[\\/](%w+)%.png$")
+	assert(sheets == case.sheets, what .. " loads " .. sheets .. ", not " .. case.sheets)
 	Clean(env, K)
 end
 
