@@ -1070,6 +1070,10 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		local _, upper = Layouts.ActionBarFootprint(class, "actionbars.bar4", "medallions")
 		local _, _, _, usual = Layouts.MedallionsGroup(class)
 		height = upper + math.max(0, height - usual)
+	elseif kind == "rows" and (group == "units" or group == "casts") and key ~= "combattext.player" then
+		local _, upper = Layouts.ActionBarFootprint(class, "actionbars.bar4", "medallions")
+		local _, _, _, usual = Layouts.MedallionsGroup(class)
+		height = height + (upper - usual)
 	end
 	if kind == "rows" and group == "units" then
 		return { anchor = base.anchor, x = base.x, y = base.y + height + gap + 2, width = base.width, height = base.height }
