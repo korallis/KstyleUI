@@ -177,31 +177,39 @@ local function OnProfile()
 end
 
 local function Placed(saved, kept)
-	return saved.anchor == kept.anchor and saved.x == kept.x and saved.y == kept.y and saved.scale == kept.scale
-end
-
-local function Current(store, kept)
-	return type(kept) == "table" and kept.anchor ~= nil and K.Store.Module(SECTION) == store and kept.layout == K.Layout.Identity()
-		and Placed(K.Layout.Saved(CREST_KEY) or {}, kept)
+	return type(saved) == "table" and type(kept) == "table" and kept.anchor ~= nil
+		and saved.anchor == kept.anchor and saved.x == kept.x and saved.y == kept.y
 end
 
 function Show.Keep(place, before)
-	local store = K.Store.Module(SECTION)
-	local old = store.kept
-	local was = Current(store, old) and old.was or before or {}
-	store.kept = { layout = K.Layout.Identity(), anchor = place.anchor, x = place.x, y = place.y, scale = place.scale,
+	local id = K.Layout.Identity()
+	if not id then return end
+	local marks = K.Store.Module(SECTION).kept
+	local old = marks[id]
+	local was = Placed(before, old) and old.was or before or {}
+	marks[id] = { anchor = place.anchor, x = place.x, y = place.y, scale = place.scale,
 		was = { anchor = was.anchor, x = was.x, y = was.y, scale = was.scale } }
+end
+
+local function Mark(store)
+	local id = K.Layout.Identity()
+	if not id or K.Store.Module(SECTION) ~= store then return end
+	local mark = store.kept[id]
+	if Placed(K.Layout.Saved(CREST_KEY), mark) then
+		return id, mark
+	end
 end
 
 function Show.Unkeep()
 	local store = K.Store.Module(SECTION)
-	if not Current(store, store.kept) then return end
+	if not Mark(store) then return end
 	K.Combat.Queue(function()
-		local kept = store.kept
-		if not Current(store, kept) then return end
-		local saved, was = K.Layout.Saved(CREST_KEY), kept.was or {}
-		saved.anchor, saved.x, saved.y, saved.scale = was.anchor, was.x, was.y, was.scale
-		store.kept = {}
+		local id, mark = Mark(store)
+		if not id then return end
+		local saved, was = K.Layout.Saved(CREST_KEY), mark.was or {}
+		if saved.scale == mark.scale then saved.scale = was.scale end
+		saved.anchor, saved.x, saved.y = was.anchor, was.x, was.y
+		store.kept[id] = nil
 		K.Layout.Save(CREST_KEY, saved)
 	end)
 end
