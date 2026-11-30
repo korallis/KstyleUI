@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, and the move leaves the focus frame, its target and combat text where they are.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on takes the move away and brings it back.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout, game)
@@ -100,8 +100,8 @@ do
 	assert(K.Scale.AppliedUserScale() == 0.890625, label .. ": keep the HUD at 0.890625, got " .. K.Scale.AppliedUserScale())
 end
 -- The independent review: the lift reached the focus frame, its target, your combat text and a detached swing timer, which
--- stand far from bars 1 and 2, and still ran with Action Bars turned off. Like Two rows on the slab, it moves the player and
--- target frames with the pet, the target of target, the cast bars, the class resource and a swing timer attached to them.
+-- stand far from bars 1 and 2. Like Two rows on the slab, it moves the player and target frames with the pet, the target of
+-- target, the cast bars, the class resource and a swing timer attached to them.
 do
 	local env, K = Fresh(3840, 1600, "Healer")
 	local follow = { "unitframes.player", "unitframes.target", "unitframes.pet", "unitframes.targettarget", "unitframes.castbar.player", "unitframes.castbar.target", "unitframes.resource" }
@@ -129,9 +129,34 @@ do
 	K.Options.Write("Meters", "swing.attached", false)
 	env.RunTimers()
 	assert(Rise({ "meters.swing" })["meters.swing"] == 0, label .. ": a detached swing timer stays where it is")
-	K.Modules.Disable("ActionBars")
-	env.RunTimers()
-	assert(Rise({ "unitframes.player" })["unitframes.player"] == 0, label .. ": with Action Bars off the player frame stays where it is")
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+end
+-- The independent review: the lift ran with Action Bars turned off, and once it no longer did, turning Action Bars off or
+-- back on left the frames where they were until a Button size changed. Button size stays at 64 between the switches here.
+-- Following the game's UI scale keeps the HUD the same size with Action Bars off, so the frames' places compare exactly.
+do
+	local width, height = 3840, 1600
+	local env, K = Fresh(width, height, "Healer", 0.8)
+	local label = "Medallions slab, Healer at 3840x1600 following the game's UI scale, bars 1 and 2 at Button size 64"
+	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
+	local function Places()
+		local out = {}
+		for _, key in ipairs(keys) do out[key] = K.Layout.Element(key).frame:GetBottom() end
+		return out
+	end
+	Size(env, K, 59)
+	local still = Places()
+	Size(env, K, 64)
+	local lifted = Places()
+	assert(lifted["unitframes.player"] > still["unitframes.player"], label .. ": the player frame moves up")
+	K.Options.Write("ActionBars", "enabled", false)
+	env.RunTimers()
+	local off = Places()
+	for _, key in ipairs(keys) do assert(off[key] == still[key], label .. ", Action Bars off: " .. key .. " goes back to " .. still[key] .. ", got " .. off[key]) end
+	K.Options.Write("ActionBars", "enabled", true)
+	env.RunTimers()
+	local on = Places()
+	for _, key in ipairs(keys) do assert(on[key] == lifted[key], label .. ", Action Bars back on: " .. key .. " moves back up to " .. lifted[key] .. ", got " .. on[key]) end
+	Clear(env, K, height, label .. ", Action Bars back on")
 end
 print("hud bar shapes cast clear ok: the cast bars on the player and target frames cover no row of bars 1 and 2 above Button size 59")
