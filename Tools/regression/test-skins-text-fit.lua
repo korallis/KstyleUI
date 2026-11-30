@@ -102,11 +102,11 @@ do
 end
 
 -- Mail: the Send Mail Subject box ends inside the window on every client language --------------------------
--- A crewmate measured the skinned Subject box running about 7 units past the mail window on Chinese clients:
--- Blizzard_MailFrame's Localization.lua moves the To box in and narrows only the Subject box's border art, and the
--- skin draws its tile on the box. MailFrame.xml hangs the 220-unit Subject box under the To box, 90 units in; the
--- Chinese clients move it to 125, so it ends at 310 only once the skin fits it to its art. The review of the fix
--- ruled that the Spanish (100 in) and Korean (107 in) boxes, which already fit, keep Blizzard's 220 units.
+-- MailFrame.xml hangs the 220-unit Subject box under the To box, 90 units in, so it ends 310 units in. On some clients
+-- Blizzard_MailFrame's Localization.lua moves the To box in and narrows only the Subject box's border art, never the
+-- box, while the skin draws its tile on the box. Chinese clients move it to 125, where 220 units would carry the tile
+-- about 7 units past the 338-unit window, so the skin fits the box to its art and it ends at 310. Spanish (100 in) and
+-- Korean (107 in) boxes still end inside the window at 220 units, so they keep Blizzard's typing room.
 -- Each row: the client language, the Subject box's left and right edges in units from the form's left edge.
 
 for _, case in ipairs({
@@ -135,8 +135,8 @@ for _, case in ipairs({
 	assert(#env._errors == 0 and K.ErrorCount() == 0, locale .. ": " .. tostring(env._errors[1]))
 end
 
--- The review of the fix found the width written even when the kit had skipped a forbidden Subject box; the client
--- refuses any call on a forbidden frame, and the error would stop the rest of the mail skin.
+-- A forbidden Subject box keeps its width: the client refuses any call on a forbidden frame, and that error would
+-- stop the rest of the mail skin.
 
 do
 	local env, K, ns = Open("mail", function(e)
