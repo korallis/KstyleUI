@@ -1456,18 +1456,26 @@ function Layouts.SlabLifts(key)
 	return (group == "units" or group == "casts") and not ROWS_LIFT_KEPT[key] or (cooldown or key == "meters.swing") and AttachedOn(cooldown)
 end
 
-local function SlabReach(class, key)
+local drawn = {}
+
+local function SlabReach(class, key, live)
 	if not Layouts.SlabLifts(key) then return 0 end
 	local slab, units = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_UNITS
-	local _, _, size, _, saved, cfg, grid = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
-	if (cfg.size or grid.size) <= units.clearFrom or saved.enabled ~= true or not Layouts.SlabJoined(saved) or saved.extraBarsApplied == "rows" or saved.extraBarsApplied == "fives" then return 0 end
-	if cfg.enabled == false and (saved.bar2 or {}).enabled == false then return 0 end
-	local _, _, _, usual = Layouts.MedallionsGroup(class)
-	local over = size - usual - (slab.pad + units.lift - units.powerReserve)
+	local held = live and InCombatLockdown()
+	local size, on = drawn.size, drawn.on
+	if not (held and size) then
+		local _, _, _, _, saved, cfg, grid = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
+		size = cfg.size or grid.size
+		on = saved.enabled == true and Layouts.SlabJoined(saved) and saved.extraBarsApplied ~= "rows" and saved.extraBarsApplied ~= "fives" and not (cfg.enabled == false and (saved.bar2 or {}).enabled == false)
+		if live and not held then drawn.size, drawn.on = size, on end
+	end
+	if not on or size <= units.clearFrom then return 0 end
+	local _, _, _, usual, cell = Layouts.MedallionsGroup(class)
+	local over = cell * size / GRIDS["actionbars.bar1"].size - usual - (slab.pad + units.lift - units.powerReserve)
 	return over > -units.barClear and over + units.barClear or 0
 end
 
-function Layouts.BarLift(class, key, style)
+function Layouts.BarLift(class, key, style, live)
 	style = style or ns.HudStyle.Current()
 	local above = key ~= "unitframes.boss" and (key:match("^unitframes%.") or key:match("^cooldowns%.") or key == "meters.swing" or key == "combattext.player")
 	if not (above or key == "actionbars.bar2" and style ~= "medallions") then return 0 end
@@ -1480,7 +1488,7 @@ function Layouts.BarLift(class, key, style)
 		return (rows - 1) * (size + gap) + (grow and math.max(0, size - grid.size) or 0)
 	end
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
-	if style == "medallions" then return math.max(first, second, SlabReach(class, key)) end
+	if style == "medallions" then return math.max(first, second, SlabReach(class, key, live)) end
 	return above and first + second or first
 end
 

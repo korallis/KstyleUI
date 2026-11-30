@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars without placing anything else again.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars, the switch placing nothing else again, and moving or hiding the data bar in combat keeps the frames clear of the bars still shown.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout, game)
@@ -137,7 +137,9 @@ end
 -- In combat Action Bars starts and stops only when combat ends, and the frames dropped at once onto bars 1 and 2 still
 -- shown, where both cast bars covered 7 pixel rows until combat ended; the frames now move when the bars do. The bars take
 -- a new Button size only when combat ends too, and the review found the frames dropping the same way when Button size
--- changed in combat after Action Bars was turned off; so did a smaller Button size in combat.
+-- changed in combat after Action Bars was turned off; so did a smaller Button size in combat. Turning the data bar off or
+-- moving it places every frame again at once, also in combat, and the review found that placing the frames from the
+-- pending switch and Button size dropped them onto the bars still shown at 64 the same way.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer", 0.8)
@@ -159,6 +161,13 @@ do
 		env.FireEvent("PLAYER_REGEN_ENABLED")
 		env.RunTimers()
 	end
+	local function DataBar(state)
+		for _, change in ipairs({ { "strip.enabled", false, "turned off" }, { "strip.enabled", true, "turned back on" }, { "strip.placement", "rail", "moved to the rail" }, { "strip.placement", "dock", "moved back to the dock" } }) do
+			K.Options.Write("DataBars", change[1], change[2])
+			env.RunTimers()
+			Clear(env, K, height, label .. ", " .. state .. ", then the data bar " .. change[3])
+		end
+	end
 	local still, lifted = {}, {}
 	Size(env, K, 59)
 	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
@@ -174,6 +183,7 @@ do
 	Clear(env, K, height, label .. ", Action Bars off in combat while the bars still show")
 	Size(env, K, 63)
 	Clear(env, K, height, label .. ", Action Bars off in combat, then Button size 63 while the bars still show at 64")
+	DataBar("Action Bars off and Button size 63 in combat while the bars still show at 64")
 	EndCombat()
 	Expect(still, "Action Bars off once combat ends")
 	Size(env, K, 64)
@@ -184,6 +194,7 @@ do
 	env.SetCombat(true)
 	Size(env, K, 59)
 	Clear(env, K, height, label .. ", Button size 59 in combat while the bars still show at 64")
+	DataBar("Button size 59 in combat while the bars still show at 64")
 	EndCombat()
 	Expect(still, "Button size 59 in combat, once combat ends")
 end
