@@ -1267,10 +1267,13 @@ do
 end
 
 -- Every mage and warlock rail medal draws a sigil and burns an aura sheet, never a spell's icon, as the crest's artwork direction
--- asks (animated spell-effect auras made in Blender): Cone of Cold, Death Coil, Inferno, Soul Fire, Soulstone and Ritual of Doom,
--- which showed their game icons, burn their own sigils' sheets and keep those sigils as the steel mark over the cooldown.
+-- asks (animated spell-effect auras made in Blender). Each named one burns its own sigil's sheet and keeps that sigil as the steel
+-- mark over the cooldown: the mage's Cold Snap, Fire Blast, Blast Wave and Ice Barrier, and Cone of Cold, Death Coil, Inferno,
+-- Soul Fire, Soulstone and Ritual of Doom, which showed their game icons until they had sigils. The warlock also knows Curse of
+-- Doom, which the torment spire draws, and Shadowburn, which only names the tree; neither takes a seat or shows an icon.
 do
-	local OWN = { cone = "Cone", coil = "Coil", inferno = "Inferno", soulfire = "SoulFire", soulstone = "Soulstone", ritual = "Ritual" }
+	local OWN = { snap = "ColdSnap", blast = "FireBlast", blastWave = "BlastWave", barrier = "IceBarrier",
+		cone = "Cone", coil = "Coil", inferno = "Inferno", soulfire = "SoulFire", soulstone = "Soulstone", ritual = "Ritual" }
 	local function Draws(frame, file)
 		for _, region in ipairs(frame._regions) do
 			local texture = region._state and region._state.Texture
@@ -1301,6 +1304,24 @@ do
 	for key in pairs(OWN) do
 		assert(seen[key], key .. " stands on a mage's or warlock's rail")
 	end
+end
+
+-- The rail keeps a round-icon stand-in for an ability registered without a sigil, though no shipped seat lacks one: a test-only
+-- Cone of Cold with its sigil taken away draws the spell's own icon in colour and greys it for the steel mark over the cooldown.
+do
+	local env, K, ns = New("MAGE", { known = { 120, 11958, 12051 }, tree = 2, before = function(_, _, addon) addon.SlabRail.data.abilities.cone.sigil = nil end })
+	local cone = Rail(ns).made.cone
+	local function Icon(frame)
+		for _, region in ipairs(frame._regions) do
+			local texture = region._state and region._state.Texture
+			if texture and texture[1] == 1000000 + 120 then return region end
+		end
+	end
+	local face, mark = Icon(cone), Icon(cone.cold)
+	local function Grey(region) return (region._state.Desaturated or {})[1] == true end
+	assert(not cone.ability.sigil and face and not Grey(face), "a seat with no sigil draws the spell's own icon in colour")
+	assert(mark and Grey(mark), "and greys it for the steel mark over the cooldown")
+	Clean(env, K)
 end
 
 -- Death Coil, a new sigil with no buff to crown, at Full, Calm and Off: ready, it burns its own sheet, looping only at Full and
