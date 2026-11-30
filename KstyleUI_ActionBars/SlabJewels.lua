@@ -299,6 +299,10 @@ local function Empty(value, top)
 	return not IsSecret(value) and type(value) == "number" and value < top
 end
 
+local function Crossed(value, was, top)
+	return IsSecret(value) or IsSecret(was) or type(value) ~= "number" or type(was) ~= "number" or (value >= top) ~= (was >= top)
+end
+
 local function Feed(bar, value, top, crossed)
 	if crossed or not bar.fleeting then
 		bar:SetValue(value)
@@ -329,10 +333,9 @@ local function Points(event)
 	end
 	state.points, state.seen = points, true
 	local moving = Effects.Allows("flare")
-	local readable = moving and not IsSecret(points) and not IsSecret(was) and type(points) == "number" and type(was) == "number"
 	for i = 1, state.count do
 		local jewel = state.jewels[i]
-		local crossed = not readable or (points >= i) ~= (was >= i)
+		local crossed = not moving or Crossed(points, was, i)
 		for _, key in ipairs(NOW) do
 			Feed(jewel[key], points, i, crossed)
 		end
@@ -351,7 +354,7 @@ local function Points(event)
 		ring.now.glyphs:SetValue(points)
 		ring.now.halo:SetValue(points)
 		local count = state.count
-		if not readable or (points >= count) ~= (was >= count) then
+		if not moving or Crossed(points, was, count) then
 			ring.was.glyphs:SetValue(was)
 			ring.was.halo:SetValue(was)
 			Restart(ring.now.fade, moving and not Empty(points, count))
