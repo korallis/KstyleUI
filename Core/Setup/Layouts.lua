@@ -1527,14 +1527,14 @@ function Layouts.BarLift(class, key, style, live)
 	if style == "medallions" then
 		local crest, reach = Layouts.CrestLift(key), SlabReach(class, key, live)
 		if crest > 0 then
-			local grow = drawn.grow
-			if not (live and InCombatLockdown() and grow) then
+			local rise = drawn.rise
+			if not (live and InCombatLockdown() and rise) then
 				local upper = ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied
 				local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
-				grow = (upper == "rows" or upper == "fives") and 0 or (tall or 0) - select(4, Layouts.MedallionsGroup(class))
-				if live then drawn.grow = grow end
+				rise = (upper == "rows" or upper == "fives") and 0 or (tall or 0) - select(4, Layouts.MedallionsGroup(class))
+				if live then drawn.rise = rise end
 			end
-			reach = math.max(reach, grow)
+			reach = math.max(reach, rise)
 		end
 		return math.max(first, second, reach) + crest
 	end
