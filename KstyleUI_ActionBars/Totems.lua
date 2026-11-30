@@ -655,8 +655,9 @@ local function OnUsable()
 end
 
 local function OnReadable()
-	for _, b in ipairs(state.sockets) do PaintSpire(b, false) end
-	PaintRing()
+	for _, b in ipairs(state.sockets) do
+		Medals.Settle(b.spire.fire, IsSecret((GetTotemInfo(b.element.slot))))
+	end
 end
 
 local function OnMotion()

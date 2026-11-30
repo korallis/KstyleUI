@@ -263,7 +263,15 @@ do
 	assert(r + g + b == 0, "the fire spire's steel is drawn black under its aura")
 	assert(File(s.fire) == K.Tokens.Texture("auraPipSpireFire102") and File(s.fire.still) == File(s.fire), "the fire spire burns the fire sheet baked at its angle, its loop and its first frame")
 	assert(File(air.fire) == nil, "an element with no known totem loads no sheet")
-	assert(select(2, s.fire:GetParent():GetPoint(1)) == s.lit:GetStatusBarTexture(), "the aura burns inside a clip that follows the draining fill")
+	local clip, fill = s.fire:GetParent(), s.lit:GetStatusBarTexture()
+	-- SPIRE is 34 and the spire sheets span 1.25 spires (Core/Tokens.lua), so the clip reaches 4.25 past each side and the foot of the fill.
+	local a, z = { clip:GetPoint(1) }, { clip:GetPoint(2) }
+	assert(s.fire.still:GetParent() == clip and clip:DoesClipChildren() and a[1] == "TOPLEFT" and a[2] == fill and a[3] == "TOPLEFT" and a[4] == -4.25 and a[5] == 0
+		and z[1] == "BOTTOMRIGHT" and z[2] == fill and z[3] == "BOTTOMRIGHT" and z[4] == 4.25 and z[5] == -4.25, "the aura burns inside a clip that follows the draining fill")
+	for _, t in ipairs({ s.fire, s.fire.still }) do
+		local left, right, top, bottom = t:GetTexCoord()
+		assert(left == 0 and right == 0.25 and top == 0 and bottom == 0.25, "the aura rests on its sheet's first frame")
+	end
 	Drop(env, 1, 100)
 	assert(s.fire:IsRectValid() and s.fire.still:IsRectValid(), "the aura, built while its spire was dark, is anchored again as the totem first lights it")
 	assert(ns.Slab.Resting() and Still(), "on the resting crest a dropped totem's spire shows its aura's first frame")
@@ -280,9 +288,11 @@ do
 	assert(not s.fire.loop:IsPlaying(), "an expired totem's dark spire plays no aura")
 	Drop(env, 1, 200, true)
 	assert(Still(), "while the slot's boolean is secret the spire holds its aura's first frame")
+	assert(s.flare.anim:IsPlaying() and s.ignite:IsPlaying(), "the secret drop flares and ignites the spire")
 	env._totems[1] = { have = true, start = 200, duration = 20, finish = 220 }
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	assert(Burning(), "once the slot reads again the aura loops, with no totem update")
+	assert(s.flare.anim:IsPlaying() and s.ignite:IsPlaying(), "and the drop's flare and ignite play on")
 	KNOWN[4] = { 8512 }
 	ns.Totems.Update()
 	env.RunTimers()
