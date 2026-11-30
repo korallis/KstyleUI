@@ -611,7 +611,7 @@ do
 	-- disallowed ... UntrustedLayoutScriptExecution": the fuse's copies for the other motion levels anchored a frame
 	-- outside its aura slot to the slot's art (aura_slots.lua models the refusal).
 	assert(poly.twins and #poly.twins == 2 and intellect.twins and #intellect.twins == 2,
-		"Polymorph's fuse and Arcane Intellect's runes build a copy for each other motion level")
+		"Polymorph's fuse and the Arcane Intellect mist band build a copy for each other motion level")
 	assert(#Unbuilt(env) == 0, "every piece of a level-8 mage's crest builds: " .. table.concat(Unbuilt(env), "; "))
 	Slots.Set(env, "target", { { id = 116, icon = 135846, harmful = true, mine = true, start = 0, duration = 9 }, { id = 118, icon = 136071, harmful = true, mine = true, start = 0, duration = 50 } })
 	assert(ps and chill.lit:IsShown() and poly.lit:IsShown(), "your Frostbolt and Polymorph light the frost and the fuse")
