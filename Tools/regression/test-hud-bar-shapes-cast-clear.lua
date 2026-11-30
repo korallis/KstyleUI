@@ -201,9 +201,10 @@ do
 end
 -- The independent review: after a reload in combat Action Bars draws the saved Button size 64 at login, but nothing had
 -- yet recorded the bars as drawn, so Button size 59 or Action Bars turned off in that first fight, then a data bar change,
--- dropped the frames onto the bars still shown at 64 the same way. After such a reload the cast bars on the frames show no
--- cast until one starts after that fight, so in the first fight they draw nothing to measure; the frames and both cast
--- bars must stand where a session at Button size 64 places them, where the cases above find the cast bars clear.
+-- dropped the frames onto the bars still shown at 64 the same way. Combat lockdown is already on at login here, so the cast
+-- bars on the frames stay hidden through that first fight and draw nothing to measure; a cast still going shows once combat
+-- ends and the frames lay out again. The frames and both cast bars must stand where a session at Button size 64 places
+-- them, where the cases above find the cast bars clear.
 do
 	local width, height, game = 3840, 1600, 0.8
 	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
