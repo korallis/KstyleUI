@@ -1,15 +1,20 @@
--- test-actionbars-medallions-rows-wide-bar4.lua: from a stub-client report: with the Medallions Extra bars layout on Two rows on the slab, bar 4 raised on its own to a larger Button size than bar 1's keeps its buttons and plate off the crest and off bar 5, joined and with Join bars 1 and 2 in the slab off, and keeps its plate out of the chat window: bar 4 lines its crest-side edge up with bar 1's and grows outward, and the interface size counts its plate where it reaches past its buttons on that side; setting the size back puts bar 4 back where the preset put it.
+-- test-actionbars-medallions-rows-wide-bar4.lua: from a stub-client report and its review: with the Medallions Extra bars layout on Two rows on the slab, bar 4 raised on its own to a larger Button size than bar 1's keeps its buttons and plate off the crest, off bar 5, off the pet and stance bars and out of the chat window, joined and with Join bars 1 and 2 in the slab off, also a chat window the player moved there: bar 4 lines its crest-side edge up with bar 1's and grows outward, at 21:9 and wider the pet and stance bars rise over it, a saved chat window lifts it without moving, and the interface size counts its plate where it reaches past its buttons on that side only while the plate draws; setting the size back puts bar 4 back where the preset put it.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 -- Centred over bar 1 at 1920x1080, joined, bar 4 at 64 covered the crest ring (buttons 487..1286 against the ring 1107..1257) and 25.85 units of bar 5's
 -- buttons. Lined up with bar 1 and counted by its buttons alone, its plate reached 7.11 units into the chat window at 1366x768 Healer and 4.27 at 2560x1080;
--- centred at 3456x2234 with bar 4 at 49 its plate already reached the chat window.
+-- centred at 3456x2234 with bar 4 at 49 its plate already reached the chat window. Grown outward at 3440x1440 DPS it covered 31 units of the stance
+-- buttons at 55 and 65 at 64, which stand level with bar 4's row there. The saved chat window's right edge stands left of where the centred bar 4's plate
+-- stood at 64, so it was clear before the change, and its bottom stands over the slab, so it is clear before bar 4 is raised.
 local CASES = {
 	{ 1920, 1080, "DPS", { bar4 = 64 }, setBack = true },
 	{ 1920, 1080, "DPS", { bar4 = 64 }, slab = false },
+	{ 1920, 1080, "DPS", { bar4 = 64 }, chat = { anchor = "BOTTOMLEFT", x = 238, y = 150 } },
 	{ 1920, 1080, "Tank", { bar4 = 64, bar5 = 64 } },
 	{ 1366, 768, "Healer", { bar4 = 64 } },
-	{ 2560, 1080, "Tank", { bar4 = 64 } },
+	{ 2560, 1080, "Tank", { bar4 = 64 }, panels = true },
+	{ 3440, 1440, "DPS", { bar4 = 55 } },
+	{ 3440, 1440, "DPS", { bar4 = 64 }, slab = false },
 	{ 3456, 2234, "DPS", { bar4 = 49 } },
 }
 
@@ -48,14 +53,14 @@ local function Reach(rect, ring)
 end
 
 local checked = 0
-local function Check(env, K, label)
+local function Check(env, K, label, case)
 	local ab = env._addons.KstyleUI_ActionBars
 	local root = K.Scale.Root()
 	-- Buttons snap to whole pixels, so an edge that lines up can land one pixel, plus float error, past the edge it lines up with.
 	local pixel = K.Scale.Pixel(1) + 1e-6
 	local ring = InRoot(root, ab.Slab.hub)
 	local drawn = {}
-	for _, key in ipairs({ "bar1", "bar4", "bar5" }) do drawn[key] = Drawn(root, ab.bars[key]) end
+	for _, key in ipairs({ "bar1", "bar4", "bar5", "stance" }) do drawn[key] = Drawn(root, ab.bars[key]) end
 	local upper, lower = drawn.bar4, drawn.bar1
 	assert(upper[2] > lower[4], string.format("%s: bar 4's buttons (bottom %.1f) stand above bar 1's (top %.1f)", label, upper[2], lower[4]))
 	Apart(label, "bar 4's buttons and the drawn crest ring", upper, ring)
@@ -72,21 +77,36 @@ local function Check(env, K, label)
 	Apart(label, "bar 4's and bar 5's buttons", upper, drawn.bar5)
 	Apart(label, "bar 4's plate and bar 5's buttons", plate, drawn.bar5)
 	local plate5 = ab.Slab.sides.bar5
-	if plate5 and plate5:IsVisible() then Apart(label, "bar 4's buttons and bar 5's plate", upper, InRoot(root, plate5)) end
+	if case[4].bar5 then
+		assert(plate5 and plate5:IsVisible(), label .. ": bar 5 wears its own plate")
+		Apart(label, "bar 4's buttons and bar 5's plate", upper, InRoot(root, plate5))
+		Apart(label, "bar 4's and bar 5's plates", plate, InRoot(root, plate5))
+	end
+	-- The pet bar shows only with a pet out, so its place stands in for it, grown by the pad its plate reaches past its buttons.
+	Apart(label, "bar 4's and the stance bar's buttons", upper, drawn.stance)
+	Apart(label, "bar 4's plate and the stance bar's plate", plate, InRoot(root, ab.Slab.sides.stance))
+	local pl, pb, pw, ph = K.Layout.Rect("actionbars.pet")
+	local pad = K.Setup.Layouts.MEDALLIONS_SIDE.pad
+	Apart(label, "bar 4's plate and the pet bar's plate", plate, { pl - pad, pb - pad, pl + pw + pad, pb + ph + pad })
 	local chat = InRoot(root, K.Layout.Element("chat.main").frame)
 	Apart(label, "bar 4's buttons and the chat window", upper, chat)
 	Apart(label, "bar 4's plate and the chat window", plate, chat)
-	-- The automatic interface size fits the places Positions gives, so bar 4 must be counted where it is drawn.
+	-- The automatic interface size fits the places Positions gives, so bar 4 must be counted where it is drawn; over a saved chat window Layout lifts it.
 	local place = K.Setup.Layouts.Positions(K.Store.Module("Layout").preset, "medallions", K.Scale.Aspect())["actionbars.bar4"]
 	local centre = (upper[1] + upper[3]) / 2 - K.Layout.RootSize() / 2
-	assert(place.anchor == "BOTTOM" and math.abs(upper[2] - place.y) <= pixel and math.abs(centre - place.x) <= pixel,
+	local level = case.chat and upper[2] > place.y + pixel or not case.chat and math.abs(upper[2] - place.y) <= pixel
+	assert(place.anchor == "BOTTOM" and level and math.abs(centre - place.x) <= pixel,
 		string.format("%s: the size calculation counts bar 4 where it is drawn (bottom %.1f, centre %.1f; counted %.1f, %.1f)", label, upper[2], centre, place.y, place.x))
 	assert(#env._errors == 0 and K.ErrorCount() == 0, label .. ": " .. tostring(env._errors[1]))
 	checked = checked + 1
 end
 
 local function Open(case)
-	local env, K = Suite.New(nil, case[1], case[2], function(e) e.GetTime = function() return e._time or 0 end end, function(_, K)
+	local env, K = Suite.New(nil, case[1], case[2], function(e)
+		e.GetTime = function() return e._time or 0 end
+		e.GetNumShapeshiftForms = function() return 2 end
+		e.GetShapeshiftFormInfo = function(i) return 136116, i == 1, true, 100 + i end
+	end, function(_, K)
 		local choice = K.Setup.NewChoice()
 		choice.hudStyle, choice.layout = "medallions", case[3]
 		assert(K.Setup.Apply(choice))
@@ -103,22 +123,56 @@ for _, case in ipairs(CASES) do
 	local sizes = {}
 	for bar, size in pairs(case[4]) do sizes[#sizes + 1] = bar .. " " .. size end
 	table.sort(sizes)
-	local label = string.format("%dx%d %s%s, %s", case[1], case[2], case[3], case.slab == false and ", Join off" or "", table.concat(sizes, ", "))
+	local label = string.format("%dx%d %s%s, %s%s", case[1], case[2], case[3], case.slab == false and ", Join off" or "", table.concat(sizes, ", "), case.chat and ", saved chat window" or "")
 	local env, K = Open(case)
-	local bars = K.Store.Module("ActionBars")
+	local bars, positions = K.Store.Module("ActionBars"), K.Store.Layout()
+	local ab = env._addons.KstyleUI_ActionBars
 	assert(bars.extraBarsApplied == "rows" and K.Setup.Layouts.SlabJoined(bars) == (case.slab ~= false), label .. ": the choices applied")
-	local picked = { size = bars.bar4.size, rect = Drawn(K.Scale.Root(), env._addons.KstyleUI_ActionBars.bars.bar4), user = K.Scale.AppliedUserScale() }
+	local chat, saved
+	if case.chat then
+		assert(K.Layout.Update("chat.main", case.chat))
+		env.RunTimers()
+		chat = InRoot(K.Scale.Root(), K.Layout.Element("chat.main").frame)
+		Apart(label, "before bar 4 is raised, the slab and the chat window", InRoot(K.Scale.Root(), ab.Slab.frame), chat)
+		Apart(label, "before bar 4 is raised, bar 4's buttons and the chat window", Drawn(K.Scale.Root(), ab.bars.bar4), chat)
+		saved = { positions["chat.main"].anchor, positions["chat.main"].x, positions["chat.main"].y }
+	end
+	local picked = { size = bars.bar4.size, rect = Drawn(K.Scale.Root(), ab.bars.bar4), user = K.Scale.AppliedUserScale() }
 	for bar, size in pairs(case[4]) do K.Options.Write("ActionBars", bar .. ".size", size) end
 	env.RunTimers()
 	assert(bars.bar4.size > picked.size, label .. ": bar 4 is raised above the size the pick gave it")
-	Check(env, K, label)
+	Check(env, K, label, case)
+	if case.chat then
+		local now = positions["chat.main"]
+		assert(now.anchor == saved[1] and now.x == saved[2] and now.y == saved[3], label .. ": the chat window keeps the place the player saved")
+		for _, key in ipairs({ "medallions:actionbars.bar4", "actionbars.bar4" }) do
+			local entry = positions[key] or {}
+			assert(not (entry.anchor or entry.x or entry.y or entry.attachTo), label .. ": the lift saves no place for bar 4")
+		end
+	end
+	if case.panels then
+		-- Panel None and Backing strip each leave bar 4 without its plate, so the size check stops counting the plate's pad and the interface size rises.
+		local fitted = K.Scale.AppliedUserScale()
+		for _, step in ipairs({ { "panel", "none", "", "Panel None" }, { "backing", true, false, "Backing strip" } }) do
+			local bare = label .. ", " .. step[4]
+			K.Options.Write("ActionBars", "bar4." .. step[1], step[2])
+			env.RunTimers()
+			assert(not (ab.Slab.sides.bar4 and ab.Slab.sides.bar4:IsVisible()), bare .. ": bar 4 wears no plate")
+			assert(K.Scale.AppliedUserScale() > fitted, string.format("%s: the interface size (%.4f) rises above the plate's (%.4f)", bare, K.Scale.AppliedUserScale(), fitted))
+			Apart(bare, "bar 4's buttons and the chat window", Drawn(K.Scale.Root(), ab.bars.bar4), InRoot(K.Scale.Root(), K.Layout.Element("chat.main").frame))
+			K.Options.Write("ActionBars", "bar4." .. step[1], step[3])
+			env.RunTimers()
+			assert(K.Scale.AppliedUserScale() == fitted, bare .. " undone: the interface size returns to the plate's")
+		end
+	end
 	if case.setBack then
 		K.Options.Write("ActionBars", "bar4.size", picked.size)
 		env.RunTimers()
 		assert(K.Scale.AppliedUserScale() == picked.user, label .. ", set back: the interface size returns to the pick's")
-		local now = Drawn(K.Scale.Root(), env._addons.KstyleUI_ActionBars.bars.bar4)
+		local now = Drawn(K.Scale.Root(), ab.bars.bar4)
 		for i = 1, 4 do assert(math.abs(now[i] - picked.rect[i]) < 0.01, label .. ", set back: bar 4 stands where the preset put it") end
 	end
+	assert(#env._errors == 0 and K.ErrorCount() == 0, label .. ": " .. tostring(env._errors[1]))
 end
 
-print("ok - test-actionbars-medallions-rows-wide-bar4 (" .. #CASES .. " cases, " .. checked .. " raised bar 4 rows against the crest, bar 5, the chat window and the size calculation)")
+print("ok - test-actionbars-medallions-rows-wide-bar4 (" .. #CASES .. " cases, " .. checked .. " raised bar 4 rows against the crest, bar 5, the pet and stance bars, the chat window and the size calculation)")
