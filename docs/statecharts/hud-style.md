@@ -80,6 +80,27 @@ stateDiagram-v2
 - Off to On: `SyncCrest` reads `InCombatLockdown` before the first paint, builds or shows the hub, registers its combat and level events (its target event runs only while the crest is visible), and enables the travel button, the effects layer and every crest owner (jewels, hawks, storm, trackers, rings, crown, heat, target lock, Unleashed, pop-offs and the glyph mantle).
 - On to Off: at once, even in combat, the hub hides, its loops, particles and sweeps stop, its ambient effect and any hub claim are released, and every crest listener and rest callback stops. Only protected work waits for combat to end: the secure travel button and, for a shaman, the secure totem frames, which are placed over the hub by coordinates; the hub under them holds still and stays shown until then. Until then the hub and the totems fade to alpha 0, `Slab.HubShown` answers false and the totems stop listening; one `Combat.Queue` entry refreshes the slab, which hides the hub and gives it back its rest opacity. The fade cancels a clean-screen tween still easing as combat starts; the clean screen changes nothing else in combat. While the totem frames sit on the hub, a bar refresh, badge sizing or slab hide in combat holds the hub's place, scale and visibility, and the gap's and a shown slab plate's place, for that entry, by choice rather than for an anchor; a plate a split or slab hide takes away fades like the hub, and bars back in line show the joined plate again at once; hidden totems let go of the hub, so it then hides at once. If the hub was built, a reload is offered, because the game cannot free a built frame.
 
+## Crest placement
+
+The Crest page (`Crest.placement`, saved in the `Crest` section) decides where a joined crest sits under Medallions. In the slab is today's crest in the gap between bars 1 and 2. Free closes that gap to the bars' own spacing, keeps the joined slab, and stands the crest on the live `actionbars.crest` Layout element, at first centred clear above the slab (and above Two rows on the slab or Three rows of five). Split bars always use the element, whichever is picked. `Layouts.CrestFree` is the one reader; `Slab.Refresh`, `Layouts.ActionBarPlace`, `Layouts.CrestPlace` and the fit all ask it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> InSlab : default
+    InSlab --> Free : Free picked out of combat
+    Free --> InSlab : In the slab picked out of combat
+    InSlab --> FreeWaiting : Free picked in combat
+    Free --> SlabWaiting : In the slab picked in combat
+    FreeWaiting --> Free : combat ends
+    SlabWaiting --> InSlab : combat ends
+```
+
+- Waiting: the setting is saved, but the crest, its secure travel button and the bars hold their places; `Slab.Refresh` holds and queues itself through `Combat.Queue` (`Later`), and the move happens once on `PLAYER_REGEN_ENABLED`. Each switch to Free also puts the Crest element back at its default place, through `Combat.Queue`.
+- Free: bars 1 and 2 close the gap (`Layouts.HubGap`), and the player and target cast bars and the class resource lift by half the ring and the slab's pad (`Layouts.CrestLift`) so the crest above the slab clears them.
+- The rail (`Crest.rail`): On the crest keeps the cooldown rail over the crest, so it follows every crest move. Free reparents it to its own `actionbars.rail` element, live while the rail is shown, and it then moves alone; the crest moves without it. The rail element starts 165 units above the crest's default place.
+- What each piece shows (`Crest.show.<piece>`): Always, In combat, When it needs you (in combat or with a target) or Never. Never is the piece's Action Bars switch off, so nothing is built for it; the two stay in step both ways. The page listens for `PLAYER_REGEN_DISABLED`, `PLAYER_REGEN_ENABLED` and `PLAYER_TARGET_CHANGED` only while some piece uses In combat or When it needs you, and repaints the crest only when a piece's visibility changes.
+- Centrepiece size (`Crest.centrepiece`, 0.6 to 1.3) scales the power orb about the crest's centre; the ring keeps its size.
+
 ## Medallions in the module listeners
 
 The style switch itself has no Medallions state: `HudStyle.Valid` accepts the value and `HudStyle.Current()` answers `"medallions"`. Medallions places the unit slabs 14 units above the action slab, except that the player and target slabs stand higher where bars 1 and 2, joined at a Button size above 59, or from 58.1 while the HUD follows the game's UI scale, come within a unit of the cast bars' reserve under them ([Action Bars](../../KstyleUI_ActionBars/README.md)), with one row of twelve action sockets on each side of the crest hub. The unit frames use Medallions slabs and debuff underlines; Frames uses its own creation paths.

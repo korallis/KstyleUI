@@ -15,6 +15,7 @@ local SEAT, SPARE, CROWN, PITCH, SPARE_PITCH, PEAK, BOW, CROWN_Y = 28, 22, 34, 3
 local LOW_Y, LOW_CROWN, SPARE_Y, SPARE_GAP, SPARES, SEATS, GCD = 227, 6, 127, 8, 6, 4, 1.5
 local SPARK, LEGS, LANE, LOW_LANE = 4, 3, 8, -22
 local SPAN = 2 * PITCH
+local RAIL_DROP = 4 - PEAK
 local SIGIL, ICON, SHADE, PAD, REFILL = 0.86, 0.74, 1.9, 5, 0.6
 local BREATH, BREATH_RUN, GLOW, READY_GLOW, READY_RING, READY_RUN, RELIGHT = { 0.1, 0.2 }, 1.2, 1.6, 44 / 28, 34 / 28, 0.3, 0.18
 local GLINT, GLINT_RUN, FLASH_RUN, NOTCH, FIFTH, CLAIM_PAD = 6 / 28, 0.18, 0.27, 4, 0.2, 0.05
@@ -1135,8 +1136,16 @@ local function Flank(i, n, low)
 end
 
 function Rail.Place(r, anchor)
-	r.anchor = anchor
-	Medals.Place(r, anchor, 0, 0)
+	r.anchor, r.home = anchor, r.home or r:GetParent()
+	local own = ns.Slab.RailFree() and ns.Slab.rail
+	if r:GetParent() ~= (own or r.home) then
+		r:SetParent(own or r.home)
+	end
+	if own then
+		Medals.Place(r, own, 0, RAIL_DROP)
+	else
+		Medals.Place(r, anchor, 0, 0)
+	end
 	if Medals.Locked() then
 		return
 	end

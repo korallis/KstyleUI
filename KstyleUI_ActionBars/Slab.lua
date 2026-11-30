@@ -10,7 +10,8 @@ ns.Slab = Slab
 
 local STYLE = "medallions"
 local OWNER = "ActionBars.Slab"
-local CREST_KEY = "actionbars.crest"
+local CREST_KEY, RAIL_KEY = "actionbars.crest", "actionbars.rail"
+local RAIL_W, RAIL_H, RAIL_RISE = 330, 72, 165
 local STRATA = "LOW"
 local RING, CREST, OPENING = 150, 150, 118
 local MARGIN, HUB_LIFT = 4, 8
@@ -572,6 +573,11 @@ local function CrestPlace()
 	return Layouts().CrestPlace(K.Scale.Aspect(), K.Layout.Setting("preset"))
 end
 
+local function RailPlace()
+	local place = CrestPlace()
+	return { anchor = "BOTTOM", x = place.x, y = place.y + RAIL_RISE }
+end
+
 local function Again()
 	state.later = false
 	Slab.Refresh()
@@ -627,8 +633,25 @@ local function Build()
 			Slab.Relisten()
 		end
 	end
-	crest:HookScript("OnShow", Crowned)
+	crest:HookScript("OnShow", function()
+		Slab.Relay()
+		Crowned()
+	end)
 	crest:HookScript("OnHide", Crowned)
+	if ns.SlabRail.data then
+		local rail = CreateFrame("Frame", nil, root)
+		rail:SetFrameStrata(STRATA)
+		Widgets.Size(rail, RAIL_W, RAIL_H)
+		K.Layout.Register(rail, RAIL_KEY, RailPlace(), {
+			label = L["Cooldown rail"], module = "ActionBars", scalable = true, defaultPosition = RailPlace,
+			fields = { "shown", "anchor", "x", "y", "scale", "alphaCombat", "alphaIdle" },
+		})
+		K.Layout.SetLive(RAIL_KEY, false)
+		rail:HookScript("OnShow", function()
+			if Slab.RailFree() and not ns.SlabMedals.Locked() then ns.SlabTrackers.Update() end
+		end)
+		Slab.rail = rail
+	end
 	local hub = CreateFrame("Frame", nil, root)
 	hub:SetFrameStrata(STRATA)
 	local ring = Widgets.Snap(hub, RING)
@@ -1064,8 +1087,38 @@ function Slab.CrestMoved()
 	end
 end
 
+local function OnCrest(hub)
+	local crest = Slab.crest
+	SplitScale(hub)
+	hub:ClearAllPoints()
+	hub:SetPoint("CENTER", crest, "CENTER", 0, 0)
+	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())
+	hub:SetFrameLevel(crest:GetFrameLevel() + HUB_LIFT)
+	hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
+	LiftBadge(hub)
+end
+
+function Slab.Relay()
+	if not (state.built and state.split and Slab.hub:IsShown()) then
+		return
+	elseif InCombatLockdown() then
+		Later()
+		return
+	end
+	OnCrest(Slab.hub)
+	SizeCrest(Slab.hub)
+	SizeBadge(Slab.hub)
+	ns.SlabTrackers.Update()
+end
+
+function Slab.RailFree()
+	local crest = K.Store.Defaults("Crest") and K.Store.Module("Crest")
+	return Slab.rail ~= nil and crest ~= nil and crest.rail == "free" and ns.Stored("crestRail") ~= false and state.built and not faded[Slab.hub]
+end
+
 local function HideHub()
 	K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
+	if Slab.rail then K.Layout.SetLive(RAIL_KEY, false) end
 	if not state.built then
 		ns.Totems.Update()
 		return
@@ -1126,6 +1179,7 @@ end
 
 local function Light(cfg, pinned)
 	local hub = Slab.hub
+	if Slab.rail then K.Layout.SetLive(RAIL_KEY, Slab.RailFree()) end
 	Paint()
 	SizeCrest(hub)
 	PaintLevel()
@@ -1176,20 +1230,14 @@ local function Split(cfg)
 		Slab.PlaceSides(true, cfg)
 		return
 	end
-	local crest, hub = Slab.crest, Slab.hub
+	local hub = Slab.hub
 	if pinned or not state.split and InCombatLockdown() and hub:GetNumPoints() > 0 then
 		Later()
 		Light(cfg, pinned)
 		return
 	end
 	Seat(true)
-	SplitScale(hub)
-	hub:ClearAllPoints()
-	hub:SetPoint("CENTER", crest, "CENTER", 0, 0)
-	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())
-	hub:SetFrameLevel(crest:GetFrameLevel() + HUB_LIFT)
-	hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
-	LiftBadge(hub)
+	OnCrest(hub)
 	Light(cfg)
 end
 
@@ -1205,7 +1253,8 @@ function Slab.Refresh()
 	if joined then
 		left, right, gapWidth, l1, r2 = Slab.Pair(cfg)
 	end
-	local hold = left and state.split and InCombatLockdown()
+	local free = left and Layouts().CrestFree(cfg) or false
+	local hold = left and (state.split or free and state.built) and InCombatLockdown()
 	if hold then
 		Later()
 	end
@@ -1231,7 +1280,7 @@ function Slab.Refresh()
 	state.class = select(2, UnitClass("player"))
 	state.apart = false
 	if not hold then
-		Seat(false)
+		Seat(free and crest or false)
 	end
 	local spec = Slab.Spec()
 	local pad = Widgets.Snap(slab, spec.pad)
@@ -1286,7 +1335,9 @@ function Slab.Refresh()
 	if not (Plain(unit) and unit > 0) then
 		unit = 1
 	end
-	if not (hold or pinned) then
+	if not (hold or pinned) and state.split then
+		OnCrest(hub)
+	elseif not (hold or pinned) then
 		hub:SetScale(max(0.01, min(1, (gapWidth / unit - 2 * MARGIN) / RING)))
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0

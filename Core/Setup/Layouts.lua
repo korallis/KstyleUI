@@ -447,6 +447,17 @@ function Layouts.SlabJoined(saved)
 	return saved.slab ~= false
 end
 
+function Layouts.CrestFree(saved)
+	if not (ns.Store.IsLoaded() and ns.Store.Defaults("Crest")) then return false end
+	saved = saved or ns.Store.Defaults("ActionBars") and ns.Store.Module("ActionBars") or {}
+	return ns.Store.Module("Crest").placement == "free" and saved.crest ~= false and Layouts.SlabJoined(saved)
+end
+
+function Layouts.HubGap(class, saved)
+	if not Layouts.CrestFree(saved) then return Layouts.MEDALLIONS_HUB_GAP end
+	return select(4, Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions"))
+end
+
 local SEAT_PLACE, SEAT_LINK = { "anchor", "x", "y" }, { "attachTo", "side", "offset", "link" }
 
 local function Same(a, b)
@@ -1151,25 +1162,46 @@ function Layouts.ActionBarPlace(class, name, key, style)
 	local joined = Layouts.SlabJoined(bars)
 	if not joined and key == "databars.xp" then return end
 	local leftBar, rightBar = bars.bar1 or {}, bars.bar2 or {}
-	if joined and (leftBar.buttons or 12) == 12 and (rightBar.buttons or 12) == 12 and (leftBar.size or TRAY_BUTTON) == TRAY_BUTTON then return end
+	local hub = Layouts.HubGap(class, bars)
+	local close = (Layouts.MEDALLIONS_HUB_GAP - hub) / 2
+	if joined and close == 0 and (leftBar.buttons or 12) == 12 and (rightBar.buttons or 12) == 12 and (leftBar.size or TRAY_BUTTON) == TRAY_BUTTON then return end
 	local place = PLACES[class] and PLACES[class].medallions[key] or STYLES[style][name] and STYLES[style][name][key]
 	if not place then return end
 	local left = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
 	local right = Layouts.ActionBarFootprint(class, "actionbars.bar2", style)
 	local _, _, usual = Layouts.MedallionsGroup(class)
 	if side then
-		if left <= usual then return end
-		return { anchor = place.anchor, x = place.x - (left - usual), y = place.y }
+		local wide = math.max(0, left - usual)
+		if wide == 0 and close == 0 then return end
+		return { anchor = place.anchor, x = place.x - wide + close, y = place.y }
 	end
 	if not joined and (key == "actionbars.bar1" and left or right) <= usual then return end
-	local hub = Layouts.MEDALLIONS_HUB_GAP
 	local x = key == "actionbars.bar1" and -(hub + left) / 2 or (hub + right) / 2
 	if key == "databars.xp" then return { anchor = place.anchor, x = (right - left) / 2, y = place.y, width = left + right + hub, height = place.height } end
 	return { anchor = place.anchor, x = x, y = place.y }
 end
 
-function Layouts.CrestPlace(class, name)
+function Layouts.CrestRise(class, saved)
+	saved = saved or ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+	if saved.extraBarsApplied ~= "rows" and saved.extraBarsApplied ~= "fives" then return 0 end
+	local _, _, _, gap = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
+	local rise = 0
+	for _, key in ipairs({ "bar4", "bar5" }) do
+		if (saved[key] or {}).enabled ~= false then
+			local _, height = Layouts.ActionBarFootprint(class, "actionbars." .. key, "medallions")
+			rise = math.max(rise, (height or 0) + gap)
+		end
+	end
+	return rise
+end
+
+function Layouts.CrestPlace(class, name, saved)
 	local bar = Layouts.Place(layouts[name] and name or "DPS", "medallions", class, "actionbars.bar1")
+	if Layouts.CrestFree(saved) then
+		local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")
+		local margin = (Layouts.MEDALLIONS_HUB_GAP - Layouts.MEDALLIONS_RING) / 2
+		return { anchor = "BOTTOM", x = 0, y = bar.y + tall + Layouts.CrestRise(class, saved) + Layouts.MEDALLIONS_SLAB.pad - margin }
+	end
 	local _, _, _, height = Layouts.MedallionsGroup(class)
 	return { anchor = "BOTTOM", x = 0, y = bar.y + height - Layouts.MEDALLIONS_HUB_GAP / 2 }
 end
@@ -1493,12 +1525,20 @@ function Layouts.BarLift(class, key, style, live)
 		return (rows - 1) * (size + gap) + (grow and math.max(0, size - grid.size) or 0)
 	end
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
-	if style == "medallions" then return math.max(first, second, SlabReach(class, key, live)) end
+	if style == "medallions" then return math.max(first, second, SlabReach(class, key, live)) + Layouts.CrestLift(key) end
 	return above and first + second or first
+end
+
+local CREST_COLUMN = { ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["unitframes.resource"] = true }
+
+function Layouts.CrestLift(key)
+	if not (CREST_COLUMN[key] and Layouts.CrestFree()) then return 0 end
+	return Layouts.MEDALLIONS_RING / 2 + Layouts.MEDALLIONS_SLAB.pad
 end
 
 function Layouts.LiftSetting(module, key)
 	local field = module == "ActionBars" and key:match("^bar[12]%.(.+)$")
+	if module == "Crest" then return key == "placement" end
 	return module == "ActionBars" and (key == "enabled" or key == "slabApplied" or key == "useTray" or key == "trayColumn" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled") or false
 end
 
@@ -1960,7 +2000,8 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	state.groupHeight = groupHeight + state.hubLift
 	state.slab = Layouts.SlabJoined(bars)
 	state.hub = bars.crest ~= false
-	state.crestY = Layouts.CrestPlace(class, name).y + Layouts.MEDALLIONS_HUB_GAP / 2
+	state.free = Layouts.CrestFree(bars)
+	state.crestY = Layouts.CrestPlace(class, name, bars).y + Layouts.MEDALLIONS_HUB_GAP / 2
 	return state
 end
 
@@ -2058,7 +2099,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	end
 	local split = not joined
 	if style == "medallions" and layout["actionbars.bar1"] and (enabled["actionbars.bar1"] ~= false or enabled["actionbars.bar2"] ~= false) and (state.hub or not split) then
-		local centre = split and state.crestY or layout["actionbars.bar1"].y + state.groupHeight
+		local centre = (split or state.free) and state.crestY or layout["actionbars.bar1"].y + state.groupHeight
 		local ring = max(1, snap(Layouts.MEDALLIONS_RING * pixelScale))
 		local left = snap(physicalWidth / 2 - ring / 2)
 		local bottom = snap(centre * pixelScale - ring / 2)

@@ -64,7 +64,7 @@ do
 	for _, panel in ipairs(Rest.ORDER) do
 		assert(s.panels[panel] == true, panel .. " rests by default")
 		for _, key in ipairs(Rest.PANELS[panel]) do
-			assert(K.Setup.Layouts.Element(key) or key == "cooldowns.custom" or key == "actionbars.crest", key .. " is an element key")
+			assert(K.Setup.Layouts.Element(key) or key == "cooldowns.custom" or key == "actionbars.crest" or key == "actionbars.rail", key .. " is an element key")
 		end
 	end
 	for _, key in ipairs(Rest.KEYS) do

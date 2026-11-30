@@ -5,6 +5,7 @@
 	<Script file="ConsumableData.lua"/>
 	<Script file="Visibility.lua"/>
 	<Script file="Settings.lua"/>
+	<Script file="Crest.lua"/>
 	<Script file="Button.lua"/>
 	<Script file="Flyout.lua"/>
 	<Script file="Tray.lua"/>

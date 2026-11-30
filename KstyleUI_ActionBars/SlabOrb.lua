@@ -12,6 +12,7 @@ ns.SlabOrb = Orb
 local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.5, 8
 local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
 local CLEAR_BURST = 1.35
+local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
 local FLARES = { { 0, 1, 0.05 }, { 1, 0, 0.25 } }
@@ -553,6 +554,9 @@ function Orb.Build(parent, spec, level)
 end
 
 function Orb.Place(p, anchor)
+	local crest = K.Store.Defaults("Crest") and K.Store.Module("Crest")
+	local size = crest and tonumber(crest.centrepiece) or 1
+	p:SetScale(math.min(CENTRE_MAX, math.max(CENTRE_MIN, size)))
 	Medals.Place(p, anchor, 0, 0)
 	Orb.piece = p
 end

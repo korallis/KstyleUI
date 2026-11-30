@@ -272,7 +272,7 @@ end
 do
 	local env, K = New("PRIEST", PRIEST)
 	local function Says(key, ...)
-		local row = K.Options.Row("ActionBars", key)
+		local row = K.Options.Row("Crest", "show." .. key)
 		local text = row.label .. " " .. row.help
 		for _, words in ipairs({ ... }) do
 			if not text:find(words, 1, true) then return false end

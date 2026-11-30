@@ -574,6 +574,7 @@ function Trackers.Relisten()
 end
 
 local function Pick(row, pieces, stance)
+	if ns.crestHidden[row.key] then return nil end
 	local first, want
 	for _, entry in ipairs(row) do
 		local key, choice = entry[1], entry[2]
@@ -610,8 +611,8 @@ function Trackers.Update()
 	end
 	local specs, order, rows, forms = {}, {}, {}, false
 	for i, p in ipairs(name and CLASSES[ns.class] or {}) do
-		if ns.Config(p.key) ~= false or p.hold and p.hold() then
-			local row = {}
+		if ns.Stored(p.key) ~= false or p.hold and p.hold() then
+			local row = { key = p.key }
 			for c, choice in ipairs(p.choices or { p }) do
 				local spec = Resolve(choice == p and p or setmetatable(choice, { __index = p }), name == "row")
 				if spec then

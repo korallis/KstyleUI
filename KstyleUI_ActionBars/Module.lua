@@ -10,8 +10,16 @@ ns.bars = {}
 ns.actionButtons, ns.petButtons, ns.stanceButtons = {}, {}, {}
 ns.running, ns.enabling, ns.gamepad, ns.grid, ns.layout = false, false, false, 0, false
 
-function ns.Config(key)
+ns.crestHidden = {}
+
+function ns.Stored(key)
 	return K.Store.Module(MODULE)[key]
+end
+
+function ns.Config(key)
+	local value = K.Store.Module(MODULE)[key]
+	if value == true and ns.crestHidden[key] then return false end
+	return value
 end
 
 local applyQueued = false
@@ -586,6 +594,7 @@ local function Enable()
 	ns.StylePossess()
 	UpdateAll()
 	ns.Slab.Enable()
+	ns.CrestShow.SetEnabled(true)
 	if ns.SettleJoin() then ApplyAll() end
 	ns.Totems.SetEnabled(true)
 	ns.enabling = false
@@ -608,6 +617,7 @@ local function Disable()
 	end
 	ns.Flyout.Close()
 	ns.Totems.SetEnabled(false)
+	ns.CrestShow.SetEnabled(false)
 	ns.Slab.Disable()
 	ns.Ranks.Stop()
 	ns.RestoreBlizzard()
