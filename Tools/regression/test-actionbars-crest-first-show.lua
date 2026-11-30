@@ -148,9 +148,26 @@ for _, case in ipairs({ { when = "arriving" }, { when = "arriving while auras ar
 		assert(not r:IsVisible(), "the freed rail is hidden")
 		L.R.Learn(env, 3045)
 		env.RunTimers()
+		-- Blizzard's documentation does not say how the client names an aura container's type, so the crown's walk must
+		-- stay off the game's aura slots even when a container answers the generic Frame. The seats' own walk is the
+		-- shared Widgets.Reanchor's, so this reads only the crown's slots.
+		Slots.Engine(env, function(frame)
+			local function Plain(f)
+				if f._type == "AuraContainer" then f.GetObjectType = function() return "Frame" end end
+				for _, child in ipairs({ f:GetChildren() }) do Plain(child) end
+			end
+			Plain(frame)
+		end, r.crown)
+		local buttons, from = Slots.Engine(env, Buttons, r.crown, {}), {}
+		for _, button in ipairs(buttons) do from[button] = #button._calls end
 		K.Layout.Set("actionbars.rail", "shown", "always")
 		env.RunTimers()
 		assert(r:IsVisible(), "the freed rail shows again")
+		for _, button in ipairs(buttons) do
+			for i = from[button] + 1, #button._calls do
+				assert(not WALK[button._calls[i].method], "the freed rail's crown shown again calls " .. button._calls[i].method .. " on the engine's aura button")
+			end
+		end
 	end
 	local seat = r.made.rapid
 	local function Texture(token) return tostring((K.Tokens.Texture(token))) end
