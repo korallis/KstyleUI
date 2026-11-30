@@ -731,7 +731,9 @@ local function Crown(r)
 	for _, seat in ipairs(r.majors) do
 		seat.gate:SetAlpha(up and seat:IsShown() and (top == nil or seat == top) and 1 or 0)
 		seat.hold:SetAlpha(up and 1 or 0)
-		local crowned = seat == top
+		local crowned, running = seat == top, Has(r.running, seat)
+		seat.face:SetAlpha(running and 1 or 0)
+		seat.back:SetAlpha(running and 1 or 0)
 		seat.burn:SetAlpha(crowned and 1 or 0)
 		Burning(seat.crowned.aura, full and crowned)
 	end
@@ -782,7 +784,11 @@ local function Major(r, seat, ability)
 	local slot = Medals.Lit(seat, spec, level)
 	seat.hold = slot.hold
 	seat.hold.add = seat.add
-	seat.add(Medals.Texture(slot, "ARTWORK", 0, "dot", "black", size)):SetAlpha(0.75)
+	-- The engine shows its aura slots while their textures are hidden, so their rects stay invalid and undrawn; the
+	-- backing and the crown's face sit on the rail's own layers, lit while the aura-shown signal runs.
+	seat.back = Medals.Layer(seat.hold, level)
+	seat.back:SetAlpha(0)
+	seat.add(Medals.Texture(seat.back, "ARTWORK", 0, "dot", "black", size)):SetAlpha(0.75)
 	slot.timer = seat.add(Medals.Timer(slot, level + 1, "orbRing", data.color), size + PAD)
 	slot:SetDurationCooldown(slot.timer)
 	seat.add(Medals.Ember(seat.hold, slot, slot.timer, "Band", level + 2, size))
@@ -794,7 +800,9 @@ local function Major(r, seat, ability)
 	seat.lift.add = crown.add
 	local lit = Medals.Feed(seat.lift, spec, top)
 	lit.hold = seat.gate
-	Face(crown, lit, CROWN)
+	seat.face = Medals.Layer(seat.lift, top)
+	seat.face:SetAlpha(0)
+	Face(crown, seat.face, CROWN)
 	seat.burn = Medals.Layer(seat.lift, top + 2)
 	lit.aura = Aura(crown, seat.burn, CROWN, seat)
 	lit.timer = crown.add(Medals.Timer(lit, top + 3, "orbRing", data.color), CROWN + PAD)
@@ -807,12 +815,10 @@ local function Major(r, seat, ability)
 		Rail.Fold(r, seat)
 	end)
 	local at = rad((turned and 270 or 0) + 360 * (1 - FIFTH))
-	local notch = crown.add(Medals.Texture(lit, "OVERLAY", 2, "diamond", "gilt", NOTCH))
-	notch:SetPoint("CENTER", lit, "CENTER", (CROWN + PAD) / 2 * math.sin(at), (CROWN + PAD) / 2 * math.cos(at))
+	local notch = crown.add(Medals.Texture(seat.face, "OVERLAY", 2, "diamond", "gilt", NOTCH))
+	notch:SetPoint("CENTER", seat.face, "CENTER", (CROWN + PAD) / 2 * math.sin(at), (CROWN + PAD) / 2 * math.cos(at))
 	crown.add(Medals.Ember(seat.lift, lit, lit.timer, "Band", top + 4, CROWN))
-	local mark = crown.add(Medals.Texture(lit, "BACKGROUND", 0, "dot", "black", 1))
-	mark:SetAlpha(0)
-	local signal = ns.Slab.Group(mark, "REPEAT")
+	local signal = ns.Slab.Group(CreateFrame("Frame", nil, lit), "REPEAT")
 	ns.Slab.Fade(signal, 0, 0, 3600)
 	signal:SetScript("OnPlay", function()
 		if not Has(r.running, seat) then
