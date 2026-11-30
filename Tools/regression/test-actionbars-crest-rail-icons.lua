@@ -91,7 +91,7 @@ end
 do
 	local env, K, ns = New("WARLOCK", { known = KNOWN.WARLOCK, tree = 1, trinket = true, before = Trinket })
 	Awake(env)
-	local rail = Rail(ns)
+	local rail
 	-- Switched off in combat, the rail waits for combat to end before it changes a medal or its protected pointer switch.
 	env.SetCombat(true)
 	K.Options.Write("ActionBars", "crestRailIcons", false)
