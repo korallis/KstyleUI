@@ -29,13 +29,36 @@ local ABOVE = ns.SlabOrb.CLASSES.PRIEST.levels.flare
 local CAST = {}
 for _, id in ipairs(INNER_FIRE) do CAST[id] = true end
 
-local state = {}
+local state = { lifts = {} }
+
+local function Record(list, frame, lift)
+	list[#list + 1] = { frame, frame:GetFrameLevel(), lift }
+	for _, kid in ipairs({ frame:GetChildren() }) do
+		Record(list, kid, lift)
+	end
+	return list
+end
+
+local function Lift(built)
+	local up = ns.SlabOrb.shown == true
+	if built then
+		state.up = nil
+	end
+	if up == state.up then
+		return
+	end
+	state.up = up
+	for _, list in pairs(state.lifts) do
+		for _, each in ipairs(list) do
+			each[1]:SetFrameLevel(each[2] + (up and each[3] or 0))
+		end
+	end
+end
 
 local function Fire(parent, spec, level, form)
 	if form == "row" then
 		return Medals.Figure(parent, { feed = "aura", spells = INNER_FIRE, figure = "trackerFlame", charges = CHARGES, burst = spec.burst, bloom = "jewelHoly" }, level)
 	end
-	level = level + ABOVE
 	local r = Medals.Rim(parent, { feed = "aura", spells = INNER_FIRE, ambient = "medAmbientPriest", burst = spec.burst, lua = true }, level)
 	local modes = Enum and Enum.StatusBarInterpolation or {}
 	r.ring = {}
@@ -60,6 +83,8 @@ local function Fire(parent, spec, level, form)
 	end
 	r.flicker = ns.Slab.Flicker(r.ring[1])
 	state.fire = r
+	state.lifts.fire = Record({}, r, ABOVE)
+	Lift(true)
 	return r
 end
 
@@ -105,17 +130,20 @@ local function Flood(parent, spec, level, form)
 		return Medals.Figure(parent, { feed = "aura", spells = SHADOWFORM, figure = "figureShroud", steady = true, bloom = "schoolShadow" }, level)
 	end
 	local hub = ns.Slab.hub
-	local f = Medals.Piece(parent, level - 1, ns.Slab.RING)
+	local f = Medals.Piece(parent, level, ns.Slab.RING)
 	local tint = f:CreateTexture(nil, "ARTWORK")
 	tint:SetTexture(hub.crestPath)
 	tint:SetAllPoints(hub.crest)
 	tint:SetVertexColor(K.Tokens.Color("schoolShadow"))
 	tint:SetAlpha(0.45)
+	local lifts = Record({}, f, -1)
 	local over = CreateFrame("Frame", nil, f)
 	over:SetAllPoints(f)
-	over:SetFrameLevel(level + ABOVE + 1)
+	over:SetFrameLevel(level)
+	state.lifts.flood = Record(lifts, over, ABOVE + 1)
 	f.add(Medals.Texture(over, "BACKGROUND", 0, "glow", "schoolShadow", ns.Slab.RING * 1.5, "ADD")):SetAlpha(0.8)
 	f.add(Medals.Texture(over, "OVERLAY", 0, "medRuneGlyphs", "schoolShadow", ns.Slab.RING, "ADD"))
+	Lift(true)
 	return f
 end
 
@@ -188,6 +216,7 @@ local function Shown(spells, slot)
 end
 local function Commit()
 	local rail, orb = Rail.Commit(), Orb.Commit()
+	Lift()
 	return rail or orb
 end
 Rail.Register("PRIEST", {

@@ -42,7 +42,10 @@ do
 	local getenv = os.getenv
 	-- Discipline and Holy stay within the lit priest's ceiling in test-widgets-lazy.lua (4,964): the halo takes its spell's rail
 	-- seat, so Discipline measured 4,960 with it and 4,964 without, and Holy 4,952 with its two proc sheets (4,948 without).
-	-- The Shadowform crest builds more of its own (4,977 with the halo off); its halo, the Shadow Weaving slot included, adds 12.
+	-- The Shadowform crest builds more of its own: this fixture measured 4,977 before the halo, the same with the halo off, so the
+	-- lit priest's 4,964 never bounded it. As the paladin's hammer and the hunter's and warlock's trees in the sibling files do, its
+	-- ceiling is that fixture's own count plus the centrepiece: the halo's twelve regions (the vessel and its dot, the Shadow Weaving
+	-- bar's dot, the meniscus and its mask, the sheet frame, and the light, jewel and flare in each of the slot's two copies).
 	local CEILING = { Disc = 4964, Holy = 4964, Shadow = 4989 }
 	local VESSEL = "Orbs/Vessel" .. Hud.RACES.PRIEST
 	local TREES = {
