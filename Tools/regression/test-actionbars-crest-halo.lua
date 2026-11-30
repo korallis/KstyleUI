@@ -1,4 +1,4 @@
--- test-actionbars-crest-halo.lua: the priest's halo (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The orb plan's sixth piece gives the priest its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Discipline's moon-white sunburst fills as Power Infusion returns; Holy's gold one as Inner Focus returns, and Inner Focus waiting and Holy Purpose light inside it; Shadow's violet one fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the halo holds Desperate Prayer, else Smite. A return flares once. The rail and the cooldown row leave the halo's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's glow and rune glyphs stay drawn over it (the form's tint of the crest art under it) and, with the halo switched off either way, keep the levels they had before it, the halo steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-halo.lua: the priest's halo (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The orb plan's sixth piece gives the priest its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Discipline's moon-white sunburst fills as Power Infusion returns; Holy's gold one as Inner Focus returns, and Inner Focus waiting and Holy Purpose light inside it; Shadow's violet one fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the halo rests full on Smite for every race. A return flares once. The rail and the cooldown row leave the halo's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's glow and rune glyphs stay drawn over it (the form's tint of the crest art under it) and, with the halo switched off either way, keep the levels they had before it, the halo steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the current tree's sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -112,12 +112,12 @@ local function Weaving(env, count)
 end
 
 -- Each tree's halo holds its own spell in its own sunburst, in the vessel of the player's race; before the tree's spell is
--- learned it holds Desperate Prayer, else Smite; the rail stands the rest.
+-- learned it rests full on Smite for every race, and Desperate Prayer keeps its rail seat; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(DISC, HOLY), tree = 1, race = "Human", spell = INFUSION, school = "Disc", gone = "infusion", seats = { "focus" } },
 	{ known = Known(HOLY), tree = 2, race = "Dwarf", spell = FOCUS, school = "Holy", gone = "focus", seats = {} },
 	{ known = Known(SHADOW), tree = 3, race = "NightElf", spell = 15334, school = "Shadow", window = true, seats = {} },
-	{ known = Known({ PRAYER }), tree = 2, race = "Human", spell = PRAYER, school = "Holy", gone = "prayer", seats = {} },
+	{ known = Known({ PRAYER }), tree = 2, race = "Human", spell = 585, school = "Holy", seats = { "prayer" }, rest = true },
 	{ known = Known(), tree = 3, race = "Scourge", spell = 585, school = "Shadow", seats = {}, rest = true },
 }) do
 	local env, K, ns = Priest(case.known, case.tree, case.race)

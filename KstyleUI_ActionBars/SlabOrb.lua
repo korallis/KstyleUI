@@ -146,7 +146,7 @@ local CLASSES = {
 			{ school = "Holy", great = { 14751 } },
 			{ school = "Shadow", window = { 15258 }, unit = "target", filter = "HARMFUL|PLAYER", talent = { 15334, 15333, 15332, 15331, 15257 }, stacks = 5 },
 		},
-		fallback = { { 19243, 19242, 19241, 19240, 19238, 19236, 13908 }, { 10934, 10933, 6060, 1004, 984, 598, 591, 585 } },
+		fallback = { { 10934, 10933, 6060, 1004, 984, 598, 591, 585 } },
 		procs = {
 			{ token = "haloFocus", spells = { 14751 }, school = "Holy" },
 			{ token = "haloPurpose", spells = { 1284536 }, school = "Holy" },
