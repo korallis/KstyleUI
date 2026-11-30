@@ -52,4 +52,14 @@ return {
 			["C_UnitAuras.GetPlayerAuraBySpellID"] = 1,
 		},
 	},
+	["KstyleUI_ActionBars/SlabMedals.lua"] = {
+		why = "Seat() in Medals.Drain moves each copy's clip, KstyleUI's own plain clipping frame (CreateFrame \"Frame\", no template) that holds only a torment spire's aura texture, "
+			.. "onto the spire piece and straight back into the aura slot it was created in, in the same call, so the texture anchors with a valid rect: "
+			.. "once when the spire is built, and when the spire shows while Medals.Restricted() (C_Secrets.ShouldAurasBeSecret) says auras are readable and the texture's rect is not valid. "
+			.. "The clip is not protected, Edit Mode never lays it out, and no protected frame anchors to it; the piece is KstyleUI's own plain frame "
+			.. "and the slot is a button of KstyleUI's own aura container (CustomAuraContainerTemplate).",
+		calls = {
+			["copy.clip:SetParent"] = 2,
+		},
+	},
 }
