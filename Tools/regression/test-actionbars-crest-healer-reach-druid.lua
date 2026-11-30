@@ -1,0 +1,3 @@
+-- test-actionbars-crest-healer-reach-druid.lua: the crest reach check (Tools/regression/ranged_reach.lua's Antlers) for the druid's antlers alone in the centred layout, on Balance, Feral and Restoration in caster form and on Feral in Cat and Bear Form, their frame, light, core and each tree's procs, Lacerate's rim bands included, at 1280x720 and 1920x1080 with bars 1 and 2 joined (the other screens are test-actionbars-crest-healer-reach-druid-1440.lua and test-actionbars-crest-healer-reach-druid-wide.lua, and each has a -split file with the Medallions slab off).
+dofile("Tools/regression/ranged_reach.lua").Antlers({ { 1280, 720 }, { 1920, 1080 } })
+print("actionbars crest healer reach druid ok")

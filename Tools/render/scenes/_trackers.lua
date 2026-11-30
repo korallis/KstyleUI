@@ -101,7 +101,8 @@ local HEALERS = {
 	-- The druid's antlers (KstyleUI_ActionBars/SlabOrb.lua), one story per tree under RENDER_TRACKERS_SPEC: balance (Eclipse at
 	-- one, two then three charges), feral with RENDER_FORM=cat (Tiger's Fury from 2.5 s, Frenzied Regeneration held) or bear
 	-- (Frenzied Regeneration refilling from 1 s, Lacerate at three stacks and Clearcasting up) and restoration (Nature's
-	-- Swiftness cast at 1 s, waiting while it refills, and Clearcasting from 2 s). Each knows only its own tree's signs.
+	-- Swiftness ready, pressed at 1 s and waiting over a full light, spent by a heal at 2.5 s and refilling, and Clearcasting from
+	-- 3 s; RENDER_TRACKERS=moment RENDER_TRACKERS_T=2 shows it waiting). Each knows only its own tree's signs.
 	DRUID_balance = { at = 4, known = { 9835, 24977, 9907, 24858, 408248, 22812, 29166, 20748, 9912 }, beats = {
 		{ 0.5, aura = { "target", 9835, 0, 12, true } },
 		{ 1, aura = { "player", 408255, 1, 15 } },
@@ -120,8 +121,9 @@ local HEALERS = {
 	} },
 	DRUID_restoration = { at = 4, known = { 25299, 9858, 18562, 17116, 16864, 22812, 29166, 20748, 9863 }, beats = {
 		{ 0.5, aura = { "target", 25299, 0, 12 } },
-		{ 1, cast = 17116, aura = { "player", 17116, 0, 600 }, cooldown = { 17116, 180 } },
-		{ 2, aura = { "player", 16870, 1, 15 } },
+		{ 1, cast = 17116, aura = { "player", 17116, 0, 600 } },
+		{ 2.5, aura = { "player", 17116 }, cooldown = { 17116, 180 } },
+		{ 3, aura = { "player", 16870, 1, 15 } },
 	} },
 	DRUID_moonkin = { at = 4, form = 31, known = { 9835, 24977, 25299, 9858, 9907, 24858, 16864, 17116, 29166, 22812, 1850 }, beats = {
 		{ 0.5, aura = { "target", 9835, 0, 12, true } },

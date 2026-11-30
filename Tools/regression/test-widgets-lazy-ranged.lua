@@ -1,4 +1,4 @@
--- test-widgets-lazy-ranged.lua: the hunter's bow on Marksmanship and Survival, the warlock's soul shard on Demonology and Destruction, and the shaman's totem on Enhancement and Restoration, lit, stay within that tree's action bar region ceiling and show that tree's own centrepiece. The lit story's own trees for them, Beast Mastery, Affliction and Elemental, are among the lit class ceilings in test-widgets-lazy.lua, beside the comment that says why each ceiling is what it is.
+-- test-widgets-lazy-ranged.lua: the hunter's bow on Marksmanship and Survival, the warlock's soul shard on Demonology and Destruction, the shaman's totem on Enhancement and Restoration, and the druid's antlers on Balance, Feral in Cat and Bear Form and Restoration, lit, stay within that tree's action bar region ceiling and show that tree's own centrepiece. The lit story's own trees for them, Beast Mastery, Affliction and Elemental, are among the lit class ceilings in test-widgets-lazy.lua; the druid's antlers give back their spell's rail seat and rim sigil, so each tree measures below the same form's story without one (caster and bear 5,347, cat 5,482 with its combo crown). Both are beside the comment that says why each ceiling is what it is.
 
 local function count(env)
 	local n = 0
@@ -33,18 +33,23 @@ do
 	_G.RENDER_SCENE_LIB = true
 	local Hud = dofile("Tools/render/scenes/hud.lua")
 	local getenv = os.getenv
-	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
+	local story = {}
+	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or story[name] or getenv(name) end)
 	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5136, 1310532 }, { "HUNTER", 3, "Survival", 5160, 1310532, true },
 		{ "WARLOCK", 2, "Demonology", 5247, 440870, true }, { "WARLOCK", 3, "Destruction", 5252, 18096, true },
-		{ "SHAMAN", 2, "Enhancement", 4969, 425336 }, { "SHAMAN", 3, "Restoration", 4973, 16188 } }) do
+		{ "SHAMAN", 2, "Enhancement", 4969, 425336 }, { "SHAMAN", 3, "Restoration", 4973, 16188 },
+		{ "DRUID", nil, "Balance", 5196, nil, true, { RENDER_TRACKERS_SPEC = "balance" } },
+		{ "DRUID", nil, "Feral", 5401, nil, true, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "cat" } },
+		{ "DRUID", nil, "Feral", 5206, nil, false, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "bear" } },
+		{ "DRUID", nil, "Restoration", 5199, nil, false, { RENDER_TRACKERS_SPEC = "restoration" } } }) do
 		local class, school, limit = each[1], each[3], each[4]
-		tree, talent = each[2], each[5]
+		tree, talent, story = each[2], each[5], each[7] or {}
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created, orb = count(assert(measured)), nil
 		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
-		assert(orb and orb.school == school and (orb.window == true) == (each[6] == true), "the lit " .. class .. " on tree " .. tree .. " shows its own centrepiece")
+		assert(orb and orb.school == school and (orb.window == true) == (each[6] == true), "the lit " .. class .. " on " .. school .. " shows its own centrepiece")
 		assert(created <= limit and #measured._errors == 0, class .. " " .. school .. " lit creates " .. created .. " action bar regions, over " .. limit)
-		print("lazy regions actionbars lit " .. class .. " " .. school .. ": " .. created)
+		print("lazy regions actionbars lit " .. class .. " " .. school .. (story.RENDER_FORM and " " .. story.RENDER_FORM or "") .. ": " .. created)
 	end
 	rawset(os, "getenv", getenv)
 	_G.dofile = original

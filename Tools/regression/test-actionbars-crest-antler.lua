@@ -1,4 +1,4 @@
--- test-actionbars-crest-antler.lua: the druid's antlers (KstyleUI_ActionBars/SlabOrb.lua's DRUID row). The orb plan's seventh piece gives the druid its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Balance's moonlight fills a quarter per Eclipse charge; Feral's fire fills as Frenzied Regeneration returns, and in Cat Form with Tiger's Fury's window, while Clearcasting and Lacerate's stacks on the target (a fifth of the rim each) light inside it; Restoration's green fills as Nature's Swiftness returns, and Nature's Swiftness waiting and Clearcasting light inside it. Before a tree's spell is learned the antlers hold Innervate, else Wrath. The rail, the cooldown row and the top gem leave the antlers' spell out, the antlers step aside when switched off or under Frames and, switched while restricted, hand over in one step once the restriction lifts; only the current tree's sheets load, Feral's and Restoration's lights are the hunter's, shared by colour, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-antler.lua: the druid's antlers (KstyleUI_ActionBars/SlabOrb.lua's DRUID row). The orb plan's seventh piece gives the druid its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Balance's moonlight fills a quarter per Eclipse charge; Feral's fire fills as Frenzied Regeneration returns, and in Cat Form with Tiger's Fury's window, while Clearcasting and, in Bear Form, Lacerate's stacks on the target (a fifth of the rim each) light inside it; Restoration's green fills as Nature's Swiftness returns, Nature's Swiftness waiting lights inside it over a full light until its spell spends it, and Clearcasting lights inside too; the light is drawn under the antlers. Before a tree's spell is learned the antlers hold Innervate, else Wrath. The rail, the cooldown row and the top gem leave the antlers' spell out, the antlers step aside when switched off or under Frames and, switched while restricted, hand over in one step once the restriction lifts; only the current tree's sheets load, Feral's and Restoration's lights are the hunter's, shared by colour, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -159,6 +159,10 @@ for _, case in ipairs({
 	assert(File(orb.core) == "Core" .. case.school, what .. ": the moon and antlers light in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
 	assert((orb.window == true) == (case.window == true), what .. ": the antlers follow a window only for Eclipse and Tiger's Fury")
 	assert(File(orb.fill) == Light(case.school) and File(orb.meniscus) == Meniscus(case.school), what .. ": the light is the tree's own (" .. tostring(File(orb.fill)) .. ")")
+	local over = orb.over:GetParent():GetFrameLevel()
+	for _, copy in ipairs({ orb.fill, orb.fill.still, orb.meniscus }) do
+		assert(copy:GetParent():GetFrameLevel() < over, what .. ": the light is drawn under the antlers, so the light never washes over them")
+	end
 	local held = case.held or not case.window and case.spell or nil
 	assert(ns.SlabOrb.Held() == held, what .. ": the antlers hold " .. tostring(held) .. " from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -219,7 +223,9 @@ do
 	Clean(env, K)
 end
 
--- Feral lights Clearcasting inside the antlers and Lacerate's stacks on your target as a fifth of the rim each.
+-- Feral lights Clearcasting inside the antlers and, in Bear Form, Lacerate's stacks on your target as a fifth of the rim each
+-- (the orb plan's "Lacerate stacks on your target in bear form"): shifting out with stacks still up lights none, and back in
+-- lights them again.
 do
 	local env, K, ns = Druid(Known(FERAL), 2, nil, { stance = BEAR })
 	env.SetTarget(true)
@@ -236,13 +242,23 @@ do
 	end
 	Slots.Set(env, "target", { { id = LACERATE, count = 3, harmful = true, mine = false } })
 	assert(Rim(orb, orb.procs[2]) == 0, "another druid's Lacerate lights nothing")
+	Slots.Set(env, "target", { { id = LACERATE, count = 3, harmful = true } })
+	for _, stance in ipairs({ CAT, false }) do
+		Shift(env, stance or nil)
+		local other = Seated(ns, "crestOrb")
+		assert(other ~= orb and #other.procs == 1 and File(other.procs[1].fires[1]) == "Clear", (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: only Clearcasting's leaves are built, no claw marks")
+	end
+	Shift(env, BEAR)
+	assert(Seated(ns, "crestOrb") == orb and Rim(orb, orb.procs[2]) == 3, "back in Bear Form the three stacks light three fifths of the rim again")
 	Slots.Set(env, "target", nil)
 	Buffs(env, {})
 	assert(Lit(orb) == "00", "both gone: nothing lights inside")
 	Clean(env, K)
 end
 
--- Restoration's green fills as Nature's Swiftness returns; Nature's Swiftness waiting for its spell and Clearcasting light inside.
+-- Restoration's green fills as Nature's Swiftness returns. Pressed, Nature's Swiftness waits for its spell with the green still
+-- full and its streaks lit; the spell spends it and starts the cooldown, so the green empties and refills over three minutes and
+-- flares once when back. The global cooldown alone neither empties nor flares it. Clearcasting lights inside too.
 do
 	local env, K, ns = Druid(Known(RESTORATION), 3)
 	env.SetTarget(true)
@@ -250,14 +266,28 @@ do
 	local orb = Seated(ns, "crestOrb")
 	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Swift" and File(orb.procs[2].fires[1]) == "Clear", "Restoration: the antlers hold Nature's Swiftness's streaks and Clearcasting's leaves")
 	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "Nature's Swiftness ready: the green is full and the antlers lit")
-	Cooling(env, SWIFTNESS, 180)
-	assert(not orb.ready:IsShown() and orb.spent:IsShown() and Timed(orb.bar) == env._now + 180, "spent: the green refills over Nature's Swiftness's own three minutes")
 	Buffs(env, { { SWIFTNESS, 0 } })
-	assert(Lit(orb) == "10", "Nature's Swiftness waiting: its streaks race round the antlers (" .. Lit(orb) .. ")")
-	Buffs(env, { { CLEARCASTING, 15 } })
-	assert(Lit(orb) == "01", "Nature's Swiftness spent, Clearcasting up: the streaks go and the leaves drift (" .. Lit(orb) .. ")")
+	assert(Lit(orb) == "10" and orb.ready:IsShown() and not orb.spent:IsShown(), "Nature's Swiftness waiting: its streaks race round the antlers over a full green (" .. Lit(orb) .. ")")
 	Buffs(env, {})
-	assert(Lit(orb) == "00", "both gone: nothing lights inside")
+	Cooling(env, SWIFTNESS, 180)
+	assert(Lit(orb) == "00" and not orb.ready:IsShown() and orb.spent:IsShown() and Timed(orb.bar) == env._now + 180, "spent by the spell: the streaks go and the green refills over Nature's Swiftness's own three minutes")
+	orb.flare.play:Stop()
+	env._now = env._now + 181
+	env._spellCd[SWIFTNESS] = nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and orb.flare.play:IsPlaying(), "back: the green is full again and the antlers flare")
+	orb.flare.play:Stop()
+	env._gcd[SWIFTNESS], env._spellCd[SWIFTNESS] = true, { env._now, 1.5 }
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.spent:IsShown(), "the global cooldown alone leaves the green full")
+	env._now = env._now + 2
+	env._gcd[SWIFTNESS], env._spellCd[SWIFTNESS] = nil, nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.ready:IsShown() and not orb.flare.play:IsPlaying(), "and its end flares nothing")
+	Buffs(env, { { CLEARCASTING, 15 } })
+	assert(Lit(orb) == "01", "Clearcasting up: the leaves drift round the moon (" .. Lit(orb) .. ")")
+	Buffs(env, {})
+	assert(Lit(orb) == "00", "gone: nothing lights inside")
 	Clean(env, K)
 end
 
