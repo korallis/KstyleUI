@@ -1118,7 +1118,9 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		if (ns.Store.Module("ActionBars").bar4 or {}).enabled == false or w <= (Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")) then return end
 		local lift = math.max(0, left.y + height + gap + h + slab.pad + side.clear + side.pad - Base("actionbars.pet").y)
 		local moved = Layouts.ActionBarPlace(class, name, key, "medallions") or base
-		return { anchor = base.anchor, x = moved.x, y = base.y + lift }
+		local below = key == "actionbars.pet" and "actionbars.bar4" or "actionbars.pet"
+		local pad = key == "actionbars.pet" and slab.pad + side.clear + side.pad or 2 * side.pad + side.clear
+		return { anchor = base.anchor, x = moved.x, y = base.y + lift, clear = below, clearPad = pad, clearLive = true }
 	elseif kind == "beside" and group == "sides" then
 		local _, h = Layouts.ActionBarFootprint(class, "actionbars.bar5", "medallions")
 		if class == ASPECTS[1] then

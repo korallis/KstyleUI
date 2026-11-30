@@ -1,11 +1,13 @@
--- test-actionbars-medallions-rows-wide-bar4.lua: from a stub-client report and its review: with the Medallions Extra bars layout on Two rows on the slab, bar 4 raised on its own to a larger Button size than bar 1's keeps its buttons and plate off the crest, off bar 5, off the pet and stance bars and out of the chat window, joined and with Join bars 1 and 2 in the slab off, also a chat window the player moved there: bar 4 lines its crest-side edge up with bar 1's and grows outward, at 21:9 and wider the pet and stance bars rise over it, a saved chat window lifts it without moving, and the interface size counts its plate where it reaches past its buttons on that side only while the plate draws; setting the size back puts bar 4 back where the preset put it.
+-- test-actionbars-medallions-rows-wide-bar4.lua: from a stub-client report and its review: with the Medallions Extra bars layout on Two rows on the slab, bar 4 raised on its own to a larger Button size than bar 1's keeps its buttons and plate off the crest, off bar 5, off the pet and stance bars and out of the chat window, joined and with Join bars 1 and 2 in the slab off, also a chat window the player moved there: bar 4 lines its crest-side edge up with bar 1's and grows outward, at 21:9 and wider the pet and stance bars rise over it, a saved chat window lifts it without moving, and the pet and stance bars stay over it as the chat window moves or grows, and the interface size counts its plate where it reaches past its buttons on that side only while the plate draws; setting the size back puts bar 4 back where the preset put it.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 -- Centred over bar 1 at 1920x1080, joined, bar 4 at 64 covered the crest ring (buttons 487..1286 against the ring 1107..1257) and 25.85 units of bar 5's
 -- buttons. Lined up with bar 1 and counted by its buttons alone, its plate reached 7.11 units into the chat window at 1366x768 Healer and 4.27 at 2560x1080;
 -- centred at 3456x2234 with bar 4 at 49 its plate already reached the chat window. Grown outward at 3440x1440 DPS it covered 31 units of the stance
 -- buttons at 55 and 65 at 64, which stand level with bar 4's row there. The saved chat window's right edge stands left of where the centred bar 4's plate
--- stood at 64, so it was clear before the change, and its bottom stands over the slab, so it is clear before bar 4 is raised.
+-- stood at 64, so it was clear before the change, and its bottom stands over the slab, so it is clear before bar 4 is raised. At 3440x1440 the saved chat
+-- window stands just right of its usual place, clear of the slab and the pet bar, so it lifts the raised bar 4; before the pet and stance bars followed
+-- the drawn bar 4, it rose into the stance buttons.
 local CASES = {
 	{ 1920, 1080, "DPS", { bar4 = 64 }, setBack = true },
 	{ 1920, 1080, "DPS", { bar4 = 64 }, slab = false },
@@ -16,6 +18,8 @@ local CASES = {
 	{ 3440, 1440, "DPS", { bar4 = 55 } },
 	{ 3440, 1440, "DPS", { bar4 = 64 }, slab = false },
 	{ 3456, 2234, "DPS", { bar4 = 49 } },
+	{ 3440, 1440, "DPS", { bar4 = 64 }, chat = { anchor = "BOTTOMLEFT", x = 80, y = 17 }, moveChat = true },
+	{ 3440, 1440, "DPS", { bar4 = 64 }, slab = false, chat = { anchor = "BOTTOMLEFT", x = 80, y = 17 }, moveChat = true },
 }
 
 -- The crest's gunmetal ring (medRingLarge) is drawn as a 16-unit band inside the ring's 150-unit frame (KstyleUI_ActionBars/README.md); inside it is the crest.
@@ -88,6 +92,7 @@ local function Check(env, K, label, case)
 	local pl, pb, pw, ph = K.Layout.Rect("actionbars.pet")
 	local pad = K.Setup.Layouts.MEDALLIONS_SIDE.pad
 	Apart(label, "bar 4's plate and the pet bar's plate", plate, { pl - pad, pb - pad, pl + pw + pad, pb + ph + pad })
+	Apart(label, "the stance bar's buttons and the pet bar's place", drawn.stance, { pl, pb, pl + pw, pb + ph })
 	local chat = InRoot(root, K.Layout.Element("chat.main").frame)
 	Apart(label, "bar 4's buttons and the chat window", upper, chat)
 	Apart(label, "bar 4's plate and the chat window", plate, chat)
@@ -145,9 +150,20 @@ for _, case in ipairs(CASES) do
 	if case.chat then
 		local now = positions["chat.main"]
 		assert(now.anchor == saved[1] and now.x == saved[2] and now.y == saved[3], label .. ": the chat window keeps the place the player saved")
-		for _, key in ipairs({ "medallions:actionbars.bar4", "actionbars.bar4" }) do
+		for _, key in ipairs({ "medallions:actionbars.bar4", "actionbars.bar4", "medallions:actionbars.pet", "actionbars.pet", "medallions:actionbars.stance", "actionbars.stance" }) do
 			local entry = positions[key] or {}
-			assert(not (entry.anchor or entry.x or entry.y or entry.attachTo), label .. ": the lift saves no place for bar 4")
+			assert(not (entry.anchor or entry.x or entry.y or entry.attachTo), label .. ": the lift saves no place for " .. key)
+		end
+	end
+	if case.moveChat then
+		-- The player moves the chat window up, then makes it taller: bar 4 rises with its top each time, and the pet and stance bars rise with bar 4.
+		for _, step in ipairs({ { "moved up", { y = case.chat.y + 40 } }, { "made taller", { height = select(4, K.Layout.Rect("chat.main")) + 50 } } }) do
+			local before = Drawn(K.Scale.Root(), ab.bars.bar4)
+			assert(K.Layout.Update("chat.main", step[2]))
+			env.RunTimers()
+			local now = Drawn(K.Scale.Root(), ab.bars.bar4)
+			assert(now[2] > before[2] + 1, string.format("%s, chat window %s: bar 4 rises with it (bottom %.1f, was %.1f)", label, step[1], now[2], before[2]))
+			Check(env, K, label .. ", chat window " .. step[1], case)
 		end
 	end
 	if case.panels then

@@ -546,18 +546,21 @@ local function Cleared(el, left, bottom, w, h)
 	local key = el.clear
 	if (Entry(el.key) or {}).attachTo or not elements[key] then return bottom end
 	local saved = Entry(key)
-	if not (saved and (saved.anchor or saved.x or saved.y)) or Leads(key, el.key) then return bottom end
+	if not (el.clearLive or saved and (saved.anchor or saved.x or saved.y)) or Leads(key, el.key) then return bottom end
 	local cl, cb, cw, ch = Layout.Rect(key)
 	local pad = el.clearPad
-	if cl and left - pad < cl + cw and cl < left + w + pad and bottom - pad < cb + ch and cb < bottom + h + pad then
+	if cl and left - pad < cl + cw and cl < left + w + pad and bottom - pad < cb + ch and (el.clearLive or cb < bottom + h + pad) then
 		return cb + ch + pad + el.clearGap
 	end
 	return bottom
 end
 
-local function LinkedRect(el, w, h, offset)
+local function LinkedRect(el, w, h, offset, left, bottom)
 	local target = LinkTarget(el)
-	if not target then return end
+	if not target then
+		if el.clearLive and left then return left, Cleared(el, left, bottom, w, h) end
+		return
+	end
 	local l, b, tw, th = Layout.Rect(target.key)
 	local link = el.settings.link
 	if link then
@@ -664,7 +667,7 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled, el.presetLink, el.clear = {}, nil, nil
+	el.styled, el.presetLink, el.clear, el.clearLive = {}, nil, nil, nil
 	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
@@ -680,6 +683,11 @@ local function StyleDefault(el)
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
 			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
+		elseif over.clearLive and not over.attachTo then
+			local own = Entry(style .. ":" .. el.key)
+			if not (own and (own.anchor or own.x or own.y)) then
+				el.clear, el.clearPad, el.clearGap, el.clearLive = over.clear, over.clearPad or 0, over.clearGap or 0, true
+			end
 		end
 		Aspect(el, d, style)
 	end
@@ -735,7 +743,7 @@ local function Resolve(el)
 	else
 		s.width, s.height = FrameSize(el.frame)
 	end
-	links[el.key] = (s.attachTo ~= "" or s.link and (s.link.width or s.link.height)) and el or nil
+	links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
 	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
 	if el.seated and ns.Setup.Layouts.SlabJoined(Store.Module("ActionBars")) then
@@ -776,7 +784,7 @@ local function Place(el, anchor, x, y, w, h, f, pixel)
 	local rw, rh = Layout.RootSize()
 	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
 	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
-	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
+	local linkedLeft, linkedBottom = LinkedRect(el, w, h, nil, left, bottom)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
 	left, bottom = Layout.Clamp(el.key, left, bottom, w, h)
@@ -1755,7 +1763,7 @@ function Layout.Rect(key)
 	local s = el.settings
 	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
 	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
-	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
+	local linkedLeft, linkedBottom = LinkedRect(el, w, h, nil, left, bottom)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
 	left, bottom = Layout.Clamp(key, left, bottom, w, h)
