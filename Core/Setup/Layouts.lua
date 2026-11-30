@@ -1003,7 +1003,7 @@ Layouts.MEDALLIONS_RING, Layouts.MEDALLIONS_HUB_GAP = 150, 158
 Layouts.MEDALLIONS_SLOT = { size = 42, gap = 5, narrowGap = 3.5, floor = 33, [ASPECTS[1]] = 33.5 }
 Layouts.MEDALLIONS_SIDE = { rows = 2, gap = 4, pad = 6, clear = 8 }
 Layouts.MEDALLIONS_SLAB = { pad = 9, stripGap = 7, strip = 3, bottom = 3 }
-Layouts.MEDALLIONS_UNITS = { frame = { 300, 58 }, mini = { 170, 34 }, cast = { 300, 20 }, lift = 26, reach = 12, medal = 86 + GAP, outboard = 12, stack = 46, castGap = 27, castStack = 9, powerReserve = 22 }
+Layouts.MEDALLIONS_UNITS = { frame = { 300, 58 }, mini = { 170, 34 }, cast = { 300, 20 }, lift = 26, reach = 12, medal = 86 + GAP, outboard = 12, stack = 46, castGap = 27, castStack = 9, powerReserve = 22, barClear = 1 }
 Layouts.MEDALLIONS_MEDALS = { ["unitframes.player"] = { side = -1, d = 86 }, ["unitframes.target"] = { side = 1, d = 86 }, ["unitframes.pet"] = { side = -1, d = 56 } }
 
 function Layouts.MedallionsGroup(class)
@@ -1447,6 +1447,16 @@ function Layouts.Band(key, anchor, x, band)
 end
 end
 
+local function SlabReach(class)
+	local _, _, size, _, saved, cfg = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
+	if not Layouts.SlabJoined(saved) or saved.extraBarsApplied == "rows" or saved.extraBarsApplied == "fives" then return 0 end
+	if cfg.enabled == false and (saved.bar2 or {}).enabled == false then return 0 end
+	local _, _, _, usual = Layouts.MedallionsGroup(class)
+	local slab, units = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_UNITS
+	local over = size - usual - (slab.pad + units.lift - units.powerReserve)
+	return over > 0 and over + units.barClear or 0
+end
+
 function Layouts.BarLift(class, key, style)
 	style = style or ns.HudStyle.Current()
 	local above = key ~= "unitframes.boss" and (key:match("^unitframes%.") or key:match("^cooldowns%.") or key == "meters.swing" or key == "combattext.player")
@@ -1460,7 +1470,7 @@ function Layouts.BarLift(class, key, style)
 		return (rows - 1) * (size + gap) + (grow and math.max(0, size - grid.size) or 0)
 	end
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
-	if style == "medallions" then return math.max(first, second) end
+	if style == "medallions" then return math.max(first, second, SlabReach(class)) end
 	return above and first + second or first
 end
 
