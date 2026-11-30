@@ -1,53 +1,95 @@
-# Building KstyleUI for Forever
+# KstyleUI agent guide
 
-These rules apply to every module. Edit `AGENTS.md` and copy it to `CLAUDE.md`; both entry points must contain the complete guide, byte for byte.
+KstyleUI replaces the World of Warcraft: Forever UI. This guide says what to read, which tool answers which question, which mistakes have broken the addon before, and what proves a change works. `AGENTS.md` and `CLAUDE.md` are the same guide, byte for byte: edit `AGENTS.md`, then copy it over `CLAUDE.md`.
+
+## Start here
+
+1. Read [the vision](VISION.md). For code, read the [design spec](docs/superpowers/specs/2026-11-07-kstyleui-design.md) and the [roadmap](docs/superpowers/plans/2026-11-07-kstyleui-roadmap.md): its Global Constraints and Core public API bind; its phase history is not a work order.
+2. Find the feature's row in the [feature map](docs/feature-map.md), the module's `README.md` and the nearest working example in that module. Copy the example's shape.
+3. Propose visible redesigns, new defaults, new art and new dependencies before building them. An approved design outranks other addons' conventions.
+
+EllesmereUI is the quality bar for a setting a player can find, see working and switch off at no ongoing cost. Claim parity only with comparable evidence. Never copy another addon's code, art or libraries.
+
+## Which tool answers which question
+
+| Question | Use | It does not prove |
+| --- | --- | --- |
+| Does this Blizzard name exist on Forever, and how is it called? | [Blizzard API](#blizzard-api) | Timing, or safety in combat |
+| What happens after a player acts? | Regression file ([App driver](#app-driver)) | What only the client draws or refuses |
+| Does it fit on screen? | Strict render ([App driver](#app-driver)) | Taint, combat or first-show drawing |
+| How should a crest or tracked spell look? | Blender ([Art](#art)) | How it reads in game |
+| What does it cost in game? | [Profiling](docs/PROFILING.md) | What the profiler does not count |
+| Where does a frame sit in Edit Mode? | [Edit Mode recorder](docs/EDIT_MODE_RECORDER.md) | Other builds |
+| What can only the client settle? | [In-game checklist](docs/TESTING.md), on staging | Anything before a tester runs it |
+
+Specialist guides own their areas: [API conformance](docs/API_CONFORMANCE.md) for a new client build, [icons](docs/icons.md), [medallions](docs/medallions.md), [medallion effects](docs/medallions-effects.md) and `Media/PROVENANCE.md`. Web pages and retail wikis are leads, not proof. Use GitHub for review, checks and logs; use other integrations only for work assigned to you. This guide authorizes no credential read, post or external write.
+
+## Blizzard API
+
+Before using any API, event, template, mixin, CVar or Blizzard frame name, use the [forever-api skill](.agents/skills/forever-api/SKILL.md):
+
+1. Once per task, match the lookup's Forever build and commit to `source` in `Tools/data/forever_api_contracts.json`.
+2. Look the name up with `flavor` set to `forever`. Read its signature, payload and secret flags.
+3. Read its generated documentation or `Camelot/` override in the [Forever UI source](https://github.com/Gethe/wow-ui-source/tree/forever). Cite the file and pinned commit in the pull request.
+4. Test the behavior a player triggers.
+
+If the lookup is missing, mismatched or inconclusive, read the source at the pinned commit, never the branch tip. An engine CVar the source does not name needs the catalog's [build-matched client proof](docs/API_CONFORMANCE.md#cvar-proof) and a `GetCVarInfo` check before writing. If a name stays unproven, skip it safely and report it. Never silence a global in `.luacheckrc` or edit generated data to pass. Luacheck and the contract guard check names, not safe use.
 
 ## Runtime rules
 
-**Cheap while on.** Be event-driven, not polling. Use `OnUpdate` only while something is actually animating or counting down, and stop it when it is done. No table churn in hot paths: reuse frames and buffers rather than allocating them per event. Code defaults leave modules off. Create frames and register handlers on enable, not on file load. Give each owner one handler per event and stop work when disabled.
+**Forever only.** No retail branches. Use classic-era spell IDs from Wowhead Forever. No deprecated shims: `C_SpellBook.IsSpellKnown`, not `IsPlayerSpell`. The combat log is closed: never register `COMBAT_LOG_EVENT_UNFILTERED` or call `CombatLogGetCurrentEventInfo`.
 
-**No taint, no Lua errors.** A feature that can throw in combat or taint Blizzard's UI will not be merged.
+**Cheap while on, nothing while off.** Modules use core public services, never each other's internals, and default to off. Declare load order in XML. Create frames, hooks and handlers on enable, not at file load. One handler per owner and event; stop all work on disable. Run `OnUpdate` only while something animates. Reuse frames and buffers in hot paths.
 
-- Never drive Blizzard's own UI functions from addon code to open or refresh their frames. Calling `QuestMapFrame_OpenToQuestDetails` tainted the whole world map. Observe Blizzard opening the window instead.
-- Never `SetScript` on Blizzard frames. Use `hooksecurefunc` for a function or `HookScript` for a frame script. Keep addon state in `KstyleUI.Safe.Side(frame)`, not in fields on the frame.
-- Do not `Hide()` Blizzard frames that other Blizzard code lays out. Fade them with `SetAlpha` instead: hiding the XP bar containers tainted the action bars. Defer protected changes through `KstyleUI.Combat.Queue`.
-- Aura data goes secret during boss pulls, before `InCombatLockdown()` turns true. Guard aura reads with `C_Secrets.ShouldAurasBeSecret()` and freeze addon aura updates while it is true. Resume from a restriction-change event after checking again. Do not read state back from regions inside engine aura buttons.
-- Check `issecretvalue` before inspecting potentially secret data. Never compare, branch on, index by, take the length of, or do arithmetic on a secret. Pass it unchanged only to an API documented to accept it.
-- The combat log is closed to addons on Forever. Do not register `COMBAT_LOG_EVENT_UNFILTERED` or call `CombatLogGetCurrentEventInfo`.
+**No taint, no Lua errors.** Code that can throw in combat or taint Blizzard's UI does not merge.
 
-**Draw on first show.** In game, a texture anchored while its page was hidden read `IsRectValid()` false and was not drawn when the page showed (measured on the setup's Your addons step). The setup's Modules step later showed bare switch knobs on its first show; that cause is suspected, not measured. A window or page built while hidden lays itself out again each time it shows. Its test opens it as a player does, walks every page it applies to, and fails on any shown texture with an invalid rect, not only the pieces a report named. The headless render draws every texture, so it cannot show this. A fix for something only the game draws is done when it is confirmed in game, not when the stub passes.
+- Watch Blizzard open its windows; never call its functions to open or refresh them.
+- Never `SetScript` on a Blizzard frame. Keep addon state in `KstyleUI.Safe.Side(frame)`, never on the frame. Hook with `hooksecurefunc` or `HookScript` only where it is safe.
+- Never hook `OnShow` or `OnHide` on an engine aura slot or its button, even with `HookScript`. The client refuses them, and one such hook stopped Action Bars at login. `Tools/regression/test-actionbars-crest-slot-scripts.lua` rejects it.
+- Fade Blizzard frames that Blizzard lays out with `SetAlpha`; never `Hide()` them. Use the existing `KstyleUI.Safe` paths, and queue protected changes through `KstyleUI.Combat.Queue`.
+- Keep a failure inside its piece; one piece must never stop its module.
 
-**Forever only.** Do not add retail branches. Forever uses classic-era spell IDs; retail IDs do not match. Look IDs up on Wowhead Forever. The client does not load Blizzard's deprecated shims: use `C_SpellBook.IsSpellKnown`, not `IsPlayerSpell`.
+**Secrets, in order.** Check `issecretvalue` before inspecting potentially secret data. Never compare, branch on, index by, measure or do arithmetic on a secret; pass it unchanged only to an API documented to accept it. Aura data can turn secret during a boss pull before `InCombatLockdown()` is true: check `C_Secrets.ShouldAurasBeSecret()`, freeze aura reads while true, and resume only after a restriction-change event and a fresh check. Never read state back from engine aura-button regions. Test entering and leaving the restriction.
 
-Before using an API, event, template, mixin, CVar or Blizzard frame name, find it in the matching [Forever UI source](https://github.com/Gethe/wow-ui-source/tree/forever). Use the source revision recorded in `Tools/data/forever_api_contracts.json`. Check `Camelot/` overrides and the secret argument/return flags in `Blizzard_APIDocumentationGenerated/`. If the source does not name an engine CVar, use the catalog's [build-matched client proof](docs/API_CONFORMANCE.md#cvar-proof) and check `GetCVarInfo` before writing. Cite the source file or native proof in the pull request. To look a name up, the [forever-api skill](.agents/skills/forever-api/SKILL.md) uses the crew's WoW API integration at the same build; it does not replace the citation or the contract check. Check availability at runtime; if safety is uncertain, skip the operation. Do not silence an unknown Blizzard global in `.luacheckrc`.
+### Draw on first show
 
-## Design and implementation
+A page built while hidden lays itself out again each time it shows. In game, a texture anchored while hidden read `IsRectValid()` false and was not drawn (measured on the setup's Your addons step; suspected, not measured, on Modules). Its test opens the window as a player does, walks every page and fails on any shown texture with an invalid rect, as `Tools/regression/test-setup-first-show.lua` does. Headless renders draw every texture, so they cannot show this; list the client check for staging.
 
-1. Read [the vision](VISION.md) first for what the project is for and how to weigh one good thing against another. Read the [design spec](docs/superpowers/specs/2026-11-07-kstyleui-design.md) and the [roadmap](docs/superpowers/plans/2026-11-07-kstyleui-roadmap.md) before changing code. The roadmap's Global Constraints and Core public API are binding. Start with the affected module's README and its row in the [feature map](docs/feature-map.md).
-2. Match the surrounding code. Before building an options row, slider or popup, find the nearest existing example in the same module and copy its shape. Use the shared widget kit, theme tokens and pixel snapping. Create text with `K.Widgets.FontString`; place secure overlays with `K.Widgets.Cover`. Modules use the core public API, not each other's internals.
-3. Write your own code. Matching another addon's behavior is fine; lifting its source is not. Record generated assets in `Media/PROVENANCE.md`. Prefer the smallest change that solves the problem; do not introduce a library for a widget the kit already has.
-4. Use Lua 5.1 only. No `goto`, no `::labels::`, no integer division (`//`). A TOC-loaded Lua file has one comment, its first line: `-- <File>.lua: <what it is>.` Put the reasoning in the module README. If a player-facing string changes, run `python3 Tools/locale/strings.py sync`, not a hand edit of generated locales.
+**Prevent a repeat.** Reproduce the player's action, fix the cause and teach the cheapest existing test or stub the client rule you saw. Explain it in the module `README.md`. Add a rule here only for a hazard across modules, naming its check. Remove a rule only when its failure can no longer happen.
 
-**File format.** Addon `.lua`, `.toc` and `.xml` files are ASCII only in code, comments and strings. No em dashes or curly quotes. Use CRLF line endings: `.gitattributes` sets `* -text`, so Git never converts them. Keep your editor on CRLF and never use `sed -i` from Git Bash; it strips the line endings. `python3 Tools/dev/crlf.py` repairs changed addon files. The two root instruction files are also ASCII/CRLF; text in `Tools/` and `docs/` uses UTF-8/LF.
+## Code and files
+
+- Use the widget kit, theme tokens and pixel snapping: `K.Widgets.FontString` for text, `K.Widgets.Cover` for secure overlays. No library for a widget the kit has.
+- Write your own code; matching another addon's behavior is fine, lifting its source is not.
+- Lua 5.1: no `goto`, labels or `//`. A TOC-loaded Lua file has one comment, its first line: `-- <File>.lua: <what it is>.`
+- Addon `.lua`, `.toc` and `.xml` files and these two guides are ASCII with CRLF; Git never converts them, so never `sed -i` them. `python3 Tools/dev/crlf.py` repairs addon files. `Tools/` and `docs/` use UTF-8 and LF.
+- After changing player text, run `python3 Tools/locale/strings.py sync`; never edit generated locales.
+
+## Art
+
+Make crest, aura and animation art in Blender: original, animated spell effects that read at a glance and match the forged look, not static icons. `Tools/media/proc_aura.py` is a working bake; record each asset in `Media/PROVENANCE.md`. Bake small and load art only when needed. Animate with engine animations, flipbooks or curves that honour Full, Calm and Off motion; with motion off the spell state must still read. Older generators are not a pattern for new crests.
 
 ## App driver
 
-Iterate on the affected feature without launching the game. From the repository root:
+Iterate without the game. Take the regression file, render scene and settings from the feature map; [the verification guide](verify/SKILL.md) covers captures.
 
-- **Behavior:** run the feature map's regression file with `lua5.1 Tools/regression/test-<name>.lua`. Exercise the event or setting a player uses. For restricted paths, include the transition into and out of the restriction, not just steady combat.
-- **Appearance:** choose the feature map's scene and settings. For example, `RENDER_SCREEN=1920x1080 RENDER_SIZE=auto RENDER_LAYOUT=DPS bash Tools/render/shoot.sh hud_reference --ppu 1 --strict` draws the real addon Lua on fixtures with LuaJIT and headless Chrome. Inspect the picture and the guard output. A render shows layout, not freedom from taint in the client.
-- **Evidence:** use [the verification guide](verify/SKILL.md) for captures and [the in-game checklist](docs/TESTING.md) for checks only Forever can settle. Update the feature map when adding, removing or renaming a feature, and the [statecharts](docs/statecharts/) when changing a charted flow.
+- **Behavior:** `lua5.1 Tools/regression/test-<name>.lua`. Fire what a player fires, including the transition into and out of any restriction.
+- **Appearance:** for example `RENDER_SCREEN=1920x1080 RENDER_SIZE=auto RENDER_LAYOUT=DPS bash Tools/render/shoot.sh hud_reference --ppu 1 --strict` draws the real addon Lua with LuaJIT and headless Chrome. Inspect the picture, guard output and exit code. It shows layout, not the client.
+- Update the feature map for a new, removed or renamed feature and the [statecharts](docs/statecharts/) for a changed flow.
 
 ## Check and deliver
 
 Gate: bash scripts/gate.sh
 
-1. Branch from `origin/staging` in a separate worktree. Keep one coherent change per pull request. Before opening the pull request, have the latest GPT Sol model independently review the diff against `origin/staging`. The app's independent review on the latest GPT Sol model (currently `openai-codex/gpt-6.2-sol`) meets this requirement; builders must not run `codex review` themselves. Explain changes to `.github/workflows/`, `.pkgmeta` or `Core/Tokens.lua` in its body.
-2. Before each push, run `bash scripts/gate.sh` from the root once, with `PR_TITLE`, `PR_BODY` or `PR_BODY_FILE`, and `PR_LABELS` set. It is the fast check, about 15 seconds: the pre-commit hooks (luacheck included) on the files changed against `origin/staging`, encoding, locale strings, suppressions and the pull request's wording. It runs no tests. Commit first: it checks the committed change, not the working tree. Do not install shared Git hooks. Leave `LUA` unset. While iterating, `bash scripts/gate.sh lua` runs the Lua tests the change reaches and `bash scripts/gate.sh python` the Python tests. Read its exit code, not the last line of a pipe.
-3. Target `staging` for squash merge. Use `type(scope): summary`, a `## Changelog` line starting `Added:`, `Changed:` or `Fixed:` (the `no changelog` label instead for docs or tooling only), and `## In-game checks`. Recheck edited pull request wording with `bash scripts/gate.sh lint` and the same variables.
-4. Each pull request runs the `checks` workflow on GitHub's hosted runners, forks included, with checks picked by what changed: lint on the changed files, the Lua test files the change reaches (none for a docs-only change), where a timing overrun prints a warning and every other failure fails, the Python tests it reaches, and a package build. `pr-rules` checks the wording. Merge only when `checks` and `pr-rules` passed on the newest commit. Do not run the gate again after the push or post a local status. See [Developing KstyleUI](docs/DEVELOPING.md) for pinned tools and what each workflow runs; see [regression modes and budgets](Tools/regression/README.md) for test selection and worker limits.
-5. Releases are separate: `main` follows the owner's in-game pass on `staging`. The `nightly` workflow runs the full suite on `staging` each night: lint on every file, every Lua test file with its allocation, instruction and memory budgets enforced, every Python test file with the renders, and a package build. Before pushing any release tag, including a hotfix, start `nightly` by hand on `staging` with `commit` set to the full id of `main`'s newest commit, the one to tag; wait for it to pass, check `main` has not moved, and quote the run's link. Run `bash scripts/gate.sh release` on that commit only when GitHub cannot run `nightly`.
+1. Branch from `origin/staging`; one coherent change per pull request.
+2. Commit, then run the gate once from the root before each push with `PR_TITLE`, `PR_BODY` or `PR_BODY_FILE`, and `PR_LABELS` set and `LUA` unset. It checks the commit and runs no tests. Read its exit code. Do not install shared Git hooks.
+3. Run only what the change can affect: `bash scripts/gate.sh lua` and `bash scripts/gate.sh python` for code, strict renders for visuals, nothing more for docs. `bash scripts/gate.sh lint` lints every file and rechecks wording. The full suite runs nightly or before a release. [Developing KstyleUI](docs/DEVELOPING.md) and the [regression guide](Tools/regression/README.md) own the details.
+4. Before opening the pull request, have the latest GPT Sol model review the diff against `origin/staging`; a self-review does not count.
+5. Target `staging` for squash merge: title `type(scope): summary`, a `## Changelog` line starting `Added:`, `Changed:` or `Fixed:` (or the `no changelog` label for docs and tooling), and `## In-game checks`. Explain changes to `.github/workflows/`, `.pkgmeta` or `Core/Tokens.lua`. A change to `scripts/gate.sh`, `Tools/regression/run-all.sh` or `Tools/regression/run_all.py` cites the `checks` run's native Windows exit codes.
+6. Wait for `checks` and `pr-rules` to pass on the newest commit. Do not rerun the gate after pushing.
 
-Run only what the change needs: a docs-only change runs no Lua tests; a code change runs lint on the changed files and the tests of what it touches; the full suite runs only nightly or before a release. A local `lua` or `python` run uses up to six Lua files or four Python files at once; leave shared worker limits in place. `KSTYLEUI_FULL=1` admits a large selection without raising those limits. For a release on a computer with at least 30 processors, allow ten processors and 17 GB of memory.
+Reviewed work with passing checks merges to `staging`. Never ask for an in-game test before merging: list client-only checks as untested for the testers' pass on `staging`, and never claim a render proves no taint. Hosted nightly and release checks are free and need no consent; that does not cover merging, tagging or publishing.
 
-If changing `scripts/gate.sh`, `Tools/regression/run-all.sh` or `Tools/regression/run_all.py`, include native Windows exit codes for `bash scripts/gate.sh lint` and `bash scripts/gate.sh lua --affected origin/staging`. The `checks` workflow's `windows` jobs run both against the pull request's base, the second in eight slices, whenever one of those files changed; cite their run and exit codes in the pull request.
+## Release
+
+`main` moves only after the owner's in-game pass on `staging`. Release from `main` once each class completes its crest and cooldown work; hotfixes may release in between. Before any tag, hotfixes included, run `nightly` on `staging` with `commit` set to `main`'s newest full commit id, wait for it to pass, check `main` has not moved, and cite the run. Use `bash scripts/gate.sh release` only when GitHub cannot run `nightly`. Bump versions only in a release, and release only on the owner's word.
