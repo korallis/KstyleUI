@@ -21,6 +21,8 @@ local OWNER = {
 	SetValue = { 0 }, SetMinMaxValues = { 0, 1 }, SetRotation = { 0 }, SetTexCoord = { 0, 1, 0, 1 }, SetBackdropColor = { 0, 0, 0, 1 },
 	SetParent = function(t) return { t:GetParent() } end, SetZoom = function(t) return { t:GetZoom() } end,
 	SetFontObject = function(t) return { t:GetFontObject() or t } end,
+	-- The Send Mail slots' setter (MailFrame.lua:1298), with the icon Blizzard falls back to for an attached item.
+	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
 -- The arguments the client passes each script, the frame first.

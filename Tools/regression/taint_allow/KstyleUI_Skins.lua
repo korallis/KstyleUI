@@ -19,9 +19,10 @@ return {
 		},
 	},
 	["KstyleUI_Skins/PartB/Mail.lua"] = {
-		why = "MailFrame.xml anchors the first inbox row below the old portrait header; the skin moves that plain row to twelve units below its 32-unit title band, only when Widgets.MayMove permits it outside combat. Its child item button keeps its own actions and scripts, and MailItem1 is not a protected action frame.",
+		why = "MailFrame.xml anchors the first inbox row below the old portrait header; the skin moves that plain row to twelve units below its 32-unit title band, only when Widgets.MayMove permits it outside combat. Its child item button keeps its own actions and scripts, and MailItem1 is not a protected action frame. With the 28-unit To and Subject boxes the skin also hangs the send form's body scroll frame a gapMedium under the Subject box, under the same Widgets.MayMove check; SendMailScrollFrame is a plain ScrollFrameTemplate that Blizzard only resizes (SendMailFrame_Update), and the compose box inside keeps its own scripts.",
 		calls = {
 			["MailItem1:ClearAllPoints"] = 1,
+			["SendMailScrollFrame:ClearAllPoints"] = 1,
 		},
 	},
 	["KstyleUI_Skins/PartB/Trainer.lua"] = {
