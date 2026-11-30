@@ -28,7 +28,8 @@ local function Names(e)
 end
 
 -- AGENTS.md, Draw on first show: in game a texture anchored while hidden read IsRectValid false and was not drawn when it
--- showed, so every shown texture of each piece and of its aura's copies is walked. The maximum's glow is not walked yet.
+-- showed, so every shown texture under the crown is walked: each piece, its aura's copies and the full row's glow at the
+-- maximum (KSTY-331: that glow kept an invalid rect).
 local function Undrawn(frame, into)
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
@@ -40,13 +41,7 @@ local function Undrawn(frame, into)
 end
 
 local function Pieces(crown)
-	local into = {}
-	for _, p in ipairs(crown.pips) do
-		Undrawn(p.frame, into)
-		for _, bar in ipairs(p.aura.bars) do Undrawn(bar, into) end
-		if p.aura.lit:IsVisible() then Undrawn(p.aura.lit, into) end
-	end
-	return into
+	return Undrawn(crown.holder, {})
 end
 
 local function New(class, opts)
@@ -193,6 +188,8 @@ for _, class in ipairs(ORDER) do
 	end
 	aura.count = n
 	Slots.Set(env, spec.unit, { aura })
+	local peak = Pieces(crown)
+	assert(crown.glow:IsVisible() and #peak == 0, class .. ": the full row's glow draws on its first show, before UNIT_AURA, but " .. tostring(peak[1] and peak[1]:GetTexture()) .. " does not")
 	env.FireEvent("UNIT_AURA", spec.unit, {})
 	for i, p in ipairs(crown.pips) do
 		assert(p.aura.loop:IsPlaying() and p.aura.lit:IsShown(), class .. ": at Full under Frames the maximum burns piece " .. i)
@@ -257,8 +254,8 @@ for _, class in ipairs(ORDER) do
 	assert(R.fed and crown.holder:IsShown(), class .. ": Frames brings it back")
 	Clean(env, K, class)
 
-	-- A row whose auras go secret before any stack shows its still copies first while it may not anchor them, so the
-	-- restriction's end is what anchors them again.
+	-- A row whose auras go secret before any stack shows its still copies and, at the maximum, its glow first while it may
+	-- not anchor them, so the restriction's end is what anchors them again.
 	local secret = false
 	local senv, SK, sns = New(class, { setup = function(e)
 		e.C_Secrets = e.C_Secrets or {}
@@ -267,18 +264,21 @@ for _, class in ipairs(ORDER) do
 	local scrown = sns.Pips.state.crown
 	secret = true
 	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
-	aura.count = 3
+	aura.count = n
 	Slots.Set(senv, spec.unit, { aura })
 	senv.FireEvent("UNIT_AURA", spec.unit, {})
 	-- The engine's aura buttons are forbidden to addon code while auras are secret, so the stub's own fields are read.
 	local node = scrown.pips[3].aura.still
 	while node and rawget(node, "_shown") do node = rawget(node, "_parent") end
 	assert(node == nil and rawget(scrown.pips[3].aura.still, "_rectInvalid"), class .. ": under secret auras the third piece first shows its still copy, not yet anchored")
+	node = scrown.glow
+	while node and rawget(node, "_shown") do node = rawget(node, "_parent") end
+	assert(node == nil and rawget(scrown.glow, "_rectInvalid"), class .. ": and the maximum first shows the row's glow, not yet anchored")
 	secret = false
 	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
 	local undrawn = Pieces(scrown)
 	assert(#undrawn == 0, class .. ": once the restriction ends " .. #undrawn .. " shown row textures still have an invalid rect, the first " .. tostring(undrawn[1] and undrawn[1]:GetTexture()))
-	assert(scrown.pips[3].aura.loop:IsPlaying() and not (scrown.pips[4] and scrown.pips[4].aura.loop:IsPlaying()), class .. ": and its three held stacks burn")
+	assert(scrown.pips[n].aura.loop:IsPlaying(), class .. ": and every held stack burns")
 	Clean(senv, SK, class .. " row first shown under secret auras")
 
 	local menv, MK, mns = New(class, { style = "medallions" })

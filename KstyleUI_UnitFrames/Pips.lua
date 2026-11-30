@@ -123,12 +123,9 @@ local function Build(kind, parent, moving)
 	if not crown then
 		return false
 	end
-	local frame = CreateFrame("Frame", nil, crown.max)
-	frame:SetFrameLevel(parent:GetFrameLevel() + 1)
-	crown.glow = frame:CreateTexture(nil, "ARTWORK")
-	crown.glow:SetAllPoints(frame)
+	crown.glow = crown:AtMax(parent:GetFrameLevel() + 1)
 	crown.glow:SetTexture((Tokens.Texture("glow")))
-	crown.glow:SetBlendMode("ADD")
+	local frame = crown.glow:GetParent()
 	local set = Widgets.ClassPipSet(kind, 90)
 	crown.glow:SetVertexColor(Tokens.Color(set.glowColor))
 	for i = 1, kind ~= "PALADIN" and #angles or 0 do

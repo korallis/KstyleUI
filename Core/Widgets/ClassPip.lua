@@ -1,4 +1,4 @@
--- ClassPip.lua: one class-themed resource pip, an art set (lit, dormant, shape, glow) seen along an axis; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum, so the engine compares and Lua never reads a secret: a gain slides the art out along its axis under a flare, a spend holds, slashes and cools to the dormant art, and the maximum runs a glint up the axis. Widgets.FedCrown builds the crowns the game feeds instead: an aura's stacks through Blizzard's aura slots, each piece's glow and lit art an application bar (the art sweeping up from its base on a gain and draining on a loss), with a gate shown only at the maximum; STORM is a shaman's Lightning Shield charges as storm orbs, a kind no class maps to, so only the Frames row asks for it. Every piece of either kind burns by one rule: its steady lit art is drawn black and its figure's Blender aura (auraPip<Name><angle>, the hunter's arrow figures) burns over it, looping only on a piece the readable count or stacks light, at Full with the crest awake and the piece visible, and never while the count or auras are secret. A combo pip shows one aura texture on each piece a readable count lights and none on a dark one, and for a secret count each piece's aura first frame in a frame clipped to a one-point bar the count feeds. A fed piece keeps its still first frame under a gate in a frame clipped to its own container's application bar, with the looping copy over it, and loads its aura pictures only once its spell is known. While the crest's crown shows a class's points it hands SetClassCrown a seat just above its tips, so the unit frames hand the points over only then and seat the druid bar there.
+-- ClassPip.lua: one class-themed resource pip, an art set (lit, dormant, shape, glow) seen along an axis; every lit layer is a one-point status bar fed the raw count now, before, or at the maximum, so the engine compares and Lua never reads a secret: a gain slides the art out along its axis under a flare, a spend holds, slashes and cools to the dormant art, and the maximum runs a glint up the axis. Widgets.FedCrown builds the crowns the game feeds instead: an aura's stacks through Blizzard's aura slots, each piece's glow and lit art an application bar (the art sweeping up from its base on a gain and draining on a loss), with a gate shown only at the maximum; STORM is a shaman's Lightning Shield charges as storm orbs, a kind no class maps to, so only the Frames row asks for it. Every piece of either kind burns by one rule: its steady lit art is drawn black and its figure's Blender aura (auraPip<Name><angle>, the hunter's arrow figures) burns over it, looping only on a piece the readable count or stacks light, at Full with the crest awake and the piece visible, and never while the count or auras are secret. A combo pip shows one aura texture on each piece a readable count lights and none on a dark one, and for a secret count each piece's aura first frame in a frame clipped to a one-point bar the count feeds. A fed piece keeps its still first frame under a gate in a frame clipped to its own container's application bar, with the looping copy over it, and loads its aura pictures only once its spell is known. Art a caller lights at a fed crown's maximum (fed:AtMax) fills a frame of its own on the maximum's slot, hidden when it is anchored at build, so it is anchored again as it shows and on each re-read while auras are readable, as the game does not draw a texture anchored while hidden. While the crest's crown shows a class's points it hands SetClassCrown a seat just above its tips, so the unit frames hand the points over only then and seat the druid bar there.
 local _, ns = ...
 
 local Widgets, Tokens = ns.Widgets, ns.Tokens
@@ -472,10 +472,15 @@ local function Stacks(c, open)
 end
 
 function Crown:Pace()
+	local open = Widgets.CrownOpen()
+	if open then
+		for _, t in ipairs(self.peaks) do
+			Anchor(t, t:GetParent())
+		end
+	end
 	if not self.burn then
 		return
 	end
-	local open = Widgets.CrownOpen()
 	local n = self.burning and self.holder:IsVisible() and Stacks(self.c, open) or 0
 	for i, a in ipairs(self.auras) do
 		Light(a, i <= n)
@@ -514,7 +519,7 @@ function Crown:Listen(owner, on)
 			Pace()
 		end)
 	end
-	if on and self.burn then
+	if on and (self.burn or self.peaks[1]) then
 		Events.RegisterUnit(owner, "UNIT_AURA", Pace, self.c.unit)
 		Events.Register(owner, "ADDON_RESTRICTION_STATE_CHANGED", Pace)
 	end
@@ -542,6 +547,21 @@ function Crown:Dress()
 	return self.dressed == true
 end
 
+function Crown:AtMax(level)
+	local frame = CreateFrame("Frame", nil, self.max)
+	frame:SetFrameLevel(level)
+	local t = frame:CreateTexture(nil, "ARTWORK")
+	t:SetAllPoints(frame)
+	t:SetBlendMode("ADD")
+	frame:SetScript("OnShow", function()
+		if Widgets.CrownOpen() then
+			Anchor(t, frame)
+		end
+	end)
+	self.peaks[#self.peaks + 1] = t
+	return t
+end
+
 function Crown:SetShown(on)
 	self.holder:SetShown(on)
 	for _, container in ipairs(self.containers) do container:SetEnabled(on) end
@@ -565,7 +585,7 @@ function Widgets.FedCrown(parent, kind, angles, size, moving)
 	for _, id in ipairs(c.spells) do
 		ids[id] = true
 	end
-	local fed = setmetatable({ c = c, holder = holder, container = container, options = { candidateFilters = { includeSpellIDs = ids } }, pips = {}, feeds = {}, auras = {}, containers = { container } }, { __index = Crown })
+	local fed = setmetatable({ c = c, holder = holder, container = container, options = { candidateFilters = { includeSpellIDs = ids } }, pips = {}, feeds = {}, auras = {}, peaks = {}, containers = { container } }, { __index = Crown })
 	if c.aura then
 		fed.burn = CreateFrame("Frame", nil, holder)
 		fed.burn:SetAllPoints(holder)

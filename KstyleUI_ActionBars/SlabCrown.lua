@@ -62,14 +62,11 @@ end
 local function Ring(fed, hub)
 	local ring = {}
 	for _, part in ipairs({ { "medRuneGlyphs", 1, hub:GetFrameLevel() + 1 }, { "glow", RING_HALO, math.max(0, hub:GetFrameLevel() - 1) } }) do
-		local frame = CreateFrame("Frame", nil, fed.max)
-		frame:SetFrameLevel(part[3])
-		frame:SetAllPoints(hub)
-		local t = frame:CreateTexture(nil, "ARTWORK")
+		local t = fed:AtMax(part[3])
 		t:SetTexture((Tokens.Texture(part[1])))
-		t:SetBlendMode("ADD")
-		t:SetPoint("CENTER", hub, "CENTER", 0, 0)
-		Widgets.Size(t, ns.Slab.RING * part[2], ns.Slab.RING * part[2])
+		local frame = t:GetParent()
+		frame:SetPoint("CENTER", hub, "CENTER", 0, 0)
+		Widgets.Size(frame, ns.Slab.RING * part[2], ns.Slab.RING * part[2])
 		ring[#ring + 1] = t
 	end
 	return ring
