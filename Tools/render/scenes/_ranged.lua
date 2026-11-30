@@ -22,7 +22,7 @@
 -- refilling with Venom up from 3 s for 6 s, Adrenaline Rush refilling with Cold Blood's buff up from 3 s, and Premeditation full with its buff from 2 s and Death Mark on the
 -- target from 3 s; RENDER_TRACKERS_COOL=<spell>:<from>:<span> spends the tree's spell at its own time), the warlock's shard_affliction, shard_demonology and
 -- shard_destruction builds (the soul shard in each tree's fire: Amplify Curse refilling with Shadow Trance from 3 s, Decimation's window open from 3 s, and
--- Flame from 2 s and Shadow from 4 s), the shaman's totem_elemental, totem_enhancement and totem_restoration builds (the totem in each
+-- Flame from 2 s and Shadow from 4 s), the shaman's totem_elemental, totem_enhancement, totem_restoration and totem_shock builds (the totem in each
 -- tree's storm, told beside the shaman's story below), or each class's breakout story (and the mage's
 -- breakout_fire), timed as the break-out design's clips: an aura's warn time puts it in its pandemic window, a usable
 -- spell's window and the pet's health steps and leaving time play out on the clock. RENDER_TRACKERS_OFF=1 turns the class's
@@ -277,7 +277,9 @@ local STORIES = {
 	-- the totem and its rail stands the rest. The totem_elemental, totem_enhancement and totem_restoration builds draw the
 	-- totem in each tree's storm: Lightning Mastery refilling with Clearcasting from 2 s and three Water Shield globes from
 	-- 3 s, Rage of the Farseer refilling with three Maelstrom Weapon stacks from 2 s and Improved Stormstrike from 3 s, and
-	-- Nature's Swiftness waiting from 2 s with two Water Shield globes from 3 s.
+	-- Nature's Swiftness waiting from 2 s with two Water Shield globes from 3 s. totem_shock is the Elemental totem with Lightning
+	-- Shield's three charges from 3 s in place of Water Shield (the client allows one shield) and Earth Shock pressed at 5 s
+	-- (6 s), so the storm orbs and the Shock sweep show over the totem.
 	PRIEST = {
 		railOnly = true, lit = 5, icons = {},
 		known = { 14751, 10060, 6346, 19243, 19275, 2651, 1277328, 1277640, 1277335, 1277455, 20594 },
@@ -307,7 +309,9 @@ local STORIES = {
 			totem_enhancement = { known = { 17364, 425336, 408345, 1325256, 324, 20608 }, cooling = { [425336] = { -60, 180 } }, casts = {},
 				auras = { { unit = "player", id = 408505, icon = 136048, at = 2, duration = 30, count = 3 }, { unit = "player", id = 1238931, icon = 132314, at = 3, duration = 10 } } },
 			totem_restoration = { known = { 16188, 16190, 1239243, 1325256, 408345, 324, 20608 }, cooling = {}, casts = {},
-				auras = { { unit = "player", id = 16188, icon = 136076, at = 2, duration = 3600 }, { unit = "player", id = 408510, icon = 132315, at = 3, duration = 600, count = 2 } } } },
+				auras = { { unit = "player", id = 16188, icon = 136076, at = 2, duration = 3600 }, { unit = "player", id = 408510, icon = 132315, at = 3, duration = 600, count = 2 } } },
+			totem_shock = { known = { 16166, 408345, 1325256, 425336, 324, 8042, 20608 }, cooling = { [16166] = { -60, 180 }, [8042] = { 5, 6 } }, casts = { { 5, 8042 } },
+				auras = { { unit = "player", id = 16246, icon = 136170, at = 2, duration = 15 }, { unit = "player", id = 324, icon = 136051, at = 3, duration = 600, count = 3 } } } },
 	},
 }
 
