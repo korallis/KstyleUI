@@ -1072,6 +1072,27 @@ function modules.actionbars(opts)
 		end
 		env._now = clock
 	end
+	-- RENDER_RAIL_READY=<seconds> ends the crest rail's first ready medal's cooldown that many seconds before the frame,
+	-- after the tracker story, through a cooldown event and the sweep's own end as the game sends them, so a crop
+	-- catches its ready flare mid-play.
+	local function RailReady()
+		local ago = tonumber(os.getenv("RENDER_RAIL_READY") or "")
+		if not ago then return end
+		local rail, seat = ns.SlabRail and ns.SlabRail.piece
+		for _, each in ipairs(rail and rail.order or {}) do
+			seat = seat or each.ready and each.spell and each
+		end
+		assert(seat, "RENDER_RAIL_READY needs a shown crest rail with a ready spell medal")
+		local read, clock = env.C_Spell.GetSpellCooldown, env._now
+		env.C_Spell.GetSpellCooldown = function(spell)
+			return { isActive = spell == seat.spell, isOnGCD = false, startTime = env._now - 60, duration = 60 }
+		end
+		env.FireEvent("SPELL_UPDATE_COOLDOWN")
+		env.C_Spell.GetSpellCooldown = read
+		env._now = env._time - ago
+		seat.sweep:GetScript("OnCooldownDone")(seat.sweep)
+		env._now = clock
+	end
 	local crown = Hud.Crown(opts)
 	local notes = { PlayPips(env, K, function(n)
 		env._pips = n
@@ -1111,6 +1132,7 @@ function modules.actionbars(opts)
 		if class == "SHAMAN" and TotemScene.Story() then TotemScene.Play(env, K, ns, AB, notes) end
 		if TrackerScene.Story(class) then TrackerScene.Play(env, K, ns, notes) end
 		if RingScene.Story() then RingScene.Play(env, K, ns, notes) end
+		RailReady()
 		if travel then
 			K.Options.Write("ActionBars", "crestTravel", not travel:find("before", 1, true))
 			if ns.Travel.crest and ns.Travel.crest:IsShown() then ns.Travel.Prepare(); AB.Click(env, ns.Travel.crest, "RightButton", false) end

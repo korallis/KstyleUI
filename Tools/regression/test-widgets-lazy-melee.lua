@@ -32,11 +32,11 @@ do
 	local Hud = dofile("Tools/render/scenes/hud.lua")
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	-- Spell icons on the rail adds 6 regions for each rail medal (test-widgets-lazy.lua says which): measured below.
+	-- Spell icons on the rail adds 6 regions for each rail medal and its gold hairline one more (test-widgets-lazy.lua says which): measured below.
 	-- The orb plan loads only the player's race vessel and the current tree's sheets: a cold build of each tree assigns no
 	-- other tree's poison, core, surface line or proc and no other race's vessel to any region, whatever the region count.
 	local VIAL = { Assassination = { "Cold", "Venom" }, Combat = { "Cold" }, Subtlety = { "Cold", "Premeditation", "Mark" } }
-	for _, each in ipairs({ { 1, "Assassination", 5213 }, { 2, "Combat", 5209 }, { 3, "Subtlety", 5217 } }) do
+	for _, each in ipairs({ { 1, "Assassination", 5221 }, { 2, "Combat", 5217 }, { 3, "Subtlety", 5225 } }) do
 		tree = each[1]
 		-- Drop the last build first: held beside the new one with its uncollected garbage, three rogue HUDs went past the
 		-- 4,096 MB per-file budget.
@@ -60,7 +60,7 @@ do
 		assert(created <= each[3] and #measured._errors == 0, "ROGUE " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
 	end
-	for _, each in ipairs({ { "arms", "Arms", 5228 }, { "fury", "Fury", 5221 }, { "protection", "Prot", 5192 } }) do
+	for _, each in ipairs({ { "arms", "Arms", 5240 }, { "fury", "Fury", 5231 }, { "protection", "Prot", 5202 } }) do
 		tree, measured = nil, nil
 		collectgarbage("collect")
 		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_TRACKERS_SPEC" and each[1] or getenv(name) end)
@@ -92,7 +92,7 @@ do
 	end
 	-- Only the player's vessel and the current tree's hammer sheets load, never another tree's, the bow's, the vial's, the shield's or the mage's glass.
 	local SHEETS = { Holy = { "Favor", "Infusion" }, Prot = { "Shieldsworn", "Reckoning" }, Ret = {} }
-	for _, each in ipairs({ { 1, "Holy", 5054 }, { 2, "Prot", 5064 }, { 3, "Ret", 5047 } }) do
+	for _, each in ipairs({ { 1, "Holy", 5058 }, { 2, "Prot", 5068 }, { 3, "Ret", 5051 } }) do
 		tree, measured = each[1], nil
 		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))
