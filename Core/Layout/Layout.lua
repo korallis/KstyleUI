@@ -532,21 +532,27 @@ function Layout.SideOptions()
 	return sideOptions
 end
 
-local function Leads(from, key)
-	for _ = 1, 32 do
-		if from == key then return true end
-		local at = elements[from]
-		from = at and at.settings.attachTo
-		if IsSecret(from) or type(from) ~= "string" or from == "" then return false end
-	end
-	return true
+local function ClearTarget(el)
+	local key, own = el.clear, Entry(el.key)
+	if not key or own and own.attachTo or not elements[key] then return nil end
+	local saved = Entry(key)
+	if el.clearLive or saved and (saved.anchor or saved.x or saved.y) then return key end
+end
+
+local function Leads(from, key, depth)
+	depth = depth or 0
+	if from == key or depth == 32 then return true end
+	local at = elements[from]
+	if not at then return false end
+	local to = at.settings.attachTo
+	if not IsSecret(to) and type(to) == "string" and to ~= "" and Leads(to, key, depth + 1) then return true end
+	to = ClearTarget(at)
+	return to ~= nil and Leads(to, key, depth + 1)
 end
 
 local function Cleared(el, left, bottom, w, h)
-	local key = el.clear
-	if (Entry(el.key) or {}).attachTo or not elements[key] then return bottom end
-	local saved = Entry(key)
-	if not (el.clearLive or saved and (saved.anchor or saved.x or saved.y)) or Leads(key, el.key) then return bottom end
+	local key = ClearTarget(el)
+	if not key or Leads(key, el.key) then return bottom end
 	local cl, cb, cw, ch = Layout.Rect(key)
 	local pad = el.clearPad
 	if cl and left - pad < cl + cw and cl < left + w + pad and bottom - pad < cb + ch and (el.clearLive or cb < bottom + h + pad) then
@@ -555,12 +561,9 @@ local function Cleared(el, left, bottom, w, h)
 	return bottom
 end
 
-local function LinkedRect(el, w, h, offset, left, bottom)
+local function LinkedRect(el, w, h, offset)
 	local target = LinkTarget(el)
-	if not target then
-		if el.clearLive and left then return left, Cleared(el, left, bottom, w, h) end
-		return
-	end
+	if not target then return end
 	local l, b, tw, th = Layout.Rect(target.key)
 	local link = el.settings.link
 	if link then
@@ -784,9 +787,10 @@ local function Place(el, anchor, x, y, w, h, f, pixel)
 	local rw, rh = Layout.RootSize()
 	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
 	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
-	local linkedLeft, linkedBottom = LinkedRect(el, w, h, nil, left, bottom)
+	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
+	if el.clearLive then bottom = Cleared(el, left, bottom, w, h) end
 	left, bottom = Layout.Clamp(el.key, left, bottom, w, h)
 	left, bottom = G.Align(left, pixel), G.Align(bottom, pixel)
 	el.left, el.bottom = left, bottom
@@ -1763,9 +1767,10 @@ function Layout.Rect(key)
 	local s = el.settings
 	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
 	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
-	local linkedLeft, linkedBottom = LinkedRect(el, w, h, nil, left, bottom)
+	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
+	if el.clearLive then bottom = Cleared(el, left, bottom, w, h) end
 	left, bottom = Layout.Clamp(key, left, bottom, w, h)
 	return G.Align(left, pixel), G.Align(bottom, pixel), w, h
 end

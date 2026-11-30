@@ -119,9 +119,9 @@ debug.sethook(function()
 end, "", 1)
 for _ = 1, 100 do Layout.Preview("Parity.Bar", l + 1, b, w, h) end
 debug.sethook()
-local budget = rawget(_G, "jit") and 1450 or 1406
+local budget = rawget(_G, "jit") and 1450 or 1410
 assert(steps <= budget * 100, "a centred link's drag preview takes " .. steps / 100 .. " addon instructions, budget " .. budget
-	.. ": the base path, the 8-instruction SIDES lookup for corner sides, the 9-instruction attached-offset check, the 2-instruction check for a link only a style preset gives and the 2-instruction slab seat check on each target rect, the 5-instruction check for a window a preset link stands clear of on each placed link and the 2-instruction check for that window on each refreshed link; never parse a side per preview")
+	.. ": the base path, the 8-instruction SIDES lookup for corner sides, the 9-instruction attached-offset check, the 2-instruction check for a link only a style preset gives and the 2-instruction slab seat check on each target rect, the 5-instruction check for a window a preset link stands clear of on each placed link and the 2-instruction check for that window on each refreshed link, the 2-instruction check for a preset place that stands over another element on each rect; never parse a side per preview")
 Layout.Restore("Parity.Bar")
 assert(Layout.Update("Parity.Bar", { side = "leftBottom", offset = 0 }))
 assert(Layout.Enter())

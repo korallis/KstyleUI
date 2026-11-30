@@ -1,4 +1,4 @@
--- test-actionbars-medallions-rows-wide-bar4.lua: from a stub-client report and its review: with the Medallions Extra bars layout on Two rows on the slab, bar 4 raised on its own to a larger Button size than bar 1's keeps its buttons and plate off the crest, off bar 5, off the pet and stance bars and out of the chat window, joined and with Join bars 1 and 2 in the slab off, also a chat window the player moved there: bar 4 lines its crest-side edge up with bar 1's and grows outward, at 21:9 and wider the pet and stance bars rise over it, a saved chat window lifts it without moving, and the pet and stance bars stay over it as the chat window moves or grows, and the interface size counts its plate where it reaches past its buttons on that side only while the plate draws; setting the size back puts bar 4 back where the preset put it.
+-- test-actionbars-medallions-rows-wide-bar4.lua: from a stub-client report and its review: with the Medallions Extra bars layout on Two rows on the slab, bar 4 raised on its own to a larger Button size than bar 1's keeps its buttons and plate off the crest, off bar 5, off the pet and stance bars and out of the chat window, joined and with Join bars 1 and 2 in the slab off, also a chat window the player moved there: bar 4 lines its crest-side edge up with bar 1's and grows outward, at 21:9 and wider the pet and stance bars rise over it, a saved chat window lifts it without moving, and the pet and stance bars stay over it as the chat window moves or grows, and a saved attachment that closes a loop through those clearances raises no error, and the interface size counts its plate where it reaches past its buttons on that side only while the plate draws; setting the size back puts bar 4 back where the preset put it.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 -- Centred over bar 1 at 1920x1080, joined, bar 4 at 64 covered the crest ring (buttons 487..1286 against the ring 1107..1257) and 25.85 units of bar 5's
@@ -18,8 +18,8 @@ local CASES = {
 	{ 3440, 1440, "DPS", { bar4 = 55 } },
 	{ 3440, 1440, "DPS", { bar4 = 64 }, slab = false },
 	{ 3456, 2234, "DPS", { bar4 = 49 } },
-	{ 3440, 1440, "DPS", { bar4 = 64 }, chat = { anchor = "BOTTOMLEFT", x = 80, y = 17 }, moveChat = true },
-	{ 3440, 1440, "DPS", { bar4 = 64 }, slab = false, chat = { anchor = "BOTTOMLEFT", x = 80, y = 17 }, moveChat = true },
+	{ 3440, 1440, "DPS", { bar4 = 64 }, chat = { anchor = "BOTTOMLEFT", x = 80, y = 17 }, moveChat = true, loops = true },
+	{ 3440, 1440, "DPS", { bar4 = 64 }, slab = false, chat = { anchor = "BOTTOMLEFT", x = 80, y = 17 }, moveChat = true, loops = true },
 }
 
 -- The crest's gunmetal ring (medRingLarge) is drawn as a 16-unit band inside the ring's 150-unit frame (KstyleUI_ActionBars/README.md); inside it is the crest.
@@ -164,6 +164,23 @@ for _, case in ipairs(CASES) do
 			local now = Drawn(K.Scale.Root(), ab.bars.bar4)
 			assert(now[2] > before[2] + 1, string.format("%s, chat window %s: bar 4 rises with it (bottom %.1f, was %.1f)", label, step[1], now[2], before[2]))
 			Check(env, K, label .. ", chat window " .. step[1], case)
+		end
+	end
+	if case.loops then
+		-- From the review of the live clearance: a saved attachment can close a loop through the clearance steps, the chat window to the stance bar
+		-- (chat window, stance, pet, bar 4, chat window) or bar 1 to the stance bar (stance, pet, bar 4, bar 1, stance); before the loop guard followed
+		-- clearances too, Layout.Rect recursed until the stack overflowed. Taking the attachment off again brings every clearance back.
+		for _, step in ipairs({ { "chat.main", "the chat window", "actionbars.stance" }, { "actionbars.bar1", "bar 1", "actionbars.stance" }, { "actionbars.bar1", "bar 1", "actionbars.pet" } }) do
+			local looped = string.format("%s, %s attached to %s", label, step[2], step[3])
+			assert(K.Layout.Set(step[1], "attachTo", step[3]), looped .. ": the attachment is allowed")
+			env.RunTimers()
+			for _, key in ipairs({ "chat.main", "actionbars.bar1", "actionbars.bar4", "actionbars.pet", "actionbars.stance" }) do
+				assert(K.Layout.Rect(key), looped .. ": " .. key .. " has a place")
+			end
+			assert(#env._errors == 0 and K.ErrorCount() == 0, looped .. ": " .. tostring(env._errors[1]))
+			assert(K.Layout.Set(step[1], "attachTo", ""), looped .. ": the attachment comes off")
+			env.RunTimers()
+			Check(env, K, looped .. " and taken off", case)
 		end
 	end
 	if case.panels then
