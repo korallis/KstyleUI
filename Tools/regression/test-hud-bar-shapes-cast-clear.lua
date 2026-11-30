@@ -1,7 +1,7 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, moving the frames clear of the bars never makes the HUD smaller, and the move leaves the focus frame, its target and combat text where they are.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, and the move leaves the focus frame, its target and combat text where they are.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
-local function Fresh(width, height, layout)
+local function Fresh(width, height, layout, game)
 	local env, K = Suite.New(nil, width, height, function(env)
 		env.GetTime = function() return 2.2 end
 		env.UnitCastingInfo = function(unit)
@@ -13,6 +13,13 @@ local function Fresh(width, height, layout)
 		assert(K.Setup.Apply(choice), "the first-run setup must apply")
 	end)
 	env.RunTimers()
+	if game then
+		K.Options.Write("Appearance", "uiScaleGame", true)
+		env.UIParent._scale = game
+		env.UIParent._width, env.UIParent._height = 768 * width / height / game, 768 / game
+		env.FireEvent("UI_SCALE_CHANGED")
+		env.RunTimers()
+	end
 	env.SetTarget(true)
 	env.FireEvent("UNIT_SPELLCAST_START", "player", "Cast-1", 188196)
 	env.FireEvent("UNIT_SPELLCAST_START", "target", "Cast-1", 188196)
@@ -63,17 +70,21 @@ end
 -- frames, where the cast bars hang, and the cast bars covered up to 6 pixel rows of the bars. Under Healer at 3840x1600
 -- they covered a row from 59.1 and 6 rows at 63. Frames lifted only to meet the bars still left a row covered there at 63
 -- and under DPS at 3456x2234 at 63.5; at 1280x720 one unit is under a pixel, so the frames' one-unit margin is thinnest
--- there. At 62.6 the bars at 3456x2234 stop just under the reserve, so the frames stay put and the cast bars end on them.
+-- there. The independent review: with the HUD following the game's UI scale the size limit's pixel steps no longer apply, and at
+-- 2560x1440 and 0.6875 units to the pixel, Button size 62.6, where bars 1 and 2 stop 0.03 units under the reserve and no lift
+-- ran, rounding let both cast bars cover a row.
 for _, case in ipairs({
 	{ 3840, 1600, "Healer", { 59.1, 63, 64 } },
 	{ 3456, 2234, "DPS", { 62.6, 63.5 } },
 	{ 1280, 720, "DPS", { 63.5 } },
+	{ 2560, 1440, "DPS", { 62.6 }, 768 / (1440 * 0.6875) },
 }) do
-	local width, height, layout = case[1], case[2], case[3]
-	local env, K = Fresh(width, height, layout)
+	local width, height, layout, game = case[1], case[2], case[3], case[5]
+	local env, K = Fresh(width, height, layout, game)
+	assert(not game or math.abs(K.Scale.Pixel(1) - 0.6875) < 1e-9, "the HUD follows the game's UI scale at 0.6875 units to the pixel, got " .. K.Scale.Pixel(1))
 	for _, size in ipairs(case[4]) do
 		Size(env, K, size)
-		Clear(env, K, height, string.format("Medallions slab, %s at %dx%d, bars 1 and 2 at Button size %s", layout, width, height, size))
+		Clear(env, K, height, string.format("Medallions slab, %s at %dx%d%s, bars 1 and 2 at Button size %s", layout, width, height, game and " following the game's UI scale" or "", size))
 	end
 end
 
