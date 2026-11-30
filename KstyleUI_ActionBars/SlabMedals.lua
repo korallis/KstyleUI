@@ -1346,7 +1346,7 @@ function Medals.Size(piece)
 	for _, twin in ipairs(piece.twins or NONE) do
 		Medals.Size(twin)
 	end
-	if piece.glint then
+	if piece.glint and piece.bar then
 		local at = Widgets.Snap(piece, 1)
 		piece.glint:SetPoint("CENTER", piece.bar, "CENTER", -at, at)
 	end

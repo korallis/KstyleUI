@@ -1,4 +1,4 @@
--- test-actionbars-crest-rail.lua: the hunter's five-seat crest rail (KstyleUI_ActionBars/SlabRail.lua) and what every class's rail shares, as the crest plan (KSTY-60, KSTY-97) asks: the tree the game names stands its own known abilities, the trinket fifth, and a long cooldown beyond the seats stands as a round medal on a second rail; seven states driven by the game's own events at Full, Calm and Off (ready, pressed, active, about to end, ended, cooling, ready again), each ready seat burning with its animated aura; the crest's rest leaves the rail's motion alone; the newest running buff owns the crown; a motion change stops what is in flight; a rebuild never lights a cooling seat from the global cooldown flag; auras turning secret mid-fight raise no error; the rail holds its abilities back from the cooldown row and the trinket seat; the captain's choice moves it to its own flat row while the centred cast bars show; nothing runs OnUpdate. The mage's and warlock's rails are in test-actionbars-crest-rail-casters.lua, the warrior's, paladin's and rogue's in -melee and the priest's, druid's and shaman's in -healers, each file short enough to stay inside the runner's time limits; crest_rail_lib.lua holds the kit the four files share.
+-- test-actionbars-crest-rail.lua: the hunter's five-seat crest rail (KstyleUI_ActionBars/SlabRail.lua) and what every class's rail shares, as the crest plan (KSTY-60, KSTY-97) asks: the tree the game names stands its own known abilities, the trinket fifth, and a long cooldown beyond the seats stands as a round medal on a second rail; seven states driven by the game's own events at Full, Calm and Off (ready, pressed, active, about to end, ended, cooling, ready again), each ready seat burning with its animated aura; the crest's rest leaves the rail's motion alone; each seat's glint crosses its medal on the designed path, also after the crest's look re-sizes the seats; the newest running buff owns the crown; a motion change stops what is in flight; a rebuild never lights a cooling seat from the global cooldown flag; auras turning secret mid-fight raise no error; the rail holds its abilities back from the cooldown row and the trinket seat; the captain's choice moves it to its own flat row while the centred cast bars show; nothing runs OnUpdate. The mage's and warlock's rails are in test-actionbars-crest-rail-casters.lua, the warrior's, paladin's and rogue's in -melee and the priest's, druid's and shaman's in -healers, each file short enough to stay inside the runner's time limits; crest_rail_lib.lua holds the kit the four files share.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 local Slots, Seated, Updating, Clean = R.Slots, R.Seated, R.Updating, R.Clean
@@ -617,6 +617,45 @@ end
 do
 	local env, K, ns = New("HUNTER", { known = BM, frames = true })
 	assert(not Rail(ns), "Frames builds no rail")
+	Clean(env, K)
+end
+
+-- A ready seat's glint crosses its medal on the designed path: it starts 0.4 of the seat left and 0.2 up of the centre and
+-- its two moves carry it through the centre to 0.4 right and 0.2 down, on the arc and on the second rail, and the crest's
+-- look re-sizing the seats keeps it there. This is the bug where the medals' sizing re-anchored a seat's glint as a
+-- socket's, 1 unit up and left of the centre, so its sweep ended off the medal.
+do
+	local env, K, ns = New("HUNTER", { known = ALL, tree = 1, trinket = true, sigils = true })
+	env._resolveRects = true
+	local rail = Rail(ns)
+	assert(#rail.spare > 0, "a second-rail medal is in the walk")
+	local function Crosses(what)
+		for _, seat in ipairs(rail.all) do
+			local s, g = seat:GetEffectiveScale(), seat.glint:GetEffectiveScale()
+			local sx, sy = seat:GetCenter()
+			local gx, gy = seat.glint:GetCenter()
+			local x, y = (gx * g - sx * s) / s / seat.size, (gy * g - sy * s) / s / seat.size
+			assert(math.abs(x + 0.4) < 1e-3 and math.abs(y - 0.2) < 1e-3,
+				string.format("%s: %s's glint starts 0.4 of the seat left and 0.2 up of its centre, got %.3f, %.3f", what, seat.key, x, y))
+			for order, want in ipairs({ { 0, 0 }, { 0.4, -0.2 } }) do
+				for _, anim in ipairs(seat.glinting._anims) do
+					if anim._type == "Translation" and anim:GetOrder() == order then
+						local dx, dy = anim:GetOffset()
+						x, y = x + dx / seat.size, y + dy / seat.size
+					end
+				end
+				assert(math.abs(x - want[1]) < 1e-3 and math.abs(y - want[2]) < 1e-3,
+					string.format("%s: %s's glint passes %.1f, %.1f of the seat, got %.3f, %.3f", what, seat.key, want[1], want[2], x, y))
+			end
+		end
+	end
+	Crosses("placed")
+	K.Options.Write("Crest", "look", "minimal")
+	env.RunTimers()
+	Crosses("Minimal")
+	K.Options.Write("Crest", "look", "full")
+	env.RunTimers()
+	Crosses("Minimal and back to Full")
 	Clean(env, K)
 end
 
