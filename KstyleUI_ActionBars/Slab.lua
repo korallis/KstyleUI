@@ -947,8 +947,9 @@ function Slab.KeepCrest()
 	local w, h = crest:GetWidth() * scale, crest:GetHeight() * scale
 	local place = K.Layout.Movement(CREST_KEY, x * hs / rs - rl - w / 2, y * hs / rs - rb - h / 2, w, h)
 	place.scale = scale
+	local before = K.Layout.Saved(CREST_KEY)
 	K.Layout.Update(CREST_KEY, place)
-	ns.CrestShow.Keep(place)
+	ns.CrestShow.Keep(K.Layout.Saved(CREST_KEY) or place, before)
 	local shrink = hs / rs / scale
 	if shrink < 1 then return shrink end
 end
@@ -1116,6 +1117,14 @@ function Slab.Badge()
 	if state.built then SizeBadge(Slab.hub) end
 end
 
+local function RailLive(live)
+	local el = Slab.rail and K.Layout.Element(RAIL_KEY)
+	if el and (el.live ~= false) ~= live then
+		K.Layout.SetLive(RAIL_KEY, live)
+		K.Layout.Rest.Regather()
+	end
+end
+
 function Slab.RailFree()
 	local crest = K.Store.Defaults("Crest") and K.Store.Module("Crest")
 	return Slab.rail ~= nil and crest ~= nil and crest.rail == "free" and ns.Stored("crestRail") ~= false and state.built and not faded[Slab.hub]
@@ -1123,7 +1132,7 @@ end
 
 local function HideHub()
 	K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
-	if Slab.rail then K.Layout.SetLive(RAIL_KEY, false) end
+	RailLive(false)
 	if not state.built then
 		ns.Totems.Update()
 		return
@@ -1184,7 +1193,7 @@ end
 
 local function Light(cfg, pinned)
 	local hub = Slab.hub
-	if Slab.rail then K.Layout.SetLive(RAIL_KEY, Slab.RailFree()) end
+	RailLive(Slab.RailFree())
 	Paint()
 	SizeCrest(hub)
 	PaintLevel()

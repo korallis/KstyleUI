@@ -1,4 +1,4 @@
--- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player gives the Free crest survives going back into the slab and out again; a place the split slab only kept for the crest is dropped when Free is chosen, while one the player then moved is kept; Layout Mode never opens in combat and combat undoes an unsaved drag; a rule saved as Never holds from a fresh load; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing.
+-- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 
@@ -35,23 +35,57 @@ end
 
 local function Moved(fx, fy, units, what)
 	local x, y = Centre(hub)
-	assert(math.abs((x - fx) / unit - units) < 2 * px / unit and math.abs(y - fy) < px, string.format("%s: the crest stands %d units right of its Free default, got %.2f across and %.2f up", what, units, (x - fx) / unit, (y - fy) / unit))
+	assert(math.abs((x - fx) / unit - units) < 2 * px / unit and math.abs(y - fy) < px, string.format("%s: the crest stands %.1f units right of its Free default, got %.2f across and %.2f up", what, units, (x - fx) / unit, (y - fy) / unit))
 end
 
--- A place the player gives the Free crest survives going back into the slab and out again.
-K.Options.Write("Crest", "placement", "free")
-env.RunTimers()
+-- Drag(dx, keep) drags the Crest element's Layout Mode plate dx units across through its own drag scripts, as a player
+-- does, and lets go unless keep is set.
+local Mode = Layout.Mode
+local function Cursor(x, y)
+	local k = K.Scale.Root():GetEffectiveScale()
+	env._cursor = { (x + K.Scale.Origin()) * k, y * k }
+end
+local function Drag(dx, keep)
+	local l, b, w, h = Layout.Rect(CREST)
+	local plate = assert(Mode.Plate(CREST), "the Crest element has a Layout Mode plate")
+	Cursor(l + w / 2, b + h / 2)
+	plate:GetScript("OnDragStart")(plate, "LeftButton")
+	Cursor(l + w / 2 + dx, b + h / 2)
+	Mode.Overlay():GetScript("OnUpdate")(Mode.Overlay(), 0.016)
+	if not keep then plate:GetScript("OnDragStop")(plate) end
+end
+
+local function Split(on)
+	K.Options.Write("ActionBars", "slab", not on)
+	env.RunTimers()
+end
+
+local function Place(value)
+	K.Options.Write("Crest", "placement", value)
+	env.RunTimers()
+end
+
+-- A place the player drags the Free crest to, and the opacity they give it, survive going back into the slab and out.
+Place("free")
 local fx, fy = Centre(hub)
-local c = Layout.Get(CREST)
-assert(Layout.Set(CREST, "x", c.x + 100))
+assert(Layout.Enter(), "Layout Mode opens out of combat")
+Drag(100)
+Layout.Exit(true)
 env.RunTimers()
-Moved(fx, fy, 100, "moved")
-K.Options.Write("Crest", "placement", "slab")
-env.RunTimers()
+local dx, dy = Centre(hub)
+local dragged = (dx - fx) / unit
+assert(dragged > 60, string.format("dragging the plate moves the Free crest, got %.2f units", dragged))
+-- At(what) holds the crest at the place the drag gave it; Layout Mode's snapping may nudge it a few units up or down.
+local function At(what)
+	local x, y = Centre(hub)
+	assert(math.abs(x - dx) < px and math.abs(y - dy) < px, string.format("%s: the crest stands where it was dragged, %.2f across and %.2f up from it", what, (x - dx) / unit, (y - dy) / unit))
+end
+assert(Layout.Set(CREST, "alphaIdle", 0.5))
+Place("slab")
 assert(not Layout.Live(CREST), "back in the slab the crest element goes")
-K.Options.Write("Crest", "placement", "free")
-env.RunTimers()
-Moved(fx, fy, 100, "Free again")
+Place("free")
+At("Free again")
+assert(Layout.Get(CREST).alphaIdle == 0.5, "Free again keeps the crest's opacity")
 
 -- Layout Mode never opens in combat, and combat closes it: an unsaved drag is undone and the crest goes back to its saved
 -- place with no protected call, the secure travel button covering it again once combat ends.
@@ -59,49 +93,97 @@ env.SetCombat(true)
 assert(not Layout.Enter(), "Layout Mode does not open in combat")
 env.SetCombat(false)
 env.RunTimers()
-assert(Layout.Enter(), "Layout Mode opens out of combat")
-assert(Layout.Set(CREST, "x", c.x + 160))
-env.RunTimers()
-Moved(fx, fy, 160, "dragged in Layout Mode")
+assert(Layout.Enter(), "Layout Mode opens again")
+Drag(60, true)
 env._blocked = {}
 env.SetCombat(true)
 env.RunTimers()
 assert(#env._blocked == 0, "no protected call when combat closes Layout Mode: " .. table.concat(env._blocked, ", "))
-Moved(fx, fy, 100, "combat undid the unsaved drag")
+At("combat undid the unsaved drag")
 env.SetCombat(false)
 env.RunTimers()
-Moved(fx, fy, 100, "after combat")
+At("after combat")
 Travels("after combat")
 
--- The split slab keeps the crest where it stood; that kept place is not the player's, so Free drops it.
-K.Options.Write("Crest", "placement", "slab")
-Layout.Reset(CREST)
+-- In the slab and then split, the slab keeps the crest where it stood. That kept place is not the player's: choosing
+-- Free again brings back their dragged place and opacity, not the slab's.
+Place("slab")
+Split(true)
+assert(K.Store.Module("Crest").kept.anchor, "splitting the slab keeps the crest's place")
+Split(false)
+Place("free")
+At("Free after a split over the player's Free place")
+assert(Layout.Get(CREST).alphaIdle == 0.5, "and its opacity")
+
+-- With no Free place of the player's, Free drops the kept place for its default and keeps the opacity.
+Place("slab")
+assert(Layout.Update(CREST, { anchor = "BOTTOM", x = 0, y = 0 }))
+local entry = Layout.Saved(CREST)
+entry.anchor, entry.x, entry.y = nil, nil, nil
+Layout.Save(CREST, entry)
 env.RunTimers()
-K.Options.Write("ActionBars", "slab", false)
-env.RunTimers()
-assert(K.Store.Module("Crest").kept, "splitting the slab keeps the crest's place")
-K.Options.Write("ActionBars", "slab", true)
-env.RunTimers()
-K.Options.Write("Crest", "placement", "free")
-env.RunTimers()
+Split(true)
+Split(false)
+Place("free")
 Moved(fx, fy, 0, "Free after the split slab kept a place")
+assert(Layout.Get(CREST).alphaIdle == 0.5, "Free keeps the opacity the player set")
+
 -- Moved by the player after the split, the place is theirs and Free keeps it.
-K.Options.Write("Crest", "placement", "slab")
-env.RunTimers()
-K.Options.Write("ActionBars", "slab", false)
-env.RunTimers()
-c = Layout.Get(CREST)
+Place("slab")
+Split(true)
+local c = Layout.Get(CREST)
 assert(Layout.Set(CREST, "x", c.x + 50))
 env.RunTimers()
 local kx = Centre(hub)
-K.Options.Write("ActionBars", "slab", true)
-env.RunTimers()
-K.Options.Write("Crest", "placement", "free")
-env.RunTimers()
+Split(false)
+Place("free")
 local x = Centre(hub)
 assert(math.abs(x - kx) < px, string.format("Free keeps the place the player gave the split crest, %.2f units off", (x - kx) / unit))
-K.Options.Write("Crest", "placement", "slab")
+
+-- A profile switched to in combat, before the queued drop runs, keeps its own crest place.
+Place("slab")
+entry = Layout.Saved(CREST)
+entry.anchor, entry.x, entry.y = nil, nil, nil
+Layout.Save(CREST, entry)
+env.RunTimers()
+Split(true)
+Split(false)
+local first = K.Store.ProfileName()
+assert(K.Store.CreateProfile("Other"))
+assert(K.Store.SetProfile("Other"))
+env.RunTimers()
+assert(Layout.Update(CREST, { anchor = "BOTTOM", x = 40, y = 300 }))
+assert(K.Store.SetProfile(first))
+env.RunTimers()
+env.SetCombat(true)
+Place("free")
+assert(K.Store.SetProfile("Other"))
+env.SetCombat(false)
+env.RunTimers()
+local other = Layout.Saved(CREST) or {}
+assert(other.anchor == "BOTTOM" and other.x == 40 and other.y == 300, "the other profile's crest place is untouched")
+assert(K.Store.SetProfile(first))
+env.RunTimers()
+Place("slab")
 Layout.Reset(CREST)
+env.RunTimers()
+
+-- A first timed rule reads the target and combat as they stand, though nothing listened for them before it was chosen.
+env.SetTarget(true)
+env.RunTimers()
+K.Options.Write("Crest", "show.crestRail", "need")
+env.RunTimers()
+assert(L.Rail(ns), "When it needs you chosen with a target already picked shows the rail")
+K.Options.Write("Crest", "show.crestRail", "always")
+env.SetTarget(false)
+env.SetCombat(true)
+env.RunTimers()
+K.Options.Write("Crest", "show.crestRail", "combat")
+env.RunTimers()
+assert(L.Rail(ns), "In combat chosen in combat shows the rail")
+env.SetCombat(false)
+env.RunTimers()
+K.Options.Write("Crest", "show.crestRail", "always")
 env.RunTimers()
 
 -- Under the boss restriction an In combat rail and tide stay laid while hidden, and entering combat shows them.
@@ -141,6 +223,26 @@ for _, key in ipairs({ "hubNumber", "crestTide", "crestMantle" }) do
 end
 R.Clean(env, K)
 
+-- A rail set Free to move while the HUD already rests joins the resting action bars at once, and leaves them when it goes
+-- back on the crest. Full mana lets the clean screen settle.
+env, K, ns = R.New("MAGE", { trinket = true, before = function(e)
+	e.UnitPower = function() return 100 end
+	e.UnitPowerMax = function() return 100 end
+end })
+local Rest = K.Layout.Rest
+env.FireEvent("PLAYER_ENTERING_WORLD")
+env.RunTimers()
+local rest = Rest.Level("actionbars.bar1")
+assert(Rest.Quiet() and rest < 1, "the clean screen rests the action bars")
+assert(Rest.Level("actionbars.rail") == 1, "a rail on the crest has no element at rest")
+K.Options.Write("Crest", "rail", "free")
+env.RunTimers()
+assert(Rest.Level("actionbars.rail") == rest and math.abs(ns.Slab.rail:GetAlpha() - rest) < 1e-3, "a rail set Free to move rests with the bars at once")
+K.Options.Write("Crest", "rail", "crest")
+env.RunTimers()
+assert(Rest.Level("actionbars.rail") == 1, "and back on the crest its element leaves the rest")
+R.Clean(env, K)
+
 -- A Never rule holds from a fresh load: the rail never shows. Never is saved with the Action Bars page's own switch off,
 -- as choosing it writes both.
 env, K, ns = R.New("MAGE", { trinket = true, before = function(_, k)
@@ -170,5 +272,12 @@ end
 assert(rows["show.crestRail"] and rows["show.crestCooldowns"], "under Frames the rule rows of pieces Frames draws still show")
 assert(not rows["show.hubNumber"] and not rows["show.crestTide"], "under Frames the rows of pieces only the crest draws stay hidden")
 assert(note, "under Frames the page says the rules show a piece all the time")
+-- Back under Medallions with a target picked meanwhile, When it needs you reads that target and shows the rail.
+K.Options.Write("Crest", "show.crestRail", "need")
+env.SetTarget(true)
+env.RunTimers()
+K.Options.Write("HudStyle", "style", "medallions")
+env.RunTimers()
+assert(L.Rail(ns) and not ns.crestHidden.crestRail, "back under Medallions When it needs you shows the rail for the target picked under Frames")
 R.Clean(env, K)
 print("ok")

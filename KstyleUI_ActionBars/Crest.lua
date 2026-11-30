@@ -113,6 +113,10 @@ local function OnEvent(event)
 end
 
 Update = function()
+	if not state.listening then
+		state.combat = InCombatLockdown() or false
+		state.target = Targeted()
+	end
 	local changed, timed = Recompute()
 	local listen = state.on and timed
 	if listen ~= state.listening then
@@ -172,15 +176,34 @@ local function OnProfile()
 	Update()
 end
 
-function Show.Keep(place)
-	K.Store.Module(SECTION).kept = { anchor = place.anchor, x = place.x, y = place.y }
+local function Placed(saved, kept)
+	return saved.anchor == kept.anchor and saved.x == kept.x and saved.y == kept.y and saved.scale == kept.scale
+end
+
+local function Current(store, kept)
+	return type(kept) == "table" and kept.anchor ~= nil and K.Store.Module(SECTION) == store and kept.layout == K.Layout.Identity()
+		and Placed(K.Layout.Saved(CREST_KEY) or {}, kept)
+end
+
+function Show.Keep(place, before)
+	local store = K.Store.Module(SECTION)
+	local old = store.kept
+	local was = Current(store, old) and old.was or before or {}
+	store.kept = { layout = K.Layout.Identity(), anchor = place.anchor, x = place.x, y = place.y, scale = place.scale,
+		was = { anchor = was.anchor, x = was.x, y = was.y, scale = was.scale } }
 end
 
 function Show.Unkeep()
-	local kept, saved = K.Store.Module(SECTION).kept, K.Layout.Saved(CREST_KEY) or {}
-	if type(kept) == "table" and kept.anchor ~= nil and saved.anchor == kept.anchor and saved.x == kept.x and saved.y == kept.y then
-		K.Combat.Queue(function() K.Layout.Reset(CREST_KEY) end)
-	end
+	local store = K.Store.Module(SECTION)
+	if not Current(store, store.kept) then return end
+	K.Combat.Queue(function()
+		local kept = store.kept
+		if not Current(store, kept) then return end
+		local saved, was = K.Layout.Saved(CREST_KEY), kept.was or {}
+		saved.anchor, saved.x, saved.y, saved.scale = was.anchor, was.x, was.y, was.scale
+		store.kept = {}
+		K.Layout.Save(CREST_KEY, saved)
+	end)
 end
 
 function Show.SetEnabled(on)
