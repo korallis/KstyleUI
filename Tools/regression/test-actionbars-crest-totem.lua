@@ -322,7 +322,7 @@ do
 	assert(orb.spent:IsShown() and Timed(orb.bar) == env._now + 180, "totem on: Lightning Mastery cast empties the storm over three minutes")
 	assert(rail.owner == nil and not rail.made.mastery, "totem on: the rail has no Lightning Mastery seat and raises no crown")
 	Clean(env, K)
-	env, K, ns = Shaman(Known(ELEMENTAL), 1, nil, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
+	env, K, ns = Shaman(Known(ELEMENTAL), 1, nil, { before = function(_, kit) kit.Options.Write("ActionBars", "crestOrb", false) end })
 	env.SetTarget(true)
 	env.RunTimers()
 	rail = Seated(ns, "crestRail")
