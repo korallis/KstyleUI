@@ -305,13 +305,13 @@ do
 			for _, region in ipairs(frame._regions or {}) do
 				local file = region._state.Texture and tostring(region._state.Texture[1]) or ""
 				if file == ns.Slab.hub.crestPath then found.tint = region
-				elseif file:find("RuneGlyphs", 1, true) then found.glyphs = region
+				elseif file:find("BezelGlyphs", 1, true) then found.glyphs = region
 				elseif file ~= "" then found.glow = region end
 			end
 			for _, kid in ipairs(frame._kids or {}) do Find(kid) end
 		end
 		Find(flood)
-		assert(found.tint and found.glow and found.glyphs and found.glyphs:IsVisible(), "the flood has its tint, glow and rune glyphs, shown")
+		assert(found.tint and found.glow and found.glyphs and found.glyphs:IsVisible(), "the flood has its tint, glow and the bezel's glyphs, shown")
 		local fire = assert(Seated(ns, "crestInnerFire"), "Inner Fire's flames show in Shadowform")
 		local shared = found.glow:GetParent() == found.tint:GetParent() and found.glyphs:GetParent() == found.tint:GetParent()
 		return { tint = found.tint:GetParent():GetFrameLevel(), glow = found.glow:GetParent():GetFrameLevel(),

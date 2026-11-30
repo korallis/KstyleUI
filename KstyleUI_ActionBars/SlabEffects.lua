@@ -202,7 +202,7 @@ local function BuildCap(hub)
 	halo:SetBlendMode("ADD")
 	halo:SetPoint("CENTER", frame, "CENTER", 0, 0)
 	local glyphs = frame.inner:CreateTexture(nil, "ARTWORK")
-	glyphs:SetTexture((Effects.Texture("medRuneGlyphs", "ring")))
+	glyphs:SetTexture((Effects.Texture("medBezelGlyphs", "ring")))
 	glyphs:SetBlendMode("ADD")
 	glyphs:SetAllPoints(frame)
 	frame.halo, frame.glyphs = halo, glyphs

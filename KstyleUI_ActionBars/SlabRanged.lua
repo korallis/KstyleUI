@@ -751,7 +751,7 @@ local function Moment(parent, spec, level, form)
 	end
 	local r = Medals.Rim(parent, setmetatable({ color = false }, { __index = spec }), level)
 	local hub = ns.Slab.hub:GetFrameLevel()
-	for _, part in ipairs({ { "medRuneGlyphs", 1, hub + 1, "ARTWORK" }, { "glow", HALO, max(0, hub - 1), "BACKGROUND" } }) do
+	for _, part in ipairs({ { "medBezelGlyphs", 1, hub + 1, "ARTWORK" }, { "glow", HALO, max(0, hub - 1), "BACKGROUND" } }) do
 		r.add(Medals.Texture(Medals.Layer(r.lit, part[3]), part[4], 0, part[1], spec.color, ns.Slab.RING * part[2], "ADD"))
 	end
 	if spec.gust then

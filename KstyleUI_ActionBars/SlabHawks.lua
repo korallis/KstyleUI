@@ -168,7 +168,7 @@ local function BuildPair(hub)
 	pair.glow:SetAllPoints(pair.inner)
 	pair.glyphs = Layer(pair.glow, 0)
 	pair.halo = Layer(pair.glow, 0)
-	local glyphs = Texture(pair.glyphs, "ARTWORK", 0, "medRuneGlyphs", "jewelHawk", ns.Slab.RING, "ADD")
+	local glyphs = Texture(pair.glyphs, "ARTWORK", 0, "medBezelGlyphs", "jewelHawk", ns.Slab.RING, "ADD")
 	glyphs:SetAllPoints(pair.glyphs)
 	pair.haloTexture = Texture(pair.halo, "BACKGROUND", 0, "glow", "jewelHawk", ns.Slab.RING * RING_HALO, "ADD")
 	pair.dawn = {}

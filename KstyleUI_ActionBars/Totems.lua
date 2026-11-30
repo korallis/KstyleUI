@@ -454,7 +454,7 @@ local function Build()
 	ring.halo:SetPoint("CENTER", header, "CENTER", 0, 0)
 	ring.glyphs = CreateFrame("Frame", nil, parent)
 	ring.glyphs:SetAllPoints(header)
-	ring.art = Art(ring.glyphs, "ARTWORK", "medRuneGlyphs", "white", "ADD")
+	ring.art = Art(ring.glyphs, "ARTWORK", "medBezelGlyphs", "white", "ADD")
 	ring.art:SetAllPoints(header)
 	Fade(parent, 1, ns.SlabEffects.CAP_LOW, ns.SlabEffects.CAP_BREATH):SetSmoothing("IN_OUT")
 	ring.breath = parent.anim

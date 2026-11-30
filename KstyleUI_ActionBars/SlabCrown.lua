@@ -61,7 +61,7 @@ end
 
 local function Ring(fed, hub)
 	local ring = {}
-	for _, part in ipairs({ { "medRuneGlyphs", 1, hub:GetFrameLevel() + 1 }, { "glow", RING_HALO, math.max(0, hub:GetFrameLevel() - 1) } }) do
+	for _, part in ipairs({ { "medBezelGlyphs", 1, hub:GetFrameLevel() + 1 }, { "glow", RING_HALO, math.max(0, hub:GetFrameLevel() - 1) } }) do
 		local bar, place = fed:AtMax(part[3], part[1], "white")
 		place:SetPoint("CENTER", hub, "CENTER", 0, 0)
 		Widgets.Size(place, ns.Slab.RING * part[2], ns.Slab.RING * part[2])

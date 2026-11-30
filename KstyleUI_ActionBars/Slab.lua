@@ -36,7 +36,7 @@ local LEVEL_FLIP = { rows = 4, columns = 4, frames = 16, seconds = 1.2 }
 local PARTICLE_CELLS = { rows = 2, columns = 2, frames = 4 }
 
 local FALLBACK = {
-	medHubSocket = "dot", medRingLarge = "ringBevel", medEnamelLarge = "ring", medRuneGlyphs = "ring",
+	medHubSocket = "dot", medBezel = "ringBevel", medBezelRim = "ring", medBezelGlyphs = "ring", medBezelWave = "ring",
 	medLevelPlaque = "diamond", medPortraitSheen = "barSheen", medProcStart = "glow", medReadyFlash = "glow",
 	medCombatSweep = "barSheen", medLevelUp = "glow", medProc = "glow", medParticle = "dot", medCrest = "logoLarge",
 }
@@ -433,14 +433,14 @@ local function BuildRing(hub)
 	Fade(glow.breath, BREATH_LOW, BREATH_HIGH, BREATH / 2)
 	hub.glow = glow
 
-	local ring = Region(hub, "ARTWORK", 3, Slab.Texture("medRingLarge"))
+	local ring = Region(hub, "ARTWORK", 3, Slab.Texture("medBezel"))
 	ring:SetAllPoints(hub)
-	if not Known("medRingLarge") then
+	if not Known("medBezel") then
 		Widgets.Tint(ring, "deep")
 	end
 	hub.ring = ring
 
-	local glyphs = Region(hub, "ARTWORK", 4, Slab.Texture("medEnamelLarge"))
+	local glyphs = Region(hub, "ARTWORK", 4, Slab.Texture("medBezelRim"))
 	glyphs:SetAllPoints(hub)
 	glyphs:SetAlpha(GLYPH_REST)
 	glyphs.flash = Group(glyphs)
@@ -448,7 +448,7 @@ local function BuildRing(hub)
 	Fade(glyphs.flash, 1, GLYPH_REST, PULSE_RUN, 2)
 	hub.glyphs = glyphs
 
-	local runes = Region(hub, "ARTWORK", 5, Slab.Texture("medRuneGlyphs"), true)
+	local runes = Region(hub, "ARTWORK", 5, Slab.Texture("medBezelGlyphs"), true)
 	runes:SetAllPoints(hub)
 	runes:SetAlpha(RUNE_REST)
 	runes.turn = Turn(runes)
@@ -532,7 +532,7 @@ local function BuildMoments(hub)
 	Fade(flash.anim, 0.8, 0, SHOCK_RUN * 0.7, 2)
 	hub.flash = flash
 
-	local shock = Region(hub.top, "OVERLAY", 1, Slab.Texture("ring", "medProc"), true)
+	local shock = Region(hub.top, "OVERLAY", 1, Slab.Texture("medBezelWave"), true)
 	Widgets.Size(shock, RING, RING)
 	shock:SetPoint("CENTER", hub, "CENTER", 0, 0)
 	shock:SetAlpha(0)

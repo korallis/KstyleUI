@@ -184,7 +184,7 @@ local function BuildRing(hub)
 	for _, side in ipairs({ "now", "was" }) do
 		local frame = CreateFrame("Frame", nil, ring)
 		frame:SetAllPoints(ring)
-		frame.glyphs = OnePoint(frame, 1, ns.Slab.RING, "medRuneGlyphs", 0, true)
+		frame.glyphs = OnePoint(frame, 1, ns.Slab.RING, "medBezelGlyphs", 0, true)
 		frame.halo = OnePoint(frame, 1, ns.Slab.RING * RING_HALO, "glow", 0, true)
 		ring[side] = frame
 	end
