@@ -1171,9 +1171,8 @@ function Layouts.ActionBarPlace(class, name, key, style)
 	local right = Layouts.ActionBarFootprint(class, "actionbars.bar2", style)
 	local _, _, usual = Layouts.MedallionsGroup(class)
 	if side then
-		local wide = math.max(0, left - usual)
-		if wide == 0 and close == 0 then return end
-		return { anchor = place.anchor, x = place.x - wide + close, y = place.y }
+		if left <= usual then return end
+		return { anchor = place.anchor, x = place.x - (left - usual), y = place.y }
 	end
 	if not joined and (key == "actionbars.bar1" and left or right) <= usual then return end
 	local x = key == "actionbars.bar1" and -(hub + left) / 2 or (hub + right) / 2
@@ -1525,7 +1524,14 @@ function Layouts.BarLift(class, key, style, live)
 		return (rows - 1) * (size + gap) + (grow and math.max(0, size - grid.size) or 0)
 	end
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
-	if style == "medallions" then return math.max(first, second, SlabReach(class, key, live)) + Layouts.CrestLift(key) end
+	if style == "medallions" then
+		local crest, reach = Layouts.CrestLift(key), SlabReach(class, key, live)
+		if crest > 0 then
+			local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
+			reach = math.max(reach, (tall or 0) - select(4, Layouts.MedallionsGroup(class)))
+		end
+		return math.max(first, second, reach) + crest
+	end
 	return above and first + second or first
 end
 
