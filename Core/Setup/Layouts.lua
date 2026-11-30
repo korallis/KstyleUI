@@ -57,7 +57,7 @@ local THREAT_W, THREAT_H = DAMAGE_W, 112
 local READOUT_H, READOUT_GAP, RAIL_BARS_GAP = 12, 6, 10
 
 local PARTY = { width = 259, height = 5 * 39 + 4 * 13, healer = 5 * 43 + 4 * 13, top = 465, scale = 1.25 }
-local RAID_CARD = { units = 5, groups = 5, across = 4, spacing = 9, groupSpacing = 13, pad = 20, gap = 8 }
+local RAID_CARD = { units = 5, groups = 5, across = 4, width = 116, healer = 20, spacing = 9, groupSpacing = 13, pad = 20, gap = 8 }
 
 local FEED_LINES, FEED_PAD = 4, ns.Tokens.Size("radius") + ns.Tokens.Size("gapSmall")
 local FEED_ROW, FEED_GAP = ns.Tokens.Size("lootTile"), ns.Tokens.Size("gapSmall")
@@ -637,6 +637,16 @@ function Layouts.PartyScale(width, height)
 	if type(readable) == "table" and readable.size == false then return 1 end
 	if type(party) == "table" and ((party.width or PARTY.width) ~= PARTY.width or (party.height or rows.party) ~= rows.party) then return 1 end
 	return (width and height and ns.Scale.AspectClass(width, height) or ns.Scale.Aspect()) ~= "16:9" and PARTY.scale or 1
+end
+
+function Layouts.RaidWidth()
+	local saved = ns.Store.IsLoaded() and ns.Store.Profile().GroupFrames
+	local auto = type(saved) == "table" and saved.auto
+	local role = type(UnitGroupRolesAssigned) == "function" and UnitGroupRolesAssigned("player")
+	if type(auto) == "table" and auto.role == false or issecretvalue and issecretvalue(role) or role ~= "HEALER" then
+		return RAID_CARD.width
+	end
+	return RAID_CARD.width + RAID_CARD.healer
 end
 
 function Layouts.Footprint(name, key, class, style, width, height)
@@ -1753,9 +1763,10 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 		w, h = cells[1] * cell + (cells[1] - 1) * gap, cells[2] * cell + (cells[2] - 1) * gap
 	elseif raid then
 		local lines = math.ceil(RAID_CARD.groups / RAID_CARD.across)
-		local group = RAID_CARD.units * snap(raid[1] * pixelScale) + (RAID_CARD.units - 1) * snap(RAID_CARD.spacing * pixelScale)
-		w = snap(width * pixelScale)
-		h = lines * group + (lines - 1) * snap(RAID_CARD.groupSpacing * pixelScale) + snap(raid[2] * pixelScale)
+		local group = RAID_CARD.units * snap(raid[2] * pixelScale) + (RAID_CARD.units - 1) * snap(RAID_CARD.spacing * pixelScale)
+		local groupSpacing = snap(RAID_CARD.groupSpacing * pixelScale)
+		w = RAID_CARD.across * snap(raid[1] * pixelScale) + (RAID_CARD.across - 1) * groupSpacing + snap(2 * RAID_CARD.pad * pixelScale)
+		h = lines * group + (lines - 1) * groupSpacing + snap(raid[3] * pixelScale)
 	else
 		w, h = snap(width * pixelScale), snap(height * pixelScale)
 	end
@@ -1857,7 +1868,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 				cells = { columns, lines, size, gap }
 			end
 		end
-		local raid = style == "frames" and key == "groupframes.raid" and { (ROWS[name] or ROWS.DPS).raid, 2 * RAID_CARD.pad + ns.Widgets.SECTION_CAP_HEIGHT + RAID_CARD.gap } or nil
+		local raid = style == "frames" and key == "groupframes.raid" and { Layouts.RaidWidth(), (ROWS[name] or ROWS.DPS).raid, 2 * RAID_CARD.pad + ns.Widgets.SECTION_CAP_HEIGHT + RAID_CARD.gap } or nil
 		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid }
 	end
 	local rectCount = #ELEMENTS + 2
@@ -2017,7 +2028,7 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 	end
 	style = STYLES[style] and style or style == nil and ns.HudStyle.Current() or "frames"
 	local signature = style .. (Layouts.ThirdBarFinished() and "finished" or "legacy") .. table.concat(flags) .. (enabled["meters.damage2"] and "2" or "") .. Layouts.ActionBarSignature(style)
-		.. (style == "medallions" and Layouts.CrestKey() or "") .. Layouts.PartyScale(physicalWidth, physicalHeight)
+		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. Layouts.RaidWidth()) .. Layouts.PartyScale(physicalWidth, physicalHeight)
 	local cached = limits[preset]
 	if cached and cached.width == physicalWidth and cached.height == physicalHeight and cached.signature == signature then
 		return cached.scale, cached.fits
