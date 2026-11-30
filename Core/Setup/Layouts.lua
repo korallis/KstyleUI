@@ -1526,7 +1526,8 @@ function Layouts.BarLift(class, key, style, live)
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
 	if style == "medallions" then
 		local crest, reach = Layouts.CrestLift(key), SlabReach(class, key, live)
-		if crest > 0 then
+		local upper = ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied
+		if crest > 0 and upper ~= "rows" and upper ~= "fives" then
 			local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
 			reach = math.max(reach, (tall or 0) - select(4, Layouts.MedallionsGroup(class)))
 		end
