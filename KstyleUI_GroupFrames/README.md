@@ -46,7 +46,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Slots.lua` | `ns.Slots`: the six indicator slots, aura slots on the engine that take a category the game's own filters define |
 | `Targets.lua` | `ns.Targets`: party targets, a secure button beside each party frame for that member's target, built out of combat once switched on |
 | `Medallions.lua` | `ns.Medallions`: the Medallions HUD style's look: painted badge medallions on the party, class-coloured raid tiles in the group tile slab material, a steel target ring |
-| `AutoLayout.lua` | `ns.AutoLayout`: compact raid frames over 25 members, healer-first debuffs while you heal and the Readable text setting's party and raid rows of at least 44 units, switched out of combat. A write of that setting re-applies the headers at once, because a look whose text sizes are already set writes nothing else and the HUD size may not change (`test-groupframes-accessibility.lua`) |
+| `AutoLayout.lua` | `ns.AutoLayout`: compact raid frames over 25 members, healer-first debuffs while you heal and the Readable text setting's party and raid rows, set to at least 44 units before pixel snapping, switched out of combat. A write of that setting re-applies the headers at once, because a look whose other settings already match writes nothing else and the HUD size may not change (`test-groupframes-accessibility.lua`) |
 | `Extras.lua` | `ns.Extras`: pet, tank and friendly boss frames, each made only once switched on and placed in Layout Mode |
 | `ClickCast.lua` | `ns.ClickCast`: the settings page's click casting panel on `C_ClickBindings` |
 | `Preview.lua` | `ns.Preview`: the settings window's live preview with sample party and raid frames and the click casting panel |
