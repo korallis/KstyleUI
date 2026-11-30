@@ -319,13 +319,13 @@ local function Key(path)
 	return tostring(path):gsub("\\", "/"):match("Media/.+$") or tostring(path)
 end
 
--- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds: its race's vessel, its
+-- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds (no race vessel): its
 -- school's core, the light and meniscus of its school or of each step's school, the glass, bow or shard over them, and each of
 -- the tree's procs (one sheet per stack where a proc draws its stacks apart).
 local function OrbSheets(ns, Tokens, orb, class)
 	local school, own = orb.school, ns.SlabOrb.CLASSES[class]
 	local art = own.art
-	local names = { "orbVessel" .. orb.race, art .. "Core" .. school, own.overlay }
+	local names = { art .. "Core" .. school, own.overlay }
 	for _, step in ipairs(orb.steps and orb.spec.steps or { { school = school } }) do
 		names[#names + 1], names[#names + 2] = art .. "Light" .. step.school, art .. "Meniscus" .. step.school
 	end
@@ -451,7 +451,7 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 			for _, box in ipairs(rail) do railed[#railed + 1] = box end
 			local orbed = { unpack(avoid) }
 			for _, box in ipairs(rail) do orbed[#orbed + 1] = box end
-			-- The druid's antlers stand in the crest's opening. The vessel, its opening, the light, its surface line, the burst and
+			-- The druid's antlers stand in the crest's opening. Its opening, the light, its surface line, the burst and
 			-- Lacerate's rim bands are the orb's own round shapes, which every class's sockets sit round by design, and the ring layers
 			-- (rim, cooldown ring, plaque and the RING pieces) are drawn over them on purpose. The antlers' own drawing (the frame,
 			-- the lit moon and the Clearcasting and Swiftness sheets) must leave each cue on a point seat (the top gem, the

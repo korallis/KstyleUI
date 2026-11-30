@@ -111,7 +111,7 @@ local function Weaving(env, count)
 	Slots.Set(env, "target", count and { { id = WEAVING, auraInstanceID = WEAVING, harmful = true, start = env._now, duration = 15, count = count } } or nil)
 end
 
--- Each tree's halo holds its own spell in its own sunburst, in the vessel of the player's race; before the tree's spell is
+-- Each tree's halo holds its own spell in its own sunburst, with no race vessel (the approved crest plan); before the tree's spell is
 -- learned it rests full on Smite for every race, Desperate Prayer keeps its rail seat and Shadowfiend its figure on the right
 -- shoulder; the rail stands the rest.
 for _, case in ipairs({
@@ -125,7 +125,7 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a priest's crest shows the halo")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the halo holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(File(orb.over) == "Frame" and Folder(orb.over) == "Halo", what .. ": the star and its halo are drawn over the sunburst")
 	assert(File(orb.core) == "Core" .. case.school and Folder(orb.core) == "Halo", what .. ": the star's jewel lights in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school, what .. ": the sunburst and its fill line are the tree's own")

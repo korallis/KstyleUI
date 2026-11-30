@@ -109,7 +109,7 @@ local function Buffs(env, list)
 	Slots.Set(env, "player", #auras > 0 and auras or nil)
 end
 
--- Each tree's shard holds its own spell in its own fire, in the vessel of the player's race; before the tree's spell is learned
+-- Each tree's shard holds its own spell in its own fire, with no race vessel (the approved crest plan); before the tree's spell is learned
 -- it holds Death Coil, else Shadow Bolt; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(AFFLICTION), tree = 1, race = "Human", spell = AMPLIFY, school = "Affliction", gone = "amplify", seats = { "coil", "inferno", "domination", "soulfire" } },
@@ -122,7 +122,7 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a warlock's crest shows the soul shard")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the shard holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Shard[\\/]"), what .. ": the shard and its briars are drawn over the fire")
 	assert(File(orb.core) == "Core" .. case.school, what .. ": the shard's fault lines light in the tree's own fire (" .. tostring(File(orb.core)) .. ")")
 	assert((orb.window == true) == (case.window == true), what .. ": the shard follows a window only on Demonology and Destruction with their talent")

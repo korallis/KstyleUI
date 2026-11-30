@@ -44,10 +44,9 @@ do
 	-- seat, so Discipline measured 4,960 with it and 4,964 without, and Holy 4,952 with its two proc sheets (4,948 without).
 	-- The Shadowform crest builds more of its own: this fixture measured 4,977 before the halo, the same with the halo off, so the
 	-- lit priest's 4,964 never bounded it. As the paladin's hammer and the hunter's and warlock's trees in the sibling files do, its
-	-- ceiling is that fixture's own count plus the centrepiece: the halo's twelve regions (the vessel and its dot, the Shadow Weaving
+	-- ceiling is that fixture's own count plus the centrepiece: the halo's regions (its dot, the Shadow Weaving
 	-- bar's dot, the meniscus and its mask, the sheet frame, and the light, jewel and flare in each of the slot's two copies).
 	local CEILING = { Disc = 4964, Holy = 4964, Shadow = 4989 }
-	local VESSEL = "Orbs/Vessel" .. Hud.RACES.PRIEST
 	local TREES = {
 		{ form = "disc", school = "Disc", sheets = { "Halo/Frame", "Halo/LightDisc", "Halo/CoreDisc", "Halo/MeniscusDisc" } },
 		{ form = "holy", school = "Holy", sheets = { "Halo/Frame", "Hammer/LightHoly", "Halo/CoreHoly", "Hammer/MeniscusHoly", "Halo/Focus", "Halo/Purpose" } },
@@ -59,7 +58,7 @@ do
 		collectgarbage("collect")
 		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_FORM" and each.form or getenv(name) end)
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PRIEST", applyPreset = true }))
-		local allowed = { [VESSEL] = true }
+		local allowed = {}
 		for _, sheet in ipairs(each.sheets) do allowed[sheet] = true end
 		local seen = Assigned(assert(measured))
 		for sheet in pairs(seen) do

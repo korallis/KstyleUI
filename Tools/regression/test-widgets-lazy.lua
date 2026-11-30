@@ -272,7 +272,8 @@ do
 	_G.RENDER_SCREEN = { width = 5120, height = 1440, size = "auto" }
 	_G.RENDER_SCENE_LIB = true
 	local Hud = dofile("Tools/render/scenes/hud.lua")
-	local limits = { unitframes = 4300, actionbars = 4913, databars = 1400, tooltips = 300 }
+	-- The crest's combat-entry wave from the bezel (Slab.lua), kept apart from the level-up shock, takes actionbars from 4,913 to 4,914.
+	local limits = { unitframes = 4300, actionbars = 4914, databars = 1400, tooltips = 300 }
 	for _, module in ipairs({ "unitframes", "actionbars", "databars", "tooltips" }) do
 		local scene = Hud.Module(module, Hud.Options({ layout = "DPS", class = "ROGUE", applyPreset = true }))
 		local created = count(assert(measured))
@@ -318,7 +319,7 @@ do
 	-- Each seated bloom (an Aspect, Trueshot or a Sting head) then draws a copy of its socket body on its flame copy, so the socket that grows
 	-- is hidden with the light when a newer flare masks it under hidden values: one texture per lit seat, built with the copy because the
 	-- engine's copies refuse new regions while auras are secret. The lit hunter's three take it to the measured 5,184.
-	-- The mage's power orb (its vessel, light, core, meniscus and glass, the cooldown's timer and flare, and a fire and a still for each
+	-- The mage's power orb (its light, core, meniscus and glass, the cooldown's timer and flare, and a fire and a still for each
 	-- of its tree's procs) takes the tree's great cooldown from the rail and the cooldown row: 5,021.
 	-- The hunter's bow is the same piece with the bow in place of the glass and no ready glow; it takes Bestial Wrath from the
 	-- rail and the cooldown row, which leaves the lit hunter at the measured 5,168. Marksmanship builds Rapid Killing's arrows (5,172);
@@ -367,9 +368,10 @@ do
 	-- The approved crest plan (KSTY-507) then rimmed every rail medal with a gold hairline, one texture a medal, its ready
 	-- starburst and Calm ring taking the two flare textures they replace: measured, the lit hunter 5,170, mage 5,015, druid
 	-- 5,375 and rogue 5,217 (and the trees in test-widgets-lazy-ranged.lua and -melee.lua).
+	-- The crest's combat-entry wave from the bezel then added one region: measured, the lit druid 5,376.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5375, SHAMAN = 4936, HUNTER = 5170, MAGE = 5015, WARLOCK = 5227, ROGUE = 5217 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5376, SHAMAN = 4936, HUNTER = 5170, MAGE = 5015, WARLOCK = 5227, ROGUE = 5217 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

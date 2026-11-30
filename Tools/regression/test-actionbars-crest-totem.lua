@@ -105,7 +105,7 @@ local function Rim(ns)
 end
 
 -- Sheets(env, pattern) -> "," joined, sorted names of every sheet matching pattern that a region of the build was given, so a
--- test sees which art a build loads: the totem's own sheets, or the race vessels.
+-- test sees which art a build loads: the totem's own sheets, or any race vessel.
 local function Sheets(env, pattern)
 	local seen, list = {}, {}
 	for _, frame in ipairs(env._frames) do
@@ -132,7 +132,7 @@ local function Drawn(frame, pick, best)
 	return best
 end
 
--- Each tree's totem holds its own spell in its own storm, in the vessel of the player's race; before the tree's spell is learned
+-- Each tree's totem holds its own spell in its own storm, with no race vessel (the approved crest plan); before the tree's spell is learned
 -- it holds Astral Recall, else Lightning Bolt; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", spell = MASTERY, school = "Elemental", gone = "mastery", seats = { "tide", "nova" } },
@@ -145,7 +145,7 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a shaman's crest shows the totem")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the totem holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Totem[\\/]"), what .. ": the totem is drawn over the storm")
 	assert(not orb.glow and not orb.window, what .. ": the totem follows a cooldown, with no ready glow")
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
@@ -434,12 +434,12 @@ do
 	Clean(env, K)
 end
 
--- Only the current tree's sheets and the player's own race vessel load, and only while the totem shows: a fresh build switched
+-- Only the current tree's sheets load, never a race vessel, and only while the totem shows: a fresh build switched
 -- off or under Frames loads none.
 for _, case in ipairs({
-	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",VesselTroll,", sheets = ",CoreElemental,Frame,Globe1,Globe2,Globe3,LightElemental,MeniscusElemental,Static," },
-	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",VesselTauren,", sheets = ",CoreEnhancement,Frame,LightEnhancement,Maelstrom,MeniscusEnhancement,Stormstrike," },
-	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",VesselOrc,", sheets = ",CoreRestoration,Frame,Globe1,Globe2,Globe3,LightRestoration,MeniscusRestoration,Swift," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",,", sheets = ",CoreElemental,Frame,Globe1,Globe2,Globe3,LightElemental,MeniscusElemental,Static," },
+	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",,", sheets = ",CoreEnhancement,Frame,LightEnhancement,Maelstrom,MeniscusEnhancement,Stormstrike," },
+	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",,", sheets = ",CoreRestoration,Frame,Globe1,Globe2,Globe3,LightRestoration,MeniscusRestoration,Swift," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", off = true, vessels = ",,", sheets = ",," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", frames = true, vessels = ",,", sheets = ",," },
 }) do

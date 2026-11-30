@@ -623,15 +623,6 @@ for _, mark in ipairs({
 	end
 end
 TEXTURES.auraSocket = { file = "Textures\\Auras\\Socket.png" }
-TEXTURES.orbVesselHuman = { file = "Textures\\Medallions\\Orbs\\VesselHuman.png" }
-TEXTURES.orbVesselGnome = { file = "Textures\\Medallions\\Orbs\\VesselGnome.png" }
-TEXTURES.orbVesselOrc = { file = "Textures\\Medallions\\Orbs\\VesselOrc.png" }
-TEXTURES.orbVesselScourge = { file = "Textures\\Medallions\\Orbs\\VesselScourge.png" }
-TEXTURES.orbVesselTroll = { file = "Textures\\Medallions\\Orbs\\VesselTroll.png" }
-TEXTURES.orbVesselSkyborne = { file = "Textures\\Medallions\\Orbs\\VesselSkyborne.png" }
-TEXTURES.orbVesselDwarf = { file = "Textures\\Medallions\\Orbs\\VesselDwarf.png" }
-TEXTURES.orbVesselNightElf = { file = "Textures\\Medallions\\Orbs\\VesselNightElf.png" }
-TEXTURES.orbVesselTauren = { file = "Textures\\Medallions\\Orbs\\VesselTauren.png" }
 TEXTURES.orbLightArcane = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbCoreArcane = { file = "Textures\\Medallions\\Orbs\\CoreArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbMeniscusArcane = { file = "Textures\\Medallions\\Orbs\\MeniscusArcane.png" }

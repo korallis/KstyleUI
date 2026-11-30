@@ -71,12 +71,12 @@ local function Lit(orb)
 	return table.concat(on)
 end
 
--- Each tree's orb holds its own great cooldown in its school's light; the vessel is the player's race; the rail stands the rest.
+-- Each tree's orb holds its own great cooldown in its school's light, with no race vessel; the rail stands the rest.
 for _, case in ipairs({
-	{ known = ARCANE, race = "Human", spell = 12042, school = "Arcane", vessel = "Human", gone = "power", seats = { "presence", "evocation", "blink", "nova", "blast" } },
-	{ known = FIRE, race = "Orc", spell = 11129, school = "Fire", vessel = "Orc", gone = "combustion", seats = { "blastWave", "blast", "bloodFury" } },
-	{ known = FROST, race = "Scourge", spell = 12472, school = "Frost", vessel = "Scourge", gone = "snap", seats = { "block", "barrier", "forsaken" } },
-	{ known = { 168, 116, 11426, 11958, 1953 }, race = "NightElf", spell = 11958, school = "Frost", vessel = "NightElf", gone = "block", seats = { "barrier", "blink" } },
+	{ known = ARCANE, race = "Human", spell = 12042, school = "Arcane", gone = "power", seats = { "presence", "evocation", "blink", "nova", "blast" } },
+	{ known = FIRE, race = "Orc", spell = 11129, school = "Fire", gone = "combustion", seats = { "blastWave", "blast", "bloodFury" } },
+	{ known = FROST, race = "Scourge", spell = 12472, school = "Frost", gone = "snap", seats = { "block", "barrier", "forsaken" } },
+	{ known = { 168, 116, 11426, 11958, 1953 }, race = "NightElf", spell = 11958, school = "Frost", gone = "block", seats = { "barrier", "blink" } },
 }) do
 	local env, K, ns = New("MAGE", { known = case.known, before = function(e) e.UnitRace = function() return case.race, case.race, 1 end; e.UnitSex = function() return 2 end end })
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a mage's crest shows the power orb")
@@ -84,7 +84,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
 		case.school .. ": the light, core and meniscus are the school's own (" .. tostring(File(orb.fill)) .. ")")
 	assert(R.Tint(orb.glow, K, "school" .. case.school), case.school .. ": the ready glow is the school's colour")
-	assert(Vessel(orb) == "Vessel" .. case.vessel, case.race .. ": the vessel is " .. case.vessel .. "'s, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	local seats = Seats(ns)
 	assert(not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the orb's cooldown to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -515,8 +515,8 @@ do
 	Clean(env, K)
 end
 
--- The hunter's bow: each tree's wind holds its own great cooldown, or Expose Prey's window on Survival, in the vessel of the
--- player's race; the rail stands the rest.
+-- The hunter's bow: each tree's wind holds its own great cooldown, or Expose Prey's window on Survival, with no race vessel
+-- (the approved crest plan); the rail stands the rest.
 local BM = { 13165, 883, 75, 1130, 2643, 19574, 3045, 19577, 14305 }
 local MM = { 13165, 883, 75, 1130, 2643, 3045, 14305, 1310786, 20904 }
 local SV = { 13165, 883, 75, 1130, 2643, 3045, 19263, 14305, 1317257, 1310532 }
@@ -551,7 +551,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
 		case.school .. ": the wind, the lit broadhead and the gust line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
 	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Bow[\\/]"), case.school .. ": the wind is the bow's sheet, not the orb's")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert(not orb.glow and Over(orb), case.school .. ": the bow is drawn over the wind in place of the glass, with no ready glow")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the bow follows a window only on Survival with Expose Prey")
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the bow holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
@@ -805,7 +805,7 @@ do
 end
 
 -- The rogue's vial: each tree's poison holds its own great cooldown (Cold Blood, Adrenaline Rush or Blade Flurry without it,
--- Premeditation), else Vanish or Evasion before the tree's spell is learned, in the vessel of the player's race; the rail
+-- Premeditation), else Vanish or Evasion before the tree's spell is learned, with no race vessel (the approved crest plan); the rail
 -- stands the rest.
 local ASSN = { 1752, 2098, 14177, 1857, 5277, 2983, 2094, 1329328 }
 local COMBAT = { 1752, 2098, 13750, 13877, 1857, 5277, 2983, 2094 }
@@ -844,7 +844,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
 		case.school .. ": the poison, its glowing heart and its surface line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
 	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Vial[\\/]"), case.school .. ": the poison is the vial's sheet, not the orb's")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert(not orb.glow and Over(orb) and not orb.window, case.school .. ": the vial is drawn over the poison in place of the glass, with no ready glow and no window")
 	assert(Procs(orb) == case.procs, case.school .. ": the vial builds " .. case.procs .. ", not " .. Procs(orb))
 	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the vial holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
@@ -1090,7 +1090,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
 		case.school .. ": the battle fire, the lit blades and the fire's surface are the tree's own (" .. tostring(File(orb.fill)) .. ")")
 	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Shield[\\/]"), case.school .. ": the fire is the shield's sheet, not the orb's")
-	assert(Vessel(orb) == "VesselOrc", "the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), "no race vessel")
 	assert(not orb.glow and Over(orb) and tostring(Over(orb):GetTexture()):find("Shield[\\/]Frame"), case.school .. ": the shield and blades are drawn over the fire in place of the glass, with no ready glow")
 	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the shield holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -1102,8 +1102,8 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
--- Only the player's vessel and the shown tree's sheets load: a fresh build of each tree, Fury with and without Reckless Swings' rim,
--- draws exactly these centrepiece sheets anywhere on the crest, and no other race's vessel or other tree's sheet.
+-- Only the shown tree's sheets load: a fresh build of each tree, Fury with and without Reckless Swings' rim,
+-- draws exactly these centrepiece sheets anywhere on the crest, and no race vessel or other tree's sheet.
 local function Sheets(frame, out)
 	for _, region in ipairs(frame._regions or {}) do
 		local path = region.GetTexture and region:GetTexture()
@@ -1114,10 +1114,10 @@ local function Sheets(frame, out)
 	return out
 end
 for _, case in ipairs({
-	{ known = ARMS, tree = 1, want = "Orbs/VesselOrc Shield/CoreArms Shield/Frame Shield/LightArms Shield/MeniscusArms" },
-	{ known = FURY, tree = 2, want = "Orbs/VesselOrc Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury Shield/Reckless" },
-	{ known = { 1719, 871, 12328 }, tree = 2, want = "Orbs/VesselOrc Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury" },
-	{ known = PROT, tree = 3, want = "Orbs/VesselOrc Shield/CoreProt Shield/Frame Shield/LightProt Shield/MeniscusProt" },
+	{ known = ARMS, tree = 1, want = "Shield/CoreArms Shield/Frame Shield/LightArms Shield/MeniscusArms" },
+	{ known = FURY, tree = 2, want = "Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury Shield/Reckless" },
+	{ known = { 1719, 871, 12328 }, tree = 2, want = "Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury" },
+	{ known = PROT, tree = 3, want = "Shield/CoreProt Shield/Frame Shield/LightProt Shield/MeniscusProt" },
 }) do
 	local env, K, ns = Warrior(case.known, case.tree)
 	local list = {}
@@ -1403,7 +1403,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
 		case.school .. ": the sunburst, the sun stone and the fill line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
 	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Hammer[\\/]"), case.school .. ": the sunburst is the hammer's sheet, not the orb's")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert(not orb.glow and Hammer(orb), case.school .. ": the hammer is drawn over the sunburst in place of the glass, with no ready glow")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the hammer follows stacks only on Retribution with Vengeance")
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the hammer holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")

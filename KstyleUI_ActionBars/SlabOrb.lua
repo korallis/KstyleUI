@@ -9,7 +9,7 @@ local Orb = {}
 local NONE = {}
 ns.SlabOrb = Orb
 
-local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.5, 8
+local OPENING, LIGHT, CORE, BURST, MENISCUS = 118, 2.05, 2.9, 1.5, 8
 local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
 local CLEAR_BURST, FREE_BURST = 1.35, 1.47
 local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
@@ -470,7 +470,6 @@ function Orb.Build(parent, spec, level)
 	local p = Medals.Piece(parent, level, OPENING)
 	p.race, p.radius, p.light, p.flares, p.bursts, p.spread = race, units, units * LIGHT, FLARES, {}, class.flare
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
-	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	local lit = Medals.Lit(p, spec, level + 1)
 	local school = spec.school or Orb.School()
 	p.school, p.window = school, spec.window

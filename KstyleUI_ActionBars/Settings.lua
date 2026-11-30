@@ -852,7 +852,7 @@ function ns.CrestPieceRows()
 			Crest("crestBash", L["Bash on the crest"], L["Shows Bash cooling down and ready in a socket on the crest ring in Bear Form."]),
 			Crest("crestFlameShock", L["Flame Shock and Riptide on the crest"], L["Shows your Flame Shock or Stormstrike on an enemy, or Riptide on a friend, on the crest's foot."]),
 			Crest("crestKill", L["Kill window"], L["Burns the foot of the crest's inner rim red while your target is in your execute range."]),
-			{ type = "toggle", key = "crestTide", label = L["Glyph tide"], help = L["Lights the ticks on the crest's bezel from the foot upward as your rage, energy, focus or mana fills."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
+			{ type = "toggle", key = "crestTide", label = L["Glyph tide"], help = L["Lights the bezel's ticks from the foot upward as your rage, energy, focus or mana fills."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "crestMantle", label = L["Stance mantle"], help = L["Tints the crest's runes and halo by stance or form; under Frames, the active stance button's rim."], showWhen = function() return ns.SlabGlyphs.CLASSES[ns.class] == true end },
 			{ type = "toggle", key = "hubNumber", label = L["Clear hub level"],
 				help = L["Use the number face on a larger Medallions level badge. Off restores the original badge."], showWhen = function() return K.HudStyle.Current() == "medallions" end },

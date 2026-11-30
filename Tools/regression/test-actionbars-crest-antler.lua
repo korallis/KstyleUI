@@ -139,7 +139,7 @@ local function Buffs(env, list)
 	Slots.Set(env, "player", #auras > 0 and auras or nil)
 end
 
--- Each tree's antlers hold its own spell in its own light, in the vessel of the player's race; Feral follows Tiger's Fury in Cat
+-- Each tree's antlers hold its own spell in its own light, with no race vessel (the approved crest plan); Feral follows Tiger's Fury in Cat
 -- Form and keeps Frenzied Regeneration off the rail in every form; before the tree's spell is learned they hold Innervate, else
 -- Wrath; the rail stands the rest.
 for _, case in ipairs({
@@ -154,7 +154,7 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a druid's crest shows the antlers")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the antlers hold " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Antler[\\/]"), what .. ": the antlers, moon and oak leaves are drawn over the light")
 	assert(File(orb.core) == "Core" .. case.school, what .. ": the moon and antlers light in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
 	assert((orb.window == true) == (case.window == true), what .. ": the antlers follow a window only for Eclipse and Tiger's Fury")

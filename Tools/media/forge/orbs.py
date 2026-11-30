@@ -1,4 +1,4 @@
-"""Bake the class centrepieces: the race vessels and the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
+"""Bake the class centrepieces: the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
 the rogue's vial into Medallions/Vial/, the warrior's shield into Medallions/Shield/, the paladin's hammer into
 Medallions/Hammer/, the warlock's soul shard into Medallions/Shard/, the shaman's totem into Medallions/Totem/ and the
 druid's antlers into Medallions/Antler/ and the priest's halo into Medallions/Halo/.
@@ -6,7 +6,6 @@ druid's antlers into Medallions/Antler/ and the priest's halo into Medallions/Ha
 The orb replaces the crest's painted emblem in the hub's opening (KstyleUI_ActionBars/SlabOrb.lua). orb.py, the Blender rig,
 renders each layer framed on its glass alone; this packs the frames for the game:
 
-- Vessel<Race>: the race's vessel and the empty dark glass on clear film, 256 px, drawn solid.
 - Light<School>: the light that fills the glass, a 32-frame loop in 256 px cells of an 8x4 sheet (8 across, 4 down), additive.
 - Core<School>: the star's bright heart and the rays it sheds while the cooldown is ready, 128 px cells, additive.
 - Meniscus<School>: the bright band at the light's surface while it rises, a 256x32 strip, additive.
@@ -110,8 +109,6 @@ sys.path[:0] = [str(HERE)]
 
 from finish import to_lin, to_srgb
 
-RACES = {"human": "Human", "gnome": "Gnome", "orc": "Orc", "scourge": "Scourge", "troll": "Troll", "skyborne": "Skyborne",
-         "dwarf": "Dwarf", "nightelf": "NightElf", "tauren": "Tauren"}
 SCHOOLS = ("arcane", "fire", "frost")
 TREES = ("beast", "marks", "survival")
 POISONS = ("assassination", "combat", "subtlety")
@@ -288,9 +285,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender"))
     parser.add_argument("--work", type=Path, help="keep the rendered frames here")
-    parser.add_argument("--only", default="", help="comma-separated texture names (VesselHuman, LightArcane, Glass, Meniscus, Rime...)")
+    parser.add_argument("--only", default="", help="comma-separated texture names (LightArcane, Glass, Meniscus, Rime...)")
     parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue, .../Shield for the warrior, .../Hammer for the paladin, .../Shard for the warlock, .../Totem for the shaman, .../Antler for the druid, .../Halo for the priest")
-    parser.add_argument("--klass", default="mage", choices=tuple(FOLDERS), help="mage: the vessels and the orb; hunter: the bow; rogue: the vial; warrior: the shield; paladin: the hammer; warlock: the soul shard; shaman: the totem; druid: the antlers; priest: the halo")
+    parser.add_argument("--klass", default="mage", choices=tuple(FOLDERS), help="mage: the orb; hunter: the bow; rogue: the vial; warrior: the shield; paladin: the hammer; warlock: the soul shard; shaman: the totem; druid: the antlers; priest: the halo")
     args = parser.parse_args(argv)
     other = args.klass != "mage"
     args.out = args.out or ROOT / "Media/Textures/Medallions" / FOLDERS[args.klass]
@@ -305,10 +302,6 @@ def main(argv=None):
         return not only or name in only or any(name.startswith(o) for o in only)
 
     made = []
-    for race, title in ({} if other else RACES).items():
-        name = "Vessel" + title
-        if wanted(name):
-            made.append(vessel(args.blender, env, work, race, args.out / f"{name}.png"))
     if other and wanted("Frame"):
         made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", ART[args.klass], args.klass))
     if args.klass == "rogue" and wanted("Mask"):

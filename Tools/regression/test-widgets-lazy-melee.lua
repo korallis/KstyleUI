@@ -33,8 +33,8 @@ do
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
 	-- Spell icons on the rail adds 6 regions for each rail medal and its gold hairline one more (test-widgets-lazy.lua says which): measured below.
-	-- The orb plan loads only the player's race vessel and the current tree's sheets: a cold build of each tree assigns no
-	-- other tree's poison, core, surface line or proc and no other race's vessel to any region, whatever the region count.
+	-- The orb plan loads only the current tree's sheets and, by the approved crest plan, no race vessel: a cold build of each
+	-- tree assigns no other tree's poison, core, surface line or proc and no vessel to any region, whatever the region count.
 	local VIAL = { Assassination = { "Cold", "Venom" }, Combat = { "Cold" }, Subtlety = { "Cold", "Premeditation", "Mark" } }
 	for _, each in ipairs({ { 1, "Assassination", 5221 }, { 2, "Combat", 5217 }, { 3, "Subtlety", 5225 } }) do
 		tree = each[1]
@@ -56,7 +56,7 @@ do
 				if vessel then vessels[vessel] = true end
 			end
 		end
-		assert(next(vessels) and not next(vessels, next(vessels)), "ROGUE " .. each[2] .. " loads one race vessel")
+		assert(next(vessels) == nil, "ROGUE " .. each[2] .. " loads no race vessel")
 		assert(created <= each[3] and #measured._errors == 0, "ROGUE " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
 	end
@@ -90,13 +90,13 @@ do
 		end
 		return seen
 	end
-	-- Only the player's vessel and the current tree's hammer sheets load, never another tree's, the bow's, the vial's, the shield's or the mage's glass.
+	-- Only the current tree's hammer sheets load, never a race vessel, never another tree's, the bow's, the vial's, the shield's or the mage's glass.
 	local SHEETS = { Holy = { "Favor", "Infusion" }, Prot = { "Shieldsworn", "Reckoning" }, Ret = {} }
 	for _, each in ipairs({ { 1, "Holy", 5058 }, { 2, "Prot", 5068 }, { 3, "Ret", 5051 } }) do
 		tree, measured = each[1], nil
 		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))
-		local allowed = { ["Orbs/Vessel" .. Hud.RACES.PALADIN] = true, ["Hammer/Frame"] = true }
+		local allowed = { ["Hammer/Frame"] = true }
 		for _, part in ipairs({ "Light", "Core", "Meniscus" }) do allowed["Hammer/" .. part .. each[2]] = true end
 		for _, sheet in ipairs(SHEETS[each[2]]) do allowed["Hammer/" .. sheet] = true end
 		local seen = Assigned(measured)
