@@ -313,6 +313,7 @@ local function Release(settings, key)
 	local kept = settings.slabPrevious[key]
 	local wrote = type(kept) == "table" and kept.wrote
 	if type(wrote) ~= "table" or wrote.anchor ~= "BOTTOM" or not Finite(wrote.x) or not Finite(wrote.y) then return end
+	if type(kept.place) ~= "table" or kept.place.anchor ~= nil then return end
 	local element = "actionbars." .. key
 	local link = K.Layout.Saved(element)
 	if link and link.attachTo ~= nil and link.attachTo ~= "" then return end

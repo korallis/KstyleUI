@@ -1,4 +1,4 @@
--- test-actionbars-medallions-split-recover.lua: KSTY-311, the captain's choice to recover untouched automatic positions, leaving custom positions alone, with the review's rules for it: on a 16:9 screen a place Join off wrote holds its bar's centre, so once a larger Button size would push the bar, at its own Layout scale, inside the crest's gap the place is released and the bar grows away from the crest; a place that still stands its bar at the gap stays, also one written on a wider screen; a bar the player moved or attached keeps its place; on a wider screen every place stays as before; a malformed record loads without an error.
+-- test-actionbars-medallions-split-recover.lua: KSTY-311, the captain's choice to recover untouched automatic positions, leaving custom positions alone, with the review's rules for it: on a 16:9 screen a place Join off wrote holds its bar's centre, so once a larger Button size would push the bar, at its own Layout scale, inside the crest's gap the place is released and the bar grows away from the crest; a place that still stands its bar at the gap stays, also one written on a wider screen; a bar the player moved or attached, or whose own place Join off wrote over, keeps its place; on a wider screen every place stays as before; a malformed record loads without an error.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -134,6 +134,48 @@ for _, label in ipairs({ "moved", "attached" }) do
 	assert(not Place(LK, "bar1").anchor, label .. ", raised to 64: bar 1's place is released")
 	Clean(loaded, LK)
 end
+
+-- Joined at 40 under a named layout whose own places stand bars 1 and 2 out of line, Join seats them; Join off then
+-- writes each seated place over the layout's own place and keeps that place in its record. Not an automatic place, it
+-- stays through a raise to 64, and through a reload with the layout applied again and a raise to 55.
+local seat, SeK = Start()
+SetSize(seat, SeK, 40)
+SeK.Options.Write("ActionBars", "slab", false)
+seat.RunTimers()
+assert(SeK.Profiles.SaveLayout("Raid"))
+local raid = SeK.Profiles.Layouts().Raid
+for _, key in ipairs({ "bar1", "bar2" }) do
+	local at = SeK.Layout.Get("actionbars." .. key)
+	raid["medallions:actionbars." .. key] = { anchor = at.anchor, x = at.x + (key == "bar1" and -120 or 120), y = at.y + (key == "bar2" and 14 or 0) }
+end
+SeK.Layout.ApplyNamed(raid)
+seat.RunTimers()
+SeK.Options.Write("ActionBars", "slab", true)
+seat.RunTimers()
+assert(next(SeK.Store.Module("ActionBars").slabSeat), "named layout out of line, joined: Join seats the bars")
+SeK.Options.Write("ActionBars", "slab", false)
+seat.RunTimers()
+local seatedAt = {}
+for _, key in ipairs({ "bar1", "bar2" }) do
+	local kept = SeK.Store.Module("ActionBars").slabPrevious[key]
+	seatedAt[key] = Place(SeK, key)
+	assert(kept.wrote and kept.place.anchor and seatedAt[key].x == kept.wrote.x, "seated, Join off: " .. key .. "'s seated place is written over the layout's own place")
+end
+local function Kept(K, what)
+	for _, key in ipairs({ "bar1", "bar2" }) do
+		local now = Place(K, key)
+		assert(now.x == seatedAt[key].x and now.y == seatedAt[key].y and Record(K, key), string.format("%s: %s keeps its place at x %s, got %s", what, key, tostring(seatedAt[key].x), tostring(now.x)))
+	end
+end
+SetSize(seat, SeK, 64)
+Kept(SeK, "seated, raised to 64")
+Clean(seat, SeK)
+local back, BaK = Start(AB.CoreEnv.DeepCopy(seat.KstyleUIDB))
+BaK.Layout.ApplyNamed(BaK.Profiles.Layouts().Raid)
+back.RunTimers()
+SetSize(back, BaK, 55)
+Kept(BaK, "seated, reloaded and raised to 55")
+Clean(back, BaK)
 
 -- Joined at a Button size of 40, narrower than the slab's group, Join off writes the joined place, keeping the bars'
 -- inner edges at the crest's gap: a reload keeps it, and a raise to 64 releases it, the bars the crest's gap apart.
