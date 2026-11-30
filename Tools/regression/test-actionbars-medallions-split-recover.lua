@@ -1,4 +1,4 @@
--- test-actionbars-medallions-split-recover.lua: KSTY-311, the captain's choice to recover untouched automatic positions, leaving custom positions alone, with the review's rules for it: on a 16:9 screen a place Join off wrote holds its bar's centre, so once a larger Button size would push the bar, at its own Layout scale, inside the crest's gap the place is released and the bar grows away from the crest; a place that still stands its bar at the gap stays, also one written on a wider screen; a bar the player moved or attached, or whose own place Join off wrote over, keeps its place; on a wider screen every place stays as before; a malformed record loads without an error.
+-- test-actionbars-medallions-split-recover.lua: KSTY-311, the captain's choice to recover untouched automatic positions, leaving custom positions alone, with the review's rules for it, and KSTY-401, the same rule on 21:9 and wider screens: a place Join off wrote holds its bar's centre, so once a larger Button size would push the bar, at its own Layout scale, inside the crest's gap the place is released and the bar grows away from the crest; a place that still stands its bar at the gap stays, also one written on another screen shape; a bar the player moved or attached, or whose own place Join off wrote over, keeps its place; a malformed record loads without an error.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -217,23 +217,32 @@ local enlarged, EK = Start(AB.CoreEnv.DeepCopy(large.KstyleUIDB))
 assert(not Place(EK, "bar1").anchor and not Place(EK, "bar2").anchor, "scale 1.25, reloaded: both places are released")
 Clean(enlarged, EK)
 
--- Joined at 40 on a 21:9 screen, Join off writes the joined place there; the same profile on a 16:9 screen keeps it,
--- since it still stands the bar at the crest's gap, and a raise to 49 there releases it. Kept on the 21:9 screen, the
--- place stays through a raise to 49 and a reload, as before this change.
+-- Joined at 40 on a 21:9 screen, Join off writes the joined place there: a reload keeps it, since it still stands the
+-- bar at the crest's gap, and a raise to 49 releases it, the bars the crest's gap apart. A profile raised to 49 with the
+-- place still held, as the release allowed only on 16:9 before KSTY-401, loads with both places released. The same
+-- profile on a 16:9 screen keeps the place as loaded, and a raise to 49 there releases it.
 local wide, WK = Start(nil, 3440, 1440)
-assert(WK.Scale.Aspect() ~= WK.Setup.Layouts.ASPECTS[1], "3440x1440 is not a 16:9 screen")
+assert(WK.Scale.Aspect() == WK.Setup.Layouts.ASPECTS[2], "3440x1440 is a 21:9 screen")
 SetSize(wide, WK, 40)
 WK.Options.Write("ActionBars", "slab", false)
 wide.RunTimers()
 local there = Place(WK, "bar1")
 assert(there.anchor and Record(WK, "bar1"), "21:9: Join off writes bar 1's joined place")
-local wideData = AB.CoreEnv.DeepCopy(wide.KstyleUIDB)
-SetSize(wide, WK, 49)
-assert(Place(WK, "bar1").x == there.x and Record(WK, "bar1"), "21:9, raised to 49: bar 1 keeps its place")
 Clean(wide, WK)
-local stay, SK = Start(AB.CoreEnv.DeepCopy(wide.KstyleUIDB), 3440, 1440)
-assert(Place(SK, "bar1").x == there.x and Record(SK, "bar1"), "21:9, raised to 49 and reloaded: bar 1 keeps its place")
+local wideData = AB.CoreEnv.DeepCopy(wide.KstyleUIDB)
+local stay, SK, sns = Start(AB.CoreEnv.DeepCopy(wideData), 3440, 1440)
+assert(Place(SK, "bar1").x == there.x and Record(SK, "bar1"), "21:9, reloaded: bar 1 keeps its place")
+Apart(SK, sns, "21:9, reloaded")
+SetSize(stay, SK, 49)
+assert(not Place(SK, "bar1").anchor and not Place(SK, "bar2").anchor, "21:9, raised to 49: both places are released")
+Apart(SK, sns, "21:9, raised to 49")
 Clean(stay, SK)
+local held = AB.CoreEnv.DeepCopy(wideData)
+for _, key in ipairs({ "bar1", "bar2" }) do held.profiles[profile].ActionBars[key].size = 49 end
+local grownWide, GWK, gwns = Start(held, 3440, 1440)
+assert(not Place(GWK, "bar1").anchor and not Place(GWK, "bar2").anchor, "21:9, raised to 49 before this load: both places are released on load")
+Apart(GWK, gwns, "21:9, raised to 49 before this load")
+Clean(grownWide, GWK)
 local moved, MK, mns = Start(wideData)
 local here = Place(MK, "bar1")
 assert(here.x == there.x and Record(MK, "bar1"), string.format("21:9 place on a 16:9 screen: bar 1 keeps its place at x %s, got %s", tostring(there.x), tostring(here.x)))
@@ -242,6 +251,20 @@ SetSize(moved, MK, 49)
 assert(not Place(MK, "bar1").anchor, "21:9 place on a 16:9 screen, raised to 49: bar 1's place is released")
 Apart(MK, mns, "21:9 place on a 16:9 screen, raised to 49")
 Clean(moved, MK)
+
+-- On a 32:9 screen spread across its width, the same Join off at 40 and a raise to 49 release both places.
+local spread, SpK, spns = Start(nil, 5120, 1440)
+SpK.Options.Write("Layout", "arrangement", "spread")
+spread.RunTimers()
+assert(SpK.Scale.Aspect() == SpK.Setup.Layouts.ASPECTS[3], "5120x1440 spread is a 32:9 screen")
+SetSize(spread, SpK, 40)
+SpK.Options.Write("ActionBars", "slab", false)
+spread.RunTimers()
+assert(Place(SpK, "bar1").anchor and Record(SpK, "bar1"), "32:9: Join off writes bar 1's joined place")
+SetSize(spread, SpK, 49)
+assert(not Place(SpK, "bar1").anchor and not Place(SpK, "bar2").anchor, "32:9, raised to 49: both places are released")
+Apart(SpK, spns, "32:9, raised to 49")
+Clean(spread, SpK)
 
 -- A detached profile whose record of a written place is not a place, as an import may carry: it loads and takes a
 -- raise without an error.

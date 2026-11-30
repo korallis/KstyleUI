@@ -310,7 +310,6 @@ end
 
 local function Release(settings, key)
 	local layouts, class = K.Setup.Layouts, K.Scale.Aspect()
-	if class ~= layouts.ASPECTS[1] then return end
 	local kept = settings.slabPrevious[key]
 	local wrote = type(kept) == "table" and kept.wrote
 	if type(wrote) ~= "table" or wrote.anchor ~= "BOTTOM" or not Finite(wrote.x) or not Finite(wrote.y) then return end
@@ -328,7 +327,6 @@ end
 function ns.ReleasePlaces()
 	local settings = K.Store.Module("ActionBars")
 	if settings.slabApplied ~= "detached" or settings.slab ~= false or K.HudStyle.Current() ~= "medallions" then return end
-	if K.Scale.Aspect() ~= K.Setup.Layouts.ASPECTS[1] then return end
 	if InCombatLockdown() then
 		ns.settlePending = true
 		ns.QueueApply()
