@@ -1,4 +1,4 @@
--- test-layout-crest-free.lua: with the Crest page's Free to move placement, every role's Medallions layout with the upper bars in rows and in three rows of five fits each of the six screens the crest's reach files measure (1280x720, 1920x1080, 2560x1080, 2560x1440, 3440x1440 and 3840x2160), centred and spread: the setup's collision guard (Layouts.Fits) finds nothing off screen and nothing overlapping, the crest's own ring included, at the largest interface size it allows, and the Free crest stands clear above the top upper row, from the owner's ask to "move the orb, detatch it from actionbars". test-layout-extra-presets.lua owns the same layouts with the crest in the slab.
+-- test-layout-crest-free.lua: with the Crest page's Free to move placement, every role's Medallions layout with the upper bars in rows and in three rows of five fits each of the six screens the crest's reach files measure (1280x720, 1920x1080, 2560x1080, 2560x1440, 3440x1440 and 3840x2160), centred and spread: the setup's collision guard (Layouts.Fits) finds nothing off screen and nothing overlapping, the crest's own ring included, at the largest interface size it allows, and the Free crest stands clear above the top upper row; without upper bars and with bars 1 and 2 at Button size 64, where the unit frames also lift clear of the larger bars, the same guard finds nothing overlapping, from the owner's ask to "move the orb, detatch it from actionbars". test-layout-extra-presets.lua owns the same layouts with the crest in the slab.
 local C = dofile("Tools/regression/core_env.lua")
 local SCREENS = { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } }
 local checked = 0
@@ -36,9 +36,23 @@ for _, screen in ipairs(SCREENS) do
 				cfg.extraBarsApplied, cfg.bar1, cfg.bar2 = "off", bar1, bar2
 				checked = checked + 1
 			end
+			-- Without upper bars and with bars 1 and 2 joined at Button size 64, the unit frames' lift clear of the larger bars
+			-- runs beside the Free crest's column lift, and the two add up.
+			local cfg = K.Store.Module("ActionBars")
+			local enabledBefore, bar1, bar2 = cfg.enabled, cfg.bar1, cfg.bar2
+			cfg.enabled, cfg.bar1, cfg.bar2 = true, { size = 64 }, { size = 64 }
+			local label = string.format("%s without upper bars at Button size 64 %dx%d %s", name, screen[1], screen[2], arrangement)
+			local column = L.CrestLift("unitframes.castbar.player")
+			assert(column > 0 and L.BarLift(aspect, "unitframes.castbar.player", "medallions") > column, label .. ": the frames' lift for the larger bars runs on top of the Free crest's column lift")
+			local enabled = L.Enabled(name)
+			enabled["consumables.bar"] = false
+			local cap, fits = L.ScaleLimit(width, screen[2], name, enabled, "medallions")
+			assert(fits(cap), label .. ": the setup's collision guard fits every element and the Free crest at the largest size")
+			cfg.enabled, cfg.bar1, cfg.bar2 = enabledBefore, bar1, bar2
+			checked = checked + 1
 		end
 	end
 	C.Logout(env)
 end
-assert(checked == #SCREENS * 2 * 3 * 2, "every screen, arrangement, role and upper-row preset is checked")
+assert(checked == #SCREENS * 2 * 3 * 3, "every screen, arrangement, role and upper-row preset is checked")
 print("layout crest free ok")
