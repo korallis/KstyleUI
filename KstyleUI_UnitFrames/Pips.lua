@@ -178,7 +178,7 @@ function Pips.Layout(cells, size, spacing, floor)
 			x = x < 0 and -Widgets.Snap(parent, -x) or Widgets.Snap(parent, x)
 			p.frame:ClearAllPoints()
 			if floor then
-				p.frame:SetPoint("BOTTOM", floor, "TOP", x, Widgets.Snap(parent, 1))
+				p.frame:SetPoint("BOTTOM", floor, "TOP", x, 0)
 			else
 				p.frame:SetPoint("CENTER", cells[3], "CENTER", x, 0)
 			end

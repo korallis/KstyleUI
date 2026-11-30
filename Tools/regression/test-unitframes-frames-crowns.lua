@@ -1,4 +1,4 @@
--- test-unitframes-frames-crowns.lua: under Frames the player's class resource row holds the crowns the game feeds, upright, as the rogue's daggers stand: a warrior's 5 banners, a priest's 5 candles (with Shadow Weaving only), a mage's 4 shards, a hunter's 3 arrows, a bear's 5 talons standing on its druid bar, which sits where a cat's does (in the row's middle at full height without them, and keeping a pixel, as a cat's does, in a 6-unit row), and a shaman's 3 Lightning Shield storm orbs; each piece is the dagger's size, centred on the plain pips' places, its glow and lit art application bars Blizzard's aura slots feed (Immediate at Motion Off), the full row glows at the maximum, and the row has a mover; Class-themed pips off, Medallions or no source shows nothing; a spellbook update brings a learnt crown and secret auras put the build off until combat ends.
+-- test-unitframes-frames-crowns.lua: under Frames the player's class resource row holds the crowns the game feeds, upright, as the rogue's daggers stand: a warrior's 5 banners, a priest's 5 candles (with Shadow Weaving only), a mage's 4 shards, a hunter's 3 arrows, a bear's 5 talons standing on its druid bar's fill (one pixel lower than clear of it, so their glow clears the Frames swing timer on small screens), which sits where a cat's does (in the row's middle at full height without them, and keeping a pixel, as a cat's does, in a 6-unit row), and a shaman's 3 Lightning Shield storm orbs; each piece is the dagger's size, centred on the plain pips' places, its glow and lit art application bars Blizzard's aura slots feed (Immediate at Motion Off), the full row glows at the maximum, and the row has a mover; Class-themed pips off, Medallions or no source shows nothing; a spellbook update brings a learnt crown and secret auras put the build off until combat ends.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local W = U.W
@@ -136,8 +136,8 @@ for _, class in ipairs(ORDER) do
 		local point, anchor, rel, x, y = p.frame:GetPoint(1)
 		local mirror = select(4, crown.pips[n + 1 - i].frame:GetPoint(1))
 		local centred = anchor == R.pips[3] and y == 0
-		if class == "DRUID" then centred = point == "BOTTOM" and anchor == R.mana and rel == "TOP" and y > 0 end
-		assert(centred and math.abs(x + mirror) < 1e-6, class .. " piece " .. i .. " is centred on the plain pips' places (a bear's standing clear on its druid bar)")
+		if class == "DRUID" then centred = point == "BOTTOM" and anchor == R.mana and rel == "TOP" and y == 0 end
+		assert(centred and math.abs(x + mirror) < 1e-6, class .. " piece " .. i .. " is centred on the plain pips' places (a bear's standing on its druid bar's fill)")
 		assert(not p.frame._scripts.OnUpdate, class .. ": no piece runs OnUpdate")
 	end
 	if n == 5 then
