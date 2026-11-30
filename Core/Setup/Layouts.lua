@@ -1025,6 +1025,7 @@ Layouts.EXTRA_BAR_GROUPS = {
 }
 
 local ROWS_LIFT_KEPT = { ["combattext.player"] = true, ["unitframes.focus"] = true, ["unitframes.focustarget"] = true }
+local ROWS_RIGHT = { ["unitframes.target"] = true, ["unitframes.targettarget"] = true }
 
 function Layouts.ExtraBarsPlace(class, name, key)
 	local group = Layouts.EXTRA_BAR_GROUPS[key]
@@ -1076,6 +1077,11 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		local _, upper = Layouts.ActionBarFootprint(class, "actionbars.bar4", "medallions")
 		local _, _, _, usual = Layouts.MedallionsGroup(class)
 		height = height + math.max(0, upper - usual)
+		if ROWS_RIGHT[key] then
+			local _, lower = Layouts.ActionBarFootprint(class, "actionbars.bar2", "medallions")
+			local _, right = Layouts.ActionBarFootprint(class, "actionbars.bar5", "medallions")
+			height = math.max(height, lower + math.max(0, right - usual))
+		end
 	end
 	if kind == "rows" and group == "units" then
 		return { anchor = base.anchor, x = base.x, y = base.y + height + gap + 2, width = base.width, height = base.height }
