@@ -2655,6 +2655,8 @@ ns.Locale.Add({
 	["Middle-click: %s."] = "Clic central: %s.",
 	["Mini-boss colour"] = "Color de minijefes",
 	["Mini-bosses"] = "Minijefes",
+	["Minimal"] = "M\195\173nimo",
+	["Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2."] = "M\195\173nimo dibuja un emblema m\195\161s peque\195\177o. Desactivado no crea ninguno y cierra el hueco entre las barras 1 y 2.",
 	["Minimal: the defaults"] = "M\195\173nimo: valores predeterminados",
 	["Minimap"] = "Minimapa",
 	["Minimap frame"] = "Marco del minimapa",

@@ -586,13 +586,31 @@ local function BuildMoments(hub)
 	hub.caption = caption
 end
 
+-- The scale Crest.look draws the crest at (Minimal draws it smaller). The one drawn holds through combat, so a look
+-- picked in combat leaves the crest, its element and the secure travel button over it as they are until combat ends.
+local function Look()
+	if not (state.look and InCombatLockdown()) then
+		local layouts = Layouts()
+		state.look = layouts.CrestScale and layouts.CrestScale() or 1
+	end
+	return state.look
+end
+
+local function CrestSide()
+	return RING * Look() + 2 * MARGIN
+end
+
+local function SizeElement()
+	if Slab.crest then Widgets.Size(Slab.crest, CrestSide(), CrestSide()) end
+end
+
 local function CrestPlace()
 	return Layouts().CrestPlace(K.Scale.Aspect(), K.Layout.Setting("preset"))
 end
 
 local function RailPlace()
 	local place = CrestPlace()
-	return { anchor = "BOTTOM", x = place.x, y = place.y + RAIL_RISE }
+	return { anchor = "BOTTOM", x = place.x, y = place.y + RAIL_RISE + CrestSide() - (RING + 2 * MARGIN) }
 end
 
 local function Again()
@@ -637,7 +655,7 @@ local function Build()
 	local root = K.Scale.Root()
 	local crest = CreateFrame("Frame", nil, root)
 	crest:SetFrameStrata(STRATA)
-	Widgets.Size(crest, RING + 2 * MARGIN, RING + 2 * MARGIN)
+	Widgets.Size(crest, CrestSide(), CrestSide())
 	K.Layout.Register(crest, CREST_KEY, CrestPlace(), {
 		label = L["Crest"], module = "ActionBars", scalable = true, defaultPosition = CrestPlace,
 		fields = { "shown", "anchor", "x", "y", "scale", "alphaCombat", "alphaIdle" },
@@ -960,14 +978,16 @@ function Slab.KeepCrest()
 	if not (Plain(x) and Plain(y) and Plain(hs) and Plain(rs) and Plain(rl) and Plain(rb) and rs > 0) then
 		return
 	end
-	local scale = min(2, max(0.5, hs / rs))
+	local look = Look()
+	SizeElement()
+	local scale = min(2, max(0.5, hs / rs / look))
 	local w, h = crest:GetWidth() * scale, crest:GetHeight() * scale
 	local place = K.Layout.Movement(CREST_KEY, x * hs / rs - rl - w / 2, y * hs / rs - rb - h / 2, w, h)
 	place.scale = scale
 	local before = K.Layout.Saved(CREST_KEY)
 	K.Layout.Update(CREST_KEY, place)
 	ns.CrestShow.Keep(K.Layout.Saved(CREST_KEY) or place, before)
-	local shrink = hs / rs / scale
+	local shrink = hs / rs / look / scale
 	if shrink < 1 then return shrink end
 end
 
@@ -1084,7 +1104,9 @@ function Slab.CrestCanHide()
 end
 
 local function SplitScale(hub)
-	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING / 2 + MARGIN) - 2 * MARGIN) / RING) * (K.Store.Module("ActionBars").slabPrevious.crest or 1))
+	local look = Look()
+	SizeElement()
+	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING * look / 2 + MARGIN) - 2 * MARGIN) / RING / look) * look * (K.Store.Module("ActionBars").slabPrevious.crest or 1))
 end
 
 function Slab.CrestMoved()
@@ -1307,6 +1329,7 @@ function Slab.Refresh()
 	elseif not crest then
 		HideHub()
 	end
+	SizeElement()
 	local slab, hub = Slab.frame, crest and Slab.hub or nil
 	state.class = select(2, UnitClass("player"))
 	state.apart = false
@@ -1369,7 +1392,7 @@ function Slab.Refresh()
 	if not (hold or pinned) and state.split then
 		OnCrest(hub)
 	elseif not (hold or pinned) then
-		hub:SetScale(max(0.01, min(1, (gapWidth / unit - 2 * MARGIN) / RING)))
+		hub:SetScale(max(0.01, min(Look(), (gapWidth / unit - 2 * MARGIN) / RING)))
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
 		hub:SetPoint("CENTER", gap, "TOP", 0, Widgets.Snap(hub, lift))

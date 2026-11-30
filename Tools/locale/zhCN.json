@@ -2648,6 +2648,8 @@
 	"Middle-click: %s.": "中键：%s。",
 	"Mini-boss colour": "小首领颜色",
 	"Mini-bosses": "小首领",
+	"Minimal": "精简",
+	"Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2.": "精简会绘制较小的纹章。关闭则不创建纹章，并合拢动作条1和2之间的间隙。",
 	"Minimal: the defaults": "简洁：默认设置",
 	"Minimap": "微缩地图",
 	"Minimap frame": "小地图边框",

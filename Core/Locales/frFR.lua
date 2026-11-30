@@ -2655,6 +2655,8 @@ ns.Locale.Add({
 	["Middle-click: %s."] = "Clic milieu : %s.",
 	["Mini-boss colour"] = "Couleur des mini-boss",
 	["Mini-bosses"] = "Mini-boss",
+	["Minimal"] = "Minimal",
+	["Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2."] = "Minimal dessine un blason plus petit. D\195\169sactiv\195\169 n'en cr\195\169e aucun et referme l'espace entre les barres 1 et 2.",
 	["Minimal: the defaults"] = "Minimal : r\195\169glages par d\195\169faut",
 	["Minimap"] = "Minicarte",
 	["Minimap frame"] = "Cadre de minicarte",

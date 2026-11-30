@@ -283,16 +283,21 @@ local function tick(env, seconds)
 end
 Hud.Tick = tick
 
--- Crest(K) applies RENDER_CREST ("placement=free,rail=free,centrepiece=0.8") as the Crest page sets it. An environment that
--- loads no Crest page takes the same values straight into a Crest section, as the data strip and Setup's Edit Mode write read them.
+-- Crest(K) applies RENDER_CREST ("look=minimal,placement=free,rail=free,centrepiece=0.8") as the Crest page sets it. An environment that
+-- loads no Crest page takes the same values straight into a Crest section, as the data strip and Setup's Edit Mode write read them;
+-- there look=off also switches the Action Bars page's Show the crest off, as the Crest page keeps the two in step.
 local function Crest(K)
 	for key, value in (rawget(_G, "RENDER_CREST") or os.getenv("RENDER_CREST") or ""):gmatch("(%w+)=([%w%.]+)") do
 		value = tonumber(value) or value
 		if K.Modules.IsEnabled("ActionBars") then
 			K.Options.Write("Crest", key, value)
 		else
-			if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
+			if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { look = "full", placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
 			K.Store.Module("Crest")[key] = value
+			if key == "look" then
+				K.Store.Module("ActionBars").crest = value ~= "off"
+				K.Callbacks.Fire("SettingChanged", "ActionBars", "crest", value ~= "off")
+			end
 			K.Callbacks.Fire("SettingChanged", "Crest", key, value)
 		end
 	end
