@@ -1,9 +1,13 @@
--- hud_raid_card_lib.lua: a Frames HUD with bars 1 and 2 in two rows, a raid roster with the player's assigned role and a hostile focus carrying a full row of debuffs, and the checks that the HUD's fit counts the raid card at the size the raid headers draw it and that the focus frame and every debuff it shows stand clear of that card.
+-- hud_raid_card_lib.lua: a Frames HUD with bars 1 and 2 in two rows, a raid roster with the player's assigned role and a hostile focus carrying its full row of eight debuffs, and the checks that the HUD's fit counts the raid card at the size the raid headers draw it and that the focus frame and every debuff it shows stand clear of that card.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local Group = dofile("Tools/regression/group_env.lua")
 local A = dofile("Tools/regression/auras_env.lua")
 
 local Raid = {}
+
+-- The focus frame's debuff row is one row of eight by UnitFrames' defaults. The check fills all eight, so a smaller row
+-- cannot make the clearance it checks easier.
+local FOCUS_DEBUFFS = 8
 
 -- A warlock with an imp fills the pet bar and a warrior or druid the stance bar, as each layout's usual player does. The
 -- druid is Restoration, so the specialization alone already reads as healing before the raid assigns a role.
@@ -66,11 +70,14 @@ function Raid.New(width, height, layout, role, members)
 	return env, K
 end
 
--- SetRole(env, role): the raid leader assigns the player another role.
+-- SetRole(env, role): the raid leader assigns the player another role. Only the role event fires, so the HUD must follow
+-- it without a roster event settling what the role event missed.
 function Raid.SetRole(env, role)
 	env._roster.player.role = role
 	env.FireEvent("PLAYER_ROLES_ASSIGNED")
-	Settle(env)
+	env.RunStateDrivers()
+	env.UpdateHeaders()
+	env.RunTimers()
 end
 
 -- SetMembers(env, members): players join or leave until the raid holds members.
@@ -134,7 +141,7 @@ function Raid.Check(env, K, label)
 	local container = env._addons.KstyleUI_UnitFrames.Frames.Get("focus").views[1].auras.container
 	local group = container._groups.debuffs
 	local flow, layout = container._flow, group.layout
-	local count = A.Assign(env, container, "debuffs", group.maxFrameCount)
+	local count = A.Assign(env, container, "debuffs", FOCUS_DEBUFFS)
 	local w, h, gap, line = layout.elementWidth, layout.elementHeight, layout.elementSpacing, layout.lineSpacing
 	local columns = math.max(1, math.floor((flow.lineSize + gap + 0.01) / (w + gap)))
 	for i, button in ipairs(group.active) do
@@ -153,7 +160,7 @@ function Raid.Check(env, K, label)
 			Clear("focus debuff " .. i, Box(button))
 		end
 	end
-	assert(seen == count and count > 0, label .. ": the focus must show its " .. count .. " debuffs, showed " .. seen)
+	assert(count == FOCUS_DEBUFFS and seen == FOCUS_DEBUFFS, label .. ": the focus must show its row of " .. FOCUS_DEBUFFS .. " debuffs, held " .. count .. " and showed " .. seen)
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	A.Assign(env, container, "debuffs", 0)
 	return size
