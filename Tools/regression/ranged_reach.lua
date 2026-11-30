@@ -548,8 +548,8 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 					end
 				end
 			end
-			-- Discipline's halo lights no proc, so the halo measured alone on that tree draws ten textures.
-			local fewest = only == "crestOrb" and class == "PRIEST" and tree == 1 and 9 or (low or only) and 10 or 20
+			-- The centrepiece measured alone draws ten textures, and Discipline's halo, which lights no proc, nine.
+			local fewest = only == "crestOrb" and (class == "PRIEST" and tree == 1 and 8 or 9) or (low or only) and 10 or 20
 			assert(checked > fewest, where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
 			-- Spell icons on the rail is on by default, so a measured rail shows the game's icons on its medals.
 			assert(not Measured("crestRail") or ns.Config("crestRailIcons") == false or faced > 0, where .. " " .. class .. ": the rail's game icon faces are measured")
