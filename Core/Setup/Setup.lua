@@ -314,11 +314,12 @@ ns.Callbacks.Register("ScaleChanged", "Setup", function(_, module, key)
 	local rescaled = math.abs(k - factor) > 1e-3 or (rootWidth and (math.abs(rw - rootWidth) > 0.5 or math.abs(rh - rootHeight) > 0.5))
 	local resized = sw ~= screenWidth or sh ~= screenHeight
 	local sized = p ~= parent or s ~= size or a ~= auto or g ~= game
+	local relift = g ~= game
 	factor, rootWidth, rootHeight, screenWidth, screenHeight = k, rw, rh, sw, sh
 	parent, size, auto, game = p, s, a, g
 	local scaled = rescaled and not resized
 	local shifted = module == "ActionBars" and key == "extraBarsApplied"
-	if scaled or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
+	if scaled or relift or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
 		aspect, band = ns.Scale.Aspect(), ns.Scale.Band()
 		Restyle(scaled and sized or shifted)
 	end

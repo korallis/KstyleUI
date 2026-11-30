@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars, the switch placing nothing else again, and moving or hiding the data bar in combat keeps the frames clear of the bars still shown, also after a reload in combat.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, or at 59 with the HUD following the game's UI scale, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, turning that switch on or off, also in combat, moves the frames clear of the bars or back with it, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars, the switch placing nothing else again, and moving or hiding the data bar in combat keeps the frames clear of the bars still shown, also after a reload in combat.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
@@ -140,7 +140,8 @@ end
 -- a new Button size only when combat ends too, and the review found the frames dropping the same way when Button size
 -- changed in combat after Action Bars was turned off; so did a smaller Button size in combat. Turning the data bar off or
 -- moving it places every frame again at once, also in combat, and the review found that placing the frames from the
--- pending switch and Button size dropped them onto the bars still shown at 64 the same way.
+-- pending switch and Button size dropped them onto the bars still shown at 64 the same way. Following the game's UI scale
+-- on this screen the frames keep clear of the bars from Button size 58.1, so 58 is the size where they stand unlifted.
 do
 	local width, height = 3840, 1600
 	local env, K = Fresh(width, height, "Healer", 0.8)
@@ -170,7 +171,7 @@ do
 		end
 	end
 	local still, lifted = {}, {}
-	Size(env, K, 59)
+	Size(env, K, 58)
 	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(env, K, 64)
 	for _, key in ipairs(keys) do lifted[key] = K.Layout.Element(key).frame:GetBottom() end
@@ -193,18 +194,18 @@ do
 	Expect(lifted, "Action Bars on in combat, once combat ends")
 	Clear(env, K, height, label .. ", Action Bars on in combat, once combat ends")
 	env.SetCombat(true)
-	Size(env, K, 59)
-	Clear(env, K, height, label .. ", Button size 59 in combat while the bars still show at 64")
-	DataBar("Button size 59 in combat while the bars still show at 64")
+	Size(env, K, 58)
+	Clear(env, K, height, label .. ", Button size 58 in combat while the bars still show at 64")
+	DataBar("Button size 58 in combat while the bars still show at 64")
 	EndCombat()
-	Expect(still, "Button size 59 in combat, once combat ends")
+	Expect(still, "Button size 58 in combat, once combat ends")
 end
 -- The independent review: after a reload in combat Action Bars draws the saved Button size 64 at login, but nothing had
 -- yet recorded the bars as drawn, so Button size 59 or Action Bars turned off in that first fight, then a data bar change,
 -- dropped the frames onto the bars still shown at 64 the same way. Combat lockdown is already on at login here, so the cast
 -- bars on the frames stay hidden through that first fight and draw nothing to measure; a cast still going shows once combat
 -- ends and the frames lay out again. The frames and both cast bars must stand where a session at Button size 64 places
--- them, where the cases above find the cast bars clear.
+-- them, where the cases above find the cast bars clear. As above, 58 is the size where the frames stand unlifted here.
 do
 	local width, height, game = 3840, 1600, 0.8
 	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
@@ -216,13 +217,13 @@ do
 	end
 	local first, K = Fresh(width, height, "Healer", game)
 	local still, lifted = {}, {}
-	Size(first, K, 59)
+	Size(first, K, 58)
 	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
 	Size(first, K, 64)
 	for _, key in ipairs(keys) do lifted[key] = K.Layout.Element(key).frame:GetBottom() end
 	assert(lifted["unitframes.player"] > still["unitframes.player"], "at Button size 64 the player frame moves up")
 	first.FireEvent("PLAYER_LOGOUT")
-	for _, pending in ipairs({ { "Button size 59", { { "bar1.size", 59 }, { "bar2.size", 59 } } }, { "Action Bars off", { { "enabled", false } } } }) do
+	for _, pending in ipairs({ { "Button size 58", { { "bar1.size", 58 }, { "bar2.size", 58 } } }, { "Action Bars off", { { "enabled", false } } } }) do
 		local env
 		env, K = Suite.New(CoreEnv.DeepCopy(first.KstyleUIDB), width, height, function(boot)
 			boot.UIParent._scale = game
@@ -277,4 +278,69 @@ do
 	end
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
-print("hud bar shapes cast clear ok: the cast bars on the player and target frames cover no row of bars 1 and 2 above Button size 59")
+-- A sweep of game UI scales from 0.64 to 1 found both cast bars covering a row at Button size 59, where bars 1 and 2 stop
+-- 0.086 units under the reserve on screens 21:9 and wider: under DPS at 3840x1600 at a game UI scale of 0.66, and at
+-- 2560x1080 and 3840x1080 at 0.875. Under Auto and a set Interface size the size limit's pixel steps keep the cast bars on
+-- the top edge of bars 1 and 2 at 59 (test-hud-bar-shapes-rounding), so the frames keep clear of the bars at 59 only while
+-- the HUD follows the game's UI scale. Turning that switch on or off changes the HUD's scale only once combat ends, and
+-- the frames move with it; a data bar change in combat places every frame again at once, for the scale still drawn.
+do
+	local width, height, game = 3840, 1600, 0.66
+	local env, K = Fresh(width, height, "DPS")
+	env.UIParent._scale = game
+	env.UIParent._width, env.UIParent._height = 768 * width / height / game, 768 / game
+	env.FireEvent("UI_SCALE_CHANGED")
+	env.RunTimers()
+	Size(env, K, 59)
+	local label = "Medallions slab, DPS at 3840x1600 at a game UI scale of 0.66, bars 1 and 2 at Button size 59"
+	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
+	local function Places()
+		local out = {}
+		for _, key in ipairs(keys) do out[key] = K.Layout.Element(key).settings.y end
+		return out
+	end
+	local function Expect(want, state)
+		local got = Places()
+		for _, key in ipairs(keys) do assert(got[key] == want[key], label .. ", " .. state .. ": " .. key .. " stands at " .. want[key] .. ", got " .. got[key]) end
+		Clear(env, K, height, label .. ", " .. state)
+	end
+	local function Follow(on, state)
+		K.Options.Write("Appearance", "uiScaleGame", on)
+		env.RunTimers()
+		assert(K.Scale.IsGame() == on, label .. ", " .. state .. ": the switch takes")
+	end
+	local function DataBar(state)
+		K.Options.Write("DataBars", "strip.enabled", false)
+		env.RunTimers()
+		K.Options.Write("DataBars", "strip.enabled", true)
+		env.RunTimers()
+		Clear(env, K, height, label .. ", " .. state .. ", then the data bar turned off and on")
+	end
+	local function EndCombat()
+		env.SetCombat(false)
+		env.FireEvent("PLAYER_REGEN_ENABLED")
+		env.RunTimers()
+	end
+	local auto = Places()
+	Clear(env, K, height, label .. ", under Auto")
+	Follow(true, "following the game's UI scale")
+	Clear(env, K, height, label .. ", following the game's UI scale")
+	local lifted = Places()
+	assert(lifted["unitframes.player"] > auto["unitframes.player"], label .. ": following the game's UI scale moves the player frame up from " .. auto["unitframes.player"])
+	Follow(false, "back under Auto")
+	Expect(auto, "back under Auto")
+	env.SetCombat(true)
+	Follow(true, "following the game's UI scale in combat")
+	Expect(auto, "following the game's UI scale in combat")
+	DataBar("following the game's UI scale in combat")
+	Expect(auto, "following the game's UI scale in combat, then the data bar turned off and on")
+	EndCombat()
+	Expect(lifted, "following the game's UI scale in combat, once combat ends")
+	env.SetCombat(true)
+	Follow(false, "back under Auto in combat")
+	DataBar("back under Auto in combat")
+	Expect(lifted, "back under Auto in combat, then the data bar turned off and on")
+	EndCombat()
+	Expect(auto, "back under Auto in combat, once combat ends")
+end
+print("hud bar shapes cast clear ok: the cast bars on the player and target frames cover no row of bars 1 and 2 above Button size 59, or at 59 following the game's UI scale")

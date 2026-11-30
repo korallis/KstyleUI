@@ -1462,14 +1462,15 @@ local function SlabReach(class, key, live)
 	if not Layouts.SlabLifts(key) then return 0 end
 	local slab, units = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_UNITS
 	local held = live and InCombatLockdown()
-	local size, on = drawn.size, drawn.on
+	local size, on, game = drawn.size, drawn.on, drawn.game
 	if not (held and size) then
 		local _, _, _, _, saved, cfg, grid = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
 		size = cfg.size or grid.size
 		on = saved.enabled == true and Layouts.SlabJoined(saved) and saved.extraBarsApplied ~= "rows" and saved.extraBarsApplied ~= "fives" and not (cfg.enabled == false and (saved.bar2 or {}).enabled == false)
-		if live then drawn.size, drawn.on = size, on end
+		game = ns.Scale.IsGame()
+		if live then drawn.size, drawn.on, drawn.game = size, on, game end
 	end
-	if not on or size <= units.clearFrom then return 0 end
+	if not on or size <= units.clearFrom and not game then return 0 end
 	local _, _, _, usual, cell = Layouts.MedallionsGroup(class)
 	local over = cell * size / GRIDS["actionbars.bar1"].size - usual - (slab.pad + units.lift - units.powerReserve)
 	return over > -units.barClear and over + units.barClear or 0

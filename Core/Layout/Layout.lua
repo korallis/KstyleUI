@@ -1976,26 +1976,31 @@ ns.Events.Register(SECTION, "PLAYER_LOGIN", function()
 end)
 
 
-local aspect, band = Scale.Aspect(), Scale.Band()
+local aspect, band, game = Scale.Aspect(), Scale.Band(), Scale.IsGame()
 
 ns.Callbacks.Register("ScaleChanged", SECTION, function()
 	local resolve = Scale.Aspect() ~= aspect or Scale.Band() ~= band
-	aspect, band = Scale.Aspect(), Scale.Band()
+	local relift = not resolve and Scale.IsGame() ~= game and ns.Setup ~= nil
+	aspect, band, game = Scale.Aspect(), Scale.Band(), Scale.IsGame()
 	local changed = {}
 	if resolve then
 		Log("the " .. aspect .. " layout applies to elements at their defaults")
+	elseif elements["databars.strip"] then
+		Resolve(elements["databars.strip"])
+	end
+	if resolve or relift then
 		for i = 1, #order do
 			local el = elements[order[i]]
-			local s = el.settings
-			local anchor, x, y, width, height, scale = s.anchor, s.x, s.y, s.width, s.height, s.scale
-			Resolve(el)
-			if s.anchor ~= anchor or s.x ~= x or s.y ~= y or s.width ~= width or s.height ~= height or s.scale ~= scale then
-				changed[#changed + 1] = el.key
+			if resolve or ns.Setup.Layouts.SlabLifts(el.key) then
+				local s = el.settings
+				local anchor, x, y, width, height, scale = s.anchor, s.x, s.y, s.width, s.height, s.scale
+				Resolve(el)
+				if s.anchor ~= anchor or s.x ~= x or s.y ~= y or s.width ~= width or s.height ~= height or s.scale ~= scale then
+					changed[#changed + 1] = el.key
+				end
 			end
 		end
 		UpdateEvents()
-	elseif elements["databars.strip"] then
-		Resolve(elements["databars.strip"])
 	end
 	ApplyAll(true)
 	for i = 1, #changed do
