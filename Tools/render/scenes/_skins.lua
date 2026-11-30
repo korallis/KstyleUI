@@ -141,6 +141,12 @@ function Skins.Scene(key)
 		env.LegacySystemFrame.RewardTrackPage:Hide()
 		parts.show[#parts.show + 1] = env.LegacySystemFrame.ChallengesPage
 	end
+	if key == "mail" and os.getenv("RENDER_MAIL_TAB") == "send" then
+		env.InboxFrame:Hide()
+		env.MailFrameTab1:Enable()
+		env.MailFrameTab2:Disable()
+		parts.show[#parts.show + 1] = env.SendMailFrame
+	end
 	for opened = 1, math.max(1, math.min(5, tonumber(os.getenv("RENDER_WINDOW_OPENS")) or 1)) do
 		for _, shown in ipairs(parts.show) do
 			if opened > 1 then shown:Hide() end

@@ -197,6 +197,19 @@ local function EditBox(B, parent, text, w, h, name)
 	return box
 end
 
+-- Typed(B, parent, text, w, h, name, font) -> an edit box holding typed text, which the box draws itself inside its
+-- text insets, as the game does, in the font object named font.
+local function Typed(B, parent, text, w, h, name, font)
+	local box = B.frame("EditBox", parent, name)
+	box:SetSize(w, h)
+	B.texture(box, "BACKGROUND")
+	if font then
+		box:SetFontObject(font)
+	end
+	box:SetText(text)
+	return box
+end
+
 local function Check(B, parent, label, name)
 	local check = B.frame("CheckButton", parent, name)
 	check:SetSize(20, 20)
@@ -1159,8 +1172,17 @@ function build.mail(env, B)
 	send:SetAllPoints(mail)
 	send:Hide()
 	B.texture(send)
-	EditBox(B, send, "", 200, nil, "SendMailNameEditBox")
-	EditBox(B, send, "", 200, nil, "SendMailSubjectEditBox")
+	-- MailFrame.xml:593 and :681: the To box, 109 by 25 at 90 in and 30 down, and the Subject box, 220 by 20, hung
+	-- from its bottom left, each in ChatFontNormal with its label 12 to its left. Neither sets text insets, so the
+	-- typed text starts on the box's left edge; Blizzard's border art reaches 8 past it.
+	local name = Typed(B, send, "Thargor", 109, 25, "SendMailNameEditBox", "ChatFontNormal")
+	At(name, send, 90, 30)
+	Text(B.text(name), "To:", "RIGHT", name, "LEFT", -12, 0)
+	local subject = Typed(B, send, "Hide from the raid", 220, 20, "SendMailSubjectEditBox", "ChatFontNormal")
+	Anchor(subject, name, "TOPLEFT", "BOTTOMLEFT", 0, 0)
+	Text(B.text(subject), "Subject:", "RIGHT", subject, "LEFT", -12, 0)
+	-- MailFrame.xml:660: the postage, its money frame 4 in from the right and 34 down with its label to the left.
+	Text(B.text(send), "Postage: 30", "TOPRIGHT", send, "TOPRIGHT", -4, -34)
 	local money = B.frame("Frame", send, "SendMailMoney")
 	for _, coin in ipairs({ "gold", "silver", "copper" }) do
 		money[coin] = EditBox(B, money, "", 40)
@@ -1177,9 +1199,23 @@ function build.mail(env, B)
 	B.texture(inset.NineSlice)
 	inset.Bg = B.texture(inset, "BACKGROUND")
 	env.SendMailMoneyBg = B.texture(send)
-	env.SendMailScrollFrame = B.frame("ScrollFrame", send)
-	B.texture(env.SendMailScrollFrame)
-	env.SendMailScrollFrame.ScrollBar = ScrollBar(B, env.SendMailScrollFrame)
+	-- MailFrame.xml:513 and MailFrame.lua:1386: the body's scroll frame, 296 wide at 8 in and 83 down, 198 high with
+	-- one row of attachment slots under it; its scroll bar 10 past its right edge (scrollBarX). The compose box, in
+	-- MailTextFontNormal (MailFont_Large, FRIZQT__ at 15, inked 0.18, 0.12, 0.06 for the parchment), is 270 wide at
+	-- 20 in and 10 down in the scroll child.
+	local scroll = B.frame("ScrollFrame", send, "SendMailScrollFrame")
+	At(scroll, send, 8, 83, 296, 198)
+	B.texture(scroll)
+	scroll.ScrollBar = ScrollBar(B, scroll)
+	Anchor(scroll.ScrollBar, scroll, "TOPLEFT", "TOPRIGHT", 10, -4)
+	scroll.ScrollBar:SetHeight(198 - 7)
+	local child = B.frame("Frame", scroll, "SendMailScrollChildFrame")
+	At(child, scroll, 0, 0, 300, 198)
+	local body = Typed(B, child, "Here is the hide you rolled on. Good fight last night, see you at the Crossroads.\n\n- Thargor", 270, 200, "SendMailBodyEditBox")
+	At(body, child, 20, 10)
+	body:SetMultiLine(true)
+	body:SetFont("Fonts\\FRIZQT__.TTF", 15, "")
+	body:SetTextColor(0.18, 0.12, 0.06)
 
 	local letter = Window(B, "OpenMailFrame", nil, 338, 424, "Open Mail", { inset = { top = 60, bottom = 30 } })
 	Anchor(letter, mail, "TOPLEFT", "TOPRIGHT", 16, 0)

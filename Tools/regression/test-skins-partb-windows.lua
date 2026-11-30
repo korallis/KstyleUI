@@ -369,6 +369,7 @@ do
 		local coin = B.texture(send)
 		env.SendMailErrorCoin = coin
 		P.EditBox(B, send, "SendMailNameEditBox")
+		P.EditBox(B, send, "SendMailSubjectEditBox")
 		-- MailFrame.xml:563-583: the compose body box draws in MailTextFontNormal, which GameFontStyles.xml:102
 		-- inks 0.18, 0.12, 0.06 for the parchment the skin hides.
 		local scroll = B.frame("ScrollFrame", send, "SendMailScrollFrame")
@@ -386,7 +387,7 @@ do
 		-- The letter's body is a SimpleHTML (MailFrame.xml:1010): its font, colour and justification calls name the
 		-- text type first.
 		local body = B.frame("SimpleHTML", letter, "OpenMailBodyText")
-		return { mail = mail, inboxBg = inboxBg, mailItem = mailItem, cod = cod, bar = bar, coin = coin, money = money, letter = letter, body = body, scroll = scroll, compose = compose }
+		return { mail = mail, inboxBg = inboxBg, mailItem = mailItem, cod = cod, bar = bar, coin = coin, money = money, letter = letter, body = body, scroll = scroll, compose = compose, send = send }
 	end)
 	local font = W.LastCall(made.body, "SetFont")
 	assert(font and font[1] == "H3" and font[2] == ns.Style.Font("body"), "the body's SetFont names the text type, then the body face: " .. tostring(font and font[1]))
@@ -427,6 +428,16 @@ do
 	assert(not Hidden(made.money.gold.texture) and Skinned(K, made.money.gold, "EditBox"), "money boxes keep their coin")
 	assert(Skinned(K, env.SendMailCODButton, "CheckBox"), "the cash on delivery switch is a KstyleUI check box")
 	assert(Skinned(K, env.SendMailNameEditBox, "EditBox") and Skinned(K, env.SendMailMailButton, "Button"))
+	-- A tester saw the To and Subject letters share a pixel with the box outline: Blizzard's boxes set no text insets
+	-- (MailFrame.xml:593 and :681), as its border art stood 8 units outside them. Each pads its text as the kit's own
+	-- text field does.
+	local field = K.Widgets.EditBox(made.send)
+	local padLeft, padRight = field:GetTextInsets()
+	assert(type(padLeft) == "number" and padLeft > 0, "the kit's text field pads its text")
+	for _, box in ipairs({ env.SendMailNameEditBox, env.SendMailSubjectEditBox }) do
+		local left, right, top, bottom = box:GetTextInsets()
+		assert(left == padLeft and right == padRight and top == 0 and bottom == 0, ("%s pads its text %s, %s as the kit's field pads %s, %s"):format(box:GetName(), tostring(left), tostring(right), tostring(padLeft), tostring(padRight)))
+	end
 	assert(K.Safe.Side(env.OpenMailAttachmentButton1).partBItem, "an open letter's attachments get rims")
 	assert(Skinned(K, env.OpenMailReplyButton, "Button"))
 	assert(ns.Skins.IsApplied("mail"))
