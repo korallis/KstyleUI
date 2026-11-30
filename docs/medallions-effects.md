@@ -441,7 +441,7 @@ The tree's procs light inside the glass (Clearcasting and Missile Barrage on eve
 | --- | --- | --- |
 | Clearcasting | 12536 | Violet glitter drifting through the glass, on top of the ring's own Clearcasting piece, which stays |
 | Missile Barrage | 400589, 1326083 | Three arcane missiles circling the glass |
-| Heating Up | 400625 | Fire on the rim round the light, a third of the rim per stack (drawn 1.3 times the light's width, so it burns on the dark copper rather than in the light's glare), from three application bars (`SetApplicationBar`, minimum `n - 1`, maximum `n`) |
+| Heating Up | 400625 | Fire on the rim round the light, a third of the rim per stack (drawn 1.3 times the light's width, so it burns round the light rather than in its glare), from three application bars (`SetApplicationBar`, minimum `n - 1`, maximum `n`) |
 | Fingers of Frost | 400670 | Rime over the glass, a second layer for the second charge |
 
 The orb is 118 units across, its glass 0.72 to 0.78 of that by race; the light, the procs and the glass's highlight are framed on the glass, so one sheet fits every race's glass size. Every sheet is rendered in Blender (`Tools/media/forge/orb.py`, packed by `Tools/media/forge/orbs.py`): 32 frames over 1.6 s for every loop, 20 frames a second, packed 8 across and 4 down. The orb takes the tree's great cooldown from the rail, and from the crest's cooldown rim, so it is counted once; both leave it out while the orb is due to show, so neither loads a sheet the orb then covers, and an orb that fails to build gives the cooldown back to them at once. Under Frames, or with the orb switched off, there is no orb and that cooldown goes back to the rail or the rim.
