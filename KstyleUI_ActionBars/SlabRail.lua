@@ -1080,8 +1080,13 @@ function Rail.Build(parent, spec, level)
 	r.rail, r.order, r.spare, r.all, r.made, r.majors, r.running, r.stamps = true, {}, {}, {}, {}, {}, {}, {}
 	r.crown = Medals.Piece(r, level + 12, CROWN)
 	r.add(r.crown)
+	-- Only the crown's own layers: the walk must never reach the game's aura slots beside them.
 	r.crown:HookScript("OnShow", function()
-		Widgets.Reanchor(r.crown)
+		for _, seat in ipairs(r.majors) do
+			Widgets.Reanchor(seat.face)
+			Widgets.Reanchor(seat.burn)
+			Widgets.Reanchor(seat.ghost)
+		end
 	end)
 	r.spec = spec
 	Rail.piece = r
