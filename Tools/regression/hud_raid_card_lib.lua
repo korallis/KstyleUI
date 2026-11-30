@@ -86,6 +86,12 @@ function Raid.SetMembers(env, members)
 	Settle(env)
 end
 
+-- Tile(env) -> width, height: the first raid member's tile as GroupFrames draws it, in the tile's own units.
+function Raid.Tile(env)
+	local button = env._addons.KstyleUI_GroupFrames.Headers.raid[1]._attributes.child1
+	return button:GetWidth(), button:GetHeight()
+end
+
 -- Check(env, K, label): the raid card shows every member, the fit's raid card is the drawn card's size to the pixel, and
 -- the focus frame and each debuff it shows stand clear of the card. Returns the HUD size.
 function Raid.Check(env, K, label)

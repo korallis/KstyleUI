@@ -504,11 +504,14 @@ function Scale.SetUserScale(size)
 end
 
 ns.Callbacks.Register("SettingChanged", "Scale", function(_, module, key)
-	if module == "Layout" or ns.Features.modules[module] ~= nil then
+	local readable = module == "Readability" and key == "preset"
+	if module == "Layout" or ns.Features.modules[module] ~= nil or readable then
 		state.dirty = true
 	end
 	if module == "Layout" and key == "preset" then
 		Request("the layout preset")
+	elseif readable then
+		Request("the readable text preset")
 	elseif module == "Layout" and key == "canvas" then
 		Request("the HUD width")
 	elseif module == "Layout" and key == "arrangement" then
