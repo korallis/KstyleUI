@@ -1,5 +1,6 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars, the switch placing nothing else again, and moving or hiding the data bar in combat keeps the frames clear of the bars still shown.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on or changing Button size, also in combat, takes the move away and brings it back with the bars, the switch placing nothing else again, and moving or hiding the data bar in combat keeps the frames clear of the bars still shown, also after a reload in combat.
 local Suite = dofile("Tools/regression/suite_env.lua")
+local CoreEnv = dofile("Tools/regression/core_env.lua")
 
 local function Fresh(width, height, layout, game)
 	local env, K = Suite.New(nil, width, height, function(env)
@@ -197,6 +198,55 @@ do
 	DataBar("Button size 59 in combat while the bars still show at 64")
 	EndCombat()
 	Expect(still, "Button size 59 in combat, once combat ends")
+end
+-- The independent review: after a reload in combat Action Bars draws the saved Button size 64 at login, but nothing had
+-- yet recorded the bars as drawn, so Button size 59 or Action Bars turned off in that first fight, then a data bar change,
+-- dropped the frames onto the bars still shown at 64 the same way. After such a reload the cast bars on the frames show no
+-- cast until one starts after that fight, so in the first fight they draw nothing to measure; the frames and both cast
+-- bars must stand where a session at Button size 64 places them, where the cases above find the cast bars clear.
+do
+	local width, height, game = 3840, 1600, 0.8
+	local keys = { "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target" }
+	local function Expect(K, want, label)
+		for _, key in ipairs(keys) do
+			local got = K.Layout.Element(key).frame:GetBottom()
+			assert(got == want[key], label .. ": " .. key .. " stands at " .. want[key] .. ", got " .. got)
+		end
+	end
+	local first, K = Fresh(width, height, "Healer", game)
+	local still, lifted = {}, {}
+	Size(first, K, 59)
+	for _, key in ipairs(keys) do still[key] = K.Layout.Element(key).frame:GetBottom() end
+	Size(first, K, 64)
+	for _, key in ipairs(keys) do lifted[key] = K.Layout.Element(key).frame:GetBottom() end
+	assert(lifted["unitframes.player"] > still["unitframes.player"], "at Button size 64 the player frame moves up")
+	first.FireEvent("PLAYER_LOGOUT")
+	for _, pending in ipairs({ { "Button size 59", { { "bar1.size", 59 }, { "bar2.size", 59 } } }, { "Action Bars off", { { "enabled", false } } } }) do
+		local env
+		env, K = Suite.New(CoreEnv.DeepCopy(first.KstyleUIDB), width, height, function(boot)
+			boot.UIParent._scale = game
+			boot.UIParent._width, boot.UIParent._height = 768 * width / height / game, 768 / game
+			boot.SetCombat(true)
+		end)
+		env.RunTimers()
+		local label = "Medallions slab, Healer at 3840x1600 following the game's UI scale, bars 1 and 2 at Button size 64, reloaded in combat"
+		assert(K.Modules.IsRunning("ActionBars") and env.InCombatLockdown(), label .. ": Action Bars runs and the fight goes on")
+		Expect(K, lifted, label)
+		for _, write in ipairs(pending[2]) do K.Options.Write("ActionBars", write[1], write[2]) end
+		env.RunTimers()
+		label = label .. ", then " .. pending[1] .. " in that fight"
+		Expect(K, lifted, label)
+		for _, change in ipairs({ { "strip.enabled", false, "turned off" }, { "strip.enabled", true, "turned back on" }, { "strip.placement", "rail", "moved to the rail" }, { "strip.placement", "dock", "moved back to the dock" } }) do
+			K.Options.Write("DataBars", change[1], change[2])
+			env.RunTimers()
+			Expect(K, lifted, label .. " while the bars still show at 64, then the data bar " .. change[3])
+		end
+		env.SetCombat(false)
+		env.FireEvent("PLAYER_REGEN_ENABLED")
+		env.RunTimers()
+		Expect(K, still, label .. ", once combat ends")
+		assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
+	end
 end
 -- The independent review: turning Action Bars off placed every element again, and under Auto at 2560x1080 the minimap moved
 -- a unit at once, where it otherwise keeps its place until the next layout refresh. The switch places only the group the

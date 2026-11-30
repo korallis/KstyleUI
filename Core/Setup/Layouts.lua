@@ -1467,7 +1467,7 @@ local function SlabReach(class, key, live)
 		local _, _, _, _, saved, cfg, grid = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
 		size = cfg.size or grid.size
 		on = saved.enabled == true and Layouts.SlabJoined(saved) and saved.extraBarsApplied ~= "rows" and saved.extraBarsApplied ~= "fives" and not (cfg.enabled == false and (saved.bar2 or {}).enabled == false)
-		if live and not held then drawn.size, drawn.on = size, on end
+		if live then drawn.size, drawn.on = size, on end
 	end
 	if not on or size <= units.clearFrom then return 0 end
 	local _, _, _, usual, cell = Layouts.MedallionsGroup(class)
