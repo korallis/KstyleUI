@@ -1529,10 +1529,12 @@ function Layouts.BarLift(class, key, style, live)
 	return above and first + second or first
 end
 
-local CREST_COLUMN = { ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["unitframes.resource"] = true }
+local CREST_COLUMN = { ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["unitframes.resource"] = true,
+	["cooldowns.essential"] = true, ["cooldowns.utility"] = true, ["cooldowns.buffs"] = true, ["cooldowns.bars"] = true, ["meters.swing"] = true }
 
 function Layouts.CrestLift(key)
-	if not (CREST_COLUMN[key] and Layouts.CrestFree()) then return 0 end
+	local fives = key == "combattext.player" and ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied == "fives"
+	if not ((CREST_COLUMN[key] or fives) and Layouts.CrestFree()) then return 0 end
 	return Layouts.MEDALLIONS_RING / 2 + Layouts.MEDALLIONS_SLAB.pad
 end
 

@@ -9,7 +9,7 @@ local Orb = {}
 local NONE = {}
 ns.SlabOrb = Orb
 
-local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.5, 8
+local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.47, 8
 local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
 local CLEAR_BURST = 1.35
 local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
