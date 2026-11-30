@@ -545,6 +545,7 @@ The animated aura a proc lights on the crest and on the Medallions cooldown rail
 | File | Size | What it is | Source | Processing | Date |
 | --- | --- | --- | --- | --- | --- |
 | `Media/Textures/Medallions/Auras/ProcAura.png` | 512x512 | Proc aura loop: three bright arcs running round a ring of light at 80% of the cell's radius over a dimmer inner ring running the other way, with five sparks orbiting, the centre left clear: 16 frames of 128 in a 4x4 grid, one whole turn | Blender 5.3 render (`Tools/media/proc_aura.py`), EEVEE, orthographic, emission only on black, 256 px frames, no model or download | Gaussian glow added in linear light, box-filtered to 128 cells, 3 px cell-edge fade, white with the light as ADD alpha; SHA-256 `46c49bcb6464dce39d86672dbf0c70aa6bd8cb2027c1fd8fe04d5bef2e39b275` | 2026-11-27 |
+| `Media/Textures/Medallions/Auras/RailRing.png` | 1024x512 | Crest rail icon ring loop: a thin bright band at 62% of the cell's radius hugging the medal's rim, two brighter arcs running round it and soft tongues of light licking outward as they turn, the centre left clear for the spell icon: 32 frames of 128 in an 8x4 grid, one whole loop | Blender 5.3 render (`Tools/media/rail_ring.py`), EEVEE, orthographic, emission only on black, 256 px frames, no model or download | Gaussian glow added in linear light, box-filtered to 128 cells, 3 px cell-edge fade, white with the light as ADD alpha; SHA-256 `36df662f2c0465e1e20680e0662b60a6d0dffefd17cc9de0f163426b4ec16a66` | 2026-11-30 |
 
 ## Medallions hawk perches (2026-11-21)
 

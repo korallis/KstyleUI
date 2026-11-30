@@ -142,7 +142,7 @@ local STORIES = {
 			rail = { known = { 7302, 759, 11426, 118, 116, 2139, 122, 12042, 12043, 12051, 2136, 11958 },
 				cooling = { [12043] = { 1, 180 }, [2136] = { 2, 8 }, [12042] = { 4, 180 }, [11958] = { 9, 300 } },
 				casts = { { 1, 12043 }, { 2, 2136 }, { 4, 12042 }, { 7, 9002 }, { 9, 11958 } }, trinket = { item = 5002, spell = 9002, used = 7, cooldown = 120 },
-				icons = { [12043] = 136031, [12051] = 136075, [2136] = 135807, [11958] = 135841 },
+				icons = { [12043] = 136031, [12051] = 136075, [2136] = 135807, [11958] = 135841, [122] = 135848 },
 				auras = { { unit = "player", id = 7302, icon = 135843, at = 0.5, duration = 1800 }, { unit = "player", id = 12043, icon = 136031, at = 1, duration = 2.5 },
 					{ unit = "player", id = 12042, icon = 136048, at = 4, duration = 15 }, { unit = "player", id = 11958, icon = 135841, at = 9, duration = 10 } } },
 			rail_fire = { known = { 7302, 759, 118, 116, 2139, 122, 11129, 11113, 12051, 2136, 120, 12472, 1953 },
@@ -420,6 +420,7 @@ function Ranged.Install(env, class)
 	local trinket = s.trinket
 	if trinket then
 		env.GetInventoryItemID = function(_, slot) return slot == 13 and trinket.item or nil end
+		env.GetInventoryItemTexture = function(_, slot) return slot == 13 and (trinket.icon or 133434) or nil end
 		env.C_Item = env.C_Item or {}
 		env.C_Item.GetItemSpell = function(id) if id == trinket.item then return "Use", trinket.spell end end
 		env.GetInventoryItemCooldown = function(_, slot)

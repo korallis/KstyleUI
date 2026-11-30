@@ -417,6 +417,7 @@ local TEXTURES = {
 	medAmbientWarlock = { file = "Textures\\Medallions\\AmbientWarlock.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 },
 	medAmbientWarrior = { file = "Textures\\Medallions\\AmbientWarrior.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 },
 	procAura = { file = "Textures\\Medallions\\Auras\\ProcAura.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 },
+	railRing = { file = "Textures\\Medallions\\Auras\\RailRing.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 },
 	medAuraBorder = { file = "Textures\\Medallions\\AuraBorder.png", slice = 8, density = 2 },
 	medBarFill = { file = "Textures\\Medallions\\BarFill.png" },
 	medBarSpark = { file = "Textures\\Medallions\\BarSpark.png" },

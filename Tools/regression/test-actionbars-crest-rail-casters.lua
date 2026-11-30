@@ -83,7 +83,7 @@ end
 -- no aura of its own for it: the sheet spans 1.25 times its sigil and loops at its own 1.44 s. The ranged rails keep their shared
 -- sheets white (the light they were baked in): only the armory crest's rails ask for the tint.
 do
-	local env, K, ns = New("MAGE", { known = { 12042, 20572 }, tree = 1 })
+	local env, K, ns = New("MAGE", { sigils = true, known = { 12042, 20572 }, tree = 1 })
 	Awake(env)
 	local fury = Rail(ns).spare[1]
 	assert(fury and fury.key == "bloodFury", "Blood Fury stands on the second rail")
@@ -262,7 +262,7 @@ do
 	end
 	local seen = {}
 	for _, case in ipairs({ { "MAGE", MAGE, 2 }, { "MAGE", MAGE, 3 }, { "WARLOCK", { 603, 18288, 6789, 18708, 6353, 1122, 17877, 20757, 18540 }, 2 } }) do
-		local env, K, ns = New(case[1], { known = case[2], tree = case[3], trinket = true })
+		local env, K, ns = New(case[1], { sigils = true, known = case[2], tree = case[3], trinket = true })
 		Awake(env)
 		local rail = Rail(ns)
 		local at = case[1] .. " tree " .. case[3]

@@ -51,7 +51,7 @@ end
 
 -- Every melee rail medal draws a sigil and burns an aura sheet, never a spell's icon (the armory crest shows no icons).
 for class, known in pairs(MELEE) do
-	local env, K, ns = New(class, { known = known, tree = 1, trinket = true })
+	local env, K, ns = New(class, { sigils = true, known = known, tree = 1, trinket = true })
 	Awake(env)
 	local rail = Rail(ns)
 	for _, list in ipairs({ rail.order, rail.spare }) do
@@ -63,7 +63,7 @@ for class, known in pairs(MELEE) do
 	Clean(env, K)
 end
 do
-	local env, K, ns = New("WARRIOR", { known = { 1719, 2687 }, tree = 1 })
+	local env, K, ns = New("WARRIOR", { sigils = true, known = { 1719, 2687 }, tree = 1 })
 	local fang = Rail(ns).made.bloodrage.aura.moving
 	assert(fang._state.Texture[1]:find("Auras\\Rail\\Fang.png", 1, true) and R.Tint(fang, K, "white"), "Bloodrage burns the fang sheet, baked in the warrior's colour")
 	Clean(env, K)
@@ -72,7 +72,7 @@ end
 -- rail keeps its own sheet and draws its steel, cooling and crown marks from its own copy of the sigil.
 do
 	local texture
-	local env, K, ns = New("WARRIOR", { known = { 1719, 2687 }, tree = 1, before = function(_, K)
+	local env, K, ns = New("WARRIOR", { sigils = true, known = { 1719, 2687 }, tree = 1, before = function(_, K)
 		texture = K.Tokens.Texture
 		K.Tokens.Texture = function(name)
 			if name == "sigilFang" then
@@ -100,7 +100,7 @@ do
 end
 -- A shared sheet baked in neutral light (Sprint's, a racial's) takes the rail's colour, as the cooldown rim tints it.
 do
-	local env, K, ns = New("ROGUE", { known = { 14177, 2983 }, tree = 1 })
+	local env, K, ns = New("ROGUE", { sigils = true, known = { 14177, 2983 }, tree = 1 })
 	assert(R.Tint(Rail(ns).made.sprint.aura.moving, K, "pipPriestGlow"), "Sprint's dash burns in the rogue rail's colour")
 	Clean(env, K)
 end
@@ -175,7 +175,7 @@ for _, case in ipairs({
 	{ "PALADIN", { 642, 26573 }, 1, "shield,consecration", "consecration" },
 	{ "ROGUE", { 14177, 408 }, 1, "cold,kidney", "kidney" },
 }) do
-	local env, K, ns = New(case[1], { known = case[2], tree = case[3], trinket = true })
+	local env, K, ns = New(case[1], { sigils = true, known = case[2], tree = case[3], trinket = true })
 	Awake(env)
 	local rail = Rail(ns)
 	local at = case[1] .. " tree " .. case[3]

@@ -6,8 +6,16 @@ local Slots, Seated = R.Slots, R.Seated
 -- shaman's totem, a druid's antlers and a priest's halo hold the tree's great cooldown and the rail leaves it out
 -- (test-actionbars-crest-orb.lua, test-actionbars-crest-shard.lua, test-actionbars-crest-totem.lua,
 -- test-actionbars-crest-antler.lua and test-actionbars-crest-halo.lua own that), so the crest rail tests' rails for those
--- classes run with the orb switched off and keep every cooldown on the rail.
+-- classes run with the orb switched off and keep every cooldown on the rail. opts.sigils switches Spell icons on the rail
+-- off, for the tests that own the sigils and sheets the rail draws while it is off.
 local function New(class, opts)
+	if opts and opts.sigils then
+		local before = opts.before
+		opts.before = function(env, K, ns)
+			K.Options.Write("ActionBars", "crestRailIcons", false)
+			if before then before(env, K, ns) end
+		end
+	end
 	if class == "MAGE" or class == "HUNTER" or class == "ROGUE" or class == "WARRIOR" or class == "PALADIN" or class == "WARLOCK"
 		or class == "SHAMAN" or class == "DRUID" or class == "PRIEST" then
 		opts = opts or {}

@@ -41,7 +41,7 @@ for _, case in ipairs({
 	{ "SHAMAN", 1, { 16166, 1325256, 20608, 425336, 16188, 408345, 17364, 1239243, 20549 }, "swiftness,warStomp" },
 	{ "SHAMAN", 1, HEALERS.SHAMAN, "swiftness,bloodFury" },
 }) do
-	local env, K, ns = New(case[1], { known = case[3], tree = case[2], trinket = true })
+	local env, K, ns = New(case[1], { sigils = true, known = case[3], tree = case[2], trinket = true })
 	Awake(env)
 	local rail = Rail(ns)
 	local at = case[1] .. " tree " .. case[2]
@@ -103,7 +103,7 @@ for _, case in ipairs({
 	{ { 425336, 17364 }, 2, "farseer,stormstrike", "stormstrike" },
 	{ { 16188, 1239243 }, 3, "swiftness,riptide", "riptide" },
 }) do
-	local env, K, ns = New("SHAMAN", { known = case[1], tree = case[2], trinket = true })
+	local env, K, ns = New("SHAMAN", { sigils = true, known = case[1], tree = case[2], trinket = true })
 	Awake(env)
 	local rail = Rail(ns)
 	local at = "SHAMAN tree " .. case[2]
@@ -127,7 +127,7 @@ end
 -- Every healer rail medal draws its class's own sigil and burns the animated sheet that sigil publishes, baked in the class
 -- colour, never a spell's icon and never the melee rail's own copies.
 for class, known in pairs(HEALERS) do
-	local env, K, ns = New(class, { known = known, tree = 1, trinket = true })
+	local env, K, ns = New(class, { sigils = true, known = known, tree = 1, trinket = true })
 	Awake(env)
 	local rail = Rail(ns)
 	for _, list in ipairs({ rail.order, rail.spare }) do
@@ -141,7 +141,7 @@ for class, known in pairs(HEALERS) do
 	Clean(env, K)
 end
 for _, case in ipairs({ { "PRIEST", { 19243 }, "prayer", "Prayer" }, { "DRUID", { 20748 }, "rebirth", "Rebirth" }, { "SHAMAN", { 1325256 }, "tide", "ManaTide" } }) do
-	local env, K, ns = New(case[1], { known = case[2], tree = 1 })
+	local env, K, ns = New(case[1], { sigils = true, known = case[2], tree = 1 })
 	local seat = Rail(ns).made[case[3]]
 	local sheet = seat.aura.moving._state.Texture[1]
 	assert(sheet:find("Auras\\Sigils\\" .. case[4] .. ".png", 1, true) and R.Tint(seat.aura.moving, K, "white"),

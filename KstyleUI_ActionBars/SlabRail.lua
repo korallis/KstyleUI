@@ -1,4 +1,4 @@
--- SlabRail.lua: every class's crest rail (docs/medallions-effects.md#crest-rail): a class registers its abilities and one list per talent tree, and up to four known abilities of the tree the game names (its long cooldowns first, then its rotation cooldowns in any free seat, or the seats the player picks in the settings) and the on-use trinket stand as forged medals on an arc above the crest (a flat row between the cooldown rows while the centred cast bars show), while the class's other known long cooldowns and the player's racial stand as smaller round medals on a second rail flanking it; a ready medal burns with its sigil's animated Blender aura, the rail's own or the one its sigil publishes (the still sigil, or the spell's own icon, where neither is yet), breathes and is crossed by a glint, a press dips it, bursts and flashes its ring, a buffed one rises to the crown from either rail, where the engine shows the aura's own slot burning with a draining ring, a bead, a last-fifth notch and a countdown, the newest running buff, by your cast or its readable start, owns the crown (handed off by the engine's aura-shown signal), an ended one cools to steel and folds home, a dark sweep and a refilling steel ring count the cooldown under a small steel mark and the medal relights with a flare; the global cooldown flag counts only as a cooldown event reads it, kept for that same cooldown (spell, start and duration), so a rebuild shows an active cooldown steel unless that event named it the global cooldown, and a seat a rebuild could only guess steel, never one already confirmed cooling, relights with no flare; each flare or press claims the crest's one flare as a whole; the seats are chosen afresh only while the crest can be rebuilt, so the other trackers stand down for the medals picked out of lockdown, take back at once the cues of any the rail could not show, and a switched-off rail stays while locked until they can take their cues back; a hidden rail plays nothing, and no aura is read while auras are secret, an unseen buff dated once they read; Calm lights in place with still auras and no lift, burst or breathing, Off shows only lit, cooling and ready, a motion change or hiding stops what is in flight, and Lua never reads or compares a secret.
+-- SlabRail.lua: every class's crest rail (docs/medallions-effects.md#crest-rail): a class registers its abilities and one list per talent tree, and up to four known abilities of the tree the game names (its long cooldowns first, then its rotation cooldowns in any free seat, or the seats the player picks in the settings) and the on-use trinket stand as forged medals on an arc above the crest (a flat row between the cooldown rows while the centred cast bars show), while the class's other known long cooldowns and the player's racial stand as smaller round medals on a second rail flanking it; each medal shows its spell's own icon (the trinket its item's), a ready one burning in the rail's Blender ring in the rail's colour, with the spell's tooltip on hover; with Spell icons on the rail off, or no readable icon, a ready medal burns with its sigil's animated Blender aura, the rail's own or the one its sigil publishes (the still sigil, or the spell's own icon, where neither is yet), breathes and is crossed by a glint, a press dips it, bursts and flashes its ring, a buffed one rises to the crown from either rail, where the engine shows the aura's own slot burning with a draining ring, a bead, a last-fifth notch and a countdown, the newest running buff, by your cast or its readable start, owns the crown (handed off by the engine's aura-shown signal), an ended one cools to steel and folds home, a dark sweep and a refilling steel ring count the cooldown under a small steel mark (none over an icon) and the medal relights with a flare; the global cooldown flag counts only as a cooldown event reads it, kept for that same cooldown (spell, start and duration), so a rebuild shows an active cooldown steel unless that event named it the global cooldown, and a seat a rebuild could only guess steel, never one already confirmed cooling, relights with no flare; each flare or press claims the crest's one flare as a whole; the seats are chosen afresh only while the crest can be rebuilt, so the other trackers stand down for the medals picked out of lockdown, take back at once the cues of any the rail could not show, and a switched-off rail stays while locked until they can take their cues back; a hidden rail plays nothing, and no aura is read while auras are secret, an unseen buff dated once they read; Calm lights in place with still auras and no lift, burst or breathing, Off shows only lit, cooling and ready, a motion change or hiding stops what is in flight, and Lua never reads or compares a secret.
 local _, ns = ...
 
 local K = KstyleUI
@@ -19,6 +19,7 @@ local SIGIL, ICON, SHADE, PAD, REFILL = 0.86, 0.74, 1.9, 5, 0.6
 local BREATH, BREATH_RUN, GLOW, READY_GLOW, READY_RING, READY_RUN, RELIGHT = { 0.1, 0.2 }, 1.2, 1.6, 44 / 28, 34 / 28, 0.3, 0.18
 local GLINT, GLINT_RUN, FLASH_RUN, NOTCH, FIFTH, CLAIM_PAD = 6 / 28, 0.18, 0.27, 4, 0.2, 0.05
 local MARK, MARK_RISE, MARK_DROP = 0.42, 0.2, 0.2
+local RING, CROP = 1.7, 0.07
 local DIP, DIP_RUN, BURST, BURST_RUN = 0.86, 0.12, { 0.85, 1.45 }, 0.4
 local LIFT_RUN, TURN, POP, POP_RUN, SETTLE_RUN, FOLD_RUN, HOME_RUN = 0.28, 16, 1.29 / 1.21, 0.2, 0.16, 0.35, 0.3
 local CASTS = { "unitframes.castbar.player", "unitframes.castbar.target" }
@@ -68,6 +69,18 @@ end
 
 local function Full()
 	return Effects.Allows("ambient")
+end
+
+local function Icons()
+	return ns.Config("crestRailIcons") ~= false
+end
+
+local function Picture(seat)
+	local texture = seat.slot and type(GetInventoryItemTexture) == "function" and GetInventoryItemTexture("player", seat.slot)
+	if texture and not IsSecret(texture) then
+		return texture
+	end
+	return seat.spell and ns.SlabTrackers.Texture(seat.spell) or nil
 end
 
 local function Trinket()
@@ -380,19 +393,27 @@ local function Turn(g, degrees, run, order, smoothing)
 	return t
 end
 
-local function Mark(piece, parent, layer, sublevel, seat, color, size)
-	local sigil = seat.ability.sigil
-	if sigil then
-		local own = Data().copies and pcall(Tokens.Texture, "rail" .. sigil)
-		return piece.add(Medals.Texture(parent, layer, sublevel, (own and "rail" or "sigil") .. sigil, color, size))
-	end
+local function Round(piece, parent, layer, sublevel, color, size)
 	local t = Medals.Round(parent)
 	t:SetDrawLayer(layer, sublevel)
 	t:SetPoint("CENTER", parent, "CENTER", 0, 0)
-	t:SetTexture(ns.SlabTrackers.Texture(seat.spell))
+	t:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
 	t:SetDesaturated(color ~= "white")
 	t:SetVertexColor(Tokens.Color(color == "white" and "white" or "steelLit"))
 	return piece.add(t, size)
+end
+
+local function Mark(piece, parent, layer, sublevel, seat, color, size, cold)
+	local sigil = seat.ability.sigil
+	local face = { cold = cold, only = not sigil }
+	if sigil then
+		local own = Data().copies and pcall(Tokens.Texture, "rail" .. sigil)
+		face.sigil = piece.add(Medals.Texture(parent, layer, sublevel, (own and "rail" or "sigil") .. sigil, color, size))
+		size = size * ICON / SIGIL
+	end
+	face.icon = Round(piece, parent, layer, sublevel, color, size)
+	seat.faces[#seat.faces + 1] = face
+	return face
 end
 
 local function Face(piece, parent, size, seat)
@@ -428,22 +449,44 @@ local function Baked(sigil)
 	end
 end
 
-local function Aura(piece, parent, size, seat)
-	local sigil = seat.ability.sigil
-	local token, span, tint = Baked(sigil)
-	if not token then
-		Mark(piece, parent, "ARTWORK", 1, seat, "white", size * (sigil and SIGIL or ICON))
-		return { still = false, moving = false, loop = false }
-	end
-	local color = tint and Data().tint and Data().color or "white"
-	local still = piece.add(Medals.Texture(parent, "ARTWORK", 1, token, color, size * span, "ADD"))
-	still:SetTexCoord(0, 0.25, 0, 0.25)
-	local moving = piece.add(Medals.Texture(parent, "ARTWORK", 1, token, color, size * span, "ADD"))
+local function Fire(piece, parent, token, color, size)
+	local rows, columns = Tokens.Flipbook(token)
+	local still = piece.add(Medals.Texture(parent, "ARTWORK", 1, token, color, size, "ADD"))
+	still:SetTexCoord(0, 1 / columns, 0, 1 / rows)
+	local moving = piece.add(Medals.Texture(parent, "ARTWORK", 1, token, color, size, "ADD"))
 	moving:SetAlpha(0)
 	return { still = still, moving = moving, loop = Medals.Flip(moving, token, 1) }
 end
 
+local function Lights(set, shown)
+	if set.loop then
+		set.still:SetShown(shown)
+		set.moving:SetShown(shown)
+		if not shown then
+			set.loop:Stop()
+		end
+	end
+end
+
+local function Aura(piece, parent, size, seat)
+	local sigil = seat.ability.sigil
+	local token, span, tint = Baked(sigil)
+	local aura = { ring = Fire(piece, parent, "railRing", Data().color, size * RING) }
+	Lights(aura.ring, false)
+	if not token then
+		Mark(piece, parent, "ARTWORK", 1, seat, "white", size * (sigil and SIGIL or ICON))
+		aura.sigil = { still = false, moving = false, loop = false }
+	else
+		aura.sigil = Fire(piece, parent, token, tint and Data().tint and Data().color or "white", size * span)
+		aura.lit = Round(piece, parent, "ARTWORK", 0, "white", size * ICON)
+	end
+	aura.still, aura.moving, aura.loop = aura.sigil.still, aura.sigil.moving, aura.sigil.loop
+	seat.auras[#seat.auras + 1] = aura
+	return aura
+end
+
 local function Burning(aura, on)
+	aura.on = on
 	if aura.loop then
 		aura.still:SetAlpha(on and 0 or 1)
 		aura.moving:SetAlpha(on and 1 or 0)
@@ -451,6 +494,79 @@ local function Burning(aura, on)
 			aura.loop:Stop()
 		elseif not aura.loop:IsPlaying() then
 			aura.loop:Play()
+		end
+	end
+end
+
+local function Paint(t, picture)
+	if t.picture ~= picture then
+		t.picture = picture
+		t:SetTexture(picture)
+	end
+end
+
+local function Dress(seat)
+	local picture = Picture(seat)
+	local icon = picture ~= nil and Icons()
+	for _, face in ipairs(seat.faces) do
+		if face.only then
+			Paint(face.icon, picture)
+		else
+			Paint(face.icon, icon and picture or nil)
+			face.icon:SetShown(icon and not face.cold)
+			face.sigil:SetShown(not icon)
+		end
+	end
+	for _, aura in ipairs(seat.auras) do
+		local set = icon and aura.ring or aura.sigil
+		if aura.lit then
+			Paint(aura.lit, icon and picture or nil)
+			aura.lit:SetShown(icon)
+		end
+		if set.loop ~= aura.loop then
+			local on = aura.on
+			Burning(aura, false)
+			Lights(icon and aura.sigil or aura.ring, false)
+			Lights(set, true)
+			aura.still, aura.moving, aura.loop = set.still, set.moving, set.loop
+			Burning(aura, on or false)
+		end
+	end
+	seat.hover = icon
+end
+
+local function Hover(seat)
+	local tip = GameTooltip
+	local spell = seat.spell
+	if not (tip and seat.hover) or K.Layout and K.Layout.IsActive() then
+		return
+	end
+	tip:SetOwner(seat, "ANCHOR_TOP")
+	if seat.slot and type(tip.SetInventoryItem) == "function" then
+		tip:SetInventoryItem("player", seat.slot)
+	elseif spell and not IsSecret(spell) and type(tip.SetSpellByID) == "function" then
+		tip:SetSpellByID(spell)
+	else
+		return tip:Hide()
+	end
+	tip:Show()
+end
+
+local function Unhover(seat)
+	local tip = GameTooltip
+	if tip and type(tip.IsOwned) == "function" and tip:IsOwned(seat) then
+		tip:Hide()
+	end
+end
+
+local function Pointer(seat)
+	local on = seat.hover == true
+	if seat.pointer ~= on and seat.SetMouseMotionEnabled then
+		seat.pointer = on
+		seat:SetMouseMotionEnabled(on)
+		seat:SetMouseClickEnabled(false)
+		if not on then
+			Unhover(seat)
 		end
 	end
 end
@@ -482,6 +598,7 @@ local function Seat(r, at)
 	local size = at.small and SPARE or SEAT
 	local seat = Medals.Piece(r, level, size)
 	seat.key, seat.ability, seat.size, seat.spell, seat.small = at.key, ability, size, at.spell, at.small
+	seat.faces, seat.auras = {}, {}
 	Face(seat, seat, size, seat)
 	seat.lit = Medals.Layer(seat, level + 1)
 	seat.glow = seat.add(Medals.Texture(seat.lit, "BACKGROUND", 1, "glow", data.color, size * GLOW, "ADD"))
@@ -514,7 +631,12 @@ local function Seat(r, at)
 		Rail.Ready(seat)
 	end)
 	seat.cold = Medals.Layer(seat, level + 4)
-	Mark(seat, seat.cold, "ARTWORK", 0, seat, "steelLit", size * MARK):SetPoint("CENTER", seat, "CENTER", 0, size * MARK_RISE)
+	local cold = Mark(seat, seat.cold, "ARTWORK", 0, seat, "steelLit", size * MARK, true)
+	for _, t in ipairs({ cold.sigil or false, cold.icon }) do
+		if t then
+			t:SetPoint("CENTER", seat, "CENTER", 0, size * MARK_RISE)
+		end
+	end
 	seat.cold:SetAlpha(0)
 	local flare = Medals.Layer(seat, level + 5)
 	seat.flare = { flare = flare }
@@ -540,6 +662,8 @@ local function Seat(r, at)
 	Grow(seat.dip, 1, 1 / DIP, DIP_RUN, 2)
 	seat.welcome = Cue({ seat.flare[1], seat.flare[2], seat.glinting }, 2 * GLINT_RUN + CLAIM_PAD)
 	seat.struck = Cue({ seat.bursting, seat.dip, seat.flash }, BURST_RUN + CLAIM_PAD)
+	seat:SetScript("OnEnter", Hover)
+	seat:SetScript("OnLeave", Unhover)
 	return seat
 end
 
@@ -965,6 +1089,8 @@ local function Made(r, at)
 	end
 	seat.spell, seat.slot, seat.press = at.spell, at.slot, at.press
 	seat.item = at.slot ~= nil or seat.ability.items ~= nil
+	Dress(seat)
+	Pointer(seat)
 	return seat
 end
 
