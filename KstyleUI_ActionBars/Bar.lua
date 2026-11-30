@@ -258,6 +258,7 @@ function Bar:Layout()
 	self.backing:ClearAllPoints()
 	self.backing:SetPoint("TOPLEFT", header, "TOPLEFT", self.insetLeft - margin, margin)
 	self.backing:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", margin - self.insetRight, -margin)
+	self.backing:SetAlpha(ns.BackdropAlpha())
 	self.backing:SetShown(not grouped and cfg.backing == true)
 	for i, b in ipairs(self.buttons) do
 		b.opts.size = cell

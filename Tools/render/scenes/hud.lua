@@ -968,6 +968,9 @@ function modules.actionbars(opts)
 		end
 	end
 	if os.getenv("RENDER_STANCE_BACKING") == "1" then K.Options.Write("ActionBars", "stance.backing", true) end
+	-- RENDER_BACKDROP_ALPHA (0 to 1) sets Action Bars > Backdrop opacity through the options, as the slider writes it.
+	local backdrop = tonumber(os.getenv("RENDER_BACKDROP_ALPHA") or "")
+	if backdrop and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "backdropAlpha", backdrop) end
 	env.RunTimers()
 	for i = 1, 12 do
 		if bar1[i] then

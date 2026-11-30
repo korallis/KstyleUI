@@ -98,6 +98,7 @@ local defaults = {
 	extraBarsPrevious = {},
 	trayColumn = true,
 	quietSockets = true,
+	backdropAlpha = 1,
 	quietCooldown = true,
 	readableCountdown = true,
 	seatedCrest = true,
@@ -219,6 +220,14 @@ defaults.consumables.clickThrough, defaults.consumables.reverse = false, false
 TextDefaults(defaults.consumables)
 for _, kind in ipairs(ns.Consumables.kinds) do defaults.consumables[kind.key] = true end
 ns.defaults = defaults
+
+function ns.BackdropAlpha()
+	local alpha = K.Store.Module("ActionBars").backdropAlpha
+	if ns.IsSecret(alpha) or type(alpha) ~= "number" then
+		return 1
+	end
+	return math.max(0, math.min(1, alpha))
+end
 
 local function Copy(value)
 	if type(value) ~= "table" then return value end
@@ -893,6 +902,7 @@ function ns.Schema()
 		{ type = "toggle", key = "tray", label = L["Tray card"], help = L["Frames bar 1 and bar 2 in one card while bar 2 stands straight above bar 1."], showWhen = function(settings) return settings.useTray ~= false and K.HudStyle.Current() == "frames" end },
 		{ type = "toggle", key = "trayColumn", label = L["Tray on the centre column"], help = L["Frames: bars 1 and 2 shrink so their buttons line up with the unit bars above."], showWhen = function(settings) return settings.useTray ~= false and K.HudStyle.Current() == "frames" end },
 		{ type = "header", label = L["Bars"] },
+		{ type = "slider", key = "backdropAlpha", label = L["Backdrop opacity"], help = L["How visible the slab, panels, backing strips and tray card are. At 0 only the buttons show."], min = 0, max = 1, step = FADE_STEP },
 		{ type = "toggle", key = "safeDragging", label = L["Safe dragging"], help = L["Clicks cast on release; keys keep their timing. Off makes clicks follow the key setting."] },
 		{ type = "toggle", key = "bindingHints", label = L["Binding helpers"], help = L["Shows Bind keys buttons and a dash on unbound actions. Off keeps the usual binding display."] },
 		{ type = "toggle", key = "padGlyphs", label = L["Controller button icons"], help = L["While a gamepad is active, keybinds show its button icons. Off shows key names."] },

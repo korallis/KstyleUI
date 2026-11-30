@@ -199,6 +199,7 @@ function C.Apply()
 		if not record then b.count:SetText(""); b.hotkey:SetText(""); b:ClearCooldown(); b:SetUsable(false) end
 		b:SetShown(i <= capacity and (record ~= nil or #selected == 0 and cfg.hideEmpty == false))
 	end
+	backing:SetAlpha(ns.BackdropAlpha())
 	backing:SetShown(cfg.backing == true)
 	local show = ns.running and cfg.enabled and (#selected > 0 or not cfg.hideEmpty)
 	local driver = not show and "hide" or cfg.combat and cfg.idle and "show" or cfg.combat and "[combat] show; hide" or cfg.idle and "[combat] hide; show" or "hide"
@@ -209,6 +210,10 @@ function C.Apply()
 	C.Update()
 	ns.Slab.PlaceConsumables()
 	applying = false
+end
+
+function C.Tint()
+	if backing then backing:SetAlpha(ns.BackdropAlpha()) end
 end
 
 function C.Refresh()

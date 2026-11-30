@@ -139,6 +139,17 @@ local function RefreshVisuals()
 	RefreshPad()
 end
 
+local function TintBackdrops()
+	local alpha = ns.BackdropAlpha()
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar then bar.backing:SetAlpha(alpha) end
+	end
+	ns.Consumables.Tint()
+	if ns.Tray.card then ns.Tray.card:SetAlpha(alpha) end
+	ns.Slab.Tint()
+end
+
 local function ForSlot(slot, fn, a, b2)
 	local list = ns.actionButtons
 	for i = 1, #list do
@@ -433,6 +444,9 @@ local function OnSetting(_, module, key)
 		local settings = K.Store.Module(MODULE)
 		if settings.slabApplied == "unset" then settings.slabApplied = settings.slab == false and "joined" or "detached" end
 		ApplyAll()
+		return
+	elseif key == "backdropAlpha" then
+		TintBackdrops()
 		return
 	elseif key == "trayColumn" or key == "useTray" or key == "safeDragging" then
 		ApplyAll()

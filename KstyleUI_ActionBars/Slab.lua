@@ -372,6 +372,22 @@ local function Plate(parent)
 	return plate
 end
 
+local function Tint(plate)
+	local alpha = ns.BackdropAlpha()
+	if plate.tint == alpha then
+		return
+	end
+	plate.tint = alpha
+	if plate.slice then
+		for i = 1, #plate.slice do
+			plate.slice[i]:SetAlpha(alpha)
+		end
+	else
+		plate.chrome:SetFill(plate.chrome.fillName, alpha < 1 and alpha or nil)
+		plate.chrome:SetEdge("edgeInner", alpha)
+	end
+end
+
 local function LayPlate(plate)
 	if plate.slice then
 		local _, _, corner = Tokens.Texture("medActionSlab")
@@ -379,6 +395,7 @@ local function LayPlate(plate)
 	else
 		plate.chrome:Restyle()
 	end
+	Tint(plate)
 end
 
 local function BuildSlab(root)
@@ -1472,6 +1489,15 @@ function Slab.PlaceSides(on, cfg)
 	cfg = cfg or (on or active) and K.Store.Module("ActionBars")
 	for _, key in ipairs(SIDE_BARS) do Place(key, on, cfg, active) end
 	Slab.sides = sides
+end
+
+function Slab.Tint()
+	if Slab.frame then
+		Tint(Slab.frame)
+	end
+	for _, plate in pairs(sides) do
+		Tint(plate)
+	end
 end
 
 function Slab.PlaceConsumables()
