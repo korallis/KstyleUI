@@ -42,35 +42,30 @@ local function Clean(label, env, K)
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error, got " .. tostring(env._errors[1]))
 end
 
-local fresh = {}
-for _, style in ipairs({ "frames", "medallions" }) do
-	local env, K = Boot(style)
-	fresh[style] = Rect(K)
-	if style == "frames" then
-		local width = K.Setup.Layouts.Element("meters.swing").width
-		assert(math.abs(fresh.frames[3] - width) < 0.5, "a first-run Frames setup draws the swing timer at its " .. width .. "-unit default width, got " .. fresh.frames[3])
-	end
-	Clean("first-run " .. style, env, K)
-end
+-- The Frames swing timer is 260 units wide (the Meters README's element table); pixel snapping moves it under half a unit.
+local FRAMES_WIDTH = 260
+
+local medallionsEnv, M = Boot("medallions")
+local framesEnv, F = Boot("frames")
+local fresh = { medallions = Rect(M), frames = Rect(F) }
+assert(math.abs(fresh.frames[3] - FRAMES_WIDTH) < 0.5, "a first-run Frames setup draws the swing timer " .. FRAMES_WIDTH .. " units wide, got " .. fresh.frames[3])
 assert(fresh.medallions[3] < fresh.frames[3] - 1, "a first-run Medallions setup draws the swing timer narrower than Frames, so a switch has a width to change")
 
+Switch(medallionsEnv, M, "frames")
+Same("Medallions switched to Frames in the HUD options", M, fresh.frames)
+Switch(medallionsEnv, M, "medallions")
+Same("then back to Medallions", M, fresh.medallions)
+Switch(medallionsEnv, M, "frames")
+Same("then to Frames again", M, fresh.frames)
+Clean("the HUD options switch", medallionsEnv, M)
+
+Switch(framesEnv, F, "medallions")
+Same("a first-run Frames setup switched to Medallions", F, fresh.medallions)
+Switch(framesEnv, F, "frames")
+Same("then back to Frames", F, fresh.frames)
+Clean("the round trip from Frames", framesEnv, F)
+
 local env, K = Boot("medallions")
-Switch(env, K, "frames")
-Same("Medallions switched to Frames in the HUD options", K, fresh.frames)
-Switch(env, K, "medallions")
-Same("then back to Medallions", K, fresh.medallions)
-Switch(env, K, "frames")
-Same("then to Frames again", K, fresh.frames)
-Clean("the HUD options switch", env, K)
-
-env, K = Boot("frames")
-Switch(env, K, "medallions")
-Same("a first-run Frames setup switched to Medallions", K, fresh.medallions)
-Switch(env, K, "frames")
-Same("then back to Frames", K, fresh.frames)
-Clean("the round trip from Frames", env, K)
-
-env, K = Boot("medallions")
 K.Setup.Open()
 env.RunTimers()
 K.Setup.Go(2)
