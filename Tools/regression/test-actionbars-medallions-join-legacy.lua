@@ -100,7 +100,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 			for _, key in ipairs({ "bar1", "bar2" }) do cb[key].showEmpty = false end
 		end
 		if case.hidden then
-			clear.layouts[profile] = { ["actionbars.bar1"] = { shown = "never" }, ["actionbars.bar2"] = { shown = "never" } }
+			for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do clear.layouts[profile][key] = { shown = "never" } end
 		end
 		for _, key in ipairs({ "bar1", "bar2" }) do cb[key].size = case.size end
 		local cenv, CK, cns = AB.New({ width = width, height = height, class = "WARLOCK", saved = clear, setup = function(e) e._resolveRects = true end })
@@ -108,7 +108,8 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		AB.Enable(cenv, CK)
 		cenv.RunTimers()
 		local ccfg = CK.Store.Module("ActionBars")
-		local label = what .. " slab off before at " .. case.size .. (case.unplaced and " in the default places" or "")
+		local label = what .. " slab off before at " .. case.size .. (case.unplaced and " in the default places" or case.hidden and " with bars 1 and 2 hidden"
+			or case.empty and " with only empty sockets over the crest" or not case.crest and " with the crest off" or "")
 		assert(ccfg.bar1.size == case.size and ccfg.bar2.size == case.size and ccfg.bar2.spacing == 4 and next(ccfg.slabPrevious) == nil, label .. ": the grid stays")
 		if case.crest then
 			assert(ccfg.slabApplied == "detached" and cns.Slab.Covered() == false, label .. ": checked once, clear of the crest")
