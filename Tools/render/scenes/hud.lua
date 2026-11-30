@@ -283,6 +283,21 @@ local function tick(env, seconds)
 end
 Hud.Tick = tick
 
+-- Crest(K) applies RENDER_CREST ("placement=free,rail=free,centrepiece=0.8") as the Crest page sets it. An environment that
+-- loads no Crest page takes the same values straight into a Crest section, as the data strip and Setup's Edit Mode write read them.
+local function Crest(K)
+	for key, value in (rawget(_G, "RENDER_CREST") or os.getenv("RENDER_CREST") or ""):gmatch("(%w+)=([%w%.]+)") do
+		value = tonumber(value) or value
+		if K.Modules.IsEnabled("ActionBars") then
+			K.Options.Write("Crest", key, value)
+		else
+			if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
+			K.Store.Module("Crest")[key] = value
+			K.Callbacks.Fire("SettingChanged", "Crest", key, value)
+		end
+	end
+end
+
 local function applyPreset(env, opts)
 	if not opts.applyPreset or env._renderPreset then
 		return
@@ -334,18 +349,7 @@ local function applyPreset(env, opts)
 		K.Callbacks.Fire("SettingChanged", "ActionBars", bar .. "." .. field, value)
 	end
 	if (rawget(_G, "RENDER_SLAB") or os.getenv("RENDER_SLAB")) == "off" and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "slab", false) end
-	-- RENDER_CREST ("placement=free,rail=free,centrepiece=0.8") sets the Crest page. The other modules' environments
-	-- load no Crest page, so they take the same values straight into a Crest section, as the data strip reads them.
-	for key, value in (rawget(_G, "RENDER_CREST") or os.getenv("RENDER_CREST") or ""):gmatch("(%w+)=([%w%.]+)") do
-		value = tonumber(value) or value
-		if K.Modules.IsEnabled("ActionBars") then
-			K.Options.Write("Crest", key, value)
-		else
-			if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
-			K.Store.Module("Crest")[key] = value
-			K.Callbacks.Fire("SettingChanged", "Crest", key, value)
-		end
-	end
+	Crest(K)
 	for key, dy in (rawget(_G, "RENDER_BAR_MOVE") or os.getenv("RENDER_BAR_MOVE") or ""):gmatch("([%w%.]+)=(%-?[%d%.]+)") do
 		local s = K.Layout.Get(key)
 		if s then assert(K.Layout.Set(key, "y", s.y + tonumber(dy))) end
@@ -2361,6 +2365,9 @@ function Hud.EditModeLayout(layout, guide, counts, natives)
 	if style then
 		K.Options.Write("HudStyle", "style", style:lower())
 	end
+	-- Blizzard's buff viewers stand where this write puts them; in the game Setup writes them again when the Crest
+	-- placement changes, so they take the same Crest settings as the rows they sit beside.
+	Crest(K)
 	if not K.Setup.Apply({ layout = layout, modules = {} }) then
 		return nil
 	end
