@@ -1340,7 +1340,7 @@ function modules.cooldowns(opts)
 			list[#list + 1] = { id = entry.id, icon = entry.icon, name = entry.name, left = state[2], total = state[1] }
 		end
 	end
-	local _, told, rows = Hud.NativeViewers(env, C, opts.layout or "DPS", items, nil, fallback)
+	local _, told, rows = Hud.NativeViewers(env, C, opts.layout or "DPS", items, nil, fallback, opts.applyPreset)
 	C.Enable(env, K)
 	env.FireEvent("PLAYER_ENTERING_WORLD", true, false)
 	for _, spell in ipairs(procs) do
@@ -2322,8 +2322,8 @@ end
 -- addon's own Setup.Apply runs against Forever's Edit Mode API (Tools/regression/editmode_fake.lua) on the owner's
 -- screen, where a UIParent unit is a root unit. guide says RestedXP is loaded, so the tracker takes the slot's lower
 -- half; counts ({ buffs, bars }) are the tracked cooldowns the Cooldowns module would report, which size Blizzard's
--- tracked buff viewers.
-function Hud.EditModeLayout(layout, guide, counts, natives)
+-- tracked buff viewers. crest applies RENDER_CREST first, for a scene that applies the setup preset.
+function Hud.EditModeLayout(layout, guide, counts, natives, crest)
 	local CoreEnv = dofile("Tools/regression/core_env.lua")
 	local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 	local state = { saved = {}, active = 1 }
@@ -2366,8 +2366,8 @@ function Hud.EditModeLayout(layout, guide, counts, natives)
 		K.Options.Write("HudStyle", "style", style:lower())
 	end
 	-- Blizzard's buff viewers stand where this write puts them; in the game Setup writes them again when the Crest
-	-- placement changes, so they take the same Crest settings as the rows they sit beside.
-	Crest(K)
+	-- placement changes, so a scene that applies RENDER_CREST to the rows beside them (crest) applies it here too.
+	if crest then Crest(K) end
 	if not K.Setup.Apply({ layout = layout, modules = {} }) then
 		return nil
 	end
@@ -2398,19 +2398,19 @@ local function RowHeight(EditModeFake, entry, count, size)
 	return lines * size * scale + (lines - 1) * pad
 end
 
--- NativeViewers(env, C, layout, items, shift, natives) lays Blizzard's tracked buff icon and bar viewers out where Apply's
+-- NativeViewers(env, C, layout, items, shift, natives, crest) lays Blizzard's tracked buff icon and bar viewers out where Apply's
 -- Edit Mode write puts them for this many tracked buffs and bars (C.Native); shift(entry, group, placed) -> dx, dy
 -- moves each viewer for a gallery column, the icons first, placed holding the entries already moved. natives adds the
 -- essential and utility viewers (items.essential, items.utility) of the fallback: at Apply's anchors when it placed
--- them, else in the managed bottom stack. Returns the Edit Mode entries, what Apply told the player and where the
+-- them, else in the managed bottom stack; crest passes on to EditModeLayout. Returns the Edit Mode entries, what Apply told the player and where the
 -- rows stand.
-function Hud.NativeViewers(env, C, layout, items, shift, natives)
+function Hud.NativeViewers(env, C, layout, items, shift, natives, crest)
 	local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 	local counts = { buffs = #items.buffs, bars = #items.bars }
 	if natives then
 		counts.essential, counts.utility = #items.essential, #items.utility
 	end
-	local written, printed = Hud.EditModeLayout(layout, false, counts, natives)
+	local written, printed = Hud.EditModeLayout(layout, false, counts, natives, crest)
 	assert(written, "Apply wrote no Edit Mode layout")
 	local formatter = env.C_StringUtil.CreateSecondsFormatter()
 	local function format(seconds)
