@@ -123,14 +123,7 @@ end
 local Rail, Trackers, Orb = ns.SlabRail, ns.SlabTrackers, ns.SlabOrb
 local SWIFTNESS, INNERVATE = { 17116 }, { 29166 }
 
-local function Shown(spells, slot)
-	return Rail.Holds(spells, slot) or Orb.Holds(spells)
-end
-
-local function Commit()
-	local rail, orb = Rail.Commit(), Orb.Commit()
-	return rail or orb
-end
+local Shown, Commit = Trackers.Shown, Trackers.Commit
 
 local function Unrailed(spells)
 	return function()
