@@ -7,7 +7,8 @@ Medals.Mark): gold with a halo in the spell's colour at 24 units and over; below
 cooldown sigil; steel for an unlit perch. A texture drawn this way is flagged forged in Core/Tokens.lua. A hunter's lit
 mark draws its animated aura (auras.py) instead, over the empty socket or over this figure drawn black.
 
-The hunter's 20 glyphs, the pet's Haunch and Hound among them, are drawn in designs_hunter.py. The hunter's cooldown sigils (Volley, Deflect, Paw and the rail's Intimidate, FireTrap, Sniper, Aimed, Strider, Charm), the mage's rail
+The hunter's 20 glyphs, the pet's Haunch and Hound among them, are drawn in designs_hunter.py; the warlock's 13 stand
+free, drawn in designs_casters.py. The hunter's cooldown sigils (Volley, Deflect, Paw and the rail's Intimidate, FireTrap, Sniper, Aimed, Strider, Charm), the mage's rail
 sigils (Blink, FrostNova, FireBlast, BlastWave, ColdSnap, IceBarrier, IceLance, Cone, Escape) and the warlock's rail sigils (Coil, Inferno,
 SoulFire, Soulstone, Ritual) keep the drawing Tools/media/sigils.py gives them, with its shapes raised as ridges and the gaps between them left open.
 
@@ -28,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 
+import designs_casters
 import designs_hunter
 import sigils
 from finish import load, outline, resize, save
@@ -36,7 +38,11 @@ from relief import forge_lineart
 SIZE = 128
 FREE_EDGE = 0.036
 SIGILS = tuple(sorted(sigils.FORGED))
-GLYPHS = tuple(designs_hunter.D)
+# the warlock's marks stand free, as their auras burn bare on the ring; one still per file, so the demons' pet and fel
+# lights and the armor perch share theirs (Core/Tokens.lua)
+WARLOCK = {name.split("#")[0]: design for name, (_, design) in designs_casters.WARLOCK.items()
+           if not name.endswith(("Fel", "Pet"))}
+GLYPHS = tuple(designs_hunter.D) + tuple(WARLOCK)
 
 
 def maps(work, only):
@@ -44,7 +50,9 @@ def maps(work, only):
     done = {"glyphs": [], "sigils": [], "free": {}}
     for name in GLYPHS:
         if not only or name in only:
-            emblem = designs_hunter.D[name]().save(work / "maps" / "glyphs")
+            emblem = (WARLOCK.get(name) or designs_hunter.D[name])()
+            emblem.name = name  # forge.py reads the maps by texture name; a warlock design is named for its spell
+            emblem.save(work / "maps" / "glyphs")
             done["glyphs"].append(name)
             if emblem.edge or emblem.dark is None:
                 done["free"][name] = emblem.edge or FREE_EDGE

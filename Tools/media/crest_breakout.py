@@ -7,7 +7,6 @@ glow, colour unpremultiplied and alpha the brightness, drawn ADD and tinted by t
     ArcRight     the right band, 67 out, -24 to 24 degrees, 4 wide: your damage over time burning down (window 58 at 64, 0)
     ArcLeft      its mirror, 156 to 204 degrees: the demon's health, Arcane Wrath or Frost Nova charging (58 at -64, 0)
     ArcPet       the lower right band, 290 to 335 degrees: the pet's health (42 at 42, -46)
-    RimLeft      a fine line 75 out on the left, 156 to 204 degrees: Demonic Sacrifice draining (62 at -72, 0)
     ArmorFrost   five ice crystals on the upper left band, 69 out at 100 to 152 degrees, and a fine line 75 out from 96 to
                  154 degrees: Frost or Ice Armor (64 at -37, 51)
     ArmorArcane  the same with five arcane runes: Mage Armor
@@ -15,6 +14,8 @@ glow, colour unpremultiplied and alpha the brightness, drawn ADD and tinted by t
                  Frost Nova on the target (108 at 0, -39)
     MarkReticle  a ring 42 out with four prongs on the diagonals from 30 to 51 and an eye at the centre: Hunter's Mark
                  over the emblem (108 at 0, 0)
+
+Demonic Sacrifice's rim line (RimLeft, 62 at -72, 0) is forged in Blender instead (Tools/media/forge/filament.py).
 
     python3 Tools/media/crest_breakout.py [--out DIR]
 """
@@ -81,10 +82,6 @@ def arts():
     pet = Window(128, 42, -46, 42)
     pet.arc(67, 290, 335, 4)
     out["ArcPet"] = pet.light()
-
-    rim = Window(128, -72, 0, 62)
-    rim.arc(75, 156, 204, 1.4)
-    out["RimLeft"] = rim.light(1.5)
 
     for name, outline in (("ArmorFrost", CRYSTAL), ("ArmorArcane", RUNE)):
         w = Window(128, -37, 51, 64)

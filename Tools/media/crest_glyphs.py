@@ -3,14 +3,12 @@
 Procedural, no model and no input image. Each glyph is a bold white silhouette or line figure drawn at 8x, given a
 soft glow and reduced with a linear-light Lanczos, so the crest tints it in the tracked spell's colour and draws it
 ADD (colour unpremultiplied, alpha the brightest channel, as medallions_kit.py stores effects). One glyph per spell
-family the mage and warlock crests track (KstyleUI_ActionBars/SlabRanged.lua), so two spells on one seat never share a
-shape: the Curses (Weakness, Burst, Tongue, Elements, Hourglass), the torment spires' feet (Swirl, Eye, FireTongue,
-Siphon), the mage's Intellect and spells (Intellect, ChillShard, PolyCurl), a warlock's armor and its demons (Horns, Imp,
-Voidwalker, Succubus, Fangs for the Felhunter), the bag gems (Facet) and the bail they hang from (Bail). The hunter's
-marks are forged in Blender instead (Tools/media/forge/marks.py). On the crest these glyphs now burn as animated
-auras (Tools/media/forge/auras.py, which seats the line figures through designs_casters.LINEART); the flat files stay as
-the tokens' own art: the flare that blooms from a lit mark, the black figure under a bare mark, and marks with no aura
-such as the Bail.
+family the mage's crest tracks and the ranged crests share (KstyleUI_ActionBars/SlabRanged.lua), so two spells on one seat
+never share a shape: the mage's Intellect and spells (Intellect, ChillShard, PolyCurl), Immolate's and the mage's fire
+(FireTongue), the bag gems (Facet) and the bail they hang from (Bail). The hunter's and the warlock's marks are forged in
+Blender instead (Tools/media/forge/marks.py). On the crest these glyphs now burn as animated auras
+(Tools/media/forge/auras.py); the flat files stay as the tokens' own art: the flare that blooms from a lit mark, the black
+figure under a bare mark, and marks with no aura such as the Bail.
 
     python3 Tools/media/crest_glyphs.py [--out DIR]
 """
@@ -51,9 +49,6 @@ class Pen:
         ry = rx if ry is None else ry
         self.draw.ellipse([(cx - rx) * N, (cy - ry) * N, (cx + rx) * N, (cy + ry) * N], fill=0 if erase else 255)
 
-    def wave(self, x0, x1, y0, y1, amp, turns, w=W, phase=0.0):
-        self.line([(x0 + (x1 - x0) * t / 40 + amp * math.sin(phase + 2 * math.pi * turns * t / 40), y0 + (y1 - y0) * t / 40) for t in range(41)], w)
-
     def spiral(self, cx, cy, r0, r1, turns, w=W, a0=0.0):
         steps = int(60 * turns)
         self.line([(cx + (r0 + (r1 - r0) * i / steps) * math.cos(a0 + 2 * math.pi * turns * i / steps),
@@ -62,14 +57,6 @@ class Pen:
     def star(self, cx, cy, r0, r1, points, a0=-90.0):
         self.poly([(cx + (r1 if i % 2 == 0 else r0) * math.cos(math.radians(a0 + 180 * i / points)),
                     cy + (r1 if i % 2 == 0 else r0) * math.sin(math.radians(a0 + 180 * i / points))) for i in range(2 * points)])
-
-    def shield(self):
-        self.line([(0.2, 0.14), (0.8, 0.14), (0.8, 0.46), (0.68, 0.72), (0.5, 0.88), (0.32, 0.72), (0.2, 0.46), (0.2, 0.14)], 0.075)
-
-    def snow(self, cx, cy, r, w=0.06):
-        for a in (90, 30, 150):
-            dx, dy = r * math.cos(math.radians(a)), r * math.sin(math.radians(a))
-            self.line([(cx - dx, cy - dy), (cx + dx, cy + dy)], w)
 
 
 def glyphs():
@@ -83,59 +70,9 @@ def glyphs():
             return fn
         return wrap
 
-    @make("Weakness")
-    def _(p):
-        p.line([(0.5, 0.06), (0.5, 0.36)], 0.1)
-        p.line([(0.5, 0.48), (0.5, 0.66)], 0.1)
-        p.poly([(0.22, 0.6), (0.78, 0.6), (0.5, 0.96)])
-
-    @make("Burst")
-    def _(p):
-        p.star(0.5, 0.5, 0.17, 0.46, 8)
-
-    @make("Tongue")
-    def _(p):
-        p.line([(0.5, 0.96), (0.5, 0.5)], 0.13)
-        p.line([(0.5, 0.52), (0.34, 0.3), (0.22, 0.24), (0.18, 0.08)], 0.09)
-        p.line([(0.5, 0.52), (0.66, 0.3), (0.78, 0.24), (0.82, 0.08)], 0.09)
-
-    @make("Elements")
-    def _(p):
-        p.line([(0.5, 0.04), (0.96, 0.5), (0.5, 0.96), (0.04, 0.5), (0.5, 0.04)], 0.08)
-        p.line([(0.5, 0.26), (0.5, 0.74)], 0.07)
-        p.line([(0.26, 0.5), (0.74, 0.5)], 0.07)
-
-    @make("Hourglass")
-    def _(p):
-        p.poly([(0.2, 0.06), (0.8, 0.06), (0.5, 0.48)])
-        p.line([(0.5, 0.5), (0.2, 0.94), (0.8, 0.94), (0.5, 0.5)], 0.08)
-        p.poly([(0.32, 0.9), (0.68, 0.9), (0.5, 0.72)])
-
-    @make("Fangs")
-    def _(p):
-        p.arc(0.5, 0.1, 0.4, 30, 150, 0.09)
-        p.poly([(0.22, 0.32), (0.4, 0.34), (0.3, 0.92)])
-        p.poly([(0.6, 0.34), (0.78, 0.32), (0.7, 0.92)])
-
-    @make("Swirl")
-    def _(p):
-        p.spiral(0.5, 0.5, 0.04, 0.42, 2.2, 0.08)
-
-    @make("Eye")
-    def _(p):
-        p.arc(0.5, 0.92, 0.6, -128, -52, 0.08)
-        p.arc(0.5, 0.08, 0.6, 52, 128, 0.08)
-        p.dot(0.5, 0.5, 0.13)
-
     @make("FireTongue")
     def _(p):
         p.poly([(0.5, 0.96), (0.2, 0.62), (0.3, 0.3), (0.38, 0.5), (0.44, 0.04), (0.6, 0.4), (0.7, 0.24), (0.8, 0.62)])
-
-    @make("Siphon")
-    def _(p):
-        p.poly([(0.36, 0.1)] + [(0.36 + 0.2 * math.cos(math.radians(a)), 0.52 + 0.2 * math.sin(math.radians(a))) for a in range(-30, 211, 10)])
-        p.arc(0.52, 0.6, 0.32, -80, 80, 0.07)
-        p.poly([(0.6, 0.86), (0.48, 0.96), (0.5, 0.8)])
 
     @make("Intellect")
     def _(p):
@@ -152,38 +89,6 @@ def glyphs():
     def _(p):
         p.spiral(0.46, 0.56, 0.05, 0.3, 1.4, 0.09, a0=math.pi)
         p.star(0.78, 0.2, 0.04, 0.14, 4)
-
-    @make("Horns")
-    def _(p):
-        p.arc(-0.06, 0.62, 0.46, -60, 40, 0.11)
-        p.arc(1.06, 0.62, 0.46, 140, 240, 0.11)
-        p.line([(0.22, 0.56), (0.78, 0.56)], 0.08)
-        p.line([(0.3, 0.76), (0.7, 0.76)], 0.08)
-
-    @make("Imp")
-    def _(p):
-        p.dot(0.5, 0.6, 0.24, 0.22)
-        p.poly([(0.3, 0.46), (0.14, 0.2), (0.38, 0.4)])
-        p.poly([(0.7, 0.46), (0.86, 0.2), (0.62, 0.4)])
-        p.poly([(0.5, 0.3), (0.42, 0.14), (0.5, 0.02), (0.58, 0.14)])
-        p.dot(0.42, 0.58, 0.04, erase=True)
-        p.dot(0.58, 0.58, 0.04, erase=True)
-        p.line([(0.42, 0.72), (0.58, 0.72)], 0.04, erase=True)
-
-    @make("Voidwalker")
-    def _(p):
-        p.arc(0.5, 0.42, 0.3, 200, 340, 0.1)
-        p.dot(0.5, 0.42, 0.14)
-        p.dot(0.5, 0.42, 0.06, erase=True)
-        p.wave(0.5, 0.5, 0.58, 0.96, 0.08, 1.2, 0.08)
-        p.line([(0.16, 0.5), (0.3, 0.7)], 0.08)
-        p.line([(0.84, 0.5), (0.7, 0.7)], 0.08)
-
-    @make("Succubus")
-    def _(p):
-        p.arc(0.3, 0.34, 0.18, 200, 330, 0.08)
-        p.arc(0.7, 0.34, 0.18, 210, 340, 0.08)
-        p.spiral(0.5, 0.66, 0.04, 0.26, 1.4, 0.07, 3.6)
 
     @make("Bail")
     def _(p):

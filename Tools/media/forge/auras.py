@@ -90,9 +90,7 @@ for name, (art, threshold) in {"Horn": ("Horn.png", 0.5), "Sword": ("Sword.png",
                                "Vial": ("Vial.png", 0.5), "Ward": ("Ward.png", 0.5), "Oath": ("Oath.png", 0.3),
                                "Stain": ("Stain.png", 0.3)}.items():
     MARKS["Effects/" + name] = ("effects", NEUTRAL, (art, threshold))
-# the mage's and warlock's marks (KstyleUI_ActionBars/SlabRanged.lua); Facet and Healthstone are one gem in two lights,
-# and each demon burns twice: in the live pet's green on its sigil (HornsPet for a pet out whose spellbook names none of the four demons) and in fel violet as the
-# sacrificed demon (ImpFel and the rest), while Horns stays the armor perch's violet
+# the mage's and the warlock's rail marks (KstyleUI_ActionBars/SlabRanged.lua); Facet and Healthstone are one gem in two lights
 MARKS.update({
     "Intellect": ("glyphs", "schoolArcane", casters.D["Intellect"]),
     "Facet": ("glyphs", "magic", casters.D["Gem"]),
@@ -100,24 +98,6 @@ MARKS.update({
     "FireTongue": ("glyphs", "schoolFire", casters.D["Flame"]),
     "ChillShard": ("glyphs", "schoolFrost", casters.D["Shard"]),
     "PolyCurl": ("glyphs", "schoolArcane", casters.D["Sheep"]),
-    "Imp": ("glyphs", "schoolNature", casters.D["Imp"]),
-    "Voidwalker": ("glyphs", "schoolNature", casters.D["Voidwalker"]),
-    "Succubus": ("glyphs", "schoolNature", casters.D["Succubus"]),
-    "Fangs": ("glyphs", "schoolNature", casters.D["Felhunter"]),
-    "Horns": ("glyphs", "jewelShard", casters.D["Demon"]),
-    "HornsPet": ("glyphs", "schoolNature", casters.D["Demon"]),
-    "ImpFel": ("glyphs", "jewelShard", casters.D["Imp"]),
-    "VoidwalkerFel": ("glyphs", "jewelShard", casters.D["Voidwalker"]),
-    "SuccubusFel": ("glyphs", "jewelShard", casters.D["Succubus"]),
-    "FangsFel": ("glyphs", "jewelShard", casters.D["Felhunter"]),
-    "Weakness": ("glyphs", "jewelShard", casters.D["BrokenBlade"]),
-    "Tongue": ("glyphs", "schoolArcane", casters.D["Tongues"]),
-    "Burst": ("glyphs", "hostile", casters.LINEART["Burst"]),
-    "Elements": ("glyphs", "schoolFire", casters.LINEART["Elements"]),
-    "Hourglass": ("glyphs", "schoolFrost", casters.LINEART["Hourglass"]),
-    "Swirl": ("glyphs", "totemEarth", casters.LINEART["Swirl"]),
-    "Eye#glyph": ("glyphs", "jewelShard", casters.LINEART["Eye"]),
-    "Siphon": ("glyphs", "healthHostile", casters.LINEART["Siphon"]),
     "Arcane": ("sigils", "pipMageGlow", None),
     "Hourglass#sigil": ("sigils", "pipMageGlow", None),
     "Flame": ("sigils", "pipMageGlow", None),
@@ -130,6 +110,10 @@ MARKS.update({
     "SoulWisp": ("trackers", "jewelShard", casters.D["SoulWisp"]),
     "Gust": ("trackers", "jewelHawk", casters.D["Gust"]),
 })
+# the warlock's marks burn bare on the ring, never on a plate (designs_casters.WARLOCK); each demon burns twice: in the live
+# pet's green on its sigil (HornsPet for a pet out whose spellbook names none of the four demons) and in fel violet as the
+# sacrificed demon (ImpFel and the rest), while Horns stays the armor perch's violet
+MARKS.update({name: ("glyphs", colour, design) for name, (colour, design) in casters.WARLOCK.items()})
 BANDS = {"Gust": 4}  # mark: its strip's length over its height
 # the signature pop-offs (KstyleUI_ActionBars/SlabPopoffs.lua), each sigil in its spell's school. A "popoffs" mark (named
 # Pop/<Art>) draws the sigil of its name as a "sigils" mark does and bakes it into Popoffs/, apart from the crest marks'

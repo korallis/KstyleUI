@@ -1,14 +1,13 @@
 """designs_casters.py: the mage's and warlock's crest marks as layered relief, the figures Tools/media/forge/auras.py lights.
 
-Drawn here: the mage's Intellect, spells and gem, the warlock's four demons, its armor and two of its Curses, the soul
-wisp and the hunter's Quick Shots gust. LINEART seats the six marks Tools/media/crest_glyphs.py draws as line figures
-(three Curses and three torment spires' feet) on the same plate. Each design seats its figure on a plate, as the
-crest's perches and fuse heads draw it; plate=False leaves the figure free. The gem, the wisp and the gust stand free.
+Drawn here: the mage's Intellect, spells and gem, the warlock's four demons, its armor, its five Curses (Weakness,
+Tongues, Recklessness, Elements, Exhaustion) and its three torments' spire feet (Corruption, Agony, Siphon Life), the soul
+wisp and the hunter's Quick Shots gust. Each design seats its figure on a plate, as the crest's mage perches and fuse heads
+draw it; plate=False leaves the figure free. The gem, the wisp, the gust and every warlock mark (WARLOCK) stand free.
 """
 import math
 
-import crest_glyphs
-from relief import Emblem, blob, ellipse, from_image, mask_poly, poly, stroke, transform
+from relief import Emblem, blob, ellipse, mask_poly, poly, stroke, transform
 
 D = {}
 
@@ -257,17 +256,110 @@ def Tongues(plate=True):
     return e.seat() if plate else e.fit()
 
 
-def lineart(name):
-    """A crest_glyphs.py line figure raised as ridges and seated on the plate."""
-    def make():
-        e = Emblem(name)
-        e.add(from_image(crest_glyphs.glyphs()[name].image), h=1.0, r=0.022, base=0.27)
-        return e.seat()
-    make.__name__ = name
-    return make
+@design
+def Agony(plate=True):
+    """Curse of Agony: a burning eye, its slit pupil wide, thorned lashes flaring from the lids."""
+    e = Emblem("Agony")
+    lid = []
+    for k in range(25):
+        t = math.pi * k / 24
+        lid.append((0.5 - 0.42 * math.cos(t), 0.5 - 0.24 * math.sin(t) ** 1.2))
+    for k in range(25):
+        t = math.pi * k / 24
+        lid.append((0.5 + 0.42 * math.cos(t), 0.5 + 0.20 * math.sin(t) ** 1.2))
+    for a in (-62, -36, -12, 12, 36, 62):
+        x, y = 0.5 + 0.30 * math.sin(math.radians(a)), 0.5 - 0.22 * math.cos(math.radians(a)) ** 0.6
+        tip = (0.5 + 0.44 * math.sin(math.radians(a * 1.15)), 0.5 - 0.44 * math.cos(math.radians(a)) ** 0.5)
+        e.add(stroke([(x, y + 0.02), tip], 0.07, 0.008), h=0.7, r=0.02, base=0.3)
+    e.add(mask_poly(lid), h=0.8, r=0.08, base=0.3)
+    e.cut(stroke([(0.12, 0.5), (0.3, 0.38), (0.5, 0.34), (0.7, 0.38), (0.88, 0.5)], 0.02), depth=0.2, r=0.01)
+    e.add(ellipse(0.5, 0.5, 0.17), h=1.0, r=0.07, base=0.6)
+    e.cut(blob([(0.5, 0.36), (0.535, 0.5), (0.5, 0.64), (0.465, 0.5)], 10), depth=0.55, r=0.02)
+    e.add(ellipse(0.555, 0.445, 0.025), h=1.15, r=0.02, base=0.9)
+    return e.seat() if plate else e.fit()
 
 
-LINEART = {name: lineart(name) for name in ("Burst", "Elements", "Hourglass", "Swirl", "Eye", "Siphon")}
+@design
+def Corruption(plate=True):
+    """Corruption: three tapered tendrils of shadow wound into one vortex about a dark heart."""
+    e = Emblem("Corruption")
+    for arm in range(3):
+        pts = []
+        for k in range(29):
+            t = k / 28
+            a = math.radians(arm * 120 + 300 * t - 90)
+            r = 0.07 + 0.37 * t
+            pts.append((0.5 + r * math.cos(a), 0.5 + r * math.sin(a)))
+        e.add(stroke(pts, 0.15, 0.012), h=0.85, r=0.045, base=0.3)
+    e.add(ellipse(0.5, 0.5, 0.13), h=1.0, r=0.08, base=0.5)
+    e.cut(ellipse(0.5, 0.5, 0.05), depth=0.45, r=0.025)
+    return e.seat() if plate else e.fit()
+
+
+@design
+def SiphonLife(plate=True):
+    """Siphon Life: a drop of blood, a thread of its life drawn off it in a widening spiral."""
+    e = Emblem("SiphonLife")
+    pts = []
+    for k in range(49):
+        t = k / 48
+        a = math.radians(-90 + 400 * t)
+        r = 0.20 + 0.25 * t
+        pts.append((0.5 + r * math.cos(a), 0.56 + 0.92 * r * math.sin(a)))
+    e.add(stroke(pts, 0.085, 0.012), h=0.75, r=0.025, base=0.3)
+    drop = blob([(0.5, 0.20), (0.56, 0.36), (0.66, 0.52), (0.66, 0.66), (0.5, 0.78), (0.34, 0.66), (0.34, 0.52), (0.44, 0.36)], 14)
+    e.add(drop, h=1.0, r=0.09, base=0.45)
+    e.add(ellipse(0.43, 0.60, 0.035, 0.06, 20), h=1.15, r=0.03, base=0.9)
+    return e.seat() if plate else e.fit()
+
+
+@design
+def Recklessness(plate=True):
+    """Curse of Recklessness: a jagged war cry, eight uneven spikes bursting from a cracked core."""
+    e = Emblem("Recklessness")
+    pts = []
+    for k in range(16):
+        a = math.radians(-90 + 22.5 * k + (4 if k % 4 == 1 else -3 if k % 4 == 3 else 0))
+        r = (0.48 if k % 4 == 0 else 0.38) if k % 2 == 0 else 0.16
+        pts.append((0.5 + r * math.cos(a), 0.5 + r * math.sin(a)))
+    e.add(poly(pts), h=0.8, r=0.05, base=0.25, prof="lin")
+    e.add(ellipse(0.5, 0.5, 0.15), h=1.0, r=0.08, base=0.55)
+    e.cut(stroke([(0.42, 0.40), (0.52, 0.49), (0.47, 0.54), (0.58, 0.62)], 0.022, smooth=False), depth=0.3, r=0.01)
+    return e.seat() if plate else e.fit()
+
+
+@design
+def Elements(plate=True):
+    """Curse of the Elements: four element shards (flame, wave, stone, gust) cracking apart round a broken ring."""
+    e = Emblem("Elements")
+    e.add(stroke([(0.5 + 0.2 * math.cos(math.radians(a)), 0.5 + 0.2 * math.sin(math.radians(a))) for a in range(-80, 260, 10)], 0.05), h=0.7,
+          r=0.02, base=0.3)
+    shard = [(0.5, 0.02), (0.6, 0.15), (0.5, 0.30), (0.4, 0.15)]
+    for k in range(4):
+        e.add(transform(poly(shard), rot=90 * k), h=0.95, r=0.04, base=0.4, prof="lin")
+    e.cut(transform(stroke([(0.5, 0.09), (0.5, 0.23)], 0.018, smooth=False), rot=0), depth=0.25, r=0.008)
+    e.cut(transform(stroke([(0.45, 0.13), (0.5, 0.17), (0.55, 0.13)], 0.016), rot=90), depth=0.25, r=0.008)
+    e.cut(transform(stroke([(0.44, 0.16), (0.56, 0.16)], 0.016, smooth=False), rot=180), depth=0.25, r=0.008)
+    e.cut(transform(stroke([(0.45, 0.20), (0.5, 0.12), (0.55, 0.20)], 0.016, smooth=False), rot=270), depth=0.25, r=0.008)
+    e.add(ellipse(0.5, 0.5, 0.08), h=1.0, r=0.05, base=0.6)
+    return e.seat() if plate else e.fit()
+
+
+@design
+def Exhaustion(plate=True):
+    """Curse of Exhaustion: an hourglass, its sand running out in a thin stream."""
+    e = Emblem("Exhaustion")
+    for y in (0.08, 0.92):
+        e.add(stroke([(0.18, y), (0.82, y)], 0.08, smooth=False), h=1.0, r=0.03, base=0.5)
+    for x in (0.24, 0.76):
+        e.add(stroke([(x, 0.1), (x, 0.9)], 0.04, smooth=False), h=0.85, r=0.015, base=0.45)
+    glass = blob([(0.30, 0.13), (0.70, 0.13), (0.68, 0.30), (0.53, 0.48), (0.53, 0.52), (0.68, 0.70), (0.70, 0.87), (0.30, 0.87), (0.32, 0.70),
+                  (0.47, 0.52), (0.47, 0.48), (0.32, 0.30)], 10)
+    e.add(glass, h=0.6, r=0.05, base=0.25)
+    e.add(blob([(0.40, 0.33), (0.60, 0.33), (0.51, 0.45), (0.49, 0.45)], 8), h=0.8, r=0.03, base=0.5)
+    e.add(stroke([(0.5, 0.47), (0.5, 0.74)], 0.014, smooth=False), h=0.85, r=0.006, base=0.6)
+    e.add(blob([(0.34, 0.85), (0.42, 0.74), (0.5, 0.71), (0.58, 0.74), (0.66, 0.85)], 10), h=0.85, r=0.03, base=0.5)
+    return e.seat() if plate else e.fit()
 
 
 @design
@@ -310,3 +402,23 @@ def Gust():
     e.add(mask_poly(vane), h=1.0, r=0.008, base=0.5)
     e.add(stroke([(fx + 0.012, fy), (fx - length * 1.12, fy + band * 0.015)], 0.006, smooth=False), h=1.1, r=0.003, base=0.8)
     return e
+
+
+def free(name):
+    """A design with no plate, so its light burns bare on the ring."""
+    def make():
+        return D[name](plate=False)
+    make.__name__ = name
+    return make
+
+
+# The warlock's marks (KstyleUI_ActionBars/SlabRanged.lua) by texture name: the Core/Tokens.lua colour its seat burns it in
+# and its free design. Eye keeps the "#glyph" tag that tells it from the rail's Eye sigil.
+WARLOCK = {name: (colour, free(design)) for name, colour, design in (
+    ("Imp", "schoolNature", "Imp"), ("Voidwalker", "schoolNature", "Voidwalker"), ("Succubus", "schoolNature", "Succubus"),
+    ("Fangs", "schoolNature", "Felhunter"), ("Horns", "jewelShard", "Demon"), ("HornsPet", "schoolNature", "Demon"),
+    ("ImpFel", "jewelShard", "Imp"), ("VoidwalkerFel", "jewelShard", "Voidwalker"), ("SuccubusFel", "jewelShard", "Succubus"),
+    ("FangsFel", "jewelShard", "Felhunter"), ("Weakness", "jewelShard", "BrokenBlade"), ("Tongue", "schoolArcane", "Tongues"),
+    ("Burst", "hostile", "Recklessness"), ("Elements", "schoolFire", "Elements"), ("Hourglass", "schoolFrost", "Exhaustion"),
+    ("Swirl", "totemEarth", "Corruption"), ("Eye#glyph", "jewelShard", "Agony"), ("Siphon", "healthHostile", "SiphonLife"),
+)}

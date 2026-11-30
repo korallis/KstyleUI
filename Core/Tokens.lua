@@ -581,7 +581,10 @@ end
 TEXTURES.auraTrackerSoulWisp = { file = "Textures\\Auras\\Trackers\\SoulWisp.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 }
 TEXTURES.trackerWisp.aura = "auraTrackerSoulWisp"
 for _, name in ipairs({ "auraGlyphFacet", "auraGlyphHealthstone", "auraSigilArcane", "auraSigilCrystal", "auraSigilCurse", "auraSigilFlame",
-	"auraSigilHorns", "auraSigilHourglass", "auraSigilShade", "auraSigilVoid", "auraSigilVortex", "auraTrackerSoulWisp" }) do
+	"auraSigilHorns", "auraSigilHourglass", "auraSigilShade", "auraSigilVoid", "auraSigilVortex", "auraTrackerSoulWisp", "auraGlyphBurst",
+	"auraGlyphElements", "auraGlyphEye", "auraGlyphFangs", "auraGlyphHorns", "auraGlyphHourglass", "auraGlyphImp", "auraGlyphSiphon",
+	"auraGlyphSuccubus", "auraGlyphSwirl", "auraGlyphTongue", "auraGlyphVoidwalker", "auraGlyphWeakness", "auraGlyphHornsPet", "auraGlyphImpFel",
+	"auraGlyphVoidwalkerFel", "auraGlyphSuccubusFel", "auraGlyphFangsFel" }) do
 	TEXTURES[name].span = 1.25
 end
 TEXTURES.auraTrackerGust = { file = "Textures\\Auras\\Trackers\\Gust.png", rows = 8, columns = 2, frames = 16, seconds = 1.44 }
