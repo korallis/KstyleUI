@@ -1,4 +1,6 @@
 -- test-actionbars-crest-switch.lua: Show the crest off builds no crest and starts no crest listener; on, off, on again, combat, restriction, profile and Frames.
+local part = ... or 1
+assert(part == 1 or part == 2 or part == 3, "unknown crest switch part")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
@@ -152,6 +154,7 @@ local function Clean(env, K, what)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. AB.Errors(env))
 end
 
+if part == 1 then
 -- Off from login, every class: the slab plate seats bars 1 and 2, and no crest piece or crest listener exists.
 for _, class in ipairs(CLASSES) do
 	local env, K, ns, seen, prompted = Start(class, { crest = false })
@@ -183,6 +186,8 @@ do
 	Clean(env, K, "split with the crest off")
 end
 
+end
+if part == 2 then
 -- A mage who can conjure a mana gem and carries one: the crest hangs the gem with its low-mana glow.
 local function Mage(e)
 	e._known = { [759] = true }
@@ -371,6 +376,8 @@ do
 	Clean(env, K, "profiles")
 end
 
+end
+if part == 3 then
 -- Frames: the switch belongs to Medallions; the Frames row, the totem bar, the stance rim and their listeners run
 -- as they do with the crest on.
 local function Warrior(e)
@@ -538,4 +545,5 @@ do
 	Clean(env, K, "totems pin the crest")
 end
 
-print("ok crest switch")
+end
+print("ok crest switch part " .. part)

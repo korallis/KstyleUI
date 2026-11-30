@@ -1,4 +1,6 @@
 -- test-setup-editmode-extra-bars.lua: picking Three rows of five, Two rows on the slab, Beside the slab or Off out of combat re-runs Setup's Edit Mode restyle in its stamped mode, so Blizzard's tracked buff icons and bars stay clear of the lifted cooldown rows, cast bars, unit frames and bars 4 and 5, and of KstyleUI's drawn cooldown rows with the icons above the drawn utility row, with bars 1 and 2 joined, after Beside the slab, and with Join off and bar 2 at Button size 64; Off puts both back, a viewer the player moved without KstyleUI's stamp stays through each pick, also through the automatic resizes Three rows of five and Beside the slab cause at 1366x768, at 5120x1440 a HUD width change or a switch to a saved profile with Off and another HUD width after a pick that left the interface size alone still re-places a viewer with no stamp, and nothing is written to Edit Mode in combat, nor tried (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons; Two rows on the slab and Beside the slab from a stub-client report that picking Two rows on the slab left the utility row 3.27 units into the tracked buff icons at 1920x1080, 29.54 with Join off and bar 2 at 64; the HUD width and profile switch cases and the refused save attempts from the code reviews of that fix).
+local role = ... or "DPS"
+assert(role == "DPS" or role == "Tank" or role == "Healer", "unknown setup role")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local VIEWER, BUFF_ICON, BUFF_BAR = EditModeFake.VIEWER, EditModeFake.BUFF_ICON, EditModeFake.BUFF_BAR
@@ -18,7 +20,7 @@ end
 local LABELS = { fives = "Three rows of five", rows = "Two rows on the slab", beside = "Beside the slab" }
 local SCREENS = { { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 5120, 1440 } }
 local checked = 0
-for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
+for _, name in ipairs({ role }) do
 	for _, screen in ipairs(SCREENS) do
 		local state = { saved = {}, active = 1 }
 		local where = name .. " at " .. screen[1] .. "x" .. screen[2]
@@ -114,6 +116,7 @@ for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
 	end
 end
 
+if role == "DPS" then
 -- 1366x768 is a 16:9 screen where Three rows of five lowers the automatic interface size, so Scale's refit
 -- reaches Setup's ScaleChanged restyle as well as the preset's own.
 local Suite = dofile("Tools/regression/suite_env.lua")
@@ -262,4 +265,5 @@ env.RunTimers()
 assert(K.Store.Module("ActionBars").extraBarsApplied == "off", "5120x1440: the saved profile has Off applied")
 assert(Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX ~= 100, "5120x1440: switching from Two rows on the slab to a saved profile with Off and another HUD width re-places a viewer with no stamp, as the switch does without the pick")
 assert(#env._errors + K.ErrorCount() == 0, "5120x1440: no Lua error")
-print("ok setup editmode extra bars: " .. checked .. " role and screen cases, the 1366x768 automatic resizes, the drawn cooldown rows, and a HUD width change and a profile switch after a pick")
+end
+print("ok setup editmode extra bars: " .. role .. ", " .. checked .. " screen cases")
