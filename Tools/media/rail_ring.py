@@ -1,8 +1,8 @@
 """Render the crest rail's icon ring, Media/Textures/Medallions/Auras/RailRing.png, in Blender and bake it into a flipbook.
 
 When the rail shows each medal's spell icon (railRing in Core/Tokens.lua, docs/medallions-effects.md#crest-rail), a ready
-medal burns inside this ring instead of its sigil's aura, tinted in the rail's colour: a thin bright band hugs the medal's
-rim at 62% of the cell's radius, two brighter arcs run round it, and soft tongues of light lick outward from it, rising
+medal burns inside this ring instead of its sigil's aura, tinted in the rail's colour: a thin bright band lies on the medal's
+metal rim at 62% of the cell's radius (the rail draws the cell 1.3 times the medal across), two brighter arcs run round it, and soft tongues of light lick outward from it, rising
 and falling as they turn, so the icon in the centre stays clear and the ring reads as live fire, never as a frame.
 Blender (EEVEE, orthographic, black world, emission only) renders 32 frames of one whole loop of a flat disc whose
 emission is worked out per point from its radius and angle; every term turns a whole number of times per loop, so the
