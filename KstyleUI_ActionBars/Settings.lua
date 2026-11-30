@@ -303,6 +303,18 @@ local function Unplace(settings, key)
 	kept[key].wrote = nil
 end
 
+local function Recover(settings, key)
+	local kept = settings.slabPrevious[key]
+	local wrote = kept and kept.wrote
+	if not wrote or wrote.anchor ~= "BOTTOM" then return end
+	local link = K.Layout.Saved("actionbars." .. key)
+	if link and link.attachTo ~= nil and link.attachTo ~= "" then return end
+	local layouts = K.Setup.Layouts
+	local _, _, usual = layouts.MedallionsGroup(K.Scale.Aspect())
+	if math.abs(wrote.x) <= (layouts.MEDALLIONS_HUB_GAP + usual) / 2 + PLACE_SLACK then return end
+	Unplace(settings, key)
+end
+
 local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
 
 function ns.ApplyExtraBars()
@@ -493,6 +505,9 @@ function ns.SettleJoin(seat)
 			K.Callbacks.Fire("SettingChanged", "ActionBars", "slabApplied", true)
 		end
 		return
+	end
+	if settings.slabApplied == "detached" and settings.slab == false then
+		for _, key in ipairs(PAIR) do Recover(settings, key) end
 	end
 	if settings.slabApplied ~= "unset" or settings.slab ~= false then return end
 	local covered = ns.Slab.Covered()
