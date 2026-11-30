@@ -2029,6 +2029,19 @@ local function Restyle()
 	end
 end
 
+local restyleQueued = false
+
+local function QueuedRestyle()
+	restyleQueued = false
+	Restyle()
+end
+
+local function QueueRestyle()
+	if restyleQueued then return end
+	restyleQueued = true
+	Combat.Queue(QueuedRestyle)
+end
+
 local function RestyleLifted()
 	local lifted = {}
 	for i = 1, #order do
@@ -2094,7 +2107,7 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 end)
 
 ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
-	if module == "ActionBars" and key == "extraBarsApplied" or key ~= "enabled" and ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then Combat.Queue(Restyle) end
+	if module == "ActionBars" and key == "extraBarsApplied" or key ~= "enabled" and ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then QueueRestyle() end
 	local field = module == "ActionBars" and type(key) == "string" and key:match("^bar[45]%.(.+)$")
 	if (field == "rows" or field == "perRow" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled")
 		and ns.Store.Module("ActionBars").extraBarsApplied ~= "off" then
