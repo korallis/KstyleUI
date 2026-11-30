@@ -21,9 +21,10 @@ function M.Expected(handle, assets, width, height, subtle)
 	if handle.kind == "ring" then
 		local side = math.min(w, h)
 		if side < 24 or subtle then return {} end
-		local ring = assets["Ring" .. side] and side or math.ceil(side / 2) * 2
-		while ring > 24 and not assets["Ring" .. ring] do ring = ring - 1 end
-		local names = { assets["Ring" .. ring] and "Ring" .. ring or nil }
+		local even = math.ceil(side / 2) * 2
+		local ring = assets["Ring" .. side] and side or assets["Ring" .. even] and even or assets["Ring" .. (even + 2)] and even + 2
+		if not ring then return {} end
+		local names = { "Ring" .. ring }
 		local hole = 80
 		for _, n in ipairs({ 80, 70, 60, 52, 44, 38, 32, 28, 24, 20, 17, 14 }) do
 			if n >= side / 2 + 1 then hole = n end
