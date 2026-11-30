@@ -8,7 +8,7 @@ local STATES = { ready = true, cap = true, tide = true, mantle = true, levelup =
 
 -- The crest story RENDER_FX=crest plays: a target at 0 s, the target lost at 4 s (the crest settles), combat at 10 s.
 -- The hub's loops run at each phase's speed, which the harness's clock does not scale, so the story starts each loop
--- from its own run time and turns the rune ring by hand, as the harness draws no Rotation animation.
+-- from its own run time and turns the bezel's ticks by hand, as the harness draws no Rotation animation.
 local CREST = { { at = 0, speed = 1 }, { at = 4, speed = 0.5, rest = true }, { at = 10, speed = 2.25 } }
 local BREATH, RUNE_TURN = 4.2, 90
 

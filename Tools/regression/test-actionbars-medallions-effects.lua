@@ -1,4 +1,4 @@
--- test-actionbars-medallions-effects.lua: the Medallions slab's motion: a proc draws a class-colour border inside its socket and runs a loop clipped to the socket's opening, and pulses the hub's crest and glyphs, and its hide stops all of it; entering combat fires the bezel's wave, crest flash and slab sweep and speeds the rune ring, and leaving settles it; with no target or proc the resting crest holds its runes, drops its sheen and sparks and breathes at half speed until a target or a proc wakes it, and Calm crest at rest off keeps the full idle motion; a level-up paints the plaque gold, writes the caption and plays the burst and its shock, not the combat wave; motion off places everything with no animation, the Ambient hub effects switch off stills and hides the hub's loops while flashes still fire, and the effects layer's Calm keeps the idle loops and one-shot flares but holds the slot loop and particles; the crest comes from KstyleUI.Medallions.Crest when it answers, which reads KstyleUI.MedallionAssets by the player's race and class, else a placeholder; slots wear the recessed socket, with the keybind only on a slot that holds an action; none of it runs under Frames; and the RENDER_FX=crest render story rests and wakes the crest through the addon's own events.
+-- test-actionbars-medallions-effects.lua: the Medallions slab's motion: a proc draws a class-colour border inside its socket and runs a loop clipped to the socket's opening, and pulses the hub's crest and glyphs, and its hide stops all of it; entering combat fires the bezel's wave, crest flash and slab sweep and speeds the bezel's ticks, and leaving settles it; with no target or proc the resting crest holds its ticks, drops its sheen and sparks and breathes at half speed until a target or a proc wakes it, and Calm crest at rest off keeps the full idle motion; a level-up paints the plaque gold, writes the caption and plays the burst and its shock, not the combat wave; motion off places everything with no animation, the Ambient hub effects switch off stills and hides the hub's loops while flashes still fire, and the effects layer's Calm keeps the idle loops and one-shot flares but holds the slot loop and particles; the crest comes from KstyleUI.Medallions.Crest when it answers, which reads KstyleUI.MedallionAssets by the player's race and class, else a placeholder; slots wear the recessed socket, with the keybind only on a slot that holds an action; none of it runs under Frames; and the RENDER_FX=crest render story rests and wakes the crest through the addon's own events.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function New(opts)
@@ -74,13 +74,13 @@ do
 	for _, sweep in ipairs(Slab.frame.sweeps) do
 		assert(sweep.anim:IsPlaying() and sweep.move:GetOffset() * sweep.side > 0, "light runs along the slab both ways")
 	end
-	assert(hub.runes.turn:GetAnimationSpeedMultiplier() > 1, "the rune ring turns faster in combat")
+	assert(hub.runes.turn:GetAnimationSpeedMultiplier() > 1, "the bezel's ticks turn faster in combat")
 	assert(hub.wings == nil, "the hub has no wings to slide")
 	env.SetCombat(false)
 	assert(not Slab.InCombat(), "leaving combat is seen")
-	assert(hub.runes.turn:GetAnimationSpeedMultiplier() == 1, "the rune ring settles")
+	assert(hub.runes.turn:GetAnimationSpeedMultiplier() == 1, "the bezel's ticks settle")
 
-	assert(Kinds(hub.runes.turn).Rotation >= 1 and hub.runes.turn:GetLooping() == "REPEAT" and hub.runes.turn:IsPlaying(), "the rune ring turns (the glyph band's tide and ink layers turn in the same group, SlabGlyphs.lua)")
+	assert(Kinds(hub.runes.turn).Rotation >= 1 and hub.runes.turn:GetLooping() == "REPEAT" and hub.runes.turn:IsPlaying(), "the bezel's ticks turn (the glyph band's tide and ink layers turn in the same group, SlabGlyphs.lua)")
 	assert(hub.glow.breath:IsPlaying() and hub.glow.breath:GetLooping() == "BOUNCE", "the glow breathes")
 	env.RunTimers()
 	assert(K.Effects.Holder("hub") == nil, "the proc's hold on the hub has ended")
@@ -91,10 +91,10 @@ do
 		end
 		return n
 	end
-	assert(hub.runes.turn:IsPaused() and not hub.sheen.run:IsPlaying() and Alive() == 0, "at rest with no target the crest holds its runes where they are and drops the sheen and sparks")
+	assert(hub.runes.turn:IsPaused() and not hub.sheen.run:IsPlaying() and Alive() == 0, "at rest with no target the crest holds its ticks where they are and drops the sheen and sparks")
 	assert(hub.glow.breath:IsPlaying() and hub.bloom.breath:IsPlaying() and hub.glow.breath:GetAnimationSpeedMultiplier() == 0.5, "and only breathes, at half speed")
 	env.SetTarget(true)
-	assert(hub.runes.turn:IsPlaying() and hub.runes.turn:GetAnimationSpeedMultiplier() == 1, "a target wakes the rune ring")
+	assert(hub.runes.turn:IsPlaying() and hub.runes.turn:GetAnimationSpeedMultiplier() == 1, "a target wakes the bezel's ticks")
 	assert(hub.sheen.run:IsPlaying(), "the sheen passes")
 	local alive = Alive()
 	assert(alive > 0 and alive < #hub.particles, "calm keeps a few particles alive")
