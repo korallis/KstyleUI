@@ -670,6 +670,9 @@ local function Seat(r, at)
 	seat.struck = Cue({ seat.bursting, seat.dip, seat.flash }, BURST_RUN + CLAIM_PAD)
 	seat:SetScript("OnEnter", Hover)
 	seat:SetScript("OnLeave", Unhover)
+	seat:HookScript("OnShow", function()
+		Widgets.Reanchor(seat)
+	end)
 	return seat
 end
 

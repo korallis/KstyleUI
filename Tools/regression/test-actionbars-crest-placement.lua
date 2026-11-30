@@ -14,9 +14,7 @@ local function Centre(region)
 	return (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, r[3] - r[1]
 end
 
--- AGENTS.md, Draw on first show: every shown texture under a crest or rail shown again has a valid rect. The slab's own
--- crest already leaves some hub textures invalid on staging (a separate fix), so this counts only the ones a move or
--- a show adds.
+-- AGENTS.md, Draw on first show: every shown texture under a crest or rail shown again has a valid rect.
 local function Undrawn(frame, into)
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
@@ -53,8 +51,6 @@ assert(K.Store.Module("Crest").placement == "slab" and K.Store.Module("Crest").r
 assert(not Layout.Live(CREST) and not Layout.Live(RAIL), "in the slab neither the crest nor the rail element is live")
 assert(hub:GetParent() ~= Slab.crest, "in the slab the crest is not on its element")
 local gap0 = Gap()
-local before = {}
-for _, t in ipairs(Undrawn(hub, {})) do before[t] = true end
 local x0 = Centre(hub)
 assert(gap0 > 100, "in the slab bars 1 and 2 leave the crest's gap, got " .. gap0)
 
@@ -121,11 +117,8 @@ for _, key in ipairs({ CREST, RAIL }) do
 	assert(Layout.Set(key, "shown", "always"))
 	env.RunTimers()
 end
-local added = 0
-for _, t in ipairs(Undrawn(Slab.rail, Undrawn(hub, {}))) do
-	if not before[t] then added = added + 1 end
-end
-assert(added == 0, added .. " more shown textures under the crest and rail have no valid rect after moving and showing again")
+local undrawn = #Undrawn(Slab.rail, Undrawn(hub, {}))
+assert(undrawn == 0, undrawn .. " shown textures under the crest and rail have no valid rect after moving and showing again")
 K.Options.Write("Crest", "rail", "crest")
 env.RunTimers()
 

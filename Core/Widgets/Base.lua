@@ -2697,6 +2697,44 @@ function Widgets.MayMove(frame)
 	return not protected
 end
 
+local anchors = {}
+local function Open(object)
+	local check = object.CanBeAccessedInContext
+	if type(check) ~= "function" then return true end
+	local ok, allowed = pcall(check, object)
+	return ok and not IsSecret(allowed) and allowed ~= false
+end
+local function Shown(region)
+	local shown = region:IsShown()
+	return not IsSecret(shown) and shown == true
+end
+
+function Widgets.Reanchor(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		local count = Shown(region) and region:GetObjectType() == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+		local plain = count > 0
+		for i = 1, count do
+			local at = (i - 1) * 5
+			anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
+			for j = at + 1, at + 5 do plain = plain and not IsSecret(anchors[j]) end
+			plain = plain and anchors[at + 1] ~= nil
+		end
+		if plain then
+			region:ClearAllPoints()
+			for i = 1, count do
+				local at = (i - 1) * 5
+				region:SetPoint(anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5])
+			end
+		end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if Open(child) and child:GetObjectType() ~= "AuraContainer" then
+			local protected = child:IsProtected()
+			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
+		end
+	end
+end
+
 local escapes = setmetatable({}, { __mode = "k" })
 local watchingCombat = false
 

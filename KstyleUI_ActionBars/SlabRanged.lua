@@ -571,6 +571,7 @@ local function Lost(m, level, k, x, y)
 		l.breath:Stop()
 	end)
 	seat:HookScript("OnShow", function()
+		Widgets.Reanchor(seat)
 		Mourn(m)
 	end)
 	return l
@@ -1006,6 +1007,9 @@ local function Burn(m, l)
 	l.burn:ClearAllPoints()
 	l.burn:SetPoint("CENTER", l.seat, "CENTER", 0, 0)
 	l.burn:Hide()
+	l.burn:HookScript("OnShow", function()
+		Widgets.Reanchor(l.burn)
+	end)
 	l.fire = Medals.Mark(m, l.burn, "glyphHound", l.size, "hostile")
 	if m.sized then
 		for i = first, #m.parts do
