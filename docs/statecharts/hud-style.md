@@ -82,7 +82,7 @@ stateDiagram-v2
 
 ## Crest placement
 
-The Crest page (`Crest.placement`, saved in the `Crest` section) decides where a joined crest sits under Medallions. In the slab is today's crest in the gap between bars 1 and 2. Free closes that gap to the bars' own spacing, keeps the joined slab, and stands the crest on the live `actionbars.crest` Layout element, at first centred clear above the slab (and above Two rows on the slab or Three rows of five). Split bars always use the element, whichever is picked. `Layouts.CrestFree` is the one reader; `Slab.Refresh`, `Layouts.ActionBarPlace`, `Layouts.CrestPlace` and the fit all ask it.
+The Crest page (`Crest.placement`, saved in the `Crest` section) decides where a joined crest sits under Medallions. In the slab is today's crest in the gap between bars 1 and 2. Free to move closes that gap to the bars' own spacing, keeps the joined slab, and stands the crest on the live `actionbars.crest` Layout element, at first centred clear above the slab (and above Two rows on the slab or Three rows of five). Split bars always use the element, whichever is picked. `Layouts.CrestFree` is the one reader; `Slab.Refresh`, `Layouts.ActionBarPlace`, `Layouts.CrestPlace` and the fit all ask it.
 
 ```mermaid
 stateDiagram-v2
@@ -95,9 +95,9 @@ stateDiagram-v2
     SlabWaiting --> InSlab : combat ends
 ```
 
-- Waiting: the setting is saved, but the crest, its secure travel button and the bars hold their places; `Slab.Refresh` holds and queues itself through `Combat.Queue` (`Later`), and the move happens once on `PLAYER_REGEN_ENABLED`. Each switch to Free also puts the Crest element back at its default place, through `Combat.Queue`.
+- Waiting: the setting is saved, but the crest, its secure travel button and the bars hold their places; `Slab.Refresh` holds and queues itself through `Combat.Queue` (`Later`), and the move happens once on `PLAYER_REGEN_ENABLED`. Each switch to Free to move also puts the Crest element back at its default place, through `Combat.Queue`.
 - Free: bars 1 and 2 close the gap (`Layouts.HubGap`), and the player and target cast bars and the class resource lift by half the ring and the slab's pad (`Layouts.CrestLift`) so the crest above the slab clears them.
-- The rail (`Crest.rail`): On the crest keeps the cooldown rail over the crest, so it follows every crest move. Free reparents it to its own `actionbars.rail` element, live while the rail is shown, and it then moves alone; the crest moves without it. The rail element starts 165 units above the crest's default place.
+- The rail (`Crest.rail`): On the crest keeps the cooldown rail over the crest, so it follows every crest move. Free to move reparents it to its own `actionbars.rail` element, live while the rail is shown, and it then moves alone; the crest moves without it. The rail element starts 165 units above the crest's default place.
 - What each piece shows (`Crest.show.<piece>`): Always, In combat, When it needs you (in combat or with a target) or Never. Never is the piece's Action Bars switch off, so nothing is built for it; the two stay in step both ways. The page listens for `PLAYER_REGEN_DISABLED`, `PLAYER_REGEN_ENABLED` and `PLAYER_TARGET_CHANGED` only while some piece uses In combat or When it needs you, and repaints the crest only when a piece's visibility changes.
 - Centrepiece size (`Crest.centrepiece`, 0.6 to 1.3) scales the power orb about the crest's centre; the ring keeps its size.
 
