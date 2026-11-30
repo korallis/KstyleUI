@@ -545,7 +545,7 @@ end
 for _, name in ipairs({
 	"ArcLeft", "ArcPet", "ArcRight", "ArmorArcane", "ArmorFrost", "Bail", "Beast", "BlackArrow", "Burst", "Cheetah",
 	"ChillShard", "Compass", "Counter", "Elements", "Eye", "Facet", "Fangs", "FireTongue", "Frost", "Haunch", "Hawk", "Horns", "Hound", "Hourglass",
-	"Imp", "Intellect", "Lacerate", "MarkReticle", "Mongoose", "Monkey", "Pack", "PolyCurl", "Raptor", "RimLeft",
+	"Imp", "Intellect", "Lacerate", "MarkReticle", "Mongoose", "Monkey", "Pack", "PolyCurl", "Raptor", "RimLeft", "Runes",
 	"Scorpid", "Serpent", "Siphon", "Succubus", "Swirl", "Tongue", "Trueshot", "Viper", "ViperSting", "Voidwalker", "Weakness",
 	"Wild", "Wyvern"
 }) do
@@ -564,6 +564,11 @@ for _, name in ipairs({
 	TEXTURES[name].forged = true
 end
 TEXTURES.glyphHealthstone = { file = "Textures\\Glyphs\\Facet.png" }
+for name, tint in pairs({ ArmorFrost = false, ArmorArcane = false, Runes = false, Frost = false, MarkReticle = false, ArcRight = true }) do
+	local token = "auraBand" .. name
+	TEXTURES[token] = { file = "Textures\\Auras\\Bands\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, tint = tint }
+	TEXTURES["glyph" .. name].aura = token
+end
 for name, base in pairs({ HornsPet = "Horns", ImpFel = "Imp", VoidwalkerFel = "Voidwalker", SuccubusFel = "Succubus", FangsFel = "Fangs" }) do
 	TEXTURES["glyph" .. name] = { file = TEXTURES["glyph" .. base].file }
 end

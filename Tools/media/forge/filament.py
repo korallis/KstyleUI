@@ -1,7 +1,7 @@
 """filament.py: Forge Demonic Sacrifice's rim line into Media/Textures/Glyphs/RimLeft.png as a strand of fel light.
 
 The art is a square window onto the crest in hub units (the ring is 150 across), 62 across centred at -72, 0, as
-Tools/media/crest_breakout.py seats the other band art, so the status bar KstyleUI_ActionBars/SlabRanged.lua draws over it
+Tools/media/forge/breakouts.py seats the other band art, so the status bar KstyleUI_ActionBars/SlabRanged.lua draws over it
 drains along the rim. Blender renders the strand: a fine glowing core 75 out from 156 to 204 degrees, two thinner strands
 twisting round it and a few embers caught in the twist, its light swelling and thinning along the arc. The render is
 reduced in linear light with a soft glow and stored white, alpha the brightness, drawn ADD and tinted by the crest.

@@ -261,10 +261,12 @@ end
 
 -- The owner's choice (review of 5fd726b9): a motion level changed in combat applies at once, to every cue. Under hidden values the engine keeps each slot's cues, so
 -- no slot that still holds a moving cue may reach the screen at Calm or Off: its layer is dark and a copy bound for the level in use shows instead.
--- Each of the warlock's four torment spires burns an aura that holds its first frame while auras are secret, as the crown pips' do
--- (Core/Widgets/ClassPip.lua), so at Full under hidden values those four loops stay dark; every other cue, the spires' end warnings
--- among them, shows again.
-local HELD = { WARLOCK = 4 }
+-- Each of the warlock's four torment spires, and each band piece's Blender flip-book drained along its fill (Medals.Drain: the
+-- hunter's stings and Hunter's Mark, the mage's armors, frost and spell fuse, the warlock's curses), burns an aura that holds its first
+-- frame while auras are secret, as the crown pips' do (Core/Widgets/ClassPip.lua), so at Full under hidden values those loops stay
+-- dark and their still copies show; every other cue, the spires' end warnings among them, shows again. The counts are the loops each
+-- class's test build seats.
+local HELD = { HUNTER = 7, MAGE = 4, WARLOCK = 9 }
 local function Quieted(env, K, class)
 	env.SetCombat(true)
 	local full = #Moving(env)
@@ -783,7 +785,8 @@ local function Unknown(...)
 	end
 	return set
 end
--- Each build seats one choice per seat: a mage who conjures no gem wears the Intellect perch, one without the Scorch talents stacks Winter's Chill embers, and a
+-- Each build seats one choice per seat: a mage without the Scorch talents stacks Winter's Chill embers (one who conjures no gem wears Arcane Intellect's runes, a
+-- band drained along its fill that burns no flame copy, so it is not counted here), and a
 -- warlock who makes no healthstone wears the armor perch. The counts are the fires each fed seat shows: one head or perch, a fire per curse (five), per Torment
 -- foot (four) and per stack ember (five, the spec's stacks); one sacrificed demon, the Imp's buff fed alone; one gust; and a sigil per cooldown-row family with
 -- an aura sheet that the crest rail does not hold. The rail takes the class's long cooldowns and the player's own racial, so the row keeps the potions and the
@@ -793,7 +796,7 @@ end
 -- one more of the row's cooldowns and the row keeps four.
 for _, build in ipairs({
 	{ "MAGE", { crestYourSpell = 1, crestCooldowns = 9 } },
-	{ "MAGE", { crestSchool = 5, crestManaGem = 1 }, Unknown({ 10054, 10053, 3552, 759 }, { 11095, 12872, 12873 }) },
+	{ "MAGE", { crestSchool = 5 }, Unknown({ 10054, 10053, 3552, 759 }, { 11095, 12872, 12873 }) },
 	{ "WARLOCK", { crestTorments = 4, crestCurse = 5, crestDemon = 1, crestCooldowns = 9 } },
 	{ "WARLOCK", { crestHealthstone = 1 }, Unknown({ 11730, 11729, 5699, 6202, 6201 }) },
 	{ "HUNTER", { crestGust = 1, crestCooldowns = 4 } },

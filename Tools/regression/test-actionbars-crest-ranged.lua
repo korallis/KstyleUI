@@ -571,7 +571,28 @@ end
 do
 	local env, K, ns = New("MAGE", { known = { 168, 1459, 116, 118, 2136 } })
 	local intellect, shows = Piece(ns, "crestManaGem", 2)
-	assert(intellect and shows and intellect.spec.spells[1] == 1459, "before a gem, Arcane Intellect perches on the lower right")
+	assert(intellect and shows and intellect.spec.spells[1] == 1459, "before a gem, Arcane Intellect lights its runes on the lower right band")
+	-- The approved crest plan: Arcane Intellect as violet runes lit on the ring, burning down with the buff, and its book flaring when it drops.
+	local runes = intellect.lits[1]
+	local function Drained(frame)
+		for _, region in ipairs(frame._regions or {}) do
+			if tostring(((region._state or {}).Texture or {})[1]):find("Auras\\Bands\\Runes.png", 1, true) then return region end
+		end
+		for _, kid in ipairs(frame._kids or {}) do
+			local found = Drained(kid)
+			if found then return found end
+		end
+	end
+	assert(runes.art:GetStatusBarTexture():GetTexture():find("Glyphs\\Runes.png", 1, true) and Drained(intellect), "the runes band burns its Blender sheet along its fill")
+	Slots.Set(env, "player", { { id = 1459, icon = 135932, start = 0, duration = 1800 } })
+	assert(runes:IsShown(), "your Arcane Intellect lights the runes")
+	local flare = runes.flareGate and runes.flareGate.lit and runes.flareGate.lit.flare
+	local book = false
+	for _, region in ipairs(flare and flare._regions or {}) do
+		book = book or tostring(((region._state or {}).Texture or {})[1]):find("Auras\\Glyphs\\Intellect.png", 1, true) ~= nil
+	end
+	assert(book, "its book is the flare that fires when the runes drop")
+	Slots.Set(env, "player", {})
 	local rail = Seated(ns, "crestRail")
 	assert(rail and rail.made.blast and not select(2, Piece(ns, "crestCounterspell", 2)), "before Counterspell, Fire Blast stands on the mage's rail, not on the lower left")
 	local chill, cs = Piece(ns, "crestFrozen", 2)

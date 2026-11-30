@@ -127,16 +127,17 @@ for name, colour in (("Infusion", "schoolHoly"), ("Focus", "schoolArcane"),
 KEPT = {"Pop/Infusion"}
 
 
-def picture(path, mirror=False):
-    """A shipped picture's silhouette (alpha) raised by its own shading (luminance), left where it stands in its box;
-    mirror turns it left for right, since a flip-book cannot mirror its cells by texture coordinates."""
+def picture(path, mirror=False, threshold=0.35):
+    """A shipped picture's silhouette (alpha above threshold) raised by its own shading (luminance), left where it stands
+    in its box; mirror turns it left for right, since a flip-book cannot mirror its cells by texture coordinates. A
+    picture of light carries its bloom in its alpha, so its figure takes a higher threshold to keep only the light itself."""
     def design():
         im = Image.open(ROOT / path).convert("RGBA").resize((N, N), Image.LANCZOS)
         if mirror:
             im = im.transpose(Image.FLIP_LEFT_RIGHT)
         px = np.asarray(im, np.float32) / 255
         e = Emblem(Path(path).stem)
-        e.M = ndi.binary_opening(px[..., 3] > 0.35, iterations=2)
+        e.M = ndi.binary_opening(px[..., 3] > threshold, iterations=2)
         luma = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
         e.H = np.where(e.M, 0.35 + 0.65 * ndi.gaussian_filter(luma, 2.0), 0).astype(np.float32)
         return e
@@ -159,6 +160,16 @@ MARKS["FireTrapFuse"] = ("sigils", "schoolFire", "FireTrap")
 MARKS["HawkPerch"] = ("figures", "gilt", picture("Media/Textures/Medallions/Hawks/HawkSigil.png"))
 MARKS["HawkPerchMirror"] = ("figures", "gilt", picture("Media/Textures/Medallions/Hawks/HawkSigil.png", True))
 MARKS.update({f"Arrow{angle}": ("figures", "giltLit", picture(f"Media/Textures/Pips/PipArrow{angle}.png")) for angle in (105, 90, 75)})
+
+# The ranged crest's aura-fed break-out bands (KstyleUI_ActionBars/SlabRanged.lua Band and Mark), baked into
+# Bands/<Name>.png: the figure of Blender's picture of the piece (Tools/media/forge/breakouts.py) as moving light, played
+# clipped to the band's fill (Medals.Drain) so it burns down with the aura, or looped over the emblem for Hunter's Mark.
+# The armors, Frost Nova's frost, Arcane Intellect's runes and Hunter's Mark keep their one spell's colour; the right band's
+# fuse carries many spells, so it bakes neutral light the crest tints. The left and pet bands fill from cooldowns, stacks
+# and health, not from an aura slot, so they keep the flat Blender picture alone.
+for name, colour in (("ArmorFrost", "schoolFrost"), ("ArmorArcane", "schoolArcane"), ("Runes", "schoolArcane"),
+                     ("Frost", "schoolFrost"), ("MarkReticle", "hostile"), ("ArcRight", NEUTRAL)):
+    MARKS[name + "#band"] = ("bands", colour, picture(f"Media/Textures/Glyphs/{name}.png", threshold=0.72))
 
 # Every other crown piece (Core/Widgets/ClassPip.lua): a "pips" mark is the lit picture of Media/Textures/Pips/Pip<Art><angle>.png
 # where it stands, in its class's glow colour, baked into Pips/<Name><angle>.png. The paladin's shards are the mage's

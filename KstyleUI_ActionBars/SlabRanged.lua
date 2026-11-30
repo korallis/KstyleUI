@@ -32,7 +32,7 @@ local OPENING = { { 0, 1, 0.06 }, { 1, 0.3, 0.1 }, { 0.3, 1, 0.08 }, { 1, 0.3, 0
 local GROW = { { 0, 1, 0.6 } }
 local BAND = {
 	right = { "glyphArcRight", 64, 0, 58 }, left = { "glyphArcLeft", -64, 0, 58 }, pet = { "glyphArcPet", 42, -46, 42 },
-	rim = { "glyphRimLeft", -72, 0, 62 }, armor = { "glyphArmorFrost", -37, 51, 64 }, frost = { "glyphFrost", 0, -39, 108 }, mark = { "glyphMarkReticle", -56, 0, 36 },
+	rim = { "glyphRimLeft", -72, 0, 62 }, armor = { "glyphArmorFrost", -37, 51, 64 }, runes = { "glyphRunes", 46, -47, 64 }, frost = { "glyphFrost", 0, -39, 108 }, mark = { "glyphMarkReticle", -56, 0, 36 },
 }
 local EMBLEM, PERCH_LEFT, PERCH_RIGHT, PENDANT, SIGIL = { 0, 0 }, { Polar(73, 228) }, { Polar(74, 312) }, { Polar(80, 312) }, { Polar(56, 184) }
 local LOOKS = {
@@ -293,6 +293,17 @@ local function Band(p, each, level, band, horizontal, white, k)
 	lit.art:SetPoint("CENTER", p, "CENTER", 0, 0)
 	Timed(lit, lit.art)
 	lit.flicker = ns.Slab.Flicker(blink)
+	local token = select(5, Tokens.Texture(each.art or band[1]))
+	if token and not Medals.twin then
+		Medals.Later(p, rawget(each, "spells") or each.known or each.spells, function()
+			local moving, still = Medals.Drain(p, lit.art, token, band[4] * k, Medals.Seals(p, lit, level + 2))
+			if select(6, Tokens.Flipbook(token)) then
+				moving:SetVertexColor(Lift(each.color, white))
+				still:SetVertexColor(Lift(each.color, white))
+			end
+			lit.art:GetStatusBarTexture():SetAlpha(0)
+		end)
+	end
 	return lit, light
 end
 
@@ -360,6 +371,18 @@ local function Armor(parent, spec, level, form)
 	return p
 end
 
+local function Runic(parent, spec, level, form)
+	local band = BAND.runes
+	local p, k = Window(parent, level, band, form)
+	p.add(Medals.Texture(p, "BACKGROUND", 0, band[1], "steel", band[4] * k)):SetAlpha(0.3)
+	local lit = Band(p, spec, level + 1, band, true, 0.35, k)
+	lit.art:SetReverseFill(true)
+	for _, flare in ipairs(Medals.Flare(p, lit, level + 6, spec.glyph, 30 * k, nil, spec.color)) do
+		flare:SetPoint("CENTER", p, "CENTER", 0, 0)
+	end
+	return p
+end
+
 local function Frozen(parent, spec, level, form)
 	local band = BAND.frost
 	local p, k = Window(parent, level, band, form)
@@ -380,6 +403,10 @@ local function Mark(parent, spec, level, form)
 	lit.art = p.add(Medals.Texture(light, "ARTWORK", 0, band[1], "white", band[4] * k, "ADD"))
 	lit.art:SetVertexColor(Lift(spec.color, 0.2))
 	lit.loops = { Medals.Steps(light, GLEAM, true), Bloom(lit.art, 1.25).play }
+	if select(5, Tokens.Texture(band[1])) and not Medals.twin then
+		lit.sheet = Medals.Sheet(p, light, band[1], band[4] * k)
+		lit.sheet:SetPoint("CENTER", p, "CENTER", 0, 0)
+	end
 	lit.flicker = ns.Slab.Flicker(blink)
 	return p
 end
@@ -1550,7 +1577,7 @@ if CLASS == "MAGE" then
 		{ key = "crestManaGem", seat = PENDANT, choices = {
 			{ build = Gem, look = "gem", size = GEM, feed = "item", items = GEMS, color = "magic", lowMana = 0.3,
 				known = function() return Medals.Known(CONJURE) or Have(GEMS) and CONJURE[#CONJURE] end },
-			{ build = Effect, seat = PERCH_RIGHT, size = PERCH, look = "glyph", glyph = "glyphIntellect", feed = "aura", spells = INTELLECT, color = "schoolArcane" },
+			{ build = Runic, seat = At(BAND.runes), glyph = "glyphIntellect", feed = "aura", spells = INTELLECT, color = "schoolArcane" },
 		} },
 		{ key = "crestCounterspell", seat = PERCH_LEFT, build = Effect, look = "shard", feed = "cooldown", choices = {
 			{ known = { 2139 }, color = "magic" },
