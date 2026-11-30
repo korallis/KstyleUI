@@ -289,8 +289,8 @@ end
 
 local function Unplace(settings, key)
 	local kept = settings.slabPrevious
-	local wrote = kept[key] and kept[key].wrote
-	if not wrote or kept.layout ~= K.Layout.Identity() then return end
+	local wrote = type(kept[key]) == "table" and kept[key].wrote
+	if type(wrote) ~= "table" or kept.layout ~= K.Layout.Identity() then return end
 	local entry = K.Layout.Saved("medallions:actionbars." .. key)
 	for _, field in ipairs(PLACE_FIELDS) do
 		if not entry or entry[field] ~= wrote[field] then return end
@@ -303,16 +303,31 @@ local function Unplace(settings, key)
 	kept[key].wrote = nil
 end
 
-local function Recover(settings, key)
+local function Finite(value)
+	return type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+local function Release(settings, key)
 	local kept = settings.slabPrevious[key]
-	local wrote = kept and kept.wrote
-	if not wrote or wrote.anchor ~= "BOTTOM" then return end
+	local wrote = type(kept) == "table" and kept.wrote
+	if type(wrote) ~= "table" or wrote.anchor ~= "BOTTOM" or not Finite(wrote.x) or not Finite(wrote.y) then return end
 	local link = K.Layout.Saved("actionbars." .. key)
 	if link and link.attachTo ~= nil and link.attachTo ~= "" then return end
 	local layouts = K.Setup.Layouts
-	local _, _, usual = layouts.MedallionsGroup(K.Scale.Aspect())
-	if math.abs(wrote.x) <= (layouts.MEDALLIONS_HUB_GAP + usual) / 2 + PLACE_SLACK then return end
+	local width = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars." .. key, "medallions")
+	if not width or math.abs(wrote.x) - width / 2 >= layouts.MEDALLIONS_HUB_GAP / 2 - PLACE_SLACK then return end
 	Unplace(settings, key)
+end
+
+function ns.ReleasePlaces()
+	local settings = K.Store.Module("ActionBars")
+	if settings.slabApplied ~= "detached" or settings.slab ~= false or K.HudStyle.Current() ~= "medallions" then return end
+	if InCombatLockdown() then
+		ns.settlePending = true
+		ns.QueueApply()
+		return
+	end
+	for _, key in ipairs(PAIR) do Release(settings, key) end
 end
 
 local EXTRA_BARS = { "bar1", "bar2", "bar4", "bar5" }
@@ -507,7 +522,7 @@ function ns.SettleJoin(seat)
 		return
 	end
 	if settings.slabApplied == "detached" and settings.slab == false then
-		for _, key in ipairs(PAIR) do Recover(settings, key) end
+		for _, key in ipairs(PAIR) do Release(settings, key) end
 	end
 	if settings.slabApplied ~= "unset" or settings.slab ~= false then return end
 	local covered = ns.Slab.Covered()
