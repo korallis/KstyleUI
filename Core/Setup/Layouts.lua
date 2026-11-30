@@ -453,8 +453,6 @@ function Layouts.CrestFree(saved)
 	return ns.Store.Module("Crest").placement == "free" and saved.crest ~= false and Layouts.SlabJoined(saved)
 end
 
--- Crest.look on the Crest page: "full", "minimal" or "off". Off is the Action Bars page's Show the crest switch off, which
--- Crest.lua keeps in step with Crest.look, so a crest switched off on either page reads off here.
 function Layouts.CrestLook(saved)
 	local loaded = ns.Store.IsLoaded()
 	saved = saved or loaded and ns.Store.Module("ActionBars") or {}
@@ -467,13 +465,10 @@ function Layouts.CrestScale(saved)
 	return Layouts.CrestLook(saved) == "minimal" and Layouts.CREST_MINIMAL or 1
 end
 
--- The Crest element's side: the ring at the crest's scale, with the hub gap's margin on each side.
 function Layouts.CrestSide(saved)
 	return Layouts.MEDALLIONS_RING * Layouts.CrestScale(saved) + Layouts.MEDALLIONS_HUB_GAP - Layouts.MEDALLIONS_RING
 end
 
--- Joined bars 1 and 2 keep the crest's side between them while it sits in the slab, and close to their own spacing
--- while it stands Free or is off. Split bars keep the full gap whatever the crest's look.
 function Layouts.HubGap(class, saved)
 	saved = saved or ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	if not Layouts.SlabJoined(saved) then return Layouts.MEDALLIONS_HUB_GAP end
@@ -1572,8 +1567,6 @@ function Layouts.CrestLift(key, free)
 	local fives = key == "combattext.player" and ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied == "fives"
 	if free == nil then free = Layouts.CrestFree() end
 	if not ((FREE_COLUMN[key] or fives) and free) then return 0 end
-	-- A full ring's lift whatever the crest's look: lifted only by a Minimal ring's height, the swing timer meets the pet
-	-- frame at 1280x720 (test-layout-crest-look).
 	return Layouts.MEDALLIONS_RING / 2 + Layouts.MEDALLIONS_SLAB.pad
 end
 

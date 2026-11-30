@@ -586,8 +586,6 @@ local function BuildMoments(hub)
 	hub.caption = caption
 end
 
--- The scale Crest.look draws the crest at (Minimal draws it smaller). The one drawn holds through combat, so a look
--- picked in combat leaves the crest, its element and the secure travel button over it as they are until combat ends.
 local function Look()
 	if not (state.look and InCombatLockdown()) then
 		local layouts = Layouts()

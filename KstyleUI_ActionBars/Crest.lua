@@ -133,8 +133,6 @@ function Show.Visible(key)
 	return ns.Stored(key) ~= false and not ns.crestHidden[key]
 end
 
--- Off is the Action Bars page's Show the crest switch off: the switch decides, so a look of Off with the switch on
--- reads Full, and the switch off reads Off whatever look was picked.
 local function Look(store, bars)
 	if bars.crest == false then return "off" end
 	return store.look ~= "off" and LOOKS[store.look] and store.look or "full"
