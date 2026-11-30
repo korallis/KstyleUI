@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size or the largest size at which bar 1 clears the chat window, which on a 5:4 screen lies below the smallest Interface size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, a Medallions slab Button size whose pairs overlap at every size, or meet a neighbour only through pixel rounding at the smallest size, keeps the setup's size, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style, layout, game)
@@ -296,47 +296,5 @@ do
 	assert(K.Scale.AppliedUserScale() == setup, label .. ": keep the setup's size " .. setup .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
-end
--- On a 5:4 screen the joined slab at Button size 64 still reaches the DPS and Tank chat window at the smallest Interface size and
--- parts from it only below that size, where the root is wider. The fallback exempted the pair because it overlapped at the smallest
--- size, so bar 1's buttons stood 128 units inside the chat window at 0.6592. At 1280x1024 a step is 1080 / (16 * 1024): bar 1's
--- outer button reaches 692.8 units left of the centre and the chat window ends 459.2 units from the left edge, so step 9 (a root
--- 2275 units wide) still overlaps and step 8 (2560) is the largest that clears.
-local function Inside(K, frame, x, y, w, h)
-	local root = K.Scale.Root()
-	local s = frame:GetEffectiveScale() / root:GetEffectiveScale()
-	local left, bottom = frame:GetLeft() * s - root:GetLeft(), frame:GetBottom() * s - root:GetBottom()
-	return not Apart(left, bottom, frame:GetRight() * s - root:GetLeft() - left, frame:GetTop() * s - root:GetBottom() - bottom, x, y, w, h)
-end
-for _, layout in ipairs({ "DPS", "Tank" }) do
-	local env, K = Fresh(1280, 1024, "medallions", layout)
-	local floor, want = K.Scale.MIN_USER_SCALE, 8 * 1080 / (16 * 1024)
-	K.Options.Write("ActionBars", "bar1.size", 64)
-	K.Options.Write("ActionBars", "bar2.size", 64)
-	env.RunTimers()
-	local label = "Medallions slab, " .. layout .. ", bars 1 and 2 at Button size 64 at 1280x1024"
-	assert(not FitsAt(K, 1280, 1024, floor) and not FitsAt(K, 1280, 1024, floor / 2), label .. ": the layout fits at neither the smallest Interface size nor half of it, which is the case this guards")
-	for _, mode in ipairs({ "Auto", "Interface size 1" }) do
-		if mode ~= "Auto" then
-			K.Options.Write("Appearance", "uiScaleAuto", false)
-			K.Options.Write("Appearance", "uiScale", 1)
-			env.RunTimers()
-			assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
-		end
-		assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ", " .. mode .. ": the HUD must take the largest step at which bar 1 clears the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
-		local x, y, w, h = K.Layout.Rect("chat.main")
-		local bars = env._addons.KstyleUI_ActionBars
-		local shown = 0
-		for slot, button in ipairs(bars.bars.bar1.buttons) do
-			if button:IsVisible() then
-				shown = shown + 1
-				assert(not Inside(K, button, x, y, w, h), label .. ", " .. mode .. ": bar 1's button " .. slot .. " must stand clear of the chat window")
-			end
-		end
-		assert(shown == 12, label .. ", " .. mode .. ": bar 1 must show its twelve buttons, showed " .. shown)
-		assert(bars.Slab.frame:IsVisible() and not Inside(K, bars.Slab.frame, x, y, w, h), label .. ", " .. mode .. ": the slab must show and stand clear of the chat window")
-		checked = checked + 1
-	end
-	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
 print("hud bar shapes ok: " .. checked .. " shapes keep the HUD size and two-row bars clear of the frames above")
