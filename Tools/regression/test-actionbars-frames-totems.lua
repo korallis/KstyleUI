@@ -167,6 +167,8 @@ end
 
 -- Clearance: the row and Earth's open fan (seven choices) at four screen sizes, in each layout and arrangement.
 for _, size in ipairs(SIZES) do
+	-- Each size builds a whole HUD of about 1.2 GB; freeing the last size's before the next keeps the peak near one HUD, under the runner's memory budget.
+	collectgarbage("collect")
 	local env, K, ns = New(size)
 	local st, Layouts = ns.Totems.state, K.Setup.Layouts
 	local root = K.Scale.Root():GetEffectiveScale()
