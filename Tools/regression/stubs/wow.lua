@@ -19,9 +19,11 @@ end
 -- it. Only an environment made while the global PIXEL_AUDIT is set records it (pixel_audit_lib.lua).
 -- The kit's placement helpers (Widgets.Point, Fill and Size) place for their caller, so a region they place is the
 -- caller's: the first addon file up the stack outside them. When the kit replays a placement (on a rescale or a size
--- change), the region keeps the file that placed it first (KEEP).
+-- change), or Widgets.Reanchor anchors a region again at the points it already has with its own SetPoint calls, the
+-- region keeps the file that placed it first (KEEP).
 local HELPERS = { Point = true, Fill = true, Size = true }
 local REPLAYS = { PlaceAgain = true, Reown = true, Refollow = true, Refill = true }
+local REANCHORS = { Reanchor = true }
 local KIT = "Core/Widgets/Base.lua"
 local KEEP = {}
 local function origin()
@@ -34,7 +36,7 @@ local function origin()
 		local source = info.source
 		if source:sub(1, 1) == "@" and not source:find("Tools/regression/stubs/", 1, true) then
 			local path = source:sub(2):gsub("^%./", "")
-			if path == KIT and helped and (info.name == nil or REPLAYS[info.name]) then
+			if path == KIT and (REANCHORS[info.name] or helped and (info.name == nil or REPLAYS[info.name])) then
 				return KEEP
 			elseif path == KIT and (helped or HELPERS[info.name]) then
 				helped = true
