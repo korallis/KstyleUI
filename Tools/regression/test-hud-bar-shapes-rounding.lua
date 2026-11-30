@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by under a pixel keeps the HUD at the largest step under the size limit, under Auto and under Interface size 1, with the cast bars on the player and target frames ending on bars 1 and 2, while a rounding touch of more than a pixel still keeps the step below and a real overlap of under a pixel still fails the fit test.
+-- test-hud-bar-shapes-rounding.lua: with bars 1 and 2 joined in the Medallions slab at Button size 59, bar 1 stands a fraction of a unit under the player frame, so a size where pixel rounding alone makes them meet by under a pixel keeps the HUD at the largest step under the size limit under Auto (a chosen Interface size 1 applies its own step), with the cast bars on the player and target frames ending on bars 1 and 2, while a rounding touch of more than a pixel still keeps the step below and a real overlap of under a pixel still fails the fit test.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout)
@@ -28,7 +28,7 @@ local function Gap(K, width, height, label)
 end
 
 -- KSTY-315: rounding overlapped bar 1 and the player frame at four of the five steps under the size limit, where the chat
--- window meets the pet bar (KSTY-293), so the HUD at 2560x1080 fell from 13 / 16 to 10 / 16, under Auto and under Interface size 1.
+-- window meets the pet bar (KSTY-293), so the HUD at 2560x1080 fell from 13 / 16 to 10 / 16 under Auto.
 do
 	local width, height = 2560, 1080
 	local env, K = Fresh(width, height, "DPS")
@@ -38,11 +38,15 @@ do
 	assert(gap > 0 and gap * want < 1, label .. ": bar 1 stands clear of the player frame by less than a pixel, which is the case this guards, got " .. gap .. " units")
 	assert(K.Scale.MaxUserScale() < 14 / 16, label .. ": the chat window must still meet the pet bar below the next step, got a limit of " .. K.Scale.MaxUserScale())
 	assert(K.Scale.AppliedUserScale() == want, label .. ": keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+	-- A chosen size is the player's: Interface size 1 applies 16 / 16 though the chat window then meets the pet bar, and Auto
+	-- comes back to the largest step under the limit.
 	K.Options.Write("Appearance", "uiScaleAuto", false)
 	K.Options.Write("Appearance", "uiScale", 1)
 	env.RunTimers()
-	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
-	assert(K.Scale.AppliedUserScale() == want, label .. ", Interface size 1: keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+	assert(K.Scale.IsAuto() == false and K.Scale.AppliedUserScale() == 16 / 16, label .. ", Interface size 1: the HUD must take the step nearest 1, got " .. K.Scale.AppliedUserScale())
+	K.Options.Write("Appearance", "uiScaleAuto", true)
+	env.RunTimers()
+	assert(K.Scale.AppliedUserScale() == want, label .. ", Auto again: keep the largest step under the size limit, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 
 	-- At this size rounding makes bar 1 meet the player frame, and a cast bar that filled the frames' reserve covered the top
 	-- pixel row of bars 1 and 2 while casting. The cast bars end on the last whole pixel inside the reserve instead.

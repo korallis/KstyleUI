@@ -135,8 +135,8 @@ local SCREENS = {
 	{ 5120, 1440 }, { 3840, 1080 }, { 3840, 2160 }, { 2383, 1540 }, { 3456, 2234 },
 }
 local REQUESTS = { 0.6, 16 / 19, 1.5 }
-local function Profile(name, requested, bar3, threat)
-	local profile = { Appearance = { uiScale = requested }, Layout = { preset = name } }
+local function Profile(name, requested, bar3, threat, auto)
+	local profile = { Appearance = { uiScale = requested, uiScaleAuto = auto }, Layout = { preset = name } }
 	for _, element in ipairs(Layouts.ELEMENTS) do
 		profile[element.module] = { enabled = true }
 	end
@@ -183,33 +183,41 @@ for _, mode in ipairs({ { bar3 = false }, { bar3 = true }, { bar3 = false, threa
 					assert(not PhysicalFit(name, width, height, larger, enabled), label .. ": no larger sampled scale fits")
 				end
 			end
-			for _, requested in ipairs(REQUESTS) do
+			-- Auto stays within the preset cap; a chosen size is the player's and applies as chosen, past the cap too.
+			for _, requested in ipairs({ "auto", unpack(REQUESTS) }) do
+				local auto = requested == "auto"
 				local moved = { anchor = "BOTTOMLEFT", x = 91, y = 77, width = 401, height = 263 }
 				local menv, MK = CoreEnv.New({
 					width = width, height = height, fit = true,
 					saved = {
 						version = K.Store.DB_VERSION,
 						account = { setupSeen = true },
-						profiles = { Default = Profile(name, requested, bar3, threat) },
+						profiles = { Default = Profile(name, auto and 1 or requested, bar3, threat, auto or nil) },
 						layouts = { Default = { ["chat.main"] = CoreEnv.DeepCopy(moved) } },
 					},
 				})
 				CoreEnv.Boot(menv)
 				local applied = MK.Scale.AppliedUserScale()
-				local expected = math.min(requested, cap)
 				local where = label .. " requested " .. requested
 				local active = MK.Setup.Layouts.Enabled(name, MK.Store.Profile())
 				assert(CoreEnv.DeepEqual(active, enabled), where .. ": the profile snapshot matches the independently selected switches")
-				assert(math.abs(MK.Scale.MaxUserScale() - cap) < 1e-9, where .. ": service uses the preset cap")
-				assert(math.abs(applied - expected) < 1e-9, where .. ": service applies the capped size")
-				assert(MK.Scale.UserScale() == requested and MK.Appearance.Get("uiScale") == requested, where .. ": the request remains saved and readable")
+				if auto then
+					assert(MK.Scale.IsAuto() and math.abs(MK.Scale.MaxUserScale() - cap) < 1e-9, where .. ": Auto uses the preset cap")
+					assert(applied <= cap + 1e-9, where .. ": Auto applies a size within the cap, got " .. applied)
+					capped = capped + 1
+				else
+					assert(not MK.Scale.IsAuto() and MK.Scale.MaxUserScale() == MK.Scale.MAX_USER_SCALE, where .. ": a chosen size is not held to the preset cap")
+					assert(math.abs(applied - requested) < 1e-9, where .. ": service applies the chosen size")
+					assert(MK.Scale.UserScale() == requested and MK.Appearance.Get("uiScale") == requested, where .. ": the request remains saved and readable")
+				end
 				assert(CoreEnv.DeepEqual(MK.Store.Layout()["chat.main"], moved), where .. ": moved elements are unchanged")
 				assert(math.abs(MK.Scale.Root():GetEffectiveScale() * 1080 / 768 - applied) < 1e-9, where .. ": applied size drives the root")
-				local fits, failure = PhysicalFit(name, width, height, applied, enabled)
-				assert(fits, where .. ": " .. tostring(failure))
-				assert(Layouts.Fits(name, K.Scale.CanvasWidth(width, height), height, applied, enabled), where .. ": predicate agrees with the independent rects")
+				if applied <= cap + 1e-9 then
+					local fits, failure = PhysicalFit(name, width, height, applied, enabled)
+					assert(fits, where .. ": " .. tostring(failure))
+					assert(Layouts.Fits(name, K.Scale.CanvasWidth(width, height), height, applied, enabled), where .. ": predicate agrees with the independent rects")
+				end
 				assert(#menv._errors == 0, tostring(menv._errors[1]))
-				capped = capped + 1
 			end
 			local fitsAbove, binding = PhysicalFit(name, width, height, cap + 1e-6, enabled)
 			assert(not fitsAbove, label .. ": the independent model finds the binding at the boundary")
@@ -282,7 +290,8 @@ do
 	assert(Layouts.Enabled("Tank", profile)["databars.strip2"], "Show a second data bar (strip.second) counts the second bar")
 end
 
--- Exercise live resizing when the shown boss frames tighten the cap.
+-- A chosen size is the player's: showing boss frames that tighten the screen's fit, in or out of combat, leaves it alone with
+-- no chat line, and a profile switch applies that profile's own size. The HUD once shrank to the fit and said so in chat.
 do
 	local function Boss(requested, shown)
 		local profile = Profile("Healer", requested)
@@ -302,60 +311,32 @@ do
 	local root = MK.Scale.Root()
 	local setScale, resized = root.SetScale, 0
 	root.SetScale = function(self, value)
-		assert(not menv.InCombatLockdown(), "the clamp must never resize protected descendants during combat")
+		assert(not menv.InCombatLockdown(), "the root must never resize protected descendants during combat")
 		resized = resized + 1
 		return setScale(self, value)
 	end
-	local off = MK.Scale.AppliedUserScale()
+	local ML = MK.Setup.Layouts
+	local function Fit()
+		return ML.ScaleLimit(MK.Scale.CanvasWidth(1920, 1080), 1080, "Healer", ML.Enabled("Healer", MK.Store.Profile()), MK.HudStyle.Current())
+	end
+	local chosen, without = MK.Scale.AppliedUserScale(), Fit()
+	assert(chosen == 1.5 and without < chosen, "the chosen size applies past the fit")
 	menv._printed = {}
 	MK.Options.Write("UnitFrames", "boss.enabled", true)
-	local on = MK.Scale.AppliedUserScale()
-	assert(on < off and resized == 1, "showing colliding boss frames recomputes the cap and resizes once")
-	assert(#menv._printed == 1 and CoreEnv.Printed(menv, "to keep enabled elements on screen and apart"), "one line explains the resize")
-	assert(CoreEnv.Printed(menv, string.format("%.1f%%", on * 100)), "the explanation names the new size")
+	assert(Fit() < without, "showing the boss frames tightens the fit, which is the case this guards")
+	assert(MK.Scale.AppliedUserScale() == chosen and resized == 0 and #menv._printed == 0, "showing boss frames keeps the chosen size, with no resize or chat line")
 	assert(MK.Scale.UserScale() == 1.5 and MK.Appearance.Get("uiScale") == 1.5, "showing boss frames preserves the saved request")
-	MK.Options.Write("UnitFrames", "boss.enabled", true)
-	assert(resized == 1 and #menv._printed == 1, "a duplicate show neither resizes nor prints")
-	MK.Options.Write("UnitFrames", "boss.enabled", false)
-	assert(math.abs(MK.Scale.AppliedUserScale() - off) < 1e-9, "hiding them restores the larger saved size up to its cap")
-	assert(#menv._printed == 1, "growing after a hide needs no warning")
-	menv._printed, resized = {}, 0
-	menv.SetCombat(true)
-	MK.Options.Write("UnitFrames", "boss.enabled", true)
-	assert(MK.Scale.AppliedUserScale() == off and resized == 0 and #menv._printed == 0, "showing in combat leaves the root and messages unchanged")
-	menv.FireEvent("PLAYER_REGEN_ENABLED")
-	assert(resized == 0, "a regen event while still locked cannot flush the clamp")
-	menv.SetCombat(false)
-	assert(math.abs(MK.Scale.AppliedUserScale() - on) < 1e-9 and resized == 1 and #menv._printed == 1, "after combat the pending clamp resizes and explains it once")
 	MK.Options.Write("UnitFrames", "boss.enabled", false)
 	menv.SetCombat(true)
 	MK.Options.Write("UnitFrames", "boss.enabled", true)
-	MK.Options.Write("UnitFrames", "boss.enabled", false)
-	menv._printed, resized = {}, 0
 	menv.SetCombat(false)
-	assert(MK.Scale.AppliedUserScale() == off and resized == 0 and #menv._printed == 0, "a show reverted during combat causes no resize or stale warning")
-	MK.Options.Write("UnitFrames", "boss.enabled", true)
 	MK.Modules.Disable("UnitFrames")
-	assert(MK.Scale.AppliedUserScale() == off, "direct module disable recomputes the active set")
-	menv._printed = {}
 	MK.Modules.Enable("UnitFrames")
-	assert(MK.Scale.AppliedUserScale() == on and #menv._printed == 1, "direct module enable reapplies the clamp and one explanation")
-	MK.Modules.Disable("UnitFrames")
-	menv.SetCombat(true)
-	menv._printed, resized = {}, 0
-	MK.Options.Write("UnitFrames", "enabled", true)
-	assert(MK.Scale.AppliedUserScale() == off and resized == 0 and #menv._printed == 0, "module enable and its clamp both wait for combat")
-	menv.SetCombat(false)
-	assert(MK.Scale.AppliedUserScale() == on and resized == 1 and #menv._printed == 1, "the module-start and scale queues do not duplicate the post-combat clamp")
-	MK.Options.Write("UnitFrames", "boss.enabled", false)
-	menv._printed = {}
+	assert(MK.Scale.AppliedUserScale() == chosen and resized == 0 and #menv._printed == 0, "a show in combat and a module switch keep the chosen size too")
 	MK.Store.SetProfile("WithBoss")
-	assert(MK.Scale.AppliedUserScale() == on and #menv._printed == 1, "switching to a profile with the boss frames shown recomputes the cap")
-	MK.Store.SetProfile("Default")
-	menv._printed = {}
+	assert(MK.Scale.AppliedUserScale() == chosen, "a profile with the boss frames shown keeps its chosen size")
 	MK.Store.SetProfile("Small")
-	assert(MK.Scale.UserScale() == 0.7 and MK.Scale.AppliedUserScale() == 0.7, "profile changes apply the new request before the cap")
-	assert(#menv._printed == 0, "a smaller profile request does not print a stale clamp size or claim an unclamped request was resized to fit")
+	assert(MK.Scale.UserScale() == 0.7 and MK.Scale.AppliedUserScale() == 0.7 and #menv._printed == 0, "a profile switch applies that profile's own size")
 	assert(MK.ErrorCount() == 0 and #menv._errors == 0, tostring(menv._errors[1]))
 end
 
@@ -403,7 +384,7 @@ do
 	assert(not Layouts.Fits("DPS", 2383, 1540, env.Secret(1)), "secret scales are refused without arithmetic")
 end
 
--- Display changes restore as much of the saved request as the new aspect can fit, without rewriting it.
+-- A chosen size stays as chosen through display and preset changes, which never rewrite it.
 do
 	local screen = { 2383, 1540 }
 	local menv, MK = CoreEnv.New({
@@ -414,19 +395,18 @@ do
 		end,
 	})
 	CoreEnv.Boot(menv)
-	local narrow = MK.Scale.AppliedUserScale()
+	assert(MK.Scale.AppliedUserScale() == 1.5 and Layouts.ScaleLimit(2383, 1540, "DPS") < 1.5, "the chosen size applies past the narrower screen's fit")
 	screen[1], screen[2] = 5120, 1440
 	menv.FireEvent("DISPLAY_SIZE_CHANGED")
 	menv.RunTimers()
-	assert(MK.Scale.AppliedUserScale() > narrow, "a wider aspect restores more of the requested size")
-	assert(math.abs(MK.Scale.AppliedUserScale() - Layouts.ScaleLimit(5120, 1440, "DPS")) < 1e-9, "restoration stops at the new fit cap")
+	assert(MK.Scale.AppliedUserScale() == 1.5, "a display change keeps the chosen size")
 	MK.Options.Write("Layout", "preset", "Healer")
-	assert(math.abs(MK.Scale.AppliedUserScale() - Layouts.ScaleLimit(5120, 1440, "Healer")) < 1e-9, "changing preset recomputes the cap")
+	assert(MK.Scale.AppliedUserScale() == 1.5, "a preset change keeps the chosen size")
 	assert(MK.Appearance.Get("uiScale") == 1.5 and MK.Scale.UserScale() == 1.5, "aspect and preset changes preserve the saved request")
 	assert(#menv._errors == 0, tostring(menv._errors[1]))
 end
 
--- The options control exposes the applied cap without overwriting the larger saved request.
+-- The options control offers every step up to the largest Interface size, past the screen's fit, and shows the applied size.
 do
 	local O = dofile("Tools/regression/options_env.lua")
 	local oenv, OK, ons = O.New({
@@ -444,8 +424,9 @@ do
 	ons.Rows.Update(row, item, nil, list)
 	local slider = row.controls.slider
 	local step = OK.Scale.Step()
-	assert(slider.max <= OK.Scale.MaxUserScale() + 1e-9 and slider.max > OK.Scale.MaxUserScale() - step, "the slider never offers a size above the actual fit maximum: its top stop is the largest pixel-perfect step within it")
-	assert(math.abs(slider:GetValue() - math.min(OK.Scale.AppliedUserScale(), slider.max)) < 1e-9, "a capped request displays its actual size")
+	local top = OK.Scale.MAX_USER_SCALE
+	assert(slider.max <= top + 1e-9 and slider.max > top - step and slider.max > Layouts.ScaleLimit(2383, 1540, "DPS"), "the slider's top stop is the largest pixel-perfect step within the largest Interface size, past the screen's fit")
+	assert(math.abs(slider:GetValue() - math.min(OK.Scale.AppliedUserScale(), slider.max)) < 1e-9, "the slider shows the applied size")
 	assert(OK.Options.Read("Appearance", "uiScale") == 1.5, "filling the slider never writes the clamped display value")
 	assert(OK.Options.Row("Appearance", "uiScale").max == 1.5, "the schema keeps the portable profile storage range")
 	assert(#oenv._errors == 0, tostring(oenv._errors[1]))
@@ -694,4 +675,4 @@ for _, name in ipairs(Layouts.Names()) do
 	end
 end
 
-print("setup collisions ok: " .. capped .. " capped screen/preset/request cases; " .. bars .. " action bar rects clear of the play field; " .. #Layouts.Names() .. " presets x " .. #ASPECTS .. " aspects, " .. checked .. " screens, " .. #Layouts.ELEMENTS .. " elements each, " .. blessings .. " aura row states, " .. extraFits .. " extra aura row fits")
+print("setup collisions ok: " .. capped .. " screen/preset cases within the cap under Auto; " .. bars .. " action bar rects clear of the play field; " .. #Layouts.Names() .. " presets x " .. #ASPECTS .. " aspects, " .. checked .. " screens, " .. #Layouts.ELEMENTS .. " elements each, " .. blessings .. " aura row states, " .. extraFits .. " extra aura row fits")

@@ -1,4 +1,4 @@
--- test-perf-scale-cache.lua: persisted scale answers survive reload, match cold results exactly, and invalidate on every fitting input.
+-- test-perf-scale-cache.lua: persisted Auto scale answers survive reload, match cold results exactly, and invalidate on every fitting input; a chosen size needs no fit search and survives a reload exactly.
 local C = dofile("Tools/regression/core_env.lua")
 local function New(saved, version, screen)
 	screen = screen or { 5120, 1440 }
@@ -19,7 +19,7 @@ do
 	local expected = string.format("%.17g", current.Scale.AppliedUserScale())
 	for _, entry in ipairs(oldEnv.KstyleUIDB.scaleCache.entries) do
 		entry.key = entry.key:gsub("scaled%-text%-v2", "scaled-text")
-		entry.maximum, entry.auto, entry.nearest, entry.previousNearest = "0.6", "0.6", "0.6", "0.6"
+		entry.maximum, entry.auto = "0.6", "0.6"
 	end
 	local _, upgraded, misses = New(oldEnv.KstyleUIDB)
 	assert(misses() > 0 and string.format("%.17g", upgraded.Scale.AppliedUserScale()) == expected, "discard saved answers from the superseded text-floor policy")
@@ -67,8 +67,10 @@ W.Options.Write("Appearance", "uiScaleAuto", false)
 W.Options.Write("Appearance", "uiScale", 0.7)
 local manual = string.format("%.17g", W.Scale.AppliedUserScale())
 local _, reloaded, manualHits = New(warm.KstyleUIDB)
-assert(manualHits() == 0, "P1: retain both manual answers needed while Appearance restores a profile")
-assert(string.format("%.17g", reloaded.Scale.AppliedUserScale()) == manual, "P1: preserve manual-size answers as well as Auto")
+assert(manualHits() == 0, "P1: a chosen size runs no fit search at a reload")
+assert(string.format("%.17g", reloaded.Scale.AppliedUserScale()) == manual, "P1: a reload applies the same chosen size")
+-- The persisted answers serve Auto alone, so the checks of the cache below run under it.
+W.Options.Write("Appearance", "uiScaleAuto", true)
 for _, preset in ipairs({ "DPS", "Healer", "Tank" }) do
 	for _, arrangement in ipairs({ "centred", "spread" }) do
 		W.Options.Write("Layout", "preset", preset)
@@ -113,7 +115,11 @@ local _, _, devWarm = New(dev.KstyleUIDB, "@project-version@", exactScreen)
 assert(devWarm() > 0, "disable persisted scale-cache reads and writes for unreplaced development versions")
 local development = New(nil, "@project-version@")
 assert(development.KstyleUIDB.scaleCache == nil, "dev checkouts must not create a persisted scale cache")
+-- The slider saves whole steps with long fractions, which SavedVariables rounds; the reload still applies the same step.
+W.Options.Write("Appearance", "uiScaleAuto", false)
+W.Options.Write("Appearance", "uiScale", 25 * W.Scale.Step())
 local serialized = SavedRoundTrip(warm.KstyleUIDB)
+assert(serialized.profiles[W.Store.ProfileName()].Appearance.uiScale ~= W.Options.Read("Appearance", "uiScale"), "the fixture must contain a chosen size that lossy numeric serialization would change")
 local _, manualReloaded, exactManualHits = New(serialized)
-assert(exactManualHits() == 0 and string.format("%.17g", manualReloaded.Scale.AppliedUserScale()) == string.format("%.17g", W.Scale.AppliedUserScale()), "manual cached scales must also survive rounded SavedVariables fields exactly")
+assert(exactManualHits() == 0 and string.format("%.17g", manualReloaded.Scale.AppliedUserScale()) == string.format("%.17g", W.Scale.AppliedUserScale()), "a chosen size must survive rounded SavedVariables fields exactly")
 print("perf scale cache ok")

@@ -412,7 +412,7 @@ function Appearance.Schema()
 		},
 		{
 			type = "slider", key = "uiScale", label = L["Interface size"],
-			help = L["Makes every KstyleUI element larger or smaller, in whole-pixel steps."],
+			help = L["Resizes every KstyleUI element in whole-pixel steps. At large sizes some elements can overlap."],
 			min = Scale.MIN_USER_SCALE, max = Scale.MAX_USER_SCALE, step = SIZE_STEP,
 			showWhen = function(settings)
 				return settings.uiScaleAuto == false and settings.uiScaleGame ~= true

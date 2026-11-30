@@ -1,4 +1,4 @@
--- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, a raised Medallions slab Button size keeps the setup's size at 2560x1440, never leaves the HUD larger than a smaller Button size does, and takes the largest step at which bar 1 and the slab's plate clear the chat window, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
+-- test-hud-bar-shapes.lua: a bar shape the options offer never shrinks the HUD below the smallest Interface size, a raised Medallions slab Button size keeps the setup's size at 2560x1440, never leaves the HUD larger than a smaller Button size does, and under Auto takes the largest step at which bar 1 and the slab's plate clear the chat window while a chosen Interface size 1 applies its own step, Frames bars 1 and 2 at a raised Button size stand clear of each other, the pet and stance bars, the tray card and the frames above, keep the setup's size and let Interface size 1.5 apply whole, at Button size 64 the focus frame and its debuff room stay clear of a full 25-player raid card at 2560x1440 and 2560x1600, an overlap no size cures that alone blocks the largest Interface size leaves that size as the limit, and a bar 1 or 2 in two rows (or at 8 per row, rows of 8 and 4, also detached from the Medallions slab at its socket size) stands clear of the other bar and the frames above it (a player's v0.3.5.1 report: Frames, bar 2 in two rows, the whole HUD at a quarter size with the bar's upper row under the player frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, style, layout, game)
@@ -85,7 +85,7 @@ end
 -- layout allows. v0.3.5.2 promised that such a size keeps the HUD at the largest size the layout allows: here the largest pixel
 -- step, 1080 / (16 * screen height), at which bar 1 and the slab's plate round it clear the chat window. KSTY-449: at 64 on
 -- 3456x2234 the 24th step left the plate's 9-unit outer pad 9.33 units into the chat window, so the HUD takes the 23rd.
-for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 } }, { 3456, 2234, { [55] = 25, [64] = 23 } } }) do
+for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 }, 16 }, { 3456, 2234, { [55] = 25, [64] = 23 }, 33 } }) do
 	local env, K = Fresh(screen[1], screen[2], "medallions")
 	local step, label = 1080 / (16 * screen[2])
 	for _, size in ipairs({ 55, 64 }) do
@@ -96,12 +96,18 @@ for _, screen in ipairs({ { 1920, 1080, { [55] = 14, [64] = 13 } }, { 3456, 2234
 		assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ": the HUD must take the largest step at which bar 1 and its plate clear the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 		checked = checked + 1
 	end
+	-- A chosen size is the player's: Interface size 1 applies its own step even where bar 1's plate then meets the chat, and Auto
+	-- comes back to the largest step that clears it.
 	K.Options.Write("Appearance", "uiScaleAuto", false)
 	K.Options.Write("Appearance", "uiScale", 1)
 	env.RunTimers()
 	assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
+	local chosen = screen[4] * step
+	assert(math.abs(K.Scale.AppliedUserScale() - chosen) < 1e-6, label .. ", Interface size 1: the HUD must take the step nearest 1, " .. chosen .. ", got " .. K.Scale.AppliedUserScale())
+	K.Options.Write("Appearance", "uiScaleAuto", true)
+	env.RunTimers()
 	local want = screen[3][64] * step
-	assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ", Interface size 1: the HUD must take the largest step at which bar 1 and its plate clear the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+	assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ", Auto again: the HUD must take the largest step at which bar 1 and its plate clear the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 	checked = checked + 1
 end

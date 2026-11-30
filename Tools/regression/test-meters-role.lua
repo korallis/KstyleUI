@@ -17,6 +17,9 @@ assert(ns.Threat.holder:IsShown() and ns.Threat.list.panel:IsShown(), "tanks see
 Fit(false, true)
 assert(not ns.Damage.holder:IsShown() and not K.Layout.Live("meters.damage"), "tanks hide damage and its mover")
 assert(not env.DamageMeter:IsVisible(), "tanks also hide Blizzard's damage window")
+-- The HUD fit sizes Auto alone, so the role change is checked under it.
+K.Options.Write("Appearance", "uiScaleAuto", true)
+env.RunTimers()
 local fitCalls = 0
 local limit = K.Setup.Layouts.ScaleLimit
 K.Setup.Layouts.ScaleLimit = function(...)
