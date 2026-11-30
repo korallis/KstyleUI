@@ -3,28 +3,27 @@ local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
 -- The report's screens and sizes: bar 2 at 64 over bar 1 at the default, and over bar 1 at 49, where the preset gives bar 5 bar 1's taller row.
--- slab turns Join bars 1 and 2 in the slab off, onframe turns Cast bars on unit frames off and rows picks Two rows on the slab; sizes are written in the order listed.
 -- A lift read from bar 1 and bar 4 alone puts bar 5's plate 22.40 units into the target cast bar at 1920x1080, 24.00 at 2560x1440, 14.93 at 2560x1080 and 8.89 with bar 1 at 49,
 -- and with the cast bars over the crest it leaves the target frame 1.07 units into bar 5's plate at 1920x1080.
 -- Lifting the target frame without those cast bars put it into them, and at 3440x1440 with bar 2 at 49 the interface size check then shrank the interface a step.
 local CASES = {
-	{ 1920, 1080, { "slab", "size", "rows" }, { bar2 = 64 }, reload = true },
-	{ 1920, 1080, { "slab", "rows", "size" }, { bar2 = 64 } },
-	{ 2560, 1440, { "slab", "size", "rows" }, { bar2 = 64 } },
-	{ 2560, 1440, { "slab", "rows", "size" }, { bar2 = 64 } },
-	{ 1366, 768, { "slab", "size", "rows" }, { bar2 = 64 } },
-	{ 2560, 1080, { "slab", "size", "rows" }, { bar2 = 64 } },
-	{ 1920, 1080, { "slab", "size", "rows" }, { bar1 = 49, bar2 = 64 } },
-	{ 1920, 1080, { "slab", "onframe", "size", "rows" }, { bar2 = 64 }, centred = true },
-	{ 3440, 1440, { "slab", "size", "rows" }, { bar2 = 49 }, keepsSize = true },
+	{ 1920, 1080, { "joinOff", "setSizes", "pickTwoRows" }, { bar2 = 64 }, reload = true },
+	{ 1920, 1080, { "joinOff", "pickTwoRows", "setSizes" }, { bar2 = 64 } },
+	{ 2560, 1440, { "joinOff", "setSizes", "pickTwoRows" }, { bar2 = 64 } },
+	{ 2560, 1440, { "joinOff", "pickTwoRows", "setSizes" }, { bar2 = 64 } },
+	{ 1366, 768, { "joinOff", "setSizes", "pickTwoRows" }, { bar2 = 64 } },
+	{ 2560, 1080, { "joinOff", "setSizes", "pickTwoRows" }, { bar2 = 64 } },
+	{ 1920, 1080, { "joinOff", "setSizes", "pickTwoRows" }, { bar1 = 49, bar2 = 64 } },
+	{ 1920, 1080, { "joinOff", "castBarsOffFrames", "setSizes", "pickTwoRows" }, { bar2 = 64 }, centred = true },
+	{ 3440, 1440, { "joinOff", "setSizes", "pickTwoRows" }, { bar2 = 49 }, keepsSize = true },
 }
 
 local function Steps(K, sizes)
 	return {
-		slab = function() K.Options.Write("ActionBars", "slab", false) end,
-		onframe = function() K.Options.Write("UnitFrames", "castbarOnFrame", false) end,
-		rows = function() K.Options.Write("ActionBars", "extraBarsLayout", "rows") end,
-		size = function()
+		joinOff = function() K.Options.Write("ActionBars", "slab", false) end,
+		castBarsOffFrames = function() K.Options.Write("UnitFrames", "castbarOnFrame", false) end,
+		pickTwoRows = function() K.Options.Write("ActionBars", "extraBarsLayout", "rows") end,
+		setSizes = function()
 			for _, bar in ipairs({ "bar1", "bar2" }) do
 				if sizes[bar] then K.Options.Write("ActionBars", bar .. ".size", sizes[bar]) end
 			end
@@ -46,7 +45,7 @@ local function Boot(w, h, steps, sizes)
 	env.RunTimers()
 	local run, before = Steps(K, sizes)
 	for _, step in ipairs(steps) do
-		if step == "rows" then before = K.Scale.AppliedUserScale() end
+		if step == "pickTwoRows" then before = K.Scale.AppliedUserScale() end
 		run[step]()
 		env.RunTimers()
 	end
