@@ -303,7 +303,7 @@ local function Screen()
 end
 
 local aspect, band, lane, factor = ns.Scale.Aspect(), ns.Scale.Band(), nil, Setup.EditMode.Factor()
-local applied
+local lastExtra
 local rootWidth, rootHeight
 local screenWidth, screenHeight = Screen()
 local parent, size, auto, game = ns.Scale.Sizing()
@@ -320,8 +320,8 @@ ns.Callbacks.Register("ScaleChanged", "Setup", function()
 	local scaled = rescaled and not resized
 	local bars = ns.Store.IsLoaded() and ns.Store.Profile().ActionBars or {}
 	local extra = bars.extraBarsApplied or "off"
-	local shifted = applied ~= nil and extra ~= applied
-	applied = extra
+	local shifted = lastExtra ~= nil and extra ~= lastExtra
+	lastExtra = extra
 	if scaled or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
 		aspect, band = ns.Scale.Aspect(), ns.Scale.Band()
 		Restyle(scaled and sized or shifted)
