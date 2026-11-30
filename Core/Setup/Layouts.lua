@@ -1024,6 +1024,8 @@ Layouts.EXTRA_BAR_GROUPS = {
 	["actionbars.pet"] = "sides", ["actionbars.stance"] = "sides", ["actionbars.bar3"] = "third", ["chat.main"] = "chat", ["qol.lootfeed"] = "chat",
 }
 
+local ROWS_LIFT_KEPT = { ["combattext.player"] = true, ["unitframes.focus"] = true, ["unitframes.focustarget"] = true }
+
 function Layouts.ExtraBarsPlace(class, name, key)
 	local group = Layouts.EXTRA_BAR_GROUPS[key]
 	if not group then return end
@@ -1070,10 +1072,10 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		local _, upper = Layouts.ActionBarFootprint(class, "actionbars.bar4", "medallions")
 		local _, _, _, usual = Layouts.MedallionsGroup(class)
 		height = upper + math.max(0, height - usual)
-	elseif kind == "rows" and (group == "units" or group == "casts") and key ~= "combattext.player" then
+	elseif kind == "rows" and (group == "units" or group == "casts") and not ROWS_LIFT_KEPT[key] then
 		local _, upper = Layouts.ActionBarFootprint(class, "actionbars.bar4", "medallions")
 		local _, _, _, usual = Layouts.MedallionsGroup(class)
-		height = height + (upper - usual)
+		height = height + math.max(0, upper - usual)
 	end
 	if kind == "rows" and group == "units" then
 		return { anchor = base.anchor, x = base.x, y = base.y + height + gap + 2, width = base.width, height = base.height }
