@@ -47,9 +47,13 @@ return {
 		},
 	},
 	["KstyleUI_ActionBars/SlabVigil.lua"] = {
-		why = "Inner Fire's charges are read only when Medals.Restricted() (ShouldAurasBeSecret) says auras are not secret, and the count passes Widgets.IsSecret (issecretvalue) before any comparison.",
+		why = "Inner Fire's charges are read only when Medals.Restricted() (ShouldAurasBeSecret) says auras are not secret, and the count passes Widgets.IsSecret (issecretvalue) before any comparison. "
+			.. "Lift() moves Shadowform's glow and glyph textures, KstyleUI's own regions, between the flood piece (Medals.Piece, KstyleUI's own plain frame) and its own plain child frame "
+			.. "(CreateFrame \"Frame\", no template), only when the priest's halo shows or hides, so they draw over the halo while it shows. Neither frame is protected, Edit Mode never lays them out, "
+			.. "and no protected frame anchors to them.",
 		calls = {
 			["C_UnitAuras.GetPlayerAuraBySpellID"] = 1,
+			["region:SetParent"] = 1,
 		},
 	},
 	["KstyleUI_ActionBars/SlabMedals.lua"] = {
