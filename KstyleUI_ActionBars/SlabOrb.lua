@@ -89,7 +89,7 @@ local CLASSES = {
 		},
 	},
 	DRUID = {
-		art = "antler", overlay = "antlerFrame", blend = "BLEND", burst = "medBurstDruid", flare = CLEAR_BURST,
+		art = "antler", overlay = "antlerFrame", under = true, blend = "BLEND", burst = "medBurstDruid", flare = CLEAR_BURST,
 		levels = { spent = 2, overlay = 3, ready = 4, timer = 4, flare = 5, procs = 6 },
 		trees = {
 			{ school = "Balance", window = { 408255 }, talent = { 408248 }, stacks = 4 },
@@ -297,13 +297,14 @@ local function Band(p, parent, level, radius, n, of, wide, fill)
 	return bar
 end
 
-local function Clip(owner, bar, p)
+local function Clip(owner, bar, p, under)
 	local clip = CreateFrame("Frame", nil, owner)
-	clip:SetFrameLevel(owner:GetFrameLevel())
 	clip:SetAllPoints(bar:GetStatusBarTexture())
 	clip:SetClipsChildren(true)
 	local seat = CreateFrame("Frame", nil, clip)
-	seat:SetFrameLevel(owner:GetFrameLevel())
+	if under then
+		seat:SetFrameLevel(owner:GetFrameLevel())
+	end
 	seat:SetSize(1, 1)
 	seat:SetPoint("CENTER", p, "CENTER", 0, 0)
 	return seat
@@ -361,8 +362,8 @@ local function Countdown(slot, bar)
 end
 
 local function Fill(p, bar, token)
-	local hosts = p.hosts
-	return Medals.Aura(p, hosts.flame.layers, token, p.light, "white", nil, nil, nil, { flame = Clip(hosts.flame.layers, bar, p), calm = Clip(hosts.calm.layers, bar, p) })
+	local hosts, under = p.hosts, Class().under
+	return Medals.Aura(p, hosts.flame.layers, token, p.light, "white", nil, nil, nil, { flame = Clip(hosts.flame.layers, bar, p, under), calm = Clip(hosts.calm.layers, bar, p, under) })
 end
 
 local function Step(p, lit, level, step, n, of, art, at)
@@ -418,7 +419,7 @@ function Orb.Build(parent, spec, level)
 		else
 			p.keeps = true
 			p.bar:SetValue(1)
-			p.fill = Medals.Aura(p, Clip(lit, p.bar, p), art .. "Light" .. school, p.light, "white")
+			p.fill = Medals.Aura(p, Clip(lit, p.bar, p, Class().under), art .. "Light" .. school, p.light, "white")
 			p.fill.slow = Medals.Flip(p.fill, art .. "Light" .. school, IDLE)
 		end
 		p.meniscus = Meniscus(p, p.spent, art .. "Meniscus" .. school, p.bar)
