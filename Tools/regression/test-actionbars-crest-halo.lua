@@ -6,7 +6,7 @@ local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, 
 -- Inner Focus, or Shadow Weaving's talent with Shadowform.
 local KIT = { 585, 10952, 10901, 10894 }
 local DISC, HOLY, SHADOW = { 10060 }, { 14751 }, { 15334, 15473 }
-local INFUSION, FOCUS, PURPOSE, WEAVING, PRAYER = 10060, 14751, 1284536, 15258, 13908
+local INFUSION, FOCUS, PURPOSE, WEAVING, PRAYER, FIEND = 10060, 14751, 1284536, 15258, 13908, 401977
 
 local function Known(...)
 	local known = {}
@@ -112,12 +112,13 @@ local function Weaving(env, count)
 end
 
 -- Each tree's halo holds its own spell in its own sunburst, in the vessel of the player's race; before the tree's spell is
--- learned it rests full on Smite for every race, and Desperate Prayer keeps its rail seat; the rail stands the rest.
+-- learned it rests full on Smite for every race, Desperate Prayer keeps its rail seat and Shadowfiend its figure on the right
+-- shoulder; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(DISC, HOLY), tree = 1, race = "Human", spell = INFUSION, school = "Disc", gone = "infusion", seats = { "focus" } },
 	{ known = Known(HOLY), tree = 2, race = "Dwarf", spell = FOCUS, school = "Holy", gone = "focus", seats = {} },
 	{ known = Known(SHADOW), tree = 3, race = "NightElf", spell = 15334, school = "Shadow", window = true, seats = {} },
-	{ known = Known({ PRAYER }), tree = 2, race = "Human", spell = 585, school = "Holy", seats = { "prayer" }, rest = true },
+	{ known = Known({ PRAYER, FIEND }), tree = 2, race = "Human", spell = 585, school = "Holy", seats = { "prayer" }, rest = true, fiend = true },
 	{ known = Known(), tree = 3, race = "Scourge", spell = 585, school = "Shadow", seats = {}, rest = true },
 }) do
 	local env, K, ns = Priest(case.known, case.tree, case.race)
@@ -137,6 +138,8 @@ for _, case in ipairs({
 		assert(seats:find("," .. key .. ",", 1, true), what .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
 	assert(not case.rest or (orb.ready:IsShown() and not orb.spent:IsShown()), what .. ": Smite, with no cooldown of its own, holds the sunburst full at rest")
+	local fiend = case.fiend and Seated(ns, "crestShadowfiend")
+	assert(not case.fiend or (fiend and fiend.spec.spell == FIEND and fiend.spec.figure == "figureFiend"), what .. ": Shadowfiend keeps its figure on the right shoulder beside the halo")
 	assert(Updating(orb) == 0, "nothing in the halo runs OnUpdate")
 	Clean(env, K)
 end
