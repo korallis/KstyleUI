@@ -293,9 +293,13 @@ local function Restyle(stamped)
 end
 
 ns.Callbacks.Register("HudStyleChanged", "Setup", function() Restyle() end)
+local lastExtra
 ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key, value, was)
 	if Layouts.LiftSetting(module, key) then Restyle() end
-	if module == "ActionBars" and key == "extraBarsApplied" and (value or "off") ~= (was or "off") then Restyle(true) end
+	if module == "ActionBars" and key == "extraBarsApplied" and (value or "off") ~= (was or "off") then
+		lastExtra = value or "off"
+		Restyle(true)
+	end
 end)
 
 local function Screen()
@@ -303,7 +307,6 @@ local function Screen()
 end
 
 local aspect, band, lane, factor = ns.Scale.Aspect(), ns.Scale.Band(), nil, Setup.EditMode.Factor()
-local lastExtra
 local rootWidth, rootHeight
 local screenWidth, screenHeight = Screen()
 local parent, size, auto, game = ns.Scale.Sizing()

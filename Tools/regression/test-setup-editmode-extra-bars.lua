@@ -1,4 +1,4 @@
--- test-setup-editmode-extra-bars.lua: picking Three rows of five, Two rows on the slab or Beside the slab out of combat re-runs Setup's Edit Mode restyle, so Blizzard's tracked buff icons and bars stay clear of the lifted cooldown rows, cast bars, unit frames and bars 4 and 5, also against the cooldown rows as drawn with Join off and bar 2 at Button size 64; Off puts both back, a viewer the player moved without KstyleUI's stamp stays through each pick, also through the automatic resizes Three rows of five and Beside the slab cause at 1366x768, and nothing is written in combat (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons; Two rows on the slab and Beside the slab from a stub-client report that picking Two rows on the slab left the utility row 3.27 units into the tracked buff icons at 1920x1080, 29.54 with Join off and bar 2 at 64).
+-- test-setup-editmode-extra-bars.lua: picking Three rows of five, Two rows on the slab, Beside the slab or Off out of combat re-runs Setup's Edit Mode restyle in its stamped mode, so Blizzard's tracked buff icons and bars stay clear of the lifted cooldown rows, cast bars, unit frames and bars 4 and 5, and stand above KstyleUI's drawn utility row with bars 1 and 2 joined, after Beside the slab, and with Join off and bar 2 at Button size 64; Off puts both back, a viewer the player moved without KstyleUI's stamp stays through each pick, also through the automatic resizes Three rows of five and Beside the slab cause at 1366x768, a HUD width change after a pick that left the interface size alone still re-places a viewer with no stamp, and nothing is written to Edit Mode in combat, nor tried (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons; Two rows on the slab and Beside the slab from a stub-client report that picking Two rows on the slab left the utility row 3.27 units into the tracked buff icons at 1920x1080, 29.54 with Join off and bar 2 at 64; the HUD width case and the refused save attempts from the code review of that fix).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local VIEWER, BUFF_ICON, BUFF_BAR = EditModeFake.VIEWER, EditModeFake.BUFF_ICON, EditModeFake.BUFF_BAR
@@ -21,12 +21,28 @@ local checked = 0
 for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
 	for _, screen in ipairs(SCREENS) do
 		local state = { saved = {}, active = 1 }
+		local where = name .. " at " .. screen[1] .. "x" .. screen[2]
 		local env, K = AB.New({ width = screen[1], height = screen[2], setup = function(e) EditModeFake.Install(e, state) end })
 		AB.Enable(env, K)
 		K.Setup.EditMode.CountTracked(function(group) return ({ buffs = 5, bars = 2 })[group] end)
 		assert(K.Setup.Apply({ layout = name, modules = { ActionBars = true }, hudStyle = "medallions" }), "Apply " .. name .. " under Medallions")
 		env.RunTimers()
-		local Layouts, where = K.Setup.Layouts, name .. " at " .. screen[1] .. "x" .. screen[2]
+		local restyles, restyle = {}, K.Setup.EditMode.Restyle
+		K.Setup.EditMode.Restyle = function(layoutName, story, stamped)
+			restyles[#restyles + 1] = stamped == true
+			return restyle(layoutName, story, stamped)
+		end
+		local function Pick(kind)
+			for i = #restyles, 1, -1 do restyles[i] = nil end
+			K.Options.Write("ActionBars", "extraBarsLayout", kind)
+			env.RunTimers()
+			local label = LABELS[kind] or "Off"
+			assert(#restyles > 0, where .. ": " .. label .. " re-runs Setup's Edit Mode restyle")
+			for _, stamped in ipairs(restyles) do
+				assert(stamped, where .. ": " .. label .. " restyles only the viewers in their default place or on KstyleUI's stamp")
+			end
+		end
+		local Layouts = K.Setup.Layouts
 		local function Viewers()
 			local k, origin = K.Scale.Root():GetEffectiveScale() / env.UIParent:GetEffectiveScale(), K.Scale.Origin()
 			local layout = Named(state, "KstyleUI " .. name)
@@ -45,8 +61,7 @@ for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
 		local before, beforeBars = Copy(Find(Named(state, "KstyleUI " .. name), VIEWER, BUFF_ICON)), Copy(Find(Named(state, "KstyleUI " .. name), VIEWER, BUFF_BAR))
 		local plainIcons = Viewers()
 		for _, kind in ipairs({ "fives", "rows", "beside" }) do
-			K.Options.Write("ActionBars", "extraBarsLayout", kind)
-			env.RunTimers()
+			Pick(kind)
 			assert(K.Store.Module("ActionBars").extraBarsApplied == kind, where .. ": " .. LABELS[kind] .. " applies")
 			local icons, bars = Viewers()
 			for _, key in ipairs({ "cooldowns.utility", "cooldowns.essential", "unitframes.player", "unitframes.target", "unitframes.castbar.player", "unitframes.castbar.target", "actionbars.bar4", "actionbars.bar5" }) do
@@ -59,8 +74,7 @@ for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
 			if kind ~= "beside" then
 				assert(icons[2] > plainIcons[2], where .. ": the tracked buff icons rise with " .. LABELS[kind])
 			end
-			K.Options.Write("ActionBars", "extraBarsLayout", "off")
-			env.RunTimers()
+			Pick("off")
 			for label, was in pairs({ icons = before, bars = beforeBars }) do
 				local back = Find(Named(state, "KstyleUI " .. name), VIEWER, label == "icons" and BUFF_ICON or BUFF_BAR)
 				assert(math.abs(back.anchorInfo.offsetX - was.anchorInfo.offsetX) < 0.01 and math.abs(back.anchorInfo.offsetY - was.anchorInfo.offsetY) < 0.01, where .. ": Off after " .. LABELS[kind] .. " puts the tracked buff " .. label .. " back")
@@ -76,10 +90,11 @@ for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
 			held[index] = Copy(moved.anchorInfo)
 		end
 		env.SetCombat(true)
-		local saves = state.saves or 0
+		local attempts = state.attempts or 0
 		K.Options.Write("ActionBars", "extraBarsLayout", "fives")
 		env.RunTimers()
-		assert(K.Store.Module("ActionBars").extraBarsApplied == "off" and (state.saves or 0) == saves, where .. ": nothing is applied or written to Edit Mode in combat")
+		assert((state.attempts or 0) == attempts, where .. ": nothing is written to Edit Mode in combat, nor tried and refused")
+		assert(K.Store.Module("ActionBars").extraBarsApplied == "off", where .. ": nothing is applied in combat")
 		env.SetCombat(false)
 		env.RunTimers()
 		assert(K.Store.Module("ActionBars").extraBarsApplied == "fives", where .. ": combat end applies Three rows of five")
@@ -143,7 +158,8 @@ end
 assert(#env._errors + K.ErrorCount() == 0, "1366x768: no Lua error")
 
 -- The report's setup with KstyleUI's own essential and utility rows drawn, twelve icons each, and six tracked buffs:
--- Join bars 1 and 2 in the slab off and bar 2 at Button size 64, then Two rows on the slab picked in combat.
+-- Two rows on the slab and Beside the slab with bars 1 and 2 joined at their default size, then Join bars 1 and 2 in
+-- the slab off and bar 2 at Button size 64 with Two rows on the slab picked in combat.
 local Cooldowns = dofile("Tools/regression/cooldowns_env.lua")
 local drawn = { saved = {}, active = 1 }
 env, K = Suite.New(nil, 1920, 1080, function(e)
@@ -156,9 +172,6 @@ end, function(_, addon)
 	choice.hudStyle, choice.layout = "medallions", "DPS"
 	assert(addon.Setup.Apply(choice), "the first-run setup must apply")
 end)
-env.RunTimers()
-K.Options.Write("ActionBars", "slab", false)
-K.Options.Write("ActionBars", "bar2.size", 64)
 env.RunTimers()
 local function Row(group)
 	local unit, row, around = K.Scale.Root():GetEffectiveScale(), env._addons.KstyleUI_Cooldowns.Mirror.Row(group), nil
@@ -176,29 +189,67 @@ local function Viewer(index, count, bars)
 	box[1], box[3] = box[1] - origin, box[3] - origin
 	return box
 end
-local placed = { [BUFF_ICON] = Copy(Find(Named(drawn, "KstyleUI DPS"), VIEWER, BUFF_ICON)), [BUFF_BAR] = Copy(Find(Named(drawn, "KstyleUI DPS"), VIEWER, BUFF_BAR)) }
-env.SetCombat(true)
-local saves = drawn.saves or 0
-K.Options.Write("ActionBars", "extraBarsLayout", "rows")
-env.RunTimers()
-assert(K.Store.Module("ActionBars").extraBarsApplied == "off" and (drawn.saves or 0) == saves, "1920x1080 Join off, bar 2 at 64: nothing is applied or written to Edit Mode in combat")
-env.SetCombat(false)
-env.RunTimers()
-assert(K.Store.Module("ActionBars").extraBarsApplied == "rows", "1920x1080 Join off, bar 2 at 64: combat end applies Two rows on the slab")
-local icons, bars, utility = Viewer(BUFF_ICON, 6), Viewer(BUFF_BAR, 2, true), Row("utility")
-for _, group in ipairs({ "essential", "utility" }) do
-	local row = group == "utility" and utility or Row(group)
-	for label, box in pairs({ icons = icons, bars = bars }) do
-		local across, up = math.min(box[3], row[3]) - math.max(box[1], row[1]), math.min(box[4], row[4]) - math.max(box[2], row[2])
-		assert(across <= 0.5 or up <= 0.5, string.format("1920x1080 Join off, bar 2 at 64: after Two rows on the slab the tracked buff %s and the drawn %s row overlap by %.2f by %.2f units", label, group, across, up))
+local function Placed()
+	return { [BUFF_ICON] = Copy(Find(Named(drawn, "KstyleUI DPS"), VIEWER, BUFF_ICON)), [BUFF_BAR] = Copy(Find(Named(drawn, "KstyleUI DPS"), VIEWER, BUFF_BAR)) }
+end
+local function Clear(where, kind, placed)
+	assert(K.Store.Module("ActionBars").extraBarsApplied == kind, where .. ": " .. LABELS[kind] .. " applies")
+	local icons, bars, utility = Viewer(BUFF_ICON, 6), Viewer(BUFF_BAR, 2, true), Row("utility")
+	for _, group in ipairs({ "essential", "utility" }) do
+		local row = group == "utility" and utility or Row(group)
+		for label, box in pairs({ icons = icons, bars = bars }) do
+			local across, up = math.min(box[3], row[3]) - math.max(box[1], row[1]), math.min(box[4], row[4]) - math.max(box[2], row[2])
+			assert(across <= 0.5 or up <= 0.5, string.format("%s: after %s the tracked buff %s and the drawn %s row overlap by %.2f by %.2f units", where, LABELS[kind], label, group, across, up))
+		end
+	end
+	assert(icons[2] > utility[4], string.format("%s: after %s the tracked buff icons (bottom %.2f) stand above the drawn utility row (top %.2f)", where, LABELS[kind], icons[2], utility[4]))
+	K.Options.Write("ActionBars", "extraBarsLayout", "off")
+	env.RunTimers()
+	for index, was in pairs(placed) do
+		local back = Find(Named(drawn, "KstyleUI DPS"), VIEWER, index).anchorInfo
+		assert(math.abs(back.offsetX - was.anchorInfo.offsetX) < 0.01 and math.abs(back.offsetY - was.anchorInfo.offsetY) < 0.01, where .. ": Off after " .. LABELS[kind] .. " puts the tracked buff viewer back")
 	end
 end
-assert(icons[2] > utility[4], string.format("1920x1080 Join off, bar 2 at 64: the tracked buff icons (bottom %.2f) stand above the drawn utility row (top %.2f)", icons[2], utility[4]))
-K.Options.Write("ActionBars", "extraBarsLayout", "off")
-env.RunTimers()
-for index, was in pairs(placed) do
-	local back = Find(Named(drawn, "KstyleUI DPS"), VIEWER, index).anchorInfo
-	assert(math.abs(back.offsetX - was.anchorInfo.offsetX) < 0.01 and math.abs(back.offsetY - was.anchorInfo.offsetY) < 0.01, "1920x1080 Join off, bar 2 at 64: Off puts the tracked buff viewer back")
+for _, kind in ipairs({ "rows", "beside" }) do
+	local placed = Placed()
+	K.Options.Write("ActionBars", "extraBarsLayout", kind)
+	env.RunTimers()
+	Clear("1920x1080 with bars 1 and 2 joined", kind, placed)
 end
-assert(#env._errors + K.ErrorCount() == 0, "1920x1080 Join off, bar 2 at 64: no Lua error")
-print("ok setup editmode extra bars: " .. checked .. " role and screen cases, the 1366x768 automatic resizes and the drawn cooldown rows with Join off")
+K.Options.Write("ActionBars", "slab", false)
+K.Options.Write("ActionBars", "bar2.size", 64)
+env.RunTimers()
+local placed = Placed()
+env.SetCombat(true)
+local attempts = drawn.attempts or 0
+K.Options.Write("ActionBars", "extraBarsLayout", "rows")
+env.RunTimers()
+assert((drawn.attempts or 0) == attempts, "1920x1080 Join off, bar 2 at 64: nothing is written to Edit Mode in combat, nor tried and refused")
+assert(K.Store.Module("ActionBars").extraBarsApplied == "off", "1920x1080 Join off, bar 2 at 64: nothing is applied in combat")
+env.SetCombat(false)
+env.RunTimers()
+Clear("1920x1080 Join off, bar 2 at 64", "rows", placed)
+assert(#env._errors + K.ErrorCount() == 0, "1920x1080 with the drawn rows: no Lua error")
+
+-- A pick that leaves the interface size alone does not change how a later HUD width change restyles: at 5120x1440
+-- Two rows on the slab keeps a viewer with no stamp, and the HUD width change after it re-places that viewer, as it
+-- does for a layout an older setup wrote.
+local wide = { saved = {}, active = 1 }
+env, K = Suite.New(nil, 5120, 1440, function(e) EditModeFake.Install(e, wide) end, function(_, addon)
+	local choice = addon.Setup.NewChoice()
+	choice.hudStyle, choice.layout = "medallions", "DPS"
+	assert(addon.Setup.Apply(choice), "the first-run setup must apply")
+end)
+env.RunTimers()
+K.Store.Account().editModeRows["KstyleUI DPS"][BUFF_BAR] = nil
+Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX = 100
+size = K.Scale.AppliedUserScale()
+K.Options.Write("ActionBars", "extraBarsLayout", "rows")
+env.RunTimers()
+assert(K.Store.Module("ActionBars").extraBarsApplied == "rows" and K.Scale.AppliedUserScale() == size, "5120x1440: Two rows on the slab applies and leaves the interface size alone")
+assert(Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX == 100, "5120x1440: Two rows on the slab keeps a viewer with no stamp")
+K.Options.Write("Layout", "canvas", "16:9")
+env.RunTimers()
+assert(Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX ~= 100, "5120x1440: a HUD width change after Two rows on the slab re-places a viewer with no stamp, as it does without the pick")
+assert(#env._errors + K.ErrorCount() == 0, "5120x1440: no Lua error")
+print("ok setup editmode extra bars: " .. checked .. " role and screen cases, the 1366x768 automatic resizes, the drawn cooldown rows and a HUD width change after a pick")
