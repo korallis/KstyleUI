@@ -1902,7 +1902,7 @@ def warlock_apply(s):
     f.values["time"].outputs[0].default_value = s["t"]
     WARL["cracks"].values["star"].outputs[0].default_value = s["star"]
     WARL["cracks"].values["time"].outputs[0].default_value = s["t"]
-    WARL["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.08 + 0.6 * s["flash"]
+    WARL["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.4 + 0.6 * s["flash"]
     tg, trails = WARL["trance"]
     amt = s.get("trance", 0.0)
     tg.values["amt"].outputs[0].default_value = amt
@@ -2191,7 +2191,7 @@ def druid_apply(s):
     for g in DRU["cores"]:
         g.values["star"].outputs[0].default_value = s["star"] * 0.6
         g.values["time"].outputs[0].default_value = s["t"]
-    DRU["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.4 + 0.6 * s["flash"]
+    DRU["glow"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.08 + 0.6 * s["flash"]
     for key, place, rate in (("swift", druid_swift, 3.4), ("omen", druid_leaves, 0.6)):
         g, _ = DRU[key]
         amt = s.get(key, 0.0)
