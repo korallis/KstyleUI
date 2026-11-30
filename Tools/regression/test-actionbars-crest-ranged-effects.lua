@@ -433,6 +433,23 @@ do
 	env._petSpells[3716] = true
 	env.FireEvent("UNIT_PET", "player")
 	assert(demon.marks.glyphVoidwalker:IsVisible() and demon.marks.glyphVoidwalker.fire.loop:IsPlaying(), "the learned Voidwalker, summoned, burns its own green sheet on the pet's sigil")
+	-- The approved crest plan's Blender pieces live on the ring, never in a coin: no warlock mark burns over the aura kit's socket.
+	-- Immolate's foot (the third spire, its lit and its burning FireTongue) is a mark the ranged crests share, so it is left to that piece.
+	local coins = 0
+	local function Coins(frame)
+		local socket, shared = false, false
+		for _, region in ipairs(frame._regions or {}) do
+			local art = tostring(Art(region))
+			socket = socket or art:find("Auras\\Socket.png", 1, true) ~= nil
+			shared = shared or art:find("FireTongue.png", 1, true) ~= nil
+		end
+		if socket and not shared then coins = coins + 1 end
+		for _, kid in ipairs(frame._kids or {}) do
+			if kid ~= spires.lits[3] then Coins(kid) end
+		end
+	end
+	for _, piece in ipairs({ demon, curse, spires }) do Coins(piece) end
+	assert(coins == 0, "the demon, curse and torment marks burn bare on the ring, over no socket (" .. coins .. ")")
 	Slots.Set(env, "player", { { id = 7812, start = 0, duration = 30 } })
 	local fire
 	for _, button in ipairs(rim.sigils) do
