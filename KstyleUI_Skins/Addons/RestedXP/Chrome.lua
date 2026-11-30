@@ -1076,6 +1076,8 @@ local function AlignSteps(f)
 	end
 end
 
+Chrome.AlignSteps = AlignSteps
+
 local function StepFrames(f)
 	local pool = IsTable(f.CurrentStepFrame) and f.CurrentStepFrame.framePool
 	if not IsTable(pool) then

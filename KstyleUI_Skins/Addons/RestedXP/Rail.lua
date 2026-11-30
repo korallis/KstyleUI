@@ -455,6 +455,15 @@ local function Hang(f, path, band, left)
 	return shape, top
 end
 
+local function Widen(f, width)
+	local had = f:GetWidth()
+	if Plain(had) and math.abs(had - width) < 0.01 then
+		return
+	end
+	f:SetWidth(width)
+	RestedXP.Chrome.AlignSteps(f)
+end
+
 local function Lift(f)
 	local current = f.CurrentStepFrame
 	if current.anchor ~= "BOTTOM" then
@@ -576,6 +585,7 @@ function Rail.Place()
 	if Lift(f) then
 		RestedXP.Chrome.Refit(f)
 	end
+	Widen(f, width)
 	local shape
 	for _ = 1, 2 do
 		local before = Height(f.CurrentStepFrame)
