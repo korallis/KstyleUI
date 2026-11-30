@@ -2227,10 +2227,10 @@ local MAIL_LOCALES = {
 	koKR = { 107, 203, 204 },
 }
 
--- MailLocale(env, locale) lays out the stand-in Send Mail form as that client's localizeFrames does; the game runs
--- it at VARIABLES_LOADED, before the mail window first shows.
-function Windows.MailLocale(env, locale)
-	local moved = MAIL_LOCALES[locale]
+-- MailLocale(env) lays out the stand-in Send Mail form as localizeFrames does for the client language env.GetLocale
+-- names; the game runs it at VARIABLES_LOADED, before the mail window first shows.
+function Windows.MailLocale(env)
+	local moved = env.GetLocale and MAIL_LOCALES[env.GetLocale()]
 	if moved then
 		env.SendMailNameEditBox:SetPoint("TOPLEFT", env.SendMailFrame, "TOPLEFT", moved[1], -30)
 		env.SendMailNameEditBox:SetWidth(moved[2])

@@ -8,6 +8,7 @@ local Skin = K.Skin
 
 local INBOX_ITEMS = 7
 local ATTACHMENTS = 16
+local SUBJECT_OVERRUNS = { zhCN = true, zhTW = true }
 
 local function Numbered(prefix, count, fn)
 	for i = 1, count do
@@ -53,14 +54,17 @@ local function PadText(pad)
 end
 
 local function Field(box)
-	if not Kit.EditBox(box) or type(box.SetTextInsets) ~= "function" then
-		return
+	if not Kit.EditBox(box) then
+		return false
 	end
-	local side = K.Safe.Side(box)
-	if not side.mailPad then
-		side.mailPad = K.Widgets.Track({ frame = box, Restyle = PadText })
+	if type(box.SetTextInsets) == "function" then
+		local side = K.Safe.Side(box)
+		if not side.mailPad then
+			side.mailPad = K.Widgets.Track({ frame = box, Restyle = PadText })
+		end
+		PadText(side.mailPad)
 	end
-	PadText(side.mailPad)
+	return true
 end
 
 local function TopLeft(frame, relative, on)
@@ -92,7 +96,8 @@ end
 
 local function SubjectSpan()
 	local box, art = SendMailSubjectEditBox, SendMailSubjectEditBoxMiddle
-	if type(box) ~= "table" or type(art) ~= "table" or type(art.GetWidth) ~= "function" or not K.Widgets.MayMove(box) then
+	local locale = type(GetLocale) == "function" and GetLocale()
+	if not SUBJECT_OVERRUNS[locale] or type(box.SetWidth) ~= "function" or type(art) ~= "table" or type(art.GetWidth) ~= "function" or not K.Widgets.MayMove(box) then
 		return
 	end
 	local width = art:GetWidth()
@@ -116,8 +121,9 @@ local function SendForm(frame)
 		K.Widgets.TextColor(SendMailBodyEditBox, "textEmphasis")
 	end
 	Field(SendMailNameEditBox)
-	Field(SendMailSubjectEditBox)
-	SubjectSpan()
+	if Field(SendMailSubjectEditBox) then
+		SubjectSpan()
+	end
 	BodyUnderSubject(frame)
 	Numbered("SendMailAttachment", ATTACHMENTS, function(button)
 		Kit.Item(button, { window = WINDOW, normal = true })
