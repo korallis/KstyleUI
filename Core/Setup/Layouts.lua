@@ -57,6 +57,7 @@ local THREAT_W, THREAT_H = DAMAGE_W, 112
 local READOUT_H, READOUT_GAP, RAIL_BARS_GAP = 12, 6, 10
 
 local PARTY = { width = 259, height = 5 * 39 + 4 * 13, healer = 5 * 43 + 4 * 13, top = 465, scale = 1.25 }
+local RAID_CARD = { units = 5, groups = 5, across = 4, spacing = 9, groupSpacing = 13, pad = 20, gap = 8 }
 
 local FEED_LINES, FEED_PAD = 4, ns.Tokens.Size("radius") + ns.Tokens.Size("gapSmall")
 local FEED_ROW, FEED_GAP = ns.Tokens.Size("lootTile"), ns.Tokens.Size("gapSmall")
@@ -277,7 +278,7 @@ local SHARED_SETTINGS = {
 	{ module = "ActionBars", key = "bar5.showEmpty", value = false },
 	{ module = "ActionBars", key = "bar6.showEmpty", value = false },
 	{ module = "DataBars", key = "strip.menus", value = true },
-	{ module = "GroupFrames", key = "raid.groupsPerRow", value = 4 },
+	{ module = "GroupFrames", key = "raid.groupsPerRow", value = RAID_CARD.across },
 }
 local GRID_ORDER = { "bar1", "bar2", "bar3", "bar4", "bar5", "bar6", "pet", "stance" }
 for i = #GRID_ORDER, 1, -1 do
@@ -1736,10 +1737,10 @@ end
 local EXACT_SLACK = 1e-6
 
 local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale)
-	local key, width, height, position, offsetX, offsetY, point, cells
+	local key, width, height, position, offsetX, offsetY, point, cells, raid
 	if i <= #ELEMENTS then
 		local size = state.sizes[i]
-		width, height, offsetX, offsetY, point, key, cells = size[1], size[2], size[3], size[4], size[5], size[6], size[7]
+		width, height, offsetX, offsetY, point, key, cells, raid = size[1], size[2], size[3], size[4], size[5], size[6], size[7], size[8]
 		position = state.positions[key]
 	else
 		position = i == #ELEMENTS + 1 and story.guide or story.quests
@@ -1750,6 +1751,11 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	if cells then
 		local cell, gap = snap(cells[3] * pixelScale), snap(cells[4] * pixelScale)
 		w, h = cells[1] * cell + (cells[1] - 1) * gap, cells[2] * cell + (cells[2] - 1) * gap
+	elseif raid then
+		local lines = math.ceil(RAID_CARD.groups / RAID_CARD.across)
+		local group = RAID_CARD.units * snap(raid[1] * pixelScale) + (RAID_CARD.units - 1) * snap(RAID_CARD.spacing * pixelScale)
+		w = snap(width * pixelScale)
+		h = lines * group + (lines - 1) * snap(RAID_CARD.groupSpacing * pixelScale) + snap(raid[2] * pixelScale)
 	else
 		w, h = snap(width * pixelScale), snap(height * pixelScale)
 	end
@@ -1851,7 +1857,8 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 				cells = { columns, lines, size, gap }
 			end
 		end
-		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells }
+		local raid = style == "frames" and key == "groupframes.raid" and { (ROWS[name] or ROWS.DPS).raid, 2 * RAID_CARD.pad + ns.Widgets.SECTION_CAP_HEIGHT + RAID_CARD.gap } or nil
+		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid }
 	end
 	local rectCount = #ELEMENTS + 2
 	for _ in pairs(Layouts.MEDALLIONS_MEDALS) do
