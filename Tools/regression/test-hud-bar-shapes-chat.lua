@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-chat.lua: on a 1280x1024 screen under Medallions DPS and Tank, bars 1 and 2 joined in the slab at Button size 64 fit at neither the smallest Interface size nor half of it, and the HUD takes the largest step at which bar 1 clears the chat window, below the smallest Interface size, under Auto and under Interface size 1, with bar 1's twelve buttons and the slab drawn clear of the chat window.
+-- test-hud-bar-shapes-chat.lua: on a 1280x1024 screen under Medallions DPS and Tank, bars 1 and 2 joined in the slab at Button size 64 fit at neither the smallest Interface size nor half of it, and the HUD takes the largest step at which bar 1 and the slab's plate clear the chat window, below the smallest Interface size, under Auto and under Interface size 1, with bar 1's twelve buttons and the slab drawn clear of the chat window.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local WIDTH, HEIGHT = 1280, 1024
@@ -33,8 +33,8 @@ end
 -- The joined slab at Button size 64 still reaches the DPS and Tank chat window at the smallest Interface size and parts from it
 -- only below that size, where the root is wider. The size check's fallback set the pair aside because it overlapped at the
 -- smallest size, so bar 1's buttons stood 128 units inside the chat window at 0.6592. A step here is 1080 / (16 * 1024): bar 1's
--- outer button reaches 692.8 units left of the centre and the chat window ends 459.2 units from the left edge, so step 9 (a root
--- 2275 units wide) still overlaps and step 8 (2560) is the largest that clears.
+-- outer button reaches 692.8 units left of the centre, the slab's plate 702.4, and the chat window ends 459.2 units from the left
+-- edge, so step 9 (a root 2275 units wide) still overlaps and step 8 (2560) is the largest that clears.
 local checked = 0
 for _, layout in ipairs({ "DPS", "Tank" }) do
 	local env, K = Fresh(layout)
@@ -51,7 +51,7 @@ for _, layout in ipairs({ "DPS", "Tank" }) do
 			env.RunTimers()
 			assert(K.Scale.IsAuto() == false and K.Scale.UserScale() == 1, label .. ": Auto off with Interface size 1 must take effect")
 		end
-		assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ", " .. mode .. ": the HUD must take the largest step at which bar 1 clears the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
+		assert(math.abs(K.Scale.AppliedUserScale() - want) < 1e-6, label .. ", " .. mode .. ": the HUD must take the largest step at which bar 1 and the slab's plate clear the chat, " .. want .. ", got " .. K.Scale.AppliedUserScale())
 		local x, y, w, h = K.Layout.Rect("chat.main")
 		local bars = env._addons.KstyleUI_ActionBars
 		local shown = 0
