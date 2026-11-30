@@ -63,6 +63,33 @@ local function Field(box)
 	PadText(side.mailPad)
 end
 
+local function TopLeft(frame, relative, on)
+	if type(frame) ~= "table" or type(frame.GetPoint) ~= "function" or frame:GetNumPoints() ~= 1 then
+		return nil
+	end
+	local point, anchor, from, x, y = frame:GetPoint(1)
+	if issecretvalue and (issecretvalue(point) or issecretvalue(anchor) or issecretvalue(from) or issecretvalue(x) or issecretvalue(y)) then
+		return nil
+	end
+	if point ~= "TOPLEFT" or anchor ~= relative or from ~= on or type(x) ~= "number" or type(y) ~= "number" then
+		return nil
+	end
+	return x
+end
+
+local function BodyUnderSubject(frame)
+	local scroll, name, subject = SendMailScrollFrame, SendMailNameEditBox, SendMailSubjectEditBox
+	if not ns.Style.MetricsEnabled() or type(scroll) ~= "table" or not K.Widgets.MayMove(scroll) then
+		return
+	end
+	local scrollX, nameX, subjectX = TopLeft(scroll, frame, "TOPLEFT"), TopLeft(name, frame, "TOPLEFT"), TopLeft(subject, name, "BOTTOMLEFT")
+	if not (scrollX and nameX and subjectX) then
+		return
+	end
+	scroll:ClearAllPoints()
+	K.Widgets.Point(scroll, "TOPLEFT", subject, "BOTTOMLEFT", scrollX - nameX - subjectX, -K.Tokens.Size("gapMedium"))
+end
+
 local function SendForm(frame)
 	if not Kit.Have(frame, "SendMailFrame") then
 		return
@@ -78,6 +105,7 @@ local function SendForm(frame)
 	end
 	Field(SendMailNameEditBox)
 	Field(SendMailSubjectEditBox)
+	BodyUnderSubject(frame)
 	Numbered("SendMailAttachment", ATTACHMENTS, function(button)
 		Kit.Item(button, { window = WINDOW, normal = true })
 	end)
