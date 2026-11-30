@@ -1289,7 +1289,7 @@ do
 				local own = OWN[seat.key]
 				if own then
 					local sheet = seat.aura.moving._state.Texture[1]
-					assert(sheet:find("Auras\\Sigils\\" .. own .. ".png", 1, true), at .. ": " .. seat.key .. " burns its own sigil's sheet: " .. sheet)
+					assert(sheet:find("Auras\\Sigils\\" .. own .. ".png", 1, true) and Burning(seat), at .. ": " .. seat.key .. " burns its own sigil's sheet: " .. sheet)
 					assert(Draws(seat.cold, "Textures\\Sigils\\" .. own .. ".png"), at .. ": " .. seat.key .. " keeps its sigil as the steel mark over the cooldown")
 					seen[seat.key] = true
 				end
@@ -1301,6 +1301,55 @@ do
 	for key in pairs(OWN) do
 		assert(seen[key], key .. " stands on a mage's or warlock's rail")
 	end
+end
+
+-- Death Coil, a new sigil with no buff to crown, at Full, Calm and Off: ready, it burns its own sheet, looping only at Full and
+-- its still first frame at Calm and Off; pressed, it dips only at Full; cooling, it goes steel; ready again, it relights.
+for _, level in ipairs({ "full", "calm", "off" }) do
+	local env, K, ns = New("WARLOCK", { known = { 603, 6789, 1122 }, tree = 1 })
+	Awake(env)
+	if level ~= "full" then Motion(env, K, level) end
+	local seat, full, off = Rail(ns).made.coil, level == "full", level == "off"
+	local at = "WARLOCK coil at " .. level
+	assert(seat.lit:GetAlpha() == 1 and (full and Burning(seat) or not full and Still(seat)), at .. ": ready, it burns its sheet, looping only at Full")
+	Cast(env, 6789)
+	assert(seat.dip:IsPlaying() == full, at .. ": pressed, a dip only at Full")
+	Cooling(env, 6789, true)
+	assert(seat.lit:GetAlpha() == 0 and seat.cold:GetAlpha() == 1 and Still(seat), at .. ": cooling, the seat goes steel and its aura stops")
+	env._now = env._now + 180
+	Cooled(env, seat)
+	assert(seat.lit:GetAlpha() == 1 and seat.cold:GetAlpha() == 0 and seat.relight:IsPlaying() == not off and (full and Burning(seat) or not full and Still(seat)),
+		at .. ": ready again, relit in place except at Off, burning again at Full")
+	Clean(env, K)
+end
+
+-- The new sheets load only for a medal that is built (the artwork direction: loaded only when needed): a warlock who knows Death
+-- Coil but not Soul Fire, Create Soulstone or Ritual of Doom, and a mage without Cone of Cold, set none of those textures anywhere.
+for _, case in ipairs({
+	{ "WARLOCK", { 603, 6789, 1122 }, "Coil", { "SoulFire", "Soulstone", "Ritual" } },
+	{ "MAGE", { 12042, 12043, 11958, 12472 }, "ColdSnap", { "Cone" } },
+}) do
+	local env, K = New(case[1], { known = case[2], tree = 1 })
+	Awake(env)
+	local files = {}
+	local function Walk(frame)
+		for _, region in ipairs(frame._regions or {}) do
+			local file = region._state and region._state.Texture and region._state.Texture[1]
+			if type(file) == "string" then files[#files + 1] = file end
+		end
+		for _, kid in ipairs(frame._kids or {}) do Walk(kid) end
+	end
+	Walk(env.UIParent)
+	local function Set(name)
+		for _, file in ipairs(files) do
+			if file:find("Sigils\\" .. name .. ".png", 1, true) then return true end
+		end
+	end
+	assert(Set(case[3]), case[1] .. ": the known medal's sigil " .. case[3] .. " is set")
+	for _, name in ipairs(case[4]) do
+		assert(not Set(name), case[1] .. ": no texture names the unlearned " .. name .. " sigil or sheet")
+	end
+	Clean(env, K)
 end
 
 -- The settings list: a known ability the player picks takes its seat, a displaced long cooldown moves to the second rail, and an
