@@ -852,7 +852,7 @@ local function Inked(cb)
 end
 
 local function Ink(cb, r, g, b)
-	cb.inkPaint = cb.inkEmpty
+	cb.inkPaint, cb.ir, cb.ig, cb.ib = cb.inkEmpty, r, g, b
 	if cb.inkEmpty or cb.inkSpill then
 		Widgets.InkText(cb.text, Tokens.Color(TRACK))
 	else
@@ -861,13 +861,17 @@ local function Ink(cb, r, g, b)
 	if cb.targetText then StyleTarget(cb) end
 end
 
-local function Spill(cb, reink)
+local function Reink(cb)
+	if cb.ir ~= nil and Inked(cb) then Ink(cb, cb.ir, cb.ig, cb.ib) end
+end
+
+local function Spill(cb)
 	local _, size = cb.text:GetFont()
 	local room = cb.textRoom
 	local spill = room ~= nil and not issecretvalue(size) and type(size) == "number" and size - room > K.Scale.Pixel(1) / Widgets.ScaleFactor(cb.text) / 2
-	if spill == cb.inkSpill and not reink then return end
+	local changed = spill ~= cb.inkSpill
 	cb.inkSpill = spill
-	if cb.pr ~= nil and Inked(cb) then Ink(cb, cb.pr, cb.pg, cb.pb) end
+	return changed
 end
 
 local function Paint(cb, r, g, b, a)
@@ -942,10 +946,10 @@ function CastBars.Layout(cb, width, height)
 	PlaceTarget(cb)
 	if cb.glyph then PlaceGlyph(cb) end
 	if cb.whoText then Who(cb, cb.whoName, cb.whoClass, cb.whoMe) end
-	Spill(cb)
+	if Spill(cb) then Reink(cb) end
 end
 
-local function NameFont(cb, size)
+local function NameFont(cb, size, restyle)
 	local style = cb.nameStyle
 	StyleText(cb.text, style.path, size, style.flags)
 	if style.shadow then
@@ -954,7 +958,8 @@ local function NameFont(cb, size)
 		cb.text:SetShadowOffset(border, -border)
 	end
 	cb.fitSize = size
-	Spill(cb, true)
+	Spill(cb)
+	if not restyle then Reink(cb) end
 	if cb.targetText then StyleTarget(cb) end
 end
 
@@ -1162,7 +1167,7 @@ function CastBars.Restyle(cb)
 	end
 	cb.textPath = textPath
 	cb.nameStyle = { path = textPath, size = size, flags = flags, shadow = caption and flags == "" }
-	NameFont(cb, size)
+	NameFont(cb, size, true)
 	StyleText(cb.timer, timerPath, size, cb.medal and Widgets.Readability("readableBars") and "OUTLINE" or flags)
 	StyleText(cb.label, path, size, flags)
 	StyleText(cb.lock, path, size, flags)
