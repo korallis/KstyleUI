@@ -101,7 +101,7 @@ local CLASSES = {
 			{ token = "antlerSwift", spells = { 17116 }, school = "Restoration" },
 			{ token = "antlerClear", spells = { 16870, 457342, 467735 }, school = "Feral" },
 			{ token = "antlerClear", spells = { 16870, 457342, 467735 }, school = "Restoration" },
-			{ token = "antlerLacerate", spells = { 1328617, 1328616, 414644, 1235826, 1235827, 414647 }, unit = "target", filter = "HARMFUL|PLAYER", stacks = 5, bands = true, school = "Feral" },
+			{ token = "antlerLacerate", spells = { 1328617, 1328616, 414644, 1235826, 1235827, 414647 }, unit = "target", filter = "HARMFUL|PLAYER", stacks = 5, bands = true, school = "Feral", forms = { 5, 8 } },
 		},
 	},
 	PALADIN = {
@@ -233,13 +233,17 @@ function Orb.Choices(class)
 			choices[#choices + 1] = { school = school, forms = form.forms, feed = "aura", unit = "player", filter = "HELPFUL", spells = form.window, window = true,
 				known = function() return Orb.School() == school and On() and Medals.Known(form.window) or nil end }
 		end
+		local only
 		for _, each in ipairs(CLASSES[class].procs) do
 			when = each.school == school and each.when or when
+			only = each.school == school and each.forms or only
 		end
-		for _, with in ipairs(when and { true, false } or { "any" }) do
-			choices[#choices + 1] = { school = school, known = function()
-				return Orb.School() == school and (with == "any" or (Orb.Kept(when) ~= nil) == with) and Orb.Want() or nil
-			end }
+		for _, forms in ipairs(only and { only, NONE } or { NONE }) do
+			for _, with in ipairs(when and { true, false } or { "any" }) do
+				choices[#choices + 1] = { school = school, forms = forms ~= NONE and forms or nil, known = function()
+					return Orb.School() == school and (with == "any" or (Orb.Kept(when) ~= nil) == with) and Orb.Want() or nil
+				end }
+			end
 		end
 		local spells = tree.window
 		if tree.steps then
@@ -295,9 +299,11 @@ end
 
 local function Clip(owner, bar, p)
 	local clip = CreateFrame("Frame", nil, owner)
+	clip:SetFrameLevel(owner:GetFrameLevel())
 	clip:SetAllPoints(bar:GetStatusBarTexture())
 	clip:SetClipsChildren(true)
 	local seat = CreateFrame("Frame", nil, clip)
+	seat:SetFrameLevel(owner:GetFrameLevel())
 	seat:SetSize(1, 1)
 	seat:SetPoint("CENTER", p, "CENTER", 0, 0)
 	return seat
@@ -443,7 +449,13 @@ function Orb.Build(parent, spec, level)
 	Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)
 	p.procs = {}
 	for i, each in ipairs(class.procs) do
-		if (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
+		local stance = not each.forms
+		for _, id in ipairs(stance and NONE or spec.forms or NONE) do
+			for _, form in ipairs(each.forms) do
+				stance = stance or id == form
+			end
+		end
+		if stance and (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
 			p.procs[#p.procs + 1] = Proc(p, each, level + at.procs + 5 * (class.compact and #p.procs or i - 1), class)
 		end
 	end
