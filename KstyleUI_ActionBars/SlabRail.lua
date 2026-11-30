@@ -784,8 +784,6 @@ local function Major(r, seat, ability)
 	local slot = Medals.Lit(seat, spec, level)
 	seat.hold = slot.hold
 	seat.hold.add = seat.add
-	-- The engine shows its aura slots while their textures are hidden, so their rects stay invalid and undrawn; the
-	-- backing and the crown's face sit on the rail's own layers, lit while the aura-shown signal runs.
 	seat.back = Medals.Layer(seat.hold, level)
 	seat.back:SetAlpha(0)
 	seat.add(Medals.Texture(seat.back, "ARTWORK", 0, "dot", "black", size)):SetAlpha(0.75)
@@ -1080,7 +1078,6 @@ function Rail.Build(parent, spec, level)
 	r.rail, r.order, r.spare, r.all, r.made, r.majors, r.running, r.stamps = true, {}, {}, {}, {}, {}, {}, {}
 	r.crown = Medals.Piece(r, level + 12, CROWN)
 	r.add(r.crown)
-	-- Only the crown's own layers: the walk must never reach the game's aura slots beside them.
 	r.crown:HookScript("OnShow", function()
 		for _, seat in ipairs(r.majors) do
 			Widgets.Reanchor(seat.face)
