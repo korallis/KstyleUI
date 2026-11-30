@@ -1526,10 +1526,15 @@ function Layouts.BarLift(class, key, style, live)
 	local first, second = Extra("actionbars.bar1"), Extra("actionbars.bar2")
 	if style == "medallions" then
 		local crest, reach = Layouts.CrestLift(key), SlabReach(class, key, live)
-		local upper = ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied
-		if crest > 0 and upper ~= "rows" and upper ~= "fives" then
-			local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
-			reach = math.max(reach, (tall or 0) - select(4, Layouts.MedallionsGroup(class)))
+		if crest > 0 then
+			local grow = drawn.grow
+			if not (live and InCombatLockdown() and grow) then
+				local upper = ns.Store.IsLoaded() and (ns.Store.Module("ActionBars") or {}).extraBarsApplied
+				local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", style)
+				grow = (upper == "rows" or upper == "fives") and 0 or (tall or 0) - select(4, Layouts.MedallionsGroup(class))
+				if live then drawn.grow = grow end
+			end
+			reach = math.max(reach, grow)
 		end
 		return math.max(first, second, reach) + crest
 	end
