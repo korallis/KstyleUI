@@ -1054,11 +1054,11 @@ function Layouts.ExtraBarsPlace(class, name, key)
 			return { anchor = "BOTTOM", x = parent.x, y = parent.y + height + offset, attachTo = lower, side = "above", offset = offset }
 		end
 		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
-		if kind == "rows" and not moved then
-			return { anchor = "BOTTOM", x = parent.x, y = parent.y + tall + gap, attachTo = lower, side = "above", offset = gap }
-		end
 		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
 		local sign = key == "actionbars.bar4" and -1 or 1
+		if kind == "rows" and not moved and (sign < 0 or w <= reach) then
+			return { anchor = "BOTTOM", x = parent.x, y = parent.y + tall + gap, attachTo = lower, side = "above", offset = gap }
+		end
 		if kind == "rows" then
 			return { anchor = "BOTTOM", x = parent.x - sign * (reach - w) / 2, y = parent.y + tall + gap, attachTo = lower, side = sign < 0 and "aboveRight" or "aboveLeft", offset = gap }
 		end
