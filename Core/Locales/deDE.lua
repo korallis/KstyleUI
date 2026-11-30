@@ -1526,6 +1526,7 @@ ns.Locale.Add({
 	["Fill the rest"] = "Rest f\195\188llen",
 	["Fill up"] = "Auff\195\188llen",
 	["Filled tile"] = "Gef\195\188llte Kachel",
+	["Fills a halo as your great cooldown returns or with Shadow Weaving, and lights Holy's procs inside."] = "F\195\188llt einen Heiligenschein, w\195\164hrend deine gro\195\159e Abklingzeit zur\195\188ckkehrt oder mit Schattengewebe, und l\195\164sst die Procs von Heilig darin aufleuchten.",
 	["Fills a poison vial as your tree's great cooldown returns, and lights your procs inside it."] = "F\195\188llt eine Giftphiole, w\195\164hrend die gro\195\159e Abklingzeit deines Talentbaums zur\195\188ckkehrt, und l\195\164sst deine Procs darin aufleuchten.",
 	["Fills as Amplify Curse returns or with Decimation, Flame and Shadow, and lights your procs inside."] = "F\195\188llt sich, w\195\164hrend Fluch verst\195\164rken zur\195\188ckkehrt oder mit Dezimierung, Flamme und Schatten, und l\195\164sst deine Procs darin aufleuchten.",
 	["Fills as your great cooldown returns or with Expose Prey's window, and lights your procs inside."] = "F\195\188llt sich, w\195\164hrend deine gro\195\159e Abklingzeit zur\195\188ckkehrt oder mit dem Fenster von Beute entlarven, und l\195\164sst deine Procs darin aufleuchten.",

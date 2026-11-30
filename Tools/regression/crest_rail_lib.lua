@@ -3,12 +3,13 @@ local R = dofile("Tools/regression/ranged_env.lua")
 local Slots, Seated = R.Slots, R.Seated
 
 -- A mage's power orb, a hunter's bow, a rogue's vial, a warrior's shield, a paladin's hammer, a warlock's soul shard, a
--- shaman's totem and a druid's antlers hold the tree's great cooldown and the rail leaves it out (test-actionbars-crest-orb.lua,
--- test-actionbars-crest-shard.lua, test-actionbars-crest-totem.lua and test-actionbars-crest-antler.lua own that), so the
--- crest rail tests' rails for those classes run with the orb switched off and keep every cooldown on the rail.
+-- shaman's totem, a druid's antlers and a priest's halo hold the tree's great cooldown and the rail leaves it out
+-- (test-actionbars-crest-orb.lua, test-actionbars-crest-shard.lua, test-actionbars-crest-totem.lua,
+-- test-actionbars-crest-antler.lua and test-actionbars-crest-halo.lua own that), so the crest rail tests' rails for those
+-- classes run with the orb switched off and keep every cooldown on the rail.
 local function New(class, opts)
 	if class == "MAGE" or class == "HUNTER" or class == "ROGUE" or class == "WARRIOR" or class == "PALADIN" or class == "WARLOCK"
-		or class == "SHAMAN" or class == "DRUID" then
+		or class == "SHAMAN" or class == "DRUID" or class == "PRIEST" then
 		opts = opts or {}
 		local before = opts.before
 		opts.before = function(env, K, ns)

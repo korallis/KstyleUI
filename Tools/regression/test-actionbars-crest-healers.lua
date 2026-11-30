@@ -61,9 +61,10 @@ local function New(class, spells, opts)
 			e.AuraContainerSortMethod, e.AuraContainerSortDirection = { Default = 0, AuraInstanceIDOnly = 8 }, { Normal = 0, Reverse = 1 }
 		end,
 	})
-	-- The druid's antlers hold a long cooldown off the rim and the top gem (test-actionbars-crest-antler.lua owns them), so this
-	-- file builds the druid without them.
-	if class == "DRUID" then
+	-- The druid's antlers and the priest's halo hold a long cooldown off the rim and the top gem
+	-- (test-actionbars-crest-antler.lua and test-actionbars-crest-halo.lua own them), so this file builds those classes
+	-- without them; the shaman's totem cases here expect it on.
+	if class == "DRUID" or class == "PRIEST" then
 		K.Options.Write("ActionBars", "crestOrb", false)
 	end
 	AB.Enable(env, K)

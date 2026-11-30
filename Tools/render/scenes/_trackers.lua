@@ -1,4 +1,4 @@
--- _trackers.lua: RENDER_TRACKERS_FORM sets GetShapeshiftFormID (a warrior's 18 or 19, a rogue's 30) and RENDER_TRACKERS_SPEC the talents a paladin (holy, prot, ret: its talent tree too, with that tree's procs lit in its hammer) or rogue (assassination, combat, subtlety) knows, or the warrior's tree (arms, fury, protection) its shield lights; RENDER_TRACKERS draws a warrior's, paladin's or rogue's crest trackers through the game's own feeds (Tools/regression/aura_slots.lua): steel (every piece known, nothing up), lit (every piece up, its timer part spent) or moment, the class's moment RENDER_TRACKERS_T seconds in (Trackers.END when unset): a warrior's target dodges and Overpower lights, it is spent, Bloodrage ignites Enrage round the rim, and Execute lights; a paladin's Judgement comes off cooldown, the old Judgement falls off the target and a new one lands, the Seal draining throughout, and with a named tree its hammer plays too (Vengeance building and falling off, Templar's Bulwark or Divine Favor spent and returning); a rogue spends five points on Slice and Dice, Rupture runs out, and the off hand carries no poison. In a moment the crest effects' loops run from the story's start and a strike's slide from its beat. A priest, druid or shaman plays its own story through the same feeds and the addon's own handlers (charge counts, casts, cooldowns, weapon enchants, forms and a queued Maul), steel showing every known piece with nothing up, lit the story at its own time and moment RENDER_TRACKERS_T seconds in; RENDER_TARGET=friend gives the druid a friendly target and RENDER_FORM chooses another crest: cat, bear or moonkin for the druid, RENDER_TRACKERS_SPEC=balance, feral or restoration the druid's antler story for that tree (feral with RENDER_FORM=cat or bear), shadowform or ending (an aura's fade in and ending flicker) for the priest, enhancement for the shaman, and RENDER_TARGET=friend a healer's friendly target for the priest too. RENDER_TRACKERS_OFF=1 turns every tracker switch off first (and for a healer plays nothing, for a pixel diff). RENDER_UNLEASHED_T draws a melee class's first major cooldown that many seconds after it was cast in combat (Unleashed's burst, corona and lift sampled from the cast), and RENDER_UNLEASHED_END that many seconds after it ended out of combat (the fold).
+-- _trackers.lua: RENDER_TRACKERS_FORM sets GetShapeshiftFormID (a warrior's 18 or 19, a rogue's 30) and RENDER_TRACKERS_SPEC the talents a paladin (holy, prot, ret: its talent tree too, with that tree's procs lit in its hammer) or rogue (assassination, combat, subtlety) knows, or the warrior's tree (arms, fury, protection) its shield lights; RENDER_TRACKERS draws a warrior's, paladin's or rogue's crest trackers through the game's own feeds (Tools/regression/aura_slots.lua): steel (every piece known, nothing up), lit (every piece up, its timer part spent) or moment, the class's moment RENDER_TRACKERS_T seconds in (Trackers.END when unset): a warrior's target dodges and Overpower lights, it is spent, Bloodrage ignites Enrage round the rim, and Execute lights; a paladin's Judgement comes off cooldown, the old Judgement falls off the target and a new one lands, the Seal draining throughout, and with a named tree its hammer plays too (Vengeance building and falling off, Templar's Bulwark or Divine Favor spent and returning); a rogue spends five points on Slice and Dice, Rupture runs out, and the off hand carries no poison. In a moment the crest effects' loops run from the story's start and a strike's slide from its beat. A priest, druid or shaman plays its own story through the same feeds and the addon's own handlers (charge counts, casts, cooldowns, weapon enchants, forms and a queued Maul), steel showing every known piece with nothing up, lit the story at its own time and moment RENDER_TRACKERS_T seconds in; RENDER_TARGET=friend gives the druid a friendly target and RENDER_FORM chooses another crest: cat, bear or moonkin for the druid, RENDER_TRACKERS_SPEC=balance, feral or restoration the druid's antler story for that tree (feral with RENDER_FORM=cat or bear), disc or holy (that talent tree, its halo spent or lit inside), shadowform (the Shadow tree, Shadow Weaving on the target) or ending (an aura's fade in and ending flicker) for the priest, enhancement for the shaman, and RENDER_TARGET=friend a healer's friendly target for the priest too. RENDER_TRACKERS_OFF=1 turns every tracker switch off first (and for a healer plays nothing, for a pixel diff). RENDER_UNLEASHED_T draws a melee class's first major cooldown that many seconds after it was cast in combat (Unleashed's burst, corona and lift sampled from the cast), and RENDER_UNLEASHED_END that many seconds after it ended out of combat (the fold).
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local Ranged = dofile("Tools/render/scenes/_ranged.lua")
 
@@ -69,6 +69,18 @@ local HEALERS = {
 		{ 7.5, cooldown = { 401977, 300 } },
 		{ 9, aura = { "player", 10952 } },
 	} },
+	-- Discipline's halo refills from Power Infusion, cast at 2 s; Holy's lights Inner Focus waiting and Holy Purpose inside.
+	PRIEST_disc = { at = 60, tree = 1, known = { 10952, 1316995, 10947, 401977, 10894, 10060, 586, 10901 }, beats = {
+		{ 0.5, cast = 10952, aura = { "player", 10952, 20, 600 } },
+		{ 1.5, aura = { "target", 10894, 0, 18, true } },
+		{ 2, aura = { "player", 10060, 0, 15 }, cooldown = { 10060, 180 } },
+	} },
+	PRIEST_holy = { at = 4, tree = 2, known = { 10952, 1316995, 10947, 401977, 10894, 14751, 586, 10901 }, beats = {
+		{ 0.5, cast = 10952, aura = { "player", 10952, 20, 600 } },
+		{ 1.5, aura = { "target", 10894, 0, 18, true } },
+		{ 2, aura = { "player", 14751, 0, 600 } },
+		{ 3, aura = { "player", 1284536, 0, 10 } },
+	} },
 	DRUID = { at = 4, known = DRUID, beats = {
 		{ 0.2, aura = { "target", 9907, 0, 40, true } },
 		{ 0.5, aura = { "target", 9835, 0, 12, true } },
@@ -132,7 +144,8 @@ local HEALERS = {
 		{ 2, cooldown = { 17116, 180 } },
 		{ 2.5, aura = { "player", 16870, 1, 15 } },
 	} },
-	PRIEST_shadowform = { at = 4, form = 28, known = { 10952, 10947, 15473, 15286, 10894, 401977, 586, 15334, 19280, 1309636, 15487 }, beats = {
+	PRIEST_shadowform = { at = 4, form = 28, tree = 3, known = { 10952, 10947, 15473, 15286, 10894, 401977, 586, 15334, 19280, 1309636, 15487 }, beats = {
+		{ 1.2, aura = { "target", 15258, 3, 15, true } },
 		{ 2, aura = { "target", 19280, 0, 24, true } },
 		{ 3, cooldown = { 1309636, 18 } },
 		{ 0.5, cast = 10952, aura = { "player", 10952, 20, 600 } },
@@ -207,6 +220,10 @@ local function Healer(env, K, ns, notes, mode)
 	local queued = kept[4]
 	spell.IsCurrentSpell = function(id) return queued[id] == true end
 	env.GetShapeshiftFormID = function() return story.form end
+	if story.tree then
+		env.C_SpecializationInfo = env.C_SpecializationInfo or {}
+		env.C_SpecializationInfo.GetSpecialization = function() return story.tree end
+	end
 	if story.power then
 		env.UnitPowerType = function() return story.power, story.power == 3 and "ENERGY" or "RAGE" end
 	end

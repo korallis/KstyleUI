@@ -722,6 +722,18 @@ TEXTURES.antlerSwift = { file = "Textures\\Medallions\\Antler\\Swift.png", rows 
 TEXTURES.antlerClear = { file = "Textures\\Medallions\\Antler\\Clear.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.antlerLacerate = { file = "Textures\\Medallions\\Antler\\Lacerate.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
 TEXTURES.antlerFrame = { file = "Textures\\Medallions\\Antler\\Frame.png" }
+TEXTURES.haloLightDisc = { file = "Textures\\Medallions\\Halo\\LightDisc.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloCoreDisc = { file = "Textures\\Medallions\\Halo\\CoreDisc.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloMeniscusDisc = { file = "Textures\\Medallions\\Halo\\MeniscusDisc.png" }
+TEXTURES.haloLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloCoreHoly = { file = "Textures\\Medallions\\Halo\\CoreHoly.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloMeniscusHoly = { file = "Textures\\Medallions\\Hammer\\MeniscusHoly.png" }
+TEXTURES.haloLightShadow = { file = "Textures\\Medallions\\Halo\\LightShadow.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloCoreShadow = { file = "Textures\\Medallions\\Halo\\CoreShadow.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloMeniscusShadow = { file = "Textures\\Medallions\\Halo\\MeniscusShadow.png" }
+TEXTURES.haloFocus = { file = "Textures\\Medallions\\Halo\\Focus.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloPurpose = { file = "Textures\\Medallions\\Halo\\Purpose.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 }
+TEXTURES.haloFrame = { file = "Textures\\Medallions\\Halo\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
 		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance", "Cone",

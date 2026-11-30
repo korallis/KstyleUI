@@ -1,4 +1,4 @@
--- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer, the warlock's soul shard, the shaman's totem and the druid's antlers (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard, #shamans-totem, #druids-antlers).
+-- SlabOrb.lua: each class's centrepiece in the crest's opening, the mage's power orb, the hunter's bow, the rogue's vial, the warrior's shield, the paladin's hammer, the warlock's soul shard, the shaman's totem, the druid's antlers and the priest's halo (docs/medallions-effects.md#mage-power-orb, #hunters-bow, #rogues-vial, #warriors-shield, #paladins-hammer, #warlocks-soul-shard, #shamans-totem, #druids-antlers, #priests-halo).
 local _, ns = ...
 
 local K = KstyleUI
@@ -138,6 +138,20 @@ local CLASSES = {
 			{ token = "totemGlobe", spells = { 408510 }, stacks = 3, school = "Restoration" },
 		},
 	},
+	PRIEST = {
+		art = "halo", overlay = "haloFrame", blend = "BLEND", burst = "medBurstPriest", flare = CLEAR_BURST, compact = true,
+		levels = { spent = 2, procs = 3, overlay = 14, ready = 15, timer = 15, flare = 16 },
+		trees = {
+			{ school = "Disc", great = { 10060 } },
+			{ school = "Holy", great = { 14751 } },
+			{ school = "Shadow", window = { 15258 }, unit = "target", filter = "HARMFUL|PLAYER", talent = { 15334, 15333, 15332, 15331, 15257 }, stacks = 5 },
+		},
+		fallback = { { 19243, 19242, 19241, 19240, 19238, 19236, 13908 }, { 10934, 10933, 6060, 1004, 984, 598, 591, 585 } },
+		procs = {
+			{ token = "haloFocus", spells = { 14751 }, school = "Holy" },
+			{ token = "haloPurpose", spells = { 1284536 }, school = "Holy" },
+		},
+	},
 }
 Orb.RACES, Orb.CLASSES = RACES, CLASSES
 
@@ -253,7 +267,7 @@ function Orb.Choices(class)
 			end
 		end
 		if spells then
-			choices[#choices + 1] = { school = school, feed = "aura", unit = "player", filter = "HELPFUL", spells = spells, window = true, stacks = tree.stacks, steps = tree.steps,
+			choices[#choices + 1] = { school = school, feed = "aura", unit = tree.unit or "player", filter = tree.filter or "HELPFUL", spells = spells, window = true, stacks = tree.stacks, steps = tree.steps,
 				known = function() return Orb.School() == school and Orb.Window() or nil end }
 		end
 	end

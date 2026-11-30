@@ -67,6 +67,7 @@ Forty-four procs in the sets had no crest piece. The Cooldown Manager hides 21 o
 | Warrior | Improved Shield Bash 12311 | Yes | Deliberately quiet | A passive silence chance |
 | Paladin | Shieldsworn 1328544 | Yes | Dedicated crest | Hidden by the client's row; on Protection it lights a ward inside the paladin's hammer (`crestOrb`), not yet traced in the live client |
 | Paladin | Infusion of Light 426065 | No | Dedicated crest | On Holy it lights rising motes inside the paladin's hammer (`crestOrb`); not yet traced in the live client |
+| Priest | Holy Purpose 1284536 | No | Dedicated crest | On Holy it lights shafts of light inside the priest's halo (`crestOrb`); not yet traced in the live client |
 | Paladin | Redoubt 20127 | No | Deliberately quiet | A passive block chance |
 | Paladin | Unsealed Wrath 1310735 | No | Row candidate | Its trigger is not confirmed in the live client |
 | Hunter | Entrapment 19184 | Yes | Deliberately quiet | A passive root chance |
@@ -191,6 +192,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Rogue | Cold Blood, Adrenaline Rush (Blade Flurry without it), Premeditation | Held by the rogue's vial (`crestOrb`) on its tree while it shows; with the vial off it takes its seat |
 | Warrior | Sweeping Strikes, Death Wish, Last Stand, and Recklessness before them | Held by the warrior's shield (`crestOrb`) on its tree while it shows; with the shield off it takes its seat |
 | Paladin | Divine Favor, Templar's Bulwark | Held by the paladin's hammer (`crestOrb`) on Holy and Protection while it shows; with the hammer off it takes its seat |
+| Priest | Power Infusion, Inner Focus | Held by the priest's halo (`crestOrb`) on Discipline and Holy while it shows; with the halo off it takes its seat |
 | Warlock | Amplify Curse, Death Coil | Held by the warlock's soul shard (`crestOrb`) while it shows: Amplify Curse on Affliction, Death Coil on a tree whose own spell is not yet known; with the shard off it takes its seat |
 | Shaman | Lightning Mastery, Rage of the Farseer, Nature's Swiftness | Held by the shaman's totem (`crestOrb`) on its tree while it shows; with the totem off it takes its seat. Before the tree's spell is known the totem follows Astral Recall, which has no seat on the rail or the cooldown row, so with the totem off nothing takes its place |
 | Druid | Frenzied Regeneration, Nature's Swiftness, Innervate | Held by the druid's antlers (`crestOrb`) while they show: Frenzied Regeneration on Feral in every form, Nature's Swiftness on Restoration, Innervate on a tree whose own spell is not yet known; with the antlers off it takes its seat |

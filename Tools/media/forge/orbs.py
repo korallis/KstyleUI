@@ -1,7 +1,7 @@
 """Bake the class centrepieces: the race vessels and the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
 the rogue's vial into Medallions/Vial/, the warrior's shield into Medallions/Shield/, the paladin's hammer into
 Medallions/Hammer/, the warlock's soul shard into Medallions/Shard/, the shaman's totem into Medallions/Totem/ and the
-druid's antlers into Medallions/Antler/.
+druid's antlers into Medallions/Antler/ and the priest's halo into Medallions/Halo/.
 
 The orb replaces the crest's painted emblem in the hub's opening (KstyleUI_ActionBars/SlabOrb.lua). orb.py, the Blender rig,
 renders each layer framed on its glass alone; this packs the frames for the game:
@@ -75,11 +75,20 @@ The druid's antlers (--klass druid) pack into Media/Textures/Medallions/Antler/ 
 - Swift, Clear, Lacerate: Nature's Swiftness's three green streaks, Clearcasting's six drifting oak leaves and Lacerate's claw
   marks, 128 px cells, additive; Lacerate burns in the band round the glass's edge, as Heating Up does, so each stack's fifth reads.
 
+The priest's halo (--klass priest) packs into Media/Textures/Medallions/Halo/ the same way:
+
+- Light<Tree>, Meniscus<Tree>, Core<Tree>: the sunburst and its fill line for Discipline and Shadow, and the star's lit
+  jewel and its glory for all three trees, additive. Holy's gold sunburst and fill line are the paladin's LightHoly and
+  MeniscusHoly, shared by colour.
+- Frame: the silver star and its gilt halo on clear film over the sunburst, 256 px, drawn solid.
+- Focus, Purpose: Inner Focus's rings drawing in to the star's heart and Holy Purpose's shafts of gold, 128 px cells,
+  additive.
+
 Layers framed on the glass are rendered with the glass at radius 1 and sized in game by the race's glass radius, so one
 light serves every vessel. A loop renders twice its frames and cross-fades the second half into the first in linear
 light, so it closes without a seam; the missiles circle exactly one turn instead.
 
-    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter|rogue|warrior|paladin|warlock|shaman|druid]
+    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter|rogue|warrior|paladin|warlock|shaman|druid|priest]
 
 Needs Blender 5.x (BLENDER, --blender or blender on the PATH), numpy and Pillow.
 """
@@ -111,6 +120,7 @@ VIRTUES = ("holy", "prot", "ret")
 SHARDS = ("affliction", "demonology", "destruction")
 STORMS = ("elemental", "enhancement", "restoration")
 GROVES = ("balance", "feral", "restoration")
+PRAYERS = ("disc", "holy", "shadow")
 CELLS, SECONDS, MASTER, SAMPLES = 16, 1.6, 512, 24
 RIME = 1.8  # frost on glass is faint beside the light it covers
 # name: (layer, school, cell px, light gain, or a gain per channel); a proc is lit in its own school, and Clearcasting's
@@ -173,9 +183,16 @@ ANTLER = {
     "Clear": ("omen", "restoration", 128, 1.0),
     "Lacerate": ("lacerate", "feral", 128, 1.4),
 }
+HALO = {
+    **{f"Light{s.capitalize()}": ("light", s, 256, 1.0) for s in PRAYERS if s != "holy"},
+    **{f"Core{s.capitalize()}": ("core", s, 128, 1.0) for s in PRAYERS},
+    "Focus": ("focus", "holy", 128, 1.0),
+    "Purpose": ("purpose", "holy", 128, 1.0),
+}
 FOLDERS = {"mage": "Orbs", "hunter": "Bow", "rogue": "Vial", "warrior": "Shield", "paladin": "Hammer", "warlock": "Shard", "shaman": "Totem",
-           "druid": "Antler"}
-ART = {"hunter": "bow", "rogue": "vial", "warrior": "shield", "paladin": "hammer", "warlock": "shard", "shaman": "totem", "druid": "antler"}
+           "druid": "Antler", "priest": "Halo"}
+ART = {"hunter": "bow", "rogue": "vial", "warrior": "shield", "paladin": "hammer", "warlock": "shard", "shaman": "totem", "druid": "antler",
+       "priest": "halo"}
 
 
 def render(blender, env, work, race, layer, school="", re=0.0, klass="mage"):
@@ -271,8 +288,8 @@ def main(argv=None):
     parser.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender"))
     parser.add_argument("--work", type=Path, help="keep the rendered frames here")
     parser.add_argument("--only", default="", help="comma-separated texture names (VesselHuman, LightArcane, Glass, Meniscus, Rime...)")
-    parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue, .../Shield for the warrior, .../Hammer for the paladin, .../Shard for the warlock, .../Totem for the shaman, .../Antler for the druid")
-    parser.add_argument("--klass", default="mage", choices=tuple(FOLDERS), help="mage: the vessels and the orb; hunter: the bow; rogue: the vial; warrior: the shield; paladin: the hammer; warlock: the soul shard; shaman: the totem; druid: the antlers")
+    parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue, .../Shield for the warrior, .../Hammer for the paladin, .../Shard for the warlock, .../Totem for the shaman, .../Antler for the druid, .../Halo for the priest")
+    parser.add_argument("--klass", default="mage", choices=tuple(FOLDERS), help="mage: the vessels and the orb; hunter: the bow; rogue: the vial; warrior: the shield; paladin: the hammer; warlock: the soul shard; shaman: the totem; druid: the antlers; priest: the halo")
     args = parser.parse_args(argv)
     other = args.klass != "mage"
     args.out = args.out or ROOT / "Media/Textures/Medallions" / FOLDERS[args.klass]
@@ -301,7 +318,7 @@ def main(argv=None):
         args.out.mkdir(parents=True, exist_ok=True)
         Image.fromarray(rgba, "RGBA").save(args.out / "Mask.png", optimize=True)
         made.append(args.out / "Mask.png")
-    for name, (layer, school, cell, gain) in {"mage": SHEETS, "hunter": BOW, "rogue": VIAL, "warrior": SHIELD, "paladin": HAMMER, "warlock": SHARD, "shaman": TOTEM, "druid": ANTLER}[args.klass].items():
+    for name, (layer, school, cell, gain) in {"mage": SHEETS, "hunter": BOW, "rogue": VIAL, "warrior": SHIELD, "paladin": HAMMER, "warlock": SHARD, "shaman": TOTEM, "druid": ANTLER, "priest": HALO}[args.klass].items():
         if wanted(name):
             # the glass's edge sits at 1/1.025 of the half cell (orb.py frames 2.05 glass radii); the core's rays fade out
             inner = 0.55 if layer == "core" else 0.95
@@ -315,7 +332,8 @@ def main(argv=None):
     if not other and wanted("Glass"):
         glass = linear(render(args.blender, env, work, "human", "glass", "", 1.0)[0])
         made.append(write_rgb(shrink(glass, 256), args.out / "Glass.png"))
-    for school in {"mage": SCHOOLS, "hunter": TREES, "rogue": POISONS, "warrior": ARMS, "paladin": VIRTUES, "warlock": SHARDS, "shaman": STORMS, "druid": ("balance",)}[args.klass]:
+    for school in {"mage": SCHOOLS, "hunter": TREES, "rogue": POISONS, "warrior": ARMS, "paladin": VIRTUES, "warlock": SHARDS, "shaman": STORMS, "druid": ("balance",),
+                   "priest": ("disc", "shadow")}[args.klass]:
         name = "Meniscus" + school.capitalize()
         if wanted(name):
             band = linear(render(args.blender, env, work, "human", "meniscus", school, 1.0, args.klass)[0])

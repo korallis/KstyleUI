@@ -1526,6 +1526,7 @@ ns.Locale.Add({
 	["Fill the rest"] = "Remplir le reste",
 	["Fill up"] = "Remplir",
 	["Filled tile"] = "Tuile pleine",
+	["Fills a halo as your great cooldown returns or with Shadow Weaving, and lights Holy's procs inside."] = "Remplit un halo \195\160 mesure que votre grand temps de recharge revient ou avec Tissage de l'ombre, et fait briller les procs de Sacr\195\169 \195\160 l'int\195\169rieur.",
 	["Fills a poison vial as your tree's great cooldown returns, and lights your procs inside it."] = "Remplit une fiole de poison \195\160 mesure que revient votre grand temps de recharge, et y fait briller vos effets d\195\169clench\195\169s.",
 	["Fills as Amplify Curse returns or with Decimation, Flame and Shadow, and lights your procs inside."] = "Se remplit \195\160 mesure que Mal\195\169diction amplifi\195\169e revient ou avec D\195\169cimation, Flamme et Ombre, et fait briller vos procs \195\160 l'int\195\169rieur.",
 	["Fills as your great cooldown returns or with Expose Prey's window, and lights your procs inside."] = "Se remplit \195\160 mesure que votre grand temps de recharge revient ou avec la fen\195\170tre d'Exposer la proie, et y allume vos effets d\195\169clench\195\169s.",

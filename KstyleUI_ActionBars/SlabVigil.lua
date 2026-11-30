@@ -24,6 +24,7 @@ local OILS, OILED = { 20744, 20745, 20746, 20747, 20748, 20749, 20750 }, {}
 for _, id in ipairs({ 2623, 2624, 2625, 2626, 2627, 2628, 2629, 2685 }) do OILED[id] = true end
 local FLAMES, PER, CHARGES, DIM = { 315, 225, 135, 45 }, 5, 20, 0.5
 local ORBIT, FLAME, STUD, WELL, PIN, PERCH, FOOT = 54, 26, 12, 10, 4, 30, 22
+local ABOVE = ns.SlabOrb.CLASSES.PRIEST.levels.flare
 
 local CAST = {}
 for _, id in ipairs(INNER_FIRE) do CAST[id] = true end
@@ -34,6 +35,7 @@ local function Fire(parent, spec, level, form)
 	if form == "row" then
 		return Medals.Figure(parent, { feed = "aura", spells = INNER_FIRE, figure = "trackerFlame", charges = CHARGES, burst = spec.burst, bloom = "jewelHoly" }, level)
 	end
+	level = level + ABOVE
 	local r = Medals.Rim(parent, { feed = "aura", spells = INNER_FIRE, ambient = "medAmbientPriest", burst = spec.burst, lua = true }, level)
 	local modes = Enum and Enum.StatusBarInterpolation or {}
 	r.ring = {}
@@ -103,7 +105,7 @@ local function Flood(parent, spec, level, form)
 		return Medals.Figure(parent, { feed = "aura", spells = SHADOWFORM, figure = "figureShroud", steady = true, bloom = "schoolShadow" }, level)
 	end
 	local hub = ns.Slab.hub
-	local f = Medals.Piece(parent, level, ns.Slab.RING)
+	local f = Medals.Piece(parent, level - 1, ns.Slab.RING)
 	local tint = f:CreateTexture(nil, "ARTWORK")
 	tint:SetTexture(hub.crestPath)
 	tint:SetAllPoints(hub.crest)
@@ -177,10 +179,19 @@ if class ~= "PRIEST" then
 end
 
 local Rail, Trackers = ns.SlabRail, ns.SlabTrackers
+local Orb = ns.SlabOrb
+local function Shown(spells, slot)
+	return Rail.Holds(spells, slot) or Orb.Holds(spells)
+end
+local function Commit()
+	local rail, orb = Rail.Commit(), Orb.Commit()
+	return rail or orb
+end
 Rail.Register("PRIEST", {
 	color = "pipPriestGlow",
 	tint = true,
 	burst = "medBurstPriest",
+	held = Orb.Expected,
 	abilities = {
 		focus = { spells = { 14751 }, sigil = "Focus" },
 		infusion = { spells = { 10060 }, sigil = "Infusion" },
@@ -226,7 +237,8 @@ Trackers.Register("PRIEST", {
 		{ spells = { 586, 9578, 9579, 9592, 10941, 10942 }, sigil = "Veil" }, { spells = { 6346 }, sigil = "Brave" }, { spells = { 2651 }, sigil = "Moon", major = true },
 		{ spells = { 13896, 19271, 19273, 19274, 19275 }, sigil = "Feedback", major = true }, { spells = { 1277328, 1277327, 1277326, 1277325, 1277324 }, sigil = "Sacrifice" },
 		{ spells = { 1277640, 1277639, 1277638, 1277634, 1277462 }, sigil = "Lifeline" },
-	}, railed = Rail.Holds },
+	}, railed = Shown },
+	{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("PRIEST"), hold = Orb.Holding, crestOnly = true },
 	Trackers.RAIL_ROW,
 }, Trackers.Railing({
 	figures = true,
@@ -235,4 +247,6 @@ Trackers.Register("PRIEST", {
 	events = { { "UNIT_AURA", "player" }, { "UNIT_SPELLCAST_SUCCEEDED", "player" } },
 	paint = Paint,
 	motion = Motion,
+	commit = Commit,
+	rail = Shown,
 }))

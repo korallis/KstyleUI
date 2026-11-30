@@ -7,12 +7,13 @@ with the tree's battle fire rising in the shield's face; the paladin's (--klass 
 tree's sunburst; the warlock's (--klass warlock) is a soul shard in purple briars, soul fire rising behind it
 and its fault lines lit from within; the shaman's (--klass shaman) is a carved thunderbird totem standing in the tree's storm;
 the druid's (--klass druid) is a pair of stag antlers cradling a silver moon over oak leaves and an acorn, moonlight, fire
-or green rising behind them. The light is the signature cooldown's charge: full is ready, spent it drains and rises again
-as the cooldown recovers. A proc floods it with its school's own effect.
+or green rising behind them; the priest's (--klass priest) is a silver eight-point star in a gilt halo, standing in the
+tree's sunburst as the paladin's hammer does. The light is the signature cooldown's charge: full is ready, spent it drains
+and rises again as the cooldown recovers. A proc floods it with its school's own effect.
 
-    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock|shaman|druid]
-        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction|elemental|enhancement|restoration|balance|feral]
-        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify|static|globe1|maelstrom|stormstrike|swift|omen|lacerate] [--frames a:b|n,n] [--size 720] [--samples 24]
+    blender -b --factory-startup --python-exit-code 1 --python orb.py -- RACE OUT --repo REPO [--klass mage|hunter|warrior|paladin|warlock|shaman|druid|priest]
+        [--story race|procs] [--school arcane|fire|frost|beast|marks|survival|arms|fury|prot|holy|ret|affliction|demonology|destruction|elemental|enhancement|restoration|balance|feral|disc|shadow]
+        [--proc clearcasting|missile|heating|fingers|rapid|gore|reckless|favor|infusion|shieldsworn|reckoning|trance|amplify|static|globe1|maelstrom|stormstrike|swift|omen|lacerate|focus|purpose] [--frames a:b|n,n] [--size 720] [--samples 24]
 """
 import argparse
 import math
@@ -30,7 +31,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("race")
 ap.add_argument("out")
 ap.add_argument("--repo", required=True)
-ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock", "shaman", "druid"))
+ap.add_argument("--klass", default="mage", choices=("mage", "hunter", "rogue", "warrior", "paladin", "warlock", "shaman", "druid", "priest"))
 ap.add_argument("--story", default="race")
 ap.add_argument("--proc", default="clearcasting")
 ap.add_argument("--frames", default="")
@@ -39,8 +40,8 @@ ap.add_argument("--samples", type=int, default=24)
 ap.add_argument("--scale", type=float, default=2.9, help="ortho scale: the frame's width in opening radii")
 ap.add_argument("--noring", action="store_true", help="the orb alone on black, for the bake")
 ap.add_argument("--save", default="")
-ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's, a paladin's or a warlock's tree: light it in that tree's colour")
-ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance", "totem", "static", "globe1", "globe2", "globe3", "maelstrom", "stormstrike", "swift", "antler", "omen", "lacerate"])))
+ap.add_argument("--school", default="", help="arcane, fire, frost, a hunter's, a rogue's, a warrior's, a paladin's, a warlock's or a priest's tree: light it in that tree's colour")
+ap.add_argument("--layer", default="", help="bake one in-game layer: " + ", ".join(sorted(["vessel", "light", "glass", "core", "meniscus", "clear", "barrage", "heat", "rime1", "rime2", "bow", "rapid", "vial", "mask", "cold", "venom", "premeditation", "mark", "shield", "gore", "reckless", "hammer", "favor", "infusion", "shieldsworn", "reckoning", "shard", "amplify", "trance", "totem", "static", "globe1", "globe2", "globe3", "maelstrom", "stormstrike", "swift", "antler", "omen", "lacerate", "halo", "focus", "purpose"])))
 ap.add_argument("--re", type=float, default=0.0, help="the glass's radius in opening radii, over the race's own")
 ap.add_argument("--cells", type=int, default=16, help="frames in a layer's loop")
 ap.add_argument("--seconds", type=float, default=1.6, help="a layer loop's length")
@@ -65,9 +66,10 @@ def srgb(hexv):
 
 
 # the class colour the preview's hub wears: the mage's (Core/Appearance.lua), the hunter's jewelHawk, the rogue's gold, the
-# warrior's gilt, the paladin's jewelHoly, the warlock's jewelShard or the druid's pipDruidGlow (Core/Tokens.lua)
+# warrior's gilt, the paladin's jewelHoly, the warlock's jewelShard, the druid's pipDruidGlow or the priest's pipPriestGlow
+# (Core/Tokens.lua)
 MAGE = {"mage": "3fc7eb", "hunter": "aad372", "rogue": "ffd36e", "warrior": "c69b6d", "paladin": "f2c14e", "warlock": "a46bff",
-        "shaman": "2a8cff", "druid": "ffa62e"}[args.klass]
+        "shaman": "2a8cff", "druid": "ffa62e", "priest": "ffd36e"}[args.klass]
 ARCANE = "e07bff"    # schoolArcane (Core/Tokens.lua)
 FIRE = "ff7a1a"
 FROST = "6fd6ff"     # schoolFrost
@@ -132,6 +134,9 @@ SCHOOLS = {"arcane": (ARCANE, ["000000", "160428", "4a1a8a", ARCANE, "f2d6ff", "
 # the shaman's and the druid's Restoration share a name; the druid's takes the hunter's Survival green, whose light it shares
 if KLASS == "druid":
     SCHOOLS["restoration"] = ("6fdc5a", ["000000", "06160a", "1e5a1a", "6fdc5a", "cff4c4", "ffffff"], "e8ffd8")
+# the priest's three trees' sunburst: Discipline in moon white, Holy in the paladin's gold (the same light), Shadow in schoolShadow
+SCHOOLS["disc"] = ("dce6ff", ["000000", "0a0e1a", "34405e", "dce6ff", "f4f8ff", "ffffff"], "f4f8ff")
+SCHOOLS["shadow"] = ("9d7bff", ["000000", "0e0626", "3a1f8a", "9d7bff", "e2d8ff", "ffffff"], "e2d8ff")
 # both Protection trees are named prot; the paladin's sunburst takes a softer steel blue than the warrior's fire
 if KLASS == "paladin":
     SCHOOLS["prot"] = ("7fa8d8", ["000000", "060e1a", "1c3a66", "7fa8d8", "d6e6f8", "ffffff"], "eef4ff")
@@ -140,7 +145,7 @@ if args.school:
     LIGHT, R["ramp"], R["accent"] = SCHOOLS[args.school]
 if args.re:
     R["re"] = args.re
-for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning", "static", "globe1", "maelstrom", "stormstrike", "swift", "omen", "lacerate"):
+for _k in ("rapid", "gore", "reckless", "favor", "infusion", "shieldsworn", "reckoning", "static", "globe1", "maelstrom", "stormstrike", "swift", "omen", "lacerate", "focus", "purpose"):
     SCHOOL[_k] = LIGHT
 RE = R["re"]
 
@@ -158,7 +163,8 @@ def lerp(a, b, x):
 BASE = dict(level=1.0, power=0.34, speed=0.05, star=0.35, sharp=5.0, accent=0.2, glyph=0.0, spin=0.015, men=0.0, light=0.6,
             clear=0.0, bolts=0.0, fire=0.0, fh=1.0, rime=0.0, arcs=0.0, rays=0.0, favor=0.0, infusion=0.0, shieldsworn=0.0, reckoning=0.0,
             trance=0.0, amplify=0.0, static=0.0, globe1=0.0, globe2=0.0, globe3=0.0, maelstrom=0.0, stormstrike=0.0, swift=0.0,
-            omen=0.0, lacerate=0.0)
+            omen=0.0, lacerate=0.0,
+            focus=0.0, purpose=0.0)
 IDLE = dict(BASE)
 CHARGE = dict(BASE, level=0.04, power=0.58, speed=0.10, star=0.22, sharp=5.0, accent=0.35, glyph=0.15, spin=0.22, men=1.0, light=0.7)
 READY = dict(BASE, power=0.64, speed=0.13, star=1.3, sharp=5.5, accent=0.45, glyph=0.6, spin=0.05, light=1.0, rays=0.22, arcs=0.05)
@@ -181,6 +187,8 @@ PROCS = {
     "swift": dict(PROC_BASE, swift=1.0),
     "omen": dict(PROC_BASE, omen=1.0),  # the druid's Clearcasting: pale oak leaves drifting round the moon
     "lacerate": dict(PROC_BASE, lacerate=1.0),  # Lacerate on the target: claw marks bleeding round the rim
+    "focus": dict(PROC_BASE, focus=1.0),  # the priest's Inner Focus waiting: rings drawing in to the star's heart
+    "purpose": dict(PROC_BASE, purpose=1.0),  # Holy Purpose: shafts of gold between the star's points
     "clearcasting": dict(PROC_BASE, clear=1.0),
     "missile": dict(PROC_BASE, bolts=1.0, clear=0.25),
     "heat1": dict(PROC_BASE, power=0.6, fire=0.95, fh=0.36, arcs=0.15, rays=0.25, speed=0.18, star=1.3),
@@ -2512,12 +2520,9 @@ def proc_plane(name, size, build):
     return ob, g
 
 
-def paladin_build():
-    """The paladin's centrepiece in place of the glass orb: a warhammer standing in a sunburst; PAL keeps its materials and
-    its objects by in-game layer."""
-    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
-        o.hide_render = True
-    # the sunburst behind the hammer: rays turning slowly round the opening, a flicker climbing through them, a bright heart
+def sunburst():
+    """The sunburst behind the paladin's hammer and the priest's halo: rays turning slowly round the opening, a flicker climbing
+    through them, a bright heart; one light per colour serves both."""
     smat, w = material("Sunburst")
     Ps = w.node("ShaderNodeTexCoord").outputs["Object"]
     x, y, _ = w.sep(Ps)
@@ -2555,9 +2560,17 @@ def paladin_build():
     inside = w.m("SUBTRACT", 1.0, w.smooth(r, 0.97, 1.0))
     col = w.ramp(w.m("MINIMUM", tot, 1.0), list(zip((0.0, 0.1, 0.28, 0.5, 0.76, 1.0), R["ramp"])))
     w.additive(w.scalec(col, inside))
-    PAL["sun"] = w
     sun = disc("Sunburst", RE, smat, z=-0.5)
     no_shadow(sun)
+    return w, sun
+
+
+def paladin_build():
+    """The paladin's centrepiece in place of the glass orb: a warhammer standing in a sunburst; PAL keeps its materials and
+    its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    PAL["sun"], sun = sunburst()
     PAL["light"] = {sun}
     before = set(bpy.data.objects)
 
@@ -2707,6 +2720,134 @@ def paladin_apply(s):
 
 if KLASS == "paladin":
     paladin_build()
+# ----------------------------------------------------------------------------------------------- the priest's halo
+PRI = {}
+
+
+def priest_build():
+    """The priest's centrepiece in place of the glass orb: a silver eight-point star in a gilt halo, standing in the tree's
+    sunburst; PRI keeps its materials and its objects by in-game layer."""
+    for o in [energy, glass, star, *orbits] + [o for trail in BOLTS for o in trail]:
+        o.hide_render = True
+    PRI["sun"], sun = sunburst()
+    PRI["light"] = {sun}
+    before = set(bpy.data.objects)
+
+    # the star: four long points on the axes and four short ones between, each ridged down its middle so its two facets
+    # catch the softboxes apart, over a gilt rim; a halo ring and its beads behind the points, a gilt boss at the heart
+    S = RE
+    silver = metal("HaloSilver", "dfe5ee", 0.34, noise=0.06)
+    gilt = metal("HaloGilt", "e0b860", 0.22, noise=0.08)
+    dark = metal("HaloShade", "2a2e38", 0.45, noise=0.08)
+    Z = 0.1
+
+    def points(long_, short, valley, k=0.0):
+        pts = []
+        for i in range(16):
+            a = math.pi / 2 - 2 * math.pi * i / 16
+            r_ = (long_ if i % 4 == 0 else short) if i % 2 == 0 else valley
+            pts.append((math.cos(a) * (r_ + k), math.sin(a) * (r_ + k)))
+        return pts
+
+    def faceted(bm, pts, h, z):
+        apex = bm.verts.new((0, 0, z + h))
+        rim_ = [bm.verts.new((x_ * S, y_ * S, z)) for x_, y_ in pts]
+        floor = [bm.verts.new((x_ * S, y_ * S, z - 0.02 * S)) for x_, y_ in pts]
+        n = len(pts)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((apex, rim_[j], rim_[i]))
+            bm.faces.new((rim_[i], rim_[j], floor[j], floor[i]))
+        bm.faces.new(list(reversed(floor)))
+
+    LONG, SHORT, VALLEY = 0.86, 0.56, 0.13
+    mesh_obj("StarRim", lambda bm: faceted(bm, points(LONG, SHORT, VALLEY, 0.035), 0.05 * S, Z - 0.012 * S), gilt, smooth=False)
+    mesh_obj("Star", lambda bm: faceted(bm, points(LONG, SHORT, VALLEY), 0.16 * S, Z), silver, smooth=False)
+    torus("HaloRing", 0.6 * S, 0.03 * S, gilt, segs=160, rsegs=14, loc=(0, 0, Z - 0.02 * S))
+    torus("HaloInner", 0.54 * S, 0.011 * S, gilt, segs=160, rsegs=8, loc=(0, 0, Z - 0.02 * S))
+    for i in range(8):
+        a = math.pi / 8 + 2 * math.pi * i / 8
+        ico(f"HaloBead{i}", 0.026 * S, gilt, loc=(0.6 * S * math.cos(a), 0.6 * S * math.sin(a), Z + 0.01 * S), sub=2)
+    for i in range(16):
+        # thin gilt rays out from the ring between the points, leaving the light inside the ring clear
+        a = math.pi / 16 + 2 * math.pi * i / 16
+        d = (math.cos(a), math.sin(a), 0)
+        cone(f"HaloRay{i}", 0.012 * S, 0.0, (0.2 if i % 2 else 0.13) * S, gilt, segs=4, loc=(0.62 * S * d[0], 0.62 * S * d[1], Z - 0.03 * S),
+             direction=d, smooth=False)
+    torus("BossRing", 0.11 * S, 0.018 * S, gilt, segs=80, rsegs=10, loc=(0, 0, Z + 0.15 * S))
+    disc("BossWell", 0.1 * S, dark, segs=64, z=Z + 0.145 * S)
+    PRI["halo"] = set(bpy.data.objects) - before
+
+    # the core: the boss's jewel, lit in the tree's light while the cooldown is ready, and the glory round the star's heart
+    cmat, cg = material("HaloJewel", blended=False)
+    lw_ = cg.node("ShaderNodeLayerWeight")
+    cb = cg.value("star", 0.3)
+    face_ = cg.m("POWER", lw_.outputs["Facing"], 0.8)
+    cc = cg.ramp(cg.m("MINIMUM", cg.m("MULTIPLY", cg.m("ADD", cg.m("MULTIPLY", cg.m("SUBTRACT", 1.0, face_), 0.6), 0.3), cb), 1.0),
+                 [(0.0, "0e1018"), (0.3, "40485e"), (0.55, LIGHT), (0.85, tint(LIGHT, 0.7)), (1.0, "ffffff")])
+    cg.emissive(cc, cg.m("ADD", 1.0, cg.m("MULTIPLY", cg.m("MAXIMUM", cg.m("SUBTRACT", cb, 0.8), 0.0), 2.0)))
+    PRI["jewel"] = cg
+    jewel = ico("HaloJewel", 0.085 * S, cmat, loc=(0, 0, Z + 0.17 * S), sub=3)
+    jewel.scale = (1.0, 1.0, 0.55)
+    gmat, gl = material("HaloGlory")
+    Pg_ = gl.node("ShaderNodeTexCoord").outputs["Object"]
+    gx, gy, _ = gl.sep(Pg_)
+    ga = gl.value("amt", 0.0)
+    gt = gl.value("time", 0.0)
+    rg_ = gl.v("LENGTH", Pg_)
+    gth = gl.m("ARCTAN2", gy, gx)
+    spokes = gl.m("POWER", gl.m("ADD", 0.5, gl.m("MULTIPLY", gl.m("COSINE", gl.m("ADD", gl.m("MULTIPLY", gth, 8.0), gl.m("MULTIPLY", gt, 0.6))), 0.5)), 16.0)
+    # held tight round the jewel and faint along the points, so the additive glory never washes out the silver it sits on
+    glow = gl.m("ADD", gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", gl.m("MULTIPLY", rg_, rg_), -90.0 / (S * S))), 0.6),
+                gl.m("MULTIPLY", spokes, gl.m("MULTIPLY", gl.m("EXPONENT", gl.m("MULTIPLY", rg_, -6.0 / S)), 0.35)))
+    gl.additive(gl.scalec(gl.rgb(tint(LIGHT, 0.35)), gl.m("MULTIPLY", glow, ga)))
+    PRI["glory"] = gl
+    glory = plane("HaloGlory", 2.6 * RE, gmat, 0.45)
+    no_shadow(glory)
+    PRI["core"] = {jewel, glory}
+
+    # Inner Focus waiting: rings of pale light drawing in toward the star's heart, a steady glow inside the halo ring
+    def focus(g, x, y, r, th, t):
+        rings = g.m("POWER", g.m("ADD", 0.5, g.m("MULTIPLY", g.m("COSINE", g.m("ADD", g.m("MULTIPLY", r, 26.0), g.m("MULTIPLY", t, 2 * math.pi / args.seconds * 2))), 0.5)), 6.0)
+        span = g.m("MULTIPLY", g.smooth(r, 0.08, 0.2), g.m("SUBTRACT", 1.0, g.smooth(r, 0.5, 0.62)))
+        heart = g.m("EXPONENT", g.m("MULTIPLY", g.m("MULTIPLY", r, r), -14.0))
+        pulse = g.m("ADD", 0.75, g.m("MULTIPLY", g.m("SINE", g.m("MULTIPLY", t, 2 * math.pi / args.seconds)), 0.25))
+        v = g.m("MULTIPLY", g.m("ADD", g.m("MULTIPLY", rings, g.m("MULTIPLY", span, 0.9)), g.m("MULTIPLY", heart, 0.8)), pulse)
+        return g.scalec(g.mixc(g.m("MINIMUM", v, 1.0), g.rgb("ffd870"), g.rgb("fffbea")), v)
+
+    # Holy Purpose: eight shafts of gold between the points, running outward from the halo ring to the rim
+    def purpose(g, x, y, r, th, t):
+        shafts = g.m("POWER", g.m("ADD", 0.5, g.m("MULTIPLY", g.m("COSINE", g.m("MULTIPLY", g.m("ADD", th, math.pi / 8), 8.0)), 0.5)), 16.0)
+        run = g.m("POWER", g.m("ADD", 0.5, g.m("MULTIPLY", g.m("COSINE", g.m("SUBTRACT", g.m("MULTIPLY", r, 14.0), g.m("MULTIPLY", t, 2 * math.pi / args.seconds * 2))), 0.5)), 2.0)
+        span = g.m("MULTIPLY", g.smooth(r, 0.45, 0.6), g.m("SUBTRACT", 1.0, g.smooth(r, 0.88, 0.98)))
+        halo_ = g.m("EXPONENT", g.m("MULTIPLY", g.m("POWER", g.m("DIVIDE", g.m("SUBTRACT", r, 0.6), 0.06), 2.0), -1.0))
+        v = g.m("ADD", g.m("MULTIPLY", g.m("MULTIPLY", shafts, g.m("ADD", 0.7, g.m("MULTIPLY", run, 0.8))), g.m("MULTIPLY", span, 1.4)), g.m("MULTIPLY", halo_, 0.5))
+        return g.scalec(g.mixc(g.m("MINIMUM", v, 1.0), g.rgb("e8a020"), g.rgb("fff2c0")), v)
+
+    PRI["procs"] = {}
+    for key, fn in (("focus", focus), ("purpose", purpose)):
+        PRI["procs"][key] = proc_plane("Proc" + key, 2.1 * RE, fn)
+    for o, *_ in MOTES:
+        o.scale = (1.0, 1.0, 1.0)
+
+
+def priest_apply(s):
+    w = PRI["sun"]
+    for k in ("level", "power", "phase", "men"):
+        w.values[k].outputs[0].default_value = s[k]
+    w.values["time"].outputs[0].default_value = s["t"]
+    PRI["jewel"].values["star"].outputs[0].default_value = s["star"]
+    PRI["glory"].values["amt"].outputs[0].default_value = max(0.0, (s["star"] - 0.6)) * 0.9 + 0.6 * s["flash"]
+    PRI["glory"].values["time"].outputs[0].default_value = s["t"]
+    for key, (ob, g) in PRI["procs"].items():
+        amt = s.get(key, 0.0)
+        g.values["amt"].outputs[0].default_value = amt
+        g.values["time"].outputs[0].default_value = s["t"]
+        ob.hide_render = amt < 0.02
+
+
+if KLASS == "priest":
+    priest_build()
 
 
 # ----------------------------------------------------------------------------------------------- the shaman's storm totem
@@ -3202,6 +3343,8 @@ def apply(s):
         shaman_apply(s)
     if KLASS == "druid":
         druid_apply(s)
+    if KLASS == "priest":
+        priest_apply(s)
 
 
 if args.layer:
@@ -3251,7 +3394,13 @@ if args.layer:
         SHOW = {"vessel": VESSEL | {back}, "light": DRU["light"] | {m[0] for m in MOTES}, "meniscus": DRU["light"],
                 "core": DRU["core"], "antler": DRU["antler"], "swift": DRU["swift_set"], "omen": DRU["omen_set"],
                 "lacerate": DRU["lacerate_set"]}[L]
-    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard", "totem", "antler")
+    if KLASS == "priest":
+        # the star and its halo on clear film, drawn solid over the sunburst; the light, core and procs on black for ADD
+        procs = {k: {ob} for k, (ob, _) in PRI["procs"].items()}
+        ORB += [o for k in ("light", "halo", "core") for o in PRI[k]] + [o for v in procs.values() for o in v]
+        SHOW = {"vessel": VESSEL | {back}, "light": PRI["light"] | {m[0] for m in MOTES}, "meniscus": PRI["light"],
+                "core": PRI["core"], "halo": PRI["halo"], **procs}[L]
+    solid = L in ("vessel", "bow", "vial", "shield", "hammer", "shard", "totem", "antler", "halo")
     for o in set(ORB) | VESSEL:
         o.hide_render = o not in SHOW
     for o in (backdrop, hub_glow, ring, enamel, glyphs):
@@ -3279,8 +3428,9 @@ if args.layer:
             "reckoning": dict(reckoning=1.0), "shard": dict(star=0.3), "trance": dict(trance=1.0), "amplify": dict(amplify=1.0),
             "totem": dict(star=0.3), "static": dict(static=1.0), "globe1": dict(globe1=1.0), "globe2": dict(globe2=1.0),
             "globe3": dict(globe3=1.0), "maelstrom": dict(maelstrom=1.0), "stormstrike": dict(stormstrike=1.0), "swift": dict(swift=1.0),
-            "antler": dict(star=0.3), "omen": dict(omen=1.0), "lacerate": dict(lacerate=1.0)}[L]
-    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard", "totem", "antler")
+            "antler": dict(star=0.3), "omen": dict(omen=1.0), "lacerate": dict(lacerate=1.0), "halo": dict(star=0.3),
+            "focus": dict(focus=1.0), "purpose": dict(purpose=1.0)}[L]
+    still = L in ("vessel", "glass", "meniscus", "bow", "vial", "mask", "shield", "hammer", "shard", "totem", "antler", "halo")
     # the druid's Nature's Swiftness and Clearcasting turn exactly once per loop; the shaman's Swift crossfades its halves
     looped = L in ("barrage", "rapid", "gore", "trance", "amplify") or (KLASS == "druid" and L in ("swift", "omen"))
     n = 1 if still else args.cells if looped else 2 * args.cells

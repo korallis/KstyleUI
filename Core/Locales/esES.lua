@@ -1526,6 +1526,7 @@ ns.Locale.Add({
 	["Fill the rest"] = "Llenar el resto",
 	["Fill up"] = "Llenar",
 	["Filled tile"] = "Casilla rellena",
+	["Fills a halo as your great cooldown returns or with Shadow Weaving, and lights Holy's procs inside."] = "Llena un halo a medida que vuelve tu gran tiempo de reutilizaci\195\179n o con Tejido de las Sombras, e ilumina los procs de Sagrado en su interior.",
 	["Fills a poison vial as your tree's great cooldown returns, and lights your procs inside it."] = "Llena un vial de veneno a medida que vuelve el gran tiempo de reutilizaci\195\179n de tu rama, e ilumina tus activaciones en su interior.",
 	["Fills as Amplify Curse returns or with Decimation, Flame and Shadow, and lights your procs inside."] = "Se llena a medida que vuelve Amplificar maldici\195\179n o con Diezmar, Llama y Sombra, e ilumina tus procs en su interior.",
 	["Fills as your great cooldown returns or with Expose Prey's window, and lights your procs inside."] = "Se llena a medida que vuelve tu gran tiempo de reutilizaci\195\179n o con la ventana de Exponer presa, y enciende dentro tus efectos activados.",

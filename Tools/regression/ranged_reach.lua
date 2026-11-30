@@ -282,7 +282,7 @@ local WIDEST = {
 	WARRIOR = { 1719, 12328, 871, 12975, 12292, 2687, 20230, 676, 20560, 5246, 1161, 20572, 20554 },
 	PALADIN = { 20216, 1311015, 642, 10310, 10278, 1310994, 5573, 19752, 20066, 10318, 1310897, 20594, 20554, 20049 },
 	ROGUE = { 13750, 13877, 14177, 1856, 5277, 2983, 14183, 14185, 2094, 20554, 20572 },
-	PRIEST = { 14751, 10060, 6346, 19243, 19275, 2651, 1277328, 1277640, 1277335, 1277455, 20594, 20554 },
+	PRIEST = { 14751, 10060, 6346, 19243, 19275, 2651, 1277328, 1277640, 1277335, 1277455, 20594, 20554, 15334 },
 	DRUID = { 22812, 22842, 29166, 20748, 9863, 17116, 5229, 5209, 17329, 9821, 20554, 1259799, 20594, 1260270, 408248, 5217, 414644 },
 	SHAMAN = { 16166, 1325256, 425336, 16188, 408345, 17364, 1239243, 20572, 20554, 20594, 1260270, 20549, 20600 },
 }
@@ -537,13 +537,14 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 					end
 				end
 			end
-			assert(checked > ((low or only) and 10 or 20), where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
+			-- Discipline's halo lights no proc, so the halo measured alone draws ten textures.
+			assert(checked > ((low or only) and 9 or 20), where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
 			if ns.SlabOrb.CLASSES[class] and Measured("crestOrb") then
 				local Tokens, orb = measured.KstyleUI.Tokens, nil
 				for _, p in pairs(seated) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
 				local need = OrbSheets(ns, Tokens, assert(orb, where .. ": the " .. class .. " centrepiece shows"), class)
-				-- The paladin without trees runs on the lit story's tree, whichever that is.
-				assert(class ~= "HUNTER" and (class ~= "PALADIN" or not tree) or (orb.window == true) == (tree == 3), where .. ": the " .. class .. " centrepiece follows its window or stacks on the third tree alone")
+				-- The paladin and the priest without trees run on the lit story's tree, whichever that is.
+				assert(class ~= "HUNTER" and (class ~= "PALADIN" and class ~= "PRIEST" or not tree) or (orb.window == true) == (tree == 3), where .. ": the " .. class .. " centrepiece follows its window or stacks on the third tree alone")
 				assert(class ~= "DRUID" or not tree or (orb.window == true) == (tree == 1 or tree == 2 and measured.GetShapeshiftFormID() == 1),
 					where .. ": the druid's antlers follow Eclipse on Balance and Tiger's Fury in Cat Form, and a cooldown otherwise")
 				assert(class ~= "WARLOCK" or not tree or (orb.window == true) == (tree > 1) and (orb.steps ~= nil) == (tree == 3),
