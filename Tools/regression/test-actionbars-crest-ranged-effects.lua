@@ -763,6 +763,29 @@ do
 	Secret(crest, false)
 	Expect(crest, 1, "moving", "once the restriction ends Corruption's aura loops again")
 	Expect(crest, 3, "moving", "and Immolate's, applied while auras were secret, loops too")
+
+	-- Each spire slot shares its aura container with its siblings and twins. A motion change re-arms each container once, after every
+	-- slot in it is bound, and a re-arm restarts the cues of the auras it assigns again, so Corruption's end warning and its aura loop
+	-- each start once.
+	local loop
+	for _, group in ipairs(corruption.aura:GetParent():GetParent().auraLoops) do
+		if group:GetParent() == corruption.aura then loop = group end
+	end
+	Motion(crest, "calm")
+	local starts = {}
+	for _, group in ipairs({ lit.flicker, loop }) do
+		starts[group] = 0
+		local play = group.Play
+		group.Play = function(self)
+			starts[self] = starts[self] + 1
+			return play(self)
+		end
+	end
+	Motion(crest, "full")
+	lit.flicker.Play, loop.Play = nil, nil
+	assert(starts[lit.flicker] == 1 and starts[loop] == 1, "Full chosen again starts Corruption's end warning and its aura loop once each ("
+		.. starts[lit.flicker] .. ", " .. starts[loop] .. ")")
+	Expect(crest, 1, "moving", "and its aura loops")
 	Clean(env, K)
 
 	local fenv, FK, fns = New("WARLOCK", { frames = true, known = { 172, 980, 348, 18265 } })

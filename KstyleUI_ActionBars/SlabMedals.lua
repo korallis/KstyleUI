@@ -1515,15 +1515,11 @@ local function Drive(button, on, full, armed)
 		button.fed = nil
 	end
 	local c = button.container
-	if button.fed ~= on and not armed[c] then
-		armed[c] = true
-		if button.fed == nil then
-			c:SetEnabled(false)
+	if button.fed ~= on then
+		if armed[c] == nil then
+			armed[#armed + 1] = c
 		end
-		c:SetEnabled(on)
-		c.on = on
-	elseif button.fed == nil then
-		rearm[c] = true
+		armed[c] = armed[c] or button.fed == nil
 	end
 	button.fed = on
 end
@@ -1557,6 +1553,13 @@ function Medals.Engine(pieces, on, full)
 		for i, twin in ipairs(p.twins or NONE) do
 			Bind(twin, OTHERS[full or false][i])
 		end
+	end
+	for _, c in ipairs(armed) do
+		if armed[c] then
+			c:SetEnabled(false)
+		end
+		c:SetEnabled(on)
+		c.on = on
 	end
 	Refreshing()
 	return true
