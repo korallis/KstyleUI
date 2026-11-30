@@ -57,7 +57,7 @@ local THREAT_W, THREAT_H = DAMAGE_W, 112
 local READOUT_H, READOUT_GAP, RAIL_BARS_GAP = 12, 6, 10
 
 local PARTY = { width = 259, height = 5 * 39 + 4 * 13, healer = 5 * 43 + 4 * 13, top = 465, scale = 1.25 }
-local RAID_CARD = { units = 5, groups = 5, across = 4, width = 116, healer = 20, tall = 44, preset = 128, spacing = 9, groupSpacing = 13, pad = 20, gap = 8 }
+local RAID_CARD = { units = 5, groups = 5, across = 4, width = 116, healer = 20, tall = 44, preset = 128, spacing = 9, groupSpacing = 13, pad = 20, gap = 8, tie = 1e-6 }
 
 local FEED_LINES, FEED_PAD = 4, ns.Tokens.Size("radius") + ns.Tokens.Size("gapSmall")
 local FEED_ROW, FEED_GAP = ns.Tokens.Size("lootTile"), ns.Tokens.Size("gapSmall")
@@ -1770,11 +1770,12 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 		local cell, gap = snap(cells[3] * pixelScale), snap(cells[4] * pixelScale)
 		w, h = cells[1] * cell + (cells[1] - 1) * gap, cells[2] * cell + (cells[2] - 1) * gap
 	elseif raid then
+		local tie = snap == Round and RAID_CARD.tie or 0
 		local lines = math.ceil(RAID_CARD.groups / RAID_CARD.across)
-		local group = RAID_CARD.units * snap(raid[2] * pixelScale) + (RAID_CARD.units - 1) * snap(RAID_CARD.spacing * pixelScale)
-		local groupSpacing = snap(RAID_CARD.groupSpacing * pixelScale)
-		w = RAID_CARD.across * snap(raid[1] * pixelScale) + (RAID_CARD.across - 1) * groupSpacing + snap(2 * RAID_CARD.pad * pixelScale)
-		h = lines * group + (lines - 1) * groupSpacing + snap(raid[3] * pixelScale)
+		local group = RAID_CARD.units * snap(raid[2] * pixelScale + tie) + (RAID_CARD.units - 1) * snap(RAID_CARD.spacing * pixelScale + tie)
+		local groupSpacing = snap(RAID_CARD.groupSpacing * pixelScale + tie)
+		w = RAID_CARD.across * snap(raid[1] * pixelScale + tie) + (RAID_CARD.across - 1) * groupSpacing + snap(2 * RAID_CARD.pad * pixelScale + tie)
+		h = lines * group + (lines - 1) * groupSpacing + snap(raid[3] * pixelScale + tie)
 	else
 		w, h = snap(width * pixelScale), snap(height * pixelScale)
 	end
