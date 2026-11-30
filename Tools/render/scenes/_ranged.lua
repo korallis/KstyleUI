@@ -7,9 +7,11 @@
 -- another build or level band, whose fields replace the class's: a hunter's rail (the five-seat cooldown rail: Intimidation
 -- cast at 1 s, a fire trap at 2 s (ready again at 17 s), Rapid Fire at 4 s (its buff to 19 s), the trinket used at 7 s and Bestial Wrath at
 -- 9 s (the pet's buff to 27 s), and Deterrence from the second rail at 9.5 s, each cooling only from its cast), melee or level 8 build, a mage's rail (an Arcane rail: Presence
--- of Mind at 1 s, Fire Blast at 2 s, Arcane Power at 4 s, the trinket at 7 s and Ice Block on the second rail at 9 s), arcane,
+-- of Mind at 1 s, Fire Blast at 2 s, Arcane Power at 4 s, the trinket at 7 s and Ice Block on the second rail at 9 s), rail_fire (a Fire
+-- rail: Evocation, Cone of Cold, Cold Snap and Blast Wave seated, Blink, Frost Nova and Fire Blast on the second rail, Cone of Cold cast at 2 s), arcane,
 -- fire (Fire Vulnerability at three stacks), frost (Winter's Chill embers) or level 10 build, a warlock's rail (a Destruction rail: Inferno at 1 s, Soul
--- Fire on the second rail at 2 s, Amplify Curse at 4 s, Death Coil at 6 s, the trinket at 7 s and Fel Domination at 9 s),
+-- Fire on the second rail at 2 s, Amplify Curse at 4 s, Death Coil at 6 s, the trinket at 7 s and Fel Domination at 9 s), rail_full (a
+-- Demonology rail: Death Coil, Inferno, Fel Domination and Soul Fire seated, Soulstone and Ritual of Doom on the second rail, Death Coil cast at 2 s),
 -- felhunter (Spell Lock cooling), imp, voidwalker or succubus (that demon out, chosen through the pet's spellbook as the felhunter's Spell Lock
 -- chooses it), curses (each of the five curses on the target in turn, one at a time as
 -- the game allows: RENDER_TRACKERS=moment at RENDER_TRACKERS_T 1.5, 3.5, 5.5, 7.5 and 9.5), sacrifice (Demonic Sacrifice of the Imp, Death Coil cooling;
@@ -142,6 +144,10 @@ local STORIES = {
 				icons = { [12043] = 136031, [12051] = 136075, [2136] = 135807, [11958] = 135841 },
 				auras = { { unit = "player", id = 7302, icon = 135843, at = 0.5, duration = 1800 }, { unit = "player", id = 12043, icon = 136031, at = 1, duration = 2.5 },
 					{ unit = "player", id = 12042, icon = 136048, at = 4, duration = 15 }, { unit = "player", id = 11958, icon = 135841, at = 9, duration = 10 } } },
+			rail_fire = { known = { 7302, 759, 118, 116, 2139, 122, 11129, 11113, 12051, 2136, 120, 12472, 1953 },
+				cooling = { [120] = { 2, 10 } }, casts = { { 2, 120 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
+				icons = { [12051] = 136075, [120] = 135852, [2136] = 135807, [11129] = 135824 },
+				auras = { { unit = "player", id = 7302, icon = 135843, at = 0.5, duration = 1800 } } },
 			breakout = { known = { 7302, 759, 118, 116, 2139, 122, 1326079 }, cooling = { [1326079] = { 4.6, 4 }, [2139] = { 5.6, 5.6 } },
 				items = { [5514] = { icon = 134104, steps = { { 0, 1 } }, used = 7.4, cooldown = 120 } },
 				auras = { { unit = "player", id = 7302, icon = 135843, at = 1.4, duration = 9.5, warn = 10 },
@@ -193,6 +199,10 @@ local STORIES = {
 				icons = { [1122] = 136219, [6789] = 136145, [6353] = 135808, [18708] = 136082 },
 				auras = { { unit = "target", id = 348, icon = 135817, at = 0.5, duration = 15, harmful = true }, { unit = "target", id = 603, icon = 136122, at = 1, duration = 60, harmful = true },
 					{ unit = "player", id = 18288, icon = 136132, at = 4, duration = 30 }, { unit = "player", id = 18708, icon = 136082, at = 9, duration = 15 } } },
+			rail_full = { known = { 172, 980, 348, 18265, 688, 6201, 1120, 706, 702, 1293817, 603, 18288, 6789, 18708, 1122, 6353, 20757, 18540 },
+				cooling = { [6789] = { 2, 120 } }, casts = { { 2, 6789 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
+				icons = { [1122] = 136219, [6789] = 136145, [6353] = 135808, [18708] = 136082, [20757] = 136210, [18540] = 136120 },
+				auras = { { unit = "target", id = 348, icon = 135817, at = 0.5, duration = 15, harmful = true } } },
 			felhunter = { known = { 172, 980, 348, 18265, 691, 19244, 6201, 1120, 702, 1293817 }, cooling = { [19244] = { 4, 24 } } },
 			breakout = { known = { 172, 980, 348, 18265, 691, 19244, 18788, 6201, 1120, 702, 1293817, 6789 }, cooling = { [19244] = { 4.8, 24 }, [6789] = { 0, 10.4 } },
 				pet = { gone = 7.4, steps = { { 0, 0 }, { 5, 0.45 } } },

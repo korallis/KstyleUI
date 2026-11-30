@@ -522,12 +522,12 @@ for _, element in ipairs({ "Earth", "Fire", "Water", "Air" }) do
 	TEXTURES["totemRune" .. element] = { file = "Textures\\Totems\\Rune" .. element .. ".png" }
 end
 for _, name in ipairs({
-	"Aegis", "Aimed", "Arcane", "Axe", "Bark", "BlastWave", "Blink", "Bolt", "Brave", "Bubble", "Bulwark", "Challenge", "Charm", "Chastise", "ColdSnap",
-	"Crossed", "Crystal", "Curse", "Dash", "Deflect", "Drop", "Escape", "Evade", "Eye", "Fang", "Farseer", "Feedback", "FireBlast", "FireTrap", "Flame", "Flash",
-	"Flurry", "Focus", "FrostNova", "Gear", "Ghost", "Grave", "Hand", "Heart", "Horns", "Hourglass", "IceBarrier", "IceLance", "Infusion", "Innervate", "Intimidate",
-	"Lifeline", "ManaTide", "Mend", "Moon", "Nova", "Paw", "Potion", "Prayer", "Rebirth", "Regen", "Riptide", "Roots", "Rush", "Sacrifice", "Shade", "Shatter",
-	"Skull", "Smoke", "Sniper", "Star", "Stomp", "Stone", "Stormstrike", "Strider", "Sun", "Sweep", "Swift", "Thorns", "Tranquil", "Tusks", "Veil", "Voice", "Void",
-	"Volley", "Vortex", "Wall", "Wing"
+	"Aegis", "Aimed", "Arcane", "Axe", "Bark", "BlastWave", "Blink", "Bolt", "Brave", "Bubble", "Bulwark", "Challenge", "Charm", "Chastise", "Coil",
+	"ColdSnap", "Cone", "Crossed", "Crystal", "Curse", "Dash", "Deflect", "Drop", "Escape", "Evade", "Eye", "Fang", "Farseer", "Feedback", "FireBlast",
+	"FireTrap", "Flame", "Flash", "Flurry", "Focus", "FrostNova", "Gear", "Ghost", "Grave", "Hand", "Heart", "Horns", "Hourglass", "IceBarrier", "IceLance",
+	"Inferno", "Infusion", "Innervate", "Intimidate", "Lifeline", "ManaTide", "Mend", "Moon", "Nova", "Paw", "Potion", "Prayer", "Rebirth", "Regen", "Riptide",
+	"Ritual", "Roots", "Rush", "Sacrifice", "Shade", "Shatter", "Skull", "Smoke", "Sniper", "SoulFire", "Soulstone", "Star", "Stomp", "Stone", "Stormstrike",
+	"Strider", "Sun", "Sweep", "Swift", "Thorns", "Tranquil", "Tusks", "Veil", "Voice", "Void", "Volley", "Vortex", "Wall", "Wing"
 }) do
 	TEXTURES["sigil" .. name] = { file = "Textures\\Sigils\\" .. name .. ".png" }
 end
@@ -558,7 +558,7 @@ for _, name in ipairs({
 	"glyphMonkey", "glyphPack", "glyphRaptor", "glyphScorpid", "glyphSerpent", "glyphTrueshot", "glyphViper", "glyphViperSting", "glyphWild",
 	"glyphWyvern", "glyphFamily", "glyphTranq", "sigilAimed", "sigilCharm", "sigilDeflect", "sigilFireTrap", "sigilIntimidate", "sigilPaw", "sigilSniper",
 	"sigilStrider", "sigilVolley", "sigilBlink", "sigilFrostNova", "sigilFireBlast", "sigilBlastWave", "sigilColdSnap",
-	"sigilIceBarrier", "sigilIceLance", "sigilEscape"
+	"sigilIceBarrier", "sigilIceLance", "sigilCone", "sigilEscape", "sigilCoil", "sigilInferno", "sigilSoulFire", "sigilSoulstone", "sigilRitual"
 }) do
 	TEXTURES[name].forged = true
 end
@@ -724,7 +724,8 @@ TEXTURES.antlerLacerate = { file = "Textures\\Medallions\\Antler\\Lacerate.png",
 TEXTURES.antlerFrame = { file = "Textures\\Medallions\\Antler\\Frame.png" }
 for _, set in ipairs({
 	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
-		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance" } },
+		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance", "Cone",
+		"Coil", "Inferno", "SoulFire", "Soulstone", "Ritual" } },
 	{ kind = "Sigil", tint = true, names = { "Dash", "Axe", "Tusks", "Stone", "Eye", "Grave", "Shatter", "Star", "Gear", "Regen", "Stomp", "Potion", "Escape" } },
 	{ kind = "Rail", folder = "Rail", names = RAIL_SIGILS },
 	{ kind = "Effect", tint = true, names = { "Horn", "Sword", "Axe", "Dagger", "Hammer", "Shield", "Seal", "Brand", "Drop", "Vial", "Ward", "Oath", "Stain" } },

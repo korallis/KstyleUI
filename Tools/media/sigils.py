@@ -473,6 +473,16 @@ def IceLance(p):
 
 
 @glyph
+def Cone(p):
+    # a cone of frost thrown out from the hand, its far edge breaking into ice, a snowflake in its spray
+    p.line((0.75, 0.25), (0.2, 0.5), (0.75, 0.75))
+    p.line((0.75, 0.25), (0.66, 0.37), (0.79, 0.44), (0.68, 0.5), (0.79, 0.56), (0.66, 0.63), (0.75, 0.75), width=0.06)
+    for k in range(3):
+        a = math.radians(90 + 60 * k)
+        p.line((0.49 - 0.1 * math.cos(a), 0.5 - 0.1 * math.sin(a)), (0.49 + 0.1 * math.cos(a), 0.5 + 0.1 * math.sin(a)), width=0.05)
+
+
+@glyph
 def Escape(p):
     # a broken shackle
     p.arc(0.36, 0.56, 0.18, 30, 300)
@@ -507,6 +517,53 @@ def Void(p):
     p.ring(0.5, 0.5, 0.34)
     p.ring(0.5, 0.5, 0.17)
     p.dot(0.5, 0.5, 0.06)
+
+
+# the warlock's rail (KstyleUI_ActionBars/SlabRail.lua): the cooldowns its seats count
+@glyph
+def Coil(p):
+    # a skull of shadow inside the coil it flies in
+    p.arc(0.5, 0.47, 0.14, 140, 400, width=0.06)
+    p.line((0.39, 0.55), (0.42, 0.64), (0.58, 0.64), (0.61, 0.55), width=0.06)
+    p.dot(0.45, 0.48, 0.04)
+    p.dot(0.55, 0.48, 0.04)
+    spiral(p, 0.5, 0.5, 0.25, 0.4, 0.8, start=math.radians(120))
+
+
+@glyph
+def Inferno(p):
+    # a burning stone falling from the sky, its trail behind it and the ground it strikes
+    p.poly((0.26, 0.52), (0.38, 0.4), (0.54, 0.44), (0.58, 0.6), (0.46, 0.72), (0.3, 0.68))
+    for (x0, y0), (x1, y1) in (((0.52, 0.38), (0.74, 0.18)), ((0.6, 0.48), (0.82, 0.32)), ((0.42, 0.34), (0.58, 0.14))):
+        p.line((x0, y0), (x1, y1), width=0.055)
+    p.line((0.28, 0.84), (0.68, 0.84), width=0.055)
+
+
+@glyph
+def SoulFire(p):
+    # a forked flame with a soul burning at its heart
+    p.arc(0.5, 0.64, 0.2, -10, 190)
+    bezier(p, (0.303, 0.605), (0.24, 0.36), (0.42, 0.14))
+    bezier(p, (0.697, 0.605), (0.78, 0.4), (0.66, 0.2))
+    p.line((0.42, 0.14), (0.54, 0.36), (0.66, 0.2))
+    p.ring(0.5, 0.6, 0.08, width=0.05)
+
+
+@glyph
+def Soulstone(p):
+    # a cut gem with a captured soul in it
+    p.poly((0.32, 0.24), (0.68, 0.24), (0.84, 0.42), (0.5, 0.86), (0.16, 0.42))
+    p.line((0.16, 0.42), (0.84, 0.42), width=0.05)
+    p.dot(0.5, 0.58, 0.07)
+
+
+@glyph
+def Ritual(p):
+    # a summoning circle: an inverted five-pointed star inside a ring
+    p.ring(0.5, 0.5, 0.38, width=0.06)
+    pts = [(0.5 + 0.36 * math.cos(math.radians(90 + 72 * k)), 0.5 + 0.36 * math.sin(math.radians(90 + 72 * k)))
+           for k in range(5)]
+    p.poly(pts[0], pts[2], pts[4], pts[1], pts[3], width=0.06)
 
 
 # Priest
@@ -944,7 +1001,8 @@ def sheet(images, path, cell=64):
 
 # Drawn here, written as Blender-forged metal by Tools/media/forge/marks.py.
 FORGED = {"Volley", "Deflect", "Paw", "Intimidate", "FireTrap", "Sniper", "Aimed", "Strider", "Charm",
-          "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance", "Escape"}
+          "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance", "Cone", "Escape",
+          "Coil", "Inferno", "SoulFire", "Soulstone", "Ritual"}
 
 
 def main(argv=None):

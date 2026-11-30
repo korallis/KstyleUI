@@ -1266,22 +1266,41 @@ do
 	Clean(env, K)
 end
 
--- A spell with no drawn sigil yet shows its own round icon, greyed while it cools.
+-- Every mage and warlock rail medal draws a sigil and burns an aura sheet, never a spell's icon, as the crest's artwork direction
+-- asks (animated spell-effect auras made in Blender): Cone of Cold, Death Coil, Inferno, Soul Fire, Soulstone and Ritual of Doom,
+-- which showed their game icons, burn their own sigils' sheets and keep those sigils as the steel mark over the cooldown.
 do
-	local env, K, ns = New("MAGE", { known = { 120, 11958, 12051 }, tree = 2 })
-	local rail = Rail(ns)
-	local cone = rail.made.cone
-	local function Icon(frame)
+	local OWN = { cone = "Cone", coil = "Coil", inferno = "Inferno", soulfire = "SoulFire", soulstone = "Soulstone", ritual = "Ritual" }
+	local function Draws(frame, file)
 		for _, region in ipairs(frame._regions) do
 			local texture = region._state and region._state.Texture
-			if texture and texture[1] == 1000000 + 120 then return region end
+			if texture and type(texture[1]) == "string" and texture[1]:find(file, 1, true) then return true end
 		end
 	end
-	local face, mark = Icon(cone), Icon(cone.cold)
-	local function Grey(region) return (region._state.Desaturated or {})[1] == true end
-	assert(face and not Grey(face), "Cone of Cold's seat draws the spell's own icon in colour")
-	assert(mark and Grey(mark), "and greys it for the steel mark over the cooldown")
-	Clean(env, K)
+	local seen = {}
+	for _, case in ipairs({ { "MAGE", MAGE, 2 }, { "MAGE", MAGE, 3 }, { "WARLOCK", { 603, 18288, 6789, 18708, 6353, 1122, 17877, 20757, 18540 }, 2 } }) do
+		local env, K, ns = New(case[1], { known = case[2], tree = case[3], trinket = true })
+		Awake(env)
+		local rail = Rail(ns)
+		local at = case[1] .. " tree " .. case[3]
+		for _, list in ipairs({ rail.order, rail.spare }) do
+			for _, seat in ipairs(list) do
+				assert(seat.ability.sigil and seat.aura.loop, at .. ": " .. seat.key .. " burns an aura sheet over a sigil")
+				local own = OWN[seat.key]
+				if own then
+					local sheet = seat.aura.moving._state.Texture[1]
+					assert(sheet:find("Auras\\Sigils\\" .. own .. ".png", 1, true), at .. ": " .. seat.key .. " burns its own sigil's sheet: " .. sheet)
+					assert(Draws(seat.cold, "Textures\\Sigils\\" .. own .. ".png"), at .. ": " .. seat.key .. " keeps its sigil as the steel mark over the cooldown")
+					seen[seat.key] = true
+				end
+			end
+		end
+		assert(#R.Icons(rail, {}) == 0, at .. ": the rail shows no spell or item icon")
+		Clean(env, K)
+	end
+	for key in pairs(OWN) do
+		assert(seen[key], key .. " stands on a mage's or warlock's rail")
+	end
 end
 
 -- The settings list: a known ability the player picks takes its seat, a displaced long cooldown moves to the second rail, and an

@@ -67,12 +67,13 @@ EDGE = 3                  # cell pixels over which a bare figure's light fades b
 MARKS = {}
 NEUTRAL = "white"
 
-# Warrior, paladin, rogue and the mage's rail (SlabRail.lua): each class's sigils in its rail's colour (SlabTrackers.lua
-# crestCooldowns and SlabRail.Register), the shared sigils and the crest objects in neutral light.
+# Warrior, paladin, rogue and the mage's and warlock's rails (SlabRail.lua): each class's sigils in its rail's colour
+# (SlabTrackers.lua crestCooldowns and SlabRail.Register), the shared sigils and the crest objects in neutral light.
 for colour, names in (("gilt", "Crossed Skull Wall Heart Sweep Thorns"),
                       ("white", "Bubble Aegis Sun Hand Wing Bulwark Voice"),
                       ("pipPriestGlow", "Flurry Rush Evade Drop Smoke Ghost"),
-                      ("pipMageGlow", "Blink FrostNova FireBlast BlastWave ColdSnap IceBarrier IceLance"),
+                      ("pipMageGlow", "Blink FrostNova FireBlast BlastWave ColdSnap IceBarrier IceLance Cone"),
+                      ("jewelShard", "Coil Inferno SoulFire Soulstone Ritual"),
                       (NEUTRAL, "Dash Axe Tusks Stone Eye Grave Shatter Star Gear Regen Stomp Potion Escape")):
     for name in names.split():
         MARKS[name] = ("sigils", colour, None)
