@@ -1075,7 +1075,7 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		local reach, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
 		local w, h = Layouts.ActionBarFootprint(class, key, "medallions")
 		local sign = key == "actionbars.bar4" and -1 or 1
-		if kind == "rows" and not moved and (sign < 0 or w <= reach) then
+		if kind == "rows" and not moved and w <= reach then
 			return { anchor = "BOTTOM", x = parent.x, y = parent.y + tall + gap, attachTo = lower, side = "above", offset = gap }
 		end
 		if kind == "rows" then
@@ -1870,6 +1870,9 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		elseif style == "medallions" and (key == "actionbars.bar1" or key == "actionbars.bar2") and not Layouts.SlabJoined(bars) then
 			local pad, point = Layouts.MEDALLIONS_SLAB.pad, OFFSETS[layout[key].anchor][1]
 			width, offsetX = width + pad, (offsetX or 0) + (key == "actionbars.bar1" and point - 1 or point) * pad
+		elseif style == "medallions" and bars.extraBarsApplied == "rows" and key == "actionbars.bar4" and width > (Layouts.ActionBarFootprint(class, "actionbars.bar1", style)) then
+			local pad = Layouts.MEDALLIONS_SLAB.pad
+			width, offsetX = width + pad, (OFFSETS[layout[key].anchor][1] - 1) * pad
 		end
 		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, DAMAGE_H end
 		local cells
