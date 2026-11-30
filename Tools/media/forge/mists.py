@@ -66,23 +66,23 @@ def main(argv=None):
     unknown = only - set(MISTS)
     if unknown:
         parser.error("unknown band: " + ", ".join(sorted(unknown)))
-    work = args.work or Path(tempfile.mkdtemp(prefix="mists-"))
-    env = dict(os.environ)
-    env.setdefault("BLENDER_USER_RESOURCES", str(work / "blender-user"))
-    hexes = colours()
-    for name, colour in MISTS.items():
-        if name not in only:
-            continue
-        grey = render(args.blender, env, name, work / "still" / name, GREY, 1)
-        path = args.out / "Glyphs" / f"{name}.png"
-        still(grey[0]).save(path, optimize=True)
-        print(path.relative_to(args.out), hashlib.sha256(path.read_bytes()).hexdigest())
-        frames = render(args.blender, env, name, work / "frames" / name, palette(hexes[colour]), FRAMES)
-        path = args.out / "Auras" / "Bands" / f"{name}.png"
-        seam = bake(frames, False, path)
-        print(path.relative_to(args.out), hashlib.sha256(path.read_bytes()).hexdigest(), f"seam {seam:.2f}x largest ordinary step")
-    if not args.work:
-        shutil.rmtree(work)
+    with tempfile.TemporaryDirectory(prefix="mists-") as scratch:
+        work = args.work or Path(scratch)
+        env = dict(os.environ)
+        env.setdefault("BLENDER_USER_RESOURCES", str(work / "blender-user"))
+        hexes = colours()
+        for name, colour in MISTS.items():
+            if name not in only:
+                continue
+            grey = render(args.blender, env, name, work / "still" / name, GREY, 1)
+            path = args.out / "Glyphs" / f"{name}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            still(grey[0]).save(path, optimize=True)
+            print(path.relative_to(args.out), hashlib.sha256(path.read_bytes()).hexdigest())
+            frames = render(args.blender, env, name, work / "frames" / name, palette(hexes[colour]), FRAMES)
+            path = args.out / "Auras" / "Bands" / f"{name}.png"
+            seam = bake(frames, False, path)
+            print(path.relative_to(args.out), hashlib.sha256(path.read_bytes()).hexdigest(), f"seam {seam:.2f}x largest ordinary step")
 
 
 if __name__ == "__main__":
