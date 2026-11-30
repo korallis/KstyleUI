@@ -187,8 +187,12 @@ function Show.Keep(place, before)
 	local marks = K.Store.Module(SECTION).kept
 	local old = marks[id]
 	local was = Placed(before, old) and old.was or before or {}
-	marks[id] = { anchor = place.anchor, x = place.x, y = place.y, scale = place.scale,
-		was = { anchor = was.anchor, x = was.x, y = was.y, scale = was.scale } }
+	marks[id] = { anchor = place.anchor, x = place.x, y = place.y, was = { anchor = was.anchor, x = was.x, y = was.y } }
+	local note, scale = marks.scale, before and before.scale
+	if type(note) == "table" and scale == note.split then
+		scale = note.was
+	end
+	marks.scale = { split = place.scale, was = scale }
 end
 
 local function Mark(store)
@@ -202,16 +206,29 @@ end
 
 function Show.Unkeep()
 	local store = K.Store.Module(SECTION)
-	if not Mark(store) then return end
+	local id, mark = Mark(store)
+	if not id then return end
 	K.Combat.Queue(function()
-		local id, mark = Mark(store)
-		if not id then return end
-		local saved, was = K.Layout.Saved(CREST_KEY), mark.was or {}
-		if saved.scale == mark.scale then saved.scale = was.scale end
+		if K.Layout.Identity() ~= id or K.Store.Module(SECTION) ~= store or store.kept[id] ~= mark then return end
+		local saved, was = K.Layout.Saved(CREST_KEY), mark.was
+		if not Placed(saved, mark) then return end
+		local note = store.kept.scale
+		if type(note) == "table" and saved.scale == note.split then
+			saved.scale = note.was
+			store.kept.scale = nil
+		end
 		saved.anchor, saved.x, saved.y = was.anchor, was.x, was.y
 		store.kept[id] = nil
 		K.Layout.Save(CREST_KEY, saved)
 	end)
+end
+
+local function OnLayout(_, key)
+	if key ~= CREST_KEY then return end
+	local store, id = K.Store.Module(SECTION), K.Layout.Identity()
+	if store == state.store and id == state.layout then return end
+	state.store, state.layout = store, id
+	if store.placement == "free" then Show.Unkeep() end
 end
 
 function Show.SetEnabled(on)
@@ -223,8 +240,10 @@ function Show.SetEnabled(on)
 		K.Callbacks.Register("SettingChanged", OWNER, OnSetting)
 		K.Callbacks.Register("ProfileChanged", OWNER, OnProfile)
 		K.Callbacks.Register("HudStyleChanged", OWNER, Update)
+		state.store, state.layout = K.Store.Module(SECTION), K.Layout.Identity()
+		K.Callbacks.Register("LayoutChanged", OWNER, OnLayout)
 	else
-		for _, name in ipairs({ "SettingChanged", "ProfileChanged", "HudStyleChanged" }) do K.Callbacks.Unregister(name, OWNER) end
+		for _, name in ipairs({ "SettingChanged", "ProfileChanged", "HudStyleChanged", "LayoutChanged" }) do K.Callbacks.Unregister(name, OWNER) end
 	end
 	Update()
 end

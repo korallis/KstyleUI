@@ -1,4 +1,4 @@
--- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing.
+-- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 
@@ -132,12 +132,23 @@ env.RunTimers()
 Place("free")
 At("Free after two splits over a moved slab")
 
--- Each named layout keeps its own: a split in one layout does not lose the Free place the player gave another.
+-- Each named layout keeps its own: a split in one layout does not lose the Free place the player gave another, and
+-- activating a layout, as a specialization change does, brings back its own Free place without touching the placement
+-- setting. Named layouts hold only positions, so the scale the player gave the crest is the profile's in every layout,
+-- and a split's scale never stands in for it.
 local Profiles = ns.Profiles or K.Profiles
+assert(Layout.Set(CREST, "scale", 0.9))
+env.RunTimers()
+local ux, uy = dx, dy
+dx, dy = Centre(hub)
 assert(Profiles.SaveLayout("Crest A") and Profiles.SaveLayout("Crest B"))
 local function Apply(name)
 	Layout.ApplyNamed(name and Profiles.Layouts()[name])
 	env.RunTimers()
+end
+local function Scale(what)
+	local scale = Layout.Get(CREST).scale
+	assert(scale == 0.9, string.format("%s: the crest keeps the scale the player gave it, got %s", what, tostring(scale)))
 end
 Apply("Crest B")
 local c0 = Layout.Get(CREST)
@@ -149,19 +160,26 @@ Split(true)
 Split(false)
 Apply("Crest A")
 Split(true)
+assert(Layout.Get(CREST).scale ~= 0.9, "the split crest takes the slab's scale")
 Split(false)
-Apply("Crest B")
-Place("free")
-local nx, ny = Centre(hub)
-assert(math.abs(nx - bx) < px and math.abs(ny - by) < px, string.format("Free in layout B brings back B's own place after a split in layout A, %.2f units off", (nx - bx) / unit))
-Apply("Crest A")
-Place("slab")
 Place("free")
 At("Free in layout A after a split in layout B")
+Scale("Free in layout A")
+Apply("Crest B")
+local nx, ny = Centre(hub)
+assert(math.abs(nx - bx) < px and math.abs(ny - by) < px, string.format("activating layout B brings back B's own Free place after a split in layout A, %.2f units off", (nx - bx) / unit))
+Scale("layout B activated")
 Apply(nil)
 assert(Profiles.DeleteLayout("Crest A") and Profiles.DeleteLayout("Crest B"))
 env.RunTimers()
 At("back on the profile's own layout")
+Scale("back on the profile's own layout")
+local back = Layout.Saved(CREST)
+back.scale = nil
+Layout.Save(CREST, back)
+env.RunTimers()
+dx, dy = ux, uy
+At("the player's scale cleared again")
 
 -- With no Free place of the player's, Free drops the kept place for its default and keeps the opacity.
 Place("slab")
