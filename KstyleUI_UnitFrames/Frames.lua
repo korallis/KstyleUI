@@ -724,6 +724,7 @@ function Frames.Relayout(uf)
 		end
 		if (uf.s.auraSimple or "") ~= "" then ns.Auras.Apply(view) else ns.Auras.Place(view) end
 		local cb, cx, cy, cw, ch = view.castbar
+		local waited = cb and cb.noRoom
 		if cb and g.cast then
 			cx, cy, cw, ch = g.cast.x, g.cast.y, g.cast.w, g.cast.h
 		elseif cb and uf.kind == "pet" then
@@ -753,6 +754,9 @@ function Frames.Relayout(uf)
 		elseif cb then
 			cb.noRoom = true
 			cb.frame:Hide()
+		end
+		if waited and not cb.noRoom then
+			ns.CastBars.Resume(cb)
 		end
 		FitCard(view)
 		if view.chip then

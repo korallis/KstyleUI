@@ -183,6 +183,7 @@ Work through the modules in any order. Every module has the same three checks at
 - [ ] A raid marker, the leader crown, role icons, the PvP badge, crossed swords in combat and Zz while resting show and hide correctly.
 - [ ] As a rogue, combo pips fill and follow your target. As a druid, mana shows in bear and cat form and pips in cat form. As a hunter or warrior, there is no class resource and no mover for it.
 - [ ] Cast, channel, get interrupted and fail a cast. Check the target, focus and boss cast bars too, including a grey non-interruptible cast. A failed second spell during a cast does not end the running cast bar.
+- [ ] Under Medallions with Cast bars on unit frames on, pull a casting mob, target it, type `/reload` and cast while the fight goes on: the player and target frames show their cast bars in that fight. If the frames only update once the fight ends, say so in your report; a cast still going at that moment shows on both frames.
 - [ ] Debuff a focus target and a boss: your debuffs show right of their frames with swipe, timer, stacks and dispel border.
 - [ ] Switch the focus frame off: it disappears, and Layout Mode and the Elements page have nothing for it.
 

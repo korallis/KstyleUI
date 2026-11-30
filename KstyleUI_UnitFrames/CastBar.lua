@@ -1748,6 +1748,12 @@ function CastBars.Refresh(kind)
 	Each(kind, RefreshOne)
 end
 
+function CastBars.Resume(cb)
+	if not (cb.active or cb.landed) then
+		RefreshOne(cb)
+	end
+end
+
 function CastBars.Lined(kind)
 	local lined = false
 	Each(kind, function(cb) lined = lined or cb.line == true and Enabled(cb) end)
