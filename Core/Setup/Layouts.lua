@@ -1451,9 +1451,13 @@ function Layouts.Band(key, anchor, x, band)
 end
 end
 
-local function SlabReach(class, key)
+function Layouts.SlabLifts(key)
 	local group, cooldown = Layouts.EXTRA_BAR_GROUPS[key], key:match("^cooldowns%.") ~= nil
-	if not ((group == "units" or group == "casts") and not ROWS_LIFT_KEPT[key] or (cooldown or key == "meters.swing") and AttachedOn(cooldown)) then return 0 end
+	return (group == "units" or group == "casts") and not ROWS_LIFT_KEPT[key] or (cooldown or key == "meters.swing") and AttachedOn(cooldown)
+end
+
+local function SlabReach(class, key)
+	if not Layouts.SlabLifts(key) then return 0 end
 	local slab, units = Layouts.MEDALLIONS_SLAB, Layouts.MEDALLIONS_UNITS
 	local _, _, size, _, saved, cfg, grid = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
 	if (cfg.size or grid.size) <= units.clearFrom or saved.enabled ~= true or not Layouts.SlabJoined(saved) or saved.extraBarsApplied == "rows" or saved.extraBarsApplied == "fives" then return 0 end

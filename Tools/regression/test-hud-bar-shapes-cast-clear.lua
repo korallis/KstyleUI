@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on takes the move away and brings it back.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, also with the HUD following the game's UI scale, moving the frames clear of the bars never makes the HUD smaller, the move leaves the focus frame, its target and combat text where they are, and turning Action Bars off and back on takes the move away and brings it back without placing anything else again.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout, game)
@@ -158,5 +158,33 @@ do
 	local on = Places()
 	for _, key in ipairs(keys) do assert(on[key] == lifted[key], label .. ", Action Bars back on: " .. key .. " moves back up to " .. lifted[key] .. ", got " .. on[key]) end
 	Clear(env, K, height, label .. ", Action Bars back on")
+end
+-- The independent review: turning Action Bars off placed every element again, and under Auto at 2560x1080 the minimap moved
+-- a unit at once, where it otherwise keeps its place until the next layout refresh. The switch places only the group the
+-- lift moves again: the player, target, pet and target-of-target frames, both cast bars, the class resource and the
+-- attached swing timer.
+do
+	local env, K = Fresh(2560, 1080, "DPS")
+	local label = "Medallions slab, DPS at 2560x1080 under Auto, bars 1 and 2 at Button size 64"
+	local lifted = { ["unitframes.player"] = true, ["unitframes.target"] = true, ["unitframes.pet"] = true, ["unitframes.targettarget"] = true, ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["unitframes.resource"] = true, ["meters.swing"] = true }
+	local function Settings()
+		local out = {}
+		for _, entry in ipairs(K.Layout.Elements()) do
+			local s = K.Layout.Element(entry.key).settings
+			out[entry.key] = string.format("%s %s %s", tostring(s.anchor), tostring(s.x), tostring(s.y))
+		end
+		return out
+	end
+	Size(env, K, 64)
+	local before = Settings()
+	assert(before["minimap.main"], label .. ": the minimap is placed")
+	for _, switch in ipairs({ { false, "off" }, { true, "back on" } }) do
+		K.Options.Write("ActionBars", "enabled", switch[1])
+		env.RunTimers()
+		for key, place in pairs(Settings()) do
+			if not lifted[key] then assert(place == before[key], label .. ", Action Bars " .. switch[2] .. ": " .. key .. " keeps its place " .. before[key] .. ", got " .. place) end
+		end
+	end
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
 print("hud bar shapes cast clear ok: the cast bars on the player and target frames cover no row of bars 1 and 2 above Button size 59")

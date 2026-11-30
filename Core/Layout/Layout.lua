@@ -2029,6 +2029,22 @@ local function Restyle()
 	end
 end
 
+local function RestyleLifted()
+	local lifted = {}
+	for i = 1, #order do
+		local el = elements[order[i]]
+		if ns.Setup.Layouts.SlabLifts(el.key) then
+			Resolve(el)
+			lifted[#lifted + 1] = el
+		end
+	end
+	UpdateEvents()
+	for i = 1, #lifted do
+		ns.Call(Apply, lifted[i], true)
+		ns.Callbacks.Fire("LayoutChanged", lifted[i].key)
+	end
+end
+
 function Layout.ApplyNamed(positions, previous)
 	Combat.Queue(function()
 		if previous and namedPositions ~= previous or namedPositions == positions then return end
@@ -2077,7 +2093,11 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 end)
 
 ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
-	if module == "ActionBars" and key == "extraBarsApplied" or ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then Restyle() end
+	if module == "ActionBars" and key == "enabled" and ns.Setup then
+		RestyleLifted()
+	elseif module == "ActionBars" and key == "extraBarsApplied" or ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then
+		Restyle()
+	end
 	local field = module == "ActionBars" and type(key) == "string" and key:match("^bar[45]%.(.+)$")
 	if (field == "rows" or field == "perRow" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled")
 		and ns.Store.Module("ActionBars").extraBarsApplied ~= "off" then
