@@ -293,6 +293,11 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	assert(Burning(), "once the slot reads again the aura loops, with no totem update")
 	assert(s.flare.anim:IsPlaying() and s.ignite:IsPlaying(), "and the drop's flare and ignite play on")
+	Expire(env, 1, true)
+	assert(s.gate:IsShown() and not Seen(env, s.gate) and Still(), "a secret expiry leaves the spire shown at alpha 0, its aura held")
+	env._totems[1] = nil
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(not s.gate:IsShown() and not s.fire.loop:IsPlaying(), "once the empty slot reads again its spire is hidden, with no aura looping out of sight")
 	KNOWN[4] = { 8512 }
 	ns.Totems.Update()
 	env.RunTimers()

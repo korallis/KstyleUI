@@ -656,7 +656,9 @@ end
 
 local function OnReadable()
 	for _, b in ipairs(state.sockets) do
-		Medals.Settle(b.spire.fire, IsSecret((GetTotemInfo(b.element.slot))))
+		local have = GetTotemInfo(b.element.slot)
+		Gate(b.spire.gate, have)
+		Medals.Settle(b.spire.fire, IsSecret(have))
 	end
 end
 
