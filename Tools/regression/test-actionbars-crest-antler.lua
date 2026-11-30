@@ -247,6 +247,9 @@ do
 		Shift(env, stance or nil)
 		local other = Seated(ns, "crestOrb")
 		assert(other ~= orb and #other.procs == 1 and File(other.procs[1].fires[1]) == "Clear", (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: only Clearcasting's leaves are built, no claw marks")
+		for n, fire in ipairs(orb.procs[2].fires) do
+			assert(not fire:IsVisible(), (stance and "Cat" or "caster") .. " Form with three Lacerate stacks up: the claw marks go dark, but stack " .. n .. " still shows")
+		end
 	end
 	Shift(env, BEAR)
 	assert(Seated(ns, "crestOrb") == orb and Rim(orb, orb.procs[2]) == 3, "back in Bear Form the three stacks light three fifths of the rim again")

@@ -191,7 +191,7 @@ local function Covers(region, u0, u1, v0, v1)
 		for y = floor(row * ch + v0 * ch), math.ceil(row * ch + v1 * ch) - 1 do
 			local list = runs[y] or {}
 			for column = 0, columns - 1 do
-				local x0, x1 = column * cw + u0 * cw, column * cw + u1 * cw - 1
+				local x0, x1 = floor(column * cw + u0 * cw), math.ceil(column * cw + u1 * cw) - 1
 				for i = 1, #list, 2 do
 					if list[i] <= x1 and list[i + 1] >= x0 then return true end
 				end
@@ -200,6 +200,8 @@ local function Covers(region, u0, u1, v0, v1)
 	end
 	return false
 end
+
+Reach.Covers = Covers
 
 -- Samples(group) -> the group's offset, turn and scale at each sampled time of its pass (anim_pose.lua), worked out once per group and check.
 local function Samples(group)
@@ -442,14 +444,16 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 			-- Lacerate's rim bands are the orb's own round shapes, which every class's sockets sit round by design, and the ring layers
 			-- (rim, cooldown ring, plaque and the RING pieces) are drawn over them on purpose. The antlers' own drawing (the frame,
 			-- the lit moon and the Clearcasting and Swiftness sheets) must leave each cue on a point seat (the top gem, the
-			-- sockets, the seeds and pop-offs) uncovered, pixel for pixel, at every swept pose.
+			-- sockets, the seeds and pop-offs) uncovered, pixel for pixel, at every swept pose. A cue drawn on a higher frame
+			-- level stays over the antlers, as Cat Form's Rake and Rip figures do across the opening, so only antler art at or
+			-- above a cue's level can cover it.
 			local cued = {}
 			for _, q in pairs(class == "DRUID" and ns.SlabTrackers.state.forms.crest.pieces or {}) do
 				local seat = q.spec.seat
 				local ring = RING[q.spec.key] or seat == nil or seat == "rim" or seat == "cooldowns" or seat == "plaque"
 				local box = not ring and q:IsShown() and q.spec.key ~= "crestOrb" and solver:rect(q)
 				if box then
-					cued[#cued + 1] = { box, q.spec.key }
+					cued[#cued + 1] = { box, q.spec.key, q:GetFrameLevel() }
 				end
 			end
 			assert(class ~= "DRUID" or #cued > 0, where .. ": the druid's crest cues on point seats are measured against the antlers")
@@ -521,7 +525,7 @@ function Reach.Check(sizes, low, classes, trees, only, split)
 							for _, cue in ipairs(art and not art:match("^Light") and not art:match("^Meniscus") and art ~= "Lacerate" and cued or {}) do
 								local a = cue[1]
 								local x0, x1, y0, y1 = max(l, a[1]), min(r, a[3]), min(t, a[4]), max(b, a[2])
-								if x0 < x1 and y1 < y0 then
+								if x0 < x1 and y1 < y0 and region:GetParent():GetFrameLevel() >= cue[3] then
 									local cu, cv = content[2] - content[1], content[4] - content[3]
 									local u0, u1 = content[1] + cu * (x0 - l) / (r - l), content[1] + cu * (x1 - l) / (r - l)
 									local v0, v1 = content[3] + cv * (t - y0) / (t - b), content[3] + cv * (t - y1) / (t - b)
