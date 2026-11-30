@@ -19,7 +19,7 @@ local NAMES = {
 		["8:1"] = "oil", ["9:1"] = "bloom", ["10:1"] = "maul", ["10:2"] = "swiftnessMoonkin", ["10:3"] = "innervateMoonkin",
 		["10:4"] = "swiftmend", ["10:5"] = "swiftness", ["10:6"] = "innervate", ["11:1"] = "tankGlow", ["12:1"] = "cooldownsBear",
 		["12:2"] = "cooldownsCat", ["12:3"] = "cooldowns" },
-	SHAMAN = { ["1:1"] = "mainHand", ["2:1"] = "offHand", ["3:1"] = "shock", ["4:1"] = "ankh", ["5:1"] = "flameShock", ["6:1"] = "cooldowns" },
+	SHAMAN = { ["1:1"] = "mainHand", ["2:1"] = "offHand", ["3:1"] = "shock", ["4:1"] = "ankh", ["5:1"] = "flameShock", ["6:1"] = "cooldowns", ["7:1"] = "orb" },
 }
 
 local function New(class, spells, opts)
@@ -1367,7 +1367,8 @@ do
 		{ "PRIEST", { 10952, 1316995, 10947, 401977, 10894, 10060, 10901, 25315, 1240827 }, nil, HOLY, HOLY },
 		{ "PRIEST", { 10952, 10947, 15473, 15334, 15286, 19280, 1309636, 15487 }, 28, SHADOW, SHADOW .. " Figures\\Shroud" },
 		{ "DRUID", DRUID, nil, CASTER, CASTER }, { "DRUID", DRUID, 1, CAT, CAT }, { "DRUID", DRUID, 8, BEAR, BEAR },
-		{ "SHAMAN", { 16362, 10414, 20608, 16166, 29228 }, nil, SHAMAN_CREST, SHAMAN_CREST .. " Figures\\Shock" },
+		-- The totem holds Lightning Mastery in the medallions and gives its bolt sigil back to the cooldown row in the frames.
+		{ "SHAMAN", { 16362, 10414, 20608, 16166, 29228 }, nil, SHAMAN_CREST:gsub(" Sigils\\Bolt", ""), SHAMAN_CREST .. " Figures\\Shock" },
 	}
 	local function Walk(frame, fn)
 		for _, region in ipairs(frame._regions or {}) do fn(region) end

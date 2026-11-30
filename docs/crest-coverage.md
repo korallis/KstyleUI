@@ -86,10 +86,10 @@ Forty-four procs in the sets had no crest piece. The Cooldown Manager hides 21 o
 | Shaman | Ancestral Healing 16176 | Yes | Deliberately quiet | A passive armor buff on the healed target |
 | Shaman | Earthbound 1222988 | Yes | Deliberately quiet | Hidden by the client; a passive |
 | Shaman | Elemental Devastation 30160 | No | Deliberately quiet | A passive critical chance |
-| Shaman | Elemental Focus 16164 | No | Deliberately quiet | A passive cost reduction on the next spell |
+| Shaman | Elemental Focus 16164 | No | Dedicated crest | On Elemental its Clearcasting buff 16246 crackles static through the shaman's totem (`crestOrb`); the buff needs its in-game check |
 | Shaman | Flurry 16256 | No | Deliberately quiet | A passive attack speed buff |
-| Shaman | Improved Stormstrike 1223031 | No | Row candidate | Its trigger is not confirmed in the live client |
-| Shaman | Maelstrom Weapon 408498 | No | Row candidate | Stacks to an instant cast; a crest piece needs its stack feed checked in the live client first |
+| Shaman | Improved Stormstrike 1223031 | No | Dedicated crest | On Enhancement its buff 1238931 crackles lightning along the shaman's totem (`crestOrb`); its trigger is not confirmed in the live client |
+| Shaman | Maelstrom Weapon 408498 | No | Dedicated crest | On Enhancement its buff 408505 lights a fifth of the shaman's totem's rim per stack (`crestOrb`); the five-stack feed needs its in-game check |
 | Mage | Impact 11103 | Yes | Deliberately quiet | A passive stun chance |
 | Mage | Improved Blizzard 11185 | Yes | Deliberately quiet | A passive slow |
 | Mage | Improved Counterspell 11255 | Yes | Deliberately quiet | A passive silence |
@@ -192,6 +192,7 @@ The crest rail ([medallions-effects.md](medallions-effects.md#crest-rail)) seats
 | Warrior | Sweeping Strikes, Death Wish, Last Stand, and Recklessness before them | Held by the warrior's shield (`crestOrb`) on its tree while it shows; with the shield off it takes its seat |
 | Paladin | Divine Favor, Templar's Bulwark | Held by the paladin's hammer (`crestOrb`) on Holy and Protection while it shows; with the hammer off it takes its seat |
 | Warlock | Amplify Curse, Death Coil | Held by the warlock's soul shard (`crestOrb`) while it shows: Amplify Curse on Affliction, Death Coil on a tree whose own spell is not yet known; with the shard off it takes its seat |
+| Shaman | Lightning Mastery, Rage of the Farseer, Nature's Swiftness, and Astral Recall before them | Held by the shaman's totem (`crestOrb`) on its tree while it shows; with the totem off it takes its seat |
 | Warlock | Metamorphosis, Demonic Howl | Not confirmed for any Forever tree by the guides or the client's spell data |
 | Warlock | Conflagrate | Already the crest's own socket (`crestConflagrate`) |
 | Warlock | Bane of Doom | Already the crest's Bane torment spire, which times it; a medal would show it twice |
