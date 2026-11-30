@@ -896,16 +896,13 @@ ASSETS.append(Asset("Media/Textures/OrbMask.png", 256, 256, lambda: draw_orb_mas
                     "Round mask: opaque white inside the disc; the Medallions hub's opening and the steel minimap stand-in mask with it.",
                     "centre sampled, disc edges 4x4 supersampled", drawn=ORB_DRAWN))
 
-for orb_name, width, height, about in (
-    ("OrbRing", 512, 512, "Forged ring with four spikes, its opening 70.1% of the texture; the Medallions hawk timers' socket and swipe."),
-):
-    ASSETS.append(Asset(
-        f"Media/Textures/{orb_name}.png", width, height,
-        lambda name=orb_name, w=width, h=height: material_pixels(name, w, h),
-        about,
-        "Prepared source in Tools/media/materials by Tools/media/orbs.py (centred on its opening, premultiplied Lanczos resample, light unsharp mask); prompt below",
-        drawn=ORB_DRAWN, maker="Higgsfield (KSTY-44 job 5a7af16a, the ring); production pass by `Tools/media/orbs.py`",
-    ))
+ASSETS.append(Asset(
+    "Media/Textures/OrbRing.png", 512, 512, lambda: material_pixels("OrbRing", 512, 512),
+    "Hammered steel ring with four points at the compass marks, a bead along its inner lip and rivets between the points, its "
+    "opening 70.1% of the texture; the Medallions hawk timers' socket, the five-second ring and every crest timer's swipe, tinted by each.",
+    "Prepared source in Tools/media/materials, forged in bright neutral metal at 512 px; see the orb ring section below",
+    drawn="2026-11-30", maker="Blender 5.3: a height map forged by `Tools/media/forge/breakouts.py` and `Tools/media/forge/forge.py`, no model or input image",
+))
 
 for picture_name, about in (
     ("HudStyleFrames", "Frames: player and target frames, casts, cooldowns and two stacked action bars."),
