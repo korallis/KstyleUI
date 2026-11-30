@@ -36,7 +36,10 @@ for _, screen in ipairs({ { 1920, 1080 }, { 5120, 1440 } }) do
 			enabled["actionbars.bar3"] = true
 			maximum, fits = fitK.Setup.Layouts.ScaleLimit(fitK.Scale.CanvasWidth(screen[1], screen[2]), screen[2], "DPS", enabled, style)
 			local withBar = fitK.Scale.Auto(screen[2], maximum, fits)
-			assert(withBar == baseScale, "bar 3 on fits without shrinking the default HUD")
+			-- Under Frames at 1920x1080, bar 3's seat lies 36 pixels into the lower right of a 25-player raid card drawn at
+			-- 0.9375, so the fit, which counts that card as drawn, takes 0.875 to keep bar 3 off the card.
+			local barScale = (screen[1] == 1920 and style == "frames") and 0.875 or baseScale
+			assert(withBar == barScale, string.format("bar 3 on must take %s, the largest size clear of a full raid card, took %s", barScale, withBar))
 			print(style, screen[1], "bar 3 off/on", baseScale, withBar)
 			for _, preset in ipairs(fitK.Setup.Layouts.Names()) do
 				local active = fitK.Setup.Layouts.Enabled(preset)
