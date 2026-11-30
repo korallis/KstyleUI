@@ -1,4 +1,4 @@
--- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, and moving the frames clear of the bars never makes the HUD smaller.
+-- test-hud-bar-shapes-cast-clear.lua: with bars 1 and 2 joined in the Medallions slab at a Button size above 59, the cast bars on the player and target frames cover no pixel row of bars 1 and 2 while casting, moving the frames clear of the bars never makes the HUD smaller, and the move leaves the focus frame, its target and combat text where they are.
 local Suite = dofile("Tools/regression/suite_env.lua")
 
 local function Fresh(width, height, layout)
@@ -87,5 +87,40 @@ do
 	Size(env, K, 62)
 	Clear(env, K, height, label)
 	assert(K.Scale.AppliedUserScale() == 0.890625, label .. ": keep the HUD at 0.890625, got " .. K.Scale.AppliedUserScale())
+end
+-- The independent review: the lift reached the focus frame, its target, your combat text and a detached swing timer, which
+-- stand far from bars 1 and 2, and still ran with Action Bars turned off. Like Two rows on the slab, it moves the player and
+-- target frames with the pet, the target of target, the cast bars, the class resource and a swing timer attached to them.
+do
+	local env, K = Fresh(3840, 1600, "Healer")
+	local follow = { "unitframes.player", "unitframes.target", "unitframes.pet", "unitframes.targettarget", "unitframes.castbar.player", "unitframes.castbar.target", "unitframes.resource" }
+	local stay = { "unitframes.focus", "unitframes.focustarget", "combattext.player" }
+	local function Rise(keys)
+		local before = {}
+		Size(env, K, 59)
+		for _, key in ipairs(keys) do before[key] = K.Layout.Element(key).frame:GetBottom() end
+		Size(env, K, 64)
+		local out = {}
+		for _, key in ipairs(keys) do out[key] = K.Layout.Element(key).frame:GetBottom() - before[key] end
+		return out
+	end
+	local all = { "meters.swing" }
+	for _, list in ipairs({ follow, stay }) do for _, key in ipairs(list) do all[#all + 1] = key end end
+	local rise = Rise(all)
+	local label = "Medallions slab, Healer at 3840x1600, bars 1 and 2 from Button size 59 to 64"
+	local up, pixel = rise["unitframes.player"], K.Scale.Pixel(1)
+	assert(up > pixel, label .. ": the player frame moves up, got " .. up)
+	for _, key in ipairs(follow) do
+		assert(math.abs(rise[key] - up) <= pixel, label .. ": " .. key .. " moves with the player frame, " .. up .. ", got " .. rise[key])
+	end
+	assert(math.abs(rise["meters.swing"] - up) <= pixel, label .. ": the attached swing timer moves with the player frame, got " .. rise["meters.swing"])
+	for _, key in ipairs(stay) do assert(rise[key] == 0, label .. ": " .. key .. " stays where it is, moved " .. rise[key]) end
+	K.Options.Write("Meters", "swing.attached", false)
+	env.RunTimers()
+	assert(Rise({ "meters.swing" })["meters.swing"] == 0, label .. ": a detached swing timer stays where it is")
+	K.Modules.Disable("ActionBars")
+	env.RunTimers()
+	assert(Rise({ "unitframes.player" })["unitframes.player"] == 0, label .. ": with Action Bars off the player frame stays where it is")
+	assert(#env._errors + K.ErrorCount() == 0, label .. ": no Lua error")
 end
 print("hud bar shapes cast clear ok: the cast bars on the player and target frames cover no row of bars 1 and 2 above Button size 59")
