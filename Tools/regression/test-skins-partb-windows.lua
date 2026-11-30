@@ -434,9 +434,9 @@ do
 	local field = K.Widgets.EditBox(made.send)
 	local padLeft, padRight = field:GetTextInsets()
 	assert(type(padLeft) == "number" and padLeft > 0, "the kit's text field pads its text")
-	for _, box in ipairs({ env.SendMailNameEditBox, env.SendMailSubjectEditBox }) do
-		local left, right, top, bottom = box:GetTextInsets()
-		assert(left == padLeft and right == padRight and top == 0 and bottom == 0, ("%s pads its text %s, %s as the kit's field pads %s, %s"):format(box:GetName(), tostring(left), tostring(right), tostring(padLeft), tostring(padRight)))
+	for _, edit in ipairs({ env.SendMailNameEditBox, env.SendMailSubjectEditBox }) do
+		local left, right, top, bottom = edit:GetTextInsets()
+		assert(left == padLeft and right == padRight and top == 0 and bottom == 0, ("%s pads its text %s, %s as the kit's field pads %s, %s"):format(edit:GetName(), tostring(left), tostring(right), tostring(padLeft), tostring(padRight)))
 	end
 	assert(K.Safe.Side(env.OpenMailAttachmentButton1).partBItem, "an open letter's attachments get rims")
 	assert(Skinned(K, env.OpenMailReplyButton, "Button"))
