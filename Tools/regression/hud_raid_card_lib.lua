@@ -92,9 +92,11 @@ function Raid.Tile(env)
 	return button:GetWidth(), button:GetHeight()
 end
 
--- Check(env, K, label): the raid card shows every member, the fit's raid card is the drawn card's size to the pixel, and
--- the focus frame and each debuff it shows stand clear of the card. Returns the HUD size.
-function Raid.Check(env, K, label)
+-- Check(env, K, label, fit): the raid card shows every member, the fit's raid card is the drawn card's size to the pixel, and
+-- the focus frame and each debuff it shows stand clear of the card. Given fit = { width, height } in pixels, the fit's card
+-- must be that size and the drawn card no larger, for parts on exactly half a pixel, which the fit counts up and the
+-- drawing may round either way. Returns the HUD size.
+function Raid.Check(env, K, label, fit)
 	local root = env.KstyleUI_Root
 	local width, height = env.GetPhysicalScreenSize()
 	local groups = env._addons.KstyleUI_GroupFrames.Headers
@@ -135,8 +137,15 @@ function Raid.Check(env, K, label)
 	local pixels = height / root:GetHeight()
 	local drawnW, drawnH = (c[3] - c[1]) * pixels, (c[4] - c[2]) * pixels
 	local fitW, fitH = counted[3] - counted[1], counted[4] - counted[2]
-	assert(math.abs(fitW - drawnW) < 0.01 and math.abs(fitH - drawnH) < 0.01, string.format(
-		"%s: the fit must count the raid card at the %.2f by %.2f pixels it draws, counted %.2f by %.2f at size %.6f", label, drawnW, drawnH, fitW, fitH, size))
+	if fit then
+		assert(math.abs(fitW - fit[1]) < 0.01 and math.abs(fitH - fit[2]) < 0.01, string.format(
+			"%s: the fit must count the raid card at %d by %d pixels, counted %.2f by %.2f at size %.6f", label, fit[1], fit[2], fitW, fitH, size))
+		assert(drawnW < fitW + 0.01 and drawnH < fitH + 0.01, string.format(
+			"%s: the raid card must draw no larger than the %.2f by %.2f pixels the fit counts, drew %.2f by %.2f at size %.6f", label, fitW, fitH, drawnW, drawnH, size))
+	else
+		assert(math.abs(fitW - drawnW) < 0.01 and math.abs(fitH - drawnH) < 0.01, string.format(
+			"%s: the fit must count the raid card at the %.2f by %.2f pixels it draws, counted %.2f by %.2f at size %.6f", label, drawnW, drawnH, fitW, fitH, size))
+	end
 
 	local function Clear(name, r)
 		local apart = c[3] <= r[1] + 0.5 or r[3] <= c[1] + 0.5 or c[4] <= r[2] + 0.5 or r[4] <= c[2] + 0.5
