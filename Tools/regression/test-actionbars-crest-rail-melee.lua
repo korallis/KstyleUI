@@ -167,15 +167,6 @@ do
 	Clean(env, K)
 end
 
--- The ranged rails keep their shared sheets white (the light they were baked in): only the armory crest's rails ask for the tint.
-do
-	local env, K, ns = New("MAGE", { known = { 12042, 20572 }, tree = 1 })
-	Awake(env)
-	local fury = Rail(ns).spare[1]
-	assert(fury.key == "bloodFury" and R.Tint(fury.aura.moving, K, "white"), "a mage's Blood Fury burns its axe in white")
-	Clean(env, K)
-end
-
 -- A melee tree that knows fewer long cooldowns than seats fills the free seats with its confirmed rotation cooldowns (Sweeping
 -- Strikes for Arms, Concussion Blow for Protection, Consecration for a paladin, Kidney Shot for a rogue), the trinket still fifth.
 for _, case in ipairs({

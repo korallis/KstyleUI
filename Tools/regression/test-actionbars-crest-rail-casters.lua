@@ -1,4 +1,4 @@
--- test-actionbars-crest-rail-casters.lua: the mage's and warlock's crest rails (KstyleUI_ActionBars/SlabRail.lua), per tree from the Forever guides read for the crest plan (KSTY-97): each tree's long cooldowns, its rotation cooldowns in any free seat and then the class's other long cooldowns, those beyond the seats as round medals on the second rail; seven states on a main seat at Full, Calm and Off; a racial's published aura on the second rail; Soulstone's and Ritual of Doom's medals; a cooldown the game hides mid-fight; a second-rail medal rising to the crown along its lane on the arc and the low row; every mage and warlock medal burning its own sigil's sheet, Death Coil's states at Full, Calm and Off, an unlearned medal's sheet never loaded and the round-icon stand-in; the seats a player picks in the settings list; and the second rail standing clear of the main rail and the crown. test-actionbars-crest-rail.lua holds the hunter's rail and what every class's rail shares.
+-- test-actionbars-crest-rail-casters.lua: the mage's and warlock's crest rails (KstyleUI_ActionBars/SlabRail.lua), per tree from the Forever guides read for the crest plan (KSTY-97): each tree's long cooldowns, its rotation cooldowns in any free seat and then the class's other long cooldowns, those beyond the seats as round medals on the second rail; seven states on a main seat at Full, Calm and Off; a racial's published aura on the second rail, burning white; Soulstone's and Ritual of Doom's medals; a cooldown the game hides mid-fight; a second-rail medal rising to the crown along its lane on the arc and the low row; every mage and warlock medal burning its own sigil's sheet, Death Coil's states at Full, Calm and Off, an unlearned medal's sheet never loaded and the round-icon stand-in; the seats a player picks in the settings list; and the second rail standing clear of the main rail and the crown. test-actionbars-crest-rail.lua holds the hunter's rail and what every class's rail shares.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 local Seated, Updating, Clean = R.Seated, R.Updating, R.Clean
@@ -80,12 +80,14 @@ for _, case in ipairs({ { "MAGE", { 12042, 12043, 11958 }, 1, "power", 12042 }, 
 end
 
 -- A racial whose sigil already has a published aura (Blood Fury's axe) burns that sheet on the second rail when the rail has
--- no aura of its own for it: the sheet spans 1.25 times its sigil and loops at its own 1.44 s.
+-- no aura of its own for it: the sheet spans 1.25 times its sigil and loops at its own 1.44 s. The ranged rails keep their shared
+-- sheets white (the light they were baked in): only the armory crest's rails ask for the tint.
 do
 	local env, K, ns = New("MAGE", { known = { 12042, 20572 }, tree = 1 })
 	Awake(env)
 	local fury = Rail(ns).spare[1]
 	assert(fury and fury.key == "bloodFury", "Blood Fury stands on the second rail")
+	assert(R.Tint(fury.aura.moving, K, "white"), "a mage's Blood Fury burns its axe in white")
 	assert(fury.aura.loop, "Blood Fury's medal has an aura to burn")
 	local file = fury.aura.moving._state.Texture[1]
 	assert(file:find("Auras\\Sigils\\Axe.png", 1, true) and fury.aura.loop:IsPlaying(), "ready at Full: Blood Fury burns its axe aura")

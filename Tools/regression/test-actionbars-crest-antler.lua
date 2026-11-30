@@ -2,9 +2,9 @@
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
--- The rail test's druid kit (test-actionbars-crest-rail-healers.lua): Wrath, Barkskin, Rebirth, Tranquility, Nature's Grasp, Dash and
--- Innervate, with each tree's own spells: Eclipse's talent and Moonkin Form; Frenzied Regeneration, Enrage, Leader of the Pack
--- and Tiger's Fury; Nature's Swiftness and Swiftmend.
+-- The antler tests' own druid kit: Wrath, Barkskin, Rebirth, Tranquility, Nature's Grasp, Dash and Innervate, with each tree's
+-- own spells: Eclipse's talent and Moonkin Form; Frenzied Regeneration, Enrage, Leader of the Pack and Tiger's Fury; Nature's
+-- Swiftness and Swiftmend.
 local KIT = { 9912, 22812, 20748, 9863, 17329, 9821, 29166 }
 local BALANCE = { 408248, 24858 }
 local FERAL = { 22842, 5229, 17007, 5217 }
