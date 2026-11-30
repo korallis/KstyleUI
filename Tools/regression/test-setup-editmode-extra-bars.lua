@@ -1,4 +1,4 @@
--- test-setup-editmode-extra-bars.lua: picking Three rows of five, Two rows on the slab, Beside the slab or Off out of combat re-runs Setup's Edit Mode restyle in its stamped mode, so Blizzard's tracked buff icons and bars stay clear of the lifted cooldown rows, cast bars, unit frames and bars 4 and 5, and stand above KstyleUI's drawn utility row with bars 1 and 2 joined, after Beside the slab, and with Join off and bar 2 at Button size 64; Off puts both back, a viewer the player moved without KstyleUI's stamp stays through each pick, also through the automatic resizes Three rows of five and Beside the slab cause at 1366x768, a HUD width change after a pick that left the interface size alone still re-places a viewer with no stamp, and nothing is written to Edit Mode in combat, nor tried (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons; Two rows on the slab and Beside the slab from a stub-client report that picking Two rows on the slab left the utility row 3.27 units into the tracked buff icons at 1920x1080, 29.54 with Join off and bar 2 at 64; the HUD width case and the refused save attempts from the code review of that fix).
+-- test-setup-editmode-extra-bars.lua: picking Three rows of five, Two rows on the slab, Beside the slab or Off out of combat re-runs Setup's Edit Mode restyle in its stamped mode, so Blizzard's tracked buff icons and bars stay clear of the lifted cooldown rows, cast bars, unit frames and bars 4 and 5, and stand above KstyleUI's drawn utility row with bars 1 and 2 joined, after Beside the slab, and with Join off and bar 2 at Button size 64; Off puts both back, a viewer the player moved without KstyleUI's stamp stays through each pick, also through the automatic resizes Three rows of five and Beside the slab cause at 1366x768, a HUD width change or a switch to a saved profile with Off after a pick that left the interface size alone still re-places a viewer with no stamp, and nothing is written to Edit Mode in combat, nor tried (the approved three-rows-of-five plan: the lab showed the utility cooldowns covering the tracked buff icons; Two rows on the slab and Beside the slab from a stub-client report that picking Two rows on the slab left the utility row 3.27 units into the tracked buff icons at 1920x1080, 29.54 with Join off and bar 2 at 64; the HUD width and profile switch cases and the refused save attempts from the code reviews of that fix).
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local VIEWER, BUFF_ICON, BUFF_BAR = EditModeFake.VIEWER, EditModeFake.BUFF_ICON, EditModeFake.BUFF_BAR
@@ -231,9 +231,9 @@ env.RunTimers()
 Clear("1920x1080 Join off, bar 2 at 64", "rows", placed)
 assert(#env._errors + K.ErrorCount() == 0, "1920x1080 with the drawn rows: no Lua error")
 
--- A pick that leaves the interface size alone does not change how a later HUD width change restyles: at 5120x1440
--- Two rows on the slab keeps a viewer with no stamp, and the HUD width change after it re-places that viewer, as it
--- does for a layout an older setup wrote.
+-- Only the pick's own resize counts as one: at 5120x1440 Two rows on the slab leaves the interface size alone and keeps a
+-- viewer with no stamp, and a later HUD width change, or switching to a saved profile with Off and another HUD width,
+-- re-places that viewer, as either does without the pick for a layout an older setup wrote.
 local wide = { saved = {}, active = 1 }
 env, K = Suite.New(nil, 5120, 1440, function(e) EditModeFake.Install(e, wide) end, function(_, addon)
 	local choice = addon.Setup.NewChoice()
@@ -241,8 +241,13 @@ env, K = Suite.New(nil, 5120, 1440, function(e) EditModeFake.Install(e, wide) en
 	assert(addon.Setup.Apply(choice), "the first-run setup must apply")
 end)
 env.RunTimers()
-K.Store.Account().editModeRows["KstyleUI DPS"][BUFF_BAR] = nil
-Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX = 100
+local profile = K.Store.ProfileName()
+assert(K.Store.CopyProfile(profile, "Saved"), "5120x1440: the profile copies")
+local function Unstamped()
+	K.Store.Account().editModeRows["KstyleUI DPS"][BUFF_BAR] = nil
+	Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX = 100
+end
+Unstamped()
 size = K.Scale.AppliedUserScale()
 K.Options.Write("ActionBars", "extraBarsLayout", "rows")
 env.RunTimers()
@@ -251,5 +256,10 @@ assert(Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX ==
 K.Options.Write("Layout", "canvas", "16:9")
 env.RunTimers()
 assert(Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX ~= 100, "5120x1440: a HUD width change after Two rows on the slab re-places a viewer with no stamp, as it does without the pick")
+Unstamped()
+assert(K.Store.SetProfile("Saved"), "5120x1440: the saved profile loads")
+env.RunTimers()
+assert(K.Store.Module("ActionBars").extraBarsApplied == "off", "5120x1440: the saved profile has Off applied")
+assert(Find(Named(wide, "KstyleUI DPS"), VIEWER, BUFF_BAR).anchorInfo.offsetX ~= 100, "5120x1440: switching from Two rows on the slab to a saved profile with Off and another HUD width re-places a viewer with no stamp, as the switch does without the pick")
 assert(#env._errors + K.ErrorCount() == 0, "5120x1440: no Lua error")
-print("ok setup editmode extra bars: " .. checked .. " role and screen cases, the 1366x768 automatic resizes, the drawn cooldown rows and a HUD width change after a pick")
+print("ok setup editmode extra bars: " .. checked .. " role and screen cases, the 1366x768 automatic resizes, the drawn cooldown rows, and a HUD width change and a profile switch after a pick")

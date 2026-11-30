@@ -253,7 +253,7 @@ end
 
 Scale.Nearest, Scale.Auto = Nearest, Auto
 
-local function Apply()
+local function Apply(module, key)
 	local screen, height = PhysicalSize()
 	local width, band = CanvasWidth(screen, height), BandWidth(screen, height)
 	local parent, user, auto, game = ParentScale(), state.user, state.auto, state.game
@@ -318,7 +318,7 @@ local function Apply()
 	else
 		root:SetAllPoints(UIParent)
 	end
-	Fire("ScaleChanged")
+	Fire("ScaleChanged", module, key)
 	if added and not auto and not game and user > maximum and effectiveUser < previous - 1e-9 then
 		ns.Print(string.format(ns.L["HUD resized to %.1f%% to keep enabled elements on screen and apart."], effectiveUser * 100))
 	end
@@ -332,7 +332,7 @@ local function ApplyWaiting()
 	Apply()
 end
 
-local function Request(reason)
+local function Request(reason, module, key)
 	if (reason == "DISPLAY_SIZE_CHANGED" or reason == "the window size") and ns.Widgets and ns.Widgets.Setting("resizeDebounce") and not InCombatLockdown() then
 		state.resizeToken = (state.resizeToken or 0) + 1
 		local token = state.resizeToken
@@ -344,7 +344,7 @@ local function Request(reason)
 		return
 	end
 	if not InCombatLockdown() then
-		Apply()
+		Apply(module, key)
 		return
 	end
 	if state.waiting then
@@ -509,15 +509,15 @@ ns.Callbacks.Register("SettingChanged", "Scale", function(_, module, key)
 		state.dirty = true
 	end
 	if module == "Layout" and key == "preset" then
-		Request("the layout preset")
+		Request("the layout preset", module, key)
 	elseif readable then
-		Request("the readable text preset")
+		Request("the readable text preset", module, key)
 	elseif module == "Layout" and key == "canvas" then
-		Request("the HUD width")
+		Request("the HUD width", module, key)
 	elseif module == "Layout" and key == "arrangement" then
-		Request("the arrangement")
+		Request("the arrangement", module, key)
 	elseif ns.Features.modules[module] ~= nil then
-		Request("an element setting")
+		Request("an element setting", module, key)
 	end
 end)
 ns.Callbacks.Register("HudStyleChanged", "Scale", function()
