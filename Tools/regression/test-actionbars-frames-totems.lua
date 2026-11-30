@@ -1,4 +1,4 @@
--- test-actionbars-frames-totems.lua: the shaman's Spirit Poles under Frames: the same secure sockets, spires, fans and medals stand upright in a row at the stance bar's place beside the tray, sized as the stance bar's buttons, in the game's bar order with Ghost Wolf and Call after them and no rune ring; Blizzard's totem bar and the lone Ghost Wolf stance bar hide; each fan is a column rising from its socket that unfolds from it; each upright spire burns its element's upright aura sheet, looping at Full though no crest wakes it; the slab setting does not matter, the Shaman totem bar setting shows and works under Frames, and switching to Medallions puts the poles back on the crest; the row stays on screen and clear of every other element of the DPS, Tank and Healer layouts, centred and spread, at four screen sizes, with no plate or socket edge while the fans are shut, and an open fan clears the unit frames and leaves every spire's timer in sight.
+-- test-actionbars-frames-totems.lua: the shaman's Spirit Poles under Frames: the same secure sockets, spires, fans and medals stand upright in a row at the stance bar's place beside the tray, sized as the stance bar's buttons, in the game's bar order with Ghost Wolf and Call after them and no rune ring; Blizzard's totem bar and the lone Ghost Wolf stance bar hide; each fan is a column rising from its socket that unfolds from it; each upright spire burns its element's upright aura sheet, looping at Full though no crest wakes it, and takes it back after a turn on the crest; the slab setting does not matter, the Shaman totem bar setting shows and works under Frames, and switching to Medallions puts the poles back on the crest; the row stays on screen and clear of every other element of the DPS, Tank and Healer layouts, centred and spread, at four screen sizes, with no plate or socket edge while the fans are shut, and an open fan clears the unit frames and leaves every spire's timer in sight.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local SIZES = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
@@ -151,6 +151,11 @@ do
 	env.RunTimers()
 	env.RunTickers()
 	assert(st.shown and select(2, st.header:GetPoint(1)) == ns.bars.stance.holder and not st.ring[5]:IsShown() and not st.ring.breath:IsPlaying(), "Frames: the row again, the ring still, with nothing left moving it back to the crest")
+	for i, b in ipairs(st.sockets) do
+		local aura, sheet = b.spire.fire, "Pips\\Spire" .. b.element.name .. "90.png"
+		assert(tostring(aura._state.Texture[1]):find(sheet, 1, true) and tostring(aura.still._state.Texture[1]):find(sheet, 1, true),
+			"back under Frames spire " .. i .. " burns its element's upright sheet again, in its loop and its first frame")
+	end
 	for _, size in ipairs({ 32, 48 }) do
 		K.Options.Write("ActionBars", "stance.size", size)
 		env.RunTimers()
