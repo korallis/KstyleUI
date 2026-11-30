@@ -1078,9 +1078,9 @@ function Layouts.ExtraBarsPlace(class, name, key)
 		local _, _, _, usual = Layouts.MedallionsGroup(class)
 		height = height + math.max(0, upper - usual)
 		if ROWS_RIGHT[key] then
-			local _, lower = Layouts.ActionBarFootprint(class, "actionbars.bar2", "medallions")
-			local _, right = Layouts.ActionBarFootprint(class, "actionbars.bar5", "medallions")
-			height = math.max(height, lower + math.max(0, right - usual))
+			local _, lowerRight = Layouts.ActionBarFootprint(class, "actionbars.bar2", "medallions")
+			local _, upperRight = Layouts.ActionBarFootprint(class, "actionbars.bar5", "medallions")
+			height = math.max(height, lowerRight + math.max(0, upperRight - usual))
 		end
 	end
 	if kind == "rows" and group == "units" then
