@@ -12,7 +12,7 @@ local Show = {}
 ns.CrestShow = Show
 
 local pieces = {}
-local defaults = { placement = "slab", centrepiece = 1, rail = "crest", show = {} }
+local defaults = { placement = "slab", centrepiece = 1, rail = "crest", kept = {}, show = {} }
 for _, key in ipairs(ns.CREST_PIECES) do
 	pieces[key] = true
 	defaults.show[key] = ns.defaults[key] == false and "never" or "always"
@@ -20,6 +20,38 @@ end
 K.Store.RegisterDefaults(SECTION, defaults)
 
 local state = { on = false, combat = false, target = false, listening = false }
+
+local function Medallions()
+	return K.HudStyle.Current() == "medallions"
+end
+
+local function Trackers()
+	ns.SlabTrackers.Update()
+end
+
+local function Jewels()
+	ns.SlabJewels.Update()
+	ns.SlabEffects.UpdateCap()
+end
+
+local function Target()
+	ns.SlabTarget.Update()
+end
+
+local function Rings()
+	ns.SlabRings.Update()
+end
+
+local function Glyphs()
+	ns.SlabGlyphs.Update()
+end
+
+local OWNERS = {
+	crestJewels = Jewels, crestHawks = function() ns.SlabHawks.Update() end, crestStorm = function() ns.SlabStorm.Update() end,
+	crestUnleashed = function() ns.SlabUnleashed.Paint() end, crestHeat = function() ns.SlabHeat.Paint() end,
+	crestKill = Target, crestLock = Target, crestCast = Rings, crestSwing = Rings, crestGcdSpark = Rings,
+	crestTide = Glyphs, crestMantle = Glyphs, hubNumber = function() ns.Slab.Badge() end,
+}
 
 function Show.Rule(key)
 	local rule = K.Store.Module(SECTION).show[key]
@@ -31,13 +63,15 @@ local function Hides(rule)
 end
 
 local function Recompute()
-	local hidden, changed, timed = ns.crestHidden, false, false
+	local hidden, changed, timed = ns.crestHidden, {}, false
+	local crest = state.on and Medallions()
 	for _, key in ipairs(ns.CREST_PIECES) do
 		local rule = Show.Rule(key)
-		timed = timed or rule == "combat" or rule == "need"
-		local hide = state.on and Hides(rule) or nil
+		timed = timed or crest and (rule == "combat" or rule == "need")
+		local hide = crest and Hides(rule) or nil
 		if hidden[key] ~= hide then
-			hidden[key], changed = hide, true
+			hidden[key] = hide
+			changed[#changed + 1] = key
 		end
 	end
 	return changed, timed
@@ -45,14 +79,22 @@ end
 
 local function Repaint()
 	local main = ns.running and ns.bars.bar1
-	if not main then return end
-	main:RefreshSlab(true)
-	ns.SlabTrackers.Update()
-	ns.SlabRings.Update()
-	ns.SlabHeat.Paint()
+	if main then main:RefreshSlab(true) end
 end
 
-local function Target()
+local function Refresh(keys)
+	if not ns.running then return end
+	local done = {}
+	for _, key in ipairs(keys) do
+		local owner = OWNERS[key] or Trackers
+		if not done[owner] then
+			done[owner] = true
+			owner()
+		end
+	end
+end
+
+local function Targeted()
 	local exists = UnitExists("target")
 	return not ns.IsSecret(exists) and exists == true
 end
@@ -65,7 +107,7 @@ local function OnEvent(event)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		state.combat = false
 	else
-		state.target = Target()
+		state.target = Targeted()
 	end
 	Update()
 end
@@ -79,7 +121,7 @@ Update = function()
 			if listen then K.Events.Register(OWNER, event, OnEvent) else K.Events.Unregister(OWNER, event) end
 		end
 	end
-	if changed then Repaint() end
+	if #changed > 0 then Refresh(changed) end
 end
 
 function Show.Visible(key)
@@ -117,7 +159,7 @@ local function OnSetting(_, module, key, value)
 			end
 			Update()
 		elseif key == "placement" then
-			if value == "free" then K.Combat.Queue(function() K.Layout.Reset(CREST_KEY) end) end
+			if value == "free" then Show.Unkeep() end
 			Repaint()
 		elseif key == "centrepiece" or key == "rail" then
 			Repaint()
@@ -130,23 +172,30 @@ local function OnProfile()
 	Update()
 end
 
+function Show.Keep(place)
+	K.Store.Module(SECTION).kept = { anchor = place.anchor, x = place.x, y = place.y }
+end
+
+function Show.Unkeep()
+	local kept, saved = K.Store.Module(SECTION).kept, K.Layout.Saved(CREST_KEY) or {}
+	if type(kept) == "table" and kept.anchor ~= nil and saved.anchor == kept.anchor and saved.x == kept.x and saved.y == kept.y then
+		K.Combat.Queue(function() K.Layout.Reset(CREST_KEY) end)
+	end
+end
+
 function Show.SetEnabled(on)
 	state.on = on
 	if on then
 		state.combat = InCombatLockdown() or false
-		state.target = Target()
+		state.target = Targeted()
 		Reconcile()
 		K.Callbacks.Register("SettingChanged", OWNER, OnSetting)
 		K.Callbacks.Register("ProfileChanged", OWNER, OnProfile)
+		K.Callbacks.Register("HudStyleChanged", OWNER, Update)
 	else
-		K.Callbacks.Unregister("SettingChanged", OWNER)
-		K.Callbacks.Unregister("ProfileChanged", OWNER)
+		for _, name in ipairs({ "SettingChanged", "ProfileChanged", "HudStyleChanged" }) do K.Callbacks.Unregister(name, OWNER) end
 	end
 	Update()
-end
-
-local function Medallions()
-	return K.HudStyle.Current() == "medallions"
 end
 
 local function Off()
@@ -172,14 +221,15 @@ K.Options.Register(SECTION, function()
 		{ type = "dropdown", key = "rail", label = L["Where the rail sits"], help = L["On the crest keeps it over the crest. Free to move lets you move it in Layout Mode."],
 			options = { { value = "crest", label = L["On the crest"] }, { value = "free", label = L["Free to move"] } },
 			showWhen = function() return Medallions() and ns.SlabRail.data ~= nil end, disableWhen = Off },
-		{ type = "header", label = L["What the crest shows"], showWhen = Medallions },
+		{ type = "header", label = L["What the crest shows"] },
 		{ type = "note", label = L["When it needs you shows a piece in combat or while you have a target."], showWhen = Medallions },
+		{ type = "note", label = L["Under Frames, In combat and When it needs you show a piece all the time."], showWhen = function() return not Medallions() end },
 	}
 	for _, row in ipairs(ns.CrestPieceRows()) do
 		local shown = row.showWhen
 		schema[#schema + 1] = {
 			type = "dropdown", key = "show." .. row.key, label = row.label, help = row.help, options = WHEN, disableWhen = Off,
-			showWhen = function() return Medallions() and (shown == nil or shown(K.Store.Module("ActionBars"))) end,
+			showWhen = function() return shown == nil or shown(K.Store.Module("ActionBars")) end,
 		}
 	end
 	return schema

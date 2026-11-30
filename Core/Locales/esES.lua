@@ -5015,6 +5015,7 @@ ns.Locale.Add({
 	["Ultrawide arrangement"] = "Disposici\195\179n ultrapanor\195\161mica",
 	["Uncheck all"] = "Desmarcar todo",
 	["Uncommon and better"] = "Poco com\195\186n y mejores",
+	["Under Frames, In combat and When it needs you show a piece all the time."] = "Con Marcos, En combate y Cuando te necesita muestran una pieza siempre.",
 	["Under the cast bar"] = "Bajo la barra de lanzamiento",
 	["Under the icon"] = "Bajo el icono",
 	["Under the plate"] = "Bajo la placa",

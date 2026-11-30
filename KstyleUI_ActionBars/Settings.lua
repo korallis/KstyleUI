@@ -229,7 +229,8 @@ ns.CREST_PIECES = {
 	"crestWard", "crestClearcasting", "crestTorments", "crestWisps", "crestDemon", "crestHealthstone", "crestTrance", "crestImbues",
 	"crestShock", "crestAnkh", "crestInnerFire", "crestPenance", "crestShadowfiend", "crestPain", "crestSeeds", "crestLeaves",
 	"crestSwiftmend", "crestMend", "crestPlague", "crestDeath", "crestSilence", "crestOil", "crestThird", "crestGrowl", "crestCharge",
-	"crestBite", "crestBash", "crestFlameShock", "crestKill", "crestLock", "crestCast", "crestSwing", "crestGcdSpark",
+	"crestBite", "crestBash", "crestFlameShock", "crestKill", "crestTide", "crestMantle", "hubNumber", "crestLock", "crestCast", "crestSwing",
+	"crestGcdSpark",
 }
 
 local function Copy(value)
@@ -842,6 +843,10 @@ function ns.CrestPieceRows()
 			Crest("crestBash", L["Bash on the crest"], L["Shows Bash cooling down and ready in a socket on the crest ring in Bear Form."]),
 			Crest("crestFlameShock", L["Flame Shock and Riptide on the crest"], L["Shows your Flame Shock or Stormstrike on an enemy, or Riptide on a friend, on the crest's foot."]),
 			Crest("crestKill", L["Kill window"], L["Burns the foot of the crest's inner rim red while your target is in your execute range."]),
+			{ type = "toggle", key = "crestTide", label = L["Glyph tide"], help = L["Lights the crest's rune glyphs from the foot upward as your rage, energy, focus or mana fills."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
+			{ type = "toggle", key = "crestMantle", label = L["Stance mantle"], help = L["Tints the crest's runes and halo by stance or form; under Frames, the active stance button's rim."], showWhen = function() return ns.SlabGlyphs.CLASSES[ns.class] == true end },
+			{ type = "toggle", key = "hubNumber", label = L["Clear hub level"],
+				help = L["Use the number face on a larger Medallions level badge. Off restores the original badge."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "crestLock", label = L["Target lock"], help = L["Closes gilt claws round the crest on a new enemy target and lights the top gem in its rank."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "crestCast", label = L["Cast ring"], help = L["Draws your cast round the crest's edge; it flashes when the cast lands and shakes red when stopped."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			Crest("crestSwing", L["Swing ring"], L["Drains a steel ring inside the crest over each main-hand swing, with a white tick at the hit."]),
@@ -887,8 +892,6 @@ function ns.Schema()
 		{ type = "toggle", key = "seatedCrest", label = L["Seat the crest"], help = L["Fits the Medallions crest inside its opening with a small metal lip. Off restores the larger crest."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "toggle", key = "crestTravel", label = L["Crest travel clicks"], help = L["Left click the crest to hearth; right click for your travel spells, items and mounts."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "toggle", key = "crestJewelGlow", label = L["Glow at max"], help = L["Lights the whole crest ring in the resource's colour while the jewels are full."], showWhen = function(settings) return settings.crestJewels ~= false and K.HudStyle.Current() == "medallions" end },
-		{ type = "toggle", key = "crestTide", label = L["Glyph tide"], help = L["Lights the crest's rune glyphs from the foot upward as your rage, energy, focus or mana fills."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
-		{ type = "toggle", key = "crestMantle", label = L["Stance mantle"], help = L["Tints the crest's runes and halo by stance or form; under Frames, the active stance button's rim."], showWhen = function() return ns.SlabGlyphs.CLASSES[ns.class] == true end },
 		{ type = "toggle", key = "totemBar", label = L["Shaman totem bar"], help = L["Replaces Blizzard's totem bar: element sockets, spires timing each totem, Ghost Wolf and Call."], showWhen = function() return ns.class == "SHAMAN" end },
 		{ type = "toggle", key = "crestVengeance", label = L["Vengeance jewels"], help = L["Lights the crest's jewels with Vengeance stacks, or Holy Shield charges."], showWhen = function(settings) return ns.class == "PALADIN" and K.HudStyle.Current() == "medallions" and settings.crestJewels ~= false end },
 		{ type = "toggle", key = "crestRailIcons", label = L["Spell icons on the rail"], help = L["Each medal shows its spell's icon in a ring of light and its tooltip on hover; off shows symbols."],
@@ -902,8 +905,6 @@ function ns.Schema()
 		{ type = "dropdown", key = "crestRailSeat4", label = string.format(L["Rail seat %d"], 4), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
 			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
 		{ type = "toggle", key = "crestEmber", label = L["Expiring ember"], help = L["Turns the last fifth of the crest's timer rings and cooldown sigils amber and the last twelfth red."] },
-		{ type = "toggle", key = "hubNumber", label = L["Clear hub level"],
-			help = L["Use the number face on a larger Medallions level badge. Off restores the original badge."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "note", label = L["Type /kb to hover a button and press a key to bind it. Save for your account or this character, or Discard your changes."] },
 		{ type = "header", label = L["Tray"], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },
 		{ type = "toggle", key = "useTray", label = L["Use the tray"], help = L["Frames bars 1 and 2 in their HUD tray. Off frees the bars and removes the tray's button sizing."], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },

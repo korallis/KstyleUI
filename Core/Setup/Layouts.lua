@@ -559,7 +559,7 @@ end
 
 function Layouts.ActionBarSignature(style)
 	local saved = ns.Store and ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
-	local out = { tostring(Layouts.SlabJoined(saved)), tostring(saved.crest ~= false), tostring(saved.useTray ~= false), tostring(saved.trayColumn ~= false), saved.extraBarsApplied or "off", tostring(FittedPlate(saved.bar4)) }
+	local out = { tostring(Layouts.SlabJoined(saved)), tostring(saved.crest ~= false), tostring(Layouts.CrestFree(saved)), tostring(saved.useTray ~= false), tostring(saved.trayColumn ~= false), saved.extraBarsApplied or "off", tostring(FittedPlate(saved.bar4)) }
 	local strip = ns.Store and ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip or {}
 	out[#out + 1] = strip.placement or "rail"
 	local height = Layouts.DataBarHeight(style)

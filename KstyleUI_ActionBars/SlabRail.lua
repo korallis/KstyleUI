@@ -15,7 +15,7 @@ local SEAT, SPARE, CROWN, PITCH, SPARE_PITCH, PEAK, BOW, CROWN_Y = 28, 22, 34, 3
 local LOW_Y, LOW_CROWN, SPARE_Y, SPARE_GAP, SPARES, SEATS, GCD = 227, 6, 127, 8, 6, 4, 1.5
 local SPARK, LEGS, LANE, LOW_LANE = 4, 3, 8, -22
 local SPAN = 2 * PITCH
-local RAIL_DROP = 4 - PEAK
+local RAIL_DROP = -(CROWN_Y - CROWN / 2 + PEAK + SEAT / 2) / 2
 local SIGIL, ICON, SHADE, PAD, REFILL = 0.86, 0.74, 1.9, 5, 0.6
 local BREATH, BREATH_RUN, GLOW, READY_GLOW, READY_RING, READY_RUN, RELIGHT = { 0.1, 0.2 }, 1.2, 1.6, 44 / 28, 34 / 28, 0.3, 0.18
 local GLINT, GLINT_RUN, FLASH_RUN, NOTCH, FIFTH, CLAIM_PAD = 6 / 28, 0.18, 0.27, 4, 0.2, 0.05
@@ -308,7 +308,7 @@ function Rail.Pick(form)
 	if not Medals.Locked() then
 		Rail.form = form
 		local was = Named(Rail.picked) .. "|" .. Named(Rail.spared)
-		if form == "crest" and ns.Config("crestRail") ~= false then
+		if form == "crest" and ns.Stored("crestRail") ~= false then
 			Rail.picked, Rail.spared = Rail.Seats()
 		else
 			Rail.picked, Rail.spared = NONE, NONE
@@ -1062,7 +1062,7 @@ end
 
 local function Low()
 	local Layout = K.Layout
-	return Layout ~= nil and type(Layout.Live) == "function" and (Layout.Live(CASTS[1]) or Layout.Live(CASTS[2])) or false
+	return not ns.Slab.RailFree() and Layout ~= nil and type(Layout.Live) == "function" and (Layout.Live(CASTS[1]) or Layout.Live(CASTS[2])) or false
 end
 
 function Rail.Build(parent, spec, level)

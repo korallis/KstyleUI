@@ -948,6 +948,7 @@ function Slab.KeepCrest()
 	local place = K.Layout.Movement(CREST_KEY, x * hs / rs - rl - w / 2, y * hs / rs - rb - h / 2, w, h)
 	place.scale = scale
 	K.Layout.Update(CREST_KEY, place)
+	ns.CrestShow.Keep(place)
 	local shrink = hs / rs / scale
 	if shrink < 1 then return shrink end
 end
@@ -1109,6 +1110,10 @@ function Slab.Relay()
 	SizeCrest(Slab.hub)
 	SizeBadge(Slab.hub)
 	ns.SlabTrackers.Update()
+end
+
+function Slab.Badge()
+	if state.built then SizeBadge(Slab.hub) end
 end
 
 function Slab.RailFree()

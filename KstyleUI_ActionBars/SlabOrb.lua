@@ -180,7 +180,7 @@ end
 
 local function On()
 	if Orb.on == nil or not Medals.Locked() then
-		Orb.on = ns.SlabRail.form == "crest" and ns.Config("crestOrb") ~= false
+		Orb.on = ns.SlabRail.form == "crest" and ns.Stored("crestOrb") ~= false
 	end
 	return Orb.on
 end

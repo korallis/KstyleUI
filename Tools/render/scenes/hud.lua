@@ -292,7 +292,7 @@ local function applyPreset(env, opts)
 		enabled[name] = K.Modules.IsEnabled(name)
 	end
 	assert(K.Setup.Apply({ layout = opts.layout, modules = enabled }), "the scene could not Apply " .. tostring(opts.layout))
-	local extra = os.getenv("RENDER_EXTRA_BARS")
+	local extra = rawget(_G, "RENDER_EXTRA_BARS") or os.getenv("RENDER_EXTRA_BARS")
 	if extra and extra ~= "off" then
 		local cfg, layouts = K.Store.Module("ActionBars"), K.Setup.Layouts
 		local preset = assert(layouts.ExtraBarsPreset(extra, K.Scale.Aspect()), "RENDER_EXTRA_BARS must be off, rows, beside or fives")

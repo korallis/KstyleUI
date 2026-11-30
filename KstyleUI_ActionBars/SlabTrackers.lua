@@ -369,7 +369,7 @@ local function Relisten()
 	ns.SlabUnleashed.Relisten()
 end
 
-local function Lay(form, name, seat, shown, order, specs)
+local function Lay(form, name, seat, shown, order, specs, ready)
 	order, form.claims, form.refused = ns.SlabSeats.Claim(order, specs, name == "crest")
 	for _, line in ipairs(form.refused) do
 		K.DevTest.Log("ActionBars", line)
@@ -406,6 +406,10 @@ local function Lay(form, name, seat, shown, order, specs)
 	end
 	if strip then
 		Medals.Place(strip, form.frame, Medals.Cell(math.ceil(n / Medals.LINE) * Medals.LINE + over))
+	end
+	for key, piece in pairs(name == "crest" and ready or {}) do
+		local place = specs[key].place
+		if place then place(piece, seat, name, Medals.Cell(0), 0) end
 	end
 	if name == "row" then
 		Plates(form, n)
@@ -574,7 +578,6 @@ function Trackers.Relisten()
 end
 
 local function Pick(row, pieces, stance)
-	if ns.crestHidden[row.key] then return nil end
 	local first, want
 	for _, entry in ipairs(row) do
 		local key, choice = entry[1], entry[2]
@@ -586,20 +589,27 @@ local function Pick(row, pieces, stance)
 	return want and (pieces[want] and want or first)
 end
 
+local function Choose(rows, pieces)
+	local stance, shown, kept, ready = Stance(), {}, {}, {}
+	for _, row in ipairs(rows) do
+		local key = Pick(row, pieces, stance)
+		if key and ns.crestHidden[row.key] then
+			ready[key] = pieces[key]
+		elseif key then
+			shown[key] = pieces[key]
+			kept[#kept + 1] = key
+		end
+	end
+	return shown, kept, ready
+end
+
 function Trackers.Swap()
 	local form, name, seat = state.form, Form()
 	if not (form and name) then
 		return
 	end
-	local stance, shown, kept = Stance(), {}, {}
-	for _, row in ipairs(state.rows) do
-		local key = Pick(row, form.pieces, stance)
-		if key then
-			shown[key] = form.pieces[key]
-			kept[#kept + 1] = key
-		end
-	end
-	Lay(form, name, seat, shown, kept, state.specs)
+	local shown, kept, ready = Choose(state.rows, form.pieces)
+	Lay(form, name, seat, shown, kept, state.specs, ready)
 	Paint()
 end
 
@@ -609,7 +619,7 @@ function Trackers.Update()
 	if pick then
 		pick(name)
 	end
-	local specs, order, rows, forms = {}, {}, {}, false
+	local specs, order, rows, forms, ruled = {}, {}, {}, false, {}
 	for i, p in ipairs(name and CLASSES[ns.class] or {}) do
 		if ns.Stored(p.key) ~= false or p.hold and p.hold() then
 			local row = { key = p.key }
@@ -621,6 +631,7 @@ function Trackers.Update()
 					specs[key] = spec
 					order[#order + 1] = key
 					row[#row + 1] = { key, choice }
+					ruled[key] = ns.crestHidden[p.key]
 				end
 			end
 			rows[#rows + 1] = row
@@ -637,7 +648,7 @@ function Trackers.Update()
 		end
 	end
 	local restricted = Medals.Locked()
-	local prepared = {}
+	local prepared, active = {}, {}
 	form.lua, form.hooked = {}, {}
 	for _, key in ipairs(order) do
 		local spec = specs[key]
@@ -649,7 +660,8 @@ function Trackers.Update()
 			end
 			Medals.Size(piece)
 			prepared[key] = piece
-			if LUA[spec.route or spec.feed] then
+			active[key] = not ruled[key] and piece or nil
+			if active[key] and LUA[spec.route or spec.feed] then
 				piece.spec, piece.route = spec, spec.route or spec.feed
 				local list = HOOKED[piece.route] and form.hooked or form.lua
 				list[#list + 1] = piece
@@ -657,16 +669,9 @@ function Trackers.Update()
 		end
 	end
 	state.form, state.rows, state.specs = form, rows, specs
-	local stance, shown, kept = Stance(), {}, {}
-	for _, row in ipairs(rows) do
-		local key = Pick(row, prepared, stance)
-		if key then
-			shown[key] = prepared[key]
-			kept[#kept + 1] = key
-		end
-	end
-	Lay(form, name, seat, shown, kept, specs)
-	local on, off = Lists(form, prepared)
+	local shown, kept, ready = Choose(rows, prepared)
+	Lay(form, name, seat, shown, kept, specs, ready)
+	local on, off = Lists(form, active)
 	local full = Effects.Allows("ambient") or Effects.Allows("flare") and "calm"
 	Medals.Engine(off, false, full)
 	Medals.Engine(on, true, full)

@@ -5015,6 +5015,7 @@ ns.Locale.Add({
 	["Ultrawide arrangement"] = "Ultrawide-Anordnung",
 	["Uncheck all"] = "Alle abw\195\164hlen",
 	["Uncommon and better"] = "Ungew\195\182hnlich und besser",
+	["Under Frames, In combat and When it needs you show a piece all the time."] = "Unter Rahmen zeigen Im Kampf und Wenn es dich braucht ein Teil immer.",
 	["Under the cast bar"] = "Unter dem Zauberbalken",
 	["Under the icon"] = "Unter dem Symbol",
 	["Under the plate"] = "Unter der Plakette",

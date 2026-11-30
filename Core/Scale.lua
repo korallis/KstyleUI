@@ -516,6 +516,9 @@ ns.Callbacks.Register("SettingChanged", "Scale", function(_, module, key)
 		Request("the HUD width", module, key)
 	elseif module == "Layout" and key == "arrangement" then
 		Request("the arrangement", module, key)
+	elseif module == "Crest" and key == "placement" then
+		state.dirty = true
+		Request("the crest placement", module, key)
 	elseif ns.Features.modules[module] ~= nil then
 		Request("an element setting", module, key)
 	end
