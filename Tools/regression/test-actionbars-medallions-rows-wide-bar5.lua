@@ -49,20 +49,25 @@ local function Casts(env)
 	env.RunTimers()
 end
 
--- The player's side: the frame, and its cast bar on the frame or in its own place over the crest.
-local function PlayerSide(env, K, root)
+-- The player's side: the frame, and its cast bar under the frame, or in its own place over the crest with Cast bars on unit frames off.
+local function PlayerSide(env, K, root, label, onFrame)
 	local uf = env._addons.KstyleUI_UnitFrames
 	local out = { { "the player frame", InRoot(root, K.Layout.Element("unitframes.player").frame) } }
-	local panel = uf.Frames.Get("player").views[1].castbar.panel
-	local own = uf.CastBars.Get("player") and uf.CastBars.Get("player")[1]
-	local bar = panel:IsVisible() and panel or own and own.frame:IsVisible() and own.frame
-	assert(bar, "the player cast bar shows while the player casts")
+	local bar
+	if onFrame then
+		bar = uf.Frames.Get("player").views[1].castbar.panel
+		assert(bar:IsVisible(), label .. ": the player cast bar shows under the player frame while the player casts")
+	else
+		local own = uf.CastBars.Get("player")
+		bar = own and own[1] and own[1].frame
+		assert(bar and bar:IsVisible(), label .. ": the player cast bar shows in its own place over the crest while the player casts")
+	end
 	out[2] = { "the player cast bar", InRoot(root, bar) }
 	return out
 end
 
 local checked = 0
-local function Check(env, K, label, raised)
+local function Check(env, K, label, raised, onFrame)
 	local ab = env._addons.KstyleUI_ActionBars
 	local root = K.Scale.Root()
 	-- Buttons snap to whole pixels, so an edge that lines up can land one pixel, plus float error, past the edge it lines up with.
@@ -93,7 +98,7 @@ local function Check(env, K, label, raised)
 	Apart(label, "bar 4's and bar 5's buttons", drawn.bar4, drawn.bar5)
 	assert(ab.Slab.sides.bar5 and ab.Slab.sides.bar5:IsVisible(), label .. ": bar 5 wears its own plate")
 	local plate = InRoot(root, ab.Slab.sides.bar5)
-	for _, part in ipairs(PlayerSide(env, K, root)) do Apart(label, part[1] .. " and bar 5's plate", part[2], plate) end
+	for _, part in ipairs(PlayerSide(env, K, root, label, onFrame)) do Apart(label, part[1] .. " and bar 5's plate", part[2], plate) end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, label .. ": " .. tostring(env._errors[1]))
 	return drawn
 end
@@ -124,7 +129,7 @@ for _, case in ipairs(CASES) do
 	local picked = { size = bars.bar5.size, rect = Drawn(K.Scale.Root(), env._addons.KstyleUI_ActionBars.bars.bar5), user = K.Scale.AppliedUserScale() }
 	for bar, size in pairs(case[4]) do K.Options.Write("ActionBars", bar .. ".size", size) end
 	env.RunTimers()
-	Check(env, K, label, case[4])
+	Check(env, K, label, case[4], case.onFrame ~= false)
 	if case.setBack then
 		K.Options.Write("ActionBars", "bar5.size", picked.size)
 		env.RunTimers()
