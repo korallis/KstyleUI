@@ -680,69 +680,81 @@ do
 		side.env.RunTimers()
 	end
 	local CORRUPTION, IMMOLATE = { id = 172, harmful = true, start = 0, duration = 18 }, { id = 348, harmful = true, start = 0, duration = 15 }
+	local TORMENTS = { CORRUPTION, { id = 980, harmful = true, start = 0, duration = 24 }, IMMOLATE, { id = 18265, harmful = true, start = 0, duration = 30 } }
+	local NAMES = { "Corruption", "Agony", "Immolate", "Siphon Life" }
+	local function All(side, want, what)
+		for i, name in ipairs(NAMES) do Expect(side, i, want, name .. ": " .. what) end
+	end
 
 	local env, K, ns = New("WARLOCK", { known = { 172, 980, 348 } })
 	env.SetTarget(true)
 	env.RunTimers()
 	local spires = Piece(ns, "crestTorments")
 	local crest = { env = env, K = K, piece = spires }
-	for i, sheet in ipairs({ "SpireEarth126", "SpireShard102", "SpireFire78" }) do
-		local t = spires.spires[i]
-		local r, g, b = t.lit:GetStatusBarColor()
-		assert(r + g + b == 0 and Aura(t.aura, "Pips\\" .. sheet) and Aura(t.still, "Pips\\" .. sheet),
-			"torment spire " .. i .. " draws its steel black under its own aura sheet, " .. sheet .. ", in its moving and its still copy")
-	end
 	assert(spires.spires[4].aura == nil, "Siphon Life, not known, loads no aura sheet")
-	local corruption = spires.spires[1]
-	local fill = corruption.lit:GetStatusBarTexture()
-	for _, copy in ipairs({ corruption.aura, corruption.still }) do
-		local clip = copy:GetParent()
-		-- SPIRE is 24 and the spire sheets span 1.25 spires (Core/Tokens.lua), so the clip reaches 3 past each side and the foot of the fill.
-		local a = { clip:GetPoint(1) }
-		local z = { clip:GetPoint(2) }
-		assert(clip:DoesClipChildren() and a[1] == "TOPLEFT" and a[2] == fill and a[3] == "TOPLEFT" and a[4] == -3 and a[5] == 0
-			and z[1] == "BOTTOMRIGHT" and z[2] == fill and z[3] == "BOTTOMRIGHT" and z[4] == 3 and z[5] == -3,
-			"each copy of Corruption's aura burns inside a clip that follows the draining fill")
-		local p, to = copy:GetPoint(1)
-		local l, r, top, bottom = copy:GetTexCoord()
-		assert(p == "CENTER" and to == corruption.spire and l == 0 and r == 0.25 and top == 0 and bottom == 0.25,
-			"each copy is centred on the spire and rests on the sheet's first frame")
+	R.Learn(env, 18265)
+	env.RunTimers()
+	for i, sheet in ipairs({ "SpireEarth126", "SpireShard102", "SpireFire78", "SpireBlood54" }) do
+		local t = spires.spires[i]
+		local red, green, blue = t.lit:GetStatusBarColor()
+		assert(red + green + blue == 0 and Aura(t.aura, "Pips\\" .. sheet) and Aura(t.still, "Pips\\" .. sheet),
+			NAMES[i] .. "'s spire draws its steel black under its own aura sheet, " .. sheet .. ", in its moving and its still copy")
+		local fill = t.lit:GetStatusBarTexture()
+		for _, copy in ipairs({ t.aura, t.still }) do
+			local clip = copy:GetParent()
+			-- SPIRE is 24 and the spire sheets span 1.25 spires (Core/Tokens.lua), so the clip reaches 3 past each side and the foot of the fill.
+			local a = { clip:GetPoint(1) }
+			local z = { clip:GetPoint(2) }
+			assert(clip:DoesClipChildren() and a[1] == "TOPLEFT" and a[2] == fill and a[3] == "TOPLEFT" and a[4] == -3 and a[5] == 0
+				and z[1] == "BOTTOMRIGHT" and z[2] == fill and z[3] == "BOTTOMRIGHT" and z[4] == 3 and z[5] == -3,
+				"each copy of " .. NAMES[i] .. "'s aura burns inside a clip that follows its own draining fill")
+			local p, to = copy:GetPoint(1)
+			local left, right, top, bottom = copy:GetTexCoord()
+			assert(p == "CENTER" and to == t.spire and left == 0 and right == 0.25 and top == 0 and bottom == 0.25,
+				"each copy of " .. NAMES[i] .. "'s aura is centred on its own spire and rests on the sheet's first frame")
+		end
 	end
 
-	-- A spell first landing during the pull: the copies were built while their slots had never shown, and nothing may anchor
-	-- them while auras are secret, yet the still copy is drawn at once.
+	-- The four spells first landing during the pull: the copies were built while their slots had never shown, and nothing may
+	-- anchor them while auras are secret, yet each still copy is drawn at once.
 	Secret(crest, true)
-	Slots.Set(env, "target", { CORRUPTION })
-	Expect(crest, 1, "still", "Corruption first landing while auras are secret: its spire shows its aura's first frame, drawn")
+	Slots.Set(env, "target", TORMENTS)
+	All(crest, "still", "first landing while auras are secret, its spire shows its aura's first frame, drawn")
 	Secret(crest, false)
-	Expect(crest, 1, "moving", "once the restriction ends the aura loops")
+	All(crest, "moving", "once the restriction ends the aura loops")
 	Motion(crest, "calm")
-	Expect(crest, 1, "still", "at Calm the spire shows its aura's first frame")
+	All(crest, "still", "at Calm the spire shows its aura's first frame")
 	Motion(crest, "off")
-	Expect(crest, 1, "still", "at Off the spire shows its aura's first frame")
+	All(crest, "still", "at Off the spire shows its aura's first frame")
 	Motion(crest, "full")
-	Expect(crest, 1, "moving", "at Full again the aura loops")
+	All(crest, "moving", "at Full again the aura loops")
 	env.SetTarget(false)
 	env.RunTimers()
 	assert(ns.Slab.Resting(), "with no target out of combat the crest rests")
-	Expect(crest, 1, "still", "on the resting crest the spire shows its aura's first frame")
+	All(crest, "still", "on the resting crest the spire shows its aura's first frame")
 	env.SetTarget(true)
 	env.RunTimers()
-	Expect(crest, 1, "moving", "woken, the aura loops again")
+	All(crest, "moving", "woken, the aura loops again")
+	Slots.Set(env, "target", { TORMENTS[1], TORMENTS[3], TORMENTS[4] })
+	env.RunTimers()
+	Expect(crest, 2, "none", "with Agony gone from the target its spire shows no aura")
+	for _, i in ipairs({ 1, 3, 4 }) do
+		Expect(crest, i, "moving", "while " .. NAMES[i] .. "'s aura loops on")
+	end
 	Slots.Set(env, "target", {})
 	env.RunTimers()
-	Expect(crest, 1, "none", "with Corruption gone from the target its spire shows no aura")
+	All(crest, "none", "with its DoT gone from the target its spire shows no aura")
 
 	-- At Full under secret values the aura holds still on its own gate while the spire's end warning blinks on the Full face.
 	Slots.Set(env, "target", { CORRUPTION })
 	env.RunTimers()
 	Secret(crest, true)
 	Slots.Set(env, "target", { { id = 172, harmful = true, start = 0, duration = 18, pandemic = true }, IMMOLATE })
-	local lit = spires.lits[1]
+	local corruption, lit = spires.spires[1], spires.lits[1]
 	assert(Engine(env, function() return lit.flicker:IsPlaying() and corruption.lit:IsVisible() and corruption.lit:GetEffectiveAlpha() > 0 end),
 		"Corruption refreshed into its last stretch while auras are secret: the Full face shows and its end warning blinks")
 	Expect(crest, 1, "still", "while its aura holds its first frame")
-	Expect(crest, 3, "still", "and Immolate, first landing now, shows its first frame too")
+	Expect(crest, 3, "still", "and Immolate, applied now, shows its first frame too")
 	Motion(crest, "calm")
 	Expect(crest, 1, "still", "Calm chosen while auras are secret keeps the first frame")
 	Motion(crest, "full")
@@ -750,24 +762,30 @@ do
 	assert(Engine(env, function() return lit.flicker:IsPlaying() and corruption.lit:GetEffectiveAlpha() > 0 end), "with the end warning blinking on the Full face again")
 	Secret(crest, false)
 	Expect(crest, 1, "moving", "once the restriction ends Corruption's aura loops again")
-	Expect(crest, 3, "moving", "and Immolate's, first shown while auras were secret, loops too")
-	R.Learn(env, 18265)
-	assert(Aura(spires.spires[4].aura, "Pips\\SpireBlood54"), "learning Siphon Life loads its spire's aura sheet")
+	Expect(crest, 3, "moving", "and Immolate's, applied while auras were secret, loops too")
 	Clean(env, K)
 
-	local fenv, FK, fns = New("WARLOCK", { frames = true, known = { 172 } })
+	local fenv, FK, fns = New("WARLOCK", { frames = true, known = { 172, 980, 348, 18265 } })
 	fenv.SetTarget(true)
 	fenv.RunTimers()
 	local row = Piece(fns, "crestTorments")
 	local frames = { env = fenv, K = FK, piece = row }
-	assert(Aura(row.spires[1].aura, "Pips\\SpireEarth90") and Aura(row.spires[1].still, "Pips\\SpireEarth90"), "under Frames Corruption's upright spire draws the upright sheet")
+	for i, sheet in ipairs({ "SpireEarth90", "SpireShard90", "SpireFire90", "SpireBlood90" }) do
+		assert(Aura(row.spires[i].aura, "Pips\\" .. sheet) and Aura(row.spires[i].still, "Pips\\" .. sheet),
+			"under Frames " .. NAMES[i] .. "'s upright spire draws the upright sheet, " .. sheet)
+	end
 	Secret(frames, true)
-	Slots.Set(fenv, "target", { CORRUPTION })
-	Expect(frames, 1, "still", "under Frames Corruption first landing while auras are secret shows its aura's first frame, drawn")
+	Slots.Set(fenv, "target", TORMENTS)
+	All(frames, "still", "under Frames, first landing while auras are secret, its spire shows its aura's first frame, drawn")
 	Secret(frames, false)
-	Expect(frames, 1, "moving", "under Frames at Full Corruption's upright aura loops")
+	All(frames, "moving", "under Frames at Full its upright aura loops")
+	Slots.Set(fenv, "target", { TORMENTS[1], TORMENTS[3], TORMENTS[4] })
+	fenv.RunTimers()
+	Expect(frames, 2, "none", "under Frames with Agony gone from the target its spire shows no aura")
 	Motion(frames, "calm")
-	Expect(frames, 1, "still", "under Frames at Calm it shows its first frame")
+	for _, i in ipairs({ 1, 3, 4 }) do
+		Expect(frames, i, "still", "under Frames at Calm " .. NAMES[i] .. " shows its aura's first frame")
+	end
 	Clean(fenv, FK)
 end
 

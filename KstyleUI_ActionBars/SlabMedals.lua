@@ -1522,6 +1522,8 @@ local function Drive(button, on, full, armed)
 		end
 		c:SetEnabled(on)
 		c.on = on
+	elseif button.fed == nil then
+		rearm[c] = true
 	end
 	button.fed = on
 end
