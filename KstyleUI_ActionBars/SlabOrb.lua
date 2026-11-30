@@ -9,9 +9,9 @@ local Orb = {}
 local NONE = {}
 ns.SlabOrb = Orb
 
-local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.47, 8
+local OPENING, VESSEL, LIGHT, CORE, BURST, MENISCUS = 118, 1.05, 2.05, 2.9, 1.5, 8
 local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
-local CLEAR_BURST = 1.35
+local CLEAR_BURST, FREE_BURST = 1.35, 1.47
 local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
@@ -372,7 +372,7 @@ local function Proc(p, each, level, class)
 			p.lits[#p.lits + 1] = slot
 		end
 	end
-	Medals.Flare(p, lit, level + 4, class.burst, p.light * class.flare)
+	for _, t in ipairs(Medals.Flare(p, lit, level + 4, class.burst, p.light * class.flare)) do p.bursts[#p.bursts + 1] = t end
 	return lit
 end
 
@@ -468,7 +468,7 @@ function Orb.Build(parent, spec, level)
 	local art, at = class.art, class.levels
 	local units = OPENING / 2 * RACES[race]
 	local p = Medals.Piece(parent, level, OPENING)
-	p.race, p.radius, p.light, p.flares = race, units, units * LIGHT, FLARES
+	p.race, p.radius, p.light, p.flares, p.bursts, p.spread = race, units, units * LIGHT, FLARES, {}, class.flare
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	local lit = Medals.Lit(p, spec, level + 1)
@@ -524,7 +524,7 @@ function Orb.Build(parent, spec, level)
 			end
 		end)
 	end
-	Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)
+	for _, t in ipairs(Medals.Flare(p, lit, level + at.flare, class.burst, p.light * class.flare)) do p.bursts[#p.bursts + 1] = t end
 	p.procs = {}
 	for i, each in ipairs(class.procs) do
 		local stance = not each.forms
@@ -557,6 +557,12 @@ function Orb.Place(p, anchor)
 	local crest = K.Store.Defaults("Crest") and K.Store.Module("Crest")
 	local size = crest and tonumber(crest.centrepiece) or 1
 	p:SetScale(math.min(CENTRE_MAX, math.max(CENTRE_MIN, size)))
+	local free = p.spread == BURST and K.Setup and K.Setup.Layouts and K.Setup.Layouts.CrestFree and K.Setup.Layouts.CrestFree()
+	local burst = p.light * (free and FREE_BURST or p.spread or BURST)
+	if p.bursts and p.burst ~= burst then
+		p.burst, p.sized = burst, nil
+		for _, t in ipairs(p.bursts) do t.units = burst end
+	end
 	Medals.Place(p, anchor, 0, 0)
 	Orb.piece = p
 end

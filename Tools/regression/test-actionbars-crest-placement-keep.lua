@@ -1,4 +1,4 @@
--- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept also in a layout the split never touched; the last placement chosen in one lockdown wins; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing.
+-- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept also in a layout the split never touched; the last placement chosen in one lockdown wins; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing; the mage's burst keeps its size in the slab and draws smaller only while the crest is Free, across a live switch.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 
@@ -65,6 +65,22 @@ local function Place(value)
 	env.RunTimers()
 end
 
+-- The mage's burst keeps its 1.5 times the light in the slab, and only the Free crest, whose column the setup lifts and
+-- sizes smaller, draws it at 1.47 so it stays clear of the level badge (ranged_reach's free fixtures measure the clearance).
+local function Burst(ratio, what)
+	local orb = assert(R.Seated(ns, "crestOrb"), what .. ": the mage's crest shows the power orb")
+	orb.flare.play:Play()
+	local burst = assert(orb.bursts[1], what .. ": the orb keeps its burst")
+	local pixel = 2 / burst:GetEffectiveScale() * K.Scale.Root():GetEffectiveScale()
+	assert(orb.flare.play:IsPlaying() and burst:IsVisible(), what .. ": the burst plays")
+	assert(math.abs(burst:GetWidth() - orb.light * ratio) <= pixel, string.format("%s: the burst is %.2f times the light, drawn %.2f against %.2f", what, ratio, burst:GetWidth(), orb.light * ratio))
+	orb.flare.play:Stop()
+end
+Burst(1.5, "in the slab")
+Place("free")
+Burst(1.47, "Free to move")
+Place("slab")
+Burst(1.5, "back in the slab")
 -- A place the player drags the Free crest to, and the opacity they give it, survive going back into the slab and out.
 Place("free")
 local fx, fy = Centre(hub)
