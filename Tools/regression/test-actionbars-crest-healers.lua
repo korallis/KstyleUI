@@ -932,6 +932,9 @@ for _, case in ipairs({
 	{ "SHAMAN", { 16362, 10414, 20608, 16166, 29228, 17364, 408521 } },
 }) do
 	local env, K, ns = New(case[1], case[2])
+	-- The captain chose game icons for the rail's medals alone (test-actionbars-crest-rail-icons.lua owns them); with
+	-- Spell icons on the rail off, every piece, the rail included, still keeps to the no-icons rule.
+	K.Options.Write("ActionBars", "crestRailIcons", false)
 	env._oils = 1
 	ns.SlabTrackers.Update()
 	for _, style in ipairs({ "medallions", "frames" }) do
@@ -1053,6 +1056,7 @@ end
 -- its spec (the Frames Inner Fire).
 do
 	local env, K, ns = New("PRIEST", { 10952, 10060 })
+	K.Options.Write("ActionBars", "crestRailIcons", false)
 	local crest = ns.SlabTrackers.state.forms.crest
 	assert(#Guard(crest) == 0, "a clean crest passes the guard")
 	local sigil = Tracker(ns, "PRIEST").built.cooldowns.sigils[1]

@@ -693,6 +693,9 @@ end
 local function OnSetting(_, module, key)
 	if module == "ActionBars" and type(key) == "string" and key:find("^crest") then
 		Trackers.Update()
+		if key == "crestRailIcons" then
+			ns.SlabRail.Dress()
+		end
 	end
 end
 

@@ -28,6 +28,9 @@ local SEATS = {
 for _, case in ipairs(CASES) do
 	for _, frames in ipairs({ false, true }) do
 		local env, K, ns = New(case[1], case[2], frames)
+		-- The captain chose game icons for the rail's medals alone (test-actionbars-crest-rail-icons.lua owns them); with
+		-- Spell icons on the rail off, every piece, the rail included, still keeps to the no-icons rule.
+		K.Options.Write("ActionBars", "crestRailIcons", false)
 		local round = Round(K)
 		for _, id in ipairs(case[2]) do env._usable[id] = true end
 		env._cooling[20271] = true

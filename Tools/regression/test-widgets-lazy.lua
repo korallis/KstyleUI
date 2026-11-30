@@ -357,9 +357,13 @@ do
 	-- lit shaman shows no rail: measured, 4,936. Each of the warlock's four torment spires then burns its aura over its fill drawn
 	-- black, a moving and a still copy on its first motion face only (8): measured, the lit warlock 5,227, Demonology 5,247 and
 	-- Destruction 5,252 (test-widgets-lazy-ranged.lua).
+	-- Spell icons on the rail, on by default as the captain chose, gives each rail medal its spell's icon: a masked icon on its face
+	-- and another, in colour, on its lit layer, and the rail's ring as a moving and a still copy, 6 regions a medal; the steel
+	-- mark over a cooling medal stays a sigil, so it adds none. Measured: the lit hunter 5,162, mage 5,003, druid 5,371 and rogue
+	-- 5,209; the priest's, shaman's and warlock's lit stories seat no rail medal past their centrepiece and stay where they were.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5347, SHAMAN = 4936, HUNTER = 5132, MAGE = 4979, WARLOCK = 5227, ROGUE = 5161 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4936, HUNTER = 5162, MAGE = 5003, WARLOCK = 5227, ROGUE = 5209 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

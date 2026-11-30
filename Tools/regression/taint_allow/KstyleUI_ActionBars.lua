@@ -35,9 +35,11 @@ return {
 		},
 	},
 	["KstyleUI_ActionBars/SlabRail.lua"] = {
-		why = "Started() asks C_UnitAuras.GetUnitAuraBySpellID only after Medals.Restricted() (C_Secrets.ShouldAurasBeSecret) says auras are readable, and passes each result and its fields through Widgets.IsSecret (issecretvalue) before it compares them.",
+		why = "Started() asks C_UnitAuras.GetUnitAuraBySpellID only after Medals.Restricted() (C_Secrets.ShouldAurasBeSecret) says auras are readable, and passes each result and its fields through Widgets.IsSecret (issecretvalue) before it compares them. "
+			.. "GameTooltip shows a rail medal's spell or trinket tooltip while the pointer is over the medal and hides on mouse-out, only while that medal owns it, as Blizzard's own buttons do. GameTooltip is not a layout frame and is never protected.",
 		calls = {
 			["C_UnitAuras.GetUnitAuraBySpellID"] = 1,
+			["GameTooltip:Hide"] = 1,
 		},
 	},
 	["KstyleUI_ActionBars/Flyout.lua"] = {

@@ -19,7 +19,7 @@ local SIGIL, ICON, SHADE, PAD, REFILL = 0.86, 0.74, 1.9, 5, 0.6
 local BREATH, BREATH_RUN, GLOW, READY_GLOW, READY_RING, READY_RUN, RELIGHT = { 0.1, 0.2 }, 1.2, 1.6, 44 / 28, 34 / 28, 0.3, 0.18
 local GLINT, GLINT_RUN, FLASH_RUN, NOTCH, FIFTH, CLAIM_PAD = 6 / 28, 0.18, 0.27, 4, 0.2, 0.05
 local MARK, MARK_RISE, MARK_DROP = 0.42, 0.2, 0.2
-local RING, CROP = 1.7, 0.07
+local RING, CROP = 1.3, 0.07
 local DIP, DIP_RUN, BURST, BURST_RUN = 0.86, 0.12, { 0.85, 1.45 }, 0.4
 local LIFT_RUN, TURN, POP, POP_RUN, SETTLE_RUN, FOLD_RUN, HOME_RUN = 0.28, 16, 1.29 / 1.21, 0.2, 0.16, 0.35, 0.3
 local CASTS = { "unitframes.castbar.player", "unitframes.castbar.target" }
@@ -411,7 +411,9 @@ local function Mark(piece, parent, layer, sublevel, seat, color, size, cold)
 		face.sigil = piece.add(Medals.Texture(parent, layer, sublevel, (own and "rail" or "sigil") .. sigil, color, size))
 		size = size * ICON / SIGIL
 	end
-	face.icon = Round(piece, parent, layer, sublevel, color, size)
+	if not (sigil and cold) then
+		face.icon = Round(piece, parent, layer, sublevel, color, size)
+	end
 	seat.faces[#seat.faces + 1] = face
 	return face
 end
@@ -511,9 +513,11 @@ local function Dress(seat)
 	for _, face in ipairs(seat.faces) do
 		if face.only then
 			Paint(face.icon, picture)
+		elseif face.cold then
+			face.sigil:SetShown(not icon)
 		else
 			Paint(face.icon, icon and picture or nil)
-			face.icon:SetShown(icon and not face.cold)
+			face.icon:SetShown(icon)
 			face.sigil:SetShown(not icon)
 		end
 	end
@@ -541,13 +545,14 @@ local function Hover(seat)
 	if not (tip and seat.hover) or K.Layout and K.Layout.IsActive() then
 		return
 	end
-	tip:SetOwner(seat, "ANCHOR_TOP")
 	if seat.slot and type(tip.SetInventoryItem) == "function" then
+		tip:SetOwner(seat, "ANCHOR_TOP")
 		tip:SetInventoryItem("player", seat.slot)
 	elseif spell and not IsSecret(spell) and type(tip.SetSpellByID) == "function" then
+		tip:SetOwner(seat, "ANCHOR_TOP")
 		tip:SetSpellByID(spell)
 	else
-		return tip:Hide()
+		return
 	end
 	tip:Show()
 end
@@ -632,7 +637,7 @@ local function Seat(r, at)
 	end)
 	seat.cold = Medals.Layer(seat, level + 4)
 	local cold = Mark(seat, seat.cold, "ARTWORK", 0, seat, "steelLit", size * MARK, true)
-	for _, t in ipairs({ cold.sigil or false, cold.icon }) do
+	for _, t in ipairs({ cold.sigil or false, cold.icon or false }) do
 		if t then
 			t:SetPoint("CENTER", seat, "CENTER", 0, size * MARK_RISE)
 		end
@@ -1075,6 +1080,29 @@ function Rail.Build(parent, spec, level)
 		end
 	end)
 	return r
+end
+
+local function Points(r)
+	r.pointing = nil
+	for _, seat in pairs(r.made) do
+		Pointer(seat)
+	end
+end
+
+function Rail.Dress()
+	local r = Rail.piece
+	if not r then
+		return
+	end
+	for _, seat in pairs(r.made) do
+		Dress(seat)
+	end
+	if not r.pointing then
+		r.pointing = true
+		K.Combat.Queue(function()
+			Points(r)
+		end)
+	end
 end
 
 local function Made(r, at)

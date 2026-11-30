@@ -60,7 +60,7 @@ for class, known in pairs(KNOWN) do
 		assert(not seat.aura.sigil.moving or not seat.aura.sigil.moving:IsShown(), at .. ": the sigil's sheet stays hidden")
 		assert(seat.aura.lit and File(seat.aura.lit) == want and seat.aura.lit:IsShown() and not Grey(seat.aura.lit), at .. ": lit, the icon shows in colour")
 		local cold = seat.faces[2]
-		assert(cold.cold and not cold.icon:IsShown() and not cold.sigil:IsShown(), at .. ": no steel mark covers the icon while it cools")
+		assert(cold.cold and not cold.icon and not cold.sigil:IsShown(), at .. ": no steel mark covers the icon while it cools")
 	end
 	assert(rail.order[#rail.order].key == "trinket", class .. ": the trinket stands on the rail")
 	Clean(env, K)
@@ -92,13 +92,14 @@ do
 	local env, K, ns = New("WARLOCK", { known = KNOWN.WARLOCK, tree = 1, trinket = true, before = Trinket })
 	Awake(env)
 	local rail
-	-- Switched off in combat, the rail waits for combat to end before it changes a medal or its protected pointer switch.
+	-- Switched off in combat, the medals change at once but their protected pointer switch waits for combat to end.
 	env.SetCombat(true)
 	K.Options.Write("ActionBars", "crestRailIcons", false)
 	env.RunTimers()
 	rail = Rail(ns)
 	for _, seat in ipairs(Seats(rail)) do
-		assert(seat.faces[1].icon:IsShown() and R.AB.W.LastCall(seat, "SetMouseMotionEnabled")[1] == true, seat.key .. ": in combat, the medal keeps its icon and pointer")
+		assert(not seat.faces[1].icon:IsShown() and seat.faces[1].sigil:IsShown() and R.AB.W.LastCall(seat, "SetMouseMotionEnabled")[1] == true,
+			seat.key .. ": in combat, the sigil returns at once and the pointer waits")
 	end
 	env.SetCombat(false)
 	for _, seat in ipairs(Seats(rail)) do

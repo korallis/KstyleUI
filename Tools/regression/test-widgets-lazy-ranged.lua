@@ -34,14 +34,15 @@ do
 	local Hud = dofile("Tools/render/scenes/hud.lua")
 	local getenv = os.getenv
 	local story = {}
+	-- Spell icons on the rail adds 6 regions for each rail medal (test-widgets-lazy.lua says which): measured below.
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or story[name] or getenv(name) end)
-	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5136, 1310532 }, { "HUNTER", 3, "Survival", 5160, 1310532, true },
-		{ "WARLOCK", 2, "Demonology", 5247, 440870, true }, { "WARLOCK", 3, "Destruction", 5252, 18096, true },
-		{ "SHAMAN", 2, "Enhancement", 4969, 425336 }, { "SHAMAN", 3, "Restoration", 4973, 16188 },
-		{ "DRUID", nil, "Balance", 5196, nil, true, { RENDER_TRACKERS_SPEC = "balance" } },
-		{ "DRUID", nil, "Feral", 5401, nil, true, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "cat" } },
-		{ "DRUID", nil, "Feral", 5206, nil, false, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "bear" } },
-		{ "DRUID", nil, "Restoration", 5199, nil, false, { RENDER_TRACKERS_SPEC = "restoration" } } }) do
+	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5166, 1310532 }, { "HUNTER", 3, "Survival", 5202, 1310532, true },
+		{ "WARLOCK", 2, "Demonology", 5259, 440870, true }, { "WARLOCK", 3, "Destruction", 5264, 18096, true },
+		{ "SHAMAN", 2, "Enhancement", 4981, 425336 }, { "SHAMAN", 3, "Restoration", 4985, 16188 },
+		{ "DRUID", nil, "Balance", 5220, nil, true, { RENDER_TRACKERS_SPEC = "balance" } },
+		{ "DRUID", nil, "Feral", 5443, nil, true, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "cat" } },
+		{ "DRUID", nil, "Feral", 5236, nil, false, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "bear" } },
+		{ "DRUID", nil, "Restoration", 5229, nil, false, { RENDER_TRACKERS_SPEC = "restoration" } } }) do
 		local class, school, limit = each[1], each[3], each[4]
 		tree, talent, story = each[2], each[5], each[7] or {}
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
