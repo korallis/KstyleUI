@@ -374,10 +374,7 @@ end
 function Medals.Steps(target, steps, looping)
 	local group = ns.Slab.Group(target, looping and "REPEAT")
 	for i, s in ipairs(steps) do
-		local fade = ns.Slab.Fade(group, s[1], s[2], s[3], i)
-		if s[4] then
-			fade:SetSmoothing(s[4])
-		end
+		ns.Slab.Fade(group, s[1], s[2], s[3], i)
 	end
 	return group
 end

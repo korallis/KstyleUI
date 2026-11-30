@@ -146,8 +146,10 @@ do
 	Clean(env, K)
 end
 
--- The captain's orb plan: ready and spent cross-fade in a quarter second with a fast start and a soft landing, the leaving
--- layer hides when its fade ends, Off cuts straight to the state, and the cooldown's return flare lasts 0.30 s.
+-- The captain's orb plan: ready and spent cross-fade in a quarter second, the leaving layer hides when its fade ends, Off
+-- cuts straight to the state, and the cooldown's return flare lasts 0.30 s. Each layer's one fade is turned round on every
+-- change, so its curve must follow the crest's easing for the new direction (Core/Tokens.lua's Smoothing, which
+-- test-actionbars-crest-motion.lua owns) both ways.
 do
 	local env, K, ns = New("MAGE", { known = ARCANE })
 	env.SetTarget(true)
@@ -155,22 +157,27 @@ do
 	local orb = Seated(ns, "crestOrb")
 	Cooling(env, 12042)
 	local out, back = orb.ready.fade, orb.spent.fade
-	assert(out:IsPlaying() and back:IsPlaying(), "spending the cooldown fades the core out and the spent layer in together")
-	for _, case in ipairs({ { out, 1, 0 }, { back, 0, 1 } }) do
-		local alpha = case[1]._anims[1]._state
-		assert(alpha.FromAlpha[1] == case[2] and alpha.ToAlpha[1] == case[3] and alpha.Duration[1] == 0.25 and alpha.Smoothing[1] == "OUT",
-			"each layer fades " .. case[2] .. " to " .. case[3] .. " over 0.25 s, easing out")
+	local EASE = K.Tokens.Smoothing
+	local function Fades(cases, when)
+		for _, case in ipairs(cases) do
+			local alpha = case[1]._anims[1]._state
+			local want = case[3] > case[2] and EASE.enter or EASE.exit
+			assert(case[1]:IsPlaying() and alpha.FromAlpha[1] == case[2] and alpha.ToAlpha[1] == case[3] and alpha.Duration[1] == 0.25
+				and alpha.Smoothing[1] == want, when .. ": a layer fades " .. case[2] .. " to " .. case[3] .. " over 0.25 s, easing "
+				.. want .. " (" .. tostring(alpha.Smoothing[1]) .. ")")
+		end
 	end
+	Fades({ { out, 1, 0 }, { back, 0, 1 } }, "spent")
 	assert(orb.ready:IsShown(), "the core stays drawn while it fades out")
 	out:GetScript("OnFinished")(out)
 	assert(not orb.ready:IsShown() and orb.spent:IsShown(), "when its fade ends the core hides, so its loop stops")
 	orb.flare.play:Stop()
 	Elapse(env, orb, 181)
-	assert(orb.ready:IsShown() and orb.ready.fade:IsPlaying() and orb.spent.fade:IsPlaying(), "the cooldown's return fades the core back in")
+	assert(orb.ready:IsShown(), "the cooldown's return shows the core again")
+	Fades({ { out, 0, 1 }, { back, 1, 0 } }, "ready again")
 	local flare, held = orb.flare.play._anims, 0
 	for _, step in ipairs(flare) do
 		held = held + step._state.Duration[1]
-		assert(step._state.Smoothing[1] == "OUT", "each step of the flare starts fast and lands softly")
 	end
 	assert(orb.flare.play:IsPlaying() and math.abs(held - 0.3) < 1e-9 and orb.flare.play.held == held,
 		"the return flare plays for 0.30 s and claims the crest for as long (" .. held .. ")")
@@ -191,9 +198,9 @@ do
 	local button = orb.procs[1].fires[1]:GetParent():GetParent()
 	local enter = assert(button.enters and button.enters[1], "Clearcasting's light has an entrance")
 	local fade, grow = enter._anims[1]._state, enter._anims[2]._state
-	assert(fade.FromAlpha[1] == 0 and fade.ToAlpha[1] == 1 and fade.Duration[1] == 0.25 and fade.Smoothing[1] == "OUT",
-		"the proc fades in over 0.25 s, easing out")
-	assert(grow.ScaleFrom[1] == 0.85 and grow.ScaleTo[1] == 1 and grow.Duration[1] == 0.25 and grow.Smoothing[1] == "OUT",
+	assert(fade.FromAlpha[1] == 0 and fade.ToAlpha[1] == 1 and fade.Duration[1] == 0.25,
+		"the proc fades in over 0.25 s")
+	assert(grow.ScaleFrom[1] == 0.85 and grow.ScaleTo[1] == 1 and grow.Duration[1] == 0.25,
 		"and grows from 0.85 to its own size, ending there with no overshoot")
 	assert(R.Shown(button, enter), "at full motion the engine plays the entrance when the aura shows")
 	K.Options.Write("Medallions", "motion", "off")

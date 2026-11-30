@@ -14,7 +14,7 @@ local GLOW, GLOW_ALPHA, COVER, RIM = 1.3, 0.55, 2, 1.3
 local CLEAR_BURST = 1.35
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
-local FLARES = { { 0, 1, 0.05, "OUT" }, { 1, 0, 0.25, "OUT" } }
+local FLARES = { { 0, 1, 0.05 }, { 1, 0, 0.25 } }
 local SHOWS = {
 	ready = { ready = 1, spent = 0 },
 	spent = { ready = 0, spent = 1 },
@@ -336,7 +336,7 @@ local function Enter(button, target)
 	end
 	local group = ns.Slab.Group(target)
 	ns.Slab.Fade(group, 0, 1, ENTER)
-	ns.Slab.Grow(group, GROW, 1, ENTER, 1, "OUT")
+	ns.Slab.Grow(group, GROW, 1, ENTER, 1)
 	button.enters = button.enters or {}
 	button.enters[#button.enters + 1] = group
 end
@@ -436,6 +436,7 @@ local function Swap(p, state, cut)
 			else
 				layer.fade.alpha:SetFromAlpha(from)
 				layer.fade.alpha:SetToAlpha(to)
+				layer.fade.alpha:SetSmoothing(ns.Slab.Ease(layer.fade, from, to))
 				layer.fade:Play()
 			end
 		end
@@ -445,7 +446,6 @@ end
 local function Fader(layer)
 	layer.fade = ns.Slab.Group(layer)
 	layer.fade.alpha = ns.Slab.Fade(layer.fade, 0, 1, SWAP)
-	layer.fade.alpha:SetSmoothing("OUT")
 	layer.fade:SetScript("OnFinished", function()
 		if layer.to == 0 then
 			layer:Hide()
