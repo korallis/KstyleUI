@@ -157,14 +157,14 @@ do
 		at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
 		assert(not Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), what .. ": a class resource over the crest does not fit")
 	end
-	-- With Show the crest off no crest builds, so split bars leave its place to the rest of the HUD, as before the split
-	-- crest; joined, the fit keeps the gap it always counted.
+	-- With Show the crest off no crest builds, so its place goes to the rest of the HUD: split bars leave it, as before the
+	-- split crest, and joined bars close the gap over it (a player's ask to turn the crest off and have the layout reflow).
 	K.Store.Module("ActionBars").crest = false
 	local at = Layouts.Positions("DPS", "medallions", "16:9")
 	at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
 	assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "split with the crest off: a class resource where the crest would stand fits")
 	K.Store.Module("ActionBars").slab = true
-	assert(not Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "joined with the crest off: the fit still keeps the gap")
+	assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "joined with the crest off: a class resource where the crest would stand fits")
 	K.Store.Module("ActionBars").crest = nil
 	K.Store.Module("ActionBars").slab = false
 	-- Off the slab a bar still on the default grid keeps the slab's slot size, clear of the crest; one with its own
