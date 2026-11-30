@@ -317,7 +317,11 @@ function Bar:Apply(geometryOnly)
 	if self.registered and self.groupedWidth ~= groupedWidth then
 		self:Register()
 		local strip = K.Layout.Element("databars.xp")
-		if strip then K.Layout.Register(strip.frame, strip.key, K.Setup.Layouts.Default(strip.key), strip.opts) end
+		if strip then
+			local footprint = K.Setup.Layouts.Element(strip.key)
+			if footprint then strip.frame:SetSize(footprint.width, footprint.height) end
+			K.Layout.Register(strip.frame, strip.key, K.Setup.Layouts.Default(strip.key), strip.opts)
+		end
 	end
 	self.groupedWidth = groupedWidth
 	self:UpdateLive()
