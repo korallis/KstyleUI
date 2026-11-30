@@ -10,8 +10,9 @@
 -- of Mind at 1 s, Fire Blast at 2 s, Arcane Power at 4 s, the trinket at 7 s and Ice Block on the second rail at 9 s), rail_fire (a Fire
 -- rail: Evocation, Cone of Cold, Cold Snap and Blast Wave seated, Blink, Frost Nova and Fire Blast on the second rail, Cone of Cold cast at 2 s), arcane,
 -- fire (Fire Vulnerability at three stacks), frost (Winter's Chill embers) or level 10 build, a warlock's rail (a Destruction rail: Inferno at 1 s, Soul
--- Fire on the second rail at 2 s, Amplify Curse at 4 s, Death Coil at 6 s, the trinket at 7 s and Fel Domination at 9 s), rail_full (a
--- Demonology rail: Death Coil, Inferno, Fel Domination and Soul Fire seated, Soulstone and Ritual of Doom on the second rail, Death Coil cast at 2 s),
+-- Fire on the second rail at 2 s, Amplify Curse at 4 s, Death Coil at 6 s, the trinket at 7 s and Fel Domination at 9 s), rail_full (an
+-- Affliction rail, its three trees' signature spells tied so the first stands with Amplify Curse in the soul shard: Death Coil, Inferno, Fel
+-- Domination and Soul Fire seated, Soulstone and Ritual of Doom on the second rail, Death Coil cast at 2 s),
 -- felhunter (Spell Lock cooling), imp, voidwalker or succubus (that demon out, chosen through the pet's spellbook as the felhunter's Spell Lock
 -- chooses it), curses (each of the five curses on the target in turn, one at a time as
 -- the game allows: RENDER_TRACKERS=moment at RENDER_TRACKERS_T 1.5, 3.5, 5.5, 7.5 and 9.5), sacrifice (Demonic Sacrifice of the Imp, Death Coil cooling;
