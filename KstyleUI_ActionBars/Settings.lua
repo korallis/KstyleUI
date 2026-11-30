@@ -308,20 +308,25 @@ local function Finite(value)
 end
 
 local function Release(settings, key)
+	local layouts, class = K.Setup.Layouts, K.Scale.Aspect()
+	if class ~= layouts.ASPECTS[1] then return end
 	local kept = settings.slabPrevious[key]
 	local wrote = type(kept) == "table" and kept.wrote
 	if type(wrote) ~= "table" or wrote.anchor ~= "BOTTOM" or not Finite(wrote.x) or not Finite(wrote.y) then return end
-	local link = K.Layout.Saved("actionbars." .. key)
+	local element = "actionbars." .. key
+	local link = K.Layout.Saved(element)
 	if link and link.attachTo ~= nil and link.attachTo ~= "" then return end
-	local layouts = K.Setup.Layouts
-	local width = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars." .. key, "medallions")
-	if not width or math.abs(wrote.x) - width / 2 >= layouts.MEDALLIONS_HUB_GAP / 2 - PLACE_SLACK then return end
+	local at = K.Layout.Get(element)
+	local width = layouts.ActionBarFootprint(class, element, "medallions")
+	if not width or not at or not Finite(at.scale) or at.scale <= 0 then return end
+	if math.abs(wrote.x) - width * at.scale / 2 >= layouts.MEDALLIONS_HUB_GAP / 2 - PLACE_SLACK then return end
 	Unplace(settings, key)
 end
 
 function ns.ReleasePlaces()
 	local settings = K.Store.Module("ActionBars")
 	if settings.slabApplied ~= "detached" or settings.slab ~= false or K.HudStyle.Current() ~= "medallions" then return end
+	if K.Scale.Aspect() ~= K.Setup.Layouts.ASPECTS[1] then return end
 	if InCombatLockdown() then
 		ns.settlePending = true
 		ns.QueueApply()

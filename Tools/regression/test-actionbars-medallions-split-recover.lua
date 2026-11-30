@@ -1,4 +1,4 @@
--- test-actionbars-medallions-split-recover.lua: KSTY-311, the captain's choice to recover untouched automatic positions, leaving custom positions alone, with the review's rules for it: a place Join off wrote holds its bar's centre, so once a larger Button size would push the bar inside the crest's gap the place is released and the bar grows away from the crest; a place that still stands its bar at the gap stays, also on another screen shape; a bar the player moved or attached keeps its place; a malformed record loads without an error.
+-- test-actionbars-medallions-split-recover.lua: KSTY-311, the captain's choice to recover untouched automatic positions, leaving custom positions alone, with the review's rules for it: on a 16:9 screen a place Join off wrote holds its bar's centre, so once a larger Button size would push the bar, at its own Layout scale, inside the crest's gap the place is released and the bar grows away from the crest; a place that still stands its bar at the gap stays, also one written on a wider screen; a bar the player moved or attached keeps its place; on a wider screen every place stays as before; a malformed record loads without an error.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function Rect(region)
@@ -144,7 +144,8 @@ narrow.RunTimers()
 local written = Place(NK, "bar1")
 assert(written.anchor and Record(NK, "bar1"), "narrower: Join off writes bar 1's joined place")
 Clean(narrow, NK)
-local reload, RK, rns = Start(AB.CoreEnv.DeepCopy(narrow.KstyleUIDB))
+local narrowData = AB.CoreEnv.DeepCopy(narrow.KstyleUIDB)
+local reload, RK, rns = Start(AB.CoreEnv.DeepCopy(narrowData))
 local again = Place(RK, "bar1")
 assert(again.anchor == written.anchor and again.x == written.x and again.y == written.y, string.format("narrower: a reload keeps bar 1's place at x %s, got %s", tostring(written.x), tostring(again.x)))
 SetSize(reload, RK, 64)
@@ -152,8 +153,31 @@ assert(not Place(RK, "bar1").anchor and not Place(RK, "bar2").anchor, "narrower,
 Apart(RK, rns, "narrower, raised to 64")
 Clean(reload, RK)
 
+-- The same narrow places with bars 1 and 2 at half scale: at 49 each bar, half as wide, still stands outside the
+-- crest's gap from its place, so both places stay and the bars stand apart.
+local half, HK, hns = Start(AB.CoreEnv.DeepCopy(narrowData))
+for _, key in ipairs({ "bar1", "bar2" }) do assert(HK.Layout.Set("actionbars." .. key, "scale", 0.5)) end
+SetSize(half, HK, 49)
+for _, key in ipairs({ "bar1", "bar2" }) do
+	assert(Place(HK, key).anchor and Record(HK, key), "half scale, raised to 49: the place Join off wrote for " .. key .. " stays")
+end
+Apart(HK, hns, "half scale, raised to 49")
+Clean(half, HK)
+
+-- At scale 1.25 the same places put each bar's inner end inside the crest's gap at an unchanged Button size: a reload
+-- releases both.
+local large, LgK = Start(AB.CoreEnv.DeepCopy(narrowData))
+for _, key in ipairs({ "bar1", "bar2" }) do assert(LgK.Layout.Set("actionbars." .. key, "scale", 1.25)) end
+large.RunTimers()
+assert(Place(LgK, "bar1").anchor and Place(LgK, "bar2").anchor, "scale 1.25: the places stay until the next settle")
+Clean(large, LgK)
+local enlarged, EK = Start(AB.CoreEnv.DeepCopy(large.KstyleUIDB))
+assert(not Place(EK, "bar1").anchor and not Place(EK, "bar2").anchor, "scale 1.25, reloaded: both places are released")
+Clean(enlarged, EK)
+
 -- Joined at 40 on a 21:9 screen, Join off writes the joined place there; the same profile on a 16:9 screen keeps it,
--- since it still stands the bar at the crest's gap, and a raise to 49 there releases it.
+-- since it still stands the bar at the crest's gap, and a raise to 49 there releases it. Kept on the 21:9 screen, the
+-- place stays through a raise to 49 and a reload, as before this change.
 local wide, WK = Start(nil, 3440, 1440)
 assert(WK.Scale.Aspect() ~= WK.Setup.Layouts.ASPECTS[1], "3440x1440 is not a 16:9 screen")
 SetSize(wide, WK, 40)
@@ -161,8 +185,14 @@ WK.Options.Write("ActionBars", "slab", false)
 wide.RunTimers()
 local there = Place(WK, "bar1")
 assert(there.anchor and Record(WK, "bar1"), "21:9: Join off writes bar 1's joined place")
+local wideData = AB.CoreEnv.DeepCopy(wide.KstyleUIDB)
+SetSize(wide, WK, 49)
+assert(Place(WK, "bar1").x == there.x and Record(WK, "bar1"), "21:9, raised to 49: bar 1 keeps its place")
 Clean(wide, WK)
-local moved, MK, mns = Start(AB.CoreEnv.DeepCopy(wide.KstyleUIDB))
+local stay, SK = Start(AB.CoreEnv.DeepCopy(wide.KstyleUIDB), 3440, 1440)
+assert(Place(SK, "bar1").x == there.x and Record(SK, "bar1"), "21:9, raised to 49 and reloaded: bar 1 keeps its place")
+Clean(stay, SK)
+local moved, MK, mns = Start(wideData)
 local here = Place(MK, "bar1")
 assert(here.x == there.x and Record(MK, "bar1"), string.format("21:9 place on a 16:9 screen: bar 1 keeps its place at x %s, got %s", tostring(there.x), tostring(here.x)))
 Apart(MK, mns, "21:9 place on a 16:9 screen, as loaded")
