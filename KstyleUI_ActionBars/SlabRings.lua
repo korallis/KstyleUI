@@ -450,6 +450,31 @@ local function Run(p, channel)
 	state.casting = channel and "channel" or "cast"
 end
 
+local function Going(channel)
+	local info = channel and UnitChannelInfo or UnitCastingInfo
+	if type(info) ~= "function" then
+		return false
+	end
+	local name, _, _, _, _, _, guid, _, _, bar, channelBar = info("player")
+	if channel then
+		guid, bar = nil, channelBar
+	end
+	return IsSecret(name) or name ~= nil, guid, bar
+end
+
+local function Resume(p)
+	local channel = false
+	local going, guid, bar = Going(channel)
+	if not going then
+		channel = true
+		going, guid, bar = Going(channel)
+	end
+	if going then
+		state.guid, state.bar = guid, bar
+		Run(p, channel)
+	end
+end
+
 local function Mine(guid, bar)
 	if bar ~= nil or state.bar ~= nil then
 		return bar == state.bar
@@ -590,7 +615,7 @@ function Rings.Update()
 	if (cast or spark) and not state.piece and not Medals.Locked() then
 		state.piece = Build(hub)
 	end
-	local p = state.piece
+	local p, heard = state.piece, state.cast
 	state.cast, state.spark = cast and p ~= nil, spark and p ~= nil
 	Listen()
 	if p then
@@ -608,6 +633,9 @@ function Rings.Update()
 		end
 		if not spark then
 			p.spark:Clear()
+		end
+		if state.cast and not heard and p:IsVisible() then
+			Resume(p)
 		end
 	end
 	Readable()

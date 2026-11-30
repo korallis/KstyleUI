@@ -567,6 +567,7 @@ do
 	assert(ns.SlabRings.state.casting == nil and Last(p.cast) == "Clear", "switching to Frames mid-cast clears the cast")
 	local asked = env._gcdAsked
 	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-G", 686, 14)
+	env._cast = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	assert(env._gcdAsked == asked and not p.flash.play:IsPlaying(), "hidden, the crest asks nothing and flashes nothing")
 	K.Options.Write("HudStyle", "style", "medallions")
