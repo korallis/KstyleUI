@@ -142,6 +142,40 @@ for _, screen in ipairs({ { 1920, 1080 }, { 5120, 1440 } }) do
 	local plate, band = Rect(ns.Slab.sides.bar3), K.Layout.RootSize() * 0.3
 	assert(plate[3] <= band, string.format("%dx%d: bar 3's slab ends at %.1f, inside the central play band from %.1f", screen[1], screen[2], plate[3], band))
 end
+-- Under Frames at 1920x1080, a raid of 25 draws its card down past bar 3's seat at the default size, so the HUD must take a
+-- size at which the drawn bar and the drawn card stand apart, not only a size the fit's own boxes call clear.
+do
+	local Suite = dofile("Tools/regression/suite_env.lua")
+	local Group = dofile("Tools/regression/group_env.lua")
+	local env, K = Suite.New(nil, 1920, 1080, function(e)
+		e.SetQuiet(true)
+		Group.Install(e)
+		Group.SetRoster(e, "raid", Group.Members(25), { name = "Tester", class = "WARLOCK", health = 3000, maxHealth = 4000, power = 60, maxPower = 100, level = 60 }, true)
+	end, function(_, K)
+		local choice = K.Setup.NewChoice()
+		choice.hudStyle, choice.layout = "frames", "DPS"
+		assert(K.Setup.Apply(choice), "the first-run setup must apply")
+	end)
+	env.RunTimers()
+	K.Options.Write("ActionBars", "bar3.enabled", true)
+	env.RunTimers()
+	env.FireEvent("GROUP_ROSTER_UPDATE")
+	env.RunStateDrivers()
+	env.UpdateHeaders()
+	env.RunTimers()
+	root, base = K.Scale.Root(), env.UIParent
+	local groups = env._addons.KstyleUI_GroupFrames.Headers
+	local shown = 0
+	for _, header in ipairs(groups.raid) do
+		shown = shown + #Group.Shown(header)
+	end
+	local card, bar = groups.cards.raid.frame, env._addons.KstyleUI_ActionBars.bars.bar3.holder
+	assert(shown == 25 and card:IsVisible() and bar:IsVisible(), "Frames at 1920x1080: the raid card must show all 25 members beside bar 3, showed " .. shown)
+	local c, b = Rect(card), Rect(bar)
+	assert(Apart(c, b), string.format("Frames at 1920x1080 in a raid of 25 at size %s: bar 3 (%.1f..%.1f by %.1f..%.1f) must stand clear of the raid card (%.1f..%.1f by %.1f..%.1f)",
+		K.Scale.AppliedUserScale(), b[1], b[3], b[2], b[4], c[1], c[3], c[2], c[4]))
+	assert(#env._errors + K.ErrorCount() == 0, "Frames at 1920x1080 with bar 3 in a raid of 25: no Lua error")
+end
 print("third action bar ok")
 
 for _, style in ipairs({ "frames", "medallions" }) do
