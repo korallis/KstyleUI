@@ -286,7 +286,8 @@ def runes():
 
 def frost():
     """Frost Nova's frost over the inner ring's lower half, 55 out from 205 to 335 degrees: a soft band of mist on a fine
-    rime line, with slim ice needles pointing in at four places and a scatter of frost glints."""
+    rime line, with slim ice needles pointing in at five places and a scatter of frost glints, none past 57 out so the
+    frost stays clear of the level badge under the ring."""
     def build():
         rng = random.Random(3)
         arc(55, 205, 335, 0.8, emission("line", 1.6))
@@ -301,7 +302,7 @@ def frost():
         glint = emission("glint", 2.2, soft=2.0)
         for k in range(26):
             a = 207 + 126 * (k + rng.random()) / 26
-            x, y = polar(55 + rng.uniform(-3.5, 3.5), a)
+            x, y = polar(55 + rng.uniform(-3.5, 2.0), a)
             dot(x, y, rng.uniform(0.45, 0.8), glint)
     return build
 

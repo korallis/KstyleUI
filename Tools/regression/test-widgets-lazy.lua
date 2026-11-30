@@ -361,9 +361,12 @@ do
 	-- and another, in colour, on its lit layer, and the rail's ring as a moving and a still copy, 6 regions a medal; the steel
 	-- mark over a cooling medal stays a sigil, so it adds none. Measured: the lit hunter 5,162, mage 5,003, druid 5,371 and rogue
 	-- 5,209; the priest's, shaman's and warlock's lit stories seat no rail medal past their centrepiece and stay where they were.
+	-- Hunter's Mark's reticle then looped its Blender sheet over the emblem, and the crest bands an aura feeds burn theirs along
+	-- their fill (Medals.Drain), drawn only once their spell is known: measured, the lit hunter 5,165, Marksmanship 5,169 and
+	-- Survival 5,205, and the lit mage 5,011 (its armor, frost and spell fuse); the warlock's lit story stays within its ceiling.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4936, HUNTER = 5162, MAGE = 5003, WARLOCK = 5227, ROGUE = 5209 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4936, HUNTER = 5165, MAGE = 5011, WARLOCK = 5227, ROGUE = 5209 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

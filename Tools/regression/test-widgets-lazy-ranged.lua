@@ -36,7 +36,7 @@ do
 	local story = {}
 	-- Spell icons on the rail adds 6 regions for each rail medal (test-widgets-lazy.lua says which): measured below.
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or story[name] or getenv(name) end)
-	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5166, 1310532 }, { "HUNTER", 3, "Survival", 5202, 1310532, true },
+	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5169, 1310532 }, { "HUNTER", 3, "Survival", 5205, 1310532, true },
 		{ "WARLOCK", 2, "Demonology", 5259, 440870, true }, { "WARLOCK", 3, "Destruction", 5264, 18096, true },
 		{ "SHAMAN", 2, "Enhancement", 4981, 425336 }, { "SHAMAN", 3, "Restoration", 4985, 16188 },
 		{ "DRUID", nil, "Balance", 5220, nil, true, { RENDER_TRACKERS_SPEC = "balance" } },

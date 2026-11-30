@@ -107,8 +107,8 @@ end
 
 do
 	local plain = Medals.Piece(parent, 5, 30)
-	local t, _, _, _, aura = Medals.Mark(plain, plain, "glyphFrost", 30, "gilt")
-	assert(not aura and (t._state.Texture or {})[1] == texture("glyphFrost") and not plain.fires, "a mark with no aura draws as before, with no loop and no hooks")
+	local t, _, _, _, aura = Medals.Mark(plain, plain, "glyphRimLeft", 30, "gilt")
+	assert(not aura and (t._state.Texture or {})[1] == texture("glyphRimLeft") and not plain.fires, "a mark with no aura draws as before, with no loop and no hooks")
 end
 
 do
