@@ -1,7 +1,8 @@
--- test-render-frames-strip.lua: under Frames, every class's crown pips in the HUD scene draw clear of the crest tracker strip (KSTY-325: a strip plate and its medal covered the middle pips): each fixture draws its class's lit pieces, no plate or medal the strip draws overlaps any piece, aura or glow of the class resource row beyond a medal shade's faint rim, and the strip stays centred above the player cast bar; and the real resource row and swing timer move the strip as they show, hide and change: a druid's form, a swing starting and ending, the swing timer's own settings, and a row resized and nudged until only its pieces reach under the strip; and while a swing shows the swing timer above the row, a bear's talons, their glow and their aura end below it.
+-- test-render-frames-strip.lua: under Frames, every class's crown pips in the HUD scene draw clear of the crest tracker strip (KSTY-325: a strip plate and its medal covered the middle pips): each fixture draws its class's lit pieces, no plate or medal the strip draws overlaps any piece, aura or glow of the class resource row beyond a medal shade's faint rim, and the strip stays centred above the player cast bar; and the real resource row and swing timer move the strip as they show, hide and change: a druid's form, a swing starting and ending, the swing timer's own settings, and a row resized and nudged until only its pieces reach under the strip; and while a swing shows the swing timer above the row, a bear's talon art ends below all of it, its shadow included, and no texture of the bear's row draws a pixel on its border or bar, on the owner's screen (where every texture of the row ends below the shadow) and at 1600x900 at the automatic size.
 local L = dofile("Tools/regression/render_scenes_lib.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Meters = dofile("Tools/regression/meters_env.lua")
+local Png = dofile("Tools/regression/png.lua")
 local Hud, check, Rect = L.Hud, L.check, L.Common.Scene.Rect
 
 rawset(_G, "RENDER_HUD_STYLE", "Frames")
@@ -28,7 +29,7 @@ local function Drawn(scene, root)
 		local r = item.rect
 		if r[3] > 0 and r[4] > 0 and Under(item.object, root) then
 			local file = tostring(item.file or item.kind)
-			rects[#rects + 1] = { x = r[1], y = r[2], w = r[3], h = r[4], asset = file, soft = file:find("/Glow%.png$") ~= nil, light = item.blend == "ADD", alpha = item.alpha or 1 }
+			rects[#rects + 1] = { x = r[1], y = r[2], w = r[3], h = r[4], asset = file, soft = file:find("/Glow%.png$") ~= nil, light = item.blend == "ADD", object = item.object, coords = item.texCoord }
 		end
 	end
 	return rects
@@ -41,6 +42,35 @@ local function Bounds(rects)
 		top, bottom = math.min(top, r.y), math.max(bottom, r.y + r.h)
 	end
 	return left, right, top, bottom
+end
+
+-- Ink(rect) -> how far down its box a drawn texture's first pixel of any coverage sits, as a share of the box: over every
+-- cell of a flipbook, as the talons' aura loops through all sixteen of its sheet's, and nothing for a colour texture.
+local INK = {}
+local function Ink(rect)
+	local file = rect.asset:match("Media/.+%.png$")
+	if not file then
+		return 0
+	end
+	local coords = rect.coords
+	local cells = coords and 1 / (coords[4] - coords[3]) or 1
+	assert(math.abs(cells - math.floor(cells + 0.5)) < 1e-3 and (not coords or math.abs(coords[3] * cells - math.floor(coords[3] * cells + 0.5)) < 1e-3), file .. " shows a crop that is no flipbook cell")
+	cells = math.floor(cells + 0.5)
+	local key = file .. " " .. cells
+	if INK[key] == nil then
+		local alpha, w, h = Png.Alpha(file)
+		local tall, top = h / cells, 1
+		for y = 0, h - 1 do
+			for x = 0, w - 1 do
+				if alpha(x, y) > 0 then
+					top = math.min(top, y % tall / tall)
+					break
+				end
+			end
+		end
+		INK[key] = top
+	end
+	return INK[key]
 end
 
 local function Build(class, form, meters, sizes)
@@ -183,36 +213,54 @@ do
 	check("warrior strip beside the swing timer", p.bars)
 end
 
--- A bear's talons stand on its druid bar, and the Frames layout stacks the swing timer above the row. While a swing
--- shows it, every texture of the row (the talons, their glow and their Blender aura) ends below the swing timer's solid
--- border, and the talons' own art below its shadow too. With the druid bar in the row's middle the talons reached into
--- the swing timer, their tips drawn under its bar.
-do
+-- Tools/render/scene.lua rounds each rect's top and height to four decimals, so an edge read from them is up to 1e-4 px off,
+-- beyond float error.
+local ROUNDED = 1e-4 + 1e-9
+
+-- A bear's talons stand on its druid bar, and the Frames layout stacks the swing timer above the row: with the bar in the
+-- row's middle the talons reached into the swing timer, their tips drawn under its bar. While a swing shows it, the talons'
+-- own art, steel and lit, ends below every texture of the swing timer, its soft shadow included, and no texture of the row
+-- (the talons, their glow, their Blender aura, the row's glow) draws a pixel on its border or bar. On the owner's screen
+-- every texture of the row ends below the shadow too; at 1600x900 at the automatic size, where a pixel is about 1.2 units,
+-- the glow and the aura reach into that one-pixel shadow.
+local function Talons(screen, label, whole)
+	local previous = rawget(_G, "RENDER_SCREEN")
+	rawset(_G, "RENDER_SCREEN", screen)
 	local p = Build("DRUID", "bear", true)
 	local swing = p.M.Swing
 	p.me.FireEvent("PLAYER_SWING", 2.6, Meters.SWING.MainHand)
 	Meters.Tick(p.me)
-	assert(swing.content:IsVisible(), "a bear's swing shows the swing timer")
+	assert(swing.content:IsVisible(), label .. ": a bear's swing shows the swing timer")
 	local scene = L.Common.Scene
 	local pips = Drawn(scene.Build(p.ue, { iconDirs = L.Common.IconDirs(), time = p.ue._time }), p.U.Resource.state.content)
-	local bar = Drawn(scene.Build(p.me, { iconDirs = L.Common.IconDirs(), time = p.me._time }), swing.content)
-	local lit = 0
-	for _, pip in ipairs(pips) do
-		lit = lit + (pip.asset:find("/PipTalon90%.png$") and 1 or 0)
+	local timer = Drawn(scene.Build(p.me, { iconDirs = L.Common.IconDirs(), time = p.me._time }), swing.content)
+	rawset(_G, "RENDER_SCREEN", previous)
+	-- Widgets.BarEdge draws a bar's shadow as its soft edge, outside the hard border.
+	local shade, solid = {}, {}
+	for _, bar in pairs(swing.bars) do
+		shade[bar.barEdge.soft] = true
 	end
-	assert(lit == 4 and #bar > 0, "the bear draws four lit PipTalon90 talons (" .. lit .. ") and the swing timer (" .. #bar .. ")")
-	local border, shadow = -math.huge, -math.huge
-	for _, s in ipairs(bar) do
-		shadow = math.max(shadow, s.y + s.h)
-		if s.alpha >= 1 then
-			border = math.max(border, s.y + s.h)
+	for _, s in ipairs(timer) do
+		if not shade[s.object] then solid[#solid + 1] = s end
+	end
+	local _, _, _, shadow = Bounds(timer)
+	local _, _, _, edge = Bounds(solid)
+	assert(#solid > 0 and shadow > edge, label .. ": the swing timer draws its bar and border, its shadow below them")
+	local count = {}
+	for _, pip in ipairs(pips) do
+		local name = pip.asset:match("([^/]+)%.png$") or pip.asset
+		count[name] = (count[name] or 0) + 1
+		local ink = pip.y + Ink(pip) * pip.h
+		assert(ink >= edge - ROUNDED, label .. ": a bear's " .. name .. " draws " .. (edge - ink) .. " px on the swing timer's border")
+		if whole or name == "PipTalon90" or name == "PipTalonSteel90" then
+			assert(pip.y >= shadow - ROUNDED, label .. ": a bear's " .. name .. " reaches " .. (shadow - pip.y) .. " px into the swing timer's shadow")
 		end
 	end
-	for _, pip in ipairs(pips) do
-		assert(pip.y >= border - 1e-6, "a bear's " .. pip.asset .. " reaches " .. (border - pip.y) .. " px under the swing timer's border")
-		assert(pip.light or pip.y >= shadow - 1e-6, "a bear's " .. pip.asset .. " reaches " .. (shadow - pip.y) .. " px under the swing timer's shadow")
-	end
+	assert(count.PipTalonSteel90 == 5 and count.PipTalon90 == 4 and count.Talon90 == 4 and count.PipTalonGlow90 == 5 and (count.Glow or 0) > 0,
+		label .. ": the bear draws five talons in steel (" .. tostring(count.PipTalonSteel90) .. "), four lit (" .. tostring(count.PipTalon90) .. ") each with its aura (" .. tostring(count.Talon90) .. "), each talon's glow (" .. tostring(count.PipTalonGlow90) .. ") and the row's glow")
 end
+Talons(nil, "the owner's screen", true)
+Talons({ width = 1600, height = 900, size = "auto" }, "1600x900 at the automatic size", false)
 
 -- A druid's resource row draws nothing in caster form, the cat's combo pips in cat form.
 do

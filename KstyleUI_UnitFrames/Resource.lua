@@ -129,8 +129,9 @@ function Resource.Layout()
 		end
 	end
 	if state.showMana then
-		local edge = 2 * Widgets.Border(state.content)
-		local top = max(edge, row and pipRow + GAP or (h - manaH) / 2)
+		local px = Widgets.Border(state.content)
+		local edge = 2 * px
+		local top = max(edge, row and min(pipRow + GAP, h - edge - px) or (h - manaH) / 2)
 		local bottom = min(h - edge, top + manaH)
 		Place(state.mana, edge, top, max(0, w - 2 * edge), max(0, bottom - top))
 		state.mana:Show()
