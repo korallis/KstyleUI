@@ -541,7 +541,6 @@ local function BuildMoments(hub)
 	Fade(shock.anim, 0.8, 0, SHOCK_RUN)
 	hub.shock = shock
 
-	-- Combat entry has its own wave from the bezel's rim; level-up keeps the shock above.
 	local wave = Region(hub.top, "OVERLAY", 1, Slab.Texture("crestBezelWave"), true)
 	Widgets.Size(wave, RING, RING)
 	wave:SetPoint("CENTER", hub, "CENTER", 0, 0)
