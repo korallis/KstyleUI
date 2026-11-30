@@ -633,7 +633,7 @@ end
 function Medals.Lights(piece, lit, level, at, key, filter, options)
 	local hosts = {}
 	if Medals.twin then
-		local unseen = CreateFrame("Frame", nil, piece)
+		local unseen = CreateFrame("Frame", nil, lit.container and lit or piece)
 		unseen:Hide()
 		hosts.flame, hosts.calm = unseen, unseen
 	else

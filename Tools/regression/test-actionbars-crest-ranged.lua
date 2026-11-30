@@ -3,6 +3,15 @@ local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, SIZES, New, Piece, Seated, Shown, Updating, Clean, Tint, Learn, Listening = R.AB, R.Slots, R.SIZES, R.New, R.Piece, R.Seated, R.Shown, R.Updating, R.Clean, R.Tint, R.Learn, R.Listening
 local Aura, Halo = R.Aura, R.Halo
 
+-- Unbuilt(env) -> each crest piece the tracker logged as unavailable, the message SlabTrackers writes when a build fails.
+local function Unbuilt(env)
+	local found = {}
+	for _, entry in ipairs(env.KstyleUIDB.devlog or {}) do
+		if entry.message:find(" on the crest unavailable: ", 1, true) then found[#found + 1] = entry.message end
+	end
+	return found
+end
+
 for _, class in ipairs({ "WARRIOR", "SHAMAN", "ROGUE", "PRIEST", "PALADIN", "DRUID" }) do
 	local env, K, ns = New(class, { known = { 13165, 168, 172, 688 }, bags = { [6265] = 3 } })
 	for _, key in ipairs({ "crestAspect", "crestManaGem", "crestTorments", "crestWisps", "crestSchool", "crestShot", "crestCurse" }) do
@@ -598,6 +607,12 @@ do
 	local chill, cs = Piece(ns, "crestFrozen", 2)
 	assert(chill and cs, "before Frost Nova your Frostbolt's chill frosts the inner ring")
 	local poly, ps = Piece(ns, "crestYourSpell", 3)
+	-- A level-8 mage's login on Forever logged "crestYourSpell on the crest unavailable: Frame:SetAllPoints(): Anchoring
+	-- disallowed ... UntrustedLayoutScriptExecution": the fuse's copies for the other motion levels anchored a frame
+	-- outside its aura slot to the slot's art (aura_slots.lua models the refusal).
+	assert(poly.twins and #poly.twins == 2 and intellect.twins and #intellect.twins == 2,
+		"Polymorph's fuse and Arcane Intellect's runes build a copy for each other motion level")
+	assert(#Unbuilt(env) == 0, "every piece of a level-8 mage's crest builds: " .. table.concat(Unbuilt(env), "; "))
 	Slots.Set(env, "target", { { id = 116, icon = 135846, harmful = true, mine = true, start = 0, duration = 9 }, { id = 118, icon = 136071, harmful = true, mine = true, start = 0, duration = 50 } })
 	assert(ps and chill.lit:IsShown() and poly.lit:IsShown(), "your Frostbolt and Polymorph light the frost and the fuse")
 	assert(Piece(ns, "crestSchool") == nil and Piece(ns, "crestSchool", 3) == nil, "nothing on the left band before Frost Nova or a talent")

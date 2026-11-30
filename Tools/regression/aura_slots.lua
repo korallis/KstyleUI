@@ -37,7 +37,41 @@
 -- next updates (Blizzard_ManagedAuraContainer.lua:26, 63-65, 98-106): it clears the aura of every slot that has one and
 -- then assigns the aura each slot's filter matches now (Blizzard_ManagedAuraContainer.lua:75-78, 224-236, 591-596;
 -- Blizzard_AuraContainerSlots.lua:177-222; Blizzard_AuraButton.lua:133-153). Slots.Rebuild(env) runs that update.
+--
+-- Every slot button carries the UntrustedLayoutScriptExecution forbidden aspect (Blizzard_AuraButton.xml:16-24), and a
+-- container gains it with its first aura group (Blizzard_CustomAuraContainer.lua:317-324). The aspect passes to the
+-- children of the object that has it and to anything anchored to it (ForbiddenAspectConstantsDocumentation.lua:16), so
+-- the client refuses to anchor a frame without it to a frame that has it. Forever 1.60.1 logged that refusal for the
+-- mage's crest fuse at login on 2026-11-30: "Frame:SetAllPoints(): Anchoring disallowed as dependent object would
+-- inherit forbidden aspects: UntrustedLayoutScriptExecution". A frame takes the aspect from its parent when it is made,
+-- and the stub keeps it through a later SetParent: the crest's drained bands move a clip made under a slot button to the
+-- piece and back, and Frost Armor's band drew in game. Only a frame anchored to a frame has been seen refused, so a
+-- texture's own anchors, and an anchor onto a texture, are not checked.
 local Slots = {}
+
+local function Layout(env, frame)
+	for _, method in ipairs({ "SetPoint", "SetAllPoints" }) do
+		local own = rawget(frame, method)
+		frame[method] = function(self, ...)
+			local relative
+			if method == "SetPoint" then
+				relative = select(2, ...)
+			else
+				relative = ...
+			end
+			if type(relative) == "string" then
+				relative = env[relative]
+			elseif type(relative) ~= "table" then
+				relative = self:GetParent()
+			end
+			if not self._layoutForbidden and type(relative) == "table" and relative._layoutForbidden == true then
+				error(self:GetObjectType() .. ":" .. method .. "(): Anchoring disallowed as dependent object would inherit forbidden aspects: UntrustedLayoutScriptExecution", 2)
+			end
+			return (own or getmetatable(self).__index(self, method))(self, ...)
+		end
+	end
+	return frame
+end
 
 local function Matches(aura, filter, candidates)
 	for part in filter:gmatch("[^|]+") do
@@ -201,6 +235,8 @@ end
 
 local function Button(env, c, button)
 	Aspected(button)
+	button._layoutForbidden = true
+	Layout(env, button)
 	button._denied = env._auraDenied
 	-- AddAuraShownAnimation: the engine plays the group when the slot's aura appears and stops it when it goes
 	-- (Blizzard_CustomAuraButton.lua:327-337, 694-705); its animations must target the button or a descendant.
@@ -258,6 +294,8 @@ function Slots.Install(env)
 	local create = env.CreateFrame
 	function env.CreateFrame(frameType, name, parent, template)
 		local c = create(frameType, name, parent, template)
+		c._layoutForbidden = type(parent) == "table" and parent._layoutForbidden == true or nil
+		Layout(env, c)
 		if frameType ~= "AuraContainer" then
 			return c
 		end
@@ -274,13 +312,6 @@ function Slots.Install(env)
 		function c.SetAuraSlotEnabled(self, key, on)
 			self._slots[key].disabled = not on
 			Slots.Feed(env, self)
-		end
-		-- A container with an aura group forbids untrusted layout scripts, so no container without one may anchor to it
-		-- (Blizzard_CustomAuraContainer.lua:317-324).
-		local point = c.SetPoint
-		function c.SetPoint(self, at, other, ...)
-			assert(not (type(other) == "table" and other._forbidLayout and not self._forbidLayout), "anchor target forbids untrusted layout scripts")
-			return point(self, at, other, ...)
 		end
 		function c.AddAuraSlot(self, key, filter, options)
 			assert(type(key) == "string" and key ~= "" and not self._slots[key], "aura slot keys are unique non-empty strings")
@@ -302,7 +333,7 @@ function Slots.Install(env)
 				if options.initializeFrame then options.initializeFrame(button) end
 				group.frames[i], group.slots[i] = button, { frame = button }
 			end
-			self._groups[key], self._forbidLayout = group, true
+			self._groups[key], self._layoutForbidden = group, true
 			Slots.Feed(env, self)
 		end or nil
 		function c.AddItemEnchantment(self, slot)
