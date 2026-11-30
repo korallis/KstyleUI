@@ -1,4 +1,4 @@
--- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
+-- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, even when an aura container answers the generic type Frame or a secret type, with auras readable or secret, or an unmarked frame's type cannot be read, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Slots = R.Slots
 
@@ -202,5 +202,68 @@ for _, case in ipairs({ { when = "arriving" }, { when = "arriving while auras ar
 	env.RunTimers()
 	assert(seat.face:GetEffectiveAlpha() == 0 and seat.back:GetEffectiveAlpha() == 0, "the crown's face and the seat's backing go dark when Rapid Fire's buff " .. case.when .. " ends")
 	R.Clean(env, K)
+end
+
+-- An independent review of the crest's first-show fix found that an engine aura container answering the generic type
+-- Frame let the show hook call IsProtected on its slot buttons 24 times on a hunter while auras were readable, and the
+-- pinned Forever documentation marks GetObjectType secret under the ObjectType aspect. The walk skips every container
+-- the kit marked with KeepOut before calling its methods, and any child whose type is secret or cannot be read.
+local function Hunter()
+	local env, K, ns = L.New("HUNTER", { known = { 13165, 883, 75, 19574, 3045, 19577, 14305 }, tree = 1, sigils = true })
+	K.Options.Write("Crest", "look", "off")
+	env.RunTimers()
+	return env, K, ns.Slab.hub
+end
+local function ShowAgain(env, K, hub, secretAuras, what)
+	if secretAuras then
+		env._aurasSecret = true
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	end
+	K.Options.Write("Crest", "look", "full")
+	env.RunTimers()
+	assert(hub:IsVisible(), what .. ": the crest shows")
+end
+local function Untouched(frames, from, what)
+	local protected = 0
+	for _, frame in ipairs(frames) do
+		for i = from[frame] + 1, #frame._calls do
+			local method = frame._calls[i].method
+			if method == "IsProtected" then protected = protected + 1 end
+			assert(not WALK[method], what .. ": the walk calls " .. method .. " on " .. (rawget(frame, "_shownAspect") and "the engine's aura button" or "a frame it cannot read the type of"))
+		end
+	end
+	assert(protected == 0, what .. ": " .. protected .. " IsProtected calls on the engine's aura buttons")
+end
+for _, secretAuras in ipairs({ false, true }) do
+	local auras = " with auras " .. (secretAuras and "secret" or "readable")
+	for _, answer in ipairs({ "Frame", "secret" }) do
+		local env, K, hub = Hunter()
+		local what = "a hunter's crest shown again" .. auras .. " and its aura containers answering " .. answer
+		local kind = answer == "Frame" and "Frame" or env.Secret("AuraContainer")
+		local function Disguise(frame)
+			for _, child in ipairs({ frame:GetChildren() }) do
+				if child._type == "AuraContainer" then child.GetObjectType = function() return kind end end
+				Disguise(child)
+			end
+		end
+		Slots.Engine(env, Disguise, hub)
+		local buttons, from = Slots.Engine(env, Buttons, hub, {}), {}
+		assert(#buttons > 0, what .. ": the crest has engine aura buttons to guard")
+		for _, button in ipairs(buttons) do from[button] = #button._calls end
+		ShowAgain(env, K, hub, secretAuras, what)
+		Untouched(buttons, from, what)
+		R.Clean(env, K)
+	end
+	-- A frame of the addon's own, not marked with KeepOut, whose type is secret or raises: the walk must not enter it.
+	for _, answer in ipairs({ "secret", "an error" }) do
+		local env, K, hub = Hunter()
+		local what = "a hunter's crest shown again" .. auras .. " over a frame whose type answers " .. answer
+		local unread = env.CreateFrame("Frame", nil, hub)
+		local inner = env.CreateFrame("Frame", nil, unread)
+		unread.GetObjectType = answer == "secret" and function() return env.Secret("Frame") end or function() error("type unreadable") end
+		ShowAgain(env, K, hub, secretAuras, what)
+		Untouched({ inner }, { [inner] = 0 }, what)
+		R.Clean(env, K)
+	end
 end
 print("crest first show ok")

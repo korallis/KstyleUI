@@ -2704,6 +2704,10 @@ local function Open(object)
 	local ok, allowed = pcall(check, object)
 	return ok and not IsSecret(allowed) and allowed ~= false
 end
+local function Walkable(child)
+	local ok, kind = pcall(child.GetObjectType, child)
+	return ok and not IsSecret(kind) and type(kind) == "string" and kind ~= "AuraContainer"
+end
 local function Shown(region)
 	local shown = region:IsShown()
 	return not IsSecret(shown) and shown == true
@@ -2728,7 +2732,7 @@ function Widgets.Reanchor(frame)
 		end
 	end
 	for _, child in ipairs({ frame:GetChildren() }) do
-		if Open(child) and child:GetObjectType() ~= "AuraContainer" then
+		if not keptOut[child] and Open(child) and Walkable(child) then
 			local protected = child:IsProtected()
 			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
 		end
