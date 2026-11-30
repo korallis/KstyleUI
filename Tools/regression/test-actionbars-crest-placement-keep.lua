@@ -1,4 +1,4 @@
--- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept also in a layout the split never touched; the last placement chosen in one lockdown wins; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing; the mage's burst keeps its size in the slab and draws smaller only while the crest is Free, across a live switch.
+-- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept also in a layout the split never touched; the last placement chosen in one lockdown wins; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once, and one set Free in combat keeps its place and seats until combat ends; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing; the mage's burst keeps its size in the slab and draws smaller only while the crest is Free, across a live switch.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 
@@ -346,6 +346,23 @@ for _, key in ipairs({ "hubNumber", "crestTide", "crestMantle" }) do
 	env.RunTimers()
 	assert(ns.Config(key) ~= false, key .. " follows its Always rule")
 end
+
+-- Engine aura containers sit under the rail's seats and crown, so a rail set Free to move in combat keeps its parent and
+-- place, its seats still shown, and moves to its own element once combat ends.
+K.Options.Write("Crest", "show.crestRail", "always")
+env.RunTimers()
+rail = assert(L.Rail(ns), "the rail shows before combat")
+local home, seats = rail:GetParent(), #L.Keys(rail)
+env.SetCombat(true)
+K.Options.Write("Crest", "rail", "free")
+env.RunTimers()
+assert(rail:GetParent() == home and L.Rail(ns) == rail and #L.Keys(rail) == seats, "a rail set Free in combat stays on the crest with its seats")
+env.SetCombat(false)
+env.RunTimers()
+assert(rail:GetParent() == ns.Slab.rail, "the rail moves to its own element once combat ends")
+K.Options.Write("Crest", "rail", "crest")
+env.RunTimers()
+assert(rail:GetParent() == home, "On the crest puts it back")
 R.Clean(env, K)
 
 -- A rail set Free to move while the HUD already rests joins the resting action bars at once, and leaves them when it goes

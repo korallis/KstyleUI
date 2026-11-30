@@ -37,7 +37,7 @@ return {
 	["KstyleUI_ActionBars/SlabRail.lua"] = {
 		why = "Started() asks C_UnitAuras.GetUnitAuraBySpellID only after Medals.Restricted() (C_Secrets.ShouldAurasBeSecret) says auras are readable, and passes each result and its fields through Widgets.IsSecret (issecretvalue) before it compares them. "
 			.. "GameTooltip shows a rail medal's spell or trinket tooltip while the pointer is over the medal and hides on mouse-out, only while that medal owns it, as Blizzard's own buttons do. GameTooltip is not a layout frame and is never protected. "
-			.. "Rail.Place moves the rail, KstyleUI's own plain frame of textures and medals with no protected child, between the crest it was built on and KstyleUI's own Cooldown rail holder when Where the rail sits changes. Edit Mode never lays it out and no protected frame anchors to it, so the move is legal in combat.",
+			.. "Rail.Place moves the rail, KstyleUI's own frame, between the crest it was built on and KstyleUI's own Cooldown rail holder when Where the rail sits changes. Its seats and crown hold engine AuraContainer slots, so the move runs only outside InCombatLockdown; a move asked for in combat waits in Combat.Queue with the rail's anchor, its seats staying laid where they are. Edit Mode never lays it out and no Blizzard frame anchors to it.",
 		calls = {
 			["C_UnitAuras.GetUnitAuraBySpellID"] = 1,
 			["GameTooltip:Hide"] = 1,
