@@ -1,4 +1,4 @@
--- test-ornament-tiers.lua: a piece the reach table did not ship resolves to the nearest smaller shipped tier or is dropped, never a missing texture.
+-- test-ornament-tiers.lua: a band the reach table did not ship resolves to the shipped tier one step larger, which sits outside the portrait, or is dropped with its pendant; a pendant resolves to the nearest smaller shipped tier; never a missing texture.
 local W = dofile("Tools/regression/widget_env.lua")
 local env, K = W.New()
 K.Options.Write("HudStyle", "style", "frames")
@@ -63,7 +63,11 @@ for side = 24, 160 do
 	frame:SetSize(side * pixel, side * pixel)
 	local even = math.floor((side + 1) / 2) * 2
 	local function band()
-		return assets["Ring" .. side] and side or largest("Ring", even, 25)
+		for _, tier in ipairs({ side, even, even + 2 }) do
+			if assets["Ring" .. tier] then
+				return tier
+			end
+		end
 	end
 	for _, rank in ipairs({ "elite", "boss" }) do
 		ring.player, ring.elite, ring.boss = false, true, rank == "boss"
@@ -78,16 +82,18 @@ for side = 24, 160 do
 		ring:Restyle()
 		local names = drawn(ring, rank .. " " .. side)
 		local ringTier = find(names, "Ring")
-		assert(ringTier == band(), rank .. " " .. side .. ": the band is its exact authored ring or the nearest shipped tier at or below Ring" .. even .. ", got " .. tostring(ringTier))
+		assert(ringTier == band(), rank .. " " .. side .. ": the band is its exact authored ring, Ring" .. even .. " or the next tier up, got " .. tostring(ringTier))
 		local pendant = find(names, family)
 		bands, pendants = bands + (ringTier and 1 or 0), pendants + (pendant and 1 or 0)
-		local expected = largest(family, ideal, HOLES[1])
+		local expected = ringTier and largest(family, ideal, HOLES[1])
 		assert(pendant == expected, rank .. " " .. side .. ": the pendant is the nearest shipped tier at or below " .. ideal .. ", got " .. tostring(pendant))
 		if ringTier then
 			assets["Ring" .. ringTier] = nil
 			ring:Restyle()
-			local again = find(drawn(ring, rank .. " " .. side .. " without Ring" .. ringTier), "Ring")
-			assert(again == band() and (again == nil or again <= even), rank .. " " .. side .. ": without Ring" .. ringTier .. " the band steps down to the next shipped tier, got " .. tostring(again))
+			local without = drawn(ring, rank .. " " .. side .. " without Ring" .. ringTier)
+			local again = find(without, "Ring")
+			assert(again == band() and (again == nil or again > ringTier), rank .. " " .. side .. ": without Ring" .. ringTier .. " the band steps up to the next shipped tier or is dropped, got " .. tostring(again))
+			assert(again or not find(without, family), rank .. " " .. side .. ": without Ring" .. ringTier .. " and no tier up, the pendant is dropped with the band")
 			restore()
 		end
 		if pendant then
@@ -142,4 +148,4 @@ for trial = 1, 40 do
 	restore()
 end
 assert(bands > checked * 0.9 and pendants > checked / 2 and pieces > 1000, "the cases draw: " .. bands .. " bands, " .. pendants .. " pendants, " .. pieces .. " thinned pieces")
-print("ok ornament tiers: " .. checked .. " ring and pendant cases step down or drop, and 40 thinned asset tables drew " .. pieces .. " pieces, all shipped")
+print("ok ornament tiers: " .. checked .. " ring and pendant cases resolve to a shipped tier or drop, and 40 thinned asset tables drew " .. pieces .. " pieces, all shipped")

@@ -826,7 +826,8 @@ function Handle:Ring(full)
 	local side = min(self.width, self.height)
 	if side < 24 or not full then return end
 	local ring = ASSETS[Named("Ring", side)] and side or floor((side + 1) / 2) * 2
-	while ring > 24 and not ASSETS[Named("Ring", ring)] do ring = ring - 1 end
+	if not ASSETS[Named("Ring", ring)] then ring = ring + 2 end
+	if not ASSETS[Named("Ring", ring)] then return end
 	self:Piece(Named("Ring", ring), "CENTER", "CENTER", 0, 0, self.mirror)
 	if not full or self.player then return end
 	if self.boss then
