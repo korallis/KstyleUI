@@ -166,6 +166,23 @@ Session(saved9, function(env)
 	assert(Order(lines, 1, 3) and not Find(lines, guild[13]), "the lines come back oldest first after the count changed: " .. table.concat(lines, " | "))
 end)
 
+-- Inline icons are saved where the game put them, not where this session's line spacing lowered them, so the next
+-- session lowers them by its own spacing. A tester saw coins drawn above their digits; test-chat-messages.lua owns why.
+local looted = "You loot 1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t."
+local _, K10, _, saved10 = Session(Saved(), function(env)
+	env.ChatFrame1:SetSpacing(7)
+	env.ChatFrame1:AddMessage(looted, 1, 1, 0)
+	assert(C.Last(env.ChatFrame1) == "You loot 1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-7|t.", "this session shows the coin lowered: " .. C.Last(env.ChatFrame1))
+end)
+local keptIcon = Kept(saved10.account, K10)
+assert(#keptIcon == 1 and keptIcon[1][1] == looted, "the saved line keeps the game's markup: " .. tostring(keptIcon[1] and keptIcon[1][1]))
+Session(saved10, function(env)
+	env.ChatFrame1:SetSpacing(3)
+	local lines = C.Lines(env.ChatFrame1)
+	local at = Find(lines, "You loot 1")
+	assert(at and lines[at] == "You loot 1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-3|t.", "the restored line is lowered by this session's spacing: " .. tostring(at and lines[at]))
+end)
+
 -- Off: nothing is kept, nothing comes back, and turning it off forgets this character's lines.
 local _, K4, _, saved4 = Session(Saved({ history = false }), function(env)
 	C.Say(env, env.ChatFrame1, "CHAT_MSG_GUILD", "not kept", { sender = "Thargor", guid = "Player-1-0002" })

@@ -48,6 +48,8 @@ do
 	C.Enable(env, K)
 	K.Options.Write("Chat", "timestamp", "%H:%M")
 	env.RunTimers()
+	-- Starting walks each window once to lower inline icons by its line spacing; that walk is not a line rewrite.
+	calls.n = 0
 	local F = env._addons.KstyleUI_Chat.Format
 	assert(env._cvars.showTimestamps == Stamp(F, "%H:%M", TextColour(K)), "the CVar holds KstyleUI's format: " .. tostring(env._cvars.showTimestamps))
 

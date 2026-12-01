@@ -1,4 +1,4 @@
--- Format.lua: the chat's text helpers: timestamps, short channel names, URL links, plain text and class-coloured names.
+-- Format.lua: the chat's text helpers: timestamps, short channel names, URL links, plain text, class-coloured names and inline icon offsets.
 local _, ns = ...
 
 local Format = {}
@@ -257,6 +257,64 @@ function Format.Strip(text)
 		return nil
 	end
 	return Rewrite(text, Same, StripCode)
+end
+
+local ICON_OPEN = { T = 3, A = 4 }
+local ICON_HEIGHT, ICON_WIDTH, ICON_X, ICON_Y = 2, 3, 4, 5
+local nudge = 0
+
+local function Fields(body)
+	local out, n = {}, 0
+	for field in (body .. ":"):gmatch("([^:]*):") do
+		n = n + 1
+		out[n] = field
+	end
+	return out, n
+end
+
+local function Numeric(field)
+	return field == nil or field == "" or tonumber(field) ~= nil
+end
+
+local function NudgeIcon(code)
+	local kind = sub(code, 2, 2)
+	local open = ICON_OPEN[kind]
+	if not open or sub(code, -2) ~= "|" .. lower(kind) or (kind == "A" and sub(code, 3, 3) ~= ":") then
+		return code
+	end
+	local fields, n = Fields(sub(code, open, -3))
+	if n < ICON_HEIGHT or (kind == "A" and n < ICON_WIDTH) then
+		return code
+	end
+	for i = ICON_HEIGHT, min(n, ICON_Y) do
+		if not Numeric(fields[i]) then
+			return code
+		end
+	end
+	fields[ICON_WIDTH] = fields[ICON_WIDTH] or fields[ICON_HEIGHT]
+	fields[ICON_X] = fields[ICON_X] or "0"
+	local y = (tonumber(fields[ICON_Y]) or 0) + nudge
+	fields[ICON_Y] = y == floor(y) and format("%d", y) or tostring(y)
+	return sub(code, 1, open - 1) .. concat(fields, ":", 1, max(n, ICON_Y)) .. sub(code, -2)
+end
+
+local function NudgeCode(code)
+	if sub(code, 2, 2) == "H" then
+		local head, shown = match(code, "^(|H.-|h)(.*)|h$")
+		return head and (head .. Rewrite(shown, Same, NudgeCode) .. "|h") or code
+	end
+	return NudgeIcon(code)
+end
+
+function Format.NudgeIcons(text, dy)
+	if not IsText(text) or IsSecret(dy) or type(dy) ~= "number" or dy == 0 or dy ~= dy then
+		return text
+	end
+	if not find(text, "|T", 1, true) and not find(text, "|A", 1, true) then
+		return text
+	end
+	nudge = dy
+	return Rewrite(text, Same, NudgeCode)
 end
 
 local mentions, tinted
