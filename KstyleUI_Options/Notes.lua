@@ -2,6 +2,12 @@
 local _, ns = ...
 local L = KstyleUI.L
 ns.NOTES = {
+	{ "v0.4.0.1 (2026-12-01)", {
+		L["Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue."],
+		L["Every class gets a new crest centrepiece, animated effects and a cooldown rail."],
+		L["Under Crest, move the crest and rail, or choose Full, Minimal or Off."],
+		L["Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab."],
+	} },
 	{ "v0.4.0 (2026-11-30)", {
 		L["Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue."],
 		L["Every class gets a new crest centrepiece, animated effects and a cooldown rail."],
@@ -11,9 +17,5 @@ ns.NOTES = {
 	{ "v0.3.5.6 (2026-11-28)", {
 		L["Restore brings back every Edit Mode layout you had before setup, even one you deleted to free a slot."],
 		L["Setup's summary asks for a reload only once Reload shows, and updates at once when you turn the replacement off."],
-	} },
-	{ "v0.3.5.5 (2026-11-28)", {
-		L["Setup keeps Replace this one and Apply on screen when every Edit Mode layout is in use, so you can pick one to replace."],
-		L["Setup's Your addons step draws its switches and dropdowns whole the first time it opens."],
 	} },
 }

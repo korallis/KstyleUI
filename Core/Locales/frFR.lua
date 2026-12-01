@@ -3693,8 +3693,6 @@ ns.Locale.Add({
 	["Settings window width in interface units; release the slider to apply."] = "Largeur de la fen\195\170tre en unit\195\169s d\226\128\153interface ; rel\195\162chez pour appliquer.",
 	["Settings you change from search results are listed first in later searches."] = "Les r\195\169glages modifi\195\169s depuis les r\195\169sultats apparaissent en premier lors des recherches suivantes.",
 	["Setup"] = "Configuration",
-	["Setup keeps Replace this one and Apply on screen when every Edit Mode layout is in use, so you can pick one to replace."] = "La configuration garde Remplacer celui-ci et Appliquer \195\160 l'\195\169cran quand toutes les dispositions du Mode \195\137dition sont utilis\195\169es, pour que vous choisissiez celle \195\160 remplacer.",
-	["Setup's Your addons step draws its switches and dropdowns whole the first time it opens."] = "L'\195\169tape Vos addons de la configuration dessine enti\195\168rement ses interrupteurs et listes d\195\169roulantes d\195\168s sa premi\195\168re ouverture.",
 	["Setup's summary asks for a reload only once Reload shows, and updates at once when you turn the replacement off."] = "Le r\195\169sum\195\169 de la configuration ne demande de recharger qu'une fois Recharger affich\195\169, et se met \195\160 jour aussit\195\180t quand vous d\195\169sactivez le remplacement.",
 	["Shade darkness"] = "Intensit\195\169 de l'assombrissement",
 	["Shade every other row of the list."] = "Ombre une ligne sur deux de la liste.",

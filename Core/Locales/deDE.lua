@@ -3693,8 +3693,6 @@ ns.Locale.Add({
 	["Settings window width in interface units; release the slider to apply."] = "Breite des Einstellungsfensters in UI-Einheiten; zum Anwenden loslassen.",
 	["Settings you change from search results are listed first in later searches."] = "Optionen, die Ihr in Suchergebnissen \195\164ndert, stehen in sp\195\164teren Suchen zuerst.",
 	["Setup"] = "Einrichtung",
-	["Setup keeps Replace this one and Apply on screen when every Edit Mode layout is in use, so you can pick one to replace."] = "Die Einrichtung zeigt Dieses ersetzen und Anwenden weiter an, wenn jedes Layout im Bearbeitungsmodus belegt ist, damit Ihr eines zum Ersetzen w\195\164hlen k\195\182nnt.",
-	["Setup's Your addons step draws its switches and dropdowns whole the first time it opens."] = "Der Schritt Eure Addons der Einrichtung zeichnet seine Schalter und Auswahllisten schon beim ersten \195\150ffnen vollst\195\164ndig.",
 	["Setup's summary asks for a reload only once Reload shows, and updates at once when you turn the replacement off."] = "Die \195\156bersicht der Einrichtung bittet erst um ein Neuladen, wenn Neu laden angezeigt wird, und aktualisiert sich sofort, wenn Ihr das Ersetzen ausschaltet.",
 	["Shade darkness"] = "St\195\164rke der Abdunklung",
 	["Shade every other row of the list."] = "Schattiert jede zweite Zeile der Liste.",

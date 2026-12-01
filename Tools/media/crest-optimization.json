@@ -1,0 +1,537 @@
+[
+  {
+    "path": "Media/Textures/Medallions/AmbientDruid.png",
+    "sha256": "62a09f59f239bb31b0edf8bb9116c144fc2dab6f24dbb982ae390a700576a4f2",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientHunter.png",
+    "sha256": "008e0863fb6a984cdc474c191d0d69844d71f0bd7bae16a74de6a5687d52e83d",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientMage.png",
+    "sha256": "67593cf3b69a21833df9a8e649e2857334948127a09133830e6bde24a22b6636",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientPaladin.png",
+    "sha256": "bc3e58b333e64aaa3c80a07c43cf18b1b10a0dcb95e4eed267282ce84e8acbd7",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientPriest.png",
+    "sha256": "46c0e00e2e7840dde38877c3c1fd15b352d6ade44245a6900852abd9525817cb",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientRogue.png",
+    "sha256": "cc2a23b68a74903a5c6fe51d50855f18df92e764c6e7a7681c5d5db75531d5c7",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientShaman.png",
+    "sha256": "86366d06d3001f89d2f895f90aa8734913aea905b0c30bbf98c5df5023ae3978",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientWarlock.png",
+    "sha256": "9319199bfe62a55db069d61c6dad2360a12eb52469cc9138e84a463d5cf0b1e5",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/AmbientWarrior.png",
+    "sha256": "88dbfb49d27eebe1e658d6859ec2f7292e80992cb6770eeef6c507e59baf0055",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/Clear.png",
+    "sha256": "5d4a0971d2d64785f6b3cf2afe4740cba998837ef495dcff2f1aaefe507d2ea5",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/CoreBalance.png",
+    "sha256": "d54884f1ab368434a209401310ba7533842b893d10d34b4a8a91a9f702ea1201",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/CoreFeral.png",
+    "sha256": "a2c338c0a33c42284758562e11ffbdef3709c11c6240fe6ad0f2ce2725503d20",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/CoreRestoration.png",
+    "sha256": "24b7fdf10a59de437a30b26f3a6dab050220b00899a399a497cd7883d6d3faff",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/Lacerate.png",
+    "sha256": "79d5a27fa5593c94b06aab056ad10ca9c391a12fbab7e19410f5e016c09b0be9",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/LightBalance.png",
+    "sha256": "ea2f530cfecbd0bd607c869a324c7fd1fbc5253e3a0cf2621ee97faa37be9397",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Antler/Swift.png",
+    "sha256": "91aeaae96377e9ac1cf9992bf45e0d584f74baf470df95b3b6c7b5861aaa6beb",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Auras/ProcAura.png",
+    "sha256": "46c49bcb6464dce39d86672dbf0c70aa6bd8cb2027c1fd8fe04d5bef2e39b275",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Auras/RailRing.png",
+    "sha256": "36df662f2c0465e1e20680e0662b60a6d0dffefd17cc9de0f163426b4ec16a66",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Bow/LightBeast.png",
+    "sha256": "237d77bdd715f82896ebd259413907339c4e9c1c370e69369ef340a0542545ae",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Bow/LightMarks.png",
+    "sha256": "237f54f8c2557ea5645736fcefbe08e0809b2459055d39a2fe11b1ab2fc70a89",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Bow/LightSurvival.png",
+    "sha256": "5a03ada38972d6a36ec8fa6057ba8c34ca96d7a4f3591b67ed4792a5f0eae889",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Bow/Rapid.png",
+    "sha256": "9eb2699beb21b2ceb1307401e1a93aba3183b8ee19ace6b3f16b061ba2e2b903",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstDruid.png",
+    "sha256": "7692c6070dcdcf098c524627f8df9d90ec0efc6d2759abedbff5c0508e10be13",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstHunter.png",
+    "sha256": "2037e8f47e76be8dab840e4d8919ab2df57932ac46533574af0eaec30db4b2ed",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstMage.png",
+    "sha256": "7183058ca44fe33d837ff68cdca087308c215a3bb2efcfcf8155a36a5adf884b",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstPaladin.png",
+    "sha256": "cdeb32d0d25be25ffb3db08561e526fb009cc0c39868ff9aae6360e77d2b13bb",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstPriest.png",
+    "sha256": "e2cc9e74c40c58dbe07f67e3abb0201bdf25440be026e19109008de53fd4f0a9",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstRogue.png",
+    "sha256": "0924b86b6201cd6bd984e3c834dda194add4a8faecb2f09ea44793da4b30472c",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstShaman.png",
+    "sha256": "8a3d3a5bd4725f857aecbacb4849928b42dd1b48049c0dcb86374052776e66fe",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstWarlock.png",
+    "sha256": "40d326a508ea286c23a248de77295b9e228d4eeccc5e3330747891197f49a29b",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/BurstWarrior.png",
+    "sha256": "fb9cd6f1e19f13366435971ef4ae4ffa2499c010ec85276f58c7960768b751f1",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/CoreDisc.png",
+    "sha256": "b93050188d3906876b3114e40c396c39e23387d6f61f4d4a7e382e61ef8771f3",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/CoreHoly.png",
+    "sha256": "c5e7a120a13f9b54f09f5b6200d31d302317824e7df822d0ec39663c1476aa70",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/CoreShadow.png",
+    "sha256": "b3b487346c37bdcecdc292de1b84c42fff549626bd6648b8e5a8aecb51b82ac9",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/Focus.png",
+    "sha256": "f25f915b401021595ed33620bb3cfab1e5831f52714900537b95b7827de64de7",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/LightDisc.png",
+    "sha256": "aa4f588cdcfebd9fe22457ab396a37b9e087bde24aa23b5428759f8fac86d193",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/LightShadow.png",
+    "sha256": "a538b62d9a09137bf940ccb3d754d983bc970a96ab3b256d45ecc54bc6de092e",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Halo/Purpose.png",
+    "sha256": "1a459db0bb578193aba08fe662de2883e2712ccc6e629941dc246ae084b8f0a4",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/CoreHoly.png",
+    "sha256": "650f393d68d26f2d9acea69efe57d4b3624dd64f6cf6c6890ddea9e4f2164ada",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/CoreProt.png",
+    "sha256": "470e85a210e2deed3e4636f0cf5cc6dd9398fd754f487cbe7dae1d461c865ae5",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/CoreRet.png",
+    "sha256": "ecaffafd49538e14f04375b345afbf67ba52dfd1f070ddb72748d0291864e716",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/Favor.png",
+    "sha256": "1b0e7ddcec4a692cf312e15d226a3ecee2eab3a426e69ea922e43693fd7efb58",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/Infusion.png",
+    "sha256": "39c7f38c91e5772c24a2d5aa12464edbed220d9efa7e79374e2a0f2255cd01ea",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/LightHoly.png",
+    "sha256": "cef7b6a57618c8cb688b3fdf118aae10d1ce34c80445030c0716efe0c065d2a8",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/LightProt.png",
+    "sha256": "02554b6171933c1bb370e90b34960126c8167c470c905c0b720bc38f8c4d27aa",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/LightRet.png",
+    "sha256": "e41e297027cce526a4d96cd162b46f3d289ea5f9da0570a8cfdbe84f3fba0c03",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/Reckoning.png",
+    "sha256": "13f163fbd4d921a90fb54e30f3a3484faeaa9a01db05245300889d823feedc53",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Hammer/Shieldsworn.png",
+    "sha256": "3143d26257baa8148dc0f2f281d09ec956dc0664c0eed5df0bdf2d032dd45a4b",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/LevelUp.png",
+    "sha256": "5568dbdaaa86cd0d4bf7f4473ffc6ad1899ff56d482fd01326e39c9abd4f552f",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/Barrage.png",
+    "sha256": "07cb4b0ec67f7ae9fd468ec212b66dd962d5b9165669048d818690c324d5e127",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/Clear.png",
+    "sha256": "613c1b3f2aa01d8479d2aef0df675871b3c7c1031476268187e8952ab608de60",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/CoreArcane.png",
+    "sha256": "593d6bad4a627c12632eac4c2bda33f50804e33a6e1a138620209fa9b93da5d1",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/CoreFire.png",
+    "sha256": "5f7880d9f7abf4090a98f28df6048ef9fa575cca766a2478b32f75354246a571",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/CoreFrost.png",
+    "sha256": "17ca23282f56df9147393d1284b39bf68a05ad69276ac9984377880af0266652",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/Heat.png",
+    "sha256": "0f4a7ea8e93636e88fa7481bb826c1f560c1f8a6d51c6da0054a44864ccd1b17",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/LightArcane.png",
+    "sha256": "8d5934543b67cfb6fde8795e4c1f3ee743976c53094903f3637277b4da14b223",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/LightFire.png",
+    "sha256": "c473b4e5921398f247b418a56954403b8e91e658db5ed0f1c2a213d37852bec0",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/LightFrost.png",
+    "sha256": "e824300fb164bb346060b8c8858be57f02dbe6a3368b6fbff0e2e05f59ed55a6",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/Rime1.png",
+    "sha256": "c181085808c280b77d5cfcccc060da7903dd0e8f5c4372e0de4c3689e94b51dc",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Orbs/Rime2.png",
+    "sha256": "d1d9beb728ab6a204a2e93b5002c2d7f5ab500e62e88e850e21ab5297a4d602b",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcDruid.png",
+    "sha256": "56ec17796cfc606c32a63205dc195d0bda9667840756cec3789371113b4fcbd2",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcHunter.png",
+    "sha256": "409100bd240af06174069f7d5237f83be148a2746e82f962328fdeb635025c73",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcMage.png",
+    "sha256": "ab2b1cd635d2e1524f8d11885cc5548149cafe42c9a48ad91cbedd5efdab7cbe",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcPaladin.png",
+    "sha256": "5f0ac4f7f53a955b07ded0c9074a3972a859c546e2f10c4c922c466b3896a9c9",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcPriest.png",
+    "sha256": "78d09757e0a6697440144874ca515d5f072a16c18db67eeae382cf59033c90f1",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcRogue.png",
+    "sha256": "a7b81b56f58ef5e8c739a3183baf619f10e7a32a14302633e72836c32917bd1e",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcShaman.png",
+    "sha256": "08400aa636df33abed5f2a76eca1eebc93c4b74e9350420804b8a1d0a6041015",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcWarlock.png",
+    "sha256": "fa5ad054b550628e4a805572206e9d5b2f11ee9dc44df5771926ded52abdd95c",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/ProcWarrior.png",
+    "sha256": "ce6a4b4d198f112bfbcd5399ab6e304a075a88c30c7a57e59e03274f6ca6c54e",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/Amplify.png",
+    "sha256": "052fb1c7c7da4f02c4fb443628d81b6fd465d60d8917ce9e20d3597108c67cf2",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/CoreAffliction.png",
+    "sha256": "368077a9780b664eba12f7aaab326ad129957c58691c26599610066e47cf24a2",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/CoreDemonology.png",
+    "sha256": "2c13c8986bbceaedad4ff12f3c7b2de84d78033a58b1c3a82b89ebebe5eddf64",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/CoreDestruction.png",
+    "sha256": "2cb7328b92dd8adfbbc5ecd83ad84d5ee66bdd0203be6124ee8ec8e348c6beb7",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/LightDemonology.png",
+    "sha256": "30ed8558f0ed99b3d5ccfc2308c33c2b4b0b90e90e5efe0a90ca0f6446e82df1",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/LightDestruction.png",
+    "sha256": "66dde73ac00cca9fbbf6fcaed6287e344eca838dbe906943fda2dde5fb375a1b",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Shard/Trance.png",
+    "sha256": "666c641a8138d57f5352ac28832731bfc1de763e6dee23cd34c9a5629791179b",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/CoreArms.png",
+    "sha256": "6f448ededd65646e5a3d07e59538c8918d37406320c8a2a8d24dd2c8f49597cc",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/CoreFury.png",
+    "sha256": "aa96b2c1fc4d72d4be70ce1c88d4755edb5af213ae70fc8f6ba543b1bcd71774",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/CoreProt.png",
+    "sha256": "08c3f1402a4d7ce2f82ccc795e968265a9a1efbf9d68cac51ce48e494a190aee",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/Gore.png",
+    "sha256": "ddb149bd985039eb4ded04ef8c92d09b24907a24c7c059ca1083e396e9c1e7ce",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/LightArms.png",
+    "sha256": "3e0cedf305f7d6c497036dc017985b368268032e828ba8b596489a4150a5c6d9",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/LightFury.png",
+    "sha256": "d1913c43bc79b1c9b9ffd9884c661a80edf2e7c1ca3379c0591291232536a8ba",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/LightProt.png",
+    "sha256": "b861afa3bf88c56ee96ca32f3126428814cb91b3305d0d02671357d1a2b91e94",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Shield/Reckless.png",
+    "sha256": "7a663b283b49b6ae41948f416a3533c99524fddd028bfe688a8ff733d8106ec6",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/CoreElemental.png",
+    "sha256": "5a59501c01ed556d8d2fd9391a10fc77f0e23c81f91c6642717249c7efae1166",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/CoreEnhancement.png",
+    "sha256": "5546b842ed44168f6784fa36e149caf43f0d9959b015fe22061717b549b0a97d",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/CoreRestoration.png",
+    "sha256": "5b3f0398d92cabdc038043123dedc098af8d62c3da1a892b19aa89f2220e5a22",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Globe1.png",
+    "sha256": "690be25ba8ab4abf6713c95752bdbe1f06c5acb23a51a991f95455846dde3185",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Globe2.png",
+    "sha256": "fa68f122f8ca097d8c8ab430f3e54ad00aafa5160f429b06a7013a45cd920a46",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Globe3.png",
+    "sha256": "b4d0bebebb645a70baedee3a86337a8090b4e0e5fae3a6631270318abd5aed76",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/LightElemental.png",
+    "sha256": "8adffe54bd0fd178af9f76f5e1ee44c848dae9f35dce31adf4f1fbcde120807e",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/LightEnhancement.png",
+    "sha256": "4de1dbcc18d395ec7ccf96ebea9e4ae85769f46ed4d1c01ef9489c6a65cb1e1d",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/LightRestoration.png",
+    "sha256": "266abbcf592b5db063528fb3bccd0f071179c90cc861d9fb9d738b31b9f50830",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Maelstrom.png",
+    "sha256": "b5564672e2f31b1bab7545c739053eaabfaddd1604bd85f32e4c49a97ca288cd",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Static.png",
+    "sha256": "e4a6e7d0dcc86ab65da7b214a22ad781f325f43a53ec1b7f19dfc9422b33ca54",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Stormstrike.png",
+    "sha256": "69c2c2d51aed177741b01aa6ea6fa5d66061548236108b371e6da671364f9581",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Totem/Swift.png",
+    "sha256": "b4e1cbdf31254ef2db8402f224959ba1aa211db9d5712dd40a294f48c6c2cb8a",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/Cold.png",
+    "sha256": "b969e11cb64343b51df7fb26830e4f26041edb9868e8bf86f39ff7cacbd08143",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/CoreAssassination.png",
+    "sha256": "11cee18041fcb58939314633df03eb0c23a46c142316505207dcbd6f07cc0012",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/CoreCombat.png",
+    "sha256": "3a78dc355b38e510fad11c2bd5a242e404cbea66bfe88bffbae5dcc044052b40",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/CoreSubtlety.png",
+    "sha256": "177830f50a05e65fc2d605caa57de8f62b476948e86d9bab81a6a92584ebbedc",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/LightAssassination.png",
+    "sha256": "a9952686ae84ed2a5384323289478bc3dc9e45a738548ceebdd4a5fb3b684229",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/LightCombat.png",
+    "sha256": "0690f5b603129079bf11865e26045a0c2214385928a36400a3248fcdbab95e2d",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/LightSubtlety.png",
+    "sha256": "678a69f32bbc3d91f0d9a0c1558fd0a1e505a536ceea1abd3280456b88cb20d3",
+    "halve_cells": true
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/Mark.png",
+    "sha256": "075e03ffe10ec346fef0a20c182b6d6ae2a7130f3c9bedc43978629b95748b2f",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/Premeditation.png",
+    "sha256": "751609658be9f3ce9ce394bf786215ca47a0dc708549cfda9c7632c3068bb96a",
+    "halve_cells": false
+  },
+  {
+    "path": "Media/Textures/Medallions/Vial/Venom.png",
+    "sha256": "4520bb67e1fce823e08b2e82ff3950b0b1a9583fc978f2f40b21a441862017ed",
+    "halve_cells": false
+  }
+]
