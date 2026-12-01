@@ -8,7 +8,7 @@ Highlights:
 
 - Every class gets a dark glass orb with animated spell, proc and cooldown cues.
 - Light setup turns on only the modules you choose and leaves your Edit Mode layout alone.
-- Small interface sizes keep the data strip text inside its plates and the minimap zone name whole.
+- At small interface sizes, data strip text stays inside its plates and zone names fit on Crest medallion and Crest ring.
 - A Panels page and fine placement switch make settings easier to navigate.
 
 ### Added
@@ -26,9 +26,9 @@ Highlights:
 ### Fixed
 
 - Data strip: at small interface sizes, the readouts stay inside their glass and the reputation and honour bars move clear of them.
-- Minimap: the zone plaque widens when the minimum text size would cut off its name on the round Medallions maps.
+- Minimap: the zone plaque widens when the minimum text size would cut off its name on Crest medallion and Crest ring.
 - Interface size: the percentage stays inside its settings row, and screen fitting counts the crest map's pixel at each candidate size.
-- Chat and window skins: inline icons align with their digits, and typed text has room inside skinned edit boxes.
+- Chat and window skins: coins in chat money text align with their digits, and typed text has room inside skinned edit boxes.
 
 ## v0.4.0.1 (2026-12-01)
 

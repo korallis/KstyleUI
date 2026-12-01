@@ -5,7 +5,7 @@ ns.NOTES = {
 	{ "v0.5.0 (2026-12-01)", {
 		L["Every class gets a dark glass orb with animated spell, proc and cooldown cues."],
 		L["Light setup turns on only the modules you choose and leaves your Edit Mode layout alone."],
-		L["Small interface sizes keep the data strip text inside its plates and the minimap zone name whole."],
+		L["At small interface sizes, data strip text stays inside its plates and zone names fit on Crest medallion and Crest ring."],
 		L["A Panels page and fine placement switch make settings easier to navigate."],
 	} },
 	{ "v0.4.0.1 (2026-12-01)", {

@@ -8,7 +8,7 @@ Every class's crest centrepiece is now a dark glass orb in the talent tree's col
 
 Setup adds Light, which enables only the chosen modules, places their panels once and leaves the existing Edit Mode layout alone. Settings gain a Panels page and a Show fine placement switch. The addon also ships a player agent guide and settings reference.
 
-At small interface sizes the docked data strip keeps its readouts inside the glass, moving the reputation and honour bars clear, and round Medallions minimap plaques widen to show their zone name. Interface size text stays inside its settings row, screen fitting counts the crest map's pixel, typed text has room inside skinned edit boxes, and chat icons align with the digits beside them. The hunter's Quick Shots gust moves with or without a target. The full list is in [`CHANGELOG.md`](../CHANGELOG.md).
+At small interface sizes the docked data strip keeps its readouts inside the glass, moving the reputation and honour bars clear, and the Crest medallion and Crest ring minimap plaques widen to show their zone name. Interface size text stays inside its settings row, screen fitting counts the crest map's pixel, typed text has room inside skinned edit boxes, and coins in chat money text align with the digits beside them. The hunter's Quick Shots gust moves with or without a target. The full list is in [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## 0.4.0.1: smaller crest artwork (2026-12-01)
 
