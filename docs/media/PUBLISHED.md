@@ -1,6 +1,6 @@
 # Published picture inventory
 
-One master description ([docs/store/description.md](../store/description.md)) makes the README, CurseForge and Wago pages through `python3 Tools/media/marketing.py --pages`. Every picture on them is listed here. Each picture comes in two formats: `marketing/web/` holds the README's WebP stills and animated AVIF loops, which the README reads from its own branch, and `marketing/store/` holds the same pictures as JPEG stills and GIF loops for CurseForge and Wago, which read them from `main`. Filenames are relative to `docs/media/`.
+One master description ([docs/store/description.md](../store/description.md)) makes the README, CurseForge and Wago pages through `python3 Tools/media/marketing.py --pages`. Every picture on them is listed here. Each picture comes in two formats: `marketing/web/` holds the README's WebP stills and animated AVIF loops: the pictures shown on the README load from the branch being read, while each poster opens its loop from the default branch (below), and `marketing/store/` holds the same pictures as JPEG stills and GIF loops for CurseForge and Wago, which read them from `main`. Filenames are relative to `docs/media/`.
 
 | Picture | What it is | Made by |
 | --- | --- | --- |

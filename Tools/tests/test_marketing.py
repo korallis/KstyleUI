@@ -14,6 +14,8 @@ MARKETING = ROOT / "docs" / "media" / "marketing"
 WEB, STORE = MARKETING / "web", MARKETING / "store"
 MASTER = ROOT / "docs" / "store" / "description.md"
 RAW = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
+# The README is read on the repository page, which shows the default branch; its poster links open the loops there.
+POSTER_HOST = "https://raw.githubusercontent.com/korallis/KstyleUI/staging/"
 DISCORD = "https://discord.gg/A5qqGZEXyN"
 ICON_RELEASES = "https://github.com/korallis/KstyleUI/releases/latest"  # the one allowed releases link: the icon pack's page, never a file
 GIF_CAP = 2_500_000  # CurseForge silently rejects a 3.8 MB GIF; keep well under its 3 MB
@@ -46,7 +48,7 @@ def image_sources(page):
 
 def link_targets(page):
     targets = [target.removeprefix(RAW).split("?")[0] for target in
-               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(?:' + re.escape(M.RAW_DEFAULT) + r')?(docs/[^"]+)"', page)]
+               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(?:' + re.escape(POSTER_HOST) + r')?(docs/[^"]+)"', page)]
     return [ROOT / target for target in targets if Path(target).suffix in (".avif", ".gif", ".webp", ".jpg")]
 
 
@@ -140,7 +142,7 @@ class MarketingImages(unittest.TestCase):
         so the README links each poster to its file on raw.githubusercontent.com, where it plays. The poster is the
         link's only content, so its alt names the action for screen readers."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        rows = re.findall(r'<a href="' + re.escape(M.RAW_DEFAULT) + r'docs/media/marketing/web/([a-z]+)\.(avif|webp)"><img '
+        rows = re.findall(r'<a href="' + re.escape(POSTER_HOST) + r'docs/media/marketing/web/([a-z]+)\.(avif|webp)"><img '
                           r'src="docs/media/marketing/web/poster-([a-z]+)\.webp" width="\d+" alt="([^"]+)"', readme)
         store = M.render(MASTER.read_text(encoding="utf-8"), "store")
         rows += [(target, ext, poster, alt) for alt, poster, target, ext in re.findall(
