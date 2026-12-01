@@ -41,14 +41,12 @@ MASTER = ROOT / "docs" / "store" / "description.md"
 PLATES = ROOT / "docs/media/plates"
 GALLERY_DIR = ROOT / "docs/store/gallery"
 RAW_MAIN = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
+# README poster links open their loops at this commit, so a README read on any branch, tag or old commit opens the
+# loops it was made with. Squash merges leave it off the default branch: the tag readme-media-1 keeps it on GitHub and
+# in every full clone. After changing docs/media/marketing/web, commit, tag that commit readme-media-<next>, push the
+# tag, set this to its full id and run --pages.
+MEDIA_COMMIT = "8ef659bb7183268cc4b00478d4b5bdd5528dc270"
 RAW_COMMIT = "https://raw.githubusercontent.com/korallis/KstyleUI/{}/"
-
-
-def media_commit():
-    """The full id of the last commit that changed the README's pictures. Poster links name it, so a README read on
-    any branch, tag or old commit opens the loops it was made with; commit new art, then rerun --pages."""
-    return subprocess.run(["git", "log", "-1", "--format=%H", "--", "docs/media/marketing/web"], cwd=ROOT,
-                          check=True, capture_output=True, text=True).stdout.strip()
 
 # Stills: name -> (source, width). A source "stage:" is a Blender render; any other is a picture under docs/media.
 STILLS = {
@@ -537,7 +535,7 @@ def picture_alt(page, alt, kind, name):
 def render(master, page):
     """The master description as page "github" (README) or "store" (CurseForge and Wago)."""
     out, rows = [], []
-    raw = RAW_COMMIT.format(media_commit()) if page == "github" else None
+    raw = RAW_COMMIT.format(MEDIA_COMMIT)
 
     def flush():
         if rows:

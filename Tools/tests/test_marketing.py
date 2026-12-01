@@ -141,21 +141,11 @@ class MarketingImages(unittest.TestCase):
 
     def test_poster_links_open_their_own_file_and_say_what_a_click_does(self):
         """GitHub's file viewer shows no AVIF, and a ?raw=true link clicked on the README page opens an error page,
-        so the README links each poster to its file on raw.githubusercontent.com, where it plays. The owner chose to
-        pin those links to one commit that holds the README's own pictures. The poster is the link's only content,
-        so its alt names the action for screen readers."""
+        so the README links each poster to its file on raw.githubusercontent.com, where it plays. The poster is the
+        link's only content, so its alt names the action for screen readers."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         rows = re.findall(r'<a href="' + POSTER_HOST.format(f"({COMMIT})") + r'(docs/media/marketing/web/([a-z]+)\.(avif|webp))"><img '
                           r'src="docs/media/marketing/web/poster-([a-z]+)\.webp" width="\d+" alt="([^"]+)"', readme)
-        commits = {commit for commit, *_ in rows}
-        self.assertEqual(len(commits), 1, "Fix: every poster links to the same commit")
-        commit = commits.pop()
-        if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT).returncode:
-            self.skipTest("the pinned commit is not in this clone's history")
-        for _, path, *_ in rows:
-            pinned = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True).stdout
-            self.assertEqual(pinned, (ROOT / path).read_bytes(),
-                             f"Fix: commit the new art, then rerun --pages so {path} links to the commit holding it")
         rows = [(target, ext, poster, alt) for _, _, target, ext, poster, alt in rows]
         store = M.render(MASTER.read_text(encoding="utf-8"), "store")
         rows += [(target, ext, poster, alt) for alt, poster, target, ext in re.findall(
@@ -167,6 +157,25 @@ class MarketingImages(unittest.TestCase):
             loop = M.POSTERS[poster] is not None
             self.assertEqual(ext in ("avif", "gif"), loop, poster)
             self.assertTrue(alt.startswith("Play the clip: " if loop else "Open the full picture: "), alt)
+
+    def test_poster_links_open_the_readmes_own_pictures(self):
+        """The owner chose to keep each README's poster clips matched to its own pictures: every link names one
+        commit, kept by a readme-media tag, whose files equal the README's."""
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        links = re.findall(r'<a href="' + POSTER_HOST.format(f"({COMMIT})") + r'(docs/media/marketing/web/[a-z]+\.(?:avif|webp))"', readme)
+        self.assertEqual(len(links), len(M.POSTERS))
+        commit = links[0][0]
+        self.assertEqual({c for c, _ in links}, {commit}, "Fix: every poster links to the same commit")
+        if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, capture_output=True).returncode:
+            shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT,
+                                     capture_output=True, text=True).stdout.strip() == "true"
+            if shallow:
+                self.skipTest("a shallow clone holds no history to compare the pinned pictures with")
+            self.fail(f"{commit} is missing: fetch the readme-media tags, or tag and push the commit the links name")
+        for _, path in links:
+            pinned = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True).stdout
+            self.assertEqual(pinned, (ROOT / path).read_bytes(),
+                             f"Fix: tag the commit holding the new {path}, set MEDIA_COMMIT to it and rerun --pages")
 
     def test_pages_stay_light(self):
         """The owner asked for "highly optimised" pages: GitHub fetches every README picture as the page opens, so
