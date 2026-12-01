@@ -1,6 +1,6 @@
 # KstyleUI roadmap
 
-The v0.4.0 release brings class crest and cooldown work, with further in-game tuning and fixes guided by feedback.
+The v0.4.0.1 hotfix brings the v0.4.0 class crest and cooldown work in a smaller download, with further in-game tuning and fixes guided by feedback.
 
 ## v0.4.0 — class crests and cooldowns
 

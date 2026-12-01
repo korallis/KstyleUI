@@ -3686,8 +3686,6 @@
 	"Settings window width in interface units; release the slider to apply.": "设置窗口的宽度，以界面单位计；松开滑块后生效。",
 	"Settings you change from search results are listed first in later searches.": "你在搜索结果中更改的设置会在之后的搜索中排在最前。",
 	"Setup": "设置",
-	"Setup keeps Replace this one and Apply on screen when every Edit Mode layout is in use, so you can pick one to replace.": "当所有编辑模式布局都已占用时，设置会保留“替换此布局”和“应用”，让你选择要替换的布局。",
-	"Setup's Your addons step draws its switches and dropdowns whole the first time it opens.": "设置的“你的插件”步骤在首次打开时就完整绘制开关和下拉菜单。",
 	"Setup's summary asks for a reload only once Reload shows, and updates at once when you turn the replacement off.": "设置总览只在显示“重新加载”时才提示重新加载，并会在你关闭替换后立即更新。",
 	"Shade darkness": "变暗程度",
 	"Shade every other row of the list.": "列表隔行加深。",

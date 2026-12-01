@@ -3686,8 +3686,6 @@
 	"Settings window width in interface units; release the slider to apply.": "Largeur de la fenêtre en unités d’interface ; relâchez pour appliquer.",
 	"Settings you change from search results are listed first in later searches.": "Les réglages modifiés depuis les résultats apparaissent en premier lors des recherches suivantes.",
 	"Setup": "Configuration",
-	"Setup keeps Replace this one and Apply on screen when every Edit Mode layout is in use, so you can pick one to replace.": "La configuration garde Remplacer celui-ci et Appliquer à l'écran quand toutes les dispositions du Mode Édition sont utilisées, pour que vous choisissiez celle à remplacer.",
-	"Setup's Your addons step draws its switches and dropdowns whole the first time it opens.": "L'étape Vos addons de la configuration dessine entièrement ses interrupteurs et listes déroulantes dès sa première ouverture.",
 	"Setup's summary asks for a reload only once Reload shows, and updates at once when you turn the replacement off.": "Le résumé de la configuration ne demande de recharger qu'une fois Recharger affiché, et se met à jour aussitôt quand vous désactivez le remplacement.",
 	"Shade darkness": "Intensité de l'assombrissement",
 	"Shade every other row of the list.": "Ombre une ligne sur deux de la liste.",
