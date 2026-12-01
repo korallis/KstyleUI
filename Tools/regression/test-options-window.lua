@@ -229,7 +229,7 @@ do
 	assert(element.opts.minWidth < element.opts.maxWidth and element.opts.minHeight < element.opts.maxHeight)
 
 	local pages = railPages(ns)
-	assert(table.concat(pages, "|") == "General|Elements|Unit Frames|Minimap|Chat|Profiles|About", "rail pages: " .. table.concat(pages, "|"))
+	assert(table.concat(pages, "|") == "General|Panels|Elements|Unit Frames|Minimap|Chat|Profiles|About", "rail pages: " .. table.concat(pages, "|"))
 	assert(ns.Window.State().page == "General", "the window opens on General")
 end
 
@@ -240,7 +240,7 @@ do
 	local sections = railSections(ns)
 	assert(sections[1] == "HUD" and sections[2] == "Accent" and has(sections, "Panel appearance"), "General's level-1 headers sit under it in the rail, the HUD style first: " .. table.concat(sections, "|"))
 	local entries = O.Labels(parts.rail:GetData())
-	assert(entries[1] == "General" and entries[2] == "HUD" and entries[#sections + 2] == "Elements", "the sections follow their page and the next page follows them: " .. table.concat(entries, "|"))
+	assert(entries[1] == "General" and entries[2] == "HUD" and entries[#sections + 2] == "Panels", "the sections follow their page and the next page follows them: " .. table.concat(entries, "|"))
 	assert(ns.Window.State().section == 1, "the first section is current while the rows sit at their top")
 
 	local function firstRow()

@@ -371,7 +371,7 @@ local function SavePosition()
 	K.Call(set, Pages.WINDOW_KEY, "y", floor((cy * ws - ry * rs) / rs + 0.5))
 end
 
-local function EnterLayout()
+local function EnterLayout(key)
 	if InCombatLockdown() then
 		K.Print(L["Layout Mode opens after combat."])
 		return
@@ -384,7 +384,15 @@ local function EnterLayout()
 		return
 	end
 	win:Close()
-	K.Call(enter)
+	local ok, entered = K.Call(enter)
+	local mode = layout.Mode
+	if ok and entered and type(key) == "string" and type(mode) == "table" and type(mode.Select) == "function" then
+		K.Call(mode.Select, key)
+	end
+end
+
+function Window.EnterLayout(key)
+	EnterLayout(key)
 end
 
 local function AskReset()

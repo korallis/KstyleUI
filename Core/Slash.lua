@@ -6,6 +6,7 @@ local format = string.format
 
 local USAGE = {
 	"/kstyle - " .. L["open the settings"],
+	"/kstyle panels - " .. L["show or hide each panel"],
 	"/kstyle layout - " .. L["enter or leave Layout Mode"],
 	"/kstyle setup - " .. L["run the first-run setup again"],
 	"/kb - " .. L["hover a button and press a key to bind it"],
@@ -101,6 +102,9 @@ local COMMANDS = {
 	end,
 	[""] = function()
 		ns.Options.Open()
+	end,
+	panels = function()
+		ns.Options.Open("Panels")
 	end,
 	layout = function()
 		local Layout = ns.Layout

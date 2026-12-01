@@ -264,6 +264,7 @@ The effects that animate Medallions (motion level, priorities, the 3D model pool
 | Command | Action |
 | --- | --- |
 | `/kstyle` | `Options.Open()` |
+| `/kstyle panels` | `Options.Open("Panels")`: the settings window's Panels page, one Show switch per panel |
 | `/kstyle layout` | `KstyleUI.Layout.Toggle()` |
 | `/kstyle setup` | `KstyleUI.Setup.Open()` |
 | `/kstyle test` | `DevTest.Run()` |

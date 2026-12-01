@@ -1265,9 +1265,200 @@ local function TasksItems()
 	return items
 end
 
+-- Session memory only: the Panels page writes nothing but each element's existing shown field, so the rule a Show switch hid is forgotten on reload and On then brings back Always.
+local hiddenRules = {}
+-- QoL registers no Layout element, so an off QoL would promise panels that never appear.
+local NO_PANELS = { QoL = true }
+
+local function ModuleRank(module)
+	for i, name in ipairs(MODULE_ORDER) do
+		if name == module then
+			return i
+		end
+	end
+	return #MODULE_ORDER + 1
+end
+
+local function ModuleOn(module)
+	if module == nil or K.Features.modules[module] == nil then
+		return true
+	end
+	return K.Modules.IsRunning(module) == true
+end
+
+local function HasShownRow(element)
+	local opts = type(element.opts) == "table" and element.opts or {}
+	if element.key == Pages.WINDOW_KEY or opts.window == true then
+		return false
+	end
+	if type(opts.fields) ~= "table" then
+		return true
+	end
+	for _, field in ipairs(opts.fields) do
+		if field == "shown" then
+			return true
+		end
+	end
+	return false
+end
+
+function Pages.PanelGroups()
+	local groups, byModule = {}, {}
+	for _, element in ipairs(Pages.Elements(true)) do
+		local module = element.module or "Other"
+		local on = ModuleOn(element.module)
+		if HasShownRow(element) and (element.live or not on) then
+			local group = byModule[module]
+			if not group then
+				group = { module = module, rank = ModuleRank(module), at = #groups + 1, on = on, elements = {} }
+				byModule[module] = group
+				groups[#groups + 1] = group
+			end
+			group.elements[#group.elements + 1] = element
+		end
+	end
+	table.sort(groups, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
+		end
+		return a.at < b.at
+	end)
+	return groups, byModule
+end
+
+function Pages.PanelShown(key)
+	local settings = ElementSettings(key)
+	local rule = settings and settings.shown
+	if type(rule) ~= "string" then
+		return FALLBACK.shown
+	end
+	return rule
+end
+
+function Pages.ShowPanel(key, on)
+	local set = LayoutFn("Set")
+	if not set then
+		return false
+	end
+	local rule = Pages.PanelShown(key)
+	if on then
+		if rule ~= "never" then
+			return true
+		end
+		local ok, done = K.Call(set, key, "shown", hiddenRules[key] or FALLBACK.shown)
+		if ok and done then
+			hiddenRules[key] = nil
+		end
+		return ok and done
+	end
+	if rule == "never" then
+		return true
+	end
+	local ok, done = K.Call(set, key, "shown", "never")
+	if ok and done then
+		hiddenRules[key] = rule
+	end
+	return ok and done
+end
+
+local function RuleLabel(rule)
+	for _, option in ipairs(Choices("SHOWN_OPTIONS", SHOWN)) do
+		if option.value == rule then
+			return option.label
+		end
+	end
+	return tostring(rule)
+end
+
+local function PanelHelp(element, on, moduleLabel)
+	if not on then
+		return format(L["Turn on Enable %s to use it."], moduleLabel)
+	end
+	local rule = Pages.PanelShown(element.key)
+	if rule == "never" then
+		local earlier = hiddenRules[element.key]
+		if earlier and earlier ~= FALLBACK.shown then
+			return format(L["Hidden. On brings back %s."], RuleLabel(earlier))
+		end
+		return L["Hidden."]
+	end
+	if rule ~= FALLBACK.shown then
+		return format(L["Shown: %s."], RuleLabel(rule))
+	end
+	return nil
+end
+
+function Pages.HiddenPanels()
+	local keys = {}
+	for _, group in ipairs((Pages.PanelGroups())) do
+		if group.on then
+			for _, element in ipairs(group.elements) do
+				if Pages.PanelShown(element.key) == "never" then
+					keys[#keys + 1] = element.key
+				end
+			end
+		end
+	end
+	return keys
+end
+
+local function PanelsItems()
+	local items = {}
+	items[#items + 1] = { kind = "note", page = "Panels", label = L["Show only the panels you want. A panel attached to one you hide goes back to its own saved place."] }
+	NoLayoutNote(items, "Panels")
+	local groups, byModule = Pages.PanelGroups()
+	for _, group in ipairs(groups) do
+		local moduleLabel = Pages.ModuleLabel(group.module)
+		items[#items + 1] = { kind = "header", level = 1, label = moduleLabel, page = "Panels" }
+		for _, element in ipairs(group.elements) do
+			local key, on = element.key, group.on
+			items[#items + 1] = {
+				kind = "panel", page = "Panels", element = key, label = element.label or key,
+				help = PanelHelp(element, on, moduleLabel), disabled = not on or nil,
+				get = function() return Pages.PanelShown(key) ~= "never" end,
+				set = function(value) Pages.ShowPanel(key, value) end,
+				move = function() ns.Window.EnterLayout(key) end,
+			}
+		end
+	end
+	local off = {}
+	for _, module in ipairs(ModuleNames()) do
+		if not byModule[module] and not NO_PANELS[module] and K.Features.modules[module] ~= nil and not ModuleOn(module) then
+			off[#off + 1] = module
+		end
+	end
+	if #off > 0 then
+		items[#items + 1] = { kind = "header", level = 1, label = L["Modules that are off"], page = "Panels" }
+		for _, module in ipairs(off) do
+			local label = Pages.ModuleLabel(module)
+			items[#items + 1] = {
+				kind = "button", page = "Panels", label = label, help = format(L["Turn on Enable %s to list its panels here."], label),
+				buttons = { { label = L["Open"], onClick = function()
+					ns.Window.Jump({ page = module, module = module, key = "enabled" })
+				end } },
+			}
+		end
+	end
+	if #groups > 0 then
+		items[#items + 1] = {
+			kind = "button", page = "Panels", label = L["Show all"], help = L["Turns every hidden panel back on."],
+			disableWhen = function() return #Pages.HiddenPanels() == 0 end,
+			buttons = { { label = L["Show all"], onClick = function()
+				for _, key in ipairs(Pages.HiddenPanels()) do
+					Pages.ShowPanel(key, true)
+				end
+			end } },
+		}
+	elseif Pages.HasLayout() and #off == 0 then
+		items[#items + 1] = { kind = "note", label = L["No element has registered with Layout Mode yet."], page = "Panels" }
+	end
+	return items
+end
+
 function Pages.List()
 	local pages = {
 		{ id = "General", label = L["General"], Items = GeneralItems, reset = ResetGeneral, builtinPreview = GeneralPreview },
+		{ id = "Panels", label = L["Panels"], Items = PanelsItems, builtinPreview = function() return K.Store.Account().optionsPreviewAll ~= false and Pages.HasLayout() and ns.Preview.Screen or nil end },
 		{
 			id = "Elements", label = L["Elements"], Items = ElementsItems, builtinPreview = function() return K.Store.Account().optionsPreviewAll ~= false and Pages.HasLayout() and ns.Preview.Screen or nil end,
 			reset = function()
