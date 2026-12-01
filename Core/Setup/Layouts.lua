@@ -1485,7 +1485,7 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 			ns.Widgets.RestyleAll()
 		end
 		local name = ns.Layout.Setting("preset")
-		if Setup.EditMode and Setup.EditMode.Epoch() == at and Setup.EditMode.ActiveName() == name then
+		if at and Setup.EditMode.Epoch() == at and Setup.EditMode.ActiveName() == name then
 			Setup.EditMode.Restyle(name, Setup.Story(name, Setup.GuideLoaded()))
 		end
 	end)

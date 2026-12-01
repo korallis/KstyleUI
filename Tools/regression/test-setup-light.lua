@@ -283,7 +283,8 @@ end
 
 -- With KstyleUI DPS active from an earlier full setup, a restyle queued in combat (a minimap change, with Blizzard's
 -- cooldown viewers back in their default places so the restyle would place them) is cancelled by a Light Apply in that
--- combat, and stays cancelled when Restore backup puts Setup.light back to false before combat ends. Interface size is
+-- combat; minimap, cooldown and HUD style restyles asked for under the Light setup are never queued; and neither kind
+-- writes when Restore backup puts Setup.light back to false before combat ends. Interface size is
 -- already 100% with Auto off, so neither the Light Apply nor Restore changes the size and queues a restyle of its own.
 do
 	local env, K, state = Boot()
@@ -310,12 +311,49 @@ do
 	Apply(env, K)
 	W.Click(K.Setup.window.later)
 	Settle(env)
+	-- The same automatic writers fire again under the Light setup, still in combat: none may queue a write that
+	-- Restore would let through.
+	K.Callbacks.Fire("SettingChanged", "Minimap", "enabled", true, false)
+	K.Callbacks.Fire("SettingChanged", "Cooldowns", "attached", true, false)
+	K.Callbacks.Fire("HudStyleChanged")
+	Settle(env)
 	assert(K.Profiles.Restore(), "Restore backup in combat")
 	assert(K.Store.Module("Setup").light == false, "Restore puts back the profile from before the Light setup")
 	env.SetCombat(false)
 	Settle(env)
 	assert(state.attempts == attempts, "no queued restyle writes after a Light Apply and Restore in combat: " .. tostring(attempts) .. " then " .. tostring(state.attempts))
 	assert(Same(state.saved[index], primed), "KstyleUI DPS keeps its systems as they were")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- The login durability check restyles an active KstyleUI layout whose durability frame Blizzard put back in its default
+-- place. Logging in under the Light setup in combat, then restoring the backup before combat ends, must not let that
+-- restyle through; logging in after a full setup still restyles, so the check would see a write.
+for _, light in ipairs({ false, true }) do
+	local env, K = W.New({ boot = false })
+	W.CoreEnv.LoadSaved(env)
+	local state = { saved = {}, active = 1 }
+	Fake.Install(env, state)
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = false }), "the full setup before login")
+	env.RunTimers()
+	local _, index = Fake.Named(state, "KstyleUI DPS")
+	for _, system in ipairs(state.saved[index].systems) do
+		if system.system == env.Enum.EditModeSystem.DurabilityFrame then system.isInDefaultPosition = true end
+	end
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = light }), "the setup applied before login")
+	local attempts = state.attempts
+	env.SetCombat(true)
+	W.CoreEnv.Login(env)
+	env.RunTimers()
+	assert(K.Profiles.Restore(), "Restore backup in combat after login")
+	env.RunTimers()
+	env.SetCombat(false)
+	env.RunTimers()
+	if light then
+		assert(state.attempts == attempts, "a login under the Light setup queues no durability restyle that Restore lets through: " .. attempts .. " then " .. state.attempts)
+	else
+		assert(state.attempts > attempts, "a login after the full setup restyles the durability frame")
+	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

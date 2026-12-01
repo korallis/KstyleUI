@@ -813,7 +813,7 @@ end
 local epoch = 0
 
 function EditMode.Epoch()
-	return epoch
+	return not Light() and epoch
 end
 
 function EditMode.Cancel()
@@ -821,7 +821,8 @@ function EditMode.Cancel()
 end
 
 function EditMode.Queue(fn, at)
-	at = at or epoch
+	if at == nil then at = EditMode.Epoch() end
+	if not at then return end
 	ns.Combat.Queue(function()
 		if at == epoch then fn() end
 	end)
@@ -1047,11 +1048,11 @@ function EditMode.Restyle(name, story, stamped)
 end
 
 function EditMode.PlaceRows()
-	if queued then
+	local at = EditMode.Epoch()
+	if queued or not at then
 		return
 	end
 	queued = true
-	local at = epoch
 	local function Write()
 		EditMode.Queue(WriteRows, at)
 	end
@@ -1064,8 +1065,8 @@ end
 
 ns.Events.Register("Setup.Durability", "PLAYER_LOGIN", function()
 	ns.Events.Unregister("Setup.Durability", "PLAYER_LOGIN")
-	if not EditMode.Available() then return end
-	local at = epoch
+	local at = EditMode.Available() and EditMode.Epoch()
+	if not at then return end
 	C_Timer.After(0, function()
 		EditMode.Queue(function()
 			local all, _, active = Read()
