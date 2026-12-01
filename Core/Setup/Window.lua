@@ -347,7 +347,7 @@ end
 local function WelcomeNote()
 	local later = ns.Store.Module("Setup").closeBehaviour == "later"
 	local text = later and L["Close or press Escape to set up later. Only Apply changes your interface."]
-		or L["Close this window and KstyleUI applies the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."]
+		or L["Close this window and KstyleUI applies your current picks, which start as the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."]
 	if later and ns.Store.Module("ProfileTools").backups then text = text .. " " .. L["A backup is saved before Apply."] end
 	return text
 end
@@ -356,7 +356,7 @@ local function WelcomeSteps(page)
 	local addons = #Setup.Choice().addons > 0
 	Widgets.SetText(page.caption, addons and L["Five steps"] or L["Four steps"])
 	page.list:SetText(L["1. Pick a HUD style: Medallions or Frames."]
-		.. "\n" .. L["2. Pick a layout: DPS, Tank or Healer."] .. "\n" .. L["3. Choose the modules you want."]
+		.. "\n" .. L["2. Pick a layout: DPS, Tank, Healer or Light."] .. "\n" .. L["3. Choose the modules you want."]
 		.. "\n" .. (addons and L["4. Choose how KstyleUI works with your addons."] .. "\n" .. L["5. Apply, then reload."] or L["4. Apply, then reload."]))
 end
 
@@ -380,7 +380,7 @@ local function BuildClassicWelcome(page)
 	WelcomeSteps(page)
 	local note = Paragraph(page, "body", "text", 520)
 	Widgets.Point(note, "TOPLEFT", list, "BOTTOMLEFT", 0, -gap("gapHuge"))
-	note:SetText(L["Close this window and KstyleUI applies the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."])
+	note:SetText(L["Close this window and KstyleUI applies your current picks, which start as the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."])
 	return title, note
 end
 
@@ -440,7 +440,7 @@ local function BuildBrandedWelcome(page)
 	Widgets.Point(list, "TOPLEFT", caption, "BOTTOMLEFT", 0, -gutter)
 	local note = Paragraph(page, "body", "text", width - pad * 2)
 	Widgets.Point(note, "BOTTOMLEFT", page, "BOTTOMLEFT", pad, gutter)
-	note:SetText(L["Close this window and KstyleUI applies the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."])
+	note:SetText(L["Close this window and KstyleUI applies your current picks, which start as the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."])
 	page.hero, page.pictures, page.features, page.caption, page.list = hero, pictures, features, caption, list
 	WelcomeSteps(page)
 	page.title, page.note, page.body, page.version = title, note, body, version

@@ -141,6 +141,12 @@ local function picks(only, module)
 	return only == nil or only[module] == true
 end
 
+local function presetOwns(bar)
+	local kind = ns.Store.Defaults("ActionBars") and ns.Store.Module("ActionBars").extraBarsApplied
+	if not Layouts.EXTRA_BAR_KINDS[kind] then return false end
+	return bar == "bar4" or bar == "bar5" or ((bar == "bar1" or bar == "bar2") and Layouts.ExtraBarsMain(kind) ~= nil)
+end
+
 local function writeLayout(name, only)
 	local hud = ns.HudStyle.Current()
 	local positions = Layouts.Positions(name, "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
@@ -158,7 +164,7 @@ local function writeLayout(name, only)
 	if only then
 		for key in pairs(positions) do
 			local element = Layouts.Element(key)
-			if not (element and only[element.module] == true) then positions[key] = nil end
+			if not (element and only[element.module] == true) or presetOwns(key:match("^actionbars%.(bar%d)$")) then positions[key] = nil end
 		end
 	end
 	for key, position in pairs(positions) do
@@ -218,7 +224,7 @@ local function writeSettings(name, only)
 	local written, skipped = 0, 0
 	for _, entry in ipairs(Layouts.Settings(name)) do
 		local default
-		if Setup.Available(entry.module) and picks(only, entry.module) then
+		if Setup.Available(entry.module) and picks(only, entry.module) and not (only and entry.module == "ActionBars" and presetOwns(entry.key:match("^(bar%d)%."))) then
 			default = lookup(ns.Store.Defaults(entry.module), entry.key)
 		end
 		if default ~= nil and type(default) == type(entry.value) then
@@ -296,10 +302,14 @@ local function EditModeChanged()
 	end
 end
 
+local lightApplies = 0
+
 local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
 	local backup = ns.Profiles.RestorePoint()
+	local queuedAt = lightApplies
 	ns.Combat.Queue(function()
+		if queuedAt ~= lightApplies then return end
 		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
 	end)
@@ -387,23 +397,24 @@ function Setup.Apply(picked)
 		end
 	end
 	ns.Options.Write("Setup", "light", light)
-	local on, off = {}, {}
+	local on, off, chosen = {}, {}, {}
 	local modules = type(picked.modules) == "table" and picked.modules or {}
 	for _, entry in ipairs(PICKER) do
 		local name = entry.name
 		if Setup.Available(name) then
 			local value = modules[name] == true
+			chosen[name] = value
 			ns.Options.Write(name, "enabled", value)
 			local list = value and on or off
 			list[#list + 1] = name
 		end
 	end
-	local only = light and modules or nil
+	local only = light and chosen or nil
 	local moved, saved = writeLayout(layout, only)
 	local written, skipped = writeSettings(layout, only)
 	for path, value in pairs(picked.addonSettings or {}) do
 		local module, key = path:match("^([^%.]+)%.(.+)$")
-		ns.Options.Write(module, key, value)
+		if not (only and only[module] == false) then ns.Options.Write(module, key, value) end
 	end
 	local setup = ns.Store.Module("Setup")
 	if setup.looks and picked.look then Setup.Looks.Apply(picked.look) end
@@ -422,11 +433,12 @@ function Setup.Apply(picked)
 		ns.Call(ns.Options.Write, "HudStyle", "style", hudStyle)
 		applying = false
 	end
-	if light and (hudStyle or ns.HudStyle.Saved()) == "medallions" then
+	if light and chosen.ActionBars and (hudStyle or ns.HudStyle.Saved()) == "medallions" then
 		if (Store.Defaults("ActionBars") or {}).slab ~= nil then ns.Options.Write("ActionBars", "slab", false) end
 		if (Store.Defaults("Crest") or {}).placement ~= nil then ns.Options.Write("Crest", "placement", "free") end
 	end
 	if light then
+		lightApplies = lightApplies + 1
 		Setup.EditMode.Forget()
 	else
 		WriteEditMode(layout, picked.replaceLayout, again)

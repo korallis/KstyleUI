@@ -72,6 +72,13 @@ do
 	local choice = K.Setup.Choice()
 	assert(choice.light == true and choice.layout == "DPS", "the Light card picks the Light setup on the DPS places")
 	assert(panel.cards.Light.selected and not panel.cards.DPS.selected, "the Light card shows as the picked one")
+	K.Setup.Go(1)
+	Settle(env)
+	local welcome = K.Setup.window.pages[1]
+	for _, variant in ipairs({ welcome.classic, welcome.branded }) do
+		assert(variant.list:GetText():find("DPS, Tank, Healer or Light", 1, true), "the welcome steps name the Light card")
+		assert(variant.note:GetText():find("applies your current picks", 1, true), "the welcome note says closing applies the current picks")
+	end
 	K.Setup.Go(4)
 	Settle(env)
 	for _, name in ipairs(MODULES) do
@@ -194,6 +201,26 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- The same, with Restore backup pressed before combat ends: Restore puts back Setup.light = false, and the full Apply's
+-- write, cancelled by the Light Apply, stays cancelled, so no layout appears that Restore never captured.
+do
+	local env, K, state = Boot()
+	K.Setup.Open()
+	Settle(env)
+	env.SetCombat(true)
+	Apply(env, K)
+	Pick(env, K, "Light")
+	Apply(env, K)
+	W.Click(K.Setup.window.later)
+	Settle(env)
+	assert(K.Profiles.Restore(), "Restore backup in combat")
+	assert(K.Store.Module("Setup").light == false, "Restore puts back the profile from before setup")
+	env.SetCombat(false)
+	Settle(env)
+	Untouched(state, "a full Apply, a Light Apply and Restore in combat, after combat ends")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- Every account layout is taken, so a full Apply fails to write Edit Mode and the summary offers the replacement menu
 -- and Try again. Picking Light reads no Edit Mode result: none of them stays on the summary.
 do
@@ -269,9 +296,17 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	local env, K = AB.New({ width = 3456, height = 2234, setup = function(e) Fake.Install(e, state) end })
 	AB.Enable(env, K)
 	assert(K.Store.Module("ActionBars").slab ~= false and K.Store.Module("Crest").placement == "slab", style .. ": the slab starts joined, the crest in it")
-	K.Options.Write("ActionBars", "extraBarsLayout", "beside")
+	local preset = style == "medallions" and "fives" or "beside"
+	if style == "frames" then K.Options.Write("HudStyle", "style", "frames") end
+	K.Options.Write("ActionBars", "extraBarsLayout", preset)
 	env.RunTimers()
-	assert(K.Store.Module("ActionBars").extraBarsApplied == "beside", style .. ": the player's Extra bars preset is in place")
+	assert(K.Store.Module("ActionBars").extraBarsApplied == preset, style .. ": the player's Extra bars preset is in place")
+	local owned = preset == "fives" and { "bar1", "bar2", "bar4", "bar5" } or { "bar4", "bar5" }
+	local shape = {}
+	for _, bar in ipairs(owned) do
+		local cfg = K.Store.Module("ActionBars")[bar]
+		shape[bar] = { rows = cfg.rows, perRow = cfg.perRow, showEmpty = cfg.showEmpty, growth = cfg.growth }
+	end
 	local attempts = state.attempts or 0
 	assert(K.Setup.Apply({ layout = "DPS", modules = { ActionBars = true }, hudStyle = style, light = true }), style .. ": the Light Apply")
 	env.RunTimers()
@@ -283,7 +318,12 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	end
 	assert(math.abs(K.Scale.AppliedUserScale() - 1) < 1e-6, style .. ": the HUD is drawn at size 1 at 3456x2234: " .. tostring(K.Scale.AppliedUserScale()))
 	assert((state.attempts or 0) == attempts, style .. ": no Edit Mode write")
-	assert(bars.extraBarsLayout == "beside" and bars.extraBarsApplied == "beside", style .. ": the Light setup keeps the player's Extra bars preset")
+	assert(bars.extraBarsLayout == preset and bars.extraBarsApplied == preset, style .. ": the Light setup keeps the player's Extra bars preset")
+	for _, bar in ipairs(owned) do
+		local cfg, was = bars[bar], shape[bar]
+		assert(cfg.rows == was.rows and cfg.perRow == was.perRow and cfg.showEmpty == was.showEmpty and cfg.growth == was.growth,
+			style .. ": the " .. preset .. " Extra bars preset keeps " .. bar .. "'s rows, buttons per row, empty slots and growth")
+	end
 	assert(bars.bar3.showEmpty == false, style .. ": Action Bars is picked, so the DPS layout's bar settings are written")
 	assert(K.Profiles.Restore(), style .. ": Restore backup")
 	env.RunTimers()
@@ -292,7 +332,8 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- Action Bars left off: the Light setup writes none of its DPS settings and leaves its panels where the player put them.
+-- Action Bars left off, under Medallions: the Light setup writes none of its DPS settings or seeded add-on settings, leaves
+-- its panels where the player put them and leaves the slab joined and the crest in it.
 do
 	local state = { saved = {}, active = 1 }
 	local env, K = AB.New({ width = 1920, height = 1080, setup = function(e) Fake.Install(e, state) end })
@@ -300,10 +341,13 @@ do
 	K.Options.Write("ActionBars", "bar3.showEmpty", true)
 	K.Options.Write("ActionBars", "bar1.perRow", 6)
 	K.Store.Layout()["actionbars.bar2"] = { anchor = "TOP", x = 40, y = -80 }
-	assert(K.Setup.Apply({ layout = "DPS", modules = {}, hudStyle = "frames", light = true }), "the Light Apply with Action Bars off")
+	local seeded = { ["ActionBars.bar6.showEmpty"] = not K.Store.Module("ActionBars").bar6.showEmpty }
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, hudStyle = "medallions", light = true, addonSettings = seeded }), "the Light Apply with Action Bars off")
 	env.RunTimers()
 	local bars = K.Store.Module("ActionBars")
 	assert(bars.bar3.showEmpty == true and bars.bar1.perRow == 6, "Action Bars is left off, so its settings stay the player's")
+	assert(bars.bar6.showEmpty ~= seeded["ActionBars.bar6.showEmpty"], "Action Bars is left off, so a seeded add-on setting for it is not written")
+	assert(bars.slab ~= false and K.Store.Module("Crest").placement == "slab", "Action Bars is left off, so the slab stays joined and the crest in it")
 	local bar2 = K.Store.Layout()["actionbars.bar2"]
 	assert(bar2 and bar2.anchor == "TOP" and bar2.x == 40 and bar2.y == -80, "Action Bars is left off, so bar 2 stays where the player put it")
 	assert(#env._errors == 0, tostring(env._errors[1]))
