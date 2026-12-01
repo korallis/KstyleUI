@@ -406,7 +406,7 @@ ns.Locale.Add({
 	["Aspect sigil"] = "Sello de aspecto",
 	["At or above this health percentage the full health colour holds."] = "A partir de este porcentaje de salud se mantiene el color de salud completa.",
 	["At or below this health percentage the low health colour holds."] = "Hasta este porcentaje de salud se mantiene el color de salud baja.",
-	["At small interface sizes, data strip text stays inside its plates and zone names fit on Crest medallion and Crest ring."] = "Con una interfaz peque\195\177a, el texto de la barra de datos cabe en sus placas y los nombres de zona caben en Medall\195\179n de emblema y Anillo de emblema.",
+	["At small interface sizes, data strip text stays inside its plates and zone names fit on Crest medallion and Crest ring."] = "Con una interfaz peque\195\177a, el texto de la barra de datos cabe en sus placas y los nombres de zona caben en Medall\195\179n con blas\195\179n y Anillo con blas\195\179n.",
 	["At the bank, move gold to or from the Warband bank so you keep the amount below."] = "En el banco, mueve oro al banco de la banda o desde \195\169l para que te quede la cantidad de abajo.",
 	["At the end"] = "Al final",
 	["At the start"] = "Al principio",
