@@ -1,4 +1,4 @@
--- test-actionbars-crest-orb.lua: every class's crest centrepiece (KstyleUI_ActionBars/SlabOrb.lua) for the mage, hunter, rogue, warrior and paladin, and the mage's rail (SlabRail.lua). The owner asked for the crest's centrepiece to be a power orb tied to the spell effects, clearly showing procs and cooldowns without the Cooldown Manager, and the KSTY-507 plan rebuilt every class's centrepiece as one dark glass orb in the tree's colour, still set in the vessel of the player's race until that vessel is retired: the light fills as the tree's great cooldown returns (Arcane Power, Combustion, Cold Snap else Ice Block; Bestial Wrath or Rapid Fire; Cold Blood, Adrenaline Rush or Premeditation, else Vanish or Evasion; Sweeping Strikes, Death Wish or Last Stand; Divine Favor or Templar's Bulwark) and is grey glass while spent, follows a window or stacks where the tree has one (Expose Prey, Vengeance), and the tree's procs light as sigils inside it, Heating Up, Reckless Swings and Reckoning a share of the rim per stack. The bow, vial, shield and hammer named below are the hunter's, rogue's, warrior's and paladin's orbs, by the names their pieces had before the glass. The rail stands the other cooldowns and racials the owner named, the Shot timer, Stealth veil, Shield Block ward, Holy Shield and the oath stay over the orb, the orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb's event animations are in test-actionbars-crest-orb-events.lua.
+-- test-actionbars-crest-orb.lua: every class's crest centrepiece (KstyleUI_ActionBars/SlabOrb.lua) for the mage, hunter, rogue, warrior and paladin, and the mage's rail (SlabRail.lua). The owner asked for the crest's centrepiece to be a power orb tied to the spell effects, clearly showing procs and cooldowns without the Cooldown Manager, and the KSTY-507 plan rebuilt every class's centrepiece as one dark glass orb in the tree's colour, with no race vessel round it: the light fills as the tree's great cooldown returns (Arcane Power, Combustion, Cold Snap else Ice Block; Bestial Wrath or Rapid Fire; Cold Blood, Adrenaline Rush or Premeditation, else Vanish or Evasion; Sweeping Strikes, Death Wish or Last Stand; Divine Favor or Templar's Bulwark) and is grey glass while spent, follows a window or stacks where the tree has one (Expose Prey, Vengeance), and the tree's procs light as sigils inside it, Heating Up, Reckless Swings and Reckoning a share of the rim per stack. The bow, vial, shield and hammer named below are the hunter's, rogue's, warrior's and paladin's orbs, by the names their pieces had before the glass. The rail stands the other cooldowns and racials the owner named, the Shot timer, Stealth veil, Shield Block ward, Holy Shield and the oath stay over the orb, the orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb's event animations are in test-actionbars-crest-orb-events.lua.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Piece, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Piece, R.Updating, R.Clean
 local Scene = dofile("Tools/render/scene.lua")
@@ -133,7 +133,7 @@ for _, case in ipairs({
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a mage's crest shows the power orb")
 	assert(orb.spec.spell == case.spell, case.school .. ": the orb holds the tree's great cooldown, not " .. tostring(orb.spec.spell))
 	assert(not Glass(orb, K, ns), case.school .. ": the orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
-	assert(Vessel(orb) == "Vessel" .. case.vessel, case.race .. ": the vessel is " .. case.vessel .. "'s, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	local seats = Seats(ns)
 	assert(not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the orb's cooldown to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -474,7 +474,7 @@ for _, case in ipairs({
 	if case.heat then
 		assert(#orb.procs[case.heat].fires == 3, "Heating Up has three stacks")
 		-- The owner asked for procs shown clearly: on a full Fire orb, fire drawn over the light itself was lost in its glare, so
-		-- each stack burns on the vessel's rim, outside the light, and its band is wide enough not to cut the ring's sides.
+		-- each stack burns on the glass's rim, outside the light, and its band is wide enough not to cut the ring's sides.
 		local light = orb.fill:GetWidth()
 		for n, fire in ipairs(orb.procs[case.heat].fires) do
 			assert(fire:GetWidth() > light, "Heating Up's stack " .. n .. " burns outside the light (" .. fire:GetWidth() .. " over " .. light .. ")")
@@ -557,16 +557,25 @@ do
 	Clean(env, K)
 end
 
+-- Unbuildable(env, K): the glass's refill arc is a texture only the orb asks for, so failing it fails the orb's build alone.
+local function Unbuildable(_, K)
+	local texture = K.Tokens.Texture
+	K.Tokens.Texture = function(token, ...)
+		if token == "glassArc" then error("no arc") end
+		return texture(token, ...)
+	end
+end
+
 -- An orb that fails to build claims nothing: Arcane Power stays on the rail.
 do
-	local env, K, ns = New("MAGE", { known = ARCANE, before = function(_, K) K.Medallions.Identity = function() error("no race") end end })
+	local env, K, ns = New("MAGE", { known = ARCANE, before = Unbuildable })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no orb shows, so none is held")
 	assert(Seats(ns):find(",power,", 1, true), "the rail keeps Arcane Power (" .. Seats(ns) .. ")")
 	Clean(env, K)
 end
 
--- The hunter's orb: each tree's light holds its own great cooldown, or Expose Prey's window on Survival, in the vessel of the
--- player's race; the rail stands the rest.
+-- The hunter's orb: each tree's light holds its own great cooldown, or Expose Prey's window on Survival, with no race vessel
+-- (the approved crest plan); the rail stands the rest.
 local BM = { 13165, 883, 75, 1130, 2643, 19574, 3045, 19577, 14305 }
 local MM = { 13165, 883, 75, 1130, 2643, 3045, 14305, 1310786, 20904 }
 local SV = { 13165, 883, 75, 1130, 2643, 3045, 19263, 14305, 1317257, 1310532 }
@@ -599,7 +608,7 @@ for _, case in ipairs({
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a hunter's crest shows the bow")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the bow holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
 	assert(not Glass(orb, K, ns), case.school .. ": the hunter's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the bow follows a window only on Survival with Expose Prey")
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the bow holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -852,7 +861,7 @@ do
 end
 
 -- The rogue's orb: each tree's light holds its own great cooldown (Cold Blood, Adrenaline Rush or Blade Flurry without it,
--- Premeditation), else Vanish or Evasion before the tree's spell is learned, in the vessel of the player's race; the rail
+-- Premeditation), else Vanish or Evasion before the tree's spell is learned, with no race vessel (the approved crest plan); the rail
 -- stands the rest.
 local ASSN = { 1752, 2098, 14177, 1857, 5277, 2983, 2094, 1329328 }
 local COMBAT = { 1752, 2098, 13750, 13877, 1857, 5277, 2983, 2094 }
@@ -889,7 +898,7 @@ for _, case in ipairs({
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a rogue's crest shows the vial")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the vial holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
 	assert(not Glass(orb, K, ns), case.school .. ": the rogue's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert(Over(orb) and not orb.window, case.school .. ": the sheen is drawn over the light, and the rogue's orb follows no window")
 	assert(Procs(orb) == case.procs, case.school .. ": the vial builds " .. case.procs .. ", not " .. Procs(orb))
 	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the vial holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
@@ -1133,7 +1142,7 @@ for _, case in ipairs({
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a warrior's crest shows the shield")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the shield holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
 	assert(not Glass(orb, K, ns), case.school .. ": the warrior's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
-	assert(Vessel(orb) == "VesselOrc", "the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), "no race vessel")
 	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the shield holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the shield's cooldown to the shield (" .. seats .. ")")
@@ -1144,8 +1153,8 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
--- Only the player's vessel and the glass sheets the shown tree uses load: a fresh build of each tree, Fury with and without its
--- procs, draws exactly these centrepiece sheets anywhere on the crest, and no other race's vessel; a proc's sigil loads only where
+-- Only the glass sheets the shown tree uses load: a fresh build of each tree, Fury with and without its
+-- procs, draws exactly these centrepiece sheets anywhere on the crest, and no race vessel; a proc's sigil loads only where
 -- the tree has a proc, and the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm.
 local function Sheets(frame, out)
 	for _, region in ipairs(frame._regions or {}) do
@@ -1157,10 +1166,10 @@ local function Sheets(frame, out)
 	return out
 end
 for _, case in ipairs({
-	{ known = ARMS, tree = 1, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Orbs/VesselOrc" },
-	{ known = FURY, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil Orbs/VesselOrc" },
-	{ known = { 1719, 871, 12328 }, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil Orbs/VesselOrc" },
-	{ known = PROT, tree = 3, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Orbs/VesselOrc" },
+	{ known = ARMS, tree = 1, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen" },
+	{ known = FURY, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil" },
+	{ known = { 1719, 871, 12328 }, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil" },
+	{ known = PROT, tree = 3, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen" },
 }) do
 	local env, K, ns = Warrior(case.known, case.tree)
 	local list = {}
@@ -1320,7 +1329,7 @@ end
 
 -- A shield that cannot build gives its spell back: Death Wish stays on the rail.
 do
-	local env, K, ns = Warrior(FURY, 2, { before = function(_, K) K.Medallions.Identity = function() error("no race") end end })
+	local env, K, ns = Warrior(FURY, 2, { before = Unbuildable })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no shield shows, so none is held")
 	assert(Seats(ns):find(",wish,", 1, true), "the rail keeps Death Wish (" .. Seats(ns) .. ")")
 	Clean(env, K)
@@ -1444,7 +1453,7 @@ for _, case in ipairs({
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a paladin's crest shows the hammer")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the hammer holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
 	assert(not Glass(orb, K, ns), case.school .. ": the paladin's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the hammer follows stacks only on Retribution with Vengeance")
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the hammer holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)

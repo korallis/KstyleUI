@@ -1,4 +1,4 @@
--- test-actionbars-crest-totem.lua: the shaman's centrepiece (KstyleUI_ActionBars/SlabOrb.lua's SHAMAN row), the dark glass orb in the crest's opening, inside the vessel of the player's race and lit in each tree's colour by its own cooldown: Elemental's light, in fire's colour, empties grey as Lightning Mastery is spent and refills on its own time, and Clearcasting turns a sigil inside it while Water Shield turns one a third at a time per charge; Enhancement's, in nature's colour, follows Rage of the Farseer, with Maelstrom Weapon's sigil a fifth per stack outside the light and Improved Stormstrike's own; Restoration's, in frost's colour, follows Nature's Swiftness, turns its sigil while it waits and Water Shield's per charge. Before a tree's spell is learned the orb holds Astral Recall, else Lightning Bolt. The global cooldown alone leaves the light full and a return flares once. The rail and the cooldown row leave the orb's spell out, the Shock sweep and the storm orbs stay drawn over it, it steps aside when switched off or under Frames, where Lightning Mastery's crown and cooldown return to the rail or the cooldown row, and, switched or with the talents changed while restricted, hands over in one step once the restriction lifts; its glass sheets and the player's own vessel load only while it shows and no burst before a spell lands, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-totem.lua: the shaman's centrepiece (KstyleUI_ActionBars/SlabOrb.lua's SHAMAN row), the dark glass orb in the crest's opening, with no race vessel, lit in each tree's colour by its own cooldown: Elemental's light, in fire's colour, empties grey as Lightning Mastery is spent and refills on its own time, and Clearcasting turns a sigil inside it while Water Shield turns one a third at a time per charge; Enhancement's, in nature's colour, follows Rage of the Farseer, with Maelstrom Weapon's sigil a fifth per stack outside the light and Improved Stormstrike's own; Restoration's, in frost's colour, follows Nature's Swiftness, turns its sigil while it waits and Water Shield's per charge. Before a tree's spell is learned the orb holds Astral Recall, else Lightning Bolt. The global cooldown alone leaves the light full and a return flares once. The rail and the cooldown row leave the orb's spell out, the Shock sweep and the storm orbs stay drawn over it, it steps aside when switched off or under Frames, where Lightning Mastery's crown and cooldown return to the rail or the cooldown row, and, switched or with the talents changed while restricted, hands over in one step once the restriction lifts; its glass sheets load only while it shows, never a race vessel, and no burst before a spell lands, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -160,7 +160,7 @@ local function Drawn(frame, pick, best)
 	return best
 end
 
--- Each tree's orb holds its own spell in its own colour, in the vessel of the player's race; before the tree's spell is learned
+-- Each tree's orb holds its own spell in its own colour, with no race vessel (the approved crest plan); before the tree's spell is learned
 -- it holds Astral Recall, else Lightning Bolt; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", spell = MASTERY, school = "Elemental", gone = "mastery", seats = { "tide", "nova" } },
@@ -173,7 +173,7 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a shaman's crest shows the totem")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the totem holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(Glass(orb.over, "Sheen"), what .. ": the glass's sheen is drawn over the light")
 	assert(not orb.glow and not orb.window, what .. ": the orb follows a cooldown, with no ready glow")
 	local colour = Colour(ns, case.school)
@@ -465,13 +465,13 @@ do
 	Clean(env, K)
 end
 
--- The glass sheets and the player's own race vessel load only while the orb shows: a fresh build switched off or under Frames
+-- The glass sheets load only while the orb shows, never a race vessel: a fresh build switched off or under Frames
 -- loads none, and no tree loads a school's burst before a spell of it lands. Every tree's procs flare in an aura slot, so each
 -- loads the ray-free corona too, kept for Calm.
 for _, case in ipairs({
-	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",VesselTroll,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",VesselTauren,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",VesselOrc,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", off = true, vessels = ",,", sheets = ",," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", frames = true, vessels = ",,", sheets = ",," },
 }) do

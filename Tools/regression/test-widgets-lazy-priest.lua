@@ -1,4 +1,4 @@
--- test-widgets-lazy-priest.lua: the priest's glass orb, lit on each of its trees through that tree's own render story (Discipline with Power Infusion spent, Holy with Inner Focus waiting and Holy Purpose up, Shadow in Shadowform with Shadow Weaving on the target), stays within its tree's action bar region ceiling (the lit priest's in test-widgets-lazy.lua on Discipline and Holy, the Shadowform crest's plus the orb on Shadow), shows that tree's own orb and loads only the glass orb's sheets, its tree's landing burst and the race vessel, and none when switched off.
+-- test-widgets-lazy-priest.lua: the priest's glass orb, lit on each of its trees through that tree's own render story (Discipline with Power Infusion spent, Holy with Inner Focus waiting and Holy Purpose up, Shadow in Shadowform with Shadow Weaving on the target), stays within its tree's action bar region ceiling (the lit priest's in test-widgets-lazy.lua on Discipline and Holy, the Shadowform crest's plus the orb on Shadow), shows that tree's own orb and loads only the glass orb's sheets and its tree's landing burst, never a race vessel, and none when switched off.
 local function count(env)
 	local n = 0
 	for _, frame in ipairs(env._frames) do
@@ -7,7 +7,7 @@ local function count(env)
 	return n
 end
 
--- Assigned(env) -> the centrepiece sheets (the vessel, glass, halo and hammer folders) any region was given while the scene was built.
+-- Assigned(env) -> the centrepiece sheets (the old orb and its race vessels, glass, halo and hammer folders) any region was given while the scene was built.
 local function Assigned(env)
 	local seen = {}
 	for _, frame in ipairs(env._frames) do
@@ -46,10 +46,9 @@ do
 	-- lit priest's 4,964 never bounded it. As the paladin's hammer and the hunter's and warlock's trees in the sibling files do, its
 	-- ceiling is that fixture's own count plus the centrepiece: the halo's regions (its dot, the Shadow Weaving
 	-- bar's dot, the meniscus and its mask, the sheet frame, and the light, jewel and flare in each of the slot's two copies).
-	-- The glass orb then took the halo's place: its glass body sits under the vessel and the story's first cast lands its
+	-- The glass orb then took the halo's place: its glass body and the story's first cast lands its
 	-- school's burst, measured on Shadow at 4,991.
 	local CEILING = { Disc = 4964, Holy = 4964, Shadow = 4991 }
-	local VESSEL = "Orbs/Vessel" .. Hud.RACES.PRIEST
 	-- Every tree draws the same glass orb (Glass/), tinted by its tree; a landing's burst is the landed spell's own school, loaded
 	-- once the lit story's cast lands (Inner Fire, a holy spell, on every tree), a proc's turning sigil only where the tree has a
 	-- proc, and the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm.
@@ -65,7 +64,7 @@ do
 		collectgarbage("collect")
 		rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or name == "RENDER_FORM" and each.form or getenv(name) end)
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PRIEST", applyPreset = true }))
-		local allowed = { [VESSEL] = true }
+		local allowed = {}
 		for _, sheet in ipairs(GLASS) do allowed[sheet] = true end
 		for _, sheet in ipairs(each.sheets) do allowed[sheet] = true end
 		local seen = Assigned(assert(measured))

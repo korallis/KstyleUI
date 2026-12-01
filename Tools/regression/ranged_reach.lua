@@ -319,12 +319,12 @@ local function Key(path)
 	return tostring(path):gsub("\\", "/"):match("Media/.+$") or tostring(path)
 end
 
--- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds: its race's vessel and
--- the glass orb's body, sheen, light, core, surface line and return corona, and the turning sigil where the tree has a proc.
+-- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds (no race vessel): the
+-- glass orb's body, sheen, light, core, surface line and return corona, and the turning sigil where the tree has a proc.
 -- A landing's burst is built only once a spell lands, so it is measured where a fixture lands one and never required.
 local function OrbSheets(ns, Tokens, orb, class)
 	local school, own = orb.school, ns.SlabOrb.CLASSES[class]
-	local names = { "orbVessel" .. orb.race, "glassOrb", "glassSheen", "glassLight", "glassCore", "glassMeniscus", "glassCorona" }
+	local names = { "glassOrb", "glassSheen", "glassLight", "glassCore", "glassMeniscus", "glassCorona" }
 	for _, each in ipairs(own.procs) do
 		-- A proc kept to some forms (the druid's Lacerate in Bear Form) is built only on the piece that follows one of them.
 		local stance = not each.forms

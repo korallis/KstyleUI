@@ -367,9 +367,11 @@ do
 	-- Survival 5,205, and the lit mage 5,011 (its armor, frost and spell fuse); the warlock's lit story stays within its ceiling.
 	-- The glass orb then replaced each tree's art with one orb in the race's vessel, and draws a school's landing burst, one
 	-- texture, only once a spell of that school lands: measured, the lit hunter 5,166, shaman 4,938 and rogue 5,211.
+	-- From the approved crest plan, the glass bezel's combat-entry wave (one region) and a gold hairline on every rail medal (one each) then joined the glass orb, which lost its race vessel (one fewer):
+	-- measured, the lit hunter 5,171, mage 5,015, druid 5,376 and rogue 5,219.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4938, HUNTER = 5166, MAGE = 5011, WARLOCK = 5227, ROGUE = 5211 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5376, SHAMAN = 4938, HUNTER = 5171, MAGE = 5015, WARLOCK = 5227, ROGUE = 5219 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

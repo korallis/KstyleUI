@@ -1,4 +1,4 @@
--- test-actionbars-crest-shard.lua: the warlock's centrepiece (KstyleUI_ActionBars/SlabOrb.lua's WARLOCK row), the dark glass orb in the crest's opening, inside the vessel of the player's race and lit in each tree's colour by its own cooldown, window or halves: Affliction's light, in shadow's violet, empties grey as Amplify Curse is spent and refills on its own time, and Amplify Curse waiting and Shadow Trance each turn a sigil inside it; Demonology's fills with Decimation's window; Destruction's two halves fill with Apocalypse's Flame, in fire's colour, and Shadow, in shadow's, each on its own time. Before a tree's spell is learned the orb holds Death Coil, else Shadow Bolt. The global cooldown alone leaves the light full and a return flares once. The rail and the cooldown row leave the orb's spell out and no crown rises for it, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; its glass sheets load only while it shows and no burst before a spell lands, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-shard.lua: the warlock's centrepiece (KstyleUI_ActionBars/SlabOrb.lua's WARLOCK row), the dark glass orb in the crest's opening, with no race vessel, lit in each tree's colour by its own cooldown, window or halves: Affliction's light, in shadow's violet, empties grey as Amplify Curse is spent and refills on its own time, and Amplify Curse waiting and Shadow Trance each turn a sigil inside it; Demonology's fills with Decimation's window; Destruction's two halves fill with Apocalypse's Flame, in fire's colour, and Shadow, in shadow's, each on its own time. Before a tree's spell is learned the orb holds Death Coil, else Shadow Bolt. The global cooldown alone leaves the light full and a return flares once. The rail and the cooldown row leave the orb's spell out and no crown rises for it, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; its glass sheets load only while it shows and no burst before a spell lands, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -124,7 +124,7 @@ local function Buffs(env, list)
 	Slots.Set(env, "player", #auras > 0 and auras or nil)
 end
 
--- Each tree's orb holds its own spell in its own colour, in the vessel of the player's race; before the tree's spell is learned
+-- Each tree's orb holds its own spell in its own colour, with no race vessel (the approved crest plan); before the tree's spell is learned
 -- it holds Death Coil, else Shadow Bolt; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(AFFLICTION), tree = 1, race = "Human", spell = AMPLIFY, school = "Affliction", gone = "amplify", seats = { "coil", "inferno", "domination", "soulfire" } },
@@ -137,7 +137,7 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a warlock's crest shows the soul shard")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the shard holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(Glass(orb.over, "Sheen"), what .. ": the glass's sheen is drawn over the light")
 	assert(Glass(orb.core, "Core") and Hue(orb.core, K, Colour(ns, case.school)), what .. ": the core burns in the tree's own colour")
 	assert((orb.window == true) == (case.window == true), what .. ": the shard follows a window only on Demonology and Destruction with their talent")
@@ -222,7 +222,7 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(not orb.fill:IsVisible() and orb.over:IsVisible(), "no window: the shard stands over an empty vessel")
+	assert(not orb.fill:IsVisible() and orb.over:IsVisible(), "no window: the glass stands empty")
 	Buffs(env, { { DECIMATION, 10 } })
 	local finish, direction = Timed(orb.bar)
 	assert(orb.fill:IsVisible() and orb.meniscus:IsVisible() and orb.core:IsVisible(), "Decimation up: the fire fills and the fault lines light")

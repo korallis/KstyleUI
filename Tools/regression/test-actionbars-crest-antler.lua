@@ -1,4 +1,4 @@
--- test-actionbars-crest-antler.lua: the druid's glass orb (KstyleUI_ActionBars/SlabOrb.lua's DRUID row). The druid's centrepiece is the dark glass orb in the crest's opening, inside the vessel of the player's race, its light tinted in each tree's colour and lit by the tree's own stacks, charges or window: Balance's light fills a quarter per Eclipse charge; Feral's fills as Frenzied Regeneration returns, and in Cat Form with Tiger's Fury's window, while Clearcasting and, in Bear Form, Lacerate's stacks on the target (a fifth of the rim each) turn a sigil inside it; Restoration's fills as Nature's Swiftness returns, Nature's Swiftness waiting turns a sigil inside it over a full light until its spell spends it, and Clearcasting turns one too; the glass's sheen is drawn over the light. Before a tree's spell is learned the orb holds Innervate, else Wrath. The rail, the cooldown row and the top gem leave the orb's spell out, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the glass sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-antler.lua: the druid's glass orb (KstyleUI_ActionBars/SlabOrb.lua's DRUID row). The druid's centrepiece is the dark glass orb in the crest's opening, with no race vessel, its light tinted in each tree's colour and lit by the tree's own stacks, charges or window: Balance's light fills a quarter per Eclipse charge; Feral's fills as Frenzied Regeneration returns, and in Cat Form with Tiger's Fury's window, while Clearcasting and, in Bear Form, Lacerate's stacks on the target (a fifth of the rim each) turn a sigil inside it; Restoration's fills as Nature's Swiftness returns, Nature's Swiftness waiting turns a sigil inside it over a full light until its spell spends it, and Clearcasting turns one too; the glass's sheen is drawn over the light. Before a tree's spell is learned the orb holds Innervate, else Wrath. The rail, the cooldown row and the top gem leave the orb's spell out, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the glass sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -135,7 +135,7 @@ local function Buffs(env, list)
 	Slots.Set(env, "player", #auras > 0 and auras or nil)
 end
 
--- Each tree's glass orb holds its own spell in its own colour, in the vessel of the player's race; Feral follows Tiger's Fury in Cat
+-- Each tree's glass orb holds its own spell in its own colour, with no race vessel (the approved crest plan); Feral follows Tiger's Fury in Cat
 -- Form and keeps Frenzied Regeneration off the rail in every form; before the tree's spell is learned it holds Innervate, else
 -- Wrath; the rail stands the rest.
 for _, case in ipairs({
@@ -151,7 +151,7 @@ for _, case in ipairs({
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a druid's crest shows the glass orb")
 	local color = ns.SlabOrb.CLASSES.DRUID.trees[case.tree].color
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the orb holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
+	assert(not Vessel(orb), what .. ": no race vessel")
 	assert(File(orb.over) == "Sheen" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Glass[\\/]"), what .. ": the glass's sheen is drawn over the light")
 	assert(File(orb.core) == "Core" and Tinted(K, orb.core, color), what .. ": the core lights in the tree's own colour (" .. tostring(File(orb.core)) .. ")")
 	assert((orb.window == true) == (case.window == true), what .. ": the orb follows a window only for Eclipse and Tiger's Fury")
@@ -176,7 +176,7 @@ do
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
 	assert(not orb.timer and #orb.procs == 0, "Balance: no cooldown timer and no proc art is built")
-	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and orb.over:IsVisible(), "no Eclipse: the glass stands empty in its vessel")
+	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and orb.over:IsVisible(), "no Eclipse: the glass stands empty")
 	for _, count in ipairs({ 1, 4, 2 }) do
 		Buffs(env, { { ECLIPSE, 15, count } })
 		local low, high = orb.bar:GetMinMaxValues()
@@ -196,7 +196,7 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local cat = Seated(ns, "crestOrb")
-	assert(cat.window and not cat.fill:IsVisible(), "Cat Form, no Tiger's Fury: the glass stands empty in its vessel")
+	assert(cat.window and not cat.fill:IsVisible(), "Cat Form, no Tiger's Fury: the glass stands empty")
 	Buffs(env, { { FURY, 6 } })
 	local finish, direction = Timed(cat.bar)
 	assert(cat.fill:IsVisible() and cat.core:IsVisible(), "Tiger's Fury up: the light fills and the core lights")

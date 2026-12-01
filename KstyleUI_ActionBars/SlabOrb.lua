@@ -12,13 +12,12 @@ local BUILT = setmetatable({}, { __mode = "k" })
 ns.SlabOrb = Orb
 
 local OWNER = "ActionBars.SlabOrb"
-local OPENING, RADIUS, BODY, COVER, MENISCUS, VESSEL = 118, 56, 1 / 0.94, 2, 8, 1.05
+local OPENING, RADIUS, BODY, COVER, MENISCUS = 118, 56, 1 / 0.94, 2, 8
 local CORE, SIGIL, SIGIL_STEP, ARC, CORONA, LAND, START = 0.55, 1.04, 0.1, 1.06, 1.04, 1.04, 1.04
 local LIGHT, ASH, GLASS, STAR = 0.34, 0.3, 0.414, 0.25
 local LAND_CALM, CALM_CELL, CALM_SCALE, START_FULL, START_CALM = 0.35, 6, 0.8, 0.5, 0.3
 local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
 local FOLD_FULL, FOLD_CALM, FOLD_TO = 0.35, 0.2, 0.3
-local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
 local FLARES = { { 0, 1, 0.05 }, { 1, 0, 0.25 } }
 local SHOWS = {
@@ -163,12 +162,7 @@ local CLASSES = {
 		},
 	},
 }
-Orb.RACES, Orb.CLASSES = RACES, CLASSES
-
-local function Race()
-	local race = K.Medallions and K.Medallions.Identity and K.Medallions.Identity("player")
-	return RACES[race] and race or "Human"
-end
+Orb.CLASSES = CLASSES
 
 local function Class()
 	return CLASSES[ns.class] or CLASSES.MAGE
@@ -754,13 +748,12 @@ function Orb.SetEnabled(on)
 end
 
 function Orb.Build(parent, spec, level)
-	local class, race = Class(), Race()
+	local class = Class()
 	local at = class.levels
 	local p = Medals.Piece(parent, level, OPENING)
 	local light = 2 * RADIUS * BODY
-	p.race, p.radius, p.light, p.flares, p.bursts, p.folds, p.watched, p.effects = race, RADIUS, light, FLARES, {}, {}, {}, level + at.flare + 1
+	p.radius, p.light, p.flares, p.bursts, p.folds, p.watched, p.effects = RADIUS, light, FLARES, {}, {}, {}, level + at.flare + 1
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
-	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	p.add(Medals.Texture(p, "BORDER", -1, "glassOrb", "white", light))
 	local lit = Medals.Lit(p, spec, level + 1)
 	local school = spec.school or Orb.School()
