@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "Tools/media/optimize_crest.py"
@@ -30,21 +30,34 @@ class CrestOptimization(unittest.TestCase):
             with Image.open(folder / "out" / IMAGE) as image:
                 self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", (1024, 512)))
                 self.assertEqual(image.getpixel((0, 0))[3], 0)
-                for row in range(4):
-                    for column in range(8):
-                        cell = image.getchannel("A").crop((column * 128, row * 128, (column + 1) * 128, (row + 1) * 128))
-                        self.assertGreater(cell.getextrema()[1], 0, (column, row))
+                with Image.open(source) as original:
+                    expected = []
+                    for row in range(4):
+                        for column in range(8):
+                            box = (column * 256, row * 256, (column + 1) * 256, (row + 1) * 256)
+                            expected.append(original.crop(box).resize((32, 32), Image.Resampling.LANCZOS))
+                    for index in range(32):
+                        column, row = index % 8, index // 8
+                        box = (column * 128, row * 128, (column + 1) * 128, (row + 1) * 128)
+                        cell = image.crop(box).resize((32, 32), Image.Resampling.LANCZOS)
+                        differences = [sum(ImageStat.Stat(ImageChops.difference(cell, frame)).mean) for frame in expected]
+                        self.assertEqual(differences.index(min(differences)), index, (column, row))
 
     def test_rejects_the_wrong_original_before_writing(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             manifest = folder / "manifest.json"
-            different = ROOT / "Media/Textures/Medallions/Bow/LightMarks.png"
-            manifest.write_text(json.dumps([{"path": str(IMAGE), "sha256": hashlib.sha256(different.read_bytes()).hexdigest(), "halve_cells": False}]))
+            different = Path("Media/Textures/Medallions/Bow/LightMarks.png")
+            valid_hash = hashlib.sha256((ROOT / IMAGE).read_bytes()).hexdigest()
+            manifest.write_text(json.dumps([
+                {"path": str(IMAGE), "sha256": valid_hash, "halve_cells": False},
+                {"path": str(different), "sha256": valid_hash, "halve_cells": False},
+            ]))
             result = subprocess.run([sys.executable, str(TOOL), str(ROOT), str(folder / "out"), "--manifest", str(manifest)], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("source hash mismatch", result.stderr)
             self.assertFalse((folder / "out" / IMAGE).exists())
+            self.assertFalse((folder / "out" / different).exists())
 
 
 if __name__ == "__main__":

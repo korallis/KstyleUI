@@ -544,6 +544,8 @@ The Medallions HUD style's style kit and effect textures, the files directly in 
 
 The generated kit table records the original bake. These shipped files were reduced afterward with `Tools/media/optimize_crest.py`; dimensions and animation frames are unchanged. The manifest records each original source hash.
 
+To reproduce the optimized crest artwork, extract the original `v0.4.0` tree into a separate source directory, then run `python3 Tools/media/optimize_crest.py SOURCE DESTINATION` with Pillow 13.0.0. SOURCE is that extracted tree and DESTINATION is a separate output directory; both retain the paths in `Tools/media/crest-optimization.json`. The tool checks every source hash before it writes. Copy the resulting files from DESTINATION only after checking them. Running the normal Blender packer or Medallions kit bake alone restores the unoptimized sheets; run the optimizer afterward from the verified original tree.
+
 | File | Optimized SHA-256 |
 | --- | --- |
 | `Media/Textures/Medallions/AmbientDruid.png` | `5603809f4dd1d8bddf15da66ba2adb10e805b262938bf1a7580afb4ae2a0fe95` |
