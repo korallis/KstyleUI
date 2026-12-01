@@ -9,6 +9,8 @@ end
 local before = Check("the Forged look")
 assert(K.Setup.Looks.Apply("Readable"), "the Readable look must apply")
 env.RunTimers()
+local _, readableHeight = Raid.Tile(env)
+assert(math.abs(readableHeight - 44) < 1, "the Readable look must draw 44-unit raid rows, drew " .. readableHeight)
 Check("the Readable look")
 collectgarbage("collect")
 assert(K.Setup.Looks.Apply("Forged"), "the Forged look must apply")
