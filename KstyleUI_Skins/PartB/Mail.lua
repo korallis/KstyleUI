@@ -48,25 +48,6 @@ local function Inbox(frame)
 	Kit.Button(frame.OpenAllMail)
 end
 
-local function PadText(pad)
-	local inset = K.Widgets.Snap(pad.frame, K.Tokens.Size("gapMedium"))
-	pad.frame:SetTextInsets(inset, inset, 0, 0)
-end
-
-local function Field(box)
-	if not Kit.EditBox(box) then
-		return false
-	end
-	if type(box.SetTextInsets) == "function" then
-		local side = K.Safe.Side(box)
-		if not side.mailPad then
-			side.mailPad = K.Widgets.Track({ frame = box, Restyle = PadText })
-		end
-		PadText(side.mailPad)
-	end
-	return true
-end
-
 local function TopLeft(frame, relative, on)
 	if type(frame) ~= "table" or type(frame.GetPoint) ~= "function" or frame:GetNumPoints() ~= 1 then
 		return nil
@@ -120,8 +101,8 @@ local function SendForm(frame)
 	if type(SendMailBodyEditBox) == "table" then
 		K.Widgets.TextColor(SendMailBodyEditBox, "textEmphasis")
 	end
-	Field(SendMailNameEditBox)
-	if Field(SendMailSubjectEditBox) then
+	Kit.EditBox(SendMailNameEditBox)
+	if Kit.EditBox(SendMailSubjectEditBox) then
 		SubjectSpan()
 	end
 	BodyUnderSubject(frame)

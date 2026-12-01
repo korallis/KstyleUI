@@ -1197,13 +1197,41 @@ function build.mail(env, B)
 	end
 	-- MailFrame.xml:660: the postage, its money frame 4 in from the right and 34 down with its label to the left.
 	Text(B.text(send), "Postage: 30", "TOPRIGHT", send, "TOPRIGHT", -4, -34)
-	local money = B.frame("Frame", send, "SendMailMoney")
-	for _, coin in ipairs({ "gold", "silver", "copper" }) do
-		money[coin] = EditBox(B, money, "", 40)
-		money[coin].texture = B.texture(money[coin])
+	-- MailFrame.xml:744-791: the send money label 15 in and 37 up from the bottom, the money frame 5 in and 3 under it,
+	-- the send and cash on delivery switches 20 past its right, each a 16 square radio button with its label 5 past it
+	-- (CheckButtonTemplates.xml:4-10). MoneyInputFrame.xml:3-126: gold 70 by 20, silver and copper 48 by 20, 10 apart,
+	-- each typed in ChatFontNormal with no text insets and its coin, 13 square, 4 in from its right (a flat colour here
+	-- for the coin atlas).
+	local sendMoney = B.frame("Frame", send, "SendMailMoneyButton")
+	sendMoney:SetSize(37, 37)
+	Anchor(sendMoney, send, "BOTTOMLEFT", 15, 37)
+	local moneyText = Text(B.text(sendMoney), "Send Money", "TOPLEFT", sendMoney, "TOPLEFT", 0, -5)
+	local money = B.frame("Frame", sendMoney, "SendMailMoney")
+	money:SetSize(176, 18)
+	Anchor(money, moneyText, "TOPLEFT", "BOTTOMLEFT", 5, -3)
+	local previous
+	for _, coin in ipairs({ { "gold", "1500", 70, { 0.95, 0.78, 0.2 } }, { "silver", "99", 48, { 0.75, 0.75, 0.78 } }, { "copper", "99", 48, { 0.72, 0.42, 0.2 } } }) do
+		local box = Typed(B, money, coin[2], coin[3], 20, nil, "ChatFontNormal")
+		if previous then
+			Anchor(box, previous, "LEFT", "RIGHT", 10, 0)
+		else
+			Anchor(box, money, "TOPLEFT", 0, 0)
+		end
+		local icon = Colour(B, box, "OVERLAY", coin[4][1], coin[4][2], coin[4][3])
+		icon:SetSize(13, 13)
+		Anchor(icon, box, "RIGHT", -4, 0)
+		box.texture = icon
+		money[coin[1]] = box
+		previous = box
 	end
-	Check(B, send, "", "SendMailSendMoneyButton")
-	Check(B, send, "", "SendMailCODButton")
+	local function Radio(label, global)
+		local radio = Check(B, sendMoney, label, global)
+		radio:SetSize(16, 16)
+		Anchor(radio.Label, radio, "LEFT", "RIGHT", 5, 0)
+		return radio
+	end
+	Anchor(Radio("Send Money", "SendMailSendMoneyButton"), money, "TOPLEFT", "TOPRIGHT", 20, 12)
+	Anchor(Radio("C.O.D.", "SendMailCODButton"), env.SendMailSendMoneyButton, "TOPLEFT", "BOTTOMLEFT", 0, 1)
 	env.SendMailCancelButton = Button(B, send, "Cancel", 80)
 	env.SendMailMailButton = Button(B, send, "Send", 80)
 	Anchor(env.SendMailCancelButton, send, "BOTTOMRIGHT", -7, 4)
@@ -1448,19 +1476,28 @@ function build.professions(env, B)
 	end
 	page.RankBar = RankBar(B, page, 320, "262 / 300")
 	Anchor(page.RankBar, page, "TOP", 150, -10)
-	page.CreateMultipleInputBox = EditBox(B, page, "1", 50)
-	Anchor(page.CreateMultipleInputBox, page, "BOTTOMRIGHT", -250, 18)
-	for _, key in ipairs({ "IncrementButton", "DecrementButton" }) do
-		local button = B.frame("Button", page.CreateMultipleInputBox)
-		button:SetSize(16, 16)
-		Anchor(button, page.CreateMultipleInputBox, key == "IncrementButton" and "LEFT" or "RIGHT", key == "IncrementButton" and "RIGHT" or "LEFT", 0, 0)
-		B.texture(button)
-		page.CreateMultipleInputBox[key] = button
-	end
-	page.CreateAllButton = Button(B, page, "Create All", 130)
-	Anchor(page.CreateAllButton, page, "BOTTOMRIGHT", -112, 18)
+	-- Blizzard_ProfessionsCrafting.xml:203 and .lua:255-258: the craft amount, a NumericInputSpinnerTemplate
+	-- (InputBoxTemplates.xml:276) 31 by 20 holding three digits in ChatFontNormal with no text insets, 30 left of the
+	-- create button, its 23 by 22 arrows on either side (the decrement 6 off its left), the create all button 30 left of
+	-- it.
 	page.CreateButton = Button(B, page, "Create", 90)
 	Anchor(page.CreateButton, page, "BOTTOMRIGHT", -12, 18)
+	local amount = Typed(B, page, "100", 31, 20, nil, "ChatFontNormal")
+	Anchor(amount, page.CreateButton, "RIGHT", "LEFT", -30, 0)
+	page.CreateMultipleInputBox = amount
+	for _, key in ipairs({ "IncrementButton", "DecrementButton" }) do
+		local button = B.frame("Button", amount)
+		button:SetSize(23, 22)
+		if key == "IncrementButton" then
+			Anchor(button, amount, "LEFT", "RIGHT", 0, 0)
+		else
+			Anchor(button, amount, "RIGHT", "LEFT", -6, 0)
+		end
+		B.texture(button)
+		amount[key] = button
+	end
+	page.CreateAllButton = Button(B, page, "Create All", 130)
+	Anchor(page.CreateAllButton, amount, "RIGHT", "LEFT", -30, 0)
 	for i, key in ipairs({ "Prof0ToolSlot", "Prof0Gear0Slot", "Prof0Gear1Slot" }) do
 		page[key] = Item(B, page, ICONS[25 + i], 36)
 		Anchor(page[key], page, "BOTTOMLEFT", 300 + (i - 1) * 42, 14)

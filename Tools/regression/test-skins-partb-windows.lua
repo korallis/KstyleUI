@@ -377,7 +377,10 @@ do
 		compose:SetTextColor(0.18, 0.12, 0.06)
 		local money = B.frame("Frame", send, "SendMailMoney")
 		money.gold = P.EditBox(B, money)
+		-- MoneyInputFrame.xml:44-53: the coin, 13 square, 4 in from the box's right.
 		money.gold.texture = B.texture(money.gold)
+		money.gold.texture:SetSize(13, 13)
+		money.gold.texture:SetPoint("RIGHT", money.gold, "RIGHT", -4, 0)
 		P.Check(B, send, "SendMailCODButton")
 		P.Button(B, send, "SendMailMailButton")
 		P.Inset(B, send, "SendMailMoneyInset")
@@ -428,15 +431,15 @@ do
 	assert(not Hidden(made.money.gold.texture) and Skinned(K, made.money.gold, "EditBox"), "money boxes keep their coin")
 	assert(Skinned(K, env.SendMailCODButton, "CheckBox"), "the cash on delivery switch is a KstyleUI check box")
 	assert(Skinned(K, env.SendMailNameEditBox, "EditBox") and Skinned(K, env.SendMailMailButton, "Button"))
-	-- A tester saw the To and Subject letters share a pixel with the box outline: Blizzard's boxes set no text insets
-	-- (MailFrame.xml:593 and :681), as its border art stood 8 units outside them. Each pads its text as the kit's own
-	-- text field does.
+	-- A tester saw the To and Subject letters share a pixel with the box outline, then the money amounts: Blizzard's
+	-- boxes set no text insets (MailFrame.xml:593 and :681, MoneyInputFrame.xml:3), as its border art stood outside
+	-- them. Each pads its text as the kit's own text field does; the gold box ends its digits at its coin.
 	local field = K.Widgets.EditBox(made.send)
 	local padLeft, padRight = field:GetTextInsets()
 	assert(type(padLeft) == "number" and padLeft > 0, "the kit's text field pads its text")
-	for _, edit in ipairs({ env.SendMailNameEditBox, env.SendMailSubjectEditBox }) do
-		local left, right, top, bottom = edit:GetTextInsets()
-		assert(left == padLeft and right == padRight and top == 0 and bottom == 0, ("%s pads its text %s, %s as the kit's field pads %s, %s"):format(edit:GetName(), tostring(left), tostring(right), tostring(padLeft), tostring(padRight)))
+	for _, case in ipairs({ { "To", env.SendMailNameEditBox, padRight }, { "Subject", env.SendMailSubjectEditBox, padRight }, { "gold", made.money.gold, 13 + 4 } }) do
+		local left, right, top, bottom = case[2]:GetTextInsets()
+		assert(left == padLeft and right == case[3] and top == 0 and bottom == 0, ("the %s box pads its text %s, %s, want %s, %s"):format(case[1], tostring(left), tostring(right), tostring(padLeft), tostring(case[3])))
 	end
 	assert(K.Safe.Side(env.OpenMailAttachmentButton1).partBItem, "an open letter's attachments get rims")
 	assert(Skinned(K, env.OpenMailReplyButton, "Button"))
@@ -631,7 +634,10 @@ do
 		page.SchematicForm = B.frame("Frame", page)
 		page.SchematicForm.Background = B.texture(page.SchematicForm)
 		page.RankBar = P.RankBar(B, page)
+		-- Blizzard_ProfessionsCrafting.xml:203: the craft amount box is a NumericInputSpinnerTemplate, 31 by 20 with no
+		-- text insets (InputBoxTemplates.xml:276).
 		page.CreateMultipleInputBox = P.EditBox(B, page)
+		page.CreateMultipleInputBox:SetSize(31, 20)
 		page.CreateMultipleInputBox.IncrementButton = P.Button(B, page.CreateMultipleInputBox)
 		page.CreateButton, page.CreateAllButton = P.Button(B, page), P.Button(B, page)
 		page.Prof0ToolSlot = P.Item(B, page)
@@ -660,6 +666,13 @@ do
 	assert(not Hidden(made.spell.IconTexture) and K.Safe.Side(made.spell).partBItem, "profession spell buttons keep their icon on a rim")
 	assert(K.Safe.Side(made.page.Prof0ToolSlot).partBItem, "tool slots get rims")
 	assert(K.Safe.Side(made.page.CreateMultipleInputBox.IncrementButton).partBArrow, "the craft count spinner gets chevrons")
+	-- A tester saw the craft amount share a pixel with the box outline: it pads its digits as the kit's own text field
+	-- does, and grows by that gap so 100 still shows whole.
+	local gap = K.Widgets.EditBox(made.page):GetTextInsets()
+	local amount = made.page.CreateMultipleInputBox
+	local left, right, top, bottom = amount:GetTextInsets()
+	assert(left == gap and right == gap and top == 0 and bottom == 0, ("the craft amount pads its digits %s, %s as the kit's field pads %s"):format(tostring(left), tostring(right), tostring(gap)))
+	assert(W.Near(amount:GetWidth(), 31 + 2 * gap, 1e-6), "the craft amount keeps 31 units for its digits, got " .. tostring(amount:GetWidth()))
 	assert(made.page.CreateButton:GetFontString():GetFont() == (ns.Style.Font("body")), "button labels take the module's text settings")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end

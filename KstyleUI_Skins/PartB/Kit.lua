@@ -474,6 +474,82 @@ local function Inset(frame, opts)
 	return frame
 end
 
+local function Prompt(box, left)
+	local prompt = box.PromptText
+	if type(prompt) ~= "table" or type(prompt.GetPoint) ~= "function" then
+		return nil
+	end
+	local count = prompt:GetNumPoints()
+	if IsSecret(count) or count ~= 1 then
+		return nil
+	end
+	local point, anchor, from, x, y = prompt:GetPoint(1)
+	if IsSecret(point) or IsSecret(anchor) or IsSecret(from) or IsSecret(x) or IsSecret(y) then
+		return nil
+	end
+	if point ~= "LEFT" or anchor ~= box or from ~= "LEFT" or x ~= left or type(y) ~= "number" then
+		return nil
+	end
+	return prompt, y
+end
+
+local function Coin(box)
+	local coin = box.texture
+	if not IsTexture(coin) then
+		return nil
+	end
+	local count = coin:GetNumPoints()
+	if IsSecret(count) or count ~= 1 then
+		return nil
+	end
+	local point, anchor, from, x = coin:GetPoint(1)
+	local width = coin:GetWidth()
+	if IsSecret(point) or IsSecret(anchor) or IsSecret(from) or IsSecret(x) or IsSecret(width) then
+		return nil
+	end
+	if point ~= "RIGHT" or anchor ~= box or from ~= "RIGHT" or type(x) ~= "number" or type(width) ~= "number" then
+		return nil
+	end
+	return width - x
+end
+
+local function PadText(pad)
+	local box = pad.frame
+	local gap = K.Widgets.Snap(box, K.Tokens.Size("gapMedium"))
+	local left, right = max(pad.left, gap), max(pad.right, gap, pad.coin or 0)
+	box:SetTextInsets(left, right, pad.top, pad.bottom)
+	if pad.prompt then
+		K.Widgets.Point(pad.prompt, "LEFT", box, "LEFT", left, pad.promptY)
+	end
+	if pad.width and K.Widgets.MayMove(box) then
+		box:SetWidth(pad.width + left - pad.left + right - pad.right)
+	end
+end
+
+local function Pad(box)
+	local side = Side(box)
+	if side.partBPad ~= nil then
+		return side.partBPad or nil
+	end
+	side.partBPad = false
+	if type(box.GetTextInsets) ~= "function" or type(box.SetTextInsets) ~= "function" then
+		return nil
+	end
+	local left, right, top, bottom = box:GetTextInsets()
+	if IsSecret(left) or IsSecret(right) or IsSecret(top) or IsSecret(bottom) or type(left) ~= "number" or type(right) ~= "number" or type(top) ~= "number" or type(bottom) ~= "number" then
+		return nil
+	end
+	local gap = K.Widgets.Snap(box, K.Tokens.Size("gapMedium"))
+	if left >= gap and right >= gap then
+		return nil
+	end
+	local pad = { frame = box, Restyle = PadText, left = left, right = right, top = top, bottom = bottom, coin = Coin(box) }
+	pad.prompt, pad.promptY = Prompt(box, left)
+	side.partBPad = K.Widgets.Track(pad)
+	PadText(pad)
+	return pad
+end
+
 local function MoneyBox(box)
 	local keep = {}
 	if IsTexture(box.texture) then
@@ -494,6 +570,14 @@ end
 
 local function NumberBox(box)
 	Kit.EditBox(box)
+	local pad = Side(box).partBPad
+	if pad and not pad.width then
+		local width = box:GetWidth()
+		if not IsSecret(width) and type(width) == "number" and width > 0 then
+			pad.width = width
+			PadText(pad)
+		end
+	end
 	if box.IncrementButton then
 		Arrow(box.IncrementButton, "right")
 	end
@@ -780,6 +864,9 @@ end
 local function EditBox(box, opts)
 	local panel = K.Skin.EditBox(box, opts)
 	FocusAccent(box)
+	if panel then
+		Pad(box)
+	end
 	return panel
 end
 

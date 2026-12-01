@@ -416,6 +416,68 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- EditBox: a tester saw typed money and craft amounts share a pixel with the box outline, as the mail To and Subject
+-- boxes had. Blizzard's border art stood outside its boxes, so most set no text insets or a few units: the money boxes
+-- none, with a 13 square coin 4 in from the right (MoneyInputFrame.xml:3 and :44-53), a popup's box 6, 6, 2, 2
+-- (GameDialog.xml:242), the broadcast box none with its prompt on its left edge (Camelot/FriendsFrame.xml:509 and
+-- :572), the craft amount spinner none at 31 wide for three digits (InputBoxTemplates.xml:276), and a search box 16, 20
+-- for its icon and clear button (:248). Each pads its text as the kit's own text field does, keeps a wider inset and its
+-- top and bottom, ends a money box's digits at its coin, and pads again after a UI scale change.
+do
+	local env, K, _, B, kit = Started()
+	local function Box(width, height, left, right, top, bottom)
+		local box = B.frame("EditBox")
+		box:SetSize(width, height)
+		B.texture(box, "BACKGROUND")
+		if left then
+			box:SetTextInsets(left, right, top, bottom)
+		end
+		return box
+	end
+	local money = Box(48, 20)
+	money.texture = B.texture(money, "OVERLAY")
+	money.texture:SetSize(13, 13)
+	money.texture:SetPoint("RIGHT", money, "RIGHT", -4, 0)
+	local popup = Box(130, 24, 6, 6, 2, 2)
+	local broadcast = Box(256, 30)
+	broadcast.PromptText = B.text(broadcast)
+	broadcast.PromptText:SetPoint("LEFT", broadcast, "LEFT", 0, 0)
+	local spinner = Box(31, 20)
+	local search = Box(180, 20, 16, 20, 0, 0)
+	local snap = B.snapshot()
+	kit.MoneyBox(money)
+	kit.EditBox(popup)
+	kit.EditBox(broadcast)
+	kit.NumberBox(spinner)
+	kit.EditBox(search)
+	local last
+	for _, scale in ipairs({ 1, 0.9 }) do
+		if scale ~= env.UIParent:GetScale() then
+			env.UIParent:SetScale(scale)
+			env.FireEvent("UI_SCALE_CHANGED")
+			env.RunTimers()
+		end
+		local gap, gapRight = K.Widgets.EditBox(env.UIParent):GetTextInsets()
+		assert(gap > 0 and gap == gapRight and gap ~= last, ("at UI scale %s the kit's field pads %s, not %s as before"):format(scale, tostring(gap), tostring(last)))
+		last = gap
+		local function Pads(box, why, right, top, bottom)
+			local l, r, t, b = box:GetTextInsets()
+			assert(l == gap and r == right and t == top and b == bottom, ("at UI scale %s %s: insets %s, %s, %s, %s, want %s, %s, %s, %s"):format(scale, why, l, r, t, b, gap, right, top, bottom))
+		end
+		Pads(money, "a money box pads its digits clear of the outline and ends them at its coin", 13 + 4, 0, 0)
+		Pads(popup, "a popup's box pads to the gap and keeps Blizzard's top and bottom", gap, 2, 2)
+		Pads(broadcast, "the broadcast box pads its text", gap, 0, 0)
+		Pads(spinner, "the craft amount spinner pads its digits", gap, 0, 0)
+		local point, anchor, from, x = broadcast.PromptText:GetPoint(1)
+		assert(broadcast.PromptText:GetNumPoints() == 1 and point == "LEFT" and anchor == broadcast and from == "LEFT" and W.Near(x, gap, 1e-6), "the broadcast prompt starts where the typed text does, got " .. tostring(x))
+		assert(W.Near(spinner:GetWidth(), 31 + 2 * gap, 1e-6), "the spinner keeps Blizzard's 31 units for its digits inside the gap, got " .. tostring(spinner:GetWidth()))
+		local l, r, t, b = search:GetTextInsets()
+		assert(l == 16 and r == 20 and t == 0 and b == 0, "a search box keeps the insets that clear its icon and clear button")
+	end
+	Check(B, snap)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 print("skins part B kit ok")
 
 -- Square: an icon button on the near-black button body, as every square icon.

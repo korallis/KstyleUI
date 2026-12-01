@@ -48,7 +48,10 @@ local function Popup(B, i)
 		Button(B, f.ButtonContainer, "Button" .. n)
 	end
 	Button(B, f, "ExtraButton")
+	-- GameDialog.xml:242: the popup's box insets its text 6, 6, 2, 2; the money boxes set none, each with a 13 square
+	-- coin 4 in from its right (MoneyInputFrame.xml:3 and :44-53).
 	local box = EditBox(B, f, "EditBox")
+	box:SetTextInsets(6, 6, 2, 2)
 	box.NineSlice = B.frame("Frame", box)
 	box.NineSliceArt = B.texture(box.NineSlice)
 	box.Instructions = B.text(box)
@@ -57,6 +60,8 @@ local function Popup(B, i)
 	for _, key in ipairs({ "gold", "silver", "copper" }) do
 		local coin = EditBox(B, f.MoneyInputFrame, key)
 		coin.texture = B.texture(coin)
+		coin.texture:SetSize(13, 13)
+		coin.texture:SetPoint("RIGHT", coin, "RIGHT", -4, 0)
 	end
 	local item = B.frame("Frame", f)
 	f.ItemFrame = item
@@ -103,6 +108,15 @@ do
 		assert(K.Skin.IsSkinned(f.Dropdown, "Backdrop") and Alpha(f.Dropdown.Arrow) == 0 and ns.Parts.ChevronOf(f.Dropdown), "the dropdown wears a raised tile ending in the Options chevron")
 		local gold = f.MoneyInputFrame.gold
 		assert(K.Skin.IsSkinned(gold, "EditBox") and Alpha(gold.Left) == 0 and Alpha(gold.texture) == 1, "the money boxes keep their coin icons")
+		-- A tester saw typed amounts share a pixel with the box outline: each box pads its text as the kit's own field
+		-- and ends its digits at its coin.
+		local gap = K.Widgets.EditBox(f):GetTextInsets()
+		for _, coin in ipairs({ "gold", "silver", "copper" }) do
+			local left, right, top, bottom = f.MoneyInputFrame[coin]:GetTextInsets()
+			assert(left == gap and right == 13 + 4 and top == 0 and bottom == 0, ("the %s box pads its digits %s, %s, want %s, %s"):format(coin, tostring(left), tostring(right), tostring(gap), 13 + 4))
+		end
+		local left, right, top, bottom = f.EditBox:GetTextInsets()
+		assert(left == gap and right == gap and top == 2 and bottom == 2, "the popup's box pads its text to the gap and keeps Blizzard's top and bottom")
 		assert(Alpha(f.ItemFrame.NameFrame) == 0 and Alpha(f.ItemFrame.Item.icon) == 1 and Alpha(f.ItemFrame.Item.IconBorder) == 0, "the item frame's art goes, its icon stays")
 		assert(Alpha(f.AlertIcon) == 1, "the alert icon stays")
 		local bodyPath, bodySize = ns.Style.Font("body")
