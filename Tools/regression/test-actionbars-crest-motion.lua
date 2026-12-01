@@ -777,7 +777,8 @@ end
 -- An aura mark a slot feeds burns its fire and its still on two gated copies of that slot (the aura kit's motion rule, KSTY-51 plan): the caster's perches,
 -- fuse heads, stack embers, spire feet and sacrificed demons, the cooldown sigils and the hunter's gust. Under hidden values the engine keeps every binding, so the
 -- fire's loop stays bound at each level and only the layers choose: a level chosen during the pull shows at once, from a restriction begun at Calm, Off or rest,
--- and the loop stops when its aura clears or its piece is switched off.
+-- and the loop stops when its aura clears or its piece is switched off. The hunter's gust alone burns its fire at the rest start: it moves on the resting crest
+-- with or without a target (a tester's report and the owner's ask).
 local function Unknown(...)
 	local set = {}
 	for _, list in ipairs({ ... }) do
@@ -815,7 +816,7 @@ for _, build in ipairs({
 				for _, family in ipairs(spec.families or { spec }) do
 					table.insert(auras[unit], { id = family.spells[1], count = 3, start = 0, duration = 30, harmful = harmful, mine = true })
 				end
-				lits[#lits + 1] = { lit = lit, key = piece.spec.key, what = class .. " " .. piece.spec.key .. " " .. spec.spells[1] }
+				lits[#lits + 1] = { lit = lit, key = piece.spec.key, what = class .. " " .. piece.spec.key .. " " .. spec.spells[1], restless = piece.spec.key == "crestGust" }
 			end
 		end
 	end
@@ -830,7 +831,7 @@ for _, build in ipairs({
 		for _, region in ipairs(frame._regions or {}) do
 			if region.loop and region.still and not seen[region] then
 				seen[region] = true
-				fires[#fires + 1] = { fire = region, what = each.what }
+				fires[#fires + 1] = { fire = region, what = each.what, restless = each.restless }
 				burning[each.key] = (burning[each.key] or 0) + 1
 			end
 		end
@@ -874,11 +875,12 @@ for _, build in ipairs({
 	local function Shows(region)
 		return region:IsVisible() and region:GetEffectiveAlpha() > 0
 	end
-	local function Check(level, moving)
+	local function Check(level, moving, rest)
 		env._engine = true
 		for _, f in ipairs(fires) do
+			local burns = moving or rest == true and f.restless == true
 			assert(f.fire.loop:IsPlaying(), f.what .. ": at " .. level .. " the fire's loop stays bound and playing")
-			assert(Shows(f.fire) == moving and Shows(f.fire.still) == not moving, f.what .. ": at " .. level .. " under hidden values the " .. (moving and "fire" or "still") .. " shows alone")
+			assert(Shows(f.fire) == burns and Shows(f.fire.still) == not burns, f.what .. ": at " .. level .. " under hidden values the " .. (burns and "fire" or "still") .. " shows alone")
 		end
 		env._engine = nil
 	end
@@ -896,7 +898,7 @@ for _, build in ipairs({
 		else
 			Motion(env, K, start)
 		end
-		Check("the " .. start .. " start", false)
+		Check("the " .. start .. " start", false, start == "rest")
 		-- The pull begins: auras go secret and combat wakes a resting crest; Full is then chosen while they stay secret.
 		Restrict(true)
 		Motion(env, K, "full")
