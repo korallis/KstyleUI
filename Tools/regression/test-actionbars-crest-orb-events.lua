@@ -1,4 +1,4 @@
--- test-actionbars-crest-orb-events.lua: the glass orb's event animations (KstyleUI_ActionBars/SlabOrb.lua), as the KSTY-507 plan's event table and spec of done ask: a burst in each spell's school when it lands, loaded the first time that school lands, physical included, and the tree's school only for a spell the shared table does not list or whose ID the game hides; only the player's own casts; a sigil while a proc lasts; grey glass and a violet refill arc while the great cooldown is spent and a corona when it returns, at rest too; a flash as combat starts; smaller and without rays at Calm, nothing moving at Off, even mid-burst; events heard only while the orb shows; and no addon code every frame at rest.
+-- test-actionbars-crest-orb-events.lua: the glass orb's event animations (KstyleUI_ActionBars/SlabOrb.lua), as the KSTY-507 plan's event table and spec of done ask: a burst in each spell's school when it lands, loaded the first time that school lands, physical included, and the tree's school only for a spell the shared table does not list or whose ID the game hides; only the player's own casts; a sigil while a proc lasts, folding inward as it goes while buffs are readable and vanishing while the game hides them; grey glass and a violet refill arc while the great cooldown is spent and a corona when it returns, at rest too; a flash as combat starts; smaller and without rays at Calm, nothing moving at Off, even mid-burst; events heard only while the orb shows; and no addon code every frame at rest.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Png = dofile("Tools/regression/png.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
@@ -244,13 +244,7 @@ do
 end
 
 -- A proc's flare shows through whichever of its two mirrors the motion level reveals (the gate's alpha above the flare). The
--- slot refuses addon calls while aura data is restricted, so these read it as the engine does (env._engine).
-local function Engine(env, fn)
-	env._engine = true
-	local value = fn()
-	env._engine = nil
-	return value
-end
+-- slot refuses addon calls while aura data is restricted, so these read it as the engine does (Slots.Engine).
 
 local function Revealed(flare)
 	local alpha, frame = 1, flare:GetParent()
@@ -264,7 +258,7 @@ end
 -- Clearcasting lands as a fresh aura, and the engine plays the proc's flare in its slot, its steps at Full and its still hold
 -- at Calm: the flares it plays where the motion level reveals them, with the art each draws.
 local function Proc(env, orb, instance)
-	Engine(env, function()
+	Slots.Engine(env, function()
 		for _, t in ipairs(orb.bursts) do
 			local flare = t.alt and t:GetParent()
 			if flare then
@@ -275,7 +269,7 @@ local function Proc(env, orb, instance)
 	end)
 	Slots.Set(env, "player", nil)
 	Slots.Set(env, "player", { { id = 12536, auraInstanceID = instance, start = env._now, duration = 15 } })
-	return Engine(env, function()
+	return Slots.Engine(env, function()
 		local drawn = {}
 		for _, t in ipairs(orb.bursts) do
 			local flare = t.alt and t:GetParent()
@@ -389,8 +383,8 @@ do
 	Clean(env, K)
 end
 
--- The plan's proc: a sigil in the tree's colour turns inside the orb while the proc lasts and goes when it leaves; its leaving
--- is a cut, as built, since the engine hides the aura's slot the moment the aura goes.
+-- The plan's proc: a sigil in the tree's colour turns inside the orb while the proc lasts and goes when it leaves. The engine
+-- hides the aura's own sigil the moment the aura goes; the fold that follows is its own addon-owned copy (below).
 do
 	local env, K, _, orb = Mage()
 	local sigil = orb.procs[1].fires[1]
@@ -400,6 +394,105 @@ do
 	assert(sigil:IsVisible() and sigil.loop:IsPlaying(), "Clearcasting up: the sigil shows and turns")
 	Slots.Set(env, "player", nil)
 	assert(not sigil:IsVisible(), "Clearcasting gone: the sigil goes at once, with the aura's own slot, with no fade out")
+	Clean(env, K)
+end
+
+-- The captain's answer on how a proc shows it ended: while the game lets the addon read buffs, the sigil folds inward as the
+-- proc goes (at Full it shrinks to 0.3 of its size as it fades over 0.35 s; at Calm it only fades, over 0.2 s); while the game
+-- hides buffs it vanishes with its slot. A refreshed proc, Off, a hidden orb and a stacked proc's lost stack fold nothing.
+local function Gone(env)
+	Slots.Set(env, "player", nil)
+	env.RunTimers()
+end
+
+local function Clearcasting(env, instance)
+	Slots.Set(env, "player", { { id = 12536, auraInstanceID = instance, start = env._now, duration = 15 } })
+end
+
+do
+	local env, K, _, orb = Mage()
+	local proc = orb.procs[1]
+	assert(proc.fold == nil, "no fold is built before a proc first leaves")
+	Clearcasting(env, 1)
+	Gone(env)
+	local fold = proc.fold
+	assert(fold and fold:IsShown() and fold.full:IsPlaying() and not fold.calm:IsPlaying(), "at Full Clearcasting's leaving plays the fold")
+	assert(File(fold) == "Sigil" and R.Tint(fold, K, "schoolArcane"), "the fold is the glass sigil in the Arcane tree's colour")
+	local cell = AB.W.LastCall(fold, "SetTexCoord")
+	assert(cell[1] == 0 and cell[2] == 0.25 and cell[3] == 0 and cell[4] == 0.25, "drawn from the sigil's first cell, the frame the still sigil shows")
+	assert(math.abs(fold:GetWidth() - proc.fires[1]:GetWidth()) < 1e-6, "at the sigil's own size")
+	local grow, fade
+	for _, anim in ipairs(fold.full._anims) do
+		if anim:GetObjectType() == "Scale" then grow = anim else fade = anim end
+	end
+	local toX, toY = grow:GetScaleTo()
+	assert(toX == 0.3 and toY == 0.3 and grow:GetDuration() == 0.35 and fade:GetFromAlpha() == 1 and fade:GetToAlpha() == 0 and fade:GetDuration() == 0.35,
+		"it shrinks inward to 0.3 of its size as it fades out over 0.35 s")
+	Finish(fold.full)
+	assert(not fold:IsShown(), "and hides when it has folded")
+
+	Clearcasting(env, 2)
+	Slots.Set(env, "player", nil)
+	Clearcasting(env, 3)
+	env.RunTimers()
+	assert(not fold:IsShown(), "a proc that goes and comes back in the same moment folds nothing")
+	Gone(env)
+	assert(fold:IsShown() and fold.full:IsPlaying(), "and folds when it really goes")
+	K.Options.Write("Medallions", "motion", "off")
+	assert(not fold:IsShown() and not fold.full:IsPlaying(), "a fold under way stops and hides when motion goes Off")
+	Clearcasting(env, 4)
+	Gone(env)
+	assert(not fold:IsShown(), "at Off a proc's leaving folds nothing")
+
+	K.Options.Write("Medallions", "motion", "calm")
+	env.RunTimers()
+	Clearcasting(env, 5)
+	Gone(env)
+	assert(fold:IsShown() and fold.calm:IsPlaying() and not fold.full:IsPlaying(), "at Calm the leaving plays the short fade")
+	local calm = fold.calm._anims[1]
+	assert(#fold.calm._anims == 1 and calm:GetFromAlpha() == 0.8 and calm:GetToAlpha() == 0 and calm:GetDuration() == 0.2,
+		"which only fades, from 0.8 to nothing over 0.2 s, with no inward motion")
+	Finish(fold.calm)
+
+	K.Options.Write("Medallions", "motion", "full")
+	env.RunTimers()
+	Clearcasting(env, 6)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	Gone(env)
+	assert(not fold:IsShown(), "while the game hides buffs a proc vanishes with its slot and folds nothing")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not fold:IsShown(), "and the restriction lifting folds nothing late")
+
+	Clearcasting(env, 7)
+	K.Options.Write("Crest", "placement", "free")
+	K.Layout.Set("actionbars.crest", "shown", "never")
+	env.RunTimers()
+	Gone(env)
+	assert(not fold:IsShown(), "a hidden crest folds nothing")
+	Clean(env, K)
+end
+
+-- A stacked proc folds once, when its last stack goes: Heating Up losing a stack folds nothing, losing the buff folds the
+-- rim's sigil.
+do
+	local env, K, _, orb = Mage(FIRE)
+	local heat
+	for _, proc in ipairs(orb.procs) do
+		heat = #proc.fires == 3 and proc or heat
+	end
+	assert(heat, "the Fire mage's orb holds Heating Up's three stacks")
+	local function Heat(count)
+		Slots.Set(env, "player", { { id = 400625, auraInstanceID = 9, start = env._now, duration = 15, count = count } })
+		env.RunTimers()
+	end
+	Heat(3)
+	Heat(2)
+	assert(not (heat.fold and heat.fold:IsShown()), "a stack lost folds nothing")
+	Gone(env)
+	assert(heat.fold and heat.fold:IsShown() and heat.fold.full:IsPlaying(), "Heating Up's last stack going folds its sigil")
 	Clean(env, K)
 end
 

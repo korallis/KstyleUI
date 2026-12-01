@@ -17,6 +17,7 @@ local CORE, SIGIL, SIGIL_STEP, ARC, CORONA, LAND, START = 0.55, 1.04, 0.1, 1.06,
 local LIGHT, ASH, GLASS, STAR = 0.34, 0.3, 0.414, 0.25
 local LAND_CALM, CALM_CELL, CALM_SCALE, START_FULL, START_CALM = 0.35, 6, 0.8, 0.5, 0.3
 local CENTRE_MIN, CENTRE_MAX = 0.6, 1.3
+local FOLD_FULL, FOLD_CALM, FOLD_TO = 0.35, 0.2, 0.3
 local RACES = { Human = 0.78, Gnome = 0.72, Orc = 0.74, Scourge = 0.76, Troll = 0.74, Skyborne = 0.74, Dwarf = 0.74, NightElf = 0.76, Tauren = 0.72 }
 local SWAP, ENTER, GROW = 0.25, 0.25, 0.85
 local FLARES = { { 0, 1, 0.05 }, { 1, 0, 0.25 } }
@@ -380,6 +381,8 @@ local function Flares(p, lit, level, color)
 	end
 end
 
+local Watch
+
 local function Proc(p, each, level, rank, color)
 	local spec = { feed = "aura", unit = each.unit or "player", filter = each.filter or "HELPFUL", spells = each.spells }
 	local size = p.light * SIGIL * (1 - SIGIL_STEP * (rank - 1))
@@ -410,6 +413,9 @@ local function Proc(p, each, level, rank, color)
 		end
 	end
 	Flares(p, lit, level + 4, color)
+	if lit.container and not Medals.twin then
+		Watch(p, lit, size, color)
+	end
 	return lit
 end
 
@@ -540,6 +546,46 @@ local function Once(t, group)
 	return group
 end
 
+local function Fold(p, lit, watch, size, color)
+	if Medals.Restricted() or watch:IsPlaying() or not Effects.Allows("flare") or not p:IsVisible() then
+		return
+	end
+	local t = lit.fold
+	if not t then
+		local rows, columns, _, _, span = Tokens.Flipbook("glassSigil")
+		t = Effect(p, "glassSigil", size * span, color)
+		t:SetTexCoord(0, 1 / columns, 0, 1 / rows)
+		t.full = Once(t, ns.Slab.Group(t))
+		ns.Slab.Grow(t.full, 1, FOLD_TO, FOLD_FULL)
+		ns.Slab.Fade(t.full, 1, 0, FOLD_FULL)
+		t.calm = Once(t, ns.Slab.Group(t))
+		ns.Slab.Fade(t.calm, 0.8, 0, FOLD_CALM)
+		lit.fold = t
+		p.folds[#p.folds + 1] = t
+	end
+	t.full:Stop()
+	t.calm:Stop()
+	t:Show()
+	if Effects.Allows("ambient") then
+		t.full:Play()
+	else
+		t.calm:Play()
+	end
+end
+
+function Watch(p, lit, size, color)
+	local watch = ns.Slab.Group(Medals.Layer(lit, lit:GetFrameLevel()), "REPEAT")
+	ns.Slab.Fade(watch, 1, 1, 1)
+	watch:SetScript("OnStop", function()
+		if not Medals.Restricted() and C_Timer and C_Timer.After then
+			C_Timer.After(0, function()
+				Fold(p, lit, watch, size, color)
+			end)
+		end
+	end)
+	lit:AddAuraShownAnimation(watch)
+end
+
 local function Landing(p, school)
 	local t = p.landings[school]
 	if t then
@@ -642,6 +688,9 @@ local function Level()
 		end
 		if not moving then
 			Quiet(p.start)
+			for _, t in ipairs(p.folds) do
+				Quiet(t)
+			end
 		end
 	end
 end
@@ -660,6 +709,9 @@ function Orb.Relisten()
 		return
 	end
 	Orb.live = live
+	for _, t in ipairs(p and not live and p.folds or NONE) do
+		Quiet(t)
+	end
 	Events.UnregisterAll(OWNER)
 	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
 	if live then
@@ -679,7 +731,7 @@ function Orb.Build(parent, spec, level)
 	local at = class.levels
 	local p = Medals.Piece(parent, level, OPENING)
 	local light = 2 * RADIUS * BODY
-	p.race, p.radius, p.light, p.flares, p.bursts, p.effects = race, RADIUS, light, FLARES, {}, level + at.flare + 1
+	p.race, p.radius, p.light, p.flares, p.bursts, p.folds, p.effects = race, RADIUS, light, FLARES, {}, {}, level + at.flare + 1
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	p.add(Medals.Texture(p, "BORDER", -1, "glassOrb", "white", light))
