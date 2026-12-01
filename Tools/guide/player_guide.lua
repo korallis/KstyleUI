@@ -98,6 +98,23 @@ function Guide.Panels(K)
 	return concat(out, "\n")
 end
 
+-- Gated(K) -> the setup's panels that Build() leaves unplaced, because a setting, the game or the cooldown path holds
+-- them back, so the guide names every key a player can write before its panel appears.
+function Guide.Gated(K)
+	local live = {}
+	for _, entry in ipairs(K.Layout.Elements()) do live[entry.key] = true end
+	local elements = {}
+	for _, element in ipairs(K.Setup.Layouts.ELEMENTS) do
+		if not live[element.key] then elements[#elements + 1] = element end
+	end
+	table.sort(elements, function(a, b) return a.key < b.key end)
+	local out = { "| Panel key | Panel | Module |", "| --- | --- | --- |" }
+	for _, element in ipairs(elements) do
+		out[#out + 1] = format("| %s | %s | %s |", Code(element.key), Cell(element.label), Cell(element.module or ""))
+	end
+	return concat(out, "\n")
+end
+
 local function Options(list)
 	local out = {}
 	for _, option in ipairs(list) do out[#out + 1] = Code(Value(option.value)) .. " " .. Cell(option.label) end
@@ -146,19 +163,32 @@ local function Allowed(K, module, row, default)
 	if type(options) ~= "table" then
 		return kind == "font" and "a font name" or kind == "texture" and "a texture name" or "a choice the window lists"
 	end
-	return Options(options)
+	return Options(options), options
 end
 
 -- Long choice lists, such as every font, repeat across many rows; the reference prints each once and names it.
 local LONG = 400
 
-local function Shared(lists, text)
+-- A repeated list usually differs only in its first entry, so the rest is shared as one numbered list and the row
+-- keeps its own first choice; that keeps the reference short without losing a choice.
+local function Shared(lists, text, list)
 	if #text < LONG then return text end
 	local index = lists.index[text]
-	if not index then
-		index = #lists + 1
-		lists[index], lists.index[text] = text, index
+	if index then return format("one of choice list %d (end of this file)", index) end
+	if list and #list > 1 then
+		local rest = {}
+		for i = 2, #list do rest[i - 1] = list[i] end
+		local tail = Options(rest)
+		local tailIndex = lists.index[tail]
+		if not tailIndex then
+			tailIndex = #lists + 1
+			lists[tailIndex], lists.index[tail] = tail, tailIndex
+		end
+		return format("one of %s %s, then choice list %d (end of this file)",
+			Code(Value(list[1].value)), Cell(list[1].label), tailIndex)
 	end
+	index = #lists + 1
+	lists[index], lists.index[text] = text, index
 	return format("one of choice list %d (end of this file)", index)
 end
 
@@ -167,8 +197,9 @@ local function Rows(K, module, rows, out, lists)
 		if row.key then
 			local default = K.Options.Default(module, row.key)
 			local default_text = row.type == "order" and "the window's order" or Value(default)
+			local text, options = Allowed(K, module, row, default)
 			out[#out + 1] = format("| %s | %s | %s | %s | %s | %s |", Code(row.key), row.type, Cell(Code(default_text)),
-				Cell(Shared(lists, Allowed(K, module, row, default))), Cell(row.label), Cell(row.help or ""))
+				Cell(Shared(lists, text, options)), Cell(row.label), Cell(row.help or ""))
 			if row.type == "order" then
 				for _, option in ipairs(row.options) do Rows(K, module, option.rows or {}, out, lists) end
 			end
@@ -184,7 +215,7 @@ function Guide.Settings(K)
 		Rows(K, module, rows, body, lists)
 		if #body > 0 then
 			out[#out + 1] = "## " .. module .. "\n"
-			out[#out + 1] = format("Saved as `KstyleUIDB.profiles[<profile>].%s.<key>`. %d settings.\n", module, #body)
+			out[#out + 1] = format("Saved as `KstyleUIDB.profiles[<profile>].%s.<key>`. %d setting%s.\n", module, #body, #body == 1 and "" or "s")
 			out[#out + 1] = "| Key | Type | Default | Allowed | Label | Help |"
 			out[#out + 1] = "| --- | --- | --- | --- | --- | --- |"
 			for _, line in ipairs(body) do out[#out + 1] = line end
@@ -233,6 +264,7 @@ function Guide.Expected()
 	local guide = assert(Read(Guide.GUIDE), "cannot read " .. Guide.GUIDE)
 	for name, body in pairs({
 		panels = Guide.Panels(K),
+		gated = Guide.Gated(K),
 		shown = Guide.Shown(K),
 		modules = Guide.Modules(K),
 		count = format("The reference lists %d settings in %d sections.", Guide.Count(K), #K.Options.List()),

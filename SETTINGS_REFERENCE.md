@@ -28,7 +28,7 @@ Saved as `KstyleUIDB.profiles[<profile>].ProfileTools.<key>`. 4 settings.
 
 ## ColorVision
 
-Saved as `KstyleUIDB.profiles[<profile>].ColorVision.<key>`. 1 settings.
+Saved as `KstyleUIDB.profiles[<profile>].ColorVision.<key>`. 1 setting.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -43,22 +43,22 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`. 49 settings.
 | `accentSource` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Accent colour | Use your class colour, or a colour you pick, for lines, fills and glows. |
 | `accentColor` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom accent | The accent KstyleUI uses when the accent colour is set to custom. |
 | `typeSet` | dropdown | `"Folio"` | `"Folio"` Folio: classic serif, `"Lumen"` Original: Cinzel and Alegreya Sans | Type set | Changes inherited fonts together; your chosen fonts stay unchanged. |
-| `font` | dropdown | `""` | one of choice list 1 (end of this file) | Font | Replaces the type set; Source Sans 3 stays on numbers unless set below. |
+| `font` | dropdown | `""` | one of `""` Use type set, then choice list 1 (end of this file) | Font | Replaces the type set; Source Sans 3 stays on numbers unless set below. |
 | `outline` | dropdown | `""` | `""` Current style, `"SHADOW"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Text outline | A thin or thick outline, or a soft shadow, around the text. |
 | `fontScale` | slider | `1` | 0.8 to 1.3, step 0.05 | Text size | Makes KstyleUI's text larger or smaller without changing anything else. |
-| `roleFontDisplay` | font | `""` | one of choice list 2 (end of this file) | Display font | Large titles, such as window and page titles. |
-| `roleFontHeading` | font | `""` | one of choice list 2 (end of this file) | Heading font | Headings and marks such as the minimap's N. |
-| `roleFontTitle` | font | `""` | one of choice list 2 (end of this file) | Title font | Tooltip and menu titles. |
-| `roleFontCaps` | font | `""` | one of choice list 2 (end of this file) | Capitals font | Small capital labels and section titles. |
-| `roleFontNames` | font | `""` | one of choice list 2 (end of this file) | Names font | Names on plates, chat tabs and the minimap. |
-| `roleFontUnit` | font | `""` | one of choice list 2 (end of this file) | Unit name font | The large unit name on column unit frames. |
-| `roleFontBody` | font | `""` | one of choice list 2 (end of this file) | Body font | Most text: lists, chat, menus and quest lines. |
-| `roleFontProse` | font | `""` | one of choice list 2 (end of this file) | Prose font | Longer lines of text, such as the experience bar. |
-| `roleFontCaption` | font | `""` | one of choice list 2 (end of this file) | Caption font | Small descriptive text, such as macro names. |
-| `roleFontNumber` | font | `""` | one of choice list 2 (end of this file) | Number font | Counts, keybinds and values. |
-| `roleFontTime` | font | `""` | one of choice list 2 (end of this file) | Time font | Clocks and other times. |
-| `roleFontTimer` | font | `""` | one of choice list 2 (end of this file) | Timer font | Aura and cooldown timers. |
-| `roleFontWorld` | font | `""` | one of choice list 2 (end of this file) | World text font | Text drawn in the game world, such as plate casts. |
+| `roleFontDisplay` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Display font | Large titles, such as window and page titles. |
+| `roleFontHeading` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Heading font | Headings and marks such as the minimap's N. |
+| `roleFontTitle` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Title font | Tooltip and menu titles. |
+| `roleFontCaps` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Capitals font | Small capital labels and section titles. |
+| `roleFontNames` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Names font | Names on plates, chat tabs and the minimap. |
+| `roleFontUnit` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Unit name font | The large unit name on column unit frames. |
+| `roleFontBody` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Body font | Most text: lists, chat, menus and quest lines. |
+| `roleFontProse` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Prose font | Longer lines of text, such as the experience bar. |
+| `roleFontCaption` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Caption font | Small descriptive text, such as macro names. |
+| `roleFontNumber` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Number font | Counts, keybinds and values. |
+| `roleFontTime` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Time font | Clocks and other times. |
+| `roleFontTimer` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Timer font | Aura and cooldown timers. |
+| `roleFontWorld` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | World text font | Text drawn in the game world, such as plate casts. |
 | `snapEdges` | toggle | `true` | `true` or `false` | Snap hard edges | Keep window borders and chat tab underlines on whole pixels. Off restores their original placement. |
 | `uiScaleGame` | toggle | `false` | `true` or `false` | Follow the game's UI scale | Grow and shrink KstyleUI with the game's UI Scale, at the same size as the game's own windows. |
 | `uiScaleAuto` | toggle | `true` | `true` or `false` | Interface size: Auto (pixel perfect) | Sizes KstyleUI for your screen so every edge lands on a whole pixel. |
@@ -92,7 +92,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`. 49 settings.
 
 ## HudStyle
 
-Saved as `KstyleUIDB.profiles[<profile>].HudStyle.<key>`. 1 settings.
+Saved as `KstyleUIDB.profiles[<profile>].HudStyle.<key>`. 1 setting.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -750,16 +750,16 @@ Saved as `KstyleUIDB.profiles[<profile>].ActionBars.<key>`. 462 settings.
 | `safeDragging` | toggle | `true` | `true` or `false` | Safe dragging | Clicks cast on release; keys keep their timing. Off makes clicks follow the key setting. |
 | `bindingHints` | toggle | `true` | `true` or `false` | Binding helpers | Shows Bind keys buttons and a dash on unbound actions. Off keeps the usual binding display. |
 | `padGlyphs` | toggle | `true` | `true` or `false` | Controller button icons | While a gamepad is active, keybinds show its button icons. Off shows key names. |
-| `text.hotkey.font` | dropdown | `""` | one of choice list 2 (end of this file) | Keybind text: font | The font of this text on every bar. |
+| `text.hotkey.font` | dropdown | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Keybind text: font | The font of this text on every bar. |
 | `text.hotkey.size` | slider | `12` | 6 to 24, step 1 | Keybind text: size | The size of this text, before the interface text size. |
 | `text.hotkey.outline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICK"` Thick outline | Keybind text: outline | A soft shadow, or an outline for busy scenes. |
-| `text.count.font` | dropdown | `""` | one of choice list 2 (end of this file) | Count text: font | The font of this text on every bar. |
+| `text.count.font` | dropdown | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Count text: font | The font of this text on every bar. |
 | `text.count.size` | slider | `12` | 6 to 24, step 1 | Count text: size | The size of this text, before the interface text size. |
 | `text.count.outline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICK"` Thick outline | Count text: outline | A soft shadow, or an outline for busy scenes. |
-| `text.macro.font` | dropdown | `""` | one of choice list 2 (end of this file) | Macro name text: font | The font of this text on every bar. |
+| `text.macro.font` | dropdown | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Macro name text: font | The font of this text on every bar. |
 | `text.macro.size` | slider | `11` | 6 to 24, step 1 | Macro name text: size | The size of this text, before the interface text size. |
 | `text.macro.outline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICK"` Thick outline | Macro name text: outline | A soft shadow, or an outline for busy scenes. |
-| `text.cooldown.font` | dropdown | `""` | one of choice list 2 (end of this file) | Cooldown numbers: font | The font of this text on every bar. |
+| `text.cooldown.font` | dropdown | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Cooldown numbers: font | The font of this text on every bar. |
 | `text.cooldown.size` | slider | `19` | 6 to 24, step 1 | Cooldown numbers: size | The size of this text, before the interface text size. |
 | `text.cooldown.outline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICK"` Thick outline | Cooldown numbers: outline | A soft shadow, or an outline for busy scenes. |
 | `procTransitions` | toggle | `true` | `true` or `false` | Soft proc and ready glow | Fade and soften proc glows and ready flashes. Turn off for the previous glow. |
@@ -872,7 +872,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`. 118 settings.
 | `timer.position` | dropdown | `"below"` | `"below"` Under the icon, `"inside"` On the icon, `"top"` On the icon's top edge, `"center"` Centre of the icon, `"TOPLEFT"` Top left, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOMRIGHT"` Bottom right | Timer position | Puts the timer under the icon, or on it: in a corner, on an edge or in the centre. |
 | `timer.x` | slider | `0` | -50 to 50, step 1 | Horizontal offset | Move this text left or right. |
 | `timer.y` | slider | `0` | -50 to 50, step 1 | Vertical offset | Move this text up or down. |
-| `timer.font` | font | `""` | one of choice list 2 (end of this file) | Timer font | The typeface of the timers. |
+| `timer.font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Timer font | The typeface of the timers. |
 | `timer.size` | slider | `11` | 6 to 24, step 1 | Timer size | The text size of the timers. |
 | `timer.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Timer outline | A soft shadow, or an outline that reads well over bright scenes. |
 | `timer.expiring` | slider | `5` | 0 to 30, step 1 | Warn under | Seconds left when a timer turns red. 0 turns the warning off. |
@@ -881,7 +881,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`. 118 settings.
 | `timer.customColor` | toggle | `false` | `true` or `false` | Custom colour | Pick a colour for this text instead of the kit's. |
 | `timer.color` | color | `{ r = 0.8902, g = 0.9059, b = 0.9255 }` | a colour { r, g, b }, each 0 to 1 | Timer colour | The colour of this text. |
 | `count.shown` | toggle | `true` | `true` or `false` | Show stack counts | Show the number of applications on aura icons. |
-| `count.font` | font | `""` | one of choice list 2 (end of this file) | Stack font | The typeface of the stack counts on the icons. |
+| `count.font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Stack font | The typeface of the stack counts on the icons. |
 | `count.size` | slider | `10` | 6 to 24, step 1 | Stack size | The text size of the stack counts. |
 | `count.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Stack outline | A soft shadow, or an outline that reads well over bright icons. |
 | `count.x` | slider | `0` | -50 to 50, step 1 | Horizontal offset | Move this text left or right. |
@@ -892,7 +892,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`. 118 settings.
 | `reminder.enabled` | toggle | `false` | `true` or `false` | Missing buff reminder | Out of combat, a card names a class buff of yours that is missing. |
 | `reminder.flasks` | toggle | `false` | `true` or `false` | Flask reminder | In a raid, out of combat, the card names a flask you carry, and how many, while no flask is on you. |
 | `reminder.mana` | toggle | `false` | `true` or `false` | Low mana at ready checks | During a ready check, the card warns while your mana is under 80 percent. |
-| `reminder.font` | font | `""` | one of choice list 2 (end of this file) | Reminder font | The typeface of the reminder text. |
+| `reminder.font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Reminder font | The typeface of the reminder text. |
 | `reminder.size` | slider | `13` | 6 to 24, step 1 | Reminder text size | The text size of the reminder. |
 | `reminder.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Reminder outline | A soft shadow, or an outline that reads well over bright scenes. |
 | `accent.source` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Buff border colour | Your class colour, or a colour you pick, for the thin line around each buff. |
@@ -962,7 +962,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Bags.<key>`. 99 settings.
 | `showCount` | toggle | `true` | `true` or `false` | Stack counts | Show how many items are in each stack. |
 | `showItemLevel` | toggle | `true` | `true` or `false` | Item levels | Show the item level of weapons and armour. |
 | `cooldownSwipeOnly` | toggle | `true` | `true` or `false` | Swipe-only cooldowns | Shows an item's cooldown as the swipe alone. Off leaves the game's countdown numbers. |
-| `font` | font | `""` | one of choice list 2 (end of this file) | Font | The font of stack counts and item levels. |
+| `font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Font | The font of stack counts and item levels. |
 | `fontSize` | slider | `12` | 6 to 20, step 1 | Font size | The size of stack counts and item levels. |
 | `fontOutline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Font outline | A soft shadow or an outline behind slot text. |
 | `bindText` | toggle | `false` | `true` or `false` | Bind labels | Mark gear that binds when equipped with BoE, or WuE for Warbound until equipped. |
@@ -1043,9 +1043,9 @@ Saved as `KstyleUIDB.profiles[<profile>].Chat.<key>`. 72 settings.
 | `idleWake.system` | toggle | `false` | `true` or `false` | Wake on system messages | Player chat and whispers always wake the chat; these lines wake it too. |
 | `idleWake.achievements` | toggle | `false` | `true` or `false` | Wake on achievements | Player chat and whispers always wake the chat; these lines wake it too. |
 | `idleWake.npc` | toggle | `false` | `true` or `false` | Wake on NPC speech | Player chat and whispers always wake the chat; these lines wake it too. |
-| `font` | font | `""` | one of choice list 2 (end of this file) | Font | The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face. |
+| `font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Font | The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face. |
 | `fontSize` | slider | `-1` | 8 to 24, step 1; the default -1 means automatic, which the window shows as 12 | Text size | The size of chat messages, and of the edit box unless it has its own. |
-| `editFont` | font | `"messages"` | one of choice list 3 (end of this file) | Edit box font | The font of the text you type. The default is the message font. |
+| `editFont` | font | `"messages"` | one of `"messages"` Message font, then choice list 3 (end of this file) | Edit box font | The font of the text you type. The default is the message font. |
 | `editFontSize` | slider | `-1` | 8 to 24, step 1; the default -1 means automatic, which the window shows as 12 | Edit box text size | The size of the text you type. The default is the message size. |
 | `lineSpacing` | slider | `-1` | 0 to 10, step 0.5; the default -1 means automatic, which the window shows as 6.5 | Line spacing | Extra space between chat lines, in units. |
 | `fontOutline` | dropdown | `"none"` | `"none"` None, soft shadow, `"OUTLINE"` Thin, `"THICKOUTLINE"` Thick | Outline | An outline instead of the soft shadow, for busy backgrounds. |
@@ -1056,7 +1056,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Chat.<key>`. 72 settings.
 | `tabStyle` | dropdown | `"underline"` | `"plain"` Gold text, `"underline"` Gilt underline, `"filled"` Filled tile, `"minimal"` Bright text only | Tab style | How the selected tab stands out. |
 | `tabCase` | dropdown | `"upper"` | `"upper"` Capitals, `"normal"` As typed | Tab names | Shows tab names in capitals or as you typed them. |
 | `tabFontSize` | slider | `12` | 8 to 16, step 1 | Tab text size | The size of the tab names. The default is the caps size. |
-| `tabFont` | font | `""` | one of choice list 4 (end of this file) | Tab font | The font of the tab names. The default is the caps face. |
+| `tabFont` | font | `""` | one of `""` Caps face, then choice list 2 (end of this file) | Tab font | The font of the tab names. The default is the caps face. |
 | `tabHeight` | slider | `34` | 24 to 48, step 1 | Tab row height | The height of the tab row above the messages, in units. |
 | `tabsAbove` | toggle | `false` | `true` or `false` | Tabs above the card | The card starts below the tab row, so the tabs sit above it. |
 | `tabSpacing` | slider | `13.5` | 4 to 30, step 0.5 | Tab spacing | The space after each tab name, in units. |
@@ -1092,7 +1092,7 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`. 45 settings.
 | `blizzardSelf` | dropdown | `"hide"` | `"hide"` Hide, `"keep"` Keep | Blizzard's text over you | Hide turns off the game's scrolling combat text over your character while this module is on. |
 | `blizzardTargets` | dropdown | `"hide"` | `"hide"` Hide, `"keep"` Keep | Blizzard's numbers over targets | The game's numbers over targets show only your own hits. Hide turns them off. |
 | `worldFont` | toggle | `true` | `true` or `false` | KstyleUI font for world numbers | Log out to the character screen and back in to apply this font; /reload is not enough. |
-| `worldFace` | font | `""` | one of choice list 2 (end of this file) | World number font | Log out to the character screen and back in to apply this font; /reload is not enough. |
+| `worldFace` | font | `""` | one of choice list 3 (end of this file) | World number font | Log out to the character screen and back in to apply this font; /reload is not enough. |
 | `calmNumbers` | toggle | `true` | `true` or `false` | Calmer combat numbers | Five lanes, brief fades and combined nearby hits. Secret amounts always stay separate. |
 | `clearLanes` | toggle | `true` | `true` or `false` | Keep combat text clear | In Medallions, places your numbers above the cast bars and target numbers above the debuffs. |
 | `style` | dropdown | `"rise"` | `"rise"` Rise, `"arc"` Arc, `"pop"` Pop | Animation | Numbers rise straight up, arc to one side, or pop in and drift. |
@@ -1104,7 +1104,7 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`. 45 settings.
 | `format` | dropdown | `"short"` | `"short"` Short, such as 12.3K, `"full"` Full, such as 12,345 | Number format | Short numbers such as 12.3K, or full numbers such as 12,345. |
 | `duration` | slider | `1.2` | 0.6 to 3, step 0.1 | Duration | How long each number stays on screen, in seconds. |
 | `maxPerFrame` | slider | `4` | 1 to 8, step 1 | Numbers at once | The most numbers one place shows at a time; the oldest makes way. |
-| `font` | font | `""` | one of choice list 2 (end of this file) | Font | The typeface of the numbers. |
+| `font` | font | `""` | one of choice list 3 (end of this file) | Font | The typeface of the numbers. |
 | `size` | slider | `18` | 8 to 40, step 1 | Size | The text size of the numbers. |
 | `outline` | dropdown | `"OUTLINE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or a thin or thick outline that reads well over the game world. |
 | `shadow` | dropdown | `"style"` | `"style"` Current style, `"show"` Show, `"hide"` Hide | Text shadow | Keep the current outline's shadow, or show or hide it explicitly. |
@@ -1151,11 +1151,11 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 209 settings.
 | `tooltips` | toggle | `true` | `true` or `false` | Tooltips | Show a spell's tooltip when the pointer is over its icon. |
 | `glowsInCombat` | toggle | `false` | `true` or `false` | Glows only in combat | Hide the ready and proc glows of cooldown icons out of combat. |
 | `textAboveGlow` | toggle | `false` | `true` or `false` | Numbers above glows | Draw countdowns and counts over the proc glow. |
-| `timerFont` | dropdown | `"kit"` | one of choice list 5 (end of this file) | Timer font | The font of the countdown numbers. |
+| `timerFont` | dropdown | `"kit"` | one of `"kit"` KstyleUI font, then choice list 2 (end of this file) | Timer font | The font of the countdown numbers. |
 | `timerOutline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"none"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Timer outline | A soft shadow, or an outline for busy backgrounds. |
-| `countFont` | dropdown | `"kit"` | one of choice list 5 (end of this file) | Count font | The font of charge and stack counts. |
+| `countFont` | dropdown | `"kit"` | one of `"kit"` KstyleUI font, then choice list 2 (end of this file) | Count font | The font of charge and stack counts. |
 | `countOutline` | dropdown | `"none"` | `"INHERIT"` Use readability setting, `"none"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Count outline | A soft shadow, or an outline for busy backgrounds. |
-| `nameFont` | dropdown | `"kit"` | one of choice list 5 (end of this file) | Name font | The font of the names on buff bars. |
+| `nameFont` | dropdown | `"kit"` | one of `"kit"` KstyleUI font, then choice list 2 (end of this file) | Name font | The font of the names on buff bars. |
 | `nameOutline` | dropdown | `"none"` | `"INHERIT"` Use readability setting, `"none"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name outline | A soft shadow, or an outline for busy backgrounds. |
 | `essential.size` | slider | `36.7` | 16 to 64, step 0.1 | Icon size | The width and height of each icon. |
 | `essential.iconZoom` | slider | `0.07` | 0 to 0.2, step 0.01 | Icon zoom | How much of the icon's edge is cropped. |
@@ -1375,7 +1375,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 215 settings.
 | `xp.text` | dropdown | `"percentRested"` | `"none"` No text, `"percent"` Percent, `"value"` Value, `"valuePercent"` Value and percent, `"short"` Short value, `"remaining"` Remaining, `"label"` Name, `"labelPercent"` Name and percent, `"labelValue"` Name and value, `"shortPercent"` Short name and percent, `"levelRested"` Level, percent and rested, `"percentRested"` Percent and rested | Text | What the text on the bar says. |
 | `xp.textHover` | toggle | `false` | `true` or `false` | Text on hover only | Shows the text only while the pointer is over the bar. |
 | `xp.textPosition` | dropdown | `"BOTTOM"` | `"CENTER"` On the bar, `"TOP"` Above the bar, `"BOTTOM"` Below the bar, `"LEFT"` Left of the bar, `"RIGHT"` Right of the bar | Text position | Where the text sits around the bar. |
-| `xp.font` | dropdown | `"default"` | one of choice list 6 (end of this file) | Font | The font of the bar's text. |
+| `xp.font` | dropdown | `"default"` | one of `"default"` Interface font, then choice list 2 (end of this file) | Font | The font of the bar's text. |
 | `xp.fontSize` | slider | `11` | 6 to 24, step 1 | Font size | The size of the bar's text. |
 | `xp.outline` | dropdown | `"WORLD"` | `"WORLD"` Outline with a soft shadow, `"NONE"` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A thin or thick outline, or a soft shadow, around the text. |
 | `rep.texture` | texture | `"Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"` | a texture name | Bar texture | The texture the bar is filled with. |
@@ -1389,7 +1389,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 215 settings.
 | `rep.text` | dropdown | `"labelPercent"` | `"none"` No text, `"percent"` Percent, `"value"` Value, `"valuePercent"` Value and percent, `"short"` Short value, `"remaining"` Remaining, `"label"` Name, `"labelPercent"` Name and percent, `"labelValue"` Name and value, `"shortPercent"` Short name and percent, `"levelRested"` Level, percent and rested, `"percentRested"` Percent and rested | Text | What the text on the bar says. |
 | `rep.textHover` | toggle | `true` | `true` or `false` | Text on hover only | Shows the text only while the pointer is over the bar. |
 | `rep.textPosition` | dropdown | `"CENTER"` | `"CENTER"` On the bar, `"TOP"` Above the bar, `"BOTTOM"` Below the bar, `"LEFT"` Left of the bar, `"RIGHT"` Right of the bar | Text position | Where the text sits around the bar. |
-| `rep.font` | dropdown | `"default"` | one of choice list 6 (end of this file) | Font | The font of the bar's text. |
+| `rep.font` | dropdown | `"default"` | one of `"default"` Interface font, then choice list 2 (end of this file) | Font | The font of the bar's text. |
 | `rep.fontSize` | slider | `11` | 6 to 24, step 1 | Font size | The size of the bar's text. |
 | `rep.outline` | dropdown | `"OUTLINE"` | `"WORLD"` Outline with a soft shadow, `"NONE"` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A thin or thick outline, or a soft shadow, around the text. |
 | `honor.texture` | texture | `"Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"` | a texture name | Bar texture | The texture the bar is filled with. |
@@ -1404,7 +1404,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 215 settings.
 | `honor.text` | dropdown | `"labelPercent"` | `"none"` No text, `"percent"` Percent, `"value"` Value, `"valuePercent"` Value and percent, `"short"` Short value, `"remaining"` Remaining, `"label"` Name, `"labelPercent"` Name and percent, `"labelValue"` Name and value, `"shortPercent"` Short name and percent, `"levelRested"` Level, percent and rested, `"percentRested"` Percent and rested | Text | What the text on the bar says. |
 | `honor.textHover` | toggle | `true` | `true` or `false` | Text on hover only | Shows the text only while the pointer is over the bar. |
 | `honor.textPosition` | dropdown | `"CENTER"` | `"CENTER"` On the bar, `"TOP"` Above the bar, `"BOTTOM"` Below the bar, `"LEFT"` Left of the bar, `"RIGHT"` Right of the bar | Text position | Where the text sits around the bar. |
-| `honor.font` | dropdown | `"default"` | one of choice list 6 (end of this file) | Font | The font of the bar's text. |
+| `honor.font` | dropdown | `"default"` | one of `"default"` Interface font, then choice list 2 (end of this file) | Font | The font of the bar's text. |
 | `honor.fontSize` | slider | `11` | 6 to 24, step 1 | Font size | The size of the bar's text. |
 | `honor.outline` | dropdown | `"OUTLINE"` | `"WORLD"` Outline with a soft shadow, `"NONE"` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A thin or thick outline, or a soft shadow, around the text. |
 | `strip.enabled` | toggle | `true` | `true` or `false` | Show the data bar | Show the data bar and its readouts. |
@@ -1432,10 +1432,10 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 215 settings.
 | `strip.separators` | toggle | `false` | `true` or `false` | Separators | Draws a thin line between the cells. |
 | `strip.spacing` | slider | `16` | 0 to 32, step 1 | Spacing | The room inside each cell, split between its sides. |
 | `strip.align` | dropdown | `"CENTER"` | `"LEFT"` Left, `"CENTER"` Centre, `"RIGHT"` Right | Text align | Where each value sits in its cell. One line sizes each readout to its text. |
-| `strip.fill` | dropdown | `"none"` | one of choice list 7 (end of this file) | Fill the rest | One readout's cell takes the room the others leave; the others keep their own width. |
+| `strip.fill` | dropdown | `"none"` | one of `"none"` None, then choice list 4 (end of this file) | Fill the rest | One readout's cell takes the room the others leave; the others keep their own width. |
 | `strip.padding` | slider | `0` | 0 to 16, step 1 | Readout padding | Extra room on each side of the dots between readouts. |
 | `strip.orientation` | dropdown | `"HORIZONTAL"` | `"HORIZONTAL"` In a row, `"VERTICAL"` In a column | Direction | Items in a row, or stacked in a column. |
-| `strip.font` | dropdown | `"default"` | one of choice list 6 (end of this file) | Font | The font of the strip's text. |
+| `strip.font` | dropdown | `"default"` | one of `"default"` Interface font, then choice list 2 (end of this file) | Font | The font of the strip's text. |
 | `strip.fontSize` | slider | `12` | 6 to 24, step 1 | Font size | The size of the strip's text. |
 | `strip.outline` | dropdown | `"WORLD"` | `"WORLD"` Outline with a soft shadow, `"NONE"` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A thin or thick outline, or a soft shadow, around the text. |
 | `strip.blocks.spec.show` | dropdown | `"bar"` | `"bar"` Data bar's choice, `"both"` Icon and value, `"value"` Value only, `"icon"` Icon only | Specialization | What this readout shows on one line. Data bar's choice follows Icons. |
@@ -1613,7 +1613,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
 | `party.healthText` | dropdown | `"PERCENT"` | `"NONE"` None, `"PERCENT"` Percent, `"CURRENT"` Current, `"DEFICIT"` Missing, `"CURRENT_MAX"` Current and maximum, `"CURRENT_PERCENT"` Current and percent | Health text | What the health text shows. |
 | `party.healthTextSize` | slider | `11` | 6 to 24, step 1 | Health text size | The size of the health text. |
 | `party.healthTextPlace` | dropdown | `"ROW"` | `"ROW"` Beside the name, `"BAR"` On the bar | Health text place | Beside the name, or on the bar so a narrow frame keeps the whole name. |
-| `party.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `party.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `party.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `party.extra1.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `party.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -1622,7 +1622,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
 | `party.extra1.position` | dropdown | `"CENTER"` | `"CENTER"` Centre, `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Place | Where this text sits on the frame. |
 | `party.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `party.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
-| `party.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `party.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `party.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `party.extra2.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `party.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -1689,7 +1689,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
 | `raid.healthText` | dropdown | `"PERCENT"` | `"NONE"` None, `"PERCENT"` Percent, `"CURRENT"` Current, `"DEFICIT"` Missing, `"CURRENT_MAX"` Current and maximum, `"CURRENT_PERCENT"` Current and percent | Health text | What the health text shows. |
 | `raid.healthTextSize` | slider | `10` | 6 to 24, step 1 | Health text size | The size of the health text. |
 | `raid.healthTextPlace` | dropdown | `"ROW"` | `"ROW"` Beside the name, `"BAR"` On the bar | Health text place | Beside the name, or on the bar so a narrow frame keeps the whole name. |
-| `raid.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `raid.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `raid.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `raid.extra1.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `raid.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -1698,7 +1698,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
 | `raid.extra1.position` | dropdown | `"CENTER"` | `"CENTER"` Centre, `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Place | Where this text sits on the frame. |
 | `raid.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `raid.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
-| `raid.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `raid.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `raid.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `raid.extra2.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `raid.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -1744,11 +1744,11 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
 | `power.damagers` | toggle | `true` | `true` or `false` | Power bar for damage dealers | Shows the power bar on damage dealers' frames; off gives their health bar the room. |
 | `power.keepRoom` | toggle | `false` | `true` or `false` | Keep the power bar's room | Frames without a power bar keep its room, so every frame's bar, icons and text line up. |
 | `power.behind` | toggle | `false` | `true` or `false` | Health bar behind the power bar | The health bar runs the frame's full height and the power bar lies over its foot. |
-| `text.nameFont` | font | `"theme"` | one of choice list 8 (end of this file) | Name font | The font of the names. |
+| `text.nameFont` | font | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name font | The font of the names. |
 | `text.nameOutline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name outline | A soft shadow, or an outline for busy backgrounds. |
 | `text.nameColorSource` | dropdown | `"class"` | `"text"` Text colour, `"class"` Class colour, `"custom"` Custom colour | Name colour | Colours names in the text colour, by class or in one colour. |
 | `text.nameColor` | color | `{ r = 0.949, g = 0.9608, b = 0.9725 }` | a colour { r, g, b }, each 0 to 1 | Custom name colour | The names' colour when they use a custom colour. |
-| `text.healthFont` | font | `"theme"` | one of choice list 8 (end of this file) | Health text font | The font of the health text. |
+| `text.healthFont` | font | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text font | The font of the health text. |
 | `text.healthOutline` | dropdown | `"NONE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text outline | A soft shadow, or an outline for busy backgrounds. |
 | `text.above` | toggle | `false` | `true` or `false` | Text above icons | Draws names and health text over the debuff and indicator icons, not under them. |
 | `text.aboveName` | toggle | `true` | `true` or `false` | Names above icons | Draws names over the icons while Text above icons is on. |
@@ -2122,7 +2122,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`. 116 settings.
 | `damage.spacing` | slider | `3` | 0 to 12, step 1 | Row spacing | The gap between rows. |
 | `damage.title` | toggle | `true` | `true` or `false` | Show the title | Shows the meter's name and column heading above the rows. |
 | `damage.titleSize` | slider | `11` | 6 to 24, step 1 | Title size | How large the title and column heading are. |
-| `damage.font` | dropdown | `""` | one of choice list 2 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
+| `damage.font` | dropdown | `""` | one of choice list 3 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
 | `damage.fontSize` | slider | `12` | 6 to 24, step 1 | Text size | How large the text is, in units at the 1080 reference. |
 | `damage.outline` | dropdown | `""` | `""` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Text outline | A soft shadow, or an outline for text over bright scenes. |
 | `damage.refresh` | slider | `0.5` | 0.1 to 2, step 0.1 | Refresh interval | Seconds between grouped meter updates. Lower values refresh sooner. |
@@ -2162,7 +2162,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`. 116 settings.
 | `threat.spacing` | slider | `2` | 0 to 12, step 1 | Row spacing | The gap between rows. |
 | `threat.title` | toggle | `true` | `true` or `false` | Show the title | Shows the meter's name and column heading above the rows. |
 | `threat.titleSize` | slider | `11` | 6 to 24, step 1 | Title size | How large the title and column heading are. |
-| `threat.font` | dropdown | `""` | one of choice list 2 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
+| `threat.font` | dropdown | `""` | one of choice list 3 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
 | `threat.fontSize` | slider | `12` | 6 to 24, step 1 | Text size | How large the text is, in units at the 1080 reference. |
 | `threat.outline` | dropdown | `""` | `""` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Text outline | A soft shadow, or an outline for text over bright scenes. |
 | `swing.shown` | toggle | `true` | `true` or `false` | Show the swing timer | Replaces Blizzard's swing timer with KstyleUI's bars. |
@@ -2178,7 +2178,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`. 116 settings.
 | `swing.reverse` | toggle | `false` | `true` or `false` | Reverse fill | Fills the bars from the other end. |
 | `swing.spacing` | slider | `1` | 0 to 12, step 1 | Bar spacing | The gap between the main-hand, off-hand and ranged bars. |
 | `swing.time` | toggle | `true` | `true` or `false` | Show the time | Shows the seconds left until the next swing. |
-| `swing.font` | dropdown | `""` | one of choice list 2 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
+| `swing.font` | dropdown | `""` | one of choice list 3 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
 | `swing.fontSize` | slider | `11` | 6 to 24, step 1 | Text size | How large the text is, in units at the 1080 reference. |
 | `swing.outline` | dropdown | `""` | `""` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Text outline | A soft shadow, or an outline for text over bright scenes. |
 | `timer.shown` | toggle | `false` | `true` or `false` | Show the combat timer | Shows how long you have been in combat. Move it in Layout Mode. |
@@ -2187,7 +2187,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`. 116 settings.
 | `timer.decimal` | toggle | `false` | `true` or `false` | Show tenths | Shows tenths of a second. |
 | `timer.ooc` | toggle | `false` | `true` or `false` | Show out of combat | Keeps the last fight's time on screen after combat. |
 | `timer.desat` | toggle | `false` | `true` or `false` | Grey out of combat | Greys the time while you are out of combat. |
-| `timer.font` | dropdown | `""` | one of choice list 2 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
+| `timer.font` | dropdown | `""` | one of choice list 3 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
 | `timer.fontSize` | slider | `16` | 6 to 24, step 1 | Text size | How large the text is, in units at the 1080 reference. |
 | `timer.outline` | dropdown | `""` | `""` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Text outline | A soft shadow, or an outline for text over bright scenes. |
 | `timer.toggle` | toggle | `false` | `true` or `false` | Meters key hides the timer | The Show or hide meters key in Key Bindings also hides the combat timer. |
@@ -2266,7 +2266,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 | `zone.shown` | toggle | `true` | `true` or `false` | Zone name | Shows the zone name under the map's left edge. |
 | `zone.subzone` | toggle | `true` | `true` or `false` | Display subzone | Use the minimap's local area name. Off shows the whole zone. |
 | `zone.color` | dropdown | `"plain"` | `"plain"` Plain, `"pvp"` By PvP status, `"accent"` Accent colour | Zone colour | Colours the zone name plainly, by PvP status or with the accent. |
-| `zone.font` | dropdown | `""` | one of choice list 2 (end of this file) | Zone font | The typeface of the zone name. |
+| `zone.font` | dropdown | `""` | one of choice list 3 (end of this file) | Zone font | The typeface of the zone name. |
 | `zone.size` | slider | `12` | 6 to 24, step 1 | Zone text size | The size of the zone name, before the interface text size. |
 | `zone.outline` | dropdown | `"world"` | `"world"` Outline with a soft shadow, `""` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Zone outline | An outline helps the zone name read over bright terrain. |
 | `zone.position` | dropdown | `""` | `""` Usual place, `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Zone place | Its usual place, or inside the map's edge. |
@@ -2274,7 +2274,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 | `zone.y` | slider | `0` | -200 to 200, step 1 | Zone vertical offset | Moves it up or down. |
 | `clock.shown` | toggle | `true` | `true` or `false` | Clock | Hidden while the data bar shows the clock. |
 | `clock.mode` | dropdown | `"game"` | `"game"` Game clock settings, `"local24"` Local time, 24-hour, `"local12"` Local time, 12-hour, `"realm24"` Realm time, 24-hour, `"realm12"` Realm time, 12-hour | Clock format | Follow the game's clock settings, or pick local or realm time. |
-| `clock.font` | dropdown | `""` | one of choice list 2 (end of this file) | Clock font | The typeface of the clock. |
+| `clock.font` | dropdown | `""` | one of choice list 3 (end of this file) | Clock font | The typeface of the clock. |
 | `clock.size` | slider | `12.5` | 6 to 24, step 1 | Clock text size | The size of the clock, before the interface text size. |
 | `clock.outline` | dropdown | `"world"` | `"world"` Outline with a soft shadow, `""` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Clock outline | An outline helps the clock read over bright terrain. |
 | `clock.position` | dropdown | `""` | `""` Usual place, `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Clock place | Its usual place, or inside the map's edge. |
@@ -2285,7 +2285,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 | `coords.shown` | toggle | `true` | `true` or `false` | Coordinates | Shows your position on the zone map, under the zone name. |
 | `coords.hover` | toggle | `false` | `true` or `false` | Coordinates only on hover | Show coordinates only while the pointer is over the map. |
 | `coords.precision` | dropdown | `1` | `0` Whole numbers (45, 62), `1` Tenths (45.3, 62.1), `2` Hundredths (45.32, 62.18) | Coordinate format | How many decimals the coordinates show. |
-| `coords.font` | dropdown | `""` | one of choice list 2 (end of this file) | Coordinate font | The typeface of the coordinates. |
+| `coords.font` | dropdown | `""` | one of choice list 3 (end of this file) | Coordinate font | The typeface of the coordinates. |
 | `coords.size` | slider | `11.5` | 6 to 24, step 1 | Coordinate text size | The size of the coordinates, before the interface text size. |
 | `coords.outline` | dropdown | `"world"` | `"world"` Outline with a soft shadow, `""` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Coordinate outline | An outline helps the coordinates read over bright terrain. |
 | `coords.position` | dropdown | `""` | `""` Usual place, `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Coordinates place | Its usual place, or inside the map's edge. |
@@ -2296,7 +2296,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 | `difficulty.position` | dropdown | `"TOPLEFT"` | `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Difficulty place | Where it sits inside the map's edge. |
 | `difficulty.x` | slider | `0` | -200 to 200, step 1 | Difficulty horizontal offset | Moves it left or right. |
 | `difficulty.y` | slider | `0` | -200 to 200, step 1 | Difficulty vertical offset | Moves it up or down. |
-| `difficulty.font` | dropdown | `""` | one of choice list 2 (end of this file) | Difficulty font | The typeface of the difficulty. |
+| `difficulty.font` | dropdown | `""` | one of choice list 3 (end of this file) | Difficulty font | The typeface of the difficulty. |
 | `difficulty.size` | slider | `12` | 6 to 24, step 1 | Difficulty text size | The size of the difficulty, before the interface text size. |
 | `difficulty.outline` | dropdown | `"world"` | `"world"` Outline with a soft shadow, `""` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Difficulty outline | An outline helps the difficulty read over bright terrain. |
 | `perf.shown` | toggle | `false` | `true` or `false` | Frame rate and latency | Shows frames per second and latency on the map. |
@@ -2307,7 +2307,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 | `perf.position` | dropdown | `"BOTTOMLEFT"` | `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Readout place | Where it sits inside the map's edge. |
 | `perf.x` | slider | `0` | -200 to 200, step 1 | Readout horizontal offset | Moves it left or right. |
 | `perf.y` | slider | `0` | -200 to 200, step 1 | Readout vertical offset | Moves it up or down. |
-| `perf.font` | dropdown | `""` | one of choice list 2 (end of this file) | Readout font | The typeface of the readout. |
+| `perf.font` | dropdown | `""` | one of choice list 3 (end of this file) | Readout font | The typeface of the readout. |
 | `perf.size` | slider | `12` | 6 to 24, step 1 | Readout text size | The size of the readout, before the interface text size. |
 | `perf.outline` | dropdown | `"world"` | `"world"` Outline with a soft shadow, `""` None, with a soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Readout outline | An outline helps the readout read over bright terrain. |
 
@@ -2324,7 +2324,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
 | `range.fade` | toggle | `false` | `true` or `false` | Fade out of range | Fades enemy plates your range spell cannot reach. |
 | `range.alpha` | slider | `0.5` | 0.1 to 1, step 0.05 | Out of range opacity | How visible enemy plates out of range are. |
 | `range.spell` | text | `""` | text, up to 40 letters | Range spell | The spell whose range is checked. Blank uses your interrupt. |
-| `font` | font | `""` | one of choice list 2 (end of this file) | Font | The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading. |
+| `font` | font | `""` | one of choice list 3 (end of this file) | Font | The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading. |
 | `health.width` | slider | `156.75` | 80 to 240, step 1 | Width | The width of the health bar, in interface units. |
 | `health.texture` | texture | `"Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"` | a texture name | Bar texture | The texture the bar is filled with. |
 | `health.height` | slider | `12` | 6 to 24, step 1 | Bar height | The height of each bar, in interface units. |
@@ -2385,7 +2385,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
 | `types.normal` | toggle | `false` | `true` or `false` | Normal mobs | Colours ordinary and trivial mobs. The other types win. |
 | `types.normalColor` | color | `{ r = 0.7647, g = 0.2627, b = 0.2392 }` | a colour { r, g, b }, each 0 to 1 | Normal colour | The bar colour of this unit type. |
 | `name.show` | toggle | `true` | `true` or `false` | Show | Shows this text on every plate. |
-| `name.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `name.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `name.size` | slider | `11` | 6 to 20, step 1 | Text size | The size of this text, in interface units. |
 | `name.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -2396,7 +2396,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
 | `name.afk` | toggle | `false` | `true` or `false` | AFK tag | Adds <AFK> to the names of players who are away. |
 | `name.dnd` | toggle | `false` | `true` or `false` | DND tag | Adds <DND> to the names of players who do not want to be disturbed. |
 | `level.show` | toggle | `true` | `true` or `false` | Show | Shows this text on every plate. |
-| `level.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `level.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `level.size` | slider | `12` | 6 to 20, step 1 | Text size | The size of this text, in interface units. |
 | `level.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `level.colorMode` | dropdown | `""` | `""` Current style, `"difficulty"` Level difficulty colour, `"custom"` Custom colour | Text colour | Keeps the current style, colours the level by how hard the unit is, or uses your own colour. |
@@ -2405,14 +2405,14 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
 | `level.y` | slider | `0` | -50 to 50, step 1 | Vertical offset | Moves the level up or down. |
 | `level.diamond` | slider | `1` | 0.5 to 1.5, step 0.05 | Diamond size | Scales the level diamond and its elite and rare rim. |
 | `healthText.show` | toggle | `false` | `true` or `false` | Show | Shows this text on every plate. |
-| `healthText.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `healthText.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `healthText.size` | slider | `13` | 6 to 20, step 1 | Text size | The size of this text, in interface units. |
 | `healthText.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `healthText.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
 | `healthText.color` | color | `{ r = 0.949, g = 0.9608, b = 0.9725 }` | a colour { r, g, b }, each 0 to 1 | Custom text colour | The text colour when its colour mode is custom. |
 | `healthText.textFormat` | text | `""` | text, up to 160 letters | Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `healthText.format` | dropdown | `"percent"` | `"percent"` Percent, `"value"` Value, `"both"` Value and percent | Format | Shows health as a percent, a value, or both. |
-| `extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `extra1.size` | slider | `12` | 6 to 20, step 1 | Text size | The size of this text, in interface units. |
 | `extra1.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -2421,7 +2421,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
 | `extra1.position` | dropdown | `"CENTER"` | `"CENTER"` Centre, `"TOPLEFT"` Top left, `"TOP"` Top, `"TOPRIGHT"` Top right, `"LEFT"` Left, `"RIGHT"` Right, `"BOTTOMLEFT"` Bottom left, `"BOTTOM"` Bottom, `"BOTTOMRIGHT"` Bottom right | Place | Where this text sits on the frame. |
 | `extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
-| `extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `extra2.size` | slider | `12` | 6 to 20, step 1 | Text size | The size of this text, in interface units. |
 | `extra2.outline` | dropdown | `"OUTLINE"` | `"NONE"` None, soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -2816,7 +2816,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`. 72 settings.
 | `restedXP.arrowYields` | toggle | `true` | `true` or `false` | Arrow text makes way for zone names | Hides the guide arrow's step text while the game shows the name of the zone you enter. |
 | `zygor.fit` | toggle | `true` | `true` or `false` | Fit guide to its steps | Size the guide to its steps, never past its card. Off stretches it over its card. |
 | `zygor.rail` | toggle | `true` | `true` or `false` | Guide card | Puts the guide in its own card in the top left corner. Drag the guide away to keep your spot. |
-| `text.font` | dropdown | `"appearance"` | one of choice list 9 (end of this file) | Font | The font of skinned window titles, headers and lists. |
+| `text.font` | dropdown | `"appearance"` | one of `"appearance"` Interface font, then choice list 2 (end of this file) | Font | The font of skinned window titles, headers and lists. |
 | `text.size` | slider | `1` | 0.8 to 1.5, step 0.05 | Text size | Makes the text in skinned windows larger or smaller. |
 | `text.outline` | dropdown | `"shadow"` | `"shadow"` Soft shadow, `"outline"` Thin outline, `"thick"` Thick outline | Text edge | A soft shadow or an outline behind skinned text. |
 | `bars.texture` | texture | `"Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"` | a texture name | Bar texture | The fill of reputation, currency and quest progress bars. |
@@ -2843,13 +2843,13 @@ Saved as `KstyleUIDB.profiles[<profile>].Tooltips.<key>`. 60 settings.
 | `hierarchy` | toggle | `true` | `true` or `false` | Clear tooltip hierarchy | Larger titles, readable lines and smaller icons. Off restores the original sizes and title face. |
 | `qualityColors` | toggle | `true` | `true` or `false` | Refined tooltip colours | Softer item qualities, bright stat lines and readable hostile names. Off uses original colours. |
 | `followFont` | toggle | `true` | `true` or `false` | Use KstyleUI's font | Tooltips use the font from Appearance. Turn off to pick a font for each kind of line. |
-| `title.font` | font | `"theme"` | one of choice list 8 (end of this file) | Title font | The typeface for these lines while Use KstyleUI's font is off. |
+| `title.font` | font | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Title font | The typeface for these lines while Use KstyleUI's font is off. |
 | `title.size` | slider | `13` | 8 to 32, step 1 | Title size | The text size in KstyleUI units; Appearance's text size scales it too. |
 | `title.outline` | dropdown | `"NONE"` | `"NONE"` None, `"OUTLINE"` Thin, `"THICKOUTLINE"` Thick | Title outline | An outline instead of the soft shadow, for busy backgrounds. |
-| `body.font` | font | `"theme"` | one of choice list 8 (end of this file) | Line font | The typeface for these lines while Use KstyleUI's font is off. |
+| `body.font` | font | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Line font | The typeface for these lines while Use KstyleUI's font is off. |
 | `body.size` | slider | `12` | 8 to 32, step 1 | Line size | The text size in KstyleUI units; Appearance's text size scales it too. |
 | `body.outline` | dropdown | `"NONE"` | `"NONE"` None, `"OUTLINE"` Thin, `"THICKOUTLINE"` Thick | Line outline | An outline instead of the soft shadow, for busy backgrounds. |
-| `small.font` | font | `"theme"` | one of choice list 8 (end of this file) | Small line font | The typeface for these lines while Use KstyleUI's font is off. |
+| `small.font` | font | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Small line font | The typeface for these lines while Use KstyleUI's font is off. |
 | `small.size` | slider | `11` | 8 to 32, step 1 | Small line size | The text size in KstyleUI units; Appearance's text size scales it too. |
 | `small.outline` | dropdown | `"NONE"` | `"NONE"` None, `"OUTLINE"` Thin, `"THICKOUTLINE"` Thick | Small line outline | An outline instead of the soft shadow, for busy backgrounds. |
 | `qualityEdge` | toggle | `false` | `true` or `false` | Item quality edge | Lights the tooltip's edge in the item's quality colour, from uncommon up. |
@@ -3004,7 +3004,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `player.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `player.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `player.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `player.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `player.fonts.name.size` | slider | `22` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `player.fonts.name.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3012,7 +3012,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `player.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `player.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `player.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `player.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `player.fonts.health.size` | slider | `15` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `player.fonts.health.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3020,17 +3020,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `player.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `player.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `player.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `player.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `player.fonts.power.size` | slider | `12` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `player.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `player.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `player.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `player.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `player.fonts.level.size` | slider | `14` | 6 to 32, step 1 | Level text: Text size | The size of this text, in interface units. |
 | `player.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `player.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `player.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `player.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `player.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `player.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3040,7 +3040,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `player.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `player.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `player.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `player.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `player.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `player.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3056,7 +3056,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.textBarWidth` | slider | `0` | 0 to 400, step 1 | Text bar width | The strip's width when it sits apart, centred on the frame. 0 matches the frame. |
 | `player.textBarStrata` | dropdown | `""` | `""` Same as the frame, `"BACKGROUND"` Background, `"LOW"` Low, `"MEDIUM"` Medium, `"HIGH"` High | Text bar strata | Which layer the strip draws in. |
 | `player.textBarIcon` | dropdown | `""` | `""` None, `"LEFT"` Left, `"RIGHT"` Right | Class icon | The unit's class icon at one end of the strip. |
-| `player.textBarLeft.font` | font | `""` | one of choice list 2 (end of this file) | Left text: Font | Uses the role font unless you choose a font for this text. |
+| `player.textBarLeft.font` | font | `""` | one of choice list 3 (end of this file) | Left text: Font | Uses the role font unless you choose a font for this text. |
 | `player.textBarLeft.size` | slider | `12` | 6 to 32, step 1 | Left text: Text size | The size of this text, in interface units. |
 | `player.textBarLeft.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Left text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.textBarLeft.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Left text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3065,7 +3065,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.textBarLeft.width` | slider | `100` | 20 to 100, step 5 | Left text: Text width | How much of the frame's width this text may use, in percent. |
 | `player.textBarLeft.x` | slider | `0` | -50 to 50, step 1 | Left text: Horizontal offset | Moves this text left or right. |
 | `player.textBarLeft.y` | slider | `0` | -50 to 50, step 1 | Left text: Vertical offset | Moves this text up or down. |
-| `player.textBarCenter.font` | font | `""` | one of choice list 2 (end of this file) | Centre text: Font | Uses the role font unless you choose a font for this text. |
+| `player.textBarCenter.font` | font | `""` | one of choice list 3 (end of this file) | Centre text: Font | Uses the role font unless you choose a font for this text. |
 | `player.textBarCenter.size` | slider | `12` | 6 to 32, step 1 | Centre text: Text size | The size of this text, in interface units. |
 | `player.textBarCenter.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Centre text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.textBarCenter.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Centre text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3074,7 +3074,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.textBarCenter.width` | slider | `100` | 20 to 100, step 5 | Centre text: Text width | How much of the frame's width this text may use, in percent. |
 | `player.textBarCenter.x` | slider | `0` | -50 to 50, step 1 | Centre text: Horizontal offset | Moves this text left or right. |
 | `player.textBarCenter.y` | slider | `0` | -50 to 50, step 1 | Centre text: Vertical offset | Moves this text up or down. |
-| `player.textBarRight.font` | font | `""` | one of choice list 2 (end of this file) | Right text: Font | Uses the role font unless you choose a font for this text. |
+| `player.textBarRight.font` | font | `""` | one of choice list 3 (end of this file) | Right text: Font | Uses the role font unless you choose a font for this text. |
 | `player.textBarRight.size` | slider | `12` | 6 to 32, step 1 | Right text: Text size | The size of this text, in interface units. |
 | `player.textBarRight.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Right text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.textBarRight.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Right text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3156,7 +3156,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.castbarLagText` | toggle | `false` | `true` or `false` | Show latency | Adds your world latency to the timer, such as 1.8 (42ms). |
 | `player.castbarCraft` | toggle | `false` | `true` or `false` | Whole craft batch | Crafting a batch, the timer counts down the whole batch and the name shows how many are left. |
 | `player.castbarCraftBar` | toggle | `false` | `true` or `false` | Whole batch on the bar | Crafting a batch, the bar fills once across every craft, with the batch's timer and count. |
-| `player.fonts.cast.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
+| `player.fonts.cast.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
 | `player.fonts.cast.size` | slider | `12` | 6 to 32, step 1 | Cast bar text: Text size | The size of this text, in interface units. |
 | `player.fonts.cast.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Cast bar text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `player.auras` | toggle | `false` | `true` or `false` | Auras | Shows the unit's buffs and debuffs beside the frame. |
@@ -3210,7 +3210,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `player.auraBuffZoom` | slider | `-1` | 0 to 0.3, step 0.01; the default -1 means automatic, which the window shows as 0.07 | Buff icon zoom | Crops buff icons on their own. Until set, buffs follow the aura icon zoom. |
 | `player.auraTooltips` | toggle | `true` | `true` or `false` | Aura tooltips | Off never shows a tooltip when you hover this frame's auras. |
 | `player.auraTooltipCombat` | toggle | `true` | `true` or `false` | Aura tooltips in combat | Off hides aura tooltips while you fight; they still show out of combat. |
-| `player.fonts.aura.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
+| `player.fonts.aura.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
 | `player.fonts.aura.size` | slider | `8` | 6 to 32, step 1 | Aura text: Text size | The size of this text, in interface units. |
 | `player.fonts.aura.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Aura text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `resource.enabled` | toggle | `true` | `true` or `false` | Class resource | Shows combo points and the druid's mana under the player frame, and the crest's class crowns. |
@@ -3286,7 +3286,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `target.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `target.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `target.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `target.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `target.fonts.name.size` | slider | `22` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `target.fonts.name.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3294,7 +3294,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `target.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `target.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `target.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `target.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `target.fonts.health.size` | slider | `15` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `target.fonts.health.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3302,17 +3302,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `target.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `target.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `target.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `target.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `target.fonts.power.size` | slider | `12` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `target.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `target.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `target.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `target.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `target.fonts.level.size` | slider | `14` | 6 to 32, step 0.5 | Level text: Text size | The size of this text, in interface units. |
 | `target.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `target.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `target.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `target.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `target.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `target.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3322,7 +3322,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `target.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `target.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `target.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `target.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `target.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `target.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3338,7 +3338,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.textBarWidth` | slider | `0` | 0 to 400, step 1 | Text bar width | The strip's width when it sits apart, centred on the frame. 0 matches the frame. |
 | `target.textBarStrata` | dropdown | `""` | `""` Same as the frame, `"BACKGROUND"` Background, `"LOW"` Low, `"MEDIUM"` Medium, `"HIGH"` High | Text bar strata | Which layer the strip draws in. |
 | `target.textBarIcon` | dropdown | `""` | `""` None, `"LEFT"` Left, `"RIGHT"` Right | Class icon | The unit's class icon at one end of the strip. |
-| `target.textBarLeft.font` | font | `""` | one of choice list 2 (end of this file) | Left text: Font | Uses the role font unless you choose a font for this text. |
+| `target.textBarLeft.font` | font | `""` | one of choice list 3 (end of this file) | Left text: Font | Uses the role font unless you choose a font for this text. |
 | `target.textBarLeft.size` | slider | `12` | 6 to 32, step 1 | Left text: Text size | The size of this text, in interface units. |
 | `target.textBarLeft.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Left text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.textBarLeft.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Left text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3347,7 +3347,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.textBarLeft.width` | slider | `100` | 20 to 100, step 5 | Left text: Text width | How much of the frame's width this text may use, in percent. |
 | `target.textBarLeft.x` | slider | `0` | -50 to 50, step 1 | Left text: Horizontal offset | Moves this text left or right. |
 | `target.textBarLeft.y` | slider | `0` | -50 to 50, step 1 | Left text: Vertical offset | Moves this text up or down. |
-| `target.textBarCenter.font` | font | `""` | one of choice list 2 (end of this file) | Centre text: Font | Uses the role font unless you choose a font for this text. |
+| `target.textBarCenter.font` | font | `""` | one of choice list 3 (end of this file) | Centre text: Font | Uses the role font unless you choose a font for this text. |
 | `target.textBarCenter.size` | slider | `12` | 6 to 32, step 1 | Centre text: Text size | The size of this text, in interface units. |
 | `target.textBarCenter.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Centre text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.textBarCenter.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Centre text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3356,7 +3356,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.textBarCenter.width` | slider | `100` | 20 to 100, step 5 | Centre text: Text width | How much of the frame's width this text may use, in percent. |
 | `target.textBarCenter.x` | slider | `0` | -50 to 50, step 1 | Centre text: Horizontal offset | Moves this text left or right. |
 | `target.textBarCenter.y` | slider | `0` | -50 to 50, step 1 | Centre text: Vertical offset | Moves this text up or down. |
-| `target.textBarRight.font` | font | `""` | one of choice list 2 (end of this file) | Right text: Font | Uses the role font unless you choose a font for this text. |
+| `target.textBarRight.font` | font | `""` | one of choice list 3 (end of this file) | Right text: Font | Uses the role font unless you choose a font for this text. |
 | `target.textBarRight.size` | slider | `12` | 6 to 32, step 1 | Right text: Text size | The size of this text, in interface units. |
 | `target.textBarRight.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Right text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.textBarRight.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Right text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3432,7 +3432,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.castbarLockedColor` | color | `{ r = 0.4353, g = 0.4902, b = 0.5412 }` | a colour { r, g, b }, each 0 to 1 | Uninterruptible colour | The colour of casts nothing can interrupt. |
 | `target.castbarHideIdle` | toggle | `true` | `true` or `false` | Hide when idle | Hides the cast bar between casts. Off keeps its empty track shown. |
 | `target.castbarFit` | toggle | `false` | `true` or `false` | Show full spell name | Shrinks long spell names to fit instead of cutting them off. |
-| `target.fonts.cast.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
+| `target.fonts.cast.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
 | `target.fonts.cast.size` | slider | `12` | 6 to 32, step 1 | Cast bar text: Text size | The size of this text, in interface units. |
 | `target.fonts.cast.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Cast bar text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `target.crestDebuffs` | toggle | `true` | `true` or `false` | Your target debuffs above the crest | Medallions: fans your debuffs above the crest, with the rest on the target frame. |
@@ -3491,7 +3491,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.auraBuffZoom` | slider | `-1` | 0 to 0.3, step 0.01; the default -1 means automatic, which the window shows as 0.07 | Buff icon zoom | Crops buff icons on their own. Until set, buffs follow the aura icon zoom. |
 | `target.auraTooltips` | toggle | `true` | `true` or `false` | Aura tooltips | Off never shows a tooltip when you hover this frame's auras. |
 | `target.auraTooltipCombat` | toggle | `true` | `true` or `false` | Aura tooltips in combat | Off hides aura tooltips while you fight; they still show out of combat. |
-| `target.fonts.aura.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
+| `target.fonts.aura.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
 | `target.fonts.aura.size` | slider | `12` | 6 to 32, step 1 | Aura text: Text size | The size of this text, in interface units. |
 | `target.fonts.aura.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Aura text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.enabled` | toggle | `true` | `true` or `false` | Show this frame | Turn this frame off to leave its unit without a KstyleUI frame. |
@@ -3552,7 +3552,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `targettarget.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `targettarget.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `targettarget.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `targettarget.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `targettarget.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `targettarget.fonts.name.size` | slider | `12` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `targettarget.fonts.name.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3560,7 +3560,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `targettarget.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `targettarget.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `targettarget.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `targettarget.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `targettarget.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `targettarget.fonts.health.size` | slider | `12` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `targettarget.fonts.health.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3568,17 +3568,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `targettarget.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `targettarget.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `targettarget.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `targettarget.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `targettarget.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `targettarget.fonts.power.size` | slider | `9` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `targettarget.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `targettarget.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `targettarget.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `targettarget.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `targettarget.fonts.level.size` | slider | `10` | 6 to 32, step 1 | Level text: Text size | The size of this text, in interface units. |
 | `targettarget.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `targettarget.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `targettarget.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `targettarget.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `targettarget.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `targettarget.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3588,7 +3588,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `targettarget.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `targettarget.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `targettarget.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `targettarget.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `targettarget.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `targettarget.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `targettarget.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `targettarget.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3688,7 +3688,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `focus.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `focus.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `focus.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.fonts.name.size` | slider | `16` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `focus.fonts.name.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3696,7 +3696,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `focus.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `focus.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `focus.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.fonts.health.size` | slider | `14` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `focus.fonts.health.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3704,17 +3704,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `focus.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `focus.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `focus.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.fonts.power.size` | slider | `12` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `focus.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `focus.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `focus.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.fonts.level.size` | slider | `12` | 6 to 32, step 1 | Level text: Text size | The size of this text, in interface units. |
 | `focus.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `focus.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `focus.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `focus.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `focus.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `focus.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3724,7 +3724,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `focus.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `focus.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `focus.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `focus.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `focus.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `focus.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3740,7 +3740,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.textBarWidth` | slider | `0` | 0 to 400, step 1 | Text bar width | The strip's width when it sits apart, centred on the frame. 0 matches the frame. |
 | `focus.textBarStrata` | dropdown | `""` | `""` Same as the frame, `"BACKGROUND"` Background, `"LOW"` Low, `"MEDIUM"` Medium, `"HIGH"` High | Text bar strata | Which layer the strip draws in. |
 | `focus.textBarIcon` | dropdown | `""` | `""` None, `"LEFT"` Left, `"RIGHT"` Right | Class icon | The unit's class icon at one end of the strip. |
-| `focus.textBarLeft.font` | font | `""` | one of choice list 2 (end of this file) | Left text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.textBarLeft.font` | font | `""` | one of choice list 3 (end of this file) | Left text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.textBarLeft.size` | slider | `12` | 6 to 32, step 1 | Left text: Text size | The size of this text, in interface units. |
 | `focus.textBarLeft.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Left text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.textBarLeft.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Left text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3749,7 +3749,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.textBarLeft.width` | slider | `100` | 20 to 100, step 5 | Left text: Text width | How much of the frame's width this text may use, in percent. |
 | `focus.textBarLeft.x` | slider | `0` | -50 to 50, step 1 | Left text: Horizontal offset | Moves this text left or right. |
 | `focus.textBarLeft.y` | slider | `0` | -50 to 50, step 1 | Left text: Vertical offset | Moves this text up or down. |
-| `focus.textBarCenter.font` | font | `""` | one of choice list 2 (end of this file) | Centre text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.textBarCenter.font` | font | `""` | one of choice list 3 (end of this file) | Centre text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.textBarCenter.size` | slider | `12` | 6 to 32, step 1 | Centre text: Text size | The size of this text, in interface units. |
 | `focus.textBarCenter.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Centre text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.textBarCenter.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Centre text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3758,7 +3758,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.textBarCenter.width` | slider | `100` | 20 to 100, step 5 | Centre text: Text width | How much of the frame's width this text may use, in percent. |
 | `focus.textBarCenter.x` | slider | `0` | -50 to 50, step 1 | Centre text: Horizontal offset | Moves this text left or right. |
 | `focus.textBarCenter.y` | slider | `0` | -50 to 50, step 1 | Centre text: Vertical offset | Moves this text up or down. |
-| `focus.textBarRight.font` | font | `""` | one of choice list 2 (end of this file) | Right text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.textBarRight.font` | font | `""` | one of choice list 3 (end of this file) | Right text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.textBarRight.size` | slider | `12` | 6 to 32, step 1 | Right text: Text size | The size of this text, in interface units. |
 | `focus.textBarRight.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Right text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.textBarRight.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Right text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3834,7 +3834,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.castbarLockedColor` | color | `{ r = 0.4353, g = 0.4902, b = 0.5412 }` | a colour { r, g, b }, each 0 to 1 | Uninterruptible colour | The colour of casts nothing can interrupt. |
 | `focus.castbarHideIdle` | toggle | `true` | `true` or `false` | Hide when idle | Hides the cast bar between casts. Off keeps its empty track shown. |
 | `focus.castbarFit` | toggle | `false` | `true` or `false` | Show full spell name | Shrinks long spell names to fit instead of cutting them off. |
-| `focus.fonts.cast.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.fonts.cast.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.fonts.cast.size` | slider | `12` | 6 to 32, step 1 | Cast bar text: Text size | The size of this text, in interface units. |
 | `focus.fonts.cast.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Cast bar text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focus.auras` | toggle | `true` | `true` or `false` | Auras | Shows the unit's buffs and debuffs beside the frame. |
@@ -3881,7 +3881,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focus.auraBuffZoom` | slider | `-1` | 0 to 0.3, step 0.01; the default -1 means automatic, which the window shows as 0.07 | Buff icon zoom | Crops buff icons on their own. Until set, buffs follow the aura icon zoom. |
 | `focus.auraTooltips` | toggle | `true` | `true` or `false` | Aura tooltips | Off never shows a tooltip when you hover this frame's auras. |
 | `focus.auraTooltipCombat` | toggle | `true` | `true` or `false` | Aura tooltips in combat | Off hides aura tooltips while you fight; they still show out of combat. |
-| `focus.fonts.aura.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
+| `focus.fonts.aura.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
 | `focus.fonts.aura.size` | slider | `8` | 6 to 32, step 1 | Aura text: Text size | The size of this text, in interface units. |
 | `focus.fonts.aura.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Aura text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.enabled` | toggle | `true` | `true` or `false` | Show this frame | Turn this frame off to leave its unit without a KstyleUI frame. |
@@ -3942,7 +3942,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focustarget.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `focustarget.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `focustarget.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `focustarget.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `focustarget.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `focustarget.fonts.name.size` | slider | `12` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `focustarget.fonts.name.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3950,7 +3950,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focustarget.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `focustarget.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `focustarget.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `focustarget.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `focustarget.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `focustarget.fonts.health.size` | slider | `12` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `focustarget.fonts.health.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3958,17 +3958,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focustarget.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `focustarget.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `focustarget.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `focustarget.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `focustarget.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `focustarget.fonts.power.size` | slider | `9` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `focustarget.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `focustarget.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `focustarget.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `focustarget.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `focustarget.fonts.level.size` | slider | `10` | 6 to 32, step 1 | Level text: Text size | The size of this text, in interface units. |
 | `focustarget.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `focustarget.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `focustarget.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `focustarget.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `focustarget.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `focustarget.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -3978,7 +3978,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `focustarget.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `focustarget.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `focustarget.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `focustarget.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `focustarget.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `focustarget.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `focustarget.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `focustarget.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4078,7 +4078,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `pet.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `pet.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `pet.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `pet.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `pet.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `pet.fonts.name.size` | slider | `12` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `pet.fonts.name.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4086,7 +4086,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `pet.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `pet.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `pet.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `pet.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `pet.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `pet.fonts.health.size` | slider | `12` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `pet.fonts.health.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4094,17 +4094,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `pet.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `pet.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `pet.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `pet.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `pet.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `pet.fonts.power.size` | slider | `9` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `pet.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `pet.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `pet.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `pet.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `pet.fonts.level.size` | slider | `10` | 6 to 32, step 1 | Level text: Text size | The size of this text, in interface units. |
 | `pet.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `pet.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `pet.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `pet.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `pet.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `pet.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4114,7 +4114,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `pet.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `pet.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `pet.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `pet.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `pet.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `pet.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `pet.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4184,7 +4184,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `pet.castbarWidth` | slider | `0` | 0 to 400, step 1 | Cast bar width | The cast bar's width under the frame. 0 matches the frame. |
 | `pet.castbarHideIdle` | toggle | `true` | `true` or `false` | Hide when idle | Hides the cast bar between casts. Off keeps its empty track shown. |
 | `pet.castbarFit` | toggle | `false` | `true` or `false` | Show full spell name | Shrinks long spell names to fit instead of cutting them off. |
-| `pet.fonts.cast.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
+| `pet.fonts.cast.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
 | `pet.fonts.cast.size` | slider | `10` | 6 to 32, step 1 | Cast bar text: Text size | The size of this text, in interface units. |
 | `pet.fonts.cast.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Cast bar text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `pet.auras` | toggle | `false` | `true` or `false` | Auras | Shows the unit's buffs and debuffs beside the frame. |
@@ -4230,7 +4230,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `pet.auraBuffZoom` | slider | `-1` | 0 to 0.3, step 0.01; the default -1 means automatic, which the window shows as 0.07 | Buff icon zoom | Crops buff icons on their own. Until set, buffs follow the aura icon zoom. |
 | `pet.auraTooltips` | toggle | `true` | `true` or `false` | Aura tooltips | Off never shows a tooltip when you hover this frame's auras. |
 | `pet.auraTooltipCombat` | toggle | `true` | `true` or `false` | Aura tooltips in combat | Off hides aura tooltips while you fight; they still show out of combat. |
-| `pet.fonts.aura.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
+| `pet.fonts.aura.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
 | `pet.fonts.aura.size` | slider | `8` | 6 to 32, step 1 | Aura text: Text size | The size of this text, in interface units. |
 | `pet.fonts.aura.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Aura text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.enabled` | toggle | `true` | `true` or `false` | Show this frame | Turn this frame off to leave its unit without a KstyleUI frame. |
@@ -4293,7 +4293,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `boss.powerDetachX` | slider | `0` | -50 to 50, step 1 | Power bar: Horizontal offset | Moves it left or right. |
 | `boss.powerDetachY` | slider | `0` | -50 to 50, step 1 | Power bar: Vertical offset | Moves it up or down. |
 | `boss.powerPercentSign` | toggle | `true` | `true` or `false` | Percent sign | Writes % after the power percentage. Off shows the number alone. |
-| `boss.fonts.name.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
+| `boss.fonts.name.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Name text: Font | Uses the role font unless you choose a font for this text. |
 | `boss.fonts.name.size` | slider | `13` | 6 to 32, step 1 | Name text: Text size | The size of this text, in interface units. |
 | `boss.fonts.name.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Name text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.fonts.name.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Name text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4301,7 +4301,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `boss.fonts.name.textFormat` | text | `""` | text, up to 160 letters | Name text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `boss.fonts.name.x` | slider | `0` | -100 to 100, step 1 | Name text: Horizontal offset | Moves this text left or right. |
 | `boss.fonts.name.y` | slider | `0` | -100 to 100, step 1 | Name text: Vertical offset | Moves this text up or down. |
-| `boss.fonts.health.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
+| `boss.fonts.health.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Health text: Font | Uses the role font unless you choose a font for this text. |
 | `boss.fonts.health.size` | slider | `13` | 6 to 32, step 1 | Health text: Text size | The size of this text, in interface units. |
 | `boss.fonts.health.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Health text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.fonts.health.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Health text: Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4309,17 +4309,17 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `boss.fonts.health.textFormat` | text | `""` | text, up to 160 letters | Health text: Text format | Blank uses the preset. Tags: [name] [hp] [hp:pct] [hp:abr] [pp] [level] [absorb] [c:ff8800]x[/c]. |
 | `boss.fonts.health.x` | slider | `0` | -100 to 100, step 1 | Health text: Horizontal offset | Moves this text left or right. |
 | `boss.fonts.health.y` | slider | `0` | -100 to 100, step 1 | Health text: Vertical offset | Moves this text up or down. |
-| `boss.fonts.power.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
+| `boss.fonts.power.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Power text: Font | Uses the role font unless you choose a font for this text. |
 | `boss.fonts.power.size` | slider | `12` | 6 to 32, step 1 | Power text: Text size | The size of this text, in interface units. |
 | `boss.fonts.power.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Power text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.fonts.power.x` | slider | `0` | -100 to 100, step 1 | Power text: Horizontal offset | Moves this text left or right. |
 | `boss.fonts.power.y` | slider | `0` | -100 to 100, step 1 | Power text: Vertical offset | Moves this text up or down. |
-| `boss.fonts.level.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
+| `boss.fonts.level.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Level text: Font | Uses the role font unless you choose a font for this text. |
 | `boss.fonts.level.size` | slider | `12` | 6 to 32, step 1 | Level text: Text size | The size of this text, in interface units. |
 | `boss.fonts.level.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Level text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.fonts.level.x` | slider | `0` | -100 to 100, step 1 | Level text: Horizontal offset | Moves this text left or right. |
 | `boss.fonts.level.y` | slider | `0` | -100 to 100, step 1 | Level text: Vertical offset | Moves this text up or down. |
-| `boss.extra1.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `boss.extra1.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `boss.extra1.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `boss.extra1.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.extra1.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4329,7 +4329,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `boss.extra1.x` | slider | `0` | -200 to 200, step 1 | Horizontal offset | Moves this text left or right. |
 | `boss.extra1.y` | slider | `0` | -200 to 200, step 1 | Vertical offset | Moves this text up or down. |
 | `boss.extra1.width` | slider | `100` | 20 to 100, step 5 | Text width | How much of the frame's width this text may use, in percent. |
-| `boss.extra2.font` | font | `""` | one of choice list 2 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
+| `boss.extra2.font` | font | `""` | one of choice list 3 (end of this file) | Font | Uses the role font unless you choose a font for this text. |
 | `boss.extra2.size` | slider | `12` | 6 to 32, step 1 | Text size | The size of this text, in interface units. |
 | `boss.extra2.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.extra2.colorMode` | dropdown | `""` | `""` Current style, `"class"` Class colour, `"reaction"` Reaction colour, `"accent"` Accent, `"custom"` Custom colour | Text colour | Keep the current style, or choose class, reaction, accent or a custom colour. |
@@ -4403,7 +4403,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `boss.castbarWidth` | slider | `0` | 0 to 400, step 1 | Cast bar width | The cast bar's width, from its left end. 0 matches the frame. |
 | `boss.castbarHideIdle` | toggle | `true` | `true` or `false` | Hide when idle | Hides the cast bar between casts. Off keeps its empty track shown. |
 | `boss.castbarFit` | toggle | `false` | `true` or `false` | Show full spell name | Shrinks long spell names to fit instead of cutting them off. |
-| `boss.fonts.cast.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
+| `boss.fonts.cast.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Cast bar text: Font | Uses the role font unless you choose a font for this text. |
 | `boss.fonts.cast.size` | slider | `12` | 6 to 32, step 1 | Cast bar text: Text size | The size of this text, in interface units. |
 | `boss.fonts.cast.outline` | dropdown | `"INHERIT"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Cast bar text: Outline | A soft shadow, or an outline for text over busy scenes. |
 | `boss.auras` | toggle | `true` | `true` or `false` | Auras | Shows the unit's buffs and debuffs beside the frame. |
@@ -4451,18 +4451,13 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `boss.auraBuffZoom` | slider | `-1` | 0 to 0.3, step 0.01; the default -1 means automatic, which the window shows as 0.07 | Buff icon zoom | Crops buff icons on their own. Until set, buffs follow the aura icon zoom. |
 | `boss.auraTooltips` | toggle | `true` | `true` or `false` | Aura tooltips | Off never shows a tooltip when you hover this frame's auras. |
 | `boss.auraTooltipCombat` | toggle | `true` | `true` or `false` | Aura tooltips in combat | Off hides aura tooltips while you fight; they still show out of combat. |
-| `boss.fonts.aura.font` | dropdown | `"theme"` | one of choice list 8 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
+| `boss.fonts.aura.font` | dropdown | `"theme"` | one of `"theme"` KstyleUI font, then choice list 2 (end of this file) | Aura text: Font | Uses the role font unless you choose a font for this text. |
 | `boss.fonts.aura.size` | slider | `8` | 6 to 32, step 1 | Aura text: Text size | The size of this text, in interface units. |
 | `boss.fonts.aura.outline` | dropdown | `"OUTLINE"` | `"INHERIT"` Use readability setting, `"NONE"` None (soft shadow), `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Aura text: Outline | A soft shadow, or an outline for text over busy scenes. |
 
 ## Choice lists
 
-1. `""` Use type set, `"CinzelSemiBold"` Cinzel SemiBold, `"AlegreyaSansRegular"` Alegreya Sans, `"AlegreyaSansMedium"` Alegreya Sans Medium, `"AlegreyaSansBold"` Alegreya Sans Bold, `"SourceSans3Semibold"` Source Sans 3 Semibold, `"SourceSans3Regular"` Source Sans 3, `"InterSemiBold"` Inter SemiBold, `"FolioDisplay"` IM Fell Double Pica SC, `"FolioCaps"` Folio Caps, `"FolioNames"` Cinzel Names SemiBold, `"FolioUnit"` Cinzel Unit SemiBold, `"PTSerifRegular"` PT Serif, `"PTSerifBold"` PT Serif Bold, `"BarlowSemiBold"` Barlow Semi Condensed SemiBold, `"BarlowBold"` Barlow Semi Condensed Bold, `"CinzelCaps"` Cinzel Caps Medium, `"CinzelNames"` Cinzel Names Medium, `"CinzelUnit"` Cinzel Unit Medium, `"AlegreyaSansProse"` Alegreya Sans Proportional, `"AlegreyaSansExtraBold"` Alegreya Sans ExtraBold
-2. `""` Interface font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
-3. `"messages"` Message font, `""` Interface font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
-4. `""` Caps face, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
-5. `"kit"` KstyleUI font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
-6. `"default"` Interface font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
-7. `"none"` None, `"micro"` Micro menu, `"spec"` Specialization, `"hearth"` Hearthstone, `"time"` Clock, `"guild"` Guild, `"friends"` Friends, `"durability"` Durability, `"bags"` Bag space, `"fps"` Frame rate, `"latency"` Latency, `"gold"` Gold, `"currencies"` Currencies, `"xp"` Experience and reputation, `"location"` Location, `"itemLevel"` Item level, `"coords"` Coordinates, `"combat"` Combat, `"played"` Time played, `"audio"` Audio, `"prof1"` Profession 1, `"prof2"` Profession 2, `"broker"` DataBroker, `"spacer"` Spacer, `"reagents"` Class resources
-8. `"theme"` KstyleUI font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
-9. `"appearance"` Interface font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
+1. `"CinzelSemiBold"` Cinzel SemiBold, `"AlegreyaSansRegular"` Alegreya Sans, `"AlegreyaSansMedium"` Alegreya Sans Medium, `"AlegreyaSansBold"` Alegreya Sans Bold, `"SourceSans3Semibold"` Source Sans 3 Semibold, `"SourceSans3Regular"` Source Sans 3, `"InterSemiBold"` Inter SemiBold, `"FolioDisplay"` IM Fell Double Pica SC, `"FolioCaps"` Folio Caps, `"FolioNames"` Cinzel Names SemiBold, `"FolioUnit"` Cinzel Unit SemiBold, `"PTSerifRegular"` PT Serif, `"PTSerifBold"` PT Serif Bold, `"BarlowSemiBold"` Barlow Semi Condensed SemiBold, `"BarlowBold"` Barlow Semi Condensed Bold, `"CinzelCaps"` Cinzel Caps Medium, `"CinzelNames"` Cinzel Names Medium, `"CinzelUnit"` Cinzel Unit Medium, `"AlegreyaSansProse"` Alegreya Sans Proportional, `"AlegreyaSansExtraBold"` Alegreya Sans ExtraBold
+2. `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
+3. `""` Interface font, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Cinzel-SemiBold.ttf"` Cinzel SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Regular.ttf"` Alegreya Sans, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Medium.ttf"` Alegreya Sans Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-Bold.ttf"` Alegreya Sans Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Semibold.ttf"` Source Sans 3 Semibold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\SourceSans3-Regular.ttf"` Source Sans 3, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\Inter-SemiBold.ttf"` Inter SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioDisplay-Regular.ttf"` IM Fell Double Pica SC, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\FolioCaps-SemiBold.ttf"` Folio Caps, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-SemiBold.ttf"` Cinzel Names SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-SemiBold.ttf"` Cinzel Unit SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Regular.ttf"` PT Serif, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\PTSerif-Bold.ttf"` PT Serif Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"` Barlow Semi Condensed SemiBold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-Bold.ttf"` Barlow Semi Condensed Bold, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelCaps-Medium.ttf"` Cinzel Caps Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelNames-Medium.ttf"` Cinzel Names Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\CinzelUnit-Medium.ttf"` Cinzel Unit Medium, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSans-Regular.ttf"` Alegreya Sans Proportional, `"Interface\\AddOns\\KstyleUI\\Media\\Fonts\\AlegreyaSansTabular-ExtraBold.ttf"` Alegreya Sans ExtraBold
+4. `"micro"` Micro menu, `"spec"` Specialization, `"hearth"` Hearthstone, `"time"` Clock, `"guild"` Guild, `"friends"` Friends, `"durability"` Durability, `"bags"` Bag space, `"fps"` Frame rate, `"latency"` Latency, `"gold"` Gold, `"currencies"` Currencies, `"xp"` Experience and reputation, `"location"` Location, `"itemLevel"` Item level, `"coords"` Coordinates, `"combat"` Combat, `"played"` Time played, `"audio"` Audio, `"prof1"` Profession 1, `"prof2"` Profession 2, `"broker"` DataBroker, `"spacer"` Spacer, `"reagents"` Class resources
