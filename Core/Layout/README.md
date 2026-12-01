@@ -185,12 +185,13 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `RefreshAlpha(key, duration) -> boolean` | Applies the element's alpha again over `duration` seconds (0 is instant). The combat calm uses it. `false` for an unknown key. |
 | `Preview(key, left, bottom, width, height, scale)` | Moves the frame without saving, for drags. |
 | `Restore(key)` | Applies the saved settings again, after a preview. |
+| `Refresh(key) -> boolean` | Resolves the element's defaults again and applies them, a saved place still winning, then fires `LayoutChanged(key)`. It is for a default that moves with something other than the display, such as the reputation and honour bars under the Medallions dock. Registering the key again would also take the frame's current size as the default, which is snapped to the Interface size of the moment. `false` for an unknown key. |
 | `RootSize() -> width, height` | `KstyleUI_Root`'s size in root units. |
 | `Live(key) -> boolean` | True when the element exists, its module, if it names one, is running, and the module has not switched it off with `SetLive`. Layout Mode draws plates only for live elements. |
 | `SetLive(key, live) -> boolean` | A module switches one of its elements off (`false`) or on (`true`, the default) when the element's own setting changes, such as a unit frame, a cast bar, an action bar or a meter switched off. A change refreshes the element's plate and fires `LayoutChanged(key)`. Returns `false` for an unknown key. |
 | `Setting(key)` | One of Layout Mode's own settings, checked. |
 
-`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`.
+`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`.
 
 ## Whole pixels
 

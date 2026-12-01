@@ -984,6 +984,19 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 	return style == "medallions" and (key == "databars.rep" or key == "databars.honor") and Layouts.DataBarDock(name, class, style)
 end
 
+local DOCK_BAND, dockReach = 15, 0
+
+function Layouts.DockBand()
+	return DOCK_BAND + dockReach
+end
+
+function Layouts.SetDockReach(units)
+	if type(units) ~= "number" or units ~= units or units < 0 or units == dockReach then return end
+	dockReach = units
+	ns.Layout.Refresh("databars.rep")
+	ns.Layout.Refresh("databars.honor")
+end
+
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
 
 function Layouts.CrestMapPlace(pixel)
@@ -1022,7 +1035,7 @@ function Layouts.Style(name, key, style)
 	local set = STYLES[style][name]
 	local position = set and set[key]
 	if position then
-		local drop = Layouts.DataBarBelowDock(name, key, nil, style) and 15 or 0
+		local drop = Layouts.DataBarBelowDock(name, key, nil, style) and Layouts.DockBand() or 0
 		return { anchor = position.anchor, x = position.x, y = position.y - drop, scale = position.scale, width = position.width, height = position.height }
 	end
 end
@@ -1319,7 +1332,7 @@ function Layouts.DisplayInsets(key, height, anchor)
 	place = place or STYLES[style] and STYLES[style][name] and STYLES[style][name][key]
 	local inset = place and place.insets or element.insets
 	local l, r, b, t = inset and inset[1] or 0, inset and inset[2] or 0, inset and inset[3] or 0, inset and inset[4] or 0
-	if Layouts.DataBarBelowDock(name, key, class, style) then b = math.max(0, b - 15) end
+	if Layouts.DataBarBelowDock(name, key, class, style) then b = math.max(0, b - Layouts.DockBand()) end
 	if place and place.height then t = math.max(0, t + (place.height - height) / 2) end
 	local reserve = not (place and place.width) and element.reserve
 	if reserve then
@@ -1394,7 +1407,7 @@ function Layouts.Aspect(class, style, name, key)
 	if position and position.anchor and position.x and position.y then
 		local place = copy(position)
 		place.width, place.height = position.width, position.height
-		if Layouts.DataBarBelowDock(name, key, class, style) then place.y = place.y - 15 end
+		if Layouts.DataBarBelowDock(name, key, class, style) then place.y = place.y - Layouts.DockBand() end
 		return place
 	end
 end
