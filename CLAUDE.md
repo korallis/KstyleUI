@@ -64,6 +64,7 @@ A window, page or piece built while hidden lays itself out again each time it sh
 - Lua 5.1: no `goto`, labels or `//`. A TOC-loaded Lua file has one comment, its first line: `-- <File>.lua: <what it is>.`
 - Addon `.lua`, `.toc` and `.xml` files and these two guides are ASCII with CRLF; Git never converts them, so never `sed -i` them. `python3 Tools/dev/crlf.py` repairs addon files. `Tools/` and `docs/` use UTF-8 and LF.
 - After changing player text, run `python3 Tools/locale/strings.py sync`; never edit generated locales.
+- `PLAYER_AGENT_GUIDE.md` and `SETTINGS_REFERENCE.md` are the player's guide for their AI agent, shipped in the release zip; this guide is not. After changing a settings row, a panel or a Shown rule, run `lua5.1 Tools/guide/player_guide.lua`; `test-player-guide.lua` fails until you do.
 
 ## Art
 

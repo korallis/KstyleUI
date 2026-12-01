@@ -67,7 +67,7 @@ expected=$(
 
 problems=$(
 	comm -23 <(printf '%s\n' "$expected") <(printf '%s\n' "$entries" | sort -u) | sed 's/^/missing: /'
-	for required in LICENSE.md CHANGELOG.md; do
+	for required in LICENSE.md CHANGELOG.md PLAYER_AGENT_GUIDE.md SETTINGS_REFERENCE.md; do
 		grep -qxF "$package/$required" <<< "$entries" || echo "missing: $package/$required"
 	done
 	printf '%s\n' "$entries" | awk -v pkg="$package" '
