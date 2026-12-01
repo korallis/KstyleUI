@@ -802,6 +802,14 @@ function EditMode.Last()
 	return last
 end
 
+local function Light()
+	return ns.Store.IsLoaded() and ns.Store.Module("Setup").light == true
+end
+
+function EditMode.Forget()
+	last = { state = "none", notes = {} }
+end
+
 function EditMode.Waiting(name)
 	last = { state = "waiting", name = name, layout = PREFIX .. name, notes = {} }
 end
@@ -844,6 +852,10 @@ local function Read()
 end
 
 function EditMode.Write(name, story, replace, keep, backup)
+	if Light() then
+		EditMode.Forget()
+		return false
+	end
 	local all, presets, active = Read()
 	if not all then
 		return Fail(name, presets, active)
@@ -925,6 +937,9 @@ end
 
 local function WriteRows()
 	queued = false
+	if Light() then
+		return false
+	end
 	local all, reason, active = Read()
 	if not all then
 		log("Edit Mode: Blizzard's essential and utility cooldowns stay where Edit Mode puts them (" .. tostring(reason) .. ")")
@@ -972,6 +987,9 @@ local function Mine(layout, place)
 end
 
 function EditMode.Restyle(name, story, stamped)
+	if Light() then
+		return false
+	end
 	local all, _, active = Read()
 	if not all or Own(all, active) ~= name then
 		return false

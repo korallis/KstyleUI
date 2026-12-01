@@ -29,10 +29,19 @@ K.Layout.Set("setup.window", "scale", 0.65)
 K.Theme.SetFontScale(1.3)
 settle()
 Scene.Build(env)
-assert(not panel.cards.Light.picture:IsShown(), "the Light card has no layout picture of its own")
-for _, role in ipairs({ "DPS", "Tank", "Healer" }) do
+local light = panel.cards.Light
+assert(not light.picture:IsShown() and light.footprint:IsShown(), "the Light card draws a footprint of the DPS places in place of a layout picture")
+local shown = 0
+for _, rect in ipairs(light.footprint.rects) do
+	if rect:IsShown() then shown = shown + 1 end
+end
+assert(shown > 0, "the Light card's footprint draws the DPS places")
+local cardX, cardY, cardW, cardH = Scene.Rect(env, light)
+local footX, footY, footW, footH = Scene.Rect(env, light.footprint)
+assert(footX >= cardX and footY >= cardY and footX + footW <= cardX + cardW and footY + footH <= cardY + cardH, "the Light footprint sits inside its card")
+for _, role in ipairs({ "DPS", "Tank", "Healer", "Light" }) do
 	local card = panel.cards[role]
-	local _, pictureY, _, pictureH = Scene.Rect(env, card.picture)
+	local _, pictureY, _, pictureH = Scene.Rect(env, card.footprint or card.picture)
 	local _, titleY = Scene.Rect(env, card.title)
 	assert(titleY >= pictureY + pictureH, "G4: layout labels stay below their picture after text and window scale changes")
 end
@@ -40,7 +49,7 @@ K.Theme.SetFontScale(1)
 K.Options.Write("Setup", "layoutPictures", false)
 settle()
 assert(panel.preview:IsShown() and panel.previewName:IsShown(), "G4: Off restores the footprint diagram and legend")
-for _, card in pairs(panel.cards) do assert(not card.picture:IsShown(), "Off hides the layout pictures") end
+for _, card in pairs(panel.cards) do assert(not card.picture:IsShown() and not (card.footprint and card.footprint:IsShown()), "Off hides the layout pictures and the Light footprint") end
 K.Setup.Go(4)
 K.Layout.Set("setup.window", "scale", 0.65)
 settle()

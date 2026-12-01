@@ -57,14 +57,14 @@ It returns `false` for an unknown layout, or before the saved data loads.
 
 A player who wants KstyleUI to arrange less picks **Light** on the Layout step (`Setup.PickLight`, `choice.light`, with `choice.layout` kept at DPS). Its Apply is the steps above with these differences:
 
-- Step 1's backup, step 2's module switches (only the modules switched on; the Modules step starts all off), step 3's DPS places and step 4's DPS settings run as usual, once.
-- It writes `Setup.light = true` to the profile first; the full setup writes `false`. While it is true, Setup's Edit Mode restyle (after a HUD style, interface size, screen or extra-bars change) does nothing, so a "KstyleUI <layout>" Edit Mode layout left active by an earlier full setup is never rewritten.
+- Step 1's backup and step 2's module switches (only the modules switched on; the Modules step starts all off) run as usual. Steps 3 and 4 write the DPS places, sizes and settings once, only for elements and settings of a picked module: a module left off keeps the places and settings the player gave it, its Medallions places included, and the story panels are reset only when Window skins is picked.
+- It writes `Setup.light = true` to the profile first; the full setup writes `false`. While it is true, every automatic Edit Mode writer does nothing when it runs: `EditMode.Write` (a full Apply's write still waiting for combat, or Try again), `EditMode.Restyle` (after a HUD style, interface size, screen, extra-bars, cooldown attachment, swing timer or minimap change, and the login durability check) and the cooldown-row write. A "KstyleUI <layout>" Edit Mode layout left active by an earlier full setup is never rewritten. Restore backup's own Edit Mode restore still runs.
 - Interface size: Follow the game's UI scale off, Interface size 1 (100%) and Auto off, in place of any Interface size tab, so no fit shrinks the HUD.
 - With the Medallions HUD style, Action Bars > Join bars 1 and 2 in the slab is turned off and Crest > Where the crest sits is set to Free to move; with Frames both are left alone.
-- No Edit Mode write (step 7) and no Personal resource display change: the player's Edit Mode layouts, the active one and the game's `nameplateShowSelf` stay as they were. The summary shows no Edit Mode line and no Try again.
+- No Edit Mode write (step 7) and no Personal resource display change: the player's Edit Mode layouts, the active one and the game's `nameplateShowSelf` stay as they were. The Light Apply clears the last Edit Mode result (`EditMode.Forget`), and while the Light card is picked the summary's Edit Mode line, steps left, Try again, cooldown manager button and replacement menu read no result.
 - Every value it writes lives in the profile and the profile's layout table, so **Restore backup** puts each one back. A Light Apply pressed after a full Apply in the same setup run keeps the Edit Mode layout that full Apply wrote; **Restore backup** still returns the layouts saved with the run's backup.
 
-`test-setup-light` drives it from the window; `test-personal-resource-display` checks the personal resource choice it leaves alone.
+On the Layout step the Light card shows a small drawing of the DPS places with no role colours (a `Preview` inside the card) in small-picture mode, and the big preview draws the same when the card is pointed at or picked. `test-setup-light` drives it from the window; `test-personal-resource-display` checks the personal resource choice it leaves alone.
 
 ## Looks
 

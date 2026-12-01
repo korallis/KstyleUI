@@ -4,8 +4,8 @@ These are the **First-run setup**, **Edit Mode layout written by Apply**, **Sett
 
 ## Sub-features
 
-- The first-run setup: welcome, HUD style, role layout, modules, and the summary with Apply.
-- Apply writing element positions, sizes and module settings, and the Edit Mode layout.
+- The first-run setup: welcome, HUD style, role layout (DPS, Tank, Healer or the Light setup), modules, and the summary with Apply.
+- Apply writing element positions, sizes and module settings, and the Edit Mode layout. The Light setup writes only the picked modules' places and settings, at size 100%, and no Edit Mode layout.
 - The settings window: pages per module, search, and live preview of a change.
 - Profiles: save, switch, export and import a profile string.
 
@@ -37,7 +37,7 @@ lua5.1 Tools/regression/test-options-hud-pictures.lua
 echo "exit=$?"
 ```
 
-Each prints its own ok line and exits 0. `test-setup` proves the style cards and Apply keeping the pick. `test-setup-editmode*` proves the written Edit Mode layout. `test-store*` covers profiles, export and import, which have no render scene.
+Each prints its own ok line and exits 0. `test-setup` proves the style cards and Apply keeping the pick. `test-setup-editmode*` proves the written Edit Mode layout. `test-setup-light` proves the Light setup: picked modules only, no Edit Mode write then or later, and Restore backup. `test-store*` covers profiles, export and import, which have no render scene.
 
 ## Gotchas
 

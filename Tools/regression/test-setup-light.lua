@@ -1,25 +1,33 @@
--- test-setup-light.lua: the Light setup card (the approved lighter mode, part 2) turns on only the modules the player picks, places panels at the DPS layout's places once, writes no Edit Mode layout then or after, sets Interface size to 100% with Auto off, splits the slab and frees the crest under Medallions, and Restore backup puts every one of those back.
+-- test-setup-light.lua: the Light setup card (the approved lighter mode, part 2) turns on only the modules the player picks, places only their panels and settings at the DPS layout's places once, writes no Edit Mode layout then or after, sets Interface size to 100% with Auto off, splits the slab and frees the crest under Medallions, and Restore backup puts every one of those back.
 local W = dofile("Tools/regression/widget_env.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 
 local MODULES = { "UnitFrames", "ActionBars", "Chat" }
 local PLAYER = "unitframes.player"
+local CHAT = "chat.main"
+local GUIDE = "skins.guide"
 
 -- A player with two Edit Mode layouts of their own, the first active (index 3, after Edit Mode's two presets), Chat
--- already on, a Healer preset, a size of their own and the player frame moved: everything the Light setup may write.
-local function Boot()
+-- already on, a Healer preset, a size of their own, the player frame moved (Unit frames, picked below) and the chat
+-- window and RestedXP guide panel moved (Chat and Window skins, left off): everything the Light setup may or may not write.
+local function Boot(max)
 	local env, K = W.New({ boot = false })
 	for _, name in ipairs(MODULES) do K.Modules.Register(W.CoreEnv.Module(name)) end
 	W.CoreEnv.Boot(env)
-	local state = { saved = {}, active = 3 }
+	local state = { saved = {}, active = 3, max = max }
 	for i = 1, 2 do state.saved[i] = { layoutName = "Mine " .. i, layoutType = Fake.ACCOUNT, systems = Fake.Modern().systems } end
 	Fake.Install(env, state)
 	K.Options.Write("Chat", "enabled", true)
 	K.Options.Write("Layout", "preset", "Healer")
 	K.Options.Write("Appearance", "uiScale", 0.9)
 	K.Options.Write("Appearance", "uiScaleAuto", true)
-	K.Store.Layout()[PLAYER] = { anchor = "CENTER", x = -321, y = 45 }
+	local stored = K.Store.Layout()
+	stored[PLAYER] = { anchor = "CENTER", x = -321, y = 45 }
+	stored["medallions:" .. PLAYER] = { anchor = "CENTER", x = -300, y = 40 }
+	stored[CHAT] = { anchor = "TOPLEFT", x = 12, y = -34 }
+	stored["medallions:" .. CHAT] = { anchor = "TOPLEFT", x = 14, y = -36 }
+	stored[GUIDE] = { anchor = "TOP", x = 5, y = -7 }
 	return env, K, state
 end
 
@@ -42,6 +50,11 @@ local function Apply(env, K)
 	assert(K.Setup.window.apply:IsVisible(), "the summary offers Apply")
 	W.Click(K.Setup.window.apply)
 	Settle(env)
+end
+
+local function Kept(K, key, anchor, x, y, why)
+	local entry = K.Store.Layout()[key]
+	assert(entry and entry.anchor == anchor and entry.x == x and entry.y == y, why .. ": " .. key .. " keeps the place the player gave it")
 end
 
 local function Untouched(state, why)
@@ -84,6 +97,10 @@ do
 	assert(math.abs(K.Scale.AppliedUserScale() - 1) < 1e-6, "the HUD is drawn at size 1, not a fitted size: " .. tostring(K.Scale.AppliedUserScale()))
 	assert(K.Store.Module("Layout").preset == "DPS", "the panels take the DPS layout's places")
 	assert(K.Store.Layout()[PLAYER].anchor == nil, "the moved player frame returns to its DPS place")
+	assert(K.Store.Layout()["medallions:" .. PLAYER] == nil, "the player frame's Medallions place is cleared, as the full setup clears it")
+	Kept(K, CHAT, "TOPLEFT", 12, -34, "Chat is left off")
+	Kept(K, "medallions:" .. CHAT, "TOPLEFT", 14, -36, "Chat is left off")
+	Kept(K, GUIDE, "TOP", 5, -7, "Window skins are left off")
 	assert(K.Store.Module("Setup").light == true, "the profile remembers the Light setup")
 	-- Nothing re-arranges Edit Mode afterwards: a HUD style change and an interface size change both restyle
 	-- setup's Edit Mode layout after a full setup.
@@ -101,9 +118,47 @@ do
 	assert(K.Store.Module("Layout").preset == "Healer", "Restore returns the Healer preset")
 	local player = K.Store.Layout()[PLAYER]
 	assert(player and player.anchor == "CENTER" and player.x == -321 and player.y == 45, "Restore returns the player frame to where the player put it")
+	Kept(K, "medallions:" .. PLAYER, "CENTER", -300, 40, "Restore")
 	assert(K.Store.Module("Setup").light == false, "Restore clears the Light setup")
 	assert(K.Store.Module("HudStyle").style ~= "frames", "Restore returns the HUD style from before setup")
 	Untouched(state, "Restore after the Light Apply")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Pointing at the Light card draws the DPS places, whichever role card is picked, with no role colour. The footprint
+-- diagram (layout pictures off) draws every layout as blocks, so the two can be compared.
+do
+	local env, K = Boot()
+	K.Options.Write("Setup", "layoutPictures", false)
+	K.Setup.Open()
+	Settle(env)
+	local panel = K.Setup.window
+	local function Drawn()
+		local out = {}
+		for i, rect in ipairs(panel.preview.rects) do
+			local _, _, _, x, y = rect:GetPoint(1)
+			out[i] = { x = x, y = y, w = rect:GetWidth(), h = rect:GetHeight(), color = { W.Color(rect) } }
+		end
+		return out
+	end
+	Pick(env, K, "DPS")
+	local dps = Drawn()
+	Pick(env, K, "Healer")
+	W.Enter(panel.cards.Light)
+	local light = Drawn()
+	W.Leave(panel.cards.Light)
+	local accented = 0
+	for i, rect in ipairs(panel.preview.rects) do
+		local key = rect.element.key
+		assert(light[i].x == dps[i].x and light[i].y == dps[i].y and light[i].w == dps[i].w and light[i].h == dps[i].h, "pointing at Light with Healer picked draws " .. key .. " at its DPS place")
+		if rect.role then
+			accented = accented + 1
+			local a, b = light[i].color, dps[i].color
+			assert(a[1] ~= b[1] or a[2] ~= b[2] or a[3] ~= b[3] or a[4] ~= b[4], "the Light preview draws " .. key .. " without the DPS role colour")
+		end
+	end
+	assert(accented > 0, "the DPS layout has role-coloured blocks to compare")
+	assert(K.Setup.Choice().layout == "Healer" and panel.preview.layout == "Healer", "leaving the Light card draws the picked Healer layout again")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
@@ -119,6 +174,40 @@ do
 	Settle(env)
 	Untouched(state, "a Light Apply in combat, after combat ends")
 	assert(K.Setup.EditMode.Last().state == "none", "the Light Apply in combat leaves nothing waiting for Edit Mode")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A full Apply in combat leaves its Edit Mode write waiting; a Light Apply before combat ends cancels it.
+do
+	local env, K, state = Boot()
+	K.Setup.Open()
+	Settle(env)
+	env.SetCombat(true)
+	Apply(env, K)
+	assert(K.Setup.EditMode.Last().state == "waiting", "the full Apply in combat waits to write Edit Mode")
+	Pick(env, K, "Light")
+	Apply(env, K)
+	env.SetCombat(false)
+	Settle(env)
+	Untouched(state, "a full Apply then a Light Apply in combat, after combat ends")
+	assert(K.Setup.EditMode.Last().state == "none", "nothing is left waiting for Edit Mode")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Every account layout is taken, so a full Apply fails to write Edit Mode and the summary offers the replacement menu
+-- and Try again. Picking Light reads no Edit Mode result: none of them stays on the summary.
+do
+	local env, K = Boot(2)
+	K.Setup.Open()
+	Settle(env)
+	local panel = K.Setup.window
+	Apply(env, K)
+	assert(K.Setup.EditMode.Last().state == "failed" and panel.editMode:IsShown() and panel.retry:IsShown() and panel.replace:IsShown(), "the failed full write shows its line, Try again and the replacement menu")
+	Pick(env, K, "Light")
+	K.Setup.Go(5)
+	Settle(env)
+	assert(not panel.editMode:IsShown() and not panel.retry:IsShown() and not panel.replace:IsShown(), "with Light picked the summary shows no Edit Mode line, Try again or replacement menu")
+	assert(panel.apply:IsShown(), "the summary offers Apply for the Light setup")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
@@ -141,6 +230,14 @@ do
 	K.Options.Write("Appearance", "uiScale", 1.2)
 	Settle(env)
 	assert(state.attempts == attempts, "no Edit Mode restyle after the Light setup: " .. tostring(attempts) .. " then " .. tostring(state.attempts))
+	-- The other writers that act on an active KstyleUI layout: a minimap or cooldown attachment change, the login
+	-- durability check's restyle and Try again. test-setup-editmode-rows covers the cooldown-row write.
+	K.Callbacks.Fire("SettingChanged", "Minimap", "enabled", true, false)
+	K.Callbacks.Fire("SettingChanged", "Cooldowns", "attached", true, false)
+	assert(K.Setup.EditMode.Restyle("DPS", K.Setup.Story("DPS", K.Setup.GuideLoaded()), true) == false, "a direct Edit Mode restyle does nothing")
+	K.Setup.RetryEditMode()
+	Settle(env)
+	assert(state.attempts == attempts, "no Edit Mode write from any writer after the Light setup: " .. tostring(attempts) .. " then " .. tostring(state.attempts))
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
@@ -172,6 +269,10 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	local env, K = AB.New({ width = 3456, height = 2234, setup = function(e) Fake.Install(e, state) end })
 	AB.Enable(env, K)
 	assert(K.Store.Module("ActionBars").slab ~= false and K.Store.Module("Crest").placement == "slab", style .. ": the slab starts joined, the crest in it")
+	K.Options.Write("ActionBars", "extraBarsLayout", "beside")
+	env.RunTimers()
+	assert(K.Store.Module("ActionBars").extraBarsApplied == "beside", style .. ": the player's Extra bars preset is in place")
+	local attempts = state.attempts or 0
 	assert(K.Setup.Apply({ layout = "DPS", modules = { ActionBars = true }, hudStyle = style, light = true }), style .. ": the Light Apply")
 	env.RunTimers()
 	local bars, crest = K.Store.Module("ActionBars"), K.Store.Module("Crest")
@@ -181,11 +282,30 @@ for _, style in ipairs({ "medallions", "frames" }) do
 		assert(bars.slab ~= false and crest.placement == "slab", "frames: the Light setup leaves the slab and crest settings alone")
 	end
 	assert(math.abs(K.Scale.AppliedUserScale() - 1) < 1e-6, style .. ": the HUD is drawn at size 1 at 3456x2234: " .. tostring(K.Scale.AppliedUserScale()))
-	assert((state.attempts or 0) == 0, style .. ": no Edit Mode write")
+	assert((state.attempts or 0) == attempts, style .. ": no Edit Mode write")
+	assert(bars.extraBarsLayout == "beside" and bars.extraBarsApplied == "beside", style .. ": the Light setup keeps the player's Extra bars preset")
+	assert(bars.bar3.showEmpty == false, style .. ": Action Bars is picked, so the DPS layout's bar settings are written")
 	assert(K.Profiles.Restore(), style .. ": Restore backup")
 	env.RunTimers()
 	bars, crest = K.Store.Module("ActionBars"), K.Store.Module("Crest")
 	assert(bars.slab ~= false and crest.placement == "slab", style .. ": Restore rejoins the slab and puts the crest back in it")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Action Bars left off: the Light setup writes none of its DPS settings and leaves its panels where the player put them.
+do
+	local state = { saved = {}, active = 1 }
+	local env, K = AB.New({ width = 1920, height = 1080, setup = function(e) Fake.Install(e, state) end })
+	AB.Enable(env, K)
+	K.Options.Write("ActionBars", "bar3.showEmpty", true)
+	K.Options.Write("ActionBars", "bar1.perRow", 6)
+	K.Store.Layout()["actionbars.bar2"] = { anchor = "TOP", x = 40, y = -80 }
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, hudStyle = "frames", light = true }), "the Light Apply with Action Bars off")
+	env.RunTimers()
+	local bars = K.Store.Module("ActionBars")
+	assert(bars.bar3.showEmpty == true and bars.bar1.perRow == 6, "Action Bars is left off, so its settings stay the player's")
+	local bar2 = K.Store.Layout()["actionbars.bar2"]
+	assert(bar2 and bar2.anchor == "TOP" and bar2.x == 40 and bar2.y == -80, "Action Bars is left off, so bar 2 stays where the player put it")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

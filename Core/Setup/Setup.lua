@@ -60,6 +60,7 @@ local run
 
 Setup.PICKER = PICKER
 Setup.LIGHT = LIGHT
+Setup.LIGHT_LAYOUT = DEFAULT_LAYOUT
 
 local function log(message)
 	ns.DevTest.Log(OWNER, message)
@@ -136,7 +137,11 @@ function Setup.MarkSeen()
 	end
 end
 
-local function writeLayout(name)
+local function picks(only, module)
+	return only == nil or only[module] == true
+end
+
+local function writeLayout(name, only)
 	local hud = ns.HudStyle.Current()
 	local positions = Layouts.Positions(name, "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
 	local defaults = Layouts.Positions("DPS", "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
@@ -150,6 +155,12 @@ local function writeLayout(name)
 	local Layout = ns.Layout
 	local live = Layout and type(Layout.Get) == "function" and type(Layout.Update) == "function"
 	local moved, saved = 0, 0
+	if only then
+		for key in pairs(positions) do
+			local element = Layouts.Element(key)
+			if not (element and only[element.module] == true) then positions[key] = nil end
+		end
+	end
 	for key, position in pairs(positions) do
 		stored["medallions:" .. key] = nil
 		local done = false
@@ -180,6 +191,9 @@ local function writeLayout(name)
 			saved = saved + 1
 		end
 	end
+	if not picks(only, "Skins") then
+		return moved, saved
+	end
 	for _, key in pairs(Layouts.STORY_KEYS) do
 		if live and Layout.Get(key) ~= nil and type(Layout.Reset) == "function" then
 			Layout.Reset(key)
@@ -200,11 +214,11 @@ local function lookup(node, path)
 	return node
 end
 
-local function writeSettings(name)
+local function writeSettings(name, only)
 	local written, skipped = 0, 0
 	for _, entry in ipairs(Layouts.Settings(name)) do
 		local default
-		if Setup.Available(entry.module) then
+		if Setup.Available(entry.module) and picks(only, entry.module) then
 			default = lookup(ns.Store.Defaults(entry.module), entry.key)
 		end
 		if default ~= nil and type(default) == type(entry.value) then
@@ -306,7 +320,7 @@ local applying = false
 local function Restyle(stamped)
 	local layout = ns.Layout
 	local name = layout and layout.Setting and layout.Setting("preset")
-	if applying or not name or ns.Store.Module("Setup").light or Setup.EditMode.ActiveName() ~= name then
+	if applying or not name or Setup.EditMode.ActiveName() ~= name then
 		return
 	end
 	ns.Combat.Queue(function()
@@ -384,8 +398,9 @@ function Setup.Apply(picked)
 			list[#list + 1] = name
 		end
 	end
-	local moved, saved = writeLayout(layout)
-	local written, skipped = writeSettings(layout)
+	local only = light and modules or nil
+	local moved, saved = writeLayout(layout, only)
+	local written, skipped = writeSettings(layout, only)
 	for path, value in pairs(picked.addonSettings or {}) do
 		local module, key = path:match("^([^%.]+)%.(.+)$")
 		ns.Options.Write(module, key, value)
@@ -411,7 +426,9 @@ function Setup.Apply(picked)
 		if (Store.Defaults("ActionBars") or {}).slab ~= nil then ns.Options.Write("ActionBars", "slab", false) end
 		if (Store.Defaults("Crest") or {}).placement ~= nil then ns.Options.Write("Crest", "placement", "free") end
 	end
-	if not light then
+	if light then
+		Setup.EditMode.Forget()
+	else
 		WriteEditMode(layout, picked.replaceLayout, again)
 		local nameplates = Store.Defaults("Nameplates")
 		if nameplates and type(nameplates.personalResource) == "boolean" then

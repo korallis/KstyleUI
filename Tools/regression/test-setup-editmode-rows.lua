@@ -340,6 +340,16 @@ do
 	K.Setup.EditMode.PlaceRows()
 	env.RunTimers()
 	assert(state.saves == saves + 1, "placing them again with nothing to change saves nothing")
+	-- After a Light setup (the lighter mode: Edit Mode is left alone) the fallback writes nothing, even to the
+	-- KstyleUI layout an earlier full setup left active with its rows off their places.
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = true }))
+	env.RunTimers()
+	local _, index = Named(state, "KstyleUI DPS")
+	state.saved[index] = Copy(before)
+	local lightSaves = state.saves
+	K.Setup.EditMode.PlaceRows()
+	env.RunTimers()
+	assert(state.saves == lightSaves, "after the Light setup the fallback saves no rows")
 
 	local own = { saved = { { layoutName = "Mine", layoutType = ACCOUNT, systems = EditModeFake.Modern().systems } }, active = 3 }
 	local env2, K2 = Boot(own, SCREENS[3])

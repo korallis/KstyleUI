@@ -97,11 +97,21 @@ local function FullWhy(choices, full, known)
 	return L["All %d account layouts are in use. Delete one in Edit Mode, then try again."]:format(#choices - 1)
 end
 
+local NO_RESULT = { state = "none", notes = {} }
+
+local function LastResult()
+	local EditMode = Setup.EditMode
+	if not EditMode or Setup.Choice().light then
+		return NO_RESULT
+	end
+	return EditMode.Last()
+end
+
 local function EditModeText(choices, full, known)
 	local EditMode = Setup.EditMode
-	local last = EditMode and EditMode.Last()
+	local last = LastResult()
 	local lines = {}
-	if last and last.state ~= "none" and not Setup.Choice().light and (applied or last.state == "failed") then
+	if last.state ~= "none" and (applied or last.state == "failed") then
 		if last.state == "waiting" then
 			lines[1] = string.format(L["Edit Mode: %s is written when combat ends."], last.layout)
 		elseif last.state == "failed" then
@@ -123,11 +133,11 @@ local function EditModeText(choices, full, known)
 end
 
 local function StepsLeft()
-	local last = Setup.EditMode and Setup.EditMode.Last()
+	local last = LastResult()
 	local steps = GuideStep() and 1 or 0
-	if last and last.state == "failed" then
+	if last.state == "failed" then
 		steps = steps + 1
-	elseif last and last.state == "written" then
+	elseif last.state == "written" then
 		steps = steps + #last.notes
 	end
 	return steps
@@ -147,8 +157,8 @@ local function SummaryTitle()
 end
 
 local function Refused()
-	local last = Setup.EditMode and Setup.EditMode.Last()
-	return applied and last ~= nil and last.state == "failed" and last.full == true and ns.Store.Module("Setup").replaceLayout == true
+	local last = LastResult()
+	return applied and last.state == "failed" and last.full == true and ns.Store.Module("Setup").replaceLayout == true
 end
 
 local function Manager()
@@ -159,14 +169,14 @@ end
 local function RefreshEditMode()
 	local choices, full, known = Setup.EditMode.Replacements()
 	local text = EditModeText(choices, full, known)
-	local last = Setup.EditMode and Setup.EditMode.Last()
+	local last = LastResult()
 	panel.editMode:SetShown(text ~= nil)
 	panel.editMode:SetText(text or "")
-	panel.retry:SetShown(text ~= nil and last ~= nil and (last.state == "failed" or (last.state == "written" and #last.notes > 0)))
-	panel.manager:SetShown(text ~= nil and last ~= nil and last.state == "written" and #last.notes > 0 and Manager() ~= nil)
+	panel.retry:SetShown(text ~= nil and (last.state == "failed" or (last.state == "written" and #last.notes > 0)))
+	panel.manager:SetShown(text ~= nil and last.state == "written" and #last.notes > 0 and Manager() ~= nil)
 	panel.replace:SetOptions(choices)
 	panel.replace:SetValue(Setup.Choice().replaceLayout or "", true)
-	panel.replace:SetShown(full and ns.Store.Module("Setup").replaceLayout and (not applied or Refused()))
+	panel.replace:SetShown(full and ns.Store.Module("Setup").replaceLayout and not Setup.Choice().light and (not applied or Refused()))
 	if step == STEPS then
 		panel.summaryStatus.cap:SetText(SummaryTitle())
 	end
@@ -523,7 +533,7 @@ end
 function Card:Restyle()
 	local pad = Widgets.Snap(self, Tokens.Size("gapLarge"))
 	self.title:ClearAllPoints()
-	local picture = self.layout and self.layout ~= Setup.LIGHT and ns.Store.Module("Setup").layoutPictures and not Big() and self.picture:GetHeight() + Widgets.Snap(self, Tokens.Size("gapSmall")) or 0
+	local picture = self.layout and ns.Store.Module("Setup").layoutPictures and not Big() and self.picture:GetHeight() + Widgets.Snap(self, Tokens.Size("gapSmall")) or 0
 	Widgets.Point(self.title, "TOPLEFT", self, "TOPLEFT", pad, -(pad + picture))
 	self.note:ClearAllPoints()
 	Widgets.Point(self.note, "TOPLEFT", self.title, "BOTTOMLEFT", 0, -Widgets.Snap(self, Tokens.Size("gapSmall")))
@@ -652,7 +662,7 @@ end
 
 function Preview:Draw(name)
 	local light = name == Setup.LIGHT
-	local layout = light and Setup.Choice().layout or name
+	local layout = light and Setup.LIGHT_LAYOUT or name
 	self.layout = name
 	if self.nameText then
 		self.nameText:SetText(string.format(L["Showing: %s"], Setup.LayoutLabel(name)))
@@ -820,6 +830,14 @@ local function BuildLayouts(page, width)
 		card.picture = card:CreateTexture(nil, "ARTWORK")
 		Widgets.Size(card.picture, pictureWidth, pictureWidth * LAYOUT_PICTURE_HEIGHT / LAYOUT_PICTURE_WIDTH)
 		Widgets.Point(card.picture, "TOP", card, "TOP", 0, -gap("gapLarge"))
+		if light then
+			local footprint = NewPreview(card)
+			local height = card.picture:GetHeight()
+			footprint.size = { Widgets.Snap(card, height * REFERENCE_WIDTH / REFERENCE_HEIGHT), height }
+			Widgets.Point(footprint, "TOP", card, "TOP", 0, -gap("gapLarge"))
+			footprint:Hide()
+			card.footprint = footprint
+		end
 	end
 	local preview = NewPreview(page)
 	preview.page, preview.pageWidth = page, width
@@ -882,8 +900,12 @@ PlaceLayouts = function()
 	local height = CARD_HEIGHT
 	for name, card in pairs(panel.cards) do
 		local picture = pictures and name ~= Setup.LIGHT
-		local room = picture and card.picture:GetHeight() + spacing or 0
+		local room = pictures and card.picture:GetHeight() + spacing or 0
 		card.picture:SetShown(picture)
+		if card.footprint then
+			card.footprint:SetShown(pictures)
+			if pictures and card.footprint:IsVisible() then card.footprint:Draw(Setup.LIGHT) end
+		end
 		card.picture:SetTexture(picture and LAYOUT_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".tga" or nil)
 		card.title:ClearAllPoints()
 		Widgets.Point(card.title, "TOPLEFT", card, "TOPLEFT", pad, -(pad + room))

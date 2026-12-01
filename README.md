@@ -79,7 +79,7 @@ There's a lot more: nameplates, a damage and threat meter, bags, tooltips, chat 
 ## Install
 
 1. Install it with the CurseForge app, the Wago app or WowUp. By hand, unzip it into `World of Warcraft/_forever_/Interface/AddOns`.
-2. Log in, pick Medallions or Frames and a Look, then DPS, Tank or Healer in the setup window, then click **Apply** and **Reload**.
+2. Log in, pick Medallions or Frames and a Look, then DPS, Tank or Healer in the setup window, then click **Apply** and **Reload**. Pick **Light** instead to turn on only the modules you choose at size 100%, with your Edit Mode layout left alone.
 3. `/kstyle` opens the settings, `/kstyle layout` lets you move stuff and `/kb` binds your keys.
 
 The icon pack is optional and isn't an addon, so it's only on [GitHub](https://github.com/korallis/KstyleUI/releases/latest). The [icon pack guide](https://github.com/korallis/KstyleUI/blob/main/docs/icons.md) has the steps.
