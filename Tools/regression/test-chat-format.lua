@@ -127,6 +127,8 @@ eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-1|t", -7), "|TInter
 eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:14|t", -4), "|TInterface\\MoneyFrame\\UI-GoldIcon:14:14:0:-4|t", "a sized coin stays square and gains no x offset")
 -- Coin atlases as CreateAtlasMarkup writes them for a price (Blizzard_AuctionHouseWoWTokenFrame.lua, TextureUtil.lua).
 eq(F.NudgeCoins("12|A:coin-gold:0:0:0:0|a", -3), "12|A:coin-gold:0:0:0:-3|a", "a coin atlas moves down too")
+-- The coin sheet, with its file extension and texture coordinates, as Blizzard_GarrisonBase/GarrisonBaseUtils.lua writes it.
+eq(F.NudgeCoins("100|TINTERFACE\\MONEYFRAME\\UI-MoneyIcons.blp:16:16:2:0:64:16:0:16:0:16|t", -7), "100|TINTERFACE\\MONEYFRAME\\UI-MoneyIcons.blp:16:16:2:-7:64:16:0:16:0:16|t", "the coin sheet moves down and keeps its texture coordinates")
 eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", 2), "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:2|t", "a positive amount raises, which undoes a lowering")
 eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", 1.5), "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:1.5|t", "a fraction stays a fraction")
 eq(F.NudgeCoins(coins, 0), coins, "no spacing, no change")

@@ -180,6 +180,30 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- The money lines a tester saw raised with the module on, and level with it off: the game's receipt after selling to a
+-- vendor, and an addon's sell line. Blizzard_MoneyReceipt.lua prints GENERIC_MONEY_GAINED_RECEIPT with
+-- GetMoneyString(delta, true) to the primary window in the system colour; the tester's German client read it as
+-- "Erhalten: 1 silver 36 copper". Guide and vendor addons print to the same window without a colour and often give
+-- the coin a size of their own. A tester suspected the module rewrites or re-wraps coin markup: with a timestamp on, the
+-- line gains the stamp in front, its coins move down by the spacing, and nothing else in it changes.
+do
+	local env, K = C.New()
+	C.Enable(env, K)
+	K.Options.Write("Chat", "timestamp", "%H:%M")
+	env.RunTimers()
+	env.ChatFrame1:SetSpacing(7)
+	local function stamped(expected, what)
+		local out = C.Last(env.ChatFrame1)
+		assert(out:sub(-#expected) == expected, what .. ": " .. out)
+		assert(out:sub(1, #out - #expected):match("^|c%x+%[%d%d:%d%d%]|r $"), what .. " gains only the timestamp: " .. out)
+	end
+	env.DEFAULT_CHAT_FRAME:AddMessage("Erhalten: 1|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t 36|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t", 1, 1, 0)
+	stamped("Erhalten: 1|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:-7|t 36|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:-7|t", "the vendor receipt's coins are lowered")
+	env.DEFAULT_CHAT_FRAME:AddMessage("|cff00ccffGuide|r: Sold 4 items for 88|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t 67|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t")
+	stamped("|cff00ccffGuide|r: Sold 4 items for 88|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:-7|t 67|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:-7|t", "an addon's sell line is lowered and keeps its coin size")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- On a client where KstyleUI cannot write the game's setting, Blizzard's own timestamps win, so a line never gets two.
 do
 	local env, K = C.New({ install = { noSetCVar = true } })

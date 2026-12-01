@@ -318,6 +318,8 @@ Work through the modules in any order. Every module has the same three checks at
   - The stock line: if it sits high with Chat off too, the game's own markup or font raises it, not KstyleUI and not an addon. If it sits level with Chat off, any difference with Chat on comes from KstyleUI's chat.
   - The auction house line: if it sits high with Chat off while the stock line sits level, the addon's own markup raises it.
   - With Chat on, each coin sits level with its digits, as with Chat off, and each line wraps where it did. A level Chat-off picture alone shows only that the game draws coins level; this Chat-on picture is what shows the fix is right.
+  - With Chat on, check the game's money line after selling to a vendor and a guide addon's sell line, such as Zygor's, too.
+  - Turn Chat off without a reload and sell something to a vendor. The window keeps Chat's line spacing until the reload. If the coins sit level then, the spacing does not raise them: report it, because the fix lowers coins by that spacing.
   - Repeat with Chat on at a small and a large Chat text size. Raid marks such as `{rt1}` and role icons are not moved by the coin fix: if they sit higher with Chat on than off, report that too.
 - [ ] **Copy** at the end of the tab strip opens the copy window with the chat as plain text.
 - [ ] Open and close Blizzard's Edit Mode: the chat returns to its panel.

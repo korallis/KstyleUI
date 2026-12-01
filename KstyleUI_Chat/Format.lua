@@ -262,6 +262,7 @@ end
 local COIN_OPEN = { T = 3, A = 4 }
 local COIN_HEIGHT, COIN_WIDTH, COIN_X, COIN_Y = 2, 3, 4, 5
 local METALS = { gold = true, silver = true, copper = true }
+local COIN_FILES = { ["ui-goldicon"] = true, ["ui-silvericon"] = true, ["ui-coppericon"] = true, ["ui-moneyicons"] = true }
 local nudge = 0
 
 local function Fields(body)
@@ -278,13 +279,12 @@ local function Numeric(field)
 end
 
 local function IsCoin(kind, name)
-	local metal
 	if kind == "A" then
-		metal = match(lower(name), "^coin%-(%a+)$")
-	else
-		metal = match(lower(name), "moneyframe[\\/]ui%-(%a+)icon$")
+		local metal = match(lower(name), "^coin%-(%a+)$")
+		return metal ~= nil and METALS[metal] == true
 	end
-	return metal ~= nil and METALS[metal] == true
+	local file = match(gsub(lower(name), "%.%w+$", ""), "moneyframe[\\/](ui%-%a+)$")
+	return file ~= nil and COIN_FILES[file] == true
 end
 
 local function NudgeCoin(code)
