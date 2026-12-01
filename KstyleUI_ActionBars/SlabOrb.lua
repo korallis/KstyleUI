@@ -554,7 +554,8 @@ local function Fold(p, lit, watch, size, color)
 	if Medals.Restricted() or watch:IsPlaying() or not Effects.Allows("flare") or not Live(p) then
 		return
 	end
-	local t = lit.fold
+	local side = K.Safe.Side(lit)
+	local t = side.fold
 	if not t then
 		local rows, columns, _, _, span = Tokens.Flipbook("glassSigil")
 		t = Effect(p, "glassSigil", size * span, color)
@@ -564,7 +565,7 @@ local function Fold(p, lit, watch, size, color)
 		ns.Slab.Fade(t.full, 1, 0, FOLD_FULL)
 		t.calm = Once(t, ns.Slab.Group(t))
 		ns.Slab.Fade(t.calm, 0.8, 0, FOLD_CALM)
-		lit.fold = t
+		side.fold = t
 		p.folds[#p.folds + 1] = t
 	end
 	t.full:Stop()
@@ -582,11 +583,11 @@ function Watch(p, lit, size, color)
 	ns.Slab.Fade(watch, 1, 1, 1)
 	watch:SetScript("OnStop", function()
 		if not Medals.Restricted() and Live(p) and C_Timer and C_Timer.After then
-			local mark = {}
-			lit.settling = mark
+			local mark, side = {}, K.Safe.Side(lit)
+			side.settling = mark
 			C_Timer.After(0, function()
-				if lit.settling == mark then
-					lit.settling = nil
+				if side.settling == mark then
+					side.settling = nil
 					Fold(p, lit, watch, size, color)
 				end
 			end)
@@ -684,7 +685,7 @@ end
 
 local function Cancel(p)
 	for _, lit in ipairs(p and p.watched or NONE) do
-		lit.settling = nil
+		K.Safe.Side(lit).settling = nil
 	end
 	for _, t in ipairs(p and p.folds or NONE) do
 		Quiet(t)
@@ -861,5 +862,8 @@ function Orb.Place(p, anchor)
 	p:SetScale(math.min(CENTRE_MAX, math.max(CENTRE_MIN, size)))
 	Medals.Place(p, anchor, 0, 0)
 	p.landings = p.landings or {}
+	if Orb.piece ~= p then
+		Cancel(Orb.piece)
+	end
 	Orb.piece = p
 end

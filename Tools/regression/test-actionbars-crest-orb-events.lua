@@ -412,10 +412,10 @@ end
 do
 	local env, K, _, orb = Mage()
 	local proc = orb.procs[1]
-	assert(proc.fold == nil, "no fold is built before a proc first leaves")
+	assert(K.Safe.Side(proc).fold == nil, "no fold is built before a proc first leaves")
 	Clearcasting(env, 1)
 	Gone(env)
-	local fold = proc.fold
+	local fold = K.Safe.Side(proc).fold
 	assert(fold and fold:IsShown() and fold.full:IsPlaying() and not fold.calm:IsPlaying(), "at Full Clearcasting's leaving plays the fold")
 	assert(File(fold) == "Sigil" and R.Tint(fold, K, "schoolArcane"), "the fold is the glass sigil in the Arcane tree's colour")
 	local cell = AB.W.LastCall(fold, "SetTexCoord")
@@ -508,7 +508,7 @@ do
 	end
 	Focused(1)
 	Gone(env)
-	local fold = assert(proc.fold, "Clearcasting leaving a shown crest folds")
+	local fold = assert(K.Safe.Side(proc).fold, "Clearcasting leaving a shown crest folds")
 	Finish(fold.full)
 
 	env.SetCombat(true)
@@ -580,9 +580,10 @@ do
 	end
 	Heat(3)
 	Heat(2)
-	assert(not (heat.fold and heat.fold:IsShown()), "a stack lost folds nothing")
+	local side = K.Safe.Side(heat)
+	assert(not (side.fold and side.fold:IsShown()), "a stack lost folds nothing")
 	Gone(env)
-	assert(heat.fold and heat.fold:IsShown() and heat.fold.full:IsPlaying(), "Heating Up's last stack going folds its sigil")
+	assert(side.fold and side.fold:IsShown() and side.fold.full:IsPlaying(), "Heating Up's last stack going folds its sigil")
 	Clean(env, K)
 end
 

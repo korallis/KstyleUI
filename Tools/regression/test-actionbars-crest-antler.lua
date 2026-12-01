@@ -258,6 +258,34 @@ do
 	Clean(env, K)
 end
 
+-- A proc's fold waits one frame after its aura goes (SlabOrb.lua): a shift to another form's orb in that frame drops it,
+-- as hiding the crest does, so shifting straight back plays no stale fold on the cached Bear Form orb.
+do
+	local env, K, ns = Druid(Known(FERAL), 2, nil, { stance = BEAR })
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
+	Buffs(env, { { CLEARCASTING, 15 } })
+	Buffs(env, {})
+	env._form = CAT
+	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
+	assert(Seated(ns, "crestOrb") ~= orb, "the shift seats Cat Form's orb at once")
+	env._form = BEAR
+	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
+	assert(Seated(ns, "crestOrb") == orb, "and shifting back seats the cached Bear Form orb before the next frame")
+	env.RunTimers()
+	local fold = K.Safe.Side(orb.procs[1]).fold
+	assert(not (fold and fold:IsShown()), "Clearcasting that left before the shift folds nothing on the returning orb")
+	Buffs(env, { { CLEARCASTING, 15 } })
+	Buffs(env, {})
+	assert(K.Safe.Side(orb.procs[1]).settling and rawget(orb.procs[1], "settling") == nil, "the fold's one-frame wait is marked in side state, not on the game's aura slot")
+	env.RunTimers()
+	fold = K.Safe.Side(orb.procs[1]).fold
+	assert(fold and fold:IsShown() and fold.full:IsPlaying(), "the next Clearcasting to leave folds as usual")
+	assert(rawget(orb.procs[1], "fold") == nil, "and the fold itself lives in side state, not on the game's aura slot")
+	Clean(env, K)
+end
+
 -- Restoration's green fills as Nature's Swiftness returns. Pressed, Nature's Swiftness waits for its spell with the green still
 -- full and its sigil lit; the spell spends it and starts the cooldown, so the green empties and refills over three minutes and
 -- flares once when back. The global cooldown alone neither empties nor flares it. Clearcasting lights inside too.
