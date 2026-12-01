@@ -244,42 +244,67 @@ do
 end
 
 -- A proc's flare shows through whichever of its two mirrors the motion level reveals (the gate's alpha above the flare). The
--- slot refuses addon calls while aura data is restricted, so these read the stub's stored state, as the client draws it.
-local function Revealed(t)
-	local alpha, frame = 1, t._parent._parent
+-- slot refuses addon calls while aura data is restricted, so these read it as the engine does (env._engine).
+local function Engine(env, fn)
+	env._engine = true
+	local value = fn()
+	env._engine = nil
+	return value
+end
+
+local function Revealed(flare)
+	local alpha, frame = 1, flare:GetParent()
 	while frame do
-		alpha = alpha * (frame._alpha == nil and 1 or frame._alpha)
-		frame = frame._parent
+		alpha = alpha * frame:GetAlpha()
+		frame = frame:GetParent()
 	end
 	return alpha > 0
 end
 
-local function Drawn(t)
-	return (tostring(t._state.Texture[1]):match("([%w]+)%.png$"))
+-- Clearcasting lands as a fresh aura, and the engine plays the proc's flare in its slot, its steps at Full and its still hold
+-- at Calm: the flares it plays where the motion level reveals them, with the art each draws.
+local function Proc(env, orb, instance)
+	Engine(env, function()
+		for _, t in ipairs(orb.bursts) do
+			local flare = t.alt and t:GetParent()
+			if flare then
+				flare.play:Stop()
+				if flare.still then flare.still:Stop() end
+			end
+		end
+	end)
+	Slots.Set(env, "player", nil)
+	Slots.Set(env, "player", { { id = 12536, auraInstanceID = instance, start = env._now, duration = 15 } })
+	return Engine(env, function()
+		local drawn = {}
+		for _, t in ipairs(orb.bursts) do
+			local flare = t.alt and t:GetParent()
+			local playing = flare and (flare.play:IsPlaying() or flare.still and flare.still:IsPlaying())
+			if playing and Revealed(flare) then drawn[#drawn + 1] = File(t) end
+		end
+		return drawn
+	end)
 end
 
-local function ShownProcFlares(orb)
-	local shown = {}
-	for _, t in ipairs(orb.bursts) do
-		if t.alt and Revealed(t) then shown[#shown + 1] = t end
+local function Only(drawn, file)
+	for _, each in ipairs(drawn) do
+		if each ~= file then return false end
 	end
-	return shown
+	return #drawn > 0
 end
 
 -- Calm stays ray-free through a boss pull's aura restriction: a combat-start flash drawn at Full, then motion set to Calm while
 -- aura data is secret, flashes the ray-free corona, and so does the great cooldown's return flare. A proc's flare lives in the
 -- engine's aura slot, which refuses addon calls while restricted, so each slot holds two mirrors, one coated for each motion
--- level before the restriction, and Calm reveals the ray-free one without touching the slot.
+-- level before the restriction, and Calm reveals the ray-free one without touching the slot: Clearcasting landing during the
+-- restriction plays the ray-free corona, and so it does once the restriction lifts.
 do
 	local env, K, _, orb = Mage()
 	env.SetCombat(true)
 	env.FireEvent("PLAYER_REGEN_DISABLED")
 	assert(File(orb.start) == "Corona", "at Full combat start flashes the corona with rays")
-	local shown = ShownProcFlares(orb)
-	assert(#shown > 0, "at Full in combat the mage's proc flares show through one mirror each")
-	for _, t in ipairs(shown) do
-		assert(Drawn(t) == "Corona", "at Full the shown proc flare is the corona with rays")
-	end
+	local drawn = Proc(env, orb, 1)
+	assert(Only(drawn, "Corona"), "at Full Clearcasting's flare plays the corona with rays (" .. table.concat(drawn, ",") .. ")")
 	Finish(orb.start.full)
 	env.SetCombat(false)
 	env.FireEvent("PLAYER_REGEN_ENABLED")
@@ -291,17 +316,13 @@ do
 	env.FireEvent("PLAYER_REGEN_DISABLED")
 	assert(orb.start:IsShown() and orb.start.calm:IsPlaying() and File(orb.start) == "CoronaCalm",
 		"at Calm under the restriction combat start flashes the ray-free corona (" .. tostring(File(orb.start)) .. ")")
-	local own, fed = nil, {}
+	local own
 	for _, t in ipairs(orb.bursts) do
-		if t.alt then fed[#fed + 1] = t else own = own or t end
+		own = own or not t.alt and t
 	end
 	assert(own and File(own) == "CoronaCalm", "and the great cooldown's return flare is the ray-free corona")
-	assert(#fed > 0, "the mage's procs have flares in their aura slots")
-	shown = ShownProcFlares(orb)
-	assert(#shown > 0, "at Calm under the restriction the proc flares still show through one mirror each")
-	for _, t in ipairs(shown) do
-		assert(Drawn(t) == "CoronaCalm", "at Calm under the restriction the shown proc flare is the ray-free corona (" .. tostring(Drawn(t)) .. ")")
-	end
+	drawn = Proc(env, orb, 2)
+	assert(Only(drawn, "CoronaCalm"), "at Calm under the restriction Clearcasting's flare plays the ray-free corona (" .. table.concat(drawn, ",") .. ")")
 	env.SetCombat(false)
 	env.FireEvent("PLAYER_REGEN_ENABLED")
 	env._aurasSecret = false
@@ -309,11 +330,8 @@ do
 	env.RunTimers()
 	env.SetCombat(true)
 	env.FireEvent("PLAYER_REGEN_DISABLED")
-	shown = ShownProcFlares(orb)
-	assert(#shown > 0, "with the restriction lifted the proc flares show through one mirror each")
-	for _, t in ipairs(shown) do
-		assert(Drawn(t) == "CoronaCalm", "with the restriction lifted the shown proc flare is the ray-free corona")
-	end
+	drawn = Proc(env, orb, 3)
+	assert(Only(drawn, "CoronaCalm"), "with the restriction lifted Clearcasting's flare plays the ray-free corona (" .. table.concat(drawn, ",") .. ")")
 	Clean(env, K)
 end
 
