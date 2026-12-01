@@ -71,22 +71,22 @@ return Common.Run(function()
 	end
 
 	-- Step 1: welcome.
-	local env, K, panel, hover = Step(W, 1, 60, 30)
+	local env, K, panel, hover = Step(W, 1, 60, 16)
 	add(env, K, panel, hover, {
 		name = "setup_welcome", title = "Setup: welcome", grade = "window", reference = "chat",
-		caption = "The first-run setup on its welcome step: a titled glass window with the five-step tab strip on the button body, the logo, the welcome text, the note that closing applies the DPS layout, the Keep my UI opt-out and the primary Next button.",
+		caption = "The first-run setup on its welcome step: a titled glass window with the five-step tab strip on the button body, the logo, the welcome text, the note that closing applies the current picks, the Keep my UI opt-out and the primary Next button.",
 		match = "Window grade as the mockup's chat panel: the surface fill, the dark outer and light inner lines, the 12-unit chamfer and the drop shadow; the tab strip inside is the button body.",
 	})
 
-	-- Step 2: the three layout cards, DPS picked, Tank under the mouse.
-	env, K, panel, hover = Step(W, 3, 880, 30, function(stepEnv, _, stepPanel, stepHover)
+	-- Step 2: the four layout cards, DPS picked, Tank under the mouse.
+	env, K, panel, hover = Step(W, 3, 880, 16, function(stepEnv, _, stepPanel, stepHover)
 		W.Enter(stepPanel.cards.Tank)
 		stepHover[stepPanel.cards.Tank] = true
 		W.Settle(stepEnv)
 	end)
 	add(env, K, panel, hover, {
 		name = "setup_layouts", title = "Setup: layouts", grade = "window", reference = "chat",
-		caption = "The layout step: three role cards on the button body over one large 16:9 preview drawing the hovered layout's real footprints, each block named where its name fits and the role blocks in the accent; DPS is picked with the accent edge and glow, Tank is under the mouse, so the preview shows Tank's threat card in the cluster. The legend beside it names the story rail.",
+		caption = "The layout step: the DPS, Tank, Healer and Light cards on the button body over one large 16:9 preview drawing the hovered layout's real footprints, each block named where its name fits and the role blocks in the accent; DPS is picked with the accent edge and glow, Tank is under the mouse, so the preview shows Tank's threat card in the cluster. The legend beside it names the story rail.",
 		match = "The window is the chat panel's glass; the cards are the button body #101214 with the one-border light line, as the mockup's data strip; the preview is the glass fill with the two lines and shadow at the tile chamfer, as the mockup's level badges.",
 	})
 
