@@ -1,4 +1,4 @@
--- test-chat-format.lua: KstyleUI_Chat's text helpers: timestamps, short channel names, URL links, plain text for copying, class-coloured names and inline icon offsets.
+-- test-chat-format.lua: KstyleUI_Chat's text helpers: timestamps, short channel names, URL links, plain text for copying, class-coloured names and coin icon offsets.
 local Load = dofile("Tools/regression/load_files.lua")
 local Stubs = dofile("Tools/regression/stubs/wow.lua")
 
@@ -118,25 +118,27 @@ eq(F.Decorate(guild, "CHAT_MSG_GUILD", opts, when), "[14:31] |Hchannel:GUILD|h[G
 opts.timestamp = "none"
 eq(F.Decorate("You receive loot.", nil, opts, when), "You receive loot.", "nothing to add")
 
--- Inline icons, lowered by the chat's line spacing: a tester saw coins in money text sit above their digits.
--- The client moves text rows by the spacing but not the icons in them, so the y offset carries it instead.
+-- Coin icons, lowered by the chat's line spacing: a tester saw coins in money text sit above their digits.
+-- The y offset carries the spacing, so the coin moves down with its text row. Other icons are left as the game draws them.
 -- Stock money text: GetMoneyString formats GOLD_AMOUNT_TEXTURE with 0, 0 (Blizzard_SharedXML/FormattingUtil.lua).
-local coins = "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
-eq(F.NudgeIcons(coins, -7), "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-7|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:-7|t", "each coin moves down by the spacing")
-eq(F.NudgeIcons("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-1|t", -7), "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-8|t", "an offset of its own is kept and added to")
-eq(F.NudgeIcons("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t", -4), "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0:0:0:-4|t", "a raid mark gains a width the size of its height and no x offset")
-eq(F.NudgeIcons("|TInterface\\x:16|t", -4), "|TInterface\\x:16:16:0:-4|t", "a sized square stays square")
-eq(F.NudgeIcons("|Tgroupfinder:19:19:::2048:1024:1:64:1:64|t", -3), "|Tgroupfinder:19:19::-3:2048:1024:1:64:1:64|t", "texture coordinates after the offsets stay in place")
-eq(F.NudgeIcons("|A:groupfinder-icon-role-tank:19:19|a", -3), "|A:groupfinder-icon-role-tank:19:19:0:-3|a", "an atlas moves down too")
-eq(F.NudgeIcons("|cff1eff00|Hitem:19019|h|TInterface\\x:0|t[Thunderfury]|h|r", -2), "|cff1eff00|Hitem:19019|h|TInterface\\x:0:0:0:-2|t[Thunderfury]|h|r", "an icon inside a link moves, the link does not")
-eq(F.NudgeIcons("|TInterface\\x:0:0:2:0|t", 2), "|TInterface\\x:0:0:2:2|t", "a positive amount raises, which undoes a lowering")
-eq(F.NudgeIcons("|TInterface\\x:0:0:2:0|t", 1.5), "|TInterface\\x:0:0:2:1.5|t", "a fraction stays a fraction")
-eq(F.NudgeIcons(coins, 0), coins, "no spacing, no change")
-eq(F.NudgeIcons("|TInterface\\x|t", -7), "|TInterface\\x|t", "a texture without a size is left alone")
-eq(F.NudgeIcons("|A:atlas:19|a", -7), "|A:atlas:19|a", "an atlas without a width is left alone")
-eq(F.NudgeIcons("|TInterface\\x:a:0|t", -7), "|TInterface\\x:a:0|t", "a size that is not a number is left alone")
-eq(F.NudgeIcons("a ||TInterface\\x:0|t", -7), "a ||TInterface\\x:0|t", "an escaped bar is text, not an icon")
-eq(F.NudgeIcons("no icons here", -7), "no icons here", "plain text")
+local coins = "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t 99|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
+eq(F.NudgeCoins(coins, -7), "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-7|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:-7|t 99|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:-7|t", "each coin moves down by the spacing")
+eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-1|t", -7), "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:-8|t", "an offset of its own is kept and added to")
+eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:14|t", -4), "|TInterface\\MoneyFrame\\UI-GoldIcon:14:14:0:-4|t", "a sized coin stays square and gains no x offset")
+-- Coin atlases as CreateAtlasMarkup writes them for a price (Blizzard_AuctionHouseWoWTokenFrame.lua, TextureUtil.lua).
+eq(F.NudgeCoins("12|A:coin-gold:0:0:0:0|a", -3), "12|A:coin-gold:0:0:0:-3|a", "a coin atlas moves down too")
+eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", 2), "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:2|t", "a positive amount raises, which undoes a lowering")
+eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", 1.5), "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:1.5|t", "a fraction stays a fraction")
+eq(F.NudgeCoins(coins, 0), coins, "no spacing, no change")
+-- Other icons the game writes into chat keep their markup: a raid mark (ChatFrame's {rt1}) and a role atlas.
+local mark = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t"
+eq(F.NudgeCoins(mark, -7), mark, "a raid mark is left alone")
+eq(F.NudgeCoins("|A:groupfinder-icon-role-large-tank:19:19|a", -7), "|A:groupfinder-icon-role-large-tank:19:19|a", "a role atlas is left alone")
+eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon|t", -7), "|TInterface\\MoneyFrame\\UI-GoldIcon|t", "a coin without a size is left alone")
+eq(F.NudgeCoins("|A:coin-gold:19|a", -7), "|A:coin-gold:19|a", "a coin atlas without a width is left alone")
+eq(F.NudgeCoins("|TInterface\\MoneyFrame\\UI-GoldIcon:a:0|t", -7), "|TInterface\\MoneyFrame\\UI-GoldIcon:a:0|t", "a size that is not a number is left alone")
+eq(F.NudgeCoins("a ||TInterface\\MoneyFrame\\UI-GoldIcon:0|t", -7), "a ||TInterface\\MoneyFrame\\UI-GoldIcon:0|t", "an escaped bar is text, not an icon")
+eq(F.NudgeCoins("no icons here", -7), "no icons here", "plain text")
 
 -- Secret values pass through untouched: no pattern, no comparison, no length.
 local secret = env.Secret("hidden")
@@ -146,7 +148,7 @@ eq(F.Decorate(secret, "CHAT_MSG_GUILD", { channels = "short", numbers = "name", 
 eq(F.Strip(secret), nil, "a secret line has no plain text")
 eq(F.ColorName(secret, 1, 0, 0), nil, "a secret name is left alone")
 eq(F.URL(secret), nil, "a secret link is not ours")
-eq(F.NudgeIcons(secret, -7), secret, "a secret line keeps its icons where they are")
-eq(F.NudgeIcons(coins, env.Secret(-7)), coins, "a secret amount moves nothing")
+eq(F.NudgeCoins(secret, -7), secret, "a secret line keeps its coins where they are")
+eq(F.NudgeCoins(coins, env.Secret(-7)), coins, "a secret amount moves nothing")
 
 print("chat format ok")

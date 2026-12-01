@@ -314,6 +314,7 @@ Work through the modules in any order. Every module has the same three checks at
 - [ ] Note your timestamp choice in Options > Social before the first login with KstyleUI. Turn the Chat module off: that choice comes back.
 - [ ] Two characters on one profile with Chat on: log in on B and turn Chat off. Log out, log in on A: chat lines show A's own timestamp choice from Options > Social again, without opening any options.
 - [ ] If chat lines show `|cff` text or no timestamp at all, send the devlog. It says whether the game refused KstyleUI's format.
+- [ ] Coins in money text, compared with the Chat module off. Turn Chat off and `/reload`. Run `/run print(GetMoneyString(1059999, true))`, post one item with an auction house addon such as Auctionator so it prints a price, and take a screenshot. Turn Chat on, `/reload`, set its text size to match the game's chat font size and repeat: each coin sits level with its digits, as with Chat off, and the line wraps where it did. Repeat at a small and a large Chat text size. If the coins sit above their digits with Chat off too, the addon's own markup raises them: report it with both screenshots. Raid marks such as `{rt1}` and role icons are not moved by the coin fix: if they sit higher with Chat on than off, report that too.
 - [ ] **Copy** at the end of the tab strip opens the copy window with the chat as plain text.
 - [ ] Open and close Blizzard's Edit Mode: the chat returns to its panel.
 - [ ] `/cast` and `/use` typed in chat still work in combat.

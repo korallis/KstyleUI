@@ -1,4 +1,4 @@
--- test-chat-messages.lua: KstyleUI_Chat's message pipeline: URL links, class-coloured names, timestamps, short channel names and inline icons lowered by the line spacing, with secret lines passed through untouched.
+-- test-chat-messages.lua: KstyleUI_Chat's message pipeline: URL links, class-coloured names, timestamps, short channel names and coin icons lowered by the line spacing, with secret lines passed through untouched.
 local C = dofile("Tools/regression/chat_env.lua")
 
 local HOOKED = { AddMessage = true, SetPoint = true, SetAlpha = true, SetVertexColor = true, SetColorTexture = true,
@@ -132,9 +132,10 @@ do
 	assert(C.Last(env.ChatFrame2) == "Your Fireball hits.", "no timestamp in the combat log")
 end
 
--- Inline icons sit level with their digits: a tester saw the coins in money text drawn above the digits once the
--- module was on. The client moves a line's text by the window's spacing but not its inline icons, so each icon is
--- lowered by the spacing, on every stored line, and put back when the module turns off. The combat log is left alone.
+-- Coin icons sit level with their digits: a tester saw the coins in money text drawn above the digits once the
+-- module was on. Each coin is lowered by the window's line spacing, on every stored line, and put back when the module
+-- turns off. Other icons, the combat log and secret lines are left alone, and a line with nothing to move is not
+-- rewritten, because a rewrite restarts its fade.
 do
 	local env, K = C.New()
 	-- Money text as GetMoneyString writes it (Blizzard_SharedXML/FormattingUtil.lua), in a line from before the module ran.
@@ -142,6 +143,7 @@ do
 	local function lowered(dy)
 		return "You loot 1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:" .. dy .. "|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:" .. dy .. "|t 99|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:" .. dy .. "|t"
 	end
+	local mark = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t"
 	env.ChatFrame1:AddMessage(money, 1, 1, 0)
 	C.Enable(env, K)
 	env.RunTimers()
@@ -149,26 +151,31 @@ do
 	assert(C.Lines(env.ChatFrame1)[1] == lowered(-7), "a line from before the module started is lowered: " .. C.Lines(env.ChatFrame1)[1])
 	env.ChatFrame1:AddMessage(money, 1, 1, 0)
 	assert(C.Last(env.ChatFrame1) == lowered(-7), "a new line is lowered: " .. C.Last(env.ChatFrame1))
-	C.Say(env, env.ChatFrame1, "CHAT_MSG_GUILD", "pull on |TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t")
-	assert(has(C.Last(env.ChatFrame1), "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0:0:0:-7|t"), "a raid mark in a chat message is lowered: " .. C.Last(env.ChatFrame1))
+	C.Say(env, env.ChatFrame1, "CHAT_MSG_GUILD", "pull on " .. mark)
+	assert(has(C.Last(env.ChatFrame1), mark), "a raid mark keeps the game's markup: " .. C.Last(env.ChatFrame1))
+	env.ChatFrame1:AddMessage("type ||TInterface\\MoneyFrame\\UI-GoldIcon:0|t to show a coin", 1, 1, 1)
 	env.ChatFrame1:AddMessage(env.Secret(money), 1, 1, 0)
 
+	local kept = {}
+	for i, entry in ipairs(env.ChatFrame1._elements) do
+		kept[i] = entry
+	end
 	env.ChatFrame1:SetSpacing(3)
 	local lines = C.Lines(env.ChatFrame1)
-	assert(lines[1] == lowered(-3) and lines[2] == lowered(-3), "a new spacing moves every stored line: " .. lines[2])
-	assert(has(lines[3], "UI-RaidTargetingIcon_8:0:0:0:-3|t"), "and the raid mark: " .. lines[3])
-	assert(env.issecretvalue(C.Newest(env.ChatFrame1)[1]), "a secret line stays the game's secret")
+	assert(lines[1] == lowered(-3) and lines[2] == lowered(-3), "a new spacing moves every stored coin: " .. lines[2])
+	assert(env.ChatFrame1._elements[3] == kept[3], "the raid mark line is not rewritten")
+	assert(env.ChatFrame1._elements[4] == kept[4], "a line with an escaped bar is not rewritten")
+	assert(env.ChatFrame1._elements[5] == kept[5] and env.issecretvalue(C.Newest(env.ChatFrame1)[1]), "a secret line is not rewritten")
 
 	env._combatLog = true
 	env.ChatFrame2:AddMessage(money, 1, 1, 1)
 	env.ChatFrame2:SetSpacing(5)
-	assert(C.Last(env.ChatFrame2) == money, "the combat log keeps its icons where the game put them: " .. C.Last(env.ChatFrame2))
+	assert(C.Last(env.ChatFrame2) == money, "the combat log keeps its coins where the game put them: " .. C.Last(env.ChatFrame2))
 
 	K.Modules.Disable("Chat")
 	env.RunTimers()
 	lines = C.Lines(env.ChatFrame1)
 	assert(lines[1] == money and lines[2] == money, "off: the game's own markup comes back: " .. lines[1])
-	assert(has(lines[3], "UI-RaidTargetingIcon_8:0:0:0:0|t"), "off: the raid mark is back on its line: " .. lines[3])
 	assert(C.Last(env.ChatFrame2) == money, "off: the combat log is unchanged")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end

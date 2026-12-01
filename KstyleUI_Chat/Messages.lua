@@ -1,8 +1,9 @@
--- Messages.lua: the chat's message pipeline: links and class-coloured names through Blizzard's chat filters, short channel names on each new line (and KstyleUI's own timestamps when the game cannot draw them, see Stamps.lua), inline icons lowered by the window's line spacing, each finished line handed to History.lua, and the dialog that copies a clicked link.
+-- Messages.lua: the chat's message pipeline: links and class-coloured names through Blizzard's chat filters, short channel names on each new line (and KstyleUI's own timestamps when the game cannot draw them, see Stamps.lua), coin icons lowered by the window's line spacing, each finished line handed to History.lua, and the dialog that copies a clicked link.
 local _, ns = ...
 
 local K = KstyleUI
 local L = K.L
+local Safe = K.Safe
 local Format, Windows, Stamps = ns.Format, ns.Windows, ns.Stamps
 
 local Messages = {}
@@ -25,7 +26,7 @@ local TIP_ENTER, TIP_LEAVE = "ChatFrame.OnHyperlinkEnter", "ChatFrame.OnHyperlin
 local TIP_TYPES = { item = true, spell = true, achievement = true, quest = true, currency = true, enchant = true, talent = true, instancelock = true, glyph = true }
 
 local IsSecret = Format.IsSecret
-local find, floor = string.find, math.floor
+local floor = math.floor
 
 local state = {
 	active = false,
@@ -46,7 +47,6 @@ local state = {
 	nudge = 0,
 }
 local hooked = setmetatable({}, { __mode = "k" })
-local lowered = setmetatable({}, { __mode = "k" })
 local logged = {}
 local roster = {}
 
@@ -115,31 +115,32 @@ local function Spacing(frame)
 	return floor(spacing + 0.5)
 end
 
-local function HasIcon(message)
-	return IsText(message) and (find(message, "|T", 1, true) or find(message, "|A", 1, true)) ~= nil
+local function Moves(message)
+	return IsText(message) and Format.NudgeCoins(message, state.nudge) ~= message
 end
 
 local function Nudge(message, ...)
-	return Format.NudgeIcons(message, state.nudge), ...
+	return Format.NudgeCoins(message, state.nudge), ...
 end
 
 local function Settle(frame)
+	local side = Safe.Side(frame)
 	if Windows.IsCombatLog(frame) then
-		lowered[frame] = nil
+		side.chatCoins = nil
 		return
 	end
 	local want = state.active and Spacing(frame) or 0
-	local have = lowered[frame] or 0
+	local have = side.chatCoins or 0
 	if want == have then
 		return
 	end
 	if type(frame.TransformMessages) ~= "function" then
-		LogOnce("icons", "TransformMessages is missing; inline icons keep the height the line spacing gives them")
+		LogOnce("coins", "TransformMessages is missing; coin icons keep the height the line spacing gives them")
 		return
 	end
-	lowered[frame] = want
+	side.chatCoins = want
 	state.nudge = have - want
-	frame:TransformMessages(HasIcon, Nudge)
+	frame:TransformMessages(Moves, Nudge)
 	state.nudge = 0
 end
 
@@ -161,7 +162,7 @@ local function OnAddMessage(frame, message, r, g, b, _, _, _, event)
 			history.Record(frame, out, nr, ng, nb)
 		end
 	end
-	out = Format.NudgeIcons(out, -(lowered[frame] or 0))
+	out = Format.NudgeCoins(out, -(Safe.Side(frame).chatCoins or 0))
 	if out == message and not recoloured then
 		return
 	end
