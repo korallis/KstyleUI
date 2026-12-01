@@ -39,8 +39,8 @@ class RoadmapTests(unittest.TestCase):
         for description in [first.removeprefix(intro + '\n\n')] + [e['description'] for e in embeds[1:-1]]:
             self.assertRegex(description, r'^\*\*Estimated:\*\* .+\n\n.+\n\n\*\*Highlights\*\*\n(- .+\n)*- .+$')
         self.assertEqual([('image' in e, 'footer' in e) for e in embeds], [(False, False)] * len(releases) + [(True, True)])
-        self.assertEqual(embeds[-1]['image']['url'], f'{discord.RAW}/main/docs/media/marketing/banner.jpg')
-        self.assertTrue((discord.ROOT / 'docs/media/marketing/banner.jpg').is_file())
+        self.assertEqual(embeds[-1]['image']['url'], f'{discord.RAW}/main/docs/media/marketing/store/hero.jpg')
+        self.assertTrue((discord.ROOT / 'docs/media/marketing/store/hero.jpg').is_file())
         self.assertEqual(embeds[-1]['footer']['text'], 'KstyleUI for WoW Forever · Roadmap · 2026-11-20')
         self.assertTrue(embeds[-1]['description'].endswith('\n\n' + self.text.strip().splitlines()[-1]))
 
@@ -138,7 +138,7 @@ class DiscordPostTests(unittest.TestCase):
                 logo = f'{discord.RAW}/{tag}/Media/Logo/Logo256.png'
                 self.assertEqual(embed['author'], {'name': 'KstyleUI', 'url': discord.GITHUB, 'icon_url': logo})
                 self.assertNotIn('thumbnail', embed)
-                self.assertEqual(embed['image']['url'], f'{discord.RAW}/{tag}/docs/media/marketing/banner.jpg')
+                self.assertEqual(embed['image']['url'], f'{discord.RAW}/{tag}/docs/media/marketing/web/hero.webp')
                 fields = {f['name']: f['value'] for f in embed['fields']}
                 self.assertEqual(fields['Download'], '[CurseForge](https://www.curseforge.com/wow/addons/kstyleui) · '
                                  f'[Wago](https://addons.wago.io/addons/kstyleui) · [GitHub]({url})')

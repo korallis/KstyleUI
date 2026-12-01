@@ -118,7 +118,7 @@ def roadmap_payload(roadmap, date):
         embeds.append({"title": "KstyleUI " + title, **brand(heading, "main"),
                        "description": f"**Estimated:** {estimated}\n\n{summary}\n\n**Highlights**\n{items}"})
     embeds.append({"title": "Later", **brand(heading, "main"), "description": later + "\n\n" + closing,
-                   "image": {"url": f"{RAW}/main/docs/media/marketing/banner.jpg"},
+                   "image": {"url": f"{RAW}/main/docs/media/marketing/store/hero.jpg"},
                    "footer": {"text": "KstyleUI for WoW Forever · Roadmap · " + date}})
     embeds[0]["description"] = intro + "\n\n" + embeds[0]["description"]
     payload = {"embeds": embeds, "flags": 4096, "allowed_mentions": {"parse": []}}
