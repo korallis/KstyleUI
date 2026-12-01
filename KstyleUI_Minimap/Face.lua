@@ -337,11 +337,6 @@ local function PlaqueHeight(face)
 	return max(PLAQUE_HEIGHT, max(Extent(face.zone), Extent(face.clock), Extent(face.coords)) + 2 * Widgets.Border(face.card))
 end
 
--- How far the zone's room above a round map widens on each side, in the card's units. The text floor (11 pixels at
--- 1080 lines) draws the zone larger than its size asks at small Interface sizes while the plaque shrinks with the map:
--- at 60% on a 1920 by 1080 screen WINDFIELD ORCHARD needed 132.2 units and had 121. A name the floor pushed past its
--- room widens it by no more than the floor grew the text, so a name cut at full size stays cut, and never past the
--- ring's outer edge. A secret name is not measured and keeps the usual room.
 local function ZoneSpread(face, side)
 	local zone, size, text = face.zone, face.zoneSize, face.zoneText
 	if not Face.Round() or Face.Moved("zone") or not Settings.Get("zone.shown") or not (Plain(size) and size > 0)
@@ -409,7 +404,6 @@ function Face:PlaceZone()
 	self:FitZone()
 end
 
--- Layout draws the round map's plaques after placing the zone; a new name later that changes the zone's room redraws them.
 function Face:FitZone()
 	local card, zone, side = self.card, self.zone, self.mapSize
 	if not (side and self.zoneY) then
