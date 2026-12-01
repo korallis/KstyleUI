@@ -328,7 +328,7 @@ end
 
 -- The login durability check restyles an active KstyleUI layout whose durability frame Blizzard put back in its default
 -- place. Logging in under the Light setup in combat, then restoring the backup before combat ends, must not let that
--- restyle through; logging in after a full setup still restyles, so the check would see a write.
+-- restyle through. The control logs in after a full setup with no Restore, so its write can only be the login restyle.
 for _, light in ipairs({ false, true }) do
 	local env, K = W.New({ boot = false })
 	W.CoreEnv.LoadSaved(env)
@@ -336,25 +336,72 @@ for _, light in ipairs({ false, true }) do
 	Fake.Install(env, state)
 	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = false }), "the full setup before login")
 	env.RunTimers()
+	if light then assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = true }), "the Light setup before login") end
 	local _, index = Fake.Named(state, "KstyleUI DPS")
 	for _, system in ipairs(state.saved[index].systems) do
 		if system.system == env.Enum.EditModeSystem.DurabilityFrame then system.isInDefaultPosition = true end
 	end
-	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = light }), "the setup applied before login")
 	local attempts = state.attempts
 	env.SetCombat(true)
 	W.CoreEnv.Login(env)
 	env.RunTimers()
-	assert(K.Profiles.Restore(), "Restore backup in combat after login")
-	env.RunTimers()
+	if light then
+		assert(K.Profiles.Restore(), "Restore backup in combat after login")
+		env.RunTimers()
+	end
 	env.SetCombat(false)
 	env.RunTimers()
 	if light then
 		assert(state.attempts == attempts, "a login under the Light setup queues no durability restyle that Restore lets through: " .. attempts .. " then " .. state.attempts)
 	else
-		assert(state.attempts > attempts, "a login after the full setup restyles the durability frame")
+		assert(state.attempts == attempts + 1, "a login after the full setup restyles the durability frame once: " .. attempts .. " then " .. state.attempts)
 	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Restoring a Light backup puts back the size or HUD style the player had, which would restyle the active KstyleUI
+-- layout (Blizzard's cooldown viewers are back in their default places, so a restyle would move them). The restore
+-- leaves that layout and its activation alone, in or out of combat; a HUD style change after it restyles as usual.
+for _, combat in ipairs({ false, true }) do
+	for _, kept in ipairs({ "size", "style" }) do
+		local why = (combat and "in combat, " or "") .. "restoring the " .. kept
+		local env, K = W.New()
+		local state = { saved = {}, active = 1 }
+		Fake.Install(env, state)
+		assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = false }), why .. ": the full setup")
+		env.RunTimers()
+		if kept == "size" then
+			K.Options.Write("Appearance", "uiScaleAuto", false)
+			K.Options.Write("Appearance", "uiScaleGame", false)
+			K.Options.Write("Appearance", "uiScale", 0.8)
+		else
+			K.Options.Write("HudStyle", "style", "frames")
+		end
+		env.RunTimers()
+		assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = true, hudStyle = kept == "style" and "medallions" or nil }), why .. ": the Light setup")
+		env.RunTimers()
+		local _, index = Fake.Named(state, "KstyleUI DPS")
+		for _, system in ipairs(state.saved[index].systems) do
+			if system.system == Fake.VIEWER then system.isInDefaultPosition = true end
+		end
+		local primed, attempts, active = Copy(state.saved[index]), state.attempts, state.active
+		env.SetCombat(combat)
+		assert(K.Profiles.Restore(), why .. ": Restore backup")
+		env.RunTimers()
+		env.SetCombat(false)
+		env.RunTimers()
+		if kept == "size" then
+			assert(math.abs(K.Appearance.Get("uiScale") - 0.8) < 1e-6, why .. ": Restore puts the player's size back")
+		else
+			assert(K.HudStyle.Saved() == "frames", why .. ": Restore puts the player's HUD style back")
+		end
+		assert(state.attempts == attempts and state.active == active, why .. ": no Edit Mode save or activation: " .. attempts .. " then " .. state.attempts)
+		assert(Same(state.saved[index], primed), why .. ": KstyleUI DPS keeps its systems as they were")
+		K.Options.Write("HudStyle", "style", kept == "style" and "medallions" or "frames")
+		env.RunTimers()
+		assert(state.attempts > attempts, why .. ": a HUD style change after the restore restyles the active layout as usual")
+		assert(#env._errors == 0, tostring(env._errors[1]))
+	end
 end
 
 -- Picking DPS again after Light brings back the module picks from before, and the full Apply writes its Edit Mode

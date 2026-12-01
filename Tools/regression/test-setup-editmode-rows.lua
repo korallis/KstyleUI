@@ -368,6 +368,17 @@ do
 	env.SetCombat(false)
 	env.RunTimers()
 	assert(state.saves == restoredSaves, "a fallback queued before or under a Light Apply saves no rows after Restore in the same combat")
+	-- Restoring a Light backup restarts the modules the Light setup turned off; a fallback asked for as Cooldowns comes
+	-- back saves no rows, and once the restore settles the fallback places them again as usual.
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = true }))
+	env.RunTimers()
+	assert(K.Profiles.Restore())
+	K.Setup.EditMode.PlaceRows()
+	env.RunTimers()
+	assert(state.saves == restoredSaves, "a fallback asked for while a Light backup is restored saves no rows")
+	K.Setup.EditMode.PlaceRows()
+	env.RunTimers()
+	assert(state.saves == restoredSaves + 1, "after the restore settles the fallback places the rows again")
 
 	local own = { saved = { { layoutName = "Mine", layoutType = ACCOUNT, systems = EditModeFake.Modern().systems } }, active = 3 }
 	local env2, K2 = Boot(own, SCREENS[3])

@@ -57,6 +57,7 @@ function Profiles.Restore()
 	if characters and characters.current == false then
 		done = format(L["The profile this character used before the import is gone, so its settings stay in %s. Pick that profile in Copy from to use them."], name)
 	else
+		if K.Setup and K.Setup.EditMode then K.Setup.EditMode.Restoring() end
 		if characters and Store.Data().profiles[characters.current] then Store.SetProfile(characters.current) end
 		ok, why = Store.CopyProfile(name, Store.ProfileName())
 	end

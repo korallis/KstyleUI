@@ -810,10 +810,18 @@ function EditMode.Forget()
 	last = { state = "none", notes = {} }
 end
 
-local epoch = 0
+local epoch, restoring = 0, false
 
 function EditMode.Epoch()
-	return not Light() and epoch
+	return not (restoring or Light()) and epoch
+end
+
+function EditMode.Restoring()
+	if not Light() then return end
+	restoring = true
+	C_Timer.After(0, function()
+		ns.Combat.Queue(function() restoring = false end)
+	end)
 end
 
 function EditMode.Cancel()
