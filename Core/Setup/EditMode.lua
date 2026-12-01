@@ -810,6 +810,23 @@ function EditMode.Forget()
 	last = { state = "none", notes = {} }
 end
 
+local epoch = 0
+
+function EditMode.Epoch()
+	return epoch
+end
+
+function EditMode.Cancel()
+	epoch, queued = epoch + 1, false
+end
+
+function EditMode.Queue(fn, at)
+	at = at or epoch
+	ns.Combat.Queue(function()
+		if at == epoch then fn() end
+	end)
+end
+
 function EditMode.Waiting(name)
 	last = { state = "waiting", name = name, layout = PREFIX .. name, notes = {} }
 end
@@ -1034,8 +1051,9 @@ function EditMode.PlaceRows()
 		return
 	end
 	queued = true
+	local at = epoch
 	local function Write()
-		ns.Combat.Queue(WriteRows)
+		EditMode.Queue(WriteRows, at)
 	end
 	if C_Timer and type(C_Timer.After) == "function" then
 		C_Timer.After(0, Write)
@@ -1047,14 +1065,15 @@ end
 ns.Events.Register("Setup.Durability", "PLAYER_LOGIN", function()
 	ns.Events.Unregister("Setup.Durability", "PLAYER_LOGIN")
 	if not EditMode.Available() then return end
+	local at = epoch
 	C_Timer.After(0, function()
-		ns.Combat.Queue(function()
+		EditMode.Queue(function()
 			local all, _, active = Read()
 			local name = all and Own(all, active)
 			local doll = name and Enum.EditModeSystem.DurabilityFrame and FindSystem(all[active], Enum.EditModeSystem.DurabilityFrame)
 			if doll and doll.isInDefaultPosition == true then
 				EditMode.Restyle(name, Setup.Story(name, Setup.GuideLoaded()))
 			end
-		end)
+		end, at)
 	end)
 end)

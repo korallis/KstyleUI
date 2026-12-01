@@ -3,6 +3,19 @@ local W = dofile("Tools/regression/widget_env.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Fake = dofile("Tools/regression/editmode_fake.lua")
 
+local Copy = Fake.Copy
+
+local function Same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+	for key, value in pairs(a) do
+		if not Same(value, b[key]) then return false end
+	end
+	for key in pairs(b) do
+		if a[key] == nil then return false end
+	end
+	return true
+end
+
 local MODULES = { "UnitFrames", "ActionBars", "Chat" }
 local PLAYER = "unitframes.player"
 local CHAT = "chat.main"
@@ -268,6 +281,44 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- With KstyleUI DPS active from an earlier full setup, a restyle queued in combat (a minimap change, with Blizzard's
+-- cooldown viewers back in their default places so the restyle would place them) is cancelled by a Light Apply in that
+-- combat, and stays cancelled when Restore backup puts Setup.light back to false before combat ends. Interface size is
+-- already 100% with Auto off, so neither the Light Apply nor Restore changes the size and queues a restyle of its own.
+do
+	local env, K, state = Boot()
+	K.Options.Write("Appearance", "uiScaleAuto", false)
+	K.Options.Write("Appearance", "uiScaleGame", false)
+	K.Options.Write("Appearance", "uiScale", 1)
+	K.Setup.Open()
+	Settle(env)
+	Apply(env, K)
+	W.Click(K.Setup.window.later)
+	Settle(env)
+	local _, index = Fake.Named(state, "KstyleUI DPS")
+	for _, system in ipairs(state.saved[index].systems) do
+		if system.system == Fake.VIEWER then system.isInDefaultPosition = true end
+	end
+	local primed = Copy(state.saved[index])
+	local attempts = state.attempts
+	env.SetCombat(true)
+	K.Callbacks.Fire("SettingChanged", "Minimap", "enabled", true, false)
+	Settle(env)
+	K.Setup.Open()
+	Settle(env)
+	Pick(env, K, "Light")
+	Apply(env, K)
+	W.Click(K.Setup.window.later)
+	Settle(env)
+	assert(K.Profiles.Restore(), "Restore backup in combat")
+	assert(K.Store.Module("Setup").light == false, "Restore puts back the profile from before the Light setup")
+	env.SetCombat(false)
+	Settle(env)
+	assert(state.attempts == attempts, "no queued restyle writes after a Light Apply and Restore in combat: " .. tostring(attempts) .. " then " .. tostring(state.attempts))
+	assert(Same(state.saved[index], primed), "KstyleUI DPS keeps its systems as they were")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- Picking DPS again after Light brings back the module picks from before, and the full Apply writes its Edit Mode
 -- layout and drops the Light setup.
 do
@@ -308,8 +359,28 @@ for _, style in ipairs({ "medallions", "frames" }) do
 		shape[bar] = { rows = cfg.rows, perRow = cfg.perRow, showEmpty = cfg.showEmpty, growth = cfg.growth }
 	end
 	local attempts = state.attempts or 0
+	-- Action Bars puts a preset's shape back after any write to it, so the settled shape alone cannot show whether
+	-- setup wrote over it: record setup's own writes to the bars the preset shapes, and the places it saves for them.
+	local write, touched = K.Options.Write, {}
+	K.Options.Write = function(module, key, ...)
+		local bar = module == "ActionBars" and type(key) == "string" and key:match("^(bar%d)%.")
+		if bar then touched[bar] = key end
+		return write(module, key, ...)
+	end
+	-- A place the player saved for each preset bar, unlike any layout's, so a setup write over it shows.
+	local places = {}
+	for i, bar in ipairs(owned) do
+		places[bar] = { anchor = "CENTER", x = 30 + i, y = -40 - i }
+		K.Store.Layout()["actionbars." .. bar] = Copy(places[bar])
+	end
 	assert(K.Setup.Apply({ layout = "DPS", modules = { ActionBars = true }, hudStyle = style, light = true }), style .. ": the Light Apply")
+	K.Options.Write = write
 	env.RunTimers()
+	for _, bar in ipairs(owned) do
+		assert(touched[bar] == nil, style .. ": the Light setup writes none of " .. bar .. "'s settings under the " .. preset .. " preset, but wrote " .. tostring(touched[bar]))
+		assert(Same(K.Store.Layout()["actionbars." .. bar], places[bar]), style .. ": the Light setup leaves " .. bar .. "'s saved place under the " .. preset .. " preset")
+	end
+	assert(touched.bar3 ~= nil, style .. ": the Light setup still writes the DPS settings of bar 3, which the preset does not shape")
 	local bars, crest = K.Store.Module("ActionBars"), K.Store.Module("Crest")
 	if style == "medallions" then
 		assert(bars.slab == false and crest.placement == "free", "medallions: the Light setup splits the slab and sets the crest Free to move")

@@ -302,14 +302,10 @@ local function EditModeChanged()
 	end
 end
 
-local lightApplies = 0
-
 local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
 	local backup = ns.Profiles.RestorePoint()
-	local queuedAt = lightApplies
-	ns.Combat.Queue(function()
-		if queuedAt ~= lightApplies then return end
+	Setup.EditMode.Queue(function()
 		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
 	end)
@@ -333,7 +329,7 @@ local function Restyle(stamped)
 	if applying or not name or Setup.EditMode.ActiveName() ~= name then
 		return
 	end
-	ns.Combat.Queue(function()
+	Setup.EditMode.Queue(function()
 		Setup.EditMode.Restyle(name, Setup.Story(name, GuideLoaded()), stamped)
 	end)
 end
@@ -438,7 +434,7 @@ function Setup.Apply(picked)
 		if (Store.Defaults("Crest") or {}).placement ~= nil then ns.Options.Write("Crest", "placement", "free") end
 	end
 	if light then
-		lightApplies = lightApplies + 1
+		Setup.EditMode.Cancel()
 		Setup.EditMode.Forget()
 	else
 		WriteEditMode(layout, picked.replaceLayout, again)

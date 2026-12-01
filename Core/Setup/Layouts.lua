@@ -1468,6 +1468,7 @@ end
 
 ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 	if not (module == "Cooldowns" and key == "attached" or module == "Meters" and key == "swing.attached" or module == "Minimap" and (key == "frame" or key == "enabled")) then return end
+	local at = Setup.EditMode and Setup.EditMode.Epoch()
 	ns.Combat.Queue(function()
 		for _, element in ipairs(ELEMENTS) do
 			if element.key:match("^cooldowns%.") or element.key == "meters.swing" then
@@ -1484,7 +1485,7 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 			ns.Widgets.RestyleAll()
 		end
 		local name = ns.Layout.Setting("preset")
-		if Setup.EditMode and Setup.EditMode.ActiveName() == name then
+		if Setup.EditMode and Setup.EditMode.Epoch() == at and Setup.EditMode.ActiveName() == name then
 			Setup.EditMode.Restyle(name, Setup.Story(name, Setup.GuideLoaded()))
 		end
 	end)

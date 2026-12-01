@@ -96,7 +96,7 @@ stateDiagram-v2
     None --> None : a Light setup Apply, no write
     Written --> None : a Light setup Apply, no write
     Failed --> None : a Light setup Apply, no write
-    Waiting --> None : the queued EditMode.Write runs while Setup.light is on, no write
+    Waiting --> None : a Light setup Apply cancels the queued write, no write
     Waiting --> Written : EditMode.Write saved and activated the layout
     Waiting --> Failed : no C_EditMode, layouts or active layout unreadable, every account layout taken, name refused, save or activate failed
     Written --> Waiting : Try again, when notes remain
