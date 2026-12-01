@@ -578,7 +578,8 @@ local function PlaceLine(view, s)
 	local positions, widths, zones = {}, { left = 0, centre = 0, right = 0 }, {}
 	local limits, hidden, last = {}, { left = {}, right = {} }, {}
 	local captionGap = LABEL_GAP
-	view.plateDrop = view.deco and PlateDrop(sample and sample.value or view.slab.text, h) or PLATE_DROP
+	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
+	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
 	if view.slab then
 		local layouts = K.Setup.Layouts
 		local left = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar1", "medallions")
@@ -1381,7 +1382,7 @@ local function RefreshMain()
 	if not view.visible then ns.Readouts.Sync(false) return end
 	Strip.Paint(view, s, Read(view, s))
 	DockInk(view)
-	K.Setup.Layouts.SetDockReach(view.deco and view.plateDrop - PLATE_DROP or 0)
+	K.Setup.Layouts.SetDockReach(view.slab and view.dockReach or 0)
 	ns.Readouts.Sync(true)
 end
 

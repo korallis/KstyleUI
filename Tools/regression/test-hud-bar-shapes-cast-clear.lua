@@ -275,11 +275,17 @@ do
 	local env, K = Fresh(2560, 1080, "DPS")
 	local label = "Medallions slab, DPS at 2560x1080 under Auto, bars 1 and 2 at Button size 64"
 	local lifted = { ["unitframes.player"] = true, ["unitframes.target"] = true, ["unitframes.pet"] = true, ["unitframes.targettarget"] = true, ["unitframes.castbar.player"] = true, ["unitframes.castbar.target"] = true, ["unitframes.resource"] = true, ["meters.swing"] = true }
+	-- The reputation and honour bars sit the dock's band under their place (Layouts.DockBand), and the band grows with the
+	-- docked caption, which the text floor sizes in pixels. Here Action Bars off takes the automatic size from 81.25% to
+	-- 93.75%, so those two bars move by exactly the band's change and keep their place against the dock's plates.
+	local banded = { ["databars.rep"] = true, ["databars.honor"] = true }
 	local function Settings()
 		local out = {}
+		local band = K.Setup.Layouts.DockBand()
 		for _, entry in ipairs(K.Layout.Elements()) do
 			local s = K.Layout.Element(entry.key).settings
-			out[entry.key] = string.format("%s %s %s", tostring(s.anchor), tostring(s.x), tostring(s.y))
+			local y = banded[entry.key] and string.format("%.4f + band", s.y + band) or tostring(s.y)
+			out[entry.key] = string.format("%s %s %s", tostring(s.anchor), tostring(s.x), y)
 		end
 		return out
 	end

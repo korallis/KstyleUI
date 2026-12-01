@@ -990,6 +990,10 @@ function Layouts.DockBand()
 	return DOCK_BAND + dockReach
 end
 
+function Layouts.DockReach()
+	return dockReach
+end
+
 function Layouts.SetDockReach(units)
 	if type(units) ~= "number" or units ~= units or units < 0 or units == dockReach then return end
 	dockReach = units
