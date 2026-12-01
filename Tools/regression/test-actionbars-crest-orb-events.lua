@@ -94,10 +94,11 @@ local function Rays(file, cx, cy, half, from, to)
 	return best
 end
 
--- Streaks(file, cell) -> how many of 360 directions from a 128 px burst cell's centre hold a ray: a run of at least 6 radii, each
--- 48 alpha steps brighter than that circle's median. The beams of Holy's first cells read dozens; a ring and motes read none, while
--- frost's shards and nature's petals, radial by design, read many in every cell, so only the beamed burst is read this way.
-local function Streaks(file, cell)
+-- Beams(file, cell) -> how many separate beams in a 128 px burst cell reach out from its middle: a beam is a run of neighbouring
+-- directions in each of which at least 40 of the 86 circles from 0.1 to 0.95 of the cell's radius, one after another, are 48
+-- alpha steps brighter than that circle's median. Every school's starburst reads a dozen; a ring, motes, frost's short shards
+-- and nature's leaves read none, and the physical sword slash across the middle reads as its two ends.
+local function Beams(file, cell)
 	local alpha = Png.Alpha(file)
 	local cx, cy = 128 * (cell % 4) + 64, 128 * math.floor(cell / 4) + 64
 	local runs, best = {}, {}
@@ -116,10 +117,10 @@ local function Streaks(file, cell)
 		end
 	end
 	local n = 0
-	for _, run in ipairs(best) do
-		if run >= 6 then n = n + 1 end
+	for i = 1, 360 do
+		if best[i] >= 40 and best[i == 1 and 360 or i - 1] < 40 then n = n + 1 end
 	end
-	return n
+	return (n == 0 and best[1] >= 40) and 1 or n
 end
 
 -- The plan's landing: each spell lands in its own school's burst, the burst art loads only when its school first lands, and a
@@ -139,7 +140,12 @@ do
 	Finish(frost.full)
 	Cast(env, 133)
 	assert(Shown(orb) == "Fire" and File(orb.landings.Fire) == "BurstFire", "Fireball lands in the fire burst (" .. Shown(orb) .. ")")
-	Finish(orb.landings.Fire.full)
+	local fire = orb.landings.Fire
+	Finish(fire.full)
+	Cast(env, 2136)
+	assert(Shown(orb) == "Fire" and orb.landings.Fire == fire and fire.full:IsPlaying() and Bursts(env) == 2,
+		"Fire Blast, an instant fire spell, lands in the same fire burst (" .. Shown(orb) .. ")")
+	Finish(fire.full)
 	Cast(env, 5143)
 	assert(Shown(orb) == "Arcane" and File(orb.landings.Arcane) == "BurstArcane", "Arcane Missiles lands in the arcane burst (" .. Shown(orb) .. ")")
 	Finish(orb.landings.Arcane.full)
@@ -225,8 +231,11 @@ do
 	local corona = Rays(GLASS .. "Corona.png", 128, 128, 128, 0.85, 0.98)
 	local calm = Rays(GLASS .. "CoronaCalm.png", 128, 128, 128, 0.85, 0.98)
 	assert(corona > 4 and calm < 0.5, "Corona.png has rays round its rim and CoronaCalm.png none (" .. corona .. ", " .. calm .. ")")
-	local early, held = Streaks(GLASS .. "BurstHoly.png", 1), Streaks(GLASS .. "BurstHoly.png", 6)
-	assert(early > 20 and held == 0, "Holy's burst has beams early and none in the seventh cell Calm holds (" .. early .. ", " .. held .. ")")
+	for school, slash in pairs({ Arcane = 0, Fire = 0, Frost = 0, Holy = 0, Nature = 0, Physical = 2, Shadow = 0 }) do
+		local early, held = Beams(GLASS .. "Burst" .. school .. ".png", 1), Beams(GLASS .. "Burst" .. school .. ".png", 6)
+		assert(early >= 12 and held == slash, school .. "'s burst starts as a starburst and the seventh cell Calm holds has no beams"
+			.. (slash > 0 and ", only its slash" or "") .. " (" .. early .. ", " .. held .. ")")
+	end
 	local env, K, _, orb = Mage()
 	assert(File(orb.bursts[1]) == "Corona", "at Full the return flare is the corona with rays")
 	K.Options.Write("Medallions", "motion", "calm")
