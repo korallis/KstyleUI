@@ -1,6 +1,6 @@
 # Published picture inventory
 
-One master description ([docs/store/description.md](../store/description.md)) makes the README, CurseForge and Wago pages through `python3 Tools/media/marketing.py --pages`. Every picture on them is listed here. Each picture comes in two formats: `marketing/web/` holds the README's WebP stills and animated AVIF loops: the pictures shown on the README load from the branch being read, while each poster opens its loop from the default branch (below), and `marketing/store/` holds the same pictures as JPEG stills and GIF loops for CurseForge and Wago, which read them from `main`. Filenames are relative to `docs/media/`.
+One master description ([docs/store/description.md](../store/description.md)) makes the README, CurseForge and Wago pages through `python3 Tools/media/marketing.py --pages`. Every picture on them is listed here. Each picture comes in two formats: `marketing/web/` holds the README's WebP stills and animated AVIF loops: the pictures shown on the README load from the branch being read, while each poster opens its loop from one pinned commit (below), and `marketing/store/` holds the same pictures as JPEG stills and GIF loops for CurseForge and Wago, which read them from `main`. Filenames are relative to `docs/media/`.
 
 | Picture | What it is | Made by |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ One master description ([docs/store/description.md](../store/description.md)) ma
 
 The map loop needs the client's Kalimdor map art (`RENDER_MAP_ART`), which the machine that made this set lacked, so its two frames were taken from the earlier 800-pixel GIF render, which this set replaced.
 
-The README's poster links open each loop on the default branch at raw.githubusercontent.com, because GitHub's file viewer shows no AVIF; a README read on another branch or tag opens the default branch's loops. The store GIFs keep one beat of each loop (`STORE_CUT`, five seconds at most) at 640 pixels wide; the AVIF loops keep the whole story. `Tools/tests/test_marketing.py` holds the size budgets: the README loads at most 600 KB of pictures when it opens.
+The README's poster links open each loop at raw.githubusercontent.com, because GitHub's file viewer shows no AVIF. They name the full id of the last commit that changed `marketing/web/`, so a README read on any branch, tag or old commit opens the loops it was made with. After changing the README's pictures, commit them, then run `--pages` again so the links name that commit; `Tools/tests/test_marketing.py` fails until they do. The store GIFs keep one beat of each loop (`STORE_CUT`, five seconds at most) at 640 pixels wide; the AVIF loops keep the whole story. `Tools/tests/test_marketing.py` holds the size budgets: the README loads at most 600 KB of pictures when it opens.
 
 The store gallery (`docs/store/gallery/`) holds the in-game screenshot, the store pictures and the full-size HUD renders, in upload order.
 
