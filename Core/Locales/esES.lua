@@ -739,7 +739,6 @@ ns.Locale.Add({
 	["Chat settings"] = "Ajustes del chat",
 	["Chat tabs always readable"] = "Pesta\195\177as de chat siempre legibles",
 	["Chest"] = "Pecho",
-	["Choose DPS, Tank or Healer. Each picture shows your chosen HUD style; you can move and resize everything later in Layout Mode."] = "Elige DPS, Tanque o Sanador. Cada imagen muestra tu HUD; despu\195\169s puedes moverlo y cambiar su tama\195\177o en el modo Dise\195\177o.",
 	["Choose Medallions or Frames."] = "Elige Medallones o Marcos.",
 	["Choose a button"] = "Elige un bot\195\179n",
 	["Choose a layout name of 1 to 48 characters without control characters or pipes."] = "Elige un nombre de disposici\195\179n de 1 a 48 caracteres sin caracteres de control ni barras verticales.",

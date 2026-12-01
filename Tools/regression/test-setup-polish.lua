@@ -20,7 +20,8 @@ for _, role in ipairs({ "DPS", "Tank", "Healer" }) do
 	local card = panel.cards[role]
 	local name = "LayoutMedallions" .. role .. ".tga"
 	assert(card.picture:IsShown() and card.picture:GetTexture():find(name, 1, true), "G4: each layout picture shows the Medallions HUD: " .. name)
-	assert(card.picture:GetWidth() == 180 and card.picture:GetHeight() == 90, "layout pictures have enough room to read")
+	local width, height = card.picture:GetWidth(), card.picture:GetHeight()
+	assert(width >= card:GetWidth() - 8 and width <= card:GetWidth() and math.abs(width - 2 * height) <= 1, "layout pictures fill their card at 2:1, inside it, so four cards still read: " .. width .. "x" .. height)
 	W.Click(card)
 	assert(K.Setup.Choice().layout == role, "the picture card chooses " .. role)
 end
@@ -28,7 +29,9 @@ K.Layout.Set("setup.window", "scale", 0.65)
 K.Theme.SetFontScale(1.3)
 settle()
 Scene.Build(env)
-for _, card in pairs(panel.cards) do
+assert(not panel.cards.Light.picture:IsShown(), "the Light card has no layout picture of its own")
+for _, role in ipairs({ "DPS", "Tank", "Healer" }) do
+	local card = panel.cards[role]
 	local _, pictureY, _, pictureH = Scene.Rect(env, card.picture)
 	local _, titleY = Scene.Rect(env, card.title)
 	assert(titleY >= pictureY + pictureH, "G4: layout labels stay below their picture after text and window scale changes")

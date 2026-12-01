@@ -53,6 +53,19 @@ env.SetCombat(false)
 assert(env._cvars.nameplateShowSelf == "0", "setup's display change completes after combat even with the module off")
 assert(#env._errors == 0, tostring(env._errors[1]))
 
+-- The approved Light setup writes no Edit Mode layout and leaves the personal resource display choice alone, which
+-- the full setup above resets.
+do
+	local lenv, LK, lns = N.New({ enable = false })
+	LK.Options.Write("Nameplates", "personalResource", true)
+	local before = Writes(lenv)
+	assert(LK.Setup.Apply({ layout = "DPS", modules = {}, light = true }))
+	lenv.RunTimers()
+	assert(lns.Settings.Get("personalResource") == true, "the Light setup keeps the player's personal resource choice")
+	assert(lenv._cvars.nameplateShowSelf == "1" and Writes(lenv) == before, "the Light setup writes no personal resource CVar")
+	assert(#lenv._errors == 0, tostring(lenv._errors[1]))
+end
+
 local druid, DK, uf = U.New({ setup = function(e)
 	e._units.player.class, e._units.player.race, e._units.player.level = "DRUID", "Tauren", 5
 	e._units.player.powerType, e._units.player.powerToken = 0, "MANA"

@@ -36,6 +36,7 @@ local WINDOW_KEY = "setup.window"
 local WINDOW_POSITION = { anchor = "CENTER", x = 0, y = 40 }
 local SKIP_IN_PREVIEW = { ["groupframes.raid"] = true }
 local STORY = { label = L["Story rail"], short = L["Quests"] }
+local LIGHT_NOTE = L["Only the modules you pick, each panel placed once at size 100%. Your Edit Mode layout stays as it is."]
 local STEP_LABELS = { L["Welcome"], L["HUD style"], L["Layout"], L["Modules"], L["Summary"] }
 local STYLES = {
 	{ value = "medallions", label = L["Medallions"], note = L["Round portraits on your unit frames and a hub in the middle of one long action slab."], picture = "hudStyleMedallions" },
@@ -100,7 +101,7 @@ local function EditModeText(choices, full, known)
 	local EditMode = Setup.EditMode
 	local last = EditMode and EditMode.Last()
 	local lines = {}
-	if last and last.state ~= "none" and (applied or last.state == "failed") then
+	if last and last.state ~= "none" and not Setup.Choice().light and (applied or last.state == "failed") then
 		if last.state == "waiting" then
 			lines[1] = string.format(L["Edit Mode: %s is written when combat ends."], last.layout)
 		elseif last.state == "failed" then
@@ -200,14 +201,21 @@ local function Refresh()
 	panel.apply:SetShown(step == STEPS and (not applied or refused))
 	panel.reload:SetShown(step == STEPS and applied and not refused)
 	panel.later:SetShown(step == STEPS and applied and not refused)
-	Select(panel.cards, choice.layout)
+	Select(panel.cards, Setup.Shown(choice))
 	Select(panel.styleCards, choice.hudStyle)
 	local arrangement = choice.arrangement or Scale.Arrangement()
 	if Wide() then Select(panel.arrangeCards, arrangement) end
 	FitStyles()
 	PlaceLayouts()
 	if not panel.preview.hovered then
-		panel.preview:Draw(choice.layout)
+		panel.preview:Draw(Setup.Shown(choice))
+	end
+	local note = choice.light and L["Light setup: only the modules you switch on here are turned on. Every other module is turned off."]
+		or ns.Store.Module("Integrations").notices and L["On uses KstyleUI; Off keeps your other addon for that feature."]
+		or L["Every module starts on. Turn off any you do not want."]
+	if panel.moduleNote:GetText() ~= note then
+		panel.moduleNote:SetText(note)
+		if panel.pages[4]:IsVisible() then PlaceModules() end
 	end
 	if step == STEPS then
 		local on, off = {}, {}
@@ -223,13 +231,13 @@ local function Refresh()
 				style = entry.label
 			end
 		end
-		local lead = string.format(L["HUD style: %s."], style) .. "\n" .. string.format(L["Layout: %s."], Layouts.Label(choice.layout))
+		local lead = string.format(L["HUD style: %s."], style) .. "\n" .. string.format(L["Layout: %s."], Setup.LayoutLabel(Setup.Shown(choice)))
 		local look = Setup.Looks.Get(choice.look or Setup.Looks.Current())
 		if ns.Store.Module("Setup").looks then lead = lead .. "\n" .. string.format(L["Look: %s."], look and look.label or L["Your own"]) end
 		local controls = Setup.Looks.Get(choice.controls or Setup.Looks.Controls(), Setup.Looks.CONTROLS)
 		if Setup.Looks.ControlsShown() then lead = lead .. "\n" .. string.format(L["Controls: %s."], controls and controls.label or L["Your own"]) end
 		local size = Setup.Looks.Get(choice.uiScale or Setup.Looks.Size(), Setup.Looks.SIZES)
-		lead = lead .. "\n" .. string.format(L["Interface size: %s."], size and size.label or L["Your own"])
+		lead = lead .. "\n" .. string.format(L["Interface size: %s."], choice.light and L["100%, no automatic fit"] or size and size.label or L["Your own"])
 		if Wide() then lead = lead .. "\n" .. string.format(L["Arrangement: %s."], ARRANGEMENTS[arrangement == "spread" and 2 or 1].label) end
 		local head = lead .. "\n\n"
 		local tail = #off > 0 and "\n" .. L["Off: "] .. table.concat(off, ", ") or ""
@@ -240,8 +248,9 @@ local function Refresh()
 			panel.summaryTexts[4] = head .. modules
 		end
 		panel.summary:SetText(panel.summaryTexts[1])
-		panel.summaryLayout.cap:SetText(string.format(L["%s layout"], Layouts.Label(choice.layout)))
-		local help = not applied and L["Apply switches these modules on or off, moves every element to the layout, then asks for a reload."]
+		panel.summaryLayout.cap:SetText(string.format(L["%s layout"], Setup.LayoutLabel(Setup.Shown(choice))))
+		local help = not applied and (choice.light and L["Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload."]
+			or L["Apply switches these modules on or off, moves every element to the layout, then asks for a reload."])
 			or not refused and L["Reload the interface to finish. Modules that replace Blizzard's frames need it."] or nil
 		local bars = ns.Store.Module("ActionBars")
 		if bars.bindingHints ~= false then help = (help and help .. "\n" or "") .. L["Bind keys on the Action Bars page or the Layout Mode toolbar."] end
@@ -250,7 +259,7 @@ local function Refresh()
 	RefreshEditMode()
 	if step == STEPS then
 		PlaceSummary()
-		panel.summaryPreview:Draw(choice.layout)
+		panel.summaryPreview:Draw(Setup.Shown(choice))
 	end
 end
 
@@ -514,7 +523,7 @@ end
 function Card:Restyle()
 	local pad = Widgets.Snap(self, Tokens.Size("gapLarge"))
 	self.title:ClearAllPoints()
-	local picture = self.layout and ns.Store.Module("Setup").layoutPictures and not Big() and LAYOUT_PICTURE_HEIGHT + Widgets.Snap(self, Tokens.Size("gapSmall")) or 0
+	local picture = self.layout and self.layout ~= Setup.LIGHT and ns.Store.Module("Setup").layoutPictures and not Big() and self.picture:GetHeight() + Widgets.Snap(self, Tokens.Size("gapSmall")) or 0
 	Widgets.Point(self.title, "TOPLEFT", self, "TOPLEFT", pad, -(pad + picture))
 	self.note:ClearAllPoints()
 	Widgets.Point(self.note, "TOPLEFT", self.title, "BOTTOMLEFT", 0, -Widgets.Snap(self, Tokens.Size("gapSmall")))
@@ -642,28 +651,30 @@ local function Name(rect, width, height)
 end
 
 function Preview:Draw(name)
+	local light = name == Setup.LIGHT
+	local layout = light and Setup.Choice().layout or name
 	self.layout = name
 	if self.nameText then
-		self.nameText:SetText(string.format(L["Showing: %s"], Layouts.Label(name)))
+		self.nameText:SetText(string.format(L["Showing: %s"], Setup.LayoutLabel(name)))
 	end
 	self:Fit()
-	if self:Picture(Big() and BigPicture(name)) then
+	if self:Picture(Big() and not light and BigPicture(name)) then
 		return
 	end
 	local s = self:GetWidth() / REFERENCE_WIDTH
 	local line = Widgets.Border(self)
-	local positions = Layouts.Get(name)
+	local positions = Layouts.Get(layout)
 	for _, rect in ipairs(self.rects) do
 		local key = rect.element.key
-		local w, h, offsetX = Layouts.Footprint(name, key)
+		local w, h, offsetX = Layouts.Footprint(layout, key)
 		local l, b, r, t = Layouts.Rect({ width = w, height = h, offsetX = offsetX }, positions[key], REFERENCE_WIDTH, REFERENCE_HEIGHT)
-		local shown = Layouts.Shown(name, key) ~= false
+		local shown = Layouts.Shown(layout, key) ~= false
 		local width, height = max(line, Widgets.Snap(self, (r - l) * s)), max(line, Widgets.Snap(self, (t - b) * s))
 		rect:SetShown(shown)
 		rect:ClearAllPoints()
 		Widgets.Point(rect, "BOTTOMLEFT", self, "BOTTOMLEFT", Widgets.Snap(self, l * s), Widgets.Snap(self, b * s))
 		rect:SetSize(width, height)
-		if rect.role then
+		if rect.role and not light then
 			rect:SetColorTexture(Widgets.Rgba("accent", ROLE_ALPHA))
 		else
 			rect:SetColorTexture(Widgets.Rgba("text", ELEMENT_ALPHA))
@@ -674,7 +685,11 @@ function Preview:Draw(name)
 			rect.label:Hide()
 		end
 	end
-	PlaceSlot(self, s, line)
+	if light then
+		self.slot:Hide()
+	else
+		PlaceSlot(self, s, line)
+	end
 end
 
 function Preview:Picture(file, wide)
@@ -780,12 +795,16 @@ end
 
 local function BuildLayouts(page, width)
 	local names = Layouts.Names()
+	names[#names + 1] = Setup.LIGHT
 	local spacing = gap("gapLarge")
 	local cardWidth = math.floor((width - spacing * (#names - 1)) / #names)
+	local pictureWidth = min(LAYOUT_PICTURE_WIDTH, cardWidth - 2 * gap("gapSmall"))
 	panel.cards = {}
 	for i, name in ipairs(names) do
-		local card = NewCard(page, cardWidth, CARD_HEIGHT, Layouts.Label(name), Layouts.Note(name), function()
-			Setup.Choice().layout = name
+		local light = name == Setup.LIGHT
+		local card = NewCard(page, cardWidth, CARD_HEIGHT, Setup.LayoutLabel(name), light and LIGHT_NOTE or Layouts.Note(name), function()
+			Setup.PickLight(light)
+			if not light then Setup.Choice().layout = name end
 		end)
 		card.layout = name
 		card:HookScript("OnEnter", function()
@@ -794,12 +813,12 @@ local function BuildLayouts(page, width)
 		end)
 		card:HookScript("OnLeave", function()
 			panel.preview.hovered = false
-			panel.preview:Draw(Setup.Choice().layout)
+			panel.preview:Draw(Setup.Shown(Setup.Choice()))
 		end)
 		Widgets.Point(card, "TOPLEFT", page, "TOPLEFT", (i - 1) * (cardWidth + spacing), 0)
 		panel.cards[name] = card
 		card.picture = card:CreateTexture(nil, "ARTWORK")
-		Widgets.Size(card.picture, LAYOUT_PICTURE_WIDTH, LAYOUT_PICTURE_HEIGHT)
+		Widgets.Size(card.picture, pictureWidth, pictureWidth * LAYOUT_PICTURE_HEIGHT / LAYOUT_PICTURE_WIDTH)
 		Widgets.Point(card.picture, "TOP", card, "TOP", 0, -gap("gapLarge"))
 	end
 	local preview = NewPreview(page)
@@ -825,7 +844,7 @@ local function BuildLayouts(page, width)
 		end)
 		card:HookScript("OnLeave", function()
 			preview.hovered = false
-			preview:Draw(Setup.Choice().layout)
+			preview:Draw(Setup.Shown(Setup.Choice()))
 		end)
 		card:Hide()
 		panel.arrangeCards[entry.value] = card
@@ -862,11 +881,13 @@ PlaceLayouts = function()
 	local pad, spacing = gap("gapLarge"), gap("gapSmall")
 	local height = CARD_HEIGHT
 	for name, card in pairs(panel.cards) do
-		card.picture:SetShown(pictures)
-		card.picture:SetTexture(not big and LAYOUT_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".tga" or nil)
+		local picture = pictures and name ~= Setup.LIGHT
+		local room = picture and card.picture:GetHeight() + spacing or 0
+		card.picture:SetShown(picture)
+		card.picture:SetTexture(picture and LAYOUT_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".tga" or nil)
 		card.title:ClearAllPoints()
-		Widgets.Point(card.title, "TOPLEFT", card, "TOPLEFT", pad, -(pictures and pad + LAYOUT_PICTURE_HEIGHT + spacing or pad))
-		height = max(height, (pictures and LAYOUT_PICTURE_HEIGHT + spacing or 0) + 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, card:GetWidth() - 2 * pad))
+		Widgets.Point(card.title, "TOPLEFT", card, "TOPLEFT", pad, -(pad + room))
+		height = max(height, room + 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, card:GetWidth() - 2 * pad))
 	end
 	for _, card in pairs(panel.cards) do Widgets.Size(card, card:GetWidth(), height) end
 	panel.preview.top = big and height or nil
@@ -881,7 +902,7 @@ PlaceLayouts = function()
 	elseif pictures then
 		Widgets.Point(panel.layoutHint, "TOPLEFT", panel.pages[3], "TOPLEFT", 0, -(height + gap("gapLarge")))
 		panel.layoutHint:SetWidth(panel.preview.pageWidth)
-		panel.layoutHint:SetText(L["Choose DPS, Tank or Healer. Each picture shows your chosen HUD style; you can move and resize everything later in Layout Mode."])
+		panel.layoutHint:SetText(L["Choose DPS, Tank, Healer or Light. Each picture shows your chosen HUD style; you can move and resize everything later in Layout Mode."])
 	else
 		panel.layoutHint:SetText(L["The bright blocks change with the role. The outlined space on the right rail, under the map, is the Story rail: Apply places the quest tracker beside it through Edit Mode. Window skins put the RestedXP or Zygor guide in the top left corner."]
 			.. "\n\n" .. L["Point at a layout to preview it."] .. "\n\n" .. L["You can move and resize every element later in Layout Mode: type /kstyle layout."])
@@ -1204,7 +1225,7 @@ local function BuildSummary(page, width)
 	page.Restyle = function()
 		if step == STEPS then
 			PlaceSummary()
-			preview:Draw(Setup.Choice().layout)
+			preview:Draw(Setup.Shown(Setup.Choice()))
 		end
 	end
 	Widgets.Track(page)
@@ -1212,9 +1233,6 @@ end
 
 local function SyncChoice()
 	local choice = Setup.Choice()
-	panel.moduleNote:SetText(ns.Store.Module("Integrations").notices
-		and L["On uses KstyleUI; Off keeps your other addon for that feature."]
-		or L["Every module starts on. Turn off any you do not want."])
 	for _, entry in ipairs(Setup.PICKER) do
 		local toggle = panel.toggles[entry.name]
 		local available = Setup.Available(entry.name)
@@ -1357,7 +1375,7 @@ function Setup.IsShown()
 end
 
 ns.Callbacks.Register("SettingChanged", "SetupWindow", function(_, module, key)
-	if panel and (module == "Setup" or module == "ProfileTools" or module == "OptionsPresentation") then
+	if panel and ((module == "Setup" and key ~= "light") or module == "ProfileTools" or module == "OptionsPresentation") then
 		Widgets.RestyleUnder({ [panel] = true })
 		panel.pages[1]:Restyle()
 		FitStyles()

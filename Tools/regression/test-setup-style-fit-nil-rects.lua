@@ -36,7 +36,7 @@ W.Click(panel.next)
 settle()
 for role, card in pairs(panel.cards) do
 	W.Click(card)
-	assert(K.Setup.Choice().layout == role and card.selected, "the layout card picks " .. role)
+	assert(K.Setup.Shown(K.Setup.Choice()) == role and card.selected, "the layout card picks " .. role)
 end
 W.Click(panel.next)
 settle()

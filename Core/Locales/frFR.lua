@@ -739,7 +739,6 @@ ns.Locale.Add({
 	["Chat settings"] = "R\195\169glages de la discussion",
 	["Chat tabs always readable"] = "Onglets de discussion toujours lisibles",
 	["Chest"] = "Torse",
-	["Choose DPS, Tank or Healer. Each picture shows your chosen HUD style; you can move and resize everything later in Layout Mode."] = "Choisissez DPS, Tank ou Soigneur. Les images montrent votre HUD ; tout reste d\195\169pla\195\167able et redimensionnable en mode Agencement.",
 	["Choose Medallions or Frames."] = "Choisissez M\195\169daillons ou Cadres.",
 	["Choose a button"] = "Choisir un bouton",
 	["Choose a layout name of 1 to 48 characters without control characters or pipes."] = "Choisissez un nom de disposition de 1 \195\160 48 caract\195\168res, sans caract\195\168res de contr\195\180le ni barres verticales.",
