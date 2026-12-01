@@ -1,4 +1,4 @@
--- SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json, written by Tools/build/gen_spell_schools.py; the client gives addons no school for a spell ID.
+-- SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json, written by Tools/build/gen_spell_schools.py and shared by every module; the client gives addons no school for a spell ID.
 local _, ns = ...
 
 local DATA = {

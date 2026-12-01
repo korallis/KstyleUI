@@ -50,13 +50,14 @@ do
 	-- school's burst, measured on Shadow at 4,991.
 	local CEILING = { Disc = 4964, Holy = 4964, Shadow = 4991 }
 	local VESSEL = "Orbs/Vessel" .. Hud.RACES.PRIEST
-	-- Every tree draws the same glass orb (Glass/), tinted by its tree; only a landing's burst is the tree's own school, loaded
-	-- once the lit story's cast lands, and a proc's turning sigil only where the tree has a proc.
+	-- Every tree draws the same glass orb (Glass/), tinted by its tree; a landing's burst is the landed spell's own school, loaded
+	-- once the lit story's cast lands (Inner Fire, a holy spell, on every tree), and a proc's turning sigil only where the tree has a
+	-- proc.
 	local GLASS = { "Glass/Orb", "Glass/Sheen", "Glass/Light", "Glass/Core", "Glass/Meniscus", "Glass/Corona" }
 	local TREES = {
 		{ form = "disc", school = "Disc", sheets = { "Glass/BurstHoly" } },
 		{ form = "holy", school = "Holy", sheets = { "Glass/BurstHoly", "Glass/Sigil" } },
-		{ form = "shadowform", school = "Shadow", sheets = { "Glass/BurstShadow" } },
+		{ form = "shadowform", school = "Shadow", sheets = { "Glass/BurstHoly" } },
 	}
 	for _, each in ipairs(TREES) do
 		-- Drop the last build first, as test-widgets-lazy-melee does, so two HUDs never sit in memory together.

@@ -644,6 +644,7 @@ TEXTURES.glassOrb = { file = "Textures\\Medallions\\Glass\\Orb.png" }
 TEXTURES.glassSheen = { file = "Textures\\Medallions\\Glass\\Sheen.png" }
 TEXTURES.glassMeniscus = { file = "Textures\\Medallions\\Glass\\Meniscus.png" }
 TEXTURES.glassCorona = { file = "Textures\\Medallions\\Glass\\Corona.png" }
+TEXTURES.glassCoronaCalm = { file = "Textures\\Medallions\\Glass\\CoronaCalm.png" }
 TEXTURES.glassArc = { file = "Textures\\Medallions\\Glass\\Arc.png" }
 TEXTURES.glassLight = { file = "Textures\\Medallions\\Glass\\Light.png", rows = 4, columns = 4, frames = 16, seconds = 4.8, tint = true }
 TEXTURES.glassCore = { file = "Textures\\Medallions\\Glass\\Core.png", rows = 4, columns = 4, frames = 16, seconds = 1.6, tint = true }

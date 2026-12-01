@@ -432,31 +432,31 @@ Inside the glass, a slow nebula (`glassLight`, 16 frames over 4.8 s), a twinklin
 | Shaman | Elemental, Enhancement, Restoration | `schoolFire`, `schoolNature`, `schoolFrost` | Fire, Nature, Frost |
 | Priest | Discipline, Holy, Shadow | `schoolHoly`, `schoolHoly`, `schoolShadow` | Holy, Holy, Shadow |
 
-A tree that follows a great cooldown draws its light at 0.34 of the tree's colour while the cooldown is ready, with the core star burning at 0.25 of it. While it is spent the same light turns the spent grey (`orbSpent`) at 0.3, the core goes out, and the light rises from the bottom on the cooldown's own duration under a grey surface line. A violet arc (`orbArc`, swiped from `glassArc` by the orb's cooldown timer, reversed) refills round the rim while the cooldown runs. When the cooldown returns, a corona (`glassCorona`) in the tree's colour flares once and the light takes the tree's colour again. A tree that follows a window, stacks or charges keeps its light in the tree's colour and drains or fills it under a surface line in that colour. These dim levels hold the orb's middle dark at rest; the bright moments are the events.
+A tree that follows a great cooldown draws its light at 0.34 of the tree's colour while the cooldown is ready, with the core star burning at 0.25 of it. While it is spent the same light turns the spent grey (`orbSpent`) at 0.3, the core goes out, and the light rises from the bottom on the cooldown's own duration under a grey surface line. A violet arc (`orbArc`, swiped from `glassArc` by the orb's cooldown timer, reversed) refills round the rim while the cooldown runs. When the cooldown returns, a corona (`glassCorona`) in the tree's colour flares once and the light takes the tree's colour again. At rest, where the crest holds its shared flares still, the orb plays its own corona for that return (the same flash as combat start) and wakes nothing else. A tree that follows a window, stacks or charges keeps its light in the tree's colour and drains or fills it under a surface line in that colour. These dim levels hold the orb's middle dark at rest; the bright moments are the events.
 
-Each proc draws a turning ring of eight runes (`glassSigil`, 16 frames over 1.2 s) round the glass in the tree's colour while its own aura shows, the first at 1.04 times the light, on the glass's rim, and each later proc of a tree 0.1 of that size smaller, turning inside it, so two at once read apart and neither crosses the level badge. A proc with stacks or charges draws a band of the rim sigil per stack, each from its own application bar. Each proc's return flare is the same corona.
+Each proc draws a turning ring of eight runes (`glassSigil`, 16 frames over 1.2 s) round the glass in the tree's colour while its own aura shows, the first at 1.04 times the light, on the glass's rim, and each later proc of a tree 0.1 of that size smaller, turning inside it, so two at once read apart and neither crosses the level badge. Procs with stacks or charges take the outer sizes first, since their bands each cover only part of the ring, and the others step inside them in the class table's order. A proc with stacks or charges draws a band of the rim sigil per stack, each from its own application bar. Each proc's return flare is the same corona.
 
 The orb answers the player's own events:
 
 | Event | What plays |
 | --- | --- |
-| A spell lands (the player's `UNIT_SPELLCAST_SUCCEEDED`) | A burst in the spell's school over the orb (`glassBurst<School>`, 1.04 times the light, so it stays on the glass and clear of the level badge). A mage's spells name their school (`SlabOrb.SPELLS`: Frostbolt, Frost Nova and Cone of Cold are Frost; Fireball, Fire Blast, Scorch and Pyroblast are Fire; Arcane Missiles and Arcane Explosion are Arcane); every other spell, and a spell whose ID is secret, takes the tree's burst school from the table above. Auto Shot, Shoot and Attack play nothing. |
+| A spell lands (the player's `UNIT_SPELLCAST_SUCCEEDED`) | A burst in the spell's school over the orb (`glassBurst<School>`, 1.04 times the light, so it stays on the glass and clear of the level badge). Every class's spells land in their own school, read from the shared spell-school table (`KstyleUI.SpellSchools` in `Core/SpellSchools.lua`, which the Meters module reads too), whatever the tree: an Enhancement shaman's Flame Shock lands in Fire. A physical spell, which the table leaves out, and a spell whose ID is secret take the tree's burst school from the table above. Auto Shot, Shoot and Attack play nothing. |
 | Combat starts (`PLAYER_REGEN_DISABLED`) | A corona in the tree's colour (a ring at the glass's rim with short rays, 1.04 times the light) flashes at the rim |
 | A proc's aura shows, then goes | Its sigil turns round the glass while the aura lasts, and goes with it |
 | The great cooldown is spent | The light turns grey and the violet arc starts to refill |
-| The great cooldown returns | The corona flares once |
+| The great cooldown returns | The corona flares once, at rest too |
 
-There are seven bursts, Arcane (a sigil), Fire (a ring and sparks), Frost (shards and mist), Holy (rays), Nature (petals), Shadow (smoke) and Physical (a shockwave), each 16 frames over 0.6 s. The white flash and the rays live in the first five frames only. A school's burst texture is created the first time a spell of that school lands and is reused after that, so a class loads only the bursts it casts.
+There are seven bursts, Arcane (a sigil), Fire (a ring and sparks), Frost (shards and mist), Holy (rays), Nature (petals), Shadow (smoke) and Physical (a shockwave), each 16 frames over 0.6 s. The white flash and the rays, Holy's beams among them, live in the first five frames only. A school's burst texture is created the first time a spell of that school lands and is reused after that, so a class loads only the bursts it casts.
 
 | Motion | Landing burst | Combat start | The rest |
 | --- | --- | --- | --- |
-| Full | The flip-book plays once over 0.6 s | The corona grows from 0.7 to 1.15 of its size as it fades out over 0.5 s | Light, core and sigils loop, at rest too |
-| Calm | Cell 6 only, past the rays, at 0.8 of the size, fading out over 0.35 s | The corona fades from 0.6 to nothing over 0.3 s | Still frames |
-| Off | Nothing | Nothing | Still frames: the tree's colour, the grey spent glass and a still sigil still show the state |
+| Full | The flip-book plays once over 0.6 s | The corona grows from 0.85 to 1.1 of its size as it fades from 0.9 to nothing over 0.5 s | Light, core and sigils loop, at rest too |
+| Calm | Cell 6 only, past the rays, at 0.8 of the size, fading out over 0.35 s | The corona without its rays (`glassCoronaCalm`) fades from 0.6 to nothing over 0.3 s | Still frames; the return flare is the ray-free corona too |
+| Off | Nothing; a burst under way stops and hides at once | Nothing; a flash under way stops and hides at once | Still frames: the tree's colour, the grey spent glass and a still sigil still show the state |
 
-Nothing in the orb runs `OnUpdate`: the bursts, the corona and the loops are engine animations, and the light's rise is a status bar the game advances, spanning the light sheet's own glass (0.414 of the light above and below the centre). Measured in the headless renders (`Tools/render/shoot.sh`, `hud_<class>_mac` with `RENDER_TRACKERS=steel`), the mean luminance of the orb's middle (a circle 30 units across the centre) at rest is 4 to 29% across the nine classes, where the art before the glass orb measured 19 to 98%. A mage landing (`RENDER_TRACKERS=moment` on the `orb_arcane`, `orb_fire` and `orb_frost` builds) lifts it to 100% 0.05 s after the cast, and it is back at rest by 0.9 s.
+The orb hears casts, combat and motion changes only while it shows: switched off, with the crest switched off or hidden by a layout rule, or faded out, it holds no event. Nothing in the orb runs `OnUpdate`: the bursts, the corona and the loops are engine animations, and the light's rise is a status bar the game advances, spanning the light sheet's own glass (0.414 of the light above and below the centre). Measured in the headless renders (`Tools/render/shoot.sh`, `hud_<class>_mac` with `RENDER_TRACKERS=steel`), the mean luminance of the orb's middle (a circle 30 units across the centre) at rest is 4 to 29% across the nine classes, where the art before the glass orb measured 19 to 98%. A mage landing (`RENDER_TRACKERS=moment` on the `orb_arcane`, `orb_fire` and `orb_frost` builds) lifts it to 100% 0.05 s after the cast, and it is back at rest by 0.9 s.
 
-The art is made in Blender by `Tools/media/glass_orb.py`: the body and its highlights are a real sphere lit by a soft key and a violet rim, and every other sheet is emission rendered with EEVEE at 256 px and baked to 128 px cells in 4x4 sheets. The 15 files in `Media/Textures/Medallions/Glass/` come to 2.7 MB.
+The art is made in Blender by `Tools/media/glass_orb.py`: the body and its highlights are a real sphere lit by a soft key and a violet rim, and every other sheet is emission rendered with EEVEE at 256 px and baked to 128 px cells in 4x4 sheets. The 16 files in `Media/Textures/Medallions/Glass/` come to 2.8 MB.
 
 ## Mage power orb
 
@@ -472,7 +472,7 @@ Before the tree's great cooldown is known the orb holds Evocation 12051, and bef
 
 | State | What shows | Full | Calm | Off |
 | --- | --- | --- | --- | --- |
-| Ready | The light in the school's colour at 0.4, the core star burning | Light and core loop at full pace, at rest too (out of combat with no target) | Still frames | Still frames |
+| Ready | The light in the school's colour at 0.34, the core star burning at 0.25 | Light and core loop at full pace, at rest too (out of combat with no target) | Still frames | Still frames |
 | Spent | Your cast of the cooldown (`SPELL_UPDATE_COOLDOWN`, `C_Spell.GetSpellCooldown`'s `isActive`, read only when it is not secret; `isOnGCD` is trusted only inside that event and `activeCategory` outside it; a secret marker keeps the orb's last confirmed state, so the global cooldown alone never empties the orb): the core goes out, the light turns the spent grey and drops to empty | Yes | Yes | Yes |
 | Refilling | The light rises from the bottom as the cooldown returns, a status bar fed the cooldown's own duration (`SetTimerDuration`, elapsed time), so the game advances it and Lua runs nothing per frame; every cooldown event while spent, and each rebuild, feeds it the duration again, so a cooldown cut short moves the light; a grey surface line rides the light's surface and the violet arc refills round the rim | Loops | Still | Still |
 | Ready again | The end of a confirmed spend, the orb timer's `OnCooldownDone` or the cooldown event that reads it over, whichever comes first, both settling the same ready state so the next spend empties the orb at once: the core relights, the light takes the school's colour and the corona flares once, only for the spell that was spent (a talent change onto a ready spell flares nothing) | Flare, 0.30 s | Still flare, 0.30 s | Nothing |
@@ -484,7 +484,7 @@ The tree's procs turn their sigil round the glass (Clearcasting and Missile Barr
 | Proc | Buff IDs | Effect |
 | --- | --- | --- |
 | Clearcasting | 12536 | The sigil, on top of the ring's own Clearcasting piece, which stays |
-| Missile Barrage | 400589, 1326083 | A second sigil, a little larger |
+| Missile Barrage | 400589, 1326083 | A second sigil, 0.1 smaller, turning inside the first |
 | Heating Up | 400625 | A band of the sigil per stack, from three application bars (`SetApplicationBar`, minimum `n - 1`, maximum `n`) |
 | Fingers of Frost | 400670 | A band of the sigil per charge, from two application bars |
 

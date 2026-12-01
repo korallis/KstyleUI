@@ -49,8 +49,8 @@ do
 		end
 		return seen
 	end
-	-- The orb plan loads only the player's race vessel, the glass orb's sheets and the current tree's landing burst: a cold
-	-- build of each tree assigns no other tree's burst and no other race's vessel to any region, whatever the region count.
+	-- The orb plan loads only the player's race vessel, the glass orb's sheets and the burst of the school the story's cast lands
+	-- in: a cold build of each tree assigns no other burst and no other race's vessel to any region, whatever the region count.
 	-- Every tree's lit story lands a cast, so its burst is among them, and each tree's procs turn a sigil.
 	local GLASS = { "Glass/Orb", "Glass/Sheen", "Glass/Light", "Glass/Core", "Glass/Meniscus", "Glass/Corona" }
 	local function Glass(class, what, extra)
@@ -64,7 +64,7 @@ do
 			assert(seen[sheet], class .. " " .. what .. " draws " .. sheet)
 		end
 	end
-	for _, each in ipairs({ { 1, "Assassination", 5215, "Nature" }, { 2, "Combat", 5211, "Physical" }, { 3, "Subtlety", 5219, "Shadow" } }) do
+	for _, each in ipairs({ { 1, "Assassination", 5215, "Holy" }, { 2, "Combat", 5211, "Holy" }, { 3, "Subtlety", 5219, "Holy" } }) do
 		tree = each[1]
 		-- Drop the last build first: held beside the new one with its uncollected garbage, three rogue HUDs went past the
 		-- 4,096 MB per-file budget.

@@ -10,6 +10,7 @@ Every class's centrepiece is one dark glass orb (SlabOrb.lua), dark until someth
 - Sigil.png: a ring of eight runes turning one eighth of a turn per loop (16 frames), white, tinted by the proc.
 - Arc.png: a fine bright ring the great cooldown's violet refill arc is swiped from, white, tinted.
 - Corona.png: a ring of light with short rays on the glass's rim, for the great cooldown coming back and combat starting, white, tinted.
+- CoronaCalm.png: the same ring without its rays, which Calm motion draws in Corona's place.
 - Burst<School>.png: a spell landing in each of the seven schools (16 frames, played once): frost shards and mist,
   a fire ring and sparks, an arcane sigil, holy rays, shadow smoke, nature petals and a physical shockwave. Rays and the
   white flash live in the first five frames only, so Calm motion can hold a later frame without them.
@@ -30,7 +31,7 @@ FRAMES, COLUMNS, CELL, RENDER = 16, 4, 128, 256
 TAU = math.tau
 SCHOOLS = ("Arcane", "Fire", "Frost", "Holy", "Nature", "Shadow", "Physical")
 LOOPS = ("Light", "Core", "Sigil")
-STILLS = ("Meniscus", "Corona", "Arc")
+STILLS = ("Meniscus", "Corona", "CoronaCalm", "Arc")
 
 
 def lin(h):
@@ -305,6 +306,12 @@ def shape_corona(g):
     g.emit(g.mul(g.add(ring, long, short), g.m("SUBTRACT", 1.0, g.ss(r, 0.94, 0.97))))
 
 
+def shape_coronacalm(g):
+    r = g.r()
+    ring = g.add(g.mul(g.gauss(r, 0.9, 0.018), 1.4), g.mul(g.gauss(r, 0.88, 0.06), 0.45))
+    g.emit(g.mul(ring, g.m("SUBTRACT", 1.0, g.ss(r, 0.94, 0.97))))
+
+
 BURSTS = {
     # school: main colour, accent colour
     "Arcane": ("e07bff", "8f6bff"),
@@ -355,7 +362,7 @@ def burst(g, school):
         accent_light = g.mul(g.gauss(r, g.mul(at, 0.62), 0.01), fade, 1.2)
     elif school == "Holy":
         beams = g.mul(g.m("POWER", g.m("ABSOLUTE", g.m("COSINE", g.mul(g.a(), TAU * 8))), 24.0), g.ss(r, 0.05, 0.2),
-                      g.m("SUBTRACT", 1.0, g.ss(r, g.mul(reach, 0.8), g.add(reach, 0.1))), fade, fade, 1.3)
+                      g.m("SUBTRACT", 1.0, g.ss(r, g.mul(reach, 0.8), g.add(reach, 0.1))), fade, early, 1.3)
         main_light = g.add(ring, beams)
         accent_light = g.mul(g.gauss(r, 0, 0.3), fade, 0.6)
     elif school == "Shadow":

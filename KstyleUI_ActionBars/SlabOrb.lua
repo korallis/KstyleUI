@@ -8,6 +8,7 @@ local IsSecret = Widgets.IsSecret
 
 local Orb = {}
 local NONE = {}
+local BUILT = setmetatable({}, { __mode = "k" })
 ns.SlabOrb = Orb
 
 local OWNER = "ActionBars.SlabOrb"
@@ -25,17 +26,7 @@ local SHOWS = {
 	window = { ready = 1, spent = 1 },
 }
 local UNSEEN = { [75] = true, [5019] = true, [6603] = true }
-local SPELLS = {}
-for school, ids in pairs({
-	Frost = { 116, 205, 837, 7322, 8406, 8407, 8408, 10179, 10180, 10181, 25304, 122, 865, 6131, 10230, 120, 8492, 10159, 10160, 10161 },
-	Fire = { 133, 143, 145, 3140, 8400, 8401, 8402, 10148, 10149, 10150, 10151, 25306, 2136, 2137, 2138, 8412, 8413, 10197, 10199,
-		2948, 8444, 8445, 8446, 10205, 10206, 10207, 11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809 },
-	Arcane = { 5143, 5144, 5145, 8416, 8417, 10211, 10212, 25345, 1449, 8437, 8438, 8439, 10201, 10202 },
-}) do
-	for _, id in ipairs(ids) do
-		SPELLS[id] = school
-	end
-end
+local SCHOOLS = { [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
 local CLASSES = {
 	MAGE = {
 		levels = { spent = 3, ready = 3, timer = 3, flare = 4, procs = 5, overlay = 26 },
@@ -45,7 +36,6 @@ local CLASSES = {
 			{ school = "Frost", color = "schoolFrost", burst = "Frost", great = { 12472, 11958 } },
 		},
 		fallback = { { 12051 }, { 25306, 10151, 10150, 10149, 10148, 8402, 8401, 8400, 3140, 145, 143, 133 } },
-		spells = SPELLS,
 		procs = {
 			{ spells = { 12536 } },
 			{ spells = { 400589, 1326083 } },
@@ -172,7 +162,7 @@ local CLASSES = {
 		},
 	},
 }
-Orb.RACES, Orb.CLASSES, Orb.SPELLS = RACES, CLASSES, SPELLS
+Orb.RACES, Orb.CLASSES = RACES, CLASSES
 
 local function Race()
 	local race = K.Medallions and K.Medallions.Identity and K.Medallions.Identity("player")
@@ -362,16 +352,20 @@ local function Enter(button, target)
 	button.enters[#button.enters + 1] = group
 end
 
+local function Corona()
+	return Effects.Allows("ambient") and "glassCorona" or "glassCoronaCalm"
+end
+
 local function Flares(p, lit, level, color)
-	for _, t in ipairs(Medals.Flare(p, lit, level, "glassCorona", p.light * CORONA)) do
+	for _, t in ipairs(Medals.Flare(p, lit, level, Corona(), p.light * CORONA)) do
 		t:SetVertexColor(Tokens.Color(color))
 		p.bursts[#p.bursts + 1] = t
 	end
 end
 
-local function Proc(p, each, level, n, color)
+local function Proc(p, each, level, rank, color)
 	local spec = { feed = "aura", unit = each.unit or "player", filter = each.filter or "HELPFUL", spells = each.spells }
-	local size = p.light * SIGIL * (each.stacks and 1 or 1 - SIGIL_STEP * (n - 1))
+	local size = p.light * SIGIL * (1 - SIGIL_STEP * (rank - 1))
 	local lit = Medals.Lit(p, spec, level)
 	lit.fires = {}
 	if not each.stacks then
@@ -448,7 +442,10 @@ local function Step(p, lit, level, step, n, of, at)
 	return slot
 end
 
+local Flash
+
 local function Swap(p, state, cut)
+	local was = p.state
 	p.state = state
 	if p.keeps then
 		local r, g, b = Tint(state == "spent" and "orbSpent" or p.color, state == "spent" and ASH or LIGHT)
@@ -475,6 +472,9 @@ local function Swap(p, state, cut)
 				layer.fade:Play()
 			end
 		end
+	end
+	if was == "spent" and state == "ready" and not cut and ns.Slab.Resting() then
+		Flash(p)
 	end
 end
 
@@ -567,19 +567,15 @@ function Orb.Land(spell)
 		if UNSEEN[spell] then
 			return
 		end
-		school = Class().spells and Class().spells[spell]
+		school = K.SpellSchools and SCHOOLS[K.SpellSchools[spell]]
 	end
 	Play(Landing(p, school or Named(p.school).burst))
 end
 
-function Orb.Start()
-	local p = Orb.piece
-	if not (p and p.landings and p:IsVisible() and Effects.Allows("flare")) then
-		return
-	end
+function Flash(p)
 	local t = p.start
 	if not t then
-		t = Effect(p, "glassCorona", p.light * START, Named(p.school).color)
+		t = Effect(p, Corona(), p.light * START, Named(p.school).color)
 		t.full = Once(t, ns.Slab.Group(t))
 		ns.Slab.Grow(t.full, 0.85, 1.1, START_FULL)
 		ns.Slab.Fade(t.full, 0.9, 0, START_FULL)
@@ -597,17 +593,68 @@ function Orb.Start()
 	end
 end
 
+function Orb.Start()
+	local p = Orb.piece
+	if p and p.landings and p:IsVisible() and Effects.Allows("flare") then
+		Flash(p)
+	end
+end
+
+local function Quiet(t)
+	if t then
+		t.full:Stop()
+		t.calm:Stop()
+		t:Hide()
+	end
+end
+
+local function Level()
+	local token, moving, locked = Corona(), Effects.Allows("flare"), Medals.Restricted()
+	for p in pairs(BUILT) do
+		if p.corona ~= token and not locked then
+			p.corona = token
+			for _, t in ipairs(p.bursts) do
+				t:SetTexture(Path(token))
+			end
+			if p.start then
+				p.start:SetTexture(Path(token))
+			end
+		end
+		for _, t in pairs(moving and NONE or p.landings or NONE) do
+			Quiet(t)
+		end
+		if not moving then
+			Quiet(p.start)
+		end
+	end
+end
+
 local function Cast(_, _, _, spell)
 	Orb.Land(spell)
 end
 
-function Orb.SetEnabled(on)
-	if on then
+function Orb.Relisten()
+	local p = Orb.piece
+	local live = Orb.enabled == true and p ~= nil and p:IsShown() and Medals.Live(p) == true
+	if live then
+		Level()
+	end
+	if live == Orb.live then
+		return
+	end
+	Orb.live = live
+	Events.UnregisterAll(OWNER)
+	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
+	if live then
 		Events.RegisterUnit(OWNER, "UNIT_SPELLCAST_SUCCEEDED", Cast, "player")
 		Events.Register(OWNER, "PLAYER_REGEN_DISABLED", Orb.Start)
-	else
-		Events.UnregisterAll(OWNER)
+		K.Callbacks.Register("EffectsLevelChanged", OWNER, Level)
 	end
+end
+
+function Orb.SetEnabled(on)
+	Orb.enabled = on
+	Orb.Relisten()
 end
 
 function Orb.Build(parent, spec, level)
@@ -670,6 +717,7 @@ function Orb.Build(parent, spec, level)
 	end
 	Flares(p, lit, level + at.flare, color)
 	p.procs = {}
+	local stacked, ranks = 0, {}
 	for i, each in ipairs(class.procs) do
 		local stance = not each.forms
 		for _, id in ipairs(stance and NONE or spec.forms or NONE) do
@@ -678,9 +726,22 @@ function Orb.Build(parent, spec, level)
 			end
 		end
 		if stance and (not each.school or each.school == school) and (not each.when or Medals.Known(each.when)) then
-			local n = #p.procs + 1
-			p.procs[n] = Proc(p, each, level + at.procs + 5 * (class.compact and n - 1 or i - 1), n, color)
+			ranks[#ranks + 1] = i
+			stacked = stacked + (each.stacks and 1 or 0)
 		end
+	end
+	local outer, inner = 0, stacked
+	for n, i in ipairs(ranks) do
+		local each = class.procs[i]
+		local rank
+		if each.stacks then
+			outer = outer + 1
+			rank = outer
+		else
+			inner = inner + 1
+			rank = inner
+		end
+		p.procs[n] = Proc(p, each, level + at.procs + 5 * (class.compact and n - 1 or i - 1), rank, color)
 	end
 	local over = Medals.Layer(p, level + at.overlay)
 	p.over = p.add(Medals.Texture(over, "OVERLAY", 0, "glassSheen", "white", light, "ADD"))
@@ -695,6 +756,8 @@ function Orb.Build(parent, spec, level)
 	p.swap = Swap
 	Swap(p, spec.window and "window" or "ready", true)
 	p:HookScript("OnShow", Settle)
+	p.corona = Corona()
+	BUILT[p] = true
 	return p
 end
 

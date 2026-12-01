@@ -1,5 +1,6 @@
--- test-actionbars-crest-orb-events.lua: the glass orb's event animations (KstyleUI_ActionBars/SlabOrb.lua), as the KSTY-507 plan's event table and spec of done ask: a burst in each spell's school when it lands, loaded the first time that school lands and the tree's school when the game hides the spell; a sigil while a proc lasts; grey glass and a violet refill arc while the great cooldown is spent and a corona when it returns; a flash as combat starts; smaller and without rays at Calm, nothing moving at Off; and no addon code every frame at rest.
+-- test-actionbars-crest-orb-events.lua: the glass orb's event animations (KstyleUI_ActionBars/SlabOrb.lua), as the KSTY-507 plan's event table and spec of done ask: a burst in each spell's school when it lands, loaded the first time that school lands, and the tree's school for a physical spell or one the game hides; only the player's own casts; a sigil while a proc lasts; grey glass and a violet refill arc while the great cooldown is spent and a corona when it returns, at rest too; a flash as combat starts; smaller and without rays at Calm, nothing moving at Off, even mid-burst; events heard only while the orb shows; and no addon code every frame at rest.
 local R = dofile("Tools/regression/ranged_env.lua")
+local Png = dofile("Tools/regression/png.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
 local ARCANE = { 168, 759, 116, 118, 12574, 12042, 12043, 12051, 1953, 122, 2136, 2139 }
@@ -64,6 +65,63 @@ local function Finish(group)
 	group:GetScript("OnFinished")(group)
 end
 
+local GLASS = "Media/Textures/Medallions/Glass/"
+
+-- Bilinear(alpha, x, y) -> the light at a point between texels of a Png.Alpha reader.
+local function Bilinear(alpha, x, y)
+	local x0, y0 = math.floor(x), math.floor(y)
+	local fx, fy = x - x0, y - y0
+	return alpha(x0, y0) * (1 - fx) * (1 - fy) + alpha(x0 + 1, y0) * fx * (1 - fy) + alpha(x0, y0 + 1) * (1 - fx) * fy + alpha(x0 + 1, y0 + 1) * fx * fy
+end
+
+-- Rays(file, cx, cy, half, from, to) -> the strongest 16- or 32-fold ripple, in alpha steps, round any circle from from to to
+-- of half about (cx, cy): the corona's rays repeat 16 times a turn, so a smooth ring reads near 0 and Corona.png well over 1.
+local function Rays(file, cx, cy, half, from, to)
+	local alpha, best = Png.Alpha(file), 0
+	for f = from, to, 0.01 do
+		local sums = { [16] = { 0, 0 }, [32] = { 0, 0 } }
+		for i = 0, 719 do
+			local a = i * math.pi / 360
+			local v = Bilinear(alpha, cx - 0.5 + half * f * math.cos(a), cy - 0.5 + half * f * math.sin(a))
+			for k, sum in pairs(sums) do
+				sum[1], sum[2] = sum[1] + v * math.cos(k * a), sum[2] + v * math.sin(k * a)
+			end
+		end
+		for _, sum in pairs(sums) do
+			best = math.max(best, math.sqrt(sum[1] ^ 2 + sum[2] ^ 2) / 720)
+		end
+	end
+	return best
+end
+
+-- Streaks(file, cell) -> how many of 360 directions from a 128 px burst cell's centre hold a ray: a run of at least 6 radii, each
+-- 48 alpha steps brighter than that circle's median. The beams of Holy's first cells read dozens; a ring and motes read none, while
+-- frost's shards and nature's petals, radial by design, read many in every cell, so only the beamed burst is read this way.
+local function Streaks(file, cell)
+	local alpha = Png.Alpha(file)
+	local cx, cy = 128 * (cell % 4) + 64, 128 * math.floor(cell / 4) + 64
+	local runs, best = {}, {}
+	for f = 0.1, 0.95, 0.01 do
+		local ring = {}
+		for i = 0, 359 do
+			local a = i * math.pi / 180
+			ring[i + 1] = alpha(math.floor(cx - 0.5 + 64 * f * math.cos(a)), math.floor(cy - 0.5 + 64 * f * math.sin(a)))
+		end
+		local sorted = { unpack(ring) }
+		table.sort(sorted)
+		local median = sorted[181]
+		for i, v in ipairs(ring) do
+			runs[i] = v - median > 48 and (runs[i] or 0) + 1 or 0
+			best[i] = math.max(best[i] or 0, runs[i])
+		end
+	end
+	local n = 0
+	for _, run in ipairs(best) do
+		if run >= 6 then n = n + 1 end
+	end
+	return n
+end
+
 -- The plan's landing: each spell lands in its own school's burst, the burst art loads only when its school first lands, and a
 -- spell the orb's table does not name, or one the game hides, takes the tree's own school. Auto Shot, Shoot and Attack land
 -- nothing.
@@ -96,7 +154,32 @@ do
 	Clean(env, K)
 	env, K, _, orb = Mage(FIRE)
 	Cast(env, 1953)
-	assert(Shown(orb) == "Fire", "Blink, which the orb's table does not name, lands in the Fire tree's burst (" .. Shown(orb) .. ")")
+	assert(Shown(orb) == "Arcane", "on the Fire tree Blink, an arcane spell, still lands in the arcane burst (" .. Shown(orb) .. ")")
+	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "target", "Cast-133", 133)
+	assert(orb.landings.Fire == nil, "an enemy's Fireball lands nothing in the player's orb")
+	Clean(env, K)
+end
+
+-- Every class lands its own spells in their own schools: a Enhancement shaman's Flame Shock in fire, though the tree's own burst
+-- is nature, and a rogue's Sinister Strike, a physical spell with no school, in the Assassination tree's nature burst.
+do
+	local env, K, ns = New("SHAMAN", { known = { 425336, 8050, 403 }, tree = 2 })
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = assert(Seated(ns, "crestOrb"), "an Enhancement shaman's crest shows the orb")
+	assert(orb.school == "Enhancement", "on the Enhancement tree (" .. tostring(orb.school) .. ")")
+	Cast(env, 8050)
+	assert(Shown(orb) == "Fire", "Flame Shock lands in the fire burst (" .. Shown(orb) .. ")")
+	Finish(orb.landings.Fire.full)
+	Cast(env, 403)
+	assert(Shown(orb) == "Nature", "Lightning Bolt lands in the nature burst (" .. Shown(orb) .. ")")
+	Clean(env, K)
+	env, K, ns = New("ROGUE", { known = { 1752, 2098, 14177, 1857, 5277, 2983, 2094, 1329328 }, tree = 1 })
+	env.SetTarget(true)
+	env.RunTimers()
+	orb = assert(Seated(ns, "crestOrb"), "an Assassination rogue's crest shows the orb")
+	Cast(env, 1752)
+	assert(Shown(orb) == "Nature", "Sinister Strike, a physical spell, lands in the Assassination tree's nature burst (" .. Shown(orb) .. ")")
 	Clean(env, K)
 end
 
@@ -130,10 +213,70 @@ do
 	Clean(env, K)
 end
 
--- With the crest switched off the orb hides and gives its events back, so a cast lands nothing; switched on again it lands.
+-- The plan's Calm has no rays: the cell a Calm burst holds and the corona Calm flares are drawn without them, read from the art.
 do
-	local env, K, ns, orb = Mage()
-	assert(env._owned["ActionBars.SlabOrb"] and env._owned["ActionBars.SlabOrb"].UNIT_SPELLCAST_SUCCEEDED, "with the crest on the orb listens for casts")
+	local corona = Rays(GLASS .. "Corona.png", 128, 128, 128, 0.85, 0.98)
+	local calm = Rays(GLASS .. "CoronaCalm.png", 128, 128, 128, 0.85, 0.98)
+	assert(corona > 4 and calm < 0.5, "Corona.png has rays round its rim and CoronaCalm.png none (" .. corona .. ", " .. calm .. ")")
+	local early, held = Streaks(GLASS .. "BurstHoly.png", 1), Streaks(GLASS .. "BurstHoly.png", 6)
+	assert(early > 20 and held == 0, "Holy's burst has beams early and none in the seventh cell Calm holds (" .. early .. ", " .. held .. ")")
+	local env, K, _, orb = Mage()
+	assert(File(orb.bursts[1]) == "Corona", "at Full the return flare is the corona with rays")
+	K.Options.Write("Medallions", "motion", "calm")
+	env.RunTimers()
+	assert(File(orb.bursts[1]) == "CoronaCalm", "at Calm the return flare is the ray-free corona")
+	env.SetCombat(true)
+	env.FireEvent("PLAYER_REGEN_DISABLED")
+	assert(File(orb.start) == "CoronaCalm", "and so is the combat-start flash")
+	env.SetCombat(false)
+	env.FireEvent("PLAYER_REGEN_ENABLED")
+	K.Options.Write("Medallions", "motion", "full")
+	env.RunTimers()
+	assert(File(orb.bursts[1]) == "Corona" and File(orb.start) == "Corona", "back at Full both have their rays again")
+	Clean(env, K)
+end
+
+-- The plan's Off stops what is moving: a burst or combat-start flash under way stops and hides the moment motion goes Off.
+do
+	local env, K, _, orb = Mage()
+	Cast(env, 116)
+	env.SetCombat(true)
+	env.FireEvent("PLAYER_REGEN_DISABLED")
+	local burst, start = orb.landings.Frost, orb.start
+	assert(burst.full:IsPlaying() and start.full:IsPlaying(), "a Frostbolt's burst and the combat-start flash are both playing")
+	K.Options.Write("Medallions", "motion", "off")
+	env.RunTimers()
+	assert(not burst:IsShown() and not burst.full:IsPlaying() and not start:IsShown() and not start.full:IsPlaying(),
+		"switched Off mid-flight, both stop and hide")
+	env.SetCombat(false)
+	Clean(env, K)
+end
+
+-- The orb hears casts and combat only while it shows: switched off, with the crest switched off, or with the crest's element
+-- hidden by a layout rule it gives its events back, so a cast lands nothing; shown again it listens and lands.
+do
+	local env, K, ns = Mage()
+	local function Listening()
+		local owned = env._owned["ActionBars.SlabOrb"]
+		return owned ~= nil and owned.UNIT_SPELLCAST_SUCCEEDED == true and owned.PLAYER_REGEN_DISABLED == true
+	end
+	assert(Listening(), "with the orb shown it listens for casts and combat")
+	K.Options.Write("ActionBars", "crestOrb", false)
+	env.RunTimers()
+	assert(env._owned["ActionBars.SlabOrb"] == nil, "with the orb switched off it holds no event")
+	K.Options.Write("ActionBars", "crestOrb", true)
+	env.RunTimers()
+	assert(Listening(), "switched back on it listens again")
+	K.Options.Write("Crest", "placement", "free")
+	K.Layout.Set("actionbars.crest", "shown", "never")
+	env.RunTimers()
+	assert(env._owned["ActionBars.SlabOrb"] == nil, "with the crest's element hidden by a layout rule it holds no event")
+	K.Layout.Set("actionbars.crest", "shown", "always")
+	env.RunTimers()
+	assert(Listening(), "with the element shown again it listens again")
+	K.Options.Write("Crest", "placement", "slab")
+	env.RunTimers()
+	local orb = Seated(ns, "crestOrb")
 	K.Options.Write("ActionBars", "crest", false)
 	env.RunTimers()
 	assert(env._owned["ActionBars.SlabOrb"] == nil, "with the crest off the orb holds no event")
@@ -147,7 +290,8 @@ do
 	Clean(env, K)
 end
 
--- The plan's proc: a sigil in the tree's colour turns inside the orb while the proc lasts and goes when it leaves.
+-- The plan's proc: a sigil in the tree's colour turns inside the orb while the proc lasts and goes when it leaves; its leaving
+-- is a cut, as built, since the engine hides the aura's slot the moment the aura goes.
 do
 	local env, K, _, orb = Mage()
 	local sigil = orb.procs[1].fires[1]
@@ -156,7 +300,7 @@ do
 	Slots.Set(env, "player", { { id = 12536, auraInstanceID = 1, start = env._now, duration = 15 } })
 	assert(sigil:IsVisible() and sigil.loop:IsPlaying(), "Clearcasting up: the sigil shows and turns")
 	Slots.Set(env, "player", nil)
-	assert(not sigil:IsVisible(), "Clearcasting gone: the sigil goes")
+	assert(not sigil:IsVisible(), "Clearcasting gone: the sigil goes at once, with the aura's own slot, with no fade out")
 	Clean(env, K)
 end
 
@@ -183,6 +327,31 @@ do
 	assert(Shade(orb.fill, K, "schoolArcane", LIGHT), "ready again: the light is the tree's colour")
 	local corona = orb.bursts[1]
 	assert(orb.flare.play:IsPlaying() and File(corona) == "Corona" and R.Tint(corona, K, "schoolArcane"), "and a corona in the tree's colour flares")
+	Clean(env, K)
+end
+
+-- At rest, out of combat with no target, the crest's shared flares are held still, but the great cooldown coming back is the
+-- orb's own event: the orb's corona flashes in the tree's colour, and the shared flare stays still. Ready and spent both rest
+-- with nothing running every frame.
+do
+	local env, K, ns, orb = Mage()
+	env.SetTarget(false)
+	env.RunTimers()
+	assert(ns.Slab.Resting() and orb:IsVisible(), "no target out of combat: the crest rests with the orb shown")
+	assert(Updating(orb) == 0, "ready at rest: nothing in the orb runs every frame")
+	env.C_Spell.GetSpellCooldown = function(spell) return { isActive = spell == 12042, isOnGCD = false } end
+	env.C_Spell.GetSpellCooldownDuration = function(spell) return spell == 12042 and { start = env._now, finish = env._now + 180 } or { start = 0, finish = 0 } end
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(orb.state == "spent" and Updating(orb) == 0, "spent at rest: nothing in the orb runs every frame")
+	assert(orb.start == nil, "spending the cooldown flashes nothing")
+	orb.flare.play:Stop()
+	env._now = env._now + 181
+	orb.timer:GetScript("OnCooldownDone")(orb.timer)
+	local t = assert(orb.start, "the cooldown returning at rest draws the orb's corona")
+	assert(orb.state == "ready" and t:IsShown() and t.full:IsPlaying() and R.Tint(t, K, "schoolArcane"), "which flashes in the tree's colour")
+	assert(not orb.flare.play:IsPlaying(), "while the crest's shared flare stays still at rest")
+	Finish(t.full)
+	assert(Updating(orb) == 0, "and when it ends nothing runs every frame")
 	Clean(env, K)
 end
 

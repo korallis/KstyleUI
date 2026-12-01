@@ -1,10 +1,10 @@
-"""Write KstyleUI_Meters/SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json.
+"""Write Core/SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json.
 
-Usage: python3 Tools/build/gen_spell_schools.py [--out KstyleUI_Meters/SpellSchools.lua]
+Usage: python3 Tools/build/gen_spell_schools.py [--out Core/SpellSchools.lua]
 
 The client gives addons no school for a spell ID (C_Spell.GetSpellInfo returns name, icon, cast time,
-ranges and the ID; Blizzard_DamageMeter reads none), so the Damage Meter's school colours come from
-this table. A spell with several schools takes the first of holy, fire, nature, frost, shadow, arcane
+ranges and the ID; Blizzard_DamageMeter reads none), so the Damage Meter's school colours and the crest
+orb's landing bursts come from this one table, `KstyleUI.SpellSchools`. A spell with several schools takes the first of holy, fire, nature, frost, shadow, arcane
 (the order KstyleUI_CombatText uses); a spell missing here is drawn as physical.
 """
 
@@ -14,10 +14,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "Tools" / "data" / "abilities.json"
-DEFAULT_OUT = REPO / "KstyleUI_Meters" / "SpellSchools.lua"
+DEFAULT_OUT = REPO / "Core" / "SpellSchools.lua"
 ORDER = (2, 4, 8, 16, 32, 64)
 PER_LINE = 12
-HEADER = "-- SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json, written by Tools/build/gen_spell_schools.py; the client gives addons no school for a spell ID."
+HEADER = "-- SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json, written by Tools/build/gen_spell_schools.py and shared by every module; the client gives addons no school for a spell ID."
 
 
 def primary(mask):
