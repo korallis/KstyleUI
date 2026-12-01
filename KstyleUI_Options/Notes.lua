@@ -2,15 +2,22 @@
 local _, ns = ...
 local L = KstyleUI.L
 ns.NOTES = {
-	{ "v0.3.5.6 (2026-11-28)", {
-		L["Restore brings back every Edit Mode layout you had before setup, even one you deleted to free a slot."],
-		L["Setup's summary asks for a reload only once Reload shows, and updates at once when you turn the replacement off."],
+	{ "v0.5.0 (2026-12-01)", {
+		L["Every class gets a dark glass orb with animated spell, proc and cooldown cues."],
+		L["Light setup turns on only the modules you choose and leaves your Edit Mode layout alone."],
+		L["Small interface sizes keep the data strip text inside its plates and the minimap zone name whole."],
+		L["A Panels page and fine placement switch make settings easier to navigate."],
 	} },
-	{ "v0.3.5.5 (2026-11-28)", {
-		L["Setup keeps Replace this one and Apply on screen when every Edit Mode layout is in use, so you can pick one to replace."],
-		L["Setup's Your addons step draws its switches and dropdowns whole the first time it opens."],
+	{ "v0.4.0.1 (2026-12-01)", {
+		L["Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue."],
+		L["Every class gets a new crest centrepiece, animated effects and a cooldown rail."],
+		L["Under Crest, move the crest and rail, or choose Full, Minimal or Off."],
+		L["Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab."],
 	} },
-	{ "v0.3.5.4 (2026-11-28)", {
-		L["Cooldown viewers an older setup placed follow the HUD again when you change its width or switch Centred and Spread."],
+	{ "v0.4.0 (2026-11-30)", {
+		L["Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue."],
+		L["Every class gets a new crest centrepiece, animated effects and a cooldown rail."],
+		L["Under Crest, move the crest and rail, or choose Full, Minimal or Off."],
+		L["Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab."],
 	} },
 }
