@@ -833,6 +833,7 @@ end
 
 local function LayoutGlyph(state)
 	Widgets.Size(state.glyph, state.size, state.size)
+	Widgets.Point(state.glyph, "CENTER", state.overlay, "CENTER")
 	PaintGlyph(state)
 end
 
@@ -847,14 +848,13 @@ function Parts.Glyph(button, textureName, opts)
 	overlay:SetFrameLevel(button:GetFrameLevel() + LEVEL_BELOW)
 	local glyph = overlay:CreateTexture(nil, "OVERLAY")
 	glyph:SetTexture((Tokens.Texture(textureName)))
-	glyph:SetPoint("CENTER", overlay, "CENTER")
 	if opts.flip then
 		glyph:SetTexCoord(0, 1, 1, 0)
 	end
 	if opts.rotation then
 		glyph:SetRotation(opts.rotation)
 	end
-	local state = { button = button, glyph = glyph, size = opts.size or GLYPH_UNITS, hover = false, Restyle = LayoutGlyph }
+	local state = { button = button, overlay = overlay, glyph = glyph, size = opts.size or GLYPH_UNITS, hover = false, Restyle = LayoutGlyph }
 	button:HookScript("OnEnter", function()
 		state.hover = true
 		PaintGlyph(state)

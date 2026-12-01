@@ -2004,7 +2004,7 @@ local function TemporaryControl(root, source, kind)
 			end
 		elseif kind == "EditBox" then
 			control:SetAutoFocus(false)
-			Kit.EditBox(control)
+			Skin.EditBox(control)
 		else
 			local thumb = type(source.GetThumbTexture) == "function" and source:GetThumbTexture()
 			if IsTable(thumb) then

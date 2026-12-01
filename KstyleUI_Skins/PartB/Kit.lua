@@ -516,8 +516,11 @@ end
 local function PadText(pad)
 	local box = pad.frame
 	local gap = K.Widgets.Snap(box, K.Tokens.Size("gapMedium"))
-	local left, right = max(pad.left, gap), max(pad.right, gap, pad.coin or 0)
-	box:SetTextInsets(left, right, pad.top, pad.bottom)
+	local left, right = max(pad.left, gap), max(pad.right, gap, Coin(box) or 0)
+	local nowLeft, nowRight, nowTop, nowBottom = box:GetTextInsets()
+	if IsSecret(nowLeft) or IsSecret(nowRight) or IsSecret(nowTop) or IsSecret(nowBottom) or nowLeft ~= left or nowRight ~= right or nowTop ~= pad.top or nowBottom ~= pad.bottom then
+		box:SetTextInsets(left, right, pad.top, pad.bottom)
+	end
 	if pad.prompt then
 		K.Widgets.Point(pad.prompt, "LEFT", box, "LEFT", left, pad.promptY)
 	end
@@ -543,9 +546,14 @@ local function Pad(box)
 	if left >= gap and right >= gap then
 		return nil
 	end
-	local pad = { frame = box, Restyle = PadText, left = left, right = right, top = top, bottom = bottom, coin = Coin(box) }
+	local pad = { frame = box, Restyle = PadText, left = left, right = right, top = top, bottom = bottom }
 	pad.prompt, pad.promptY = Prompt(box, left)
 	side.partBPad = K.Widgets.Track(pad)
+	if Coin(box) then
+		hooksecurefunc(box.texture, "SetWidth", function()
+			PadText(pad)
+		end)
+	end
 	PadText(pad)
 	return pad
 end

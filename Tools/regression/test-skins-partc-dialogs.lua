@@ -2,7 +2,7 @@
 local S = dofile("Tools/regression/skins_env.lua")
 local W = S.W
 
-local HOOKED = { Show = true, Hide = true, SetShown = true, SetDesaturated = true, SetTextColor = true }
+local HOOKED = { Show = true, Hide = true, SetShown = true, SetDesaturated = true, SetTextColor = true, SetWidth = true }
 
 local function Alpha(region)
 	return region:GetAlpha()

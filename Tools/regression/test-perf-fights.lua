@@ -23,6 +23,8 @@ local OWNER = {
 	SetFontObject = function(t) return { t:GetFontObject() or t } end,
 	-- The Send Mail slots' setter (MailFrame.lua:1298), with the icon Blizzard falls back to for an attached item.
 	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
+	-- A popup coin's setter (UserScaledElementTemplates.lua:53) at an unchanged text size.
+	SetWidth = function(t) return { t:GetWidth() } end,
 }
 
 -- The arguments the client passes each script, the frame first.

@@ -12,7 +12,7 @@ local W = S.W
 -- Methods part B hooks with hooksecurefunc, which puts a wrapper on the object it hooks.
 local HOOKED = {
 	SetAlpha = true, SetVertexColor = true, SetColorTexture = true, Show = true, Hide = true, SetShown = true, SetChecked = true,
-	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true,
+	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true, SetWidth = true,
 }
 
 local function Fields(object)
@@ -475,6 +475,56 @@ do
 		assert(l == 16 and r == 20 and t == 0 and b == 0, "a search box keeps the insets that clear its icon and clear button")
 	end
 	Check(B, snap)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- EditBox: typed amounts stay whole inside the padding, as the owner asked of narrow boxes such as copper and silver.
+-- The money boxes and the craft spinner type in ChatFontNormal (MoneyInputFrame.xml:70, InputBoxTemplates.xml:276),
+-- Arial Narrow 14 units high with a 1-unit shadow to the right on Latin-alphabet clients (Mainline/Fonts.xml:775-781),
+-- whose digits all advance 0.4561 em (the font's hmtx table). A popup makes its money boxes follow the text size setting
+-- (GameDialog.lua:280, MoneyInputFrame.lua:338): box, coin and font scale together (UserScaledElementTemplates.lua:53,
+-- weight 1 in TextSizeManager.lua:119), from 0.8 up (TextSizeManager.lua:8). UI scale 0.667 snaps the gap to the widest
+-- this stub's 1080-pixel screen reaches, about 8.53 units. Six gold digits, two silver or copper and three craft digits
+-- fit at every point. The gold box accepts a seventh digit, which with its shadow is wider than the room at text size 1
+-- and below, so the box scrolls it and this test does not ask for it.
+do
+	local env, _, _, B, kit = Started()
+	local DIGIT, SHADOW = 0.4561 * 14, 1
+	local function Money(width, digits)
+		local box = B.frame("EditBox")
+		box:SetSize(width, 20)
+		box.texture = B.texture(box, "OVERLAY")
+		box.texture:SetSize(13, 13)
+		box.texture:SetPoint("RIGHT", box, "RIGHT", -4, 0)
+		kit.MoneyBox(box)
+		return { box = box, width = width, digits = digits }
+	end
+	local boxes = { Money(70, 6), Money(48, 2) }
+	local spinner = B.frame("EditBox")
+	spinner:SetSize(31, 20)
+	kit.NumberBox(spinner)
+	local widest = 0
+	for _, scale in ipairs({ 0.64, 0.667, 1, 1.15 }) do
+		env.UIParent:SetScale(scale)
+		env.FireEvent("UI_SCALE_CHANGED")
+		env.RunTimers()
+		for _, size in ipairs({ 0.8, 1, 1.5 }) do
+			for _, money in ipairs(boxes) do
+				-- UserScaledElementMixin:OnTextScaleUpdated sizes the box, then its coin.
+				money.box:SetWidth(money.width * size)
+				money.box.texture:SetWidth(13 * size)
+				money.box.texture:SetHeight(13 * size)
+				local left, right = money.box:GetTextInsets()
+				widest = math.max(widest, left)
+				assert(W.Near(right, 13 * size + 4, 1e-6), ("at UI scale %s and text size %s the %s-unit box keeps %s units clear of its resized coin, not %s"):format(scale, size, money.width, 13 * size + 4, right))
+				local room, text = money.box:GetWidth() - left - right, money.digits * DIGIT * size + SHADOW
+				assert(room >= text, ("at UI scale %s and text size %s the %s-unit box has %s units for %s digits needing %s"):format(scale, size, money.width, room, money.digits, text))
+			end
+		end
+		local left, right = spinner:GetTextInsets()
+		assert(spinner:GetWidth() - left - right >= 3 * DIGIT + SHADOW, ("at UI scale %s the craft spinner has room for three digits"):format(scale))
+	end
+	assert(widest > 8.5, "UI scale 0.667 reaches the widest gap, got " .. widest)
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
