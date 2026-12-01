@@ -162,6 +162,9 @@ function Skins.Scene(key)
 			S.Show(shown)
 		end
 	end
+	if key == "popups" and os.getenv("RENDER_POPUP_MONEY") then
+		Windows.MoneyPopup(env, tonumber(os.getenv("RENDER_POPUP_MONEY")) or 1)
+	end
 	env.RunTimers()
 	S.W.Settle(env)
 	local tooltip

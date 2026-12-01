@@ -513,10 +513,40 @@ local function Coin(box)
 	return width - x
 end
 
+local function Resize(grow)
+	local width = grow.width + grow.extra
+	if width ~= grow.set and K.Widgets.MayMove(grow.frame) then
+		grow.set = width
+		grow.frame:SetWidth(width)
+	end
+end
+
+local function Grow(frame, extra)
+	local side = Side(frame)
+	local grow = side.partBGrow
+	if not grow then
+		local width = frame:GetWidth()
+		if IsSecret(width) or type(width) ~= "number" or width <= 0 then
+			return
+		end
+		grow = { frame = frame, width = width, set = width }
+		side.partBGrow = grow
+		hooksecurefunc(frame, "SetWidth", function(_, set)
+			if not IsSecret(set) and type(set) == "number" and set ~= grow.set then
+				grow.width, grow.set = set, set
+				Resize(grow)
+			end
+		end)
+	end
+	grow.extra = extra
+	Resize(grow)
+end
+
 local function PadText(pad)
 	local box = pad.frame
 	local gap = K.Widgets.Snap(box, K.Tokens.Size("gapMedium"))
-	local left, right = max(pad.left, gap), max(pad.right, gap, Coin(box) or 0)
+	local coin = Coin(box) or 0
+	local left, right = max(pad.left, gap), max(pad.right, gap, coin)
 	local nowLeft, nowRight, nowTop, nowBottom = box:GetTextInsets()
 	if IsSecret(nowLeft) or IsSecret(nowRight) or IsSecret(nowTop) or IsSecret(nowBottom) or nowLeft ~= left or nowRight ~= right or nowTop ~= pad.top or nowBottom ~= pad.bottom then
 		box:SetTextInsets(left, right, pad.top, pad.bottom)
@@ -524,8 +554,11 @@ local function PadText(pad)
 	if pad.prompt then
 		K.Widgets.Point(pad.prompt, "LEFT", box, "LEFT", left, pad.promptY)
 	end
-	if pad.width and K.Widgets.MayMove(box) then
-		box:SetWidth(pad.width + left - pad.left + right - pad.right)
+	if pad.grow then
+		local extra = left - pad.left + right - max(pad.right, coin)
+		for _, frame in ipairs(pad.grow) do
+			Grow(frame, extra)
+		end
 	end
 end
 
@@ -548,6 +581,10 @@ local function Pad(box)
 	end
 	local pad = { frame = box, Restyle = PadText, left = left, right = right, top = top, bottom = bottom }
 	pad.prompt, pad.promptY = Prompt(box, left)
+	local money = box:GetParent()
+	if money and money.gold == box then
+		pad.grow = { box, money }
+	end
 	side.partBPad = K.Widgets.Track(pad)
 	if Coin(box) then
 		hooksecurefunc(box.texture, "SetWidth", function()
@@ -579,12 +616,9 @@ end
 local function NumberBox(box)
 	Kit.EditBox(box)
 	local pad = Side(box).partBPad
-	if pad and not pad.width then
-		local width = box:GetWidth()
-		if not IsSecret(width) and type(width) == "number" and width > 0 then
-			pad.width = width
-			PadText(pad)
-		end
+	if pad and not pad.grow then
+		pad.grow = { box }
+		PadText(pad)
 	end
 	if box.IncrementButton then
 		Arrow(box.IncrementButton, "right")

@@ -482,43 +482,78 @@ end
 -- The money boxes and the craft spinner type in ChatFontNormal (MoneyInputFrame.xml:70, InputBoxTemplates.xml:276),
 -- Arial Narrow 14 units high with a 1-unit shadow to the right on Latin-alphabet clients (Mainline/Fonts.xml:775-781),
 -- whose digits all advance 0.4561 em (the font's hmtx table). A popup makes its money boxes follow the text size setting
--- (GameDialog.lua:280, MoneyInputFrame.lua:338): box, coin and font scale together (UserScaledElementTemplates.lua:53,
--- weight 1 in TextSizeManager.lua:119), from 0.8 up (TextSizeManager.lua:8). UI scale 0.667 snaps the gap to the widest
--- this stub's 1080-pixel screen reaches, about 8.53 units. Six gold digits, two silver or copper and three craft digits
--- fit at every point. The gold box accepts a seventh digit, which with its shadow is wider than the room at text size 1
--- and below, so the box scrolls it and this test does not ask for it.
+-- (GameDialog.lua:280, MoneyInputFrame.lua:338): row, box, coin and font scale together (UserScaledElementTemplates.lua:53,
+-- weight 1 in TextSizeManager.lua:119), from 0.8 up (TextSizeManager.lua:8), reaching each in no set order
+-- (TextSizeManager.lua:134 walks them with pairs), so the test resizes the boxes before their coins and after. UI scale
+-- 0.667 snaps the gap to the widest this stub's 1080-pixel screen reaches, about 8.53 units. The gold box takes seven
+-- digits (MoneyInputFrame.xml:80); the owner chose to widen it by the room the padding takes, moving the boxes after
+-- it, while silver and copper keep Blizzard's width for their two digits.
 do
 	local env, _, _, B, kit = Started()
 	local DIGIT, SHADOW = 0.4561 * 14, 1
-	local function Money(width, digits)
-		local box = B.frame("EditBox")
-		box:SetSize(width, 20)
+	local row = B.frame("Frame", env.UIParent)
+	row:SetSize(176, 18)
+	row:SetPoint("TOP", env.UIParent, "TOP", 0, -100)
+	local boxes, previous = {}, nil
+	for _, coin in ipairs({ { "gold", 70, 7 }, { "silver", 48, 2 }, { "copper", 48, 2 } }) do
+		local box = B.frame("EditBox", row)
+		box:SetSize(coin[2], 20)
+		if previous then
+			box:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+		else
+			box:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+		end
 		box.texture = B.texture(box, "OVERLAY")
 		box.texture:SetSize(13, 13)
 		box.texture:SetPoint("RIGHT", box, "RIGHT", -4, 0)
-		kit.MoneyBox(box)
-		return { box = box, width = width, digits = digits }
+		row[coin[1]] = box
+		boxes[#boxes + 1] = { name = coin[1], box = box, width = coin[2], digits = coin[3] }
+		previous = box
 	end
-	local boxes = { Money(70, 6), Money(48, 2) }
+	for _, money in ipairs(boxes) do
+		kit.MoneyBox(money.box)
+	end
 	local spinner = B.frame("EditBox")
 	spinner:SetSize(31, 20)
 	kit.NumberBox(spinner)
+	local function Boxes(size)
+		row:SetWidth(176 * size)
+		for _, money in ipairs(boxes) do
+			money.box:SetWidth(money.width * size)
+		end
+	end
+	local function Coins(size)
+		for _, money in ipairs(boxes) do
+			money.box.texture:SetWidth(13 * size)
+			money.box.texture:SetHeight(13 * size)
+		end
+	end
 	local widest = 0
 	for _, scale in ipairs({ 0.64, 0.667, 1, 1.15 }) do
 		env.UIParent:SetScale(scale)
 		env.FireEvent("UI_SCALE_CHANGED")
 		env.RunTimers()
 		for _, size in ipairs({ 0.8, 1, 1.5 }) do
-			for _, money in ipairs(boxes) do
-				-- UserScaledElementMixin:OnTextScaleUpdated sizes the box, then its coin.
-				money.box:SetWidth(money.width * size)
-				money.box.texture:SetWidth(13 * size)
-				money.box.texture:SetHeight(13 * size)
-				local left, right = money.box:GetTextInsets()
-				widest = math.max(widest, left)
-				assert(W.Near(right, 13 * size + 4, 1e-6), ("at UI scale %s and text size %s the %s-unit box keeps %s units clear of its resized coin, not %s"):format(scale, size, money.width, 13 * size + 4, right))
-				local room, text = money.box:GetWidth() - left - right, money.digits * DIGIT * size + SHADOW
-				assert(room >= text, ("at UI scale %s and text size %s the %s-unit box has %s units for %s digits needing %s"):format(scale, size, money.width, room, money.digits, text))
+			for _, order in ipairs({ "boxes before coins", "coins before boxes" }) do
+				if order == "boxes before coins" then
+					Boxes(size)
+					Coins(size)
+				else
+					Coins(size)
+					Boxes(size)
+				end
+				local at = ("at UI scale %s and text size %s, %s,"):format(scale, size, order)
+				local gap = boxes[1].box:GetTextInsets()
+				for _, money in ipairs(boxes) do
+					local left, right = money.box:GetTextInsets()
+					widest = math.max(widest, left)
+					assert(W.Near(right, 13 * size + 4, 1e-6), ("%s the %s box keeps %s units clear of its resized coin, not %s"):format(at, money.name, 13 * size + 4, right))
+					local width = money.width * size + (money.name == "gold" and gap or 0)
+					assert(W.Near(money.box:GetWidth(), width, 1e-6), ("%s the %s box is %s wide, want %s"):format(at, money.name, money.box:GetWidth(), width))
+					local room, text = money.box:GetWidth() - left - right, money.digits * DIGIT * size + SHADOW
+					assert(room >= text, ("%s the %s box has %s units for %s digits needing %s"):format(at, money.name, room, money.digits, text))
+				end
+				assert(W.Near(row:GetWidth(), 176 * size + gap, 1e-6), ("%s the row widens with its gold box to %s, got %s"):format(at, 176 * size + gap, row:GetWidth()))
 			end
 		end
 		local left, right = spinner:GetTextInsets()

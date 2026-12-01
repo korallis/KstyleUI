@@ -210,6 +210,27 @@ local function Typed(B, parent, text, w, h, name, font)
 	return box
 end
 
+-- MoneyRow(B, money, gold) fills the money row frame money as MoneyInputFrame.xml:73-126 does: gold 70 by 20 at its
+-- top left, silver and copper 48 by 20, each 10 past the one before, each typed in ChatFontNormal with no text insets
+-- and its coin, 13 square, 4 in from its right (a flat colour here for the coin atlas); gold holds the typed gold.
+local function MoneyRow(B, money, gold)
+	local previous
+	for _, coin in ipairs({ { "gold", gold, 70, { 0.95, 0.78, 0.2 } }, { "silver", "99", 48, { 0.75, 0.75, 0.78 } }, { "copper", "99", 48, { 0.72, 0.42, 0.2 } } }) do
+		local box = Typed(B, money, coin[2], coin[3], 20, nil, "ChatFontNormal")
+		if previous then
+			Anchor(box, previous, "LEFT", "RIGHT", 10, 0)
+		else
+			Anchor(box, money, "TOPLEFT", 0, 0)
+		end
+		local icon = Colour(B, box, "OVERLAY", coin[4][1], coin[4][2], coin[4][3])
+		icon:SetSize(13, 13)
+		Anchor(icon, box, "RIGHT", -4, 0)
+		box.texture = icon
+		money[coin[1]] = box
+		previous = box
+	end
+end
+
 local function Check(B, parent, label, name)
 	local check = B.frame("CheckButton", parent, name)
 	check:SetSize(20, 20)
@@ -1199,9 +1220,8 @@ function build.mail(env, B)
 	Text(B.text(send), "Postage: 30", "TOPRIGHT", send, "TOPRIGHT", -4, -34)
 	-- MailFrame.xml:744-791: the send money label 15 in and 37 up from the bottom, the money frame 5 in and 3 under it,
 	-- the send and cash on delivery switches 20 past its right, each a 16 square radio button with its label 5 past it
-	-- (CheckButtonTemplates.xml:4-10). MoneyInputFrame.xml:3-126: gold 70 by 20, silver and copper 48 by 20, 10 apart,
-	-- each typed in ChatFontNormal with no text insets and its coin, 13 square, 4 in from its right (a flat colour here
-	-- for the coin atlas).
+	-- (CheckButtonTemplates.xml:4-10). The money row holds the widest gold amount its box accepts, seven digits
+	-- (MoneyInputFrame.xml:80).
 	local sendMoney = B.frame("Frame", send, "SendMailMoneyButton")
 	sendMoney:SetSize(37, 37)
 	Anchor(sendMoney, send, "BOTTOMLEFT", 15, 37)
@@ -1209,21 +1229,7 @@ function build.mail(env, B)
 	local money = B.frame("Frame", sendMoney, "SendMailMoney")
 	money:SetSize(176, 18)
 	Anchor(money, moneyText, "TOPLEFT", "BOTTOMLEFT", 5, -3)
-	local previous
-	for _, coin in ipairs({ { "gold", "1500", 70, { 0.95, 0.78, 0.2 } }, { "silver", "99", 48, { 0.75, 0.75, 0.78 } }, { "copper", "99", 48, { 0.72, 0.42, 0.2 } } }) do
-		local box = Typed(B, money, coin[2], coin[3], 20, nil, "ChatFontNormal")
-		if previous then
-			Anchor(box, previous, "LEFT", "RIGHT", 10, 0)
-		else
-			Anchor(box, money, "TOPLEFT", 0, 0)
-		end
-		local icon = Colour(B, box, "OVERLAY", coin[4][1], coin[4][2], coin[4][3])
-		icon:SetSize(13, 13)
-		Anchor(icon, box, "RIGHT", -4, 0)
-		box.texture = icon
-		money[coin[1]] = box
-		previous = box
-	end
+	MoneyRow(B, money, "9999999")
 	local function Radio(label, global)
 		local radio = Check(B, sendMoney, label, global)
 		radio:SetSize(16, 16)
@@ -2197,13 +2203,13 @@ function build.popups(env, B)
 		f.EditBox:Hide()
 		f.Dropdown = Dropdown(B, f, "", 120)
 		f.Dropdown:Hide()
+		-- GameDialog.xml:262: the money row, 176 by 18 (MoneyInputFrame.xml:73), hidden until a popup asks for an
+		-- amount, then 5 under the text (GameDialog.lua:492).
 		f.MoneyInputFrame = B.frame("Frame", f)
+		f.MoneyInputFrame:SetSize(176, 18)
+		Anchor(f.MoneyInputFrame, f.Text, "TOP", "BOTTOM", 0, -5)
 		f.MoneyInputFrame:Hide()
-		for _, key in ipairs({ "gold", "silver", "copper" }) do
-			local coin = EditBox(B, f.MoneyInputFrame, "", 40)
-			coin.texture = B.texture(coin)
-			f.MoneyInputFrame[key] = coin
-		end
+		MoneyRow(B, f.MoneyInputFrame, "9999999")
 		local item = B.frame("Frame", f)
 		f.ItemFrame = item
 		Anchor(item, f, "TOP", -40, -50)
@@ -2263,6 +2269,27 @@ local MAIL_LOCALES = {
 	esMX = { 100, 210, 211 },
 	koKR = { 107, 203, 204 },
 }
+
+-- MoneyPopup(env, size) makes StaticPopup1 ask for an amount of gold, as the guild bank's withdraw popup does
+-- (GameDialogDefs.lua:593), at the text size setting size: Blizzard then sizes the money row, its boxes and coins and
+-- their font, ChatFontNormal's Arial Narrow 14 (Mainline/Fonts.xml:775), by it (MoneyInputFrame.lua:338,
+-- UserScaledElementTemplates.lua:53), after the skin has applied.
+function Windows.MoneyPopup(env, size)
+	local f = env.StaticPopup1
+	f.ItemFrame:Hide()
+	f.Text:SetText("Amount to withdraw:")
+	local money = f.MoneyInputFrame
+	money:Show()
+	money:SetWidth(176 * size)
+	for _, key in ipairs({ "gold", "silver", "copper" }) do
+		local box = money[key]
+		box:SetWidth((key == "gold" and 70 or 48) * size)
+		box:SetHeight(20 * size)
+		box.texture:SetWidth(13 * size)
+		box.texture:SetHeight(13 * size)
+		box:SetFont("Fonts\\ARIALN.TTF", 14 * size, "")
+	end
+end
 
 -- MailLocale(env) lays out the stand-in Send Mail form as localizeFrames does for the client language env.GetLocale
 -- names; the game runs it at VARIABLES_LOADED, before the mail window first shows.

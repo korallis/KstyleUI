@@ -375,12 +375,31 @@ do
 		local scroll = B.frame("ScrollFrame", send, "SendMailScrollFrame")
 		local compose = B.frame("EditBox", B.frame("Frame", scroll, "SendMailScrollChildFrame"), "SendMailBodyEditBox")
 		compose:SetTextColor(0.18, 0.12, 0.06)
+		-- MailFrame.xml:759-774 and MoneyInputFrame.xml:73-126: the money row, 176 by 18, holds gold 70 by 20 at its top
+		-- left and silver and copper 48 by 20, each 10 past the one before, so copper ends 10 past the row; the send
+		-- money switch, 16 square (CheckButtonTemplates.xml:4-10), sits 20 past the row. MoneyInputFrame.xml:44-53: each
+		-- coin, 13 square, 4 in from its box's right.
 		local money = B.frame("Frame", send, "SendMailMoney")
-		money.gold = P.EditBox(B, money)
-		-- MoneyInputFrame.xml:44-53: the coin, 13 square, 4 in from the box's right.
-		money.gold.texture = B.texture(money.gold)
-		money.gold.texture:SetSize(13, 13)
-		money.gold.texture:SetPoint("RIGHT", money.gold, "RIGHT", -4, 0)
+		money:SetSize(176, 18)
+		money:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", 20, 20)
+		local previous
+		for _, key in ipairs({ "gold", "silver", "copper" }) do
+			local box = P.EditBox(B, money)
+			box:SetSize(key == "gold" and 70 or 48, 20)
+			if previous then
+				box:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+			else
+				box:SetPoint("TOPLEFT", money, "TOPLEFT", 0, 0)
+			end
+			box.texture = B.texture(box)
+			box.texture:SetSize(13, 13)
+			box.texture:SetPoint("RIGHT", box, "RIGHT", -4, 0)
+			money[key] = box
+			previous = box
+		end
+		local switch = P.Check(B, send, "SendMailSendMoneyButton")
+		switch:SetSize(16, 16)
+		switch:SetPoint("TOPLEFT", money, "TOPRIGHT", 20, 12)
 		P.Check(B, send, "SendMailCODButton")
 		P.Button(B, send, "SendMailMailButton")
 		P.Inset(B, send, "SendMailMoneyInset")
@@ -441,6 +460,13 @@ do
 		local left, right, top, bottom = case[2]:GetTextInsets()
 		assert(left == padLeft and right == case[3] and top == 0 and bottom == 0, ("the %s box pads its text %s, %s, want %s, %s"):format(case[1], tostring(left), tostring(right), tostring(padLeft), tostring(case[3])))
 	end
+	-- The owner chose to widen the gold box by the room its padding takes, so it shows the seven digits it accepts
+	-- (MoneyInputFrame.xml:80), and let the controls beside it move. The row widens with it, so the send money switch
+	-- keeps Blizzard's 10 units clear of the copper box.
+	local money = made.money
+	assert(money.gold:GetWidth() == 70 + padLeft and money.silver:GetWidth() == 48 and money.copper:GetWidth() == 48, ("the gold box widens by the gap to %s and silver and copper stay 48, got %s, %s, %s"):format(70 + padLeft, money.gold:GetWidth(), money.silver:GetWidth(), money.copper:GetWidth()))
+	local clear = env.SendMailSendMoneyButton:GetLeft() - money.copper:GetRight()
+	assert(W.Near(clear, 10, 1e-6), "the send money switch stays 10 clear of the copper box, got " .. tostring(clear))
 	assert(K.Safe.Side(env.OpenMailAttachmentButton1).partBItem, "an open letter's attachments get rims")
 	assert(Skinned(K, env.OpenMailReplyButton, "Button"))
 	assert(ns.Skins.IsApplied("mail"))
