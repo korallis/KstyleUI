@@ -560,6 +560,17 @@ do
 		assert(spinner:GetWidth() - left - right >= 3 * DIGIT + SHADOW, ("at UI scale %s the craft spinner has room for three digits"):format(scale))
 	end
 	assert(widest > 8.5, "UI scale 0.667 reaches the widest gap, got " .. widest)
+	-- Blizzard can set the very width the skin last gave a frame: at text size (70 + gap) / 70 it sets the gold box to
+	-- 70 + gap, the width the skin widened it to at text size 1. That width is Blizzard's, so the gap goes on top again.
+	Boxes(1)
+	Coins(1)
+	local gap = boxes[1].box:GetTextInsets()
+	for _, case in ipairs({ { "gold box", boxes[1].box, 70 }, { "row", row, 176 } }) do
+		local frame, base = case[2], case[3]
+		assert(W.Near(frame:GetWidth(), base + gap, 1e-6), ("the %s starts widened to %s"):format(case[1], base + gap))
+		frame:SetWidth(base + gap)
+		assert(W.Near(frame:GetWidth(), base + 2 * gap, 1e-6), ("Blizzard sets the %s to %s, the skin's last width, and it widens to %s, got %s"):format(case[1], base + gap, base + 2 * gap, frame:GetWidth()))
+	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

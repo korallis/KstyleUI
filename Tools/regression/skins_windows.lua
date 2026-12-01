@@ -210,13 +210,18 @@ local function Typed(B, parent, text, w, h, name, font)
 	return box
 end
 
--- MoneyRow(B, money, gold) fills the money row frame money as MoneyInputFrame.xml:73-126 does: gold 70 by 20 at its
--- top left, silver and copper 48 by 20, each 10 past the one before, each typed in ChatFontNormal with no text insets
--- and its coin, 13 square, 4 in from its right (a flat colour here for the coin atlas); gold holds the typed gold.
+-- MoneyRow(B, money, gold) sizes and fills the money row frame money as MoneyInputFrame.xml:73-126 does: 176 by 18,
+-- gold 70 by 20 at its top left, silver and copper 48 by 20, each 10 past the one before, each typed in ChatFontNormal
+-- with no text insets and its coin, 13 square, 4 in from its right (a flat colour here for the coin atlas); gold holds
+-- the typed gold. The row and boxes are given their widths with SetWidth, the call Blizzard sets them again with
+-- (UserScaledElementTemplates.lua:56), so test-perf-fights replays Blizzard's width on the frames the skin widens.
 local function MoneyRow(B, money, gold)
+	money:SetWidth(176)
+	money:SetHeight(18)
 	local previous
 	for _, coin in ipairs({ { "gold", gold, 70, { 0.95, 0.78, 0.2 } }, { "silver", "99", 48, { 0.75, 0.75, 0.78 } }, { "copper", "99", 48, { 0.72, 0.42, 0.2 } } }) do
 		local box = Typed(B, money, coin[2], coin[3], 20, nil, "ChatFontNormal")
+		box:SetWidth(coin[3])
 		if previous then
 			Anchor(box, previous, "LEFT", "RIGHT", 10, 0)
 		else
@@ -1227,7 +1232,6 @@ function build.mail(env, B)
 	Anchor(sendMoney, send, "BOTTOMLEFT", 15, 37)
 	local moneyText = Text(B.text(sendMoney), "Send Money", "TOPLEFT", sendMoney, "TOPLEFT", 0, -5)
 	local money = B.frame("Frame", sendMoney, "SendMailMoney")
-	money:SetSize(176, 18)
 	Anchor(money, moneyText, "TOPLEFT", "BOTTOMLEFT", 5, -3)
 	MoneyRow(B, money, "9999999")
 	local function Radio(label, global)
@@ -1489,6 +1493,8 @@ function build.professions(env, B)
 	page.CreateButton = Button(B, page, "Create", 90)
 	Anchor(page.CreateButton, page, "BOTTOMRIGHT", -12, 18)
 	local amount = Typed(B, page, "100", 31, 20, nil, "ChatFontNormal")
+	-- SetWidth gives test-perf-fights Blizzard's width to replay on the box the skin widens, as MoneyRow does.
+	amount:SetWidth(31)
 	Anchor(amount, page.CreateButton, "RIGHT", "LEFT", -30, 0)
 	page.CreateMultipleInputBox = amount
 	for _, key in ipairs({ "IncrementButton", "DecrementButton" }) do
@@ -2206,7 +2212,6 @@ function build.popups(env, B)
 		-- GameDialog.xml:262: the money row, 176 by 18 (MoneyInputFrame.xml:73), hidden until a popup asks for an
 		-- amount, then 5 under the text (GameDialog.lua:492).
 		f.MoneyInputFrame = B.frame("Frame", f)
-		f.MoneyInputFrame:SetSize(176, 18)
 		Anchor(f.MoneyInputFrame, f.Text, "TOP", "BOTTOM", 0, -5)
 		f.MoneyInputFrame:Hide()
 		MoneyRow(B, f.MoneyInputFrame, "9999999")

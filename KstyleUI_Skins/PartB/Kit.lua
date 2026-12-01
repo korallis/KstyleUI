@@ -516,8 +516,9 @@ end
 local function Resize(grow)
 	local width = grow.width + grow.extra
 	if width ~= grow.set and K.Widgets.MayMove(grow.frame) then
-		grow.set = width
+		grow.set, grow.own = width, true
 		grow.frame:SetWidth(width)
+		grow.own = false
 	end
 end
 
@@ -532,7 +533,7 @@ local function Grow(frame, extra)
 		grow = { frame = frame, width = width, set = width }
 		side.partBGrow = grow
 		hooksecurefunc(frame, "SetWidth", function(_, set)
-			if not IsSecret(set) and type(set) == "number" and set ~= grow.set then
+			if not grow.own and not IsSecret(set) and type(set) == "number" then
 				grow.width, grow.set = set, set
 				Resize(grow)
 			end
