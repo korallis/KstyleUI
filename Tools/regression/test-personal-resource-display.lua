@@ -66,30 +66,42 @@ do
 	assert(#lenv._errors == 0, tostring(lenv._errors[1]))
 end
 
--- The Light setup itself never writes the display, but the Nameplates module it switches keeps its usual behaviour
--- (the captain's choice): picking Nameplates applies the module's saved choice, leaving an active Nameplates off gives
--- the game's earlier value back, and Restore backup undoes either.
-do
-	local penv, PK, pns = N.New({ enable = false })
-	assert(penv._cvars.nameplateShowSelf == "1" and pns.Settings.Get("personalResource") == false, "the game shows the display; the module's saved choice is off")
-	assert(PK.Setup.Apply({ layout = "DPS", modules = { Nameplates = true }, light = true }))
-	penv.RunTimers()
-	assert(pns.Plates.running and penv._cvars.nameplateShowSelf == "0", "picking Nameplates in the Light setup applies the module's saved choice")
-	assert(PK.Profiles.Restore())
-	penv.RunTimers()
-	assert(penv._cvars.nameplateShowSelf == "1", "Restore backup gives the game's display back")
-	assert(#penv._errors == 0, tostring(penv._errors[1]))
-end
+-- The Light setup itself never writes the display, but the Nameplates module it switches keeps its usual behaviour.
+-- Leaving an active Nameplates off hands the game's earlier value back, unless the player changed the display in the
+-- game since the module wrote it; Restore backup then turns the module back on, which reapplies its saved choice.
 do
 	local denv, DK2, dns = N.New({ enable = true })
-	assert(dns.Plates.running and denv._cvars.nameplateShowSelf == "0", "the active module holds the display off")
+	assert(dns.Plates.running and denv._cvars.nameplateShowSelf == "0", "the active module holds the display off over the game's On")
 	assert(DK2.Setup.Apply({ layout = "DPS", modules = {}, light = true }))
 	denv.RunTimers()
-	assert(not dns.Plates.running and denv._cvars.nameplateShowSelf == "1", "leaving Nameplates off in the Light setup gives the game's earlier value back")
+	assert(not dns.Plates.running and denv._cvars.nameplateShowSelf == "1", "leaving Nameplates off in the Light setup hands the game's earlier On back")
 	assert(DK2.Profiles.Restore())
 	denv.RunTimers()
-	assert(dns.Plates.running and denv._cvars.nameplateShowSelf == "0", "Restore backup turns Nameplates and its choice back on")
+	assert(dns.Plates.running and denv._cvars.nameplateShowSelf == "0", "Restore backup turns Nameplates back on, which reapplies its saved Off")
 	assert(#denv._errors == 0, tostring(denv._errors[1]))
+end
+do
+	local senv, SK, sns = N.New({ enable = true })
+	senv.C_CVar.SetCVar("nameplateShowSelf", "1")
+	local before = Writes(senv)
+	assert(SK.Setup.Apply({ layout = "DPS", modules = {}, light = true }))
+	senv.RunTimers()
+	assert(not sns.Plates.running and senv._cvars.nameplateShowSelf == "1" and Writes(senv) == before, "a display the player changed in the game since the module wrote it is kept, with no write")
+	assert(#senv._errors == 0, tostring(senv._errors[1]))
+end
+-- Picking Nameplates in the Light setup applies the module's saved choice, here On over the game's Off, and Restore
+-- backup turns the module off again, handing the game's Off back.
+do
+	local penv, PK, pns = N.New({ enable = false })
+	PK.Store.Module("Nameplates").personalResource = true
+	penv.C_CVar.SetCVar("nameplateShowSelf", "0")
+	assert(PK.Setup.Apply({ layout = "DPS", modules = { Nameplates = true }, light = true }))
+	penv.RunTimers()
+	assert(pns.Plates.running and penv._cvars.nameplateShowSelf == "1", "picking Nameplates in the Light setup applies its saved On")
+	assert(PK.Profiles.Restore())
+	penv.RunTimers()
+	assert(not pns.Plates.running and penv._cvars.nameplateShowSelf == "0", "Restore backup turns Nameplates off and hands the game's Off back")
+	assert(#penv._errors == 0, tostring(penv._errors[1]))
 end
 
 local druid, DK, uf = U.New({ setup = function(e)
