@@ -1537,6 +1537,10 @@ end
 local OTHERS = { [true] = { "calm", false }, calm = { true, false }, [false] = { true, "calm" } }
 local FLARES = { [true] = { true, "calm" }, calm = { "calm", true }, [false] = { true, "calm" } }
 
+function Medals.FlareMode(mode, alt)
+	return FLARES[mode or false][alt]
+end
+
 function Medals.Engine(pieces, on, full)
 	if Medals.Restricted() then
 		return false
@@ -1554,7 +1558,7 @@ function Medals.Engine(pieces, on, full)
 				Drive(button, on, mode, armed)
 			end
 			for _, mirror in ipairs(button.mirrors or NONE) do
-				Drive(mirror, on, mirror.burns or mirror.alt and FLARES[mode or false][mirror.alt] or mode, armed)
+				Drive(mirror, on, mirror.burns or mirror.alt and Medals.FlareMode(mode, mirror.alt) or mode, armed)
 			end
 		end
 	end

@@ -457,12 +457,12 @@ do
 	Clean(env, K)
 end
 
--- Only the glass sheets the tree draws load, the proc sigil only for a tree with procs, and only while the orb shows: a fresh
+-- Only the glass sheets the tree draws load, the proc sigil only for a tree with procs, the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm, and only while the orb shows: a fresh
 -- build switched off or under Frames loads none.
 for _, case in ipairs({
 	{ known = Known(DISC), tree = 1, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
-	{ known = Known(HOLY), tree = 2, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(SHADOW), tree = 3, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(HOLY), tree = 2, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(SHADOW), tree = 3, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen," },
 	{ known = Known(DISC), tree = 1, off = true, sheets = ",," },
 	{ known = Known(DISC), tree = 1, frames = true, sheets = ",," },
 }) do

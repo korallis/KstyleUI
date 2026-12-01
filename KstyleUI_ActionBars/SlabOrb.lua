@@ -356,10 +356,25 @@ local function Corona()
 	return Effects.Allows("ambient") and "glassCorona" or "glassCoronaCalm"
 end
 
+local function Recoat(t, token)
+	if t.corona ~= token then
+		t:SetTexture(Path(token))
+		t.corona = token
+	end
+end
+
+local function Coat(t, token)
+	if t.alt then
+		return Medals.FlareMode(Effects.Allows("ambient") or Effects.Allows("flare") and "calm", t.alt) == "calm" and "glassCoronaCalm" or "glassCorona"
+	end
+	return token
+end
+
 local function Flares(p, lit, level, color)
 	local token = Corona()
-	for _, t in ipairs(Medals.Flare(p, lit, level, token, p.light * CORONA)) do
-		t.corona, t.fed = token, lit.container ~= nil
+	for i, t in ipairs(Medals.Flare(p, lit, level, token, p.light * CORONA)) do
+		t.corona, t.alt = token, lit.container and i or nil
+		Recoat(t, Coat(t, token))
 		t:SetVertexColor(Tokens.Color(color))
 		p.bursts[#p.bursts + 1] = t
 	end
@@ -574,13 +589,6 @@ function Orb.Land(spell)
 	Play(Landing(p, school or Named(p.school).burst))
 end
 
-local function Recoat(t, token)
-	if t.corona ~= token then
-		t:SetTexture(Path(token))
-		t.corona = token
-	end
-end
-
 function Flash(p)
 	local t = p.start
 	if not t then
@@ -622,8 +630,8 @@ local function Level()
 	local token, moving, locked = Corona(), Effects.Allows("flare"), Medals.Restricted()
 	for p in pairs(BUILT) do
 		for _, t in ipairs(p.bursts) do
-			if not (t.fed and locked) then
-				Recoat(t, token)
+			if not (t.alt and locked) then
+				Recoat(t, Coat(t, token))
 			end
 		end
 		if p.start then

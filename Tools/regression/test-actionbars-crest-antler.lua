@@ -369,12 +369,12 @@ do
 	Clean(env, K)
 end
 
--- Only the glass sheets the tree draws load, the proc sigil only for a tree with procs, and only while the orb shows: a fresh
+-- Only the glass sheets the tree draws load, the proc sigil only for a tree with procs, the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm, and only while the orb shows: a fresh
 -- build switched off or under Frames loads none. Feral builds its Cat Form and Bear Form pieces out of combat from the same sheets.
 for _, case in ipairs({
-	{ known = Known(BALANCE), tree = 1, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
-	{ known = Known(FERAL), tree = 2, stance = CAT, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(RESTORATION), tree = 3, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(BALANCE), tree = 1, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(FERAL), tree = 2, stance = CAT, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(RESTORATION), tree = 3, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
 	{ known = Known(RESTORATION), tree = 3, off = true, sheets = ",," },
 	{ known = Known(RESTORATION), tree = 3, frames = true, sheets = ",," },
 }) do

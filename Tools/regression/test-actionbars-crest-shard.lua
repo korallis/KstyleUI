@@ -347,12 +347,12 @@ do
 	Clean(env, K)
 end
 
--- The glass sheets load only while the orb shows: a fresh build switched off or under Frames loads none, and no tree loads a
+-- The glass sheets load only while the orb shows, the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm: a fresh build switched off or under Frames loads none, and no tree loads a
 -- school's burst before a spell of it lands.
 for _, case in ipairs({
-	{ known = Known(AFFLICTION), tree = 1, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(DEMONOLOGY), tree = 2, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
-	{ known = Known(DESTRUCTION), tree = 3, sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(AFFLICTION), tree = 1, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(DEMONOLOGY), tree = 2, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen," },
+	{ known = Known(DESTRUCTION), tree = 3, sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen," },
 	{ known = Known(AFFLICTION), tree = 1, off = true, sheets = ",," },
 	{ known = Known(AFFLICTION), tree = 1, frames = true, sheets = ",," },
 }) do

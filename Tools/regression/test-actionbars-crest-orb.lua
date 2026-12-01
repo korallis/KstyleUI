@@ -1146,7 +1146,7 @@ end
 
 -- Only the player's vessel and the glass sheets the shown tree uses load: a fresh build of each tree, Fury with and without its
 -- procs, draws exactly these centrepiece sheets anywhere on the crest, and no other race's vessel; a proc's sigil loads only where
--- the tree has a proc.
+-- the tree has a proc, and the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm.
 local function Sheets(frame, out)
 	for _, region in ipairs(frame._regions or {}) do
 		local path = region.GetTexture and region:GetTexture()
@@ -1158,8 +1158,8 @@ local function Sheets(frame, out)
 end
 for _, case in ipairs({
 	{ known = ARMS, tree = 1, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Orbs/VesselOrc" },
-	{ known = FURY, tree = 2, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil Orbs/VesselOrc" },
-	{ known = { 1719, 871, 12328 }, tree = 2, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil Orbs/VesselOrc" },
+	{ known = FURY, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil Orbs/VesselOrc" },
+	{ known = { 1719, 871, 12328 }, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil Orbs/VesselOrc" },
 	{ known = PROT, tree = 3, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Orbs/VesselOrc" },
 }) do
 	local env, K, ns = Warrior(case.known, case.tree)

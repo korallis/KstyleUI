@@ -51,7 +51,8 @@ do
 	end
 	-- The orb plan loads only the player's race vessel, the glass orb's sheets and the burst of the school the story's cast lands
 	-- in: a cold build of each tree assigns no other burst and no other race's vessel to any region, whatever the region count.
-	-- Every tree's lit story lands a cast, so its burst is among them, and each tree's procs turn a sigil.
+	-- Every tree's lit story lands a cast, so its burst is among them, and each tree's procs turn a sigil;
+	-- the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm.
 	local GLASS = { "Glass/Orb", "Glass/Sheen", "Glass/Light", "Glass/Core", "Glass/Meniscus", "Glass/Corona" }
 	local function Glass(class, what, extra)
 		local seen, allowed = Assigned(measured), { ["Orbs/Vessel" .. Hud.RACES[class]] = true }
@@ -74,7 +75,7 @@ do
 		local created, orb = count(assert(measured)), nil
 		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
 		assert(orb and orb.school == each[2], "the lit rogue on tree " .. tree .. " shows its own orb")
-		Glass("ROGUE", each[2], { "Glass/Burst" .. each[4], "Glass/Sigil" })
+		Glass("ROGUE", each[2], { "Glass/Burst" .. each[4], "Glass/Sigil", "Glass/CoronaCalm" })
 		assert(created <= each[3] and #measured._errors == 0, "ROGUE " .. each[2] .. " lit creates " .. created .. " action bar regions, over " .. each[3])
 		print("lazy regions actionbars lit ROGUE " .. each[2] .. ": " .. created)
 	end
@@ -99,7 +100,7 @@ do
 		tree, measured = each[1], nil
 		collectgarbage("collect")
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = "PALADIN", applyPreset = true }))
-		Glass("PALADIN", each[2], each[2] == "Ret" and { "Glass/BurstHoly" } or { "Glass/BurstHoly", "Glass/Sigil" })
+		Glass("PALADIN", each[2], each[2] == "Ret" and { "Glass/BurstHoly", "Glass/CoronaCalm" } or { "Glass/BurstHoly", "Glass/Sigil", "Glass/CoronaCalm" })
 		local created, orb = count(assert(measured)), nil
 		for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do orb = p.spec.key == "crestOrb" and p:IsShown() and p or orb end
 		assert(orb and orb.school == each[2] and (orb.window == true) == (tree == 3), "the lit paladin on tree " .. tree .. " shows its own orb")
