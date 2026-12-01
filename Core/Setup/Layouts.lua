@@ -986,14 +986,18 @@ end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
 
+function Layouts.CrestMapPlace(pixel)
+	local overhang = Layouts.CREST_GROW / 2 + pixel
+	return { anchor = "TOPRIGHT", x = -(EDGE + overhang), y = -(EDGE + overhang + 20) }
+end
+
 function Layouts.Style(name, key, style)
 	style = style or ns.HudStyle.Current()
 	if style == "medallions" and (key == "meters.damage" or key == "meters.threat") and ns.Store.IsLoaded() and ns.Store.Layout()["medallions:" .. key] then
 		return layouts[name] and layouts[name][key]
 	end
 	if style == "medallions" and key == "minimap.main" and Layouts.MinimapCrest() then
-		local overhang = Layouts.CREST_GROW / 2 + ns.Scale.Pixel(1)
-		return { anchor = "TOPRIGHT", x = -(EDGE + overhang), y = -(EDGE + overhang + 20) }
+		return Layouts.CrestMapPlace(ns.Scale.Pixel(1))
 	end
 	local extra = style == "medallions" and key ~= "chat.main" and key ~= "qol.lootfeed" and key ~= "unitframes.resource" and Layouts.ExtraBarsPlace(ns.Scale.Aspect(), name, key)
 	if extra then return extra end
@@ -1904,8 +1908,12 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	end
 	if w < 1 then w = 1 end
 	if h < 1 then h = 1 end
-	local left = snap(physicalWidth * point[1] + position.x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
-	local bottom = snap(physicalHeight * point[2] + position.y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
+	local x, y = position.x, position.y
+	if state.map and key == "minimap.main" then
+		x, y = state.map[1] - 1 / pixelScale, state.map[2] - 1 / pixelScale
+	end
+	local left = snap(physicalWidth * point[1] + x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
+	local bottom = snap(physicalHeight * point[2] + y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
 	if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
 		bottom = math.min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
 	end
@@ -1962,6 +1970,11 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		end
 	end
 	state.crest = style == "medallions" and Layouts.MinimapCrest()
+	local map, declared = layout["minimap.main"], state.crest and Layouts.CrestMapPlace(ns.Scale.Pixel(1))
+	if declared and map and map.anchor == declared.anchor and map.x == declared.x and map.y == declared.y then
+		local base = Layouts.CrestMapPlace(0)
+		state.map = { base.x, base.y - state.inset }
+	end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	for i, element in ipairs(ELEMENTS) do
 		local key = element.key
