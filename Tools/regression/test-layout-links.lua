@@ -169,6 +169,8 @@ local env, K, ns = O.New({ before = function(e, k)
 		k.Layout.Register(f, key, { anchor = "CENTER" }, { resizable = true })
 	end
 end })
+-- Side, Offset, Anchor, the offsets and Strata are fine placement rows, shown only behind Show fine placement.
+K.Store.Account().optionsFinePlacement = true
 K.Options.Open("Elements")
 local rows = {}
 for _, row in ipairs(ns.Window.State().items) do

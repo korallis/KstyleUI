@@ -127,6 +127,7 @@ local function Render(keepOffset, reselect, pageChanged)
 			if account.optionsSearchMemory then
 				items = Window.Picks(items, account)
 			end
+			Pages.WithFinePlacement(items)
 			if Target(items) then
 				table.insert(items, 1, { kind = "note", label = L["Press Enter or click a name to go to it."] })
 			end
@@ -325,6 +326,9 @@ end
 function Window.GoTo(item)
 	if item.scope and item.module then
 		K.Options.Write(item.module, item.scope.key, item.scope.value)
+	end
+	if item.advanced and not Model.FinePlacement() then
+		K.Store.Account().optionsFinePlacement = true
 	end
 	return Window.Jump({ page = item.page, module = item.module, key = item.key, element = item.element, entry = item.entry, labelTarget = item.label })
 end

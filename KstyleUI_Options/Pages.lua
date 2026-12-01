@@ -298,46 +298,46 @@ function Pages.ElementItems(element, page, level)
 				return choices
 			end, get = get("attachTo", ""), set = set("attachTo"),
 		})
-		add({ kind = "dropdown", label = L["Side"], help = L["Which side of the other element this one sits on."],
+		add({ kind = "dropdown", label = L["Side"], advanced = true, help = L["Which side of the other element this one sits on."],
 			options = LayoutFn("SideOptions"), get = get("side", "above"), set = set("side"), disableWhen = pointed })
-		add({ kind = "slider", label = L["Offset"], help = L["The gap from the attached element, in interface units."],
+		add({ kind = "slider", label = L["Offset"], advanced = true, help = L["The gap from the attached element, in interface units."],
 			min = -height, max = height, step = 1, format = Whole, get = get("offset", 0), set = set("offset"), disableWhen = pointed })
 		local points = { { value = "", label = L["Use Side"] } }
 		for _, anchor in ipairs(Choices("ANCHOR_OPTIONS", ANCHORS)) do points[#points + 1] = anchor end
-		linkRow({ kind = "dropdown", label = L["Point on this element"], options = points,
+		linkRow({ kind = "dropdown", label = L["Point on this element"], advanced = true, options = points,
 			help = L["Joins this point to a point on the other element instead of using Side."] }, "point", "")
-		linkRow({ kind = "dropdown", label = L["Point on the other element"], options = Choices("ANCHOR_OPTIONS", ANCHORS),
+		linkRow({ kind = "dropdown", label = L["Point on the other element"], advanced = true, options = Choices("ANCHOR_OPTIONS", ANCHORS),
 			help = L["The point on the attached element that this element joins."], disableWhen = function() return not pointed() end }, "target", "CENTER")
-		linkRow({ kind = "slider", label = L["Attached X offset"], min = -width, max = width, step = 1, format = Whole,
+		linkRow({ kind = "slider", label = L["Attached X offset"], advanced = true, min = -width, max = width, step = 1, format = Whole,
 			help = L["Moves an attached element left or right of where it joins."] }, "x", 0)
-		linkRow({ kind = "slider", label = L["Attached Y offset"], min = -height, max = height, step = 1, format = Whole,
+		linkRow({ kind = "slider", label = L["Attached Y offset"], advanced = true, min = -height, max = height, step = 1, format = Whole,
 			help = L["Moves an attached element down or up from where it joins."] }, "y", 0)
 		if opts.resizable then
-			add({ kind = "toggle", label = L["Match width"], help = L["Uses the other element's width within this element's size limits."],
+			add({ kind = "toggle", label = L["Match width"], advanced = true, help = L["Uses the other element's width within this element's size limits."],
 				get = get("matchWidth", false), set = set("matchWidth") })
-			add({ kind = "toggle", label = L["Match height"], help = L["Uses the other element's height within this element's size limits."],
+			add({ kind = "toggle", label = L["Match height"], advanced = true, help = L["Uses the other element's height within this element's size limits."],
 				get = get("matchHeight", false), set = set("matchHeight") })
-			add({ kind = "slider", label = L["Extra width"], min = -width, max = width, step = 1,
+			add({ kind = "slider", label = L["Extra width"], advanced = true, min = -width, max = width, step = 1,
 				help = L["Adds interface units to the matched width; zero matches exactly."],
 				get = get("extraWidth", 0), set = set("extraWidth"), disableWhen = function() return not get("matchWidth", false)() end })
-			add({ kind = "slider", label = L["Extra height"], min = -height, max = height, step = 1,
+			add({ kind = "slider", label = L["Extra height"], advanced = true, min = -height, max = height, step = 1,
 				help = L["Adds interface units to the matched height; zero matches exactly."],
 				get = get("extraHeight", 0), set = set("extraHeight"), disableWhen = function() return not get("matchHeight", false)() end })
-			linkRow({ kind = "dropdown", label = L["Match width of"], options = others(L["The attached element"]),
+			linkRow({ kind = "dropdown", label = L["Match width of"], advanced = true, options = others(L["The attached element"]),
 				help = L["Takes the width from this element, attached or not."], disableWhen = function() return not get("matchWidth", false)() end }, "width", "")
-			linkRow({ kind = "dropdown", label = L["Match height of"], options = others(L["The attached element"]),
+			linkRow({ kind = "dropdown", label = L["Match height of"], advanced = true, options = others(L["The attached element"]),
 				help = L["Takes the height from this element, attached or not."], disableWhen = function() return not get("matchHeight", false)() end }, "height", "")
 		end
 	end
 	if has("anchor") then
 		add({
-			kind = "dropdown", label = L["Anchor"], help = L["The point of the screen the element is placed from."], options = Choices("ANCHOR_OPTIONS", ANCHORS),
+			kind = "dropdown", label = L["Anchor"], advanced = true, help = L["The point of the screen the element is placed from."], options = Choices("ANCHOR_OPTIONS", ANCHORS),
 			get = get("anchor", FALLBACK.anchor), set = set("anchor"),
 		})
 	end
 	if has("x") and not window then
 		local snaps = others(L["Follow Snap while dragging"])
-		linkRow({ kind = "dropdown", label = L["Snap"], help = L["Snap this element to everything, nothing or one element while dragging."],
+		linkRow({ kind = "dropdown", label = L["Snap"], advanced = true, help = L["Snap this element to everything, nothing or one element while dragging."],
 			options = function()
 				local choices = snaps()
 				table.insert(choices, 2, { value = "none", label = L["Never"] })
@@ -348,13 +348,13 @@ function Pages.ElementItems(element, page, level)
 	end
 	if has("x") then
 		add({
-			kind = "slider", label = L["X offset"], help = L["Moves the element left or right from its anchor."],
+			kind = "slider", label = L["X offset"], advanced = true, help = L["Moves the element left or right from its anchor."],
 			min = -width, max = width, step = 1, format = Whole, get = get("x", FALLBACK.x), set = set("x"),
 		})
 	end
 	if has("y") then
 		add({
-			kind = "slider", label = L["Y offset"], help = L["Moves the element down or up from its anchor."],
+			kind = "slider", label = L["Y offset"], advanced = true, help = L["Moves the element down or up from its anchor."],
 			min = -height, max = height, step = 1, format = Whole, get = get("y", FALLBACK.y), set = set("y"),
 		})
 	end
@@ -395,7 +395,7 @@ function Pages.ElementItems(element, page, level)
 	end
 	if has("strata") then
 		add({
-			kind = "dropdown", label = L["Strata"], help = L["Which layer the element draws in, from back to front."], options = Choices("STRATA_OPTIONS", STRATA),
+			kind = "dropdown", label = L["Strata"], advanced = true, help = L["Which layer the element draws in, from back to front."], options = Choices("STRATA_OPTIONS", STRATA),
 			get = get("strata", FALLBACK.strata), set = set("strata"),
 		})
 	end
@@ -415,6 +415,24 @@ function Pages.ElementItems(element, page, level)
 	return items
 end
 
+function Pages.FinePlacementSwitch(page)
+	return { kind = "toggle", page = page, finePlacement = true, label = L["Show fine placement"],
+		help = L["Shows anchor, offsets, strata, snap and attachment points for every element."],
+		get = Model.FinePlacement, set = function(value) K.Store.Account().optionsFinePlacement = value or nil; ns.Changed() end }
+end
+
+function Pages.WithFinePlacement(items)
+	for i, item in ipairs(items) do
+		if item.finePlacement then
+			return items
+		elseif item.advanced then
+			table.insert(items, i, Pages.FinePlacementSwitch(nil))
+			return items
+		end
+	end
+	return items
+end
+
 local function ElementsOf(module, all)
 	local out = {}
 	for _, element in ipairs(Pages.Elements(all)) do
@@ -431,6 +449,7 @@ local function ElementSection(items, module, page)
 		return
 	end
 	items[#items + 1] = { kind = "header", level = 1, label = L["Positions and sizes"], page = page }
+	items[#items + 1] = Pages.FinePlacementSwitch(page)
 	for _, element in ipairs(elements) do
 		for _, item in ipairs(Pages.ElementItems(element, page, 2)) do
 			if module == "ActionBars" then
@@ -615,6 +634,7 @@ local function ElementsItems()
 		help = L["The Layout Mode toolbar rests at 25 percent until pointed at; hold Shift to hide it."],
 		get = function() return K.Store.Account().layoutToolbarHover == true end,
 		set = function(value) K.Store.Account().layoutToolbarHover = value; ns.Changed() end }
+	items[#items + 1] = Pages.FinePlacementSwitch("Elements")
 	NoLayoutNote(items, "Elements")
 	local byModule, order = {}, {}
 	for _, element in ipairs(Pages.Elements()) do

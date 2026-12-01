@@ -22,7 +22,7 @@ local VALUE_TYPES = {
 	order = "table",
 }
 local HEADER_FIELDS = { type = true, label = true, showWhen = true, disableWhen = true, scope = true }
-local COMMON_FIELDS = { type = true, key = true, label = true, help = true, showWhen = true, disableWhen = true, scope = true, pin = true }
+local COMMON_FIELDS = { type = true, key = true, label = true, help = true, showWhen = true, disableWhen = true, scope = true, pin = true, advanced = true }
 local SCOPE_FIELDS = { key = true, value = true }
 local EXTRA_FIELDS = {
 	toggle = { shown = true },
@@ -245,6 +245,9 @@ local function checkRow(module, row, defaults)
 		if row[field] ~= nil and type(row[field]) ~= "function" then
 			return field .. " must be a function(settings) that returns true or false"
 		end
+	end
+	if row.advanced ~= nil and type(row.advanced) ~= "boolean" then
+		return "advanced must be true or false"
 	end
 	if row.scope ~= nil then
 		local problem = checkScope(module, row.scope, defaults)

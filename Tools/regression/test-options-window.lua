@@ -422,6 +422,8 @@ do
 	K.Layout.Register(env.CreateFrame("Frame"), "Minimap.Map", { anchor = "TOPRIGHT", x = 0, y = 0 }, {
 		label = "Minimap", module = "Minimap", scalable = true,
 	})
+	-- Side, Offset, Anchor, the offsets and Strata are fine placement rows, shown only behind Show fine placement.
+	K.Store.Account().optionsFinePlacement = true
 	K.Options.Open("Elements")
 	settle(env)
 	local list = labels(ns)

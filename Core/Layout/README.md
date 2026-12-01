@@ -157,6 +157,8 @@ The defaults themselves are layered: the element's registered position, then the
 
 A saved value that is not allowed, such as from a damaged or hand-edited profile, gives the default and one devlog line.
 
+In the settings window, the rows for `anchor`, `x`, `y`, `strata`, `side`, `offset`, `matchWidth`, `matchHeight`, `extraWidth`, `extraHeight` and the `link` fields (points, attached offsets, match targets and snap) are fine placement rows. They show only while the account's **Show fine placement** switch is on; the fields themselves, and Layout Mode, work the same either way. `KstyleUI_Options/README.md` lists the rows.
+
 ### Attaching elements
 
 On an element's Options rows, **Attach to** chooses a target, **Side** chooses one of four sides, centred or lined up at either edge (`Layout.SideOptions()`), **Offset** sets the gap and **Match width** / **Match height** follow its dimensions. **Extra width** and **Extra height** adjust a matched dimension in root units. These rows use the same controls as every other element setting and build when the page opens. An absent link leaves today's layout unchanged; choosing or clearing a link never rewrites `anchor`, `x`, `y` or the element's own saved width and height. A missing target, a module switched off, `SetLive(false)` or `shown = "never"` restores that saved place and size, and the link returns when the target does. Temporary visibility rules leave the attachment in place.

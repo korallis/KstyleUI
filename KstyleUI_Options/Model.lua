@@ -47,7 +47,14 @@ local function Scoped(settings, scope)
 	return setmetatable({ [scope.key] = scope.value }, { __index = settings })
 end
 
+function Model.FinePlacement()
+	return K.Store.Account().optionsFinePlacement == true
+end
+
 function Model.IsShown(item, searching)
+	if item.advanced and not searching and not Model.FinePlacement() then
+		return false
+	end
 	if not item.showWhen then
 		return true
 	end
@@ -281,7 +288,7 @@ local function Copy(value)
 end
 Model.Copy = Copy
 
-local FIELDS = { "min", "max", "step", "shown", "options", "hasAlpha", "maxLetters", "scope", "pin" }
+local FIELDS = { "min", "max", "step", "shown", "options", "hasAlpha", "maxLetters", "scope", "pin", "advanced" }
 
 local function OrderItems(item, row)
 	local out, options = {}, {}
