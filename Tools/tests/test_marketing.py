@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -14,8 +15,9 @@ MARKETING = ROOT / "docs" / "media" / "marketing"
 WEB, STORE = MARKETING / "web", MARKETING / "store"
 MASTER = ROOT / "docs" / "store" / "description.md"
 RAW = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
-# The README is read on the repository page, which shows the default branch; its poster links open the loops there.
-POSTER_HOST = "https://raw.githubusercontent.com/korallis/KstyleUI/staging/"
+# README poster links open each loop on the raw file host at one full commit id, so a README read on any branch, tag or
+# old commit opens the loops it was made with.
+POSTER_HOST, COMMIT = r"https://raw\.githubusercontent\.com/korallis/KstyleUI/{}/", "[0-9a-f]{40}"
 DISCORD = "https://discord.gg/A5qqGZEXyN"
 ICON_RELEASES = "https://github.com/korallis/KstyleUI/releases/latest"  # the one allowed releases link: the icon pack's page, never a file
 GIF_CAP = 2_500_000  # CurseForge silently rejects a 3.8 MB GIF; keep well under its 3 MB
@@ -48,7 +50,7 @@ def image_sources(page):
 
 def link_targets(page):
     targets = [target.removeprefix(RAW).split("?")[0] for target in
-               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(?:' + re.escape(POSTER_HOST) + r')?(docs/[^"]+)"', page)]
+               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(?:' + POSTER_HOST.format(COMMIT) + r')?(docs/[^"]+)"', page)]
     return [ROOT / target for target in targets if Path(target).suffix in (".avif", ".gif", ".webp", ".jpg")]
 
 
@@ -139,11 +141,22 @@ class MarketingImages(unittest.TestCase):
 
     def test_poster_links_open_their_own_file_and_say_what_a_click_does(self):
         """GitHub's file viewer shows no AVIF, and a ?raw=true link clicked on the README page opens an error page,
-        so the README links each poster to its file on raw.githubusercontent.com, where it plays. The poster is the
-        link's only content, so its alt names the action for screen readers."""
+        so the README links each poster to its file on raw.githubusercontent.com, where it plays. The owner chose to
+        pin those links to one commit that holds the README's own pictures. The poster is the link's only content,
+        so its alt names the action for screen readers."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        rows = re.findall(r'<a href="' + re.escape(POSTER_HOST) + r'docs/media/marketing/web/([a-z]+)\.(avif|webp)"><img '
+        rows = re.findall(r'<a href="' + POSTER_HOST.format(f"({COMMIT})") + r'(docs/media/marketing/web/([a-z]+)\.(avif|webp))"><img '
                           r'src="docs/media/marketing/web/poster-([a-z]+)\.webp" width="\d+" alt="([^"]+)"', readme)
+        commits = {commit for commit, *_ in rows}
+        self.assertEqual(len(commits), 1, "Fix: every poster links to the same commit")
+        commit = commits.pop()
+        if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT).returncode:
+            self.skipTest("the pinned commit is not in this clone's history")
+        for _, path, *_ in rows:
+            pinned = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True).stdout
+            self.assertEqual(pinned, (ROOT / path).read_bytes(),
+                             f"Fix: commit the new art, then rerun --pages so {path} links to the commit holding it")
+        rows = [(target, ext, poster, alt) for _, _, target, ext, poster, alt in rows]
         store = M.render(MASTER.read_text(encoding="utf-8"), "store")
         rows += [(target, ext, poster, alt) for alt, poster, target, ext in re.findall(
             r"\[!\[([^\]]+)\]\(" + re.escape(RAW) + r"docs/media/marketing/store/poster-([a-z]+)\.jpg\)\]\("

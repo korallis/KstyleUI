@@ -41,7 +41,14 @@ MASTER = ROOT / "docs" / "store" / "description.md"
 PLATES = ROOT / "docs/media/plates"
 GALLERY_DIR = ROOT / "docs/store/gallery"
 RAW_MAIN = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
-RAW_DEFAULT = "https://raw.githubusercontent.com/korallis/KstyleUI/staging/"  # the branch the repository page shows
+RAW_COMMIT = "https://raw.githubusercontent.com/korallis/KstyleUI/{}/"
+
+
+def media_commit():
+    """The full id of the last commit that changed the README's pictures. Poster links name it, so a README read on
+    any branch, tag or old commit opens the loops it was made with; commit new art, then rerun --pages."""
+    return subprocess.run(["git", "log", "-1", "--format=%H", "--", "docs/media/marketing/web"], cwd=ROOT,
+                          check=True, capture_output=True, text=True).stdout.strip()
 
 # Stills: name -> (source, width). A source "stage:" is a Blender render; any other is a picture under docs/media.
 STILLS = {
@@ -530,6 +537,7 @@ def picture_alt(page, alt, kind, name):
 def render(master, page):
     """The master description as page "github" (README) or "store" (CurseForge and Wago)."""
     out, rows = [], []
+    raw = RAW_COMMIT.format(media_commit()) if page == "github" else None
 
     def flush():
         if rows:
@@ -547,7 +555,7 @@ def render(master, page):
                 # The file itself on raw.githubusercontent.com, where the browser plays it. A relative link opens
                 # GitHub's file viewer, which shows no AVIF, and with ?raw=true the README page's own navigation
                 # answers an error page; only a link to another host leaves that navigation.
-                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{RAW_DEFAULT}{target}"><img src="{poster}" width="{POSTER_WIDTH}" '
+                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{raw}{target}"><img src="{poster}" width="{POSTER_WIDTH}" '
                             f'alt="{html_attr(alt)}"></a></td><td>{inline(text)}</td></tr>')
             else:
                 rows.append(f"[![{alt}]({poster})]({target})\n\n{text}")
