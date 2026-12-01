@@ -58,7 +58,11 @@ def shorten(text, limit=120, sentence=True):
     return result
 
 
-def release_payload(changelog, tag, release_notes="", readme=""):
+def at_tag(tag, path):
+    return subprocess.run(["git", "cat-file", "-e", f"{tag}:{path}"], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def release_payload(changelog, tag, release_notes="", readme="", has_file=None):
     section, date = release_section(changelog, tag)
     groups = re.split(r"^### (\w+)\s*$", section, flags=re.M)
     lists = {name: re.findall(r"^- (.+)$", body, re.M)
@@ -88,7 +92,10 @@ def release_payload(changelog, tag, release_notes="", readme=""):
              "description": description, "fields": fields,
              "footer": {"text": "KstyleUI for WoW Forever · " + date}}
     hero = re.search(r"!\[[^\]]*\]\((?:https://raw\.githubusercontent\.com/korallis/KstyleUI/[^/]+/)?(docs/[^)]+)\)", readme)
-    if hero and (ROOT / hero.group(1)).is_file():
+    # The README is the tag's, so its picture is looked up at the tag too: a picture a later commit deleted still
+    # serves from the tag's raw address.
+    has_file = has_file or (lambda path: (ROOT / path).is_file())
+    if hero and has_file(hero.group(1)):
         embed["image"] = {"url": f"{raw}/{hero.group(1)}"}
     payload = {"embeds": [embed], "flags": 4096, "allowed_mentions": {"parse": []}}
     totals = character_totals(payload)
@@ -189,7 +196,8 @@ def main():
     else:
         payload = release_payload((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), args.tag,
                                   (ROOT / "docs/RELEASE_NOTES.md").read_text(encoding="utf-8"),
-                                  subprocess.check_output(["git", "show", args.tag + ":README.md"], cwd=ROOT).decode("utf-8"))
+                                  subprocess.check_output(["git", "show", args.tag + ":README.md"], cwd=ROOT).decode("utf-8"),
+                                  lambda path: at_tag(args.tag, path))
     if args.message_ids:
         payload = dict(payload, content="", flags=0)
     if args.dry_run:

@@ -5,6 +5,7 @@ import datetime
 import io
 import json
 import re
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -124,6 +125,16 @@ class DiscordPostTests(unittest.TestCase):
         for field in embed['fields']:
             self.assertLessEqual(discord.characters(field['value']), 1024)
         return embed
+
+    def test_repost_takes_the_hero_its_tag_published(self):
+        # A repost reads the tag's README; v0.3.5.6's hero is the banner this repository later deleted, still at the tag.
+        tag = 'v0.3.5.6'
+        if subprocess.run(['git', 'cat-file', '-e', tag], cwd=discord.ROOT, capture_output=True).returncode:
+            self.skipTest(tag + ' is not fetched')
+        readme = subprocess.check_output(['git', 'show', tag + ':README.md'], cwd=discord.ROOT).decode('utf-8')
+        payload = discord.release_payload((discord.ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), tag, '', readme,
+                                          lambda path: discord.at_tag(tag, path))
+        self.assertEqual(payload['embeds'][0]['image']['url'], f'{discord.RAW}/{tag}/docs/media/marketing/banner.jpg')
 
     def test_real_releases_limits_counts_branding_and_links(self):
         for tag, counts in [('v0.2.8', '15 added · 2 changed · 11 fixed'),
