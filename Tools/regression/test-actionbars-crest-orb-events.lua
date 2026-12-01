@@ -1,4 +1,4 @@
--- test-actionbars-crest-orb-events.lua: the glass orb's event animations (KstyleUI_ActionBars/SlabOrb.lua), as the KSTY-507 plan's event table and spec of done ask: a burst in each spell's school when it lands, loaded the first time that school lands, physical included, and the tree's school only for a spell the shared table does not list or whose ID the game hides; only the player's own casts; a sigil while a proc lasts, folding inward as it goes while buffs are readable and vanishing while the game hides them; grey glass and a violet refill arc while the great cooldown is spent and a corona when it returns, at rest too; a flash as combat starts; smaller and without rays at Calm, nothing moving at Off, even mid-burst; events heard only while the orb shows; and no addon code every frame at rest.
+-- test-actionbars-crest-orb-events.lua: the glass orb's event animations (KstyleUI_ActionBars/SlabOrb.lua), as the KSTY-507 plan's event table and spec of done ask: a burst in each spell's school when it lands, loaded the first time that school lands, physical included, and the tree's school only for a spell the shared table does not list or whose ID the game hides; only the player's own casts; a sigil while a proc lasts, folding inward as it goes while buffs are readable and vanishing while the game hides them or the crest fades or hides, a waiting or playing fold included; grey glass and a violet refill arc while the great cooldown is spent and a corona when it returns, at rest too; a flash as combat starts; smaller and without rays at Calm, nothing moving at Off, even mid-burst; events heard only while the orb shows; and no addon code every frame at rest.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Png = dofile("Tools/regression/png.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
@@ -467,11 +467,101 @@ do
 	assert(not fold:IsShown(), "and the restriction lifting folds nothing late")
 
 	Clearcasting(env, 7)
+	Slots.Set(env, "player", nil)
+	K.Options.Write("ActionBars", "crest", false)
+	K.Options.Write("ActionBars", "crest", true)
+	env.RunTimers()
+	assert(orb:IsVisible() and not fold:IsShown(), "a fold queued as the crest hides and shows again before the next frame folds nothing")
+
+	Clearcasting(env, 8)
 	K.Options.Write("Crest", "placement", "free")
 	K.Layout.Set("actionbars.crest", "shown", "never")
 	env.RunTimers()
 	Gone(env)
 	assert(not fold:IsShown(), "a hidden crest folds nothing")
+	Clean(env, K)
+end
+
+-- The fold follows the crest's own visibility gate and the restriction as they change: a fold queued for the next frame is
+-- dropped when the crest fades or the game starts hiding buffs before it plays, and one under way stops and hides the moment
+-- the restriction begins and stays gone when it lifts. A shaman's crest holds the secure totems, so Show the crest switched off
+-- in combat only fades it (alpha 0, still shown) until combat ends.
+do
+	local env, K, ns = New("SHAMAN", { known = { 425336, 8050, 403, 16164, 66842 }, tree = 1, before = function(e)
+		e.C_ActionBar.GetMultiCastBarIndex = function() return 12 end
+		e.GetMultiCastTotemSpells = function(slot) return slot == 1 and 3599 or nil end
+		e.SetMultiCastSpell = function() end
+		e.GetTotemInfo = function() return false, "", 0, 0, 0 end
+		e.GetTotemDuration = function() return { start = 0, finish = 0 } end
+		e.CreateFrame("Frame", "MultiCastActionBarFrame", e.UIParent)
+	end })
+	env.SetTarget(true)
+	env.RunTimers()
+	local orb = assert(Seated(ns, "crestOrb"), "an Elemental shaman's crest shows the glass orb")
+	assert(ns.Totems.OnCrest(), "with the totems seated on the crest")
+	local proc
+	for _, each in ipairs(orb.procs) do
+		proc = #each.fires == 1 and each or proc
+	end
+	local function Focused(instance)
+		Slots.Set(env, "player", { { id = 16246, auraInstanceID = instance, start = env._now, duration = 15 } })
+	end
+	Focused(1)
+	Gone(env)
+	local fold = assert(proc.fold, "Clearcasting leaving a shown crest folds")
+	Finish(fold.full)
+
+	env.SetCombat(true)
+	Focused(2)
+	K.Options.Write("ActionBars", "crest", false)
+	env.RunTimers()
+	assert(ns.Slab.hub:IsShown() and ns.Slab.hub:GetAlpha() == 0 and not ns.Slab.HubShown(), "in combat Show the crest off only fades the totems' crest")
+	Gone(env)
+	assert(not fold:IsShown(), "a proc leaving the faded crest folds nothing")
+	K.Options.Write("ActionBars", "crest", true)
+	env.RunTimers()
+	assert(not fold:IsShown(), "switched back on in combat, the crest stays faded and plays no fold late")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(ns.Slab.HubShown() and not fold:IsShown(), "nor when combat ends and the crest shows again")
+
+	env.SetCombat(true)
+	Focused(3)
+	Slots.Set(env, "player", nil)
+	K.Options.Write("ActionBars", "crest", false)
+	K.Options.Write("ActionBars", "crest", true)
+	env.RunTimers()
+	assert(not fold:IsShown(), "a fold queued as the crest fades out and back folds nothing")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(ns.Slab.HubShown() and not fold:IsShown(), "nor once the crest shows again")
+	Focused(4)
+	Gone(env)
+	assert(fold:IsShown() and fold.full:IsPlaying(), "the next readable departure folds again")
+	Finish(fold.full)
+
+	Focused(5)
+	Slots.Set(env, "player", nil)
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not fold:IsShown(), "a fold queued as the game starts hiding buffs folds nothing")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not fold:IsShown(), "and nothing folds when the restriction lifts")
+
+	Focused(6)
+	Gone(env)
+	assert(fold:IsShown() and fold.full:IsPlaying(), "a readable departure folds")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(not fold:IsShown() and not fold.full:IsPlaying(), "a fold under way stops and hides as the game starts hiding buffs")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	assert(not fold:IsShown() and not fold.full:IsPlaying(), "and does not restart when the restriction lifts")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 	Clean(env, K)
 end
 

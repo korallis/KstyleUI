@@ -546,8 +546,12 @@ local function Once(t, group)
 	return group
 end
 
+local function Live(p)
+	return Orb.live == true and Orb.piece == p and p:IsVisible() and Medals.Live(p) == true
+end
+
 local function Fold(p, lit, watch, size, color)
-	if Medals.Restricted() or watch:IsPlaying() or not Effects.Allows("flare") or not p:IsVisible() then
+	if Medals.Restricted() or watch:IsPlaying() or not Effects.Allows("flare") or not Live(p) then
 		return
 	end
 	local t = lit.fold
@@ -577,13 +581,19 @@ function Watch(p, lit, size, color)
 	local watch = ns.Slab.Group(Medals.Layer(lit, lit:GetFrameLevel()), "REPEAT")
 	ns.Slab.Fade(watch, 1, 1, 1)
 	watch:SetScript("OnStop", function()
-		if not Medals.Restricted() and C_Timer and C_Timer.After then
+		if not Medals.Restricted() and Live(p) and C_Timer and C_Timer.After then
+			local mark = {}
+			lit.settling = mark
 			C_Timer.After(0, function()
-				Fold(p, lit, watch, size, color)
+				if lit.settling == mark then
+					lit.settling = nil
+					Fold(p, lit, watch, size, color)
+				end
 			end)
 		end
 	end)
 	lit:AddAuraShownAnimation(watch)
+	p.watched[#p.watched + 1] = lit
 end
 
 local function Landing(p, school)
@@ -672,6 +682,21 @@ local function Quiet(t)
 	end
 end
 
+local function Cancel(p)
+	for _, lit in ipairs(p and p.watched or NONE) do
+		lit.settling = nil
+	end
+	for _, t in ipairs(p and p.folds or NONE) do
+		Quiet(t)
+	end
+end
+
+local function Restrict()
+	if Medals.Restricted() then
+		Cancel(Orb.piece)
+	end
+end
+
 local function Level()
 	local token, moving, locked = Corona(), Effects.Allows("flare"), Medals.Restricted()
 	for p in pairs(BUILT) do
@@ -709,14 +734,15 @@ function Orb.Relisten()
 		return
 	end
 	Orb.live = live
-	for _, t in ipairs(p and not live and p.folds or NONE) do
-		Quiet(t)
+	if not live then
+		Cancel(p)
 	end
 	Events.UnregisterAll(OWNER)
 	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
 	if live then
 		Events.RegisterUnit(OWNER, "UNIT_SPELLCAST_SUCCEEDED", Cast, "player")
 		Events.Register(OWNER, "PLAYER_REGEN_DISABLED", Orb.Start)
+		Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Restrict)
 		K.Callbacks.Register("EffectsLevelChanged", OWNER, Level)
 	end
 end
@@ -731,7 +757,7 @@ function Orb.Build(parent, spec, level)
 	local at = class.levels
 	local p = Medals.Piece(parent, level, OPENING)
 	local light = 2 * RADIUS * BODY
-	p.race, p.radius, p.light, p.flares, p.bursts, p.folds, p.effects = race, RADIUS, light, FLARES, {}, {}, level + at.flare + 1
+	p.race, p.radius, p.light, p.flares, p.bursts, p.folds, p.watched, p.effects = race, RADIUS, light, FLARES, {}, {}, {}, level + at.flare + 1
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
 	p.add(Medals.Texture(p, "BORDER", 0, "orbVessel" .. race, "white", OPENING * VESSEL))
 	p.add(Medals.Texture(p, "BORDER", -1, "glassOrb", "white", light))
