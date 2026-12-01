@@ -25,10 +25,12 @@ class SpellSchoolsTest(unittest.TestCase):
         self.assertIn(8050, found[4], "Flame Shock is fire")
         self.assertIn(3599, found[4], "Searing Totem is fire")
 
-    def test_physical_spells_are_left_to_the_fallback(self):
+    def test_physical_spells_are_listed_as_physical(self):
+        # The crest orb tells a known physical spell from an unknown one, so physical spells are listed, not left out.
         data = json.loads(gen.DATA.read_text(encoding="utf-8"))
-        listed = {n for ids in gen.schools(data).values() for n in ids}
-        self.assertNotIn(5215, listed, "Prowl is physical")
+        found = gen.schools(data)
+        self.assertIn(5215, found[1], "Prowl is physical")
+        self.assertIn(1752, found[1], "Sinister Strike is physical")
 
     def test_a_mixed_school_takes_the_first_in_the_combat_text_order(self):
         self.assertEqual(gen.primary(20), 4)

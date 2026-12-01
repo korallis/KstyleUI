@@ -440,7 +440,7 @@ The orb answers the player's own events:
 
 | Event | What plays |
 | --- | --- |
-| A spell lands (the player's `UNIT_SPELLCAST_SUCCEEDED`) | A burst in the spell's school over the orb (`glassBurst<School>`, 1.04 times the light, so it stays on the glass and clear of the level badge). Every class's spells land in their own school, read from the shared spell-school table (`KstyleUI.SpellSchools` in `Core/SpellSchools.lua`, which the Meters module reads too), whatever the tree: an Enhancement shaman's Flame Shock lands in Fire. A physical spell, which the table leaves out, and a spell whose ID is secret take the tree's burst school from the table above. Auto Shot, Shoot and Attack play nothing. |
+| A spell lands (the player's `UNIT_SPELLCAST_SUCCEEDED`) | A burst in the spell's school over the orb (`glassBurst<School>`, 1.04 times the light, so it stays on the glass and clear of the level badge). Every class's spells land in their own school, read from the shared spell-school table (`KstyleUI.SpellSchools` in `Core/SpellSchools.lua`, which the Meters module reads too), whatever the tree: an Enhancement shaman's Flame Shock lands in Fire. The table lists physical spells too, so Sinister Strike lands in the Physical burst; a spell the table does not list and a spell whose ID is secret take the tree's burst school from the table above. Auto Shot, Shoot and Attack play nothing. |
 | Combat starts (`PLAYER_REGEN_DISABLED`) | A corona in the tree's colour (a ring at the glass's rim with short rays, 1.04 times the light) flashes at the rim |
 | A proc's aura shows, then goes | Its sigil turns round the glass while the aura lasts, and goes with it |
 | The great cooldown is spent | The light turns grey and the violet arc starts to refill |

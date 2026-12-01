@@ -161,7 +161,8 @@ do
 end
 
 -- Every class lands its own spells in their own schools: a Enhancement shaman's Flame Shock in fire, though the tree's own burst
--- is nature, and a rogue's Sinister Strike, a physical spell with no school, in the Assassination tree's nature burst.
+-- is nature, and a rogue's Sinister Strike, a physical spell, in the physical burst, though the Assassination tree's is nature;
+-- the rogue's Hearthstone, which the spell-school table does not list, and a Sinister Strike the game hides take the tree's.
 do
 	local env, K, ns = New("SHAMAN", { known = { 425336, 8050, 403 }, tree = 2 })
 	env.SetTarget(true)
@@ -179,7 +180,13 @@ do
 	env.RunTimers()
 	orb = assert(Seated(ns, "crestOrb"), "an Assassination rogue's crest shows the orb")
 	Cast(env, 1752)
-	assert(Shown(orb) == "Nature", "Sinister Strike, a physical spell, lands in the Assassination tree's nature burst (" .. Shown(orb) .. ")")
+	assert(Shown(orb) == "Physical", "Sinister Strike, a physical spell, lands in the physical burst (" .. Shown(orb) .. ")")
+	Finish(orb.landings.Physical.full)
+	Cast(env, 8690)
+	assert(Shown(orb) == "Nature", "Hearthstone, a spell the table does not list, lands in the Assassination tree's nature burst (" .. Shown(orb) .. ")")
+	Finish(orb.landings.Nature.full)
+	Cast(env, env.Secret(1752))
+	assert(Shown(orb) == "Nature", "a Sinister Strike the game hides lands in the tree's nature burst (" .. Shown(orb) .. ")")
 	Clean(env, K)
 end
 
@@ -233,6 +240,42 @@ do
 	K.Options.Write("Medallions", "motion", "full")
 	env.RunTimers()
 	assert(File(orb.bursts[1]) == "Corona" and File(orb.start) == "Corona", "back at Full both have their rays again")
+	Clean(env, K)
+end
+
+-- Calm stays ray-free through a boss pull's aura restriction: a combat-start flash drawn at Full, then motion set to Calm while
+-- aura data is secret, flashes the ray-free corona, and so does the great cooldown's return flare. A proc's flare lives in the
+-- engine's aura slot, which refuses addon calls while restricted, so it takes the ray-free corona once the restriction lifts.
+do
+	local env, K, _, orb = Mage()
+	env.SetCombat(true)
+	env.FireEvent("PLAYER_REGEN_DISABLED")
+	assert(File(orb.start) == "Corona", "at Full combat start flashes the corona with rays")
+	Finish(orb.start.full)
+	env.SetCombat(false)
+	env.FireEvent("PLAYER_REGEN_ENABLED")
+	env._aurasSecret = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	K.Options.Write("Medallions", "motion", "calm")
+	env.RunTimers()
+	env.SetCombat(true)
+	env.FireEvent("PLAYER_REGEN_DISABLED")
+	assert(orb.start:IsShown() and orb.start.calm:IsPlaying() and File(orb.start) == "CoronaCalm",
+		"at Calm under the restriction combat start flashes the ray-free corona (" .. tostring(File(orb.start)) .. ")")
+	local own, fed = nil, {}
+	for _, t in ipairs(orb.bursts) do
+		if t.fed then fed[#fed + 1] = t else own = own or t end
+	end
+	assert(own and File(own) == "CoronaCalm", "and the great cooldown's return flare is the ray-free corona")
+	assert(#fed > 0, "the mage's procs have flares in their aura slots")
+	env.SetCombat(false)
+	env.FireEvent("PLAYER_REGEN_ENABLED")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env.RunTimers()
+	for _, t in ipairs(fed) do
+		assert(File(t) == "CoronaCalm", "with the restriction lifted each proc's flare is the ray-free corona too")
+	end
 	Clean(env, K)
 end
 

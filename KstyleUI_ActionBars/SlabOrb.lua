@@ -26,7 +26,7 @@ local SHOWS = {
 	window = { ready = 1, spent = 1 },
 }
 local UNSEEN = { [75] = true, [5019] = true, [6603] = true }
-local SCHOOLS = { [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
+local SCHOOLS = { [1] = "Physical", [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
 local CLASSES = {
 	MAGE = {
 		levels = { spent = 3, ready = 3, timer = 3, flare = 4, procs = 5, overlay = 26 },
@@ -357,7 +357,9 @@ local function Corona()
 end
 
 local function Flares(p, lit, level, color)
-	for _, t in ipairs(Medals.Flare(p, lit, level, Corona(), p.light * CORONA)) do
+	local token = Corona()
+	for _, t in ipairs(Medals.Flare(p, lit, level, token, p.light * CORONA)) do
+		t.corona, t.fed = token, lit.container ~= nil
 		t:SetVertexColor(Tokens.Color(color))
 		p.bursts[#p.bursts + 1] = t
 	end
@@ -572,10 +574,18 @@ function Orb.Land(spell)
 	Play(Landing(p, school or Named(p.school).burst))
 end
 
+local function Recoat(t, token)
+	if t.corona ~= token then
+		t:SetTexture(Path(token))
+		t.corona = token
+	end
+end
+
 function Flash(p)
 	local t = p.start
 	if not t then
 		t = Effect(p, Corona(), p.light * START, Named(p.school).color)
+		t.corona = Corona()
 		t.full = Once(t, ns.Slab.Group(t))
 		ns.Slab.Grow(t.full, 0.85, 1.1, START_FULL)
 		ns.Slab.Fade(t.full, 0.9, 0, START_FULL)
@@ -611,14 +621,13 @@ end
 local function Level()
 	local token, moving, locked = Corona(), Effects.Allows("flare"), Medals.Restricted()
 	for p in pairs(BUILT) do
-		if p.corona ~= token and not locked then
-			p.corona = token
-			for _, t in ipairs(p.bursts) do
-				t:SetTexture(Path(token))
+		for _, t in ipairs(p.bursts) do
+			if not (t.fed and locked) then
+				Recoat(t, token)
 			end
-			if p.start then
-				p.start:SetTexture(Path(token))
-			end
+		end
+		if p.start then
+			Recoat(p.start, token)
 		end
 		for _, t in pairs(moving and NONE or p.landings or NONE) do
 			Quiet(t)
@@ -756,7 +765,6 @@ function Orb.Build(parent, spec, level)
 	p.swap = Swap
 	Swap(p, spec.window and "window" or "ready", true)
 	p:HookScript("OnShow", Settle)
-	p.corona = Corona()
 	BUILT[p] = true
 	return p
 end
