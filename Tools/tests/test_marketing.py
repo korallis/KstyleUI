@@ -45,9 +45,9 @@ def image_sources(page):
 
 
 def link_targets(page):
-    return [ROOT / target.removeprefix(RAW) for target in
-            re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(docs/[^"]+)"', page)
-            if (ROOT / target.removeprefix(RAW)).suffix in (".avif", ".gif", ".webp", ".jpg")]
+    targets = [target.removeprefix(RAW).split("?")[0] for target in
+               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(docs/[^"]+)"', page)]
+    return [ROOT / target for target in targets if Path(target).suffix in (".avif", ".gif", ".webp", ".jpg")]
 
 
 def fenced_description(path):
@@ -79,6 +79,10 @@ class MarketingImages(unittest.TestCase):
             for path, fmt in ((WEB / f"{name}.webp", "WEBP"), (STORE / f"{name}.jpg", "JPEG")):
                 with Image.open(path) as image:
                     self.assertEqual((image.format, image.width), (fmt, width), path.name)
+            source = M.STILLS[name][0]
+            if not source.startswith("stage:"):  # a test render carries its source label on a band under it
+                with Image.open(ROOT / "docs/media" / source) as raw, Image.open(WEB / f"{name}.webp") as image:
+                    self.assertGreater(image.height, round(raw.height * width / raw.width), name)
         for name in M.POSTERS:
             for path in (WEB / f"poster-{name}.webp", STORE / f"poster-{name}.jpg"):
                 with Image.open(path) as image:
@@ -88,6 +92,8 @@ class MarketingImages(unittest.TestCase):
         self.assertLess(M.SOCIAL.stat().st_size, 1_000_000, "GitHub refuses a link preview picture of 1 MB or more")
 
     def test_loops_are_animated_one_width_and_the_store_ones_short(self):
+        for name in (*M.CLIPS, *M.DRIVEN):
+            self.assertLessEqual((STORE / f"{name}.gif").stat().st_size, GIF_CAP, name + ": fix: shorten its STORE_CUT")
         if Image is None:
             self.skipTest("Pillow")
         for name in (*M.CLIPS, *M.DRIVEN):
@@ -95,10 +101,9 @@ class MarketingImages(unittest.TestCase):
                 self.assertEqual(image.format, "AVIF", name)
                 self.assertGreater(image.n_frames, 1, name)
                 self.assertEqual(image.width, M.CLIP_WIDTH + 32, name)
-            path = STORE / f"{name}.gif"
-            self.assertLessEqual(path.stat().st_size, GIF_CAP, name + ": fix: shorten its STORE_CUT")
-            with Image.open(path) as image:
+            with Image.open(STORE / f"{name}.gif") as image:
                 self.assertEqual(image.width, M.STORE_LOOP_WIDTH, name)
+                self.assertGreater(image.n_frames, 1, name)
                 total = 0
                 for frame in range(image.n_frames):
                     image.seek(frame)
@@ -126,6 +131,16 @@ class MarketingImages(unittest.TestCase):
             for path in named:
                 self.assertTrue(path.is_file(), f"{path} is named but missing")
             self.assertEqual({path.name for path in named if path.parent == folder}, names)
+
+    def test_readme_poster_links_open_the_loop_file(self):
+        """GitHub's file viewer shows a loop as a still and once answered with an error page; ?raw=true takes the
+        click to the file itself, at the revision the reader is on, where it plays."""
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        targets = re.findall(r'<a href="(docs/media/marketing/[^"]+)"><img src="docs/media/marketing/web/poster-', readme)
+        self.assertEqual(len(targets), len(M.POSTERS))
+        for target in targets:
+            self.assertTrue(target.endswith("?raw=true"), target)
+            self.assertTrue((ROOT / target.removesuffix("?raw=true")).is_file(), target)
 
     def test_pages_stay_light(self):
         """The owner asked for "highly optimised" pages: GitHub fetches every README picture as the page opens, so
@@ -195,7 +210,7 @@ class MarketingImages(unittest.TestCase):
         self.assertEqual({p.name for p in M.GALLERY_DIR.glob("*.*")}, {name for name, _, _ in M.GALLERY})
         for name, source, width in M.GALLERY:
             path = M.GALLERY_DIR / name
-            if width is None:
+            if width is None and source not in M.TEST_RENDERS:
                 self.assertEqual(path.read_bytes(), (ROOT / "docs/media" / source).read_bytes(), name)
             if path.suffix == ".gif":
                 self.assertLessEqual(path.stat().st_size, GIF_CAP, name)
@@ -209,6 +224,10 @@ class MarketingImages(unittest.TestCase):
             blender = M.STILLS.get(name, ("",))[0].startswith("stage:")
             label = "blender render" if blender else "test render over an in-game screenshot"
             self.assertIn(label, alt.lower(), name)
+        for name, alt in M.STORE_ALT.items():
+            self.assertIn(name, M.STORE_CUT)
+            self.assertIn("test render over an in-game screenshot", alt.lower(), name)
+            self.assertIn(alt, M.render(master, "store"), name)
 
     def test_pictured_icon_pack_is_disclosed(self):
         notice = "Icons in {} are the optional AI-made icon pack, not art shipped in the addon."

@@ -52,6 +52,7 @@ STILLS = {
 }
 # The in-game screenshot behind the Blender words: the HUD and the cobbles above it, with no name over the words.
 HERO_CROP = (1720, 915, 3400, 1440)
+STAGE_PPU = 2  # the density the setup and settings windows render at for the Blender strip
 WEB_QUALITY, POSTER_QUALITY, LOOP_QUALITY, STORE_QUALITY = 80, 70, 55, 84
 OPEN_LOOP = "trackers"
 POSTER_WIDTH, STORE_LOOP_WIDTH, STORE_SECONDS = 360, 640, 5.0
@@ -60,6 +61,13 @@ POSTER_WIDTH, STORE_LOOP_WIDTH, STORE_SECONDS = 360, 640, 5.0
 POSTERS = {"crowns": 4.3, "effects": 1.3, "casts": 2.0, "rest": 0.0, "raid": None, "map": 0.0}
 STORE_CUT = {"trackers": (2.6, 6.5), "crowns": (0.0, 4.6), "effects": (0.0, 3.9), "casts": (0.0, 3.35),
              "rest": (0.0, 4.71), "map": (0.0, 4.94)}
+# What a store cut shows, for its alt text where the cut leaves out beats the master's alt names.
+STORE_ALT = {
+    "trackers": "KstyleUI test render over an in-game screenshot: a warlock's Curses burning down the crest ring as they tick",
+    "crowns": "KstyleUI test render over an in-game screenshot: a rogue's crown of blades filling with combo points, then a finisher spending them",
+    "effects": "KstyleUI test render over an in-game screenshot: the crest catching fire on a big cooldown, then the glyph tide filling it",
+    "casts": "KstyleUI test render over an in-game screenshot: a target's cast bar naming who the spell is aimed at, then YOU",
+}
 # Store gallery uploads, in order: (file, source under docs/media, width or None to copy). The first is the in-game
 # screenshot, as CurseForge asks for one; stills come at full size and loops as the store GIFs.
 GALLERY = [
@@ -117,17 +125,6 @@ def climb(scene, top, env=None, gain=0.35, peak=0.56, spend=True):
     if spend:
         shots.append((scene, {**env, "RENDER_PIPS": f"{top},0"}, clock, times(0, 0.49), 600))
     return shots
-
-
-def story(scene, env, clock, beats, fast):
-    """Shots for a story played at full speed through each (start, stop, hold) beat, fast seconds a frame between."""
-    shots, last = [], None
-    for start, stop, hold in beats:
-        if last is not None:
-            shots.append((scene, env, clock, times(last + fast, start - fast, fast), 0))
-        shots.append((scene, env, clock, times(start, stop), hold))
-        last = stop
-    return [shot for shot in shots if shot[3]]
 
 
 CLIPS = {
@@ -196,17 +193,30 @@ def source_label(draw, xy, size):
     draw.text(xy, "KstyleUI test render over an in-game screenshot", font=font(BODY, size), fill=MUTED)
 
 
+def labelled(image):
+    """A test render with the source label on a forged band under it, sized to read at the picture's width."""
+    from PIL import ImageDraw
+    size = max(13, image.width // 60)
+    band = round(size * 1.8)
+    out = gradient(image.width, image.height + band, FORGED, FORGED)
+    out.paste(image.convert("RGB"), (0, 0))
+    source_label(ImageDraw.Draw(out), (round(size * 0.7), image.height + round(size * 0.3)), size)
+    return out
+
+
 def saved(path):
     print(f"{path.relative_to(OUT).as_posix()} {path.stat().st_size} bytes")
     return path
 
 
-def save_still(image, name, width):
-    """One picture as a WebP for GitHub and a JPEG for the stores, at width."""
+def save_still(image, name, width, label):
+    """One picture as a WebP for GitHub and a JPEG for the stores, at width, with the source label when label."""
     from PIL import Image
     image = image.convert("RGB")
     if image.width != width:
         image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
+    if label:
+        image = labelled(image)
     WEB.mkdir(parents=True, exist_ok=True)
     STORE.mkdir(parents=True, exist_ok=True)
     image.save(WEB / f"{name}.webp", "WEBP", quality=WEB_QUALITY, method=6)
@@ -217,26 +227,27 @@ def save_still(image, name, width):
 
 def stage(work):
     """The Blender renders: hero.png, steps.png and social.png in work, from the inputs stage.py reads."""
-    from PIL import Image, ImageChops
+    from PIL import Image
     inputs = work / "in"
     inputs.mkdir()
     with Image.open(README_MEDIA / "game_medallions_hero.jpg") as image:
         image.crop(HERO_CROP).save(inputs / "hero_plate.png")
-    for scene, name in (("gallery_setup", "setup"), ("gallery_options", "options")):
-        # The first window of each gallery scene, cut at its edge on the scene's flat ground. --report, not --strict:
-        # the settings preview names two pieces of client art a render cache may lack, which the strip is too small
-        # to show.
+    spec = importlib.util.spec_from_file_location("gallery", ROOT / "Tools/render/gallery.py")
+    gallery = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gallery)
+    for scene, frame, name in (("gallery_setup", "setup_welcome", "setup"), ("gallery_options", "options_window", "options")):
+        # The window the gallery scene names, cut at the rect it records, as gallery.py cuts it. --report, not
+        # --strict: the settings preview names two pieces of client art a render cache may lack, which the strip is
+        # too small to show.
         shot = work / f"{scene}.png"
-        run = subprocess.run(["bash", "Tools/render/shoot.sh", scene, "--report", "--ppu", "2", "--out", shot.as_posix()],
+        run = subprocess.run(["bash", "Tools/render/shoot.sh", scene, "--report", "--ppu", str(STAGE_PPU), "--out", shot.as_posix()],
                              cwd=ROOT, capture_output=True, text=True, env={**os.environ, "RENDER_OUTDIR": work.as_posix()})
         if run.returncode:
             raise SystemExit(f"{scene}: shoot.sh exited {run.returncode}\n{run.stdout[-3000:]}{run.stderr[-3000:]}")
+        entry = next(f for f in json.loads((work / f"{scene}.json").read_text(encoding="utf-8"))["frames"] if f["name"] == frame)
         with Image.open(shot) as image:
-            image = image.convert("RGB")
-            quarter = image.crop((0, 0, image.width * 9 // 16, image.height * 9 // 16))
-            ground = Image.new("RGB", quarter.size, image.getpixel((4, 4)))
-            edge = ImageChops.difference(quarter, ground).convert("L").point(lambda v: 255 if v > 12 else 0).getbbox()
-            image.crop(edge).save(inputs / f"{name}.png")
+            box = gallery.crop_box(entry["rect"], entry.get("pad", 14), STAGE_PPU, image.width, image.height)
+            image.convert("RGB").crop(box).save(inputs / f"{name}.png")
     run = subprocess.run([os.environ.get("BLENDER", "blender"), "--background", "--factory-startup", "--python-exit-code", "1",
                           "--python", (ROOT / "Tools/media/blender/stage.py").as_posix(), "--",
                           ROOT.as_posix(), inputs.as_posix(), work.as_posix()],
@@ -253,7 +264,7 @@ def make_stills():
         for name, (source, width) in STILLS.items():
             path = work / (source.split(":")[1] + ".png") if source.startswith("stage:") else ROOT / "docs/media" / source
             with Image.open(path) as image:
-                save_still(image, name, width)
+                save_still(image, name, width, label=not source.startswith("stage:"))
         with Image.open(work / "social.png") as image:
             image.convert("RGB").save(SOCIAL, "JPEG", quality=90, optimize=True, progressive=True)
         saved(SOCIAL)
@@ -443,16 +454,23 @@ def rounded_paste(img, thumb, xy, radius=14):
         [xy[0], xy[1], xy[0] + thumb.width, xy[1] + thumb.height], radius=radius, outline=EDGE, width=2)
 
 
+TEST_RENDERS = {source for source, _ in STILLS.values() if not source.startswith("stage:")}
+
+
 def make_gallery():
     from PIL import Image
     GALLERY_DIR.mkdir(parents=True, exist_ok=True)
     for old in GALLERY_DIR.glob("*.*"):
         old.unlink()
     for name, source, width in GALLERY:
-        if width:
+        if width or source in TEST_RENDERS:
             with Image.open(ROOT / "docs/media" / source) as image:
-                image.resize((width, round(image.height * width / image.width)), Image.LANCZOS).save(
-                    GALLERY_DIR / name, quality=87, optimize=True, progressive=True)
+                image = image.convert("RGB")
+                if width:
+                    image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
+                if source in TEST_RENDERS:
+                    image = labelled(image)
+                image.save(GALLERY_DIR / name, quality=87, optimize=True, progressive=True)
         else:
             shutil.copyfile(ROOT / "docs/media" / source, GALLERY_DIR / name)
         print("gallery/" + name)
@@ -493,6 +511,10 @@ def html_attr(text):
     return text.replace("&", "&amp;").replace('"', "&quot;")
 
 
+def picture_alt(page, alt, kind, name):
+    return STORE_ALT.get(name, alt) if page == "store" and kind == "loop" else alt
+
+
 def render(master, page):
     """The master description as page "github" (README) or "store" (CurseForge and Wago)."""
     out, rows = [], []
@@ -506,9 +528,12 @@ def render(master, page):
         if line.startswith("::row "):
             spec, alt, text = (part.strip() for part in line[len("::row "):].split(" | ", 2))
             kind, name = spec.split(":")
+            alt = picture_alt(page, alt, kind, name)
             poster, target = address(page, "pic", name, poster=True), address(page, kind, name)
             if page == "github":
-                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{target}"><img src="{poster}" width="{POSTER_WIDTH}" '
+                # A relative link to a file opens GitHub's file viewer, which can answer with an error page and shows
+                # a loop as a still; ?raw=true sends the click to the file itself, at the revision being read.
+                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{target}?raw=true"><img src="{poster}" width="{POSTER_WIDTH}" '
                             f'alt="{html_attr(alt)}"></a></td><td>{inline(text)}</td></tr>')
             else:
                 rows.append(f"[![{alt}]({poster})]({target})\n\n{text}")
@@ -532,7 +557,7 @@ def render(master, page):
                 continue
             if summary:
                 line = "## " + summary.group(1)
-        out.append(PICTURE.sub(lambda m: f"![{m.group(1)}]({address(page, m.group(2), m.group(3))})", line))
+        out.append(PICTURE.sub(lambda m: f"![{picture_alt(page, *m.groups())}]({address(page, m.group(2), m.group(3))})", line))
     flush()
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip("\n")
 

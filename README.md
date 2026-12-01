@@ -13,7 +13,7 @@
 
 KstyleUI swaps the default UI for one dark forged style, the same on your bars, frames, bags and windows. It's made for World of Warcraft: Forever only, and setup is one window the first time you log in.
 
-*Every other picture is a test render of the addon over my own in-game screenshots. Icons in these pictures are the optional AI-made icon pack, not art shipped in the addon.*
+*The other pictures, apart from the How to use it strip, are test renders of the addon over my own in-game screenshots. Icons in these pictures are the optional AI-made icon pack, not art shipped in the addon.*
 
 ## What it looks like
 
@@ -29,12 +29,12 @@ KstyleUI swaps the default UI for one dark forged style, the same on your bars, 
 *No more little icons. Your buffs, procs, debuffs and cooldowns are part of the crest now: a war horn for warriors, Curses burning down the ring for warlocks, rakes tearing across it for cats.*
 
 <table>
-<tr><td width="360"><a href="docs/media/marketing/web/crowns.avif"><img src="docs/media/marketing/web/poster-crowns.webp" width="360" alt="KstyleUI test render over an in-game screenshot: a rogue's crown of blades and a cat druid's claws filling with combo points"></a></td><td><b>Class crowns.</b> Combo points, stacks and charges fill a crown on the crest: blades for rogues, claws for cats, banners for warriors. I put way too much effort into shamans.</td></tr>
-<tr><td width="360"><a href="docs/media/marketing/web/effects.avif"><img src="docs/media/marketing/web/poster-effects.webp" width="360" alt="KstyleUI test render over an in-game screenshot: fire on a big cooldown, the glyph tide, the cast ring, the kill window and the target lock"></a></td><td><b>Crest effects.</b> A big cooldown sets the crest on fire, your cast runs round the edge and the rim burns red in Execute range.</td></tr>
-<tr><td width="360"><a href="docs/media/marketing/web/casts.avif"><img src="docs/media/marketing/web/poster-casts.webp" width="360" alt="KstyleUI test render over an in-game screenshot: a target's cast bar naming who the spell is aimed at, then YOU, a shield and the interrupt mark"></a></td><td><b>Enemy casts.</b> The cast bar says who a spell is aimed at, or YOU, and shows whether you can kick it.</td></tr>
-<tr><td width="360"><a href="docs/media/marketing/web/rest.avif"><img src="docs/media/marketing/web/poster-rest.webp" width="360" alt="KstyleUI test render over an in-game screenshot: the action bars and player frame fading back out of combat, then back for a target"></a></td><td><b>Quiet at rest.</b> Out of combat your bars fade back so you can see the game. Target something and they're straight back.</td></tr>
-<tr><td width="360"><a href="docs/media/marketing/web/raid.webp"><img src="docs/media/marketing/web/poster-raid.webp" width="360" alt="KstyleUI test render over an in-game screenshot of the raid frames: twenty tiles with missing health, debuffs, a dead and an offline member"></a></td><td><b>Party and raid.</b> The same look, with the debuffs you can dispel up front.</td></tr>
-<tr><td width="360"><a href="docs/media/marketing/web/map.avif"><img src="docs/media/marketing/web/poster-map.webp" width="360" alt="KstyleUI test render over an in-game screenshot, with the game's own map art: a route to the Undercity by road and zeppelin, then the Nearest picker"></a></td><td><b>Map routes.</b> The map plans your route, zeppelins and the tram included, and finds the nearest innkeeper, bank or trainer.</td></tr>
+<tr><td width="360"><a href="docs/media/marketing/web/crowns.avif?raw=true"><img src="docs/media/marketing/web/poster-crowns.webp" width="360" alt="KstyleUI test render over an in-game screenshot: a rogue's crown of blades and a cat druid's claws filling with combo points"></a></td><td><b>Class crowns.</b> Combo points, stacks and charges fill a crown on the crest: blades for rogues, claws for cats, banners for warriors. I put way too much effort into shamans.</td></tr>
+<tr><td width="360"><a href="docs/media/marketing/web/effects.avif?raw=true"><img src="docs/media/marketing/web/poster-effects.webp" width="360" alt="KstyleUI test render over an in-game screenshot: fire on a big cooldown, the glyph tide, the cast ring, the kill window and the target lock"></a></td><td><b>Crest effects.</b> A big cooldown sets the crest on fire, your cast runs round the edge and the rim burns red in Execute range.</td></tr>
+<tr><td width="360"><a href="docs/media/marketing/web/casts.avif?raw=true"><img src="docs/media/marketing/web/poster-casts.webp" width="360" alt="KstyleUI test render over an in-game screenshot: a target's cast bar naming who the spell is aimed at, then YOU, a shield and the interrupt mark"></a></td><td><b>Enemy casts.</b> The cast bar says who a spell is aimed at, or YOU, and shows whether you can kick it.</td></tr>
+<tr><td width="360"><a href="docs/media/marketing/web/rest.avif?raw=true"><img src="docs/media/marketing/web/poster-rest.webp" width="360" alt="KstyleUI test render over an in-game screenshot: the action bars and player frame fading back out of combat, then back for a target"></a></td><td><b>Quiet at rest.</b> Out of combat your bars fade back so you can see the game. Target something and they're straight back.</td></tr>
+<tr><td width="360"><a href="docs/media/marketing/web/raid.webp?raw=true"><img src="docs/media/marketing/web/poster-raid.webp" width="360" alt="KstyleUI test render over an in-game screenshot of the raid frames: twenty tiles with missing health, debuffs, a dead and an offline member"></a></td><td><b>Party and raid.</b> The same look, with the debuffs you can dispel up front.</td></tr>
+<tr><td width="360"><a href="docs/media/marketing/web/map.avif?raw=true"><img src="docs/media/marketing/web/poster-map.webp" width="360" alt="KstyleUI test render over an in-game screenshot, with the game's own map art: a route to the Undercity by road and zeppelin, then the Nearest picker"></a></td><td><b>Map routes.</b> The map plans your route, zeppelins and the tram included, and finds the nearest innkeeper, bank or trainer.</td></tr>
 </table>
 
 Also: nameplates, a damage and threat meter, bags, tooltips, chat and skins for most of Blizzard's windows. Every piece can be switched off in `/kstyle`.
@@ -42,6 +42,8 @@ Also: nameplates, a damage and threat meter, bags, tooltips, chat and skins for 
 ## How to use it
 
 ![Blender render of three steps: install, then the KstyleUI test renders of its setup window and its settings window](docs/media/marketing/web/steps.webp)
+
+*Blender render of three forged plaques around test renders of the setup and settings windows.*
 
 1. Install it with the CurseForge app, the Wago app or WowUp. By hand, unzip it into `World of Warcraft/_forever_/Interface/AddOns`.
 2. Log in. Pick Medallions or Frames, then a layout: DPS, Tank, Healer or Light. Choose your modules, then click **Apply** and **Reload**.

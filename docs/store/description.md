@@ -6,7 +6,7 @@
 
 KstyleUI swaps the default UI for one dark forged style, the same on your bars, frames, bags and windows. It's made for World of Warcraft: Forever only, and setup is one window the first time you log in.
 
-*Every other picture is a test render of the addon over my own in-game screenshots. Icons in these pictures are the optional AI-made icon pack, not art shipped in the addon.*
+*The other pictures, apart from the How to use it strip, are test renders of the addon over my own in-game screenshots. Icons in these pictures are the optional AI-made icon pack, not art shipped in the addon.*
 
 ## What it looks like
 
@@ -30,6 +30,8 @@ Also: nameplates, a damage and threat meter, bags, tooltips, chat and skins for 
 ## How to use it
 
 ![Blender render of three steps: install, then the KstyleUI test renders of its setup window and its settings window](pic:steps)
+
+*Blender render of three forged plaques around test renders of the setup and settings windows.*
 
 1. Install it with the CurseForge app, the Wago app or WowUp. By hand, unzip it into `World of Warcraft/_forever_/Interface/AddOns`.
 2. Log in. Pick Medallions or Frames, then a layout: DPS, Tank, Healer or Light. Choose your modules, then click **Apply** and **Reload**.
