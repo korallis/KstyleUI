@@ -729,6 +729,7 @@ local function Gust(r, spec, level)
 	local feed = Medals.Feed(r.lit.hold or r, spec, level + 3)
 	feed.hold = r.lit.hold
 	local hosts = Medals.Lights(r, feed, level + 3, false)
+	Medals.Restless(feed)
 	local flame, calm = hosts.flame, hosts.calm
 	local gust = Medals.Layer(flame, level + 3)
 	r.gust = Medals.Aura(LOOSE, gust, "auraTrackerGust", 1, nil, nil, nil, nil, { flame = gust, calm = Medals.Layer(calm, level + 3) })
