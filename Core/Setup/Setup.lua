@@ -308,7 +308,7 @@ local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Queue(function()
 		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
-	end)
+	end, Setup.EditMode.Epoch(true))
 end
 
 function Setup.RetryEditMode()

@@ -404,6 +404,29 @@ for _, combat in ipairs({ false, true }) do
 	end
 end
 
+-- A full setup the player applies while a Light backup is still being restored in combat is not an automatic write:
+-- it waits for combat, then writes and activates its layout, and the summary leaves Waiting.
+do
+	local env, K = W.New()
+	local state = { saved = {}, active = 1 }
+	Fake.Install(env, state)
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = false }), "the full setup")
+	env.RunTimers()
+	assert(K.Setup.Apply({ layout = "DPS", modules = {}, light = true }), "the Light setup")
+	env.RunTimers()
+	env.SetCombat(true)
+	assert(K.Profiles.Restore(), "Restore backup in combat")
+	assert(K.Setup.Apply({ layout = "Tank", modules = {}, light = false }), "the Tank setup in the same combat")
+	assert(K.Setup.EditMode.Last().state == "waiting", "the summary waits for combat to end")
+	env.RunTimers()
+	env.SetCombat(false)
+	env.RunTimers()
+	local layout, index = Fake.Named(state, "KstyleUI Tank")
+	assert(layout and state.active == index + 2 and state.activated == index + 2, "the Tank setup saves and activates KstyleUI Tank once combat ends")
+	assert(K.Setup.EditMode.Last().state ~= "waiting", "the summary leaves Waiting: " .. tostring(K.Setup.EditMode.Last().state))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- Picking DPS again after Light brings back the module picks from before, and the full Apply writes its Edit Mode
 -- layout and drops the Light setup.
 do

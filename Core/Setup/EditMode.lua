@@ -812,8 +812,8 @@ end
 
 local epoch, restoring = 0, false
 
-function EditMode.Epoch()
-	return not (restoring or Light()) and epoch
+function EditMode.Epoch(asked)
+	return not (restoring and not asked or Light()) and epoch
 end
 
 function EditMode.Restoring()
