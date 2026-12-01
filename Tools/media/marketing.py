@@ -43,8 +43,8 @@ GALLERY_DIR = ROOT / "docs/store/gallery"
 RAW_MAIN = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
 # README poster links open their loops at this commit, so a README read on any branch, tag or old commit opens the
 # loops it was made with. Squash merges leave it off the default branch: the tag readme-media-1 keeps it on GitHub and
-# in every full clone. After changing docs/media/marketing/web, commit, tag that commit readme-media-<next>, push the
-# tag, set this to its full id and run --pages.
+# in every full clone. Only a change to a linked loop or the raid still moves it; docs/media/PUBLISHED.md has the steps,
+# including the project's rule before any tag.
 MEDIA_COMMIT = "8ef659bb7183268cc4b00478d4b5bdd5528dc270"
 RAW_COMMIT = "https://raw.githubusercontent.com/korallis/KstyleUI/{}/"
 
