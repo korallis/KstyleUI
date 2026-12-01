@@ -211,4 +211,7 @@ jobs:
             !.release/.*.zip
           if-no-files-found: error
           include-hidden-files: true
+          # A rerun replaces the zip an earlier attempt uploaded, which would otherwise fail on the name. A rerun whose check
+          # fails uploads nothing and leaves the earlier zip, built and checked from the same commit.
+          overwrite: true
           retention-days: 7

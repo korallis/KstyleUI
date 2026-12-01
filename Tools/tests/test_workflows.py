@@ -547,6 +547,14 @@ class WorkflowsTest(unittest.TestCase):
                     self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                     self.assertEqual(done.stdout.strip(), said)
 
+    def test_a_rerun_replaces_the_checked_zip_an_earlier_attempt_uploaded(self):
+        # Bug fix: the pinned upload refuses a second artifact of one name in a run, so rerunning a nightly run's jobs
+        # failed at this step once the first attempt had uploaded the zip.
+        job = jobs_of((WORKFLOWS / "nightly.yml").read_text(encoding="utf-8"))["lint-python-package"]
+        uploads = [step for step in re.split(r"(?m)^      - ", job) if step.startswith("name: Upload the checked zip\n")]
+        self.assertEqual(len(uploads), 1)
+        self.assertIn("\n          overwrite: true\n", uploads[0], "a rerun must replace the zip an earlier attempt uploaded")
+
     def test_the_checks_job_passes_only_when_every_job_the_change_needs_passed(self):
         # The checks job is the one status a merge waits on: a failed, cancelled or wrongly skipped job must turn it red.
         job = jobs_of((WORKFLOWS / "checks.yml").read_text(encoding="utf-8"))["checks"]
