@@ -13,6 +13,7 @@ Pages.WINDOW_KEY = "Options.Window"
 Pages.GENERAL_SECTIONS = { "HudStyle", "Appearance", "Medallions", "Widgets", "ColorVision", "Integrations", "Setup", "OptionControls", "OptionsPresentation" }
 Pages.ELEMENTS_SECTION = "Layout"
 local APPLY_ON_RELEASE = { ["Appearance.uiScale"] = true }
+local PERCENT = { ["Appearance.uiScale"] = true }
 local HIDDEN_MODULES = { Options = true, ProfileTools = true, LayoutControls = true, Rest = true }
 local MODULE_ORDER = {
 	"UnitFrames", "GroupFrames", "ActionBars", "Crest", "Cooldowns", "Auras", "Nameplates", "CombatText",
@@ -484,8 +485,12 @@ local function GeneralItems()
 		if item.module == "Widgets" and item.key == "ornaments" and K.Store.Module("OptionsPresentation").samples then
 			item.kind = "ornaments"
 		end
-		if item.module and item.key and APPLY_ON_RELEASE[item.module .. "." .. item.key] then
+		local id = item.module and item.key and item.module .. "." .. item.key
+		if id and APPLY_ON_RELEASE[id] then
 			item.defer = true
+		end
+		if id and PERCENT[id] then
+			item.percent = true
 		end
 		if item.module == "HudStyle" and item.key == "style" and K.Store.Module("Setup").looks then
 			table.insert(items, i + 1, { kind = "segmented", page = "General", label = L["Look"], options = looks.Current() and looks.STATUS or looks.CUSTOM,

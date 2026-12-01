@@ -133,6 +133,11 @@ function Slider:Paint()
 	end
 	Widgets.Point(self.knob, "CENTER", self.trackBox, "LEFT", filled, 0)
 	Widgets.SetText(self.readout, Text(self, self.value))
+	local knobX = Widgets.Snap(self, KNOB_SIZE / 2) + filled
+	local half, room = Widgets.TextWidth(self.readout, 0) / 2, self:GetWidth() or 0
+	local shift = 2 * half < room and min(max(knobX, half), room - half) - knobX or 0
+	self.readout:ClearAllPoints()
+	Widgets.Point(self.readout, "BOTTOM", self.knob, "TOP", shift, Widgets.Snap(self, Tokens.Size("gapTiny")))
 end
 
 function Slider:Restyle()
@@ -155,8 +160,6 @@ function Slider:Restyle()
 	self.ring:ClearAllPoints()
 	Widgets.Point(self.ring, "CENTER", self.knob, "CENTER")
 	Widgets.Size(self.ring, KNOB_SIZE, KNOB_SIZE)
-	self.readout:ClearAllPoints()
-	Widgets.Point(self.readout, "BOTTOM", self.knob, "TOP", 0, Widgets.Snap(self, Tokens.Size("gapTiny")))
 	self.minText:ClearAllPoints()
 	Widgets.Point(self.minText, "TOPLEFT", self.trackBox, "BOTTOMLEFT", 0, -Widgets.Snap(self, knob / 2))
 	self.maxText:ClearAllPoints()
