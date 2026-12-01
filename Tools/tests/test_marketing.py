@@ -46,7 +46,7 @@ def image_sources(page):
 
 def link_targets(page):
     targets = [target.removeprefix(RAW).split("?")[0] for target in
-               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(docs/[^"]+)"', page)]
+               re.findall(r"\]\(([^)\s]+)\)\s*$", page, re.M) + re.findall(r'<a href="(?:' + re.escape(M.RAW_DEFAULT) + r')?(docs/[^"]+)"', page)]
     return [ROOT / target for target in targets if Path(target).suffix in (".avif", ".gif", ".webp", ".jpg")]
 
 
@@ -136,11 +136,11 @@ class MarketingImages(unittest.TestCase):
             self.assertEqual({path.name for path in named if path.parent == folder}, names)
 
     def test_poster_links_open_their_own_file_and_say_what_a_click_does(self):
-        """GitHub's file viewer shows a loop as a still and once answered with an error page; ?raw=true takes the
-        click to the file itself, at the revision the reader is on, where it plays. The poster is the link's only
-        content, so its alt names the action for screen readers."""
+        """GitHub's file viewer shows no AVIF, and a ?raw=true link clicked on the README page opens an error page,
+        so the README links each poster to its file on raw.githubusercontent.com, where it plays. The poster is the
+        link's only content, so its alt names the action for screen readers."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        rows = re.findall(r'<a href="docs/media/marketing/web/([a-z]+)\.(avif|webp)\?raw=true"><img '
+        rows = re.findall(r'<a href="' + re.escape(M.RAW_DEFAULT) + r'docs/media/marketing/web/([a-z]+)\.(avif|webp)"><img '
                           r'src="docs/media/marketing/web/poster-([a-z]+)\.webp" width="\d+" alt="([^"]+)"', readme)
         store = M.render(MASTER.read_text(encoding="utf-8"), "store")
         rows += [(target, ext, poster, alt) for alt, poster, target, ext in re.findall(

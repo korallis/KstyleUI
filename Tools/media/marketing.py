@@ -41,6 +41,7 @@ MASTER = ROOT / "docs" / "store" / "description.md"
 PLATES = ROOT / "docs/media/plates"
 GALLERY_DIR = ROOT / "docs/store/gallery"
 RAW_MAIN = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
+RAW_DEFAULT = "https://raw.githubusercontent.com/korallis/KstyleUI/staging/"  # the branch the repository page shows
 
 # Stills: name -> (source, width). A source "stage:" is a Blender render; any other is a picture under docs/media.
 STILLS = {
@@ -543,9 +544,10 @@ def render(master, page):
             alt = ("Play the clip: " if kind == "loop" else "Open the full picture: ") + picture_alt(page, alt, kind, name)
             poster, target = address(page, "pic", name, poster=True), address(page, kind, name)
             if page == "github":
-                # A relative link to a file opens GitHub's file viewer, which can answer with an error page and shows
-                # a loop as a still; ?raw=true sends the click to the file itself, at the revision being read.
-                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{target}?raw=true"><img src="{poster}" width="{POSTER_WIDTH}" '
+                # The file itself on raw.githubusercontent.com, where the browser plays it. A relative link opens
+                # GitHub's file viewer, which shows no AVIF, and with ?raw=true the README page's own navigation
+                # answers an error page; only a link to another host leaves that navigation.
+                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{RAW_DEFAULT}{target}"><img src="{poster}" width="{POSTER_WIDTH}" '
                             f'alt="{html_attr(alt)}"></a></td><td>{inline(text)}</td></tr>')
             else:
                 rows.append(f"[![{alt}]({poster})]({target})\n\n{text}")

@@ -20,7 +20,7 @@ One master description ([docs/store/description.md](../store/description.md)) ma
 
 The map loop needs the client's Kalimdor map art (`RENDER_MAP_ART`), which the machine that made this set lacked, so its two frames were taken from the earlier 800-pixel GIF render, which this set replaced.
 
-The store GIFs keep one beat of each loop (`STORE_CUT`, five seconds at most) at 640 pixels wide; the AVIF loops keep the whole story. `Tools/tests/test_marketing.py` holds the size budgets: the README loads at most 600 KB of pictures when it opens.
+The README's poster links open each loop on the default branch at raw.githubusercontent.com, because GitHub's file viewer shows no AVIF; a README read on another branch or tag opens the default branch's loops. The store GIFs keep one beat of each loop (`STORE_CUT`, five seconds at most) at 640 pixels wide; the AVIF loops keep the whole story. `Tools/tests/test_marketing.py` holds the size budgets: the README loads at most 600 KB of pictures when it opens.
 
 The store gallery (`docs/store/gallery/`) holds the in-game screenshot, the store pictures and the full-size HUD renders, in upload order.
 
