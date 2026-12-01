@@ -1265,9 +1265,7 @@ local function TasksItems()
 	return items
 end
 
--- Session memory only: the Panels page writes nothing but each element's existing shown field, so the rule a Show switch hid is forgotten on reload and On then brings back Always.
 local hiddenRules = {}
--- QoL registers no Layout element, so an off QoL would promise panels that never appear.
 local NO_PANELS = { QoL = true }
 
 local function ModuleRank(module)

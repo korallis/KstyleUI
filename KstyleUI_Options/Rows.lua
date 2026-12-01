@@ -228,7 +228,6 @@ function MAKERS.panel(row)
 	end })
 	Widgets.Point(holder.toggle, "RIGHT", holder, "RIGHT")
 	Widgets.Point(holder.move, "RIGHT", holder.toggle, "LEFT", -Gap(holder), 0)
-	-- A row is made and filled before it or the window shows, and a texture anchored while hidden is not drawn on the first show (AGENTS.md, Draw on first show).
 	local function Redraw()
 		if row.controls.panel == holder and holder:IsVisible() then Widgets.Reanchor(holder) end
 	end
