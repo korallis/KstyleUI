@@ -1824,6 +1824,21 @@ function Layout.Restore(key)
 	end
 end
 
+function Layout.Refresh(key)
+	local el = elements[key]
+	if not el then
+		return false
+	end
+	Resolve(el)
+	UpdateEvents()
+	ns.Call(Apply, el, true)
+	ns.Callbacks.Fire("LayoutChanged", key)
+	if state.active then
+		Mode("Refresh")
+	end
+	return true
+end
+
 function Layout.Reset(key)
 	local el = Ready(key)
 	if not el then
