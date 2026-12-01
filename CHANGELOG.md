@@ -1,5 +1,96 @@
 # KstyleUI changelog
 
+## v0.5.0 (2026-12-01)
+
+The crest now holds a dark glass orb for every class, with spell effects that react to combat, casts and cooldowns. This release also adds a lighter setup choice and brings the latest interface fixes.
+
+Highlights:
+
+- Every class gets a dark glass orb with animated spell, proc and cooldown cues.
+- Light setup turns on only the modules you choose and leaves your Edit Mode layout alone.
+- Small interface sizes keep the data strip text inside its plates and the minimap zone name whole.
+- A Panels page and fine placement switch make settings easier to navigate.
+
+### Added
+
+- Crest: every class gets a dark glass orb in its talent tree's colour, with bursts for spell landings and cues for combat, procs and major cooldowns.
+- Setup: Light turns on the chosen modules, places their panels once and leaves the existing Edit Mode layout alone.
+- Settings: a Panels page lets you show or hide each panel, and Show fine placement reveals detailed position controls.
+- A player agent guide and settings reference ship with the addon for use with the installed version.
+
+### Changed
+
+- Crest: a glass bezel surrounds the crest, cooldown medals have gold rims, and a starburst marks a cooldown becoming ready.
+- Crest: mage armor buffs appear as spell mist, and the hunter's Quick Shots gust moves with or without a target.
+
+### Fixed
+
+- Data strip: at small interface sizes, the readouts stay inside their glass and the reputation and honour bars move clear of them.
+- Minimap: the zone plaque widens when the minimum text size would cut off its name on the round Medallions maps.
+- Interface size: the percentage stays inside its settings row, and screen fitting counts the crest map's pixel at each candidate size.
+- Chat and window skins: inline icons align with their digits, and typed text has room inside skinned edit boxes.
+
+## v0.4.0.1 (2026-12-01)
+
+This hotfix makes the crest artwork download smaller while keeping the animated class crests and cooldown rails introduced in v0.4.0. It brings the hunter's winged bow, pet cues and tracked abilities, alongside new crest centrepieces and rails for every class.
+
+Highlights:
+
+- Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue.
+- Every class gets a new crest centrepiece, animated effects and a cooldown rail.
+- Under Crest, move the crest and rail, or choose Full, Minimal or Off.
+- Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab.
+
+### Added
+
+- Hunter: the winged bow centrepiece, five-seat rail and homes for tracked abilities show the spells and cooldowns your hunter knows.
+- Hunter: a forged haunch shows pet happiness; the pet frame can show it always, only when not happy, or never.
+- All classes: animated crest marks, class centrepieces, cooldown rails and signature effects give each class its own spell cues.
+- Crest: move the crest and its rail, choose Full, Minimal or Off, and select the pieces the crest shows under Medallions.
+- Action Bars: Buttons per row, individual bar panels, backdrop opacity and a three-row extra-bars arrangement offer more layout choices.
+
+### Changed
+
+- Crest artwork uses a smaller download while keeping its animated effects and class cues.
+- Crest motion follows the chosen motion setting, with distinct cues for expiring timers, active procs and cooldown readiness.
+- Bars 1 and 2 can detach from the slab without losing their place or size.
+
+### Fixed
+
+- Crest textures lay out again on show, and the active Rapid Fire crown and its backing have their own drawing surfaces.
+- Crest redraws avoid the game's aura-slot containers while aura data is restricted.
+- Large and multi-row action bars keep neighbouring frames and the chat window clear across supported layouts.
+
+## v0.4.0 (2026-11-30)
+
+The class crests get new animated spell effects and cooldown rails, beginning with the hunter. The hunter's winged bow, pet and tracked abilities each have a home on the crest; the same release brings new centrepieces and rails to the other classes, along with more ways to arrange the bars and crest.
+
+Highlights:
+
+- Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue.
+- Every class gets a new crest centrepiece, animated effects and a cooldown rail.
+- Under Crest, move the crest and rail, or choose Full, Minimal or Off.
+- Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab.
+
+### Added
+
+- Hunter: the winged bow centrepiece, five-seat rail and homes for tracked abilities show the spells and cooldowns your hunter knows.
+- Hunter: a forged haunch shows pet happiness; the pet frame can show it always, only when not happy, or never.
+- All classes: animated crest marks, class centrepieces, cooldown rails and signature effects give each class its own spell cues.
+- Crest: move the crest and its rail, choose Full, Minimal or Off, and select the pieces the crest shows under Medallions.
+- Action Bars: Buttons per row, individual bar panels, backdrop opacity and a three-row extra-bars arrangement offer more layout choices.
+
+### Changed
+
+- Crest motion follows the chosen motion setting, with distinct cues for expiring timers, active procs and cooldown readiness.
+- Bars 1 and 2 can detach from the slab without losing their place or size.
+
+### Fixed
+
+- Crest textures lay out again on show, and the active Rapid Fire crown and its backing have their own drawing surfaces.
+- Crest redraws avoid the game's aura-slot containers while aura data is restricted.
+- Large and multi-row action bars keep neighbouring frames and the chat window clear across supported layouts.
+
 ## v0.3.5.6 (2026-11-28)
 
 A hotfix for setup's recovery when every Edit Mode account layout is in use: Restore keeps the layouts you had before setup, and the summary matches the buttons it shows. It also brings the two v0.3.5.5 setup fixes, which were not released on their own: Replace this one and Apply stay on screen after a full-layouts refusal, and the Your addons step draws whole on its first open.

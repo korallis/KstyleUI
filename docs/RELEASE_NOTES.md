@@ -2,6 +2,24 @@
 
 The player-facing notes for every release are in [`CHANGELOG.md`](../CHANGELOG.md). The release workflow hands the packager the tagged version's section of that file, so CurseForge, Wago and the GitHub release each show that version's notes; the zip carries the whole file. The owner tags a release on `main` after the in-game test of `staging` passes, as [`TESTING.md`](TESTING.md) describes, and after the `nightly` workflow, started by hand on `staging` with `commit` set to the full id of the commit to be tagged, passes on that commit. `bash scripts/gate.sh release` on that commit stands in only when GitHub cannot run `nightly` ([`DEVELOPING.md`](DEVELOPING.md), Releases and testing).
 
+## 0.5.0: dark glass orbs and a lighter setup (2026-12-01)
+
+Every class's crest centrepiece is now a dark glass orb in the talent tree's colour. Spell landings burst in their school, combat starts flash at the rim, procs turn sigils and major cooldowns show their progress and return. Full, Calm and Off motion keep the states readable. A glass bezel surrounds the crest, cooldown medals gain gold rims and a starburst on return, and mage armor buffs appear as spell mist.
+
+Setup adds Light, which enables only the chosen modules, places their panels once and leaves the existing Edit Mode layout alone. Settings gain a Panels page and a Show fine placement switch. The addon also ships a player agent guide and settings reference.
+
+At small interface sizes the docked data strip keeps its readouts inside the glass, moving the reputation and honour bars clear, and round Medallions minimap plaques widen to show their zone name. Interface size text stays inside its settings row, screen fitting counts the crest map's pixel, typed text has room inside skinned edit boxes, and chat icons align with the digits beside them. The hunter's Quick Shots gust moves with or without a target. The full list is in [`CHANGELOG.md`](../CHANGELOG.md).
+
+## 0.4.0.1: smaller crest artwork (2026-12-01)
+
+This hotfix reduces the download size of the animated crest artwork across all classes. It carries the hunter and class-crest changes described below from v0.4.0. The repaired Rapid Fire crown and seat drawing and crest aura-slot safety remain untested in game.
+
+## 0.4.0: the hunter crest and class cooldown rails (2026-11-30)
+
+The hunter's crest now centres a winged bow, with a five-seat cooldown rail and homes for the hunter's tracked abilities. A forged haunch shows pet mood, and the pet frame's happiness cue can be shown always, only when the pet is not happy, or never. The other classes also get new centrepieces, animated crest marks, cooldown rails and signature effects. Crest motion follows the selected motion setting.
+
+The Crest page lets you move the crest and its rail, choose Full, Minimal or Off, and select which pieces appear under Medallions. Buttons per row, separate bar panels, backdrop opacity and a three-row extra-bars arrangement give the bars more shapes; bars 1 and 2 can detach from the slab while keeping their size and place. Crest textures now lay out when shown, Rapid Fire's crown and seat use their own drawing surfaces, and crest redraws stay out of the game's aura-slot containers. Large or multi-row bars keep neighbouring frames and chat clear. The repaired Rapid Fire crown and seat drawing and crest aura-slot safety have not been checked in game. The full list is in [`CHANGELOG.md`](../CHANGELOG.md).
+
 ## 0.3.5.6: setup's recovery keeps your layouts for Restore (2026-11-28)
 
 v0.3.5.5 keeps Replace this one and Apply on screen after Edit Mode refuses setup's layout because all five account layouts are in use. Pressing Apply or Try again there saved a fresh copy of your Edit Mode layouts for Restore, over the copy saved before setup. If you had deleted a layout in Edit Mode to free a slot, Restore could no longer bring it back. Now a retry keeps the copy saved before setup, so Restore puts back every layout you had, the deleted one included; only a new Apply of setup saves a new copy. Turning General > Choose an Edit Mode replacement off while the summary is open now brings back the delete-one message, Reload and Later at once; before, the picker stayed until something else refreshed the summary. While the summary waits for a layout to replace, it no longer asks you to reload the interface with Reload hidden; that line returns with the Reload button. v0.3.5.5 was not released on its own, so v0.3.5.6 is the first release with its two setup fixes: the summary keeps Replace this one and Apply on screen after a full-layouts refusal, and the Your addons step draws its switches and dropdowns whole on the first open.
