@@ -545,7 +545,7 @@ function Swing:Apply()
 	end
 	local el = K.Layout.Element(KEY)
 	if el then
-		self.holder:SetHeight(ns.Get("swing.attached") and 14 or 8)
+		self.holder:SetSize(ns.Footprint(KEY) or 260, ns.Get("swing.attached") and 14 or 8)
 		K.Layout.Register(el.frame, KEY, el.base, el.opts)
 	end
 	ns.SetLive(KEY, ns.Get("swing.shown"))

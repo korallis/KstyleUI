@@ -1076,6 +1076,8 @@ local function AlignSteps(f)
 	end
 end
 
+Chrome.AlignSteps = AlignSteps
+
 local function StepFrames(f)
 	local pool = IsTable(f.CurrentStepFrame) and f.CurrentStepFrame.framePool
 	if not IsTable(pool) then
@@ -1178,6 +1180,9 @@ local function GuideWindow(rxp)
 		Skin.Strip(name, { children = RXP_ART })
 	end
 	local glass = path and Glass(f, { reach = true, target = path.card, ornament = false })
+	if glass and glass.chrome then
+		glass.chrome:SetHeader(nil, true)
+	end
 	if path then
 		path.OnHead = function()
 			if state.guide then

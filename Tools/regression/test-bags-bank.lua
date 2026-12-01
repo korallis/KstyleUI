@@ -119,6 +119,23 @@ do
 	Run(env)
 end
 
+-- First layout: the bank is laid out at enable, as the inventory is ---------------------------------
+
+do
+	-- The bank's first restyle ran while its panel was still 1x1, so its pad came out 9 rather than 16
+	-- and the window stayed short until the next restyle of every widget.
+	local env, K, ns = New()
+	Run(env)
+	local bank, inventory = ns.Bank.window.panel, ns.Inventory.window.panel
+	local inset = select(4, bank.content:GetPoint(1))
+	assert(inset == select(4, inventory.content:GetPoint(1)), "the first-run bank has the inventory's content inset, got " .. inset)
+	local width, height = bank:GetWidth(), bank:GetHeight()
+	K.Widgets.RestyleAll()
+	Run(env)
+	assert(bank:GetWidth() == width and bank:GetHeight() == height,
+		string.format("a restyle leaves the first-run bank at %sx%s, got %sx%s", width, height, bank:GetWidth(), bank:GetHeight()))
+end
+
 -- Sort, buy, deposit and the bank types -------------------------------------------------------------
 
 do
@@ -180,6 +197,9 @@ do
 	Run(env)
 	assert(Has(groups.equipment, 15, 1) and not Has(groups.equipment, 6, 2), "the Warband bank sorts into the same sections")
 	assert(Bank.Slot(15, 1).button:IsVisible() and not Bank.Slot(6, 2).button:IsVisible(), "the character bank's slots hide when the Warband bank shows, even in a section both fill")
+	win.search:SetText("band & !armor")
+	win.search:GetScript("OnTextChanged")(win.search, true)
+	assert(W.LastCall(Bank.Slot(15, 1).icon, "SetAlpha")[1] < 1, "the bank search dims the ring, which is armor")
 	win.search:SetText("band & !weapon")
 	win.search:GetScript("OnTextChanged")(win.search, true)
 	assert(W.LastCall(Bank.Slot(15, 1).icon, "SetAlpha")[1] == 1, "the bank search uses the grammar")

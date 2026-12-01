@@ -1,4 +1,4 @@
--- test-skins-text-fit.lua: skinned window texts read LEFT and sit inside their pane (the reputation description, the mail body, the trainer's skill bar label and rank), and the character sheet's mode tabs stand inside the window's glass.
+-- test-skins-text-fit.lua: skinned window texts read LEFT and sit inside their pane (the reputation description, the mail body, the trainer's skill bar label and rank), and the Send Mail Subject box (left alone when the client forbids it) and the character sheet's mode tabs stand inside the window's glass.
 local S = dofile("Tools/regression/skins_env.lua")
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
@@ -7,8 +7,9 @@ local W = S.W
 
 local EPS = 0.01
 
--- Open(key) -> env, K, ns, parts: the stand-in window built as the gallery builds it, shown, its skins applied.
-local function Open(key, setup)
+-- Open(key, setup, built) -> env, K, ns, parts: the stand-in window built as the gallery builds it, shown, its skins
+-- applied; built(env) runs once the stand-in is built, before the window first shows.
+local function Open(key, setup, built)
 	local spec = Windows.Spec(key)
 	local B, parts
 	local env, K, ns = S.New({
@@ -21,6 +22,9 @@ local function Open(key, setup)
 		before = function(env)
 			B = S.Blizzard(env)
 			parts = select(2, Windows.Build(key, env, B))
+			if built then
+				built(env)
+			end
 		end,
 	})
 	K.Modules.Enable("Skins")
@@ -95,6 +99,60 @@ do
 	assert(Justify(body) == "LEFT", "the letter body is justified LEFT, got " .. tostring(Justify(body)))
 	assert((body:GetFont()) == ns.Style.Font("body"), "and wears the body face")
 	Inside(Rect(body, root), Rect(env.OpenMailScrollFrame, root), "the body lies inside the letter's scroll frame")
+end
+
+-- Mail: the Send Mail Subject box ends inside the window on every client language --------------------------
+-- MailFrame.xml hangs the 220-unit Subject box under the To box, 90 units in, so it ends 310 units in. On some clients
+-- Blizzard_MailFrame's Localization.lua moves the To box in and narrows only the Subject box's border art, never the
+-- box, while the skin draws its tile on the box. Chinese clients move it to 125, where 220 units would carry the tile
+-- about 7 units past the 338-unit window, so the skin fits the box to its art and it ends at 310. Spanish (100 in) and
+-- Korean (107 in) boxes still end inside the window at 220 units, so they keep Blizzard's typing room.
+-- Each row: the client language, the Subject box's left and right edges in units from the form's left edge.
+
+for _, case in ipairs({
+	{ "enUS", 90, 310 },
+	{ "zhCN", 125, 310 },
+	{ "zhTW", 125, 310 },
+	{ "esES", 100, 320 },
+	{ "esMX", 100, 320 },
+	{ "koKR", 107, 327 },
+}) do
+	local locale = case[1]
+	local env, K = Open("mail", function(e)
+		e.GetLocale = function()
+			return locale
+		end
+	end, Windows.MailLocale)
+	env.InboxFrame:Hide()
+	S.Show(env.SendMailFrame)
+	W.Settle(env)
+	local root = env.UIParent
+	local send, subject = env.SendMailFrame, env.SendMailSubjectEditBox
+	local left, right = subject:GetLeft() - send:GetLeft(), subject:GetRight() - send:GetLeft()
+	assert(math.abs(left - case[2]) <= EPS, ("%s: the Subject box starts %d units in, under the To box, got %.2f"):format(locale, case[2], left))
+	assert(math.abs(right - case[3]) <= EPS, ("%s: the Subject box ends %d units in, got %.2f"):format(locale, case[3], right))
+	Inside(Rect(K.Skin.Parts(subject).backdrop, root), Rect(env.MailFrame, root), locale .. ": the Subject box's tile stands inside the mail window")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, locale .. ": " .. tostring(env._errors[1]))
+end
+
+-- A forbidden Subject box keeps its width: the client refuses any call on a forbidden frame, and that error would
+-- stop the rest of the mail skin.
+
+do
+	local env, K, ns = Open("mail", function(e)
+		e.GetLocale = function()
+			return "zhCN"
+		end
+	end, function(e)
+		Windows.MailLocale(e)
+		e.SendMailSubjectEditBox.IsForbidden = function()
+			return true
+		end
+	end)
+	assert(W.LastCall(env.SendMailSubjectEditBox, "SetWidth") == nil, "a forbidden Subject box keeps Blizzard's width")
+	assert(not K.Skin.IsSkinned(env.SendMailSubjectEditBox, "EditBox"), "and the kit leaves it unskinned")
+	assert(K.Skin.IsSkinned(env.SendMailMailButton, "Button") and ns.Skins.IsApplied("mail"), "the rest of the send form is still skinned")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 
 -- Trainer: the skill bar is the kit capsule, the skill's name LEFT inside it, the rank beside it on the right ----

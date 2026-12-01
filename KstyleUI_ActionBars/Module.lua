@@ -10,8 +10,16 @@ ns.bars = {}
 ns.actionButtons, ns.petButtons, ns.stanceButtons = {}, {}, {}
 ns.running, ns.enabling, ns.gamepad, ns.grid, ns.layout = false, false, false, 0, false
 
-function ns.Config(key)
+ns.crestHidden = {}
+
+function ns.Stored(key)
 	return K.Store.Module(MODULE)[key]
+end
+
+function ns.Config(key)
+	local value = K.Store.Module(MODULE)[key]
+	if value == true and ns.crestHidden[key] then return false end
+	return value
 end
 
 local applyQueued = false
@@ -98,15 +106,18 @@ local function ApplyAll(geometryOnly)
 		ns.QueueApply()
 		return
 	end
-	local extra = ns.ApplyExtraBars()
+	local _, seat = ns.ApplyJoin()
+	ns.ApplyExtraBars()
 	HoldSlab(function() ApplyBars(geometryOnly) end)
-	if extra == "beside" then ns.ClearExtraChat() end
+	if seat then ns.SettleJoin(seat) end
 	if ns.flyout and ns.flyout.frame then
 		local frame = ns.flyout.frame
 		frame:SetAttribute("gap", K.Widgets.Snap(frame, K.Tokens.Size("actionGap")))
 	end
 	if not geometryOnly then ns.ApplyBindings() end
 	ns.Vehicle.Update()
+	ns.Slab.SyncCrest()
+	if ns.settlePending and ns.SettleJoin() then ApplyAll() end
 end
 
 function ns.QueueApply()
@@ -134,6 +145,17 @@ local function RefreshVisuals()
 	HoldSlab(RefreshBars)
 	ApplyAccent()
 	RefreshPad()
+end
+
+local function TintBackdrops()
+	local alpha = ns.BackdropAlpha()
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar then bar.backing:SetAlpha(alpha) end
+	end
+	ns.Consumables.Tint()
+	if ns.Tray.card then ns.Tray.card:SetAlpha(alpha) end
+	ns.Slab.Tint()
 end
 
 local function ForSlot(slot, fn, a, b2)
@@ -364,6 +386,32 @@ local function OnTransition()
 	ApplyAll()
 end
 
+local SHAPE_FIELDS = { perRow = "rows", rows = "perRow", buttons = true, orientation = true }
+
+local function LinkShape(barKey, field)
+	local other, cfg = SHAPE_FIELDS[field], ns.Config(barKey)
+	if not other or type(cfg) ~= "table" or type(cfg.perRow) ~= "number" or type(cfg.rows) ~= "number" then return false end
+	local function Write(name, value)
+		K.Options.Write(MODULE, barKey .. "." .. name, value)
+		return true
+	end
+	if cfg.perRow == 0 or cfg.rows == 0 then
+		if other == true then return false end
+		if cfg[field] == 0 then return cfg[other] ~= 0 and Write(other, 0) end
+	end
+	local def = ns.BAR[barKey] or ns.Consumables.def
+	local count = math.min(def.max, math.max(1, math.floor(cfg.buttons or def.max)))
+	local vertical = cfg.orientation == "VERTICAL"
+	local free, follower = vertical and "rows" or "perRow", vertical and "perRow" or "rows"
+	local columns, rows = K.Setup.Layouts.BarShape(count, cfg.perRow, cfg.rows, cfg.orientation)
+	local made = vertical and columns or rows
+	if field == follower and (cfg[free] == 0 or made ~= cfg[follower]) then
+		local value = math.ceil(count / math.min(count, math.max(1, math.floor(cfg[follower]))))
+		if value ~= cfg[free] then return Write(free, value) end
+	end
+	return made ~= cfg[follower] and Write(follower, made)
+end
+
 local function OnSetting(_, module, key)
 	if module ~= MODULE or type(key) ~= "string" or key == "editBar" or key == "tooltips" then
 		return
@@ -376,7 +424,7 @@ local function OnSetting(_, module, key)
 	if key == "extraBarsLayout" then
 		ns.QueueApply()
 		return
-	elseif key == "extraBarsApplied" then
+	elseif key == "extraBarsApplied" or key == "slabApplied" then
 		return
 	end
 	if key == "bindingHints" or key == "padGlyphs" then ns.UpdateHotkeys() end
@@ -385,6 +433,10 @@ local function OnSetting(_, module, key)
 	end
 	local barKey, field = key:match("^(%w+)%.(.+)$")
 	if field and field:match("^visibilityBuilder%.") then return end
+	if barKey == "bar1" or barKey == "bar2" then ns.ReleasePlaces() end
+	local shaped = barKey and SHAPE_FIELDS[field] and (ns.BAR[barKey] or barKey == "consumables") and ns.Config(barKey)
+	if type(shaped) == "table" and shaped.legacyLayout then shaped.legacyLayout = nil end
+	if barKey and (ns.BAR[barKey] or barKey == "consumables") and LinkShape(barKey, field) then return end
 	if barKey and field == "size" and (barKey == "bar1" or barKey == "bar2") and ns.Slab.Grouped(ns.BAR[barKey]) then
 		local other = barKey == "bar1" and "bar2" or "bar1"
 		if ns.Config(other).size ~= ns.Config(barKey).size then
@@ -393,12 +445,27 @@ local function OnSetting(_, module, key)
 		end
 		ApplyAll()
 		return
-	elseif key == "trayColumn" or key == "useTray" or key == "slab" or key == "safeDragging" then
+	elseif key == "crest" then
+		ns.Slab.SyncCrest()
+		return
+	elseif key == "slab" then
+		local settings = K.Store.Module(MODULE)
+		if settings.slabApplied == "unset" then settings.slabApplied = settings.slab == false and "joined" or "detached" end
+		ApplyAll()
+		return
+	elseif key == "backdropAlpha" then
+		TintBackdrops()
+		return
+	elseif key == "trayColumn" or key == "useTray" or key == "safeDragging" then
 		ApplyAll()
 		return
 	elseif barKey and ns.BAR[barKey] then
 		if field == "showEmpty" or field == "fade" or field == "fadeAlpha" or field == "hotkey" or field == "count" or field == "macro" or field == "cooldown" then
 			RefreshVisuals()
+			return
+		end
+		if field == "panel" then
+			RefreshSlab()
 			return
 		end
 		local bar = ns.bars[barKey]
@@ -417,11 +484,20 @@ end
 local function OnProfile()
 	ns.SyncVisibilities()
 	OnLayoutMode()
+	ns.Slab.SyncCrest()
 	ApplyAll()
+	if ns.SettleJoin() then ApplyAll() end
 	RefreshVisuals()
 end
 
 local function OnLayout(_, key, reason)
+	if key == "actionbars.crest" then ns.Slab.CrestMoved() end
+	local seat = (key == "actionbars.bar1" or key == "actionbars.bar2") and K.Store.Module(MODULE).slabSeat
+	if seat and seat[key:match("%.(.+)$")] and not K.Setup.Layouts.SlabSeated(key, true) then
+		seat[key:match("%.(.+)$")] = nil
+		if not (seat.bar1 or seat.bar2) then K.Store.Module(MODULE).slabSeat = {} end
+		K.Callbacks.Fire("SettingChanged", MODULE, "slabApplied", true)
+	end
 	if reason == "scale" then return end
 	for _, def in ipairs(ns.BARS) do
 		local bar = ns.bars[def.key]
@@ -514,6 +590,13 @@ local function Enable()
 	K.Callbacks.Register("ClassChanged", MODULE, ApplyAccent)
 	K.Callbacks.Register("LayoutChanged", MODULE, OnLayout)
 	K.Callbacks.Register("ScaleChanged", MODULE, function() ApplyAll(true) end)
+	K.Callbacks.Register("HudStyleChanged", MODULE, function()
+		local settings = K.Store.Module(MODULE)
+		if settings.slab == false or next(settings.slabPrevious) then
+			ApplyAll()
+			if ns.SettleJoin() then ApplyAll() end
+		end
+	end)
 	HookLayoutMode()
 	OnLayoutMode()
 	ns.Flyout.Build()
@@ -525,15 +608,8 @@ local function Enable()
 	ns.StylePossess()
 	UpdateAll()
 	ns.Slab.Enable()
-	ns.Travel.Enable()
-	ns.SlabEffects.Enable()
-	ns.SlabJewels.SetEnabled(true)
-	ns.SlabHawks.SetEnabled(true)
-	ns.SlabStorm.SetEnabled(true)
-	ns.SlabTrackers.SetEnabled(true)
-	ns.SlabRings.SetEnabled(true)
-	ns.SlabCrown.SetEnabled(true)
-	ns.SlabHeat.SetEnabled(true)
+	ns.CrestShow.SetEnabled(true)
+	if ns.SettleJoin() then ApplyAll() end
 	ns.Totems.SetEnabled(true)
 	ns.enabling = false
 	ns.Keybind.Enable()
@@ -554,17 +630,9 @@ local function Disable()
 		end
 	end
 	ns.Flyout.Close()
-	ns.SlabEffects.Disable()
-	ns.SlabJewels.SetEnabled(false)
-	ns.SlabHawks.SetEnabled(false)
-	ns.SlabStorm.SetEnabled(false)
-	ns.SlabTrackers.SetEnabled(false)
-	ns.SlabRings.SetEnabled(false)
-	ns.SlabCrown.SetEnabled(false)
-	ns.SlabHeat.SetEnabled(false)
 	ns.Totems.SetEnabled(false)
+	ns.CrestShow.SetEnabled(false)
 	ns.Slab.Disable()
-	ns.Travel.Disable()
 	ns.Ranks.Stop()
 	ns.RestoreBlizzard()
 	gridShown.action, gridShown.pet, ns.grid, ns.layout = false, false, 0, false

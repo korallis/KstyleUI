@@ -1,4 +1,4 @@
--- Resource.lua: the class resource element under the player frame: combo points as one-point status bars, or the class-themed pips over them (while the Medallions crest's crown shows them the row hides; under Frames the row also holds the crowns the game feeds), and the druid's mana bar, seated above that crown in cat form.
+-- Resource.lua: the class resource element under the player frame: combo points as one-point status bars, or the class-themed pips over them (while the Medallions crest's crown shows them the row hides; under Frames the row also holds the crowns the game feeds), and the druid's mana bar: seated above that crown in cat form, along the row's foot under a cat's claws or the bear's talons that stand on it under Frames, and in the row's middle when the row holds no pieces.
 local _, ns = ...
 
 local K = KstyleUI
@@ -110,7 +110,7 @@ function Resource.Layout()
 	local max, min = math.max, math.min
 	local row = state.showCombo or state.fed
 	local share = min(max(MANA_MIN, min(MANA_MAX, h * MANA_SHARE)), max(0, (h - GAP) / 2))
-	local manaH = state.showMana and (state.showCombo and share or min(h, MANA_MAX)) or 0
+	local manaH = state.showMana and (row and share or min(h, MANA_MAX)) or 0
 	local pipRow = row and (state.showMana and max(0, h - share - GAP) or h) or 0
 	local x, span
 	if row then
@@ -129,8 +129,9 @@ function Resource.Layout()
 		end
 	end
 	if state.showMana then
-		local edge = 2 * Widgets.Border(state.content)
-		local top = max(edge, state.showCombo and pipRow + GAP or (h - manaH) / 2)
+		local px = Widgets.Border(state.content)
+		local edge = 2 * px
+		local top = max(edge, row and min(pipRow + GAP, h - edge - px) or (h - manaH) / 2)
 		local bottom = min(h - edge, top + manaH)
 		Place(state.mana, edge, top, max(0, w - 2 * edge), max(0, bottom - top))
 		state.mana:Show()

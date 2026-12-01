@@ -4,7 +4,7 @@ local _, ns = ...
 local Service = {}
 ns.Specialization = Service
 local OWNER = "Specialization"
-local role, queued, appliedKey, requested
+local role, assigned, queued, appliedKey, requested
 local ROLES = { "TANK", "HEALER", "DAMAGER" }
 
 local function Plain(value)
@@ -140,12 +140,11 @@ local function Settle()
 	if not ns.Store.IsLoaded() then
 		return
 	end
-	local previous = role
-	role = ReadRole()
+	local previous, previousAssigned = role, assigned
+	role, assigned = ReadRole(), AssignedRole()
 	local config = Config()
 	local key = CurrentSpec()
 	if Service.Choices()[1].key:match("^role:") then
-		local assigned = AssignedRole()
 		key = assigned and "role:" .. assigned
 	end
 	if config and config.enabled ~= false and (key ~= appliedKey or requested) then
@@ -158,7 +157,7 @@ local function Settle()
 		ns.Layout.ApplyNamed(nil)
 	end
 	appliedKey, requested = key, false
-	if previous ~= role then
+	if previous ~= role or previousAssigned ~= assigned then
 		ns.Callbacks.Fire("PlayerRoleChanged", role)
 	end
 end

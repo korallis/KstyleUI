@@ -92,9 +92,18 @@ local function Playing(ns)
 		n = n + (s.orbit:IsPlaying() and 1 or 0) + (s.ignite.play:IsPlaying() and 1 or 0) + (s.strike.play:IsPlaying() and 1 or 0)
 	end
 	for _, loop in ipairs(state.loops) do
-		n = n + (loop.group:IsPlaying() and 1 or 0)
+		n = n + (loop.group:IsPlaying() and loop.button:GetEffectiveAlpha() > 0 and 1 or 0)
 	end
 	return n + (state.flicker:IsPlaying() and 1 or 0) + (state.blast.play:IsPlaying() and 1 or 0) + (state.crackle.play:IsPlaying() and 1 or 0)
+end
+
+-- The halo's clouds and each orb's spark exist twice, a moving copy the engine loops and a still one, each under a layer of the addon's own: "moving" or "still" names
+-- the copy on screen, so a motion level takes effect by lighting one layer and darkening the other, in combat too.
+local function Copy(ns)
+	local state, moving, still = ns.SlabStorm.state, 0, 0
+	for _, layer in ipairs(state.moving) do moving = moving + layer:GetAlpha() end
+	for _, layer in ipairs(state.still) do still = still + layer:GetAlpha() end
+	return moving == #state.moving and still == 0 and "moving" or still == #state.still and moving == 0 and "still" or "mixed"
 end
 
 local function Registered(ns)
@@ -132,7 +141,11 @@ do
 	local state = ns.SlabStorm.state
 	local seats = state.seats
 	assert(#seats == 3 and state.holder:IsShown() and state.listening, "a shaman who knows any rank gets three orbs over three studs")
-	assert(#state.containers == 5 and state.fed == true, "five aura containers, one for the halo, one per orb and one for Rising heat, all feeding")
+	assert(#state.containers == 9 and state.fed == true, "nine aura containers of the orbs' own: the halo's moving and still copies, a spark's two copies on each seat, and Rising heat, all feeding")
+	for i, s in ipairs(seats) do
+		assert(state.orbs[i] == s.slot and s.slot.container._enabled == true, "and each orb's own container, which the crest's medal engine feeds, feeding too")
+	end
+	assert(#state.moving == 4 and #state.still == 4, "the halo and each of the three sparks have a moving and a still copy")
 	for i, s in ipairs(seats) do
 		local options = s.orb:GetParent()._applicationBar[2]
 		assert(options.minApplications == i - 1 and options.maxApplications == i, "orb " .. i .. " fills from " .. (i - 1) .. " to " .. i .. " charges")
@@ -140,14 +153,18 @@ do
 	end
 	assert(Lights(env, ns) == 0 and state.count == 0, "no shield: no orb lights and Lua reads zero charges")
 	assert(not seats[1].orbit:IsPlaying() and not state.flicker:IsPlaying(), "no shield: nothing circles or flickers")
-	assert(Registered(ns) == #state.loops, "at Full the halo's and the orbs' loops are the engine's shown animations")
+	assert(Registered(ns) == #state.loops and Copy(ns) == "moving", "at Full the halo's and the orbs' loops are the engine's shown animations, on the copy that shows")
 
 	-- Cast: three orbs light from the aura's own count, the orbs ignite and start circling.
 	Shield(env, 3, RANK1)
 	Cast(env, RANK1)
 	assert(Lights(env, ns) == 3, "three charges light three orbs")
 	assert(Fired(state.blast) and Fired(seats[1].ignite) and Fired(seats[3].ignite), "a cast bursts the crest and ignites every orb")
-	assert(state.count == 3 and seats[1].orbit:IsPlaying() and seats[3].orbit:IsPlaying(), "the orbs circle at Full")
+	-- The crest plan's quiet-loops rule: while the crest rests the orbs stand still in their seats, and circle once it wakes.
+	assert(state.count == 3 and not seats[1].orbit:IsPlaying() and not seats[3].orbit:IsPlaying(), "the resting crest keeps its orbs still")
+	K.Options.Write("Medallions", "restingCrest", false)
+	env.RunTimers()
+	assert(seats[1].orbit:IsPlaying() and seats[3].orbit:IsPlaying(), "the orbs circle at Full once the crest is awake")
 	local halo = state.loops[1]
 	assert(halo.button:IsShown() and halo.group:IsPlaying(), "the halo shows and crackles while the shield is up")
 	Finish(state.blast)
@@ -204,7 +221,7 @@ do
 
 	-- Calm: the orbs hold on their studs and the loops leave the engine; the flares stay.
 	K.Options.Write("Medallions", "motion", "calm")
-	assert(not seats[1].orbit:IsPlaying() and Registered(ns) == 0, "Calm holds the orbs on their studs and drops the loops")
+	assert(not seats[1].orbit:IsPlaying() and Copy(ns) == "still", "Calm holds the orbs on their studs and shows the still halo and sparks")
 	assert(Lights(env, ns) == 3, "Calm keeps every charge lit")
 	Shield(env, 2)
 	Cast(env, STRIKE7)
@@ -222,7 +239,7 @@ do
 	assert(not seats[3].strike:IsShown() and not seats[1].ignite:IsShown(), "Off hides the flourishes")
 	assert(Lights(env, ns) == 2 and seats[3].orb._ease == nil, "Off shows the charges at once")
 	K.Options.Write("Medallions", "motion", "full")
-	assert(Registered(ns) == #state.loops and seats[1].orbit:IsPlaying(), "Full gives the loops back to the engine and circles again")
+	assert(Registered(ns) == #state.loops and Copy(ns) == "moving" and seats[1].orbit:IsPlaying(), "Full shows the looping copy and circles again")
 
 	-- The switch hides everything and drops every event; turning it back on reads the shield again.
 	K.Options.Write("ActionBars", "crestStorm", false)
@@ -259,10 +276,13 @@ do
 	env.FireEvent("SPELLS_CHANGED")
 	assert(state.count == 1 and state.halo:GetAlpha() == 0.5, "the last charge dims the halo in combat")
 	K.Options.Write("Medallions", "motion", "calm")
-	assert(Registered(ns) == #state.loops, "a motion change waits while auras are secret")
+	assert(Registered(ns) == #state.loops and Copy(ns) == "still", "a motion level chosen while auras are secret shows at once: the looping copy is dark, though the engine keeps its loops")
+	K.Options.Write("Medallions", "motion", "full")
+	assert(Copy(ns) == "moving", "and Full, chosen in combat, shows it again")
+	K.Options.Write("Medallions", "motion", "calm")
 	env._aurasSecret = false
 	env.SetCombat(false)
-	assert(Registered(ns) == 0 and state.halo:GetAlpha() == 0.5, "and lands when combat ends")
+	assert(Copy(ns) == "still" and state.halo:GetAlpha() == 0.5, "and it stays when combat ends")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 
 	local fresh, FK, fns = New("SHAMAN", { [RANK7] = true })
@@ -427,6 +447,129 @@ for _, size in ipairs(SIZES) do
 		local reach = math.sqrt(dx * dx + dy * dy) + (r - l) / 2
 		assert(reach <= ring * 0.9, at .. "orb " .. i .. " stays inside the rune ring, clear of the shoulder medals: " .. reach .. " of " .. ring)
 	end
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
+end
+
+-- The crest plan's flare rule (the review of part 1): a cast's burst and three ignitions are one ensemble in the crest's one flare place; a flare from elsewhere stops all of
+-- them, and the next cast takes the place back.
+do
+	local env, K, ns = New("SHAMAN", { [RANK1] = true })
+	local state, Effects = ns.SlabStorm.state, K.Effects
+	Shield(env, 3, RANK1)
+	Cast(env, RANK1)
+	assert(Fired(state.blast) and Fired(state.seats[1].ignite) and Fired(state.seats[3].ignite), "the cast's ensemble plays whole")
+	assert(Effects.Holder("crestFlare") == Effects.PRIORITY.ready, "and holds the crest's flare place")
+	local other = ns.SlabMedals.Arbitrate(ns.Slab.hub:CreateAnimationGroup())
+	other:Play()
+	assert(other:IsPlaying() and not Fired(state.blast) and not state.seats[1].ignite:IsShown() and not Fired(state.seats[3].ignite), "a crest flare from elsewhere stops the whole ensemble")
+	env.GetTime = function() return env._now end
+	env._now = 200
+	Cast(env, RANK1)
+	assert(Fired(state.blast) and Fired(state.seats[2].ignite) and not other:IsPlaying(), "and the next cast stops that one in turn")
+	-- A charge spent is a different trigger, not part of the cast's ensemble, even in the frame of the cast with the clock not moved: its strike takes the place and the
+	-- cast's flourish stops.
+	Shield(env, 2, RANK1)
+	assert(Fired(state.seats[3].strike) and not Fired(state.blast) and not Fired(state.seats[1].ignite) and not Fired(state.seats[2].ignite), "a strike in the cast's own frame cancels the cast's burst and ignitions")
+	env.RunTimers()
+	assert(Effects.Holder("crestFlare") == nil, "the place frees itself")
+	-- A change of charges that plays nothing claims nothing.
+	Cast(env, RANK1)
+	env.RunTimers()
+	env._now = 210
+	Shield(env, 1, RANK1)
+	assert(Effects.Holder("crestFlare") == nil and not Fired(state.seats[3].strike) and not Fired(state.crackle), "two charges gone at once play nothing and take no place")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
+end
+
+-- Each orb is the storm orb's animated aura (the shaman's crest marks take the aura kit, the KSTY-51 plan): its sheet burns
+-- over the orb's fill turned black, the fire on the orb slot's own moving copy and the still on its still copy, each
+-- clipped to the orb's fill under a bar the engine feeds that orb's own charge, so a spent charge hides its light and
+-- its loop with it while the shield holds the others (review of 3aee7bda, charge-owner-stays-shown). A motion level
+-- chosen in combat under hidden values shows the moving fire or the still at once, with no write to the aura buttons'
+-- animations (review of 69906ab1, healer-instant-motion; the rule in test-actionbars-crest-motion.lua).
+do
+	local env, K, ns = New("SHAMAN", { [RANK7] = true })
+	local state = ns.SlabStorm.state
+	local function Engine(fn)
+		env._engine = true
+		local value = fn()
+		env._engine = nil
+		return value
+	end
+	local function Shows(region)
+		return Engine(function() return region:IsVisible() and region:GetEffectiveAlpha() > 0 end)
+	end
+	local writes = 0
+	for i, s in ipairs(state.seats) do
+		local file = s.fire._state.Texture[1]
+		assert(file == K.Tokens.Texture("auraStormOrb") and s.fire.still._state.Texture[1] == file, "each orb draws the storm orb's aura sheet")
+		assert(s.orb:GetStatusBarTexture()._state.BlendMode[1] == "BLEND", "over the orb's fill, its black body")
+		local lights = assert(s.slot.lights, "orb " .. i .. " has a moving and a still copy of its slot")
+		for _, part in ipairs({ { s.fire, lights.flame, "fire" }, { s.fire.still, lights.calm, "still" } }) do
+			local clip = part[1]:GetParent()
+			local under = clip:GetParent()
+			assert(under:GetParent() == part[2], "orb " .. i .. "'s " .. part[3] .. " burns on its own copy of the orb slot")
+			local bound = assert(rawget(part[2], "_applicationBar"), "orb " .. i .. "'s " .. part[3] .. " copy feeds a charge bar")
+			assert(bound[1] == under and bound[2].minApplications == i and bound[2].maxApplications == i,
+				"orb " .. i .. "'s " .. part[3] .. " sits under a bar the engine shows only while charge " .. i .. " holds")
+			for k = 1, clip:GetNumPoints() do
+				local _, to = clip:GetPoint(k)
+				assert(to == s.orb:GetStatusBarTexture(), "orb " .. i .. "'s " .. part[3] .. " is clipped to the orb's fill")
+			end
+		end
+		for _, verb in ipairs({ "AddAuraShownAnimation", "RemoveAuraShownAnimation" }) do
+			local real = lights.flame[verb]
+			lights.flame[verb] = function(...) writes = writes + 1 return real(...) end
+		end
+	end
+	-- Burning(n, burning, why): orbs 1 to n show the moving fire (burning) or the still, and the spent ones show neither.
+	local function Burning(n, burning, why)
+		for i, s in ipairs(state.seats) do
+			local on = i <= n
+			assert(Shows(s.fire) == (on and burning) and Shows(s.fire.still) == (on and not burning), why .. " (orb " .. i .. ")")
+			assert(not on or Engine(function() return s.fire.loop:IsPlaying() end), why .. ": a lit orb's loop plays (orb " .. i .. ")")
+		end
+	end
+	K.Options.Write("Medallions", "motion", "full")
+	Shield(env, 3)
+	Cast(env, RANK7)
+	env.SetTarget(true)
+	Burning(3, true, "three charges at Full burn three moving orbs")
+	Shield(env, 2)
+	Burning(2, true, "a struck charge hides its orb's light")
+	Shield(env, 1)
+	Burning(1, true, "one charge left burns one orb")
+	env._aurasSecret = true
+	env.SetCombat(true)
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 1)
+	writes = 0
+	for _, level in ipairs({ "calm", "full", "off", "full" }) do
+		K.Options.Write("Medallions", "motion", level)
+		env.RunTimers()
+		Burning(1, level == "full", level .. " chosen under hidden values shows at once")
+	end
+	assert(writes == 0, "no level choice under hidden values writes to the orbs' aura buttons, got " .. writes)
+	env._aurasSecret = false
+	env.SetCombat(false)
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	Shield(env, nil)
+	for i, s in ipairs(state.seats) do
+		assert(not Shows(s.fire) and not Shows(s.fire.still) and not s.fire.loop:IsPlaying(), "the shield gone: orb " .. i .. "'s light and loop stop")
+	end
+	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
+end
+
+-- The first build sizes the orbs' art under the engine's own buttons, which combat forbids even while auras read:
+-- learning Lightning Shield in readable combat builds nothing until combat ends.
+do
+	local env, K, ns = New("SHAMAN", {})
+	local state = ns.SlabStorm.state
+	env.SetCombat(true)
+	env._known[RANK7] = true
+	ns.SlabStorm.Recheck()
+	assert(state.holder == nil and not state.failed and #env._slotContainers == 0, "learning Lightning Shield in readable combat builds nothing yet")
+	env.SetCombat(false)
+	assert(state.holder:IsShown() and state.listening and state.fed == true, "and the orbs build when combat ends")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 

@@ -1,10 +1,10 @@
--- ranged_env.lua: the stub game a hunter, mage or warlock crest test boots (KstyleUI_ActionBars/SlabRanged.lua): New builds the class with its known spells, bags, an on-use trinket in slot 13 (opts.trinket), pet, ammo, usable strikes, item and spell cooldowns and secret auras behind Blizzard's aura slots; Piece and Seated find a switch's piece, Shown asks whether the engine plays a group, Tint compares a region's colour, Icons lists every spell or item icon under a frame, Clean asserts no error.
+-- ranged_env.lua: the stub game a hunter, mage or warlock crest test boots (KstyleUI_ActionBars/SlabRanged.lua): New builds the class with its known spells, bags, an on-use trinket in slot 13 (opts.trinket), a change to the addon before it is enabled (opts.before), the saved variables of an earlier session (opts.saved), pet, ammo, the minimap's tracking (opts.tracking, a Track spell; env._herbs adds Find Herbs) the target's creature type number (opts.creature) and whether it can be attacked (env._attackable), the pet's focus, spellbook (opts.petSpells) and autocast (env._autocast), the group (env._grouped), the pet's target (env._petTarget) and spell range (env._range), usable strikes, item and spell cooldowns (env._spellCd[id] = { start, duration }, env._gcd[id] for the global cooldown flag, true or a secret), the pet bar (the pet's known spells from slot 4, while a pet is out and env._petBarEmpty is not set) and its cooldowns (env._petCd[id]) and secret auras behind Blizzard's aura slots; Piece and Seated find a switch's piece, Shown asks whether the engine plays a group, Tint compares a region's colour, Icons lists every spell or item icon under a frame, Showing says whether a centrepiece's ready or spent layer belongs to its piece's state, Clean asserts no error, and Listening says whether the tracker lifecycle holds an event.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
 local SIZES = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
 local KNOWN = {
-	HUNTER = { 13165, 883, 1130, 1978, 19552, 3045, 19574, 75, 2643 },
+	HUNTER = { 13165, 883, 1130, 1978, 19552, 3045, 19574, 75, 2643, 19506, 24293 },
 	MAGE = { 168, 759, 11426, 12574, 116, 118, 12042, 11958, 2139, 122 },
 	WARLOCK = { 172, 980, 348, 688, 6201, 1120, 18094, 18288, 706, 702, 17962, 2362, 6789 },
 }
@@ -14,6 +14,7 @@ local function New(class, opts)
 	local size = opts.size or SIZES[1]
 	local env, K, ns = AB.New({
 		class = class,
+		saved = opts.saved,
 		width = size[1],
 		height = size[2],
 		setup = function(e)
@@ -32,8 +33,12 @@ local function New(class, opts)
 				return 0, 0, true
 			end
 			e.C_Spell.IsSpellUsable = function(id) return e._usable[id] == true, false end
-			e.C_Spell.GetSpellCooldown = function() return { isActive = false, isOnGCD = false } end
-			e.C_Spell.GetSpellCooldownDuration = function() return { start = 0, finish = 0 } end
+			e._spellCd, e._gcd = {}, {}
+			e.C_Spell.GetSpellCooldown = function(id) return { isActive = e._spellCd[id] ~= nil, isOnGCD = e._gcd[id] or false } end
+			e.C_Spell.GetSpellCooldownDuration = function(id)
+				local c = e._spellCd[id]
+				return { start = c and c[1] or 0, finish = c and c[1] + c[2] or 0 }
+			end
 			e._ammo = 1000
 			e.UnitUsesAmmo = function() return true end
 			e.C_PaperDollInfo = { GetInventorySlotInfo = function() return 0 end }
@@ -44,27 +49,95 @@ local function New(class, opts)
 			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration = start, duration end } end }
 			e.GetTime = e.GetTime or function() return e._now or 0 end
 			e._petSpells = {}
+			for _, id in ipairs(opts.petSpells or {}) do e._petSpells[id] = true end
 			e.C_SpellBook.IsSpellKnown = function(id, bank) if bank == 1 then return e._petSpells[id] == true end return e._known[id] == true end
 			e.Enum.SpellBookSpellBank = e.Enum.SpellBookSpellBank or { Player = 0, Pet = 1 }
 			e._pet = opts.pet
+			e._petCd = {}
+			local function PetBar(i)
+				if not e._pet or e._petBarEmpty or i < 4 then return nil end
+				local list = {}
+				for id, on in pairs(e._petSpells) do if on then list[#list + 1] = id end end
+				table.sort(list)
+				return list[i - 3]
+			end
+			e.GetPetActionInfo = function(i)
+				local id = PetBar(i)
+				if id then return "Pet " .. id, 5000 + id, false, false, true, true, id end
+			end
+			e.GetPetActionCooldown = function(i)
+				local c = PetBar(i) and e._petCd[PetBar(i)]
+				if c then return c[1], c[2], 1 end
+				return 0, 0, 1
+			end
 			local exists = e.UnitExists
-			e.UnitExists = function(unit) if unit == "pet" then return e._pet ~= nil end return exists(unit) end
-			e.UnitIsDead = function(unit) return unit == "pet" and e._pet ~= nil and e._pet.dead == true end
+			e.UnitExists = function(unit)
+				if unit == "pet" then return e._pet ~= nil end
+				if unit == "pettarget" then return e._petTarget ~= nil end
+				return exists(unit)
+			end
+			e.UnitIsDead = function(unit) return unit == "pet" and e._pet ~= nil and e._pet.dead or false end
 			e.UnitHealthMax = function() return e.Secret(e._pet and e._pet.max or 0) end
 			e.UnitHealth = function() return e.Secret(e._pet and e._pet.max - e._pet.missing or 0) end
 			e.UnitHealthMissing = function() return e.Secret(e._pet and e._pet.missing or 0) end
 			e.C_PetInfo = { GetPetHappiness = function() return e._pet and e._pet.mood end }
+			e._tracking, e._creature = opts.tracking, opts.creature
+			e.C_Minimap = {
+				GetNumTrackingTypes = function() return 2 end,
+				GetTrackingInfo = function(i)
+					if i == 1 then return { name = "Find Herbs", spellID = 2383, active = e._herbs == true } end
+					return { name = "Tracking", spellID = e._tracking or 1494, active = e._tracking ~= nil }
+				end,
+			}
+			-- UnitCreatureType's second return is the creature type ID; the name is the client's, a secret with a secret ID.
+			e.UnitCreatureType = function(unit)
+				if unit == "target" and e._target and e._creature ~= nil then
+					return type(e._creature) ~= "number" and e.Secret("Creature") or "Creature", e._creature
+				end
+			end
+			e._attackable = true
+			e.UnitCanAttack = function(_, unit) return unit == "target" and e._target and e._attackable or false end
+			e.UnitPower = function(unit) return e.Secret(unit == "pet" and e._pet and e._pet.focus or 0) end
+			e.UnitPowerMax = function(unit) return e.Secret(unit == "pet" and e._pet and 100 or 0) end
+			e._autocast, e._range, e._rangeChecks = {}, {}, {}
+			e.C_Spell.GetSpellAutoCast = function(id) return true, e._autocast[id] end
+			e.C_Spell.EnableSpellRangeCheck = function(id, on) e._rangeChecks[id] = on end
+			e.C_Spell.IsSpellInRange = function(id, unit) if unit == "target" and e._target then return e._range[id] end end
+			e.IsInGroup = function() return e._grouped end
+			e.UnitIsUnit = function(a, b) if a == "pettarget" and b == "target" then return e._petTarget == "yours" end return a == b end
 			e.GetInventoryItemID = function(_, slot) return opts.trinket and slot == 13 and 5002 or nil end
 			e.GetInventoryItemCooldown = function() return 0, 0, 1, false end
 			e.C_Item.GetItemSpell = function(id) if id == 5002 then return "Use", 9002 end end
+			e.C_SpecializationInfo = opts.tree and { GetSpecialization = function() return opts.tree end }
 			e._slotGroups = true
 			e.AuraContainerSortMethod = { Default = 0, AuraInstanceIDOnly = 8 }
 			e.AuraContainerSortDirection = { Normal = 0, Reverse = 1 }
 			Slots.Install(e)
 		end,
 	})
+	if opts.hiding then
+		AB.Hiding(env)
+	end
+	env._owned = {}
+	local events = K.Events
+	for _, name in ipairs({ "Register", "RegisterUnit" }) do
+		local register = events[name]
+		events[name] = function(owner, event, ...)
+			env._owned[owner] = env._owned[owner] or {}
+			env._owned[owner][event] = true
+			return register(owner, event, ...)
+		end
+	end
+	local clear = events.UnregisterAll
+	events.UnregisterAll = function(owner)
+		env._owned[owner] = nil
+		return clear(owner)
+	end
 	if opts.frames then
 		K.Options.Write("HudStyle", "style", "frames")
+	end
+	if opts.before then
+		opts.before(env, K, ns)
 	end
 	AB.Enable(env, K)
 	env.RunTimers()
@@ -72,18 +145,23 @@ local function New(class, opts)
 end
 
 -- Piece(ns, key, choice) -> the piece built for the switch's row and choice (1 when unset), and whether it shows.
+-- A choice whose feeds are pared to the learned ones is keyed with their places in its list ("1:1/1,3"), so learning or
+-- swapping one builds a new piece.
 local function Piece(ns, key, choice)
 	local state = ns.SlabTrackers.state
 	local form = state.form
 	for i, row in ipairs(ns.SlabTrackers.CLASSES[ns.class] or {}) do
-		local p = row.key == key and form and form.pieces[i .. ":" .. (choice or 1)]
-		if p then return p, p:IsShown() end
+		local id = i .. ":" .. (choice or 1)
+		for spec in pairs(row.key == key and form and state.specs or {}) do
+			local p = (spec == id or spec:sub(1, #id + 1) == id .. "/") and form.pieces[spec]
+			if p then return p, p:IsShown() end
+		end
 	end
 end
 
 -- Seated(ns, key) -> the piece showing in the switch's seat, whichever choice it is.
 local function Seated(ns, key)
-	for c = 1, 4 do
+	for c = 1, 8 do
 		local p, shows = Piece(ns, key, c)
 		if shows then return p end
 	end
@@ -120,6 +198,26 @@ local function Tint(region, K, token, white)
 	return math.abs(vr - r) + math.abs(vg - g) + math.abs(vb - b) < 1e-3
 end
 
+-- Aura(region, sheet) -> whether the region draws that mark's looping aura sheet ("Glyphs\\Hawk" under Media/Textures/Auras) as untinted light: the KSTY-51 plan bakes each aura's colour from its spell's.
+local function Aura(region, sheet)
+	local state = region._state or {}
+	local r, g, b = region:GetVertexColor()
+	return tostring((state.Texture or {})[1]):find("Auras\\" .. sheet .. ".png", 1, true) ~= nil and (state.BlendMode or {})[1] == "ADD" and r == 1 and g == 1 and b == 1
+end
+
+-- Halo(frame) -> the additive glow under a lit mark, which carries the spell's colour; it sits on the mark's layer, not beside
+-- the burning copy the aura draws on, so the search walks the lit frame's tree.
+local function Halo(frame)
+	for _, each in ipairs(frame._regions or {}) do
+		local state = each._state or {}
+		if tostring((state.Texture or {})[1]):find("Glow.png", 1, true) and (state.BlendMode or {})[1] == "ADD" then return each end
+	end
+	for _, kid in ipairs(frame._kids or {}) do
+		local found = Halo(kid)
+		if found then return found end
+	end
+end
+
 -- Icons(frame, found) -> found, listing every region under frame that shows a spell or item icon: a texture given a
 -- file ID, or a region an aura slot paints its aura's icon into.
 local function Icons(frame, found)
@@ -132,10 +230,22 @@ local function Icons(frame, found)
 	return found
 end
 
+-- Showing(layer) -> whether a centrepiece's ready or spent layer belongs to the state its piece is in: shown and not
+-- fading out, since the ready and spent crossfade keeps a leaving layer shown until its fade's OnFinished.
+local function Showing(layer)
+	return layer:IsShown() and layer.to ~= 0
+end
+
 local function Learn(env, ...)
 	for _, id in ipairs({ ... }) do env._known[id] = true end
 	env.FireEvent("SPELLS_CHANGED")
 end
 
+-- Listening(env, event) -> whether the crest trackers hold the event, so a test sees a switch give its events back.
+local function Listening(env, event)
+	local owned = env._owned["ActionBars.SlabTrackers"]
+	return owned ~= nil and owned[event] == true
+end
 
-return { AB = AB, Slots = Slots, SIZES = SIZES, KNOWN = KNOWN, New = New, Piece = Piece, Seated = Seated, Shown = Shown, Updating = Updating, Clean = Clean, Tint = Tint, Icons = Icons, Learn = Learn }
+return { AB = AB, Slots = Slots, SIZES = SIZES, KNOWN = KNOWN, New = New, Piece = Piece, Seated = Seated, Shown = Shown, Updating = Updating, Clean = Clean, Tint = Tint, Aura = Aura, Halo = Halo, Icons = Icons, Showing = Showing, Learn = Learn,
+	Listening = Listening }

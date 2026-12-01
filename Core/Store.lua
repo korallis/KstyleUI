@@ -8,7 +8,7 @@ local L = ns.L
 local Codec = ns.Codec
 local format, sub, floor, huge = string.format, string.sub, math.floor, math.huge
 
-Store.DB_VERSION = 48
+Store.DB_VERSION = 50
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1115,6 +1115,58 @@ Store.migrations[48] = function(data)
 	end
 end
 
+Store.migrations[49] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local pet = type(profile) == "table" and Table(Table(profile.UnitFrames).pet)
+		if pet and type(pet.happiness) == "boolean" then
+			pet.happiness = pet.happiness and "always" or "off"
+		end
+	end
+end
+
+local BAR_SHAPES = {
+	bar1 = { 12, 1, 12 }, bar2 = { 12, 1, 12 }, bar3 = { 12, 1, 12 }, bar4 = { 12, 12, 1 }, bar5 = { 12, 12, 1 }, bar6 = { 12, 12, 1 },
+	pet = { 10, 0, 0 }, stance = { 10, 0, 0, fold = true }, consumables = { 12, 2, 6, 12 },
+}
+
+local function BarShape(bar, shape)
+	if type(bar) ~= "table" or bar.perRow ~= nil then return end
+	if shape.fold and bar.orientation == "VERTICAL" then bar.legacyLayout = true end
+	local count, rows = bar.buttons, bar.rows
+	if type(count) ~= "number" or count ~= count then count = shape[1] end
+	if type(rows) ~= "number" or rows ~= rows then rows, bar.rows = nil, nil end
+	count = math.min(shape[1], math.max(1, math.floor(count)))
+	if (rows or shape[2]) == 0 then
+		if rows then bar.perRow = 0 end
+		return
+	end
+	local columns = math.ceil(count / math.min(count, math.max(1, math.floor(rows or shape[2]))))
+	local lines = math.ceil(count / columns)
+	if shape[4] then
+		local wide = math.ceil(shape[4] / math.min(shape[4], math.max(1, math.floor(rows or shape[2]))))
+		if lines > math.ceil(shape[4] / wide) then bar.legacyLayout = true end
+		if bar.orientation == "VERTICAL" then columns = wide else lines = math.ceil(shape[4] / wide) end
+	end
+	if rows then
+		bar.perRow, bar.rows = columns, lines
+	elseif columns ~= shape[3] then
+		bar.perRow = columns
+	end
+end
+
+Store.migrations[50] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local bars = type(profile) == "table" and type(profile.ActionBars) == "table" and profile.ActionBars
+		if bars then
+			for key, shape in pairs(BAR_SHAPES) do
+				BarShape(bars[key], shape)
+				local previous = type(bars.extraBarsPrevious) == "table" and bars.extraBarsPrevious[key]
+				if type(previous) == "table" then BarShape(previous.settings, shape) end
+			end
+		end
+	end
+end
+
 local PREFIX = "KSUI1:"
 local LUA_MAGIC = "KSL1:"
 local KIND = "KstyleUI profile"
@@ -1388,6 +1440,60 @@ local function activate(name)
 	end
 end
 
+local function retargetBackup(from, to)
+	if account.restoreProfile ~= from then
+		return
+	end
+	if to == nil then
+		account.restoreProfile, account.editModeBackup, account.restoreCharacters = nil, nil, nil
+		return
+	end
+	account.restoreProfile = to
+	local layouts, characters = account.editModeBackup, account.restoreCharacters
+	if type(layouts) == "table" and layouts.profile == from then
+		layouts.profile = to
+	end
+	if type(characters) == "table" and characters.profile == from then
+		characters.profile = to
+	end
+end
+
+local function mapRestoreChoices(map)
+	local saved = account.restoreCharacters
+	if type(saved) ~= "table" then
+		return
+	end
+	if type(saved.current) == "string" then
+		saved.current = map(saved.current) or false
+	end
+	local characters = type(saved.characters) == "table" and saved.characters or {}
+	for key, name in pairs(characters) do
+		if name then
+			characters[key] = map(name) or false
+		end
+	end
+	local choices = type(saved.account) == "table" and saved.account or {}
+	for _, config in pairs(type(choices.specs) == "table" and choices.specs or {}) do
+		local profiles = type(config) == "table" and config.profiles
+		for key, name in pairs(type(profiles) == "table" and profiles or {}) do
+			profiles[key] = map(name)
+		end
+	end
+	local keys = type(choices.keys) == "table" and choices.keys or {}
+	for i, name in pairs(keys) do
+		keys[i] = map(name)
+	end
+end
+
+local function followRestoreChoices(from, to)
+	mapRestoreChoices(function(name)
+		if name == from then
+			return to
+		end
+		return name
+	end)
+end
+
 local function load()
 	local data = KstyleUIDB
 	local fresh = type(data) ~= "table"
@@ -1410,6 +1516,14 @@ local function load()
 	db = data
 	account = data.account
 	fill(account, ns.Features.account)
+	if account.restoreProfile ~= nil and type(db.profiles[account.restoreProfile]) ~= "table" then
+		retargetBackup(account.restoreProfile, nil)
+	end
+	mapRestoreChoices(function(name)
+		if type(db.profiles[name]) == "table" then
+			return name
+		end
+	end)
 	charKey = resolveCharacter()
 	local name = charKey and validName(db.characters[charKey]) or DEFAULT_PROFILE
 	activate(name)
@@ -1669,6 +1783,8 @@ function Store.RenameProfile(old, new)
 	db.profiles[to], db.profiles[from] = db.profiles[from], nil
 	db.layouts[to], db.layouts[from] = db.layouts[from] or {}, nil
 	reassignSpecializations(from, to, to)
+	followRestoreChoices(from, to)
+	retargetBackup(from, to)
 	for key, name in pairs(db.characters) do
 		if name == from then
 			db.characters[key] = to
@@ -1695,11 +1811,14 @@ function Store.DeleteProfile(name)
 	db.profiles[clean] = nil
 	db.layouts[clean] = nil
 	reassignSpecializations(clean, activeName)
+	followRestoreChoices(clean, nil)
+	retargetBackup(clean, nil)
 	for key, assigned in pairs(db.characters) do
 		if assigned == clean then
 			db.characters[key] = nil
 		end
 	end
+	ns.Callbacks.Fire("ProfileDeleted", clean)
 	return true
 end
 

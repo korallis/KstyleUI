@@ -85,28 +85,46 @@ function Hud.Pips()
 	return tonumber(from), tonumber(to), value == "off"
 end
 
+-- FormSetting() -> RENDER_FORM, set as a global by a test or in the environment.
+function Hud.FormSetting()
+	return rawget(_G, "RENDER_FORM") or os.getenv("RENDER_FORM")
+end
+
 -- Crown(opts) -> under RENDER_PIPS (off too, so the setting is the only change), the crown the game feeds for the
 -- scene's class (a druid's in bear form with RENDER_FORM=bear), whose spell the player then knows; nil for the combo
 -- point classes and the rest.
-local CROWN_AURAS = { WARRIOR = 7386, PRIEST = 15258, MAGE = 400573, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432 }
-local CROWN_KNOWN = { WARRIOR = 7386, PRIEST = 15257, MAGE = 400574, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432 }
+local CROWN_AURAS = { WARRIOR = 7386, PRIEST = 15258, MAGE = 400573, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432, PALADIN = 20050 }
+local CROWN_KNOWN = { WARRIOR = 7386, PRIEST = 15257, MAGE = 400574, HUNTER = 1310687, BEAR = 1328617, SHAMAN = 10432, PALADIN = 20049 }
 function Hud.Crown(opts)
 	local class = Hud.Class(opts)
-	local kind = class == "DRUID" and os.getenv("RENDER_FORM") == "bear" and "BEAR" or class
+	local kind = class == "DRUID" and Hud.FormSetting() == "bear" and "BEAR" or class
 	local from, _, off = Hud.Pips()
 	return (from or off) and CROWN_KNOWN[kind] and kind or nil
 end
 
 -- SetCrown(env, kind, n) gives the crown's aura n stacks through the game's own feed (the same aura while it stays,
--- so the slots ease; a new one is assigned at once).
+-- so the slots ease; a new one is assigned at once) and the UNIT_AURA the client sends for its unit.
 local function SetCrown(env, kind, n)
-	local unit = (kind == "MAGE" or kind == "HUNTER" or kind == "SHAMAN") and "player" or "target"
+	local unit = (kind == "MAGE" or kind == "HUNTER" or kind == "SHAMAN" or kind == "PALADIN") and "player" or "target"
 	local aura = n > 0 and (env._crownAura or { id = CROWN_AURAS[kind], harmful = unit == "target", mine = true }) or nil
 	if aura then
 		aura.count = n
 	end
 	env._crownAura = aura
-	dofile("Tools/regression/aura_slots.lua").Set(env, unit, aura and { aura } or nil)
+	if unit == "player" and not env._crownRead then
+		-- The crest's storm and vigil read the player's aura by spell ID, so the scene answers that read too.
+		env.C_UnitAuras = env.C_UnitAuras or {}
+		local read = env.C_UnitAuras.GetPlayerAuraBySpellID
+		env._crownRead = true
+		env.C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+			local held = env._crownAura
+			if held and held.id == id then
+				return { spellId = id, applications = held.count }
+			end
+			return read and read(id) or nil
+		end
+	end
+	dofile("Tools/regression/aura_slots.lua").Deliver(env, unit, aura and { aura } or nil)
 end
 
 -- PlayPips(env, K, set) -> note: RENDER_PIPS=from,to moves the combo points from one count to the other RENDER_PIPS_T
@@ -132,7 +150,7 @@ end
 
 -- Form(class) -> a druid's form: RENDER_FORM, else cat form under RENDER_PIPS; nil in caster form and for the rest.
 local function Form(class)
-	return class == "DRUID" and (os.getenv("RENDER_FORM") or Hud.Pips() and "cat") or nil
+	return class == "DRUID" and (Hud.FormSetting() or Hud.Pips() and "cat") or nil
 end
 
 -- Player(opts) -> the player unit for the scene's class, as unitframes_env takes it: a bear on rage, a cat on energy.
@@ -265,6 +283,26 @@ local function tick(env, seconds)
 end
 Hud.Tick = tick
 
+-- Crest(K) applies RENDER_CREST ("look=minimal,placement=free,rail=free,centrepiece=0.8") as the Crest page sets it. An environment that
+-- loads no Crest page takes the same values straight into a Crest section, as the data strip and Setup's Edit Mode write read them;
+-- there look=off also switches the Action Bars page's Show the crest off, as the Crest page keeps the two in step.
+local function Crest(K)
+	for key, value in (rawget(_G, "RENDER_CREST") or os.getenv("RENDER_CREST") or ""):gmatch("(%w+)=([%w%.]+)") do
+		value = tonumber(value) or value
+		if K.Modules.IsEnabled("ActionBars") then
+			K.Options.Write("Crest", key, value)
+		else
+			if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { look = "full", placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
+			K.Store.Module("Crest")[key] = value
+			if key == "look" then
+				K.Store.Module("ActionBars").crest = value ~= "off"
+				K.Callbacks.Fire("SettingChanged", "ActionBars", "crest", value ~= "off")
+			end
+			K.Callbacks.Fire("SettingChanged", "Crest", key, value)
+		end
+	end
+end
+
 local function applyPreset(env, opts)
 	if not opts.applyPreset or env._renderPreset then
 		return
@@ -274,15 +312,21 @@ local function applyPreset(env, opts)
 		enabled[name] = K.Modules.IsEnabled(name)
 	end
 	assert(K.Setup.Apply({ layout = opts.layout, modules = enabled }), "the scene could not Apply " .. tostring(opts.layout))
-	local extra = os.getenv("RENDER_EXTRA_BARS")
+	local extra = rawget(_G, "RENDER_EXTRA_BARS") or os.getenv("RENDER_EXTRA_BARS")
 	if extra and extra ~= "off" then
 		local cfg, layouts = K.Store.Module("ActionBars"), K.Setup.Layouts
-		local preset = assert(layouts.ExtraBarsPreset(extra, K.Scale.Aspect()), "RENDER_EXTRA_BARS must be off, rows or beside")
+		local preset = assert(layouts.ExtraBarsPreset(extra, K.Scale.Aspect()), "RENDER_EXTRA_BARS must be off, rows, beside or fives")
 		if K.Modules.IsEnabled("ActionBars") then
 			K.Options.Write("ActionBars", "extraBarsLayout", extra)
 		else
 			cfg.extraBarsApplied = extra
-			cfg.bar4, cfg.bar5 = preset, preset
+			cfg.bar4, cfg.bar5 = preset, layouts.ExtraBarsPreset(extra, K.Scale.Aspect())
+			for _, key in ipairs({ "bar1", "bar2" }) do
+				for field, value in pairs(layouts.ExtraBarsMain(extra, K.Scale.Aspect()) or {}) do
+					cfg[key] = cfg[key] or {}
+					cfg[key][field] = value
+				end
+			end
 			K.Callbacks.Fire("SettingChanged", "ActionBars", "extraBarsApplied", extra)
 		end
 	end
@@ -290,18 +334,35 @@ local function applyPreset(env, opts)
 	if os.getenv("RENDER_CONTROLS") and K.Modules.IsEnabled("ActionBars") then
 		assert(K.Setup.Looks.ApplyControls(os.getenv("RENDER_CONTROLS")), "RENDER_CONTROLS must be Keyboard or Gamepad")
 	end
-	local bar2Buttons = tonumber(os.getenv("RENDER_BAR2_BUTTONS") or "")
-	if bar2Buttons and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "bar2.buttons", bar2Buttons) end
-	for bar, rows in (os.getenv("RENDER_BAR_ROWS") or ""):gmatch("(bar%d)=(%d+)") do
-		if K.Modules.IsEnabled("ActionBars") then
-			K.Options.Write("ActionBars", bar .. ".rows", tonumber(rows))
-		else
-			local cfg = K.Store.Module("ActionBars")
-			cfg[bar] = cfg[bar] or {}
-			cfg[bar].rows = tonumber(rows)
-			K.Callbacks.Fire("SettingChanged", "ActionBars", bar .. ".rows", tonumber(rows))
+	-- Outside ActionBars no OnSetting links the pair, so this follows the same rule: a write to the follower moves
+	-- the free value only when it is 0 or does not give that count, then the follower takes the shape's count.
+	local function WriteShape(bar, field, value)
+		if K.Modules.IsEnabled("ActionBars") then return K.Options.Write("ActionBars", bar .. "." .. field, value) end
+		local cfg = K.Store.Module("ActionBars")
+		cfg[bar] = cfg[bar] or {}
+		local c = cfg[bar]
+		c[field] = value
+		local n = math.min(12, math.max(1, math.floor(c.buttons or 12)))
+		local vertical = c.orientation == "VERTICAL"
+		local free, follower = vertical and "rows" or "perRow", vertical and "perRow" or "rows"
+		local columns, rows = K.Setup.Layouts.BarShape(n, c.perRow, c.rows, c.orientation)
+		if field == follower and (c[free] == 0 or (vertical and columns or rows) ~= c[follower]) then
+			c[free] = math.ceil(n / math.min(n, math.max(1, math.floor(c[follower]))))
+			columns, rows = K.Setup.Layouts.BarShape(n, c.perRow, c.rows, c.orientation)
 		end
+		c[follower] = vertical and columns or rows
+		K.Callbacks.Fire("SettingChanged", "ActionBars", bar .. "." .. field, value)
 	end
+	if (rawget(_G, "RENDER_SLAB") or os.getenv("RENDER_SLAB")) == "off" and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "slab", false) end
+	Crest(K)
+	for key, dy in (rawget(_G, "RENDER_BAR_MOVE") or os.getenv("RENDER_BAR_MOVE") or ""):gmatch("([%w%.]+)=(%-?[%d%.]+)") do
+		local s = K.Layout.Get(key)
+		if s then assert(K.Layout.Set(key, "y", s.y + tonumber(dy))) end
+	end
+	local bar2Buttons = tonumber(os.getenv("RENDER_BAR2_BUTTONS") or "")
+	if bar2Buttons then WriteShape("bar2", "buttons", bar2Buttons) end
+	for bar, rows in (os.getenv("RENDER_BAR_ROWS") or ""):gmatch("(bar%d)=(%d+)") do WriteShape(bar, "rows", tonumber(rows)) end
+	for bar, perRow in (os.getenv("RENDER_BAR_PER_ROW") or ""):gmatch("(bar%d)=(%d+)") do WriteShape(bar, "perRow", tonumber(perRow)) end
 	if (rawget(_G, "RENDER_BAR3") or os.getenv("RENDER_BAR3")) == "1" and K.Modules.IsEnabled("ActionBars") then
 		K.Options.Write("ActionBars", "bar3.enabled", true)
 		local buttons = tonumber(os.getenv("RENDER_BAR3_BUTTONS") or "")
@@ -311,6 +372,21 @@ local function applyPreset(env, opts)
 			if type(defaults[bar]) == "table" and defaults[bar].showEmpty ~= nil then
 				K.Options.Write("ActionBars", bar .. ".showEmpty", true)
 			end
+		end
+	end
+	-- RENDER_PANELS ("bar1=free,bar2=none") picks each bar's Panel; RENDER_PANEL_SPAN ("bar1=bar2") then widens a free
+	-- panel's element from the fitted rect it was seeded with so it reaches as far past the other bar as it did past its own.
+	if K.Modules.IsEnabled("ActionBars") then
+		for bar, choice in (os.getenv("RENDER_PANELS") or ""):gmatch("([%w]+)=(%a+)") do K.Options.Write("ActionBars", bar .. ".panel", choice) end
+		env.RunTimers()
+		for bar, other in (os.getenv("RENDER_PANEL_SPAN") or ""):gmatch("([%w]+)=([%w]+)") do
+			local key = "actionbars." .. bar .. ".panel"
+			local left, bottom, width, height = K.Layout.Rect(key)
+			local own = K.Layout.Rect("actionbars." .. bar)
+			local ol, _, ow = K.Layout.Rect("actionbars." .. other)
+			assert(left and own and ol, "RENDER_PANEL_SPAN needs " .. bar .. " on Free size and " .. other .. " placed")
+			local reach = math.max(left + width, ol + ow + (own - left))
+			assert(K.Layout.Update(key, { anchor = "BOTTOMLEFT", x = math.min(left, ol - (own - left)), y = bottom, width = reach - math.min(left, ol - (own - left)), height = height }))
 		end
 	end
 	env._renderPreset = opts.layout
@@ -625,7 +701,9 @@ function modules.unitframes(opts)
 				if target then target.combat, target.marker = true, 8 end
 			end
 			if crown then
-				dofile("Tools/regression/aura_slots.lua").Install(env)
+				local Slots = dofile("Tools/regression/aura_slots.lua")
+				Slots.Install(env)
+				Slots.Readings(env)
 				env.C_SpellBook = env.C_SpellBook or {}
 				env.C_SpellBook.IsSpellKnown = function(id) return id == CROWN_KNOWN[crown] end
 			end
@@ -761,6 +839,9 @@ end
 -- Action bars: bar 1 and bar 2 filled with the class's icons, one on cooldown, one proc, one pressed, one
 -- disabled; the stance bar when the class has forms; the pet bar when it has a pet.
 
+local STRIP_CAST = "unitframes.castbar.player"
+local STRIP_ELEMENTS = { [STRIP_CAST] = "unitframes", ["unitframes.resource"] = "unitframes", ["meters.swing"] = "meters" }
+
 function modules.actionbars(opts)
 	local AB = dofile("Tools/regression/actionbars_env.lua")
 	local travel = rawget(_G, "RENDER_TRAVEL") or os.getenv("RENDER_TRAVEL")
@@ -775,7 +856,9 @@ function modules.actionbars(opts)
 			shared(env, opts)
 			local kind = Hud.Crown(opts)
 			if kind then
-				dofile("Tools/regression/aura_slots.lua").Install(env)
+				local Slots = dofile("Tools/regression/aura_slots.lua")
+				Slots.Install(env)
+				Slots.Readings(env)
 				-- A hunter's crown is drawn with its Summon Hawk perches (1293241), which share the crest, on or off.
 				env.C_SpellBook = env.C_SpellBook or {}
 				env.C_SpellBook.IsSpellKnown = function(id) return id == CROWN_KNOWN[kind] or kind == "HUNTER" and id == 1293241 end
@@ -821,9 +904,9 @@ function modules.actionbars(opts)
 			end
 			if class == "SHAMAN" and TotemScene.Story() then TotemScene.Install(env) end
 			if TrackerScene.Story(class) then TrackerScene.Install(env, class) end
-			-- The player's race, which picks the Medallions crest with the class, as the unit frames draw it (Hud.RACES).
+			-- The player's race, which picks the Medallions crest with the class, as the unit frames draw it (Hud.RACES, or RENDER_RACE).
 			env.UnitRace = env.UnitRace or function()
-				local race = Hud.RACES[(Hud.Class(opts))] or "Human"
+				local race = os.getenv("RENDER_RACE") or Hud.RACES[(Hud.Class(opts))] or "Human"
 				return race, race, 1
 			end
 			env.UnitSex = env.UnitSex or function()
@@ -865,8 +948,8 @@ function modules.actionbars(opts)
 				dofile("Tools/regression/travel_fixture.lua").Install(env, travel:find("mage", 1, true) ~= nil)
 			end
 			dofile("Tools/regression/cooldowns_env.lua").StringUtil(env)
-			-- A pet's actions fill the pet bar, which the [@pet,exists] driver shows.
-			if spec.pet then
+			-- A pet's actions fill the pet bar, which the [@pet,exists] driver shows; RENDER_PET=off has no pet out.
+			if spec.pet and os.getenv("RENDER_PET") ~= "off" then
 				env._game.petExists = true
 				for i, action in ipairs(spec.pet.actions) do
 					env._game.pet[i] = { name = action[1], texture = action[2], spellID = 8000 + i, autoCastAllowed = true, autoCastEnabled = i <= 2 }
@@ -906,6 +989,9 @@ function modules.actionbars(opts)
 		end
 	end
 	if os.getenv("RENDER_STANCE_BACKING") == "1" then K.Options.Write("ActionBars", "stance.backing", true) end
+	-- RENDER_BACKDROP_ALPHA (0 to 1) sets Action Bars > Backdrop opacity through the options, as the slider writes it.
+	local backdrop = tonumber(os.getenv("RENDER_BACKDROP_ALPHA") or "")
+	if backdrop and K.Modules.IsEnabled("ActionBars") then K.Options.Write("ActionBars", "backdropAlpha", backdrop) end
 	env.RunTimers()
 	for i = 1, 12 do
 		if bar1[i] then
@@ -992,6 +1078,35 @@ function modules.actionbars(opts)
 		if crown then SetCrown(env, crown, n) end
 	end) }
 	local scene = build(env, opts, { time = env._time }, function()
+		-- The Frames tracker strip sits on the player cast bar and stands clear of the class resource row and the swing
+		-- timer, which the unit frames and the meters built in their own environments; the game's one Layout registry
+		-- holds them all, and enabling the unit frames lays the strip again.
+		local lent = {}
+		for key, module in pairs(STRIP_ELEMENTS) do
+			local built = Hud.built and Hud.built[module]
+			if built and built.KstyleUI.Layout.Element(key) and not K.Layout.Element(key) then
+				lent[key] = built.KstyleUI
+			end
+		end
+		if lent[STRIP_CAST] then
+			local Element, Live = K.Layout.Element, K.Layout.Live
+			K.Layout.Element = function(key)
+				return Element(key) or lent[key] and lent[key].Layout.Element(key) or nil
+			end
+			K.Layout.Live = function(key)
+				if lent[key] then
+					return lent[key].Layout.Live(key)
+				end
+				return Live(key)
+			end
+			-- An element's change in its own environment reaches the strip as the one registry's LayoutChanged would.
+			for key, owner in pairs(lent) do
+				owner.Callbacks.Register("LayoutChanged", "Hud.Strip." .. key, function(_, changed)
+					if changed == key then K.Callbacks.Fire("LayoutChanged", key) end
+				end)
+			end
+			K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
+		end
 		Fx.Apply(env, "actionbars", ns, notes)
 		if class == "SHAMAN" and TotemScene.Story() then TotemScene.Play(env, K, ns, AB, notes) end
 		if TrackerScene.Story(class) then TrackerScene.Play(env, K, ns, notes) end
@@ -1233,7 +1348,7 @@ function modules.cooldowns(opts)
 			list[#list + 1] = { id = entry.id, icon = entry.icon, name = entry.name, left = state[2], total = state[1] }
 		end
 	end
-	local _, told, rows = Hud.NativeViewers(env, C, opts.layout or "DPS", items, nil, fallback)
+	local _, told, rows = Hud.NativeViewers(env, C, opts.layout or "DPS", items, nil, fallback, opts.applyPreset)
 	C.Enable(env, K)
 	env.FireEvent("PLAYER_ENTERING_WORLD", true, false)
 	for _, spell in ipairs(procs) do
@@ -2215,8 +2330,8 @@ end
 -- addon's own Setup.Apply runs against Forever's Edit Mode API (Tools/regression/editmode_fake.lua) on the owner's
 -- screen, where a UIParent unit is a root unit. guide says RestedXP is loaded, so the tracker takes the slot's lower
 -- half; counts ({ buffs, bars }) are the tracked cooldowns the Cooldowns module would report, which size Blizzard's
--- tracked buff viewers.
-function Hud.EditModeLayout(layout, guide, counts, natives)
+-- tracked buff viewers. crest applies RENDER_CREST first, for a scene that applies the setup preset.
+function Hud.EditModeLayout(layout, guide, counts, natives, crest)
 	local CoreEnv = dofile("Tools/regression/core_env.lua")
 	local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 	local state = { saved = {}, active = 1 }
@@ -2258,6 +2373,9 @@ function Hud.EditModeLayout(layout, guide, counts, natives)
 	if style then
 		K.Options.Write("HudStyle", "style", style:lower())
 	end
+	-- Blizzard's buff viewers stand where this write puts them; in the game Setup writes them again when the Crest
+	-- placement changes, so a scene that applies RENDER_CREST to the rows beside them (crest) applies it here too.
+	if crest then Crest(K) end
 	if not K.Setup.Apply({ layout = layout, modules = {} }) then
 		return nil
 	end
@@ -2288,19 +2406,19 @@ local function RowHeight(EditModeFake, entry, count, size)
 	return lines * size * scale + (lines - 1) * pad
 end
 
--- NativeViewers(env, C, layout, items, shift, natives) lays Blizzard's tracked buff icon and bar viewers out where Apply's
+-- NativeViewers(env, C, layout, items, shift, natives, crest) lays Blizzard's tracked buff icon and bar viewers out where Apply's
 -- Edit Mode write puts them for this many tracked buffs and bars (C.Native); shift(entry, group, placed) -> dx, dy
 -- moves each viewer for a gallery column, the icons first, placed holding the entries already moved. natives adds the
 -- essential and utility viewers (items.essential, items.utility) of the fallback: at Apply's anchors when it placed
--- them, else in the managed bottom stack. Returns the Edit Mode entries, what Apply told the player and where the
+-- them, else in the managed bottom stack; crest passes on to EditModeLayout. Returns the Edit Mode entries, what Apply told the player and where the
 -- rows stand.
-function Hud.NativeViewers(env, C, layout, items, shift, natives)
+function Hud.NativeViewers(env, C, layout, items, shift, natives, crest)
 	local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 	local counts = { buffs = #items.buffs, bars = #items.bars }
 	if natives then
 		counts.essential, counts.utility = #items.essential, #items.utility
 	end
-	local written, printed = Hud.EditModeLayout(layout, false, counts, natives)
+	local written, printed = Hud.EditModeLayout(layout, false, counts, natives, crest)
 	assert(written, "Apply wrote no Edit Mode layout")
 	local formatter = env.C_StringUtil.CreateSecondsFormatter()
 	local function format(seconds)
@@ -2375,9 +2493,12 @@ function Hud.Build(opts)
 		opts.trackerAnchor = Hud.StoryTracker(opts.layout, false)
 	end
 	local scenes = {}
+	Hud.built = {}
 	for _, name in ipairs(opts.modules or Hud.Order()) do
 		scenes[#scenes + 1] = (Hud.Module(name, opts))
+		Hud.built[name] = Hud.envs[scenes[#scenes]]
 	end
+	Hud.built = nil
 	local merged = Scene.Merge(scenes, Hud.Style() ~= "Frames")
 	local class, spec = Hud.Class(opts)
 	-- The class the scene drew, for Tools/render/classes.py's manifest.

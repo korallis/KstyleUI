@@ -534,7 +534,7 @@ function Bank.Enable()
 		ns.Log("Replace bank is off; Blizzard's bank stays")
 		return
 	end
-	Bank.Build()
+	Bank.Build():Layout(true)
 	if BlizzardBankShown() then
 		AfterVisit("hide")
 		ns.Log("Blizzard's bank is open; KstyleUI's bank takes over after this visit")

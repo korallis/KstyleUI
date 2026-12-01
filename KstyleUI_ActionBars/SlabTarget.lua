@@ -21,7 +21,7 @@ local CORNERS = {
 }
 local RANKS = { elite = "gilt", rare = "steelLit", rareelite = "steelLit", worldboss = "plateHostile" }
 local GATES = { "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }
-local kills, curve = {}, nil
+local kills, curve, enabled, listening = {}, nil, false, false
 Target.kills = kills
 
 local function Curve()
@@ -65,6 +65,17 @@ local function Burn(k)
 	end
 end
 
+local function Who()
+	if not UnitGUID then
+		return nil
+	end
+	local guid = UnitGUID("target")
+	if IsSecret(guid) then
+		return nil
+	end
+	return type(guid) == "string" and guid or false
+end
+
 local function Rank()
 	local level = UnitLevel and UnitLevel("target")
 	if not IsSecret(level) and type(level) == "number" and level <= 0 then
@@ -103,11 +114,16 @@ local function Still(l)
 end
 
 local function Lock(l, event)
-	local hostile = Hostile()
+	local hostile, new = Hostile(), event ~= nil
+	if listening then
+		local who = Who()
+		new = new or who and l.seen ~= nil and who ~= l.seen
+		l.seen = who
+	end
 	if not (hostile or l.hostile) then
 		return
 	end
-	if event or not hostile then
+	if new or not hostile then
 		Still(l)
 		Effects.Release("hub", l.token)
 		l.token = nil
@@ -119,7 +135,7 @@ local function Lock(l, event)
 		l.stone:SetVertexColor(Tokens.Color(rank))
 	end
 	Target.Seat()
-	if event and hostile and Effects.Allows("flare") then
+	if new and hostile and Effects.Allows("flare") then
 		l.token = Effects.ClaimFor("hub", Effects.PRIORITY.target, CLOSE + HOLD + GO, l.still)
 		for _, c in ipairs(l.token and l.claws or {}) do
 			c.play:Play()
@@ -127,12 +143,16 @@ local function Lock(l, event)
 	end
 end
 
-local function OnEvent(event)
+local function Burns()
 	for _, k in ipairs(kills) do
 		if k:IsVisible() then
 			Burn(k)
 		end
 	end
+end
+
+local function OnEvent(event)
+	Burns()
 	local l = Target.lock
 	local dead = event == "UNIT_HEALTH" and l and l.hostile and UnitIsDead and UnitIsDead("target")
 	if l and l.on and (event == "PLAYER_TARGET_CHANGED" or not IsSecret(dead) and dead == true) then
@@ -140,9 +160,45 @@ local function OnEvent(event)
 	end
 end
 
+local function Wanted()
+	if Target.lock and Target.lock.on and Medals.Live(Target.lock) then
+		return true
+	end
+	for _, k in ipairs(kills) do
+		if k:IsShown() and Medals.Live(k) then
+			return true
+		end
+	end
+	return false
+end
+
 local function Listen()
-	K.Events.Register(OWNER, "PLAYER_TARGET_CHANGED", OnEvent)
-	K.Events.RegisterUnit(OWNER, "UNIT_HEALTH", OnEvent, "target")
+	local want, was = enabled and Wanted(), listening
+	listening = want
+	if want then
+		K.Events.Register(OWNER, "PLAYER_TARGET_CHANGED", OnEvent)
+		K.Events.RegisterUnit(OWNER, "UNIT_HEALTH", OnEvent, "target")
+	else
+		K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
+		K.Events.Unregister(OWNER, "UNIT_HEALTH")
+	end
+	return want and not was
+end
+
+function Target.Relisten()
+	if not Listen() then
+		return
+	end
+	Burns()
+	local l = Target.lock
+	if l and l.on then
+		Lock(l)
+	end
+end
+
+function Target.SetEnabled(on)
+	enabled = on
+	Target.Relisten()
 end
 
 local function Arc(parent, token, color, size, feather)
@@ -182,7 +238,7 @@ local function Kill(parent, _, level, form)
 		drop:SetOffset(0, -DROP)
 		drop:SetDuration(WAVE)
 		drop:SetSmoothing("OUT")
-		Slab.Fade(k.ripple.play, 1, 0, WAVE, 1):SetSmoothing("OUT")
+		Slab.Fade(k.ripple.play, 1, 0, WAVE, 1)
 		k.ripple.grow = Arc(k.ripple, "ringLine12", "jewelComboCore", INNER, 0.2):CreateAnimationGroup()
 		Slab.Grow(k.ripple.grow, 1, SPREAD, WAVE):SetSmoothing("OUT")
 	else
@@ -207,7 +263,6 @@ local function Kill(parent, _, level, form)
 		end
 	end)
 	kills[#kills + 1] = k
-	Listen()
 	return k
 end
 
@@ -271,7 +326,7 @@ end
 
 function Target.Update()
 	local hub = ns.Slab.hub
-	local on = hub ~= nil and hub:IsShown() and ns.Config("crestLock") ~= false
+	local on = hub ~= nil and ns.Slab.HubShown() and ns.Config("crestLock") ~= false
 	local locked = Medals.Locked()
 	local listen = on and locked and K.Events.Register or K.Events.Unregister
 	for _, event in ipairs(GATES) do
@@ -280,7 +335,7 @@ function Target.Update()
 	local l = Target.lock or on and not locked and Lockup(hub) or nil
 	Target.lock = l
 	if not l then
-		return
+		return Listen()
 	end
 	l.on = on
 	l:SetShown(on)
@@ -289,7 +344,7 @@ function Target.Update()
 		Effects.Release("hub", l.token)
 		l.token, l.hostile = nil, nil
 		Target.Seat()
-		return
+		return Listen()
 	end
 	local px = not locked and Widgets.Border(l)
 	if px and l.px ~= px then

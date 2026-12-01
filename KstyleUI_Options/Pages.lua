@@ -15,7 +15,7 @@ Pages.ELEMENTS_SECTION = "Layout"
 local APPLY_ON_RELEASE = { ["Appearance.uiScale"] = true }
 local HIDDEN_MODULES = { Options = true, ProfileTools = true, LayoutControls = true, Rest = true }
 local MODULE_ORDER = {
-	"UnitFrames", "GroupFrames", "ActionBars", "Cooldowns", "Auras", "Nameplates", "CombatText",
+	"UnitFrames", "GroupFrames", "ActionBars", "Crest", "Cooldowns", "Auras", "Nameplates", "CombatText",
 	"Minimap", "Chat", "Bags", "Tooltips", "DataBars", "Meters", "Skins", "QoL",
 }
 local MODULE_LABELS = {
@@ -24,6 +24,7 @@ local MODULE_LABELS = {
 	UnitFrames = L["Unit Frames"],
 	GroupFrames = L["Party and Raid"],
 	ActionBars = L["Action Bars"],
+	Crest = L["Crest"],
 	Cooldowns = L["Cooldowns"],
 	Auras = L["Auras"],
 	Nameplates = L["Nameplates"],

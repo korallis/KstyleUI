@@ -76,11 +76,11 @@ def blade(p, x0, y0, x1, y1):
     p.line((gx + nx * 0.09, gy + ny * 0.09), (gx - nx * 0.09, gy - ny * 0.09))
 
 
-def arrow(p, x0, y0, x1, y1, head=0.12):
-    p.line((x0, y0), (x1, y1))
+def arrow(p, x0, y0, x1, y1, head=0.12, width=WIDTH):
+    p.line((x0, y0), (x1, y1), width=width)
     a = math.atan2(y1 - y0, x1 - x0)
     for side in (-1, 1):
-        p.line((x1, y1), (x1 - head * math.cos(a + side * 0.55), y1 - head * math.sin(a + side * 0.55)))
+        p.line((x1, y1), (x1 - head * math.cos(a + side * 0.55), y1 - head * math.sin(a + side * 0.55)), width=width)
 
 
 def eye(p, cx=0.5, cy=0.5, w=0.34, h=0.2):
@@ -168,9 +168,11 @@ def Wall(p):
 
 @glyph
 def Sweep(p):
-    p.arc(0.5, 0.56, 0.3, 160, 360)
-    p.line((0.8, 0.56), (0.68, 0.44))
-    p.line((0.8, 0.56), (0.88, 0.42))
+    # a sword swung through a crescent arc: the arc trails the blade
+    p.arc(0.5, 0.5, 0.36, 150, 300, width=0.05)
+    p.arc(0.5, 0.5, 0.29, 165, 285, width=0.035)
+    blade(p, 0.24, 0.8, 0.8, 0.2)
+    p.dot(0.2, 0.84, 0.05)
 
 
 @glyph
@@ -243,38 +245,49 @@ def Voice(p):
 # Rogue
 @glyph
 def Flurry(p):
-    for k in range(3):
-        a = math.radians(k * 120 - 90)
-        p.curve(lambda t, a=a: (0.5 + 0.36 * t * math.cos(a + 1.3 * t), 0.5 + 0.36 * t * math.sin(a + 1.3 * t)), 0.12, 1,
-                width=0.11)
+    # three fanned daggers from one grip
+    for ang in (-38, 0, 38):
+        a = math.radians(ang - 90)
+        blade(p, 0.5 + 0.16 * math.cos(a), 0.84 + 0.16 * math.sin(a), 0.5 + 0.7 * math.cos(a), 0.84 + 0.7 * math.sin(a))
+        p.line((0.5, 0.86), (0.5 + 0.16 * math.cos(a), 0.84 + 0.16 * math.sin(a)), width=0.06)
 
 
 @glyph
 def Rush(p):
-    for x in (0.28, 0.5):
-        p.line((x, 0.22), (x + 0.22, 0.5), (x, 0.78))
+    # a heart struck by a bolt
+    heart(p, 0.42, 0.58, 0.018)
+    p.line((0.9, 0.06), (0.64, 0.28), (0.82, 0.34), (0.5, 0.66), width=0.07)
 
 
 @glyph
 def Evade(p):
-    p.arc(0.5, 0.5, 0.3, 200, 340)
-    p.arc(0.5, 0.5, 0.3, 20, 160)
-    p.line((0.78, 0.39), (0.79, 0.25))
-    p.line((0.78, 0.39), (0.64, 0.36))
-    p.line((0.22, 0.61), (0.21, 0.75))
-    p.line((0.22, 0.61), (0.36, 0.64))
+    # a hooded cloak swept aside, two motion lines trailing it
+    p.line((0.56, 0.12), (0.4, 0.3), (0.42, 0.46))
+    p.line((0.56, 0.12), (0.66, 0.34), (0.62, 0.46))
+    p.line((0.42, 0.46), (0.34, 0.86), (0.6, 0.78), (0.86, 0.84), (0.62, 0.46))
+    p.line((0.48, 0.5), (0.5, 0.78), width=0.05)
+    p.arc(0.5, 0.5, 0.4, 150, 200, width=0.05)
+    p.arc(0.5, 0.5, 0.32, 160, 205, width=0.05)
 
 
 @glyph
 def Dash(p):
-    arrow(p, 0.36, 0.5, 0.82, 0.5, 0.16)
-    p.line((0.16, 0.34), (0.42, 0.34))
-    p.line((0.16, 0.66), (0.42, 0.66))
+    # a winged boot
+    p.line((0.34, 0.2), (0.34, 0.64), (0.3, 0.78), (0.78, 0.8), (0.8, 0.7), (0.56, 0.62), (0.54, 0.2))
+    p.line((0.3, 0.2), (0.58, 0.2))
+    for k, (dx, dy) in enumerate(((-0.24, -0.1), (-0.26, 0.02), (-0.22, 0.13))):
+        p.line((0.34, 0.36 + k * 0.08), (0.34 + dx, 0.36 + k * 0.08 + dy))
 
 
 @glyph
 def Smoke(p):
-    spiral(p, 0.5, 0.5, 0.04, 0.33, 1.6, math.pi / 2)
+    # a burst smoke cloud
+    for cx, cy, r in ((0.32, 0.6, 0.15), (0.5, 0.48, 0.19), (0.7, 0.6, 0.15), (0.5, 0.7, 0.13)):
+        p.arc(cx, cy, r, 0, 360, width=0.07)
+    for cx, cy, r in ((0.32, 0.6, 0.15), (0.5, 0.48, 0.19), (0.7, 0.6, 0.15), (0.5, 0.7, 0.13)):
+        p.dot(cx, cy, r - 0.035)
+    for x, y in ((0.18, 0.28), (0.82, 0.3), (0.5, 0.16)):
+        p.dot(x, y, 0.04)
 
 
 @glyph
@@ -290,22 +303,68 @@ def Ghost(p):
 # Hunter
 @glyph
 def Volley(p):
-    for x in (0.28, 0.5, 0.72):
-        arrow(p, x, 0.84, x, 0.18, 0.11)
+    for x, y, half in ((0.13, 0.44, 0.13), (0.5, 0.04, 0.25), (0.87, 0.44, 0.13)):
+        p.fill((x - half, y + half * 1.6), (x, y), (x + half, y + half * 1.6))
+        p.line((x, y + half), (x, 0.92), width=half * 0.6)
 
 
 @glyph
 def Deflect(p):
-    p.arc(0.94, 0.5, 0.34, 140, 220)
-    p.line((0.14, 0.26), (0.58, 0.5))
-    arrow(p, 0.58, 0.5, 0.2, 0.8, 0.13)
+    p.poly((0.19, 0.17), (0.81, 0.17), (0.81, 0.48), (0.5, 0.84), (0.19, 0.48), width=0.19)
 
 
 @glyph
 def Paw(p):
-    p.curve(lambda t: (0.5 + 0.18 * math.cos(t), 0.64 + 0.15 * math.sin(t)), 0, 2 * math.pi)
-    for x, y in ((0.26, 0.42), (0.4, 0.28), (0.6, 0.28), (0.74, 0.42)):
-        p.dot(x, y, 0.07)
+    p.dot(0.5, 0.68, 0.19)
+    for x, y in ((0.14, 0.44), (0.36, 0.2), (0.64, 0.2), (0.86, 0.44)):
+        p.dot(x, y, 0.1)
+
+
+@glyph
+def Intimidate(p):
+    p.arc(0.5, 0.62, 0.38, 200, 340, width=0.13)
+    for x in (0.3, 0.7):
+        p.fill((x - 0.13, 0.36), (x + 0.13, 0.36), (x, 0.9))
+    p.dot(0.5, 0.2, 0.08)
+
+
+@glyph
+def FireTrap(p):
+    p.arc(0.5, 0.5, 0.4, 20, 160, width=0.11)
+    for k in range(5):
+        x = 0.18 + 0.16 * k
+        p.fill((x - 0.06, 0.78), (x + 0.06, 0.78), (x, 0.62))
+    p.fill((0.5, 0.04), (0.6, 0.2), (0.68, 0.36), (0.66, 0.5), (0.58, 0.6), (0.5, 0.62), (0.42, 0.6), (0.34, 0.5),
+           (0.33, 0.38), (0.4, 0.3), (0.42, 0.42), (0.5, 0.26))
+
+
+@glyph
+def Sniper(p):
+    p.ring(0.5, 0.5, 0.3, width=0.1)
+    for x0, y0, x1, y1 in ((0.5, 0.04, 0.5, 0.3), (0.5, 0.7, 0.5, 0.96), (0.04, 0.5, 0.3, 0.5), (0.7, 0.5, 0.96, 0.5)):
+        p.line((x0, y0), (x1, y1), width=0.1)
+    p.dot(0.5, 0.5, 0.08)
+
+
+@glyph
+def Aimed(p):
+    p.ring(0.64, 0.36, 0.26, width=0.1)
+    p.dot(0.64, 0.36, 0.07)
+    arrow(p, 0.08, 0.92, 0.4, 0.6, head=0.2, width=0.11)
+
+
+@glyph
+def Charm(p):
+    p.ring(0.5, 0.16, 0.1, width=0.08)
+    p.fill((0.5, 0.3), (0.8, 0.5), (0.5, 0.94), (0.2, 0.5))
+    p.line((0.2, 0.5), (0.8, 0.5), width=0.05)
+
+
+@glyph
+def Strider(p):
+    p.fill((0.36, 0.12), (0.62, 0.12), (0.62, 0.56), (0.92, 0.7), (0.92, 0.86), (0.36, 0.86))
+    for y in (0.36, 0.56, 0.76):
+        p.line((0.06, y), (0.22, y), width=0.08)
 
 
 # Mage
@@ -346,6 +405,92 @@ def Crystal(p):
     p.line((0.5, 0.5), pts[4])
 
 
+# the mage's rail (KstyleUI_ActionBars/SlabRail.lua): the cooldowns its seats count
+@glyph
+def Blink(p):
+    # a figure's outline left behind and the arrow it jumps along
+    p.arc(0.3, 0.32, 0.08, 0, 360, width=0.05)
+    p.line((0.3, 0.42), (0.3, 0.7), width=0.05)
+    arrow(p, 0.42, 0.56, 0.84, 0.56, head=0.13)
+    p.dot(0.84, 0.32, 0.05)
+
+
+@glyph
+def FrostNova(p):
+    # a burst of ice: six spikes round a ring
+    p.ring(0.5, 0.5, 0.14)
+    for k in range(6):
+        a = math.radians(90 + 60 * k)
+        p.line((0.5 + 0.2 * math.cos(a), 0.5 + 0.2 * math.sin(a)), (0.5 + 0.38 * math.cos(a), 0.5 + 0.38 * math.sin(a)))
+        b = math.radians(120 + 60 * k)
+        p.dot(0.5 + 0.3 * math.cos(b), 0.5 + 0.3 * math.sin(b), 0.035)
+
+
+@glyph
+def FireBlast(p):
+    # a flame struck through by a blast's three lines
+    bezier(p, (0.42, 0.84), (0.2, 0.5), (0.46, 0.16))
+    bezier(p, (0.42, 0.84), (0.68, 0.62), (0.52, 0.38))
+    for k, y in enumerate((0.36, 0.52, 0.68)):
+        p.line((0.62, y), (0.86 - 0.04 * k, y - 0.06))
+
+
+@glyph
+def BlastWave(p):
+    # a fire's heart and the waves it throws out
+    p.dot(0.5, 0.6, 0.08)
+    for r in (0.18, 0.3, 0.42):
+        p.arc(0.5, 0.6, r, 200, 340)
+
+
+@glyph
+def ColdSnap(p):
+    # a six-armed snowflake, each arm branching
+    for k in range(3):
+        a = math.radians(90 + 60 * k)
+        p.line((0.5 - 0.34 * math.cos(a), 0.5 - 0.34 * math.sin(a)), (0.5 + 0.34 * math.cos(a), 0.5 + 0.34 * math.sin(a)))
+    for k in range(6):
+        a = math.radians(90 + 60 * k)
+        x, y = 0.5 + 0.22 * math.cos(a), 0.5 + 0.22 * math.sin(a)
+        for side in (-1, 1):
+            b = a + side * math.radians(40)
+            p.line((x, y), (x + 0.1 * math.cos(b), y + 0.1 * math.sin(b)), width=0.05)
+
+
+@glyph
+def IceBarrier(p):
+    # a shield of ice facets
+    shield(p)
+    p.line((0.5, 0.2), (0.5, 0.82), width=0.05)
+    p.line((0.22, 0.42), (0.5, 0.56), (0.78, 0.42), width=0.05)
+
+
+@glyph
+def IceLance(p):
+    # a lance of ice thrown down and to the right
+    p.poly((0.18, 0.18), (0.3, 0.14), (0.86, 0.86), (0.14, 0.3))
+    p.line((0.3, 0.3), (0.62, 0.62), width=0.05)
+
+
+@glyph
+def Cone(p):
+    # a cone of frost thrown out from the hand, its far edge breaking into ice, a snowflake in its spray
+    p.line((0.75, 0.25), (0.2, 0.5), (0.75, 0.75))
+    p.line((0.75, 0.25), (0.66, 0.37), (0.79, 0.44), (0.68, 0.5), (0.79, 0.56), (0.66, 0.63), (0.75, 0.75), width=0.06)
+    for k in range(3):
+        a = math.radians(90 + 60 * k)
+        p.line((0.49 - 0.1 * math.cos(a), 0.5 - 0.1 * math.sin(a)), (0.49 + 0.1 * math.cos(a), 0.5 + 0.1 * math.sin(a)), width=0.05)
+
+
+@glyph
+def Escape(p):
+    # a broken shackle
+    p.arc(0.36, 0.56, 0.18, 30, 300)
+    p.arc(0.64, 0.44, 0.18, 210, 480)
+    p.line((0.5, 0.12), (0.5, 0.24), width=0.05)
+    p.line((0.5, 0.76), (0.5, 0.88), width=0.05)
+
+
 # Warlock
 @glyph
 def Curse(p):
@@ -374,12 +519,63 @@ def Void(p):
     p.dot(0.5, 0.5, 0.06)
 
 
+# the warlock's rail (KstyleUI_ActionBars/SlabRail.lua): the cooldowns its seats count
+@glyph
+def Coil(p):
+    # a skull of shadow inside the coil it flies in
+    p.arc(0.5, 0.47, 0.14, 140, 400, width=0.06)
+    p.line((0.39, 0.55), (0.42, 0.64), (0.58, 0.64), (0.61, 0.55), width=0.06)
+    p.dot(0.45, 0.48, 0.04)
+    p.dot(0.55, 0.48, 0.04)
+    spiral(p, 0.5, 0.5, 0.25, 0.4, 0.8, start=math.radians(120))
+
+
+@glyph
+def Inferno(p):
+    # a burning stone falling from the sky, its trail behind it and the ground it strikes
+    p.poly((0.26, 0.52), (0.38, 0.4), (0.54, 0.44), (0.58, 0.6), (0.46, 0.72), (0.3, 0.68))
+    for (x0, y0), (x1, y1) in (((0.52, 0.38), (0.74, 0.18)), ((0.6, 0.48), (0.82, 0.32)), ((0.42, 0.34), (0.58, 0.14))):
+        p.line((x0, y0), (x1, y1), width=0.055)
+    p.line((0.28, 0.84), (0.68, 0.84), width=0.055)
+
+
+@glyph
+def SoulFire(p):
+    # a forked flame with a soul burning at its heart
+    p.arc(0.5, 0.64, 0.2, -10, 190)
+    bezier(p, (0.303, 0.605), (0.24, 0.36), (0.42, 0.14))
+    bezier(p, (0.697, 0.605), (0.78, 0.4), (0.66, 0.2))
+    p.line((0.42, 0.14), (0.54, 0.36), (0.66, 0.2))
+    p.ring(0.5, 0.6, 0.08, width=0.05)
+
+
+@glyph
+def Soulstone(p):
+    # a cut gem with a captured soul in it
+    p.poly((0.32, 0.24), (0.68, 0.24), (0.84, 0.42), (0.5, 0.86), (0.16, 0.42))
+    p.line((0.16, 0.42), (0.84, 0.42), width=0.05)
+    p.dot(0.5, 0.58, 0.07)
+
+
+@glyph
+def Ritual(p):
+    # a summoning circle: an inverted five-pointed star inside a ring
+    p.ring(0.5, 0.5, 0.38, width=0.06)
+    pts = [(0.5 + 0.36 * math.cos(math.radians(90 + 72 * k)), 0.5 + 0.36 * math.sin(math.radians(90 + 72 * k)))
+           for k in range(5)]
+    p.poly(pts[0], pts[2], pts[4], pts[1], pts[3], width=0.06)
+
+
 # Priest
 @glyph
 def Infusion(p):
-    arrow(p, 0.5, 0.84, 0.5, 0.2, 0.16)
-    star(p, 0.26, 0.38, 0.1, 0.035, 4)
-    star(p, 0.74, 0.58, 0.1, 0.035, 4)
+    # a chalice brimming with light: the power poured into an ally
+    p.line((0.24, 0.42), (0.76, 0.42))
+    p.curve(lambda t: (0.5 + 0.26 * math.cos(math.pi * t), 0.42 + 0.22 * math.sin(math.pi * t)), 0, 1)
+    p.line((0.5, 0.64), (0.5, 0.8))
+    p.line((0.34, 0.84), (0.66, 0.84))
+    for x, top in ((0.36, 0.26), (0.5, 0.14), (0.64, 0.26)):
+        p.line((x, 0.34), (x, top))
 
 
 @glyph
@@ -414,8 +610,12 @@ def Moon(p):
 
 @glyph
 def Feedback(p):
-    p.ring(0.5, 0.5, 0.36)
-    bolt(p, 0.5, 0.7)
+    # a hand mirror throwing a bolt back the way it came
+    p.curve(lambda t: (0.6 + 0.18 * math.cos(t), 0.36 + 0.24 * math.sin(t)), 0, 2 * math.pi)
+    p.line((0.6, 0.6), (0.6, 0.88), width=0.11)
+    p.line((0.12, 0.2), (0.3, 0.36), (0.2, 0.42), (0.38, 0.58))
+    p.line((0.38, 0.58), (0.28, 0.58))
+    p.line((0.38, 0.58), (0.38, 0.48))
 
 
 @glyph
@@ -426,9 +626,36 @@ def Sacrifice(p):
 
 @glyph
 def Lifeline(p):
+    # a life ring, the plan held in reserve: outer and inner rim and its four bands
     p.ring(0.5, 0.5, 0.34)
-    p.line((0.5, 0.3), (0.5, 0.7))
-    p.line((0.3, 0.5), (0.7, 0.5))
+    p.ring(0.5, 0.5, 0.15)
+    for a in (45, 135, 225, 315):
+        r = math.radians(a)
+        p.line((0.5 + 0.15 * math.cos(r), 0.5 + 0.15 * math.sin(r)), (0.5 + 0.34 * math.cos(r), 0.5 + 0.34 * math.sin(r)), width=0.15)
+
+
+@glyph
+def Prayer(p):
+    # Desperate Prayer: two hands pressed together under a spark of light
+    for s in (-1, 1):
+        p.line((0.5, 0.3), (0.5 + s * 0.13, 0.5), (0.5 + s * 0.14, 0.76), (0.5 + s * 0.26, 0.88))
+    p.line((0.5, 0.3), (0.5, 0.76))
+    star(p, 0.5, 0.14, 0.09, 0.03, 4)
+
+
+@glyph
+def Chastise(p):
+    # Chastise: a falling shaft of light that chains the target where it stands
+    arrow(p, 0.5, 0.12, 0.5, 0.44, 0.13)
+    p.ring(0.36, 0.7, 0.14)
+    p.ring(0.64, 0.7, 0.14)
+
+
+@glyph
+def Flash(p):
+    # Confounding Flash: a burst of light with a dizzy spiral at its heart
+    star(p, 0.5, 0.5, 0.42, 0.26, 8, -90)
+    spiral(p, 0.5, 0.5, 0.03, 0.15, 1.6)
 
 
 # Druid
@@ -477,32 +704,206 @@ def Roots(p):
     p.line((0.7, 0.68), (0.84, 0.66))
 
 
+@glyph
+def Rebirth(p):
+    # Rebirth: a seed in the earth sending up a shoot and two leaves
+    p.ring(0.5, 0.74, 0.12)
+    p.line((0.5, 0.62), (0.5, 0.2))
+    leaf(p, 0.5, 0.42, 0.26, -35, 0.07)
+    leaf(p, 0.5, 0.42, 0.26, -145, 0.07)
+
+
+@glyph
+def Tranquil(p):
+    # Tranquility: a crescent over three still waves
+    p.arc(0.5, 0.3, 0.16, 120, 420)
+    p.dot(0.56, 0.26, 0.1)
+    for y in (0.56, 0.7, 0.84):
+        wave(p, y, 0.16, 0.84, 0.035, 2)
+
+
+@glyph
+def Challenge(p):
+    # Challenging Roar: open fanged jaws with the roar spreading to both sides
+    p.arc(0.5, 0.36, 0.2, 200, 340)
+    p.arc(0.5, 0.64, 0.2, 20, 160)
+    for x in (0.4, 0.6):
+        p.line((x, 0.31), (x, 0.43))
+        p.line((x, 0.69), (x, 0.57))
+    for s in (-1, 1):
+        for r in (0.3, 0.4):
+            p.arc(0.5, 0.5, r, 90 - s * 90 - 28, 90 - s * 90 + 28)
+
+
 # Shaman
 @glyph
 def Farseer(p):
     p.poly((0.5, 0.14), (0.86, 0.8), (0.14, 0.8))
     eye(p, 0.5, 0.58, 0.18, 0.1)
 
+@glyph
+def ManaTide(p):
+    # Mana Tide Totem: a totem post rising out of the tide
+    p.poly((0.4, 0.16), (0.6, 0.16), (0.6, 0.62), (0.4, 0.62))
+    p.line((0.32, 0.3), (0.68, 0.3))
+    p.dot(0.5, 0.42, 0.05)
+    wave(p, 0.72, 0.14, 0.86, 0.05, 2)
+    wave(p, 0.86, 0.2, 0.8, 0.04, 1.5)
+
+
+@glyph
+def Nova(p):
+    # Fire Nova: a ring of fire bursting outward
+    p.ring(0.5, 0.5, 0.16)
+    for k in range(8):
+        a = math.radians(k * 45)
+        c, s = math.cos(a), math.sin(a)
+        bezier(p, (0.5 + 0.22 * c, 0.5 + 0.22 * s), (0.5 + 0.34 * c - 0.08 * s, 0.5 + 0.34 * s + 0.08 * c),
+               (0.5 + 0.42 * c, 0.5 + 0.42 * s))
+
+
+@glyph
+def Stormstrike(p):
+    # Stormstrike: a striking blade crossed by a bolt
+    blade(p, 0.24, 0.86, 0.66, 0.2)
+    bolt(p, 0.62, 0.7)
+
+
+@glyph
+def Riptide(p):
+    # Riptide: a curling wave
+    spiral(p, 0.54, 0.44, 0.04, 0.24, 1.15, math.pi)
+    wave(p, 0.8, 0.14, 0.86, 0.05, 1.5)
+
+
+# The melee crest rail's own copies of the healer sigils it borrows (KstyleUI_ActionBars/SlabRail.lua, Core/Tokens.lua rail<Name>),
+# drawn as they were when the rail's sheets were approved. A healer redraw changes only the healer's sigil; the rail's steel marks
+# (Media/Textures/Sigils/Rail) and its baked aura sheets (Tools/media/forge/auras.py, Media/Textures/Auras/Rail) keep these.
+RAIL = {}
+
+
+def rail(fn):
+    RAIL[fn.__name__.removeprefix("rail_")] = fn
+    return fn
+
+
+@rail
+def rail_Fang(p):
+    for x in (0.34, 0.66):
+        p.line((x - 0.1, 0.22), (x, 0.8), (x + 0.1, 0.22))
+    p.line((0.18, 0.22), (0.82, 0.22))
+
+
+@rail
+def rail_Bolt(p):
+    bolt(p)
+
+
+@rail
+def rail_Feedback(p):
+    p.ring(0.5, 0.5, 0.36)
+    bolt(p, 0.5, 0.7)
+
+
+@rail
+def rail_Farseer(p):
+    p.poly((0.5, 0.14), (0.86, 0.8), (0.14, 0.8))
+    eye(p, 0.5, 0.58, 0.18, 0.1)
+
+
+@rail
+def rail_Brave(p):
+    shield(p)
+    star(p, 0.5, 0.45, 0.17, 0.07, 5)
+
+
+@rail
+def rail_Mend(p):
+    heart(p)
+    p.line((0.5, 0.38), (0.5, 0.62))
+    p.line((0.38, 0.5), (0.62, 0.5))
+
+
+@rail
+def rail_Swift(p):
+    for k, y in enumerate((0.26, 0.5, 0.74)):
+        x0 = 0.14 + 0.1 * (k % 2)
+        bezier(p, (x0, y + 0.06), (0.5, y - 0.1), (0.78, y))
+        p.arc(0.74, y + 0.07, 0.07, -60, 160)
+
+
+@rail
+def rail_Sacrifice(p):
+    heart(p, 0.5, 0.56, 0.017)
+    blade(p, 0.5, 0.9, 0.5, 0.12)
+
+
+@rail
+def rail_Infusion(p):
+    arrow(p, 0.5, 0.84, 0.5, 0.2, 0.16)
+    star(p, 0.26, 0.38, 0.1, 0.035, 4)
+    star(p, 0.74, 0.58, 0.1, 0.035, 4)
+
+
+@rail
+def rail_Lifeline(p):
+    p.ring(0.5, 0.5, 0.34)
+    p.line((0.5, 0.3), (0.5, 0.7))
+    p.line((0.3, 0.5), (0.7, 0.5))
+
+
+@rail
+def rail_Focus(p):
+    p.ring(0.5, 0.5, 0.33)
+    p.ring(0.5, 0.5, 0.18)
+    p.dot(0.5, 0.5, 0.06)
+    for a in (0, 90, 180, 270):
+        r = math.radians(a)
+        p.line((0.5 + 0.33 * math.cos(r), 0.5 + 0.33 * math.sin(r)), (0.5 + 0.42 * math.cos(r), 0.5 + 0.42 * math.sin(r)))
+
+
+@rail
+def rail_Moon(p):
+    p.arc(0.5, 0.5, 0.33, 60, 300)
+    p.arc(0.7, 0.5, 0.288, 97, 263)
+
+
+@rail
+def rail_Veil(p):
+    p.ring(0.5, 0.3, 0.13)
+    p.arc(0.5, 0.92, 0.32, 200, 340)
+    for k, x in enumerate((0.7, 0.8, 0.88)):
+        p.dot(x, 0.34 + 0.12 * k, 0.04 - 0.008 * k)
+
 
 # Races
 @glyph
 def Axe(p):
-    p.line((0.28, 0.86), (0.6, 0.16))
-    p.fill((0.55, 0.22), (0.7, 0.16), (0.84, 0.26), (0.88, 0.42), (0.8, 0.56), (0.66, 0.56), (0.47, 0.42))
+    # a double-bitted axe
+    p.line((0.5, 0.12), (0.5, 0.9))
+    for s in (-1, 1):
+        p.fill((0.5, 0.24), (0.5 + s * 0.2, 0.16), (0.5 + s * 0.36, 0.12), (0.5 + s * 0.3, 0.36), (0.5 + s * 0.36, 0.6),
+               (0.5 + s * 0.2, 0.54), (0.5, 0.48))
 
 
 @glyph
 def Tusks(p):
-    bezier(p, (0.38, 0.82), (0.12, 0.5), (0.4, 0.18))
-    bezier(p, (0.62, 0.82), (0.88, 0.5), (0.6, 0.18))
-    p.line((0.28, 0.84), (0.72, 0.84))
+    # a tusked troll face: long ears, brow, eyes and two tusks curling up from the jaw
+    p.line((0.32, 0.3), (0.06, 0.18), (0.3, 0.46))
+    p.line((0.68, 0.3), (0.94, 0.18), (0.7, 0.46))
+    p.line((0.32, 0.3), (0.5, 0.2), (0.68, 0.3), (0.7, 0.58), (0.6, 0.82), (0.4, 0.82), (0.3, 0.58), (0.32, 0.3))
+    p.dot(0.42, 0.46, 0.04)
+    p.dot(0.58, 0.46, 0.04)
+    for s in (-1, 1):
+        bezier(p, (0.5 + s * 0.08, 0.74), (0.5 + s * 0.3, 0.8), (0.5 + s * 0.3, 0.5), width=0.075)
 
 
 @glyph
 def Stone(p):
-    p.poly((0.32, 0.16), (0.7, 0.2), (0.84, 0.5), (0.68, 0.84), (0.3, 0.8), (0.16, 0.48))
-    p.line((0.32, 0.16), (0.46, 0.5), (0.3, 0.8))
-    p.line((0.46, 0.5), (0.84, 0.5))
+    # a cracked boulder
+    p.poly((0.2, 0.62), (0.26, 0.36), (0.44, 0.22), (0.66, 0.24), (0.82, 0.4), (0.86, 0.64), (0.72, 0.8), (0.3, 0.8))
+    p.line((0.52, 0.23), (0.46, 0.42), (0.56, 0.52), (0.48, 0.8))
+    p.line((0.56, 0.52), (0.74, 0.58))
 
 
 @glyph
@@ -530,12 +931,24 @@ def Star(p):
 
 @glyph
 def Gear(p):
-    p.ring(0.5, 0.5, 0.22)
-    p.ring(0.5, 0.5, 0.08)
+    # a toothed cog
+    p.ring(0.5, 0.5, 0.24, width=0.11)
+    p.ring(0.5, 0.5, 0.07, width=0.06)
     for k in range(8):
-        a = math.radians(k * 45)
-        p.line((0.5 + 0.24 * math.cos(a), 0.5 + 0.24 * math.sin(a)), (0.5 + 0.35 * math.cos(a), 0.5 + 0.35 * math.sin(a)),
-               width=0.11)
+        a = math.radians(k * 45 + 22.5)
+        w = 0.17
+        pts = [(0.5 + r * math.cos(a + s), 0.5 + r * math.sin(a + s)) for r, s in ((0.27, -w), (0.4, -w * 0.62), (0.4, w * 0.62), (0.27, w))]
+        p.fill(*pts)
+
+
+@glyph
+def Stomp(p):
+    # War Stomp (tauren): a cloven hoof's two toes striking the ground, the shock flying out low to both sides
+    for s in (-1, 1):
+        p.fill((0.5 + s * 0.08, 0.16), (0.5 + s * 0.16, 0.24), (0.5 + s * 0.2, 0.42), (0.5 + s * 0.17, 0.62), (0.5 + s * 0.08, 0.64))
+        p.line((0.5 + s * 0.27, 0.66), (0.5 + s * 0.4, 0.56))
+        p.line((0.5 + s * 0.29, 0.74), (0.5 + s * 0.42, 0.74))
+    p.line((0.3, 0.82), (0.7, 0.82))
 
 
 @glyph
@@ -586,6 +999,12 @@ def sheet(images, path, cell=64):
     out.save(path)
 
 
+# Drawn here, written as Blender-forged metal by Tools/media/forge/marks.py.
+FORGED = {"Volley", "Deflect", "Paw", "Intimidate", "FireTrap", "Sniper", "Aimed", "Strider", "Charm",
+          "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance", "Cone", "Escape",
+          "Coil", "Inferno", "SoulFire", "Soulstone", "Ritual"}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUT)
@@ -593,7 +1012,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     images = {}
-    for name, draw in GLYPHS.items():
+    (args.out / "Rail").mkdir(exist_ok=True)
+    for name, draw in [*GLYPHS.items(), *((f"Rail/{name}", draw) for name, draw in RAIL.items())]:
+        if name in FORGED:
+            continue
         images[name] = render(draw)
         path = args.out / f"{name}.png"
         Image.fromarray(np.clip(images[name] * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA").save(path, optimize=True)

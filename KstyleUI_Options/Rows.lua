@@ -473,7 +473,6 @@ end
 function FILL.slider(control, item, value)
 	local low, high, step = item.min or 0, item.max or 1, item.step
 	if item.module == "Appearance" and item.key == "uiScale" then
-		high = K.Scale.MaxUserScale()
 		value = K.Scale.AppliedUserScale()
 		step = K.Scale.Step()
 		low = math.ceil(low / step - 1e-9) * step

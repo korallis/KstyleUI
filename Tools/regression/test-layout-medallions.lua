@@ -142,4 +142,61 @@ do
 		assert(#env._errors == 0 and #env._blocked == 0, "side plates must stay error-free and combat-safe")
 	end
 end
+-- KSTY-171: with the slab switched off the crest still shows, so the HUD size fit counts it at the Crest element's
+-- place, the joined gap's centre; bars 1 and 2 do not count, since a bar with its own grid may reach under it.
+do
+	local _, K = New()
+	local Layouts = K.Setup.Layouts
+	local enabled = Layouts.Enabled("DPS")
+	local crest = Layouts.CrestPlace("16:9", "DPS")
+	for _, slab in ipairs({ true, false }) do
+		K.Store.Module("ActionBars").slab = slab
+		local what = slab and "joined" or "split"
+		assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, Layouts.Positions("DPS", "medallions", "16:9"), nil, "medallions"), what .. ": the default HUD fits at 0.875 on 1920x1080")
+		local at = Layouts.Positions("DPS", "medallions", "16:9")
+		at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
+		assert(not Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), what .. ": a class resource over the crest does not fit")
+	end
+	-- With Show the crest off no crest builds, so its place goes to the rest of the HUD: split bars leave it, as before the
+	-- split crest, and joined bars close the gap over it (a player's ask to turn the crest off and have the layout reflow).
+	K.Store.Module("ActionBars").crest = false
+	local at = Layouts.Positions("DPS", "medallions", "16:9")
+	at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
+	assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "split with the crest off: a class resource where the crest would stand fits")
+	K.Store.Module("ActionBars").slab = true
+	assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "joined with the crest off: a class resource where the crest would stand fits")
+	K.Store.Module("ActionBars").crest = nil
+	K.Store.Module("ActionBars").slab = false
+	-- Off the slab a bar still on the default grid keeps the slab's slot size, clear of the crest; one with its own
+	-- size, centre gap, fill order, growth or buttons per row keeps its grid (the captain's choice: make room without overwriting custom arrangements).
+	K.Store.Module("ActionBars").slab = false
+	local _, _, _, _, cell = Layouts.MedallionsGroup("16:9")
+	local _, _, size = Layouts.ActionBarGrid("16:9", "actionbars.bar2", {}, "medallions")
+	assert(size == cell, "slab off, a default bar 2 keeps the slab's slot size, got " .. tostring(size))
+	_, _, size = Layouts.ActionBarGrid("16:9", "actionbars.bar2", { size = 40 }, "medallions")
+	assert(size == 40, "slab off, a bar 2 sized 40 keeps 40, got " .. tostring(size))
+	local grid = Layouts.Grid("actionbars.bar2")
+	for _, own in ipairs({ { split = "on" }, { orientation = "VERTICAL" }, { growth = "LEFTUP" }, { perRow = 8 } }) do
+		local field, value = next(own)
+		local _, _, got, gap = Layouts.ActionBarGrid("16:9", "actionbars.bar2", own, "medallions")
+		assert(got == grid.size and gap == grid.spacing, "slab off, a bar 2 with " .. field .. " " .. value .. " keeps its own size and spacing, got " .. tostring(got) .. " and " .. tostring(gap))
+	end
+	K.Store.Module("ActionBars").slab = true
+end
+-- One bar off splits the bars with the slab on: the fit counts the crest at its own place, not above a bar 1 moved
+-- far up and switched off. Only bar 2 and the class resource are on, so nothing else stands where either ring falls.
+do
+	local _, K = New()
+	local Layouts = K.Setup.Layouts
+	K.Store.Module("ActionBars").slab = true
+	local enabled = Layouts.Enabled("DPS")
+	for key in pairs(enabled) do enabled[key] = key == "actionbars.bar2" or key == "unitframes.resource" end
+	local crest = Layouts.CrestPlace("16:9", "DPS")
+	local at = Layouts.Positions("DPS", "medallions", "16:9")
+	at["actionbars.bar1"].y = at["actionbars.bar1"].y + 200
+	assert(Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "bar 1 off and moved up: the HUD fits at 0.875 on 1920x1080")
+	at["unitframes.resource"] = { anchor = "BOTTOM", x = 0, y = crest.y + Layouts.MEDALLIONS_HUB_GAP / 2 + 30 }
+	assert(not Layouts.Fits("DPS", 1920, 1080, 0.875, enabled, at, nil, "medallions"), "bar 1 off and moved up: a class resource over the crest does not fit")
+end
+
 print("ok layout medallions")

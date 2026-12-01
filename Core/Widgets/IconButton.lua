@@ -1,4 +1,4 @@
--- IconButton.lua: the square socket icon button with hover, pressed, cooldown, ready, proc, selected and disabled states, and the icon chrome every square icon shares.
+-- IconButton.lua: the square socket icon button with hover, pressed, cooldown, ready, proc, selected and disabled states, and the icon chrome every square icon shares, with the Medallions round medal's proc aura and spell aura face.
 local _, ns = ...
 
 local Widgets = ns.Widgets
@@ -18,6 +18,7 @@ local COUNTDOWN_RISE = 0.25
 local COUNTDOWN_CORNER_X, COUNTDOWN_CORNER_Y = 0.2, 0.1
 local TEXT_INSET = 3
 local ICON_CROP = 0.07
+local ROUND_INSET, PROC_AURA_PAD = 0.09, 0.15
 local OVERLAY_LEVEL = 2
 local READY_ALPHA = 0.35
 
@@ -172,7 +173,7 @@ function IconButton:Paint(rim)
 		end
 	end
 	local tint = self.tint
-	Widgets.ShadeIcon(self.icon, v * tint[1], v * tint[2], v * tint[3], desaturated)
+	Widgets.ShadeButton(self, v * tint[1], v * tint[2], v * tint[3], desaturated)
 	self.hoverGlow:SetIntensity(usable and hover or 0)
 	PlaceIcon(self)
 end
@@ -218,6 +219,15 @@ function Widgets.ShadeIcon(texture, r, g, b, desaturated)
 		texture:SetDesaturated(desaturated)
 	end
 	texture:SetVertexColor(r, g, b, select(4, texture:GetVertexColor()))
+end
+
+function Widgets.ShadeButton(button, r, g, b, desaturated)
+	Widgets.ShadeIcon(button.icon, r, g, b, desaturated)
+	local face = button.medFace
+	if face then
+		Widgets.ShadeIcon(face.still, r, g, b, desaturated)
+		Widgets.ShadeIcon(face.moving, r, g, b, desaturated)
+	end
 end
 
 function IconButton:StyleCooldown(real)
@@ -268,37 +278,184 @@ function Widgets.CountdownFormat(cooldown, tenths, colour, below)
 	cooldown:SetCountdownFormatter(countdownFormatters[key] or nil)
 end
 
-function Widgets.MedallionsFrame(button, on, overlay)
+function Widgets.MedallionsFrame(button, on, overlay, round)
 	if not button.medIconFrame and on then
-		local well = button:CreateTexture(nil, "BACKGROUND", nil, 2)
-		well:SetTexture((Tokens.Texture("medSlotSocket")))
-		well:SetAllPoints(button)
-		button.medIconWell = well
-		local frame = (overlay or button):CreateTexture(nil, "OVERLAY", nil, 2)
-		frame:SetTexture((Tokens.Texture("medSlot")))
-		frame:SetAllPoints(button)
-		button.medIconFrame = frame
+		button.medIconWell = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+		button.medIconWell:SetAllPoints(button)
+		button.medIconFrame = (overlay or button):CreateTexture(nil, "OVERLAY", nil, 2)
+		button.medIconFrame:SetAllPoints(button)
+	end
+	if button.medIconFrame and on then
+		button.medIconWell:SetTexture((Tokens.Texture(round and "dot" or "medSlotSocket")))
+		button.medIconWell:SetVertexColor(Tokens.Color(round and "medSocket" or "white"))
+		button.medIconFrame:SetTexture((Tokens.Texture(round and "medRing" or "medSlot")))
 	end
 	if button.medIconFrame then
 		button.medIconFrame:SetShown(on)
 		button.medIconWell:SetShown(on)
 	end
 	button.chrome:SetShown(not on)
+	Widgets.MedallionsProc(button)
 end
 
-function Widgets.MedallionsIcon(button, on)
+local auras = setmetatable({}, { __mode = "k" })
+local Burn
+
+local function Track(button)
+	if not next(auras) then
+		ns.Callbacks.Register("EffectsLevelChanged", "IconButtonProcAura", function()
+			for each in pairs(auras) do
+				Widgets.MedallionsProc(each)
+				if each.medFace then Burn(each) end
+			end
+		end)
+	end
+	auras[button] = true
+end
+
+local function ProcAura(button)
+	local rows, columns, frames, seconds = Tokens.Flipbook("procAura")
+	local pad = Widgets.Snap(button, (button.opts.size or Tokens.Size("actionButton")) * PROC_AURA_PAD)
+	local aura = {}
+	for i = 1, 2 do
+		local t = button.medIconFrame:GetParent():CreateTexture(nil, "OVERLAY", nil, 3)
+		t:SetTexture((Tokens.Texture("procAura")))
+		t:SetVertexColor(Tokens.Color("giltLit"))
+		t:SetBlendMode("ADD")
+		t:SetPoint("TOPLEFT", button, "TOPLEFT", -pad, pad)
+		t:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", pad, -pad)
+		t:Hide()
+		aura[i] = t
+	end
+	aura.still, aura.moving = aura[1], aura[2]
+	aura.still:SetTexCoord(0, 1 / columns, 0, 1 / rows)
+	aura.loop = aura.moving:CreateAnimationGroup()
+	aura.loop:SetLooping("REPEAT")
+	local flip = aura.loop:CreateAnimation("FlipBook")
+	flip:SetFlipBookRows(rows)
+	flip:SetFlipBookColumns(columns)
+	flip:SetFlipBookFrames(frames)
+	flip:SetDuration(seconds)
+	Motion.TrackGroup(aura.loop, function() Widgets.MedallionsProc(button) end)
+	Track(button)
+	return aura
+end
+
+function Widgets.MedallionsProc(button)
+	local lit = button.medRound and button.proc and button.medIconFrame and button.medIconFrame:IsShown()
+	if lit and not button.medIconProc then button.medIconProc = ProcAura(button) end
+	local aura = button.medIconProc
+	if not aura then return end
+	local moving = lit == true and (ns.Effects and ns.Effects.Allows("ambient") or not ns.Effects and Motion.Slides())
+	aura.still:SetShown(lit == true and not moving)
+	aura.moving:SetShown(moving)
+	if not moving then
+		aura.loop:Stop()
+	elseif not aura.loop:IsPlaying() then
+		aura.loop:Play()
+	end
+end
+
+local function Moving()
+	return ns.Effects and ns.Effects.Allows("ambient") or not ns.Effects and Motion.Slides()
+end
+
+local function Load(button, face, token)
+	local rows, columns, frames, seconds = Tokens.Flipbook(token)
+	local file = Tokens.Texture(token)
+	face.still:SetTexture(file)
+	face.moving:SetTexture(file)
+	face.still:SetTexCoord(0, 1 / columns, 0, 1 / rows)
+	face.flip:SetFlipBookRows(rows)
+	face.flip:SetFlipBookColumns(columns)
+	face.flip:SetFlipBookFrames(frames)
+	face.flip:SetDuration(seconds)
+	face.token, face.pad = token, nil
+end
+
+local function Pad(button, face)
+	local span = select(5, Tokens.Flipbook(face.token)) or 1
+	local pad = Widgets.Snap(button, (button.opts.size or Tokens.Size("actionButton")) * (1 - 2 * ROUND_INSET) * (span - 1) / 2)
+	if face.pad == pad then return end
+	face.pad = pad
+	for _, t in ipairs({ face.still, face.moving }) do
+		t:ClearAllPoints()
+		t:SetPoint("TOPLEFT", button.icon, "TOPLEFT", -pad, pad)
+		t:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", pad, -pad)
+	end
+end
+
+function Burn(button)
+	local face, token = button.medFace, button.medFaceToken
+	local on = token ~= nil and button.medRound == true and button.medFaceShown ~= false
+	local visible = on and button:IsVisible()
+	if visible then
+		if face.token ~= token then Load(button, face, token) end
+		Pad(button, face)
+	end
+	on = on and face.token == token
+	local moving = on and visible and Moving()
+	face.cover:SetShown(on)
+	face.still:SetShown(on and not moving)
+	face.moving:SetShown(moving)
+	if not moving then
+		face.loop:Stop()
+	elseif not face.loop:IsPlaying() then
+		face.loop:Play()
+	end
+end
+
+local function Face(button)
+	local face = {}
+	face.cover = button:CreateTexture(nil, "ARTWORK", nil, 5)
+	face.cover:SetTexture((Tokens.Texture("dot")))
+	face.cover:SetVertexColor(Tokens.Color("medSocket"))
+	face.cover:SetAllPoints(button.icon)
+	face.still = button:CreateTexture(nil, "ARTWORK", nil, 6)
+	face.moving = button:CreateTexture(nil, "ARTWORK", nil, 6)
+	for _, t in ipairs({ face.still, face.moving }) do
+		t:SetBlendMode("ADD")
+	end
+	face.loop = face.moving:CreateAnimationGroup()
+	face.loop:SetLooping("REPEAT")
+	face.flip = face.loop:CreateAnimation("FlipBook")
+	Motion.TrackGroup(face.loop, function() Burn(button) end)
+	button:HookScript("OnShow", Burn)
+	button:HookScript("OnHide", Burn)
+	Track(button)
+	return face
+end
+
+function Widgets.MedallionsFace(button, token, shown)
+	button.medFaceToken, button.medFaceShown = token, shown
+	if button.medFace then
+		Burn(button)
+	elseif token and button.medRound == true and shown ~= false then
+		button.medFace = Face(button)
+		button:Paint()
+		Burn(button)
+	end
+end
+
+function Widgets.MedallionsIcon(button, on, round)
 	if not on and not button.medIconFrame then return end
 	if not button.medIconShown then
 		button.medIconShown = {}
 		for _, region in ipairs({ button.well, button.bevelTop, button.bevelBottom }) do button.medIconShown[region] = region:IsShown() end
 	end
-	Widgets.MedallionsFrame(button, on)
+	round = on and round == true
+	button.medRound = round
+	if button.procHalo then button.procHalo.holder:SetShown(not round) end
+	Widgets.MedallionsFrame(button, on, nil, round)
 	for region, shown in pairs(button.medIconShown) do region:SetShown(not on and shown) end
 	Widgets.ShowSlice(button.innerLine, not on)
-	button.mask:SetTexture((Tokens.Texture(on and "medSlotMask" or "iconMask")), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	button.opts.iconInset = on and 3 or nil
+	local mask = Tokens.Texture(round and "dot" or on and "medSlotMask" or "iconMask")
+	button.mask:SetTexture(mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	button.cooldown:SetSwipeTexture((Tokens.Texture(round and "dot" or "iconMask")))
+	button.opts.iconInset = round and (button.opts.size or Tokens.Size("actionButton")) * ROUND_INSET or on and 3 or nil
 	button.placedOffset = nil
 	PlaceIcon(button)
+	Widgets.MedallionsFace(button, button.medFaceToken, button.medFaceShown)
 end
 
 local function SetRealCooldown(self, real)

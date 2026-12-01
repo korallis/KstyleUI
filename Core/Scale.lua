@@ -156,10 +156,10 @@ end
 
 Scale.AspectClass = AspectClass
 
-local function Limit(width, height, screen, user, auto)
+local function Limit(width, height, screen)
 	local layouts = ns.Setup and ns.Setup.Layouts
 	if not (layouts and layouts.ScaleLimit) then
-		return MAX_USER_SCALE, nil, auto and Scale.Auto(height, MAX_USER_SCALE) or Scale.Nearest(user, height, MAX_USER_SCALE)
+		return MAX_USER_SCALE, Scale.Auto(height, MAX_USER_SCALE)
 	end
 	local store = ns.Store
 	local preset = store and store.IsLoaded() and store.Module("Layout").preset or "DPS"
@@ -176,32 +176,23 @@ local function Limit(width, height, screen, user, auto)
 		for i, element in ipairs(layouts.ELEMENTS) do
 			flags[i] = enabled[element.key] and "1" or "0"
 		end
-		key = table.concat({ preset, screen, height, layouts.ThirdBarFinished() and "finished" or "legacy", ArrangementSetting(), CanvasSetting(), table.concat(flags), layouts.ActionBarSignature(style), style == "frames" and style or layouts.CrestKey(), ns.Appearance and not ns.Appearance.Readability("textFloor") and "legacy-text" or "scaled-text-v2", layouts.PartyScale(width, height) }, ":")
-		local requested = string.format("%.17g", user)
+		key = table.concat({ preset, screen, height, layouts.ThirdBarFinished() and "finished" or "legacy", ArrangementSetting(), CanvasSetting(), table.concat(flags), layouts.ActionBarSignature(style), style == "frames" and style .. "raid" .. table.concat({ layouts.RaidCard(preset) }, "x") or layouts.CrestKey(), ns.Appearance and not ns.Appearance.Readability("textFloor") and "legacy-text" or "scaled-text-v2", layouts.PartyScale(width, height) }, ":")
 		for i, saved in ipairs(cache.entries) do
 			local maximum = type(saved) == "table" and type(saved.maximum) == "string" and tonumber(saved.maximum)
 			if type(saved) == "table" and saved.key == key and IsPositive(maximum) and maximum <= MAX_USER_SCALE then
 				entry = saved
-				local answer
-				if auto then
-					answer = saved.auto
-				elseif saved.user == requested then
-					answer = saved.nearest
-				elseif saved.previousUser == requested then
-					answer = saved.previousNearest
-				end
-				answer = type(answer) == "string" and tonumber(answer)
+				local answer = type(saved.auto) == "string" and tonumber(saved.auto)
 				if IsPositive(answer) and answer >= MIN_USER_SCALE and answer <= maximum then
 					table.remove(cache.entries, i)
 					table.insert(cache.entries, 1, saved)
-					return maximum, enabled, answer
+					return maximum, answer
 				end
 				break
 			end
 		end
 	end
 	local maximum, fits = layouts.ScaleLimit(width, height, preset, enabled, style)
-	local effective = auto and Scale.Auto(height, maximum, fits) or Scale.Nearest(user, height, maximum, fits)
+	local effective = Scale.Auto(height, maximum, fits)
 	if cache then
 		if not entry then
 			entry = { key = key }
@@ -210,18 +201,9 @@ local function Limit(width, height, screen, user, auto)
 				cache.entries[#cache.entries] = nil
 			end
 		end
-		entry.maximum = string.format("%.17g", maximum)
-		if auto then
-			entry.auto = string.format("%.17g", effective)
-		else
-			local requested = string.format("%.17g", user)
-			if entry.user ~= requested then
-				entry.previousUser, entry.previousNearest = entry.user, entry.nearest
-			end
-			entry.user, entry.nearest = requested, string.format("%.17g", effective)
-		end
+		entry.maximum, entry.auto = string.format("%.17g", maximum), string.format("%.17g", effective)
 	end
-	return maximum, enabled, effective
+	return maximum, effective
 end
 
 local function Step(height)
@@ -253,48 +235,43 @@ end
 
 Scale.Nearest, Scale.Auto = Nearest, Auto
 
-local function Apply()
+local function Apply(module, key)
 	local screen, height = PhysicalSize()
 	local width, band = CanvasWidth(screen, height), BandWidth(screen, height)
 	local parent, user, auto, game = ParentScale(), state.user, state.auto, state.game
 	if game then
-		user, auto = min(MAX_USER_SCALE, max(MIN_USER_SCALE, parent / REFERENCE_SCALE)), false
+		user, auto = parent / REFERENCE_SCALE, false
 	end
 	local last = state.applied
-	if not state.dirty and last[1] == height and last[2] == parent and last[3] == user and last[4] == width and last[6] == screen and last[7] == auto and last[8] == band then
+	if not state.dirty and last[1] == height and last[2] == parent and last[3] == user and last[4] == width and last[6] == screen and last[7] == auto and last[8] == band and last[9] == game then
 		return
 	end
 	if state.dirty then state.answers = {} end
 	state.dirty = false
-	local maximum, enabled, effectiveUser
-	for _, answer in ipairs(state.answers) do
-		if answer[1] == width and answer[2] == height and answer[3] == screen and answer[4] == user and answer[5] == auto then
-			maximum, enabled, effectiveUser = answer[6], answer[7], answer[8]
-			break
-		end
-	end
-	if not maximum then
-		maximum, enabled, effectiveUser = Limit(width, height, screen, user, auto)
-		table.insert(state.answers, 1, { width, height, screen, user, auto, maximum, enabled, effectiveUser })
-		if #state.answers > CACHE_KEYS then state.answers[#state.answers] = nil end
-	end
-	local added = false
-	if state.enabled and enabled then
-		for _, element in ipairs(ns.Setup.Layouts.ELEMENTS) do
-			if enabled[element.key] and not state.enabled[element.key] then
-				added = true
+	local maximum, effectiveUser
+	if game then
+		maximum, effectiveUser = max(MAX_USER_SCALE, user), user
+	elseif not auto then
+		maximum, effectiveUser = MAX_USER_SCALE, Scale.Nearest(user, height, MAX_USER_SCALE)
+	else
+		for _, answer in ipairs(state.answers) do
+			if answer[1] == width and answer[2] == height and answer[3] == screen then
+				maximum, effectiveUser = answer[4], answer[5]
 				break
 			end
 		end
+		if not maximum then
+			maximum, effectiveUser = Limit(width, height, screen)
+			table.insert(state.answers, 1, { width, height, screen, maximum, effectiveUser })
+			if #state.answers > CACHE_KEYS then state.answers[#state.answers] = nil end
+		end
 	end
-	state.enabled = enabled
-	if last[1] == height and last[2] == parent and last[3] == user and last[4] == width and last[5] == maximum and last[6] == screen and last[7] == auto and last[8] == band and state.effectiveUser == effectiveUser then
+	if last[1] == height and last[2] == parent and last[3] == user and last[4] == width and last[5] == maximum and last[6] == screen and last[7] == auto and last[8] == band and last[9] == game and state.effectiveUser == effectiveUser then
 		return
 	end
-	local previous = state.effectiveUser
-	root:SetScale(REFERENCE_SCALE / parent * effectiveUser)
+	root:SetScale(game and 1 or REFERENCE_SCALE / parent * effectiveUser)
 	state.maximum, state.effectiveUser = maximum, effectiveUser
-	last[1], last[2], last[3], last[4], last[5], last[6], last[7], last[8] = height, parent, user, width, maximum, screen, auto, band
+	last[1], last[2], last[3], last[4], last[5], last[6], last[7], last[8], last[9] = height, parent, user, width, maximum, screen, auto, band, game
 	state.height = height
 	local effective = root:GetEffectiveScale()
 	if not IsPositive(effective) then
@@ -314,10 +291,7 @@ local function Apply()
 	else
 		root:SetAllPoints(UIParent)
 	end
-	Fire("ScaleChanged")
-	if added and not auto and not game and user > maximum and effectiveUser < previous - 1e-9 then
-		ns.Print(string.format(ns.L["HUD resized to %.1f%% to keep enabled elements on screen and apart."], effectiveUser * 100))
-	end
+	Fire("ScaleChanged", module, key)
 end
 
 local events = CreateFrame("Frame")
@@ -328,7 +302,7 @@ local function ApplyWaiting()
 	Apply()
 end
 
-local function Request(reason)
+local function Request(reason, module, key)
 	if (reason == "DISPLAY_SIZE_CHANGED" or reason == "the window size") and ns.Widgets and ns.Widgets.Setting("resizeDebounce") and not InCombatLockdown() then
 		state.resizeToken = (state.resizeToken or 0) + 1
 		local token = state.resizeToken
@@ -340,7 +314,7 @@ local function Request(reason)
 		return
 	end
 	if not InCombatLockdown() then
-		Apply()
+		Apply(module, key)
 		return
 	end
 	if state.waiting then
@@ -450,7 +424,7 @@ end
 
 function Scale.Sizing()
 	local last = state.applied
-	return last[2], last[3], last[7]
+	return last[2], last[3], last[7], last[9]
 end
 
 function Scale.IsAuto()
@@ -500,17 +474,23 @@ function Scale.SetUserScale(size)
 end
 
 ns.Callbacks.Register("SettingChanged", "Scale", function(_, module, key)
-	if module == "Layout" or ns.Features.modules[module] ~= nil then
+	local readable = module == "Readability" and key == "preset"
+	if module == "Layout" or ns.Features.modules[module] ~= nil or readable then
 		state.dirty = true
 	end
 	if module == "Layout" and key == "preset" then
-		Request("the layout preset")
+		Request("the layout preset", module, key)
+	elseif readable then
+		Request("the readable text preset", module, key)
 	elseif module == "Layout" and key == "canvas" then
-		Request("the HUD width")
+		Request("the HUD width", module, key)
 	elseif module == "Layout" and key == "arrangement" then
-		Request("the arrangement")
+		Request("the arrangement", module, key)
+	elseif module == "Crest" and key == "placement" then
+		state.dirty = true
+		Request("the crest placement", module, key)
 	elseif ns.Features.modules[module] ~= nil then
-		Request("an element setting")
+		Request("an element setting", module, key)
 	end
 end)
 ns.Callbacks.Register("HudStyleChanged", "Scale", function()

@@ -9,18 +9,20 @@ ns.SlabArmory = Armory
 
 local ART = "Interface\\AddOns\\KstyleUI\\Media\\Textures\\Medallions\\Effects\\"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
-local TRACK, INNER, RIM, GLOW, BURST, GHOST, HALO, SLIDE, EDGE = 4, 112, 150, 1.5, 2.4, 0.8, 0.85, 0.5, 0.45
+local TRACK, INNER, RIM, GLOW, BURST, GHOST, HALO, SLIDE, EDGE, LIGHT = 4, 112, 150, 1.5, 2.4, 0.8, 0.85, 0.5, 0.45, 0.45
 local LOOKS = {
-	sword = { art = "Sword", metal = true, hilt = true }, axe = { art = "Axe", metal = true, hilt = true },
-	dagger = { art = "Dagger", metal = true, hilt = true }, hammer = { art = "Hammer", metal = true, hilt = true },
-	horn = { art = "Horn", metal = true, loop = "call" }, shield = { art = "Shield", metal = true, ghost = "ShieldCracked" },
-	seal = { art = "Seal", metal = true, flood = true, loop = "halo" }, brand = { art = "Brand", metal = true, loop = "halo" },
-	drop = { art = "Drop", metal = true, loop = "drip" }, vial = { art = "Vial", metal = true, ghost = "VialGlass", glass = true, loop = "bubble" },
+	sword = { art = "Sword", metal = true, hilt = true, aura = "auraEffectSword" }, axe = { art = "Axe", metal = true, hilt = true, aura = "auraEffectAxe" },
+	dagger = { art = "Dagger", metal = true, hilt = true, aura = "auraEffectDagger" }, hammer = { art = "Hammer", metal = true, hilt = true, aura = "auraEffectHammer" },
+	horn = { art = "Horn", metal = true, loop = "call", aura = "auraEffectHorn" }, shield = { art = "Shield", metal = true, ghost = "ShieldCracked", aura = "auraEffectShield" },
+	seal = { art = "Seal", metal = true, flood = true, loop = "halo", aura = "auraEffectSeal" }, brand = { art = "Brand", metal = true, loop = "halo", aura = "auraEffectBrand" },
+	drop = { art = "Drop", metal = true, loop = "drip", aura = "auraEffectDrop" },
+	vial = { art = "Vial", metal = true, ghost = "VialGlass", glass = true, loop = "bubble", aura = "auraEffectVial" },
 	flame = { token = "trackerFlame", blend = "ADD", loop = "flicker" },
 	grooveLL = { art = "GrooveLL", groove = true, reverse = true }, grooveLR = { art = "GrooveLR", groove = true },
 	grooveBL = { art = "GrooveBL", groove = true, across = true }, grooveBR = { art = "GrooveBR", groove = true, across = true },
-	ward = { art = "Ward", hidden = true, halo = 0.3 }, oath = { art = "Oath", hidden = true }, oathInner = { art = "OathInner", hidden = true },
-	stain = { art = "Stain", hidden = true, loop = "drip" }, flames = { art = "Flames", blend = "ADD", hidden = true, loop = "flicker" },
+	ward = { art = "Ward", hidden = true, halo = 0.3, aura = "auraEffectWard" }, oath = { art = "Oath", hidden = true, aura = "auraEffectOath" },
+	oathInner = { art = "OathInner", hidden = true },
+	stain = { art = "Stain", hidden = true, loop = "drip", aura = "auraEffectStain" }, flames = { art = "Flames", blend = "ADD", hidden = true, loop = "flicker" },
 }
 Armory.LOOKS, Armory.ART = LOOKS, ART
 local LEAD = { VERTICAL = { "TOP", "BOTTOM", 0, 1 }, HORIZONTAL = { "RIGHT", "LEFT", 1, 0 } }
@@ -46,19 +48,19 @@ local LOOPS = {
 	call = function(m, gate, color, size, _, hub)
 		local ring = m.add(Medals.Texture(gate, "OVERLAY", 0, "ringLine8", color, size * 0.6, "ADD"))
 		ring:SetPoint("CENTER", m, "CENTER", -size * 0.3, size * 0.32)
-		local group = ns.Slab.Group(ring, "REPEAT")
+		local group = ns.Slab.Group(ring)
 		ns.Slab.Grow(group, 0.5, 1.6, 0.8)
-		ns.Slab.Fade(group, 0.9, 0, 0.8):SetEndDelay(2.2)
+		ns.Slab.Fade(group, 0.9, 0, 0.8)
 		if not hub then
 			return group
 		end
 		local wave = m.add(Medals.Texture(gate, "OVERLAY", 1, ART .. "Wave.png", color, RIM, "ADD"))
 		wave:SetPoint("CENTER", hub, "CENTER", 0, 0)
-		local travel = ns.Slab.Group(wave, "REPEAT")
+		local travel = ns.Slab.Group(wave)
 		local turn = travel:CreateAnimation("Rotation")
 		turn:SetDegrees(-120)
 		turn:SetDuration(0.8)
-		ns.Slab.Fade(travel, 1, 0, 0.8):SetEndDelay(2.2)
+		ns.Slab.Fade(travel, 1, 0, 0.8)
 		return group, travel
 	end,
 	halo = function(m, gate, color, size, look)
@@ -82,12 +84,10 @@ local LOOPS = {
 		return group
 	end,
 	flicker = function(m, gate, color, size)
-		return Medals.Steps(m.add(Medals.Texture(gate, "BACKGROUND", 0, "glow", color, size * 1.6, "ADD")),
-			{ { 1, 0.45, 0.06 }, { 0.45, 0.9, 0.05 }, { 0.9, 0.35, 0.07 }, { 0.35, 1, 0.08 } }, true)
+		return ns.Slab.Flicker(m.add(Medals.Texture(gate, "BACKGROUND", 0, "glow", color, size * 1.6, "ADD")))
 	end,
 	crackle = function(m, gate, color, size, look)
-		return Medals.Steps(m.add(Medals.Texture(gate, "OVERLAY", 0, Glow(look), color, size * GLOW, "ADD")),
-			{ { 1, 0.15, 0.04 }, { 0.15, 0.9, 0.03 }, { 0.9, 0.1, 0.05 }, { 0.1, 1, 0.04 }, { 1, 0.2, 0.3 } }, true)
+		return ns.Slab.Flicker(m.add(Medals.Texture(gate, "OVERLAY", 0, Glow(look), color, size * GLOW, "ADD")))
 	end,
 }
 
@@ -129,6 +129,33 @@ local function Fill(m, lit, look, color, units, level, usable)
 		lit.glow:SetPoint(lead, fill, lead, dx * units * 0.25, dy * units * 0.25)
 		lit.glow:SetPoint(tail, m, "CENTER", -dx * units * GLOW / 2, -dy * units * GLOW / 2)
 	end
+	if look.aura then
+		local span = select(5, Tokens.Flipbook(look.aura))
+		local function Clip(parent)
+			local clip = CreateFrame("Frame", nil, parent)
+			clip:SetFrameLevel(parent:GetFrameLevel() + 1)
+			clip:SetClipsChildren(true)
+			clip:SetPoint(lead, fill, lead, 0, 0)
+			clip:SetPoint(tail, fill, tail, 0, 0)
+			if orient == "VERTICAL" then
+				clip:SetWidth(units * span)
+			else
+				clip:SetHeight(units * span)
+			end
+			return clip
+		end
+		fill:SetAlpha(LIGHT)
+		local lights
+		if lit.container then
+			local flame, calm = Medals.Gates(m, lit, lit.bar:GetFrameLevel() + 1, true)
+			lights = { flame = Clip(flame), calm = Clip(calm) }
+		end
+		lit.fire = Medals.Aura(m, lights and lights.calm or Clip(lit.bar), look.aura, units, color, nil, nil, nil, lights)
+		for _, t in ipairs({ lit.fire, lit.fire.still }) do
+			t:ClearAllPoints()
+			t:SetPoint("CENTER", m.ghost or m, "CENTER", 0, 0)
+		end
+	end
 	if usable then
 		m.slide = ns.Slab.Group(holder)
 		Move(m.slide, -units * SLIDE, 0, 1)
@@ -162,7 +189,7 @@ local function Light(m, look, each, level, size, top, share, form)
 				at[n] = { p[1] - each.seat[1], p[2] - each.seat[2] }
 			end
 		end
-		Medals.Pips(m, lit, each, size, level + 1, at)
+		Medals.Pips(m, lit, each, size, level + 1, at, form == "row")
 	elseif each.feed == "cooldown" or each.feed == "item" then
 		lit.timer = m.add(Medals.Timer(lit, level + 1, "orbRing", color, each.feed == "item" and 1 or 0), size + TRACK)
 		lit.timer:SetDrawSwipe(each.feed == "item")
@@ -173,16 +200,28 @@ local function Light(m, look, each, level, size, top, share, form)
 		lit:SetShown(each.feed == "cooldown")
 	end
 	m.timer = m.timer or lit.timer
-	Medals.Flare(m, lit, top + 1, each.burst or "glow", size * BURST)
-	if hub and each.flash then
-		local band = m.add(Medals.Texture((lit.awake and lit.awake.lit or lit).flare, "ARTWORK", 1, ART .. "BandFlash.png", color, RIM, "ADD"))
-		band:SetPoint("CENTER", hub, "CENTER", 0, 0)
-		band:SetTexCoord(each.flash == "left" and 1 or 0, each.flash == "left" and 0 or 1, 0, 1)
+	for _, flare in ipairs(Medals.Flare(m, lit, top + 1, each.burst or "glow", size * BURST)) do
+		if hub and each.flash then
+			local band = m.add(Medals.Texture(flare:GetParent(), "ARTWORK", 1, ART .. "BandFlash.png", color, RIM, "ADD"))
+			band:SetPoint("CENTER", hub, "CENTER", 0, 0)
+			band:SetTexCoord(each.flash == "left" and 1 or 0, each.flash == "left" and 0 or 1, 0, 1)
+		end
 	end
 	if fed and (each.loop or look.loop) then
+		Medals.Awake(m, lit, top + 1)
 		lit.awake.lit.loops = { LOOPS[each.loop or look.loop](m, lit.awake.lit, color, size, look, hub) }
 		for _, group in ipairs(lit.awake.lit.loops) do
 			group:GetParent():SetAlpha(0)
+		end
+		if (each.loop or look.loop) == "call" then
+			m.recall = function()
+				if Effects.Allows("ambient") and not ns.Slab.Resting() then
+					for _, group in ipairs(lit.awake.lit.loops) do
+						group:Stop()
+						group:Play()
+					end
+				end
+			end
 		end
 	end
 end
@@ -202,6 +241,12 @@ local function Picker(m, spec)
 			lit.bar:SetStatusBarColor(Tokens.Color(art[2]))
 			lit.glow:SetTexture(Glow(look))
 			lit.glow:SetVertexColor(Tokens.Color(art[2]))
+			if lit.fire and look.aura then
+				for _, t in ipairs({ lit.fire, lit.fire.still }) do
+					t:SetTexture((Tokens.Texture(look.aura)))
+					t:SetVertexColor(Tokens.Color(art[2]))
+				end
+			end
 			m.ghost:SetTexture(Path(look, true))
 			m.shade:SetTexture(ART .. look.art .. "Shade.png")
 			m.hilt:SetShown(look.hilt == true)

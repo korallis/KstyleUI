@@ -1,4 +1,4 @@
--- test-actionbars-medallions-jewel-glow.lua: the crest jewels' motion and full ring: at the maximum the rune ring's glyphs and halo light in the resource's colour, fading in, and fade out on a spend; a gained jewel's core flares under the ember that keeps unchanged jewels steady, and a spent jewel's ember drains; every lit layer is a one-point status bar fed the raw value now or the value before, so secret values light them with no Lua compare; the flare, the drain and the glow before show only while they play; Calm stills the ring's breath, Off plays nothing and shows the end states, nothing runs OnUpdate, Glow at max off keeps the plain ring and lends the paladin's cap ring back; every layer is an even number of physical pixels centred on its setting at four screen sizes.
+-- test-actionbars-medallions-jewel-glow.lua: the crest jewels' motion and full ring: at the maximum the rune ring's glyphs and halo light in the resource's colour, fading in, and fade out on a spend; a gained jewel's core flares and a spent jewel's ember drains, a readable change replays only the jewels and ring it lit or spent, and a secret one replays them all, the ember over the flare and the glow before keeping the unchanged ones steady; every lit layer is a one-point status bar fed the raw value now or the value before, so secret values light them with no Lua compare; the flare, the drain and the glow before show only while they play, one a readable count leaves empty hides mid-fade and one still playing on a held jewel keeps the value it started on; Calm stills the ring's breath, Off plays nothing and shows the end states, nothing runs OnUpdate, Glow at max off keeps the plain ring and lends the paladin's cap ring back; every layer is an even number of physical pixels centred on its setting at four screen sizes.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local ENERGY, MANA = 3, 0
@@ -62,7 +62,7 @@ end
 local function Playing(ns)
 	local n = 0
 	for _, jewel in ipairs(ns.SlabJewels.state.jewels) do
-		for _, group in ipairs(jewel.fades) do
+		for _, group in ipairs({ jewel.halo.fade, jewel.haloWas.fade, jewel.flare.fade, jewel.ember.fade }) do
 			n = n + (group:IsPlaying() and 1 or 0)
 		end
 	end
@@ -115,13 +115,15 @@ do
 	assert(not Lit(env, ring.was.glyphs), "the value before stayed below the maximum")
 	local now, was = Alpha(ring.now.fade), Alpha(ring.was.fade)
 	assert(ring.now.fade:IsPlaying() and now[1][1] == 0 and now[1][2] == 1 and math.abs(now[1][3] - 0.2) < 1e-6, "the ring fades in over 0.2 s")
-	assert(ring.was.fade:IsPlaying() and was[1][1] == 1 and was[1][2] == 0 and was[1][3] == now[1][3], "the ring before fades out over the same time, so a ring lit before and after adds to a steady glow")
+	assert(was[1][1] == 1 and was[1][2] == 0 and was[1][3] == now[1][3], "the ring before fades out over the same time, so a ring lit before and after adds to a steady glow")
+	assert(not ring.was.fade:IsPlaying() and not ring.was:IsShown(), "a readable four was dark, so the ring before neither plays nor shows")
 	assert(ring.now:GetAlpha() == 1 and ring.was:GetAlpha() == 0, "the fades end on the ring now, so Off shows the end state")
 
 	Set(env, 2)
 	assert(not Lit(env, ring.now.glyphs) and Lit(env, ring.was.glyphs) and ring.was.fade:IsPlaying(), "a spend fades the full ring out")
 
-	-- 2 -> 3: jewel 3 ignites; jewels 1 and 2 hold.
+	-- 2 -> 3, once the earlier fades have ended: jewel 3 ignites; jewels 1 and 2 hold.
+	AB.W.FinishGroups(env)
 	Set(env, 3)
 	local j1, j3 = jewels[1], jewels[3]
 	assert(Lit(env, j3.gem) and Lit(env, j3.flare) and not Lit(env, j3.ember), "a gained jewel lights with its flare and no ember over it")
@@ -132,14 +134,15 @@ do
 	local flare = Alpha(j3.flare.fade)
 	assert(flare[1][1] == 0 and flare[1][2] == 1 and flare[2][1] == 1 and flare[2][2] == 0 and flare[2][4] == 2, "the flare rises, then settles")
 	assert(j3.flare:GetAlpha() == 0, "the flare ends unseen")
-	assert(Lit(env, j1.ember) and Lit(env, j1.flare), "a jewel lit before and after has its ember over its flare")
 	assert(j1.ember:GetFrameLevel() > j1.flare:GetFrameLevel(), "the ember draws over the flare")
 	assert(j1.ember.units >= j1.flare.units, "the ember covers the whole flare")
 	local ember = Alpha(j1.ember.fade)
 	assert(ember[1][1] == 1 and ember[1][2] == 1 and ember[1][3] >= Length(j3.flare.fade), "the ember holds until the flare has ended")
 	assert(ember[2][1] == 1 and ember[2][2] == 0 and ember[2][4] == 2, "then it drains")
 	assert(j1.core:GetFrameLevel() > j1.ember:GetFrameLevel() and j1.glint:GetFrameLevel() > j1.ember:GetFrameLevel(), "a held jewel's core and glint stay over its ember")
-	assert(Lit(env, j1.halo) and Lit(env, j1.haloWas) and not Lit(env, j3.haloWas), "the halo cross-fades: a gained jewel's blooms in, a held jewel's adds to a steady glow")
+	assert(Lit(env, j1.halo) and not Lit(env, j3.haloWas), "a held jewel's glow stays lit, and a gained jewel's glow before lights nothing")
+	assert(j3.halo.fade:IsPlaying() and not j3.haloWas:IsShown() and not j3.ember:IsShown(), "the gained jewel's glow blooms in, with nothing fed the dark value before shown")
+	assert(not (j1.halo.fade:IsPlaying() or j1.haloWas:IsShown() or j1.flare:IsShown() or j1.ember:IsShown()), "a readable count replays nothing on a held jewel")
 	local h, hw = Alpha(j1.halo.fade), Alpha(j1.haloWas.fade)
 	assert(h[1][1] == 0 and hw[1][2] == 0 and h[1][2] == hw[1][1] and h[1][3] == hw[1][3], "the two halos fade in step")
 
@@ -197,6 +200,29 @@ do
 	assert(jewel.ember:GetValue() == four and jewel.haloWas:GetValue() == four, "the ember and the glow before get the secret before")
 	assert(ring.now.glyphs:GetValue() == five and ring.was.glyphs:GetValue() == four, "the ring is fed the secrets too, for the engine to compare with its maximum")
 	assert(Lit(env, ring.now.glyphs) and not Lit(env, ring.was.glyphs), "five secret points light the full ring")
+	assert(ring.now.fade:IsPlaying() and ring.was.fade:IsPlaying() and jewel.flare:IsShown() and jewel.ember:IsShown(), "Lua cannot tell what a secret count changed, so the ring and every jewel cross-fade")
+	local held = state.jewels[1]
+	assert(held.ember:IsShown() and held.flare:IsShown() and Lit(env, held.ember) and Lit(env, held.flare), "a jewel lit before and after shows its ember over its flare, so it holds steady")
+	assert(held.haloWas:IsShown() and Lit(env, held.halo) and Lit(env, held.haloWas), "and its two halos cross-fade, adding to a steady glow")
+
+	-- Counts faster than the fades. A readable four after a secret 0 replays every jewel; a five before those fades end leaves the four
+	-- held jewels' embers and glows before on the secret 0 they started from, which lights nothing, so no ember covers their flares.
+	Set(env, env.Secret(0))
+	Set(env, 4)
+	Set(env, 5)
+	for i = 1, 4 do
+		for _, key in ipairs({ "haloWas", "ember" }) do
+			local bar = state.jewels[i][key]
+			assert(bar.fade:IsPlaying() and env.issecretvalue(bar:GetValue()) and not Lit(env, bar), "held jewel " .. i .. "'s " .. key .. " keeps playing from the secret 0 it started on")
+		end
+	end
+	-- A five, a four, then a three: jewel five's drain and glow before and the ring's glow before, which the three leaves empty, hide.
+	Set(env, 4)
+	Set(env, 3)
+	assert(state.jewels[4].ember.fade:IsPlaying(), "the jewel the three spent drains")
+	for _, bar in ipairs({ jewel.ember, jewel.haloWas, ring.was }) do
+		assert(not bar:IsShown() and not bar.fade:IsPlaying(), "a layer a readable count leaves empty stops and hides, even mid-fade")
+	end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 

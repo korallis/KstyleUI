@@ -1,0 +1,3 @@
+-- test-actionbars-crest-ranged-reach-warlock.lua: the crest reach check (Tools/regression/ranged_reach.lua) for the warlock's Demonology and Destruction trees in the centred layout: every piece, the soul shard with Decimation's window and Flame and Shadow's two halves included, at 1280x720 and 1920x1080 (the other screens are test-actionbars-crest-ranged-reach-warlock-1440.lua and test-actionbars-crest-ranged-reach-warlock-wide.lua).
+dofile("Tools/regression/ranged_reach.lua").Check({ { 1280, 720 }, { 1920, 1080 } }, true, { "WARLOCK" }, { 2, 3 })
+print("actionbars crest ranged reach warlock ok")

@@ -200,7 +200,9 @@ local function Recheck()
 end
 
 local function OnSetting(_, module, key)
-	if module == Settings.MODULE and type(key) == "string" and (key:match("^auto%.") or key:match("^groups%.") or key:match("^party%.") or key == "raid.center") and Frames.Active() then
+	if module == "Readability" and key == "preset" then
+		Frames.Apply()
+	elseif module == Settings.MODULE and type(key) == "string" and (key:match("^auto%.") or key:match("^groups%.") or key:match("^party%.") or key == "raid.center") and Frames.Active() then
 		Recheck()
 	end
 end

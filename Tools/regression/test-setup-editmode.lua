@@ -523,7 +523,7 @@ do
 	local env, K = Boot(state)
 	env.SetCombat(true)
 	assert(K.Setup.Apply({ layout = "DPS", modules = {} }))
-	assert(state.saves == nil, "nothing is saved in combat")
+	assert(state.attempts == nil, "nothing is saved in combat, nor tried and refused")
 	env.SetCombat(false)
 	assert(state.saves == 1 and Named(state, "KstyleUI DPS"), "the layout is written when combat ends")
 	assert(#env._errors == 0, tostring(env._errors[1]))

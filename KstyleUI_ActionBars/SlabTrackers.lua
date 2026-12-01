@@ -1,4 +1,4 @@
--- SlabTrackers.lua: the crest trackers' one lifecycle for every class (docs/medallions-effects.md#crest-trackers lists the API): a class registers its rows with Register, each row a piece built from SlabMedals (or its own builder) only while the class knows its spell and its switch is on, on the crest under Medallions and as a row of medals above the stance bar under Frames; the melee classes' rows live here: a warrior's Battle Shout, the opening and Enrage, a paladin's Seal, Judgement and its Judgement on the target, a rogue's Slice and Dice, Rupture and poison vials, and each class's major cooldowns burning round the rim.
+-- SlabTrackers.lua: the crest trackers' one lifecycle for every class (docs/medallions-effects.md#crest-trackers lists the API): a class registers its rows with Register, each row a piece built from SlabMedals (or its own builder) only while the class knows its spell and its switch is on, on the crest under Medallions and under Frames as a strip of medals centred above the player cast bar, standing clear of the class resource row and the swing timer (above the stance bar without that cast bar); the melee classes' rows live here: a warrior's Battle Shout, the opening and Enrage, a paladin's Seal, Judgement and its Judgement on the target, a rogue's Slice and Dice, Rupture and poison vials, each class's major cooldowns burning round the rim, and the warrior's, paladin's and rogue's crest rails (SlabRail.lua), with Railing and RAIL_ROW for the healers' files; a class's own feed kinds (hooks.kinds) listen only while a piece of that kind is prepared.
 local _, ns = ...
 
 local K = KstyleUI
@@ -10,9 +10,13 @@ local Trackers = {}
 ns.SlabTrackers = Trackers
 
 local OWNER = "ActionBars.SlabTrackers"
+local STRIP = "unitframes.castbar.player"
+local CLEAR, REACH = { "unitframes.resource", "meters.swing" }, { ["unitframes.resource"] = 1, ["meters.swing"] = 0 }
+local CHANGES, watched = { "OnShow", "OnHide", "OnSizeChanged" }, setmetatable({}, { __mode = "k" })
 local RELIQUARY, MAIN_HAND, OFF_HAND, TRINKET, ARMORY_TRINKET = 30, 16, 17, { 44, 0 }, { 33, -24 }
 local LUA = {
 	cooldown = { "SPELL_UPDATE_COOLDOWN" },
+	petCooldown = { "SPELL_UPDATE_COOLDOWN", "PET_BAR_UPDATE_COOLDOWN", { "UNIT_PET", "player" } },
 	usable = { "SPELL_UPDATE_USABLE", "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED" },
 	item = { "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN" },
 	threat = { "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "PLAYER_TARGET_CHANGED" },
@@ -27,13 +31,14 @@ for kind, events in pairs(LUA) do
 		ROUTE[kind][type(event) == "table" and event[1] or event] = true
 	end
 end
-local SHARED = {
-	{ spells = { 20572 }, sigil = "Axe" }, { spells = { 20554 }, sigil = "Tusks" }, { spells = { 20594 }, sigil = "Stone" },
-	{ spells = { 20600 }, sigil = "Eye" }, { spells = { 7744 }, sigil = "Grave" }, { spells = { 1299026 }, sigil = "Shatter" },
-	{ spells = { 1259799 }, sigil = "Star" }, { spells = { 1259812 }, sigil = "Gear" }, { spells = { 1260270 }, sigil = "Regen" },
-	{ spells = { 17528, 6615, 3169, 17540, 2379, 11359, 16323 }, known = {}, sigil = "Potion" },
-}
-local CLASSES, HOOKS, JOINED = {}, {}, {}
+local RACIALS = ns.SlabRail.RACIALS
+local SHARED = { { spells = { 17528, 6615, 3169, 17540, 2379, 11359, 16323 }, known = {}, sigil = "Potion" } }
+for _, racial in ipairs(RACIALS) do
+	if racial.unit then
+		table.insert(SHARED, #SHARED, racial)
+	end
+end
+local CLASSES, HOOKS, JOINED, HOOKED = {}, {}, {}, {}
 local GATES = { "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }
 Trackers.CLASSES = CLASSES
 
@@ -97,10 +102,16 @@ function Trackers.Register(class, rows, hooks)
 		cooldowns = row.seat == "cooldowns" and row or cooldowns
 	end
 	HOOKS[class] = hooks or HOOKS[class]
-	local at = hooks and hooks.armory and ARMORY_TRINKET or TRINKET
+	for kind, events in pairs(hooks and hooks.kinds or {}) do
+		LUA[kind], ROUTE[kind], HOOKED[kind] = events, {}, true
+		for _, event in ipairs(events) do
+			ROUTE[kind][type(event) == "table" and event[1] or event] = true
+		end
+	end
+	local at = hooks and (hooks.armory or hooks.lowTrinkets) and ARMORY_TRINKET or TRINKET
 	for slot = 13, cooldowns and 14 or 0 do
 		table.insert(CLASSES[class], { key = "crestTrinkets", seat = { slot == 13 and -at[1] or at[1], at[2] }, slot = slot, feed = "item", known = Trinket, color = cooldowns.color,
-			build = hooks and (hooks.figures or hooks.armory) and Medals.Socket or nil })
+			build = hooks and (hooks.figures or hooks.armory) and Medals.Socket or nil, railed = hooks and hooks.rail })
 	end
 end
 
@@ -124,7 +135,7 @@ local function Form()
 		return nil
 	end
 	local hub = ns.Slab.hub
-	if hub and hub:IsShown() then
+	if hub and ns.Slab.HubShown() then
 		return "crest", hub
 	end
 	local stance = not ns.gamepad and K.HudStyle.Current() == "frames" and ns.bars.stance
@@ -134,20 +145,23 @@ local function Form()
 end
 
 local function Resolve(p, row)
-	if row and p.crestOnly then
+	if row and p.crestOnly or not row and p.railed and p.railed(nil, p.slot) then
 		return nil
 	end
 	local spec = setmetatable({ burst = HOOKS[ns.class] and HOOKS[ns.class].burst }, { __index = p })
 	spec.size = row and Medals.SIZE or p.seat == "top" and RELIQUARY or p.size
-	if p.feeds and ns.SlabArmory.LOOKS[p.look or ""] then
-		spec.feeds = {}
-		for _, feed in ipairs(p.feeds) do
+	spec.row = row
+	if p.feeds and (p.learned or ns.SlabArmory.LOOKS[p.look or ""]) then
+		spec.feeds, spec.picked = {}, {}
+		for n, feed in ipairs(p.feeds) do
 			local need = rawget(feed, "known") or rawget(feed, "spells")
 			if not need or Medals.Known(need) then
 				spec.feeds[#spec.feeds + 1] = feed
+				spec.picked[#spec.picked + 1] = n
 			end
 		end
 		spec.feeds[1] = spec.feeds[1] or p.feeds[1]
+		spec.picked[1] = spec.picked[1] or 1
 	end
 	if p.groups then
 		spec.candidates = {}
@@ -204,15 +218,25 @@ local function Build(form, name, key, spec)
 	local make = spec.build or spec.feed == "threat" and Medals.Threat or spec.seat == "cooldowns" and Medals.CooldownRim
 		or name == "crest" and (spec.seat == "rim" and Medals.Rim or spec.slot and not spec.perch and Medals.Socket) or spec.look and ns.SlabArmory.Build or Medals.Medal
 	local under = spec.seat == "rim" or spec.seat == "cooldowns" or spec.seat == "plaque"
-	local ok, piece = pcall(make, form.frame, spec, form.frame:GetFrameLevel() + (under and 1 or 16), name)
-	if not ok or not piece then
+	local function Make()
+		local level = name == "crest" and spec.seat == "plaque" and ns.Slab.hub.badge:GetFrameLevel() + 1 or form.frame:GetFrameLevel() + (under and 1 or 16)
+		local ok, piece = pcall(make, form.frame, spec, level, name)
+		if not ok or not piece then
+			K.DevTest.Log("ActionBars", tostring(spec.key) .. " on the crest unavailable: " .. tostring(piece))
+			return nil
+		end
+		return piece
+	end
+	local piece = Make()
+	if not piece then
 		form.failed[key] = true
-		K.DevTest.Log("ActionBars", tostring(spec.key) .. " on the crest unavailable: " .. tostring(piece))
 		return nil
 	end
 	piece.spec = piece.spec or spec
 	if spec.families then
 		ns.SlabUnleashed.Dress(piece, spec, name)
+	elseif Medals.Cued(piece) then
+		Medals.Twins(piece, Make)
 	end
 	form.pieces[key] = piece
 	return piece
@@ -231,6 +255,8 @@ local function Shape(name, seat)
 		local bar, totems = ns.bars.stance, ns.Totems.state
 		local first = bar.count and bar.count > 0 and bar.buttons[1]
 		local over = totems.shown and totems.header or seat:IsShown() and first
+		local cast = K.Layout and K.Layout.Element and K.Layout.Element(STRIP)
+		form.strip = cast and cast.frame
 		local own = form.frame:GetParent():GetEffectiveScale()
 		form.frame:SetScale(own > 0 and seat:GetEffectiveScale() / own * (first and first.opts.size or Medals.SIZE) / Medals.SIZE or 1)
 		form.frame:SetFrameStrata(seat:GetFrameStrata())
@@ -242,9 +268,122 @@ local function Shape(name, seat)
 	return form
 end
 
-local function Lay(form, name, seat, shown, order, specs)
+local function Plates(form, n)
+	form.plates = form.plates or {}
+	local edge = Widgets.Border(form.frame)
+	for i = 1, math.max(n, #form.plates) do
+		local plate = form.plates[i]
+		if i <= n and not plate then
+			plate = { form.frame:CreateTexture(nil, "BACKGROUND", nil, -2), form.frame:CreateTexture(nil, "BACKGROUND", nil, -1) }
+			plate[1]:SetColorTexture(K.Tokens.Color("slotEdge"))
+			plate[2]:SetColorTexture(K.Tokens.Color("slotFill"))
+			form.plates[i] = plate
+		end
+		for layer, texture in ipairs(plate or {}) do
+			local x, y = Medals.Cell(i - 1)
+			texture:ClearAllPoints()
+			texture:SetPoint("CENTER", form.frame, "CENTER", x, y)
+			texture:SetSize(Medals.SIZE - (layer - 1) * 2 * edge, Medals.SIZE - (layer - 1) * 2 * edge)
+			texture:SetShown(i <= n)
+		end
+	end
+end
+
+local function Parts(frame)
+	local count = frame and frame:GetNumChildren()
+	return not IsSecret(count) and count or 0
+end
+
+local function Clear(form, bottom, height, left, right)
+	local own, pad = form.frame:GetEffectiveScale(), Medals.SPREAD - Medals.SIZE / 2
+	for _ = 1, #CLEAR do
+		local moved = false
+		for _, key in ipairs(CLEAR) do
+			local el = K.Layout.Live(key) and K.Layout.Element(key)
+			local frame = el and el.frame
+			for i = 1, Parts(frame) do
+				local part = select(i, frame:GetChildren())
+				local visible = part:IsVisible()
+				local l, r, b, t, scale
+				if not IsSecret(visible) and visible then
+					l, r, b, t, scale = part:GetLeft(), part:GetRight(), part:GetBottom(), part:GetTop(), part:GetEffectiveScale()
+				end
+				if not (IsSecret(l) or IsSecret(r) or IsSecret(b) or IsSecret(t) or IsSecret(scale)) and l and r and b and t then
+					local k, reach = scale / own, (t - b) * REACH[key]
+					l, r, b, t = (l - reach) * k, (r + reach) * k, (b - reach) * k, (t + reach) * k
+					if l < right and left < r and b < bottom + height + pad and bottom - pad < t then
+						bottom, moved = t + pad, true
+					end
+				end
+			end
+		end
+		if not moved then
+			break
+		end
+	end
+	return bottom
+end
+
+local function Stand(form)
+	local x, top = form.strip and form.strip:GetCenter(), form.strip and form.strip:GetTop()
+	if not (top and form.width) then
+		return
+	end
+	local k = form.strip:GetEffectiveScale() / form.frame:GetEffectiveScale()
+	local first = x * k + (Medals.SIZE - form.width) / 2
+	local bottom = Clear(form, top * k + Medals.GAP, form.height, first - Medals.SPREAD, first + form.reach + Medals.SPREAD)
+	form.frame:ClearAllPoints()
+	form.frame:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", first, bottom)
+end
+
+local function Restand()
+	if state.form and state.form == state.forms.row then
+		Stand(state.form)
+	end
+end
+
+local function Watch()
+	for _, key in ipairs(CLEAR) do
+		local el = K.Layout.Element(key)
+		local frame = el and el.frame
+		if frame and not watched[frame] then
+			watched[frame] = true
+			hooksecurefunc(frame, "SetPoint", Restand)
+			for _, script in ipairs(CHANGES) do
+				frame:HookScript(script, Restand)
+			end
+			for i = 1, Parts(frame) do
+				local part = select(i, frame:GetChildren())
+				part:HookScript("OnShow", Restand)
+				part:HookScript("OnHide", Restand)
+			end
+		end
+	end
+end
+
+local function Relisten()
+	Medals.Relisten()
+	ns.SlabTarget.Relisten()
+	ns.SlabRings.Relisten()
+	ns.SlabPopoffs.Relisten()
+	ns.SlabUnleashed.Relisten()
+end
+
+local function Lay(form, name, seat, shown, order, specs, ready)
+	order, form.claims, form.refused = ns.SlabSeats.Claim(order, specs, name == "crest")
+	for _, line in ipairs(form.refused) do
+		K.DevTest.Log("ActionBars", line)
+	end
+	local kept = {}
+	for _, key in ipairs(order) do
+		kept[key] = shown[key]
+	end
+	shown = kept
 	for key, piece in pairs(form.pieces) do
 		piece:SetShown(shown[key] ~= nil)
+		for _, twin in ipairs(piece.twins or {}) do
+			twin:SetShown(shown[key] ~= nil)
+		end
 	end
 	local n, strip, over = 0, nil, 0
 	for _, key in ipairs(order) do
@@ -268,7 +407,23 @@ local function Lay(form, name, seat, shown, order, specs)
 	if strip then
 		Medals.Place(strip, form.frame, Medals.Cell(math.ceil(n / Medals.LINE) * Medals.LINE + over))
 	end
+	for key, piece in pairs(name == "crest" and ready or {}) do
+		local place = specs[key].place
+		if place then place(piece, seat, name, Medals.Cell(0), 0) end
+	end
+	if name == "row" then
+		Plates(form, n)
+		local pitch, line = Medals.SIZE + Medals.GAP, math.max(1, math.min(n, Medals.LINE))
+		local last = (strip and math.ceil(n / Medals.LINE) * Medals.LINE or math.max(n - 1, 0)) + over
+		form.width, form.height, form.reach = line * pitch - Medals.GAP, math.floor(last / Medals.LINE) * pitch + Medals.SIZE, (line - 1) * pitch
+		for _, sigil in ipairs(strip and strip.sigils or {}) do
+			form.reach = sigil.at and math.max(form.reach, sigil.at[1]) or form.reach
+		end
+		Watch()
+		Stand(form)
+	end
 	ns.SlabTarget.Seat()
+	Relisten()
 end
 
 local function Lists(form, shown)
@@ -302,7 +457,7 @@ local function Paint(event, ...)
 		FiveSecond(form, ...)
 	end
 	for _, piece in ipairs(form and form.lua or {}) do
-		local kind = piece.spec.feed
+		local kind = piece.route
 		if kind ~= "fiveSecond" and piece:IsShown() and (not event or ROUTE[kind][event]) then
 			Medals.Refresh(piece, event)
 		end
@@ -320,22 +475,38 @@ local function Motion()
 	end
 end
 
+local SEEN = { PLAYER_TARGET_CHANGED = true, UNIT_HEALTH = true, UNIT_AURA = true }
+
 local function Listen(on, lua, forms)
-	local key = tostring(on) .. table.concat(lua or {}, ",") .. tostring(forms)
+	local live = on and state.form ~= nil and Medals.Live(state.form.frame)
+	local key = tostring(on) .. table.concat(lua or {}, ",") .. tostring(forms) .. (on and not live and ":unseen" or "")
 	if state.listening == key then
-		return
+		return false
 	end
-	state.listening = key
+	local back = live and not state.live
+	state.listening, state.live, state.routes, state.shifting = key, live, lua, forms
 	local Events = K.Events
 	Events.UnregisterAll(OWNER)
 	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
+	K.Callbacks.Unregister("LayoutChanged", OWNER)
+	K.Callbacks.Unregister("ModuleChanged", OWNER)
 	if not on then
-		return
+		return false
 	end
 	local hooks = HOOKS[ns.class] or {}
 	Events.Register(OWNER, "PLAYER_REGEN_ENABLED", Trackers.Update)
 	Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Trackers.Update)
 	K.Callbacks.Register("EffectsLevelChanged", OWNER, Trackers.Update)
+	K.Callbacks.Register("LayoutChanged", OWNER, function(_, element)
+		if element == STRIP or REACH[element] then
+			Trackers.Update()
+		end
+	end)
+	K.Callbacks.Register("ModuleChanged", OWNER, function(_, module)
+		if module == "UnitFrames" or module == "Meters" then
+			Trackers.Update()
+		end
+	end)
 	local updating = {}
 	for _, event in ipairs(hooks.update or {}) do
 		Events.Register(OWNER, event, Trackers.Update)
@@ -365,12 +536,15 @@ local function Listen(on, lua, forms)
 		events[event] = nil
 	end
 	for event, unit in pairs(events) do
-		if unit then
-			Events.RegisterUnit(OWNER, event, Paint, unit)
-		else
-			Events.Register(OWNER, event, Paint)
+		if live or not SEEN[event] then
+			if unit then
+				Events.RegisterUnit(OWNER, event, Paint, unit)
+			else
+				Events.Register(OWNER, event, Paint)
+			end
 		end
 	end
+	return back
 end
 
 local function Stop()
@@ -393,6 +567,14 @@ local function Stop()
 	for _, event in ipairs(GATES) do
 		listen(OWNER, event, Trackers.Update)
 	end
+	Relisten()
+end
+
+function Trackers.Relisten()
+	if state.form and Listen(true, state.routes, state.shifting) then
+		Paint()
+	end
+	Relisten()
 end
 
 local function Pick(row, pieces, stance)
@@ -407,37 +589,49 @@ local function Pick(row, pieces, stance)
 	return want and (pieces[want] and want or first)
 end
 
+local function Choose(rows, pieces)
+	local stance, shown, kept, ready = Stance(), {}, {}, {}
+	for _, row in ipairs(rows) do
+		local key = Pick(row, pieces, stance)
+		if key and ns.crestHidden[row.key] then
+			ready[key] = pieces[key]
+		elseif key then
+			shown[key] = pieces[key]
+			kept[#kept + 1] = key
+		end
+	end
+	return shown, kept, ready
+end
+
 function Trackers.Swap()
 	local form, name, seat = state.form, Form()
 	if not (form and name) then
 		return
 	end
-	local stance, shown, kept = Stance(), {}, {}
-	for _, row in ipairs(state.rows) do
-		local key = Pick(row, form.pieces, stance)
-		if key then
-			shown[key] = form.pieces[key]
-			kept[#kept + 1] = key
-		end
-	end
-	Lay(form, name, seat, shown, kept, state.specs)
+	local shown, kept, ready = Choose(state.rows, form.pieces)
+	Lay(form, name, seat, shown, kept, state.specs, ready)
 	Paint()
 end
 
 function Trackers.Update()
 	local name, seat = Form()
-	local specs, order, rows, forms = {}, {}, {}, false
+	local pick = HOOKS[ns.class] and HOOKS[ns.class].pick
+	if pick then
+		pick(name)
+	end
+	local specs, order, rows, forms, ruled = {}, {}, {}, false, {}
 	for i, p in ipairs(name and CLASSES[ns.class] or {}) do
-		if ns.Config(p.key) ~= false then
-			local row = {}
+		if ns.Stored(p.key) ~= false or p.hold and p.hold() then
+			local row = { key = p.key }
 			for c, choice in ipairs(p.choices or { p }) do
 				local spec = Resolve(choice == p and p or setmetatable(choice, { __index = p }), name == "row")
 				if spec then
 					forms = forms or choice.forms ~= nil
-					local key = i .. ":" .. c .. (rawget(spec, "feeds") and "/" .. #spec.feeds or "")
+					local key = i .. ":" .. c .. (rawget(spec, "picked") and "/" .. table.concat(spec.picked, ",") or "")
 					specs[key] = spec
 					order[#order + 1] = key
 					row[#row + 1] = { key, choice }
+					ruled[key] = ns.crestHidden[p.key]
 				end
 			end
 			rows[#rows + 1] = row
@@ -454,61 +648,69 @@ function Trackers.Update()
 		end
 	end
 	local restricted = Medals.Locked()
-	local prepared = {}
-	form.lua = {}
+	local prepared, active = {}, {}
+	form.lua, form.hooked = {}, {}
 	for _, key in ipairs(order) do
 		local spec = specs[key]
-		local piece = form.pieces[key] or not restricted and Build(form, name, key, spec)
+		local piece = form.pieces[key] or not restricted and not (spec.lazy and not spec.active(spec)) and Build(form, name, key, spec)
 		if piece then
 			Medals.Retexture(piece, spec.texture)
+			for _, face in ipairs(restricted and {} or { piece, unpack(piece.twins or {}) }) do
+				Medals.Prepare(face)
+			end
 			Medals.Size(piece)
 			prepared[key] = piece
-			if LUA[spec.feed] then
-				piece.spec = spec
-				form.lua[#form.lua + 1] = piece
+			active[key] = not ruled[key] and piece or nil
+			if active[key] and LUA[spec.route or spec.feed] then
+				piece.spec, piece.route = spec, spec.route or spec.feed
+				local list = HOOKED[piece.route] and form.hooked or form.lua
+				list[#list + 1] = piece
 			end
 		end
 	end
 	state.form, state.rows, state.specs = form, rows, specs
-	local stance, shown, kept = Stance(), {}, {}
-	for _, row in ipairs(rows) do
-		local key = Pick(row, prepared, stance)
-		if key then
-			shown[key] = prepared[key]
-			kept[#kept + 1] = key
-		end
-	end
-	Lay(form, name, seat, shown, kept, specs)
-	local on, off = Lists(form, prepared)
-	local full = Effects.Allows("ambient")
+	local shown, kept, ready = Choose(rows, prepared)
+	Lay(form, name, seat, shown, kept, specs, ready)
+	local on, off = Lists(form, active)
+	local full = Effects.Allows("ambient") or Effects.Allows("flare") and "calm"
 	Medals.Engine(off, false, full)
 	Medals.Engine(on, true, full)
 	Medals.Rest()
 	Motion()
 	Paint()
 	local kinds, seen = {}, {}
-	for _, piece in ipairs(form.lua) do
-		local kind = piece.spec.feed
-		if not seen[kind] then
-			seen[kind] = true
-			kinds[#kinds + 1] = kind
+	for _, list in ipairs({ form.lua, form.hooked }) do
+		for _, piece in ipairs(list) do
+			local kind = piece.route
+			if not seen[kind] then
+				seen[kind] = true
+				kinds[#kinds + 1] = kind
+			end
 		end
 	end
 	table.sort(kinds)
 	Listen(true, kinds, forms)
+	local commit = HOOKS[ns.class] and HOOKS[ns.class].commit
+	if commit and commit() then
+		Trackers.Update()
+	end
 end
 
 local function OnSetting(_, module, key)
 	if module == "ActionBars" and type(key) == "string" and key:find("^crest") then
 		Trackers.Update()
+		if key == "crestRailIcons" then
+			ns.SlabRail.Dress()
+		end
 	end
 end
 
 function Trackers.SetEnabled(on)
 	state.enabled = on
-	if on and CLASSES[ns.class] and not state.resting then
-		state.resting = true
+	if on and CLASSES[ns.class] then
 		Medals.OnRest(Motion)
+	else
+		Medals.OffRest(Motion)
 	end
 	if on and CLASSES[ns.class] then
 		K.Callbacks.Register("SettingChanged", OWNER, OnSetting)
@@ -555,10 +757,10 @@ local DEFENSIVE, BERSERKER = { 18 }, { 19 }
 local EXECUTE_ART, REVENGE_ART, VICTORY_ART = { "axe", "plateHostile" }, { "sword", "pipStormGlow" }, { "sword", "schoolNature" }
 local ARM_L, ARM_R, LL, LR, BL, BR, CENTRE = { -48, 6 }, { 48, 6 }, { -47, -36.5 }, { 47, -36.5 }, { -21.3, -58.9 }, { 21.3, -58.9 }, { 0, 0 }
 
-local function Along(a0, a1, n)
-	local at = {}
+local function Along(mid, n)
+	local at, step = {}, 2 * math.asin((Medals.PIP + 2) / (2 * 63))
 	for k = 1, n do
-		local a = math.rad(a0 + (a1 - a0) * (k - 1) / (n - 1))
+		local a = math.rad(mid) + (k - (n + 1) / 2) * step
 		at[k] = { 63 * math.cos(a), 63 * math.sin(a) }
 	end
 	return at
@@ -568,9 +770,86 @@ local function Tank(spec)
 	return { key = "crestTankGlow", seat = "rim", feed = "threat", crestOnly = true, build = Medals.Emblem, color = "gilt", choices = { spec } }
 end
 
+local Rail = ns.SlabRail
+local RAIL = { SPELL_UPDATE_COOLDOWN = true, BAG_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true }
+local RAIL_ROW = { key = "crestRail", build = Rail.Build, place = Rail.Place, known = Rail.Known, hold = Rail.Holding, crestOnly = true }
+
+local function PaintRail(form, event, ...)
+	for _, p in pairs(form.pieces) do
+		if p.rail and p:IsShown() and (event == nil or RAIL[event]) then
+			Rail.Paint(p, event, ...)
+		end
+	end
+end
+
+local function MoveRail(form)
+	for _, p in pairs(form.pieces) do
+		if p.rail and p:IsShown() then
+			Rail.Paint(p)
+		end
+	end
+end
+
+local function Shown(spells, slot)
+	return Rail.Holds(spells, slot) or ns.SlabOrb.Holds(spells)
+end
+
+local function Commit()
+	local rail, orb = Rail.Commit(), ns.SlabOrb.Commit()
+	return rail or orb
+end
+
+local function Railing(hooks)
+	local paint, motion = hooks.paint, hooks.motion
+	hooks.pick, hooks.commit, hooks.rail = Rail.Pick, hooks.commit or Rail.Commit, hooks.rail or Rail.Holds
+	hooks.paint = paint and function(form, event, ...)
+		paint(form, event, ...)
+		PaintRail(form, event, ...)
+	end or PaintRail
+	hooks.motion = motion and function(form, ...)
+		motion(form, ...)
+		MoveRail(form)
+	end or MoveRail
+	hooks.update = Trackers.Joined(hooks.update or {}, { "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" })
+	hooks.events = Trackers.Joined(hooks.events or {}, { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", { "UNIT_SPELLCAST_SUCCEEDED", "player" } })
+	return hooks
+end
+Trackers.Railing, Trackers.RAIL_ROW, Trackers.Shown, Trackers.Commit = Railing, RAIL_ROW, Shown, Commit
+
 local CLASS = UnitClass and select(2, UnitClass("player"))
 
 if CLASS == "WARRIOR" then
+	local Orb = ns.SlabOrb
+	local FLURRY, SWEEPING = { 12319, 12971, 12972, 12973, 12974 }, { 12292 }
+	Rail.Register("WARRIOR", {
+		color = "gilt",
+		tint = true,
+		copies = true,
+		burst = "medBurstWarrior",
+		held = Orb.Expected,
+		abilities = {
+			reck = { spells = { 1719 }, sigil = "Crossed", unit = "player" },
+			wish = { spells = { 12328 }, sigil = "Skull", unit = "player" },
+			wall = { spells = { 871 }, sigil = "Wall", unit = "player" },
+			stand = { spells = { 12975 }, buffs = { 12976 }, sigil = "Heart", unit = "player" },
+			retaliation = { spells = { 20230 }, sigil = "Thorns", unit = "player" },
+			bloodrage = { spells = { 2687 }, buffs = { 29131 }, sigil = "Fang", unit = "player" },
+			disarm = { spells = { 676 }, sigil = "Bolt" },
+			mocking = { spells = { 20560, 20559, 7402, 7400, 694 }, sigil = "Feedback" },
+			fear = { spells = { 5246 }, sigil = "Farseer" },
+			challenge = { spells = { 1161 }, sigil = "Brave" },
+			sweeping = { spells = { 12292 }, sigil = "Sweep" },
+			concussion = { spells = { 12809 }, sigil = "Vortex" },
+		},
+		majors = { "reck", "wish", "wall", "stand", "retaliation", "bloodrage", "disarm", "mocking", "fear", "challenge" },
+		trees = {
+			{ majors = { "reck", "wall", "bloodrage", "retaliation", "disarm", "mocking", "fear", "challenge" }, fill = { "sweeping" } },
+			{ majors = { "wish", "reck", "wall", "bloodrage", "retaliation", "disarm", "mocking", "fear", "challenge" } },
+			{ majors = { "reck", "stand", "wall", "bloodrage", "retaliation", "disarm", "mocking", "fear", "challenge" }, fill = { "concussion" } },
+		},
+		signs = { { MORTAL, { 12292 } }, { { 12328 }, BLOODTHIRST }, { { 12975 }, { 23925, 23924, 23923, 23922 } } },
+	})
+
 	Trackers.Register("WARRIOR", {
 		{ key = "crestShout", seat = ARM_L, size = 42, feed = "aura", spells = SHOUTS, color = "gilt", look = "horn" },
 		{ key = "crestOpening", seat = ARM_R, size = 42, feed = "usable", look = "sword", flash = "right", choices = {
@@ -581,9 +860,9 @@ if CLASS == "WARRIOR" then
 		} },
 		{ key = "crestEnrage", seat = "rim", feed = "aura", spells = { 12880, 29131, 18499 }, known = { 2687, 18499, 12317, 13045, 13046, 13047, 13048 },
 			color = "pipWarriorGlow", ambient = "medAmbientWarrior", ring = ns.SlabArmory.ART .. "Cracks.png", ringSize = 150, look = "flame" },
-		{ key = "crestCooldowns", seat = "cooldowns", color = "gilt", families = { { spells = { 1719 }, sigil = "Crossed" }, { spells = { 12328 }, sigil = "Skull" },
-			{ spells = { 871 }, sigil = "Wall" }, { spells = { 12976 }, known = { 12975 }, sigil = "Heart" }, { spells = { 12292 }, sigil = "Sweep" },
-			{ spells = { 20230 }, sigil = "Thorns" } } },
+		{ key = "crestCooldowns", seat = "cooldowns", color = "gilt", families = { { spells = { 1719 }, sigil = "Crossed", major = true }, { spells = { 12328 }, sigil = "Skull", major = true },
+			{ spells = { 871 }, sigil = "Wall", major = true }, { spells = { 12976 }, known = { 12975 }, sigil = "Heart", major = true }, { spells = { 12292 }, sigil = "Sweep" },
+			{ spells = { 20230 }, sigil = "Thorns", major = true } }, railed = Shown },
 		{ key = "crestThreat", seat = "topGem", feed = "threat", known = SHOUTS, choices = { { forms = DEFENSIVE, color = "gilt" }, { color = "plateHostile" } } },
 		{ key = "crestHipLeft", seat = LL, size = 50, feed = "cooldown", look = "grooveLL", color = "pipWarriorGlow", choices = {
 			{ forms = DEFENSIVE, feed = "aura", unit = "target", filter = "HARMFUL", spells = THUNDER, color = "pipStormGlow", loop = "crackle" },
@@ -592,9 +871,9 @@ if CLASS == "WARRIOR" then
 		} },
 		{ key = "crestHipRight", seat = LR, size = 50, feed = "aura", look = "grooveLR", choices = {
 			{ forms = DEFENSIVE, spells = { 2565 }, look = "ward", seat = CENTRE, size = 120, color = "pipStormGlow", pips = 2, pipsAt = { { -18, -36 }, { 18, -36 } } },
-			{ spells = { 12966 }, known = { 12319, 12971, 12972, 12973, 12974 }, color = "pipWarriorGlow", pips = 3, pipsAt = Along(308, 336, 3) },
-			{ spells = { 12292 }, color = "gilt", pips = 5, pipsAt = Along(304, 340, 5) },
-			{ spells = { 1329555 }, color = "plateHostile", pips = 4, pipsAt = Along(306, 338, 4) },
+			{ spells = { 12966 }, known = function() return Orb.Kept(FLURRY) end, color = "pipWarriorGlow", pips = 3, pipsAt = Along(322, 3) },
+			{ spells = SWEEPING, known = function() return Orb.Kept(SWEEPING) end, color = "gilt", pips = 5, pipsAt = Along(322, 5) },
+			{ spells = { 1329555 }, color = "plateHostile", pips = 4, pipsAt = Along(322, 4) },
 		} },
 		{ key = "crestFootLeft", seat = BL, size = 27, feed = "cooldown", look = "grooveBL", color = "schoolFrost",
 			choices = { { forms = BERSERKER, known = { 6554, 6552 } }, { known = { 1672, 1671, 72 } } } },
@@ -605,12 +884,14 @@ if CLASS == "WARRIOR" then
 			{ known = { 11578, 6178, 100 } },
 		} },
 		Tank({ forms = DEFENSIVE, known = SHOUTS }),
-	}, { burst = "medBurstWarrior", armory = true })
+		{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("WARRIOR"), hold = Orb.Holding, crestOnly = true },
+		RAIL_ROW,
+	}, Railing({ burst = "medBurstWarrior", armory = true, rail = Shown, commit = Commit }))
 end
 
 local SEALS = { 20154, 20287, 20288, 20289, 20290, 20291, 20292, 20293, 21084, 20375, 20915, 20918, 20919, 20920, 20162, 20305, 20306,
 	20307, 20308, 21082, 20165, 20347, 20348, 20349, 20166, 20356, 20357, 20164, 20163, 1311649, 20419, 20421, 20422, 20423, 1311656 }
-local JUDGEMENT, HOLY_STRIKE = { 20271, 1310994 }, { 10333, 10332, 5569, 2495, 680, 1866, 678, 679 }
+local JUDGEMENT, SWIFT, HOLY_STRIKE = { 20271, 1310994 }, { 1310994 }, { 10333, 10332, 5569, 2495, 680, 1866, 678, 679 }
 local PROT, HOLY = { 20925, 20177, 20179, 20180, 20181, 20182 }, { 20473, 20929, 20930, 1311606, 20216 }
 local VENGEANCE = { 20049, 20056, 20057, 20058, 20059 }
 local STONES = { 9421, 5510, 5509, 5511, 5512, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013, 12662, 20520, 11951 }
@@ -629,17 +910,59 @@ local JUDGED_SCHOOLS = {
 }
 
 if CLASS == "PALADIN" then
+	local FAVOR, Orb = { 20216 }, ns.SlabOrb
+	Rail.Register("PALADIN", {
+		color = "white",
+		tint = true,
+		copies = true,
+		burst = "medBurstPaladin",
+		abilities = {
+			favor = { spells = FAVOR, sigil = "Sun", unit = "player" },
+			bulwark = { spells = { 1311015 }, sigil = "Bulwark", unit = "player" },
+			shield = { spells = { 1020, 642 }, sigil = "Bubble", unit = "player" },
+			hands = { spells = { 10310, 2800, 633 }, sigil = "Mend" },
+			protection = { spells = { 10278, 5599, 1022 }, sigil = "Hand" },
+			swift = { spells = SWIFT, sigil = "Swift" },
+			guard = { spells = { 5573, 498 }, sigil = "Aegis", unit = "player" },
+			intervention = { spells = { 19752 }, sigil = "Sacrifice" },
+			repentance = { spells = { 20066 }, sigil = "Lifeline" },
+			wrath = { spells = { 10318, 2812 }, sigil = "Infusion" },
+			voice = { spells = { 1310897 }, sigil = "Voice", unit = "player" },
+			consecration = { spells = { 20924, 20923, 20922, 20116, 26573 }, sigil = "Flame" },
+		},
+		majors = { "favor", "bulwark", "shield", "hands", "protection", "swift", "guard", "intervention", "repentance", "wrath", "voice" },
+		held = Orb.Expected,
+		trees = {
+			{ majors = { "favor", "shield", "hands", "protection", "guard", "intervention", "wrath", "voice" }, fill = { "consecration" } },
+			{ majors = { "favor", "bulwark", "shield", "hands", "protection", "swift", "guard", "intervention", "wrath", "voice" }, fill = { "consecration" } },
+			{ majors = { "favor", "shield", "hands", "protection", "guard", "intervention", "repentance", "wrath", "voice" }, fill = { "consecration" } },
+		},
+		signs = { { FAVOR, { 20930, 20929, 20473, 1311606 } }, { PROT, { 1311015 } }, { { 20066 }, { 20375, 20915, 20918, 20919, 20920 } } },
+	})
+
+	local hooks = Railing({ burst = "medBurstPaladin", armory = true })
+	hooks.commit, hooks.rail = Commit, Shown
 	Trackers.Register("PALADIN", {
 		{ key = "crestSeal", seat = { 0, 80 }, size = 24, feed = "aura", color = "jewelHoly", spells = SEALS, look = "seal", feeds = SEAL_SCHOOLS },
-		{ key = "crestJudgement", seat = ARM_L, size = 36, feed = "cooldown", known = JUDGEMENT, look = "hammer", color = "jewelHoly", flash = "left" },
+		{ key = "crestJudgement", seat = ARM_L, size = 36, feed = "cooldown", known = function()
+			local id = Medals.Known(JUDGEMENT)
+			if id ~= SWIFT[1] or not Rail.Holds(SWIFT) then
+				return id
+			end
+		end, look = "hammer", color = "jewelHoly", flash = "left" },
 		{ key = "crestJudged", seat = ARM_R, size = 30, feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", known = JUDGEMENT,
 			color = "jewelHoly", look = "brand", flash = "right", feeds = JUDGED_SCHOOLS },
-		{ key = "crestCooldowns", seat = "cooldowns", color = "white", families = { { spells = { 642, 1020 }, sigil = "Bubble" },
-				{ spells = { 498, 5573 }, sigil = "Aegis" }, { spells = { 20216 }, sigil = "Sun" }, { spells = { 1022, 5599, 10278 }, sigil = "Hand" },
-				{ spells = { 1044 }, sigil = "Wing" }, { spells = { 1311015 }, sigil = "Bulwark" }, { spells = { 1310897 }, sigil = "Voice" } } },
+		{ key = "crestCooldowns", seat = "cooldowns", color = "white", families = { { spells = { 642, 1020 }, sigil = "Bubble", major = true },
+				{ spells = { 498, 5573 }, sigil = "Aegis", major = true }, { spells = { 20216 }, sigil = "Sun", major = true }, { spells = { 1022, 5599, 10278 }, sigil = "Hand", major = true },
+				{ spells = { 1044 }, sigil = "Wing" }, { spells = { 1311015 }, sigil = "Bulwark", major = true }, { spells = { 1310897 }, sigil = "Voice", major = true } },
+			railed = Shown },
 		{ key = "crestHipLeft", seat = LL, size = 50, feed = "cooldown", look = "grooveLL", color = "schoolHoly", choices = {
 			{ known = Talent(PROT, Trackers.Joined({ 407632 }, HOLY_STRIKE)) },
-			{ known = Talent(HOLY, Trackers.Joined({ 20930, 20929, 20473, 1311606, 20216 }, HOLY_STRIKE)) },
+			{ known = function()
+				if Medals.Known(HOLY) then
+					return Medals.Known({ 20930, 20929, 20473, 1311606 }) or not Shown(FAVOR) and Medals.Known(FAVOR) or Medals.Known(HOLY_STRIKE)
+				end
+			end },
 			{ known = HOLY_STRIKE },
 		} },
 		{ key = "crestHipRight", seat = LR, size = 50, choices = {
@@ -650,13 +973,13 @@ if CLASS == "PALADIN" then
 			{ feed = "cooldown", known = { 10314, 10313, 10312, 5615, 5614, 879 }, look = "grooveLR", color = "schoolHoly" },
 		} },
 		{ key = "crestFootLeft", seat = BL, size = 27, choices = {
-			{ known = Talent(HOLY, JUDGEMENT), feed = "item", items = STONES, look = "vial", size = 14, color = "schoolNature" },
+			{ known = Talent(HOLY, JUDGEMENT), feed = "item", items = STONES, look = "vial", size = 16, color = "schoolNature" },
 			{ feed = "cooldown", known = { 10308, 5589, 5588, 853 }, look = "grooveBL", color = "jewelHoly" },
 		} },
 		{ key = "crestFootRight", seat = "footRight", size = Medals.FOOT, choices = {
-			{ known = Talent(HOLY, JUDGEMENT), feed = "item", items = MANA_POTIONS, look = "vial", seat = BR, size = 14, color = "schoolFrost" },
-			{ known = Talent(PROT, JUDGEMENT), feed = "threat", color = "gilt" },
-			{ known = JUDGEMENT, feed = "threat", color = "plateHostile" },
+			{ known = Talent(HOLY, JUDGEMENT), feed = "item", items = MANA_POTIONS, look = "vial", seat = BR, size = 16, color = "schoolFrost" },
+			{ known = Talent(PROT, JUDGEMENT), feed = "threat", size = Medals.SETTING, color = "gilt" },
+			{ known = JUDGEMENT, feed = "threat", size = Medals.SETTING, color = "plateHostile" },
 		} },
 		{ key = "crestRing", seat = "rim", choices = {
 			{ known = PROT, feed = "aura", spells = { 20925, 20927, 20928, 1239570 }, color = "gilt", look = "ward", seat = CENTRE, size = 120, pips = 4,
@@ -664,7 +987,9 @@ if CLASS == "PALADIN" then
 			{ known = VENGEANCE, feed = "aura", spells = { 20050 }, color = "jewelHoly", ambient = "medAmbientPaladin", look = "flame" },
 		} },
 		Tank({ known = Talent(PROT, JUDGEMENT) }),
-	}, { burst = "medBurstPaladin", armory = true })
+		{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("PALADIN"), hold = Orb.Holding, crestOnly = true },
+		RAIL_ROW,
+	}, hooks)
 end
 
 local VANISH, POISONS = { 1857, 1856 }, { 2842 }
@@ -675,6 +1000,37 @@ end
 local POISON_STACKS = { 2818, 2819, 11353, 11354, 25349, 434312, 434313, 434314, 434315, 434316, 458820, 462286, 1214170 }
 
 if CLASS == "ROGUE" then
+	local Orb = ns.SlabOrb
+
+	Rail.Register("ROGUE", {
+		color = "pipPriestGlow",
+		tint = true,
+		copies = true,
+		burst = "medBurstRogue",
+		abilities = {
+			rush = { spells = { 13750 }, sigil = "Rush", unit = "player" },
+			flurry = { spells = { 13877 }, sigil = "Flurry", unit = "player" },
+			cold = { spells = { 14177 }, sigil = "Drop", unit = "player" },
+			vanish = { spells = VANISH, buffs = { 11327, 11329 }, sigil = "Smoke", unit = "player" },
+			evasion = { spells = { 5277 }, sigil = "Evade", unit = "player" },
+			sprint = { spells = { 11305, 8696, 2983 }, sigil = "Dash", unit = "player" },
+			premeditation = { spells = { 14183 }, sigil = "Focus" },
+			preparation = { spells = { 14185 }, sigil = "Moon" },
+			blind = { spells = { 2094 }, sigil = "Veil" },
+			kidney = { spells = { 8643, 408 }, sigil = "Vortex" },
+		},
+		majors = { "rush", "flurry", "cold", "vanish", "evasion", "sprint", "premeditation", "preparation", "blind" },
+		held = Orb.Expected,
+		trees = {
+			{ majors = { "cold", "vanish", "evasion", "sprint", "blind" }, fill = { "kidney" } },
+			{ majors = { "flurry", "cold", "rush", "vanish", "evasion", "sprint", "blind" }, fill = { "kidney" } },
+			{ majors = { "premeditation", "cold", "preparation", "vanish", "evasion", "sprint", "blind" }, fill = { "kidney" } },
+		},
+		signs = { { { 14177 }, { 16513, 14113 } }, { { 13877 }, { 13750 } }, { { 14183 }, { 14185 } } },
+	})
+
+	local hooks = Railing({ burst = "medBurstRogue", update = { "PLAYER_EQUIPMENT_CHANGED" }, armory = true })
+	hooks.commit, hooks.rail = Commit, Shown
 	Trackers.Register("ROGUE", {
 		{ key = "crestSlice", seat = "rim", look = "dagger", choices = {
 			{ forms = { 30 }, feed = "usable", seat = ARM_L, size = 42, veil = "schoolShadow", groups = { { 11269, 11268, 11267, 8725, 8724, 8676 }, { 1833 },
@@ -682,7 +1038,7 @@ if CLASS == "ROGUE" then
 			{ feed = "aura", spells = { 6774, 5171 }, color = "pipPriestGlow", ring = ns.SlabArmory.ART .. "Fuse.png", spark = ns.SlabArmory.ART .. "Spark.png", ringSize = 150 },
 		} },
 		{ key = "crestRupture", seat = { 44.3, 0 }, size = 92, look = "stain", choices = {
-			{ forms = { 30 }, feed = "cooldown", known = VANISH, color = "schoolShadow" },
+			{ forms = { 30 }, feed = "cooldown", known = function() return not Shown(VANISH) and Medals.Known(VANISH) end, color = "schoolShadow" },
 			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", color = "plateHostile",
 				spells = { 11275, 11274, 11273, 8640, 8639, 1943, 11290, 11289, 8633, 8632, 8631, 703 } },
 		} },
@@ -690,21 +1046,24 @@ if CLASS == "ROGUE" then
 			color = "schoolNature", look = "vial" },
 		{ key = "crestPoisons", seat = { 47, -32 }, size = 23, perch = true, feed = "enchant", slot = "OffHand", known = Weapon, spells = POISONS, reject = NOT_POISON,
 			color = "schoolNature", look = "vial" },
-		{ key = "crestCooldowns", seat = "cooldowns", color = "pipPriestGlow", families = { { spells = { 13877 }, sigil = "Flurry" },
-				{ spells = { 13750 }, sigil = "Rush" }, { spells = { 5277 }, sigil = "Evade" }, { spells = { 2983, 8696, 11305 }, sigil = "Dash" },
-				{ spells = { 14177 }, sigil = "Drop" }, { spells = { 11327, 11329 }, known = VANISH, sigil = "Smoke" }, { spells = { 14278 }, sigil = "Ghost" } } },
+		{ key = "crestCooldowns", seat = "cooldowns", color = "pipPriestGlow", families = { { spells = { 13877 }, sigil = "Flurry", major = true },
+				{ spells = { 13750 }, sigil = "Rush", major = true }, { spells = { 5277 }, sigil = "Evade", major = true }, { spells = { 2983, 8696, 11305 }, sigil = "Dash" },
+				{ spells = { 14177 }, sigil = "Drop", major = true }, { spells = { 11327, 11329 }, known = VANISH, sigil = "Smoke", major = true }, { spells = { 14278 }, sigil = "Ghost" } },
+			railed = Shown },
 		{ key = "crestFootLeft", seat = BL, size = 27, feed = "cooldown", known = { 1769, 1768, 1767, 1766, 11286, 11285, 8629, 1777, 1776 },
 			look = "grooveBL", color = "schoolFrost" },
 		{ key = "crestFootRight", seat = BR, size = 27, look = "grooveBR", choices = {
 			{ known = Talent({ 16513, 14113, 14186, 14177 }, POISONS), feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = POISON_STACKS,
-				color = "schoolNature", pips = 5, pipsAt = Along(283, 296, 5) },
+				color = "schoolNature", pips = 5, pipsAt = Along(289.5, 5) },
 			{ feed = "usable", groups = { { 14251 } }, color = "white" },
-			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = { 16511 }, color = "plateHostile", look = "drop", size = 12 },
-			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = { 1316709, 1325756, 1325757, 1325758 }, color = "plateHostile", look = "brand", size = 12 },
+			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = { 16511 }, color = "plateHostile", look = "drop", size = 16 },
+			{ feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = { 1316709, 1325756, 1325757, 1325758 }, color = "plateHostile", look = "brand", size = 16 },
 			{ feed = "cooldown", known = { 1329549, 1329283 }, color = "gilt" },
 		} },
 		{ key = "crestFire", seat = "rim", feed = "aura", spells = { 14143, 1329326, 1328826 }, known = { 14144, 14148, 14278, 1328825 },
 			ambient = "medAmbientRogue", look = "flame", tint = "pipPriestGlow" },
 		{ key = "crestRing", seat = "rim", feed = "aura", spells = { 1310703 }, known = { 1329328 }, color = "jewelCombo", look = "vial" },
-	}, { burst = "medBurstRogue", update = { "PLAYER_EQUIPMENT_CHANGED" }, armory = true })
+		{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("ROGUE"), hold = Orb.Holding, crestOnly = true },
+		RAIL_ROW,
+	}, hooks)
 end

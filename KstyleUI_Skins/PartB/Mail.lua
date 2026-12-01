@@ -8,6 +8,7 @@ local Skin = K.Skin
 
 local INBOX_ITEMS = 7
 local ATTACHMENTS = 16
+local SUBJECT_OVERRUNS = { zhCN = true, zhTW = true }
 
 local function Numbered(prefix, count, fn)
 	for i = 1, count do
@@ -47,6 +48,65 @@ local function Inbox(frame)
 	Kit.Button(frame.OpenAllMail)
 end
 
+local function PadText(pad)
+	local inset = K.Widgets.Snap(pad.frame, K.Tokens.Size("gapMedium"))
+	pad.frame:SetTextInsets(inset, inset, 0, 0)
+end
+
+local function Field(box)
+	if not Kit.EditBox(box) then
+		return false
+	end
+	if type(box.SetTextInsets) == "function" then
+		local side = K.Safe.Side(box)
+		if not side.mailPad then
+			side.mailPad = K.Widgets.Track({ frame = box, Restyle = PadText })
+		end
+		PadText(side.mailPad)
+	end
+	return true
+end
+
+local function TopLeft(frame, relative, on)
+	if type(frame) ~= "table" or type(frame.GetPoint) ~= "function" or frame:GetNumPoints() ~= 1 then
+		return nil
+	end
+	local point, anchor, from, x, y = frame:GetPoint(1)
+	if issecretvalue and (issecretvalue(point) or issecretvalue(anchor) or issecretvalue(from) or issecretvalue(x) or issecretvalue(y)) then
+		return nil
+	end
+	if point ~= "TOPLEFT" or anchor ~= relative or from ~= on or type(x) ~= "number" or type(y) ~= "number" then
+		return nil
+	end
+	return x
+end
+
+local function BodyUnderSubject(frame)
+	local scroll, name, subject = SendMailScrollFrame, SendMailNameEditBox, SendMailSubjectEditBox
+	if not ns.Style.MetricsEnabled() or type(scroll) ~= "table" or not K.Widgets.MayMove(scroll) then
+		return
+	end
+	local scrollX, nameX, subjectX = TopLeft(scroll, frame, "TOPLEFT"), TopLeft(name, frame, "TOPLEFT"), TopLeft(subject, name, "BOTTOMLEFT")
+	if not (scrollX and nameX and subjectX) then
+		return
+	end
+	scroll:ClearAllPoints()
+	K.Widgets.Point(scroll, "TOPLEFT", subject, "BOTTOMLEFT", scrollX - nameX - subjectX, -K.Tokens.Size("gapMedium"))
+end
+
+local function SubjectSpan()
+	local box, art = SendMailSubjectEditBox, SendMailSubjectEditBoxMiddle
+	local locale = type(GetLocale) == "function" and GetLocale()
+	if not SUBJECT_OVERRUNS[locale] or type(box.SetWidth) ~= "function" or type(art) ~= "table" or type(art.GetWidth) ~= "function" or not K.Widgets.MayMove(box) then
+		return
+	end
+	local width = art:GetWidth()
+	if (issecretvalue and issecretvalue(width)) or type(width) ~= "number" or width <= 1 then
+		return
+	end
+	box:SetWidth(width - 1)
+end
+
 local function SendForm(frame)
 	if not Kit.Have(frame, "SendMailFrame") then
 		return
@@ -57,8 +117,14 @@ local function SendForm(frame)
 	end
 	Skin.Strip(frame, { keep = keep })
 	Kit.InputScroll(SendMailScrollFrame)
-	Kit.EditBox(SendMailNameEditBox)
-	Kit.EditBox(SendMailSubjectEditBox)
+	if type(SendMailBodyEditBox) == "table" then
+		K.Widgets.TextColor(SendMailBodyEditBox, "textEmphasis")
+	end
+	Field(SendMailNameEditBox)
+	if Field(SendMailSubjectEditBox) then
+		SubjectSpan()
+	end
+	BodyUnderSubject(frame)
 	Numbered("SendMailAttachment", ATTACHMENTS, function(button)
 		Kit.Item(button, { window = WINDOW, normal = true })
 	end)

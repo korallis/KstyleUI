@@ -17,7 +17,7 @@ KstyleUI succeeds when all of the following are true:
 - Every module in [Modules](#modules) works on live Forever with no Lua errors and no taint, with Blizzard's forced-restriction CVars switched on.
 - Components match `05_kit_hunter.jpg` at 1920x1080, 2560x1440, 3840x2160 and 3456x2234, with whole-pixel borders on each.
 - A player who never enables a module pays nothing for it: no events, no hooks, no frames.
-- Every check in [Checks](#checks) passes in CI on every pull request.
+- The `checks` and `pr-rules` workflows pass on each pull request's newest commit ([Check and deliver](../../../AGENTS.md#check-and-deliver)).
 - The owner confirms each release in game before `staging` moves to `main`.
 
 ## Decisions
@@ -65,7 +65,7 @@ These facts come from Blizzard's code and posts:
 - Addons can load power-of-two PNG, TGA, JPEG and BLP textures, but cannot register atlases. There is no blur or shader API.
 - `ReloadUI()` is blocked from addon code. A reload button must be a secure macro button that runs `/reload`.
 
-The authoritative API source is the `forever` branch of [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source/tree/forever), which matches build 70840. The in-game `/api` browser confirms anything the branch leaves unclear.
+Use the [Forever API catalog](../../../Tools/data/forever_api_contracts.json) to identify the client build and matching revision of [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source/tree/forever). The in-game `/api` browser confirms anything the branch leaves unclear.
 
 ## Architecture
 
@@ -235,7 +235,7 @@ end
 
 The core reapplies the scale on `PLAYER_LOGIN`, `UI_SCALE_CHANGED` and `DISPLAY_SIZE_CHANGED`. `userScale` is the size slider, from 0.6 to 1.50. It starts at 16 / 19 (`Scale.DEFAULT_USER_SCALE`; owner pass 1, 2026-11-09: the HUD read too big at 1), so the root is 1080 / (16 / 19) = 1282.5 units tall and the 38-unit action button is 32 `UIParent` units at WoW's default UI scale of 768 / 1080: Blizzard's 40-unit Cooldown Manager icon at Edit Mode's 80% step. The Lumen layouts are drawn on that 1282.5-unit canvas (`Setup.Layouts.HEIGHT`).
 
-The root cancels the game's UI scale, so by default the HUD keeps its size whatever the game's UI Scale option says. Follow the game's UI scale (`Appearance.uiScaleGame`, off by default, in General > Size and setup's HUD style step) instead takes `UIParent:GetEffectiveScale() / REFERENCE_SCALE` as `userScale`, snapped to a whole-pixel step and capped where the layout fits, for players who size Blizzard's windows with that option ([core visuals](../../core-visuals.md#the-pixel-perfect-size)).
+The root cancels the game's UI scale, so by default the HUD keeps its size whatever the game's UI Scale option says. Follow the game's UI scale (`Appearance.uiScaleGame`, off by default, in General > Size and setup's HUD style step) instead leaves the root at scale 1 under `UIParent`, a `userScale` of `UIParent:GetEffectiveScale() / REFERENCE_SCALE` with no step and no fit cap, for players who size Blizzard's windows with that option ([core visuals](../../core-visuals.md#the-pixel-perfect-size)).
 
 One physical pixel is `1080 / physicalHeight` units at a user scale of 1. The core snaps sizes and offsets to whole physical pixels and draws every border with a whole number of physical pixels:
 
@@ -406,7 +406,7 @@ The checks are KstyleUI's own implementations of NaowhForever's checks. NaowhFor
 | `toc-files` | pre-commit | A file listed by a TOC or an XML include that is missing or has the wrong case |
 | `actionlint`, `zizmor` | pre-commit | Invalid or insecure GitHub Actions workflows |
 | `conventional-pre-commit` | commit-msg | A commit message that is not `type(scope): summary` |
-| `test-syntax.lua` | tests | A TOC-loaded file that real Lua 5.1 cannot compile |
+| `test-modules-load.lua` | tests | A TOC-loaded file that real Lua 5.1 cannot compile or run in the stub environment |
 | `test-taint-scan.lua` | tests | A call on a Blizzard frame, a protected call without a combat check, a write into a Blizzard table or a field write onto a Blizzard frame, `SetParent` without an Edit Mode guard nearby, or `Hide()` on a Blizzard layout frame. Each allowed site is listed with a count and a reason. |
 | `test-secrets.lua` | tests | Comparison, arithmetic, `#`, table-key use or a boolean test on a value from a secret source such as `UnitHealth`, `UnitPower`, `UnitCastingInfo` or aura data, without an `issecretvalue` guard first. Any use of `COMBAT_LOG_EVENT` or `CombatLogGetCurrentEventInfo`. |
 | `test-pixels.lua` | tests | A border or line that is not a whole number of physical pixels at 1080, 1440, 2160 and 2234 lines, including chamfer slices |
@@ -414,11 +414,10 @@ The checks are KstyleUI's own implementations of NaowhForever's checks. NaowhFor
 | `test-features.lua` | tests | A switch that is not a boolean, is on by default, or does not match a module's declared defaults |
 | `test-perf.lua` | tests | A combat path over its per-call time budget, or one that allocates memory |
 | `test-*.lua` per module | tests | Module behaviour against stubs, loaded through the shared TOC-and-XML walker |
-| `package` | CI | A packaged zip that is missing a TOC file or library, or that contains `Tools/`, `docs/`, `research_notes/`, `reports/` or lint config |
-| `pr-rules` | CI | A PR that changes shipped files without a `## Changelog` line starting `Added:`, `Changed:` or `Fixed:`, or that changes a TOC version outside a release |
-| `title` | CI | A PR title that is not `type(scope): summary` |
+| `check-package.sh` | Release workflow | A packaged zip that is missing a TOC file or library, or that contains `Tools/`, `docs/`, `research_notes/`, `reports/` or lint config |
+| `check-pr.sh` | Local gate with PR wording | A title outside the conventional format, a missing required changelog line, or a version marker changed outside a release |
 
-`Tools/regression/run-all.sh` runs every `test-*.lua` with `$LUA`. On the Mac use `LUA=luajit`. CI on Ubuntu installs `lua5.1`. One Lua module, `Tools/regression/toc_files.lua`, walks the TOCs and XML includes, and every test and the package check uses it. GitHub Actions are pinned by commit SHA, set `persist-credentials: false` and request minimal permissions.
+Follow [Check and deliver](../../../AGENTS.md#check-and-deliver): the fast local gate before a push, with `LUA` unset, the `checks` workflow on each pull request and the `nightly` workflow before a release. One Lua module, `Tools/regression/toc_files.lua`, walks the TOCs and XML includes, and every test and the package check uses it. GitHub Actions are pinned by commit SHA, set `persist-credentials: false` and request minimal permissions.
 
 ## In-game testing
 
@@ -437,9 +436,9 @@ Every PR description lists its in-game checks. A release candidate also runs wit
 ## Branches and releases
 
 - Each task gets a branch named `<type>/<scope>-<slug>`, such as `feat/unitframes-player-frame`, in its own worktree under `~/KstyleUI.worktrees/`.
-- Before a PR opens, the task's checks and tests pass locally and one cross-family review of the diff against `origin/staging` runs.
+- Before a PR opens, run the fast [local gate](../../../AGENTS.md#check-and-deliver) and have the latest GPT Sol model independently review the diff against `origin/staging`.
 - A PR targets `staging`, covers one coherent piece of work, and is squash-merged. KstyleUI has no PR line limit: the owner waived the global 400-line rule on 2026-11-07.
-- When the owner confirms in-game tests pass on `staging`, `staging` fast-forwards to `main` and `main` is tagged `vX.Y.Z`. The tag starts the release workflow, which packages with the BigWigs packager and uploads to CurseForge, Wago and GitHub. The CurseForge and Wago API tokens live in GitHub Actions secrets, set by the owner. They are never printed or committed.
+- When the owner confirms in-game tests pass on `staging`, `staging` fast-forwards to `main`, the `nightly` workflow (lint, every Lua test file and the Python suite) passes on that commit, and `main` is tagged `vX.Y.Z`. The tag starts the release workflow, which runs no test suite: it packages with the BigWigs packager and uploads to CurseForge, Wago and GitHub. The CurseForge and Wago API tokens live in GitHub Actions secrets, set by the owner. They are never printed or committed.
 
 ## Build mode
 

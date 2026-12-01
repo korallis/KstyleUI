@@ -1,4 +1,4 @@
--- test-actionbars-crest-medals.lua: the crest's shared medals and sockets (SlabMedals.lua): Engine hands the engine every lit layer's flare, with or without a fire loop, each on a second slot under the piece's own gate, and changes nothing while auras are secret; a rim builds its fire only with an ambient flipbook and its ring only with a colour; a two-feed medal keeps one icon and ring per aura slot; target slots refresh on a new target through one registration; a cooldown socket refills over the cooldown and stands full when ready; a usable medal lights the first usable strike off cooldown and keeps its state on a secret answer.
+-- test-actionbars-crest-medals.lua: the crest's shared medals and sockets (SlabMedals.lua): Engine hands the engine every lit layer's flare, with or without a fire loop, each on a second slot under the piece's own gate, and changes nothing while auras are secret; a rim builds its fire only with an ambient flipbook and its ring only with a colour; a two-feed medal keeps one icon and ring per aura slot; target slots refresh on a new target through one registration, made once one of them is enabled; a cooldown socket refills over the cooldown and stands full when ready; a usable medal lights the first usable strike off cooldown and keeps its state on a secret answer.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
@@ -33,7 +33,7 @@ local function Shown(button, group)
 end
 
 local function Assigned(lit)
-	local mirror = lit.awake.lit
+	local mirror = lit.flareGate.lit
 	return Played(mirror._assignedAnimations, mirror.flare.play)
 end
 
@@ -53,7 +53,7 @@ do
 	assert(m.lit:IsShown() and m.lit.icon._state.Texture[1] == 132333, "the aura lights the medal with its own icon")
 	assert(AB.W.LastCall(m.timer, "SetCooldownFromDurationObject"), "and drains the ring from its duration")
 	Medals.Engine({ m, socket, rim }, true, false)
-	assert(not Assigned(m.lit) and not Shown(rim.fire.lit, rim.fire.lit.loop), "below Full the engine plays no flare or fire")
+	assert(not Shown(rim.fire.lit, rim.fire.lit.loop), "below Full the engine plays no fire")
 	Slots.Enchant(env, 1, { start = 0, duration = 1800 })
 	assert(socket.lit:IsShown() and AB.W.LastCall(socket.bar, "SetTimerDuration"), "an enchant fills the socket and drains it")
 end
@@ -81,10 +81,14 @@ do
 	} }, 5)
 	assert(#two.lits == 2 and two.lits[1].icon ~= two.lits[2].icon and two.lits[1].timer ~= two.lits[2].timer, "two feeds, two icons and two rings")
 	local again = Medals.Medal(parent, { feed = "aura", unit = "target", filter = "HARMFUL|PLAYER", spells = { 1943 }, color = "plateHostile" }, 5)
-	local n = 0
-	for _, event in ipairs(registered) do n = n + (event == "PLAYER_TARGET_CHANGED" and 1 or 0) end
-	assert(n == 1, "one target registration for every target slot")
+	local function Targets()
+		local n = 0
+		for _, event in ipairs(registered) do n = n + (event == "PLAYER_TARGET_CHANGED" and 1 or 0) end
+		return n
+	end
+	assert(Targets() == 0, "a target slot that is not enabled starts no target listener")
 	Medals.Engine({ two, again }, true, true)
+	assert(Targets() == 1, "one target registration for every enabled target slot")
 	local calls = 0
 	again.lit.container.UpdateAllAuras = function() calls = calls + 1 end
 	env.FireEvent("PLAYER_TARGET_CHANGED")
@@ -147,17 +151,20 @@ do
 			if type(t) == "string" and t:find("Sigils", 1, true) then return t end
 		end
 	end
+	-- The racial the character lacks draws its sigil once learned (test-actionbars-crest-auras owns that).
 	for i, family in ipairs(families) do
 		local b = rim.sigils[i]
-		assert(Art(b):find(family.sigil .. ".png", 1, true) and not b._icon, family.sigil .. ": the family's own sigil, never the aura's icon")
+		if family.known or env._known[family.spells[1]] then
+			assert(Art(b):find(family.sigil .. ".png", 1, true) and not b._icon, family.sigil .. ": the family's own sigil, never the aura's icon")
+		end
 	end
 	assert(c._slots.sigil5.disabled and not rim.sigils[5].at, "a racial the character does not have takes no place and reads no aura")
 	local at = {}
 	for i, b in ipairs(rim.sigils) do at[i] = b.at and b.at[1] .. "," .. b.at[2] end
-	assert(at[1] == "-18,-37" and at[2] == "0,-37" and at[3] == "18,-37" and at[4] == "-18,-19" and at[6] == "0,-19" and at[7] == "18,-19",
+	assert(at[1] == "-20,-36" and at[2] == "0,-36" and at[3] == "20,-36" and at[4] == "-20,-16" and at[6] == "0,-16" and at[7] == "20,-16",
 		"three to a line below the centre, the next line above: " .. table.concat(at, " ", 1, 4))
 	for i, b in ipairs(rim.sigils) do
-		assert(not b.at or math.abs(b.at[1]) + 7 <= 25 and b.at[2] - 7 >= -44, i .. ": clear of the lower Inner Fire flames (x 32.5 and out) and the feet")
+		assert(not b.at or math.abs(b.at[1]) + b.units / 2 <= 28 and b.at[2] - b.units / 2 >= -44, i .. ": clear of the lower Inner Fire flames (x 32.5 and out) and the feet")
 	end
 	assert(not rim.sigils[1].loop and rim.sigils[1]._regions[1]._state.VertexColor[1] == 0, "a sigil keeps #809's dark shade: the healers' bloom and flash are theirs alone")
 	Slots.Set(env, "player", { { id = 1719, count = 0, icon = 1, start = 0, duration = 15 }, { id = 871, count = 0, icon = 2, start = 0, duration = 10 } })
@@ -185,7 +192,7 @@ do
 	Medals.Engine({ rim }, true, true)
 	assert(#rim.lits == 2 and rim.lits[2].container._unit == "pet" and not rim.timer, "the pet's family has its own container, and the row has no rim")
 	for i, b in ipairs(rim.sigils) do
-		assert(b.at and b.at[1] == 14 * (i - 1) and b.at[2] == 0, i .. ": its own place along the strip, the pet's after the player's four")
+		assert(b.at and b.at[1] == (b.units + 2) * (i - 1) and b.at[2] == 0, i .. ": its own place along the strip, the pet's after the player's four")
 		local ring = false
 		for _, region in ipairs(b._regions) do
 			local t = region._state.Texture and region._state.Texture[1]
@@ -211,7 +218,7 @@ do
 	assert(rim.timer.units / 2 - band >= emblem - 1 and cooldowns.timer.units / 2 <= 60, "the rings run in the dark between the emblem and the rune band, clear of the emblem's edge")
 	assert(AB.W.LastCall(rim.timer, "SetSwipeTexture")[1]:find("RingLine16", 1, true), "a thin ring band, not a wide arc")
 	Medals.Place(cooldowns, parent, 0, 0)
-	assert(cooldowns.sigils[1].units == 14, "a crest sigil is 14 units, 18 apart: a clear gap at every size")
+	assert(cooldowns.sigils[1].units == 16, "a crest sigil is 16 units, 20 apart: a clear gap at every size")
 	local foot = Medals.Medal(parent, { feed = "aura", spells = { 1 }, color = "gilt", size = Medals.FOOT }, 5)
 	local timed = foot.timer.units
 	for _, seat in ipairs({ "footLeft", "footRight" }) do

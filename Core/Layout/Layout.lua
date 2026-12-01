@@ -316,6 +316,7 @@ end
 
 local elements, order = {}, {}
 local links = {}
+local presetLinked = {}
 local RefreshLinks
 local byFrame = setmetatable({}, { __mode = "k" })
 local showHooked = setmetatable({}, { __mode = "k" })
@@ -531,6 +532,35 @@ function Layout.SideOptions()
 	return sideOptions
 end
 
+local function ClearTarget(el)
+	local key, own = el.clear, Entry(el.key)
+	if not key or own and own.attachTo or not elements[key] then return nil end
+	local saved = Entry(key)
+	if el.clearLive or saved and (saved.anchor or saved.x or saved.y) then return key end
+end
+
+local function Leads(from, key, depth)
+	depth = depth or 0
+	if from == key or depth == 32 then return true end
+	local at = elements[from]
+	if not at then return false end
+	local to = at.settings.attachTo
+	if not IsSecret(to) and type(to) == "string" and to ~= "" and Leads(to, key, depth + 1) then return true end
+	to = ClearTarget(at)
+	return to ~= nil and Leads(to, key, depth + 1)
+end
+
+local function Cleared(el, left, bottom, w, h)
+	local key = ClearTarget(el)
+	if not key or Leads(key, el.key) then return bottom end
+	local cl, cb, cw, ch = Layout.Rect(key)
+	local pad = el.clearPad
+	if cl and left - pad < cl + cw and cl < left + w + pad and bottom - pad < cb + ch and (el.clearLive or cb < bottom + h + pad) then
+		return cb + ch + pad + el.clearGap
+	end
+	return bottom
+end
+
 local function LinkedRect(el, w, h, offset)
 	local target = LinkTarget(el)
 	if not target then return end
@@ -547,10 +577,12 @@ local function LinkedRect(el, w, h, offset)
 	local s = SIDES[el.settings.side]
 	local side, along = s[1], s[2]
 	offset = offset or el.settings.offset
-	if side == "above" then return l + (tw - w) * along, b + th + offset, side end
-	if side == "below" then return l + (tw - w) * along, b - h - offset, side end
-	if side == "left" then return l - w - offset, b + (th - h) * along, side end
-	return l + tw + offset, b + (th - h) * along, side
+	if side == "above" then l, b = l + (tw - w) * along, b + th + offset
+	elseif side == "below" then l, b = l + (tw - w) * along, b - h - offset
+	elseif side == "left" then l, b = l - w - offset, b + (th - h) * along
+	else l, b = l + tw + offset, b + (th - h) * along end
+	if el.clear then b = Cleared(el, l, b, w, h) end
+	return l, b, side
 end
 
 local MATCH = { width = "matchWidth", height = "matchHeight" }
@@ -602,6 +634,24 @@ local function Band(el, d)
 	return d
 end
 
+local function PresetLink(key, style, layouts)
+	local entry = Entry(key)
+	if entry and entry.attachTo ~= nil then return entry.attachTo end
+	local over = layouts.Style(Layout.Setting("preset"), key, style)
+	local place = over and over.attachTo and Entry(style .. ":" .. key)
+	return over and not (place and place.anchor) and over.attachTo or nil
+end
+
+local function PresetLoops(key, target, style, layouts)
+	local seen = {}
+	while not IsSecret(target) and type(target) == "string" and target ~= "" and not seen[target] do
+		if target == key then return true end
+		seen[target] = true
+		target = PresetLink(target, style, layouts)
+	end
+	return false
+end
+
 local function StyleDefault(el)
 	local d = Copy(el.base)
 	local position = el.opts.defaultPosition and el.opts.defaultPosition()
@@ -620,7 +670,8 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled = {}
+	el.styled, el.presetLink, el.clear, el.clearLive = {}, nil, nil, nil
+	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
 			local opt = STYLED_OPT[field]
@@ -629,6 +680,17 @@ local function StyleDefault(el)
 				d[field] = over[field]
 			end
 			el.styled[field] = always or applies or nil
+		end
+		local saved = over.attachTo and Entry(style .. ":" .. el.key)
+		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
+		if el.presetLink then
+			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
+			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
+		elseif over.clearLive and not over.attachTo then
+			local own = Entry(style .. ":" .. el.key)
+			if not (own and (own.anchor or own.x or own.y)) then
+				el.clear, el.clearPad, el.clearGap, el.clearLive = over.clear, over.clearPad or 0, over.clearGap or 0, true
+			end
 		end
 		Aspect(el, d, style)
 	end
@@ -642,7 +704,7 @@ local function StyleDefault(el)
 			el.limits.maxWidth = math.max(el.limits.maxWidth, d.width)
 		end
 	end
-	local lift = ns.Setup and ns.Setup.Layouts and ns.Setup.Layouts.BarLift(Scale.Aspect(), el.key) or 0
+	local lift = ns.Setup and ns.Setup.Layouts and ns.Setup.Layouts.BarLift(Scale.Aspect(), el.key, nil, true) or 0
 	d.y, el.frames.y = d.y + lift, el.frames.y + lift
 	el.default = Band(el, d)
 end
@@ -684,8 +746,12 @@ local function Resolve(el)
 	else
 		s.width, s.height = FrameSize(el.frame)
 	end
-	links[el.key] = (s.attachTo ~= "" or s.link and (s.link.width or s.link.height)) and el or nil
+	links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
+	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
+	if el.seated and ns.Setup.Layouts.SlabJoined(Store.Module("ActionBars")) then
+		s.anchor, s.x, s.y = d.anchor, d.x, d.y
+	end
 	if el.key == "databars.strip" and ns.Setup.Layouts.DataBarDock() then
 		s.anchor, s.x, s.y, s.width, s.height = d.anchor, d.x, d.y, d.width, d.height
 	end
@@ -722,7 +788,9 @@ local function Place(el, anchor, x, y, w, h, f, pixel)
 	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
 	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
+	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
+	if el.clearLive then bottom = Cleared(el, left, bottom, w, h) end
 	left, bottom = Layout.Clamp(el.key, left, bottom, w, h)
 	left, bottom = G.Align(left, pixel), G.Align(bottom, pixel)
 	el.left, el.bottom = left, bottom
@@ -749,6 +817,25 @@ local function Placeable(el, s)
 		return false
 	end
 	return not el.opts.resizable or (IsFinite(s.width) and IsFinite(s.height))
+end
+
+local function OwnSize(el, frame, f, pixel)
+	local w, h = ns.Widgets.TakeSize(frame)
+	local fw, fh = FrameSize(frame)
+	if not w then
+		w = fw
+		if el.snapWidth and abs(fw - el.snapWidth) * f < pixel / 1000 then
+			w = el.ownWidth
+		end
+	end
+	if not h then
+		h = fh
+		if el.snapHeight and abs(fh - el.snapHeight) * f < pixel / 1000 then
+			h = el.ownHeight
+		end
+	end
+	el.ownWidth, el.ownHeight = w, h
+	return w, h
 end
 
 local function ApplyGeometry(el, quiet)
@@ -782,10 +869,12 @@ local function ApplyGeometry(el, quiet)
 		if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
 		w, h = G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
 		frame:SetSize(w, h)
+		el.snapWidth, el.snapHeight = nil, nil
 	else
-		w, h = FrameSize(frame)
+		w, h = OwnSize(el, frame, f, pixel)
 		w, h = G.SnapSize(w, f, pixel), G.SnapSize(h, f, pixel)
 		frame:SetSize(w, h)
+		el.snapWidth, el.snapHeight = w, h
 	end
 	Place(el, s.anchor, s.x, s.y, w * f, h * f, f, pixel)
 	if not quiet and (restyle or oldWidth ~= w or oldHeight ~= h) then
@@ -1100,7 +1189,7 @@ local refreshing = {}
 function RefreshLinks(key)
 	for _, el in pairs(links) do
 		local s = el.settings
-		if (s.attachTo == key and Layout.CanAttach(el.key, key) or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] then
+		if (s.attachTo == key and Layout.CanAttach(el.key, key) or el.clear == key or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] then
 			refreshing[el] = true
 			Apply(el)
 			refreshing[el] = nil
@@ -1229,6 +1318,16 @@ end
 
 local function Changed(el)
 	Resolve(el)
+	for _, other in pairs(presetLinked) do
+		local linked = other.presetLink
+		if other ~= el then
+			Resolve(other)
+			if other.presetLink ~= linked then
+				Apply(other)
+				if state.active then Mode("Changed", other.key) end
+			end
+		end
+	end
 	UpdateEvents()
 	Apply(el)
 	if el.key == "databars.strip" and TopInset() ~= state.topInset then ApplyAll() end
@@ -1460,7 +1559,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			UnregisterStateDriver(el.frame, "visibility")
 		end
 		el.driver, el.hidden, el.alphaSet, el.strataSet, el.motionSet, el.hovered = nil, false, false, false, false, false
-		el.appliedScale = nil
+		el.appliedScale, el.snapWidth, el.snapHeight = nil, nil, nil
 		byFrame[el.frame] = nil
 		Log(key .. " registered again with another frame")
 	end
@@ -1514,6 +1613,20 @@ function Layout.Get(key)
 	if el then
 		return Copy(el.settings)
 	end
+end
+
+function Layout.Identity()
+	if not namedPositions then return "profile" end
+	local stamp = ns.Profiles and ns.Profiles.LayoutStamp(namedPositions)
+	return stamp and "named:" .. stamp or nil
+end
+
+function Layout.Saved(key)
+	return Copy(Entry(key))
+end
+
+function Layout.Save(key, entry)
+	WriteEntries({ [key] = entry or {} })
 end
 
 function Layout.Element(key)
@@ -1655,7 +1768,9 @@ function Layout.Rect(key)
 	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
 	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
+	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
+	if el.clearLive then bottom = Cleared(el, left, bottom, w, h) end
 	left, bottom = Layout.Clamp(key, left, bottom, w, h)
 	return G.Align(left, pixel), G.Align(bottom, pixel), w, h
 end
@@ -1663,6 +1778,7 @@ end
 function Layout.Movement(key, left, bottom, w, h)
 	local el = elements[key]
 	local l, b, side = LinkedRect(el, w, h, 0)
+	if el.presetLink and not (Entry(el.key) or {}).attachTo then l, side = nil, nil end
 	if side == "point" then
 		local link = Copy(el.settings.link)
 		link.x, link.y = (link.x or 0) + left - l, (link.y or 0) + bottom - b
@@ -1860,26 +1976,31 @@ ns.Events.Register(SECTION, "PLAYER_LOGIN", function()
 end)
 
 
-local aspect, band = Scale.Aspect(), Scale.Band()
+local aspect, band, game = Scale.Aspect(), Scale.Band(), Scale.IsGame()
 
 ns.Callbacks.Register("ScaleChanged", SECTION, function()
 	local resolve = Scale.Aspect() ~= aspect or Scale.Band() ~= band
-	aspect, band = Scale.Aspect(), Scale.Band()
+	local relift = not resolve and Scale.IsGame() ~= game and ns.Setup ~= nil
+	aspect, band, game = Scale.Aspect(), Scale.Band(), Scale.IsGame()
 	local changed = {}
 	if resolve then
 		Log("the " .. aspect .. " layout applies to elements at their defaults")
+	elseif elements["databars.strip"] then
+		Resolve(elements["databars.strip"])
+	end
+	if resolve or relift then
 		for i = 1, #order do
 			local el = elements[order[i]]
-			local s = el.settings
-			local anchor, x, y, width, height, scale = s.anchor, s.x, s.y, s.width, s.height, s.scale
-			Resolve(el)
-			if s.anchor ~= anchor or s.x ~= x or s.y ~= y or s.width ~= width or s.height ~= height or s.scale ~= scale then
-				changed[#changed + 1] = el.key
+			if resolve or ns.Setup.Layouts.SlabLifts(el.key) then
+				local s = el.settings
+				local anchor, x, y, width, height, scale = s.anchor, s.x, s.y, s.width, s.height, s.scale
+				Resolve(el)
+				if s.anchor ~= anchor or s.x ~= x or s.y ~= y or s.width ~= width or s.height ~= height or s.scale ~= scale then
+					changed[#changed + 1] = el.key
+				end
 			end
 		end
 		UpdateEvents()
-	elseif elements["databars.strip"] then
-		Resolve(elements["databars.strip"])
 	end
 	ApplyAll(true)
 	for i = 1, #changed do
@@ -1910,6 +2031,35 @@ local function Restyle()
 	ApplyAll(true)
 	for i = 1, #order do
 		ns.Callbacks.Fire("LayoutChanged", order[i])
+	end
+end
+
+local restyleQueued = false
+
+local function QueuedRestyle()
+	restyleQueued = false
+	Restyle()
+end
+
+local function QueueRestyle()
+	if restyleQueued then return end
+	restyleQueued = true
+	Combat.Queue(QueuedRestyle)
+end
+
+local function RestyleLifted()
+	local lifted = {}
+	for i = 1, #order do
+		local el = elements[order[i]]
+		if ns.Setup.Layouts.SlabLifts(el.key) then
+			Resolve(el)
+			lifted[#lifted + 1] = el
+		end
+	end
+	UpdateEvents()
+	for i = 1, #lifted do
+		ns.Call(Apply, lifted[i], true)
+		ns.Callbacks.Fire("LayoutChanged", lifted[i].key)
 	end
 end
 
@@ -1958,10 +2108,16 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 			end
 		end
 	end
+	if name == "ActionBars" and ns.Setup then RestyleLifted() end
 end)
 
 ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
-	if module == "ActionBars" and key == "extraBarsApplied" or ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then Restyle() end
+	if module == "ActionBars" and key == "extraBarsApplied" or key ~= "enabled" and ns.Setup and ns.Setup.Layouts.LiftSetting(module, key) then QueueRestyle() end
+	local field = module == "ActionBars" and type(key) == "string" and key:match("^bar[45]%.(.+)$")
+	if (field == "rows" or field == "perRow" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled")
+		and ns.Store.Module("ActionBars").extraBarsApplied ~= "off" then
+		Combat.Queue(Restyle)
+	end
 	if module == SECTION and key == "preset" and Style() then
 		if InCombatLockdown() then
 			Combat.Queue(Restyle)

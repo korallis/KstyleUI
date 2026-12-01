@@ -19,9 +19,11 @@ end
 -- it. Only an environment made while the global PIXEL_AUDIT is set records it (pixel_audit_lib.lua).
 -- The kit's placement helpers (Widgets.Point, Fill and Size) place for their caller, so a region they place is the
 -- caller's: the first addon file up the stack outside them. When the kit replays a placement (on a rescale or a size
--- change), the region keeps the file that placed it first (KEEP).
+-- change), or Widgets.Reanchor anchors a region again at the points it already has with its own SetPoint calls, the
+-- region keeps the file that placed it first (KEEP).
 local HELPERS = { Point = true, Fill = true, Size = true }
 local REPLAYS = { PlaceAgain = true, Reown = true, Refollow = true, Refill = true }
+local REANCHORS = { Reanchor = true }
 local KIT = "Core/Widgets/Base.lua"
 local KEEP = {}
 local function origin()
@@ -34,7 +36,7 @@ local function origin()
 		local source = info.source
 		if source:sub(1, 1) == "@" and not source:find("Tools/regression/stubs/", 1, true) then
 			local path = source:sub(2):gsub("^%./", "")
-			if path == KIT and helped and (info.name == nil or REPLAYS[info.name]) then
+			if path == KIT and (REANCHORS[info.name] or helped and (info.name == nil or REPLAYS[info.name])) then
 				return KEEP
 			elseif path == KIT and (helped or HELPERS[info.name]) then
 				helped = true
@@ -611,7 +613,8 @@ end
 -- visible. This models the owner's in-game reading of 2026-11-27 on the setup's Your addons step, built while its page
 -- was hidden: the switch's track frame and the dropdown read valid, while the pill's right cap, the knob and the
 -- dropdown's chevron, all textures, read IsRectValid false on the page's first show and were not drawn. Frames and font
--- strings are not modelled: the reading showed them valid, and the label anchored to the track drew.
+-- strings are not modelled: the reading showed them valid, and the label anchored to the track drew. A texture left
+-- with no anchor after ClearAllPoints has no rect, so it reads invalid until it is anchored again.
 -- It walks the fields rather than calling IsVisible, so the perf tests' widget call counts do not see the model.
 local function noteAnchor(self)
 	if self._type == "Texture" then
@@ -644,7 +647,7 @@ function Object:SetPoint(point, ...)
 	end
 end
 function Object:ClearAllPoints()
-	noteAnchor(self)
+	if self._type == "Texture" then self._rectInvalid = true end
 	self._points = {}
 end
 -- SetAllPoints anchors both corners to the target, the parent by default, as in the game.
@@ -938,10 +941,20 @@ local function newObject(env, objectType, name, parent)
 end
 
 -- An AnimationGroup plays from the stub clock (env._now) when Play is called, so a render can sample its
--- animations at a later time; Stop and Finish end it, and Pause holds it until Play. The group lists its animations in _anims and the frame
--- its groups in _groups.
-function Object:Play() self._playedAt, self._paused = self._env._now, nil end
-function Object:Stop() self._playedAt, self._paused = nil, nil end
+-- animations at a later time; Stop and Finish end it, and Pause holds it until Play. Stop runs OnStop on a group that was playing, as the
+-- client's engine does when it stops a slot's shown animations (Blizzard_CustomAuraButton.lua:694-705; OnStop: GamepadReticle.lua:70).
+-- The group lists its animations in _anims and the frame its groups in _groups.
+function Object:Play()
+	self._playedAt, self._paused = self._env._now, nil
+	local onPlay = self._scripts and self._scripts.OnPlay
+	if onPlay then onPlay(self) end
+end
+function Object:Stop()
+	local was = self._playedAt ~= nil or self._paused
+	self._playedAt, self._paused = nil, nil
+	local onStop = was and self._scripts and self._scripts.OnStop
+	if onStop then onStop(self) end
+end
 function Object:Finish() self._playedAt, self._paused = nil, nil end
 function Object:Pause() if self._playedAt then self._playedAt, self._paused = nil, true end end
 function Object:IsPaused() return self._paused == true end
@@ -1515,11 +1528,11 @@ function Stubs.NewEnv(opts)
 	-- C_Timer.NewTicker returns a ticker with Cancel and IsCancelled; RunTickers runs each live one once.
 	local tickers = {}
 	env.C_Timer = {
-		After = function(_, fn)
-			timers[#timers + 1] = fn
+		After = function(delay, fn)
+			timers[#timers + 1] = env._clip and { at = env._time + (tonumber(delay) or 0), fn = fn } or fn
 		end,
-		NewTicker = function(interval, fn)
-			local ticker = { interval = interval, fn = fn, cancelled = false }
+		NewTicker = function(interval, fn, iterations)
+			local ticker = { interval = interval, fn = fn, cancelled = false, left = iterations, at = env._clip and env._time + interval }
 			function ticker.Cancel(self)
 				self.cancelled = true
 			end
@@ -1531,10 +1544,16 @@ function Stubs.NewEnv(opts)
 		end,
 	}
 
+	-- With env._clip set (Tools/render clips) the clock drives them: a timer runs once env._time reaches its delay and a
+	-- ticker every interval, for its iterations.
 	function env.RunTickers()
 		for _, ticker in ipairs({ unpack(tickers) }) do
-			if not ticker.cancelled then
+			while not ticker.cancelled and (not env._clip or (ticker.at or env._time) <= env._time) do
 				ticker.fn(ticker)
+				if not env._clip then break end
+				ticker.at = (ticker.at or env._time) + ticker.interval
+				ticker.left = ticker.left and ticker.left - 1
+				ticker.cancelled = ticker.left == 0 or ticker.cancelled
 			end
 		end
 	end
@@ -1551,6 +1570,17 @@ function Stubs.NewEnv(opts)
 	-- A batch runs from its own list while new timers go to the other one, which the last batch freed.
 	local spareTimers = {}
 	function env.RunTimers()
+		if env._clip then
+			for _ = 1, 1000 do
+				local due
+				for i, t in ipairs(timers) do
+					if type(t) == "function" or t.at <= env._time then due = table.remove(timers, i) break end
+				end
+				if not due then return end
+				;(type(due) == "function" and due or due.fn)()
+			end
+			error("RunTimers: timers keep scheduling timers")
+		end
 		local rounds = 0
 		while #timers > 0 do
 			rounds = rounds + 1

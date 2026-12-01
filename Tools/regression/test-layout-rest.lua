@@ -64,7 +64,7 @@ do
 	for _, panel in ipairs(Rest.ORDER) do
 		assert(s.panels[panel] == true, panel .. " rests by default")
 		for _, key in ipairs(Rest.PANELS[panel]) do
-			assert(K.Setup.Layouts.Element(key) or key == "cooldowns.custom", key .. " is an element key")
+			assert(K.Setup.Layouts.Element(key) or key == "cooldowns.custom" or key == "actionbars.crest" or key == "actionbars.rail", key .. " is an element key")
 		end
 	end
 	for _, key in ipairs(Rest.KEYS) do
@@ -187,6 +187,50 @@ do
 	assert(K.Layout.Set("actionbars.bar2", "alphaIdle", 0.5))
 	Rested(env)
 	assert(near(slab:GetAlpha(), 0.35), "a follower rests with its element")
+	-- KSTY-171: the crest stops following bar 1 while the bars are split, and must not stay dimmed.
+	local crest = env.CreateFrame("Frame", nil, K.Scale.Root())
+	Rest.Follow("actionbars.bar1", crest)
+	assert(near(crest:GetAlpha(), 0.35), "a follower added at rest rests at once")
+	Rest.Unfollow("actionbars.bar1", crest)
+	assert(near(crest:GetAlpha(), 1) and near(slab:GetAlpha(), 0.35), "an unfollowed frame comes back at once; the others stay at rest")
+	K.Options.Write("Rest", "alpha", 0.4)
+	W.Settle(env)
+	assert(near(crest:GetAlpha(), 1) and near(slab:GetAlpha(), 0.4), "and no longer follows the rest opacity")
+	K.Options.Write("Rest", "alpha", 0.35)
+	W.Settle(env)
+	-- KSTY-171: the Crest element goes live when the bars split, which can happen while the HUD rests; Regather
+	-- takes it into the resting panel at once, and out again when it stops being live.
+	local holder = env.CreateFrame("Frame", nil, K.Scale.Root())
+	holder:SetSize(158, 158)
+	K.Layout.Register(holder, "actionbars.crest", { anchor = "BOTTOM", x = 0, y = 100 }, { label = "Crest" })
+	K.Layout.SetLive("actionbars.crest", false)
+	Rest.Regather()
+	assert(near(holder:GetAlpha(), 1), "a Crest element that is not live does not rest")
+	K.Layout.SetLive("actionbars.crest", true)
+	Rest.Regather()
+	assert(near(holder:GetAlpha(), 0.35) and near(slab:GetAlpha(), 0.35), "Regather rests it with its panel at once and keeps the others at rest")
+	K.Layout.SetLive("actionbars.crest", false)
+	Rest.Regather()
+	assert(near(holder:GetAlpha(), 1) and near(slab:GetAlpha(), 0.35), "and gives it back full opacity when it stops being live")
+	-- The rail's element goes live when the Crest page sets the rail Free to move; it rests with the action bars the same way.
+	local rail = env.CreateFrame("Frame", nil, K.Scale.Root())
+	rail:SetSize(200, 72)
+	K.Layout.Register(rail, "actionbars.rail", { anchor = "BOTTOM", x = 0, y = 260 }, { label = "Rail" })
+	K.Layout.SetLive("actionbars.rail", false)
+	Rest.Regather()
+	assert(near(rail:GetAlpha(), 1), "a rail element that is not live does not rest")
+	K.Layout.SetLive("actionbars.rail", true)
+	Rest.Regather()
+	assert(near(rail:GetAlpha(), 0.35) and near(slab:GetAlpha(), 0.35), "a Free rail rests with the action bars at once")
+	W.Enter(frames["actionbars.bar1"].child)
+	W.Tick(env, Rest.WAKE + 0.02)
+	assert(near(rail:GetAlpha(), 1), "and wakes with them")
+	W.Leave(frames["actionbars.bar1"].child)
+	env.RunTimers()
+	W.Settle(env)
+	K.Layout.SetLive("actionbars.rail", false)
+	Rest.Regather()
+	assert(near(rail:GetAlpha(), 1), "and gives it back full opacity when it stops being live")
 	assert(near(frames["actionbars.bar2"]:GetAlpha(), 0.5), "an element the player set to its own opacity keeps it")
 
 	W.Enter(frames["actionbars.bar1"].child)

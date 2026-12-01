@@ -793,6 +793,10 @@ function Widgets.Cover(overlay, visual)
 	return true
 end
 
+function Widgets.CoverOnce(overlay, visual)
+	return Place(overlay, { visual = visual })
+end
+
 function Widgets.Text(parent, role, colorName, layer)
 	local text = Widgets.FontString(parent, layer)
 	Widgets.StyleText(text, role or "body")
@@ -1272,11 +1276,39 @@ end
 
 Widgets.Refollow = Refollow
 
+local function AskedSide(value, set, asked)
+	if not IsSecret(value) and type(value) == "number" and abs(value - set) < 1e-6 then
+		return asked
+	end
+	return nil
+end
+
+local function Asked(region, record)
+	local size = record and record.size
+	if not size then
+		return nil
+	end
+	local w, h = AskedSide(region:GetWidth(), size[3], size[1]), AskedSide(region:GetHeight(), size[4], size[2])
+	if w and h then
+		return w, h
+	end
+	return nil
+end
+
+function Widgets.TakeSize(region)
+	local record = helped[region]
+	local size = record and record.size
+	if not size then
+		return nil, nil
+	end
+	record.size = nil
+	return AskedSide(region:GetWidth(), size[3], size[1]), AskedSide(region:GetHeight(), size[4], size[2])
+end
+
 local function PlaceRecorded(region, record)
-	local size = record.size
-	local w, h = region:GetWidth(), region:GetHeight()
-	if size and not IsSecret(w) and not IsSecret(h) and type(w) == "number" and type(h) == "number" and abs(w - size[3]) < 1e-6 and abs(h - size[4]) < 1e-6 then
-		Widgets.Size(region, size[1], size[2])
+	local aw, ah = Asked(region, record)
+	if aw then
+		Widgets.Size(region, aw, ah)
 	end
 	local fill = record.fill
 	if fill and Anchored(region, "TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7]) and Anchored(region, "BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9]) then
@@ -2663,6 +2695,49 @@ function Widgets.MayMove(frame)
 		return false
 	end
 	return not protected
+end
+
+local anchors = {}
+local function Open(object)
+	local check = object.CanBeAccessedInContext
+	if type(check) ~= "function" then return true end
+	local ok, allowed = pcall(check, object)
+	return ok and not IsSecret(allowed) and allowed ~= false
+end
+local function Kind(object)
+	local ok, kind = pcall(object.GetObjectType, object)
+	if ok and not IsSecret(kind) and type(kind) == "string" then return kind end
+end
+local function Shown(region)
+	local shown = region:IsShown()
+	return not IsSecret(shown) and shown == true
+end
+
+function Widgets.Reanchor(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+		local plain = count > 0
+		for i = 1, count do
+			local at = (i - 1) * 5
+			anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
+			for j = at + 1, at + 5 do plain = plain and not IsSecret(anchors[j]) end
+			plain = plain and anchors[at + 1] ~= nil
+		end
+		if plain then
+			region:ClearAllPoints()
+			for i = 1, count do
+				local at = (i - 1) * 5
+				region:SetPoint(anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5])
+			end
+		end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		local kind = not keptOut[child] and Open(child) and Kind(child)
+		if kind and kind ~= "AuraContainer" then
+			local protected = child:IsProtected()
+			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
+		end
+	end
 end
 
 local escapes = setmetatable({}, { __mode = "k" })

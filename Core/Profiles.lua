@@ -37,18 +37,34 @@ function Profiles.Backup(label, source)
 	local names, name, i = K.API:GetProfileKeys(), label, 1
 	while names[name] do i = i + 1; name = label .. " " .. i end
 	local ok, why = Store.CopyProfile(source or Store.ProfileName(), name)
-	if ok then Store.Account().restoreProfile = name end
+	if ok then
+		local account = Store.Account()
+		account.restoreProfile, account.editModeBackup, account.restoreCharacters = name, nil, nil
+	end
 	return ok, ok and name or why
+end
+
+function Profiles.RestorePoint()
+	return Store.Data().profiles[Store.Account().restoreProfile]
 end
 
 function Profiles.Restore()
 	local name = Store.Account().restoreProfile
 	if not name then return false, L["No backup is available."] end
 	local backup, characters = Store.Account().editModeBackup, Store.Account().restoreCharacters
-	if characters and characters.profile == name and Store.Data().profiles[characters.current] then Store.SetProfile(characters.current) end
-	local ok, why = Store.CopyProfile(name, Store.ProfileName())
-	if ok and characters and characters.profile == name then
-		for key, profile in pairs(characters.characters) do Store.Data().characters[key] = profile or nil end
+	if characters and characters.profile ~= name then characters = nil end
+	local ok, why, done = true, nil, nil
+	if characters and characters.current == false then
+		done = format(L["The profile this character used before the import is gone, so its settings stay in %s. Pick that profile in Copy from to use them."], name)
+	else
+		if characters and Store.Data().profiles[characters.current] then Store.SetProfile(characters.current) end
+		ok, why = Store.CopyProfile(name, Store.ProfileName())
+	end
+	if ok and characters then
+		local profiles, assigned = Store.Data().profiles, Store.Data().characters
+		for key, profile in pairs(characters.characters) do
+			if profile or profiles.Default then assigned[key] = profile or nil end
+		end
 		if characters.account then SetAccount(Copy(characters.account)) end
 	end
 	if ok and backup and backup.profile == name then
@@ -61,11 +77,30 @@ function Profiles.Restore()
 			end
 		end)
 	end
-	return ok, why
+	return ok, why, done
 end
 
 function Profiles.Layouts()
 	return Store.Account().namedLayouts or {}
+end
+
+local stamps = 0
+
+function Profiles.LayoutStamp(positions)
+	if type(positions) ~= "table" then return nil end
+	for name, saved in pairs(Profiles.Layouts()) do
+		if saved == positions then
+			local account = Store.Account()
+			account.namedLayoutStamps = account.namedLayoutStamps or {}
+			local stamp = account.namedLayoutStamps[name]
+			if type(stamp) ~= "string" then
+				stamps = stamps + 1
+				stamp = format("%d.%d.%d", time and time() or 0, stamps, math.random(1, 1073741823))
+				account.namedLayoutStamps[name] = stamp
+			end
+			return stamp
+		end
+	end
 end
 
 function Profiles.SaveLayout(name)
@@ -76,6 +111,7 @@ function Profiles.SaveLayout(name)
 	local account = Store.Account()
 	account.namedLayouts = account.namedLayouts or {}
 	account.namedLayouts[name] = K.Layout.CapturePositions()
+	if account.namedLayoutStamps then account.namedLayoutStamps[name] = nil end
 	return true, name
 end
 
@@ -83,6 +119,7 @@ function Profiles.DeleteLayout(name)
 	local positions = Profiles.Layouts()[name]
 	if not positions then return false end
 	Store.Account().namedLayouts[name] = nil
+	if Store.Account().namedLayoutStamps then Store.Account().namedLayoutStamps[name] = nil end
 	for _, config in pairs(Store.Account().specializationProfiles or {}) do
 		for key, assigned in pairs(config.layouts or {}) do
 			if assigned == name then config.layouts[key] = nil end
@@ -266,6 +303,7 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 end
 
 local function ImportEditMode(chunks, name)
+	local backup = Profiles.RestorePoint()
 	K.Combat.Queue(function()
 		local all, active = EditModeLayouts()
 		local api, types = C_EditMode, Enum and Enum.EditModeLayoutType
@@ -274,7 +312,7 @@ local function ImportEditMode(chunks, name)
 		end
 		local ok, layout = pcall(api.ConvertStringToLayoutInfo, table.concat(chunks))
 		if not ok or type(layout) ~= "table" then return K.Print(L["Edit Mode did not take the shared layout."]) end
-		if Store.Module("ProfileTools").backups then
+		if Store.Module("ProfileTools").backups and backup and backup == Profiles.RestorePoint() then
 			Store.Account().editModeBackup = { name = L["Before import"], profile = Store.Account().restoreProfile, layouts = Copy(all), activeLayout = active }
 		end
 		layout.layoutName, layout.layoutType = ("KstyleUI " .. name):sub(1, 32), types.Account

@@ -107,4 +107,64 @@ for _, spec in ipairs(Windows.LIST) do
 	assert(#oldEnv._errors == 0 and oldK.ErrorCount() == 0, spec.key .. ": previous metrics reloads without errors")
 end
 
+-- A tester's German client showed the Send Mail Subject box running into the compose body area with Consistent window
+-- spacing on. MailFrame.xml puts the To box 30 down (:593), hangs the Subject box from its bottom (:681) and the body's
+-- scroll frame 83 down and 8 in (:521), 8 under Blizzard's 25 and 20 unit boxes; the spacing makes both boxes 28.
+-- Blizzard_MailFrame's Localization.lua moves and widens the To box on Chinese, Spanish and Korean clients.
+local MAIL_LOCALES = {
+	{ "enUS" },
+	{ "zhCN", 125, 185 },
+	{ "esES", 100, 210 },
+	{ "koKR", 107, 203 },
+}
+
+local function SendForm(metrics, locale)
+	local env, K = S.New({ saved = {
+		version = 12, profiles = { Default = { Skins = { windowMetrics = metrics } } },
+		characters = {}, layouts = {}, account = { setupSeen = true }, devlog = {},
+	}, before = function(e)
+		local B = S.Blizzard(e)
+		Windows.Build("mail", e, B)
+		if locale[2] then
+			e.SendMailNameEditBox:SetPoint("TOPLEFT", e.SendMailFrame, "TOPLEFT", locale[2], -30)
+			e.SendMailNameEditBox:SetWidth(locale[3])
+		end
+	end })
+	K.Modules.Enable("Skins")
+	S.LoadAddOn(env, "Blizzard_MailFrame")
+	S.Show(env.MailFrame)
+	env.InboxFrame:Hide()
+	S.Show(env.SendMailFrame)
+	env.RunTimers()
+	S.W.Settle(env)
+	return env, K
+end
+
+for _, locale in ipairs(MAIL_LOCALES) do
+	local env, K = SendForm(true, locale)
+	local send, scroll, subject = env.SendMailFrame, env.SendMailScrollFrame, env.SendMailSubjectEditBox
+	local pixel = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(scroll) + 1e-6
+	assert(math.abs(subject:GetHeight() - K.Widgets.Snap(subject, 28)) < 1e-6, locale[1] .. ": the spacing makes the Subject box 28 units tall")
+	local function Gap()
+		return subject:GetBottom() - scroll:GetTop()
+	end
+	assert(math.abs(Gap() - 8) <= pixel, ("%s: the body sits 8 units under the Subject box, got %.2f"):format(locale[1], Gap()))
+	assert(math.abs(scroll:GetLeft() - send:GetLeft() - 8) <= pixel, ("%s: the body keeps Blizzard's 8-unit left edge, got %.2f"):format(locale[1], scroll:GetLeft() - send:GetLeft()))
+	assert(scroll:GetBottom() > env.SendMailAttachment1:GetTop(), locale[1] .. ": the body ends above the attachment row")
+	-- SendMailFrame_Update (MailFrame.lua:1386-1389) sets the body 154 high and lifts the slots 44 for a second row.
+	scroll:SetHeight(154)
+	for i = 1, 12 do
+		local row, column = i <= 7 and 1 or 0, (i - 1) % 7
+		local slot = env["SendMailAttachment" .. i]
+		slot:SetPoint("TOPLEFT", send, "BOTTOMLEFT", 15 + column * 45, 127 + row * 44)
+		slot:Show()
+	end
+	assert(math.abs(Gap() - 8) <= pixel and scroll:GetBottom() > env.SendMailAttachment1:GetTop(), locale[1] .. ": a second attachment row keeps the body between the Subject box and the slots")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, locale[1] .. ": " .. tostring(env._errors[1]))
+
+	local offEnv = SendForm(false, locale)
+	local point, relative, on, x, y = offEnv.SendMailScrollFrame:GetPoint(1)
+	assert(point == "TOPLEFT" and relative == offEnv.SendMailFrame and on == "TOPLEFT" and x == 8 and y == -83, locale[1] .. ": with the spacing off the body keeps Blizzard's anchor")
+end
+
 print("skins window metrics ok")

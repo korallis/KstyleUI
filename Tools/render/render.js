@@ -380,18 +380,32 @@
 		if (!drawn) {
 			return;
 		}
-		await applyMasks(layer, item, ppu, base, offset);
+		let out = layer, at = offset;
+		if (item.turn && item.masks) {
+			// A turning texture spins under its masks, which keep their own rects (Blizzard_ActionBar/Shared/
+			// ActionButtonComponentTemplate.xml:39-53 turns Glow under a fixed Mask).
+			const cx = dest.x + dest.w / 2, cy = dest.y + dest.h / 2;
+			const side = Math.ceil(Math.hypot(layer.width, layer.height));
+			out = document.createElement("canvas");
+			out.width = out.height = side;
+			at = { x: Math.round(cx - side / 2), y: Math.round(cy - side / 2) };
+			const octx = out.getContext("2d");
+			octx.translate(cx - at.x, cy - at.y);
+			octx.rotate(-item.turn);
+			octx.drawImage(layer, offset.x - cx, offset.y - cy);
+		}
+		await applyMasks(out, item, ppu, base, at);
 		ctx.save();
 		ctx.globalAlpha = Math.min(1, alpha);
 		ctx.globalCompositeOperation = item.blend === "ADD" ? "lighter" : "source-over";
-		if (item.turn) {
+		if (item.turn && out === layer) {
 			// A line's whole quad turns about its middle, unclipped, unlike a texture's rotation inside its rect.
 			const cx = dest.x + dest.w / 2, cy = dest.y + dest.h / 2;
 			ctx.translate(cx, cy);
 			ctx.rotate(-item.turn);
 			ctx.translate(-cx, -cy);
 		}
-		ctx.drawImage(layer, offset.x, offset.y);
+		ctx.drawImage(out, at.x, at.y);
 		ctx.restore();
 	}
 
@@ -536,6 +550,20 @@
 	async function drawText(ctx, item, ppu, base) {
 		const alpha = item.alpha;
 		if (alpha <= 0 || !item.text) {
+			return;
+		}
+		// A text under a frame Scale (scene.lua's zoom) is laid out at its unscaled size in its unscaled rect, then
+		// drawn through the Scale's factors, so it wraps and truncates as it does at rest.
+		if (item.zoom) {
+			const zx = item.zoom[0], zy = item.zoom[1];
+			if (!(zx > 0 && zy > 0)) {
+				return;
+			}
+			ctx.save();
+			ctx.translate(item.rect[0] * ppu, item.rect[1] * ppu);
+			ctx.scale(zx, zy);
+			await drawText(ctx, Object.assign({}, item, { zoom: null, rect: [0, 0, item.rect[2] / zx, item.rect[3] / zy] }), ppu, base);
+			ctx.restore();
 			return;
 		}
 		// A text of inline atlases only (a keybind glyph) draws its images side by side, justified in its rect.
@@ -752,7 +780,7 @@
 		}
 		if (item.countdown) {
 			await drawText(ctx, {
-				kind: "text", alpha: item.alpha, text: item.countdown, rect: item.rect,
+				kind: "text", alpha: item.alpha, text: item.countdown, rect: item.rect, zoom: item.zoom,
 				font: item.font || { size: 12, flags: "OUTLINE" }, color: [1, 1, 1, 1], justifyH: "CENTER", justifyV: "MIDDLE",
 			}, ppu, base);
 		}

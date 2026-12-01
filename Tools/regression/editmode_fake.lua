@@ -11,7 +11,9 @@
 -- state: saved (the saved layouts), active (the active index), max (account layouts allowed, default 5), noEditMode
 -- (no C_EditMode at all), noViewers (no CooldownViewer Edit Mode system). The Modern preset carries the essential
 -- and utility viewers in their default positions with the preset's IconLimit (12 and 7) and IconPadding (2), as
--- Mainline/EditModePresetLayouts.lua:781 and :804 store them. The fake records saves (a count), sent (what SaveLayouts got) and activated (the index).
+-- Mainline/EditModePresetLayouts.lua:781 and :804 store them. The fake records attempts (every SaveLayouts call, counted
+-- before the combat check throws, since Setup catches that error), saves (a count of the ones that went through), sent
+-- (what SaveLayouts got) and activated (the index).
 local EditModeFake = {}
 
 EditModeFake.TRACKER, EditModeFake.METER, EditModeFake.CHAT, EditModeFake.VIEWER = 12, 23, 8, 20
@@ -121,6 +123,7 @@ function F.Install(env, state)
 			return { layouts = Copy(state.saved), activeLayout = state.active }
 		end,
 		SaveLayouts = function(info)
+			state.attempts = (state.attempts or 0) + 1
 			assert(not env.InCombatLockdown(), "SaveLayouts runs out of combat")
 			state.saves = (state.saves or 0) + 1
 			state.sent = info

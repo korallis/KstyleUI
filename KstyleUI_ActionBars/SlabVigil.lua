@@ -1,4 +1,4 @@
--- SlabVigil.lua: the priest's crest trackers, registered with SlabTrackers, each on its own switch: Inner Fire as a halo round the inner rim and four flames on gilt studs, five charges each, burning down from the top right as hits spend them (the last flickers and the halo dims while Lua can read the count); Penance's lance of light, or Mind Blast's orb before it and for a shadow priest, charging on the left shoulder and flaring when ready; on the right Shadowfiend's fiend charging for a holy or discipline priest, Shadowform's shroud for a shadow priest (steel until worn) and in Shadowform the crest flooded violet and your Vampiric Embrace's fangs burning down; your Shadow Word: Pain as a shadow gem at the top of the ring (a healer's Prayer of Mending ready from level 40); a healer's shield on the target as a dome of light over the crest and Renew and Prayer of Mending at the feet, each burning down; a shadow priest's Devouring Plague cloud and Shadow Word: Death's reaper blade on the foot perches and Silence ready in a ring socket; a main-hand oil socket while an oil is in the bags or on the weapon; and the major cooldowns burning on the rim. Under Frames Inner Fire is one flame burning down with its charges, and every piece keeps its figure or jewel, never an icon. Aura slots, cooldown duration objects and the engine's shown animations draw every piece, so Lua never reads or compares a secret.
+-- SlabVigil.lua: the priest's crest trackers, registered with SlabTrackers, each on its own switch: Inner Fire as a halo round the inner rim and four flames on gilt studs, five charges each, burning down from the top right as hits spend them (the last flickers and the halo dims while Lua can read the count); Penance's lance of light, or Mind Blast's orb before it and for a shadow priest, charging on the left shoulder and flaring when ready; on the right Shadowfiend's fiend charging for a holy or discipline priest, Shadowform's shroud for a shadow priest (steel until worn) and in Shadowform the crest flooded violet and your Vampiric Embrace's fangs burning down; your Shadow Word: Pain as a shadow gem at the top of the ring (a healer's Prayer of Mending ready from level 40); a healer's shield on the target as a dome of light over the crest and Renew and Prayer of Mending at the feet, each burning down; a shadow priest's Devouring Plague cloud and Shadow Word: Death's reaper blade on the foot perches and Silence ready in a ring socket; a main-hand oil socket while an oil is in the bags or on the weapon; and the major cooldowns burning on the rim, or on the priest's crest rail (SlabRail.lua), which takes them off the rim while it shows. Under Frames Inner Fire is one flame burning down with its charges, and every piece keeps its figure or jewel, never an icon. Aura slots, cooldown duration objects and the engine's shown animations draw every piece, so Lua never reads or compares a secret.
 local _, ns = ...
 local class = UnitClass and select(2, UnitClass("player"))
 if class ~= "PRIEST" and class ~= "DRUID" then
@@ -24,12 +24,42 @@ local OILS, OILED = { 20744, 20745, 20746, 20747, 20748, 20749, 20750 }, {}
 for _, id in ipairs({ 2623, 2624, 2625, 2626, 2627, 2628, 2629, 2685 }) do OILED[id] = true end
 local FLAMES, PER, CHARGES, DIM = { 315, 225, 135, 45 }, 5, 20, 0.5
 local ORBIT, FLAME, STUD, WELL, PIN, PERCH, FOOT = 54, 26, 12, 10, 4, 30, 22
-local FLICKER = { { 1, 0.45, 0.06 }, { 0.45, 0.9, 0.05 }, { 0.9, 0.35, 0.07 }, { 0.35, 1, 0.08 } }
+local ABOVE = ns.SlabOrb.CLASSES.PRIEST.levels.flare
 
 local CAST = {}
 for _, id in ipairs(INNER_FIRE) do CAST[id] = true end
 
-local state = {}
+local state = { lifts = {} }
+
+local function Record(list, frame, lift)
+	list[#list + 1] = { frame, frame:GetFrameLevel(), lift }
+	for _, kid in ipairs({ frame:GetChildren() }) do
+		Record(list, kid, lift)
+	end
+	return list
+end
+
+local function Lift(built)
+	local up = ns.SlabOrb.shown == true
+	if built then
+		state.up = nil
+	end
+	if up == state.up then
+		return
+	end
+	state.up = up
+	for _, list in pairs(state.lifts) do
+		for _, each in ipairs(list) do
+			each[1]:SetFrameLevel(each[2] + (up and each[3] or 0))
+		end
+	end
+	local flood = state.flood
+	if flood then
+		for _, region in ipairs(flood.moved) do
+			region:SetParent(up and flood.over or flood)
+		end
+	end
+end
 
 local function Fire(parent, spec, level, form)
 	if form == "row" then
@@ -51,12 +81,16 @@ local function Fire(parent, spec, level, form)
 		bar:SetStatusBarTexture((K.Tokens.Texture("trackerFlame")))
 		bar:GetStatusBarTexture():SetBlendMode("ADD")
 		bar:SetOrientation("VERTICAL")
-		lit:SetApplicationBar(bar, { minApplications = (k - 1) * PER, maxApplications = k * PER, interpolation = modes.Immediate or 0 })
+		seat.add = r.add
+		lit.aura = Medals.Fill(seat, bar, select(5, K.Tokens.Texture("trackerFlame")), FLAME)
+		Medals.Charges(lit, bar, { minApplications = (k - 1) * PER, maxApplications = k * PER, interpolation = modes.Immediate or 0 })
 		r.lits[#r.lits + 1] = lit
 		r.ring[k] = seat
 	end
-	r.flicker = Medals.Steps(r.ring[1], FLICKER, true)
+	r.flicker = ns.Slab.Flicker(r.ring[1])
 	state.fire = r
+	state.lifts.fire = Record({}, r, ABOVE)
+	Lift(true)
 	return r
 end
 
@@ -71,8 +105,10 @@ local function Ring(piece, anchor, form, _, n)
 	end
 	for _, seat in ipairs(piece.ring) do
 		local a = rad(seat.angle)
-		seat:ClearAllPoints()
-		seat:SetPoint("CENTER", anchor, "CENTER", Widgets.Snap(anchor, ORBIT * sin(a)), Widgets.Snap(anchor, ORBIT * cos(a)))
+		for _, each in ipairs({ seat, seat.twin }) do
+			each:ClearAllPoints()
+			each:SetPoint("CENTER", anchor, "CENTER", Widgets.Snap(anchor, ORBIT * sin(a)), Widgets.Snap(anchor, ORBIT * cos(a)))
+		end
 	end
 	return n
 end
@@ -106,8 +142,16 @@ local function Flood(parent, spec, level, form)
 	tint:SetAllPoints(hub.crest)
 	tint:SetVertexColor(K.Tokens.Color("schoolShadow"))
 	tint:SetAlpha(0.45)
-	f.add(Medals.Texture(f, "BACKGROUND", 0, "glow", "schoolShadow", ns.Slab.RING * 1.5, "ADD")):SetAlpha(0.8)
-	f.add(Medals.Texture(f, "OVERLAY", 0, "medRuneGlyphs", "schoolShadow", ns.Slab.RING, "ADD"))
+	local lifts = Record({}, f, -1)
+	local over = CreateFrame("Frame", nil, f)
+	over:SetAllPoints(f)
+	over:SetFrameLevel(level)
+	state.lifts.flood = Record(lifts, over, ABOVE + 1)
+	local glow = f.add(Medals.Texture(over, "BACKGROUND", 0, "glow", "schoolShadow", ns.Slab.RING * 1.5, "ADD"))
+	glow:SetAlpha(0.8)
+	f.over, f.moved = over, { glow, f.add(Medals.Texture(over, "OVERLAY", 0, "medRuneGlyphs", "schoolShadow", ns.Slab.RING, "ADD")) }
+	state.flood = f
+	Lift(true)
 	return f
 end
 
@@ -132,13 +176,7 @@ local function Motion()
 	local resting = ns.Slab.Resting()
 	local still, last = resting or not Effects.Allows("ambient"), n ~= nil and n > 0 and n <= PER
 	Medals.Still(r, still, last and DIM or 1)
-	if last and not resting and Effects.Allows("pulse") then
-		if not r.flicker:IsPlaying() then
-			r.flicker:Play()
-		end
-	else
-		r.flicker:Stop()
-	end
+	ns.Slab.Warn(r.flicker, last and not resting)
 end
 
 local function Read()
@@ -179,7 +217,39 @@ if class ~= "PRIEST" then
 	return
 end
 
-ns.SlabTrackers.Register("PRIEST", {
+local Rail, Trackers = ns.SlabRail, ns.SlabTrackers
+local Orb = ns.SlabOrb
+local function Shown(spells, slot)
+	return Rail.Holds(spells, slot) or Orb.Holds(spells)
+end
+local function Commit()
+	local rail, orb = Rail.Commit(), Orb.Commit()
+	Lift()
+	return rail or orb
+end
+Rail.Register("PRIEST", {
+	color = "pipPriestGlow",
+	tint = true,
+	burst = "medBurstPriest",
+	held = Orb.Expected,
+	abilities = {
+		focus = { spells = { 14751 }, sigil = "Focus" },
+		infusion = { spells = { 10060 }, sigil = "Infusion" },
+		ward = { spells = { 6346 }, sigil = "Brave" },
+		prayer = { spells = { 19243, 19242, 19241, 19240, 19238, 19236, 13908 }, sigil = "Prayer" },
+		feedback = { spells = { 19275, 19274, 19273, 19271, 13896 }, sigil = "Feedback", unit = "player" },
+		grace = { spells = { 2651 }, sigil = "Moon", unit = "player" },
+		sacrifice = { spells = { 1277328, 1277327, 1277326, 1277325, 1277324 }, sigil = "Sacrifice" },
+		contingency = { spells = { 1277640, 1277639, 1277638, 1277634, 1277462 }, sigil = "Lifeline" },
+		chastise = { spells = { 1277335, 1277334, 1277333, 1277332, 1277331 }, sigil = "Chastise" },
+		flash = { spells = { 1277455 }, sigil = "Flash" },
+	},
+	majors = { "focus", "infusion", "ward", "prayer", "feedback", "grace", "sacrifice", "contingency", "chastise", "flash" },
+	trees = { { majors = { "focus", "infusion", "ward" } }, { majors = { "focus", "ward" } }, { majors = { "focus", "ward" } } },
+	signs = { { { 10060 }, { 14751 } }, { { 20711 }, { 724 }, { 15237 } }, { SHADOWFORM, EMBRACE } },
+})
+
+Trackers.Register("PRIEST", {
 	{ key = "crestInnerFire", seat = "rim", feed = "aura", spells = INNER_FIRE, build = Fire, place = Ring },
 	{ key = "crestPenance", seat = { -62, 40 }, size = PERCH, feed = "cooldown", build = Medals.Figure, choices = {
 		{ known = Healer(PENANCE), figure = "figureLance", bloom = "jewelHoly" },
@@ -203,16 +273,20 @@ ns.SlabTrackers.Register("PRIEST", {
 	{ key = "crestSilence", seat = "lowerLeft", feed = "cooldown", known = SILENCE, color = "schoolShadow", build = Medals.Socket },
 	{ key = "crestOil", seat = "lowerRight", feed = "enchant", slot = "MainHand", known = Oil, color = "jewelHoly", build = Medals.Socket },
 	{ key = "crestCooldowns", seat = "cooldowns", color = "pipPriestGlow", bloom = "pipPriestGlow", families = {
-		{ spells = { 10060 }, sigil = "Infusion" }, { spells = { 14751 }, sigil = "Focus" },
-		{ spells = { 586, 9578, 9579, 9592, 10941, 10942 }, sigil = "Veil" }, { spells = { 6346 }, sigil = "Brave" }, { spells = { 2651 }, sigil = "Moon" },
-		{ spells = { 13896, 19271, 19273, 19274, 19275 }, sigil = "Feedback" }, { spells = { 1277328, 1277327, 1277326, 1277325, 1277324 }, sigil = "Sacrifice" },
+		{ spells = { 10060 }, sigil = "Infusion", major = true }, { spells = { 14751 }, sigil = "Focus", major = true },
+		{ spells = { 586, 9578, 9579, 9592, 10941, 10942 }, sigil = "Veil" }, { spells = { 6346 }, sigil = "Brave" }, { spells = { 2651 }, sigil = "Moon", major = true },
+		{ spells = { 13896, 19271, 19273, 19274, 19275 }, sigil = "Feedback", major = true }, { spells = { 1277328, 1277327, 1277326, 1277325, 1277324 }, sigil = "Sacrifice" },
 		{ spells = { 1277640, 1277639, 1277638, 1277634, 1277462 }, sigil = "Lifeline" },
-	} },
-}, {
+	}, railed = Shown },
+	{ key = "crestOrb", seat = "rim", build = Orb.Build, place = Orb.Place, feed = "cooldown", choices = Orb.Choices("PRIEST"), hold = Orb.Holding, crestOnly = true },
+	Trackers.RAIL_ROW,
+}, Trackers.Railing({
 	figures = true,
 	burst = "medBurstPriest",
 	update = { "BAG_UPDATE_DELAYED", "WEAPON_ENCHANT_CHANGED" },
 	events = { { "UNIT_AURA", "player" }, { "UNIT_SPELLCAST_SUCCEEDED", "player" } },
 	paint = Paint,
 	motion = Motion,
-})
+	commit = Commit,
+	rail = Shown,
+}))

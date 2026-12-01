@@ -14,10 +14,12 @@ ignore:
   - research_notes
   - reports
   - .github
+  - .agents
   - .luacheckrc
   - .pre-commit-config.yaml
   - AGENTS.md
   - CLAUDE.md
+  - VISION.md
   - scripts
   - verify
   - README.md

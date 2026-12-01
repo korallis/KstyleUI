@@ -55,6 +55,7 @@ local PICKER = {
 
 local choice
 local firstRun, kept = false, false
+local run
 
 Setup.PICKER = PICKER
 
@@ -114,8 +115,9 @@ function Setup.MarkSeen()
 end
 
 local function writeLayout(name)
-	local positions = Layouts.Positions(name, "frames", ns.Scale.Aspect(), ns.Scale.Band())
-	local defaults = Layouts.Positions("DPS", "frames", ns.Scale.Aspect(), ns.Scale.Band())
+	local hud = ns.HudStyle.Current()
+	local positions = Layouts.Positions(name, "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
+	local defaults = Layouts.Positions("DPS", "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
 	positions["databars.strip"] = Layouts.Default("databars.strip")
 	defaults["databars.strip"] = Layouts.Default("databars.strip")
 	for key, size in pairs(Layouts.Sizes(name)) do
@@ -258,10 +260,11 @@ local function EditModeChanged()
 	end
 end
 
-local function WriteEditMode(name, replace, retry)
+local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
+	local backup = ns.Profiles.RestorePoint()
 	ns.Combat.Queue(function()
-		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, retry)
+		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
 	end)
 end
@@ -290,8 +293,9 @@ local function Restyle(stamped)
 end
 
 ns.Callbacks.Register("HudStyleChanged", "Setup", function() Restyle() end)
-ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key)
+ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key, value, was)
 	if Layouts.LiftSetting(module, key) then Restyle() end
+	if module == "ActionBars" and key == "extraBarsApplied" and (value or "off") ~= (was or "off") then Restyle(true) end
 end)
 
 local function Screen()
@@ -301,21 +305,23 @@ end
 local aspect, band, lane, factor = ns.Scale.Aspect(), ns.Scale.Band(), nil, Setup.EditMode.Factor()
 local rootWidth, rootHeight
 local screenWidth, screenHeight = Screen()
-local parent, size, auto = ns.Scale.Sizing()
-ns.Callbacks.Register("ScaleChanged", "Setup", function()
+local parent, size, auto, game = ns.Scale.Sizing()
+ns.Callbacks.Register("ScaleChanged", "Setup", function(_, module, key)
 	local width, k = Setup.EditMode.WarningLane(), Setup.EditMode.Factor()
 	local rw, rh = Setup.RootSize()
 	local sw, sh = Screen()
-	local p, s, a = ns.Scale.Sizing()
+	local p, s, a, g = ns.Scale.Sizing()
 	local rescaled = math.abs(k - factor) > 1e-3 or (rootWidth and (math.abs(rw - rootWidth) > 0.5 or math.abs(rh - rootHeight) > 0.5))
 	local resized = sw ~= screenWidth or sh ~= screenHeight
-	local sized = p ~= parent or s ~= size or a ~= auto
+	local sized = p ~= parent or s ~= size or a ~= auto or g ~= game
+	local relift = g ~= game
 	factor, rootWidth, rootHeight, screenWidth, screenHeight = k, rw, rh, sw, sh
-	parent, size, auto = p, s, a
+	parent, size, auto, game = p, s, a, g
 	local scaled = rescaled and not resized
-	if scaled or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
+	local shifted = module == "ActionBars" and key == "extraBarsApplied"
+	if scaled or relift or ns.Scale.Aspect() ~= aspect or ns.Scale.Band() ~= band or (lane and width ~= lane) then
 		aspect, band = ns.Scale.Aspect(), ns.Scale.Band()
-		Restyle(scaled and sized)
+		Restyle(scaled and sized or shifted)
 	end
 	lane = width
 end)
@@ -330,10 +336,17 @@ function Setup.Apply(picked)
 		log("Apply refused an unknown layout " .. tostring(picked and picked.layout))
 		return false
 	end
-	local backed, why = ns.Profiles.Backup(L["Before setup"])
-	if not backed then
-		ns.Print(tostring(why))
-		return false
+	local active = Store.Data().profiles[Store.ProfileName()]
+	local again = run and run.saved and run.active == active and Store.Account().restoreProfile == run.backup and Store.Data().profiles[run.backup] == run.saved
+	if not again then
+		local backed, why = ns.Profiles.Backup(L["Before setup"])
+		if not backed then
+			ns.Print(tostring(why))
+			return false
+		end
+		if run then
+			run.backup, run.active, run.saved = why, active, why and Store.Data().profiles[why]
+		end
 	end
 	local on, off = {}, {}
 	local modules = type(picked.modules) == "table" and picked.modules or {}
@@ -363,7 +376,7 @@ function Setup.Apply(picked)
 		ns.Call(ns.Options.Write, "HudStyle", "style", hudStyle)
 		applying = false
 	end
-	WriteEditMode(picked.layout, picked.replaceLayout)
+	WriteEditMode(picked.layout, picked.replaceLayout, again)
 	local nameplates = Store.Defaults("Nameplates")
 	if nameplates and type(nameplates.personalResource) == "boolean" then
 		ns.Options.Write("Nameplates", "personalResource", false)
@@ -380,7 +393,7 @@ function Setup.Open(first)
 		ns.Print(L["KstyleUI has not loaded its saved settings yet."])
 		return false
 	end
-	firstRun, kept = first == true, false
+	firstRun, kept, run = first == true, false, {}
 	choice = Setup.NewChoice(first ~= true)
 	local show = Setup.ShowWindow
 	if type(show) ~= "function" then
@@ -402,11 +415,11 @@ end
 function Setup.Closed(applied)
 	local first, keep = firstRun, kept
 	firstRun, kept = false, false
-	if first and not applied and not keep and ns.Store.Module("Setup").closeBehaviour == "apply" then
-		if Setup.Apply(Setup.Choice()) then
-			ns.Print(string.format(L["KstyleUI applied the %s layout. Type /reload to finish, or /kstyle setup to change it."], Layouts.Label(Setup.Choice().layout)))
-			return
-		end
+	local closing = first and not applied and not keep and ns.Store.Module("Setup").closeBehaviour == "apply" and Setup.Apply(Setup.Choice())
+	run = nil
+	if closing then
+		ns.Print(string.format(L["KstyleUI applied the %s layout. Type /reload to finish, or /kstyle setup to change it."], Layouts.Label(Setup.Choice().layout)))
+		return
 	end
 	if applied or keep or not first then Setup.MarkSeen() end
 	if not applied then

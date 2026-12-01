@@ -1,5 +1,35 @@
 # KstyleUI changelog
 
+## v0.4.0 (2026-11-30)
+
+The class crests get new animated spell effects and cooldown rails, beginning with the hunter. The hunter's winged bow, pet and tracked abilities each have a home on the crest; the same release brings new centrepieces and rails to the other classes, along with more ways to arrange the bars and crest.
+
+Highlights:
+
+- Hunters get a winged bow, a five-seat cooldown rail and a forged pet mood cue.
+- Every class gets a new crest centrepiece, animated effects and a cooldown rail.
+- Under Crest, move the crest and rail, or choose Full, Minimal or Off.
+- Shape action bars with Buttons per row and choose whether bars 1 and 2 join the slab.
+
+### Added
+
+- Hunter: the winged bow centrepiece, five-seat rail and homes for tracked abilities show the spells and cooldowns your hunter knows.
+- Hunter: a forged haunch shows pet happiness; the pet frame can show it always, only when not happy, or never.
+- All classes: animated crest marks, class centrepieces, cooldown rails and signature effects give each class its own spell cues.
+- Crest: move the crest and its rail, choose Full, Minimal or Off, and select the pieces the crest shows under Medallions.
+- Action Bars: Buttons per row, individual bar panels, backdrop opacity and a three-row extra-bars arrangement offer more layout choices.
+
+### Changed
+
+- Crest motion follows the chosen motion setting, with distinct cues for expiring timers, active procs and cooldown readiness.
+- Bars 1 and 2 can detach from the slab without losing their place or size.
+
+### Fixed
+
+- Crest textures lay out again on show, and the active Rapid Fire crown and its backing have their own drawing surfaces.
+- Crest redraws avoid the game's aura-slot containers while aura data is restricted.
+- Large and multi-row action bars keep neighbouring frames and the chat window clear across supported layouts.
+
 ## v0.3.5.6 (2026-11-28)
 
 A hotfix for setup's recovery when every Edit Mode account layout is in use: Restore keeps the layouts you had before setup, and the summary matches the buttons it shows. It also brings the two v0.3.5.5 setup fixes, which were not released on their own: Replace this one and Apply stay on screen after a full-layouts refusal, and the Your addons step draws whole on its first open.

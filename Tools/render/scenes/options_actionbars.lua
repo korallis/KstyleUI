@@ -1,4 +1,4 @@
--- options_actionbars.lua: the real Action Bars page opened on bar 2 through its picker.
+-- options_actionbars.lua: the real Action Bars page opened on bar 2, or RENDER_EDIT_BAR, through its picker.
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Gallery = dofile("Tools/render/scenes/_gallery.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
@@ -20,20 +20,23 @@ return Common.Run(function()
 	local ns = env._addons.KstyleUI_Options
 	ns.Window.Jump({ page = "ActionBars", module = "ActionBars", key = "editBar" })
 	env.RunTimers(); AB.W.Settle(env)
+	local pick = os.getenv("RENDER_EDIT_BAR") or "bar2"
 	for _, row in ipairs({ ns.Window.Parts().picker }) do
 		if row:IsShown() and row.item and row.item.key == "editBar" then
 			local picker = row.controls[row.item.kind]
-			if row.item.kind == "segmented" then picker:Select("bar2") else picker:SetValue("bar2") end
+			if row.item.kind == "segmented" then picker:Select(pick) else picker:SetValue(pick) end
 		end
 	end
 	env.RunTimers(); AB.W.Settle(env)
-	assert(K.Store.Module("ActionBars").editBar == "bar2", "render must select bar 2 through its picker")
+	assert(K.Store.Module("ActionBars").editBar == pick, "render must select " .. pick .. " through its picker")
 	if os.getenv("RENDER_VISIBILITY_BUILDER") == "1" then
 		K.Options.Write("ActionBars", "bar2.visibilityBuilder.combat", true)
 		K.Options.Write("ActionBars", "bar2.visibilityBuilder.target", true)
 		ns.Window.Jump({ page = "ActionBars", module = "ActionBars", key = "bar2.visibilityBuilder.mode" })
 		env.RunTimers(); AB.W.Settle(env)
 	end
+	-- RENDER_EXTRA_BARS (rows, beside or fives) applies that Extra bars layout first, so a Frames page shows the selector it keeps for undoing it.
+	if os.getenv("RENDER_EXTRA_BARS") then K.Options.Write("ActionBars", "extraBarsLayout", os.getenv("RENDER_EXTRA_BARS")); env.RunTimers(); AB.W.Settle(env) end
 	local target = os.getenv("RENDER_OPTIONS_KEY")
 	if target then ns.Window.Jump({ page = "ActionBars", module = "ActionBars", key = target }); env.RunTimers(); AB.W.Settle(env) end
 	assert(not Common.Errors(env, K), tostring(Common.Errors(env, K)))

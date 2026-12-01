@@ -1,4 +1,4 @@
--- test-scale-auto.lua: the automatic pixel-perfect Interface size and its steps with the retained rail readout, the size migration, rescaling at runtime, and Widgets.Point, Widgets.Fill and the chrome landing on whole pixels.
+-- test-scale-auto.lua: the automatic pixel-perfect Interface size and its steps with the retained rail readout, a chosen size past the screen's fit, the size migration, rescaling at runtime, and Widgets.Point, Widgets.Fill and the chrome landing on whole pixels.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Scene = dofile("Tools/render/scene.lua")
 
@@ -66,7 +66,7 @@ for _, screen in ipairs({ { 5120, 1440 }, { 3440, 1440 }, { 3840, 1080 }, { 2560
 	assert(#env._errors == 0, name .. ": " .. tostring(env._errors[1]))
 end
 
--- A chosen size snaps to the nearest step that fits; the slider steps in those sizes, and Auto comes back.
+-- A chosen size snaps to the nearest step, past the screen's fit too; the slider steps in those sizes, and Auto comes back.
 do
 	local env, K = New(1920, 1080)
 	local Scale = K.Scale
@@ -76,10 +76,27 @@ do
 	assert(not Scale.IsAuto() and Scale.UserScale() == 0.9, "the chosen size is kept as chosen")
 	assert(near(Scale.AppliedUserScale(), 0.875) and near(perUnit(env, K), 14 / 16), "0.9 applies as the nearest step, 14/16 px per unit")
 	K.Options.Write("Appearance", "uiScale", 1.5)
-	local ppu = perUnit(env, K)
-	assert(Scale.AppliedUserScale() <= Scale.MaxUserScale() + 1e-9 and whole(ppu * 16), "a size over the fit takes the largest step that fits")
+	assert(near(Scale.AppliedUserScale(), 1.5) and near(perUnit(env, K), 24 / 16), "1.5 applies as its own step, 24/16 px per unit, past the fit")
 	K.Options.Write("Appearance", "uiScaleAuto", true)
 	assert(Scale.IsAuto() and near(perUnit(env, K), 15 / 16), "Auto comes back to the automatic size")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A 16-inch MacBook Pro at half resolution draws the game at 1728 by 1117. With every module on, the chat window meets bar 1
+-- and the loot feed meets the pet bar just above 0.84 there, so a chosen size stopped at 0.79, the step under that fit. A
+-- chosen size is the player's: it applies past the fit, up to the largest Interface size, while Auto keeps the fit.
+do
+	local env, K = New(1728, 1117)
+	local Scale, Layouts = K.Scale, K.Setup.Layouts
+	env.RunTimers()
+	local fit = Layouts.ScaleLimit(Scale.CanvasWidth(1728, 1117), 1117, "DPS", Layouts.Enabled("DPS", K.Store.Profile()), K.HudStyle.Current())
+	assert(fit < 0.85, "every module on holds the fit under 0.85 at 1728x1117, which is the case this guards, got " .. fit)
+	assert(Scale.IsAuto() and Scale.AppliedUserScale() <= fit + 1e-9, "Auto keeps the fit")
+	K.Options.Write("Appearance", "uiScaleAuto", false)
+	for _, case in ipairs({ { 1, 17 }, { 1.5, 24 } }) do
+		K.Options.Write("Appearance", "uiScale", case[1])
+		assert(near(perUnit(env, K), case[2] / 16), "Interface size " .. case[1] .. " applies as step " .. case[2] .. ", " .. case[2] .. "/16 px per unit, past the fit, got " .. perUnit(env, K) * 16)
+	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

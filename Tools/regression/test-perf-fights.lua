@@ -21,6 +21,8 @@ local OWNER = {
 	SetValue = { 0 }, SetMinMaxValues = { 0, 1 }, SetRotation = { 0 }, SetTexCoord = { 0, 1, 0, 1 }, SetBackdropColor = { 0, 0, 0, 1 },
 	SetParent = function(t) return { t:GetParent() } end, SetZoom = function(t) return { t:GetZoom() } end,
 	SetFontObject = function(t) return { t:GetFontObject() or t } end,
+	-- The Send Mail slots' setter (MailFrame.lua:1298), with the icon Blizzard falls back to for an attached item.
+	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
 -- The arguments the client passes each script, the frame first.
@@ -58,8 +60,8 @@ local CEILINGS = {
 		why = "the Lumen ring repaints on each check, click, show and hover" },
 	["KstyleUI_Skins/PartB/GameMenu.lua"] = { InitButtons = 64, Setup = 19,
 		why = "the game menu buttons restyle after Blizzard sets them up" },
-	["KstyleUI_Skins/PartB/Kit.lua"] = { SetVertexColor = 1,
-		why = "kit parts follow the owner's colour" },
+	["KstyleUI_Skins/PartB/Kit.lua"] = { SetNormalTexture = 1, SetVertexColor = 1,
+		why = "kit parts follow the owner's colour, and a Send Mail slot crops the item icon Blizzard sets as its normal texture again on each SetNormalTexture" },
 	["KstyleUI_Skins/PartB/Merchant.lua"] = { MerchantFrame_UpdateMerchantInfo = 57,
 		why = "the merchant page restyles after each Blizzard update" },
 	["KstyleUI_Skins/PartB/Trainer.lua"] = { ClassTrainerFrame_SetTrainButtonEnabled = 2, ClassTrainerFrame_Update = 156,

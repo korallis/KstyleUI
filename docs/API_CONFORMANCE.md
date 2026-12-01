@@ -56,6 +56,8 @@ python3 Tools/build/gen_api_contracts.py --source ~/.capy/work/wow-ui-source-708
 
 Regenerate it whenever the Forever build changes, together with `Tools/data/forever_globals.lua`. Without `--client-binary` the generator drops the CVars that only the client proves, and the guard reports them again.
 
+When the build changes, also move the WoW API integration's server pin to the `@nighthawk42/wow-api-mcp` version whose `list_flavors` shows the same Forever build, so the [forever-api skill](../.agents/skills/forever-api/SKILL.md) answers from the new data.
+
 Sections: `namespaces` and `functions` (signature, SecretArguments, SecretReturns, restriction flags and other documented metadata), `secure_only`, `removed`, `events` (payload and flags), `cvars`, `templates`, `enums`, `constants`, `mixins` and `addons`.
 
 Which source counts:

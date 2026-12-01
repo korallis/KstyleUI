@@ -92,6 +92,7 @@ function Tray.Refresh(main, second, steady, force)
 		card:SetPoint("BOTTOMRIGHT", column and main.buttons[main.count] or main.holder, "BOTTOMRIGHT", pad, -pad)
 		card.chrome:Restyle()
 	end
+	card:SetAlpha(ns.BackdropAlpha())
 	card:Show()
 	return true
 end

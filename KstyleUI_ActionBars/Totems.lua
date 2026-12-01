@@ -68,7 +68,7 @@ end
 
 local function Seat()
 	local hub = ns.Slab.hub
-	if hub and hub:IsShown() then return hub end
+	if ns.Slab.CrestShown() and not ns.Slab.CrestCanHide() then return hub end
 	local stance = K.HudStyle.Current() == "frames" and ns.bars.stance
 	return stance and stance.holder or nil
 end
@@ -101,6 +101,15 @@ local function Art(parent, layer, name, color, blend)
 	t:SetVertexColor(Tokens.Color(color))
 	if blend then t:SetBlendMode(blend) end
 	return t
+end
+
+local function Burning(parent, name, color)
+	local parts = {}
+	local fire = Medals.Mark({ lazy = true, add = function(part) parts[#parts + 1] = part return part end }, parent, name, 1, color)
+	for _, t in ipairs({ fire, fire.still }) do
+		t:SetVertexColor(Tokens.Color(color))
+	end
+	return fire, parts
 end
 
 local function Band(holder, anchor, path, outer, inner)
@@ -144,6 +153,7 @@ local function Fade(target, from, to, duration, order)
 	a:SetToAlpha(to)
 	a:SetDuration(duration)
 	a:SetOrder(order or 1)
+	a:SetSmoothing(ns.Slab.Ease(target.anim, from, to))
 	return a
 end
 
@@ -158,19 +168,25 @@ local function Spire(parent, e)
 	s.gate:SetAllPoints(s)
 	s.flicker = CreateFrame("Frame", nil, s.gate)
 	s.flicker:SetAllPoints(s)
-	Fade(s.flicker, 1, 0.4, 0.06)
-	Fade(s.flicker, 0.4, 1, 0.08, 2)
-	Fade(s.flicker, 1, 0.7, 0.05, 3)
-	Fade(s.flicker, 0.7, 1, 0.06, 4):SetEndDelay(0.16)
-	s.flicker.anim:SetLooping("REPEAT")
+	s.flicker.anim = ns.Slab.Flicker(s.flicker)
 	s.glow = Bar(s.flicker, color, "pipSpireGlow" .. angle, "ADD")
 	s.glow:SetPoint("CENTER", s, "CENTER", 0, 0)
-	s.lit = Bar(s.flicker, "white", "pipSpire" .. angle)
-	local r, g, b = Tokens.Color(color)
-	s.lit:SetStatusBarColor(0.55 + 0.45 * r, 0.55 + 0.45 * g, 0.55 + 0.45 * b)
+	s.lit = Bar(s.flicker, "black", "pipSpire" .. angle)
 	s.lit:SetAllPoints(s)
 	s.core = Bar(s.flicker, color, "pipSpireCore" .. angle, "ADD")
 	s.core:SetAllPoints(s)
+	local token = "auraPipSpire" .. e.name .. angle
+	local clip = Medals.Clip(s.lit, SPIRE * (select(5, Tokens.Flipbook(token)) - 1) / 2)
+	s.name, s.parts = e.name, {}
+	s.fire = Medals.Aura({ lazy = true, add = function(part) s.parts[#s.parts + 1] = part return part end }, clip, token, 1)
+	clip:HookScript("OnShow", function()
+		for _, t in ipairs(s.parts) do
+			if t:IsVisible() and not Widgets.Restricted(t) and not t:IsRectValid() then
+				t:ClearAllPoints()
+				t:SetPoint("CENTER", s, "CENTER", 0, 0)
+			end
+		end
+	end)
 	s.ignite = s.gate:CreateAnimationGroup()
 	local scale = s.ignite:CreateAnimation("Scale")
 	scale:SetScaleFrom(1, 0.1)
@@ -198,6 +214,8 @@ local function Skin(s, angle)
 	s.angle = angle
 	s.steel:SetTexture((Tokens.Texture("pipSpireSteel" .. angle)))
 	s.flareArt:SetTexture((Tokens.Texture("pipSpireCore" .. angle)))
+	s.fire.sheet = "auraPipSpire" .. s.name .. angle
+	s.fire.token = s.fire.sheet
 	for bar, art in pairs({ [s.glow] = "pipSpireGlow", [s.lit] = "pipSpire", [s.core] = "pipSpireCore" }) do
 		bar:SetStatusBarTexture((Tokens.Texture(art .. angle)))
 		if bar ~= s.lit then bar:GetStatusBarTexture():SetBlendMode("ADD") end
@@ -205,23 +223,23 @@ local function Skin(s, angle)
 end
 
 local function Flicker(s, slot, have, start, duration)
-	s.flicker.anim:Stop()
+	ns.Slab.Warn(s.flicker.anim, false)
 	if IsSecret(have) or IsSecret(start) or IsSecret(duration) or have ~= true or type(duration) ~= "number" or duration <= 0
-		or type(GetTime) ~= "function" or not Effects.Allows("pulse") then
+		or type(GetTime) ~= "function" or not Effects.Allows("flare") then
 		s.fifth = nil
 		return
 	end
 	local due = start + duration * (1 - FIFTH)
 	if due <= GetTime() then
 		s.fifth = nil
-		s.flicker.anim:Play()
+		ns.Slab.Warn(s.flicker.anim, true)
 	elseif s.fifth ~= due and C_Timer and C_Timer.After then
 		s.fifth = due
 		C_Timer.After(due - GetTime(), function()
 			if s.fifth ~= due then return end
 			s.fifth = nil
 			local up = GetTotemInfo(slot)
-			if state.listening and not IsSecret(up) and up == true then s.flicker.anim:Play() end
+			if state.listening and not IsSecret(up) and up == true then ns.Slab.Warn(s.flicker.anim, true) end
 		end)
 	end
 end
@@ -236,11 +254,23 @@ local function Rest(b)
 	end
 end
 
+local function Hush()
+	for _, b in ipairs(state.sockets) do
+		local s = b.spire
+		s.flare.anim:Stop()
+		s.flare:Hide()
+		s.ignite:Stop()
+	end
+end
+
+local Claimed = Medals.Ensemble(Hush)
+
 local function PaintSpire(b, moving)
 	local s, slot = b.spire, b.element.slot
 	local have, _, start, duration, _, _, id = GetTotemInfo(slot)
 	b.have, b.active = have, id
 	Gate(s.gate, have)
+	Medals.Settle(s.fire, IsSecret(have))
 	Rest(b)
 	Flicker(s, slot, have, start, duration)
 	local object = type(GetTotemDuration) == "function" and GetTotemDuration(slot)
@@ -257,7 +287,7 @@ local function PaintSpire(b, moving)
 	s.flare.anim:Stop()
 	s.flare:Hide()
 	s.ignite:Stop()
-	if moving and (IsSecret(have) or have == true) then
+	if moving and (IsSecret(have) or have == true) and Claimed() then
 		Gate(s.flareGate, have)
 		s.flare:Show()
 		s.flare.anim:Play()
@@ -403,7 +433,7 @@ local function WolfTooltip(tip, m)
 end
 
 local function Build()
-	local header = CreateFrame("Frame", "KstyleUI_Totems", K.Scale.Root(), "SecureHandlerBaseTemplate")
+	local header = CreateFrame("Frame", "KstyleUI_Totems", ns.Slab.Gate(), "SecureHandlerBaseTemplate")
 	header:SetFrameStrata("MEDIUM")
 	header:Hide()
 	state.header = header
@@ -432,12 +462,12 @@ local function Build()
 	state.ring = ring
 	state.call = Medal(header, "KstyleUI_TotemCall", CallTooltip)
 	state.call:SetAttribute("spell", CALL)
-	state.call.runes = {}
+	state.call.runes, state.call.marks = {}, {}
 	for i, e in ipairs(ELEMENTS) do
-		state.call.runes[i] = Art(state.call, "OVERLAY", "totemRune" .. e.name, "totem" .. e.name)
+		state.call.runes[i], state.call.marks[i] = Burning(state.call, "totemRune" .. e.name, "totem" .. e.name)
 	end
 	local wolf = Medal(header, "KstyleUI_TotemWolf", WolfTooltip)
-	Art(wolf, "ARTWORK", "figureWolf", "white", "ADD"):SetAllPoints(wolf)
+	wolf.figure, wolf.marks = Burning(wolf, "figureWolf", "white")
 	wolf:SetAttribute("type", "spell")
 	wolf.spirit = CreateFrame("Frame", nil, wolf)
 	wolf.spirit:SetAllPoints(wolf)
@@ -477,6 +507,12 @@ local function Fill()
 	state.call.known = call or recall
 	local form, spell = Wolf()
 	state.wolf.form = form
+	if state.call.known then
+		for _, fire in ipairs(state.call.runes) do Medals.Load(fire) end
+	end
+	if form then
+		Medals.Load(state.wolf.figure)
+	end
 	state.wolf:SetAttribute("spell", spell)
 end
 
@@ -489,17 +525,21 @@ end
 local function Place()
 	local header, seat, hub = state.header, Seat(), ns.Slab.hub
 	local crest = seat == hub
+	state.crest = crest
 	local own = header:GetParent():GetEffectiveScale()
 	header:SetScale(own > 0 and seat:GetEffectiveScale() / own * (crest and 1 or ns.bars.stance.buttons[1].opts.size / SOCKET) or 1)
-	header:ClearAllPoints()
 	local half, pitch, w, h = SOCKET / 2, SOCKET + ROW_GAP, 4 * (SOCKET + ROW_GAP) + 2 * MEDAL + 2 * ROW_GAP, SOCKET + SPIRE_LIFT + SPIRE
 	if crest then
-		header:SetAllPoints(hub)
+		if not Widgets.CoverOnce(header, hub) then
+			ns.LogOnce("totemCover", "The crest has no readable place yet; Blizzard's totem bar stays until it has one")
+			return false
+		end
 	else
+		header:ClearAllPoints()
 		header:SetPoint("BOTTOMLEFT", seat, "BOTTOMLEFT", 0, 0)
 		header:SetSize(w, h)
 	end
-	local anchor, step, rise = crest and hub or header, FAN + ROW_GAP / 2, half + SPIRE_LIFT + SPIRE + ROW_GAP
+	local anchor, step, rise = header, FAN + ROW_GAP / 2, half + SPIRE_LIFT + SPIRE + ROW_GAP
 	for i, b in ipairs(state.sockets) do
 		b:SetShown(b.known)
 		b.spire:SetShown(b.known)
@@ -513,6 +553,8 @@ local function Place()
 		local reach, size = half + SPIRE_LIFT + SPIRE / 2, Widgets.Snap(b.spire, SPIRE)
 		b.spire:SetSize(size, size)
 		b.spire.glow:SetSize(size * HALO, size * HALO)
+		for _, t in ipairs(b.spire.parts) do Put(t, b.spire, 0, 0, size * t.units) end
+		if b.known then Medals.Load(b.spire.fire) end
 		Put(b.spire, anchor, x + reach * cos(rad(angle)), y + reach * sin(rad(angle)))
 		b.spire.rim:ClearAllPoints()
 		b.spire.rim:SetAllPoints(b)
@@ -520,7 +562,7 @@ local function Place()
 		b.tab:SetPoint("TOP", b, "BOTTOM", 0, -1)
 		Widgets.Size(b.tab, SOCKET * 0.6, 3)
 		if crest then
-			Put(b.fan, hub, 0, FAN_RADIUS - FAN_DROP - FAN)
+			Put(b.fan, header, 0, FAN_RADIUS - FAN_DROP - FAN)
 			Widgets.Size(b.fan, 2 * FAN_RADIUS * sin(rad(FAN_SPAN / 2)) + 2 * FAN, 3 * FAN)
 		else
 			Put(b.fan, header, x, y + rise + b.fan.count * step / 2)
@@ -565,9 +607,15 @@ local function Place()
 		Widgets.Size(m.shade, MEDAL * 1.9, MEDAL * 1.9)
 		m.shade:SetPoint("CENTER", m, "CENTER", 0, 0)
 	end
-	for i, t in ipairs(state.call.runes) do
-		Put(t, state.call, MEDAL * 0.34 * cos(rad(CALLED[i])), MEDAL * 0.34 * sin(rad(CALLED[i])), MEDAL * 0.46)
+	for i, parts in ipairs(state.call.marks) do
+		for _, t in ipairs(parts) do
+			Put(t, state.call, MEDAL * 0.34 * cos(rad(CALLED[i])), MEDAL * 0.34 * sin(rad(CALLED[i])), MEDAL * 0.46 * t.units)
+		end
 	end
+	for _, t in ipairs(state.wolf.marks) do
+		Put(t, state.wolf, 0, 0, MEDAL * t.units)
+	end
+	return true
 end
 
 local function Hotkeys()
@@ -606,9 +654,23 @@ local function OnUsable()
 	end
 end
 
+local function OnReadable()
+	for _, b in ipairs(state.sockets) do
+		local have = GetTotemInfo(b.element.slot)
+		Gate(b.spire.gate, have)
+		Medals.Settle(b.spire.fire, IsSecret(have))
+	end
+end
+
 local function OnMotion()
-	for _, b in ipairs(state.sockets) do PaintSpire(b, false) end
+	local restless = Seat() ~= ns.Slab.hub
+	for _, b in ipairs(state.sockets) do
+		PaintSpire(b, false)
+		Medals.Burn(b.spire.fire, restless)
+	end
 	PaintRing()
+	for _, fire in ipairs(state.call.runes) do Medals.Burn(fire, restless) end
+	Medals.Burn(state.wolf.figure, restless)
 end
 
 local function Listen(on)
@@ -620,6 +682,9 @@ local function Listen(on)
 	if not on then return end
 	K.Callbacks.Register("EffectsLevelChanged", OWNER, OnMotion)
 	Events.Register(OWNER, "PLAYER_TOTEM_UPDATE", OnTotem)
+	for _, event in ipairs({ "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+		Events.Register(OWNER, event, OnReadable)
+	end
 	Events.Register(OWNER, "ACTIONBAR_SLOT_CHANGED", OnSlot)
 	Events.Register(OWNER, "ACTIONBAR_UPDATE_COOLDOWN", OnCooldown)
 	Events.Register(OWNER, "SPELL_UPDATE_COOLDOWN", OnCooldown)
@@ -637,9 +702,28 @@ local function Blizzard(on)
 	end
 end
 
+local function Detach()
+	state.header:ClearAllPoints()
+	for _, b in ipairs(state.sockets) do
+		b:ClearAllPoints()
+		b.spire:ClearAllPoints()
+		b.fan:ClearAllPoints()
+		for _, f in ipairs(b.fan.buttons) do f:ClearAllPoints() end
+	end
+	state.wolf:ClearAllPoints()
+	state.call:ClearAllPoints()
+	state.crest = false
+end
+
 local function Apply()
 	state.pending = false
 	local on, was = Wanted(), state.shown
+	if on then
+		if not state.header then Build() end
+		state.header:SetAlpha(1)
+		Fill()
+		on = Place()
+	end
 	state.shown = on
 	if not on then
 		local header = state.header
@@ -652,12 +736,10 @@ local function Apply()
 			end
 			state.call:SetAttribute("*type1", nil)
 			state.call:SetAttribute("*type2", nil)
+			Detach()
 		end
 		Listen(false)
 	else
-		if not state.header then Build() end
-		Fill()
-		Place()
 		RegisterStateDriver(state.header, "visibility", OVERRIDDEN)
 		Listen(true)
 		Hotkeys()
@@ -672,7 +754,15 @@ local function Apply()
 	end
 end
 
+function Totems.OnCrest()
+	return state.crest == true
+end
+
 function Totems.Update()
+	if InCombatLockdown() and state.shown and not Wanted() then
+		state.header:SetAlpha(0)
+		Listen(false)
+	end
 	if state.pending then return end
 	state.pending = true
 	K.Combat.Queue(Apply)

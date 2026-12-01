@@ -5,6 +5,7 @@
 	<Script file="ConsumableData.lua"/>
 	<Script file="Visibility.lua"/>
 	<Script file="Settings.lua"/>
+	<Script file="Crest.lua"/>
 	<Script file="Button.lua"/>
 	<Script file="Flyout.lua"/>
 	<Script file="Tray.lua"/>
@@ -14,6 +15,7 @@
 	<Script file="TravelData.lua"/>
 	<Script file="Travel.lua"/>
 	<Script file="SlabMedals.lua"/>
+	<Script file="SlabSeats.lua"/>
 	<Script file="SlabUnleashed.lua"/>
 	<Script file="SlabHeat.lua"/>
 	<Script file="SlabArmory.lua"/>
@@ -22,6 +24,8 @@
 	<Script file="SlabJewels.lua"/>
 	<Script file="SlabHawks.lua"/>
 	<Script file="SlabStorm.lua"/>
+	<Script file="SlabRail.lua"/>
+	<Script file="SlabOrb.lua"/>
 	<Script file="SlabTrackers.lua"/>
 	<Script file="SlabVigil.lua"/>
 	<Script file="SlabGrove.lua"/>
@@ -29,6 +33,7 @@
 	<Script file="SlabCrown.lua"/>
 	<Script file="SlabRings.lua"/>
 	<Script file="SlabRanged.lua"/>
+	<Script file="SlabPopoffs.lua"/>
 	<Script file="SlabTarget.lua"/>
 	<Script file="Totems.lua"/>
 	<Script file="Bindings.lua"/>

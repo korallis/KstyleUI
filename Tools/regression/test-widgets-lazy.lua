@@ -1,4 +1,4 @@
--- test-widgets-lazy.lua: unused chrome and effects allocate no regions, and first use preserves eager state.
+-- test-widgets-lazy.lua: unused chrome and effects allocate no regions, and first use preserves eager state. The lit classes here keep the lit story's own tree (the hunter's Beast Mastery and the warlock's Affliction among them); the hunter's and warlock's other trees are in test-widgets-lazy-ranged.lua the rogue's, warrior's and paladin's trees in test-widgets-lazy-melee.lua and the priest's in test-widgets-lazy-priest.lua, so no file goes past the 4096 MB per-file budget.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local function count(env)
@@ -272,7 +272,7 @@ do
 	_G.RENDER_SCREEN = { width = 5120, height = 1440, size = "auto" }
 	_G.RENDER_SCENE_LIB = true
 	local Hud = dofile("Tools/render/scenes/hud.lua")
-	local limits = { unitframes = 4300, actionbars = 4900, databars = 1400, tooltips = 300 }
+	local limits = { unitframes = 4300, actionbars = 4913, databars = 1400, tooltips = 300 }
 	for _, module in ipairs({ "unitframes", "actionbars", "databars", "tooltips" }) do
 		local scene = Hud.Module(module, Hud.Options({ layout = "DPS", class = "ROGUE", applyPreset = true }))
 		local created = count(assert(measured))
@@ -282,11 +282,91 @@ do
 		print("lazy regions " .. module .. ": " .. created)
 	end
 	-- A healer, hunter, mage or warlock with every crest tracker known and lit (the render harness's RENDER_TRACKERS=lit
-	-- story) creates no more action bar regions than staging did before its crest broke out of its sockets (b4ec7887b); a
-	-- lit Rogue is 5,063, so 4,900 holds only the stock fixture above.
+	-- story) starts from the action bar regions staging created before its crest broke out of its sockets (b4ec7887b), and
+	-- each class's ceiling below adds only the regions named here for the layers and auras chosen since; a lit Rogue is 5,063,
+	-- so 4,900 holds only the stock fixture above. A hunter's forged marks each add a solid body, and
+	-- the perched and emblem ones a shadow and a halo (49 regions); each of the six Sting marks, drawn at 24 units so it
+	-- reads, adds a shadow, a halo and two dark shades (24 regions), and each lit Aspect but the Hawk a dark silhouette
+	-- over the unlit hawk (6 regions), which takes its limit from 4,915 to 4,980. The hunter,
+	-- warlock, shaman and druid sit above that by the layers their owner chose to add so that a motion level changed in combat
+	-- shows at once and an older cue hides under a newer one: a second flare slot on each aura medal, two more copies of the
+	-- slots of each piece with a cue on its own art (a warlock's torment spires and the hunter's gust among them), and a moving
+	-- and a still copy of the storm's halo and sparks and of a druid's Clearcasting leaves. Those two copies of a hunter's
+	-- cued pieces carry their forged marks too, hidden, which adds 115 regions to the hunter's 70 for the motion layers.
+	-- The lit story's pet is Content, so the hunter also builds the haunch its pet mood mark draws (a body, a sheen, a shadow
+	-- and a halo) in place of the old one-region ember: 3 more. A happy pet never builds it.
+	-- The hunter's crest rail burns each seat with an animated aura, as the captain asked: a still and a burning copy on each seat, a glint,
+	-- a steel sigil that stays readable while the seat cools, and on each crowned major a signal, a last-fifth notch and the crown's own
+	-- burning aura. The cooldown row keeps one sigil per crowned buff and hides the ones the rail seats (one piece, not one per combination),
+	-- so together they take the hunter's limit from 5,168 to 5,222. The rail then came to the mage and the warlock, and every
+	-- class's rail gained a second rail of smaller medals for the long cooldowns past the four seats and the racial (27
+	-- regions on the lit hunter).
+	-- The potion sigil every class's rail carries burns as an aura (a fire, a still and its figure drawn black beneath, in
+	-- place of one flat texture): 2 more for each class, and the druid's Dash sigil does the same on each of its form rails: 12.
+	-- The mage's and warlock's marks, cooldown sigils and soul wisps burn as auras the same way, as the captain asked: a fire and a
+	-- still in place of each flat glyph, a seated one over a socket plate, and each perch or fuse head an aura slot feeds adds a
+	-- transparent copy of its still for the Calm arrival cue. That takes the mage from 4,925 to 4,953 and the warlock, whose five
+	-- curse heads, four spire feet and live and sacrificed demon sheets are each their own aura, from 5,099 to 5,227.
+	-- The hunter's new homes take it from 5,224 to the measured 5,350: the pet's family ability perch lights a cooldown and two ringed aura feeds (the pet's debuff
+	-- on the target and Furious Howl), each aura feed with its two motion copies (114 regions), the potion pendant (12), Growl's orders and
+	-- the tracking mark's still glyphs (4 each), the range ring and the pet's focus bar, less the forged bodies the tracking mark gave up.
+	-- Tranquilizing Shot's glyph on the lower left foot is part of that total.
+	-- With the crest rail and its second rail on top of those auras and homes, the lit hunter comes to 5,377, the mage to 5,024 and the warlock, with Soulstone and Ritual of Doom on its second rail, to 5,254.
+	-- The hunter's marks then burn as auras through the same kit (KstyleUI_ActionBars/SlabMedals.lua's Medals.Mark): a fire and a still
+	-- on the kit's motion copies in place of each forged sheen, a sheet drawn only once its spell is known and its seat shown, and the
+	-- ready shot's faces built only when they first come up. That takes the hunter from 5,377 to the measured 5,181.
+	-- Each seated bloom (an Aspect, Trueshot or a Sting head) then draws a copy of its socket body on its flame copy, so the socket that grows
+	-- is hidden with the light when a newer flare masks it under hidden values: one texture per lit seat, built with the copy because the
+	-- engine's copies refuse new regions while auras are secret. The lit hunter's three take it to the measured 5,184.
+	-- The mage's power orb (its vessel, light, core, meniscus and glass, the cooldown's timer and flare, and a fire and a still for each
+	-- of its tree's procs) takes the tree's great cooldown from the rail and the cooldown row: 5,021.
+	-- The hunter's bow is the same piece with the bow in place of the glass and no ready glow; it takes Bestial Wrath from the
+	-- rail and the cooldown row, which leaves the lit hunter at the measured 5,168. Marksmanship builds Rapid Killing's arrows (5,172);
+	-- Survival's bow follows Expose Prey's window through an aura slot beside that tree's own rail seats (5,196).
+	-- The rogue's vial is the same piece again, with the vial in place of the glass: it takes the tree's great cooldown, or Vanish
+	-- before that is learned, from the rail and the cooldown row, so the lit rogue, 5,194 before it, comes to the measured 5,182 on
+	-- Combat, 5,186 on Assassination with Venom's proc and 5,190 on Subtlety with Premeditation's and Death Mark's; the lit story
+	-- learns neither tree's spell, so there the vial holds Vanish and the cooldown row builds no Vanish sigil.
+	-- The warrior's shield is the same piece again with the shield and crossed blades in place of the glass, and takes the
+	-- tree's great cooldown from the rail and the cooldown row. Measured: Arms 5,192; Fury 5,197, its shield building Gore
+	-- Drinker's trails and Reckless Swings' arcs; Protection 5,168, where Last Stand gives up its burning rail seat and row
+	-- sigil to the shield.
+	-- The warlock's soul shard is the same piece again with the shard over its fire; it takes Amplify Curse from the rail and the
+	-- cooldown row, which leaves the lit warlock at the measured 5,255. Demonology's shard follows Decimation's window (5,275), and
+	-- Destruction's two halves follow Flame and Shadow through an aura slot each (5,280).
+	-- Each signature pop-off the lit story knows (SlabPopoffs.lua) adds 10, its Blender sheet once in each motion face among
+	-- them, and Power Infusion's target and focus slots 16 more, each with the sheet, ring, late warning and flare the priest's own
+	-- slot has. The warlock and priest know one, and the hunter and mage none: the crest rail crowns their moments.
+	-- The priest's, druid's and shaman's marks burn as auras too: each draws a fire and a still light over its figure in
+	-- black in place of one flat texture, with Clearcasting's leaves, Inner Fire's flames, the storm orbs and the imbue
+	-- stones' lights among them (priest 36, druid 124, shaman 36). A motion level chosen in
+	-- combat under hidden aura values has to show at once, so each lit figure also keeps a moving and a still copy of its
+	-- slot. Those copies are frames, not regions, and a figure without charges clips them straight from its slot; only a
+	-- charged piece keeps a hidden bar the game fills per charge (Inner Fire's: priest 8). A timed figure adds a bare copy
+	-- that alone shows at Off, with no refresh cue: one texture each (priest 3, druid 36, shaman 9). That takes the
+	-- priest from 4,968 to 5,015, the druid from 5,280 to 5,440 and the shaman from 4,919 to 4,964,
+	-- less the sigils of spells the lit fixture does not know, which are drawn only once learned (`Medals.Later`):
+	-- 18, 9 and 6, so 4,997, 5,431 and 4,958. A combo crown's five pieces each burn an aura too (Core/Widgets/ClassPip.lua),
+	-- three textures a piece, its still and burning copies and its bar's fill: the druid's 5,446 and the rogue's 5,197.
+	-- The crest rail and its second rail then came to the priest, druid and shaman, with their seats' animated sigils, less the
+	-- rim sigils and sockets the rail takes over: measured, the priest 5,009, the druid, a rail for each form, 5,482 and the shaman 4,990.
+	-- War Stomp joined the rail's racials, off the buff-only rim, and the shaman's ankh left the rail for its own stock cue. A
+	-- racial's rim sigil is now built only once the character knows it, and the lit fixture knows none of the rim's racials:
+	-- measured, the hunter, mage, warlock and rogue each shed 40 regions, the priest and shaman 50 and the druid 150. Measured: priest 4,964, druid 5,347, shaman 4,937, hunter 5,132,
+	-- mage 4,979, warlock 5,219, rogue 5,161. The shaman's totem then took Lightning Mastery, the lit rail's only seat, so the
+	-- lit shaman shows no rail: measured, 4,936. Each of the warlock's four torment spires then burns its aura over its fill drawn
+	-- black, a moving and a still copy on its first motion face only (8): measured, the lit warlock 5,227, Demonology 5,247 and
+	-- Destruction 5,252 (test-widgets-lazy-ranged.lua).
+	-- Spell icons on the rail, on by default as the captain chose, gives each rail medal its spell's icon: a masked icon on its face
+	-- and another, in colour, on its lit layer, and the rail's ring as a moving and a still copy, 6 regions a medal; the steel
+	-- mark over a cooling medal stays a sigil, so it adds none. Measured: the lit hunter 5,162, mage 5,003, druid 5,371 and rogue
+	-- 5,209; the priest's, shaman's and warlock's lit stories seat no rail medal past their centrepiece and stay where they were.
+	-- Hunter's Mark's reticle then looped its Blender sheet over the emblem, and the crest bands an aura feeds burn theirs along
+	-- their fill (Medals.Drain), drawn only once their spell is known: measured, the lit hunter 5,165, Marksmanship 5,169 and
+	-- Survival 5,205, and the lit mage 5,011 (its armor, frost and spell fuse); the warlock's lit story stays within its ceiling.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4940, DRUID = 5183, SHAMAN = 4889, HUNTER = 4915, MAGE = 4943, WARLOCK = 4978 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4936, HUNTER = 5165, MAGE = 5011, WARLOCK = 5227, ROGUE = 5209 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

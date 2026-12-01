@@ -1,4 +1,4 @@
--- test-actionbars-split.lua: bar 2 as two groups of six: the Split in two setting off the Medallions slab, the gap between the halves, the holder that grows by it, the slab that keeps both bars whole, and the Frames tray.
+-- test-actionbars-split.lua: bar 2 as two groups of six: the Split in two setting off the Medallions slab, the gap between the halves, the holder that grows by it, the slab that keeps both bars whole, a detach that keeps them whole until Always is chosen again, and the Frames tray.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local function near(a, b, eps)
@@ -25,10 +25,15 @@ do
 	K.Options.Write("ActionBars", "bar2.split", "on")
 	assert(near(Split(bar2), 0), "the slab keeps bar 2 whole even when Always is chosen")
 	K.Options.Write("ActionBars", "slab", false)
+	assert(near(Split(bar2), 0), "detaching keeps bar 2 whole, as the slab drew it")
+	K.Options.Write("ActionBars", "bar2.split", "on")
 	local gap = K.Widgets.Snap(bar2.header, K.Setup.Layouts.SPLIT_GAP)
 	assert(near(Split(bar2), gap), "off the slab, Always parts bar 2 into two groups of six, got " .. Split(bar2))
 	assert(near(Split(bar1), 0), "bar 1 stays one row")
 	assert(near(x(bar2.buttons[1]), 0) and x(bar2.buttons[12]) > x(bar2.buttons[7]), "each half keeps its order")
+	-- A bar on the default grid takes the slab's slot size off the slab only while its row is whole, so a size of its own
+	-- holds the buttons still while the gap comes and goes.
+	K.Options.Write("ActionBars", "bar2.size", 40)
 	local split = bar2.holder:GetWidth()
 	K.Options.Write("ActionBars", "bar2.split", "off")
 	local whole = bar2.holder:GetWidth()

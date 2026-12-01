@@ -632,6 +632,7 @@ local function LayoutCaption(cb, width, height)
 	local point = above and "BOTTOM" or "TOP"
 	local offset = above and y or -y
 	local pad = inside and Snap(cb, TEXT_PAD) or 0
+	cb.textRoom = inside and Snap(cb, barH) or nil
 	for _, text in ipairs({ cb.text, cb.timer }) do
 		text:ClearAllPoints()
 		text:SetHeight(Snap(cb, inside and barH or rowH))
@@ -707,9 +708,10 @@ local function LayoutMedal(cb, width, height, column)
 	local size = Settings.FontSize(cb.kind, "cast")
 	local timerOn = Settings.Value(cb.kind, "castbarTimer")
 	local timerW = timerOn and math.min(math.ceil(column * size), math.floor(barW / 2)) or 0
+	cb.textRoom = Snap(cb, barH)
 	for _, text in ipairs({ cb.text, cb.timer }) do
 		text:ClearAllPoints()
-		text:SetHeight(Snap(cb, barH))
+		text:SetHeight(cb.textRoom)
 		text:SetJustifyV("MIDDLE")
 	end
 	local tx, ty = Nudge(cb, "castbarText")
@@ -728,6 +730,7 @@ end
 
 local function LayoutParts(cb, width, height)
 	Form(cb)
+	cb.textRoom = nil
 	local column = (cb.showTotal and CAPTION_TIMER_EM.elapsed or TIMER_COLUMN) + (cb.lagText and LAG_EM or 0)
 	if cb.medal then
 		LayoutMedal(cb, width, height, column)
@@ -844,18 +847,39 @@ local function StyleTarget(cb)
 	t:SetTextColor(c.r, c.g, c.b)
 end
 
+local function Inked(cb)
+	return (cb.medal or cb.mode == "inside") and Widgets.Readability("readableBars")
+end
+
+local function Ink(cb, r, g, b)
+	cb.inkPaint, cb.ir, cb.ig, cb.ib = cb.inkEmpty, r, g, b
+	if cb.inkEmpty or cb.inkSpill then
+		Widgets.InkText(cb.text, Tokens.Color(TRACK))
+	else
+		Widgets.InkText(cb.text, r, g, b)
+	end
+	if cb.targetText then StyleTarget(cb) end
+end
+
+local function Reink(cb)
+	if cb.ir ~= nil and Inked(cb) then Ink(cb, cb.ir, cb.ig, cb.ib) end
+end
+
+local function Spill(cb)
+	local _, size = cb.text:GetFont()
+	local room = cb.textRoom
+	local spill = room ~= nil and not issecretvalue(size) and type(size) == "number" and size - room > K.Scale.Pixel(1) / Widgets.ScaleFactor(cb.text) / 2
+	local changed = spill ~= cb.inkSpill
+	cb.inkSpill = spill
+	return changed
+end
+
 local function Paint(cb, r, g, b, a)
 	local alpha = Settings.Value(cb.kind, "castbarAlpha")
 	if alpha < 1 then a = alpha end
 	local changed = cb.pr ~= r or cb.pg ~= g or cb.pb ~= b or cb.pa ~= a
-	if (cb.medal or cb.mode == "inside") and Widgets.Readability("readableBars") and (changed or cb.inkPaint ~= cb.inkEmpty) then
-		cb.inkPaint = cb.inkEmpty
-		if cb.inkEmpty then
-			Widgets.InkText(cb.text, Tokens.Color(TRACK))
-		else
-			Widgets.InkText(cb.text, r, g, b)
-		end
-		if cb.targetText then StyleTarget(cb) end
+	if (changed or cb.inkPaint ~= cb.inkEmpty) and Inked(cb) then
+		Ink(cb, r, g, b)
 	end
 	if not changed then
 		return
@@ -922,9 +946,10 @@ function CastBars.Layout(cb, width, height)
 	PlaceTarget(cb)
 	if cb.glyph then PlaceGlyph(cb) end
 	if cb.whoText then Who(cb, cb.whoName, cb.whoClass, cb.whoMe) end
+	if Spill(cb) then Reink(cb) end
 end
 
-local function NameFont(cb, size)
+local function NameFont(cb, size, restyle)
 	local style = cb.nameStyle
 	StyleText(cb.text, style.path, size, style.flags)
 	if style.shadow then
@@ -933,6 +958,8 @@ local function NameFont(cb, size)
 		cb.text:SetShadowOffset(border, -border)
 	end
 	cb.fitSize = size
+	Spill(cb)
+	if not restyle then Reink(cb) end
 	if cb.targetText then StyleTarget(cb) end
 end
 
@@ -1140,7 +1167,7 @@ function CastBars.Restyle(cb)
 	end
 	cb.textPath = textPath
 	cb.nameStyle = { path = textPath, size = size, flags = flags, shadow = caption and flags == "" }
-	NameFont(cb, size)
+	NameFont(cb, size, true)
 	StyleText(cb.timer, timerPath, size, cb.medal and Widgets.Readability("readableBars") and "OUTLINE" or flags)
 	StyleText(cb.label, path, size, flags)
 	StyleText(cb.lock, path, size, flags)
@@ -1719,6 +1746,12 @@ end
 
 function CastBars.Refresh(kind)
 	Each(kind, RefreshOne)
+end
+
+function CastBars.Resume(cb)
+	if not (cb.active or cb.landed) then
+		RefreshOne(cb)
+	end
 end
 
 function CastBars.Lined(kind)

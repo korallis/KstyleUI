@@ -93,5 +93,43 @@ K.Options.Write("GroupFrames", "presets.raid", "Compact")
 env.RunTimers()
 assert(ns.Settings.current.party.width == ns.Settings.defaults.party.width, "Compact restores the previous party dimensions")
 assert(ns.Settings.current.raid.healthText ~= "DEFICIT", "Compact restores the previous automatic raid text")
+
+-- Bug fix: the Readable text setting raises party and raid rows below 44 units to 44, and a look whose other settings
+-- already match writes only that setting. The rows must follow that write alone, each way, so each is read before any
+-- timer or roster event could re-apply the headers.
+local Looks = K.Setup.Looks
+local written = {}
+K.Callbacks.Register("SettingChanged", "accessibility-text-test", function(_, module, key) written[#written + 1] = module .. "." .. key end)
+local function Text(look)
+	for i = #written, 1, -1 do written[i] = nil end
+	assert(Looks.Apply(look, nil, { "Readability.preset" }), "the " .. look .. " look must apply")
+	assert(#written == 1 and written[1] == "Readability.preset", "only the text setting is written, wrote " .. table.concat(written, ", "))
+end
+local function Rows(header, units, label)
+	local height = header._attributes.child1:GetHeight()
+	assert(height == units, label .. " must draw " .. units .. "-unit rows, drew " .. height)
+end
+G.SetRoster(env, "party", G.Members(4))
+env.RunTimers()
+Rows(ns.Headers.party, 39, "a party of 5 with the usual text")
+Text("Readable")
+Rows(ns.Headers.party, 44, "the Readable look's text setting alone in a party")
+Text("Forged")
+Rows(ns.Headers.party, 39, "the Forged look's text setting alone in a party")
+G.SetRoster(env, "raid", G.Members(20))
+env.RunTimers()
+Rows(ns.Headers.raid[1], 36, "a raid of 20 with the usual text")
+Text("Readable")
+Rows(ns.Headers.raid[1], 44, "the Readable look's text setting alone in a raid")
+Text("Forged")
+Rows(ns.Headers.raid[1], 36, "the Forged look's text setting alone in a raid")
+env._combat = true
+Text("Readable")
+assert(#env._blocked == 0, "the text setting in combat touches nothing protected: " .. tostring(env._blocked[1]))
+Rows(ns.Headers.raid[1], 36, "in combat the raid")
+env._combat = false
+env.FireEvent("PLAYER_REGEN_ENABLED")
+Rows(ns.Headers.raid[1], 44, "once combat ends the Readable look's text setting")
+K.Callbacks.Unregister("SettingChanged", "accessibility-text-test")
 assert(#env._errors == 0, tostring(env._errors[1]))
 print("group accessibility ok")

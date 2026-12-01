@@ -17,17 +17,20 @@ local AURAS = {
 	target = { 772, 11581, 355, 20185, 20186, 1328548, 1310909, 11275, 703, 2818, 16511, 1316709 },
 }
 
--- The seats every case must show, in every form, on the crest and in the row: a piece that fails to build is missing, not passing.
+-- The seats every case must show, in every form, on the crest and in the row: a piece that fails to build is missing, not passing. The crest's rail carries
+-- the on-use trinket with the class's long cooldowns, so there the rail stands in the trinket socket's place; the Frames row has no rail and keeps the socket.
 local SEATS = {
-	WARRIOR = { "crestShout", "crestOpening", "crestHipLeft", "crestHipRight", "crestFootLeft", "crestFootRight", "crestTrinkets" },
-	PALADIN = { "crestFiveSecond", "crestSeal", "crestJudgement", "crestJudged", "crestHipLeft", "crestHipRight", "crestFootLeft",
-		"crestTrinkets" },
-	ROGUE = { "crestSlice", "crestRupture", "crestPoisons", "crestFootLeft", "crestFootRight", "crestTrinkets" },
+	WARRIOR = { "crestShout", "crestOpening", "crestHipLeft", "crestHipRight", "crestFootLeft", "crestFootRight" },
+	PALADIN = { "crestFiveSecond", "crestSeal", "crestJudgement", "crestJudged", "crestHipLeft", "crestHipRight", "crestFootLeft" },
+	ROGUE = { "crestSlice", "crestRupture", "crestPoisons", "crestFootLeft", "crestFootRight" },
 }
 
 for _, case in ipairs(CASES) do
 	for _, frames in ipairs({ false, true }) do
 		local env, K, ns = New(case[1], case[2], frames)
+		-- The captain chose game icons for the rail's medals alone (test-actionbars-crest-rail-icons.lua owns them); with
+		-- Spell icons on the rail off, every piece, the rail included, still keeps to the no-icons rule.
+		K.Options.Write("ActionBars", "crestRailIcons", false)
 		local round = Round(K)
 		for _, id in ipairs(case[2]) do env._usable[id] = true end
 		env._cooling[20271] = true
@@ -55,6 +58,7 @@ for _, case in ipairs(CASES) do
 				end)
 			end
 			assert(next(f.failed) == nil, where .. ": piece " .. tostring(next(f.failed)) .. " failed to build")
+			assert(shown[frames and "crestTrinkets" or "crestRail"], where .. ": " .. (frames and "crestTrinkets" or "crestRail") .. " shows")
 			for _, key in ipairs(SEATS[case[1]]) do
 				assert(shown[key], where .. ": " .. key .. " shows")
 			end
@@ -120,7 +124,7 @@ do
 	for _, mirror in pairs(loops) do assert(mirror.full == true and mirror.loops[1]:GetParent():GetAlpha() == 0, "at Full the engine plays the loop over a hidden part") end
 	K.Options.Write("Medallions", "motion", "calm")
 	env.RunTimers()
-	for _, mirror in pairs(loops) do assert(mirror.full == false, "at Calm the engine drops it") end
+	for _, mirror in pairs(loops) do assert(#mirror._shownAnimations == 0, "at Calm the engine drops it") end
 	Clean(env, K, "loops")
 end
 
@@ -160,16 +164,21 @@ do
 	Clean(env, K, "secret combat")
 end
 
--- A target change refreshes the paladin's judged brand once and its burst once, as one Judgement medal did: the schools share a container (review of 568555f1 #6).
-do
-	local env, K = New("PALADIN", { 20154, 20271 })
+-- A target change refreshes the paladin's judged brand once, its looping light once, its aura's fire and still once each and its burst twice: the schools share a container
+-- (review of 568555f1 #6), and the burst has two containers of its own, one bound for the motion level in use and one for the other of Full and Calm, so that a level changed
+-- in combat shows at once and each layer can hide alone when a newer crest flare takes its place under hidden values. The fire and the still burn on copies of their own for the
+-- same reason: each layer goes dark at once. A second judged school (Light's and Wisdom's Seals known) adds only its flare's two: its fire and still are slots of the first
+-- school's copies (review of 071e48df, share-armory-fire-containers).
+for _, case in ipairs({ { 6, { 20154, 20271 } }, { 8, { 20154, 20165, 20166, 20271 } } }) do
+	local expected, known = case[1], case[2]
+	local env, K = New("PALADIN", known)
 	local calls = 0
 	for _, c in ipairs(env._slotContainers) do
 		local update = c.UpdateAllAuras
 		c.UpdateAllAuras = function(self) calls = calls + 1 return update(self) end
 	end
 	env.FireEvent("PLAYER_TARGET_CHANGED")
-	assert(calls <= 2, "a target change refreshes 2 containers, got " .. calls .. "; give the schools one container's slots")
+	assert(calls == expected, #known .. " spells known: a target change refreshes " .. expected .. " containers, got " .. calls .. "; give the schools one container's slots")
 	Clean(env, K, "target refresh")
 end
 

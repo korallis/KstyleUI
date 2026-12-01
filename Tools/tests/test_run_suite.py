@@ -1,0 +1,134 @@
+"""Tests for Tools/tests/run_suite.py: which test files a change runs, and that one failing file fails the run.
+
+Intent: the approved faster-gate plan. The Python suite runs one process per file, a tool's own tests run when
+the tool changed, and the release gate runs every file.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import run_suite
+
+HERE = Path(__file__).resolve().parent
+
+NAMES = ["test_check_pr.py", "test_crlf.py", "test_fonts.py", "test_gate.py"]
+
+
+class SelectTest(unittest.TestCase):
+    def test_a_tool_test_runs_only_when_its_tool_or_its_own_file_changed(self):
+        self.assertEqual(run_suite.select(NAMES, {"Core/Init.lua": "M"}), (["test_fonts.py"], ["test_check_pr.py", "test_crlf.py", "test_gate.py"]))
+        self.assertEqual(run_suite.select(NAMES, {"Tools/hooks/check-pr.sh": "M"})[0], ["test_check_pr.py", "test_fonts.py"])
+        self.assertEqual(run_suite.select(NAMES, {"scripts/gate.sh": "M"})[0], ["test_fonts.py", "test_gate.py"])
+        self.assertEqual(run_suite.select(NAMES, {"Tools/tests/test_crlf.py": "M"})[0], ["test_crlf.py", "test_fonts.py"])
+
+    def test_every_file_runs_with_no_base_and_when_a_suite_helper_changed(self):
+        self.assertEqual(run_suite.select(NAMES, None), (NAMES, []))
+        self.assertEqual(run_suite.select(NAMES, {"Tools/tests/run_suite.py": "M"}), (NAMES, []))
+
+    def test_every_tool_test_and_wide_file_names_a_file_in_the_suite(self):
+        self.assertEqual([name for name in (*run_suite.TOOL_TESTS, *run_suite.WIDE) if not (HERE / name).is_file()], [])
+
+
+class ScheduleTest(unittest.TestCase):
+    NAMES = ["test_a.py", "test_b.py", "test_run_all.py", "test_z.py"]
+
+    def test_every_file_that_starts_processes_side_by_side_runs_alone(self):
+        # Intent: the approved faster-gate plan, a file in the pool holds one process at a time, so the pool's
+        # size bounds the suite.
+        wide = sorted(path.name for path in run_suite.HERE.glob("test_*.py")
+                      if re.search(r"ThreadPoolExecutor|Popen\(|\bJOBS\b|max_workers|multiprocessing",
+                                   path.read_text(encoding="utf-8")))
+        self.assertEqual(wide, sorted(run_suite.WIDE))
+
+    def test_a_wide_file_finishes_before_any_file_is_given_to_the_pool(self):
+        events = []
+
+        class Pool:
+            def __init__(self, max_workers):
+                events.append(("workers", max_workers))
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def map(self, start, names):
+                events.append(("pooled", list(names)))
+                return map(start, names)
+
+        def start(name):
+            events.append(("ran", name))
+            return name
+
+        with mock.patch.object(run_suite, "ThreadPoolExecutor", Pool):
+            order = list(run_suite.results(self.NAMES, 3, start))
+        self.assertEqual(order, ["test_run_all.py", "test_a.py", "test_b.py", "test_z.py"])
+        self.assertEqual(events[:3], [("workers", 3), ("ran", "test_run_all.py"), ("pooled", ["test_a.py", "test_b.py", "test_z.py"])])
+
+    def test_the_other_files_run_side_by_side(self):
+        together = threading.Barrier(3, timeout=60)
+
+        def start(name):
+            if name != "test_run_all.py":
+                together.wait()
+            return name
+
+        self.assertEqual(len(list(run_suite.results(self.NAMES, 3, start))), 4)
+
+
+class RunTest(unittest.TestCase):
+    def run_suite(self, files, *args, **env):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in files.items():
+                Path(tmp, name).write_text("import unittest\n\n\nclass T(unittest.TestCase):\n" + body, encoding="utf-8", newline="\n")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+            for command in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "tests"]):
+                subprocess.run(git + command, cwd=tmp, check=True, capture_output=True)
+            return subprocess.run([sys.executable, str(HERE / "run_suite.py"), *args, "--dir", tmp], cwd=tmp,
+                                  env=dict(os.environ, **env), capture_output=True, text=True)
+
+    def test_a_failing_file_is_shown_and_fails_the_run_while_the_others_still_run(self):
+        result = self.run_suite({
+            "test_bad.py": "    def test_a(self):\n        self.assertEqual(1, 2, 'one is not two')\n",
+            "test_good.py": "    def test_a(self):\n        pass\n\n    def test_b(self):\n        pass\n\n"
+                            "    @unittest.skip('not here')\n    def test_c(self):\n        pass\n",
+        })
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("FAIL test_bad.py", result.stdout)
+        self.assertIn("one is not two", result.stdout)
+        self.assertIn("ok   test_good.py (2 tests, 1 skipped", result.stdout)
+        self.assertIn("ran 3 tests and skipped 1 in 2 files", result.stdout)
+        self.assertIn("failed files: test_bad.py", result.stdout)
+
+    def test_the_release_gate_runs_a_tool_test_whose_tool_is_unchanged(self):
+        files = {"test_crlf.py": "    def test_a(self):\n        pass\n", "test_other.py": "    def test_a(self):\n        pass\n"}
+        usual = self.run_suite(files, "HEAD", KSTYLEUI_RELEASE="", KSTYLEUI_FULL="1")
+        self.assertEqual(usual.returncode, 0, usual.stdout + usual.stderr)
+        self.assertIn("1 of 2 test files", usual.stdout)
+        self.assertIn("left out 1 tool tests whose tools did not change against HEAD: test_crlf.py", usual.stdout)
+        release = self.run_suite(files, "HEAD", KSTYLEUI_RELEASE="1")
+        self.assertEqual(release.returncode, 0, release.stdout + release.stderr)
+        self.assertIn("2 of 2 test files", release.stdout)
+        self.assertIn("ok   test_crlf.py", release.stdout)
+
+    def test_a_skipped_file_does_not_run_and_an_unknown_name_is_refused(self):
+        # The captain's ruling: pull request checks leave the renders to the nightly run.
+        files = {"test_render_x.py": "    def test_a(self):\n        self.fail('rendered')\n",
+                 "test_other.py": "    def test_a(self):\n        pass\n"}
+        result = self.run_suite(files, "--skip", "test_render_x.py")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("python suite: left out 1 by request: test_render_x.py", result.stdout)
+        self.assertIn("1 of 1 test files", result.stdout)
+        self.assertEqual(self.run_suite(files, "--skip", "test_missing.py").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -108,6 +108,7 @@ local function Handle(env, frame)
 	h.GetWidth = function() return frame:GetWidth() end
 	h.GetHeight = function() return frame:GetHeight() end
 	h.IsShown = function() return frame:IsShown() == true end
+	h.IsVisible = function() return frame:IsVisible() == true end
 	h.Show = secure(function()
 		local was = frame:IsShown()
 		frame:Show()
@@ -152,6 +153,9 @@ local function Handle(env, frame)
 end
 AB.Handle = Handle
 
+-- Hidden(frame) runs OnHide below a frame that just hid; set by AB.Hiding's section.
+local Hidden
+
 -- RunSnippet(env, args, body, header, self, ...) runs a wrapped-script body as the restricted environment does.
 local function RunSnippet(env, args, body, header, selfFrame, ...)
 	local fenv = RestrictedEnv(env)
@@ -172,16 +176,11 @@ local function MakeStateHandler(env, frame)
 		local state = type(name) == "string" and name:match("^state%-(.+)$")
 		local snippet = state and self._attributes["_onstate-" .. state]
 		if snippet then
-			local handle = {
-				SetAttribute = function(_, key, v)
-					self:SetAttribute(key, v)
-				end,
-				GetAttribute = function(_, key)
-					return self:GetAttribute(key)
-				end,
-			}
+			local handle = Handle(env, self)
+			local fenv = RestrictedEnv(env)
+			fenv.control = handle
 			local chunk = assert(loadstring("local self, stateid, newstate = ...\n" .. snippet))
-			setfenv(chunk, RestrictedEnv(env))
+			setfenv(chunk, fenv)
 			local was = env._secure
 			env._secure = true
 			chunk(handle, state, value)
@@ -650,20 +649,63 @@ local function InstallGame(env, opts)
 				MakeStateHandler(env, frame)
 			end
 			if template:find("SecureHandlerClickTemplate", 1, true) then frame._secureClick = true end
+			local show = frame.Show
+			frame.Show = function(self)
+				local wrap = self._wraps and self._wraps.OnShow
+				local shown = self:IsShown()
+				show(self)
+				if not shown and wrap then RunSnippet(env, "self", wrap.pre, wrap.header, self) end
+			end
 			local hide = frame.Hide
 			frame.Hide = function(self)
 				local wrap = self._wraps and self._wraps.OnHide
-				local shown = self:IsShown()
+				local shown, visible = self:IsShown(), env._hiding and self:IsVisible()
 				hide(self)
 				if shown and wrap then RunSnippet(env, "self", wrap.pre, wrap.header, self) end
+				if visible and not self:IsVisible() then Hidden(self) end
 			end
 		end
 		return frame
 	end
 end
 
--- New(opts) -> env, KstyleUI, ns. opts: class, maxSlot, saved, setup(env), and the widget_env options.
+-- New(opts) -> env, KstyleUI, ns. opts: class, maxSlot, saved, setup(env), beforeAddon(env, K) (the core is loaded,
+-- the module's files are not), and the widget_env options.
 AB.InstallGame = InstallGame
+
+-- The shared stub's Hide runs no OnHide. With AB.Hiding(env) a shown frame that hides, by Hide or SetShown(false), runs OnHide on
+-- itself and every shown descendant, as the client does, so a test reaches a hide handler only through the code that hides it.
+-- A descendant's secure OnHide wrap runs too; a secure frame's own wrap already ran in its Hide.
+Hidden = function(frame, below)
+	local fn = frame._scripts and frame._scripts.OnHide
+	if fn then fn(frame) end
+	local wrap = below and frame._wraps and frame._wraps.OnHide
+	if wrap then RunSnippet(rawget(frame, "_env"), "self", wrap.pre, wrap.header, frame) end
+	for _, kid in ipairs(frame._kids or {}) do
+		if kid._shown then Hidden(kid, true) end
+	end
+end
+
+function AB.Hiding(env)
+	local meta = getmetatable(env.UIParent)
+	if not meta.hiding then
+		local index = meta.__index
+		local wrapped = {}
+		for _, key in ipairs({ "Hide", "SetShown" }) do
+			wrapped[key] = function(self, shown, ...)
+				local visible = self:IsVisible()
+				index(self, key)(self, shown, ...)
+				if visible and not self:IsVisible() then Hidden(self) end
+			end
+		end
+		meta.__index = function(object, key)
+			local owner = rawget(object, "_env")
+			return owner and owner._hiding and wrapped[key] or index(object, key)
+		end
+		meta.hiding = true
+	end
+	env._hiding = true
+end
 
 function AB.New(opts)
 	opts = opts or {}
@@ -692,6 +734,9 @@ function AB.New(opts)
 		if path:match("^KstyleUI_ActionBars/") then
 			files[#files + 1] = path
 		end
+	end
+	if opts.beforeAddon then
+		opts.beforeAddon(env, K)
 	end
 	Load(files, env)
 	CoreEnv.LoadSaved(env)

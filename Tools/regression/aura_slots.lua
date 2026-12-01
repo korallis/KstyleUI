@@ -16,6 +16,8 @@
 --   local Slots = dofile("Tools/regression/aura_slots.lua")
 --   Slots.Install(env)                                   -- in an env's setup, before the addon loads
 --   Slots.Set(env, "target", { { id = 7386, count = 3, harmful = true } })   -- feeds every slot; nil clears
+--   Slots.Readings(env)                                  -- C_UnitAuras.GetUnitAuraBySpellID answers from the slots' auras
+--   Slots.Deliver(env, "party2", { { id = 10060, start = env._now, duration = 30 } })   -- Set, then UNIT_AURA as the client fires it
 --
 -- SetAuraSlotEnabled(key, false) stops a slot reading auras. SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
 -- { start, finish } duration (an aura's start and duration, seconds); AddItemEnchantment's button shows the enchant
@@ -28,7 +30,48 @@
 --
 -- A bar fed with ExponentialEaseOut on an update keeps bar._ease = { from, to, at = env._now } so the render
 -- harness can draw the sweep (Tools/render/scene.lua, BarFraction).
+--
+-- With env._slotSight set, the fake keeps the client's order around a container going out of view. The client's
+-- container listens for aura changes only while it is visible (Blizzard_AuraContainer.lua:71-79, 157-158), so
+-- Slots.Set and Slots.Enchant skip a container out of view. Showing again marks it for a full rebuild that runs as it
+-- next updates (Blizzard_ManagedAuraContainer.lua:26, 63-65, 98-106): it clears the aura of every slot that has one and
+-- then assigns the aura each slot's filter matches now (Blizzard_ManagedAuraContainer.lua:75-78, 224-236, 591-596;
+-- Blizzard_AuraContainerSlots.lua:177-222; Blizzard_AuraButton.lua:133-153). Slots.Rebuild(env) runs that update.
+--
+-- Every slot button carries the UntrustedLayoutScriptExecution forbidden aspect (Blizzard_AuraButton.xml:16-24), and a
+-- container gains it with its first aura group (Blizzard_CustomAuraContainer.lua:317-324). The aspect passes to the
+-- children of the object that has it and to anything anchored to it (ForbiddenAspectConstantsDocumentation.lua:16), so
+-- the client refuses to anchor a frame without it to a frame that has it. Forever 1.60.1 logged that refusal for the
+-- mage's crest fuse at login on 2026-11-30: "Frame:SetAllPoints(): Anchoring disallowed as dependent object would
+-- inherit forbidden aspects: UntrustedLayoutScriptExecution". A frame takes the aspect from its parent when it is made,
+-- and the stub keeps it through a later SetParent: the crest's drained bands move a clip made under a slot button to the
+-- piece and back, and Frost Armor's band drew in game. Only a frame anchored to a frame has been seen refused, so a
+-- texture's own anchors, and an anchor onto a texture, are not checked.
 local Slots = {}
+
+local function Layout(env, frame)
+	for _, method in ipairs({ "SetPoint", "SetAllPoints" }) do
+		local own = rawget(frame, method)
+		frame[method] = function(self, ...)
+			local relative
+			if method == "SetPoint" then
+				relative = select(2, ...)
+			else
+				relative = ...
+			end
+			if type(relative) == "string" then
+				relative = env[relative]
+			elseif type(relative) ~= "table" then
+				relative = self:GetParent()
+			end
+			if not self._layoutForbidden and type(relative) == "table" and relative._layoutForbidden == true then
+				error(self:GetObjectType() .. ":" .. method .. "(): Anchoring disallowed as dependent object would inherit forbidden aspects: UntrustedLayoutScriptExecution", 2)
+			end
+			return (own or getmetatable(self).__index(self, method))(self, ...)
+		end
+	end
+	return frame
+end
 
 local function Matches(aura, filter, candidates)
 	for part in filter:gmatch("[^|]+") do
@@ -51,6 +94,12 @@ local function Owns(button, bar)
 	return false
 end
 
+-- Same(env, a, b): under a clip (env._clip) a story that sets its auras again keeps each one's instance, as the engine
+-- keeps an aura's auraInstanceID: the same spell from the same start is the same aura.
+local function Same(env, a, b)
+	return a == b or env._clip == true and a ~= nil and b ~= nil and a.id == b.id and a.start == b.start
+end
+
 local function Feed(env, c)
 	for _, slot in pairs(c._slots) do
 		local aura
@@ -63,7 +112,7 @@ local function Feed(env, c)
 				end
 			end
 		end
-		local update = aura ~= nil and aura == slot.aura
+		local update = aura ~= nil and Same(env, aura, slot.aura)
 		slot.aura = aura
 		local bound = slot.frame._applicationBar
 		if bound then
@@ -131,7 +180,7 @@ function Slots.Show(env, c, slot, aura)
 		if b._durationBar then
 			b._durationBar[1]:SetTimerDuration(timed or { start = 0, finish = 0 }, 0, b._durationBar[2].direction)
 		end
-		if aura ~= slot.assigned then
+		if not Same(env, aura, slot.assigned) then
 			slot.assigned = aura
 			for _, group in ipairs(b._assignedAnimations or {}) do
 				group:Stop()
@@ -165,7 +214,29 @@ local function Restricted(env)
 	end
 end
 
+-- A slot button has the Shown secret aspect before AddAuraSlot returns: the frame provider runs UpdateAuraDisplay at
+-- creation (Blizzard_AuraContainerFrameProviders.lua:88-90) and ApplyVisibility calls SetShown(secretwrap(...))
+-- (Blizzard_CustomAuraButton.lua:698), which adds that aspect (SimpleScriptRegionAPIDocumentation.lua:725-728). The client
+-- then refuses OnShow and OnHide handlers on it, as it did on Forever 1.60.1 (71139), because they would reveal its
+-- secret visibility.
+local function Aspected(button)
+	button._shownAspect = true
+	for _, method in ipairs({ "SetScript", "HookScript" }) do
+		local assign = button[method]
+		button[method] = function(self, script, fn)
+			local name = type(script) == "string" and script:lower()
+			if name == "onshow" or name == "onhide" then
+				error("Button:" .. method .. "(): Cannot assign script handler for '" .. name .. "' (blocked by secret aspects)", 2)
+			end
+			return assign(self, script, fn)
+		end
+	end
+end
+
 local function Button(env, c, button)
+	Aspected(button)
+	button._layoutForbidden = true
+	Layout(env, button)
 	button._denied = env._auraDenied
 	-- AddAuraShownAnimation: the engine plays the group when the slot's aura appears and stops it when it goes
 	-- (Blizzard_CustomAuraButton.lua:327-337, 694-705); its animations must target the button or a descendant.
@@ -223,10 +294,15 @@ function Slots.Install(env)
 	local create = env.CreateFrame
 	function env.CreateFrame(frameType, name, parent, template)
 		local c = create(frameType, name, parent, template)
+		c._layoutForbidden = type(parent) == "table" and parent._layoutForbidden == true or nil
+		Layout(env, c)
 		if frameType ~= "AuraContainer" then
 			return c
 		end
 		c._slots = {}
+		c:SetScript("OnShow", function(self)
+			self._rebuild = env._slotSight or nil
+		end)
 		function c.SetUnit(self, unit) self._unit = unit end
 		function c.SetEnabled(self, on)
 			self._enabled = on
@@ -236,13 +312,6 @@ function Slots.Install(env)
 		function c.SetAuraSlotEnabled(self, key, on)
 			self._slots[key].disabled = not on
 			Slots.Feed(env, self)
-		end
-		-- A container with an aura group forbids untrusted layout scripts, so no container without one may anchor to it
-		-- (Blizzard_CustomAuraContainer.lua:317-324).
-		local point = c.SetPoint
-		function c.SetPoint(self, at, other, ...)
-			assert(not (type(other) == "table" and other._forbidLayout and not self._forbidLayout), "anchor target forbids untrusted layout scripts")
-			return point(self, at, other, ...)
 		end
 		function c.AddAuraSlot(self, key, filter, options)
 			assert(type(key) == "string" and key ~= "" and not self._slots[key], "aura slot keys are unique non-empty strings")
@@ -264,7 +333,7 @@ function Slots.Install(env)
 				if options.initializeFrame then options.initializeFrame(button) end
 				group.frames[i], group.slots[i] = button, { frame = button }
 			end
-			self._groups[key], self._forbidLayout = group, true
+			self._groups[key], self._layoutForbidden = group, true
 			Slots.Feed(env, self)
 		end or nil
 		function c.AddItemEnchantment(self, slot)
@@ -281,12 +350,18 @@ function Slots.Install(env)
 	end
 end
 
+local function Hears(env, c)
+	return not env._slotSight or c:IsVisible()
+end
+
 -- Set(env, unit, auras) gives the unit these auras (each { id, count, harmful, mine }) and feeds every slot, as a
 -- UNIT_AURA would. Change a count on the same table for an update; a new table is a new aura.
 function Slots.Set(env, unit, auras)
 	env._slotAuras[unit] = auras
 	for _, c in ipairs(env._slotContainers) do
-		Slots.Feed(env, c)
+		if Hears(env, c) then
+			Slots.Feed(env, c)
+		end
 	end
 end
 
@@ -295,8 +370,93 @@ end
 function Slots.Enchant(env, slot, enchant)
 	env._slotEnchants[slot] = enchant
 	for _, c in ipairs(env._slotContainers) do
-		Slots.Feed(env, c)
+		if Hears(env, c) then
+			Slots.Feed(env, c)
+		end
 	end
+end
+
+local function Rebuild(env, c)
+	for _, slot in pairs(c._slots) do
+		if slot.assigned ~= nil then
+			slot.aura = nil
+			Slots.Show(env, c, slot, nil)
+		end
+	end
+	for _, group in pairs(c._groups or {}) do
+		for _, slot in ipairs(group.slots) do
+			if slot.assigned ~= nil then
+				Slots.Show(env, c, slot, nil)
+			end
+		end
+	end
+	Feed(env, c)
+end
+
+-- Rebuild(env) is the next update of every container that showed again while env._slotSight was set.
+function Slots.Rebuild(env)
+	for _, c in ipairs(env._slotContainers) do
+		if c._rebuild and c:IsVisible() then
+			c._rebuild = nil
+			Slots.Engine(env, Rebuild, env, c)
+		end
+	end
+end
+
+-- Readings(env) answers C_UnitAuras.GetUnitAuraBySpellID from the helpful auras Set gave each unit, as the client reads them out of combat,
+-- and GetAuraDataBySpellName by name and filter: one instance id per aura table, the priest's own unless the aura says mine = false, its
+-- count as applications, and no expiration time for an aura with no duration.
+function Slots.Readings(env)
+	local ids, serial = setmetatable({}, { __mode = "k" }), 0
+	env.C_UnitAuras = env.C_UnitAuras or {}
+	env.C_UnitAuras.GetUnitAuraBySpellID = function(unit, id)
+		for _, a in ipairs(env._slotAuras[unit] or {}) do
+			if a.id == id and not a.harmful then
+				if not ids[a] then serial = serial + 1 ids[a] = serial end
+				local length = a.duration or 0
+				return { auraInstanceID = ids[a], spellId = id, applications = a.count or 0, sourceUnit = a.mine == false and "party9" or "player", expirationTime = length > 0 and (a.start or 0) + length or 0, duration = length }
+			end
+		end
+	end
+	-- GetAuraDataBySpellName(unit, name, filter) answers from every aura Set gave the unit, harmful ones too: the first whose spell's
+	-- name (C_Spell.GetSpellName) matches and that passes the filter string, HELPFUL when none is given, so "HARMFUL|PLAYER" skips
+	-- another caster's copy of the same debuff.
+	env.C_UnitAuras.GetAuraDataBySpellName = function(unit, name, filter)
+		for _, a in ipairs(env._slotAuras[unit] or {}) do
+			if Matches(a, filter or "HELPFUL") and env.C_Spell and env.C_Spell.GetSpellName(a.id) == name then
+				if not ids[a] then serial = serial + 1 ids[a] = serial end
+				local length = a.duration or 0
+				return { auraInstanceID = ids[a], spellId = a.id, applications = a.count or 0, sourceUnit = a.mine == false and "party9" or "player", expirationTime = length > 0 and (a.start or 0) + length or 0, duration = length }
+			end
+		end
+	end
+end
+
+-- Deliver(env, unit, auras) sets the unit's auras and fires the UNIT_AURA the client sends for that unit alone: the auras it gained and
+-- the ones it lost (by Readings' instance ids), or a full update when the list is cleared.
+function Slots.Deliver(env, unit, auras)
+	local kept, removed = {}, {}
+	for _, a in ipairs(auras or {}) do kept[a] = true end
+	for _, a in ipairs(env._slotAuras[unit] or {}) do
+		local read = not kept[a] and not a.harmful and env.C_UnitAuras.GetUnitAuraBySpellID(unit, a.id)
+		if read then removed[#removed + 1] = read.auraInstanceID end
+		kept[a] = nil
+	end
+	local fresh = {}
+	for _, a in ipairs(auras or {}) do
+		if kept[a] then fresh[#fresh + 1] = a end
+	end
+	Slots.Set(env, unit, auras)
+	if not auras then
+		env.FireEvent("UNIT_AURA", unit, { isFullUpdate = true })
+		return
+	end
+	local added = {}
+	for _, a in ipairs(fresh) do
+		local read = not a.harmful and env.C_UnitAuras.GetUnitAuraBySpellID(unit, a.id)
+		if read then added[#added + 1] = { spellId = a.id, auraInstanceID = read.auraInstanceID } end
+	end
+	env.FireEvent("UNIT_AURA", unit, { isFullUpdate = false, addedAuras = added, removedAuraInstanceIDs = removed })
 end
 
 return Slots

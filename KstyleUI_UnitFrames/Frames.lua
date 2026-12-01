@@ -724,13 +724,17 @@ function Frames.Relayout(uf)
 		end
 		if (uf.s.auraSimple or "") ~= "" then ns.Auras.Apply(view) else ns.Auras.Place(view) end
 		local cb, cx, cy, cw, ch = view.castbar
+		local waited = cb and cb.noRoom
 		if cb and g.cast then
 			cx, cy, cw, ch = g.cast.x, g.cast.y, g.cast.w, g.cast.h
 		elseif cb and uf.kind == "pet" then
 			cx, cy = g.panel.x, math.max(slot.h, g.medal and g.medal.y + g.medal.h or 0) + PET_CAST_GAP
 			cw, ch = uf.s.castbarWidth > 0 and uf.s.castbarWidth or g.panel.w, uf.s.castbarHeight
 		elseif cb and uf.s.inlineCast and (g.form == "slab" or g.form == "plate") then
-			cx, cy, cw, ch = g.panel.x, slot.h + SLAB_CAST_GAP, g.panel.w, SLAB_CAST_H
+			local pixel = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(button)
+			local reserve = math.floor((SLAB_CAST_GAP + SLAB_CAST_H) / pixel + 1e-6) * pixel
+			cx, cy, cw = g.panel.x, slot.h + SLAB_CAST_GAP, g.panel.w
+			ch = K.Widgets.Snap(button, slot.h) + reserve - K.Widgets.Snap(button, cy)
 		end
 		if cx then
 			cb.frame:ClearAllPoints()
@@ -750,6 +754,9 @@ function Frames.Relayout(uf)
 		elseif cb then
 			cb.noRoom = true
 			cb.frame:Hide()
+		end
+		if waited and not cb.noRoom then
+			ns.CastBars.Resume(cb)
 		end
 		FitCard(view)
 		if view.chip then

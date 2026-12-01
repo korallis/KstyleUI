@@ -118,7 +118,7 @@ do
 	ns.SlabMedals.Rest()
 	assert(rim.fire:GetAlpha() == (ns.Slab.Resting() and 0 or 1), "the fire follows the crest's rest")
 	assert(Updating(ns.SlabTrackers.state.forms.crest.frame) == 0, "nothing runs OnUpdate")
-	for _, key in ipairs({ "crestShout", "crestOpening", "crestEnrage", "crestCooldowns", "crestThreat", "crestHipLeft", "crestHipRight", "crestFootLeft", "crestFootRight", "crestTankGlow", "crestKill", "crestSwing" }) do
+	for _, key in ipairs({ "crestShout", "crestOpening", "crestEnrage", "crestCooldowns", "crestThreat", "crestHipLeft", "crestHipRight", "crestFootLeft", "crestFootRight", "crestTankGlow", "crestKill", "crestSwing", "crestRail" }) do
 		K.Options.Write("ActionBars", key, false)
 	end
 	env.RunTimers()
@@ -145,6 +145,9 @@ do
 	env._cooling[20271] = true
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	assert(AB.W.LastCall(shown[3].timer, "SetCooldownFromDurationObject") and AB.W.LastCall(shown[3].bar, "SetTimerDuration"), "Judgement's hammer charges over its cooldown")
+	env._cooling[20271] = nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(AB.W.LastCall(shown[3].timer, "SetCooldownFromDurationObject")[1].finish == 0, "a reset the client reports on SPELL_UPDATE_COOLDOWN, such as Cold Snap's or Preparation's, ends the timer at once")
 	assert(shown[4].lit.container._unit == "target", "the judged medal watches the target")
 	Slots.Set(env, "target", { { id = 20185, count = 0, harmful = true, mine = true, start = 0, duration = 10 } })
 	assert(Lit(shown[4]), "your Judgement on the target lights it")
@@ -190,11 +193,14 @@ do
 end
 
 -- Major cooldowns: the newest burns on the rim and each running family the character has lights its sigil, each in
--- its own place below the emblem; a family it lacks (another race's racial, an unlearned talent) takes no place.
+-- its own place below the emblem; a family it lacks (another race's racial, an unlearned talent) takes no place. The crest rail carries a rogue's long
+-- cooldowns while it shows, and the vial holds Blade Flurry without Adrenaline Rush, so the rim is read with both switched off.
 do
 	local env, K, ns = New("ROGUE", { 13877, 5277 })
+	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	local rim = Pieces(ns)[5]
-	assert(rim and rim.sigils and #rim.sigils == 17, "a rogue with Blade Flurry gets the cooldown rim: one slot for each of its seven families, the racials and the potions")
+	assert(rim and rim.sigils and #rim.sigils == 8, "a rogue with Blade Flurry gets the cooldown rim: one slot for each of its seven families and the potions, none for a racial it lacks")
 	local placed = {}
 	for _, b in ipairs(rim.sigils) do placed[#placed + 1] = b.at and b.family.sigil or nil end
 	assert(table.concat(placed, ",") == "Flurry,Evade,Potion", "only Blade Flurry, Evasion and the potions take places: " .. table.concat(placed, ","))
@@ -204,6 +210,24 @@ do
 	env.RunTimers()
 	assert(not Pieces(ns)[5], "its switch hides it")
 	Clean(env, K, "cooldowns")
+end
+
+-- Eureka!, the gnome racial, has its own spell for each class that has it on Forever (the 71091 cooldown sets: rogue
+-- 1259812, warrior 1259813, mage 1259817, warlock 1259821, priest 1259823); each class's crest rail holds its long
+-- cooldowns, so each one stands as a round medal on the rail's second rail and lights the shared Gear sigil.
+for _, case in ipairs({ { "ROGUE", 1259812 }, { "WARRIOR", 1259813 }, { "MAGE", 1259817 }, { "WARLOCK", 1259821 }, { "PRIEST", 1259823 } }) do
+	local class, eureka = case[1], case[2]
+	local env, K, ns = New(class, { eureka })
+	local gear
+	for _, p in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
+		for _, seat in ipairs(p.spare or {}) do
+			if seat.key == "eureka" and seat.small then gear = seat.crowned end
+		end
+	end
+	assert(gear, class .. ": Eureka! " .. eureka .. " stands on the crest rail's second rail")
+	Slots.Set(env, "player", { { id = eureka, count = 0, icon = 136243, start = 0, duration = 8 } })
+	assert(gear:IsShown(), class .. ": its Eureka! lights the Gear sigil")
+	Clean(env, K, class .. " Eureka!")
 end
 
 -- Stances and stealth: every known choice is built out of combat, the form picks which shows, in combat too.
@@ -227,6 +251,9 @@ end
 
 do
 	local env, K, ns = New("ROGUE", { 5171, 1943, 1833, 1856 })
+	-- Vanish counts on the shoulder in Stealth only while neither the crest rail nor the rogue's vial holds it.
+	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	env.GetShapeshiftFormID = function() return env._form end
 	env._form = 30
 	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
@@ -345,6 +372,9 @@ end
 -- sized Ambush and Vanish medals, and a motion change the engine must take waits for the restriction to end.
 do
 	local env, K, ns = New("ROGUE", { 5171, 1943, 2842, 8676, 1856, 14144 }, { setup = function(e) e._items = { [16] = 2092 } end })
+	-- Vanish counts on the shoulder in Stealth only while neither the crest rail nor the vial, which holds it before a tree's spell is learned, does.
+	K.Options.Write("ActionBars", "crestRail", false)
+	K.Options.Write("ActionBars", "crestOrb", false)
 	local enchant = {}
 	env.C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return enchant[slot] end }
 	env.GetShapeshiftFormID = function() return env._form end
@@ -370,12 +400,12 @@ do
 	for _, p in ipairs({ ambush, vanish }) do
 		assert((p:GetWidth() or 0) > 0 and (p.lit.bar:GetWidth() or 0) > 0 and ((p.ghost or p.lit.glow):GetWidth() or 0) > 0, "and each is sized, its object too")
 	end
-	local mirror = Pieces(ns)[8].lit.awake.lit
+	local mirror = (Pieces(ns)[8].lit.awake or Pieces(ns)[8].lit.flareGate).lit
 	K.Options.Write("Medallions", "motion", "calm")
 	assert(mirror.full == true, "the engine keeps its fire while auras are secret")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
-	assert(mirror.full == false, "and takes the change once the restriction ends, still in combat")
+	assert(mirror.full == "calm", "and takes the change once the restriction ends, still in combat: Calm keeps the flares and drops the fire")
 	Clean(env, K, "auras secret")
 end
 
@@ -423,11 +453,200 @@ do
 	end
 	local n = 0
 	for _, count in pairs(lines) do
-		assert(count <= 5, "the row wraps at five medals a line")
+		assert(count <= 10, "the row wraps at ten medals a line")
 		n = n + 1
 	end
-	assert(n == 3, "seven medals stand in two lines and the cooldown sigils on a line of their own")
+	assert(n == 2, "seven medals stand in one line and the cooldown sigils on a line of their own")
 	Clean(env, K, "frames paladin")
+end
+
+-- Frames: a centred strip above the player cast bar, each medal on a square plate (crest audit C11). The cast bar
+-- comes from the unit frames, which may enable after the action bars.
+do
+	local env, K, ns = New("WARRIOR", { 25289, 20662, 2687 }, { frames = true })
+	env._resolveRects = true
+	local cast = env.CreateFrame("Frame", nil, env.UIParent)
+	cast:SetSize(347, 30)
+	cast:SetPoint("BOTTOM", env.UIParent, "BOTTOM", 120, 300)
+	local Element = K.Layout.Element
+	K.Layout.Element = function(key)
+		return key == "unitframes.castbar.player" and { frame = cast } or Element(key)
+	end
+	K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
+	env.RunTimers()
+	local shown, form = Pieces(ns, "row")
+	local left, right, bottom = math.huge, -math.huge, math.huge
+	for _, plate in ipairs(form.plates) do
+		local x, y, w = plate[1]:GetRect()
+		local s = plate[1]:GetEffectiveScale()
+		left, right, bottom = math.min(left, x * s), math.max(right, (x + w) * s), math.min(bottom, y * s)
+	end
+	local cx = cast:GetCenter() * cast:GetEffectiveScale()
+	assert(math.abs((left + right) / 2 - cx) < 0.5, "the strip is centred on the cast bar: " .. (left + right) / 2 .. " against " .. cx)
+	assert(bottom >= cast:GetTop() * cast:GetEffectiveScale(), "the strip stands above the cast bar")
+	local plates = 0
+	for _, plate in ipairs(form.plates) do
+		if plate[1]:IsShown() then
+			plates = plates + 1
+			local px, py = plate[2]:GetCenter()
+			local under
+			for _, piece in pairs(shown) do
+				local mx, my = piece:GetCenter()
+				under = under or math.abs(px - mx) < 0.01 and math.abs(py - my) < 0.01
+			end
+			assert(under, "plate " .. plates .. " sits under a medal")
+			assert(plate[2]:GetWidth() < plate[1]:GetWidth(), "a plate has an edge round its fill")
+		end
+	end
+	assert(plates == 5, "a square plate under each of Battle Shout, the opening, Enrage, threat and the swing, got " .. plates)
+	Clean(env, K, "frames strip")
+end
+
+-- Frames: the strip stands clear of the class resource row and the swing timer (KSTY-325: a plate and its medal covered
+-- the middle pips). The row's pieces and their auras reach up to one row height past its box on every side. The strip's art reaches past
+-- its plates: a medal's dark shade is 1.9 medals across (SlabMedals.lua SHADE) and shows to seven eighths of its radius
+-- (Media/Textures/Glow.png's alpha is under 2% of full in the outer eighth), and a cooldown sigil stands on the strip's
+-- upper line in 18-unit steps from its first column. A bar counts only while its drawn part shows, and the strip follows a
+-- bar's own show, hide and move with no layout callback, as a druid's form, an idle swing timer, a visibility rule or a
+-- link changes them. Each bar is a holder with its drawn part inside, as both modules build them. The bars keep the Frames
+-- layout's spacing in root units (Core/Setup/Layouts.lua): the row 5.5 units above the cast bar, the swing timer 8 above it.
+local SHADE = 26 * 1.9 * 7 / 16 - 13
+
+local function Clearance(known)
+	local env, K, ns = New("WARRIOR", known, { frames = true })
+	env._resolveRects = true
+	AB.Hiding(env)
+	local function Bar(w, h, y)
+		local holder = env.CreateFrame("Frame", nil, K.Scale.Root())
+		holder:SetSize(w, h)
+		holder:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, y)
+		holder.drawn = env.CreateFrame("Frame", nil, holder)
+		holder.drawn:SetAllPoints(holder)
+		return holder
+	end
+	local c = { env = env, K = K, ns = ns, CAST = "unitframes.castbar.player", ROW = "unitframes.resource", SWING = "meters.swing" }
+	c.bars, c.live = { [c.CAST] = Bar(347, 30, 300), [c.ROW] = Bar(120, 14, 335.5), [c.SWING] = Bar(260, 14, 357.5) }, {}
+	local Element, Live = K.Layout.Element, K.Layout.Live
+	K.Layout.Element = function(key)
+		return c.bars[key] and { frame = c.bars[key] } or Element(key)
+	end
+	K.Layout.Live = function(key)
+		if c.bars[key] then return c.live[key] == true end
+		return Live(key)
+	end
+	K.Callbacks.Fire("ModuleChanged", "UnitFrames", true)
+	env.RunTimers()
+	local _, form = Pieces(ns, "row")
+	local scale = form.frame:GetEffectiveScale()
+	c.gap, c.pad, c.unit = ns.SlabMedals.GAP * scale, SHADE * scale, K.Scale.Root():GetEffectiveScale()
+	function c.Top(key)
+		return c.bars[key]:GetTop() * c.bars[key]:GetEffectiveScale()
+	end
+	function c.Plates()
+		local left, right, bottom = math.huge, -math.huge, math.huge
+		for _, plate in ipairs(form.plates) do
+			if plate[1]:IsShown() then
+				local x, y, w = plate[1]:GetRect()
+				local s = plate[1]:GetEffectiveScale()
+				left, right, bottom = math.min(left, x * s), math.max(right, (x + w) * s), math.min(bottom, y * s)
+			end
+		end
+		return left, right, bottom
+	end
+	function c.Strip(expected, what)
+		local left, right, bottom = c.Plates()
+		local cx = c.bars[c.CAST]:GetCenter() * c.bars[c.CAST]:GetEffectiveScale()
+		assert(math.abs((left + right) / 2 - cx) < 0.5, what .. ": the strip stays centred on the cast bar")
+		assert(math.abs(bottom - expected) < 0.01, what .. ": the strip's bottom is " .. bottom .. ", expected " .. expected)
+	end
+	-- Puts a bar's left edge at a screen x, as a link moving it would, with no layout callback.
+	function c.Move(key, left)
+		local root = K.Scale.Root()
+		local bar = c.bars[key]
+		local bottom = bar:GetBottom() - root:GetBottom()
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", left / c.unit - root:GetLeft(), bottom)
+	end
+	return c
+end
+
+do
+	local c = Clearance({ 25289, 20662, 2687 })
+	local K, bars, live, CAST, ROW, SWING = c.K, c.bars, c.live, c.CAST, c.ROW, c.SWING
+	local above = { row = c.Top(ROW) + 14 * c.unit + c.pad, swing = c.Top(SWING) + c.pad, cast = c.Top(CAST) + c.gap }
+	c.Strip(above.cast, "nothing in its column")
+	live[ROW] = true
+	K.Callbacks.Fire("LayoutChanged", ROW)
+	c.Strip(above.row, "a pip row in its column")
+	live[SWING] = true
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	c.Strip(above.swing, "the swing timer above the pip row")
+	bars[SWING].drawn:Hide()
+	c.Strip(above.row, "an idle swing timer, its bars hidden, reserves nothing")
+	bars[SWING].drawn:Show()
+	c.Strip(above.swing, "a swing showing the bars lifts the strip over them")
+	bars[SWING]:Hide()
+	c.Strip(above.row, "a swing timer its visibility rule hides reserves nothing")
+	bars[SWING]:Show()
+	c.Strip(above.swing, "the swing timer shown again")
+	live[SWING] = false
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	c.Strip(above.row, "the swing timer turned off")
+	bars[ROW].drawn:Hide()
+	c.Strip(above.cast, "a caster-form druid's row, nothing drawn, reserves nothing")
+	bars[ROW].drawn:Show()
+	c.Strip(above.row, "the row drawn again in cat form")
+	local left = c.Plates()
+	c.Move(ROW, left - c.pad / 2 - 120 * c.unit)
+	c.Strip(above.row, "a pip row just left of the plates, under a medal's shade")
+	c.Move(ROW, left - c.pad - 7 * c.unit - 120 * c.unit)
+	c.Strip(above.row, "a pip row beside the shade, its pieces reaching under it")
+	c.Move(ROW, left - c.pad - 15 * c.unit - 120 * c.unit)
+	c.Strip(above.cast, "a pip row past the shade's and its pieces' reach")
+	c.Move(ROW, left - 400 * c.unit)
+	c.Strip(above.cast, "the pip row moved out of its column by a link")
+	live[SWING] = true
+	K.Callbacks.Fire("ModuleChanged", "Meters", true)
+	c.Strip(above.swing, "a swing timer and no pip row, as a warlock")
+	-- A frame scaled by a secret answers its effective scale as one (SecretReturnsForAspect Scale,
+	-- SimpleFrameAPIDocumentation.lua); the strip leaves that bar out too.
+	bars[SWING].drawn.GetEffectiveScale = function()
+		return c.env.Secret(1)
+	end
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	c.Strip(above.cast, "a swing timer scaled by a secret")
+	bars[SWING].drawn.GetEffectiveScale = nil
+	K.Callbacks.Fire("LayoutChanged", SWING)
+	c.Strip(above.swing, "the swing timer's scale readable again")
+	-- A frame anchored to a secret answers its edges as secrets (SecretWhenAnchoringSecret,
+	-- SimpleScriptRegionAPIDocumentation.lua); the strip leaves it out rather than measure it.
+	local feed = c.env.CreateFrame("StatusBar", nil, K.Scale.Root())
+	feed:SetSize(260, 14)
+	feed:SetPoint("BOTTOM", K.Scale.Root(), "BOTTOM", 120, 357.5)
+	feed:SetMinMaxValues(0, 1)
+	feed:SetValue(c.env.Secret(1))
+	bars[SWING]:ClearAllPoints()
+	bars[SWING]:SetAllPoints(feed)
+	c.Strip(above.cast, "a swing timer anchored to a secret")
+	Clean(c.env, K, "frames strip clearance")
+end
+
+-- One medal and two cooldown sigils, the second 18 units right of the first column: a pip row whose pieces reach past the
+-- medal's shade but under the second sigil's is cleared too.
+do
+	local c = Clearance({ 1719 })
+	local sigils = 0
+	for _, piece in pairs(c.ns.SlabTrackers.state.forms.row.pieces) do
+		for _, sigil in ipairs(piece:IsShown() and piece.sigils or {}) do
+			sigils = sigils + (sigil.at and 1 or 0)
+		end
+	end
+	local _, right = c.Plates()
+	assert(sigils == 2 and right - c.Plates() < 26.01 * c.ns.SlabTrackers.state.forms.row.frame:GetEffectiveScale(), "the strip shows one plate and two sigils")
+	c.live[c.ROW] = true
+	c.Move(c.ROW, right + c.pad + 15 * c.unit)
+	c.Strip(c.Top(c.ROW) + 14 * c.unit + c.pad, "a pip row under the second sigil")
+	Clean(c.env, c.K, "sparse strip clearance")
 end
 
 -- A shaman's Spirit Poles under Frames: the row stands above the poles, not on their spires.
@@ -469,7 +688,7 @@ do
 	ns.SlabTrackers.Register("ROGUE", {
 		{ key = "crestPoisons", seat = "left", feed = "aura", spells = { 5171 }, place = function(piece, anchor, _, x, cell)
 			ns.SlabMedals.Place(piece, anchor, x, 0)
-			return cell + 3
+			return cell + ns.SlabMedals.LINE - 2
 		end },
 		{ key = "crestPoisons", seat = "right", feed = "aura", spells = { 1943 } },
 	})
@@ -477,8 +696,8 @@ do
 	local pieces = ns.SlabTrackers.state.forms.row.pieces
 	local after = pieces[(n + 2) .. ":1"]
 	local _, _, _, x, y = after:GetPoint(1)
-	local cx, cy = ns.SlabMedals.Cell(5)
-	assert(pieces[(n + 1) .. ":1"]:IsVisible() and math.abs(x - cx) < 1 and math.abs(y - cy) < 1 and cy > 0, "after a three-cell piece at cell 2 the next medal starts the second line")
+	local cx, cy = ns.SlabMedals.Cell(ns.SlabMedals.LINE)
+	assert(pieces[(n + 1) .. ":1"]:IsVisible() and math.abs(x - cx) < 1 and math.abs(y - cy) < 1 and cy > 0, "after a piece filling the rest of the line from cell 2 the next medal starts the second line")
 	Clean(env, K, "custom cells")
 end
 
@@ -710,13 +929,17 @@ for _, frames in ipairs({ false, true }) do
 	Clean(env, K, "pips " .. tostring(frames))
 end
 
+-- A rogue with Cold Blood and poisons gets the right foot's poison choice: Deadly Poison's stacks on the target, in pips.
 do
 	local env, K, ns = New("ROGUE", { 2842, 14177 })
+	local foot
 	for _, piece in pairs(ns.SlabTrackers.state.forms.crest.pieces) do
-		if piece.spec.seat == "footRight" and piece.spec.feed == "aura" and piece.spec.unit == "target" and piece.spec.spells[1] == 2818 then
-			assert(not piece.lit.count and piece.spec.pips == 5, "the poison foot counts its stacks in pips")
+		if piece.spec.key == "crestFootRight" and piece.spec.feed == "aura" and piece.spec.unit == "target" and piece.spec.spells[1] == 2818 then
+			foot = piece
 		end
 	end
+	assert(foot, "the right foot tracks Deadly Poison on the target")
+	assert(not foot.lit.count and foot.spec.pips == 5, "the poison foot counts its stacks in pips")
 	Clean(env, K, "foot pips")
 end
 
@@ -724,7 +947,7 @@ end
 do
 	local env, K, ns = New("WARRIOR", { 6673 })
 	local lit = Pieces(ns)[1].lit
-	local flare = lit.awake.lit.flare
+	local flare = lit.flareGate.lit.flare
 	Slots.Set(env, "player", { { id = 6673, count = 0 } })
 	assert(flare.play:IsPlaying(), "the first shout flares")
 	flare.play:Stop()
@@ -871,7 +1094,7 @@ for _, size in ipairs(SIZES) do
 end
 
 -- Every class's cooldown families wear a sigil that ships (the shared racials and potions are proved by the rogue's
--- seventeen above): a family with none would drop the whole cooldown row, which the build's pcall only logs.
+-- eighteen above): a family with none would drop the whole cooldown row, which the build's pcall only logs.
 for _, class in ipairs({ "WARRIOR", "PALADIN", "ROGUE", "HUNTER", "MAGE", "WARLOCK", "PRIEST", "DRUID", "SHAMAN" }) do
 	local env, K, ns = New(class, {})
 	local families = 0

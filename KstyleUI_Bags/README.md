@@ -17,6 +17,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 - Windows handle Escape with their own key handler, not `UISpecialFrames`.
 - Blizzard frames this module replaces are hidden only through `KstyleUI.Safe.HideBlizzard`.
 - At load the module only registers itself with `KstyleUI.Modules.Register`. It creates no frames, registers no events and installs no hooks until `Enable` runs. `test-modules-load.lua` checks the frames.
+- `Enable` lays out the bag and bank windows as soon as it builds them. A panel's first restyle runs while it is still 1x1, which caps its corner pad at half its short side; laying the window out sizes the panel, so its next restyle gives the full 16-unit inset. Without that, the bank was 6.4 units shorter, with a 9.6-unit inset, until something restyled every widget. `test-bags-bank.lua` checks it.
 - Every element it shows registers with `KstyleUI.Layout.Register`, and every setting is declared through `KstyleUI.Options.Register`, so the player can resize and customise everything from the settings window.
 - UI comes from `KstyleUI.Widgets`, colours from `KstyleUI.Tokens` and strings from `KstyleUI.L`. Translations live in the core string tables; see Languages in the repository README.
 - Build mode: check that an API exists before calling it, check `issecretvalue` before any comparison, fall back to a safer path when the preferred one is unavailable, and log the path taken with `KstyleUI.DevTest.Log`.

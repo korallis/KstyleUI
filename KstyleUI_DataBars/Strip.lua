@@ -578,7 +578,7 @@ local function PlaceLine(view, s)
 		local layouts = K.Setup.Layouts
 		local left = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar1", "medallions")
 		local right = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar2", "medallions")
-		local ratio = frame:GetWidth() / (left + right + layouts.MEDALLIONS_HUB_GAP)
+		local ratio = frame:GetWidth() / (left + right + layouts.HubGap(K.Scale.Aspect()))
 		view.wingLeft, view.wingRight = left * ratio, right * ratio
 		limits.left = max(0, view.wingLeft - LABEL_GAP)
 		captionGap = seg and glyphRun + pad or sample and TextWidth(sample.dot, dotSize) + 2 * dotGap or LABEL_GAP

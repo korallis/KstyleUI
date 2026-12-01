@@ -1,0 +1,20 @@
+-- test-hud-bar-shapes-raid-readable-return.lua: returning from the Readable look keeps the focus clear and restores the Forged HUD size.
+local Raid = dofile("Tools/regression/hud_raid_card_lib.lua")
+
+local env, K = Raid.New(2560, 1440, "DPS", "HEALER", 25)
+local function Check(look)
+	collectgarbage("collect")
+	return Raid.Check(env, K, "Frames, DPS layout, assigned healer, " .. look .. ", bars 1 and 2 in two rows at 2560x1440 in a raid of 25")
+end
+local before = Check("the Forged look")
+assert(K.Setup.Looks.Apply("Readable"), "the Readable look must apply")
+env.RunTimers()
+Check("the Readable look")
+collectgarbage("collect")
+assert(K.Setup.Looks.Apply("Forged"), "the Forged look must apply")
+env.RunTimers()
+local _, height = Raid.Tile(env)
+assert(math.abs(height - 36) < 1, "the Forged look must draw 36-unit raid rows, drew " .. height)
+local after = Check("the Forged look restored")
+assert(after == before, "going back to the Forged look must give back the size " .. before .. ", took " .. after)
+print("hud bar shapes raid readable return ok")

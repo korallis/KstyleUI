@@ -1,4 +1,4 @@
--- Pips.lua: the class-themed combo point row over the plain pips' places for Frames, Widgets.ClassPip daggers for a rogue and claws for a cat-form druid, with a glow under the full row; while the Medallions crest's crown shows them the row hides. Under Frames the same row holds the crowns the game feeds, upright Widgets.FedCrown pieces centred on the pips' places (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons, a shaman's Lightning Shield charges as storm orbs) with the same glow at the maximum, standing on the druid bar when it shows (a bear's talons at a cat's claws' size); a build or rebind that meets secret auras waits for the end of combat.
+-- Pips.lua: the class-themed combo point row over the plain pips' places for Frames, Widgets.ClassPip daggers for a rogue and claws for a cat-form druid, with a glow under the full row; while the Medallions crest's crown shows them the row hides. Under Frames the same row holds the crowns the game feeds, upright Widgets.FedCrown pieces centred on the pips' places (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons, a shaman's Lightning Shield charges as storm orbs) with the same glow at the maximum, every lit piece of either row burning its figure's Blender aura at Full, standing on the druid bar when it shows (a bear's talons at a cat's claws' size); a build or rebind that meets secret auras waits for the end of combat.
 local _, ns = ...
 
 local K = KstyleUI
@@ -123,18 +123,12 @@ local function Build(kind, parent, moving)
 	if not crown then
 		return false
 	end
-	local frame = CreateFrame("Frame", nil, crown.max)
-	frame:SetFrameLevel(parent:GetFrameLevel() + 1)
-	crown.glow = frame:CreateTexture(nil, "ARTWORK")
-	crown.glow:SetAllPoints(frame)
-	crown.glow:SetTexture((Tokens.Texture("glow")))
-	crown.glow:SetBlendMode("ADD")
 	local set = Widgets.ClassPipSet(kind, 90)
-	crown.glow:SetVertexColor(Tokens.Color(set.glowColor))
+	crown.glow, crown.glowFrame = crown:AtMax(parent:GetFrameLevel() + 1, "glow", set.glowColor)
 	for i = 1, kind ~= "PALADIN" and #angles or 0 do
 		local button = crown.container:AddAuraSlot("heat" .. i, crown.c.filter, crown.options)
 		pcall(button.EnableMouse, button, false)
-		button:SetAllPoints(frame)
+		button:SetAllPoints(crown.glowFrame)
 		local bar = Heat(Glow(button, set, i), #angles)
 		bar.fed = true
 		crown.feeds[#crown.feeds + 1] = { button = button, bar = bar, low = i - 1, ease = true }
@@ -154,7 +148,7 @@ function Pips.Fed(class, parent)
 		if crown then
 			crown:SetShown(name == kind)
 			crown:Listen(OWNER .. ":" .. name, name == kind)
-			pending = not crown:SetMotion(moving) or pending
+			pending = not crown:SetMotion(moving, Effects.Allows("ambient")) or pending
 		end
 	end
 	Warm()
@@ -178,16 +172,15 @@ function Pips.Layout(cells, size, spacing, floor)
 			x = x < 0 and -Widgets.Snap(parent, -x) or Widgets.Snap(parent, x)
 			p.frame:ClearAllPoints()
 			if floor then
-				p.frame:SetPoint("BOTTOM", floor, "TOP", x, Widgets.Snap(parent, 1))
+				p.frame:SetPoint("BOTTOM", floor, "TOP", x, 0)
 			else
 				p.frame:SetPoint("CENTER", cells[3], "CENTER", x, 0)
 			end
 		end
 		crown:Layout(art)
-		local glow = crown.glow:GetParent()
-		glow:ClearAllPoints()
-		glow:SetPoint("TOPLEFT", crown.pips[1].frame, "CENTER", -Widgets.Snap(parent, half), Widgets.Snap(parent, half))
-		glow:SetPoint("BOTTOMRIGHT", crown.pips[n].frame, "CENTER", Widgets.Snap(parent, half), -Widgets.Snap(parent, half))
+		crown.glowFrame:ClearAllPoints()
+		crown.glowFrame:SetPoint("TOPLEFT", crown.pips[1].frame, "CENTER", -Widgets.Snap(parent, half), Widgets.Snap(parent, half))
+		crown.glowFrame:SetPoint("BOTTOMRIGHT", crown.pips[n].frame, "CENTER", Widgets.Snap(parent, half), -Widgets.Snap(parent, half))
 	end
 	if not state.theme then
 		return
@@ -210,14 +203,15 @@ function Pips.Set(points, animate)
 	local was = points
 	if state.seen then
 		was = state.points
-		if not IsSecret(points) and not IsSecret(was) and points == was and (animate or Effects.Allows("flare") == state.flare) then
+		if not IsSecret(points) and not IsSecret(was) and points == was
+			and (animate or Effects.Allows("flare") == state.flare and Effects.Allows("ambient") == state.burning) then
 			return
 		end
 	end
-	state.points, state.seen, state.flare = points, true, Effects.Allows("flare")
+	state.points, state.seen, state.flare, state.burning = points, true, Effects.Allows("flare"), Effects.Allows("ambient")
 	local moving = animate and state.flare
 	for _, p in ipairs(state.pips) do
-		p:Set(points, was, moving, false)
+		p:Set(points, was, moving, false, state.burning)
 	end
 	local row = state.row
 	row.now.anim:Stop()

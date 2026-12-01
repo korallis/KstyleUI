@@ -30,7 +30,7 @@ local TOGGLE = [[
 	return nil, true
 ]]
 local CLOSE = [[ local menu = control:GetFrameRef("menu") if menu then menu:Hide() end ]]
-local CLEAR = [[ self:ClearBindings() ]]
+local CLEAR = [[ self:ClearBindings() self:Hide() ]]
 local NEXT = [[
 	if down then return false end
 	local page = control:GetAttribute("page")
@@ -55,8 +55,7 @@ local function Tooltip(tip)
 end
 
 local function Build()
-	local root = K.Scale.Root()
-	local crest = CreateFrame("Button", "KstyleUI_CrestTravel", root, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
+	local crest = CreateFrame("Button", "KstyleUI_CrestTravel", ns.Slab.Gate(), "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
 	crest:SetFrameStrata("MEDIUM")
 	crest:RegisterForClicks("AnyUp")
 	crest:SetAttribute("useOnKeyDown", false)
@@ -68,7 +67,7 @@ local function Build()
 end
 
 local function BuildMenu()
-	local menu = CreateFrame("Frame", nil, K.Scale.Root(), "SecureHandlerBaseTemplate")
+	local menu = CreateFrame("Frame", nil, ns.Slab.Gate(), "SecureHandlerBaseTemplate")
 	menu.chrome = Widgets.Chrome(menu, { shape = "panel", fill = "surface", shadow = true, popup = true })
 	menu:SetFrameStrata("DIALOG")
 	menu:SetClampedToScreen(true)
@@ -155,7 +154,7 @@ end
 local function Refresh()
 	pending = false
 	local hub = ns.Slab.hub
-	local active = enabled and ns.Slab.Active() and hub and hub:IsShown() and ns.Config("crestTravel") ~= false and not ns.gamepad
+	local active = enabled and ns.Slab.Active() and ns.Slab.CrestShown() and ns.Config("crestTravel") ~= false and not ns.gamepad
 	if not active then
 		if Travel.crest then Travel.crest:Hide() end
 		if Travel.menu then Travel.menu:Hide() end

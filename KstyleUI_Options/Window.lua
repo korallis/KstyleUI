@@ -620,6 +620,7 @@ local function Build()
 		Preview.Refresh(preview)
 		ns.Changed()
 	end)
+	K.Callbacks.Register("ProfileDeleted", OWNER, ns.Changed)
 	local ok = pcall(K.Callbacks.Register, "LayoutChanged", OWNER, function(_, key)
 		if key == Pages.WINDOW_KEY then
 			local scale = win:GetScale()

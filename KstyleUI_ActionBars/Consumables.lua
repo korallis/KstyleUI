@@ -72,6 +72,7 @@ function C.Dock()
 	local defaultWidth = (layouts.Aspect(class, style, name, key) or layouts.Style(name, key, style) or layouts.Element(key)).width
 	holder:ClearAllPoints()
 	holder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", position.x + width / 2 - reference.x + defaultWidth / 2, position.y - reference.y)
+	ns.Slab.PlaceConsumables()
 end
 
 local function Moved(key, values, merge)
@@ -135,9 +136,10 @@ function C.Apply()
 	if not holder and #selected == 0 and cfg.hideEmpty then applying = false; return end
 	Build()
 	local style, layouts = K.HudStyle.Current(), K.Setup.Layouts
-	local rows, size, gap = layouts.ConsumableGrid(nil, style)
+	local rows, size, gap, perRow = layouts.ConsumableGrid(nil, style)
 	local capacity = cfg.buttons or 12
-	local width, height, columns, used = ns.GridSize(capacity, rows, size, gap)
+	local columns, used = layouts.BarShape(capacity, perRow, rows, cfg.orientation)
+	local width, height = ns.GridSize(columns, used, size, gap)
 	holder:SetSize(width, height)
 	K.Layout.Register(holder, KEY, layouts.Default(KEY), { label = K.L["Consumables bar"], module = "ActionBars", scalable = true, plate = true })
 	K.Layout.SetLive(KEY, ns.running and cfg.enabled)
@@ -197,6 +199,7 @@ function C.Apply()
 		if not record then b.count:SetText(""); b.hotkey:SetText(""); b:ClearCooldown(); b:SetUsable(false) end
 		b:SetShown(i <= capacity and (record ~= nil or #selected == 0 and cfg.hideEmpty == false))
 	end
+	backing:SetAlpha(ns.BackdropAlpha())
 	backing:SetShown(cfg.backing == true)
 	local show = ns.running and cfg.enabled and (#selected > 0 or not cfg.hideEmpty)
 	local driver = not show and "hide" or cfg.combat and cfg.idle and "show" or cfg.combat and "[combat] show; hide" or cfg.idle and "[combat] hide; show" or "hide"
@@ -205,7 +208,12 @@ function C.Apply()
 	C:RefreshFade()
 	C.Counts()
 	C.Update()
+	ns.Slab.PlaceConsumables()
 	applying = false
+end
+
+function C.Tint()
+	if backing then backing:SetAlpha(ns.BackdropAlpha()) end
 end
 
 function C.Refresh()

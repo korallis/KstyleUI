@@ -255,6 +255,7 @@ local DURATIONS = {
 }
 
 Tokens.Smoothing = { enter = "OUT", exit = "IN", loop = "IN_OUT" }
+Tokens.Flicker = { low = 0.6, step = 0.25 }
 
 local EASINGS = {
 	enter = "outCubic",
@@ -415,6 +416,8 @@ local TEXTURES = {
 	medAmbientShaman = { file = "Textures\\Medallions\\AmbientShaman.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 },
 	medAmbientWarlock = { file = "Textures\\Medallions\\AmbientWarlock.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 },
 	medAmbientWarrior = { file = "Textures\\Medallions\\AmbientWarrior.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 },
+	procAura = { file = "Textures\\Medallions\\Auras\\ProcAura.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 },
+	railRing = { file = "Textures\\Medallions\\Auras\\RailRing.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 },
 	medAuraBorder = { file = "Textures\\Medallions\\AuraBorder.png", slice = 8, density = 2 },
 	medBarFill = { file = "Textures\\Medallions\\BarFill.png" },
 	medBarSpark = { file = "Textures\\Medallions\\BarSpark.png" },
@@ -498,23 +501,40 @@ for set, pip in pairs(PIPS) do
 			TEXTURES["pip" .. set .. kind .. angle] = { file = "Textures\\Pips\\Pip" .. set .. kind .. angle .. ".png" }
 		end
 	end
+	if set ~= "Arrow" then
+		for _, name in ipairs(set == "Shard" and { "Shard", "ShardHoly" } or { set }) do
+			for _, angle in ipairs(name == "ShardHoly" and { 90 } or pip[1]) do
+				TEXTURES["auraPip" .. name .. angle] = { file = "Textures\\Auras\\Pips\\" .. name .. angle .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+			end
+		end
+	end
 end
 for _, kind in ipairs({ "", "Steel", "Core", "Glow" }) do
 	for _, angle in ipairs({ 126, 102, 90, 78, 54 }) do
 		TEXTURES["pipSpire" .. kind .. angle] = { file = "Textures\\Pips\\PipSpire" .. kind .. angle .. ".png" }
 	end
 end
+for name, angles in pairs({ Earth = { 126, 90 }, Shard = { 102, 90 }, Fire = { 102, 90, 78 }, Blood = { 54, 90 }, Water = { 78, 90 }, Air = { 54, 90 } }) do
+	for _, angle in ipairs(angles) do
+		TEXTURES["auraPipSpire" .. name .. angle] = { file = "Textures\\Auras\\Pips\\Spire" .. name .. angle .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+	end
+end
 for _, element in ipairs({ "Earth", "Fire", "Water", "Air" }) do
 	TEXTURES["totemRune" .. element] = { file = "Textures\\Totems\\Rune" .. element .. ".png" }
 end
 for _, name in ipairs({
-	"Aegis", "Arcane", "Axe", "Bark", "Bolt", "Brave", "Bubble", "Bulwark", "Crossed", "Crystal", "Curse", "Dash", "Deflect",
-	"Drop", "Evade", "Eye", "Fang", "Farseer", "Feedback", "Flame", "Flurry", "Focus", "Gear", "Ghost", "Grave", "Hand", "Heart",
-	"Horns", "Hourglass", "Infusion", "Innervate", "Lifeline", "Mend", "Moon", "Paw", "Potion", "Regen", "Roots", "Rush",
-	"Sacrifice", "Shade", "Shatter", "Skull", "Smoke", "Star", "Stone", "Sun", "Sweep", "Swift", "Thorns", "Tusks", "Veil", "Voice",
-	"Void", "Volley", "Vortex", "Wall", "Wing"
+	"Aegis", "Aimed", "Arcane", "Axe", "Bark", "BlastWave", "Blink", "Bolt", "Brave", "Bubble", "Bulwark", "Challenge", "Charm", "Chastise", "Coil",
+	"ColdSnap", "Cone", "Crossed", "Crystal", "Curse", "Dash", "Deflect", "Drop", "Escape", "Evade", "Eye", "Fang", "Farseer", "Feedback", "FireBlast",
+	"FireTrap", "Flame", "Flash", "Flurry", "Focus", "FrostNova", "Gear", "Ghost", "Grave", "Hand", "Heart", "Horns", "Hourglass", "IceBarrier", "IceLance",
+	"Inferno", "Infusion", "Innervate", "Intimidate", "Lifeline", "ManaTide", "Mend", "Moon", "Nova", "Paw", "Potion", "Prayer", "Rebirth", "Regen", "Riptide",
+	"Ritual", "Roots", "Rush", "Sacrifice", "Shade", "Shatter", "Skull", "Smoke", "Sniper", "SoulFire", "Soulstone", "Star", "Stomp", "Stone", "Stormstrike",
+	"Strider", "Sun", "Sweep", "Swift", "Thorns", "Tranquil", "Tusks", "Veil", "Voice", "Void", "Volley", "Vortex", "Wall", "Wing"
 }) do
 	TEXTURES["sigil" .. name] = { file = "Textures\\Sigils\\" .. name .. ".png" }
+end
+local RAIL_SIGILS = { "Fang", "Bolt", "Feedback", "Farseer", "Brave", "Mend", "Swift", "Sacrifice", "Infusion", "Lifeline", "Focus", "Moon", "Veil" }
+for _, name in ipairs(RAIL_SIGILS) do
+	TEXTURES["rail" .. name] = { file = "Textures\\Sigils\\Rail\\" .. name .. ".png" }
 end
 for _, name in ipairs({
 	"Ankh", "Bud", "Charge", "Dome", "Faerie", "Fangs", "Fiend", "Growl", "Growth", "Lance", "Mending", "MindOrb", "Moon", "Plague",
@@ -523,13 +543,246 @@ for _, name in ipairs({
 	TEXTURES["figure" .. name] = { file = "Textures\\Figures\\" .. name .. ".png" }
 end
 for _, name in ipairs({
-	"ArcLeft", "ArcPet", "ArcRight", "ArmorArcane", "ArmorFrost", "Bail", "BlackArrow", "Burst", "ChillShard", "Claws",
-	"Coil", "Counter", "Crescents", "Drop", "Edge", "Elements", "Eye", "Facet", "Fangs", "FireTongue", "Frost", "Hawk",
-	"Hook", "Horns", "Hourglass", "Imp", "Intellect", "Leaf", "MarkReticle", "Pack", "Paw", "PolyCurl", "RimLeft",
-	"Serpent", "Siphon", "Succubus", "Swirl", "Tear", "Tongue", "Voidwalker", "Weakness", "Wing"
+	"ArcLeft", "ArcPet", "ArcRight", "ArmorArcane", "ArmorFrost", "Bail", "Beast", "BlackArrow", "Burst", "Cheetah",
+	"ChillShard", "Compass", "Counter", "Elements", "Eye", "Facet", "Fangs", "FireTongue", "Frost", "Haunch", "Hawk", "Horns", "Hound", "Hourglass",
+	"Imp", "Intellect", "Lacerate", "MarkReticle", "Mongoose", "Monkey", "Pack", "PolyCurl", "Raptor", "RimLeft", "Runes",
+	"Scorpid", "Serpent", "Siphon", "Succubus", "Swirl", "Tongue", "Trueshot", "Viper", "ViperSting", "Voidwalker", "Weakness",
+	"Wild", "Wyvern"
 }) do
 	TEXTURES["glyph" .. name] = { file = "Textures\\Glyphs\\" .. name .. ".png" }
 end
+for name, file in pairs({ Family = "Sigils\\Intimidate", Growl = "Figures\\Growl", Tranq = "Sigils\\Drop" }) do
+	TEXTURES["glyph" .. name] = { file = "Textures\\" .. file .. ".png" }
+end
+for _, name in ipairs({
+	"glyphBeast", "glyphBlackArrow", "glyphCheetah", "glyphCompass", "glyphCounter", "glyphHaunch", "glyphHawk", "glyphHound", "glyphLacerate", "glyphMongoose",
+	"glyphMonkey", "glyphPack", "glyphRaptor", "glyphScorpid", "glyphSerpent", "glyphTrueshot", "glyphViper", "glyphViperSting", "glyphWild",
+	"glyphWyvern", "glyphFamily", "glyphTranq", "sigilAimed", "sigilCharm", "sigilDeflect", "sigilFireTrap", "sigilIntimidate", "sigilPaw", "sigilSniper",
+	"sigilStrider", "sigilVolley", "sigilBlink", "sigilFrostNova", "sigilFireBlast", "sigilBlastWave", "sigilColdSnap",
+	"sigilIceBarrier", "sigilIceLance", "sigilCone", "sigilEscape", "sigilCoil", "sigilInferno", "sigilSoulFire", "sigilSoulstone", "sigilRitual"
+}) do
+	TEXTURES[name].forged = true
+end
+TEXTURES.glyphHealthstone = { file = "Textures\\Glyphs\\Facet.png" }
+for name, tint in pairs({ ArmorFrost = false, ArmorArcane = false, Runes = false, Frost = false, MarkReticle = false, ArcRight = true }) do
+	local token = "auraBand" .. name
+	TEXTURES[token] = { file = "Textures\\Auras\\Bands\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, tint = tint }
+	TEXTURES["glyph" .. name].aura = token
+end
+for name, base in pairs({ HornsPet = "Horns", ImpFel = "Imp", VoidwalkerFel = "Voidwalker", SuccubusFel = "Succubus", FangsFel = "Fangs" }) do
+	TEXTURES["glyph" .. name] = { file = TEXTURES["glyph" .. base].file }
+end
+for kind, names in pairs({
+	Glyph = { "Burst", "ChillShard", "Elements", "Eye", "Facet", "Fangs", "FireTongue", "Healthstone", "Horns", "Hourglass", "Imp", "Intellect",
+		"PolyCurl", "Siphon", "Succubus", "Swirl", "Tongue", "Voidwalker", "Weakness", "HornsPet", "ImpFel", "VoidwalkerFel", "SuccubusFel",
+		"FangsFel" },
+	Sigil = { "Arcane", "Crystal", "Curse", "Flame", "Horns", "Hourglass", "Shade", "Void", "Vortex" },
+}) do
+	for _, name in ipairs(names) do
+		local token = "aura" .. kind .. name
+		TEXTURES[token] = { file = "Textures\\Auras\\" .. kind .. "s\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44 }
+		TEXTURES[kind:lower() .. name].aura, TEXTURES[kind:lower() .. name].forged = token, true
+	end
+end
+TEXTURES.auraTrackerSoulWisp = { file = "Textures\\Auras\\Trackers\\SoulWisp.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 }
+TEXTURES.trackerWisp.aura = "auraTrackerSoulWisp"
+for _, name in ipairs({ "auraGlyphFacet", "auraGlyphHealthstone", "auraSigilArcane", "auraSigilCrystal", "auraSigilCurse", "auraSigilFlame",
+	"auraSigilHorns", "auraSigilHourglass", "auraSigilShade", "auraSigilVoid", "auraSigilVortex", "auraTrackerSoulWisp", "auraGlyphBurst",
+	"auraGlyphElements", "auraGlyphEye", "auraGlyphFangs", "auraGlyphHorns", "auraGlyphHourglass", "auraGlyphImp", "auraGlyphSiphon",
+	"auraGlyphSuccubus", "auraGlyphSwirl", "auraGlyphTongue", "auraGlyphVoidwalker", "auraGlyphWeakness", "auraGlyphHornsPet", "auraGlyphImpFel",
+	"auraGlyphVoidwalkerFel", "auraGlyphSuccubusFel", "auraGlyphFangsFel" }) do
+	TEXTURES[name].span = 1.25
+end
+TEXTURES.auraTrackerGust = { file = "Textures\\Auras\\Trackers\\Gust.png", rows = 8, columns = 2, frames = 16, seconds = 1.44 }
+for _, mark in ipairs({
+	{ "sigil", "Sigil", "Sigils\\", { "Bark", "Bolt", "Brave", "Challenge", "Chastise", "Fang", "Farseer", "Feedback", "Flash", "Focus", "Infusion",
+		"Innervate", "Lifeline", "ManaTide", "Mend", "Moon", "Nova", "Prayer", "Rebirth", "Riptide", "Roots", "Sacrifice", "Stormstrike", "Swift", "Tranquil", "Veil" } },
+	{ "figure", "Figure", "Figures\\", { "Ankh", "Bud", "Charge", "Dome", "Faerie", "Fangs", "Fiend", "Growl", "Growth", "Lance", "Mending",
+		"MindOrb", "Moon", "Plague", "Rake", "Reaper", "Renew", "Rip", "Roar", "Shock", "Shroud", "Sprout", "Strike", "Swarm", "Tide", "Wolf" } },
+	{ "tracker", "Tracker", "Trackers\\", { "Flame", "Leaf", "Rune", "Stone" } },
+	{ "totemRune", "TotemRune", "Totems\\Rune", { "Earth", "Fire", "Water", "Air" } },
+	{ nil, "Storm", "Storm\\Storm", { "Orb" } },
+}) do
+	local prefix, kind, path, names = mark[1], mark[2], mark[3], mark[4]
+	for _, name in ipairs(names) do
+		local token = "aura" .. kind .. name
+		TEXTURES[token] = { file = "Textures\\Auras\\" .. path .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+		if prefix then
+			TEXTURES[prefix .. name].aura = token
+		end
+	end
+end
+TEXTURES.auraSocket = { file = "Textures\\Auras\\Socket.png" }
+TEXTURES.orbVesselHuman = { file = "Textures\\Medallions\\Orbs\\VesselHuman.png" }
+TEXTURES.orbVesselGnome = { file = "Textures\\Medallions\\Orbs\\VesselGnome.png" }
+TEXTURES.orbVesselOrc = { file = "Textures\\Medallions\\Orbs\\VesselOrc.png" }
+TEXTURES.orbVesselScourge = { file = "Textures\\Medallions\\Orbs\\VesselScourge.png" }
+TEXTURES.orbVesselTroll = { file = "Textures\\Medallions\\Orbs\\VesselTroll.png" }
+TEXTURES.orbVesselSkyborne = { file = "Textures\\Medallions\\Orbs\\VesselSkyborne.png" }
+TEXTURES.orbVesselDwarf = { file = "Textures\\Medallions\\Orbs\\VesselDwarf.png" }
+TEXTURES.orbVesselNightElf = { file = "Textures\\Medallions\\Orbs\\VesselNightElf.png" }
+TEXTURES.orbVesselTauren = { file = "Textures\\Medallions\\Orbs\\VesselTauren.png" }
+TEXTURES.orbLightArcane = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbCoreArcane = { file = "Textures\\Medallions\\Orbs\\CoreArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbMeniscusArcane = { file = "Textures\\Medallions\\Orbs\\MeniscusArcane.png" }
+TEXTURES.orbLightFire = { file = "Textures\\Medallions\\Orbs\\LightFire.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbCoreFire = { file = "Textures\\Medallions\\Orbs\\CoreFire.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbMeniscusFire = { file = "Textures\\Medallions\\Orbs\\MeniscusFire.png" }
+TEXTURES.orbLightFrost = { file = "Textures\\Medallions\\Orbs\\LightFrost.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbCoreFrost = { file = "Textures\\Medallions\\Orbs\\CoreFrost.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbMeniscusFrost = { file = "Textures\\Medallions\\Orbs\\MeniscusFrost.png" }
+TEXTURES.orbClear = { file = "Textures\\Medallions\\Orbs\\Clear.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbBarrage = { file = "Textures\\Medallions\\Orbs\\Barrage.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbHeat = { file = "Textures\\Medallions\\Orbs\\Heat.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbRime1 = { file = "Textures\\Medallions\\Orbs\\Rime1.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbRime2 = { file = "Textures\\Medallions\\Orbs\\Rime2.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.orbGlass = { file = "Textures\\Medallions\\Orbs\\Glass.png" }
+TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowCoreBeast = { file = "Textures\\Medallions\\Bow\\CoreBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowMeniscusBeast = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }
+TEXTURES.bowLightMarks = { file = "Textures\\Medallions\\Bow\\LightMarks.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowCoreMarks = { file = "Textures\\Medallions\\Bow\\CoreMarks.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowMeniscusMarks = { file = "Textures\\Medallions\\Bow\\MeniscusMarks.png" }
+TEXTURES.bowLightSurvival = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowCoreSurvival = { file = "Textures\\Medallions\\Bow\\CoreSurvival.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowMeniscusSurvival = { file = "Textures\\Medallions\\Bow\\MeniscusSurvival.png" }
+TEXTURES.bowRapid = { file = "Textures\\Medallions\\Bow\\Rapid.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.bowFrame = { file = "Textures\\Medallions\\Bow\\Frame.png" }
+TEXTURES.vialLightAssassination = { file = "Textures\\Medallions\\Vial\\LightAssassination.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialCoreAssassination = { file = "Textures\\Medallions\\Vial\\CoreAssassination.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialMeniscusAssassination = { file = "Textures\\Medallions\\Vial\\MeniscusAssassination.png" }
+TEXTURES.vialLightCombat = { file = "Textures\\Medallions\\Vial\\LightCombat.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialCoreCombat = { file = "Textures\\Medallions\\Vial\\CoreCombat.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialMeniscusCombat = { file = "Textures\\Medallions\\Vial\\MeniscusCombat.png" }
+TEXTURES.vialLightSubtlety = { file = "Textures\\Medallions\\Vial\\LightSubtlety.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialCoreSubtlety = { file = "Textures\\Medallions\\Vial\\CoreSubtlety.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialMeniscusSubtlety = { file = "Textures\\Medallions\\Vial\\MeniscusSubtlety.png" }
+TEXTURES.vialCold = { file = "Textures\\Medallions\\Vial\\Cold.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialVenom = { file = "Textures\\Medallions\\Vial\\Venom.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialPremeditation = { file = "Textures\\Medallions\\Vial\\Premeditation.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialMark = { file = "Textures\\Medallions\\Vial\\Mark.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.vialFrame = { file = "Textures\\Medallions\\Vial\\Frame.png" }
+TEXTURES.vialMask = { file = "Textures\\Medallions\\Vial\\Mask.png" }
+TEXTURES.shieldLightArms = { file = "Textures\\Medallions\\Shield\\LightArms.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldCoreArms = { file = "Textures\\Medallions\\Shield\\CoreArms.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldMeniscusArms = { file = "Textures\\Medallions\\Shield\\MeniscusArms.png" }
+TEXTURES.shieldLightFury = { file = "Textures\\Medallions\\Shield\\LightFury.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldCoreFury = { file = "Textures\\Medallions\\Shield\\CoreFury.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldMeniscusFury = { file = "Textures\\Medallions\\Shield\\MeniscusFury.png" }
+TEXTURES.shieldLightProt = { file = "Textures\\Medallions\\Shield\\LightProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldCoreProt = { file = "Textures\\Medallions\\Shield\\CoreProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldMeniscusProt = { file = "Textures\\Medallions\\Shield\\MeniscusProt.png" }
+TEXTURES.shieldGore = { file = "Textures\\Medallions\\Shield\\Gore.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldReckless = { file = "Textures\\Medallions\\Shield\\Reckless.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shieldFrame = { file = "Textures\\Medallions\\Shield\\Frame.png" }
+TEXTURES.hammerLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerCoreHoly = { file = "Textures\\Medallions\\Hammer\\CoreHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerMeniscusHoly = { file = "Textures\\Medallions\\Hammer\\MeniscusHoly.png" }
+TEXTURES.hammerLightProt = { file = "Textures\\Medallions\\Hammer\\LightProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerCoreProt = { file = "Textures\\Medallions\\Hammer\\CoreProt.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerMeniscusProt = { file = "Textures\\Medallions\\Hammer\\MeniscusProt.png" }
+TEXTURES.hammerLightRet = { file = "Textures\\Medallions\\Hammer\\LightRet.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerCoreRet = { file = "Textures\\Medallions\\Hammer\\CoreRet.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerMeniscusRet = { file = "Textures\\Medallions\\Hammer\\MeniscusRet.png" }
+TEXTURES.hammerFavor = { file = "Textures\\Medallions\\Hammer\\Favor.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerInfusion = { file = "Textures\\Medallions\\Hammer\\Infusion.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerShieldsworn = { file = "Textures\\Medallions\\Hammer\\Shieldsworn.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerReckoning = { file = "Textures\\Medallions\\Hammer\\Reckoning.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.hammerFrame = { file = "Textures\\Medallions\\Hammer\\Frame.png" }
+TEXTURES.shardLightAffliction = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardCoreAffliction = { file = "Textures\\Medallions\\Shard\\CoreAffliction.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardMeniscusAffliction = { file = "Textures\\Medallions\\Shard\\MeniscusAffliction.png" }
+TEXTURES.shardLightDemonology = { file = "Textures\\Medallions\\Shard\\LightDemonology.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardCoreDemonology = { file = "Textures\\Medallions\\Shard\\CoreDemonology.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardMeniscusDemonology = { file = "Textures\\Medallions\\Shard\\MeniscusDemonology.png" }
+TEXTURES.shardLightDestruction = { file = "Textures\\Medallions\\Shard\\LightDestruction.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardCoreDestruction = { file = "Textures\\Medallions\\Shard\\CoreDestruction.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardMeniscusDestruction = { file = "Textures\\Medallions\\Shard\\MeniscusDestruction.png" }
+TEXTURES.shardAmplify = { file = "Textures\\Medallions\\Shard\\Amplify.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardTrance = { file = "Textures\\Medallions\\Shard\\Trance.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.shardFrame = { file = "Textures\\Medallions\\Shard\\Frame.png" }
+TEXTURES.totemLightElemental = { file = "Textures\\Medallions\\Totem\\LightElemental.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemCoreElemental = { file = "Textures\\Medallions\\Totem\\CoreElemental.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemMeniscusElemental = { file = "Textures\\Medallions\\Totem\\MeniscusElemental.png" }
+TEXTURES.totemLightEnhancement = { file = "Textures\\Medallions\\Totem\\LightEnhancement.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemCoreEnhancement = { file = "Textures\\Medallions\\Totem\\CoreEnhancement.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemMeniscusEnhancement = { file = "Textures\\Medallions\\Totem\\MeniscusEnhancement.png" }
+TEXTURES.totemLightRestoration = { file = "Textures\\Medallions\\Totem\\LightRestoration.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemCoreRestoration = { file = "Textures\\Medallions\\Totem\\CoreRestoration.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemMeniscusRestoration = { file = "Textures\\Medallions\\Totem\\MeniscusRestoration.png" }
+TEXTURES.totemStatic = { file = "Textures\\Medallions\\Totem\\Static.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemGlobe1 = { file = "Textures\\Medallions\\Totem\\Globe1.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemGlobe2 = { file = "Textures\\Medallions\\Totem\\Globe2.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemGlobe3 = { file = "Textures\\Medallions\\Totem\\Globe3.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemMaelstrom = { file = "Textures\\Medallions\\Totem\\Maelstrom.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemStormstrike = { file = "Textures\\Medallions\\Totem\\Stormstrike.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemSwift = { file = "Textures\\Medallions\\Totem\\Swift.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.totemFrame = { file = "Textures\\Medallions\\Totem\\Frame.png" }
+TEXTURES.antlerLightBalance = { file = "Textures\\Medallions\\Antler\\LightBalance.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerCoreBalance = { file = "Textures\\Medallions\\Antler\\CoreBalance.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerMeniscusBalance = { file = "Textures\\Medallions\\Antler\\MeniscusBalance.png" }
+TEXTURES.antlerLightFeral = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerCoreFeral = { file = "Textures\\Medallions\\Antler\\CoreFeral.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerMeniscusFeral = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }
+TEXTURES.antlerLightRestoration = { file = "Textures\\Medallions\\Bow\\LightSurvival.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerCoreRestoration = { file = "Textures\\Medallions\\Antler\\CoreRestoration.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerMeniscusRestoration = { file = "Textures\\Medallions\\Bow\\MeniscusSurvival.png" }
+TEXTURES.antlerSwift = { file = "Textures\\Medallions\\Antler\\Swift.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerClear = { file = "Textures\\Medallions\\Antler\\Clear.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerLacerate = { file = "Textures\\Medallions\\Antler\\Lacerate.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.antlerFrame = { file = "Textures\\Medallions\\Antler\\Frame.png" }
+TEXTURES.haloLightDisc = { file = "Textures\\Medallions\\Halo\\LightDisc.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloCoreDisc = { file = "Textures\\Medallions\\Halo\\CoreDisc.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloMeniscusDisc = { file = "Textures\\Medallions\\Halo\\MeniscusDisc.png" }
+TEXTURES.haloLightHoly = { file = "Textures\\Medallions\\Hammer\\LightHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloCoreHoly = { file = "Textures\\Medallions\\Halo\\CoreHoly.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloMeniscusHoly = { file = "Textures\\Medallions\\Hammer\\MeniscusHoly.png" }
+TEXTURES.haloLightShadow = { file = "Textures\\Medallions\\Halo\\LightShadow.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloCoreShadow = { file = "Textures\\Medallions\\Halo\\CoreShadow.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloMeniscusShadow = { file = "Textures\\Medallions\\Halo\\MeniscusShadow.png" }
+TEXTURES.haloFocus = { file = "Textures\\Medallions\\Halo\\Focus.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloPurpose = { file = "Textures\\Medallions\\Halo\\Purpose.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
+TEXTURES.haloFrame = { file = "Textures\\Medallions\\Halo\\Frame.png" }
+for _, set in ipairs({
+	{ kind = "Sigil", names = { "Crossed", "Skull", "Wall", "Heart", "Sweep", "Thorns", "Bubble", "Aegis", "Sun", "Hand", "Wing", "Bulwark", "Voice",
+		"Flurry", "Rush", "Evade", "Drop", "Smoke", "Ghost", "Blink", "FrostNova", "FireBlast", "BlastWave", "ColdSnap", "IceBarrier", "IceLance", "Cone",
+		"Coil", "Inferno", "SoulFire", "Soulstone", "Ritual" } },
+	{ kind = "Sigil", tint = true, names = { "Dash", "Axe", "Tusks", "Stone", "Eye", "Grave", "Shatter", "Star", "Gear", "Regen", "Stomp", "Potion", "Escape" } },
+	{ kind = "Rail", folder = "Rail", names = RAIL_SIGILS },
+	{ kind = "Effect", tint = true, names = { "Horn", "Sword", "Axe", "Dagger", "Hammer", "Shield", "Seal", "Brand", "Drop", "Vial", "Ward", "Oath", "Stain" } },
+}) do
+	for _, name in ipairs(set.names) do
+		local token = "aura" .. set.kind .. name
+		TEXTURES[token] = {
+			file = "Textures\\Auras\\" .. (set.folder or set.kind .. "s") .. "\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25, tint = set.tint,
+		}
+		if set.kind == "Sigil" then
+			TEXTURES["sigil" .. name].aura = token
+		end
+	end
+end
+for _, name in ipairs({ "Bolt", "Focus", "Infusion", "Innervate", "Sweep", "Swift", "Veil", "Void" }) do
+	TEXTURES["pop" .. name] = { file = "Textures\\Sigils\\" .. (name == "Infusion" and "Rail\\" or "") .. name .. ".png", aura = "auraPopoff" .. name }
+	TEXTURES["auraPopoff" .. name] = { file = "Textures\\Auras\\Popoffs\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+end
+local BARE_AURAS = { Counter = true, Mongoose = true, Raptor = true }
+for kind, names in pairs({
+	Glyph = { "Beast", "BlackArrow", "Cheetah", "Compass", "Counter", "Haunch", "Hawk", "Hound", "Lacerate", "Mongoose", "Monkey", "Pack",
+		"Raptor", "Scorpid", "Serpent", "Trueshot", "Viper", "ViperSting", "Wild", "Wyvern" },
+	Sigil = { "Aimed", "Charm", "Deflect", "FireTrap", "Intimidate", "Paw", "Sniper", "Strider", "Volley" },
+	Figure = { "Arrow75", "Arrow90", "Arrow105", "HawkPerch", "HawkPerchMirror" },
+}) do
+	for _, name in ipairs(names) do
+		local token = "aura" .. kind .. name
+		TEXTURES[token] = { file = "Textures\\Auras\\" .. kind .. "s\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44,
+			span = (kind ~= "Glyph" or BARE_AURAS[name]) and 1.25 or nil }
+		if kind ~= "Figure" then
+			TEXTURES[kind:lower() .. name].aura = token
+		end
+	end
+end
+TEXTURES.auraSigilFireTrapFuse = { file = "Textures\\Auras\\Sigils\\FireTrapFuse.png", rows = 4, columns = 4, frames = 16, seconds = 1.44, span = 1.25 }
+TEXTURES.sigilFireTrapFuse = { file = TEXTURES.sigilFireTrap.file, forged = true, aura = "auraSigilFireTrapFuse" }
 
 local RGBA = {}
 for name, spec in pairs(COLORS) do
@@ -741,7 +994,7 @@ function Tokens.Texture(name)
 		unknown("Texture", name)
 	end
 	local units = spec.slice and spec.slice / spec.density
-	return MEDIA .. spec.file, spec.slice, units
+	return MEDIA .. spec.file, spec.slice, units, spec.forged, spec.aura
 end
 
 function Tokens.Flipbook(name)
@@ -749,7 +1002,7 @@ function Tokens.Flipbook(name)
 	if not spec or not spec.frames then
 		unknown("Flipbook", name)
 	end
-	return spec.rows, spec.columns, spec.frames, spec.seconds
+	return spec.rows, spec.columns, spec.frames, spec.seconds, spec.span or 1, spec.tint == true
 end
 
 Tokens.DEFAULT_FONT_FACE = DEFAULT_FACE

@@ -1,6 +1,12 @@
 # KstyleUI release notes
 
-The player-facing notes for every release are in [`CHANGELOG.md`](../CHANGELOG.md). The release workflow hands the packager the tagged version's section of that file, so CurseForge, Wago and the GitHub release each show that version's notes; the zip carries the whole file. The owner tags a release on `main` after the in-game test of `staging` passes, as [`TESTING.md`](TESTING.md) describes.
+The player-facing notes for every release are in [`CHANGELOG.md`](../CHANGELOG.md). The release workflow hands the packager the tagged version's section of that file, so CurseForge, Wago and the GitHub release each show that version's notes; the zip carries the whole file. The owner tags a release on `main` after the in-game test of `staging` passes, as [`TESTING.md`](TESTING.md) describes, and after the `nightly` workflow, started by hand on `staging` with `commit` set to the full id of the commit to be tagged, passes on that commit. `bash scripts/gate.sh release` on that commit stands in only when GitHub cannot run `nightly` ([`DEVELOPING.md`](DEVELOPING.md), Releases and testing).
+
+## 0.4.0: the hunter crest and class cooldown rails (2026-11-30)
+
+The hunter's crest now centres a winged bow, with a five-seat cooldown rail and homes for the hunter's tracked abilities. A forged haunch shows pet mood, and the pet frame's happiness cue can be shown always, only when the pet is not happy, or never. The other classes also get new centrepieces, animated crest marks, cooldown rails and signature effects. Crest motion follows the selected motion setting.
+
+The Crest page lets you move the crest and its rail, choose Full, Minimal or Off, and select which pieces appear under Medallions. Buttons per row, separate bar panels, backdrop opacity and a three-row extra-bars arrangement give the bars more shapes; bars 1 and 2 can detach from the slab while keeping their size and place. Crest textures now lay out when shown, Rapid Fire's crown and seat use their own drawing surfaces, and crest redraws stay out of the game's aura-slot containers. Large or multi-row bars keep neighbouring frames and chat clear. The repaired Rapid Fire crown and seat drawing and crest aura-slot safety have not been checked in game. The full list is in [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## 0.3.5.6: setup's recovery keeps your layouts for Restore (2026-11-28)
 

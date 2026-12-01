@@ -1,4 +1,4 @@
--- test-property-layout.lua: at random screens from 1024 x 768 to 7680 x 2160 (4:3 to 32:9), Interface sizes, HUD widths, both arrangements, the DPS, Tank and Healer layouts and random optional bars, every element Layout places from its defaults lies on screen with its edges on whole physical pixels, and no two elements the fit check keeps apart overlap, the Medallions hub and the quest card included.
+-- test-property-layout.lua: at random screens from 1024 x 768 to 7680 x 2160 (4:3 to 32:9), Interface sizes, HUD widths, both arrangements, the DPS, Tank and Healer layouts and random optional bars, every element Layout places from its defaults has its edges on whole physical pixels and, at any size within the screen's fit, lies on screen with no two elements the fit check keeps apart overlapping, the Medallions hub and the quest card included. A chosen size past the fit may overlap, as the player chose.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Property = dofile("Tools/regression/property_lib.lua")
 
@@ -153,10 +153,8 @@ local function Place(c)
 	local left, bottom, fw, fh = Layout.Rect(spec.key)
 	Add(spec.key, left, bottom, fw, fh)
 	assert(#env._errors == 0, "the boot raised: " .. tostring(env._errors[1]))
-	local canvas = Scale.CanvasWidth(c.width, c.height)
-	c.fitsAtCap = Layouts.Fits(c.preset, canvas, c.height, Scale.MaxUserScale(), enabled, nil)
-	c.fitsApplied = Layouts.Fits(c.preset, canvas, c.height, Scale.AppliedUserScale(), enabled, nil)
-	return rects, Scale.AppliedUserScale(), Scale.MaxUserScale()
+	local fit = Layouts.ScaleLimit(Scale.CanvasWidth(c.width, c.height), c.height, c.preset, enabled, K.HudStyle.Current())
+	return rects, Scale.AppliedUserScale(), fit
 end
 
 local function Apart(Layouts, a, b)
@@ -174,13 +172,14 @@ end
 local function Holds(c)
 	local rects, applied, cap = Place(c)
 	c.applied, c.cap = applied, cap
+	local within = applied <= cap + EPS
 	local Layouts = PK.Setup.Layouts
 	local out = {}
 	local function Fail(text, ...)
 		out[#out + 1] = string.format(text, ...)
 	end
 	for _, r in ipairs(rects) do
-		if r[1] < -EPS or r[2] < -EPS or r[3] > c.width + EPS or r[4] > c.height + EPS then
+		if within and (r[1] < -EPS or r[2] < -EPS or r[3] > c.width + EPS or r[4] > c.height + EPS) then
 			Fail("%s leaves the screen at %.2f %.2f %.2f %.2f", r.key, r[1], r[2], r[3], r[4])
 		end
 		for i, edge in ipairs(r.edges) do
@@ -192,7 +191,7 @@ local function Holds(c)
 	for i = 1, #rects do
 		for j = i + 1, #rects do
 			local r, s = rects[i], rects[j]
-			if Overlap(r, s) and Apart(Layouts, r.key, s.key) then
+			if within and Overlap(r, s) and Apart(Layouts, r.key, s.key) then
 				local edge = (r.key == "databars.micro" and s.key == "databars.bags") or (r.key == "databars.bags" and s.key == "databars.micro")
 				if not edge or math.min(r[4], s[4]) - math.max(r[2], s[2]) > 1 + EPS then
 					Fail("%s overlaps %s", r.key, s.key)

@@ -1,4 +1,4 @@
--- _trackers.lua: RENDER_TRACKERS_FORM sets GetShapeshiftFormID (a warrior's 18 or 19, a rogue's 30) and RENDER_TRACKERS_SPEC the talents a paladin (holy, prot) or rogue (assassination, combat, subtlety) knows; RENDER_TRACKERS draws a warrior's, paladin's or rogue's crest trackers through the game's own feeds (Tools/regression/aura_slots.lua): steel (every piece known, nothing up), lit (every piece up, its timer part spent) or moment, the class's moment RENDER_TRACKERS_T seconds in (Trackers.END when unset): a warrior's target dodges and Overpower lights, it is spent, Bloodrage ignites Enrage round the rim, and Execute lights; a paladin's Judgement comes off cooldown, the old Judgement falls off the target and a new one lands, the Seal draining throughout; a rogue spends five points on Slice and Dice, Rupture runs out, and the off hand carries no poison. In a moment the crest effects' loops run from the story's start and a strike's slide from its beat. A priest, druid or shaman plays its own story through the same feeds and the addon's own handlers (charge counts, casts, cooldowns, weapon enchants, forms and a queued Maul), steel showing every known piece with nothing up, lit the story at its own time and moment RENDER_TRACKERS_T seconds in; RENDER_TARGET=friend gives the druid a friendly target and RENDER_FORM chooses another crest: cat, bear or moonkin for the druid, shadowform or ending (an aura's fade in and ending flicker) for the priest, enhancement for the shaman, and RENDER_TARGET=friend a healer's friendly target for the priest too. RENDER_TRACKERS_OFF=1 turns every tracker switch off first (and for a healer plays nothing, for a pixel diff). RENDER_UNLEASHED_T draws a melee class's first major cooldown that many seconds after it was cast in combat (Unleashed's burst, corona and lift sampled from the cast), and RENDER_UNLEASHED_END that many seconds after it ended out of combat (the fold).
+-- _trackers.lua: RENDER_TRACKERS_FORM sets GetShapeshiftFormID (a warrior's 18 or 19, a rogue's 30) and RENDER_TRACKERS_SPEC the talents a paladin (holy, prot, ret: its talent tree too, with that tree's procs lit in its hammer) or rogue (assassination, combat, subtlety) knows, or the warrior's tree (arms, fury, protection) its shield lights; RENDER_TRACKERS draws a warrior's, paladin's or rogue's crest trackers through the game's own feeds (Tools/regression/aura_slots.lua): steel (every piece known, nothing up), lit (every piece up, its timer part spent) or moment, the class's moment RENDER_TRACKERS_T seconds in (Trackers.END when unset): a warrior's target dodges and Overpower lights, it is spent, Bloodrage ignites Enrage round the rim, and Execute lights; a paladin's Judgement comes off cooldown, the old Judgement falls off the target and a new one lands, the Seal draining throughout, and with a named tree its hammer plays too (Vengeance building and falling off, Templar's Bulwark or Divine Favor spent and returning); a rogue spends five points on Slice and Dice, Rupture runs out, and the off hand carries no poison. In a moment the crest effects' loops run from the story's start and a strike's slide from its beat. A priest, druid or shaman plays its own story through the same feeds and the addon's own handlers (charge counts, casts, cooldowns, weapon enchants, forms and a queued Maul), steel showing every known piece with nothing up, lit the story at its own time and moment RENDER_TRACKERS_T seconds in; RENDER_TARGET=friend gives the druid a friendly target and RENDER_FORM chooses another crest: cat, bear or moonkin for the druid, RENDER_TRACKERS_SPEC=balance, feral or restoration the druid's antler story for that tree (feral with RENDER_FORM=cat or bear), disc or holy (that talent tree, its halo spent or lit inside), shadowform (the Shadow tree, Shadow Weaving on the target) or ending (an aura's fade in and ending flicker) for the priest, enhancement for the shaman, and RENDER_TARGET=friend a healer's friendly target for the priest too. RENDER_TRACKERS_OFF=1 turns every tracker switch off first (and for a healer plays nothing, for a pixel diff). RENDER_UNLEASHED_T draws a melee class's first major cooldown that many seconds after it was cast in combat (Unleashed's burst, corona and lift sampled from the cast), and RENDER_UNLEASHED_END that many seconds after it ended out of combat (the fold).
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local Ranged = dofile("Tools/render/scenes/_ranged.lua")
 
@@ -10,7 +10,10 @@ local KNOWN = {
 	PALADIN = { 20154, 20271, 1020, 5573, 10333, 24239, 10314, 10308 },
 	ROGUE = { 6774, 11275, 2842, 11269, 1833, 1857, 13877, 13750, 5277, 11305, 1769, 1329549, 1316709, 1329328, 14148 },
 }
-local SPECS = { holy = { 20473, 20216, 1328548, 1310911 }, prot = { 20925, 407632, 25780 }, ret = { 20049 }, assassination = { 14177 }, combat = { 14251 }, subtlety = { 16511 } }
+local SPECS = { holy = { 20473, 20216, 1328548, 1310911 }, prot = { 20925, 407632, 25780, 1311015 }, ret = { 20049 }, assassination = { 14177 }, combat = { 14251 }, subtlety = { 16511 } }
+-- RENDER_TRACKERS_SPEC=arms, fury or protection picks the warrior's talent tree, so the shield (SlabOrb.lua) takes that tree's
+-- light; Fury also knows Flurry, so Reckless Swings lights inside the shield rather than in the groove.
+local WARRIOR_TREES = { arms = { 1 }, fury = { 2, 12319 }, protection = { 3 } }
 local COOLDOWNS = { WARRIOR = { 1719, 871 }, PALADIN = { 407788, 20216 }, ROGUE = { 13877, 13750, 5277 } }
 local OPENINGS = { [18] = 25288, [19] = 23894, [30] = 11269 }
 local ICONS = {
@@ -31,6 +34,7 @@ local HEALER_ICONS = {
 	[19280] = 252997, [1309636] = 136149, [15487] = 136164, [6795] = 132270, [1238122] = 132183, [1238070] = 132278, [8983] = 132114,
 	[29228] = 135813, [1238215] = 236153, [15286] = 136230, [17364] = 132314, [425336] = 136012, [16362] = 136018,
 	[16864] = 136017, [17116] = 136076, [29166] = 136048, [8017] = 136086, [8024] = 135814, [8033] = 135847, [8232] = 136018,
+	[5217] = 132242, [414644] = 132131, [9912] = 136006, [17007] = 136112, [20748] = 136080, [9863] = 136107, [24858] = 136036,
 }
 local DRUID = { 9835, 24977, 25299, 9858, 9904, 9896, 9898, 9907, 9881, 24858, 16864, 18562, 22812, 22842, 5229, 1850, 1238215, 6795, 1238122,
 	1238070, 8983 }
@@ -65,6 +69,18 @@ local HEALERS = {
 		{ 7.5, cooldown = { 401977, 300 } },
 		{ 9, aura = { "player", 10952 } },
 	} },
+	-- Discipline's halo refills from Power Infusion, cast at 2 s; Holy's lights Inner Focus waiting and Holy Purpose inside.
+	PRIEST_disc = { at = 60, tree = 1, known = { 10952, 1316995, 10947, 401977, 10894, 10060, 586, 10901 }, beats = {
+		{ 0.5, cast = 10952, aura = { "player", 10952, 20, 600 } },
+		{ 1.5, aura = { "target", 10894, 0, 18, true } },
+		{ 2, aura = { "player", 10060, 0, 15 }, cooldown = { 10060, 180 } },
+	} },
+	PRIEST_holy = { at = 4, tree = 2, known = { 10952, 1316995, 10947, 401977, 10894, 14751, 586, 10901 }, beats = {
+		{ 0.5, cast = 10952, aura = { "player", 10952, 20, 600 } },
+		{ 1.5, aura = { "target", 10894, 0, 18, true } },
+		{ 2, aura = { "player", 14751, 0, 600 } },
+		{ 3, aura = { "player", 1284536, 0, 10 } },
+	} },
 	DRUID = { at = 4, known = DRUID, beats = {
 		{ 0.2, aura = { "target", 9907, 0, 40, true } },
 		{ 0.5, aura = { "target", 9835, 0, 12, true } },
@@ -94,6 +110,33 @@ local HEALERS = {
 		{ 2.5, cooldown = { 6795, 8 } },
 		{ 3, queue = 9881 },
 	} },
+	-- The druid's antlers (KstyleUI_ActionBars/SlabOrb.lua), one story per tree under RENDER_TRACKERS_SPEC: balance (Eclipse at
+	-- one, two then three charges), feral with RENDER_FORM=cat (Tiger's Fury from 2.5 s, Frenzied Regeneration held) or bear
+	-- (Frenzied Regeneration refilling from 1 s, Lacerate at three stacks and Clearcasting up) and restoration (Nature's
+	-- Swiftness ready, pressed at 1 s and waiting over a full light, spent by a heal at 2.5 s and refilling, and Clearcasting from
+	-- 3 s; RENDER_TRACKERS=moment RENDER_TRACKERS_T=2 shows it waiting). Each knows only its own tree's signs.
+	DRUID_balance = { at = 4, known = { 9835, 24977, 9907, 24858, 408248, 22812, 29166, 20748, 9912 }, beats = {
+		{ 0.5, aura = { "target", 9835, 0, 12, true } },
+		{ 1, aura = { "player", 408255, 1, 15 } },
+		{ 2, charges = 2 },
+		{ 3, charges = 3 },
+	} },
+	DRUID_cat_feral = { at = 4, form = 1, power = 3, known = { 9904, 9896, 9907, 22842, 5229, 17007, 5217, 22812, 29166, 1850 }, beats = {
+		{ 0.5, aura = { "target", 9907, 0, 40, true } },
+		{ 1, aura = { "target", 9896, 0, 12, true } },
+		{ 2.5, aura = { "player", 5217, 0, 6 } },
+	} },
+	DRUID_bear_feral = { at = 4, form = 8, power = 1, known = { 9898, 9907, 22842, 5229, 17007, 5217, 22812, 29166, 6795, 414644 }, beats = {
+		{ 0.5, aura = { "target", 414644, 3, 15, true } },
+		{ 1, aura = { "player", 22842, 0, 10 }, cooldown = { 22842, 180 } },
+		{ 2, aura = { "player", 16870, 1, 15 } },
+	} },
+	DRUID_restoration = { at = 4, known = { 25299, 9858, 18562, 17116, 16864, 22812, 29166, 20748, 9863 }, beats = {
+		{ 0.5, aura = { "target", 25299, 0, 12 } },
+		{ 1, cast = 17116, aura = { "player", 17116, 0, 600 } },
+		{ 2.5, aura = { "player", 17116 }, cooldown = { 17116, 180 } },
+		{ 3, aura = { "player", 16870, 1, 15 } },
+	} },
 	DRUID_moonkin = { at = 4, form = 31, known = { 9835, 24977, 25299, 9858, 9907, 24858, 16864, 17116, 29166, 22812, 1850 }, beats = {
 		{ 0.5, aura = { "target", 9835, 0, 12, true } },
 		{ 1, aura = { "target", 24977, 0, 12, true } },
@@ -101,7 +144,8 @@ local HEALERS = {
 		{ 2, cooldown = { 17116, 180 } },
 		{ 2.5, aura = { "player", 16870, 1, 15 } },
 	} },
-	PRIEST_shadowform = { at = 4, form = 28, known = { 10952, 10947, 15473, 15286, 10894, 401977, 586, 15334, 19280, 1309636, 15487 }, beats = {
+	PRIEST_shadowform = { at = 4, form = 28, tree = 3, known = { 10952, 10947, 15473, 15286, 10894, 401977, 586, 15334, 19280, 1309636, 15487 }, beats = {
+		{ 1.2, aura = { "target", 15258, 3, 15, true } },
 		{ 2, aura = { "target", 19280, 0, 24, true } },
 		{ 3, cooldown = { 1309636, 18 } },
 		{ 0.5, cast = 10952, aura = { "player", 10952, 20, 600 } },
@@ -134,12 +178,20 @@ local HEALERS = {
 local function Healer(env, K, ns, notes, mode)
 	local class = ns.class
 	local variant = os.getenv("RENDER_FORM") or os.getenv("RENDER_TARGET") == "friend" and "friend" or nil
+	local spec = os.getenv("RENDER_TRACKERS_SPEC")
+	if spec and spec ~= "" then variant = (variant and variant .. "_" or "") .. spec end
 	local story = HEALERS[variant and class .. "_" .. variant] or HEALERS[class]
 	local at = mode == "steel" and -1 or mode == "moment" and tonumber(os.getenv("RENDER_TRACKERS_T") or "") or story.at
+	local from = env._clip and env._clipFrom or -math.huge
+	local due = false
+	for _, beat in ipairs(story.beats) do due = due or beat[1] > from and beat[1] <= at end
+	if env._clip and not due then return end
 	if not env._slotContainers then
 		Slots.Install(env)
 	end
-	local known, auras, cooldowns, enchants = {}, { player = {}, target = {} }, {}, {}
+	local kept = env._clip and env._healer or { { player = {}, target = {} }, {}, {}, {} }
+	env._healer = kept
+	local known, auras, cooldowns, enchants = {}, kept[1], kept[2], kept[3]
 	for _, id in ipairs(story.known) do known[id] = true end
 	local isKnown = env.C_SpellBook and env.C_SpellBook.IsSpellKnown
 	env.C_SpellBook = env.C_SpellBook or {}
@@ -165,9 +217,13 @@ local function Healer(env, K, ns, notes, mode)
 	env.C_Item = env.C_Item or {}
 	env.C_Item.GetItemCount = function() return 1 end
 	env.C_Item.GetItemIconByID = function(id) return id == 17030 and 133439 or id >= 20744 and id <= 20750 and 134727 or nil end
-	local queued = {}
+	local queued = kept[4]
 	spell.IsCurrentSpell = function(id) return queued[id] == true end
 	env.GetShapeshiftFormID = function() return story.form end
+	if story.tree then
+		env.C_SpecializationInfo = env.C_SpecializationInfo or {}
+		env.C_SpecializationInfo.GetSpecialization = function() return story.tree end
+	end
 	if story.power then
 		env.UnitPowerType = function() return story.power, story.power == 3 and "ENERGY" or "RAGE" end
 	end
@@ -175,7 +231,7 @@ local function Healer(env, K, ns, notes, mode)
 	local clock = env.GetTime
 	env.GetTime = function() return env._now end
 	for _, beat in ipairs(story.beats) do
-		if beat[1] <= at then
+		if beat[1] <= at and beat[1] > from then
 			env._now = env._time - (at - beat[1])
 			local a = beat.aura
 			if a then
@@ -232,6 +288,30 @@ end
 
 Trackers.END = 12
 
+-- A named paladin tree's moment plays its hammer: Retribution's Vengeance builds a stack a second from rise to five and falls
+-- off at drop; Protection spends Templar's Bulwark and Holy uses Divine Favor (waiting from wait) at spend. Each spent cooldown
+-- refills by back, over seconds here where its real one takes minutes, so a clip shows the sunburst rising and its return.
+local HAMMER = { ret = { rise = 1, drop = 9 }, prot = { spell = 1311015, spend = 3, back = 9 }, holy = { spell = 20216, wait = 1, spend = 4, back = 10 } }
+local MELEE = { WARRIOR = { 0.5, 2.5, 3, 9 }, PALADIN = { 1, 2, 4 }, ROGUE = { 1, 6 } }
+
+-- Beats(class) -> the story times at which a melee class's crest changes, sorted, for a clip that replays the story only
+-- there (Tools/render/clip.lua); nil for a class whose story replays every frame. A named paladin tree adds its hammer's.
+function Trackers.Beats(class)
+	if not MELEE[class] then return nil end
+	local times, beats = {}, {}
+	for _, t in ipairs(MELEE[class]) do times[t] = true end
+	local beat = class == "PALADIN" and HAMMER[os.getenv("RENDER_TRACKERS_SPEC") or ""]
+	for key, t in pairs(beat or {}) do
+		if key ~= "spell" then times[t] = true end
+	end
+	if beat and beat.rise then
+		for stack = 1, 4 do times[beat.rise + stack] = true end
+	end
+	for t in pairs(times) do beats[#beats + 1] = t end
+	table.sort(beats)
+	return beats
+end
+
 function Trackers.Story(class)
 	if Ranged.Story(class) then return Ranged.Story(class) end
 	local story = rawget(_G, "RENDER_TRACKERS") or os.getenv("RENDER_TRACKERS")
@@ -251,6 +331,17 @@ function Trackers.Install(env, class)
 	for _, id in ipairs(KNOWN[class]) do known[id] = true end
 	local spec = os.getenv("RENDER_TRACKERS_SPEC")
 	for _, id in ipairs(SPECS[spec and spec ~= "" and spec or class == "PALADIN" and "ret" or ""] or {}) do known[id] = true end
+	local tree = class == "WARRIOR" and WARRIOR_TREES[spec or ""]
+	if tree then
+		for i = 2, #tree do known[tree[i]] = true end
+		env.C_SpecializationInfo = env.C_SpecializationInfo or {}
+		env.C_SpecializationInfo.GetSpecialization = function() return tree[1] end
+	end
+	-- The paladin's hammer follows the talent tree (SlabRail.Tree), so each named spec names its tree too.
+	if class == "PALADIN" and spec and spec ~= "" then
+		local named = ({ holy = 1, prot = 2 })[spec] or 3
+		env.C_SpecializationInfo = { GetSpecialization = function() return named end }
+	end
 	env.C_SpellBook = env.C_SpellBook or {}
 	local before = env.C_SpellBook.IsSpellKnown
 	env.C_SpellBook.IsSpellKnown = function(id, bank) return known[id] == true or before ~= nil and before(id, bank) end
@@ -322,7 +413,21 @@ function Trackers.Play(env, K, ns, notes)
 			env._usable[20662] = story == "moment" and now >= 9
 		elseif class == "PALADIN" then
 			player[#player + 1] = { id = 20154, count = 0, icon = ICONS[20154], start = at(-6), duration = 30 }
-			player[#player + 1] = { id = 20050, count = 3, icon = ICONS[20050], start = at(-4), duration = 30 }
+			local tree, beat = os.getenv("RENDER_TRACKERS_SPEC"), HAMMER[os.getenv("RENDER_TRACKERS_SPEC") or ""]
+			local moment = story == "moment" and beat
+			local vengeance = moment and tree == "ret" and (now >= beat.rise and now < beat.drop and math.min(5, math.floor(now - beat.rise) + 1) or 0) or 3
+			if vengeance > 0 then player[#player + 1] = { id = 20050, count = vengeance, icon = ICONS[20050], start = at(-4), duration = 30 } end
+			if moment and tree == "holy" and now >= beat.wait and now < beat.spend then
+				player[#player + 1] = { id = 20216, count = 0, icon = ICONS[20216], start = at(beat.wait), duration = 20 }
+			end
+			if moment and beat.spell then
+				env._cooldowns[beat.spell] = now >= beat.spend and now < beat.back and { start = at(beat.spend), finish = at(beat.back) } or nil
+			end
+			-- Each tree's procs inside the hammer, from 2 s in a moment: Infusion of Light on Holy, Shieldsworn and two Reckoning charges on Protection.
+			local procs = ({ holy = { 426065, 0 }, prot = { 1328544, 0, 1326084, 2 } })[tree] or {}
+			for i = 1, #procs, 2 do
+				if story == "lit" or now >= 2 then player[#player + 1] = { id = procs[i], count = procs[i + 1], icon = ICONS[procs[i]], start = at(2), duration = 15 } end
+			end
 			local judged = story == "lit" and 2 or now >= 4 and 4 or -8
 			if story == "lit" or now < 2 or now >= 4 then target[#target + 1] = { id = 20185, count = 0, icon = ICONS[20185], harmful = true, start = at(judged), duration = 10 } end
 			if story == "lit" or now < 1 or now >= 4 then env._cooldowns[20271] = { start = at(judged - 1), finish = at(judged + 9) } end
@@ -347,6 +452,11 @@ function Trackers.Play(env, K, ns, notes)
 		end
 		env._usable[24239], env._usable[14251] = true, true
 		local extra = { WARRIOR = { 12292, 3, 2565, 2 }, PALADIN = { 25780, 0, 20925, 3 }, ROGUE = { 14143, 0, 1310703, 0 } }
+		-- the Fury shield: Death Wish halfway back, Gore Drinker up and two of Reckless Swings' four stacks
+		if class == "WARRIOR" and os.getenv("RENDER_TRACKERS_SPEC") == "fury" then
+			extra.WARRIOR = { 12292, 3, 2565, 2, 1323969, 3, 1329555, 2 }
+			env._cooldowns[12328] = { start = at(-90), finish = at(90) }
+		end
 		for i = 1, #extra[class], 2 do
 			player[#player + 1] = { id = extra[class][i], count = extra[class][i + 1], icon = ICONS[extra[class][i]], start = at(-4), duration = 30 }
 		end
@@ -378,7 +488,7 @@ function Trackers.Play(env, K, ns, notes)
 		}
 		for _, beat in ipairs(beats[class]) do
 			local piece = Piece(ns, beat[1])
-			if piece and now >= beat[2] then
+			if piece and now >= beat[2] and beat[2] > (env._clip and env._clipFrom or -math.huge) then
 				if not piece.flare.play._playedAt then ns.SlabMedals.Fire(piece) end
 				Sample(piece.flare.play, beat[2], now, env)
 				Sample(piece.fire and piece.fire.lit.loop, beat[2], now, env)
