@@ -42,6 +42,7 @@ local COLORS = {
 	capsGold = { "d3b574", 1 },
 	chatSystem = { "efe06a", 1 },
 	giltDim = { "8a6c34", 1 },
+	castStroke = { "f2c66b", 1 },
 	muted = { "a9b6c2", 1 },
 	dim = { "6f7d8a", 1 },
 	friend = { "62d58d", 1 },
@@ -118,6 +119,8 @@ local COLORS = {
 	meterShadow = { "5e4a8c", 1 },
 	meterArcane = { "8a4f9e", 1 },
 	meterHoly = { "94803a", 1 },
+	orbArc = { "9d7bff", 1 },
+	orbSpent = { "8a8f99", 1 },
 	medOutline = { "000000", 1 },
 	medRimLit = { "2c2f34", 1 },
 	medRimLow = { "15171a", 1 },
@@ -418,6 +421,8 @@ local TEXTURES = {
 	medAmbientWarrior = { file = "Textures\\Medallions\\AmbientWarrior.png", rows = 4, columns = 4, frames = 16, seconds = 1.44 },
 	procAura = { file = "Textures\\Medallions\\Auras\\ProcAura.png", rows = 4, columns = 4, frames = 16, seconds = 1.6 },
 	railRing = { file = "Textures\\Medallions\\Auras\\RailRing.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 },
+	railStar = { file = "Textures\\Medallions\\Auras\\RailStar.png", rows = 4, columns = 4, frames = 16, seconds = 0.5 },
+	railHairline = { file = "Textures\\Medallions\\Auras\\RailHairline.png" },
 	medAuraBorder = { file = "Textures\\Medallions\\AuraBorder.png", slice = 8, density = 2 },
 	medBarFill = { file = "Textures\\Medallions\\BarFill.png" },
 	medBarSpark = { file = "Textures\\Medallions\\BarSpark.png" },
@@ -476,6 +481,10 @@ local TEXTURES = {
 	medRingLarge = { file = "Textures\\Medallions\\Ring256.png" },
 	medRuneGlyphs = { file = "Textures\\Medallions\\RuneGlyphs.png" },
 	medRuneRing = { file = "Textures\\Medallions\\RuneRing.png" },
+	crestBezel = { file = "Textures\\Medallions\\Bezel\\Bezel.png" },
+	crestBezelRim = { file = "Textures\\Medallions\\Bezel\\BezelRim.png" },
+	crestBezelGlyphs = { file = "Textures\\Medallions\\Bezel\\BezelGlyphs.png" },
+	crestBezelWave = { file = "Textures\\Medallions\\Bezel\\BezelWave.png" },
 	medSlot = { file = "Textures\\Medallions\\Slot.png" },
 	medSlotChecked = { file = "Textures\\Medallions\\SlotChecked.png" },
 	medSlotHighlight = { file = "Textures\\Medallions\\SlotHighlight.png" },
@@ -569,6 +578,9 @@ for name, tint in pairs({ ArmorFrost = false, ArmorArcane = false, Runes = false
 	TEXTURES[token] = { file = "Textures\\Auras\\Bands\\" .. name .. ".png", rows = 4, columns = 4, frames = 16, seconds = 1.44, tint = tint }
 	TEXTURES["glyph" .. name].aura = token
 end
+for _, name in ipairs({ "auraBandArmorFrost", "auraBandArmorArcane", "auraBandRunes" }) do
+	TEXTURES[name].seconds = 2.88
+end
 for name, base in pairs({ HornsPet = "Horns", ImpFel = "Imp", VoidwalkerFel = "Voidwalker", SuccubusFel = "Succubus", FangsFel = "Fangs" }) do
 	TEXTURES["glyph" .. name] = { file = TEXTURES["glyph" .. base].file }
 end
@@ -613,15 +625,6 @@ for _, mark in ipairs({
 	end
 end
 TEXTURES.auraSocket = { file = "Textures\\Auras\\Socket.png" }
-TEXTURES.orbVesselHuman = { file = "Textures\\Medallions\\Orbs\\VesselHuman.png" }
-TEXTURES.orbVesselGnome = { file = "Textures\\Medallions\\Orbs\\VesselGnome.png" }
-TEXTURES.orbVesselOrc = { file = "Textures\\Medallions\\Orbs\\VesselOrc.png" }
-TEXTURES.orbVesselScourge = { file = "Textures\\Medallions\\Orbs\\VesselScourge.png" }
-TEXTURES.orbVesselTroll = { file = "Textures\\Medallions\\Orbs\\VesselTroll.png" }
-TEXTURES.orbVesselSkyborne = { file = "Textures\\Medallions\\Orbs\\VesselSkyborne.png" }
-TEXTURES.orbVesselDwarf = { file = "Textures\\Medallions\\Orbs\\VesselDwarf.png" }
-TEXTURES.orbVesselNightElf = { file = "Textures\\Medallions\\Orbs\\VesselNightElf.png" }
-TEXTURES.orbVesselTauren = { file = "Textures\\Medallions\\Orbs\\VesselTauren.png" }
 TEXTURES.orbLightArcane = { file = "Textures\\Medallions\\Orbs\\LightArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbCoreArcane = { file = "Textures\\Medallions\\Orbs\\CoreArcane.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbMeniscusArcane = { file = "Textures\\Medallions\\Orbs\\MeniscusArcane.png" }
@@ -637,6 +640,22 @@ TEXTURES.orbHeat = { file = "Textures\\Medallions\\Orbs\\Heat.png", rows = 4, co
 TEXTURES.orbRime1 = { file = "Textures\\Medallions\\Orbs\\Rime1.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbRime2 = { file = "Textures\\Medallions\\Orbs\\Rime2.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.orbGlass = { file = "Textures\\Medallions\\Orbs\\Glass.png" }
+TEXTURES.glassOrb = { file = "Textures\\Medallions\\Glass\\Orb.png" }
+TEXTURES.glassSheen = { file = "Textures\\Medallions\\Glass\\Sheen.png" }
+TEXTURES.glassMeniscus = { file = "Textures\\Medallions\\Glass\\Meniscus.png" }
+TEXTURES.glassCorona = { file = "Textures\\Medallions\\Glass\\Corona.png" }
+TEXTURES.glassCoronaCalm = { file = "Textures\\Medallions\\Glass\\CoronaCalm.png" }
+TEXTURES.glassArc = { file = "Textures\\Medallions\\Glass\\Arc.png" }
+TEXTURES.glassLight = { file = "Textures\\Medallions\\Glass\\Light.png", rows = 4, columns = 4, frames = 16, seconds = 4.8, tint = true }
+TEXTURES.glassCore = { file = "Textures\\Medallions\\Glass\\Core.png", rows = 4, columns = 4, frames = 16, seconds = 1.6, tint = true }
+TEXTURES.glassSigil = { file = "Textures\\Medallions\\Glass\\Sigil.png", rows = 4, columns = 4, frames = 16, seconds = 1.2, tint = true }
+TEXTURES.glassBurstArcane = { file = "Textures\\Medallions\\Glass\\BurstArcane.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstFire = { file = "Textures\\Medallions\\Glass\\BurstFire.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstFrost = { file = "Textures\\Medallions\\Glass\\BurstFrost.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstHoly = { file = "Textures\\Medallions\\Glass\\BurstHoly.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstNature = { file = "Textures\\Medallions\\Glass\\BurstNature.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstShadow = { file = "Textures\\Medallions\\Glass\\BurstShadow.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.glassBurstPhysical = { file = "Textures\\Medallions\\Glass\\BurstPhysical.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
 TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowCoreBeast = { file = "Textures\\Medallions\\Bow\\CoreBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowMeniscusBeast = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }

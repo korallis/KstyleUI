@@ -319,16 +319,12 @@ local function Key(path)
 	return tostring(path):gsub("\\", "/"):match("Media/.+$") or tostring(path)
 end
 
--- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds: its race's vessel, its
--- school's core, the light and meniscus of its school or of each step's school, the glass, bow or shard over them, and each of
--- the tree's procs (one sheet per stack where a proc draws its stacks apart).
+-- OrbSheets(ns, Tokens, orb, class) -> the Media key of every sheet the shown centrepiece's tree builds (no race vessel): the
+-- glass orb's body, sheen, light, core, surface line and return corona, and the turning sigil where the tree has a proc.
+-- A landing's burst is built only once a spell lands, so it is measured where a fixture lands one and never required.
 local function OrbSheets(ns, Tokens, orb, class)
 	local school, own = orb.school, ns.SlabOrb.CLASSES[class]
-	local art = own.art
-	local names = { "orbVessel" .. orb.race, art .. "Core" .. school, own.overlay }
-	for _, step in ipairs(orb.steps and orb.spec.steps or { { school = school } }) do
-		names[#names + 1], names[#names + 2] = art .. "Light" .. step.school, art .. "Meniscus" .. step.school
-	end
+	local names = { "glassOrb", "glassSheen", "glassLight", "glassCore", "glassMeniscus", "glassCorona" }
 	for _, each in ipairs(own.procs) do
 		-- A proc kept to some forms (the druid's Lacerate in Bear Form) is built only on the piece that follows one of them.
 		local stance = not each.forms
@@ -336,9 +332,7 @@ local function OrbSheets(ns, Tokens, orb, class)
 			for _, form in ipairs(each.forms) do stance = stance or id == form end
 		end
 		if stance and (not each.school or each.school == school) then
-			for n = 1, each.stacks and not each.bands and each.stacks or 1 do
-				names[#names + 1] = each.token .. (each.stacks and not each.bands and n or "")
-			end
+			names[#names + 1] = "glassSigil"
 		end
 	end
 	for i, name in ipairs(names) do
@@ -451,7 +445,7 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 			for _, box in ipairs(rail) do railed[#railed + 1] = box end
 			local orbed = { unpack(avoid) }
 			for _, box in ipairs(rail) do orbed[#orbed + 1] = box end
-			-- The druid's antlers stand in the crest's opening. The vessel, its opening, the light, its surface line, the burst and
+			-- The druid's antlers stand in the crest's opening. Its opening, the light, its surface line, the burst and
 			-- Lacerate's rim bands are the orb's own round shapes, which every class's sockets sit round by design, and the ring layers
 			-- (rim, cooldown ring, plaque and the RING pieces) are drawn over them on purpose. The antlers' own drawing (the frame,
 			-- the lit moon and the Clearcasting and Swiftness sheets) must leave each cue on a point seat (the top gem, the
@@ -520,7 +514,11 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 					box = box or strict and region.GetParent and solver:rect(region:GetParent()) or box
 					assert(not (strict and texture and tostring(texture[1]):match("Media[\\/]")) or box,
 						where .. " " .. class .. " " .. p.key .. "'s " .. tostring(texture and tostring(texture[1]):match("[^\\/]+$")) .. " is placed")
-					if box and content and not flying[region] and not cut[region] then
+					-- A status bar's own texture the orb sets to alpha 0 never draws: its bar only clips the light or a proc's
+					-- sigil, whose own sheets are measured here, so a stack band as wide as the rim sigil crosses nothing.
+					local bar = region.GetParent and region:GetParent()
+					local unseen = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() == region and region:GetAlpha() == 0
+					if box and content and not flying[region] and not cut[region] and not unseen then
 						sampled[Key(texture[1])], seen[Key(texture[1])] = true, true
 						checked, faced = checked + 1, faced + (game and 1 or 0)
 						if p.key == "crestDemon" then demons[tostring(texture[1]):gsub("\\", "/"):match("Auras/Glyphs/(.+)%.png$") or ""] = true end
@@ -548,8 +546,8 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 					end
 				end
 			end
-			-- Discipline's halo lights no proc, so the halo measured alone on that tree draws ten textures.
-			local fewest = only == "crestOrb" and class == "PRIEST" and tree == 1 and 9 or (low or only) and 10 or 20
+			-- The centrepiece measured alone draws ten textures, and Discipline's halo, which lights no proc, nine.
+			local fewest = only == "crestOrb" and (class == "PRIEST" and tree == 1 and 8 or 9) or (low or only) and 10 or 20
 			assert(checked > fewest, where .. " " .. class .. ": the lit pieces are measured (" .. checked .. ")")
 			-- Spell icons on the rail is on by default, so a measured rail shows the game's icons on its medals.
 			assert(not Measured("crestRail") or ns.Config("crestRailIcons") == false or faced > 0, where .. " " .. class .. ": the rail's game icon faces are measured")

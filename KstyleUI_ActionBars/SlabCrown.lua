@@ -1,4 +1,4 @@
--- SlabCrown.lua: the Medallions crest's crown, one piece per point fanned out of the top of the rune ring, dormant until each point ignites one: Widgets.ClassPip pieces fed the combo points (a rogue's daggers, a cat-form druid's claws), or a Widgets.FedCrown the game feeds (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons) whose maximum lights the rune ring in the class colour, every lit piece burning its figure's Blender aura at Full while the crest is awake (still while it rests); on while the unit frames' Class resource and Class-themed pips settings are on (Combo points too for the combo pieces), which they are by default and when Unit Frames is off, and while it shows it gives the unit frames a seat just above its tips for the druid bar.
+-- SlabCrown.lua: the Medallions crest's crown, one piece per point fanned out of the top of the bezel, dormant until each point ignites one: Widgets.ClassPip pieces fed the combo points (a rogue's daggers, a cat-form druid's claws), or a Widgets.FedCrown the game feeds (a warrior's banners, a priest's candles, a mage's shards, a hunter's arrows, a bear's talons) whose maximum lights the bezel in the class colour, every lit piece burning its figure's Blender aura at Full while the crest is awake (still while it rests); on while the unit frames' Class resource and Class-themed pips settings are on (Combo points too for the combo pieces), which they are by default and when Unit Frames is off, and while it shows it gives the unit frames a seat just above its tips for the druid bar.
 local _, ns = ...
 
 local K = KstyleUI
@@ -61,7 +61,7 @@ end
 
 local function Ring(fed, hub)
 	local ring = {}
-	for _, part in ipairs({ { "medRuneGlyphs", 1, hub:GetFrameLevel() + 1 }, { "glow", RING_HALO, math.max(0, hub:GetFrameLevel() - 1) } }) do
+	for _, part in ipairs({ { "crestBezelGlyphs", 1, hub:GetFrameLevel() + 1 }, { "glow", RING_HALO, math.max(0, hub:GetFrameLevel() - 1) } }) do
 		local bar, place = fed:AtMax(part[3], part[1], "white")
 		place:SetPoint("CENTER", hub, "CENTER", 0, 0)
 		Widgets.Size(place, ns.Slab.RING * part[2], ns.Slab.RING * part[2])

@@ -70,27 +70,27 @@ return Common.Run(function()
 		assert(not err, spec.name .. ": " .. tostring(err))
 	end
 
-	-- Step 1: welcome.
-	local env, K, panel, hover = Step(W, 1, 60, 30)
+	-- The welcome step.
+	local env, K, panel, hover = Step(W, 1, 60, 16)
 	add(env, K, panel, hover, {
 		name = "setup_welcome", title = "Setup: welcome", grade = "window", reference = "chat",
-		caption = "The first-run setup on its welcome step: a titled glass window with the five-step tab strip on the button body, the logo, the welcome text, the note that closing applies the DPS layout, the Keep my UI opt-out and the primary Next button.",
+		caption = "The first-run setup on its welcome step: a titled glass window with the five-step tab strip on the button body, the logo, the welcome text, the note that closing applies the current picks, the Keep my UI opt-out and the primary Next button.",
 		match = "Window grade as the mockup's chat panel: the surface fill, the dark outer and light inner lines, the 12-unit chamfer and the drop shadow; the tab strip inside is the button body.",
 	})
 
-	-- Step 2: the three layout cards, DPS picked, Tank under the mouse.
-	env, K, panel, hover = Step(W, 3, 880, 30, function(stepEnv, _, stepPanel, stepHover)
+	-- The layout step: the four layout cards, DPS picked, Tank under the mouse.
+	env, K, panel, hover = Step(W, 3, 880, 16, function(stepEnv, _, stepPanel, stepHover)
 		W.Enter(stepPanel.cards.Tank)
 		stepHover[stepPanel.cards.Tank] = true
 		W.Settle(stepEnv)
 	end)
 	add(env, K, panel, hover, {
 		name = "setup_layouts", title = "Setup: layouts", grade = "window", reference = "chat",
-		caption = "The layout step: three role cards on the button body over one large 16:9 preview drawing the hovered layout's real footprints, each block named where its name fits and the role blocks in the accent; DPS is picked with the accent edge and glow, Tank is under the mouse, so the preview shows Tank's threat card in the cluster. The legend beside it names the story rail.",
+		caption = "The layout step: the DPS, Tank, Healer and Light cards on the button body, each with a line on what it sets up, over a picture of the hovered layout; DPS is picked and Tank is under the mouse, so the picture shows Tank and the note beside it, headed Showing: Tank, says to point at a layout to see it and that Layout Mode moves and resizes everything later.",
 		match = "The window is the chat panel's glass; the cards are the button body #101214 with the one-border light line, as the mockup's data strip; the preview is the glass fill with the two lines and shadow at the tile chamfer, as the mockup's level badges.",
 	})
 
-	-- Step 3: the module toggles, every module on but the window skins.
+	-- The module step: every module on but the window skins.
 	env, K, panel, hover = Step(W, 4, 60, 16, function(_, _, modules)
 		modules.toggles.Skins:SetValue(false)
 	end, "BOTTOMLEFT")
@@ -100,7 +100,7 @@ return Common.Run(function()
 		match = "Window grade as the mockup's chat panel; the toggles' pill tracks are the bar grade's surface fill and the text buttons the button body.",
 	})
 
-	-- Step 5: the summary after Apply, when Edit Mode refused the layout because every account slot was taken.
+	-- The summary step after Apply, when Edit Mode refused the layout because every account slot was taken.
 	env, K, panel, hover = Step(W, 5, 880, 16, function(stepEnv, stepK, stepPanel)
 		local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 		local full = {}

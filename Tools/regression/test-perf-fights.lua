@@ -23,6 +23,8 @@ local OWNER = {
 	SetFontObject = function(t) return { t:GetFontObject() or t } end,
 	-- The Send Mail slots' setter (MailFrame.lua:1298), with the icon Blizzard falls back to for an attached item.
 	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
+	-- A popup coin's setter (UserScaledElementTemplates.lua:53) at an unchanged text size.
+	SetWidth = function(t) return { t:GetWidth() } end,
 }
 
 -- The arguments the client passes each script, the frame first.
@@ -34,7 +36,9 @@ local SCRIPTS = {
 
 -- KstyleUI widget writes allowed per replayed call, by the file that installs the hook and the hooked method or script,
 -- measured on 2026-11-22, each file with its why. Anything not listed must write nothing, and a scoped restyle of an
--- unrelated frame must write nothing in any environment.
+-- unrelated frame must write nothing in any environment. In place of a count, a hooked method may name, by the type of
+-- the object it is hooked on, the setters its hook may call and how often each per replayed call; on any other type,
+-- and through any other setter, that hook may write nothing.
 local CEILINGS = {
 	["Core/Skin.lua"] = { OnClick = 2, OnDisable = 6, OnEnable = 6, OnEnter = 30, OnHide = 1, OnLeave = 30, OnMouseDown = 6, OnMouseUp = 6, OnShow = 224, SetAlpha = 1, SetChecked = 2, SetColorTexture = 1, SetTabSelected = 5, SetVertexColor = 1,
 		why = "a hushed texture answers each owner alpha or recolour once (texture alpha is one value); skinned buttons, tabs and check boxes repaint on each hover, press, enable and check; a skinned window re-places its metrics each time it shows, and the trainer relays out its list" },
@@ -60,8 +64,8 @@ local CEILINGS = {
 		why = "the Lumen ring repaints on each check, click, show and hover" },
 	["KstyleUI_Skins/PartB/GameMenu.lua"] = { InitButtons = 64, Setup = 19,
 		why = "the game menu buttons restyle after Blizzard sets them up" },
-	["KstyleUI_Skins/PartB/Kit.lua"] = { SetNormalTexture = 1, SetVertexColor = 1,
-		why = "kit parts follow the owner's colour, and a Send Mail slot crops the item icon Blizzard sets as its normal texture again on each SetNormalTexture" },
+	["KstyleUI_Skins/PartB/Kit.lua"] = { SetNormalTexture = 1, SetVertexColor = 1, SetWidth = { EditBox = { SetWidth = 1 }, Frame = { SetWidth = 1 } },
+		why = "kit parts follow the owner's colour, a Send Mail slot crops the item icon Blizzard sets as its normal texture again on each SetNormalTexture, and a widened gold box (an EditBox), its money row (a Frame) and the craft spinner (an EditBox) set their own width once more, the padding's gap on top, after each width Blizzard sets them (a popup's on each text size change); a money box's coin texture, whose SetWidth is hooked to pad again, may write nothing" },
 	["KstyleUI_Skins/PartB/Merchant.lua"] = { MerchantFrame_UpdateMerchantInfo = 57,
 		why = "the merchant page restyles after each Blizzard update" },
 	["KstyleUI_Skins/PartB/Trainer.lua"] = { ClassTrainerFrame_SetTrainButtonEnabled = 2, ClassTrainerFrame_Update = 156,
@@ -252,6 +256,23 @@ end
 
 local failures, total = {}, 0
 
+-- Over(group, per, by) -> whether the replayed hooks of group wrote more than their ceiling allows: per writes per call
+-- in all, by the count of each setter over the replays.
+local function Over(group, per, by)
+	if per <= group.floor then
+		return false
+	end
+	if not group.allow then
+		return true
+	end
+	for method, n in pairs(by) do
+		if n / (REPLAYS - 1) > (group.allow[method] or 0) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Settle(label, env, K, w): replay every foreign hook and run scoped restyles of an unrelated frame.
 local function Settle(label, env, K, w)
 	local groups, order, hooks = {}, {}, {}
@@ -270,7 +291,15 @@ local function Settle(label, env, K, w)
 			end
 			group.sites[#group.sites + 1] = rec.site
 			local ceiling = CEILINGS[rec.file]
-			group.floor = math.max(group.floor, ceiling and ceiling[rec.name] or 0)
+			local allowed = ceiling and ceiling[rec.name] or 0
+			if type(allowed) == "table" then
+				allowed = allowed[t:GetObjectType()] or 0
+			end
+			if type(allowed) == "table" then
+				group.allow = allowed
+			else
+				group.floor = math.max(group.floor, allowed)
+			end
 		end
 	end
 	for _, group in ipairs(order) do
@@ -302,9 +331,9 @@ local function Settle(label, env, K, w)
 			local per = writes / (REPLAYS - 1)
 			if not ok then
 				failures[#failures + 1] = where .. ", and replaying the owner's call raised " .. tostring(raised)
-			elseif per > group.floor then
-				failures[#failures + 1] = string.format("%s; replaying the owner's last call wrote %.1f times per call from KstyleUI (%s), %d addon instructions per call, allowed %d. A hook on a frame KstyleUI does not own must return when what it wants is already in place: add an unchanged-value return (compare the value or a key of the inputs before writing, as Zygor's Face and Place do since #685), or, for work that is not yours to fix here, list today's cost in CEILINGS with its why.",
-					where, per, List(by), math.floor(instructions / (REPLAYS - 1)), group.floor)
+			elseif Over(group, per, by) then
+				failures[#failures + 1] = string.format("%s; replaying the owner's last call wrote %.1f times per call from KstyleUI (%s), %d addon instructions per call, allowed %s. A hook on a frame KstyleUI does not own must return when what it wants is already in place: add an unchanged-value return (compare the value or a key of the inputs before writing, as Zygor's Face and Place do since #685), or, for work that is not yours to fix here, list today's cost in CEILINGS with its why.",
+					where, per, List(by), math.floor(instructions / (REPLAYS - 1)), group.allow and List(group.allow) or group.floor)
 			end
 		end
 	end

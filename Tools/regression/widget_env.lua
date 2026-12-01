@@ -61,33 +61,54 @@ function W.Tick(env, dt)
 	end
 end
 
--- FinishGroups(env, only) ends every animation group still playing on a shown frame that does not loop (only those
--- only(group) accepts, when it is given), leaves its end
--- alpha on the frame when it is set to final alpha, and runs its OnFinished, as the client does once its animations
--- have run; it reports whether it ended any. With env._stalled set it ends none, as a client that never steps them.
+-- FinishGroups(env, only) ends every animation group still playing on a shown frame, or on a shown texture of a shown
+-- frame, that does not loop (only those only(group) accepts, when it is given), leaves its end alpha on its owner when
+-- it is set to final alpha, and runs its OnFinished, as the client does once its animations have run; it reports
+-- whether it ended any. With env._stalled set it ends none, as a client that never steps them.
+local function Finish(owner, Shown, only)
+	local finished = false
+	for _, group in ipairs(owner._groups or {}) do
+		local looping = group._state.Looping
+		if group._playedAt and Shown(owner) and not (looping and looping[1] ~= "NONE") and (not only or only(group)) then
+			group._playedAt = nil
+			finished = true
+			local final = group._state.ToFinalAlpha
+			if final and final[1] then
+				for _, animation in ipairs(group._anims or {}) do
+					local to = animation._type == "Alpha" and animation._state.ToAlpha
+					if to then
+						owner:SetAlpha(to[1])
+					end
+				end
+			end
+			local onFinished = group:GetScript("OnFinished")
+			if onFinished then
+				onFinished(group, false)
+			end
+		end
+	end
+	return finished
+end
+
+-- Only a region with a group playing is asked whether it shows, and from its own fields, never through its methods: some
+-- regions and frames are stand-ins that reject every call the addon must not make (test-layout-hover-auras, the engine's
+-- aura slots).
+local function FrameShown(frame)
+	return frame:IsShown()
+end
+
+local function RegionShown(region)
+	local parent = region._parent
+	return region._shown ~= false and (parent == nil or parent == region or parent._shown ~= false)
+end
+
 function W.FinishGroups(env, only)
 	local finished = false
 	if env._stalled then return finished end
 	for _, frame in ipairs(env._frames) do
-		for _, group in ipairs(frame._groups or {}) do
-			local looping = group._state.Looping
-			if group._playedAt and frame:IsShown() and not (looping and looping[1] ~= "NONE") and (not only or only(group)) then
-				group._playedAt = nil
-				finished = true
-				local final = group._state.ToFinalAlpha
-				if final and final[1] then
-					for _, animation in ipairs(group._anims or {}) do
-						local to = animation._type == "Alpha" and animation._state.ToAlpha
-						if to then
-							frame:SetAlpha(to[1])
-						end
-					end
-				end
-				local onFinished = group:GetScript("OnFinished")
-				if onFinished then
-					onFinished(group, false)
-				end
-			end
+		finished = Finish(frame, FrameShown, only) or finished
+		for _, region in ipairs(frame._regions or {}) do
+			finished = Finish(region, RegionShown, only) or finished
 		end
 	end
 	return finished

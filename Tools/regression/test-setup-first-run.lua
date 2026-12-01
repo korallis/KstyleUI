@@ -158,7 +158,8 @@ do
 	K.Setup.Go(3)
 	Settle(env)
 	assert(not panel.preview:IsShown(), "Off restores the small pictures")
-	for name, card in pairs(panel.cards) do
+	for _, name in ipairs({ "DPS", "Tank", "Healer" }) do
+		local card = panel.cards[name]
 		assert(card.picture:IsShown() and card.picture:GetTexture():find("LayoutMedallions" .. name .. ".tga", 1, true), "Off shows the small " .. name .. " picture")
 	end
 	panel:Close()

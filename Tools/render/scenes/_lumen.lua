@@ -315,6 +315,10 @@ function Lumen.Build(state, opts)
 	end
 	if opts.elements then
 		merged.elements = Lumen.Elements(built)
+		-- The reputation and honour bars sit the dock's band under their declared place, and the band grows with the docked
+		-- caption at the Interface size this scene drew (Setup.Layouts.DockBand); a reader of the declared places needs it.
+		local bars = built.databars and Hud.envs[built.databars.scene]
+		merged.dockReach = bars and bars.KstyleUI and bars.KstyleUI.Setup.Layouts.DockReach() or 0
 	end
 	merged.slot = slot
 	merged.column = column

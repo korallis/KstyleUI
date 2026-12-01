@@ -1,4 +1,4 @@
--- test-setup-first-show.lua: on the setup's first open, every step reached by Next as a player does draws every shown texture, none left with an invalid rect.
+-- test-setup-first-show.lua: on the setup's first open, every step reached by Next as a player does draws every shown texture, none left with an invalid rect, with a role layout and with the Light card picked on the Layout step.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local Fake = dofile("Tools/regression/addons_fake.lua")
@@ -29,6 +29,32 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840
 		assert(#undrawn == 0, label .. ": on " .. NAMES[step] .. "'s first show, " .. #undrawn .. " shown textures have an invalid rect and are not drawn, the first " .. tostring(undrawn[1] and (undrawn[1]:GetTexture() or undrawn[1]:GetAtlas() or "a colour fill")) .. "; lay the page out again when it shows")
 	end
 	assert(not panel.next:IsShown(), label .. ": the summary is the last step")
+	assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+-- The Light card picked on the Layout step before the Summary first shows, with big pictures off so the Light card draws
+-- its small footprint of the DPS places.
+for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
+	local label = screen[1] .. "x" .. screen[2] .. " Light"
+	local env, K = Suite.New({ version = 42, profiles = { Default = {} }, characters = {}, account = { setupSeen = true } }, screen[1], screen[2], Fake.Install)
+	K.Motion.SetLevel("full")
+	K.Options.Write("Setup", "bigPictures", false)
+	assert(K.Setup.Open(true))
+	local panel = K.Setup.window
+	for step = 1, #NAMES do
+		if step > 1 then W.Click(panel.next) end
+		if step == 3 then
+			W.Click(panel.cards.Light)
+			assert(K.Setup.Choice().light and panel.cards.Light.footprint:IsVisible(), label .. ": the Light card is picked and shows its footprint")
+			local placed = 0
+			for _, rect in ipairs(panel.cards.Light.footprint.rects) do
+				if rect:IsVisible() and rect:GetNumPoints() > 0 then placed = placed + 1 end
+			end
+			assert(placed > 0, label .. ": the Light footprint places its blocks as it shows")
+		end
+		local undrawn = Undrawn(panel, {})
+		assert(#undrawn == 0, label .. ": on " .. NAMES[step] .. "'s first show, " .. #undrawn .. " shown textures have an invalid rect and are not drawn")
+	end
 	assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end
 print("setup first show ok")

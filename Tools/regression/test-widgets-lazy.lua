@@ -272,7 +272,8 @@ do
 	_G.RENDER_SCREEN = { width = 5120, height = 1440, size = "auto" }
 	_G.RENDER_SCENE_LIB = true
 	local Hud = dofile("Tools/render/scenes/hud.lua")
-	local limits = { unitframes = 4300, actionbars = 4913, databars = 1400, tooltips = 300 }
+	-- The crest's combat-entry wave from the bezel (Slab.lua), kept apart from the level-up shock, takes actionbars from 4,913 to 4,914.
+	local limits = { unitframes = 4300, actionbars = 4914, databars = 1400, tooltips = 300 }
 	for _, module in ipairs({ "unitframes", "actionbars", "databars", "tooltips" }) do
 		local scene = Hud.Module(module, Hud.Options({ layout = "DPS", class = "ROGUE", applyPreset = true }))
 		local created = count(assert(measured))
@@ -318,7 +319,7 @@ do
 	-- Each seated bloom (an Aspect, Trueshot or a Sting head) then draws a copy of its socket body on its flame copy, so the socket that grows
 	-- is hidden with the light when a newer flare masks it under hidden values: one texture per lit seat, built with the copy because the
 	-- engine's copies refuse new regions while auras are secret. The lit hunter's three take it to the measured 5,184.
-	-- The mage's power orb (its vessel, light, core, meniscus and glass, the cooldown's timer and flare, and a fire and a still for each
+	-- The mage's power orb (its light, core, meniscus and glass, the cooldown's timer and flare, and a fire and a still for each
 	-- of its tree's procs) takes the tree's great cooldown from the rail and the cooldown row: 5,021.
 	-- The hunter's bow is the same piece with the bow in place of the glass and no ready glow; it takes Bestial Wrath from the
 	-- rail and the cooldown row, which leaves the lit hunter at the measured 5,168. Marksmanship builds Rapid Killing's arrows (5,172);
@@ -364,9 +365,13 @@ do
 	-- Hunter's Mark's reticle then looped its Blender sheet over the emblem, and the crest bands an aura feeds burn theirs along
 	-- their fill (Medals.Drain), drawn only once their spell is known: measured, the lit hunter 5,165, Marksmanship 5,169 and
 	-- Survival 5,205, and the lit mage 5,011 (its armor, frost and spell fuse); the warlock's lit story stays within its ceiling.
+	-- The glass orb then replaced each tree's art with one orb in the race's vessel, and draws a school's landing burst, one
+	-- texture, only once a spell of that school lands: measured, the lit hunter 5,166, shaman 4,938 and rogue 5,211.
+	-- From the approved crest plan, the glass bezel's combat-entry wave (one region) and a gold hairline on every rail medal (one each) then joined the glass orb, which lost its race vessel (one fewer):
+	-- measured, the lit hunter 5,171, mage 5,015, druid 5,376 and rogue 5,219.
 	local getenv = os.getenv
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or getenv(name) end)
-	for class, limit in pairs({ PRIEST = 4964, DRUID = 5371, SHAMAN = 4936, HUNTER = 5165, MAGE = 5011, WARLOCK = 5227, ROGUE = 5209 }) do
+	for class, limit in pairs({ PRIEST = 4964, DRUID = 5376, SHAMAN = 4938, HUNTER = 5171, MAGE = 5015, WARLOCK = 5227, ROGUE = 5219 }) do
 		Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))
 		local created = count(assert(measured))
 		assert(created <= limit and #measured._errors == 0, class .. " lit creates " .. created .. " action bar regions, over " .. limit .. "; share or defer its crest pieces")

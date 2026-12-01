@@ -25,6 +25,8 @@ GOOD = [
     "KstyleUI/KstyleUI.toc",
     "KstyleUI/CHANGELOG.md",
     "KstyleUI/LICENSE.md",
+    "KstyleUI/PLAYER_AGENT_GUIDE.md",
+    "KstyleUI/SETTINGS_REFERENCE.md",
     "KstyleUI/Core/",
     "KstyleUI/Core/Core.xml",
     "KstyleUI/Core/Init.lua",
@@ -117,8 +119,9 @@ class CheckPackageTest(unittest.TestCase):
         self.make_zip(GOOD + ["README.md"])
         self.assertFails(self.run_check(), "README.md")
 
-    def test_missing_changelog_or_licence_fails(self):
-        for name in ("CHANGELOG.md", "LICENSE.md"):
+    def test_missing_shipped_document_fails(self):
+        # The player agent guide and its settings reference ship beside the addon so they match the installed version.
+        for name in ("CHANGELOG.md", "LICENSE.md", "PLAYER_AGENT_GUIDE.md", "SETTINGS_REFERENCE.md"):
             with self.subTest(name=name):
                 self.make_zip([e for e in GOOD if e != f"KstyleUI/{name}"])
                 self.assertFails(self.run_check(), f"missing: KstyleUI/{name}")

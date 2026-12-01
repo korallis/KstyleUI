@@ -1,5 +1,35 @@
 # KstyleUI changelog
 
+## v0.5.0 (2026-12-01)
+
+The crest now holds a dark glass orb for every class, with spell effects that react to combat, casts and cooldowns. This release also adds a lighter setup choice and brings the latest interface fixes.
+
+Highlights:
+
+- Every class gets a dark glass orb with animated spell, proc and cooldown cues.
+- Light setup turns on only the modules you choose and leaves your Edit Mode layout alone.
+- At small interface sizes, data strip text stays inside its plates and zone names fit on Crest medallion and Crest ring.
+- A Panels page and fine placement switch make settings easier to navigate.
+
+### Added
+
+- Crest: every class gets a dark glass orb in its talent tree's colour, with bursts for spell landings and cues for combat, procs and major cooldowns.
+- Setup: Light turns on the chosen modules, places their panels once and leaves the existing Edit Mode layout alone.
+- Settings: a Panels page lets you show or hide each panel, and Show fine placement reveals detailed position controls.
+- A player agent guide and settings reference ship with the addon for use with the installed version.
+
+### Changed
+
+- Crest: a glass bezel surrounds the crest, cooldown medals have gold rims, and a starburst marks a cooldown becoming ready.
+- Crest: mage armor buffs appear as spell mist, and the hunter's Quick Shots gust moves with or without a target.
+
+### Fixed
+
+- Data strip: at small interface sizes, the readouts stay inside their glass and the reputation and honour bars move clear of them.
+- Minimap: the zone plaque widens when the minimum text size would cut off its name on Crest medallion and Crest ring.
+- Interface size: the percentage stays inside its settings row, and screen fitting counts the crest map's pixel at each candidate size.
+- Chat and window skins: coins in chat money text align with their digits, and typed text has room inside skinned edit boxes.
+
 ## v0.4.0.1 (2026-12-01)
 
 This hotfix makes the crest artwork download smaller while keeping the animated class crests and cooldown rails introduced in v0.4.0. It brings the hunter's winged bow, pet cues and tracked abilities, alongside new crest centrepieces and rails for every class.

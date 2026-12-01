@@ -1,8 +1,9 @@
--- Messages.lua: the chat's message pipeline: links and class-coloured names through Blizzard's chat filters, short channel names on each new line (and KstyleUI's own timestamps when the game cannot draw them, see Stamps.lua), each finished line handed to History.lua, and the dialog that copies a clicked link.
+-- Messages.lua: the chat's message pipeline: links and class-coloured names through Blizzard's chat filters, short channel names on each new line (and KstyleUI's own timestamps when the game cannot draw them, see Stamps.lua), coin icons lowered by the window's line spacing, each finished line handed to History.lua, and the dialog that copies a clicked link.
 local _, ns = ...
 
 local K = KstyleUI
 local L = K.L
+local Safe = K.Safe
 local Format, Windows, Stamps = ns.Format, ns.Windows, ns.Stamps
 
 local Messages = {}
@@ -25,6 +26,7 @@ local TIP_ENTER, TIP_LEAVE = "ChatFrame.OnHyperlinkEnter", "ChatFrame.OnHyperlin
 local TIP_TYPES = { item = true, spell = true, achievement = true, quest = true, currency = true, enchant = true, talent = true, instancelock = true, glyph = true }
 
 local IsSecret = Format.IsSecret
+local floor = math.floor
 
 local state = {
 	active = false,
@@ -42,6 +44,7 @@ local state = {
 	seen = 0,
 	slot = nil,
 	popup = nil,
+	nudge = 0,
 }
 local hooked = setmetatable({}, { __mode = "k" })
 local logged = {}
@@ -104,21 +107,62 @@ local function NewestSlot(frame)
 	return nil
 end
 
-local function OnAddMessage(frame, message, r, g, b, _, _, _, event)
-	local history = ns.History
-	if not state.active or not IsText(message) or Windows.IsCombatLog(frame) or (history and history.restoring) then
+local function Spacing(frame)
+	local spacing = type(frame.GetSpacing) == "function" and frame:GetSpacing()
+	if IsSecret(spacing) or type(spacing) ~= "number" or spacing ~= spacing then
+		return 0
+	end
+	return floor(spacing + 0.5)
+end
+
+local function Moves(message)
+	return IsText(message) and Format.NudgeCoins(message, state.nudge) ~= message
+end
+
+local function Nudge(message, ...)
+	return Format.NudgeCoins(message, state.nudge), ...
+end
+
+local function Settle(frame)
+	local side = Safe.Side(frame)
+	if Windows.IsCombatLog(frame) then
+		side.chatCoins = nil
 		return
 	end
-	local opts = state.opts
-	opts.timestamp = opts.stamp
-	if opts.stamp ~= "none" and Stamps.GameDraws() and Format.HasStamp(message) then
-		opts.timestamp = "none"
+	local want = state.active and Spacing(frame) or 0
+	local have = side.chatCoins or 0
+	if want == have then
+		return
 	end
-	local out = Format.Decorate(message, IsText(event) and event or nil, opts)
-	local nr, ng, nb, recoloured = Drawn(r, g, b)
-	if history then
-		history.Record(frame, out, nr, ng, nb)
+	if type(frame.TransformMessages) ~= "function" then
+		LogOnce("coins", "TransformMessages is missing; coin icons keep the height the line spacing gives them")
+		return
 	end
+	side.chatCoins = want
+	state.nudge = have - want
+	frame:TransformMessages(Moves, Nudge)
+	state.nudge = 0
+end
+
+local function OnAddMessage(frame, message, r, g, b, _, _, _, event)
+	if not state.active or not IsText(message) or Windows.IsCombatLog(frame) then
+		return
+	end
+	local history = ns.History
+	local out, nr, ng, nb, recoloured = message, r, g, b, false
+	if not (history and history.restoring) then
+		local opts = state.opts
+		opts.timestamp = opts.stamp
+		if opts.stamp ~= "none" and Stamps.GameDraws() and Format.HasStamp(message) then
+			opts.timestamp = "none"
+		end
+		out = Format.Decorate(message, IsText(event) and event or nil, opts)
+		nr, ng, nb, recoloured = Drawn(r, g, b)
+		if history then
+			history.Record(frame, out, nr, ng, nb)
+		end
+	end
+	out = Format.NudgeCoins(out, -(Safe.Side(frame).chatCoins or 0))
 	if out == message and not recoloured then
 		return
 	end
@@ -143,6 +187,16 @@ local function HookFrame(frame)
 	end
 	hooked[frame] = true
 	hooksecurefunc(frame, "AddMessage", OnAddMessage)
+	if type(frame.SetSpacing) == "function" then
+		hooksecurefunc(frame, "SetSpacing", Settle)
+	end
+	Settle(frame)
+end
+
+local function SettleAll()
+	for frame in pairs(hooked) do
+		Settle(frame)
+	end
 end
 
 local function URLFilter(_, _, message, ...)
@@ -397,10 +451,12 @@ function Messages.Start(settings)
 		state.watching = true
 		Windows.Watch(HookFrame)
 	end
+	SettleAll()
 end
 
 function Messages.Stop()
 	state.active = false
+	SettleAll()
 	SetURLs(false)
 	SetNames(false)
 	SetMentions(false)

@@ -3,7 +3,7 @@ local C = dofile("Tools/regression/chat_env.lua")
 local W = C.W
 
 local HOOKED = { AddMessage = true, SetPoint = true, SetAlpha = true, SetVertexColor = true, SetColorTexture = true,
-	SetText = true, SetFormattedText = true, SetFont = true, SetFontObject = true, SetWidth = true }
+	SetText = true, SetFormattedText = true, SetFont = true, SetFontObject = true, SetWidth = true, SetSpacing = true }
 
 local function near(a, b)
 	return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 1e-6

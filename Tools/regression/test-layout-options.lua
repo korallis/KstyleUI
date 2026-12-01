@@ -31,6 +31,8 @@ local env, K, ns = O.New({
 	end,
 })
 
+-- Side, Offset, Anchor, the offsets and Strata are fine placement rows, shown only behind Show fine placement.
+K.Store.Account().optionsFinePlacement = true
 assert(K.Options.Open("Elements"))
 W.Settle(env)
 local items = ns.Window.State().items

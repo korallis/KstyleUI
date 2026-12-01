@@ -215,6 +215,27 @@ function MAKERS.order(row)
 	return holder
 end
 
+function MAKERS.panel(row)
+	local holder = CreateFrame("Frame", nil, row)
+	Widgets.Size(holder, Rows.CONTROL_WIDTH, Tokens.Size("rowHeight") + Tokens.Size("gapSmall"))
+	holder.toggle = Widgets.Toggle(holder, { onChange = function(value, control)
+		Apply(row, value, control)
+	end })
+	holder.move = Widgets.Button(holder, { text = K.L["Move"], tooltip = K.L["Opens Layout Mode with this panel picked."], onClick = function()
+		if not row.updating and row.item and row.item.move then
+			K.Call(row.item.move)
+		end
+	end })
+	Widgets.Point(holder.toggle, "RIGHT", holder, "RIGHT")
+	Widgets.Point(holder.move, "RIGHT", holder.toggle, "LEFT", -Gap(holder), 0)
+	local function Redraw()
+		if row.controls.panel == holder and holder:IsVisible() then Widgets.Reanchor(holder) end
+	end
+	row:HookScript("OnShow", Redraw)
+	holder:HookScript("OnShow", Redraw)
+	return holder
+end
+
 function MAKERS.segmented(row)
 	local control = Widgets.Tabs(row, {
 		width = Rows.CONTROL_WIDTH,
@@ -468,6 +489,13 @@ function FILL.order(control, item, value)
 	local at, count = item.position()
 	control.up:SetEnabled(enabled and at ~= nil and at > 1)
 	control.down:SetEnabled(enabled and at ~= nil and at < count)
+end
+
+function FILL.panel(control, item, value)
+	local enabled = not Model.IsDisabled(item)
+	control.toggle:SetValue(value == true, true)
+	control.toggle:SetEnabled(enabled)
+	control.move:SetEnabled(enabled)
 end
 
 function FILL.slider(control, item, value)

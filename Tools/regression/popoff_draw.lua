@@ -22,12 +22,12 @@ local Pose = dofile("Tools/regression/anim_pose.lua")
 
 -- SECRET is the measured peak of a change from or to a secret count and of its fades. Lua cannot tell which crown pieces and jewels
 -- such a change moved, so each one shows every moving layer not known to be empty and the engine's fills decide what draws; each lit
--- piece's aura also shows its bar and first frame in place of one texture. That is 31 regions past the readable peak of 1,726 for the
--- rogue and 1,780 for the cat, with the auras running; the second run's secret gain as the pop-offs rise, whose spent side Lua reads
--- as 0, and its secret spend as they fold peak under it. A change Lua reads both sides of shows the moving layers only of the pieces
--- and jewels it lit or spent, and hides any moving layer whose own value it leaves empty, so readable gains, holds and spends stay
--- under LIMIT or CEILING.
-local Draw = { CEILING = 1732, LIMIT = { DRUID = 1780 }, SECRET = { ROGUE = 1757, DRUID = 1811 } }
+-- piece's aura also shows its bar and first frame in place of one texture. That is 31 regions past the readable peak of 1,727 for
+-- the rogue (one of them the crest's combat-entry wave, drawn at no alpha while it rests) and 1,780 for the cat, with the auras
+-- running; the second run's secret gain as the pop-offs rise, whose spent side Lua reads as 0, and its secret spend as they fold
+-- peak under it. A change Lua reads both sides of shows the moving layers only of the pieces and jewels it lit or spent, and hides
+-- any moving layer whose own value it leaves empty, so readable gains, holds and spends stay under LIMIT or CEILING.
+local Draw = { CEILING = 1732, LIMIT = { DRUID = 1780 }, SECRET = { ROGUE = 1758, DRUID = 1811 } }
 local LENGTH = 30
 -- Enum.PowerType.ComboPoints; the stubs carry no Enum, so the addon falls back to the same number.
 local COMBO_POWER = 4

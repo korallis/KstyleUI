@@ -1,4 +1,4 @@
--- Format.lua: the chat's text helpers: timestamps, short channel names, URL links, plain text and class-coloured names.
+-- Format.lua: the chat's text helpers: timestamps, short channel names, URL links, plain text, class-coloured names and coin icon offsets.
 local _, ns = ...
 
 local Format = {}
@@ -257,6 +257,67 @@ function Format.Strip(text)
 		return nil
 	end
 	return Rewrite(text, Same, StripCode)
+end
+
+local COIN_OPEN = { T = 3, A = 4 }
+local COIN_HEIGHT, COIN_WIDTH, COIN_X, COIN_Y = 2, 3, 4, 5
+local METALS = { gold = true, silver = true, copper = true }
+local COIN_FILES = { ["ui-goldicon"] = true, ["ui-silvericon"] = true, ["ui-coppericon"] = true, ["ui-moneyicons"] = true }
+local nudge = 0
+
+local function Fields(body)
+	local out, n = {}, 0
+	for field in (body .. ":"):gmatch("([^:]*):") do
+		n = n + 1
+		out[n] = field
+	end
+	return out, n
+end
+
+local function Numeric(field)
+	return field == nil or field == "" or tonumber(field) ~= nil
+end
+
+local function IsCoin(kind, name)
+	if kind == "A" then
+		local metal = match(lower(name), "^coin%-(%a+)$")
+		return metal ~= nil and METALS[metal] == true
+	end
+	local file = match(gsub(lower(name), "%.%w+$", ""), "moneyframe[\\/](ui%-%a+)$")
+	return file ~= nil and COIN_FILES[file] == true
+end
+
+local function NudgeCoin(code)
+	local kind = sub(code, 2, 2)
+	local open = COIN_OPEN[kind]
+	if not open or sub(code, -2) ~= "|" .. lower(kind) or (kind == "A" and sub(code, 3, 3) ~= ":") then
+		return code
+	end
+	local fields, n = Fields(sub(code, open, -3))
+	if n < COIN_HEIGHT or (kind == "A" and n < COIN_WIDTH) or not IsCoin(kind, fields[1]) then
+		return code
+	end
+	for i = COIN_HEIGHT, min(n, COIN_Y) do
+		if not Numeric(fields[i]) then
+			return code
+		end
+	end
+	fields[COIN_WIDTH] = fields[COIN_WIDTH] or fields[COIN_HEIGHT]
+	fields[COIN_X] = fields[COIN_X] or "0"
+	local y = (tonumber(fields[COIN_Y]) or 0) + nudge
+	fields[COIN_Y] = y == floor(y) and format("%d", y) or tostring(y)
+	return sub(code, 1, open - 1) .. concat(fields, ":", 1, max(n, COIN_Y)) .. sub(code, -2)
+end
+
+function Format.NudgeCoins(text, dy)
+	if not IsText(text) or IsSecret(dy) or type(dy) ~= "number" or dy == 0 or dy ~= dy then
+		return text
+	end
+	if not find(text, "|T", 1, true) and not find(text, "|A", 1, true) then
+		return text
+	end
+	nudge = dy
+	return Rewrite(text, Same, NudgeCoin)
 end
 
 local mentions, tinted

@@ -1112,6 +1112,16 @@ function Object:GetTextureFileID()
 	return type(value) == "number" and value or nil
 end
 
+-- An edit box draws its text from its own edges until SetTextInsets, or its template's TextInsets, moves it in: the
+-- client answers 0, 0, 0, 0 before then (SimpleEditBoxAPIDocumentation.lua: four uiUnits, none nilable).
+function Object:GetTextInsets()
+	local stored = self._state.TextInsets
+	if stored then
+		return unpack(stored, 1, stored.n)
+	end
+	return 0, 0, 0, 0
+end
+
 for name in pairs(Object) do
 	assert(METHODS[name], "stub method " .. name .. " is not a Forever widget method")
 end

@@ -314,6 +314,13 @@ Work through the modules in any order. Every module has the same three checks at
 - [ ] Note your timestamp choice in Options > Social before the first login with KstyleUI. Turn the Chat module off: that choice comes back.
 - [ ] Two characters on one profile with Chat on: log in on B and turn Chat off. Log out, log in on A: chat lines show A's own timestamp choice from Options > Social again, without opening any options.
 - [ ] If chat lines show `|cff` text or no timestamp at all, send the devlog. It says whether the game refused KstyleUI's format.
+- [ ] Coins in money text, compared with the Chat module off. First, on KstyleUI's General page under **Game text**, turn **Use your font for game text** off and set **Game text size** to 100 percent, so the game's own fonts draw the chat. Keep the chat window the same width for every screenshot. Turn Chat off and `/reload`. Print two money lines: stock money text with `/run print(GetMoneyString(1059999, true))`, and a price from an auction house addon such as Auctionator (post one item). Take a screenshot. Turn Chat on, `/reload`, set its text size to match the game's chat font size, print the same two lines and take a second screenshot. Read each line on its own:
+  - The stock line: if it sits high with Chat off too, the game's own markup or font raises it, not KstyleUI and not an addon. If it sits level with Chat off, any difference with Chat on comes from KstyleUI's chat.
+  - The auction house line: if it sits high with Chat off while the stock line sits level, the addon's own markup raises it.
+  - With Chat on, each coin sits level with its digits, as with Chat off, and each line wraps where it did. A level Chat-off picture alone shows only that the game draws coins level; this Chat-on picture is what shows the fix is right.
+  - With Chat on, check the game's money line after selling to a vendor and a guide addon's sell line, such as Zygor's, too.
+  - Turn Chat off without a reload and sell something to a vendor. The window keeps Chat's line spacing until the reload. If the coins sit level then, the spacing does not raise them: report it, because the fix lowers coins by that spacing.
+  - Repeat with Chat on at a small and a large Chat text size. Raid marks such as `{rt1}` and role icons are not moved by the coin fix: if they sit higher with Chat on than off, report that too.
 - [ ] **Copy** at the end of the tab strip opens the copy window with the chat as plain text.
 - [ ] Open and close Blizzard's Edit Mode: the chat returns to its panel.
 - [ ] `/cast` and `/use` typed in chat still work in combat.

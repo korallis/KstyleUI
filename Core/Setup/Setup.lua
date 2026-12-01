@@ -1,4 +1,4 @@
--- Setup.lua: the first-run setup's choices, Apply (the HUD style, positions, the layout's module settings, the Look, the controls, the interface size, the arrangement, the layout's name and its Edit Mode write, which Try again repeats), and when the setup window opens.
+-- Setup.lua: the first-run setup's choices, Apply (the HUD style, positions, the layout's module settings, the Look, the controls, the interface size, the arrangement, the layout's name and its Edit Mode write, which Try again repeats; the Light setup's picked modules, DPS places, size 100% and no Edit Mode write), and when the setup window opens.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -15,7 +15,7 @@ ns.Options.Register("OptionsPresentation", function() return {
 	{ type = "toggle", key = "columns", label = L["Aligned settings headings"], help = L["Line up the category, page and preview headings. Off restores the previous column layout."] },
 	{ type = "toggle", key = "samples", label = L["Show ornament samples"], help = L["Compare Off, Subtle and Full before choosing. Off keeps the text-only ornament picker."], showWhen = function() return ns.HudStyle.Current() == "frames" end },
 } end)
-ns.Store.RegisterDefaults("Setup", { closeBehaviour = "apply", replaceLayout = true, layoutPictures = true, readableNotes = true, bigPictures = true, looks = true, controls = true })
+ns.Store.RegisterDefaults("Setup", { closeBehaviour = "apply", replaceLayout = true, layoutPictures = true, readableNotes = true, bigPictures = true, looks = true, controls = true, light = false })
 ns.Options.Register("Setup", function() return {
 	{ type = "header", label = L["Setup"] },
 	{ type = "toggle", key = "layoutPictures", label = L["Layout pictures in setup"], help = L["Show DPS, Tank and Healer pictures for your chosen HUD. Off restores the footprint diagram."] },
@@ -33,6 +33,7 @@ ns.Options.Register("Setup", function() return {
 local OWNER = "Setup"
 local OPEN_DELAY = 2
 local DEFAULT_LAYOUT = "DPS"
+local LIGHT = "Light"
 local GUIDE_ADDONS = { RXPGuides = true }
 
 local PICKER = {
@@ -58,6 +59,8 @@ local firstRun, kept = false, false
 local run
 
 Setup.PICKER = PICKER
+Setup.LIGHT = LIGHT
+Setup.LIGHT_LAYOUT = DEFAULT_LAYOUT
 
 local function log(message)
 	ns.DevTest.Log(OWNER, message)
@@ -97,7 +100,27 @@ function Setup.NewChoice(current)
 			end
 		end
 	end
-	return { hudStyle = ns.HudStyle.Saved(), layout = DEFAULT_LAYOUT, modules = modules, addons = addons, addonSettings = settings }
+	return { hudStyle = ns.HudStyle.Saved(), layout = DEFAULT_LAYOUT, modules = modules, addons = addons, addonSettings = settings, light = false }
+end
+
+function Setup.LayoutLabel(name)
+	return name == LIGHT and L["Light"] or Layouts.Label(name)
+end
+
+function Setup.Shown(picked)
+	return picked.light and LIGHT or picked.layout
+end
+
+function Setup.PickLight(on)
+	local picked = Setup.Choice()
+	if on == (picked.light == true) then return end
+	if on then
+		local modules = {}
+		for _, entry in ipairs(PICKER) do modules[entry.name] = false end
+		picked.kept, picked.modules, picked.layout, picked.light = picked.modules, modules, DEFAULT_LAYOUT, true
+	else
+		picked.modules, picked.kept, picked.light = picked.kept or picked.modules, nil, false
+	end
 end
 
 function Setup.Choice()
@@ -114,7 +137,17 @@ function Setup.MarkSeen()
 	end
 end
 
-local function writeLayout(name)
+local function picks(only, module)
+	return only == nil or only[module] == true
+end
+
+local function presetOwns(bar)
+	local kind = ns.Store.Defaults("ActionBars") and ns.Store.Module("ActionBars").extraBarsApplied
+	if not Layouts.EXTRA_BAR_KINDS[kind] then return false end
+	return bar == "bar4" or bar == "bar5" or ((bar == "bar1" or bar == "bar2") and Layouts.ExtraBarsMain(kind) ~= nil)
+end
+
+local function writeLayout(name, only)
 	local hud = ns.HudStyle.Current()
 	local positions = Layouts.Positions(name, "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
 	local defaults = Layouts.Positions("DPS", "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
@@ -128,6 +161,12 @@ local function writeLayout(name)
 	local Layout = ns.Layout
 	local live = Layout and type(Layout.Get) == "function" and type(Layout.Update) == "function"
 	local moved, saved = 0, 0
+	if only then
+		for key in pairs(positions) do
+			local element = Layouts.Element(key)
+			if not (element and only[element.module] == true) or presetOwns(key:match("^actionbars%.(bar%d)$")) then positions[key] = nil end
+		end
+	end
 	for key, position in pairs(positions) do
 		stored["medallions:" .. key] = nil
 		local done = false
@@ -158,6 +197,9 @@ local function writeLayout(name)
 			saved = saved + 1
 		end
 	end
+	if not picks(only, "Skins") then
+		return moved, saved
+	end
 	for _, key in pairs(Layouts.STORY_KEYS) do
 		if live and Layout.Get(key) ~= nil and type(Layout.Reset) == "function" then
 			Layout.Reset(key)
@@ -178,11 +220,11 @@ local function lookup(node, path)
 	return node
 end
 
-local function writeSettings(name)
+local function writeSettings(name, only)
 	local written, skipped = 0, 0
 	for _, entry in ipairs(Layouts.Settings(name)) do
 		local default
-		if Setup.Available(entry.module) then
+		if Setup.Available(entry.module) and picks(only, entry.module) and not (only and entry.module == "ActionBars" and presetOwns(entry.key:match("^(bar%d)%."))) then
 			default = lookup(ns.Store.Defaults(entry.module), entry.key)
 		end
 		if default ~= nil and type(default) == type(entry.value) then
@@ -263,10 +305,10 @@ end
 local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
 	local backup = ns.Profiles.RestorePoint()
-	ns.Combat.Queue(function()
+	Setup.EditMode.Queue(function()
 		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
-	end)
+	end, Setup.EditMode.Epoch(true))
 end
 
 function Setup.RetryEditMode()
@@ -287,7 +329,7 @@ local function Restyle(stamped)
 	if applying or not name or Setup.EditMode.ActiveName() ~= name then
 		return
 	end
-	ns.Combat.Queue(function()
+	Setup.EditMode.Queue(function()
 		Setup.EditMode.Restyle(name, Setup.Story(name, GuideLoaded()), stamped)
 	end)
 end
@@ -336,6 +378,8 @@ function Setup.Apply(picked)
 		log("Apply refused an unknown layout " .. tostring(picked and picked.layout))
 		return false
 	end
+	local light = picked.light == true
+	local layout = light and DEFAULT_LAYOUT or picked.layout
 	local active = Store.Data().profiles[Store.ProfileName()]
 	local again = run and run.saved and run.active == active and Store.Account().restoreProfile == run.backup and Store.Data().profiles[run.backup] == run.saved
 	if not again then
@@ -348,27 +392,36 @@ function Setup.Apply(picked)
 			run.backup, run.active, run.saved = why, active, why and Store.Data().profiles[why]
 		end
 	end
-	local on, off = {}, {}
+	ns.Options.Write("Setup", "light", light)
+	local on, off, chosen = {}, {}, {}
 	local modules = type(picked.modules) == "table" and picked.modules or {}
 	for _, entry in ipairs(PICKER) do
 		local name = entry.name
 		if Setup.Available(name) then
 			local value = modules[name] == true
+			chosen[name] = value
 			ns.Options.Write(name, "enabled", value)
 			local list = value and on or off
 			list[#list + 1] = name
 		end
 	end
-	local moved, saved = writeLayout(picked.layout)
-	local written, skipped = writeSettings(picked.layout)
+	local only = light and chosen or nil
+	local moved, saved = writeLayout(layout, only)
+	local written, skipped = writeSettings(layout, only)
 	for path, value in pairs(picked.addonSettings or {}) do
 		local module, key = path:match("^([^%.]+)%.(.+)$")
-		ns.Options.Write(module, key, value)
+		if not (only and only[module] == false) then ns.Options.Write(module, key, value) end
 	end
 	local setup = ns.Store.Module("Setup")
 	if setup.looks and picked.look then Setup.Looks.Apply(picked.look) end
 	if setup.controls and picked.controls then Setup.Looks.ApplyControls(picked.controls) end
-	if picked.uiScale then Setup.Looks.ApplySize(picked.uiScale) end
+	if light then
+		ns.Options.Write("Appearance", "uiScaleGame", false)
+		ns.Options.Write("Appearance", "uiScale", 1)
+		ns.Options.Write("Appearance", "uiScaleAuto", false)
+	elseif picked.uiScale then
+		Setup.Looks.ApplySize(picked.uiScale)
+	end
 	if setup.layoutPictures and setup.bigPictures and ns.Scale.ARRANGEMENT[picked.arrangement] and picked.arrangement ~= ns.Scale.Arrangement() then ns.Options.Write("Layout", "arrangement", picked.arrangement) end
 	local hudStyle = ns.HudStyle.Valid(picked.hudStyle) and picked.hudStyle
 	if hudStyle then
@@ -376,13 +429,22 @@ function Setup.Apply(picked)
 		ns.Call(ns.Options.Write, "HudStyle", "style", hudStyle)
 		applying = false
 	end
-	WriteEditMode(picked.layout, picked.replaceLayout, again)
-	local nameplates = Store.Defaults("Nameplates")
-	if nameplates and type(nameplates.personalResource) == "boolean" then
-		ns.Options.Write("Nameplates", "personalResource", false)
+	if light and chosen.ActionBars and (hudStyle or ns.HudStyle.Saved()) == "medallions" then
+		if (Store.Defaults("ActionBars") or {}).slab ~= nil then ns.Options.Write("ActionBars", "slab", false) end
+		if (Store.Defaults("Crest") or {}).placement ~= nil then ns.Options.Write("Crest", "placement", "free") end
+	end
+	if light then
+		Setup.EditMode.Cancel()
+		Setup.EditMode.Forget()
+	else
+		WriteEditMode(layout, picked.replaceLayout, again)
+		local nameplates = Store.Defaults("Nameplates")
+		if nameplates and type(nameplates.personalResource) == "boolean" then
+			ns.Options.Write("Nameplates", "personalResource", false)
+		end
 	end
 	Setup.MarkSeen()
-	log("applied layout " .. picked.layout .. ": " .. moved .. " elements moved now, " .. saved .. " saved for the reload, "
+	log("applied " .. (light and "the Light setup at layout " or "layout ") .. layout .. ": " .. moved .. " elements moved now, " .. saved .. " saved for the reload, "
 		.. written .. " module settings written, " .. skipped .. " skipped for modules that did not load; HUD style: " .. (hudStyle or "unchanged") .. "; on: "
 		.. (#on > 0 and table.concat(on, ", ") or "none") .. "; off: " .. (#off > 0 and table.concat(off, ", ") or "none"))
 	return true
@@ -418,7 +480,7 @@ function Setup.Closed(applied)
 	local closing = first and not applied and not keep and ns.Store.Module("Setup").closeBehaviour == "apply" and Setup.Apply(Setup.Choice())
 	run = nil
 	if closing then
-		ns.Print(string.format(L["KstyleUI applied the %s layout. Type /reload to finish, or /kstyle setup to change it."], Layouts.Label(Setup.Choice().layout)))
+		ns.Print(string.format(L["KstyleUI applied the %s layout. Type /reload to finish, or /kstyle setup to change it."], Setup.LayoutLabel(Setup.Shown(Setup.Choice()))))
 		return
 	end
 	if applied or keep or not first then Setup.MarkSeen() end

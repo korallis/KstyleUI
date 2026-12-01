@@ -13,23 +13,30 @@ from PIL import Image, ImageChops, ImageStat
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "Tools/media/optimize_crest.py"
 IMAGE = Path("Media/Textures/Medallions/Bow/LightSurvival.png")
+SAME_SIZE = Path("Media/Textures/Medallions/Antler/Clear.png")
+
+
+def optimize_original(test, folder, image, halve_cells):
+    """Optimize the image as v0.4.0 shipped it."""
+    source = folder / "source" / image
+    source.parent.mkdir(parents=True)
+    original = subprocess.run(["git", "show", "v0.4.0:" + image.as_posix()], cwd=ROOT, capture_output=True, check=True)
+    source.write_bytes(original.stdout)
+    manifest = folder / "manifest.json"
+    manifest.write_text(json.dumps([{"path": str(image), "sha256": hashlib.sha256(original.stdout).hexdigest(), "halve_cells": halve_cells}]))
+    result = subprocess.run([sys.executable, str(TOOL), str(folder / "source"), str(folder / "out"), "--manifest", str(manifest)], capture_output=True, text=True)
+    test.assertEqual(result.returncode, 0, result.stderr)
+    return source, folder / "out" / image
 
 
 class CrestOptimization(unittest.TestCase):
     def test_real_crest_keeps_its_frames_and_transparent_background(self):
         with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            source = folder / "source" / IMAGE
-            source.parent.mkdir(parents=True)
-            original = subprocess.run(["git", "show", "v0.4.0:" + IMAGE.as_posix()], cwd=ROOT, capture_output=True, check=True)
-            source.write_bytes(original.stdout)
-            manifest = folder / "manifest.json"
-            manifest.write_text(json.dumps([{"path": str(IMAGE), "sha256": hashlib.sha256(original.stdout).hexdigest(), "halve_cells": True}]))
-            result = subprocess.run([sys.executable, str(TOOL), str(folder / "source"), str(folder / "out"), "--manifest", str(manifest)], capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            with Image.open(folder / "out" / IMAGE) as image:
+            source, out = optimize_original(self, Path(folder), IMAGE, True)
+            with Image.open(out) as image:
                 self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", (1024, 512)))
                 self.assertEqual(image.getpixel((0, 0))[3], 0)
+                self.assertIsNotNone(image.getcolors(maxcolors=256), "the sheet keeps more than 256 colours")
                 with Image.open(source) as original:
                     expected = []
                     for row in range(4):
@@ -42,6 +49,15 @@ class CrestOptimization(unittest.TestCase):
                         cell = image.crop(box).resize((32, 32), Image.Resampling.LANCZOS)
                         differences = [sum(ImageStat.Stat(ImageChops.difference(cell, frame)).mean) for frame in expected]
                         self.assertEqual(differences.index(min(differences)), index, (column, row))
+
+    def test_same_size_sheet_is_reduced_to_a_palette_and_shrinks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, out = optimize_original(self, Path(folder), SAME_SIZE, False)
+            with Image.open(source) as original, Image.open(out) as image:
+                self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", original.size))
+                self.assertIsNotNone(image.getcolors(maxcolors=256), "the sheet keeps more than 256 colours")
+            # Measured on this sheet: 565,334 bytes shipped in v0.4.0, 239,529 after reduction.
+            self.assertLess(out.stat().st_size, source.stat().st_size * 0.6)
 
     def test_rejects_the_wrong_original_before_writing(self):
         with tempfile.TemporaryDirectory() as folder:

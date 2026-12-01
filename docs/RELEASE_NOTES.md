@@ -2,6 +2,14 @@
 
 The player-facing notes for every release are in [`CHANGELOG.md`](../CHANGELOG.md). The release workflow hands the packager the tagged version's section of that file, so CurseForge, Wago and the GitHub release each show that version's notes; the zip carries the whole file. The owner tags a release on `main` after the in-game test of `staging` passes, as [`TESTING.md`](TESTING.md) describes, and after the `nightly` workflow, started by hand on `staging` with `commit` set to the full id of the commit to be tagged, passes on that commit. `bash scripts/gate.sh release` on that commit stands in only when GitHub cannot run `nightly` ([`DEVELOPING.md`](DEVELOPING.md), Releases and testing).
 
+## 0.5.0: dark glass orbs and a lighter setup (2026-12-01)
+
+Every class's crest centrepiece is now a dark glass orb in the talent tree's colour. Spell landings burst in their school, combat starts flash at the rim, procs turn sigils and major cooldowns show their progress and return. Full, Calm and Off motion keep the states readable. A glass bezel surrounds the crest, cooldown medals gain gold rims and a starburst on return, and mage armor buffs appear as spell mist.
+
+Setup adds Light, which enables only the chosen modules, places their panels once and leaves the existing Edit Mode layout alone. Settings gain a Panels page and a Show fine placement switch. The addon also ships a player agent guide and settings reference.
+
+At small interface sizes the docked data strip keeps its readouts inside the glass, moving the reputation and honour bars clear, and the Crest medallion and Crest ring minimap plaques widen to show their zone name. Interface size text stays inside its settings row, screen fitting counts the crest map's pixel, typed text has room inside skinned edit boxes, and coins in chat money text align with the digits beside them. The hunter's Quick Shots gust moves with or without a target. The full list is in [`CHANGELOG.md`](../CHANGELOG.md).
+
 ## 0.4.0.1: smaller crest artwork (2026-12-01)
 
 This hotfix reduces the download size of the animated crest artwork across all classes. It carries the hunter and class-crest changes described below from v0.4.0. The repaired Rapid Fire crown and seat drawing and crest aura-slot safety remain untested in game.

@@ -1,8 +1,8 @@
--- test-chat-messages.lua: KstyleUI_Chat's message pipeline: URL links, class-coloured names, timestamps and short channel names, with secret lines passed through untouched.
+-- test-chat-messages.lua: KstyleUI_Chat's message pipeline: URL links, class-coloured names, timestamps, short channel names and coin icons lowered by the line spacing, with secret lines passed through untouched.
 local C = dofile("Tools/regression/chat_env.lua")
 
 local HOOKED = { AddMessage = true, SetPoint = true, SetAlpha = true, SetVertexColor = true, SetColorTexture = true,
-	SetText = true, SetFormattedText = true, SetFont = true, SetFontObject = true, SetWidth = true }
+	SetText = true, SetFormattedText = true, SetFont = true, SetFontObject = true, SetWidth = true, SetSpacing = true }
 
 local function has(text, part)
 	return type(text) == "string" and text:find(part, 1, true) ~= nil
@@ -130,6 +130,78 @@ do
 	env._combatLog = true
 	env.ChatFrame2:AddMessage("Your Fireball hits.", 1, 1, 1)
 	assert(C.Last(env.ChatFrame2) == "Your Fireball hits.", "no timestamp in the combat log")
+end
+
+-- Coin icons sit level with their digits: a tester saw the coins in money text drawn above the digits once the
+-- module was on. Each coin is lowered by the window's line spacing, on every stored line, and put back when the module
+-- turns off. Other icons, the combat log and secret lines are left alone, and a line with nothing to move is not
+-- rewritten, because a rewrite restarts its fade.
+do
+	local env, K = C.New()
+	-- Money text as GetMoneyString writes it (Blizzard_SharedXML/FormattingUtil.lua), in a line from before the module ran.
+	local money = "You loot 1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t 99|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
+	local function lowered(dy)
+		return "You loot 1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:" .. dy .. "|t 5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:" .. dy .. "|t 99|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:" .. dy .. "|t"
+	end
+	local mark = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t"
+	env.ChatFrame1:AddMessage(money, 1, 1, 0)
+	C.Enable(env, K)
+	env.RunTimers()
+	env.ChatFrame1:SetSpacing(7)
+	assert(C.Lines(env.ChatFrame1)[1] == lowered(-7), "a line from before the module started is lowered: " .. C.Lines(env.ChatFrame1)[1])
+	env.ChatFrame1:AddMessage(money, 1, 1, 0)
+	assert(C.Last(env.ChatFrame1) == lowered(-7), "a new line is lowered: " .. C.Last(env.ChatFrame1))
+	C.Say(env, env.ChatFrame1, "CHAT_MSG_GUILD", "pull on " .. mark)
+	assert(has(C.Last(env.ChatFrame1), mark), "a raid mark keeps the game's markup: " .. C.Last(env.ChatFrame1))
+	env.ChatFrame1:AddMessage("type ||TInterface\\MoneyFrame\\UI-GoldIcon:0|t to show a coin", 1, 1, 1)
+	env.ChatFrame1:AddMessage(env.Secret(money), 1, 1, 0)
+
+	local kept = {}
+	for i, entry in ipairs(env.ChatFrame1._elements) do
+		kept[i] = entry
+	end
+	env.ChatFrame1:SetSpacing(3)
+	local lines = C.Lines(env.ChatFrame1)
+	assert(lines[1] == lowered(-3) and lines[2] == lowered(-3), "a new spacing moves every stored coin: " .. lines[2])
+	assert(env.ChatFrame1._elements[3] == kept[3], "the raid mark line is not rewritten")
+	assert(env.ChatFrame1._elements[4] == kept[4], "a line with an escaped bar is not rewritten")
+	assert(env.ChatFrame1._elements[5] == kept[5] and env.issecretvalue(C.Newest(env.ChatFrame1)[1]), "a secret line is not rewritten")
+
+	env._combatLog = true
+	env.ChatFrame2:AddMessage(money, 1, 1, 1)
+	env.ChatFrame2:SetSpacing(5)
+	assert(C.Last(env.ChatFrame2) == money, "the combat log keeps its coins where the game put them: " .. C.Last(env.ChatFrame2))
+
+	K.Modules.Disable("Chat")
+	env.RunTimers()
+	lines = C.Lines(env.ChatFrame1)
+	assert(lines[1] == money and lines[2] == money, "off: the game's own markup comes back: " .. lines[1])
+	assert(C.Last(env.ChatFrame2) == money, "off: the combat log is unchanged")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- The money lines a tester saw raised with the module on, and level with it off: the game's receipt after selling to a
+-- vendor, and an addon's sell line. Blizzard_MoneyReceipt.lua prints GENERIC_MONEY_GAINED_RECEIPT with
+-- GetMoneyString(delta, true) to the primary window in the system colour; the tester's German client read it as
+-- "Erhalten: 1 silver 36 copper". Guide and vendor addons print to the same window without a colour and often give
+-- the coin a size of their own. A tester suspected the module rewrites or re-wraps coin markup: with a timestamp on, the
+-- line gains the stamp in front, its coins move down by the spacing, and nothing else in it changes.
+do
+	local env, K = C.New()
+	C.Enable(env, K)
+	K.Options.Write("Chat", "timestamp", "%H:%M")
+	env.RunTimers()
+	env.ChatFrame1:SetSpacing(7)
+	local function stamped(expected, what)
+		local out = C.Last(env.ChatFrame1)
+		assert(out:sub(-#expected) == expected, what .. ": " .. out)
+		assert(out:sub(1, #out - #expected):match("^|c%x+%[%d%d:%d%d%]|r $"), what .. " gains only the timestamp: " .. out)
+	end
+	env.DEFAULT_CHAT_FRAME:AddMessage("Erhalten: 1|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t 36|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t", 1, 1, 0)
+	stamped("Erhalten: 1|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:-7|t 36|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:-7|t", "the vendor receipt's coins are lowered")
+	env.DEFAULT_CHAT_FRAME:AddMessage("|cff00ccffGuide|r: Sold 4 items for 88|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t 67|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t")
+	stamped("|cff00ccffGuide|r: Sold 4 items for 88|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:-7|t 67|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:-7|t", "an addon's sell line is lowered and keeps its coin size")
+	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
 -- On a client where KstyleUI cannot write the game's setting, Blizzard's own timestamps win, so a line never gets two.

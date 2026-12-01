@@ -180,7 +180,7 @@ for _, class in ipairs(ORDER) do
 		local vr, vg, vb = unpack(Last(bar, "SetStatusBarColor"))
 		assert(vr == r and vg == g and vb == b, class .. ": in the class colour")
 	end
-	assert(tostring(Last(crown.ring[1], "SetStatusBarTexture")[1]):find("RuneGlyphs", 1, true), class .. ": the ring's glyphs")
+	assert(tostring(Last(crown.ring[1], "SetStatusBarTexture")[1]):find("BezelGlyphs", 1, true), class .. ": the bezel's glyphs")
 
 	-- Motion Off binds Immediate; the aura going clears every piece at once.
 	K.Options.Write("Medallions", "motion", "off")

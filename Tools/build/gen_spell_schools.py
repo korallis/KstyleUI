@@ -1,11 +1,12 @@
-"""Write KstyleUI_Meters/SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json.
+"""Write Core/SpellSchools.lua: the school of every spell in Tools/data/abilities.json.
 
-Usage: python3 Tools/build/gen_spell_schools.py [--out KstyleUI_Meters/SpellSchools.lua]
+Usage: python3 Tools/build/gen_spell_schools.py [--out Core/SpellSchools.lua]
 
 The client gives addons no school for a spell ID (C_Spell.GetSpellInfo returns name, icon, cast time,
-ranges and the ID; Blizzard_DamageMeter reads none), so the Damage Meter's school colours come from
-this table. A spell with several schools takes the first of holy, fire, nature, frost, shadow, arcane
-(the order KstyleUI_CombatText uses); a spell missing here is drawn as physical.
+ranges and the ID; Blizzard_DamageMeter reads none), so the Damage Meter's school colours and the crest
+orb's landing bursts come from this one table, `KstyleUI.SpellSchools`. A spell with several schools takes the first of holy, fire, nature, frost, shadow, arcane
+(the order KstyleUI_CombatText uses), and a spell with none of them is physical (1). A spell missing here is
+unknown: the meters draw it as physical, and the crest orb lands it in the talent tree's own school.
 """
 
 import argparse
@@ -14,10 +15,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "Tools" / "data" / "abilities.json"
-DEFAULT_OUT = REPO / "KstyleUI_Meters" / "SpellSchools.lua"
+DEFAULT_OUT = REPO / "Core" / "SpellSchools.lua"
 ORDER = (2, 4, 8, 16, 32, 64)
 PER_LINE = 12
-HEADER = "-- SpellSchools.lua: the school of every non-physical spell in Tools/data/abilities.json, written by Tools/build/gen_spell_schools.py; the client gives addons no school for a spell ID."
+HEADER = "-- SpellSchools.lua: the school of every spell in Tools/data/abilities.json, written by Tools/build/gen_spell_schools.py and shared by every module; the client gives addons no school for a spell ID."
 
 
 def primary(mask):
@@ -28,13 +29,11 @@ def primary(mask):
 
 
 def schools(data):
-    """The non-physical spell IDs of each school, ascending."""
-    out = {school: set() for school in ORDER}
+    """The spell IDs of each school, physical (1) first, ascending."""
+    out = {school: set() for school in (1, *ORDER)}
     for icon in data["icons"]:
         for spell in icon["spells"]:
-            school = primary(spell["school"])
-            if school != 1:
-                out[school].add(spell["id"])
+            out[primary(spell["school"])].add(spell["id"])
     return {school: sorted(ids) for school, ids in out.items() if ids}
 
 

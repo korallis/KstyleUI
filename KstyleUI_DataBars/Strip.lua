@@ -492,10 +492,14 @@ local function CompactGold(item, s)
 	end
 end
 
-local function Rule(texture, anchor, relative, point, h)
+local function PlateDrop(text, h)
+	return max(PLATE_DROP, Widgets.LineHeight(text) + PLATE_RISE - h)
+end
+
+local function Rule(texture, anchor, relative, point, h, drop)
 	texture:ClearAllPoints()
-	Widgets.Point(texture, "CENTER", anchor, point, 0, Widgets.Snap(texture, (PLATE_RISE - PLATE_DROP) / 2) - relative)
-	Widgets.Size(texture, Widgets.Border(texture), Widgets.Snap(texture, (h + PLATE_RISE + PLATE_DROP) * RULE_SHARE))
+	Widgets.Point(texture, "CENTER", anchor, point, 0, Widgets.Snap(texture, (PLATE_RISE - drop) / 2) - relative)
+	Widgets.Size(texture, Widgets.Border(texture), Widgets.Snap(texture, (h + PLATE_RISE + drop) * RULE_SHARE))
 	texture:SetVertexColor(Widgets.Rgba("gilt", RULE_ALPHA))
 	texture:Show()
 end
@@ -523,8 +527,8 @@ local function Segment(view, item, rule, glyph, glyphGap, h, icons)
 	item.hover:ClearAllPoints()
 	local border = Widgets.Border(button)
 	Widgets.Point(item.hover, "TOPLEFT", button, "TOPLEFT", 0, Widgets.Snap(button, PLATE_RISE) - border)
-	Widgets.Point(item.hover, "BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, border - Widgets.Snap(button, PLATE_DROP))
-	if rule then Rule(item.separator, button, 0, "LEFT", h) end
+	Widgets.Point(item.hover, "BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, border - Widgets.Snap(button, view.plateDrop))
+	if rule then Rule(item.separator, button, 0, "LEFT", h, view.plateDrop) end
 end
 
 local function CaptionSegment(view, on, rule, glyph, glyphGap, h)
@@ -542,7 +546,7 @@ local function CaptionSegment(view, on, rule, glyph, glyphGap, h)
 	Widgets.Point(view.xpGlyph, "RIGHT", text, "LEFT", -glyphGap, 0)
 	Widgets.Size(view.xpGlyph, glyph, glyph)
 	Widgets.Tint(view.xpGlyph, "medTextMuted")
-	if rule then Rule(view.xpRule, view.zones.right, Widgets.Snap(view.frame, h / 2), "TOPRIGHT", h) end
+	if rule then Rule(view.xpRule, view.zones.right, Widgets.Snap(view.frame, h / 2), "TOPRIGHT", h, view.plateDrop) end
 end
 
 local function PlaceLine(view, s)
@@ -574,6 +578,8 @@ local function PlaceLine(view, s)
 	local positions, widths, zones = {}, { left = 0, centre = 0, right = 0 }, {}
 	local limits, hidden, last = {}, { left = {}, right = {} }, {}
 	local captionGap = LABEL_GAP
+	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
+	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
 	if view.slab then
 		local layouts = K.Setup.Layouts
 		local left = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar1", "medallions")
@@ -586,7 +592,7 @@ local function PlaceLine(view, s)
 	elseif view.rail then
 		limits.right = max(0, frame:GetWidth() - 2 * edge - EDGE_BORDERS)
 	end
-	local signature = { tostring(view.slab), tostring(view.deco), tostring(view.topBar), tostring(view.docked), frame:GetWidth(), h, edge, unitGap, lift, dotGap, step, limits.left or 0, limits.right or 0, view.leftInset or 0 }
+	local signature = { tostring(view.slab), tostring(view.deco), tostring(view.topBar), tostring(view.docked), frame:GetWidth(), h, edge, unitGap, lift, dotGap, step, limits.left or 0, limits.right or 0, view.leftInset or 0, view.plateDrop }
 	for _, entry in ipairs(Strip.Modules(s) or {}) do zones[entry.id] = widths[entry.zone] and entry.zone or "right" end
 	local fit, sequence = view.topBar and view == Strip.view, order
 	if fit then
@@ -905,10 +911,10 @@ function Strip.Paint(view, s, values)
 		end
 		view.card:ClearAllPoints()
 		Widgets.Point(view.card, "TOPLEFT", frame, "TOPLEFT", -pad, PLATE_RISE)
-		Widgets.Point(view.card, "BOTTOMRIGHT", frame, "BOTTOMLEFT", Widgets.Snap(frame, view.wingLeft), -PLATE_DROP)
+		Widgets.Point(view.card, "BOTTOMRIGHT", frame, "BOTTOMLEFT", Widgets.Snap(frame, view.wingLeft), -view.plateDrop)
 		view.wingCard:ClearAllPoints()
 		Widgets.Point(view.wingCard, "TOPRIGHT", frame, "TOPRIGHT", pad, PLATE_RISE)
-		Widgets.Point(view.wingCard, "BOTTOMLEFT", frame, "BOTTOMRIGHT", -Widgets.Snap(frame, view.wingRight), -PLATE_DROP)
+		Widgets.Point(view.wingCard, "BOTTOMLEFT", frame, "BOTTOMRIGHT", -Widgets.Snap(frame, view.wingRight), -view.plateDrop)
 	elseif view.layer then
 		Layer(view, view.layer[1], view.layer[2])
 		view.layer = nil
@@ -1376,6 +1382,7 @@ local function RefreshMain()
 	if not view.visible then ns.Readouts.Sync(false) return end
 	Strip.Paint(view, s, Read(view, s))
 	DockInk(view)
+	K.Setup.Layouts.SetDockReach(view.slab and view.dockReach or 0)
 	ns.Readouts.Sync(true)
 end
 

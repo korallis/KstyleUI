@@ -274,7 +274,7 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 							local topMenu=strip.topBar and micro:GetParent()==strip.frame
 							allowed["databars.micro/databars.strip"]=topMenu
 							local bar=topMenu and {Scene.Rect(env,strip.frame)}
-							local dockDrop=strip.slab and 15*K.Scale.AppliedUserScale() or 0
+							local dockDrop=strip.slab and K.Setup.Layouts.DockBand()*K.Scale.AppliedUserScale() or 0
 							local function add(key, item)
 									local r=item.rect
 									local edge = key == "databars.strip" and K.Setup.Layouts.DataBarHeight(style) and 0 or margin

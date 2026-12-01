@@ -1,4 +1,4 @@
--- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept also in a layout the split never touched; the last placement chosen in one lockdown wins; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once, and one set Free in combat keeps its place and seats until combat ends, no anchor of the rail written in combat; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing; the mage's burst keeps its size in the slab and draws smaller only while the crest is Free, across a live switch.
+-- test-actionbars-crest-placement-keep.lua: the crest page's placement and show rules past one session (KstyleUI_ActionBars/Crest.lua), from the owner's ask to "move the orb, detatch it from actionbars" and "control whats shown": a place the player drags the Free crest to in Layout Mode, and its opacity, survive going back into the slab and out again, also through a split slab, through two splits over a slab moved between them, and in each of two named layouts with a split in the other, brought back when the layout activates, the player's scale kept also in a layout the split never touched; the last placement chosen in one lockdown wins; a place the split slab only kept for the crest is dropped for the Free default when Free is chosen, its opacity kept, while one the player then moved is kept, and a profile switched to in combat keeps its own; Layout Mode never opens in combat and combat undoes an unsaved drag; a rail set Free to move while the HUD rests rests with the bars at once, and one set Free in combat keeps its place and seats until combat ends, no anchor of the rail written in combat; a rule saved as Never holds from a fresh load; a first timed rule reads the target and combat as they stand; a rule's piece entering combat under the boss restriction shows its laid seats or tide; and under Frames the rules hide nothing and the page says so. test-actionbars-crest-placement.lua owns the first move and each rule's own timing; the mage's orb keeps its return flare and a landing spell's burst at one size in the slab and Free alike, across a live switch.
 local L = dofile("Tools/regression/crest_rail_lib.lua")
 local R = L.R
 
@@ -65,22 +65,29 @@ local function Place(value)
 	env.RunTimers()
 end
 
--- The mage's burst keeps its 1.5 times the light in the slab, and only the Free crest, whose column the setup lifts and
--- sizes smaller, draws it at 1.47 so it stays clear of the level badge (ranged_reach's free fixtures measure the clearance).
+-- The mage's orb keeps one size for its return flare and for a Frostbolt's landing burst, 1.04 times the light, in the slab and
+-- Free alike: both stay on the glass's rim, which clears the level badge in both places (ranged_reach's free fixtures measure
+-- the clearance).
 local function Burst(ratio, what)
 	local orb = assert(R.Seated(ns, "crestOrb"), what .. ": the mage's crest shows the power orb")
 	orb.flare.play:Play()
-	local burst = assert(orb.bursts[1], what .. ": the orb keeps its burst")
-	local pixel = 2 / burst:GetEffectiveScale() * K.Scale.Root():GetEffectiveScale()
-	assert(orb.flare.play:IsPlaying() and burst:IsVisible(), what .. ": the burst plays")
-	assert(math.abs(burst:GetWidth() - orb.light * ratio) <= pixel, string.format("%s: the burst is %.2f times the light, drawn %.2f against %.2f", what, ratio, burst:GetWidth(), orb.light * ratio))
+	local flare = assert(orb.bursts[1], what .. ": the orb keeps its return flare")
+	local pixel = 2 / flare:GetEffectiveScale() * K.Scale.Root():GetEffectiveScale()
+	assert(orb.flare.play:IsPlaying() and flare:IsVisible(), what .. ": the return flare plays")
+	assert(math.abs(flare:GetWidth() - orb.light * ratio) <= pixel, string.format("%s: the return flare is %.2f times the light, drawn %.2f against %.2f", what, ratio, flare:GetWidth(), orb.light * ratio))
 	orb.flare.play:Stop()
+	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-116", 116)
+	local burst = assert(orb.landings.Frost, what .. ": a Frostbolt lands in the frost burst")
+	assert(burst:IsVisible() and burst.full:IsPlaying(), what .. ": the landing burst plays")
+	assert(math.abs(burst:GetWidth() - orb.light * ratio) <= pixel, string.format("%s: the landing burst is %.2f times the light, drawn %.2f against %.2f", what, ratio, burst:GetWidth(), orb.light * ratio))
+	burst.full:Stop()
+	burst:Hide()
 end
-Burst(1.5, "in the slab")
+Burst(1.04, "in the slab")
 Place("free")
-Burst(1.47, "Free to move")
+Burst(1.04, "Free to move")
 Place("slab")
-Burst(1.5, "back in the slab")
+Burst(1.04, "back in the slab")
 -- A place the player drags the Free crest to, and the opacity they give it, survive going back into the slab and out.
 Place("free")
 local fx, fy = Centre(hub)

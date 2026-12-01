@@ -6,9 +6,9 @@ AB.Enable(env, K)
 env.RunTimers()
 local hub = ns.Slab.hub
 local function check()
-	assert(hub.shock:GetAlpha() == 0 and hub.flash:GetAlpha() == 0, "preserve dormant shock and flash alpha while recoloring")
+	assert(hub.shock:GetAlpha() == 0 and hub.wave:GetAlpha() == 0 and hub.flash:GetAlpha() == 0, "preserve dormant shock, wave and flash alpha while recoloring")
 	assert(math.abs(hub.glyphs:GetAlpha() - 0.35) < 1e-6, "preserve the glyphs' designed opacity")
-	assert(math.abs(hub.runes:GetAlpha() - 0.25) < 1e-6, "preserve the runes' designed opacity")
+	assert(math.abs(hub.runes:GetAlpha() - 0.25) < 1e-6, "preserve the bezel ticks' designed opacity")
 	for _, particle in ipairs(hub.particles) do assert(particle:GetAlpha() == 0, "recoloring must not revive resting particles") end
 	for _, sweep in ipairs(ns.Slab.frame.sweeps) do assert(sweep:GetAlpha() == 0, "recoloring must not revive resting sweeps") end
 end

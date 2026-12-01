@@ -1,4 +1,4 @@
--- SlabRail.lua: every class's crest rail (docs/medallions-effects.md#crest-rail): a class registers its abilities and one list per talent tree, and up to four known abilities of the tree the game names (its long cooldowns first, then its rotation cooldowns in any free seat, or the seats the player picks in the settings) and the on-use trinket stand as forged medals on an arc above the crest (a flat row between the cooldown rows while the centred cast bars show), while the class's other known long cooldowns and the player's racial stand as smaller round medals on a second rail flanking it; each medal shows its spell's own icon (the trinket its item's), a ready one burning in the rail's Blender ring in the rail's colour, with the spell's tooltip on hover; with Spell icons on the rail off, or no readable icon, a ready medal burns with its sigil's animated Blender aura, the rail's own or the one its sigil publishes (the still sigil, or the spell's own icon, where neither is yet), breathes and is crossed by a glint, a press dips it, bursts and flashes its ring, a buffed one rises to the crown from either rail, where the engine shows the aura's own slot burning with a draining ring, a bead, a last-fifth notch and a countdown, the newest running buff, by your cast or its readable start, owns the crown (handed off by the engine's aura-shown signal), an ended one cools to steel and folds home, a dark sweep and a refilling steel ring count the cooldown under a small steel mark (none over an icon) and the medal relights with a flare; the global cooldown flag counts only as a cooldown event reads it, kept for that same cooldown (spell, start and duration), so a rebuild shows an active cooldown steel unless that event named it the global cooldown, and a seat a rebuild could only guess steel, never one already confirmed cooling, relights with no flare; each flare or press claims the crest's one flare as a whole; the seats are chosen afresh only while the crest can be rebuilt, so the other trackers stand down for the medals picked out of lockdown, take back at once the cues of any the rail could not show, and a switched-off rail stays while locked until they can take their cues back; a hidden rail plays nothing, and no aura is read while auras are secret, an unseen buff dated once they read; Calm lights in place with still auras and no lift, burst or breathing, Off shows only lit, cooling and ready, a motion change or hiding stops what is in flight, and Lua never reads or compares a secret.
+-- SlabRail.lua: every class's crest rail (docs/medallions-effects.md#crest-rail): a class registers its abilities and one list per talent tree, and up to four known abilities of the tree the game names (its long cooldowns first, then its rotation cooldowns in any free seat, or the seats the player picks in the settings) and the on-use trinket stand as forged medals on an arc above the crest (a flat row between the cooldown rows while the centred cast bars show), while the class's other known long cooldowns and the player's racial stand as smaller round medals on a second rail flanking it; each medal shows its spell's own icon (the trinket its item's) inside a gold hairline, full while ready and dimmed while cooling, a ready one burning in the rail's Blender ring in the rail's colour, with the spell's tooltip on hover; with Spell icons on the rail off, or no readable icon, a ready medal burns with its sigil's animated Blender aura, the rail's own or the one its sigil publishes (the still sigil, or the spell's own icon, where neither is yet), breathes and is crossed by a glint, a press dips it, bursts and flashes its ring, a buffed one rises to the crown from either rail, where the engine shows the aura's own slot burning with a draining ring, a bead, a last-fifth notch and a countdown, the newest running buff, by your cast or its readable start, owns the crown (handed off by the engine's aura-shown signal), an ended one cools to steel and folds home, a dark sweep and a refilling steel ring count the cooldown under a small steel mark (none over an icon) and the medal relights with a gold starburst (a small gold ring at Calm); the global cooldown flag counts only as a cooldown event reads it, kept for that same cooldown (spell, start and duration), so a rebuild shows an active cooldown steel unless that event named it the global cooldown, and a seat a rebuild could only guess steel, never one already confirmed cooling, relights with no flare; each flare or press claims the crest's one flare as a whole; the seats are chosen afresh only while the crest can be rebuilt, so the other trackers stand down for the medals picked out of lockdown, take back at once the cues of any the rail could not show, and a switched-off rail stays while locked until they can take their cues back; a hidden rail plays nothing, and no aura is read while auras are secret, an unseen buff dated once they read; Calm lights in place with still auras and no lift, burst or breathing, Off shows only lit, cooling and ready, a motion change or hiding stops what is in flight, and Lua never reads or compares a secret.
 local _, ns = ...
 
 local K = KstyleUI
@@ -17,7 +17,8 @@ local SPARK, LEGS, LANE, LOW_LANE = 4, 3, 8, -22
 local SPAN = 2 * PITCH
 local RAIL_DROP = -(CROWN_Y - CROWN / 2 + PEAK + SEAT / 2) / 2
 local SIGIL, ICON, SHADE, PAD, REFILL = 0.86, 0.74, 1.9, 5, 0.6
-local BREATH, BREATH_RUN, GLOW, READY_GLOW, READY_RING, READY_RUN, RELIGHT = { 0.1, 0.2 }, 1.2, 1.6, 44 / 28, 34 / 28, 0.3, 0.18
+local BREATH, BREATH_RUN, GLOW, STAR, GLEAM, GLEAM_RUN, RELIGHT = { 0.1, 0.2 }, 1.2, 1.6, 1.8, 1.2, 0.2, 0.18
+local HAIR_COLD = 0.35
 local GLINT, GLINT_RUN, FLASH_RUN, NOTCH, FIFTH, CLAIM_PAD = 6 / 28, 0.18, 0.27, 4, 0.2, 0.05
 local MARK, MARK_RISE, MARK_DROP = 0.42, 0.2, 0.2
 local RING, CROP = 1.3, 0.07
@@ -426,6 +427,7 @@ local function Face(piece, parent, size, seat)
 		Mark(piece, parent, "ARTWORK", -1, seat, seat.ability.sigil and "steel" or "white", size * (seat.ability.sigil and SIGIL or ICON))
 	end
 	piece.add(Medals.Texture(parent, "OVERLAY", 0, "medRing", "white", size))
+	return piece.add(Medals.Texture(parent, "OVERLAY", 1, "railHairline", "gilt", size))
 end
 
 local function Sheet(token)
@@ -605,7 +607,7 @@ local function Seat(r, at)
 	local seat = Medals.Piece(r, level, size)
 	seat.key, seat.ability, seat.size, seat.spell, seat.small = at.key, ability, size, at.spell, at.small
 	seat.faces, seat.auras = {}, {}
-	Face(seat, seat, size, seat)
+	seat.hair = Face(seat, seat, size, seat)
 	seat.lit = Medals.Layer(seat, level + 1)
 	seat.glow = seat.add(Medals.Texture(seat.lit, "BACKGROUND", 1, "glow", data.color, size * GLOW, "ADD"))
 	seat.glow:SetAlpha(BREATH[1])
@@ -645,15 +647,22 @@ local function Seat(r, at)
 	end
 	seat.cold:SetAlpha(0)
 	local flare = Medals.Layer(seat, level + 5)
-	seat.flare = { flare = flare }
-	for i, part in ipairs({ { "glow", READY_GLOW, 1.3 }, { "medRing", READY_RING, 1.35 } }) do
-		local t = seat.add(Medals.Texture(flare, "OVERLAY", i, part[1], i == 1 and data.color or "gilt", size * part[2], "ADD"))
-		t:SetAlpha(0)
-		local g = ns.Slab.Group(t)
-		Grow(g, 1, part[3], READY_RUN)
-		ns.Slab.Fade(g, 0.9, 0, READY_RUN)
-		seat.flare[i] = g
-	end
+	local star = seat.add(Medals.Texture(flare, "OVERLAY", 1, "railStar", "white", size * STAR, "ADD"))
+	star:SetAlpha(0)
+	local rows, columns, frames, starRun = Tokens.Flipbook("railStar")
+	local starburst = ns.Slab.Group(star)
+	local cells = starburst:CreateAnimation("FlipBook")
+	cells:SetFlipBookRows(rows)
+	cells:SetFlipBookColumns(columns)
+	cells:SetFlipBookFrames(frames)
+	cells:SetDuration(starRun)
+	ns.Slab.Fade(starburst, 1, 1, starRun)
+	local gleam = seat.add(Medals.Texture(flare, "OVERLAY", 2, "railHairline", "gilt", size, "ADD"))
+	gleam:SetAlpha(0)
+	local gleaming = ns.Slab.Group(gleam)
+	Grow(gleaming, 1, GLEAM, GLEAM_RUN)
+	ns.Slab.Fade(gleaming, 1, 0, GLEAM_RUN)
+	seat.flare = { flare = flare, starburst, gleaming }
 	seat.burst = seat.add(Medals.Texture(flare, "OVERLAY", 3, data.burst, "white", size * 1.25, "ADD"))
 	seat.burst:SetAlpha(0)
 	seat.bursting = ns.Slab.Group(seat.burst)
@@ -666,7 +675,8 @@ local function Seat(r, at)
 	seat.dip = ns.Slab.Group(seat)
 	Grow(seat.dip, 1, DIP, DIP_RUN, 1)
 	Grow(seat.dip, 1, 1 / DIP, DIP_RUN, 2)
-	seat.welcome = Cue({ seat.flare[1], seat.flare[2], seat.glinting }, 2 * GLINT_RUN + CLAIM_PAD)
+	seat.welcome = Cue({ seat.flare[1], seat.glinting }, math.max(starRun, 2 * GLINT_RUN) + CLAIM_PAD)
+	seat.gleam = Cue({ seat.flare[2] }, GLEAM_RUN + CLAIM_PAD)
 	seat.struck = Cue({ seat.bursting, seat.dip, seat.flash }, BURST_RUN + CLAIM_PAD)
 	seat:SetScript("OnEnter", Hover)
 	seat:SetScript("OnLeave", Unhover)
@@ -943,11 +953,14 @@ local function Light(seat, ready, flare, full, calm)
 		seat.relight:Stop()
 		seat.lit:SetAlpha(ready and 1 or 0)
 		seat.cold:SetAlpha(ready and 0 or 1)
+		seat.hair:SetAlpha(ready and 1 or HAIR_COLD)
 	end
 	if ready and was == false and flare and calm then
 		seat.relight:Play()
 		if full then
 			seat.welcome()
+		else
+			seat.gleam()
 		end
 	end
 	local burning = ready and full or false

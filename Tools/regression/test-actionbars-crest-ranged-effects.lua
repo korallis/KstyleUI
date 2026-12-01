@@ -1,4 +1,4 @@
--- test-actionbars-crest-ranged-effects.lua: a hunter's, mage's and warlock's crest pieces break out of the medal into the crest: on the crest and under Frames, at rest and with every piece lit, none is a spell or item icon or sits in a round socket frame (a medal disc, an orb or medal ring, a rune stone, a spire socket), save the hunter's and mage's cooldown rails, whose forged medals the crest plans ask for, and the mage's power orb, whose vessel fills the crest's opening; each piece takes its feed and shows its states: your damage over time a fuse down the right band whose head rides what is left and blinks in the aura's pandemic window, the Mark's reticle closing in on the left band, off the emblem as the crest plan asks, a mage's armor crystals thawing from the far end, Frost Nova's frost over the inner ring, a school's stacks as embers and a cooldown as an arc filling along the left band, a bag gem hanging from the band and charging when used, an interrupt's blade charging on the lower left, the demon's health and sigil on the left band and Demonic Sacrifice's fel flames, the torment spires burning their elements' auras over their steel drawn black, still at Calm, Off, rest and while auras are secret; each sits on its break-out seat; with auras secret in combat no event or ended cooldown touches a region under an engine aura button.
+-- test-actionbars-crest-ranged-effects.lua: a hunter's, mage's and warlock's crest pieces break out of the medal into the crest: on the crest and under Frames, at rest and with every piece lit, none is a spell or item icon or sits in a round socket frame (a medal disc, an orb or medal ring, a rune stone, a spire socket), save the hunter's and mage's cooldown rails, whose forged medals the crest plans ask for, and the mage's power orb, whose vessel fills the crest's opening; each piece takes its feed and shows its states: your damage over time a fuse down the right band whose head rides what is left and blinks in the aura's pandemic window, the Mark's reticle closing in on the left band, off the emblem as the crest plan asks, a mage's armor and Arcane Intellect mist clipped to its draining fill, drifting at Full and still at Calm, Off, rest and while auras are secret, Frost Nova's frost over the inner ring, a school's stacks as embers and a cooldown as an arc filling along the left band, a bag gem hanging from the band and charging when used, an interrupt's blade charging on the lower left, the demon's health and sigil on the left band and Demonic Sacrifice's fel flames, the torment spires burning their elements' auras over their steel drawn black, still at Calm, Off, rest and while auras are secret; each sits on its break-out seat; with auras secret in combat no event or ended cooldown touches a region under an engine aura button.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Budget = dofile("Tools/regression/path_budget.lua")
 local Png = dofile("Tools/regression/png.lua")
@@ -308,12 +308,12 @@ do
 	Slots.Set(env, "player", { ice })
 	local frost = armor.lits[1]
 	assert(frost:IsShown() and not armor.lits[2]:IsShown() and frost._durationBar[1] == frost.art and frost.art:GetReverseFill() and frost.art:GetOrientation() == "HORIZONTAL",
-		"Ice Armor's crystals are a duration bar that thaws from the far end")
-	assert(Shown(frost, frost.loops[1]) and Art(frost.art):find("ArmorFrost"), "the crystals grow in on apply")
+		"Ice Armor's frost mist is a duration bar that shortens from the far end")
+	assert(Shown(frost, frost.loops[1]) and Art(frost.art):find("ArmorFrost"), "the frost mist grows in on apply")
 	Pandemic(env, "player", ice)
 	assert(frost.flicker:IsPlaying(), "the armor blinks as it runs out")
 	Slots.Set(env, "player", { { id = 22782, start = 0, duration = 1800 } })
-	assert(armor.lits[2]:IsShown() and not frost:IsShown() and Art(armor.lits[2].art):find("ArmorArcane"), "Mage Armor grows its own arcane runes")
+	assert(armor.lits[2]:IsShown() and not frost:IsShown() and Art(armor.lits[2].art):find("ArmorArcane"), "Mage Armor grows its own arcane mist")
 	assert(counter.spec.look == "shard" and counter.bar and counter.bar:GetStatusBarTexture()._state.Desaturated ~= true, "Counterspell is a crystal blade in its own colours")
 	Slots.Set(env, "target", { { id = 122, harmful = true, start = 0, duration = 8 } })
 	assert(frozen.lit:IsShown() and frozen.lit._durationBar[1] == frozen.lit.art and Art(frozen.lit.art):find("Frost") and frozen.lit.art._state.FillStyle[1] == "CENTER",
@@ -578,7 +578,7 @@ do
 	Clean(tenv, TK)
 end
 
--- Frames stands the crest's own objects in the row, sized to it: the same fuse with its head, reticle closing in, crystals, frost and arc.
+-- Frames stands the crest's own objects in the row, sized to it: the same fuse with its head, reticle closing in, armor mist, frost and arc.
 for class, keys in pairs({ HUNTER = { crestSting = "ArcRight", crestMark = "MarkReticle" }, MAGE = { crestArmor = "ArmorFrost", crestFrozen = "Frost", crestYourSpell = "ArcRight" },
 	WARLOCK = { crestCurse = "ArcRight" } }) do
 	local env, K, ns = New(class, { frames = true, known = class == "MAGE" and { 168, 759, 2139, 122, 116, 118, 1326079 } or nil })
@@ -827,6 +827,115 @@ do
 		Expect(frames, i, "still", "under Frames at Calm " .. NAMES[i] .. " shows its aura's first frame")
 	end
 	Clean(fenv, FK)
+end
+
+-- The mage's buff bands (the approved crest plan: "Frost Armor is up: Frost mist rests on its part of the ring, while it lasts",
+-- and the other buffs as steady bands): each band draws its Blender mist sheet in a moving and a still copy, both clipped to the
+-- band's fill so the mist shortens as the engine drains the buff. The moving copy loops over 2.88 seconds, twice the flame
+-- sheets' 1.44, so the mist drifts rather than burns; it shows at Full with the crest awake, and the still copy's first frame
+-- shows at Calm, at Off, on the resting crest and while auras are secret, so the buff still reads with nothing moving.
+do
+	local function Engine(e, fn)
+		local was = e._engine
+		e._engine = true
+		local a = fn()
+		e._engine = was
+		return a
+	end
+	-- Copies(lit, sheet) -> the moving and the still copy of the band's mist and the moving copy's loop.
+	local function Copies(lit, sheet)
+		local function Find(frame)
+			for _, region in ipairs(frame._regions or {}) do
+				if Aura(region, "Bands\\" .. sheet) then return region end
+			end
+			for _, kid in ipairs(frame._kids or {}) do
+				local found = Find(kid)
+				if found then return found end
+			end
+		end
+		local moving, still = Find(lit.movingSeal), Find(lit.stillSeal)
+		local loop
+		for _, group in ipairs(lit.movingSeal.lit.auraLoops or {}) do
+			if group:GetParent() == moving then loop = group end
+		end
+		return moving, still, loop
+	end
+	-- Showing(env, band) -> which copy reaches the screen, drawn: "moving" while its loop plays, "frozen" when the moving copy
+	-- shows without it, "still", "both" or "none".
+	local function Showing(env, band)
+		return Engine(env, function()
+			local function On(region) return region:IsVisible() and region:GetEffectiveAlpha() > 0 and region:IsRectValid() end
+			local moving, still = On(band.moving), On(band.still)
+			if moving and still then return "both" end
+			if moving then return band.loop:IsPlaying() and "moving" or "frozen" end
+			return still and "still" or "none"
+		end)
+	end
+	local function Motion(env, K, level)
+		K.Options.Write("Medallions", "motion", level)
+		env.RunTimers()
+	end
+	local function Secret(env, on)
+		env.SetCombat(on)
+		env._aurasSecret = on
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		env.RunTimers()
+	end
+	for _, case in ipairs({
+		{ "Ice Armor", { 168, 6117, 7302 }, "crestArmor", 1, 1, "ArmorFrost", { id = 7302, start = 0, duration = 1800 } },
+		{ "Mage Armor", { 168, 6117, 7302 }, "crestArmor", 1, 2, "ArmorArcane", { id = 22782, start = 0, duration = 1800 } },
+		{ "Arcane Intellect", { 168, 1459, 116, 118, 2136 }, "crestManaGem", 2, 1, "Runes", { id = 1459, start = 0, duration = 1800 } },
+	}) do
+		local name, known, key, choice, index, sheet, buff = case[1], case[2], case[3], case[4], case[5], case[6], case[7]
+		local env, K, ns = New("MAGE", { known = known })
+		env.SetTarget(true)
+		env.RunTimers()
+		local lit = Piece(ns, key, choice).lits[index]
+		local moving, still, loop = Copies(lit, sheet)
+		assert(moving and still and loop, name .. ": its band draws the " .. sheet .. " mist sheet in a moving and a still copy")
+		local flip = loop._anims[1]
+		assert(flip._type == "FlipBook" and flip:GetFlipBookFrames() == 16 and math.abs(flip:GetDuration() - 2.88) < 1e-6,
+			name .. ": the moving copy loops the sheet's 16 frames over 2.88 seconds (" .. flip:GetDuration() .. ")")
+		local left, right, top, bottom = still:GetTexCoord()
+		assert(left == 0 and right == 0.25 and top == 0 and bottom == 0.25, name .. ": the still copy rests on the sheet's first frame")
+		local fill = lit.art:GetStatusBarTexture()
+		for _, copy in ipairs({ moving, still }) do
+			local clip = copy:GetParent()
+			assert(clip:DoesClipChildren() and select(2, clip:GetPoint(1)) == fill and select(2, clip:GetPoint(2)) == fill,
+				name .. ": each copy is clipped to the band's fill, so the mist shortens as the buff drains")
+		end
+		local band = { moving = moving, still = still, loop = loop }
+		assert(Showing(env, band) == "none", name .. ": with the buff down no mist shows (" .. Showing(env, band) .. ")")
+		Slots.Set(env, "player", { buff })
+		env.RunTimers()
+		local timer = AB.W.LastCall(lit.art, "SetTimerDuration")
+		assert(timer and timer[1].start == buff.start and timer[1].finish == buff.start + buff.duration,
+			name .. ": the band takes the buff's own 1800 seconds, which the engine drains along its fill")
+		assert(Showing(env, band) == "moving", name .. ": at Full with the crest awake the mist drifts (" .. Showing(env, band) .. ")")
+		Motion(env, K, "calm")
+		assert(Showing(env, band) == "still", name .. ": at Calm the mist holds its first frame (" .. Showing(env, band) .. ")")
+		Motion(env, K, "off")
+		assert(Showing(env, band) == "still", name .. ": at Off nothing moves and the mist still shows (" .. Showing(env, band) .. ")")
+		Motion(env, K, "full")
+		env.SetTarget(false)
+		env.RunTimers()
+		assert(ns.Slab.Resting() and Showing(env, band) == "still", name .. ": on the resting crest the mist holds still (" .. Showing(env, band) .. ")")
+		env.SetTarget(true)
+		env.RunTimers()
+		assert(Showing(env, band) == "moving", name .. ": woken, the mist drifts again")
+		Secret(env, true)
+		assert(Showing(env, band) == "still", name .. ": while auras are secret the lit band holds its first frame (" .. Showing(env, band) .. ")")
+		Slots.Set(env, "player", {})
+		assert(Showing(env, band) == "none", name .. ": the buff dropping while auras are secret clears the mist")
+		Slots.Set(env, "player", { buff })
+		assert(Showing(env, band) == "still", name .. ": the buff landing while auras are secret shows its first frame, drawn")
+		Secret(env, false)
+		assert(Showing(env, band) == "moving", name .. ": once the restriction ends the mist drifts again (" .. Showing(env, band) .. ")")
+		Slots.Set(env, "player", {})
+		env.RunTimers()
+		assert(Showing(env, band) == "none", name .. ": with the buff gone the mist goes")
+		Clean(env, K)
+	end
 end
 
 print("actionbars crest ranged effects ok")

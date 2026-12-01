@@ -1,4 +1,4 @@
-"""Bake the class centrepieces: the race vessels and the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
+"""Bake the class centrepieces: the mage's orb into Medallions/Orbs/, the hunter's bow into Medallions/Bow/,
 the rogue's vial into Medallions/Vial/, the warrior's shield into Medallions/Shield/, the paladin's hammer into
 Medallions/Hammer/, the warlock's soul shard into Medallions/Shard/, the shaman's totem into Medallions/Totem/ and the
 druid's antlers into Medallions/Antler/ and the priest's halo into Medallions/Halo/.
@@ -6,7 +6,6 @@ druid's antlers into Medallions/Antler/ and the priest's halo into Medallions/Ha
 The orb replaces the crest's painted emblem in the hub's opening (KstyleUI_ActionBars/SlabOrb.lua). orb.py, the Blender rig,
 renders each layer framed on its glass alone; this packs the frames for the game:
 
-- Vessel<Race>: the race's vessel and the empty dark glass on clear film, 256 px, drawn solid.
 - Light<School>: the light that fills the glass, a 32-frame loop in 256 px cells of an 8x4 sheet (8 across, 4 down), additive.
 - Core<School>: the star's bright heart and the rays it sheds while the cooldown is ready, 128 px cells, additive.
 - Meniscus<School>: the bright band at the light's surface while it rises, a 256x32 strip, additive.
@@ -37,7 +36,7 @@ The warrior's shield (--klass warrior) packs into Media/Textures/Medallions/Shie
   blades lit when ready, and the fire's hot surface, additive.
 - Frame: the iron rim and the two crossed longswords on clear film over the fire, 256 px, drawn solid.
 - Gore: Gore Drinker's three trails of blood, 128 px cells, additive, one exact turn.
-- Reckless: Reckless Swings' blade arcs, masked to the vessel's rim as Heat is and shown a quarter of the rim per stack.
+- Reckless: Reckless Swings' blade arcs, masked to the glass's rim as Heat is and shown a quarter of the rim per stack.
 
 The paladin's hammer (--klass paladin) packs into Media/Textures/Medallions/Hammer/ in the same shapes:
 
@@ -85,10 +84,10 @@ The priest's halo (--klass priest) packs into Media/Textures/Medallions/Halo/ th
   additive.
 
 Layers framed on the glass are rendered with the glass at radius 1 and sized in game by the race's glass radius, so one
-light serves every vessel. A loop renders twice its frames and cross-fades the second half into the first in linear
+light serves every race's glass. A loop renders twice its frames and cross-fades the second half into the first in linear
 light, so it closes without a seam; the missiles circle exactly one turn instead.
 
-    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Vessel,Light,...] [--out DIR] [--klass hunter|rogue|warrior|paladin|warlock|shaman|druid|priest]
+    python3 Tools/media/forge/orbs.py [--blender PATH] [--work DIR] [--only Frame,Light,...] [--out DIR] [--klass hunter|rogue|warrior|paladin|warlock|shaman|druid|priest]
 
 Needs Blender 5.x (BLENDER, --blender or blender on the PATH), numpy and Pillow.
 """
@@ -110,8 +109,6 @@ sys.path[:0] = [str(HERE)]
 
 from finish import to_lin, to_srgb
 
-RACES = {"human": "Human", "gnome": "Gnome", "orc": "Orc", "scourge": "Scourge", "troll": "Troll", "skyborne": "Skyborne",
-         "dwarf": "Dwarf", "nightelf": "NightElf", "tauren": "Tauren"}
 SCHOOLS = ("arcane", "fire", "frost")
 TREES = ("beast", "marks", "survival")
 POISONS = ("assassination", "combat", "subtlety")
@@ -272,8 +269,9 @@ def sheet(frames, cell, gain):
     return out
 
 
-def vessel(blender, env, work, race, path, layer="vessel", klass="mage"):
-    f = render(blender, env, work, race, layer, "", 1.0 if layer != "vessel" else 0.0, klass)[0]
+def frame(blender, env, work, path, layer, klass):
+    # rendered on the human's glass at radius 1 (re), as every layer framed on the glass is
+    f = render(blender, env, work, "human", layer, "", 1.0, klass)[0]
     img = np.asarray(Image.open(f).convert("RGBA"), np.float32) / 255
     lin = to_lin(img[..., :3]) * img[..., 3:4]
     rgb = shrink(lin, 256)
@@ -288,9 +286,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender"))
     parser.add_argument("--work", type=Path, help="keep the rendered frames here")
-    parser.add_argument("--only", default="", help="comma-separated texture names (VesselHuman, LightArcane, Glass, Meniscus, Rime...)")
+    parser.add_argument("--only", default="", help="comma-separated texture names (LightArcane, Glass, Meniscus, Rime...)")
     parser.add_argument("--out", type=Path, help="default Media/Textures/Medallions/Orbs, or .../Bow for the hunter, .../Vial for the rogue, .../Shield for the warrior, .../Hammer for the paladin, .../Shard for the warlock, .../Totem for the shaman, .../Antler for the druid, .../Halo for the priest")
-    parser.add_argument("--klass", default="mage", choices=tuple(FOLDERS), help="mage: the vessels and the orb; hunter: the bow; rogue: the vial; warrior: the shield; paladin: the hammer; warlock: the soul shard; shaman: the totem; druid: the antlers; priest: the halo")
+    parser.add_argument("--klass", default="mage", choices=tuple(FOLDERS), help="mage: the orb; hunter: the bow; rogue: the vial; warrior: the shield; paladin: the hammer; warlock: the soul shard; shaman: the totem; druid: the antlers; priest: the halo")
     args = parser.parse_args(argv)
     other = args.klass != "mage"
     args.out = args.out or ROOT / "Media/Textures/Medallions" / FOLDERS[args.klass]
@@ -305,12 +303,8 @@ def main(argv=None):
         return not only or name in only or any(name.startswith(o) for o in only)
 
     made = []
-    for race, title in ({} if other else RACES).items():
-        name = "Vessel" + title
-        if wanted(name):
-            made.append(vessel(args.blender, env, work, race, args.out / f"{name}.png"))
     if other and wanted("Frame"):
-        made.append(vessel(args.blender, env, work, "human", args.out / "Frame.png", ART[args.klass], args.klass))
+        made.append(frame(args.blender, env, work, args.out / "Frame.png", ART[args.klass], args.klass))
     if args.klass == "rogue" and wanted("Mask"):
         # white with the outline in alpha, as Textures/OrbMask.png is, so the game's mask reads the outline from alpha
         white = linear(render(args.blender, env, work, "human", "mask", "", 1.0, "rogue")[0])

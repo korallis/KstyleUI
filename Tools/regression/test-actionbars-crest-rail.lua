@@ -118,6 +118,7 @@ do
 	assert(R.AB.W.LastCall(rapid.crowned.timer, "SetEdgeTexture") and rapid.crowned.timer:GetHideCountdownNumbers() == false, "active: the crown's ring carries a bead and a countdown")
 	Cooling(env, 3045, true)
 	assert(rapid.lit:GetAlpha() == 0 and not rapid.breath:IsPlaying() and not rapid.aura.loop:IsPlaying(), "cooling: the seat goes steel, its aura out")
+	assert(rapid.hair:GetAlpha() == 0.35, "cooling: the gold hairline dims to 0.35, as the approved crest plan's medals do (KSTY-507)")
 	assert(R.AB.W.LastCall(rapid.sweep, "SetCooldownFromDurationObject") and R.AB.W.LastCall(rapid.refill, "SetCooldownFromDurationObject") and rapid.refill:GetReverse(),
 		"cooling: the dark sweep and the refilling steel ring take the engine's duration object")
 	env._now = env._now + 12
@@ -136,8 +137,15 @@ do
 	assert(rapid.home:IsPlaying() and rapid.burn:GetAlpha() == 0, "ended at Full: the crowned medal cools to steel and folds home")
 	env._now = env._now + 120
 	assert(Cooled(env, rapid), "ready again: the sweep's own end relights the seat")
-	assert(rapid.lit:GetAlpha() == 1 and rapid.relight:IsPlaying() and rapid.flare[1]:IsPlaying() and rapid.flare[2]:IsPlaying() and rapid.glinting:IsPlaying() and Burning(rapid),
-		"ready again at Full: the cooldown event that follows keeps the relight, flare and glint, and the aura burns again")
+	assert(rapid.lit:GetAlpha() == 1 and rapid.relight:IsPlaying() and rapid.flare[1]:IsPlaying() and not rapid.flare[2]:IsPlaying() and rapid.glinting:IsPlaying() and Burning(rapid),
+		"ready again at Full: the cooldown event that follows keeps the relight, gold starburst and glint, and the aura burns again")
+	-- The approved crest plan (KSTY-507): a ready medal flashes a gold starburst for 0.5 s, and a gold hairline rims every medal, full while ready.
+	local star, cells = rapid.flare[1]:GetParent(), rapid.flare[1]._anims[1]
+	assert(star._state.Texture[1]:find("Auras\\RailStar.png", 1, true) and star:IsShown() and star.units == 28 * 1.8,
+		"the starburst is the Blender sheet, drawn 1.8 times the 28-unit medal across so its rays reach past the rim and stop short of the cooldown row")
+	assert(cells._type == "FlipBook" and cells._state.Duration[1] == 0.5 and cells._state.FlipBookFrames[1] == 16 and rapid.flare[1]._state.Looping == nil,
+		"the starburst plays its 16 frames once over 0.5 s")
+	assert(rapid.hair._state.Texture[1]:find("RailHairline.png", 1, true) and rapid.hair:GetAlpha() == 1, "ready: the medal's gold hairline shows full")
 	assert(rapid.cold:GetAlpha() == 0, "ready again: the steel mark goes")
 	Clean(env, K)
 end
@@ -198,7 +206,8 @@ do
 	assert(not rapid.home:IsPlaying(), "ended at Calm: no fold")
 	Cooling(env, 3045, true)
 	Cooled(env, rapid)
-	assert(rapid.relight:IsPlaying() and not rapid.flare[1]:IsPlaying() and not rapid.glinting:IsPlaying(), "ready again at Calm: a relight in place with no flare")
+	assert(rapid.relight:IsPlaying() and rapid.flare[2]:IsPlaying() and not rapid.flare[1]:IsPlaying() and not rapid.glinting:IsPlaying(),
+		"ready again at Calm: a relight in place and a small gold ring, with no starburst rays or glint")
 	Motion(env, K, "off")
 	Cooling(env, 3045, true)
 	Cooled(env, rapid)
@@ -259,10 +268,10 @@ do
 	env.C_Spell.GetSpellCooldown = function(spell) return { isActive = spell == 19574, isOnGCD = false } end
 	rapid.sweep:GetScript("OnCooldownDone")(rapid.sweep)
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(rapid.flare[2]:IsPlaying() and rapid.glinting:IsPlaying() and wrath.lit:GetAlpha() == 0, "a seat ready again plays its flare while the other still cools")
+	assert(rapid.flare[1]:IsPlaying() and rapid.glinting:IsPlaying() and wrath.lit:GetAlpha() == 0, "a seat ready again plays its starburst while the other still cools")
 	Cooled(env, wrath)
 	assert(wrath.flare[1]:IsPlaying() and not rapid.flare[1]:IsPlaying() and not rapid.flare[2]:IsPlaying() and not rapid.glinting:IsPlaying(),
-		"a newer ready flare stops the whole older flare: its glow, gilt ring and glint")
+		"a newer ready flare stops the whole older flare: its starburst and glint")
 	Cast(env, 3045)
 	Cast(env, 19574)
 	assert(wrath.bursting:IsPlaying() and wrath.flash:IsPlaying() and not rapid.bursting:IsPlaying() and not rapid.flash:IsPlaying(),
@@ -389,8 +398,8 @@ do
 	env._now = now + 300
 	cds[3045], reads.secret = nil, false
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(rapid.lit:GetAlpha() == 1 and rapid.relight:IsPlaying() and rapid.flare[1]:IsPlaying() and rapid.flare[2]:IsPlaying() and rapid.glinting:IsPlaying() and Burning(rapid),
-		"the cooldown event that finds it ready before the sweep ends relights it with its flare and glint")
+	assert(rapid.lit:GetAlpha() == 1 and rapid.relight:IsPlaying() and rapid.flare[1]:IsPlaying() and rapid.glinting:IsPlaying() and Burning(rapid),
+		"the cooldown event that finds it ready before the sweep ends relights it with its starburst and glint")
 	Clean(env, K)
 end
 

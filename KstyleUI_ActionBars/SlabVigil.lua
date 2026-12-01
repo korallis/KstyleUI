@@ -149,7 +149,7 @@ local function Flood(parent, spec, level, form)
 	state.lifts.flood = Record(lifts, over, ABOVE + 1)
 	local glow = f.add(Medals.Texture(over, "BACKGROUND", 0, "glow", "schoolShadow", ns.Slab.RING * 1.5, "ADD"))
 	glow:SetAlpha(0.8)
-	f.over, f.moved = over, { glow, f.add(Medals.Texture(over, "OVERLAY", 0, "medRuneGlyphs", "schoolShadow", ns.Slab.RING, "ADD")) }
+	f.over, f.moved = over, { glow, f.add(Medals.Texture(over, "OVERLAY", 0, "crestBezelGlyphs", "schoolShadow", ns.Slab.RING, "ADD")) }
 	state.flood = f
 	Lift(true)
 	return f

@@ -211,79 +211,6 @@ def band(a0, a1):
     return build
 
 
-def rime(motif):
-    """The mage's armor on the ring's upper left band: a hairline of rime 75 out from 96 to 154 degrees and, 69 out, either
-    clusters of slim ice crystals (Frost and Ice Armor) or small arcane runes on floating motes (Mage Armor)."""
-    def build():
-        line = emission("line", 1.6)
-        arc(75, 96, 154, 0.7, line)
-        arc(75, 96, 154, 2.4, emission("haze", 0.2, soft=3.0), z=-8)
-        rng = random.Random(7 if motif == "frost" else 11)
-        if motif == "frost":
-            ice = emission("ice", 0.9, facing=1.6)
-            needle = emission("needle", 1.1)
-            for i, a in enumerate((101, 114, 126, 139, 151)):
-                x, y = polar(70, a)
-                big = 11 + 3 * (i % 2)
-                shard(x, y, a, big, 1.5, ice, lean=rng.uniform(-1, 1))
-                shard(x, y, a + 24, big * 0.55, 1.0, ice, lean=rng.uniform(-1, 1))
-                shard(x, y, a - 22, big * 0.45, 0.9, ice, lean=rng.uniform(-1, 1))
-            for k in range(22):
-                a = 97 + 56 * (k + rng.random()) / 22
-                x0, y0 = polar(75, a)
-                tip = a + rng.uniform(-18, 18)
-                x1, y1 = x0 + 2.6 * math.cos(math.radians(tip)), y0 + 2.6 * math.sin(math.radians(tip))
-                curve([(x0, y0), (x1, y1)], 0.35, needle)
-        else:
-            stroke = emission("rune", 2.2)
-            glow = emission("motes", 0.22, soft=4.0)
-            for i, a in enumerate((101, 114, 126, 139, 151)):
-                x, y = polar(69, a)
-                dot(x, y, 5.0, glow, z=-8)
-                rune(x, y, a, 3.8 + 0.4 * (i % 2), i, stroke)
-            for k in range(9):
-                a = 98 + 54 * (k + rng.random()) / 9
-                x, y = polar(75 + rng.uniform(-3, 3), a)
-                dot(x, y, rng.uniform(0.5, 0.8), emission("spark", 2.0, soft=2.0))
-    return build
-
-
-RUNES = [
-    [[(-0.6, -1), (0, 1), (0.6, -1)], [(-0.35, -0.2), (0.35, -0.2)]],
-    [[(0, -1), (0, 1)], [(0, 0.4), (0.7, 1)], [(0, -0.1), (0.7, 0.5)]],
-    [[(-0.6, 1), (0.6, 1), (-0.6, -1), (0.6, -1)]],
-    [[(0, -1), (0, 1)], [(-0.7, 0.2), (0, 1), (0.7, 0.2)]],
-    [[(-0.6, -1), (-0.6, 1), (0.6, -1), (0.6, 1)]],
-    [[(0, 1), (0.6, 0), (0, -1), (-0.6, 0), (0, 1)]],
-    [[(-0.6, 1), (0, 0), (0.6, 1)], [(0, 0), (0, -1)]],
-]
-
-
-def rune(x, y, angle, size, which, mat):
-    """One rune of strokes, its foot toward the ring's centre."""
-    c, s = math.cos(math.radians(angle - 90)), math.sin(math.radians(angle - 90))
-    for stroke in RUNES[which % len(RUNES)]:
-        pts = [(x + size * 0.5 * (u * c - v * s), y + size * 0.5 * (u * s + v * c)) for u, v in stroke]
-        curve(pts, 0.75, mat, taper=False)
-
-
-def runes():
-    """Arcane Intellect on the ring's lower right band: seven runes 69 out from 290 to 326 degrees on a hairline 75 out,
-    each on a faint mote, lit while the buff is up; they stop short of the right band's fuse, which reaches down to 336."""
-    def build():
-        line = emission("line", 1.3)
-        arc(75, 286, 330, 0.6, line)
-        arc(63, 292, 324, 0.4, emission("inner", 0.5))
-        stroke = emission("rune", 2.2)
-        glow = emission("motes", 0.2, soft=4.0)
-        for i in range(7):
-            a = 290 + 36 * i / 6
-            x, y = polar(69, a)
-            dot(x, y, 4.0, glow, z=-8)
-            rune(x, y, a, 3.6, i, stroke)
-    return build
-
-
 def frost():
     """Frost Nova's frost over the inner ring's lower half, 55 out from 205 to 335 degrees: a soft band of mist on a fine
     rime line, with slim ice needles pointing in at five places and a scatter of frost glints, none past 57 out so the
@@ -331,9 +258,6 @@ def reticle():
 PIECES = {
     "ArcRight": (64, 0, 58, band(-24, 24)),
     "ArcPet": (42, -46, 42, band(290, 335)),
-    "ArmorFrost": (-37, 51, 64, rime("frost")),
-    "ArmorArcane": (-37, 51, 64, rime("arcane")),
-    "Runes": (46, -47, 64, runes()),
     "Frost": (0, -39, 108, frost()),
     "MarkReticle": (0, 0, 108, reticle()),
 }

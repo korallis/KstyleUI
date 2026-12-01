@@ -3,11 +3,12 @@
 Replaces the flat procedural drawings these files once were; every file keeps its name, size and registration, so
 KstyleUI_ActionBars/SlabRanged.lua seats it where it did.
 
-    light   ArcRight, ArcLeft (its mirror), ArcPet, ArmorFrost, ArmorArcane, Runes, Frost and MarkReticle: thin geometry of
+    light   ArcRight, ArcLeft (its mirror), ArcPet, Frost and MarkReticle: thin geometry of
             light built in hub units and rendered with EEVEE (breakout.py), given a soft bloom in linear light, rolled off
             and reduced with a linear-light Lanczos to 128 px (256 for Frost and MarkReticle). Stored as before: white,
             alpha the brightness, drawn ADD and tinted by the crest. The aura-fed ones also burn as animated sheets auras.py bakes from these
             pictures (its #band marks).
+            The mage's buff bands (ArmorFrost, ArmorArcane and Runes) are mist, made by mists.py.
     relief  Facet, FireTongue, ChillShard, PolyCurl and Intellect: the figure of the design its animated aura burns
             (designs_casters.py), raised as cast relief and forged in bright neutral metal by forge.py, 64 px. These are the
             tokens' own art: the flare that blooms from a lit mark, the black figure under a bare one, and the steel rest.
@@ -43,8 +44,7 @@ from finish import load, resize, save
 from relief import N, Emblem, ellipse, stroke
 
 SS = 4                       # master pixels per texture pixel
-LIGHT = {"ArcRight": (128, 58), "ArcPet": (128, 42), "ArmorFrost": (128, 64), "ArmorArcane": (128, 64), "Runes": (128, 64),
-         "Frost": (256, 108), "MarkReticle": (256, 108)}  # name: (texture px, window side in hub units)
+LIGHT = {"ArcRight": (128, 58), "ArcPet": (128, 42), "Frost": (256, 108), "MarkReticle": (256, 108)}  # name: (texture px, window side in hub units)
 MIRRORS = {"ArcLeft": "ArcRight"}
 RELIEF = {"Facet": "Gem", "FireTongue": "Flame", "ChillShard": "Shard", "PolyCurl": "Sheep", "Intellect": "Intellect"}
 FORGED = {"Bail": 64, "OrbRing": 512}

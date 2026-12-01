@@ -1,4 +1,4 @@
--- SlabRings.lua: the crest's ring-edge timing layers (docs/medallions-effects.md#ring-edge-timers): Expiring ember, an amber and a red swipe on every timer ring's own duration, each on an aura slot of its own, that stay dark until the timer's last fifth, then show amber, and red in its place in its last twelfth (a bright band just outside a medal or sigil, the ring's own line on a rim; delayed alpha animations armed from a start and length Lua could read, dark again when the timer changes under hidden values), with the token's flicker through that fifth while auras are readable out of combat and a gilt fade to steel from the game timer's own end; the melee swing ring, a fine steel line inside the rune band with a bright head and a soft white halo at each hit (a hunter's Auto Shot ring keeps its own look); the cast ring, a white-hot stroke in a gilt bloom round the crest's edge with a bright head, flashing and pulsing the crest when your own cast lands and shaking red when it is stopped; and the global cooldown spark, the same head alone round that edge.
+-- SlabRings.lua: the crest's ring-edge timing layers (docs/medallions-effects.md#ring-edge-timers): Expiring ember, an amber and a red swipe on every timer ring's own duration, each on an aura slot of its own, that stay dark until the timer's last fifth, then show amber, and red in its place in its last twelfth (a bright band just outside a medal or sigil, the ring's own line on a rim; delayed alpha animations armed from a start and length Lua could read, dark again when the timer changes under hidden values), with the token's flicker through that fifth while auras are readable out of combat and a gilt fade to steel from the game timer's own end; the melee swing ring, a fine steel line inside the bezel with a bright head and a soft white halo at each hit (a hunter's Auto Shot ring keeps its own look); the cast ring, a gold stroke round the crest's glass bezel with a white-hot head, flashing gold and pulsing the crest when your own cast lands and shaking red when it is stopped; and the global cooldown spark, the same head alone round that edge.
 local _, ns = ...
 
 local K = KstyleUI
@@ -391,7 +391,7 @@ if MELEE_FORMS then
 end
 
 local function Ring(p, swipe)
-	local c = p.add(Medals.Timer(p, p:GetFrameLevel() + 1, nil, "white", nil, ART .. "CastRing.png"), EDGE)
+	local c = p.add(Medals.Timer(p, p:GetFrameLevel() + 1, nil, "castStroke", nil, ART .. "CastRing.png"), EDGE)
 	c:SetDrawSwipe(swipe == true)
 	Head(c, 1.6)
 	return c
@@ -401,7 +401,7 @@ local function Build(hub)
 	local p = Medals.Piece(hub.top, hub.top:GetFrameLevel() + 1, EDGE)
 	p.cast = Ring(p, true)
 	p.spark = Ring(p)
-	p.flash = p.add(Medals.Texture(p, "OVERLAY", 0, "ringLine16", "white", EDGE, "ADD"))
+	p.flash = p.add(Medals.Texture(p, "OVERLAY", 0, "ringLine16", "castStroke", EDGE, "ADD"))
 	p.flash:SetTexture(ART .. "CastRing.png")
 	p.flash:SetAlpha(0)
 	p.flash.play = Pop(p.flash, FLASH)
@@ -435,7 +435,7 @@ local function Run(p, channel)
 	p.stop:Stop()
 	p.cast:SetPaused(false)
 	p.cast:SetReverse(not channel)
-	p.cast:SetSwipeColor(Tokens.Color("white"))
+	p.cast:SetSwipeColor(Tokens.Color("castStroke"))
 	p.spark:Clear()
 	local start, length = Times(channel)
 	if start then

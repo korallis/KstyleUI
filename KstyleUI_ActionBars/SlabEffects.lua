@@ -1,4 +1,4 @@
--- SlabEffects.lua: the Medallions action effects beside the slab and hub: a steel ready flash on a slot when its cooldown ends, yielding to a proc on that slot; the hub's rune ring brightening while the player's resource is capped, its alpha a UnitPowerPercent curve so Lua never compares the value; a class-motif 3D model at the hub on a proc and the level-up rays over the hub's 2D burst, through the shared model pool.
+-- SlabEffects.lua: the Medallions action effects beside the slab and hub: a steel ready flash on a slot when its cooldown ends, yielding to a proc on that slot; the hub's bezel brightening while the player's resource is capped, its alpha a UnitPowerPercent curve so Lua never compares the value; a class-motif 3D model at the hub on a proc and the level-up rays over the hub's 2D burst, through the shared model pool.
 local _, ns = ...
 
 local K = KstyleUI
@@ -202,7 +202,7 @@ local function BuildCap(hub)
 	halo:SetBlendMode("ADD")
 	halo:SetPoint("CENTER", frame, "CENTER", 0, 0)
 	local glyphs = frame.inner:CreateTexture(nil, "ARTWORK")
-	glyphs:SetTexture((Effects.Texture("medRuneGlyphs", "ring")))
+	glyphs:SetTexture((Effects.Texture("crestBezelGlyphs", "ring")))
 	glyphs:SetBlendMode("ADD")
 	glyphs:SetAllPoints(frame)
 	frame.halo, frame.glyphs = halo, glyphs

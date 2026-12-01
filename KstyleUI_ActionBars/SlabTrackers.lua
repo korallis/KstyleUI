@@ -367,6 +367,7 @@ local function Relisten()
 	ns.SlabRings.Relisten()
 	ns.SlabPopoffs.Relisten()
 	ns.SlabUnleashed.Relisten()
+	ns.SlabOrb.Relisten()
 end
 
 local function Lay(form, name, seat, shown, order, specs, ready)

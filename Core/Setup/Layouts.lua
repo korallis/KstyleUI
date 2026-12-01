@@ -984,7 +984,29 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 	return style == "medallions" and (key == "databars.rep" or key == "databars.honor") and Layouts.DataBarDock(name, class, style)
 end
 
+local DOCK_BAND, dockReach = 15, 0
+
+function Layouts.DockBand()
+	return DOCK_BAND + dockReach
+end
+
+function Layouts.DockReach()
+	return dockReach
+end
+
+function Layouts.SetDockReach(units)
+	if type(units) ~= "number" or units ~= units or units < 0 or units == dockReach then return end
+	dockReach = units
+	ns.Layout.Refresh("databars.rep")
+	ns.Layout.Refresh("databars.honor")
+end
+
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
+
+function Layouts.CrestMapPlace(pixel)
+	local overhang = Layouts.CREST_GROW / 2 + pixel
+	return { anchor = "TOPRIGHT", x = -(EDGE + overhang), y = -(EDGE + overhang + 20) }
+end
 
 function Layouts.Style(name, key, style)
 	style = style or ns.HudStyle.Current()
@@ -992,8 +1014,7 @@ function Layouts.Style(name, key, style)
 		return layouts[name] and layouts[name][key]
 	end
 	if style == "medallions" and key == "minimap.main" and Layouts.MinimapCrest() then
-		local overhang = Layouts.CREST_GROW / 2 + ns.Scale.Pixel(1)
-		return { anchor = "TOPRIGHT", x = -(EDGE + overhang), y = -(EDGE + overhang + 20) }
+		return Layouts.CrestMapPlace(ns.Scale.Pixel(1))
 	end
 	local extra = style == "medallions" and key ~= "chat.main" and key ~= "qol.lootfeed" and key ~= "unitframes.resource" and Layouts.ExtraBarsPlace(ns.Scale.Aspect(), name, key)
 	if extra then return extra end
@@ -1018,7 +1039,7 @@ function Layouts.Style(name, key, style)
 	local set = STYLES[style][name]
 	local position = set and set[key]
 	if position then
-		local drop = Layouts.DataBarBelowDock(name, key, nil, style) and 15 or 0
+		local drop = Layouts.DataBarBelowDock(name, key, nil, style) and Layouts.DockBand() or 0
 		return { anchor = position.anchor, x = position.x, y = position.y - drop, scale = position.scale, width = position.width, height = position.height }
 	end
 end
@@ -1315,7 +1336,7 @@ function Layouts.DisplayInsets(key, height, anchor)
 	place = place or STYLES[style] and STYLES[style][name] and STYLES[style][name][key]
 	local inset = place and place.insets or element.insets
 	local l, r, b, t = inset and inset[1] or 0, inset and inset[2] or 0, inset and inset[3] or 0, inset and inset[4] or 0
-	if Layouts.DataBarBelowDock(name, key, class, style) then b = math.max(0, b - 15) end
+	if Layouts.DataBarBelowDock(name, key, class, style) then b = math.max(0, b - Layouts.DockBand()) end
 	if place and place.height then t = math.max(0, t + (place.height - height) / 2) end
 	local reserve = not (place and place.width) and element.reserve
 	if reserve then
@@ -1390,7 +1411,7 @@ function Layouts.Aspect(class, style, name, key)
 	if position and position.anchor and position.x and position.y then
 		local place = copy(position)
 		place.width, place.height = position.width, position.height
-		if Layouts.DataBarBelowDock(name, key, class, style) then place.y = place.y - 15 end
+		if Layouts.DataBarBelowDock(name, key, class, style) then place.y = place.y - Layouts.DockBand() end
 		return place
 	end
 end
@@ -1468,6 +1489,7 @@ end
 
 ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 	if not (module == "Cooldowns" and key == "attached" or module == "Meters" and key == "swing.attached" or module == "Minimap" and (key == "frame" or key == "enabled")) then return end
+	local at = Setup.EditMode and Setup.EditMode.Epoch()
 	ns.Combat.Queue(function()
 		for _, element in ipairs(ELEMENTS) do
 			if element.key:match("^cooldowns%.") or element.key == "meters.swing" then
@@ -1484,7 +1506,7 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 			ns.Widgets.RestyleAll()
 		end
 		local name = ns.Layout.Setting("preset")
-		if Setup.EditMode and Setup.EditMode.ActiveName() == name then
+		if at and Setup.EditMode.Epoch() == at and Setup.EditMode.ActiveName() == name then
 			Setup.EditMode.Restyle(name, Setup.Story(name, Setup.GuideLoaded()))
 		end
 	end)
@@ -1903,8 +1925,12 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	end
 	if w < 1 then w = 1 end
 	if h < 1 then h = 1 end
-	local left = snap(physicalWidth * point[1] + position.x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
-	local bottom = snap(physicalHeight * point[2] + position.y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
+	local x, y = position.x, position.y
+	if state.map and key == "minimap.main" then
+		x, y = state.map[1] - 1 / pixelScale, state.map[2] - 1 / pixelScale
+	end
+	local left = snap(physicalWidth * point[1] + x * pixelScale - w * point[1]) + (offsetX or 0) * pixelScale
+	local bottom = snap(physicalHeight * point[2] + y * pixelScale - h * point[2]) + (offsetY or 0) * pixelScale
 	if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
 		bottom = math.min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
 	end
@@ -1961,6 +1987,11 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		end
 	end
 	state.crest = style == "medallions" and Layouts.MinimapCrest()
+	local map, declared = layout["minimap.main"], state.crest and Layouts.CrestMapPlace(ns.Scale.Pixel(1))
+	if declared and map and map.anchor == declared.anchor and map.x == declared.x and map.y == declared.y then
+		local base = Layouts.CrestMapPlace(0)
+		state.map = { base.x, base.y - state.inset }
+	end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	for i, element in ipairs(ELEMENTS) do
 		local key = element.key

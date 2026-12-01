@@ -13,6 +13,7 @@ Pages.WINDOW_KEY = "Options.Window"
 Pages.GENERAL_SECTIONS = { "HudStyle", "Appearance", "Medallions", "Widgets", "ColorVision", "Integrations", "Setup", "OptionControls", "OptionsPresentation" }
 Pages.ELEMENTS_SECTION = "Layout"
 local APPLY_ON_RELEASE = { ["Appearance.uiScale"] = true }
+local PERCENT = { ["Appearance.uiScale"] = true }
 local HIDDEN_MODULES = { Options = true, ProfileTools = true, LayoutControls = true, Rest = true }
 local MODULE_ORDER = {
 	"UnitFrames", "GroupFrames", "ActionBars", "Crest", "Cooldowns", "Auras", "Nameplates", "CombatText",
@@ -297,46 +298,46 @@ function Pages.ElementItems(element, page, level)
 				return choices
 			end, get = get("attachTo", ""), set = set("attachTo"),
 		})
-		add({ kind = "dropdown", label = L["Side"], help = L["Which side of the other element this one sits on."],
+		add({ kind = "dropdown", label = L["Side"], advanced = true, help = L["Which side of the other element this one sits on."],
 			options = LayoutFn("SideOptions"), get = get("side", "above"), set = set("side"), disableWhen = pointed })
-		add({ kind = "slider", label = L["Offset"], help = L["The gap from the attached element, in interface units."],
+		add({ kind = "slider", label = L["Offset"], advanced = true, help = L["The gap from the attached element, in interface units."],
 			min = -height, max = height, step = 1, format = Whole, get = get("offset", 0), set = set("offset"), disableWhen = pointed })
 		local points = { { value = "", label = L["Use Side"] } }
 		for _, anchor in ipairs(Choices("ANCHOR_OPTIONS", ANCHORS)) do points[#points + 1] = anchor end
-		linkRow({ kind = "dropdown", label = L["Point on this element"], options = points,
+		linkRow({ kind = "dropdown", label = L["Point on this element"], advanced = true, options = points,
 			help = L["Joins this point to a point on the other element instead of using Side."] }, "point", "")
-		linkRow({ kind = "dropdown", label = L["Point on the other element"], options = Choices("ANCHOR_OPTIONS", ANCHORS),
+		linkRow({ kind = "dropdown", label = L["Point on the other element"], advanced = true, options = Choices("ANCHOR_OPTIONS", ANCHORS),
 			help = L["The point on the attached element that this element joins."], disableWhen = function() return not pointed() end }, "target", "CENTER")
-		linkRow({ kind = "slider", label = L["Attached X offset"], min = -width, max = width, step = 1, format = Whole,
+		linkRow({ kind = "slider", label = L["Attached X offset"], advanced = true, min = -width, max = width, step = 1, format = Whole,
 			help = L["Moves an attached element left or right of where it joins."] }, "x", 0)
-		linkRow({ kind = "slider", label = L["Attached Y offset"], min = -height, max = height, step = 1, format = Whole,
+		linkRow({ kind = "slider", label = L["Attached Y offset"], advanced = true, min = -height, max = height, step = 1, format = Whole,
 			help = L["Moves an attached element down or up from where it joins."] }, "y", 0)
 		if opts.resizable then
-			add({ kind = "toggle", label = L["Match width"], help = L["Uses the other element's width within this element's size limits."],
+			add({ kind = "toggle", label = L["Match width"], advanced = true, help = L["Uses the other element's width within this element's size limits."],
 				get = get("matchWidth", false), set = set("matchWidth") })
-			add({ kind = "toggle", label = L["Match height"], help = L["Uses the other element's height within this element's size limits."],
+			add({ kind = "toggle", label = L["Match height"], advanced = true, help = L["Uses the other element's height within this element's size limits."],
 				get = get("matchHeight", false), set = set("matchHeight") })
-			add({ kind = "slider", label = L["Extra width"], min = -width, max = width, step = 1,
+			add({ kind = "slider", label = L["Extra width"], advanced = true, min = -width, max = width, step = 1,
 				help = L["Adds interface units to the matched width; zero matches exactly."],
 				get = get("extraWidth", 0), set = set("extraWidth"), disableWhen = function() return not get("matchWidth", false)() end })
-			add({ kind = "slider", label = L["Extra height"], min = -height, max = height, step = 1,
+			add({ kind = "slider", label = L["Extra height"], advanced = true, min = -height, max = height, step = 1,
 				help = L["Adds interface units to the matched height; zero matches exactly."],
 				get = get("extraHeight", 0), set = set("extraHeight"), disableWhen = function() return not get("matchHeight", false)() end })
-			linkRow({ kind = "dropdown", label = L["Match width of"], options = others(L["The attached element"]),
+			linkRow({ kind = "dropdown", label = L["Match width of"], advanced = true, options = others(L["The attached element"]),
 				help = L["Takes the width from this element, attached or not."], disableWhen = function() return not get("matchWidth", false)() end }, "width", "")
-			linkRow({ kind = "dropdown", label = L["Match height of"], options = others(L["The attached element"]),
+			linkRow({ kind = "dropdown", label = L["Match height of"], advanced = true, options = others(L["The attached element"]),
 				help = L["Takes the height from this element, attached or not."], disableWhen = function() return not get("matchHeight", false)() end }, "height", "")
 		end
 	end
 	if has("anchor") then
 		add({
-			kind = "dropdown", label = L["Anchor"], help = L["The point of the screen the element is placed from."], options = Choices("ANCHOR_OPTIONS", ANCHORS),
+			kind = "dropdown", label = L["Anchor"], advanced = true, help = L["The point of the screen the element is placed from."], options = Choices("ANCHOR_OPTIONS", ANCHORS),
 			get = get("anchor", FALLBACK.anchor), set = set("anchor"),
 		})
 	end
 	if has("x") and not window then
 		local snaps = others(L["Follow Snap while dragging"])
-		linkRow({ kind = "dropdown", label = L["Snap"], help = L["Snap this element to everything, nothing or one element while dragging."],
+		linkRow({ kind = "dropdown", label = L["Snap"], advanced = true, help = L["Snap this element to everything, nothing or one element while dragging."],
 			options = function()
 				local choices = snaps()
 				table.insert(choices, 2, { value = "none", label = L["Never"] })
@@ -347,13 +348,13 @@ function Pages.ElementItems(element, page, level)
 	end
 	if has("x") then
 		add({
-			kind = "slider", label = L["X offset"], help = L["Moves the element left or right from its anchor."],
+			kind = "slider", label = L["X offset"], advanced = true, help = L["Moves the element left or right from its anchor."],
 			min = -width, max = width, step = 1, format = Whole, get = get("x", FALLBACK.x), set = set("x"),
 		})
 	end
 	if has("y") then
 		add({
-			kind = "slider", label = L["Y offset"], help = L["Moves the element down or up from its anchor."],
+			kind = "slider", label = L["Y offset"], advanced = true, help = L["Moves the element down or up from its anchor."],
 			min = -height, max = height, step = 1, format = Whole, get = get("y", FALLBACK.y), set = set("y"),
 		})
 	end
@@ -394,7 +395,7 @@ function Pages.ElementItems(element, page, level)
 	end
 	if has("strata") then
 		add({
-			kind = "dropdown", label = L["Strata"], help = L["Which layer the element draws in, from back to front."], options = Choices("STRATA_OPTIONS", STRATA),
+			kind = "dropdown", label = L["Strata"], advanced = true, help = L["Which layer the element draws in, from back to front."], options = Choices("STRATA_OPTIONS", STRATA),
 			get = get("strata", FALLBACK.strata), set = set("strata"),
 		})
 	end
@@ -414,6 +415,24 @@ function Pages.ElementItems(element, page, level)
 	return items
 end
 
+function Pages.FinePlacementSwitch(page)
+	return { kind = "toggle", page = page, finePlacement = true, label = L["Show fine placement"],
+		help = L["Shows anchor, offsets, strata, snap and attachment points for every element."],
+		get = Model.FinePlacement, set = function(value) K.Store.Account().optionsFinePlacement = value or nil; ns.Changed() end }
+end
+
+function Pages.WithFinePlacement(items)
+	for i, item in ipairs(items) do
+		if item.finePlacement then
+			return items
+		elseif item.advanced then
+			table.insert(items, i, Pages.FinePlacementSwitch(nil))
+			return items
+		end
+	end
+	return items
+end
+
 local function ElementsOf(module, all)
 	local out = {}
 	for _, element in ipairs(Pages.Elements(all)) do
@@ -430,6 +449,7 @@ local function ElementSection(items, module, page)
 		return
 	end
 	items[#items + 1] = { kind = "header", level = 1, label = L["Positions and sizes"], page = page }
+	items[#items + 1] = Pages.FinePlacementSwitch(page)
 	for _, element in ipairs(elements) do
 		for _, item in ipairs(Pages.ElementItems(element, page, 2)) do
 			if module == "ActionBars" then
@@ -484,8 +504,12 @@ local function GeneralItems()
 		if item.module == "Widgets" and item.key == "ornaments" and K.Store.Module("OptionsPresentation").samples then
 			item.kind = "ornaments"
 		end
-		if item.module and item.key and APPLY_ON_RELEASE[item.module .. "." .. item.key] then
+		local id = item.module and item.key and item.module .. "." .. item.key
+		if id and APPLY_ON_RELEASE[id] then
 			item.defer = true
+		end
+		if id and PERCENT[id] then
+			item.percent = true
 		end
 		if item.module == "HudStyle" and item.key == "style" and K.Store.Module("Setup").looks then
 			table.insert(items, i + 1, { kind = "segmented", page = "General", label = L["Look"], options = looks.Current() and looks.STATUS or looks.CUSTOM,
@@ -610,6 +634,7 @@ local function ElementsItems()
 		help = L["The Layout Mode toolbar rests at 25 percent until pointed at; hold Shift to hide it."],
 		get = function() return K.Store.Account().layoutToolbarHover == true end,
 		set = function(value) K.Store.Account().layoutToolbarHover = value; ns.Changed() end }
+	items[#items + 1] = Pages.FinePlacementSwitch("Elements")
 	NoLayoutNote(items, "Elements")
 	local byModule, order = {}, {}
 	for _, element in ipairs(Pages.Elements()) do
@@ -1265,9 +1290,198 @@ local function TasksItems()
 	return items
 end
 
+local hiddenRules = {}
+local NO_PANELS = { QoL = true }
+
+local function ModuleRank(module)
+	for i, name in ipairs(MODULE_ORDER) do
+		if name == module then
+			return i
+		end
+	end
+	return #MODULE_ORDER + 1
+end
+
+local function ModuleOn(module)
+	if module == nil or K.Features.modules[module] == nil then
+		return true
+	end
+	return K.Modules.IsRunning(module) == true
+end
+
+local function HasShownRow(element)
+	local opts = type(element.opts) == "table" and element.opts or {}
+	if element.key == Pages.WINDOW_KEY or opts.window == true then
+		return false
+	end
+	if type(opts.fields) ~= "table" then
+		return true
+	end
+	for _, field in ipairs(opts.fields) do
+		if field == "shown" then
+			return true
+		end
+	end
+	return false
+end
+
+function Pages.PanelGroups()
+	local groups, byModule = {}, {}
+	for _, element in ipairs(Pages.Elements(true)) do
+		local module = element.module or "Other"
+		local on = ModuleOn(element.module)
+		if HasShownRow(element) and (element.live or not on) then
+			local group = byModule[module]
+			if not group then
+				group = { module = module, rank = ModuleRank(module), at = #groups + 1, on = on, elements = {} }
+				byModule[module] = group
+				groups[#groups + 1] = group
+			end
+			group.elements[#group.elements + 1] = element
+		end
+	end
+	table.sort(groups, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
+		end
+		return a.at < b.at
+	end)
+	return groups, byModule
+end
+
+function Pages.PanelShown(key)
+	local settings = ElementSettings(key)
+	local rule = settings and settings.shown
+	if type(rule) ~= "string" then
+		return FALLBACK.shown
+	end
+	return rule
+end
+
+function Pages.ShowPanel(key, on)
+	local set = LayoutFn("Set")
+	if not set then
+		return false
+	end
+	local rule = Pages.PanelShown(key)
+	if on then
+		if rule ~= "never" then
+			return true
+		end
+		local ok, done = K.Call(set, key, "shown", hiddenRules[key] or FALLBACK.shown)
+		if ok and done then
+			hiddenRules[key] = nil
+		end
+		return ok and done
+	end
+	if rule == "never" then
+		return true
+	end
+	local ok, done = K.Call(set, key, "shown", "never")
+	if ok and done then
+		hiddenRules[key] = rule
+	end
+	return ok and done
+end
+
+local function RuleLabel(rule)
+	for _, option in ipairs(Choices("SHOWN_OPTIONS", SHOWN)) do
+		if option.value == rule then
+			return option.label
+		end
+	end
+	return tostring(rule)
+end
+
+local function PanelHelp(element, on, moduleLabel)
+	if not on then
+		return format(L["Turn on Enable %s to use it."], moduleLabel)
+	end
+	local rule = Pages.PanelShown(element.key)
+	if rule == "never" then
+		local earlier = hiddenRules[element.key]
+		if earlier and earlier ~= FALLBACK.shown then
+			return format(L["Hidden. On brings back %s."], RuleLabel(earlier))
+		end
+		return L["Hidden."]
+	end
+	if rule ~= FALLBACK.shown then
+		return format(L["Shown: %s."], RuleLabel(rule))
+	end
+	return nil
+end
+
+function Pages.HiddenPanels()
+	local keys = {}
+	for _, group in ipairs((Pages.PanelGroups())) do
+		if group.on then
+			for _, element in ipairs(group.elements) do
+				if Pages.PanelShown(element.key) == "never" then
+					keys[#keys + 1] = element.key
+				end
+			end
+		end
+	end
+	return keys
+end
+
+local function PanelsItems()
+	local items = {}
+	items[#items + 1] = { kind = "note", page = "Panels", label = L["Show only the panels you want. A panel attached to one you hide goes back to its own saved place."] }
+	NoLayoutNote(items, "Panels")
+	local groups, byModule = Pages.PanelGroups()
+	for _, group in ipairs(groups) do
+		local moduleLabel = Pages.ModuleLabel(group.module)
+		items[#items + 1] = { kind = "header", level = 1, label = moduleLabel, page = "Panels" }
+		for _, element in ipairs(group.elements) do
+			local key, on = element.key, group.on
+			items[#items + 1] = {
+				kind = "panel", page = "Panels", element = key, label = element.label or key,
+				help = PanelHelp(element, on, moduleLabel), disabled = not on or nil,
+				get = function() return Pages.PanelShown(key) ~= "never" end,
+				set = function(value) Pages.ShowPanel(key, value) end,
+				move = function() ns.Window.EnterLayout(key) end,
+			}
+		end
+	end
+	local off = {}
+	for _, module in ipairs(ModuleNames()) do
+		if not byModule[module] and not NO_PANELS[module] and K.Features.modules[module] ~= nil and not ModuleOn(module) then
+			off[#off + 1] = module
+		end
+	end
+	if #off > 0 then
+		items[#items + 1] = { kind = "header", level = 1, label = L["Modules that are off"], page = "Panels" }
+		for _, module in ipairs(off) do
+			local label = Pages.ModuleLabel(module)
+			items[#items + 1] = {
+				kind = "button", page = "Panels", label = label, help = format(L["Turn on Enable %s to list its panels here."], label),
+				buttons = { { label = L["Open"], onClick = function()
+					ns.Window.Jump({ page = module, module = module, key = "enabled" })
+				end } },
+			}
+		end
+	end
+	if #groups > 0 then
+		items[#items + 1] = {
+			kind = "button", page = "Panels", label = L["Show all"], help = L["Turns every hidden panel back on."],
+			disableWhen = function() return #Pages.HiddenPanels() == 0 end,
+			buttons = { { label = L["Show all"], onClick = function()
+				for _, key in ipairs(Pages.HiddenPanels()) do
+					Pages.ShowPanel(key, true)
+				end
+			end } },
+		}
+	elseif Pages.HasLayout() and #off == 0 then
+		items[#items + 1] = { kind = "note", label = L["No element has registered with Layout Mode yet."], page = "Panels" }
+	end
+	return items
+end
+
 function Pages.List()
 	local pages = {
 		{ id = "General", label = L["General"], Items = GeneralItems, reset = ResetGeneral, builtinPreview = GeneralPreview },
+		{ id = "Panels", label = L["Panels"], Items = PanelsItems, builtinPreview = function() return K.Store.Account().optionsPreviewAll ~= false and Pages.HasLayout() and ns.Preview.Screen or nil end },
 		{
 			id = "Elements", label = L["Elements"], Items = ElementsItems, builtinPreview = function() return K.Store.Account().optionsPreviewAll ~= false and Pages.HasLayout() and ns.Preview.Screen or nil end,
 			reset = function()

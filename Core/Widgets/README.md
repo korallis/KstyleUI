@@ -294,7 +294,7 @@ Methods: `GetValue()`, `SetValue(value, silent)` (runs `onChange` when the value
 
 ## Slider
 
-`Slider(parent, opts) -> Frame`: a 4-unit pill track with an accent fill up to a ringed 12-unit knob, the value above the knob, and the minimum and maximum below the track ends.
+`Slider(parent, opts) -> Frame`: a 4-unit pill track with an accent fill up to a ringed 12-unit knob, the value above the knob, and the minimum and maximum below the track ends. Near either end the value moves in from the knob just enough to stay within the slider's width, so a list row never clips it.
 
 Options: `min` (default 0), `max` (default 1), `step`, `value`, `onChange(value, slider)`, `format(value) -> text` for the readout, `width` (default 200), `name`, `tooltip`. `min` must be below `max`.
 

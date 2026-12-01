@@ -2,6 +2,8 @@
 # move-folders has one line per module folder. A new module adds "KstyleUI/KstyleUI_<Module>: KstyleUI_<Module>".
 # manual-changelog is the text uploaded with the zip: the tagged version's section of CHANGELOG.md, which the release
 # workflow writes before packaging. GitHub refuses release text over 125,000 characters, and the whole file is longer.
+# PLAYER_AGENT_GUIDE.md and SETTINGS_REFERENCE.md stay out of ignore: they ship so a player's agent reads the guide for the
+# installed version, and Tools/hooks/check-package.sh fails a zip without them.
 package-as: KstyleUI
 enable-nolib-creation: no
 manual-changelog:

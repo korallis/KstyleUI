@@ -2,7 +2,7 @@
 local S = dofile("Tools/regression/skins_env.lua")
 local W = S.W
 
-local HOOKED = { Show = true, Hide = true, SetShown = true, SetDesaturated = true, SetTextColor = true }
+local HOOKED = { Show = true, Hide = true, SetShown = true, SetDesaturated = true, SetTextColor = true, SetWidth = true }
 
 local function Alpha(region)
 	return region:GetAlpha()
@@ -37,6 +37,8 @@ end
 -- Popup(B, i) -> the stand-in StaticPopup<i> from StaticPopupTemplate.
 local function Popup(B, i)
 	local f = B.frame("Frame", nil, "StaticPopup" .. i)
+	f:SetSize(320, 200)
+	f:SetPoint("CENTER", f:GetParent(), "CENTER", 0, 0)
 	f:Hide()
 	f.BG = B.frame("Frame", f)
 	f.BG.Top, f.BG.Bottom = B.texture(f.BG, "BACKGROUND"), B.texture(f.BG, "BACKGROUND")
@@ -48,15 +50,33 @@ local function Popup(B, i)
 		Button(B, f.ButtonContainer, "Button" .. n)
 	end
 	Button(B, f, "ExtraButton")
+	-- GameDialog.xml:242: the popup's box insets its text 6, 6, 2, 2; the money boxes set none, each with a 13 square
+	-- coin 4 in from its right (MoneyInputFrame.xml:3 and :44-53). The money row is 176 by 18, centred under the text
+	-- (GameDialog.lua:515), with gold 70 by 20 at its top left and silver and copper 48 by 20, each 10 past the one before
+	-- (MoneyInputFrame.xml:73-126).
 	local box = EditBox(B, f, "EditBox")
+	box:SetTextInsets(6, 6, 2, 2)
 	box.NineSlice = B.frame("Frame", box)
 	box.NineSliceArt = B.texture(box.NineSlice)
 	box.Instructions = B.text(box)
 	f.Dropdown = Dropdown(B, f)
-	f.MoneyInputFrame = B.frame("Frame", f)
+	local money = B.frame("Frame", f)
+	f.MoneyInputFrame = money
+	money:SetSize(176, 18)
+	money:SetPoint("TOP", f, "TOP", 0, -60)
+	local previous
 	for _, key in ipairs({ "gold", "silver", "copper" }) do
-		local coin = EditBox(B, f.MoneyInputFrame, key)
+		local coin = EditBox(B, money, key)
+		coin:SetSize(key == "gold" and 70 or 48, 20)
+		if previous then
+			coin:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+		else
+			coin:SetPoint("TOPLEFT", money, "TOPLEFT", 0, 0)
+		end
 		coin.texture = B.texture(coin)
+		coin.texture:SetSize(13, 13)
+		coin.texture:SetPoint("RIGHT", coin, "RIGHT", -4, 0)
+		previous = coin
 	end
 	local item = B.frame("Frame", f)
 	f.ItemFrame = item
@@ -103,6 +123,22 @@ do
 		assert(K.Skin.IsSkinned(f.Dropdown, "Backdrop") and Alpha(f.Dropdown.Arrow) == 0 and ns.Parts.ChevronOf(f.Dropdown), "the dropdown wears a raised tile ending in the Options chevron")
 		local gold = f.MoneyInputFrame.gold
 		assert(K.Skin.IsSkinned(gold, "EditBox") and Alpha(gold.Left) == 0 and Alpha(gold.texture) == 1, "the money boxes keep their coin icons")
+		-- A tester saw typed amounts share a pixel with the box outline: each box pads its text as the kit's own field
+		-- and ends its digits at its coin.
+		local gap = K.Widgets.EditBox(f):GetTextInsets()
+		for _, coin in ipairs({ "gold", "silver", "copper" }) do
+			local left, right, top, bottom = f.MoneyInputFrame[coin]:GetTextInsets()
+			assert(left == gap and right == 13 + 4 and top == 0 and bottom == 0, ("the %s box pads its digits %s, %s, want %s, %s"):format(coin, tostring(left), tostring(right), tostring(gap), 13 + 4))
+		end
+		-- The owner chose to widen the gold box by the room its padding takes, so it shows the seven digits it accepts
+		-- (MoneyInputFrame.xml:80), moving silver and copper. The row widens with it, so the boxes stay as Blizzard
+		-- centred them: 5 units right of the popup's middle, as they reach 10 past the row's 176 units.
+		local money = f.MoneyInputFrame
+		assert(money.gold:GetWidth() == 70 + gap and money.silver:GetWidth() == 48 and money.copper:GetWidth() == 48, ("the gold box widens by the gap to %s and silver and copper stay 48, got %s, %s, %s"):format(70 + gap, money.gold:GetWidth(), money.silver:GetWidth(), money.copper:GetWidth()))
+		local off = (money.gold:GetLeft() + money.copper:GetRight()) / 2 - (f:GetLeft() + f:GetRight()) / 2
+		assert(W.Near(off, 5, 1e-6), "the money boxes stay centred as Blizzard placed them, 5 right of the middle, got " .. tostring(off))
+		local left, right, top, bottom = f.EditBox:GetTextInsets()
+		assert(left == gap and right == gap and top == 2 and bottom == 2, "the popup's box pads its text to the gap and keeps Blizzard's top and bottom")
 		assert(Alpha(f.ItemFrame.NameFrame) == 0 and Alpha(f.ItemFrame.Item.icon) == 1 and Alpha(f.ItemFrame.Item.IconBorder) == 0, "the item frame's art goes, its icon stays")
 		assert(Alpha(f.AlertIcon) == 1, "the alert icon stays")
 		local bodyPath, bodySize = ns.Style.Font("body")

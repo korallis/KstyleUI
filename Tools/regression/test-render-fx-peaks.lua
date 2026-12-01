@@ -55,6 +55,6 @@ local idle, ns = Hud.Module("actionbars", { layout = "DPS", applyPreset = true }
 local hub = ns.Slab.hub
 assert(hub.shock:GetAlpha() == 0 and hub.flash:GetAlpha() == 0, "the v0.2.2 retint preserves hidden hub effects")
 assert(not find(idle, hub.shock) and not find(idle, hub.flash), "the idle hub must match the game captures: no shock ring or flash")
-assert(find(idle, hub.runes), "the resting rune ornament remains visible")
+assert(find(idle, hub.runes), "the resting bezel ticks remain visible")
 Hud.envs[idle] = nil
 print("ok render FX: cast, stopped, ready and burst peaks follow addon calls")

@@ -16,7 +16,7 @@
 -- felhunter (Spell Lock cooling), imp, voidwalker or succubus (that demon out, chosen through the pet's spellbook as the felhunter's Spell Lock
 -- chooses it), curses (each of the five curses on the target in turn, one at a time as
 -- the game allows: RENDER_TRACKERS=moment at RENDER_TRACKERS_T 1.5, 3.5, 5.5, 7.5 and 9.5), sacrifice (Demonic Sacrifice of the Imp, Death Coil cooling;
--- every summon known, so RENDER_TRACKERS_SWAP=18789:18790, 18789:18791 or 18789:18792 sacrifices the Voidwalker, Succubus or Felhunter instead), nodemon or level 8 build, the mage's orb_arcane, orb_fire and orb_frost builds (the power orb in each tree's light, its great cooldown filling or full, its procs lit, and the mage's rail beside it), each caster's sigils build (every
+-- every summon known, so RENDER_TRACKERS_SWAP=18789:18790, 18789:18791 or 18789:18792 sacrifices the Voidwalker, Succubus or Felhunter instead), nodemon or level 8 build, the mage's mage_armor build (Mage Armor and Arcane Intellect up, no mana gem), the mage's orb_arcane, orb_fire and orb_frost builds (the power orb in each tree's light, its great cooldown filling or full, its procs lit, and the mage's rail beside it), each caster's sigils build (every
 -- cooldown sigil of the class up at once: the mage's Arcane Power, Presence of Mind, Combustion, Evocation and Ice Block, the warlock's
 -- Amplify Curse, Fel Domination, Shadow Ward and the Voidwalker's Sacrifice), the hunter's bite (Mongoose Bite ready), aimed (Aimed Shot ready, no Multi-Shot) or raptor
 -- (no Aspect yet; Raptor Strike's cooldown ends at 6 s, so RENDER_TRACKERS=moment RENDER_TRACKERS_T=6.05 catches its flash), the hunter's bow_beast, bow_marks and
@@ -173,6 +173,8 @@ local STORIES = {
 			low = { known = { 168, 1459, 116, 118, 2136, 122 }, items = {}, cooling = { [2136] = { 4, 8 } },
 				auras = { { unit = "player", id = 168, icon = 135843, at = 0.5, duration = 1800 }, { unit = "player", id = 1459, icon = 135932, at = 0.5, duration = 1800 },
 					{ unit = "target", id = 116, icon = 135846, at = 1, duration = 9, harmful = true }, { unit = "target", id = 118, icon = 136071, at = 3, duration = 50, harmful = true } } },
+			mage_armor = { known = { 6117, 1459, 116, 118, 2136, 122 }, items = {}, cooling = {},
+				auras = { { unit = "player", id = 6117, icon = 135991, at = 0.5, duration = 1800 }, { unit = "player", id = 1459, icon = 135932, at = 0.5, duration = 1800 } } },
 		},
 	},
 	WARLOCK = {

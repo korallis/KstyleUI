@@ -519,6 +519,11 @@ do
 	env.FireEvent("UNIT_SPELLCAST_START", "player", "Cast-A", 686, 8)
 	local start, length = p.cast._state.Cooldown[1], p.cast._state.Cooldown[2]
 	assert(start == 100 and length == 2.5 and p.cast._state.Reverse[1] == true, "a cast fills the edge clockwise over its own times")
+	-- The approved crest plan: a gold stroke runs round the bezel and flashes gold as the spell lands.
+	local gr, gg, gb = K.Tokens.Color("castStroke")
+	local sr, sg, sb = unpack(p.cast._state.SwipeColor)
+	local fr, fg, fb = p.flash:GetVertexColor()
+	assert(sr == gr and sg == gg and sb == gb and fr == gr and fg == gg and fb == gb, "the stroke and its landing flash are gold")
 	env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-B", 1953, 9)
 	env.FireEvent("UNIT_SPELLCAST_FAILED", "player", "Cast-C", 1953, 10)
 	assert(ns.SlabRings.state.casting == "cast" and Last(p.cast) == "SetCooldown" and not p.flash.play:IsPlaying(), "another spell succeeding or failing mid-cast does not end it")

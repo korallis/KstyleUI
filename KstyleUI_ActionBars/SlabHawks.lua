@@ -1,4 +1,4 @@
--- SlabHawks.lua: the Medallions hub's hawk perches for hunters who know Summon Hawk: two hawks on the rune ring's shoulders, each its sigil drawn black under its own looping spell-light aura (Medals.Aura, a mirrored sheet on the right), one per hawk the game keeps in totem slots 2 and 3, each ringed by a timer that drains over the hawk's life, with the rune ring glowing while both are out; at Full a summon lifts its burning hawk off the perch and settles it back while the timer stays seated, an expiry sinks it, and the aura loops only on a lit perch, and the empty steel hawk shows only on an empty perch (docs/medallions-effects.md#hawk-perch-motion); the engine draws them from the slot itself (alpha from haveTotem, the swipe from GetTotemDuration), so Lua never reads or compares a secret.
+-- SlabHawks.lua: the Medallions hub's hawk perches for hunters who know Summon Hawk: two hawks on the bezel's shoulders, each its sigil drawn black under its own looping spell-light aura (Medals.Aura, a mirrored sheet on the right), one per hawk the game keeps in totem slots 2 and 3, each ringed by a timer that drains over the hawk's life, with the bezel glowing while both are out; at Full a summon lifts its burning hawk off the perch and settles it back while the timer stays seated, an expiry sinks it, and the aura loops only on a lit perch, and the empty steel hawk shows only on an empty perch (docs/medallions-effects.md#hawk-perch-motion); the engine draws them from the slot itself (alpha from haveTotem, the swipe from GetTotemDuration), so Lua never reads or compares a secret.
 local _, ns = ...
 
 local K = KstyleUI
@@ -168,7 +168,7 @@ local function BuildPair(hub)
 	pair.glow:SetAllPoints(pair.inner)
 	pair.glyphs = Layer(pair.glow, 0)
 	pair.halo = Layer(pair.glow, 0)
-	local glyphs = Texture(pair.glyphs, "ARTWORK", 0, "medRuneGlyphs", "jewelHawk", ns.Slab.RING, "ADD")
+	local glyphs = Texture(pair.glyphs, "ARTWORK", 0, "crestBezelGlyphs", "jewelHawk", ns.Slab.RING, "ADD")
 	glyphs:SetAllPoints(pair.glyphs)
 	pair.haloTexture = Texture(pair.halo, "BACKGROUND", 0, "glow", "jewelHawk", ns.Slab.RING * RING_HALO, "ADD")
 	pair.dawn = {}

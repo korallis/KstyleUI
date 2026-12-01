@@ -12,7 +12,7 @@ local W = S.W
 -- Methods part B hooks with hooksecurefunc, which puts a wrapper on the object it hooks.
 local HOOKED = {
 	SetAlpha = true, SetVertexColor = true, SetColorTexture = true, Show = true, Hide = true, SetShown = true, SetChecked = true,
-	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true,
+	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true, SetWidth = true,
 }
 
 local function Fields(object)
@@ -413,6 +413,164 @@ do
 	frame.ratio = 0.5
 	local bar = kit.RankBar(frame)
 	assert(bar.fill:GetValue() == 0.5, "the bar starts at the progress Blizzard already shows")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- EditBox: a tester saw typed money and craft amounts share a pixel with the box outline, as the mail To and Subject
+-- boxes had. Blizzard's border art stood outside its boxes, so most set no text insets or a few units: the money boxes
+-- none, with a 13 square coin 4 in from the right (MoneyInputFrame.xml:3 and :44-53), a popup's box 6, 6, 2, 2
+-- (GameDialog.xml:242), the broadcast box none with its prompt on its left edge (Camelot/FriendsFrame.xml:509 and
+-- :572), the craft amount spinner none at 31 wide for three digits (InputBoxTemplates.xml:276), and a search box 16, 20
+-- for its icon and clear button (:248). Each pads its text as the kit's own text field does, keeps a wider inset and its
+-- top and bottom, ends a money box's digits at its coin, and pads again after a UI scale change.
+do
+	local env, K, _, B, kit = Started()
+	local function Box(width, height, left, right, top, bottom)
+		local box = B.frame("EditBox")
+		box:SetSize(width, height)
+		B.texture(box, "BACKGROUND")
+		if left then
+			box:SetTextInsets(left, right, top, bottom)
+		end
+		return box
+	end
+	local money = Box(48, 20)
+	money.texture = B.texture(money, "OVERLAY")
+	money.texture:SetSize(13, 13)
+	money.texture:SetPoint("RIGHT", money, "RIGHT", -4, 0)
+	local popup = Box(130, 24, 6, 6, 2, 2)
+	local broadcast = Box(256, 30)
+	broadcast.PromptText = B.text(broadcast)
+	broadcast.PromptText:SetPoint("LEFT", broadcast, "LEFT", 0, 0)
+	local spinner = Box(31, 20)
+	local search = Box(180, 20, 16, 20, 0, 0)
+	local snap = B.snapshot()
+	kit.MoneyBox(money)
+	kit.EditBox(popup)
+	kit.EditBox(broadcast)
+	kit.NumberBox(spinner)
+	kit.EditBox(search)
+	local last
+	for _, scale in ipairs({ 1, 0.9 }) do
+		if scale ~= env.UIParent:GetScale() then
+			env.UIParent:SetScale(scale)
+			env.FireEvent("UI_SCALE_CHANGED")
+			env.RunTimers()
+		end
+		local gap, gapRight = K.Widgets.EditBox(env.UIParent):GetTextInsets()
+		assert(gap > 0 and gap == gapRight and gap ~= last, ("at UI scale %s the kit's field pads %s, not %s as before"):format(scale, tostring(gap), tostring(last)))
+		last = gap
+		local function Pads(box, why, right, top, bottom)
+			local l, r, t, b = box:GetTextInsets()
+			assert(l == gap and r == right and t == top and b == bottom, ("at UI scale %s %s: insets %s, %s, %s, %s, want %s, %s, %s, %s"):format(scale, why, l, r, t, b, gap, right, top, bottom))
+		end
+		Pads(money, "a money box pads its digits clear of the outline and ends them at its coin", 13 + 4, 0, 0)
+		Pads(popup, "a popup's box pads to the gap and keeps Blizzard's top and bottom", gap, 2, 2)
+		Pads(broadcast, "the broadcast box pads its text", gap, 0, 0)
+		Pads(spinner, "the craft amount spinner pads its digits", gap, 0, 0)
+		local point, anchor, from, x = broadcast.PromptText:GetPoint(1)
+		assert(broadcast.PromptText:GetNumPoints() == 1 and point == "LEFT" and anchor == broadcast and from == "LEFT" and W.Near(x, gap, 1e-6), "the broadcast prompt starts where the typed text does, got " .. tostring(x))
+		assert(W.Near(spinner:GetWidth(), 31 + 2 * gap, 1e-6), "the spinner keeps Blizzard's 31 units for its digits inside the gap, got " .. tostring(spinner:GetWidth()))
+		local l, r, t, b = search:GetTextInsets()
+		assert(l == 16 and r == 20 and t == 0 and b == 0, "a search box keeps the insets that clear its icon and clear button")
+	end
+	Check(B, snap)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- EditBox: typed amounts stay whole inside the padding, as the owner asked of narrow boxes such as copper and silver.
+-- The money boxes and the craft spinner type in ChatFontNormal (MoneyInputFrame.xml:70, InputBoxTemplates.xml:276),
+-- Arial Narrow 14 units high with a 1-unit shadow to the right on Latin-alphabet clients (Mainline/Fonts.xml:775-781),
+-- whose digits all advance 0.4561 em (the font's hmtx table). A popup makes its money boxes follow the text size setting
+-- (GameDialog.lua:280, MoneyInputFrame.lua:338): row, box, coin and font scale together (UserScaledElementTemplates.lua:53,
+-- weight 1 in TextSizeManager.lua:119), from 0.8 up (TextSizeManager.lua:8), reaching each in no set order
+-- (TextSizeManager.lua:134 walks them with pairs), so the test resizes the boxes before their coins and after. UI scale
+-- 0.667 snaps the gap to the widest this stub's 1080-pixel screen reaches, about 8.53 units. The gold box takes seven
+-- digits (MoneyInputFrame.xml:80); the owner chose to widen it by the room the padding takes, moving the boxes after
+-- it, while silver and copper keep Blizzard's width for their two digits.
+do
+	local env, _, _, B, kit = Started()
+	local DIGIT, SHADOW = 0.4561 * 14, 1
+	local row = B.frame("Frame", env.UIParent)
+	row:SetSize(176, 18)
+	row:SetPoint("TOP", env.UIParent, "TOP", 0, -100)
+	local boxes, previous = {}, nil
+	for _, coin in ipairs({ { "gold", 70, 7 }, { "silver", 48, 2 }, { "copper", 48, 2 } }) do
+		local box = B.frame("EditBox", row)
+		box:SetSize(coin[2], 20)
+		if previous then
+			box:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+		else
+			box:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+		end
+		box.texture = B.texture(box, "OVERLAY")
+		box.texture:SetSize(13, 13)
+		box.texture:SetPoint("RIGHT", box, "RIGHT", -4, 0)
+		row[coin[1]] = box
+		boxes[#boxes + 1] = { name = coin[1], box = box, width = coin[2], digits = coin[3] }
+		previous = box
+	end
+	for _, money in ipairs(boxes) do
+		kit.MoneyBox(money.box)
+	end
+	local spinner = B.frame("EditBox")
+	spinner:SetSize(31, 20)
+	kit.NumberBox(spinner)
+	local function Boxes(size)
+		row:SetWidth(176 * size)
+		for _, money in ipairs(boxes) do
+			money.box:SetWidth(money.width * size)
+		end
+	end
+	local function Coins(size)
+		for _, money in ipairs(boxes) do
+			money.box.texture:SetWidth(13 * size)
+			money.box.texture:SetHeight(13 * size)
+		end
+	end
+	local widest = 0
+	for _, scale in ipairs({ 0.64, 0.667, 1, 1.15 }) do
+		env.UIParent:SetScale(scale)
+		env.FireEvent("UI_SCALE_CHANGED")
+		env.RunTimers()
+		for _, size in ipairs({ 0.8, 1, 1.5 }) do
+			for _, order in ipairs({ "boxes before coins", "coins before boxes" }) do
+				if order == "boxes before coins" then
+					Boxes(size)
+					Coins(size)
+				else
+					Coins(size)
+					Boxes(size)
+				end
+				local at = ("at UI scale %s and text size %s, %s,"):format(scale, size, order)
+				local gap = boxes[1].box:GetTextInsets()
+				for _, money in ipairs(boxes) do
+					local left, right = money.box:GetTextInsets()
+					widest = math.max(widest, left)
+					assert(W.Near(right, 13 * size + 4, 1e-6), ("%s the %s box keeps %s units clear of its resized coin, not %s"):format(at, money.name, 13 * size + 4, right))
+					local width = money.width * size + (money.name == "gold" and gap or 0)
+					assert(W.Near(money.box:GetWidth(), width, 1e-6), ("%s the %s box is %s wide, want %s"):format(at, money.name, money.box:GetWidth(), width))
+					local room, text = money.box:GetWidth() - left - right, money.digits * DIGIT * size + SHADOW
+					assert(room >= text, ("%s the %s box has %s units for %s digits needing %s"):format(at, money.name, room, money.digits, text))
+				end
+				assert(W.Near(row:GetWidth(), 176 * size + gap, 1e-6), ("%s the row widens with its gold box to %s, got %s"):format(at, 176 * size + gap, row:GetWidth()))
+			end
+		end
+		local left, right = spinner:GetTextInsets()
+		assert(spinner:GetWidth() - left - right >= 3 * DIGIT + SHADOW, ("at UI scale %s the craft spinner has room for three digits"):format(scale))
+	end
+	assert(widest > 8.5, "UI scale 0.667 reaches the widest gap, got " .. widest)
+	-- Blizzard can set the very width the skin last gave a frame: at text size (70 + gap) / 70 it sets the gold box to
+	-- 70 + gap, the width the skin widened it to at text size 1. That width is Blizzard's, so the gap goes on top again.
+	Boxes(1)
+	Coins(1)
+	local gap = boxes[1].box:GetTextInsets()
+	for _, case in ipairs({ { "gold box", boxes[1].box, 70 }, { "row", row, 176 } }) do
+		local frame, base = case[2], case[3]
+		assert(W.Near(frame:GetWidth(), base + gap, 1e-6), ("the %s starts widened to %s"):format(case[1], base + gap))
+		frame:SetWidth(base + gap)
+		assert(W.Near(frame:GetWidth(), base + 2 * gap, 1e-6), ("Blizzard sets the %s to %s, the skin's last width, and it widens to %s, got %s"):format(case[1], base + gap, base + 2 * gap, frame:GetWidth()))
+	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

@@ -1,4 +1,4 @@
--- test-actionbars-crest-orb.lua: the mage's power orb (KstyleUI_ActionBars/SlabOrb.lua) and the mage's rail (SlabRail.lua). The owner asked for the mage's crest to become a power orb tied to the spell effects, unique for each race and class, clearly showing procs and cooldowns without the Cooldown Manager; the orb plan and the owner's settings ask that the light is each tree's school colour and fills as the tree's great cooldown (Arcane Power, Combustion, Cold Snap, else Ice Block) returns, that the vessel is the player's race, that Clearcasting and Missile Barrage, and on their own trees Heating Up (a third of the rim per stack) and Fingers of Frost (a rime per charge), light inside it while Clearcasting keeps its own ring, and that the rail stands the other cooldowns and racials the owner named. The orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb plan's first piece gives the hunter its own centrepiece in the same opening, a winged bow over wind in the tree's colour: the wind fills as Bestial Wrath or Rapid Fire returns, and on Survival with Expose Prey's window, Rapid Killing lights inside it on Marksmanship, the Shot timer, range ring and Hunter's Mark stay over it, and the Dwarf, Night Elf and Tauren take vessels of their own. The third piece gives the paladin a warhammer in a sunburst: Holy's fills as Divine Favor returns and lights Divine Favor and Infusion of Light inside, Protection's fills as Templar's Bulwark returns and lights Shieldsworn and Reckoning's stored attacks, Retribution's fills with Vengeance's five stacks, the procs light beneath the hammer, and Holy Shield's ward and the oath stay over it. The orb plan's fourth piece gives the rogue a poison vial: the poison fills as Cold Blood, Adrenaline Rush (Blade Flurry without it) or Premeditation returns, else Vanish or Evasion, the poison rises across the whole baked liquid, Cold Blood's buff lights inside it on every tree, Venom on Assassination and Premeditation and Death Mark on Subtlety, while Venom's ring, Death Mark's brand and the Stealth veil and openers stay, and the vial's cooldown, Vanish's sigil among them, has one owner. Its second piece gives the warrior a shield with crossed longswords over battle fire in the tree's colour: the fire fills as Sweeping Strikes, Death Wish or Last Stand returns (else Recklessness, else Heroic Strike), Gore Drinker and Reckless Swings (a quarter of the rim per stack, only while Flurry or Sweeping Strikes holds the hip groove) light inside it on Fury, and the Shield Block ward stays over it.
+-- test-actionbars-crest-orb.lua: every class's crest centrepiece (KstyleUI_ActionBars/SlabOrb.lua) for the mage, hunter, rogue, warrior and paladin, and the mage's rail (SlabRail.lua). The owner asked for the crest's centrepiece to be a power orb tied to the spell effects, clearly showing procs and cooldowns without the Cooldown Manager, and the KSTY-507 plan rebuilt every class's centrepiece as one dark glass orb in the tree's colour, with no race vessel round it: the light fills as the tree's great cooldown returns (Arcane Power, Combustion, Cold Snap else Ice Block; Bestial Wrath or Rapid Fire; Cold Blood, Adrenaline Rush or Premeditation, else Vanish or Evasion; Sweeping Strikes, Death Wish or Last Stand; Divine Favor or Templar's Bulwark) and is grey glass while spent, follows a window or stacks where the tree has one (Expose Prey, Vengeance), and the tree's procs light as sigils inside it, Heating Up, Reckless Swings and Reckoning a share of the rim per stack. The bow, vial, shield and hammer named below are the hunter's, rogue's, warrior's and paladin's orbs, by the names their pieces had before the glass. The rail stands the other cooldowns and racials the owner named, the Shot timer, Stealth veil, Shield Block ward, Holy Shield and the oath stay over the orb, the orb steps aside under Frames or when switched off, secret auras raise no error, and nothing runs OnUpdate. The orb's event animations are in test-actionbars-crest-orb-events.lua.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Piece, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Piece, R.Updating, R.Clean
 local Scene = dofile("Tools/render/scene.lua")
@@ -27,6 +27,57 @@ local function Vessel(orb)
 	for _, region in ipairs(orb._regions or {}) do
 		local file = region.GetTexture and File(region)
 		if file and file:find("^Vessel") then return file end
+	end
+end
+
+-- The KSTY-507 plan rebuilds every class's centrepiece as one dark glass orb, dark until something happens: the ready light
+-- burns at 0.34 of the tree's colour, its core star at 0.25, and spent glass keeps 0.3 of orbSpent's grey (SlabOrb.lua's LIGHT,
+-- STAR and ASH), which keep the orb's middle under the plan's 30% brightness at rest.
+local LIGHT, STAR, ASH = 0.34, 0.25, 0.3
+
+-- Color(ns, school) -> the colour token the orb's class table gives the tree.
+local function Color(ns, school)
+	for _, tree in ipairs(ns.SlabOrb.CLASSES[ns.class].trees) do
+		if tree.school == school then return tree.color end
+	end
+end
+
+-- Shade(region, K, token, share) -> whether the region is drawn in that share of the token's colour.
+local function Shade(region, K, token, share)
+	local r, g, b = K.Tokens.Color(token)
+	local vr, vg, vb = region:GetVertexColor()
+	return math.abs(vr - r * share) + math.abs(vg - g * share) + math.abs(vb - b * share) < 1e-3
+end
+
+-- Glass(orb, K, ns) -> nil, or what is wrong with the glass: its light, core, surface line and procs drawn from the glass
+-- sheets in the tree's colour (grey while spent), the sheen over them.
+local function Glass(orb, K, ns)
+	local color = Color(ns, orb.school)
+	if not color then return "no tree colour for " .. tostring(orb.school) end
+	if not tostring(orb.fill:GetTexture()):find("Medallions[\\/]Glass[\\/]Light%.png$") then return "the light is " .. tostring(orb.fill:GetTexture()) end
+	if File(orb.core) ~= "Core" or File(orb.meniscus) ~= "Meniscus" or File(orb.over) ~= "Sheen" then
+		return "the core, surface and sheen are " .. tostring(File(orb.core)) .. ", " .. tostring(File(orb.meniscus)) .. ", " .. tostring(File(orb.over))
+	end
+	local spent = orb.state == "spent"
+	if not Shade(orb.fill, K, spent and "orbSpent" or color, spent and ASH or LIGHT) then return "the light is not " .. (spent and "the spent grey" or color) end
+	if not Shade(orb.core, K, color, STAR) then return "the core is not " .. color end
+	if not R.Tint(orb.meniscus, K, orb.window and color or "orbSpent") then return "the surface line is not " .. (orb.window and color or "orbSpent") end
+	for _, lit in ipairs(orb.procs) do
+		for _, fire in ipairs(lit.fires) do
+			if File(fire) ~= "Sigil" or not R.Tint(fire, K, color) then return "a proc is " .. tostring(File(fire)) .. ", not a sigil in " .. color end
+		end
+	end
+	return nil
+end
+
+-- Spell(lit) -> the lowest spell ID the proc's aura slot takes, which names the proc now that every proc is the same sigil.
+local function Spell(lit)
+	for _, slot in pairs(lit.container._slots) do
+		if slot.frame == lit then
+			local low
+			for id in pairs(slot.candidates.includeSpellIDs) do low = math.min(low or id, id) end
+			return low
+		end
 	end
 end
 
@@ -71,20 +122,18 @@ local function Lit(orb)
 	return table.concat(on)
 end
 
--- Each tree's orb holds its own great cooldown in its school's light; the vessel is the player's race; the rail stands the rest.
+-- Each tree's orb holds its own great cooldown in its school's light, with no race vessel; the rail stands the rest.
 for _, case in ipairs({
-	{ known = ARCANE, race = "Human", spell = 12042, school = "Arcane", vessel = "Human", gone = "power", seats = { "presence", "evocation", "blink", "nova", "blast" } },
-	{ known = FIRE, race = "Orc", spell = 11129, school = "Fire", vessel = "Orc", gone = "combustion", seats = { "blastWave", "blast", "bloodFury" } },
-	{ known = FROST, race = "Scourge", spell = 12472, school = "Frost", vessel = "Scourge", gone = "snap", seats = { "block", "barrier", "forsaken" } },
-	{ known = { 168, 116, 11426, 11958, 1953 }, race = "NightElf", spell = 11958, school = "Frost", vessel = "NightElf", gone = "block", seats = { "barrier", "blink" } },
+	{ known = ARCANE, race = "Human", spell = 12042, school = "Arcane", gone = "power", seats = { "presence", "evocation", "blink", "nova", "blast" } },
+	{ known = FIRE, race = "Orc", spell = 11129, school = "Fire", gone = "combustion", seats = { "blastWave", "blast", "bloodFury" } },
+	{ known = FROST, race = "Scourge", spell = 12472, school = "Frost", gone = "snap", seats = { "block", "barrier", "forsaken" } },
+	{ known = { 168, 116, 11426, 11958, 1953 }, race = "NightElf", spell = 11958, school = "Frost", gone = "block", seats = { "barrier", "blink" } },
 }) do
 	local env, K, ns = New("MAGE", { known = case.known, before = function(e) e.UnitRace = function() return case.race, case.race, 1 end; e.UnitSex = function() return 2 end end })
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a mage's crest shows the power orb")
 	assert(orb.spec.spell == case.spell, case.school .. ": the orb holds the tree's great cooldown, not " .. tostring(orb.spec.spell))
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
-		case.school .. ": the light, core and meniscus are the school's own (" .. tostring(File(orb.fill)) .. ")")
-	assert(R.Tint(orb.glow, K, "school" .. case.school), case.school .. ": the ready glow is the school's colour")
-	assert(Vessel(orb) == "Vessel" .. case.vessel, case.race .. ": the vessel is " .. case.vessel .. "'s, not " .. tostring(Vessel(orb)))
+	assert(not Glass(orb, K, ns), case.school .. ": the orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	local seats = Seats(ns)
 	assert(not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the orb's cooldown to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -131,10 +180,11 @@ do
 	assert(ns.Slab.Resting(), "no target out of combat: the crest is at rest")
 	assert(orb.fill.loop:IsPlaying() and orb.core.loop:IsPlaying() and orb.fill:GetAlpha() == 1 and orb.fill.still:GetAlpha() == 0,
 		"at rest under full motion the light and core keep playing their own loops")
-	for _, fire in ipairs({ orb.fill, orb.core }) do
-		local flip = fire.loop._anims[1]._state
-		assert(flip.FlipBookFrames[1] == 32 and flip.Duration[1] == 1.6,
-			"at rest the loop runs its 32 frames over 1.6 s (" .. flip.FlipBookFrames[1] .. " over " .. flip.Duration[1] .. ")")
+	for _, each in ipairs({ { orb.fill, "glassLight" }, { orb.core, "glassCore" } }) do
+		local flip = each[1].loop._anims[1]._state
+		local _, _, frames, seconds = K.Tokens.Flipbook(each[2])
+		assert(flip.FlipBookFrames[1] == frames and flip.Duration[1] == seconds,
+			"at rest " .. each[2] .. " runs its " .. frames .. " frames over " .. seconds .. " s (" .. flip.FlipBookFrames[1] .. " over " .. flip.Duration[1] .. ")")
 	end
 	K.Options.Write("Medallions", "motion", "calm")
 	env.RunTimers()
@@ -424,7 +474,7 @@ for _, case in ipairs({
 	if case.heat then
 		assert(#orb.procs[case.heat].fires == 3, "Heating Up has three stacks")
 		-- The owner asked for procs shown clearly: on a full Fire orb, fire drawn over the light itself was lost in its glare, so
-		-- each stack burns on the vessel's rim, outside the light, and its band is wide enough not to cut the ring's sides.
+		-- each stack burns on the glass's rim, outside the light, and its band is wide enough not to cut the ring's sides.
 		local light = orb.fill:GetWidth()
 		for n, fire in ipairs(orb.procs[case.heat].fires) do
 			assert(fire:GetWidth() > light, "Heating Up's stack " .. n .. " burns outside the light (" .. fire:GetWidth() .. " over " .. light .. ")")
@@ -507,16 +557,25 @@ do
 	Clean(env, K)
 end
 
+-- Unbuildable(env, K): the glass's refill arc is a texture only the orb asks for, so failing it fails the orb's build alone.
+local function Unbuildable(_, K)
+	local texture = K.Tokens.Texture
+	K.Tokens.Texture = function(token, ...)
+		if token == "glassArc" then error("no arc") end
+		return texture(token, ...)
+	end
+end
+
 -- An orb that fails to build claims nothing: Arcane Power stays on the rail.
 do
-	local env, K, ns = New("MAGE", { known = ARCANE, before = function(_, K) K.Medallions.Identity = function() error("no race") end end })
+	local env, K, ns = New("MAGE", { known = ARCANE, before = Unbuildable })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no orb shows, so none is held")
 	assert(Seats(ns):find(",power,", 1, true), "the rail keeps Arcane Power (" .. Seats(ns) .. ")")
 	Clean(env, K)
 end
 
--- The hunter's bow: each tree's wind holds its own great cooldown, or Expose Prey's window on Survival, in the vessel of the
--- player's race; the rail stands the rest.
+-- The hunter's orb: each tree's light holds its own great cooldown, or Expose Prey's window on Survival, with no race vessel
+-- (the approved crest plan); the rail stands the rest.
 local BM = { 13165, 883, 75, 1130, 2643, 19574, 3045, 19577, 14305 }
 local MM = { 13165, 883, 75, 1130, 2643, 3045, 14305, 1310786, 20904 }
 local SV = { 13165, 883, 75, 1130, 2643, 3045, 19263, 14305, 1317257, 1310532 }
@@ -533,9 +592,9 @@ local function Hunter(known, tree, race, opts)
 	return New("HUNTER", opts)
 end
 
--- Over(orb) -> the bow drawn over the wind, or nil if the piece's overlay is some other sheet.
+-- Over(orb) -> the glass's sheen drawn over the light, or nil if the piece's overlay is some other sheet.
 local function Over(orb)
-	return orb.over and File(orb.over) == "Frame" and orb.over or nil
+	return orb.over and File(orb.over) == "Sheen" and orb.over or nil
 end
 
 for _, case in ipairs({
@@ -548,11 +607,8 @@ for _, case in ipairs({
 	local env, K, ns = Hunter(case.known, case.tree, case.race)
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a hunter's crest shows the bow")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the bow holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
-		case.school .. ": the wind, the lit broadhead and the gust line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
-	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Bow[\\/]"), case.school .. ": the wind is the bow's sheet, not the orb's")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
-	assert(not orb.glow and Over(orb), case.school .. ": the bow is drawn over the wind in place of the glass, with no ready glow")
+	assert(not Glass(orb, K, ns), case.school .. ": the hunter's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the bow follows a window only on Survival with Expose Prey")
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the bow holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -649,7 +705,7 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and Over(orb):IsVisible(), "no window: the bow stands over empty glass")
+	assert(not orb.fill:IsVisible() and not orb.meniscus:IsVisible() and Over(orb):IsVisible(), "no window: the sheen stands over empty glass")
 	Slots.Set(env, "player", { { id = 1310726, auraInstanceID = 1, start = env._now, duration = 10 } })
 	local finish, direction = Timed(orb)
 	assert(orb.fill:IsVisible() and orb.meniscus:IsVisible() and orb.core:IsVisible(), "Expose Prey up: the wind fills and the broadhead lights")
@@ -666,7 +722,7 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 1 and File(orb.procs[1].fires[1]) == "Rapid", "Marksmanship: the bow holds Rapid Killing")
+	assert(#orb.procs == 1 and Spell(orb.procs[1]) == 415407, "Marksmanship: the orb holds Rapid Killing")
 	assert(Lit(orb) == "0", "Rapid Killing down: no arrows")
 	Up(env, 415407)
 	assert(Lit(orb) == "1", "Rapid Killing up: the spectral arrows circle")
@@ -804,8 +860,8 @@ do
 	Clean(env, K)
 end
 
--- The rogue's vial: each tree's poison holds its own great cooldown (Cold Blood, Adrenaline Rush or Blade Flurry without it,
--- Premeditation), else Vanish or Evasion before the tree's spell is learned, in the vessel of the player's race; the rail
+-- The rogue's orb: each tree's light holds its own great cooldown (Cold Blood, Adrenaline Rush or Blade Flurry without it,
+-- Premeditation), else Vanish or Evasion before the tree's spell is learned, with no race vessel (the approved crest plan); the rail
 -- stands the rest.
 local ASSN = { 1752, 2098, 14177, 1857, 5277, 2983, 2094, 1329328 }
 local COMBAT = { 1752, 2098, 13750, 13877, 1857, 5277, 2983, 2094 }
@@ -823,29 +879,27 @@ local function Rogue(known, tree, race, opts)
 	return New("ROGUE", opts)
 end
 
--- Procs(orb) -> the vial's proc sheets in order, comma separated.
+-- Procs(orb) -> the spells of the orb's procs in order, comma separated.
 local function Procs(orb)
 	local names = {}
-	for i, lit in ipairs(orb.procs) do names[i] = File(lit.fires[1]) end
+	for i, lit in ipairs(orb.procs) do names[i] = Spell(lit) end
 	return table.concat(names, ",")
 end
 
 for _, case in ipairs({
-	{ known = ASSN, tree = 1, race = "Dwarf", spell = 14177, school = "Assassination", gone = "cold", procs = "Cold,Venom", seats = { "vanish", "evasion", "sprint", "blind" } },
-	{ known = COMBAT, tree = 2, race = "Human", spell = 13750, school = "Combat", gone = "rush", procs = "Cold", seats = { "flurry", "vanish", "evasion", "sprint", "blind" } },
-	{ known = { 1752, 2098, 13877, 1857, 5277, 2983 }, tree = 2, race = "Gnome", spell = 13877, school = "Combat", gone = "flurry", procs = "Cold", seats = { "vanish", "evasion", "sprint" } },
-	{ known = SUB, tree = 3, race = "NightElf", spell = 14183, school = "Subtlety", gone = "premeditation", procs = "Cold,Premeditation,Mark", seats = { "preparation", "vanish", "evasion", "sprint", "blind" } },
-	{ known = { 1752, 2098, 1857, 5277 }, tree = 1, race = "Orc", spell = 1857, school = "Assassination", gone = "vanish", procs = "Cold,Venom", seats = { "evasion" } },
-	{ known = { 1752, 2098, 5277 }, tree = 3, race = "Troll", spell = 5277, school = "Subtlety", gone = "evasion", procs = "Cold,Premeditation,Mark", seats = {} },
+	{ known = ASSN, tree = 1, race = "Dwarf", spell = 14177, school = "Assassination", gone = "cold", procs = "14177,1310703", seats = { "vanish", "evasion", "sprint", "blind" } },
+	{ known = COMBAT, tree = 2, race = "Human", spell = 13750, school = "Combat", gone = "rush", procs = "14177", seats = { "flurry", "vanish", "evasion", "sprint", "blind" } },
+	{ known = { 1752, 2098, 13877, 1857, 5277, 2983 }, tree = 2, race = "Gnome", spell = 13877, school = "Combat", gone = "flurry", procs = "14177", seats = { "vanish", "evasion", "sprint" } },
+	{ known = SUB, tree = 3, race = "NightElf", spell = 14183, school = "Subtlety", gone = "premeditation", procs = "14177,14183,1316709", seats = { "preparation", "vanish", "evasion", "sprint", "blind" } },
+	{ known = { 1752, 2098, 1857, 5277 }, tree = 1, race = "Orc", spell = 1857, school = "Assassination", gone = "vanish", procs = "14177,1310703", seats = { "evasion" } },
+	{ known = { 1752, 2098, 5277 }, tree = 3, race = "Troll", spell = 5277, school = "Subtlety", gone = "evasion", procs = "14177,14183,1316709", seats = {} },
 }) do
 	local env, K, ns = Rogue(case.known, case.tree, case.race)
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a rogue's crest shows the vial")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the vial holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
-		case.school .. ": the poison, its glowing heart and its surface line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
-	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Vial[\\/]"), case.school .. ": the poison is the vial's sheet, not the orb's")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
-	assert(not orb.glow and Over(orb) and not orb.window, case.school .. ": the vial is drawn over the poison in place of the glass, with no ready glow and no window")
+	assert(not Glass(orb, K, ns), case.school .. ": the rogue's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
+	assert(not Vessel(orb), case.race .. ": no race vessel")
+	assert(Over(orb) and not orb.window, case.school .. ": the sheen is drawn over the light, and the rogue's orb follows no window")
 	assert(Procs(orb) == case.procs, case.school .. ": the vial builds " .. case.procs .. ", not " .. Procs(orb))
 	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the vial holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -881,11 +935,11 @@ do
 	Clean(env, K)
 end
 
--- The rising poison spans the baked liquid, so it climbs through the whole cooldown rather than reading empty at first and
--- full before the flare: the fill bar, which clips the poison, starts and ends where the poison sheet's own pixels do, read
+-- The rising light spans the baked glass, so it climbs through the whole cooldown rather than reading empty at first and
+-- full before the flare: the fill bar, which clips the light, starts and ends where the light sheet's own pixels do, read
 -- from the sheet (alpha 64 or more in any of its sixteen frames).
 do
-	local alpha, w, h = Png.Alpha("Media/Textures/Medallions/Vial/LightCombat.png")
+	local alpha, w, h = Png.Alpha("Media/Textures/Medallions/Glass/Light.png")
 	local cell, top, bottom = h / 4, 1, 0
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
@@ -903,7 +957,7 @@ do
 	local from, to = orb.bar:GetBottom() - centre, orb.bar:GetTop() - centre
 	local slack = orb.light * 0.015
 	assert(math.abs(from - low) <= slack and math.abs(to - high) <= slack,
-		string.format("the poison rises from %.1f to %.1f units about the centre, as the sheet's liquid does (%.1f to %.1f)", from, to, low, high))
+		string.format("the light rises from %.1f to %.1f units about the centre, as the sheet's glass does (%.1f to %.1f)", from, to, low, high))
 	Clean(env, K)
 end
 
@@ -955,7 +1009,7 @@ do
 	assert(slice:GetFrameLevel() > over and slice:GetFrameLevel() > orb.ready:GetFrameLevel(),
 		"the veil and openers are drawn over the vial and its heart (" .. slice:GetFrameLevel() .. " over " .. over .. ")")
 	local premeditation
-	for _, lit in ipairs(orb.procs) do premeditation = File(lit.fires[1]) == "Premeditation" and lit.fires[1] or premeditation end
+	for _, lit in ipairs(orb.procs) do premeditation = Spell(lit) == 14183 and lit.fires[1] or premeditation end
 	local lifted = assert(premeditation, "Subtlety: the vial holds Premeditation"):GetParent():GetFrameLevel()
 	assert(lifted > slice:GetFrameLevel(), "Premeditation's light is drawn over the veil (" .. lifted .. " over " .. slice:GetFrameLevel() .. ")")
 	Clean(env, K)
@@ -1058,7 +1112,7 @@ do
 	Clean(env, K)
 end
 
--- The warrior's shield (the orb plan's second piece): each tree's battle fire holds its own great cooldown, Sweeping Strikes on
+-- The warrior's orb (the orb plan's second piece): each tree's light holds its own great cooldown, Sweeping Strikes on
 -- Arms, Death Wish on Fury and Last Stand on Protection, else Recklessness, else Heroic Strike; the rail stands the rest.
 local ARMS = { 1719, 871, 2687, 20230, 12292 }
 local FURY = { 1719, 871, 2687, 12328, 12319 }
@@ -1087,11 +1141,8 @@ for _, case in ipairs({
 	local env, K, ns = Warrior(case.known, case.tree)
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a warrior's crest shows the shield")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the shield holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
-		case.school .. ": the battle fire, the lit blades and the fire's surface are the tree's own (" .. tostring(File(orb.fill)) .. ")")
-	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Shield[\\/]"), case.school .. ": the fire is the shield's sheet, not the orb's")
-	assert(Vessel(orb) == "VesselOrc", "the vessel is the player's race, not " .. tostring(Vessel(orb)))
-	assert(not orb.glow and Over(orb) and tostring(Over(orb):GetTexture()):find("Shield[\\/]Frame"), case.school .. ": the shield and blades are drawn over the fire in place of the glass, with no ready glow")
+	assert(not Glass(orb, K, ns), case.school .. ": the warrior's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
+	assert(not Vessel(orb), "no race vessel")
 	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the shield holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the shield's cooldown to the shield (" .. seats .. ")")
@@ -1102,22 +1153,23 @@ for _, case in ipairs({
 	Clean(env, K)
 end
 
--- Only the player's vessel and the shown tree's sheets load: a fresh build of each tree, Fury with and without Reckless Swings' rim,
--- draws exactly these centrepiece sheets anywhere on the crest, and no other race's vessel or other tree's sheet.
+-- Only the glass sheets the shown tree uses load: a fresh build of each tree, Fury with and without its
+-- procs, draws exactly these centrepiece sheets anywhere on the crest, and no race vessel; a proc's sigil loads only where
+-- the tree has a proc, and the ray-free corona only where a flare sits in an aura slot (a proc's, or a great cooldown read from an aura) and keeps it for Calm.
 local function Sheets(frame, out)
 	for _, region in ipairs(frame._regions or {}) do
 		local path = region.GetTexture and region:GetTexture()
 		local name = path and tostring(path):match("Medallions[\\/]([%w]+[\\/][%w]+)%.png$")
-		if name and (name:find("^Shield") or name:find("^Orbs")) then out[name:gsub("\\", "/")] = true end
+		if name and (name:find("^Glass") or name:find("^Orbs")) then out[name:gsub("\\", "/")] = true end
 	end
 	for _, kid in ipairs(frame._kids or {}) do Sheets(kid, out) end
 	return out
 end
 for _, case in ipairs({
-	{ known = ARMS, tree = 1, want = "Orbs/VesselOrc Shield/CoreArms Shield/Frame Shield/LightArms Shield/MeniscusArms" },
-	{ known = FURY, tree = 2, want = "Orbs/VesselOrc Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury Shield/Reckless" },
-	{ known = { 1719, 871, 12328 }, tree = 2, want = "Orbs/VesselOrc Shield/CoreFury Shield/Frame Shield/Gore Shield/LightFury Shield/MeniscusFury" },
-	{ known = PROT, tree = 3, want = "Orbs/VesselOrc Shield/CoreProt Shield/Frame Shield/LightProt Shield/MeniscusProt" },
+	{ known = ARMS, tree = 1, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen" },
+	{ known = FURY, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil" },
+	{ known = { 1719, 871, 12328 }, tree = 2, want = "Glass/Core Glass/Corona Glass/CoronaCalm Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen Glass/Sigil" },
+	{ known = PROT, tree = 3, want = "Glass/Core Glass/Corona Glass/Light Glass/Meniscus Glass/Orb Glass/Sheen" },
 }) do
 	local env, K, ns = Warrior(case.known, case.tree)
 	local list = {}
@@ -1167,7 +1219,7 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Gore" and #orb.procs[2].fires == 4 and File(orb.procs[2].fires[1]) == "Reckless",
+	assert(#orb.procs == 2 and Spell(orb.procs[1]) == 1323969 and #orb.procs[2].fires == 4 and Spell(orb.procs[2]) == 1329555,
 		"Fury with Flurry: the shield holds Gore Drinker and Reckless Swings' four stacks")
 	assert(Lit(orb) == "00", "nothing up: no trails, no arcs (" .. Lit(orb) .. ")")
 	Up(env, 1323969)
@@ -1186,13 +1238,13 @@ do
 	Clean(env, K)
 	env, K, ns = Warrior({ 1719, 871, 12328 }, 2)
 	orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 1 and File(orb.procs[1].fires[1]) == "Gore", "Fury with neither Flurry nor Sweeping Strikes: Reckless Swings keeps the hip groove and the shield builds Gore Drinker alone")
+	assert(#orb.procs == 1 and Spell(orb.procs[1]) == 1323969, "Fury with neither Flurry nor Sweeping Strikes: Reckless Swings keeps the hip groove and the shield builds Gore Drinker alone")
 	-- Learning or unlearning Flurry without a reload moves Reckless Swings between the groove and the shield, never both or neither.
 	local function Homes()
 		local groove = Seated(ns, "crestHipRight")
 		local rim = 0
 		for _, proc in ipairs(Seated(ns, "crestOrb").procs) do
-			if File(proc.fires[1]) == "Reckless" then rim = rim + 1 end
+			if Spell(proc) == 1329555 then rim = rim + 1 end
 		end
 		local grooved = groove and groove.spec.spells and groove.spec.spells[1] == 1329555 and 1 or 0
 		return rim, grooved
@@ -1277,7 +1329,7 @@ end
 
 -- A shield that cannot build gives its spell back: Death Wish stays on the rail.
 do
-	local env, K, ns = Warrior(FURY, 2, { before = function(_, K) K.Medallions.Identity = function() error("no race") end end })
+	local env, K, ns = Warrior(FURY, 2, { before = Unbuildable })
 	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no shield shows, so none is held")
 	assert(Seats(ns):find(",wish,", 1, true), "the rail keeps Death Wish (" .. Seats(ns) .. ")")
 	Clean(env, K)
@@ -1364,7 +1416,7 @@ do
 end
 
 
--- The paladin's hammer (the orb plan's third piece): each tree's sunburst holds its own great cooldown, Divine Favor on Holy and
+-- The paladin's orb (the orb plan's third piece): each tree's light holds its own great cooldown, Divine Favor on Holy and
 -- Templar's Bulwark on Protection, or Vengeance's five stacks on Retribution, and falls back to Lay on Hands before the tree's
 -- spell is learned; the rail stands the rest.
 local HOLY = { 20154, 20271, 10310, 20216, 10333 }
@@ -1383,9 +1435,9 @@ local function Paladin(known, tree, race, opts)
 	return New("PALADIN", opts)
 end
 
--- Hammer(orb) -> the hammer drawn over the sunburst, or nil if the piece's overlay is some other sheet.
+-- Hammer(orb) -> the glass's sheen drawn over the paladin's light, or nil if the piece's overlay is some other sheet.
 local function Hammer(orb)
-	return orb.over and File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Hammer[\\/]") and orb.over or nil
+	return orb.over and File(orb.over) == "Sheen" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Glass[\\/]") and orb.over or nil
 end
 
 for _, case in ipairs({
@@ -1400,11 +1452,8 @@ for _, case in ipairs({
 	local env, K, ns = Paladin(case.known, case.tree, case.race)
 	local orb = assert(Seated(ns, "crestOrb"), case.school .. ": a paladin's crest shows the hammer")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the hammer holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
-		case.school .. ": the sunburst, the sun stone and the fill line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
-	assert(tostring(orb.fill:GetTexture()):find("Medallions[\\/]Hammer[\\/]"), case.school .. ": the sunburst is the hammer's sheet, not the orb's")
-	assert(Vessel(orb) == "Vessel" .. case.race, case.race .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
-	assert(not orb.glow and Hammer(orb), case.school .. ": the hammer is drawn over the sunburst in place of the glass, with no ready glow")
+	assert(not Glass(orb, K, ns), case.school .. ": the paladin's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
+	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the hammer follows stacks only on Retribution with Vengeance")
 	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the hammer holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
@@ -1500,7 +1549,7 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Shieldsworn" and File(orb.procs[2].fires[1]) == "Reckoning", "Protection: the hammer holds Shieldsworn and Reckoning")
+	assert(#orb.procs == 2 and Spell(orb.procs[1]) == 1328544 and Spell(orb.procs[2]) == 1326084, "Protection: the orb holds Shieldsworn and Reckoning")
 	assert(Lit(orb) == "00", "no buff: nothing lit")
 	Up(env, 1328544)
 	assert(Lit(orb) == "10", "Shieldsworn up: its ward lights alone (" .. Lit(orb) .. ")")
@@ -1544,12 +1593,12 @@ do
 		local over = Drawn(Seated(ns, "crestOrb"), math.max)
 		local piece = Drawn(assert(Seated(ns, case[3]), case[4] .. " shows beside the hammer"), math.min)
 		assert(piece > over, case[4] .. " is drawn over every hammer layer, its procs and flares included (" .. piece .. " over " .. over .. ")")
-		-- The lit hammer washed out under its additive procs, so they burn beneath the steel and only the sun stone sits on it.
+		-- The lit orb washed out under its additive procs, so they burn beneath the sheen and only the core sits on it.
 		local orb, steel = Seated(ns, "crestOrb"), Hammer(Seated(ns, "crestOrb")):GetParent():GetFrameLevel()
 		for _, proc in ipairs(orb.procs) do
 			for _, fire in ipairs(proc.fires) do
 				local at = fire:GetParent():GetFrameLevel()
-				assert(at < steel, File(fire) .. " lights beneath the hammer (" .. at .. " under " .. steel .. ")")
+				assert(at < steel, Spell(proc) .. " lights beneath the sheen (" .. at .. " under " .. steel .. ")")
 			end
 		end
 		assert(orb.core:GetParent():GetFrameLevel() > steel, "the lit sun stone sits on the hammer (" .. orb.core:GetParent():GetFrameLevel() .. " over " .. steel .. ")")

@@ -22,6 +22,8 @@ stateDiagram-v2
         HudStyle --> HudStyle : an Interface size tab, choice.uiScale
         HudStyle --> Layout : Next, role pictures follow the chosen HUD
         Layout --> Layout : an arrangement card on a wide screen, choice.arrangement
+        Layout --> Layout : the Light card, choice.light, every module pick off
+        Layout --> Layout : a role card after Light, the earlier module picks back
         Layout --> Modules : Next, whole-module overlaps start off
         Modules --> YourAddons : Next, enabled supported addons detected
         Modules --> Summary : Next, no enabled supported addons
@@ -61,6 +63,7 @@ stateDiagram-v2
 | Steps | Next and Back call `Setup.Go` one step on; a step tab calls `Setup.Go(value)` for any step up to the furthest reached. Your addons follows Modules only when the live client list contains enabled supported addons; the strip and final step adjust to five or six steps. Keep my UI shows only on step 1. | `Setup.Go`, `Setup.ShowWindow`, `Refresh` |
 | Your addons | Enumerates `C_AddOns.GetNumAddOns` / `GetAddOnInfo`, excluding Blizzard and KstyleUI addons. `GetAddOnEnableState` uses the player's GUID, as Blizzard's AddOnList does; `Integrations.Loaded` is the fallback. Registry skins get Skin it; same-job addons get the existing Options settings, including the Questie tracker choices. Unsupported addons and unavailable skin choices are omitted. Reopening rebuilds the list and reads current choices. Changes remain pending until Apply. | `Integrations.Addons`, `Integrations.AddonRows`, `Setup.NewChoice`, `Addons.lua`; `test-setup-addons` |
 | Layout pictures | General > Layout pictures in setup defaults on: each role card shows its rendered Medallions or Frames layout, following the HUD style chosen on the previous step. Off restores the hovered footprint diagram and story-rail legend. The picture never applies settings. | `PlaceLayouts`, `BuildLayouts`; `test-setup-polish` |
+| Light | The fourth Layout card. A click sets `choice.light` and turns every module pick off, keeping the earlier picks; a role card brings them back. Apply runs with DPS places, writes `Setup.light`, sets Interface size to 100% with Auto off, splits the slab and frees the crest under Medallions, writes only the picked modules' places and settings, and writes no Edit Mode layout and no personal resource display reset (the Nameplates module it switches on applies its saved display choice, and one it switches off hands the game's earlier value back unless the player changed it in the game since; Restore backup puts the module back, which applies or hands back the same way); while `Setup.light` is on, `EditMode.Write`, `EditMode.Restyle` and the cooldown-row write do nothing, even when queued earlier, and no automatic Edit Mode write is queued, so a Restore backup in the same combat lets none through; restoring a Light backup holds them until it settles, so the size or HUD style it brings back does not restyle Edit Mode. Restore backup undoes it, as it undoes the full setup. | `Setup.PickLight`, `Setup.Apply`, `Restyle`, `BuildLayouts`, `Preview:Draw`; `test-setup-light` |
 | Big pictures | General > Big pictures in setup defaults on: with layout pictures on, one large picture of the picked or pointed-at layout takes the diagram's place, and the summary shows the picked one. Where the screen is wider than the HUD width, Centred and Spread cards beside it set `choice.arrangement`, and pointing at one shows its DPS picture, captioned as such. A texture loads only while its step shows; turning Big pictures off or closing clears it. Off restores the small card pictures and Apply ignores an arrangement picked before. | `Preview:Picture`, `PlaceArrangements`, `OnClose`; `test-setup-first-run` |
 | Looks | General > One-click Looks defaults on: the HUD style step's Look tabs show the Look the settings match (Your own when they match none) and a click sets `choice.look`. Apply wears only a Look picked while the Looks are on; turning them off hides the row at once. The same Looks sit under the HUD style on the General page, where one click wears them at once. | `Setup.Looks`, `FitStyles`, `Refresh`; `test-setup-first-run` |
 | Controls | General > Keyboard or gamepad bars defaults on and Action Bars loaded: under the Look, the HUD style step's Controls tabs show Keyboard or Gamepad when bars 1 and 2 match one (Your own when they match neither), the window grows by the row's height while that step shows and shrinks back at once when the row is turned off there, and a click sets `choice.controls`. Apply writes it after the Look only while the choice is on. The same row sits under the Look on the General page, where a click applies it at once; Keyboard puts every value back. | `Setup.Looks.Controls`, `ApplyControls`, `FitStyles`; `test-gamepad` |
@@ -90,6 +93,10 @@ stateDiagram-v2
     None --> Waiting : Setup.Apply calls WriteEditMode
     Written --> Waiting : a later Setup.Apply
     Failed --> Waiting : a later Setup.Apply
+    None --> None : a Light setup Apply, no write
+    Written --> None : a Light setup Apply, no write
+    Failed --> None : a Light setup Apply, no write
+    Waiting --> None : a Light setup Apply cancels the queued write, no write
     Waiting --> Written : EditMode.Write saved and activated the layout
     Waiting --> Failed : no C_EditMode, layouts or active layout unreadable, every account layout taken, name refused, save or activate failed
     Written --> Waiting : Try again, when notes remain

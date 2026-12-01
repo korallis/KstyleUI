@@ -96,7 +96,7 @@ end
 
 function Logic.SchoolToken(spellID)
 	spellID = Plain(spellID)
-	return SCHOOL_TOKENS[spellID and ns.SpellSchools[spellID] or 1]
+	return SCHOOL_TOKENS[spellID and KstyleUI.SpellSchools[spellID] or 1]
 end
 
 function Logic.SwingProgress(start, duration, now)

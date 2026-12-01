@@ -157,6 +157,8 @@ The defaults themselves are layered: the element's registered position, then the
 
 A saved value that is not allowed, such as from a damaged or hand-edited profile, gives the default and one devlog line.
 
+In the settings window, the rows for `anchor`, `x`, `y`, `strata`, `side`, `offset`, `matchWidth`, `matchHeight`, `extraWidth`, `extraHeight` and the `link` fields (points, attached offsets, match targets and snap) are fine placement rows. They show only while the account's **Show fine placement** switch is on; the fields themselves, and Layout Mode, work the same either way. `KstyleUI_Options/README.md` lists the rows.
+
 ### Attaching elements
 
 On an element's Options rows, **Attach to** chooses a target, **Side** chooses one of four sides, centred or lined up at either edge (`Layout.SideOptions()`), **Offset** sets the gap and **Match width** / **Match height** follow its dimensions. **Extra width** and **Extra height** adjust a matched dimension in root units. These rows use the same controls as every other element setting and build when the page opens. An absent link leaves today's layout unchanged; choosing or clearing a link never rewrites `anchor`, `x`, `y` or the element's own saved width and height. A missing target, a module switched off, `SetLive(false)` or `shown = "never"` restores that saved place and size, and the link returns when the target does. Temporary visibility rules leave the attachment in place.
@@ -183,12 +185,13 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `RefreshAlpha(key, duration) -> boolean` | Applies the element's alpha again over `duration` seconds (0 is instant). The combat calm uses it. `false` for an unknown key. |
 | `Preview(key, left, bottom, width, height, scale)` | Moves the frame without saving, for drags. |
 | `Restore(key)` | Applies the saved settings again, after a preview. |
+| `Refresh(key) -> boolean` | Resolves the element's defaults again and applies them, a saved place still winning, then fires `LayoutChanged(key)`. It is for a default that moves with something other than the display, such as the reputation and honour bars under the Medallions dock. Registering the key again would also take the frame's current size as the default, which is snapped to the Interface size of the moment. `false` for an unknown key. |
 | `RootSize() -> width, height` | `KstyleUI_Root`'s size in root units. |
 | `Live(key) -> boolean` | True when the element exists, its module, if it names one, is running, and the module has not switched it off with `SetLive`. Layout Mode draws plates only for live elements. |
 | `SetLive(key, live) -> boolean` | A module switches one of its elements off (`false`) or on (`true`, the default) when the element's own setting changes, such as a unit frame, a cast bar, an action bar or a meter switched off. A change refreshes the element's plate and fires `LayoutChanged(key)`. Returns `false` for an unknown key. |
 | `Setting(key)` | One of Layout Mode's own settings, checked. |
 
-`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`.
+`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`.
 
 ## Whole pixels
 

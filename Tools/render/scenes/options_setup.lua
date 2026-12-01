@@ -1,4 +1,4 @@
--- options_setup.lua: one real Options page or setup step at a chosen window scale for G4/G9 evidence; RENDER_LOOK wears a Look, RENDER_ADDON lists loaded addons (comma separated), RENDER_SETUP_FEATURES=off turns the big pictures and Looks off, RENDER_CONTROLS_ROW=off hides the Keyboard and Gamepad choice, RENDER_SETUP_PICK clicks a layout or HUD style card, RENDER_MOTION=full|reduced|off sets Motion, and RENDER_SETUP_POINT points at a layout or arrangement card; RENDER_GO=N presses Enter on RENDER_QUERY and waits N ticks, RENDER_POLISH=off switches off the v0.3.0 search, preview and motion switches.
+-- options_setup.lua: one real Options page or setup step at a chosen window scale for G4/G9 evidence; RENDER_LOOK wears a Look, RENDER_ADDON lists loaded addons (comma separated), RENDER_SETUP_FEATURES=off turns the big pictures and Looks off, RENDER_CONTROLS_ROW=off hides the Keyboard and Gamepad choice, RENDER_SETUP_PICK clicks a layout or HUD style card, RENDER_MOTION=full|reduced|off sets Motion, and RENDER_SETUP_POINT points at a layout or arrangement card; RENDER_GO=N presses Enter on RENDER_QUERY and waits N ticks, RENDER_POLISH=off switches off the v0.3.0 search, preview and motion switches, and RENDER_FINE_PLACEMENT=on turns Show fine placement on.
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Gallery = dofile("Tools/render/scenes/_gallery.lua")
 local O = dofile("Tools/regression/options_env.lua")
@@ -47,6 +47,7 @@ return Common.Run(function()
 			}
 		end,
 	}))
+	if os.getenv("RENDER_FINE_PLACEMENT") == "on" then K.Store.Account().optionsFinePlacement = true end
 	if os.getenv("RENDER_POLISH") == "off" then
 		local account = K.Store.Account()
 		account.optionsSearchJump, account.optionsPreviewAll, account.motionOneStyle = false, false, false

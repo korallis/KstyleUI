@@ -802,6 +802,40 @@ function EditMode.Last()
 	return last
 end
 
+local function Light()
+	return ns.Store.IsLoaded() and ns.Store.Module("Setup").light == true
+end
+
+function EditMode.Forget()
+	last = { state = "none", notes = {} }
+end
+
+local epoch, restoring = 0, false
+
+function EditMode.Epoch(asked)
+	return not (restoring and not asked or Light()) and epoch
+end
+
+function EditMode.Restoring()
+	if not Light() then return end
+	restoring = true
+	C_Timer.After(0, function()
+		ns.Combat.Queue(function() restoring = false end)
+	end)
+end
+
+function EditMode.Cancel()
+	epoch, queued = epoch + 1, false
+end
+
+function EditMode.Queue(fn, at)
+	if at == nil then at = EditMode.Epoch() end
+	if not at then return end
+	ns.Combat.Queue(function()
+		if at == epoch then fn() end
+	end)
+end
+
 function EditMode.Waiting(name)
 	last = { state = "waiting", name = name, layout = PREFIX .. name, notes = {} }
 end
@@ -844,6 +878,10 @@ local function Read()
 end
 
 function EditMode.Write(name, story, replace, keep, backup)
+	if Light() then
+		EditMode.Forget()
+		return false
+	end
 	local all, presets, active = Read()
 	if not all then
 		return Fail(name, presets, active)
@@ -925,6 +963,9 @@ end
 
 local function WriteRows()
 	queued = false
+	if Light() then
+		return false
+	end
 	local all, reason, active = Read()
 	if not all then
 		log("Edit Mode: Blizzard's essential and utility cooldowns stay where Edit Mode puts them (" .. tostring(reason) .. ")")
@@ -972,6 +1013,9 @@ local function Mine(layout, place)
 end
 
 function EditMode.Restyle(name, story, stamped)
+	if Light() then
+		return false
+	end
 	local all, _, active = Read()
 	if not all or Own(all, active) ~= name then
 		return false
@@ -1012,12 +1056,13 @@ function EditMode.Restyle(name, story, stamped)
 end
 
 function EditMode.PlaceRows()
-	if queued then
+	local at = EditMode.Epoch()
+	if queued or not at then
 		return
 	end
 	queued = true
 	local function Write()
-		ns.Combat.Queue(WriteRows)
+		EditMode.Queue(WriteRows, at)
 	end
 	if C_Timer and type(C_Timer.After) == "function" then
 		C_Timer.After(0, Write)
@@ -1028,15 +1073,16 @@ end
 
 ns.Events.Register("Setup.Durability", "PLAYER_LOGIN", function()
 	ns.Events.Unregister("Setup.Durability", "PLAYER_LOGIN")
-	if not EditMode.Available() then return end
+	local at = EditMode.Available() and EditMode.Epoch()
+	if not at then return end
 	C_Timer.After(0, function()
-		ns.Combat.Queue(function()
+		EditMode.Queue(function()
 			local all, _, active = Read()
 			local name = all and Own(all, active)
 			local doll = name and Enum.EditModeSystem.DurabilityFrame and FindSystem(all[active], Enum.EditModeSystem.DurabilityFrame)
 			if doll and doll.isInDefaultPosition == true then
 				EditMode.Restyle(name, Setup.Story(name, Setup.GuideLoaded()))
 			end
-		end)
+		end, at)
 	end)
 end)

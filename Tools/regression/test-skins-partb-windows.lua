@@ -30,7 +30,7 @@ local FRAMES = {
 local HOOKED = {
 	SetAlpha = true, SetVertexColor = true, SetColorTexture = true, Show = true, Hide = true, SetShown = true, SetChecked = true, SetFontObject = true, SetTextColor = true,
 	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true,
-	SetText = true, SetFormattedText = true,
+	SetText = true, SetFormattedText = true, SetWidth = true,
 }
 
 local function Fields(object)
@@ -375,9 +375,31 @@ do
 		local scroll = B.frame("ScrollFrame", send, "SendMailScrollFrame")
 		local compose = B.frame("EditBox", B.frame("Frame", scroll, "SendMailScrollChildFrame"), "SendMailBodyEditBox")
 		compose:SetTextColor(0.18, 0.12, 0.06)
+		-- MailFrame.xml:759-774 and MoneyInputFrame.xml:73-126: the money row, 176 by 18, holds gold 70 by 20 at its top
+		-- left and silver and copper 48 by 20, each 10 past the one before, so copper ends 10 past the row; the send
+		-- money switch, 16 square (CheckButtonTemplates.xml:4-10), sits 20 past the row. MoneyInputFrame.xml:44-53: each
+		-- coin, 13 square, 4 in from its box's right.
 		local money = B.frame("Frame", send, "SendMailMoney")
-		money.gold = P.EditBox(B, money)
-		money.gold.texture = B.texture(money.gold)
+		money:SetSize(176, 18)
+		money:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", 20, 20)
+		local previous
+		for _, key in ipairs({ "gold", "silver", "copper" }) do
+			local box = P.EditBox(B, money)
+			box:SetSize(key == "gold" and 70 or 48, 20)
+			if previous then
+				box:SetPoint("LEFT", previous, "RIGHT", 10, 0)
+			else
+				box:SetPoint("TOPLEFT", money, "TOPLEFT", 0, 0)
+			end
+			box.texture = B.texture(box)
+			box.texture:SetSize(13, 13)
+			box.texture:SetPoint("RIGHT", box, "RIGHT", -4, 0)
+			money[key] = box
+			previous = box
+		end
+		local switch = P.Check(B, send, "SendMailSendMoneyButton")
+		switch:SetSize(16, 16)
+		switch:SetPoint("TOPLEFT", money, "TOPRIGHT", 20, 12)
 		P.Check(B, send, "SendMailCODButton")
 		P.Button(B, send, "SendMailMailButton")
 		P.Inset(B, send, "SendMailMoneyInset")
@@ -428,16 +450,23 @@ do
 	assert(not Hidden(made.money.gold.texture) and Skinned(K, made.money.gold, "EditBox"), "money boxes keep their coin")
 	assert(Skinned(K, env.SendMailCODButton, "CheckBox"), "the cash on delivery switch is a KstyleUI check box")
 	assert(Skinned(K, env.SendMailNameEditBox, "EditBox") and Skinned(K, env.SendMailMailButton, "Button"))
-	-- A tester saw the To and Subject letters share a pixel with the box outline: Blizzard's boxes set no text insets
-	-- (MailFrame.xml:593 and :681), as its border art stood 8 units outside them. Each pads its text as the kit's own
-	-- text field does.
+	-- A tester saw the To and Subject letters share a pixel with the box outline, then the money amounts: Blizzard's
+	-- boxes set no text insets (MailFrame.xml:593 and :681, MoneyInputFrame.xml:3), as its border art stood outside
+	-- them. Each pads its text as the kit's own text field does; the gold box ends its digits at its coin.
 	local field = K.Widgets.EditBox(made.send)
 	local padLeft, padRight = field:GetTextInsets()
 	assert(type(padLeft) == "number" and padLeft > 0, "the kit's text field pads its text")
-	for _, edit in ipairs({ env.SendMailNameEditBox, env.SendMailSubjectEditBox }) do
-		local left, right, top, bottom = edit:GetTextInsets()
-		assert(left == padLeft and right == padRight and top == 0 and bottom == 0, ("%s pads its text %s, %s as the kit's field pads %s, %s"):format(edit:GetName(), tostring(left), tostring(right), tostring(padLeft), tostring(padRight)))
+	for _, case in ipairs({ { "To", env.SendMailNameEditBox, padRight }, { "Subject", env.SendMailSubjectEditBox, padRight }, { "gold", made.money.gold, 13 + 4 } }) do
+		local left, right, top, bottom = case[2]:GetTextInsets()
+		assert(left == padLeft and right == case[3] and top == 0 and bottom == 0, ("the %s box pads its text %s, %s, want %s, %s"):format(case[1], tostring(left), tostring(right), tostring(padLeft), tostring(case[3])))
 	end
+	-- The owner chose to widen the gold box by the room its padding takes, so it shows the seven digits it accepts
+	-- (MoneyInputFrame.xml:80), and let the controls beside it move. The row widens with it, so the send money switch
+	-- keeps Blizzard's 10 units clear of the copper box.
+	local money = made.money
+	assert(money.gold:GetWidth() == 70 + padLeft and money.silver:GetWidth() == 48 and money.copper:GetWidth() == 48, ("the gold box widens by the gap to %s and silver and copper stay 48, got %s, %s, %s"):format(70 + padLeft, money.gold:GetWidth(), money.silver:GetWidth(), money.copper:GetWidth()))
+	local clear = env.SendMailSendMoneyButton:GetLeft() - money.copper:GetRight()
+	assert(W.Near(clear, 10, 1e-6), "the send money switch stays 10 clear of the copper box, got " .. tostring(clear))
 	assert(K.Safe.Side(env.OpenMailAttachmentButton1).partBItem, "an open letter's attachments get rims")
 	assert(Skinned(K, env.OpenMailReplyButton, "Button"))
 	assert(ns.Skins.IsApplied("mail"))
@@ -631,7 +660,10 @@ do
 		page.SchematicForm = B.frame("Frame", page)
 		page.SchematicForm.Background = B.texture(page.SchematicForm)
 		page.RankBar = P.RankBar(B, page)
+		-- Blizzard_ProfessionsCrafting.xml:203: the craft amount box is a NumericInputSpinnerTemplate, 31 by 20 with no
+		-- text insets (InputBoxTemplates.xml:276).
 		page.CreateMultipleInputBox = P.EditBox(B, page)
+		page.CreateMultipleInputBox:SetSize(31, 20)
 		page.CreateMultipleInputBox.IncrementButton = P.Button(B, page.CreateMultipleInputBox)
 		page.CreateButton, page.CreateAllButton = P.Button(B, page), P.Button(B, page)
 		page.Prof0ToolSlot = P.Item(B, page)
@@ -660,6 +692,13 @@ do
 	assert(not Hidden(made.spell.IconTexture) and K.Safe.Side(made.spell).partBItem, "profession spell buttons keep their icon on a rim")
 	assert(K.Safe.Side(made.page.Prof0ToolSlot).partBItem, "tool slots get rims")
 	assert(K.Safe.Side(made.page.CreateMultipleInputBox.IncrementButton).partBArrow, "the craft count spinner gets chevrons")
+	-- A tester saw the craft amount share a pixel with the box outline: it pads its digits as the kit's own text field
+	-- does, and grows by that gap so 100 still shows whole.
+	local gap = K.Widgets.EditBox(made.page):GetTextInsets()
+	local amount = made.page.CreateMultipleInputBox
+	local left, right, top, bottom = amount:GetTextInsets()
+	assert(left == gap and right == gap and top == 0 and bottom == 0, ("the craft amount pads its digits %s, %s as the kit's field pads %s"):format(tostring(left), tostring(right), tostring(gap)))
+	assert(W.Near(amount:GetWidth(), 31 + 2 * gap, 1e-6), "the craft amount keeps 31 units for its digits, got " .. tostring(amount:GetWidth()))
 	assert(made.page.CreateButton:GetFontString():GetFont() == (ns.Style.Font("body")), "button labels take the module's text settings")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end

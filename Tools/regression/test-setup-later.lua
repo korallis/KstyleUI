@@ -9,7 +9,7 @@ do
 		assert(K.Setup.window.welcomeNote:GetText():find("Only Apply", 1, true), "both welcome styles explain the Later choice")
 	end
 	K.Options.Write("Setup", "closeBehaviour", "apply")
-	assert(K.Setup.window.welcomeNote:GetText():find("applies the DPS", 1, true), "changing the close choice updates an open setup")
+	assert(K.Setup.window.welcomeNote:GetText():find("applies your current picks", 1, true), "changing the close choice updates an open setup")
 	K.Options.Write("Setup", "closeBehaviour", "later")
 	K.Options.Write("ProfileTools", "backups", false)
 	assert(not K.Setup.window.welcomeNote:GetText():find("backup", 1, true), "the open welcome does not promise a disabled backup")

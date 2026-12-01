@@ -317,7 +317,11 @@ function Face:SetZone(text, pvpType)
 		self.zone:SetText("")
 	end
 	self.zone:SetTextColor(Style.Color(Format.ZoneToken(pvpType, Settings.Get("zone.color"))))
-	self:PlaceZone()
+	if self.zonePlaced then
+		self:FitZone()
+	else
+		self:PlaceZone()
+	end
 end
 
 local function Extent(text)
@@ -331,6 +335,24 @@ end
 
 local function PlaqueHeight(face)
 	return max(PLAQUE_HEIGHT, max(Extent(face.zone), Extent(face.clock), Extent(face.coords)) + 2 * Widgets.Border(face.card))
+end
+
+local function ZoneSpread(face, side)
+	local zone, size, text = face.zone, face.zoneSize, face.zoneText
+	if not Face.Round() or Face.Moved("zone") or not Settings.Get("zone.shown") or not (Plain(size) and size > 0)
+		or type(text) ~= "string" or issecretvalue and issecretvalue(text) then
+		return 0
+	end
+	local base = max(0, side + 2 * Format.FRAME - 2 * CaptionX())
+	local need = zone:GetUnboundedStringWidth()
+	local asked, drawn = Snap(face.card, size), Widgets.FontSize(zone, size)
+	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(face.card)
+	if not (Plain(need) and Plain(drawn) and Plain(pixel)) or need <= base or asked <= 0 or drawn <= asked or pixel <= 0 then
+		return 0
+	end
+	local want = min(need, base * drawn / asked) - base
+	local room = side / RingOuter() - 2 * PLAQUE_PAD - base
+	return max(0, min(math.ceil(want / 2 / pixel - 1e-6), floor(room / 2 / pixel + 1e-6))) * pixel
 end
 
 local function RowCenter(face, side)
@@ -362,7 +384,7 @@ function Face:Clamp(left, bottom, width, height, rootWidth, rootHeight)
 end
 
 function Face:PlaceZone()
-	local card, zone = self.card, self.zone
+	local card = self.card
 	local side = self.mapSize
 	if not side or self.zonePlaced then
 		return
@@ -378,12 +400,29 @@ function Face:PlaceZone()
 		end
 	end
 	self.zoneX, self.zoneY = Snap(card, CaptionX()), y
-	if Face.Moved("zone") then
+	self.zoneSpread = nil
+	self:FitZone()
+end
+
+function Face:FitZone()
+	local card, zone, side = self.card, self.zone, self.mapSize
+	if not (side and self.zoneY) then
 		return
 	end
-	zone:ClearAllPoints()
-	Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
-	zone:SetWidth(Snap(card, max(0, side + 2 * Format.FRAME - 2 * CaptionX())))
+	local spread = ZoneSpread(self, side)
+	if spread == self.zoneSpread then
+		return
+	end
+	local placed = self.zoneSpread ~= nil
+	self.zoneSpread = spread
+	if not Face.Moved("zone") then
+		zone:ClearAllPoints()
+		Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - spread + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
+		zone:SetWidth(Snap(card, max(0, side + 2 * Format.FRAME - 2 * CaptionX())) + 2 * spread)
+	end
+	if placed and self.ring and self.ring:IsShown() then
+		self:PlaceRound(true)
+	end
 end
 
 local MERIDIEMS = { { L["AM"], " " .. L["AM"] }, { L["PM"], " " .. L["PM"] } }
@@ -648,12 +687,13 @@ function Face:PlaceRound(round)
 	end
 	local height = Snap(card, PlaqueHeight(self))
 	local width = Snap(card, side + 2 * Format.FRAME)
+	local spread = self.zoneSpread or 0
 	local zone, row = plaques[1], plaques[2]
 	for _, plaque in ipairs(plaques) do
-		plaque:SetSize(width, height)
+		plaque:SetSize(width + 2 * spread, height)
 	end
 	zone:ClearAllPoints()
-	Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - Snap(card, PLAQUE_PAD) + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
+	Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - Snap(card, PLAQUE_PAD) - spread + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
 	row:ClearAllPoints()
 	Widgets.Point(row, "CENTER", card, "BOTTOM", 0, -Snap(card, RowCenter(self)))
 	local seated = Face.Frame() == "medallion"

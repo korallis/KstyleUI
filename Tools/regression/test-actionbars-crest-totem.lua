@@ -1,4 +1,4 @@
--- test-actionbars-crest-totem.lua: the shaman's totem (KstyleUI_ActionBars/SlabOrb.lua's SHAMAN row). The orb plan's eighth piece gives the shaman its own centrepiece in the crest's opening, as detailed as the mage's orb, lit by each tree's own stacks, charges or window: Elemental's storm fills as Lightning Mastery returns and lights Clearcasting and Water Shield's three globes inside; Enhancement's fills as Rage of the Farseer returns and lights Maelstrom Weapon (a fifth of the rim per stack) and Improved Stormstrike; Restoration's tide fills as Nature's Swiftness returns, lights it inside while it waits and lights Water Shield's globes. Before a tree's spell is learned the totem holds Astral Recall, else Lightning Bolt. The global cooldown alone leaves the storm full and a return flares once. The rail and the cooldown row leave the totem's spell out, the Shock sweep and the storm orbs stay drawn over it, it steps aside when switched off or under Frames, where Lightning Mastery's crown and cooldown return to the rail or the cooldown row, and, switched or with the talents changed while restricted, hands over in one step once the restriction lifts; only the current tree's sheets and the player's own vessel load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-totem.lua: the shaman's centrepiece (KstyleUI_ActionBars/SlabOrb.lua's SHAMAN row), the dark glass orb in the crest's opening, with no race vessel, lit in each tree's colour by its own cooldown: Elemental's light, in fire's colour, empties grey as Lightning Mastery is spent and refills on its own time, and Clearcasting turns a sigil inside it while Water Shield turns one a third at a time per charge; Enhancement's, in nature's colour, follows Rage of the Farseer, with Maelstrom Weapon's sigil a fifth per stack outside the light and Improved Stormstrike's own; Restoration's, in frost's colour, follows Nature's Swiftness, turns its sigil while it waits and Water Shield's per charge. Before a tree's spell is learned the orb holds Astral Recall, else Lightning Bolt. The global cooldown alone leaves the light full and a return flares once. The rail and the cooldown row leave the orb's spell out, the Shock sweep and the storm orbs stay drawn over it, it steps aside when switched off or under Frames, where Lightning Mastery's crown and cooldown return to the rail or the cooldown row, and, switched or with the talents changed while restricted, hands over in one step once the restriction lifts; its glass sheets load only while it shows, never a race vessel, and no burst before a spell lands, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -40,6 +40,34 @@ local function Vessel(orb)
 		local file = region.GetTexture and File(region)
 		if file and file:find("^Vessel") then return file end
 	end
+end
+
+-- Colour(school) -> the colour token the SHAMAN row gives that tree, read from SlabOrb's own table so the test follows its plan.
+local function Colour(ns, school)
+	for _, tree in ipairs(ns.SlabOrb.CLASSES.SHAMAN.trees) do
+		if tree.school == school then return tree.color end
+	end
+end
+
+-- Hue(region, K, token) -> whether the region is tinted in the token's colour at some brightness: each channel the same share of it.
+local function Hue(region, K, token)
+	local r, g, b = K.Tokens.Color(token)
+	local vr, vg, vb = region:GetVertexColor()
+	local share = vr / r
+	return share > 0 and math.abs(vg - g * share) + math.abs(vb - b * share) < 1e-3
+end
+
+-- Glass(region, name) -> whether the region draws that glass orb sheet.
+local function Glass(region, name)
+	return tostring(region:GetTexture()):find("Medallions[\\/]Glass[\\/]" .. name .. "%.png$") ~= nil
+end
+
+-- Sigils(lit) -> whether every one of a proc's effects turns the glass sigil in the tree's colour.
+local function Sigils(lit, K, ns, school)
+	for _, fire in ipairs(lit.fires) do
+		if not (Glass(fire, "Sigil") and Hue(fire, K, Colour(ns, school))) then return false end
+	end
+	return #lit.fires > 0
 end
 
 local function Seats(ns)
@@ -105,7 +133,7 @@ local function Rim(ns)
 end
 
 -- Sheets(env, pattern) -> "," joined, sorted names of every sheet matching pattern that a region of the build was given, so a
--- test sees which art a build loads: the totem's own sheets, or the race vessels.
+-- test sees which art a build loads: the totem's own sheets, or any race vessel.
 local function Sheets(env, pattern)
 	local seen, list = {}, {}
 	for _, frame in ipairs(env._frames) do
@@ -132,7 +160,7 @@ local function Drawn(frame, pick, best)
 	return best
 end
 
--- Each tree's totem holds its own spell in its own storm, in the vessel of the player's race; before the tree's spell is learned
+-- Each tree's orb holds its own spell in its own colour, with no race vessel (the approved crest plan); before the tree's spell is learned
 -- it holds Astral Recall, else Lightning Bolt; the rail stands the rest.
 for _, case in ipairs({
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", spell = MASTERY, school = "Elemental", gone = "mastery", seats = { "tide", "nova" } },
@@ -145,18 +173,19 @@ for _, case in ipairs({
 	local what = case.school .. " with " .. case.spell
 	local orb = assert(Seated(ns, "crestOrb"), what .. ": a shaman's crest shows the totem")
 	assert(orb.spec.spell == case.spell and orb.school == case.school, what .. ": the totem holds " .. tostring(case.spell) .. ", not " .. tostring(orb.spec.spell))
-	assert(Vessel(orb) == "Vessel" .. case.race, what .. ": the vessel is the player's race, not " .. tostring(Vessel(orb)))
-	assert(File(orb.over) == "Frame" and tostring(orb.over:GetTexture()):find("Medallions[\\/]Totem[\\/]"), what .. ": the totem is drawn over the storm")
-	assert(not orb.glow and not orb.window, what .. ": the totem follows a cooldown, with no ready glow")
-	assert(File(orb.fill) == "Light" .. case.school and File(orb.core) == "Core" .. case.school and File(orb.meniscus) == "Meniscus" .. case.school,
-		what .. ": the storm, the totem's lit eyes and the fill line are the tree's own (" .. tostring(File(orb.fill)) .. ")")
+	assert(not Vessel(orb), what .. ": no race vessel")
+	assert(Glass(orb.over, "Sheen"), what .. ": the glass's sheen is drawn over the light")
+	assert(not orb.glow and not orb.window, what .. ": the orb follows a cooldown, with no ready glow")
+	local colour = Colour(ns, case.school)
+	assert(Glass(orb.fill, "Light") and Glass(orb.core, "Core") and Glass(orb.meniscus, "Meniscus") and Hue(orb.fill, K, colour) and Hue(orb.core, K, colour),
+		what .. ": the light and its core burn in the tree's own colour")
 	assert(ns.SlabOrb.Held() == case.spell, what .. ": the totem holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the totem's spell to the totem (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
 		assert(seats:find("," .. key .. ",", 1, true), what .. ": the rail stands " .. key .. " (" .. seats .. ")")
 	end
-	assert(Updating(orb) == 0, "nothing in the totem runs OnUpdate")
+	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
@@ -167,15 +196,17 @@ do
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Lightning Mastery ready: the storm is full and the totem's eyes lit")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent), "Lightning Mastery ready: the light is full and its core lit")
 	Cooling(env, MASTERY, 180)
-	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the eyes go dark and the storm's surface rides the fill")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent), "spent: the core goes dark and the light's surface rides the fill")
+	assert(Hue(orb.fill, K, "orbSpent") and Hue(orb.meniscus, K, "orbSpent"), "spent: the light turns grey")
 	assert(Timed(orb.bar) == env._now + 180, "the storm refills over Lightning Mastery's own three minutes")
 	orb.flare.play:Stop()
 	env._now = env._now + 181
 	env._spellCd[MASTERY] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the storm is full again and the totem flares")
+	assert(R.Showing(orb.ready) and orb.flare.play:IsPlaying(), "back: the light is full again and the orb flares")
+	assert(Hue(orb.fill, K, Colour(ns, "Elemental")), "back: the light is the tree's colour again")
 	orb.flare.play:Stop()
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	orb.timer:GetScript("OnCooldownDone")(orb.timer)
@@ -190,81 +221,81 @@ do
 	Clean(env, K)
 end
 
--- Elemental lights Clearcasting's static inside the totem and a globe of water per Water Shield charge; Enhancement's buffs
--- light nothing there.
+-- Elemental turns Clearcasting's sigil inside the orb and a third of Water Shield's per charge; Enhancement's buffs light
+-- nothing there.
 do
 	local env, K, ns = Shaman(Known(ELEMENTAL), 1)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Static" and File(orb.procs[2].fires[1]) == "Globe1", "Elemental: the totem holds Clearcasting's static and Water Shield's globes")
-	assert(#orb.procs[2].fires == 3 and File(orb.procs[2].fires[2]) == "Globe2" and File(orb.procs[2].fires[3]) == "Globe3", "Water Shield has a globe of its own for each of its three charges")
+	assert(#orb.procs == 2 and Sigils(orb.procs[1], K, ns, "Elemental") and Sigils(orb.procs[2], K, ns, "Elemental"), "Elemental: Clearcasting and Water Shield each turn a sigil in the tree's colour")
+	assert(#orb.procs[2].fires == 3, "Water Shield's sigil has a band of its own for each of its three charges")
 	assert(Lit(orb) == "00", "no buff: nothing lights inside")
 	Up(env, CLEARCASTING)
-	assert(Lit(orb) == "10", "Clearcasting up: its static lights alone (" .. Lit(orb) .. ")")
+	assert(Lit(orb) == "10", "Clearcasting up: its sigil turns alone (" .. Lit(orb) .. ")")
 	for _, count in ipairs({ 3, 2, 1 }) do
 		Up(env, GLOBES, count)
-		assert(Stacks(orb, orb.procs[2]) == count, count .. " Water Shield charges light " .. count .. " globes, not " .. Stacks(orb, orb.procs[2]))
+		assert(Stacks(orb, orb.procs[2]) == count, count .. " Water Shield charges light " .. count .. " bands, not " .. Stacks(orb, orb.procs[2]))
 	end
 	Up(env, MAELSTROM, 5)
-	assert(Lit(orb) == "00", "Maelstrom Weapon lights nothing in the Elemental totem")
+	assert(Lit(orb) == "00", "Maelstrom Weapon lights nothing in the Elemental orb")
 	Up(env, nil)
-	assert(Updating(orb) == 0, "nothing in the totem runs OnUpdate")
+	assert(Updating(orb) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
 
--- Enhancement lights Maelstrom Weapon round the rim, a fifth per stack outside the storm, and Improved Stormstrike's crackle.
+-- Enhancement turns Maelstrom Weapon's sigil round the rim, a fifth per stack outside the light, and Improved Stormstrike's own.
 do
 	local env, K, ns = Shaman(Known(ENHANCEMENT), 2)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
 	local maelstrom = orb.procs[1]
-	assert(#orb.procs == 2 and File(maelstrom.fires[1]) == "Maelstrom" and File(orb.procs[2].fires[1]) == "Stormstrike", "Enhancement: the totem holds Maelstrom Weapon and Improved Stormstrike")
+	assert(#orb.procs == 2 and Sigils(maelstrom, K, ns, "Enhancement") and Sigils(orb.procs[2], K, ns, "Enhancement"), "Enhancement: Maelstrom Weapon and Improved Stormstrike each turn a sigil in the tree's colour")
 	assert(#maelstrom.fires == 5, "Maelstrom Weapon has five stacks")
 	local light = orb.fill:GetWidth()
 	for n, fire in ipairs(maelstrom.fires) do
-		assert(fire:GetWidth() > light, "Maelstrom Weapon's stack " .. n .. " whirls on the rim, outside the storm (" .. fire:GetWidth() .. " over " .. light .. ")")
+		assert(fire:GetWidth() > light, "Maelstrom Weapon's stack " .. n .. " turns on the rim, outside the light (" .. fire:GetWidth() .. " over " .. light .. ")")
 	end
 	for _, count in ipairs({ 1, 3, 5, 2 }) do
 		Up(env, MAELSTROM, count)
 		assert(Stacks(orb, maelstrom) == count, count .. " Maelstrom Weapon stacks light " .. count .. " fifths of the rim, not " .. Stacks(orb, maelstrom))
 	end
 	Up(env, STORMSTRIKE)
-	assert(Lit(orb) == "01", "Improved Stormstrike up: its crackle lights alone (" .. Lit(orb) .. ")")
+	assert(Lit(orb) == "01", "Improved Stormstrike up: its sigil turns alone (" .. Lit(orb) .. ")")
 	Up(env, CLEARCASTING)
-	assert(Lit(orb) == "00", "Clearcasting lights nothing in the Enhancement totem")
+	assert(Lit(orb) == "00", "Clearcasting lights nothing in the Enhancement orb")
 	Up(env, nil)
 	orb.flare.play:Stop()
 	Cast(env, FARSEER)
 	Cooling(env, FARSEER, 180)
-	assert(not R.Showing(orb.ready) and R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Rage of the Farseer spent: the storm empties and refills over its three minutes")
+	assert(not R.Showing(orb.ready) and R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Rage of the Farseer spent: the light empties and refills over its three minutes")
 	env._now = env._now + 181
 	env._spellCd[FARSEER] = nil
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-	assert(R.Showing(orb.ready) and not R.Showing(orb.spent) and orb.flare.play:IsPlaying(), "Rage of the Farseer back: the storm is full and the totem flares")
+	assert(R.Showing(orb.ready) and not R.Showing(orb.spent) and orb.flare.play:IsPlaying(), "Rage of the Farseer back: the light is full and the orb flares")
 	orb.flare.play:Stop()
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	assert(not orb.flare.play:IsPlaying(), "a second ready event flares nothing more")
 	Clean(env, K)
 end
 
--- Nature's Swiftness starts its cooldown only once its buff is used: while it waits the tide stays full and its wind lights inside
--- the totem; used, the tide empties over its three minutes. Restoration lights Water Shield's globes too.
+-- Nature's Swiftness starts its cooldown only once its buff is used: while it waits the light stays full and its sigil turns
+-- inside the orb; used, the light empties over its three minutes. Restoration turns Water Shield's sigil too.
 do
 	local env, K, ns = Shaman(Known(RESTORATION), 3)
 	env.SetTarget(true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
-	assert(#orb.procs == 2 and File(orb.procs[1].fires[1]) == "Swift" and File(orb.procs[2].fires[1]) == "Globe1", "Restoration: the totem holds Nature's Swiftness and Water Shield's globes")
+	assert(#orb.procs == 2 and Sigils(orb.procs[1], K, ns, "Restoration") and Sigils(orb.procs[2], K, ns, "Restoration"), "Restoration: Nature's Swiftness and Water Shield each turn a sigil in the tree's colour")
 	Up(env, SWIFT)
-	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Nature's Swiftness waiting: its wind lights and the tide stays full")
-	assert(not orb.flare.play:IsPlaying(), "Nature's Swiftness waiting: the totem flares only when the cooldown returns")
+	assert(Lit(orb) == "10" and R.Showing(orb.ready) and not R.Showing(orb.spent), "Nature's Swiftness waiting: its sigil turns and the light stays full")
+	assert(not orb.flare.play:IsPlaying(), "Nature's Swiftness waiting: the orb flares only when the cooldown returns")
 	Up(env, nil)
 	Cooling(env, SWIFT, 180)
-	assert(Lit(orb) == "00" and R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Nature's Swiftness used: the wind goes and the tide refills over three minutes")
+	assert(Lit(orb) == "00" and R.Showing(orb.spent) and Timed(orb.bar) == env._now + 180, "Nature's Swiftness used: the sigil goes and the light refills over three minutes")
 	Up(env, GLOBES, 2)
-	assert(Stacks(orb, orb.procs[2]) == 2, "two Water Shield charges light two globes, not " .. Stacks(orb, orb.procs[2]))
+	assert(Stacks(orb, orb.procs[2]) == 2, "two Water Shield charges light two bands, not " .. Stacks(orb, orb.procs[2]))
 	Up(env, nil)
 	Clean(env, K)
 end
@@ -434,12 +465,13 @@ do
 	Clean(env, K)
 end
 
--- Only the current tree's sheets and the player's own race vessel load, and only while the totem shows: a fresh build switched
--- off or under Frames loads none.
+-- The glass sheets load only while the orb shows, never a race vessel: a fresh build switched off or under Frames
+-- loads none, and no tree loads a school's burst before a spell of it lands. Every tree's procs flare in an aura slot, so each
+-- loads the ray-free corona too, kept for Calm.
 for _, case in ipairs({
-	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",VesselTroll,", sheets = ",CoreElemental,Frame,Globe1,Globe2,Globe3,LightElemental,MeniscusElemental,Static," },
-	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",VesselTauren,", sheets = ",CoreEnhancement,Frame,LightEnhancement,Maelstrom,MeniscusEnhancement,Stormstrike," },
-	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",VesselOrc,", sheets = ",CoreRestoration,Frame,Globe1,Globe2,Globe3,LightRestoration,MeniscusRestoration,Swift," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", off = true, vessels = ",,", sheets = ",," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", frames = true, vessels = ",,", sheets = ",," },
 }) do
@@ -449,7 +481,7 @@ for _, case in ipairs({
 	local what = case.race .. " tree " .. case.tree .. (case.off and " switched off" or case.frames and " under Frames" or "")
 	local vessels = Sheets(env, "[\\/](Vessel%w+)%.png$")
 	assert(vessels == case.vessels, what .. " loads the vessels " .. vessels .. ", not " .. case.vessels)
-	local sheets = Sheets(env, "Medallions[\\/]Totem[\\/](%w+)%.png$")
+	local sheets = Sheets(env, "Medallions[\\/]Glass[\\/](%w+)%.png$")
 	assert(sheets == case.sheets, what .. " loads " .. sheets .. ", not " .. case.sheets)
 	Clean(env, K)
 end

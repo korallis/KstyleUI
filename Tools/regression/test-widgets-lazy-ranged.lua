@@ -35,14 +35,16 @@ do
 	local getenv = os.getenv
 	local story = {}
 	-- Spell icons on the rail adds 6 regions for each rail medal (test-widgets-lazy.lua says which): measured below.
+	-- The glass orb, then in the race's vessel, with the first landing's burst, then measured each row one to three regions higher.
+	-- From the approved crest plan, the glass bezel's combat-entry wave (one region) and a gold hairline on every rail medal (one each) then joined the glass orb, which lost its race vessel (one fewer): measured on each row below.
 	rawset(os, "getenv", function(name) return name == "RENDER_TRACKERS" and "lit" or story[name] or getenv(name) end)
-	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5169, 1310532 }, { "HUNTER", 3, "Survival", 5205, 1310532, true },
+	for _, each in ipairs({ { "HUNTER", 2, "Marks", 5175, 1310532 }, { "HUNTER", 3, "Survival", 5213, 1310532, true },
 		{ "WARLOCK", 2, "Demonology", 5259, 440870, true }, { "WARLOCK", 3, "Destruction", 5264, 18096, true },
-		{ "SHAMAN", 2, "Enhancement", 4981, 425336 }, { "SHAMAN", 3, "Restoration", 4985, 16188 },
-		{ "DRUID", nil, "Balance", 5220, nil, true, { RENDER_TRACKERS_SPEC = "balance" } },
-		{ "DRUID", nil, "Feral", 5443, nil, true, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "cat" } },
-		{ "DRUID", nil, "Feral", 5236, nil, false, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "bear" } },
-		{ "DRUID", nil, "Restoration", 5229, nil, false, { RENDER_TRACKERS_SPEC = "restoration" } } }) do
+		{ "SHAMAN", 2, "Enhancement", 4985, 425336 }, { "SHAMAN", 3, "Restoration", 4989, 16188 },
+		{ "DRUID", nil, "Balance", 5225, nil, true, { RENDER_TRACKERS_SPEC = "balance" } },
+		{ "DRUID", nil, "Feral", 5451, nil, true, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "cat" } },
+		{ "DRUID", nil, "Feral", 5242, nil, false, { RENDER_TRACKERS_SPEC = "feral", RENDER_FORM = "bear" } },
+		{ "DRUID", nil, "Restoration", 5236, nil, false, { RENDER_TRACKERS_SPEC = "restoration" } } }) do
 		local class, school, limit = each[1], each[3], each[4]
 		tree, talent, story = each[2], each[5], each[7] or {}
 		local _, ns = Hud.Module("actionbars", Hud.Options({ layout = "DPS", class = class, applyPreset = true }))

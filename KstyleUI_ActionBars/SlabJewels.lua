@@ -1,4 +1,4 @@
--- SlabJewels.lua: the Medallions hub's resource jewels: up to ten cut gems in gilt settings across the top arc of the rune ring, lit one per combo point (rogue, cat-form druid) or holy power (paladin), igniting on a gain and draining on a spend, with the whole rune ring glowing in the resource's colour at the maximum; every lit layer is a one-point status bar fed the raw value, now or the value before, so the engine compares and Lua never reads a secret.
+-- SlabJewels.lua: the Medallions hub's resource jewels: up to ten cut gems in gilt settings across the top arc of the bezel, lit one per combo point (rogue, cat-form druid) or holy power (paladin), igniting on a gain and draining on a spend, with the whole bezel glowing in the resource's colour at the maximum; every lit layer is a one-point status bar fed the raw value, now or the value before, so the engine compares and Lua never reads a secret.
 local _, ns = ...
 
 local K = KstyleUI
@@ -184,7 +184,7 @@ local function BuildRing(hub)
 	for _, side in ipairs({ "now", "was" }) do
 		local frame = CreateFrame("Frame", nil, ring)
 		frame:SetAllPoints(ring)
-		frame.glyphs = OnePoint(frame, 1, ns.Slab.RING, "medRuneGlyphs", 0, true)
+		frame.glyphs = OnePoint(frame, 1, ns.Slab.RING, "crestBezelGlyphs", 0, true)
 		frame.halo = OnePoint(frame, 1, ns.Slab.RING * RING_HALO, "glow", 0, true)
 		ring[side] = frame
 	end

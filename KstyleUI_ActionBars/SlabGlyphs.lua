@@ -1,4 +1,4 @@
--- SlabGlyphs.lua: the Medallions crest's rune glyph band (docs/medallions-effects.md#glyph-tide-and-stance-mantle): the glyph tide, two vertical status bars fed the player's power, one eased and one immediate, whose fills mask the lit glyphs, a paler core and a fringe, so the band lights from the foot upward in the resource's colour, a gain eases and a spend drops at once while the engine compares the values; and the stance mantle, which tints the band and a thin inner rim by GetShapeshiftFormID, turns every glyph layer one notch together and cross-fades the old ink into the new on a change, and under Frames tints the active stance button's rim. Both are built out of combat only and replay held-back work when combat or the restriction ends.
+-- SlabGlyphs.lua: the Medallions crest's bezel glyph band (docs/medallions-effects.md#glyph-tide-and-stance-mantle): the glyph tide, two vertical status bars fed the player's power, one eased and one immediate, whose fills mask the lit glyphs, a paler core and a fringe, so the band lights from the foot upward in the resource's colour, a gain eases and a spend drops at once while the engine compares the values; and the stance mantle, which tints the band and a thin inner rim by GetShapeshiftFormID, turns every glyph layer one notch together and cross-fades the old ink into the new on a change, and under Frames tints the active stance button's rim. Both are built out of combat only and replay held-back work when combat or the restriction ends.
 local _, ns = ...
 
 local K = KstyleUI
@@ -127,8 +127,8 @@ local function Build(hub)
 	tide.eased, tide.easedMask = Bar(frame, hub)
 	tide.now, tide.nowMask = Bar(frame, hub)
 	tide.fringe = Art(frame, "ARTWORK", 0, "ring", FRINGE)
-	tide.lit = Art(frame, "ARTWORK", 1, "medRuneGlyphs")
-	tide.core = Art(frame, "ARTWORK", 2, "medRuneGlyphs")
+	tide.lit = Art(frame, "ARTWORK", 1, "crestBezelGlyphs")
+	tide.core = Art(frame, "ARTWORK", 2, "crestBezelGlyphs")
 	tide.core:SetAlpha(CORE_ALPHA)
 	tide.fringe:SetAlpha(FRINGE_ALPHA)
 	for _, t in ipairs({ tide.fringe, tide.lit, tide.core }) do
@@ -149,7 +149,7 @@ local function Build(hub)
 	frame:Hide()
 	tide.frame = frame
 
-	local ink = Art(hub, "ARTWORK", 5, "medRuneGlyphs")
+	local ink = Art(hub, "ARTWORK", 5, "crestBezelGlyphs")
 	ink:Hide()
 	ink.fade = Fader(ink, FADE)
 	ink.fade.alpha:SetToAlpha(0)
