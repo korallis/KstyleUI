@@ -82,7 +82,10 @@ class MarketingImages(unittest.TestCase):
             source = M.STILLS[name][0]
             if not source.startswith("stage:"):  # a test render carries its source label on a band under it
                 with Image.open(ROOT / "docs/media" / source) as raw, Image.open(WEB / f"{name}.webp") as image:
-                    self.assertGreater(image.height, round(raw.height * width / raw.width), name)
+                    band = image.height - round(raw.height * width / raw.width)
+                    shown = M.PAIR_SHOWN if name in M.paired() else width
+                    # The band holds the label's lettering; 20 drawn pixels fits 13-pixel text.
+                    self.assertGreaterEqual(band * shown / width, 20, name)
         for name in M.POSTERS:
             for path in (WEB / f"poster-{name}.webp", STORE / f"poster-{name}.jpg"):
                 with Image.open(path) as image:
@@ -132,15 +135,23 @@ class MarketingImages(unittest.TestCase):
                 self.assertTrue(path.is_file(), f"{path} is named but missing")
             self.assertEqual({path.name for path in named if path.parent == folder}, names)
 
-    def test_readme_poster_links_open_the_loop_file(self):
+    def test_poster_links_open_their_own_file_and_say_what_a_click_does(self):
         """GitHub's file viewer shows a loop as a still and once answered with an error page; ?raw=true takes the
-        click to the file itself, at the revision the reader is on, where it plays."""
+        click to the file itself, at the revision the reader is on, where it plays. The poster is the link's only
+        content, so its alt names the action for screen readers."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        targets = re.findall(r'<a href="(docs/media/marketing/[^"]+)"><img src="docs/media/marketing/web/poster-', readme)
-        self.assertEqual(len(targets), len(M.POSTERS))
-        for target in targets:
-            self.assertTrue(target.endswith("?raw=true"), target)
-            self.assertTrue((ROOT / target.removesuffix("?raw=true")).is_file(), target)
+        rows = re.findall(r'<a href="docs/media/marketing/web/([a-z]+)\.(avif|webp)\?raw=true"><img '
+                          r'src="docs/media/marketing/web/poster-([a-z]+)\.webp" width="\d+" alt="([^"]+)"', readme)
+        store = M.render(MASTER.read_text(encoding="utf-8"), "store")
+        rows += [(target, ext, poster, alt) for alt, poster, target, ext in re.findall(
+            r"\[!\[([^\]]+)\]\(" + re.escape(RAW) + r"docs/media/marketing/store/poster-([a-z]+)\.jpg\)\]\("
+            + re.escape(RAW) + r"docs/media/marketing/store/([a-z]+)\.(gif|jpg)\)", store)]
+        self.assertEqual(sorted(poster for _, _, poster, _ in rows), sorted([*M.POSTERS] * 2))
+        for target, ext, poster, alt in rows:
+            self.assertEqual(target, poster, "Fix: each poster links to its own loop or still")
+            loop = M.POSTERS[poster] is not None
+            self.assertEqual(ext in ("avif", "gif"), loop, poster)
+            self.assertTrue(alt.startswith("Play the clip: " if loop else "Open the full picture: "), alt)
 
     def test_pages_stay_light(self):
         """The owner asked for "highly optimised" pages: GitHub fetches every README picture as the page opens, so

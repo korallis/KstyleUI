@@ -52,6 +52,9 @@ STILLS = {
 }
 # The in-game screenshot behind the Blender words: the HUD and the cobbles above it, with no name over the words.
 HERO_CROP = (1720, 915, 3400, 1440)
+# Source labels: LABEL_PX tall as drawn. GitHub's README column is about 830 pixels, so a ::pair still is drawn about
+# PAIR_SHOWN wide; the stores' gallery viewers draw a picture about GALLERY_SHOWN wide.
+LABEL_PX, PAIR_SHOWN, GALLERY_SHOWN = 13, 390, 1000
 STAGE_PPU = 2  # the density the setup and settings windows render at for the Blender strip
 WEB_QUALITY, POSTER_QUALITY, LOOP_QUALITY, STORE_QUALITY = 80, 70, 55, 84
 OPEN_LOOP = "trackers"
@@ -193,10 +196,11 @@ def source_label(draw, xy, size):
     draw.text(xy, "KstyleUI test render over an in-game screenshot", font=font(BODY, size), fill=MUTED)
 
 
-def labelled(image):
-    """A test render with the source label on a forged band under it, sized to read at the picture's width."""
+def labelled(image, shown):
+    """A test render with the source label on a forged band under it, LABEL_PX tall where the page draws the picture
+    shown pixels wide."""
     from PIL import ImageDraw
-    size = max(13, image.width // 60)
+    size = max(LABEL_PX, round(LABEL_PX * image.width / shown))
     band = round(size * 1.8)
     out = gradient(image.width, image.height + band, FORGED, FORGED)
     out.paste(image.convert("RGB"), (0, 0))
@@ -210,13 +214,14 @@ def saved(path):
 
 
 def save_still(image, name, width, label):
-    """One picture as a WebP for GitHub and a JPEG for the stores, at width, with the source label when label."""
+    """One picture as a WebP for GitHub and a JPEG for the stores, at width, with the source label when label: a
+    paired still is drawn PAIR_SHOWN wide, any other at its own width."""
     from PIL import Image
     image = image.convert("RGB")
     if image.width != width:
         image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
     if label:
-        image = labelled(image)
+        image = labelled(image, PAIR_SHOWN if name in paired() else image.width)
     WEB.mkdir(parents=True, exist_ok=True)
     STORE.mkdir(parents=True, exist_ok=True)
     image.save(WEB / f"{name}.webp", "WEBP", quality=WEB_QUALITY, method=6)
@@ -469,7 +474,7 @@ def make_gallery():
                 if width:
                     image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
                 if source in TEST_RENDERS:
-                    image = labelled(image)
+                    image = labelled(image, GALLERY_SHOWN)
                 image.save(GALLERY_DIR / name, quality=87, optimize=True, progressive=True)
         else:
             shutil.copyfile(ROOT / "docs/media" / source, GALLERY_DIR / name)
@@ -511,6 +516,12 @@ def html_attr(text):
     return text.replace("&", "&amp;").replace('"', "&quot;")
 
 
+def paired():
+    """The stills the master shows side by side in a ::pair line."""
+    lines = [line for line in MASTER.read_text(encoding="utf-8").splitlines() if line.startswith("::pair ")]
+    return set(re.findall(r"pic:([a-z]+)", "\n".join(lines)))
+
+
 def picture_alt(page, alt, kind, name):
     return STORE_ALT.get(name, alt) if page == "store" and kind == "loop" else alt
 
@@ -528,7 +539,8 @@ def render(master, page):
         if line.startswith("::row "):
             spec, alt, text = (part.strip() for part in line[len("::row "):].split(" | ", 2))
             kind, name = spec.split(":")
-            alt = picture_alt(page, alt, kind, name)
+            # The poster is the link's only content, so its alt names what a click does.
+            alt = ("Play the clip: " if kind == "loop" else "Open the full picture: ") + picture_alt(page, alt, kind, name)
             poster, target = address(page, "pic", name, poster=True), address(page, kind, name)
             if page == "github":
                 # A relative link to a file opens GitHub's file viewer, which can answer with an error page and shows

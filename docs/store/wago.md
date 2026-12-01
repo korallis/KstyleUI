@@ -47,27 +47,27 @@ KstyleUI swaps the default UI for one dark forged style, the same on your bars, 
 
 *No more little icons. Your buffs, procs, debuffs and cooldowns are part of the crest now: a war horn for warriors, Curses burning down the ring for warlocks, rakes tearing across it for cats.*
 
-[![KstyleUI test render over an in-game screenshot: a rogue's crown of blades filling with combo points, then a finisher spending them](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-crowns.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/crowns.gif)
+[![Play the clip: KstyleUI test render over an in-game screenshot: a rogue's crown of blades filling with combo points, then a finisher spending them](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-crowns.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/crowns.gif)
 
 **Class crowns.** Combo points, stacks and charges fill a crown on the crest: blades for rogues, claws for cats, banners for warriors. I put way too much effort into shamans.
 
-[![KstyleUI test render over an in-game screenshot: the crest catching fire on a big cooldown, then the glyph tide filling it](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-effects.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/effects.gif)
+[![Play the clip: KstyleUI test render over an in-game screenshot: the crest catching fire on a big cooldown, then the glyph tide filling it](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-effects.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/effects.gif)
 
 **Crest effects.** A big cooldown sets the crest on fire, your cast runs round the edge and the rim burns red in Execute range.
 
-[![KstyleUI test render over an in-game screenshot: a target's cast bar naming who the spell is aimed at, then YOU](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-casts.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/casts.gif)
+[![Play the clip: KstyleUI test render over an in-game screenshot: a target's cast bar naming who the spell is aimed at, then YOU](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-casts.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/casts.gif)
 
 **Enemy casts.** The cast bar says who a spell is aimed at, or YOU, and shows whether you can kick it.
 
-[![KstyleUI test render over an in-game screenshot: the action bars and player frame fading back out of combat, then back for a target](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-rest.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/rest.gif)
+[![Play the clip: KstyleUI test render over an in-game screenshot: the action bars and player frame fading back out of combat, then back for a target](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-rest.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/rest.gif)
 
 **Quiet at rest.** Out of combat your bars fade back so you can see the game. Target something and they're straight back.
 
-[![KstyleUI test render over an in-game screenshot of the raid frames: twenty tiles with missing health, debuffs, a dead and an offline member](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-raid.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/raid.jpg)
+[![Open the full picture: KstyleUI test render over an in-game screenshot of the raid frames: twenty tiles with missing health, debuffs, a dead and an offline member](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-raid.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/raid.jpg)
 
 **Party and raid.** The same look, with the debuffs you can dispel up front.
 
-[![KstyleUI test render over an in-game screenshot, with the game's own map art: a route to the Undercity by road and zeppelin, then the Nearest picker](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-map.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/map.gif)
+[![Play the clip: KstyleUI test render over an in-game screenshot, with the game's own map art: a route to the Undercity by road and zeppelin, then the Nearest picker](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/poster-map.jpg)](https://raw.githubusercontent.com/korallis/KstyleUI/main/docs/media/marketing/store/map.gif)
 
 **Map routes.** The map plans your route, zeppelins and the tram included, and finds the nearest innkeeper, bank or trainer.
 
@@ -161,8 +161,8 @@ Upload in this order. The gallery description is the caption.
 | `gallery/01-in-game.jpg` | 2560×720 | Medallions on an ultrawide screen | In-game screenshot: the Medallions HUD on a 5120 by 1440 screen, in Shen'dar Village. Other players' names and chat are blurred. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
 | `gallery/02-hero.jpg` | 1600×500 | KstyleUI | Blender render of the KstyleUI logo and wordmark over an in-game screenshot of the Medallions HUD. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
 | `gallery/03-trackers.gif` | 640×496 | The crest comes alive | KstyleUI test render over an in-game screenshot: a warlock's Curses burn down the crest ring as they tick. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
-| `gallery/04-medallions.jpg` | 1920×1138 | Medallions | KstyleUI test render over an in-game screenshot of the Medallions HUD on a 1920 by 1080 screen. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
-| `gallery/05-frames.jpg` | 1200×711 | Frames | KstyleUI test render over an in-game screenshot of the Frames HUD on a 1920 by 1080 screen. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
+| `gallery/04-medallions.jpg` | 1920×1125 | Medallions | KstyleUI test render over an in-game screenshot of the Medallions HUD on a 1920 by 1080 screen. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
+| `gallery/05-frames.jpg` | 1200×704 | Frames | KstyleUI test render over an in-game screenshot of the Frames HUD on a 1920 by 1080 screen. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
 | `gallery/06-crowns.gif` | 640×496 | Class crowns | KstyleUI test render over an in-game screenshot: a rogue's crown of blades fills with combo points, then a finisher slashes them out. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
 | `gallery/07-effects.gif` | 640×496 | Crest effects | KstyleUI test render over an in-game screenshot: the crest catches fire on a big cooldown, then the glyph tide fills. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
 | `gallery/08-casts.gif` | 640×211 | Who a cast is aimed at | KstyleUI test render over an in-game screenshot: the cast bar names who the spell is aimed at, then says YOU when it is aimed at you. Icons in this picture are the optional AI-made icon pack, not art shipped in the addon. |
