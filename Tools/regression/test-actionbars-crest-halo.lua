@@ -1,4 +1,4 @@
--- test-actionbars-crest-halo.lua: the priest's glass orb (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The priest's centrepiece is the dark glass orb in the crest's opening, with no race vessel, its light tinted in each tree's colour and lit by the tree's own stacks, charges or window: Discipline's holy light fills as Power Infusion returns; Holy's as Inner Focus returns, and Inner Focus waiting and Holy Purpose turn sigils inside it; Shadow's violet light fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the orb rests full on Smite for every race. A return flares once. The rail and the cooldown row leave the orb's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's glow and rune glyphs stay drawn over it (the form's tint of the crest art under it) and, with the orb switched off either way, keep the levels they had before it, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the glass sheets load, secret auras raise no error, and nothing runs OnUpdate.
+-- test-actionbars-crest-halo.lua: the priest's glass orb (KstyleUI_ActionBars/SlabOrb.lua's PRIEST row). The priest's centrepiece is the dark glass orb in the crest's opening, with no race vessel, its light tinted in each tree's colour and lit by the tree's own stacks, charges or window: Discipline's holy light fills as Power Infusion returns; Holy's as Inner Focus returns, and Inner Focus waiting and Holy Purpose turn sigils inside it; Shadow's violet light fills with your own Shadow Weaving's five stacks on the target, never another priest's. Before a tree's spell is learned the orb rests full on Smite for every race. A return flares once. The rail and the cooldown row leave the orb's spell out, even once it is pressed, Inner Fire's flames, the shield dome and Shadowform's glow and bezel ticks stay drawn over it (the form's tint of the crest art under it) and, with the orb switched off either way, keep the levels they had before it, the orb steps aside when switched off or under Frames and, switched while restricted, hands over in one step once the restriction lifts; only the glass sheets load, secret auras raise no error, and nothing runs OnUpdate.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, New, Seated, Updating, Clean = R.AB, R.Slots, R.New, R.Seated, R.Updating, R.Clean
 
@@ -265,9 +265,9 @@ do
 end
 
 -- Shadowform's flood repaints the crest's own art in violet; while the orb shows, that tint stays beneath it so the old
--- emblem never covers the orb, and the form's glow and rune glyphs, the effect a player reads, draw over it as the plan
+-- emblem never covers the orb, and the form's glow and the bezel ticks, the effect a player reads, draw over it as the plan
 -- keeps them, with Inner Fire's flames over it too. With the orb switched off the healer auras keep the layering they had
--- before the orb: tint, glow and glyphs drawn by one frame, Inner Fire at its seat. Switching either way changes only that.
+-- before the orb: tint, glow and bezel ticks drawn by one frame, Inner Fire at its seat. Switching either way changes only that.
 do
 	local function Drawn(frame, pick, best)
 		for _, region in ipairs({ frame:GetRegions() }) do
