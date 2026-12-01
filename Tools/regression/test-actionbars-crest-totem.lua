@@ -466,11 +466,12 @@ do
 end
 
 -- The glass sheets and the player's own race vessel load only while the orb shows: a fresh build switched off or under Frames
--- loads none, and no tree loads a school's burst before a spell of it lands.
+-- loads none, and no tree loads a school's burst before a spell of it lands. Every tree's procs flare in an aura slot, so each
+-- loads the ray-free corona too, kept for Calm.
 for _, case in ipairs({
-	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",VesselTroll,", sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",VesselTauren,", sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
-	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",VesselOrc,", sheets = ",Core,Corona,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", vessels = ",VesselTroll,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(ENHANCEMENT), tree = 2, race = "Tauren", vessels = ",VesselTauren,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
+	{ known = Known(RESTORATION), tree = 3, race = "Orc", vessels = ",VesselOrc,", sheets = ",Core,Corona,CoronaCalm,Light,Meniscus,Orb,Sheen,Sigil," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", off = true, vessels = ",,", sheets = ",," },
 	{ known = Known(ELEMENTAL), tree = 1, race = "Troll", frames = true, vessels = ",,", sheets = ",," },
 }) do
