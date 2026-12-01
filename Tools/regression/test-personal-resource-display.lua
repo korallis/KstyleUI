@@ -66,6 +66,32 @@ do
 	assert(#lenv._errors == 0, tostring(lenv._errors[1]))
 end
 
+-- The Light setup itself never writes the display, but the Nameplates module it switches keeps its usual behaviour
+-- (the captain's choice): picking Nameplates applies the module's saved choice, leaving an active Nameplates off gives
+-- the game's earlier value back, and Restore backup undoes either.
+do
+	local penv, PK, pns = N.New({ enable = false })
+	assert(penv._cvars.nameplateShowSelf == "1" and pns.Settings.Get("personalResource") == false, "the game shows the display; the module's saved choice is off")
+	assert(PK.Setup.Apply({ layout = "DPS", modules = { Nameplates = true }, light = true }))
+	penv.RunTimers()
+	assert(pns.Plates.running and penv._cvars.nameplateShowSelf == "0", "picking Nameplates in the Light setup applies the module's saved choice")
+	assert(PK.Profiles.Restore())
+	penv.RunTimers()
+	assert(penv._cvars.nameplateShowSelf == "1", "Restore backup gives the game's display back")
+	assert(#penv._errors == 0, tostring(penv._errors[1]))
+end
+do
+	local denv, DK2, dns = N.New({ enable = true })
+	assert(dns.Plates.running and denv._cvars.nameplateShowSelf == "0", "the active module holds the display off")
+	assert(DK2.Setup.Apply({ layout = "DPS", modules = {}, light = true }))
+	denv.RunTimers()
+	assert(not dns.Plates.running and denv._cvars.nameplateShowSelf == "1", "leaving Nameplates off in the Light setup gives the game's earlier value back")
+	assert(DK2.Profiles.Restore())
+	denv.RunTimers()
+	assert(dns.Plates.running and denv._cvars.nameplateShowSelf == "0", "Restore backup turns Nameplates and its choice back on")
+	assert(#denv._errors == 0, tostring(denv._errors[1]))
+end
+
 local druid, DK, uf = U.New({ setup = function(e)
 	e._units.player.class, e._units.player.race, e._units.player.level = "DRUID", "Tauren", 5
 	e._units.player.powerType, e._units.player.powerToken = 0, "MANA"
