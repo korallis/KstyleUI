@@ -463,14 +463,16 @@ def main():
     unknown = sorted(set(names) - set(CHARACTERS) - set(STILLS))
     if unknown:
         parser.error("unknown names: " + ", ".join(unknown))
-    work = args.work or Path(tempfile.mkdtemp(prefix="crest-energy-"))
-    work.mkdir(parents=True, exist_ok=True)
     for folder in ("Energy", "Power"):
         (args.out / folder).mkdir(parents=True, exist_ok=True)
-    for name in names:
-        subprocess.run([args.blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", __file__, "--", "render", name, str(work)],
-                       check=True, stdout=subprocess.DEVNULL)
-    bake(work, args.out, names)
+    # The full-size renders stay only where --work names; otherwise they go with their temporary folder, bake or fail.
+    with tempfile.TemporaryDirectory(prefix="crest-energy-") as temporary:
+        work = args.work or Path(temporary)
+        work.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            subprocess.run([args.blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", __file__, "--", "render", name,
+                            str(work)], check=True, stdout=subprocess.DEVNULL)
+        bake(work, args.out, names)
     print(args.out)
 
 

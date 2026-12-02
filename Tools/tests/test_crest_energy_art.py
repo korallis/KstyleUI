@@ -6,7 +6,7 @@ Without Pillow: the tokens in Core/Tokens.lua name each file with the flipbook g
 under its size cap. With NumPy and Pillow: every texture is white wherever it has light; each flow cell's outer texel is
 clear, nothing is lit inside 0.40 of the half-size or beyond 0.70 (0.66 for the stills), and at least three quarters of
 the light lies in the designed band from 0.45 to 0.62; each loop wraps on an ordinary
-step and starts on a cell near its mean, since Calm and Off hold that first cell; each still's thinnest stroke is at least
+step, no step in it is more than twice the median, and it starts on a cell near its mean, since Calm and Off hold that first cell; each still's thinnest stroke is at least
 4 texels wide, one root unit at 1080p. The gauge is clear within 38 degrees of 6 o'clock, its centre line sits at 0.88 of
 the half-size and its stroke is 5 to 7 texels (two root units on its 148-unit quad); swept as the engine's Radial fill
 from 40 degrees past 6 o'clock, or through the three clip bars of the fallback, which together cover every lit texel,
@@ -136,6 +136,10 @@ class EnergySheets(unittest.TestCase):
                 self.check_band(sum(cells), r)
                 steps = [np.abs(cells[(k + 1) % 32] - cells[k]).mean() for k in range(32)]
                 self.assertLessEqual(steps[-1], max(steps[:-1]), "the loop wraps on its largest jump")
+                # The bake rotates each loop to start near its mean, which could move a seam inside the sheet, so no step
+                # anywhere may jump: each is at most twice the median (the first bake's worst is 1.55).
+                typical = sorted(steps)[16]
+                self.assertLessEqual(max(steps), 2 * typical, "no step in the loop jumps")
                 means = [c.mean() for c in cells]
                 loop = sum(means) / 32
                 self.assertLess(abs(means[0] - loop), 0.25 * loop, "the first cell, held by Calm and Off, is near the loop's mean")
