@@ -1,4 +1,4 @@
--- test-cooldowns-split.lua: the Cooldowns grid's centre gap: a gap splits the essential row into two halves that each grow outward from the middle (odd columns leave the extra on the left, a spell's place never depends on the count, rows wrap as before), a vertical row or a gap of 0 places exactly as today for every growth, and Settings.Read copies the gap, the tray frame and Only while cooling as Layouts.CooldownGrid resolves them (no gap under Frames, for a vertical row or for the utility row).
+-- test-cooldowns-split.lua: the Cooldowns grid's centre gap: a gap splits the essential row into two halves that each grow outward from the middle (odd columns leave the extra on the left, a spell's place never depends on the count, rows wrap as before), a vertical row or a gap of 0 places exactly as today for every growth, and Settings.Read copies the gap, the tray frame and Only while cooling as Layouts.CooldownGrid resolves them (no gap under Frames, for a vertical row or for the utility row; no tray frame under Frames or for a vertical row).
 local Load = dofile("Tools/regression/load_files.lua")
 local Stubs = dofile("Tools/regression/stubs/wow.lua")
 
@@ -148,6 +148,9 @@ saved.utility.onlyCooling = true
 saved.essential.vertical = true
 assert(Settings.Read().essential.centreGap == 0, "a vertical row has no gap")
 saved.essential.vertical = false
+saved.utility.vertical = true
+assert(Settings.Read().utility.frame == false, "a vertical row has no tray frame")
+saved.utility.vertical = nil
 K.Options.Write("HudStyle", "style", "frames")
 read = Settings.Read()
 assert(read.essential.centreGap == 0 and read.utility.frame == false, "Frames has no gap and no tray frame")

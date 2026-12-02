@@ -1,4 +1,4 @@
--- test-layout-cooldown-split.lua: the layout side of the essential row's centre gap and the utility row's tray frame: Layouts.CooldownGrid resolves both (gap only for the essential row under Medallions and not vertical, clamped 0 to 400; frame only for the utility row under Medallions), Footprint gives the split width and the framed box while defaults return today's two values, SplitSpan cuts a span in two, the fit counts a split row as two rectangles so a crest ring inside the gap fits and one wider than the gap does not (at 1, 4/3 and 3/4 pixels per unit, the gap floored to whole pixels), the framed box catches what stands within a cap's reach, CooldownSignature is empty at defaults so ScaleLimit is unchanged for DPS, Tank and Healer in both styles, a split or framed row's grid signs it too so a changed grid is fitted again, a native essential row Edit Mode places on a split row lies right-aligned in its left half, Edit Mode's obstacle box for a framed tray takes TrayOffsets for its anchor, and a mirrored split row is two obstacles with its gap clear.
+-- test-layout-cooldown-split.lua: the layout side of the essential row's centre gap and the utility row's tray frame: Layouts.CooldownGrid resolves both (gap only for the essential row under Medallions and not vertical, clamped 0 to 400; frame only for the utility row under Medallions and not vertical), Footprint gives the split width and the framed box while defaults return today's two values, SplitSpan cuts a span in two, the fit counts a split row as two rectangles so a crest ring inside the gap fits and one wider than the gap does not (at 1, 4/3 and 3/4 pixels per unit, the gap floored to whole pixels), the framed box catches what stands within a cap's reach, CooldownSignature is empty at defaults so ScaleLimit is unchanged for DPS, Tank and Healer in both styles, a split or framed row's grid signs it too so a changed grid is fitted again, a native essential row Edit Mode places on a split row lies right-aligned in its left half, Edit Mode's obstacle box for a framed tray takes TrayOffsets for its anchor, and a mirrored split row is two obstacles with its gap clear.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local env, K = CoreEnv.New({ fit = true, size = "auto" })
 CoreEnv.Boot(env)
@@ -45,6 +45,12 @@ for _, case in ipairs({ { -5, 0 }, { 999, 400 }, { 0 / 0, 0 }, { 200.4, 200 }, {
 end
 saved.utility.frame = "yes"
 assert(select(6, Layouts.CooldownGrid("cooldowns.utility", "medallions")) == false, "only a true frame frames")
+saved.utility.frame, saved.utility.vertical = true, true
+assert(select(6, Layouts.CooldownGrid("cooldowns.utility", "medallions")) == false, "a vertical row has no tray frame")
+local vsize, vgap, vcolumns, vrows = Layouts.CooldownGrid("cooldowns.utility", "medallions")
+local vw, vh = Layouts.Footprint("DPS", "cooldowns.utility", nil, "medallions")
+assert(select("#", Layouts.Footprint("DPS", "cooldowns.utility", nil, "medallions")) == 2 and vw == vcolumns * vsize + (vcolumns - 1) * vgap and vh == vrows * vsize + (vrows - 1) * vgap, "a vertical row reserves no tray")
+saved.utility.vertical = nil
 
 -- 2. Footprints. Defaults return today's two values; Birg's flank is 328 x 32, its framed tray 477 x 62 lowered by 2.
 Set("essential")

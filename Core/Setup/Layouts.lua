@@ -632,8 +632,9 @@ function Layouts.CooldownGrid(key, style)
 	if columns == 0 then columns = stacked and 6 or (essential and (attached and 12 or 6) or 4) end
 	if rows == 0 then rows = stacked and 2 or (essential and 1 or (attached and 3 or 1)) end
 	local medallions = style == "medallions"
-	local centre = essential and medallions and cfg.vertical ~= true and Number(cfg.centreGap, 0, 400, 1, 0) or 0
-	return Number(cfg.size, 16, 64, 0.1, essential and CENTRE_BUTTON or BUTTON), Number(cfg.spacing, 0, 12, 0.1, essential and CENTRE_GAP or PITCH), columns, rows, centre, not essential and medallions and cfg.frame == true
+	local across = medallions and cfg.vertical ~= true
+	local centre = essential and across and Number(cfg.centreGap, 0, 400, 1, 0) or 0
+	return Number(cfg.size, 16, 64, 0.1, essential and CENTRE_BUTTON or BUTTON), Number(cfg.spacing, 0, 12, 0.1, essential and CENTRE_GAP or PITCH), columns, rows, centre, not essential and across and cfg.frame == true
 end
 
 Layouts.COOLDOWN_TRAY = { padX = 10, padY = 2, cap = 76, overlap = 10, drop = 10, text = 20 }
