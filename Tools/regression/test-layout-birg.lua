@@ -4,8 +4,10 @@
 -- no two rectangles meet at the three layout classes, and none stands on the tray caps' feet; rules 1 to 8 hold (a
 -- place and no size for what a setting sizes, line frames off, an unsplit row, the tray lift, the bar stack, the map
 -- frame, no bar lift, the Frames fallback to DPS); and Setup.Apply takes Birg under
--- Medallions. Birg is not yet a card: Layouts.Names() still lists the three roles. The fit (Auto aims for 15/16) is
--- step 4's; this file asserts places.
+-- Medallions. Birg is not yet a card: Layouts.Names() still lists the three roles. The fit (part 9): Auto aims for
+-- 15/16 under Birg, the fit counts Birg's own discs, its own meters and no power reserve under a line, every variant of
+-- the design fits strictly at Auto on the ten screens, Centred and Spread, with no kept pair, Birg's Auto is never
+-- below DPS's, and a look switched on or off refits (the ScaleLimit signature and the saved scale-cache key).
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -612,7 +614,7 @@ do
 		local role = MapWidth()
 		AK.Options.Write("Minimap", "frame", "square")
 		aenv.RunTimers()
-		assert(Near(MapWidth(), 218), "the square map takes Birg's 218, got " .. tostring(MapWidth()))
+		assert(math.abs(MapWidth() - AK.Scale.Snap(218)) <= 1e-6, "the square map takes Birg's 218 on whole pixels, " .. AK.Scale.Snap(218) .. ", got " .. tostring(MapWidth()))
 		AK.Options.Write("Minimap", "frame", "classic")
 		aenv.RunTimers()
 		assert(Near(MapWidth(), role), "the classic map goes back to " .. tostring(role) .. ", got " .. tostring(MapWidth()))
@@ -621,4 +623,247 @@ do
 	assert(#aenv._errors == 0 and count == 0, "Setup.Apply on Birg raised: " .. tostring(aenv._errors[1] or count))
 end
 
-print(string.format("layout birg ok: %d places at 16:9 with their rectangles; %d screens on screen; %d rectangle pairs apart at three classes, clear of the cap feet; rules 1 to 8; Setup.Apply", placed, screens, pairsChecked))
+-- 9. The fit (section 6, "Fit"; foundation section 4). ---------------------------------------------------------------
+-- 9a. The interface: Auto's target, the discs the fit counts and the signature that refits a look.
+do
+	local _, FK = Boot(1920, 1080)
+	Seed(FK)
+	local FL = FK.Setup.Layouts
+	assert(FL.AutoTarget("Birg", "medallions") == 15 / 16 and FL.AutoTarget("Birg") == 15 / 16, "Auto aims for 15/16 under Birg")
+	assert(FL.AutoTarget("Birg", "frames") == nil, "Birg under Frames is DPS: no target of its own")
+	for _, role in ipairs(FL.Roles()) do
+		assert(FL.AutoTarget(role, "medallions") == nil and FL.AutoTarget(role, "frames") == nil, role .. " keeps the mock-ups' size")
+		assert(FL.Medals(role, "medallions") == FL.MEDALLIONS_MEDALS and FL.Medals(role, "frames") == nil, role .. " keeps the Medallions medals")
+		assert(FL.OwnSignature(role, "medallions") == "" and FL.OwnSignature(role, "frames") == "", role .. " adds nothing to the signature")
+	end
+	assert(FL.AutoTarget(nil) == nil and FL.Medals("Birg", "frames") == nil and FL.OwnSignature("Birg", "frames") == "", "nothing of Birg's under Frames")
+	local function Discs()
+		local out = {}
+		for _, key in ipairs({ "unitframes.player", "unitframes.target", "unitframes.pet", "unitframes.targettarget" }) do
+			local medal = FL.Medals("Birg", "medallions")[key]
+			out[#out + 1] = medal and (medal.side .. "/" .. medal.d) or "-"
+		end
+		return table.concat(out, " ")
+	end
+	assert(Discs() == "-1/70 1/70 -1/45 1/45", "lines: discs of 70 at the player and target, 45 at the pet and target of target, got " .. Discs())
+	assert(FL.Medals("Birg", "medallions") == FL.Medals("Birg"), "the same table while nothing changes")
+	local frames = FK.Store.Module("UnitFrames")
+	frames.pet = { style = "plate" }
+	assert(Discs() == "-1/70 1/70 -1/56 1/45", "a Plate pet keeps the Medallions medal, got " .. Discs())
+	frames.pet, frames.lineFrames = nil, nil
+	assert(Discs() == "-1/86 1/86 -1/56 -", "line frames off: the Medallions medals, got " .. Discs())
+	frames.lineFrames = true
+	local sig = FL.OwnSignature()
+	assert(sig == ":own/Birg/1111/0/000" and FL.OwnSignature("Birg", "medallions") == sig, "Birg's signature: the four lines, no tray lift, no caption, got " .. sig)
+	local changes = {
+		{ function() frames.lineFrames = nil end, function() frames.lineFrames = true end },
+		{ function() frames.target = { style = "plate" } end, function() frames.target = nil end },
+		{ function() FK.Store.Module("Cooldowns").utility.rows = 2 end, function() FK.Store.Module("Cooldowns").utility.rows = 1 end },
+		{ function() FK.Store.Module("Minimap").zone.shown = true end, function() FK.Store.Module("Minimap").zone.shown = false end },
+		{ function() FK.Store.Module("Minimap").coords.shown = true end, function() FK.Store.Module("Minimap").coords.shown = false end },
+	}
+	for i, change in ipairs(changes) do
+		change[1]()
+		assert(FL.OwnSignature() ~= sig, "look change " .. i .. " changes the signature")
+		change[2]()
+		assert(FL.OwnSignature() == sig, "look change " .. i .. " undone restores it")
+	end
+	-- The ScaleLimit cache refits when a look changes: the cap after the change is a fresh boot's for that state.
+	local width = FK.Scale.CanvasWidth(1920, 1080)
+	local function Cap(CL) return (CL.ScaleLimit(width, 1080, "Birg", CL.Enabled("Birg"), "medallions")) end
+	local lined = Cap(FL)
+	frames.lineFrames = nil
+	local cached = Cap(FL)
+	local _, GK = Boot(1920, 1080)
+	Seed(GK)
+	GK.Store.Module("UnitFrames").lineFrames = nil
+	local fresh = Cap(GK.Setup.Layouts)
+	assert(cached == fresh and fresh ~= lined, string.format("line frames off refit: %.9f, a fresh boot's %.9f, lined %.9f", cached, fresh, lined))
+	frames.lineFrames = true
+	assert(Cap(FL) == lined, "line frames back on: the lined cap again")
+end
+
+-- 9b. The fit counts Birg's own pieces. The line keeps no power reserve and draws Birg's discs, centred 2 inside the
+-- outer end of each line; the docked threat meter stands 16 left of Birg's 218-wide damage meter, 128 tall.
+do
+	local _, FK = Boot(1920, 1080)
+	Seed(FK)
+	local FL = FK.Setup.Layouts
+	local width = FK.Scale.CanvasWidth(1920, 1080)
+	local enabled = FL.Enabled("Birg")
+	enabled["meters.threat"] = true
+	local state = FL.PrepareFits("Birg", width, 1080, enabled, nil, nil, "medallions")
+	local sizes = {}
+	for i, element in ipairs(FL.ELEMENTS) do sizes[element.key] = state.sizes[i] end
+	local player, threat = sizes["unitframes.player"], sizes["meters.threat"]
+	assert(player[1] == 224 and player[2] == 36 and (player[4] or 0) == 0, "the player's line: 224 x 36 and no power reserve, got " .. player[1] .. " x " .. player[2])
+	assert(threat[1] == FL.METER_SLOT and threat[2] == 128, "the docked threat meter is 180 x 128, got " .. threat[1] .. " x " .. threat[2])
+	local docked = state.layout["meters.threat"]
+	assert(docked.anchor == "TOPRIGHT" and docked.x == -251 and docked.y == -237, "the docked threat meter at TOPRIGHT -251, -237, got " .. docked.x .. ", " .. docked.y)
+	assert(state.medals == FL.Medals("Birg", "medallions"), "the fit counts Birg's discs")
+	assert(FL.Fits("Birg", width, 1080, 15 / 16, enabled, nil, state, "medallions"), "Birg with threat fits strictly at 15/16")
+	local discs = 0
+	for _, rect in ipairs(state.rects) do
+		if rect.medal then
+			discs = discs + 1
+			local want = rect.medal.d * 1080 / 1152
+			assert(math.abs((rect[3] - rect[1]) - want) <= 1 and math.abs((rect[4] - rect[2]) - want) <= 1, rect.key .. ": a disc of " .. rect.medal.d .. " units")
+		end
+	end
+	assert(discs == 4, "four discs counted, got " .. discs)
+	-- A role keeps its reserve, its 86-unit medals and the role meters.
+	FK.Store.Module("Layout").preset = "DPS"
+	local role = FL.PrepareFits("DPS", width, 1080, FL.Enabled("DPS"), nil, nil, "medallions")
+	assert(role.medals == FL.MEDALLIONS_MEDALS, "DPS counts the Medallions medals")
+	for i, element in ipairs(FL.ELEMENTS) do
+		if element.key == "unitframes.player" then
+			assert(role.sizes[i][4] == -FL.MEDALLIONS_UNITS.powerReserve, "DPS's player keeps the power reserve")
+		end
+	end
+	FK.Store.Module("Layout").preset = "Birg"
+end
+
+-- 9c. Every variant of the design on the ten screens, Centred and Spread: Auto is the 15/16 step (the nearest whole
+-- step to it), the layout fits strictly there from a fresh state (no kept pair), and Birg's Auto is never below DPS's.
+-- Two exceptions step down: a round map with bars 4 and 5 on the rail (bar 4 meets the lowered damage meter) at 768
+-- lines, and the two screens narrower than 16:9, where the honour bar meets the corner buffs (open decision 10: Auto
+-- steps down there and stays at or above DPS's).
+local fitCases = 0
+do
+	local function Kind(K, kind, class)
+		local KL, bars = K.Setup.Layouts, K.Store.Module("ActionBars")
+		bars.extraBarsApplied = kind
+		for _, bar in ipairs({ "bar4", "bar5" }) do bars[bar] = KL.ExtraBarsPreset(kind, class) end
+		for _, bar in ipairs({ "bar1", "bar2" }) do
+			bars[bar] = bars[bar] or {}
+			for k, v in pairs(KL.ExtraBarsMain(kind, class) or {}) do bars[bar][k] = v end
+		end
+	end
+	local function Round(K) K.Store.Module("Minimap").frame = "medallion" end
+	local function Second(K) K.Store.Module("DataBars").strip.second = true end
+	local RAIL = { "actionbars.bar4", "actionbars.bar5" }
+	local VARIANTS = {
+		{ "default" },
+		{ "crest Full", function(K) K.Store.Module("Crest").look = "full" end },
+		{ "threat", nil, { "meters.threat" } },
+		{ "bar 3", nil, { "actionbars.bar3" } },
+		{ "bar 6", nil, { "actionbars.bar6" } },
+		{ "bars 4, 5 and consumables on the rail", nil, { "actionbars.bar4", "actionbars.bar5", "consumables.bar" } },
+		{ "round map", Round },
+		{ "round map with threat", Round, { "meters.threat" } },
+		{ "round map with bars 4 and 5 on the rail", Round, RAIL },
+		{ "extra aura rows and second strip", Second, { "auras.extraBuffs", "auras.extraDebuffs", "databars.strip2" } },
+		{ "strip on the rail", function(K) K.Store.Module("DataBars").strip.placement = "rail" end },
+		{ "slab joined", function(K) K.Store.Module("ActionBars").slab = true end },
+		{ "slab joined with the crest in it", function(K) K.Store.Module("ActionBars").slab = true; K.Store.Module("Crest").placement = "slab" end },
+		{ "crest in the slab", function(K) K.Store.Module("Crest").placement = "slab" end },
+		{ "target cast bar", nil, { "unitframes.castbar.target" } },
+		{ "Rows", function(K, class) Kind(K, "rows", class) end, RAIL },
+		{ "Beside", function(K, class) Kind(K, "beside", class) end, RAIL },
+		{ "Fives", function(K, class) Kind(K, "fives", class) end, RAIL },
+		{ "essential unsplit", function(K) K.Store.Module("Cooldowns").essential.centreGap = 0 end },
+		{ "tray unframed", function(K) K.Store.Module("Cooldowns").utility.frame = false end },
+		{ "everything on", Second, { "meters.threat", "actionbars.bar3", "actionbars.bar6", "actionbars.bar4", "actionbars.bar5", "auras.extraBuffs", "auras.extraDebuffs",
+			"databars.strip2", "unitframes.castbar.target" } },
+	}
+	for _, screen in ipairs(SCREENS) do
+		for _, arrangement in ipairs({ "centred", "spread" }) do
+			local senv, SK = Boot(screen[1], screen[2], arrangement)
+			local SL = SK.Setup.Layouts
+			local width = SK.Scale.CanvasWidth(screen[1], screen[2])
+			local class = SK.Scale.AspectClass(width, screen[2])
+			local cap, fits = SL.ScaleLimit(width, screen[2], "DPS", SL.Enabled("DPS"), "medallions")
+			local dps = SK.Scale.Auto(screen[2], cap, fits, SL.AutoTarget("DPS", "medallions"))
+			Seed(SK)
+			local saved = CoreEnv.DeepCopy(SK.Store.Profile())
+			local target = SK.Scale.Nearest(15 / 16, screen[2], SK.Scale.MAX_USER_SCALE)
+			local narrow = screen[1] / screen[2] < 16 / 9 - 0.01
+			for _, variant in ipairs(VARIANTS) do
+				local profile = SK.Store.Profile()
+				for k in pairs(profile) do profile[k] = nil end
+				for k, v in pairs(CoreEnv.DeepCopy(saved)) do profile[k] = v end
+				if variant[2] then variant[2](SK, class) end
+				local enabled = SL.Enabled("Birg")
+				for _, key in ipairs(variant[3] or {}) do enabled[key] = true end
+				local label = string.format("%dx%d %s, %s", screen[1], screen[2], arrangement, variant[1])
+				local limit, predicate = SL.ScaleLimit(width, screen[2], "Birg", enabled, "medallions")
+				local auto = SK.Scale.Auto(screen[2], limit, predicate, SL.AutoTarget("Birg", "medallions"))
+				assert(SL.Fits("Birg", width, screen[2], auto, enabled, nil, nil, "medallions"), label .. ": fits strictly at Auto " .. auto .. " with no kept pair")
+				local down = narrow or (screen[2] == 768 and variant[1] == "round map with bars 4 and 5 on the rail")
+				if down then
+					assert(auto < target and auto >= SK.Scale.Nearest(0.83, screen[2], SK.Scale.MAX_USER_SCALE), string.format("%s: steps down from %.4f, no further than 0.83, got %.4f", label, target, auto))
+				else
+					assert(auto == target, string.format("%s: Auto is the 15/16 step %.4f, got %.4f (cap %.4f)", label, target, auto, limit))
+				end
+				if variant[1] == "default" then
+					assert(auto >= dps, string.format("%s: Birg's Auto %.4f is not below DPS's %.4f", label, auto, dps))
+					if narrow then
+						enabled["databars.honor"] = false
+						assert(SL.Fits("Birg", width, screen[2], target, enabled, nil, nil, "medallions"), label .. ": without the honour bar Birg fits at the 15/16 step")
+					end
+				end
+				fitCases = fitCases + 1
+			end
+			assert(#senv._errors == 0, screen[1] .. "x" .. screen[2] .. ": " .. tostring(senv._errors[1]))
+		end
+	end
+	assert(fitCases == #SCREENS * 2 * #VARIANTS, "every fit case ran, got " .. fitCases)
+end
+
+-- 9d. The applied size: Scale aims for Birg's target. With every module on, the size Scale applies is the fit search's
+-- Auto, 15/16 at 1080 and 1440 lines where a role takes the step nearest 1; the saved scale-cache key carries Birg's
+-- signature, so a look switched off finds no stale answer, and a role's key is as before.
+do
+	for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 2383, 1540 } }) do
+		local _, SK = Boot(screen[1], screen[2])
+		Seed(SK)
+		for name in pairs(DEFAULTS) do SK.Store.Module(name).enabled = true end
+		SK.Store.Module("Layout").preset = "DPS"
+		SK.Options.Write("Layout", "preset", "Birg")
+		local SL = SK.Setup.Layouts
+		local width = SK.Scale.CanvasWidth(screen[1], screen[2])
+		local cap, fits = SL.ScaleLimit(width, screen[2], "Birg", SL.Enabled("Birg", SK.Store.Profile()), "medallions")
+		local want = SK.Scale.Auto(screen[2], cap, fits, 15 / 16)
+		local applied = SK.Scale.AppliedUserScale()
+		assert(applied == want, string.format("%dx%d: Scale applies Birg's Auto %.4f, got %.4f", screen[1], screen[2], want, applied))
+		if screen[2] ~= 1540 then assert(applied == 15 / 16, screen[1] .. "x" .. screen[2] .. ": 15/16 applied, got " .. applied) end
+		if screen[2] == 1440 then
+			assert(SK.Scale.Auto(screen[2], cap, fits) > applied, "at 1440 lines a role's target would apply a larger size")
+		end
+	end
+	-- The saved scale cache needs a packaged version; Core/Init.lua and Core/Scale.lua are loaded with one.
+	local fs = dofile("Tools/regression/fs.lua")
+	local tmp = fs.tmp()
+	fs.mkdir(tmp .. "/Core")
+	local files, replaced = CoreEnv.Files(), {}
+	for i, path in ipairs(files) do
+		if path == "Core/Init.lua" or path == "Core/Scale.lua" then
+			local input = assert(io.open(path, "rb"))
+			local source = input:read("*a")
+			input:close()
+			local output = assert(io.open(tmp .. "/" .. path, "wb"))
+			output:write((source:gsub("@project%-version@", "birg-fit-test")))
+			output:close()
+			replaced[i], files[i] = path, tmp .. "/" .. path
+		end
+	end
+	local ok, penv, PK = pcall(Boot, 1920, 1080)
+	for i, path in pairs(replaced) do files[i] = path end
+	assert(ok, penv)
+	local entries = penv.KstyleUIDB.scaleCache and penv.KstyleUIDB.scaleCache.entries
+	assert(PK.VERSION == "birg-fit-test" and entries and entries[1], "the packaged boot keeps a scale cache")
+	local roleKey = entries[1].key
+	assert(roleKey:match("^DPS:") and not roleKey:find(":own/", 1, true) and roleKey:sub(-2) == ":1", "a role's key ends with its party scale as before, got " .. roleKey)
+	Seed(PK)
+	PK.Store.Module("Layout").preset = "DPS"
+	PK.Options.Write("Layout", "preset", "Birg")
+	local lined = entries[1].key
+	assert(lined:match("^Birg:") and lined:sub(-#":own/Birg/1111/0/000") == ":own/Birg/1111/0/000", "Birg's key carries its signature, got " .. lined)
+	PK.Store.Module("UnitFrames").lineFrames = nil
+	PK.Options.Write("Layout", "arrangement", "spread")
+	PK.Options.Write("Layout", "arrangement", "centred")
+	assert(entries[1].key ~= lined and entries[1].key:find(":own/Birg/0000/", 1, true), "line frames off saves a new key, got " .. entries[1].key)
+	assert(#penv._errors == 0, "the packaged boot raised: " .. tostring(penv._errors[1]))
+end
+
+print(string.format("layout birg ok: %d places at 16:9 with their rectangles; %d screens on screen; %d rectangle pairs apart at three classes, clear of the cap feet; rules 1 to 8; Setup.Apply; %d fit cases", placed, screens, pairsChecked, fitCases))

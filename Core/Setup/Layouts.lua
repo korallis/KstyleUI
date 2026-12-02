@@ -394,7 +394,7 @@ do
 		unsplit = 494, unsplitText = 580, zone = 24, caption = 22, gap = 2, lane = 250, quests = 34, guide = 748,
 	}
 	OWN.Birg = {
-		style = "medallions", metrics = BIRG, places = {}, slabs = {},
+		style = "medallions", metrics = BIRG, places = {}, slabs = {}, target = 15 / 16, medals = {},
 		accent = { "unitframes.player", "unitframes.target", "actionbars.crest", "cooldowns.utility", "auras.buffs" },
 		slot = {
 			key = "story", anchor = "TOPLEFT", x = EDGE, y = -OWN_SIZES.quests, width = STORY_W,
@@ -612,6 +612,58 @@ do
 			if key:match(pattern) then return true end
 		end
 		return false
+	end
+
+	OWN_KIT.Lined = Lined
+	local DISCS = { { "unitframes.player", -1, "disc" }, { "unitframes.target", 1, "disc" }, { "unitframes.pet", -1, "mini" }, { "unitframes.targettarget", 1, "mini" } }
+	local CAPTIONS = { "zone", "clock", "coords" }
+
+	local function LineMask()
+		local mask = ""
+		for _, disc in ipairs(DISCS) do mask = mask .. (Lined(disc[1]) and "1" or "0") end
+		return mask
+	end
+
+	function Layouts.Medals(name, style)
+		style = style or ns.HudStyle.Current()
+		if style ~= "medallions" then return nil end
+		local own = OWN[name] and Owned(name, style)
+		if not own then return Layouts.MEDALLIONS_MEDALS end
+		local mask = LineMask()
+		local medals = own.medals[mask]
+		if medals then return medals end
+		medals = {}
+		for i, disc in ipairs(DISCS) do
+			local key = disc[1]
+			local role = Layouts.MEDALLIONS_MEDALS[key]
+			if mask:sub(i, i) == "1" then
+				medals[key] = { side = disc[2], d = own.metrics[disc[3]] }
+			elseif role then
+				medals[key] = { side = role.side, d = role.d }
+			end
+		end
+		own.medals[mask] = medals
+		return medals
+	end
+
+	function Layouts.AutoTarget(name, style)
+		local own = type(name) == "string" and OWN[name] and Owned(name, style)
+		return own and own.target or nil
+	end
+
+	function Layouts.OwnSignature(name, style)
+		if name == nil then
+			local section = ns.Store.IsLoaded() and ns.Store.Profile().Layout
+			name = type(section) == "table" and section.preset
+		end
+		if not (type(name) == "string" and OWN[name] and Owned(name, style)) then return "" end
+		local out = { ":own/", name, "/", LineMask(), "/", TrayLift(name, ns.Scale.ASPECTS[1]) }
+		local square = OWN_KIT.Square()
+		if square then
+			out[#out + 1] = "/"
+			for _, part in ipairs(CAPTIONS) do out[#out + 1] = Outside(square, part) and "1" or "0" end
+		end
+		return table.concat(out)
 	end
 end
 
@@ -2339,9 +2391,12 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		return nil
 	end
 	local paired = enabled["meters.damage"] ~= false and enabled["meters.threat"] ~= false and not enabled["meters.damage2"]
+	local meterW, meterH = DAMAGE_W, DAMAGE_H
+	local own = OWN[name] and Owned(name, style)
+	if own then meterW, meterH = Layouts.Footprint(name, "meters.damage", class, style) end
 	if paired then
 		local damage = layout["meters.damage"]
-		layout["meters.threat"] = { anchor = damage.anchor, x = damage.x - DAMAGE_W - GAP, y = damage.y }
+		layout["meters.threat"] = { anchor = damage.anchor, x = damage.x - meterW - GAP, y = damage.y }
 	end
 	local state = { layout = layout, sizes = {}, positions = layout, rects = {}, story = { value = { guide = {}, quests = {} } }, span = HEIGHT }
 	state.inset = Layouts.TopInset(style, enabled, layout["databars.strip"])
@@ -2363,6 +2418,8 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	local splits = 0
+	local medals = Layouts.Medals(name, style)
+	local reserve = not (own and OWN_KIT.Lined("unitframes.player"))
 	for i, element in ipairs(ELEMENTS) do
 		local key = element.key
 		if state.stripHeight and key == "databars.strip" then state.stripIndex = i end
@@ -2384,7 +2441,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 			local dock = Layouts.DataBarDock(name, class, style)
 			if dock then width, height = dock.width, dock.height end
 		end
-		if style == "medallions" and key == "unitframes.player" then
+		if style == "medallions" and key == "unitframes.player" and reserve then
 			height, offsetY = height + Layouts.MEDALLIONS_UNITS.powerReserve, -Layouts.MEDALLIONS_UNITS.powerReserve
 		end
 		if style == "medallions" and bars.extraBarsApplied == "beside" and (key == "actionbars.bar4" or key == "actionbars.bar5") then
@@ -2399,7 +2456,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 			local pad = Layouts.MEDALLIONS_SLAB.pad
 			width, offsetX = width + pad, (OFFSETS[layout[key].anchor][1] - 1) * pad
 		end
-		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, DAMAGE_H end
+		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, meterH end
 		local cells
 		if style == "frames" and (key == "actionbars.pet" or key == "actionbars.stance") then
 			local count, rows, size, gap, _, cfg, _, _, perRow = Layouts.ActionBarGrid(class, key, nil, style)
@@ -2420,9 +2477,10 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid, centre }
 	end
 	local rectCount = #ELEMENTS + 2 + splits
-	for _ in pairs(Layouts.MEDALLIONS_MEDALS) do
+	for _ in pairs(medals or Layouts.MEDALLIONS_MEDALS) do
 		rectCount = rectCount + 1
 	end
+	state.medals = medals
 	for i = 1, rectCount do
 		state.rects[i] = {}
 	end
@@ -2488,7 +2546,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	end
 	local rects, count = state.rects, 0
 	local elements = #ELEMENTS
-	local medals = style == "medallions" and Layouts.MEDALLIONS_MEDALS
+	local medals = style == "medallions" and (state.medals or Layouts.MEDALLIONS_MEDALS)
 	local story = Layouts.FitStory(state, name, physicalWidth, physicalHeight, user, style)
 	local joined = Joined(state, enabled, style)
 	for i = 1, 2 do
@@ -2580,7 +2638,7 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 	end
 	style = STYLES[style] and style or style == nil and ns.HudStyle.Current() or "frames"
 	local signature = style .. (Layouts.ThirdBarFinished() and "finished" or "legacy") .. table.concat(flags) .. (enabled["meters.damage2"] and "2" or "") .. Layouts.ActionBarSignature(style)
-		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. table.concat({ Layouts.RaidCard(preset) }, "x")) .. Layouts.PartyScale(physicalWidth, physicalHeight)
+		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. table.concat({ Layouts.RaidCard(preset) }, "x")) .. Layouts.PartyScale(physicalWidth, physicalHeight) .. Layouts.OwnSignature(preset, style)
 	local cached = limits[preset]
 	if cached and cached.width == physicalWidth and cached.height == physicalHeight and cached.signature == signature then
 		return cached.scale, cached.fits
