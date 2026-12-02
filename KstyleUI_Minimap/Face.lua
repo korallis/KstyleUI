@@ -358,7 +358,9 @@ local function ZoneSpread(face, side)
 	local want = min(need, base * drawn / asked) - base
 	local margin = (Tokens.Size("screenMargin") - Tokens.Size("gapSmall")) / factor
 	if not Face.Round() then
-		return 0, max(0, min(math.ceil(want / pixel - 1e-6), floor(margin / pixel + 1e-6))) * pixel
+		local grow, reach = math.ceil(want / pixel - 1e-6), floor(margin / pixel + 1e-6)
+		local right = max(0, min(grow, reach))
+		return (Face.Bare() and max(0, min(grow - right, reach)) or 0) * pixel, right * pixel
 	end
 	local room = side / RingOuter() + (Face.Frame() == "classic" and 2 * margin or 0) - 2 * PLAQUE_PAD - base
 	local spread = max(0, min(math.ceil(want / 2 / pixel - 1e-6), floor(room / 2 / pixel + 1e-6))) * pixel
@@ -847,6 +849,7 @@ function Face:Layout()
 		return
 	end
 	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound, self.layoutBare = width, height, pixel, round, bare
+	self.layoutHidden = not holder:IsVisible()
 	self.zonePlaced = nil
 	local side = math.min(width, height)
 	self.mapSize = side

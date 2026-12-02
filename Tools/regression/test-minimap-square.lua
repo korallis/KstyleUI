@@ -1,11 +1,13 @@
 -- test-minimap-square.lua: Minimap frame's "Square, no frame" choice (Birg step 18). Under Medallions it draws the bare square map: no forged
 -- card, brackets, vignette, frame slices, N plate, ring or plaques, the square mask and GetMinimapShape "SQUARE", held 17 units from the
 -- screen's edge when its captions are off and kept on the screen with each caption on; Blizzard's config pass keeps it bare; every texture
--- draws on first show (AGENTS.md, Draw on first show); a shape change asks LibDBIcon to place its buttons again; a switch in combat raises
--- nothing. The three older choices draw exactly as a run that never saw the new value, and under Frames every choice is the Frames face.
+-- draws on first show (AGENTS.md, Draw on first show), also when picked while its Shown rule hides it; a shape change asks LibDBIcon to
+-- place its buttons again, once after combat when it changes in combat; the text floor's zone shows whole on the screen. The three older
+-- choices draw exactly as a run that never saw the new value, and under Frames every choice is the Frames face.
 local M = dofile("Tools/regression/minimap_env.lua")
 local G = dofile("Tools/regression/geometry.lua")
 local Scene = dofile("Tools/render/scene.lua")
+local Guard = dofile("Tools/render/guard.lua")
 local W = M.W
 
 local OLD = { "medallion", "ring", "classic" }
@@ -339,6 +341,18 @@ do
 	M.Settle(env)
 	holder:Show()
 	AssertDrawn(env, holder, "square shown again")
+	-- Picked while the map is hidden by its Shown rule, the square is laid out hidden; it lays itself out again when the rule shows it.
+	for _, frame in ipairs(OLD) do
+		K.Options.Write("Minimap", "frame", frame)
+		M.Settle(env)
+		assert(K.Layout.Set("minimap.main", "shown", "never"))
+		M.Settle(env)
+		K.Options.Write("Minimap", "frame", "square")
+		M.Settle(env)
+		assert(not holder:IsVisible(), "the Shown rule hides the map")
+		assert(K.Layout.Set("minimap.main", "shown", "always"))
+		AssertDrawn(env, holder, "square picked after " .. frame .. " while hidden, then shown")
+	end
 	local face = ns.Map.face
 	local known = Shared(env, K, face, function() face:SetRevealed(true) end, function() face:SetRevealed(false) end)
 	face:SetRevealed(true)
@@ -398,18 +412,77 @@ do
 	K.Options.Write("Minimap", "frame", "square")
 	M.Settle(env)
 	assert(Styled("frames") == 0 and Styled("medallions") == 0, "with the square saved, a style switch keeps the square and the buttons where they are")
-	lib.Refresh = refresh
 	K.Options.Write("Minimap", "frame", "medallion")
 	M.Settle(env)
+	-- In combat a protected button may not move, so the library places its buttons once when combat ends, for the shape then shown.
+	count = 0
 	env.SetCombat(true)
 	K.Options.Write("Minimap", "frame", "square")
 	M.Settle(env)
 	assert(ns.Face.Bare(), "the face goes bare in combat")
-	env.SetCombat(false)
+	K.Options.Write("Minimap", "frame", "ring")
 	M.Settle(env)
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	assert(count == 0, "in combat the library's buttons wait for combat to end, placed " .. count .. " times")
+	env.SetCombat(false)
+	env.FireEvent("PLAYER_REGEN_ENABLED")
+	M.Settle(env)
+	assert(count == 1 and env.GetMinimapShape() == "SQUARE", "after combat the library places its buttons once, for the square, placed " .. count .. " times")
+	lib.Refresh = refresh
 	AssertBare(env, K, ns, "after combat")
 	AssertDrawn(env, ns.Map.holder, "after combat")
 	NoErrors(env, K, "combat")
 end
 
-print("minimap square ok: the new choice, three old frames unchanged under both styles, bare pieces, the screen corner on four screens, captions on the map edge, first show, shape, style and combat")
+-- 7. The zone floor: at small Interface sizes the text floor draws the zone larger than its size asks. WINDFIELD ORCHARD fits the bare
+-- map's caption at full size, yet at 60% on 2560x1440 and 3440x1440 it showed cut ("needs 135.2 units, has 132.0") while Frames showed it
+-- whole: the bare caption starts on the map's edge, 3 units in from the card's on each side, and could widen only to the right, by the
+-- screen margin less the kit's small gap. The clamp keeps the bare map that margin from both sides, so it may widen to the left by as
+-- much, and the name shows whole and on the screen in either top corner. A name that fits still starts on the map's left edge.
+do
+	local function Measure(text, path, size)
+		return Scene.TextWidth(Scene.PlainText(text), size, path)
+	end
+	local function Edges(env, object)
+		local x, y, w, h = Scene.Rect(env, object)
+		return { left = x, right = x + w, top = y, bottom = y + h }
+	end
+	for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 } }) do
+		for _, size in ipairs({ 1, 0.65, 0.625, 0.6 }) do
+			for _, corner in ipairs({ "TOPRIGHT", "TOPLEFT" }) do
+				local label = string.format("square %dx%d at %g, %s", screen[1], screen[2], size, corner)
+				local place = { anchor = corner, x = 0, y = 0 }
+				local env, K, ns = M.New({
+					enabled = true, zone = "Windfield Orchard", settings = Settings("square"), width = screen[1], height = screen[2], size = size,
+					setup = function(e)
+						e._textWidth = Measure
+						e.KstyleUIDB.layouts.Default = { ["medallions:minimap.main"] = place, ["minimap.main"] = place }
+					end,
+				})
+				M.Settle(env)
+				local face, root = ns.Map.face, K.Scale.Root()
+				assert(face.zone:GetText() == K.Locale.Upper("Windfield Orchard"), label .. ": the zone reads " .. tostring(face.zone:GetText()))
+				for _, finding in ipairs(Guard.Check(Scene.Build(env))) do
+					assert(not (finding.kind == "ellipsis" and finding.object == face.zone), label .. ": the zone shows whole, read " .. tostring(finding.detail))
+				end
+				local zone, map, bounds = Edges(env, face.zone), Edges(env, face.mapArea), Edges(env, root)
+				local gap = K.Tokens.Size("gapSmall") * (bounds.bottom - bounds.top) / root:GetHeight()
+				local pixel = K.Scale.Pixel(1) * (bounds.bottom - bounds.top) / root:GetHeight() + 1e-6
+				assert(zone.left >= bounds.left + gap - pixel and zone.right <= bounds.right - gap + pixel,
+					string.format("%s: the zone %.2f..%.2f stays the kit's small gap inside the screen %.2f..%.2f", label, zone.left, zone.right, bounds.left, bounds.right))
+				if size == 1 then
+					assert(math.abs(zone.left - map.left) <= pixel, string.format("%s: a name that fits starts on the map's left edge, off by %.2f", label, zone.left - map.left))
+				end
+				env._zone.text = "Ironforge"
+				env.FireEvent("ZONE_CHANGED_NEW_AREA")
+				M.Settle(env)
+				zone = Edges(env, face.zone)
+				assert(math.abs(zone.left - map.left) <= pixel and math.abs(zone.right - map.right) <= pixel, label .. ": a short name keeps the caption on the map's edges")
+				NoErrors(env, K, label)
+			end
+		end
+	end
+end
+
+print("minimap square ok: the new choice, three old frames unchanged under both styles, bare pieces, the screen corner on four screens, captions on the map edge, first show, a switch while hidden, shape, style and combat, and the zone floor")

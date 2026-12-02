@@ -42,7 +42,7 @@ local hoverHooked = false
 local graceLeft = 0
 local openMenu
 local perfTicker, perfEvery
-local shapeShown
+local shapeShown, repositionQueued
 
 local function Log(message)
 	K.DevTest.Log(MODULE, message)
@@ -504,6 +504,13 @@ end
 
 local Fit
 
+local function Reposition()
+	repositionQueued = false
+	if running and Map.drawer then
+		Map.drawer:Reposition()
+	end
+end
+
 function Map.Refresh()
 	local face = Map.face
 	if not (running and face) then
@@ -519,8 +526,9 @@ function Map.Refresh()
 	Fit()
 	Map.drawer:Sync(running)
 	local shape = MapShape()
-	if shapeShown and shapeShown ~= shape then
-		Map.drawer:Reposition()
+	if shapeShown and shapeShown ~= shape and not repositionQueued then
+		repositionQueued = true
+		K.Combat.Queue(Reposition)
 	end
 	shapeShown = shape
 	Map.column:Refresh()
@@ -577,6 +585,9 @@ local function Build()
 		HookHover(frame)
 	end
 	holder:HookScript("OnSizeChanged", Relayout)
+	holder:HookScript("OnShow", function()
+		if face.layoutHidden then Relayout() end
+	end)
 	hooksecurefunc(holder, "SetPoint", function(_, point, _, _, x, y)
 		if face.positionPoint ~= point or face.positionX ~= x or face.positionY ~= y then
 			face.positionPoint, face.positionX, face.positionY = point, x, y
