@@ -75,6 +75,11 @@ local function StopSurge()
 		t.calm:Stop()
 		t:Hide()
 	end
+	local claim = state.claim
+	if claim then
+		state.claim = nil
+		Effects.Release("hub", claim)
+	end
 end
 
 local function Build(hub)
@@ -187,9 +192,9 @@ local function Quiet()
 end
 
 local function Apply()
-	local mode, full = Mode(), Moving()
-	local changed = mode ~= state.mode or full ~= state.full
-	state.mode, state.full = mode, full
+	local mode, full, flare = Mode(), Moving(), ns.Slab.Allows("flare")
+	local changed = mode ~= state.mode or full ~= state.full or flare ~= state.flare
+	state.mode, state.full, state.flare = mode, full, flare
 	if mode == "hidden" then
 		if changed then Quiet() end
 		return
@@ -222,11 +227,15 @@ local function Apply()
 	end
 	if changed then
 		arcs.kick:Stop()
+		local surge = state.surge
+		if surge.full:IsPlaying() and not full or surge.calm:IsPlaying() and not flare then
+			StopSurge()
+		end
 	end
 end
 
 local function Hide()
-	state.shown, state.mode = false, nil
+	state.shown, state.mode, state.pending = false, nil, nil
 	if state.hub then
 		Quiet()
 	end
@@ -246,6 +255,10 @@ function Energy.Update()
 	Paint()
 	if not state.quad then Energy.Size() end
 	Apply()
+	if state.pending then
+		state.pending = nil
+		if state.mode == "combat" then Energy.Surge("combat") end
+	end
 end
 
 function Energy.Relisten()
@@ -258,14 +271,21 @@ end
 function Energy.Surge(priority, owned)
 	local t = state.surge
 	if not (state.shown and state.mode ~= nil and state.mode ~= "hidden" and ns.Slab.Allows("flare")) then
+		if priority == "combat" and not state.shown and ns.crestHidden.crestEnergy then
+			state.pending = true
+		end
 		return false
 	end
-	local full = state.full
-	if not owned and not Effects.ClaimFor("hub", Effects.PRIORITY[priority or "proc"], full and SURGE or CALM, StopSurge) then
-		return false
+	local full, claim = state.full, nil
+	if not owned then
+		claim = Effects.ClaimFor("hub", Effects.PRIORITY[priority or "proc"], full and SURGE or CALM, StopSurge)
+		if not claim then
+			return false
+		end
 	end
 	t.full:Stop()
 	t.calm:Stop()
+	state.claim = claim
 	Reveal(t)
 	if full then
 		t.full:Play()

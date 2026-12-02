@@ -8,9 +8,10 @@
 -- and Calm and Off hold the flow's first cell and the still arcs at 0.6. A surge (0.7 s at Full; a 0.3 s grow and fade at
 -- Calm and with Ambient off; nothing at Off) plays on a proc inside the proc's own claim on the hub, as combat starts at the
 -- combat priority and as the tree's great cooldown is spent at the proc priority; a refused claim plays nothing and a
--- stronger claim stops it. A landed cast brightens the arcs for a quarter second at Full only. Nothing plays while the crest
+-- stronger claim stops it; motion turned down or the crest hidden during a surge stops it and frees a claim the energy took
+-- itself, never the proc's. A landed cast brightens the arcs for a quarter second at Full only. Nothing plays while the crest
 -- is hidden (Show the crest Off, Frames, a Free crest's element hidden) and it plays again when shown; its own rule works in
--- and out of combat and with bar 2 off. The tree picks the character and tint (Sparks for arcane, Embers for fire, Wisps for nature, Rays for
+-- and out of combat and with bar 2 off, and under its In combat rule combat starting still surges. The tree picks the character and tint (Sparks for arcane, Embers for fire, Wisps for nature, Rays for
 -- holy). No OnUpdate runs for it, its textures draw on first show, and its updates allocate nothing.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots, Clean = R.AB, R.Slots, R.Clean
@@ -226,6 +227,19 @@ env.FireEvent("SPELL_UPDATE_COOLDOWN")
 env.RunTimers()
 assert(orb.state == "ready" and not st.surge:IsShown(), "the cooldown coming back surges nothing")
 
+-- Motion turned down during a surge stops it at once; a claim the energy took is freed, the proc's own claim is not.
+assert(Energy.Surge() == true and full:IsPlaying() and K.Effects.Holder("hub") == K.Effects.PRIORITY.proc, "a Full surge plays on its own claim")
+K.Options.Write("Medallions", "motion", "calm")
+assert(not full:IsPlaying() and not st.surge:IsShown() and K.Effects.Holder("hub") == nil, "turning motion to Calm stops a Full surge and frees its claim")
+K.Options.Write("Medallions", "motion", "full")
+env.RunTimers()
+env.FireEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 100)
+assert(full:IsPlaying() and K.Effects.Holder("hub") == K.Effects.PRIORITY.proc, "a proc surges again")
+K.Options.Write("Medallions", "motion", "calm")
+assert(not full:IsPlaying() and K.Effects.Holder("hub") == K.Effects.PRIORITY.proc, "turning motion to Calm stops a proc's surge but leaves the proc its claim")
+env.FireEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 100)
+env.RunTimers()
+
 -- Calm: stills, a smaller surge, no brightening.
 K.Options.Write("Medallions", "motion", "calm")
 env.RunTimers()
@@ -240,8 +254,10 @@ env.RunTimers()
 Expect(st, "Calm awake", 0.35, false, false, false)
 Drawn(env, ns, "Calm awake")
 
--- Off: the same stills, no surge.
+-- Off: the same stills, no surge; turning motion Off stops a Calm surge at once and frees its claim.
+assert(Energy.Surge() == true and st.surge.calm:IsPlaying(), "a Calm surge plays")
 K.Options.Write("Medallions", "motion", "off")
+assert(not st.surge.calm:IsPlaying() and not st.surge:IsShown() and K.Effects.Holder("hub") == nil, "turning motion Off stops a Calm surge and frees its claim")
 env.RunTimers()
 Expect(st, "Off awake", 0.35, false, false, false)
 env.SetCombat(true)
@@ -271,14 +287,27 @@ K.Options.Write("Crest", "show.crestEnergy", "combat")
 env.RunTimers()
 assert(not st.shown and Quiet(st), "out of combat its In combat rule hides it")
 env.SetCombat(true)
+assert(st.surge:IsVisible() and full:IsPlaying() and K.Effects.Holder("hub") == K.Effects.PRIORITY.combat,
+	"its In combat rule shows it as combat starts, and that start surges at the combat priority")
 env.RunTimers()
 Expect(st, "its In combat rule in combat", 0.8, true, true, true)
+env.SetCombat(false)
+env.RunTimers()
+assert(not st.shown and Quiet(st), "leaving combat its In combat rule hides it again")
+K.Options.Write("Crest", "show.crestEnergy", "never")
+env.RunTimers()
+env.SetCombat(true)
+assert(not st.shown and Quiet(st) and K.Effects.Holder("hub") == nil, "set to Never, combat starting surges nothing")
+env.RunTimers()
 env.SetCombat(false)
 K.Options.Write("Crest", "show.crestEnergy", "always")
 env.RunTimers()
 
--- Nothing plays while the crest is hidden: Show the crest Off, Frames, a Free crest's element hidden.
+-- Nothing plays while the crest is hidden: Show the crest Off, Frames, a Free crest's element hidden. Hiding it during a
+-- surge frees the surge's claim at once.
+assert(Energy.Surge() == true and K.Effects.Holder("hub") == K.Effects.PRIORITY.proc, "a surge holds the hub")
 K.Options.Write("Crest", "look", "off")
+assert(K.Effects.Holder("hub") == nil, "hiding the crest during a surge frees its claim")
 env.RunTimers()
 assert(not st.shown and Quiet(st), "with the crest off nothing of the energy shows or plays")
 assert(Energy.Surge() == false and Energy.Kick() == false and not st.surge:IsShown(), "with the crest off a surge or a cast plays nothing")
