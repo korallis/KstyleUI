@@ -53,7 +53,7 @@ local REFERENCE = {
 	["cooldowns.buffs"] = { 182.6, 41.6, -(243.2 / 2 + 16 + 182.6 / 2), 335.3 + LIFT },
 	["databars.xp"] = { 491, 7 * 19 / 16, 0, TRAY_BOTTOM - 9 * 19 / 16 - 7 * 19 / 16 + 9 },
 }
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	for key, want in pairs(REFERENCE) do
 		local element, position = Layouts.Element(key), Layouts.Get(name)[key]
 		local label = "LEE-20 " .. name .. " " .. key
@@ -125,7 +125,7 @@ end
 
 -- Every layout: complete, valid, on screen and apart on every reference screen ---------------------------
 
-local names = Layouts.Names()
+local names = Layouts.Roles()
 assert(#names == 3 and names[1] == "DPS" and names[2] == "Tank" and names[3] == "Healer", "three layouts: DPS, Tank and Healer")
 
 local function overlap(a, b)

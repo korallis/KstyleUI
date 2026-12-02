@@ -381,6 +381,7 @@ ns.Locale.Add({
 	["Applies to the spell history icons and bars."] = "S'applique aux ic\195\180nes et aux barres de l'historique des sorts.",
 	["Apply"] = "Appliquer",
 	["Apply places the quest tracker beside this space through Edit Mode."] = "Appliquer place le suivi des qu\195\170tes \195\160 c\195\180t\195\169 de cet espace via le mode \195\137dition.",
+	["Apply places the quest tracker in this space through Edit Mode."] = "Appliquer place le suivi des qu\195\170tes dans cet espace via le mode \195\137dition.",
 	["Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload."] = "Appliquer active ou d\195\169sactive ces modules et place leurs panneaux une seule fois. Le Mode \195\137dition reste intact, puis un rechargement est demand\195\169.",
 	["Apply switches these modules on or off, moves every element to the layout, then asks for a reload."] = "Appliquer active ou d\195\169sactive ces modules, place chaque \195\169l\195\169ment selon la disposition, puis demande un rechargement.",
 	["Apply the default setup"] = "Appliquer la configuration par d\195\169faut",

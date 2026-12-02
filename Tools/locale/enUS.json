@@ -374,6 +374,7 @@
 	"Applies to the spell history icons and bars.",
 	"Apply",
 	"Apply places the quest tracker beside this space through Edit Mode.",
+	"Apply places the quest tracker in this space through Edit Mode.",
 	"Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload.",
 	"Apply switches these modules on or off, moves every element to the layout, then asks for a reload.",
 	"Apply the default setup",

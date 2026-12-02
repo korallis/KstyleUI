@@ -172,7 +172,7 @@ do
 			K.Options.Write("Layout", "arrangement", arrangement)
 			local width, height = Scale.CanvasWidth(screen[1], screen[2]), screen[2]
 			for _, style in ipairs({ "frames", "medallions" }) do
-				for _, preset in ipairs(Layouts.Names()) do
+				for _, preset in ipairs(Layouts.Roles()) do
 					local on = Layouts.Enabled(preset)
 					on["consumables.bar"] = false
 					on["meters.damage"], on["meters.threat"] = preset ~= "Tank", preset == "Tank"
