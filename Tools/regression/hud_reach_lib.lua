@@ -161,7 +161,9 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 	local function stratum(frame)
 		while frame do
 			local value=frame._state.FrameStrata
-			if value then return strata[value[1]] end
+			-- The stub's GetFrameStrata answers nil for a frame never given one, where the game names its parent's;
+			-- a strata copied from such a frame (after a live HUD style switch) is read as unset, as the game would.
+			if value and strata[value[1]] then return strata[value[1]] end
 			frame=frame._parent
 		end
 		return strata.MEDIUM
@@ -198,14 +200,28 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 	local choice = K.Setup.NewChoice()
 	for _, style in ipairs({"frames", "medallions"}) do
 		if not wantedStyle or wantedStyle == style then
-			allowed["actionbars.bar1/actionbars.hub"],allowed["actionbars.bar1/databars.xp"],allowed["actionbars.hub/databars.xp"]=style=="medallions",style=="medallions",style=="medallions"
 			-- Fitted slabs: only each docked slab's arm slides under the crest ring and its own slab.
 			for _,kind in ipairs({"player","target"}) do
 				allowed["actionbars.hub/unitframes."..kind..".arm"],allowed["unitframes."..kind.."/unitframes."..kind..".arm"]=style=="medallions",style=="medallions"
 			end
 			for _, layout in ipairs(wantedLayout and {wantedLayout} or {"DPS", "Tank", "Healer"}) do
+				-- A layout of its own (Birg), drawn in its own style, splits the slab: bars 1 and 2 are invisible mouse
+				-- targets apart from the crest and the experience line, so none of the bar and slab overlaps is waived.
+				-- Under another style it draws a role's places, and the role's waivers hold.
+				if K.Setup.Layouts.IsOwn(layout) and K.Setup.Layouts.StyleFor(layout)==style then
+					allowed["actionbars.bar1/actionbars.bar2"],allowed["actionbars.bar1/actionbars.hub"],allowed["actionbars.bar1/databars.xp"],allowed["actionbars.hub/databars.xp"]=nil,nil,nil,nil
+				else
+					allowed["actionbars.bar1/actionbars.bar2"],allowed["actionbars.bar1/actionbars.hub"],allowed["actionbars.bar1/databars.xp"],allowed["actionbars.hub/databars.xp"]=true,style=="medallions",style=="medallions",style=="medallions"
+				end
 				choice.hudStyle, choice.layout = style, layout
 				if K.HudStyle.Current()~=style or K.Layout.Setting("preset")~=layout then assert(K.Setup.Apply(choice), "full HUD setup must apply") end
+				-- Setup.Apply puts a layout of its own in its own style; a player who wants another style picks it on
+				-- General afterwards, as here.
+				if K.HudStyle.Current()~=style then
+					K.Options.Write("HudStyle","style",style)
+					env.RunTimers()
+					assert(K.HudStyle.Current()==style and K.Layout.Setting("preset")==layout, "the HUD style must switch after setup")
+				end
 				K.Options.Write("Meters", "threat.shown", true)
 				env.RunTimers()
 				for _, arrangement in ipairs({"centred", "spread"}) do
@@ -346,7 +362,12 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 									local size=state.sizes[i]
 									local p=L.Place(layout,style,K.Scale.Aspect(),key,K.Scale.Band())
 									local l,b,r,t=L.Rect({width=size[1],height=size[2],offsetX=size[3],offsetY=size[4]},p,rw,rootHeight)
-									add(key,{kind="reserve",rect={rx+l*scale,ry+rh-t*scale,(r-l)*scale,(t-b)*scale}})
+									-- A row split round a centre gap reserves its two halves, not the gap between them.
+									for part=1,size[9] and 2 or 1 do
+										local pl,pr=l,r
+										if size[9] then pl,pr=L.SplitSpan(l,r,size[9],part) end
+										add(key,{kind="reserve",rect={rx+pl*scale,ry+rh-t*scale,(pr-pl)*scale,(t-b)*scale}})
+									end
 								end
 							end
 							local story=L.Story(layout,rootHeight,true,rw,nil,nil,nil,nil,style)
