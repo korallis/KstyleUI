@@ -31,6 +31,7 @@ WINDOWS_CPU_FACTOR = 2.21
 MEMORY_BUDGET_MB = 4096
 MEMORY_RESERVE_MB = 1536
 HANG_GUARD = 120.0
+LONG_SECONDS = HANG_GUARD / 3
 TAIL_LINES = 5
 SLOWEST = 5
 AFFECTED_LINES = 40
@@ -207,6 +208,46 @@ class MemoryPool:
             self.condition.notify_all()
 
 
+class Crowd:
+    """On a GitHub-hosted runner, whose CPUs share cores: a long file (recorded time at least LONG_SECONDS) runs beside
+    at most one other file, so it never shares a core and keeps its margin to the hang guard. While a long file runs
+    or waits, no other file starts beside two, and none beside one while a long file waits, so a stream of short files
+    cannot hold a long one back."""
+
+    def __init__(self):
+        self.running = self.long_running = self.long_waiting = 0
+        self.condition = threading.Condition()
+        self.waited = 0.0
+
+    def blocked(self, long):
+        if long:
+            return self.running >= 2
+        if self.long_waiting:
+            return self.running >= 1
+        return self.long_running and self.running >= 2
+
+    def acquire(self, long):
+        started = time.monotonic()
+        with self.condition:
+            self.long_waiting += long
+            try:
+                while self.blocked(long):
+                    if CHILDREN.stopping:
+                        raise KeyboardInterrupt
+                    self.condition.wait(SLOT_POLL)
+            finally:
+                self.long_waiting -= long
+            self.running += 1
+            self.long_running += long
+            self.waited += time.monotonic() - started
+
+    def release(self, long):
+        with self.condition:
+            self.running -= 1
+            self.long_running -= long
+            self.condition.notify_all()
+
+
 def make_pool():
     """Return the MemoryPool for this run: KSTYLEUI_MEMORY_MB when set (0 turns it off), else the machine's memory less
     MEMORY_RESERVE_MB, or half of it on a machine under twice the reserve; None when the memory cannot be read."""
@@ -253,19 +294,25 @@ def load_now():
         return None
 
 
-def run_one(command, path, log, limit, trace=None, slots=None, pool=None, megabytes=0):
-    if pool:
-        pool.acquire(megabytes)
+def run_one(command, path, log, limit, trace=None, slots=None, pool=None, megabytes=0, crowd=None, long=False):
+    if crowd:
+        crowd.acquire(long)
     try:
-        token, others = slots.acquire() if slots else (None, 0)
-        try:
-            return run_held(command, path, log, limit, trace, load_now(), others)
-        finally:
-            if slots:
-                slots.release(token)
-    finally:
         if pool:
-            pool.release(megabytes)
+            pool.acquire(megabytes)
+        try:
+            token, others = slots.acquire() if slots else (None, 0)
+            try:
+                return run_held(command, path, log, limit, trace, load_now(), others)
+            finally:
+                if slots:
+                    slots.release(token)
+        finally:
+            if pool:
+                pool.release(megabytes)
+    finally:
+        if crowd:
+            crowd.release(long)
 
 
 def run_held(command, path, log, limit, trace, load, others):
@@ -522,6 +569,7 @@ def main(argv):
         jobs = min(jobs, slots.count)
     memory = make_pool()
     peaks = load_weights("peaks.json")
+    crowd = Crowd() if hosted() else None
     print(label)
     print(("budget {0} CPU s and {1:.0f} MB per test file".format(fmt(seconds), megabytes) if measured else
            "not budgeted: CPU requires default PUC Lua 5.1.5 (_VERSION=Lua 5.1, jit=nil); LUA overrides are not budgeted") +
@@ -536,6 +584,9 @@ def main(argv):
     print("{0} at a time; {1}".format(jobs, "memory: {0} MB for this run's files, each reserving its recorded peak plus {1:.0f}% "
                                             "up to {2:.0f} MB, or {2:.0f} MB without one".format(memory.size, MARGIN * 100, megabytes)
                                       if memory else "memory: not limited"), flush=True)
+    if crowd:
+        print("long files: a file recorded at {0:g} s or more runs beside at most one other, as the runner's CPUs share cores".format(
+            LONG_SECONDS), flush=True)
 
     locale_lines, locale_ok = [], True
     if args.affected:
@@ -556,7 +607,8 @@ def main(argv):
             limit = allowances.get(Path(path).name, seconds)
             hang_seconds = limit / factor if limit is not None and sys.platform == "linux" else limit
             result = run_one(command, path, os.path.join(logs, stem + ".out"),
-                             hang_limit(hang_seconds), trace, slots, memory, reservation(path, peaks, megabytes))
+                             hang_limit(hang_seconds), trace, slots, memory, reservation(path, peaks, megabytes),
+                             crowd, expected[path] >= LONG_SECONDS)
             with progress_lock:
                 completed += 1
                 print("progress: {0}/{1} test files done".format(completed, len(tests)), flush=True)
@@ -652,6 +704,8 @@ def main(argv):
         seen += "; waited {0:.1f} s for worker slots, other runs held up to {1} of {2}".format(slots.waited, slots.peak_others, slots.count)
     if memory:
         seen += "; waited {0:.1f} s for memory".format(memory.waited)
+    if crowd:
+        seen += "; waited {0:.1f} s beside long files".format(crowd.waited)
     print(seen)
     if args.write_weights and failed == 0:
         measured = {Path(path).name: round(results[path]["seconds"], 1) for path in tests}

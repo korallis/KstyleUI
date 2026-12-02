@@ -269,6 +269,41 @@ class PortableRunnerTest(unittest.TestCase):
         self.assertEqual((pool.used, pool.running), (5000, 1), "releases in any order leave an empty pool empty")
         pool.release(5000)
 
+    def test_a_long_file_runs_beside_at_most_one_other_and_is_not_held_back(self):
+        crowd = self.runner.Crowd()
+        crowd.acquire(False)
+        crowd.acquire(False)
+        crowd.acquire(False)
+        self.assertEqual(crowd.running, 3, "short files alone fill every worker")
+        events = []
+
+        def take(name, long):
+            crowd.acquire(long)
+            events.append(name)
+
+        waiting_long = threading.Thread(target=take, args=("long", True))
+        waiting_long.start()
+        time.sleep(0.3)
+        late_short = threading.Thread(target=take, args=("short", False))
+        late_short.start()
+        time.sleep(0.3)
+        self.assertEqual(events, [], "a long file waits for room beside one other, and a short one waits behind it")
+        crowd.release(False)
+        crowd.release(False)
+        waiting_long.join(5)
+        time.sleep(0.3)
+        self.assertEqual(events, ["long"], "the long file starts beside one other; the short one still waits")
+        crowd.release(False)
+        late_short.join(5)
+        self.assertEqual(events, ["long", "short"])
+        self.assertEqual((crowd.running, crowd.long_running), (2, 1))
+        crowd.release(False)
+        crowd.acquire(True)
+        self.assertEqual((crowd.running, crowd.long_running), (2, 2), "two long files may run together")
+        crowd.release(True)
+        crowd.release(True)
+        self.assertEqual((crowd.running, crowd.long_running, crowd.long_waiting), (0, 0, 0))
+
     def test_the_pool_leaves_the_reserve_and_is_off_when_memory_is_unknown(self):
         import runner_platform as platform
         clean = {key: value for key, value in os.environ.items() if key != "KSTYLEUI_MEMORY_MB"}
@@ -717,6 +752,19 @@ finally:
         shutil.rmtree(self.tmp / "log")
         result = self.run_all(JOBS="4", KSTYLEUI_MEMORY_MB="5000")
         self.assertEqual(self.overlaps(), 4, "four recorded 1000 MB peaks fit together")
+
+    def test_long_files_run_two_at_a_time_on_a_hosted_runner_only(self):
+        self.timed_tests(4)
+        (self.regression / "weights.json").write_text(json.dumps({f"test-{i}.lua": 50 for i in range(4)}))
+        result = self.run_all(JOBS="4", CI="true", RUNNER_ENVIRONMENT="github-hosted")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.overlaps(), 2, "four long files on a hosted runner run two at a time")
+        self.assertIn("long files: a file recorded at 40 s or more runs beside at most one other", result.stdout)
+        self.assertRegex(result.stdout, r"; waited [\d.]+ s beside long files\n")
+        shutil.rmtree(self.tmp / "log")
+        result = self.run_all(JOBS="4")
+        self.assertEqual(self.overlaps(), 4, "off a hosted runner the rule is off")
+        self.assertNotIn("long files:", result.stdout)
 
     def test_two_runs_share_the_slots(self):
         self.timed_tests(4)
