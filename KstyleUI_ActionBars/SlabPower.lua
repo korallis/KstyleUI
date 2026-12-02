@@ -185,7 +185,7 @@ local function Feed(event, _, token)
 			state.text:SetFormattedText(PERCENT, Widgets.WholePercent(UnitPowerPercent("player", kind, false, state.hundred)))
 		else
 			local value = UnitPower("player", kind)
-			if not IsSecret(value) and type(value) == "number" and value >= 0 and value < SHORT then
+			if issecretvalue and not issecretvalue(value) and type(value) == "number" and value >= 0 and value < SHORT then
 				state.text:SetFormattedText(WHOLE, value)
 			else
 				state.text:SetText(Widgets.ShortNumber(value))
