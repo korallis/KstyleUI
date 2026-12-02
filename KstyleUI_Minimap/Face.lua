@@ -363,8 +363,8 @@ local function ZoneSpread(face, side)
 			return 0, max(0, min(grow, reach)) * pixel
 		end
 		local shift = Snap(face.card, Settings.Get("zone.x")) / pixel
-		local right = max(0, min(grow, floor(reach - max(0, shift) + 1e-6)))
-		return max(0, min(grow - right, floor(reach + min(0, shift) + 1e-6))) * pixel, right * pixel
+		local right = max(0, min(grow, floor(reach - shift + 1e-6)))
+		return max(0, min(grow - right, floor(reach + shift + 1e-6))) * pixel, right * pixel
 	end
 	local room = side / RingOuter() + (Face.Frame() == "classic" and 2 * margin or 0) - 2 * PLAQUE_PAD - base
 	local spread = max(0, min(math.ceil(want / 2 / pixel - 1e-6), floor(room / 2 / pixel + 1e-6))) * pixel
@@ -500,13 +500,21 @@ function Face:SetClock(text)
 	end
 end
 
+local function ShowPlaque(plaque, shown)
+	plaque.chrome:SetShown(shown)
+	if shown and plaque.stale then
+		plaque.stale = nil
+		plaque.chrome:Restyle()
+	end
+end
+
 function Face:SyncPlaques()
 	local plaques = self.plaques
 	if not plaques or not Face.Round() then
 		return
 	end
-	plaques[1].chrome:SetShown(Settings.Get("zone.shown") == true and not Face.Moved("zone"))
-	plaques[2].chrome:SetShown(Settings.Get("clock.shown") == true and not Face.Moved("clock")
+	ShowPlaque(plaques[1], Settings.Get("zone.shown") == true and not Face.Moved("zone"))
+	ShowPlaque(plaques[2], Settings.Get("clock.shown") == true and not Face.Moved("clock")
 		or self.coordsText ~= nil and Settings.Get("coords.shown") == true and not Face.Moved("coords") and (not Settings.Get("coords.hover") or self.revealed))
 end
 
@@ -900,12 +908,12 @@ function Face:Layout()
 	self.coordsAlone = round and (Settings.Get("clock.shown") ~= true or Face.Moved("clock"))
 	self:PlaceRound(round)
 	if again then
+		for _, plaque in ipairs(self.plaques) do plaque.stale = true end
 		self:PlaceRound(true)
 		if self.enamel then
 			self.enamel:SetAllPoints(self.ring)
 			self.runes:SetAllPoints(self.ring)
 		end
-		for _, plaque in ipairs(self.plaques) do plaque.chrome:Restyle() end
 	end
 	local seated = self.clockAnchor ~= nil
 	local dx, dy = Snap(card, Settings.Get("coords.x")), Snap(card, Settings.Get("coords.y"))

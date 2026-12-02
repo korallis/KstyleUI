@@ -401,6 +401,27 @@ for _, frame in ipairs(OLD) do
 	NoErrors(env, K, frame .. " after the square")
 end
 
+-- 5c. That second pass only restyles a plaque once it shows: with a caption off, laid out hidden by an unrelated write and shown
+-- again, the older frames then draw the caption's plaque whole when the player turns the caption on (a restyle of the hidden plaque
+-- left it 5 textures undrawn).
+for _, frame in ipairs(OLD) do
+	for _, caption in ipairs({ "zone", "clock" }) do
+		local off = { [caption] = { shown = false } }
+		if caption == "clock" then off.coords = { shown = false } end
+		local env, K, ns = New({ settings = Settings(frame, off) })
+		local holder = ns.Map.holder
+		assert(K.Layout.Set("minimap.main", "shown", "never"))
+		M.Settle(env)
+		K.Options.Write("Minimap", "compactIcons", true)
+		M.Settle(env)
+		assert(K.Layout.Set("minimap.main", "shown", "always"))
+		AssertDrawn(env, holder, frame .. " with the " .. caption .. " off, laid out hidden, then shown")
+		K.Options.Write("Minimap", caption .. ".shown", true)
+		AssertDrawn(env, holder, frame .. " with the " .. caption .. " turned on after a hidden layout")
+		NoErrors(env, K, frame .. " " .. caption .. " plaque")
+	end
+end
+
 -- 6. LibDBIcon places its buttons again only when the map's shape changes, and a switch in combat raises nothing.
 do
 	local lib
@@ -506,21 +527,32 @@ do
 			end
 		end
 	end
-	-- The zone's own offset spends that room first: at -6 in the top left, or +6 in the top right, a long name widened by the floor
-	-- ran past the screen's edge (to -0.7, and past the right edge) while Classic stayed inside. Its offset now comes off the room it
-	-- widens into on that side.
-	for _, case in ipairs({ { "TOPLEFT", -6 }, { "TOPRIGHT", 6 }, { "TOPLEFT", 6 }, { "TOPRIGHT", -6 } }) do
-		local corner, offset = case[1], case[2]
-		local label = string.format("square 2560x1440 at 0.6, %s, zone offset %d", corner, offset)
+	-- The zone's own offset is signed room: at -6 in the top left, or +6 in the top right, a long name widened by the floor ran past
+	-- the screen's edge (to -0.7, and past the right edge) while Classic stayed inside, and at +10 in the top right WINDFIELD ORCHARD
+	-- showed cut though the offset frees as much on the left. The offset comes off the room on the side it pushes toward and adds to
+	-- the other. (An offset past the 17-unit margin puts the caption off the screen before any widening, under Frames too on staging.)
+	local cases = {
+		{ "TOPLEFT", -6, "The Shimmering Expanse" }, { "TOPRIGHT", 6, "The Shimmering Expanse" },
+		{ "TOPLEFT", 6, "The Shimmering Expanse" }, { "TOPRIGHT", -6, "The Shimmering Expanse" },
+		{ "TOPRIGHT", 10, "Windfield Orchard", true }, { "TOPLEFT", -10, "Windfield Orchard", true },
+	}
+	for _, case in ipairs(cases) do
+		local corner, offset, name, whole = case[1], case[2], case[3], case[4]
+		local label = string.format("square 2560x1440 at 0.6, %s, zone offset %d, %s", corner, offset, name)
 		local place = { anchor = corner, x = 0, y = 0 }
 		local env, K, ns = M.New({
-			enabled = true, zone = "The Shimmering Expanse", settings = Settings("square", { zone = { x = offset } }), width = 2560, height = 1440, size = 0.6,
+			enabled = true, zone = name, settings = Settings("square", { zone = { x = offset } }), width = 2560, height = 1440, size = 0.6,
 			setup = function(e)
 				e._textWidth = Measure
 				e.KstyleUIDB.layouts.Default = { ["medallions:minimap.main"] = place, ["minimap.main"] = place }
 			end,
 		})
 		M.Settle(env)
+		if whole then
+			for _, finding in ipairs(Guard.Check(Scene.Build(env))) do
+				assert(not (finding.kind == "ellipsis" and finding.object == ns.Map.face.zone), label .. ": the zone shows whole, read " .. tostring(finding.detail))
+			end
+		end
 		local root = K.Scale.Root()
 		local zone, bounds = Edges(env, ns.Map.face.zone), Edges(env, root)
 		local gap = K.Tokens.Size("gapSmall") * (bounds.bottom - bounds.top) / root:GetHeight()
