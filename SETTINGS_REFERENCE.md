@@ -2219,7 +2219,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
-| `frame` | dropdown | `"medallion"` | `"medallion"` Crest medallion, `"ring"` Crest ring, `"classic"` Classic | Minimap frame | Medallions only: crest medallion, crest ring with classic labels, or the classic frame. |
+| `frame` | dropdown | `"medallion"` | `"medallion"` Crest medallion, `"ring"` Crest ring, `"classic"` Classic, `"square"` Square, no frame | Minimap frame | Medallions only: crest medallion, crest ring, the classic frame, or a bare square map. |
 | `compactIcons` | toggle | `false` | `true` or `false` | Compact map icons | Shrink map pins, tracking and drawer icons. Off by default keeps at least their native size. |
 | `clearPlaques` | toggle | `true` | `true` or `false` | Keep map plaques clear | Keep round-map labels below the screen edge and clear of the ring. Off uses the old positions. |
 | `rotate` | toggle | `false` | `true` or `false` | Rotate the map | Turns the map so you always face up, and hides the N. Off leaves the game's own setting alone. |
