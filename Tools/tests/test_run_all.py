@@ -271,6 +271,10 @@ class PortableRunnerTest(unittest.TestCase):
 
     def test_the_pool_leaves_the_reserve_and_is_off_when_memory_is_unknown(self):
         import runner_platform as platform
+        clean = {key: value for key, value in os.environ.items() if key != "KSTYLEUI_MEMORY_MB"}
+        patcher = mock.patch.dict(os.environ, clean, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         with mock.patch.object(platform, "total_memory_mb", return_value=16000):
             self.assertEqual(self.runner.make_pool().size, 16000 - self.runner.MEMORY_RESERVE_MB)
         with mock.patch.object(platform, "total_memory_mb", return_value=2000):
