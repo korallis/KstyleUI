@@ -47,11 +47,15 @@ local function Glyphs()
 	ns.SlabGlyphs.Update()
 end
 
+local function Badge()
+	ns.Slab.Badge()
+end
+
 local OWNERS = {
 	crestJewels = Jewels, crestHawks = function() ns.SlabHawks.Update() end, crestStorm = function() ns.SlabStorm.Update() end,
 	crestUnleashed = function() ns.SlabUnleashed.Paint() end, crestHeat = function() ns.SlabHeat.Paint() end,
 	crestKill = Target, crestLock = Target, crestCast = Rings, crestSwing = Rings, crestGcdSpark = Rings,
-	crestTide = Glyphs, crestMantle = Glyphs, hubNumber = function() ns.Slab.Badge() end,
+	crestTide = Glyphs, crestMantle = Glyphs, hubNumber = Badge, hubBadge = Badge,
 }
 
 function Show.Rule(key)

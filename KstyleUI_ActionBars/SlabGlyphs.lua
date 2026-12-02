@@ -78,6 +78,7 @@ local function PowerRGB(token)
 	end
 	return Tokens.Color("rare")
 end
+Glyphs.PowerRGB = PowerRGB
 
 local function Art(parent, layer, sublevel, token, units)
 	local t = parent:CreateTexture(nil, layer, nil, sublevel)
