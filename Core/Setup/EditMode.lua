@@ -150,7 +150,7 @@ local function Box(name, key, rw, rh, bare)
 	if bare and centre and centre > 0 then
 		l, r = Layouts.SplitSpan(l, r, centre, 1)
 	end
-	return { l = l, b = b, r = r, t = t }
+	return { l = l, b = b, r = r, t = t, centre = not bare and centre and centre > 0 and centre or nil }
 end
 
 function EditMode.WarningLane()
@@ -183,7 +183,12 @@ local function Others(name, rw, rh, skip)
 	for key in pairs(Positions(name)) do
 		if key ~= "consumables.bar" and not skip[key] and Layouts.Shown(name, key) ~= false then
 			local box = Box(name, key, rw, rh)
-			if box then
+			if box and box.centre then
+				for part = 1, 2 do
+					local l, r = Layouts.SplitSpan(box.l, box.r, box.centre, part)
+					out[#out + 1] = { l = l, b = box.b, r = r, t = box.t }
+				end
+			elseif box then
 				box.passing = key == "combattext.player" or nil
 				box.group = (key == "groupframes.party" or key == "groupframes.raid") or nil
 				out[#out + 1] = box

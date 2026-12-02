@@ -1,4 +1,4 @@
--- test-layout-cooldown-split.lua: the layout side of the essential row's centre gap and the utility row's tray frame: Layouts.CooldownGrid resolves both (gap only for the essential row under Medallions and not vertical, clamped 0 to 400; frame only for the utility row under Medallions), Footprint gives the split width and the framed box while defaults return today's two values, SplitSpan cuts a span in two, the fit counts a split row as two rectangles so a crest ring inside the gap fits and one wider than the gap does not (at 1, 4/3 and 3/4 pixels per unit, the gap floored to whole pixels), the framed box catches what stands within a cap's reach, CooldownSignature is empty at defaults so ScaleLimit is unchanged for DPS, Tank and Healer in both styles, a native essential row Edit Mode places on a split row lies right-aligned in its left half, and Edit Mode's obstacle box for a framed tray takes TrayOffsets for its anchor.
+-- test-layout-cooldown-split.lua: the layout side of the essential row's centre gap and the utility row's tray frame: Layouts.CooldownGrid resolves both (gap only for the essential row under Medallions and not vertical, clamped 0 to 400; frame only for the utility row under Medallions), Footprint gives the split width and the framed box while defaults return today's two values, SplitSpan cuts a span in two, the fit counts a split row as two rectangles so a crest ring inside the gap fits and one wider than the gap does not (at 1, 4/3 and 3/4 pixels per unit, the gap floored to whole pixels), the framed box catches what stands within a cap's reach, CooldownSignature is empty at defaults so ScaleLimit is unchanged for DPS, Tank and Healer in both styles, a split or framed row's grid signs it too so a changed grid is fitted again, a native essential row Edit Mode places on a split row lies right-aligned in its left half, Edit Mode's obstacle box for a framed tray takes TrayOffsets for its anchor, and a mirrored split row is two obstacles with its gap clear.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local env, K = CoreEnv.New({ fit = true, size = "auto" })
 CoreEnv.Boot(env)
@@ -104,6 +104,20 @@ saved.utility.frame = false
 local gapOnly = Layouts.CooldownSignature("medallions")
 saved.utility.frame, saved.essential.centreGap = true, 0
 assert(gapOnly ~= "" and Layouts.CooldownSignature("medallions") ~= "" and gapOnly ~= Layouts.CooldownSignature("medallions"), "the gap and the frame each sign apart")
+-- A split or framed row's footprint follows its grid, so its size, spacing, columns and rows sign the key too.
+Set("essential", BIRG_FLANK)
+Set("utility", BIRG_TRAY)
+local signed = Layouts.CooldownSignature("medallions")
+for _, change in ipairs({ { "essential", "columns", 6 }, { "essential", "size", 40 }, { "essential", "spacing", 2 }, { "essential", "rows", 2 }, { "utility", "columns", 6 }, { "utility", "size", 40 }, { "utility", "spacing", 2 }, { "utility", "rows", 2 } }) do
+	local before = saved[change[1]][change[2]]
+	saved[change[1]][change[2]] = change[3]
+	assert(Layouts.CooldownSignature("medallions") ~= signed, "the " .. change[1] .. " row's " .. change[2] .. " signs the key while it is split or framed")
+	saved[change[1]][change[2]] = before
+end
+assert(Layouts.CooldownSignature("medallions") == signed, "the signature is a function of the settings")
+Set("essential", { centreGap = 0, columns = 9 })
+Set("utility", { frame = false, columns = 9 })
+assert(Layouts.CooldownSignature("medallions") == "", "a row neither split nor framed signs nothing, whatever its grid")
 
 -- 5. PrepareFits: the split row reports its gap in [9]; the framed tray's offsets follow its anchor.
 local function Index(state, key)
@@ -222,6 +236,16 @@ for _, preset in ipairs({ "DPS", "Tank", "Healer" }) do
 		end
 	end
 end
+-- A split row whose grid changes refits: the cached limit for four icons is not reused for twelve wide ones.
+local function Wide(columns, size, spacing)
+	Set("essential", { size = size, spacing = spacing, columns = columns, rows = 1, centreGap = 400 })
+	return (Layouts.ScaleLimit(1920, 1080, "DPS", nil, "medallions"))
+end
+Wide(4, 32, 0)
+local stale = Wide(12, 64, 12)
+Layouts.ScaleLimit(1000, 1000, "DPS", nil, "medallions")
+local fresh = Wide(12, 64, 12)
+assert(stale == fresh, string.format("a split row's new grid is fitted again: %.17g, got the cached %.17g", fresh, stale))
 saved.essential, saved.utility = nil, nil
 assert(#env._errors == 0, tostring(env._errors[1]))
 
@@ -293,4 +317,27 @@ local uplace = UK.Setup.Layouts.Place("DPS", "medallions", UK.Scale.Aspect(), "c
 local gl, gb = UK.Setup.Layouts.Rect({ width = 325, height = 38 }, uplace, urw, urh)
 assert(math.abs(ul - gl) < 0.6 and math.abs(ub - gb) < 0.6, string.format("the utility viewer starts at the bare grid's corner %.1f, %.1f, got %.1f, %.1f", gl, gb, ul, ub))
 assert(#uenv._errors == 0, tostring(uenv._errors[1]))
+
+-- A mirrored split row is two obstacles, not one: Blizzard's utility viewer may stand under the essential row's gap.
+local edit3 = { saved = {}, active = 1 }
+local senv, SK = W.New({ boot = false, width = 1920, height = 1080, setup = function(e) EditModeFake.Install(e, edit3) end })
+CoreEnv.Boot(senv)
+SK.Options.Write("HudStyle", "style", "medallions")
+SK.Setup.EditMode.CountTracked(function(group) return ({ essential = 6, utility = 4, buffs = 5, bars = 2 })[group] end)
+SK.Setup.EditMode.NativeRows(function(group) return group == "utility" end)
+SK.Store.Module("Cooldowns").essential = { size = 32, spacing = 0, columns = 4, rows = 4, centreGap = 400 }
+assert(SK.Setup.Apply({ layout = "DPS", modules = {} }))
+local sentry = EditModeFake.Find(EditModeFake.Named(edit3, "KstyleUI DPS"), EditModeFake.VIEWER, EditModeFake.UTILITY)
+assert(sentry.isInDefaultPosition == false, "Blizzard's utility viewer is placed clear of the split row's two halves")
+local srw, srh = SK.Layout.RootSize()
+local sk = SK.Scale.Root():GetEffectiveScale() / senv.UIParent:GetEffectiveScale()
+local sl, sb, sr, st = EditModeFake.RowRect(sentry, 4, sk, 30)
+sl, sr = sl - (SK.Scale.Origin() or 0), sr - (SK.Scale.Origin() or 0)
+local splace = SK.Setup.Layouts.Place("DPS", "medallions", SK.Scale.Aspect(), "cooldowns.essential", SK.Scale.Band())
+local el, eb, er, et = SK.Setup.Layouts.Rect({ width = 528, height = 128 }, splace, srw, srh)
+for part = 1, 2 do
+	local pl, pr = SK.Setup.Layouts.SplitSpan(el, er, 400, part)
+	assert(not (sl < pr and pl < sr and sb < et and eb < st), string.format("the utility viewer %.1f-%.1f stays off the essential row's half %.1f-%.1f", sl, sr, pl, pr))
+end
+assert(#senv._errors == 0, tostring(senv._errors[1]))
 print("layout cooldown split: grid, footprints, fit, " .. cases .. " scale limits and the native row pass")

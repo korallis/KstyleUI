@@ -650,10 +650,13 @@ function Layouts.SplitSpan(left, right, gap, part)
 end
 
 function Layouts.CooldownSignature(style)
-	local centre = select(5, Layouts.CooldownGrid("cooldowns.essential", style))
-	local framed = select(6, Layouts.CooldownGrid("cooldowns.utility", style))
+	local size, gap, columns, rows, centre = Layouts.CooldownGrid("cooldowns.essential", style)
+	local tsize, tgap, tcolumns, trows, _, framed = Layouts.CooldownGrid("cooldowns.utility", style)
 	if centre == 0 and not framed then return "" end
-	return ":cooldowns/" .. centre .. "/" .. tostring(framed)
+	local out = ":cooldowns/" .. centre .. "/" .. tostring(framed)
+	if centre > 0 then out = out .. "/" .. table.concat({ size, gap, columns, rows }, "x") end
+	if framed then out = out .. "/" .. table.concat({ tsize, tgap, tcolumns, trows }, "x") end
+	return out
 end
 
 Layouts.CREST_GROW = MAP * (150 / 118 - 1)
