@@ -207,7 +207,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Integrations.<key>`. 5 settings.
 
 ## Crest
 
-Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 96 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 97 settings.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -301,6 +301,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 96 settings.
 | `show.crestPower` | dropdown | `"never"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Power readout on the crest | Your mana, rage or energy as a number in the crest and a thin line round it. |
 | `powerShows` | dropdown | `"both"` | `"both"` Number and line, `"number"` Number, `"line"` Line | Power readout shows | Shows the number in the crest's middle, the line round its bezel, or both. |
 | `powerNumber` | dropdown | `"auto"` | `"auto"` Automatic, `"value"` Value, `"percent"` Percentage | Power number | Automatic shows mana as a percentage and rage, energy or focus as a value. |
+| `show.crestEnergy` | dropdown | `"never"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Class energy round the crest | Light in your tree's colour round the crest: quiet at rest, lively in combat, flaring on procs. |
 | `show.hubBadge` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Level badge | Shows your level on the badge at the foot of the crest. |
 | `show.hubNumber` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Clear hub level | Use the number face on a larger Medallions level badge. Off restores the original badge. |
 | `show.crestLock` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Target lock | Closes gilt claws round the crest on a new enemy target and lights the top gem in its rank. |

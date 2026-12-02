@@ -109,6 +109,7 @@ local defaults = {
 	crestTide = true,
 	crestMantle = true,
 	crestPower = false,
+	crestEnergy = false,
 	crestHawks = true,
 	totemBar = true,
 	crestStorm = true,
@@ -232,7 +233,7 @@ ns.CREST_PIECES = {
 	"crestWard", "crestClearcasting", "crestTorments", "crestWisps", "crestDemon", "crestHealthstone", "crestTrance", "crestImbues",
 	"crestShock", "crestAnkh", "crestInnerFire", "crestPenance", "crestShadowfiend", "crestPain", "crestSeeds", "crestLeaves",
 	"crestSwiftmend", "crestMend", "crestPlague", "crestDeath", "crestSilence", "crestOil", "crestThird", "crestGrowl", "crestCharge",
-	"crestBite", "crestBash", "crestFlameShock", "crestKill", "crestTide", "crestMantle", "crestPower", "hubNumber", "hubBadge", "crestLock", "crestCast", "crestSwing",
+	"crestBite", "crestBash", "crestFlameShock", "crestKill", "crestTide", "crestMantle", "crestPower", "crestEnergy", "hubNumber", "hubBadge", "crestLock", "crestCast", "crestSwing",
 	"crestGcdSpark",
 }
 
@@ -857,6 +858,8 @@ function ns.CrestPieceRows()
 			{ type = "toggle", key = "crestTide", label = L["Glyph tide"], help = L["Lights the bezel's ticks from the foot upward as your rage, energy, focus or mana fills."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "crestMantle", label = L["Stance mantle"], help = L["Tints the crest's runes and halo by stance or form; under Frames, the active stance button's rim."], showWhen = function() return ns.SlabGlyphs.CLASSES[ns.class] == true end },
 			{ type = "toggle", key = "crestPower", label = L["Power readout on the crest"], help = L["Your mana, rage or energy as a number in the crest and a thin line round it."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
+			{ type = "toggle", key = "crestEnergy", label = L["Class energy round the crest"],
+				help = L["Light in your tree's colour round the crest: quiet at rest, lively in combat, flaring on procs."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "hubBadge", label = L["Level badge"],
 				help = L["Shows your level on the badge at the foot of the crest."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "hubNumber", label = L["Clear hub level"],
