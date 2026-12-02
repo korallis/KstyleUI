@@ -1,4 +1,4 @@
--- test-unitframes-line.lua: the thin-line unit frame's settings and geometry. With Thin-line frames off (the default) every form, aura key, font, cast placement and rectangle of every frame equals a run without the new keys under both HUD styles; on under Medallions, player, target, pet and target of target resolve to the line form while focus, focus target and boss stay slabs, a plate stays a plate and Frames ignores the switch; the line target reads its own aura family, the player its plain aura keys and the cast bar leaves the frame; the line rectangles sit as Birg's places expect (a 70-unit disc centred 2 inside the outer end of a 224 x 36 band, a 2-unit health line across the lane, a 0.41 power line from the disc, the name above, the target's debuffs 38 beyond its disc on the axis; a 45-unit disc and the name under the line on a 102 x 12 band), no rectangle is stored under two keys, a top text bar shifts each one once (by hand for every line frame, with the target's debuff row tagged to follow the body and kept on the disc's axis, and through the real layout for the player), and stored power-above, detached-power and health-height values change nothing; Medallion:SetPlaque sizes the plaque and nil restores it.
+-- test-unitframes-line.lua: the thin-line unit frame's settings and geometry. With Thin-line frames off (the default) every form, aura key, font, cast placement and rectangle of every frame equals a run without the new keys under both HUD styles; on under Medallions, player, target, pet and target of target resolve to the line form while focus, focus target and boss stay slabs, a plate stays a plate and Frames ignores the switch; the line target reads its own aura family, the player its plain aura keys and the cast bar leaves the frame; the line rectangles sit as Birg's places expect (a 70-unit disc centred 2 inside the outer end of a 224 x 36 band, a 2-unit health line across the lane, a 0.41 power line from the disc, the name above, the target's debuffs 38 beyond its disc on the axis; a 45-unit disc and the name under the line on a 102 x 12 band), no rectangle is stored under two keys, a top text bar shifts each one once (by hand for every line frame, with the target's debuff row tagged to follow the body and kept on the disc's axis, and through the real layout for the player and for the target, whose debuff row stays on the disc's axis), and stored power-above, detached-power and health-height values change nothing; Medallion:SetPlaque sizes the plaque and nil restores it.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local LINED = { player = true, target = true, pet = true, targettarget = true }
@@ -132,16 +132,20 @@ assert(Settings.AuraRows("player") and Settings.AuraKey("target", "auraSize") ==
 assert(Settings.CastOnFrame("player"), "off, the player's cast bar sits on its frame")
 noErrors("off")
 
--- Until the line renderer (ns.Line) loads, an imported switch still draws slabs.
-assert(ns.Line == nil, "no line renderer loads yet")
-Write("lineFrames", true)
-for _, kind in ipairs(U.KINDS) do
-	assert(Settings.Form(kind) == "slab", kind .. " stays a slab without the line renderer")
+-- Without the line renderer (ns.Line), a stored switch still draws slabs. The value is set in the saved table, with
+-- no restyle, because a restyle would reach the missing renderer.
+do
+	local renderer = assert(ns.Line, "Line.lua loads the line renderer")
+	ns.Line = nil
+	Settings.Module().lineFrames = true
+	for _, kind in ipairs(U.KINDS) do
+		assert(Settings.Form(kind) == "slab", kind .. " stays a slab without the line renderer")
+	end
+	assert(Settings.CastOnFrame("player") and Settings.AuraRows("player"), "and keeps its Medallions cast bar and aura rows")
+	Settings.Module().lineFrames = false
+	ns.Line = renderer
 end
-assert(Settings.CastOnFrame("player") and Settings.AuraRows("player"), "and keeps its Medallions cast bar and aura rows")
-Write("lineFrames", false)
 noErrors("switch on without the renderer")
-ns.Line = {}
 
 -- On under Medallions.
 Write("player.medallionsAuras", true)
@@ -310,6 +314,16 @@ do
 	assert(g.health.y > bar.h and g.name.y >= bar.h, "the line and its name sit below the text bar")
 	Write("player.textBar", false)
 	Write("player.textBarPlace", "BOTTOM")
+	Write("target.textBar", true)
+	Write("target.textBarPlace", "TOP")
+	view = ns.Frames.Get("target").views[1]
+	g, bar = view.geometry, view.barRect
+	local size = Settings.Value("target", "auraSize")
+	assert(g and g.form == "line" and bar and bar.y == 0 and bar.h > 0 and g.aura, "the line target lays a text bar out at its top, with its side debuff row")
+	near(g.aura.y + size / 2, g.medal.y + g.medal.h / 2, "the target's debuff row stays on the disc's axis under a top text bar")
+	near(g.aura.x, g.medal.x + g.medal.w + 38, "the target's debuff row stays 38 beyond the drawn disc under a top text bar")
+	Write("target.textBar", false)
+	Write("target.textBarPlace", "BOTTOM")
 end
 noErrors("on")
 

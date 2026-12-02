@@ -295,7 +295,7 @@ function Indicators.Layout(view, g, s)
 	local fresh = view.socketS ~= s
 	if fresh then
 		local layouts = K.Setup.Layouts
-		view.socketS, view.rimSnap = s, Snap(view, Geometry.SLAB_FIT.socket)
+		view.socketS, view.rimSnap, view.restingFont = s, Snap(view, Geometry.SLAB_FIT.socket), Settings.Font(view.kind, "level")
 		view.rowClear = (view.kind == "player" or view.kind == "target") and layouts.MEDALLIONS_UNITS.cast[1] / 2 - layouts.MEDALLIONS_RING / 2 - layouts.MEDALLIONS_UNITS.reach or 0
 	end
 	view.rim = g.form == "slab" and g.medal and s.fittedSlabs and view.rimSnap or nil
@@ -310,8 +310,7 @@ function Indicators.Layout(view, g, s)
 		local side = (key ~= "resting" or not s.resting) and p.size or 0
 		icon:SetSize(side, side)
 		if key == "resting" then
-			local path = Settings.Font(view.kind, "level")
-			Widgets.ApplyFont(icon, path, size, "OUTLINE")
+			Widgets.ApplyFont(icon, view.restingFont, size, "OUTLINE")
 		end
 	end
 	view.spots, view.timerSide = spots, TimerSide(view, g, s, spots)

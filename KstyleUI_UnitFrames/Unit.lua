@@ -162,7 +162,9 @@ function Unit.HealthColor(view, unit, flagsChanged)
 	elseif s.healthColor == "health" and ShareCurves() then
 		view.healthByShare = true
 	else
-		r, g, b = UnitColor(unit, (s.healthColor == "health" or view.form == "slab" and s.healthColor == "hud" and unit == "player") and "class" or s.healthColor)
+		local medal = ns.Settings.MEDAL[view.form]
+		local source = (s.healthColor == "health" or medal and s.healthColor == "hud" and unit == "player") and "class" or s.healthColor
+		r, g, b = UnitColor(view.form == "line" and view.kind == "pet" and source == "class" and "player" or unit, source)
 	end
 	if not view.healthByShare then SetColor(view.health, r, g, b, s.healthAlpha) end
 	local reaction = UnitReaction and UnitReaction(unit, "player")
@@ -464,6 +466,7 @@ function Unit.Health(view, unit, instant)
 	if form ~= "plate" then
 		Unit.Glow(view, unit)
 		ns.Slab.Health(view, unit)
+		if form == "line" then ns.Line.Health(view, unit) end
 	end
 	Unit.Prediction(view, unit)
 end
@@ -653,7 +656,7 @@ local function BoundName(view, bound)
 	view.nameBound = bound
 	if g and g.nameAuto and g.nameRoom then
 		local width = K.Widgets.Snap(view.name, g.nameRoom)
-		if g.form == "slab" then
+		if ns.Settings.MEDAL[g.form] then
 			width = math.max(K.Widgets.Border(view.name), width)
 			view.name:SetShown(g.nameRoom > 0)
 		end
@@ -665,7 +668,8 @@ local function SetName(view, name)
 	local text = view.name
 	local path, full, flags = ns.Settings.Font(view.kind, "name")
 	ns.Slab.Caption(view)
-	if view.form == "slab" and text.ClearText then text:ClearText() end
+	local medal = ns.Settings.MEDAL[view.form]
+	if medal and text.ClearText then text:ClearText() end
 	K.Widgets.Fitted(text, false)
 	SetFont(text, path, full, flags)
 	if IsSecret(name) then
@@ -686,7 +690,7 @@ local function SetName(view, name)
 	end
 	local width, room = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth(), view.geometry and view.geometry.nameRoom or text:GetWidth()
 	local nameFloor
-	if view.form == "slab" and Number(width) and Number(room) and room > 0 then
+	if medal and Number(width) and Number(room) and room > 0 then
 		local pixel = K.Widgets.Border(text)
 		local _, size = text:GetFont()
 		nameFloor = math.min(size, math.ceil(9 / (K.Scale.AppliedUserScale() * K.Scale.Pixel(1)) - 1e-6) * pixel)
@@ -698,9 +702,9 @@ local function SetName(view, name)
 			if not Number(width) then break end
 		end
 	end
-	if Number(width) and Number(room) and room > 0 and width > room and not (view.form == "slab" and ns.Settings.Module().stableSlabNames ~= false) then
+	if Number(width) and Number(room) and room > 0 and width > room and not (medal and ns.Settings.Module().stableSlabNames ~= false) then
 		local limit = math.max(nameFloor or 0, math.min(bodySize, full))
-		if view.form == "slab" then
+		if medal then
 			local _, size = text:GetFont()
 			limit = math.min(limit, size)
 			K.Widgets.Fitted(text)
@@ -709,7 +713,7 @@ local function SetName(view, name)
 		text:SetText(name)
 		width = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth()
 		local _, actual = text:GetFont()
-		if view.form ~= "slab" and Number(width) and width > room and Number(actual) and actual > limit then
+		if not medal and Number(width) and width > room and Number(actual) and actual > limit then
 			K.Widgets.Fitted(text)
 			local pixel = K.Widgets.FontSize(text, 0)
 			SetFont(text, bodyPath, math.max(pixel, actual - pixel), flags)
@@ -898,6 +902,9 @@ function Unit.Level(view, unit)
 		ns.Slab.Level(view, unit)
 		Unit.Caption(view, unit)
 		return
+	elseif view.form == "line" then
+		ns.Line.Level(view, unit)
+		return
 	end
 	Rank(view, unit)
 	if view.form and view.form ~= "plate" then
@@ -967,7 +974,7 @@ local function ClassIcon(texture, unit, s)
 end
 
 function Unit.Portrait(view, unit)
-	if view.form == "slab" then
+	if ns.Settings.MEDAL[view.form] then
 		ns.Slab.Portrait(view, unit)
 		return
 	end
