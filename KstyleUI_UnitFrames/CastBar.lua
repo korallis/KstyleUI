@@ -1,4 +1,4 @@
--- CastBar.lua: duration-driven cast bars for player, target, focus and bosses, with icon-free Medallions slabs.
+-- CastBar.lua: duration-driven cast bars for player, target, focus and bosses, with icon-free Medallions slabs and thin bars for the thin-line frames.
 local _, ns = ...
 
 local K = KstyleUI
@@ -37,6 +37,7 @@ local CAPTION_BAR = { above = 14, below = 14, inside = 14 }
 local CAPTION_OFFSET = { above = 0, below = 0.5, inside = 0 }
 local CAPTION_GAP = { above = 1, below = 3.5, inside = 0 }
 local CAPTION_TIMER_EM = { elapsed = 6.2, remaining = 3 }
+local THIN_GAP = 7
 local MS = 1000
 local LIMITS = { minWidth = 6, minHeight = 6, maxWidth = 640, maxHeight = 640 }
 local LINE_BAR = 4
@@ -472,10 +473,20 @@ local function Lined(cb)
 	return form ~= "plate" and form ~= "column"
 end
 
+local function Thin(cb, medallions)
+	return medallions and not cb.attached and Settings.LINE[cb.kind] == true and Settings.CAST_ELEMENTS[cb.kind] ~= nil and Settings.Form(cb.kind) == "line"
+end
+
 local function Form(cb)
-	cb.medal = K.HudStyle.Current() == "medallions"
-	cb.line = not cb.medal and Lined(cb)
-	cb.mode = not cb.medal and Caption(cb) or nil
+	local medallions = K.HudStyle.Current() == "medallions"
+	cb.thin = Thin(cb, medallions)
+	cb.medal = medallions and not cb.thin
+	cb.line = not medallions and Lined(cb)
+	if cb.thin then
+		cb.mode = Settings.Value(cb.kind, "castbarInside") and "inside" or "below"
+	else
+		cb.mode = not cb.medal and Caption(cb) or nil
+	end
 	cb.iconRight, cb.showTotal = Settings.Value(cb.kind, "castbarIconRight"), cb.kind == "player" and Settings.Value(cb.kind, "castbarTotal")
 	cb.lagText = cb.kind == "player" and Settings.Value(cb.kind, "castbarLagText")
 	if cb.medalOn == cb.medal then
@@ -607,17 +618,19 @@ local function LayoutCaption(cb, width, height)
 	ShowLock(cb)
 	local size = Settings.FontSize(cb.kind, "cast")
 	local rowH = size + TEXT_EXTRA
-	local gap = CAPTION_GAP[mode]
+	local thin = cb.thin and mode == "below"
+	local gap = thin and THIN_GAP or CAPTION_GAP[mode]
 	local spare = height - gap - rowH
 	local labelOn = inside or spare >= BAR_MIN
-	local barOffset = Snap(cb, CAPTION_OFFSET[mode])
+	local barOffset = thin and 0 or Snap(cb, CAPTION_OFFSET[mode])
 	if above then
 		barOffset = barOffset + Widgets.Snap(frame, K.Scale.Pixel(1) / Widgets.ScaleFactor(frame))
 	end
-	local barH = math.min(CAPTION_BAR[mode], labelOn and not inside and spare or height - barOffset)
+	local barH = thin and (labelOn and spare or height) or math.min(CAPTION_BAR[mode], labelOn and not inside and spare or height - barOffset)
 	local timerOn = labelOn and Settings.Value(cb.kind, "castbarTimer")
 	local em = CAPTION_TIMER_EM[Elapsed(cb) and "elapsed" or "remaining"] + (cb.lagText and LAG_EM or 0)
-	local timerW = timerOn and math.min(math.ceil(em * size), math.floor(width / 2)) or 0
+	local timerW = timerOn and math.min(math.ceil(em * size), math.floor(width / (thin and 3 or 2))) or 0
+	local mirror = thin and timerOn and Snap(cb, timerW) + Snap(cb, TEXT_PAD) or 0
 	local bar = cb.bar
 	bar.opts.width, bar.opts.height = width, barH
 	bar:Restyle()
@@ -644,12 +657,12 @@ local function LayoutCaption(cb, width, height)
 	if inside then
 		cb.text:SetPoint("LEFT", bar, "LEFT", pad + tx + slot, ty)
 	else
-		cb.text:SetPoint(point .. "LEFT", frame, point .. "LEFT", lead + tx + slot, offset + ty)
+		cb.text:SetPoint(point .. "LEFT", frame, point .. "LEFT", lead + tx + slot + mirror, offset + ty)
 	end
-	local textW = math.max(0, width - timerW - 2 * pad - (timerOn and TEXT_PAD or 0) - slot)
+	local textW = math.max(0, width - timerW - 2 * pad - (timerOn and TEXT_PAD or 0) - slot - mirror)
 	cb.textW = Snap(cb, textW)
 	cb.text:SetWidth(cb.textW)
-	cb.text:SetJustifyH("LEFT")
+	cb.text:SetJustifyH(thin and "CENTER" or "LEFT")
 	cb.text:SetShown(labelOn and Settings.Value(cb.kind, "castbarText"))
 	if inside then
 		cb.timer:SetPoint("RIGHT", bar, "RIGHT", mx - pad, my)
@@ -815,7 +828,7 @@ local function BarColor(cb)
 		return c.r, c.g, c.b
 	end
 	local source = Settings.Value(cb.kind, "castbarColor")
-	if cb.medal and cb.kind == "player" and source ~= "custom" then
+	if (cb.medal or cb.thin) and cb.kind == "player" and source ~= "custom" then
 		return K.Theme.Accent()
 	end
 	if source == "custom" then
@@ -1158,7 +1171,9 @@ function CastBars.Restyle(cb)
 	end
 	local caption = cb.mode ~= nil or cb.medal
 	local textPath, timerPath = path, path
-	if caption and Settings.ThemeFont(cb.kind, "cast") then
+	if cb.thin and Settings.ThemeFont(cb.kind, "cast") then
+		textPath, timerPath = Widgets.LabelFace(), (Tokens.Font("number"))
+	elseif caption and Settings.ThemeFont(cb.kind, "cast") then
 		textPath, timerPath = (Tokens.Font("caps")), Lumen.Font("time")
 	end
 	if cb.medal and Widgets.Readability("readableBars") then
@@ -1188,7 +1203,11 @@ function CastBars.Restyle(cb)
 		cb.bar:SetInnerEdge(true, "black")
 		cb.bar:SetFillCursor(not cb.empty and Settings.Value(cb.kind, "castbarSpark"))
 	else
-		cb.bar:SetBarTexture(Settings.Value(cb.kind, "castbarTexture"))
+		if cb.thin then
+			cb.bar:SetBarTexture(Tokens.Texture("barFlat"))
+		else
+			cb.bar:SetBarTexture(Settings.Value(cb.kind, "castbarTexture"))
+		end
 		cb.bar:SetInnerEdge((cb.mode ~= nil or cb.line == true) and cb.bar:FlatTexture(), "castEdge")
 		cb.bar:SetFillCursor(cb.mode ~= nil and cb.kind == "player" and Settings.Value(cb.kind, "castbarSpark"))
 	end
@@ -1511,7 +1530,7 @@ local function Start(cb, channel, update)
 	Notify(cb)
 	if cb.empty then
 		cb.empty = false
-		cb.bar:SetFillCursor(cb.medal and Settings.Value(cb.kind, "castbarSpark"))
+		cb.bar:SetFillCursor((cb.medal or cb.thin and cb.kind == "player") and Settings.Value(cb.kind, "castbarSpark"))
 		Spark(cb)
 	end
 	if cb.caster then
@@ -1707,7 +1726,7 @@ local function Enabled(cb)
 	end
 	local form = Settings.Form(kind)
 	local plate = form == "plate"
-	local separate = kind == "player" and form == "column" or form == "bar" or form == "slab" and Settings.CAST_ELEMENTS[kind] ~= nil
+	local separate = kind == "player" and form == "column" or form == "bar" or Settings.MEDAL[form] and Settings.CAST_ELEMENTS[kind] ~= nil
 	if cb.inline then
 		return not plate and not separate and Settings.Value(kind, "enabled")
 	end
