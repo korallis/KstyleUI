@@ -60,7 +60,7 @@ local function RingOuter()
 end
 
 local function CaptionX()
-	return Format.CAPTION_X + (Face.Round() and PLAQUE_PAD or 0)
+	return Format.CAPTION_X + (Face.Round() and PLAQUE_PAD or Face.Bare() and Format.FRAME or 0)
 end
 
 function Face.MaskPath()
@@ -392,7 +392,7 @@ function Face:Clamp(left, bottom, width, height, rootWidth, rootHeight)
 	if Face.Bare() then
 		top = Face.Outside("zone") and top or 0
 		lower = (Face.Outside("clock") or Face.Outside("coords")) and lower or 0
-		x = (top > 0 or lower > 0) and x or 0
+		x = 0
 	end
 	local margin, origin = Tokens.Size("screenMargin") + (Face.Frame() ~= "classic" and Scale.Pixel(1) or 0), Scale.Origin()
 	return max(margin + x - origin, min(left, rootWidth + origin - margin - x - width)), max(margin + lower, min(bottom, rootHeight - margin - top - height))

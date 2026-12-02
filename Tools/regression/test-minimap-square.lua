@@ -248,6 +248,16 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280
 		if corner == "TOPRIGHT" then
 			assert(math.abs(map.right - inside.right) <= pixel and math.abs(map.top - inside.top) <= pixel,
 				where .. ": with its captions off the bare map stands 17 units from the top and right, at " .. (inside.right - map.right) .. ", " .. (inside.top - map.top))
+			-- A frame switch alone, as a player makes it, puts the map back in the corner: the crest medallion's ring holds it further in.
+			K.Options.Write("Minimap", "frame", "medallion")
+			M.Settle(env)
+			local crest = Box(env, K, ns)
+			assert(inside.right - crest.right > 20 and inside.top - crest.top > 20, where .. ": the crest medallion's ring holds the map further from the corner")
+			K.Options.Write("Minimap", "frame", "square")
+			M.Settle(env)
+			local again = Box(env, K, ns)
+			assert(math.abs(again.right - inside.right) <= pixel and math.abs(again.top - inside.top) <= pixel,
+				where .. ": medallion then square puts the bare map back 17 units from the top and right, at " .. (inside.right - again.right) .. ", " .. (inside.top - again.top))
 		else
 			assert(math.abs(map.left - inside.left) <= pixel and math.abs(map.bottom - inside.bottom) <= pixel,
 				where .. ": with its captions off the bare map stands 17 units from the bottom and left")
@@ -255,8 +265,6 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280
 		AssertBare(env, K, ns, where .. " " .. corner)
 		for _, caption in ipairs({ "zone", "clock", "coords" }) do
 			K.Options.Write("Minimap", caption .. ".shown", true)
-			M.Settle(env)
-			K.Layout.Restore("minimap.main")
 			M.Settle(env)
 			local face = ns.Map.face
 			local moved, room = Box(env, K, ns)
@@ -266,17 +274,26 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280
 			if caption ~= "zone" then
 				assert(text.right <= room.right + pixel, where .. " " .. corner .. ": the " .. caption .. " stays inside the right margin")
 			end
+			-- With no card drawn, a caption lines up with the map's own edge: the zone and coordinates with its left, the clock with its right.
+			if caption == "clock" then
+				assert(math.abs(text.right - moved.right) <= pixel, where .. " " .. corner .. ": the clock ends on the map's right edge, off by " .. (text.right - moved.right))
+			else
+				assert(math.abs(text.left - moved.left) <= pixel, where .. " " .. corner .. ": the " .. caption .. " starts on the map's left edge, off by " .. (text.left - moved.left))
+			end
 			if corner == "TOPRIGHT" and caption == "zone" then
 				assert(moved.top < room.top - 10, where .. ": a shown zone moves the bare map down under it")
 			elseif corner == "BOTTOMLEFT" and caption ~= "zone" then
 				assert(moved.bottom > room.bottom + 5, where .. ": a shown " .. caption .. " lifts the bare map over it")
 			end
 			assert(moved.left >= room.left - pixel and moved.right <= room.right + pixel, where .. ": the map stays inside the margin")
+			if corner == "TOPRIGHT" then
+				assert(math.abs(moved.right - room.right) <= pixel, where .. ": a shown " .. caption .. " keeps the bare map 17 units from the right, at " .. (room.right - moved.right))
+			else
+				assert(math.abs(moved.left - room.left) <= pixel, where .. ": a shown " .. caption .. " keeps the bare map 17 units from the left, at " .. (moved.left - room.left))
+			end
 			K.Options.Write("Minimap", caption .. ".shown", false)
 			M.Settle(env)
 		end
-		K.Layout.Restore("minimap.main")
-		M.Settle(env)
 		local back = Box(env, K, ns)
 		assert(math.abs(back.left - map.left) <= pixel and math.abs(back.top - map.top) <= pixel, where .. " " .. corner .. ": captions off again returns the map to the corner")
 		NoErrors(env, K, where .. " " .. corner)
@@ -364,6 +381,26 @@ do
 	assert(Refreshed("ring") and env.GetMinimapShape() == "ROUND", "square to round places them again")
 	assert(not Refreshed("classic"), "a round frame to another round frame keeps the buttons where they are")
 	assert(not Refreshed("medallion"), "a round frame to another round frame keeps the buttons where they are")
+	-- A HUD style switch changes the shape too under every frame but the square: Frames draws a square map, so the buttons move with it.
+	local count, refresh = 0, lib.Refresh
+	lib.Refresh = function(self, name)
+		count = count + 1
+		return refresh(self, name)
+	end
+	local function Styled(style)
+		count = 0
+		K.Options.Write("HudStyle", "style", style)
+		M.Settle(env)
+		return count
+	end
+	assert(Styled("frames") == 1 and env.GetMinimapShape() == "SQUARE", "Medallions to Frames places the library's buttons again, once")
+	assert(Styled("medallions") == 1 and env.GetMinimapShape() == "ROUND", "Frames to Medallions places them again, once")
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	assert(Styled("frames") == 0 and Styled("medallions") == 0, "with the square saved, a style switch keeps the square and the buttons where they are")
+	lib.Refresh = refresh
+	K.Options.Write("Minimap", "frame", "medallion")
+	M.Settle(env)
 	env.SetCombat(true)
 	K.Options.Write("Minimap", "frame", "square")
 	M.Settle(env)
@@ -375,4 +412,4 @@ do
 	NoErrors(env, K, "combat")
 end
 
-print("minimap square ok: the new choice, three old frames unchanged under both styles, bare pieces, the screen corner on four screens, first show, shape and combat")
+print("minimap square ok: the new choice, three old frames unchanged under both styles, bare pieces, the screen corner on four screens, captions on the map edge, first show, shape, style and combat")
