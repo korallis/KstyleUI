@@ -68,6 +68,8 @@ Settings.FORMS = {
 Settings.CAP_LABELS = { focus = L["Focus"], boss = L["Boss"] }
 
 Settings.COLUMN = { player = true, target = true }
+Settings.LINE = { player = true, target = true, pet = true, targettarget = true }
+Settings.MEDAL = { slab = true, line = true }
 
 Settings.CASTBAR = { player = true, target = true, focus = true, boss = true, pet = true }
 Settings.CAST_ELEMENTS = { player = "unitframes.castbar.player", target = "unitframes.castbar.target" }
@@ -226,6 +228,7 @@ Settings.defaults = {
 	cleanLowRing = true,
 	slabCaps = true,
 	fittedSlabs = true,
+	lineFrames = false,
 	predictionTint = true,
 	castbarOnFrame = true,
 	edit = "player",
@@ -523,10 +526,11 @@ local ROWS = {
 	target = { auraPosition = "ABOVE", auraGrowth = "LEFT_UP", auraSize = 28, auraSpacing = 2, auraColumns = 6, auraRows = 2 },
 }
 local SLAB, BOTH = { target = { auraSize = 22, auraSpacing = 2, auraColumns = 6, auraGrowth = "LEFT_DOWN" } }, { target = { auraRows = 1 } }
+local LINE_AURA = { target = { auraPosition = "SIDE", auraGrowth = "RIGHT_DOWN", auraSize = 35, auraSpacing = 5, auraColumns = 5, auraRows = 1 } }
 
 local DERIVED = { auras = true, auraFilter = true, threatPercentPosition = true }
 Settings.LAYOUT_KEY = {}
-for layout, kinds in pairs({ rows = ROWS, slab = SLAB, rowsBoth = BOTH }) do
+for layout, kinds in pairs({ rows = ROWS, slab = SLAB, rowsBoth = BOTH, line = LINE_AURA }) do
 	for kind, keys in pairs(kinds) do
 		for key, value in pairs(keys) do
 			local name = layout .. key:gsub("^a", "A")
@@ -536,13 +540,19 @@ for layout, kinds in pairs({ rows = ROWS, slab = SLAB, rowsBoth = BOTH }) do
 	end
 end
 
+local function Lined(kind)
+	return Settings.LINE[kind] == true and Settings.Module().lineFrames == true and Settings.Form(kind) == "line"
+end
+
 function Settings.AuraRows(kind)
-	return ROWS[kind] ~= nil and K.HudStyle.Current() == "medallions" and Settings.Module().auraLayout ~= "fan"
+	return ROWS[kind] ~= nil and K.HudStyle.Current() == "medallions" and Settings.Module().auraLayout ~= "fan" and not Lined(kind)
 end
 
 function Settings.AuraKey(kind, key)
 	local rows, slab, both = ROWS[kind], SLAB[kind], BOTH[kind]
 	if not (rows and rows[key]) then return key end
+	local line = LINE_AURA[kind]
+	if line and line[key] and Lined(kind) then return line[key] end
 	if Settings.AuraRows(kind) then return both and both[key] and Settings.Value(kind, "auraFilter") == "both" and both[key] or rows[key] end
 	return slab and slab[key] and Settings.Form(kind) == "slab" and slab[key] or key
 end
@@ -669,6 +679,9 @@ local LUMEN_ROLES = { name = "names", health = "number", power = "number", level
 local SLAB_TEXT = { name = { 10, label = true }, health = { 15 }, power = { 12, role = "number" }, level = { 10, label = true }, aura = { 10 } }
 local SLAB_MINI_NAME = 9
 local SLAB_MINI = { targettarget = true, focustarget = true }
+local LINE_TEXT = { name = { 13, label = true }, health = { 15 }, power = { 12, role = "number" }, level = { 10, label = true }, aura = { 10 } }
+local LINE_MINI_NAME = 11
+local LINE_MINI = { pet = true, targettarget = true }
 
 function Settings.Role(kind, element)
 	local role, form = LUMEN_ROLES[element], Settings.Form(kind)
@@ -686,7 +699,7 @@ function Settings.Font(kind, element)
 	end
 	local style = type(own.fonts) == "table" and type(own.fonts[element]) == "table" and own.fonts[element] or default
 	local role, form = Settings.Role(kind, element)
-	local slab = form == "slab" and SLAB_TEXT[element]
+	local slab = form == "slab" and SLAB_TEXT[element] or form == "line" and LINE_TEXT[element]
 	local path
 	local font = style.font
 	if not K.Theme.FollowsKit(font) then
@@ -702,7 +715,8 @@ function Settings.Font(kind, element)
 		size = default.size
 	end
 	if slab then
-		size = (SLAB_MINI[kind] and element == "name" and SLAB_MINI_NAME or slab[1]) * size / default.size
+		local mini = element == "name" and (form == "line" and LINE_MINI[kind] and LINE_MINI_NAME or form == "slab" and SLAB_MINI[kind] and SLAB_MINI_NAME)
+		size = (mini or slab[1]) * size / default.size
 	end
 	return path, size * K.Theme.FontScale(), OutlineFlags(style.outline == "INHERIT" and (K.Widgets.Readability("worldText") and "OUTLINE" or "NONE") or style.outline), style.outline
 end
@@ -736,6 +750,7 @@ function Settings.Form(kind)
 		return "plate"
 	end
 	if K.HudStyle.Current() == "medallions" then
+		if ns.Line ~= nil and Settings.LINE[kind] and Settings.Module().lineFrames == true then return "line" end
 		return "slab"
 	end
 	if kind == "target" and style == "bar" then
@@ -749,7 +764,7 @@ end
 
 function Settings.CastOnFrame(kind)
 	local key = Settings.CAST_ELEMENTS[kind]
-	if not (key and K.HudStyle.Current() == "medallions" and Settings.Module().castbarOnFrame ~= false) then return false end
+	if not (key and K.HudStyle.Current() == "medallions" and Settings.Module().castbarOnFrame ~= false) or Lined(kind) then return false end
 	local el = K.Layout.Element(key)
 	local s, d = el and el.settings, el and el.default
 	return not (s and d and (s.anchor ~= d.anchor or s.x ~= d.x or s.y ~= d.y or s.attachTo ~= d.attachTo or s.shown ~= d.shown or s.link ~= nil))

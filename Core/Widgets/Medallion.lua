@@ -149,9 +149,9 @@ function Medallion:Layout(size, plaqueSide)
 		self.plaque:Hide()
 		return
 	end
-	local px = Widgets.Border(self)
+	local px, share, font = Widgets.Border(self), self.plaqueShare or PLAQUE_SHARE, self.plaqueFont or PLAQUE_FONT
 	local least = Widgets.FontSize(self.levelText, math.ceil(LEVEL_FLOOR / (Scale.AppliedUserScale() * Scale.Pixel(1)) - 1e-6) * px)
-	local s = math.max(Snap(self, size * PLAQUE_SHARE), math.ceil(least / PLAQUE_FONT / px - 1e-6) * px)
+	local s = math.max(Snap(self, size * share), math.ceil(least / font / px - 1e-6) * px)
 	local along = plaqueSide == "RIGHT" and 1 - PLAQUE_ALONG or PLAQUE_ALONG
 	self.plaque:ClearAllPoints()
 	self.plaque:SetPoint("CENTER", self, "TOPLEFT", Snap(self, size * along), -Snap(self, size * PLAQUE_DOWN))
@@ -159,8 +159,12 @@ function Medallion:Layout(size, plaqueSide)
 	self.levelText:ClearAllPoints()
 	self.levelText:SetPoint("CENTER", self.plaque, "CENTER")
 	self.levelText:SetSize(s, s)
-	Widgets.ApplyFont(self.levelText, (Tokens.Font("number")), math.max(1, s * PLAQUE_FONT), "")
+	Widgets.ApplyFont(self.levelText, (Tokens.Font("number")), math.max(1, s * font), "")
 	self.plaque:Show()
+end
+
+function Medallion:SetPlaque(share, font)
+	self.plaqueShare, self.plaqueFont = share, font
 end
 
 function Medallion:SetUnit(unit, cut)
