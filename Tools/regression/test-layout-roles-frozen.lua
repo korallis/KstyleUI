@@ -22,9 +22,15 @@ assert(Dump.Num(-0) == "0" and Dump.Num(1e-12) == "0", "zero has one spelling")
 assert(Dump.Num(1 / 3) == "0.3333333333", "ten significant digits, got " .. Dump.Num(1 / 3))
 assert(Dump.Num(2.5e21) == "2.5e+21" and Dump.Num(-4e-7) == "-4e-7", "exponents drop leading zeros, got " .. Dump.Num(2.5e21) .. " and " .. Dump.Num(-4e-7))
 assert(Dump.Num(math.huge) == "inf" and Dump.Num(0 / 0) == "nan", "infinity and NaN have one spelling")
-assert(Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }) == "{1=false,a=[2,3],b=1}", "tables print with sorted keys and lists in order, got " .. Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }))
+assert(Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }) == "{[1]=false,a=[2,3],b=1}", "tables print with sorted keys and lists in order, got " .. Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }))
 assert(table.concat(Dump.Diff({ a = false, b = 2, c = { d = 1, e = 4 } }, { a = false, b = 3, c = { d = 1 } }, "S", {}), " ") == "S.b=2 S.c.e=4",
 	"a profile prints only what differs from its defaults, a false default included")
+-- A value that changes type changes the text: a role setting written as "true" where its default is true is skipped
+-- by Setup.Apply, so the two must not print alike.
+assert(Dump.Ser(true) ~= Dump.Ser("true") and Dump.Ser(1) ~= Dump.Ser("1") and Dump.Ser({ [1] = 0, x = 0 }) ~= Dump.Ser({ ["1"] = 0, x = 0 }),
+	"a boolean, a number and a number key print apart from the same text as a string")
+assert(Dump.Ser("a\"b\nc") == "\"a\\\"b\\\nc\"", "a string prints quoted and escaped, got " .. Dump.Ser("a\"b\nc"))
+assert(table.concat(Dump.Diff({ a = "true", b = 1 }, { a = true, b = "1" }, "S", {}), " ") == "S.a=\"true\" S.b=1", "a value of another type differs from its default")
 assert(Dump.Kind("Tank frames 1920x1080 applied") == "applied" and Dump.Kind("Tank medallions 1920x1080 switched") == "applied"
 	and Dump.Kind("Tank frames * plain") == "core", "applied and switched blocks belong to the applied test")
 

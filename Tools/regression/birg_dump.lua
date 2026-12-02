@@ -171,7 +171,8 @@ end
 
 -- Text. Numbers print with ten significant digits, so a reordered sum that moves only the last bits of a double
 -- does not count as a move; zero has one spelling and exponents drop leading zeros, so Windows and POSIX print
--- the same text. Tables print with their keys sorted.
+-- the same text. Strings print quoted and number keys in brackets, so true, "true", 1 and "1" print apart. Tables
+-- print with their keys sorted.
 local function Num(v)
 	if v ~= v then return "nan" end
 	if v == math.huge then return "inf" end
@@ -191,7 +192,7 @@ local function Ser(v, depth)
 	local t = type(v)
 	if t == "nil" then return "-" end
 	if t == "number" then return Num(v) end
-	if t == "string" then return v end
+	if t == "string" then return string.format("%q", v) end
 	if t == "boolean" then return v and "true" or "false" end
 	if t ~= "table" then return t end
 	depth = depth or 0
@@ -212,7 +213,7 @@ local function Ser(v, depth)
 	end
 	table.sort(keys, Before)
 	for i, k in ipairs(keys) do
-		out[i] = (type(k) == "number" and Num(k) or tostring(k)) .. "=" .. Ser(v[k], depth + 1)
+		out[i] = (type(k) == "number" and "[" .. Num(k) .. "]" or tostring(k)) .. "=" .. Ser(v[k], depth + 1)
 	end
 	return "{" .. table.concat(out, ",") .. "}"
 end
@@ -303,7 +304,19 @@ local function Crest(K) return K.Store.Module("Crest") end
 -- Setup.Apply writes for the Light setup with the action bars chosen under Medallions (Core/Setup/Setup.lua, Apply).
 -- Loose holds the switches that move one element each and cannot hide one another: the cooldown rows and the swing
 -- timer detached from the HUD, combat text free of the lanes, and the third bar not yet finished. The data bars
--- dock under the action bars by default, so plain is the docked strip.
+-- dock under the action bars by default, so plain is the docked strip. Detached, detachedfives and light set the
+-- slab switch alone, as a profile saved before the switch existed holds it (slabApplied "unset"); split and
+-- splitfives hold the action bars as the module's own controls leave them (Controlled below): the slab detached,
+-- after Three rows of five for splitfives, with slabApplied "detached" and each HUD style's own bar values.
+local Controlled
+local function Split(kind)
+	return function(K, style)
+		local bars = K.Store.Module("ActionBars")
+		for key, value in pairs(Controlled(kind)[style]) do
+			bars[key] = CoreEnv.DeepCopy(value)
+		end
+	end
+end
 local STATES = {
 	{ name = "plain", set = function() end },
 	{ name = "rows", screens = { ANCHOR, "5120x1440-spread" }, set = function(K, class) ExtraBars(K, class, "rows") end },
@@ -311,6 +324,8 @@ local STATES = {
 	{ name = "fives", screens = { "2383x1540", "5120x1440-spread" }, set = function(K, class) ExtraBars(K, class, "fives") end },
 	{ name = "detachedfives", set = function(K, class) Bars(K).slab = false Crest(K).placement = "free" ExtraBars(K, class, "fives") end },
 	{ name = "detached", set = function(K) Bars(K).slab = false end },
+	{ name = "split", set = function() end, style = Split("split") },
+	{ name = "splitfives", set = function() end, style = Split("splitfives") },
 	{ name = "light", set = function(K)
 		K.Store.Module("Setup").light = true
 		Bars(K).slab = false
@@ -381,6 +396,35 @@ local function Errors(env, K, where)
 	if #env._errors > 0 or count > 0 then
 		error(where .. ": the addon raised " .. tostring(env._errors[1] or (count .. " errors")), 0)
 	end
+end
+
+-- Controlled(kind) -> the ActionBars settings under each HUD style after the player's own controls, read once from a
+-- boot of every addon at 1920x1080 with the module on: Three rows of five picked for splitfives, then Join bars 1
+-- and 2 turned off, then the HUD style switched to Frames, which puts the bars' own values back (ns.ApplyJoin).
+local controlled = {}
+Controlled = function(kind)
+	if controlled[kind] then return controlled[kind] end
+	local Suite = dofile("Tools/regression/suite_env.lua")
+	local env, K = Suite.New(nil, 1920, 1080)
+	K.Modules.Enable("ActionBars")
+	env.RunTimers()
+	if kind == "splitfives" then
+		K.Options.Write("ActionBars", "extraBarsLayout", "fives")
+		env.RunTimers()
+	end
+	K.Options.Write("ActionBars", "slab", false)
+	env.RunTimers()
+	local out = {}
+	for _, style in ipairs(STYLES) do
+		K.Options.Write("HudStyle", "style", style)
+		env.RunTimers()
+		out[style] = CoreEnv.DeepCopy(K.Store.Module("ActionBars"))
+	end
+	Errors(env, K, kind)
+	assert(out.medallions.slabApplied == "detached" and out.frames.slabApplied == "detached", kind .. ": the module detached the slab")
+	assert(kind ~= "splitfives" or out.medallions.extraBarsApplied == "fives", kind .. ": the module applied Three rows of five")
+	controlled[kind] = out
+	return out
 end
 
 local function Boot(screen, state)
@@ -568,6 +612,11 @@ local function Core(state, screen, want, out)
 	for _, style in ipairs(STYLES) do
 		K.Options.Write("HudStyle", "style", style)
 		env.RunTimers()
+		if state.style then
+			state.style(K, style)
+			K.Callbacks.Fire("ModuleChanged")
+			env.RunTimers()
+		end
 		for _, role in ipairs(ROLES) do
 			RoleSettings(K, role)
 			K.Options.Write("Layout", "preset", role)
@@ -585,10 +634,23 @@ end
 
 -- Applied blocks ----------------------------------------------------------------------------------------------
 
+-- The setup window's choice. The Light card is picked as a player picks it: Setup.PickLight turns every module off,
+-- and Action Bars is chosen. Before that Apply, a module left unchosen gets a setting the DPS layout writes and a
+-- saved place of its own, so the block shows the Light setup leaves both alone.
 local function Choice(K, role, style)
+	if role == "Light" then
+		local height = K.Options.Read("GroupFrames", "party.height")
+		K.Options.Write("GroupFrames", "party.height", height + 7)
+		K.Layout.Save("groupframes.party", { anchor = "LEFT", x = 41, y = 63 })
+		K.Setup.PickLight(true)
+		local choice = K.Setup.Choice()
+		assert(choice.light and choice.modules.GroupFrames == false, "Setup.PickLight picks the Light card with every module off")
+		choice.modules.ActionBars = true
+		choice.hudStyle = style
+		return choice
+	end
 	local choice = K.Setup.NewChoice()
-	choice.layout = role == "Light" and "DPS" or role
-	choice.light = role == "Light"
+	choice.layout = role
 	choice.hudStyle = style
 	return choice
 end
