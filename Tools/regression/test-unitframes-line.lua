@@ -222,6 +222,16 @@ do
 	assert(select(1, Geometry.Reach({ form = "line", kind = "player" })) == 33 and select(2, Geometry.Reach({ form = "line", kind = "target" })) == 33, "the line disc reaches 33 past the band's outer end")
 	assert(select(1, Geometry.Reach({ form = "line", kind = "pet" })) == 20.5 and select(2, Geometry.Reach({ form = "line", kind = "targettarget" })) == 20.5, "the small disc reaches 20.5 past the band")
 	assert(select(1, Geometry.Reach({ form = "slab", kind = "player" })) == 41, "the slab's reach is unchanged")
+	near(select(1, Geometry.Reach({ form = "line", kind = "player" }, 58)), 70 * 1.22 / 2 - 2, "in a taller box the reach follows the grown disc")
+	near(select(1, Geometry.Reach({ form = "line", kind = "pet" }, 6)), 20.5, "in a shorter box the reach keeps the disc's size")
+	local s = Settings.Snapshot("target")
+	local size, g = SIZES.target, Frame("target")
+	local row = s.auraColumns * s.auraSize + (s.auraColumns - 1) * s.auraSpacing
+	assert(s.auras and s.auraPosition == "SIDE" and row == 195, "the line target's debuff row is five 35-unit tiles, spacing 5")
+	near(select(2, Geometry.Reach(s, size[2])), g.aura.x + row - size[1], "the target's reach covers its whole debuff row")
+	near(select(2, Geometry.Reach(s, size[2])), 266, "the row stands 266 past the band's outer end")
+	s.auras = false
+	near(select(2, Geometry.Reach(s, size[2])), 33, "with its auras off only the disc reaches past the band")
 end
 
 -- No rectangle under two keys; a top text bar shifts each once.

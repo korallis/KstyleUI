@@ -709,15 +709,19 @@ local function LineFrame(out, s, width, height, scale)
 	end
 end
 
-function Geometry.Reach(s)
+function Geometry.Reach(s, height)
 	if Settings.MEDAL[s.form] then
 		local line = s.form == "line"
 		local spec = (line and LINE or SLAB)[s.kind]
 		if not (spec and spec.d) then
 			return 0, 0
 		end
-		local over = spec.d / 2 - (line and LINE_PAD or SLAB_PAD).centre
+		local d = line and spec.d * min(LINE_PAD.grow, max(1, (height or spec.h) / spec.h)) or spec.d
+		local over = d / 2 - (line and LINE_PAD or SLAB_PAD).centre
 		if spec.side == "RIGHT" then
+			if line and s.auras and s.auraPosition == "SIDE" and (s.auraColumns or 0) > 0 then
+				over = over + LINE_PAD.auraGap + s.auraColumns * (s.auraSize or 0) + (s.auraColumns - 1) * (s.auraSpacing or 0)
+			end
 			return 0, over
 		end
 		return over, 0

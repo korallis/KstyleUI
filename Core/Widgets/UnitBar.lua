@@ -379,6 +379,10 @@ function Bar:SetFinish(finish)
 	if finish == "line" then
 		self.lineGlass, self.glassMode = self.glassMode, nil
 		self:PlaceGlass()
+		if self.sparkAnim then
+			self.sparkAnim:Stop()
+			self.sparkFrame:Hide()
+		end
 	elseif was == "line" then
 		self.glassMode, self.lineGlass = self.lineGlass, nil
 		self.under.edgeHard:Show()

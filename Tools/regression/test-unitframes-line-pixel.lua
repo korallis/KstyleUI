@@ -59,6 +59,8 @@ for _, screen in ipairs(SCREENS) do
 	plain:SetHealth(env.Secret(1000), true)
 	plain:SetHealth(env.Secret(600))
 	assert(plain.sparkFrame:IsShown() and plain.sparkAnim:IsPlaying(), where .. ": a default bar's moving fill lights its spark")
+	plain:SetFinish("line")
+	assert(not plain.sparkFrame:IsShown() and not plain.sparkAnim:IsPlaying(), where .. ": entering the line puts out a spark already playing")
 	bar:SetBarRange(0, env.Secret(1000))
 	bar:SetHealth(env.Secret(1000), true)
 	bar:SetHealth(env.Secret(600))
