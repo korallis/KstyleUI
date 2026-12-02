@@ -11,7 +11,7 @@ ns.SlabPower = Power
 local OWNER = "ActionBars.SlabPower"
 local GAUGE, BODY, GLASS, NUMBER = 148, 120, 119, 26
 local GAP = 40 / 360
-local PERCENT = "%.0f"
+local PERCENT, WHOLE, SHORT = "%.0f", "%d", 1000
 local SHOWS = { both = true, number = true, line = true }
 local NUMBERS = { auto = true, value = true, percent = true }
 local state = { enabled = false, shown = false, listening = false }
@@ -83,6 +83,7 @@ local function BuildGauge(hub)
 	bar:SetValue(0)
 	state.track = Art(bar, "BACKGROUND", 0, "crestGauge", GAUGE)
 	Widgets.Tint(state.track, "medSocketLip")
+	bar:GetStatusBarTexture():SetDrawLayer("ARTWORK", 0)
 	if Radial(bar) then
 		bar:SetRenderMode(Enum.StatusBarRenderMode.Radial)
 		Gap(bar:GetStatusBarTexture())
@@ -183,7 +184,12 @@ local function Feed(event, _, token)
 		if state.percent then
 			state.text:SetFormattedText(PERCENT, Widgets.WholePercent(UnitPowerPercent("player", kind, false, state.hundred)))
 		else
-			state.text:SetText(Widgets.ShortNumber(UnitPower("player", kind)))
+			local value = UnitPower("player", kind)
+			if not IsSecret(value) and type(value) == "number" and value >= 0 and value < SHORT then
+				state.text:SetFormattedText(WHOLE, value)
+			else
+				state.text:SetText(Widgets.ShortNumber(value))
+			end
 		end
 	end
 end

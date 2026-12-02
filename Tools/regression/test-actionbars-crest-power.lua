@@ -8,7 +8,8 @@
 -- shown and hidden, Frames, its own rule in and out of combat and a Free crest's element. While no orb piece shows, a
 -- stand-in glass body fills the opening, also while the medals are locked in combat. Without the Radial render mode the
 -- gauge falls back to the texture's own radial percent, and without curves to the number alone, with no error. The
--- number keeps the text floor at an element scale of 0.5 and 2, and twenty events a second allocate nothing.
+-- number keeps the text floor at an element scale of 0.5 and 2, and twenty events a second allocate nothing, with
+-- secret power or with a plain value under 1,000 (the client formats it; from 1,000 the abbreviator builds the text).
 local R = dofile("Tools/regression/ranged_env.lua")
 local Clean = R.Clean
 
@@ -116,8 +117,15 @@ end
 
 local function Value(region) return (region._state.Value or {})[1] end
 local function Range(region) return (region._state.MinMaxValues or {})[2] end
-local function Text(text) return text._lastText and text._lastText[1] end
 local function Formatted(text) return text._lastText end
+-- The number as the player reads it: a plain value under 1,000 goes to SetFormattedText("%d") so the client formats
+-- it and no Lua string is built; anything else is the abbreviator's text, given to SetText.
+local function Text(text)
+	local last = text._lastText
+	if last and rawequal(last[1], "%d") then return string.format("%d", last[2]) end
+	return last and last[1]
+end
+local function Layer(region) return (region._state.DrawLayer or {})[1] end
 
 -- Off by default: no piece built, no gauge art loaded, no event held; its rule is Never and its two dropdowns are hidden.
 local env, K, ns = New()
@@ -161,6 +169,7 @@ do
 	local lr, lg, lb = K.Tokens.Color("medSocketLip")
 	Same(r, g, b, lr, lg, lb, "the track is the socket lip")
 end
+assert(Layer(st.track) == "BACKGROUND" and Layer(fill) == "ARTWORK", "the track draws under the fill, got " .. tostring(Layer(st.track)) .. " and " .. tostring(Layer(fill)))
 local mr, mg, mb = ns.SlabGlyphs.PowerRGB("MANA")
 local fr, fg, fb, fa = fill:GetVertexColor()
 Same(fr, fg, fb, mr, mg, mb, "the fill is the power colour")
@@ -180,7 +189,13 @@ assert(height * K.Widgets.ScaleFactor(hub.badge) >= K.Scale.TextFloor() * K.Scal
 -- Value and Percentage: the value goes raw to the abbreviator; Percentage shows a rage user's percent too.
 K.Options.Write("Crest", "powerNumber", "value")
 env.RunTimers()
-assert(Text(text) == "600", "Value shows the power, got " .. tostring(Text(text)))
+assert(Text(text) == "600" and Formatted(text)[1] == "%d", "Value shows the power, formatted by the client, got " .. tostring(Text(text)))
+env._power.value = 1240
+env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+assert(Text(text) == "1.2K" and Formatted(text).n == 1, "from 1,000 Value shows the abbreviated power, got " .. tostring(Text(text)))
+env._power.value = 600
+env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+assert(Text(text) == "600", "back under 1,000 Value shows the whole power")
 K.Options.Write("Crest", "powerNumber", "percent")
 env.RunTimers()
 shown = Formatted(text)
@@ -238,9 +253,16 @@ env._power.secret = true
 env.SetCombat(true)
 env.FireEvent("UNIT_MAXPOWER", "player", "MANA")
 env.FireEvent("UNIT_POWER_FREQUENT", env.Secret("player"), env.Secret("MANA"))
+assert(env.Reveal(Value(bar)) == 600, "the gauge holds the secret 600 the range event fed")
+-- A secret token cannot be compared: in the stub a secret against a string is plain false and raises nothing, so the
+-- guard is proven by what it does: the event is fed, where a bare token ~= state.token would drop it as another power.
+env._power.value = 650
 env.FireEvent("UNIT_POWER_FREQUENT", "player", env.Secret("MANA"))
 assert(IsSecret(Value(bar)) and IsSecret(Range(bar)), "a secret value and range reach the gauge")
+assert(env.Reveal(Value(bar)) == 650, "a frequent event with a secret power token is fed, not ignored, got " .. tostring(env.Reveal(Value(bar))))
 assert(IsSecret(Formatted(text)[2]), "a secret percent reaches SetFormattedText")
+Near(env.Reveal(Formatted(text)[2]), 65, "the secret percent the frequent event fed")
+env._power.value = 600
 K.Options.Write("Crest", "powerNumber", "value")
 env.RunTimers()
 env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
@@ -292,6 +314,7 @@ env._power.value = 300
 K.Layout.Set("actionbars.crest", "shown", "always")
 env.RunTimers()
 assert(Listening(env) and bar:IsVisible() and Value(bar) == 300, "shown again, it listens and reads the power it missed")
+assert((bar._state.Value or {})[2] == 0, "shown again with no event, the gauge snaps to the power rather than easing from a stale value")
 K.Layout.Set("actionbars.crest", "shown", "combat")
 env.RunTimers()
 assert(not Listening(env), "out of combat on an In combat element it does not listen")
@@ -386,6 +409,23 @@ do
 	collectgarbage("restart")
 	assert(grown == 0, string.format("two hundred frequent events allocate nothing, grew %.3f KB", grown))
 	assert(bar._a == secrets.value and text._b == secrets.percent, "the measured events fed the gauge and the number")
+	-- Plain power under 1,000 in Value: each event a new value, formatted by the client, so no string is built.
+	K.Options.Write("Crest", "powerNumber", "value")
+	env.RunTimers()
+	local plain = 300
+	env.UnitPower = function() plain = plain + 1; return plain end
+	feed("UNIT_POWER_FREQUENT", "player", token)
+	collectgarbage("collect")
+	collectgarbage("stop")
+	before = collectgarbage("count")
+	for _ = 1, 200 do feed("UNIT_POWER_FREQUENT", "player", token) end
+	grown = collectgarbage("count") - before
+	collectgarbage("restart")
+	assert(grown == 0, string.format("two hundred plain values in Value allocate nothing, grew %.3f KB", grown))
+	-- Each event reads the power once for the gauge and once for the number, so the counter moves twice.
+	assert(bar._a == 701 and text._a == "%d" and text._b == 702, "the measured plain events fed the gauge and the number")
+	K.Options.Write("Crest", "powerNumber", "auto")
+	env.RunTimers()
 end
 Clean(env, K)
 
@@ -416,6 +456,7 @@ env.RunTimers()
 st = ns.SlabPower.state
 assert(st.radial ~= true and st.fill ~= nil and st.fill ~= st.bar:GetStatusBarTexture(), "without Radial the gauge draws its own fill texture")
 assert(st.bar:GetStatusBarTexture():GetAlpha() == 0, "the unused status bar texture is clear")
+assert(Layer(st.track) == "BACKGROUND" and Layer(st.fill) == "ARTWORK", "in the fallback the track draws under the fill")
 Near(st.fill._state.RadialProgressBarStartOffset[1], 40 / 360, "the fallback keeps the gap")
 Near(st.fill._state.RadialProgressBarPercent[1], 0.6, "the fallback fills to the power's share")
 env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
