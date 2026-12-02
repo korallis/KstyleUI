@@ -1,8 +1,9 @@
--- Setup.lua: the first-run setup's choices, Apply (the HUD style, positions, the layout's module settings, the Look, the controls, the interface size, the arrangement, the layout's name and its Edit Mode write, which Try again repeats; the Light setup's picked modules, DPS places, size 100% and no Edit Mode write), and when the setup window opens.
+-- Setup.lua: the first-run setup's choices, Apply (the HUD style, positions, the layout's module settings, the Look, the controls, the interface size, the arrangement, the layout's name and its Edit Mode write, which Try again repeats, with the layout's settings bundle held until the end and the HUD style a layout names over the one picked; the Light setup's picked modules, DPS places, size 100% and no Edit Mode write), and when the setup window opens (with the settings bundle's login pass).
 local _, ns = ...
 
 local Setup = ns.Setup
 local Layouts = Setup.Layouts
+local Bundle = Setup.Bundle
 local L = ns.L
 ns.Store.RegisterDefaults("OptionsPresentation", { tasks = true, synonyms = true, preview = true, switches = true, samples = true, columns = true, readableText = true })
 ns.Options.Register("OptionsPresentation", function() return {
@@ -380,6 +381,7 @@ function Setup.Apply(picked)
 	end
 	local light = picked.light == true
 	local layout = light and DEFAULT_LAYOUT or picked.layout
+	local hudStyle = Layouts.StyleFor(layout) or (ns.HudStyle.Valid(picked.hudStyle) and picked.hudStyle)
 	local active = Store.Data().profiles[Store.ProfileName()]
 	local again = run and run.saved and run.active == active and Store.Account().restoreProfile == run.backup and Store.Data().profiles[run.backup] == run.saved
 	if not again then
@@ -392,6 +394,7 @@ function Setup.Apply(picked)
 			run.backup, run.active, run.saved = why, active, why and Store.Data().profiles[why]
 		end
 	end
+	Bundle.Hold(true, Bundle.Wanted(layout, hudStyle or ns.HudStyle.Current()))
 	ns.Options.Write("Setup", "light", light)
 	local on, off, chosen = {}, {}, {}
 	local modules = type(picked.modules) == "table" and picked.modules or {}
@@ -423,7 +426,6 @@ function Setup.Apply(picked)
 		Setup.Looks.ApplySize(picked.uiScale)
 	end
 	if setup.layoutPictures and setup.bigPictures and ns.Scale.ARRANGEMENT[picked.arrangement] and picked.arrangement ~= ns.Scale.Arrangement() then ns.Options.Write("Layout", "arrangement", picked.arrangement) end
-	local hudStyle = ns.HudStyle.Valid(picked.hudStyle) and picked.hudStyle
 	if hudStyle then
 		applying = true
 		ns.Call(ns.Options.Write, "HudStyle", "style", hudStyle)
@@ -443,6 +445,7 @@ function Setup.Apply(picked)
 			ns.Options.Write("Nameplates", "personalResource", false)
 		end
 	end
+	Bundle.Hold(false)
 	Setup.MarkSeen()
 	log("applied " .. (light and "the Light setup at layout " or "layout ") .. layout .. ": " .. moved .. " elements moved now, " .. saved .. " saved for the reload, "
 		.. written .. " module settings written, " .. skipped .. " skipped for modules that did not load; HUD style: " .. (hudStyle or "unchanged") .. "; on: "
@@ -491,6 +494,7 @@ end
 
 ns.Events.Register(OWNER, "PLAYER_LOGIN", function()
 	ns.Events.Unregister(OWNER, "PLAYER_LOGIN")
+	Bundle.Refresh()
 	local Store = ns.Store
 	if not Store.IsLoaded() or Store.Account().setupSeen then
 		return
