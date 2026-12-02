@@ -42,13 +42,14 @@ local function Build(view)
 	view.slabLevel:SetWordWrap(false)
 	view.slabLevel:SetJustifyV("MIDDLE")
 	Muted(view, view.slabLevel)
-	view.medallion = Widgets.Medallion(view.parent)
+	view.medallion = view.medallion or Widgets.Medallion(view.parent)
 end
 
-local function Hide(view)
+local function Hide(view, keep)
 	Widgets.ShowSlice(view.slab, false)
 	if view.dock then view.dock:Hide() end
 	view.slabLevel:Hide()
+	if keep then return end
 	local m = view.medallion
 	m:Sheen(false)
 	m:LowHealth(nil)
@@ -212,7 +213,7 @@ end
 function Slab.Layout(view, g)
 	if g.form ~= "slab" then
 		if view.slab then
-			Hide(view)
+			Hide(view, g.form == "line")
 		end
 		return
 	end
@@ -254,7 +255,7 @@ function Slab.Layout(view, g)
 end
 
 function Slab.Restyle(view, form)
-	local finish = form == "slab" and "medallions" or nil
+	local finish = form == "slab" and "medallions" or form == "line" and "line" or nil
 	view.health:SetFinish(finish)
 	view.power:SetFinish(finish)
 	if form ~= "slab" then
@@ -274,7 +275,7 @@ function Slab.Restyle(view, form)
 end
 
 local function Active(view)
-	return view.form == "slab" and view.medallion ~= nil and view.geometry ~= nil and view.geometry.medal ~= nil
+	return Settings.MEDAL[view.form] == true and view.medallion ~= nil and view.geometry ~= nil and view.geometry.medal ~= nil
 end
 
 local function ClassFile(unit)
@@ -315,12 +316,14 @@ local function RingColor(view, unit)
 end
 
 function Slab.Colors(view, unit)
-	if view.form ~= "slab" then
+	if not Settings.MEDAL[view.form] then
 		return
 	end
 	local known, file = ClassFile(unit)
 	local hostile = Hostile(unit)
-	if hostile then
+	if view.form == "line" then
+		ns.Line.Colors(view, unit, hostile, known and IsPlayer(unit), file)
+	elseif hostile then
 		view.name:SetTextColor(Tokens.Color("nameHostile"))
 	elseif unit ~= "player" and known and IsPlayer(unit) then
 		view.name:SetTextColor(Theme.ClassColorForWidget(file))
@@ -407,12 +410,16 @@ function Slab.Level(view, unit)
 end
 
 function Slab.Refresh(view, unit)
-	if view.form ~= "slab" then
+	if not Settings.MEDAL[view.form] then
 		return
 	end
 	ns.Unit.Portrait(view, unit)
 	ns.Unit.HealthColor(view, unit)
 	ns.Unit.Caption(view, unit)
+	if view.form == "line" then
+		ns.Line.Health(view, unit)
+		ns.Line.Level(view, unit)
+	end
 end
 
 function Slab.FlipIn(view)

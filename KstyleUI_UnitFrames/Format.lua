@@ -129,15 +129,54 @@ end
 
 local function Gone(unit)
 	if UnitIsConnected and not UnitIsConnected(unit) then
-		return L["Offline"]
+		return L["Offline"], "offline"
 	end
 	if UnitIsGhost and UnitIsGhost(unit) then
-		return L["Ghost"]
+		return L["Ghost"], "ghost"
 	end
 	if UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit) then
-		return L["Dead"]
+		return L["Dead"], "dead"
 	end
 	return nil
+end
+Format.Gone = Gone
+
+local BADGE = {}
+for i, point in ipairs({ { 1e10, "B", 1e9, 1 }, { 1e9, "B", 1e8, 10 }, { 1e7, "M", 1e6, 1 }, { 1e6, "M", 1e5, 10 }, { 1e4, "K", 1e3, 1 }, { 1e3, "K", 100, 10 }, { 1, "", 1, 1 } }) do
+	BADGE[i] = { breakpoint = point[1], abbreviation = point[2], significandDivisor = point[3], fractionDivisor = point[4], abbreviationIsGlobal = false }
+end
+local BADGE_PROBES = { { 2150, "2.1K" }, { 36500, "36K" }, { 1250000, "1.2M" } }
+local badgeOptions
+
+function Format.Badge(text, unit)
+	if badgeOptions == nil then
+		local options, ok = { breakpointData = BADGE }, type(AbbreviateNumbers) == "function"
+		for _, probe in ipairs(BADGE_PROBES) do
+			if not ok then break end
+			local done, written = pcall(AbbreviateNumbers, probe[1], options)
+			ok = done and not K.Widgets.IsSecret(written) and written == probe[2]
+		end
+		badgeOptions = ok and options or false
+		if not ok then Log("line badge: AbbreviateNumbers does not write the four-character health; the badge shows the level") end
+	end
+	if not badgeOptions then
+		return false
+	end
+	text:SetText(AbbreviateNumbers(UnitHealth(unit), badgeOptions))
+	return true
+end
+
+function Format.ResetBadge()
+	badgeOptions = nil
+end
+
+function Format.Hurt(text, unit)
+	local c = Curve()
+	if not (c and UnitHealthPercent) then
+		return false
+	end
+	text:SetFormattedText(PERCENT.bare, K.Widgets.WholePercent(UnitHealthPercent(unit, true, c)))
+	return true
 end
 
 local function Status(text, unit)
