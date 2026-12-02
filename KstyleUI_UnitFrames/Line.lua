@@ -82,6 +82,10 @@ local function Parts(view)
 		readout:SetWordWrap(false)
 		readout:SetAlpha(0)
 		view.lineReadout = readout
+		local ruler = Widgets.FontString(m, "OVERLAY")
+		ruler:SetWordWrap(false)
+		ruler:Hide()
+		view.lineRuler = ruler
 	end
 	return view.lineVeil, view.lineReadout
 end
@@ -102,7 +106,7 @@ end
 
 function Line.Leave(view, g)
 	if not view.line or g.form == "line" then
-		return
+		return false
 	end
 	view.line, view.lineStale, view.lineBadge, view.lineShown = nil, nil, nil, nil
 	local m = view.medallion
@@ -113,6 +117,7 @@ function Line.Leave(view, g)
 	m:Sheen(false)
 	m:LowHealth(nil)
 	m:Hide()
+	return true
 end
 
 function Line.Layout(view, g)
@@ -129,17 +134,28 @@ function Line.Layout(view, g)
 	m:Show()
 	m:Sheen(SHEEN[view.kind] == true)
 	local veil, readout = Parts(view)
+	veil:Show()
 	veil:ClearAllPoints()
 	veil:SetAllPoints(m.portrait)
-	veil:Show()
+	readout:Show()
 	readout:ClearAllPoints()
 	readout:SetPoint("CENTER", m.portrait, "CENTER")
-	readout:Show()
 	view.lineSize, view.lineWords, view.lineMode = rect.w, {}, nil
 	Name(view, g)
-	local shown = view.parent:IsVisible()
-	view.lineStale = IsSecret(shown) or shown ~= true
 	view.lineLow = nil
+end
+
+function Line.Settle(view, left)
+	if not (left or view.line) then
+		return
+	end
+	local shown = view.parent:IsVisible()
+	if IsSecret(shown) or shown ~= true then
+		view.lineStale = view.line
+		return
+	end
+	view.lineStale = nil
+	Widgets.Reanchor(view.parent)
 end
 
 function Line.Shown(view)
@@ -183,19 +199,16 @@ local function Number(view, readout)
 	end
 end
 
-local function Fit(view, readout, word)
-	local face, start = Widgets.LabelFace(), WORD_SHARE * view.lineSize
+local function Fit(view, word)
+	local ruler, face, start = view.lineRuler, Widgets.LabelFace(), WORD_SHARE * view.lineSize
 	local room = PORTRAIT_SHARE * view.lineSize
-	local least = math.min(start, math.ceil(TEXT_FLOOR / (K.Scale.AppliedUserScale() * K.Scale.Pixel(1)) - 1e-6) * Widgets.Border(readout))
+	local least = math.min(start, math.ceil(TEXT_FLOOR / (K.Scale.AppliedUserScale() * K.Scale.Pixel(1)) - 1e-6) * Widgets.Border(ruler))
 	local size = start
 	while true do
-		Widgets.ApplyFont(readout, face, size, OUTLINE)
-		readout:SetText(word)
-		local width = readout:GetUnboundedStringWidth()
-		if not Plain(width, "number") then
-			return size
-		end
-		if width <= room then
+		Widgets.ApplyFont(ruler, face, size, OUTLINE)
+		ruler:SetText(word)
+		local width = ruler:GetUnboundedStringWidth()
+		if not Plain(width, "number") or width <= room then
 			return size
 		end
 		if size <= least then
@@ -208,15 +221,14 @@ end
 local function Word(view, readout, word)
 	local size = view.lineWords[word]
 	if size == nil then
-		size = Fit(view, readout, word)
+		size = Fit(view, word)
 		view.lineWords[word] = size
-	elseif size then
-		Widgets.ApplyFont(readout, Widgets.LabelFace(), size, OUTLINE)
 	end
 	view.lineMode = "word"
 	if not size then
 		return false
 	end
+	Widgets.ApplyFont(readout, Widgets.LabelFace(), size, OUTLINE)
 	readout:SetText(word)
 	return true
 end

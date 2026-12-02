@@ -383,7 +383,7 @@ function Style.CostBar(view)
 		bar = Prediction(view.power, "white")
 		view.costBar = bar
 	end
-	PlacePrediction(view, bar, view.power:GetStatusBarTexture(), true, nil, view.power, Settings.Value(view.kind, "powerOrientation"))
+	PlacePrediction(view, bar, view.power:GetStatusBarTexture(), true, nil, view.power, view.powerOrientation or Settings.Value(view.kind, "powerOrientation"))
 	bar:SetBarTexture(Settings.Value(view.kind, "powerTexture"))
 	local c = Settings.Value(view.kind, "powerCostColor")
 	bar:SetBarColor(c.r, c.g, c.b, COST_ALPHA)
@@ -411,7 +411,7 @@ function Style.Spark(view, key)
 		end
 		view[key] = spark
 	end
-	local path = SPARK_PATH[Settings.Value(view.kind, "powerOrientation")] or SPARK_PATH.RIGHT
+	local path = SPARK_PATH[view.powerOrientation or Settings.Value(view.kind, "powerOrientation")] or SPARK_PATH.RIGHT
 	local w, h = view.power.opts.width, view.power.opts.height
 	local across = tick and Widgets.Border(view.power) * TICK_PIXELS or Snap(view, SPARK_W)
 	spark:ClearAllPoints()
@@ -831,7 +831,7 @@ function Style.Layout(view, s, width, height)
 	if g.form ~= "plate" then
 		LayoutLumen(view, g, s)
 		local built = view.medallion
-		ns.Line.Leave(view, g)
+		local left = ns.Line.Leave(view, g)
 		ns.Slab.Layout(view, g)
 		ns.Line.Layout(view, g)
 		if view.nudges and not built and view.medallion then
@@ -844,9 +844,10 @@ function Style.Layout(view, s, width, height)
 		end
 		ExtraTexts(view, s)
 		Style.Gradient(view)
+		ns.Line.Settle(view, left)
 		return g
 	end
-	ns.Line.Leave(view, g)
+	local left = ns.Line.Leave(view, g)
 	ns.Slab.Layout(view, g)
 	for _, key in ipairs({ "name", "caption", "healthText", "healthSub", "capLabel" }) do
 		Widgets.TextScrim(view[key], false)
@@ -899,6 +900,7 @@ function Style.Layout(view, s, width, height)
 	Indicators.Layout(view, g, s)
 	ExtraTexts(view, s)
 	Style.Gradient(view)
+	ns.Line.Settle(view, left)
 	return g
 end
 
@@ -995,7 +997,8 @@ function Style.Restyle(view, kind)
 	local line = form == "line" and Geometry.LINE[kind]
 	view.orientation = line and (line.side == "RIGHT" and "LEFT" or "RIGHT") or Settings.Value(kind, "healthOrientation")
 	Orient(view.health, view.orientation)
-	Orient(view.power, line and view.orientation or Settings.Value(kind, "powerOrientation"))
+	view.powerOrientation = line and view.orientation or Settings.Value(kind, "powerOrientation")
+	Orient(view.power, view.powerOrientation)
 	Style.IncomingTint(view)
 	view.absorb:SetBarColor(Widgets.Rgba("white", Settings.Value(kind, "absorbAlpha")))
 	PlaceHealAbsorb(view)

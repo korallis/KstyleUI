@@ -154,7 +154,7 @@ function Format.Badge(text, unit)
 		for _, probe in ipairs(BADGE_PROBES) do
 			if not ok then break end
 			local done, written = pcall(AbbreviateNumbers, probe[1], options)
-			ok = done and not K.Widgets.IsSecret(written) and written == probe[2]
+			ok = done and not K.Widgets.IsSecret(written) and type(written) == "string" and written:gsub(",", ".") == probe[2]
 		end
 		badgeOptions = ok and options or false
 		if not ok then Log("line badge: AbbreviateNumbers does not write the four-character health; the badge shows the level") end

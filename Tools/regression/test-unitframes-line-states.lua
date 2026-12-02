@@ -1,4 +1,4 @@
--- test-unitframes-line-states.lua: what the thin-line disc shows in each state. At full health the percent and the veil are clear; hurt, the percent in the disc reads the whole number left and the veil dims the portrait; every share from 95% to full that shows a percent shows 99 or less, whether the percent is secret or plain, so the disc never reads 100; dead, ghost and offline show their state word (the veil only for offline) and a word too long for the portrait hides; low health keeps the low ring; a health text of None hides the percent and veil; the name stands at the disc's side of its row and, once it fits, hugs its text after a restyle; the target's badge shows its health in at most four characters (2.1K, 36K, 1.2M), the level with Target health on the badge off, a dead target and a refused probe; the player's badge shows its level; the pet and target of target wear no badge.
+-- test-unitframes-line-states.lua: what the thin-line disc shows in each state. At full health the percent and the veil are clear; hurt, the percent in the disc reads the whole number left and the veil dims the portrait; every share from 95% to full that shows a percent shows 99 or less, whether the percent is secret or plain, so the disc never reads 100; dead, ghost and offline show their state word (the veil only for offline) and a word too long for the portrait hides; low health keeps the low ring; a health text of None hides the percent and veil; the name stands at the disc's side of its row and, once it fits, hugs its text after a restyle; the target's badge shows its health in at most four characters (2.1K, 36K, 1.2M), the level with Target health on the badge off, a dead target and a refused probe; the player's badge shows its level; the pet and target of target wear no badge. The fills run from the disc whatever the stored directions, and so do the player's cost bar and spark; the name and readout take the hostile colour, a player's class colour or the plain ink, the pet's in the player's class colour, and the pet's health line takes the player's class colour; a dying line target turns grey before it leaves and a new one flips in at Full but not at Off; the four buttons take clicks over their disc, the pet's and target of target's over its whole height; a state word is measured on a ruler, so a readout whose width reads secret in combat still hides a word too long for the portrait; the badge accepts a comma decimal.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local env, K, ns = U.New({
@@ -8,6 +8,7 @@ local env, K, ns = U.New({
 	end,
 })
 local L = K.L
+local W = U.W
 
 local function noErrors(where)
 	assert(#env._errors == 0, where .. ": " .. tostring(env._errors[1]))
@@ -108,6 +109,19 @@ do
 	env._units.target.dead = true
 	Health("target", 0)
 	assert(Alpha(readout) == 0, "a state word too long for the portrait hides")
+	-- In combat the readout holds the secret percent and alpha, so its own width reads secret
+	-- (GetUnboundedStringWidth is SecretWhenAnchoringSecret): the word is measured on a ruler that never holds one.
+	readout.GetUnboundedStringWidth = function() return env.Secret(1) end
+	env._units.target.dead = nil
+	Health("target", 36500 * 0.5)
+	rawset(L, "Dead", "Gone for good, measured in combat")
+	env._units.target.dead = true
+	Health("target", 0)
+	assert(Alpha(readout) == 0, "a state word too long for the portrait hides when the readout's width reads secret")
+	rawset(L, "Dead", kept)
+	Health("target", 0)
+	assert(Alpha(readout) == 1 and U.Shown(env, readout) == L["Dead"], "a word that fits shows when the readout's width reads secret")
+	readout.GetUnboundedStringWidth = nil
 	rawset(L, "Dead", kept)
 	env._units.target.dead = nil
 	Health("target", 36500 * 0.5)
@@ -186,4 +200,117 @@ Health("pet", 450)
 assert(U.Shown(env, View("pet").lineReadout) == "50", "the pet's disc reads its percent")
 noErrors("player and small frames")
 
-print("ok unitframes line states: percent, veil, state words, low ring, badge")
+-- A comma decimal (European numbers) passes the probe; the badge keeps the client's own text.
+do
+	local abbreviate = env.AbbreviateNumbers
+	env.AbbreviateNumbers = function(value, options)
+		local secret = env.issecretvalue(value)
+		local text = abbreviate(secret and env.Reveal(value) or value, options):gsub("%.", ",")
+		return secret and env.Secret(text) or text
+	end
+	ns.Format.ResetBadge()
+	Health("target", 2150)
+	assert(U.Shown(env, badge) == "2,1K", "with a comma decimal the badge still shows the health, got " .. U.Shown(env, badge))
+	env.AbbreviateNumbers = abbreviate
+	ns.Format.ResetBadge()
+	Health("target", 36500)
+end
+noErrors("comma badge")
+
+-- The fills run from the disc: the player's from its left, the target's from its right, whatever is stored.
+local function Near(a, b) return math.abs(a - b) < 1e-6 end
+Write("player.healthOrientation", "LEFT")
+Write("player.powerOrientation", "LEFT")
+Write("target.healthOrientation", "RIGHT")
+Write("target.powerOrientation", "RIGHT")
+do
+	local mine = View("player")
+	assert(mine.orientation == "RIGHT" and not mine.health:GetReverseFill() and not mine.power:GetReverseFill(), "the player's health and power fill from the disc on its left")
+	assert(target.orientation == "LEFT" and target.health:GetReverseFill() and target.power:GetReverseFill(), "the target's health and power fill from the disc on its right")
+	local cost, spark = ns.Style.CostBar(mine), ns.Style.Spark(mine)
+	local point = select(3, cost:GetPoint(1))
+	assert(cost:GetReverseFill() and point == "RIGHT", "the player's cost bar eats back from the fill's end, toward the disc, got " .. tostring(point))
+	point = select(3, spark:GetPoint(1))
+	assert(point == "LEFT", "the player's mana spark starts at the disc's end of the line, got " .. tostring(point))
+end
+for _, key in ipairs({ "player.healthOrientation", "player.powerOrientation", "target.healthOrientation", "target.powerOrientation" }) do Write(key, "RIGHT") end
+noErrors("fill direction")
+
+-- Colours: hostile, a player's class, plain ink; the pet in the player's class colour, its health line too.
+local function Same(where, got, want)
+	assert(Near(got[1], want[1]) and Near(got[2], want[2]) and Near(got[3], want[3]), where .. ": got " .. table.concat(got, ",", 1, 3) .. ", want " .. table.concat(want, ",", 1, 3))
+end
+local HOSTILE, HUNTER, PLAIN = { K.Tokens.Color("nameHostile") }, { K.Theme.ClassColorForWidget("HUNTER") }, { K.Tokens.Color("textEmphasis") }
+local function Ink(kind, want, what)
+	local view = View(kind)
+	Same(kind .. "'s name " .. what, { view.name:GetTextColor() }, want)
+	Same(kind .. "'s readout " .. what, { view.lineReadout:GetTextColor() }, want)
+end
+Ink("target", HOSTILE, "for a hostile NPC")
+Ink("targettarget", HUNTER, "for a friendly player")
+Ink("player", HUNTER, "for the player")
+Ink("pet", HUNTER, "in the player's class colour")
+Same("the pet's health line in the player's class colour (pet.healthColor " .. tostring(ns.Settings.Value("pet", "healthColor")) .. ")", View("pet").health.colorRGBA, HUNTER)
+U.SetUnit(env, "target", { name = "Innkeeper", level = 30, health = 4000, healthMax = 4000, reaction = 5 })
+env.SetTarget(true)
+env.RunTimers()
+Ink("target", PLAIN, "for a friendly NPC")
+noErrors("colours")
+
+-- Transitions: a dying line target turns grey over 200 ms before it leaves; a new target flips in at Full, not at Off.
+do
+	-- W.Tick steps OnUpdate only; the clock moves by hand, past the flip's 90 ms replay guard.
+	local function Acquire(name)
+		U.SetUnit(env, "target", { name = name, level = 32, health = 18250, healthMax = 36500, reaction = 2, canAttack = true })
+		env.SetTarget(true)
+	end
+	Acquire("Boar")
+	W.Tick(env, 0.2)
+	local after, pending = env.C_Timer.After, {}
+	env.C_Timer.After = function(seconds, fn) pending[#pending + 1] = { seconds, fn } end
+	env._units.target.dead = true
+	env.FireEvent("UNIT_HEALTH", "target")
+	assert(target.deathTween and K.Motion.IsPlaying(target.deathTween), "a dying line target turns grey over 200 ms")
+	local dying = target.body
+	env._units.target = nil
+	env.SetTarget(false)
+	assert(pending[#pending] and pending[#pending][1] == 0.2 and dying:IsShown(), "the dying line target stays until its grey turn ends")
+	W.Tick(env, 0.2)
+	pending[#pending][2]()
+	assert(not dying:IsShown(), "then it leaves")
+	env.C_Timer.After = after
+	local flip = target.medallion.flip
+	K.Options.Write("Medallions", "motion", "full")
+	env.RunTimers()
+	W.Tick(env, 0.2)
+	env._time = env._time + 1
+	Acquire("Fox")
+	assert(flip:IsPlaying(), "a new line target flips in at Full")
+	flip:Stop()
+	K.Options.Write("Medallions", "motion", "off")
+	env.RunTimers()
+	env._time = env._time + 1
+	Acquire("Wolf")
+	assert(not flip:IsPlaying(), "at Off a new line target does not flip")
+	K.Options.Write("Medallions", "motion", "full")
+	env.RunTimers()
+end
+noErrors("transitions")
+
+-- Click reach: every button reaches across its disc; the pet's and target of target's over the disc's whole height,
+-- the player's and target's only along the band.
+for _, kind in ipairs({ "player", "target", "pet", "targettarget" }) do
+	local view = View(kind)
+	local disc, button = view.geometry.medal, view.button
+	local left, right, top, bottom = button:GetHitRectInsets()
+	local w, h = button:GetSize()
+	assert(left <= disc.x + 1e-6 and w - right >= disc.x + disc.w - 1e-6, kind .. " takes clicks across its disc: insets " .. left .. "," .. right .. " for a disc at " .. disc.x .. "+" .. disc.w .. " on a " .. w .. " button")
+	if kind == "pet" or kind == "targettarget" then
+		assert(top <= disc.y + 1e-6 and h - bottom >= disc.y + disc.h - 1e-6, kind .. " takes clicks over its whole disc: insets " .. top .. "," .. bottom .. " for a disc at " .. disc.y .. "+" .. disc.h .. " on a " .. h .. " button")
+	else
+		assert(top == 0 and bottom == 0, kind .. " takes clicks only along its band, got " .. top .. "," .. bottom)
+	end
+end
+noErrors("reach")
+
+print("ok unitframes line states: percent, veil, state words, low ring, badge, fill direction, colours, transitions, reach")

@@ -1,4 +1,4 @@
--- test-unitframes-line-switch.lua: switching Thin-line frames. A profile that logs in with the switch on draws four line frames with one disc each; switched off it draws slabs whose rectangles, disc, plaque, finish and texts equal those of a profile never switched, still with one disc per frame, and off, on, off again changes nothing more; a plate chosen while the line is on leaves no disc behind; switched in combat the frames keep their form until PLAYER_REGEN_ENABLED; the target's aura pool keeps its Medallions rows while auras are secret and changes once they are readable again.
+-- test-unitframes-line-switch.lua: switching Thin-line frames. A profile that logs in with the switch on draws four line frames with one disc each; switched off it draws slabs whose rectangles, disc, plaque, finish and texts equal those of a profile never switched, still with one disc per frame and every shown texture drawn (AGENTS.md's Draw on first show), and off, on, off again changes nothing more; a plate chosen while the line is on leaves no disc behind; switched in combat the frames keep their form until PLAYER_REGEN_ENABLED; the target's aura pool keeps its Medallions rows while auras are secret and changes once they are readable again.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local LINED = { "player", "target", "pet", "targettarget" }
@@ -79,6 +79,27 @@ local function noErrors(env, K, where)
 	assert(K.ErrorCount() == 0, where .. ": KstyleUI caught an error")
 end
 
+-- Undrawn(frame, into) -> the shown textures under frame with an invalid rect, which the client does not draw
+-- (stubs/wow.lua models a texture anchored while it or a parent was hidden).
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+
+local function Drawn(ns, where)
+	for _, kind in ipairs(LINED) do
+		local undrawn = Undrawn(ns.Frames.Get(kind).holder, {})
+		local first = undrawn[1]
+		assert(#undrawn == 0, where .. ": " .. kind .. " shows " .. #undrawn .. " textures with an invalid rect, the first "
+			.. tostring(first and (first:GetTexture() or first:GetAtlas() or "a colour fill")) .. "; lay them out again once the slab shows them")
+	end
+end
+
 local function OneDisc(ns, counts, where)
 	for _, kind in ipairs(LINED) do
 		local view = ns.Frames.Get(kind).views[1]
@@ -117,6 +138,7 @@ for _, kind in ipairs(LINED) do
 	assert(now == plain[kind], kind .. " switched off differs from a profile never switched\n  never:    " .. plain[kind] .. "\n  switched: " .. now)
 end
 OneDisc(ns, counts, "login on, then off")
+Drawn(ns, "login on, then off")
 -- Off, on, off.
 for _ = 1, 2 do
 	Write("lineFrames", true)
@@ -128,6 +150,7 @@ for _, kind in ipairs(LINED) do
 	assert(now == plain[kind], kind .. " after off, on, off differs from a profile never switched\n  never:    " .. plain[kind] .. "\n  switched: " .. now)
 end
 OneDisc(ns, counts, "off, on, off")
+Drawn(ns, "off, on, off")
 noErrors(env, K, "switching")
 
 -- A plate chosen while the line is on leaves no disc behind.
