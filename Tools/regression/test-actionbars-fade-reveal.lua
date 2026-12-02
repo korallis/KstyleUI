@@ -142,12 +142,24 @@ Quick(false)
 Faded("Blizzard's mode closed after the module came back")
 print("Blizzard's Quick Keybind mode shows faded bars while open")
 
--- A bar paged to a special state: its buttons are actions the player has not placed or seen.
+-- A bar paged to a special state: its buttons are actions the player has not placed or seen. C_ActionBar's special bar
+-- reads, as Blizzard_APIDocumentationGenerated/ActionBarFrameDocumentation.lua documents them, follow the game state the
+-- page snippet's own reads use.
 local g = env._game
+local api = env.C_ActionBar
+api.HasVehicleActionBar = function() return g.vehicle ~= nil end
+api.GetVehicleBarIndex = function() return g.vehicle end
+api.HasOverrideActionBar = function() return g.override ~= nil end
+api.GetOverrideBarIndex = function() return g.override end
+api.HasTempShapeshiftActionBar = function() return g.temp ~= nil end
+api.GetTempShapeshiftBarIndex = function() return g.temp end
+api.HasBonusActionBar = function() return g.bonus ~= nil end
+api.GetBonusBarIndex = function() return g.bonus end
+api.GetBonusBarOffset = function() return g.bonusbar or 0 end
 local special = {
 	{ "vehicle", function(on) g.vehicle = on and 12 or nil end },
 	{ "override", function(on) g.override = on and 14 or nil end },
-	{ "possess", function(on) g.possess = on or nil end },
+	{ "possess", function(on) g.possess, g.bonus = on or nil, on and 11 or nil end },
 	{ "temporary form", function(on) g.temp = on and 13 or nil end },
 }
 for _, combat in ipairs({ false, true }) do
@@ -247,18 +259,7 @@ env.RunStateDrivers()
 Faded("vehicle left")
 
 -- Custom paging may name a special bar by its number, as "[vehicleui] 12" does. The bar shows while the page it is on is
--- the special bar the client has up, read through C_ActionBar (Blizzard_APIDocumentationGenerated/ActionBarFrameDocumentation.lua);
--- the same number with no such bar up is an ordinary page.
-local api = env.C_ActionBar
-api.HasVehicleActionBar = function() return g.vehicle ~= nil end
-api.GetVehicleBarIndex = function() return g.vehicle end
-api.HasOverrideActionBar = function() return g.override ~= nil end
-api.GetOverrideBarIndex = function() return g.override end
-api.HasTempShapeshiftActionBar = function() return g.temp ~= nil end
-api.GetTempShapeshiftBarIndex = function() return g.temp end
-api.HasBonusActionBar = function() return g.bonus ~= nil end
-api.GetBonusBarIndex = function() return g.bonus end
-api.GetBonusBarOffset = function() return g.bonusbar or 0 end
+-- the special bar the client has up; the same number with no such bar up is an ordinary page.
 local numeric = {
 	{ "vehicle", "[vehicleui] 12; 2", 12, function(on) g.vehicle = on and 12 or nil end },
 	{ "override", "[overridebar] 14; 2", 14, function(on) g.override = on and 14 or nil end },
@@ -308,6 +309,12 @@ for _, combat in ipairs({ false, true }) do
 		fire()
 		assert(bar2.special == false and Alpha(bar2.header) == 0, reason .. ": leaving the vehicle fades bar 2")
 	end
+	g.temp = 12
+	env.FireEvent("ACTIONBAR_PAGE_CHANGED")
+	assert(bar2.special == true and Alpha(bar2.header) == 1, reason .. ": a temporary form bar 12 shows bar 2")
+	g.temp = nil
+	env.FireEvent("ACTIONBAR_PAGE_CHANGED")
+	assert(bar2.special == false and Alpha(bar2.header) == 0, reason .. ": the temporary form ending fades bar 2")
 	g.override = 12
 	env.FireEvent("UPDATE_OVERRIDE_ACTIONBAR")
 	assert(bar2.special == true and Alpha(bar2.header) == 1, reason .. ": an override bar 12 shows bar 2")
@@ -321,6 +328,19 @@ env.RunStateDrivers()
 K.Options.Write("ActionBars", "bar2.paging", "")
 env.RunTimers()
 Faded("numbered special pages done")
+
+-- A special state with no replacement bar up resolves to the ordinary page, so the bar stays faded.
+K.Options.Write("ActionBars", "bar2.paging", "[combat] vehicle; 2")
+env.RunTimers()
+env.SetCombat(true)
+env.RunStateDrivers()
+assert(bar2.header:GetAttribute("state-page") == "vehicle", "the custom driver reads vehicle in combat")
+assert(bar2.special == false and Alpha(bar2.header) == 0, "a vehicle state with no vehicle bar up leaves bar 2 faded")
+env.SetCombat(false)
+env.RunStateDrivers()
+K.Options.Write("ActionBars", "bar2.paging", "")
+env.RunTimers()
+Faded("token without a replacement bar done")
 
 -- A set fade opacity is still the rest opacity.
 K.Options.Write("ActionBars", "bar1.fadeAlpha", 0.3)

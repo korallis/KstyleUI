@@ -508,12 +508,16 @@ local function OnLayout(_, key, reason)
 	end
 end
 
-local function OnSpecialBar()
-	ns.Vehicle.Update()
+local function ReadSpecials()
 	for _, def in ipairs(ns.BARS) do
 		local bar = ns.bars[def.key]
 		if bar and def.kind == "action" then bar:ReadSpecial() end
 	end
+end
+
+local function OnSpecialBar()
+	ns.Vehicle.Update()
+	ReadSpecials()
 end
 
 local EVENTS = {
@@ -571,6 +575,7 @@ local EVENTS = {
 	UPDATE_BONUS_ACTIONBAR = OnSpecialBar,
 	UPDATE_OVERRIDE_ACTIONBAR = OnSpecialBar,
 	UPDATE_VEHICLE_ACTIONBAR = OnSpecialBar,
+	ACTIONBAR_PAGE_CHANGED = ReadSpecials,
 }
 
 local function Enable()

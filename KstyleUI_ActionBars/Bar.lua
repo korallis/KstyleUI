@@ -15,6 +15,7 @@ local FLYOUT_DIRECTIONS = { TOPLEFT = "DOWN", TOP = "DOWN", TOPRIGHT = "DOWN", L
 local PET_DRIVER = "[@pet,exists] show; hide"
 local SPECIAL_STATES = { vehicle = true, override = true, possess = true, shapeshift = true }
 local SPECIAL_BARS = { { "HasVehicleActionBar", "GetVehicleBarIndex" }, { "HasOverrideActionBar", "GetOverrideBarIndex" }, { "HasTempShapeshiftActionBar", "GetTempShapeshiftBarIndex" } }
+local REPLACED = { "HasVehicleActionBar", "HasOverrideActionBar", "HasTempShapeshiftActionBar", "HasBonusActionBar" }
 local POSSESS_OFFSET = 5
 
 local function NumForms()
@@ -72,9 +73,29 @@ local function OnSpecialBar(page)
 	return not ns.IsSecret(offset) and offset == POSSESS_OFFSET and Shows(api, "HasBonusActionBar", "GetBonusBarIndex", page)
 end
 
+local function Replaced()
+	local api = C_ActionBar
+	if type(api) ~= "table" then
+		return true
+	end
+	for _, name in ipairs(REPLACED) do
+		if type(api[name]) ~= "function" then
+			return true
+		end
+		local on = api[name]()
+		if ns.IsSecret(on) or on == true then
+			return true
+		end
+	end
+	return false
+end
+
 local function Special(header)
 	local state = header:GetAttribute("state-page")
-	return ns.IsSecret(state) or SPECIAL_STATES[state] == true or OnSpecialBar(header:GetAttribute("actionpage"))
+	if ns.IsSecret(state) then
+		return true
+	end
+	return (SPECIAL_STATES[state] == true and Replaced()) or OnSpecialBar(header:GetAttribute("actionpage"))
 end
 
 function ns.NewBar(def)
