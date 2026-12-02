@@ -973,14 +973,21 @@ end
 function CastBars.Layout(cb, width, height)
 	cb.whoOn = false
 	LayoutParts(cb, width, height)
-	if cb.thin and cb.styled and cb.styledMode ~= cb.mode then
+	local restyle = cb.thin and cb.styled and cb.styledMode ~= cb.mode
+	if restyle then
 		CastBars.Restyle(cb)
-		Fit(cb)
-		if cb.active then Tint(cb, cb.locked) end
 	end
 	PlaceTarget(cb)
 	if cb.glyph then PlaceGlyph(cb) end
 	if cb.whoText then Who(cb, cb.whoName, cb.whoClass, cb.whoMe) end
+	if restyle then
+		Fit(cb)
+		if cb.active then
+			Tint(cb, cb.locked)
+		elseif cb.error and cb.hold == cb.token then
+			Paint(cb, Tokens.Color("hostile"))
+		end
+	end
 	if Spill(cb) then Reink(cb) end
 end
 

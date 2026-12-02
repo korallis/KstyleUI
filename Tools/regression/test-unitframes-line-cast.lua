@@ -1,4 +1,4 @@
--- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, a narrow element gives up the centring to keep the name clear of the timer, an element too short for the name's row holds the name inside the bar, a resize that moves a running cast's name keeps an uninterruptible cast's tint and a fitted name's size, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
+-- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, a narrow element gives up the centring to keep the name clear of the timer, an element too short for the name's row holds the name inside the bar, a resize that moves a running cast's name keeps an uninterruptible cast's tint, a held failure's red and a fitted name's size, refitted after the spell target takes its room, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -340,7 +340,44 @@ do
 	Tinted("after the resize")
 	Fitted("after the resize")
 	Stop("player")
+	-- With the spell target beside the name, the name refits to the room the target leaves it.
+	Write("player.castbarTarget", true)
+	Write("player.castbarTargetPlace", "RIGHT")
+	assert(K.Layout.Set("unitframes.castbar.player", "height", 42), "a 42-unit element again")
+	env.RunTimers()
+	Cast("player", "Chain Lightning Storm")
+	assert(element.active and element.mode == "below" and element.targetOn == "RIGHT", "the cast runs with its name below and the spell target beside it")
+	assert(K.Layout.Reset("unitframes.castbar.player"), "the short element again")
+	env.RunTimers()
+	assert(element.mode == "inside" and element.targetOn == "RIGHT", "the resize moved the name inside, the spell target still beside it")
+	do
+		local room, need = element.text:GetWidth(), element.text:GetUnboundedStringWidth()
+		assert(type(room) == "number" and type(need) == "number" and need <= room + 0.5, "the name fits the room the spell target leaves: " .. tostring(need) .. " in " .. tostring(room))
+	end
+	Stop("player")
+	Write("player.castbarTarget", false)
+	Write("player.castbarTargetPlace", "")
 	env._textWidth = nil
+	-- A failed cast held on the bar keeps its red through a resize that moves its name.
+	assert(K.Layout.Set("unitframes.castbar.player", "height", 42), "a 42-unit element once more")
+	env.RunTimers()
+	Cast("player", "Lightning Bolt")
+	env._units.player.cast = nil
+	env.FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
+	assert(element.error and not element.active and element.frame:IsShown() and element.mode == "below", "the interrupted cast holds on the bar")
+	local hr, hg, hb = Tokens.Color("hostile")
+	local function Red(where)
+		local fill = W.LastCall(bar, "SetStatusBarColor")
+		assert(fill and near(fill[1], hr) and near(fill[2], hg) and near(fill[3], hb), where .. ": the held failure fills in the hostile colour")
+	end
+	Red("held below")
+	assert(K.Layout.Reset("unitframes.castbar.player"), "the short element during the hold")
+	CastBars.LayoutElement("player")
+	assert(element.mode == "inside" and element.styledMode == "inside" and element.error and element.hold == element.token, "the resize moved the held failure's name inside")
+	Red("after the resize")
+	env.RunTimers()
+	W.Settle(env)
+	env.RunTimers()
 end
 Write("player.castbarFit", false)
 noErrors("resize during a cast")
