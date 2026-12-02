@@ -175,6 +175,7 @@ local function Tree()
 	local trees = Class().trees
 	return trees[Orb.tree] or trees[1]
 end
+Orb.Tree = Tree
 
 local function Named(school)
 	for _, tree in ipairs(Class().trees) do
@@ -229,6 +230,11 @@ end
 
 function Orb.Holding()
 	return Orb.shown == true and Medals.Locked()
+end
+
+function Orb.Showing()
+	local p = Orb.piece
+	return p ~= nil and p:IsShown() == true
 end
 
 function Orb.Expected()

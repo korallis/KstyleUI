@@ -76,6 +76,7 @@ local defaults = {
 	overlapBindings = false,
 	safeDragging = true,
 	hubNumber = true,
+	hubBadge = true,
 	editBar = "bar1",
 	bindingHints = true,
 	padGlyphs = true,
@@ -230,7 +231,7 @@ ns.CREST_PIECES = {
 	"crestWard", "crestClearcasting", "crestTorments", "crestWisps", "crestDemon", "crestHealthstone", "crestTrance", "crestImbues",
 	"crestShock", "crestAnkh", "crestInnerFire", "crestPenance", "crestShadowfiend", "crestPain", "crestSeeds", "crestLeaves",
 	"crestSwiftmend", "crestMend", "crestPlague", "crestDeath", "crestSilence", "crestOil", "crestThird", "crestGrowl", "crestCharge",
-	"crestBite", "crestBash", "crestFlameShock", "crestKill", "crestTide", "crestMantle", "hubNumber", "crestLock", "crestCast", "crestSwing",
+	"crestBite", "crestBash", "crestFlameShock", "crestKill", "crestTide", "crestMantle", "hubNumber", "hubBadge", "crestLock", "crestCast", "crestSwing",
 	"crestGcdSpark",
 }
 
@@ -854,8 +855,10 @@ function ns.CrestPieceRows()
 			Crest("crestKill", L["Kill window"], L["Burns the foot of the crest's inner rim red while your target is in your execute range."]),
 			{ type = "toggle", key = "crestTide", label = L["Glyph tide"], help = L["Lights the bezel's ticks from the foot upward as your rage, energy, focus or mana fills."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "crestMantle", label = L["Stance mantle"], help = L["Tints the crest's runes and halo by stance or form; under Frames, the active stance button's rim."], showWhen = function() return ns.SlabGlyphs.CLASSES[ns.class] == true end },
+			{ type = "toggle", key = "hubBadge", label = L["Level badge"],
+				help = L["Shows your level on the badge at the foot of the crest."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "hubNumber", label = L["Clear hub level"],
-				help = L["Use the number face on a larger Medallions level badge. Off restores the original badge."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
+				help = L["Use the number face on a larger Medallions level badge. Off restores the original badge."], showWhen = function(settings) return K.HudStyle.Current() == "medallions" and settings.hubBadge ~= false end },
 			{ type = "toggle", key = "crestLock", label = L["Target lock"], help = L["Closes gilt claws round the crest on a new enemy target and lights the top gem in its rank."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			{ type = "toggle", key = "crestCast", label = L["Cast ring"], help = L["Draws your cast round the crest's edge; it flashes when the cast lands and shakes red when stopped."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 			Crest("crestSwing", L["Swing ring"], L["Drains a steel ring inside the crest over each main-hand swing, with a white tick at the hit."]),

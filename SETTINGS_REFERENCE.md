@@ -207,7 +207,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Integrations.<key>`. 5 settings.
 
 ## Crest
 
-Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 92 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 93 settings.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -298,6 +298,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 92 settings.
 | `show.crestKill` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Kill window | Burns the foot of the crest's inner rim red while your target is in your execute range. |
 | `show.crestTide` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Glyph tide | Lights the bezel's ticks from the foot upward as your rage, energy, focus or mana fills. |
 | `show.crestMantle` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Stance mantle | Tints the crest's runes and halo by stance or form; under Frames, the active stance button's rim. |
+| `show.hubBadge` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Level badge | Shows your level on the badge at the foot of the crest. |
 | `show.hubNumber` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Clear hub level | Use the number face on a larger Medallions level badge. Off restores the original badge. |
 | `show.crestLock` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Target lock | Closes gilt claws round the crest on a new enemy target and lights the top gem in its rank. |
 | `show.crestCast` | dropdown | `"always"` | `"always"` Always, `"combat"` In combat, `"need"` When it needs you, `"never"` Never | Cast ring | Draws your cast round the crest's edge; it flashes when the cast lands and shakes red when stopped. |

@@ -169,7 +169,7 @@ The settings window (`Options.Window`), the first-run setup (`setup.window`) and
 `SETTINGS_REFERENCE.md` lists each setting with its section, key, type, default, allowed values, label and help, as the settings window shows them.
 
 <!-- generated:count -->
-The reference lists 4246 settings in 29 sections.
+The reference lists 4247 settings in 29 sections.
 <!-- /generated:count -->
 
 Write only keys the reference lists, a module switch from section 2, or a key from the table below, with a value of the listed type and inside the listed range or choices.

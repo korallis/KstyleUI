@@ -726,7 +726,14 @@ local function Loops()
 	return hub.loops
 end
 
+local function BadgeAlpha(hub)
+	local alpha = ns.Config("hubBadge") ~= false and 1 or 0
+	hub.plaque:SetAlpha(alpha)
+	hub.level:SetAlpha(alpha)
+end
+
 local function SizeBadge(hub)
+	BadgeAlpha(hub)
 	local numbered = ns.Config("hubNumber") ~= false
 	if not numbered and Pinned() then
 		return
@@ -753,6 +760,7 @@ function Slab.PaintPlaque(gold)
 		Widgets.Tint(hub.plaque, Known("medLevelPlaque") and "white" or "buttonFill")
 		hub.level:SetTextColor(Tokens.Color("text"))
 	end
+	BadgeAlpha(hub)
 end
 
 local function PlayerLevel()
