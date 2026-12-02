@@ -55,11 +55,15 @@ local function Power()
 	ns.SlabPower.Update()
 end
 
+local function Energy()
+	ns.SlabEnergy.Update()
+end
+
 local OWNERS = {
 	crestJewels = Jewels, crestHawks = function() ns.SlabHawks.Update() end, crestStorm = function() ns.SlabStorm.Update() end,
 	crestUnleashed = function() ns.SlabUnleashed.Paint() end, crestHeat = function() ns.SlabHeat.Paint() end,
 	crestKill = Target, crestLock = Target, crestCast = Rings, crestSwing = Rings, crestGcdSpark = Rings,
-	crestTide = Glyphs, crestMantle = Glyphs, crestPower = Power, hubNumber = Badge, hubBadge = Badge,
+	crestTide = Glyphs, crestMantle = Glyphs, crestPower = Power, crestEnergy = Energy, hubNumber = Badge, hubBadge = Badge,
 }
 
 function Show.Rule(key)

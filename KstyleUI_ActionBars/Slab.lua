@@ -735,6 +735,7 @@ end
 local function SizeBadge(hub)
 	BadgeAlpha(hub)
 	ns.SlabPower.Size()
+	ns.SlabEnergy.Size()
 	local numbered = ns.Config("hubNumber") ~= false
 	if not numbered and Pinned() then
 		return
@@ -868,6 +869,7 @@ local function Animate()
 	if changed then
 		ns.SlabMedals.Rest()
 	end
+	ns.SlabEnergy.Update()
 	if not (Slab.Allows("ambient") and K.Store.Module("Medallions").ambient ~= false and Slab.HubShown()) then
 		Motionless()
 		return
@@ -1111,7 +1113,7 @@ local function Seat(split)
 end
 
 function Slab.CrestShown()
-	return Slab.HubShown() and not (state.split and K.Layout.Get(CREST_KEY).shown == "never")
+	return Slab.HubShown() and not (state.split and K.Layout.Element(CREST_KEY).settings.shown == "never")
 end
 
 function Slab.CrestVisible()
@@ -1225,6 +1227,7 @@ local function HideHub()
 	ns.SlabCrown.Update()
 	ns.Totems.Update()
 	ns.SlabPower.Update()
+	ns.SlabEnergy.Update()
 end
 
 local function Hide()
@@ -1443,6 +1446,7 @@ function Slab.SetCombat(on)
 		end)
 	end
 	Animate()
+	if on then ns.SlabEnergy.Surge("combat") end
 end
 
 function Slab.InCombat()
@@ -1455,6 +1459,7 @@ function Slab.Pulse()
 	end
 	Play(Slab.hub.crest.pulse)
 	Play(Slab.hub.glyphs.flash)
+	ns.SlabEnergy.Kick()
 end
 
 function Slab.LevelUp(level)
@@ -1745,7 +1750,7 @@ function Slab.SetProc(b, on, refresh)
 		if Slab.HubShown() then
 			local holder = K.Effects.Holder and K.Effects.Holder("hub")
 			if not polished or not holder or holder >= K.Effects.PRIORITY.proc then Slab.Pulse() end
-			ns.SlabEffects.Proc(Slab.hub)
+			if ns.SlabEffects.Proc(Slab.hub) then ns.SlabEnergy.Surge(nil, true) end
 		end
 	end
 end
@@ -1865,7 +1870,7 @@ function Slab.Dress(b)
 	Slab.Keybind(b)
 end
 
-local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb", "SlabPower" }
+local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb", "SlabPower", "SlabEnergy" }
 
 local function Waited()
 	state.waiting = false

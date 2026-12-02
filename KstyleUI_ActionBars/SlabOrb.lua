@@ -498,6 +498,8 @@ local function Swap(p, state, cut)
 	end
 	if was == "spent" and state == "ready" and not cut and ns.Slab.Resting() then
 		Flash(p)
+	elseif was == "ready" and state == "spent" and not cut and Orb.piece == p then
+		ns.SlabEnergy.Surge()
 	end
 end
 
