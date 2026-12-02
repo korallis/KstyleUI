@@ -382,8 +382,26 @@ function Model.TimerArea(timer)
 	return 0
 end
 
+Model.TIMER_SAMPLES = { 59, SECONDS_BAND - 1, 3599, MINUTE_BAND - 1, 86399, HOUR_BAND - 1 }
+
+function Model.TimerSamples(timer)
+	local list = { unpack(Model.TIMER_SAMPLES) }
+	if timer.precise > 1 then
+		list[#list + 1] = max(SECONDS_BAND, timer.precise * 60) - 1
+	end
+	return list
+end
+
 local function same(units)
 	return units
+end
+
+function Model.TimerReach(group, wide, asked, drawn, snap)
+	snap = snap or same
+	if not (type(wide) == "number" and wide > 0 and asked > 0 and drawn > asked) then
+		return 0
+	end
+	return max(0, min(wide - snap(group.iconSize), wide * (1 - asked / drawn)))
 end
 
 function Model.ElementSize(group, timer, snap)
@@ -396,7 +414,7 @@ end
 function Model.Gaps(group, timer, snap)
 	snap = snap or same
 	local w, h = Model.ElementSize(group, timer, snap)
-	return snap(group.iconSize + group.spacing) - w, snap(h + group.rowSpacing) - h
+	return snap(group.iconSize + group.spacing + (timer.reach or 0)) - w, snap(h + group.rowSpacing) - h
 end
 
 function Model.LineSize(group, timer, snap)

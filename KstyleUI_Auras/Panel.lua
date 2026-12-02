@@ -262,6 +262,37 @@ local function EdgeColor()
 	return { r, g, b, 1 }
 end
 
+local function TimerReach(desc, group, timer, snap)
+	if timer.format == "none" then
+		return 0
+	end
+	local text = desc.measure
+	if not text then
+		text = Widgets.FontString(desc.host, "OVERLAY")
+		text:Hide()
+		desc.measure = text
+	end
+	Button.StyleText(text, timer, "timerText", "timer")
+	local asked, drawn = snap(timer.size), Widgets.FontSize(text, timer.size)
+	if drawn <= asked then
+		return 0
+	end
+	local rule, wide = Panel.RuleFormatter(timer), 0
+	for _, seconds in ipairs(Model.TimerSamples(timer)) do
+		local ok, label
+		if rule then
+			ok, label = pcall(rule.FormatNumber, rule, seconds)
+		else
+			ok, label = true, Model.FormatTime(seconds, timer.format)
+		end
+		if ok and type(label) == "string" and not IsSecret(label) then
+			text:SetText(label)
+			wide = math.max(wide, Widgets.TextWidth(text, 0))
+		end
+	end
+	return Model.TimerReach(group, wide, asked, drawn, snap)
+end
+
 local function Context(desc)
 	local settings = K.Store.Module(MODULE)
 	local group, timer, count = Model.Group(settings, desc.name), Model.Timer(settings), Model.Count(settings)
@@ -271,6 +302,7 @@ local function Context(desc)
 	local function snap(units)
 		return Widgets.Snap(host, units)
 	end
+	timer.reach = TimerReach(desc, group, timer, snap)
 	local ctx = {
 		group = group,
 		timer = timer,
