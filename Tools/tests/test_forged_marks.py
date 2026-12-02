@@ -16,8 +16,9 @@ keeps 2 texels clear at every edge and nothing inside 0.60 of the half-size; RGB
 texels are the dark outline; the metal is light and neutral so a tint multiplies cleanly. Elite's collar is open on the
 lane side (from 215 degrees round to 20, clockwise of 12 o'clock) and its spurs stand on the outer side; Boss's collar
 is closed, its crown rises at 12 o'clock and spurs stand on both sides; the box of the line and the name to the left of
-the disc (0.32 of the half-size either side of the centre) is clear beyond the collar on both; Boss's silhouette is its
-own mirror.
+the disc (0.32 of the half-size either side of the centre) is clear beyond the name's end on both (4 units from the
+disc, 9 for a Boss-marked name); no blade stands under the target's badge at 135 degrees; Boss's silhouette is its own
+mirror.
 """
 
 import hashlib
@@ -170,6 +171,13 @@ MARKS = ("Elite", "Boss")
 COLLAR, KEEP_OUT = 0.70, 0.60
 # The lane's half-height: the 36-unit box of the line and the name on a 112-unit quad (a 70-unit disc over 0.625).
 LANE = 0.32
+# Units per share of the half-size on that quad, and where a right-justified name ends beyond the disc's edge: 4 units
+# (the unit-frame plan's inset), and 9 for a Boss-marked name, whose closed ring reaches about 8.5 units past the edge.
+UNIT = 56
+NAME_INSET = {"Elite": 4, "Boss": 9}
+# The target's level or health badge, drawn over the mark: centred on the disc's rim at 135 degrees, its radius the
+# badge share 0.46 of the 70-unit disc over 2, grown by the badge's outline of 3 texels.
+BADGE_AT, BADGE_RADIUS = 135, 0.46 * 70 / 2 / UNIT + 3 / 128
 
 
 class RankFiles(unittest.TestCase):
@@ -273,11 +281,24 @@ class RankArt(unittest.TestCase):
         for angle in range(0, 360, 5):
             self.assertGreaterEqual(self.sample("Boss", angle, COLLAR), 0.5, "collar at %d degrees" % angle)
 
-    def test_the_lane_is_clear_beyond_the_collar(self):
+    def test_the_lane_is_clear_beyond_the_name_end(self):
         for name, (_, pixels) in self.marks.items():
             with self.subTest(name=name):
-                lane = (self.x < 0) & (abs(self.y) <= LANE) & (self.r > 0.78)
-                self.assertEqual(pixels[..., 3][lane].max(), 0)
+                end = 0.625 + NAME_INSET[name] / UNIT
+                lane = (self.x < 0) & (abs(self.y) <= LANE) & (self.r > end)
+                self.assertEqual(pixels[..., 3][lane].max(), 0, "the lane from %.3f of the half-size" % end)
+
+    def test_no_blade_stands_under_the_badge(self):
+        import math
+
+        import numpy as np
+
+        bx, by = 0.625 * math.sin(math.radians(BADGE_AT)), 0.625 * math.cos(math.radians(BADGE_AT))
+        # Only the collar, out to its outline, may run under the badge.
+        under = (np.hypot(self.x - bx, self.y - by) < BADGE_RADIUS) & (self.r > 0.79)
+        for name, (_, pixels) in self.marks.items():
+            with self.subTest(name=name):
+                self.assertEqual(pixels[..., 3][under].max(), 0, "a blade under the badge")
 
     def test_the_blades_stand_where_designed(self):
         solid = {name: pixels[..., 3] >= 0.5 for name, (_, pixels) in self.marks.items()}

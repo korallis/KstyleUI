@@ -4,11 +4,15 @@ A thin-line unit frame's portrait disc (KstyleUI_UnitFrames) wears a forged mark
 or a boss. Two collars, not creatures, sharing the blade of the tray cap's wing and the hub's wing:
 
 - Elite.png, the Spur Collar: an open collar from 20 to 215 degrees clockwise of 12 o'clock, tapering to a point at each
-  end, with three blade spurs rooted on the outer side at 75, 100 and 125 degrees and swept upward. Its open side faces
-  the frame's lane, the health line and name that run left from a right-hand disc.
+  end, with three blade spurs rooted on the outer side at 50, 72 and 95 degrees and swept upward. Its open side faces
+  the frame's lane, the health line and name that run left from a right-hand disc. The spurs stand above the level or
+  health badge, which sits on the disc's rim at 135 degrees and draws over the mark (on the target, a circle whose
+  radius is 0.29 of the half-size); the collar runs under it.
 - Boss.png, the Crowned Collar: the collar closed into a ring, a crown of five blades across the top, the middle one
   longest, and two spurs a side swept upward. The spurs stand above the lane, so the box of the line and the name, 0.32
   of the half-size either side of the centre, is clear beyond the ring on both sides; the silhouette is its own mirror.
+  The ring itself, with its outline, reaches 0.775 of the half-size, about 8.5 units past a 70-unit disc's edge, so a
+  name drawn under the mark must end at least 9 units from the disc.
 
 The mark is drawn on a square quad whose half-size is 1 here; the disc's edge is at 0.625 of it, so the quad is the disc
 times 1.6. The collar runs from 0.66 to 0.74, nothing is drawn inside 0.60, and 2 texels are kept clear at every edge.
@@ -48,7 +52,7 @@ COLLAR, BAND, DEPTH = 0.70, 0.04, 0.02
 SPAN, TAPER = (20, 215), 25
 # Blades as (root angle clockwise of 12 o'clock, length, how far the heading leads the root angle toward 12 o'clock,
 # bend toward 12 o'clock along the length), all in degrees but the length. Roots sit on the collar's centre line.
-SPURS = ((75, 0.32, 8, 24), (100, 0.26, 10, 22), (125, 0.22, 12, 20))
+SPURS = ((50, 0.32, 8, 24), (72, 0.27, 10, 22), (95, 0.22, 12, 20))
 CROWN = ((-30, 0.14, 0, 0), (-15, 0.19, 0, 0), (0, 0.25, 0, 0), (15, 0.19, 0, 0), (30, 0.14, 0, 0))
 RAISED = ((47, 0.25, 4, 26), (60, 0.21, 4, 24))
 # Each blade's widest half-width as a share of its length (and its floor), where along it the width peaks, and the
