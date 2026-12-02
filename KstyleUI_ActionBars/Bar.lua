@@ -1,4 +1,4 @@
--- Bar.lua: one bar: a Layout holder, a secure state header that pages and shows it, its buttons in a grid, and its mouseover fade; a stance bar folded into rows keeps a full row's width, so a few forms sit in one row on the bar's baseline, and its backing hugs the shown forms.
+-- Bar.lua: one bar: a Layout holder, a secure state header that pages and shows it, its buttons in a grid, and its mouseover fade, lifted while a keybind mode is open or the bar pages to a vehicle, override, possess or temporary form; a stance bar folded into rows keeps a full row's width, so a few forms sit in one row on the bar's baseline, and its backing hugs the shown forms.
 local _, ns = ...
 
 local K = KstyleUI
@@ -14,6 +14,9 @@ local BACKING_MARGIN = 3
 local FLYOUT_DIRECTIONS = { TOPLEFT = "DOWN", TOP = "DOWN", TOPRIGHT = "DOWN", LEFT = "RIGHT", RIGHT = "LEFT" }
 local PET_DRIVER = "[@pet,exists] show; hide"
 local SPECIAL_STATES = { vehicle = true, override = true, possess = true, shapeshift = true }
+local SPECIAL_BARS = { { "HasVehicleActionBar", "GetVehicleBarIndex" }, { "HasOverrideActionBar", "GetOverrideBarIndex" }, { "HasTempShapeshiftActionBar", "GetTempShapeshiftBarIndex" } }
+local REPLACED = { "HasVehicleActionBar", "HasOverrideActionBar", "HasTempShapeshiftActionBar", "HasBonusActionBar" }
+local POSSESS_OFFSET = 5
 
 local function NumForms()
 	if type(GetNumShapeshiftForms) ~= "function" then
@@ -41,8 +44,62 @@ local function DriverWorks(driver)
 	return false, "it reads " .. tostring(value) .. ", which is not a page"
 end
 
+local function Shows(api, has, get, page)
+	if type(api[has]) ~= "function" or type(api[get]) ~= "function" then
+		return false
+	end
+	local on = api[has]()
+	if ns.IsSecret(on) or on ~= true then
+		return false
+	end
+	local index = api[get]()
+	return not ns.IsSecret(index) and index == page
+end
+
+local function OnSpecialBar(page)
+	local api = C_ActionBar
+	if type(api) ~= "table" or ns.IsSecret(page) or type(page) ~= "number" then
+		return false
+	end
+	for _, pair in ipairs(SPECIAL_BARS) do
+		if Shows(api, pair[1], pair[2], page) then
+			return true
+		end
+	end
+	if type(api.GetBonusBarOffset) ~= "function" then
+		return false
+	end
+	local offset = api.GetBonusBarOffset()
+	return not ns.IsSecret(offset) and offset == POSSESS_OFFSET and Shows(api, "HasBonusActionBar", "GetBonusBarIndex", page)
+end
+
+local function Replaced()
+	local api = C_ActionBar
+	if type(api) ~= "table" then
+		return true
+	end
+	for _, name in ipairs(REPLACED) do
+		if type(api[name]) ~= "function" then
+			return true
+		end
+		local on = api[name]()
+		if ns.IsSecret(on) or on == true then
+			return true
+		end
+	end
+	return false
+end
+
+local function Special(header)
+	local state = header:GetAttribute("state-page")
+	if ns.IsSecret(state) then
+		return true
+	end
+	return (SPECIAL_STATES[state] == true and Replaced()) or OnSpecialBar(header:GetAttribute("actionpage"))
+end
+
 function ns.NewBar(def)
-	local bar = setmetatable({ def = def, buttons = {}, hovered = 0, alpha = 1, target = 1, count = 0 }, Bar)
+	local bar = setmetatable({ def = def, buttons = {}, hovered = 0, alpha = 1, target = 1, count = 0, special = false }, Bar)
 	local holder = CreateFrame("Frame", nil, K.Scale.Root())
 	bar.gate = ns.VisibilityGate(holder, def.key)
 	local header = CreateFrame("Frame", "KstyleUI_" .. def.name, bar.gate, "SecureHandlerStateTemplate")
@@ -77,6 +134,9 @@ function ns.NewBar(def)
 		header:HookScript("OnAttributeChanged", function(_, name)
 			if name == "actionpage" then
 				bar:UpdateSlots()
+			end
+			if name == "actionpage" or name == "state-page" then
+				bar:ReadSpecial()
 			end
 		end)
 	end
@@ -338,8 +398,13 @@ function Bar:Apply(geometryOnly)
 					if type(UnregisterStateDriver) == "function" then
 						UnregisterStateDriver(header, "page")
 					end
+					local state = header:GetAttribute("state-page")
+					if ns.IsSecret(state) or state ~= nil then
+						header:SetAttribute("state-page", nil)
+					end
 					header:SetAttribute("actionpage", def.page)
 				end
+				self.special = Special(header)
 			end
 		else
 			ns.LogOnce("noDriver", "RegisterStateDriver is missing; bars show without paging")
@@ -425,7 +490,7 @@ end
 
 function Bar:RestAlpha()
 	local cfg = self:Config()
-	if not cfg.fade or ns.grid > 0 or ns.layout or self.hovered > 0 then
+	if not cfg.fade or ns.grid > 0 or ns.layout or self.hovered > 0 or self.special or ns.Keybind.Binding() then
 		return 1
 	end
 	local alpha = cfg.fadeAlpha
@@ -445,6 +510,14 @@ end
 
 function Bar:RefreshFade()
 	self:FadeTo(self:RestAlpha())
+end
+
+function Bar:ReadSpecial()
+	local special = Special(self.header)
+	if special ~= self.special then
+		self.special = special
+		self:RefreshFade()
+	end
 end
 
 function Bar:CheckFade()
