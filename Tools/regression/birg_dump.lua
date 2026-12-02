@@ -23,8 +23,8 @@
 -- rows, the buff viewers and the raid warnings. Those blocks load no module, so no element is registered and the
 -- live K.Layout path does not run in them.
 -- The applied blocks boot every addon (suite_env.lua with editmode_fake.lua), run Setup.Apply as the setup window
--- does, or then switch the HUD style, and read what it left: every registered element's Layout.Get (the live path,
--- Core/Layout/Layout.lua), the positions saved for the reload, the profile's values that differ from their defaults
+-- does, or then switch the HUD style, and read what it left: every registered element's Layout.Get and Layout.Rect
+-- (the live path with its clamping, attachment and pixel snapping, Core/Layout/Layout.lua), the positions saved for the reload, the profile's values that differ from their defaults
 -- (the Bundle section aside), the Edit Mode layouts, the warnings lane and the applied size.
 -- test-layout-roles-frozen-applied.lua keeps the applied blocks of CI_APPLIED below; --applied runs the rest.
 --
@@ -665,7 +665,7 @@ function Dump.Applied(cases, rects)
 		env.RunTimers()
 		Errors(env, K, id)
 		out[#out + 1] = { id = id, text = AppliedBlock(env, K, edit, rects) }
-		-- The state proof runs eight cases in a boot; each Apply leaves hundreds of megabytes to collect.
+		-- Each Apply leaves hundreds of megabytes to collect.
 		if rects then collectgarbage() end
 	end
 	run.env, run.K, run.edit = nil, nil, nil
@@ -724,7 +724,7 @@ function Dump.Frozen(want)
 	end
 	if any then
 		-- Each applied block follows the ones before it, so the whole sequence runs for any of them.
-		for _, block in ipairs(Dump.Applied(CI_APPLIED, false)) do
+		for _, block in ipairs(Dump.Applied(CI_APPLIED, true)) do
 			if not want or want(block.id) then out[#out + 1] = block end
 		end
 	end
@@ -742,10 +742,14 @@ function Dump.Block(id)
 			if block.id == id then return block.text end
 		end
 		if state == "switched" then return nil, "no such block: " .. id end
+		-- Only a case the state proof can make: a mistyped role, style or size would otherwise run another case.
+		if role ~= "DPS" and role ~= "Tank" and role ~= "Healer" and role ~= "Light" then return nil, "the role is DPS, Tank, Healer or Light, got " .. role end
+		if style ~= "frames" and style ~= "medallions" then return nil, "the style is frames or medallions, got " .. style end
 		local size = screen:match("@(.+)$")
+		if size and size ~= Num(16 / 19) then return nil, "the size is @" .. Num(16 / 19) .. " (16/19) or none for Auto, got @" .. size end
 		local parsed = ParseScreen((screen:gsub("@.*$", "")))
 		if not parsed then return nil, "unknown screen " .. screen end
-		local blocks = Dump.Applied({ { role = role, style = style, screen = parsed, size = size and tonumber(size) or "auto" } }, true)
+		local blocks = Dump.Applied({ { role = role, style = style, screen = parsed, size = size and 16 / 19 or "auto" } }, true)
 		return blocks[1].text
 	end
 	if not byState[state] then return nil, "unknown state " .. state end
