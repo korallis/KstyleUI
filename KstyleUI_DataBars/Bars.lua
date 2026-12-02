@@ -588,12 +588,13 @@ function Bars.Disable()
 	end
 end
 
-local function HoldCaption()
+local function HoldCaption(refresh)
 	local view = Bars.views.xp
-	if Bars.captionHeld ~= nil or not view or not (InCombatLockdown() and ns.Strip and ns.Strip.Pending()) then
+	local Strip = ns.Strip
+	if Bars.captionHeld ~= nil or not view or not (InCombatLockdown() and Strip and (refresh and Strip.Docked() or Strip.Pending())) then
 		return
 	end
-	Bars.captionHeld = view.caption ~= false
+	Bars.captionHeld = Strip.Caption()
 	K.Combat.Queue(function()
 		Bars.captionHeld = nil
 		Bars.Update("xp", true)
@@ -640,6 +641,7 @@ ns.Subscribe("HudStyleChanged", function()
 end)
 
 ns.AddPart({ Enable = Bars.Enable, Disable = Bars.Disable, Setting = Bars.Setting, Refresh = function()
+	HoldCaption(true)
 	MatchAll()
 	QuestEvents()
 	Bars.UpdateAll(true)

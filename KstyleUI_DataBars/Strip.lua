@@ -858,6 +858,7 @@ function Strip.Paint(view, s, values)
 		end
 	end
 	local caption = view.slab and ns.Bars.Settings(view.slab)
+	if caption then view.slabCaption = view.slab.caption end
 	local f = caption or s
 	local px = Widgets.Border(view.frame)
 	local size = view.topBar and min(s.fontSize, floor(floor(view.frame:GetHeight() / px + 0.5) * 5 / 6) * px / K.Theme.FontScale()) or f.fontSize
@@ -1355,6 +1356,7 @@ local function RefreshMain()
 	local view = Strip.view
 	local s = ns.Settings().strip
 	if s.enabled == false then
+		view.dockShown = false
 		K.Layout.SetLive(KEY, false)
 		ns.Readouts.Sync(false)
 		if ns.Menus then ns.Menus.SetDock("micro", nil) ns.Menus.SetDock("bags", nil) end
@@ -1379,6 +1381,7 @@ local function RefreshMain()
 		for _, zone in pairs(view.zones) do zone:SetAllPoints(view.frame) end
 	end
 	view.visible = view.frame:IsVisible()
+	view.dockShown = view.slab ~= nil and view.visible
 	if not view.visible then ns.Readouts.Sync(false) return end
 	Strip.Paint(view, s, Read(view, s))
 	DockInk(view)
@@ -1396,8 +1399,16 @@ function Strip.Refresh()
 	RefreshSecond()
 end
 
+function Strip.Docked()
+	return running and Strip.view ~= nil and Strip.view.dockShown == true
+end
+
+function Strip.Caption()
+	return not (Strip.view and Strip.view.slabCaption == false)
+end
+
 function Strip.Pending()
-	return stale and running and Strip.view ~= nil and Strip.view.slab ~= nil
+	return stale and Strip.Docked()
 end
 
 function Strip.Reorder()

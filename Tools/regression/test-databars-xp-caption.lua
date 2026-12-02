@@ -1,4 +1,4 @@
--- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat, waits with the caption while a data bar change is still pending, keeps font changes for after combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
+-- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat, waits with the caption while a data bar change or a profile switch is still pending (not while the data bar is hidden), keeps font changes for after combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
 local D = dofile("Tools/regression/databars_env.lua")
 local W = D.W
 
@@ -138,6 +138,46 @@ K.Options.Write("DataBars", "xp.fontSize", fontSize)
 settle()
 eq(strip.items.time.fontSize, itemSize, "and the old size comes back with the old setting")
 noErrors("held caption and font")
+
+-- With the data bar hidden there is no dock to keep in step, so the caption follows the switch at once, even behind a pending change.
+K.Options.Write("DataBars", "strip.enabled", false)
+settle()
+env.SetCombat(true)
+K.Options.Write("DataBars", "xp.fontSize", 24)
+K.Options.Write("DataBars", "xp.caption", false)
+settle()
+eq(xp.text:IsShown(), false, "with the data bar hidden the caption hides at once in combat")
+env.SetCombat(false)
+K.Options.Write("DataBars", "xp.fontSize", fontSize)
+K.Options.Write("DataBars", "xp.caption", true)
+K.Options.Write("DataBars", "strip.enabled", true)
+settle()
+eq(strip.slab, xp, "the data bar docks again")
+eq(rightWing(), xp.text, "with the wing before the caption")
+
+-- A profile switch in combat that turns the caption on waits with the dock, then both change after combat.
+local home = K.Store.ProfileName()
+assert(K.Store.CopyProfile(home, "Captioned"), "a second profile")
+K.Options.Write("DataBars", "xp.caption", false)
+settle()
+eq(xp.text:IsShown(), false, "this profile has the caption off")
+env.SetCombat(true)
+K.Store.SetProfile("Captioned")
+settle()
+eq(K.Options.Read("DataBars", "xp.caption"), true, "the other profile has it on")
+eq(xp.text:IsShown(), false, "switched in combat, the caption waits for the dock")
+eq(rightWing(), strip.frame, "so it never lands on the right wing's readouts")
+env.SetCombat(false)
+settle()
+eq(xp.text:IsShown(), true, "after combat the caption shows")
+eq(rightWing(), xp.text, "and the right wing ends before it")
+K.Store.SetProfile(home)
+settle()
+eq(xp.text:IsShown(), false, "back on the first profile out of combat, the caption goes at once")
+eq(rightWing(), strip.frame, "and the wing runs to the plate's end")
+K.Options.Write("DataBars", "xp.caption", true)
+settle()
+noErrors("hidden dock and profile switch")
 
 -- The rows the switch makes inert are greyed, and neither row can lock the other.
 local function disabled(key)
