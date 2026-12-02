@@ -44,12 +44,16 @@ local function Live(group)
 	return running and Path.Get(group) == "mirror" and rows[group] ~= nil
 end
 
-local function Native(group)
-	Reskin.Start(group)
+local function Place(group)
 	local editMode = K.Setup and K.Setup.EditMode
 	if COOLDOWN_GROUPS[group] and editMode and editMode.PlaceRows then
 		editMode.PlaceRows()
 	end
+end
+
+local function Native(group)
+	Reskin.Start(group)
+	Place(group)
 end
 
 local function Fail(group, why)
@@ -1519,6 +1523,7 @@ local function OnSetting(_, module, key)
 	else
 		ApplySettings(key)
 		if type(key) == "string" and key:find("trinkets$") then Mirror.Schedule() end
+		if key == "essential.centreGap" and Path.Get("essential") == "reskin" then Place("essential") end
 	end
 end
 

@@ -1168,7 +1168,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 210 settings.
 | `essential.rows` | slider | `0` | 1 to 4, step 1; the default 0 means automatic, which the window shows as 2 | Rows | How many rows the group may use. |
 | `essential.growth` | dropdown | `"center"` | `"center"` Centred, `"right"` Left to right, `"left"` Right to left, `"rightAligned"` Left to right, aligned right | Growth | Where a short row starts. |
 | `essential.wrap` | dropdown | `"auto"` | `"auto"` Automatic, `"down"` New rows below, `"up"` New rows above | Wrap | Whether extra rows go below or above the first. |
-| `essential.centreGap` | slider | `0` | 0 to 400, step 1 | Centre gap | Splits the row into two halves this far apart, each growing outward; 0 keeps one row. |
+| `essential.centreGap` | slider | `0` | 0 to 400, step 1 | Centre gap | Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row. |
 | `essential.timer` | toggle | `true` | `true` or `false` | Timers | Show the seconds left on each icon. |
 | `essential.swipe` | toggle | `true` | `true` or `false` | Duration swipe | Show the shaded duration sweep on each icon. |
 | `essential.showCount` | toggle | `true` | `true` or `false` | Show charges and stacks | Show charge or application counts on this group. |

@@ -4276,7 +4276,7 @@
 	"Split equipment into sections by where it is worn.",
 	"Split in two",
 	"Split the bank by expansion",
-	"Splits the row into two halves this far apart, each growing outward; 0 keeps one row.",
+	"Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row.",
 	"Spread",
 	"Spreads stacked plates further apart, or packs them closer below 1.",
 	"Square",

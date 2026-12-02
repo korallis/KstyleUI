@@ -4276,7 +4276,7 @@
 	"Split equipment into sections by where it is worn.": "按穿戴部位将装备拆分为分区。",
 	"Split in two": "一分为二",
 	"Split the bank by expansion": "银行按资料片拆分",
-	"Splits the row into two halves this far apart, each growing outward; 0 keeps one row.": "将该行按此距离分成两半，各自向外增长；0 保持为一行。",
+	"Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row.": "将该行按此距离分成两半，并忽略增长方向与行大小；0 保持为一行。",
 	"Spread": "展开",
 	"Spreads stacked plates further apart, or packs them closer below 1.": "让堆叠的姓名板间距更大，低于 1 时更紧凑。",
 	"Square": "方块",

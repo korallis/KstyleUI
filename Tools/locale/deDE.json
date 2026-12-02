@@ -4276,7 +4276,7 @@
 	"Split equipment into sections by where it is worn.": "Teilt Ausrüstung nach dem Platz, an dem sie getragen wird.",
 	"Split in two": "In zwei Hälften teilen",
 	"Split the bank by expansion": "Bank nach Erweiterung trennen",
-	"Splits the row into two halves this far apart, each growing outward; 0 keeps one row.": "Teilt die Reihe in zwei Hälften mit diesem Abstand, die jeweils nach außen wachsen; 0 behält eine Reihe.",
+	"Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row.": "Teilt die Reihe in zwei Hälften mit diesem Abstand und übergeht Wachstum und Reihengrößen; 0 behält eine Reihe.",
 	"Spread": "Verteilt",
 	"Spreads stacked plates further apart, or packs them closer below 1.": "Rückt gestapelte Plaketten weiter auseinander oder unter 1 enger zusammen.",
 	"Square": "Quadrat",

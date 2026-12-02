@@ -1,4 +1,4 @@
--- test-cooldowns-split.lua: the Cooldowns grid's centre gap: a gap splits the essential row into two halves that each grow outward from the middle (odd columns leave the extra on the left, a spell's place never depends on the count, rows wrap as before), a vertical row or a gap of 0 places exactly as today for every growth, and Settings.Read copies the gap, the tray frame and Only while cooling as Layouts.CooldownGrid resolves them (no gap under Frames, for a vertical row or for the utility row; no tray frame under Frames or for a vertical row); the mirrored row draws the split (the holder as wide as the grid, a rail per half and none across the gap, Close gaps closing a hidden spell's place toward the middle within its half, the proc aura and the hunter face as before, a 0 gap placing exactly as before), Centre gap is a setting of the essential row only (default 0, 0 to 400, shown under Medallions while the row is not vertical, on either display path), and the settings preview narrows the gap until the split row fits its pane.
+-- test-cooldowns-split.lua: the Cooldowns grid's centre gap: a gap splits the essential row into two halves that each grow outward from the middle (odd columns leave the extra on the left, a spell's place never depends on the count, rows wrap as before), a vertical row or a gap of 0 places exactly as today for every growth, and Settings.Read copies the gap, the tray frame and Only while cooling as Layouts.CooldownGrid resolves them (no gap under Frames, for a vertical row or for the utility row; no tray frame under Frames or for a vertical row); the mirrored row draws the split (the holder as wide as the grid, a rail per half and none across the gap, Close gaps closing a hidden spell's place toward the middle within its half, the proc aura and the hunter face as before, a 0 gap placing exactly as before), Centre gap is a setting of the essential row only (default 0, 0 to 400, shown under Medallions while the row is not vertical, on either display path), the settings preview narrows the gap until the split row fits its pane, and on Blizzard's restyled row a new gap asks Edit Mode to place the rows again.
 local Load = dofile("Tools/regression/load_files.lua")
 local Stubs = dofile("Tools/regression/stubs/wow.lua")
 
@@ -289,4 +289,29 @@ Write("essential.columns", 4)
 preview:Refresh()
 assert(preview.rows.essential.cfg.centreGap == 40, "a gap that fits is drawn as set")
 assert(#menv._errors == 0 and MK.ErrorCount() == 0, tostring(menv._errors[1]))
+-- 12. Edit Mode places Blizzard's restyled essential row by the gap, so on that path a new gap places the rows again
+-- (out of combat, through Edit Mode's queue); another setting, or the gap on the mirrored row, places nothing.
+local placedMirror = 0
+local realMirror = MK.Setup.EditMode.PlaceRows
+MK.Setup.EditMode.PlaceRows = function() placedMirror = placedMirror + 1 end
+Write("essential.centreGap", 120)
+assert(placedMirror == 0, "the mirrored row asks Edit Mode for nothing when the gap changes")
+MK.Setup.EditMode.PlaceRows = realMirror
+do
+	local profile = { version = 42, profiles = { Default = { Cooldowns = { enabled = true, path = "reskin" } } }, characters = {} }
+	local renv, RK, rns = C.New({ saved = profile, setup = C.Game, cooldowns = C.Sample() })
+	renv.RunTimers()
+	assert(RK.HudStyle.Current() == "medallions" and rns.Path.Get("essential") == "reskin", "Blizzard's essential row is restyled under Medallions")
+	local placed, real = 0, RK.Setup.EditMode.PlaceRows
+	RK.Setup.EditMode.PlaceRows = function() placed = placed + 1 end
+	local function Set(key, value) RK.Options.Write("Cooldowns", key, value); renv.RunTimers() end
+	Set("essential.timer", false)
+	assert(placed == 0, "a setting that moves nothing places nothing, got " .. placed)
+	Set("essential.centreGap", 200)
+	assert(placed == 1, "a new gap places Blizzard's rows again, got " .. placed)
+	Set("essential.centreGap", 0)
+	assert(placed == 2, "taking the gap away places them again, got " .. placed)
+	RK.Setup.EditMode.PlaceRows = real
+	assert(#renv._errors == 0 and RK.ErrorCount() == 0, tostring(renv._errors[1]))
+end
 print("cooldowns split: grid, settings, mirrored row and preview cases pass")

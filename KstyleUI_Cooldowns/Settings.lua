@@ -331,7 +331,7 @@ function Settings.Schema()
 		Add(schema, { type = "dropdown", key = group .. ".growth", label = L["Growth"], help = L["Where a short row starts."], options = GROWTH_OPTIONS })
 		Add(schema, { type = "dropdown", key = group .. ".wrap", label = L["Wrap"], help = L["Whether extra rows go below or above the first."], options = WRAP_OPTIONS })
 		if group == "essential" then
-			Add(schema, { type = "slider", key = "essential.centreGap", label = L["Centre gap"], help = L["Splits the row into two halves this far apart, each growing outward; 0 keeps one row."], min = CENTRE_GAP[1], max = CENTRE_GAP[2], step = CENTRE_GAP[3], showWhen = Splits })
+			Add(schema, { type = "slider", key = "essential.centreGap", label = L["Centre gap"], help = L["Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row."], min = CENTRE_GAP[1], max = CENTRE_GAP[2], step = CENTRE_GAP[3], showWhen = Splits })
 		end
 		Add(schema, Toggle(group, "timer", L["Timers"], L["Show the seconds left on each icon."]))
 		Add(schema, Toggle(group, "swipe", L["Duration swipe"], L["Show the shaded duration sweep on each icon."]))

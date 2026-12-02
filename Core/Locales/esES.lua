@@ -4283,7 +4283,7 @@ ns.Locale.Add({
 	["Split equipment into sections by where it is worn."] = "Separa el equipo en secciones seg\195\186n d\195\179nde se lleva.",
 	["Split in two"] = "Dividir en dos",
 	["Split the bank by expansion"] = "Separar el banco por expansi\195\179n",
-	["Splits the row into two halves this far apart, each growing outward; 0 keeps one row."] = "Divide la fila en dos mitades separadas por esta distancia, cada una creciendo hacia fuera; 0 mantiene una sola fila.",
+	["Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row."] = "Divide la fila en dos mitades separadas por esta distancia e ignora el crecimiento y los tama\195\177os de fila; 0 mantiene una sola fila.",
 	["Spread"] = "Extendida",
 	["Spreads stacked plates further apart, or packs them closer below 1."] = "Separa m\195\161s las placas apiladas, o las junta por debajo de 1.",
 	["Square"] = "Cuadrado",
