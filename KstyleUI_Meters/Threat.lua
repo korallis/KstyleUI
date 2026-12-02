@@ -280,7 +280,7 @@ function Dock()
 		if holder:GetHeight() ~= damage:GetHeight() then holder:SetHeight(damage:GetHeight()) end
 		if holder:GetWidth() ~= ns.SLOT_WIDTH then holder:SetWidth(ns.SLOT_WIDTH) end
 		holder:ClearAllPoints()
-		K.Widgets.Point(holder, "TOPRIGHT", damage, "TOPLEFT", -K.Setup.Layouts.GAP / K.Widgets.ScaleFactor(holder), 0, true)
+		K.Widgets.Point(holder, "TOPRIGHT", ns.Damage.list.panel, "TOPLEFT", -K.Setup.Layouts.GAP / K.Widgets.ScaleFactor(holder), 0, true)
 		ns.Damage.list:Fit()
 		Threat.docked = true
 	elseif Threat.docked then

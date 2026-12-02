@@ -512,6 +512,7 @@ function BarList.StyleName(text, section)
 	if medallions and not ns.Get("instrumentNames") then path, size = ns.FontPath(section, "unit"), ns.Get(section .. ".fontSize") * ns.Get("damage.nameScale") end
 	Widgets.StyleText(text, "names")
 	Widgets.ApplyFont(text, path, size, ns.Get(section .. ".outline"))
+	return size
 end
 
 local function PlaceMarker(list, row)
@@ -528,11 +529,12 @@ function StyleRow(list, row)
 	local figures = (list.block or Widgets.Medallions()) and "number" or nil
 	Widgets.TextColor(row.percent, list.block and "textEmphasis" or "text")
 	if list.plate then
-		BarList.StyleName(row.name, section)
+		list.nameAsk = BarList.StyleName(row.name, section)
 	else
-		ns.ApplyFont(row.name, section, nil, Widgets.Medallions() and "unit" or nil, list.nameScale)
+		list.nameAsk = ns.ApplyFont(row.name, section, nil, Widgets.Medallions() and "unit" or nil, list.nameScale)
 		if Widgets.Medallions() and ns.Get("instrumentNames") then
-			Widgets.ApplyFont(row.name, K.Theme.FollowsKit(ns.Get(section .. ".font")) and Tokens.FontPath("BarlowSemiBold") or ns.FontPath(section), 11 * K.Theme.FontScale() * list.nameScale, select(3, row.name:GetFont()))
+			list.nameAsk = 11 * K.Theme.FontScale() * list.nameScale
+			Widgets.ApplyFont(row.name, K.Theme.FollowsKit(ns.Get(section .. ".font")) and Tokens.FontPath("BarlowSemiBold") or ns.FontPath(section), list.nameAsk, select(3, row.name:GetFont()))
 		end
 	end
 	row.bar.barEdge = row.bar.barEdge or Widgets.BarEdge(row.bar)
@@ -543,7 +545,7 @@ function StyleRow(list, row)
 	row.back:SetShown(false)
 	row.dot:SetShown(false)
 	row.wash:Hide()
-	ns.ApplyFont(row.value, section, nil, figures, list.valueScale)
+	list.figureAsk = ns.ApplyFont(row.value, section, nil, figures, list.valueScale)
 	ns.ApplyFont(row.percent, section, nil, figures, list.valueScale)
 	if row.dot then
 		ns.ApplyFont(row.dot, section, nil, figures, list.valueScale)
@@ -861,6 +863,120 @@ local function PaintFill(list)
 	end
 end
 
+local function Widened(text, asked)
+	if not text or not text:IsShown() then
+		return 0
+	end
+	local drawn = Widgets.FontSize(text, asked)
+	if drawn <= asked then
+		return 0
+	end
+	local wide = Logic.Plain(text:GetUnboundedStringWidth())
+	return wide and wide * (1 - asked / drawn)
+end
+
+local function Span(text)
+	local left, right = text:GetLeft(), text:GetRight()
+	if Plain(left) and Plain(right) then
+		return right - left
+	end
+end
+
+local function Reach(list)
+	local panel, first = list.panel, list.rows[1]
+	local nameAsk, figureAsk = list.nameAsk, list.figureAsk
+	if not (first and nameAsk and figureAsk) then
+		return 0
+	end
+	if not (Widgets.FontSize(first.name, nameAsk) > Widgets.Snap(panel, nameAsk) or Widgets.FontSize(first.value, figureAsk) > Widgets.Snap(panel, figureAsk)) then
+		return 0
+	end
+	local current, want = list.reach or 0, 0
+	for i = 1, min(list.count or 0, list.capacity or 0) do
+		local row = list.rows[i]
+		local wide, room = row and Logic.Plain(row.name:GetUnboundedStringWidth()), row and Span(row.name)
+		if not (wide and room and room > 0) then
+			return nil
+		end
+		local need = wide - (room - current)
+		if need > 0 then
+			local name, value = Widened(row.name, nameAsk), Widened(row.value, figureAsk)
+			local dot, percent = Widened(row.dot, figureAsk), Widened(row.percent, figureAsk)
+			if not (name and value and dot and percent) then
+				return nil
+			end
+			want = max(want, min(need, name + value + dot + percent))
+		end
+	end
+	return want
+end
+
+local function Rect(frame)
+	local left, right, top, bottom, scale = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom(), frame:GetEffectiveScale()
+	if Plain(left) and Plain(right) and Plain(top) and Plain(bottom) and Plain(scale) then
+		return left * scale, right * scale, top * scale, bottom * scale
+	end
+end
+
+local function ReachRoom(list, left)
+	local holder, root = list.holder, K.Scale.Root()
+	local x1, x2, top, bottom = Rect(holder)
+	local edge1, edge2 = Rect(root)
+	local own, scale = holder:GetEffectiveScale(), root:GetEffectiveScale()
+	if not (x1 and edge1 and Plain(own) and own > 0 and Plain(scale)) then
+		return 0
+	end
+	local room = (left and x1 - edge1 or edge2 - x2) - Tokens.Size("screenMargin") * scale
+	local side = K.Safe.Side(root)
+	for _, other in pairs(side.meterCards or {}) do
+		if other ~= list and other.panel:IsVisible() and not (other.section == "threat" and ns.Threat.paired) then
+			local o1, o2, oTop, oBottom = Rect(other.panel)
+			if o1 and oTop > bottom and oBottom < top then
+				local gap = left and o2 <= x1 and x1 - o2 or not left and o1 >= x2 and o1 - x2
+				if gap then
+					room = min(room, gap - K.Setup.Layouts.GAP * scale)
+				end
+			end
+		end
+	end
+	return max(0, room / own)
+end
+
+local function PlaceReach(list)
+	local reach, left = list.reach or 0, list.reachLeft
+	if list.placedReach ~= reach or list.placedLeft ~= left then
+		list.placedReach, list.placedLeft = reach, left
+		local panel, holder = list.panel, list.holder
+		panel:ClearAllPoints()
+		panel:SetPoint("TOPLEFT", holder, "TOPLEFT", left and -reach or 0, 0)
+		panel:SetPoint("TOPRIGHT", holder, "TOPRIGHT", left and 0 or reach, 0)
+	end
+	return reach
+end
+
+local function UpdateReach(list)
+	if not list.reaching or list.reachBusy then
+		return
+	end
+	local want = Reach(list)
+	if not want then
+		return
+	end
+	local left = list.reachLeft
+	if want > 0 then
+		left = BarList.Inward(list.holder) == "ANCHOR_LEFT"
+		local pixel = K.Scale.Pixel(1) / Widgets.ScaleFactor(list.panel)
+		want = min(math.ceil(want / pixel - 1e-6), floor(ReachRoom(list, left) / pixel + 1e-6)) * pixel
+	end
+	if want == (list.reach or 0) and left == list.reachLeft then
+		return
+	end
+	list.reach, list.reachLeft = want, left
+	list.reachBusy = true
+	list:Restyle()
+	list.reachBusy = false
+end
+
 function List:Restyle()
 	self.textLayout = (self.textLayout or 0) + 1
 	local section = self.section
@@ -871,7 +987,7 @@ function List:Restyle()
 	self.block = self.plate or self.originalBlock
 	self.pad = Widgets.Snap(self.panel, not self.plate and self.block and BLOCK_PAD or self.panel.chrome:InsetUnits())
 	self.gap = Widgets.Snap(self.panel, Tokens.Size("gapSmall"))
-	local width = Size(self.holder, self.width, self.height)
+	local width = Size(self.holder, self.width, self.height) + PlaceReach(self)
 	local em = Widgets.FontSize(self.title, ns.Get(section .. ".fontSize") * K.Theme.FontScale())
 	local columns = self.columns()
 	self.blockIcons = self.block and self.iconsOn ~= nil and self.iconsOn() == true
@@ -935,6 +1051,7 @@ function List:Restyle()
 	if open then
 		Reopen(self, open)
 	end
+	UpdateReach(self)
 end
 
 function List:Fit()
@@ -1030,6 +1147,7 @@ function List:Finish(count, note)
 	if split and split.frame:IsShown() and split.row then
 		Reopen(self, split.row)
 	end
+	UpdateReach(self)
 end
 
 function SetIcon(list, row, texture, atlas, left, right, top, bottom)
@@ -1245,6 +1363,8 @@ function BarList.New(parent, section, opts)
 	list.onReset = opts.onReset
 	list.capAlpha = 1
 	list.key = opts.key
+	list.reaching = opts.reach == true
+	list.placedReach = 0
 	list.icons = false
 	list.rows = {}
 	list.count = 0
