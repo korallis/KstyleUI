@@ -225,7 +225,8 @@ do
 	near(select(1, Geometry.Reach({ form = "line", kind = "player" }, 58)), 70 * 1.22 / 2 - 2, "in a taller box the reach follows the grown disc")
 	near(select(1, Geometry.Reach({ form = "line", kind = "pet" }, 6)), 20.5, "in a shorter box the reach keeps the disc's size")
 	local s = Settings.Snapshot("target")
-	local size, g = SIZES.target, Frame("target")
+	local size = SIZES.target
+	g = Frame("target")
 	local row = s.auraColumns * s.auraSize + (s.auraColumns - 1) * s.auraSpacing
 	assert(s.auras and s.auraPosition == "SIDE" and row == 195, "the line target's debuff row is five 35-unit tiles, spacing 5")
 	near(select(2, Geometry.Reach(s, size[2])), g.aura.x + row - size[1], "the target's reach covers its whole debuff row")
