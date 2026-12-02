@@ -444,6 +444,7 @@ def bake(work, out, names):
 
 def main():
     import argparse
+    import contextlib
     import os
     import shutil
     import subprocess
@@ -466,8 +467,8 @@ def main():
     for folder in ("Energy", "Power"):
         (args.out / folder).mkdir(parents=True, exist_ok=True)
     # The full-size renders stay only where --work names; otherwise they go with their temporary folder, bake or fail.
-    with tempfile.TemporaryDirectory(prefix="crest-energy-") as temporary:
-        work = args.work or Path(temporary)
+    with contextlib.nullcontext(args.work) if args.work else tempfile.TemporaryDirectory(prefix="crest-energy-") as temporary:
+        work = Path(temporary)
         work.mkdir(parents=True, exist_ok=True)
         for name in names:
             subprocess.run([args.blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", __file__, "--", "render", name,

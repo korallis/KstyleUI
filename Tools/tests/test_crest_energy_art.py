@@ -5,12 +5,12 @@ Without Pillow: the tokens in Core/Tokens.lua name each file with the flipbook g
 32 frames over 2.4 s, tinted), the PNG headers give the shipped sizes, and the Energy folder holds only its eight files,
 under its size cap. With NumPy and Pillow: every texture is white wherever it has light; each flow cell's outer texel is
 clear, nothing is lit inside 0.40 of the half-size or beyond 0.70 (0.66 for the stills), and at least three quarters of
-the light lies in the designed band from 0.45 to 0.62; each loop wraps on an ordinary
-step, no step in it is more than twice the median, and it starts on a cell near its mean, since Calm and Off hold that first cell; each still's thinnest stroke is at least
-4 texels wide, one root unit at 1080p. The gauge is clear within 38 degrees of 6 o'clock, its centre line sits at 0.88 of
-the half-size and its stroke is 5 to 7 texels (two root units on its 148-unit quad); swept as the engine's Radial fill
-from 40 degrees past 6 o'clock, or through the three clip bars of the fallback, which together cover every lit texel,
-the lit share of the ring equals the power within 1%.
+the light lies in the designed band from 0.45 to 0.62; no step of each loop, the wrap included, is more than twice the
+median, and it starts on a cell near its mean, since Calm and Off hold that first cell; each still's thinnest stroke is
+at least 4 texels wide, one root unit at 1080p. The gauge is clear within 38 degrees of 6 o'clock, its centre line sits
+at 0.88 of the half-size and its stroke is 5 to 7 texels (two root units on its 148-unit quad); swept as the engine's
+Radial fill from 40 degrees past 6 o'clock, or through the three clip bars of the fallback, which together cover every
+lit texel, the lit share of the ring equals the power within 1%, and the fallback shows nothing at 0% and all at 100%.
 """
 
 import importlib.util
@@ -59,9 +59,11 @@ class EnergyTokens(unittest.TestCase):
         self.assertEqual(header(GAUGE), (256, 256))
 
     def test_the_energy_folder_holds_its_files_under_its_cap(self):
-        files = sorted(p.name for p in ENERGY.iterdir())
+        # Hidden entries, such as the .DS_Store Finder leaves, are ignored by Git and never ship.
+        shipped = [p for p in ENERGY.iterdir() if not p.name.startswith(".")]
+        files = sorted(p.name for p in shipped)
         self.assertEqual(files, sorted([n + ".png" for n in CHARACTERS] + [n + "Arcs.png" for n in CHARACTERS]))
-        self.assertLess(sum(p.stat().st_size for p in ENERGY.iterdir()), ENERGY_CAP)
+        self.assertLess(sum(p.stat().st_size for p in shipped), ENERGY_CAP)
 
 
 def polar(size):
@@ -134,10 +136,9 @@ class EnergySheets(unittest.TestCase):
                     self.assertEqual(cell[r < 0.40].max(), 0, f"cell {k + 1} is dark inside 0.40")
                     self.assertGreater(cell.max(), 0.5, f"cell {k + 1} has light")
                 self.check_band(sum(cells), r)
-                steps = [np.abs(cells[(k + 1) % 32] - cells[k]).mean() for k in range(32)]
-                self.assertLessEqual(steps[-1], max(steps[:-1]), "the loop wraps on its largest jump")
                 # The bake rotates each loop to start near its mean, which could move a seam inside the sheet, so no step
-                # anywhere may jump: each is at most twice the median (the first bake's worst is 1.55).
+                # anywhere, the wrap included, may jump: each is at most twice the median (the first bake's worst is 1.54).
+                steps = [np.abs(cells[(k + 1) % 32] - cells[k]).mean() for k in range(32)]
                 typical = sorted(steps)[16]
                 self.assertLessEqual(max(steps), 2 * typical, "no step in the loop jumps")
                 means = [c.mean() for c in cells]
@@ -224,14 +225,23 @@ class Gauge(unittest.TestCase):
         def angle(f):
             return math.radians(abs(140 - 280 * f))
 
-        for f in (0, 0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90, 1.0):
+        def shown(f):
+            # The centre-line mapping leaves the round ends' spill past it, so empty and full are exact cases: at 0 every
+            # clip is empty, at 1 every clip is whole.
+            v1 = 0.0 if f <= 0 else 1.0 if f > 0.339 else (0.88 * math.cos(angle(f)) + 0.704) / 1.326
+            v2 = 0.0 if f < 0.339 else 1.0 if f > 0.661 else (0.88 * math.sin(math.radians(280 * f - 140)) + 0.704) / 1.408
+            v3 = 1.0 if f >= 1 else 0.0 if f < 0.661 else (0.622 - 0.88 * math.cos(angle(f))) / 1.326
+            lit = a[left & (y <= -0.704 + 1.326 * v1)].sum() if v1 > 0 else 0
+            lit += a[top & (x <= -0.704 + 1.408 * v2)].sum() if v2 > 0 else 0
+            lit += a[right & (y >= 0.622 - 1.326 * v3)].sum() if v3 > 0 else 0
+            return lit
+
+        # A texel holds at least 1/255, so 1e-6 tolerates only the order of summation.
+        self.assertEqual(shown(0), 0, "nothing shows at no power")
+        self.assertAlmostEqual(shown(1), total, delta=1e-6, msg="the whole ring shows at full power")
+        for f in (0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90):
             with self.subTest(power=f):
-                v1 = 1.0 if f > 0.339 else (0.88 * math.cos(angle(f)) + 0.704) / 1.326
-                v2 = 0.0 if f < 0.339 else 1.0 if f > 0.661 else (0.88 * math.sin(math.radians(280 * f - 140)) + 0.704) / 1.408
-                v3 = 0.0 if f < 0.661 else (0.622 - 0.88 * math.cos(angle(f))) / 1.326
-                shown = a[left & (y <= -0.704 + 1.326 * v1)].sum() + a[top & (x <= -0.704 + 1.408 * v2)].sum()
-                shown += a[right & (y >= 0.622 - 1.326 * v3)].sum() if v3 > 0 else 0
-                self.assertAlmostEqual(shown / total, f, delta=0.01)
+                self.assertAlmostEqual(shown(f) / total, f, delta=0.01)
 
 
 if __name__ == "__main__":
