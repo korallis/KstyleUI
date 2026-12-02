@@ -15,6 +15,8 @@ local READOUT_SHARE, WORD_SHARE, TEXT_FLOOR, WORD_STEPS = 0.3, 0.2, 9, 10
 local HURT, STEP, DIM = 0.989, 0.001, 0.62
 local VEIL_SUBLEVEL = 1
 local UNKNOWN_LEVEL = "??"
+local HOSTILE, FRIENDLY = 3, 5
+local SHORT = { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
 local OUTLINE = "OUTLINE"
 
 local function IsSecret(value)
@@ -324,4 +326,47 @@ function Line.Level(view, unit)
 	end
 	view.lineBadge = view.kind == "target" and Settings.Module().lineTargetHealth ~= false and "health" or "level"
 	Badge(view, unit, true, Format.Gone(unit) ~= nil)
+end
+
+local function Short(value)
+	for _, step in ipairs(SHORT) do
+		if value >= step[1] then
+			local n = value / step[1]
+			return (n >= 10 and math.floor(n) or math.floor(n * 10) / 10) .. step[2]
+		end
+	end
+	return tostring(math.floor(value))
+end
+
+function Line.Sample(view, sample)
+	local veil, readout, m = view.lineVeil, view.lineReadout, view.medallion
+	if view.form ~= "line" or not veil then
+		return
+	end
+	local share = sample.healthMax > 0 and sample.health / sample.healthMax or 0
+	if view.s.healthText == "none" or share >= HURT + STEP then
+		readout:SetAlpha(0)
+		veil:SetAlpha(0)
+	else
+		Number(view, readout)
+		readout:SetFormattedText("%.0f", Widgets.WholePercent(share * 100))
+		readout:SetAlpha(1)
+		veil:SetAlpha(DIM)
+	end
+	Line.Colors(view, nil, sample.reaction <= HOSTILE, sample.own == true, Theme.Class())
+	if not (view.geometry and view.geometry.medalSide) then
+		return
+	end
+	local level = sample.level > 0 and sample.level or UNKNOWN_LEVEL
+	local health = view.kind == "target" and Settings.Module().lineTargetHealth ~= false
+	if health then
+		m.levelText:SetText(Short(sample.health))
+	else
+		m:SetLevel(level)
+	end
+	if not health and view.s.levelDifficulty and level ~= UNKNOWN_LEVEL and (sample.reaction < FRIENDLY or view.s.levelFriendly) then
+		m.levelText:SetTextColor(ns.Unit.LevelColor(nil, "gilt", level))
+	else
+		m.levelText:SetTextColor(Tokens.Color("gilt"))
+	end
 end

@@ -199,7 +199,7 @@ assert(View("target").auras.style == "medallionsRows", "the aura pool keeps its 
 env._restricted = false
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 env.RunTimers()
-assert(View("target").auras.style == "medallions", "the aura pool takes the line's style once auras are readable, got " .. tostring(View("target").auras.style))
+assert(View("target").auras.style == "medallionsLine", "the aura pool takes the line's own style once auras are readable, got " .. tostring(View("target").auras.style))
 noErrors(env, K, "aura pool")
 
 print("ok unitframes line switch: login on then off, off on off, plate, combat, aura pool")

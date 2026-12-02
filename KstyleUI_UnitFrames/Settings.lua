@@ -24,7 +24,7 @@ local BOSS_GAP_MAX = 20
 local MARKER_MAX, CAST_WIDTH_MIN, CAST_WIDTH_MAX, CARD_CAST = 48, 2 * CAST_HEIGHT_MAX, 400, 16
 local PRECISE_MAX, SPELL_LIST_LETTERS = 90, 240
 local HEALTH_HEIGHT_MAX, ABSORB_BAR_MAX, OFFSET_MAX, DETACH_WIDTH_MAX = 40, 10, 100, 600
-local NO_ABOVE = { slab = true, bar = true, sigil = true }
+local NO_ABOVE = { slab = true, bar = true, sigil = true, line = true }
 Settings.OFFSET_MAX = OFFSET_MAX
 
 Settings.MODULE = MODULE
@@ -229,6 +229,7 @@ Settings.defaults = {
 	slabCaps = true,
 	fittedSlabs = true,
 	lineFrames = false,
+	lineTargetHealth = true,
 	predictionTint = true,
 	castbarOnFrame = true,
 	edit = "player",
@@ -845,15 +846,18 @@ local function BarRows(schema, kind, bar)
 			return Row(kind, row, show)
 		end,
 	})
+	local unlined = function(s)
+		return on(s) and Settings.Form(kind) ~= "line"
+	end
 	schema[#schema + 1] = Row(kind, {
 		type = "dropdown", key = bar .. "Orientation", label = L["Fill direction"],
 		help = L["Which way the bar fills."], options = CHOICES.orientation,
-	}, on)
+	}, unlined)
 	schema[#schema + 1] = Row(kind, {
 		type = "dropdown", key = bar .. "Text", label = L["Text"],
 		help = bar == "health" and L["How the health text reads."] or L["How the power text reads."],
 		options = bar == "power" and CHOICES.powerText or CHOICES.text,
-	}, on)
+	}, bar == "power" and unlined or on)
 end
 
 local function Nudges(schema, kind, prefix, label, show, crest)
@@ -875,21 +879,24 @@ local TEXT_LABELS = {
 
 local function TextRows(schema, kind, element)
 	local prefix = "fonts." .. element
+	local function lined()
+		return element ~= "power" or Settings.Form(kind) ~= "line"
+	end
 	K.Widgets.TextRows(schema, prefix, {
 		fontType = "dropdown", fonts = FontOptions, outlines = CHOICES.outline,
 		step = kind == "target" and element == "level" and 0.5 or FONT_SIZE_STEP,
 		tags = element == "name" or element == "health",
 		row = function(row)
 			row.label = TEXT_LABELS[element] .. ": " .. row.label
-			return Row(kind, row, row.type == "color" and function(s)
-				return s.fonts[element].colorMode == "custom"
-			end or nil)
+			return Row(kind, row, function(s)
+				return lined(s) and (row.type ~= "color" or s.fonts[element].colorMode == "custom")
+			end)
 		end,
 	})
 	if element == "cast" or element == "aura" then return end
 	for _, axis in ipairs({ { "x", L["Horizontal offset"], L["Moves this text left or right."] }, { "y", L["Vertical offset"], L["Moves this text up or down."] } }) do
 		schema[#schema + 1] = Row(kind, { type = "slider", key = prefix .. "." .. axis[1], label = TEXT_LABELS[element] .. ": " .. axis[2],
-			help = axis[3], min = -OFFSET_MAX, max = OFFSET_MAX, step = 1 })
+			help = axis[3], min = -OFFSET_MAX, max = OFFSET_MAX, step = 1 }, lined)
 	end
 end
 
@@ -967,14 +974,16 @@ IconRows = function(schema, kind)
 		place("pvp", L["PvP flag timer"], "pvpTimer")
 		add("threat", { type = "toggle", key = "threatNonTank", label = L["Threat glow only as a non-tank"], help = L["Glows only in dungeons and raids, and only while your role is damage or healer."] })
 	elseif kind == "target" or kind == "focus" then
-		add(nil, { type = "toggle", key = "threatPercent", label = L["Threat percent"], help = L["Shows your threat on this unit as a percentage while the game shares it."] })
+		local function unlined() return Settings.Form(kind) ~= "line" end
+		local function percent() return unlined() and Settings.Value(kind, "threatPercent") == true end
+		schema[#schema + 1] = Row(kind, { type = "toggle", key = "threatPercent", label = L["Threat percent"], help = L["Shows your threat on this unit as a percentage while the game shares it."] }, unlined)
 		for _, slab in ipairs({ false, true }) do
 			schema[#schema + 1] = Row(kind, { type = "dropdown", key = slab and "slabThreatPercentPosition" or "threatPercentPosition", label = L["Threat percent place"],
 				options = CHOICES.threatPlace, help = L["Where the threat percentage sits on the health bar."] }, function()
-				return Settings.Value(kind, "threatPercent") == true and (Settings.Form(kind) == "slab") == slab
+				return percent() and (Settings.Form(kind) == "slab") == slab
 			end)
 		end
-		add("threatPercent", { type = "toggle", key = "threatPercentColor", label = L["Colour by threat"], help = L["Colours the percentage by your threat. Off uses the frame's text colour."] })
+		schema[#schema + 1] = Row(kind, { type = "toggle", key = "threatPercentColor", label = L["Colour by threat"], help = L["Colours the percentage by your threat. Off uses the frame's text colour."] }, percent)
 	end
 end
 
@@ -1181,7 +1190,7 @@ AuraRows = function(schema, kind)
 	local function sized(s) return own(s) and not simple(s) end
 	local function Layouts(row, show)
 		local key, names = row.key, { row.key }
-		for _, layout in ipairs({ ROWS, SLAB, BOTH }) do names[#names + 1] = layout[kind] and layout[kind][key] or nil end
+		for _, layout in ipairs({ ROWS, SLAB, BOTH, LINE_AURA }) do names[#names + 1] = layout[kind] and layout[kind][key] or nil end
 		for _, name in ipairs(names) do
 			local each = {}
 			for field, value in pairs(row) do each[field] = value end
@@ -1436,7 +1445,7 @@ local function KindRows(schema, kind)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "healthHeight", label = L["Health bar height"], min = 0, max = HEALTH_HEIGHT_MAX, step = 1,
 		help = L["The health bar's height in units. 0 keeps the style's own."] }, function()
 			local form = Settings.Form(kind)
-			return form ~= "plate" and form ~= "slab"
+			return form ~= "plate" and not Settings.MEDAL[form]
 		end)
 	if kind == "target" then
 		schema[#schema + 1] = Row(kind, {
@@ -1466,13 +1475,14 @@ local function KindRows(schema, kind)
 	end
 	local function shields(s) return s.healPrediction ~= false and s.absorbs ~= false end
 	local function eaten(s) return s.healPrediction ~= false and s.healAbsorbs == true end
+	local function strip() return Settings.Form(kind) ~= "line" end
 	for _, spec in ipairs({
 		{ "texture", "incomingTexture", L["Incoming heal texture"], function(s) return s.healPrediction ~= false end },
 		{ "dropdown", "absorbPlacement", L["Absorb placement"], shields, L["After the health fill, or from the bar's end or start, so a shield on full health shows."], CHOICES.placement },
 		{ "texture", "absorbTexture", L["Absorb texture"], shields },
 		{ "toggle", "absorbGlow", L["Overshield glow"], nil, L["Lights the bar's end while shields are larger than the missing health."] },
-		{ "dropdown", "absorbBar", L["Absorb bar"], nil, L["A thin bar along the health bar's top or bottom that fills with the unit's shields."], CHOICES.absorbBar },
-		{ "slider", "absorbBarHeight", L["Absorb bar height"], function(s) return s.absorbBar ~= "" end, L["The absorb bar's height in units."] },
+		{ "dropdown", "absorbBar", L["Absorb bar"], strip, L["A thin bar along the health bar's top or bottom that fills with the unit's shields."], CHOICES.absorbBar },
+		{ "slider", "absorbBarHeight", L["Absorb bar height"], function(s) return strip() and s.absorbBar ~= "" end, L["The absorb bar's height in units."] },
 		{ "dropdown", "healAbsorbPlacement", L["Heal absorb placement"], eaten, L["Back from the health fill's end, or from the bar's end or start."], CHOICES.placement },
 		{ "texture", "healAbsorbTexture", L["Heal absorb texture"], eaten },
 		{ "toggle", "maxHealthLoss", L["Lost maximum health"], nil, L["Shortens the health fill by the maximum health lost to effects and marks the lost part."] },
@@ -1485,7 +1495,7 @@ local function KindRows(schema, kind)
 		schema[#schema + 1] = Row(kind, row, spec[4])
 	end
 	if kind == "player" then
-		local function flat() return Settings.Form(kind) ~= "slab" end
+		local function flat() return not Settings.MEDAL[Settings.Form(kind)] end
 		local function any(s) return flat() and ((s.dispelOverlay or "") ~= "" or s.dispelEdge == true or (s.dispelIcon or "") ~= "") end
 		for _, spec in ipairs({
 			{ "dropdown", "dispelOverlay", L["Dispel overlay"], flat, L["Washes the health bar or the whole frame in a debuff's dispel colour."], CHOICES.dispelOverlay },
@@ -1511,27 +1521,29 @@ local function KindRows(schema, kind)
 		help = L["Shows the unit's mana, rage, energy or focus under its health."],
 	})
 	BarRows(schema, kind, "power")
+	local function lined() return Settings.Form(kind) == "line" end
 	schema[#schema + 1] = Row(kind, {
 		type = "toggle", key = "powerSeparate", label = L["Separate similar health and power colours"],
 		help = L["When the colours are close, draws power in steel with a thin line of its original colour."],
-	}, function(s) return s.power ~= false end)
+	}, function(s) return s.power ~= false and not lined() end)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "powerAlpha", label = L["Fill opacity"],
 		help = L["How solid the power fill is. Lower lets the track show through."], min = ALPHA_MIN, max = 1, step = ALPHA_STEP }, function(s) return s.power ~= false end)
 	schema[#schema + 1] = Row(kind, { type = "dropdown", key = "powerGradient", label = L["Fill gradient"],
 		help = L["Shades the power fill from darker to its colour."], options = CHOICES.gradient }, function(s) return s.power ~= false end)
 	local function powerOn(s) return s.power ~= false end
-	local function detached(s) return powerOn(s) and (s.powerDetach or "") ~= "" and Settings.Form(kind) ~= "slab" end
+	local function powerText(s) return powerOn(s) and not lined() end
+	local function detached(s) return powerOn(s) and (s.powerDetach or "") ~= "" and not Settings.MEDAL[Settings.Form(kind)] end
 	for _, spec in ipairs({
 		{ "toggle", "powerAbove", L["Above the health bar"], function(s) return powerOn(s) and (s.powerDetach or "") == "" and not NO_ABOVE[Settings.Form(kind)] end, L["Puts the power bar above the health bar, keeping the gap between them."] },
-		{ "dropdown", "powerTextAlign", L["Text position"], powerOn, L["Where the text sits on the bar: left, centre or right."], CHOICES.align },
-		{ "dropdown", "powerTextColor", L["Text colour"], powerOn, L["Keep the current style, or colour the power text by its power type or a custom colour."], CHOICES.powerTextColor },
-		{ "color", "powerTextCustom", L["Custom text colour"], function(s) return powerOn(s) and s.powerTextColor == "custom" end, L["The text colour when its colour mode is custom."] },
+		{ "dropdown", "powerTextAlign", L["Text position"], powerText, L["Where the text sits on the bar: left, centre or right."], CHOICES.align },
+		{ "dropdown", "powerTextColor", L["Text colour"], powerText, L["Keep the current style, or colour the power text by its power type or a custom colour."], CHOICES.powerTextColor },
+		{ "color", "powerTextCustom", L["Custom text colour"], function(s) return powerText(s) and s.powerTextColor == "custom" end, L["The text colour when its colour mode is custom."] },
 		kind == "player" and { "toggle", "powerCost", L["Spell cost"], powerOn, L["While you cast, marks the power the spell will cost at the end of the fill."] },
 		kind == "player" and { "color", "powerCostColor", L["Spell cost colour"], function(s) return powerOn(s) and s.powerCost == true end, L["The colour of the spell cost mark."] },
 		kind == "player" and { "toggle", "manaSpark", L["Five-second rule"], powerOn, L["After you spend mana, a spark crosses the bar for the five seconds before regeneration resumes."] },
 		kind == "player" and { "toggle", "energyTick", L["Energy tick"], powerOn, L["Rogues and cat druids: a spark sweeps the energy bar between the two-second energy ticks."] },
 		kind == "player" and { "toggle", "powerMana", L["Mana in forms"], function(s) return powerOn(s) and K.Theme.Class() == "DRUID" end, L["Druids: shows mana in bear and cat form; the class resource bar shows the form's power."] },
-		{ "dropdown", "powerDetach", L["Power bar place"], function(s) return powerOn(s) and Settings.Form(kind) ~= "slab" end, L["In the frame, or apart below or above its bars at its own width. The frame keeps its size."], CHOICES.powerDetach },
+		{ "dropdown", "powerDetach", L["Power bar place"], function(s) return powerOn(s) and not Settings.MEDAL[Settings.Form(kind)] end, L["In the frame, or apart below or above its bars at its own width. The frame keeps its size."], CHOICES.powerDetach },
 		{ "slider", "powerDetachWidth", L["Power bar width"], detached, L["The detached power bar's width. 0 matches the frame."] },
 		{ "dropdown", "powerDetachStrata", L["Power bar strata"], detached, L["Which layer the detached power bar draws in."], CHOICES.strata },
 	}) do
@@ -1543,7 +1555,7 @@ local function KindRows(schema, kind)
 	end
 	Nudges(schema, kind, "powerDetach", L["Power bar"], detached)
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "powerPercentSign", label = L["Percent sign"],
-		help = L["Writes % after the power percentage. Off shows the number alone."] }, function(s) return s.power ~= false and (s.powerText == "percent" or s.powerText == "both" or s.powerText == "auto") end)
+		help = L["Writes % after the power percentage. Off shows the number alone."] }, function(s) return powerText(s) and (s.powerText == "percent" or s.powerText == "both" or s.powerText == "auto") end)
 	schema[#schema + 1] = Header(kind, L["text"])
 	for _, element in ipairs(Settings.TEXTS) do
 		TextRows(schema, kind, element)
@@ -1617,6 +1629,12 @@ function Settings.Schema()
 			help = L["Draws incoming heals as a faint part of the health fill. Off restores the green segment."] },
 		{ type = "toggle", key = "fittedSlabs", label = L["Fitted slabs"],
 			help = L["Docks slabs into the crest, evens bars, colours power by type, sockets icons. Off: earlier slabs."] },
+		{ type = "toggle", key = "lineFrames", label = L["Thin-line frames"],
+			help = L["Medallions: player, target, pet and target's target draw as a portrait on a thin health line."],
+			showWhen = function() return K.HudStyle.Current() == "medallions" end },
+		{ type = "toggle", key = "lineTargetHealth", label = L["Target health on the badge"],
+			help = L["Thin-line frames: the target's badge shows its health, shortened. Off shows its level."],
+			showWhen = function(s) return K.HudStyle.Current() == "medallions" and s.lineFrames == true end },
 		{
 			type = "toggle", key = "hideBlizzard", label = L["Hide Blizzard's unit frames"],
 			help = L["Hides Blizzard's player, target, focus, pet and boss frames that KstyleUI replaces."],

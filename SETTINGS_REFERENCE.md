@@ -2903,7 +2903,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Tooltips.<key>`. 60 settings.
 
 ## UnitFrames
 
-Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
+Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1563 settings.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2934,6 +2934,8 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `slabCaps` | toggle | `true` | `true` or `false` | Forged slab ends | Ends each Medallions frame and cast bar in a cut steel cap. Off restores the rounded ends. |
 | `predictionTint` | toggle | `true` | `true` or `false` | Heal prediction in the bar's colour | Draws incoming heals as a faint part of the health fill. Off restores the green segment. |
 | `fittedSlabs` | toggle | `true` | `true` or `false` | Fitted slabs | Docks slabs into the crest, evens bars, colours power by type, sockets icons. Off: earlier slabs. |
+| `lineFrames` | toggle | `false` | `true` or `false` | Thin-line frames | Medallions: player, target, pet and target's target draw as a portrait on a thin health line. |
+| `lineTargetHealth` | toggle | `true` | `true` or `false` | Target health on the badge | Thin-line frames: the target's badge shows its health, shortened. Off shows its level. |
 | `hideBlizzard` | toggle | `true` | `true` or `false` | Hide Blizzard's unit frames | Hides Blizzard's player, target, focus, pet and boss frames that KstyleUI replaces. |
 | `accent` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Accent | The colour of the portrait frames, and of the badges on round portraits. |
 | `accentColor` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom accent | The accent colour when the accent is custom. |
@@ -3465,6 +3467,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.auraExpiring` | slider | `5` | 0 to 30, step 1 | Warn under | Seconds left when a timer turns red. 0 turns the warning off. |
 | `target.auraPosition` | dropdown | `"SIDE"` | `"CENTER"` Centred below the frame, `"BELOW"` Below the frame, `"ABOVE"` Above the frame, `"RIGHT"` Right of the frame, `"LEFT"` Left of the frame, `"SIDE"` Right of the portrait | Aura position | Which side of the frame the auras sit on. |
 | `target.rowsAuraPosition` | dropdown | `"ABOVE"` | `"CENTER"` Centred below the frame, `"BELOW"` Below the frame, `"ABOVE"` Above the frame, `"RIGHT"` Right of the frame, `"LEFT"` Left of the frame, `"SIDE"` Right of the portrait | Aura position | Which side of the frame the auras sit on. |
+| `target.lineAuraPosition` | dropdown | `"SIDE"` | `"CENTER"` Centred below the frame, `"BELOW"` Below the frame, `"ABOVE"` Above the frame, `"RIGHT"` Right of the frame, `"LEFT"` Left of the frame, `"SIDE"` Right of the portrait | Aura position | Which side of the frame the auras sit on. |
 | `target.auraX` | slider | `0` | -50 to 50, step 1 | Auras: Horizontal offset | Moves it left or right. |
 | `target.auraY` | slider | `0` | -50 to 50, step 1 | Auras: Vertical offset | Moves it up or down. |
 | `target.auraBuffPlace` | dropdown | `""` | `""` With the debuffs, `"BELOW"` Below the frame, `"ABOVE"` Above the frame, `"RIGHT"` Right of the frame, `"LEFT"` Left of the frame | Buff position | With the debuffs, or in their own block on another side of the frame. |
@@ -3473,18 +3476,23 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1555 settings.
 | `target.auraGrowth` | dropdown | `"RIGHT_DOWN"` | `"RIGHT_DOWN"` Right, then down, `"RIGHT_UP"` Right, then up, `"LEFT_DOWN"` Left, then down, `"LEFT_UP"` Left, then up | Aura growth | Which way new aura icons are added. |
 | `target.rowsAuraGrowth` | dropdown | `"LEFT_UP"` | `"RIGHT_DOWN"` Right, then down, `"RIGHT_UP"` Right, then up, `"LEFT_DOWN"` Left, then down, `"LEFT_UP"` Left, then up | Aura growth | Which way new aura icons are added. |
 | `target.slabAuraGrowth` | dropdown | `"LEFT_DOWN"` | `"RIGHT_DOWN"` Right, then down, `"RIGHT_UP"` Right, then up, `"LEFT_DOWN"` Left, then down, `"LEFT_UP"` Left, then up | Aura growth | Which way new aura icons are added. |
+| `target.lineAuraGrowth` | dropdown | `"RIGHT_DOWN"` | `"RIGHT_DOWN"` Right, then down, `"RIGHT_UP"` Right, then up, `"LEFT_DOWN"` Left, then down, `"LEFT_UP"` Left, then up | Aura growth | Which way new aura icons are added. |
 | `target.auraSize` | slider | `27.6` | 12 to 48, step 1 | Aura icon size | The size of each aura icon in units. |
 | `target.rowsAuraSize` | slider | `28` | 12 to 48, step 1 | Aura icon size | The size of each aura icon in units. |
 | `target.slabAuraSize` | slider | `22` | 12 to 48, step 1 | Aura icon size | The size of each aura icon in units. |
+| `target.lineAuraSize` | slider | `35` | 12 to 48, step 1 | Aura icon size | The size of each aura icon in units. |
 | `target.auraSpacing` | slider | `4` | 0 to 12, step 1 | Aura spacing | The gap between aura icons in units. |
 | `target.rowsAuraSpacing` | slider | `2` | 0 to 12, step 1 | Aura spacing | The gap between aura icons in units. |
 | `target.slabAuraSpacing` | slider | `2` | 0 to 12, step 1 | Aura spacing | The gap between aura icons in units. |
+| `target.lineAuraSpacing` | slider | `5` | 0 to 12, step 1 | Aura spacing | The gap between aura icons in units. |
 | `target.auraRows` | slider | `1` | 1 to 6, step 1 | Aura rows | How many rows of each kind of aura show. |
 | `target.rowsAuraRows` | slider | `2` | 1 to 6, step 1 | Aura rows | How many rows of each kind of aura show. |
 | `target.rowsBothAuraRows` | slider | `1` | 1 to 6, step 1 | Aura rows | How many rows of each kind of aura show. |
+| `target.lineAuraRows` | slider | `1` | 1 to 6, step 1 | Aura rows | How many rows of each kind of aura show. |
 | `target.auraColumns` | slider | `4` | 1 to 16, step 1 | Aura columns | How many aura icons fit in a row. |
 | `target.rowsAuraColumns` | slider | `6` | 1 to 16, step 1 | Aura columns | How many aura icons fit in a row. |
 | `target.slabAuraColumns` | slider | `6` | 1 to 16, step 1 | Aura columns | How many aura icons fit in a row. |
+| `target.lineAuraColumns` | slider | `5` | 1 to 16, step 1 | Aura columns | How many aura icons fit in a row. |
 | `target.auraTimer` | toggle | `true` | `true` or `false` | Aura timers | Shows the time left on each aura. |
 | `target.auraTimerX` | slider | `0` | -50 to 50, step 1 | Aura timers: Horizontal offset | Moves it left or right. Not the Medallions crest. |
 | `target.auraTimerY` | slider | `0` | -50 to 50, step 1 | Aura timers: Vertical offset | Moves it up or down. Not the Medallions crest. |
