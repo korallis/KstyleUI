@@ -4,12 +4,13 @@ and Power/).
 Without Pillow: the tokens in Core/Tokens.lua name each file with the flipbook grid the bake writes (8x4 cells of 128 px,
 32 frames over 2.4 s, tinted), the PNG headers give the shipped sizes, and the Energy folder holds only its eight files,
 under its size cap. With NumPy and Pillow: every texture is white wherever it has light; each flow cell's outer texel is
-clear and nothing is lit inside 0.40 of the half-size, beyond 0.70 (0.66 for the stills); each loop wraps on an ordinary
+clear, nothing is lit inside 0.40 of the half-size or beyond 0.70 (0.66 for the stills), and at least three quarters of
+the light lies in the designed band from 0.45 to 0.62; each loop wraps on an ordinary
 step and starts on a cell near its mean, since Calm and Off hold that first cell; each still's thinnest stroke is at least
 4 texels wide, one root unit at 1080p. The gauge is clear within 38 degrees of 6 o'clock, its centre line sits at 0.88 of
 the half-size and its stroke is 5 to 7 texels (two root units on its 148-unit quad); swept as the engine's Radial fill
-from 40 degrees past 6 o'clock, or through the three clip bars of the fallback, the lit share of the ring equals the
-power within 1%.
+from 40 degrees past 6 o'clock, or through the three clip bars of the fallback, which together cover every lit texel,
+the lit share of the ring equals the power within 1%.
 """
 
 import importlib.util
@@ -111,6 +112,11 @@ class EnergySheets(unittest.TestCase):
         self.assertTrue(np.all(px[lit][:, :3] == 1.0), "white wherever there is light")
         self.assertTrue(np.all(px[~lit][:, :3] == 0.0), "no colour where there is no light")
 
+    def check_band(self, alpha, r):
+        # The light is designed between 0.45 and 0.62; only the fade-in under the bezel and the fade-out lie outside.
+        band = alpha[(r >= 0.45) & (r <= 0.62)].sum() / alpha.sum()
+        self.assertGreaterEqual(band, 0.75, "at least three quarters of the light lies between 0.45 and 0.62")
+
     def test_flow_sheets(self):
         import numpy as np
 
@@ -127,6 +133,7 @@ class EnergySheets(unittest.TestCase):
                     self.assertEqual(cell[r > 0.70].max(), 0, f"cell {k + 1} is dark beyond 0.70")
                     self.assertEqual(cell[r < 0.40].max(), 0, f"cell {k + 1} is dark inside 0.40")
                     self.assertGreater(cell.max(), 0.5, f"cell {k + 1} has light")
+                self.check_band(sum(cells), r)
                 steps = [np.abs(cells[(k + 1) % 32] - cells[k]).mean() for k in range(32)]
                 self.assertLessEqual(steps[-1], max(steps[:-1]), "the loop wraps on its largest jump")
                 means = [c.mean() for c in cells]
@@ -144,6 +151,7 @@ class EnergySheets(unittest.TestCase):
                 alpha = px[..., 3]
                 self.assertEqual(alpha[r > 0.66].max(), 0, "dark beyond 0.66")
                 self.assertEqual(alpha[r < 0.40].max(), 0, "dark inside 0.40")
+                self.check_band(alpha, r)
                 floor, thinnest = 0.25 * alpha.max(), math.inf
                 for _, line in rays(alpha, 0.40, 0.66):
                     for i in range(1, len(line) - 1):
@@ -201,10 +209,13 @@ class Gauge(unittest.TestCase):
 
     def test_three_clip_fallback_matches_power(self):
         # Clip 1: a vertical bar over the left half from y -0.704 to 0.622 (7 to 10:30); clip 2: a horizontal bar over the
-        # top from x -0.622 to 0.622 (10:30 to 1:30); clip 3: the right half from 0.622 down to -0.704 (1:30 to 5).
+        # top from x -0.704 to 0.704 (10:30 to 1:30); clip 3: the right half from 0.622 down to -0.704 (1:30 to 5). The top
+        # bar runs past +-0.622 because the stroke's outer half crosses 10:30 and 1:30 above y 0.622 out to |x| 0.65; a bar
+        # cut at 0.622 would leave a nick there even at full power.
         x, y, a = self.x, self.y, self.alpha
         total = a.sum()
-        left, top, right = (x < 0) & (y <= 0.622), (y > 0.622) & (abs(x) <= 0.622), (x >= 0) & (y <= 0.622)
+        left, top, right = (x < 0) & (y <= 0.622), (y > 0.622) & (abs(x) <= 0.704), (x >= 0) & (y <= 0.622)
+        self.assertEqual(a[~(left | top | right)].max(), 0, "the three clips together cover every lit texel")
 
         def angle(f):
             return math.radians(abs(140 - 280 * f))
@@ -212,9 +223,9 @@ class Gauge(unittest.TestCase):
         for f in (0, 0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90, 1.0):
             with self.subTest(power=f):
                 v1 = 1.0 if f > 0.339 else (0.88 * math.cos(angle(f)) + 0.704) / 1.326
-                v2 = 0.0 if f < 0.339 else 1.0 if f > 0.661 else (0.88 * math.sin(math.radians(280 * f - 140)) + 0.622) / 1.244
+                v2 = 0.0 if f < 0.339 else 1.0 if f > 0.661 else (0.88 * math.sin(math.radians(280 * f - 140)) + 0.704) / 1.408
                 v3 = 0.0 if f < 0.661 else (0.622 - 0.88 * math.cos(angle(f))) / 1.326
-                shown = a[left & (y <= -0.704 + 1.326 * v1)].sum() + a[top & (x <= -0.622 + 1.244 * v2)].sum()
+                shown = a[left & (y <= -0.704 + 1.326 * v1)].sum() + a[top & (x <= -0.704 + 1.408 * v2)].sum()
                 shown += a[right & (y >= 0.622 - 1.326 * v3)].sum() if v3 > 0 else 0
                 self.assertAlmostEqual(shown / total, f, delta=0.01)
 

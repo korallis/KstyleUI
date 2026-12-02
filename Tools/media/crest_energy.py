@@ -14,9 +14,11 @@ colour, drawn ADD. Each of four characters, picked by the tree's colour, has two
   Rays (holy): a corona with 24 rays whose reach follows noise; its still is a twelve-point crown.
   Wisps (shadow, nature): smoke streaming along a spiral; its still is three logarithmic spiral strands.
 
-The light is designed between 0.45 and 0.62 of the quad's half-size. Its glow fades in from 0.40, under the crest's bezel
-(its band from 0.35 to 0.45 on the 335-unit quad, drawn above the energy), and out to nothing by 0.70 (0.66 for the
-stills). The thinnest stroke is 0.016 of the half-size.
+The light is designed between 0.45 and 0.62 of the quad's half-size, where 79 to 90% of each texture's alpha lies. Its
+glow fades in from 0.40, not from the plan's 0.45, so it rises from under the crest's bezel instead of starting on a hard
+edge: on the 335-unit quad the bezel (drawn above the energy) is 0.965 opaque from 59 to 72 hub units (0.35 to 0.43) and
+falls to 0.074 by 75 (0.448). It fades out to nothing by 0.70 (0.66 for the stills). The thinnest stroke is 0.016 of the
+half-size.
 
 - Power/Gauge.png: the power gauge's ring, 256 px, at 0.88 of the half-size with a stroke of 0.045 (two root units on its
   148-unit quad), lit through 280 degrees with round ends and an 80 degree gap centred on 6 o'clock; white coverage in
