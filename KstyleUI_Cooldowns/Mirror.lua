@@ -276,7 +276,14 @@ local function ItemTimer(row, icon, start, duration, rate, enabled, active, gcd,
 	else
 		icon.cooldown:Clear()
 	end
-	Cooling(row, icon, active and not onGCD, cooldownEvent)
+	local cooling = active and not onGCD
+	local proven = row.cfg.onlyCooling and cooling and icon.provenEntry == icon.entry and icon.provenStart == start and icon.provenDuration == duration
+	Cooling(row, icon, cooling, cooldownEvent or proven)
+	if not cooling then
+		icon.provenEntry = nil
+	elseif icon.coolingTrusted then
+		icon.provenEntry, icon.provenStart, icon.provenDuration = icon.entry, start, duration
+	end
 end
 
 local function EquippedCooldown(row, icon, cooldownEvent)
