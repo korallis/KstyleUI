@@ -186,6 +186,11 @@ do
 		assert(flip.FlipBookFrames[1] == frames and flip.Duration[1] == seconds,
 			"at rest " .. each[2] .. " runs its " .. frames .. " frames over " .. seconds .. " s (" .. flip.FlipBookFrames[1] .. " over " .. flip.Duration[1] .. ")")
 	end
+	-- The owner said the out-of-combat orb "moves very slowly" and looks like it is struggling: the nebula held each cell
+	-- 0.3 s (16 over 4.8 s). It must change picture at least 10 times a second, the pace of the slowest other ambient loop.
+	local nebula = orb.fill.loop._anims[1]._state
+	assert(nebula.FlipBookFrames[1] / nebula.Duration[1] >= 10,
+		"at rest the nebula changes cell at least 10 times a second (" .. nebula.FlipBookFrames[1] .. " over " .. nebula.Duration[1] .. " s)")
 	K.Options.Write("Medallions", "motion", "calm")
 	env.RunTimers()
 	assert(not orb.fill.loop:IsPlaying() and not orb.core.loop:IsPlaying() and orb.fill.still:GetAlpha() == 1, "Calm at rest holds the light still")
@@ -937,10 +942,11 @@ end
 
 -- The rising light spans the baked glass, so it climbs through the whole cooldown rather than reading empty at first and
 -- full before the flare: the fill bar, which clips the light, starts and ends where the light sheet's own pixels do, read
--- from the sheet (alpha 64 or more in any of its sixteen frames).
+-- from the sheet (alpha 64 or more in any of its frames).
 do
+	local env, K, ns = Rogue(COMBAT, 2)
 	local alpha, w, h = Png.Alpha("Media/Textures/Medallions/Glass/Light.png")
-	local cell, top, bottom = h / 4, 1, 0
+	local cell, top, bottom = h / K.Tokens.Flipbook("glassLight"), 1, 0
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
 			if alpha(x, y) >= 64 then
@@ -950,7 +956,6 @@ do
 			end
 		end
 	end
-	local env, K, ns = Rogue(COMBAT, 2)
 	local orb = Seated(ns, "crestOrb")
 	local _, centre = orb:GetCenter()
 	local low, high = (0.5 - bottom) * orb.light, (0.5 - top) * orb.light

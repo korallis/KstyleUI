@@ -418,7 +418,7 @@ stateDiagram-v2
 
 Every class's centrepiece in the crest's opening is one dark glass orb, drawn by `KstyleUI_ActionBars/SlabOrb.lua` (Crest > What the crest shows > Power orb, on by default, Medallions only). The sections below say what each class's orb follows; this one says what the orb draws. It is the same size for every race, with no race's hand or claw round it, and is dark until something happens: the glass body (`glassOrb`, drawn BLEND) and its highlights (`glassSheen`, drawn ADD over whatever light is inside) stand over a black cover the width of the opening.
 
-Inside the glass, a slow nebula (`glassLight`, 16 frames over 4.8 s), a twinkling core star (`glassCore`, 16 frames over 1.6 s) and a bright surface line (`glassMeniscus`) are white sheets tinted with the tree's colour token from the class table (`SlabOrb.CLASSES`):
+Inside the glass, a slow nebula (`glassLight`, 64 frames over 4.8 s), a twinkling core star (`glassCore`, 16 frames over 1.6 s) and a bright surface line (`glassMeniscus`) are white sheets tinted with the tree's colour token from the class table (`SlabOrb.CLASSES`):
 
 | Class | Tree | Colour | Fallback burst school |
 | --- | --- | --- | --- |
