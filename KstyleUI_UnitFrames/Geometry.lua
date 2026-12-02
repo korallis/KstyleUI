@@ -705,6 +705,7 @@ local function LineFrame(out, s, width, height, scale)
 	end
 	if right and s.auras and s.auraPosition == "SIDE" then
 		out.aura = Rect(cx + d / 2 + LINE_PAD.auraGap, mid - (s.auraSize or 0) / 2, 0, 0)
+		out.aura.follows = true
 	end
 end
 

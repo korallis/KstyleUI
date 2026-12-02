@@ -1,4 +1,4 @@
--- test-unitframes-line.lua: the thin-line unit frame's settings and geometry. With Thin-line frames off (the default) every form, aura key, font, cast placement and rectangle of every frame equals a run without the new keys under both HUD styles; on under Medallions, player, target, pet and target of target resolve to the line form while focus, focus target and boss stay slabs, a plate stays a plate and Frames ignores the switch; the line target reads its own aura family, the player its plain aura keys and the cast bar leaves the frame; the line rectangles sit as Birg's places expect (a 70-unit disc centred 2 inside the outer end of a 224 x 36 band, a 2-unit health line across the lane, a 0.41 power line from the disc, the name above, the target's debuffs 38 beyond its disc on the axis; a 45-unit disc and the name under the line on a 102 x 12 band), no rectangle is stored under two keys, a top text bar shifts each one once (by hand and through the real layout), and stored power-above, detached-power and health-height values change nothing; Medallion:SetPlaque sizes the plaque and nil restores it.
+-- test-unitframes-line.lua: the thin-line unit frame's settings and geometry. With Thin-line frames off (the default) every form, aura key, font, cast placement and rectangle of every frame equals a run without the new keys under both HUD styles; on under Medallions, player, target, pet and target of target resolve to the line form while focus, focus target and boss stay slabs, a plate stays a plate and Frames ignores the switch; the line target reads its own aura family, the player its plain aura keys and the cast bar leaves the frame; the line rectangles sit as Birg's places expect (a 70-unit disc centred 2 inside the outer end of a 224 x 36 band, a 2-unit health line across the lane, a 0.41 power line from the disc, the name above, the target's debuffs 38 beyond its disc on the axis; a 45-unit disc and the name under the line on a 102 x 12 band), no rectangle is stored under two keys, a top text bar shifts each one once (by hand for every line frame, with the target's debuff row tagged to follow the body and kept on the disc's axis, and through the real layout for the player), and stored power-above, detached-power and health-height values change nothing; Medallion:SetPlaque sizes the plaque and nil restores it.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local LINED = { player = true, target = true, pet = true, targettarget = true }
@@ -234,14 +234,23 @@ for kind in pairs(LINED) do
 			seen[r], before[key] = key, r.y
 		end
 	end
+	if g.aura then
+		assert(g.aura.follows == true and not g.aura.centred, kind .. ": the side debuff row on the line's axis is tagged to move with the body, and is not a centred block")
+	end
 	local shift = 16 + 4
 	for key, r in pairs(g) do
-		if type(r) == "table" and type(r.y) == "number" and (key ~= "aura" or r.centred) then r.y = r.y + shift end
+		if type(r) == "table" and type(r.y) == "number" and (key ~= "aura" or r.centred or r.follows) then r.y = r.y + shift end
 	end
 	for key, r in pairs(g) do
-		if type(r) == "table" and type(r.y) == "number" and key ~= "aura" then near(r.y, before[key] + shift, kind .. " " .. key .. " after a top text bar") end
+		if type(r) == "table" and type(r.y) == "number" then near(r.y, before[key] + shift, kind .. " " .. key .. " after a top text bar") end
+	end
+	if g.aura then
+		local size = Settings.Value(kind, "auraSize")
+		near(g.aura.y + size / 2, g.medal.y + g.medal.h / 2, kind .. ": the debuff row stays on the disc's axis after a top text bar")
+		near(g.aura.x, g.medal.x + g.medal.w + 38, kind .. ": the debuff row stays 38 beyond the drawn disc after a top text bar")
 	end
 end
+assert(Frame("target").aura, "the line target has a side debuff row for the text-bar case to check")
 
 -- The name switch, and the stored values the line ignores.
 do
