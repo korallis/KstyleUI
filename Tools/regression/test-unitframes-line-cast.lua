@@ -1,4 +1,4 @@
--- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; a restyle after layout and each cast start keep the thin look, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside, Frames never takes the thin route, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
+-- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, an element too short for the name's row holds the name inside the bar, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -76,6 +76,13 @@ assert(inline.frame:IsShown() and inline.medal and not element.frame:IsShown(), 
 Stop("player")
 local before = { element = Record(element), inline = Record(inline) }
 
+-- The thin bar draws flat whatever texture the hidden texture row holds.
+local statusbars = Tokens.MediaList("statusbar")
+local glass = statusbars[2].path
+assert(glass ~= statusbars[1].path and Tokens.Texture("barFlat") ~= glass, "Glass is not the flat fill")
+Write("player.castbarTexture", glass)
+Write("target.castbarTexture", glass)
+
 -- Until the line renderer loads, the switch keeps the slab bar.
 assert(ns.Line == nil or type(ns.Line) == "table", "the line renderer is a table when it exists")
 local renderer = ns.Line
@@ -149,6 +156,11 @@ Stop("player")
 assert(not element.frame:IsShown(), "Hide when idle: the thin bar hides between casts")
 Write("player.castbarHideIdle", false)
 assert(element.frame:IsShown() and element.empty, "Hide when idle off: the empty thin track stays")
+assert(not bar.fillCursor:IsShown(), "no spark on the empty track")
+CastBars.LayoutElement("player")
+assert(not bar.fillCursor:IsShown(), "a relayout of the empty track keeps the spark off")
+CastBars.Restyle(element)
+assert(not bar.fillCursor:IsShown(), "and so does a restyle")
 Cast("player", "Lightning Bolt")
 Thin("cast from the empty track")
 Stop("player")
@@ -173,6 +185,24 @@ end
 Stop("player")
 Write("player.castbarTimer", false)
 noErrors("timer")
+
+-- A channel runs on the same thin bar, its name centred under it.
+do
+	local u = env._units.player
+	u.channel = { name = "Drain Life", texture = 136048, start = env._time * 1000, finish = env._time * 1000 + 5000, spellID = 689 }
+	env.FireEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-ch", 689)
+	W.Tick(env, 0.5)
+	assert(element.channel and element.active and element.frame:IsShown() and not inline.frame:IsShown(), "the channel shows on the thin element bar")
+	assert(U.Shown(env, element.text) == "DRAIN LIFE", "the channel's name: " .. U.Shown(env, element.text))
+	Thin("channel")
+	u.channel = nil
+	env.FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "Cast-ch", 689)
+	env.RunTimers()
+	W.Settle(env)
+	env.RunTimers()
+	assert(not element.active and not element.frame:IsShown(), "the channel's end hides the thin bar")
+end
+noErrors("channel")
 
 -- A secret spell name passes to SetText untouched.
 Cast("player", "Frost Shock", true)
@@ -205,20 +235,67 @@ assert(not ns.Frames.Get("target").views[1].castbar.frame:IsShown(), "and the ta
 Stop("target")
 noErrors("target")
 
+-- The target's name under its bar keeps the bar's centre past the caster glyph's slot.
+assert(K.Layout.Set("unitframes.castbar.target", "width", 300), "the target cast element can be 300 units wide")
+assert(K.Layout.Set("unitframes.castbar.target", "height", 42), "and 42 units tall")
+Write("target.castbarInside", false)
+Write("target.castbarIcon", false)
+Cast("target", "Howl")
+do
+	assert(tcb.thin and tcb.mode == "below" and tcb.text:GetJustifyH() == "CENTER", "the target's name sits under its bar, centred")
+	assert(tcb.slot and tcb.slot > 0, "the caster glyph keeps its slot")
+	local tx = select(4, tcb.text:GetPoint(1))
+	local tw = W.LastCall(tcb.text, "SetWidth")[1]
+	assert(tx > 0 and near(tx + tw / 2, 150, 0.6), "the name keeps the bar's centre, from " .. tostring(tx) .. " over " .. tostring(tw))
+end
+Stop("target")
+Write("target.castbarInside", true)
+Write("target.castbarIcon", true)
+assert(K.Layout.Reset("unitframes.castbar.target"), "the target cast element back at its place and size")
+env.RunTimers()
+noErrors("target below")
+
 -- Frames never takes the thin route.
 K.Options.Write("HudStyle", "style", "frames")
 env.RunTimers()
 Cast("player", "Lightning Bolt")
-assert(not element.thin and not element.medal and element.mode ~= nil and bar.textureKey == Settings.Value("player", "castbarTexture"), "Frames draws its own caption bar in the settings' texture")
+assert(not element.thin and not element.medal and element.mode ~= nil and bar.textureKey == glass and bar.texturePath ~= flat, "Frames draws its own caption bar in the settings' texture")
 assert(not tcb.thin and not tcb.medal, "and the target no thin bar")
 Stop("player")
 K.Options.Write("HudStyle", "style", "medallions")
 env.RunTimers()
 noErrors("frames")
 
--- Off again: the slab bar returns to the frame as it was.
+-- An element too short for the name's row under the bar holds the name inside it.
 assert(K.Layout.Reset("unitframes.castbar.player"), "the cast element back at its place and size")
 env.RunTimers()
+do
+	local h = select(2, element.frame:GetSize())
+	assert(h - GAP - (Settings.FontSize("player", "cast") + 3) < 3, "the default element has no room for the row, at " .. tostring(h))
+	assert(Settings.Value("player", "castbarInside") == false and element.thin and element.mode == "inside", "so the thin bar holds the name inside, got " .. tostring(element.mode))
+	Cast("player", "Lightning Bolt")
+	assert(element.text:IsShown() and select(2, element.text:GetPoint(1)) == bar and near(select(2, bar:GetSize()), 14, 0.6), "the name shows on a 14-unit bar")
+	local function Face()
+		local path, size, flags = element.text:GetFont()
+		local sx, sy = element.text:GetShadowOffset()
+		return table.concat({ tostring(path), tostring(size), tostring(flags), tostring(sx), tostring(sy), element.text:GetJustifyH() }, " ")
+	end
+	local flipped = Face()
+	assert(element.styledMode == "inside", "the resize that moved the name restyled the bar for it")
+	CastBars.Restyle(element)
+	assert(Face() == flipped, "as a fresh restyle draws it\n  " .. flipped .. "\n  " .. Face())
+	Stop("player")
+	assert(K.Layout.Set("unitframes.castbar.player", "height", 42), "a taller element")
+	env.RunTimers()
+	assert(element.mode == "below" and element.styledMode == "below" and element.text:GetJustifyH() == "CENTER", "puts the name back under the bar, centred")
+	assert(K.Layout.Reset("unitframes.castbar.player"), "and back")
+	env.RunTimers()
+end
+noErrors("short element")
+
+-- Off again: the slab bar returns to the frame as it was.
+Write("player.castbarTexture", statusbars[1].path)
+Write("target.castbarTexture", statusbars[1].path)
 Write("player.castbarIcon", true)
 Write("player.castbarTimer", true)
 Write("player.castbarInside", true)

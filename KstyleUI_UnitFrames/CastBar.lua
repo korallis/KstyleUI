@@ -477,13 +477,24 @@ local function Thin(cb, medallions)
 	return medallions and not cb.attached and Settings.LINE[cb.kind] == true and Settings.CAST_ELEMENTS[cb.kind] ~= nil and Settings.Form(cb.kind) == "line"
 end
 
+local function ThinRoom(cb)
+	local h = cb.layoutH
+	if h == nil and cb.holder then
+		h = select(2, cb.holder:GetSize())
+	end
+	if issecretvalue(h) or type(h) ~= "number" then
+		return true
+	end
+	return h - THIN_GAP - (Settings.FontSize(cb.kind, "cast") + TEXT_EXTRA) >= BAR_MIN
+end
+
 local function Form(cb)
 	local medallions = K.HudStyle.Current() == "medallions"
 	cb.thin = Thin(cb, medallions)
 	cb.medal = medallions and not cb.thin
 	cb.line = not medallions and Lined(cb)
 	if cb.thin then
-		cb.mode = Settings.Value(cb.kind, "castbarInside") and "inside" or "below"
+		cb.mode = (Settings.Value(cb.kind, "castbarInside") or not ThinRoom(cb)) and "inside" or "below"
 	else
 		cb.mode = not cb.medal and Caption(cb) or nil
 	end
@@ -640,7 +651,7 @@ local function LayoutCaption(cb, width, height)
 	bar.keyline:Hide()
 	bar:SetTrackBacking(true)
 	bar:SetInnerEdge(bar:FlatTexture(), "castEdge")
-	bar:SetFillCursor(cb.kind == "player" and Settings.Value(cb.kind, "castbarSpark"))
+	bar:SetFillCursor(cb.kind == "player" and not (cb.thin and cb.empty) and Settings.Value(cb.kind, "castbarSpark"))
 	local y = Snap(cb, barH + gap)
 	local point = above and "BOTTOM" or "TOP"
 	local offset = above and y or -y
@@ -659,7 +670,7 @@ local function LayoutCaption(cb, width, height)
 	else
 		cb.text:SetPoint(point .. "LEFT", frame, point .. "LEFT", lead + tx + slot + mirror, offset + ty)
 	end
-	local textW = math.max(0, width - timerW - 2 * pad - (timerOn and TEXT_PAD or 0) - slot - mirror)
+	local textW = math.max(0, width - timerW - 2 * pad - (timerOn and TEXT_PAD or 0) - slot - mirror - (thin and slot or 0))
 	cb.textW = Snap(cb, textW)
 	cb.text:SetWidth(cb.textW)
 	cb.text:SetJustifyH(thin and "CENTER" or "LEFT")
@@ -742,6 +753,7 @@ local function LayoutMedal(cb, width, height, column)
 end
 
 local function LayoutParts(cb, width, height)
+	cb.layoutH = height
 	Form(cb)
 	cb.textRoom = nil
 	local column = (cb.showTotal and CAPTION_TIMER_EM.elapsed or TIMER_COLUMN) + (cb.lagText and LAG_EM or 0)
@@ -956,6 +968,9 @@ end
 function CastBars.Layout(cb, width, height)
 	cb.whoOn = false
 	LayoutParts(cb, width, height)
+	if cb.thin and cb.styled and cb.styledMode ~= cb.mode then
+		CastBars.Restyle(cb)
+	end
 	PlaceTarget(cb)
 	if cb.glyph then PlaceGlyph(cb) end
 	if cb.whoText then Who(cb, cb.whoName, cb.whoClass, cb.whoMe) end
@@ -1209,14 +1224,14 @@ function CastBars.Restyle(cb)
 			cb.bar:SetBarTexture(Settings.Value(cb.kind, "castbarTexture"))
 		end
 		cb.bar:SetInnerEdge((cb.mode ~= nil or cb.line == true) and cb.bar:FlatTexture(), "castEdge")
-		cb.bar:SetFillCursor(cb.mode ~= nil and cb.kind == "player" and Settings.Value(cb.kind, "castbarSpark"))
+		cb.bar:SetFillCursor(cb.mode ~= nil and cb.kind == "player" and not (cb.thin and cb.empty) and Settings.Value(cb.kind, "castbarSpark"))
 	end
 	Orient(cb)
 	Spark(cb)
 	Raise(cb)
 	StyleImportant(cb)
 	StyleWho(cb)
-	cb.styled = true
+	cb.styled, cb.styledMode = true, cb.mode
 	cb.pr = nil
 	Paint(cb, BarColor(cb))
 end
