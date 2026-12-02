@@ -996,7 +996,7 @@ local function SetHeight(view, height)
 	return K.Layout.Update(KEY, { width = layout.width, height = height }) == true
 end
 
-local dockQueued = false
+local dockQueued, stale = false, false
 
 local function DockAfterCombat()
 	if dockQueued then
@@ -1390,7 +1390,8 @@ function Strip.Refresh()
 	if not Strip.view or not running then
 		return
 	end
-	if InCombatLockdown() then DockAfterCombat() return end
+	if InCombatLockdown() then stale = true DockAfterCombat() return end
+	stale = false
 	RefreshMain()
 	RefreshSecond()
 end
@@ -1530,8 +1531,12 @@ end
 
 function Strip.Setting(key)
 	if key:match("^xp%.") then
-		if InCombatLockdown() then Strip.Reorder() end
-		Strip.Refresh()
+		if InCombatLockdown() and Strip.view and running then
+			if not stale then Strip.Reorder() end
+			DockAfterCombat()
+		else
+			Strip.Refresh()
+		end
 		return
 	end
 	local field = key:match("^strip%.(.+)$")

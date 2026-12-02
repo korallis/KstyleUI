@@ -1,4 +1,4 @@
--- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
+-- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat without half-applying a data bar change still waiting for combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
 local D = dofile("Tools/regression/databars_env.lua")
 local W = D.W
 
@@ -81,6 +81,28 @@ eq(xp.text:IsShown(), true, "after combat the caption stays")
 eq(strip.xpRule:IsShown(), true, "and so does its rule")
 eq(rightWing(), xp.text, "and the wing still ends before it")
 noErrors("combat")
+
+-- A data bar change still waiting for combat to end is not applied early by a caption change.
+local order = table.concat(strip.order, ",")
+env.SetCombat(true)
+K.Options.Write("DataBars", "strip.placement", "rail")
+settle()
+K.Options.Write("DataBars", "xp.caption", false)
+settle()
+eq(xp.text:IsShown(), false, "with a Right rail change pending, the caption still hides in combat")
+eq(table.concat(strip.order, ","), order, "but the docked strip keeps its readouts until combat ends")
+eq(strip.rail, false, "and stays docked")
+eq(strip.slab, xp, "under the experience line")
+env.SetCombat(false)
+settle()
+eq(strip.slab, nil, "after combat the Right rail change applies")
+K.Options.Write("DataBars", "strip.placement", "dock")
+K.Options.Write("DataBars", "xp.caption", true)
+settle()
+eq(strip.slab, xp, "back on the dock the strip sits under the line")
+eq(table.concat(strip.order, ","), order, "with its readouts")
+eq(rightWing(), xp.text, "and the right wing ends before the caption")
+noErrors("pending change in combat")
 
 -- The rows the switch makes inert are greyed, and neither row can lock the other.
 local function disabled(key)
