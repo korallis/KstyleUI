@@ -1,4 +1,4 @@
--- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing, leaves the saved text choice alone and never touches the Frames caption.
+-- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
 local D = dofile("Tools/regression/databars_env.lua")
 local W = D.W
 
@@ -63,6 +63,58 @@ eq(xp.text:IsShown(), true, "switched on, the caption returns")
 eq(xp.text:GetText(), "25%", "with the current values")
 eq(rightWing(), xp.text, "and the right wing ends before it again")
 
+-- In combat the docked strip repaints with the caption at once: no stale rule, no wing over the caption.
+env.SetCombat(true)
+K.Options.Write("DataBars", "xp.caption", false)
+settle()
+eq(xp.text:IsShown(), false, "switched off in combat, the caption hides")
+eq(strip.xpRule:IsShown(), false, "and its rule goes with it")
+eq(rightWing(), strip.frame, "and the right wing runs to the plate's end")
+K.Options.Write("DataBars", "xp.caption", true)
+settle()
+eq(xp.text:IsShown(), true, "switched on in combat, the caption returns")
+eq(strip.xpRule:IsShown(), true, "with its rule")
+eq(rightWing(), xp.text, "and the right wing ends before it")
+env.SetCombat(false)
+settle()
+eq(xp.text:IsShown(), true, "after combat the caption stays")
+eq(strip.xpRule:IsShown(), true, "and so does its rule")
+eq(rightWing(), xp.text, "and the wing still ends before it")
+noErrors("combat")
+
+-- The rows the switch makes inert are greyed, and neither row can lock the other.
+local function disabled(key)
+	local r = K.Options.Row("DataBars", key)
+	return r.disableWhen ~= nil and r.disableWhen(ns.Settings()) == true
+end
+eq(disabled("xp.text"), false, "with the caption on, the Text row works")
+eq(disabled("xp.caption"), false, "and so does the switch")
+K.Options.Write("DataBars", "xp.caption", false)
+eq(disabled("xp.text"), true, "with the caption off, the Text row is greyed under Medallions")
+eq(disabled("xp.fontSize"), false, "but the font rows still size the docked strip")
+K.Options.Write("DataBars", "xp.text", "none")
+eq(disabled("xp.caption"), false, "with no text and the caption off, the switch stays reachable")
+K.Options.Write("DataBars", "xp.caption", true)
+eq(disabled("xp.caption"), true, "with no text and the caption on, the switch is greyed like the other caption rows")
+eq(disabled("xp.text"), false, "and the Text row is free to bring the text back")
+K.Options.Write("DataBars", "xp.text", text)
+settle()
+
+-- The settings preview follows the switch under Medallions.
+local build = assert(K.Options.Preview("DataBars"), "DataBars gives the settings window a preview")
+local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
+parent:SetSize(248, 400)
+local preview = build(parent)
+preview:Refresh()
+eq(preview.bars.xp.text:IsShown(), true, "the preview shows the caption while it is on")
+K.Options.Write("DataBars", "xp.caption", false)
+preview:Refresh()
+eq(preview.bars.xp.text:IsShown(), false, "and drops it when the switch is off")
+eq(preview.bars.rep.text:IsShown(), true, "leaving the other bars' text alone")
+K.Options.Write("DataBars", "xp.caption", true)
+settle()
+noErrors("rows and preview")
+
 -- Frames: the switch is a Medallions look; the Frames caption keeps the player's text setting.
 K.Options.Write("DataBars", "xp.caption", false)
 K.Options.Write("HudStyle", "style", "frames")
@@ -70,6 +122,9 @@ settle()
 eq(row.showWhen(ns.Settings()), false, "the row hides under Frames")
 eq(xp.text:IsShown(), true, "the Frames caption ignores the Medallions switch")
 eq(xp.text:GetText(), "Level 12" .. DOT .. "25%", "and reads the Frames text")
+eq(disabled("xp.text"), false, "under Frames the Text row is never greyed by the switch")
+preview:Refresh()
+eq(preview.bars.xp.text:IsShown(), true, "and the preview shows the Frames caption")
 K.Options.Write("HudStyle", "style", "medallions")
 settle()
 eq(xp.text:IsShown(), false, "back on Medallions the saved switch holds")

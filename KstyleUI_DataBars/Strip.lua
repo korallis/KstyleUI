@@ -1529,7 +1529,11 @@ function Strip.Disable()
 end
 
 function Strip.Setting(key)
-	if key:match("^xp%.") then Strip.Refresh() return end
+	if key:match("^xp%.") then
+		if InCombatLockdown() then Strip.Reorder() end
+		Strip.Refresh()
+		return
+	end
 	local field = key:match("^strip%.(.+)$")
 	if not field and key ~= "accentSource" and key ~= "accentColor" then
 		return
