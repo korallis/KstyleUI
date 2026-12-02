@@ -409,9 +409,11 @@ local function Owned(name, style)
 	return (style or ns.HudStyle.Current()) == own.style and own or nil
 end
 
-local function Lined()
+local function Lined(key)
 	local section = ns.Store.IsLoaded() and ns.Store.Profile().UnitFrames
-	return type(section) == "table" and section.lineFrames == true
+	if type(section) ~= "table" or section.lineFrames ~= true then return false end
+	local unit = section[key:match("^unitframes%.(.+)$")]
+	return not (type(unit) == "table" and unit.style == "plate")
 end
 
 local function SquareMap()
@@ -455,6 +457,14 @@ local function Stack(name, class)
 	return wide and OWN_SIZES.cast[1] / 2 + OWN_SIZES.clear or Layouts.MEDALLIONS_HUB_GAP / 2, top, wide, gap + pad, base
 end
 
+local function Span(class, key)
+	local width = Layouts.ActionBarFootprint(class, key, "medallions") or 0
+	local saved = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+	local upper = key == "actionbars.bar1" and "bar4" or "bar5"
+	if not Layouts.EXTRA_BAR_KINDS[saved.extraBarsApplied] or (saved[upper] or {}).enabled == false then return width end
+	return math.max(width, Layouts.ActionBarFootprint(class, "actionbars." .. upper, "medallions") or 0)
+end
+
 local function MeterDrop(own)
 	if Layouts.MinimapCrest() then
 		return -(EDGE + MAP + Layouts.CREST_GROW + 40 + OWN_SIZES.gap) - own.places["meters.damage"].y
@@ -475,7 +485,7 @@ local function OwnPlace(name, class, key, style)
 	if key == "minimap.main" and not SquareMap() then return nil end
 	if key == "databars.strip" and Layouts.DataBarDock(name, class, own.style) then return nil end
 	local place = own.places[key]
-	if place and OWN_UNITS[key] and not Lined() then place = own.slabs[key] end
+	if place and OWN_UNITS[key] and not Lined(key) then place = own.slabs[key] end
 	return place, own
 end
 
@@ -486,15 +496,15 @@ local function Own(name, class, key, style)
 	local out = { anchor = place.anchor, x = place.x, y = place.y, width = place.width, height = place.height, insets = place.insets }
 	if key == "actionbars.bar1" or key == "actionbars.bar2" then
 		local inner, _, _, _, base = Stack(name, class)
-		local width = Layouts.ActionBarFootprint(class, key, style)
-		out.x, out.y = (key == "actionbars.bar1" and -1 or 1) * (inner + width / 2), base
+		out.x, out.y = (key == "actionbars.bar1" and -1 or 1) * (inner + Span(class, key) / 2), base
 	elseif key == "actionbars.pet" or key == "actionbars.stance" then
 		local inner, top, wide, _, base = Stack(name, class)
-		local bar = Layouts.ActionBarFootprint(class, key == "actionbars.pet" and "actionbars.bar1" or "actionbars.bar2", style)
-		local width = Layouts.ActionBarFootprint(class, key, style)
-		local reach = wide and inner - OWN_SIZES.clear - width / 2 or inner + bar - width / 2 - Layouts.MEDALLIONS_SIDE.pad
+		local span = Span(class, key == "actionbars.pet" and "actionbars.bar1" or "actionbars.bar2")
+		local width, tall = Layouts.ActionBarFootprint(class, key, style)
+		local under = wide and base + (tall or 0) <= OWN_SIZES.castY
+		local reach = under and inner - OWN_SIZES.clear - width / 2 or inner + span - width / 2 - Layouts.MEDALLIONS_SIDE.pad
 		out.x = key == "actionbars.pet" and -reach or reach
-		out.y = wide and base or top + Layouts.MEDALLIONS_SLAB.pad + Layouts.MEDALLIONS_SIDE.clear
+		out.y = under and base or top + Layouts.MEDALLIONS_SLAB.pad + Layouts.MEDALLIONS_SIDE.clear
 	elseif key == "actionbars.bar3" then
 		out.y = out.y + TrayLift(name, class)
 	elseif key == "consumables.bar" then
@@ -1806,9 +1816,14 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 		local name = ns.Layout.Setting("preset")
 		if module == "Minimap" then
 			KstyleUIDB.scaleCache = nil
-			for _, affected in ipairs(Owned(name) and OWN_MAP_KEYS or MAP_KEYS) do
+			local own = Owned(name)
+			for _, affected in ipairs(own and OWN_MAP_KEYS or MAP_KEYS) do
 				local el = ns.Layout.Element(affected)
-				if el then ns.Layout.Register(el.frame, el.key, el.base, el.opts) end
+				if el and own then
+					ns.Layout.Refresh(affected)
+				elseif el then
+					ns.Layout.Register(el.frame, el.key, el.base, el.opts)
+				end
 			end
 			ns.Widgets.RestyleAll()
 		end
@@ -1902,9 +1917,14 @@ end
 local OWN_MOVES = {
 	ActionBars = { "^consumables%." },
 	Cooldowns = { "^attached$", "^essential%.centreGap$", "^essential%.vertical$", "^utility%.columns$", "^utility%.rows$", "^utility%.size$", "^utility%.spacing$", "^utility%.frame$", "^utility%.vertical$" },
-	UnitFrames = { "^lineFrames$" },
+	UnitFrames = { "^lineFrames$", "^player%.style$", "^target%.style$", "^pet%.style$", "^targettarget%.style$" },
 	Minimap = { "^frame$", "^zone%.shown$", "^zone%.position$", "^clock%.shown$", "^clock%.position$", "^coords%.shown$", "^coords%.position$" },
 }
+for _, bar in ipairs({ "pet", "stance", "bar4", "bar5" }) do
+	for _, field in ipairs({ "rows", "perRow", "orientation", "buttons", "size", "spacing", "split", "enabled" }) do
+		table.insert(OWN_MOVES.ActionBars, "^" .. bar .. "%." .. field .. "$")
+	end
+end
 
 local function OwnMoves(module, key)
 	local patterns = OWN_MOVES[module]

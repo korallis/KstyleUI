@@ -262,15 +262,12 @@ end
 -- against party and the guide card, and a frame against its own disc. -----------------------------------------------
 local pairsChecked = 0
 local EXEMPT = { ["groupframes.raid|groupframes.party"] = true, ["groupframes.raid|guide"] = true }
-for _, case in ipairs({ { 1920, 1080, "centred", "16:9" }, { 3840, 1080, "centred", "21:9" }, { 3840, 1080, "spread", "32:9" } }) do
-	local cenv, CK = Boot(case[1], case[2], case[3])
-	Seed(CK)
-	local CL = CK.Setup.Layouts
-	assert(CK.Scale.Aspect() == case[4], "the case is the " .. case[4] .. " class")
-	local crw, crh = CK.Layout.RootSize()
-	local spots, rects = CL.Positions("Birg", "medallions", case[4]), {}
+
+-- Every rectangle of Birg at one class: the split row as two halves, the orb, the four discs and the story cards.
+local function Rects(CL, class, crw, crh)
+	local spots, rects = CL.Positions("Birg", "medallions", class), {}
 	for key, place in pairs(spots) do
-		local r = Rect(CL, key, place, case[4], crw, crh)
+		local r = Rect(CL, key, place, class, crw, crh)
 		if key == "unitframes.boss" then r.l = r.l - CL.BOSS_AURAS end
 		if key == "cooldowns.essential" then
 			local gap = select(5, CL.CooldownGrid(key, "medallions"))
@@ -282,11 +279,11 @@ for _, case in ipairs({ { 1920, 1080, "centred", "16:9" }, { 3840, 1080, "centre
 			rects[#rects + 1] = r
 		end
 	end
-	local crest = CL.CrestPlace(case[4], "Birg")
+	local crest = CL.CrestPlace(class, "Birg")
 	local side = CL.CrestSide()
 	rects[#rects + 1] = { l = crw / 2 - side / 2, b = crest.y, r = crw / 2 + side / 2, t = crest.y + side, key = "actionbars.crest" }
 	for _, unit in ipairs({ { "unitframes.player", 70, -1 }, { "unitframes.target", 70, 1 }, { "unitframes.pet", 45, -1 }, { "unitframes.targettarget", 45, 1 } }) do
-		local box = Rect(CL, unit[1], spots[unit[1]], case[4], crw, crh)
+		local box = Rect(CL, unit[1], spots[unit[1]], class, crw, crh)
 		local cx, cy = unit[3] < 0 and box.l + 2 or box.r - 2, (box.b + box.t) / 2
 		rects[#rects + 1] = { l = cx - unit[2] / 2, b = cy - unit[2] / 2, r = cx + unit[2] / 2, t = cy + unit[2] / 2, key = unit[1] .. " disc", own = unit[1] }
 	end
@@ -295,8 +292,13 @@ for _, case in ipairs({ { 1920, 1080, "centred", "16:9" }, { 3840, 1080, "centre
 		local card = story[part]
 		rects[#rects + 1] = { l = card.x, b = crh + card.y - card.height, r = card.x + card.width, t = crh + card.y, key = part }
 	end
-	-- The tray's end caps (step 16) stand outside its fit box: 76 square, 162.5 to 238.5 either side of the centre, from
-	-- 30 up. Their feet (30 to 40, under the box) take no other rectangle, and no action bar enters a cap.
+	return rects
+end
+
+-- No two rectangles meet, none stands on a tray cap's foot and no action bar enters a cap. The tray's end caps
+-- (step 16) stand outside its fit box: 76 square, 162.5 to 238.5 either side of the centre, from 30 up; their feet
+-- (30 to 40, under the box) take no other rectangle.
+local function Apart(rects, crw, label)
 	local centre = crw / 2
 	for _, sign in ipairs({ -1, 1 }) do
 		local l, r = centre + sign * 162.5, centre + sign * 238.5
@@ -304,8 +306,8 @@ for _, case in ipairs({ { 1920, 1080, "centred", "16:9" }, { 3840, 1080, "centre
 		for _, box in ipairs(rects) do
 			if box.key ~= "cooldowns.utility" then
 				local function Meets(top) return box.l < r - 0.01 and l < box.r - 0.01 and box.b < top - 0.01 and 30 < box.t - 0.01 end
-				assert(not Meets(40), string.format("%s: %s (%.1f, %.1f, %.1f, %.1f) stands on a cap's foot", case[4], box.key, box.l, box.b, box.r, box.t))
-				assert(not (box.key:match("^actionbars%.") and Meets(106)), case[4] .. ": " .. box.key .. " enters a tray cap")
+				assert(not Meets(40), string.format("%s: %s (%.1f, %.1f, %.1f, %.1f) stands on a cap's foot", label, box.key, box.l, box.b, box.r, box.t))
+				assert(not (box.key:match("^actionbars%.") and Meets(106)), label .. ": " .. box.key .. " enters a tray cap")
 			end
 		end
 	end
@@ -318,11 +320,19 @@ for _, case in ipairs({ { 1920, 1080, "centred", "16:9" }, { 3840, 1080, "centre
 				or (a.key == "actionbars.crest" and b.key == "unitframes.resource") or (b.key == "actionbars.crest" and a.key == "unitframes.resource")
 			if not skip then
 				local meet = a.l < b.r - 0.01 and b.l < a.r - 0.01 and a.b < b.t - 0.01 and b.b < a.t - 0.01
-				assert(not meet, string.format("%s: %s (%.1f, %.1f, %.1f, %.1f) meets %s (%.1f, %.1f, %.1f, %.1f)", case[4], a.key, a.l, a.b, a.r, a.t, b.key, b.l, b.b, b.r, b.t))
+				assert(not meet, string.format("%s: %s (%.1f, %.1f, %.1f, %.1f) meets %s (%.1f, %.1f, %.1f, %.1f)", label, a.key, a.l, a.b, a.r, a.t, b.key, b.l, b.b, b.r, b.t))
 				pairsChecked = pairsChecked + 1
 			end
 		end
 	end
+end
+
+for _, case in ipairs({ { 1920, 1080, "centred", "16:9" }, { 3840, 1080, "centred", "21:9" }, { 3840, 1080, "spread", "32:9" } }) do
+	local cenv, CK = Boot(case[1], case[2], case[3])
+	Seed(CK)
+	assert(CK.Scale.Aspect() == case[4], "the case is the " .. case[4] .. " class")
+	local crw, crh = CK.Layout.RootSize()
+	Apart(Rects(CK.Setup.Layouts, case[4], crw, crh), crw, case[4])
 	assert(#cenv._errors == 0, case[4] .. ": " .. tostring(cenv._errors[1]))
 end
 
@@ -344,6 +354,21 @@ do
 		assert(Near(place.y + h / 2, line[1].y + line[3] / 2), key .. ": the same vertical centre, got " .. place.y + h / 2 .. " for " .. line[1].y + line[3] / 2)
 	end
 	K.Store.Module("UnitFrames").lineFrames = true
+	-- A unit set to Plate draws no line even with line frames on, so it takes the Medallions frame size on the same
+	-- centre; the other three keep their lines.
+	local frames = K.Store.Module("UnitFrames")
+	local petSaved = frames.pet
+	frames.pet = { style = "plate" }
+	for key, line in pairs(lines) do
+		local w, h = L.Footprint("Birg", key, "16:9", "medallions")
+		if key == "unitframes.pet" then
+			assert(w == units.mini[1] and h == units.mini[2], "a Plate pet takes the Medallions mini frame size, got " .. tostring(w) .. " x " .. tostring(h))
+		else
+			assert(w == line[2] and h == line[3], key .. ": keeps its line beside a Plate pet")
+		end
+	end
+	assert(L.LiftSetting("UnitFrames", "pet.style") and L.LiftSetting("UnitFrames", "player.style"), "a unit's style restyles Birg's places")
+	frames.pet = petSaved
 
 	-- Rule 3: with no centre gap the essential row goes back above the orb, and combat text above it.
 	K.Store.Module("Cooldowns").essential.centreGap = 0
@@ -365,50 +390,80 @@ do
 	-- Rule 5: an extra-bars kind stacks bars 4 and 5 on bars 1 and 2; a stack that would reach the cast bar (240) moves
 	-- bars 1 and 2 out to 192 from the centre and drops pet and stance between them, so nothing meets the cast bar.
 	-- The kinds are seeded as the module applies them: bars 4 and 5 take the kind's shape, bars 1 and 2 its main values.
-	-- Measured in the design: Beside and Fives take the wide form at 16:9, Rows the narrow one.
+	-- Measured in the design: Beside and Fives take the wide form at 16:9, Rows the narrow one. With the tray lift
+	-- (rule 4) the same holds: pet and stance drop between the stacks only where they stay under the cast bar, and
+	-- otherwise stand on the stack's outer end as in the narrow form. An upper bar wider than the bar it stands on keeps
+	-- its inner end clear too: the stack's inner end, not bar 1's, stands 192 out. At 16:9 every rectangle stays apart
+	-- except where section 6 has no room: a 64-unit bar 4 is wider than the side of the screen, and Fives on a framed
+	-- tray of two rows or more, or Beside on one of three, lift the stack into the debuffs or the small unit discs (an
+	-- open decision for the owner). Those cases check the cast lane only.
 	local bars = K.Store.Module("ActionBars")
 	local saved = CoreEnv.DeepCopy(bars)
 	local WIDE_FORM = { rows = false, beside = true, fives = true }
-	for _, kind in ipairs({ "rows", "beside", "fives" }) do
+	local cases = 0
+	local CROWDED = { ["fives 2"] = true, ["fives 3"] = true, ["beside 3"] = true }
+	for _, kind in ipairs({ "off", "rows", "beside", "fives" }) do
 		for _, class in ipairs({ "16:9", "21:9" }) do
-			for key in pairs(bars) do bars[key] = nil end
-			for key, value in pairs(CoreEnv.DeepCopy(saved)) do bars[key] = value end
-			bars.extraBarsApplied = kind
-			for _, bar in ipairs({ "bar4", "bar5" }) do bars[bar] = L.ExtraBarsPreset(kind, class) end
-			for _, bar in ipairs({ "bar1", "bar2" }) do
-				bars[bar] = bars[bar] or {}
-				for k, v in pairs(L.ExtraBarsMain(kind, class) or {}) do bars[bar][k] = v end
-			end
-			local label = kind .. " " .. class
-			local spots = L.Positions("Birg", "medallions", class)
-			local cast = spots["unitframes.castbar.player"]
-			local castRect = Rect(L, "unitframes.castbar.player", cast, class, 2048, 1152)
-			local left = Rect(L, "actionbars.bar1", spots["actionbars.bar1"], class, 2048, 1152)
-			local top = left.t
-			for _, pair in ipairs({ { "actionbars.bar4", "actionbars.bar1" }, { "actionbars.bar5", "actionbars.bar2" } }) do
-				local place = L.Aspect(class, "medallions", "Birg", pair[1])
-				assert(place and place.attachTo == pair[2] and place.side == "above", label .. ": " .. pair[1] .. " stands on " .. pair[2])
-				local upper, lower = Rect(L, pair[1], spots[pair[1]], class, 2048, 1152), Rect(L, pair[2], spots[pair[2]], class, 2048, 1152)
-				assert(upper.b >= lower.t - EPS and Near(upper.l + upper.r, lower.l + lower.r), label .. ": " .. pair[1] .. " sits above " .. pair[2] .. ", centred on it")
-				top = math.max(top, upper.t)
-			end
-			local wide = top > 240
-			if class == "16:9" then assert(wide == WIDE_FORM[kind], label .. ": the " .. (WIDE_FORM[kind] and "wide" or "narrow") .. " form, stack top " .. top) end
-			local inner = wide and 192 or 79
-			assert(Near(1024 - left.r, inner), string.format("%s: bar 1's inner end %s from the centre, got %.2f (stack top %.1f)", label, inner, 1024 - left.r, top))
-			for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2", "actionbars.bar4", "actionbars.bar5", "actionbars.pet", "actionbars.stance" }) do
-				local r = Rect(L, key, spots[key], class, 2048, 1152)
-				local meet = r.l < castRect.r and castRect.l < r.r and r.b < castRect.t and castRect.b < r.t
-				assert(not meet, label .. ": " .. key .. " clears the cast bar")
-			end
-			if wide then
-				local pet = Rect(L, "actionbars.pet", spots["actionbars.pet"], class, 2048, 1152)
-				assert(Near(pet.l, left.r + 4) and pet.r <= 1024 and Near(pet.b, left.b), string.format("%s: pet drops between bar 1 and the centre, got %.1f to %.1f", label, pet.l, pet.r))
+			for rows = 1, 3 do
+				for _, broad in ipairs({ false, true }) do
+					for key in pairs(bars) do bars[key] = nil end
+					for key, value in pairs(CoreEnv.DeepCopy(saved)) do bars[key] = value end
+					if kind ~= "off" then
+						bars.extraBarsApplied = kind
+						for _, bar in ipairs({ "bar4", "bar5" }) do bars[bar] = L.ExtraBarsPreset(kind, class) end
+						if broad then bars.bar4.size = 64 end
+						for _, bar in ipairs({ "bar1", "bar2" }) do
+							bars[bar] = bars[bar] or {}
+							for k, v in pairs(L.ExtraBarsMain(kind, class) or {}) do bars[bar][k] = v end
+						end
+					end
+					utility.rows, utility.frame = rows, true
+					local label = string.format("%s %s, tray rows %d%s", kind, class, rows, broad and ", bar 4 at 64" or "")
+					local spots = L.Positions("Birg", "medallions", class)
+					local cast = spots["unitframes.castbar.player"]
+					local castRect = Rect(L, "unitframes.castbar.player", cast, class, 2048, 1152)
+					local left = Rect(L, "actionbars.bar1", spots["actionbars.bar1"], class, 2048, 1152)
+					local top, inside = left.t, left.r
+					if kind ~= "off" then
+						for _, pair in ipairs({ { "actionbars.bar4", "actionbars.bar1" }, { "actionbars.bar5", "actionbars.bar2" } }) do
+							local place = L.Aspect(class, "medallions", "Birg", pair[1])
+							assert(place and place.attachTo == pair[2] and place.side == "above", label .. ": " .. pair[1] .. " stands on " .. pair[2])
+							local upper, lower = Rect(L, pair[1], spots[pair[1]], class, 2048, 1152), Rect(L, pair[2], spots[pair[2]], class, 2048, 1152)
+							assert(upper.b >= lower.t - EPS and Near(upper.l + upper.r, lower.l + lower.r), label .. ": " .. pair[1] .. " sits above " .. pair[2] .. ", centred on it")
+							top = math.max(top, upper.t)
+							if pair[2] == "actionbars.bar1" then inside = math.max(inside, upper.r) end
+						end
+					end
+					local wide = top > 240
+					if class == "16:9" and rows == 1 and not broad and kind ~= "off" then
+						assert(wide == WIDE_FORM[kind], label .. ": the " .. (WIDE_FORM[kind] and "wide" or "narrow") .. " form, stack top " .. top)
+					end
+					local inner = wide and 192 or 79
+					assert(Near(1024 - inside, inner), string.format("%s: the stack's inner end %s from the centre, got %.2f (stack top %.1f)", label, inner, 1024 - inside, top))
+					for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2", "actionbars.bar3", "actionbars.bar4", "actionbars.bar5", "actionbars.pet", "actionbars.stance" }) do
+						if spots[key] then
+							local r = Rect(L, key, spots[key], class, 2048, 1152)
+							local meet = r.l < castRect.r and castRect.l < r.r and r.b < castRect.t and castRect.b < r.t
+							assert(not meet, label .. ": " .. key .. " clears the cast bar")
+						end
+					end
+					local pet = Rect(L, "actionbars.pet", spots["actionbars.pet"], class, 2048, 1152)
+					if wide and left.b + (pet.t - pet.b) <= 240 then
+						assert(Near(pet.l, 1024 - 188) and pet.r <= 1024 and Near(pet.b, left.b), string.format("%s: pet drops between bar 1 and the centre, got %.1f to %.1f", label, pet.l, pet.r))
+					else
+						assert(pet.b >= top - EPS and pet.r <= 1024 - inner, string.format("%s: pet stands on the stack, got %.1f to %.1f from %.1f", label, pet.l, pet.r, pet.b))
+					end
+					if class == "16:9" and not broad and not CROWDED[kind .. " " .. rows] then Apart(Rects(L, class, 2048, 1152), 2048, label) end
+					cases = cases + 1
+					if kind == "off" then break end
+				end
 			end
 		end
 	end
+	assert(cases == 42, "every stack case ran, got " .. cases)
 	for key in pairs(bars) do bars[key] = nil end
 	for key, value in pairs(saved) do bars[key] = value end
+	utility.rows, utility.frame = 1, true
 
 	-- Rule 6: Birg's square map applies only to the square frame. Classic keeps the role map and lowers the meters to
 	-- -271; the medallion and ring frames keep the role crest map and lower them to -323.4; the square's zone caption
@@ -507,6 +562,39 @@ do
 	aenv.RunTimers()
 	assert(AK.Store.Module("Layout").preset == "Birg" and AK.HudStyle.Current() == "medallions", "Birg applied under Medallions")
 	assert(EditModeFake.Named(edit, "KstyleUI Birg"), "the Edit Mode layout KstyleUI Birg is written")
+
+	-- Live changes keep Birg's places: a side bar's new size re-resolves its place between the stacks, and the map
+	-- leaving the square frame goes back to the role map's size rather than keeping Birg's 218.
+	local AL, class = AK.Setup.Layouts, AK.Scale.Aspect()
+	local function Default(key)
+		local el = AK.Layout.Element(key)
+		return el and el.default
+	end
+	for _, key in ipairs({ "pet", "stance" }) do
+		local before = Default("actionbars." .. key)
+		if before then
+			AK.Options.Write("ActionBars", key .. ".size", 40)
+			aenv.RunTimers()
+			local want, got = AL.Place("Birg", "medallions", class, "actionbars." .. key), Default("actionbars." .. key)
+			assert(Near(got.x, want.x) and Near(got.y, want.y), string.format("%s at size 40 stands at its resolved place %.2f, %.2f, got %.2f, %.2f", key, want.x, want.y, got.x, got.y))
+		end
+	end
+	local function MapWidth()
+		local _, _, w = AK.Layout.Rect("minimap.main")
+		return w
+	end
+	if AK.Layout.Element("minimap.main") then
+		AK.Options.Write("Minimap", "enabled", true)
+		AK.Options.Write("Minimap", "frame", "classic")
+		aenv.RunTimers()
+		local role = MapWidth()
+		AK.Options.Write("Minimap", "frame", "square")
+		aenv.RunTimers()
+		assert(Near(MapWidth(), 218), "the square map takes Birg's 218, got " .. tostring(MapWidth()))
+		AK.Options.Write("Minimap", "frame", "classic")
+		aenv.RunTimers()
+		assert(Near(MapWidth(), role), "the classic map goes back to " .. tostring(role) .. ", got " .. tostring(MapWidth()))
+	end
 	local count = AK.ErrorCount and AK.ErrorCount() or 0
 	assert(#aenv._errors == 0 and count == 0, "Setup.Apply on Birg raised: " .. tostring(aenv._errors[1] or count))
 end

@@ -209,12 +209,16 @@ Birg is built and resolved, and `Setup.Apply` takes it, but it is not yet a setu
 Rules that keep the places true (the Birg build specification, section 6):
 
 1. Elements a setting sizes (the essential row, the tray, party, raid, the action bars, the consumables bar) get a place and no size.
-2. The four unit frames take their thin-line sizes and discs only while `UnitFrames.lineFrames` is true; otherwise each keeps its centre at the Medallions frame size.
+2. The four unit frames take their thin-line sizes and discs only while `UnitFrames.lineFrames` is true and the unit is not set to Plate; otherwise each keeps its centre at the Medallions frame size.
 3. While the essential row has no centre gap it stands above the orb at 494 and combat text moves to 580.
 4. A tray taller than one framed row raises bar 3, bars 1 and 2 and what stands on them by the tray's top plus 4, less 106.
-5. An extra-bars kind stacks bars 4 and 5 on bars 1 and 2; a stack that would reach the cast bar moves bars 1 and 2 out to 192 from the centre and drops pet and stance between them.
+5. An extra-bars kind stacks bars 4 and 5 on bars 1 and 2, each upper bar centred on its lower one; a stack that would reach the cast bar moves out until its inner end, the wider bar's, stands 192 from the centre. Pet and stance drop between the stacks only where they stay under the cast bar; otherwise they stand on the stack's outer end, as in the narrow form.
 6. Birg's 218-unit square map applies only to the square frame. The classic frame keeps the role map and lowers the meters to -271, the medallion and ring frames to -323.4; the square's zone caption lowers map and meters 24, a clock or coordinates caption the meters 22 more.
 7. No slab lift and no party scale under Birg.
 8. Under Frames, or for a role, the resolver answers nothing.
+
+While Birg is the saved layout, a setting that moves one of its places restyles the HUD: the tray, the split row, line frames and each unit's style, the size and shape of pet, stance and bars 4 and 5, the consumables bar and the map frame and captions. A map frame change refreshes the map and meters without re-registering them, so leaving the square frame restores the map's own size.
+
+Known limit, for the owner: section 6 fixes the cast bar at 240. A four-row tray lifts bar 3 into it. Fives on a framed tray of two rows or more, or Beside on one of three, lift the stack into the debuffs or the small unit discs. No place in section 6 holds those pieces there; the test checks the cast lane for them and every rectangle for every other case.
 
 `EditMode.WarningLane` counts the roles and, while it is the saved layout, Birg. `test-layout-birg.lua` checks section 6 place by place, every rectangle on the ten test screens Centred and Spread, no two rectangles meeting at the three layout classes or standing on the tray caps' feet, the rules above and `Setup.Apply`. The automatic size Birg aims for and its fit are the next step's.
