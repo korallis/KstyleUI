@@ -715,8 +715,8 @@ function Settings.Font(kind, element)
 		size = default.size
 	end
 	if slab then
-		local mini = form == "line" and LINE_MINI[kind] and LINE_MINI_NAME or form == "slab" and SLAB_MINI[kind] and SLAB_MINI_NAME
-		size = (mini and element == "name" and mini or slab[1]) * size / default.size
+		local mini = element == "name" and (form == "line" and LINE_MINI[kind] and LINE_MINI_NAME or form == "slab" and SLAB_MINI[kind] and SLAB_MINI_NAME)
+		size = (mini or slab[1]) * size / default.size
 	end
 	return path, size * K.Theme.FontScale(), OutlineFlags(style.outline == "INHERIT" and (K.Widgets.Readability("worldText") and "OUTLINE" or "NONE") or style.outline), style.outline
 end
@@ -750,7 +750,7 @@ function Settings.Form(kind)
 		return "plate"
 	end
 	if K.HudStyle.Current() == "medallions" then
-		if Settings.LINE[kind] and Settings.Module().lineFrames == true and ns.Line ~= nil then return "line" end
+		if ns.Line ~= nil and Settings.LINE[kind] and Settings.Module().lineFrames == true then return "line" end
 		return "slab"
 	end
 	if kind == "target" and style == "bar" then
