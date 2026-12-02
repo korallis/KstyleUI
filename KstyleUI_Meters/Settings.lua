@@ -674,4 +674,5 @@ function ns.ApplyFont(text, section, sizeKey, role, scale)
 		K.Widgets.ApplyFont(text, fallback, size, fallbackFlags)
 		ns.LogOnce("font:" .. tostring(path), "the font " .. tostring(path) .. " did not load; the meters use the interface font")
 	end
+	return size
 end
