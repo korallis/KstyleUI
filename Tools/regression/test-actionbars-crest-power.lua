@@ -5,7 +5,7 @@
 -- goes raw to SetValue and SetText and UnitPowerPercent to SetFormattedText, so a secret value passes unchanged and Lua
 -- never compares it; the range is set only off the frequent event; a frequent event for another power is ignored; a
 -- missing or secret UnitPowerType keeps the last plain pair. It listens only while the crest is visible: across the crest
--- shown and hidden, Frames, its own rule in and out of combat and a Free crest's element. While no orb piece shows, a
+-- shown and hidden, Frames, bar 2 off, its own rule in and out of combat and a Free crest's element. While no orb piece shows, a
 -- stand-in glass body fills the opening, also while the medals are locked in combat. Without the Radial render mode the
 -- gauge falls back to the texture's own radial percent, and without curves or any gap setter to the number alone (also
 -- under a saved Line choice), with no error. The
@@ -534,6 +534,19 @@ assert(not st.bar:IsShown() and not st.text:IsShown() and not Listening(env), "s
 K.Options.Write("ActionBars", "enabled", false)
 env.RunTimers()
 assert(not Listening(env), "with Action Bars off it holds nothing")
+Clean(env, K)
+
+-- Bar 2 off: the crest still shows, but the two-bar slab refresh returns early, so the switch itself must reach the
+-- readout, both ways.
+env, K, ns = New({ saved = { version = 49, profiles = { Default = { HudStyle = { style = "medallions" }, ActionBars = { bar2 = { enabled = false } } } } } })
+st = ns.SlabPower.state
+assert(ns.bars.bar2 == nil and ns.Slab.hub and ns.Slab.hub:IsVisible(), "with bar 2 off the crest shows")
+K.Options.Write("Crest", "show.crestPower", "always")
+env.RunTimers()
+assert(st.bar and st.bar:IsVisible() and st.text:IsVisible() and Listening(env), "with bar 2 off, Always builds the readout and listens")
+K.Options.Write("Crest", "show.crestPower", "never")
+env.RunTimers()
+assert(not st.bar:IsShown() and not st.text:IsShown() and not Listening(env), "with bar 2 off, Never hides the readout and stops listening")
 Clean(env, K)
 
 -- Under Frames its rule stays hidden, as for every piece only the crest draws.

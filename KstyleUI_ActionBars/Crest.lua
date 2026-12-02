@@ -174,6 +174,7 @@ local function OnSetting(_, module, key, value)
 		elseif value ~= false and rule == "never" then
 			K.Options.Write(SECTION, "show." .. key, "always")
 		end
+		if key == "crestPower" and ns.running then Power() end
 	elseif module == SECTION then
 		local piece = key:match("^show%.(.+)$")
 		if piece and pieces[piece] then
