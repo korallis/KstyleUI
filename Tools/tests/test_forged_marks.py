@@ -122,10 +122,15 @@ class CapArt(unittest.TestCase):
         upper = solid[: SIZE // 2]
         # The wing fans up and outward, on the left of a cap modelled for the tray's left end.
         self.assertGreater(upper[:, : SIZE // 2].sum(), 1.5 * upper[:, SIZE // 2:].sum())
-        # The plinth's inner end runs under the tray, to the right edge, along the bottom 34 rows (10 units).
+        # The plinth's inner end runs under the tray, to the right edge, along the bottom 34 rows (10 units): an unbroken
+        # run of at least 24 rows, so a gap between the figure and its base fails rather than being skipped.
         foot = solid[SIZE - MARGIN - 34: SIZE - MARGIN]
-        for row in foot[np.nonzero(foot.any(1))[0][-24:]]:
-            self.assertGreaterEqual(np.nonzero(row)[0].max(), SIZE - MARGIN - REACH)
+        reaches = foot[:, SIZE - MARGIN - REACH:].any(1)
+        run = longest = 0
+        for row in reaches:
+            run = run + 1 if row else 0
+            longest = max(longest, run)
+        self.assertGreaterEqual(longest, 24, "the plinth must run unbroken to the inner edge")
 
 
 if __name__ == "__main__":

@@ -145,13 +145,15 @@ def scene(out, steel_hex, gilt_hex):
         n = len(outline)
         t = thick / 2
         verts = [(x, -t, z) for x, z in outline] + [(x, t, z) for x, z in outline]
+        # Every face is wound outward: each shared edge runs one way in one face and the other way in its neighbour,
+        # so the bevel sees a consistent solid. The outlines run clockwise as the camera sees them.
         faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-        faces.append(tuple(range(2 * n - 1, n - 1, -1)))
+        faces.append(tuple(range(n, 2 * n)))
         if ridge:
             verts.append((ridge[0], -t - ridge[2], ridge[1]))
             faces += [((i + 1) % n, i, 2 * n) for i in range(n)]
         else:
-            faces.append(tuple(range(n)))
+            faces.append(tuple(range(n - 1, -1, -1)))
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], faces)
         mesh.update()
@@ -168,7 +170,7 @@ def scene(out, steel_hex, gilt_hex):
 
     # Wing: five blade feathers, each a long kite with a ridge, fanned up and outward from behind the shoulder.
     root = (0.02, 0.22, -0.02)
-    for i, (angle, length) in enumerate(((30, 0.80), (46, 0.95), (62, 1.00), (78, 0.97), (95, 0.86))):
+    for i, (angle, length) in enumerate(((30, 0.83), (46, 0.95), (62, 1.00), (78, 0.97), (95, 0.86))):
         w = 0.115
         k = 0.26 * length
         ob = prism("feather%d" % i, [(0, 0), (-w, k), (0, length), (w, k * 0.8)], 0.03, plate, ridge=(0, k, 0.035))
