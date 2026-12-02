@@ -378,6 +378,29 @@ do
 	NoErrors(env, K, "first show")
 end
 
+-- 5b. The way back out: the square hides the ring and the plaques, so the round frame lays them out again once they show, whether the
+-- map is shown or hidden by its Shown rule when the player leaves the square. Each run starts on its own frame and never sees Frames:
+-- after a trip through Frames a crest switch leaves 24 pieces undrawn on staging 50b7c6fc, with or without the square, which is not
+-- this choice's to fix (Frames to Medallions leaves 34 or 35 there).
+for _, frame in ipairs(OLD) do
+	local env, K, ns = New({ settings = Settings(frame) })
+	local holder = ns.Map.holder
+	AssertDrawn(env, holder, frame .. " at login")
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	K.Options.Write("Minimap", "frame", frame)
+	AssertDrawn(env, holder, frame .. " after the square")
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	assert(K.Layout.Set("minimap.main", "shown", "never"))
+	M.Settle(env)
+	K.Options.Write("Minimap", "frame", frame)
+	M.Settle(env)
+	assert(K.Layout.Set("minimap.main", "shown", "always"))
+	AssertDrawn(env, holder, frame .. " picked after the square while hidden, then shown")
+	NoErrors(env, K, frame .. " after the square")
+end
+
 -- 6. LibDBIcon places its buttons again only when the map's shape changes, and a switch in combat raises nothing.
 do
 	local lib
@@ -482,6 +505,29 @@ do
 				NoErrors(env, K, label)
 			end
 		end
+	end
+	-- The zone's own offset spends that room first: at -6 in the top left, or +6 in the top right, a long name widened by the floor
+	-- ran past the screen's edge (to -0.7, and past the right edge) while Classic stayed inside. Its offset now comes off the room it
+	-- widens into on that side.
+	for _, case in ipairs({ { "TOPLEFT", -6 }, { "TOPRIGHT", 6 }, { "TOPLEFT", 6 }, { "TOPRIGHT", -6 } }) do
+		local corner, offset = case[1], case[2]
+		local label = string.format("square 2560x1440 at 0.6, %s, zone offset %d", corner, offset)
+		local place = { anchor = corner, x = 0, y = 0 }
+		local env, K, ns = M.New({
+			enabled = true, zone = "The Shimmering Expanse", settings = Settings("square", { zone = { x = offset } }), width = 2560, height = 1440, size = 0.6,
+			setup = function(e)
+				e._textWidth = Measure
+				e.KstyleUIDB.layouts.Default = { ["medallions:minimap.main"] = place, ["minimap.main"] = place }
+			end,
+		})
+		M.Settle(env)
+		local root = K.Scale.Root()
+		local zone, bounds = Edges(env, ns.Map.face.zone), Edges(env, root)
+		local gap = K.Tokens.Size("gapSmall") * (bounds.bottom - bounds.top) / root:GetHeight()
+		local pixel = K.Scale.Pixel(1) * (bounds.bottom - bounds.top) / root:GetHeight() + 1e-6
+		assert(zone.left >= bounds.left + gap - pixel and zone.right <= bounds.right - gap + pixel,
+			string.format("%s: the zone %.2f..%.2f stays the kit's small gap inside the screen %.2f..%.2f", label, zone.left, zone.right, bounds.left, bounds.right))
+		NoErrors(env, K, label)
 	end
 end
 

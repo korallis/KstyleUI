@@ -359,8 +359,12 @@ local function ZoneSpread(face, side)
 	local margin = (Tokens.Size("screenMargin") - Tokens.Size("gapSmall")) / factor
 	if not Face.Round() then
 		local grow, reach = math.ceil(want / pixel - 1e-6), floor(margin / pixel + 1e-6)
-		local right = max(0, min(grow, reach))
-		return (Face.Bare() and max(0, min(grow - right, reach)) or 0) * pixel, right * pixel
+		if not Face.Bare() then
+			return 0, max(0, min(grow, reach)) * pixel
+		end
+		local shift = Snap(face.card, Settings.Get("zone.x")) / pixel
+		local right = max(0, min(grow, floor(reach - max(0, shift) + 1e-6)))
+		return max(0, min(grow - right, floor(reach + min(0, shift) + 1e-6))) * pixel, right * pixel
 	end
 	local room = side / RingOuter() + (Face.Frame() == "classic" and 2 * margin or 0) - 2 * PLAQUE_PAD - base
 	local spread = max(0, min(math.ceil(want / 2 / pixel - 1e-6), floor(room / 2 / pixel + 1e-6))) * pixel
@@ -848,6 +852,7 @@ function Face:Layout()
 	if self.layoutWidth == width and self.layoutHeight == height and self.layoutPixel == pixel and self.layoutRound == round and self.layoutBare == bare then
 		return
 	end
+	local again = round and (self.layoutBare or self.layoutHidden)
 	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound, self.layoutBare = width, height, pixel, round, bare
 	self.layoutHidden = not holder:IsVisible()
 	self.zonePlaced = nil
@@ -894,6 +899,14 @@ function Face:Layout()
 	end
 	self.coordsAlone = round and (Settings.Get("clock.shown") ~= true or Face.Moved("clock"))
 	self:PlaceRound(round)
+	if again then
+		self:PlaceRound(true)
+		if self.enamel then
+			self.enamel:SetAllPoints(self.ring)
+			self.runes:SetAllPoints(self.ring)
+		end
+		for _, plaque in ipairs(self.plaques) do plaque.chrome:Restyle() end
+	end
 	local seated = self.clockAnchor ~= nil
 	local dx, dy = Snap(card, Settings.Get("coords.x")), Snap(card, Settings.Get("coords.y"))
 	coords:ClearAllPoints()
