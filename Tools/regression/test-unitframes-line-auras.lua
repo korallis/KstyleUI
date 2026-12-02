@@ -1,5 +1,6 @@
--- test-unitframes-line-auras.lua: the thin-line frames' auras, threat glow, totems, dispel overlay, settings preview and settings rows. The line target's debuff row reads the line aura keys (lineAuraSize and the rest), not the plain ones, starts 38 units outside the disc centred on the axis, grows right in five 35-unit tiles, and has its own tile pool (medallionsLine), so a crest-fan slab's forged tiles are never reused on the line and come back when the line goes; no aura slot gets an OnShow or OnHide hook. The threat glow is a round halo on the disc, drawn on first show, and the slab's nine-slice glow returns when the line goes; the threat percent stays off the 2-unit line. The totem row clears the player's disc, and the dispel overlay stays off as on the slab. The settings preview draws the disc's percent, veil, badge and ink with sample values, the round glow, and the pet's cast under its disc. Thin-line frames shows under Medallions, Target health on the badge only while it is on, and a line frame hides the rows it does not draw.
+-- test-unitframes-line-auras.lua: the thin-line frames' auras, threat glow, totems, dispel overlay, settings preview and settings rows. The line target's debuff row reads the line aura keys (lineAuraSize and the rest), not the plain ones, starts 38 units outside the disc centred on the axis, grows right in five 35-unit tiles, and has its own tile pool (medallionsLine), so a crest-fan slab's forged tiles are never reused on the line and come back when the line goes; no aura slot gets an OnShow or OnHide hook. The threat glow is a round halo on the disc, drawn on first show, and the slab's nine-slice glow returns when the line goes; the threat percent stays off the 2-unit line. The totem row clears the player's disc, and the dispel overlay stays off as on the slab. The settings preview draws the disc's percent, veil, badge and ink with sample values, the round glow inside the pane, and the pet's cast under its disc. Thin-line frames shows under Medallions, Target health on the badge only while it is on, and a line frame hides the rows it does not draw, the power text's font rows among them.
 local U = dofile("Tools/regression/unitframes_env.lua")
+local Scene = dofile("Tools/render/scene.lua")
 
 local TARGET = { name = "Kodo", level = 32, health = 18250, healthMax = 36500, reaction = 2, canAttack = true, threatOn = 3 }
 
@@ -198,6 +199,11 @@ for _, key in ipairs({ "rowsAuraSize", "auraSize", "slabAuraSize", "healthOrient
 	"absorbBar", "healthHeight", "threatPercent", "threatPercentPosition", "slabThreatPercentPosition", "threatPercentColor", "powerAbove", "powerDetach" }) do
 	assert(not Shown("target." .. key), "the line target hides target." .. key .. ", which it does not draw")
 end
+-- The line hides both power text regions, so the power text's font rows go with them; the other texts keep theirs.
+for _, key in ipairs({ "font", "size", "outline", "x", "y" }) do
+	assert(not Shown("target.fonts.power." .. key), "the line target hides target.fonts.power." .. key .. ", which it does not draw")
+	assert(Shown("target.fonts.health." .. key) and Shown("target.fonts.name." .. key), "the line target keeps the health and name text's " .. key .. " row")
+end
 settings.edit = "player"
 for _, key in ipairs({ "dispelOverlay", "dispelEdge", "dispelIcon" }) do
 	assert(not Shown("player." .. key), "the line player hides player." .. key)
@@ -206,7 +212,7 @@ Write("lineTargetHealth", false)
 Write("lineFrames", false)
 assert(Row("lineTargetHealth").showWhen(settings) == false, "Target health on the badge hides while Thin-line frames is off")
 settings.edit = "target"
-for _, key in ipairs({ "healthOrientation", "powerText", "threatPercent", "absorbBar", "rowsAuraSize" }) do
+for _, key in ipairs({ "healthOrientation", "powerText", "threatPercent", "absorbBar", "rowsAuraSize", "fonts.power.font", "fonts.power.size", "fonts.power.outline", "fonts.power.x", "fonts.power.y" }) do
 	assert(Shown("target." .. key), "the slab target shows target." .. key .. " again")
 end
 for _, key in ipairs({ "lineAuraSize", "healthHeight" }) do
@@ -255,6 +261,14 @@ do
 	r, g, b = view.lineReadout:GetTextColor()
 	assert(near(r, hr) and near(g, hg) and near(b, hb), "and so does the disc's percent")
 	assert(view.glowRound and view.glowFrame:IsShown() and view.halo:IsShown(), "the sample threat glows round on the disc")
+	-- The fit takes in the halo, which reaches past the disc, so a short pane does not clip its top (without it, 10 units at 120 high).
+	pane:SetHeight(120)
+	preview:Refresh()
+	local halo, box = { Scene.Rect(env, view.halo) }, { Scene.Rect(env, pane) }
+	assert(halo[1] >= box[1] - 0.5 and halo[2] >= box[2] - 0.5 and halo[1] + halo[3] <= box[1] + box[3] + 0.5 and halo[2] + halo[4] <= box[2] + box[4] + 0.5,
+		string.format("the halo (%.1f,%.1f %.1fx%.1f) lies inside the pane (%.1f,%.1f %.1fx%.1f)", halo[1], halo[2], halo[3], halo[4], box[1], box[2], box[3], box[4]))
+	pane:SetHeight(300)
+	preview:Refresh()
 	assert(not (view.threatText and view.threatText:IsShown()), "the preview shows no threat percent on the line")
 end
 -- A custom name colour holds over the line's ink in the preview, as it does on the live frame.

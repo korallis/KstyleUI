@@ -592,8 +592,8 @@ local function Fit(frame, holder, kind, width, height, scale)
 	local l, t, r, b = 0, 0, width, height
 	local view = frame.views[kind]
 	local regions = { frame.auraHosts[kind], frame.casts[kind] and frame.casts[kind].frame, view.portraitFrame, frame.resource, kind == "player" and frame.totems or nil, frame.buffHosts[kind],
-		view.s.powerDetach ~= "" and view.power or nil }
-	for i = 1, 7 do
+		view.s.powerDetach ~= "" and view.power or nil, view.glowRound and view.glowFrame or nil }
+	for i = 1, 8 do
 		local rl, rt, rr, rb = Box(regions[i], holder, width, height)
 		if rl then
 			l, t, r, b = math.min(l, rl), math.min(t, rt), math.max(r, rr), math.max(b, rb)

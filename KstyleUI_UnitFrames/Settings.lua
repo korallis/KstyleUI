@@ -879,21 +879,24 @@ local TEXT_LABELS = {
 
 local function TextRows(schema, kind, element)
 	local prefix = "fonts." .. element
+	local function lined()
+		return element ~= "power" or Settings.Form(kind) ~= "line"
+	end
 	K.Widgets.TextRows(schema, prefix, {
 		fontType = "dropdown", fonts = FontOptions, outlines = CHOICES.outline,
 		step = kind == "target" and element == "level" and 0.5 or FONT_SIZE_STEP,
 		tags = element == "name" or element == "health",
 		row = function(row)
 			row.label = TEXT_LABELS[element] .. ": " .. row.label
-			return Row(kind, row, row.type == "color" and function(s)
-				return s.fonts[element].colorMode == "custom"
-			end or nil)
+			return Row(kind, row, function(s)
+				return lined(s) and (row.type ~= "color" or s.fonts[element].colorMode == "custom")
+			end)
 		end,
 	})
 	if element == "cast" or element == "aura" then return end
 	for _, axis in ipairs({ { "x", L["Horizontal offset"], L["Moves this text left or right."] }, { "y", L["Vertical offset"], L["Moves this text up or down."] } }) do
 		schema[#schema + 1] = Row(kind, { type = "slider", key = prefix .. "." .. axis[1], label = TEXT_LABELS[element] .. ": " .. axis[2],
-			help = axis[3], min = -OFFSET_MAX, max = OFFSET_MAX, step = 1 })
+			help = axis[3], min = -OFFSET_MAX, max = OFFSET_MAX, step = 1 }, lined)
 	end
 end
 
