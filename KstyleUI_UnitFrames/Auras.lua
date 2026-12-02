@@ -60,7 +60,10 @@ local issecretvalue = issecretvalue or function()
 end
 
 local function PoolStyle(view)
-	return Settings.AuraRows(view.kind) and "medallionsRows" or K.HudStyle.Current()
+	if Settings.AuraRows(view.kind) then
+		return "medallionsRows"
+	end
+	return Settings.LINE[view.kind] and Settings.Form(view.kind) == "line" and "medallionsLine" or K.HudStyle.Current()
 end
 
 local views = {}

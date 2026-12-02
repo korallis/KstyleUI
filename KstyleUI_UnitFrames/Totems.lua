@@ -30,7 +30,7 @@ function Totems.Place(row, holder, g)
 	local side = SIDES[Settings.Value("player", "totemPosition")] or SIDES.RIGHT
 	local size, gap, count = Settings.Value("player", "totemSize"), Widgets.Snap(holder, GAP), #row.buttons
 	size = Widgets.Snap(holder, size)
-	local p = g and (g.form == "column" and g.portrait or g.form == "slab" and g.medal)
+	local p = g and (g.form == "column" and g.portrait or Settings.MEDAL[g.form] and g.medal)
 	local reach = p and math.max(0, side[3] > 0 and p.x + p.w - holder:GetWidth() or side[3] < 0 and -p.x or 0) or 0
 	row:ClearAllPoints()
 	row:SetPoint(side[1], holder, side[2], side[3] * (gap + Widgets.Snap(holder, reach)), side[4] * gap)

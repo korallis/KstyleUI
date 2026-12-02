@@ -199,9 +199,10 @@ local function Paint(view, kind)
 	end
 	ns.Unit.TextTags(view, nil, nil, SAMPLES[kind])
 	if view.textBar then ns.Unit.BarIcon(view, nil, sample) end
-	if view.form == "slab" and view.medallion then
+	if Settings.MEDAL[view.form] and view.medallion then
 		K.Medallions.Portrait(view.medallion.portrait, "player", "bust")
 		view.medallion:SetLevel(sample.level > 0 and sample.level or "??")
+		ns.Line.Sample(view, sample)
 	elseif s.portraitStyle == "class" and GetClassAtlas and Theme.Class() then
 		ns.Unit.ClassArt(view.portrait, Theme.Class(), s)
 	elseif SetPortraitTexture then
@@ -245,12 +246,7 @@ local function PaintIndicators(view, s, sample)
 	if s.threat and (sample.threat or view.kind == "player" and s.threatNonTank) then
 		r, g, b = K.Theme.ThreatColor(THREAT_TANKING)
 	end
-	if r then
-		K.Widgets.ColorSlice(view.glow, r, g, b, 0.9)
-		view.glowFrame:Show()
-	else
-		view.glowFrame:Hide()
-	end
+	ns.Indicators.Glow(view, r, g, b)
 end
 
 local function CastHeight(kind)
