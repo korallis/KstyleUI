@@ -7,7 +7,8 @@
 -- missing or secret UnitPowerType keeps the last plain pair. It listens only while the crest is visible: across the crest
 -- shown and hidden, Frames, its own rule in and out of combat and a Free crest's element. While no orb piece shows, a
 -- stand-in glass body fills the opening, also while the medals are locked in combat. Without the Radial render mode the
--- gauge falls back to the texture's own radial percent, and without curves to the number alone, with no error. The
+-- gauge falls back to the texture's own radial percent, and without curves or any gap setter to the number alone (also
+-- under a saved Line choice), with no error. The
 -- number keeps the text floor at an element scale of 0.5 and 2, and twenty events a second allocate nothing, with
 -- secret power or with a plain value under 1,000 (the client formats it; from 1,000 the abbreviator builds the text).
 local R = dofile("Tools/regression/ranged_env.lua")
@@ -470,6 +471,37 @@ st = ns.SlabPower.state
 assert(st.fill == nil and not st.bar:IsShown() and st.text:IsVisible(), "without Radial or curves the readout draws its number only")
 assert(Text(st.text) == "600", "without curves mana shows as a value")
 env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+K.Options.Write("Crest", "powerShows", "line")
+env.RunTimers()
+assert(K.Store.Module("Crest").powerShows == "line", "the saved Line choice is kept")
+assert(not st.bar:IsShown() and st.text:IsVisible() and Text(st.text) == "600", "with no gauge to draw, Line still shows the number")
+env._power.value = 450
+env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+assert(Text(st.text) == "450", "with no gauge, Line keeps the number current")
+Clean(env, K)
+
+-- Radial percent and a start offset but no end offset: the fallback checks every setter the gap needs, draws the number
+-- only and never calls the missing one.
+env, K, ns = New({ noRadial = true, before = function(e)
+	local create = e.CreateFrame
+	e.CreateFrame = function(kind, ...)
+		local frame = create(kind, ...)
+		if kind == "StatusBar" then
+			local make = frame.CreateTexture
+			rawset(frame, "CreateTexture", function(self, ...)
+				local t = make(self, ...)
+				rawset(t, "SetRadialProgressBarEndOffset", false)
+				return t
+			end)
+		end
+		return frame
+	end
+end })
+K.Options.Write("ActionBars", "crestPower", true)
+env.RunTimers()
+st = ns.SlabPower.state
+assert(st.bar ~= nil and st.fill == nil and not st.bar:IsShown(), "without the end offset setter the gauge is skipped")
+assert(st.text:IsVisible() and Formatted(st.text)[1] == "%.0f" and Formatted(st.text)[2] == 60, "without the end offset setter the number still shows")
 Clean(env, K)
 
 -- No power type at all from the start: the readout reads the default power, in a neutral colour.

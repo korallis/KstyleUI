@@ -59,12 +59,15 @@ local function Reanchor(frame)
 	Widgets.Reanchor(frame)
 end
 
+local function Gaps(fill)
+	return type(fill.SetRadialProgressBarStartOffset) == "function" and type(fill.SetRadialProgressBarEndOffset) == "function"
+		and type(fill.SetRadialProgressBarReverse) == "function"
+end
+
 local function Radial(bar)
 	local modes = Enum and Enum.StatusBarRenderMode
 	local fill = bar:GetStatusBarTexture()
-	return modes ~= nil and modes.Radial ~= nil and type(bar.SetRenderMode) == "function" and fill ~= nil
-		and type(fill.SetRadialProgressBarStartOffset) == "function" and type(fill.SetRadialProgressBarEndOffset) == "function"
-		and type(fill.SetRadialProgressBarReverse) == "function"
+	return modes ~= nil and modes.Radial ~= nil and type(bar.SetRenderMode) == "function" and fill ~= nil and Gaps(fill)
 end
 
 local function Gap(fill)
@@ -91,7 +94,7 @@ local function BuildGauge(hub)
 	else
 		bar:GetStatusBarTexture():SetAlpha(0)
 		local fill = Art(bar, "ARTWORK", 1, "crestGauge", GAUGE)
-		if type(fill.SetRadialProgressBarPercent) == "function" and type(fill.SetRadialProgressBarStartOffset) == "function" and Curves() then
+		if type(fill.SetRadialProgressBarPercent) == "function" and Gaps(fill) and Curves() then
 			Gap(fill)
 			fill:SetRadialProgressBarPercent(0)
 			state.fill = fill
@@ -231,14 +234,15 @@ function Power.Lay()
 		return
 	end
 	local shows, number = Shows(), Number()
-	state.line = shows ~= "number"
-	state.number = shows ~= "line"
+	local gauge = state.fill ~= nil
+	state.line = gauge and shows ~= "number"
+	state.number = shows ~= "line" or not gauge
 	state.percent = (number == "percent" or number == "auto" and state.token == "MANA") and Curves()
 	local level = hub:GetFrameLevel() + 1
 	state.bar:SetFrameLevel(level)
 	state.body:SetFrameLevel(level)
 	Paint()
-	state.bar:SetShown(state.line and state.fill ~= nil)
+	state.bar:SetShown(state.line)
 	state.text:SetShown(state.number)
 	state.body:SetShown(not ns.SlabOrb.Showing())
 end
