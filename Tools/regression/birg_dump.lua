@@ -1,38 +1,50 @@
 -- birg_dump.lua: what the DPS, Tank, Healer and Light layouts resolve to, cut into named blocks, so a change made for
 -- the Birg layout that moves any of them is caught and the block it moved is named.
 --
--- test-layout-roles-frozen.lua hashes every block of Dump.Frozen() with SHA-256 and compares the sums with
--- fixtures/roles-frozen.tsv, written from origin/staging before the Birg layout was built. A block is
+-- Dump.Check hashes the blocks of Dump.Frozen() with SHA-256 and compares the sums with fixtures/roles-frozen.tsv,
+-- written from origin/staging before the Birg layout was built: test-layout-roles-frozen.lua checks the core blocks
+-- and test-layout-roles-frozen-applied.lua the applied and switched ones, each inside its CPU budget. A block is
 -- "<role> <style> <screen> <state>":
 --   role    DPS, Tank or Healer (Light in the applied blocks)
 --   style   frames or medallions
 --   screen  WxH, Centred, or WxH-spread; "*" for what a role holds on every screen
---   state   the settings the block runs under (STATES below), or "applied" for a block made through Setup.Apply
+--   state   the settings the block runs under (STATES below); "applied" for a block made through Setup.Apply, and
+--           "switched" for one made by switching the HUD style after the Setup.Apply before it
 --
--- The core blocks load the core alone (core_env.lua), register the modules' real defaults (taken once from a
--- suite boot), switch every element's module on and write the state's settings; then, for each role, they write the
--- role's switches and settings as Setup.Apply does and read every Setup.Layouts answer the role gives at that screen: each element's style and aspect place, its place, lift, footprint, display insets and
--- rect, the positions Setup.Apply writes, the story cards and slot, the crest, the data-bar dock, the party scale and
--- raid card, the fit cap and its predicate, the applied interface size, the Edit Mode warnings lane, the elements
--- switched off, and the Bundle section. The applied blocks boot every addon (suite_env.lua with editmode_fake.lua),
--- run Setup.Apply as the setup window does and read what it left: every registered element's Layout.Get, the
--- positions saved for the reload, the profile's values that differ from their defaults (the Bundle section aside),
--- the Edit Mode layouts, the warnings lane and the applied size.
+-- The core blocks load the core alone (core_env.lua, with editmode_fake.lua), register the modules' real defaults
+-- (taken once from a suite boot), switch every element's module on and write the state's settings; then, for each
+-- role, they write the role's switches and settings (RoleSettings) and read every Setup.Layouts answer the role gives
+-- at that screen: each element's style and aspect place, its place, lift, footprint, display insets and rect, the
+-- positions Setup.Apply's writeLayout saves (the "write" line), the story cards and slot, the crest, the data-bar
+-- dock, the party scale and raid card, the fit cap and its predicate, the applied interface size, the Edit Mode
+-- warnings lane, the elements switched off and the Bundle section. Each core block also runs Setup.EditMode.Write
+-- for the role into an empty Edit Mode, with Blizzard's essential and utility rows reported as shown, and prints
+-- every system it placed (the "editmode" line): the tracker, the damage meter, the durability doll, both cooldown
+-- rows, the buff viewers and the raid warnings. Those blocks load no module, so no element is registered and the
+-- live K.Layout path does not run in them.
+-- The applied blocks boot every addon (suite_env.lua with editmode_fake.lua), run Setup.Apply as the setup window
+-- does, or then switch the HUD style, and read what it left: every registered element's Layout.Get (the live path,
+-- Core/Layout/Layout.lua), the positions saved for the reload, the profile's values that differ from their defaults
+-- (the Bundle section aside), the Edit Mode layouts, the warnings lane and the applied size.
+-- test-layout-roles-frozen-applied.lua keeps the applied blocks of CI_APPLIED below; --applied runs the rest.
 --
 -- From the repository root:
 --   lua5.1 Tools/regression/birg_dump.lua                     the text of every frozen block, a "== <block>" line before each
---   lua5.1 Tools/regression/birg_dump.lua --block "<block>"   one block (core or applied), for a diff against the same
---                                                             command on origin/staging
+--   lua5.1 Tools/regression/birg_dump.lua --block "<block>"   one block (core, applied or switched), for a diff against
+--                                                             the same command on origin/staging
 --   lua5.1 Tools/regression/birg_dump.lua --sums              the fixture's lines for this tree
 --   lua5.1 Tools/regression/birg_dump.lua --write             rewrite fixtures/roles-frozen.tsv; only on origin/staging,
 --                                                             or for a role change the pull request explains
 --   lua5.1 Tools/regression/birg_dump.lua --applied [--screen WxH[-spread]] [--size auto|16/19] [--role R] [--style S]
 --                                                             the state proof (tier D): DPS, Tank, Healer and Light
 --                                                             through Setup.Apply under both styles on the ten test
---                                                             screens Centred and three Spread, at Auto and 16/19, with
---                                                             every element's Layout.Rect; minutes long, run it on the
---                                                             merge base and the branch and diff the two
+--                                                             screens Centred and two Spread (3840x1080 and 5120x1440;
+--                                                             at 3440x1440 Spread draws the same canvas as Centred), at
+--                                                             Auto and 16/19, with every element's Layout.Rect; minutes
+--                                                             long, run it on the merge base and the branch and diff
+--                                                             the two
 local CoreEnv = dofile("Tools/regression/core_env.lua")
+local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 
 local Dump = {}
 
@@ -141,15 +153,20 @@ local function Word(v)
 	return string.char(math.floor(v / 16777216) % 256, math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256)
 end
 
-function Dump.Sha256(s)
+-- Many blocks print the same text (a state that moves nothing of a role, or two roles that share a place), so each
+-- text is hashed once.
+local hashed = {}
+function Dump.Sha256(text)
+	if hashed[text] then return hashed[text] end
 	Tables()
 	local H = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 }
-	local bits = #s * 8
-	s = s .. "\128" .. string.rep("\0", (55 - #s) % 64) .. Word(math.floor(bits / 4294967296)) .. Word(bits % 4294967296)
+	local bits = #text * 8
+	local s = text .. "\128" .. string.rep("\0", (55 - #text) % 64) .. Word(math.floor(bits / 4294967296)) .. Word(bits % 4294967296)
 	for at = 1, #s, 64 do
 		Chunk(H, s, at)
 	end
-	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x", H[1], H[2], H[3], H[4], H[5], H[6], H[7], H[8])
+	hashed[text] = string.format("%08x%08x%08x%08x%08x%08x%08x%08x", H[1], H[2], H[3], H[4], H[5], H[6], H[7], H[8])
+	return hashed[text]
 end
 
 -- Text. Numbers print with ten significant digits, so a reordered sum that moves only the last bits of a double
@@ -368,11 +385,17 @@ end
 
 local function Boot(screen, state)
 	local width, height = screen[1], screen[2]
-	local env, K = CoreEnv.New({ width = width, height = height, uiScale = 768 / 1080, size = "auto", fit = true })
+	local edit = { saved = {}, active = 1 }
+	local env, K = CoreEnv.New({ width = width, height = height, uiScale = 768 / 1080, size = "auto", fit = true,
+		setup = function(e) EditModeFake.Install(e, edit) end })
 	for _, entry in ipairs(Defaults()) do
 		if not K.Store.Defaults(entry.name) then K.Store.RegisterDefaults(entry.name, CoreEnv.DeepCopy(entry.defaults)) end
 	end
 	CoreEnv.Boot(env)
+	-- Blizzard's own essential and utility rows show, as when the Cooldowns module falls back to them, so the Edit
+	-- Mode write places them too; the tracked counts stay Setup's own (no module counts them).
+	K.Setup.EditMode.NativeRows(function(group) return group == "essential" or group == "utility" end)
+	env._edit = edit
 	local L = K.Setup.Layouts
 	for _, element in ipairs(L.ELEMENTS) do
 		K.Store.Module(element.module).enabled = true
@@ -394,9 +417,11 @@ local function Lookup(node, path)
 	return node
 end
 
--- A role's switches and settings, written as Setup.Apply writes them (Core/Setup/Setup.lua, writeSettings): only
--- over a registered default of the same type, never over a bar the extra-bars preset owns, the strip's menus only
--- off the rail. A value already in place is not written again.
+-- A role's switches and settings, written as Setup.Apply's writeSettings (Core/Setup/Setup.lua) writes them on the
+-- Light path: only over a registered default of the same type, the strip's menus only off the rail, and no key of a
+-- bar the extra-bars preset owns (bar4 and bar5, and bar1 and bar2 under fives), so those bars keep what the state
+-- wrote. A full Setup.Apply writes the owned bars too; the extra-bar states here hold the preset as the Light setup
+-- leaves it. A value already in place is not written again.
 local function RoleSettings(K, name)
 	local L, Store = K.Setup.Layouts, K.Store
 	local kind = Store.Module("ActionBars").extraBarsApplied
@@ -427,8 +452,27 @@ local function Off(enabled)
 	return table.concat(out, ",")
 end
 
+-- What Setup.EditMode.Write places for a role, written into an empty Edit Mode (no saved layout, no stamp) as a
+-- first Apply finds it: its answer, the summary state and notes, and every system it moved, in the layout's order.
+-- The fake is emptied again after, so a later HUD style switch has no KstyleUI layout to restyle.
+local STAMPS = "editModeRows"
+local function EditModeLine(env, K, name)
+	local edit, account = env._edit, K.Store.Account()
+	edit.saved, edit.active, account[STAMPS] = {}, 1, nil
+	local EditMode = K.Setup.EditMode
+	local ok = EditMode.Write(name, K.Setup.Story(name, K.Setup.GuideLoaded()))
+	local last = EditMode.Last()
+	local placed = {}
+	local layout = EditModeFake.Named(edit, "KstyleUI " .. name)
+	for _, entry in ipairs(layout and layout.systems or {}) do
+		if entry.isInDefaultPosition == false then placed[#placed + 1] = Ser(entry) end
+	end
+	edit.saved, edit.active, account[STAMPS] = {}, 1, nil
+	return table.concat({ "editmode", tostring(ok), tostring(last.state), Ser(last.notes), table.concat(placed, ";") }, " ")
+end
+
 -- One role under one style on the booted screen.
-local function ScreenBlock(K, name, style, screen)
+local function ScreenBlock(env, K, name, style, screen)
 	local L, Scale, Layout = K.Setup.Layouts, K.Scale, K.Layout
 	local out = {}
 	local class, band = Scale.Aspect(), Scale.Band()
@@ -465,6 +509,7 @@ local function ScreenBlock(K, name, style, screen)
 	out[#out + 1] = "off " .. Off(enabled)
 	out[#out + 1] = "lane " .. Num(K.Setup.EditMode.WarningLane())
 	out[#out + 1] = BundleLine(profile)
+	out[#out + 1] = EditModeLine(env, K, name)
 	return table.concat(out, "\n") .. "\n"
 end
 
@@ -528,7 +573,7 @@ local function Core(state, screen, want, out)
 			K.Options.Write("Layout", "preset", role)
 			env.RunTimers()
 			local id = Id(role, style, screenName, state.name)
-			if not want or want(id) then out[#out + 1] = { id = id, text = ScreenBlock(K, role, style, screen) } end
+			if not want or want(id) then out[#out + 1] = { id = id, text = ScreenBlock(env, K, role, style, screen) } end
 			id = Id(role, style, "*", state.name)
 			if screenName == ANCHOR and (not want or want(id)) then out[#out + 1] = { id = id, text = RoleBlock(K, role, style, state.name) } end
 			Errors(env, K, id)
@@ -584,39 +629,61 @@ local function AppliedBlock(env, K, edit, rects)
 	return table.concat(out, "\n") .. "\n"
 end
 
--- Applied(cases, rects) -> blocks. Each case is { role, style, screen, size }; cases that share a screen and size
--- run in order in one boot, as a player who opens the setup again would.
+-- Applied(cases, rects) -> blocks. Each case is { role, style, screen, size, switch, fresh }; cases that share a
+-- screen and size run in order in one boot, as a player who opens the setup again would, unless fresh is set: that
+-- case boots anew, as a first setup. A case with switch set does not apply: it switches the HUD style to its style
+-- over what the case before it left, as a player who changes the HUD style after setup would, and its block's state
+-- is "switched".
 function Dump.Applied(cases, rects)
 	local Suite = dofile("Tools/regression/suite_env.lua")
-	local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
-	local out, env, K, edit, at = {}, nil, nil, nil, nil
+	-- run holds the boot in use, so the one before it can be collected before the next boots.
+	local out, run, at = {}, {}, nil
 	for _, case in ipairs(cases) do
 		local screen, size = case.screen, case.size or "auto"
 		local where = ScreenName(screen) .. (size == "auto" and "" or "@" .. Num(size))
-		if where ~= at then
-			at, edit = where, { saved = {}, active = 1 }
-			env, K = Suite.New(nil, screen[1], screen[2], function(e) EditModeFake.Install(e, edit) end)
-			if screen[3] then K.Options.Write("Layout", "arrangement", screen[3]) end
+		if where ~= at or case.fresh then
+			run.env, run.K, run.edit = nil, nil, nil
+			collectgarbage()
+			at, run.edit = where, { saved = {}, active = 1 }
+			run.env, run.K = Suite.New(nil, screen[1], screen[2], function(e) EditModeFake.Install(e, run.edit) end)
+			if screen[3] then run.K.Options.Write("Layout", "arrangement", screen[3]) end
 			if size ~= "auto" then
-				K.Options.Write("Appearance", "uiScaleAuto", false)
-				K.Options.Write("Appearance", "uiScale", size)
+				run.K.Options.Write("Appearance", "uiScaleAuto", false)
+				run.K.Options.Write("Appearance", "uiScale", size)
 			end
-			env.RunTimers()
-			Errors(env, K, where)
+			run.env.RunTimers()
+			Errors(run.env, run.K, where)
 		end
-		local id = Id(case.role, case.style, where, "applied")
-		assert(K.Setup.Apply(Choice(K, case.role, case.style)), id .. ": Setup.Apply refused the choice")
+		local env, K, edit = run.env, run.K, run.edit
+		local id = Id(case.role, case.style, where, case.switch and "switched" or "applied")
+		if case.switch then
+			assert(K.Store.Module("Layout").preset == (case.role == "Light" and "DPS" or case.role), id .. ": the case before it applied another layout")
+			K.Options.Write("HudStyle", "style", case.style)
+		else
+			assert(K.Setup.Apply(Choice(K, case.role, case.style)), id .. ": Setup.Apply refused the choice")
+		end
 		env.RunTimers()
 		Errors(env, K, id)
 		out[#out + 1] = { id = id, text = AppliedBlock(env, K, edit, rects) }
-		collectgarbage()
+		-- The state proof runs eight cases in a boot; each Apply leaves hundreds of megabytes to collect.
+		if rects then collectgarbage() end
 	end
+	run.env, run.K, run.edit = nil, nil, nil
+	collectgarbage()
 	return out
 end
 
--- The applied blocks the frozen test keeps, in one boot at 1920x1080: DPS, then the Light setup, both under
--- Medallions. Each Setup.Apply with every module chosen costs about two seconds; the state proof has the rest.
-local CI_APPLIED = { { role = "DPS", style = "medallions" }, { role = "Light", style = "medallions" } }
+-- The applied blocks test-layout-roles-frozen-applied.lua keeps, at 1920x1080, so the live K.Layout path runs for
+-- every layout under both styles. Each layout boots anew and is applied, then the HUD style is switched: Tank applied
+-- under Frames, then Medallions; Healer applied under Medallions, then Frames; the Light setup (the DPS layout)
+-- applied under Medallions, then Frames. A Setup.Apply with every module chosen costs about two CPU seconds and a
+-- style switch about half of one, so these run in a file of their own; the core blocks hold the Edit Mode write for
+-- every layout, style and screen, and the state proof (--applied) has every other applied case.
+local CI_APPLIED = {
+	{ role = "Tank", style = "frames", fresh = true }, { role = "Tank", style = "medallions", switch = true },
+	{ role = "Healer", style = "medallions", fresh = true }, { role = "Healer", style = "frames", switch = true },
+	{ role = "Light", style = "medallions", fresh = true }, { role = "Light", style = "frames", switch = true },
+}
 for _, case in ipairs(CI_APPLIED) do
 	case.screen = byScreen[ANCHOR]
 end
@@ -649,7 +716,7 @@ function Dump.Frozen(want)
 	end
 	local any = not want
 	for _, case in ipairs(CI_APPLIED) do
-		any = any or want(Id(case.role, case.style, ScreenName(case.screen), "applied"))
+		any = any or want(Id(case.role, case.style, ScreenName(case.screen), case.switch and "switched" or "applied"))
 	end
 	if any then
 		-- Each applied block follows the ones before it, so the whole sequence runs for any of them.
@@ -660,15 +727,17 @@ function Dump.Frozen(want)
 	return out
 end
 
--- Block(id) -> the text of one block, core or applied, or nil and why.
+-- Block(id) -> the text of one block, core, applied or switched, or nil and why. An applied block the frozen test
+-- does not keep runs alone in its own boot; a switched block exists only in the frozen test's sequence.
 function Dump.Block(id)
 	local role, style, screen, state = id:match("^(%S+) (%S+) (%S+) (%S+)$")
 	if not role then return nil, "a block is \"<role> <style> <screen> <state>\", got " .. id end
-	if state == "applied" then
+	if state == "applied" or state == "switched" then
 		local wanted = function(other) return other == id end
 		for _, block in ipairs(Dump.Frozen(wanted)) do
 			if block.id == id then return block.text end
 		end
+		if state == "switched" then return nil, "no such block: " .. id end
 		local size = screen:match("@(.+)$")
 		local parsed = ParseScreen((screen:gsub("@.*$", "")))
 		if not parsed then return nil, "unknown screen " .. screen end
@@ -716,6 +785,49 @@ function Dump.ReadFixture(path)
 		end
 	end
 	return { order = order, sums = sums }
+end
+
+-- Kind(id) -> "applied" for an applied or switched block, else "core".
+function Dump.Kind(id)
+	local state = id:match("(%S+)$")
+	return (state == "applied" or state == "switched") and "applied" or "core"
+end
+
+-- Check(kind) -> the number of blocks of that kind, each made once and matching the fixture; else it raises, naming
+-- every block that differs, went missing or is new.
+function Dump.Check(kind)
+	local fixture, why = Dump.ReadFixture()
+	assert(fixture, tostring(why) .. "; write it on origin/staging with lua5.1 Tools/regression/birg_dump.lua --write")
+	local blocks = Dump.Frozen(function(id) return Dump.Kind(id) == kind end)
+	local seen, moved, extra, missing, wanted = {}, {}, {}, {}, 0
+	for _, block in ipairs(blocks) do
+		assert(not seen[block.id], "birg_dump.lua made a block twice: " .. block.id)
+		seen[block.id] = true
+		local want = fixture.sums[block.id]
+		if not want then
+			extra[#extra + 1] = block.id
+		elseif Dump.Sha256(block.text) ~= want then
+			moved[#moved + 1] = block.id
+		end
+	end
+	for _, id in ipairs(fixture.order) do
+		if Dump.Kind(id) == kind then
+			wanted = wanted + 1
+			if not seen[id] then missing[#missing + 1] = id end
+		end
+	end
+	if #moved + #extra + #missing > 0 then
+		local lines = { "the role layouts changed from fixtures/roles-frozen.tsv:" }
+		if #moved > 0 then lines[#lines + 1] = #moved .. " of " .. wanted .. " " .. kind .. " blocks differ: " .. table.concat(moved, "; ") end
+		if #missing > 0 then lines[#lines + 1] = #missing .. " blocks are gone: " .. table.concat(missing, "; ") end
+		if #extra > 0 then lines[#lines + 1] = #extra .. " blocks are new: " .. table.concat(extra, "; ") end
+		lines[#lines + 1] = "See what moved: lua5.1 Tools/regression/birg_dump.lua --block \"" .. (moved[1] or missing[1] or extra[1])
+			.. "\" here and in an export of origin/staging, then diff the two. Existing layouts must not change (the Birg brief,"
+			.. " Decision 7); rewrite the fixture (--write) only for a role change the pull request explains."
+		error(table.concat(lines, "\n"), 0)
+	end
+	assert(#blocks == wanted, "every fixture block was made once")
+	return #blocks
 end
 
 -- Command line ------------------------------------------------------------------------------------------------

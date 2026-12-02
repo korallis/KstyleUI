@@ -1,4 +1,4 @@
--- test-layout-roles-frozen.lua: the DPS, Tank and Healer layouts and the Light setup resolve exactly as fixtures/roles-frozen.tsv recorded them on origin/staging before the Birg layout was built, block by block (birg_dump.lua), so a change made for Birg that moves a role fails here and names every block it moved.
+-- test-layout-roles-frozen.lua: the DPS, Tank and Healer layouts resolve exactly as fixtures/roles-frozen.tsv recorded them on origin/staging before the Birg layout was built, block by block (birg_dump.lua's core blocks: every Setup.Layouts answer and the Edit Mode write, for every layout, style, screen and state), so a change made for Birg that moves a role fails here and names every block it moved; test-layout-roles-frozen-applied.lua holds the blocks made through Setup.Apply.
 local Dump = dofile("Tools/regression/birg_dump.lua")
 
 -- The hash: FIPS 180-4's examples and the padding edges (a message of 55, 56, 64 and 119 bytes), checked with shasum.
@@ -14,6 +14,7 @@ local KNOWN = {
 for _, case in ipairs(KNOWN) do
 	local got = Dump.Sha256(case[1])
 	assert(got == case[2], "SHA-256 of a " .. #case[1] .. "-byte message: expected " .. case[2] .. ", got " .. got)
+	assert(Dump.Sha256(case[1]) == case[2], "a text hashed again gives the same sum")
 end
 
 -- The text every platform prints alike: one zero, ten significant digits, no padded exponent.
@@ -24,37 +25,8 @@ assert(Dump.Num(math.huge) == "inf" and Dump.Num(0 / 0) == "nan", "infinity and 
 assert(Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }) == "{1=false,a=[2,3],b=1}", "tables print with sorted keys and lists in order, got " .. Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }))
 assert(table.concat(Dump.Diff({ a = false, b = 2, c = { d = 1, e = 4 } }, { a = false, b = 3, c = { d = 1 } }, "S", {}), " ") == "S.b=2 S.c.e=4",
 	"a profile prints only what differs from its defaults, a false default included")
+assert(Dump.Kind("Tank frames 1920x1080 applied") == "applied" and Dump.Kind("Tank medallions 1920x1080 switched") == "applied"
+	and Dump.Kind("Tank frames * plain") == "core", "applied and switched blocks belong to the applied test")
 
-local fixture, why = Dump.ReadFixture()
-assert(fixture, tostring(why) .. "; write it on origin/staging with lua5.1 Tools/regression/birg_dump.lua --write")
-
-local blocks = Dump.Frozen()
-local seen, moved, extra = {}, {}, {}
-for _, block in ipairs(blocks) do
-	assert(not seen[block.id], "birg_dump.lua made a block twice: " .. block.id)
-	seen[block.id] = true
-	local want = fixture.sums[block.id]
-	if not want then
-		extra[#extra + 1] = block.id
-	elseif Dump.Sha256(block.text) ~= want then
-		moved[#moved + 1] = block.id
-	end
-end
-local missing = {}
-for _, id in ipairs(fixture.order) do
-	if not seen[id] then missing[#missing + 1] = id end
-end
-
-if #moved + #extra + #missing > 0 then
-	local lines = { "the role layouts changed from fixtures/roles-frozen.tsv:" }
-	if #moved > 0 then lines[#lines + 1] = #moved .. " of " .. #fixture.order .. " blocks differ: " .. table.concat(moved, "; ") end
-	if #missing > 0 then lines[#lines + 1] = #missing .. " blocks are gone: " .. table.concat(missing, "; ") end
-	if #extra > 0 then lines[#lines + 1] = #extra .. " blocks are new: " .. table.concat(extra, "; ") end
-	lines[#lines + 1] = "See what moved: lua5.1 Tools/regression/birg_dump.lua --block \"" .. (moved[1] or missing[1] or extra[1])
-		.. "\" here and in an export of origin/staging, then diff the two. Existing layouts must not change (the Birg brief,"
-		.. " Decision 7); rewrite the fixture (--write) only for a role change the pull request explains."
-	error(table.concat(lines, "\n"), 0)
-end
-
-assert(#blocks == #fixture.order, "every fixture block was made once")
-print("roles frozen: " .. #blocks .. " blocks of DPS, Tank, Healer and Light match fixtures/roles-frozen.tsv")
+local count = Dump.Check("core")
+print("roles frozen: " .. count .. " core blocks of DPS, Tank and Healer match fixtures/roles-frozen.tsv")
