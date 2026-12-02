@@ -47,6 +47,7 @@ local FADE_RANGE = { 0, 1, 0.05 }
 local TENTHS_RANGE = { 1, 60, 1 }
 local SWING_RANGE = { 0.1, 2, 0.1 }
 local ESSENTIAL_TIMER_RANGE = { 6, 32, 0.5 }
+local CENTRE_GAP = { 0, 400, 1 }
 local BAR_RANGE = {
 	width = { 80, 400, 1 },
 	iconZoom = { 0, 0.2, 0.01 },
@@ -131,6 +132,7 @@ local noRules = {}
 for _, key in ipairs(RULES) do noRules[key] = "" end
 
 local essential = IconDefaults(36.7, ESSENTIAL_TIMER, ESSENTIAL_COUNT, true, 4.6)
+essential.centreGap = 0
 local buffs = IconDefaults(27.6, 9, 9, false, 3.4)
 buffs.growth = "rightAligned"
 
@@ -280,6 +282,10 @@ function Settings.Schema()
 		return not ns.Path.Restyles(group, settings.path) and ns.Path.Get(group) ~= "reskin"
 	end
 
+	local function Splits(settings)
+		return K.HudStyle.Current() == "medallions" and not (type(settings.essential) == "table" and settings.essential.vertical == true)
+	end
+
 	local function Custom(key)
 		return function(settings) return settings[key] == "custom" end
 	end
@@ -324,6 +330,9 @@ function Settings.Schema()
 		Add(schema, Slider(group, "rows", L["Rows"], L["How many rows the group may use."], ICON_RANGE))
 		Add(schema, { type = "dropdown", key = group .. ".growth", label = L["Growth"], help = L["Where a short row starts."], options = GROWTH_OPTIONS })
 		Add(schema, { type = "dropdown", key = group .. ".wrap", label = L["Wrap"], help = L["Whether extra rows go below or above the first."], options = WRAP_OPTIONS })
+		if group == "essential" then
+			Add(schema, { type = "slider", key = "essential.centreGap", label = L["Centre gap"], help = L["Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row."], min = CENTRE_GAP[1], max = CENTRE_GAP[2], step = CENTRE_GAP[3], showWhen = Splits })
+		end
 		Add(schema, Toggle(group, "timer", L["Timers"], L["Show the seconds left on each icon."]))
 		Add(schema, Toggle(group, "swipe", L["Duration swipe"], L["Show the shaded duration sweep on each icon."]))
 		Add(schema, Toggle(group, "showCount", L["Show charges and stacks"], L["Show charge or application counts on this group."]))

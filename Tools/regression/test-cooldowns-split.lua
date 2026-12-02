@@ -1,4 +1,4 @@
--- test-cooldowns-split.lua: the Cooldowns grid's centre gap: a gap splits the essential row into two halves that each grow outward from the middle (odd columns leave the extra on the left, a spell's place never depends on the count, rows wrap as before), a vertical row or a gap of 0 places exactly as today for every growth, and Settings.Read copies the gap, the tray frame and Only while cooling as Layouts.CooldownGrid resolves them (no gap under Frames, for a vertical row or for the utility row; no tray frame under Frames or for a vertical row).
+-- test-cooldowns-split.lua: the Cooldowns grid's centre gap: a gap splits the essential row into two halves that each grow outward from the middle (odd columns leave the extra on the left, a spell's place never depends on the count, rows wrap as before), a vertical row or a gap of 0 places exactly as today for every growth, and Settings.Read copies the gap, the tray frame and Only while cooling as Layouts.CooldownGrid resolves them (no gap under Frames, for a vertical row or for the utility row; no tray frame under Frames or for a vertical row); the mirrored row draws the split (the holder as wide as the grid, a rail per half and none across the gap, Close gaps closing a hidden spell's place toward the middle within its half, the proc aura and the hunter face as before, a 0 gap placing exactly as before), Centre gap is a setting of the essential row only (default 0, 0 to 400, shown under Medallions while the row is not vertical, on either display path), the settings preview narrows the gap until the split row fits its pane, and on Blizzard's restyled row a new gap asks Edit Mode to place the rows again.
 local Load = dofile("Tools/regression/load_files.lua")
 local Stubs = dofile("Tools/regression/stubs/wow.lua")
 
@@ -162,4 +162,156 @@ for _, case in ipairs({ { -5, 0 }, { 999, 400 }, { 0 / 0, 0 }, { 200.4, 200 }, {
 	assert(got == case[2], "a saved gap of " .. tostring(case[1]) .. " reads as " .. case[2] .. ", got " .. tostring(got))
 end
 assert(#cenv._errors == 0, tostring(cenv._errors[1]))
-print("cooldowns split: grid and settings cases pass")
+
+-- 9. The mirrored row draws the split: four essential spells (the first a hunter's Deterrence, which wears its aura
+-- face) on Birg's flank grid. The holder is the grid's width, each medal stands where Grid puts it, and each half
+-- stands on its own rail; no rail crosses the gap.
+local function Mirrored()
+	local sample = C.Sample()
+	sample[101].spellID = 19263
+	sample[104].flags = nil
+	local profile = { version = 42, profiles = { Default = { Cooldowns = { enabled = true, path = "mirror" } } }, characters = {} }
+	local e, k, n = C.New({ saved = profile, setup = C.Game, cooldowns = sample })
+	e.RunTimers()
+	assert(k.HudStyle.Current() == "medallions", "the mirror test runs under Medallions")
+	local function Write(key, value) k.Options.Write("Cooldowns", key, value); e.RunTimers() end
+	for key, value in pairs({ ["essential.size"] = 32, ["essential.spacing"] = 0, ["essential.columns"] = 4, ["essential.rows"] = 1 }) do Write(key, value) end
+	return e, k, n, Write
+end
+local menv, MK, mns, Write = Mirrored()
+local row = mns.Mirror.Row("essential")
+assert(row.count == 4, "four essential spells are mirrored, got " .. tostring(row.count))
+local function X(icon) return select(4, icon:GetPoint(1)) end
+local function Places()
+	local out = {}
+	for i = 1, row.count do out[i] = X(row.icons[i]) end
+	return out
+end
+local function Rails()
+	local out = {}
+	for _, rail in ipairs(row.rails or {}) do
+		if rail[1]:IsShown() then
+			local left = select(4, rail[1]:GetPoint(1))
+			local right = select(4, rail[1]:GetPoint(2))
+			out[#out + 1] = { left, right }
+		end
+	end
+	table.sort(out, function(a, b) return a[1] < b[1] end)
+	return out
+end
+local before, railsBefore = Places(), Rails()
+assert(#railsBefore == 1, "one rail under a row with no gap, got " .. #railsBefore)
+Write("essential.centreGap", 200)
+assert(row.cfg.centreGap == 200, "the mirrored row reads the gap")
+assert(math.abs(row.holder:GetWidth() - 328) < 1 and math.abs(row.holder:GetHeight() - 32) < 1, "the holder is the split grid, 328 x 32, got " .. row.holder:GetWidth() .. " x " .. row.holder:GetHeight())
+local split = Places()
+for i, x in ipairs({ 32, 264, 0, 296 }) do
+	assert(math.abs(split[i] - x) < 1, "medal " .. i .. " stands at " .. x .. ", got " .. tostring(split[i]))
+end
+local rails = Rails()
+assert(#rails == 2, "a rail under each half, got " .. #rails)
+assert(rails[1][1] >= 0 and rails[1][2] <= 64, "the left rail stays in the left half: " .. rails[1][1] .. " to " .. rails[1][2])
+assert(rails[2][1] >= 264 and rails[2][2] <= 328, "the right rail stays in the right half: " .. rails[2][1] .. " to " .. rails[2][2])
+for _, rail in ipairs(rails) do
+	assert(not (rail[1] < 264 and rail[2] > 64), "no rail crosses the gap")
+end
+-- A proc and the hunter's aura face still draw on a split row.
+local deter, plain = row.icons[1], row.icons[2]
+assert(deter.entry.spellID == 19263 and deter.medFace and deter.medFace.cover:IsShown() and deter.medFace.loop:IsPlaying(), "Deterrence keeps its looping aura face on the split row")
+mns.Style.SetProc(plain, true)
+assert(plain.medIconProc and plain.medIconProc.moving:IsShown() and plain.medIconProc.loop:IsPlaying(), "a proc loops its gilt aura on the split row")
+mns.Style.SetProc(plain, false)
+-- Close gaps works within a half: hiding the first spell moves the third inward to its place, and no right-hand
+-- spell moves. The left half keeps one medal, so only the right half has a rail.
+Write("closeGaps", true)
+Write("rules.hide", "19263")
+assert(deter.ruleGap and deter:GetAlpha() == 0, "the hidden spell gives up its place")
+local closed = Places()
+assert(math.abs(closed[3] - 32) < 1, "the third spell moves in against the gap, got " .. tostring(closed[3]))
+assert(closed[2] == split[2] and closed[4] == split[4], "no right-hand spell moves")
+rails = Rails()
+assert(#rails == 1 and rails[1][1] >= 264, "a single medal on the left stands on no rail; the right keeps its own")
+Write("rules.hide", "19263, 1002")
+closed = Places()
+assert(math.abs(closed[4] - 264) < 1 and math.abs(closed[3] - 32) < 1, "a hidden right-hand spell closes toward the middle on its own side")
+Write("rules.hide", "")
+Write("closeGaps", false)
+-- A gap of 0 places and rails exactly as before.
+Write("essential.centreGap", 0)
+local after = Places()
+for i = 1, row.count do
+	assert(after[i] == before[i], "with no gap, medal " .. i .. " is back at " .. tostring(before[i]) .. ", got " .. tostring(after[i]))
+end
+local railsAfter = Rails()
+assert(#railsAfter == 1 and railsAfter[1][1] == railsBefore[1][1] and railsAfter[1][2] == railsBefore[1][2], "with no gap, one rail as before")
+assert(#menv._errors == 0 and MK.ErrorCount() == 0, tostring(menv._errors[1]))
+
+-- 10. Centre gap is the essential row's setting: default 0, a 0 to 400 slider in whole units, shown under Medallions
+-- while the row is not vertical, on the mirror and on Blizzard's restyled row (Edit Mode places that row by the gap).
+assert(mns.Settings.defaults.essential.centreGap == 0, "the gap defaults to 0, one row")
+assert(mns.Settings.defaults.utility.centreGap == nil, "the utility row has no gap setting")
+local gapRow = MK.Options.Row("Cooldowns", "essential.centreGap")
+assert(gapRow and gapRow.type == "slider" and gapRow.min == 0 and gapRow.max == 400 and gapRow.step == 1, "Centre gap is a 0 to 400 slider in whole units")
+assert(MK.Options.Row("Cooldowns", "utility.centreGap") == nil, "the utility row has no Centre gap row")
+local section = MK.Store.Module("Cooldowns")
+assert(gapRow.showWhen(section), "shown under Medallions")
+section.essential.vertical = true
+assert(not gapRow.showWhen(section), "hidden while the row is vertical")
+section.essential.vertical = false
+section.path = "reskin"
+assert(gapRow.showWhen(section), "shown on Blizzard's restyled row, which Edit Mode places by the gap")
+section.path = "mirror"
+MK.Options.Write("HudStyle", "style", "frames")
+assert(not gapRow.showWhen(section), "hidden under Frames, where there is no gap")
+MK.Options.Write("HudStyle", "style", "medallions")
+menv.RunTimers()
+
+-- 11. The settings preview narrows the gap until the split row fits its 256-unit pane, keeping the split and every
+-- column it can; a pane wide enough keeps the gap as set.
+local pane = menv.CreateFrame("Frame", nil, menv.UIParent)
+pane:SetSize(256, 400)
+local preview = mns.Preview.Build(pane)
+Write("essential.centreGap", 200)
+preview:Refresh()
+local pcfg = preview.rows.essential.cfg
+assert(mns.Grid.Size(pcfg) <= 256 + 1e-9, "the preview's split row fits the pane, got " .. mns.Grid.Size(pcfg))
+assert(pcfg.columns == 4 and pcfg.centreGap == 128, "four medals round a 128 gap fill the pane, got " .. pcfg.columns .. " round " .. tostring(pcfg.centreGap))
+assert(mns.Settings.current.essential.centreGap == 200, "narrowing the preview's copy leaves the setting alone")
+Write("essential.size", 36.7)
+Write("essential.spacing", 4.6)
+Write("essential.columns", 6)
+preview:Refresh()
+pcfg = preview.rows.essential.cfg
+assert(mns.Grid.Size(pcfg) <= 256 + 1e-9 and pcfg.centreGap > 0, "six default medals still fit split, got " .. mns.Grid.Size(pcfg) .. " round " .. tostring(pcfg.centreGap))
+assert(pcfg.centreGap >= 36.7, "the preview's gap stays at least a medal wide while the row is split, got " .. tostring(pcfg.centreGap))
+Write("essential.centreGap", 40)
+Write("essential.columns", 4)
+preview:Refresh()
+assert(preview.rows.essential.cfg.centreGap == 40, "a gap that fits is drawn as set")
+assert(#menv._errors == 0 and MK.ErrorCount() == 0, tostring(menv._errors[1]))
+-- 12. Edit Mode places Blizzard's restyled essential row by the gap, so on that path a new gap places the rows again
+-- (out of combat, through Edit Mode's queue); another setting, or the gap on the mirrored row, places nothing.
+local placedMirror = 0
+local realMirror = MK.Setup.EditMode.PlaceRows
+MK.Setup.EditMode.PlaceRows = function() placedMirror = placedMirror + 1 end
+Write("essential.centreGap", 120)
+assert(placedMirror == 0, "the mirrored row asks Edit Mode for nothing when the gap changes")
+MK.Setup.EditMode.PlaceRows = realMirror
+do
+	local profile = { version = 42, profiles = { Default = { Cooldowns = { enabled = true, path = "reskin" } } }, characters = {} }
+	local renv, RK, rns = C.New({ saved = profile, setup = C.Game, cooldowns = C.Sample() })
+	renv.RunTimers()
+	assert(RK.HudStyle.Current() == "medallions" and rns.Path.Get("essential") == "reskin", "Blizzard's essential row is restyled under Medallions")
+	local placed, real = 0, RK.Setup.EditMode.PlaceRows
+	RK.Setup.EditMode.PlaceRows = function() placed = placed + 1 end
+	local function Set(key, value) RK.Options.Write("Cooldowns", key, value); renv.RunTimers() end
+	Set("essential.timer", false)
+	assert(placed == 0, "a setting that moves nothing places nothing, got " .. placed)
+	Set("essential.centreGap", 200)
+	assert(placed == 1, "a new gap places Blizzard's rows again, got " .. placed)
+	Set("essential.centreGap", 0)
+	assert(placed == 2, "taking the gap away places them again, got " .. placed)
+	RK.Setup.EditMode.PlaceRows = real
+	assert(#renv._errors == 0 and RK.ErrorCount() == 0, tostring(renv._errors[1]))
+end
+print("cooldowns split: grid, settings, mirrored row and preview cases pass")
