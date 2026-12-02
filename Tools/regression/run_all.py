@@ -215,7 +215,7 @@ class Crowd:
     cannot hold a long one back."""
 
     def __init__(self):
-        self.running = self.long_running = self.long_waiting = 0
+        self.running = self.long_running = self.long_waiting = self.waiting = 0
         self.condition = threading.Condition()
         self.waited = 0.0
 
@@ -230,6 +230,7 @@ class Crowd:
         started = time.monotonic()
         with self.condition:
             self.long_waiting += long
+            self.waiting += 1
             try:
                 while self.blocked(long):
                     if CHILDREN.stopping:
@@ -237,6 +238,7 @@ class Crowd:
                     self.condition.wait(SLOT_POLL)
             finally:
                 self.long_waiting -= long
+                self.waiting -= 1
             self.running += 1
             self.long_running += long
             self.waited += time.monotonic() - started
