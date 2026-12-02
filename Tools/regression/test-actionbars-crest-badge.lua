@@ -121,13 +121,15 @@ Drawn(hub, "Always")
 -- Exports. PowerRGB is the glyph tide's power colour: the theme's colour for the token, brightened; Tokens' rare without one.
 local Glyphs, Orb = ns.SlabGlyphs, ns.SlabOrb
 assert(type(Glyphs.PowerRGB) == "function", "SlabGlyphs exports PowerRGB")
-local c = K.Theme.Palette("MANA") or type(env.PowerBarColor) == "table" and env.PowerBarColor.MANA
-if type(c) == "table" and type(c.r) == "number" then
-	local er, eg, eb = K.Theme.Brighten(c.r, c.g, c.b)
-	local r, g, b = Glyphs.PowerRGB("MANA")
-	assert(r == er and g == eg and b == eb, "PowerRGB brightens the theme's mana colour")
-end
+-- The stub game has no power colours, so give it the client's dark mana blue: PowerRGB must find it and brighten it.
+env.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
+assert(K.Theme.Palette("MANA") == nil, "the stub theme has no mana colour of its own, so PowerRGB reads PowerBarColor")
 local rr, rg, rb = K.Tokens.Color("rare")
+local er, eg, eb = K.Theme.Brighten(0, 0, 1)
+assert(er ~= 0 or eg ~= 0 or eb ~= 1, "the fixture's mana blue is dark enough to be brightened")
+local r, g, b = Glyphs.PowerRGB("MANA")
+assert(r == er and g == eg and b == eb, string.format("PowerRGB brightens the client's mana colour, got %s %s %s", tostring(r), tostring(g), tostring(b)))
+assert(r ~= rr or g ~= rg or b ~= rb, "PowerRGB for mana is not Tokens' rare")
 local nr, ng, nb = Glyphs.PowerRGB(nil)
 assert(nr == rr and ng == rg and nb == rb, "PowerRGB with no token is Tokens' rare")
 nr, ng, nb = Glyphs.PowerRGB("NO_SUCH_POWER")
@@ -150,12 +152,14 @@ env.RunTimers()
 assert(Orb.Showing() == true, "Showing is true again with the orb back")
 Clean(env, K)
 
--- A character with no great cooldown has no orb piece: Showing is false and Tree still names a tree.
-env, K, ns = New("MAGE", { known = { 168, 133 } })
+-- A character with no great cooldown and no fallback spell (Frost Armor only; Fireball is a mage fallback) has no orb
+-- piece: Showing is false and Tree still names a tree.
+env, K, ns = New("MAGE", { known = { 168 } })
 env.RunTimers()
-if ns.SlabOrb.piece == nil then
-	assert(ns.SlabOrb.Showing() == false, "with no orb piece Showing is false")
-end
+assert(ns.SlabOrb.Want() == nil, "Frost Armor alone gives the orb no spell to follow")
+local none = ns.SlabOrb.piece
+assert(none == nil or not none:IsShown(), "with no spell to follow no orb piece is shown")
+assert(ns.SlabOrb.Showing() == false, "with no orb piece Showing is false")
 assert(type(ns.SlabOrb.Tree()) == "table", "with no great cooldown Tree still names a tree")
 Clean(env, K)
 
