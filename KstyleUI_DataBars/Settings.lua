@@ -59,6 +59,7 @@ defaults.xp.outline = Font.WORLD
 defaults.xp.segments = XP_SEGMENTS
 defaults.xp.fontSize = 11
 defaults.xp.instrumentText = true
+defaults.xp.caption = true
 defaults.xp.rested = true
 defaults.xp.restedColor = Rgb(Bars.TOKENS.cool, XP_RESTED_ALPHA)
 defaults.xp.questXP = false
@@ -211,6 +212,10 @@ function ns.Schema()
 		return settings[id] or {}
 	end
 
+	local function NoCaption(settings)
+		return Widgets.Medallions() and Get(settings, "xp").caption == false
+	end
+
 	local function BarRows(id, title, sources)
 		local function noText(settings)
 			return Get(settings, id).text == "none"
@@ -224,6 +229,11 @@ function ns.Schema()
 		rows[#rows + 1] = { type = "toggle", key = id .. ".border", label = L["Frame"], help = L["Draws the chamfered frame around the bar."] }
 		if id == "xp" then
 			rows[#rows + 1] = { type = "toggle", key = "xp.instrumentText", label = L["Instrument experience text"], help = L["Use small muted capitals under the Medallions sockets. Off restores the original face."] }
+			rows[#rows + 1] = { type = "toggle", key = "xp.caption", label = L["Caption under the line"], help = L["Medallions: the level and rested text under the experience line."], showWhen = function()
+				return Widgets.Medallions()
+			end, disableWhen = function(settings)
+				return noText(settings) and Get(settings, "xp").caption ~= false
+			end }
 			rows[#rows + 1] = { type = "toggle", key = "xp.rested", label = L["Rested overlay"], help = L["Shows how far your rested experience reaches past your current experience."] }
 			rows[#rows + 1] = { type = "color", key = "xp.restedColor", label = L["Rested colour"], help = L["The colour of the rested overlay."], hasAlpha = true, showWhen = function(settings)
 				return Get(settings, "xp").rested == true
@@ -239,7 +249,7 @@ function ns.Schema()
 			rows[#rows + 1] = { type = "toggle", key = "honor.matchBars", label = L["Match the other bars"], help = L["Draws honour as a strip like the other bars in Medallions. Off keeps your own honour settings."] }
 		end
 		local textRows = {
-			{ type = "dropdown", key = id .. ".text", label = L["Text"], help = L["What the text on the bar says."], options = Format.BAR_TEXTS },
+			{ type = "dropdown", key = id .. ".text", label = L["Text"], help = L["What the text on the bar says."], options = Format.BAR_TEXTS, disableWhen = id == "xp" and NoCaption or nil },
 			{ type = "toggle", key = id .. ".textHover", label = L["Text on hover only"], help = L["Shows the text only while the pointer is over the bar."], disableWhen = noText },
 			{ type = "dropdown", key = id .. ".textPosition", label = L["Text position"], help = L["Where the text sits around the bar."], options = TEXT_POSITIONS, disableWhen = noText },
 			{ type = "dropdown", key = id .. ".font", label = L["Font"], help = L["The font of the bar's text."], options = Font.Faces, disableWhen = noText },
@@ -554,8 +564,12 @@ function ns.Preview(...)
 		honor = { current = 400, max = 1000, level = 3, kind = "rank", label = L["Rank 3"] },
 	}
 
-	local function PreviewSettings(s)
-		return setmetatable({ orientation = "HORIZONTAL", textHover = false, textPosition = "TOP" }, { __index = s })
+	local function PreviewSettings(id, s)
+		local view = setmetatable({ orientation = "HORIZONTAL", textHover = false, textPosition = "TOP" }, { __index = s })
+		if id == "xp" and Widgets.Medallions() and s.caption == false then
+			view.text = "none"
+		end
+		return view
 	end
 
 	local SAMPLE_FPS, SAMPLE_MS, SAMPLE_MONEY, SAMPLE_DURABILITY = 144, 34, 1438217, 96
@@ -622,7 +636,7 @@ function ns.Preview(...)
 		function frame.Refresh(self)
 			local settings = ns.Settings()
 			for id, view in pairs(self.bars) do
-				Bars.Paint(view, PreviewSettings(settings[id]), SAMPLES[id], true)
+				Bars.Paint(view, PreviewSettings(id, settings[id]), SAMPLES[id], true)
 				local label, gap = self.captions[id], Tokens.Size("gapSmall")
 				local wide = view.text:IsShown() and Widgets.TextWidth(label, 0) + gap + Widgets.TextWidth(view.text, 0) > (Width(view.holder) or PREVIEW_FALLBACK_WIDTH)
 				Widgets.Point(label, "BOTTOMLEFT", view.holder, "TOPLEFT", 0, (wide and Widgets.LineHeight(view.text) or 0) + gap)

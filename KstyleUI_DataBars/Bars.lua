@@ -381,6 +381,12 @@ local function Settings(view)
 	medal.medal, medal.border, medal.textPosition = true, false, "BOTTOM"
 	if view.def.id == "xp" then
 		medal.textHover = false
+		local caption = Bars.captionHeld
+		if caption == nil then caption = s.caption ~= false end
+		view.caption = caption
+		if not caption then
+			medal.text = "none"
+		end
 	else
 		medal.texture, medal.segments, medal.fontSize = Tokens.Texture("barFlat"), MEDAL_SEGMENTS, MEDAL_FONT_SIZE
 	end
@@ -582,11 +588,28 @@ function Bars.Disable()
 	end
 end
 
+local function HoldCaption(refresh)
+	local view = Bars.views.xp
+	local Strip = ns.Strip
+	if Bars.captionHeld ~= nil or not view or not (InCombatLockdown() and Strip and (refresh and Strip.Docked() or Strip.Pending())) then
+		return
+	end
+	Bars.captionHeld = Strip.Caption()
+	K.Combat.Queue(function()
+		Bars.captionHeld = nil
+		Bars.Update("xp", true)
+		ns.Strip.Refresh()
+	end)
+end
+
 function Bars.Setting(key)
 	local id, field = key:match("^(%a+)%.(.+)$")
 	local def = id and byId[id]
 	if not def then
 		return
+	end
+	if key == "xp.caption" then
+		HoldCaption()
 	end
 	if field == "orientation" then
 		MatchOrientation(def)
@@ -618,6 +641,7 @@ ns.Subscribe("HudStyleChanged", function()
 end)
 
 ns.AddPart({ Enable = Bars.Enable, Disable = Bars.Disable, Setting = Bars.Setting, Refresh = function()
+	HoldCaption(true)
 	MatchAll()
 	QuestEvents()
 	Bars.UpdateAll(true)

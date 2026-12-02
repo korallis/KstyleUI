@@ -858,6 +858,7 @@ function Strip.Paint(view, s, values)
 		end
 	end
 	local caption = view.slab and ns.Bars.Settings(view.slab)
+	if caption then view.slabCaption = view.slab.caption end
 	local f = caption or s
 	local px = Widgets.Border(view.frame)
 	local size = view.topBar and min(s.fontSize, floor(floor(view.frame:GetHeight() / px + 0.5) * 5 / 6) * px / K.Theme.FontScale()) or f.fontSize
@@ -996,7 +997,7 @@ local function SetHeight(view, height)
 	return K.Layout.Update(KEY, { width = layout.width, height = height }) == true
 end
 
-local dockQueued = false
+local dockQueued, stale = false, false
 
 local function DockAfterCombat()
 	if dockQueued then
@@ -1355,6 +1356,7 @@ local function RefreshMain()
 	local view = Strip.view
 	local s = ns.Settings().strip
 	if s.enabled == false then
+		view.dockShown = false
 		K.Layout.SetLive(KEY, false)
 		ns.Readouts.Sync(false)
 		if ns.Menus then ns.Menus.SetDock("micro", nil) ns.Menus.SetDock("bags", nil) end
@@ -1379,6 +1381,7 @@ local function RefreshMain()
 		for _, zone in pairs(view.zones) do zone:SetAllPoints(view.frame) end
 	end
 	view.visible = view.frame:IsVisible()
+	view.dockShown = view.slab ~= nil and view.visible
 	if not view.visible then ns.Readouts.Sync(false) return end
 	Strip.Paint(view, s, Read(view, s))
 	DockInk(view)
@@ -1390,9 +1393,22 @@ function Strip.Refresh()
 	if not Strip.view or not running then
 		return
 	end
-	if InCombatLockdown() then DockAfterCombat() return end
+	if InCombatLockdown() then stale = true DockAfterCombat() return end
+	stale = false
 	RefreshMain()
 	RefreshSecond()
+end
+
+function Strip.Docked()
+	return running and Strip.view ~= nil and Strip.view.dockShown == true
+end
+
+function Strip.Caption()
+	return not (Strip.view and Strip.view.slabCaption == false)
+end
+
+function Strip.Pending()
+	return stale and Strip.Docked()
 end
 
 function Strip.Reorder()
@@ -1529,7 +1545,15 @@ function Strip.Disable()
 end
 
 function Strip.Setting(key)
-	if key:match("^xp%.") then Strip.Refresh() return end
+	if key:match("^xp%.") then
+		if InCombatLockdown() and Strip.view and running and (key == "xp.caption" or key == "xp.text") then
+			if not stale then Strip.Reorder() end
+			DockAfterCombat()
+		else
+			Strip.Refresh()
+		end
+		return
+	end
 	local field = key:match("^strip%.(.+)$")
 	if not field and key ~= "accentSource" and key ~= "accentColor" then
 		return
