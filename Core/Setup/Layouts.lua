@@ -592,7 +592,7 @@ function Layouts.ActionBarSignature(style)
 		local side = key == "pet" or key == "stance"
 		out[#out + 1] = table.concat({ cfg.buttons or grid.buttons, cfg.rows or (side and 0 or grid.rows), cfg.perRow or "", cfg.orientation or "", cfg.size or grid.size, cfg.spacing or (side and -1 or grid.spacing or PITCH), cfg.split or (key == "bar2" and "auto" or "off") }, "/")
 	end
-	return table.concat(out, ":")
+	return table.concat(out, ":") .. Layouts.CooldownSignature(style)
 end
 
 local function Lift(rootHeight)
@@ -631,7 +631,24 @@ function Layouts.CooldownGrid(key, style)
 	local rows = Number(cfg.rows, 1, 4, 1, 0)
 	if columns == 0 then columns = stacked and 6 or (essential and (attached and 12 or 6) or 4) end
 	if rows == 0 then rows = stacked and 2 or (essential and 1 or (attached and 3 or 1)) end
-	return Number(cfg.size, 16, 64, 0.1, essential and CENTRE_BUTTON or BUTTON), Number(cfg.spacing, 0, 12, 0.1, essential and CENTRE_GAP or PITCH), columns, rows
+	local medallions = style == "medallions"
+	local centre = essential and medallions and cfg.vertical ~= true and Number(cfg.centreGap, 0, 400, 1, 0) or 0
+	return Number(cfg.size, 16, 64, 0.1, essential and CENTRE_BUTTON or BUTTON), Number(cfg.spacing, 0, 12, 0.1, essential and CENTRE_GAP or PITCH), columns, rows, centre, not essential and medallions and cfg.frame == true
+end
+
+Layouts.COOLDOWN_TRAY = { padX = 10, padY = 2, cap = 76, overlap = 10, drop = 10, text = 20 }
+
+function Layouts.SplitSpan(left, right, gap, part)
+	local side = math.max(0, (right - left - gap) / 2)
+	if part == 2 then return right - side, right end
+	return left, left + side
+end
+
+function Layouts.CooldownSignature(style)
+	local centre = select(5, Layouts.CooldownGrid("cooldowns.essential", style))
+	local framed = select(6, Layouts.CooldownGrid("cooldowns.utility", style))
+	if centre == 0 and not framed then return "" end
+	return ":cooldowns/" .. centre .. "/" .. tostring(framed)
 end
 
 Layouts.CREST_GROW = MAP * (150 / 118 - 1)
@@ -705,8 +722,19 @@ function Layouts.Footprint(name, key, class, style, width, height)
 	end
 	if key == "consumables.bar" then return Layouts.ConsumableFootprint(class, style) end
 	if GRIDS[key] then return Layouts.ActionBarFootprint(class or ns.Scale.Aspect(), key, style) end
-	local size, gap, columns, rows = Layouts.CooldownGrid(key, style)
-	if size then return columns * size + (columns - 1) * gap, rows * size + (rows - 1) * gap end
+	local size, gap, columns, rows, centre, framed = Layouts.CooldownGrid(key, style)
+	if size then
+		local w, h = columns * size + (columns - 1) * gap, rows * size + (rows - 1) * gap
+		if centre > 0 then
+			local half = math.ceil(columns / 2)
+			w = 2 * (half * size + (half - 1) * gap) + centre
+		end
+		if framed then
+			local tray = Layouts.COOLDOWN_TRAY
+			return w + 2 * (tray.padX + tray.cap - tray.overlap), h + 2 * tray.padY + tray.text, 0, -tray.padY
+		end
+		return w, h
+	end
 	local place = Layouts.Attached(name, key, ns.Scale.Aspect(), style)
 	if place and place.width then return place.width, place.height end
 	local reserve = SIZES[name][key] or element.reserve
@@ -1898,7 +1926,7 @@ end
 
 local EXACT_SLACK = 1e-6
 
-local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale)
+local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale, part)
 	local key, width, height, position, offsetX, offsetY, point, cells, raid
 	if i <= #ELEMENTS then
 		local size = state.sizes[i]
@@ -1934,6 +1962,10 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
 		bottom = math.min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
 	end
+	if part then
+		local l, r = Layouts.SplitSpan(left, left + w, cut(state.sizes[i][9] * pixelScale), part)
+		return l, bottom, r, bottom + h
+	end
 	if not medal then
 		return left, bottom, left + w, bottom + h
 	end
@@ -1943,9 +1975,9 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	return snap(cx - d / 2), snap(cy - d / 2), snap(cx - d / 2) + d, snap(cy - d / 2) + d
 end
 
-local function Unrounded(state, story, i, medal, rect, physicalWidth, physicalHeight, pixelScale)
-	local l, b, r, t = Place(state, story, i, medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale)
-	local l2, b2, r2, t2 = Place(state, story, rect.index, rect.medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale)
+local function Unrounded(state, story, i, medal, rect, physicalWidth, physicalHeight, pixelScale, part)
+	local l, b, r, t = Place(state, story, i, medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale, part)
+	local l2, b2, r2, t2 = Place(state, story, rect.index, rect.medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale, rect.part)
 	return b < t2 - EXACT_SLACK and b2 < t - EXACT_SLACK and l < r2 - EXACT_SLACK and l2 < r - EXACT_SLACK
 end
 
@@ -1993,6 +2025,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		state.map = { base.x, base.y - state.inset }
 	end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+	local splits = 0
 	for i, element in ipairs(ELEMENTS) do
 		local key = element.key
 		if state.stripHeight and key == "databars.strip" then state.stripIndex = i end
@@ -2040,9 +2073,17 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		end
 		local raid = style == "frames" and key == "groupframes.raid" and { Layouts.RaidCard(name) } or nil
 		if raid then raid[3] = 2 * RAID_CARD.pad + ns.Widgets.SECTION_CAP_HEIGHT + RAID_CARD.gap end
-		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid }
+		local _, _, _, _, centre, framed = Layouts.CooldownGrid(key, style)
+		if styled and styled.width then
+			centre = nil
+		elseif framed then
+			local tray, point = Layouts.COOLDOWN_TRAY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER
+			offsetX, offsetY = 2 * (tray.padX + tray.cap - tray.overlap) * (point[1] - 0.5), (2 * tray.padY + tray.text) * point[2] - tray.padY
+		end
+		if centre and centre > 0 then splits = splits + 1 else centre = nil end
+		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid, centre }
 	end
-	local rectCount = #ELEMENTS + 2
+	local rectCount = #ELEMENTS + 2 + splits
 	for _ in pairs(Layouts.MEDALLIONS_MEDALS) do
 		rectCount = rectCount + 1
 	end
@@ -2139,9 +2180,11 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 				return false
 			end
 			local neighbours = count
-			for j = 1, medal and 2 or 1 do
+			local centre = i <= elements and state.sizes[i][9]
+			for j = 1, (medal or centre) and 2 or 1 do
 				local disc = j == 2 and medal
-				local l, b, r, t = Place(state, story, i, disc, snap, cut, physicalWidth, physicalHeight, pixelScale)
+				local part = centre and j or nil
+				local l, b, r, t = Place(state, story, i, disc, snap, cut, physicalWidth, physicalHeight, pixelScale, part)
 				if l < -slack or b < -slack or r > physicalWidth + slack or t > physicalHeight + slack then
 					return false
 				end
@@ -2152,14 +2195,14 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 						local barOnPlayer = joined and ((key == "actionbars.bar1" and rect.key == "unitframes.player") or (key == "unitframes.player" and rect.key == "actionbars.bar1"))
 						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key, position.anchor ~= rect.anchor)
 							and (not barOnPlayer or state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1 - EXACT_SLACK
-								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
+								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale, part)) then
 							return false
 						end
 					end
 				end
 				count = count + 1
 				local rect = rects[count]
-				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal, rect.anchor = l, b, r, t, key, i, disc, position.anchor
+				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal, rect.anchor, rect.part = l, b, r, t, key, i, disc, position.anchor, part
 			end
 		end
 	end

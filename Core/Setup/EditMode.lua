@@ -1,4 +1,4 @@
--- EditMode.lua: Apply's Edit Mode writer: it copies the active Edit Mode layout into a "KstyleUI <layout>" account layout, puts the objective tracker where the quest card stands (the story rail's column beside the slot under the map), Blizzard's damage meter on the damage card, Blizzard's own essential and utility rows on KstyleUI's rows when the Cooldowns module falls back to them (centred, else growing away from the other row, in one or two lines that fit clear, leaving a row the player placed or that fits nowhere where it was, and again in the active KstyleUI layout when the fallback comes later), its tracked buff icon and bar viewers where every tracked item fits whole (the slots beside the hands, else a column beside the cluster or the rail or a row over the focus frame, and the bars under the target of target, over the focus frame or beside the right rail or the threat card, keeping bar 2's column free when anything else fits) or leaves a viewer that fits nowhere where it was, the raid warnings, in a lane no wider than the room left of the boss column (beside the raid frames, else from the chat card), in the highest free band between the chat and the minimap from 15% under the top, over a low target or, when the target heads the screen as Orbs puts it, under or beside it in the upper half (a cluster gap from every card, else a tight gap at the sides, else across the right end of the group cards), and again on a HUD style switch or a change in the game's UI scale while they stand where Apply put them, saves the layouts and activates that one, out of combat, and keeps the result for the setup summary.
+-- EditMode.lua: Apply's Edit Mode writer: it copies the active Edit Mode layout into a "KstyleUI <layout>" account layout, puts the objective tracker where the quest card stands (the story rail's column beside the slot under the map), Blizzard's damage meter on the damage card, Blizzard's own essential and utility rows on KstyleUI's rows when the Cooldowns module falls back to them (centred, else growing away from the other row, the essential row right-aligned in the left half of a row split round the orb, in one or two lines that fit clear, leaving a row the player placed or that fits nowhere where it was, and again in the active KstyleUI layout when the fallback comes later), its tracked buff icon and bar viewers where every tracked item fits whole (the slots beside the hands, else a column beside the cluster or the rail or a row over the focus frame, and the bars under the target of target, over the focus frame or beside the right rail or the threat card, keeping bar 2's column free when anything else fits) or leaves a viewer that fits nowhere where it was, the raid warnings, in a lane no wider than the room left of the boss column (beside the raid frames, else from the chat card), in the highest free band between the chat and the minimap from 15% under the top, over a low target or, when the target heads the screen as Orbs puts it, under or beside it in the upper half (a cluster gap from every card, else a tight gap at the sides, else across the right end of the group cards), and again on a HUD style switch or a change in the game's UI scale while they stand where Apply put them, saves the layouts and activates that one, out of combat, and keeps the result for the setup summary.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -29,6 +29,7 @@ local ROWS = {
 	utility = { key = "cooldowns.utility", index = "Utility", size = 30, fallback = 4, spots = { "BOTTOMLEFT" }, label = "Blizzard's utility cooldowns" },
 }
 local ROW_ORDER = { "essential", "utility" }
+local SPLIT_SPOTS = { "BOTTOMRIGHT" }
 local ROW_LINES, ICON_LIMIT_MAX, PADDING_OFFSET, PADDING_MAX = 2, 20, 4, 14
 local STAMPS = "editModeRows"
 local SPARE = { "actionbars.bar2", "actionbars.bar3", "actionbars.bar4", "actionbars.bar5" }
@@ -126,17 +127,27 @@ local function Positions(name)
 	return Layouts.Positions(name, ns.HudStyle and ns.HudStyle.Current(), ns.Scale.Aspect(), ns.Scale.Band())
 end
 
-local function Box(name, key, rw, rh)
+local function Box(name, key, rw, rh, bare)
 	local position = Layouts.Place(name, ns.HudStyle.Current(), ns.Scale.Aspect(), key, ns.Scale.Band())
 	local w, h, offsetX = Layouts.Footprint(name, key)
 	local styled = Layouts.Style(name, key)
+	local centre, framed
 	if styled and styled.width then
 		w, h, offsetX = styled.width + (key == "unitframes.boss" and Layouts.BOSS_AURAS or 0), styled.height, nil
+	elseif bare then
+		centre, framed = select(5, Layouts.CooldownGrid(key, ns.HudStyle.Current()))
 	end
 	if not (position and w) then
 		return nil
 	end
+	if framed then
+		local tray = Layouts.COOLDOWN_TRAY
+		w, h, offsetX = w - 2 * (tray.padX + tray.cap - tray.overlap), h - 2 * tray.padY - tray.text, nil
+	end
 	local l, b, r, t = Layouts.Rect({ width = w, height = h, offsetX = offsetX }, position, rw, rh)
+	if centre and centre > 0 then
+		l, r = Layouts.SplitSpan(l, r, centre, 1)
+	end
 	return { l = l, b = b, r = r, t = t }
 end
 
@@ -375,9 +386,9 @@ local function RowRect(point, slot, n, lines, item, pad)
 end
 
 local function RowFit(row, slot, n, k, others, rw, rh)
-	local height, gap = Layouts.CooldownGrid(row.key, ns.HudStyle.Current())
+	local height, gap, _, _, centre = Layouts.CooldownGrid(row.key, ns.HudStyle.Current())
 	for lines = 1, ROW_LINES do
-		for _, point in ipairs(row.spots) do
+		for _, point in ipairs(centre > 0 and SPLIT_SPOTS or row.spots) do
 			for step = VIEWER_SIZE_MAX, VIEWER_SIZE_MIN, -VIEWER_SIZE_STEP do
 				local item = row.size * step / 100 / k
 				if item <= height + 0.01 or step == VIEWER_SIZE_MIN then
@@ -404,7 +415,7 @@ local function Rows(name, k, rw, rh, notes)
 	end
 	for _, group in ipairs(ROW_ORDER) do
 		local row = ROWS[group]
-		local slot = Native(group) and indices[row.index] ~= nil and Box(name, row.key, rw, rh)
+		local slot = Native(group) and indices[row.index] ~= nil and Box(name, row.key, rw, rh, true)
 		if slot then
 			local others = Others(name, rw, rh, { [row.key] = true, ["cooldowns.buffs"] = true, ["cooldowns.bars"] = true })
 			for _, rect in ipairs(placed) do

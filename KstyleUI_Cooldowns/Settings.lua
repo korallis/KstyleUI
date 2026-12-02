@@ -649,8 +649,9 @@ function Settings.Read()
 	for _, group in ipairs(ICON_GROUPS) do
 		ReadIcons(current[group], saved[group], defaults[group], group)
 		if COOLDOWN_GROUPS[group] then
-			local _, _, columns, rows = Layouts.CooldownGrid("cooldowns." .. group, K.HudStyle.Current())
-			current[group].columns, current[group].rows = columns, rows
+			local _, _, columns, rows, centre, framed = Layouts.CooldownGrid("cooldowns." .. group, K.HudStyle.Current())
+			current[group].columns, current[group].rows, current[group].centreGap, current[group].frame = columns, rows, centre, framed
+			current[group].onlyCooling = group == "utility" and type(saved[group]) == "table" and saved[group].onlyCooling == true
 			if current[group].wrap == "auto" then current[group].wrap = saved.attached ~= false and "up" or "down" end
 		end
 	end
