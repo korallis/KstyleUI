@@ -42,6 +42,7 @@ local hoverHooked = false
 local graceLeft = 0
 local openMenu
 local perfTicker, perfEvery
+local shapeShown
 
 local function Log(message)
 	K.DevTest.Log(MODULE, message)
@@ -511,12 +512,17 @@ function Map.Refresh()
 	SyncRotate()
 	if not Settings.Get("microMenu") then ns.Micro.Close() end
 	face:Paint()
-	if Face.Round() then K.Layout.Restore(KEY) end
+	if Face.Round() or Face.Bare() then K.Layout.Restore(KEY) end
 	face:Layout()
 	ApplyMask()
 	MaskHybrid()
 	Fit()
 	Map.drawer:Sync(running)
+	local shape = MapShape()
+	if shapeShown and shapeShown ~= shape then
+		Map.drawer:Reposition()
+	end
+	shapeShown = shape
 	Map.column:Refresh()
 	ns.Pins.Sync(running)
 	SyncQueue()
@@ -924,6 +930,7 @@ function Map.Disable()
 	if GetMinimapShape == MapShape then
 		GetMinimapShape = nil
 	end
+	shapeShown = nil
 	if Map.drawer then
 		Map.drawer:Reposition()
 	end

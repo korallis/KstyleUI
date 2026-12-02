@@ -43,8 +43,12 @@ local function SliderSide()
 	return "LEFT", 1
 end
 
+function Face.Bare()
+	return Widgets.Medallions() and (currentFrame or Settings.Get("frame")) == "square"
+end
+
 function Face.Round()
-	return Widgets.Medallions()
+	return Widgets.Medallions() and not Face.Bare()
 end
 
 function Face.Frame()
@@ -371,7 +375,7 @@ end
 
 local function ZoneCenter(face, side)
 	local card = face.card
-	local mark = max(face.plate.diamond.black:GetHeight() or 0, Extent(face.north)) / 2
+	local mark = Face.Bare() and 0 or max(face.plate.diamond.black:GetHeight() or 0, Extent(face.north)) / 2
 	local clear = mark - Snap(card, Format.FRAME) + Widgets.Border(card)
 	local y = max(Snap(card, Format.ZONE_CENTER), Snap(card, clear + Extent(face.zone) / 2))
 	return Face.Round() and (Settings.Get("clearPlaques") or Face.Frame() ~= "classic") and max(y, Snap(card, side * (1 / RingOuter() - 1) / 2 + PlaqueHeight(face) / 2 + 2 - Format.FRAME)) or y
@@ -385,6 +389,11 @@ function Face:Clamp(left, bottom, width, height, rootWidth, rootHeight)
 	local x = max(overhang, Format.FRAME) * factor
 	local top = max(overhang, Format.FRAME + ZoneCenter(self, side) + max(half, Extent(self.zone) / 2)) * factor
 	local lower = max(overhang, Format.FRAME + RowCenter(self, side) + max(half, Extent(self.clock) / 2, Extent(self.coords) / 2)) * factor
+	if Face.Bare() then
+		top = Face.Outside("zone") and top or 0
+		lower = (Face.Outside("clock") or Face.Outside("coords")) and lower or 0
+		x = (top > 0 or lower > 0) and x or 0
+	end
 	local margin, origin = Tokens.Size("screenMargin") + (Face.Frame() ~= "classic" and Scale.Pixel(1) or 0), Scale.Origin()
 	return max(margin + x - origin, min(left, rootWidth + origin - margin - x - width)), max(margin + lower, min(bottom, rootHeight - margin - top - height))
 end
@@ -525,6 +534,10 @@ end
 function Face.Moved(name)
 	local point = Settings.Get(name .. ".position")
 	return point ~= "" and point or nil
+end
+
+function Face.Outside(name)
+	return Settings.Get(name .. ".shown") == true and not Face.Moved(name)
 end
 
 function Face:PlaceInside()
@@ -735,7 +748,7 @@ function Face:PlaceFrame()
 		self.frames[name] = slice
 	end
 	local size = 8 * pixels * pixel
-	local shown = not round and Plain(w) and Plain(h) and min(w, h) >= 2 * size
+	local shown = not round and not Face.Bare() and Plain(w) and Plain(h) and min(w, h) >= 2 * size
 	Widgets.ShowSlice(slice, shown)
 	if shown then
 		Widgets.LayoutSlice(slice, card, size, 0)
@@ -767,7 +780,7 @@ function Face:Paint()
 	Widgets.LumenTint(self.zoom.rim, "rimLight", 2.5)
 	self.zoom.fill:SetVertexColor(r, g, b, 1)
 	self.zoom:SetShown(Settings.Get("zoom.slider"))
-	local round = Face.Round()
+	local round, bare = Face.Round(), Face.Bare()
 	self.mask:SetTexture(Face.MaskPath(), MASK_WRAP, MASK_WRAP)
 	for _, line in pairs(self.shade) do
 		Widgets.Tint(line, "black", SHADE_ALPHA)
@@ -775,10 +788,11 @@ function Face:Paint()
 	end
 	PaintVignette(self.vignette)
 	for _, texture in pairs(self.vignette) do
-		texture:SetShown(not round)
+		texture:SetShown(not round and not bare)
 	end
 	Widgets.Tint(self.fill, "materialForged")
-	self.fill:SetShown(not round)
+	self.fill:SetShown(not round and not bare)
+	self.plate:SetShown(not bare)
 	self.zone:SetJustifyH(round and "CENTER" or "LEFT")
 	for _, bracket in ipairs(self.brackets) do
 		Widgets.Tint(bracket.across, "gilt")
@@ -828,11 +842,11 @@ function Face:Layout()
 		return
 	end
 	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(holder)
-	local round = Face.Round()
-	if self.layoutWidth == width and self.layoutHeight == height and self.layoutPixel == pixel and self.layoutRound == round then
+	local round, bare = Face.Round(), Face.Bare()
+	if self.layoutWidth == width and self.layoutHeight == height and self.layoutPixel == pixel and self.layoutRound == round and self.layoutBare == bare then
 		return
 	end
-	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound = width, height, pixel, round
+	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound, self.layoutBare = width, height, pixel, round, bare
 	self.zonePlaced = nil
 	local side = math.min(width, height)
 	self.mapSize = side

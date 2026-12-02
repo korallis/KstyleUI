@@ -1,0 +1,378 @@
+-- test-minimap-square.lua: Minimap frame's "Square, no frame" choice (Birg step 18). Under Medallions it draws the bare square map: no forged
+-- card, brackets, vignette, frame slices, N plate, ring or plaques, the square mask and GetMinimapShape "SQUARE", held 17 units from the
+-- screen's edge when its captions are off and kept on the screen with each caption on; Blizzard's config pass keeps it bare; every texture
+-- draws on first show (AGENTS.md, Draw on first show); a shape change asks LibDBIcon to place its buttons again; a switch in combat raises
+-- nothing. The three older choices draw exactly as a run that never saw the new value, and under Frames every choice is the Frames face.
+local M = dofile("Tools/regression/minimap_env.lua")
+local G = dofile("Tools/regression/geometry.lua")
+local Scene = dofile("Tools/render/scene.lua")
+local W = M.W
+
+local OLD = { "medallion", "ring", "classic" }
+local CAPTIONS_OFF = { zone = { shown = false }, clock = { shown = false }, coords = { shown = false } }
+
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+
+-- Drawn(frame) -> how many textures under the frame are shown.
+local function Drawn(frame)
+	local n = 0
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" then n = n + 1 end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do n = n + Drawn(child) end
+	return n
+end
+
+-- known: a set of textures to pass over. Only Shared() fills it: hover-group textures the crest medallion leaves undrawn too.
+-- Every other shown texture must draw.
+local function AssertDrawn(env, frame, what, known)
+	M.Settle(env)
+	local undrawn = {}
+	for _, region in ipairs(Undrawn(frame, {})) do
+		if not (known and known[region]) then undrawn[#undrawn + 1] = region end
+	end
+	local first = undrawn[1]
+	assert(#undrawn == 0, what .. ": " .. #undrawn .. " shown minimap textures have an invalid rect and are not drawn, the first "
+		.. tostring(first and (first:GetTexture() or first:GetAtlas() or "a colour fill")) .. "; lay them out again when they show")
+end
+
+local function NoErrors(env, K, what)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": " .. tostring(env._errors[1]))
+end
+
+local function Copy(t)
+	local out = {}
+	for k, v in pairs(t) do out[k] = type(v) == "table" and Copy(v) or v end
+	return out
+end
+
+-- Settings(frame, extra) -> a saved Minimap section with the frame and any extra keys.
+local function Settings(frame, extra)
+	local out = { frame = frame }
+	for k, v in pairs(extra or {}) do out[k] = type(v) == "table" and Copy(v) or v end
+	return out
+end
+
+local function New(opts)
+	local env, K, ns = M.New({
+		enabled = true, width = opts.width, height = opts.height, size = "auto", position = { 0.616, 0.579 },
+		settings = opts.settings, zone = opts.zone,
+		setup = function(e)
+			if opts.style then e.KstyleUIDB.profiles.Default.HudStyle = { style = opts.style } end
+			if opts.place then e.KstyleUIDB.layouts.Default = { ["medallions:minimap.main"] = opts.place, ["minimap.main"] = opts.place } end
+			if opts.setup then opts.setup(e) end
+		end,
+	})
+	M.Settle(env)
+	return env, K, ns
+end
+
+-- Picture(env) -> every drawn item of the scene, one line each, so two runs compare piece by piece and pixel by pixel.
+local function Picture(env)
+	local lines = {}
+	for _, item in ipairs(Scene.Build(env, {}).items) do
+		local fields = {}
+		for key, value in pairs(item) do
+			local kind = type(value)
+			if kind == "string" or kind == "number" or kind == "boolean" then
+				fields[#fields + 1] = key .. "=" .. tostring(value)
+			elseif kind == "table" and key ~= "object" then
+				local parts = {}
+				for i = 1, #value do parts[i] = tostring(value[i]) end
+				fields[#fields + 1] = key .. "=" .. table.concat(parts, ",")
+			end
+		end
+		table.sort(fields)
+		lines[#lines + 1] = table.concat(fields, " ")
+	end
+	return table.concat(lines, "\n")
+end
+
+-- Signature(env, K, ns) -> the face's answers and the whole drawn picture.
+local function Signature(env, K, ns)
+	local Face = ns.Face
+	local mask = W.LastCall(env.Minimap, "SetMaskTexture")
+	return table.concat({
+		"round=" .. tostring(Face.Round()), "bare=" .. tostring(Face.Bare()), "frame=" .. tostring(Face.Frame()),
+		"mask=" .. tostring(Face.MaskPath()), "minimap mask=" .. tostring(mask and mask[1]), "shape=" .. tostring(env.GetMinimapShape and env.GetMinimapShape()),
+		"rect=" .. table.concat({ K.Layout.Rect("minimap.main") }, ","), Picture(env),
+	}, "\n")
+end
+
+local function Lines(text)
+	local out = {}
+	for line in (text .. "\n"):gmatch("(.-)\n") do out[#out + 1] = line end
+	return out
+end
+
+local function FirstDifference(a, b)
+	local left, right = Lines(a), Lines(b)
+	for i = 1, math.max(#left, #right) do
+		if left[i] ~= right[i] then return "line " .. i .. ": " .. tostring(left[i]) .. " / " .. tostring(right[i]) end
+	end
+	return "nowhere"
+end
+
+-- 1. The new value is a choice of the frame row, survives a write and a reload, and is the default nowhere.
+do
+	local env, K, ns = New({})
+	assert(K.Options.Default("Minimap", "frame") == "medallion", "Crest medallion stays the default")
+	local found = false
+	for _, row in ipairs(ns.Settings.Schema()) do
+		if row.key == "frame" then
+			for _, option in ipairs(row.options) do found = found or option.value == "square" end
+		end
+	end
+	assert(found, "Minimap frame offers Square, no frame")
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	assert(ns.Settings.Get("frame") == "square" and ns.Face.Bare(), "a written square frame reads back and draws the bare face")
+	NoErrors(env, K, "write")
+	local again, K2, ns2 = New({ settings = Settings("square") })
+	assert(ns2.Settings.Get("frame") == "square" and ns2.Face.Bare() and not ns2.Face.Round(), "a saved square frame survives a reload")
+	NoErrors(again, K2, "reload")
+end
+
+-- 2. The three older choices draw exactly as before, under Medallions and Frames, after passing through the square; under Frames the
+-- square is the Frames face.
+for _, style in ipairs({ "medallions", "frames" }) do
+	local frames = {}
+	for _, frame in ipairs(OLD) do
+		local env, K, ns = New({ style = style, settings = Settings(frame) })
+		frames[frame] = Signature(env, K, ns)
+		NoErrors(env, K, style .. " " .. frame .. " baseline")
+	end
+	local env, K, ns = New({ style = style, settings = Settings("medallion") })
+	for _, frame in ipairs({ "ring", "square", "classic", "square", "medallion", "square", "ring", "classic", "medallion" }) do
+		K.Options.Write("Minimap", "frame", frame)
+		M.Settle(env)
+		if frames[frame] then
+			local now = Signature(env, K, ns)
+			assert(now == frames[frame], style .. " " .. frame .. " after the square differs from a run without it at " .. FirstDifference(frames[frame], now))
+		end
+		if style == "frames" then
+			assert(not ns.Face.Bare() and not ns.Face.Round() and ns.Face.Frame() == "classic", "Frames draws its own face for " .. frame)
+		end
+	end
+	if style == "frames" then
+		K.Options.Write("Minimap", "frame", "square")
+		M.Settle(env)
+		local square = Signature(env, K, ns)
+		assert(square == frames.medallion, "under Frames the square choice draws the Frames face at " .. FirstDifference(frames.medallion, square))
+		assert(ns.Map.face.fill:IsShown() and ns.Map.face.plate:IsShown() and ns.Map.face.brackets[1].across:IsShown(), "Frames keeps its card, brackets and N")
+	end
+	NoErrors(env, K, style .. " cycle")
+end
+
+-- 3. The bare square: what it draws and what it does not.
+local function AssertBare(env, K, ns, what)
+	local face, Face = ns.Map.face, ns.Face
+	assert(Face.Bare() and not Face.Round(), what .. ": the square frame is bare and not round")
+	assert(not face.fill:IsVisible() and not face.plate:IsVisible() and not face.north:IsVisible(), what .. ": no card fill, N plate or N")
+	for _, edge in pairs(face.vignette) do assert(not edge:IsVisible(), what .. ": no vignette") end
+	for _, line in pairs(face.shade) do assert(line:IsVisible(), what .. ": the map keeps its one-pixel dark edge") end
+	for _, bracket in ipairs(face.brackets) do assert(not bracket.across:IsVisible() and not bracket.down:IsVisible(), what .. ": no gilt brackets") end
+	for name, slice in pairs(face.frames) do
+		for i = 1, #slice do assert(not slice[i]:IsVisible(), what .. ": no forged frame slice " .. name) end
+	end
+	for _, piece in ipairs({ "ring", "enamel", "runes", "northBand" }) do
+		assert(not (face[piece] and face[piece]:IsVisible()), what .. ": no " .. piece)
+	end
+	for _, plaque in ipairs(face.plaques or {}) do assert(Drawn(plaque) == 0, what .. ": no plaque") end
+	local square = K.Tokens.Texture("minimapMask")
+	assert(Face.MaskPath() == square and W.LastCall(env.Minimap, "SetMaskTexture")[1] == square, what .. ": the square mask, on the face and on Minimap")
+	assert(env.GetMinimapShape() == "SQUARE", what .. ": button libraries read a square map")
+end
+
+do
+	local env, K, ns = New({ settings = Settings("square", CAPTIONS_OFF) })
+	AssertBare(env, K, ns, "login")
+	-- Blizzard's config pass puts its round mask back and shows the N for a still map; the face stays bare.
+	for _, rotate in ipairs({ true, false, true, false }) do
+		env._cvars.rotateMinimap = rotate
+		env.MinimapCluster:UpdateMinimapConfig()
+		AssertBare(env, K, ns, "Blizzard config, rotate " .. tostring(rotate))
+	end
+	K.Options.Write("Minimap", "frame", "medallion")
+	M.Settle(env)
+	assert(ns.Face.Round() and ns.Map.face.ring:IsShown() and env.GetMinimapShape() == "ROUND", "back to the crest medallion draws the ring")
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	AssertBare(env, K, ns, "medallion then square")
+	NoErrors(env, K, "bare")
+end
+
+-- 4. On the screen: captions off, the map stands 17 units from the corner; each caption on stays inside the margin and moves the map in.
+local function Box(env, K, ns)
+	local root = K.Scale.Root()
+	local rw, rh = K.Layout.RootSize()
+	local o, margin = K.Scale.Origin(), K.Tokens.Size("screenMargin")
+	local map = assert(G.ScaledRect(ns.Map.holder, env.UIParent, root))
+	local bounds = assert(G.ScaledRect(root, env.UIParent, root))
+	return map, { left = bounds.left - o + margin, right = bounds.left + rw + o - margin, bottom = bounds.bottom + margin, top = bounds.bottom + rh - margin }
+end
+
+-- TextBox(env, K, ns, text) -> the drawn text's box in root units. The scene's rects are pixels from the top left; the map's own
+-- top and left edge lines, whose root-unit boxes geometry.lua resolves, give the scale and offset between the two.
+local function TextBox(env, K, ns, text)
+	local face, root = ns.Map.face, K.Scale.Root()
+	local items = {}
+	for _, item in ipairs(Scene.Build(env, {}).items) do
+		if item.object and item.rect then items[item.object] = item.rect end
+	end
+	local across, down, drawn = items[face.shade.top], items[face.shade.left], items[text]
+	if not (across and down and drawn) then return nil end
+	local top = assert(G.ScaledRect(face.shade.top, env.UIParent, root))
+	local left = assert(G.ScaledRect(face.shade.left, env.UIParent, root))
+	local ux, uy = across[3] / (top.right - top.left), down[4] / (left.top - left.bottom)
+	local x0, y0 = across[1] - top.left * ux, down[2] + left.top * uy
+	local l, t = (drawn[1] - x0) / ux, (y0 - drawn[2]) / uy
+	return { left = l, right = l + drawn[3] / ux, top = t, bottom = t - drawn[4] / uy }
+end
+
+for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280, 720 } }) do
+	local where = screen[1] .. "x" .. screen[2]
+	for _, corner in ipairs({ "TOPRIGHT", "BOTTOMLEFT" }) do
+		local place = { anchor = corner, x = 0, y = 0 }
+		local env, K, ns = New({ width = screen[1], height = screen[2], place = place, settings = Settings("square", CAPTIONS_OFF) })
+		local pixel = K.Scale.Pixel(1) + 1e-6
+		local map, inside = Box(env, K, ns)
+		if corner == "TOPRIGHT" then
+			assert(math.abs(map.right - inside.right) <= pixel and math.abs(map.top - inside.top) <= pixel,
+				where .. ": with its captions off the bare map stands 17 units from the top and right, at " .. (inside.right - map.right) .. ", " .. (inside.top - map.top))
+		else
+			assert(math.abs(map.left - inside.left) <= pixel and math.abs(map.bottom - inside.bottom) <= pixel,
+				where .. ": with its captions off the bare map stands 17 units from the bottom and left")
+		end
+		AssertBare(env, K, ns, where .. " " .. corner)
+		for _, caption in ipairs({ "zone", "clock", "coords" }) do
+			K.Options.Write("Minimap", caption .. ".shown", true)
+			M.Settle(env)
+			K.Layout.Restore("minimap.main")
+			M.Settle(env)
+			local face = ns.Map.face
+			local moved, room = Box(env, K, ns)
+			local text = assert(TextBox(env, K, ns, face[caption]), where .. " " .. corner .. ": the " .. caption .. " draws")
+			assert(text.top <= room.top + pixel and text.bottom >= room.bottom - pixel and text.left >= room.left - pixel,
+				where .. " " .. corner .. ": the " .. caption .. " stays inside the screen margin")
+			if caption ~= "zone" then
+				assert(text.right <= room.right + pixel, where .. " " .. corner .. ": the " .. caption .. " stays inside the right margin")
+			end
+			if corner == "TOPRIGHT" and caption == "zone" then
+				assert(moved.top < room.top - 10, where .. ": a shown zone moves the bare map down under it")
+			elseif corner == "BOTTOMLEFT" and caption ~= "zone" then
+				assert(moved.bottom > room.bottom + 5, where .. ": a shown " .. caption .. " lifts the bare map over it")
+			end
+			assert(moved.left >= room.left - pixel and moved.right <= room.right + pixel, where .. ": the map stays inside the margin")
+			K.Options.Write("Minimap", caption .. ".shown", false)
+			M.Settle(env)
+		end
+		K.Layout.Restore("minimap.main")
+		M.Settle(env)
+		local back = Box(env, K, ns)
+		assert(math.abs(back.left - map.left) <= pixel and math.abs(back.top - map.top) <= pixel, where .. " " .. corner .. ": captions off again returns the map to the corner")
+		NoErrors(env, K, where .. " " .. corner)
+	end
+end
+
+-- Shared(env, K, face, show) -> the hover group's textures the crest medallion leaves undrawn when show() opens the group. On staging
+-- 3d360611 every frame leaves the zoom slider's rim, track and fill and the group's three glyph buttons undrawn on hover (they are
+-- anchored once while the group is hidden); that is not this choice's to fix, so the square is held to adding none of its own.
+local function Shared(env, K, face, show, hide)
+	K.Options.Write("Minimap", "frame", "medallion")
+	M.Settle(env)
+	show()
+	M.Settle(env)
+	local known, n = {}, 0
+	for _, region in ipairs(Undrawn(face.reveal, {})) do known[region], n = true, n + 1 end
+	assert(n <= 6, "the crest medallion's hover group leaves " .. n .. " textures undrawn, more than the six it did on staging 3d360611")
+	hide()
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	return known
+end
+
+-- 5. Draw on first show: login, a switch from each frame and from Frames, the holder shown again, hover, and the settings preview.
+do
+	local env, K, ns = New({ settings = Settings("square") })
+	local holder = ns.Map.holder
+	AssertDrawn(env, holder, "square at login")
+	-- Only the ways into the square are walked: the older faces already leave pieces undrawn when one is shown after another
+	-- (on staging 3d360611 and after, Frames to Medallions leaves 35, a crest frame switch 24 to 27), which is not this choice's to fix.
+	for _, frame in ipairs(OLD) do
+		K.Options.Write("Minimap", "frame", frame)
+		M.Settle(env)
+		K.Options.Write("Minimap", "frame", "square")
+		AssertDrawn(env, holder, "square after " .. frame)
+	end
+	K.Options.Write("HudStyle", "style", "frames")
+	AssertDrawn(env, holder, "Frames with the square saved")
+	K.Options.Write("HudStyle", "style", "medallions")
+	AssertDrawn(env, holder, "square after Frames")
+	AssertBare(env, K, ns, "square after Frames")
+	holder:Hide()
+	M.Settle(env)
+	holder:Show()
+	AssertDrawn(env, holder, "square shown again")
+	local face = ns.Map.face
+	local known = Shared(env, K, face, function() face:SetRevealed(true) end, function() face:SetRevealed(false) end)
+	face:SetRevealed(true)
+	AssertDrawn(env, holder, "square on hover", known)
+	face:SetRevealed(false)
+	M.Settle(env)
+	local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
+	parent:SetSize(300, 300)
+	parent:SetPoint("CENTER")
+	local preview = K.Options.Preview("Minimap")(parent)
+	preview:SetPoint("CENTER", parent, "CENTER")
+	preview:Refresh()
+	M.Settle(env)
+	local opened = Undrawn(preview, {})
+	local shown = Shared(env, K, preview.face, function() preview:Refresh() end, function() end)
+	for _, region in ipairs(opened) do
+		assert(shown[region], "the settings preview opened on the square leaves a texture undrawn that the crest medallion draws: "
+			.. tostring(region:GetTexture() or "a colour fill"))
+	end
+	preview:Refresh()
+	AssertDrawn(env, preview, "the settings preview", shown)
+	assert(not preview.face.plate:IsVisible() and not preview.face.fill:IsVisible(), "the preview draws the bare square too")
+	NoErrors(env, K, "first show")
+end
+
+-- 6. LibDBIcon places its buttons again only when the map's shape changes, and a switch in combat raises nothing.
+do
+	local lib
+	local env, K, ns = New({ settings = Settings("medallion", { column = { drawer = false } }), setup = function(e)
+		lib = M.FakeLibDBIcon(e)
+		lib:Add("Sample")
+	end })
+	local function Refreshed(frame)
+		lib.refreshed = {}
+		K.Options.Write("Minimap", "frame", frame)
+		M.Settle(env)
+		return lib.refreshed.Sample == true
+	end
+	assert(Refreshed("square") and env.GetMinimapShape() == "SQUARE", "round to square places the library's buttons again")
+	assert(Refreshed("ring") and env.GetMinimapShape() == "ROUND", "square to round places them again")
+	assert(not Refreshed("classic"), "a round frame to another round frame keeps the buttons where they are")
+	assert(not Refreshed("medallion"), "a round frame to another round frame keeps the buttons where they are")
+	env.SetCombat(true)
+	K.Options.Write("Minimap", "frame", "square")
+	M.Settle(env)
+	assert(ns.Face.Bare(), "the face goes bare in combat")
+	env.SetCombat(false)
+	M.Settle(env)
+	AssertBare(env, K, ns, "after combat")
+	AssertDrawn(env, ns.Map.holder, "after combat")
+	NoErrors(env, K, "combat")
+end
+
+print("minimap square ok: the new choice, three old frames unchanged under both styles, bare pieces, the screen corner on four screens, first show, shape and combat")
