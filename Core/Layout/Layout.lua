@@ -706,7 +706,7 @@ local function StyleDefault(el)
 	end
 	local setup = ns.Setup and ns.Setup.Layouts
 	local lift = setup and setup.BarLift(Scale.Aspect(), el.key, nil, true) or 0
-	local preset = el.style and setup and Layout.Setting("preset")
+	local preset = lift ~= 0 and el.style and Layout.Setting("preset")
 	local styled = preset and setup.IsOwn(preset) and setup.BarLift(Scale.Aspect(), el.key, nil, true, preset) or lift
 	d.y, el.frames.y = d.y + styled, el.frames.y + lift
 	el.default = Band(el, d)
