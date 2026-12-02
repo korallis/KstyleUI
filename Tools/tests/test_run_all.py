@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -221,6 +222,67 @@ class PortableRunnerTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"CI": ci, "RUNNER_ENVIRONMENT": environment}, clear=True), \
                     mock.patch.object(self.runner.sys, "platform", "linux"):
                 self.assertEqual(self.runner.cpu_factor(windows=False), expected)
+
+    def test_a_hosted_runner_uses_every_cpu_unless_jobs_is_set(self):
+        # Intent: a GitHub-hosted runner runs nothing else, so the local third-of-the-CPUs share left half of it idle.
+        args = SimpleNamespace(margins=False, affected="base")
+        for environment, expected in (({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, 4),
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "JOBS": "3"}, 3),
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 2), ({}, 2)):
+            with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
+                    mock.patch.object(self.runner.os, "cpu_count", return_value=4):
+                self.assertEqual(self.runner.jobs_for(args), expected)
+        with mock.patch.dict(os.environ, {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, clear=True):
+            self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None)), 1)
+
+    def test_a_file_reserves_its_recorded_peak_plus_the_margin_or_the_budget(self):
+        peaks = {"test-small.lua": 100, "test-big.lua": 3800}
+        self.assertAlmostEqual(self.runner.reservation("Tools/regression/test-small.lua", peaks, 4096), 120)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-big.lua", peaks, 4096), 4096)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-new.lua", peaks, 4096), 4096)
+
+    def test_the_memory_pool_starts_a_file_only_while_it_fits_or_alone(self):
+        pool = self.runner.MemoryPool(1000)
+        pool.acquire(600)
+        pool.acquire(400)
+        started = []
+        waiter = threading.Thread(target=lambda: (pool.acquire(300), started.append(True)))
+        waiter.start()
+        time.sleep(0.3)
+        self.assertEqual(started, [], "a file that does not fit beside the running ones waits")
+        pool.release(400)
+        waiter.join(5)
+        self.assertEqual(started, [True])
+        self.assertEqual(pool.used, 900)
+        pool.release(600)
+        pool.release(300)
+        pool.acquire(5000)
+        self.assertEqual(pool.used, 5000, "a file larger than the pool still runs alone")
+        pool.release(5000)
+
+    def test_the_pool_leaves_the_reserve_and_is_off_when_memory_is_unknown(self):
+        import runner_platform as platform
+        with mock.patch.object(platform, "total_memory_mb", return_value=16000):
+            self.assertEqual(self.runner.make_pool().size, 16000 - self.runner.MEMORY_RESERVE_MB)
+        with mock.patch.object(platform, "total_memory_mb", return_value=2000):
+            self.assertEqual(self.runner.make_pool().size, 1000, "a small machine keeps half its memory for files")
+        with mock.patch.object(platform, "total_memory_mb", return_value=None):
+            self.assertIsNone(self.runner.make_pool())
+
+    def test_total_memory_on_every_os(self):
+        import runner_platform as platform
+
+        def status(pointer):
+            self.assertEqual(pointer._obj.dwLength, ctypes.sizeof(platform.MemoryStatus))
+            pointer._obj.ullTotalPhys = 16 << 30
+            return 1
+
+        self.assertEqual(platform.total_memory_mb(windows=True, status_api=status), 16 << 10)
+        self.assertIsNone(platform.total_memory_mb(windows=True, status_api=lambda pointer: 0))
+        with mock.patch.object(platform.os, "sysconf", create=True, side_effect=lambda name: {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": 1 << 20}[name]):
+            self.assertEqual(platform.total_memory_mb(windows=False), 4096)
+        with mock.patch.object(platform.os, "sysconf", create=True, side_effect=ValueError):
+            self.assertIsNone(platform.total_memory_mb(windows=False))
 
     def test_windows_accounting_on_every_os(self):
         import runner_platform as platform
@@ -485,6 +547,9 @@ class RunAllTest(unittest.TestCase):
         result = self.run_all("--write-weights")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(sorted(json.loads((self.regression / "weights.json").read_text())), ["test-a.lua", "test-b.lua"])
+        peaks = json.loads((self.regression / "peaks.json").read_text())
+        self.assertEqual(sorted(peaks), ["test-a.lua", "test-b.lua"])
+        self.assertTrue(all(isinstance(mb, int) and mb > 0 for mb in peaks.values()), peaks)
 
     def test_fails_a_test_over_the_time_budget_and_names_the_fix(self):
         import run_all

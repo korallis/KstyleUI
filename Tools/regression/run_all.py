@@ -28,6 +28,7 @@ TIME_BUDGET = 20.0
 ALLOWANCE_THRESHOLD = 16.0
 WINDOWS_CPU_FACTOR = 2.21
 MEMORY_BUDGET_MB = 4096
+MEMORY_RESERVE_MB = 1536
 HANG_GUARD = 120.0
 TAIL_LINES = 5
 SLOWEST = 5
@@ -170,6 +171,50 @@ class Slots:
             self.held.pop(token).close()
 
 
+def hosted():
+    """True on a GitHub-hosted runner: a fresh machine that runs nothing else."""
+    return os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+
+
+class MemoryPool:
+    """The memory this run's test files may hold at once: the machine's memory less MEMORY_RESERVE_MB. Each file
+    reserves its recorded peak (peaks.json) plus MARGIN, or the memory budget when it has no record, and starts only
+    while its reservation fits beside the files running, or alone."""
+
+    def __init__(self, size):
+        self.size = size
+        self.used = 0.0
+        self.condition = threading.Condition()
+        self.waited = 0.0
+
+    def acquire(self, megabytes):
+        started = time.monotonic()
+        with self.condition:
+            while self.used and self.used + megabytes > self.size:
+                if CHILDREN.stopping:
+                    raise KeyboardInterrupt
+                self.condition.wait(SLOT_POLL)
+            self.used += megabytes
+            self.waited += time.monotonic() - started
+
+    def release(self, megabytes):
+        with self.condition:
+            self.used -= megabytes
+            self.condition.notify_all()
+
+
+def make_pool():
+    """Return the MemoryPool for this run, or None when the machine's memory cannot be read."""
+    total = runner_platform.total_memory_mb()
+    return MemoryPool(max(total - MEMORY_RESERVE_MB, total / 2)) if total else None
+
+
+def reservation(test, peaks, megabytes):
+    """Return the megabytes a test file reserves: its recorded peak plus MARGIN, never more than the budget."""
+    peak = peaks.get(Path(test).name)
+    return min(megabytes, peak * (1 + MARGIN)) if peak is not None else megabytes
+
+
 def default_slots():
     """A third of the CPUs, held to 6, or to 10 for the release gate (KSTYLEUI_RELEASE=1, which gate.sh release sets)."""
     return max(2, min((os.cpu_count() or 2) // 3, 10 if os.environ.get("KSTYLEUI_RELEASE") == "1" else 6))
@@ -199,13 +244,19 @@ def load_now():
         return None
 
 
-def run_one(command, path, log, limit, trace=None, slots=None):
-    token, others = slots.acquire() if slots else (None, 0)
+def run_one(command, path, log, limit, trace=None, slots=None, pool=None, megabytes=0):
+    if pool:
+        pool.acquire(megabytes)
     try:
-        return run_held(command, path, log, limit, trace, load_now(), others)
+        token, others = slots.acquire() if slots else (None, 0)
+        try:
+            return run_held(command, path, log, limit, trace, load_now(), others)
+        finally:
+            if slots:
+                slots.release(token)
     finally:
-        if slots:
-            slots.release(token)
+        if pool:
+            pool.release(megabytes)
 
 
 def run_held(command, path, log, limit, trace, load, others):
@@ -302,12 +353,13 @@ def load_allowances():
     return allowances
 
 
-def load_weights():
+def load_weights(name="weights.json"):
+    """Return {test file name: number} from weights.json (seconds) or peaks.json (megabytes); {} when unreadable."""
     try:
-        data = json.loads((HERE / "weights.json").read_text(encoding="utf-8"))
+        data = json.loads((HERE / name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return {name: float(seconds) for name, seconds in data.items()}
+    return {test: float(value) for test, value in data.items()}
 
 
 def weigh(tests, weights):
@@ -336,7 +388,8 @@ def parse_args(argv):
     parser.add_argument("--margins", action="store_true",
                         help="run the files one at a time and list those within 20%% of the time or memory budget")
     parser.add_argument("--write-weights", action="store_true",
-                        help="run every file and write Tools/regression/weights.json, the times --shard balances by")
+                        help="run every file and write Tools/regression/weights.json, the times --shard balances by, "
+                             "and peaks.json, the peak memory each file reserves")
     parser.add_argument("--list", action="store_true", help="print the selected files without running anything")
     parser.add_argument("files", nargs="*", help="explicit test filenames or Tools/regression/test-*.lua paths")
     args = parser.parse_args(argv)
@@ -406,6 +459,8 @@ def jobs_for(args):
     explicit = os.environ.get("JOBS")
     if explicit:
         return int(explicit)
+    if hosted():
+        return os.cpu_count() or 2
     return default_slots() if args.affected or os.environ.get("KSTYLEUI_RELEASE") == "1" else os.cpu_count() or 2
 
 
@@ -456,6 +511,8 @@ def main(argv):
     jobs = jobs_for(args)
     if slots:
         jobs = min(jobs, slots.count)
+    memory = make_pool()
+    peaks = load_weights("peaks.json")
     print(label)
     print(("budget {0} CPU s and {1:.0f} MB per test file".format(fmt(seconds), megabytes) if measured else
            "not budgeted: CPU requires default PUC Lua 5.1.5 (_VERSION=Lua 5.1, jit=nil); LUA overrides are not budgeted") +
@@ -467,6 +524,9 @@ def main(argv):
     start_load = load_now()
     print("machine load {0} on {1} CPUs; {2}".format(fmt(start_load), os.cpu_count() or 0, off or (
         "worker slots: {0} for every run on this machine, {1} held by other runs".format(slots.count, slots.others()))), flush=True)
+    print("{0} at a time; {1}".format(jobs, "memory: {0:.0f} MB for this run's files, each reserving its recorded peak plus {1:.0f}% "
+                                            "or {2:.0f} MB without one".format(memory.size, MARGIN * 100, megabytes) if memory else
+                                      "memory: not limited, the machine's memory is unknown"), flush=True)
 
     locale_lines, locale_ok = [], True
     if args.affected:
@@ -487,7 +547,7 @@ def main(argv):
             limit = allowances.get(Path(path).name, seconds)
             hang_seconds = limit / factor if limit is not None and sys.platform == "linux" else limit
             result = run_one(command, path, os.path.join(logs, stem + ".out"),
-                             hang_limit(hang_seconds), trace, slots)
+                             hang_limit(hang_seconds), trace, slots, memory, reservation(path, peaks, megabytes))
             with progress_lock:
                 completed += 1
                 print("progress: {0}/{1} test files done".format(completed, len(tests)), flush=True)
@@ -581,11 +641,16 @@ def main(argv):
         fmt(start_load), fmt(load_now()), fmt(max(loads, default=start_load)))
     if slots:
         seen += "; waited {0:.1f} s for worker slots, other runs held up to {1} of {2}".format(slots.waited, slots.peak_others, slots.count)
+    if memory:
+        seen += "; waited {0:.1f} s for memory".format(memory.waited)
     print(seen)
     if args.write_weights and failed == 0:
         measured = {Path(path).name: round(results[path]["seconds"], 1) for path in tests}
         (HERE / "weights.json").write_text(json.dumps(measured, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
         print("wrote {0} weights to {1}".format(len(measured), HERE / "weights.json"))
+        peaked = {Path(path).name: round(results[path]["mb"]) for path in tests if results[path]["mb"] is not None}
+        (HERE / "peaks.json").write_text(json.dumps(peaked, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        print("wrote {0} peaks to {1}".format(len(peaked), HERE / "peaks.json"))
     summary = "passed {0}, failed {1}".format(passed, failed)
     if args.affected:
         summary += " (affected mode: {0} of {1} test files ran; the other {2} did not; the nightly run runs them all)".format(

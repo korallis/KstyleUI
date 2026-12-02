@@ -1,6 +1,6 @@
 # Regression tests
 
-`run-all.sh` runs every `test-*.lua` in this folder from the repository root and prints the last 5 lines of each failing test. Tests run in parallel, `JOBS` at a time (default: the number of CPUs), never more than the machine-wide worker slots allow (below), and report in file order; a test must write only to its own temporary paths. `run-all.sh` starts `run_all.py`, which does the work.
+`run-all.sh` runs every `test-*.lua` in this folder from the repository root and prints the last 5 lines of each failing test. Tests run in parallel, `JOBS` at a time (default: the number of CPUs), never more than the machine-wide worker slots allow (below) or the machine's memory holds (`peaks.json`, below), and report in file order; a test must write only to its own temporary paths. `run-all.sh` starts `run_all.py`, which does the work.
 
 ```bash
 bash Tools/regression/run-all.sh                            # every file, as the release gate runs them
@@ -35,13 +35,15 @@ Explicit files cannot be combined with `--shard`, `--affected` or `--write-weigh
 
 ### Shards and weights
 
-`weights.json` holds each file's time in seconds on the Mac. `--shard` puts the heaviest remaining file in the lightest slice, balancing predicted test time. A file with no weight counts as the median, so a new test file needs no entry and a stale entry does no harm. Every run starts the heaviest files first. Refresh from a recent successful full Mac run when the slices drift apart; no extra suite run is needed. Replace `RUN_ID` below with its `checks` run ID. This one command imports the per-file wall times, rejects an incomplete log and drops deleted tests:
+`weights.json` holds each file's time in seconds, and `peaks.json` its peak memory in MB, on the GitHub-hosted Linux runners that run the `checks` and `nightly` shards. `--shard` puts the heaviest remaining file in the lightest slice, balancing predicted test time. A file with no weight counts as the median, so a new test file needs no entry and a stale entry does no harm. Every run starts the heaviest files first. Refresh both from a recent successful `nightly` run when the slices drift apart (its `lua I/8` jobs end more than a minute apart); no extra suite run is needed. Replace `RUN_ID` below with the nightly run's ID. This one command imports the per-file wall times and peaks, rejects an incomplete log and drops deleted tests:
 
 ```bash
-gh run view RUN_ID --log | python3 -c 'import json,re,sys; from pathlib import Path; tests={p.name for p in Path("Tools/regression").glob("test-*.lua")}; weights={n:round(float(w),1) for n,w in re.findall(r"usage: (test-\S+\.lua) cpu=\S+ wall=([0-9.]+) peak_mb=",sys.stdin.read())}; assert tests <= weights.keys(), "Incomplete Mac log: every current test needs a usage line"; Path("Tools/regression/weights.json").write_text(json.dumps({n:weights[n] for n in sorted(tests)},indent=1)+"\n",encoding="utf-8",newline="\n")'
+gh run view RUN_ID --log | python3 -c 'import json,re,sys; from pathlib import Path; tests={p.name for p in Path("Tools/regression").glob("test-*.lua")}; rows={n:(float(w),int(m)) for n,w,m in re.findall(r"usage: (test-\S+\.lua) cpu=\S+ wall=([0-9.]+) peak_mb=([0-9]+)",sys.stdin.read())}; assert tests <= rows.keys(), "Incomplete log: every current test needs a usage line"; [Path("Tools/regression/"+f).write_text(json.dumps({n:v(rows[n]) for n in sorted(tests)},indent=1)+"\n",encoding="utf-8",newline="\n") for f,v in (("weights.json",lambda r:round(r[0],1)),("peaks.json",lambda r:r[1]))]'
 ```
 
-`bash Tools/regression/run-all.sh --write-weights` remains available when running the full suite on a Mac. Weight refreshes are not part of a pull request's checks.
+`bash Tools/regression/run-all.sh --write-weights` writes both files from a full local run, but a Mac's times and peaks are not the hosted runners'; prefer the nightly log. Weight refreshes are not part of a pull request's checks. The 2026-12-02 refresh took the times from nightly run [46803206659](https://github.com/korallis/KstyleUI/actions/runs/46803206659) and each file's worst peak from that run and `checks` runs [46975509810](https://github.com/korallis/KstyleUI/actions/runs/46975509810) and [46964624599](https://github.com/korallis/KstyleUI/actions/runs/46964624599); the older Mac weights covered 775 of 1,288 files and left the slices up to 23% apart.
+
+**Memory.** Each test file reserves its `peaks.json` peak plus 20%, or the 4096 MB memory budget when it has no entry, and starts only while the reservations of the files running beside it and its own fit in the machine's memory less 1536 MB, or when nothing else runs. A GitHub-hosted runner has 4 CPUs and 16 GB, and the heaviest files peak near 3.7 GB, so four at once could otherwise run it out of memory. The run's fourth line says how many files run at a time and how much memory they share; the summary says how long files waited for it.
 
 Five equal-weight Mac slices let the six-slot host process three while the four-slot host processes two. The two runners on the six-slot host share its existing machine-wide locks. Three equal slices give that host twice the work of the four-slot host; four slices still cannot divide work in the hosts' 3:2 capacity ratio.
 
@@ -72,7 +74,7 @@ The choice is conservative in these cases:
 
 What it cannot see: a file a test reads through a path it builds at run time is recorded when the test last passed, not when it will next run; a dependency that appeared after the record was made is missed until the test runs again. The record also cannot see files outside the repository; no test reads one. The `nightly` workflow runs every file each night and on the commit of every release tag, or `bash scripts/gate.sh release` does on that commit when GitHub cannot run `nightly`, so a miss here is caught there, and an affected run says so on its last line.
 
-It uses `JOBS` files at a time, a third of the CPUs and never more than 6 by default. The full run asks for all the CPUs, and the worker slots below hold it to their count.
+It uses `JOBS` files at a time, a third of the CPUs and never more than 6 by default. The full run asks for all the CPUs, and the worker slots below hold it to their count. On a GitHub-hosted runner (`CI=true`, `RUNNER_ENVIRONMENT=github-hosted`) every run asks for all the CPUs, since nothing else runs there; the memory pool above still holds it.
 
 ## Worker slots
 
@@ -321,7 +323,8 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 | `affected.py` | Reads `trace.lua`'s record of what a test loads, keeps it in a cache and chooses the files a change can reach. `Tools/tests/test_affected.py` covers it. |
 | `trace.lua` | Records the files a test opens and the commands it runs, for `--affected`. It changes no result a test sees. |
 | `render_locales_lib.lua` | The settings-scene render check for one locale; the four `test-render-scenes-locale-*.lua` files call it so they run in parallel. |
-| `weights.json` | Each test file's time in seconds, which `--shard` balances by. |
+| `weights.json` | Each test file's time in seconds on the hosted runners, which `--shard` balances by. |
+| `peaks.json` | Each test file's peak memory in MB on the hosted runners, which a run's memory pool reserves. |
 | `toc_files.lua` | Lists the files the game loads, in load order, from the TOCs and their XML includes. |
 | `load_files.lua` | Runs addon files in a stub environment with the addon's `...` arguments. |
 | `stubs/wow.lua` | A stub WoW API for offline tests. Extend it additively. |
