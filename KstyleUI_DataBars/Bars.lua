@@ -381,6 +381,9 @@ local function Settings(view)
 	medal.medal, medal.border, medal.textPosition = true, false, "BOTTOM"
 	if view.def.id == "xp" then
 		medal.textHover = false
+		if s.caption == false then
+			medal.text = "none"
+		end
 	else
 		medal.texture, medal.segments, medal.fontSize = Tokens.Texture("barFlat"), MEDAL_SEGMENTS, MEDAL_FONT_SIZE
 	end

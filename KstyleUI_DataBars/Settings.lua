@@ -59,6 +59,7 @@ defaults.xp.outline = Font.WORLD
 defaults.xp.segments = XP_SEGMENTS
 defaults.xp.fontSize = 11
 defaults.xp.instrumentText = true
+defaults.xp.caption = true
 defaults.xp.rested = true
 defaults.xp.restedColor = Rgb(Bars.TOKENS.cool, XP_RESTED_ALPHA)
 defaults.xp.questXP = false
@@ -224,6 +225,9 @@ function ns.Schema()
 		rows[#rows + 1] = { type = "toggle", key = id .. ".border", label = L["Frame"], help = L["Draws the chamfered frame around the bar."] }
 		if id == "xp" then
 			rows[#rows + 1] = { type = "toggle", key = "xp.instrumentText", label = L["Instrument experience text"], help = L["Use small muted capitals under the Medallions sockets. Off restores the original face."] }
+			rows[#rows + 1] = { type = "toggle", key = "xp.caption", label = L["Caption under the line"], help = L["Medallions: the level and rested text under the experience line."], showWhen = function()
+				return Widgets.Medallions()
+			end }
 			rows[#rows + 1] = { type = "toggle", key = "xp.rested", label = L["Rested overlay"], help = L["Shows how far your rested experience reaches past your current experience."] }
 			rows[#rows + 1] = { type = "color", key = "xp.restedColor", label = L["Rested colour"], help = L["The colour of the rested overlay."], hasAlpha = true, showWhen = function(settings)
 				return Get(settings, "xp").rested == true

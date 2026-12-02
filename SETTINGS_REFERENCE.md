@@ -1354,7 +1354,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 209 settings.
 
 ## DataBars
 
-Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 215 settings.
+Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 216 settings.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1369,6 +1369,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 215 settings.
 | `xp.segments` | slider | `10` | 0 to 20, step 1 | Segments | Ticks that split the bar into equal parts. 0 draws none. |
 | `xp.border` | toggle | `true` | `true` or `false` | Frame | Draws the chamfered frame around the bar. |
 | `xp.instrumentText` | toggle | `true` | `true` or `false` | Instrument experience text | Use small muted capitals under the Medallions sockets. Off restores the original face. |
+| `xp.caption` | toggle | `true` | `true` or `false` | Caption under the line | Medallions: the level and rested text under the experience line. |
 | `xp.rested` | toggle | `true` | `true` or `false` | Rested overlay | Shows how far your rested experience reaches past your current experience. |
 | `xp.restedColor` | color | `{ r = 0.3529, g = 0.6118, b = 0.7922, a = 0.55 }` | a colour { r, g, b, a }, each 0 to 1 | Rested colour | The colour of the rested overlay. |
 | `xp.questXP` | toggle | `false` | `true` or `false` | Quest experience | Marks the experience your finished quests give when you hand them in. |
