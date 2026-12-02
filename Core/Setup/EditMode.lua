@@ -131,21 +131,23 @@ local function Box(name, key, rw, rh, bare)
 	local position = Layouts.Place(name, ns.HudStyle.Current(), ns.Scale.Aspect(), key, ns.Scale.Band())
 	local w, h, offsetX = Layouts.Footprint(name, key)
 	local styled = Layouts.Style(name, key)
-	local centre, framed
+	local centre, framed, offsetY
 	if styled and styled.width then
 		w, h, offsetX = styled.width + (key == "unitframes.boss" and Layouts.BOSS_AURAS or 0), styled.height, nil
-	elseif bare then
+	else
 		centre, framed = select(5, Layouts.CooldownGrid(key, ns.HudStyle.Current()))
 	end
 	if not (position and w) then
 		return nil
 	end
-	if framed then
+	if framed and bare then
 		local tray = Layouts.COOLDOWN_TRAY
 		w, h, offsetX = w - 2 * (tray.padX + tray.cap - tray.overlap), h - 2 * tray.padY - tray.text, nil
+	elseif framed then
+		offsetX, offsetY = Layouts.TrayOffsets(position.anchor)
 	end
-	local l, b, r, t = Layouts.Rect({ width = w, height = h, offsetX = offsetX }, position, rw, rh)
-	if centre and centre > 0 then
+	local l, b, r, t = Layouts.Rect({ width = w, height = h, offsetX = offsetX, offsetY = offsetY }, position, rw, rh)
+	if bare and centre and centre > 0 then
 		l, r = Layouts.SplitSpan(l, r, centre, 1)
 	end
 	return { l = l, b = b, r = r, t = t }

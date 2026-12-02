@@ -1,4 +1,4 @@
--- test-layout-cooldown-split.lua: the layout side of the essential row's centre gap and the utility row's tray frame: Layouts.CooldownGrid resolves both (gap only for the essential row under Medallions and not vertical, clamped 0 to 400; frame only for the utility row under Medallions), Footprint gives the split width and the framed box while defaults return today's two values, SplitSpan cuts a span in two, the fit counts a split row as two rectangles so a crest ring inside the gap fits and one wider than the gap does not, the framed box catches what stands within a cap's reach, CooldownSignature is empty at defaults so ScaleLimit is unchanged for DPS, Tank and Healer in both styles, and a native essential row Edit Mode places on a split row lies right-aligned in its left half.
+-- test-layout-cooldown-split.lua: the layout side of the essential row's centre gap and the utility row's tray frame: Layouts.CooldownGrid resolves both (gap only for the essential row under Medallions and not vertical, clamped 0 to 400; frame only for the utility row under Medallions), Footprint gives the split width and the framed box while defaults return today's two values, SplitSpan cuts a span in two, the fit counts a split row as two rectangles so a crest ring inside the gap fits and one wider than the gap does not (at 1, 4/3 and 3/4 pixels per unit, the gap floored to whole pixels), the framed box catches what stands within a cap's reach, CooldownSignature is empty at defaults so ScaleLimit is unchanged for DPS, Tank and Healer in both styles, a native essential row Edit Mode places on a split row lies right-aligned in its left half, and Edit Mode's obstacle box for a framed tray takes TrayOffsets for its anchor.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local env, K = CoreEnv.New({ fit = true, size = "auto" })
 CoreEnv.Boot(env)
@@ -142,7 +142,8 @@ assert(tray[3] == -76 and tray[4] == 22, "a TOPLEFT tray reaches 76 left of its 
 
 -- 6. The fit: a split row is two rectangles. The crest ring stands free on Birg's axis (410) with the row centred on
 -- it; only the row and bar 1 (far off, so the ring test runs without a joined slab) are on.
-local function RingCase(gap, ring)
+local function RingCase(gap, ring, width, height, user)
+	width, height, user = width or SCREEN_W, height or SCREEN_H, user or 1
 	Set("essential", { size = 32, spacing = 0, columns = 4, rows = 1, centreGap = gap })
 	Set("utility")
 	local on = {}
@@ -151,11 +152,11 @@ local function RingCase(gap, ring)
 	local where = {}
 	for key, position in pairs(positions) do where[key] = position end
 	where["actionbars.bar1"] = { anchor = "TOPLEFT", x = 200, y = -200 }
-	local s = Layouts.PrepareFits("DPS", SCREEN_W, SCREEN_H, on, where, nil, "medallions")
+	local s = Layouts.PrepareFits("DPS", width, height, on, where, nil, "medallions")
 	assert(s.hub, "the crest is on")
 	s.ring, s.free, s.crestY = ring, true, 410
 	s.positions["cooldowns.essential"] = { anchor = "BOTTOM", x = 0, y = s.crestY - 16 }
-	return Layouts.Fits("DPS", SCREEN_W, SCREEN_H, 1, on, where, s, "medallions")
+	return Layouts.Fits("DPS", width, height, user, on, where, s, "medallions")
 end
 assert(RingCase(200, 90), "a 90 ring fits in a 200 gap")
 assert(RingCase(200, 150), "a 150 ring fits in a 200 gap")
@@ -163,6 +164,17 @@ assert(RingCase(200, 200), "a 200 ring just fits in a 200 gap")
 assert(not RingCase(200, 210), "a 210 ring does not fit in a 200 gap")
 assert(not RingCase(0, 90), "without a gap the row covers a 90 ring")
 assert(not RingCase(60, 90), "a 60 gap is too narrow for a 90 ring")
+-- The gap is in root units and the fit in pixels: at 4/3 and 3/4 pixels per unit the same rings fit or not as at 1,
+-- so the gap is converted with the rest of the row, not read as pixels.
+for _, screen in ipairs({ { 2560, 1440, 1 }, { 1920, 1080, 0.75 } }) do
+	local what = string.format(" at %dx%d, user scale %.2f", screen[1], screen[2], screen[3])
+	assert(RingCase(200, 190, screen[1], screen[2], screen[3]), "a 190 ring fits in a 200 gap" .. what)
+	assert(not RingCase(200, 210, screen[1], screen[2], screen[3]), "a 210 ring does not fit in a 200 gap" .. what)
+end
+-- At 4/3 the 200 gap is 266.67 pixels, floored to 266 so each half errs larger: a 199 ring (265.3) fits and a 200
+-- ring (266.7) does not.
+assert(RingCase(200, 199, 2560, 1440, 1), "a 199 ring fits in a 200 gap at 2560x1440")
+assert(not RingCase(200, 200, 2560, 1440, 1), "the gap is floored to whole pixels, so a 200 ring does not fit at 2560x1440")
 
 -- The framed tray: a row standing 40 left of the tray's holder is clear of the bare grid and inside the left cap.
 local function TrayCase(frame)
@@ -252,7 +264,25 @@ UK.Options.Write("HudStyle", "style", "medallions")
 UK.Setup.EditMode.CountTracked(function(group) return ({ essential = 6, utility = 4, buffs = 5, bars = 2 })[group] end)
 UK.Setup.EditMode.NativeRows(function(group) return group == "utility" end)
 UK.Store.Module("Cooldowns").utility = { columns = 8, rows = 1, frame = true }
+local ULayouts = UK.Setup.Layouts
+local realRect, framedBoxes = ULayouts.Rect, {}
+ULayouts.Rect = function(element, position, ...)
+	if element.width == 477 then framedBoxes[#framedBoxes + 1] = { element.offsetX, element.offsetY, position.anchor } end
+	return realRect(element, position, ...)
+end
 assert(UK.Setup.Apply({ layout = "DPS", modules = {} }))
+ULayouts.Rect = realRect
+assert(#framedBoxes > 0, "Edit Mode keeps the framed tray as an obstacle for the other viewers")
+for _, box in ipairs(framedBoxes) do
+	local wantX, wantY = ULayouts.TrayOffsets(box[3])
+	assert(box[1] == wantX and box[2] == wantY, string.format("the framed tray's obstacle box takes its %s offsets %s, %s, got %s, %s", tostring(box[3]), wantX, wantY, tostring(box[1]), tostring(box[2])))
+end
+local tx, ty = ULayouts.TrayOffsets("BOTTOM")
+assert(tx == 0 and ty == -2, "a BOTTOM tray's offsets are 0, -2")
+tx, ty = ULayouts.TrayOffsets("TOPLEFT")
+assert(tx == -76 and ty == 22, "a TOPLEFT tray's offsets are -76, 22")
+tx, ty = ULayouts.TrayOffsets("RIGHT")
+assert(tx == 76 and ty == 10, "a RIGHT tray's offsets are 76, 10")
 local uentry = EditModeFake.Find(EditModeFake.Named(edit2, "KstyleUI DPS"), EditModeFake.VIEWER, EditModeFake.UTILITY)
 assert(uentry.isInDefaultPosition == false, "Blizzard's utility viewer is placed on the framed tray")
 local uk = UK.Scale.Root():GetEffectiveScale() / uenv.UIParent:GetEffectiveScale()

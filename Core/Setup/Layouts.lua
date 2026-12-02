@@ -638,6 +638,11 @@ end
 
 Layouts.COOLDOWN_TRAY = { padX = 10, padY = 2, cap = 76, overlap = 10, drop = 10, text = 20 }
 
+function Layouts.TrayOffsets(anchor)
+	local tray, point = Layouts.COOLDOWN_TRAY, OFFSETS[anchor] or OFFSETS.CENTER
+	return 2 * (tray.padX + tray.cap - tray.overlap) * (point[1] - 0.5), (2 * tray.padY + tray.text) * point[2] - tray.padY
+end
+
 function Layouts.SplitSpan(left, right, gap, part)
 	local side = math.max(0, (right - left - gap) / 2)
 	if part == 2 then return right - side, right end
@@ -731,7 +736,7 @@ function Layouts.Footprint(name, key, class, style, width, height)
 		end
 		if framed then
 			local tray = Layouts.COOLDOWN_TRAY
-			return w + 2 * (tray.padX + tray.cap - tray.overlap), h + 2 * tray.padY + tray.text, 0, -tray.padY
+			return w + 2 * (tray.padX + tray.cap - tray.overlap), h + 2 * tray.padY + tray.text, Layouts.TrayOffsets("BOTTOM")
 		end
 		return w, h
 	end
@@ -2077,8 +2082,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		if styled and styled.width then
 			centre = nil
 		elseif framed then
-			local tray, point = Layouts.COOLDOWN_TRAY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER
-			offsetX, offsetY = 2 * (tray.padX + tray.cap - tray.overlap) * (point[1] - 0.5), (2 * tray.padY + tray.text) * point[2] - tray.padY
+			offsetX, offsetY = Layouts.TrayOffsets(layout[key].anchor)
 		end
 		if centre and centre > 0 then splits = splits + 1 else centre = nil end
 		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid, centre }

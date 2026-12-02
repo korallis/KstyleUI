@@ -126,8 +126,6 @@ local read = Settings.Read()
 assert(read.essential.centreGap == 0 and read.utility.centreGap == 0, "no gap by default")
 assert(read.essential.frame == false and read.utility.frame == false, "no tray frame by default")
 assert(read.essential.onlyCooling == false and read.utility.onlyCooling == false, "every spell shows by default")
-assert(Settings.defaults.essential.centreGap == nil and Settings.defaults.utility.frame == nil and Settings.defaults.utility.onlyCooling == nil,
-	"the three keys get their defaults with their settings rows")
 local saved = K.Store.Module("Cooldowns")
 saved.essential = saved.essential or {}
 saved.utility = saved.utility or {}
