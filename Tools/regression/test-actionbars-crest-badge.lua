@@ -134,7 +134,7 @@ local nr, ng, nb = Glyphs.PowerRGB(nil)
 assert(nr == rr and ng == rg and nb == rb, "PowerRGB with no token is Tokens' rare")
 nr, ng, nb = Glyphs.PowerRGB("NO_SUCH_POWER")
 assert(nr == rr and ng == rg and nb == rb, "PowerRGB with an unknown token is Tokens' rare")
--- Tree is the orb's tree table for the player's talents; Showing reads the orb piece itself, not the committed flag.
+-- Tree is the orb's tree table for the player's talents; Showing reads the orb piece and its form frame, not the committed flag.
 assert(type(Orb.Tree) == "function", "SlabOrb exports Tree")
 local tree = Orb.Tree()
 local found = false
@@ -150,6 +150,32 @@ assert(Orb.Showing() == false, "Showing is false once the orb is switched off")
 K.Options.Write("ActionBars", "crestOrb", true)
 env.RunTimers()
 assert(Orb.Showing() == true, "Showing is true again with the orb back")
+-- The orb as the crest's last tracker: switching it off stops the trackers, which hide the crest's form frame and leave
+-- the orb piece's own shown flag set, so Showing must read the form as well as the piece.
+for _, key in ipairs(ns.CREST_PIECES) do
+	if key ~= "crestOrb" and key:find("^crest") then K.Options.Write("ActionBars", key, false) end
+end
+env.RunTimers()
+assert(Seated(ns, "crestOrb") == orb and Orb.Showing() == true, "the orb alone on the crest: Showing is true")
+K.Options.Write("ActionBars", "crestOrb", false)
+env.RunTimers()
+assert(orb:IsShown() and not orb:IsVisible(), "the fixture: the stopped trackers leave the orb piece's own flag set")
+assert(Orb.Showing() == false, "Showing is false once the orb, the last crest tracker, is switched off")
+K.Options.Write("ActionBars", "crestOrb", true)
+env.RunTimers()
+assert(Orb.Showing() == true, "Showing is true with the last tracker back")
+K.Options.Write("HudStyle", "style", "frames")
+env.RunTimers()
+assert(Orb.Showing() == false, "Showing is false under Frames")
+K.Options.Write("HudStyle", "style", "medallions")
+env.RunTimers()
+assert(Orb.Showing() == true, "Showing is true back under Medallions")
+K.Options.Write("ActionBars", "crest", false)
+env.RunTimers()
+assert(Orb.Showing() == false, "Showing is false with Show the crest off")
+K.Options.Write("ActionBars", "crest", true)
+env.RunTimers()
+assert(Orb.Showing() == true, "Showing is true with Show the crest on again")
 Clean(env, K)
 
 -- A character with no great cooldown and no fallback spell (Frost Armor only; Fireball is a mage fallback) has no orb

@@ -234,7 +234,7 @@ end
 
 function Orb.Showing()
 	local p = Orb.piece
-	return p ~= nil and p:IsShown() == true
+	return p ~= nil and p:IsShown() == true and p.form:IsShown() == true
 end
 
 function Orb.Expected()
@@ -757,6 +757,7 @@ function Orb.Build(parent, spec, level)
 	local class = Class()
 	local at = class.levels
 	local p = Medals.Piece(parent, level, OPENING)
+	p.form = parent
 	local light = 2 * RADIUS * BODY
 	p.radius, p.light, p.flares, p.bursts, p.folds, p.watched, p.effects = RADIUS, light, FLARES, {}, {}, {}, level + at.flare + 1
 	p.add(Medals.Texture(p, "BACKGROUND", -1, "dot", "black", OPENING + COVER))
