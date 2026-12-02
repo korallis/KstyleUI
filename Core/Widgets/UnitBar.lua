@@ -173,7 +173,7 @@ function Bar:SetBarValue(value)
 	else
 		self:SetValue(value)
 	end
-	if self.sparkAnim and Motion.Slides() then
+	if self.sparkAnim and Motion.Slides() and self.finish ~= "line" then
 		self.sparkFrame:Show()
 		Restart(self.sparkAnim)
 	end
@@ -308,11 +308,17 @@ local function PlaceFill(self)
 		edge:SetColorTexture(Widgets.Rgba("white", MED_EDGE_ALPHA))
 		edge:SetShown(medal)
 	end
+	local sheen, shade, lit = self.cleanSheen, self.cleanShade, self.cleanLit
+	if self.finish == "line" then
+		sheen:Hide()
+		shade:Hide()
+		lit:Hide()
+		return
+	end
 	if self.glassOn then
 		return
 	end
 	local height = Span(self, "GetHeight", self.opts.height or Tokens.Size("buffBarHeight"))
-	local sheen, shade, lit = self.cleanSheen, self.cleanShade, self.cleanLit
 	local span = self.vertical and self:GetStatusBarTexture() or self
 	sheen:ClearAllPoints()
 	shade:ClearAllPoints()
@@ -341,7 +347,8 @@ end
 local function PlaceUnder(self)
 	local under = self.under
 	under.barEdge:Restyle()
-	under.edgeSoft:SetShown(self.finish ~= "medallions")
+	under.edgeSoft:SetShown(self.finish ~= "medallions" and self.finish ~= "line")
+	if self.finish == "line" then under.edgeHard:Hide() end
 	if self.finish == "medallions" then Widgets.Tint(under.track, "medFillBottom") end
 	under:GetStatusBarTexture():SetShown(self.lossOn)
 	self.recent:GetStatusBarTexture():SetShown(self.lossOn)
@@ -367,7 +374,16 @@ function Bar:SetFinish(finish)
 	if self.finish == finish then
 		return
 	end
+	local was = self.finish
 	self.finish = finish
+	if finish == "line" then
+		self.lineGlass, self.glassMode = self.glassMode, nil
+		self:PlaceGlass()
+	elseif was == "line" then
+		self.glassMode, self.lineGlass = self.lineGlass, nil
+		self.under.edgeHard:Show()
+		self:PlaceGlass()
+	end
 	PlaceUnder(self)
 	PlaceFill(self)
 	Paint(self)
@@ -392,6 +408,9 @@ local function Wrap(bar)
 	local show, hide, setShown = bar.Show, bar.Hide, bar.SetShown
 	bar.Restyle = function(self)
 		restyle(self)
+		if self.finish == "line" then
+			self:SetHeight(math.max(Widgets.Border(self), Widgets.Snap(self, self.opts.height or Tokens.Size("buffBarHeight"))))
+		end
 		SyncLevels(self)
 		PlaceUnder(self)
 		PlaceFill(self)

@@ -1,7 +1,7 @@
 -- Geometry.lua: where a unit frame's portrait, glass panel, bars and texts sit, as pure maths over its settings and size.
 local _, ns = ...
 
-local Format = ns.Format
+local Format, Settings = ns.Format, ns.Settings
 
 local Geometry = {}
 ns.Geometry = Geometry
@@ -673,13 +673,49 @@ local function SlabFrame(out, s, width, height, scale)
 	end
 end
 
+local LINE = {
+	player = { h = 36, d = 70, side = "LEFT", power = 0.41, name = "above", badge = 0.4, font = 0.42 },
+	target = { h = 36, d = 70, side = "RIGHT", power = 0.41, name = "above", badge = 0.46, font = 0.36 },
+	pet = { h = 12, d = 45, side = "LEFT", name = "below" },
+	targettarget = { h = 12, d = 45, side = "RIGHT", name = "below" },
+}
+local LINE_PAD = { centre = 2, line = 2, power = 4, nameGap = 4, namePad = 4, auraGap = 38, grow = 1.22 }
+Geometry.LINE, Geometry.LINE_PAD = LINE, LINE_PAD
+
+local function LineFrame(out, s, width, height, scale)
+	local spec = LINE[s.kind] or LINE.targettarget
+	local d = spec.d * min(LINE_PAD.grow, max(1, height / spec.h))
+	local right, mid = spec.side == "RIGHT", height / 2
+	local cx = right and width - LINE_PAD.centre or LINE_PAD.centre
+	out.medal = Rect(cx - d / 2, mid - d / 2, d, d)
+	out.medalSide = spec.badge and s.level and spec.side or nil
+	out.mirror = right
+	local laneW = max(0, width - LINE_PAD.centre - d / 2)
+	local laneX = right and 0 or width - laneW
+	out.health = Rect(laneX, mid - LINE_PAD.line / 2, laneW, LINE_PAD.line)
+	if spec.power and s.power then
+		local w = laneW * spec.power
+		out.power = Rect(right and laneX + laneW - w or laneX, mid + LINE_PAD.power, w, LINE_PAD.line)
+	end
+	if s.name then
+		local h, w = TextH(Size(s, "name", scale)), max(0, laneW - LINE_PAD.namePad)
+		local y = spec.name == "above" and out.health.y - LINE_PAD.nameGap - h or out.health.y + out.health.h + LINE_PAD.nameGap
+		out.name = Rect(right and laneX or laneX + LINE_PAD.namePad, y, w, h)
+		out.nameAuto, out.nameRoom = true, w
+	end
+	if right and s.auras and s.auraPosition == "SIDE" then
+		out.aura = Rect(cx + d / 2 + LINE_PAD.auraGap, mid - (s.auraSize or 0) / 2, 0, 0)
+	end
+end
+
 function Geometry.Reach(s)
-	if s.form == "slab" then
-		local spec = SLAB[s.kind]
+	if Settings.MEDAL[s.form] then
+		local line = s.form == "line"
+		local spec = (line and LINE or SLAB)[s.kind]
 		if not (spec and spec.d) then
 			return 0, 0
 		end
-		local over = spec.d / 2 - SLAB_PAD.centre
+		local over = spec.d / 2 - (line and LINE_PAD or SLAB_PAD).centre
 		if spec.side == "RIGHT" then
 			return 0, over
 		end
@@ -702,7 +738,7 @@ function Geometry.Reach(s)
 	return 0, ring + aura
 end
 
-local LUMEN = { vitals = Vitals, sigil = Sigil, card = Card, row = PillRow, column = ColumnFrame, bar = BarFrame, slab = SlabFrame }
+local LUMEN = { vitals = Vitals, sigil = Sigil, card = Card, row = PillRow, column = ColumnFrame, bar = BarFrame, slab = SlabFrame, line = LineFrame }
 
 local MARKER_EXTRA, MARKER_GAP = 4, 4
 Geometry.MARKER_EXTRA, Geometry.MARKER_GAP = MARKER_EXTRA, MARKER_GAP
@@ -716,13 +752,13 @@ local function Marker(out, s)
 		return
 	end
 	local size = (s.markerSize or 0) > 0 and s.markerSize or (s.iconSize or 12) + MARKER_EXTRA
-	if out.form == "slab" and out.medal and s.fittedSlabs then
-		local medal, r = out.medal, out.medal.w / 2
+	local medal = Settings.MEDAL[out.form] and out.medal
+	if medal and (s.fittedSlabs or out.form == "line") then
+		local r = medal.w / 2
 		local cx, cy = medal.x + r + (out.mirror and r or -r) * SLAB_FIT.across, medal.y + r - r * SLAB_FIT.rise
 		out.marker = Rect(cx - size / 2, cy - size / 2, size, size)
 		return
-	elseif out.form == "slab" and out.medal then
-		local medal = out.medal
+	elseif medal then
 		local x = out.mirror and medal.x + medal.w + MARKER_GAP or medal.x - size - MARKER_GAP
 		out.marker = Rect(x, medal.y - MARKER_GAP, size, size)
 		return
@@ -742,7 +778,7 @@ local function Marker(out, s)
 end
 
 local function PowerLane(out, s)
-	if out.powerText or not (s.power and out.power) or (s.powerText or "none") == "none" or s.powerText == "legacy" then return end
+	if out.form == "line" or out.powerText or not (s.power and out.power) or (s.powerText or "none") == "none" or s.powerText == "legacy" then return end
 	local power = out.power
 	out.powerText = Rect(power.x + TEXT_GAP, power.y, max(0, power.w - 2 * TEXT_GAP), power.h)
 end
@@ -751,7 +787,7 @@ local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "cap
 
 local function PowerAbove(out, s)
 	local h, p = out.health, out.power
-	if not (s.powerAbove and h and p and out.form ~= "slab") or p.y < h.y then return end
+	if not (s.powerAbove and h and p and not Settings.MEDAL[out.form]) or p.y < h.y then return end
 	local gap = p.y - h.y - h.h
 	local down, up = p.h + gap, h.h + gap
 	for _, key in ipairs(SWAP) do
@@ -792,7 +828,7 @@ end
 
 function Geometry.Frame(s, width, height, fontScale)
 	local scale = fontScale or 1
-	if s.power and (s.powerDetach or "") ~= "" and s.form ~= "slab" then
+	if s.power and (s.powerDetach or "") ~= "" and not Settings.MEDAL[s.form] then
 		return Detached(s, width, height, scale)
 	end
 	local lumen = LUMEN[s.form]
