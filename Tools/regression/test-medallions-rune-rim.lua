@@ -8,7 +8,7 @@ end
 
 local registered = {}
 for name, file in read("Core/Tokens.lua"):gmatch('%f[%w](med%w+) = { file = "Textures\\\\Medallions\\\\([^"]+)"') do
-	registered[file] = name
+	registered[(file:gsub("\\\\", "/"))] = name
 end
 local count = 0
 for file in read("Tools/media/medallions_kit.py"):gmatch('Chrome%("([^"]+)"') do
@@ -22,7 +22,7 @@ local U = dofile("Tools/regression/unitframes_env.lua")
 local env, K, ns = U.New()
 for file, name in pairs(registered) do
 	local path = K.Tokens.Texture(name)
-	assert(path:sub(-#file) == file, name .. " must resolve to its registered texture")
+	assert(path:sub(-#file) == (file:gsub("/", "\\")), name .. " must resolve to its registered texture")
 	local png = read("Media/Textures/Medallions/" .. file)
 	assert(png:sub(1, 8) == "\137PNG\13\10\26\10" and png:find("IDAT", 1, true) and png:find("IEND", 1, true), name .. " must load a complete PNG")
 end
