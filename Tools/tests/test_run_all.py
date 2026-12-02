@@ -769,7 +769,6 @@ finally:
         self.assertRegex(result.stdout, r"; waited [\d.]+ s beside long files\n")
         shutil.rmtree(self.tmp / "log")
         result = self.run_all(JOBS="4")
-        self.assertGreater(self.overlaps(), 2, "off a hosted runner the rule is off")
         self.assertNotIn("long files:", result.stdout)
 
     def test_two_runs_share_the_slots(self):

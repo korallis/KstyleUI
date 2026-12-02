@@ -211,7 +211,7 @@ class MemoryPool:
 class Crowd:
     """On a GitHub-hosted runner, whose CPUs share cores: a long file (recorded time at least LONG_SECONDS) runs beside
     at most one other file, so it never shares a core and keeps its margin to the hang guard. While a long file runs
-    or waits, no other file starts beside two, and none beside one while a long file waits, so a stream of short files
+    or waits, no other file starts beside two, and no short file while a long one waits, so a stream of short files
     cannot hold a long one back."""
 
     def __init__(self):
@@ -223,7 +223,7 @@ class Crowd:
         if long:
             return self.running >= 2
         if self.long_waiting:
-            return self.running >= 1
+            return True
         return self.long_running and self.running >= 2
 
     def acquire(self, long):
