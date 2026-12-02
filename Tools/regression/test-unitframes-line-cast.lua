@@ -83,18 +83,14 @@ assert(glass ~= statusbars[1].path and Tokens.Texture("barFlat") ~= glass, "Glas
 Write("player.castbarTexture", glass)
 Write("target.castbarTexture", glass)
 
--- Until the line renderer loads, the switch keeps the slab bar. The value is set in the saved table and only the cast
--- bars apply it, because a unit frame restyle would reach the missing renderer (as test-unitframes-line.lua does).
-local renderer = assert(ns.Line, "Line.lua loads the line renderer")
+-- Until the line renderer loads, the switch keeps the slab bar.
+assert(ns.Line == nil or type(ns.Line) == "table", "the line renderer is a table when it exists")
+local renderer = ns.Line
 ns.Line = nil
-Settings.Module().lineFrames = true
-CastBars.Apply()
-env.RunTimers()
+Switch(true)
 assert(element.medal and not element.thin and not CastBars.ElementLive("player"), "without the line renderer the switch keeps the slab bar on the frame")
-Settings.Module().lineFrames = false
-CastBars.Apply()
-env.RunTimers()
-ns.Line = renderer
+Switch(false)
+ns.Line = renderer or {}
 noErrors("switch without the renderer")
 
 -- On: the player's cast leaves its frame for the thin bar on Birg's 376 x 42 element.

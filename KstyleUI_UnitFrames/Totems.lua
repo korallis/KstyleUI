@@ -32,8 +32,9 @@ function Totems.Place(row, holder, g)
 	size = Widgets.Snap(holder, size)
 	local p = g and (g.form == "column" and g.portrait or Settings.MEDAL[g.form] and g.medal)
 	local reach = p and math.max(0, side[3] > 0 and p.x + p.w - holder:GetWidth() or side[3] < 0 and -p.x or 0) or 0
+	local lift = p and g.form == "line" and math.max(0, side[4] > 0 and -p.y or side[4] < 0 and p.y + p.h - holder:GetHeight() or 0) or 0
 	row:ClearAllPoints()
-	row:SetPoint(side[1], holder, side[2], side[3] * (gap + Widgets.Snap(holder, reach)), side[4] * gap)
+	row:SetPoint(side[1], holder, side[2], side[3] * (gap + Widgets.Snap(holder, reach)), side[4] * (gap + Widgets.Snap(holder, lift)))
 	row:SetSize(count * size + (count - 1) * gap, size)
 	for i, button in ipairs(row.buttons) do
 		button.opts.size = size

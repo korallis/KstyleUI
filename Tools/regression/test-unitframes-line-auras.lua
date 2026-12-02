@@ -161,6 +161,17 @@ do
 	local reach = -player.geometry.medal.x
 	assert(reach > 0, "the player's disc stands out past the box's outer end")
 	assert(near(x, -(Snap(uf.holder, 4) + Snap(uf.holder, reach))), "the totems sit 4 units outside the disc, got " .. tostring(x))
+	-- Above or below the 36-unit box, the row clears the disc that stands out past its top and bottom.
+	local g = player.geometry
+	local over = -g.medal.y
+	assert(over > 0 and near(g.medal.y + g.medal.h - uf.holder:GetHeight(), over), "the disc stands out past the box's top and bottom")
+	for side, sign in pairs({ ABOVE = 1, BELOW = -1 }) do
+		Write("player.totemPosition", side)
+		ns.Totems.Place(row, uf.holder, g)
+		local _, _, _, _, y = row:GetPoint(1)
+		assert(near(y, sign * (Snap(uf.holder, 4) + Snap(uf.holder, over))), side .. ": the totems sit 4 units outside the disc, got " .. tostring(y))
+	end
+	Write("player.totemPosition", "RIGHT")
 	Write("player.dispelOverlay", "health")
 	Write("player.dispelIcon", "TOPLEFT")
 	local d = player.dispel
@@ -246,6 +257,15 @@ do
 	assert(view.glowRound and view.glowFrame:IsShown() and view.halo:IsShown(), "the sample threat glows round on the disc")
 	assert(not (view.threatText and view.threatText:IsShown()), "the preview shows no threat percent on the line")
 end
+-- A custom name colour holds over the line's ink in the preview, as it does on the live frame.
+Write("target.fonts.name.colorMode", "custom")
+Write("target.fonts.name.color", { r = 0, g = 1, b = 0 })
+preview:Refresh()
+do
+	local r, g, b = preview.views.target.name:GetTextColor()
+	assert(near(r, 0) and near(g, 1) and near(b, 0), "the preview keeps the configured green name, got " .. tostring(r) .. " " .. tostring(g) .. " " .. tostring(b))
+end
+Write("target.fonts.name.colorMode", "")
 Write("lineTargetHealth", false)
 preview:Refresh()
 assert(tostring(preview.views.target.medallion.levelText:GetText()) == "61", "with Target health on the badge off the preview's badge shows the level")
@@ -272,6 +292,19 @@ do
 	local g = view.geometry
 	assert(-y >= g.medal.y + g.medal.h, "under the pet's disc, not over it: " .. tostring(-y))
 end
+-- Slabs never reach the line renderer's sample painter, so the preview opens while the renderer is missing.
+Write("lineFrames", false)
+Write("edit", "target")
+do
+	local renderer = ns.Line
+	ns.Line = setmetatable({ Sample = function() error("the preview painted a slab with the line sample") end }, { __index = renderer })
+	local ok, err = pcall(preview.Refresh, preview)
+	ns.Line = renderer
+	assert(ok, tostring(err))
+	assert(preview.views.target.form == "slab", "the preview draws the slab target")
+end
+Write("lineFrames", true)
+preview:Refresh()
 noErrors(env, K, "preview")
 
 -- A crest-fan slab target dresses its tiles in the forged slab; the line never reuses them.

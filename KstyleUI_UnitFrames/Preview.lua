@@ -197,12 +197,10 @@ local function Paint(view, kind)
 		ns.Slab.SetCaption(view, sample.creature or sample.class or "")
 		ns.Unit.Refit(view)
 	end
-	ns.Unit.TextTags(view, nil, nil, SAMPLES[kind])
-	if view.textBar then ns.Unit.BarIcon(view, nil, sample) end
 	if Settings.MEDAL[view.form] and view.medallion then
 		K.Medallions.Portrait(view.medallion.portrait, "player", "bust")
 		view.medallion:SetLevel(sample.level > 0 and sample.level or "??")
-		ns.Line.Sample(view, sample)
+		if view.form == "line" and ns.Line then ns.Line.Sample(view, sample) end
 	elseif s.portraitStyle == "class" and GetClassAtlas and Theme.Class() then
 		ns.Unit.ClassArt(view.portrait, Theme.Class(), s)
 	elseif SetPortraitTexture then
@@ -210,6 +208,8 @@ local function Paint(view, kind)
 		SetPortraitTexture(view.portrait, "player", s.portraitShape ~= "round")
 		ns.Unit.Crop(view.portrait, s, 0, 1, 0, 1)
 	end
+	ns.Unit.TextTags(view, nil, nil, SAMPLES[kind])
+	if view.textBar then ns.Unit.BarIcon(view, nil, sample) end
 end
 
 local function PaintIndicators(view, s, sample)
