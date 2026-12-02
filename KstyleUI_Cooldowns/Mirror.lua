@@ -1,8 +1,8 @@
--- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (with keybinds, mirrored presses, crafted-quality pips, cooldown bars beside the tracked buff bars and a custom bar group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; under Only while cooling a spell counts as cooling only on proof (the cooldown event, a cooldown kept across a list change, or the widget's own sweep when it leaves out the global cooldown), leaves the moment its cooldown finishes, and an item whose timer cannot be read stays out of the row instead of sending it to Blizzard's viewer.
+-- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (with keybinds, mirrored presses, crafted-quality pips, cooldown bars beside the tracked buff bars and a custom bar group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; under Only while cooling a spell counts as cooling only on proof (the cooldown event, a cooldown kept across a list change, or the widget's own sweep when it leaves out the global cooldown), leaves the moment its cooldown finishes, and an item whose timer cannot be read stays out of the row instead of sending it to Blizzard's viewer; the utility row's tray frame follows the row's path, drawn only while it mirrors.
 local _, ns = ...
 
 local K = KstyleUI
-local Settings, Data, Path, Row, BarRow, Style, Viewers, Auras, Reskin, Rules, Grid, Focus, Keys = ns.Settings, ns.Data, ns.Path, ns.Row, ns.BarRow, ns.Style, ns.Viewers, ns.Auras, ns.Reskin, ns.Rules, ns.Grid, ns.Focus, ns.Keys
+local Settings, Data, Path, Row, BarRow, Style, Viewers, Auras, Reskin, Rules, Grid, Focus, Keys, Tray = ns.Settings, ns.Data, ns.Path, ns.Row, ns.BarRow, ns.Style, ns.Viewers, ns.Auras, ns.Reskin, ns.Rules, ns.Grid, ns.Focus, ns.Keys, ns.Tray
 
 local Mirror = {}
 ns.Mirror = Mirror
@@ -62,6 +62,7 @@ local function Fail(group, why)
 		local row = rows[group]
 		if row then
 			row.content:Hide()
+			if group == "utility" then Tray.Sync(row, false) end
 		end
 		Viewers.Unfade(group)
 		if Path.Get(group) == "reskin" then
@@ -1200,6 +1201,7 @@ local function ApplySettings(key)
 	for _, group in ipairs(GROUPS) do
 		local row = rows[group]
 		if row then
+			if group == "utility" then Tray.Sync(row, Live(group)) end
 			row:Apply(Settings.current[group])
 			if K.Layout and K.Layout.Restore then
 				K.Layout.Restore(KEYS[group])
@@ -1595,6 +1597,7 @@ end
 
 local function OnScale()
 	if running then
+		Tray.Sync(rows.utility, Live("utility"))
 		for _, row in pairs(rows) do row:Apply() end
 		Reskin.Refresh()
 	end
@@ -1604,6 +1607,7 @@ local function OnLayout(_, key)
 	for group, row in pairs(rows) do
 		if KEYS[group] == key then
 			if row.cfg.vertical then row:Resize() end
+			if group == "utility" then Tray.Sync(row, Live(group)) end
 			row:Restyle()
 		end
 	end
@@ -1634,6 +1638,7 @@ function Mirror.Start()
 			mirrored = true
 			aurasMirrored = aurasMirrored or Settings.AURA_GROUPS[group] == true
 			local row = Build(group)
+			if group == "utility" then Tray.Sync(row, Live(group)) end
 			row:Apply(Settings.current[group])
 			row.holder:Show()
 			row.content:Show()
@@ -1686,6 +1691,7 @@ function Mirror.Stop()
 	for _, group in ipairs(GROUPS) do
 		local row = rows[group]
 		if row then
+			if group == "utility" then Tray.Sync(row, false) end
 			row:SetCount(0)
 			row.holder:Hide()
 		end

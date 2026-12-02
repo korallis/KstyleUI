@@ -1,0 +1,330 @@
+-- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a dark body with a mirrored forged cap at each end behind the mirrored utility row under Medallions: off it builds nothing and loads no art; on it is parented to the holder under the icons, the body is the grid plus its pads with a hairline above and below, each 76-unit cap overlaps a body end by 10 and hangs 10 below it, the right cap is the left mirrored, and no rail draws; it hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the caps.
+local C = dofile("Tools/regression/cooldowns_env.lua")
+local U = C.CATEGORY.Utility
+
+-- Ten known utility spells, 2004 to 2011 added to C.Sample's 2001 and 2002; 203 stays unlearned.
+local function Sample()
+	local sample = C.Sample()
+	for id = 204, 211 do sample[id] = { spellID = 1800 + id, category = U } end
+	return sample
+end
+
+local TRAY = { onlyCooling = true, frame = true, columns = 8, rows = 1, growth = "left" }
+local PLAIN = { columns = 8, rows = 1, growth = "left" }
+local UNFRAMED = { onlyCooling = true, columns = 8, rows = 1, growth = "left" }
+
+local function Copy(t)
+	if type(t) ~= "table" then return t end
+	local out = {}
+	for k, v in pairs(t) do out[k] = Copy(v) end
+	return out
+end
+
+local function New(utility, opts)
+	opts = opts or {}
+	local saved = {
+		version = 42,
+		profiles = { Default = { Cooldowns = { enabled = true, path = opts.path or "mirror", utility = Copy(utility) } } },
+		layouts = opts.layouts,
+		characters = {},
+	}
+	if opts.style then saved.profiles.Default.HudStyle = { style = opts.style } end
+	local env, K, ns = C.New({ saved = saved, cooldowns = opts.cooldowns or Sample(), setup = function(e)
+		C.Game(e)
+		if opts.setup then opts.setup(e) end
+	end })
+	env.RunTimers()
+	local function Write(key, value, module)
+		K.Options.Write(module or "Cooldowns", key, value)
+		env.RunTimers()
+	end
+	return env, K, ns, Write
+end
+
+local function Clean(env, K, label)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+local function Near(a, b, label)
+	assert(type(a) == "number" and type(b) == "number" and math.abs(a - b) < 1e-6, label .. ": expected " .. tostring(b) .. ", got " .. tostring(a))
+end
+
+-- Every frame and region the stub game holds, and whether any texture names the cap's file.
+local function Counts(env)
+	local frames, regions, caps = #env._frames, 0, 0
+	for _, frame in ipairs(env._frames) do
+		for _, region in ipairs({ frame:GetRegions() }) do
+			regions = regions + 1
+			local texture = region.GetTexture and region:GetTexture()
+			if type(texture) == "string" and texture:find("Tray\\Cap", 1, true) then caps = caps + 1 end
+		end
+	end
+	return frames, regions, caps
+end
+
+local function Shown(row)
+	return row.tray ~= nil and row.tray:IsShown() and row.framed == true
+end
+
+local function Hidden(row)
+	return (row.tray == nil or not row.tray:IsShown()) and not row.framed
+end
+
+local function Rails(row)
+	local n = 0
+	for _, rail in ipairs(row.rails or {}) do if rail[1]:IsShown() then n = n + 1 end end
+	return n
+end
+
+local function Cool(env, spells)
+	env._cdm.cooldown = env._cdm.cooldown or {}
+	for spell in pairs(env._cdm.cooldown) do if spell >= 2000 and spell < 3000 then env._cdm.cooldown[spell] = nil end end
+	for _, spell in ipairs(spells) do env._cdm.cooldown[spell] = { active = true } end
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+end
+
+-- 1. The setting: off by default, a toggle on the Utility cooldowns rows, shown under Medallions while the row is
+-- KstyleUI icons and not vertical.
+do
+	local env, K, ns, Write = New(nil)
+	assert(ns.Settings.defaults.utility.frame == false, "Tray frame is off by default")
+	assert(ns.Settings.defaults.essential.frame == nil, "the essential row has no tray frame")
+	local row = K.Options.Row("Cooldowns", "utility.frame")
+	assert(row and row.type == "toggle", "Tray frame is a toggle")
+	assert(K.Options.Row("Cooldowns", "essential.frame") == nil, "no Tray frame row on the essential row")
+	local section = K.Store.Module("Cooldowns")
+	assert(row.showWhen(section), "shown under Medallions on the mirror")
+	section.utility.vertical = true
+	assert(not row.showWhen(section), "hidden while the row is vertical, which has no tray")
+	section.utility.vertical = false
+	section.path = "reskin"
+	assert(not row.showWhen(section), "hidden on Blizzard's restyled row, which cannot draw it")
+	section.path = "mirror"
+	Write("style", "frames", "HudStyle")
+	assert(not row.showWhen(section), "hidden under Frames")
+	Write("style", "medallions", "HudStyle")
+	assert(ns.Settings.Read().utility.frame == false, "reads false while unset")
+	Clean(env, K, "setting")
+end
+
+-- 2. Off: no frame, no rail change and no cap art; the frames and regions made equal a profile that never saved the
+-- key, and a framed row under Frames, where the tray resolves off.
+local baseline = { Counts((New(PLAIN))) }
+do
+	local env, K, ns = New({ frame = false, columns = 8, rows = 1, growth = "left" })
+	local row = ns.Mirror.Row("utility")
+	assert(row.tray == nil and row.framed == nil, "off, no tray frame is built")
+	local got = { Counts(env) }
+	assert(got[1] == baseline[1] and got[2] == baseline[2], "off, the frames and regions made equal the baseline: " .. got[1] .. "/" .. got[2] .. " against " .. baseline[1] .. "/" .. baseline[2])
+	assert(got[3] == 0 and baseline[3] == 0, "off, no texture names the cap art")
+	Clean(env, K, "off")
+	local framesBase = { Counts((New(UNFRAMED, { style = "frames" }))) }
+	local fenv, FK, fns = New(TRAY, { style = "frames" })
+	assert(FK.HudStyle.Current() == "frames", "the Frames run is under Frames")
+	local frow = fns.Mirror.Row("utility")
+	assert(frow.cfg.frame == false and frow.tray == nil, "under Frames the tray resolves off and nothing is built")
+	local fgot = { Counts(fenv) }
+	assert(fgot[3] == 0, "under Frames no cap art loads")
+	assert(fgot[1] == framesBase[1], "under Frames a framed row makes the frames an unframed one makes: " .. fgot[1] .. " against " .. framesBase[1])
+	Clean(fenv, FK, "Frames")
+end
+
+-- 3. On: parented to the holder at its level, under the icons; body, hairlines and caps as COOLDOWN_TRAY sizes them;
+-- the right cap mirrored; no rail even with several medals cooling; one frame and five textures more than off.
+local env, K, ns, Write = New(TRAY)
+local Layouts, Widgets = K.Setup.Layouts, K.Widgets
+local TRAY_SIZES = Layouts.COOLDOWN_TRAY
+local row = ns.Mirror.Row("utility")
+assert(K.HudStyle.Current() == "medallions" and ns.Path.Get("utility") == "mirror", "the tray runs on the mirror under Medallions")
+assert(row.cfg.frame == true and Shown(row), "the tray frame is built and shown")
+local frame = row.tray
+assert(frame:GetParent() == row.holder, "the frame is the holder's child")
+assert(frame:GetFrameLevel() == row.holder:GetFrameLevel() and row.content:GetFrameLevel() > frame:GetFrameLevel(), "the frame stands at the holder's level, under the icons")
+assert(frame:IsMouseEnabled() ~= true, "the frame takes no mouse")
+do
+	local benv, _, bns = New(UNFRAMED)
+	local base, got = { Counts(benv) }, { Counts(env) }
+	local railed, framedRails = 2 * #(bns.Mirror.Row("utility").rails or {}), 2 * #(row.rails or {})
+	assert(framedRails == 0, "the framed row never builds a rail")
+	assert(got[1] == base[1] + 1 and got[2] == base[2] - railed + 5, "on, one frame and five textures more than the same row unframed, less its rail: " .. got[1] .. "/" .. got[2] .. " against " .. base[1] .. "/" .. base[2] .. " with " .. railed .. " rail textures")
+	assert(got[3] == 2, "both caps draw the one cap file, got " .. got[3])
+end
+local function Box(region)
+	return region:GetLeft(), region:GetBottom(), region:GetRight(), region:GetTop()
+end
+local function Check(label)
+	local unit = Widgets.Snap(frame, 1)
+	local hl, hb, hr, ht = Box(row.holder)
+	local fl, fb, fr, ft = Box(frame)
+	Near(fl, hl - Widgets.Snap(row.holder, TRAY_SIZES.padX), label .. ": the body's left is the grid's less its pad")
+	Near(fr, hr + Widgets.Snap(row.holder, TRAY_SIZES.padX), label .. ": the body's right is the grid's plus its pad")
+	Near(fb, hb - Widgets.Snap(row.holder, TRAY_SIZES.padY), label .. ": the body's bottom is the grid's less its pad")
+	Near(ft, ht + Widgets.Snap(row.holder, TRAY_SIZES.padY), label .. ": the body's top is the grid's plus its pad")
+	local body = frame.body
+	assert(body:GetDrawLayer() == "BACKGROUND", label .. ": the body is in the background layer")
+	local bl, bb, br, bt = Box(body)
+	assert(bl == fl and bb == fb and br == fr and bt == ft, label .. ": the body fills the frame")
+	assert(body:GetTexture() == (K.Tokens.Texture("barFlat")), label .. ": the body is the flat bar texture")
+	local r, g, b, a = body:GetVertexColor()
+	local er, eg, eb, ea = Widgets.Rgba("medSocket", 0.5)
+	assert(r == er and g == eg and b == eb and math.abs(a - ea) < 1e-6, label .. ": the body is tinted the socket colour at half alpha")
+	local line = Widgets.Border(frame)
+	for i, edge in ipairs(frame.edges) do
+		local el, eb2, er2, et = Box(edge)
+		Near(el, fl, label .. ": hairline " .. i .. " starts at the body's left")
+		Near(er2, fr, label .. ": hairline " .. i .. " ends at the body's right")
+		Near(et - eb2, line, label .. ": hairline " .. i .. " is one border thick")
+		if i == 1 then Near(et, ft, label .. ": the first hairline runs along the top") else Near(eb2, fb, label .. ": the second hairline runs along the bottom") end
+	end
+	local cap, overlap, drop = Widgets.Snap(frame, TRAY_SIZES.cap), Widgets.Snap(frame, TRAY_SIZES.overlap), Widgets.Snap(frame, TRAY_SIZES.drop)
+	local left, right = frame.caps[1], frame.caps[2]
+	for i, quad in ipairs({ left, right }) do
+		assert(quad:GetDrawLayer() == "ARTWORK", label .. ": cap " .. i .. " draws over the body")
+		assert(quad:GetTexture() == (K.Tokens.Texture("trayCap")), label .. ": cap " .. i .. " is the trayCap art")
+		local ql, qb, qr, qt = Box(quad)
+		Near(qr - ql, cap, label .. ": cap " .. i .. " is 76 wide")
+		Near(qt - qb, cap, label .. ": cap " .. i .. " is 76 tall")
+		Near(qb, fb - drop, label .. ": cap " .. i .. " hangs 10 below the body")
+	end
+	Near(select(3, Box(left)), fl + overlap, label .. ": the left cap overlaps the body's left end by 10")
+	Near(select(1, Box(right)), fr - overlap, label .. ": the right cap overlaps the body's right end by 10")
+	local a1, a2 = left:GetTexCoord()
+	local b1, b2, b3, b4 = right:GetTexCoord()
+	assert(not (a1 == 1 and a2 == 0), label .. ": the left cap draws the art as baked")
+	assert(b1 == 1 and b2 == 0 and b3 == 0 and b4 == 1, label .. ": the right cap draws it mirrored, got " .. tostring(b1) .. ", " .. tostring(b2) .. ", " .. tostring(b3) .. ", " .. tostring(b4))
+	assert(unit > 0, label .. ": the frame has a scale")
+end
+Check("on")
+Cool(env, { 2004, 2005, 2006 })
+assert(Rails(row) == 0, "the framed tray draws no rail under three cooling medals, got " .. Rails(row))
+Clean(env, K, "on")
+
+-- The tray switched off: no frame and the rail is back; on again: the frame returns without a second build.
+Write("utility.frame", false)
+assert(Hidden(row) and row.tray == frame, "switched off, the frame hides and is kept")
+assert(Rails(row) == 1, "switched off, the medals stand on their rail again, got " .. Rails(row))
+Write("utility.frame", true)
+assert(Shown(row) and row.tray == frame and Rails(row) == 0, "switched on again, the same frame shows and the rail goes")
+Check("on again")
+
+-- A scale change lays it out again at the new scale.
+K.Callbacks.Fire("ScaleChanged")
+env.RunTimers()
+assert(Shown(row), "a scale change keeps the frame")
+Check("after a scale change")
+
+-- 4. Blizzard's restyled row cannot draw it: the frame hides on path = reskin and returns on the mirror.
+Write("path", "reskin")
+assert(ns.Path.Get("utility") == "reskin" and Hidden(row), "on Blizzard's restyled row the frame hides")
+Write("path", "mirror")
+assert(ns.Path.Get("utility") == "mirror" and Shown(row), "back on the mirror the frame shows")
+Check("back on the mirror")
+
+-- 5. Frames: the tray resolves off and the frame hides; Medallions brings it back.
+Write("style", "frames", "HudStyle")
+assert(row.cfg.frame == false and Hidden(row), "under Frames the frame hides")
+Write("style", "medallions", "HudStyle")
+assert(Shown(row), "back under Medallions the frame shows")
+
+-- 6. A vertical row has no tray.
+Write("utility.vertical", true)
+assert(Hidden(row), "a vertical row hides the frame")
+Write("utility.vertical", false)
+assert(Shown(row), "a horizontal row shows it again")
+
+-- 7. Disabling the module hides it; enabling shows it again.
+K.Modules.Disable("Cooldowns")
+env.RunTimers()
+assert(Hidden(row), "the disabled module hides the frame")
+C.Enable(env, K)
+env.RunTimers()
+row = ns.Mirror.Row("utility")
+assert(Shown(row), "the enabled module shows it again")
+Check("re-enabled")
+Clean(env, K, "paths, style, vertical, disable")
+
+-- 8. A failed mirror: with Only while cooling off, an unreadable potion (in a row wide enough to track it) sends the
+-- row to Blizzard's viewer, and the frame goes with it.
+do
+	local sample = Sample()
+	sample[212] = { spellCategoryID = 30, category = U }
+	local fenv, FK, fns = New({ frame = true, columns = 12, rows = 1, growth = "left" }, { cooldowns = sample, setup = function(game)
+		game.C_Spell.GetLastCategoryCooldownSource = function() return nil, 5512 end
+		game.C_Spell.GetItemCooldown = function()
+			return { startTime = game.Secret(5), duration = 120, modRate = 1, isEnabled = true, isActive = true, isOnGCD = false }
+		end
+	end })
+	local frow = fns.Mirror.Row("utility")
+	assert(fns.Path.Get("utility") == "reskin", "the unreadable potion fails the mirror")
+	assert(Hidden(frow), "the failed mirror hides the frame")
+	Clean(fenv, FK, "failed mirror")
+end
+
+-- 9. First show: the holder hidden by a Shown rule while the frame is built, toggled and laid out, then shown;
+-- every shown texture has a valid rect.
+local function Undrawn(region, into)
+	for _, r in ipairs({ region:GetRegions() }) do
+		if r:IsVisible() and r:GetObjectType() == "Texture" and not r:IsRectValid() then into[#into + 1] = r end
+	end
+	for _, child in ipairs({ region:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+do
+	local henv, HK, hns, Set = New(TRAY, { layouts = { Default = { ["cooldowns.utility"] = { shown = "combat" } } } })
+	local hrow = hns.Mirror.Row("utility")
+	assert(not hrow.holder:IsShown() and hrow.framed, "out of combat the Shown rule hides the holder of a framed row")
+	local function Seen(label)
+		assert(hrow.holder:IsVisible() and hrow.tray:IsVisible(), label .. ": the holder and frame show")
+		local undrawn = Undrawn(hrow.holder, {})
+		assert(#undrawn == 0, label .. ": " .. #undrawn .. " shown textures have an invalid rect, the first " .. tostring(undrawn[1] and (undrawn[1]:GetTexture() or "a colour fill")))
+		for _, cap in ipairs(hrow.tray.caps) do assert(cap:IsVisible(), label .. ": the caps draw") end
+	end
+	Cool(henv, { 2004 })
+	henv.SetCombat(true)
+	Seen("built hidden, shown by combat")
+	henv.SetCombat(false)
+	Set("utility.frame", false)
+	Set("utility.frame", true)
+	Cool(henv, { 2004, 2005 })
+	henv.SetCombat(true)
+	Seen("toggled while hidden, then shown")
+	Clean(henv, HK, "first show")
+end
+
+-- 10. The settings preview draws the tray behind its utility row on the mirror, narrows the row so body and caps fit
+-- the pane, and leaves the caps room above and below; off, or on Blizzard's restyled row, it draws none and the rows
+-- stand as before.
+do
+	local penv, PK, pns, Set = New(PLAIN)
+	local pane = penv.CreateFrame("Frame", nil, penv.UIParent)
+	pane:SetSize(400, 600)
+	pane:SetPoint("TOPLEFT", penv.UIParent, "TOPLEFT", 0, 0)
+	local preview = pns.Preview.Build(pane)
+	local utility, buffs, essential = preview.rows.utility, preview.rows.buffs, preview.rows.essential
+	local function Gaps()
+		return essential.holder:GetBottom() - utility.holder:GetTop(), utility.holder:GetBottom() - buffs.holder:GetTop()
+	end
+	local plainAbove, plainBelow = Gaps()
+	assert(utility.tray == nil, "off, the preview builds no tray")
+	Set("utility.frame", true)
+	preview:Refresh()
+	assert(Shown(utility), "on, the preview draws the tray")
+	local side, above, below = pns.Tray.Reach(pns.Settings.current.utility)
+	Near(side, TRAY_SIZES.padX + TRAY_SIZES.cap - TRAY_SIZES.overlap, "the caps reach 76 beyond the grid")
+	Near(below, TRAY_SIZES.padY + TRAY_SIZES.drop, "the caps hang 12 below the grid")
+	assert(pns.Grid.Size(utility.cfg) <= 400 - 2 * side + 1e-9, "the framed row narrows to fit the pane with its caps, got " .. pns.Grid.Size(utility.cfg))
+	assert(pns.Settings.current.utility.columns == 8, "narrowing the preview's copy leaves the setting alone")
+	local framedAbove, framedBelow = Gaps()
+	assert(framedAbove - plainAbove >= above - 1 and framedBelow - plainBelow >= below - 1, "the rows stand apart to leave the caps room: " .. framedAbove - plainAbove .. " above and " .. framedBelow - plainBelow .. " below")
+	assert(Rails(utility) == 0, "the preview's framed row draws no rail")
+	Set("path", "reskin")
+	preview:Refresh()
+	assert(Hidden(utility), "on Blizzard's restyled row the preview draws no tray")
+	local reskinAbove, reskinBelow = Gaps()
+	assert(math.abs(reskinAbove - plainAbove) < 1e-6 and math.abs(reskinBelow - plainBelow) < 1e-6, "without the tray the rows stand as before")
+	Clean(penv, PK, "preview")
+end
+
+print("cooldowns tray frame: off builds nothing; on draws body, hairlines and mirrored caps behind the mirrored row, hides on every other path and draws on first show")
