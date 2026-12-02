@@ -6,11 +6,12 @@ Without Pillow: the tokens in Core/Tokens.lua name each file with the flipbook g
 under its size cap. With NumPy and Pillow: every texture is white wherever it has light; each flow cell's outer texel is
 clear, nothing is lit inside 0.40 of the half-size or beyond 0.70 (0.66 for the stills), and at least three quarters of
 the light lies in the designed band from 0.45 to 0.62; no step of each loop, the wrap included, is more than twice the
-median, and it starts on a cell near its mean, since Calm and Off hold that first cell; each still's thinnest stroke is
-at least 4 texels wide, one root unit at 1080p. The gauge is clear within 38 degrees of 6 o'clock, its centre line sits
-at 0.88 of the half-size and its stroke is 5 to 7 texels (two root units on its 148-unit quad); swept as the engine's
-Radial fill from 40 degrees past 6 o'clock, or through the three clip bars of the fallback, which together cover every
-lit texel, the lit share of the ring equals the power within 1%, and the fallback shows nothing at 0% and all at 100%.
+median, every step changes at least 1% of the mean light, and it starts on a cell near its mean, since Calm and Off
+hold that first cell; each still's thinnest stroke is at least 4 texels wide, one root unit at 1080p. The gauge is clear
+within 38 degrees of 6 o'clock, its centre line sits at 0.88 of the half-size and its stroke is 5 to 7 texels (two root
+units on its 148-unit quad); swept as the engine's Radial fill from 40 degrees past 6 o'clock, or through the three clip
+bars of the fallback, which together cover every lit texel, the lit share of the ring equals the power within 1%, and
+the fallback shows nothing at 0% and all at 100%.
 """
 
 import importlib.util
@@ -143,6 +144,9 @@ class EnergySheets(unittest.TestCase):
                 self.assertLessEqual(max(steps), 2 * typical, "no step in the loop jumps")
                 means = [c.mean() for c in cells]
                 loop = sum(means) / 32
+                # Full motion must move: every step changes at least 1% of the mean light (the first bake's least, Rays,
+                # is 2.2%), so a frozen sheet or a repeated cell fails.
+                self.assertGreaterEqual(min(steps), 0.01 * loop, "every step of the loop moves")
                 self.assertLess(abs(means[0] - loop), 0.25 * loop, "the first cell, held by Calm and Off, is near the loop's mean")
 
     def test_stills(self):

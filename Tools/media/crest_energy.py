@@ -445,6 +445,7 @@ def bake(work, out, names):
 def main():
     import argparse
     import contextlib
+    import importlib.util
     import os
     import shutil
     import subprocess
@@ -464,6 +465,10 @@ def main():
     unknown = sorted(set(names) - set(CHARACTERS) - set(STILLS))
     if unknown:
         parser.error("unknown names: " + ", ".join(unknown))
+    # The bake needs NumPy and Pillow; find out before Blender spends minutes rendering.
+    missing = [module for module in ("numpy", "PIL") if importlib.util.find_spec(module) is None]
+    if missing:
+        parser.error("the bake needs " + " and ".join(missing) + " in this Python")
     for folder in ("Energy", "Power"):
         (args.out / folder).mkdir(parents=True, exist_ok=True)
     # The full-size renders stay only where --work names; otherwise they go with their temporary folder, bake or fail.
