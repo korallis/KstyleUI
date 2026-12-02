@@ -1,4 +1,4 @@
--- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a dark body with a mirrored forged cap at each end behind the mirrored utility row under Medallions: off it builds nothing and loads no art; on it is parented to the holder under the icons, the body is the grid plus its pads with a hairline above and below, each 76-unit cap overlaps a body end by 10 and hangs 10 below it, the right cap is the left mirrored, and no rail draws; it hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the caps.
+-- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a dark body with a mirrored forged cap at each end behind the mirrored utility row under Medallions: off it builds nothing and loads no art; on it is parented to the holder under the icons, the body is the grid plus its pads with a hairline above and below, each 76-unit cap overlaps a body end by 10 and hangs 10 below it, the right cap is the left mirrored, and no rail draws; it hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the caps; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local U = C.CATEGORY.Utility
 
@@ -325,6 +325,47 @@ do
 	local reskinAbove, reskinBelow = Gaps()
 	assert(math.abs(reskinAbove - plainAbove) < 1e-6 and math.abs(reskinBelow - plainBelow) < 1e-6, "without the tray the rows stand as before")
 	Clean(penv, PK, "preview")
+end
+
+-- 11. Off, the frame does no work: shown once and switched off, a new icon size lays nothing out on it; shown again
+-- and the module disabled, a HUD scale change lays nothing out on it either.
+do
+	local wenv, WK, wns, Set = New(TRAY)
+	local wrow = wns.Mirror.Row("utility")
+	local tray = wrow.tray
+	assert(Shown(wrow), "the tray shows before it is switched off")
+	local work = 0
+	for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "SetWidth", "SetHeight" }) do
+		local original = tray[method]
+		tray[method] = function(self, ...)
+			work = work + 1
+			return original(self, ...)
+		end
+	end
+	local Fill = WK.Widgets.Fill
+	WK.Widgets.Fill = function(region, ...)
+		if region == tray then work = work + 1 end
+		return Fill(region, ...)
+	end
+	Set("utility.frame", false)
+	assert(Hidden(wrow), "switched off, the tray hides")
+	local hiding = work
+	local size = wns.Settings.Read().utility.size
+	Set("utility.size", size + 6)
+	assert(wrow.cfg.size == size + 6, "the icon size changed")
+	assert(work == hiding, "switched off, a new icon size lays out the hidden tray " .. work - hiding .. " times")
+	Set("utility.frame", true)
+	assert(Shown(wrow) and wrow.tray == tray, "switched on again, the same frame shows")
+	WK.Modules.Disable("Cooldowns")
+	wenv.RunTimers()
+	assert(Hidden(wrow), "the disabled module hides the tray")
+	hiding = work
+	Set("uiScale", 1.25, "Appearance")
+	assert(work == hiding, "with Cooldowns disabled, a HUD scale change lays out the hidden tray " .. work - hiding .. " times")
+	Set("utility.size", size)
+	assert(work == hiding, "with Cooldowns disabled, a new icon size lays out the hidden tray " .. work - hiding .. " times")
+	WK.Widgets.Fill = Fill
+	Clean(wenv, WK, "no work while off")
 end
 
 print("cooldowns tray frame: off builds nothing; on draws body, hairlines and mirrored caps behind the mirrored row, hides on every other path and draws on first show")

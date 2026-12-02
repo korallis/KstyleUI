@@ -1,4 +1,4 @@
--- Tray.lua: the utility row's optional frame, a dark body with a mirrored forged cap at each end, built on first use and drawn only while the row mirrors under Medallions.
+-- Tray.lua: the utility row's optional frame, a dark body with a mirrored forged cap at each end, built on first use, drawn only while the row mirrors under Medallions, and anchored with plain points so it does no work while hidden.
 local _, ns = ...
 
 local K = KstyleUI
@@ -13,7 +13,10 @@ local function Lay(row)
 	local frame, tray = row.tray, Layouts.COOLDOWN_TRAY
 	local line, cap = Widgets.Border(frame), Widgets.Snap(frame, tray.cap)
 	local overlap, drop = Widgets.Snap(frame, tray.overlap), Widgets.Snap(frame, tray.drop)
-	Widgets.Fill(frame, row.holder, -tray.padX, -tray.padY, -tray.padX, -tray.padY)
+	local padX, padY = Widgets.Snap(frame, tray.padX), Widgets.Snap(frame, tray.padY)
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", row.holder, "TOPLEFT", -padX, padY)
+	frame:SetPoint("BOTTOMRIGHT", row.holder, "BOTTOMRIGHT", padX, -padY)
 	for i, edge in ipairs(frame.edges) do
 		local side = i == 1 and "TOP" or "BOTTOM"
 		edge:ClearAllPoints()
