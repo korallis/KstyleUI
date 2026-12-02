@@ -42,6 +42,8 @@ OUTLINE = 3
 ORTHO, CAMERA_X, CAMERA_Z = 2.0215, 0.0846, -0.0494
 # The plinth's lower course: its centre and half-length along x, before the plinth turns.
 PLINTH = (0.09, 0.91)
+# The full-size render's name, apart from the shipped Cap.png so neither overwrites the other when --work and --out meet.
+RENDERED = "CapRender.png"
 # Alpha below this is cut before the outline grows the silhouette: Lanczos rings up to 4/255 beyond a hard edge.
 CUT = 6 / 255
 # Plate and dark steel as fractions of steelDim's linear value.
@@ -240,7 +242,7 @@ def scene(out, steel_hex, gilt_hex):
     light("rim", (-2.6, 2.4, 2.2), 1500, (0.66, 0.78, 1.0), 2.0)
     light("fill", (-1.8, -3.0, 0.2), 70, (0.8, 0.86, 1.0), 3.0)
 
-    s.render.filepath = str(Path(out) / "Cap.png")
+    s.render.filepath = str(Path(out) / RENDERED)
     bpy.ops.render.render(write_still=True)
 
 
@@ -258,7 +260,7 @@ def bake(work, out, outline_hex):
         image = Image.fromarray(channel.astype(np.float32), "F").resize((SIZE, SIZE), Image.LANCZOS)
         return np.asarray(image, np.float64)
 
-    with Image.open(Path(work) / "Cap.png") as image:
+    with Image.open(Path(work) / RENDERED) as image:
         src = np.asarray(image.convert("RGBA"), np.float64) / 255
     # Premultiplied, in linear light, so the soft edges carry no dark or light fringe.
     alpha = src[..., 3]

@@ -7,7 +7,7 @@ its lower 68 units, so the top 27 rows are clear, 2 texels are clear at the othe
 reaches within 6 texels (two root units) of the top of its 68, of both sides and of the bottom; RGB is zero where alpha
 is zero; the silhouette's outer 3 texels (one root unit) are the dark outline; the cap is dark steel with pale
 catch-lights and gilt kept to its trims; it is modelled facing right for the left end, so the wing rises on its left and
-the plinth's inner end runs to its right edge, under the tray.
+the plinth's inner end runs to its right edge, under the tray; the figure and its plinth are one silhouette.
 """
 
 import hashlib
@@ -131,6 +131,26 @@ class CapArt(unittest.TestCase):
             run = run + 1 if row else 0
             longest = max(longest, run)
         self.assertGreaterEqual(longest, 24, "the plinth must run unbroken to the inner edge")
+
+    def test_the_warden_stands_on_its_plinth_in_one_piece(self):
+        import numpy as np
+
+        # Every solid texel joins the plinth's bottom row through solid edge neighbours, so a gap above the plinth fails.
+        solid = self.alpha >= 0.5
+        base = SIZE - 1 - np.argmax(solid[::-1].any(1))
+        reached = np.zeros_like(solid)
+        reached[base] = solid[base]
+        while True:
+            grown = reached.copy()
+            grown[1:] |= reached[:-1]
+            grown[:-1] |= reached[1:]
+            grown[:, 1:] |= reached[:, :-1]
+            grown[:, :-1] |= reached[:, 1:]
+            grown &= solid
+            if (grown == reached).all():
+                break
+            reached = grown
+        self.assertEqual(int((solid & ~reached).sum()), 0, "the figure must join its plinth in one silhouette")
 
 
 if __name__ == "__main__":
