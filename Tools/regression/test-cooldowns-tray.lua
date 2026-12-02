@@ -324,6 +324,33 @@ do
 	Clean(e, k, "unreadable potion")
 end
 do
+	local sample = Sample()
+	sample[212] = { spellID = 2012, spellCategoryID = 30, category = U }
+	local item
+	local e, k, n, set = New(TRAY, function(game)
+		game.C_Spell.GetLastCategoryCooldownSource = function() return nil, 5512 end
+		game.C_Spell.GetItemCooldown = function() return item end
+	end, sample)
+	set("rules.sound", "2012")
+	set("readySound", "ready")
+	local tray = n.Mirror.Row("utility")
+	local potion
+	for i = 1, tray.count do if tray.icons[i].entry.categoryID == 30 then potion = tray.icons[i] end end
+	item = { startTime = 990, duration = 120, modRate = 1, isEnabled = true, isActive = true, isOnGCD = false }
+	e.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(potion and Shown(potion) and #e._sounds == 0, "a readable cooling potion shows")
+	item.startTime = e.Secret(990)
+	e.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(Quiet(potion) and #e._sounds == 0, "a potion whose timer turns unreadable leaves the tray without the ready sound, got " .. #e._sounds)
+	item.startTime = 990
+	e.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(Shown(potion) and #e._sounds == 0, "readable again and still cooling, it returns")
+	e._time = 1200
+	e.FireEvent("SPELL_UPDATE_COOLDOWN")
+	assert(Quiet(potion) and #e._sounds == 1 and e._sounds[1] == 8960, "its real ready plays the sound once, got " .. #e._sounds)
+	Clean(e, k, "potion timer lost and found")
+end
+do
 	local e, k, n = Potion(nil)
 	assert(n.Path.Get("utility") == "reskin", "with the switch off an unreadable potion sends the row to Blizzard's viewer, as before")
 	Clean(e, k, "unreadable potion, switch off")

@@ -225,6 +225,7 @@ local function ItemFail(row, icon, why)
 		ns.Log(row.group .. ": " .. why .. ", so that item stays out of the row")
 	end
 	icon.cooldown:Clear()
+	icon.coolingTrusted = false
 	Cooling(row, icon, false)
 end
 
