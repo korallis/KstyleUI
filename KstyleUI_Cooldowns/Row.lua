@@ -1,4 +1,4 @@
--- Row.lua: a holder of KstyleUI icon buttons placed on the grid (two rows may differ in count and icon size; a centre gap splits a row into two halves, each with its own rail, a hidden spell's place closing toward the middle within its half), shared by the cooldown rows and the preview, each icon dressed by its spell rules (recharge swipe and countdown included) and hidden or faded by them, by its form, an unknown talent or a missing item (Close gaps re-places the rest); past the grid, a "+N" chip one socket left of the tracked buffs' full row, away from the combat cluster, lists the rest on hover.
+-- Row.lua: a holder of KstyleUI icon buttons placed on the grid (two rows may differ in count and icon size; a centre gap splits a row into two halves, each with its own rail, a hidden spell's place closing toward the middle within its half; Only while cooling tracks up to 24 spells and stands only those proven cooling or recharging in the grid, the rest held at alpha 0 with no mouse and their face, proc and ready glow stopped, those past the grid parked where they were; the holder lays its textures out again on each show while a split, the tray or Only while cooling is on), shared by the cooldown rows and the preview, each icon dressed by its spell rules (recharge swipe and countdown included) and hidden or faded by them, by its form, an unknown talent or a missing item (Close gaps re-places the rest); past the grid, a "+N" chip one socket left of the tracked buffs' full row, away from the combat cluster, lists the rest on hover.
 local _, ns = ...
 
 local K = KstyleUI
@@ -14,6 +14,7 @@ local COOLDOWN_GROUPS = ns.Settings.COOLDOWN_GROUPS
 local EMPTY = ns.Rules.EMPTY
 local SWIPE_ALPHA = 0.65
 local RAIL = { 0.16, 0.06 }
+local TRACKED = 24
 local styleCooldown
 
 local function StyleCooldown(icon, real)
@@ -30,6 +31,15 @@ local function Countdown(cooldown, group, rule)
 	local current = ns.Settings.current
 	local tenths = rule.decimals and (tonumber(rule.decimals) or current.decimalBelow) or nil
 	Style.Countdown(cooldown, group == "essential", false, tenths, rule.threshold and Style.Hex(Rules.Colour(rule.threshold, "threshold")), current.thresholdBelow)
+end
+
+function Row.Tracked(cfg)
+	local capacity = Grid.Capacity(cfg)
+	return cfg.onlyCooling == true and math.max(capacity, TRACKED) or capacity
+end
+
+function Row.Face(icon)
+	Style.Face(icon, not icon.hushed and icon.entry or nil)
 end
 
 function Row.New(parent, group, cfg)
@@ -70,8 +80,9 @@ end
 function Row:Recharge(icon, dress)
 	local charge, rule, cfg = icon.chargeCooldown, icon.rule or EMPTY, self.cfg
 	if not charge then return end
-	local idle = not icon.onCooldown
-	local swipe, numbers = rule.chargeSwipe ~= nil and idle, rule.chargeTimer ~= nil and idle and cfg.timer and not cfg.countOnly
+	local only = cfg.onlyCooling == true
+	local idle = not (icon.onCooldown and (not only or icon.coolingTrusted == true))
+	local swipe, numbers = rule.chargeSwipe ~= nil and idle, (only or rule.chargeTimer ~= nil) and idle and cfg.timer and not cfg.countOnly
 	if (icon.rechargeSwipe or false) ~= swipe then
 		icon.rechargeSwipe = swipe
 		charge:SetDrawSwipe(swipe)
@@ -108,7 +119,7 @@ function Row:Look(icon)
 	if (icon.countOnly or false) ~= bare then
 		icon.countOnly = bare
 		icon.icon:SetAlpha(bare and 0 or 1)
-		Style.Face(icon, icon.entry)
+		Row.Face(icon)
 	end
 	Countdown(cooldown, group, rule)
 	Style.TextColour(icon.countdown, rule.timerColour, "slotNumber")
@@ -166,23 +177,30 @@ local function Outside(form)
 end
 
 function Row:Visible(icon)
-	local rule, current = icon.rule or EMPTY, ns.Settings.current
+	local rule, current, only = icon.rule or EMPTY, ns.Settings.current, self.cfg.onlyCooling == true
 	local cooling = icon.onCooldown == true
-	local ready = not cooling and not (icon.recharging and not rule.spent)
-	local hidden = (rule.hide or rule.form and Outside(rule.form) or type(rule.talent) == "string" and not Rules.Known(rule.talent) or icon.missing and self.cfg.hideMissing or rule.hideCooling and cooling or rule.hideReady and ready or rule.hideUnusable and (cooling or icon.castable == false)) and true or false
-	local alpha = hidden and 0 or rule.fade and cooling and current.fadeAlpha or 1
+	local proven = cooling and (not only or icon.coolingTrusted == true)
+	local ready = not proven and not (icon.recharging and not rule.spent)
+	local hidden = (rule.hide or rule.form and Outside(rule.form) or type(rule.talent) == "string" and not Rules.Known(rule.talent) or icon.missing and self.cfg.hideMissing or rule.hideCooling and cooling or rule.hideReady and ready or rule.hideUnusable and (cooling or icon.castable == false) or only and ready) and true or false
+	local quiet = hidden or icon.parked == true
+	local alpha = quiet and 0 or rule.fade and cooling and current.fadeAlpha or 1
 	if (icon.ruleAlpha or 1) ~= alpha then
 		icon.ruleAlpha = alpha
 		icon:SetAlpha(alpha)
 	end
-	if icon.ruleHidden ~= hidden then
-		icon.ruleHidden = hidden
-		Style.Mouse(icon, current.tooltips and not hidden)
+	if icon.ruleHidden ~= quiet then
+		icon.ruleHidden = quiet
+		Style.Mouse(icon, current.tooltips and not quiet)
 	end
-	local gap = hidden and (current.closeGaps or rule.shift) and true or false
+	local gap = hidden and (current.closeGaps or rule.shift or only) and true or false
 	if (icon.ruleGap or false) ~= gap then
 		icon.ruleGap = gap
 		self.placeOwed = true
+	end
+	local hushed = only and quiet
+	if (icon.hushed or false) ~= hushed then
+		icon.hushed = hushed
+		if self.hush then self.hush(self, icon) end
 	end
 end
 
@@ -207,6 +225,17 @@ local function Split(cfg)
 	return type(columns) == "number" and columns == columns and math.max(1, math.floor(columns + 0.5)) or 1
 end
 
+local function Watched(cfg)
+	return cfg.onlyCooling == true or cfg.frame == true or Split(cfg) ~= nil
+end
+
+local function Park(row, icon, parked)
+	if (icon.parked or false) ~= parked then
+		icon.parked = parked
+		row:Visible(icon)
+	end
+end
+
 function Row:Place()
 	local cfg, count = self.cfg, self.count
 	self.placeOwed = nil
@@ -221,9 +250,16 @@ function Row:Place()
 		self.sides = sides
 		for k in pairs(sides) do sides[k] = 0 end
 	end
+	local room, placed = cfg.onlyCooling == true and Grid.Capacity(cfg) or nil, 0
 	for i = 1, count do
 		local icon = self.icons[i]
-		if not (gaps and icon.ruleGap) then
+		local open, parked = not (gaps and icon.ruleGap), false
+		if open then
+			placed = placed + 1
+			parked = room ~= nil and placed > room
+		end
+		if room or icon.parked then Park(self, icon, parked) end
+		if open and not parked then
 			if columns then
 				local line, column = math.floor((i - 1) / columns), (i - 1) % columns
 				local side = line * 2 + column % 2 + 1
@@ -253,7 +289,7 @@ function Row:Rails()
 	for i = 1, self.count do
 		local icon = self.icons[i]
 		local _, _, _, x, y = icon:GetPoint(1)
-		if icon.medRound and not icon.ruleGap and x then
+		if icon.medRound and not icon.ruleGap and not icon.parked and x then
 			local size, line = icon.opts.size, nil
 			local half = middle and (x + size / 2 < middle and 1 or 2) or 0
 			for k = 1, n do
@@ -314,7 +350,7 @@ end
 
 function Row:SetCount(count)
 	self.requested = count
-	local capacity = Grid.Capacity(self.cfg)
+	local capacity = Row.Tracked(self.cfg)
 	local hidden = 0
 	if count > capacity then
 		hidden = count - capacity
@@ -327,6 +363,7 @@ function Row:SetCount(count)
 		local icon = self.icons[i]
 		icon.entry = nil
 		icon.onCooldown, icon.coolingEntry, icon.coolingTrusted = nil, nil, false
+		icon.parked, icon.hushed = nil, nil
 		Style.SetReady(icon, false)
 		Style.SetProc(icon, false)
 		icon:Hide()
@@ -344,8 +381,17 @@ function Row:Restyle()
 	self:Place()
 end
 
+function Row:Watch()
+	if self.watching or not Watched(self.cfg) then return end
+	self.watching = true
+	self.holder:HookScript("OnShow", function(holder)
+		if Watched(self.cfg) then Widgets.Reanchor(holder) end
+	end)
+end
+
 function Row:Apply(cfg)
 	self.cfg = cfg or self.cfg
+	self:Watch()
 	self:Resize()
 	for _, icon in ipairs(self.icons) do
 		self:StyleIcon(icon)

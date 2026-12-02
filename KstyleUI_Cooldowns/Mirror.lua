@@ -1,4 +1,4 @@
--- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (with keybinds, mirrored presses, crafted-quality pips, cooldown bars beside the tracked buff bars and a custom bar group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows.
+-- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (with keybinds, mirrored presses, crafted-quality pips, cooldown bars beside the tracked buff bars and a custom bar group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; under Only while cooling a spell counts as cooling only on proof (the cooldown event, a cooldown kept across a list change, or the widget's own sweep when it leaves out the global cooldown), leaves the moment its cooldown finishes, and an item whose timer cannot be read stays out of the row instead of sending it to Blizzard's viewer.
 local _, ns = ...
 
 local K = KstyleUI
@@ -33,6 +33,7 @@ local trinkets = { { equipSlot = 13 }, { equipSlot = 14 } }
 local swingStart, swingDuration, swingLate, swingStamp = nil, 0, false, 0
 local keysQueued, cooldownBars, chargeMax, barStamp = false, {}, {}, 0
 local held, picked, order, ordered = {}, {}, {}, false
+local carried, itemLogged = {}, {}
 
 local pcall = pcall
 
@@ -143,20 +144,21 @@ local function Glows()
 end
 
 local function Ready(row, icon)
-	local ready = icon.entry ~= nil and row.cfg.readyGlow and not icon.onCooldown and icon.usable ~= false and Glows()
+	local ready = icon.entry ~= nil and row.cfg.readyGlow and not icon.onCooldown and icon.usable ~= false and Glows() and not icon.hushed
 	Style.SetReady(icon, ready)
 end
 
 local function Cooling(row, icon, cooling, trusted)
+	local only, was = row.cfg.onlyCooling == true, icon.coolingTrusted
 	if cooling then
 		if icon.coolingEntry ~= icon.entry or not icon.onCooldown then
-			icon.coolingEntry, icon.coolingTrusted = icon.entry, false
+			icon.coolingEntry, icon.coolingTrusted = icon.entry, only and carried[icon.entry] == true
 		end
 		icon.coolingTrusted = icon.coolingTrusted or trusted == true
 	end
 	if icon.onCooldown ~= cooling then
 		if not cooling and icon.onCooldown and icon.coolingTrusted and icon.coolingEntry == icon.entry and icon.FlashReady then
-			icon:FlashReady()
+			if not only then icon:FlashReady() end
 			local kit = (icon.rule or EMPTY).sound and SOUNDKIT and SOUNDKIT[Settings.SOUNDS[Settings.current.readySound]]
 			if kit and type(PlaySound) == "function" then pcall(PlaySound, kit, "Master") end
 		end
@@ -167,16 +169,27 @@ local function Cooling(row, icon, cooling, trusted)
 		icon:Paint()
 		row:Recharge(icon)
 		row:Visible(icon)
+	elseif only and was ~= icon.coolingTrusted then
+		row:Recharge(icon)
+		row:Visible(icon)
 	end
 	Ready(row, icon)
 end
 
+local function IgnoresGCD(row, icon)
+	return not row.cfg.gcd or (icon.rule or EMPTY).noGcd ~= nil
+end
+
 local function SetCooldownState(row, icon, spell, cooldownEvent)
-	local cooling = SpellCooling(spell, cooldownEvent)
+	local cooling, trusted = SpellCooling(spell, cooldownEvent), cooldownEvent
 	if cooling == nil then
 		cooling = icon.cooling == true
+		if row.cfg.onlyCooling and not IgnoresGCD(row, icon) then
+			trusted = false
+			ns.LogOnce("onlyCooling sweep", row.group .. ": a spell's cooldown flags cannot be read and its sweep includes the global cooldown, so it waits for proof before it shows")
+		end
 	end
-	Cooling(row, icon, cooling, cooldownEvent)
+	Cooling(row, icon, cooling, trusted)
 end
 
 local function CategorySpell(entry)
@@ -202,25 +215,39 @@ local function Finite(value)
 	return not ns.IsSecret(value) and type(value) == "number" and value == value and value > -math.huge and value < math.huge
 end
 
+local function ItemFail(row, icon, why)
+	if not row.cfg.onlyCooling then
+		Fail(row.group, why)
+		return
+	end
+	if not itemLogged[why] then
+		itemLogged[why] = true
+		ns.Log(row.group .. ": " .. why .. ", so that item stays out of the row")
+	end
+	icon.cooldown:Clear()
+	icon.coolingTrusted = false
+	Cooling(row, icon, false)
+end
+
 local function ItemTimer(row, icon, start, duration, rate, enabled, active, gcd, cooldownEvent)
 	if not (Finite(start) and Finite(duration) and Finite(rate)) or start < 0 or duration < 0 or rate <= 0 then
-		Fail(row.group, "item cooldown timing is secret or invalid")
+		ItemFail(row, icon, "item cooldown timing is secret or invalid")
 		return
 	end
 	if ns.IsSecret(enabled) or type(enabled) ~= "boolean" or ns.IsSecret(active) or type(active) ~= "boolean" then
-		Fail(row.group, "item cooldown flags cannot be read")
+		ItemFail(row, icon, "item cooldown flags cannot be read")
 		return
 	end
 	local onGCD = false
 	if cooldownEvent then
 		if ns.IsSecret(gcd) or (gcd ~= nil and type(gcd) ~= "boolean") then
-			Fail(row.group, "item cooldown GCD flag cannot be read")
+			ItemFail(row, icon, "item cooldown GCD flag cannot be read")
 			return
 		end
 		onGCD = gcd == true
 	end
 	if not enabled and duration > 0 then
-		Fail(row.group, "an item cooldown on hold needs the native viewer")
+		ItemFail(row, icon, "an item cooldown on hold needs the native viewer")
 		return
 	end
 	local ok, now = false, nil
@@ -229,7 +256,7 @@ local function ItemTimer(row, icon, start, duration, rate, enabled, active, gcd,
 	end
 	local finish = start + duration
 	if not ok or not Finite(now) or not Finite(finish) then
-		Fail(row.group, "item cooldown expiration cannot be read")
+		ItemFail(row, icon, "item cooldown expiration cannot be read")
 		return
 	end
 	active = enabled and active and start > 0 and duration > 0 and finish > now
@@ -239,7 +266,9 @@ local function ItemTimer(row, icon, start, duration, rate, enabled, active, gcd,
 			Fail(row.group, "Cooldown:SetCooldown is missing")
 			return
 		end
+		icon.settingDuration = true
 		local applied = pcall(set, icon.cooldown, start, duration, rate)
+		icon.settingDuration = nil
 		if not applied then
 			Fail(row.group, "SetCooldown failed for an item")
 			return
@@ -247,7 +276,14 @@ local function ItemTimer(row, icon, start, duration, rate, enabled, active, gcd,
 	else
 		icon.cooldown:Clear()
 	end
-	Cooling(row, icon, active and not onGCD, cooldownEvent)
+	local cooling = active and not onGCD
+	local proven = row.cfg.onlyCooling and cooling and icon.provenEntry == icon.entry and icon.provenStart == start and icon.provenDuration == duration
+	Cooling(row, icon, cooling, cooldownEvent or proven)
+	if not cooling then
+		icon.provenEntry = nil
+	elseif icon.coolingTrusted then
+		icon.provenEntry, icon.provenStart, icon.provenDuration = icon.entry, start, duration
+	end
 end
 
 local function EquippedCooldown(row, icon, cooldownEvent)
@@ -257,7 +293,7 @@ local function EquippedCooldown(row, icon, cooldownEvent)
 	end
 	local ok, start, duration, enable, gcd = pcall(GetInventoryItemCooldown, "player", icon.entry.equipSlot)
 	if not ok or not Finite(enable) or (enable ~= 0 and enable ~= 1) then
-		Fail(row.group, "equipped item cooldown cannot be read")
+		ItemFail(row, icon, "equipped item cooldown cannot be read")
 		return
 	end
 	ItemTimer(row, icon, start, duration, 1, enable == 1, true, gcd, cooldownEvent)
@@ -282,7 +318,7 @@ local function Cooldown(row, icon, cooldownEvent)
 		end
 		local ok, info = pcall(get, item)
 		if not ok or ns.IsSecret(info) or (info ~= nil and type(info) ~= "table") then
-			Fail(row.group, "the category item cooldown cannot be read")
+			ItemFail(row, icon, "the category item cooldown cannot be read")
 			return
 		end
 		if info then
@@ -301,7 +337,7 @@ local function Cooldown(row, icon, cooldownEvent)
 		Fail(row.group, "GetSpellCooldownDuration is missing")
 		return
 	end
-	local ok, duration = pcall(getter, spell, not row.cfg.gcd or (icon.rule or EMPTY).noGcd ~= nil)
+	local ok, duration = pcall(getter, spell, IgnoresGCD(row, icon))
 	if not ok then
 		Fail(row.group, "GetSpellCooldownDuration failed: " .. tostring(duration))
 		return
@@ -310,7 +346,11 @@ local function Cooldown(row, icon, cooldownEvent)
 		cooldown:Clear()
 		Cooling(row, icon, false)
 		return
-	elseif not SetDuration(row.group, cooldown, duration) then
+	end
+	icon.settingDuration = true
+	local set = SetDuration(row.group, cooldown, duration)
+	icon.settingDuration = nil
+	if not set then
 		return
 	end
 	SetCooldownState(row, icon, spell, cooldownEvent)
@@ -430,7 +470,7 @@ end
 
 local function Proc(row, icon)
 	local entry = icon.entry
-	local on = row.cfg.procGlow and Glows() and entry ~= nil and (Overlayed(entry.spell) or (entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
+	local on = row.cfg.procGlow and Glows() and entry ~= nil and not icon.hushed and (Overlayed(entry.spell) or (entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
 	Style.SetProc(icon, on)
 end
 
@@ -463,9 +503,15 @@ local function Hotkey(row, icon)
 	end
 end
 
+local function Hush(row, icon)
+	Row.Face(icon)
+	Proc(row, icon)
+	Ready(row, icon)
+end
+
 local function RefreshCooldownIcon(row, icon)
 	Texture(icon.icon, icon.entry)
-	Style.Face(icon, icon.entry)
+	Row.Face(icon)
 	Usable(row, icon)
 	Charges(icon)
 	Proc(row, icon)
@@ -477,7 +523,12 @@ local function OnCooldownDone(cooldown)
 	local icon = cooldown:GetParent()
 	local row = icon and icon.cooldownsRow
 	if row and icon.entry and COOLDOWN_GROUPS[row.group] and Live(row.group) then
-		if icon.entry.equipSlot or icon.entry.categoryID then
+		local only = row.cfg.onlyCooling
+		if only and icon.settingDuration then
+			return
+		elseif only and icon.coolingTrusted then
+			Cooling(row, icon, false)
+		elseif icon.entry.equipSlot or icon.entry.categoryID then
 			Cooldown(row, icon)
 		else
 			SetCooldownState(row, icon, CooldownSpell(icon.entry))
@@ -546,6 +597,11 @@ local function Match(row, icon)
 end
 
 local function AssignCooldowns(row, list)
+	local only = row.cfg.onlyCooling == true
+	for i = 1, only and row.count or 0 do
+		local icon = row.icons[i]
+		if icon.entry and icon.onCooldown and icon.coolingTrusted and icon.coolingEntry == icon.entry then carried[icon.entry] = true end
+	end
 	local count = row:SetCount(#list)
 	for i = 1, count do
 		local icon = row.icons[i]
@@ -555,6 +611,9 @@ local function AssignCooldowns(row, list)
 		end
 		if icon.entry ~= list[i] then icon.entry, icon.missing = list[i], nil end
 		Match(row, icon)
+	end
+	if only then
+		for entry in pairs(carried) do carried[entry] = nil end
 	end
 	row:Settle()
 end
@@ -568,7 +627,7 @@ end
 local function Merged(group)
 	local list, other = lists[group], OTHER[group]
 	local extra, cfg = lists[other], Settings.current[other]
-	local cap = Grid.Capacity(cfg)
+	local cap = Row.Tracked(cfg)
 	if not (cfg.overflow and extra and #extra > cap and Live(other)) then return list end
 	local out = merged[group]
 	Empty(out)
@@ -1165,6 +1224,7 @@ local function Build(group)
 		row = BarRow.New(K.Scale.Root(), Settings.current.bars)
 	else
 		row = Row.New(K.Scale.Root(), group, Settings.current[group])
+		row.hush = COOLDOWN_GROUPS[group] and Hush or nil
 	end
 	rows[group] = row
 	lists[group], scratch[group], shown[group], row.blank = {}, {}, {}, {}
@@ -1252,7 +1312,7 @@ end
 
 local function TextureIcon(_, icon)
 	Texture(icon.icon, icon.entry)
-	Style.Face(icon, icon.entry)
+	Row.Face(icon)
 end
 
 local function ItemIcon(row, icon)
@@ -1276,7 +1336,7 @@ local function ProcIcon(row, icon)
 	if ns.IsSecret(eventSpell) then
 		Proc(row, icon)
 	elseif entry and (entry.spell == eventSpell or entry.spellID == eventSpell) then
-		Style.SetProc(icon, eventShow and row.cfg.procGlow and Glows())
+		Style.SetProc(icon, eventShow and row.cfg.procGlow and Glows() and not icon.hushed)
 	end
 end
 
