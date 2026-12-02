@@ -734,6 +734,7 @@ end
 
 local function SizeBadge(hub)
 	BadgeAlpha(hub)
+	ns.SlabPower.Size()
 	local numbered = ns.Config("hubNumber") ~= false
 	if not numbered and Pinned() then
 		return
@@ -1223,6 +1224,7 @@ local function HideHub()
 	ns.SlabTarget.Update()
 	ns.SlabCrown.Update()
 	ns.Totems.Update()
+	ns.SlabPower.Update()
 end
 
 local function Hide()
@@ -1273,6 +1275,7 @@ local function Light(cfg, pinned)
 	ns.SlabCrown.Update()
 	ns.Totems.Update()
 	ns.SlabRings.Update()
+	ns.SlabPower.Update()
 	if ns.Travel then ns.Travel.Refresh() end
 	local listen = Slab.CrestVisible() and K.Events.Register or K.Events.Unregister
 	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
@@ -1862,7 +1865,7 @@ function Slab.Dress(b)
 	Slab.Keybind(b)
 end
 
-local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb" }
+local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb", "SlabPower" }
 
 local function Waited()
 	state.waiting = false

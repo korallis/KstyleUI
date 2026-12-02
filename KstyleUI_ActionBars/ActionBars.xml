@@ -26,6 +26,7 @@
 	<Script file="SlabStorm.lua"/>
 	<Script file="SlabRail.lua"/>
 	<Script file="SlabOrb.lua"/>
+	<Script file="SlabPower.lua"/>
 	<Script file="SlabTrackers.lua"/>
 	<Script file="SlabVigil.lua"/>
 	<Script file="SlabGrove.lua"/>

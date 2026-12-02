@@ -13,7 +13,7 @@ local Show = {}
 ns.CrestShow = Show
 
 local pieces = {}
-local defaults = { look = "full", placement = "slab", centrepiece = 1, rail = "crest", kept = {}, show = {} }
+local defaults = { look = "full", placement = "slab", centrepiece = 1, rail = "crest", powerShows = "both", powerNumber = "auto", kept = {}, show = {} }
 for _, key in ipairs(ns.CREST_PIECES) do
 	pieces[key] = true
 	defaults.show[key] = ns.defaults[key] == false and "never" or "always"
@@ -51,11 +51,15 @@ local function Badge()
 	ns.Slab.Badge()
 end
 
+local function Power()
+	ns.SlabPower.Update()
+end
+
 local OWNERS = {
 	crestJewels = Jewels, crestHawks = function() ns.SlabHawks.Update() end, crestStorm = function() ns.SlabStorm.Update() end,
 	crestUnleashed = function() ns.SlabUnleashed.Paint() end, crestHeat = function() ns.SlabHeat.Paint() end,
 	crestKill = Target, crestLock = Target, crestCast = Rings, crestSwing = Rings, crestGcdSpark = Rings,
-	crestTide = Glyphs, crestMantle = Glyphs, hubNumber = Badge, hubBadge = Badge,
+	crestTide = Glyphs, crestMantle = Glyphs, crestPower = Power, hubNumber = Badge, hubBadge = Badge,
 }
 
 function Show.Rule(key)
@@ -188,6 +192,8 @@ local function OnSetting(_, module, key, value)
 			Repaint()
 		elseif key == "centrepiece" or key == "rail" then
 			Repaint()
+		elseif key == "powerShows" or key == "powerNumber" then
+			if ns.running then Power() end
 		end
 	end
 end
@@ -289,6 +295,10 @@ local function Shown()
 	return Medallions() and K.Store.Module("ActionBars").crest ~= false
 end
 
+local function Reading()
+	return K.Store.Module("ActionBars").crestPower ~= false
+end
+
 local WHEN = {
 	{ value = "always", label = L["Always"] },
 	{ value = "combat", label = L["In combat"] },
@@ -321,6 +331,14 @@ K.Options.Register(SECTION, function()
 			type = "dropdown", key = "show." .. row.key, label = row.label, help = row.help, options = WHEN, disableWhen = Off,
 			showWhen = function() return (not Medallions() or Shown()) and (shown == nil or shown(K.Store.Module("ActionBars"))) end,
 		}
+		if row.key == "crestPower" then
+			schema[#schema + 1] = { type = "dropdown", key = "powerShows", label = L["Power readout shows"], help = L["Shows the number in the crest's middle, the line round its bezel, or both."],
+				options = { { value = "both", label = L["Number and line"] }, { value = "number", label = L["Number"] }, { value = "line", label = L["Line"] } },
+				showWhen = function() return Shown() and Reading() end, disableWhen = Off }
+			schema[#schema + 1] = { type = "dropdown", key = "powerNumber", label = L["Power number"], help = L["Automatic shows mana as a percentage and rage, energy or focus as a value."],
+				options = { { value = "auto", label = L["Automatic"] }, { value = "value", label = L["Value"] }, { value = "percent", label = L["Percentage"] } },
+				showWhen = function() return Shown() and Reading() and K.Store.Module(SECTION).powerShows ~= "line" end, disableWhen = Off }
+		end
 	end
 	return schema
 end)
