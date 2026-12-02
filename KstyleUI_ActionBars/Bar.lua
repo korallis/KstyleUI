@@ -1,4 +1,4 @@
--- Bar.lua: one bar: a Layout holder, a secure state header that pages and shows it, its buttons in a grid, and its mouseover fade; a stance bar folded into rows keeps a full row's width, so a few forms sit in one row on the bar's baseline, and its backing hugs the shown forms.
+-- Bar.lua: one bar: a Layout holder, a secure state header that pages and shows it, its buttons in a grid, and its mouseover fade, lifted while a keybind mode is open or the bar pages to a vehicle, override, possess or temporary form; a stance bar folded into rows keeps a full row's width, so a few forms sit in one row on the bar's baseline, and its backing hugs the shown forms.
 local _, ns = ...
 
 local K = KstyleUI
@@ -41,8 +41,12 @@ local function DriverWorks(driver)
 	return false, "it reads " .. tostring(value) .. ", which is not a page"
 end
 
+local function Special(page)
+	return ns.IsSecret(page) or SPECIAL_STATES[page] == true
+end
+
 function ns.NewBar(def)
-	local bar = setmetatable({ def = def, buttons = {}, hovered = 0, alpha = 1, target = 1, count = 0 }, Bar)
+	local bar = setmetatable({ def = def, buttons = {}, hovered = 0, alpha = 1, target = 1, count = 0, special = false }, Bar)
 	local holder = CreateFrame("Frame", nil, K.Scale.Root())
 	bar.gate = ns.VisibilityGate(holder, def.key)
 	local header = CreateFrame("Frame", "KstyleUI_" .. def.name, bar.gate, "SecureHandlerStateTemplate")
@@ -74,9 +78,15 @@ function ns.NewBar(def)
 	if def.kind == "action" then
 		header:SetAttribute("actionpage", def.page)
 		header:SetAttribute("_onstate-page", ns.PAGE_SNIPPET)
-		header:HookScript("OnAttributeChanged", function(_, name)
+		header:HookScript("OnAttributeChanged", function(_, name, value)
 			if name == "actionpage" then
 				bar:UpdateSlots()
+			elseif name == "state-page" then
+				local special = Special(value)
+				if special ~= bar.special then
+					bar.special = special
+					bar:RefreshFade()
+				end
 			end
 		end)
 	end
@@ -334,10 +344,12 @@ function Bar:Apply(geometryOnly)
 				local driver = self:Shown() and self:Driver() or nil
 				if driver then
 					RegisterStateDriver(header, "page", driver)
+					self.special = Special(header:GetAttribute("state-page"))
 				else
 					if type(UnregisterStateDriver) == "function" then
 						UnregisterStateDriver(header, "page")
 					end
+					self.special = false
 					header:SetAttribute("actionpage", def.page)
 				end
 			end
@@ -425,7 +437,7 @@ end
 
 function Bar:RestAlpha()
 	local cfg = self:Config()
-	if not cfg.fade or ns.grid > 0 or ns.layout or self.hovered > 0 then
+	if not cfg.fade or ns.grid > 0 or ns.layout or self.hovered > 0 or self.special or ns.Keybind.Binding() then
 		return 1
 	end
 	local alpha = cfg.fadeAlpha

@@ -618,7 +618,7 @@ local function Enable()
 end
 
 local function Disable()
-	ns.Keybind.Exit()
+	ns.Keybind.Disable()
 	ns.enabling = false
 	ns.running = false
 	ns.Consumables.Disable()
