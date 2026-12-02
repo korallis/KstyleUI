@@ -230,16 +230,6 @@ function Guide.Settings(K)
 	return concat(out, "\n")
 end
 
-function Guide.Count(K)
-	local count = 0
-	for _, module in ipairs(K.Options.List()) do
-		local body = {}
-		Rows(K, module, K.Options.Get(module), body, { index = {} })
-		count = count + #body
-	end
-	return count
-end
-
 -- Fill(text, name, body) -> text with the lines between "<!-- generated:name -->" and "<!-- /generated:name -->"
 -- replaced by body, or nil when the markers are missing.
 local function Fill(text, name, body)
@@ -267,7 +257,6 @@ function Guide.Expected()
 		gated = Guide.Gated(K),
 		shown = Guide.Shown(K),
 		modules = Guide.Modules(K),
-		count = format("The reference lists %d settings in %d sections.", Guide.Count(K), #K.Options.List()),
 	}) do
 		guide = assert(Fill(guide, name, body), Guide.GUIDE .. " has no generated:" .. name .. " block")
 	end
