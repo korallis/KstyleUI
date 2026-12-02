@@ -242,7 +242,7 @@ local function StopTimer(cb)
 	cb.frame:SetScript("OnUpdate", nil)
 end
 
-local StopRange, Who, Cues, Repaint
+local StopRange, Who, Cues, Repaint, Fit, Tint
 local casting = {}
 
 local function Release(cb)
@@ -641,7 +641,6 @@ local function LayoutCaption(cb, width, height)
 	local timerOn = labelOn and Settings.Value(cb.kind, "castbarTimer")
 	local em = CAPTION_TIMER_EM[Elapsed(cb) and "elapsed" or "remaining"] + (cb.lagText and LAG_EM or 0)
 	local timerW = timerOn and math.min(math.ceil(em * size), math.floor(width / (thin and 3 or 2))) or 0
-	local mirror = thin and timerOn and Snap(cb, timerW) + Snap(cb, TEXT_PAD) or 0
 	local bar = cb.bar
 	bar.opts.width, bar.opts.height = width, barH
 	bar:Restyle()
@@ -665,16 +664,22 @@ local function LayoutCaption(cb, width, height)
 	local tx, ty = Nudge(cb, "castbarText")
 	local mx, my = Nudge(cb, "castbarTimer")
 	local slot = Slot(cb)
+	local room = width - timerW - 2 * pad - (timerOn and TEXT_PAD or 0) - slot
+	local mirror = thin and timerOn and Snap(cb, timerW) + Snap(cb, TEXT_PAD) or 0
+	local twin = thin and slot or 0
+	if room - mirror - twin < size then
+		mirror, twin = 0, 0
+	end
 	if inside then
 		cb.text:SetPoint("LEFT", bar, "LEFT", pad + tx + slot, ty)
 	else
 		cb.text:SetPoint(point .. "LEFT", frame, point .. "LEFT", lead + tx + slot + mirror, offset + ty)
 	end
-	local textW = math.max(0, width - timerW - 2 * pad - (timerOn and TEXT_PAD or 0) - slot - mirror - (thin and slot or 0))
+	local textW = math.max(0, room - mirror - twin)
 	cb.textW = Snap(cb, textW)
 	cb.text:SetWidth(cb.textW)
 	cb.text:SetJustifyH(thin and "CENTER" or "LEFT")
-	cb.text:SetShown(labelOn and Settings.Value(cb.kind, "castbarText"))
+	cb.text:SetShown(labelOn and not (cb.thin and cb.textW <= 0) and Settings.Value(cb.kind, "castbarText"))
 	if inside then
 		cb.timer:SetPoint("RIGHT", bar, "RIGHT", mx - pad, my)
 	else
@@ -970,6 +975,8 @@ function CastBars.Layout(cb, width, height)
 	LayoutParts(cb, width, height)
 	if cb.thin and cb.styled and cb.styledMode ~= cb.mode then
 		CastBars.Restyle(cb)
+		Fit(cb)
+		if cb.active then Tint(cb, cb.locked) end
 	end
 	PlaceTarget(cb)
 	if cb.glyph then PlaceGlyph(cb) end
@@ -996,7 +1003,7 @@ local function Advance(text)
 	return not issecretvalue(width) and type(width) == "number" and width or nil
 end
 
-local function Fit(cb)
+function Fit(cb)
 	local style = cb.nameStyle
 	if not style then return end
 	local size, room = style.size, Settings.Value(cb.kind, "castbarFit") and cb.text:GetWidth()
@@ -1302,7 +1309,7 @@ function Cues(cb)
 	cb.mark = mark
 end
 
-local function Tint(cb, notInterruptible)
+function Tint(cb, notInterruptible)
 	local r, g, b = BarColor(cb)
 	if cb.caster then
 		Cues(cb)

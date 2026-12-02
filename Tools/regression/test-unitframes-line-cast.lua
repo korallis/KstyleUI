@@ -1,4 +1,4 @@
--- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, an element too short for the name's row holds the name inside the bar, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
+-- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, a narrow element gives up the centring to keep the name clear of the timer, an element too short for the name's row holds the name inside the bar, a resize that moves a running cast's name keeps an uninterruptible cast's tint and a fitted name's size, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -249,6 +249,20 @@ do
 	assert(tx > 0 and near(tx + tw / 2, 150, 0.6), "the name keeps the bar's centre, from " .. tostring(tx) .. " over " .. tostring(tw))
 end
 Stop("target")
+-- On an 80-unit element the mirrored room would leave the name none: it gives up the centring and stays clear of the timer.
+assert(Settings.Value("target", "castbarTimer") == true, "the target's timer is on by default")
+assert(K.Layout.Set("unitframes.castbar.target", "width", 80), "the target cast element can be 80 units wide")
+env.RunTimers()
+Cast("target", "Howl")
+do
+	assert(tcb.thin and tcb.mode == "below" and tcb.timer:IsShown() and tcb.slot and tcb.slot > 0, "the narrow target bar keeps its name below, its timer and its glyph slot")
+	local tx = select(4, tcb.text:GetPoint(1))
+	local tw = W.LastCall(tcb.text, "SetWidth")[1]
+	local mw = W.LastCall(tcb.timer, "SetWidth")[1]
+	assert(tcb.text:IsShown() and tw > 0, "the name keeps a width, got " .. tostring(tw))
+	assert(tx >= 0 and tx + tw <= 80 - mw + 1e-6, "and ends before the timer, from " .. tostring(tx) .. " over " .. tostring(tw) .. " with a " .. tostring(mw) .. "-unit timer")
+end
+Stop("target")
 Write("target.castbarInside", true)
 Write("target.castbarIcon", true)
 assert(K.Layout.Reset("unitframes.castbar.target"), "the target cast element back at its place and size")
@@ -292,6 +306,44 @@ do
 	env.RunTimers()
 end
 noErrors("short element")
+
+-- A resize that moves a running cast's name keeps an uninterruptible cast's tint and a fitted name's size.
+Write("player.castbarFit", true)
+assert(K.Layout.Set("unitframes.castbar.player", "height", 42), "a 42-unit element")
+env.RunTimers()
+do
+	local full = Settings.FontSize("player", "cast")
+	local locked = Settings.Value("player", "castbarLockedColor")
+	local ar, ag, ab = K.Theme.Accent()
+	assert(not (near(locked.r, ar) and near(locked.g, ag) and near(locked.b, ab)), "the locked colour is not the accent")
+	local function Tinted(where)
+		local fill = W.LastCall(bar, "SetStatusBarColor")
+		assert(fill and near(fill[1], locked.r) and near(fill[2], locked.g) and near(fill[3], locked.b), where .. ": the uninterruptible cast keeps the locked colour")
+	end
+	local function Fitted(where)
+		local size = W.LastCall(element.text, "SetFont")[2]
+		assert(type(size) == "number" and size < full, where .. ": the long name stays fitted under " .. tostring(full) .. ", got " .. tostring(size))
+	end
+	-- The stub measures text only through env._textWidth, and the earlier secret name left the string's aspect secret.
+	env._textWidth = function(text, _, size) return #text * size * 0.6 end
+	element.text:ClearText()
+	cast = cast + 1
+	env._units.player.cast = { name = string.rep("Arcane ", 24), texture = 136048, start = env._time * 1000, finish = env._time * 1000 + 2500, spellID = 188196, notInterruptible = true }
+	env.FireEvent("UNIT_SPELLCAST_START", "player", "Cast-" .. cast, 188196)
+	W.Tick(env, 0.1)
+	assert(element.active and element.mode == "below", "the cast runs with its name below")
+	Tinted("below")
+	Fitted("below")
+	assert(K.Layout.Reset("unitframes.castbar.player"), "the short element")
+	env.RunTimers()
+	assert(element.active and element.mode == "inside" and element.styledMode == "inside", "the resize moved the running cast's name inside")
+	Tinted("after the resize")
+	Fitted("after the resize")
+	Stop("player")
+	env._textWidth = nil
+end
+Write("player.castbarFit", false)
+noErrors("resize during a cast")
 
 -- Off again: the slab bar returns to the frame as it was.
 Write("player.castbarTexture", statusbars[1].path)
