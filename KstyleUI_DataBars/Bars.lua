@@ -381,7 +381,10 @@ local function Settings(view)
 	medal.medal, medal.border, medal.textPosition = true, false, "BOTTOM"
 	if view.def.id == "xp" then
 		medal.textHover = false
-		if s.caption == false then
+		local caption = Bars.captionHeld
+		if caption == nil then caption = s.caption ~= false end
+		view.caption = caption
+		if not caption then
 			medal.text = "none"
 		end
 	else
@@ -585,11 +588,27 @@ function Bars.Disable()
 	end
 end
 
+local function HoldCaption()
+	local view = Bars.views.xp
+	if Bars.captionHeld ~= nil or not view or not (InCombatLockdown() and ns.Strip and ns.Strip.Pending()) then
+		return
+	end
+	Bars.captionHeld = view.caption ~= false
+	K.Combat.Queue(function()
+		Bars.captionHeld = nil
+		Bars.Update("xp", true)
+		ns.Strip.Refresh()
+	end)
+end
+
 function Bars.Setting(key)
 	local id, field = key:match("^(%a+)%.(.+)$")
 	local def = id and byId[id]
 	if not def then
 		return
+	end
+	if key == "xp.caption" then
+		HoldCaption()
 	end
 	if field == "orientation" then
 		MatchOrientation(def)

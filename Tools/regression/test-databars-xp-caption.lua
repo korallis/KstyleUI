@@ -1,4 +1,4 @@
--- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat without half-applying a data bar change still waiting for combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
+-- test-databars-xp-caption.lua: Caption under the line (DataBars xp.caption) hides the Medallions experience caption, keeps it hidden through hover, level-up and a style round trip, frees the docked strip's right wing at once even in combat, waits with the caption while a data bar change is still pending, keeps font changes for after combat, leaves the saved text choice alone, never touches the Frames caption, greys the rows it makes inert and shows in the settings preview.
 local D = dofile("Tools/regression/databars_env.lua")
 local W = D.W
 
@@ -82,20 +82,22 @@ eq(strip.xpRule:IsShown(), true, "and so does its rule")
 eq(rightWing(), xp.text, "and the wing still ends before it")
 noErrors("combat")
 
--- A data bar change still waiting for combat to end is not applied early by a caption change.
+-- A data bar change still waiting for combat to end is not applied early by a caption change; the caption waits with it.
 local order = table.concat(strip.order, ",")
 env.SetCombat(true)
 K.Options.Write("DataBars", "strip.placement", "rail")
 settle()
 K.Options.Write("DataBars", "xp.caption", false)
 settle()
-eq(xp.text:IsShown(), false, "with a Right rail change pending, the caption still hides in combat")
-eq(table.concat(strip.order, ","), order, "but the docked strip keeps its readouts until combat ends")
+eq(xp.text:IsShown(), true, "with a Right rail change pending, the caption waits for combat to end")
+eq(table.concat(strip.order, ","), order, "and the docked strip keeps its readouts until then")
+eq(rightWing(), xp.text, "with its right wing still ending before the caption")
 eq(strip.rail, false, "and stays docked")
 eq(strip.slab, xp, "under the experience line")
 env.SetCombat(false)
 settle()
 eq(strip.slab, nil, "after combat the Right rail change applies")
+eq(xp.text:IsShown(), false, "and so does the caption switch")
 K.Options.Write("DataBars", "strip.placement", "dock")
 K.Options.Write("DataBars", "xp.caption", true)
 settle()
@@ -103,6 +105,39 @@ eq(strip.slab, xp, "back on the dock the strip sits under the line")
 eq(table.concat(strip.order, ","), order, "with its readouts")
 eq(rightWing(), xp.text, "and the right wing ends before the caption")
 noErrors("pending change in combat")
+
+-- Turning the caption on in combat behind a pending Background change keeps the caption and the wing together.
+K.Options.Write("DataBars", "xp.caption", false)
+settle()
+local background = K.Options.Read("DataBars", "strip.background")
+env.SetCombat(true)
+K.Options.Write("DataBars", "strip.background", 50)
+settle()
+K.Options.Write("DataBars", "xp.caption", true)
+settle()
+eq(xp.text:IsShown(), false, "behind a pending change the caption stays off in combat")
+eq(rightWing(), strip.frame, "so it never lands on the right wing's readouts")
+env.SetCombat(false)
+settle()
+eq(xp.text:IsShown(), true, "after combat the caption returns")
+eq(rightWing(), xp.text, "and the right wing ends before it")
+eq(strip.xpRule:IsShown(), true, "with its rule")
+K.Options.Write("DataBars", "strip.background", background)
+settle()
+
+-- An experience font change in combat waits for combat to end, so the docked readouts never outgrow the room reserved below them.
+local fontSize, itemSize = K.Options.Read("DataBars", "xp.fontSize"), strip.items.time.fontSize
+env.SetCombat(true)
+K.Options.Write("DataBars", "xp.fontSize", 24)
+settle()
+eq(strip.items.time.fontSize, itemSize, "in combat the docked readouts keep their size")
+env.SetCombat(false)
+settle()
+assert(strip.items.time.fontSize > itemSize, "after combat they take the new size")
+K.Options.Write("DataBars", "xp.fontSize", fontSize)
+settle()
+eq(strip.items.time.fontSize, itemSize, "and the old size comes back with the old setting")
+noErrors("held caption and font")
 
 -- The rows the switch makes inert are greyed, and neither row can lock the other.
 local function disabled(key)

@@ -1396,6 +1396,10 @@ function Strip.Refresh()
 	RefreshSecond()
 end
 
+function Strip.Pending()
+	return stale and running and Strip.view ~= nil and Strip.view.slab ~= nil
+end
+
 function Strip.Reorder()
 	local view, s = Strip.view, ns.Settings().strip
 	if not InCombatLockdown() then return Strip.Refresh() end
@@ -1531,7 +1535,7 @@ end
 
 function Strip.Setting(key)
 	if key:match("^xp%.") then
-		if InCombatLockdown() and Strip.view and running then
+		if InCombatLockdown() and Strip.view and running and (key == "xp.caption" or key == "xp.text") then
 			if not stale then Strip.Reorder() end
 			DockAfterCombat()
 		else
