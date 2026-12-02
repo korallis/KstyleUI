@@ -38,8 +38,10 @@
 --   Birg.SecretCheck(baseline) -> lines for every file of SECRET_FILES in the working tree
 --
 -- From the repository root, rewrite the baseline after SECRET_SOURCES or SECRET_FILES change, from the same base
--- (the header names it), never from a branch:
---   lua5.1 Tools/regression/birg_lib.lua --secret-baseline <rev>
+-- (the header names it), never from a branch. The library runs no shell (test-shell-guard.lua leaves that to
+-- fs.lua), so export that commit's tree to an empty folder first and pass the folder with the full commit:
+--   mkdir <dir> && git archive <rev> | tar -x -C <dir>
+--   lua5.1 Tools/regression/birg_lib.lua --secret-baseline $(git rev-parse <rev>) <dir>
 
 local Birg = {}
 
@@ -186,6 +188,8 @@ Birg.SECRET_SOURCES = {
 	"GetTotemInfo", -- TotemDocumentation.lua:58, SecretWhenTotemSlotSecret
 	"C_Spell.GetSpellCooldown", -- SpellDocumentation.lua:308, SecretWhenCooldownsRestricted
 	"C_Spell.GetSpellCharges", -- SpellDocumentation.lua:290, SecretWhenCooldownsRestricted
+	"C_Spell.GetLastCategoryCooldownSource", -- SpellDocumentation.lua:154, SecretWhenCooldownsRestricted
+	"C_Spell.GetSpellCastCount", -- SpellDocumentation.lua:257, SecretWhenCooldownsRestricted
 }
 
 Birg.SECRET_FILES = {
@@ -285,7 +289,7 @@ end
 
 function Birg.SecretExcess(file, source, baseline)
 	assert(baseline.sources == SourcesLine(), "Birg.SECRET_SOURCES changed since " .. Birg.SECRET_BASELINE
-		.. " was written; rewrite it: lua5.1 Tools/regression/birg_lib.lua --secret-baseline " .. tostring(baseline.rev))
+		.. " was written; rewrite it from " .. tostring(baseline.rev) .. " as the head of Tools/regression/birg_lib.lua says")
 	local allowed, out = baseline.counts[file] or {}, {}
 	local counts = Birg.SecretCounts(source)
 	for _, key in ipairs(Sorted(counts)) do
@@ -315,35 +319,36 @@ end
 
 -- Command line -------------------------------------------------------------------------------------------------
 
-local function Run(command)
-	local handle = assert(io.popen(command))
+local function ReadFile(path)
+	local handle = io.open(path, "rb")
+	if not handle then
+		return nil
+	end
 	local text = handle:read("*a")
-	local ok = handle:close()
-	return text, ok
+	handle:close()
+	return text
 end
 
-local function WriteBaseline(rev)
-	if not (rev and rev:match("^[%w%._/%-]+$")) then
-		io.stderr:write("birg_lib.lua: --secret-baseline needs a commit, such as the origin/staging commit before the first Birg change\n")
+-- rev is the full commit the folder dir was exported from (git archive <rev> | tar -x -C <dir>); the library runs
+-- no git itself, so it cannot check the pair: the header records rev as given.
+local function WriteBaseline(rev, dir)
+	if not (rev and rev:match("^%x+$") and #rev == 40 and dir and dir ~= "") then
+		io.stderr:write("birg_lib.lua: --secret-baseline needs the full commit (git rev-parse <rev>) and the folder its tree was exported to\n")
 		os.exit(2)
 	end
-	local full = Run("git rev-parse --verify --quiet '" .. rev .. "^{commit}'"):match("^(%x+)")
-	if not full then
-		io.stderr:write("birg_lib.lua: no commit " .. rev .. "\n")
-		os.exit(2)
-	end
+	dir = dir:gsub("\\", "/"):gsub("/+$", "")
 	local lines = {
 		"# birg-secret-baseline.txt: secret-lint findings in the files the Birg work touches, before it touched them.",
-		"# Written by lua5.1 Tools/regression/birg_lib.lua --secret-baseline " .. full:sub(1, 10) .. " (origin/staging before",
-		"# the first Birg change); Birg.SecretExcess allows no file more findings of a kind and name than counted here.",
-		"# A file not listed (a new Birg file, or one with no finding) must have none. Lines: file, kind, name, count.",
-		"# rev " .. full,
+		"# Written by lua5.1 Tools/regression/birg_lib.lua --secret-baseline " .. rev:sub(1, 10) .. " <its tree> (origin/staging",
+		"# before the first Birg change); Birg.SecretExcess allows no file more findings of a kind and name than counted",
+		"# here. A file not listed (a new Birg file, or one with no finding) must have none. Lines: file, kind, name, count.",
+		"# rev " .. rev,
 		"# sources " .. SourcesLine(),
 	}
 	local read = {}
 	for _, file in ipairs(Birg.SECRET_FILES) do
-		local source = Run("git show '" .. full .. ":" .. file .. "' 2>/dev/null")
-		if source ~= "" then
+		local source = ReadFile(dir .. "/" .. file)
+		if source then
 			read[#read + 1] = file
 			local counts = Birg.SecretCounts(source)
 			for _, key in ipairs(Sorted(counts)) do
@@ -352,18 +357,22 @@ local function WriteBaseline(rev)
 			end
 		end
 	end
+	if #read == 0 then
+		io.stderr:write("birg_lib.lua: " .. dir .. " holds none of Birg.SECRET_FILES; export the commit's tree there first\n")
+		os.exit(2)
+	end
 	local handle = assert(io.open(Birg.SECRET_BASELINE, "wb"))
 	handle:write(table.concat(lines, "\n") .. "\n")
 	handle:close()
-	print("wrote " .. Birg.SECRET_BASELINE .. " from " .. full:sub(1, 10) .. ": " .. (#lines - 6) .. " lines over " .. #read .. " of "
+	print("wrote " .. Birg.SECRET_BASELINE .. " from " .. rev:sub(1, 10) .. ": " .. (#lines - 6) .. " lines over " .. #read .. " of "
 		.. #Birg.SECRET_FILES .. " files (the rest are new since)")
 end
 
 if arg and type(arg[0]) == "string" and arg[0]:match("birg_lib%.lua$") then
 	if arg[1] == "--secret-baseline" then
-		WriteBaseline(arg[2])
+		WriteBaseline(arg[2], arg[3])
 	else
-		io.stderr:write("birg_lib.lua: the one command is --secret-baseline <rev>\n")
+		io.stderr:write("birg_lib.lua: the one command is --secret-baseline <full commit> <folder of its exported tree>\n")
 		os.exit(2)
 	end
 end
