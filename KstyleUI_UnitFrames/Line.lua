@@ -18,6 +18,11 @@ local UNKNOWN_LEVEL = "??"
 local HOSTILE, FRIENDLY = 3, 5
 local SHORT = { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
 local OUTLINE = "OUTLINE"
+local RANK_EDGE, RANK_SUBLEVEL, RANK_CLEAR = 0.625, -7, 9 / 70
+local RANK = {
+	elite = { "medRankElite", "gilt" }, rareelite = { "medRankElite", "gilt" },
+	rare = { "medRankElite", "steelLit" }, worldboss = { "medRankBoss", "giltLit" },
+}
 
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
@@ -92,15 +97,24 @@ local function Parts(view)
 	return view.lineVeil, view.lineReadout
 end
 
+local function FullRoom(g)
+	return g.lineRoom or g.nameRoom or (g.name and g.name.w)
+end
+
 local function Name(view, g)
 	local name, rect, Snap, parent = view.name, g.name, Widgets.Snap, view.parent
 	name:SetJustifyH(g.mirror and "RIGHT" or "LEFT")
 	if not rect then
 		return
 	end
-	local room = g.nameRoom or rect.w
+	local full = FullRoom(g)
+	local inset = math.min(view.lineInset or 0, full)
+	local room = full - inset
+	if g.nameRoom then
+		g.lineRoom, g.nameRoom = full, room
+	end
 	name:ClearAllPoints()
-	name:SetPoint(g.mirror and "RIGHT" or "LEFT", parent, "TOPLEFT", Snap(parent, rect.x + (g.mirror and rect.w or 0)), -Snap(parent, rect.y + rect.h / 2))
+	name:SetPoint(g.mirror and "RIGHT" or "LEFT", parent, "TOPLEFT", Snap(parent, rect.x + (g.mirror and rect.w - inset or inset)), -Snap(parent, rect.y + rect.h / 2))
 	name:SetHeight(Snap(parent, rect.h))
 	name:SetWidth(view.nameBound and math.max(Widgets.Border(name), Snap(parent, room)) or 0)
 	name:SetShown(room > 0)
@@ -157,6 +171,74 @@ local function Refit(view, readout)
 	end
 end
 
+local function PlaceRank(view, mark)
+	local m, d = view.medallion, view.lineSize
+	local px = Widgets.Border(m)
+	local side = math.floor(d / RANK_EDGE / px + 0.5)
+	if (side - math.floor(Widgets.Snap(view.parent, d) / px + 0.5)) % 2 ~= 0 then
+		side = side + 1
+	end
+	mark:ClearAllPoints()
+	mark:SetPoint("CENTER", m, "CENTER", 0, 0)
+	mark:SetSize(side * px, side * px)
+end
+
+local function Inset(view, boss)
+	local inset = boss and view.lineSize and math.max(0, RANK_CLEAR * view.lineSize - Geometry.LINE_PAD.namePad) or 0
+	if (view.lineInset or 0) == inset then
+		return
+	end
+	view.lineInset = inset
+	local g = view.geometry
+	if view.line and g and g.form == "line" and g.name then
+		Name(view, g)
+		ns.Unit.Refit(view)
+	end
+end
+
+local function Mark(view, classification)
+	local mark = view.lineRank
+	local spec = view.kind ~= "player" and view.medallion and Settings.Module().lineRank ~= false and not IsSecret(classification) and RANK[classification]
+	if not spec then
+		if mark then
+			mark:Hide()
+		end
+		view.lineRankShown = nil
+		Inset(view, false)
+		return
+	end
+	if not mark then
+		mark = view.medallion:CreateTexture(nil, "BACKGROUND", nil, RANK_SUBLEVEL)
+		view.lineRank = mark
+	end
+	if view.lineRankShown ~= classification then
+		view.lineRankShown = classification
+		mark:SetTexture((Tokens.Texture(spec[1])))
+		mark:SetVertexColor(Tokens.Color(spec[2]))
+	end
+	local g = view.geometry
+	local open = g and g.mirror and 0 or 1
+	mark:SetTexCoord(open, 1 - open, 0, 1)
+	PlaceRank(view, mark)
+	mark:Show()
+	local shown = view.parent:IsVisible()
+	if IsSecret(shown) or shown ~= true then
+		view.lineStale = view.line
+	end
+	Inset(view, spec[1] == "medRankBoss")
+end
+
+function Line.Rank(view, unit)
+	if view.form ~= "line" or not view.medallion then
+		return
+	end
+	if view.kind == "player" or Settings.Module().lineRank == false or type(UnitClassification) ~= "function" then
+		Mark(view, nil)
+		return
+	end
+	Mark(view, UnitClassification(unit))
+end
+
 function Line.Leave(view, g)
 	if not view.line or g.form == "line" then
 		return false
@@ -167,6 +249,10 @@ function Line.Leave(view, g)
 	m.levelText:SetTextColor(Tokens.Color("steelLit"))
 	view.lineVeil:Hide()
 	view.lineReadout:Hide()
+	if view.lineRank then
+		view.lineRank:Hide()
+	end
+	view.lineRankShown, view.lineInset = nil, nil
 	m:Sheen(false)
 	m:LowHealth(nil)
 	m:Hide()
@@ -193,9 +279,13 @@ function Line.Layout(view, g)
 	readout:Show()
 	readout:ClearAllPoints()
 	readout:SetPoint("CENTER", m.portrait, "CENTER")
-	local resized = view.lineSize ~= rect.w or view.lineRoom ~= g.nameRoom
-	view.lineSize, view.lineRoom = rect.w, g.nameRoom
+	local full = FullRoom(g)
+	local resized = view.lineSize ~= rect.w or view.lineRoom ~= full
+	view.lineSize, view.lineRoom = rect.w, full
 	Name(view, g)
+	if view.lineRankShown then
+		Mark(view, view.lineRankShown)
+	end
 	Refit(view, readout)
 	if resized then ns.Unit.Refit(view) end
 	view.lineLow = nil
@@ -326,6 +416,7 @@ function Line.Level(view, unit)
 	end
 	view.lineBadge = view.kind == "target" and Settings.Module().lineTargetHealth ~= false and "health" or "level"
 	Badge(view, unit, true, Format.Gone(unit) ~= nil)
+	Line.Rank(view, unit)
 end
 
 local function Short(value)
@@ -354,6 +445,7 @@ function Line.Sample(view, sample)
 		veil:SetAlpha(DIM)
 	end
 	Line.Colors(view, nil, sample.reaction <= HOSTILE, sample.own == true, Theme.Class())
+	Mark(view, sample.classification)
 	if not (view.geometry and view.geometry.medalSide) then
 		return
 	end

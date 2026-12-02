@@ -2937,6 +2937,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `fittedSlabs` | toggle | `true` | `true` or `false` | Fitted slabs | Docks slabs into the crest, evens bars, colours power by type, sockets icons. Off: earlier slabs. |
 | `lineFrames` | toggle | `false` | `true` or `false` | Thin-line frames | Medallions: player, target, pet and target's target draw as a portrait on a thin health line. |
 | `lineTargetHealth` | toggle | `true` | `true` or `false` | Target health on the badge | Thin-line frames: the target's badge shows its health, shortened. Off shows its level. |
+| `lineRank` | toggle | `true` | `true` or `false` | Elite and boss marks | Thin-line frames: an elite, rare or boss target wears a forged mark around its portrait. |
 | `hideBlizzard` | toggle | `true` | `true` or `false` | Hide Blizzard's unit frames | Hides Blizzard's player, target, focus, pet and boss frames that KstyleUI replaces. |
 | `accent` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Accent | The colour of the portrait frames, and of the badges on round portraits. |
 | `accentColor` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom accent | The accent colour when the accent is custom. |

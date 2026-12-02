@@ -1,0 +1,303 @@
+-- test-unitframes-line-rank.lua: the thin-line frames' rank marks (UnitFrames lineRank, on by default, its row shown under Medallions while Thin-line frames is on). An elite or rare elite wears the Elite collar in gilt, a rare the Elite collar in steel and a world boss the Boss collar in bright gilt, drawn behind the disc by the medallion (BACKGROUND, sublevel -7) on a square quad 1.6 times the disc, centred, a whole number of pixels with the disc's parity so its edges sit on pixel lines at every interface scale. A right-hand disc (target, target of target) wears Elite as baked, open toward the lane; the pet's left-hand disc wears it mirrored. A normal unit, a secret classification and the player wear none; the mark follows UNIT_CLASSIFICATION_CHANGED and a resize. A Boss mark moves the name clear of its ring (9 units from a 70-unit disc, in proportion on a grown one) and gives the room back when it goes. While marks are on the line skips the game's elite icon; switched off, the mark goes and the icon returns; a slab never wears a mark. A target acquired while its frame is hidden, in and out of combat, draws its mark on first show, and so does a rank that changes while the frame is hidden. The settings preview paints the sample's mark. Nothing is built for a normal target or while the switch is off.
+local U = dofile("Tools/regression/unitframes_env.lua")
+
+local env, K, ns = U.New({
+	setup = function(e)
+		e._units.player.level = 60
+		e._textWidth = function(text, _, size) return #text * size * 0.55 end
+	end,
+})
+local Tokens, Widgets = K.Tokens, K.Widgets
+local Settings = ns.Settings
+
+local function noErrors(where)
+	assert(#env._errors == 0, where .. ": " .. tostring(env._errors[1]))
+	assert(K.ErrorCount() == 0, where .. ": KstyleUI caught an error")
+end
+
+local function Write(key, value)
+	K.Options.Write("UnitFrames", key, value)
+	env.RunTimers()
+end
+
+local function View(kind)
+	return ns.Frames.Get(kind).views[1]
+end
+
+local function Near(a, b, what)
+	assert(math.abs(a - b) < 1e-6, what .. ": want " .. tostring(b) .. ", got " .. tostring(a))
+end
+
+-- The target of target hears no unit events (it is polled); the game refreshes it whole when the target's target changes.
+local function Classify(token, classification)
+	env._units[token].classification = classification
+	if token == "targettarget" then
+		env.FireEvent("UNIT_TARGET", "target")
+	else
+		env.FireEvent("UNIT_CLASSIFICATION_CHANGED", token)
+	end
+	env.RunTimers()
+end
+
+local function Shown(view)
+	local mark = view.lineRank
+	return mark ~= nil and mark:IsShown() and mark:IsVisible()
+end
+
+local function Row(key) return assert(K.Options.Row("UnitFrames", key), "no settings row for " .. key) end
+
+-- The default and the row.
+assert(Settings.defaults.lineRank == true, "Elite and boss marks is on by default")
+local row = Row("lineRank")
+assert(row.type == "toggle", "Elite and boss marks is a switch on the Unit Frames page")
+assert(row.label == K.L["Elite and boss marks"], "the row reads Elite and boss marks")
+assert(#row.help < 100, "the help fits the 100-character rule")
+assert(row.showWhen(Settings.Module()) == false, "the row hides while Thin-line frames is off")
+
+U.SetUnit(env, "target", { name = "Kodo", level = 32, health = 36500, healthMax = 36500, reaction = 2, canAttack = true })
+U.SetUnit(env, "pet", { name = "Wolf", level = 58, health = 900, healthMax = 900, reaction = 5 })
+U.SetUnit(env, "targettarget", { name = "Tester", level = 60, health = 3120, healthMax = 3980, reaction = 5, isPlayer = true, class = "HUNTER" })
+env.SetTarget(true)
+Write("lineFrames", true)
+noErrors("login with Thin-line frames on")
+assert(row.showWhen(Settings.Module()) == true, "the row shows under Medallions while Thin-line frames is on")
+
+local target = View("target")
+assert(target.form == "line", "the target draws the line form")
+assert(target.lineRank == nil, "a normal target builds no mark")
+
+-- Each rank: its art and its ink, behind the disc on a 1.6-disc quad with the disc's pixel parity.
+local CASES = {
+	{ "elite", "medRankElite", "gilt" },
+	{ "rareelite", "medRankElite", "gilt" },
+	{ "rare", "medRankElite", "steelLit" },
+	{ "worldboss", "medRankBoss", "giltLit" },
+}
+local function Checked(view, case, what)
+	local mark = view.lineRank
+	assert(Shown(view), what .. ": a " .. case[1] .. " wears a mark")
+	assert(mark:GetTexture() == Tokens.Texture(case[2]), what .. ": a " .. case[1] .. " wears " .. case[2] .. ", got " .. tostring(mark:GetTexture()))
+	local r, g, b = mark:GetVertexColor()
+	local wr, wg, wb = Tokens.Color(case[3])
+	assert(math.abs(r - wr) + math.abs(g - wg) + math.abs(b - wb) < 1e-6, what .. ": a " .. case[1] .. " is tinted " .. case[3])
+	assert(mark:GetParent() == view.medallion, what .. ": the medallion owns the mark")
+	local layer, sub = mark:GetDrawLayer()
+	assert(layer == "BACKGROUND" and sub == -7, what .. ": the mark draws behind the disc, got " .. tostring(layer) .. " " .. tostring(sub))
+	local point, rel, relPoint, x, y = mark:GetPoint(1)
+	assert(mark:GetNumPoints() == 1 and point == "CENTER" and rel == view.medallion and relPoint == "CENTER" and x == 0 and y == 0, what .. ": the mark is centred on the disc")
+	local px = Widgets.Border(view.medallion)
+	local w, h = mark:GetSize()
+	local disc = Widgets.Snap(view.parent, view.lineSize)
+	assert(w == h, what .. ": the mark is square")
+	local n, dn = w / px, disc / px
+	assert(math.abs(n - math.floor(n + 0.5)) < 1e-6, what .. ": the mark is a whole number of pixels, got " .. n)
+	assert(math.floor(n + 0.5) % 2 == math.floor(dn + 0.5) % 2, what .. ": the mark has the disc's pixel parity, so its edges sit on pixel lines (" .. n .. " on " .. dn .. ")")
+	assert(math.abs(w - view.lineSize / 0.625) <= 2 * px + 1e-6, what .. ": the disc's edge sits at 0.625 of the mark, size " .. w .. " for a " .. view.lineSize .. " disc")
+	return mark
+end
+
+for _, case in ipairs(CASES) do
+	Classify("target", case[1])
+	local mark = Checked(target, case, "target")
+	local l, r, t, b = mark:GetTexCoord()
+	assert(l == 0 and r == 1 and t == 0 and b == 1, "the target's right-hand disc wears the mark as baked, open toward the lane")
+end
+noErrors("ranks")
+
+-- A Boss mark moves the name clear of the ring, 9 units from a 70-unit disc and in proportion on a grown one; the
+-- room comes back when it goes.
+do
+	local uf = ns.Frames.Get("target")
+	local function Gap()
+		local g = target.geometry
+		local _, _, _, x = target.name:GetPoint(1)
+		return Widgets.Snap(target.parent, g.medal.x) - x
+	end
+	local original = uf.holder:GetHeight()
+	assert(original > 36, "the target's box is taller than 36 units, so its disc has grown")
+	for _, height in ipairs({ 36, original }) do
+		uf.holder:SetHeight(height)
+		env.RunTimers()
+		local g, d = target.geometry, target.lineSize
+		local what = "a " .. d .. "-unit disc"
+		Classify("target", "elite")
+		local full = g.nameRoom
+		Near(Gap(), Widgets.Snap(target.parent, 4), what .. ": an Elite target's name ends 4 units from the disc, as without a mark")
+		Classify("target", "worldboss")
+		local clear = 9 / 70 * d
+		assert(Gap() >= Widgets.Snap(target.parent, clear) - 1e-6, what .. ": a Boss target's name ends " .. clear .. " units from the disc, clear of the ring, got " .. Gap())
+		Near(g.nameRoom, full - (clear - 4), what .. ": a Boss target's name has that much less room")
+		if d == 70 then Near(Gap(), Widgets.Snap(target.parent, 9), "on the 70-unit disc a Boss target's name ends 9 units from it") end
+		Classify("target", "normal")
+		assert(not Shown(target), "a normal target wears no mark")
+		Near(Gap(), Widgets.Snap(target.parent, 4), what .. ": the mark gone, the name ends 4 units from the disc again")
+		Near(g.nameRoom, full, what .. ": the mark gone, the name has its room back")
+	end
+	-- A resize while the Boss mark shows moves the name with the ring.
+	Classify("target", "worldboss")
+	local tall = Gap()
+	uf.holder:SetHeight(36)
+	env.RunTimers()
+	assert(target.lineSize == 70 and math.abs(Gap() - Widgets.Snap(target.parent, 9)) < 1e-6 and Gap() < tall, "a resize with the Boss mark showing moves the name to the new ring, got " .. Gap())
+	uf.holder:SetHeight(original)
+	env.RunTimers()
+	-- A long Boss name is bounded to the smaller room.
+	env._units.target.name = "Highlord Kruul the Everlasting Conqueror of Azeroth"
+	env.FireEvent("UNIT_NAME_UPDATE", "target")
+	env.RunTimers()
+	assert(target.nameBound and target.name:GetWidth() <= target.geometry.nameRoom + 1e-6, "a long Boss name is bounded to the inset room")
+	env._units.target.name = "Kodo"
+	env.FireEvent("UNIT_NAME_UPDATE", "target")
+	Classify("target", "normal")
+	noErrors("boss inset")
+end
+
+-- A secret classification hides the mark; it shows again when the value is plain.
+do
+	Classify("target", "elite")
+	local real = env.UnitClassification
+	env.UnitClassification = function(token) return env.Secret(real(token)) end
+	env.FireEvent("UNIT_CLASSIFICATION_CHANGED", "target")
+	assert(not Shown(target), "a secret classification hides the mark")
+	Near(target.geometry.nameRoom, target.geometry.lineRoom, "a secret classification keeps the name's full room")
+	env.UnitClassification = real
+	env.FireEvent("UNIT_CLASSIFICATION_CHANGED", "target")
+	assert(Shown(target), "a plain classification shows the mark again")
+	noErrors("secret")
+end
+
+-- The pet's left-hand disc wears Elite mirrored; the target of target's right-hand disc as baked; the player never.
+do
+	Classify("pet", "elite")
+	local l, r = Checked(View("pet"), CASES[1], "pet"):GetTexCoord()
+	assert(l == 1 and r == 0, "the pet's left-hand disc wears Elite mirrored, open toward its lane")
+	Classify("targettarget", "rare")
+	l, r = Checked(View("targettarget"), CASES[3], "target of target"):GetTexCoord()
+	assert(l == 0 and r == 1, "the target of target's right-hand disc wears the mark as baked")
+	Classify("player", "elite")
+	assert(View("player").lineRank == nil, "the player never wears a mark")
+	noErrors("small discs")
+end
+
+-- A resize re-places the mark for the new disc.
+do
+	local uf = ns.Frames.Get("target")
+	Classify("target", "elite")
+	local before, height = target.lineRank:GetWidth(), uf.holder:GetHeight()
+	uf.holder:SetHeight(36)
+	env.RunTimers()
+	assert(target.lineSize == 70, "a 36-unit box draws the 70-unit disc, got " .. tostring(target.lineSize))
+	Checked(target, CASES[1], "after a resize")
+	assert(target.lineRank:GetWidth() < before, "a shorter box shrinks the disc and its mark (" .. height .. " to 36 units)")
+	uf.holder:SetHeight(height)
+	env.RunTimers()
+	Checked(target, CASES[1], "after a resize back")
+	noErrors("resize")
+end
+
+-- Pixel parity at other interface scales.
+for _, scale in ipairs({ 0.64, 0.71, 0.9, 1.07, 1.33 }) do
+	ns.Frames.Get("target").holder:SetScale(scale)
+	Write("target.healthText", "percent")
+	Write("target.healthText", "both")
+	Checked(target, CASES[1], "at scale " .. scale)
+end
+ns.Frames.Get("target").holder:SetScale(1)
+Write("target.healthText", "both")
+
+-- The game's elite icon: skipped on the line while marks are on, back when they are off or on a slab.
+do
+	Write("target.elite", true)
+	Classify("target", "elite")
+	assert(not (target.extraIcon and target.extraIcon:IsShown()), "the line skips the game's elite icon while it wears a mark")
+	Write("lineRank", false)
+	assert(not Shown(target), "Elite and boss marks off hides the mark")
+	assert(target.extraIcon and target.extraIcon:IsShown(), "Elite and boss marks off brings the game's elite icon back")
+	Classify("target", "worldboss")
+	assert(not Shown(target), "with the switch off a boss wears no mark")
+	Near(target.geometry.nameRoom, target.geometry.lineRoom, "with the switch off the name keeps its full room")
+	Write("lineRank", true)
+	assert(Shown(target) and target.lineRank:GetTexture() == Tokens.Texture("medRankBoss"), "switched on again, the boss wears its mark")
+	Write("lineFrames", false)
+	assert(target.form == "slab", "Thin-line frames off draws the slab")
+	assert(not Shown(target), "a slab wears no mark")
+	assert(target.extraIcon and target.extraIcon:IsShown(), "the slab keeps the game's elite icon")
+	Write("lineFrames", true)
+	assert(target.form == "line" and Shown(target), "the line again wears its mark")
+	Write("target.elite", false)
+	noErrors("switches")
+end
+
+-- Nothing is built while the switch is off.
+do
+	local offEnv, offK, offNs = U.New({ saved = { version = 2, profiles = { Default = { UnitFrames = { enabled = true, lineFrames = true, lineRank = false } } }, characters = {} } })
+	U.SetUnit(offEnv, "target", { name = "Kodo", level = 32, health = 100, healthMax = 100, reaction = 2, canAttack = true, classification = "worldboss" })
+	offEnv.SetTarget(true)
+	offEnv.RunTimers()
+	local view = offNs.Frames.Get("target").views[1]
+	assert(view.form == "line" and view.lineRank == nil, "with Elite and boss marks off no mark is built")
+	assert(#offEnv._errors == 0 and offK.ErrorCount() == 0, "off: no error")
+end
+
+-- First show: a ranked target acquired while its frame is hidden, out of combat and in combat, draws its mark.
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+for _, restyle in ipairs({ true, false }) do
+for _, combat in ipairs({ false, true }) do
+	for _, case in ipairs(CASES) do
+		U.SetUnit(env, "targettarget", nil)
+		U.SetUnit(env, "target", nil)
+		env.SetTarget(false)
+		env.RunTimers()
+		assert(not target.button:IsVisible(), "the target frame hides with no target")
+		if restyle then
+			Write("target.healthText", "percent")
+			Write("target.healthText", "both")
+		end
+		if combat then env.SetCombat(true) end
+		U.SetUnit(env, "target", { name = "Gnasher", level = 34, health = 900, healthMax = 1800, reaction = 2, canAttack = true, classification = case[1] })
+		env.SetTarget(true)
+		env.RunTimers()
+		local what = case[1] .. " acquired " .. (combat and "in combat" or "out of combat") .. (restyle and " after a restyle while hidden" or "")
+		assert(target.button:IsVisible() and Shown(target), what .. ": the mark shows")
+		assert(target.lineRank:IsRectValid(), what .. ": the mark is drawn on first show")
+		local undrawn = Undrawn(ns.Frames.Get("target").holder, {})
+		assert(#undrawn == 0, what .. ": " .. #undrawn .. " shown textures have an invalid rect")
+		if combat then env.SetCombat(false) end
+		noErrors(what)
+	end
+end
+end
+
+-- A rank that changes while the frame is hidden (a Shown rule hides the holder) draws when the frame shows again.
+do
+	local holder = ns.Frames.Get("target").holder
+	Classify("target", "normal")
+	holder:Hide()
+	Classify("target", "rare")
+	holder:Show()
+	env.RunTimers()
+	assert(Shown(target) and target.lineRank:IsRectValid(), "a mark placed while its frame was hidden is drawn when the frame shows")
+	assert(#Undrawn(holder, {}) == 0, "no shown texture has an invalid rect after the frame shows again")
+	noErrors("hidden change")
+end
+
+-- The settings preview paints the sample's mark.
+do
+	local sample = { name = "Magmatus", level = -1, classification = "worldboss", health = 50, healthMax = 100, reaction = 2 }
+	ns.Line.Sample(target, sample)
+	assert(Shown(target) and target.lineRank:GetTexture() == Tokens.Texture("medRankBoss"), "the preview paints a boss sample's mark")
+	sample.classification = nil
+	ns.Line.Sample(target, sample)
+	assert(not Shown(target), "the preview paints no mark for a normal sample")
+	noErrors("preview")
+end
+
+print("ok unitframes line rank: ranks, tints, quad, parity, mirror, boss inset, secret, switches, first show, preview")

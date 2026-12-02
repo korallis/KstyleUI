@@ -230,6 +230,7 @@ Settings.defaults = {
 	fittedSlabs = true,
 	lineFrames = false,
 	lineTargetHealth = true,
+	lineRank = true,
 	predictionTint = true,
 	castbarOnFrame = true,
 	edit = "player",
@@ -1634,6 +1635,9 @@ function Settings.Schema()
 			showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "toggle", key = "lineTargetHealth", label = L["Target health on the badge"],
 			help = L["Thin-line frames: the target's badge shows its health, shortened. Off shows its level."],
+			showWhen = function(s) return K.HudStyle.Current() == "medallions" and s.lineFrames == true end },
+		{ type = "toggle", key = "lineRank", label = L["Elite and boss marks"],
+			help = L["Thin-line frames: an elite, rare or boss target wears a forged mark around its portrait."],
 			showWhen = function(s) return K.HudStyle.Current() == "medallions" and s.lineFrames == true end },
 		{
 			type = "toggle", key = "hideBlizzard", label = L["Hide Blizzard's unit frames"],
