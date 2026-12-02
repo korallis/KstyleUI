@@ -642,7 +642,7 @@ The class energy round a free-standing crest orb and the ring of its power gauge
 
 ## Cooldown tray end cap (2026-12-02)
 
-The end cap of the utility cooldown row's optional tray (`KstyleUI_Cooldowns`, token `trayCap` in `Core/Tokens.lua`), made in Blender by `python3 Tools/media/tray_cap.py`. Original work; nothing was taken from any other addon or the game. It is drawn on a square 76-unit quad anchored by its bottom edge, the figure filling its width and lower 68 units; the left end draws the file as baked, facing the tray, and the right end draws it mirrored, so both are lit from the screen's centre. No file loads until the tray's frame is switched on.
+The end cap of the utility cooldown row's optional tray (`KstyleUI_Cooldowns`, token `trayCap` in `Core/Tokens.lua`), made in Blender by `python3 Tools/media/tray_cap.py`. Original work; nothing was taken from any other addon or the game. It is drawn on a square 76-unit quad anchored by its bottom edge, the figure filling its width and lower 68 units; the left end draws the file as baked, facing the tray, and the right end draws it mirrored, so both are lit from the screen's centre. No file loads until the tray's frame is switched on. Cycles' seed is fixed, but a multithreaded CPU render is not byte-identical every time (a re-bake has differed by 1/255 in two texels, alpha unchanged), so the SHA-256 below is the committed file's.
 
 | File | Size | What it is | Source | Processing | Date |
 | --- | --- | --- | --- | --- | --- |

@@ -22,6 +22,9 @@ reduces it with premultiplied alpha and Lanczos in linear light to 256 px, cuts 
 texels wide (one root unit) in the medOutline colour just outside the silhouette, so the edge is drawn at the shipped
 size, and stores straight alpha with RGB zero where alpha is zero. It is drawn BLEND, untinted.
 
+The seed is fixed, but a multithreaded CPU render is not byte-identical every time: a re-bake can differ by 1/255 in a
+few texels. Media/PROVENANCE.md records the committed file's SHA-256.
+
     python3 Tools/media/tray_cap.py [--blender PATH] [--work DIR] [--out DIR]
 
 Needs Blender 5.x (BLENDER, --blender or blender on the PATH), numpy and Pillow.
