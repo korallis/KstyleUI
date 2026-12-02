@@ -215,7 +215,8 @@ function Guide.Settings(K)
 		Rows(K, module, rows, body, lists)
 		if #body > 0 then
 			out[#out + 1] = "## " .. module .. "\n"
-			out[#out + 1] = format("Saved as `KstyleUIDB.profiles[<profile>].%s.<key>`. %d setting%s.\n", module, #body, #body == 1 and "" or "s")
+			-- No count of the rows: two pull requests adding settings to one section would both rewrite it.
+			out[#out + 1] = format("Saved as `KstyleUIDB.profiles[<profile>].%s.<key>`.\n", module)
 			out[#out + 1] = "| Key | Type | Default | Allowed | Label | Help |"
 			out[#out + 1] = "| --- | --- | --- | --- | --- | --- |"
 			for _, line in ipairs(body) do out[#out + 1] = line end

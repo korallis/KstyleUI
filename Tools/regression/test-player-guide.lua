@@ -6,11 +6,14 @@ local Suite = dofile("Tools/regression/suite_env.lua")
 
 local stale = Guide.Stale()
 assert(#stale == 0, "out of date: " .. table.concat(stale, ", ") .. "; run " .. Guide.RUN .. " and commit the result")
--- Every generated part of the guide lists one line per panel, module or rule. A total, such as a count of settings, is
--- one line every pull request that adds a setting rewrites, so each merge made every other such pull request stale.
-local guideText = assert(io.open(Guide.GUIDE, "rb")):read("*a")
-assert(not guideText:find("%d+ settings") and not guideText:find("generated:count", 1, true),
-	"the guide must not carry a total of settings: keep counts out of " .. Guide.GUIDE)
+-- The generated parts list one line per setting, panel, module or rule. A total, such as the guide's count of settings or
+-- a section's count of rows, is one line every pull request that adds a setting rewrites, so each merge made every other
+-- such pull request stale until it was rebased and regenerated.
+local function ReadAll(path) local f = assert(io.open(path, "rb")); local text = f:read("*a"); f:close(); return text end
+assert(not ReadAll(Guide.GUIDE):find("generated:count", 1, true) and not ReadAll(Guide.GUIDE):find("reference lists %d+ settings in %d+ sections"),
+	"keep the count of settings out of " .. Guide.GUIDE .. ": every pull request that adds a setting would rewrite it")
+assert(not ReadAll(Guide.REFERENCE):find("<key>`%. %d+ settings?%."),
+	"keep each section's count of settings out of " .. Guide.REFERENCE .. ": every pull request that adds a setting would rewrite it")
 
 -- Sections 3 and 6, read in Core/Store.lua (fill and strip) and Core/Layout/Layout.lua (Resolve and CHECK): a setting
 -- of the wrong type goes back to its default, a number outside its slider's range is kept as written, a panel size
