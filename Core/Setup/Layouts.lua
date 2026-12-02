@@ -961,13 +961,14 @@ function Layouts.ConsumableFootprint(class, style, docked)
 	return math.max(columns, wide) * (size + gap) - gap, math.max(used, tall) * (size + gap) - gap
 end
 
-function Layouts.PartyScale(width, height)
+function Layouts.PartyScale(width, height, name, style)
 	local loaded = ns.Store.IsLoaded()
 	local saved = loaded and ns.Store.Profile().GroupFrames
 	local readable, party = type(saved) == "table" and saved.readable, type(saved) == "table" and saved.party
 	local preset = loaded and ns.Store.Module("Layout").preset
 	local rows = ROWS[preset] or ROWS.DPS
-	if OWN[preset] and Owned(preset) then return 1 end
+	name = name or preset
+	if OWN[name] and Owned(name, style) then return 1 end
 	if type(readable) == "table" and readable.size == false then return 1 end
 	if type(party) == "table" and ((party.width or PARTY.width) ~= PARTY.width or (party.height or rows.party) ~= rows.party) then return 1 end
 	return (width and height and ns.Scale.AspectClass(width, height) or ns.Scale.Aspect()) ~= "16:9" and PARTY.scale or 1
@@ -1024,7 +1025,7 @@ function Layouts.Footprint(name, key, class, style, width, height)
 	if place and place.width then return place.width, place.height end
 	local reserve = SIZES[name][key] or element.reserve
 	if key == "groupframes.party" then
-		local scale = Layouts.PartyScale(width, height)
+		local scale = Layouts.PartyScale(width, height, name, style)
 		return (reserve and reserve[1] or element.width) * scale, (reserve and reserve[2] or element.height) * scale
 	end
 	if reserve then
@@ -1093,7 +1094,7 @@ function Layouts.Slot(name, rootHeight, style)
 	for k, v in pairs(slot) do
 		out[k] = v
 	end
-	out.height = slot.height - Lift(rootHeight) - Layouts.TopInset()
+	out.height = slot.height - Lift(rootHeight) - Layouts.TopInset(style)
 	return out
 end
 
@@ -1123,7 +1124,7 @@ function Layouts.Story(name, rootHeight, guide, rootWidth, out, targetWidth, cre
 	local offset = style == "medallions" and GAP + crest or 0
 	inset = offset + (inset or Layouts.TopInset(style))
 	local rh, party, size = HEIGHT - Lift(rootHeight), layouts[name]["groupframes.party"], SIZES[name]["groupframes.party"]
-	local partyTop = rh / 2 + party.y + (size and size[2] or PARTY.height) * Layouts.PartyScale(rootWidth, rootHeight) / 2
+	local partyTop = rh / 2 + party.y + (size and size[2] or PARTY.height) * Layouts.PartyScale(rootWidth, rootHeight, name, style) / 2
 	out = out or {}
 	out.guide = guide and Card(out.guide, STORY_KEYS.guide, "TOPLEFT", MARGIN, -MARGIN, STORY_W, rh - MARGIN - GAP - partyTop) or nil
 	out.slot = slot.height - Lift(rootHeight) - inset

@@ -497,7 +497,20 @@ do
 	assert(L.PartyScale(3440, 1440) == 1, "Birg's party keeps its size at 21:9")
 	K.Store.Module("Layout").preset = "DPS"
 	assert(L.PartyScale(3440, 1440) == 1.25, "the roles' party still grows at 21:9")
+	-- A request answers for the layout and style it names, not the saved pair: with Birg saved under Medallions the DPS
+	-- Medallions party and Birg's Frames party grow at 21:9 as DPS's do, and so does the guide card's party top.
+	assert(K.HudStyle.Current() == "medallions", "part 5 runs under Medallions")
+	local function Party(name, style)
+		local w, h = L.Footprint(name, "groupframes.party", "21:9", style, 3440, 1440)
+		return w .. " x " .. h
+	end
+	local function Guide(name) return L.Story(name, 1440, true, 3440, nil, nil, nil, nil, "frames").guide.height end
+	local grown, guide = Party("DPS", "medallions"), Guide("DPS")
+	assert(grown == "323.75 x 308.75", "with DPS saved the DPS party grows to 323.75 x 308.75, got " .. grown)
 	K.Store.Module("Layout").preset = "Birg"
+	assert(Party("DPS", "medallions") == grown, "with Birg saved the DPS Medallions party is " .. grown .. ", got " .. Party("DPS", "medallions"))
+	assert(Party("Birg", "frames") == grown, "with Birg saved Birg's Frames party is " .. grown .. ", got " .. Party("Birg", "frames"))
+	assert(Guide("Birg") == guide and Guide("DPS") == guide, "with Birg saved the Frames guide card stops at the grown party, " .. guide .. ", got " .. Guide("Birg"))
 end
 
 -- 6. Rule 8: under Frames Birg is DPS in every place, size, slot and story card, at every class. ----------------------
@@ -536,6 +549,15 @@ do
 		end
 	end
 	assert(L.Diagram("Birg")["unitframes.player"].x == -278, "the setup diagram shows Birg's own places under either style")
+	-- Under Frames with a 28-unit top data strip, Birg's Medallions slot takes the Medallions inset its story card takes.
+	local bars = K.Store.Module("DataBars")
+	local enabled, strip = bars.enabled, bars.strip
+	bars.enabled, bars.strip = true, { enabled = true, height = 28 }
+	assert(L.TopInset() == 18 and L.TopInset("medallions") == 0, "the Frames strip insets 18 and Medallions none, got " .. L.TopInset())
+	local slot, card = L.Slot("Birg", 1152, "medallions").height, L.Story("Birg", 1152, false, 2048, nil, nil, nil, nil, "medallions").slot
+	assert(slot == card, "Birg's Medallions slot is its story card's height " .. card .. ", got " .. slot)
+	assert(L.Slot("Birg", 1152, "frames").height == L.Slot("DPS", 1152).height, "Birg's Frames slot is DPS's")
+	bars.enabled, bars.strip = enabled, strip
 	K.Options.Write("HudStyle", "style", "medallions")
 	K.Store.Module("Layout").preset = "Birg"
 end
