@@ -674,12 +674,15 @@ function Dump.Applied(cases, rects)
 end
 
 -- The applied blocks test-layout-roles-frozen-applied.lua keeps, at 1920x1080, so the live K.Layout path runs for
--- every layout under both styles. Each layout boots anew and is applied, then the HUD style is switched: Tank applied
--- under Frames, then Medallions; Healer applied under Medallions, then Frames; the Light setup (the DPS layout)
--- applied under Medallions, then Frames. A Setup.Apply with every module chosen costs about two CPU seconds and a
--- style switch about half of one, so these run in a file of their own; the core blocks hold the Edit Mode write for
--- every layout, style and screen, and the state proof (--applied) has every other applied case.
+-- every layout under both styles. Each layout boots anew and is applied, then the HUD style is switched: DPS applied
+-- under Medallions, then Frames; Tank applied under Frames, then Medallions; Healer applied under Medallions, then
+-- Frames; the Light setup (the DPS layout) applied under Medallions, then Frames. DPS has blocks of its own because
+-- Setup.Apply treats Light apart: it filters Light's position and setting writes, holds the size at 100% and skips
+-- the Edit Mode write. A Setup.Apply with every module chosen costs about two CPU seconds and a style switch about
+-- half of one, so these run in a file of their own; the core blocks hold the Edit Mode write for every layout, style
+-- and screen, and the state proof (--applied) has every other applied case.
 local CI_APPLIED = {
+	{ role = "DPS", style = "medallions", fresh = true }, { role = "DPS", style = "frames", switch = true },
 	{ role = "Tank", style = "frames", fresh = true }, { role = "Tank", style = "medallions", switch = true },
 	{ role = "Healer", style = "medallions", fresh = true }, { role = "Healer", style = "frames", switch = true },
 	{ role = "Light", style = "medallions", fresh = true }, { role = "Light", style = "frames", switch = true },
@@ -688,7 +691,8 @@ for _, case in ipairs(CI_APPLIED) do
 	case.screen = byScreen[ANCHOR]
 end
 
--- The state proof's cases: every role and Light under both styles, on every screen, at Auto and 16/19.
+-- The state proof's cases: every role and Light under both styles, on every screen, at Auto and 16/19. Each case
+-- boots anew, as a first setup, so its block is the same whichever filter picks it, and --block prints it alike.
 function Dump.StateCases(filter)
 	filter = filter or {}
 	local out = {}
@@ -698,7 +702,7 @@ function Dump.StateCases(filter)
 				for _, style in ipairs(STYLES) do
 					local keep = (not filter.screen or filter.screen == ScreenName(screen)) and (not filter.size or filter.size == size)
 						and (not filter.role or filter.role == role) and (not filter.style or filter.style == style)
-					if keep then out[#out + 1] = { role = role, style = style, screen = screen, size = size } end
+					if keep then out[#out + 1] = { role = role, style = style, screen = screen, size = size, fresh = true } end
 				end
 			end
 		end
@@ -838,6 +842,10 @@ local function Main(args)
 	while i <= #args do
 		local a = args[i]
 		if a == "--block" or a == "--screen" or a == "--size" or a == "--role" or a == "--style" then
+			if args[i + 1] == nil then
+				io.stderr:write("birg_dump.lua: " .. a .. " needs a value\n")
+				os.exit(2)
+			end
 			options[a:sub(3)] = args[i + 1]
 			i = i + 1
 		elseif a == "--sums" or a == "--write" or a == "--applied" then
@@ -858,9 +866,24 @@ local function Main(args)
 		return
 	end
 	if mode == "applied" then
+		-- A filter must name a case the matrix has, so a mistyped filter repeated on both trees cannot diff two empty
+		-- dumps clean.
+		local function Refuse(why)
+			io.stderr:write("birg_dump.lua: " .. why .. "\n")
+			os.exit(2)
+		end
 		local size = options.size
-		if size == "16/19" then size = 16 / 19 elseif size and size ~= "auto" then size = tonumber(size) end
+		if size == "16/19" then
+			size = 16 / 19
+		elseif size ~= nil and size ~= "auto" then
+			Refuse("--size is auto or 16/19, got " .. size)
+		end
+		if options.screen and not byScreen[options.screen] then Refuse("--screen is one of the test screens (WxH or WxH-spread), got " .. options.screen) end
+		local roles = { DPS = true, Tank = true, Healer = true, Light = true }
+		if options.role and not roles[options.role] then Refuse("--role is DPS, Tank, Healer or Light, got " .. options.role) end
+		if options.style and options.style ~= "frames" and options.style ~= "medallions" then Refuse("--style is frames or medallions, got " .. options.style) end
 		local cases = Dump.StateCases({ screen = options.screen, size = size, role = options.role, style = options.style })
+		if #cases == 0 then Refuse("the filters match no case") end
 		for _, block in ipairs(Dump.Applied(cases, true)) do
 			io.write("== " .. block.id .. "\n" .. block.text)
 		end
