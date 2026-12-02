@@ -44,14 +44,14 @@ local function Interpolation(moving)
 	return moving and (modes.ExponentialEaseOut or 1) or (modes.Immediate or 0)
 end
 
-local function Art(parent, layer, sublevel, token, units, blend)
+local function Art(parent, layer, sublevel, token, units, blend, anchor)
 	local t = parent:CreateTexture(nil, layer, nil, sublevel)
 	t:SetTexture((Tokens.Texture(token)))
 	if blend then
 		t:SetBlendMode(blend)
 	end
 	Widgets.Size(t, units, units)
-	Widgets.Point(t, "CENTER", parent, "CENTER", 0, 0)
+	Widgets.Point(t, "CENTER", anchor or parent, "CENTER", 0, 0)
 	return t
 end
 
@@ -84,7 +84,7 @@ local function BuildGauge(hub)
 	bar:SetStatusBarTexture(path)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
-	state.track = Art(bar, "BACKGROUND", 0, "crestGauge", GAUGE)
+	state.track = Art(bar, "BACKGROUND", 0, "crestGauge", GAUGE, nil, hub)
 	Widgets.Tint(state.track, "medSocketLip")
 	bar:GetStatusBarTexture():SetDrawLayer("ARTWORK", 0)
 	if Radial(bar) then
@@ -93,7 +93,7 @@ local function BuildGauge(hub)
 		state.fill, state.radial = bar:GetStatusBarTexture(), true
 	else
 		bar:GetStatusBarTexture():SetAlpha(0)
-		local fill = Art(bar, "ARTWORK", 1, "crestGauge", GAUGE)
+		local fill = Art(bar, "ARTWORK", 1, "crestGauge", GAUGE, nil, hub)
 		if type(fill.SetRadialProgressBarPercent) == "function" and Gaps(fill) and Curves() then
 			Gap(fill)
 			fill:SetRadialProgressBarPercent(0)
@@ -140,7 +140,13 @@ function Power.Size()
 	end
 	local path, _, flags = Tokens.Font("number")
 	Widgets.ApplyFont(text, path, NUMBER * K.Theme.FontScale(), flags)
-	state.ease = Interpolation(Effects.Allows("flare"))
+	local moving = Effects.Allows("flare")
+	local ease = Interpolation(moving)
+	local snap = not moving and state.ease ~= nil and ease ~= state.ease
+	state.ease = ease
+	if snap and state.listening and state.line and state.radial then
+		state.bar:SetValue(UnitPower("player", state.kind), ease)
+	end
 end
 
 local function Paint()

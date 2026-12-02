@@ -5,7 +5,8 @@
 -- hidden on a Free element. So the walk below finds no shown texture with an invalid rect under the crest: saved on from a
 -- fresh load and from a /reload in combat, switched on, through Show the crest Off, Minimal and Full, Frames and back, each
 -- of its three choices, built on a hidden Free crest and shown by combat, the gauge first shown after that, the orb switched
--- off so the body first shows, and a character with no orb, whose body shows from the start.
+-- off so the body first shows, the same build while power is secret, and a character with no orb, whose body shows from
+-- the start.
 local R = dofile("Tools/regression/ranged_env.lua")
 local AB, Slots = R.AB, R.Slots
 
@@ -104,6 +105,42 @@ do
 	K.Options.Write("ActionBars", "crestOrb", false)
 	Check(env, ns, label, "with the body first shown")
 	assert(st.body:IsVisible(), label .. ": the body shows with the orb off")
+	R.Clean(env, K)
+end
+
+-- Built on a hidden Free crest while power is secret: SetValue gives the bar a secret aspect, and GetPoint answers secrets
+-- for anything anchored to it (SecretWhenAnchoringSecret, SimpleScriptRegionResizingAPIDocumentation.lua at 9dc84f0), so
+-- a texture anchored to the bar could not be laid out again when it shows. The stub's GetPoint stays plain, so this case
+-- veils it for the readout's textures.
+do
+	local label = "built on a hidden Free crest with secret power"
+	local env, K, ns = R.New("MAGE", { known = ARCANE, before = function(e)
+		Install(e)
+		e.UnitPower = function() return e.Secret(600) end
+		e.UnitPowerMax = function() return e.Secret(1000) end
+	end })
+	K.Options.Write("Crest", "placement", "free")
+	K.Layout.Set("actionbars.crest", "shown", "combat")
+	Check(env, ns, label, "out of combat on an In combat element", true)
+	K.Options.Write("ActionBars", "crestPower", true)
+	local st = Check(env, ns, label, "with the readout switched on while hidden", true)
+	assert(st.bar:IsAnchoringSecret(), label .. ": secret power gives the gauge's bar a secret aspect")
+	for _, frame in ipairs({ st.bar, st.body }) do
+		for _, region in ipairs({ frame:GetRegions() }) do
+			local get = region.GetPoint
+			rawset(region, "GetPoint", function(self, i)
+				if not self:IsAnchoringSecret() then return get(self, i) end
+				local point, to, relative, x, y = get(self, i)
+				if point == nil then return end
+				return env.Secret(point), env.Secret(to), env.Secret(relative), env.Secret(x), env.Secret(y)
+			end)
+		end
+	end
+	assert(not st.track:IsAnchoringSecret(), label .. ": the track anchors to the hub, not to the secret bar")
+	env.SetCombat(true)
+	Check(env, ns, label, "shown by combat")
+	assert(st.bar:IsVisible() and st.track:IsVisible(), label .. ": the gauge and its track show")
+	env.SetCombat(false)
 	R.Clean(env, K)
 end
 

@@ -220,8 +220,13 @@ env._power.max = 1000
 env.FireEvent("UNIT_MAXPOWER", "player", "MANA")
 assert(#env._kinds > 0, "the readout's reads were seen")
 for _, kind in ipairs(env._kinds) do assert(kind == 0, "every read names the player's power type, got " .. tostring(kind)) end
+env._power.value = 650
+env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+assert(Value(bar) == 650 and (bar._state.Value or {})[2] == 1, "at Full the gauge is easing")
 K.Motion.SetLevel("off")
 env.RunTimers()
+assert(Value(bar) == 650 and (bar._state.Value or {})[2] == 0, "motion switched Off mid-ease snaps the gauge with no power event")
+env._power.value = 700
 env.FireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
 assert((bar._state.Value or {})[2] == 0, "with motion off the gauge snaps")
 K.Motion.SetLevel("full")
