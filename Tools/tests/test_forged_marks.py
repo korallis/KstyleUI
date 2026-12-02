@@ -135,11 +135,12 @@ class CapArt(unittest.TestCase):
     def test_the_warden_stands_on_its_plinth_in_one_piece(self):
         import numpy as np
 
-        # Every solid texel joins the plinth's bottom row through solid edge neighbours, so a gap above the plinth fails.
+        # Every solid texel joins one texel of the plinth's bottom row through solid edge neighbours, so a gap above the
+        # plinth fails, and so does a split that runs down to the bottom row.
         solid = self.alpha >= 0.5
         base = SIZE - 1 - np.argmax(solid[::-1].any(1))
         reached = np.zeros_like(solid)
-        reached[base] = solid[base]
+        reached[base, np.argmax(solid[base])] = True
         while True:
             grown = reached.copy()
             grown[1:] |= reached[:-1]
