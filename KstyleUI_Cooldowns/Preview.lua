@@ -1,4 +1,4 @@
--- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past its grid, a split row's centre gap narrowed until the row fits the pane, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
+-- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past what it tracks, a split row's centre gap narrowed until the row fits the pane, Only while cooling showing just the cooling samples (taken as proven) with the rest's glows off, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
 local _, ns = ...
 
 local K = KstyleUI
@@ -44,7 +44,7 @@ function Preview.Build(...)
 		for i = 1, #SAMPLE_ICONS[group] do list[i] = { group, i } end
 		local cfg = other and frame.rows[other].cfg
 		if cfg and cfg.overflow then
-			for i = Grid.Capacity(cfg) + 1, #SAMPLE_ICONS[other] do list[#list + 1] = { other, i } end
+			for i = Row.Tracked(cfg) + 1, #SAMPLE_ICONS[other] do list[#list + 1] = { other, i } end
 		end
 		local own = frame.rows[group].cfg
 		if other and (own.trinkets or own.hideMissing or own.itemQuality or not own.itemCount) then list[#list + 1] = { "items", 1 } end
@@ -70,6 +70,7 @@ function Preview.Build(...)
 				icon:ClearCooldown()
 			end
 			icon.onCooldown = cooldownGroup and sample and true or false
+			icon.coolingTrusted = icon.onCooldown
 			local charges = SAMPLE_CHARGES[from] and SAMPLE_CHARGES[from][n]
 			icon.missing = from == "items" and n == 1 and cfg.hideMissing or nil
 			if from == "items" and not cfg.itemCount then charges = nil end
@@ -99,6 +100,10 @@ function Preview.Build(...)
 					icon.chargeCooldown:Clear()
 				end
 				row:Visible(icon)
+				if icon.hushed then
+					Style.SetProc(icon, false)
+					Style.SetReady(icon, false)
+				end
 				icon:SetHotkey(cfg.keybind and SAMPLE_KEYS[i] or nil)
 				Style.Rank(icon, cfg.itemQuality and from == "items" and SAMPLE_RANK or nil)
 				if cfg.pressMirror and i == 1 then
