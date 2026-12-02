@@ -6,6 +6,7 @@ choice, the budgets, the output, --shard (one slice of the files, for CI) and --
 
 import argparse
 import json
+import math
 import os
 import random
 import shlex
@@ -177,42 +178,50 @@ def hosted():
 
 
 class MemoryPool:
-    """The memory this run's test files may hold at once: the machine's memory less MEMORY_RESERVE_MB. Each file
-    reserves its recorded peak (peaks.json) plus MARGIN, or the memory budget when it has no record, and starts only
-    while its reservation fits beside the files running, or alone."""
+    """The memory, in whole MB, this run's test files may hold at once. Each file reserves an estimate of its peak
+    (reservation) and starts only while its reservation fits beside the files running, or when none runs. It counts
+    this run's files only: two runs on one machine each budget the whole pool."""
 
     def __init__(self, size):
-        self.size = size
-        self.used = 0.0
+        self.size = int(size)
+        self.used = 0
+        self.running = 0
         self.condition = threading.Condition()
         self.waited = 0.0
 
     def acquire(self, megabytes):
         started = time.monotonic()
         with self.condition:
-            while self.used and self.used + megabytes > self.size:
+            while self.running and self.used + megabytes > self.size:
                 if CHILDREN.stopping:
                     raise KeyboardInterrupt
                 self.condition.wait(SLOT_POLL)
             self.used += megabytes
+            self.running += 1
             self.waited += time.monotonic() - started
 
     def release(self, megabytes):
         with self.condition:
             self.used -= megabytes
+            self.running -= 1
             self.condition.notify_all()
 
 
 def make_pool():
-    """Return the MemoryPool for this run, or None when the machine's memory cannot be read."""
+    """Return the MemoryPool for this run: KSTYLEUI_MEMORY_MB when set (0 turns it off), else the machine's memory less
+    MEMORY_RESERVE_MB, or half of it on a machine under twice the reserve; None when the memory cannot be read."""
+    explicit = os.environ.get("KSTYLEUI_MEMORY_MB")
+    if explicit:
+        return MemoryPool(int(explicit)) if int(explicit) > 0 else None
     total = runner_platform.total_memory_mb()
     return MemoryPool(max(total - MEMORY_RESERVE_MB, total / 2)) if total else None
 
 
 def reservation(test, peaks, megabytes):
-    """Return the megabytes a test file reserves: its recorded peak plus MARGIN, never more than the budget."""
+    """Return the whole MB a test file reserves: its recorded peak plus MARGIN, never more than the budget, or the
+    budget when it has no record."""
     peak = peaks.get(Path(test).name)
-    return min(megabytes, peak * (1 + MARGIN)) if peak is not None else megabytes
+    return int(math.ceil(min(megabytes, peak * (1 + MARGIN) if peak is not None else megabytes)))
 
 
 def default_slots():
@@ -524,9 +533,9 @@ def main(argv):
     start_load = load_now()
     print("machine load {0} on {1} CPUs; {2}".format(fmt(start_load), os.cpu_count() or 0, off or (
         "worker slots: {0} for every run on this machine, {1} held by other runs".format(slots.count, slots.others()))), flush=True)
-    print("{0} at a time; {1}".format(jobs, "memory: {0:.0f} MB for this run's files, each reserving its recorded peak plus {1:.0f}% "
-                                            "or {2:.0f} MB without one".format(memory.size, MARGIN * 100, megabytes) if memory else
-                                      "memory: not limited, the machine's memory is unknown"), flush=True)
+    print("{0} at a time; {1}".format(jobs, "memory: {0} MB for this run's files, each reserving its recorded peak plus {1:.0f}% "
+                                            "up to {2:.0f} MB, or {2:.0f} MB without one".format(memory.size, MARGIN * 100, megabytes)
+                                      if memory else "memory: not limited"), flush=True)
 
     locale_lines, locale_ok = [], True
     if args.affected:

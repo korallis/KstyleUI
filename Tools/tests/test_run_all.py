@@ -237,7 +237,8 @@ class PortableRunnerTest(unittest.TestCase):
 
     def test_a_file_reserves_its_recorded_peak_plus_the_margin_or_the_budget(self):
         peaks = {"test-small.lua": 100, "test-big.lua": 3800}
-        self.assertAlmostEqual(self.runner.reservation("Tools/regression/test-small.lua", peaks, 4096), 120)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-small.lua", peaks, 4096), 120)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-odd.lua", {"test-odd.lua": 73.2}, 4096), 88)
         self.assertEqual(self.runner.reservation("Tools/regression/test-big.lua", peaks, 4096), 4096)
         self.assertEqual(self.runner.reservation("Tools/regression/test-new.lua", peaks, 4096), 4096)
 
@@ -259,6 +260,14 @@ class PortableRunnerTest(unittest.TestCase):
         pool.acquire(5000)
         self.assertEqual(pool.used, 5000, "a file larger than the pool still runs alone")
         pool.release(5000)
+        pool = self.runner.MemoryPool(4000)
+        for megabytes in (2967, 88):
+            pool.acquire(megabytes)
+        for megabytes in (2967, 88):
+            pool.release(megabytes)
+        pool.acquire(5000)
+        self.assertEqual((pool.used, pool.running), (5000, 1), "releases in any order leave an empty pool empty")
+        pool.release(5000)
 
     def test_the_pool_leaves_the_reserve_and_is_off_when_memory_is_unknown(self):
         import runner_platform as platform
@@ -267,6 +276,10 @@ class PortableRunnerTest(unittest.TestCase):
         with mock.patch.object(platform, "total_memory_mb", return_value=2000):
             self.assertEqual(self.runner.make_pool().size, 1000, "a small machine keeps half its memory for files")
         with mock.patch.object(platform, "total_memory_mb", return_value=None):
+            self.assertIsNone(self.runner.make_pool())
+        with mock.patch.dict(os.environ, {"KSTYLEUI_MEMORY_MB": "3000"}):
+            self.assertEqual(self.runner.make_pool().size, 3000)
+        with mock.patch.dict(os.environ, {"KSTYLEUI_MEMORY_MB": "0"}):
             self.assertIsNone(self.runner.make_pool())
 
     def test_total_memory_on_every_os(self):
@@ -350,7 +363,7 @@ class RunAllTest(unittest.TestCase):
 
     def run_all(self, *args, lua=sys.executable, **changes):
         env = {key: value for key, value in os.environ.items() if key not in ("CI", "RUNNER_ENVIRONMENT", "LUA", "TEST_TIME_BUDGET", "TEST_MEMORY_BUDGET")}
-        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64")
+        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0")
         if lua is not None:
             env["LUA"] = f'"{lua}"' if " " in lua and Path(lua).exists() else lua
         for key, value in changes.items():
@@ -361,7 +374,8 @@ class RunAllTest(unittest.TestCase):
         return subprocess.run([BASH, str(self.regression / "run-all.sh"), *args], env=env, capture_output=True, text=True)
 
     def start_all(self, *, stdout=subprocess.PIPE, **changes):
-        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4")
+        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4",
+                   KSTYLEUI_MEMORY_MB="0")
         env.pop("CI", None)
         env.pop("RUNNER_ENVIRONMENT", None)
         env.update(changes)
@@ -687,6 +701,18 @@ finally:
         self.assertIn("worker slots: 2 for every run on this machine", result.stdout)
         self.assertRegex(result.stdout, r"\ntotal [\d.]+ s of test time in [\d.]+ s, 2 at a time\n")
         self.assertIn("\npeak: at most 2 test processes alive at once\n", result.stdout, "six workers asked, two slots")
+
+    def test_the_memory_pool_runs_files_without_a_peak_one_at_a_time(self):
+        self.timed_tests(4)
+        result = self.run_all(JOBS="4", KSTYLEUI_MEMORY_MB="5000")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.overlaps(), 1, "each file reserves the 4096 MB budget, so two never fit in 5000 MB")
+        self.assertIn("4 at a time; memory: 5000 MB for this run's files", result.stdout)
+        self.assertRegex(result.stdout, r"; waited [\d.]+ s for memory\n")
+        (self.regression / "peaks.json").write_text(json.dumps({f"test-{i}.lua": 1000 for i in range(4)}))
+        shutil.rmtree(self.tmp / "log")
+        result = self.run_all(JOBS="4", KSTYLEUI_MEMORY_MB="5000")
+        self.assertEqual(self.overlaps(), 4, "four recorded 1000 MB peaks fit together")
 
     def test_two_runs_share_the_slots(self):
         self.timed_tests(4)
