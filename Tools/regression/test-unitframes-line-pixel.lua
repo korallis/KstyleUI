@@ -73,6 +73,22 @@ for _, screen in ipairs(SCREENS) do
 	hair:Restyle()
 	assert(math.abs(pixels(K, hair, hair:GetHeight()) - 1) < 1e-6, where .. ": a line thinner than half a pixel still draws one pixel")
 
+	local guarded = Widgets.UnitBar(root, { width = 187, height = LINE })
+	guarded.IsProtected = function()
+		return true
+	end
+	guarded:SetFinish("line")
+	local sized, before = 0, guarded:GetHeight()
+	local setHeight, setSize = guarded.SetHeight, guarded.SetSize
+	guarded.SetHeight = function(self, ...) sized = sized + 1 return setHeight(self, ...) end
+	guarded.SetSize = function(self, ...) sized = sized + 1 return setSize(self, ...) end
+	env.SetCombat(true)
+	guarded.opts.height = 14
+	guarded:Restyle()
+	assert(sized == 0 and guarded:GetHeight() == before, where .. ": a protected line restyled in combat waits to resize")
+	env.SetCombat(false)
+	assert(sized > 0 and math.abs(guarded:GetHeight() - Widgets.Snap(guarded, 14)) < 1e-6, where .. ": and takes its height once combat ends")
+
 	bar.opts.height = 14
 	bar:Restyle()
 	bare(bar, where .. ", a thick line")

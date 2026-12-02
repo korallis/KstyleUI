@@ -413,7 +413,8 @@ local function Wrap(bar)
 	bar.Restyle = function(self)
 		restyle(self)
 		if self.finish == "line" then
-			self:SetHeight(math.max(Widgets.Border(self), Widgets.Snap(self, self.opts.height or Tokens.Size("buffBarHeight"))))
+			local opts = self.opts
+			Widgets.Size(self, opts.width or Tokens.Size("buffBarWidth"), math.max(Widgets.Border(self), Widgets.Snap(self, opts.height or Tokens.Size("buffBarHeight"))))
 		end
 		SyncLevels(self)
 		PlaceUnder(self)
