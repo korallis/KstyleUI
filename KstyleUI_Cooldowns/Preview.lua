@@ -1,4 +1,4 @@
--- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past its grid, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
+-- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past its grid, a split row's centre gap narrowed until the row fits the pane, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
 local _, ns = ...
 
 local K = KstyleUI
@@ -168,6 +168,12 @@ function Preview.Build(...)
 		end
 	end
 
+	local function Squeeze(out, gap, width)
+		if not gap then return end
+		out.centreGap = gap
+		out.centreGap = math.max(math.min(gap, out.cellWidth or 0), gap - math.max(0, Grid.Size(out) - width))
+	end
+
 	local function Fitted(frame, cfg, group)
 		local width = frame.pane:GetWidth()
 		local free = cfg.vertical and Settings.Free(group)
@@ -179,10 +185,13 @@ function Preview.Build(...)
 			out[key] = value
 		end
 		out.columns = free and math.max(1, math.min(cfg.columns, #SAMPLE_ICONS[group])) or cfg.columns
+		local gap = not free and type(cfg.centreGap) == "number" and cfg.centreGap > 0 and cfg.centreGap or nil
+		Squeeze(out, gap, width)
 		while not free and out.columns > 1 and Grid.Size(out) > width do
 			out.columns = out.columns - 1
+			Squeeze(out, gap, width)
 		end
-		return out.columns == cfg.columns and cfg or out
+		return out.columns == cfg.columns and out.centreGap == cfg.centreGap and cfg or out
 	end
 
 	local function Refresh(frame)

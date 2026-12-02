@@ -1,4 +1,4 @@
--- Row.lua: a holder of KstyleUI icon buttons placed on the grid (two rows may differ in count and icon size), shared by the cooldown rows and the preview, each icon dressed by its spell rules (recharge swipe and countdown included) and hidden or faded by them, by its form, an unknown talent or a missing item (Close gaps re-places the rest); past the grid, a "+N" chip one socket left of the tracked buffs' full row, away from the combat cluster, lists the rest on hover.
+-- Row.lua: a holder of KstyleUI icon buttons placed on the grid (two rows may differ in count and icon size; a centre gap splits a row into two halves, each with its own rail, a hidden spell's place closing toward the middle within its half), shared by the cooldown rows and the preview, each icon dressed by its spell rules (recharge swipe and countdown included) and hidden or faded by them, by its form, an unknown talent or a missing item (Close gaps re-places the rest); past the grid, a "+N" chip one socket left of the tracked buffs' full row, away from the combat cluster, lists the rest on hover.
 local _, ns = ...
 
 local K = KstyleUI
@@ -200,6 +200,13 @@ function Row:Settle()
 	if self.placeOwed then self:Place() end
 end
 
+local function Split(cfg)
+	local gap = cfg.centreGap
+	if type(gap) ~= "number" or gap ~= gap or gap <= 0 or cfg.vertical then return nil end
+	local columns = cfg.columns
+	return type(columns) == "number" and columns == columns and math.max(1, math.floor(columns + 0.5)) or 1
+end
+
 function Row:Place()
 	local cfg, count = self.cfg, self.count
 	self.placeOwed = nil
@@ -208,10 +215,24 @@ function Row:Place()
 	for i = 1, count do
 		if gaps and self.icons[i].ruleGap then shown = shown - 1 end
 	end
+	local columns, sides = Split(cfg), self.sides
+	if columns then
+		sides = sides or {}
+		self.sides = sides
+		for k in pairs(sides) do sides[k] = 0 end
+	end
 	for i = 1, count do
 		local icon = self.icons[i]
 		if not (gaps and icon.ruleGap) then
-			slot = slot + 1
+			if columns then
+				local line, column = math.floor((i - 1) / columns), (i - 1) % columns
+				local side = line * 2 + column % 2 + 1
+				local n = sides[side] or 0
+				sides[side] = n + 1
+				slot = line * columns + 2 * n + column % 2 + 1
+			else
+				slot = slot + 1
+			end
 			local x, y = Grid.Offset(slot, shown, cfg)
 			local size = Grid.Cell(slot, cfg)
 			if icon.opts.size ~= size then
@@ -228,19 +249,21 @@ end
 function Row:Rails()
 	local lines, n = self.railLines or {}, 0
 	self.railLines = lines
+	local middle = Split(self.cfg) and Grid.Size(self.cfg) / 2
 	for i = 1, self.count do
 		local icon = self.icons[i]
 		local _, _, _, x, y = icon:GetPoint(1)
 		if icon.medRound and not icon.ruleGap and x then
 			local size, line = icon.opts.size, nil
+			local half = middle and (x + size / 2 < middle and 1 or 2) or 0
 			for k = 1, n do
-				if lines[k].y == y then line = lines[k] end
+				if lines[k].y == y and lines[k].half == half then line = lines[k] end
 			end
 			if not line then
 				n = n + 1
 				line = lines[n] or {}
 				lines[n] = line
-				line.y, line.left, line.right, line.size = y, x, x + size, size
+				line.y, line.half, line.left, line.right, line.size = y, half, x, x + size, size
 			end
 			line.left, line.right, line.size = math.min(line.left, x), math.max(line.right, x + size), math.max(line.size, size)
 		end
