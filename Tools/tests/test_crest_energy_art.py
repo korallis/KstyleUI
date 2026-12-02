@@ -223,7 +223,8 @@ class Gauge(unittest.TestCase):
         # cut at 0.622 would leave a nick there even at full power.
         x, y, a = self.x, self.y, self.alpha
         total = a.sum()
-        left, top, right = (x < 0) & (y <= 0.622), (y > 0.622) & (abs(x) <= 0.704), (x >= 0) & (y <= 0.622)
+        side = (y >= -0.704) & (y <= 0.622)
+        left, top, right = (x < 0) & side, (y > 0.622) & (abs(x) <= 0.704), (x >= 0) & side
         self.assertEqual(a[~(left | top | right)].max(), 0, "the three clips together cover every lit texel")
 
         def angle(f):
