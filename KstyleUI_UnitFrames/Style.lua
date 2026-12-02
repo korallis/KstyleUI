@@ -800,7 +800,10 @@ local function ExtraTexts(view, s)
 	end
 end
 
+local NO_LINE = { Leave = function() return false end, Layout = function() end, Settle = function() end }
+
 function Style.Layout(view, s, width, height)
+	local Line = ns.Line or NO_LINE
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
@@ -831,23 +834,23 @@ function Style.Layout(view, s, width, height)
 	if g.form ~= "plate" then
 		LayoutLumen(view, g, s)
 		local built = view.medallion
-		local left = ns.Line.Leave(view, g)
+		local left = Line.Leave(view, g)
 		ns.Slab.Layout(view, g)
-		ns.Line.Layout(view, g)
+		Line.Layout(view, g)
 		if view.nudges and not built and view.medallion then
 			Style.Nudge(view)
 			ns.Slab.Layout(view, g)
-			ns.Line.Layout(view, g)
+			Line.Layout(view, g)
 		end
 		for _, key in ipairs({ "name", "caption", "healthText", "healthSub", "capLabel" }) do
 			Widgets.TextScrim(view[key], g.form ~= "slab" and view[key]:IsShown())
 		end
 		ExtraTexts(view, s)
 		Style.Gradient(view)
-		ns.Line.Settle(view, left)
+		Line.Settle(view, left)
 		return g
 	end
-	local left = ns.Line.Leave(view, g)
+	local left = Line.Leave(view, g)
 	ns.Slab.Layout(view, g)
 	for _, key in ipairs({ "name", "caption", "healthText", "healthSub", "capLabel" }) do
 		Widgets.TextScrim(view[key], false)
@@ -900,7 +903,7 @@ function Style.Layout(view, s, width, height)
 	Indicators.Layout(view, g, s)
 	ExtraTexts(view, s)
 	Style.Gradient(view)
-	ns.Line.Settle(view, left)
+	Line.Settle(view, left)
 	return g
 end
 
