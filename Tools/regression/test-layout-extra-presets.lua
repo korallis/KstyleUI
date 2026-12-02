@@ -8,7 +8,7 @@ for _, screen in ipairs(screens) do
 	local L = K.Setup.Layouts
 	for _, arrangement in ipairs({ "centred", "spread" }) do
 		K.Options.Write("Layout", "arrangement", arrangement)
-		for _, name in ipairs(L.Names()) do
+		for _, name in ipairs(L.Roles()) do
 			K.Options.Write("Layout", "preset", name)
 			local plain
 			do

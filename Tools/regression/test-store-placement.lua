@@ -61,7 +61,7 @@ assert(custom["minimap.main"].anchor == nil and custom["minimap.main"].scale == 
 assert(custom["databars.xp"].anchor == nil and custom["databars.xp"].width == 600 and custom["databars.xp"].height == 5, "a strip the player sized keeps its size")
 -- The new places themselves: the party at mid-left in every role, the map's card on the card margin.
 local margin = K.Tokens.Size("screenMargin")
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	local party = Layouts.Place(name, "medallions", "16:9", "groupframes.party")
 	local _, height = Layouts.Footprint("DPS", "groupframes.party")
 	height = height / Layouts.PartyScale() -- the readable party grows evenly about the place its holder had

@@ -374,6 +374,7 @@
 	"Applies to the spell history icons and bars.": "适用于法术历史的图标和计时条。",
 	"Apply": "应用",
 	"Apply places the quest tracker beside this space through Edit Mode.": "应用会通过编辑模式把任务追踪放在此区域旁边。",
+	"Apply places the quest tracker in this space through Edit Mode.": "应用会通过编辑模式把任务追踪放在此区域中。",
 	"Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload.": "应用会开启或关闭这些模块，并把它们的面板放置一次。编辑模式保持不变，然后请求重新加载。",
 	"Apply switches these modules on or off, moves every element to the layout, then asks for a reload.": "应用会开启或关闭这些模块，把每个元素移到布局中，然后请求重新加载。",
 	"Apply the default setup": "应用默认设置",

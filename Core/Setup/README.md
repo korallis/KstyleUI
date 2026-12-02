@@ -191,3 +191,30 @@ A player can still move either frame in Layout Mode. Applying a preset restores 
 Saved custom positions stay as they are; Store migrations upgrade positions that still match superseded preset defaults. A profile that never stored a position gets the reference DPS position from `Layouts.Default`. Bottom-anchored player and target columns keep their relative placement when the Interface size changes.
 
 On login, an existing KstyleUI Edit Mode layout receives the new durability position automatically when the doll still uses its untouched default. An explicitly saved Edit Mode position is preserved, including when Apply runs again. A later Edit Mode restyle, such as a HUD style change, keeps the stamped position current and preserves a position the player subsequently moves in Edit Mode. Its native size setting is retained. Forever evidence: `Blizzard_DurabilityFrame/DurabilityFrame.xml`, `Blizzard_EditMode/Shared/EditModeSystemTemplates.lua` and `Blizzard_APIDocumentationGenerated/EditModeManagerConstantsDocumentation.lua` at `9dc84f0`.
+
+## Own layouts (Birg)
+
+Birg is a layout with places of its own, not a variant of DPS. It belongs to one HUD style: `OWN.Birg` in `Layouts.lua` holds its style (`medallions`), its numbers, its places at every layout class, the places its unit frames take while the thin-line form is off, its story slot and its setup accent. One local resolver, `Own(name, class, key, style)`, answers only when the layout has an `OWN` entry and the style asked for (or the current one) is that layout's style. Every function that resolves a place starts with it (`Style`, `Aspect`, `Attached`, `Footprint`, `Slot`, `Story`, `DisplayInsets`, `CrestPlace`, `ExtraBarsPlace`, `ActionBarPlace`, `PartyScale` and `BarLift`), so DPS, Tank and Healer run no new branch and Birg under Frames is DPS in every place, size, slot and story card. Birg's base tables are DPS's (the `Frames` places Apply writes, the meter sizes, party and raid rows, the boss settings); its preset switches also turn bars 4 and 5 and the consumables bar off. `test-layout-roles-frozen.lua` holds every role answer byte for byte.
+
+Birg is built and resolved, and `Setup.Apply` takes it, but it is not yet a setup card: `Layouts.Names()` still lists the three roles and `Layouts.Roles()` always does. Tests that assert role geometry loop `Roles()`.
+
+| Function | Behaviour |
+| --- | --- |
+| `Roles()`, `IsOwn(name)`, `StyleFor(name)` | The role layouts; whether a layout has places of its own; the HUD style it belongs to (`"medallions"` for Birg, nil for a role). |
+| `Metric(name, id)` | Birg's read-only numbers: `axis` 410 (the centre line, from the bottom), `edge` 17, `flank` 164, `disc` 70, `mini` 45, `medal` 32. |
+| `Accent(name)`, `Diagram(name) -> positions, style` | The pieces the setup card picks out; the places the setup diagram draws (an own layout's at 16:9 under its style, a role's base places). |
+| `BarLift(class, key, style, live, name)` | 0 for an own layout under its style; `Place` and `Core/Layout/Layout.lua`'s style default pass the preset. |
+| `CrestKey()` | `"square"` for the square map frame, so the scale cache refits when the frame changes. |
+
+Rules that keep the places true (the Birg build specification, section 6):
+
+1. Elements a setting sizes (the essential row, the tray, party, raid, the action bars, the consumables bar) get a place and no size.
+2. The four unit frames take their thin-line sizes and discs only while `UnitFrames.lineFrames` is true; otherwise each keeps its centre at the Medallions frame size.
+3. While the essential row has no centre gap it stands above the orb at 494 and combat text moves to 580.
+4. A tray taller than one framed row raises bar 3, bars 1 and 2 and what stands on them by the tray's top plus 4, less 106.
+5. An extra-bars kind stacks bars 4 and 5 on bars 1 and 2; a stack that would reach the cast bar moves bars 1 and 2 out to 192 from the centre and drops pet and stance between them.
+6. Birg's 218-unit square map applies only to the square frame. The classic frame keeps the role map and lowers the meters to -271, the medallion and ring frames to -323.4; the square's zone caption lowers map and meters 24, a clock or coordinates caption the meters 22 more.
+7. No slab lift and no party scale under Birg.
+8. Under Frames, or for a role, the resolver answers nothing.
+
+`EditMode.WarningLane` counts the roles and, while it is the saved layout, Birg. `test-layout-birg.lua` checks section 6 place by place, every rectangle on the ten test screens Centred and Spread, no two rectangles meeting at the three layout classes or standing on the tray caps' feet, the rules above and `Setup.Apply`. The automatic size Birg aims for and its fit are the next step's.

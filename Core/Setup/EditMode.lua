@@ -156,7 +156,10 @@ end
 function EditMode.WarningLane()
 	local rw, rh = Setup.RootSize()
 	local clear, top, under = Layouts.SIGIL_CLEAR, math.huge, math.huge
-	for _, name in ipairs(Layouts.Names()) do
+	local names, section = Layouts.Roles(), ns.Store.IsLoaded() and ns.Store.Profile().Layout
+	local saved = type(section) == "table" and section.preset
+	if Layouts.IsOwn(saved) then names[#names + 1] = saved end
+	for _, name in ipairs(names) do
 		local chat, raid, boss = Box(name, "chat.main", rw, rh), Box(name, "groupframes.raid", rw, rh), Box(name, "unitframes.boss", rw, rh)
 		if chat and raid and boss then
 			top, under = min(top, floor(boss.l - raid.r - 2 * clear)), min(under, floor(boss.l - clear - chat.r))

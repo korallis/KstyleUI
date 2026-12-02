@@ -381,6 +381,7 @@ ns.Locale.Add({
 	["Applies to the spell history icons and bars."] = "Gilt f\195\188r die Symbole und Leisten des Zauberverlaufs.",
 	["Apply"] = "Anwenden",
 	["Apply places the quest tracker beside this space through Edit Mode."] = "Anwenden setzt die Questverfolgung \195\188ber den Bearbeitungsmodus neben diesen Bereich.",
+	["Apply places the quest tracker in this space through Edit Mode."] = "Anwenden setzt die Questverfolgung \195\188ber den Bearbeitungsmodus in diesen Bereich.",
 	["Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload."] = "Anwenden schaltet diese Module an oder aus und platziert ihre Elemente einmal. Der Bearbeitungsmodus bleibt unber\195\188hrt, dann bittet es um ein Neuladen.",
 	["Apply switches these modules on or off, moves every element to the layout, then asks for a reload."] = "Anwenden schaltet diese Module an oder aus, setzt jedes Element auf das Layout und bittet dann um ein Neuladen.",
 	["Apply the default setup"] = "Standardeinrichtung anwenden",

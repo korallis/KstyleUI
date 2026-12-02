@@ -70,7 +70,7 @@ env.C_UnitAuras = {
 	end,
 }
 
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	local layout = Layouts.Get(name)
 	for _, key in ipairs({ "auras.buffs", "auras.debuffs" }) do
 		local position = layout[key]

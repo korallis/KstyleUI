@@ -374,6 +374,7 @@
 	"Applies to the spell history icons and bars.": "S'applique aux icônes et aux barres de l'historique des sorts.",
 	"Apply": "Appliquer",
 	"Apply places the quest tracker beside this space through Edit Mode.": "Appliquer place le suivi des quêtes à côté de cet espace via le mode Édition.",
+	"Apply places the quest tracker in this space through Edit Mode.": "Appliquer place le suivi des quêtes dans cet espace via le mode Édition.",
 	"Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload.": "Appliquer active ou désactive ces modules et place leurs panneaux une seule fois. Le Mode Édition reste intact, puis un rechargement est demandé.",
 	"Apply switches these modules on or off, moves every element to the layout, then asks for a reload.": "Appliquer active ou désactive ces modules, place chaque élément selon la disposition, puis demande un rechargement.",
 	"Apply the default setup": "Appliquer la configuration par défaut",

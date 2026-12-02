@@ -704,8 +704,11 @@ local function StyleDefault(el)
 			el.limits.maxWidth = math.max(el.limits.maxWidth, d.width)
 		end
 	end
-	local lift = ns.Setup and ns.Setup.Layouts and ns.Setup.Layouts.BarLift(Scale.Aspect(), el.key, nil, true) or 0
-	d.y, el.frames.y = d.y + lift, el.frames.y + lift
+	local setup = ns.Setup and ns.Setup.Layouts
+	local lift = setup and setup.BarLift(Scale.Aspect(), el.key, nil, true) or 0
+	local preset = el.style and setup and Layout.Setting("preset")
+	local styled = preset and setup.IsOwn(preset) and setup.BarLift(Scale.Aspect(), el.key, nil, true, preset) or lift
+	d.y, el.frames.y = d.y + styled, el.frames.y + lift
 	el.default = Band(el, d)
 end
 

@@ -381,6 +381,7 @@ ns.Locale.Add({
 	["Applies to the spell history icons and bars."] = "Se aplica a los iconos y barras del historial de hechizos.",
 	["Apply"] = "Aplicar",
 	["Apply places the quest tracker beside this space through Edit Mode."] = "Aplicar coloca el rastreador de misiones junto a este espacio mediante el modo edici\195\179n.",
+	["Apply places the quest tracker in this space through Edit Mode."] = "Aplicar coloca el rastreador de misiones en este espacio mediante el modo edici\195\179n.",
 	["Apply switches these modules on or off and places their panels once. It leaves Edit Mode alone, then asks for a reload."] = "Aplicar activa o desactiva estos m\195\179dulos y coloca sus paneles una vez. No toca el Modo edici\195\179n y luego pide recargar.",
 	["Apply switches these modules on or off, moves every element to the layout, then asks for a reload."] = "Aplicar activa o desactiva estos m\195\179dulos, mueve cada elemento al dise\195\177o y luego pide recargar.",
 	["Apply the default setup"] = "Aplicar la configuraci\195\179n predeterminada",

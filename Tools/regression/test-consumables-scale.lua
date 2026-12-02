@@ -8,7 +8,7 @@ local frames = { 15 / 16, 63 / 64, 63 / 64, 31 / 32 }
 for _, style in ipairs({ "frames", "medallions" }) do
 	K.Options.Write("HudStyle", "style", style)
 	for index, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }) do
-		for _, name in ipairs(L.Names()) do
+		for _, name in ipairs(L.Roles()) do
 			local enabled = L.Enabled(name)
 			enabled["consumables.bar"] = false
 			local cap, fits = L.ScaleLimit(screen[1], screen[2], name, enabled)

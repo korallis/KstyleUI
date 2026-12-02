@@ -181,7 +181,7 @@ do
 		for _, arrangement in ipairs({ "centred", "spread" }) do
 			K.Options.Write("Layout", "arrangement", arrangement)
 			local width, height = Scale.CanvasWidth(screen[1], screen[2]), screen[2]
-			for _, name in ipairs(Layouts.Names()) do
+			for _, name in ipairs(Layouts.Roles()) do
 				local on = Layouts.Enabled(name)
 				on["meters.damage"], on["meters.threat"] = name ~= "Tank", name == "Tank"
 				local cap, fits = Layouts.ScaleLimit(width, height, name, on)

@@ -2,7 +2,7 @@
 local C = dofile("Tools/regression/core_env.lua")
 local _, K = C.New({ fit = true, size = "auto" })
 local L = K.Setup.Layouts
-for _, preset in ipairs(L.Names()) do
+for _, preset in ipairs(L.Roles()) do
 	for _, style in ipairs({ "medallions" }) do
 		local state = L.PrepareFits(preset, 1920, 1080, L.Enabled(preset))
 		for i, element in ipairs(L.ELEMENTS) do
