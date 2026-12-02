@@ -750,7 +750,7 @@ function Settings.Form(kind)
 		return "plate"
 	end
 	if K.HudStyle.Current() == "medallions" then
-		if Settings.LINE[kind] and Settings.Module().lineFrames == true then return "line" end
+		if Settings.LINE[kind] and Settings.Module().lineFrames == true and ns.Line ~= nil then return "line" end
 		return "slab"
 	end
 	if kind == "target" and style == "bar" then

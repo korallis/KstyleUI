@@ -132,6 +132,17 @@ assert(Settings.AuraRows("player") and Settings.AuraKey("target", "auraSize") ==
 assert(Settings.CastOnFrame("player"), "off, the player's cast bar sits on its frame")
 noErrors("off")
 
+-- Until the line renderer (ns.Line) loads, an imported switch still draws slabs.
+assert(ns.Line == nil, "no line renderer loads yet")
+Write("lineFrames", true)
+for _, kind in ipairs(U.KINDS) do
+	assert(Settings.Form(kind) == "slab", kind .. " stays a slab without the line renderer")
+end
+assert(Settings.CastOnFrame("player") and Settings.AuraRows("player"), "and keeps its Medallions cast bar and aura rows")
+Write("lineFrames", false)
+noErrors("switch on without the renderer")
+ns.Line = {}
+
 -- On under Medallions.
 Write("player.medallionsAuras", true)
 Write("lineFrames", true)

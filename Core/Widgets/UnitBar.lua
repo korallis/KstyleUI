@@ -407,15 +407,26 @@ local function SyncLevels(self)
 	end
 end
 
+local function LineSize(self)
+	if self.finish ~= "line" then
+		return
+	end
+	if type(self.IsProtected) == "function" and not Widgets.MayMove(self) then
+		ns.Combat.Queue(function()
+			LineSize(self)
+		end)
+		return
+	end
+	local opts = self.opts
+	Widgets.Size(self, opts.width or Tokens.Size("buffBarWidth"), math.max(Widgets.Border(self), Widgets.Snap(self, opts.height or Tokens.Size("buffBarHeight"))))
+end
+
 local function Wrap(bar)
 	local restyle, setOrientation, setReverse = bar.Restyle, bar.SetOrientation, bar.SetReverseFill
 	local show, hide, setShown = bar.Show, bar.Hide, bar.SetShown
 	bar.Restyle = function(self)
 		restyle(self)
-		if self.finish == "line" then
-			local opts = self.opts
-			Widgets.Size(self, opts.width or Tokens.Size("buffBarWidth"), math.max(Widgets.Border(self), Widgets.Snap(self, opts.height or Tokens.Size("buffBarHeight"))))
-		end
+		LineSize(self)
 		SyncLevels(self)
 		PlaceUnder(self)
 		PlaceFill(self)

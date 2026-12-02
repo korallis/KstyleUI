@@ -86,8 +86,12 @@ for _, screen in ipairs(SCREENS) do
 	guarded.opts.height = 14
 	guarded:Restyle()
 	assert(sized == 0 and guarded:GetHeight() == before, where .. ": a protected line restyled in combat waits to resize")
+	guarded:Restyle()
+	assert(sized == 0, where .. ": a second restyle in combat waits too")
+	guarded.opts.height = LINE
 	env.SetCombat(false)
-	assert(sized > 0 and math.abs(guarded:GetHeight() - Widgets.Snap(guarded, 14)) < 1e-6, where .. ": and takes its height once combat ends")
+	local want = math.max(Widgets.Border(guarded), Widgets.Snap(guarded, LINE))
+	assert(sized > 0 and math.abs(guarded:GetHeight() - want) < 1e-6, where .. ": once combat ends the line takes the height it reads then, got " .. guarded:GetHeight())
 
 	bar.opts.height = 14
 	bar:Restyle()
