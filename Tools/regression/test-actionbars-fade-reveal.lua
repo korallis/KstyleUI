@@ -183,8 +183,15 @@ assert(Alpha(bar1.header) == 0, "the bar fades once the pointer leaves")
 
 -- A secret page counts as special, and is never compared.
 local changed = bar1.header:GetScript("OnAttributeChanged")
-changed(bar1.header, "state-page", env.Secret("vehicle"))
+local getAttribute = bar1.header.GetAttribute
+local secretPage = env.Secret("vehicle")
+bar1.header.GetAttribute = function(self, name)
+	if name == "state-page" then return secretPage end
+	return getAttribute(self, name)
+end
+changed(bar1.header, "state-page", secretPage)
 assert(bar1.special == true and Alpha(bar1.header) == 1, "a secret page shows the bar")
+bar1.header.GetAttribute = getAttribute
 changed(bar1.header, "state-page", "1")
 assert(bar1.special == false and Alpha(bar1.header) == 0, "a plain page fades it again")
 
@@ -214,6 +221,8 @@ assert(bar2.special == true and Alpha(bar2.header) == 1, "a bar with custom vehi
 K.Options.Write("ActionBars", "bar2.paging", "")
 env.RunTimers()
 assert(bar2.special == false and Alpha(bar2.header) == 0, "dropping the custom paging fades bar 2 back while the vehicle stays")
+assert(bar2.header:GetAttribute("state-page") == nil, "removing the page driver clears the state it last wrote")
+assert(bar2.header:GetAttribute("actionpage") == bar2.def.page, "bar 2 is back on its own page, read " .. tostring(bar2.header:GetAttribute("actionpage")))
 assert(Alpha(bar1.header) == 1, "bar 1 still shows the vehicle page")
 -- The client's state driver writes state-page only when the value changes, so a driver registered again on the page the
 -- header still holds fires no OnAttributeChanged; the bar reads the page it is on instead.
@@ -229,12 +238,65 @@ K.Options.Write("ActionBars", "bar2.paging", "[vehicleui] vehicle; 2")
 env.RunTimers()
 header.SetAttribute = setAttribute
 assert(bar2.special == true and Alpha(bar2.header) == 1, "custom vehicle paging restored in the vehicle shows bar 2 again")
+assert(header:GetAttribute("actionpage") == 12 and bar2.buttons[1].slot == ns.Slot(1, 12), "the restored driver puts bar 2 on the vehicle's actions, not its own, read page " .. tostring(header:GetAttribute("actionpage")))
 K.Options.Write("ActionBars", "bar2.paging", "")
 env.RunTimers()
 assert(bar2.special == false and Alpha(bar2.header) == 0, "bar 2 fades once its custom paging is gone")
 g.vehicle = nil
 env.RunStateDrivers()
 Faded("vehicle left")
+
+-- Custom paging may name a special bar by its number, as "[vehicleui] 12" does. The bar shows while the page it is on is
+-- the special bar the client has up, read through C_ActionBar (Blizzard_APIDocumentationGenerated/ActionBarFrameDocumentation.lua);
+-- the same number with no such bar up is an ordinary page.
+local api = env.C_ActionBar
+api.HasVehicleActionBar = function() return g.vehicle ~= nil end
+api.GetVehicleBarIndex = function() return g.vehicle end
+api.HasOverrideActionBar = function() return g.override ~= nil end
+api.GetOverrideBarIndex = function() return g.override end
+api.HasTempShapeshiftActionBar = function() return g.temp ~= nil end
+api.GetTempShapeshiftBarIndex = function() return g.temp end
+api.HasBonusActionBar = function() return g.bonus ~= nil end
+api.GetBonusBarIndex = function() return g.bonus end
+api.GetBonusBarOffset = function() return g.bonusbar or 0 end
+local numeric = {
+	{ "vehicle", "[vehicleui] 12; 2", 12, function(on) g.vehicle = on and 12 or nil end },
+	{ "override", "[overridebar] 14; 2", 14, function(on) g.override = on and 14 or nil end },
+	{ "temporary form", "[shapeshift] 13; 2", 13, function(on) g.temp = on and 13 or nil end },
+	{ "possess", "[bonusbar:5] 11; 2", 11, function(on) g.bonusbar, g.bonus = on and 5 or nil, on and 11 or nil end },
+}
+for _, combat in ipairs({ false, true }) do
+	for _, case in ipairs(numeric) do
+		local name, paging, page, set = case[1], case[2], case[3], case[4]
+		K.Options.Write("ActionBars", "bar2.paging", paging)
+		env.RunTimers()
+		W.Settle(env)
+		env.SetCombat(combat)
+		env._blocked = {}
+		local reason = name .. " by number" .. (combat and " in combat" or "")
+		assert(Alpha(bar2.header) == 0, reason .. ": bar 2 rests faded before it pages")
+		set(true)
+		env.RunStateDrivers()
+		assert(bar2.header:GetAttribute("actionpage") == page, reason .. ": bar 2 pages to " .. page)
+		assert(bar2.special == true and Alpha(bar2.header) == 1, reason .. ": bar 2 shows, read " .. tostring(bar2.header:GetAlpha()))
+		set(false)
+		env.RunStateDrivers()
+		assert(bar2.special == false and Alpha(bar2.header) == 0, reason .. ": bar 2 fades when it pages back")
+		assert(#env._blocked == 0, reason .. ": no protected call: " .. table.concat(env._blocked, ", "))
+		env.SetCombat(false)
+	end
+end
+K.Options.Write("ActionBars", "bar2.paging", "12")
+env.RunTimers()
+assert(bar2.header:GetAttribute("actionpage") == 12 and bar2.special == false and Alpha(bar2.header) == 0, "page 12 with no vehicle up is an ordinary page")
+g.vehicle = 16
+env.RunStateDrivers()
+assert(bar2.special == false and Alpha(bar2.header) == 0, "page 12 under a vehicle whose bar is 16 is still an ordinary page")
+g.vehicle = nil
+env.RunStateDrivers()
+K.Options.Write("ActionBars", "bar2.paging", "")
+env.RunTimers()
+Faded("numbered special pages done")
 
 -- A set fade opacity is still the rest opacity.
 K.Options.Write("ActionBars", "bar1.fadeAlpha", 0.3)

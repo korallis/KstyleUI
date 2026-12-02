@@ -14,6 +14,8 @@ local BACKING_MARGIN = 3
 local FLYOUT_DIRECTIONS = { TOPLEFT = "DOWN", TOP = "DOWN", TOPRIGHT = "DOWN", LEFT = "RIGHT", RIGHT = "LEFT" }
 local PET_DRIVER = "[@pet,exists] show; hide"
 local SPECIAL_STATES = { vehicle = true, override = true, possess = true, shapeshift = true }
+local SPECIAL_BARS = { { "HasVehicleActionBar", "GetVehicleBarIndex" }, { "HasOverrideActionBar", "GetOverrideBarIndex" }, { "HasTempShapeshiftActionBar", "GetTempShapeshiftBarIndex" } }
+local POSSESS_OFFSET = 5
 
 local function NumForms()
 	if type(GetNumShapeshiftForms) ~= "function" then
@@ -41,8 +43,38 @@ local function DriverWorks(driver)
 	return false, "it reads " .. tostring(value) .. ", which is not a page"
 end
 
-local function Special(page)
-	return ns.IsSecret(page) or SPECIAL_STATES[page] == true
+local function Shows(api, has, get, page)
+	if type(api[has]) ~= "function" or type(api[get]) ~= "function" then
+		return false
+	end
+	local on = api[has]()
+	if ns.IsSecret(on) or on ~= true then
+		return false
+	end
+	local index = api[get]()
+	return not ns.IsSecret(index) and index == page
+end
+
+local function OnSpecialBar(page)
+	local api = C_ActionBar
+	if type(api) ~= "table" or ns.IsSecret(page) or type(page) ~= "number" then
+		return false
+	end
+	for _, pair in ipairs(SPECIAL_BARS) do
+		if Shows(api, pair[1], pair[2], page) then
+			return true
+		end
+	end
+	if type(api.GetBonusBarOffset) ~= "function" then
+		return false
+	end
+	local offset = api.GetBonusBarOffset()
+	return not ns.IsSecret(offset) and offset == POSSESS_OFFSET and Shows(api, "HasBonusActionBar", "GetBonusBarIndex", page)
+end
+
+local function Special(header)
+	local state = header:GetAttribute("state-page")
+	return ns.IsSecret(state) or SPECIAL_STATES[state] == true or OnSpecialBar(header:GetAttribute("actionpage"))
 end
 
 function ns.NewBar(def)
@@ -78,11 +110,12 @@ function ns.NewBar(def)
 	if def.kind == "action" then
 		header:SetAttribute("actionpage", def.page)
 		header:SetAttribute("_onstate-page", ns.PAGE_SNIPPET)
-		header:HookScript("OnAttributeChanged", function(_, name, value)
+		header:HookScript("OnAttributeChanged", function(_, name)
 			if name == "actionpage" then
 				bar:UpdateSlots()
-			elseif name == "state-page" then
-				local special = Special(value)
+			end
+			if name == "actionpage" or name == "state-page" then
+				local special = Special(header)
 				if special ~= bar.special then
 					bar.special = special
 					bar:RefreshFade()
@@ -344,14 +377,17 @@ function Bar:Apply(geometryOnly)
 				local driver = self:Shown() and self:Driver() or nil
 				if driver then
 					RegisterStateDriver(header, "page", driver)
-					self.special = Special(header:GetAttribute("state-page"))
 				else
 					if type(UnregisterStateDriver) == "function" then
 						UnregisterStateDriver(header, "page")
 					end
-					self.special = false
+					local state = header:GetAttribute("state-page")
+					if ns.IsSecret(state) or state ~= nil then
+						header:SetAttribute("state-page", nil)
+					end
 					header:SetAttribute("actionpage", def.page)
 				end
+				self.special = Special(header)
 			end
 		else
 			ns.LogOnce("noDriver", "RegisterStateDriver is missing; bars show without paging")
