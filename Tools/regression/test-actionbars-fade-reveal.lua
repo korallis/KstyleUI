@@ -294,6 +294,30 @@ env.RunStateDrivers()
 assert(bar2.special == false and Alpha(bar2.header) == 0, "page 12 under a vehicle whose bar is 16 is still an ordinary page")
 g.vehicle = nil
 env.RunStateDrivers()
+-- A bar held on page 12 by a driver that reads 12 throughout changes no attribute when a vehicle on bar 12 comes and goes,
+-- since the client's state driver writes only changed values; the client's action bar events settle it instead.
+for _, combat in ipairs({ false, true }) do
+	env.SetCombat(combat)
+	env._blocked = {}
+	local reason = "a fixed page 12" .. (combat and " in combat" or "")
+	for _, fire in ipairs({ function() env.FireEvent("UPDATE_VEHICLE_ACTIONBAR") end, function() env.FireEvent("UNIT_ENTERED_VEHICLE", "player") end }) do
+		g.vehicle = 12
+		fire()
+		assert(bar2.header:GetAttribute("actionpage") == 12 and bar2.special == true and Alpha(bar2.header) == 1, reason .. ": a vehicle on bar 12 shows bar 2")
+		g.vehicle = nil
+		fire()
+		assert(bar2.special == false and Alpha(bar2.header) == 0, reason .. ": leaving the vehicle fades bar 2")
+	end
+	g.override = 12
+	env.FireEvent("UPDATE_OVERRIDE_ACTIONBAR")
+	assert(bar2.special == true and Alpha(bar2.header) == 1, reason .. ": an override bar 12 shows bar 2")
+	g.override = nil
+	env.FireEvent("UPDATE_OVERRIDE_ACTIONBAR")
+	assert(bar2.special == false and Alpha(bar2.header) == 0, reason .. ": the override ending fades bar 2")
+	assert(#env._blocked == 0, reason .. ": no protected call: " .. table.concat(env._blocked, ", "))
+	env.SetCombat(false)
+end
+env.RunStateDrivers()
 K.Options.Write("ActionBars", "bar2.paging", "")
 env.RunTimers()
 Faded("numbered special pages done")

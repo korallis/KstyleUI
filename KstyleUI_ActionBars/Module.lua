@@ -508,6 +508,14 @@ local function OnLayout(_, key, reason)
 	end
 end
 
+local function OnSpecialBar()
+	ns.Vehicle.Update()
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar and def.kind == "action" then bar:ReadSpecial() end
+	end
+end
+
 local EVENTS = {
 	PLAYER_ENTERING_WORLD = UpdateAll,
 	GET_ITEM_INFO_RECEIVED = ns.Button.ItemInfoReceived,
@@ -559,10 +567,10 @@ local EVENTS = {
 	LEARNED_SPELL_IN_SKILL_LINE = OnLearned,
 	SPELL_DATA_LOAD_RESULT = OnSpellLoaded,
 	SPELL_FLYOUT_UPDATE = ns.Flyout.QueueRefresh,
-	VEHICLE_UPDATE = ns.Vehicle.Update,
-	UPDATE_BONUS_ACTIONBAR = ns.Vehicle.Update,
-	UPDATE_OVERRIDE_ACTIONBAR = ns.Vehicle.Update,
-	UPDATE_VEHICLE_ACTIONBAR = ns.Vehicle.Update,
+	VEHICLE_UPDATE = OnSpecialBar,
+	UPDATE_BONUS_ACTIONBAR = OnSpecialBar,
+	UPDATE_OVERRIDE_ACTIONBAR = OnSpecialBar,
+	UPDATE_VEHICLE_ACTIONBAR = OnSpecialBar,
 }
 
 local function Enable()
@@ -582,8 +590,8 @@ local function Enable()
 	end
 	Events.RegisterUnit(MODULE, "UNIT_PET", UpdatePets, "player")
 	Events.RegisterUnit(MODULE, "UNIT_FLAGS", UpdatePets, "pet")
-	Events.RegisterUnit(MODULE, "UNIT_ENTERED_VEHICLE", ns.Vehicle.Update, "player")
-	Events.RegisterUnit(MODULE, "UNIT_EXITED_VEHICLE", ns.Vehicle.Update, "player")
+	Events.RegisterUnit(MODULE, "UNIT_ENTERED_VEHICLE", OnSpecialBar, "player")
+	Events.RegisterUnit(MODULE, "UNIT_EXITED_VEHICLE", OnSpecialBar, "player")
 	K.Callbacks.Register("SettingChanged", MODULE, OnSetting)
 	K.Callbacks.Register("ProfileChanged", MODULE, OnProfile)
 	K.Callbacks.Register("ThemeChanged", MODULE, RefreshVisuals)

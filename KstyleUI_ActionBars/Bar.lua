@@ -115,11 +115,7 @@ function ns.NewBar(def)
 				bar:UpdateSlots()
 			end
 			if name == "actionpage" or name == "state-page" then
-				local special = Special(header)
-				if special ~= bar.special then
-					bar.special = special
-					bar:RefreshFade()
-				end
+				bar:ReadSpecial()
 			end
 		end)
 	end
@@ -493,6 +489,14 @@ end
 
 function Bar:RefreshFade()
 	self:FadeTo(self:RestAlpha())
+end
+
+function Bar:ReadSpecial()
+	local special = Special(self.header)
+	if special ~= self.special then
+		self.special = special
+		self:RefreshFade()
+	end
 end
 
 function Bar:CheckFade()
