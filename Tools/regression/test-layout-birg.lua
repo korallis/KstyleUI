@@ -730,8 +730,8 @@ end
 -- steps down there and stays at or above DPS's).
 local fitCases = 0
 do
-	local function Kind(K, kind, class)
-		local KL, bars = K.Setup.Layouts, K.Store.Module("ActionBars")
+	local function Kind(VK, kind, class)
+		local KL, bars = VK.Setup.Layouts, VK.Store.Module("ActionBars")
 		bars.extraBarsApplied = kind
 		for _, bar in ipairs({ "bar4", "bar5" }) do bars[bar] = KL.ExtraBarsPreset(kind, class) end
 		for _, bar in ipairs({ "bar1", "bar2" }) do
@@ -739,12 +739,12 @@ do
 			for k, v in pairs(KL.ExtraBarsMain(kind, class) or {}) do bars[bar][k] = v end
 		end
 	end
-	local function Round(K) K.Store.Module("Minimap").frame = "medallion" end
-	local function Second(K) K.Store.Module("DataBars").strip.second = true end
+	local function Round(VK) VK.Store.Module("Minimap").frame = "medallion" end
+	local function Second(VK) VK.Store.Module("DataBars").strip.second = true end
 	local RAIL = { "actionbars.bar4", "actionbars.bar5" }
 	local VARIANTS = {
 		{ "default" },
-		{ "crest Full", function(K) K.Store.Module("Crest").look = "full" end },
+		{ "crest Full", function(VK) VK.Store.Module("Crest").look = "full" end },
 		{ "threat", nil, { "meters.threat" } },
 		{ "bar 3", nil, { "actionbars.bar3" } },
 		{ "bar 6", nil, { "actionbars.bar6" } },
@@ -753,16 +753,16 @@ do
 		{ "round map with threat", Round, { "meters.threat" } },
 		{ "round map with bars 4 and 5 on the rail", Round, RAIL },
 		{ "extra aura rows and second strip", Second, { "auras.extraBuffs", "auras.extraDebuffs", "databars.strip2" } },
-		{ "strip on the rail", function(K) K.Store.Module("DataBars").strip.placement = "rail" end },
-		{ "slab joined", function(K) K.Store.Module("ActionBars").slab = true end },
-		{ "slab joined with the crest in it", function(K) K.Store.Module("ActionBars").slab = true; K.Store.Module("Crest").placement = "slab" end },
-		{ "crest in the slab", function(K) K.Store.Module("Crest").placement = "slab" end },
+		{ "strip on the rail", function(VK) VK.Store.Module("DataBars").strip.placement = "rail" end },
+		{ "slab joined", function(VK) VK.Store.Module("ActionBars").slab = true end },
+		{ "slab joined with the crest in it", function(VK) VK.Store.Module("ActionBars").slab = true; VK.Store.Module("Crest").placement = "slab" end },
+		{ "crest in the slab", function(VK) VK.Store.Module("Crest").placement = "slab" end },
 		{ "target cast bar", nil, { "unitframes.castbar.target" } },
-		{ "Rows", function(K, class) Kind(K, "rows", class) end, RAIL },
-		{ "Beside", function(K, class) Kind(K, "beside", class) end, RAIL },
-		{ "Fives", function(K, class) Kind(K, "fives", class) end, RAIL },
-		{ "essential unsplit", function(K) K.Store.Module("Cooldowns").essential.centreGap = 0 end },
-		{ "tray unframed", function(K) K.Store.Module("Cooldowns").utility.frame = false end },
+		{ "Rows", function(VK, class) Kind(VK, "rows", class) end, RAIL },
+		{ "Beside", function(VK, class) Kind(VK, "beside", class) end, RAIL },
+		{ "Fives", function(VK, class) Kind(VK, "fives", class) end, RAIL },
+		{ "essential unsplit", function(VK) VK.Store.Module("Cooldowns").essential.centreGap = 0 end },
+		{ "tray unframed", function(VK) VK.Store.Module("Cooldowns").utility.frame = false end },
 		{ "everything on", Second, { "meters.threat", "actionbars.bar3", "actionbars.bar6", "actionbars.bar4", "actionbars.bar5", "auras.extraBuffs", "auras.extraDebuffs",
 			"databars.strip2", "unitframes.castbar.target" } },
 	}
