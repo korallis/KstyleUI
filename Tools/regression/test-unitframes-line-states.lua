@@ -1,4 +1,4 @@
--- test-unitframes-line-states.lua: what the thin-line disc shows in each state. At full health the percent and the veil are clear; hurt, the percent in the disc reads the whole number left and the veil dims the portrait; every share from 95% to full that shows a percent shows 99 or less, whether the percent is secret or plain, so the disc never reads 100; dead, ghost and offline show their state word (the veil only for offline) and a word too long for the portrait hides; low health keeps the low ring; a health text of None hides the percent and veil; the name stands at the disc's side of its row and, once it fits, hugs its text after a restyle; the target's badge shows its health in at most four characters (2.1K, 36K, 1.2M), the level with Target health on the badge off, a dead target and a refused probe; the player's badge shows its level; the pet and target of target wear no badge. The fills run from the disc whatever the stored directions, and so do the player's cost bar and spark; the name and readout take the hostile colour, a player's class colour or the plain ink, the pet's in the player's class colour, and the pet's health line takes the player's class colour; a dying line target turns grey before it leaves and a new one flips in at Full but not at Off; the four buttons take clicks over their disc, the pet's and target of target's over its whole height; a state word is measured on a ruler, so a readout whose width reads secret in combat still hides a word too long for the portrait; the badge accepts a comma decimal.
+-- test-unitframes-line-states.lua: what the thin-line disc shows in each state. At full health the percent and the veil are clear; hurt, the percent in the disc reads the whole number left and the veil dims the portrait; every share from 95% to full that shows a percent shows 99 or less, whether the percent is secret or plain, so the disc never reads 100; dead, ghost and offline show their state word (the veil only for offline) and a word too long for the portrait hides; low health keeps the low ring; a health text of None hides the percent and veil; the name stands at the disc's side of its row and, once it fits, hugs its text after a restyle; the target's badge shows its health in at most four characters (2.1K, 36K, 1.2M), the level with Target health on the badge off, a dead target and a refused probe; the player's badge shows its level; the pet and target of target wear no badge. The fills run from the disc whatever the stored directions, and so do the player's cost bar and spark; the name and readout take the hostile colour, a player's class colour or the plain ink, the pet's in the player's class colour, and the pet's health line takes the player's class colour; a dying line target turns grey before it leaves and a new one flips in at Full but not at Off; the four buttons take clicks over their disc, the pet's and target of target's over its whole height; a state word is measured on a ruler, so a readout whose width reads secret in combat still hides a word too long for the portrait; the badge accepts a comma decimal; a resize bounds the name and resizes the percent at once.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local env, K, ns = U.New({
@@ -313,4 +313,34 @@ for _, kind in ipairs({ "player", "target", "pet", "targettarget" }) do
 end
 noErrors("reach")
 
-print("ok unitframes line states: percent, veil, state words, low ring, badge, fill direction, colours, transitions, reach")
+-- A resize lays the line out again with no unit event: the name is bounded to the narrower lane at once, and the percent
+-- takes the new disc's size.
+do
+	local uf, view = ns.Frames.Get("target"), View("target")
+	env._units.target.name = "The Twilight Flamecaller"
+	uf.holder:SetSize(320, 80)
+	env.FireEvent("UNIT_NAME_UPDATE", "target")
+	Health("target", 36500 * 0.5)
+	env.RunTimers()
+	assert(not view.nameBound, "the long name fits the wide lane")
+	uf.holder:SetWidth(120)
+	env.RunTimers()
+	local room = view.geometry.nameRoom
+	assert(view.nameBound and view.name:GetWidth() > 0 and view.name:GetWidth() <= room + 1e-6,
+		"after a narrowing resize the name is bounded to its " .. room .. " lane, got width " .. view.name:GetWidth())
+	local function Sized(what)
+		local _, size = view.lineReadout:GetFont()
+		local want = math.max(9, 0.3 * view.lineSize)
+		assert(math.abs(size - want) <= 1, what .. ": the percent reads at about " .. want .. " for a " .. view.lineSize .. " disc, got " .. size)
+		return size
+	end
+	local was = Sized("before a height change")
+	local before = view.lineSize
+	uf.holder:SetHeight(36)
+	env.RunTimers()
+	assert(view.lineSize ~= before, "a shorter box shrinks the disc")
+	assert(Sized("after a height change") < was, "the smaller disc reads a smaller percent")
+	noErrors("resize")
+end
+
+print("ok unitframes line states: percent, veil, state words, low ring, badge, fill direction, colours, transitions, reach, resize")

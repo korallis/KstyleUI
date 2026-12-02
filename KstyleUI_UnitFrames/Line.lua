@@ -104,11 +104,62 @@ local function Name(view, g)
 	name:SetShown(room > 0)
 end
 
+local function Number(view, readout)
+	if view.lineMode ~= "number" then
+		view.lineMode = "number"
+		Widgets.ApplyFont(readout, (Tokens.Font("number")), math.max(TEXT_FLOOR, READOUT_SHARE * view.lineSize), OUTLINE)
+	end
+end
+
+local function Fit(view, word)
+	local ruler, face, start = view.lineRuler, Widgets.LabelFace(), WORD_SHARE * view.lineSize
+	local room = PORTRAIT_SHARE * view.lineSize
+	local least = math.min(start, math.ceil(TEXT_FLOOR / (K.Scale.AppliedUserScale() * K.Scale.Pixel(1)) - 1e-6) * Widgets.Border(ruler))
+	local size = start
+	while true do
+		Widgets.ApplyFont(ruler, face, size, OUTLINE)
+		ruler:SetText(word)
+		local width = ruler:GetUnboundedStringWidth()
+		if not Plain(width, "number") or width <= room then
+			return size
+		end
+		if size <= least then
+			return false
+		end
+		size = math.max(least, size - start / WORD_STEPS)
+	end
+end
+
+local function Word(view, readout, word)
+	local size = view.lineWords[word]
+	if size == nil then
+		size = Fit(view, word)
+		view.lineWords[word] = size
+	end
+	view.lineMode, view.lineWord = "word", word
+	if not size then
+		return false
+	end
+	Widgets.ApplyFont(readout, Widgets.LabelFace(), size, OUTLINE)
+	readout:SetText(word)
+	return true
+end
+
+local function Refit(view, readout)
+	local mode = view.lineMode
+	view.lineWords, view.lineMode = {}, nil
+	if mode == "number" then
+		Number(view, readout)
+	elseif mode == "word" then
+		readout:SetAlpha(Word(view, readout, view.lineWord) and 1 or 0)
+	end
+end
+
 function Line.Leave(view, g)
 	if not view.line or g.form == "line" then
 		return false
 	end
-	view.line, view.lineStale, view.lineBadge, view.lineShown = nil, nil, nil, nil
+	view.line, view.lineStale, view.lineBadge, view.lineShown, view.lineRoom = nil, nil, nil, nil, nil
 	local m = view.medallion
 	m:SetPlaque()
 	m.levelText:SetTextColor(Tokens.Color("steelLit"))
@@ -140,8 +191,11 @@ function Line.Layout(view, g)
 	readout:Show()
 	readout:ClearAllPoints()
 	readout:SetPoint("CENTER", m.portrait, "CENTER")
-	view.lineSize, view.lineWords, view.lineMode = rect.w, {}, nil
+	local resized = view.lineSize ~= rect.w or view.lineRoom ~= g.nameRoom
+	view.lineSize, view.lineRoom = rect.w, g.nameRoom
 	Name(view, g)
+	Refit(view, readout)
+	if resized then ns.Unit.Refit(view) end
 	view.lineLow = nil
 end
 
@@ -190,47 +244,6 @@ function Line.Colors(view, unit, hostile, player, file)
 	if view.lineReadout then
 		view.lineReadout:SetTextColor(r, g, b)
 	end
-end
-
-local function Number(view, readout)
-	if view.lineMode ~= "number" then
-		view.lineMode = "number"
-		Widgets.ApplyFont(readout, (Tokens.Font("number")), math.max(TEXT_FLOOR, READOUT_SHARE * view.lineSize), OUTLINE)
-	end
-end
-
-local function Fit(view, word)
-	local ruler, face, start = view.lineRuler, Widgets.LabelFace(), WORD_SHARE * view.lineSize
-	local room = PORTRAIT_SHARE * view.lineSize
-	local least = math.min(start, math.ceil(TEXT_FLOOR / (K.Scale.AppliedUserScale() * K.Scale.Pixel(1)) - 1e-6) * Widgets.Border(ruler))
-	local size = start
-	while true do
-		Widgets.ApplyFont(ruler, face, size, OUTLINE)
-		ruler:SetText(word)
-		local width = ruler:GetUnboundedStringWidth()
-		if not Plain(width, "number") or width <= room then
-			return size
-		end
-		if size <= least then
-			return false
-		end
-		size = math.max(least, size - start / WORD_STEPS)
-	end
-end
-
-local function Word(view, readout, word)
-	local size = view.lineWords[word]
-	if size == nil then
-		size = Fit(view, word)
-		view.lineWords[word] = size
-	end
-	view.lineMode = "word"
-	if not size then
-		return false
-	end
-	Widgets.ApplyFont(readout, Widgets.LabelFace(), size, OUTLINE)
-	readout:SetText(word)
-	return true
 end
 
 local function LevelOf(unit)
