@@ -309,6 +309,12 @@ function Lumen.Build(state, opts)
 	if state == "combat" then
 		scenes[#scenes + 1] = (Encounter.Build(Hud, { layout = layout, guide = true, saved = Hud.Saved(base, "Skins") }))
 	end
+	-- opts.inspect(built, envOf) sees every module's build before the merge; envOf(name) is that module's environment.
+	if opts.inspect then
+		opts.inspect(built, function(name)
+			return built[name] and Hud.envs[built[name].scene]
+		end)
+	end
 	local merged = Hud.Merge(scenes, Hud.Style() ~= "Frames")
 	if built.chat and built.tracker then
 		merged.rail = Lumen.Rail(built, R)

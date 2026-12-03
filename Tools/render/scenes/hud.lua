@@ -258,6 +258,9 @@ Hud.Saved = saved
 
 local function shared(env, opts)
 	Common.ForceScreen(env, true)
+	-- Forever's status bars have the Radial render mode (the crest's power gauge draws in it); scene.lua draws it.
+	env.Enum = env.Enum or {}
+	env.Enum.StatusBarRenderMode = env.Enum.StatusBarRenderMode or { Linear = 0, Radial = 1 }
 	local class, spec = Hud.Class(opts)
 	env.RAID_CLASS_COLORS = env.RAID_CLASS_COLORS or {}
 	for _, name in ipairs(Classes.ORDER) do
@@ -303,6 +306,37 @@ local function Crest(K)
 	end
 end
 
+-- Hud.Bundle(K, layout) writes the rows of a preset's settings bundle (Setup.Bundle.ROWS) whose module this environment
+-- does not load straight into the saved profile, as the one client that loads every module holds them: the bundle
+-- skips a section with no registered defaults, while places, the fit and the crest read those sections raw. Only
+-- while the scene's style is the preset's own, as the bundle is worn only there; a roles preset has no bundle.
+function Hud.Bundle(K, layout)
+	local rows = K.Setup.Bundle and K.Setup.Bundle.ROWS[layout]
+	local own = K.Setup.Layouts.StyleFor and K.Setup.Layouts.StyleFor(layout)
+	if not (rows and own) or (Hud.Style() or own):lower() ~= own then
+		return
+	end
+	local profile = K.Store.Profile()
+	for _, row in ipairs(rows) do
+		if not K.Store.Defaults(row.section) then
+			local at = profile[row.section] or {}
+			profile[row.section] = at
+			local path, field = row.key:match("^(.-)%.?([^%.]+)$")
+			for part in path:gmatch("[^%.]+") do
+				at[part] = type(at[part]) == "table" and at[part] or {}
+				at = at[part]
+			end
+			local value = row.value
+			if type(value) == "function" then
+				value = type(at[field]) == "table" and value(K.Options.Copy(at[field])) or nil
+			end
+			if value ~= nil then
+				at[field] = value
+			end
+		end
+	end
+end
+
 local function applyPreset(env, opts)
 	if not opts.applyPreset or env._renderPreset then
 		return
@@ -311,7 +345,15 @@ local function applyPreset(env, opts)
 	for _, name in ipairs(K.Modules.List()) do
 		enabled[name] = K.Modules.IsEnabled(name)
 	end
+	Hud.Bundle(K, opts.layout)
 	assert(K.Setup.Apply({ layout = opts.layout, modules = enabled }), "the scene could not Apply " .. tostring(opts.layout))
+	-- A preset with its own style (Birg) puts its style on in Apply; under RENDER_HUD_STYLE=Frames the player then
+	-- picks Frames on General, as a profile of that preset under Frames is drawn.
+	local ownStyle = K.Setup.Layouts.StyleFor and K.Setup.Layouts.StyleFor(opts.layout)
+	if ownStyle and Hud.Style() and Hud.Style():lower() ~= ownStyle then
+		K.Options.Write("HudStyle", "style", Hud.Style():lower())
+		env.RunTimers()
+	end
 	local extra = rawget(_G, "RENDER_EXTRA_BARS") or os.getenv("RENDER_EXTRA_BARS")
 	if extra and extra ~= "off" then
 		local cfg, layouts = K.Store.Module("ActionBars"), K.Setup.Layouts
@@ -484,6 +526,20 @@ function Hud.Terrain(env)
 	return map, note
 end
 
+-- Remask(env, map, note) -> the note, after the terrain stand-in takes the mask the module set on the Minimap since
+-- Terrain clipped it; the note is unchanged when the mask is the same.
+function Hud.Remask(env, map, note)
+	local set = env.Minimap._state and env.Minimap._state.MaskTexture
+	local path = set and set[1]
+	local masks = map._masks
+	local mask = masks and masks[1]
+	if type(path) ~= "string" or not mask or mask._state.Texture and mask._state.Texture[1] == path then
+		return note
+	end
+	mask:SetTexture(path, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	return note .. "; Apply then set the module's mask to " .. path .. ", which the stand-in follows"
+end
+
 -- PlaceAuras(container, group, buttons, columns) lays aura buttons out as the AuraContainer engine's flow layout
 -- would, from the corner the container grows from (its flow anchor), along its growth directions, wrapping after
 -- the group's columns, and sizes the container to the rows it holds. The fake engine lays out no buttons.
@@ -590,7 +646,8 @@ local CAST_END = 10800
 -- placed where the AuraContainer would, centred, with their timers.
 local SIGIL_DEBUFFS = { { 132155, "18s" }, { 132363, "9s", "3" }, { 132316, "4s" } }
 
-local function sigilSockets(env, K, ns, view, list)
+-- own: under Medallions the target wears list's own icons and times ("12s", "1m"), not the stock fixture's.
+local function sigilSockets(env, K, ns, view, list, own)
 	list = list or SIGIL_DEBUFFS
 	local a = view.auras
 	local Engine = dofile("Tools/regression/aura_fixture_engine.lua")
@@ -600,8 +657,13 @@ local function sigilSockets(env, K, ns, view, list)
 		local icons = { 135813, 136026, 136207, 136197, 136118, 136016, 136048 }
 		local fixtures = {}
 		for i = 1, count do
-			fixtures[i] = { id = i, icon = icons[(i - 1) % #icons + 1], left = i * 3, harmful = true, mine = true }
+			local mine = own and list[(i - 1) % #list + 1]
+			local n, unit
+			if mine then n, unit = tostring(mine[2]):match("^(%d+)([sm])$") end
+			local left = n and tonumber(n) * (unit == "m" and 60 or 1)
+			fixtures[i] = { id = i, icon = mine and mine[1] or icons[(i - 1) % #icons + 1], left = left or i * 3, harmful = true, mine = true }
 		end
+		env._auraFixtures = true
 		fixtures[#fixtures + 1] = { id = 100, icon = 132155, left = 19, harmful = true, mine = false }
 		env._units.target.auras = fixtures
 		Engine.Install(env)
@@ -691,9 +753,10 @@ function modules.unitframes(opts)
 			env._units.target = target
 			env._units.pet = pet
 			-- The boss you target is one unit under both tokens, as in the game, so the boss card marks it. In a fight
-			-- the boss targets you, so the target of target shows beside the sigil.
+			-- the boss targets you, so the target of target shows beside the sigil; opts.targetTarget has any target
+			-- target you back.
 			env._units.boss1 = opts.boss and opts.target == opts.boss and target or opts.boss
-			env._units.targettarget = opts.boss and target and player or nil
+			env._units.targettarget = (opts.boss or opts.targetTarget) and target and player or nil
 			env._comboPoints = opts.combo or spec.combo or 0
 			env._resting = os.getenv("RENDER_RESTING") == "1"
 			if os.getenv("RENDER_UNIT_STATUS") == "1" then
@@ -767,7 +830,7 @@ function modules.unitframes(opts)
 	table.sort(notes)
 	-- opts.targetAuras ({ icon, "time", "count" } each): your debuffs on a target that is no boss, in the same sockets.
 	if (opts.boss or opts.targetAuras) and target then
-		notes[#notes + 1] = sigilSockets(env, K, ns, ns.Frames.Get("target").views[1], opts.targetAuras)
+		notes[#notes + 1] = sigilSockets(env, K, ns, ns.Frames.Get("target").views[1], opts.targetAuras, opts.ownTargetAuras)
 	end
 	-- RENDER_LOSS=1 (or opts.loss): the player and the target were hit 0.12 s before the scene's clock, so their health
 	-- bars show the pale band of health just lost, the fading hit flash and the spark, as in a fight.
@@ -823,6 +886,11 @@ function modules.unitframes(opts)
 		if crown then SetCrown(env, crown, n) end
 	end)
 	local scene = build(env, opts, { time = env._time }, function()
+		-- A bundle Apply wore (Birg's thin-line frames) built new aura rows after the fixtures were laid out; the
+		-- game's engine lays a row out as it is configured, so the stand-in lays them out again.
+		if env._auraFixtures and K.Setup.Bundle and K.Setup.Bundle.Applied() ~= "" then
+			dofile("Tools/regression/aura_fixture_engine.lua").Refresh(env)
+		end
 		Fx.Apply(env, "unitframes", ns, notes)
 		if cue == "interrupted" and target then
 			local id = target.cast.spellID
@@ -1388,7 +1456,18 @@ function modules.cooldowns(opts)
 		env.RunTimers()
 	end
 	C.W.Settle(env)
-	local scene = build(env, opts, { time = env._time })
+	local cooled
+	local scene = build(env, opts, { time = env._time }, function()
+		-- A tray that shows only cooling spells (Birg's bundle) takes a spell at its first SPELL_UPDATE_COOLDOWN, which
+		-- the client sends through any fight; the scene sends one after Apply wore the bundle.
+		if K.Setup.Bundle and K.Setup.Bundle.Applied() ~= "" then
+			env.FireEvent("SPELL_UPDATE_COOLDOWN")
+			env.RunTimers()
+			C.W.Settle(env)
+			cooled = "one SPELL_UPDATE_COOLDOWN after Apply wore the " .. K.Setup.Bundle.Applied() .. " bundle, as a fight sends them"
+		end
+	end)
+	scene.log[#scene.log + 1] = cooled
 	scene.log[#scene.log + 1] = "cooldowns: " .. ns.Mirror.Report() .. "; Blizzard's tracked buff viewers at Apply's Edit Mode anchors" .. (#told > 0 and (", and Apply said: " .. table.concat(told, " ")) or "")
 	if fallback then
 		scene.log[#scene.log + 1] = "cooldowns: the fallback; Blizzard's essential and utility viewers " .. rows
@@ -1601,8 +1680,11 @@ function modules.minimap(opts)
 	M.Settle(env)
 	-- The Minimap frame draws the world in the game; the mockup's map, or a flat tone, stands in, clipped as the
 	-- game clips the frame.
-	local _, note = Hud.Terrain(env)
-	local scene = build(env, opts, { roots = { ns.Map.holder } })
+	local map, note = Hud.Terrain(env)
+	-- A face Apply changes (Birg's square map) sets the frame's mask again; the stand-in follows it, as the world does.
+	local scene = build(env, opts, { roots = { ns.Map.holder } }, function()
+		note = Hud.Remask(env, map, note)
+	end)
 	scene.log[#scene.log + 1] = note
 	return finish(env, K, scene, "minimap"), ns
 end
@@ -2398,6 +2480,7 @@ function Hud.EditModeLayout(layout, guide, counts, natives, crest)
 	-- Blizzard's buff viewers stand where this write puts them; in the game Setup writes them again when the Crest
 	-- placement changes, so a scene that applies RENDER_CREST to the rows beside them (crest) applies it here too.
 	if crest then Crest(K) end
+	Hud.Bundle(K, layout)
 	if not K.Setup.Apply({ layout = layout, modules = {} }) then
 		return nil
 	end
