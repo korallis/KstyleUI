@@ -1,4 +1,4 @@
--- Row.lua: a holder of KstyleUI icon buttons placed on the grid (two rows may differ in count and icon size; a centre gap splits a row into two halves, each with its own rail, a hidden spell's place closing toward the middle within its half; Only while cooling tracks up to 24 spells and stands only those proven cooling or recharging in the grid, the rest held at alpha 0 with no mouse and their face, proc and ready glow stopped, those past the grid parked where they were; the holder lays its textures out again on each show while a split, the tray or Only while cooling is on), shared by the cooldown rows and the preview, each icon dressed by its spell rules (recharge swipe and countdown included) and hidden or faded by them, by its form, an unknown talent or a missing item (Close gaps re-places the rest); past the grid, a "+N" chip one socket left of the tracked buffs' full row, away from the combat cluster, lists the rest on hover.
+-- Row.lua: a holder of KstyleUI icon buttons placed on the grid (two rows may differ in count and icon size; a centre gap splits a row into two halves, each with its own rail, a hidden spell's place closing toward the middle within its half; Only while cooling tracks up to 24 spells and stands only those proven cooling or recharging in the grid, the rest held at alpha 0 with no mouse and their face, proc and ready glow stopped, those past the grid parked where they were; no rail while the tray frame stands behind the row; the holder lays its textures out again on each show while a split, the tray or Only while cooling is on), shared by the cooldown rows and the preview, each icon dressed by its spell rules (recharge swipe and countdown included) and hidden or faded by them, by its form, an unknown talent or a missing item (Close gaps re-places the rest); past the grid, a "+N" chip one socket left of the tracked buffs' full row, away from the combat cluster, lists the rest on hover.
 local _, ns = ...
 
 local K = KstyleUI
@@ -289,7 +289,7 @@ function Row:Rails()
 	for i = 1, self.count do
 		local icon = self.icons[i]
 		local _, _, _, x, y = icon:GetPoint(1)
-		if icon.medRound and not icon.ruleGap and not icon.parked and x then
+		if icon.medRound and not icon.ruleGap and not icon.parked and not self.framed and x then
 			local size, line = icon.opts.size, nil
 			local half = middle and (x + size / 2 < middle and 1 or 2) or 0
 			for k = 1, n do

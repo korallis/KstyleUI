@@ -1142,7 +1142,7 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`. 45 settings.
 
 ## Cooldowns
 
-Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 211 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 212 settings.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1210,6 +1210,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 211 settings.
 | `utility.growth` | dropdown | `"center"` | `"center"` Centred, `"right"` Left to right, `"left"` Right to left, `"rightAligned"` Left to right, aligned right | Growth | Where a short row starts. |
 | `utility.wrap` | dropdown | `"auto"` | `"auto"` Automatic, `"down"` New rows below, `"up"` New rows above | Wrap | Whether extra rows go below or above the first. |
 | `utility.onlyCooling` | toggle | `false` | `true` or `false` | Only while cooling | Shows a spell only while it cools or recharges; the rest take no place. |
+| `utility.frame` | toggle | `false` | `true` or `false` | Tray frame | In Medallions, draws a dark tray with a forged cap at each end behind this row. |
 | `utility.timer` | toggle | `true` | `true` or `false` | Timers | Show the seconds left on each icon. |
 | `utility.swipe` | toggle | `true` | `true` or `false` | Duration swipe | Show the shaded duration sweep on each icon. |
 | `utility.showCount` | toggle | `true` | `true` or `false` | Show charges and stacks | Show charge or application counts on this group. |

@@ -6,6 +6,7 @@
 	<Script file="Rules.lua"/>
 	<Script file="Style.lua"/>
 	<Script file="Row.lua"/>
+	<Script file="Tray.lua"/>
 	<Script file="Bars.lua"/>
 	<Script file="Viewers.lua"/>
 	<Script file="Auras.lua"/>
