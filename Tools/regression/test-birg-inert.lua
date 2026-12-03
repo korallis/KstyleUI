@@ -1,4 +1,4 @@
--- test-birg-inert.lua: the Birg work is inert until Birg is picked: on a fresh profile, each role (DPS, Tank, Healer) and Light under Medallions and under Frames leaves every bundle key at its default (Light under Medallions at the two crest values it has always written), the bundle unworn with no mark, and the files the Birg steps added (the bundle, the crest's power readout and class energy, the tray, the line frames) owning no frame, texture, script or event; Birg itself makes them, so the count is a real one.
+-- test-birg-inert.lua: the Birg work is inert until Birg is picked: on a fresh profile, each role (DPS, Tank, Healer) and Light under Medallions and under Frames leaves every bundle key at its default (Light under Medallions at the two crest values it has always written), the bundle unworn with no mark, and the files the Birg steps added (the bundle, the crest's power readout and class energy, the tray, the line frames) owning no frame, texture, font string, animation, script or event, on a frame of theirs or through the core's event dispatcher; Birg itself makes them, so the count is a real one.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
@@ -11,20 +11,53 @@ local function Source(fn)
 	return (source:gsub("^@", ""):gsub("^%./", ""))
 end
 
--- What the new files own: each object they made (the stub's origin record, the first addon file up the stack), each
--- script whose function they define, and each event an object of theirs listens for.
+-- The handlers the core's event dispatcher (Core/Events.lua) holds for the event frame it made, read from that frame's
+-- OnEvent closure: event -> handler.
+local function Dispatched(frame)
+	local script = frame._scripts.OnEvent
+	if type(script) ~= "function" or Source(script) ~= "Core/Events.lua" then return nil end
+	for i = 1, 16 do
+		local name, value = debug.getupvalue(script, i)
+		if not name then break end
+		if name == "handlers" and type(value) == "table" then return value end
+	end
+	error("Core/Events.lua's OnEvent closure holds its handlers")
+end
+
+-- What the new files own: each object they made, frames and the regions, animation groups and animations on any
+-- frame, UIParent included (the stub's origin record, the first addon file up the stack); each script whose function they define; each
+-- event a frame of theirs listens for; and each event the core's dispatcher listens for with a handler of theirs.
 local function Owned(env)
-	local out = {}
-	for _, frame in ipairs(env._frames) do
-		local origin = frame._origin
-		if origin and NEW[origin] then
-			out[#out + 1] = origin .. " made a " .. tostring(frame._type)
-			for event in pairs(frame._events) do out[#out + 1] = origin .. " listens for " .. event end
-		end
-		for name, fn in pairs(frame._scripts) do
-			if type(fn) == "function" and NEW[Source(fn)] then out[#out + 1] = Source(fn) .. " owns " .. name end
+	local out, dispatchers = {}, 0
+	local function Object(object)
+		local origin = object._origin
+		if origin and NEW[origin] then out[#out + 1] = origin .. " made a " .. tostring(object._type) end
+		for name, fn in pairs(object._scripts or {}) do
+			if type(fn) == "function" and NEW[Source(fn)] then out[#out + 1] = Source(fn) .. " owns " .. tostring(object._type) .. " " .. name end
 		end
 	end
+	local frames = { env.UIParent }
+	for _, frame in ipairs(env._frames) do frames[#frames + 1] = frame end
+	for _, frame in ipairs(frames) do
+		Object(frame)
+		if frame._origin and NEW[frame._origin] then
+			for event in pairs(frame._events) do out[#out + 1] = frame._origin .. " listens for " .. event end
+		end
+		for _, list in ipairs({ frame._regions, frame._groups, frame._anims }) do
+			for _, object in ipairs(list or {}) do
+				Object(object)
+				for _, animation in ipairs(object._anims or {}) do Object(animation) end
+			end
+		end
+		local handlers = Dispatched(frame)
+		if handlers then
+			dispatchers = dispatchers + 1
+			for event, fn in pairs(handlers) do
+				if type(fn) == "function" and NEW[Source(fn)] and frame._events[event] then out[#out + 1] = Source(fn) .. " listens for " .. event .. " through the core" end
+			end
+		end
+	end
+	assert(dispatchers > 0, "the scan reads the core dispatcher's event frames")
 	table.sort(out)
 	return out
 end

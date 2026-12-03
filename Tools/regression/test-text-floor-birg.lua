@@ -1,9 +1,11 @@
--- test-text-floor-birg.lua: test-text-floor.lua's check on the Birg reference: no KstyleUI text in the Birg HUD under 11 px at 1080 lines, at 1920x1080 and on 5120x1440, Centred and Spread; text fitted inside a small icon or a dense group lane (Widgets.Fitted) keeps its own size.
+-- test-text-floor-birg.lua: test-text-floor.lua's check on the Birg reference: no KstyleUI text in the Birg HUD under 11 px at 1080 lines, at 1920x1080 and on 5120x1440 Centred (its -spread twin: 5120x1440 Spread); text fitted inside a small icon or a dense group lane (Widgets.Fitted) keeps its own size.
 rawset(_G, "RENDER_SCENE_LIB", true)
 
 local FLOOR = 11
 
-for _, case in ipairs({ { 1920, 1080 }, { 5120, 1440 }, { 5120, 1440, "spread" } }) do
+-- One case in its own function, so its scene, which holds every module's environment, is out of reach when the next
+-- case collects.
+local function Case(case)
 	local width, height = case[1], case[2]
 	local label = width .. "x" .. height .. (case[3] and " " .. case[3] or "")
 	local Reference = dofile("Tools/render/scenes/_reference.lua")
@@ -25,7 +27,13 @@ for _, case in ipairs({ { 1920, 1080 }, { 5120, 1440 }, { 5120, 1440, "spread" }
 	end
 	assert(#small == 0, table.concat(small, "\n"))
 	assert(texts > 60, label .. ": the Birg HUD draws its texts, got " .. texts)
+end
+
+-- The -spread twin (BIRG_TEXT_FLOOR_SPREAD) runs 5120x1440 Spread through this file, so each stays inside its CPU budget.
+local SPREAD = rawget(_G, "BIRG_TEXT_FLOOR_SPREAD") == true
+for _, case in ipairs(SPREAD and { { 5120, 1440, "spread" } } or { { 1920, 1080 }, { 5120, 1440 } }) do
+	Case(case)
 	collectgarbage("collect")
 end
 
-print("text floor Birg ok")
+print("text floor Birg ok" .. (SPREAD and ": 5120x1440 Spread" or ": 1920x1080 and 5120x1440 Centred"))

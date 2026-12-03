@@ -196,6 +196,7 @@ Birg.SECRET_SOURCES = {
 }
 
 Birg.SECRET_FILES = {
+	"Core/Callbacks.lua",
 	"Core/Layout/Layout.lua",
 	"Core/Scale.lua",
 	"Core/Setup/Bundle.lua",
@@ -203,11 +204,14 @@ Birg.SECRET_FILES = {
 	"Core/Setup/Layouts.lua",
 	"Core/Setup/Setup.lua",
 	"Core/Setup/Window.lua",
+	"Core/Tokens.lua",
+	"Core/Widgets/Base.lua",
 	"Core/Widgets/Medallion.lua",
 	"Core/Widgets/UnitBar.lua",
 	"KstyleUI_ActionBars/Bar.lua",
 	"KstyleUI_ActionBars/Crest.lua",
 	"KstyleUI_ActionBars/Keybind.lua",
+	"KstyleUI_ActionBars/Module.lua",
 	"KstyleUI_ActionBars/Settings.lua",
 	"KstyleUI_ActionBars/Slab.lua",
 	"KstyleUI_ActionBars/SlabEnergy.lua",
@@ -223,6 +227,7 @@ Birg.SECRET_FILES = {
 	"KstyleUI_Cooldowns/Tray.lua",
 	"KstyleUI_DataBars/Bars.lua",
 	"KstyleUI_DataBars/Settings.lua",
+	"KstyleUI_DataBars/Strip.lua",
 	"KstyleUI_Minimap/Face.lua",
 	"KstyleUI_Minimap/Map.lua",
 	"KstyleUI_Minimap/Settings.lua",

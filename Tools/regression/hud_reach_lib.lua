@@ -11,6 +11,7 @@ local Group = dofile("Tools/regression/group_env.lua")
 local EditMode = dofile("Tools/regression/editmode_fake.lua")
 local Auras = dofile("Tools/regression/auras_env.lua")
 local Hud = dofile("Tools/render/scenes/hud.lua")
+local Png = dofile("Tools/regression/png.lua")
 
 local Reach = {}
 Reach.screens = {
@@ -151,6 +152,48 @@ function Reach.Populate(env)
 		Hud.PlaceAuras(desc.container,group,group.active,desc.ctx.group.columns)
 		for _,button in ipairs(group.active) do button._aura.icon:SetTexture(env.Secret(135813)); button._aura.timer:SetText("30s") end
 	end
+end
+
+-- Painted(file, rows, columns) -> how far from its cell's centre, as a share of the cell's width, any painted pixel of
+-- an addon file reaches; a flipbook sheet of rows by columns folds into one cell. The crest's class energy turns, so
+-- the reach is a radius.
+local PAINTED = {}
+function Reach.Painted(file, rows, columns)
+	local key = file .. "/" .. rows .. "x" .. columns
+	if not PAINTED[key] then
+		local coverage, w, h = Png.Coverage(file)
+		local cw, ch, most = w / columns, h / rows, 0
+		for y = 0, h - 1 do
+			local row, at = coverage[y], 1
+			local dy = math.abs(y % ch + 0.5 - ch / 2) + 0.5
+			while true do
+				local first, last = row:find("[\1-\255]+", at)
+				if not first then break end
+				for x = first - 1, last - 1 do
+					local dx = math.abs(x % cw + 0.5 - cw / 2) + 0.5
+					local d = dx * dx + dy * dy
+					if d > most then most = d end
+				end
+				at = last + 1
+			end
+		end
+		PAINTED[key] = math.sqrt(most) / cw
+	end
+	return PAINTED[key]
+end
+
+-- Energy(K, item) -> the painted circle of the crest's class energy art (SlabEnergy.lua): the quad's centre and the
+-- art's own reach, which turns round it, as a rect marked circle.
+local function Energy(K, item, file)
+	local name = assert(file:match("Medallions[\\/]Energy[\\/](%w+)%.png$"), "the crest's class energy art is a file under Medallions/Energy")
+	local rows, columns = 1, 1
+	if not name:find("Arcs", 1, true) then rows, columns = K.Tokens.Flipbook("crestEnergy" .. name) end
+	local path = assert(file:gsub("\\", "/"):match("Media/.+$"), "the crest's class energy art is an addon file")
+	local r = item.rect
+	local radius = Reach.Painted(path, rows, columns) * math.max(r[3], r[4])
+	local circle = { r[1] + r[3] / 2 - radius, r[2] + r[4] / 2 - radius, radius * 2, radius * 2 }
+	circle.circle = true
+	return { kind = "painted", file = item.file, rect = circle }
 end
 
 function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
@@ -332,12 +375,16 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 										box[3],box[4]=right-box[1],bottom-box[2]
 									else group.bounds={unpack(r)} end
 							end
+							local ownStyle=K.Setup.Layouts.IsOwn(layout) and K.Setup.Layouts.StyleFor(layout)==style
 							for _, item in ipairs(scene.items) do
 								local key = owner(item.object)
 								local file = item.file or item.path or ""
-								-- Soft lighting/shadows have transparent padding and deliberately bleed; solid ornaments stay checked. The
-								-- crest's class energy is such a light: its quad fills the flank row's gap and its sparks stop short of it.
-								if key and not (style=="orbs" and key=="unitframes.player") and not file:find("Shadow",1,true) and not file:find("Glow.png",1,true) and not file:find("PortraitSheen.png",1,true) and not file:find("Medallions\\Energy\\",1,true) then add(key,item) end
+								-- Soft lighting/shadows have transparent padding and deliberately bleed; solid ornaments stay checked.
+								if key and not (style=="orbs" and key=="unitframes.player") and not file:find("Shadow",1,true) and not file:find("Glow.png",1,true) and not file:find("PortraitSheen.png",1,true) then
+									-- A layout of its own sizes its crest's class energy quad to the flank row's gap, which its painted light,
+									-- turning, stops short of: the light is checked as the circle it paints. Elsewhere the quad is checked whole.
+									if ownStyle and key=="actionbars.hub" and file:find("Medallions\\Energy\\",1,true) then add(key,Energy(K,item,file)) else add(key,item) end
+								end
 							end
 							local solver, clicks = Scene.RectSolver(env), {}
 							if style=="medallions" then

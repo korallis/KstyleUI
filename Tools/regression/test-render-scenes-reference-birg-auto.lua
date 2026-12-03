@@ -1,4 +1,4 @@
--- test-render-scenes-reference-birg-auto.lua: the Birg reference at Auto on 1920x1080 is one HUD: every module's environment has the same root, effective scale and places for the crest, the essential row, the player frame and the map; the crest's centre stands on Birg's axis (410 units up, 64.4% down the root); the player and target line frames mirror within a pixel; each frame's text draws inside its planned footprint and reach (Thessaly and 78 on the player, Bloodtalon Matriarch and 62 on the target, Bristleback and 69 on the pet, the four party names, the cast's name); the tray holds only the cooling spells, between both its caps; every action bar's header is at effective alpha 0 with nothing drawn in its rect; and the tracked-buff viewer clears the party stack and the crest's ring. The -rest twin (BIRG_REST) draws the fight's end through this file: no target text, no tray icon, the tray, its caps and the crest still drawn; both run with the strict guard empty.
+-- test-render-scenes-reference-birg-auto.lua: the Birg reference at Auto on 1920x1080 is one HUD: every module's environment has the same root, effective scale and places for the crest, the essential row, the player frame and the map; the crest's centre stands on Birg's axis (410 units up, 64.4% down the root); the player and target line frames mirror within a pixel; each frame's text draws inside its planned footprint and reach (Thessaly and 78 on the player, Bloodtalon Matriarch and 62 on the target, Bristleback and 69 on the pet, the four party names, the cast's name); the tray holds only the cooling spells, between both its caps, and draws its body and edges across the row; the crest draws its socket, class crest, bezel and glass; every action bar's header is at effective alpha 0 with nothing drawn in its rect; and the tracked-buff viewer clears the party stack and the crest's ring. The -rest twin (BIRG_REST) draws the fight's end through this file: no target text, no tray icon, the tray's body, edges and caps and the crest's art still drawn; both run with the strict guard empty.
 rawset(_G, "RENDER_SCENE_LIB", true)
 local Reference = dofile("Tools/render/scenes/_reference.lua")
 local Guard = dofile("Tools/render/guard.lua")
@@ -138,6 +138,32 @@ assert(caps == 2, "the tray draws both its end caps, got " .. caps)
 -- (132208), cooling its two minutes, shows as the tray shows only what cools (utility.onlyCooling).
 local cooling = REST and "" or "132208 132293 135834"
 assert(table.concat(icons, " ") == cooling, "the tray holds only the cooling spells " .. (cooling == "" and "(none at rest)" or cooling) .. ", got " .. table.concat(icons, " "))
+
+-- The tray's body (Tray.lua: its flat fill and its top and bottom edges) is drawn across the row, between the caps.
+local framed = assert(envs.cooldowns._addons.KstyleUI_Cooldowns.Mirror.Row("utility").tray, "the utility row has its tray frame")
+local parts = { [framed.body] = "body", [framed.edges[1]] = "top edge", [framed.edges[2]] = "bottom edge" }
+local drawn = {}
+for _, item in ipairs(scene.items) do
+	local part = parts[item.object]
+	if part and (item.alpha or 1) > 0 and item.rect[3] > 0 and item.rect[4] > 0 then drawn[part] = item.rect end
+end
+for _, part in ipairs({ "body", "top edge", "bottom edge" }) do
+	assert(drawn[part], "the tray draws its " .. part)
+end
+local body, top, bottom = drawn.body, drawn["top edge"], drawn["bottom edge"]
+assert(Inside({ rect = body }, tray) and body[3] >= (tray[3] - tray[1]) * 0.8, string.format("the tray's body spans the utility row (%s), got %s", table.concat(tray, ","), table.concat(body, ",")))
+assert(math.abs(top[1] - body[1]) <= 1 and math.abs(top[3] - body[3]) <= 1 and math.abs(top[2] - body[2]) <= 1, "the tray's top edge runs along its body's top")
+assert(math.abs(bottom[1] - body[1]) <= 1 and math.abs(bottom[3] - body[3]) <= 1 and math.abs(bottom[2] + bottom[4] - body[2] - body[4]) <= 1, "the tray's bottom edge runs along its body's bottom")
+
+-- The crest's own art is drawn on the crest: its socket, the class crest, the bezel and the glass.
+local ring = Element("actionbars.crest")
+for _, art in ipairs({ "Medallions/HubSocket.png", "Medallions/Crests/", "Medallions/Bezel/Bezel.png", "Medallions/Glass/Orb.png" }) do
+	local found = false
+	for _, item in ipairs(scene.items) do
+		if item.kind == "texture" and (item.alpha or 1) > 0 and tostring(item.file):find(art, 1, true) and Inside(item, ring) then found = true; break end
+	end
+	assert(found, "the crest draws " .. art .. " on the crest")
+end
 
 -- Bars hidden until pointed at: each bar's header at effective alpha 0, nothing drawn inside its rect.
 local bars = 0

@@ -1,4 +1,4 @@
--- test-render-scenes-reference-birg-sizes.lua: the Birg reference's unit frames, action bars and cooldowns at Auto on 1280x720, 1920x1080, 2560x1440, 3440x1440 and 5120x1440, Centred (BIRG_SIZES_SPREAD, set by the -spread twin, runs them Spread): every element they place stands where Birg's layout puts it (render_birg_lib.lua, Expect), the crest's centre on Birg's axis, and the strict guard finds nothing.
+-- test-render-scenes-reference-birg-sizes.lua: the Birg reference's unit frames, action bars and cooldowns at Auto on 1280x720, 1920x1080, 2560x1440, 3440x1440 and 5120x1440, Centred (BIRG_SIZES_SPREAD, set by the -spread twin, runs them Spread): the scene draws at the size Birg's own Auto works out for the screen, every element they place stands where Birg's layout puts it (render_birg_lib.lua, Expect), the crest's centre on Birg's axis, and the strict guard finds nothing.
 rawset(_G, "RENDER_SCENE_LIB", true)
 local Birg = dofile("Tools/regression/render_birg_lib.lua")
 local Reference = dofile("Tools/render/scenes/_reference.lua")
@@ -29,8 +29,15 @@ for _, size in ipairs({ { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1
 		local function clamp(left, bottom, w, h)
 			return UK.Layout.Clamp("unitframes.boss", left, bottom, w, h)
 		end
-		-- Expect boots a bare core, which has no Auto fit of its own: it takes the size Auto gave the scene.
-		local K = Birg.Expect(built, width, height, UK.Scale.AppliedUserScale(), KEYS, built.elements["unitframes.boss"] and { ["unitframes.boss"] = clamp } or nil, arrangement)
+		-- Auto's size, worked out apart from the one the scene applied: Birg's cap and fit on this screen (Layouts.ScaleLimit)
+		-- and its own target (Layouts.AutoTarget), rounded to the screen's steps (Scale.Auto).
+		local Layouts = UK.Setup.Layouts
+		local maximum, fits = Layouts.ScaleLimit(width, height, "Birg", Layouts.Enabled("Birg"), "medallions")
+		local auto = UK.Scale.Auto(height, maximum, fits, Layouts.AutoTarget("Birg", "medallions"))
+		assert(UK.Scale.IsAuto(), label .. ": the scene draws at Auto")
+		assert(math.abs(UK.Scale.AppliedUserScale() - auto) < 1e-9, string.format("%s: the scene draws at Auto's %.4f, got %.4f", label, auto, UK.Scale.AppliedUserScale()))
+		-- Expect boots a bare core, which has no Auto fit of its own: it takes that size.
+		local K = Birg.Expect(built, width, height, auto, KEYS, built.elements["unitframes.boss"] and { ["unitframes.boss"] = clamp } or nil, arrangement)
 		local crest = assert(built.elements["actionbars.crest"], label .. ": the crest is drawn")
 		local _, rh = K.Layout.RootSize()
 		local centre = crest.bottom + crest.height / 2
