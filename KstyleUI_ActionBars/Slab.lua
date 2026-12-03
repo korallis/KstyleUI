@@ -1151,7 +1151,7 @@ function Leave(hub)
 	if not state.crisp then
 		return
 	end
-	state.crisp = false
+	state.crisp, state.placed = false, nil
 	ns.SlabEnergy.Size()
 	Widgets.Own(function()
 		hub:SetSize(state.ring, state.ring)
@@ -1185,7 +1185,10 @@ local function Crisp(hub)
 			hub:ClearAllPoints()
 			hub:SetPoint("CENTER", crest, "CENTER", nudge, -nudge)
 		end
-		Widgets.PlaceAgain({ [hub] = true }, true)
+		if state.placed ~= unit or state.placedSide ~= side then
+			state.placed, state.placedSide = unit, side
+			Widgets.PlaceAgain(state.kept.roots, state.kept)
+		end
 		Centred(hub, true)
 		Widgets.LayoutSlice(hub.seatRing, hub.seat, OPENING / 2, 0)
 	end)

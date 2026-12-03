@@ -1321,9 +1321,9 @@ local function PlaceRecorded(region, record)
 end
 
 function Widgets.PlaceAgain(roots, own)
-	local list, depth, seen = {}, {}, {}
+	local list, depth, seen = {}, {}, type(own) == "table" and own.seen or {}
 	for region in pairs(helped) do
-		local d = Plain(region) and (roots == nil or Under(region, roots, seen)) and Depth(region)
+		local d = (roots == nil or Under(region, roots, seen)) and Plain(region) and Depth(region)
 		if d then
 			list[#list + 1] = region
 			depth[region] = d
@@ -1651,10 +1651,10 @@ local function Capture(region, record)
 	return was
 end
 
-local function Captured(roots)
-	local places, seen = {}, {}
+local function Captured(roots, seen)
+	local places = {}
 	for region, record in pairs(helped) do
-		if Plain(region) and Under(region, roots, seen) then
+		if Under(region, roots, seen) and Plain(region) then
 			places[region] = Capture(region, record)
 		end
 	end
@@ -1706,7 +1706,7 @@ end
 
 function PlaceKept(kept, list)
 	mirroring = mirroring + 1
-	local now, sizes = Captured(kept.roots), RootSizes(kept.roots)
+	local now, sizes = Captured(kept.roots, kept.seen), RootSizes(kept.roots)
 	SizeRoots(kept.sizes)
 	Put(kept.places)
 	for _, region in ipairs(list) do
@@ -1714,18 +1714,27 @@ function PlaceKept(kept, list)
 			pcall(PlaceRecorded, region, helped[region])
 		end
 	end
-	kept.places = Captured(kept.roots)
+	kept.places = Captured(kept.roots, kept.seen)
 	Put(now)
 	SizeRoots(sizes)
 	mirroring = mirroring - 1
 end
 
+local function Holds(was, frame, width, height)
+	local size = was and was.sized and was.size
+	if not size or size[1] ~= width or size[2] ~= height then
+		return false
+	end
+	local f = Widgets.ScaleFactor(frame)
+	return size[3] == SnapIn(width, f) and size[4] == SnapIn(height, f)
+end
+
 function Mirror(region, place, ...)
-	if mirroring > 0 or next(keeping) == nil or not Plain(region) then
+	if mirroring > 0 or next(keeping) == nil then
 		return
 	end
 	for kept in pairs(keeping) do
-		if Under(region, kept.roots, {}) then
+		if Under(region, kept.roots, kept.seen) and not (place == Widgets.Size and Holds(kept.places[region], ...)) and Plain(region) then
 			mirroring = mirroring + 1
 			local record, sizes = helped[region], RootSizes(kept.roots)
 			local now = record and Capture(region, record)
@@ -1756,7 +1765,8 @@ function Widgets.Own(fn, ...)
 end
 
 function Widgets.Keep(roots, slices)
-	local kept = { roots = roots, sizes = RootSizes(roots), places = Captured(roots), slices = {} }
+	local seen = setmetatable({}, { __mode = "k" })
+	local kept = { roots = roots, seen = seen, sizes = RootSizes(roots), places = Captured(roots, seen), slices = {} }
 	for _, slice in ipairs(slices or {}) do
 		kept.slices[slice] = KeptSlice(slice)
 	end
