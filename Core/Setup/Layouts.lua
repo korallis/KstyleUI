@@ -637,6 +637,7 @@ do
 	end
 
 	OWN_KIT.Lined = Lined
+	OWN_KIT.LineLift = LineLift
 	local DISCS = { { "unitframes.player", -1, "disc" }, { "unitframes.target", 1, "disc" }, { "unitframes.pet", -1, "mini" }, { "unitframes.targettarget", 1, "mini" } }
 	local CAPTIONS = { "zone", "clock", "coords" }
 
@@ -1410,6 +1411,7 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 end
 
 local DOCK_BAND, dockReach, dockHang = 15, 0, 0
+local hangLift, hangFrom, hangQueued = 0, 0, false
 Layouts.DOCK_DROP = 15
 local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
 
@@ -1432,11 +1434,25 @@ function Layouts.DockHang()
 	return dockHang
 end
 
-function Layouts.SetDockHang(units)
-	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
-	dockHang = units
+local function Rehang()
+	hangQueued = false
+	local name = ns.Layout.Setting("preset")
+	if not Layouts.IsOwn(name) then return end
+	local lift = OWN_KIT.LineLift(name)
+	if lift == hangFrom and lift == hangLift then return end
+	hangLift = lift
 	for _, key in ipairs(HUNG) do ns.Layout.Refresh(key) end
 	if Setup.RestyleOwn then Setup.RestyleOwn() end
+end
+
+function Layouts.SetDockHang(units)
+	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
+	local name = ns.Layout.Setting("preset")
+	if not hangQueued and Layouts.IsOwn(name) then
+		hangQueued, hangFrom = true, OWN_KIT.LineLift(name)
+		C_Timer.After(0, Rehang)
+	end
+	dockHang = units
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
