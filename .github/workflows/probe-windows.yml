@@ -1,0 +1,41 @@
+# Throwaway probe for the Windows-only regressions blocking #1027; not for merging.
+name: probe-windows
+on:
+  push:
+    branches: [probe/windows-regressions]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install Lua 5.1.5
+        run: |
+          bash Tools/dev/install-lua51.sh
+          cygpath -w "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Number and text formatting
+        run: |
+          lua5.1 -v
+          lua5.1 -e "print(string.format('%.10g|%.14g|%.10g|%.10g', 1/3, 2^70, 2.5e21, -4e-7), tostring(1e21), tostring(0/0), tostring(1/0), math.sin(1), math.cos(1), math.atan2(1, 3), 2^0.5, math.exp(1), math.log(10), math.fmod(7.5, 2))"
+      - name: Which frozen blocks differ on Windows
+        run: |
+          lua5.1 Tools/regression/birg_dump.lua --sums > win-sums.tsv
+          tr -d '\r' < win-sums.tsv > win-sums.lf
+          diff Tools/regression/fixtures/roles-frozen.tsv win-sums.lf | grep '^>' | cut -c3- | cut -f1-4 | tr '\t' ' ' > moved.txt || true
+          echo "moved: $(wc -l < moved.txt) of $(($(wc -l < win-sums.lf) - 1))"
+          cat moved.txt
+          head -3 moved.txt | while read -r id; do
+            echo "=== BLOCK $id"
+            lua5.1 Tools/regression/birg_dump.lua --block "$id" | tr -d '\r'
+            echo "=== END $id"
+          done
