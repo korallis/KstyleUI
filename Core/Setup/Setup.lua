@@ -415,7 +415,9 @@ function Setup.Apply(picked)
 			run.backup, run.active, run.saved = why, active, why and Store.Data().profiles[why]
 		end
 	end
-	Bundle.Hold(true, Bundle.Wanted(layout, hudStyle or ns.HudStyle.Current()))
+	local wanted, worn = Bundle.Wanted(layout, hudStyle or ns.HudStyle.Current()), Bundle.Applied()
+	Setup.EditMode.Hold(worn ~= wanted and Layouts.IsOwn(worn))
+	Bundle.Hold(true, wanted)
 	ns.Options.Write("Setup", "light", light)
 	local on, off, chosen = {}, {}, {}
 	local modules = type(picked.modules) == "table" and picked.modules or {}
@@ -456,6 +458,7 @@ function Setup.Apply(picked)
 		if (Store.Defaults("ActionBars") or {}).slab ~= nil then ns.Options.Write("ActionBars", "slab", false) end
 		if (Store.Defaults("Crest") or {}).placement ~= nil then ns.Options.Write("Crest", "placement", "free") end
 	end
+	Setup.EditMode.Hold(false)
 	if light then
 		Setup.EditMode.Cancel()
 		Setup.EditMode.Forget()

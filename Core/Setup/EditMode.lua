@@ -831,10 +831,22 @@ function EditMode.Forget()
 	last = { state = "none", notes = {} }
 end
 
-local epoch, restoring = 0, false
+local epoch, restoring, held = 0, false, false
 
 function EditMode.Epoch(asked)
-	return not (restoring and not asked or Light()) and epoch
+	return not (restoring and not asked or held or Light()) and epoch
+end
+
+function EditMode.Hold(on)
+	if not on then
+		held = false
+		return
+	end
+	local mine = {}
+	held = mine
+	C_Timer.After(0, function()
+		if held == mine then held = false end
+	end)
 end
 
 function EditMode.Restoring()
