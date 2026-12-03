@@ -1,4 +1,4 @@
--- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect, every shown frame and region under each element as drawn, part by part (birg_lib.lua, Birg.Drawn), and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside, which leaving Birg keeps as Birg left it); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves, and leaving Birg for Light leaves the active and saved Edit Mode layouts as Birg left them), -combat and -combat-healer-light (the same journeys picked in combat).
+-- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect, every shown frame and region under each element as drawn, part by part (birg_lib.lua, Birg.Drawn), and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside, which leaving Birg keeps as Birg left it); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves, and leaving Birg for Light leaves the active and saved Edit Mode layouts as Birg left them), -combat and -combat-healer-light (the same journeys picked in combat, and a restyle queued in combat under Birg or the first role, which must write nothing into that layout once the other is picked).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
@@ -82,10 +82,14 @@ end
 
 -- Birg's own Edit Mode layout alone: leaving Birg, for any layout and in combat too, must not restyle it for the
 -- values its bundle has just given back.
-local function BirgEditMode()
+local function OwnEditMode(name)
 	for line in Birg.Snapshot(K, edit, {}):gmatch("[^\n]+") do
-		if line:find('^editmode layout "KstyleUI Birg"') then return line end
+		if line:find('^editmode layout "KstyleUI ' .. name .. '"') then return line end
 	end
+end
+
+local function BirgEditMode()
+	return OwnEditMode("Birg")
 end
 
 local function Differ(a, b)
@@ -159,6 +163,34 @@ for _, layout in ipairs(RUN.layouts) do
 		local differ, parts = Birg.DrawnDiffer(drawn, Birg.Drawn(env, K))
 		assert(#differ == 0, where .. ": draws every element part by part as it drew before (" .. #differ .. " parts differ):\n" .. table.concat(differ, "\n", 1, math.min(#differ, 16)))
 		assert(parts >= PARTS, where .. ": every shown frame and region is compared, got " .. parts)
+		NoErrors(where)
+	end
+end
+
+-- A restyle queued in combat runs at combat's end, when the preset may have changed: it must read the preset and the
+-- active Edit Mode layout then, and write nothing into a layout that is no longer the preset's. Bar 1's size changes
+-- in combat while one layout is picked, the other is picked before combat ends, and the first one's Edit Mode layout
+-- stays as it left it, both ways.
+if RUN.combat then
+	local role = RUN.layouts[1]
+	for _, way in ipairs({ { "Birg", role }, { role, "Birg" } }) do
+		local from, to = way[1], way[2]
+		local where = from .. ", Bar 1's size changed in combat, then " .. to .. " in combat"
+		Apply(from)
+		local size, held = K.Options.Read("ActionBars", "bar1.size"), OwnEditMode(from)
+		assert(held, where .. ": picking " .. from .. " writes its own Edit Mode layout")
+		env.SetCombat(true)
+		K.Options.Write("ActionBars", "bar1.size", size + 8)
+		env.RunTimers()
+		Apply(to)
+		assert(#blocked == 0, where .. ": touches nothing protected, got " .. tostring(blocked[1]))
+		env.SetCombat(false)
+		env.RunTimers()
+		assert(K.Layout.Setting("preset") == to and OwnEditMode(to), where .. ": " .. to .. " is picked and its Edit Mode layout written")
+		local kept = OwnEditMode(from)
+		assert(kept == held, where .. ": keeps " .. from .. "'s own Edit Mode layout as " .. from .. " left it:\n" .. Differ(held, kept or ""))
+		K.Options.Write("ActionBars", "bar1.size", size)
+		env.RunTimers()
 		NoErrors(where)
 	end
 end
