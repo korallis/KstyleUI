@@ -45,6 +45,7 @@ local CELL_LINE = 30
 local CELLS_HEIGHT = 42
 local DOT_GAP_EM = 1 / 3
 local LINE_LIFT = 1
+local DOCK_GAP = 3
 local DOT = "\194\183"
 local MENU_PAD = 3
 local GLYPHS = "Interface\\AddOns\\KstyleUI_DataBars\\Media\\Glyphs.png"
@@ -592,6 +593,12 @@ local function PlaceLine(view, s)
 	local captionGap, caption, bareDock = LABEL_GAP, 0, view.bareDock and view.slab ~= nil
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
+	local rise = 0
+	if bareDock and sample then
+		local tall, size = Widgets.LineHeight(sample.value)
+		rise = Widgets.Snap(frame, min(DOCK_GAP + (tall - size) / 2, max(0, tall - h)))
+	end
+	local top = view.slab and rise or lift
 	if view.slab then
 		local layouts = K.Setup.Layouts
 		local left = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar1", "medallions")
@@ -687,12 +694,12 @@ local function PlaceLine(view, s)
 		end
 		Widgets.Size(button, max(1, width), max(1, h))
 		item.value:ClearAllPoints()
-		Widgets.Point(item.value, view.slab and "TOPLEFT" or "LEFT", button, view.slab and "TOPLEFT" or "LEFT", run, view.slab and 0 or lift)
+		Widgets.Point(item.value, view.slab and "TOPLEFT" or "LEFT", button, view.slab and "TOPLEFT" or "LEFT", run, top)
 		item.value:SetWidth(Widgets.Snap(item.value, max(1, valueWidth + 2)))
 		item.value:SetJustifyH("LEFT")
 		item.label:SetShown(labelWidth > 0)
 		item.label:ClearAllPoints()
-		Widgets.Point(item.label, view.slab and "TOPLEFT" or "LEFT", button, view.slab and "TOPLEFT" or "LEFT", run + Widgets.Snap(button, valueWidth + unitGap), view.slab and 0 or lift)
+		Widgets.Point(item.label, view.slab and "TOPLEFT" or "LEFT", button, view.slab and "TOPLEFT" or "LEFT", run + Widgets.Snap(button, valueWidth + unitGap), top)
 		item.label:SetWidth(Widgets.Snap(item.label, max(1, labelWidth + 2)))
 		item.label:SetJustifyH("LEFT")
 		local follows = (view.topBar or view.slab) and position[4] or not view.topBar and not view.slab and i > 1 and order[i] ~= "spacer" and order[i - 1] ~= "spacer"
@@ -704,7 +711,7 @@ local function PlaceLine(view, s)
 		if dot then
 			local dotWidth = TextWidth(item.dot, s.fontSize)
 			item.dot:ClearAllPoints()
-			Widgets.Point(item.dot, view.slab and "TOP" or "CENTER", captionDot and view.slab.text or button, view.slab and "TOPLEFT" or "LEFT", -(dotWidth / 2 + dotGap), view.slab and 0 or lift)
+			Widgets.Point(item.dot, view.slab and "TOP" or "CENTER", captionDot and view.slab.text or button, view.slab and "TOPLEFT" or "LEFT", -(dotWidth / 2 + dotGap), top)
 			item.dot:SetWidth(Widgets.Snap(item.dot, max(1, dotWidth + 2)))
 			item.dot:SetJustifyH("CENTER")
 			x = x + Widgets.Snap(frame, dotWidth + 2 * dotGap)
@@ -1410,7 +1417,7 @@ local function RefreshMain()
 	if view.slab then
 		TopBar(view)
 		view.frame:ClearAllPoints()
-		Widgets.Point(view.frame, "TOPLEFT", xp.holder, "BOTTOMLEFT", 0, -3)
+		Widgets.Point(view.frame, "TOPLEFT", xp.holder, "BOTTOMLEFT", 0, -DOCK_GAP)
 		Widgets.Size(view.frame, xp.holder:GetWidth(), LINE)
 		view.zones.left:SetAllPoints(view.frame)
 		view.zones.centre:SetAllPoints(view.frame)
