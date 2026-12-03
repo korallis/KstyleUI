@@ -98,6 +98,9 @@ local ROWS = {
 		{ "GroupFrames", "party.growth", "UP" },
 		{ "GroupFrames", "party.selfPosition", "FIRST" },
 		{ "GroupFrames", "party.power", false },
+		{ "UnitFrames", "target.castbarTimer", false },
+		{ "DataBars", "strip.plates", false },
+		{ "Meters", "swing.font", ns.Tokens.FontPath("BarlowSemiBold") },
 	}),
 }
 

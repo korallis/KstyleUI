@@ -878,7 +878,7 @@ local function StyleTarget(cb)
 end
 
 local function Inked(cb)
-	return (cb.medal or cb.mode == "inside") and Widgets.Readability("readableBars")
+	return (cb.medal or cb.mode == "inside" and not cb.thin) and Widgets.Readability("readableBars")
 end
 
 local function Ink(cb, r, g, b)

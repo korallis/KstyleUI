@@ -1420,6 +1420,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`.
 | `strip.placement` | dropdown | `"dock"` | `"dock"` Docked under the action bars, `"rail"` Right rail | Position | Docked sits under the action bars. Right rail is the old readout. |
 | `strip.height` | slider | `14` | 12 to 32, step 1 | Height | The height of the top data bar. |
 | `strip.artwork` | dropdown | `"forged"` | `"forged"` Forged, `"plain"` Plain | Data bar artwork | Forged trim and a crest gem, or a plain glass plate. |
+| `strip.plates` | toggle | `true` | `true` or `false` | Plates behind the dock | The framed plates behind the readouts under the experience line. Off, the clock centres bare. |
 | `strip.background` | slider | `85` | 0 to 100, step 1 | Background | The opacity of the top bar's background and the Medallions dock's plates. |
 | `strip.dockMeter` | toggle | `true` | `true` or `false` | Dock readouts to the meter | Place the data strip beside the damage meter title. Off returns it to its own position. |
 | `strip.modules` | order | `the window's order` | a list of { id, shown, zone } holding each of `micro`, `spec`, `hearth`, `time`, `guild`, `friends`, `durability`, `bags`, `fps`, `latency`, `gold`, `currencies`, `xp`, `location`, `itemLevel`, `coords`, `combat`, `played`, `audio`, `prof1`, `prof2`, `broker`, `spacer`, `reagents` once; zone is `left`, `centre` or `right` | Modules | Switch modules on, choose their zones and move them up or down. |

@@ -231,6 +231,16 @@ end
 
 Strip.Shows = Shows
 
+function Strip.BareDock(s, docked)
+	return docked and Widgets.Medallions() and s.plates == false or nil
+end
+
+local function Glyphs(view, s, id)
+	if view.bareDock then return false, false end
+	if view.deco then return GLYPH_CELLS[id] ~= nil, false end
+	return Shows(s, id)
+end
+
 local function Glyph(parent, id)
 	local icon = parent:CreateTexture(nil, "OVERLAY")
 	local index = GLYPH_CELLS[id] or 0
@@ -274,6 +284,8 @@ local function ValueColor(item, s, grade)
 	local mode = s.valueColor
 	if grade == "low" then
 		Widgets.TextColor(item.value, "hostile")
+	elseif item.view.bareDock then
+		Widgets.TextColor(item.value, "giltLit")
 	elseif item.view.slab then
 		Widgets.TextColor(item.value, "medTextMuted")
 	elseif item.view.docked then
@@ -577,7 +589,7 @@ local function PlaceLine(view, s)
 	local x = edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0)
 	local positions, widths, zones = {}, { left = 0, centre = 0, right = 0 }, {}
 	local limits, hidden, last = {}, { left = {}, right = {} }, {}
-	local captionGap = LABEL_GAP
+	local captionGap, caption, bareDock = LABEL_GAP, 0, view.bareDock and view.slab ~= nil
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
 	if view.slab then
@@ -588,7 +600,14 @@ local function PlaceLine(view, s)
 		view.wingLeft, view.wingRight = left * ratio, right * ratio
 		limits.left = max(0, view.wingLeft - LABEL_GAP)
 		captionGap = seg and glyphRun + pad or sample and TextWidth(sample.dot, dotSize) + 2 * dotGap or LABEL_GAP
-		limits.right = max(0, view.wingRight - LABEL_GAP - (view.slab.text:IsVisible() and TextWidth(view.slab.text, dotSize) + captionGap or 0))
+		local shown = view.slab.text:IsVisible()
+		caption = shown and TextWidth(view.slab.text, dotSize) or 0
+		limits.right = max(0, view.wingRight - LABEL_GAP - (shown and caption + captionGap or 0))
+		if bareDock then
+			hidden.centre = {}
+			limits.left = min(limits.left, max(0, frame:GetWidth() - caption - LABEL_GAP))
+			view.captionFit, view.captionSize = shown and caption, dotSize
+		end
 	elseif view.rail then
 		limits.right = max(0, frame:GetWidth() - 2 * edge - EDGE_BORDERS)
 	end
@@ -599,11 +618,14 @@ local function PlaceLine(view, s)
 		sequence = {}
 		for _, id in ipairs(order) do if zones[id] == "centre" then sequence[#sequence + 1] = id end end
 		for _, id in ipairs(order) do if zones[id] ~= "centre" then sequence[#sequence + 1] = id end end
+	elseif bareDock then
+		sequence = {}
+		for _, id in ipairs(order) do if zones[id] ~= "centre" then sequence[#sequence + 1] = id end end
+		for _, id in ipairs(order) do if zones[id] == "centre" then sequence[#sequence + 1] = id end end
 	end
 	for _, id in ipairs(sequence) do
 		local item = view.items[id]
-		local icon, bare = GLYPH_CELLS[id] ~= nil, false
-		if not seg then icon, bare = Shows(s, id) end
+		local icon, bare = Glyphs(view, s, id)
 		local label = not bare and item.caption ~= "" and TextWidth(item.label, s.fontSize) or 0
 		local value = bare and 0 or WIDTH[id] and WIDTH[id](s) or TextWidth(item.value, s.fontSize)
 		local width = Widgets.Snap(frame, value + (label > 0 and unitGap + label or 0)) + (icon and (bare and glyph or glyphRun) or 0) + 2 * pad
@@ -613,7 +635,11 @@ local function PlaceLine(view, s)
 		end
 		local zone = zones[id] or "right"
 		if view.rail then zone = "right" end
-		if view.slab and zone == "centre" then zone = "left" end
+		if view.slab and zone == "centre" and not bareDock then zone = "left" end
+		if bareDock and zone == "centre" then
+			local right = caption + (widths.right > 0 and (caption > 0 and captionGap or LABEL_GAP) + widths.right + 2 or 0)
+			limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP))
+		end
 		local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
 		local gap = joined and not seg and Widgets.Snap(frame, TextWidth(item.dot, s.fontSize) + 2 * dotGap) or 0
 		if fit and zone ~= "centre" then limits[zone] = (frame:GetWidth() - widths.centre) / 2 - edge - LABEL_GAP - (zone == "left" and view.leftInset or 0) end
@@ -627,6 +653,7 @@ local function PlaceLine(view, s)
 		end
 		signature[#signature + 1] = id .. ":" .. zone .. ":" .. value .. ":" .. label .. (icon and ":i" or "") .. (bare and "b" or "")
 	end
+	if bareDock then signature[#signature + 1] = "centre:" .. (limits.centre or 0) .. ":" .. tostring(view.captionFit) end
 	signature = table.concat(signature, "|")
 	if view.lineLayout == signature then return end
 	view.lineLayout = signature
@@ -692,6 +719,13 @@ local function PlaceLine(view, s)
 		end
 		view.docked:ReserveTitle(view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
+end
+
+local function CaptionMoved()
+	local view = Strip.view
+	if not (running and view and view.bareDock and view.slab and view.visible and view.s) then return end
+	local text = view.slab.text
+	if (text:IsVisible() and TextWidth(text, view.captionSize or 0)) ~= view.captionFit then PlaceLine(view, view.s) end
 end
 
 local function PlaceItems(view, s)
@@ -828,7 +862,7 @@ function Strip.Paint(view, s, values)
 		view.wing = Widgets.Chrome(view.wingCard, { shape = "panel", fill = "surface" })
 	end
 	if view.topBar then TopBar(view) end
-	view.lineMode = plate or view.slab ~= nil or LineMode(s)
+	view.lineMode = plate or view.slab ~= nil or view.bareDock or LineMode(s)
 	view.bare = view.slab ~= nil or not view.topBar and view.lineMode and s.backdrop == false
 	local inOrder = {}
 	for _, id in ipairs(order) do
@@ -898,9 +932,9 @@ function Strip.Paint(view, s, values)
 			PaintItem(item)
 		end
 	end
-	local force = view.paintColor ~= s.valueColor or view.paintDock ~= view.docked or view.paintLine ~= view.lineMode or view.paintSlab ~= view.slab
+	local force = view.paintColor ~= s.valueColor or view.paintDock ~= view.docked or view.paintLine ~= view.lineMode or view.paintSlab ~= view.slab or view.paintBare ~= view.bareDock
 	SetValues(view, s, values, nil, force)
-	view.paintColor, view.paintDock, view.paintLine, view.paintSlab = s.valueColor, view.docked, view.lineMode, view.slab
+	view.paintColor, view.paintDock, view.paintLine, view.paintSlab, view.paintBare = s.valueColor, view.docked, view.lineMode, view.slab, view.bareDock
 	if not view.combat then Strip.DockMenus(view, s) end
 	PlaceItems(view, s)
 	if wings then
@@ -1355,7 +1389,9 @@ end
 local function RefreshMain()
 	local view = Strip.view
 	local s = ns.Settings().strip
+	local xp = ns.Bars and ns.Bars.views.xp
 	if s.enabled == false then
+		if xp then xp.onCaption = nil end
 		view.dockShown = false
 		K.Layout.SetLive(KEY, false)
 		ns.Readouts.Sync(false)
@@ -1365,11 +1401,12 @@ local function RefreshMain()
 	view.order = Order(s)
 	Strip.order = view.order
 	DockMeter(view, s)
-	local xp = ns.Bars and ns.Bars.views.xp
 	local dock = K.Setup.Layouts.DataBarDock()
 	K.Layout.SetLive(KEY, s.enabled ~= false and not dock)
 	view.slab = dock and xp or nil
-	view.deco = view.slab ~= nil and Widgets.Medallions()
+	view.bareDock = Strip.BareDock(s, view.slab ~= nil)
+	view.deco = view.slab ~= nil and Widgets.Medallions() and not view.bareDock
+	if xp then xp.onCaption = view.bareDock and CaptionMoved or nil end
 	if view.slab then
 		TopBar(view)
 		view.frame:ClearAllPoints()
@@ -1527,6 +1564,8 @@ end
 
 function Strip.Disable()
 	running = false
+	local xp = ns.Bars and ns.Bars.views.xp
+	if xp then xp.onCaption = nil end
 	StopTicker()
 	ns.Click.Detach()
 	if InCombatLockdown() then

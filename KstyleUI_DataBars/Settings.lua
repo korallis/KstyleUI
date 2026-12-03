@@ -70,7 +70,7 @@ defaults.honor = BarDefaults("custom", "legendary", "labelPercent")
 defaults.honor.show = "pvp"
 defaults.honor.matchBars = true
 defaults.strip = {
-	enabled = true, placement = "dock", height = 14, background = 85, artwork = "forged",
+	enabled = true, placement = "dock", height = 14, background = 85, artwork = "forged", plates = true,
 	dockMeter = true,
 	line = true, labels = "inline", menus = true, valueColor = "plain", accentEdge = false, backdrop = false, separators = false,
 	spacing = STRIP_SPACING, orientation = "HORIZONTAL",
@@ -328,6 +328,7 @@ function ns.Schema()
 		{ type = "dropdown", key = "strip.artwork", label = L["Data bar artwork"], help = L["Forged trim and a crest gem, or a plain glass plate."], showWhen = function(settings) return settings.strip.placement == "top" or Widgets.Medallions() and settings.strip.placement ~= "rail" end, options = {
 			{ value = "forged", label = L["Forged"] }, { value = "plain", label = L["Plain"] },
 		} },
+		{ type = "toggle", key = "strip.plates", label = L["Plates behind the dock"], help = L["The framed plates behind the readouts under the experience line. Off, the clock centres bare."], showWhen = function(settings) return Widgets.Medallions() and settings.strip.placement == "dock" end },
 		{ type = "slider", key = "strip.background", label = L["Background"], help = L["The opacity of the top bar's background and the Medallions dock's plates."], min = 0, max = 100, step = 1 },
 	}
 	stripRows[#stripRows + 1] = { type = "toggle", key = "strip.dockMeter", label = L["Dock readouts to the meter"], help = L["Place the data strip beside the damage meter title. Off returns it to its own position."] }
@@ -650,15 +651,18 @@ function ns.Preview(...)
 			sample.paintColor = nil
 			sample.frame:SetScale(1)
 			sample.frame:SetSize(available, height)
-			sample.deco = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil
-			Strip.Paint(sample, s, samples)
+			local docked = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil
+			sample.bareDock = Strip.BareDock(s, docked)
+			local own = sample.bareDock and setmetatable({ backdrop = false }, { __index = s }) or s
+			sample.deco = docked and not sample.bareDock
+			Strip.Paint(sample, own, samples)
 			local needed = Widgets.Snap(sample.frame, (sample.contentWidth or 0) + 2 * PREVIEW_STRIP_PAD)
 			local scale = needed > available and available / needed or 1
 			sample.frame:SetScale(scale)
 			sample.frame:SetSize(max(needed, available / scale), height)
 			sample.frame:ClearAllPoints()
 			Widgets.Point(sample.frame, "TOPLEFT", self, "TOPLEFT", 0, -sample.top / scale)
-			Strip.Paint(sample, s, samples)
+			Strip.Paint(sample, own, samples)
 			local second = self.second
 			if s.second and not second then
 				second = Strip.NewView(self)
