@@ -170,14 +170,24 @@ function Dump.Sha256(text)
 end
 
 -- Text. Numbers print with ten significant digits, so a reordered sum that moves only the last bits of a double
--- does not count as a move; zero has one spelling and exponents drop leading zeros, so Windows and POSIX print
--- the same text. Strings print quoted and number keys in brackets, so true, "true", 1 and "1" print apart. Tables
--- print with their keys sorted.
+-- does not count as a move; zero has one spelling, exponents drop leading zeros and a value halfway between two
+-- ten-digit numbers rounds to the even one, so Windows and POSIX print the same text. Strings print quoted and number
+-- keys in brackets, so true, "true", 1 and "1" print apart. Tables print with their keys sorted.
 local function Num(v)
 	if v ~= v then return "nan" end
 	if v == math.huge then return "inf" end
 	if v == -math.huge then return "-inf" end
 	if v > -1e-9 and v < 1e-9 then return "0" end
+	-- glibc and macOS round a double exactly halfway between two ten-digit numbers to the even one (1539.5390625 prints
+	-- 1539.539062); the C runtime of the Windows Lua 5.1.5 rounds it away from zero (1539.539063), which moved 18 frozen
+	-- blocks on Windows only. Such a value has exactly eleven significant digits, the last a 5, which %.17g prints
+	-- whole on every runtime without rounding; it moves a step of about one unit in the last place toward the even
+	-- neighbour, so every runtime rounds it the way glibc does.
+	local digits = string.format("%.17g", v):gsub("e.*$", ""):gsub("%D", ""):gsub("^0+", "")
+	if #digits == 11 and digits:sub(11) == "5" then
+		local toEven = tonumber(digits:sub(10, 10)) % 2 == 0 and -1 or 1
+		v = v + toEven * v * 2 ^ -52
+	end
 	return (string.format("%.10g", v):gsub("e([%+%-])0*(%d)", "e%1%2"))
 end
 
