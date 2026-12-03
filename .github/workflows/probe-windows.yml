@@ -34,8 +34,9 @@ jobs:
           diff Tools/regression/fixtures/roles-frozen.tsv win-sums.lf | grep '^>' | cut -c3- | cut -f1-4 | tr '\t' ' ' > moved.txt || true
           echo "moved: $(wc -l < moved.txt) of $(($(wc -l < win-sums.lf) - 1))"
           cat moved.txt
-          head -3 moved.txt | while read -r id; do
-            echo "=== BLOCK $id"
-            lua5.1 Tools/regression/birg_dump.lua --block "$id" | tr -d '\r'
-            echo "=== END $id"
-          done
+      - name: The fixed files under the runner, with their native exit code
+        run: |
+          code=0
+          python Tools/regression/run_all.py Tools/regression/test-layout-roles-frozen.lua Tools/regression/test-layout-roles-frozen-applied.lua Tools/regression/test-hud-bar-shapes-raid*.lua Tools/regression/test-actionbars-crest-healer-reach-trees.lua Tools/regression/test-actionbars-crest-healer-reach-trees-1080.lua Tools/regression/test-actionbars-crest-ranged-reach.lua Tools/regression/test-actionbars-crest-ranged-reach-centred.lua || code=$?
+          echo "native Windows exit code of run_all.py on the fixed files: $code"
+          exit "$code"
