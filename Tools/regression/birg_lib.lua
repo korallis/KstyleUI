@@ -30,7 +30,8 @@
 --                         restriction, beyond the lint's own list (see the list for the citations)
 --   Birg.SECRET_FILES     the TOC-loaded Lua files the Birg steps add or edit (SPEC section 9)
 --   Birg.SECRET_NEW_FILES those of them the baseline commit does not hold; every other one must be in the exported
---                         tree before --secret-baseline overwrites the fixture, so a partial export is refused
+--                         tree before --secret-baseline overwrites the fixture, and none of these may be, so a
+--                         partial export, or a tree holding a file newer than the commit, is refused
 --   Birg.SECRET_BASELINE  fixtures/birg-secret-baseline.txt: the findings in those files on origin/staging before
 --                         the first Birg change, per file, kind and name
 --   Birg.SecretCounts(source) -> { ["kind name"] = count }
@@ -355,10 +356,12 @@ local function WriteBaseline(rev, dir)
 		"# rev " .. rev,
 		"# sources " .. SourcesLine(),
 	}
-	local read, missing = {}, {}
+	local read, missing, newer = {}, {}, {}
 	for _, file in ipairs(Birg.SECRET_FILES) do
 		local source = ReadFile(dir .. "/" .. file)
-		if source then
+		if source and Birg.SECRET_NEW_FILES[file] then
+			newer[#newer + 1] = file
+		elseif source then
 			read[#read + 1] = file
 			local counts = Birg.SecretCounts(source)
 			for _, key in ipairs(Sorted(counts)) do
@@ -373,6 +376,12 @@ local function WriteBaseline(rev, dir)
 		io.stderr:write("birg_lib.lua: " .. dir .. " lacks " .. #missing .. " of the files the baseline commit holds ("
 			.. table.concat(missing, ", ") .. "); export the commit's whole tree there first, or add a file new since"
 			.. " to Birg.SECRET_NEW_FILES\n")
+		os.exit(2)
+	end
+	if #newer > 0 then
+		io.stderr:write("birg_lib.lua: " .. dir .. " holds " .. #newer .. " of the files Birg.SECRET_NEW_FILES says the baseline"
+			.. " commit lacks (" .. table.concat(newer, ", ") .. "), so it is not that commit's tree; export the commit"
+			.. " itself to an empty folder, or take a file the commit holds out of Birg.SECRET_NEW_FILES\n")
 		os.exit(2)
 	end
 	local handle = assert(io.open(Birg.SECRET_BASELINE, "wb"))
