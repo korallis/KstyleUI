@@ -1,4 +1,4 @@
--- Bundle.lua: a layout preset's bundle of module settings (Birg's looks): written in list order only over values still at their defaults and marked, given back in reverse where a value is still the bundle's when the preset changes or its HUD style is left, never written over a value the player set, held while Setup.Apply runs, worn afresh only by Setup.Apply (a style or profile change resumes only a bundle this profile wears, suspended or owes), waiting for the end of combat with the pass a style change in combat owes saved across a reload, and keeping the marks of a module that did not load until it does.
+-- Bundle.lua: a layout preset's bundle of module settings (Birg's looks): written in list order only over values still at their defaults and marked, given back in reverse where a value is still the bundle's when the preset changes or its HUD style is left, never written over a value the player set (a write while the bundle is worn, or suspended or owed outside Setup's hold), held while Setup.Apply runs, worn afresh only by Setup.Apply (a style or profile change resumes only a bundle this profile wears, suspended or owes), waiting for the end of combat with the pass a style change in combat owes saved across a reload, keeping the marks of a module that did not load until it does and then giving them back in reverse list order, and dropping the marks of keys a loaded module no longer registers.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -105,13 +105,17 @@ local function Id(row)
 	return row.section .. "." .. row.key
 end
 
-local BY_KEY = {}
-for _, rows in pairs(ROWS) do
+local BY_KEY, IDS, NAMES = {}, {}, {}
+for name, rows in pairs(ROWS) do
+	NAMES[#NAMES + 1] = name
+	IDS[name] = {}
 	for _, row in ipairs(rows) do
 		BY_KEY[row.section] = BY_KEY[row.section] or {}
 		BY_KEY[row.section][row.key] = true
+		IDS[name][Id(row)] = true
 	end
 end
+table.sort(NAMES)
 
 Bundle.ROWS = ROWS
 Bundle.defaults = { applied = NONE, pending = NONE, suspended = NONE, marks = {} }
@@ -212,6 +216,27 @@ local function GiveBack(id, mark)
 	return false, true
 end
 
+local function Ordered(marks, first)
+	local out, seen, rest = {}, {}, {}
+	local function Take(rows)
+		for i = #(rows or {}), 1, -1 do
+			local id = Id(rows[i])
+			if marks[id] ~= nil and not seen[id] then
+				seen[id] = true
+				out[#out + 1] = id
+			end
+		end
+	end
+	Take(ROWS[first])
+	for _, name in ipairs(NAMES) do Take(ROWS[name]) end
+	for id in pairs(marks) do
+		if not seen[id] then rest[#rest + 1] = id end
+	end
+	table.sort(rest)
+	for _, id in ipairs(rest) do out[#out + 1] = id end
+	return out
+end
+
 local function Revert(saved, keep)
 	local marks, changed, left = saved.marks, false, {}
 	local function Back(id, mark)
@@ -224,13 +249,8 @@ local function Revert(saved, keep)
 			left[id] = mark
 		end
 	end
-	local rows = ROWS[saved.applied] or {}
-	for i = #rows, 1, -1 do
-		local id = Id(rows[i])
-		if marks[id] ~= nil then Back(id, marks[id]) end
-	end
-	for id, mark in pairs(marks) do
-		Back(id, mark)
+	for _, id in ipairs(Ordered(marks, saved.applied ~= NONE and saved.applied or saved.suspended)) do
+		Back(id, marks[id])
 	end
 	saved.marks = left
 	if saved.applied ~= NONE then
@@ -247,8 +267,8 @@ local function Wear(saved, name)
 	for _, row in ipairs(ROWS[name]) do
 		local id = Id(row)
 		local mark = marks[id]
-		wanted[id] = true
 		local ok, value, default = Bundle.Check(row)
+		if ok or not Store.Defaults(row.section) then wanted[id] = true end
 		if ok and mark ~= false then
 			local current = Options.Read(row.section, row.key)
 			if Options.Equal(current, default) or (type(mark) == "table" and Options.Equal(current, mark.value)) then
@@ -259,7 +279,8 @@ local function Wear(saved, name)
 			end
 		end
 	end
-	for id, mark in pairs(marks) do
+	for _, id in ipairs(Ordered(marks, name)) do
+		local mark = marks[id]
 		if not wanted[id] then
 			local settled = true
 			if type(mark) == "table" then
@@ -374,9 +395,13 @@ ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
 	local keys = BY_KEY[module]
 	if syncing or not (keys and keys[key]) then return end
 	local saved = Saved()
-	if saved and saved.applied ~= NONE then
-		saved.marks[module .. "." .. key] = false
+	if not saved then return end
+	local name = saved.applied
+	if name == NONE and not hold then
+		name = saved.suspended ~= NONE and saved.suspended or saved.pending
 	end
+	local id = module .. "." .. key
+	if IDS[name] and IDS[name][id] then saved.marks[id] = false end
 end)
 ns.Callbacks.Register("HudStyleChanged", SECTION, function()
 	Sync()

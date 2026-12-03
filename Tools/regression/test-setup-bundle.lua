@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 68 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, and a mark for a module that did not load kept until it does.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 68 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -163,11 +163,14 @@ end
 
 -- Part 2, the core with the modules' real defaults: the journeys.
 
-local function Boot(saved, unloaded)
+local function Boot(saved, unloaded, opts)
+	opts = opts or {}
 	local edit = { saved = {}, active = 1 }
 	local env, K = CoreEnv.New({ saved = saved, setup = function(e) EditModeFake.Install(e, edit) end })
+	if opts.before then opts.before(K) end
 	for _, entry in ipairs(harvested) do
 		local defaults = CoreEnv.DeepCopy(entry.defaults)
+		if opts.edit then opts.edit(entry.name, defaults) end
 		if unloaded and unloaded[entry.name] then
 			assert(not K.Store.Defaults(entry.name), entry.name .. " stays unloaded")
 		elseif K.Features.modules[entry.name] ~= nil then
@@ -423,6 +426,108 @@ do
 	assert(Saved(K3).applied == "" and next(Saved(K3).marks) == nil, "the kept mark is settled")
 	AllDefault(K3, "Birg, DPS without Chat, Chat back")
 	NoErrors(env3, K3, "Chat back")
+end
+
+-- A setting the player picks while Birg is suspended or owed is theirs, even the default; a write inside Setup's hold is not.
+do
+	local env, K = Boot()
+	Apply(env, K, "Birg")
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	assert(Saved(K).suspended == "Birg" and K.Options.Read("Chat", "framing") == "card", "Frames suspends Birg and gives chat its card back")
+	K.Options.Write("Chat", "framing", "card")
+	assert(Saved(K).marks["Chat.framing"] == false, "Framed card picked while Birg is suspended marks the row false")
+	K.Options.Write("HudStyle", "style", "medallions")
+	env.RunTimers()
+	assert(Saved(K).applied == "Birg" and K.Options.Read("Chat", "framing") == "card", "Medallions resumes Birg without stamping Bare over Framed card, got " .. tostring(K.Options.Read("Chat", "framing")))
+	AllBirg(K, "resumed after Framed card", { ["Chat.framing"] = false })
+	NoErrors(env, K, "a pick while suspended")
+end
+for _, reload in ipairs({ true, false }) do
+	local where = "Framed card while Birg is owed" .. (reload and ", reloaded" or "")
+	local env, K = Boot()
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	env.SetCombat(true)
+	Apply(env, K, "Birg")
+	assert(Saved(K).pending == "Birg", where .. ": the pass is owed")
+	K.Options.Write("Chat", "framing", "card")
+	assert(Saved(K).marks["Chat.framing"] == false, where .. ": the pick marks the row false")
+	K.Setup.Bundle.Hold(true, "Birg")
+	K.Options.Write("Meters", "damage.title", K.Options.Default("Meters", "damage.title"))
+	K.Setup.Bundle.Hold(false)
+	assert(Saved(K).marks["Meters.damage.title"] == nil, where .. ": a write inside Setup's hold is not the player's")
+	if reload then
+		CoreEnv.Logout(env)
+		env, K = Boot(CoreEnv.DeepCopy(env.KstyleUIDB))
+	else
+		env.SetCombat(false)
+		env.RunTimers()
+	end
+	assert(Saved(K).applied == "Birg" and Saved(K).pending == "", where .. ": the owed pass runs")
+	assert(K.Options.Read("Chat", "framing") == "card", where .. ": Framed card stays, got " .. tostring(K.Options.Read("Chat", "framing")))
+	AllBirg(K, where, { ["Chat.framing"] = false })
+	NoErrors(env, K, where)
+end
+
+-- Marks a module kept while it did not load are given back in reverse list order when it loads: the bar fades before the slab joins.
+do
+	local env, K = Boot()
+	Apply(env, K, "Birg")
+	CoreEnv.Logout(env)
+	local env2, K2 = Boot(CoreEnv.DeepCopy(env.KstyleUIDB), { ActionBars = true })
+	Apply(env2, K2, "DPS")
+	local kept = 0
+	for id in pairs(Saved(K2).marks) do
+		assert(id:match("^ActionBars%."), "only the unloaded module's marks stay: " .. id)
+		kept = kept + 1
+	end
+	assert(kept == 16, "every ActionBars mark is kept, got " .. kept)
+	NoErrors(env2, K2, "DPS without ActionBars")
+	CoreEnv.Logout(env2)
+	local index, order = {}, {}
+	for i, row in ipairs(K2.Setup.Bundle.ROWS.Birg) do index[Id(row)] = i end
+	local env3, K3 = Boot(CoreEnv.DeepCopy(env2.KstyleUIDB), nil, { before = function(core)
+		core.Callbacks.Register("SettingChanged", "test", function(_, module, key)
+			if module == "ActionBars" then order[#order + 1] = module .. "." .. key end
+		end)
+	end })
+	assert(#order == 16, "every kept ActionBars mark is given back, got " .. #order)
+	for i = 2, #order do
+		assert(index[order[i]] < index[order[i - 1]], "the give-back runs in reverse list order: " .. order[i - 1] .. " then " .. order[i])
+	end
+	assert(order[#order] == "ActionBars.slab", "the slab joins last")
+	assert(next(Saved(K3).marks) == nil, "the kept marks are settled")
+	AllDefault(K3, "Birg, DPS without ActionBars, ActionBars back")
+	NoErrors(env3, K3, "ActionBars back")
+end
+
+-- A row whose key a loaded module no longer registers drops its mark; a row whose value no longer fits gives its key back; a module that did not load keeps its marks.
+do
+	local env, K = Boot()
+	Apply(env, K, "Birg")
+	K.Options.Write("Cooldowns", "utility.onlyCooling", false)
+	local marks = Saved(K).marks
+	assert(type(marks["Cooldowns.utility.frame"]) == "table" and marks["Cooldowns.utility.onlyCooling"] == false and type(marks["Cooldowns.utility.timerY"]) == "table", "the tray rows are marked")
+	CoreEnv.Logout(env)
+	local db = env.KstyleUIDB
+	local env2, K2 = Boot(CoreEnv.DeepCopy(db), nil, { edit = function(name, defaults)
+		if name == "Cooldowns" then
+			defaults.utility.frame, defaults.utility.onlyCooling = nil, nil
+			defaults.utility.timerY = "0"
+		end
+	end })
+	marks = Saved(K2).marks
+	assert(Saved(K2).applied == "Birg", "Birg stays worn")
+	assert(marks["Cooldowns.utility.frame"] == nil, "a worn row whose key left its loaded module drops its mark")
+	assert(marks["Cooldowns.utility.onlyCooling"] == nil, "an opt-out whose key left its loaded module drops its mark")
+	assert(marks["Cooldowns.utility.timerY"] == nil and K2.Options.Read("Cooldowns", "utility.timerY") == "0", "a row whose value no longer fits gives its key back, got " .. tostring(K2.Options.Read("Cooldowns", "utility.timerY")))
+	assert(type(marks["Cooldowns.utility.columns"]) == "table", "the module's other rows stay marked")
+	NoErrors(env2, K2, "keys that left Cooldowns")
+	local env3, K3 = Boot(CoreEnv.DeepCopy(db), { Cooldowns = true })
+	marks = Saved(K3).marks
+	assert(type(marks["Cooldowns.utility.frame"]) == "table" and marks["Cooldowns.utility.onlyCooling"] == false and type(marks["Cooldowns.utility.columns"]) == "table", "a module that did not load keeps every mark")
+	NoErrors(env3, K3, "Cooldowns unloaded")
 end
 
 print("test-setup-bundle: ok")
