@@ -68,6 +68,12 @@ function Birg.Expect(built, width, height, size, keys, clamped, arrangement)
 	Layouts.SetDockHang(built.dockHang or 0)
 	local rw, rh = K.Layout.RootSize()
 	local positions = Layouts.PrepareFits("Birg", width, height, Layouts.Enabled("Birg")).layout
+	-- Under Spread the group and boss frames stay in the HUD band (Scale.Band, Layout.lua's defaults), as the live
+	-- layout and hud_reach_lib.lua place them; PrepareFits reads the places without the band.
+	local band = K.Scale.Band()
+	for key, position in pairs(positions) do
+		position.x = Layouts.Band(key, position.anchor, position.x, band)
+	end
 	for _, key in ipairs(keys) do
 		assert(positions[key] and built.elements[key], "Birg compares the declared and applied position of " .. key)
 	end
