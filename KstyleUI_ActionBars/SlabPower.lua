@@ -1,4 +1,4 @@
--- SlabPower.lua: the Medallions crest's power readout (ActionBars.crestPower, off by default): the player's power as a number in the crest's middle and a thin gauge on the bezel's dark band, a status bar in the engine's Radial render mode over the crestGauge ring whose 80 degree gap sits at the foot, fed UnitPower raw so a secret value passes to SetValue, SetText and SetFormattedText unchanged, with a stand-in glass body while no orb piece shows; built when first switched on and listening only while the crest is visible.
+-- SlabPower.lua: the Medallions crest's power readout (ActionBars.crestPower, off by default): the player's power as an outlined number in the crest's middle, lifted halfway to the emphasis ink when the power colour is dark, and a thin gauge on the bezel's dark band, a status bar in the engine's Radial render mode over the crestGauge ring whose 80 degree gap sits at the foot, fed UnitPower raw so a secret value passes to SetValue, SetText and SetFormattedText unchanged, with a stand-in glass body while no orb piece shows; built when first switched on and listening only while the crest is visible.
 local _, ns = ...
 
 local K = KstyleUI
@@ -12,6 +12,7 @@ local OWNER = "ActionBars.SlabPower"
 local GAUGE, BODY, GLASS, NUMBER = 148, 120, 119, 26
 local GAP = 40 / 360
 local PERCENT, WHOLE, SHORT = "%.0f", "%d", 1000
+local LIFT_BELOW, LIFT = 0.19, 0.5
 local SHOWS = { both = true, number = true, line = true }
 local NUMBERS = { auto = true, value = true, percent = true }
 local state = { enabled = false, shown = false, listening = false }
@@ -138,8 +139,8 @@ function Power.Size()
 	if not text then
 		return
 	end
-	local path, _, flags = Tokens.Font("number")
-	Widgets.ApplyFont(text, path, NUMBER * K.Theme.FontScale(), flags)
+	local path = Tokens.Font("number")
+	Widgets.ApplyFont(text, path, NUMBER * K.Theme.FontScale(), "OUTLINE")
 	local moving = Effects.Allows("flare")
 	local ease = Interpolation(moving)
 	local snap = not moving and state.ease ~= nil and ease ~= state.ease
@@ -158,6 +159,11 @@ local function Paint()
 	end
 	if state.fill then
 		state.fill:SetVertexColor(r, g, b, 1)
+	end
+	local luminance = Widgets.InkLuminance(r, g, b)
+	if luminance and luminance < LIFT_BELOW then
+		local er, eg, eb = Tokens.Color("textEmphasis")
+		r, g, b = Widgets.Mix(r, g, b, 1, er, eg, eb, 1, LIFT)
 	end
 	state.text:SetTextColor(r, g, b, 1)
 end

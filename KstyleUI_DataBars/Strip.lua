@@ -275,7 +275,7 @@ local function ValueColor(item, s, grade)
 	if grade == "low" then
 		Widgets.TextColor(item.value, "hostile")
 	elseif item.view.slab then
-		Widgets.TextColor(item.value, "medTextMuted")
+		Widgets.TextColor(item.value, item.view.bareDock and "giltLit" or "medTextMuted")
 	elseif item.view.docked then
 		Widgets.TextColor(item.value, "labelMuted")
 	elseif mode == "custom" and type(s.valueCustom) == "table" then
@@ -576,7 +576,7 @@ local function PlaceLine(view, s)
 	local glyphRun = glyph + glyphGap
 	local x = edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0)
 	local positions, widths, zones = {}, { left = 0, centre = 0, right = 0 }, {}
-	local limits, hidden, last = {}, { left = {}, right = {} }, {}
+	local limits, hidden, last = {}, { left = {}, centre = {}, right = {} }, {}
 	local captionGap = LABEL_GAP
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
@@ -589,6 +589,7 @@ local function PlaceLine(view, s)
 		limits.left = max(0, view.wingLeft - LABEL_GAP)
 		captionGap = seg and glyphRun + pad or sample and TextWidth(sample.dot, dotSize) + 2 * dotGap or LABEL_GAP
 		limits.right = max(0, view.wingRight - LABEL_GAP - (view.slab.text:IsVisible() and TextWidth(view.slab.text, dotSize) + captionGap or 0))
+		if view.bareDock then limits.centre = frame:GetWidth() end
 	elseif view.rail then
 		limits.right = max(0, frame:GetWidth() - 2 * edge - EDGE_BORDERS)
 	end
@@ -613,7 +614,7 @@ local function PlaceLine(view, s)
 		end
 		local zone = zones[id] or "right"
 		if view.rail then zone = "right" end
-		if view.slab and zone == "centre" then zone = "left" end
+		if view.slab and zone == "centre" and not view.bareDock then zone = "left" end
 		local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
 		local gap = joined and not seg and Widgets.Snap(frame, TextWidth(item.dot, s.fontSize) + 2 * dotGap) or 0
 		if fit and zone ~= "centre" then limits[zone] = (frame:GetWidth() - widths.centre) / 2 - edge - LABEL_GAP - (zone == "left" and view.leftInset or 0) end
@@ -898,9 +899,9 @@ function Strip.Paint(view, s, values)
 			PaintItem(item)
 		end
 	end
-	local force = view.paintColor ~= s.valueColor or view.paintDock ~= view.docked or view.paintLine ~= view.lineMode or view.paintSlab ~= view.slab
+	local force = view.paintColor ~= s.valueColor or view.paintDock ~= view.docked or view.paintLine ~= view.lineMode or view.paintSlab ~= view.slab or view.paintBare ~= view.bareDock
 	SetValues(view, s, values, nil, force)
-	view.paintColor, view.paintDock, view.paintLine, view.paintSlab = s.valueColor, view.docked, view.lineMode, view.slab
+	view.paintColor, view.paintDock, view.paintLine, view.paintSlab, view.paintBare = s.valueColor, view.docked, view.lineMode, view.slab, view.bareDock
 	if not view.combat then Strip.DockMenus(view, s) end
 	PlaceItems(view, s)
 	if wings then
@@ -1369,7 +1370,8 @@ local function RefreshMain()
 	local dock = K.Setup.Layouts.DataBarDock()
 	K.Layout.SetLive(KEY, s.enabled ~= false and not dock)
 	view.slab = dock and xp or nil
-	view.deco = view.slab ~= nil and Widgets.Medallions()
+	view.bareDock = view.slab ~= nil and Widgets.Medallions() and s.plates == false
+	view.deco = view.slab ~= nil and Widgets.Medallions() and not view.bareDock
 	if view.slab then
 		TopBar(view)
 		view.frame:ClearAllPoints()
