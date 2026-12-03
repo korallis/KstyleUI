@@ -351,6 +351,11 @@ local function Restyle(stamped)
 	end)
 end
 
+function Setup.RestyleOwn()
+	local name = ns.Layout and ns.Layout.Setting and ns.Layout.Setting("preset")
+	if Layouts.IsOwn(name) then Restyle() end
+end
+
 ns.Callbacks.Register("HudStyleChanged", "Setup", function() Restyle() end)
 ns.Callbacks.Register("SettingChanged", "Setup", function(_, module, key, value, was)
 	if Layouts.LiftSetting(module, key) then Restyle() end

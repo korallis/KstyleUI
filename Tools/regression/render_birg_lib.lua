@@ -63,6 +63,7 @@ function Birg.Expect(built, width, height, size, keys, clamped)
 	Hud.Bundle(K, "Birg")
 	local Layouts = K.Setup.Layouts
 	Layouts.SetDockReach(built.dockReach or 0)
+	Layouts.SetDockHang(built.dockHang or 0)
 	local rw, rh = K.Layout.RootSize()
 	local positions = Layouts.PrepareFits("Birg", width, height, Layouts.Enabled("Birg")).layout
 	for _, key in ipairs(keys) do

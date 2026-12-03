@@ -430,9 +430,28 @@ do
 		return cfg.shown ~= false and (cfg.position == nil or cfg.position == "")
 	end
 
+	local function LineLift(name)
+		local hang, line = Layouts.DockHang(), OWN[name].places["databars.xp"]
+		if hang <= 0 or not line or not Layouts.StripDocked("medallions") then return 0 end
+		local pixel = ns.Scale.Pixel(1)
+		return math.max(0, math.ceil((EDGE + Layouts.DOCK_DROP + hang) / pixel - 1e-6) * pixel - line.y)
+	end
+
 	local function TrayLift(name, class)
 		local _, height, _, offsetY = Layouts.Footprint(name, "cooldowns.utility", class, "medallions")
-		return math.max(0, OWN_SIZES.tray + (offsetY or 0) + (height or 0) + OWN_SIZES.clear - OWN_SIZES.third)
+		return math.max(0, OWN_SIZES.tray + LineLift(name) + (offsetY or 0) + (height or 0) + OWN_SIZES.clear - OWN_SIZES.third)
+	end
+
+	local function ThirdLift(name, class)
+		local tray, framed = Layouts.COOLDOWN_TRAY, select(6, Layouts.CooldownGrid("cooldowns.utility", "medallions"))
+		local cap = framed and OWN_SIZES.tray + LineLift(name) + tray.cap - tray.drop - tray.padY + OWN_SIZES.clear - OWN_SIZES.third or 0
+		return math.max(TrayLift(name, class), cap)
+	end
+
+	local function ThirdTop(name, class, saved)
+		if (saved.bar3 or {}).enabled == false or not Layouts.ThirdBarFinished() then return 0 end
+		local _, height = Layouts.ActionBarFootprint(class, "actionbars.bar3", "medallions")
+		return OWN_SIZES.third + ThirdLift(name, class) + (height or 0) + OWN_SIZES.gap
 	end
 
 	function OWN_KIT.Stack(name, class)
@@ -451,7 +470,7 @@ do
 				end
 			end
 		end
-		local base = OWN_SIZES.bars + TrayLift(name, class)
+		local base = math.max(OWN_SIZES.bars + TrayLift(name, class), ThirdTop(name, class, saved))
 		local top = base + tall + upper
 		local wide = top > OWN_SIZES.castY
 		return wide and OWN_SIZES.cast[1] / 2 + OWN_SIZES.clear or Layouts.MEDALLIONS_HUB_GAP / 2, top, wide, gap + pad, base
@@ -506,7 +525,9 @@ do
 			out.x = key == "actionbars.pet" and -reach or reach
 			out.y = under and base or top + Layouts.MEDALLIONS_SLAB.pad + Layouts.MEDALLIONS_SIDE.clear
 		elseif key == "actionbars.bar3" then
-			out.y = out.y + TrayLift(name, class)
+			out.y = out.y + ThirdLift(name, class)
+		elseif key == "databars.xp" or key == "cooldowns.utility" then
+			out.y = out.y + LineLift(name)
 		elseif key == "consumables.bar" then
 			out.x = -(OWN_SIZES.lane + (Layouts.ConsumableFootprint(class, style) or 0) / 2)
 		elseif key == "cooldowns.essential" or key == "combattext.player" then
@@ -528,7 +549,7 @@ do
 		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
 		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
 		local threatX = EDGE + size.map + GAP
-		local BOSS_TOP = 12
+		local BOSS_TOP, BOSS_RIGHT = 12, 40
 		local _, feedH = ElementSize("qol.lootfeed")
 		local function At(anchor, x, y, width, height, insets)
 			return { anchor = anchor, x = x, y = y, width = width, height = height, insets = insets }
@@ -540,7 +561,7 @@ do
 			["unitframes.targettarget"] = At("BOTTOM", smallX, smallY, size.small[1], size.small[2], { 2, b.mini / 2, smallRise, smallRise }),
 			["unitframes.focus"] = At("BOTTOM", 435, 529, focus[1], focus[2]),
 			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 488, mini[1], mini[2]),
-			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, 40, 12, BOSS_TOP }),
+			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP + BOSS_RIGHT), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, BOSS_RIGHT, 12, BOSS_TOP }),
 			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),
 			["unitframes.castbar.target"] = At("BOTTOM", 256, 374, 176, 14),
 			["unitframes.resource"] = At("BOTTOM", 0, 318, 120, 14),
@@ -592,12 +613,12 @@ do
 	end
 
 	local OWN_MOVES = {
-		ActionBars = { "^consumables%." },
+		ActionBars = { "^consumables%.", "^bar3%.finished$" },
 		Cooldowns = { "^attached$", "^essential%.centreGap$", "^essential%.vertical$", "^utility%.columns$", "^utility%.rows$", "^utility%.size$", "^utility%.spacing$", "^utility%.frame$", "^utility%.vertical$" },
 		UnitFrames = { "^lineFrames$", "^player%.style$", "^target%.style$", "^pet%.style$", "^targettarget%.style$" },
 		Minimap = { "^frame$", "^zone%.shown$", "^zone%.position$", "^clock%.shown$", "^clock%.position$", "^coords%.shown$", "^coords%.position$" },
 	}
-	for _, bar in ipairs({ "pet", "stance", "bar4", "bar5" }) do
+	for _, bar in ipairs({ "pet", "stance", "bar3", "bar4", "bar5" }) do
 		for _, field in ipairs({ "rows", "perRow", "orientation", "buttons", "size", "spacing", "split", "enabled" }) do
 			table.insert(OWN_MOVES.ActionBars, "^" .. bar .. "%." .. field .. "$")
 		end
@@ -616,6 +637,7 @@ do
 	end
 
 	OWN_KIT.Lined = Lined
+	OWN_KIT.LineLift = LineLift
 	local DISCS = { { "unitframes.player", -1, "disc" }, { "unitframes.target", 1, "disc" }, { "unitframes.pet", -1, "mini" }, { "unitframes.targettarget", 1, "mini" } }
 	local CAPTIONS = { "zone", "clock", "coords" }
 
@@ -1388,7 +1410,10 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 	return style == "medallions" and (key == "databars.rep" or key == "databars.honor") and Layouts.DataBarDock(name, class, style)
 end
 
-local DOCK_BAND, dockReach = 15, 0
+local DOCK_BAND, dockReach, dockHang = 15, 0, 0
+local hangLift, hangFrom, hangQueued = 0, 0, false
+Layouts.DOCK_DROP = 15
+local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
 
 function Layouts.DockBand()
 	return DOCK_BAND + dockReach
@@ -1403,6 +1428,31 @@ function Layouts.SetDockReach(units)
 	dockReach = units
 	ns.Layout.Refresh("databars.rep")
 	ns.Layout.Refresh("databars.honor")
+end
+
+function Layouts.DockHang()
+	return dockHang
+end
+
+local function Rehang()
+	hangQueued = false
+	local name = ns.Layout.Setting("preset")
+	if not Layouts.IsOwn(name) then return end
+	local lift = OWN_KIT.LineLift(name)
+	if lift == hangFrom and lift == hangLift then return end
+	hangLift = lift
+	for _, key in ipairs(HUNG) do ns.Layout.Refresh(key) end
+	if Setup.RestyleOwn then Setup.RestyleOwn() end
+end
+
+function Layouts.SetDockHang(units)
+	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
+	local name = ns.Layout.Setting("preset")
+	if not hangQueued and Layouts.IsOwn(name) then
+		hangQueued, hangFrom = true, OWN_KIT.LineLift(name)
+		C_Timer.After(0, Rehang)
+	end
+	dockHang = units
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
@@ -2208,14 +2258,18 @@ function Layouts.UpgradeCentre(saved, rootHeight)
 	end
 end
 
+function Layouts.StripDocked(style)
+	local strip = ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip
+	if not strip or strip.enabled == false then return false end
+	return strip.placement == "dock" or style == "medallions" and strip.placement == "top"
+end
+
 function Layouts.DataBarDock(name, class, style)
 	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
-	local strip = ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip
-	if not strip or strip.enabled == false then return nil end
-	if strip.placement ~= "dock" and not (style == "medallions" and strip.placement == "top") then return nil end
+	if not Layouts.StripDocked(style) then return nil end
 	name = name or ns.Layout.Setting("preset")
 	local xp = Layouts.Aspect(class or ns.Scale.Aspect(), style, name, "databars.xp") or Layouts.Style(name, "databars.xp", style) or layouts[name]["databars.xp"]
-	return { anchor = xp.anchor, x = xp.x, y = xp.y - 15, width = xp.width or COLUMN, height = 12 }
+	return { anchor = xp.anchor, x = xp.x, y = xp.y - Layouts.DOCK_DROP, width = xp.width or COLUMN, height = 12 }
 end
 
 function Layouts.DataBarHeight(style)

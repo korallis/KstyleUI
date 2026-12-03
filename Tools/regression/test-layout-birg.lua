@@ -92,7 +92,7 @@ local TABLE = {
 	["databars.strip2"] = { "BOTTOMRIGHT", -351, 107, 278, 12, { 1419, 107, 1697, 119 } },
 	["databars.rep"] = { "BOTTOM", -327.5, 42, 162, 5, { 615.5, 42, 777.5, 47 } },
 	["databars.honor"] = { "BOTTOM", 327.5, 42, 162, 5, { 1270.5, 42, 1432.5, 47 } },
-	["actionbars.bar3"] = { "BOTTOM", 0, 106, 489, 38, { 779.5, 106, 1268.5, 144 } },
+	["actionbars.bar3"] = { "BOTTOM", 0, 110, 489, 38, { 779.5, 110, 1268.5, 148 } },
 	["actionbars.bar1"] = { "BOTTOM", -295.35, 150, 432.7, 33.5, { 512.3, 150, 945, 183.5 } },
 	["actionbars.bar2"] = { "BOTTOM", 295.35, 150, 432.7, 33.5, { 1103, 150, 1535.7, 183.5 } },
 	["actionbars.pet"] = { "BOTTOM", -422.71, 200.5, 166, 64, { 518.3, 200.5, 684.3, 264.5 } },
@@ -112,7 +112,7 @@ local TABLE = {
 	["unitframes.focus"] = { "BOTTOM", 435, 529, 261.25, 76, { 1328.4, 529, 1589.6, 605 } },
 	["unitframes.focustarget"] = { "BOTTOM", 389.38, 488, 170, 34, { 1328.4, 488, 1498.4, 522 } },
 	["combattext.player"] = { "BOTTOM", -190, 523, 160, 80, { 754, 523, 914, 603 } },
-	["unitframes.boss"] = { "TOPRIGHT", -447, -29, 332.5, 384.75, { 1268.5, 738.25, 1601, 1123 } },
+	["unitframes.boss"] = { "TOPRIGHT", -487, -29, 332.5, 384.75, { 1228.5, 738.25, 1561, 1123 } },
 	["actionbars.possess"] = { "TOPLEFT", 950, -17, 64, 30, { 950, 1105, 1014, 1135 } },
 	["chat.main"] = { "BOTTOMLEFT", 17, 17, 370, 130, { 17, 17, 387, 147 } },
 	["qol.lootfeed"] = { "BOTTOMLEFT", 17, 163, 318, 144, { 17, 163, 335, 307 } },
@@ -378,16 +378,45 @@ do
 	assert(L.Place("Birg", "medallions", "16:9", "cooldowns.essential").y == 494 and L.Place("Birg", "medallions", "16:9", "combattext.player").y == 580, "an unsplit row stands at 494, combat text at 580")
 	K.Store.Module("Cooldowns").essential.centreGap = 200
 
-	-- Rule 4: a taller tray raises bar 3, bars 1 and 2 and what stands on them by tray top + 4 - 106.
+	-- Rule 4: a taller tray raises bar 3, bars 1 and 2 and what stands on them by tray top + 4 - 106. Bar 3 also stands 4
+	-- over a framed tray's caps, whose tops (42 + 76 - 10 - 2 = 106) rise above a one-row frame.
 	local utility = K.Store.Module("Cooldowns").utility
 	for _, tray in ipairs({ { rows = 1, frame = true, lift = 0 }, { rows = 2, frame = false, lift = 19 }, { rows = 2, frame = true, lift = 41 } }) do
 		utility.rows, utility.frame = tray.rows, tray.frame
 		local w, h, _, oy = L.Footprint("Birg", "cooldowns.utility", "16:9", "medallions")
 		assert(Near(math.max(0, 42 + (oy or 0) + h + 4 - 106), tray.lift), "the tray's top sets the lift " .. tray.lift)
-		assert(Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar3").y, 106 + tray.lift) and Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar1").y, 150 + tray.lift)
+		assert(Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar3").y, 106 + math.max(tray.lift, tray.frame and 4 or 0)) and Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar1").y, 150 + tray.lift)
 			and Near(L.Place("Birg", "medallions", "16:9", "actionbars.pet").y, 200.5 + tray.lift), string.format("rows %d framed %s: bars rise %d", tray.rows, tostring(tray.frame), tray.lift))
 		assert(w > 0, "the tray has a footprint")
 	end
+	utility.rows, utility.frame = 1, true
+
+	-- Rule 4, continued: bars 1 and 2 stand at least 2 over bar 3's real top, at every Button size the setting allows
+	-- (16 to 64) and with more rows, so bar 3's lift over the caps never runs it into them. Bar 3 keeps its place.
+	local third = K.Store.Module("ActionBars")
+	local thirdSaved = third.bar3
+	local thirdCases = 0
+	for _, tray in ipairs({ { rows = 1, frame = true }, { rows = 2, frame = false }, { rows = 2, frame = true } }) do
+		utility.rows, utility.frame = tray.rows, tray.frame
+		third.bar3 = nil
+		local stand = L.Place("Birg", "medallions", "16:9", "actionbars.bar3").y
+		for _, size in ipairs({ 16, 30, 38, 40, 42, 48, 56, 64 }) do
+			for rows = 1, 3 do
+				third.bar3 = { size = size, rows = rows }
+				local label = string.format("bar 3 of %d rows at %d, tray rows %d framed %s", rows, size, tray.rows, tostring(tray.frame))
+				local spots = L.Positions("Birg", "medallions", "16:9")
+				local r3 = Rect(L, "actionbars.bar3", spots["actionbars.bar3"], "16:9", 2048, 1152)
+				assert(Near(spots["actionbars.bar3"].y, stand), label .. ": bar 3 keeps its place " .. stand)
+				for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
+					local r = Rect(L, key, spots[key], "16:9", 2048, 1152)
+					assert(r.b >= r3.t + 2 - EPS, string.format("%s: %s stands 2 over bar 3's top %.1f, got %.1f", label, key, r3.t, r.b))
+				end
+				thirdCases = thirdCases + 1
+			end
+		end
+	end
+	assert(thirdCases == 72, "every bar 3 size case ran, got " .. thirdCases)
+	third.bar3 = thirdSaved
 	utility.rows, utility.frame = 1, true
 
 	-- Rule 5: an extra-bars kind stacks bars 4 and 5 on bars 1 and 2; a stack that would reach the cast bar (240) moves
