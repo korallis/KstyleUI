@@ -2,8 +2,12 @@
 --
 --   local Lint = dofile("Tools/regression/secret_lint.lua")
 --   Lint(source) -> { { kind, name, line }, ... }   -- sorted by line
+--   Lint(source, extra) -> the same, with the functions extra names as secret sources too
 --
--- A secret source is one of SOURCES below or any C_UnitAuras function. A secret value is a local
+-- A secret source is one of SOURCES below, any C_UnitAuras function, or a function extra names. extra is a list
+-- or a set of global function paths such as "UnitName" or "C_Spell.GetSpellCooldown"; it applies to that call
+-- only, and a local alias of a function's table (local Spell = C_Spell) is followed as C_UnitAuras's is. Callers
+-- that pass nothing lint exactly as before. A secret value is a local
 -- given a secret source's result, directly, through select or pcall, or from another secret value,
 -- and each field of one (aura.duration). Kinds, and what name holds:
 --   compare    a secret value or secret call next to <, >, <=, >=, == or ~=
@@ -45,8 +49,40 @@ local BOOL_BEFORE = set({ "if", "elseif", "while", "until", "not" })
 local BOOL_AFTER = set({ "and", "or", "then", "do" })
 local VALUE_KEYWORDS = set({ "nil", "true", "false" })
 
+-- The extra sources of the Lint call that is running, and the tables that hold them ("C_Spell" for
+-- "C_Spell.GetSpellCooldown"); empty between calls.
+local EXTRA, EXTRA_TABLES = {}, {}
+
+local function useExtra(extra)
+	EXTRA, EXTRA_TABLES = {}, {}
+	if extra == nil then
+		return
+	end
+	assert(type(extra) == "table", "secret_lint: extra must be a list or a set of function names")
+	local function add(name)
+		assert(type(name) == "string" and (name:match("^[%a_][%w_]*$") or name:match("^[%a_][%w_]*%.[%a_][%w_]*$")),
+			"secret_lint: an extra source is a global function or Table.Function, not " .. tostring(name))
+		EXTRA[name] = true
+		local owner = name:match("^([%a_][%w_]*)%.")
+		if owner then
+			EXTRA_TABLES[owner] = true
+		end
+	end
+	for key, value in pairs(extra) do
+		if type(key) == "number" then
+			add(value)
+		elseif value then
+			add(key)
+		end
+	end
+end
+
 local function isSourceFunction(text)
-	return SOURCES[text] or text:match("^C_UnitAuras%.[%a_][%w_]*$") ~= nil
+	return SOURCES[text] or EXTRA[text] or text:match("^C_UnitAuras%.[%a_][%w_]*$") ~= nil
+end
+
+local function isSourceTable(text)
+	return text == "C_UnitAuras" or EXTRA_TABLES[text] == true
 end
 
 local function isName(t, value)
@@ -62,7 +98,7 @@ local function pathText(p)
 end
 
 -- What a path holds: { secret = true } for a secret value, { source = text } for a secret source
--- or the C_UnitAuras table, else { text = text } for a global path, or {} for another local.
+-- or a table of them (C_UnitAuras, or one an extra source names), else { text = text } for a global path, or {} for another local.
 local function classify(w, p)
 	local isLocal, value = w:Resolve(p.root)
 	local text
@@ -80,7 +116,7 @@ local function classify(w, p)
 		text = text .. Source.SegText(seg)
 	end
 	text = text:gsub("^_G%.", "")
-	if text == "C_UnitAuras" or isSourceFunction(text) then
+	if isSourceTable(text) or isSourceFunction(text) then
 		return { source = text }
 	end
 	return { text = (not isLocal) and text or nil }
@@ -258,7 +294,8 @@ local function kindOf(prev, after)
 	return nil
 end
 
-return function(source)
+return function(source, extra)
+	useExtra(extra)
 	local findings = {}
 	local lastSecret = {} -- local name -> the token where it was last given a secret value
 	local function add(kind, name, line)
@@ -373,5 +410,6 @@ return function(source)
 	for _, f in ipairs(findings) do
 		f.order = nil
 	end
+	useExtra(nil)
 	return findings
 end
