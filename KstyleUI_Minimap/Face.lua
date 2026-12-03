@@ -663,6 +663,7 @@ function Face:PlaceRound(round)
 			if self.enamel then self.enamel:Hide(); self.runes:Hide(); self.northBand:Hide() end
 			for _, plaque in ipairs(plaques) do
 				plaque.chrome:SetShown(false)
+				plaque:Hide()
 			end
 		end
 		return
@@ -678,6 +679,9 @@ function Face:PlaceRound(round)
 			plaques[i] = plaque
 		end
 		self.plaques = plaques
+	end
+	for _, plaque in ipairs(plaques) do
+		plaque:Show()
 	end
 	local crest = Face.Frame() ~= "classic"
 	local name, standin = Widgets.TextureName("medMinimapRing")
