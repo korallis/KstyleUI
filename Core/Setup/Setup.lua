@@ -19,7 +19,7 @@ ns.Options.Register("OptionsPresentation", function() return {
 ns.Store.RegisterDefaults("Setup", { closeBehaviour = "apply", replaceLayout = true, layoutPictures = true, readableNotes = true, bigPictures = true, looks = true, controls = true, light = false })
 ns.Options.Register("Setup", function() return {
 	{ type = "header", label = L["Setup"] },
-	{ type = "toggle", key = "layoutPictures", label = L["Layout pictures in setup"], help = L["Show DPS, Tank and Healer pictures for your chosen HUD. Off restores the footprint diagram."] },
+	{ type = "toggle", key = "layoutPictures", label = L["Layout pictures in setup"], help = L["Show DPS, Tank, Healer and Birg pictures for your chosen HUD. Off restores the footprint diagram."] },
 	{ type = "toggle", key = "bigPictures", label = L["Big pictures in setup"], help = L["One large picture of the layout you point at; arrangements on wide screens. Off: small pictures."] },
 	{ type = "toggle", key = "looks", label = L["One-click Looks"], help = L["Forged, Clean and Readable looks in setup and on this page. Off hides them; your settings stay."] },
 	{ type = "toggle", key = "controls", label = L["Keyboard or gamepad bars"], help = L["The Keyboard and Gamepad bar choice in setup and on this page. Off hides it; your settings stay."] },

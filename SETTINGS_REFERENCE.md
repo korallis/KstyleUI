@@ -186,7 +186,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Setup.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
-| `layoutPictures` | toggle | `true` | `true` or `false` | Layout pictures in setup | Show DPS, Tank and Healer pictures for your chosen HUD. Off restores the footprint diagram. |
+| `layoutPictures` | toggle | `true` | `true` or `false` | Layout pictures in setup | Show DPS, Tank, Healer and Birg pictures for your chosen HUD. Off restores the footprint diagram. |
 | `bigPictures` | toggle | `true` | `true` or `false` | Big pictures in setup | One large picture of the layout you point at; arrangements on wide screens. Off: small pictures. |
 | `looks` | toggle | `true` | `true` or `false` | One-click Looks | Forged, Clean and Readable looks in setup and on this page. Off hides them; your settings stay. |
 | `controls` | toggle | `true` | `true` or `false` | Keyboard or gamepad bars | The Keyboard and Gamepad bar choice in setup and on this page. Off hides it; your settings stay. |

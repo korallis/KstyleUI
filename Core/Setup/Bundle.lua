@@ -1,4 +1,4 @@
--- Bundle.lua: a layout preset's bundle of module settings (Birg's looks): written in list order only over values still at their defaults and marked, given back in reverse where a value is still the bundle's when the preset changes or its HUD style is left, never written over a value the player set (a write while the bundle is worn, or suspended or owed outside Setup's hold), held while Setup.Apply runs, worn afresh only by Setup.Apply (a style or profile change resumes only a bundle this profile wears, suspended or owes), waiting for the end of combat with the pass a style change in combat owes saved across a reload, keeping the marks of a module that did not load until it does and then giving them back in reverse list order, and dropping the marks of keys a loaded module no longer registers.
+-- Bundle.lua: a layout preset's bundle of module settings (Birg's looks): written in list order only over values still at their defaults and marked, given back in reverse where a value is still the bundle's when the preset changes or its HUD style is left, never written over a value the player set (a write while the bundle is worn, or suspended or owed outside Setup's hold), held while Setup.Apply runs, worn afresh only by Setup.Apply (a style or profile change resumes only a bundle this profile wears, suspended or owes), waiting for the end of combat with the pass a style change in combat owes saved across a reload, keeping the marks of a module that did not load until it does and then giving them back in reverse list order, dropping the marks of keys a loaded module no longer registers, and wearing again the Controls set (Keyboard or Gamepad) in force just before each pass where the pass's slab change broke it, after combat too, or once Action Bars is on where it was off.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -11,6 +11,7 @@ Setup.Bundle = Bundle
 local SECTION = "Bundle"
 local NONE = ""
 local OWED = "-"
+local BARS = "ActionBars"
 
 local function OnlyTime(default)
 	local out = Options.Copy(default)
@@ -313,10 +314,44 @@ local function Body(saved, wanted, preset)
 	return wrote
 end
 
-local function Guarded(fn, ...)
+local function Rewear(controls)
+	local Looks = Setup.Looks
+	if controls and controls ~= NONE and Looks.Controls() ~= controls then ns.Call(Looks.ApplyControls, controls) end
+end
+
+local function Settle()
+	ns.Combat.Queue(function()
+		local now = Saved()
+		local controls = now and now.controls
+		if not (controls and ns.Modules.IsRunning(BARS)) then return end
+		now.controls = nil
+		ns.Callbacks.Unregister("ModuleChanged", SECTION)
+		Rewear(controls)
+	end)
+end
+
+local function Await(saved)
+	if not saved.controls then
+		ns.Callbacks.Unregister("ModuleChanged", SECTION)
+	elseif ns.Modules.IsRunning(BARS) then
+		Settle()
+	else
+		ns.Callbacks.Register("ModuleChanged", SECTION, function(_, module, on)
+			if module == BARS and on then Settle() end
+		end)
+	end
+end
+
+local function Guarded(fn, saved, ...)
+	local controls = Setup.Looks.Controls()
 	syncing = true
-	local ok, changed = ns.Call(fn, ...)
+	local ok, changed = ns.Call(fn, saved, ...)
+	Rewear(controls)
 	syncing = false
+	if ok and changed and controls and not ns.Modules.IsRunning(BARS) then
+		saved.controls = controls
+		Await(saved)
+	end
 	return ok and changed == true
 end
 
@@ -394,7 +429,9 @@ end
 
 function Bundle.Refresh()
 	local saved = Saved()
-	if saved and (saved.pending ~= NONE or saved.applied ~= NONE or Unsettled(saved)) then Sync() end
+	if not saved then return end
+	Await(saved)
+	if saved.pending ~= NONE or saved.applied ~= NONE or Unsettled(saved) then Sync() end
 end
 
 Store.RegisterDefaults(SECTION, Bundle.defaults)
@@ -404,10 +441,11 @@ ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
 		if InCombatLockdown() then Sync() end
 		return
 	end
-	local keys = BY_KEY[module]
-	if syncing or not (keys and keys[key]) then return end
 	local saved = Saved()
 	if not saved then return end
+	if module == BARS and saved.controls and not ns.Modules.IsRunning(BARS) then saved.controls = Setup.Looks.Controls() or NONE end
+	local keys = BY_KEY[module]
+	if syncing or not (keys and keys[key]) then return end
 	local name = saved.applied
 	if name == NONE and not hold then
 		name = saved.suspended ~= NONE and saved.suspended or saved.pending

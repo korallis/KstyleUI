@@ -16,12 +16,12 @@ end
 K.Setup.Go(3)
 settle()
 assert(not panel.preview:IsShown(), "G4: the picture choice replaces the grey footprint preview")
-for _, role in ipairs({ "DPS", "Tank", "Healer" }) do
+for _, role in ipairs({ "DPS", "Tank", "Healer", "Birg" }) do
 	local card = panel.cards[role]
 	local name = "LayoutMedallions" .. role .. ".tga"
 	assert(card.picture:IsShown() and card.picture:GetTexture():find(name, 1, true), "G4: each layout picture shows the Medallions HUD: " .. name)
 	local width, height = card.picture:GetWidth(), card.picture:GetHeight()
-	assert(width >= card:GetWidth() - 8 and width <= card:GetWidth() and math.abs(width - 2 * height) <= 1, "layout pictures fill their card at 2:1, inside it, so four cards still read: " .. width .. "x" .. height)
+	assert(width >= card:GetWidth() - 8 and width <= card:GetWidth() and math.abs(width - 2 * height) <= 1, "layout pictures fill their card at 2:1, inside it, so five cards still read: " .. width .. "x" .. height)
 	W.Click(card)
 	assert(K.Setup.Choice().layout == role, "the picture card chooses " .. role)
 end
@@ -39,7 +39,7 @@ assert(shown > 0, "the Light card's footprint draws the DPS places")
 local cardX, cardY, cardW, cardH = Scene.Rect(env, light)
 local footX, footY, footW, footH = Scene.Rect(env, light.footprint)
 assert(footX >= cardX and footY >= cardY and footX + footW <= cardX + cardW and footY + footH <= cardY + cardH, "the Light footprint sits inside its card")
-for _, role in ipairs({ "DPS", "Tank", "Healer", "Light" }) do
+for _, role in ipairs({ "DPS", "Tank", "Healer", "Birg", "Light" }) do
 	local card = panel.cards[role]
 	local _, pictureY, _, pictureH = Scene.Rect(env, card.footprint or card.picture)
 	local _, titleY = Scene.Rect(env, card.title)

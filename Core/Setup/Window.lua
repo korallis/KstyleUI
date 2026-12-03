@@ -1,4 +1,4 @@
--- Window.lua: the setup, with HUD and role pictures (one big picture per layout, and the arrangements on wide screens), the Looks, the controls, the interface size, module and detected-addon choices and the Apply summary.
+-- Window.lua: the setup, with HUD and layout pictures (each diagram piece shown before it is anchored, one big picture per layout, a layout with a HUD style of its own, Birg, always shown and applied in it, its diagram drawn as Apply and its settings bundle leave it, the orb and the split cooldown flanks included, and the arrangements on wide screens, beside the picture or, where the picture has reached its widest and the column outgrows it, hung under the hint with the window grown to hold them, the caption wrapped where one would leave its column), the Looks, the controls, the interface size, module and detected-addon choices and the Apply summary; card titles stay inside their cards (shrunk in whole points past the reading floor, then cut short), the window refits when the Interface size changes, the HUD style step gives back the fifth card's height (to the four-card window's) where it would run off the screen, and the layout thumbnails load only while their step shows.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -7,7 +7,8 @@ local Widgets, Tokens, Scale = ns.Widgets, ns.Tokens, ns.Scale
 local L = ns.L
 local max, min = math.max, math.min
 
-local WIDTH, HEIGHT = 760, 540
+local WIDTH, HEIGHT = 760, 572
+local SHORT_HEIGHT = 540
 local STEPS = 5
 local STRIP_HEIGHT = 32
 local FOOTER_HEIGHT = 28
@@ -35,6 +36,7 @@ local SLOT_FILL, SLOT_EDGE = 0.08, 0.7
 local WINDOW_KEY = "setup.window"
 local WINDOW_POSITION = { anchor = "CENTER", x = 0, y = 40 }
 local SKIP_IN_PREVIEW = { ["groupframes.raid"] = true }
+local ORB = { key = "actionbars.crest", label = L["Power orb"], short = L["Crest"] }
 local STORY = { label = L["Story rail"], short = L["Quests"] }
 local LIGHT_NOTE = L["Only the modules you pick, each panel placed once at size 100%. Your Edit Mode layout stays as it is."]
 local STEP_LABELS = { L["Welcome"], L["HUD style"], L["Layout"], L["Modules"], L["Summary"] }
@@ -59,8 +61,12 @@ local function Wide()
 	return Big() and (Scale.Origin() > 0 or Scale.Band() > 0)
 end
 
-local function BigPicture(name)
-	local style = Setup.Choice().hudStyle
+local function StyleOf(name)
+	return Layouts.StyleFor(name) or Setup.Choice().hudStyle
+end
+
+local function BigPicture(name, style)
+	style = style or StyleOf(name)
 	return BIG_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".blp"
 end
 
@@ -212,7 +218,7 @@ local function Refresh()
 	panel.reload:SetShown(step == STEPS and applied and not refused)
 	panel.later:SetShown(step == STEPS and applied and not refused)
 	Select(panel.cards, Setup.Shown(choice))
-	Select(panel.styleCards, choice.hudStyle)
+	Select(panel.styleCards, StyleOf(choice.layout))
 	local arrangement = choice.arrangement or Scale.Arrangement()
 	if Wide() then Select(panel.arrangeCards, arrangement) end
 	FitStyles()
@@ -235,9 +241,9 @@ local function Refresh()
 				list[#list + 1] = entry.label
 			end
 		end
-		local style = STYLES[1].label
+		local style, hudStyle = STYLES[1].label, StyleOf(choice.layout)
 		for _, entry in ipairs(STYLES) do
-			if entry.value == choice.hudStyle then
+			if entry.value == hudStyle then
 				style = entry.label
 			end
 		end
@@ -356,7 +362,7 @@ local function WelcomeSteps(page)
 	local addons = #Setup.Choice().addons > 0
 	Widgets.SetText(page.caption, addons and L["Five steps"] or L["Four steps"])
 	page.list:SetText(L["1. Pick a HUD style: Medallions or Frames."]
-		.. "\n" .. L["2. Pick a layout: DPS, Tank, Healer or Light."] .. "\n" .. L["3. Choose the modules you want."]
+		.. "\n" .. L["2. Pick a layout: DPS, Tank, Healer, Birg or Light."] .. "\n" .. L["3. Choose the modules you want."]
 		.. "\n" .. (addons and L["4. Choose how KstyleUI works with your addons."] .. "\n" .. L["5. Apply, then reload."] or L["4. Apply, then reload."]))
 end
 
@@ -427,7 +433,7 @@ local function BuildBrandedWelcome(page)
 	local features = Paragraph(page, "body", "text", width * 0.51 - pad)
 	Widgets.Point(features, "TOPLEFT", pictures, "BOTTOMLEFT", pad, -gap("gapLarge"))
 	features:SetText(L["Pixel-perfect from laptop to ultrawide."] .. "\n"
-		.. L["DPS, Tank and Healer layouts."] .. "\n"
+		.. L["DPS, Tank, Healer and Birg layouts."] .. "\n"
 		.. L["Unit frames, nameplates, raids, bags, tooltips, meter and skins."] .. "\n"
 		.. L["/kb: bind keys by hovering over a button."] .. "\n"
 		.. L["Layout Mode and shareable profiles."] .. "\n"
@@ -530,8 +536,25 @@ function Card:Paint()
 	self.title:SetTextColor(Widgets.MixTokens("textEmphasis", 1, "textHover", 1, emphasis))
 end
 
+function Card:FitTitle(room)
+	local title = self.title
+	Widgets.Fitted(title, false)
+	Widgets.CapsSize(title)
+	title:SetWordWrap(false)
+	title:SetWidth(0)
+	if Widgets.TextWidth(title, 0) <= room then return end
+	local face, size, flags = title:GetFont()
+	Widgets.Fitted(title, true)
+	for points = math.ceil(size) - 1, LABEL_FLOOR, -1 do
+		Widgets.ApplyFont(title, face, points, flags)
+		if Widgets.TextWidth(title, 0) <= room then return end
+	end
+	title:SetWidth(room + Widgets.TrackPad(title))
+end
+
 function Card:Restyle()
 	local pad = Widgets.Snap(self, Tokens.Size("gapLarge"))
+	self:FitTitle(max(1, self:GetWidth() - pad * 2))
 	self.title:ClearAllPoints()
 	local picture = self.layout and ns.Store.Module("Setup").layoutPictures and not Big() and self.picture:GetHeight() + Widgets.Snap(self, Tokens.Size("gapSmall")) or 0
 	Widgets.Point(self.title, "TOPLEFT", self, "TOPLEFT", pad, -(pad + picture))
@@ -547,7 +570,7 @@ local function Roles()
 		return roles
 	end
 	roles = {}
-	local names = Layouts.Names()
+	local names = Layouts.Roles()
 	local first = Layouts.Get(names[1])
 	for _, element in ipairs(Layouts.ELEMENTS) do
 		local key = element.key
@@ -567,10 +590,11 @@ end
 local Preview = {}
 local FitLabel
 
-local function PlaceSlot(preview, s, line)
-	local want = Layouts.Slot(preview.layout)
-	local l, b, r, t = Layouts.Rect(want, want, REFERENCE_WIDTH, REFERENCE_HEIGHT)
+local function PlaceSlot(preview, s, line, style)
+	local want = Layouts.Slot(preview.layout, nil, style)
+	local l, b, r, t = Layouts.Rect(want, want, REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
 	local slot = preview.slot
+	slot:Show()
 	slot:ClearAllPoints()
 	Widgets.Point(slot, "BOTTOMLEFT", preview, "BOTTOMLEFT", Widgets.Snap(preview, l * s), Widgets.Snap(preview, b * s))
 	slot:SetSize(Widgets.Snap(preview, (r - l) * s), Widgets.Snap(preview, (t - b) * s))
@@ -592,7 +616,6 @@ local function PlaceSlot(preview, s, line)
 	Widgets.Point(right, "TOPRIGHT")
 	Widgets.Point(right, "BOTTOMRIGHT")
 	right:SetWidth(line)
-	slot:Show()
 	local label = slot.label
 	label:ClearAllPoints()
 	Widgets.Point(label, "CENTER", slot, "CENTER", 0, 0)
@@ -660,6 +683,48 @@ local function Name(rect, width, height)
 	label:SetShown(Fit(label, element, width, height))
 end
 
+local function Worn(name, section, key)
+	local ok, value = pcall(ns.Options.Read, section, key)
+	if not ok then value = nil end
+	for _, row in ipairs(Setup.Bundle.ROWS[name] or {}) do
+		if row.section == section and row.key == key then
+			local fits, worn, default = Setup.Bundle.Check(row)
+			if not fits and type(row.value) ~= "function" then return row.value end
+			if fits and ns.Options.Equal(value, default) then return worn end
+		end
+	end
+	return value
+end
+
+local function WornGrid(name)
+	local ok, live = pcall(ns.Store.Module, "Cooldowns")
+	local out = ns.Options.Copy(ok and type(live) == "table" and live or {})
+	for _, row in ipairs(Setup.Bundle.ROWS[name] or {}) do
+		local group, field = row.key:match("^(%a+)%.(%a+)$")
+		if row.section == "Cooldowns" and group then
+			out[group] = type(out[group]) == "table" and out[group] or {}
+			out[group][field] = Worn(name, "Cooldowns", row.key)
+		end
+	end
+	return out
+end
+
+local function Block(preview, rect, l, b, r, t, s, line)
+	local width, height = max(line, Widgets.Snap(preview, (r - l) * s)), max(line, Widgets.Snap(preview, (t - b) * s))
+	rect:ClearAllPoints()
+	Widgets.Point(rect, "BOTTOMLEFT", preview, "BOTTOMLEFT", Widgets.Snap(preview, l * s), Widgets.Snap(preview, b * s))
+	rect:SetSize(width, height)
+	return width, height
+end
+
+local function Tint(rect, light)
+	if rect.role and not light then
+		rect:SetColorTexture(Widgets.Rgba("accent", ROLE_ALPHA))
+	else
+		rect:SetColorTexture(Widgets.Rgba("text", ELEMENT_ALPHA))
+	end
+end
+
 function Preview:Draw(name)
 	local light = name == Setup.LIGHT
 	local layout = light and Setup.LIGHT_LAYOUT or name
@@ -673,32 +738,57 @@ function Preview:Draw(name)
 	end
 	local s = self:GetWidth() / REFERENCE_WIDTH
 	local line = Widgets.Border(self)
-	local positions = Layouts.Get(layout)
+	local positions, style = Layouts.Diagram(layout)
+	local accent, grid, flank
+	if style then
+		accent, grid = {}, WornGrid(layout)
+		for _, key in ipairs(Layouts.Accent(layout)) do accent[key] = true end
+	end
 	for _, rect in ipairs(self.rects) do
 		local key = rect.element.key
-		local w, h, offsetX = Layouts.Footprint(layout, key)
-		local l, b, r, t = Layouts.Rect({ width = w, height = h, offsetX = offsetX }, positions[key], REFERENCE_WIDTH, REFERENCE_HEIGHT)
+		local w, h, offsetX, offsetY = Layouts.Footprint(layout, key, style and Layouts.ASPECTS[1], style, nil, nil, grid)
+		local l, b, r, t = Layouts.Rect({ width = w, height = h, offsetX = offsetX, offsetY = style and offsetY or nil }, positions[key], REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
 		local shown = Layouts.Shown(layout, key) ~= false
-		local width, height = max(line, Widgets.Snap(self, (r - l) * s)), max(line, Widgets.Snap(self, (t - b) * s))
-		rect:SetShown(shown)
-		rect:ClearAllPoints()
-		Widgets.Point(rect, "BOTTOMLEFT", self, "BOTTOMLEFT", Widgets.Snap(self, l * s), Widgets.Snap(self, b * s))
-		rect:SetSize(width, height)
-		if rect.role and not light then
-			rect:SetColorTexture(Widgets.Rgba("accent", ROLE_ALPHA))
-		else
-			rect:SetColorTexture(Widgets.Rgba("text", ELEMENT_ALPHA))
+		if accent then rect.role = accent[key] == true else rect.role = Roles()[key] == true end
+		if grid and key == "cooldowns.essential" and shown then
+			local _, _, _, _, centre = Layouts.CooldownGrid(key, style, grid)
+			if centre > 0 then
+				local fl, fr = Layouts.SplitSpan(l, r, centre, 2)
+				flank = { fl, b, fr, t, role = rect.role }
+				l, r = Layouts.SplitSpan(l, r, centre, 1)
+			end
 		end
+		rect:SetShown(shown)
+		local width, height = Block(self, rect, l, b, r, t, s, line)
+		Tint(rect, light)
 		if shown then
 			Name(rect, width, height)
 		else
 			rect.label:Hide()
 		end
 	end
+	self.flank:SetShown(flank ~= nil)
+	if flank then
+		Block(self, self.flank, flank[1], flank[2], flank[3], flank[4], s, line)
+		self.flank.role = flank.role
+		Tint(self.flank, light)
+	end
+	local orb = self.orb
+	local crest = accent and accent[ORB.key] and Worn(layout, "ActionBars", "crest") ~= false
+	orb:SetShown(crest == true)
+	orb.label:Hide()
+	if crest then
+		local side = Layouts.MEDALLIONS_RING * (Worn(layout, "Crest", "look") == "minimal" and Layouts.CREST_MINIMAL or 1) + Layouts.MEDALLIONS_HUB_GAP - Layouts.MEDALLIONS_RING
+		local l, b, r, t = Layouts.Rect({ width = side, height = side }, { anchor = "BOTTOM", x = 0, y = Layouts.Metric(layout, "axis") - side / 2 }, REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
+		local width, height = Block(self, orb, l, b, r, t, s, line)
+		orb.role = true
+		Tint(orb, light)
+		Name(orb, width, height)
+	end
 	if light then
 		self.slot:Hide()
 	else
-		PlaceSlot(self, s, line)
+		PlaceSlot(self, s, line, style)
 	end
 end
 
@@ -716,6 +806,9 @@ function Preview:Picture(file, wide)
 		rect:Hide()
 		rect.label:Hide()
 	end
+	self.flank:Hide()
+	self.orb:Hide()
+	self.orb.label:Hide()
 	self.slot:Hide()
 	return true
 end
@@ -752,6 +845,14 @@ local function NewPreview(page)
 			preview.rects[#preview.rects + 1] = rect
 		end
 	end
+	preview.flank = preview:CreateTexture(nil, "ARTWORK")
+	preview.flank.isElement = true
+	preview.flank:Hide()
+	preview.orb = preview:CreateTexture(nil, "ARTWORK")
+	preview.orb.element, preview.orb.isElement = ORB, true
+	preview.orb.label = Widgets.Fitted(Widgets.Text(preview, "caption", "textEmphasis", "OVERLAY"))
+	preview.orb:Hide()
+	preview.orb.label:Hide()
 	return preview
 end
 
@@ -800,7 +901,7 @@ function Preview:Fit()
 	self:ClearAllPoints()
 	Widgets.Point(self, "TOPLEFT", page, "TOPLEFT", 0, -top)
 	Widgets.Size(self, previewWidth, previewHeight)
-	panel.layoutHint:SetWidth(width - previewWidth - spacing)
+	if self == panel.preview and self:IsShown() then panel.layoutHint:SetWidth(width - previewWidth - spacing) end
 end
 
 local function BuildLayouts(page, width)
@@ -844,6 +945,7 @@ local function BuildLayouts(page, width)
 	panel.preview = preview
 	local shown = Widgets.Text(page, "heading", "textEmphasis")
 	shown:SetJustifyH("LEFT")
+	shown:SetJustifyV("TOP")
 	Widgets.Point(shown, "TOPLEFT", preview, "TOPRIGHT", spacing, 0)
 	preview.nameText = shown
 	panel.previewName = shown
@@ -858,7 +960,7 @@ local function BuildLayouts(page, width)
 		card:HookScript("OnEnter", function()
 			preview.hovered = true
 			shown:SetText(string.format(L["Showing: %s with the DPS layout"], entry.label))
-			preview:Picture(BigPicture(entry.picture), true)
+			preview:Picture(BigPicture(entry.picture, StyleOf(Setup.Choice().layout)), true)
 		end)
 		card:HookScript("OnLeave", function()
 			preview.hovered = false
@@ -869,33 +971,61 @@ local function BuildLayouts(page, width)
 	end
 end
 
+local function CaptionHeight(width)
+	local text, names, captions = panel.previewName, Layouts.Names(), {}
+	names[#names + 1] = Setup.LIGHT
+	for _, name in ipairs(names) do captions[#captions + 1] = string.format(L["Showing: %s"], Setup.LayoutLabel(name)) end
+	if Wide() then
+		for _, entry in ipairs(ARRANGEMENTS) do captions[#captions + 1] = string.format(L["Showing: %s with the DPS layout"], entry.label) end
+	end
+	local shown, wraps, height = text:GetText(), false, 0
+	for _, caption in ipairs(captions) do
+		text:SetText(caption)
+		wraps = wraps or Widgets.TextWidth(text, 0) > width
+		height = max(height, Widgets.WrappedHeight(text, width))
+	end
+	text:SetText(shown or "")
+	return wraps and height or Widgets.LineHeight(text), wraps
+end
+
 local function PlaceArrangements()
 	local wide = Wide()
 	panel.preview:Fit()
+	local width = panel.preview.pageWidth - panel.preview:GetWidth() - gap("gapLarge")
+	local real = panel.pages[3]:GetWidth() - panel.preview:GetWidth() - Widgets.Snap(panel.preview, gap("gapLarge"))
+	local room = real > 1 and min(width, real) or width
+	local caption, wraps = CaptionHeight(room)
+	panel.previewName:SetWidth(wraps and room or 0)
+	panel.previewName:SetHeight(wraps and caption or 0)
 	for _, card in pairs(panel.arrangeCards) do card:SetShown(wide) end
 	if not wide then return end
 	local pad, spacing = gap("gapLarge"), gap("gapSmall")
-	local width = panel.preview.pageWidth - panel.preview:GetWidth() - gap("gapLarge")
 	local height = 0
 	for _, card in pairs(panel.arrangeCards) do
 		Widgets.Size(card, width, card:GetHeight())
 		card:Restyle()
 		height = max(height, 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, width - 2 * pad))
 	end
-	local below = 0
+	local rise = Widgets.Snap(panel, height) + spacing
+	local above = caption + gap("gapMedium") + Widgets.WrappedHeight(panel.layoutHint, width) + spacing
+	local below = -Widgets.Snap(panel, max(0, above + #ARRANGEMENTS * rise - spacing - panel.preview:GetHeight()))
 	for i = #ARRANGEMENTS, 1, -1 do
 		local card = panel.arrangeCards[ARRANGEMENTS[i].value]
 		Widgets.Size(card, width, height)
 		card:ClearAllPoints()
 		Widgets.Point(card, "BOTTOMLEFT", panel.preview, "BOTTOMRIGHT", gap("gapLarge"), below)
-		below = below + Widgets.Snap(panel, height) + spacing
+		below = below + rise
 	end
 end
 
 PlaceLayouts = function()
 	local big = Big()
 	local pictures = ns.Store.Module("Setup").layoutPictures and not big
-	local style = Setup.Choice().hudStyle
+	local shown = panel.pages[3]:IsVisible()
+	if shown and panel.opts.height ~= HEIGHT then
+		panel.opts.height = HEIGHT
+		Widgets.Size(panel, WIDTH, HEIGHT)
+	end
 	local pad, spacing = gap("gapLarge"), gap("gapSmall")
 	local height = CARD_HEIGHT
 	for name, card in pairs(panel.cards) do
@@ -906,29 +1036,57 @@ PlaceLayouts = function()
 			card.footprint:SetShown(pictures)
 			if pictures and card.footprint:IsVisible() then card.footprint:Draw(Setup.LIGHT) end
 		end
-		card.picture:SetTexture(picture and LAYOUT_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".tga" or nil)
+		local style = StyleOf(name)
+		card.picture:SetTexture(picture and shown and LAYOUT_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".tga" or nil)
+		card:FitTitle(max(1, card:GetWidth() - 2 * pad))
 		card.title:ClearAllPoints()
 		Widgets.Point(card.title, "TOPLEFT", card, "TOPLEFT", pad, -(pad + room))
 		height = max(height, room + 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, card:GetWidth() - 2 * pad))
 	end
 	for _, card in pairs(panel.cards) do Widgets.Size(card, card:GetWidth(), height) end
-	panel.preview.top = big and height or nil
+	panel.preview.top = not pictures and height or nil
 	panel.preview:SetShown(not pictures)
 	panel.previewName:SetShown(not pictures)
 	panel.layoutHint:ClearAllPoints()
 	PlaceArrangements()
 	if not pictures then Widgets.Point(panel.layoutHint, "TOPLEFT", panel.previewName, "BOTTOMLEFT", 0, -gap("gapMedium")) end
 	if big then
-		panel.layoutHint:SetText(Wide() and L["Point at a layout or an arrangement to see it."]
-			or L["Point at a layout to see it in your HUD style. You can move and resize everything later in Layout Mode: type /kstyle layout."])
+		panel.layoutHint:SetText(Wide() and L["Point at a layout or an arrangement to see it (Birg always uses Medallions)."]
+			or L["Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout."])
 	elseif pictures then
 		Widgets.Point(panel.layoutHint, "TOPLEFT", panel.pages[3], "TOPLEFT", 0, -(height + gap("gapLarge")))
 		panel.layoutHint:SetWidth(panel.preview.pageWidth)
-		panel.layoutHint:SetText(L["Choose DPS, Tank, Healer or Light. Each picture shows your chosen HUD style; you can move and resize everything later in Layout Mode."])
+		panel.layoutHint:SetText(L["Choose DPS, Tank, Healer, Birg or Light. Each picture shows your chosen HUD style (Birg always uses Medallions); you can move and resize everything later in Layout Mode."])
 	else
-		panel.layoutHint:SetText(L["The bright blocks change with the role. The outlined space on the right rail, under the map, is the Story rail: Apply places the quest tracker beside it through Edit Mode. Window skins put the RestedXP or Zygor guide in the top left corner."]
+		panel.layoutHint:SetText(L["The bright blocks change with the layout. The outlined space is the Story rail (under the map on the right rail; top left for Birg): Apply places the quest tracker beside it through Edit Mode. Window skins put the RestedXP or Zygor guide in the top left corner."]
 			.. "\n\n" .. L["Point at a layout to preview it."] .. "\n\n" .. L["You can move and resize every element later in Layout Mode: type /kstyle layout."])
 	end
+	if not shown then return end
+	local hint, top = panel.layoutHint, panel.next:GetTop()
+	local first, width = hint:GetTop(), hint:GetWidth()
+	local over = first and top and top + gap("gapSmall") - (first - Widgets.WrappedHeight(hint, pictures and width or Widgets.Snap(panel, LEGEND_WIDTH)))
+	if over and Wide() then
+		local page, full = panel.pages[3], panel.preview.pageWidth
+		local most = (full - pad - LEGEND_WIDTH) * REFERENCE_HEIGHT / REFERENCE_WIDTH
+		local want, short, need = panel.preview:GetHeight(), false, 0
+		for _ = 1, 4 do
+			local side, stack = full - min(most, want) * REFERENCE_WIDTH / REFERENCE_HEIGHT - pad, 0
+			for _, card in pairs(panel.arrangeCards) do
+				stack = max(stack, 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, side - 2 * pad))
+			end
+			need = CaptionHeight(side) + gap("gapMedium") + Widgets.WrappedHeight(hint, side) + spacing + #ARRANGEMENTS * (Widgets.Snap(panel, stack) + spacing) - spacing
+			if need <= want or want >= most then break end
+			want, short = min(need, most), true
+		end
+		if short or need > want then over = max(over, Widgets.Snap(page, panel.preview.top or CARD_HEIGHT) + pad + max(want, need) - page:GetHeight()) end
+	end
+	hint:SetWidth(width)
+	if over and over > 0 then
+		local rise = 2 * Widgets.Border(panel)
+		panel.opts.height = HEIGHT + math.ceil(over / rise) * rise
+		Widgets.Size(panel, WIDTH, panel.opts.height)
+	end
+	PlaceArrangements()
 end
 
 local function SetAll(value)
@@ -1030,7 +1188,9 @@ local function BuildStyles(page, width)
 	for i, entry in ipairs(STYLES) do
 		local value = entry.value
 		local card = NewCard(page, cardWidth, CARD_HEIGHT, entry.label, entry.note, function()
-			Setup.Choice().hudStyle = value
+			local picked = Setup.Choice()
+			picked.hudStyle = value
+			if (Layouts.StyleFor(picked.layout) or value) ~= value then picked.layout = "DPS" end
 		end)
 		card.hudStyle = value
 		card.picture = card:CreateTexture(nil, "ARTWORK")
@@ -1038,9 +1198,7 @@ local function BuildStyles(page, width)
 		Widgets.Point(card, "TOPLEFT", page, "TOPLEFT", (i - 1) * (cardWidth + spacing), 0)
 		panel.styleCards[value] = card
 	end
-	local hint = Paragraph(page, "body", "text", width, "body")
-	hint:SetText(L["Played on Frames before? Pick it here to get it back. Change it at any time in the settings window, at the top of the General page. A change made in combat waits until combat ends."])
-	panel.styleHint = hint
+	panel.styleHint = Paragraph(page, "body", "text", width, "body")
 	local function Choice(label, field)
 		local caption = Widgets.Text(page, "caps", "capsGold")
 		Widgets.CapsSize(caption)
@@ -1055,6 +1213,18 @@ local function BuildStyles(page, width)
 	panel.padCaption, panel.padTabs, panel.padNote = Choice(L["Controls"], "controls")
 	panel.sizeCaption, panel.sizeTabs, panel.sizeNote = Choice(L["Interface size"], "uiScale")
 	panel.styleFit = { width = cardWidth, spacing = spacing }
+end
+
+local function Room()
+	local root, point = Scale.Root(), panel:GetPoint(1)
+	local top, bottom, high, low = root:GetTop(), root:GetBottom(), panel:GetTop(), panel:GetBottom()
+	if not (point and top and bottom and high and low) then return nil end
+	local k = root:GetEffectiveScale() / panel:GetEffectiveScale()
+	top, bottom = top * k, bottom * k
+	if point:find("TOP", 1, true) then return high - bottom end
+	if point:find("BOTTOM", 1, true) then return top - low end
+	local middle = (high + low) / 2
+	return 2 * min(top - middle, middle - bottom)
 end
 
 FitStyles = function(retried)
@@ -1072,6 +1242,9 @@ FitStyles = function(retried)
 		card.picture:ClearAllPoints()
 		Widgets.Point(card.picture, "BOTTOMLEFT", card, "BOTTOMLEFT", pad, pad)
 	end
+	local hint, layout = L["Played on Frames before? Pick it here to get it back. Change it at any time in the settings window, at the top of the General page. A change made in combat waits until combat ends."], Setup.Choice().layout
+	if Layouts.StyleFor(layout) then hint = hint .. " " .. string.format(L["%s is a Medallions layout, so picking Frames returns your layout to DPS."], Setup.LayoutLabel(layout)) end
+	if panel.styleHint:GetText() ~= hint then panel.styleHint:SetText(hint) end
 	panel.styleHint:ClearAllPoints()
 	Widgets.Point(panel.styleHint, "TOPLEFT", page, "TOPLEFT", 0, -(Widgets.Snap(page, height) + fit.spacing))
 	local looks = ns.Store.Module("Setup").looks
@@ -1128,8 +1301,12 @@ FitStyles = function(retried)
 			return
 		end
 		local over = top + gap("gapSmall") - lowest
-		panel.opts.height = base + (over > 0 and math.ceil(over / rise) * rise or 0)
-		Widgets.Size(panel, WIDTH, panel.opts.height)
+		local tall, room = base + (over > 0 and math.ceil(over / rise) * rise or 0), Room()
+		if room and tall > room then
+			tall = max(base + math.ceil(over / rise) * rise, base - math.floor((HEIGHT - SHORT_HEIGHT) / rise) * rise, HEIGHT + math.floor((room - HEIGHT) / rise) * rise)
+		end
+		panel.opts.height = tall
+		Widgets.Size(panel, WIDTH, tall)
 	end
 end
 
@@ -1272,6 +1449,7 @@ end
 
 local function OnClose()
 	open = false
+	for _, card in pairs(panel.cards) do card.picture:SetTexture(nil) end
 	panel.preview.picture:SetTexture(nil)
 	panel.summaryPreview.picture:SetTexture(nil)
 	Setup.Closed(applied)
@@ -1417,6 +1595,14 @@ ns.Callbacks.Register("LayoutChanged", "SetupWindow", function(_, key)
 		PlaceModules()
 		panel.addons:Restyle()
 	end
+end)
+
+ns.Callbacks.Register("ScaleChanged", "SetupWindow", function()
+	if not (panel and panel:IsShown()) then return end
+	panel.pages[1]:Restyle()
+	Refresh()
+	PlaceModules()
+	panel.addons:Restyle()
 end)
 
 ns.Callbacks.Register("ThemeChanged", "SetupWindow", function()

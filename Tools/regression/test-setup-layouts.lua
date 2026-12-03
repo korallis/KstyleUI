@@ -127,6 +127,8 @@ end
 
 local names = Layouts.Roles()
 assert(#names == 3 and names[1] == "DPS" and names[2] == "Tank" and names[3] == "Healer", "three layouts: DPS, Tank and Healer")
+local all = Layouts.Names()
+assert(#all == 4 and all[4] == "Birg", "four layouts: DPS, Tank, Healer and Birg")
 
 local function overlap(a, b)
 	return a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4]
