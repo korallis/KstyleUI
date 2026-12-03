@@ -35,6 +35,9 @@ end
 function Raid.New(width, height, layout, role, members)
 	local player = PLAYERS[layout]
 	local env, K = Suite.New(nil, width, height, function(e)
+		-- No raid card check reads a frame's call record, and a raid of 25 over several looks records millions of calls:
+		-- 3.7 GB on Linux and over the 4096 MB budget on Windows for test-hud-bar-shapes-raid-readable-roster-return.lua.
+		e.SetCallLog(false)
 		Group.Install(e)
 		local unitClass = e.UnitClass
 		e.UnitClass = function(unit) if unit == "player" then return player[1], player[2], player[3] end return unitClass(unit) end
