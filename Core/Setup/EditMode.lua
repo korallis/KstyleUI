@@ -828,7 +828,8 @@ local function Light()
 end
 
 function EditMode.Current(name)
-	return ns.Layout ~= nil and ns.Layout.Setting("preset") == name
+	local layout = ns.Layout
+	return not (layout and type(layout.Setting) == "function") or layout.Setting("preset") == name
 end
 
 function EditMode.Forget()
