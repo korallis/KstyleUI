@@ -129,6 +129,12 @@ local function Paint()
 	end
 end
 
+local function Quad(quad)
+	K.Widgets.Size(state.flow, quad, quad)
+	K.Widgets.Size(state.arcs, quad, quad)
+	K.Widgets.Size(state.surge, quad, quad)
+end
+
 function Energy.Size()
 	local hub = state.hub
 	if not hub then
@@ -143,11 +149,20 @@ function Energy.Size()
 			quad = math.min(QUAD, gap * root / own)
 		end
 	end
-	if quad ~= state.quad then
-		state.quad = quad
-		K.Widgets.Size(state.flow, quad, quad)
-		K.Widgets.Size(state.arcs, quad, quad)
-		K.Widgets.Size(state.surge, quad, quad)
+	if quad ~= state.plain then
+		state.plain, state.quad = quad, quad
+		Quad(quad)
+	end
+	if ns.Slab.Crisp() then
+		local unit = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(hub)
+		local pixels = math.floor(quad / unit + 0.5)
+		quad = (pixels - (pixels - math.floor(hub:GetWidth() / unit + 0.5)) % 2) * unit
+		if quad ~= state.quad then
+			state.quad = quad
+			K.Widgets.Own(Quad, quad)
+		end
+	else
+		state.quad = state.plain
 	end
 end
 

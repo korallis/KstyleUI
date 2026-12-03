@@ -463,6 +463,16 @@ local function OpeningMask(parent, hub)
 	return mask
 end
 
+local function Centred(hub, crisp)
+	local unit = K.Scale.Pixel(1) / Widgets.ScaleFactor(hub)
+	local ring = floor(hub:GetWidth() / unit + 0.5)
+	for _, art in ipairs({ hub.crest, hub.bloom }) do
+		local nudge = crisp and (ring - floor(art:GetWidth() / unit + 0.5)) % 2 * unit / 2 or 0
+		art:ClearAllPoints()
+		art:SetPoint("CENTER", hub, "CENTER", nudge, 0 - nudge)
+	end
+end
+
 local function SizeCrest(hub)
 	local texels = K.Scale.Pixel(256 - 1)
 	local canvas = ns.Config("seatedCrest") and 123 or CREST
@@ -472,6 +482,9 @@ local function SizeCrest(hub)
 	if hub.seat then
 		hub.seat:SetShown(ns.Config("seatedCrest") == true)
 		Widgets.ShowSlice(hub.seatRing, ns.Config("seatedCrest") == true)
+	end
+	if state.crisp then
+		Centred(hub, true)
 	end
 end
 
@@ -698,6 +711,7 @@ local function Build()
 	hub:SetFrameStrata(STRATA)
 	local ring = Widgets.Snap(hub, RING)
 	hub:SetSize(ring, ring)
+	state.ring = ring
 	hub:Hide()
 	hub.top = CreateFrame("Frame", nil, hub)
 	hub.top:SetAllPoints(hub)
@@ -1095,12 +1109,17 @@ local function Parent()
 	end
 end
 
+local Leave
+
 local function Seat(split)
 	if not state.built or state.split == split then
 		return
 	end
 	state.split = split
 	local hub, rest = Slab.hub, K.Layout.Rest
+	if not split then
+		Leave(hub)
+	end
 	Parent()
 	if split then
 		rest.Unfollow("actionbars.bar1", hub)
@@ -1124,10 +1143,69 @@ function Slab.CrestCanHide()
 	return K.Layout.Rules.Driver(K.Layout.Get(CREST_KEY).shown) ~= nil
 end
 
+function Slab.Crisp()
+	return state.crisp == true
+end
+
+function Leave(hub)
+	if not state.crisp then
+		return
+	end
+	state.crisp, state.placed = false, nil
+	ns.SlabEnergy.Size()
+	Widgets.Own(function()
+		hub:SetSize(state.ring, state.ring)
+		if hub:GetParent() == Slab.crest then
+			hub:ClearAllPoints()
+			hub:SetPoint("CENTER", Slab.crest, "CENTER", 0, 0)
+		end
+		Centred(hub, false)
+	end)
+	local kept = state.kept
+	state.kept = nil
+	if kept then
+		Widgets.Return(kept)
+	end
+end
+
+local function Crisp(hub)
+	if not state.crisp then
+		state.kept = Widgets.Keep({ [hub] = true }, { hub.seatRing })
+	end
+	state.crisp = true
+	Widgets.Own(function()
+		local crest, pixel = Slab.crest, K.Scale.Pixel(1)
+		local unit = pixel / Widgets.ScaleFactor(hub)
+		local ring = floor(RING / unit + 0.5)
+		ring = ring - (ring - floor(OPENING / unit + 0.5)) % 2
+		local side = ring * unit
+		local nudge = (floor(crest:GetWidth() * Widgets.ScaleFactor(crest) / pixel + 0.5) - ring) % 2 * unit / 2
+		hub:SetSize(side, side)
+		if hub:GetParent() == crest then
+			hub:ClearAllPoints()
+			hub:SetPoint("CENTER", crest, "CENTER", nudge, -nudge)
+		end
+		if state.placed ~= unit or state.placedSide ~= side then
+			state.placed, state.placedSide = unit, side
+			Widgets.PlaceAgain(state.kept.roots, state.kept)
+		end
+		Centred(hub, true)
+		Widgets.LayoutSlice(hub.seatRing, hub.seat, OPENING / 2, 0)
+	end)
+end
+
 local function SplitScale(hub)
+	local layouts = Layouts()
+	local own = layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset"))
+	if not own then
+		Leave(hub)
+	end
 	local look = Look()
 	SizeElement()
 	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING * look / 2 + MARGIN) - 2 * MARGIN) / RING / look) * look * (K.Store.Module("ActionBars").slabPrevious.crest or 1))
+	if own then
+		Crisp(hub)
+	end
 end
 
 function Slab.CrestMoved()
@@ -1151,9 +1229,9 @@ end
 
 local function OnCrest(hub)
 	local crest = Slab.crest
-	SplitScale(hub)
 	hub:ClearAllPoints()
 	hub:SetPoint("CENTER", crest, "CENTER", 0, 0)
+	SplitScale(hub)
 	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())
 	hub:SetFrameLevel(crest:GetFrameLevel() + HUB_LIFT)
 	hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
@@ -1416,6 +1494,7 @@ function Slab.Refresh()
 	if not (hold or pinned) and state.split then
 		OnCrest(hub)
 	elseif not (hold or pinned) then
+		Leave(hub)
 		hub:SetScale(max(0.01, min(Look(), (gapWidth / unit - 2 * MARGIN) / RING)))
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0

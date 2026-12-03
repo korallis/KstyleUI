@@ -1085,6 +1085,7 @@ local function Record(region)
 end
 
 local Reown, Refollow
+local keeping, mirroring, Mirror, PlaceKept = setmetatable({}, { __mode = "k" }), 0, nil, nil
 local followed, following = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local TEXT_CHANGES = { "SetText", "SetFormattedText", "SetFont", "SetFontObject", "SetWidth" }
 
@@ -1120,6 +1121,7 @@ function Widgets.Point(region, point, relativeTo, relativePoint, x, y, hard)
 	if Waits(region, Widgets.Point, region, point, relativeTo, relativePoint, x, y, hard) then
 		return
 	end
+	Mirror(region, Widgets.Point, region, point, relativeTo, relativePoint, x, y, hard)
 	local px = Scale.Pixel(1) / Widgets.ScaleFactor(region)
 	local ownW, ownH
 	local kind = not Widgets.Restricted(region) and region:GetObjectType()
@@ -1196,6 +1198,7 @@ function Widgets.Fill(region, relativeTo, left, top, right, bottom, hard)
 	if Waits(region, Widgets.Fill, region, relativeTo, left, top, right, bottom, hard) then
 		return
 	end
+	Mirror(region, Widgets.Fill, region, relativeTo, left, top, right, bottom, hard)
 	local px = Scale.Pixel(1) / Widgets.ScaleFactor(region)
 	local w, h = PixelsOf(relative)
 	local ox, oy = EdgeOrigin(relative, hard)
@@ -1317,10 +1320,10 @@ local function PlaceRecorded(region, record)
 	Replay(region, record)
 end
 
-function Widgets.PlaceAgain(roots)
-	local list, depth, seen = {}, {}, {}
+function Widgets.PlaceAgain(roots, own)
+	local list, depth, seen = {}, {}, type(own) == "table" and own.seen or {}
 	for region in pairs(helped) do
-		local d = Plain(region) and (roots == nil or Under(region, roots, seen)) and Depth(region)
+		local d = (roots == nil or Under(region, roots, seen)) and Plain(region) and Depth(region)
 		if d then
 			list[#list + 1] = region
 			depth[region] = d
@@ -1329,9 +1332,16 @@ function Widgets.PlaceAgain(roots)
 	table.sort(list, function(a, b)
 		return depth[a] < depth[b]
 	end)
+	if not own then
+		for kept in pairs(keeping) do
+			PlaceKept(kept, list)
+		end
+	end
+	mirroring = mirroring + 1
 	for _, region in ipairs(list) do
 		pcall(PlaceRecorded, region, helped[region])
 	end
+	mirroring = mirroring - 1
 end
 
 function Widgets.Size(frame, width, height)
@@ -1341,6 +1351,7 @@ function Widgets.Size(frame, width, height)
 		end)
 		return
 	end
+	Mirror(frame, Widgets.Size, frame, width, height)
 	local f = Widgets.ScaleFactor(frame)
 	local w, h = SnapIn(width, f), SnapIn(height, f)
 	frame:SetSize(w, h)
@@ -1573,6 +1584,209 @@ function Widgets.LayoutSlice(slice, owner, corner, outset, drop, scaleFrame, out
 	end
 	PlaceCorners(owner, slice[1], slice[3], slice[7], slice[9], SnapIn(corner, f), SnapIn(outset or 0, f), SnapIn(drop or 0, f), across, farX * px, farY * px)
 	AnchorRuns(slice, slice.runs and Scale.Border() / f or nil)
+end
+
+local function Copied(record)
+	local out, size, fill = { points = {} }, record.size, record.fill
+	for point, p in pairs(record.points) do
+		out.points[point] = { p[1], p[2], p[3], p[4], p[5], p[6], p[7] }
+	end
+	out.size = size and { size[1], size[2], size[3], size[4] }
+	out.fill = fill and { fill[1], fill[2], fill[3], fill[4], fill[5], fill[6], fill[7], fill[8], fill[9], fill[10] }
+	return out
+end
+
+local SLICE_LAYOUT = { "layoutOwner", "layoutFactor", "layoutPixel", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "remainderX", "remainderY", "layoutRuns", "scaleFrame", "runThickness" }
+local SLICE_ASKS = { "layoutOwner", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "layoutRuns", "scaleFrame" }
+local SLICE_CORNERS = { 1, 3, 7, 9 }
+
+local function KeptSlice(slice)
+	if slice.pending then
+		return nil
+	end
+	local was = { corners = {} }
+	for _, key in ipairs(SLICE_LAYOUT) do
+		was[key] = slice[key]
+	end
+	for _, i in ipairs(SLICE_CORNERS) do
+		local corner = slice[i]
+		local point, relative, relativePoint, x, y = corner:GetPoint(1)
+		was.corners[i] = { corner:GetWidth(), corner:GetHeight(), point, relative, relativePoint, x, y }
+	end
+	return was
+end
+
+local function ReturnSlice(slice, was)
+	if slice.pending then
+		return nil
+	end
+	for _, key in ipairs(SLICE_ASKS) do
+		if slice[key] ~= was[key] then
+			return nil
+		end
+	end
+	for _, i in ipairs(SLICE_CORNERS) do
+		local corner, c = slice[i], was.corners[i]
+		corner:ClearAllPoints()
+		corner:SetSize(c[1], c[2])
+		if c[3] then
+			corner:SetPoint(c[3], c[4], c[5], c[6], c[7])
+		end
+	end
+	AnchorRuns(slice, was.runThickness)
+	for _, key in ipairs(SLICE_LAYOUT) do
+		slice[key] = was[key]
+	end
+	return true
+end
+
+local function Capture(region, record)
+	local was, fill = Copied(record), record.fill
+	was.sized = Asked(region, record) ~= nil
+	was.filled = fill ~= nil and Anchored(region, "TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7]) and Anchored(region, "BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+	was.pointed = {}
+	for point, p in pairs(record.points) do
+		was.pointed[point] = Anchored(region, point, p[1], p[2], p[5], p[6])
+	end
+	return was
+end
+
+local function Captured(roots, seen)
+	local places = {}
+	for region, record in pairs(helped) do
+		if Under(region, roots, seen) and Plain(region) then
+			places[region] = Capture(region, record)
+		end
+	end
+	return places
+end
+
+local function Put(places)
+	for region in pairs(places) do
+		following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
+	end
+	for region, was in pairs(places) do
+		helped[region] = Copied(was)
+		if was.sized then
+			region:SetSize(was.size[3], was.size[4])
+		end
+	end
+	for region, was in pairs(places) do
+		local fill = was.fill
+		if was.filled then
+			region:SetPoint("TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7])
+			region:SetPoint("BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+		end
+		for point, p in pairs(was.points) do
+			if was.pointed[point] then
+				region:SetPoint(point, p[1], p[2], p[5], p[6])
+			end
+		end
+	end
+	for region in pairs(places) do
+		following[region], region.kstyleFilling, region.kstyleReowning = nil, false, false
+	end
+end
+
+local function RootSizes(roots)
+	local sizes = {}
+	for root in pairs(roots) do
+		sizes[root] = { root:GetWidth(), root:GetHeight() }
+	end
+	return sizes
+end
+
+local function SizeRoots(sizes)
+	for root, size in pairs(sizes) do
+		following[root] = true
+		root:SetSize(size[1], size[2])
+		following[root] = nil
+	end
+end
+
+function PlaceKept(kept, list)
+	mirroring = mirroring + 1
+	local now, sizes = Captured(kept.roots, kept.seen), RootSizes(kept.roots)
+	SizeRoots(kept.sizes)
+	Put(kept.places)
+	for _, region in ipairs(list) do
+		if now[region] then
+			pcall(PlaceRecorded, region, helped[region])
+		end
+	end
+	kept.places = Captured(kept.roots, kept.seen)
+	Put(now)
+	SizeRoots(sizes)
+	mirroring = mirroring - 1
+end
+
+local function Holds(was, frame, width, height)
+	local size = was and was.sized and was.size
+	if not size or size[1] ~= width or size[2] ~= height then
+		return false
+	end
+	local f = Widgets.ScaleFactor(frame)
+	return size[3] == SnapIn(width, f) and size[4] == SnapIn(height, f)
+end
+
+function Mirror(region, place, ...)
+	if mirroring > 0 or next(keeping) == nil then
+		return
+	end
+	for kept in pairs(keeping) do
+		if Under(region, kept.roots, kept.seen) and not (place == Widgets.Size and Holds(kept.places[region], ...)) and Plain(region) then
+			mirroring = mirroring + 1
+			local record, sizes = helped[region], RootSizes(kept.roots)
+			local now = record and Capture(region, record)
+			SizeRoots(kept.sizes)
+			if kept.places[region] then
+				Put({ [region] = kept.places[region] })
+			end
+			pcall(place, ...)
+			if helped[region] then
+				kept.places[region] = Capture(region, helped[region])
+			end
+			if now then
+				Put({ [region] = now })
+			end
+			SizeRoots(sizes)
+			mirroring = mirroring - 1
+		end
+	end
+end
+
+function Widgets.Own(fn, ...)
+	mirroring = mirroring + 1
+	local ok, err = pcall(fn, ...)
+	mirroring = mirroring - 1
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function Widgets.Keep(roots, slices)
+	local seen = setmetatable({}, { __mode = "k" })
+	local kept = { roots = roots, seen = seen, sizes = RootSizes(roots), places = Captured(roots, seen), slices = {} }
+	for _, slice in ipairs(slices or {}) do
+		kept.slices[slice] = KeptSlice(slice)
+	end
+	keeping[kept] = true
+	return kept
+end
+
+function Widgets.Return(kept)
+	keeping[kept] = nil
+	local back = {}
+	for region, was in pairs(kept.places) do
+		if helped[region] and Plain(region) then
+			back[region] = was
+		end
+	end
+	Put(back)
+	for slice, was in pairs(kept.slices) do
+		back[slice] = ReturnSlice(slice, was)
+	end
+	return back
 end
 
 function Widgets.ColorSlice(slice, r, g, b, a)
