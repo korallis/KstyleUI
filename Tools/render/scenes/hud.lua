@@ -289,13 +289,17 @@ Hud.Tick = tick
 -- Crest(K) applies RENDER_CREST ("look=minimal,placement=free,rail=free,centrepiece=0.8") as the Crest page sets it. An environment that
 -- loads no Crest page takes the same values straight into a Crest section, as the data strip and Setup's Edit Mode write read them;
 -- there look=off also switches the Action Bars page's Show the crest off, as the Crest page keeps the two in step.
+local function CrestDefaults(K)
+	if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { look = "full", placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
+end
+
 local function Crest(K)
 	for key, value in (rawget(_G, "RENDER_CREST") or os.getenv("RENDER_CREST") or ""):gmatch("(%w+)=([%w%.]+)") do
 		value = tonumber(value) or value
 		if K.Modules.IsEnabled("ActionBars") then
 			K.Options.Write("Crest", key, value)
 		else
-			if not K.Store.Defaults("Crest") then K.Store.RegisterDefaults("Crest", { look = "full", placement = "slab", centrepiece = 1, rail = "crest", show = {} }) end
+			CrestDefaults(K)
 			K.Store.Module("Crest")[key] = value
 			if key == "look" then
 				K.Store.Module("ActionBars").crest = value ~= "off"
@@ -306,10 +310,13 @@ local function Crest(K)
 	end
 end
 
--- Hud.Bundle(K, layout) writes the rows of a preset's settings bundle (Setup.Bundle.ROWS) whose module this environment
--- does not load straight into the saved profile, as the one client that loads every module holds them: the bundle
--- skips a section with no registered defaults, while places, the fit and the crest read those sections raw. Only
--- while the scene's style is the preset's own, as the bundle is worn only there; a roles preset has no bundle.
+-- Hud.Bundle(K, layout) writes the rows of a preset's settings bundle (Setup.Bundle.ROWS) that this environment cannot
+-- wear straight into the saved profile, as the one client that loads every module holds them: the bundle skips a
+-- section with no registered defaults, and a row whose key that section's defaults lack here (the nameplates register
+-- only UnitFrames.enabled and .target), while places, the fit and the crest read those keys raw. The Crest section
+-- gets the defaults Crest(K) gives it, as Layouts.CrestLook reads the look only from a registered Crest section, so the
+-- bundle wears the crest's rows in every environment and each places the crest where the action bars do. Only while
+-- the scene's style is the preset's own, as the bundle is worn only there; a roles preset has no bundle.
 function Hud.Bundle(K, layout)
 	local rows = K.Setup.Bundle and K.Setup.Bundle.ROWS[layout]
 	local own = K.Setup.Layouts.StyleFor and K.Setup.Layouts.StyleFor(layout)
@@ -318,7 +325,8 @@ function Hud.Bundle(K, layout)
 	end
 	local profile = K.Store.Profile()
 	for _, row in ipairs(rows) do
-		if not K.Store.Defaults(row.section) then
+		if row.section == "Crest" then CrestDefaults(K) end
+		if not K.Store.Defaults(row.section) or not K.Setup.Bundle.Check(row) then
 			local at = profile[row.section] or {}
 			profile[row.section] = at
 			local path, field = row.key:match("^(.-)%.?([^%.]+)$")
