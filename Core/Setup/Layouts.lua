@@ -435,6 +435,12 @@ do
 		return math.max(0, OWN_SIZES.tray + (offsetY or 0) + (height or 0) + OWN_SIZES.clear - OWN_SIZES.third)
 	end
 
+	local function ThirdLift(name, class)
+		local tray, framed = Layouts.COOLDOWN_TRAY, select(6, Layouts.CooldownGrid("cooldowns.utility", "medallions"))
+		local cap = framed and OWN_SIZES.tray + tray.cap - tray.drop - tray.padY + OWN_SIZES.clear - OWN_SIZES.third or 0
+		return math.max(TrayLift(name, class), cap)
+	end
+
 	function OWN_KIT.Stack(name, class)
 		local saved = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 		local kind = Layouts.EXTRA_BAR_KINDS[saved.extraBarsApplied] and saved.extraBarsApplied
@@ -506,7 +512,7 @@ do
 			out.x = key == "actionbars.pet" and -reach or reach
 			out.y = under and base or top + Layouts.MEDALLIONS_SLAB.pad + Layouts.MEDALLIONS_SIDE.clear
 		elseif key == "actionbars.bar3" then
-			out.y = out.y + TrayLift(name, class)
+			out.y = out.y + ThirdLift(name, class)
 		elseif key == "consumables.bar" then
 			out.x = -(OWN_SIZES.lane + (Layouts.ConsumableFootprint(class, style) or 0) / 2)
 		elseif key == "cooldowns.essential" or key == "combattext.player" then

@@ -92,7 +92,7 @@ local TABLE = {
 	["databars.strip2"] = { "BOTTOMRIGHT", -351, 107, 278, 12, { 1419, 107, 1697, 119 } },
 	["databars.rep"] = { "BOTTOM", -327.5, 42, 162, 5, { 615.5, 42, 777.5, 47 } },
 	["databars.honor"] = { "BOTTOM", 327.5, 42, 162, 5, { 1270.5, 42, 1432.5, 47 } },
-	["actionbars.bar3"] = { "BOTTOM", 0, 106, 489, 38, { 779.5, 106, 1268.5, 144 } },
+	["actionbars.bar3"] = { "BOTTOM", 0, 110, 489, 38, { 779.5, 110, 1268.5, 148 } },
 	["actionbars.bar1"] = { "BOTTOM", -295.35, 150, 432.7, 33.5, { 512.3, 150, 945, 183.5 } },
 	["actionbars.bar2"] = { "BOTTOM", 295.35, 150, 432.7, 33.5, { 1103, 150, 1535.7, 183.5 } },
 	["actionbars.pet"] = { "BOTTOM", -422.71, 200.5, 166, 64, { 518.3, 200.5, 684.3, 264.5 } },
@@ -378,13 +378,14 @@ do
 	assert(L.Place("Birg", "medallions", "16:9", "cooldowns.essential").y == 494 and L.Place("Birg", "medallions", "16:9", "combattext.player").y == 580, "an unsplit row stands at 494, combat text at 580")
 	K.Store.Module("Cooldowns").essential.centreGap = 200
 
-	-- Rule 4: a taller tray raises bar 3, bars 1 and 2 and what stands on them by tray top + 4 - 106.
+	-- Rule 4: a taller tray raises bar 3, bars 1 and 2 and what stands on them by tray top + 4 - 106. Bar 3 also stands 4
+	-- over a framed tray's caps, whose tops (42 + 76 - 10 - 2 = 106) rise above a one-row frame.
 	local utility = K.Store.Module("Cooldowns").utility
 	for _, tray in ipairs({ { rows = 1, frame = true, lift = 0 }, { rows = 2, frame = false, lift = 19 }, { rows = 2, frame = true, lift = 41 } }) do
 		utility.rows, utility.frame = tray.rows, tray.frame
 		local w, h, _, oy = L.Footprint("Birg", "cooldowns.utility", "16:9", "medallions")
 		assert(Near(math.max(0, 42 + (oy or 0) + h + 4 - 106), tray.lift), "the tray's top sets the lift " .. tray.lift)
-		assert(Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar3").y, 106 + tray.lift) and Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar1").y, 150 + tray.lift)
+		assert(Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar3").y, 106 + math.max(tray.lift, tray.frame and 4 or 0)) and Near(L.Place("Birg", "medallions", "16:9", "actionbars.bar1").y, 150 + tray.lift)
 			and Near(L.Place("Birg", "medallions", "16:9", "actionbars.pet").y, 200.5 + tray.lift), string.format("rows %d framed %s: bars rise %d", tray.rows, tostring(tray.frame), tray.lift))
 		assert(w > 0, "the tray has a footprint")
 	end
