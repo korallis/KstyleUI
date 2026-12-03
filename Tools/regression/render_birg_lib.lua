@@ -7,32 +7,25 @@
 --   The scene hud_reference.lua builds with RENDER_LAYOUT set to layout, as Tools/render/shoot.sh runs it. envs.unitframes
 --   is the unit frames module's environment, which Reference.Build's opts.inspect hands over before the merge.
 --
--- Birg.Expect(built, width, height, size, keys, clamped) -> K, rootHeight
+-- Birg.Expect(built, width, height, size, keys, clamped) -> K, rootHeight, moved
 --   Boots a core environment on a width by height screen at that UI size, wears Birg's bundle rows into its profile
 --   as the scene does (hud.lua, Hud.Bundle), and asserts every built element Layouts.PrepareFits("Birg", ...) places
 --   is within a physical pixel of its declared spot. keys must all be compared. clamped[key] is clamp(left, bottom,
---   width, height) -> left, bottom, the scene's own Layout.Clamp for an element its owner's clamp moves off the declared
---   spot: that element must sit within a physical pixel of where the clamp puts the declared rect, and the clamp must
---   move it by more than a pixel, so the entry fails once the declared place and the clamp agree.
---
--- Birg.Page(radial, out) -> lit, dark
---   Draws two white squares with radial's sector, clockwise and reversed, through Tools/render/render.js in headless
---   Chrome (CHROME, else the Mac app, google-chrome or chromium), reads the PNG at out and asserts every sample on a
---   circle inside the sector Blizzard's Radial render mode fills is lit and every sample outside it is dark. Returns
---   the counts, or nothing on Windows, whose Lua shell cannot start Chrome by path; the page is the same there.
+--   width, height) -> left, bottom, the scene's own Layout.Clamp for an element its owner may clamp: that element must
+--   sit within a physical pixel of where the clamp puts the declared rect, and moved[key] = { dx, dy, top } is how far
+--   the clamp moved it and the declared rect's gap under the root's top edge, for the caller to hold.
 --
 -- Birg.Check()
 --   The whole acceptance: unknown layouts refused, the scene named Birg, no error line, no strict finding without an
---   allowlist, the elements in place, the fixture's content drawn after Apply, the target's own debuffs in the target
---   row with their timers, the crest's radial power gauge and the page's sector for it, and the scene's screen given
---   back.
+--   allowlist, the elements in place (the boss column 29 under the top edge), the fixture's content drawn after Apply,
+--   the target's own debuffs in the target row with their timers, the crest's radial power gauge, and the scene's
+--   screen given back. The page's drawing of the gauge needs Chrome, so the Python suite checks it
+--   (Tools/tests/test_render_radial.py), as the other Chrome renders are, and this file runs without a browser.
 local L = dofile("Tools/regression/render_scenes_lib.lua")
 local Reference = dofile("Tools/render/scenes/_reference.lua")
 local Hud = dofile("Tools/render/scenes/hud.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Guard = dofile("Tools/render/guard.lua")
-local Png = dofile("Tools/regression/png.lua")
-local fs = dofile("Tools/regression/fs.lua")
 
 local Birg = {}
 
@@ -76,7 +69,7 @@ function Birg.Expect(built, width, height, size, keys, clamped)
 		assert(positions[key] and built.elements[key], "Birg compares the declared and applied position of " .. key)
 	end
 	local compared = 0
-	local seen = {}
+	local moved = {}
 	for key, element in pairs(built.elements) do
 		local position = positions[key]
 		if position then
@@ -84,8 +77,8 @@ function Birg.Expect(built, width, height, size, keys, clamped)
 			local left, bottom = Layouts.Rect(element, position, rw, rh)
 			if clamped and clamped[key] then
 				local cl, cb = clamped[key](left, bottom, element.width, element.height)
-				assert(math.max(math.abs(cl - left), math.abs(cb - bottom)) * height / rh > 1, "Birg's " .. key .. " declared place and its clamp agree now: drop its clamped entry")
-				left, bottom, seen[key] = cl, cb, true
+				moved[key] = { dx = cl - left, dy = cb - bottom, top = rh - bottom - element.height }
+				left, bottom = cl, cb
 			end
 			assert(math.abs(left - element.left) * height / rh <= 1, "Birg at " .. width .. "x" .. height .. " did not Apply " .. key .. " horizontally")
 			assert(math.abs(bottom - element.bottom) * height / rh <= 1, "Birg at " .. width .. "x" .. height .. " did not Apply " .. key .. " vertically")
@@ -94,108 +87,9 @@ function Birg.Expect(built, width, height, size, keys, clamped)
 	end
 	assert(compared >= #keys, "Birg compares at least its named elements, got " .. compared)
 	for key in pairs(clamped or {}) do
-		assert(seen[key], "Birg compares its clamped column " .. key)
+		assert(moved[key], "Birg compares its clamped column " .. key)
 	end
-	return K, rh
-end
-
-local function Chrome()
-	local named = os.getenv("CHROME")
-	if named and named ~= "" then
-		return named
-	end
-	local mac = io.open("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "rb")
-	if mac then
-		mac:close()
-		return "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-	end
-	for _, name in ipairs({ "google-chrome", "chromium", "chromium-browser" }) do
-		local pipe = assert(fs.popen("command -v " .. name .. " 2>/dev/null"))
-		local found = pipe:read("*l")
-		pipe:close()
-		if found and found ~= "" then
-			return found
-		end
-	end
-end
-
-local function Absolute(path)
-	if path:sub(1, 1) == "/" then
-		return path
-	end
-	local pipe = assert(fs.popen("pwd"))
-	local here = pipe:read("*l")
-	pipe:close()
-	return here .. "/" .. path
-end
-
--- Sector(radial, reverse, cx, cy, radius, step) -> samples { x, y, lit } on a circle, every step degrees from the foot,
--- leaving out those within 4 degrees of the sector's edges. Blizzard's Radial render mode starts at the bottom (a start
--- offset of 0), runs clockwise unless reversed, and fills the share of the turn the two offsets leave times the fill
--- (Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleTextureBaseAPIDocumentation.lua at 9dc84f0). The screen's
--- y grows downward, so clockwise from the foot passes the left side first.
-local function Sector(radial, reverse, cx, cy, radius, step)
-	local from = 360 * radial.start
-	local to = from + 360 * (1 - radial.start - radial.finish) * radial.fraction
-	local samples = {}
-	for angle = 0, 359, step do
-		local near = math.min(math.abs(angle - from), math.abs(angle - to), 360 - math.abs(angle - from), 360 - math.abs(angle - to))
-		if near > 4 then
-			local a = math.rad(angle)
-			local x = cx + (reverse and 1 or -1) * radius * math.sin(a)
-			samples[#samples + 1] = { x = math.floor(x + 0.5), y = math.floor(cy + radius * math.cos(a) + 0.5), lit = angle > from and angle < to }
-		end
-	end
-	return samples
-end
-
-function Birg.Page(radial, out)
-	if package.config:sub(1, 1) == "\\" then
-		return
-	end
-	local chrome = assert(Chrome(), "Birg's page check needs Chrome: set CHROME to its binary")
-	local tmp = Absolute(fs.tmp())
-	local function square(x, reverse)
-		return string.format('{"kind":"texture","rect":[%d,10,80,80],"alpha":1,"color":[1,1,1,1],"radial":{"fraction":%.6f,"start":%.6f,"finish":%.6f,"reverse":%s}}',
-			x, radial.fraction, radial.start, radial.finish, tostring(reverse))
-	end
-	local root = Absolute(".")
-	local page = tmp .. "/radial.html"
-	out = out or tmp .. "/radial.png"
-	local handle = assert(io.open(page, "wb"))
-	handle:write('<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head><body>\n',
-		'<script>window.SCENE={"screen":{"width":200,"height":100},"items":[', square(10, false), ",", square(110, true), ']};',
-		'window.RENDER_OPTIONS={ppu:1,base:"file://', root, '/",background:"#000"};</script>\n',
-		'<script src="file://', root, '/Tools/render/render.js"></script>\n<script src="file://', root, '/Tools/render/page.js"></script>\n</body></html>\n')
-	handle:close()
-	for _, path in ipairs({ chrome, page, out }) do
-		assert(not path:find("'", 1, true), "Birg's page check cannot quote " .. path)
-	end
-	-- Headless Chrome can die on teardown after it wrote the PNG (Tools/render/shoot.sh), so only the PNG counts.
-	local pipe = assert(fs.popen(string.format("rm -f '%s'; '%s' --headless=new --disable-gpu --no-sandbox --hide-scrollbars --allow-file-access-from-files " ..
-		"--force-device-scale-factor=1 --window-size=200,100 --virtual-time-budget=10000 --screenshot='%s' 'file://%s' >/dev/null 2>&1; test -s '%s' && echo drawn",
-		out, chrome, out, page, out)))
-	local drawn = pipe:read("*l")
-	pipe:close()
-	assert(drawn == "drawn", "Chrome drew no screenshot of Birg's radial page at " .. page)
-	local coverage, w, h = Png.Alpha(out)
-	assert(w == 200 and h == 100, "Birg's radial page is 200 by 100, got " .. w .. "x" .. h)
-	local lit, dark = 0, 0
-	for i, reverse in ipairs({ false, true }) do
-		for _, sample in ipairs(Sector(radial, reverse, 50 + (i - 1) * 100, 50, 28, 5)) do
-			local value = coverage(sample.x, sample.y)
-			local where = (reverse and "reversed" or "clockwise") .. " sector at " .. sample.x .. "," .. sample.y
-			if sample.lit then
-				assert(value > 200, "the page draws the " .. where .. ", got " .. value)
-				lit = lit + 1
-			else
-				assert(value < 40, "the page leaves the " .. where .. " empty, got " .. value)
-				dark = dark + 1
-			end
-		end
-	end
-	assert(lit > 0 and dark > 0, "Birg's radial page samples inside and outside the sector")
-	return lit, dark
+	return K, rh, moved
 end
 
 local function Has(seen, text)
@@ -219,18 +113,26 @@ function Birg.Check()
 	end
 	local findings = Guard.Check(built)
 	assert(#findings == 0, "Birg has a strict finding without any allowlist: " .. table.concat(Guard.Lines(findings, {}, {}, "strict"), "\n"))
-	-- Birg's boss column is declared 17 under the top edge, and the unit frames' column clamp (Frames.lua, ClampColumn)
-	-- keeps its card about 12 units lower; no boss shows in the fixture. The foundation's place (L.lua) or that clamp has
-	-- to give way, neither of them this step's files, so the column is held to exactly where the scene's own clamp puts it.
+	-- Birg's boss column card sits 12 under its frame's top (its insets), and the unit frames' column clamp
+	-- (Frames.lua, ClampColumn) keeps that card inside the screen margin, so the column's top is drawn EDGE + 12 = 29
+	-- under the root's. Declared 17 under it, the clamp moves the column 12 down; declared at 29 (step 31), it leaves
+	-- the column where it is. Either way the drawn top is 29 and the declared place plus the clamp's move add up to it.
 	local UK = assert(envs.unitframes, "the scene hands over the unit frames' environment")._addons.KstyleUI
 	local function bossClamp(left, bottom, w, h)
 		return UK.Layout.Clamp("unitframes.boss", left, bottom, w, h)
 	end
-	local _, rootHeight = Birg.Expect(built, Reference.SCREEN.width, Reference.SCREEN.height, 16 / 19, { "unitframes.player", "unitframes.target",
+	local K, rootHeight, moved = Birg.Expect(built, Reference.SCREEN.width, Reference.SCREEN.height, 16 / 19, { "unitframes.player", "unitframes.target",
 		"unitframes.pet", "unitframes.targettarget", "unitframes.castbar.player", "unitframes.castbar.target", "actionbars.bar1",
 		"actionbars.bar2", "cooldowns.essential", "cooldowns.utility", "minimap.main", "meters.damage",
 		"groupframes.party", "chat.main", "databars.xp" }, { ["unitframes.boss"] = bossClamp })
 	assert(math.abs(select(2, UK.Layout.RootSize()) - rootHeight) < 1e-6, "the scene's clamp works on the root Birg.Expect measures")
+	local px = Reference.SCREEN.height / rootHeight
+	local boss, shift = built.elements["unitframes.boss"], moved["unitframes.boss"]
+	local top, bossTop = rootHeight - boss.bottom - boss.height, K.Tokens.Size("screenMargin") + 12
+	assert(math.abs(top - bossTop) * px <= 1, "Birg draws the boss column's top " .. bossTop .. " under the root's, got " .. top)
+	assert(math.abs(shift.dx) * px <= 1, "the boss column's clamp moves it only vertically, got " .. shift.dx)
+	assert(math.abs(shift.dy) * px <= 1 or math.abs(shift.dy + 12) * px <= 1, "the boss column's clamp moves it 0 or 12 down, got " .. -shift.dy)
+	assert(math.abs(shift.top - shift.dy - top) * px <= 1, "the boss column's declared gap " .. shift.top .. " and the clamp's " .. -shift.dy .. " add up to the drawn " .. top)
 	local seen = L.collect(built)
 	-- The fixture after Apply: names, the target's own debuffs as Birg's bundle times them (12s and 1m), the cooling
 	-- spells of the tray (Birg shows only those), the pet, the party, the loot line and the quests.
@@ -268,7 +170,6 @@ function Birg.Check()
 	assert(math.abs(gauge.radial.start - 40 / 360) < 1e-3 and math.abs(gauge.radial.finish - 40 / 360) < 1e-3, "the gauge leaves its 80 degree gap at the foot")
 	assert(math.abs(gauge.radial.fraction - 1480 / 2210) < 1e-3, "the gauge fills by the hunter's mana, got " .. gauge.radial.fraction)
 	assert(not gauge.radial.reverse, "the gauge fills clockwise")
-	Birg.Page(gauge.radial)
 	local square, cooled = false, false
 	for _, line in ipairs(built.log) do
 		square = square or tostring(line):find("Apply then set the module's mask to Interface\\AddOns\\KstyleUI\\Media\\Textures\\MinimapMask", 1, true) ~= nil
