@@ -651,15 +651,17 @@ function ns.Preview(...)
 			sample.paintColor = nil
 			sample.frame:SetScale(1)
 			sample.frame:SetSize(available, height)
-			sample.deco = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil and s.plates ~= false
-			Strip.Paint(sample, s, samples)
+			local docked = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil
+			local own = docked and s.plates == false and setmetatable({ backdrop = false }, { __index = s }) or s
+			sample.deco = docked and s.plates ~= false
+			Strip.Paint(sample, own, samples)
 			local needed = Widgets.Snap(sample.frame, (sample.contentWidth or 0) + 2 * PREVIEW_STRIP_PAD)
 			local scale = needed > available and available / needed or 1
 			sample.frame:SetScale(scale)
 			sample.frame:SetSize(max(needed, available / scale), height)
 			sample.frame:ClearAllPoints()
 			Widgets.Point(sample.frame, "TOPLEFT", self, "TOPLEFT", 0, -sample.top / scale)
-			Strip.Paint(sample, s, samples)
+			Strip.Paint(sample, own, samples)
 			local second = self.second
 			if s.second and not second then
 				second = Strip.NewView(self)

@@ -576,7 +576,7 @@ local function PlaceLine(view, s)
 	local glyphRun = glyph + glyphGap
 	local x = edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0)
 	local positions, widths, zones = {}, { left = 0, centre = 0, right = 0 }, {}
-	local limits, hidden, last = {}, { left = {}, centre = {}, right = {} }, {}
+	local limits, hidden, last = {}, { left = {}, right = {} }, {}
 	local captionGap = LABEL_GAP
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
@@ -589,7 +589,7 @@ local function PlaceLine(view, s)
 		limits.left = max(0, view.wingLeft - LABEL_GAP)
 		captionGap = seg and glyphRun + pad or sample and TextWidth(sample.dot, dotSize) + 2 * dotGap or LABEL_GAP
 		limits.right = max(0, view.wingRight - LABEL_GAP - (view.slab.text:IsVisible() and TextWidth(view.slab.text, dotSize) + captionGap or 0))
-		if view.bareDock then limits.centre = frame:GetWidth() end
+		if view.bareDock then hidden.centre = {} end
 	elseif view.rail then
 		limits.right = max(0, frame:GetWidth() - 2 * edge - EDGE_BORDERS)
 	end
@@ -600,11 +600,15 @@ local function PlaceLine(view, s)
 		sequence = {}
 		for _, id in ipairs(order) do if zones[id] == "centre" then sequence[#sequence + 1] = id end end
 		for _, id in ipairs(order) do if zones[id] ~= "centre" then sequence[#sequence + 1] = id end end
+	elseif view.bareDock then
+		sequence = {}
+		for _, id in ipairs(order) do if zones[id] ~= "centre" then sequence[#sequence + 1] = id end end
+		for _, id in ipairs(order) do if zones[id] == "centre" then sequence[#sequence + 1] = id end end
 	end
 	for _, id in ipairs(sequence) do
 		local item = view.items[id]
 		local icon, bare = GLYPH_CELLS[id] ~= nil, false
-		if not seg then icon, bare = Shows(s, id) end
+		if view.bareDock then icon = false elseif not seg then icon, bare = Shows(s, id) end
 		local label = not bare and item.caption ~= "" and TextWidth(item.label, s.fontSize) or 0
 		local value = bare and 0 or WIDTH[id] and WIDTH[id](s) or TextWidth(item.value, s.fontSize)
 		local width = Widgets.Snap(frame, value + (label > 0 and unitGap + label or 0)) + (icon and (bare and glyph or glyphRun) or 0) + 2 * pad
@@ -615,6 +619,11 @@ local function PlaceLine(view, s)
 		local zone = zones[id] or "right"
 		if view.rail then zone = "right" end
 		if view.slab and zone == "centre" and not view.bareDock then zone = "left" end
+		if view.bareDock and zone == "centre" then
+			local caption = view.slab.text:IsVisible() and TextWidth(view.slab.text, dotSize) or 0
+			local right = caption + (widths.right > 0 and (caption > 0 and captionGap or LABEL_GAP) + widths.right + 2 or 0)
+			limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP))
+		end
 		local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
 		local gap = joined and not seg and Widgets.Snap(frame, TextWidth(item.dot, s.fontSize) + 2 * dotGap) or 0
 		if fit and zone ~= "centre" then limits[zone] = (frame:GetWidth() - widths.centre) / 2 - edge - LABEL_GAP - (zone == "left" and view.leftInset or 0) end
@@ -628,6 +637,7 @@ local function PlaceLine(view, s)
 		end
 		signature[#signature + 1] = id .. ":" .. zone .. ":" .. value .. ":" .. label .. (icon and ":i" or "") .. (bare and "b" or "")
 	end
+	if view.bareDock then signature[#signature + 1] = "centre:" .. (limits.centre or 0) end
 	signature = table.concat(signature, "|")
 	if view.lineLayout == signature then return end
 	view.lineLayout = signature
@@ -1370,8 +1380,9 @@ local function RefreshMain()
 	local dock = K.Setup.Layouts.DataBarDock()
 	K.Layout.SetLive(KEY, s.enabled ~= false and not dock)
 	view.slab = dock and xp or nil
-	view.bareDock = view.slab ~= nil and Widgets.Medallions() and s.plates == false
-	view.deco = view.slab ~= nil and Widgets.Medallions() and not view.bareDock
+	local medallions = view.slab ~= nil and Widgets.Medallions()
+	view.bareDock = medallions and s.plates == false or nil
+	view.deco = medallions and not view.bareDock
 	if view.slab then
 		TopBar(view)
 		view.frame:ClearAllPoints()

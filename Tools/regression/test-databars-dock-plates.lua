@@ -1,4 +1,4 @@
--- test-databars-dock-plates.lua: Plates behind the dock (DataBars strip.plates, step 31, finding 3). On by default, the Medallions dock keeps its two framed plates, glyph segments and muted values, with the clock in the left wing, as before. Off, the dock draws no plate, wing, glyph or highlight, the clock is centred under the experience line on its own centre zone and drawn in giltLit, and the row shows only under Medallions with the bar docked; on again, the plates come back. Birg's bundle (row 70) turns it off with only the clock shown.
+-- test-databars-dock-plates.lua: Plates behind the dock (DataBars strip.plates, step 31, finding 3). On by default, the Medallions dock keeps its two framed plates, glyph segments and muted values, with the clock in the left wing, as before. Off, the dock draws no plate, wing, glyph or highlight, the clock is centred under the experience line on its own centre zone and drawn in giltLit, and the row shows only under Medallions with the bar docked; on again, the plates come back. Birg's bundle (row 70) turns it off with only the clock shown. Round 1 review: the bare dock's centre readouts take only the room the caption and side readouts leave (a 180-unit line), a saved Icon only clock still draws only its value there and keeps the saved choice, the settings preview draws no glass behind the bare dock, and the plated dock and the role layouts allocate no new layout table and set no new view field.
 local D = dofile("Tools/regression/databars_env.lua")
 local W = D.W
 local Scene = dofile("Tools/render/scene.lua")
@@ -74,6 +74,121 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 } }) do
 	assert(select(2, time.button:GetPoint()) == view.zones.left and time.icon:IsShown(), where .. ": the clock is back in the left wing with its glyph")
 	color(time.value, "medTextMuted", where .. " plated clock again")
 	assert(#env._errors == 0, where .. ": no error: " .. tostring(env._errors[1]))
+end
+
+-- Round 1 review. The layout tables PlaceLine builds, caught by a line hook, and the strip's own fields.
+local function layoutTables(run)
+	local hiddens, limits = {}, {}
+	debug.sethook(function()
+		local info = debug.getinfo(2, "S")
+		if not info or not info.source:find("Strip.lua", 1, true) then return end
+		local i = 1
+		while true do
+			local name, value = debug.getlocal(2, i)
+			if not name then break end
+			if name == "hidden" and type(value) == "table" then hiddens[value] = true end
+			if name == "limits" and type(value) == "table" then limits[value] = true end
+			i = i + 1
+		end
+	end, "l")
+	local ok, err = pcall(run)
+	debug.sethook()
+	assert(ok, err)
+	return hiddens, limits
+end
+
+do
+	local env, K, ns = D.New({ width = 1920, height = 1080, size = "auto", setup = D.Menus })
+	Widgets = K.Widgets
+	local function settle() env.RunTimers() W.Settle(env) end
+	settle()
+	local view, xp = ns.Strip.view, ns.Bars.views.xp
+	local time = view.items.time
+	local padding = K.Options.Read("DataBars", "strip.padding")
+	local function relayout()
+		K.Options.Write("DataBars", "strip.padding", padding + 1)
+		settle()
+		K.Options.Write("DataBars", "strip.padding", padding)
+		settle()
+	end
+
+	-- The plated dock and the Frames role layout: no centre overflow list, no centre limit, no bare-dock fields.
+	for _, style in ipairs({ "medallions", "frames" }) do
+		K.Options.Write("HudStyle", "style", style)
+		settle()
+		local hiddens, limits = layoutTables(relayout)
+		if style == "medallions" then assert(next(hiddens) and view.deco, "the plated dock lays its line out") end
+		for t in pairs(hiddens) do
+			assert(rawget(t, "centre") == nil, style .. ": the default layout allocates no centre overflow list")
+			local n = 0
+			for _ in pairs(t) do n = n + 1 end
+			assert(n == 2, style .. ": the overflow lists are the left and right ones only, got " .. n)
+		end
+		for t in pairs(limits) do assert(rawget(t, "centre") == nil, style .. ": the default layout sets no centre limit") end
+		assert(rawget(view, "bareDock") == nil and rawget(view, "paintBare") == nil, style .. ": the default strip carries no bare-dock field")
+	end
+	K.Options.Write("HudStyle", "style", "medallions")
+	settle()
+
+	-- Bare, the hook does see the centre list: the check above is live.
+	K.Options.Write("DataBars", "strip.plates", false)
+	settle()
+	local hiddens = layoutTables(relayout)
+	local centre = false
+	for t in pairs(hiddens) do centre = centre or rawget(t, "centre") ~= nil end
+	assert(view.bareDock and centre, "the bare dock keeps a centre overflow list")
+
+	-- A 180-unit line: every shown readout clears the caption and the others.
+	local width = K.Layout.Get("databars.xp").width
+	assert(K.Layout.Update("databars.xp", { width = 180 }))
+	settle()
+	assert(xp.text:IsShown(), "the caption shows under the short line")
+	Scene.Build(env)
+	local cl, _, cw = Scene.Rect(env, xp.text)
+	local spans = {}
+	for id, item in pairs(view.items) do
+		if item.button:IsShown() then
+			local il, _, iw = Scene.Rect(env, item.button)
+			assert(il + iw <= cl + 0.5 or il >= cl + cw - 0.5, "180 units: " .. id .. " (" .. il .. ", " .. il + iw .. ") clears the caption (" .. cl .. ", " .. cl + cw .. ")")
+			for other, span in pairs(spans) do
+				assert(il + iw <= span[1] + 0.5 or il >= span[2] - 0.5, "180 units: " .. id .. " clears " .. other)
+			end
+			spans[id] = { il, il + iw }
+		end
+	end
+	assert(#env._errors == 0, "180 units: no error: " .. tostring(env._errors[1]))
+	assert(K.Layout.Update("databars.xp", { width = width }))
+	settle()
+	assert(time.button:IsShown() and select(2, time.button:GetPoint()) == view.zones.centre, "back at full width the clock is centred again")
+
+	-- A saved Icon only clock: the bare dock draws its value, no glyph, and keeps the choice.
+	K.Options.Write("DataBars", "strip.blocks.time.show", "icon")
+	settle()
+	assert(time.button:IsShown() and time.value:IsShown(), "bare dock, Icon only: the clock still draws its value")
+	assert(not (time.icon and time.icon:IsShown()), "bare dock, Icon only: no glyph")
+	assert(K.Options.Read("DataBars", "strip.blocks.time.show") == "icon", "the saved Icon only choice is kept")
+	K.Options.Write("DataBars", "strip.plates", true)
+	settle()
+	assert(time.icon:IsShown() and time.value:IsShown(), "plated again, the clock wears its glyph and value as before")
+	K.Options.Write("DataBars", "strip.blocks.time.show", "bar")
+
+	-- The settings preview: no glass behind the bare dock; the plated dock keeps its plate; Frames keeps the glass.
+	K.Options.Write("DataBars", "strip.backdrop", true)
+	settle()
+	local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
+	parent:SetSize(300, 500)
+	local preview = ns.Preview(parent)
+	assert(preview.strip.chrome.visible, "the plated dock's preview shows its plate")
+	K.Options.Write("DataBars", "strip.plates", false)
+	settle()
+	preview:Refresh()
+	assert(not preview.strip.chrome.visible, "Glass on, the bare dock's preview draws no plate")
+	assert(ns.Settings().strip.backdrop == true, "the saved Glass choice is untouched")
+	K.Options.Write("HudStyle", "style", "frames")
+	settle()
+	preview:Refresh()
+	assert(preview.strip.chrome.visible, "under Frames the preview keeps its glass")
+	assert(#env._errors == 0, "round 1: no error: " .. tostring(env._errors[1]))
 end
 
 print("test-databars-dock-plates: ok")
