@@ -43,7 +43,7 @@ local PLACES = {
 	["unitframes.focustarget"] = { "BOTTOM", 389.38, 488, 170, 34 },
 	["groupframes.party"] = { "BOTTOM", -402.8, 491, 259, 223, tiles = { 1, 9 } },
 	["groupframes.raid"] = { "TOPLEFT", 311, -17, banded = true },
-	["unitframes.boss"] = { "TOPRIGHT", -447, -29, 332.5, 384.75, banded = true },
+	["unitframes.boss"] = { "TOPRIGHT", -487, -29, 332.5, 384.75, banded = true },
 }
 local DISCS = { { "unitframes.player", 70, -1 }, { "unitframes.target", 70, 1 }, { "unitframes.pet", 45, -1 }, { "unitframes.targettarget", 45, 1 } }
 -- The fit's own exemptions (Core/Setup/Layouts.lua): the raid block shares its room with the party stack and the guide
