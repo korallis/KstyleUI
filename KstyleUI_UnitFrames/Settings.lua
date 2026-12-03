@@ -230,6 +230,7 @@ Settings.defaults = {
 	fittedSlabs = true,
 	lineFrames = false,
 	lineTargetHealth = true,
+	lineRank = true,
 	predictionTint = true,
 	castbarOnFrame = true,
 	edit = "player",
@@ -789,6 +790,7 @@ function Settings.Snapshot(kind)
 	if s.healthDecimal and m.healthDecimalTrim == true then s.healthDecimal = s.healthDecimal == 2 and -2 or -1 end
 	s.healthValues = kind == "boss" and m.healthDecimalBoss == true and m.healthDecimalPercentOnly == false
 	s.singleSlabLevel = m.singleSlabLevel ~= false
+	s.lineRank = m.lineRank ~= false
 	s.fittedSlabs = Settings.Fitted(kind)
 	s.textOptions = fonts.name.textFormat ~= "" or fonts.health.textFormat ~= "" or fonts.name.colorMode ~= "" or fonts.health.colorMode ~= ""
 	for key, default in pairs(d) do
@@ -1634,6 +1636,9 @@ function Settings.Schema()
 			showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "toggle", key = "lineTargetHealth", label = L["Target health on the badge"],
 			help = L["Thin-line frames: the target's badge shows its health, shortened. Off shows its level."],
+			showWhen = function(s) return K.HudStyle.Current() == "medallions" and s.lineFrames == true end },
+		{ type = "toggle", key = "lineRank", label = L["Elite and boss marks"],
+			help = L["Thin-line frames: an elite, rare or boss target wears a forged mark around its portrait."],
 			showWhen = function(s) return K.HudStyle.Current() == "medallions" and s.lineFrames == true end },
 		{
 			type = "toggle", key = "hideBlizzard", label = L["Hide Blizzard's unit frames"],

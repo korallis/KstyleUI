@@ -525,7 +525,7 @@ do
 		local units, gap = Layouts.MEDALLIONS_UNITS, ns.Tokens.Size("gapMedium")
 		local b, size = BIRG, OWN_SIZES
 		local focus, mini = { 220 * MOCK_PX, 64 * MOCK_PX }, units.mini
-		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 341.5
+		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
 		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
 		local threatX = EDGE + size.map + GAP
 		local _, feedH = ElementSize("qol.lootfeed")
@@ -541,13 +541,13 @@ do
 			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 488, mini[1], mini[2]),
 			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP), -EDGE, 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, 40, 12, 12 }),
 			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),
-			["unitframes.castbar.target"] = At("BOTTOM", 258, 374, 180, 14),
+			["unitframes.castbar.target"] = At("BOTTOM", 256, 374, 176, 14),
 			["unitframes.resource"] = At("BOTTOM", 0, 318, 120, 14),
 			["meters.swing"] = At("BOTTOM", 0, 296, 220, 14),
 			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),
 			["cooldowns.utility"] = At("BOTTOM", 0, size.tray),
 			["cooldowns.buffs"] = At("BOTTOM", -(109 + 182.6 / 2), 439),
-			["cooldowns.bars"] = At("BOTTOM", 109 + TRACKED / 2, 439),
+			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 439),
 			["auras.buffs"] = At("BOTTOMRIGHT", -EDGE, EDGE, 526, 66),
 			["auras.debuffs"] = At("BOTTOM", -(113.6 + 134 / 2), 320, 134, 62),
 			["auras.extraBuffs"] = At("BOTTOMRIGHT", -SPARE_X, RAIL_BARS_Y),
