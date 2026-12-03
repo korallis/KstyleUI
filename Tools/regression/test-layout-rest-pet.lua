@@ -1,4 +1,4 @@
--- test-layout-rest-pet.lua: the clean screen's Pet frame panel (Rest panels.pet, off by default; the Birg bundle turns it on). With every default, Rest.Level returns exactly what it returned before the panel existed, for every panel key, every secondary key and keys in neither, through rest, combat, the leave-combat dim, a hover, a target and the switch; on, the pet rests with the player at the rest opacity, takes the lower of that and the leave-combat dim, and wakes with the rest.
+-- test-layout-rest-pet.lua: the clean screen's Pet frame panel (Rest panels.pet, off by default; the Birg bundle turns it on). With every default, Rest.Level returns exactly what it returned before the panel existed, for every panel key, every secondary key and keys in neither, through rest, combat, the leave-combat dim, a hover, a target and the switch; with the panel off, every alpha tween the rests start, for every layout under both HUD styles, is the one they started before the panel existed, so the pet keeps only the dim's own fall and rise; on, the pet rests with the player at the rest opacity, takes the lower of that and the leave-combat dim, wakes with the rest, and joins or leaves the rest at once when its frame is switched on or off in Unit Frames while the panels rest.
 local W = dofile("Tools/regression/widget_env.lua")
 local FX = dofile("Tools/regression/effects_env.lua")
 
@@ -158,6 +158,170 @@ do
 	assert(Rest.Level("unitframes.pet") == Rest.ALPHA and near(frames["unitframes.pet"]:GetAlpha(), Rest.ALPHA * K.Layout.Calm.Level("unitframes.pet")), "the panel off gives the pet back the leave-combat dim alone")
 	env.SetTarget(true)
 	assert(Rest.Level("unitframes.player") == 1, "a target wakes the player")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- 3. With the Pet frame panel off, every tween the rests start is the one they started before the panel existed, for
+-- every layout under both HUD styles (Birg's bundle turns the panel on; it is switched off here as a player may). The
+-- reference is the same journey with the panel set taken back to the four panels before step 32. Codex, step 32 round
+-- 1: the clean screen's wake (Rest.WAKE) replaced the leave-combat dim's slower rise (Rest.RISE) on the pet, so at
+-- 120 ms into combat it read 1, not 0.90.
+local STAGING = { "actionBars", "player", "strip", "cooldowns" }
+
+-- Journey(name, style, staging) -> every alpha tween on a registered frame, as "step key from>to in duration" lines, and
+-- the pet's alpha 120 ms into the first combat.
+local function Journey(name, style, staging)
+	collectgarbage("collect")
+	local env, K, frames = New()
+	local Rest = K.Layout.Rest
+	assert(K.Setup.Apply({ layout = name, hudStyle = style }), "Setup.Apply refused " .. name)
+	K.Options.Write("Rest", "panels.pet", false)
+	env.RunTimers()
+	W.Settle(env)
+	if staging then
+		Rest.ORDER, Rest.PANELS.pet = STAGING, nil
+	end
+	local keyOf = {}
+	for key, frame in pairs(frames) do keyOf[frame] = key end
+	local log, step = {}, "start"
+	local tween = K.Motion.Tween
+	K.Motion.Tween = function(frame, method, from, to, duration, ...)
+		if method == "SetAlpha" and keyOf[frame] then
+			log[#log + 1] = string.format("%s %s %.3f>%.3f in %.3f", step, keyOf[frame], from, to, duration)
+		end
+		return tween(frame, method, from, to, duration, ...)
+	end
+	local pet = frames["unitframes.pet"]
+	step = "rest"
+	env.RunTimers()
+	W.Settle(env)
+	step = "combat"
+	env.SetCombat(true)
+	W.Tick(env, 0.12)
+	local early = pet:GetAlpha()
+	W.Settle(env)
+	step = "calm"
+	env.SetCombat(false)
+	env.RunTimers()
+	W.Settle(env)
+	step = "player hover"
+	W.Enter(frames["unitframes.player"].child)
+	W.Settle(env)
+	W.Leave(frames["unitframes.player"].child)
+	env.RunTimers()
+	W.Settle(env)
+	step = "pet hover"
+	W.Enter(pet.child)
+	W.Settle(env)
+	W.Leave(pet.child)
+	env.RunTimers()
+	W.Settle(env)
+	step = "target"
+	env.SetTarget(true)
+	W.Settle(env)
+	env.SetTarget(false)
+	env.RunTimers()
+	W.Settle(env)
+	step = "pet frame"
+	K.Layout.SetLive("unitframes.pet", false)
+	env.RunTimers()
+	W.Settle(env)
+	K.Layout.SetLive("unitframes.pet", true)
+	env.RunTimers()
+	W.Settle(env)
+	step = "regather"
+	Rest.Regather()
+	W.Settle(env)
+	step = "opacity"
+	K.Options.Write("Rest", "alpha", 0.5)
+	W.Settle(env)
+	step = "combat again"
+	env.SetCombat(true)
+	W.Settle(env)
+	env.SetCombat(false)
+	env.RunTimers()
+	W.Settle(env)
+	step = "off"
+	K.Options.Write("Rest", "enabled", false)
+	W.Settle(env)
+	K.Motion.Tween = tween
+	assert(#env._errors == 0 and K.ErrorCount() == 0, name .. " " .. style .. ": " .. tostring(env._errors[1]))
+	return log, early, K.Effects.Active(), Rest
+end
+
+do
+	local env, K = New()
+	local Layouts = K.Setup.Layouts
+	local names = Layouts.Names()
+	if Layouts.IsOwn("Birg") then names[#names + 1] = "Birg" end
+	local journeys = 0
+	for _, name in ipairs(names) do
+		local styles = Layouts.StyleFor(name) and { Layouts.StyleFor(name) } or { "medallions", "frames" }
+		for _, style in ipairs(styles) do
+			local what = name .. " under " .. style
+			local log, early, dims, Rest = Journey(name, style, false)
+			local want, reference = Journey(name, style, true)
+			for i = 1, math.max(#log, #want) do
+				assert(log[i] == want[i], string.format("%s: tween %d is %s, before the Pet frame panel %s", what, i, tostring(log[i]), tostring(want[i])))
+			end
+			assert(early == reference, string.format("%s: 120 ms into combat the pet reads %.3f, as before %.3f", what, early, reference))
+			local pet = {}
+			for _, line in ipairs(log) do
+				if line:find(" unitframes.pet ", 1, true) then pet[#pet + 1] = line end
+			end
+			local only = dims and {
+				string.format("combat unitframes.pet 0.600>1.000 in %.3f", Rest.RISE),
+				string.format("calm unitframes.pet 1.000>0.600 in %.3f", Rest.FALL),
+				string.format("combat again unitframes.pet 0.600>1.000 in %.3f", Rest.RISE),
+				string.format("combat again unitframes.pet 1.000>0.600 in %.3f", Rest.FALL),
+			} or {}
+			assert(#pet == #only, string.format("%s: the pet takes %d tweens, the leave-combat dim's %d: %s", what, #pet, #only, table.concat(pet, "; ")))
+			for i, line in ipairs(only) do
+				assert(pet[i] == line, what .. ": the pet's tween " .. i .. " is " .. tostring(pet[i]) .. ", the dim's own " .. line)
+			end
+			if dims then
+				assert(early < 0.99, string.format("%s: 120 ms into combat the pet is still rising on the dim's own %.2f s, at %.3f", what, Rest.RISE, early))
+			end
+			journeys = journeys + 1
+		end
+	end
+	assert(journeys >= 7, "every layout under both HUD styles, got " .. journeys)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- 4. The Pet frame panel on, the pet frame switched on or off in Unit Frames while the panels rest: the pet joins or
+-- leaves the rest at once. Codex, step 32 round 1: switched on at rest, the shown pet kept the dim's 0.6 beside the
+-- player's 0.35 until a combat came and went.
+do
+	collectgarbage("collect")
+	local U = dofile("Tools/regression/unitframes_env.lua")
+	local env, K, ns = U.New({ setup = function(e)
+		local me = e._units.player
+		me.power = me.powerMax
+	end })
+	U.SetUnit(env, "pet", { name = "Zabnik", level = 38, health = 100, healthMax = 100, reaction = 5 })
+	local Rest = K.Layout.Rest
+	K.Options.Write("UnitFrames", "pet.enabled", false)
+	K.Options.Write("Rest", "panels.pet", true)
+	env.RunTimers()
+	U.W.Settle(env)
+	local holder = K.Layout.Element("unitframes.pet").frame
+	local player = K.Layout.Element("unitframes.player").frame
+	local button = ns.Frames.Get("pet").views[1].button
+	assert(Rest.Quiet() and Rest.Resting(), "the panels rest and the leave-combat dim holds")
+	assert(near(player:GetAlpha(), 0.35) and not button:IsShown(), "the player rests at 0.35 with the pet frame off")
+	for round = 1, 2 do
+		K.Options.Write("UnitFrames", "pet.enabled", true)
+		env.RunTimers()
+		U.W.Settle(env)
+		assert(button:IsShown(), "round " .. round .. ": the pet frame shows")
+		assert(Rest.Quiet() and Rest.Level("unitframes.pet") == 0.35 and near(holder:GetAlpha(), 0.35), "round " .. round .. ": switched on at rest, the pet rests with the player at 0.35, got " .. holder:GetAlpha())
+		K.Options.Write("UnitFrames", "pet.enabled", false)
+		env.RunTimers()
+		U.W.Settle(env)
+		assert(Rest.Level("unitframes.pet") == Rest.ALPHA and near(holder:GetAlpha(), Rest.ALPHA), "round " .. round .. ": switched off, it leaves the rest for the dim alone, got " .. holder:GetAlpha())
+	end
+	assert(near(player:GetAlpha(), 0.35), "the player rests throughout")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 

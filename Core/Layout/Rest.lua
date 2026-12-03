@@ -1,4 +1,4 @@
--- Rest.lua: two alpha-only rests through Layout, only where the player kept full alpha: the Medallions leave-combat dim of the secondary unit frames, and the clean screen, which eases the chosen panels to a rest opacity (a frame in both takes the lower) while nothing needs them and brings each back at once on hover, a target, a cast, combat, a health change, power short of full, death, the action bar grid or Layout Mode; it leaves alone a fade another owner set and never hooks another addon's frame.
+-- Rest.lua: two alpha-only rests through Layout, only where the player kept full alpha: the Medallions leave-combat dim of the secondary unit frames, and the clean screen, which eases the chosen panels to a rest opacity (a frame in both takes the lower; a panel off by default, the pet's, is left to the dim until switched on, eased back once when switched off, and gathered again when its frame is switched on or off while at rest) while nothing needs them and brings each back at once on hover, a target, a cast, combat, a health change, power short of full, death, the action bar grid or Layout Mode; it leaves alone a fade another owner set and never hooks another addon's frame.
 local _, ns = ...
 
 local Layout, Effects, Tokens, Motion, Store, L = ns.Layout, ns.Effects, ns.Tokens, ns.Motion, ns.Store, ns.L
@@ -161,7 +161,14 @@ local function Follow(key, duration)
 	end
 end
 
+local held = {}
+
 local function Refresh(panel, duration)
+	local on = Rest.defaults.panels[panel] ~= false or On(panel)
+	if not (on or held[panel]) then
+		return
+	end
+	held[panel] = on or nil
 	for _, key in ipairs(Rest.PANELS[panel]) do
 		Layout.RefreshAlpha(key, duration)
 		if followers[key] then
@@ -308,6 +315,33 @@ function Rest.Regather()
 	if quiet then
 		Gather()
 		ApplyAll(0)
+	end
+end
+
+local rejoining = false
+
+local function Rejoin()
+	rejoining = false
+	if not quiet then
+		return
+	end
+	local before = members
+	Gather()
+	for _, panel in ipairs(Rest.ORDER) do
+		for _, key in ipairs(Rest.PANELS[panel]) do
+			if (before[key] or false) ~= (members[key] or false) then
+				Refresh(panel, 0)
+				break
+			end
+		end
+	end
+end
+
+local function Rejoins(_, key)
+	local panel = panelOf[key]
+	if quiet and not rejoining and panel and Rest.defaults.panels[panel] == false and On(panel) then
+		rejoining = true
+		C_Timer.After(0, Rejoin)
 	end
 end
 
@@ -484,6 +518,7 @@ ns.Options.Register(SECTION, Rest.Schema)
 
 ns.Events.Register(FADE, "PLAYER_LOGIN", Rest.Listen)
 ns.Callbacks.Register("ProfileChanged", FADE, Rest.Listen)
+ns.Callbacks.Register("LayoutChanged", FADE, Rejoins)
 ns.Callbacks.Register("SettingChanged", FADE, function(_, module)
 	if module == SECTION or module == "ActionBars" then
 		Rest.Listen()
