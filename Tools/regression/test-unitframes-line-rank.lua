@@ -1,4 +1,4 @@
--- test-unitframes-line-rank.lua: the thin-line frames' rank marks (UnitFrames lineRank, on by default, its row shown under Medallions while Thin-line frames is on). An elite or rare elite wears the Elite collar in gilt, a rare the Elite collar in steel and a world boss the Boss collar in bright gilt, drawn behind the disc by the medallion (BACKGROUND, sublevel -7) on a square quad 1.6 times the disc, centred, a whole number of pixels with the disc's parity so its edges sit on pixel lines at every interface scale. A right-hand disc (target, target of target) wears Elite as baked, open toward the lane; the pet's left-hand disc wears it mirrored. A normal unit, a secret classification and the player wear none; the mark follows UNIT_CLASSIFICATION_CHANGED and a resize. A Boss mark moves the name clear of its ring (9 units from a 70-unit disc, in proportion on a grown one) and gives the room back when it goes. While marks are on the line skips the game's elite icon; switched off, the mark goes and the icon returns; a slab never wears a mark. A target acquired while its frame is hidden, in and out of combat, draws its mark on first show, and so does a rank that changes while the frame is hidden. The settings preview paints the sample's mark. Nothing is built for a normal target or while the switch is off.
+-- test-unitframes-line-rank.lua: the thin-line frames' rank marks (UnitFrames lineRank, on by default, its row shown under Medallions while Thin-line frames is on). An elite or rare elite wears the Elite collar in gilt, a rare the Elite collar in steel and a world boss the Boss collar in bright gilt, drawn behind the disc by the medallion (BACKGROUND, sublevel -7) on a square quad 1.6 times the disc, centred, a whole number of pixels with the disc's parity so its edges sit on pixel lines at every interface scale. A right-hand disc (target, target of target) wears Elite as baked, open toward the lane; the pet's left-hand disc wears it mirrored. A normal unit, a secret classification and the player wear none; the mark follows UNIT_CLASSIFICATION_CHANGED and a resize. A Boss mark moves the name clear of its ring, measured from the collar as drawn: its end stands 44/56 of the snapped collar's half-size from the snapped disc's centre (9 units outside a 70-unit disc), on the nearest pixel line away from the disc, at seven interface scales, on a grown disc and on the pet's left-hand disc; the room comes back when it goes. At Birg's places the target's and its target's collars, any ranks together, never meet nor reach the other's disc, with room for snapping. While marks are on the line skips the game's elite icon; switched off, the mark goes and the icon returns; a slab never wears a mark. A target acquired while its frame is hidden, in and out of combat, draws its mark on first show, and so does a rank that changes while the frame is hidden. The settings preview paints the sample's mark. Nothing is built for a normal target or while the switch is off.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local env, K, ns = U.New({
@@ -104,8 +104,25 @@ for _, case in ipairs(CASES) do
 end
 noErrors("ranks")
 
--- A Boss mark moves the name clear of the ring, 9 units from a 70-unit disc and in proportion on a grown one; the
--- room comes back when it goes.
+-- A Boss mark moves the name clear of the ring: its end stands at least 44/56 of the drawn collar's half-size from the
+-- disc's centre (9 units outside a 70-unit disc under a 112-unit collar, as baked), measured from the collar as snapped
+-- and the disc as placed, with the anchor on the nearest pixel line away from the disc; the room comes back when it goes.
+local CLEAR = 0.625 * (1 + 2 * 9 / 70)
+local function Clearance(view)
+	local g = view.geometry
+	local point, _, _, x = view.name:GetPoint(1)
+	local centre = Widgets.Snap(view.parent, g.medal.x) + Widgets.Snap(view.parent, g.medal.w) / 2
+	local edge = g.mirror and g.name.x + g.name.w or g.name.x
+	assert(point == (g.mirror and "RIGHT" or "LEFT"), view.kind .. ": the name is anchored by its end at the disc")
+	return g.mirror and centre - x or x - centre, view.lineRank:GetWidth() / 2, Widgets.Border(view.parent), math.abs(edge - x)
+end
+local function BossClear(view, what)
+	local clear, half, px, inset = Clearance(view)
+	assert(clear >= CLEAR * half - 1e-6, what .. ": a Boss name ends " .. CLEAR * half .. " units from the disc's centre, clear of the ring as drawn, got " .. clear)
+	assert(clear < CLEAR * half + px - 1e-6, what .. ": on the nearest pixel line, " .. clear .. " for " .. CLEAR * half)
+	local g = view.geometry
+	Near(g.nameRoom, g.lineRoom - inset, what .. ": a Boss name has that much less room")
+end
 do
 	local uf = ns.Frames.Get("target")
 	local function Gap()
@@ -124,9 +141,8 @@ do
 		local full = g.nameRoom
 		Near(Gap(), Widgets.Snap(target.parent, 4), what .. ": an Elite target's name ends 4 units from the disc, as without a mark")
 		Classify("target", "worldboss")
-		local clear = 9 / 70 * d
-		assert(Gap() >= Widgets.Snap(target.parent, clear) - 1e-6, what .. ": a Boss target's name ends " .. clear .. " units from the disc, clear of the ring, got " .. Gap())
-		Near(g.nameRoom, full - (clear - 4), what .. ": a Boss target's name has that much less room")
+		BossClear(target, what)
+		assert(Gap() >= Widgets.Snap(target.parent, 9 / 70 * d) - 1e-6, what .. ": a Boss target's name ends at least " .. 9 / 70 * d .. " units from the disc, got " .. Gap())
 		if d == 70 then Near(Gap(), Widgets.Snap(target.parent, 9), "on the 70-unit disc a Boss target's name ends 9 units from it") end
 		Classify("target", "normal")
 		assert(not Shown(target), "a normal target wears no mark")
@@ -139,8 +155,20 @@ do
 	uf.holder:SetHeight(36)
 	env.RunTimers()
 	assert(target.lineSize == 70 and math.abs(Gap() - Widgets.Snap(target.parent, 9)) < 1e-6 and Gap() < tall, "a resize with the Boss mark showing moves the name to the new ring, got " .. Gap())
+	-- At other interface scales the snapped collar and disc set the clearance: at 0.75 a name 9 units out by
+	-- rounding would end 8 units from a 70-unit disc, inside the ring.
+	for _, height in ipairs({ 36, original }) do
+		uf.holder:SetHeight(height)
+		for _, scale in ipairs({ 0.64, 0.71, 0.75, 0.8, 0.9, 1.07, 1.33 }) do
+			uf.holder:SetScale(scale)
+			Write("target.healthText", "percent")
+			Write("target.healthText", "both")
+			BossClear(target, "a " .. target.lineSize .. "-unit disc at scale " .. scale)
+		end
+		uf.holder:SetScale(1)
+	end
 	uf.holder:SetHeight(original)
-	env.RunTimers()
+	Write("target.healthText", "both")
 	-- A long Boss name is bounded to the smaller room.
 	env._units.target.name = "Highlord Kruul the Everlasting Conqueror of Azeroth"
 	env.FireEvent("UNIT_NAME_UPDATE", "target")
@@ -149,6 +177,18 @@ do
 	env._units.target.name = "Kodo"
 	env.FireEvent("UNIT_NAME_UPDATE", "target")
 	Classify("target", "normal")
+	-- The pet's left-hand disc: its name runs right, and its anchor rounds right, away from the disc.
+	local pet, petText = ns.Frames.Get("pet"), K.Options.Read("UnitFrames", "pet.healthText")
+	Classify("pet", "worldboss")
+	for _, scale in ipairs({ 1, 0.64, 0.75, 0.9, 1.07, 1.33 }) do
+		pet.holder:SetScale(scale)
+		Write("pet.healthText", "percent")
+		Write("pet.healthText", "both")
+		BossClear(View("pet"), "the pet's 45-unit disc at scale " .. scale)
+	end
+	pet.holder:SetScale(1)
+	Write("pet.healthText", petText)
+	Classify("pet", "normal")
 	noErrors("boss inset")
 end
 
@@ -177,6 +217,73 @@ do
 	Classify("player", "elite")
 	assert(View("player").lineRank == nil, "the player never wears a mark")
 	noErrors("small discs")
+end
+
+-- Birg's places: whatever ranks the target and its target wear together (Elite or Boss on each), their collars never
+-- meet, and neither collar reaches the other's disc; the pet's mirrored collar never reaches the player's disc. The
+-- art's own alpha is sampled on the 16:9 canvas every quarter unit, with each quad drawn 3 units larger and the small
+-- disc 1.6 units nearer on both axes than placed: the parity rounding and the snapping at the coarsest pixel of the
+-- test screens (1280x720, 1.6 units).
+do
+	local Png = dofile("Tools/regression/png.lua")
+	local L, LINE, PAD = K.Setup.Layouts, ns.Geometry.LINE, ns.Geometry.LINE_PAD
+	local GROW, NEAR, STEP, SOLID = 3, 1.6, 0.25, 8
+	local ART = {}
+	for _, name in ipairs({ "Elite", "Boss" }) do
+		local alpha, w = Png.Alpha("Media/Textures/Medallions/Rank/" .. name .. ".png")
+		ART[name] = { alpha = alpha, w = w }
+	end
+	local function Disc(kind)
+		local key = "unitframes." .. kind
+		local place = L.Place("Birg", "medallions", "16:9", key)
+		local w, h, ox, oy = L.Footprint("Birg", key, "16:9", "medallions")
+		local spec = LINE[kind]
+		assert(h == spec.h, kind .. ": Birg places the line band, " .. spec.h .. " units tall, got " .. tostring(h))
+		local l, b, r, t = L.Rect({ key = key, width = w, height = h, offsetX = ox, offsetY = oy }, place, 2048, 1152, "medallions")
+		local right = spec.side == "RIGHT"
+		return { x = right and r - PAD.centre or l + PAD.centre, y = (b + t) / 2, d = spec.d, mirror = not right }
+	end
+	-- Ink(art, disc, side) -> ink(x, y): whether the collar drawn on that disc covers the canvas point.
+	local function Ink(name, disc, side)
+		local art = ART[name]
+		return function(x, y)
+			local u, v = (x - disc.x) / side + 0.5, (y - disc.y) / side + 0.5
+			if u < 0 or u >= 1 or v < 0 or v >= 1 then return false end
+			if disc.mirror then u = 1 - u end
+			return art.alpha(math.min(art.w - 1, math.floor(u * art.w)), math.min(art.w - 1, math.floor((1 - v) * art.w))) > SOLID
+		end
+	end
+	local function InDisc(disc)
+		return function(x, y) return (x - disc.x) ^ 2 + (y - disc.y) ^ 2 <= (disc.d / 2) ^ 2 end
+	end
+	-- Meet(a, b, region) -> the first point in the region both cover.
+	local function Meet(a, b, cx, cy, half)
+		for x = cx - half, cx + half, STEP do
+			for y = cy - half, cy + half, STEP do
+				if a(x, y) and b(x, y) then return x, y end
+			end
+		end
+	end
+	for _, pair in ipairs({ { "target", "targettarget" }, { "player", "pet" } }) do
+		local big, small = Disc(pair[1]), Disc(pair[2])
+		small.x = small.x + (big.x > small.x and NEAR or -NEAR)
+		small.y = small.y + (big.y > small.y and NEAR or -NEAR)
+		local smallSide = small.d / 0.625 + GROW
+		for _, b in ipairs({ "Elite", "Boss" }) do
+			local smallInk = Ink(b, small, smallSide)
+			local x, y = Meet(smallInk, InDisc(big), small.x, small.y, smallSide / 2)
+			assert(not x, string.format("Birg: the %s's %s collar reaches the %s's disc at %.2f, %.2f", pair[2], b, pair[1], x or 0, y or 0))
+			if pair[1] == "target" then
+				for _, a in ipairs({ "Elite", "Boss" }) do
+					local bigInk = Ink(a, big, big.d / 0.625 + GROW)
+					x, y = Meet(bigInk, smallInk, small.x, small.y, smallSide / 2)
+					assert(not x, string.format("Birg: the target's %s collar meets the target of target's %s collar at %.2f, %.2f", a, b, x or 0, y or 0))
+					x, y = Meet(bigInk, InDisc(small), small.x, small.y, small.d / 2)
+					assert(not x, string.format("Birg: the target's %s collar reaches the target of target's disc at %.2f, %.2f", a, x or 0, y or 0))
+				end
+			end
+		end
+	end
 end
 
 -- A resize re-places the mark for the new disc.

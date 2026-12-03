@@ -525,7 +525,7 @@ do
 		local units, gap = Layouts.MEDALLIONS_UNITS, ns.Tokens.Size("gapMedium")
 		local b, size = BIRG, OWN_SIZES
 		local focus, mini = { 220 * MOCK_PX, 64 * MOCK_PX }, units.mini
-		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 341.5
+		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
 		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
 		local threatX = EDGE + size.map + GAP
 		local _, feedH = ElementSize("qol.lootfeed")

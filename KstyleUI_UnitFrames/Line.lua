@@ -18,7 +18,8 @@ local UNKNOWN_LEVEL = "??"
 local HOSTILE, FRIENDLY = 3, 5
 local SHORT = { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
 local OUTLINE = "OUTLINE"
-local RANK_EDGE, RANK_SUBLEVEL, RANK_CLEAR = 0.625, -7, 9 / 70
+local RANK_EDGE, RANK_SUBLEVEL, RANK_EPS = 0.625, -7, 1e-6
+local RANK_CLEAR = RANK_EDGE * (1 + 2 * 9 / 70)
 local RANK = {
 	elite = { "medRankElite", "gilt" }, rareelite = { "medRankElite", "gilt" },
 	rare = { "medRankElite", "steelLit" }, worldboss = { "medRankBoss", "giltLit" },
@@ -171,26 +172,42 @@ local function Refit(view, readout)
 	end
 end
 
-local function PlaceRank(view, mark)
-	local m, d = view.medallion, view.lineSize
-	local px = Widgets.Border(m)
+local function RankSide(view)
+	local d, px = view.lineSize, Widgets.Border(view.medallion)
 	local side = math.floor(d / RANK_EDGE / px + 0.5)
 	if (side - math.floor(Widgets.Snap(view.parent, d) / px + 0.5)) % 2 ~= 0 then
 		side = side + 1
 	end
+	return side * px
+end
+
+local function PlaceRank(view, mark)
+	local side = RankSide(view)
 	mark:ClearAllPoints()
-	mark:SetPoint("CENTER", m, "CENTER", 0, 0)
-	mark:SetSize(side * px, side * px)
+	mark:SetPoint("CENTER", view.medallion, "CENTER", 0, 0)
+	mark:SetSize(side, side)
+end
+
+local function Clearance(view, g)
+	local parent, Snap, rect = view.parent, Widgets.Snap, g.name
+	local px = Widgets.Border(parent)
+	local centre = Snap(parent, g.medal.x) + Snap(parent, g.medal.w) / 2
+	local reach = RANK_CLEAR * RankSide(view) / 2
+	if g.mirror then
+		return math.max(0, rect.x + rect.w - math.floor((centre - reach) / px + RANK_EPS) * px)
+	end
+	return math.max(0, math.ceil((centre + reach) / px - RANK_EPS) * px - rect.x)
 end
 
 local function Inset(view, boss)
-	local inset = boss and view.lineSize and math.max(0, RANK_CLEAR * view.lineSize - Geometry.LINE_PAD.namePad) or 0
+	local g = view.geometry
+	local named = view.line and g and g.form == "line" and g.name and g.medal
+	local inset = boss and named and view.lineSize and Clearance(view, g) or 0
 	if (view.lineInset or 0) == inset then
 		return
 	end
 	view.lineInset = inset
-	local g = view.geometry
-	if view.line and g and g.form == "line" and g.name then
+	if named then
 		Name(view, g)
 		ns.Unit.Refit(view)
 	end
