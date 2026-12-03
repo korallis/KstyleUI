@@ -39,7 +39,7 @@ SHOTS = [(style, layout, "centred", "1920x1080", layout, (1024, 512)) for style 
 SHOTS += [(style, "DPS", arrangement, "5120x1440", arrangement.capitalize(), (1024, 256)) for style in ("Medallions", "Frames")
           for arrangement in ("centred", "spread")]
 SHOTS += [("Medallions", "Birg", "centred", "1920x1080", "Birg", (1024, 512))]  # the Birg card names it under either style
-CARD_CROPS = {"Birg": (524, 626, 1396, 1062)}  # 2:1 round the orb: tracked buffs to clock, player disc to target mark
+CARD_CROPS = {"Birg": (522, 626, 1394, 1062)}  # 2:1 round the orb: tracked buffs to clock, player disc to target mark
 CARD_SIZE = (512, 256)
 WEIGHTS = np.array([[1, 0], [0, 1], [2 / 3, 1 / 3], [1 / 3, 2 / 3]])  # each DXT1 index's share of the two colours
 
