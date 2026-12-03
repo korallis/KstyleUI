@@ -133,7 +133,7 @@ do
 	W.Settle(env)
 	local panel = K.Setup.window
 	local grown = panel.opts.height
-	assert(grown >= 540, "the German welcome keeps at least the window's base height")
+	assert(grown >= 572, "the German welcome keeps at least the window's base height")
 	for _, step in ipairs({ 2, 3, 5, 1 }) do
 		assert(K.Setup.Go(step))
 		for _, restyle in ipairs({ false, true }) do
@@ -144,10 +144,10 @@ do
 				for _, region in ipairs({ panel.sizeTabs, panel.sizeNote }) do
 					assert(region:IsShown() and region:GetBottom() >= top, string.format("step 2%s: the Interface size row clears the footer (bottom %.2f, footer top %.2f)", restyle and " after a restyle" or "", region:GetBottom(), top))
 				end
-				assert(panel.opts.height > 540 and panel.opts.height < grown, string.format("step 2%s: the HUD style page grows only by its Interface size row (height %.2f)", restyle and " after a restyle" or "", panel.opts.height))
+				assert(panel.opts.height > 572 and panel.opts.height < grown, string.format("step 2%s: the HUD style page grows only by its Interface size row (height %.2f)", restyle and " after a restyle" or "", panel.opts.height))
 			else
-				local want = step == 1 and grown or 540
-				assert(panel.opts.height == want and (step == 1 or panel:GetHeight() < 541), string.format("step %d%s: only the welcome page grows the window; restore 540 units off it (height %.2f)", step, restyle and " after a restyle" or "", panel:GetHeight()))
+				local want = step == 1 and grown or 572
+				assert(panel.opts.height == want and (step == 1 or panel:GetHeight() < 573), string.format("step %d%s: only the welcome page grows the window; restore 572 units off it (height %.2f)", step, restyle and " after a restyle" or "", panel:GetHeight()))
 			end
 		end
 	end

@@ -253,7 +253,6 @@ do
 	local env, K = New()
 	local Layouts = K.Setup.Layouts
 	local names = Layouts.Names()
-	if Layouts.IsOwn("Birg") then names[#names + 1] = "Birg" end
 	local journeys = 0
 	for _, name in ipairs(names) do
 		local styles = Layouts.StyleFor(name) and { Layouts.StyleFor(name) } or { "medallions", "frames" }

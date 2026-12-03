@@ -171,16 +171,16 @@ for _, size in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 
 	assert(K.Setup.Open(true) and K.Setup.Go(2))
 	local panel = K.Setup.window
 	local grown = panel.opts.height
-	assert(grown > 540 and panel.padTabs:IsShown(), label .. "step 2 grows for the Controls row")
+	assert(grown > 572 and panel.padTabs:IsShown(), label .. "step 2 grows for the Controls row")
 	K.Layout.Set("setup.window", "scale", 0.9)
-	assert(panel.opts.height > 540 and math.abs(panel.opts.height - grown) < 4, label .. "a window resize keeps the grown height, refitted to the new scale's pixels")
+	assert(panel.opts.height > 572 and math.abs(panel.opts.height - grown) < 4, label .. "a window resize keeps the grown height, refitted to the new scale's pixels")
 	panel.padTabs:Select("Gamepad")
 	assert(K.Setup.Choice().controls == "Gamepad", label .. "a Controls tab sets the choice")
-	assert(K.Setup.Go(3) and panel.opts.height == 540, label .. "step 3 keeps the base height")
-	assert(K.Setup.Go(2) and panel.opts.height > 540, label .. "back on step 2 the row grows the window again")
+	assert(K.Setup.Go(3) and panel.opts.height == 572, label .. "step 3 keeps the base height")
+	assert(K.Setup.Go(2) and panel.opts.height > 572, label .. "back on step 2 the row grows the window again")
 	K.Options.Write("Setup", "controls", false)
 	local without = panel.opts.height
-	assert(without > 540 and without < grown - 20 and not panel.padTabs:IsShown(), label .. "the row off on the open step: the window loses the Controls row at once, got " .. without)
+	assert(without > 572 and without < grown - 20 and not panel.padTabs:IsShown(), label .. "the row off on the open step: the window loses the Controls row at once, got " .. without)
 	assert(K.Setup.Go(3) and K.Setup.Go(2) and panel.opts.height == without and not panel.padTabs:IsShown(), label .. "the row off: step 2 stays without it")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, table.concat(env._errors, "\n"))
 end
@@ -190,7 +190,7 @@ do
 	local env, K, ns = Options({ 1920, 1080 }, false)
 	local Looks = K.Setup.Looks
 	assert(Looks.Controls() == nil and not Looks.ApplyControls("Gamepad") and Looks.Controls() == nil, "no Action Bars settings: no current set and Apply refuses")
-	assert(K.Setup.Open(true) and K.Setup.Go(2) and not K.Setup.window.padTabs:IsShown() and K.Setup.window.opts.height < 620, "setup hides the row: step 2 grows only by its one Interface size row, got " .. K.Setup.window.opts.height)
+	assert(K.Setup.Open(true) and K.Setup.Go(2) and not K.Setup.window.padTabs:IsShown() and K.Setup.window.opts.height < 652, "setup hides the row: step 2 grows only by its one Interface size row, got " .. K.Setup.window.opts.height)
 	for _, item in ipairs(ns.Pages.Find(ns.Pages.List(), "General").Items()) do
 		assert(item.label ~= K.L["Controls"], "General hides the row")
 	end

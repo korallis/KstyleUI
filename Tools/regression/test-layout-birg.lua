@@ -4,7 +4,7 @@
 -- no two rectangles meet at the three layout classes, and none stands on the tray caps' feet; rules 1 to 8 hold (a
 -- place and no size for what a setting sizes, line frames off, an unsplit row, the tray lift, the bar stack, the map
 -- frame, no bar lift, the Frames fallback to DPS); and Setup.Apply takes Birg under
--- Medallions. Birg is not yet a card: Layouts.Names() still lists the three roles. The fit (part 9): Auto aims for
+-- Medallions. Birg is the fourth setup card: Layouts.Names() lists it after the three roles. The fit (part 9): Auto aims for
 -- 15/16 under Birg, the fit counts Birg's own discs, its own meters and no power reserve under a line, every variant of
 -- the design fits strictly at Auto on the ten screens, Centred and Spread, with no kept pair, Birg's Auto is never
 -- below DPS's, and a look switched on or off, or any setting that sizes or places a fitted element, refits (the
@@ -154,12 +154,12 @@ local function CheckPlaces(L, class, label)
 	return positions, count
 end
 
--- 1. The interface: Birg is built and resolved but is not yet a card, and its numbers are read-only. --------------
+-- 1. The interface: Birg is built, resolved and the fourth card, and its numbers are read-only. -------------------
 local env, K = Boot(1920, 1080)
 local L = K.Setup.Layouts
 do
 	local names, roles = L.Names(), L.Roles()
-	assert(#names == 3 and names[1] == "DPS" and names[2] == "Tank" and names[3] == "Healer", "Birg joins the setup cards only in the last step: three names")
+	assert(#names == 4 and names[1] == "DPS" and names[2] == "Tank" and names[3] == "Healer" and names[4] == "Birg", "Birg is the fourth setup card, after the three roles")
 	assert(#roles == 3 and roles[1] == "DPS" and roles[2] == "Tank" and roles[3] == "Healer", "Roles() lists DPS, Tank and Healer")
 	roles[1] = "changed"
 	assert(L.Roles()[1] == "DPS", "Roles() returns a copy")

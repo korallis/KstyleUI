@@ -1,4 +1,4 @@
--- Layouts.lua: the element keys modules register with Layout, and the Lumen DPS, Tank and Healer layouts the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, and each layout class's own places.
+-- Layouts.lua: the element keys modules register with Layout, the Lumen DPS, Tank and Healer layouts and the Birg layout (its own places under Medallions) the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, and each layout class's own places.
 local _, ns = ...
 
 local Setup = ns.Setup or {}
@@ -323,13 +323,13 @@ local ROWS = {
 }
 
 
-local NAMES = { "DPS", "Tank", "Healer" }
-local BUILT = { "DPS", "Tank", "Healer", "Birg" }
-local LABELS = { DPS = L["DPS"], Tank = L["Tank"], Healer = L["Healer"] }
+local NAMES = { "DPS", "Tank", "Healer", "Birg" }
+local LABELS = { DPS = L["DPS"], Tank = L["Tank"], Healer = L["Healer"], Birg = L["Birg"] }
 local NOTES = {
 	DPS = L["Party and chat on the left rail; the map, buffs, quests and damage meter on the right; your target, its target and your focus sit right over your hands."],
 	Tank = L["The DPS layout with the threat meter on the right, under the quest card, where it reads who holds aggro without covering the enemies' nameplates."],
 	Healer = L["The DPS layout with taller party rows and raid rows wide enough for three of your heals, dispellable debuffs first."],
+	Birg = L["One line across the middle: you, a power orb and your target. Bars hide until pointed at; cooldowns wait in a tray below."],
 }
 
 local OFFSETS = {
@@ -348,7 +348,7 @@ local function copy(position)
 end
 
 local layouts, shown, settings, slots = {}, {}, {}, {}
-for _, name in ipairs(BUILT) do
+for _, name in ipairs(NAMES) do
 	local layout = {}
 	for key, position in pairs(DPS) do
 		layout[key] = copy(CHANGES[name][key] or position)
@@ -1783,7 +1783,7 @@ function Layouts.BuildMedallions()
 		end
 		sets[class]["unitframes.boss"].insets = { 2, 40, 12, 12 }
 	end
-	for _, name in ipairs(BUILT) do
+	for _, name in ipairs(NAMES) do
 		STYLES.medallions[name] = {}
 		for key, place in pairs(sets[ASPECTS[1]]) do
 			if key ~= "unitframes.resource" then STYLES.medallions[name][key] = place end
