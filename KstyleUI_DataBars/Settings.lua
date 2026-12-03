@@ -652,8 +652,9 @@ function ns.Preview(...)
 			sample.frame:SetScale(1)
 			sample.frame:SetSize(available, height)
 			local docked = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil
-			local own = docked and s.plates == false and setmetatable({ backdrop = false }, { __index = s }) or s
-			sample.deco = docked and s.plates ~= false
+			sample.bareDock = Strip.BareDock(s, docked)
+			local own = sample.bareDock and setmetatable({ backdrop = false }, { __index = s }) or s
+			sample.deco = docked and not sample.bareDock
 			Strip.Paint(sample, own, samples)
 			local needed = Widgets.Snap(sample.frame, (sample.contentWidth or 0) + 2 * PREVIEW_STRIP_PAD)
 			local scale = needed > available and available / needed or 1

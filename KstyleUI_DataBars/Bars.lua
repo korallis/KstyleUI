@@ -208,6 +208,7 @@ local function UpdateText(view, s, info)
 	view.text:SetShown(shown)
 	PlacePlate(view, s)
 	Widgets.TextScrim(view.text, shown and not view.plate:IsShown())
+	if view.onCaption then view.onCaption(view) end
 end
 
 local function Values(view, s, info, instant)

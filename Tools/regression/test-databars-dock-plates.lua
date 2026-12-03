@@ -1,4 +1,4 @@
--- test-databars-dock-plates.lua: Plates behind the dock (DataBars strip.plates, step 31, finding 3). On by default, the Medallions dock keeps its two framed plates, glyph segments and muted values, with the clock in the left wing, as before. Off, the dock draws no plate, wing, glyph or highlight, the clock is centred under the experience line on its own centre zone and drawn in giltLit, and the row shows only under Medallions with the bar docked; on again, the plates come back. Birg's bundle (row 70) turns it off with only the clock shown. Round 1 review: the bare dock's centre readouts take only the room the caption and side readouts leave (a 180-unit line), a saved Icon only clock still draws only its value there and keeps the saved choice, the settings preview draws no glass behind the bare dock, and the plated dock and the role layouts allocate no new layout table and set no new view field.
+-- test-databars-dock-plates.lua: Plates behind the dock (DataBars strip.plates, step 31, finding 3). On by default, the Medallions dock keeps its two framed plates, glyph segments and muted values, with the clock in the left wing, as before. Off, the dock draws no plate, wing, glyph or highlight, the clock is centred under the experience line on its own centre zone and drawn in giltLit, and the row shows only under Medallions with the bar docked; on again, the plates come back. Birg's bundle (row 70) turns it off with only the clock shown. Round 1 review: the bare dock's centre readouts take only the room the caption and side readouts leave (a 180-unit line), a saved Icon only clock still draws only its value there and keeps the saved choice, the settings preview draws no glass behind the bare dock, and the plated dock and the role layouts allocate no new layout table and set no new view field. Round 2 review: the bare dock refits when the experience caption changes width (rested experience) or visibility, with no relayout and no work on the plated dock or the role layouts; its left lane stops at the caption (a 160-unit line at font size 16); and the settings preview draws the bare dock by the live dock's value-only rule and colour.
 local D = dofile("Tools/regression/databars_env.lua")
 local W = D.W
 local Scene = dofile("Tools/render/scene.lua")
@@ -189,6 +189,124 @@ do
 	preview:Refresh()
 	assert(preview.strip.chrome.visible, "under Frames the preview keeps its glass")
 	assert(#env._errors == 0, "round 1: no error: " .. tostring(env._errors[1]))
+end
+
+-- Round 2 review. Calls of PlaceLine, caught by a call hook.
+local function placeLines(run)
+	local n = 0
+	debug.sethook(function()
+		local info = debug.getinfo(2, "nS")
+		if info and info.name == "PlaceLine" and info.source:find("Strip.lua", 1, true) then n = n + 1 end
+	end, "c")
+	local ok, err = pcall(run)
+	debug.sethook()
+	assert(ok, err)
+	return n
+end
+
+do
+	local env, K, ns, game = D.New({ width = 1920, height = 1080, size = "auto", setup = D.Menus })
+	Widgets = K.Widgets
+	local function settle() env.RunTimers() W.Settle(env) end
+	settle()
+	local view, xp = ns.Strip.view, ns.Bars.views.xp
+	local time = view.items.time
+	local function clears(where)
+		assert(xp.text:IsVisible(), where .. ": the caption shows")
+		Scene.Build(env)
+		local cl, _, cw = Scene.Rect(env, xp.text)
+		local spans = {}
+		for id, item in pairs(view.items) do
+			if item.button:IsShown() then
+				local il, _, iw = Scene.Rect(env, item.button)
+				assert(il + iw <= cl + 0.5 or il >= cl + cw - 0.5, where .. ": " .. id .. " (" .. il .. ", " .. il + iw .. ") clears the caption (" .. cl .. ", " .. cl + cw .. ")")
+				for other, span in pairs(spans) do
+					assert(il + iw <= span[1] + 0.5 or il >= span[2] - 0.5, where .. ": " .. id .. " clears " .. other)
+				end
+				spans[id] = { il, il + iw }
+			end
+		end
+	end
+	local function rested(amount)
+		game.rested = amount
+		env.FireEvent("UPDATE_EXHAUSTION")
+		settle()
+	end
+
+	-- The plated dock and the Frames role layout carry no caption callback, and a caption change lays nothing out.
+	for _, style in ipairs({ "medallions", "frames" }) do
+		K.Options.Write("HudStyle", "style", style)
+		settle()
+		assert(rawget(xp, "onCaption") == nil, style .. ": the experience bar carries no caption callback")
+		local n = placeLines(function() rested(45000) rested(0) end)
+		assert(n == 0, style .. ": a caption change lays out no dock line, got " .. n)
+	end
+	K.Options.Write("HudStyle", "style", "medallions")
+	K.Options.Write("DataBars", "strip.plates", false)
+	settle()
+	assert(xp.onCaption, "the bare dock listens to the caption")
+	assert(placeLines(function() rested(45000) end) > 0, "bare, a wider caption lays the dock out again")
+	assert(placeLines(function() rested(45000) end) == 0, "bare, an unchanged caption lays nothing out")
+	rested(0)
+
+	-- A 180-unit line with a short caption, then rested experience widens it: no relayout, yet the readouts clear it.
+	local width = K.Layout.Get("databars.xp").width
+	assert(K.Layout.Update("databars.xp", { width = 180 }))
+	settle()
+	assert(time.button:IsShown(), "180 units, short caption: the clock shows")
+	clears("180 units, short caption")
+	rested(45000)
+	clears("180 units, rested experience widens the caption")
+	assert(not time.button:IsShown(), "the widened caption leaves the clock no room")
+
+	-- The caption hides (experience gain off): the clock takes the centre back; shown again, it yields once more.
+	game.xpDisabled = true
+	env.FireEvent("DISABLE_XP_GAIN")
+	settle()
+	assert(not xp.text:IsVisible(), "experience gain off: the caption hides")
+	assert(time.button:IsShown() and select(2, time.button:GetPoint()) == view.zones.centre, "the hidden caption gives the clock the centre back")
+	game.xpDisabled = false
+	env.FireEvent("ENABLE_XP_GAIN")
+	settle()
+	clears("experience gain on again")
+	assert(not time.button:IsShown(), "the caption back, the clock yields again")
+	rested(8000)
+
+	-- A 160-unit line at font size 16: the left lane stops at the caption.
+	K.Options.Write("DataBars", "xp.fontSize", 16)
+	assert(K.Layout.Update("databars.xp", { width = 160 }))
+	settle()
+	clears("160 units, font size 16")
+	K.Options.Write("DataBars", "xp.fontSize", 11)
+	assert(K.Layout.Update("databars.xp", { width = width }))
+	settle()
+	assert(time.button:IsShown() and view.items.fps.button:IsShown(), "back at full width the clock and the frame rate show")
+
+	-- The settings preview follows the live rule: value only, in giltLit, the saved Icon only kept; plated, the glyph is back.
+	K.Options.Write("DataBars", "strip.blocks.time.show", "icon")
+	settle()
+	local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
+	parent:SetSize(300, 500)
+	local preview = ns.Preview(parent)
+	local sample = preview.strip
+	local clock = sample.items.time
+	assert(sample.bareDock == view.bareDock and sample.bareDock, "the preview and the live dock share the bare-dock rule")
+	assert(clock.value:IsShown() and not (clock.icon and clock.icon:IsShown()), "bare preview, Icon only: the clock draws its value, no glyph")
+	assert(time.value:IsShown() and not (time.icon and time.icon:IsShown()), "the live bare dock agrees")
+	color(clock.value, "giltLit", "bare preview clock")
+	assert(K.Options.Read("DataBars", "strip.blocks.time.show") == "icon", "the saved Icon only choice is kept")
+	K.Options.Write("DataBars", "strip.line", false)
+	settle()
+	preview:Refresh()
+	assert(sample.lineMode, "line off, the bare preview still draws the dock's line")
+	assert(clock.value:IsShown() and not (clock.icon and clock.icon:IsShown()), "line off, the bare preview still draws the value only")
+	K.Options.Write("DataBars", "strip.line", true)
+	K.Options.Write("DataBars", "strip.plates", true)
+	settle()
+	preview:Refresh()
+	assert(not sample.bareDock and sample.deco and clock.icon and clock.icon:IsShown(), "plated, the preview's clock wears its glyph")
+	K.Options.Write("DataBars", "strip.blocks.time.show", "bar")
+	assert(#env._errors == 0, "round 2: no error: " .. tostring(env._errors[1]))
 end
 
 print("test-databars-dock-plates: ok")
