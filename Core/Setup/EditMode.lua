@@ -827,14 +827,31 @@ local function Light()
 	return ns.Store.IsLoaded() and ns.Store.Module("Setup").light == true
 end
 
+function EditMode.Current(name)
+	local layout = ns.Layout
+	return not (layout and type(layout.Setting) == "function") or layout.Setting("preset") == name
+end
+
 function EditMode.Forget()
 	last = { state = "none", notes = {} }
 end
 
-local epoch, restoring = 0, false
+local epoch, restoring, held = 0, false, false
 
 function EditMode.Epoch(asked)
-	return not (restoring and not asked or Light()) and epoch
+	return not (restoring and not asked or held or Light()) and epoch
+end
+
+function EditMode.Hold(on)
+	if not on then
+		held = false
+		return
+	end
+	local mine = {}
+	held = mine
+	C_Timer.After(0, function()
+		if held == mine then held = false end
+	end)
 end
 
 function EditMode.Restoring()
@@ -997,6 +1014,10 @@ local function WriteRows()
 		log("Edit Mode: the active layout is not one KstyleUI wrote, so Blizzard's essential and utility cooldowns stay where it puts them")
 		return false
 	end
+	if not EditMode.Current(name) then
+		log("Edit Mode: " .. layoutName .. " is not the preset's layout now, so Blizzard's essential and utility cooldowns stay where it puts them")
+		return false
+	end
 	local rw, rh = Setup.RootSize()
 	local rows, changed = {}, false
 	for _, place in ipairs(Rows(name, Factor(), rw, rh, {})) do
@@ -1034,7 +1055,7 @@ local function Mine(layout, place)
 end
 
 function EditMode.Restyle(name, story, stamped)
-	if Light() then
+	if Light() or not EditMode.Current(name) then
 		return false
 	end
 	local all, _, active = Read()

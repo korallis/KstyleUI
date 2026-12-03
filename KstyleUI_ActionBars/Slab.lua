@@ -1399,6 +1399,8 @@ end
 function Slab.Refresh()
 	if not Slab.Active() then
 		Hide()
+		local layouts = Layouts()
+		if layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset")) then SizeElement() end
 		return false
 	end
 	local cfg = K.Store.Module("ActionBars")
