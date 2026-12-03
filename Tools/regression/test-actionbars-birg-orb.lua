@@ -1,4 +1,4 @@
--- test-actionbars-birg-orb.lua: the Medallions crest as the Birg layout's stand-alone orb, worn through Setup.Apply and the settings bundle (Core/Setup/Bundle.lua): with the bundle's three structural rows in its own order (the crest Free to move and Minimal before Join bars 1 and 2 in the slab goes off) and in the other order (the slab first, so the joined crest is kept on the Crest element and given back when Free to move follows), out of combat and picked in combat (nothing worn until combat ends, then one pass with no blocked action), the crest ends the same way every time: the bars detached, the crest Free to move and Minimal on the live Crest element at Birg's own place on the axis, the joined plate hidden, no saved crest place, no kept mark and no crest scale held on the slab; the travel button hidden, the badge clear, the power readout and class energy shown; bars 1, 2 and the stance bar at alpha 0 with their key bindings casting in and out of combat, bars 4 and 5 off, and hover, a drag, Layout Mode, keybind mode and a vehicle page each showing them until they end; bar 1 at two rows or a larger Button size, and the slab joined again by hand, move neither the crest nor the column Birg stands round it; a shaman's Spirit Poles stay seated on the orb, also when Birg is picked in combat; a Frames round trip gives every crest and bar value back and wears it again; and leaving Birg for DPS, Tank or Healer leaves what that role leaves without Birg, whose places stay the same while a Birg profile is live.
+-- test-actionbars-birg-orb.lua: the Medallions crest as the Birg layout's stand-alone orb, worn through Setup.Apply and the settings bundle (Core/Setup/Bundle.lua): with the bundle's three structural rows in its own order (the crest Free to move and Minimal before Join bars 1 and 2 in the slab goes off) and in the other order (the slab first, so the joined crest is kept on the Crest element and given back when Free to move follows), out of combat and picked in combat (nothing worn until combat ends, then one pass with no blocked action), the crest ends the same way every time: the bars detached, the crest Free to move and Minimal on the live Crest element at Birg's own place on the axis, the joined plate hidden, no saved crest place, no kept mark and no crest scale held on the slab; the travel button hidden, the badge clear, the power readout and class energy shown; bars 1, 2 and the stance bar at alpha 0 with their key bindings casting in and out of combat, bars 4 and 5 off, and hover, a drag, Layout Mode, keybind mode and a vehicle page each showing them until they end; bar 1 at two rows or a larger Button size, and the slab joined again by hand, move neither the crest nor the column Birg stands round it; a shaman's Spirit Poles stay seated on the orb, also when Birg is picked in combat; a Frames round trip gives every crest and bar value back and wears it again; and leaving Birg for DPS, Tank or Healer leaves what that role leaves without Birg, a hand-set value included, whose places stay the same while a Birg profile is live.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
 local D = dofile("Tools/regression/birg_dump.lua")
@@ -14,6 +14,17 @@ local COLUMN = {
 	"cooldowns.bars", "meters.swing", "combattext.player", "auras.debuffs",
 }
 local KNOWN = { [1] = { 3599, 8190, 8227 }, [2] = { 8075, 8071 }, [3] = { 5394 }, [4] = { 8512 } }
+-- SPEC section 5 rows 1 to 18: the crest's and the bars' values under Birg, written here, not read from the bundle.
+local WORN = {
+	{ "Crest", "placement", "free" }, { "Crest", "look", "minimal" }, { "ActionBars", "slab", false },
+	{ "ActionBars", "bar1.fade", true }, { "ActionBars", "bar2.fade", true }, { "ActionBars", "bar3.fade", true },
+	{ "ActionBars", "bar4.fade", true }, { "ActionBars", "bar5.fade", true }, { "ActionBars", "bar6.fade", true },
+	{ "ActionBars", "pet.fade", true }, { "ActionBars", "stance.fade", true }, { "ActionBars", "consumables.fade", true },
+	{ "ActionBars", "crestTravel", false }, { "ActionBars", "crestRail", false }, { "ActionBars", "crestTide", false },
+	{ "ActionBars", "crestPower", true }, { "ActionBars", "crestEnergy", true }, { "ActionBars", "hubBadge", false },
+}
+-- A player's own choice, not a bundle row, made under DPS before Birg; every journey must leave it.
+local OWN_SECTION, OWN_KEY, OWN_VALUE = "Crest", "powerNumber", "value"
 
 -- The power readout reads these once crestPower is worn; rage as a plain value.
 local function Power(e)
@@ -134,6 +145,14 @@ local function Faded(env, ns, what)
 	end
 end
 
+-- Each of SPEC's 18 crest and bar rows reads its Birg value.
+local function Worn(K, what)
+	for i, row in ipairs(WORN) do
+		local value = K.Options.Read(row[1], row[2])
+		assert(value == row[3], string.format("%s: row %d, %s.%s reads %s, SPEC says %s", what, i, row[1], row[2], tostring(value), tostring(row[3])))
+	end
+end
+
 local function Shown(env, ns, what, keys)
 	for _, key in ipairs(keys or { "bar1", "bar2", "stance" }) do
 		assert(Alpha(env, ns.bars[key].header) == 1, what .. ": " .. key .. " shows, read " .. tostring(ns.bars[key].header:GetAlpha()))
@@ -204,7 +223,12 @@ do
 
 	local env, K, ns = New()
 	Apply(env, K, "DPS")
+	assert(K.Options.Read(OWN_SECTION, OWN_KEY) ~= OWN_VALUE, OWN_KEY .. " starts at its default")
+	K.Options.Write(OWN_SECTION, OWN_KEY, OWN_VALUE)
+	env.RunTimers()
+	W.Settle(env)
 	local dps = Snapshot(K)
+	assert(dps:find("profile " .. OWN_SECTION .. "." .. OWN_KEY .. '="' .. OWN_VALUE .. '"', 1, true), "DPS's snapshot holds the hand-set " .. OWN_KEY)
 	local L = K.Setup.Layouts
 	local function Places()
 		local out = {}
@@ -277,6 +301,7 @@ do
 
 	-- 3. A Frames round trip gives every crest and bar value back and wears it again.
 
+	Worn(K, "Birg before Frames")
 	local before = Snapshot(K)
 	K.Options.Write("HudStyle", "style", "frames")
 	env.RunTimers()
@@ -290,13 +315,18 @@ do
 			given = given + 1
 		end
 	end
-	assert(given == 18, "the crest's and the bars' 18 rows load here (SPEC section 5 rows 1 to 18), got " .. given)
+	assert(given == #WORN, "the crest's and the bars' 18 rows load here (SPEC section 5 rows 1 to 18), got " .. given)
+	for _, row in ipairs(WORN) do
+		local ok, _, default = K.Setup.Bundle.Check({ section = row[1], key = row[2], value = row[3] })
+		assert(ok and K.Options.Equal(K.Options.Read(row[1], row[2]), default), "under Frames SPEC's " .. row[1] .. "." .. row[2] .. " reads its default")
+	end
 	assert(not ns.Slab.hub:IsShown() and Alpha(env, bar1.header) == 1, "under Frames there is no crest and bar 1 shows")
 	Clean(env, K, "Frames")
 	K.Options.Write("HudStyle", "style", "medallions")
 	env.RunTimers()
 	W.Settle(env)
 	Orb(env, K, ns, "back on Medallions")
+	Worn(K, "back on Medallions")
 	Faded(env, ns, "back on Medallions")
 	assert(Snapshot(K) == before, "the round trip leaves what Birg left")
 	print("a Frames round trip gives the orb back and wears it again")
@@ -305,15 +335,25 @@ do
 
 	Apply(env, K, "DPS")
 	Slabbed(env, K, ns, "DPS after Birg")
-	local diff = {}
-	local had = {}
-	for line in dps:gmatch("[^\n]+") do had[line] = true end
-	for line in Snapshot(K):gmatch("[^\n]+") do
-		if not had[line] then diff[#diff + 1] = line end
-	end
 	-- Only the slab's own record differs: DPS from a fresh profile has never applied the switch, and DPS after Birg has
-	-- joined the bars again, as turning Join bars 1 and 2 in the slab off and on by hand leaves it.
-	assert(#diff == 1 and diff[1] == 'profile ActionBars.slabApplied="joined"', "DPS after Birg leaves what DPS leaves: " .. table.concat(diff, " | "))
+	-- joined the bars again, as turning Join bars 1 and 2 in the slab off and on by hand leaves it. With that line taken
+	-- out, the whole snapshot matches both ways, so a value lost on the way back fails as surely as one left behind.
+	local back, record = Snapshot(K), 'profile ActionBars%.slabApplied="joined"\n'
+	assert(not dps:find(record), "DPS from a fresh profile has no slab record")
+	local normal, found = back:gsub(record, "")
+	if normal ~= dps then
+		local lines = {}
+		for line in dps:gmatch("[^\n]+") do lines[line] = (lines[line] or 0) - 1 end
+		for line in normal:gmatch("[^\n]+") do lines[line] = (lines[line] or 0) + 1 end
+		local diff = {}
+		for line, n in pairs(lines) do
+			if n ~= 0 then diff[#diff + 1] = (n > 0 and "+ " or "- ") .. line end
+		end
+		table.sort(diff)
+		error("DPS after Birg leaves what DPS leaves: " .. table.concat(diff, " | "))
+	end
+	assert(found == 1, "DPS after Birg holds the slab's record once, found " .. found)
+	assert(K.Options.Read(OWN_SECTION, OWN_KEY) == OWN_VALUE, "the hand-set " .. OWN_KEY .. " survives the journey")
 	assert(Places() == roles, "DPS, Tank and Healer resolve the same places after the journey")
 	print("leaving Birg for DPS leaves what DPS leaves without it")
 
@@ -322,13 +362,23 @@ do
 
 	Apply(env, K, "Birg")
 	Orb(env, K, ns, "Birg again")
+	-- The column's modules are not loaded here: stand-ins registered at their defaults, as test-actionbars-medallions-
+	-- panel-life does for the player frame, give Layout Mode live elements whose rects the bar 1 lift would move.
+	for _, key in ipairs(COLUMN) do
+		local stand = env.CreateFrame("Frame", nil, K.Scale.Root())
+		stand:SetSize(100, 20)
+		K.Layout.Register(stand, key, L.Default(key))
+	end
+	env.RunTimers()
+	W.Settle(env)
 
 	local function Column()
 		local out, aspect, band = {}, K.Scale.Aspect(), K.Scale.Band()
 		for _, key in ipairs(COLUMN) do
 			local lift = L.BarLift(aspect, key, "medallions", true, "Birg")
 			assert(lift == 0, key .. " takes no bar lift under Birg, got " .. tostring(lift))
-			out[#out + 1] = key .. " " .. D.Ser(L.Place("Birg", "medallions", aspect, key, band))
+			assert(K.Layout.Live(key), key .. " is a live element")
+			out[#out + 1] = key .. " " .. D.Ser(L.Place("Birg", "medallions", aspect, key, band)) .. " rect " .. D.Ser({ K.Layout.Rect(key) })
 		end
 		out[#out + 1] = "crest " .. D.Ser({ K.Layout.Rect(CREST_KEY) })
 		out[#out + 1] = "hub " .. D.Ser({ ns.Slab.hub:GetCenter() }) .. " " .. D.Ser(ns.Slab.hub:GetEffectiveScale())
