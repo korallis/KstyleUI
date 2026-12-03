@@ -247,7 +247,19 @@ local function Diff(values, defaults, path, out)
 	return out
 end
 
-Dump.Num, Dump.Ser, Dump.Diff = Num, Ser, Diff
+-- Respell(text) -> the text with every number of more than ten significant digits, or with an exponent, printed again by
+-- Num. The addon builds some strings itself, such as the action bar signature, and Lua spells a number in them with
+-- fourteen digits; the C runtime of the Windows Lua 5.1.5 gets the fourteenth wrong near a half (5.54016620498614998
+-- printed 5.5401662049862 where glibc prints 5.5401662049861, which moved 6 frozen blocks on Windows only) and writes
+-- three-digit exponents. Ten digits leave such a value far from a half, so every block's text carries Num's spelling.
+local function Respell(text)
+	text = text:gsub("%d+%.?%d*e[%+%-]%d+", function(n) return Num(tonumber(n)) end)
+	return (text:gsub("%d+%.%d+", function(n)
+		if #n:gsub("%.", ""):gsub("^0+", "") > 10 then return Num(tonumber(n)) end
+	end))
+end
+
+Dump.Num, Dump.Ser, Dump.Diff, Dump.Respell = Num, Ser, Diff, Respell
 
 -- The Bundle section the Birg layout adds holds nothing for a role: no bundle applied or pending, and no mark.
 local function BundleLine(profile)
@@ -564,7 +576,7 @@ local function ScreenBlock(env, K, name, style, screen)
 	out[#out + 1] = "lane " .. Num(K.Setup.EditMode.WarningLane())
 	out[#out + 1] = BundleLine(profile)
 	out[#out + 1] = EditModeLine(env, K, name)
-	return table.concat(out, "\n") .. "\n"
+	return Respell(table.concat(out, "\n") .. "\n")
 end
 
 -- What one role holds on every screen: its tables, and the answers it gives for each layout class.
@@ -600,7 +612,7 @@ local function RoleBlock(K, name, style, state)
 			"rows=" .. Ser(L.ExtraBarsPreset("rows", class)),
 			"fives=" .. Ser(L.ExtraBarsPreset("fives", class)) }, " ")
 	end
-	return table.concat(out, "\n") .. "\n"
+	return Respell(table.concat(out, "\n") .. "\n")
 end
 
 local function Id(role, style, screen, state)
@@ -698,7 +710,7 @@ local function AppliedBlock(env, K, edit, rects)
 	out[#out + 1] = BundleLine(profile)
 	out[#out + 1] = "lane " .. Num(K.Setup.EditMode.WarningLane())
 	out[#out + 1] = "editmode " .. tostring(edit.active) .. " " .. Ser(edit.saved)
-	return table.concat(out, "\n") .. "\n"
+	return Respell(table.concat(out, "\n") .. "\n")
 end
 
 -- Applied(cases, rects) -> blocks. Each case is { role, style, screen, size, switch, fresh }; cases that share a
