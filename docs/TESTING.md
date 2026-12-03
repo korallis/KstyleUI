@@ -456,12 +456,10 @@ The setup window's fixes. These are numbered 27 to 30 because 1 to 26 keep the b
   - Each caption (such as "Showing: Centred with the DPS layout") wraps inside its column and stays clear above the hint.
   - The hint says Birg always uses Medallions, and does not move from card to card. The Centred and Spread cards sit under it.
   - Repeat with the client in German.
-- [ ] 30. Known limit, not a failure: long words in the setup cards. Five cards are narrower than four, so a long word in a card's note can run past the card's edge. These are headless measurements at Interface size Auto; note how it reads in game, and report anything worse:
-  - German, window scale 0.8, 1080 lines and up: 3 to 6 words, by 8 to 18 units.
-  - German, window scale 0.65, 1080 lines and up: 8 to 10 words, by 35 to 46 units.
-  - French, window scale 0.65, 1080 lines and up: 1 or 2 words, by 9 to 18 units.
-  - Spanish, window scale 0.65, 1080 and 1440 lines: 1 word, by 4 to 6 units.
-  - English, window scale 1 and 1280x720: none.
+- [ ] 30. Long words in the setup cards stay in their cards. With the client in German, French or Spanish, open step 3 with the setup window's scale at 0.8, then 0.65:
+  - No word in a card's note runs past the card's edge. A word too wide for its card is split with a hyphen ("Bedrohungs-" over "anzeige"); every other word stays whole.
+  - Back at scale 1, German notes have no split words. Headless measurements found none wider than its card there.
+  - With the client in Chinese, the notes are complete and wrap inside their cards. The headless renderer does not wrap Chinese, so only the game shows this.
 
 Orb and bars:
 
