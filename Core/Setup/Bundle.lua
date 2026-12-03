@@ -1,4 +1,4 @@
--- Bundle.lua: a layout preset's bundle of module settings (Birg's looks): written in list order only over values still at their defaults and marked, given back in reverse where a value is still the bundle's when the preset changes or its HUD style is left, never written over a value the player set, held while Setup.Apply runs, and waiting for the end of combat.
+-- Bundle.lua: a layout preset's bundle of module settings (Birg's looks): written in list order only over values still at their defaults and marked, given back in reverse where a value is still the bundle's when the preset changes or its HUD style is left, never written over a value the player set, held while Setup.Apply runs, worn afresh only by Setup.Apply (a style or profile change resumes only a bundle this profile wears, suspended or owes), waiting for the end of combat with the pass a style change in combat owes saved across a reload, and keeping the marks of a module that did not load until it does.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -114,7 +114,7 @@ for _, rows in pairs(ROWS) do
 end
 
 Bundle.ROWS = ROWS
-Bundle.defaults = { applied = NONE, pending = NONE, marks = {} }
+Bundle.defaults = { applied = NONE, pending = NONE, suspended = NONE, marks = {} }
 
 local syncing, hold, queued = false, nil, false
 
@@ -140,7 +140,19 @@ end
 local function Live()
 	local Layout = ns.Layout
 	local preset = Layout and type(Layout.Setting) == "function" and Layout.Setting("preset") or nil
-	return Bundle.Wanted(preset, ns.HudStyle.Current()), preset
+	return Bundle.Wanted(preset, ns.HudStyle.Current()), preset, Bundle.Wanted(preset, ns.HudStyle.Saved())
+end
+
+local function Allowed(saved, name, fresh)
+	return name == NONE or fresh == true or name == saved.applied or name == saved.pending or name == saved.suspended
+end
+
+local function Unsettled(saved)
+	if saved.applied ~= NONE then return false end
+	for _, mark in pairs(saved.marks) do
+		if type(mark) == "table" then return true end
+	end
+	return false
 end
 
 local function Choices(row)
@@ -187,35 +199,45 @@ end
 
 local function GiveBack(id, mark)
 	local section, key = Split(id)
-	if not (section and Store.Defaults(section)) then return false end
+	if not section then return false, true end
+	if not Store.Defaults(section) then
+		return false, not (BY_KEY[section] and BY_KEY[section][key])
+	end
 	local known, default = pcall(Options.Default, section, key)
-	if not known then return false end
+	if not known then return false, true end
 	local ok, value = pcall(Options.Read, section, key)
 	if ok and Options.Equal(value, mark.value) and not Options.Equal(value, default) then
-		return Write(section, key, default)
+		return Write(section, key, default), true
 	end
-	return false
+	return false, true
 end
 
 local function Revert(saved, keep)
-	local marks, changed = saved.marks, false
+	local marks, changed, left = saved.marks, false, {}
+	local function Back(id, mark)
+		marks[id] = nil
+		if type(mark) == "table" then
+			local wrote, settled = GiveBack(id, mark)
+			changed = wrote or changed
+			if not settled then left[id] = mark end
+		elseif keep then
+			left[id] = mark
+		end
+	end
 	local rows = ROWS[saved.applied] or {}
 	for i = #rows, 1, -1 do
 		local id = Id(rows[i])
-		local mark = marks[id]
-		if type(mark) == "table" then
-			marks[id] = nil
-			changed = GiveBack(id, mark) or changed
-		end
+		if marks[id] ~= nil then Back(id, marks[id]) end
 	end
 	for id, mark in pairs(marks) do
-		if type(mark) == "table" then
-			marks[id] = nil
-			changed = GiveBack(id, mark) or changed
-		end
+		Back(id, mark)
 	end
-	if not keep then saved.marks = {} end
-	log("gave back the " .. tostring(saved.applied) .. " bundle" .. (keep and ", keeping the player's choices for its return" or ""))
+	saved.marks = left
+	if saved.applied ~= NONE then
+		saved.suspended = keep and saved.applied or NONE
+		log("gave back the " .. tostring(saved.applied) .. " bundle" .. (keep and ", keeping the player's choices for its return" or ""))
+	end
+	if next(left) ~= nil then log("kept marks for modules that did not load, to give back when they do") end
 	saved.applied = NONE
 	return changed
 end
@@ -239,18 +261,24 @@ local function Wear(saved, name)
 	end
 	for id, mark in pairs(marks) do
 		if not wanted[id] then
-			marks[id] = nil
-			if type(mark) == "table" then changed = GiveBack(id, mark) or changed end
+			local settled = true
+			if type(mark) == "table" then
+				local wrote
+				wrote, settled = GiveBack(id, mark)
+				changed = wrote or changed
+			end
+			if settled then marks[id] = nil end
 		end
 	end
-	saved.applied = name
+	saved.applied, saved.suspended = name, NONE
 	return changed
 end
 
 local function Body(saved, wanted, preset)
 	local wrote = false
-	if saved.applied ~= NONE and saved.applied ~= wanted then
-		wrote = Revert(saved, preset == saved.applied)
+	if (saved.applied ~= NONE and saved.applied ~= wanted) or (wanted == NONE and Unsettled(saved)) then
+		local name = saved.applied ~= NONE and saved.applied or saved.suspended
+		wrote = Revert(saved, name ~= NONE and preset == name)
 	end
 	if wanted ~= NONE then
 		wrote = Wear(saved, wanted) or wrote
@@ -265,25 +293,25 @@ local function Guarded(fn, ...)
 	return ok and changed == true
 end
 
-local function Pass()
-	local saved = Saved()
-	if not saved then return end
-	local wanted, preset = Live()
+local function Pass(saved, wanted)
+	local _, preset = Live()
 	saved.pending = NONE
 	if Guarded(Body, saved, wanted, preset) then ns.Callbacks.Fire("BundleChanged", saved.applied) end
 end
 
-local function Sync()
+local function Sync(fresh)
 	local saved = Saved()
 	if not saved or hold then return end
-	local wanted = Live()
-	if wanted == NONE and saved.applied == NONE then
+	local wanted, _, target = Live()
+	if not Allowed(saved, wanted, fresh) then wanted = NONE end
+	if not Allowed(saved, target, fresh) then target = NONE end
+	if wanted == NONE and target == NONE and saved.applied == NONE and not Unsettled(saved) then
 		saved.pending = NONE
 		return
 	end
-	if InCombatLockdown() then
-		saved.pending = wanted == NONE and OWED or wanted
-		if not queued then
+	if target ~= wanted or InCombatLockdown() then
+		saved.pending = target ~= NONE and target or OWED
+		if InCombatLockdown() and not queued then
 			queued = true
 			ns.Combat.Queue(function()
 				queued = false
@@ -293,14 +321,14 @@ local function Sync()
 		end
 		return
 	end
-	Pass()
+	Pass(saved, wanted)
 end
 
 function Bundle.Hold(on, wanted)
 	if not on then
 		if hold then
 			hold = nil
-			Sync()
+			Sync(true)
 		end
 		return
 	end
@@ -312,14 +340,17 @@ function Bundle.Hold(on, wanted)
 	local saved = Saved()
 	if not saved then return end
 	wanted = type(wanted) == "string" and wanted or NONE
+	if saved.suspended ~= wanted then saved.suspended = NONE end
 	if saved.applied ~= NONE and saved.applied ~= wanted then
 		if InCombatLockdown() then
 			saved.pending = wanted == NONE and OWED or wanted
 			return
 		end
 		if Guarded(Revert, saved, false) then ns.Callbacks.Fire("BundleChanged", saved.applied) end
-	elseif wanted == NONE and saved.applied == NONE and next(saved.marks) ~= nil then
-		saved.marks = {}
+	elseif wanted == NONE and saved.applied == NONE then
+		for id, mark in pairs(saved.marks) do
+			if mark == false then saved.marks[id] = nil end
+		end
 	end
 end
 
@@ -330,13 +361,16 @@ end
 
 function Bundle.Refresh()
 	local saved = Saved()
-	if not saved then return end
-	if saved.pending ~= NONE or (saved.applied ~= NONE and saved.applied == Live()) then Sync() end
+	if saved and (saved.pending ~= NONE or saved.applied ~= NONE or Unsettled(saved)) then Sync() end
 end
 
 Store.RegisterDefaults(SECTION, Bundle.defaults)
 
 ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
+	if module == "HudStyle" and key == "style" then
+		if InCombatLockdown() then Sync() end
+		return
+	end
 	local keys = BY_KEY[module]
 	if syncing or not (keys and keys[key]) then return end
 	local saved = Saved()

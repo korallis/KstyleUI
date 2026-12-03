@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 68 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 68 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, and a mark for a module that did not load kept until it does.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -163,12 +163,14 @@ end
 
 -- Part 2, the core with the modules' real defaults: the journeys.
 
-local function Boot(saved)
+local function Boot(saved, unloaded)
 	local edit = { saved = {}, active = 1 }
 	local env, K = CoreEnv.New({ saved = saved, setup = function(e) EditModeFake.Install(e, edit) end })
 	for _, entry in ipairs(harvested) do
 		local defaults = CoreEnv.DeepCopy(entry.defaults)
-		if K.Features.modules[entry.name] ~= nil then
+		if unloaded and unloaded[entry.name] then
+			assert(not K.Store.Defaults(entry.name), entry.name .. " stays unloaded")
+		elseif K.Features.modules[entry.name] ~= nil then
 			K.Modules.Register(CoreEnv.Module(entry.name, { defaults = defaults }))
 		else
 			K.Store.RegisterDefaults(entry.name, defaults)
@@ -327,6 +329,100 @@ do
 	assert(Saved(K).applied == "", "the next frame releases the hold and the pass runs")
 	AllDefault(K, "after the released hold")
 	NoErrors(env, K, "FromPreset")
+end
+
+-- Birg picked from Frames in combat: the pass Setup asked for waits for the style, with or without a reload before combat ends.
+for _, reload in ipairs({ true, false }) do
+	local where = "Birg from Frames in combat" .. (reload and ", reloaded" or "")
+	local env, K = Boot()
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	env.SetCombat(true)
+	Apply(env, K, "Birg")
+	assert(K.HudStyle.Current() == "frames" and K.HudStyle.Saved() == "medallions", where .. ": the style waits for combat to end")
+	assert(Saved(K).pending == "Birg" and Saved(K).applied == "", where .. ": the pass Setup asked for is owed while the style waits, got pending " .. tostring(Saved(K).pending))
+	if reload then
+		CoreEnv.Logout(env)
+		env, K = Boot(CoreEnv.DeepCopy(env.KstyleUIDB))
+	else
+		env.SetCombat(false)
+		env.RunTimers()
+	end
+	assert(K.HudStyle.Current() == "medallions" and Saved(K).applied == "Birg" and Saved(K).pending == "", where .. ": the bundle is worn under Medallions")
+	AllBirg(K, where)
+	NoErrors(env, K, where)
+end
+
+-- Frames picked in combat while Birg is worn: the give-back waits for the style, with or without a reload, and keeps the opt-outs for the return.
+for _, reload in ipairs({ true, false }) do
+	local where = "Frames in combat" .. (reload and ", reloaded" or "")
+	local env, K = Boot()
+	Apply(env, K, "Birg")
+	K.Options.Write("ActionBars", "bar1.fade", false)
+	env.SetCombat(true)
+	K.Options.Write("HudStyle", "style", "frames")
+	assert(K.HudStyle.Current() == "medallions" and Saved(K).applied == "Birg" and Saved(K).pending == "-", where .. ": the give-back is owed while the style waits, got pending " .. tostring(Saved(K).pending))
+	if reload then
+		CoreEnv.Logout(env)
+		env, K = Boot(CoreEnv.DeepCopy(env.KstyleUIDB))
+	else
+		env.SetCombat(false)
+		env.RunTimers()
+	end
+	assert(K.HudStyle.Current() == "frames" and Saved(K).applied == "" and Saved(K).pending == "" and Saved(K).suspended == "Birg", where .. ": Frames suspends the bundle")
+	AllDefault(K, where)
+	assert(Saved(K).marks["ActionBars.bar1.fade"] == false, where .. ": the opt-out is kept for the return")
+	K.Options.Write("HudStyle", "style", "medallions")
+	env.RunTimers()
+	assert(Saved(K).applied == "Birg" and Saved(K).suspended == "", where .. ": Medallions resumes the bundle")
+	AllBirg(K, where .. ", resumed", { ["ActionBars.bar1.fade"] = false })
+	NoErrors(env, K, where)
+end
+
+-- A Frames profile switching to a Medallions profile whose preset is Birg but which never wore the bundle wears nothing afresh; Setup.Apply still does.
+do
+	local env, K = Boot()
+	local home = K.Store.ProfileName()
+	K.Options.Write("HudStyle", "style", "frames")
+	env.RunTimers()
+	assert(K.Store.CreateProfile("Old Birg"))
+	K.Store.SetProfile("Old Birg")
+	env.RunTimers()
+	K.Store.Module("Layout").preset = "Birg"
+	K.Store.Module("HudStyle").style = "medallions"
+	K.Store.SetProfile(home)
+	env.RunTimers()
+	assert(K.HudStyle.Current() == "frames", "the home profile is on Frames")
+	K.Store.SetProfile("Old Birg")
+	env.RunTimers()
+	assert(K.HudStyle.Current() == "medallions" and K.Store.Module("Layout").preset == "Birg", "the switch brings Medallions and the Birg preset")
+	assert(Saved(K).applied == "" and Saved(K).pending == "" and next(Saved(K).marks) == nil, "a profile switch does not wear the bundle afresh, got applied " .. tostring(Saved(K).applied))
+	AllDefault(K, "a Frames profile, then a Birg profile with no bundle")
+	Apply(env, K, "Birg")
+	AllBirg(K, "Setup.Apply on that profile")
+	NoErrors(env, K, "profile switch from Frames")
+end
+
+-- A module that did not load keeps its marks through a give-back, and gets its default back when it loads again.
+do
+	local env, K = Boot()
+	Apply(env, K, "Birg")
+	assert(K.Options.Read("Chat", "framing") == "bare", "Birg leaves chat bare")
+	CoreEnv.Logout(env)
+	local env2, K2 = Boot(CoreEnv.DeepCopy(env.KstyleUIDB), { Chat = true })
+	assert(not K2.Store.Defaults("Chat"), "Chat did not load")
+	Apply(env2, K2, "DPS")
+	assert(Saved(K2).applied == "" and K2.Options.Equal(Saved(K2).marks["Chat.framing"], { value = "bare" }), "the mark for a module that did not load is kept")
+	for id, mark in pairs(Saved(K2).marks) do
+		assert(id == "Chat.framing", "only the unloaded module's mark stays: " .. id .. " " .. tostring(mark))
+	end
+	NoErrors(env2, K2, "DPS without Chat")
+	CoreEnv.Logout(env2)
+	local env3, K3 = Boot(CoreEnv.DeepCopy(env2.KstyleUIDB))
+	assert(K3.Options.Read("Chat", "framing") == K3.Options.Default("Chat", "framing"), "chat gets its default back when its module loads again, got " .. tostring(K3.Options.Read("Chat", "framing")))
+	assert(Saved(K3).applied == "" and next(Saved(K3).marks) == nil, "the kept mark is settled")
+	AllDefault(K3, "Birg, DPS without Chat, Chat back")
+	NoErrors(env3, K3, "Chat back")
 end
 
 print("test-setup-bundle: ok")
