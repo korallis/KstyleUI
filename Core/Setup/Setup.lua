@@ -323,6 +323,12 @@ local function WriteEditMode(name, replace, keep)
 	Setup.EditMode.Waiting(name)
 	local backup = ns.Profiles.RestorePoint()
 	Setup.EditMode.Queue(function()
+		if not Setup.EditMode.Current(name) then
+			log("Edit Mode: " .. name .. " is not the preset now, so its layout is not written")
+			if Setup.EditMode.Last().state == "waiting" and Setup.EditMode.Last().name == name then Setup.EditMode.Forget() end
+			EditModeChanged()
+			return
+		end
 		Setup.EditMode.Write(name, Setup.Story(name, GuideLoaded()), replace, keep, backup)
 		EditModeChanged()
 	end, Setup.EditMode.Epoch(true))
