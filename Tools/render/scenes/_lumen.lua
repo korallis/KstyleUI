@@ -229,12 +229,28 @@ function Lumen.Build(state, opts)
 			end
 		end
 	end
+	-- The data bars' environment draws the bare dock's clock and publishes how far it hangs past the dock (DockHang);
+	-- every module built after it takes the hang (base.dockHang, hud.lua's build), and one that stands on it and was
+	-- built before it is drawn again, so the tray and bars stand where the game's one Layout puts them.
+	local HUNG = { "actionbars", "cooldowns" }
 	local built, at = {}, {}
 	for _, name in ipairs(names) do
 		local scene, ns, extra = Hud.Module(name, base)
 		scenes[#scenes + 1] = scene
 		built[name] = { scene = scene, ns = ns, extra = extra }
 		at[name] = #scenes
+		local env = name == "databars" and Hud.envs[scene]
+		local hang = env and env.KstyleUI and env.KstyleUI.Setup.Layouts.DockHang() or 0
+		if hang > 0 then
+			base.dockHang = hang
+			for _, before in ipairs(HUNG) do
+				if built[before] then
+					local again, bns, bextra = Hud.Module(before, base)
+					scenes[at[before]] = again
+					built[before] = { scene = again, ns = bns, extra = bextra }
+				end
+			end
+		end
 	end
 	-- The minimap's corners and the data bars keep clear of the Layout elements beside them, which the game finds in
 	-- its one Layout registry; each module builds in its own environment here, so a module is drawn again with every
@@ -326,8 +342,7 @@ function Lumen.Build(state, opts)
 		local bars = built.databars and Hud.envs[built.databars.scene]
 		merged.dockReach = bars and bars.KstyleUI and bars.KstyleUI.Setup.Layouts.DockReach() or 0
 		-- Birg's line, tray and bars stand higher by however far the bare dock's clock hangs past the margin (DockHang).
-		local hang = bars and bars.KstyleUI and bars.KstyleUI.Setup.Layouts.DockHang() or 0
-		merged.dockHang = hang > 0 and hang or nil
+		merged.dockHang = base.dockHang
 	end
 	merged.slot = slot
 	merged.column = column

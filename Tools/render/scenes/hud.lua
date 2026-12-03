@@ -455,6 +455,12 @@ local function build(env, opts, extra, beforeDraw)
 	if artwork and K.Options.Row("DataBars", "strip.artwork") then K.Options.Write("DataBars", "strip.artwork", artwork) end
 	local placement = os.getenv("RENDER_DATABAR_PLACEMENT")
 	if placement and K.Options.Row("DataBars", "strip.placement") then K.Options.Write("DataBars", "strip.placement", placement) end
+	-- opts.dockHang is how far the bare dock's clock hangs past the dock, as the data bars' environment published it
+	-- (Setup.Layouts.SetDockHang). The game has one Layout, so Birg's line, tray and bars stand on it in every module.
+	if opts.dockHang then
+		K.Setup.Layouts.SetDockHang(opts.dockHang)
+		env.RunTimers()
+	end
 	local previewed = {}
 	for key, size in pairs(opts.sizes or {}) do
 		local el = K and K.Layout and K.Layout.Element and K.Layout.Element(key)
