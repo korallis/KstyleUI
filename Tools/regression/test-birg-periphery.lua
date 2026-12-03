@@ -6,15 +6,16 @@
 -- the tooltip anchor, combat text, focus and focus target, the party stack and the top band's raid and boss frames, on
 -- 16:9, 21:9 and 32:9 and a screen narrower than 16:9, Centred and Spread. On every screen each of these stands on its
 -- place, 17 from the screen's edges, clear of every other element, the four unit discs and the story cards. At
--- 1920x1080 also: Edit Mode's writer hangs the quest tracker 34 above the quest card, sizes Blizzard's meter to the 218
--- x 128 card and keeps the tracked-buff viewers in their slots; the corner row and the debuff row take the bundle's
--- shape and growth, the debuff row resizes about its centre (as KstyleUI_Auras/README.md says); the party's rows are
--- 194 wide with the aura lane outside right, the player first, growing up, at scale 1; the tooltip anchor never lifts;
--- the textures the map, chat, focus, focus target and boss frames show draw on first show; the corner row, the debuff
--- row and the target's debuff row keep their places and restyle nothing while aura data is secret, before the pull, in
--- it and after it, then restyle once it is readable; the medallion, ring and classic map frames leave the aura rows
--- where they are and drop the meters clear of the map, and the square comes back to the same places; Layouts.Story and
--- Layouts.Slot answer the live callers (no style, no root width) as the fit does.
+-- 1920x1080 also: Edit Mode's writer hangs the quest tracker 16 right of and 34 above the quest card, sizes Blizzard's
+-- meter to the 218 x 128 card and keeps the tracked-buff viewers in their slots; the corner row and the debuff row take
+-- the bundle's shape and growth and wrap after its columns, the debuff row resizes about its centre (as
+-- KstyleUI_Auras/README.md says); under Spread the raid and boss frames stay on the HUD width's band; the party's rows
+-- are 194 wide with the aura lane outside right, the player first, growing up, at scale 1; the tooltip anchor never
+-- lifts; the textures the map, chat, focus, focus target and boss frames show draw on first show; the corner row, the
+-- debuff row and the target's debuff row keep their places and restyle nothing while aura data is secret, before the
+-- pull, in it and after it, then restyle once it is readable; the medallion, ring and classic map frames leave the aura
+-- rows where they are and drop the meters clear of the map, and the square comes back to the same places; Layouts.Story
+-- and Layouts.Slot answer the live callers (no style, no root width) as the fit does.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 
@@ -25,8 +26,9 @@ local EPS = 0.01
 -- Section 6: anchor, x, y, width, height for each periphery element, the frame Layout places (the boss frame's top
 -- is lowered by its 12-unit top inset, which Layout.Clamp keeps on the screen). Tiles are how many pixel-snapped
 -- pieces make up the width and height (the aura rows' icons, the party's rows), each adding up to a pixel of
--- snapping. Banded elements stand in the top band, which Centred and Spread move inward on a wide screen: their
--- place is checked at 16:9 only.
+-- snapping. Banded elements stand in the top band: Centred narrows the root to the HUD width's centred band, so they
+-- keep their place on it; Spread gives the root the whole screen and moves the side-anchored ones (raid and boss) in by
+-- the band's inset (Core/Layout/README.md, arrangement).
 local PLACES = {
 	["minimap.main"] = { "TOPRIGHT", -17, -17, 218, 218 },
 	["meters.damage"] = { "TOPRIGHT", -17, -237, 218, 128 },
@@ -89,21 +91,30 @@ local function Point(anchor, l, b, r, t)
 	return x, y
 end
 
+-- The HUD width's band is 21:9, which is 12:5 (Core/Layout/README.md, canvas): under Spread the root is the whole
+-- screen and the band's inset from each side is half of what it leaves over; under Centred the root is the band.
+local CANVAS = 12 / 5
+local function Inset(K, arrangement)
+	local rw, rh = K.Layout.RootSize()
+	return arrangement == "spread" and math.max(0, (rw - rh * CANVAS) / 2) or 0
+end
+
 -- Each periphery element stands on its place: its anchor point within a pixel of the root's same point plus the
--- place's offsets, its size within a pixel per snapped tile, and 17 from every edge of the screen.
-local function CheckPlaces(K, label, sixteen)
+-- place's offsets (a banded one's moved in by the band's inset, within a pixel more for each side's even-pixel
+-- rounding), its size within a pixel per snapped tile, and 17 from every edge of the screen.
+local function CheckPlaces(K, label, band)
 	local rw, rh = K.Layout.RootSize()
 	local tol = K.Scale.Pixel(1) + EPS
 	local rects = {}
 	for key, want in pairs(PLACES) do
 		local r = Rect(K, key)
 		rects[key] = r
-		if sixteen or not want.banded then
-			local px, py = Point(want[1], r.l, r.b, r.r, r.t)
-			local ax, ay = Point(want[1], 0, 0, rw, rh)
-			assert(math.abs(px - (ax + want[2])) <= tol and math.abs(py - (ay + want[3])) <= tol,
-				string.format("%s %s: its %s at %s, %s from the root's, got %.2f, %.2f", label, key, want[1], want[2], want[3], px - ax, py - ay))
-		end
+		local side = want.banded and (want[1]:find("LEFT") and 1 or want[1]:find("RIGHT") and -1) or 0
+		local wx, xtol = want[2] + side * band, side ~= 0 and band > 0 and 2 * tol or tol
+		local px, py = Point(want[1], r.l, r.b, r.r, r.t)
+		local ax, ay = Point(want[1], 0, 0, rw, rh)
+		assert(math.abs(px - (ax + wx)) <= xtol and math.abs(py - (ay + want[3])) <= tol,
+			string.format("%s %s: its %s at %.2f, %s from the root's, got %.2f, %.2f", label, key, want[1], wx, want[3], px - ax, py - ay))
 		if want[4] then
 			local tiles = want.tiles or { 1, 1 }
 			assert(math.abs(r.r - r.l - want[4]) <= tiles[1] * tol and math.abs(r.t - r.b - want[5]) <= tiles[2] * tol,
@@ -191,7 +202,7 @@ do
 			assert(ok and K.Options.Equal(K.Options.Read(row.section, row.key), value), row.section .. "." .. row.key .. ": the bundle wears Birg's value")
 		end
 	end
-	local home = CheckPlaces(K, "1920x1080", true)
+	local home = CheckPlaces(K, "1920x1080", Inset(K))
 	assert(L.BarLift("16:9", "cooldowns.buffs", "medallions", nil, "Birg") == 0, "no slab or crest lift on the tracked buff slot under Birg")
 
 	-- Edit Mode: the tracker hangs 34 above the quest card at the top left, the card ends 16 above the loot feed, Blizzard's
@@ -207,10 +218,12 @@ do
 		assert(math.abs(card.left - EDGE) <= EPS and math.abs(card.top - (rh - 34)) <= EPS and math.abs(card.right - card.left - 278) <= EPS,
 			"the quest card: 278 wide at 17 from the left, 34 under the top")
 		assert(math.abs(card.bottom - (feed.t + 16)) <= tol, string.format("the quest card ends 16 above the loot feed, got %.2f", card.bottom - feed.t))
+		-- SPEC row 17 and Core/Setup/README.md (Apply, step 3): the tracker's TOPLEFT 16 right of the card's left edge
+		-- and 34 above its top, so the tracker skin's glass lands on the card.
 		local tracker = F.Find(layout, F.TRACKER).anchorInfo
-		local place = K.Setup.EditMode.TrackerPlace(card)
-		assert(tracker.point == "TOPLEFT" and tracker.relativeTo == "UIParent" and tracker.relativePoint == "BOTTOMLEFT" and math.abs(tracker.offsetX - place.x * k) <= EPS and math.abs(tracker.offsetY - place.y * k) <= EPS,
-			"the tracker hangs at the quest card's top left")
+		local tx, ty = card.left + 16, card.top + 34
+		assert(tracker.point == "TOPLEFT" and tracker.relativeTo == "UIParent" and tracker.relativePoint == "BOTTOMLEFT" and math.abs(tracker.offsetX / k - tx) <= tol and math.abs(tracker.offsetY / k - ty) <= tol,
+			string.format("the tracker hangs 16 right of the quest card's left edge and 34 above its top, %.2f, %.2f, got %.2f, %.2f", tx, ty, tracker.offsetX / k, tracker.offsetY / k))
 		assert(tracker.offsetY / k <= rh + EPS, "and its top stays on the screen")
 		local meter = F.Find(layout, F.METER)
 		local card2, at = Rect(K, "meters.damage"), meter.anchorInfo
@@ -240,8 +253,8 @@ do
 	do
 		local tol = K.Scale.Pixel(1) + EPS
 		local shapes = {
-			buffs = { anchor = "BOTTOMRIGHT", h = -1, v = 1, count = 32, size = 31, spacing = 2 },
-			debuffs = { anchor = "TOPRIGHT", h = -1, v = -1, count = 8, size = 29, spacing = 6 },
+			buffs = { anchor = "BOTTOMRIGHT", h = -1, v = 1, count = 32, size = 31, spacing = 2, columns = 16 },
+			debuffs = { anchor = "TOPRIGHT", h = -1, v = -1, count = 8, size = 29, spacing = 6, columns = 4 },
 		}
 		for name, want in pairs(shapes) do
 			local desc = Auras.Panel.Group(name)
@@ -252,6 +265,11 @@ do
 				string.format("%s: grows from its %s, got %s %s, %s", name, want.anchor, tostring(container._flow.anchor), tostring(container._flow.horizontal), tostring(container._flow.vertical)))
 			assert(group.maxFrameCount == want.count and math.abs(group.layout.elementWidth - want.size) <= tol and math.abs(group.layout.elementSpacing - want.spacing) <= tol,
 				string.format("%s: %d icons of %s, %s apart, got %s of %.2f, %.2f", name, want.count, want.size, want.spacing, tostring(group.maxFrameCount), group.layout.elementWidth, group.layout.elementSpacing))
+			-- The engine fits as many icons on a line as its maximum line size holds, then wraps: SPEC section 5's
+			-- columns (16 buffs, 4 debuffs) fit and one more does not.
+			local line, w, gap = container._flow.lineSize, group.layout.elementWidth, group.layout.elementSpacing
+			local fits = line and math.floor((line + gap) / (w + gap))
+			assert(fits == want.columns, string.format("%s: the engine wraps after %d icons, got a line of %s that holds %s", name, want.columns, tostring(line), tostring(fits)))
 		end
 		assert(K.Options.Read("Auras", "timer.position") == "center", "the timers sit on the icons")
 		local before = Rect(K, "auras.debuffs")
@@ -437,13 +455,15 @@ do
 end
 collectgarbage("collect")
 
--- 2. The wide screens and one narrower than 16:9: every non-banded place moves with its edge or the centre, the top
--- band stays clear, the party keeps scale 1.
+-- 2. The wide screens and one narrower than 16:9: every place moves with its edge or the centre, the raid and boss
+-- frames stay on the HUD width's band under Spread, the top band stays clear, the party keeps scale 1.
 local function Screen(case)
 	local senv, SK = Boot(case[1], case[2], case[3])
 	local label = string.format("%dx%d %s", case[1], case[2], case[3])
 	assert(SK.Scale.Aspect() == case[4], label .. ": the " .. case[4] .. " class")
-	CheckPlaces(SK, label, false)
+	local inset = Inset(SK, case[3])
+	assert(case[3] ~= "spread" or inset > 100, label .. ": Spread leaves a band inset to move the top band by, got " .. inset)
+	CheckPlaces(SK, label, inset)
 	CheckApart(SK, label)
 	CheckParty(senv, SK, label)
 	NoErrors(senv, SK, label)
