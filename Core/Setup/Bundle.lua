@@ -323,7 +323,19 @@ local function Pass(saved, wanted)
 	if Guarded(Body, saved, wanted, preset) then ns.Callbacks.Fire("BundleChanged", saved.applied) end
 end
 
-local function Sync(fresh)
+local Sync
+
+local function QueueSync()
+	if queued then return end
+	queued = true
+	ns.Combat.Queue(function()
+		queued = false
+		local now = Saved()
+		if now and now.pending ~= NONE then Sync() end
+	end)
+end
+
+function Sync(fresh)
 	local saved = Saved()
 	if not saved or hold then return end
 	local wanted, _, target = Live()
@@ -335,14 +347,7 @@ local function Sync(fresh)
 	end
 	if target ~= wanted or InCombatLockdown() then
 		saved.pending = target ~= NONE and target or OWED
-		if InCombatLockdown() and not queued then
-			queued = true
-			ns.Combat.Queue(function()
-				queued = false
-				local now = Saved()
-				if now and now.pending ~= NONE then Sync() end
-			end)
-		end
+		if InCombatLockdown() then QueueSync() end
 		return
 	end
 	Pass(saved, wanted)
@@ -368,6 +373,7 @@ function Bundle.Hold(on, wanted)
 	if saved.applied ~= NONE and saved.applied ~= wanted then
 		if InCombatLockdown() then
 			saved.pending = wanted == NONE and OWED or wanted
+			QueueSync()
 			return
 		end
 		if Guarded(Revert, saved, false) then ns.Callbacks.Fire("BundleChanged", saved.applied) end

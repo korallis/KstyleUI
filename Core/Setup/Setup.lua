@@ -168,10 +168,24 @@ local function writeLayout(name, only)
 			if not (element and only[element.module] == true) or presetOwns(key:match("^actionbars%.(bar%d)$")) then positions[key] = nil end
 		end
 	end
+	local own = Layouts.StyleFor(name) ~= nil
 	for key, position in pairs(positions) do
 		stored["medallions:" .. key] = nil
 		local done = false
-		if live and Layout.Get(key) ~= nil then
+		if own then
+			if live and type(Layout.Saved) == "function" and type(Layout.Save) == "function" then
+				local entry = Layout.Saved(key)
+				if type(entry) == "table" and (entry.anchor ~= nil or entry.x ~= nil or entry.y ~= nil) then
+					entry.anchor, entry.x, entry.y = nil, nil, nil
+					Layout.Save(key, entry)
+				end
+			elseif type(stored[key]) == "table" then
+				stored[key].anchor, stored[key].x, stored[key].y = nil, nil, nil
+			end
+			position = { width = position.width, height = position.height }
+			done = position.width == nil
+		end
+		if not done and live and Layout.Get(key) ~= nil then
 			local ok, updated = pcall(Layout.Update, key, position, "setup", true)
 			done = ok and updated == true
 			if not done then
@@ -187,10 +201,12 @@ local function writeLayout(name, only)
 				stored[key] = entry
 			end
 			local default = defaults[key]
-			if position.anchor ~= default.anchor or position.x ~= default.x or position.y ~= default.y then
-				entry.anchor, entry.x, entry.y = position.anchor, position.x, position.y
-			else
-				entry.anchor, entry.x, entry.y = nil, nil, nil
+			if not own then
+				if position.anchor ~= default.anchor or position.x ~= default.x or position.y ~= default.y then
+					entry.anchor, entry.x, entry.y = position.anchor, position.x, position.y
+				else
+					entry.anchor, entry.x, entry.y = nil, nil, nil
+				end
 			end
 			if position.width then
 				entry.width, entry.height = position.width, position.height

@@ -307,8 +307,9 @@ end
 
 -- Build(opts) -> the merged scene on the owner's screen after Setup.Apply; opts.layout is DPS, Tank, Healer or Birg,
 -- opts.modules, when given, names the only modules drawn, and opts.live draws the live session's story rail (LIVE).
--- opts.rest draws Birg's fixture at rest (as RENDER_REST=rest or hover); opts.inspect(built, envOf) is handed every
--- module's build and its environment's lookup before the merge, for tests that measure across modules.
+-- opts.rest draws Birg's fixture at rest: RENDER_REST=rest unless the process sets RENDER_REST itself, so the clean
+-- screen is driven (scenes/_rest.lua) and every tween settled, as the rest render draws it; opts.inspect(built, envOf)
+-- is handed every module's build and its environment's lookup before the merge, for tests that measure across modules.
 Reference.GROUP_DAMAGE = {
 	party = {
 		{ "Korallis", "SHAMAN", 1284 }, { "Leduc", "PALADIN", 1102 }, { "Brannoc", "ROGUE", 968 }, { "Ilyra", "MAGE", 655 },
@@ -334,7 +335,9 @@ function Reference.Build(opts)
 	local layout = opts.layout or "DPS"
 	assert(layout == "DPS" or layout == "Tank" or layout == "Healer" or layout == "Birg", "reference layout must be DPS, Tank, Healer or Birg")
 	local birg = layout == "Birg"
-	local rest = os.getenv("RENDER_REST")
+	local previousRest = rawget(_G, "RENDER_REST")
+	if opts.rest == true and (os.getenv("RENDER_REST") or "") == "" then rawset(_G, "RENDER_REST", "rest") end
+	local rest = rawget(_G, "RENDER_REST") or os.getenv("RENDER_REST")
 	local rested = opts.rest == true or rest == "rest" or rest == "hover"
 	local previous, previousMeter = rawget(_G, "RENDER_SCREEN"), rawget(_G, "RENDER_METER_CHOICE")
 	rawset(_G, "RENDER_SCREEN", Reference.SCREEN)
@@ -367,10 +370,14 @@ function Reference.Build(opts)
 		if rest == "rest" or rest == "hover" then
 			state.target, state.targetAuras, state.playerCast = false, nil, false
 		end
-		-- At rest Birg's fight is over: no target, cast or target of target, out of combat, every utility spell ready.
+		-- At rest Birg's fight is over: no target, cast or target of target, out of combat, every spell ready. That takes
+		-- the essential row too: Birg's bundle overflows the spells past its four columns into the tray, which shows
+		-- what cools (utility.onlyCooling), so Rapid Fire still cooling would stand in the clean screen's empty tray.
 		if birg and rested then
 			state.target, state.targetAuras, state.playerCast, state.combat, state.targetTarget = false, nil, false, false, nil
-			state.spec.utility = select(2, Classes.Get(Reference.BIRG.class)).utility
+			local spec = select(2, Classes.Get(Reference.BIRG.class))
+			state.spec.utility, state.spec.essential = spec.utility, {}
+			for i, entry in ipairs(spec.essential) do state.spec.essential[i] = { entry[1], entry[2] } end
 		end
 		if os.getenv("RENDER_EXTRA_BARS") and os.getenv("RENDER_EXTRA_BARS") ~= "off" then
 			state.slots = {}
@@ -451,6 +458,7 @@ function Reference.Build(opts)
 	end)
 	rawset(_G, "RENDER_SCREEN", previous)
 	rawset(_G, "RENDER_METER_CHOICE", previousMeter)
+	rawset(_G, "RENDER_REST", previousRest)
 	if not ok then
 		error(scene, 0)
 	end
