@@ -424,11 +424,44 @@ Birg is the fourth layout card: one line across the middle of the screen, with y
 
 Setup and its settings:
 
-- [ ] 1. On a fresh login, open `/kstyle setup` twice, once with Medallions and once with Frames picked on step 2: step 3 shows five cards (DPS, Tank, Healer, Birg, Light). With General > Big pictures in setup on (the default), the one big picture under the cards shows the card you pick or point at, Birg's always the Medallions one; with it off, the DPS, Tank, Healer and Birg cards each show a small picture. Either way the Light card shows a drawn diagram of its footprint, not a picture. Every picture and diagram draws whole the first time the step shows. At 1280x720 the taller window fits on the screen.
-- [ ] 2. Pick Frames on step 2 and Birg on step 3, then Apply out of combat: you land on Medallions. Then try it twice more, once in combat and once on a boss pull. Before each try, out of combat, apply Frames with DPS and reload, so the change to Medallions and the bundle are both still to come. Then pick Frames and Birg again and press Apply in combat (or as the boss is pulled): it applies once when combat ends, landing on Medallions with Birg's looks, with no "Interface action blocked" message and no new line in the taint log.
+- [ ] 1. Step 3 shows five cards (DPS, Tank, Healer, Birg, Light). On a fresh login, open `/kstyle setup` twice: once with Medallions picked on step 2, once with Frames.
+  - General > Big pictures in setup on (the default): the cards have no pictures. One big picture under them shows the card you pick or point at. Birg's is always the Medallions one. Picking or pointing at Light shows a drawn diagram there instead.
+  - Big pictures off: the DPS, Tank, Healer and Birg cards each show a small picture, and the Light card a small drawn diagram. There is no big preview.
+  - Every picture and diagram draws whole the first time it shows.
+  - At 1280x720 the taller window fits on the screen.
+- [ ] 2. Birg picked from Frames lands on Medallions, out of combat and in it:
+  - Out of combat: pick Frames on step 2 and Birg on step 3, then Apply. You land on Medallions.
+  - Now try it once in combat and once on a boss pull. Before each try, out of combat, apply Frames with DPS and Keyboard, then reload. That way the change to Medallions and Birg's settings are both still to come.
+  - For each try, pick Frames and Gamepad on step 2 and Birg on step 3. Press Apply in combat, or as the boss is pulled.
+  - When combat ends it applies once, landing on Medallions with Birg's looks. There is no "Interface action blocked" message and no new line in the taint log.
+  - Point at bars 1 and 2: each has eight buttons, split into two groups of four. General > Controls shows Gamepad.
 - [ ] 3. Edit Mode (Esc > Edit Mode) has the layout **KstyleUI Birg**: the quest tracker top left, on the screen and clear of the raid frames; Blizzard's buff viewer above the left half of the cooldown row; the damage meter under the map, 218 by 128 units with five rows; the raid warnings lane clear.
 - [ ] 4. Change one Birg setting by hand first, to a value that is neither Birg's nor the setting's default (for example Auras > Buffs > Icon size 40). Then switch Birg to DPS and back, Birg to Frames (General > HUD style) and back, and the Light setup, then Birg, then DPS. Every look comes back each time and your hand-set value survives. A setting turned back to its default by hand, such as Unit Frames > Thin-line frames off, survives the trip to Frames and back, but not a trip to another layout: that trip forgets it, and picking Birg again switches it on. A `/reload`, a relog and a profile switch change nothing.
 - [ ] 5. A Birg profile under Frames draws the DPS layout, with its action bars showing and no Lua error.
+
+The setup window's fixes. These are numbered 27 to 30 because 1 to 26 keep the build specification's numbers. Set the setup window's scale in Layout Mode.
+
+- [ ] 27. Your Controls choice (Keyboard or Gamepad bars) survives Birg:
+  - Pick Gamepad. Apply Birg, then DPS, then Birg. Then switch General > HUD style to Frames and back.
+  - After each step, General > Controls shows Gamepad, and bars 1 and 2 have eight buttons each, split in two.
+  - Repeat with each Apply pressed in combat, and check after combat ends.
+  - With Birg and Gamepad on, switch Action Bars off. Apply DPS from setup with Action Bars left off. `/reload`, then switch Action Bars on: the bars come back as Gamepad.
+  - On a profile that never picked Birg, the Light setup under Medallions still turns both splits off, as it did before.
+- [ ] 28. Birg's drawn diagram is complete. Turn General > Layout pictures in setup off and go to step 3:
+  - Pointing at Birg shows the power orb in the centre, the essential cooldowns as two blocks with a gap between them, the tray at the bottom, and the story space outlined top left.
+  - Point at every card from every other card. Every block draws the first time: the bars and consumables after Birg, Tank's threat block, the story outline after Light.
+  - Known limit: set Centre gap to 0 by hand under Birg, and the diagram still draws two blocks, though Apply keeps your 0. The diagram cannot tell a setting you put back to its default from one you never touched.
+- [ ] 29. Captions fit beside the big picture. Use an ultrawide screen (5120x1440), Interface size Auto, Big pictures on and the setup window's scale at 0.65:
+  - On step 3, point at each layout card, then Centred and Spread.
+  - Each caption (such as "Showing: Centred with the DPS layout") wraps inside its column and stays clear above the hint.
+  - The hint says Birg always uses Medallions, and does not move from card to card. The Centred and Spread cards sit under it.
+  - Repeat with the client in German.
+- [ ] 30. Known limit, not a failure: long words in the setup cards. Five cards are narrower than four, so a long word in a card's note can run past the card's edge. These are headless measurements at Interface size Auto; note how it reads in game, and report anything worse:
+  - German, window scale 0.8, 1080 lines and up: 3 to 6 words, by 8 to 18 units.
+  - German, window scale 0.65, 1080 lines and up: 8 to 10 words, by 35 to 46 units.
+  - French, window scale 0.65, 1080 lines and up: 1 or 2 words, by 9 to 18 units.
+  - Spanish, window scale 0.65, 1080 and 1440 lines: 1 word, by 4 to 6 units.
+  - English, window scale 1 and 1280x720: none.
 
 Orb and bars:
 
