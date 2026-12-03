@@ -80,7 +80,7 @@ Also: nameplates, a damage and threat meter, bags, tooltips, chat and skins for 
 *Blender render of three forged plaques around test renders of the setup and settings windows.*
 
 1. Install it with the CurseForge app, the Wago app or WowUp. By hand, unzip it into `World of Warcraft/_forever_/Interface/AddOns`.
-2. Log in. Pick Medallions or Frames, then a layout: DPS, Tank, Healer or Light. Choose your modules, then click **Apply** and **Reload**.
+2. Log in. Pick Medallions or Frames, then a layout: DPS, Tank, Healer, Birg or Light. Birg always uses Medallions. Choose your modules, then click **Apply** and **Reload**.
 3. `/kstyle` opens the settings, `/kstyle layout` lets you move stuff and `/kb` binds your keys.
 
 Using an AI assistant? `PLAYER_AGENT_GUIDE.md` in the addon's folder tells it how to change your settings safely.

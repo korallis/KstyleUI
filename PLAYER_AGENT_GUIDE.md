@@ -179,7 +179,7 @@ These are real settings with no reference row: the settings window draws `Readab
 | Section | Key | Type | Default | What it does |
 | --- | --- | --- | --- | --- |
 | `Readability` | `preset` | text | `"Standard"` | `"Readable"` grows KstyleUI's shared text sizes and the party and raid rows; `"Standard"` keeps the usual sizes. Picking it in the settings window also sets each module's font sizes to match; writing this key alone does not. |
-| `Layout` | `preset` | text | `"DPS"` | The arrangement the setup chose: `"DPS"`, `"Tank"` or `"Healer"`; the Light setup saves `"DPS"`. With `"Tank"` the threat meter's tank alarm treats you as the tank. Writing this key alone does not apply the arrangement's own settings, such as the threat meter or taller party rows; run `/kstyle setup` to change the arrangement. |
+| `Layout` | `preset` | text | `"DPS"` | The arrangement the setup chose: `"DPS"`, `"Tank"`, `"Healer"` or `"Birg"`; the Light setup saves `"DPS"`. With `"Tank"` the threat meter's tank alarm treats you as the tank. Writing this key alone does not apply the arrangement's own settings, such as the threat meter or taller party rows; run `/kstyle setup` to change the arrangement. `"Birg"` written alone is worse: under Medallions the panels still at their default places move to Birg's, but none of Birg's own settings switch on (the thin-line unit frames, the crest standing alone, the hidden bars, the cooldown tray and the rest of its settings bundle), so its centre pieces overlap. Picking Birg in the setup, or Profiles > New profile from a preset, switches them on and also picks Medallions. |
 
 The account-wide choices live at `KstyleUIDB.account.<key>`, not inside a profile, and apply to every character and profile.
 

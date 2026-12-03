@@ -4,6 +4,7 @@ This folder seeds the top verification journeys for KstyleUI. [The feature map](
 
 - [HUD styles](hud-styles.md): Medallions and Frames, the style switch, the medallion slabs, the crest hub and the move from the removed styles.
 - [Layouts and screens](layouts-and-screens.md): the DPS, Tank and Healer layouts, screen size, and the ultrawide centred and spread arrangements.
+- [The Birg layout](birg-layout.md): the fourth layout, its own places under Medallions, and the settings bundle that switches its looks on and gives them back.
 - [Unit frames and action bars](unitframes-and-actionbars.md): clean bars, cast bars, the action bars, and the Medallions action slab.
 - [Settings and setup](settings-and-setup.md): the first-run setup and the `/kstyle` settings window.
 

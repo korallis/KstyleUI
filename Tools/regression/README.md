@@ -14,7 +14,7 @@ To see a failing test's full output, run that test alone, for example `lua5.1 To
 
 ## HUD reach gate
 
-`test-hud-reach*.lua` runs the full live HUD in all three styles, roles and both arrangements across the four required screens and the existing layout edge cases (378 combinations). It checks visible ornaments, labels, mouse targets and empty-slot reservations against the screen margin and each other. The commented stacking allow list is in `hud_reach_lib.lua`; failures name the pair and the placement fix. `test-hud-saved-columns*.lua` also reloads off-screen and valid player/target positions in every style at the four required sizes, including ultrawide Centred and Spread at scale 0.6, and asserts Store is unchanged. These files are discovered by the normal Lua suite and therefore by `bash scripts/gate.sh`.
+`test-hud-reach*.lua` runs the full live HUD in both HUD styles (Frames and Medallions), the three role layouts and both arrangements across the four required screens and the existing layout edge cases (378 combinations for the roles; the Birg files below add their own). It checks visible ornaments, labels, mouse targets and empty-slot reservations against the screen margin and each other. The commented stacking allow list is in `hud_reach_lib.lua`; failures name the pair and the placement fix. `test-hud-saved-columns*.lua` also reloads off-screen and valid player/target positions in every style at the four required sizes, including ultrawide Centred and Spread at scale 0.6, and asserts Store is unchanged. `test-hud-reach-medallions-birg*.lua` and `test-hud-reach-frames-birg*.lua` run the same check on the Birg layout under each of the two styles (under Frames it is DPS), split by screens and cases to stay inside the CPU budget; a layout of its own drawn in its own style takes no waiver for its invisible bars 1 and 2. The normal Lua suite finds these files, so `bash scripts/gate.sh lua` runs the ones the change reaches, and `lua5.1 Tools/regression/<file>` runs one. Bare `bash scripts/gate.sh` is lint only and runs none of them.
 
 ## Modes
 
@@ -108,7 +108,7 @@ Three test files check properties on random cases instead of fixed ones. `proper
 
 | File | Property | Default cases |
 | --- | --- | --- |
-| `test-property-layout.lua` | At random screens from 1024 x 768 to 7680 x 2160 (4:3, 3:2, 16:10, 16:9, 21:9 and 32:9, and ratios between), Interface sizes, HUD widths, both HUD styles and arrangements, the three layouts and random optional bars, every element Layout places from its defaults (stand-ins of each element's footprint, bar 2 split under Orbs as `Bar:Layout` does, and the quest card) lies on screen with its edges on whole physical pixels, the orbs (placed and clamped as `Orbs.lua` does) lie on screen, and no two elements the fit check keeps apart overlap, the orbs included. | 60 |
+| `test-property-layout.lua` | At random screens from 1024 x 768 to 7680 x 2160 (4:3, 3:2, 16:10, 16:9, 21:9 and 32:9, and ratios between), Interface sizes, HUD widths, both HUD styles and arrangements, the three role layouts (Birg's places are checked on fixed screens by `test-layout-birg.lua`) and random optional bars, every element Layout places from its defaults (stand-ins of each element's footprint, bar 2 split under Orbs as `Bar:Layout` does, and the quest card) lies on screen with its edges on whole physical pixels, the orbs (placed and clamped as `Orbs.lua` does) lie on screen, and no two elements the fit check keeps apart overlap, the orbs included. | 60 |
 | `test-property-pixels.lua` | At random screens and sizes, `Scale.Pixel(1)` is one physical pixel, `Scale.Snap`, `Geometry.Align`, `Geometry.SnapSize` and `Widgets.Snap` give whole pixels and snap a snapped value to itself, no positive size snaps below one pixel, and `Scale.Nearest` gives a whole size step inside the allowed range. | 100 |
 | `test-property-migrations.lua` | Random saved data (missing keys, wrong types, damaged profiles and layouts, any version) loads without an error at the current version (newer data keeps its own), loads again unchanged, and each migration run twice on data aimed at the fields it reads changes nothing the second time. | 80 |
 
@@ -340,6 +340,9 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 | `measure.lua` | Times a call and counts the memory it allocates with the garbage collector stopped, and names the addon lines that allocate. `perf_runner.lua` runs it for each `test-perf*.lua` group. |
 | `perf/` | The combat paths the `test-perf*.lua` groups measure, one file per addon folder, split between them by `perf_runner.lua`. |
 | `property_lib.lua` | The seeded generator and `Property.Check` for the property tests. |
+| `birg_dump.lua` | What the DPS, Tank, Healer and Light layouts resolve to, in named blocks (role, style, screen, state). `test-layout-roles-frozen.lua` and `test-layout-roles-frozen-applied.lua` compare their SHA-256 sums with `fixtures/roles-frozen.tsv`, recorded on `staging` before the Birg layout was built, so a change that moves a role names the block it moved. `lua5.1 Tools/regression/birg_dump.lua --block "<block>"` prints one block for a diff. |
+| `birg_lib.lua` | Shared pieces of the Birg whole-layout tests: protected frames that record calls the game would block in combat, a snapshot of what a layout leaves drawn, and the secret lint over the files the Birg work touches. |
+| `render_birg_lib.lua` | The Birg reference scene's acceptance for the `test-render-scenes-reference-birg*.lua` files: the reference fight drawn under Medallions with Birg's settings bundle worn, strict and in place. |
 | `fixtures/` | Inputs for the tests. luacheck skips this folder. |
 
 ## Taint scan
@@ -407,6 +410,8 @@ Each failure message names the file and line, and the area file to change.
 ## Secret lint
 
 `test-secrets.lua` runs `secret_lint.lua` over every TOC-loaded Lua file outside `Libs/` and fails on any finding. It has no allow-list. When a use is safe, guard it with `issecretvalue`.
+
+`Lint(source, extra)` also treats the functions `extra` names as secret sources. `test-birg-secrets.lua` lints the files the Birg steps added or edited with every source they read whose Forever documentation marks its returns secret: a new file must have no finding, and an edited one no more than `fixtures/birg-secret-baseline.txt` counted on `staging` before the first Birg change.
 
 A secret source is `UnitHealth`, `UnitHealthMax`, `UnitHealthMissing`, `UnitHealthPercent`, `UnitInRange`, `UnitPower`, `UnitPowerMax`, `UnitCastingInfo`, `UnitChannelInfo`, `UnitGetIncomingHeals`, or any `C_UnitAuras` function. A secret value is a local given a secret source's result, directly, through `select` or `pcall`, or from another secret value. Each field of a secret value, such as `aura.duration`, is a secret value too.
 
