@@ -8,7 +8,7 @@ Values are written as Lua, so a font path's backslashes are doubled. A font or t
 
 ## OptionControls
 
-Saved as `KstyleUIDB.profiles[<profile>].OptionControls.<key>`. 2 settings.
+Saved as `KstyleUIDB.profiles[<profile>].OptionControls.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Saved as `KstyleUIDB.profiles[<profile>].OptionControls.<key>`. 2 settings.
 
 ## ProfileTools
 
-Saved as `KstyleUIDB.profiles[<profile>].ProfileTools.<key>`. 4 settings.
+Saved as `KstyleUIDB.profiles[<profile>].ProfileTools.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Saved as `KstyleUIDB.profiles[<profile>].ProfileTools.<key>`. 4 settings.
 
 ## ColorVision
 
-Saved as `KstyleUIDB.profiles[<profile>].ColorVision.<key>`. 1 setting.
+Saved as `KstyleUIDB.profiles[<profile>].ColorVision.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Saved as `KstyleUIDB.profiles[<profile>].ColorVision.<key>`. 1 setting.
 
 ## Appearance
 
-Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`. 49 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`. 49 settings.
 
 ## HudStyle
 
-Saved as `KstyleUIDB.profiles[<profile>].HudStyle.<key>`. 1 setting.
+Saved as `KstyleUIDB.profiles[<profile>].HudStyle.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ Saved as `KstyleUIDB.profiles[<profile>].HudStyle.<key>`. 1 setting.
 
 ## Medallions
 
-Saved as `KstyleUIDB.profiles[<profile>].Medallions.<key>`. 4 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Medallions.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Medallions.<key>`. 4 settings.
 
 ## Widgets
 
-Saved as `KstyleUIDB.profiles[<profile>].Widgets.<key>`. 8 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Widgets.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Widgets.<key>`. 8 settings.
 
 ## Layout
 
-Saved as `KstyleUIDB.profiles[<profile>].Layout.<key>`. 11 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Layout.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Layout.<key>`. 11 settings.
 
 ## LayoutControls
 
-Saved as `KstyleUIDB.profiles[<profile>].LayoutControls.<key>`. 3 settings.
+Saved as `KstyleUIDB.profiles[<profile>].LayoutControls.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ Saved as `KstyleUIDB.profiles[<profile>].LayoutControls.<key>`. 3 settings.
 
 ## Rest
 
-Saved as `KstyleUIDB.profiles[<profile>].Rest.<key>`. 6 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Rest.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -167,7 +167,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Rest.<key>`. 6 settings.
 
 ## OptionsPresentation
 
-Saved as `KstyleUIDB.profiles[<profile>].OptionsPresentation.<key>`. 7 settings.
+Saved as `KstyleUIDB.profiles[<profile>].OptionsPresentation.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ Saved as `KstyleUIDB.profiles[<profile>].OptionsPresentation.<key>`. 7 settings.
 
 ## Setup
 
-Saved as `KstyleUIDB.profiles[<profile>].Setup.<key>`. 7 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Setup.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -195,7 +195,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Setup.<key>`. 7 settings.
 
 ## Integrations
 
-Saved as `KstyleUIDB.profiles[<profile>].Integrations.<key>`. 5 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Integrations.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Integrations.<key>`. 5 settings.
 
 ## Crest
 
-Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 97 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -311,7 +311,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`. 97 settings.
 
 ## ActionBars
 
-Saved as `KstyleUIDB.profiles[<profile>].ActionBars.<key>`. 462 settings.
+Saved as `KstyleUIDB.profiles[<profile>].ActionBars.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -780,7 +780,7 @@ Saved as `KstyleUIDB.profiles[<profile>].ActionBars.<key>`. 462 settings.
 
 ## Auras
 
-Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`. 118 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -905,7 +905,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`. 118 settings.
 
 ## Bags
 
-Saved as `KstyleUIDB.profiles[<profile>].Bags.<key>`. 99 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Bags.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1011,7 +1011,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Bags.<key>`. 99 settings.
 
 ## Chat
 
-Saved as `KstyleUIDB.profiles[<profile>].Chat.<key>`. 72 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Chat.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1090,7 +1090,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Chat.<key>`. 72 settings.
 
 ## CombatText
 
-Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`. 45 settings.
+Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1142,7 +1142,7 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`. 45 settings.
 
 ## Cooldowns
 
-Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 212 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1361,7 +1361,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`. 212 settings.
 
 ## DataBars
 
-Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 216 settings.
+Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -1584,7 +1584,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`. 216 settings.
 
 ## GroupFrames
 
-Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
+Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2099,7 +2099,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`. 508 settings.
 
 ## Meters
 
-Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`. 116 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2222,7 +2222,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`. 116 settings.
 
 ## Minimap
 
-Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2322,7 +2322,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`. 93 settings.
 
 ## Nameplates
 
-Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2627,7 +2627,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`. 298 settings.
 
 ## QoL
 
-Saved as `KstyleUIDB.profiles[<profile>].QoL.<key>`. 124 settings.
+Saved as `KstyleUIDB.profiles[<profile>].QoL.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2758,7 +2758,7 @@ Saved as `KstyleUIDB.profiles[<profile>].QoL.<key>`. 124 settings.
 
 ## Skins
 
-Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`. 72 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2837,7 +2837,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`. 72 settings.
 
 ## Tooltips
 
-Saved as `KstyleUIDB.profiles[<profile>].Tooltips.<key>`. 60 settings.
+Saved as `KstyleUIDB.profiles[<profile>].Tooltips.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -2904,7 +2904,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Tooltips.<key>`. 60 settings.
 
 ## UnitFrames
 
-Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`. 1563 settings.
+Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |

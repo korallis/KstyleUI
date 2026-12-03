@@ -215,7 +215,8 @@ function Guide.Settings(K)
 		Rows(K, module, rows, body, lists)
 		if #body > 0 then
 			out[#out + 1] = "## " .. module .. "\n"
-			out[#out + 1] = format("Saved as `KstyleUIDB.profiles[<profile>].%s.<key>`. %d setting%s.\n", module, #body, #body == 1 and "" or "s")
+			-- No count of the rows: two pull requests adding settings to one section would both rewrite it.
+			out[#out + 1] = format("Saved as `KstyleUIDB.profiles[<profile>].%s.<key>`.\n", module)
 			out[#out + 1] = "| Key | Type | Default | Allowed | Label | Help |"
 			out[#out + 1] = "| --- | --- | --- | --- | --- | --- |"
 			for _, line in ipairs(body) do out[#out + 1] = line end
@@ -228,16 +229,6 @@ function Guide.Settings(K)
 	end
 	out[#out + 1] = ""
 	return concat(out, "\n")
-end
-
-function Guide.Count(K)
-	local count = 0
-	for _, module in ipairs(K.Options.List()) do
-		local body = {}
-		Rows(K, module, K.Options.Get(module), body, { index = {} })
-		count = count + #body
-	end
-	return count
 end
 
 -- Fill(text, name, body) -> text with the lines between "<!-- generated:name -->" and "<!-- /generated:name -->"
@@ -267,7 +258,6 @@ function Guide.Expected()
 		gated = Guide.Gated(K),
 		shown = Guide.Shown(K),
 		modules = Guide.Modules(K),
-		count = format("The reference lists %d settings in %d sections.", Guide.Count(K), #K.Options.List()),
 	}) do
 		guide = assert(Fill(guide, name, body), Guide.GUIDE .. " has no generated:" .. name .. " block")
 	end
