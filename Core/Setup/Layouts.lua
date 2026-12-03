@@ -982,11 +982,11 @@ function Layouts.Get(name)
 	return out
 end
 
-function Layouts.CooldownGrid(key, style)
+function Layouts.CooldownGrid(key, style, saved)
 	style = style or ns.HudStyle.Current()
 	local group = key == "cooldowns.essential" and "essential" or key == "cooldowns.utility" and "utility"
 	if not group then return end
-	local saved = ns.Store and ns.Store.IsLoaded() and ns.Store.Module("Cooldowns") or {}
+	saved = saved or ns.Store and ns.Store.IsLoaded() and ns.Store.Module("Cooldowns") or {}
 	local cfg = type(saved[group]) == "table" and saved[group] or {}
 	local attached, essential = saved.attached ~= false, group == "essential"
 	local stacked = attached and style ~= "frames"
@@ -1092,7 +1092,7 @@ function Layouts.RaidCard(name)
 	return RAID_CARD.width + RAID_CARD.healer, height
 end
 
-function Layouts.Footprint(name, key, class, style, width, height)
+function Layouts.Footprint(name, key, class, style, width, height, cooldowns)
 	local element = byKey[key]
 	if not element or not layouts[name] then
 		return nil
@@ -1104,7 +1104,7 @@ function Layouts.Footprint(name, key, class, style, width, height)
 	end
 	if key == "consumables.bar" then return Layouts.ConsumableFootprint(class, style) end
 	if GRIDS[key] then return Layouts.ActionBarFootprint(class or ns.Scale.Aspect(), key, style) end
-	local size, gap, columns, rows, centre, framed = Layouts.CooldownGrid(key, style)
+	local size, gap, columns, rows, centre, framed = Layouts.CooldownGrid(key, style, cooldowns)
 	if size then
 		local w, h = columns * size + (columns - 1) * gap, rows * size + (rows - 1) * gap
 		if centre > 0 then

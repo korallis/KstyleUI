@@ -1,4 +1,4 @@
--- test-setup-birg.lua: Birg is setup's fifth card (the Birg build specification, step 29). On the ten test screens, at the automatic and the shipped Interface size and the game's UI scale, at window scale 1 and 0.65, with either HUD style picked and the pictures big, small or off, the Birg card shows its name, its note and its picture inside the card, the window stays on screen, and pointing at it shows its Medallions picture or its own diagram (its places at 16:9, its five accented pieces, its story slot top left); a click never writes the HUD style; the HUD style step, the summary and Apply use Medallions for Birg, and picking Frames returns the layout to DPS; every step draws on its first show with Birg picked; each picture path names a shipped file.
+-- test-setup-birg.lua: Birg is setup's fifth card (the Birg build specification, step 29). On the ten test screens, at the automatic and the shipped Interface size and the game's UI scale, at window scale 1 and 0.65, with either HUD style picked and the pictures big, small or off, the Birg card shows its name, its note and its picture inside the card, the window stays on screen, and pointing at it shows its Medallions picture, no narrower than measured at each size (440 or more at Auto and window scale 1; about 375 at 16/19 on 1080 lines, accepted), with a hint that Birg always uses Medallions on standard-width screens, or its own diagram as Apply and its settings bundle leave it (its places at 16:9, its five accented pieces with the power orb on the axis, the essential cooldowns split into two flanks round the centre gap and the framed utility tray, its story slot top left); a click never writes the HUD style; the HUD style step, the summary and Apply use Medallions for Birg, and picking Frames returns the layout to DPS; every step draws on its first show with Birg picked; each picture path names a shipped file.
 local W = dofile("Tools/regression/widget_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local Fake = dofile("Tools/regression/addons_fake.lua")
@@ -11,6 +11,7 @@ local ADDON = "Interface\\AddOns\\KstyleUI\\"
 local SMALL = ADDON .. "Media\\Textures\\LayoutMedallionsBirg.tga"
 local BIG = ADDON .. "Media\\Textures\\Setup\\MedallionsBirg.blp"
 local SLACK = 0.5
+local ORB_KEY = "actionbars.crest"
 local NOTE = "One line across the middle: you, a power orb and your target. Bars hide until pointed at; cooldowns wait in a tray below."
 
 local function Boot(screen, locale)
@@ -62,11 +63,19 @@ end
 
 -- 1. The card at every size the setup renders ----------------------------------------------------------------------
 
+-- picture: the big picture's measured width at each window scale the case checks with Big pictures, so a further loss fails.
 local CASES = {
-	{ 1280, 720, size = "auto" }, { 1366, 768, size = "auto" }, { 1920, 1080, size = "auto" }, { 2560, 1440, size = "auto" }, { 3440, 1440, size = "auto" },
-	{ 3840, 1080, size = "auto" }, { 5120, 1440, size = "auto" }, { 3840, 2160, size = "auto" }, { 2383, 1540, size = "auto" }, { 3456, 2234, size = "auto" },
-	{ 1280, 720 }, { 1920, 1080 }, { 2383, 1540 }, { 1280, 720, uiScale = 1 }, { 1920, 1080, uiScale = 0.64 },
+	{ 1280, 720, size = "auto", picture = { [1] = 467, [0.65] = 475 } }, { 1366, 768, size = "auto", picture = { [1] = 459 } },
+	{ 1920, 1080, size = "auto", picture = { [1] = 456, [0.65] = 274 } }, { 2560, 1440, size = "auto", picture = { [1] = 460 } },
+	{ 3440, 1440, size = "auto", picture = { [0.65] = 262 } }, { 3840, 1080, size = "auto", picture = { [1] = 456 } },
+	{ 5120, 1440, size = "auto", picture = { [0.65] = 463 } }, { 3840, 2160, size = "auto", picture = { [1] = 476 } },
+	{ 2383, 1540, size = "auto", picture = { [0.65] = 252 } }, { 3456, 2234, size = "auto", picture = { [1] = 469 } },
+	{ 1280, 720, picture = { [0.65] = 476 } }, { 1920, 1080, picture = { [1] = 375 } }, { 2383, 1540, picture = { [0.65] = 252 } },
+	{ 1280, 720, uiScale = 1, picture = { [1] = 475 } }, { 1920, 1080, uiScale = 0.64, picture = { [0.65] = 299 } },
 }
+-- What Apply wears for Birg, in reference units: the essential cooldowns' four 32-unit icons split two and two round a
+-- 200-unit centre gap, the utility tray's eight framed icons (477 x 62), and the orb, 98 units at the Minimal look.
+local FLANK, GAP, TRAY, ORB = { 64, 32 }, 200, { 477, 62 }, 98
 for i, screen in ipairs(CASES) do
 	local label = screen[1] .. "x" .. screen[2] .. (screen.size and " Auto" or " 16/19") .. "@" .. string.format("%.2f", screen.uiScale or 768 / 1080)
 	local env, K = Boot(screen)
@@ -121,10 +130,12 @@ for i, screen in ipairs(CASES) do
 					assert(preview.picture:IsVisible() and preview.picture:GetTexture() == BIG, what .. ": pointing at Birg shows its Medallions picture, got " .. tostring(preview.picture:GetTexture()))
 					-- 440 wide at Auto and window scale 1, as test-setup-first-run checks. At window scale 0.65, and at 16/19 on 1080
 					-- and 1440 lines, the reading floor keeps the notes' text at its size, so the cards grow and the picture shrinks
-					-- (372 to 376 wide at 16/19 at scale 1; 401 with staging's four cards).
-					local least = scale == 1 and screen.size == "auto" and 440 or 120
+					-- (375 wide at 16/19 at scale 1; 401 with staging's four cards): the measured width is the floor.
+					local least = screen.picture[scale]
+					assert(least and (least >= 440 or not (scale == 1 and screen.size == "auto")), what .. ": a measured width, 440 or more at Auto and window scale 1")
 					assert(preview:GetWidth() >= least and math.abs(preview:GetWidth() / preview:GetHeight() - 16 / 9) < 0.02 and Inside(preview, panel.pages[3], Pixel(preview, screen[2]) + SLACK), what .. ": the picture is " .. least .. " wide or more, 16:9, inside the page: " .. preview:GetWidth())
 					assert(panel.previewName:GetText():find("Birg", 1, true), what .. ": the caption names Birg")
+					assert(panel.arrangeCards.spread:IsVisible() or panel.layoutHint:GetText():find("Birg always uses Medallions", 1, true), what .. ": the step says Birg's picture is Medallions")
 				elseif mode == "off" then
 					assert(preview:IsVisible() and not preview.picture:IsShown(), what .. ": with pictures off, pointing at Birg draws its diagram")
 					local diagram, own = Layouts.Diagram("Birg")
@@ -147,8 +158,26 @@ for i, screen in ipairs(CASES) do
 							assert(math.abs(rect:GetLeft() - preview:GetLeft() - l * s) <= Pixel(preview, screen[2]) + SLACK and math.abs(l - dl) * s > 4 * Pixel(preview, screen[2]), what .. ": " .. key .. " stands at Birg's own place, not DPS's")
 						end
 					end
-					-- The crest is Action Bars' own element, not one of Layouts.ELEMENTS, so the diagram has no block for it.
-					for key in pairs(accent) do assert(lit[key] or not Layouts.Element(key), what .. ": Birg's " .. key .. " is accented") end
+					-- The crest is Action Bars' own element, not one of Layouts.ELEMENTS: the diagram draws it as the orb.
+					local orb, near = preview.orb, 2 * Pixel(preview, screen[2]) + SLACK
+					local function Near(value, units) return math.abs(value - units * s) <= near end
+					assert(orb:IsShown() and orb.role and Inside(orb, preview), what .. ": the power orb is drawn and accented")
+					assert(Near(orb:GetWidth(), ORB) and Near(orb:GetHeight(), ORB), what .. string.format(": the orb is %d units across, got %.1f", ORB, orb:GetWidth() / s))
+					assert(Near((orb:GetLeft() + orb:GetRight()) / 2 - preview:GetLeft(), Layouts.HEIGHT * 8 / 9) and Near((orb:GetBottom() + orb:GetTop()) / 2 - preview:GetBottom(), Layouts.Metric("Birg", "axis")), what .. ": the orb sits on the axis, mid-screen")
+					lit[ORB_KEY] = true
+					for key in pairs(accent) do assert(lit[key], what .. ": Birg's " .. key .. " is accented") end
+					local left, right, tray
+					for _, rect in ipairs(preview.rects) do
+						if rect.element.key == "cooldowns.essential" then left = rect elseif rect.element.key == "cooldowns.utility" then tray = rect end
+					end
+					right = preview.flank
+					assert(left:IsShown() and right:IsShown(), what .. ": the essential cooldowns are drawn as two flanks")
+					for _, flank in ipairs({ left, right }) do
+						assert(Near(flank:GetWidth(), FLANK[1]) and Near(flank:GetHeight(), FLANK[2]), what .. string.format(": each flank is %d x %d units, got %.1f x %.1f", FLANK[1], FLANK[2], flank:GetWidth() / s, flank:GetHeight() / s))
+					end
+					assert(Near(right:GetLeft() - left:GetRight(), GAP) and math.abs(left:GetBottom() - right:GetBottom()) <= SLACK, what .. string.format(": the flanks stand level round a %d-unit gap, got %.1f", GAP, (right:GetLeft() - left:GetRight()) / s))
+					assert(Near((left:GetLeft() + right:GetRight()) / 2 - preview:GetLeft(), Layouts.HEIGHT * 8 / 9), what .. ": the flanks are centred")
+					assert(Near(tray:GetWidth(), TRAY[1]) and Near(tray:GetHeight(), TRAY[2]), what .. string.format(": the tray is the framed %d x %d, got %.1f x %.1f", TRAY[1], TRAY[2], tray:GetWidth() / s, tray:GetHeight() / s))
 					assert(lit["unitframes.player"] and lit["unitframes.target"] and lit["cooldowns.utility"] and lit["auras.buffs"], what .. ": the line frames, the tray and the corner buffs are accented")
 					local slot = preview.slot
 					assert(slot:IsShown() and slot:GetLeft() - preview:GetLeft() < preview:GetWidth() / 4 and preview:GetTop() - slot:GetTop() < preview:GetHeight() / 8, what .. ": Birg's story slot is outlined top left")

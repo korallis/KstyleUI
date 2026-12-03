@@ -3212,7 +3212,7 @@
 	"Plugin": "插件",
 	"Point at a layout or an arrangement to see it.": "指向布局或布局方式即可查看。",
 	"Point at a layout to preview it.": "指向一个布局即可预览。",
-	"Point at a layout to see it in your HUD style. You can move and resize everything later in Layout Mode: type /kstyle layout.": "指向布局即可按你的HUD风格查看。稍后可在布局模式中移动和缩放一切：输入 /kstyle layout。",
+	"Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout.": "指向布局即可按你的HUD风格查看（Birg 始终使用徽章）。稍后可在布局模式中移动和缩放一切：输入 /kstyle layout。",
 	"Point at your money to see each character's gold and the total.": "指向你的金钱以查看每个角色的金币和总数。",
 	"Point on the other element": "另一元素上的点",
 	"Point on this element": "此元素上的点",

@@ -3219,7 +3219,7 @@ ns.Locale.Add({
 	["Plugin"] = "Complemento",
 	["Point at a layout or an arrangement to see it."] = "Se\195\177ala un dise\195\177o o una disposici\195\179n para verlo.",
 	["Point at a layout to preview it."] = "Se\195\177ala un dise\195\177o para previsualizarlo.",
-	["Point at a layout to see it in your HUD style. You can move and resize everything later in Layout Mode: type /kstyle layout."] = "Se\195\177ala un dise\195\177o para verlo con tu estilo de HUD. Luego puedes mover y redimensionar todo en el modo dise\195\177o: /kstyle layout.",
+	["Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout."] = "Se\195\177ala un dise\195\177o para verlo con tu estilo de HUD (Birg usa siempre Medallones). Luego puedes mover y redimensionar todo en el modo dise\195\177o: /kstyle layout.",
 	["Point at your money to see each character's gold and the total."] = "Se\195\177ala tu dinero para ver el oro de cada personaje y el total.",
 	["Point on the other element"] = "Punto del otro elemento",
 	["Point on this element"] = "Punto de este elemento",

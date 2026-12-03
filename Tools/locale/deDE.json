@@ -3212,7 +3212,7 @@
 	"Plugin": "Plugin",
 	"Point at a layout or an arrangement to see it.": "Zeigt auf ein Layout oder eine Anordnung, um es zu sehen.",
 	"Point at a layout to preview it.": "Zeigt auf ein Layout, um es vorzuschauen.",
-	"Point at a layout to see it in your HUD style. You can move and resize everything later in Layout Mode: type /kstyle layout.": "Zeigt auf ein Layout, um es in eurem HUD-Stil zu sehen. Im Layoutmodus könnt ihr später alles verschieben und skalieren: /kstyle layout.",
+	"Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout.": "Zeigt auf ein Layout, um es in eurem HUD-Stil zu sehen (Birg nutzt immer Medaillons). Im Layoutmodus könnt ihr später alles verschieben und skalieren: /kstyle layout.",
 	"Point at your money to see each character's gold and the total.": "Zeige auf dein Geld, um das Gold jedes Charakters und die Summe zu sehen.",
 	"Point on the other element": "Punkt am anderen Element",
 	"Point on this element": "Punkt an diesem Element",
