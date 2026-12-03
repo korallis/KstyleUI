@@ -698,6 +698,7 @@ local function Build()
 	hub:SetFrameStrata(STRATA)
 	local ring = Widgets.Snap(hub, RING)
 	hub:SetSize(ring, ring)
+	state.ring = ring
 	hub:Hide()
 	hub.top = CreateFrame("Frame", nil, hub)
 	hub.top:SetAllPoints(hub)
@@ -1124,10 +1125,39 @@ function Slab.CrestCanHide()
 	return K.Layout.Rules.Driver(K.Layout.Get(CREST_KEY).shown) ~= nil
 end
 
+function Slab.Crisp()
+	return state.crisp == true
+end
+
+local function Crisp(hub, own)
+	if not (own or state.crisp) then
+		return
+	end
+	state.crisp = own
+	local crest, pixel = Slab.crest, K.Scale.Pixel(1)
+	local unit = pixel / Widgets.ScaleFactor(hub)
+	local side, nudge = state.ring, 0
+	if own then
+		local ring = floor(RING / unit + 0.5)
+		ring = ring - (ring - floor(OPENING / unit + 0.5)) % 2
+		side = ring * unit
+		nudge = (floor(crest:GetWidth() * Widgets.ScaleFactor(crest) / pixel + 0.5) - ring) % 2 * unit / 2
+	end
+	hub:SetSize(side, side)
+	if hub:GetParent() == crest then
+		hub:ClearAllPoints()
+		hub:SetPoint("CENTER", crest, "CENTER", nudge, -nudge)
+	end
+	Widgets.PlaceAgain({ [hub] = true })
+	Widgets.LayoutSlice(hub.seatRing, hub.seat, OPENING / 2, 0)
+end
+
 local function SplitScale(hub)
 	local look = Look()
 	SizeElement()
 	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING * look / 2 + MARGIN) - 2 * MARGIN) / RING / look) * look * (K.Store.Module("ActionBars").slabPrevious.crest or 1))
+	local layouts = Layouts()
+	Crisp(hub, layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset")))
 end
 
 function Slab.CrestMoved()
@@ -1151,9 +1181,9 @@ end
 
 local function OnCrest(hub)
 	local crest = Slab.crest
-	SplitScale(hub)
 	hub:ClearAllPoints()
 	hub:SetPoint("CENTER", crest, "CENTER", 0, 0)
+	SplitScale(hub)
 	crest:SetFrameLevel(K.Scale.Root():GetFrameLevel())
 	hub:SetFrameLevel(crest:GetFrameLevel() + HUB_LIFT)
 	hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
@@ -1417,6 +1447,7 @@ function Slab.Refresh()
 		OnCrest(hub)
 	elseif not (hold or pinned) then
 		hub:SetScale(max(0.01, min(Look(), (gapWidth / unit - 2 * MARGIN) / RING)))
+		Crisp(hub, false)
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
 		hub:SetPoint("CENTER", gap, "TOP", 0, Widgets.Snap(hub, lift))

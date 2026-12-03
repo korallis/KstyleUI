@@ -143,6 +143,11 @@ function Energy.Size()
 			quad = math.min(QUAD, gap * root / own)
 		end
 	end
+	if ns.Slab.Crisp() then
+		local unit = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(hub)
+		local pixels = math.floor(quad / unit + 0.5)
+		quad = (pixels - (pixels - math.floor(hub:GetWidth() / unit + 0.5)) % 2) * unit
+	end
 	if quad ~= state.quad then
 		state.quad = quad
 		K.Widgets.Size(state.flow, quad, quad)
