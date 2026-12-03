@@ -5,7 +5,8 @@
 
 The 16:9 plate is the G4 layout pictures' UI-free crop of the owner's screenshot and the 32:9 plate its UI-free
 treetops; both are darkened to 65% so the HUD reads. Without --plate the committed docs/media/plates/forest-1080.jpg
-stands in: its (0, 0, 1516, 853) is the same forest crop of the same screenshot, so it makes the 16:9 plate only.
+stands in: its (0, 0, 1516, 853) is the same forest crop of the same screenshot, so it makes the 16:9 pictures only.
+Each capture drops the caller's RENDER_* values and sets its own, so a render shell cannot change a picture.
 Each 1920x1080 capture is resampled to 1024x512 and each 5120x1440 capture to 1024x256 (the game stretches them back
 to 16:9 and 32:9) and saved in Media/Textures/Setup/ as an opaque DXT1 BLP2 without mipmaps, the client's own
 compressed format (256 KB or 128 KB each), with its PSNR against the resampled capture printed; standins.py decodes
@@ -122,12 +123,15 @@ def main(argv=None):
     work = args.work or Path(tempfile.mkdtemp(prefix="setup_pictures_"))
     work.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    shots = [shot for shot in SHOTS if not args.only or shot[0] + shot[4] in args.only]
+    with Image.open(args.plate) as image:
+        screens = {"1920x1080"} if image.width == 1920 else set(PLATES)  # a 16:9 plate makes the 16:9 pictures
+    shots = [shot for shot in SHOTS if (shot[0] + shot[4] in args.only if args.only else shot[3] in screens)]
     plates = {screen: plate(args.plate, screen, work) for screen in sorted({shot[3] for shot in shots})}
     subprocess.run([sys.executable, "Tools/render/standins.py", "--quiet"], cwd=ROOT, check=True)
     for style, layout, arrangement, screen, name, size in shots:
         shot = work / f"{style}{name}.png"
-        env = dict(os.environ, RENDER_SCREEN=screen, RENDER_SIZE="auto", RENDER_LAYOUT=layout, RENDER_HUD_STYLE=style,
+        env = {key: value for key, value in os.environ.items() if not key.startswith("RENDER_")}
+        env.update(RENDER_SCREEN=screen, RENDER_SIZE="auto", RENDER_LAYOUT=layout, RENDER_HUD_STYLE=style,
                    RENDER_ORNAMENTS="Full", RENDER_ARRANGEMENT=arrangement, RENDER_BAR3="0",
                    RENDER_MEDALLIONS_STATE="calm" if style == "Medallions" else "")
         ppu = str(int(screen.split("x")[1]) / 1080)
