@@ -11,6 +11,7 @@ local Group = dofile("Tools/regression/group_env.lua")
 local EditMode = dofile("Tools/regression/editmode_fake.lua")
 local Auras = dofile("Tools/regression/auras_env.lua")
 local Hud = dofile("Tools/render/scenes/hud.lua")
+local Png = dofile("Tools/regression/png.lua")
 
 local Reach = {}
 Reach.screens = {
@@ -18,6 +19,25 @@ Reach.screens = {
     {1280,720}, {1366,768}, {2560,1080}, {1452,1089}, {1685,1123}, {2642,1651}, {1280,1024},
     {1920,1200}, {2043,855}, {4236,1495}, {2266,1000}, {3247,1359},
 }
+
+-- The settings the reach check wants after setup: every bar on with its empty slots, the menus revealed, both meter
+-- cards. A layout of its own drawn in its own style may dock the micro menu out of its strip (Birg shows only the
+-- clock); a player can show it again, so the check puts it back with every other mouse target.
+function Reach.Fixture(K, style, layout)
+	for _,bar in ipairs({"bar1","bar2","bar3","bar4","bar5","bar6","pet","stance"}) do
+		K.Options.Write("ActionBars",bar .. ".enabled",true)
+		if bar~="stance" then K.Options.Write("ActionBars",bar .. ".showEmpty",true) end
+	end
+	K.Options.Write("DataBars","menus.always",true)
+	local Layouts=K.Setup.Layouts
+	if Layouts.IsOwn(layout or "DPS") and Layouts.StyleFor(layout)==(style or "medallions") then
+		local modules={}
+		for i,entry in ipairs(K.Options.Read("DataBars","strip.dockModules")) do modules[i]={id=entry.id,shown=entry.shown or entry.id=="micro",zone=entry.zone} end
+		K.Options.Write("DataBars","strip.dockModules",modules)
+	end
+	K.Options.Write("Meters","followRole",false)
+	K.Options.Write("Meters","threat.shown",true)
+end
 
 function Reach.New(width, height, style, layout, saved)
 	return Suite.New(saved, width or 1920, height or 1080, function(e)
@@ -74,13 +94,7 @@ function Reach.New(width, height, style, layout, saved)
 		local choice=K.Setup.NewChoice()
 		choice.hudStyle,choice.layout=style or "medallions",layout or "DPS"
 		assert(K.Setup.Apply(choice),"full HUD setup must apply before login")
-		for _,bar in ipairs({"bar1","bar2","bar3","bar4","bar5","bar6","pet","stance"}) do
-			K.Options.Write("ActionBars",bar .. ".enabled",true)
-			if bar~="stance" then K.Options.Write("ActionBars",bar .. ".showEmpty",true) end
-		end
-		K.Options.Write("DataBars","menus.always",true)
-		K.Options.Write("Meters","followRole",false)
-		K.Options.Write("Meters","threat.shown",true)
+		Reach.Fixture(K,style,layout)
 	end)
 end
 
@@ -138,6 +152,48 @@ function Reach.Populate(env)
 		Hud.PlaceAuras(desc.container,group,group.active,desc.ctx.group.columns)
 		for _,button in ipairs(group.active) do button._aura.icon:SetTexture(env.Secret(135813)); button._aura.timer:SetText("30s") end
 	end
+end
+
+-- Painted(file, rows, columns) -> how far from its cell's centre, as a share of the cell's width, any painted pixel of
+-- an addon file reaches; a flipbook sheet of rows by columns folds into one cell. The crest's class energy turns, so
+-- the reach is a radius.
+local PAINTED = {}
+function Reach.Painted(file, rows, columns)
+	local key = file .. "/" .. rows .. "x" .. columns
+	if not PAINTED[key] then
+		local coverage, w, h = Png.Coverage(file)
+		local cw, ch, most = w / columns, h / rows, 0
+		for y = 0, h - 1 do
+			local row, at = coverage[y], 1
+			local dy = math.abs(y % ch + 0.5 - ch / 2) + 0.5
+			while true do
+				local first, last = row:find("[\1-\255]+", at)
+				if not first then break end
+				for x = first - 1, last - 1 do
+					local dx = math.abs(x % cw + 0.5 - cw / 2) + 0.5
+					local d = dx * dx + dy * dy
+					if d > most then most = d end
+				end
+				at = last + 1
+			end
+		end
+		PAINTED[key] = math.sqrt(most) / cw
+	end
+	return PAINTED[key]
+end
+
+-- Energy(K, item) -> the painted circle of the crest's class energy art (SlabEnergy.lua): the quad's centre and the
+-- art's own reach, which turns round it, as a rect marked circle.
+local function Energy(K, item, file)
+	local name = assert(file:match("Medallions[\\/]Energy[\\/](%w+)%.png$"), "the crest's class energy art is a file under Medallions/Energy")
+	local rows, columns = 1, 1
+	if not name:find("Arcs", 1, true) then rows, columns = K.Tokens.Flipbook("crestEnergy" .. name) end
+	local path = assert(file:gsub("\\", "/"):match("Media/.+$"), "the crest's class energy art is an addon file")
+	local r = item.rect
+	local radius = Reach.Painted(path, rows, columns) * math.max(r[3], r[4])
+	local circle = { r[1] + r[3] / 2 - radius, r[2] + r[4] / 2 - radius, radius * 2, radius * 2 }
+	circle.circle = true
+	return { kind = "painted", file = item.file, rect = circle }
 end
 
 function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
@@ -214,7 +270,14 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 					allowed["actionbars.bar1/actionbars.bar2"],allowed["actionbars.bar1/actionbars.hub"],allowed["actionbars.bar1/databars.xp"],allowed["actionbars.hub/databars.xp"]=true,style=="medallions",style=="medallions",style=="medallions"
 				end
 				choice.hudStyle, choice.layout = style, layout
-				if K.HudStyle.Current()~=style or K.Layout.Setting("preset")~=layout then assert(K.Setup.Apply(choice), "full HUD setup must apply") end
+				-- Setup.Apply puts a layout of its own in its own style, so a style apart from that one is not a reason to apply it
+				-- again; when it is applied, which gives the bars back to the preset's choice, the fixture's settings go back on as
+				-- Reach.New wrote them.
+				local own=K.Setup.Layouts.IsOwn(layout)
+				if K.Layout.Setting("preset")~=layout or not own and K.HudStyle.Current()~=style then
+					assert(K.Setup.Apply(choice), "full HUD setup must apply")
+					if own then Reach.Fixture(K,style,layout) end
+				end
 				-- Setup.Apply puts a layout of its own in its own style; a player who wants another style picks it on
 				-- General afterwards, as here.
 				if K.HudStyle.Current()~=style then
@@ -312,11 +375,16 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 										box[3],box[4]=right-box[1],bottom-box[2]
 									else group.bounds={unpack(r)} end
 							end
+							local ownStyle=K.Setup.Layouts.IsOwn(layout) and K.Setup.Layouts.StyleFor(layout)==style
 							for _, item in ipairs(scene.items) do
 								local key = owner(item.object)
 								local file = item.file or item.path or ""
 								-- Soft lighting/shadows have transparent padding and deliberately bleed; solid ornaments stay checked.
-								if key and not (style=="orbs" and key=="unitframes.player") and not file:find("Shadow",1,true) and not file:find("Glow.png",1,true) and not file:find("PortraitSheen.png",1,true) then add(key,item) end
+								if key and not (style=="orbs" and key=="unitframes.player") and not file:find("Shadow",1,true) and not file:find("Glow.png",1,true) and not file:find("PortraitSheen.png",1,true) then
+									-- A layout of its own sizes its crest's class energy quad to the flank row's gap, which its painted light,
+									-- turning, stops short of: the light is checked as the circle it paints. Elsewhere the quad is checked whole.
+									if ownStyle and key=="actionbars.hub" and file:find("Medallions\\Energy\\",1,true) then add(key,Energy(K,item,file)) else add(key,item) end
+								end
 							end
 							local solver, clicks = Scene.RectSolver(env), {}
 							if style=="medallions" then

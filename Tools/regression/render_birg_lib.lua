@@ -7,13 +7,14 @@
 --   The scene hud_reference.lua builds with RENDER_LAYOUT set to layout, as Tools/render/shoot.sh runs it. envs.unitframes
 --   is the unit frames module's environment, which Reference.Build's opts.inspect hands over before the merge.
 --
--- Birg.Expect(built, width, height, size, keys, clamped) -> K, rootHeight, moved
+-- Birg.Expect(built, width, height, size, keys, clamped, arrangement) -> K, rootHeight, moved
 --   Boots a core environment on a width by height screen at that UI size, wears Birg's bundle rows into its profile
 --   as the scene does (hud.lua, Hud.Bundle), and asserts every built element Layouts.PrepareFits("Birg", ...) places
 --   is within a physical pixel of its declared spot. keys must all be compared. clamped[key] is clamp(left, bottom,
 --   width, height) -> left, bottom, the scene's own Layout.Clamp for an element its owner may clamp: that element must
 --   sit within a physical pixel of where the clamp puts the declared rect, and moved[key] = { dx, dy, top } is how far
---   the clamp moved it and the declared rect's gap under the root's top edge, for the caller to hold.
+--   the clamp moved it and the declared rect's gap under the root's top edge, for the caller to hold. arrangement,
+--   when given, is the saved ultrawide arrangement the scene drew under (RENDER_ARRANGEMENT, centred or spread).
 --
 -- Birg.Check()
 --   The whole acceptance: unknown layouts refused, the scene named Birg, no error line, no strict finding without an
@@ -55,9 +56,10 @@ function Birg.Load(layout)
 	return loader()(), envs
 end
 
-function Birg.Expect(built, width, height, size, keys, clamped)
+function Birg.Expect(built, width, height, size, keys, clamped, arrangement)
 	local env, K = CoreEnv.New({ width = width, height = height, size = size })
 	CoreEnv.Boot(env)
+	if arrangement then K.Options.Write("Layout", "arrangement", arrangement) end
 	K.Store.Module("DataBars").strip = { placement = "dock" }
 	K.Store.Module("Minimap").enabled = true
 	Hud.Bundle(K, "Birg")
@@ -66,6 +68,12 @@ function Birg.Expect(built, width, height, size, keys, clamped)
 	Layouts.SetDockHang(built.dockHang or 0)
 	local rw, rh = K.Layout.RootSize()
 	local positions = Layouts.PrepareFits("Birg", width, height, Layouts.Enabled("Birg")).layout
+	-- Under Spread the group and boss frames stay in the HUD band (Scale.Band, Layout.lua's defaults), as the live
+	-- layout and hud_reach_lib.lua place them; PrepareFits reads the places without the band.
+	local band = K.Scale.Band()
+	for key, position in pairs(positions) do
+		position.x = Layouts.Band(key, position.anchor, position.x, band)
+	end
 	for _, key in ipairs(keys) do
 		assert(positions[key] and built.elements[key], "Birg compares the declared and applied position of " .. key)
 	end

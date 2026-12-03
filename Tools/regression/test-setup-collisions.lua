@@ -7,6 +7,13 @@ K.Store.Module("DataBars").strip = { placement = "rail" }
 local Layouts = K.Setup.Layouts
 local NAMES = rawget(_G, "COLLISION_NAMES") or Layouts.Roles()
 local ROLES = rawget(_G, "COLLISION_NAMES") and {} or NAMES
+-- A twin run for a layout of its own (COLLISION_NAMES) skips the blocks that check one role by name; this file runs them.
+local TWIN = rawget(_G, "COLLISION_NAMES") ~= nil
+-- The possess bar's own top slot: the roles' left edge, or the one the layout under COLLISION_NAMES places it at.
+local POSSESS_LEFT = rawget(_G, "COLLISION_POSSESS_LEFT") or 656
+-- A layout of its own wears its settings bundle into the profile first, as a player who picks it does.
+local boot = rawget(_G, "COLLISION_BOOT")
+if boot then boot(env, K) end
 
 local HEIGHT = Layouts.HEIGHT
 local ASPECTS = { { "16:9", 16 / 9 }, { "16:10", 16 / 10 }, { "21:9", 21 / 9 }, { "the owner's 2383 x 1540", 2383 / 1540 }, { "32:9", 32 / 9 } }
@@ -231,10 +238,12 @@ end
 
 -- Tank's threat card docks beside the damage card at the 180-unit slot width (KstyleUI_Meters/Threat.lua), so Tank fits
 -- the MacBook and 3:2 screens at the size DPS does; a 250-unit plan once capped it at 0.80 at 2383 x 1540.
+if not TWIN then
 for _, screen in ipairs({ { 3456, 2234 }, { 3024, 1964 }, { 2560, 1600 }, { 2383, 1540 }, { 1920, 1200 } }) do
 	local dps = Layouts.ScaleLimit(screen[1], screen[2], "DPS")
 	local tank = Layouts.ScaleLimit(screen[1], screen[2], "Tank")
 	assert(math.abs(tank - dps) < 1e-9, string.format("Tank with both meter cards caps at %.4f at %dx%d, under DPS's %.4f", tank, screen[1], screen[2], dps))
+end
 end
 
 -- The second data bar's spare slot clears the target's medallion on small, MacBook and 3:2 screens, so turning the bar
@@ -253,7 +262,7 @@ end
 
 -- The boss cards hang their debuff row left of the column (the aura room the layouts reserve), so Fits counts it: the
 -- tooltip anchor 40 units left of the cards meets the row; clear of the row it fits.
-do
+if not TWIN then
 	local positions = Layouts.Positions("DPS", "medallions", "16:9")
 	local base, boss = Layouts.Element("unitframes.boss"), positions["unitframes.boss"]
 	local cards = Layouts.Style("DPS", "unitframes.boss").width
@@ -266,7 +275,7 @@ do
 end
 
 -- The boss frames tighten the Healer cap at 1080p; compare enabled sets on either side of that boundary.
-do
+if not TWIN then
 	local enabled = Layouts.Enabled("Healer")
 	enabled["unitframes.boss"] = false
 	assert(Layouts.Fits("Healer", 1920, 1080, 0.9685, enabled), "hidden boss frames must not collide at a size above their own cap")
@@ -274,7 +283,7 @@ do
 	assert(Layouts.ScaleLimit(1920, 1080, "Healer") < Layouts.ScaleLimit(1920, 1080, "Healer", enabled), "the cache distinguishes enabled-element sets")
 end
 
-do
+if not TWIN then
 	local profile = Profile("Tank", 1.5)
 	local active = Layouts.Enabled("Tank", profile)
 	assert(active["unitframes.focus"] and active["unitframes.boss"] and active["meters.threat"], "enabled situational frames always count, without querying their current visibility")
@@ -294,7 +303,7 @@ end
 
 -- A chosen size is the player's: showing boss frames that tighten the screen's fit, in or out of combat, leaves it alone with
 -- no chat line, and a profile switch applies that profile's own size. The HUD once shrank to the fit and said so in chat.
-do
+if not TWIN then
 	local function Boss(requested, shown)
 		local profile = Profile("Healer", requested)
 		profile.UnitFrames.boss.enabled = shown
@@ -344,7 +353,7 @@ end
 
 -- Only the shared micro/bags dock edge (one pixel) and bar 1 on the player frame in the joined Medallions slab where only
 -- rounding makes them meet (under a pixel) get a contact allowance, never a general overlap tolerance.
-do
+if not TWIN then
 	local get = Layouts.Positions
 	local k = 0.6
 	local overlapPixels = 1
@@ -366,7 +375,7 @@ end
 
 -- The original owner-window failure must remain a failure before the service applies the cap. Since KSTY-57 the
 -- Healer group frames sit at the top left, so the boss column, which grows up from its foot, reaches the top edge.
-do
+if not TWIN then
 	local low, high = K.Scale.DEFAULT_USER_SCALE, K.Scale.MAX_USER_SCALE
 	for _ = 1, 60 do
 		local mid = (low + high) / 2
@@ -387,7 +396,7 @@ do
 end
 
 -- A chosen size stays as chosen through display and preset changes, which never rewrite it.
-do
+if not TWIN then
 	local screen = { 2383, 1540 }
 	local menv, MK = CoreEnv.New({
 		width = screen[1], height = screen[2], fit = true,
@@ -409,7 +418,7 @@ do
 end
 
 -- The options control offers every step up to the largest Interface size, past the screen's fit, and shows the applied size.
-do
+if not TWIN then
 	local O = dofile("Tools/regression/options_env.lua")
 	local oenv, OK, ons = O.New({
 		width = 2383, height = 1540, fit = true,
@@ -624,7 +633,7 @@ for _, name in ipairs(NAMES) do
 				local r = { Layouts.Rect({ width = w, height = h }, layout[element.key], width, HEIGHT) }
 				local where = string.format("%s at %s: %s (%.0f,%.0f-%.0f,%.0f)", name, aspect[1], element.key, r[1], r[2], r[3], r[4])
 				if element.key == "actionbars.possess" then
-					assert(math.abs(r[1] - 656) < 1e-6 and math.abs(r[4] - (HEIGHT - 17)) < 1e-6, where .. " keeps its separate top slot beside the raid")
+					assert(math.abs(r[1] - POSSESS_LEFT) < 1e-6 and math.abs(r[4] - (HEIGHT - 17)) < 1e-6, where .. " keeps its separate top slot beside the raid")
 				else
 					assert(not (overlap(r, column) and r[4] > sigilTop), where .. " stands in the centre column above the sigil's top " .. sigilTop)
 				end
@@ -638,7 +647,7 @@ end
 -- An action bar's footprint is the grid its preset writes (round 5, Fable #2: the pet bar was planned as two rows of
 -- five while the bar drew one row of ten, so its first button sat on the chat card). Each bar the layouts place, at
 -- the rows and buttons Apply writes and the action bars' own defaults, is exactly the footprint the layouts plan.
-do
+if not TWIN then
 	local A = dofile("Tools/regression/actionbars_env.lua")
 	local aenv, AK, ans = A.New()
 	A.Enable(aenv, AK)
