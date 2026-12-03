@@ -1,4 +1,4 @@
--- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect, every shown frame and region under each element as drawn, part by part (birg_lib.lua, Birg.Drawn), and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves, and leaving Birg for Light leaves the active and saved Edit Mode layouts as Birg left them), -combat and -combat-healer-light (the same journeys picked in combat).
+-- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect, every shown frame and region under each element as drawn, part by part (birg_lib.lua, Birg.Drawn), and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside, which leaving Birg keeps as Birg left it); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves, and leaving Birg for Light leaves the active and saved Edit Mode layouts as Birg left them), -combat and -combat-healer-light (the same journeys picked in combat).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
@@ -80,6 +80,14 @@ local function EditModeState()
 	return table.concat(out, "\n") .. "\n"
 end
 
+-- Birg's own Edit Mode layout alone: leaving Birg, for any layout and in combat too, must not restyle it for the
+-- values its bundle has just given back.
+local function BirgEditMode()
+	for line in Birg.Snapshot(K, edit, {}):gmatch("[^\n]+") do
+		if line:find('^editmode layout "KstyleUI Birg"') then return line end
+	end
+end
+
 local function Differ(a, b)
 	local left, right = {}, {}
 	for line in a:gmatch("[^\n]+") do left[line] = true end
@@ -128,6 +136,8 @@ for _, layout in ipairs(RUN.layouts) do
 		assert(K.Layout.Rect("unitframes.player") ~= nil, where .. ": the player frame stands")
 		-- Light leaves Edit Mode out of its snapshot, as Birg's pick changed it; leaving Birg for Light must not change it.
 		local held = light and EditModeState()
+		local own = BirgEditMode()
+		assert(own, where .. ": picking Birg writes its own Edit Mode layout")
 		if combat then env.SetCombat(true) end
 		Apply(layout)
 		if combat then
@@ -141,6 +151,8 @@ for _, layout in ipairs(RUN.layouts) do
 			local now = EditModeState()
 			assert(now == held, where .. ": leaving Birg for Light keeps Edit Mode as Birg left it:\n" .. Differ(held, now))
 		end
+		local kept = BirgEditMode()
+		assert(kept == own, where .. ": leaving Birg keeps Birg's own Edit Mode layout as Birg left it:\n" .. Differ(own, kept or ""))
 		local after = Snap(light)
 		assert(after == before, where .. ": leaves the layout as it found it:\n" .. Differ(before, after))
 		-- Every element's rect is in the snapshot; inside it, each shown frame and region must draw where it drew too.
