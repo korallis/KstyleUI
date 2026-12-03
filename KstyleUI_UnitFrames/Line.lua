@@ -215,7 +215,7 @@ end
 
 local function Mark(view, classification)
 	local mark = view.lineRank
-	local spec = view.kind ~= "player" and view.medallion and Settings.Module().lineRank ~= false and not IsSecret(classification) and RANK[classification]
+	local spec = view.kind ~= "player" and view.medallion and view.s and view.s.lineRank and not IsSecret(classification) and RANK[classification]
 	if not spec then
 		if mark then
 			mark:Hide()
@@ -249,7 +249,7 @@ function Line.Rank(view, unit)
 	if view.form ~= "line" or not view.medallion then
 		return
 	end
-	if view.kind == "player" or Settings.Module().lineRank == false or type(UnitClassification) ~= "function" then
+	if view.kind == "player" or not (view.s and view.s.lineRank) or type(UnitClassification) ~= "function" then
 		Mark(view, nil)
 		return
 	end

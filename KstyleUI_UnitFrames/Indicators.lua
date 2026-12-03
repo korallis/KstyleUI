@@ -672,7 +672,7 @@ local function ExtraAtlas(view, unit, sample)
 		end
 		return MOOD[mood]
 	end
-	if not s.elite or view.kind == "player" or view.form == "line" and Settings.Module().lineRank ~= false or not s.eliteInstances and InGroupInstance() then
+	if not s.elite or view.kind == "player" or view.form == "line" and s.lineRank or not s.eliteInstances and InGroupInstance() then
 		return nil
 	end
 	local rank = sample or UnitClassification and UnitClassification(unit)

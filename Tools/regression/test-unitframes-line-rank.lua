@@ -1,4 +1,4 @@
--- test-unitframes-line-rank.lua: the thin-line frames' rank marks (UnitFrames lineRank, on by default, its row shown under Medallions while Thin-line frames is on). An elite or rare elite wears the Elite collar in gilt, a rare the Elite collar in steel and a world boss the Boss collar in bright gilt, drawn behind the disc by the medallion (BACKGROUND, sublevel -7) on a square quad 1.6 times the disc, centred, a whole number of pixels with the disc's parity so its edges sit on pixel lines at every interface scale. A right-hand disc (target, target of target) wears Elite as baked, open toward the lane; the pet's left-hand disc wears it mirrored. A normal unit, a secret classification and the player wear none; the mark follows UNIT_CLASSIFICATION_CHANGED and a resize. A Boss mark moves the name clear of its ring, measured from the collar as drawn: its end stands 44/56 of the snapped collar's half-size from the snapped disc's centre (9 units outside a 70-unit disc), on the nearest pixel line away from the disc, at seven interface scales, on a grown disc and on the pet's left-hand disc; the room comes back when it goes. At Birg's places the target's and its target's collars, any ranks together, never meet nor reach the other's disc, with room for snapping. While marks are on the line skips the game's elite icon; switched off, the mark goes and the icon returns; a slab never wears a mark. A target acquired while its frame is hidden, in and out of combat, draws its mark on first show, and so does a rank that changes while the frame is hidden. The settings preview paints the sample's mark. Nothing is built for a normal target or while the switch is off.
+-- test-unitframes-line-rank.lua: the thin-line frames' rank marks (UnitFrames lineRank, on by default, its row shown under Medallions while Thin-line frames is on). An elite or rare elite wears the Elite collar in gilt, a rare the Elite collar in steel and a world boss the Boss collar in bright gilt, drawn behind the disc by the medallion (BACKGROUND, sublevel -7) on a square quad 1.6 times the disc, centred, a whole number of pixels with the disc's parity so its edges sit on pixel lines at every interface scale. A right-hand disc (target, target of target) wears Elite as baked, open toward the lane; the pet's left-hand disc wears it mirrored. A normal unit, a secret classification and the player wear none; the mark follows UNIT_CLASSIFICATION_CHANGED and a resize. A Boss mark moves the name clear of its ring, measured from the collar as drawn: its end stands 44/56 of the snapped collar's half-size from the snapped disc's centre (9 units outside a 70-unit disc), on the nearest pixel line away from the disc, at seven interface scales, on a grown disc and on the pet's left-hand disc; the room comes back when it goes. At Birg's places the target's and its target's collars, any ranks together, never meet nor reach the other's disc, and no other Birg element (the tracked buff bars and the target's cast bar beside the Boss ring among them) meets any collar at 16:9, 21:9 or 32:9, with room for snapping. While marks are on the line skips the game's elite icon; switched off, the mark goes and the icon returns; a slab never wears a mark. Switched either way in combat, the target's mark and elite icon and the target of target's mark all wait for the queued restyle at the end of combat, whatever rank events come first. A target acquired while its frame is hidden, in and out of combat, draws its mark on first show, and so does a rank that changes while the frame is hidden. The settings preview paints the sample's mark. Nothing is built for a normal target or while the switch is off.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 local env, K, ns = U.New({
@@ -284,6 +284,47 @@ do
 			end
 		end
 	end
+	-- No other Birg element meets a collar either, at all three classes: the tracked buff bars (two bars, the default,
+	-- fill the footprint; more grow up, away from the ring) and the target's cast bar stand beside the target's Boss
+	-- ring. Each rectangle is grown by the same 1.6-unit snap on every side.
+	local CANVAS = { ["16:9"] = 2048, ["21:9"] = 2752, ["32:9"] = 4096 }
+	local tested = 0
+	for _, class in ipairs(L.ASPECTS) do
+		local width = assert(CANVAS[class], "a canvas width for " .. class)
+		local discs = {}
+		for _, kind in ipairs({ "target", "targettarget", "pet" }) do
+			local key = "unitframes." .. kind
+			local place = L.Place("Birg", "medallions", class, key)
+			local w, h, ox, oy = L.Footprint("Birg", key, class, "medallions")
+			local l, b, r, t = L.Rect({ key = key, width = w, height = h, offsetX = ox, offsetY = oy }, place, width, 1152, "medallions")
+			local right = LINE[kind].side == "RIGHT"
+			discs[kind] = { x = right and r - PAD.centre or l + PAD.centre, y = (b + t) / 2, d = LINE[kind].d, mirror = not right }
+		end
+		for _, el in ipairs(L.ELEMENTS) do
+			local place = L.Place("Birg", "medallions", class, el.key)
+			local w, h, ox, oy = L.Footprint("Birg", el.key, class, "medallions")
+			if place and w and h then
+				local l, b, r, t = L.Rect({ key = el.key, width = w, height = h, offsetX = ox, offsetY = oy }, place, width, 1152, "medallions")
+				l, b, r, t = l - NEAR, b - NEAR, r + NEAR, t + NEAR
+				for kind, disc in pairs(discs) do
+					if el.key ~= "unitframes." .. kind then
+						local side = disc.d / 0.625 + GROW
+						local x0, x1, y0, y1 = math.max(l, disc.x - side / 2), math.min(r, disc.x + side / 2), math.max(b, disc.y - side / 2), math.min(t, disc.y + side / 2)
+						for _, name in ipairs({ "Elite", "Boss" }) do
+							local ink = Ink(name, disc, side)
+							for x = x0, x1, STEP do
+								for y = y0, y1, STEP do
+									assert(not ink(x, y), string.format("Birg %s: the %s's %s collar meets %s at %.2f, %.2f", class, kind, name, el.key, x, y))
+								end
+							end
+						end
+						tested = tested + 1
+					end
+				end
+			end
+		end
+	end
+	assert(tested > 100, "Birg: every placed element is tested against each collar, got " .. tested)
 end
 
 -- A resize re-places the mark for the new disc.
@@ -333,6 +374,42 @@ do
 	assert(target.form == "line" and Shown(target), "the line again wears its mark")
 	Write("target.elite", false)
 	noErrors("switches")
+end
+
+-- Switched in combat: the switch waits for the queued restyle, which applies it to every line frame at once. Until
+-- combat ends a rank event on the target keeps its mark and keeps the game's elite icon away, and the target of target
+-- keeps its mark too; then both marks go and the icon returns. Switched on again in combat, the same holds the other way.
+do
+	local tot = View("targettarget")
+	local function Icon() return target.extraIcon ~= nil and target.extraIcon:IsShown() end
+	Write("target.elite", true)
+	Classify("target", "elite")
+	Classify("targettarget", "rare")
+	assert(Shown(target) and Shown(tot) and not Icon(), "before the switch both frames wear their marks and no elite icon")
+	env.SetCombat(true)
+	Write("lineRank", false)
+	Classify("target", "worldboss")
+	assert(Shown(target) and target.lineRank:GetTexture() == Tokens.Texture("medRankBoss"), "switched off in combat, a rank event keeps the target's mark until combat ends")
+	assert(not Icon(), "switched off in combat, a rank event does not bring the target's elite icon back before combat ends")
+	assert(Shown(tot), "switched off in combat, the target of target keeps its mark until combat ends")
+	Classify("targettarget", "elite")
+	assert(Shown(tot) and Shown(target) and not Icon(), "switched off in combat, a target of target change keeps both marks until combat ends")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not Shown(target) and not Shown(tot), "when combat ends the switch takes both marks away")
+	assert(Icon(), "when combat ends the target's elite icon returns")
+	Near(target.geometry.nameRoom, target.geometry.lineRoom, "when combat ends the boss name gets its full room back")
+	env.SetCombat(true)
+	Write("lineRank", true)
+	Classify("target", "elite")
+	assert(not Shown(target) and Icon(), "switched on in combat, a rank event keeps the elite icon and draws no mark until combat ends")
+	Classify("targettarget", "rare")
+	assert(not Shown(tot) and not Shown(target) and Icon(), "switched on in combat, a target of target change draws no mark until combat ends")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(Shown(target) and Shown(tot) and not Icon(), "when combat ends both frames wear their marks and the elite icon goes")
+	Write("target.elite", false)
+	noErrors("switched in combat")
 end
 
 -- Nothing is built while the switch is off.
@@ -407,4 +484,4 @@ do
 	noErrors("preview")
 end
 
-print("ok unitframes line rank: ranks, tints, quad, parity, mirror, boss inset, secret, switches, first show, preview")
+print("ok unitframes line rank: ranks, tints, quad, parity, mirror, boss inset, Birg places, secret, switches, switched in combat, first show, preview")

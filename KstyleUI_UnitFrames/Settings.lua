@@ -790,6 +790,7 @@ function Settings.Snapshot(kind)
 	if s.healthDecimal and m.healthDecimalTrim == true then s.healthDecimal = s.healthDecimal == 2 and -2 or -1 end
 	s.healthValues = kind == "boss" and m.healthDecimalBoss == true and m.healthDecimalPercentOnly == false
 	s.singleSlabLevel = m.singleSlabLevel ~= false
+	s.lineRank = m.lineRank ~= false
 	s.fittedSlabs = Settings.Fitted(kind)
 	s.textOptions = fonts.name.textFormat ~= "" or fonts.health.textFormat ~= "" or fonts.name.colorMode ~= "" or fonts.health.colorMode ~= ""
 	for key, default in pairs(d) do
