@@ -1,19 +1,20 @@
 -- test-birg-periphery.lua: the Birg layout's periphery as the real addon draws it (the Birg build specification,
 -- section 6, and the periphery plan). Every addon is booted, Birg is picked through Setup.Apply under Medallions, so
 -- the bundle is worn and the crest stands free (its lift is live), and each place is read back from Layout.Rect, never
--- from the place table: the square map, the damage and threat meters under it, the corner buffs growing left then up,
--- the player's debuffs under the player line, bare chat and the loot feed, the tooltip anchor, combat text, focus and
--- focus target, the party stack and the top band's raid and boss frames, on 16:9, 21:9 and 32:9 and a screen narrower
--- than 16:9, Centred and Spread. On every screen each of these stands on its place, 17 from the screen's edges, clear
--- of every other element, the four unit discs and the story cards. At 1920x1080 also: Edit Mode's writer hangs the
--- quest tracker 34 above the quest card, sizes Blizzard's meter to the 218 x 128 card and keeps the tracked-buff viewers
--- in their slots; the corner row and the debuff row take the bundle's shape and growth, the debuff row resizes about
--- its centre (as KstyleUI_Auras/README.md says); the party's rows are 194 wide with the aura lane outside right, the
--- player first, growing up, at scale 1; the tooltip anchor never lifts; the corner row, the debuff row and the target's
--- debuff row keep their places and restyle nothing while aura data is secret, then restyle once it is readable; every
--- texture they show draws on first show; the medallion, ring and classic map frames leave the aura rows where they are
--- and drop the meters clear of the map, and the square comes back to the same places; Layouts.Story and Layouts.Slot
--- answer the live callers (no style, no root width) as the fit does.
+-- from the place table, and its frame is measured to stand there: the square map, the damage and threat meters under
+-- it, the corner buffs growing left then up, the player's debuffs under the player line, bare chat and the loot feed,
+-- the tooltip anchor, combat text, focus and focus target, the party stack and the top band's raid and boss frames, on
+-- 16:9, 21:9 and 32:9 and a screen narrower than 16:9, Centred and Spread. On every screen each of these stands on its
+-- place, 17 from the screen's edges, clear of every other element, the four unit discs and the story cards. At
+-- 1920x1080 also: Edit Mode's writer hangs the quest tracker 34 above the quest card, sizes Blizzard's meter to the 218
+-- x 128 card and keeps the tracked-buff viewers in their slots; the corner row and the debuff row take the bundle's
+-- shape and growth, the debuff row resizes about its centre (as KstyleUI_Auras/README.md says); the party's rows are
+-- 194 wide with the aura lane outside right, the player first, growing up, at scale 1; the tooltip anchor never lifts;
+-- the textures the map, chat, focus, focus target and boss frames show draw on first show; the corner row, the debuff
+-- row and the target's debuff row keep their places and restyle nothing while aura data is secret, before the pull, in
+-- it and after it, then restyle once it is readable; the medallion, ring and classic map frames leave the aura rows
+-- where they are and drop the meters clear of the map, and the square comes back to the same places; Layouts.Story and
+-- Layouts.Slot answer the live callers (no style, no root width) as the fit does.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 
@@ -65,10 +66,20 @@ local function Boot(width, height, arrangement, edit)
 	return env, K
 end
 
+-- An element's rectangle as its frame stands, in the root's units: Layout.Rect computes where Layout means to put it,
+-- so the frame is measured and must agree with it, and the measured bounds are what every check reads.
 local function Rect(K, key)
 	local l, b, w, h = K.Layout.Rect(key)
 	assert(l and b and w and h, key .. ": Layout places it")
-	return { l = l, b = b, r = l + w, t = b + h, key = key }
+	local frame, root = K.Layout.Element(key).frame, K.Scale.Root()
+	local k = frame:GetEffectiveScale() / root:GetEffectiveScale()
+	local fl, fb = frame:GetLeft(), frame:GetBottom()
+	assert(fl and fb, key .. ": its frame is anchored")
+	fl, fb = fl * k - root:GetLeft(), fb * k - root:GetBottom()
+	local fw, fh = frame:GetWidth() * k, frame:GetHeight() * k
+	assert(math.abs(fl - l) <= EPS and math.abs(fb - b) <= EPS and math.abs(fw - w) <= EPS and math.abs(fh - h) <= EPS,
+		string.format("%s: the frame stands where Layout puts it, %.2f, %.2f, %.2f x %.2f, got %.2f, %.2f, %.2f x %.2f", key, l, b, w, h, fl, fb, fw, fh))
+	return { l = fl, b = fb, r = fl + fw, t = fb + fh, key = key }
 end
 
 -- The point of a rectangle (or of the root, for a place) an anchor names.
@@ -198,12 +209,14 @@ do
 		assert(math.abs(card.bottom - (feed.t + 16)) <= tol, string.format("the quest card ends 16 above the loot feed, got %.2f", card.bottom - feed.t))
 		local tracker = F.Find(layout, F.TRACKER).anchorInfo
 		local place = K.Setup.EditMode.TrackerPlace(card)
-		assert(tracker.point == "TOPLEFT" and tracker.relativePoint == "BOTTOMLEFT" and math.abs(tracker.offsetX - place.x * k) <= EPS and math.abs(tracker.offsetY - place.y * k) <= EPS,
+		assert(tracker.point == "TOPLEFT" and tracker.relativeTo == "UIParent" and tracker.relativePoint == "BOTTOMLEFT" and math.abs(tracker.offsetX - place.x * k) <= EPS and math.abs(tracker.offsetY - place.y * k) <= EPS,
 			"the tracker hangs at the quest card's top left")
 		assert(tracker.offsetY / k <= rh + EPS, "and its top stays on the screen")
 		local meter = F.Find(layout, F.METER)
-		local card2 = Rect(K, "meters.damage")
-		assert(math.abs(meter.anchorInfo.offsetX / k - card2.l) <= tol and math.abs(meter.anchorInfo.offsetY / k - card2.t) <= tol,
+		local card2, at = Rect(K, "meters.damage"), meter.anchorInfo
+		assert(at.point == "TOPLEFT" and at.relativeTo == "UIParent" and at.relativePoint == "BOTTOMLEFT" and meter.anchorInfo2 == nil and meter.isInDefaultPosition == false,
+			string.format("Blizzard's meter hangs by its TOPLEFT from UIParent's BOTTOMLEFT, got %s from %s's %s", tostring(at.point), tostring(at.relativeTo), tostring(at.relativePoint)))
+		assert(math.abs(at.offsetX / k - card2.l) <= tol and math.abs(at.offsetY / k - card2.t) <= tol,
 			"Blizzard's meter stands on Birg's damage card under the map")
 		assert(math.abs(F.Setting(meter, F.FRAME_WIDTH) - (218 * k - 200)) < 1 and F.Setting(meter, F.FRAME_HEIGHT) == math.floor(math.max(0, 128 * k - 120) + 0.5),
 			"and takes its 218 x 128, as Edit Mode stores sizes")
@@ -268,68 +281,73 @@ do
 			"the tooltip anchor never lifts under Birg")
 	end
 
-	-- Every texture the periphery shows draws on first show: a shown texture always has a valid rectangle.
-	local function Undrawn(frame, into)
-		for _, region in ipairs({ frame:GetRegions() }) do
-			if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
-		end
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child:IsVisible() then Undrawn(child, into) end
-		end
-		return into
-	end
-	for key in pairs(PLACES) do
-		local frame = K.Layout.Element(key).frame
-		local missing = Undrawn(frame, {})
-		assert(#missing == 0, key .. ": " .. #missing .. " shown textures have no rectangle on first show")
-	end
-
-	-- Secrecy: the corner row (forty buffs, so the +N cell counts), the debuff row and the target's debuff row take auras;
-	-- a boss pull makes aura data secret; auras come and go and a restyle is asked for; nothing reaches an aura button,
-	-- nothing moves, and the restyle waits. When aura data is readable again the restyle lands, and nothing moved.
-	do
-		local function TargetRow()
-			for _, container in ipairs(env._containers) do
-				if container._unit == "target" and not container._groups.count then
-					for key, group in pairs(container._groups) do
-						if group.filter:find("HARMFUL", 1, true) then return container, key end
-					end
+	-- The aura rows and the target's debuff row on the engine; the target's row stands 38 beyond its disc.
+	local A = dofile("Tools/regression/auras_env.lua")
+	local buffs, debuffs = Auras.Panel.Group("buffs"), Auras.Panel.Group("debuffs")
+	local function TargetRow()
+		for _, container in ipairs(env._containers) do
+			if container._unit == "target" and not container._groups.count then
+				for key, group in pairs(container._groups) do
+					if group.filter:find("HARMFUL", 1, true) then return container, key end
 				end
 			end
 		end
-		local A = dofile("Tools/regression/auras_env.lua")
-		local buffs, debuffs = Auras.Panel.Group("buffs"), Auras.Panel.Group("debuffs")
-		local target, targetKey = TargetRow()
-		assert(target, "the target's line has its debuff row on the engine")
-		local function Host(container)
-			local host = container:GetParent()
-			return { host:GetLeft(), host:GetBottom(), host:GetRight(), host:GetTop() }
-		end
+	end
+	local target, targetKey = TargetRow()
+	assert(target, "the target's line has its debuff row on the engine")
+	local function Host(container)
+		local host = container:GetParent()
+		return { host:GetLeft(), host:GetBottom(), host:GetRight(), host:GetTop() }
+	end
+	do
 		local disc = Rect(K, "unitframes.target")
 		local row = Host(target)
 		assert(row[1] >= disc.r - 2 + 35 + 38 - 1 and math.abs(row[4] - (disc.b + disc.t) / 2 - 17.5) <= K.Scale.Pixel(1) + EPS,
 			string.format("the target's debuff row starts 38 beyond the disc, centred on the axis: %.1f, %.1f", row[1], row[4]))
+	end
+
+	-- Every texture the periphery's frames show draws on first show: a shown texture always has a valid rectangle. The
+	-- walk must reach textures on the square map, chat and the focus, focus target and boss frames. It does not reach
+	-- the aura buttons (their containers hang from hosts of their own) or the party and raid rows (no roster here), and
+	-- the meters, the loot feed, combat text and the tooltip anchor show none yet.
+	do
+		local function Undrawn(frame, into, seen)
+			for _, region in ipairs({ frame:GetRegions() }) do
+				if region:IsVisible() and region:GetObjectType() == "Texture" then
+					seen.n = seen.n + 1
+					if not region:IsRectValid() then into[#into + 1] = region end
+				end
+			end
+			for _, child in ipairs({ frame:GetChildren() }) do
+				if child:IsVisible() then Undrawn(child, into, seen) end
+			end
+			return into
+		end
+		local function Walk(label, frame)
+			local seen = { n = 0 }
+			local missing = Undrawn(frame, {}, seen)
+			assert(#missing == 0, label .. ": " .. #missing .. " shown textures have no rectangle on first show")
+			return seen.n
+		end
+		local shown = {}
+		for key in pairs(PLACES) do shown[key] = Walk(key, K.Layout.Element(key).frame) end
+		for _, key in ipairs({ "minimap.main", "chat.main", "unitframes.focus", "unitframes.focustarget", "unitframes.boss" }) do
+			assert(shown[key] > 0, key .. ": the first-show walk reaches its shown textures")
+		end
+		NoErrors(env, K, "first show")
+	end
+
+	-- Secrecy: the corner row (forty buffs, so the +N cell counts), the debuff row and the target's debuff row take auras.
+	-- Aura data turns secret before the pull (an encounter's restriction can land
+	-- before combat), a restyle is asked for, and it waits on secrecy alone; the pull adds lockdown and auras come and go;
+	-- combat ends while the data stays secret, and it still waits. Nothing reaches an aura button and nothing moves. When
+	-- aura data is readable again the restyle lands, and nothing moved.
+	do
 		A.Assign(env, buffs.container, "buffs", 40)
 		A.Assign(env, debuffs.container, "debuffs", 6)
 		A.Assign(env, target, targetKey, 5)
 		env.RunTimers()
 		local still = { buffs = Rect(K, "auras.buffs"), debuffs = Rect(K, "auras.debuffs"), target = Host(target) }
-		local styled = 0
-		local style = Auras.Button.Style
-		Auras.Button.Style = function(...)
-			styled = styled + 1
-			return style(...)
-		end
-		env.SetCombat(true)
-		env._aurasSecret = true
-		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-		A.Assign(env, buffs.container, "buffs", 20)
-		A.Assign(env, debuffs.container, "debuffs", 8)
-		A.Assign(env, target, targetKey, 2)
-		K.Options.Write("Auras", "count.position", "BOTTOMRIGHT")
-		env.RunTimers()
-		NoErrors(env, K, "auras secret in a pull")
-		assert(styled == 0, "no aura button is restyled while aura data is secret, got " .. styled)
 		local function Same(label)
 			local now = { buffs = Rect(K, "auras.buffs"), debuffs = Rect(K, "auras.debuffs"), target = Host(target) }
 			for _, name in ipairs({ "buffs", "debuffs" }) do
@@ -338,9 +356,31 @@ do
 			end
 			for i = 1, 4 do assert(math.abs(now.target[i] - still.target[i]) <= EPS, label .. ": the target's debuff row keeps its place") end
 		end
-		Same("auras secret")
-		env._aurasSecret = false
+		local styled = 0
+		local style = Auras.Button.Style
+		Auras.Button.Style = function(...)
+			styled = styled + 1
+			return style(...)
+		end
+		local function Waits(label)
+			env.RunTimers()
+			NoErrors(env, K, label)
+			assert(styled == 0, label .. ": no aura button is restyled while aura data is secret, got " .. styled)
+			Same(label)
+		end
+		env._aurasSecret = true
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		K.Options.Write("Auras", "count.position", "BOTTOMRIGHT")
+		assert(not env.InCombatLockdown(), "aura data turns secret before the pull")
+		Waits("auras secret before the pull")
+		env.SetCombat(true)
+		A.Assign(env, buffs.container, "buffs", 20)
+		A.Assign(env, debuffs.container, "debuffs", 8)
+		A.Assign(env, target, targetKey, 2)
+		Waits("auras secret in the pull")
 		env.SetCombat(false)
+		Waits("combat over, aura data still secret")
+		env._aurasSecret = false
 		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 		env.RunTimers()
 		NoErrors(env, K, "auras readable again")
