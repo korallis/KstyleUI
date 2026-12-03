@@ -13,7 +13,7 @@ This is the **Birg layout** row in [the feature map](../../docs/feature-map.md),
 
 ## How to get to it (user POV)
 
-`/kstyle setup`, step 3, the Birg card, then Apply and Reload. Each look stays a setting on its module's page: Unit Frames > Thin-line frames, Crest > What the crest shows (Power readout, Class energy, Level badge), Cooldowns > Essential cooldowns > Centre gap, Cooldowns > Utility cooldowns > Only while cooling and Tray frame, Minimap > Minimap frame > Square, no frame, and the rest in the feature map rows. Switching one off keeps it off through a reload, a profile switch and a round trip to another layout. Picking DPS, Tank, Healer or the Light setup gives every look back.
+`/kstyle setup`, step 3, the Birg card, then Apply and Reload. Each look stays a setting on its module's page: Unit Frames > Thin-line frames, Crest > What the crest shows (Power readout, Class energy, Level badge), Cooldowns > Essential cooldowns > Centre gap, Cooldowns > Utility cooldowns > Only while cooling and Tray frame, Minimap > Minimap frame > Square, no frame, and the rest in the feature map rows. A value you set by hand stays through a reload, a profile switch and a round trip through Frames. A round trip to another layout keeps it only when it differs from the setting's default: a look switched off where off is the default (Thin-line frames, Power readout, Class energy, Only while cooling, Tray frame) is forgotten, and picking Birg again switches it on. Picking DPS, Tank, Healer or the Light setup gives every look back.
 
 ## Driving it with the render and regression harnesses
 
@@ -52,7 +52,7 @@ lua5.1 Tools/regression/test-layout-roles-frozen.lua
 echo "exit=$?"
 ```
 
-Each prints its own ok line and exits 0. `test-layout-birg` holds the places, the fit and Auto on the ten test screens, Centred and Spread. `test-setup-bundle` holds the bundle's rows, marks and journeys. `test-birg-switch` and its twins hold DPS, Tank, Healer and Light whole after Birg is picked and left, in and out of combat. `test-layout-roles-frozen` holds every role answer as it was before Birg was built. `test-birg-inert` holds every new look unbuilt and unheard while its setting is off, and `test-birg-frames*` hold Birg under Frames to DPS.
+Each prints its own ok line and exits 0. `test-layout-birg` holds the places, the fit and Auto on the ten test screens, Centred and Spread. `test-setup-bundle` holds the bundle's rows, marks and journeys. `test-birg-switch` and its twins hold DPS, Tank, Healer and Light whole after Birg is picked and left, in and out of combat. `test-layout-roles-frozen` holds every role answer as it was before Birg was built. `test-birg-inert` holds a fresh DPS, Tank, Healer or Light profile, under each style, with every bundle key at its default and the files the Birg steps added (the bundle, the crest's power readout and class energy, the tray, the line frames) owning no object, script, event, hook, ticker or extra callback. It does not cover a setting added to an existing file, nor a look turned off after Birg was worn; check 25 in [the in-game checklist](../../docs/TESTING.md#birg-layout) covers those. `test-birg-frames*` hold Birg under Frames to DPS.
 
 ## Gotchas
 

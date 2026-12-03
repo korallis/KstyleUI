@@ -424,10 +424,10 @@ Birg is the fourth layout card: one line across the middle of the screen, with y
 
 Setup and its settings:
 
-- [ ] 1. On a fresh login, open `/kstyle setup` twice, once with Medallions and once with Frames picked on step 2: step 3 shows five cards (DPS, Tank, Healer, Birg, Light), each with its picture, drawn whole the first time the step shows. At 1280x720 the taller window fits on the screen.
-- [ ] 2. Pick Frames on step 2 and Birg on step 3, then Apply: you land on Medallions. Pick Birg again in combat and again on a boss pull: it applies once when combat ends, with no "Interface action blocked" message and no new line in the taint log.
+- [ ] 1. On a fresh login, open `/kstyle setup` twice, once with Medallions and once with Frames picked on step 2: step 3 shows five cards (DPS, Tank, Healer, Birg, Light). With General > Big pictures in setup on (the default), the one big picture under the cards shows the card you pick or point at, Birg's always the Medallions one; with it off, the DPS, Tank, Healer and Birg cards each show a small picture. Either way the Light card shows a drawn diagram of its footprint, not a picture. Every picture and diagram draws whole the first time the step shows. At 1280x720 the taller window fits on the screen.
+- [ ] 2. Pick Frames on step 2 and Birg on step 3, then Apply out of combat: you land on Medallions. Then try it twice more, once in combat and once on a boss pull. Before each try, out of combat, apply Frames with DPS and reload, so the change to Medallions and the bundle are both still to come. Then pick Frames and Birg again and press Apply in combat (or as the boss is pulled): it applies once when combat ends, landing on Medallions with Birg's looks, with no "Interface action blocked" message and no new line in the taint log.
 - [ ] 3. Edit Mode (Esc > Edit Mode) has the layout **KstyleUI Birg**: the quest tracker top left, on the screen and clear of the raid frames; Blizzard's buff viewer above the left half of the cooldown row; the damage meter under the map, 218 by 128 units with five rows; the raid warnings lane clear.
-- [ ] 4. Change one Birg setting by hand first (for example Unit Frames > Thin-line frames off). Then switch Birg to DPS and back, Birg to Frames (General > HUD style) and back, and the Light setup, then Birg, then DPS. Every look comes back each time and your hand-set value survives. A `/reload`, a relog and a profile switch change nothing.
+- [ ] 4. Change one Birg setting by hand first, to a value that is neither Birg's nor the setting's default (for example Auras > Buffs > Icon size 40). Then switch Birg to DPS and back, Birg to Frames (General > HUD style) and back, and the Light setup, then Birg, then DPS. Every look comes back each time and your hand-set value survives. A setting turned back to its default by hand, such as Unit Frames > Thin-line frames off, survives the trip to Frames and back, but not a trip to another layout: that trip forgets it, and picking Birg again switches it on. A `/reload`, a relog and a profile switch change nothing.
 - [ ] 5. A Birg profile under Frames draws the DPS layout, with its action bars showing and no Lua error.
 
 Orb and bars:
@@ -441,8 +441,8 @@ Orb and bars:
 Unit frames:
 
 - [ ] 11. The 2-unit health lines are crisp at 720, 1080 and 1440 lines and on an ultrawide screen, with no keyline.
-- [ ] 12. On the first hit the target's portrait shows its health percent and darkens; both go at full health, and the number never reads 100. The target's badge reads its health shortened (such as 36K) or its level. A name the game keeps secret in combat shows with no error.
-- [ ] 13. A target picked up mid-fight and a freshly summoned pet draw the portrait, its darkening, the badge and the elite or boss mark the first time they show.
+- [ ] 12. On the first hit the target's portrait shows its health percent and darkens; both go once its health is back at 99% or more, so the number never reads 100. The target's badge reads its health shortened (such as 36K) or its level. A name the game keeps secret in combat shows with no error.
+- [ ] 13. A target picked up mid-fight draws its portrait, its darkening, its badge and, on an elite, rare or boss, its mark the first time it shows. A freshly summoned pet draws its portrait the first time it shows, and the darkening once it is hurt; the pet's line has no badge, and an ordinary pet no mark.
 - [ ] 14. Switch Unit Frames > Thin-line frames in combat: it applies when combat ends, with no taint. The death fade and the flip-in play at Motion Full and stay still at Calm and Off. The threat glow is round.
 - [ ] 15. The target's debuffs, in a row outside its portrait, keep working when auras turn secret on a boss pull, and stay clear of the focus frame and the boss column. The thin cast bar follows casts and channels. The line, the portrait and the pet's portrait take clicks.
 
