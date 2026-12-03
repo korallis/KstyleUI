@@ -1085,8 +1085,6 @@ local function Record(region)
 end
 
 local Reown, Refollow
--- An own layout's kept placements (Widgets.Keep), and mirroring > 0 while the kit places for one of them or for the
--- own layout itself (Widgets.Own), when Mirror leaves the kept placements alone.
 local keeping, mirroring, Mirror, PlaceKept = setmetatable({}, { __mode = "k" }), 0, nil, nil
 local followed, following = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local TEXT_CHANGES = { "SetText", "SetFormattedText", "SetFont", "SetFontObject", "SetWidth" }
@@ -1321,7 +1319,6 @@ local function PlaceRecorded(region, record)
 	end
 	Replay(region, record)
 end
-
 
 function Widgets.PlaceAgain(roots, own)
 	local list, depth, seen = {}, {}, {}
@@ -1643,9 +1640,6 @@ local function ReturnSlice(slice, was)
 	return true
 end
 
--- An own layout's placements, kept for the layout it came from (Widgets.Keep). While one is kept, Widgets.PlaceAgain
--- places the kept placements too, as they would have been placed without the own layout, so Widgets.Return hands back
--- what a layout that never left would have.
 local function Capture(region, record)
 	local was, fill = Copied(record), record.fill
 	was.sized = Asked(region, record) ~= nil
@@ -1710,8 +1704,6 @@ local function SizeRoots(sizes)
 	end
 end
 
--- PlaceKept(kept, list): Widgets.PlaceAgain's list placed on the kept placements, with the roots at their kept sizes;
--- what it places is kept, and the own layout's placements come back for PlaceAgain to place in turn.
 function PlaceKept(kept, list)
 	mirroring = mirroring + 1
 	local now, sizes = Captured(kept.roots), RootSizes(kept.roots)
@@ -1728,8 +1720,6 @@ function PlaceKept(kept, list)
 	mirroring = mirroring - 1
 end
 
--- Mirror(region, place, ...): a placement the kit is asked for under a kept root is made on the kept placement too,
--- with the roots at their kept sizes, as the layout that was left would have made it.
 function Mirror(region, place, ...)
 	if mirroring > 0 or next(keeping) == nil or not Plain(region) then
 		return
@@ -1756,7 +1746,6 @@ function Mirror(region, place, ...)
 	end
 end
 
--- Widgets.Own(fn, ...): fn's placements are the own layout's alone, and the kept placements do not take them.
 function Widgets.Own(fn, ...)
 	mirroring = mirroring + 1
 	local ok, err = pcall(fn, ...)
@@ -1775,8 +1764,6 @@ function Widgets.Keep(roots, slices)
 	return kept
 end
 
--- Widgets.Return(kept) -> the regions and slices put back: every kept placement, and each slice whose layout was
--- asked for the same way.
 function Widgets.Return(kept)
 	keeping[kept] = nil
 	local back = {}

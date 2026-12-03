@@ -1147,11 +1147,6 @@ function Slab.Crisp()
 	return state.crisp == true
 end
 
--- Leave(hub): an own layout hands the crest back to the layout it came from, before the hub takes that layout's parent
--- and scale. The hub takes its built size and plain anchors again, and every placement under it, and the seat ring,
--- comes back as the kit kept it: as that layout would have it had it never left, placed again only when Layout placed
--- the crest again (a change of Interface Size) and as the kit was asked to place it (Core/Widgets/Base.lua Keep,
--- Mirror and Return). Nothing is placed again at the new scale, as without an own layout.
 function Leave(hub)
 	if not state.crisp then
 		return
@@ -1173,9 +1168,6 @@ function Leave(hub)
 	end
 end
 
--- Crisp(hub): an own layout's crest on whole pixels at the hub's own scale. On entering, the kit keeps the placements
--- under the hub and the seat ring's layout for Leave; this pass is the own layout's alone (Widgets.Own), and the kept
--- placements do not take it.
 local function Crisp(hub)
 	if not state.crisp then
 		state.kept = Widgets.Keep({ [hub] = true }, { hub.seatRing })
