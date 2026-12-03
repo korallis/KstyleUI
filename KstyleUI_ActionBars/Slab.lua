@@ -1109,12 +1109,17 @@ local function Parent()
 	end
 end
 
+local Leave
+
 local function Seat(split)
 	if not state.built or state.split == split then
 		return
 	end
 	state.split = split
 	local hub, rest = Slab.hub, K.Layout.Rest
+	if not split then
+		Leave(hub)
+	end
 	Parent()
 	if split then
 		rest.Unfollow("actionbars.bar1", hub)
@@ -1142,50 +1147,70 @@ function Slab.Crisp()
 	return state.crisp == true
 end
 
-local function Crisp(hub, own)
-	if not (own or state.crisp) then
+-- Leave(hub): an own layout hands the crest back to the layout it came from, before the hub takes that layout's parent
+-- and scale. The hub takes its built size and plain anchors again, and every placement under it, and the seat ring,
+-- comes back as the kit kept it: as that layout would have it had it never left, placed again only when Layout placed
+-- the crest again (a change of Interface Size) and as the kit was asked to place it (Core/Widgets/Base.lua Keep,
+-- Mirror and Return). Nothing is placed again at the new scale, as without an own layout.
+function Leave(hub)
+	if not state.crisp then
 		return
 	end
-	local roots = { [hub] = true }
-	if own and not state.crisp then
-		state.kept = { art = Widgets.Keep(roots, { hub.seatRing }), pixel = K.Scale.Pixel(1), root = K.Scale.Root():GetEffectiveScale() }
+	state.crisp = false
+	ns.SlabEnergy.Size()
+	Widgets.Own(function()
+		hub:SetSize(state.ring, state.ring)
+		if hub:GetParent() == Slab.crest then
+			hub:ClearAllPoints()
+			hub:SetPoint("CENTER", Slab.crest, "CENTER", 0, 0)
+		end
+		Centred(hub, false)
+	end)
+	local kept = state.kept
+	state.kept = nil
+	if kept then
+		Widgets.Return(kept)
 	end
-	state.crisp = own
-	local crest, pixel = Slab.crest, K.Scale.Pixel(1)
-	local unit = pixel / Widgets.ScaleFactor(hub)
-	local side, nudge = state.ring, 0
-	if own then
+end
+
+-- Crisp(hub): an own layout's crest on whole pixels at the hub's own scale. On entering, the kit keeps the placements
+-- under the hub and the seat ring's layout for Leave; this pass is the own layout's alone (Widgets.Own), and the kept
+-- placements do not take it.
+local function Crisp(hub)
+	if not state.crisp then
+		state.kept = Widgets.Keep({ [hub] = true }, { hub.seatRing })
+	end
+	state.crisp = true
+	Widgets.Own(function()
+		local crest, pixel = Slab.crest, K.Scale.Pixel(1)
+		local unit = pixel / Widgets.ScaleFactor(hub)
 		local ring = floor(RING / unit + 0.5)
 		ring = ring - (ring - floor(OPENING / unit + 0.5)) % 2
-		side = ring * unit
-		nudge = (floor(crest:GetWidth() * Widgets.ScaleFactor(crest) / pixel + 0.5) - ring) % 2 * unit / 2
-	end
-	hub:SetSize(side, side)
-	if hub:GetParent() == crest then
-		hub:ClearAllPoints()
-		hub:SetPoint("CENTER", crest, "CENTER", nudge, -nudge)
-	end
-	Widgets.PlaceAgain(roots)
-	Centred(hub, own)
-	local kept = not own and state.kept
-	if kept then
-		state.kept = nil
-		if kept.pixel == K.Scale.Pixel(1) and kept.root == K.Scale.Root():GetEffectiveScale() then
-			ns.SlabEnergy.Size()
-			if Widgets.Return(kept.art)[hub.seatRing] then
-				return
-			end
+		local side = ring * unit
+		local nudge = (floor(crest:GetWidth() * Widgets.ScaleFactor(crest) / pixel + 0.5) - ring) % 2 * unit / 2
+		hub:SetSize(side, side)
+		if hub:GetParent() == crest then
+			hub:ClearAllPoints()
+			hub:SetPoint("CENTER", crest, "CENTER", nudge, -nudge)
 		end
-	end
-	Widgets.LayoutSlice(hub.seatRing, hub.seat, OPENING / 2, 0)
+		Widgets.PlaceAgain({ [hub] = true }, true)
+		Centred(hub, true)
+		Widgets.LayoutSlice(hub.seatRing, hub.seat, OPENING / 2, 0)
+	end)
 end
 
 local function SplitScale(hub)
+	local layouts = Layouts()
+	local own = layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset"))
+	if not own then
+		Leave(hub)
+	end
 	local look = Look()
 	SizeElement()
 	hub:SetScale(min(1, (2 * Widgets.Snap(Slab.crest, RING * look / 2 + MARGIN) - 2 * MARGIN) / RING / look) * look * (K.Store.Module("ActionBars").slabPrevious.crest or 1))
-	local layouts = Layouts()
-	Crisp(hub, layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset")))
+	if own then
+		Crisp(hub)
+	end
 end
 
 function Slab.CrestMoved()
@@ -1474,8 +1499,8 @@ function Slab.Refresh()
 	if not (hold or pinned) and state.split then
 		OnCrest(hub)
 	elseif not (hold or pinned) then
+		Leave(hub)
 		hub:SetScale(max(0.01, min(Look(), (gapWidth / unit - 2 * MARGIN) / RING)))
-		Crisp(hub, false)
 		hub:ClearAllPoints()
 		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
 		hub:SetPoint("CENTER", gap, "TOP", 0, Widgets.Snap(hub, lift))

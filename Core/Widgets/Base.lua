@@ -1085,6 +1085,9 @@ local function Record(region)
 end
 
 local Reown, Refollow
+-- An own layout's kept placements (Widgets.Keep), and mirroring > 0 while the kit places for one of them or for the
+-- own layout itself (Widgets.Own), when Mirror leaves the kept placements alone.
+local keeping, mirroring, Mirror, PlaceKept = setmetatable({}, { __mode = "k" }), 0, nil, nil
 local followed, following = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local TEXT_CHANGES = { "SetText", "SetFormattedText", "SetFont", "SetFontObject", "SetWidth" }
 
@@ -1120,6 +1123,7 @@ function Widgets.Point(region, point, relativeTo, relativePoint, x, y, hard)
 	if Waits(region, Widgets.Point, region, point, relativeTo, relativePoint, x, y, hard) then
 		return
 	end
+	Mirror(region, Widgets.Point, region, point, relativeTo, relativePoint, x, y, hard)
 	local px = Scale.Pixel(1) / Widgets.ScaleFactor(region)
 	local ownW, ownH
 	local kind = not Widgets.Restricted(region) and region:GetObjectType()
@@ -1196,6 +1200,7 @@ function Widgets.Fill(region, relativeTo, left, top, right, bottom, hard)
 	if Waits(region, Widgets.Fill, region, relativeTo, left, top, right, bottom, hard) then
 		return
 	end
+	Mirror(region, Widgets.Fill, region, relativeTo, left, top, right, bottom, hard)
 	local px = Scale.Pixel(1) / Widgets.ScaleFactor(region)
 	local w, h = PixelsOf(relative)
 	local ox, oy = EdgeOrigin(relative, hard)
@@ -1317,7 +1322,8 @@ local function PlaceRecorded(region, record)
 	Replay(region, record)
 end
 
-function Widgets.PlaceAgain(roots)
+
+function Widgets.PlaceAgain(roots, own)
 	local list, depth, seen = {}, {}, {}
 	for region in pairs(helped) do
 		local d = Plain(region) and (roots == nil or Under(region, roots, seen)) and Depth(region)
@@ -1329,9 +1335,16 @@ function Widgets.PlaceAgain(roots)
 	table.sort(list, function(a, b)
 		return depth[a] < depth[b]
 	end)
+	if not own then
+		for kept in pairs(keeping) do
+			PlaceKept(kept, list)
+		end
+	end
+	mirroring = mirroring + 1
 	for _, region in ipairs(list) do
 		pcall(PlaceRecorded, region, helped[region])
 	end
+	mirroring = mirroring - 1
 end
 
 function Widgets.Size(frame, width, height)
@@ -1341,6 +1354,7 @@ function Widgets.Size(frame, width, height)
 		end)
 		return
 	end
+	Mirror(frame, Widgets.Size, frame, width, height)
 	local f = Widgets.ScaleFactor(frame)
 	local w, h = SnapIn(width, f), SnapIn(height, f)
 	frame:SetSize(w, h)
@@ -1585,36 +1599,6 @@ local function Copied(record)
 	return out
 end
 
-local function SameAsk(now, was, ...)
-	if (now == nil) ~= (was == nil) then
-		return false
-	end
-	for i = 1, now and select("#", ...) or 0 do
-		local key = select(i, ...)
-		if now[key] ~= was[key] then
-			return false
-		end
-	end
-	return true
-end
-
-local function AsksAlike(now, was)
-	if not (SameAsk(now.size, was.size, 1, 2) and SameAsk(now.fill, was.fill, 1, 2, 3, 4, 5, 10)) then
-		return false
-	end
-	for point in pairs(now.points) do
-		if not SameAsk(now.points[point], was.points[point], 1, 2, 3, 4, 7) then
-			return false
-		end
-	end
-	for point in pairs(was.points) do
-		if not now.points[point] then
-			return false
-		end
-	end
-	return true
-end
-
 local SLICE_LAYOUT = { "layoutOwner", "layoutFactor", "layoutPixel", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "remainderX", "remainderY", "layoutRuns", "scaleFrame", "runThickness" }
 local SLICE_ASKS = { "layoutOwner", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "layoutRuns", "scaleFrame" }
 local SLICE_CORNERS = { 1, 3, 7, 9 }
@@ -1659,42 +1643,41 @@ local function ReturnSlice(slice, was)
 	return true
 end
 
-function Widgets.Keep(roots, slices)
-	local kept, seen = { places = {}, slices = {} }, {}
-	for region, record in pairs(helped) do
-		if Plain(region) and Under(region, roots, seen) then
-			local was, fill = Copied(record), record.fill
-			was.sized = Asked(region, record) ~= nil
-			was.filled = fill ~= nil and Anchored(region, "TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7]) and Anchored(region, "BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
-			was.pointed = {}
-			for point, p in pairs(record.points) do
-				was.pointed[point] = Anchored(region, point, p[1], p[2], p[5], p[6])
-			end
-			kept.places[region] = was
-		end
+-- An own layout's placements, kept for the layout it came from (Widgets.Keep). While one is kept, Widgets.PlaceAgain
+-- places the kept placements too, as they would have been placed without the own layout, so Widgets.Return hands back
+-- what a layout that never left would have.
+local function Capture(region, record)
+	local was, fill = Copied(record), record.fill
+	was.sized = Asked(region, record) ~= nil
+	was.filled = fill ~= nil and Anchored(region, "TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7]) and Anchored(region, "BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+	was.pointed = {}
+	for point, p in pairs(record.points) do
+		was.pointed[point] = Anchored(region, point, p[1], p[2], p[5], p[6])
 	end
-	for _, slice in ipairs(slices or {}) do
-		kept.slices[slice] = KeptSlice(slice)
-	end
-	return kept
+	return was
 end
 
-function Widgets.Return(kept)
-	local back = {}
-	for region, was in pairs(kept.places) do
-		local now = helped[region]
-		if now and Plain(region) and AsksAlike(now, was) then
-			back[region] = was
-			following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
+local function Captured(roots)
+	local places, seen = {}, {}
+	for region, record in pairs(helped) do
+		if Plain(region) and Under(region, roots, seen) then
+			places[region] = Capture(region, record)
 		end
 	end
-	for region, was in pairs(back) do
+	return places
+end
+
+local function Put(places)
+	for region in pairs(places) do
+		following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
+	end
+	for region, was in pairs(places) do
 		helped[region] = Copied(was)
 		if was.sized then
 			region:SetSize(was.size[3], was.size[4])
 		end
 	end
-	for region, was in pairs(back) do
+	for region, was in pairs(places) do
 		local fill = was.fill
 		if was.filled then
 			region:SetPoint("TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7])
@@ -1706,9 +1689,103 @@ function Widgets.Return(kept)
 			end
 		end
 	end
-	for region in pairs(back) do
+	for region in pairs(places) do
 		following[region], region.kstyleFilling, region.kstyleReowning = nil, false, false
 	end
+end
+
+local function RootSizes(roots)
+	local sizes = {}
+	for root in pairs(roots) do
+		sizes[root] = { root:GetWidth(), root:GetHeight() }
+	end
+	return sizes
+end
+
+local function SizeRoots(sizes)
+	for root, size in pairs(sizes) do
+		following[root] = true
+		root:SetSize(size[1], size[2])
+		following[root] = nil
+	end
+end
+
+-- PlaceKept(kept, list): Widgets.PlaceAgain's list placed on the kept placements, with the roots at their kept sizes;
+-- what it places is kept, and the own layout's placements come back for PlaceAgain to place in turn.
+function PlaceKept(kept, list)
+	mirroring = mirroring + 1
+	local now, sizes = Captured(kept.roots), RootSizes(kept.roots)
+	SizeRoots(kept.sizes)
+	Put(kept.places)
+	for _, region in ipairs(list) do
+		if now[region] then
+			pcall(PlaceRecorded, region, helped[region])
+		end
+	end
+	kept.places = Captured(kept.roots)
+	Put(now)
+	SizeRoots(sizes)
+	mirroring = mirroring - 1
+end
+
+-- Mirror(region, place, ...): a placement the kit is asked for under a kept root is made on the kept placement too,
+-- with the roots at their kept sizes, as the layout that was left would have made it.
+function Mirror(region, place, ...)
+	if mirroring > 0 or next(keeping) == nil or not Plain(region) then
+		return
+	end
+	for kept in pairs(keeping) do
+		if Under(region, kept.roots, {}) then
+			mirroring = mirroring + 1
+			local record, sizes = helped[region], RootSizes(kept.roots)
+			local now = record and Capture(region, record)
+			SizeRoots(kept.sizes)
+			if kept.places[region] then
+				Put({ [region] = kept.places[region] })
+			end
+			pcall(place, ...)
+			if helped[region] then
+				kept.places[region] = Capture(region, helped[region])
+			end
+			if now then
+				Put({ [region] = now })
+			end
+			SizeRoots(sizes)
+			mirroring = mirroring - 1
+		end
+	end
+end
+
+-- Widgets.Own(fn, ...): fn's placements are the own layout's alone, and the kept placements do not take them.
+function Widgets.Own(fn, ...)
+	mirroring = mirroring + 1
+	local ok, err = pcall(fn, ...)
+	mirroring = mirroring - 1
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function Widgets.Keep(roots, slices)
+	local kept = { roots = roots, sizes = RootSizes(roots), places = Captured(roots), slices = {} }
+	for _, slice in ipairs(slices or {}) do
+		kept.slices[slice] = KeptSlice(slice)
+	end
+	keeping[kept] = true
+	return kept
+end
+
+-- Widgets.Return(kept) -> the regions and slices put back: every kept placement, and each slice whose layout was
+-- asked for the same way.
+function Widgets.Return(kept)
+	keeping[kept] = nil
+	local back = {}
+	for region, was in pairs(kept.places) do
+		if helped[region] and Plain(region) then
+			back[region] = was
+		end
+	end
+	Put(back)
 	for slice, was in pairs(kept.slices) do
 		back[slice] = ReturnSlice(slice, was)
 	end

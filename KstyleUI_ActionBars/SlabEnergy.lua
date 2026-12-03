@@ -129,6 +129,15 @@ local function Paint()
 	end
 end
 
+-- Quad(quad): the class energy's three textures at quad units a side. Energy.Size sizes them at the plain size, which
+-- an own layout keeps for the layout it came from (KstyleUI_ActionBars/Slab.lua Crisp), and then, under Slab.Crisp(),
+-- at the hub's pixel parity, for the own layout alone.
+local function Quad(quad)
+	K.Widgets.Size(state.flow, quad, quad)
+	K.Widgets.Size(state.arcs, quad, quad)
+	K.Widgets.Size(state.surge, quad, quad)
+end
+
 function Energy.Size()
 	local hub = state.hub
 	if not hub then
@@ -143,16 +152,20 @@ function Energy.Size()
 			quad = math.min(QUAD, gap * root / own)
 		end
 	end
+	if quad ~= state.plain then
+		state.plain, state.quad = quad, quad
+		Quad(quad)
+	end
 	if ns.Slab.Crisp() then
 		local unit = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(hub)
 		local pixels = math.floor(quad / unit + 0.5)
 		quad = (pixels - (pixels - math.floor(hub:GetWidth() / unit + 0.5)) % 2) * unit
-	end
-	if quad ~= state.quad then
-		state.quad = quad
-		K.Widgets.Size(state.flow, quad, quad)
-		K.Widgets.Size(state.arcs, quad, quad)
-		K.Widgets.Size(state.surge, quad, quad)
+		if quad ~= state.quad then
+			state.quad = quad
+			K.Widgets.Own(Quad, quad)
+		end
+	else
+		state.quad = state.plain
 	end
 end
 
