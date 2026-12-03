@@ -122,7 +122,7 @@ About 2 seconds after your first login with KstyleUI, the setup opens: a glass p
 
 1. **Welcome.** Click **Next**.
 2. **HUD style.** **Medallions** is picked. Each card shows a picture of its style. Pick one and click **Next**.
-3. **Layout.** Pick **DPS**, **Tank** or **Healer**. The picked card lights in your class colour. Click **Next**.
+3. **Layout.** Pick **DPS**, **Tank** or **Healer**. The picked card lights in your class colour. Click **Next**. **Birg**, the fourth card, has its own checks in [Birg layout](#birg-layout); **Light** is the fifth.
 4. **Modules.** Every module whose addon loaded is switched on, each with a one-line note. Leave them all on for this test. Click **Next**.
 5. **Summary.** It names the HUD style, the layout and how many modules are on. Click **Apply**, then **Reload**.
 
@@ -417,6 +417,54 @@ The repainted icons are not an addon: they are loose texture files the client lo
 - [ ] A store or event icon the pack skipped as encrypted keeps Blizzard's art, with no error.
 - [ ] `/reload` changes nothing: the pack is loaded at start only.
 - [ ] Quit the game, run the install command with `--uninstall`, start the game: Blizzard's icons are back everywhere.
+
+### Birg layout
+
+Birg is the fourth layout card: one line across the middle of the screen, with you on the left, an orb holding your power in the centre and your target on the right. The action bars stay hidden until you point at them, and spells on cooldown wait in a tray at the bottom. Each piece is a setting on its module's page that Birg switches on. Pick it on step 3 of `/kstyle setup`. Test on a level 60 character with a pet (hunter or warlock) and on one below level 60 for the experience line, with the taint log on ([Turn on the logs before you log in](#turn-on-the-logs-before-you-log-in)). Every line stays unticked until a tester has run it in the client on `staging`; no render proves the absence of taint.
+
+Setup and its settings:
+
+- [ ] 1. On a fresh login, open `/kstyle setup` twice, once with Medallions and once with Frames picked on step 2: step 3 shows five cards (DPS, Tank, Healer, Birg, Light), each with its picture, drawn whole the first time the step shows. At 1280x720 the taller window fits on the screen.
+- [ ] 2. Pick Frames on step 2 and Birg on step 3, then Apply: you land on Medallions. Pick Birg again in combat and again on a boss pull: it applies once when combat ends, with no "Interface action blocked" message and no new line in the taint log.
+- [ ] 3. Edit Mode (Esc > Edit Mode) has the layout **KstyleUI Birg**: the quest tracker top left, on the screen and clear of the raid frames; Blizzard's buff viewer above the left half of the cooldown row; the damage meter under the map, 218 by 128 units with five rows; the raid warnings lane clear.
+- [ ] 4. Change one Birg setting by hand first (for example Unit Frames > Thin-line frames off). Then switch Birg to DPS and back, Birg to Frames (General > HUD style) and back, and the Light setup, then Birg, then DPS. Every look comes back each time and your hand-set value survives. A `/reload`, a relog and a profile switch change nothing.
+- [ ] 5. A Birg profile under Frames draws the DPS layout, with its action bars showing and no Lua error.
+
+Orb and bars:
+
+- [ ] 6. The action bars are invisible, and your keybinds cast in and out of combat. Pointing at a bar, dragging a spell, Layout Mode, quick keybind mode (`/kb`) and a vehicle or possess page show them. The vehicle leave button and a shaman's totems work. The orb has no travel button.
+- [ ] 7. Clicks over the tray or the cast bar, where hidden bars sit, press no hidden button.
+- [ ] 8. The power line round the orb starts near 7 o'clock, fills clockwise, never lights the gap at the orb's foot, and keeps filling in combat while your power is secret. The number reads over a lit orb. The five-second ring sits in the gap. Note how the line draws against the cap ring and the class medals.
+- [ ] 9. The class energy round the orb at Motion Full, Calm and Off (General > Appearance): at Off the state still reads. A proc, your tree's great cooldown and the start of combat make it surge, and the surge stops short of the cooldown medals beside the orb. No edge of a neighbouring frame of the energy art shows at 1080, 1440 and 2160 lines.
+- [ ] 10. The power line, the number and the energy draw the first time they show: at login, after a `/reload` in combat, and after switching the crest off and on. The level badge stays hidden through a level-up.
+
+Unit frames:
+
+- [ ] 11. The 2-unit health lines are crisp at 720, 1080 and 1440 lines and on an ultrawide screen, with no keyline.
+- [ ] 12. On the first hit the target's portrait shows its health percent and darkens; both go at full health, and the number never reads 100. The target's badge reads its health shortened (such as 36K) or its level. A name the game keeps secret in combat shows with no error.
+- [ ] 13. A target picked up mid-fight and a freshly summoned pet draw the portrait, its darkening, the badge and the elite or boss mark the first time they show.
+- [ ] 14. Switch Unit Frames > Thin-line frames in combat: it applies when combat ends, with no taint. The death fade and the flip-in play at Motion Full and stay still at Calm and Off. The threat glow is round.
+- [ ] 15. The target's debuffs, in a row outside its portrait, keep working when auras turn secret on a boss pull, and stay clear of the focus frame and the boss column. The thin cast bar follows casts and channels. The line, the portrait and the pet's portrait take clicks.
+
+Cooldowns:
+
+- [ ] 16. A spell joins the tray when you cast it, not after the global cooldown, and leaves the moment it is ready. Nothing flashes during a global cooldown. A spell with charges keeps steady numbers while a charge recharges. Spells already cooling at login join at their first cooldown update.
+- [ ] 17. The hidden icons, the rings, the proc auras, the tray and its end caps draw the first time they show: at login, after a loading screen, after Alt-Z, after a `/reload` mid-fight, and when an element's Shown rule reveals the tray mid-fight.
+- [ ] 18. With a potion and a trinket in the tray, enter and leave the cooldown restriction and the aura restriction (a boss pull, or the forced restrictions in [Turn on the logs before you log in](#turn-on-the-logs-before-you-log-in)): the tray, the split row beside the orb and their numbers keep working, with no error.
+- [ ] 19. At 1280x720 and 5120x1440 the timers clear the end caps. The caps, the tray and the bare clock read over bright and dark ground. A ready or parked tray icon shows nothing on hover.
+- [ ] 20. With Cooldowns > Display set to Restyle Blizzard's, Blizzard's essential row sits left of the orb, not on it.
+- [ ] 21. At rest (out of combat, no target, power full) the cooldown medals, the tray, its caps, the experience line, the clock and the pet's portrait fade to 35% and wake together. At the maximum level the line hides and the clock keeps its place.
+
+Around the edges:
+
+- [ ] 22. The square map has filled corners and no trace of a ring, and draws whole the first time it shows. Blips, tracking, zoom, pings and other addons' buttons work. Changing Minimap > Minimap frame in combat gives no error.
+- [ ] 23. Your buffs in the bottom right corner grow left, then up, show no timers, and cancel on a right-click out of combat. Your debuff rows keep working through the secrecy change on a boss pull.
+- [ ] 24. In a party of two to five, the rows read with you in the bottom row, and click-casting works. Raid frames sit in the top band, also with a guide addon loaded. The bare chat shows its tabs and edit box when you point at it.
+
+The whole layout:
+
+- [ ] 25. With the profiler ([`PROFILING.md`](PROFILING.md)), compare Birg with DPS in a fight. With each new setting off, its piece costs nothing.
+- [ ] 26. Birg reads at 1280x720 and 5120x1440, Centred and Spread, and on a screen narrower than 16:9. With the client in Chinese (zhCN, the game's font), and with names in a script the Barlow font lacks, the text draws without clipping.
 
 ## Run the smoke checks
 

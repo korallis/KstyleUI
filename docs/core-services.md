@@ -250,7 +250,7 @@ The effects that animate Medallions (motion level, priorities, the 3D model pool
 
 ## Setup
 
-`Core/Setup/` holds the first-run setup: it opens once per account, picks the HUD style (Medallions or Frames), a DPS, Tank or Healer layout and the modules, then applies them and offers the secure reload button. `/kstyle setup` reopens it. Its steps, `Apply` and functions are in [`Core/Setup/README.md`](../Core/Setup/README.md). The account switch `Features.account.setupSeen` records that it ran.
+`Core/Setup/` holds the first-run setup: it opens once per account, picks the HUD style (Medallions or Frames), a DPS, Tank, Healer or Birg layout (or the Light setup) and the modules, then applies them and offers the secure reload button. Birg, a layout with places of its own under Medallions, also wears its settings bundle (`Core/Setup/Bundle.lua`): the module settings it switches on, given back when the player leaves it. `/kstyle setup` reopens it. Its steps, `Apply` and functions are in [`Core/Setup/README.md`](../Core/Setup/README.md). The account switch `Features.account.setupSeen` records that it ran.
 
 ## DevTest
 
