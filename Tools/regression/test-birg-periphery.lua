@@ -473,4 +473,51 @@ for _, case in ipairs({ { 3440, 1440, "centred", "21:9" }, { 5120, 1440, "spread
 	collectgarbage("collect")
 end
 
+-- 3. The bare dock's clock, drawn at the text floor, stays 17 from the screen's bottom at every Interface size: on
+-- screens whose automatic size is small (1280x1080, 1024x1080, 1280x1440) and at the smallest size the setting allows
+-- (60%) on 1080 and 1440 lines. Where the clock's line outgrows the room under the experience line, the line, the dock,
+-- the tray and the bars stand higher together (Setup.Layouts.SetDockHang): the clock's letters stay under the line's
+-- foot, the line clear of the tray, and bars 1 and 2 clear of bar 3.
+local Scene = dofile("Tools/render/scene.lua")
+local clocks = 0
+for _, case in ipairs({ { 1920, 1080 }, { 1280, 1080 }, { 1024, 1080 }, { 1280, 1440 }, { 1920, 1080, 0.6 }, { 2560, 1440, 0.6 } }) do
+	local cenv, CK = Boot(case[1], case[2])
+	if case[3] then
+		CK.Options.Write("Appearance", "uiScaleAuto", false)
+		CK.Options.Write("Appearance", "uiScale", case[3])
+		cenv.RunTimers()
+	end
+	local label = string.format("%dx%d at %s", case[1], case[2], case[3] and (case[3] * 100 .. "%") or "Auto")
+	local view = cenv._addons.KstyleUI_DataBars.Strip.view
+	assert(view.slab and view.bareDock, label .. ": the clock sits in the bare dock")
+	local clock = view.items.time.value
+	assert(clock:IsVisible(), label .. ": the clock shows")
+	local solver, scale = Scene.RectSolver(cenv), CK.Scale.AppliedUserScale()
+	local _, y, _, h = Scene.RectIn(solver, clock)
+	local _, ly, _, lh = Scene.RectIn(solver, view.slab.holder)
+	local foot, top, line = (1080 - y - h) / scale, (1080 - y) / scale, (1080 - ly - lh) / scale
+	local _, size = clock:GetFont()
+	assert(foot >= EDGE - EPS, string.format("%s: the clock's foot stands 17 from the bottom, got %.2f", label, foot))
+	assert(top - (h / scale - size) / 2 <= line + EPS, string.format("%s: the clock's letters stay under the line's foot %.2f, got %.2f", label, line, top - (h / scale - size) / 2))
+	local L, rw, rh = CK.Setup.Layouts, CK.Layout.RootSize()
+	local function Fit(key)
+		local w, fh, ox, oy = L.Footprint("Birg", key, CK.Scale.Aspect(), "medallions")
+		local l, b, r, t = L.Rect({ key = key, width = w, height = fh, offsetX = ox, offsetY = oy }, L.Style("Birg", key, "medallions"), rw, rh, "medallions")
+		assert(l and b and r and t, label .. ": " .. key .. " has a fitted rectangle")
+		return { l = l, b = b, r = r, t = t }
+	end
+	local keys = { "databars.xp", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2" }
+	for i = 1, #keys do
+		for j = i + 1, #keys do
+			local a, b = Fit(keys[i]), Fit(keys[j])
+			local meet = a.l < b.r - EPS and b.l < a.r - EPS and a.b < b.t - EPS and b.b < a.t - EPS
+			assert(not meet, string.format("%s: %s (%.1f to %.1f) stands clear of %s (%.1f to %.1f)", label, keys[i], a.b, a.t, keys[j], b.b, b.t))
+		end
+	end
+	NoErrors(cenv, CK, label)
+	clocks = clocks + 1
+	collectgarbage("collect")
+end
+assert(clocks == 6, "every clock case ran, got " .. clocks)
+
 print("birg periphery ok")

@@ -325,6 +325,9 @@ function Lumen.Build(state, opts)
 		-- caption at the Interface size this scene drew (Setup.Layouts.DockBand); a reader of the declared places needs it.
 		local bars = built.databars and Hud.envs[built.databars.scene]
 		merged.dockReach = bars and bars.KstyleUI and bars.KstyleUI.Setup.Layouts.DockReach() or 0
+		-- Birg's line, tray and bars stand higher by however far the bare dock's clock hangs past the margin (DockHang).
+		local hang = bars and bars.KstyleUI and bars.KstyleUI.Setup.Layouts.DockHang() or 0
+		merged.dockHang = hang > 0 and hang or nil
 	end
 	merged.slot = slot
 	merged.column = column

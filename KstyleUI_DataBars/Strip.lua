@@ -593,11 +593,14 @@ local function PlaceLine(view, s)
 	local captionGap, caption, bareDock = LABEL_GAP, 0, view.bareDock and view.slab ~= nil
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
-	local rise = 0
+	local rise, hang = 0, 0
 	if bareDock and sample then
 		local tall, size = Widgets.LineHeight(sample.value)
-		rise = Widgets.Snap(frame, min(DOCK_GAP + (tall - size) / 2, max(0, tall - h)))
+		local gap = Widgets.Snap(frame, DOCK_GAP)
+		rise = floor(min(gap + (tall - size) / 2, max(0, tall - h)) / step + 1e-6) * step
+		hang = max(0, (gap + tall - rise) * Widgets.ScaleFactor(frame) - K.Setup.Layouts.DOCK_DROP)
 	end
+	view.dockHang = hang
 	local top = view.slab and rise or lift
 	if view.slab then
 		local layouts = K.Setup.Layouts
@@ -1430,6 +1433,7 @@ local function RefreshMain()
 	Strip.Paint(view, s, Read(view, s))
 	DockInk(view)
 	K.Setup.Layouts.SetDockReach(view.slab and view.dockReach or 0)
+	K.Setup.Layouts.SetDockHang(view.slab and view.dockHang or 0)
 	ns.Readouts.Sync(true)
 end
 

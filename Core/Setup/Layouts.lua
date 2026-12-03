@@ -430,14 +430,21 @@ do
 		return cfg.shown ~= false and (cfg.position == nil or cfg.position == "")
 	end
 
+	local function LineLift(name)
+		local hang, line = Layouts.DockHang(), OWN[name].places["databars.xp"]
+		if hang <= 0 or not line or not Layouts.StripDocked("medallions") then return 0 end
+		local pixel = ns.Scale.Pixel(1)
+		return math.max(0, math.ceil((EDGE + Layouts.DOCK_DROP + hang) / pixel - 1e-6) * pixel - line.y)
+	end
+
 	local function TrayLift(name, class)
 		local _, height, _, offsetY = Layouts.Footprint(name, "cooldowns.utility", class, "medallions")
-		return math.max(0, OWN_SIZES.tray + (offsetY or 0) + (height or 0) + OWN_SIZES.clear - OWN_SIZES.third)
+		return math.max(0, OWN_SIZES.tray + LineLift(name) + (offsetY or 0) + (height or 0) + OWN_SIZES.clear - OWN_SIZES.third)
 	end
 
 	local function ThirdLift(name, class)
 		local tray, framed = Layouts.COOLDOWN_TRAY, select(6, Layouts.CooldownGrid("cooldowns.utility", "medallions"))
-		local cap = framed and OWN_SIZES.tray + tray.cap - tray.drop - tray.padY + OWN_SIZES.clear - OWN_SIZES.third or 0
+		local cap = framed and OWN_SIZES.tray + LineLift(name) + tray.cap - tray.drop - tray.padY + OWN_SIZES.clear - OWN_SIZES.third or 0
 		return math.max(TrayLift(name, class), cap)
 	end
 
@@ -519,6 +526,8 @@ do
 			out.y = under and base or top + Layouts.MEDALLIONS_SLAB.pad + Layouts.MEDALLIONS_SIDE.clear
 		elseif key == "actionbars.bar3" then
 			out.y = out.y + ThirdLift(name, class)
+		elseif key == "databars.xp" or key == "cooldowns.utility" then
+			out.y = out.y + LineLift(name)
 		elseif key == "consumables.bar" then
 			out.x = -(OWN_SIZES.lane + (Layouts.ConsumableFootprint(class, style) or 0) / 2)
 		elseif key == "cooldowns.essential" or key == "combattext.player" then
@@ -1400,7 +1409,9 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 	return style == "medallions" and (key == "databars.rep" or key == "databars.honor") and Layouts.DataBarDock(name, class, style)
 end
 
-local DOCK_BAND, dockReach = 15, 0
+local DOCK_BAND, dockReach, dockHang = 15, 0, 0
+Layouts.DOCK_DROP = 15
+local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
 
 function Layouts.DockBand()
 	return DOCK_BAND + dockReach
@@ -1415,6 +1426,16 @@ function Layouts.SetDockReach(units)
 	dockReach = units
 	ns.Layout.Refresh("databars.rep")
 	ns.Layout.Refresh("databars.honor")
+end
+
+function Layouts.DockHang()
+	return dockHang
+end
+
+function Layouts.SetDockHang(units)
+	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
+	dockHang = units
+	for _, key in ipairs(HUNG) do ns.Layout.Refresh(key) end
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
@@ -2220,14 +2241,18 @@ function Layouts.UpgradeCentre(saved, rootHeight)
 	end
 end
 
+function Layouts.StripDocked(style)
+	local strip = ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip
+	if not strip or strip.enabled == false then return false end
+	return strip.placement == "dock" or style == "medallions" and strip.placement == "top"
+end
+
 function Layouts.DataBarDock(name, class, style)
 	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
-	local strip = ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip
-	if not strip or strip.enabled == false then return nil end
-	if strip.placement ~= "dock" and not (style == "medallions" and strip.placement == "top") then return nil end
+	if not Layouts.StripDocked(style) then return nil end
 	name = name or ns.Layout.Setting("preset")
 	local xp = Layouts.Aspect(class or ns.Scale.Aspect(), style, name, "databars.xp") or Layouts.Style(name, "databars.xp", style) or layouts[name]["databars.xp"]
-	return { anchor = xp.anchor, x = xp.x, y = xp.y - 15, width = xp.width or COLUMN, height = 12 }
+	return { anchor = xp.anchor, x = xp.x, y = xp.y - Layouts.DOCK_DROP, width = xp.width or COLUMN, height = 12 }
 end
 
 function Layouts.DataBarHeight(style)
