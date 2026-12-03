@@ -19,6 +19,25 @@ Reach.screens = {
     {1920,1200}, {2043,855}, {4236,1495}, {2266,1000}, {3247,1359},
 }
 
+-- The settings the reach check wants after setup: every bar on with its empty slots, the menus revealed, both meter
+-- cards. A layout of its own drawn in its own style may dock the micro menu out of its strip (Birg shows only the
+-- clock); a player can show it again, so the check puts it back with every other mouse target.
+function Reach.Fixture(K, style, layout)
+	for _,bar in ipairs({"bar1","bar2","bar3","bar4","bar5","bar6","pet","stance"}) do
+		K.Options.Write("ActionBars",bar .. ".enabled",true)
+		if bar~="stance" then K.Options.Write("ActionBars",bar .. ".showEmpty",true) end
+	end
+	K.Options.Write("DataBars","menus.always",true)
+	local Layouts=K.Setup.Layouts
+	if Layouts.IsOwn(layout or "DPS") and Layouts.StyleFor(layout)==(style or "medallions") then
+		local modules={}
+		for i,entry in ipairs(K.Options.Read("DataBars","strip.dockModules")) do modules[i]={id=entry.id,shown=entry.shown or entry.id=="micro",zone=entry.zone} end
+		K.Options.Write("DataBars","strip.dockModules",modules)
+	end
+	K.Options.Write("Meters","followRole",false)
+	K.Options.Write("Meters","threat.shown",true)
+end
+
 function Reach.New(width, height, style, layout, saved)
 	return Suite.New(saved, width or 1920, height or 1080, function(e)
 		e.SetQuiet(true)
@@ -74,13 +93,7 @@ function Reach.New(width, height, style, layout, saved)
 		local choice=K.Setup.NewChoice()
 		choice.hudStyle,choice.layout=style or "medallions",layout or "DPS"
 		assert(K.Setup.Apply(choice),"full HUD setup must apply before login")
-		for _,bar in ipairs({"bar1","bar2","bar3","bar4","bar5","bar6","pet","stance"}) do
-			K.Options.Write("ActionBars",bar .. ".enabled",true)
-			if bar~="stance" then K.Options.Write("ActionBars",bar .. ".showEmpty",true) end
-		end
-		K.Options.Write("DataBars","menus.always",true)
-		K.Options.Write("Meters","followRole",false)
-		K.Options.Write("Meters","threat.shown",true)
+		Reach.Fixture(K,style,layout)
 	end)
 end
 
@@ -214,7 +227,14 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 					allowed["actionbars.bar1/actionbars.bar2"],allowed["actionbars.bar1/actionbars.hub"],allowed["actionbars.bar1/databars.xp"],allowed["actionbars.hub/databars.xp"]=true,style=="medallions",style=="medallions",style=="medallions"
 				end
 				choice.hudStyle, choice.layout = style, layout
-				if K.HudStyle.Current()~=style or K.Layout.Setting("preset")~=layout then assert(K.Setup.Apply(choice), "full HUD setup must apply") end
+				-- Setup.Apply puts a layout of its own in its own style, so a style apart from that one is not a reason to apply it
+				-- again; when it is applied, which gives the bars back to the preset's choice, the fixture's settings go back on as
+				-- Reach.New wrote them.
+				local own=K.Setup.Layouts.IsOwn(layout)
+				if K.Layout.Setting("preset")~=layout or not own and K.HudStyle.Current()~=style then
+					assert(K.Setup.Apply(choice), "full HUD setup must apply")
+					if own then Reach.Fixture(K,style,layout) end
+				end
 				-- Setup.Apply puts a layout of its own in its own style; a player who wants another style picks it on
 				-- General afterwards, as here.
 				if K.HudStyle.Current()~=style then
@@ -315,8 +335,9 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 							for _, item in ipairs(scene.items) do
 								local key = owner(item.object)
 								local file = item.file or item.path or ""
-								-- Soft lighting/shadows have transparent padding and deliberately bleed; solid ornaments stay checked.
-								if key and not (style=="orbs" and key=="unitframes.player") and not file:find("Shadow",1,true) and not file:find("Glow.png",1,true) and not file:find("PortraitSheen.png",1,true) then add(key,item) end
+								-- Soft lighting/shadows have transparent padding and deliberately bleed; solid ornaments stay checked. The
+								-- crest's class energy is such a light: its quad fills the flank row's gap and its sparks stop short of it.
+								if key and not (style=="orbs" and key=="unitframes.player") and not file:find("Shadow",1,true) and not file:find("Glow.png",1,true) and not file:find("PortraitSheen.png",1,true) and not file:find("Medallions\\Energy\\",1,true) then add(key,item) end
 							end
 							local solver, clicks = Scene.RectSolver(env), {}
 							if style=="medallions" then

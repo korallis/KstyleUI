@@ -1,0 +1,151 @@
+-- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves), -combat and -combat-healer-light (the same journeys picked in combat).
+local Suite = dofile("Tools/regression/suite_env.lua")
+local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
+local Birg = dofile("Tools/regression/birg_lib.lua")
+
+local RUN = rawget(_G, "BIRG_SWITCH") or { layouts = { "DPS", "Tank" }, combat = false, profile = true }
+local edit = { saved = {}, active = 1 }
+-- The test never reads the frames' call records, which alone would run to gigabytes over the Applies.
+local env, K = Suite.New(nil, 1920, 1080, function(e)
+	e.SetQuiet(true)
+	e.SetCallLog(false)
+	EditModeFake.Install(e, edit)
+end)
+local Setup, Bundle = K.Setup, K.Setup.Bundle
+
+local function NoErrors(where)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, where .. ": the addon raised " .. tostring(env._errors[1]))
+end
+NoErrors("boot")
+
+-- Every row of Birg's bundle names a key, a type and a choice that exist with every module loaded.
+local rows = Bundle.ROWS.Birg
+assert(#rows == 71, "Birg's bundle holds SPEC section 5's 71 rows, got " .. #rows)
+local wanted = {}
+for i, row in ipairs(rows) do
+	local ok, value, default = Bundle.Check(row)
+	assert(ok, "bundle row " .. i .. " (" .. row.section .. "." .. row.key .. ") passes the skip checks with every module loaded")
+	assert(not K.Options.Equal(value, default), "bundle row " .. i .. " (" .. row.section .. "." .. row.key .. ") differs from its default")
+	wanted[i] = value
+end
+
+local function Choice(layout)
+	local choice = Setup.NewChoice()
+	choice.hudStyle, choice.layout = "medallions", layout
+	if layout == "Light" then
+		choice.light, choice.layout = true, "DPS"
+		for name in pairs(choice.modules) do choice.modules[name] = name == "ActionBars" end
+	end
+	return choice
+end
+
+local function Apply(layout)
+	assert(Setup.Apply(Choice(layout)), "Setup.Apply refused " .. layout)
+	env.RunTimers()
+end
+
+-- Setup builds the bars; then Protect marks the secure frames, and the positive control proves it records what the
+-- game would block: one protected call in combat lands in the list.
+Apply("DPS")
+local blocked = Birg.Protect(env)
+local button
+for _, frame in ipairs(env._frames) do
+	if not button and frame._protectedWrap and type(frame._template) == "string" and frame._template:find("SecureActionButtonTemplate", 1, true) then button = frame end
+end
+assert(button, "the bars made a secure action button")
+env.SetCombat(true)
+button:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
+assert(#blocked == 1, "a protected call in combat is recorded, got " .. #blocked)
+env.SetCombat(false)
+env.RunTimers()
+for i = #blocked, 1, -1 do blocked[i] = nil end
+
+local function Snap(light)
+	-- ActionBars.slabApplied records the slab state the bars last applied: a profile from before the switch holds
+	-- "unset", which Layouts.SlabJoined reads as "joined" while the slab is on, so the two are one state.
+	local text = Birg.Snapshot(K, not light and edit or nil, { "KstyleUI Birg" })
+	if K.Store.Module("ActionBars").slab ~= false then text = text:gsub('profile ActionBars%.slabApplied="joined"\n', "") end
+	return text
+end
+
+local function Differ(a, b)
+	local left, right = {}, {}
+	for line in a:gmatch("[^\n]+") do left[line] = true end
+	for line in b:gmatch("[^\n]+") do right[line] = true end
+	local out = {}
+	for line in pairs(left) do
+		if not right[line] then out[#out + 1] = "- " .. line end
+	end
+	for line in pairs(right) do
+		if not left[line] then out[#out + 1] = "+ " .. line end
+	end
+	table.sort(out, function(x, y) return x:sub(3) < y:sub(3) end)
+	return table.concat(out, "\n", 1, math.min(#out, 12))
+end
+
+local function Worn(where)
+	assert(Bundle.Applied() == "Birg", where .. ": the bundle is worn")
+	for i, row in ipairs(rows) do
+		local value = K.Options.Read(row.section, row.key)
+		local mark = K.Store.Module("Bundle").marks[row.section .. "." .. row.key]
+		assert(K.Options.Equal(value, wanted[i]) or mark == false, where .. ": " .. row.section .. "." .. row.key .. " wears Birg's value")
+	end
+end
+
+for _, layout in ipairs(RUN.layouts) do
+	for _, combat in ipairs({ RUN.combat }) do
+		local where = layout .. ", Birg, " .. layout .. (combat and " in combat" or "")
+		local light = layout == "Light"
+		Apply(layout)
+		if light then
+			-- Light writes the action bars alone and leaves Edit Mode as it is, so what a full preset before it wrote
+			-- stays; the reference is another full preset in Birg's place.
+			Apply("DPS")
+			Apply(layout)
+		end
+		local before = Snap(light)
+		if combat then env.SetCombat(true) end
+		Apply("Birg")
+		if combat then
+			assert(#blocked == 0, where .. ": picking Birg in combat touches nothing protected, got " .. tostring(blocked[1]))
+			env.SetCombat(false)
+			env.RunTimers()
+		end
+		assert(K.Layout.Setting("preset") == "Birg" and K.HudStyle.Current() == "medallions", where .. ": Birg is picked under Medallions")
+		Worn(where)
+		assert(K.Layout.Rect("unitframes.player") ~= nil, where .. ": the player frame stands")
+		if combat then env.SetCombat(true) end
+		Apply(layout)
+		if combat then
+			assert(#blocked == 0, where .. ": leaving Birg in combat touches nothing protected, got " .. tostring(blocked[1]))
+			assert(Bundle.Applied() == "Birg", where .. ": the bundle waits for combat's end")
+			env.SetCombat(false)
+			env.RunTimers()
+		end
+		assert(Bundle.Applied() == "", where .. ": the bundle is given back")
+		local after = Snap(light)
+		assert(after == before, where .. ": leaves the layout as it found it:\n" .. Differ(before, after))
+		NoErrors(where)
+	end
+end
+
+if not RUN.profile then
+	print("birg switch ok: " .. table.concat(RUN.layouts, ", ") .. " there and back" .. (RUN.combat and " in combat" or ""))
+	return
+end
+
+-- A new profile made from Birg's preset while the HUD style is Frames lands on Medallions with the bundle worn.
+K.Options.Write("HudStyle", "style", "frames")
+env.RunTimers()
+assert(K.HudStyle.Current() == "frames", "the HUD is on Frames before the new profile")
+local made = K.Profiles.FromPreset("Birg", "Birg from Frames")
+env.RunTimers()
+assert(made, "Profiles.FromPreset makes a profile from Birg")
+assert(K.Store.ProfileName() == "Birg from Frames", "the new profile is active")
+assert(K.HudStyle.Current() == "medallions", "a profile made from Birg ends on Medallions, got " .. tostring(K.HudStyle.Current()))
+assert(K.Layout.Setting("preset") == "Birg", "the new profile's preset is Birg")
+Worn("Profiles.FromPreset under Frames")
+assert(#blocked == 0, "nothing protected was touched out of combat")
+NoErrors("Profiles.FromPreset under Frames")
+
+print("birg switch ok: " .. table.concat(RUN.layouts, ", ") .. " there and back; " .. #rows .. " bundle rows checked")

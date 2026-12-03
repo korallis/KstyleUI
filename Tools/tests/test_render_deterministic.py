@@ -17,7 +17,8 @@ SHOOT = ROOT / "Tools" / "render" / "shoot.sh"
 SCENE = ROOT / "Tools" / "render" / "scenes" / "hud_reference.lua"
 RUNS = 4
 PARALLEL = 4
-CONFIGS = [("1280x720", "DPS"), ("1366x768", "Healer"), ("3840x2160", "Tank")]
+# Birg draws its own fixture, bundle and crest pieces (the power gauge, the class energy, the tray), so it runs too.
+CONFIGS = [("1280x720", "DPS"), ("1366x768", "Healer"), ("3840x2160", "Tank"), ("1920x1080", "Birg")]
 
 
 def digest(path):
