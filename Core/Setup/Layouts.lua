@@ -651,20 +651,43 @@ do
 		return own and own.target or nil
 	end
 
-	function Layouts.OwnSignature(name, style)
+	local function Digest(parts)
+		local a, b = 5381, 0
+		for _, part in ipairs(parts) do
+			for i = 1, #part do
+				local byte = part:byte(i)
+				a, b = (a * 33 + byte) % 4294967296, (b * 65599 + byte) % 4294967296
+			end
+		end
+		return tostring(a) .. "." .. tostring(b)
+	end
+
+	function Layouts.OwnSignature(name, style, width, height)
 		if name == nil then
 			local section = ns.Store.IsLoaded() and ns.Store.Profile().Layout
 			name = type(section) == "table" and section.preset
 		end
-		if not (type(name) == "string" and OWN[name] and Owned(name, style)) then return "" end
+		local own = type(name) == "string" and OWN[name] and Owned(name, style)
+		if not own then return "" end
 		local out = { ":own/", name, "/", LineMask(), "/", TrayLift(name, ns.Scale.ASPECTS[1]) }
-		local trayW, trayH = Layouts.Footprint(name, "cooldowns.utility", ns.Scale.ASPECTS[1], "medallions")
+		local trayW, trayH = Layouts.Footprint(name, "cooldowns.utility", ns.Scale.ASPECTS[1], own.style)
 		out[#out + 1] = "/" .. tostring(trayW) .. "x" .. tostring(trayH)
 		local square = OWN_KIT.Square()
 		if square then
 			out[#out + 1] = "/"
 			for _, part in ipairs(CAPTIONS) do out[#out + 1] = Outside(square, part) and "1" or "0" end
 		end
+		local class = ns.Scale.AspectClass(width, height)
+		local parts = {}
+		for _, element in ipairs(ELEMENTS) do
+			local key = element.key
+			if key ~= "consumables.bar" then
+				local w, h, x, y = Layouts.Footprint(name, key, class, own.style, width, height)
+				local place = Layouts.Place(name, own.style, class, key)
+				parts[#parts + 1] = table.concat({ key, tostring(w), tostring(h), tostring(x), tostring(y), place and place.anchor or "-", place and tostring(place.x) or "-", place and tostring(place.y) or "-" }, ",")
+			end
+		end
+		out[#out + 1] = "/#" .. Digest(parts)
 		return table.concat(out)
 	end
 end
@@ -2640,7 +2663,7 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 	end
 	style = STYLES[style] and style or style == nil and ns.HudStyle.Current() or "frames"
 	local signature = style .. (Layouts.ThirdBarFinished() and "finished" or "legacy") .. table.concat(flags) .. (enabled["meters.damage2"] and "2" or "") .. Layouts.ActionBarSignature(style)
-		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. table.concat({ Layouts.RaidCard(preset) }, "x")) .. Layouts.PartyScale(physicalWidth, physicalHeight) .. Layouts.OwnSignature(preset, style)
+		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. table.concat({ Layouts.RaidCard(preset) }, "x")) .. Layouts.PartyScale(physicalWidth, physicalHeight) .. Layouts.OwnSignature(preset, style, physicalWidth, physicalHeight)
 	local cached = limits[preset]
 	if cached and cached.width == physicalWidth and cached.height == physicalHeight and cached.signature == signature then
 		return cached.scale, cached.fits

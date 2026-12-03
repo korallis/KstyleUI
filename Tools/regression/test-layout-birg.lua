@@ -7,7 +7,8 @@
 -- Medallions. Birg is not yet a card: Layouts.Names() still lists the three roles. The fit (part 9): Auto aims for
 -- 15/16 under Birg, the fit counts Birg's own discs, its own meters and no power reserve under a line, every variant of
 -- the design fits strictly at Auto on the ten screens, Centred and Spread, with no kept pair, Birg's Auto is never
--- below DPS's, and a look switched on or off refits (the ScaleLimit signature and the saved scale-cache key).
+-- below DPS's, and a look switched on or off, or any setting that sizes or places a fitted element, refits (the
+-- ScaleLimit signature and the saved scale-cache key).
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -654,7 +655,8 @@ do
 	assert(Discs() == "-1/86 1/86 -1/56 -", "line frames off: the Medallions medals, got " .. Discs())
 	frames.lineFrames = true
 	local sig = FL.OwnSignature()
-	assert(sig == ":own/Birg/1111/0/477x62/000" and FL.OwnSignature("Birg", "medallions") == sig, "Birg's signature: the four lines, no tray lift, the framed tray's footprint, no caption, got " .. sig)
+	assert(sig:match("^:own/Birg/1111/0/477x62/000/#%d+%.%d+$") and FL.OwnSignature("Birg", "medallions") == sig,
+		"Birg's signature: the four lines, no tray lift, the framed tray's footprint, no caption and the digest of every fitted footprint and place, got " .. sig)
 	local changes = {
 		{ function() frames.lineFrames = nil end, function() frames.lineFrames = true end },
 		{ function() frames.target = { style = "plate" } end, function() frames.target = nil end },
@@ -714,6 +716,134 @@ do
 	assert(FL.OwnSignature() ~= sig and FL.OwnSignature():find("/852x60/", 1, true), "the signature carries the tray's footprint, got " .. FL.OwnSignature())
 end
 
+-- 9a, continued. Every setting that sizes or places a fitted element refits: OwnSignature carries a digest of every
+-- fitted element's resolved footprint and place, so a cached cap is always a fresh fit's. The unsplit essential row
+-- is outside CooldownSignature (which lists it only while split): at 1920x1080, resized to 12 columns by 4 rows of
+-- 56-unit icons with 12 between, it takes Auto from 0.9375 down to 0.8750. Each case starts from a base state (the
+-- row already unsplit, the tray unframed, the extra bars in Rows, the round map), warms the ScaleLimit cache there,
+-- makes the change and, where the cache still answers (no search runs), compares the cached cap with a fresh fit's (a
+-- second boot, its cache emptied first by a fit with every element off). Every case runs at 1920x1080; the reported row also at 2383x1540.
+local refitCases = 0
+do
+	local function M(VK, name) return VK.Store.Module(name) end
+	local function Groups(VK)
+		local profile = VK.Store.Profile()
+		profile.GroupFrames = profile.GroupFrames or {}
+		return profile.GroupFrames
+	end
+	local function Unsplit(VK) M(VK, "Cooldowns").essential.centreGap = 0 end
+	local function Unframed(VK) M(VK, "Cooldowns").utility.frame = false end
+	local function Rows(VK) M(VK, "ActionBars").extraBarsApplied = "rows" end
+	local function Round(VK) M(VK, "Minimap").frame = "medallion" end
+	local CODEX = "unsplit essential row 12 x 4 of 56 with 12 between"
+	local CASES = {
+		{ CODEX, Unsplit, function(VK) local e = M(VK, "Cooldowns").essential; e.columns, e.rows, e.size, e.spacing = 12, 4, 56, 12 end },
+		{ "unsplit essential row 4 rows of 64", Unsplit, function(VK) local e = M(VK, "Cooldowns").essential; e.size, e.rows = 64, 4 end },
+		{ "unsplit essential row 12 x 3", Unsplit, function(VK) local e = M(VK, "Cooldowns").essential; e.columns, e.rows = 12, 3 end },
+		{ "unsplit essential row 4 rows 12 apart", Unsplit, function(VK) local e = M(VK, "Cooldowns").essential; e.spacing, e.rows = 12, 4 end },
+		{ "unsplit essential row vertical", Unsplit, function(VK) local e = M(VK, "Cooldowns").essential; e.vertical, e.columns, e.rows = true, 12, 4 end },
+		{ "split essential row 4 rows of 64", nil, function(VK) local e = M(VK, "Cooldowns").essential; e.rows, e.size = 4, 64 end },
+		{ "split essential row gap 400", nil, function(VK) M(VK, "Cooldowns").essential.centreGap = 400 end },
+		{ "cooldowns detached", Unsplit, function(VK) M(VK, "Cooldowns").attached = false end },
+		{ "framed tray 12 x 4 of 60", nil, function(VK) local u = M(VK, "Cooldowns").utility; u.columns, u.rows, u.size = 12, 4, 60 end },
+		{ "unframed tray 12 x 3 of 60", Unframed, function(VK) local u = M(VK, "Cooldowns").utility; u.columns, u.rows, u.size, u.spacing = 12, 3, 60, 12 end },
+		{ "unframed tray vertical", Unframed, function(VK) local u = M(VK, "Cooldowns").utility; u.vertical, u.columns, u.rows = true, 12, 4 end },
+		-- Read by no Birg footprint: the tracked buffs and bars, party and raid, the meters' rows and the consumables
+		-- (outside the fit) keep their reserved places. Together, so the cache answers once.
+		{ "tracked buffs and bars, party, raid, meter rows, consumables", nil, function(VK)
+			local cooldowns, groups = M(VK, "Cooldowns"), Groups(VK)
+			cooldowns.buffs.columns, cooldowns.buffs.rows, cooldowns.buffs.size = 12, 3, 64
+			cooldowns.bars = { columns = 4, rows = 8, size = 40, width = 600, height = 40 }
+			groups.party, groups.readable, groups.presets = { width = 300, height = 120 }, { size = false }, { raid = "Healer" }
+			local meters = M(VK, "Meters")
+			meters.rows, meters.bars = 12, 12
+			M(VK, "ActionBars").consumables = { rows = 4, size = 40 }
+		end },
+		{ "extra bars in Rows", nil, Rows },
+		{ "extra bars Beside", nil, function(VK) M(VK, "ActionBars").extraBarsApplied = "beside" end },
+		{ "extra bars Fives", nil, function(VK) M(VK, "ActionBars").extraBarsApplied = "fives" end },
+		{ "bar 4 of 60 in Rows", Rows, function(VK) M(VK, "ActionBars").bar4 = { size = 60, buttons = 12 } end },
+		{ "bar 5 in 3 rows", Rows, function(VK) M(VK, "ActionBars").bar5 = { rows = 3, buttons = 12 } end },
+		{ "bar 1 of 60", nil, function(VK) M(VK, "ActionBars").bar1 = { size = 60 } end },
+		{ "pet bar of 50", nil, function(VK) M(VK, "ActionBars").pet = { size = 50 } end },
+		{ "round map", nil, Round },
+		{ "ring map", nil, function(VK) M(VK, "Minimap").frame = "ring" end },
+		{ "map off", nil, function(VK) M(VK, "Minimap").enabled = false end },
+		{ "square map zone caption", nil, function(VK) M(VK, "Minimap").zone.shown = true end },
+		{ "square map clock caption", nil, function(VK) M(VK, "Minimap").clock.shown = true end },
+		{ "round map zone caption", Round, function(VK) M(VK, "Minimap").zone.shown = true end },
+		{ "strip on the rail", nil, function(VK) M(VK, "DataBars").strip.placement = "rail" end },
+		{ "crest Full", nil, function(VK) M(VK, "Crest").look = "full" end },
+		{ "slab joined", nil, function(VK) M(VK, "ActionBars").slab = true end },
+		{ "line frames off", nil, function(VK) M(VK, "UnitFrames").lineFrames = nil end },
+		{ "Plate pet", nil, function(VK) M(VK, "UnitFrames").pet = { style = "plate" } end },
+	}
+	for _, screen in ipairs({ { 1920, 1080 }, { 2383, 1540 } }) do
+		local w, h = screen[1], screen[2]
+		local _, FK = Boot(w, h)
+		local _, GK = Boot(w, h)
+		Seed(FK)
+		Seed(GK)
+		local saved = CoreEnv.DeepCopy(FK.Store.Profile())
+		local width = FK.Scale.CanvasWidth(w, h)
+		local function Reset(VK)
+			local profile = VK.Store.Profile()
+			for k in pairs(profile) do profile[k] = nil end
+			for k, v in pairs(CoreEnv.DeepCopy(saved)) do profile[k] = v end
+		end
+		local none = {}
+		for _, element in ipairs(FK.Setup.Layouts.ELEMENTS) do none[element.key] = false end
+		local function Fit(VK, enabled)
+			local CL = VK.Setup.Layouts
+			local cap, fits = CL.ScaleLimit(width, h, "Birg", enabled or CL.Enabled("Birg"), "medallions")
+			return cap, VK.Scale.Auto(h, cap, fits, CL.AutoTarget("Birg", "medallions")), fits
+		end
+		-- The cap the ScaleLimit cache answers with, or nil where the signature changed and a search would run.
+		-- PrepareFits is reached only past the cache, so it stands in for the search and the cache keeps its entry.
+		local function Answered(VK)
+			local CL = VK.Setup.Layouts
+			local prepare = CL.PrepareFits
+			CL.PrepareFits = function() error("searched", 0) end
+			local ok, cap, fits = pcall(CL.ScaleLimit, width, h, "Birg", CL.Enabled("Birg"), "medallions")
+			CL.PrepareFits = prepare
+			if ok then return cap, fits end
+			assert(cap == "searched", cap)
+			return nil
+		end
+		local function Fresh(case)
+			Reset(GK)
+			if case[2] then case[2](GK) end
+			case[3](GK)
+			Fit(GK, none)
+			return Fit(GK)
+		end
+		for _, case in ipairs(h == 1080 and CASES or { CASES[1] }) do
+			local label = string.format("%dx%d, %s", w, h, case[1])
+			Reset(FK)
+			if case[2] then case[2](FK) end
+			local beforeCap, before, beforeFits = Fit(FK)
+			local sig = FK.Setup.Layouts.OwnSignature()
+			case[3](FK)
+			local cap, fits = Answered(FK)
+			if cap or case[1] == CODEX then
+				local freshCap, fresh = Fresh(case)
+				assert(cap == nil or cap == freshCap, string.format("%s: the cached cap %.4f is a fresh fit's %.4f (before %.4f, Auto %.4f; fresh Auto %.4f)",
+					label, cap or 0, freshCap, beforeCap, before, fresh))
+				assert(cap == nil or fits == beforeFits, label .. ": the cache answers with the fit it kept")
+				if case[1] == CODEX then
+					assert(cap == nil and FK.Setup.Layouts.OwnSignature() ~= sig, label .. ": the signature carries the unsplit row's footprint")
+					assert(freshCap < beforeCap, label .. ": the larger row lowers the cap")
+					if h == 1080 then
+						assert(string.format("%.4f %.4f", before, fresh) == "0.9375 0.8750", string.format("%s: Auto steps from 0.9375 to 0.8750, got %.4f to %.4f", label, before, fresh))
+					end
+				end
+			end
+			refitCases = refitCases + 1
+		end
+	end
+	assert(refitCases == #CASES + 1, "every refit case ran, got " .. refitCases)
+end
+
 -- 9b. The fit counts Birg's own pieces. The line keeps no power reserve and draws Birg's discs, centred 2 inside the
 -- outer end of each line; the docked threat meter stands 16 left of Birg's 218-wide damage meter, 128 tall.
 do
@@ -770,7 +900,10 @@ do
 			for k, v in pairs(KL.ExtraBarsMain(kind, class) or {}) do bars[bar][k] = v end
 		end
 	end
-	local function Round(VK) VK.Store.Module("Minimap").frame = "medallion" end
+	local function Round(VK)
+		local map = VK.Store.Module("Minimap")
+		map.enabled, map.frame = true, "medallion"
+	end
 	local function Second(VK) VK.Store.Module("DataBars").strip.second = true end
 	local RAIL = { "actionbars.bar4", "actionbars.bar5" }
 	local VARIANTS = {
@@ -831,6 +964,9 @@ do
 				for k in pairs(dprofile) do dprofile[k] = nil end
 				for k, v in pairs(CoreEnv.DeepCopy(dpsSaved)) do dprofile[k] = v end
 				if variant[2] then variant[2](DK, class) end
+				if variant[2] == Round then
+					assert(SL.MinimapCrest() and DL.MinimapCrest(), label .. ": the round map is on for Birg and for DPS, so both fits count its geometry")
+				end
 				local denabled = DL.Enabled("DPS")
 				for _, key in ipairs(variant[3] or {}) do denabled[key] = true end
 				local dcap, dfits = DL.ScaleLimit(width, screen[2], "DPS", denabled, "medallions")
@@ -904,7 +1040,7 @@ do
 	PK.Store.Module("Layout").preset = "DPS"
 	PK.Options.Write("Layout", "preset", "Birg")
 	local lined = entries[1].key
-	assert(lined:match("^Birg:") and lined:sub(-#":own/Birg/1111/0/477x62/000") == ":own/Birg/1111/0/477x62/000", "Birg's key carries its signature, got " .. lined)
+	assert(lined:match("^Birg:") and lined:match(":own/Birg/1111/0/477x62/000/#%d+%.%d+$"), "Birg's key carries its signature, got " .. lined)
 	PK.Store.Module("UnitFrames").lineFrames = nil
 	PK.Options.Write("Layout", "arrangement", "spread")
 	PK.Options.Write("Layout", "arrangement", "centred")
@@ -913,8 +1049,18 @@ do
 	utility.frame, utility.columns, utility.size, utility.spacing = false, 12, 60, 12
 	PK.Options.Write("Layout", "arrangement", "spread")
 	PK.Options.Write("Layout", "arrangement", "centred")
-	assert(entries[1].key:sub(-#"/852x60/000") == "/852x60/000", "an unframed tray widened saves a new key, got " .. entries[1].key)
+	assert(entries[1].key:match("/852x60/000/#%d+%.%d+$"), "an unframed tray widened saves a new key, got " .. entries[1].key)
+	local widened = entries[1].key
+	local essential = PK.Store.Module("Cooldowns").essential
+	essential.centreGap = 0
+	PK.Options.Write("Layout", "arrangement", "spread")
+	PK.Options.Write("Layout", "arrangement", "centred")
+	local unsplit = entries[1].key
+	essential.columns, essential.rows, essential.size, essential.spacing = 12, 4, 56, 12
+	PK.Options.Write("Layout", "arrangement", "spread")
+	PK.Options.Write("Layout", "arrangement", "centred")
+	assert(unsplit ~= widened and entries[1].key ~= unsplit, "an unsplit essential row resized saves a new key, got " .. entries[1].key)
 	assert(#penv._errors == 0, "the packaged boot raised: " .. tostring(penv._errors[1]))
 end
 
-print(string.format("layout birg ok: %d places at 16:9 with their rectangles; %d screens on screen; %d rectangle pairs apart at three classes, clear of the cap feet; rules 1 to 8; Setup.Apply; %d fit cases", placed, screens, pairsChecked, fitCases))
+print(string.format("layout birg ok: %d places at 16:9 with their rectangles; %d screens on screen; %d rectangle pairs apart at three classes, clear of the cap feet; rules 1 to 8; Setup.Apply; %d fit cases; %d refit cases", placed, screens, pairsChecked, fitCases, refitCases))
