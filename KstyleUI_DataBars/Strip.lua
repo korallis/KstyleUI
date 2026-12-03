@@ -871,6 +871,7 @@ function Strip.Paint(view, s, values)
 		view.wingCard = CreateFrame("Frame", nil, view.frame)
 		view.wing = Widgets.Chrome(view.wingCard, { shape = "panel", fill = "surface" })
 	end
+	if view.wingCard then view.wingCard:SetShown(wings) end
 	if view.topBar then TopBar(view) end
 	view.lineMode = plate or view.slab ~= nil or view.bareDock or LineMode(s)
 	view.bare = view.slab ~= nil or not view.topBar and view.lineMode and s.backdrop == false
