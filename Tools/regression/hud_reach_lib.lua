@@ -150,7 +150,12 @@ function Reach.Populate(env)
 		Auras.Assign(env,desc.container,name,10)
 		local group=desc.container._groups[name]
 		Hud.PlaceAuras(desc.container,group,group.active,desc.ctx.group.columns)
-		for _,button in ipairs(group.active) do button._aura.icon:SetTexture(env.Secret(135813)); button._aura.timer:SetText("30s") end
+		-- A row whose timers are off (its own switch, or the shared format "none") binds no duration text.
+		local bare=desc.ctx.timer.format=="none"
+		for _,button in ipairs(group.active) do
+			button._aura.icon:SetTexture(env.Secret(135813))
+			if bare then assert(not button._aura.timer,"the " .. name .. " row draws no timers, so its buttons bind no duration text") else button._aura.timer:SetText("30s") end
+		end
 	end
 end
 
