@@ -29,6 +29,8 @@
 --                         Birg files read whose Forever documentation marks its returns secret, always or under a
 --                         restriction, beyond the lint's own list (see the list for the citations)
 --   Birg.SECRET_FILES     the TOC-loaded Lua files the Birg steps add or edit (SPEC section 9)
+--   Birg.SECRET_NEW_FILES those of them the baseline commit does not hold; every other one must be in the exported
+--                         tree before --secret-baseline overwrites the fixture, so a partial export is refused
 --   Birg.SECRET_BASELINE  fixtures/birg-secret-baseline.txt: the findings in those files on origin/staging before
 --                         the first Birg change, per file, kind and name
 --   Birg.SecretCounts(source) -> { ["kind name"] = count }
@@ -239,6 +241,14 @@ Birg.SECRET_FILES = {
 	"KstyleUI_UnitFrames/Unit.lua",
 }
 
+Birg.SECRET_NEW_FILES = {
+	["Core/Setup/Bundle.lua"] = true,
+	["KstyleUI_ActionBars/SlabEnergy.lua"] = true,
+	["KstyleUI_ActionBars/SlabPower.lua"] = true,
+	["KstyleUI_Cooldowns/Tray.lua"] = true,
+	["KstyleUI_UnitFrames/Line.lua"] = true,
+}
+
 Birg.SECRET_BASELINE = "Tools/regression/fixtures/birg-secret-baseline.txt"
 
 local function SourcesLine()
@@ -345,7 +355,7 @@ local function WriteBaseline(rev, dir)
 		"# rev " .. rev,
 		"# sources " .. SourcesLine(),
 	}
-	local read = {}
+	local read, missing = {}, {}
 	for _, file in ipairs(Birg.SECRET_FILES) do
 		local source = ReadFile(dir .. "/" .. file)
 		if source then
@@ -355,10 +365,14 @@ local function WriteBaseline(rev, dir)
 				local kind, name = key:match("^(%S+) (.+)$")
 				lines[#lines + 1] = table.concat({ file, kind, name, tostring(counts[key]) }, "\t")
 			end
+		elseif not Birg.SECRET_NEW_FILES[file] then
+			missing[#missing + 1] = file
 		end
 	end
-	if #read == 0 then
-		io.stderr:write("birg_lib.lua: " .. dir .. " holds none of Birg.SECRET_FILES; export the commit's tree there first\n")
+	if #missing > 0 then
+		io.stderr:write("birg_lib.lua: " .. dir .. " lacks " .. #missing .. " of the files the baseline commit holds ("
+			.. table.concat(missing, ", ") .. "); export the commit's whole tree there first, or add a file new since"
+			.. " to Birg.SECRET_NEW_FILES\n")
 		os.exit(2)
 	end
 	local handle = assert(io.open(Birg.SECRET_BASELINE, "wb"))
