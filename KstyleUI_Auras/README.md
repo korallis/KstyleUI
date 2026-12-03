@@ -107,6 +107,7 @@ Each tile is a square icon one border inside a one-pixel dark square plate (`bla
 | `hiddenAlpha` | 0 | slider, 0 to 1: the rows' opacity while their Shown rule hides them |
 | `buffs.show`, `debuffs.show` | `all` | dropdown: every aura, or one of Blizzard's categories, added to the engine filter once `AuraUtil.IsValidFilterString` accepts it |
 | `buffs.timed`, `debuffs.timed` | `false` | toggle: only auras with a duration (`candidateFilters.maxDuration`) |
+| `buffs.timers`, `debuffs.timers`, `extraBuffs.timers`, `extraDebuffs.timers` | `true` | toggle **Show timers**: off, that row draws as if Timer format were None (`Model.RowTimer`), so its sizes, gaps and buttons take the no-timer path while the other rows keep theirs; the Birg layout turns it off for the corner buffs (`test-auras-row-timers.lua`) |
 | `buffs.allowSpells`, `buffs.blockSpells` | `""` | text: spell IDs through `Options.AuraCandidates` |
 | `buffs.swipeReverse`, `debuffs.swipeReverse` | `true` | toggle: the swipe clears as time runs out; off fills |
 | `buffs.tooltips`, `debuffs.tooltips` | `always` | dropdown: always, out of combat, never |

@@ -162,6 +162,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Rest.<key>`.
 | `alpha` | slider | `0.35` | 0.1 to 0.9, step 0.05 | Rest opacity | How much of a resting panel still shows. |
 | `panels.actionBars` | toggle | `true` | `true` or `false` | Action bars | Every action bar, with the Medallions slab and hub. |
 | `panels.player` | toggle | `true` | `true` or `false` | Player frame | Your own unit frame and class resource. |
+| `panels.pet` | toggle | `false` | `true` or `false` | Pet frame | Your pet's unit frame, resting with the player frame. Off, it keeps only the dim after combat. |
 | `panels.strip` | toggle | `true` | `true` or `false` | Data strip | The readout strip, its menus and the experience line. |
 | `panels.cooldowns` | toggle | `true` | `true` or `false` | Cooldowns | KstyleUI's own cooldown rows; rows the game draws itself stay as they are. |
 
@@ -792,6 +793,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`.
 | `buffs.dispellable` | toggle | `false` | `true` or `false` | Dispellable by you | Shows only debuffs you can dispel; for buffs, only ones you can apply. |
 | `buffs.show` | dropdown | `"all"` | `"all"` All buffs, `"important"` Important (Blizzard's list), `"bigDefensive"` Big defensives, `"external"` External defensives, `"cancelable"` Ones you can cancel | Show | Every aura, or only one of Blizzard's aura categories. |
 | `buffs.timed` | toggle | `false` | `true` or `false` | Only ones with a duration | Hides auras that never run out, such as stances and passives. |
+| `buffs.timers` | toggle | `true` | `true` or `false` | Show timers | Writes the time left on each aura in this row. |
 | `buffs.iconSize` | slider | `27.6` | 16 to 64, step 0.1 | Icon size | How large each icon is, in units at 1080p. |
 | `buffs.spacing` | slider | `3.5` | 0 to 24, step 0.5 | Spacing | The gap between icons in a row. |
 | `buffs.rowSpacing` | slider | `4` | 0 to 24, step 0.5 | Row spacing | The gap between rows. |
@@ -814,6 +816,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`.
 | `debuffs.dispellable` | toggle | `false` | `true` or `false` | Dispellable by you | Shows only debuffs you can dispel; for buffs, only ones you can apply. |
 | `debuffs.show` | dropdown | `"all"` | `"all"` All debuffs, `"crowdControl"` Crowd control, `"dispellable"` Dispellable by anyone | Show | Every aura, or only one of Blizzard's aura categories. |
 | `debuffs.timed` | toggle | `false` | `true` or `false` | Only ones with a duration | Hides auras that never run out, such as stances and passives. |
+| `debuffs.timers` | toggle | `true` | `true` or `false` | Show timers | Writes the time left on each aura in this row. |
 | `debuffs.iconSize` | slider | `27.6` | 16 to 64, step 0.1 | Icon size | How large each icon is, in units at 1080p. |
 | `debuffs.spacing` | slider | `3.5` | 0 to 24, step 0.5 | Spacing | The gap between icons in a row. |
 | `debuffs.rowSpacing` | slider | `4` | 0 to 24, step 0.5 | Row spacing | The gap between rows. |
@@ -835,6 +838,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`.
 | `extraBuffs.dispellable` | toggle | `false` | `true` or `false` | Dispellable by you | Shows only debuffs you can dispel; for buffs, only ones you can apply. |
 | `extraBuffs.show` | dropdown | `"important"` | `"all"` All buffs, `"important"` Important (Blizzard's list), `"bigDefensive"` Big defensives, `"external"` External defensives, `"cancelable"` Ones you can cancel | Show | Every aura, or only one of Blizzard's aura categories. |
 | `extraBuffs.timed` | toggle | `false` | `true` or `false` | Only ones with a duration | Hides auras that never run out, such as stances and passives. |
+| `extraBuffs.timers` | toggle | `true` | `true` or `false` | Show timers | Writes the time left on each aura in this row. |
 | `extraBuffs.iconSize` | slider | `36` | 16 to 64, step 0.1 | Icon size | How large each icon is, in units at 1080p. |
 | `extraBuffs.spacing` | slider | `3.5` | 0 to 24, step 0.5 | Spacing | The gap between icons in a row. |
 | `extraBuffs.rowSpacing` | slider | `4` | 0 to 24, step 0.5 | Row spacing | The gap between rows. |
@@ -857,6 +861,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Auras.<key>`.
 | `extraDebuffs.dispellable` | toggle | `false` | `true` or `false` | Dispellable by you | Shows only debuffs you can dispel; for buffs, only ones you can apply. |
 | `extraDebuffs.show` | dropdown | `"crowdControl"` | `"all"` All debuffs, `"crowdControl"` Crowd control, `"dispellable"` Dispellable by anyone | Show | Every aura, or only one of Blizzard's aura categories. |
 | `extraDebuffs.timed` | toggle | `false` | `true` or `false` | Only ones with a duration | Hides auras that never run out, such as stances and passives. |
+| `extraDebuffs.timers` | toggle | `true` | `true` or `false` | Show timers | Writes the time left on each aura in this row. |
 | `extraDebuffs.iconSize` | slider | `36` | 16 to 64, step 0.1 | Icon size | How large each icon is, in units at 1080p. |
 | `extraDebuffs.spacing` | slider | `3.5` | 0 to 24, step 0.5 | Spacing | The gap between icons in a row. |
 | `extraDebuffs.rowSpacing` | slider | `4` | 0 to 24, step 0.5 | Row spacing | The gap between rows. |
@@ -2188,6 +2193,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`.
 | `swing.reverse` | toggle | `false` | `true` or `false` | Reverse fill | Fills the bars from the other end. |
 | `swing.spacing` | slider | `1` | 0 to 12, step 1 | Bar spacing | The gap between the main-hand, off-hand and ranged bars. |
 | `swing.time` | toggle | `true` | `true` or `false` | Show the time | Shows the seconds left until the next swing. |
+| `swing.label` | toggle | `true` | `true` or `false` | Show the label | The caption on the swing bar: Swing timer, or the hand's name while two bars show. |
 | `swing.font` | dropdown | `""` | one of choice list 3 (end of this file) | Font | The typeface of the text. The interface font follows the Appearance page. |
 | `swing.fontSize` | slider | `11` | 6 to 24, step 1 | Text size | How large the text is, in units at the 1080 reference. |
 | `swing.outline` | dropdown | `""` | `""` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Text outline | A soft shadow, or an outline for text over bright scenes. |

@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 71 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 74 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -80,7 +80,7 @@ do
 	end
 
 	local rows = Bundle.ROWS.Birg
-	assert(#rows == 71, "the Birg bundle has the 71 rows of SPEC section 5, got " .. #rows)
+	assert(#rows == 74, "the Birg bundle has the 74 rows of SPEC section 5, got " .. #rows)
 	local ids = {}
 	for i, row in ipairs(rows) do
 		local id = Id(row)
@@ -90,6 +90,7 @@ do
 	end
 	assert(ids["Crest.placement"] == 1 and ids["Crest.look"] == 2 and ids["ActionBars.slab"] == 3, "the crest moves free and minimal before the slab splits")
 	assert(ids["UnitFrames.lineFrames"] == 19 and ids["DataBars.strip.dockModules"] == 40 and ids["GroupFrames.party.power"] == 68, "the rows keep SPEC's order")
+	assert(ids["Meters.swing.label"] == 72 and ids["Auras.buffs.timers"] == 73 and ids["Rest.panels.pet"] == 74, "step 32's rows follow step 31's")
 
 	for module, values in pairs(K.HudStyle.FRAMES_LOOK) do
 		for key in pairs(values) do

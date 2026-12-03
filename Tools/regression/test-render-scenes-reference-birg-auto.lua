@@ -112,7 +112,7 @@ for key, list in pairs(wanted) do
 end
 if REST then
 	-- The target's place is its line and its disc. The bounding box of the two also holds the corner above the line's
-	-- inner end, where the tracked bars stand clear of both (SPEC 6: cooldowns.bars from y 439, the disc from x 1377).
+	-- inner end, where the tracked bars stand clear of both (SPEC 6: cooldowns.bars from y 443, the disc from x 1377).
 	local line, disc = Footprint("unitframes.target", true)
 	local left = Texts(line)
 	for _, text in ipairs(Texts(disc)) do left[#left + 1] = text end

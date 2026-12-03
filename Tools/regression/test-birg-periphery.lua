@@ -236,10 +236,10 @@ do
 		local icons = { F.ViewerRect(F.Find(layout, F.VIEWER, F.BUFF_ICON), 5, k) }
 		local bars = { F.ViewerRect(F.Find(layout, F.VIEWER, F.BUFF_BAR), 2, k, true) }
 		local left, right = L.Place("Birg", "medallions", "16:9", "cooldowns.buffs"), L.Place("Birg", "medallions", "16:9", "cooldowns.bars")
-		assert(left.y == 439 and right.y == 439, "the tracked buff slots stand at 439 with no lift")
+		assert(left.y == 439 and right.y == 443, "the tracked buff icons stand at 439 and the bars at 443, clear of the target's name, with no lift")
 		assert(icons[1] >= rw / 2 - 200.3 - 182.6 / 2 - tol and icons[3] <= rw / 2 - 200.3 + 182.6 / 2 + tol and icons[2] >= 439 - tol,
 			string.format("five tracked buffs stay in the left slot, got %.1f, %.1f, %.1f, %.1f", icons[1], icons[2], icons[3], icons[4]))
-		assert(bars[1] >= rw / 2 + 218.5 - 243 / 2 - tol and bars[2] >= 439 - tol, string.format("tracked bars start in the right slot, got %.1f, %.1f", bars[1], bars[2]))
+		assert(bars[1] >= rw / 2 + 218.5 - 243 / 2 - tol and bars[2] >= 443 - tol, string.format("tracked bars start in the right slot, got %.1f, %.1f", bars[1], bars[2]))
 		viewers = { ["tracked buff icons"] = icons, ["tracked buff bars"] = bars }
 	end
 	CheckApart(K, "1920x1080", viewers)

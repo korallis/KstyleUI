@@ -315,7 +315,8 @@ do
 			given = given + 1
 		end
 	end
-	assert(given == #WORN, "the crest's and the bars' 18 rows load here (SPEC section 5 rows 1 to 18), got " .. given)
+	-- The core's Rest section always registers, so row 74 (Rest panels.pet, step 32) loads here beside them.
+	assert(given == #WORN + 1, "the crest's and the bars' 18 rows (SPEC section 5 rows 1 to 18) and the core's row 74 load here, got " .. given)
 	for _, row in ipairs(WORN) do
 		local ok, _, default = K.Setup.Bundle.Check({ section = row[1], key = row[2], value = row[3] })
 		assert(ok and K.Options.Equal(K.Options.Read(row[1], row[2]), default), "under Frames SPEC's " .. row[1] .. "." .. row[2] .. " reads its default")

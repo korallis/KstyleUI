@@ -1,4 +1,4 @@
--- SlabPower.lua: the Medallions crest's power readout (ActionBars.crestPower, off by default): the player's power as an outlined number in the crest's middle, lifted halfway to the emphasis ink when the power colour is dark, and a thin gauge on the bezel's dark band, a status bar in the engine's Radial render mode over the crestGauge ring whose 80 degree gap sits at the foot, fed UnitPower raw so a secret value passes to SetValue, SetText and SetFormattedText unchanged, with a stand-in glass body while no orb piece shows; built when first switched on and listening only while the crest is visible.
+-- SlabPower.lua: the Medallions crest's power readout (ActionBars.crestPower, off by default): the player's power as an outlined number in the crest's middle, dropped 5 hub units, or further where the text floor grows it at a small crest scale or a small Centrepiece size shrinks the glass, so its cap top (0.7 of the font) stays a hub unit and a pixel under the lowest bright row of the shown glass's baked key glint (0.066 of the glass over its centre: the orb piece's at its own scale, else the stand-in's), worked out only while the number shows, lifted halfway to the emphasis ink when the power colour is dark, and a thin gauge on the bezel's dark band, a status bar in the engine's Radial render mode over the crestGauge ring whose 80 degree gap sits at the foot, fed UnitPower raw so a secret value passes to SetValue, SetText and SetFormattedText unchanged, with a stand-in glass body while no orb piece shows; built when first switched on and listening only while the crest is visible.
 local _, ns = ...
 
 local K = KstyleUI
@@ -9,7 +9,8 @@ local Power = {}
 ns.SlabPower = Power
 
 local OWNER = "ActionBars.SlabPower"
-local GAUGE, BODY, GLASS, NUMBER = 148, 120, 119, 26
+local GAUGE, BODY, GLASS, NUMBER, NUMBER_DROP = 148, 120, 119, 26, 5
+local GLINT, CAP = 0.066, 0.7
 local GAP = 40 / 360
 local PERCENT, WHOLE, SHORT = "%.0f", "%d", 1000
 local LIFT_BELOW, LIFT = 0.19, 0.5
@@ -127,11 +128,41 @@ local function Build(hub)
 	BuildGauge(hub)
 	BuildBody(hub)
 	local text = Widgets.FontString(hub.badge, "OVERLAY")
-	Widgets.Point(text, "CENTER", hub, "CENTER", 0, 0)
 	text:SetJustifyH("CENTER")
 	text:Hide()
 	state.text, state.hub = text, hub
 	Power.Size()
+end
+
+local function Glass()
+	local piece = ns.SlabOrb.Showing() and ns.SlabOrb.piece
+	local light = piece and piece.light
+	if type(light) ~= "number" then
+		return GLASS
+	end
+	local own, hub = piece:GetEffectiveScale(), state.hub:GetEffectiveScale()
+	if IsSecret(own) or IsSecret(hub) or type(own) ~= "number" or type(hub) ~= "number" or own <= 0 or hub <= 0 then
+		return GLASS
+	end
+	return light * own / hub
+end
+
+local function Hang()
+	if not (state.shown and state.number) then
+		state.drop = nil
+		return
+	end
+	local text = state.text
+	local _, height = text:GetFont()
+	local f = Widgets.ScaleFactor(text)
+	if type(height) ~= "number" or type(f) ~= "number" or f <= 0 then
+		height, f = NUMBER, 1
+	end
+	local drop = math.max(NUMBER_DROP, CAP * height / 2 + 1 + K.Scale.Pixel(1) / f - GLINT * Glass())
+	if drop ~= state.drop then
+		state.drop = drop
+		Widgets.Point(text, "CENTER", state.hub, "CENTER", 0, -drop)
+	end
 end
 
 function Power.Size()
@@ -141,6 +172,8 @@ function Power.Size()
 	end
 	local path = Tokens.Font("number")
 	Widgets.ApplyFont(text, path, NUMBER * K.Theme.FontScale(), "OUTLINE")
+	state.drop = nil
+	Hang()
 	local moving = Effects.Allows("flare")
 	local ease = Interpolation(moving)
 	local snap = not moving and state.ease ~= nil and ease ~= state.ease
@@ -257,10 +290,11 @@ function Power.Lay()
 	state.bar:SetShown(state.line)
 	state.text:SetShown(state.number)
 	state.body:SetShown(not ns.SlabOrb.Showing())
+	Hang()
 end
 
 local function Hide()
-	state.shown = false
+	state.shown, state.drop = false, nil
 	Listen(false)
 	if state.hub then
 		state.bar:Hide()
@@ -279,6 +313,8 @@ function Power.Relisten()
 		Retype()
 		Power.Lay()
 		Feed()
+	else
+		Hang()
 	end
 end
 

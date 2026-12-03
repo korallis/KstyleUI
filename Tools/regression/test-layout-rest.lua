@@ -62,7 +62,7 @@ do
 	local s = K.Store.Module("Rest")
 	assert(s.enabled == true and s.alpha == 0.35, "the clean screen is on by default and rests at 35%")
 	for _, panel in ipairs(Rest.ORDER) do
-		assert(s.panels[panel] == true, panel .. " rests by default")
+		assert(s.panels[panel] == (panel ~= "pet"), panel .. (panel == "pet" and " waits to be asked for (a layout bundle turns it on)" or " rests by default"))
 		for _, key in ipairs(Rest.PANELS[panel]) do
 			assert(K.Setup.Layouts.Element(key) or key == "cooldowns.custom" or key == "actionbars.crest" or key == "actionbars.rail", key .. " is an element key")
 		end
@@ -70,7 +70,7 @@ do
 	for _, key in ipairs(Rest.KEYS) do
 		for _, panel in ipairs(Rest.ORDER) do
 			for _, other in ipairs(Rest.PANELS[panel]) do
-				assert(other ~= key, key .. " keeps only the Medallions secondary dim")
+				assert(other ~= key or panel == "pet" and key == "unitframes.pet", key .. " keeps only the Medallions secondary dim, unless it is the pet in its own opt-in panel")
 			end
 		end
 	end
