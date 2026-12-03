@@ -613,12 +613,12 @@ do
 	end
 
 	local OWN_MOVES = {
-		ActionBars = { "^consumables%." },
+		ActionBars = { "^consumables%.", "^bar3%.finished$" },
 		Cooldowns = { "^attached$", "^essential%.centreGap$", "^essential%.vertical$", "^utility%.columns$", "^utility%.rows$", "^utility%.size$", "^utility%.spacing$", "^utility%.frame$", "^utility%.vertical$" },
 		UnitFrames = { "^lineFrames$", "^player%.style$", "^target%.style$", "^pet%.style$", "^targettarget%.style$" },
 		Minimap = { "^frame$", "^zone%.shown$", "^zone%.position$", "^clock%.shown$", "^clock%.position$", "^coords%.shown$", "^coords%.position$" },
 	}
-	for _, bar in ipairs({ "pet", "stance", "bar4", "bar5" }) do
+	for _, bar in ipairs({ "pet", "stance", "bar3", "bar4", "bar5" }) do
 		for _, field in ipairs({ "rows", "perRow", "orientation", "buttons", "size", "spacing", "split", "enabled" }) do
 			table.insert(OWN_MOVES.ActionBars, "^" .. bar .. "%." .. field .. "$")
 		end

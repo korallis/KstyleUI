@@ -520,4 +520,50 @@ for _, case in ipairs({ { 1920, 1080 }, { 1280, 1080 }, { 1024, 1080 }, { 1280, 
 end
 assert(clocks == 6, "every clock case ran, got " .. clocks)
 
+-- 4. What a lift reads is live: a setting or a module switch that changes it moves what stands on it at once, without
+-- a reload or a layout refresh. Each element is measured where its frame stands (Rect), its bottom within a pixel of
+-- the place Birg declares for the settings now saved (Layouts.Style).
+local function Stands(K, label, keys)
+	local tol = K.Scale.Pixel(1) + EPS
+	local out = {}
+	for _, key in ipairs(keys) do
+		local r, want = Rect(K, key), K.Setup.Layouts.Style("Birg", key, "medallions").y
+		assert(math.abs(r.b - want) <= tol, string.format("%s: %s stands at its place %.2f, got %.2f", label, key, want, r.b))
+		out[key] = r
+	end
+	return out
+end
+
+-- 4a. Bar 3's Button size, rows, switch and finish move bars 1 and 2 (and pet and stance on them), which stand 2 over
+-- bar 3's real top while it is on and finished and at 150 when it is not.
+do
+	local benv, BK = Boot(1920, 1080)
+	BK.Options.Write("ActionBars", "bar3.enabled", true)
+	benv.RunTimers()
+	local STACK = { "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
+	local steps = 0
+	for _, step in ipairs({
+		{ "bar3.size", 42, 154 }, { "bar3.rows", 2, 199 }, { "bar3.enabled", false, 150 }, { "bar3.enabled", true, 199 },
+		{ "bar3.finished", false, 150 }, { "bar3.finished", true, 199 }, { "bar3.rows", 1, 154 }, { "bar3.size", 38, 150 },
+	}) do
+		BK.Options.Write("ActionBars", step[1], step[2])
+		benv.RunTimers()
+		local label = string.format("1920x1080, %s set to %s", step[1], tostring(step[2]))
+		local at = Stands(BK, label, STACK)
+		local tol = BK.Scale.Pixel(1) + EPS
+		assert(math.abs(at["actionbars.bar1"].b - step[3]) <= tol, string.format("%s: bars 1 and 2 stand at %d, got %.2f", label, step[3], at["actionbars.bar1"].b))
+		local cfg = BK.Store.Module("ActionBars").bar3
+		if cfg.enabled ~= false and cfg.finished ~= false then
+			local third = Rect(BK, "actionbars.bar3")
+			for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
+				assert(at[key].b >= third.t + 2 - tol, string.format("%s: %s stands 2 over bar 3's top %.2f, got %.2f", label, key, third.t, at[key].b))
+			end
+		end
+		steps = steps + 1
+	end
+	assert(steps == 8, "every bar 3 step ran, got " .. steps)
+	NoErrors(benv, BK, "1920x1080, bar 3's settings")
+	collectgarbage("collect")
+end
+
 print("birg periphery ok")
