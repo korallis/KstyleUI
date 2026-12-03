@@ -49,14 +49,19 @@ local function Element(key)
 end
 local Layouts = UK.Setup.Layouts
 local PLACES = Layouts.Positions("Birg", "medallions", "HUNTER")
-local function Footprint(key)
+local function Footprint(key, parts)
 	local w, h, ox, oy = Layouts.Footprint("Birg", key, "HUNTER", "medallions")
 	local l, b, r, t = Layouts.Rect({ key = key, width = w, height = h, offsetX = ox, offsetY = oy }, assert(PLACES[key], key .. " has a place"), rw, rh, "medallions")
 	-- A line frame reaches past its line: its disc beside it and its name and number bands above and below (left,
 	-- right, top, bottom).
 	local attached = Layouts.Attached("Birg", key, "16:9", "medallions")
 	local inset = attached and attached.insets or { 0, 0, 0, 0 }
-	return Screen(l - inset[1], b - inset[4], r + inset[2], t + inset[3])
+	if not parts then return Screen(l - inset[1], b - inset[4], r + inset[2], t + inset[3]) end
+	-- The line and its disc as two rectangles: the insets above and below are the disc's reach (Layouts.lua's BIRG
+	-- places: rise = (disc - line height) / 2), standing only at the line's outer end, where the wider side inset is.
+	local line = Screen(l, b - 1, r, t + 1)
+	if inset[1] > inset[2] then return line, Screen(l - inset[1], b - inset[4], l + inset[1], t + inset[3]) end
+	return line, Screen(r - inset[2], b - inset[4], r + inset[2], t + inset[3])
 end
 local function Inside(item, r)
 	local x, y = item.rect[1] + item.rect[3] / 2, item.rect[2] + item.rect[4] / 2
@@ -106,7 +111,11 @@ for key, list in pairs(wanted) do
 	end
 end
 if REST then
-	local left = Texts(Footprint("unitframes.target"))
+	-- The target's place is its line and its disc. The bounding box of the two also holds the corner above the line's
+	-- inner end, where the tracked bars stand clear of both (SPEC 6: cooldowns.bars from y 439, the disc from x 1377).
+	local line, disc = Footprint("unitframes.target", true)
+	local left = Texts(line)
+	for _, text in ipairs(Texts(disc)) do left[#left + 1] = text end
 	assert(#left == 0, "at rest nothing reads in the target's place, got " .. table.concat(left, ", "))
 end
 
