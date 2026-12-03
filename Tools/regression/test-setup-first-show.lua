@@ -1,4 +1,4 @@
--- test-setup-first-show.lua: on the setup's first open, every step reached by Next as a player does draws every shown texture, none left with an invalid rect, with a role layout and with the Light card picked on the Layout step.
+-- test-setup-first-show.lua: on the setup's first open, every step reached by Next as a player does draws every shown texture, none left with an invalid rect, with a role layout and with the Light card picked on the Layout step; and on the Layout step's first show, pointing at every layout card from every other one (and at the arrangements on a wide screen), leaving it and picking it draws every shown texture, with the pictures big, small or off: the Light card's footprint, the bars and the consumables that come back after Birg, the threat block Tank adds, and the Story slot that comes back after Light.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local Fake = dofile("Tools/regression/addons_fake.lua")
@@ -54,6 +54,69 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 } }) do
 		end
 		local undrawn = Undrawn(panel, {})
 		assert(#undrawn == 0, label .. ": on " .. NAMES[step] .. "'s first show, " .. #undrawn .. " shown textures have an invalid rect and are not drawn")
+	end
+	assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+-- Pointing at one card after another: the diagram hides and shows blocks as it goes from layout to layout, and a block
+-- anchored while it was hidden was not drawn when it showed. Each card is entered from each other one, left and picked.
+for _, case in ipairs({ { 1920, 1080, "big" }, { 1920, 1080, "small" }, { 1920, 1080, "off" }, { 5120, 1440, "big" } }) do
+	local mode = case[3]
+	local label = case[1] .. "x" .. case[2] .. ", pictures " .. mode
+	local env, K = Suite.New({ version = 42, profiles = { Default = {} }, characters = {}, account = { setupSeen = true } }, case[1], case[2], Fake.Install)
+	K.Motion.SetLevel("full")
+	K.Options.Write("Setup", "layoutPictures", mode ~= "off")
+	K.Options.Write("Setup", "bigPictures", mode == "big")
+	assert(K.Setup.Open(true))
+	local panel = K.Setup.window
+	W.Click(panel.next)
+	W.Click(panel.next)
+	assert(K.Setup.Step() == 3, label .. ": Next reaches the Layout step")
+	local names, arranged, seen = K.Setup.Layouts.Names(), 0, {}
+	names[#names + 1] = K.Setup.LIGHT
+	local function Look(what)
+		local undrawn = Undrawn(panel, {})
+		assert(#undrawn == 0, label .. ": " .. what .. " leaves " .. #undrawn .. " shown textures with an invalid rect, not drawn, the first " .. tostring(undrawn[1] and (undrawn[1].element and undrawn[1].element.key or undrawn[1]:GetTexture() or "a line of the Story slot")) .. "; show a block before anchoring it")
+		for _, rect in ipairs(panel.preview.rects) do
+			if rect:IsVisible() then seen[rect.element.key] = true end
+		end
+		seen.slot = seen.slot or panel.preview.slot:IsVisible()
+	end
+	for _, from in ipairs(names) do
+		for _, to in ipairs(names) do
+			W.Enter(panel.cards[from])
+			Look("pointing at " .. from)
+			W.Leave(panel.cards[from])
+			W.Enter(panel.cards[to])
+			Look("pointing at " .. to .. " after " .. from)
+			W.Leave(panel.cards[to])
+			Look("leaving " .. to)
+		end
+		for key, card in pairs(panel.arrangeCards) do
+			if card:IsVisible() then
+				arranged = arranged + 1
+				W.Enter(card)
+				Look("pointing at " .. key .. " after " .. from)
+				W.Leave(card)
+				W.Enter(panel.cards.Light)
+				Look("pointing at Light after " .. key)
+				W.Leave(panel.cards.Light)
+			end
+		end
+	end
+	for _, name in ipairs(names) do
+		W.Click(panel.cards[name])
+		Look("picking " .. name)
+	end
+	assert((arranged > 0) == (case[1] == 5120), label .. ": the arrangements show on the wide screen")
+	if mode == "off" then
+		for _, key in ipairs({ "meters.threat", "actionbars.bar4", "actionbars.bar5", "consumables.bar", "slot" }) do
+			assert(seen[key], label .. ": the walk showed " .. key)
+		end
+	elseif mode == "big" then
+		assert(seen["unitframes.player"], label .. ": the walk showed Light's blocks over the big picture's place")
+	else
+		assert(panel.cards.Light.footprint:IsVisible(), label .. ": the Light card shows its footprint")
 	end
 	assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end

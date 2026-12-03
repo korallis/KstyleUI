@@ -1,4 +1,4 @@
--- Window.lua: the setup, with HUD and layout pictures (one big picture per layout, a layout with a HUD style of its own, Birg, always shown and applied in it, its diagram drawn as Apply and its settings bundle leave it, the orb and the split cooldown flanks included, and the arrangements on wide screens, beside the picture or, where the picture has reached its widest and the column outgrows it, hung under the hint with the window grown to hold them), the Looks, the controls, the interface size, module and detected-addon choices and the Apply summary; card titles stay inside their cards (shrunk in whole points past the reading floor, then cut short), the window refits when the Interface size changes, the HUD style step gives back the fifth card's height (to the four-card window's) where it would run off the screen, and the layout thumbnails load only while their step shows.
+-- Window.lua: the setup, with HUD and layout pictures (each diagram piece shown before it is anchored, one big picture per layout, a layout with a HUD style of its own, Birg, always shown and applied in it, its diagram drawn as Apply and its settings bundle leave it, the orb and the split cooldown flanks included, and the arrangements on wide screens, beside the picture or, where the picture has reached its widest and the column outgrows it, hung under the hint with the window grown to hold them, the caption wrapped where one would leave its column), the Looks, the controls, the interface size, module and detected-addon choices and the Apply summary; card titles stay inside their cards (shrunk in whole points past the reading floor, then cut short), the window refits when the Interface size changes, the HUD style step gives back the fifth card's height (to the four-card window's) where it would run off the screen, and the layout thumbnails load only while their step shows.
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -594,6 +594,7 @@ local function PlaceSlot(preview, s, line, style)
 	local want = Layouts.Slot(preview.layout, nil, style)
 	local l, b, r, t = Layouts.Rect(want, want, REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
 	local slot = preview.slot
+	slot:Show()
 	slot:ClearAllPoints()
 	Widgets.Point(slot, "BOTTOMLEFT", preview, "BOTTOMLEFT", Widgets.Snap(preview, l * s), Widgets.Snap(preview, b * s))
 	slot:SetSize(Widgets.Snap(preview, (r - l) * s), Widgets.Snap(preview, (t - b) * s))
@@ -615,7 +616,6 @@ local function PlaceSlot(preview, s, line, style)
 	Widgets.Point(right, "TOPRIGHT")
 	Widgets.Point(right, "BOTTOMRIGHT")
 	right:SetWidth(line)
-	slot:Show()
 	local label = slot.label
 	label:ClearAllPoints()
 	Widgets.Point(label, "CENTER", slot, "CENTER", 0, 0)
@@ -758,8 +758,8 @@ function Preview:Draw(name)
 				l, r = Layouts.SplitSpan(l, r, centre, 1)
 			end
 		end
-		local width, height = Block(self, rect, l, b, r, t, s, line)
 		rect:SetShown(shown)
+		local width, height = Block(self, rect, l, b, r, t, s, line)
 		Tint(rect, light)
 		if shown then
 			Name(rect, width, height)
@@ -945,6 +945,7 @@ local function BuildLayouts(page, width)
 	panel.preview = preview
 	local shown = Widgets.Text(page, "heading", "textEmphasis")
 	shown:SetJustifyH("LEFT")
+	shown:SetJustifyV("TOP")
 	Widgets.Point(shown, "TOPLEFT", preview, "TOPRIGHT", spacing, 0)
 	preview.nameText = shown
 	panel.previewName = shown
@@ -970,13 +971,35 @@ local function BuildLayouts(page, width)
 	end
 end
 
+local function CaptionHeight(width)
+	local text, names, captions = panel.previewName, Layouts.Names(), {}
+	names[#names + 1] = Setup.LIGHT
+	for _, name in ipairs(names) do captions[#captions + 1] = string.format(L["Showing: %s"], Setup.LayoutLabel(name)) end
+	if Wide() then
+		for _, entry in ipairs(ARRANGEMENTS) do captions[#captions + 1] = string.format(L["Showing: %s with the DPS layout"], entry.label) end
+	end
+	local shown, wraps, height = text:GetText(), false, 0
+	for _, caption in ipairs(captions) do
+		text:SetText(caption)
+		wraps = wraps or Widgets.TextWidth(text, 0) > width
+		height = max(height, Widgets.WrappedHeight(text, width))
+	end
+	text:SetText(shown or "")
+	return wraps and height or Widgets.LineHeight(text), wraps
+end
+
 local function PlaceArrangements()
 	local wide = Wide()
 	panel.preview:Fit()
+	local width = panel.preview.pageWidth - panel.preview:GetWidth() - gap("gapLarge")
+	local real = panel.pages[3]:GetWidth() - panel.preview:GetWidth() - Widgets.Snap(panel.preview, gap("gapLarge"))
+	local room = real > 1 and min(width, real) or width
+	local caption, wraps = CaptionHeight(room)
+	panel.previewName:SetWidth(wraps and room or 0)
+	panel.previewName:SetHeight(wraps and caption or 0)
 	for _, card in pairs(panel.arrangeCards) do card:SetShown(wide) end
 	if not wide then return end
 	local pad, spacing = gap("gapLarge"), gap("gapSmall")
-	local width = panel.preview.pageWidth - panel.preview:GetWidth() - gap("gapLarge")
 	local height = 0
 	for _, card in pairs(panel.arrangeCards) do
 		Widgets.Size(card, width, card:GetHeight())
@@ -984,7 +1007,7 @@ local function PlaceArrangements()
 		height = max(height, 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, width - 2 * pad))
 	end
 	local rise = Widgets.Snap(panel, height) + spacing
-	local above = Widgets.LineHeight(panel.previewName) + gap("gapMedium") + Widgets.WrappedHeight(panel.layoutHint, width) + spacing
+	local above = caption + gap("gapMedium") + Widgets.WrappedHeight(panel.layoutHint, width) + spacing
 	local below = -Widgets.Snap(panel, max(0, above + #ARRANGEMENTS * rise - spacing - panel.preview:GetHeight()))
 	for i = #ARRANGEMENTS, 1, -1 do
 		local card = panel.arrangeCards[ARRANGEMENTS[i].value]
@@ -1051,7 +1074,7 @@ PlaceLayouts = function()
 			for _, card in pairs(panel.arrangeCards) do
 				stack = max(stack, 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, side - 2 * pad))
 			end
-			need = Widgets.LineHeight(panel.previewName) + gap("gapMedium") + Widgets.WrappedHeight(hint, side) + spacing + #ARRANGEMENTS * (Widgets.Snap(panel, stack) + spacing) - spacing
+			need = CaptionHeight(side) + gap("gapMedium") + Widgets.WrappedHeight(hint, side) + spacing + #ARRANGEMENTS * (Widgets.Snap(panel, stack) + spacing) - spacing
 			if need <= want or want >= most then break end
 			want, short = min(need, most), true
 		end

@@ -1,4 +1,4 @@
--- Setup.lua: the first-run setup's choices, Apply (the HUD style, positions, the layout's module settings, the Look, the controls (worn again once the layout's settings bundle has detached the slab, so its bars keep the chosen split), the interface size, the arrangement, the layout's name and its Edit Mode write, which Try again repeats, with the layout's settings bundle held until the end and the HUD style a layout names over the one picked; the Light setup's picked modules, DPS places, size 100% and no Edit Mode write), and when the setup window opens (with the settings bundle's login pass).
+-- Setup.lua: the first-run setup's choices, Apply (the HUD style, positions, the layout's module settings, the Look, the controls, the interface size, the arrangement, the layout's name and its Edit Mode write, which Try again repeats, with the layout's settings bundle held until the end and the HUD style a layout names over the one picked; the Light setup's picked modules, DPS places, size 100% and no Edit Mode write), and when the setup window opens (with the settings bundle's login pass).
 local _, ns = ...
 
 local Setup = ns.Setup
@@ -447,7 +447,6 @@ function Setup.Apply(picked)
 	local setup = ns.Store.Module("Setup")
 	if setup.looks and picked.look then Setup.Looks.Apply(picked.look) end
 	if setup.controls and picked.controls then Setup.Looks.ApplyControls(picked.controls) end
-	local controls = Setup.Looks.Controls()
 	if light then
 		ns.Options.Write("Appearance", "uiScaleGame", false)
 		ns.Options.Write("Appearance", "uiScale", 1)
@@ -477,7 +476,6 @@ function Setup.Apply(picked)
 		end
 	end
 	Bundle.Hold(false)
-	if controls and Setup.Looks.Controls() ~= controls then Setup.Looks.ApplyControls(controls) end
 	Setup.MarkSeen()
 	log("applied " .. (light and "the Light setup at layout " or "layout ") .. layout .. ": " .. moved .. " elements moved now, " .. saved .. " saved for the reload, "
 		.. written .. " module settings written, " .. skipped .. " skipped for modules that did not load; HUD style: " .. (hudStyle or "unchanged") .. "; on: "
