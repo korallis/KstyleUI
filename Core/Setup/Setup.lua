@@ -168,10 +168,17 @@ local function writeLayout(name, only)
 			if not (element and only[element.module] == true) or presetOwns(key:match("^actionbars%.(bar%d)$")) then positions[key] = nil end
 		end
 	end
+	local own = Layouts.StyleFor(name) ~= nil
 	for key, position in pairs(positions) do
 		stored["medallions:" .. key] = nil
 		local done = false
-		if live and Layout.Get(key) ~= nil then
+		if own then
+			local entry = stored[key]
+			if type(entry) == "table" then entry.anchor, entry.x, entry.y = nil, nil, nil end
+			position = { width = position.width, height = position.height }
+			done = position.width == nil
+		end
+		if not done and live and Layout.Get(key) ~= nil then
 			local ok, updated = pcall(Layout.Update, key, position, "setup", true)
 			done = ok and updated == true
 			if not done then
@@ -187,7 +194,7 @@ local function writeLayout(name, only)
 				stored[key] = entry
 			end
 			local default = defaults[key]
-			if position.anchor ~= default.anchor or position.x ~= default.x or position.y ~= default.y then
+			if not own and (position.anchor ~= default.anchor or position.x ~= default.x or position.y ~= default.y) then
 				entry.anchor, entry.x, entry.y = position.anchor, position.x, position.y
 			else
 				entry.anchor, entry.x, entry.y = nil, nil, nil
