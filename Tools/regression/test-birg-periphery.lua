@@ -54,10 +54,11 @@ local function NoErrors(env, K, where)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, where .. ": the addon raised " .. tostring(env._errors[1]))
 end
 
-local function Boot(width, height, arrangement, edit)
+local function Boot(width, height, arrangement, edit, natives)
 	local env, K = Suite.New(nil, width, height, function(e) F.Install(e, edit or { saved = {}, active = 1 }) end)
 	if arrangement then K.Options.Write("Layout", "arrangement", arrangement) end
 	env.RunTimers()
+	if natives then K.Setup.EditMode.NativeRows(natives) end
 	local choice = K.Setup.NewChoice()
 	choice.layout, choice.hudStyle = "Birg", "medallions"
 	assert(K.Setup.Apply(choice), "Setup.Apply takes Birg")
@@ -568,9 +569,12 @@ end
 
 -- 4b. On 1280x1080 at Auto the clock hangs past the dock and lifts the line, tray and bars. Switching the data bars off,
 -- moving the strip off the dock or switching it off withdraws the hang and puts them back on their own places (the line
--- at 34, the tray at 42, bars 1 and 2 at 150); switching or docking it again lifts them again.
+-- at 34, the tray at 42, bars 1 and 2 at 150); switching or docking it again lifts them again. Where the Cooldowns
+-- module hands the utility row back to Blizzard (EditMode.NativeRows), Edit Mode seats that row on the tray's place, so
+-- each change of the hang writes Birg's Edit Mode layout again and the row follows the tray.
 do
-	local henv, HK = Boot(1280, 1080)
+	local edit = { saved = {}, active = 1 }
+	local henv, HK = Boot(1280, 1080, nil, edit, function(group) return group == "utility" end)
 	local L = HK.Setup.Layouts
 	local LIFTED = { "databars.xp", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
 	local steps = 0
@@ -585,6 +589,9 @@ do
 		assert(lifted and tray > 42 + EPS or not lifted and math.abs(tray - 42) <= EPS, string.format("%s: the tray stands at %s, got %.2f", label, lifted and "over 42" or "42", tray))
 		local at = Stands(HK, label, LIFTED)
 		local tol = HK.Scale.Pixel(1) + EPS
+		local row = F.Find(assert(F.Named(edit, "KstyleUI Birg"), label .. ": the KstyleUI Birg Edit Mode layout is written"), F.VIEWER, F.UTILITY).anchorInfo
+		local k = HK.Scale.Root():GetEffectiveScale() / henv.UIParent:GetEffectiveScale()
+		assert(math.abs(row.offsetY / k - tray) <= tol, string.format("%s: Blizzard's utility row stands on the tray's place %.2f, got %.2f", label, tray, row.offsetY / k))
 		local bars = at["actionbars.bar1"].b
 		assert(lifted and bars > 150 + tol or not lifted and math.abs(bars - 150) <= tol, string.format("%s: bars 1 and 2 stand at %s, got %.2f", label, lifted and "over 150" or "150", bars))
 		steps = steps + 1

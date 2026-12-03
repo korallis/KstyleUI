@@ -1436,6 +1436,7 @@ function Layouts.SetDockHang(units)
 	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
 	dockHang = units
 	for _, key in ipairs(HUNG) do ns.Layout.Refresh(key) end
+	if Setup.RestyleOwn then Setup.RestyleOwn() end
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
