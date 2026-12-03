@@ -173,8 +173,15 @@ local function writeLayout(name, only)
 		stored["medallions:" .. key] = nil
 		local done = false
 		if own then
-			local entry = stored[key]
-			if type(entry) == "table" then entry.anchor, entry.x, entry.y = nil, nil, nil end
+			if live and type(Layout.Saved) == "function" and type(Layout.Save) == "function" then
+				local entry = Layout.Saved(key)
+				if type(entry) == "table" and (entry.anchor ~= nil or entry.x ~= nil or entry.y ~= nil) then
+					entry.anchor, entry.x, entry.y = nil, nil, nil
+					Layout.Save(key, entry)
+				end
+			elseif type(stored[key]) == "table" then
+				stored[key].anchor, stored[key].x, stored[key].y = nil, nil, nil
+			end
 			position = { width = position.width, height = position.height }
 			done = position.width == nil
 		end
@@ -194,10 +201,12 @@ local function writeLayout(name, only)
 				stored[key] = entry
 			end
 			local default = defaults[key]
-			if not own and (position.anchor ~= default.anchor or position.x ~= default.x or position.y ~= default.y) then
-				entry.anchor, entry.x, entry.y = position.anchor, position.x, position.y
-			else
-				entry.anchor, entry.x, entry.y = nil, nil, nil
+			if not own then
+				if position.anchor ~= default.anchor or position.x ~= default.x or position.y ~= default.y then
+					entry.anchor, entry.x, entry.y = position.anchor, position.x, position.y
+				else
+					entry.anchor, entry.x, entry.y = nil, nil, nil
+				end
 			end
 			if position.width then
 				entry.width, entry.height = position.width, position.height
