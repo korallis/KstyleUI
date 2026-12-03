@@ -247,19 +247,31 @@ local function Diff(values, defaults, path, out)
 	return out
 end
 
--- Respell(text) -> the text with every number of more than ten significant digits, or with an exponent, printed again by
--- Num. The addon builds some strings itself, such as the action bar signature, and Lua spells a number in them with
--- fourteen digits; the C runtime of the Windows Lua 5.1.5 gets the fourteenth wrong near a half (5.54016620498614998
--- printed 5.5401662049862 where glibc prints 5.5401662049861, which moved 6 frozen blocks on Windows only) and writes
--- three-digit exponents. Ten digits leave such a value far from a half, so every block's text carries Num's spelling.
-local function Respell(text)
-	text = text:gsub("%d+%.?%d*e[%+%-]%d+", function(n) return Num(tonumber(n)) end)
-	return (text:gsub("%d+%.%d+", function(n)
-		if #n:gsub("%.", ""):gsub("^0+", "") > 10 then return Num(tonumber(n)) end
-	end))
+-- AddonText(env, read) -> read(), with the addon's table.concat spelling each number as Num does. The addon joins the
+-- numbers of its action bar signature with table.concat, which prints fourteen digits, and the C runtime of the Windows
+-- Lua 5.1.5 gets the fourteenth wrong near a half: it printed 5.5401662049862 for 5.54016620498614998, where glibc
+-- prints 5.5401662049861, which moved 6 frozen blocks on Windows only. Addon code finds table through its environment,
+-- so only the addon's join changes, and only while read runs; the numbers are spelled from their values, not
+-- re-rounded from text.
+local function AddonText(env, read)
+	local concat, before = table.concat, rawget(env, "table")
+	rawset(env, "table", setmetatable({
+		concat = function(list, sep, i, j)
+			local out = {}
+			for k = i or 1, j or #list do
+				local v = list[k]
+				out[#out + 1] = type(v) == "number" and Num(v) or v
+			end
+			return concat(out, sep)
+		end,
+	}, { __index = table }))
+	local ok, text = pcall(read)
+	rawset(env, "table", before)
+	if not ok then error(text, 0) end
+	return text
 end
 
-Dump.Num, Dump.Ser, Dump.Diff, Dump.Respell = Num, Ser, Diff, Respell
+Dump.Num, Dump.Ser, Dump.Diff, Dump.AddonText = Num, Ser, Diff, AddonText
 
 -- The Bundle section the Birg layout adds holds nothing for a role: no bundle applied or pending, and no mark.
 local function BundleLine(profile)
@@ -569,14 +581,14 @@ local function ScreenBlock(env, K, name, style, screen)
 	out[#out + 1] = "slot " .. Ser(L.Slot(name, rh))
 	out[#out + 1] = table.concat({ "crest", Ser(L.CrestPlace(class, name)), L.CrestLook(), tostring(L.CrestFree()), Num(L.CrestSide()), Num(L.HubGap(class)),
 		L.CrestKey(), tostring(L.MinimapCrest()), Num(L.CrestRise(class)) }, " ")
-	out[#out + 1] = "bars " .. L.ActionBarSignature(style)
+	out[#out + 1] = "bars " .. AddonText(env, function() return L.ActionBarSignature(style) end)
 	out[#out + 1] = table.concat({ "strip", Ser(L.DataBarDock(name, class, style)), Ser(L.DataBarHeight(style)), Num(L.TopInset(style)), Ser(L.DataBarPosition(style)) }, " ")
 	out[#out + 1] = table.concat({ "party", Num(L.PartyScale(canvas, height)), Ser({ L.RaidCard(name) }) }, " ")
 	out[#out + 1] = "off " .. Off(enabled)
 	out[#out + 1] = "lane " .. Num(K.Setup.EditMode.WarningLane())
 	out[#out + 1] = BundleLine(profile)
 	out[#out + 1] = EditModeLine(env, K, name)
-	return Respell(table.concat(out, "\n") .. "\n")
+	return table.concat(out, "\n") .. "\n"
 end
 
 -- What one role holds on every screen: its tables, and the answers it gives for each layout class.
@@ -612,7 +624,7 @@ local function RoleBlock(K, name, style, state)
 			"rows=" .. Ser(L.ExtraBarsPreset("rows", class)),
 			"fives=" .. Ser(L.ExtraBarsPreset("fives", class)) }, " ")
 	end
-	return Respell(table.concat(out, "\n") .. "\n")
+	return table.concat(out, "\n") .. "\n"
 end
 
 local function Id(role, style, screen, state)
@@ -710,7 +722,7 @@ local function AppliedBlock(env, K, edit, rects)
 	out[#out + 1] = BundleLine(profile)
 	out[#out + 1] = "lane " .. Num(K.Setup.EditMode.WarningLane())
 	out[#out + 1] = "editmode " .. tostring(edit.active) .. " " .. Ser(edit.saved)
-	return Respell(table.concat(out, "\n") .. "\n")
+	return table.concat(out, "\n") .. "\n"
 end
 
 -- Applied(cases, rects) -> blocks. Each case is { role, style, screen, size, switch, fresh }; cases that share a
