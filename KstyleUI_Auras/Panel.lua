@@ -295,7 +295,8 @@ end
 
 local function Context(desc)
 	local settings = K.Store.Module(MODULE)
-	local group, timer, count = Model.Group(settings, desc.name), Model.Timer(settings), Model.Count(settings)
+	local group, count = Model.Group(settings, desc.name), Model.Count(settings)
+	local timer = Model.RowTimer(group, Model.Timer(settings))
 	local textScale = Model.TextScale()
 	timer.size, count.size = timer.size * textScale, count.size * textScale
 	local host = desc.host

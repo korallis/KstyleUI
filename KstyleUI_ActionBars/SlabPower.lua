@@ -1,4 +1,4 @@
--- SlabPower.lua: the Medallions crest's power readout (ActionBars.crestPower, off by default): the player's power as an outlined number in the crest's middle, lifted halfway to the emphasis ink when the power colour is dark, and a thin gauge on the bezel's dark band, a status bar in the engine's Radial render mode over the crestGauge ring whose 80 degree gap sits at the foot, fed UnitPower raw so a secret value passes to SetValue, SetText and SetFormattedText unchanged, with a stand-in glass body while no orb piece shows; built when first switched on and listening only while the crest is visible.
+-- SlabPower.lua: the Medallions crest's power readout (ActionBars.crestPower, off by default): the player's power as an outlined number in the crest's middle, dropped 5 hub units so the glass's baked key glint clears its top, lifted halfway to the emphasis ink when the power colour is dark, and a thin gauge on the bezel's dark band, a status bar in the engine's Radial render mode over the crestGauge ring whose 80 degree gap sits at the foot, fed UnitPower raw so a secret value passes to SetValue, SetText and SetFormattedText unchanged, with a stand-in glass body while no orb piece shows; built when first switched on and listening only while the crest is visible.
 local _, ns = ...
 
 local K = KstyleUI
@@ -9,7 +9,7 @@ local Power = {}
 ns.SlabPower = Power
 
 local OWNER = "ActionBars.SlabPower"
-local GAUGE, BODY, GLASS, NUMBER = 148, 120, 119, 26
+local GAUGE, BODY, GLASS, NUMBER, NUMBER_DROP = 148, 120, 119, 26, 5
 local GAP = 40 / 360
 local PERCENT, WHOLE, SHORT = "%.0f", "%d", 1000
 local LIFT_BELOW, LIFT = 0.19, 0.5
@@ -127,7 +127,7 @@ local function Build(hub)
 	BuildGauge(hub)
 	BuildBody(hub)
 	local text = Widgets.FontString(hub.badge, "OVERLAY")
-	Widgets.Point(text, "CENTER", hub, "CENTER", 0, 0)
+	Widgets.Point(text, "CENTER", hub, "CENTER", 0, -NUMBER_DROP)
 	text:SetJustifyH("CENTER")
 	text:Hide()
 	state.text, state.hub = text, hub

@@ -569,7 +569,7 @@ do
 			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),
 			["cooldowns.utility"] = At("BOTTOM", 0, size.tray),
 			["cooldowns.buffs"] = At("BOTTOM", -(109 + 182.6 / 2), 439),
-			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 439),
+			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443),
 			["auras.buffs"] = At("BOTTOMRIGHT", -EDGE, EDGE, 526, 66),
 			["auras.debuffs"] = At("BOTTOM", -(113.6 + 134 / 2), 320, 134, 62),
 			["auras.extraBuffs"] = At("BOTTOMRIGHT", -SPARE_X, RAIL_BARS_Y),

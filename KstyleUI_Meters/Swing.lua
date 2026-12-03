@@ -219,7 +219,7 @@ local function Arrange()
 			end
 			local fits = not attached or (not vertical and bar.opts.height >= 10 and bar.opts.width >= 90)
 			bar.time:SetShown(Swing.showTime and fits)
-			bar.label:SetShown((Swing.showTime or attached) and fits and not vertical)
+			bar.label:SetShown((Swing.showTime or attached) and fits and not vertical and ns.Get("swing.label") ~= false)
 		else
 			bar:Hide()
 		end
@@ -488,7 +488,7 @@ local function Style()
 		end
 		bar.label:ClearAllPoints()
 		bar.label:SetPoint("RIGHT", bar.time, "LEFT", -Widgets.Snap(bar, Tokens.Size("gapSmall")), 0)
-		bar.label:SetShown(showTime and not bar.vertical)
+		bar.label:SetShown(showTime and not bar.vertical and ns.Get("swing.label") ~= false)
 		bar.label:SetJustifyH(attached and "LEFT" or "RIGHT")
 	end
 end

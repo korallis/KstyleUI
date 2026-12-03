@@ -1,4 +1,4 @@
--- Rest.lua: two alpha-only rests through Layout, only where the player kept full alpha: the Medallions leave-combat dim of the secondary unit frames, and the clean screen, which eases the chosen panels to a rest opacity while nothing needs them and brings each back at once on hover, a target, a cast, combat, a health change, power short of full, death, the action bar grid or Layout Mode; it leaves alone a fade another owner set and never hooks another addon's frame.
+-- Rest.lua: two alpha-only rests through Layout, only where the player kept full alpha: the Medallions leave-combat dim of the secondary unit frames, and the clean screen, which eases the chosen panels to a rest opacity (a frame in both takes the lower) while nothing needs them and brings each back at once on hover, a target, a cast, combat, a health change, power short of full, death, the action bar grid or Layout Mode; it leaves alone a fade another owner set and never hooks another addon's frame.
 local _, ns = ...
 
 local Layout, Effects, Tokens, Motion, Store, L = ns.Layout, ns.Effects, ns.Tokens, ns.Motion, ns.Store, ns.L
@@ -87,18 +87,20 @@ local SECTION, FADE = "Rest", "RestFade"
 local HOOK_DEPTH = 3
 
 Rest.WAKE = Tokens.Duration("hover")
-Rest.ORDER = { "actionBars", "player", "strip", "cooldowns" }
+Rest.ORDER = { "actionBars", "player", "pet", "strip", "cooldowns" }
 Rest.PANELS = {
 	actionBars = { "actionbars.bar1", "actionbars.bar2", "actionbars.bar3", "actionbars.bar4", "actionbars.bar5", "actionbars.bar6", "actionbars.pet", "actionbars.stance", "actionbars.crest", "actionbars.rail", "consumables.bar" },
 	player = { "unitframes.player", "unitframes.resource" },
+	pet = { "unitframes.pet" },
 	strip = { "databars.strip", "databars.strip2", "databars.micro", "databars.bags", "databars.xp", "databars.rep", "databars.honor" },
 	cooldowns = { "cooldowns.essential", "cooldowns.utility", "cooldowns.buffs", "cooldowns.bars", "cooldowns.custom" },
 }
-Rest.defaults = { enabled = true, alpha = 0.35, panels = { actionBars = true, player = true, strip = true, cooldowns = true } }
+Rest.defaults = { enabled = true, alpha = 0.35, panels = { actionBars = true, player = true, pet = false, strip = true, cooldowns = true } }
 
 local ROWS = {
 	actionBars = { L["Action bars"], L["Every action bar, with the Medallions slab and hub."] },
 	player = { L["Player frame"], L["Your own unit frame and class resource."] },
+	pet = { L["Pet frame"], L["Your pet's unit frame, resting with the player frame. Off, it keeps only the dim after combat."] },
 	strip = { L["Data strip"], L["The readout strip, its menus and the experience line."] },
 	cooldowns = { L["Cooldowns"], L["KstyleUI's own cooldown rows; rows the game draws itself stay as they are."] },
 }
@@ -138,13 +140,14 @@ function Rest.Quiet()
 end
 
 function Rest.Level(key)
+	local level = 1
 	if resting and secondary[key] then
-		return Rest.ALPHA
+		level = Rest.ALPHA
 	end
 	if quiet and members[key] and not hovered[panelOf[key]] then
-		return Opacity()
+		level = math.min(level, Opacity())
 	end
-	return 1
+	return level
 end
 
 local function Follow(key, duration)

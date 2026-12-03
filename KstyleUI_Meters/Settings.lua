@@ -122,6 +122,7 @@ ns.defaults = {
 		reverse = false,
 		spacing = 1,
 		time = true,
+		label = true,
 	}),
 	timer = Merge(Text(16), { shown = false, color = Rgb("textEmphasis"), align = "CENTER", decimal = false, ooc = false, desat = false, toggle = false }),
 	history = {
@@ -469,6 +470,10 @@ function ns.Schema()
 	schema[#schema + 1] = {
 		type = "toggle", key = "swing.time", label = L["Show the time"], disableWhen = Off("swing"),
 		help = L["Shows the seconds left until the next swing."],
+	}
+	schema[#schema + 1] = {
+		type = "toggle", key = "swing.label", label = L["Show the label"], disableWhen = Off("swing"),
+		help = L["The caption on the swing bar: Swing timer, or the hand's name while two bars show."],
 	}
 	TextRows("swing", schema)
 

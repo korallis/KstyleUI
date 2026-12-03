@@ -101,6 +101,9 @@ local ROWS = {
 		{ "UnitFrames", "target.castbarTimer", false },
 		{ "DataBars", "strip.plates", false },
 		{ "Meters", "swing.font", ns.Tokens.FontPath("BarlowSemiBold") },
+		{ "Meters", "swing.label", false },
+		{ "Auras", "buffs.timers", false },
+		{ "Rest", "panels.pet", true },
 	}),
 }
 

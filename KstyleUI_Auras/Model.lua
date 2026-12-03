@@ -50,25 +50,25 @@ Model.defaults = {
 		iconSize = 27.6, spacing = 3.5, rowSpacing = 4, rows = 1, columns = 10,
 		onlyMine = false, dispellable = false, swipe = false,
 		growth = "RIGHT_DOWN", sort = "use", reverse = false, enchants = true, cancel = true, tracked = "cdm",
-		allowSpells = "", blockSpells = "", show = "all", timed = false, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
+		allowSpells = "", blockSpells = "", show = "all", timed = false, timers = true, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
 	},
 	debuffs = {
 		iconSize = 27.6, spacing = 3.5, rowSpacing = 4, rows = 1, columns = 10,
 		onlyMine = false, dispellable = false, swipe = false,
 		growth = "RIGHT_DOWN", sort = "priority", reverse = false, dispel = true, typeIcon = "none", typeIconSize = 10,
-		show = "all", timed = false, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
+		show = "all", timed = false, timers = true, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
 	},
 	extraBuffs = {
 		enabled = false, iconSize = 36, spacing = 3.5, rowSpacing = 4, rows = 1, columns = 6,
 		onlyMine = false, dispellable = false, swipe = false,
 		growth = "RIGHT_DOWN", sort = "use", reverse = false, cancel = true, tracked = "cdm",
-		allowSpells = "", blockSpells = "", show = "important", timed = false, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
+		allowSpells = "", blockSpells = "", show = "important", timed = false, timers = true, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
 	},
 	extraDebuffs = {
 		enabled = false, iconSize = 36, spacing = 3.5, rowSpacing = 4, rows = 1, columns = 6,
 		onlyMine = false, dispellable = false, swipe = false,
 		growth = "RIGHT_DOWN", sort = "priority", reverse = false, dispel = true, typeIcon = "none", typeIconSize = 10,
-		show = "crowdControl", timed = false, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
+		show = "crowdControl", timed = false, timers = true, tooltips = "always", swipeReverse = true, refresh = false, glow = false,
 	},
 	timer = {
 		format = "short", position = "below", font = "", size = 11, outline = "INHERIT", expiring = 5, x = 0, y = 0,
@@ -239,6 +239,7 @@ function Model.Group(settings, name)
 		swipe = boolean(s.swipe, base.swipe),
 		show = choice(s.show, SHOW_SETS[Model.KIND[name]], base.show),
 		timed = s.timed == true,
+		timers = boolean(s.timers, base.timers ~= false),
 		dispellable = s.dispellable == true,
 		tooltips = choice(s.tooltips, TOOLTIP_SET, base.tooltips),
 		swipeReverse = boolean(s.swipeReverse, base.swipeReverse),
@@ -295,6 +296,18 @@ function Model.Timer(settings)
 		precise = number(s.precise, base.precise, LIMITS.precise, true),
 		color = customColor(s),
 	}
+end
+
+function Model.RowTimer(group, timer)
+	if group.timers ~= false then
+		return timer
+	end
+	local out = {}
+	for key, value in pairs(timer) do
+		out[key] = value
+	end
+	out.format = "none"
+	return out
 end
 
 function Model.Count(settings)
