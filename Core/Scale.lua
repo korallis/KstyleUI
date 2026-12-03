@@ -176,7 +176,7 @@ local function Limit(width, height, screen)
 		for i, element in ipairs(layouts.ELEMENTS) do
 			flags[i] = enabled[element.key] and "1" or "0"
 		end
-		key = table.concat({ preset, screen, height, layouts.ThirdBarFinished() and "finished" or "legacy", ArrangementSetting(), CanvasSetting(), table.concat(flags), layouts.ActionBarSignature(style), style == "frames" and style .. "raid" .. table.concat({ layouts.RaidCard(preset) }, "x") or layouts.CrestKey(), ns.Appearance and not ns.Appearance.Readability("textFloor") and "legacy-text" or "scaled-text-v2", layouts.PartyScale(width, height) }, ":")
+		key = table.concat({ preset, screen, height, layouts.ThirdBarFinished() and "finished" or "legacy", ArrangementSetting(), CanvasSetting(), table.concat(flags), layouts.ActionBarSignature(style), style == "frames" and style .. "raid" .. table.concat({ layouts.RaidCard(preset) }, "x") or layouts.CrestKey(), ns.Appearance and not ns.Appearance.Readability("textFloor") and "legacy-text" or "scaled-text-v2", layouts.PartyScale(width, height) .. (layouts.OwnSignature and layouts.OwnSignature(nil, nil, width, height) or "") }, ":")
 		for i, saved in ipairs(cache.entries) do
 			local maximum = type(saved) == "table" and type(saved.maximum) == "string" and tonumber(saved.maximum)
 			if type(saved) == "table" and saved.key == key and IsPositive(maximum) and maximum <= MAX_USER_SCALE then
@@ -192,7 +192,7 @@ local function Limit(width, height, screen)
 		end
 	end
 	local maximum, fits = layouts.ScaleLimit(width, height, preset, enabled, style)
-	local effective = Scale.Auto(height, maximum, fits)
+	local effective = Scale.Auto(height, maximum, fits, layouts.AutoTarget and layouts.AutoTarget(preset, style))
 	if cache then
 		if not entry then
 			entry = { key = key }
@@ -229,8 +229,8 @@ local function Nearest(size, height, maximum, fits)
 	return Within(floor(size / step + 0.5), height, maximum, fits) * step
 end
 
-local function Auto(height, maximum, fits)
-	return Nearest(MOCKUP_SIZE, height, maximum, fits)
+local function Auto(height, maximum, fits, target)
+	return Nearest(target or MOCKUP_SIZE, height, maximum, fits)
 end
 
 Scale.Nearest, Scale.Auto = Nearest, Auto
