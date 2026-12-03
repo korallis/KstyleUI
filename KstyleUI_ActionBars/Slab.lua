@@ -463,6 +463,16 @@ local function OpeningMask(parent, hub)
 	return mask
 end
 
+local function Centred(hub, crisp)
+	local unit = K.Scale.Pixel(1) / Widgets.ScaleFactor(hub)
+	local ring = floor(hub:GetWidth() / unit + 0.5)
+	for _, art in ipairs({ hub.crest, hub.bloom }) do
+		local nudge = crisp and (ring - floor(art:GetWidth() / unit + 0.5)) % 2 * unit / 2 or 0
+		art:ClearAllPoints()
+		art:SetPoint("CENTER", hub, "CENTER", nudge, 0 - nudge)
+	end
+end
+
 local function SizeCrest(hub)
 	local texels = K.Scale.Pixel(256 - 1)
 	local canvas = ns.Config("seatedCrest") and 123 or CREST
@@ -472,6 +482,9 @@ local function SizeCrest(hub)
 	if hub.seat then
 		hub.seat:SetShown(ns.Config("seatedCrest") == true)
 		Widgets.ShowSlice(hub.seatRing, ns.Config("seatedCrest") == true)
+	end
+	if state.crisp then
+		Centred(hub, true)
 	end
 end
 
@@ -1133,6 +1146,10 @@ local function Crisp(hub, own)
 	if not (own or state.crisp) then
 		return
 	end
+	local roots = { [hub] = true }
+	if own and not state.crisp then
+		state.kept = { art = Widgets.Keep(roots, { hub.seatRing }), pixel = K.Scale.Pixel(1), root = K.Scale.Root():GetEffectiveScale() }
+	end
 	state.crisp = own
 	local crest, pixel = Slab.crest, K.Scale.Pixel(1)
 	local unit = pixel / Widgets.ScaleFactor(hub)
@@ -1148,7 +1165,18 @@ local function Crisp(hub, own)
 		hub:ClearAllPoints()
 		hub:SetPoint("CENTER", crest, "CENTER", nudge, -nudge)
 	end
-	Widgets.PlaceAgain({ [hub] = true })
+	Widgets.PlaceAgain(roots)
+	Centred(hub, own)
+	local kept = not own and state.kept
+	if kept then
+		state.kept = nil
+		if kept.pixel == K.Scale.Pixel(1) and kept.root == K.Scale.Root():GetEffectiveScale() then
+			ns.SlabEnergy.Size()
+			if Widgets.Return(kept.art)[hub.seatRing] then
+				return
+			end
+		end
+	end
 	Widgets.LayoutSlice(hub.seatRing, hub.seat, OPENING / 2, 0)
 end
 

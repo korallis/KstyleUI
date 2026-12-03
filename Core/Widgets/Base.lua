@@ -1575,6 +1575,146 @@ function Widgets.LayoutSlice(slice, owner, corner, outset, drop, scaleFrame, out
 	AnchorRuns(slice, slice.runs and Scale.Border() / f or nil)
 end
 
+local function Copied(record)
+	local out, size, fill = { points = {} }, record.size, record.fill
+	for point, p in pairs(record.points) do
+		out.points[point] = { p[1], p[2], p[3], p[4], p[5], p[6], p[7] }
+	end
+	out.size = size and { size[1], size[2], size[3], size[4] }
+	out.fill = fill and { fill[1], fill[2], fill[3], fill[4], fill[5], fill[6], fill[7], fill[8], fill[9], fill[10] }
+	return out
+end
+
+local function SameAsk(now, was, ...)
+	if (now == nil) ~= (was == nil) then
+		return false
+	end
+	for i = 1, now and select("#", ...) or 0 do
+		local key = select(i, ...)
+		if now[key] ~= was[key] then
+			return false
+		end
+	end
+	return true
+end
+
+local function AsksAlike(now, was)
+	if not (SameAsk(now.size, was.size, 1, 2) and SameAsk(now.fill, was.fill, 1, 2, 3, 4, 5, 10)) then
+		return false
+	end
+	for point in pairs(now.points) do
+		if not SameAsk(now.points[point], was.points[point], 1, 2, 3, 4, 7) then
+			return false
+		end
+	end
+	for point in pairs(was.points) do
+		if not now.points[point] then
+			return false
+		end
+	end
+	return true
+end
+
+local SLICE_LAYOUT = { "layoutOwner", "layoutFactor", "layoutPixel", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "remainderX", "remainderY", "layoutRuns", "scaleFrame", "runThickness" }
+local SLICE_ASKS = { "layoutOwner", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "layoutRuns", "scaleFrame" }
+local SLICE_CORNERS = { 1, 3, 7, 9 }
+
+local function KeptSlice(slice)
+	if slice.pending then
+		return nil
+	end
+	local was = { corners = {} }
+	for _, key in ipairs(SLICE_LAYOUT) do
+		was[key] = slice[key]
+	end
+	for _, i in ipairs(SLICE_CORNERS) do
+		local corner = slice[i]
+		local point, relative, relativePoint, x, y = corner:GetPoint(1)
+		was.corners[i] = { corner:GetWidth(), corner:GetHeight(), point, relative, relativePoint, x, y }
+	end
+	return was
+end
+
+local function ReturnSlice(slice, was)
+	if slice.pending then
+		return nil
+	end
+	for _, key in ipairs(SLICE_ASKS) do
+		if slice[key] ~= was[key] then
+			return nil
+		end
+	end
+	for _, i in ipairs(SLICE_CORNERS) do
+		local corner, c = slice[i], was.corners[i]
+		corner:ClearAllPoints()
+		corner:SetSize(c[1], c[2])
+		if c[3] then
+			corner:SetPoint(c[3], c[4], c[5], c[6], c[7])
+		end
+	end
+	AnchorRuns(slice, was.runThickness)
+	for _, key in ipairs(SLICE_LAYOUT) do
+		slice[key] = was[key]
+	end
+	return true
+end
+
+function Widgets.Keep(roots, slices)
+	local kept, seen = { places = {}, slices = {} }, {}
+	for region, record in pairs(helped) do
+		if Plain(region) and Under(region, roots, seen) then
+			local was, fill = Copied(record), record.fill
+			was.sized = Asked(region, record) ~= nil
+			was.filled = fill ~= nil and Anchored(region, "TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7]) and Anchored(region, "BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+			was.pointed = {}
+			for point, p in pairs(record.points) do
+				was.pointed[point] = Anchored(region, point, p[1], p[2], p[5], p[6])
+			end
+			kept.places[region] = was
+		end
+	end
+	for _, slice in ipairs(slices or {}) do
+		kept.slices[slice] = KeptSlice(slice)
+	end
+	return kept
+end
+
+function Widgets.Return(kept)
+	local back = {}
+	for region, was in pairs(kept.places) do
+		local now = helped[region]
+		if now and Plain(region) and AsksAlike(now, was) then
+			back[region] = was
+			following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
+		end
+	end
+	for region, was in pairs(back) do
+		helped[region] = Copied(was)
+		if was.sized then
+			region:SetSize(was.size[3], was.size[4])
+		end
+	end
+	for region, was in pairs(back) do
+		local fill = was.fill
+		if was.filled then
+			region:SetPoint("TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7])
+			region:SetPoint("BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+		end
+		for point, p in pairs(was.points) do
+			if was.pointed[point] then
+				region:SetPoint(point, p[1], p[2], p[5], p[6])
+			end
+		end
+	end
+	for region in pairs(back) do
+		following[region], region.kstyleFilling, region.kstyleReowning = nil, false, false
+	end
+	for slice, was in pairs(kept.slices) do
+		back[slice] = ReturnSlice(slice, was)
+	end
+	return back
+end
+
 function Widgets.ColorSlice(slice, r, g, b, a)
 	local plain = not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a))
 	if slice.pending and not plain then
