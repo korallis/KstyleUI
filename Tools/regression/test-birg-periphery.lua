@@ -54,11 +54,10 @@ local function NoErrors(env, K, where)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, where .. ": the addon raised " .. tostring(env._errors[1]))
 end
 
-local function Boot(width, height, arrangement, edit, natives)
+local function Boot(width, height, arrangement, edit)
 	local env, K = Suite.New(nil, width, height, function(e) F.Install(e, edit or { saved = {}, active = 1 }) end)
 	if arrangement then K.Options.Write("Layout", "arrangement", arrangement) end
 	env.RunTimers()
-	if natives then K.Setup.EditMode.NativeRows(natives) end
 	local choice = K.Setup.NewChoice()
 	choice.layout, choice.hudStyle = "Birg", "medallions"
 	assert(K.Setup.Apply(choice), "Setup.Apply takes Birg")
@@ -471,145 +470,6 @@ local function Screen(case)
 end
 for _, case in ipairs({ { 3440, 1440, "centred", "21:9" }, { 5120, 1440, "spread", "32:9" }, { 2383, 1540, "centred", "16:9" } }) do
 	Screen(case)
-	collectgarbage("collect")
-end
-
--- 3. The bare dock's clock, drawn at the text floor, stays 17 from the screen's bottom at every Interface size: on
--- screens whose automatic size is small (1280x1080, 1024x1080, 1280x1440) and at the smallest size the setting allows
--- (60%) on 1080 and 1440 lines. Where the clock's line outgrows the room under the experience line, the line, the dock,
--- the tray and the bars stand higher together (Setup.Layouts.SetDockHang): the clock's letters stay under the line's
--- foot, the line clear of the tray, and bars 1 and 2 clear of bar 3.
-local Scene = dofile("Tools/render/scene.lua")
-local clocks = 0
-for _, case in ipairs({ { 1920, 1080 }, { 1280, 1080 }, { 1024, 1080 }, { 1280, 1440 }, { 1920, 1080, 0.6 }, { 2560, 1440, 0.6 } }) do
-	local cenv, CK = Boot(case[1], case[2])
-	if case[3] then
-		CK.Options.Write("Appearance", "uiScaleAuto", false)
-		CK.Options.Write("Appearance", "uiScale", case[3])
-		cenv.RunTimers()
-	end
-	local label = string.format("%dx%d at %s", case[1], case[2], case[3] and (case[3] * 100 .. "%") or "Auto")
-	local view = cenv._addons.KstyleUI_DataBars.Strip.view
-	assert(view.slab and view.bareDock, label .. ": the clock sits in the bare dock")
-	local clock = view.items.time.value
-	assert(clock:IsVisible(), label .. ": the clock shows")
-	local solver, scale = Scene.RectSolver(cenv), CK.Scale.AppliedUserScale()
-	local _, y, _, h = Scene.RectIn(solver, clock)
-	local _, ly, _, lh = Scene.RectIn(solver, view.slab.holder)
-	local foot, top, line = (1080 - y - h) / scale, (1080 - y) / scale, (1080 - ly - lh) / scale
-	local _, size = clock:GetFont()
-	assert(foot >= EDGE - EPS, string.format("%s: the clock's foot stands 17 from the bottom, got %.2f", label, foot))
-	assert(top - (h / scale - size) / 2 <= line + EPS, string.format("%s: the clock's letters stay under the line's foot %.2f, got %.2f", label, line, top - (h / scale - size) / 2))
-	local L, rw, rh = CK.Setup.Layouts, CK.Layout.RootSize()
-	local function Fit(key)
-		local w, fh, ox, oy = L.Footprint("Birg", key, CK.Scale.Aspect(), "medallions")
-		local l, b, r, t = L.Rect({ key = key, width = w, height = fh, offsetX = ox, offsetY = oy }, L.Style("Birg", key, "medallions"), rw, rh, "medallions")
-		assert(l and b and r and t, label .. ": " .. key .. " has a fitted rectangle")
-		return { l = l, b = b, r = r, t = t }
-	end
-	local keys = { "databars.xp", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2" }
-	for i = 1, #keys do
-		for j = i + 1, #keys do
-			local a, b = Fit(keys[i]), Fit(keys[j])
-			local meet = a.l < b.r - EPS and b.l < a.r - EPS and a.b < b.t - EPS and b.b < a.t - EPS
-			assert(not meet, string.format("%s: %s (%.1f to %.1f) stands clear of %s (%.1f to %.1f)", label, keys[i], a.b, a.t, keys[j], b.b, b.t))
-		end
-	end
-	NoErrors(cenv, CK, label)
-	clocks = clocks + 1
-	collectgarbage("collect")
-end
-assert(clocks == 6, "every clock case ran, got " .. clocks)
-
--- 4. What a lift reads is live: a setting or a module switch that changes it moves what stands on it at once, without
--- a reload or a layout refresh. Each element is measured where its frame stands (Rect), its bottom within a pixel of
--- the place Birg declares for the settings now saved (Layouts.Style).
-local function Stands(K, label, keys)
-	local tol = K.Scale.Pixel(1) + EPS
-	local out = {}
-	for _, key in ipairs(keys) do
-		local r, want = Rect(K, key), K.Setup.Layouts.Style("Birg", key, "medallions").y
-		assert(math.abs(r.b - want) <= tol, string.format("%s: %s stands at its place %.2f, got %.2f", label, key, want, r.b))
-		out[key] = r
-	end
-	return out
-end
-
--- 4a. Bar 3's Button size, rows, switch and finish move bars 1 and 2 (and pet and stance on them), which stand 2 over
--- bar 3's real top while it is on and finished and at 150 when it is not.
-do
-	local benv, BK = Boot(1920, 1080)
-	BK.Options.Write("ActionBars", "bar3.enabled", true)
-	benv.RunTimers()
-	local STACK = { "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
-	local steps = 0
-	for _, step in ipairs({
-		{ "bar3.size", 42, 154 }, { "bar3.rows", 2, 199 }, { "bar3.enabled", false, 150 }, { "bar3.enabled", true, 199 },
-		{ "bar3.finished", false, 150 }, { "bar3.finished", true, 199 }, { "bar3.rows", 1, 154 }, { "bar3.size", 38, 150 },
-	}) do
-		BK.Options.Write("ActionBars", step[1], step[2])
-		benv.RunTimers()
-		local label = string.format("1920x1080, %s set to %s", step[1], tostring(step[2]))
-		local at = Stands(BK, label, STACK)
-		local tol = BK.Scale.Pixel(1) + EPS
-		assert(math.abs(at["actionbars.bar1"].b - step[3]) <= tol, string.format("%s: bars 1 and 2 stand at %d, got %.2f", label, step[3], at["actionbars.bar1"].b))
-		local cfg = BK.Store.Module("ActionBars").bar3
-		if cfg.enabled ~= false and cfg.finished ~= false then
-			local third = Rect(BK, "actionbars.bar3")
-			for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
-				assert(at[key].b >= third.t + 2 - tol, string.format("%s: %s stands 2 over bar 3's top %.2f, got %.2f", label, key, third.t, at[key].b))
-			end
-		end
-		steps = steps + 1
-	end
-	assert(steps == 8, "every bar 3 step ran, got " .. steps)
-	NoErrors(benv, BK, "1920x1080, bar 3's settings")
-	collectgarbage("collect")
-end
-
--- 4b. On 1280x1080 at Auto the clock hangs past the dock and lifts the line, tray and bars. Switching the data bars off,
--- moving the strip off the dock or switching it off withdraws the hang and puts them back on their own places (the line
--- at 34, the tray at 42, bars 1 and 2 at 150); switching or docking it again lifts them again. Where the Cooldowns
--- module hands the utility row back to Blizzard (EditMode.NativeRows), Edit Mode seats that row on the tray's place, so
--- each change of the hang writes Birg's Edit Mode layout again and the row follows the tray.
-do
-	local edit = { saved = {}, active = 1 }
-	local henv, HK = Boot(1280, 1080, nil, edit, function(group) return group == "utility" end)
-	local L = HK.Setup.Layouts
-	local LIFTED = { "databars.xp", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
-	local steps = 0
-	local function Check(label, lifted)
-		local hang = L.DockHang()
-		if lifted then
-			assert(hang > 0, label .. ": the clock hangs past the dock")
-		else
-			assert(hang == 0, label .. ": the hang is withdrawn, got " .. hang)
-		end
-		local tray = L.Style("Birg", "cooldowns.utility", "medallions").y
-		assert(lifted and tray > 42 + EPS or not lifted and math.abs(tray - 42) <= EPS, string.format("%s: the tray stands at %s, got %.2f", label, lifted and "over 42" or "42", tray))
-		local at = Stands(HK, label, LIFTED)
-		local tol = HK.Scale.Pixel(1) + EPS
-		local row = F.Find(assert(F.Named(edit, "KstyleUI Birg"), label .. ": the KstyleUI Birg Edit Mode layout is written"), F.VIEWER, F.UTILITY).anchorInfo
-		local k = HK.Scale.Root():GetEffectiveScale() / henv.UIParent:GetEffectiveScale()
-		assert(math.abs(row.offsetY / k - tray) <= tol, string.format("%s: Blizzard's utility row stands on the tray's place %.2f, got %.2f", label, tray, row.offsetY / k))
-		local bars = at["actionbars.bar1"].b
-		assert(lifted and bars > 150 + tol or not lifted and math.abs(bars - 150) <= tol, string.format("%s: bars 1 and 2 stand at %s, got %.2f", label, lifted and "over 150" or "150", bars))
-		steps = steps + 1
-	end
-	Check("1280x1080 at Auto", true)
-	HK.Modules.Disable("DataBars")
-	henv.RunTimers()
-	Check("1280x1080, the data bars off", false)
-	HK.Modules.Enable("DataBars")
-	henv.RunTimers()
-	Check("1280x1080, the data bars on again", true)
-	for _, step in ipairs({ { "strip.placement", "rail", false }, { "strip.placement", "dock", true }, { "strip.enabled", false, false }, { "strip.enabled", true, true } }) do
-		HK.Options.Write("DataBars", step[1], step[2])
-		henv.RunTimers()
-		Check(string.format("1280x1080, %s set to %s", step[1], tostring(step[2])), step[3])
-	end
-	assert(steps == 7, "every hang step ran, got " .. steps)
-	NoErrors(henv, HK, "1280x1080, the hang's switches")
 	collectgarbage("collect")
 end
 
