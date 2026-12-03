@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -34,6 +35,11 @@ jobs:
           diff Tools/regression/fixtures/roles-frozen.tsv win-sums.lf | grep '^>' | cut -c3- | cut -f1-4 | tr '\t' ' ' > moved.txt || true
           echo "moved: $(wc -l < moved.txt) of $(($(wc -l < win-sums.lf) - 1))"
           cat moved.txt
+          head -2 moved.txt | while read -r id; do
+            echo "=== BLOCK $id"
+            lua5.1 Tools/regression/birg_dump.lua --block "$id" | tr -d '\r'
+            echo "=== END $id"
+          done
       - name: The fixed files under the runner, with their native exit code
         run: |
           code=0
