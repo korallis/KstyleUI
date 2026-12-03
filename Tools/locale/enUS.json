@@ -3210,7 +3210,7 @@
 	"Plays the game's sound when you lose your target while KstyleUI hides Blizzard's target frame.",
 	"Plays when your focus starts a cast while your interrupt is ready, or on any cast without one.",
 	"Plugin",
-	"Point at a layout or an arrangement to see it.",
+	"Point at a layout or an arrangement to see it (Birg always uses Medallions).",
 	"Point at a layout to preview it.",
 	"Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout.",
 	"Point at your money to see each character's gold and the total.",

@@ -1028,7 +1028,7 @@ PlaceLayouts = function()
 	PlaceArrangements()
 	if not pictures then Widgets.Point(panel.layoutHint, "TOPLEFT", panel.previewName, "BOTTOMLEFT", 0, -gap("gapMedium")) end
 	if big then
-		panel.layoutHint:SetText(Wide() and L["Point at a layout or an arrangement to see it."]
+		panel.layoutHint:SetText(Wide() and L["Point at a layout or an arrangement to see it (Birg always uses Medallions)."]
 			or L["Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout."])
 	elseif pictures then
 		Widgets.Point(panel.layoutHint, "TOPLEFT", panel.pages[3], "TOPLEFT", 0, -(height + gap("gapLarge")))

@@ -3210,7 +3210,7 @@
 	"Plays the game's sound when you lose your target while KstyleUI hides Blizzard's target frame.": "Reproduce el sonido del juego al perder tu objetivo mientras KstyleUI oculta el marco de objetivo de Blizzard.",
 	"Plays when your focus starts a cast while your interrupt is ready, or on any cast without one.": "Suena cuando tu foco empieza a lanzar y tu interrupción está lista, o en cada lanzamiento sin una.",
 	"Plugin": "Complemento",
-	"Point at a layout or an arrangement to see it.": "Señala un diseño o una disposición para verlo.",
+	"Point at a layout or an arrangement to see it (Birg always uses Medallions).": "Señala un diseño o una disposición para verlo (Birg usa siempre Medallones).",
 	"Point at a layout to preview it.": "Señala un diseño para previsualizarlo.",
 	"Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout.": "Señala un diseño para verlo con tu estilo de HUD (Birg usa siempre Medallones). Luego puedes mover y redimensionar todo en el modo diseño: /kstyle layout.",
 	"Point at your money to see each character's gold and the total.": "Señala tu dinero para ver el oro de cada personaje y el total.",

@@ -3217,7 +3217,7 @@ ns.Locale.Add({
 	["Plays the game's sound when you lose your target while KstyleUI hides Blizzard's target frame."] = "Spielt den Spielklang, wenn Ihr Euer Ziel verliert, w\195\164hrend KstyleUI Blizzards Zielrahmen ausblendet.",
 	["Plays when your focus starts a cast while your interrupt is ready, or on any cast without one."] = "Ert\195\182nt, wenn Euer Fokus zu zaubern beginnt und Eure Unterbrechung bereit ist, ohne eine bei jedem Zauber.",
 	["Plugin"] = "Plugin",
-	["Point at a layout or an arrangement to see it."] = "Zeigt auf ein Layout oder eine Anordnung, um es zu sehen.",
+	["Point at a layout or an arrangement to see it (Birg always uses Medallions)."] = "Zeigt auf ein Layout oder eine Anordnung, um es zu sehen (Birg nutzt immer Medaillons).",
 	["Point at a layout to preview it."] = "Zeigt auf ein Layout, um es vorzuschauen.",
 	["Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout."] = "Zeigt auf ein Layout, um es in eurem HUD-Stil zu sehen (Birg nutzt immer Medaillons). Im Layoutmodus k\195\182nnt ihr sp\195\164ter alles verschieben und skalieren: /kstyle layout.",
 	["Point at your money to see each character's gold and the total."] = "Zeige auf dein Geld, um das Gold jedes Charakters und die Summe zu sehen.",

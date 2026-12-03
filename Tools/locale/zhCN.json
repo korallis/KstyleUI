@@ -3210,7 +3210,7 @@
 	"Plays the game's sound when you lose your target while KstyleUI hides Blizzard's target frame.": "当 KstyleUI 隐藏暴雪目标框体时，失去目标会播放游戏音效。",
 	"Plays when your focus starts a cast while your interrupt is ready, or on any cast without one.": "焦点开始施法且你的打断就绪时播放，未设置打断时任何施法都播放。",
 	"Plugin": "插件",
-	"Point at a layout or an arrangement to see it.": "指向布局或布局方式即可查看。",
+	"Point at a layout or an arrangement to see it (Birg always uses Medallions).": "指向布局或布局方式即可查看（Birg 始终使用徽章）。",
 	"Point at a layout to preview it.": "指向一个布局即可预览。",
 	"Point at a layout to see it in your HUD style (Birg always uses Medallions). You can move and resize everything later in Layout Mode: type /kstyle layout.": "指向布局即可按你的HUD风格查看（Birg 始终使用徽章）。稍后可在布局模式中移动和缩放一切：输入 /kstyle layout。",
 	"Point at your money to see each character's gold and the total.": "指向你的金钱以查看每个角色的金币和总数。",
