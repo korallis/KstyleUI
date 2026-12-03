@@ -391,6 +391,34 @@ do
 	end
 	utility.rows, utility.frame = 1, true
 
+	-- Rule 4, continued: bars 1 and 2 stand at least 2 over bar 3's real top, at every Button size the setting allows
+	-- (16 to 64) and with more rows, so bar 3's lift over the caps never runs it into them. Bar 3 keeps its place.
+	local third = K.Store.Module("ActionBars")
+	local thirdSaved = third.bar3
+	local thirdCases = 0
+	for _, tray in ipairs({ { rows = 1, frame = true }, { rows = 2, frame = false }, { rows = 2, frame = true } }) do
+		utility.rows, utility.frame = tray.rows, tray.frame
+		third.bar3 = nil
+		local stand = L.Place("Birg", "medallions", "16:9", "actionbars.bar3").y
+		for _, size in ipairs({ 16, 30, 38, 40, 42, 48, 56, 64 }) do
+			for rows = 1, 3 do
+				third.bar3 = { size = size, rows = rows }
+				local label = string.format("bar 3 of %d rows at %d, tray rows %d framed %s", rows, size, tray.rows, tostring(tray.frame))
+				local spots = L.Positions("Birg", "medallions", "16:9")
+				local r3 = Rect(L, "actionbars.bar3", spots["actionbars.bar3"], "16:9", 2048, 1152)
+				assert(Near(spots["actionbars.bar3"].y, stand), label .. ": bar 3 keeps its place " .. stand)
+				for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
+					local r = Rect(L, key, spots[key], "16:9", 2048, 1152)
+					assert(r.b >= r3.t + 2 - EPS, string.format("%s: %s stands 2 over bar 3's top %.1f, got %.1f", label, key, r3.t, r.b))
+				end
+				thirdCases = thirdCases + 1
+			end
+		end
+	end
+	assert(thirdCases == 72, "every bar 3 size case ran, got " .. thirdCases)
+	third.bar3 = thirdSaved
+	utility.rows, utility.frame = 1, true
+
 	-- Rule 5: an extra-bars kind stacks bars 4 and 5 on bars 1 and 2; a stack that would reach the cast bar (240) moves
 	-- bars 1 and 2 out to 192 from the centre and drops pet and stance between them, so nothing meets the cast bar.
 	-- The kinds are seeded as the module applies them: bars 4 and 5 take the kind's shape, bars 1 and 2 its main values.

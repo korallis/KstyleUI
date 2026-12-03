@@ -441,6 +441,12 @@ do
 		return math.max(TrayLift(name, class), cap)
 	end
 
+	local function ThirdTop(name, class, saved)
+		if (saved.bar3 or {}).enabled == false or not Layouts.ThirdBarFinished() then return 0 end
+		local _, height = Layouts.ActionBarFootprint(class, "actionbars.bar3", "medallions")
+		return OWN_SIZES.third + ThirdLift(name, class) + (height or 0) + OWN_SIZES.gap
+	end
+
 	function OWN_KIT.Stack(name, class)
 		local saved = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 		local kind = Layouts.EXTRA_BAR_KINDS[saved.extraBarsApplied] and saved.extraBarsApplied
@@ -457,7 +463,7 @@ do
 				end
 			end
 		end
-		local base = OWN_SIZES.bars + TrayLift(name, class)
+		local base = math.max(OWN_SIZES.bars + TrayLift(name, class), ThirdTop(name, class, saved))
 		local top = base + tall + upper
 		local wide = top > OWN_SIZES.castY
 		return wide and OWN_SIZES.cast[1] / 2 + OWN_SIZES.clear or Layouts.MEDALLIONS_HUB_GAP / 2, top, wide, gap + pad, base
