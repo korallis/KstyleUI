@@ -173,20 +173,40 @@ end
 -- does not count as a move; zero has one spelling, exponents drop leading zeros and a value halfway between two
 -- ten-digit numbers rounds to the even one, so Windows and POSIX print the same text. Strings print quoted and number
 -- keys in brackets, so true, "true", 1 and "1" print apart. Tables print with their keys sorted.
+-- Halfway(v) -> the eleven significant digits of v when v is exactly halfway between two ten-digit numbers, else nil.
+-- Such a value is a decimal of eleven digits ending in 5 that a double holds exactly, which %.17g prints whole. A value
+-- only near one, such as the double nearest 1.0000000005, can print the same way after %.17g rounds it, so the decimal
+-- must also be exact in binary (its digits a multiple of 5 to the power of its decimal places, and small enough) and
+-- read back as the same double.
+local function Halfway(v)
+	local mantissa, exponent = string.format("%.17g", v < 0 and -v or v):match("^([%d%.]+)e?([%+%-]?%d*)$")
+	if not mantissa then return nil end
+	local whole, fraction = mantissa:match("^(%d*)%.?(%d*)$")
+	local digits = (whole .. fraction):gsub("^0+", "")
+	if #digits ~= 11 or digits:sub(11) ~= "5" then return nil end
+	local places = #fraction - (tonumber(exponent) or 0)
+	local n = tonumber(digits)
+	if places > 0 then
+		if places > 22 or n % 5 ^ places ~= 0 then return nil end
+	elseif n * 5 ^ -places >= 2 ^ 53 then
+		return nil
+	end
+	if tonumber(digits .. "e" .. -places) ~= (v < 0 and -v or v) then return nil end
+	return digits
+end
+
 local function Num(v)
 	if v ~= v then return "nan" end
 	if v == math.huge then return "inf" end
 	if v == -math.huge then return "-inf" end
 	if v > -1e-9 and v < 1e-9 then return "0" end
-	-- glibc and macOS round a double exactly halfway between two ten-digit numbers to the even one (1539.5390625 prints
-	-- 1539.539062); the C runtime of the Windows Lua 5.1.5 rounds it away from zero (1539.539063), which moved 18 frozen
-	-- blocks on Windows only. Such a value has exactly eleven significant digits, the last a 5, which %.17g prints
-	-- whole on every runtime without rounding; it moves a step of about one unit in the last place toward the even
-	-- neighbour, so every runtime rounds it the way glibc does.
-	local digits = string.format("%.17g", v):gsub("e.*$", ""):gsub("%D", ""):gsub("^0+", "")
-	if #digits == 11 and digits:sub(11) == "5" then
-		local toEven = tonumber(digits:sub(10, 10)) % 2 == 0 and -1 or 1
-		v = v + toEven * v * 2 ^ -52
+	if Halfway(v) then
+		-- glibc and macOS round a double exactly halfway between two ten-digit numbers to the even one (1539.5390625
+		-- prints 1539.539062); the C runtime of the Windows Lua 5.1.5 rounds it away from zero (1539.539063), which moved
+		-- 18 frozen blocks on Windows only. A step of about one unit in the last place toward the even neighbour leaves
+		-- nothing to tie, so every runtime prints what glibc does.
+		local digits = Halfway(v)
+		v = v + (tonumber(digits:sub(10, 10)) % 2 == 0 and -1 or 1) * v * 2 ^ -52
 	end
 	return (string.format("%.10g", v):gsub("e([%+%-])0*(%d)", "e%1%2"))
 end
@@ -257,12 +277,14 @@ local function AddonText(env, read)
 	local concat, before = table.concat, rawget(env, "table")
 	rawset(env, "table", setmetatable({
 		concat = function(list, sep, i, j)
+			i, j = i or 1, j or #list
 			local out = {}
-			for k = i or 1, j or #list do
+			for k = i, j do
 				local v = list[k]
-				out[#out + 1] = type(v) == "number" and Num(v) or v
+				out[k - i + 1] = type(v) == "number" and Num(v) or v
 			end
-			return concat(out, sep)
+			-- Explicit bounds keep a missing value an error, as the addon's own join makes it.
+			return concat(out, sep, 1, j - i + 1)
 		end,
 	}, { __index = table }))
 	local ok, text = pcall(read)
