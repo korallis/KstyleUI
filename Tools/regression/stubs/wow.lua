@@ -4,7 +4,8 @@
 --   local env = Stubs.NewEnv({ width = 2560, height = 1440 })
 --
 -- Frames answer only the widget methods Forever documents (widget_methods.lua) and record every call
--- in frame._calls, unless env.SetQuiet(true) has made them quiet for the performance check. Any other
+-- in frame._calls, unless env.SetQuiet(true) has made them quiet for the performance check or
+-- env.SetCallLog(false) has turned the record off for a test that never reads it. Any other
 -- key reads as nil, so a call to a method Forever lacks fails the test.
 -- Give a method real behaviour by adding it to Object below. Lua mixins from templates, such as
 -- BackdropTemplate's SetBackdrop, are not stubbed.
@@ -1371,7 +1372,9 @@ ObjectMeta.__index = function(object, key)
 			error("calling '" .. key .. "' on bad self (Attempt to access forbidden object from code tainted by an AddOn)", 2)
 		end
 		local call = { method = key, args = pack(...) }
-		self._calls[#self._calls + 1] = call
+		if not (self._env and self._env._callLogOff) then
+			self._calls[#self._calls + 1] = call
+		end
 		if key == "SetAlpha" or key == "SetAlphaFromBoolean" or key == "SetVertexColor" then
 			self._lastAlpha = call
 		end
@@ -1503,6 +1506,13 @@ function Stubs.NewEnv(opts)
 			quietEnvs = quietEnvs + (quiet and 1 or -1)
 		end
 		env._quiet = quiet
+	end
+
+	-- SetCallLog(false) stops frames recording their calls in _calls, for a test that never reads them and builds
+	-- enough frames that the record alone runs to gigabytes; every other behaviour of a call (the forbidden-object
+	-- check, _lastAlpha, the rect cache's generation) stays as it is. SetCallLog(true) records again from then on.
+	function env.SetCallLog(on)
+		env._callLogOff = on == false or nil
 	end
 
 	-- How far a scroll frame's child has grown past the rect the frame last took: content there is undrawn.
