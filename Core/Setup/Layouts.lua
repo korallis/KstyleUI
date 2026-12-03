@@ -1936,6 +1936,7 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 				if el and own then
 					ns.Layout.Refresh(affected)
 				elseif el then
+					if el.opts.resizable and el.default and (el.default.width ~= el.base.width or el.default.height ~= el.base.height) then ns.Layout.Refresh(affected) end
 					ns.Layout.Register(el.frame, el.key, el.base, el.opts)
 				end
 			end
