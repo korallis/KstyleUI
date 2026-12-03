@@ -1,8 +1,8 @@
--- test-birg-frames.lua: Birg under the Frames HUD style is DPS: picking Frames on General after Birg, out of combat or once combat ends, gives the bundle back and leaves every element where DPS under Frames puts it and every shown frame where DPS under Frames draws it, Birg's Frames fit is DPS's on the ten test screens, and Medallions puts Birg back on; and every order of picking Birg and DPS with picking Frames and Medallions leaves the style, each HudStyle.FRAMES_LOOK key and its mark where the same journey without Birg (DPS picked under Medallions in its place) leaves them, in the twins test-birg-frames-journeys-1.lua and -2.lua, 12 of the 24 orders each.
+-- test-birg-frames.lua: Birg under the Frames HUD style is DPS: picking Frames on General after Birg, out of combat or once combat ends, gives the bundle back and leaves every element where DPS under Frames puts it and every shown frame and region, part by part, where DPS under Frames draws it, Birg's Frames fit is DPS's on the ten test screens (on the Centred and the Spread canvas), and Medallions puts Birg back on; and every order of picking Birg and DPS with picking Frames and Medallions leaves the style, each HudStyle.FRAMES_LOOK key and its mark where the same journey without Birg (DPS picked under Medallions in its place) leaves them, in the twins test-birg-frames-journeys-1.lua and -2.lua, 12 of the 24 orders each.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
-local Scene = dofile("Tools/render/scene.lua")
+local Birg = dofile("Tools/regression/birg_lib.lua")
 local Meters = dofile("Tools/regression/meters_env.lua")
 local Minimap = dofile("Tools/regression/minimap_env.lua")
 local Cooldowns = dofile("Tools/regression/cooldowns_env.lua")
@@ -64,62 +64,12 @@ local function Full(game)
 	return env, K
 end
 
--- What each element draws: the box round every shown frame and region under its frame, on the screen, so a part an
--- element moves after its layout place (the map inside its frame, a bar's buttons) is compared too.
-local function Drawn(env, K)
-	local owners, out = {}, {}
-	for _, element in ipairs(K.Layout.Elements()) do
-		local el = K.Layout.Element(element.key)
-		if el and el.frame then owners[el.frame] = element.key end
-	end
-	local solver = Scene.RectSolver(env)
-	local function Add(key, object)
-		local x, y, w, h = Scene.RectIn(solver, object)
-		if not (x and w > 0 and h > 0) then return end
-		local box = out[key]
-		if not box then
-			out[key] = { x, y, x + w, y + h, n = 1 }
-		else
-			box[1], box[2], box[3], box[4], box.n = math.min(box[1], x), math.min(box[2], y), math.max(box[3], x + w), math.max(box[4], y + h), box.n + 1
-		end
-	end
-	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() then
-			local up = frame
-			while up and not owners[up] do up = up._parent end
-			local key = up and owners[up]
-			if key then
-				Add(key, frame)
-				for _, region in ipairs(frame._regions) do
-					if region:IsVisible() then Add(key, region) end
-				end
-			end
-		end
-	end
-	return out
-end
-
+-- What each element draws, part by part (birg_lib.lua, Birg.Drawn): a part an element moves inside its outer bounds
+-- (a bar's button, the map inside its frame) shows on its own. Same returns how many parts are compared.
+local Drawn = Birg.Drawn
 local function Same(a, b, what)
-	local differ, parts = {}, 0
-	for key, box in pairs(b) do
-		local other = a[key]
-		if not other then
-			differ[#differ + 1] = key .. " draws only in the second"
-		else
-			for i = 1, 4 do
-				if math.abs(other[i] - box[i]) > 1e-6 then
-					differ[#differ + 1] = string.format("%s draws over %.2f,%.2f to %.2f,%.2f against %.2f,%.2f to %.2f,%.2f", key, other[1], other[2], other[3], other[4], box[1], box[2], box[3], box[4])
-					break
-				end
-			end
-			parts = parts + box.n
-		end
-	end
-	for key in pairs(a) do
-		if not b[key] then differ[#differ + 1] = key .. " draws only in the first" end
-	end
-	table.sort(differ)
-	assert(#differ == 0, what .. ":\n" .. table.concat(differ, "\n", 1, math.min(#differ, 12)))
+	local differ, parts = Birg.DrawnDiffer(a, b)
+	assert(#differ == 0, what .. " (" .. #differ .. " parts differ):\n" .. table.concat(differ, "\n", 1, math.min(#differ, 16)))
 	return parts
 end
 
@@ -184,18 +134,27 @@ do
 		Same(birgDrawn, Drawn(env, K), "Frames picked in combat draws every element where it draws out of combat")
 		NoErrors(env, K, "Birg under Frames")
 
-		-- The fit: on the ten screens Birg under Frames caps where DPS with Birg's switches caps, and fits there.
+		-- The fit: on the ten screens Birg under Frames caps where DPS with Birg's switches caps, and fits there, on each
+		-- canvas Auto measures (Scale.lua's Apply, Scale.CanvasWidth): Centred's (the 21:9 band of a wider screen) and
+		-- Spread's (the whole width).
 		local enabled = Layouts.Enabled("Birg")
 		for _, key in ipairs({ "meters.threat", "actionbars.bar4", "actionbars.bar5", "consumables.bar" }) do
 			assert(enabled[key] == false, "Birg keeps " .. key .. " off")
 		end
+		assert(K.Layout.Setting("arrangement") ~= "spread", "the boot is Centred, so CanvasWidth gives Centred's canvas")
+		local banded = 0
 		for _, screen in ipairs(SCREENS) do
-			local w, h = screen[1], screen[2]
-			local limit = Layouts.ScaleLimit(w, h, "Birg", enabled, "frames")
-			local role = Layouts.ScaleLimit(w, h, "DPS", enabled, "frames")
-			assert(math.abs(limit - role) < 1e-9, string.format("Birg under Frames caps at %.4f at %dx%d, DPS at %.4f", limit, w, h, role))
-			assert(Layouts.Fits("Birg", w, h, limit, enabled, nil, nil, "frames"), string.format("Birg under Frames fits at its cap %.4f at %dx%d", limit, w, h))
+			local h = screen[2]
+			local centred = K.Scale.CanvasWidth(screen[1], h)
+			if centred < screen[1] then banded = banded + 1 end
+			for _, w in ipairs(centred < screen[1] and { centred, screen[1] } or { screen[1] }) do
+				local limit = Layouts.ScaleLimit(w, h, "Birg", enabled, "frames")
+				local role = Layouts.ScaleLimit(w, h, "DPS", enabled, "frames")
+				assert(math.abs(limit - role) < 1e-9, string.format("Birg under Frames caps at %.4f on %dx%d's %d-wide canvas, DPS at %.4f", limit, screen[1], h, w, role))
+				assert(Layouts.Fits("Birg", w, h, limit, enabled, nil, nil, "frames"), string.format("Birg under Frames fits at its cap %.4f on %dx%d's %d-wide canvas", limit, screen[1], h, w))
+			end
 		end
+		assert(banded == 2, "3840x1080 and 5120x1440 are wider than the Centred canvas, got " .. banded)
 
 		-- DPS under Frames with the preset switches Birg keeps (threat off, bars 4 and 5 off, no consumables bar), in a fresh
 		-- environment, by the same journey without Birg (DPS picked under Medallions, then Frames picked on General): an

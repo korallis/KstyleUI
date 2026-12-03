@@ -1,9 +1,11 @@
--- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves, and leaving Birg for Light leaves the active and saved Edit Mode layouts as Birg left them), -combat and -combat-healer-light (the same journeys picked in combat).
+-- test-birg-switch.lua: picking Birg and leaving it gives every other layout back whole: DPS, then Birg, then DPS (and the same for Tank) leaves the profile, the saved positions, every element's rect, every shown frame and region under each element as drawn, part by part (birg_lib.lua, Birg.Drawn), and the Edit Mode layouts as DPS alone left them (Birg's own Edit Mode layout aside); a deliberate protected call in combat is recorded, as the game blocks it, and the journeys touch nothing protected; every row of the bundle passes its skip checks with every module loaded; Profiles.FromPreset("Birg") under Frames ends on Medallions with the bundle worn. Its twins run the rest through this file, each inside its CPU budget: -healer-light (Healer; and Light, which arranges only the action bars and keeps Edit Mode, so Birg in between must leave what DPS in between leaves, and leaving Birg for Light leaves the active and saved Edit Mode layouts as Birg left them), -combat and -combat-healer-light (the same journeys picked in combat).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
 
 local RUN = rawget(_G, "BIRG_SWITCH") or { layouts = { "DPS", "Tank" }, combat = false, profile = true }
+-- The fewest drawn parts a layout shows here: Light, the action bars alone, draws 1124, a full preset 1523.
+local PARTS = 1000
 local edit = { saved = {}, active = 1 }
 -- The test never reads the frames' call records, which alone would run to gigabytes over the Applies.
 local env, K = Suite.New(nil, 1920, 1080, function(e)
@@ -113,7 +115,7 @@ for _, layout in ipairs(RUN.layouts) do
 			Apply("DPS")
 			Apply(layout)
 		end
-		local before = Snap(light)
+		local before, drawn = Snap(light), Birg.Drawn(env, K)
 		if combat then env.SetCombat(true) end
 		Apply("Birg")
 		if combat then
@@ -141,6 +143,10 @@ for _, layout in ipairs(RUN.layouts) do
 		end
 		local after = Snap(light)
 		assert(after == before, where .. ": leaves the layout as it found it:\n" .. Differ(before, after))
+		-- Every element's rect is in the snapshot; inside it, each shown frame and region must draw where it drew too.
+		local differ, parts = Birg.DrawnDiffer(drawn, Birg.Drawn(env, K))
+		assert(#differ == 0, where .. ": draws every element part by part as it drew before (" .. #differ .. " parts differ):\n" .. table.concat(differ, "\n", 1, math.min(#differ, 16)))
+		assert(parts >= PARTS, where .. ": every shown frame and region is compared, got " .. parts)
 		NoErrors(where)
 	end
 end

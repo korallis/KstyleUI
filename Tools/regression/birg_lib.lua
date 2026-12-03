@@ -24,6 +24,14 @@
 --   through Birg and back adds "KstyleUI Birg" to the saved list: leave (a list of layout names) leaves those
 --   layouts out, while the active one is always read.
 --
+-- Birg.Drawn(env, K) -> { [element key] = { part, ... } }
+--   What each layout element draws: every shown frame and region under its frame, each as its own part (its type, its
+--   box on the screen to a hundredth of a unit, and a texture's file or atlas), sorted, so a part an element moves
+--   inside its outer bounds (a bar's button, the map inside its frame) shows on its own.
+-- Birg.DrawnDiffer(a, b) -> lines, parts
+--   Each part one of two Drawn results draws and the other does not ("key draws only in the first: part", and in the
+--   second), sorted, and how many parts b holds.
+--
 -- The secret lint over the Birg files
 --   Birg.SECRET_SOURCES   further secret sources for secret_lint.lua's Lint(source, extra): every function the
 --                         Birg files read whose Forever documentation marks its returns secret, always or under a
@@ -58,6 +66,7 @@ end
 local Lint = Lazy("Tools/regression/secret_lint.lua")
 local AB = Lazy("Tools/regression/actionbars_env.lua")
 local Dump = Lazy("Tools/regression/birg_dump.lua")
+local Scene = Lazy("Tools/render/scene.lua")
 
 -- Protect ------------------------------------------------------------------------------------------------------
 
@@ -111,6 +120,69 @@ function Birg.Protect(env)
 		end
 	end
 	return env._blocked
+end
+
+-- Drawn --------------------------------------------------------------------------------------------------------
+
+local function Art(object)
+	local stored = object._type == "Texture" and (object._state.Atlas or object._state.Texture)
+	return stored and " " .. tostring(stored[1]) or ""
+end
+
+function Birg.Drawn(env, K)
+	local owners, out = {}, {}
+	for _, element in ipairs(K.Layout.Elements()) do
+		local el = K.Layout.Element(element.key)
+		if el and el.frame then owners[el.frame] = element.key end
+	end
+	local S = Scene()
+	local solver = S.RectSolver(env)
+	local function Add(key, object)
+		local x, y, w, h = S.RectIn(solver, object)
+		if not (x and w > 0 and h > 0) then return end
+		local parts = out[key] or {}
+		out[key] = parts
+		parts[#parts + 1] = string.format("%s %.2f,%.2f %.2fx%.2f%s", tostring(object._type), x, y, w, h, Art(object))
+	end
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() then
+			local up = frame
+			while up and not owners[up] do up = up._parent end
+			local key = up and owners[up]
+			if key then
+				Add(key, frame)
+				for _, region in ipairs(frame._regions) do
+					if region:IsVisible() then Add(key, region) end
+				end
+			end
+		end
+	end
+	for _, parts in pairs(out) do table.sort(parts) end
+	return out
+end
+
+function Birg.DrawnDiffer(a, b)
+	local differ, parts = {}, 0
+	local function Count(list)
+		local n = {}
+		for _, part in ipairs(list or {}) do n[part] = (n[part] or 0) + 1 end
+		return n
+	end
+	local keys = {}
+	for key in pairs(a) do keys[key] = true end
+	for key in pairs(b) do keys[key] = true end
+	for key in pairs(keys) do
+		local first, second = Count(a[key]), Count(b[key])
+		for part, n in pairs(first) do
+			if (second[part] or 0) < n then differ[#differ + 1] = key .. " draws only in the first: " .. part end
+		end
+		for part, n in pairs(second) do
+			if (first[part] or 0) < n then differ[#differ + 1] = key .. " draws only in the second: " .. part end
+		end
+		parts = parts + #(b[key] or {})
+	end
+	table.sort(differ)
+	return differ, parts
 end
 
 -- Snapshot -----------------------------------------------------------------------------------------------------
