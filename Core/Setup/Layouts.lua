@@ -658,6 +658,8 @@ do
 		end
 		if not (type(name) == "string" and OWN[name] and Owned(name, style)) then return "" end
 		local out = { ":own/", name, "/", LineMask(), "/", TrayLift(name, ns.Scale.ASPECTS[1]) }
+		local trayW, trayH = Layouts.Footprint(name, "cooldowns.utility", ns.Scale.ASPECTS[1], "medallions")
+		out[#out + 1] = "/" .. tostring(trayW) .. "x" .. tostring(trayH)
 		local square = OWN_KIT.Square()
 		if square then
 			out[#out + 1] = "/"

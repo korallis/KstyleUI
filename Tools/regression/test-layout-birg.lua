@@ -654,7 +654,7 @@ do
 	assert(Discs() == "-1/86 1/86 -1/56 -", "line frames off: the Medallions medals, got " .. Discs())
 	frames.lineFrames = true
 	local sig = FL.OwnSignature()
-	assert(sig == ":own/Birg/1111/0/000" and FL.OwnSignature("Birg", "medallions") == sig, "Birg's signature: the four lines, no tray lift, no caption, got " .. sig)
+	assert(sig == ":own/Birg/1111/0/477x62/000" and FL.OwnSignature("Birg", "medallions") == sig, "Birg's signature: the four lines, no tray lift, the framed tray's footprint, no caption, got " .. sig)
 	local changes = {
 		{ function() frames.lineFrames = nil end, function() frames.lineFrames = true end },
 		{ function() frames.target = { style = "plate" } end, function() frames.target = nil end },
@@ -681,6 +681,37 @@ do
 	assert(cached == fresh and fresh ~= lined, string.format("line frames off refit: %.9f, a fresh boot's %.9f, lined %.9f", cached, fresh, lined))
 	frames.lineFrames = true
 	assert(Cap(FL) == lined, "line frames back on: the lined cap again")
+end
+
+-- 9a, continued. An unframed tray resized (where CooldownSignature does not look) still refits: OwnSignature
+-- carries the tray's resolved footprint, so the ScaleLimit cap after the change is a fresh boot's. On 2383x1540 an
+-- unframed tray widened from 8 to 12 columns of 60 units with 12 between them takes Auto from 0.8766 down to 0.8328.
+do
+	local function Tray(VK, wide)
+		local utility = VK.Store.Module("Cooldowns").utility
+		utility.frame = false
+		if wide then utility.columns, utility.size, utility.spacing = 12, 60, 12 end
+	end
+	local _, FK = Boot(2383, 1540)
+	Seed(FK)
+	local FL = FK.Setup.Layouts
+	local width = FK.Scale.CanvasWidth(2383, 1540)
+	local function Auto(CK)
+		local CL = CK.Setup.Layouts
+		local cap, fits = CL.ScaleLimit(width, 1540, "Birg", CL.Enabled("Birg"), "medallions")
+		return CK.Scale.Auto(1540, cap, fits, CL.AutoTarget("Birg", "medallions"))
+	end
+	Tray(FK)
+	local before, sig = Auto(FK), FL.OwnSignature()
+	Tray(FK, true)
+	local cached = Auto(FK)
+	local _, GK = Boot(2383, 1540)
+	Seed(GK)
+	Tray(GK, true)
+	local fresh = Auto(GK)
+	assert(cached == fresh, string.format("unframed tray widened: Auto %.4f is a fresh boot's %.4f (before %.4f)", cached, fresh, before))
+	assert(before > fresh, string.format("the wider unframed tray steps Auto down from %.4f, got %.4f", before, fresh))
+	assert(FL.OwnSignature() ~= sig and FL.OwnSignature():find("/852x60/", 1, true), "the signature carries the tray's footprint, got " .. FL.OwnSignature())
 end
 
 -- 9b. The fit counts Birg's own pieces. The line keeps no power reserve and draws Birg's discs, centred 2 inside the
@@ -858,11 +889,16 @@ do
 	PK.Store.Module("Layout").preset = "DPS"
 	PK.Options.Write("Layout", "preset", "Birg")
 	local lined = entries[1].key
-	assert(lined:match("^Birg:") and lined:sub(-#":own/Birg/1111/0/000") == ":own/Birg/1111/0/000", "Birg's key carries its signature, got " .. lined)
+	assert(lined:match("^Birg:") and lined:sub(-#":own/Birg/1111/0/477x62/000") == ":own/Birg/1111/0/477x62/000", "Birg's key carries its signature, got " .. lined)
 	PK.Store.Module("UnitFrames").lineFrames = nil
 	PK.Options.Write("Layout", "arrangement", "spread")
 	PK.Options.Write("Layout", "arrangement", "centred")
 	assert(entries[1].key ~= lined and entries[1].key:find(":own/Birg/0000/", 1, true), "line frames off saves a new key, got " .. entries[1].key)
+	local utility = PK.Store.Module("Cooldowns").utility
+	utility.frame, utility.columns, utility.size, utility.spacing = false, 12, 60, 12
+	PK.Options.Write("Layout", "arrangement", "spread")
+	PK.Options.Write("Layout", "arrangement", "centred")
+	assert(entries[1].key:sub(-#"/852x60/000") == "/852x60/000", "an unframed tray widened saves a new key, got " .. entries[1].key)
 	assert(#penv._errors == 0, "the packaged boot raised: " .. tostring(penv._errors[1]))
 end
 
