@@ -22,6 +22,14 @@ assert(Dump.Num(-0) == "0" and Dump.Num(1e-12) == "0", "zero has one spelling")
 assert(Dump.Num(1 / 3) == "0.3333333333", "ten significant digits, got " .. Dump.Num(1 / 3))
 assert(Dump.Num(2.5e21) == "2.5e+21" and Dump.Num(-4e-7) == "-4e-7", "exponents drop leading zeros, got " .. Dump.Num(2.5e21) .. " and " .. Dump.Num(-4e-7))
 assert(Dump.Num(math.huge) == "inf" and Dump.Num(0 / 0) == "nan", "infinity and NaN have one spelling")
+-- A value exactly halfway between two ten-digit numbers rounds to the even one on every runtime: Windows' C runtime
+-- printed 1539.539063 for 1539.5390625, where glibc and macOS print 1539.539062.
+for _, case in ipairs({ { 1539.5390625, "1539.539062" }, { -1539.5390625, "-1539.539062" }, { 1234567890.5, "1234567890" },
+	{ 1234567891.5, "1234567892" }, { -1234567891.5, "-1234567892" }, { 0.0001234567890625, "0.0001234567891" },
+	{ 1539.5390626, "1539.539063" }, { 1539.539062499, "1539.539062" } }) do
+	assert(Dump.Num(case[1]) == case[2], "a value halfway between two ten-digit numbers rounds to the even one: "
+		.. string.format("%.17g", case[1]) .. " printed " .. Dump.Num(case[1]) .. ", not " .. case[2])
+end
 assert(Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }) == "{[1]=false,a=[2,3],b=1}", "tables print with sorted keys and lists in order, got " .. Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }))
 assert(table.concat(Dump.Diff({ a = false, b = 2, c = { d = 1, e = 4 } }, { a = false, b = 3, c = { d = 1 } }, "S", {}), " ") == "S.b=2 S.c.e=4",
 	"a profile prints only what differs from its defaults, a false default included")
