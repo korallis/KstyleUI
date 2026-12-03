@@ -566,4 +566,44 @@ do
 	collectgarbage("collect")
 end
 
+-- 4b. On 1280x1080 at Auto the clock hangs past the dock and lifts the line, tray and bars. Switching the data bars off,
+-- moving the strip off the dock or switching it off withdraws the hang and puts them back on their own places (the line
+-- at 34, the tray at 42, bars 1 and 2 at 150); switching or docking it again lifts them again.
+do
+	local henv, HK = Boot(1280, 1080)
+	local L = HK.Setup.Layouts
+	local LIFTED = { "databars.xp", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance" }
+	local steps = 0
+	local function Check(label, lifted)
+		local hang = L.DockHang()
+		if lifted then
+			assert(hang > 0, label .. ": the clock hangs past the dock")
+		else
+			assert(hang == 0, label .. ": the hang is withdrawn, got " .. hang)
+		end
+		local tray = L.Style("Birg", "cooldowns.utility", "medallions").y
+		assert(lifted and tray > 42 + EPS or not lifted and math.abs(tray - 42) <= EPS, string.format("%s: the tray stands at %s, got %.2f", label, lifted and "over 42" or "42", tray))
+		local at = Stands(HK, label, LIFTED)
+		local tol = HK.Scale.Pixel(1) + EPS
+		local bars = at["actionbars.bar1"].b
+		assert(lifted and bars > 150 + tol or not lifted and math.abs(bars - 150) <= tol, string.format("%s: bars 1 and 2 stand at %s, got %.2f", label, lifted and "over 150" or "150", bars))
+		steps = steps + 1
+	end
+	Check("1280x1080 at Auto", true)
+	HK.Modules.Disable("DataBars")
+	henv.RunTimers()
+	Check("1280x1080, the data bars off", false)
+	HK.Modules.Enable("DataBars")
+	henv.RunTimers()
+	Check("1280x1080, the data bars on again", true)
+	for _, step in ipairs({ { "strip.placement", "rail", false }, { "strip.placement", "dock", true }, { "strip.enabled", false, false }, { "strip.enabled", true, true } }) do
+		HK.Options.Write("DataBars", step[1], step[2])
+		henv.RunTimers()
+		Check(string.format("1280x1080, %s set to %s", step[1], tostring(step[2])), step[3])
+	end
+	assert(steps == 7, "every hang step ran, got " .. steps)
+	NoErrors(henv, HK, "1280x1080, the hang's switches")
+	collectgarbage("collect")
+end
+
 print("birg periphery ok")

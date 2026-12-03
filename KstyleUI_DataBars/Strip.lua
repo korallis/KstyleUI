@@ -1406,6 +1406,7 @@ local function RefreshMain()
 		K.Layout.SetLive(KEY, false)
 		ns.Readouts.Sync(false)
 		if ns.Menus then ns.Menus.SetDock("micro", nil) ns.Menus.SetDock("bags", nil) end
+		K.Setup.Layouts.SetDockHang(0)
 		return
 	end
 	view.order = Order(s)
@@ -1427,6 +1428,7 @@ local function RefreshMain()
 	elseif view.zones then
 		for _, zone in pairs(view.zones) do zone:SetAllPoints(view.frame) end
 	end
+	if not view.slab then K.Setup.Layouts.SetDockHang(0) end
 	view.visible = view.frame:IsVisible()
 	view.dockShown = view.slab ~= nil and view.visible
 	if not view.visible then ns.Readouts.Sync(false) return end
@@ -1592,6 +1594,7 @@ function Strip.Disable()
 		Strip.view.frame:Hide()
 	end
 	if Strip.second then Strip.second.frame:Hide() end
+	K.Setup.Layouts.SetDockHang(0)
 end
 
 function Strip.Setting(key)
