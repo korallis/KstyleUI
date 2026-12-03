@@ -755,10 +755,10 @@ do
 end
 
 -- 9c. Every variant of the design on the ten screens, Centred and Spread: Auto is the 15/16 step (the nearest whole
--- step to it), the layout fits strictly there from a fresh state (no kept pair), and Birg's Auto is never below DPS's.
--- Two exceptions step down: a round map with bars 4 and 5 on the rail (bar 4 meets the lowered damage meter) at 768
--- lines, and the two screens narrower than 16:9, where the honour bar meets the corner buffs (open decision 10: Auto
--- steps down there and stays at or above DPS's).
+-- step to it), the layout fits strictly there from a fresh state (no kept pair), and Birg's Auto is at or above DPS's
+-- for the same variant from DPS's own defaults. Two exceptions step down: a round map with bars 4 and 5 on the rail
+-- (bar 4 meets the lowered damage meter) at 768 lines, the one case below DPS, and the two screens narrower than 16:9,
+-- where the honour bar meets the corner buffs (open decision 10: Auto steps down there and stays at or above DPS's).
 local fitCases = 0
 do
 	local function Kind(VK, kind, class)
@@ -803,8 +803,9 @@ do
 			local SL = SK.Setup.Layouts
 			local width = SK.Scale.CanvasWidth(screen[1], screen[2])
 			local class = SK.Scale.AspectClass(width, screen[2])
-			local cap, fits = SL.ScaleLimit(width, screen[2], "DPS", SL.Enabled("DPS"), "medallions")
-			local dps = SK.Scale.Auto(screen[2], cap, fits, SL.AutoTarget("DPS", "medallions"))
+			local denv, DK = Boot(screen[1], screen[2], arrangement)
+			local DL = DK.Setup.Layouts
+			local dpsSaved = CoreEnv.DeepCopy(DK.Store.Profile())
 			Seed(SK)
 			local saved = CoreEnv.DeepCopy(SK.Store.Profile())
 			local target = SK.Scale.Nearest(15 / 16, screen[2], SK.Scale.MAX_USER_SCALE)
@@ -826,8 +827,21 @@ do
 				else
 					assert(auto == target, string.format("%s: Auto is the 15/16 step %.4f, got %.4f (cap %.4f)", label, target, auto, limit))
 				end
+				local dprofile = DK.Store.Profile()
+				for k in pairs(dprofile) do dprofile[k] = nil end
+				for k, v in pairs(CoreEnv.DeepCopy(dpsSaved)) do dprofile[k] = v end
+				if variant[2] then variant[2](DK, class) end
+				local denabled = DL.Enabled("DPS")
+				for _, key in ipairs(variant[3] or {}) do denabled[key] = true end
+				local dcap, dfits = DL.ScaleLimit(width, screen[2], "DPS", denabled, "medallions")
+				local dps = DK.Scale.Auto(screen[2], dcap, dfits, DL.AutoTarget("DPS", "medallions"))
+				if screen[1] == 1366 and screen[2] == 768 and variant[1] == "round map with bars 4 and 5 on the rail" then
+					assert(string.format("%.4f %.4f %.4f", auto, limit, dps) == "0.8789 0.9437 0.9668",
+						string.format("%s: the one case below DPS (SPEC section 6, Fit: a round map with rail bars 4 and 5 caps at 0.94) is Auto 0.8789 at cap 0.9437 against DPS's 0.9668, got Auto %.4f, cap %.4f, DPS %.4f", label, auto, limit, dps))
+				else
+					assert(auto >= dps, string.format("%s: Birg's Auto %.4f is at or above DPS's %.4f for the same variant", label, auto, dps))
+				end
 				if variant[1] == "default" then
-					assert(auto >= dps, string.format("%s: Birg's Auto %.4f is not below DPS's %.4f", label, auto, dps))
 					if narrow then
 						enabled["databars.honor"] = false
 						assert(SL.Fits("Birg", width, screen[2], target, enabled, nil, nil, "medallions"), label .. ": without the honour bar Birg fits at the 15/16 step")
@@ -836,6 +850,7 @@ do
 				fitCases = fitCases + 1
 			end
 			assert(#senv._errors == 0, screen[1] .. "x" .. screen[2] .. ": " .. tostring(senv._errors[1]))
+			assert(#denv._errors == 0, screen[1] .. "x" .. screen[2] .. " DPS: " .. tostring(denv._errors[1]))
 		end
 	end
 	assert(fitCases == #SCREENS * 2 * #VARIANTS, "every fit case ran, got " .. fitCases)
