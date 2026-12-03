@@ -30,6 +30,15 @@ for _, case in ipairs({ { 1539.5390625, "1539.539062" }, { -1539.5390625, "-1539
 	assert(Dump.Num(case[1]) == case[2], "a value halfway between two ten-digit numbers rounds to the even one: "
 		.. string.format("%.17g", case[1]) .. " printed " .. Dump.Num(case[1]) .. ", not " .. case[2])
 end
+-- A number the addon spelled itself in a string, with fourteen digits or a three-digit exponent, prints as Num prints it;
+-- shorter numbers and the digits of names and screens stay as they are.
+assert(Dump.Respell("10/2/5/HORIZONTAL/46.537396121884/5.5401662049862/off") == "10/2/5/HORIZONTAL/46.53739612/5.540166205/off"
+	and Dump.Respell("10/2/5/HORIZONTAL/46.537396121884/5.5401662049861/off") == "10/2/5/HORIZONTAL/46.53739612/5.540166205/off",
+	"a fourteen-digit number in a string prints with ten digits, got " .. Dump.Respell("46.537396121884/5.5401662049862"))
+assert(Dump.Respell("a=1.1805916207174e+021 b=1e+21 c=-1539.5390625") == "a=1.180591621e+21 b=1e+21 c=-1539.539062",
+	"exponents and halfway values in a string print as Num prints them, got " .. Dump.Respell("a=1.1805916207174e+021 b=1e+21 c=-1539.5390625"))
+assert(Dump.Respell("bar1 5120x1440 3.5625 0.75 1234567890.5 off") == "bar1 5120x1440 3.5625 0.75 1234567890 off",
+	"a number of ten digits or fewer and the digits of a name are left alone, got " .. Dump.Respell("bar1 5120x1440 3.5625 0.75 1234567890.5 off"))
 assert(Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }) == "{[1]=false,a=[2,3],b=1}", "tables print with sorted keys and lists in order, got " .. Dump.Ser({ b = 1, a = { 2, 3 }, [1] = false }))
 assert(table.concat(Dump.Diff({ a = false, b = 2, c = { d = 1, e = 4 } }, { a = false, b = 3, c = { d = 1 } }, "S", {}), " ") == "S.b=2 S.c.e=4",
 	"a profile prints only what differs from its defaults, a false default included")
