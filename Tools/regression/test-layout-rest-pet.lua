@@ -1,4 +1,4 @@
--- test-layout-rest-pet.lua: the clean screen's Pet frame panel (Rest panels.pet, off by default; the Birg bundle turns it on). With every default, Rest.Level returns exactly what it returned before the panel existed, for every panel key, every secondary key and keys in neither, through rest, combat, the leave-combat dim, a hover, a target and the switch; with the panel off, every alpha tween the rests start, for every layout under both HUD styles, is the one they started before the panel existed, so the pet keeps only the dim's own fall and rise; on, the pet rests with the player at the rest opacity, takes the lower of that and the leave-combat dim, wakes with the rest, and joins or leaves the rest at once when its frame is switched on or off in Unit Frames while the panels rest.
+-- test-layout-rest-pet.lua: the clean screen's Pet frame panel (Rest panels.pet, off by default; the Birg bundle turns it on). With every default, Rest.Level returns exactly what it returned before the panel existed, for every panel key, every secondary key and keys in neither, through rest, combat, the leave-combat dim, a hover, a target and the switch; with the panel off, every alpha tween the rests start, for every layout under both HUD styles, is the one they started before the panel existed, so the pet keeps only the dim's own fall and rise; on, the pet rests with the player at the rest opacity, takes the lower of that and the leave-combat dim, wakes with the rest, and joins or leaves the rest at once when its frame is switched on or off in Unit Frames while the panels rest; switched off while the HUD is awake, the panel lets the pet go at once, so the next rest starts no tween of its own on it; and the clean screen listens for LayoutChanged only while the panel is on with the panels fading, so with every default moving an element reaches no clean screen listener, as on staging.
 local W = dofile("Tools/regression/widget_env.lua")
 local FX = dofile("Tools/regression/effects_env.lua")
 
@@ -322,6 +322,111 @@ do
 		assert(Rest.Level("unitframes.pet") == Rest.ALPHA and near(holder:GetAlpha(), Rest.ALPHA), "round " .. round .. ": switched off, it leaves the rest for the dim alone, got " .. holder:GetAlpha())
 	end
 	assert(near(player:GetAlpha(), 0.35), "the player rests throughout")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- 5. The Pet frame panel switched off while the HUD is awake lets the pet go at once: the next rest leaves it to the dim
+-- alone and starts no tween of its own on it, whether the switch is the row or a layout without the panel. Codex, step
+-- 32 round 2: rest in Birg, take a target, switch to DPS, clear the target, and the held panel started a 600 ms tween
+-- on the pet from 0.60 to 0.60 as the panels settled.
+for _, how in ipairs({ "the row", "a layout" }) do
+	collectgarbage("collect")
+	local env, K, frames = New()
+	local Rest = K.Layout.Rest
+	if how == "a layout" then
+		assert(K.Setup.Apply({ layout = "Birg", hudStyle = "medallions" }), "Setup.Apply refused Birg")
+	else
+		K.Options.Write("Rest", "panels.pet", true)
+	end
+	env.RunTimers()
+	W.Settle(env)
+	local pet = frames["unitframes.pet"]
+	assert(K.Store.Module("Rest").panels.pet == true and Rest.Quiet() and near(pet:GetAlpha(), 0.35), how .. ": the pet rests with the player")
+	env.SetTarget(true)
+	W.Settle(env)
+	assert(not Rest.Quiet() and Rest.Level("unitframes.pet") == Rest.ALPHA, how .. ": a target wakes the panels; the pet keeps the dim")
+	if how == "a layout" then
+		assert(K.Setup.Apply({ layout = "DPS", hudStyle = "medallions" }), "Setup.Apply refused DPS")
+	else
+		K.Options.Write("Rest", "panels.pet", false)
+	end
+	env.RunTimers()
+	W.Settle(env)
+	assert(K.Store.Module("Rest").panels.pet == false and not Rest.Quiet(), how .. ": the panel is off and the HUD still awake")
+	local tweens = {}
+	local tween = K.Motion.Tween
+	K.Motion.Tween = function(frame, method, from, to, duration, ...)
+		if frame == pet and method == "SetAlpha" then
+			tweens[#tweens + 1] = string.format("%.3f>%.3f in %.3f", from, to, duration)
+		end
+		return tween(frame, method, from, to, duration, ...)
+	end
+	env.SetTarget(false)
+	env.RunTimers()
+	W.Settle(env)
+	K.Motion.Tween = tween
+	assert(Rest.Quiet() and Rest.Level("unitframes.pet") == Rest.ALPHA, how .. ": the panels rest again and the pet keeps the dim alone")
+	assert(#tweens == 0, how .. ": the panel switched off awake starts no tween on the pet as the panels rest again, got " .. table.concat(tweens, "; "))
+	assert(near(pet:GetAlpha(), Rest.ALPHA * K.Layout.Calm.Level("unitframes.pet")), how .. ": the pet stays at the dim, got " .. pet:GetAlpha())
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- 6. The clean screen hears LayoutChanged only while a panel off by default is on with the panels fading. With every
+-- default, moving an element reaches no clean screen listener, as on staging; the Pet frame panel on, it does; Fade
+-- panels at rest off, or the panel off again, it does not. Codex, step 32 round 2: the listener stayed with the panel off.
+do
+	collectgarbage("collect")
+	local env, K = New()
+	local events, heard = {}, 0
+	local fire, call = K.Callbacks.Fire, K.Call
+	K.Callbacks.Fire = function(event, ...)
+		events[#events + 1] = event
+		fire(event, ...)
+		events[#events] = nil
+	end
+	K.Call = function(fn, owner, ...)
+		if owner == "RestFade" and events[#events] == "LayoutChanged" then
+			heard = heard + 1
+		end
+		return call(fn, owner, ...)
+	end
+	local x = 0
+	local function Moves(what, want)
+		heard = 0
+		for _, key in ipairs({ "minimap.main", "unitframes.pet" }) do
+			x = x + 5
+			assert(K.Layout.Set(key, "x", x), what .. ": " .. key .. " moves")
+			env.RunTimers()
+			W.Settle(env)
+		end
+		assert((heard > 0) == want, string.format("%s: moving an element reaches the clean screen %d times", what, heard))
+	end
+	Moves("with every default", false)
+	env.RunTimers()
+	W.Settle(env)
+	assert(K.Layout.Rest.Quiet(), "the panels rest")
+	Moves("at rest with every default", false)
+	K.Options.Write("Rest", "panels.pet", true)
+	W.Settle(env)
+	Moves("the Pet frame panel on", true)
+	K.Options.Write("Rest", "enabled", false)
+	W.Settle(env)
+	Moves("Fade panels at rest off", false)
+	K.Options.Write("Rest", "enabled", true)
+	W.Settle(env)
+	Moves("Fade panels at rest on again", true)
+	K.Options.Write("Rest", "panels.pet", false)
+	W.Settle(env)
+	Moves("the Pet frame panel off again", false)
+	assert(K.Setup.Apply({ layout = "Birg", hudStyle = "medallions" }), "Setup.Apply refused Birg")
+	env.RunTimers()
+	W.Settle(env)
+	Moves("Birg", true)
+	assert(K.Setup.Apply({ layout = "DPS", hudStyle = "medallions" }), "Setup.Apply refused DPS")
+	env.RunTimers()
+	W.Settle(env)
+	Moves("back in DPS", false)
+	K.Callbacks.Fire, K.Call = fire, call
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 

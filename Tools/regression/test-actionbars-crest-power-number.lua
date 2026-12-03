@@ -1,4 +1,4 @@
--- test-actionbars-crest-power-number.lua: the crest's power number stands clear of the glass's baked key glint (step 32, finding M4 of step 27's pictures). Glass/Orb.png and Glass/Sheen.png carry a short white glint up and left of the middle; centred, the number's first glyph met it. The number hangs 5 hub units under the hub's centre, or further where the text floor grows its font at a small crest scale, so its cap top stays a hub unit or more under the glint's lowest bright row, over the stand-in body and over the orb piece's own glass: in a role layout's slab at element scales 0.5, 1 and 2, which leave the hub's scale alone, and on Birg's Free crest at 1920x1080 at element scales 0.5, 1 and 2, which reach the hub, where at 0.5 the text floor raises the number over its own size (Codex, step 32 round 1: a fixed drop let the floored number's cap top into the glint).
+-- test-actionbars-crest-power-number.lua: the crest's power number stands clear of the glass's baked key glint (step 32, finding M4 of step 27's pictures). Glass/Orb.png and Glass/Sheen.png carry a short white glint up and left of the middle; centred, the number's first glyph met it. The number hangs 5 hub units under the hub's centre, or further where the text floor grows its font at a small crest scale, so its cap top stays a hub unit or more under the glint's lowest bright row, over the stand-in body and over the orb piece's own glass: in a role layout's slab at element scales 0.5, 1 and 2, which leave the hub's scale alone, and on Birg's Free crest at 1920x1080 at element scales 0.5, 1 and 2, which reach the hub, where at 0.5 the text floor raises the number over its own size (Codex, step 32 round 1: a fixed drop let the floored number's cap top into the glint); on Birg's Free crest at 3840x2160 with the automatic Interface size, at the corners of the element scale (0.5, 2) and Crest > Centrepiece size (0.6, 1.3), which scales the orb piece's glass and its glint, checked after each change, with the orb piece and the stand-in body (Codex, step 32 round 2: at element scale 0.5 and Centrepiece size 0.6 the drop worked from a 119-unit glass put the cap top 1.23 hub units into the smaller orb's glint); and a hidden number does no anchor work: back in DPS from Birg the readout is off, its font string stays built, and a change of Medallions motion, which sizes the badge again, sends it no SetPoint (Codex, step 32 round 2: two).
 local R = dofile("Tools/regression/ranged_env.lua")
 local G = dofile("Tools/regression/geometry.lua")
 local Png = dofile("Tools/regression/png.lua")
@@ -63,7 +63,7 @@ local function Glasses(hub)
 	return out
 end
 
--- Check(env, st, where): the number hangs from the hub's centre (across, within the half pixel the kit's snap moves it), under it, with its cap top (CAP of its font over its
+-- Check(env, st, where) -> the side of each shown glass in hub units: the number hangs from the hub's centre (across, within the half pixel the kit's snap moves it), under it, with its cap top (CAP of its font over its
 -- centre, the font as the text floor left it) CLEAR hub units or more under the glint's lowest bright row of every
 -- shown glass, each measured where the engine draws it in the hub's units.
 local function Check(env, st, where)
@@ -78,13 +78,15 @@ local function Check(env, st, where)
 	local centre = (hr.bottom + hr.top) / 2
 	local _, size = text:GetFont()
 	local capTop = centre + y + CAP * size / 2
-	local glasses = Glasses(hub)
+	local glasses, sides = Glasses(hub), {}
 	assert(#glasses >= 1, where .. ": a glass shows behind the number")
 	for _, glass in ipairs(glasses) do
 		local g = G.ScaledRect(glass, env.UIParent, hub)
 		local glint = g.top - share * (g.top - g.bottom)
 		assert(capTop <= glint - CLEAR, string.format("%s: the number's cap top (%.2f hub units over the centre, font %.2f) stays %d under the glint's lowest bright row (%.2f)", where, capTop - centre, size, CLEAR, glint - centre))
+		sides[#sides + 1] = g.top - g.bottom
 	end
+	return sides
 end
 
 -- 1. A mage's crest in the slab: the orb piece's glass, then the stand-in body at element scales that leave the hub be.
@@ -141,6 +143,99 @@ do
 		assert(math.abs(factor[1] - 2 * factor[0.5]) < 1e-6 and math.abs(factor[2] - 2 * factor[1]) < 1e-6, "the Free crest's element scale reaches the hub")
 	end
 	assert(K.Layout.Set("actionbars.crest", "scale", 1))
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- 3. The same crest at 3840x2160 with the automatic Interface size, where the text floor grows the number most, at the
+-- corners of the element scale and the Centrepiece size, checked after each change: the orb piece's glass, and so its
+-- glint, scales with the Centrepiece size; the stand-in body's does not.
+do
+	collectgarbage("collect")
+	local made = setmetatable({}, { __newindex = function(list, n, e)
+		rawset(list, n, e)
+		e._size, e._fitScale = "auto", true
+	end })
+	rawset(_G, "STUB_ENVS", made)
+	local env, K, ns = R.New("MAGE", { known = ARCANE, size = { 3840, 2160 }, before = function(e) Install(e) end })
+	rawset(_G, "STUB_ENVS", nil)
+	assert(K.Scale.IsAuto(), "the Interface size is automatic")
+	assert(K.Setup.Apply({ layout = "Birg", hudStyle = "medallions", modules = { ActionBars = true } }), "Setup.Apply refused Birg")
+	env.RunTimers()
+	R.AB.W.Settle(env)
+	assert(K.Store.Module("Crest").placement == "free" and K.Store.Module("ActionBars").crestPower == true, "Birg wears a Free crest with its power number")
+	local st = ns.SlabPower.state
+	local nominal = NUMBER * K.Theme.FontScale()
+	local light = 2 * 56 / 0.94
+	local min, max = K.Layout.SCALE_MIN, K.Layout.SCALE_MAX
+	assert(min == 0.5 and max == 2, "the element scale runs from 0.5 to 2")
+	for _, orb in ipairs({ true, false }) do
+		K.Options.Write("ActionBars", "crestOrb", orb)
+		env.RunTimers()
+		assert(orb and ns.SlabOrb.Showing() or not orb and st.body:IsVisible(), "the orb piece or the stand-in body shows")
+		local what = orb and "the orb" or "the stand-in body"
+		Check(env, st, "at 3840x2160 Auto, " .. what)
+		for _, scale in ipairs({ min, max }) do
+			assert(K.Layout.Set("actionbars.crest", "scale", scale))
+			env.RunTimers()
+			Check(env, st, string.format("at 3840x2160 Auto, element scale %s, %s", scale, what))
+			for _, centre in ipairs({ 0.6, 1.3 }) do
+				K.Options.Write("Crest", "centrepiece", centre)
+				env.RunTimers()
+				local where = string.format("at 3840x2160 Auto, element scale %s, Centrepiece size %s, %s", scale, centre, what)
+				local sides = Check(env, st, where)
+				local want = orb and light * centre or 119
+				for _, side in ipairs(sides) do
+					assert(math.abs(side - want) <= 2 * K.Scale.Pixel(1) / K.Widgets.ScaleFactor(st.hub), string.format("%s: the glass is %.2f hub units across, want %.2f", where, side, want))
+				end
+				local _, size = st.text:GetFont()
+				if scale == min then
+					assert(size > nominal + 1, where .. ": the text floor raises the number over its own size, got " .. size)
+				end
+			end
+		end
+	end
+	K.Options.Write("Crest", "centrepiece", 1)
+	assert(K.Layout.Set("actionbars.crest", "scale", 1))
+	env.RunTimers()
+	Check(env, st, "at 3840x2160 Auto, back at the defaults")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- 4. A hidden number does no anchor work: back in DPS from Birg the readout is off and its font string stays built; a
+-- change of Medallions motion sizes the badge again and sends it no SetPoint. Shown again, it hangs where it should.
+do
+	collectgarbage("collect")
+	local env, K, ns = R.New("MAGE", { known = ARCANE, size = { 1920, 1080 }, before = function(e) Install(e) end })
+	assert(K.Setup.Apply({ layout = "Birg", hudStyle = "medallions", modules = { ActionBars = true } }), "Setup.Apply refused Birg")
+	env.RunTimers()
+	R.AB.W.Settle(env)
+	local st = ns.SlabPower.state
+	Check(env, st, "under Birg")
+	assert(K.Setup.Apply({ layout = "DPS", hudStyle = "medallions", modules = { ActionBars = true } }), "Setup.Apply refused DPS")
+	env.RunTimers()
+	R.AB.W.Settle(env)
+	assert(K.Store.Module("ActionBars").crestPower ~= true and st.text and not st.text:IsShown(), "back in DPS the readout is off and its number hidden")
+	local points, sized = 0, 0
+	local set, size = st.text.SetPoint, ns.SlabPower.Size
+	st.text.SetPoint = function(...)
+		points = points + 1
+		return set(...)
+	end
+	ns.SlabPower.Size = function(...)
+		sized = sized + 1
+		return size(...)
+	end
+	for _, motion in ipairs({ "calm", "off", "full" }) do
+		K.Options.Write("Medallions", "motion", motion)
+		env.RunTimers()
+	end
+	ns.SlabPower.Size = size
+	assert(sized > 0, "a change of Medallions motion sizes the readout again")
+	assert(points == 0, "the hidden number takes no SetPoint, got " .. points)
+	K.Options.Write("ActionBars", "crestPower", true)
+	env.RunTimers()
+	assert(points > 0, "switched on again, the number is hung")
+	Check(env, st, "switched on again in DPS")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 
