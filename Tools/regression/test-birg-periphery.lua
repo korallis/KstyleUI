@@ -165,239 +165,241 @@ local function CheckParty(env, K, label)
 end
 
 -- 1. 1920x1080, Centred: the whole periphery, Edit Mode, the aura rows, secrecy, the party, the map frames, the story.
-local edit = { saved = {}, active = 1 }
-local env, K = Boot(1920, 1080, nil, edit)
-local L = K.Setup.Layouts
-local rw, rh = K.Layout.RootSize()
-assert(math.abs(rw - 2048) < EPS and math.abs(rh - 1152) < EPS, "1920x1080 at Auto is the 2048 x 1152 canvas")
-assert(K.Store.Module("Crest").placement == "free", "the crest stands free, so its lift on the tracked buff slots is live")
-for _, row in ipairs(K.Setup.Bundle.ROWS.Birg) do
-	if row.section == "Minimap" or row.section == "Auras" or row.section == "Chat" or row.section == "Meters" or row.section == "GroupFrames" then
-		local ok, value = K.Setup.Bundle.Check(row)
-		assert(ok and K.Options.Equal(K.Options.Read(row.section, row.key), value), row.section .. "." .. row.key .. ": the bundle wears Birg's value")
-	end
-end
-local home = CheckPlaces(K, "1920x1080", true)
-assert(L.BarLift("16:9", "cooldowns.buffs", "medallions", nil, "Birg") == 0, "no slab or crest lift on the tracked buff slot under Birg")
-
--- Edit Mode: the tracker hangs 34 above the quest card at the top left, the card ends 16 above the loot feed, Blizzard's
--- meter takes the 218 x 128 card under the map, and the tracked buff viewers stay in their slots above the flanks.
-local viewers
+-- Each boot of every addon is scoped to its part and collected before the next, to keep the file under its memory
+-- budget.
 do
-	local layout = F.Named(edit, "KstyleUI Birg")
-	assert(layout, "the KstyleUI Birg Edit Mode layout is written")
-	local k = K.Scale.Root():GetEffectiveScale() / env.UIParent:GetEffectiveScale()
-	local tol = K.Scale.Pixel(1) + EPS
-	local story = K.Setup.Story("Birg", false)
-	local card, feed = story.tracker, Rect(K, "qol.lootfeed")
-	assert(math.abs(card.left - EDGE) <= EPS and math.abs(card.top - (rh - 34)) <= EPS and math.abs(card.right - card.left - 278) <= EPS,
-		"the quest card: 278 wide at 17 from the left, 34 under the top")
-	assert(math.abs(card.bottom - (feed.t + 16)) <= tol, string.format("the quest card ends 16 above the loot feed, got %.2f", card.bottom - feed.t))
-	local tracker = F.Find(layout, F.TRACKER).anchorInfo
-	local place = K.Setup.EditMode.TrackerPlace(card)
-	assert(tracker.point == "TOPLEFT" and tracker.relativePoint == "BOTTOMLEFT" and math.abs(tracker.offsetX - place.x * k) <= EPS and math.abs(tracker.offsetY - place.y * k) <= EPS,
-		"the tracker hangs at the quest card's top left")
-	assert(tracker.offsetY / k <= rh + EPS, "and its top stays on the screen")
-	local meter = F.Find(layout, F.METER)
-	local card2 = Rect(K, "meters.damage")
-	assert(math.abs(meter.anchorInfo.offsetX / k - card2.l) <= tol and math.abs(meter.anchorInfo.offsetY / k - card2.t) <= tol,
-		"Blizzard's meter stands on Birg's damage card under the map")
-	assert(math.abs(F.Setting(meter, F.FRAME_WIDTH) - (218 * k - 200)) < 1 and F.Setting(meter, F.FRAME_HEIGHT) == math.floor(math.max(0, 128 * k - 120) + 0.5),
-		"and takes its 218 x 128, as Edit Mode stores sizes")
-	local icons = { F.ViewerRect(F.Find(layout, F.VIEWER, F.BUFF_ICON), 5, k) }
-	local bars = { F.ViewerRect(F.Find(layout, F.VIEWER, F.BUFF_BAR), 2, k, true) }
-	local left, right = L.Place("Birg", "medallions", "16:9", "cooldowns.buffs"), L.Place("Birg", "medallions", "16:9", "cooldowns.bars")
-	assert(left.y == 439 and right.y == 439, "the tracked buff slots stand at 439 with no lift")
-	assert(icons[1] >= rw / 2 - 200.3 - 182.6 / 2 - tol and icons[3] <= rw / 2 - 200.3 + 182.6 / 2 + tol and icons[2] >= 439 - tol,
-		string.format("five tracked buffs stay in the left slot, got %.1f, %.1f, %.1f, %.1f", icons[1], icons[2], icons[3], icons[4]))
-	assert(bars[1] >= rw / 2 + 218.5 - 243 / 2 - tol and bars[2] >= 439 - tol, string.format("tracked bars start in the right slot, got %.1f, %.1f", bars[1], bars[2]))
-	viewers = { ["tracked buff icons"] = icons, ["tracked buff bars"] = bars }
-end
-CheckApart(K, "1920x1080", viewers)
-CheckParty(env, K, "1920x1080")
-
--- The aura rows: the corner row grows left then up from its bottom right, sixteen 31-unit icons 2 apart in two rows
--- with the timers on the icons (no timer lane); the debuff row grows left then down from its top right, the end by the
--- orb, four 29-unit icons 6 apart in two rows. Both holders are sized from their settings and placed by their BOTTOM or
--- BOTTOMRIGHT, so a debuff row given another column grows about its centre: each end moves half a column.
-local Auras = env._addons.KstyleUI_Auras
-do
-	local tol = K.Scale.Pixel(1) + EPS
-	local shapes = {
-		buffs = { anchor = "BOTTOMRIGHT", h = -1, v = 1, count = 32, size = 31, spacing = 2 },
-		debuffs = { anchor = "TOPRIGHT", h = -1, v = -1, count = 8, size = 29, spacing = 6 },
-	}
-	for name, want in pairs(shapes) do
-		local desc = Auras.Panel.Group(name)
-		assert(desc and desc.container and not desc.failed, name .. ": the row is built on the engine")
-		local container, group = desc.container, desc.container._groups[name]
-		local point = container:GetPoint(1)
-		assert(container._flow.anchor == want.anchor and point == want.anchor and container._flow.horizontal == want.h and container._flow.vertical == want.v,
-			string.format("%s: grows from its %s, got %s %s, %s", name, want.anchor, tostring(container._flow.anchor), tostring(container._flow.horizontal), tostring(container._flow.vertical)))
-		assert(group.maxFrameCount == want.count and math.abs(group.layout.elementWidth - want.size) <= tol and math.abs(group.layout.elementSpacing - want.spacing) <= tol,
-			string.format("%s: %d icons of %s, %s apart, got %s of %.2f, %.2f", name, want.count, want.size, want.spacing, tostring(group.maxFrameCount), group.layout.elementWidth, group.layout.elementSpacing))
+	local edit = { saved = {}, active = 1 }
+	local env, K = Boot(1920, 1080, nil, edit)
+	local L = K.Setup.Layouts
+	local rw, rh = K.Layout.RootSize()
+	assert(math.abs(rw - 2048) < EPS and math.abs(rh - 1152) < EPS, "1920x1080 at Auto is the 2048 x 1152 canvas")
+	assert(K.Store.Module("Crest").placement == "free", "the crest stands free, so its lift on the tracked buff slots is live")
+	for _, row in ipairs(K.Setup.Bundle.ROWS.Birg) do
+		if row.section == "Minimap" or row.section == "Auras" or row.section == "Chat" or row.section == "Meters" or row.section == "GroupFrames" then
+			local ok, value = K.Setup.Bundle.Check(row)
+			assert(ok and K.Options.Equal(K.Options.Read(row.section, row.key), value), row.section .. "." .. row.key .. ": the bundle wears Birg's value")
+		end
 	end
-	assert(K.Options.Read("Auras", "timer.position") == "center", "the timers sit on the icons")
-	local before = Rect(K, "auras.debuffs")
-	K.Options.Write("Auras", "debuffs.columns", 5)
-	env.RunTimers()
-	local after = Rect(K, "auras.debuffs")
-	local half = (29 + 6) / 2
-	assert(math.abs(after.l - (before.l - half)) <= 2 * tol and math.abs(after.r - (before.r + half)) <= 2 * tol and math.abs(after.b - before.b) <= EPS,
-		string.format("a fifth debuff column moves each end half a column: %.2f and %.2f", before.l - after.l, after.r - before.r))
-	K.Options.Write("Auras", "debuffs.columns", 4)
-	env.RunTimers()
-	local back = Rect(K, "auras.debuffs")
-	assert(math.abs(back.l - before.l) <= EPS and math.abs(back.r - before.r) <= EPS, "four columns again: the row's place again")
-end
+	local home = CheckPlaces(K, "1920x1080", true)
+	assert(L.BarLift("16:9", "cooldowns.buffs", "medallions", nil, "Birg") == 0, "no slab or crest lift on the tracked buff slot under Birg")
 
--- The tooltip anchor lifts only over the threat meter and the target of target in its corner column; under Birg
--- neither reaches it, so it stays at 175 whichever shows.
-do
-	local TT = env._addons.KstyleUI_Tooltips
-	local anchor = Rect(K, "tooltips.anchor")
-	local rects = {}
-	for _, key in ipairs(TT.Anchor.LIFTS) do
-		local r = Rect(K, key)
-		rects[#rects + 1] = { r.l, r.b, r.r, r.t }
+	-- Edit Mode: the tracker hangs 34 above the quest card at the top left, the card ends 16 above the loot feed, Blizzard's
+	-- meter takes the 218 x 128 card under the map, and the tracked buff viewers stay in their slots above the flanks.
+	local viewers
+	do
+		local layout = F.Named(edit, "KstyleUI Birg")
+		assert(layout, "the KstyleUI Birg Edit Mode layout is written")
+		local k = K.Scale.Root():GetEffectiveScale() / env.UIParent:GetEffectiveScale()
+		local tol = K.Scale.Pixel(1) + EPS
+		local story = K.Setup.Story("Birg", false)
+		local card, feed = story.tracker, Rect(K, "qol.lootfeed")
+		assert(math.abs(card.left - EDGE) <= EPS and math.abs(card.top - (rh - 34)) <= EPS and math.abs(card.right - card.left - 278) <= EPS,
+			"the quest card: 278 wide at 17 from the left, 34 under the top")
+		assert(math.abs(card.bottom - (feed.t + 16)) <= tol, string.format("the quest card ends 16 above the loot feed, got %.2f", card.bottom - feed.t))
+		local tracker = F.Find(layout, F.TRACKER).anchorInfo
+		local place = K.Setup.EditMode.TrackerPlace(card)
+		assert(tracker.point == "TOPLEFT" and tracker.relativePoint == "BOTTOMLEFT" and math.abs(tracker.offsetX - place.x * k) <= EPS and math.abs(tracker.offsetY - place.y * k) <= EPS,
+			"the tracker hangs at the quest card's top left")
+		assert(tracker.offsetY / k <= rh + EPS, "and its top stays on the screen")
+		local meter = F.Find(layout, F.METER)
+		local card2 = Rect(K, "meters.damage")
+		assert(math.abs(meter.anchorInfo.offsetX / k - card2.l) <= tol and math.abs(meter.anchorInfo.offsetY / k - card2.t) <= tol,
+			"Blizzard's meter stands on Birg's damage card under the map")
+		assert(math.abs(F.Setting(meter, F.FRAME_WIDTH) - (218 * k - 200)) < 1 and F.Setting(meter, F.FRAME_HEIGHT) == math.floor(math.max(0, 128 * k - 120) + 0.5),
+			"and takes its 218 x 128, as Edit Mode stores sizes")
+		local icons = { F.ViewerRect(F.Find(layout, F.VIEWER, F.BUFF_ICON), 5, k) }
+		local bars = { F.ViewerRect(F.Find(layout, F.VIEWER, F.BUFF_BAR), 2, k, true) }
+		local left, right = L.Place("Birg", "medallions", "16:9", "cooldowns.buffs"), L.Place("Birg", "medallions", "16:9", "cooldowns.bars")
+		assert(left.y == 439 and right.y == 439, "the tracked buff slots stand at 439 with no lift")
+		assert(icons[1] >= rw / 2 - 200.3 - 182.6 / 2 - tol and icons[3] <= rw / 2 - 200.3 + 182.6 / 2 + tol and icons[2] >= 439 - tol,
+			string.format("five tracked buffs stay in the left slot, got %.1f, %.1f, %.1f, %.1f", icons[1], icons[2], icons[3], icons[4]))
+		assert(bars[1] >= rw / 2 + 218.5 - 243 / 2 - tol and bars[2] >= 439 - tol, string.format("tracked bars start in the right slot, got %.1f, %.1f", bars[1], bars[2]))
+		viewers = { ["tracked buff icons"] = icons, ["tracked buff bars"] = bars }
 	end
-	assert(#rects == 2 and TT.Logic.Lift(anchor.b, anchor.r - TT.Anchor.COLUMN, anchor.r, rects, K.Tokens.Size("gapLarge"), TT.Anchor.REACH) == 0,
-		"the tooltip anchor never lifts under Birg")
-end
+	CheckApart(K, "1920x1080", viewers)
+	CheckParty(env, K, "1920x1080")
 
--- Every texture the periphery shows draws on first show: a shown texture always has a valid rectangle.
-local function Undrawn(frame, into)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	-- The aura rows: the corner row grows left then up from its bottom right, sixteen 31-unit icons 2 apart in two rows
+	-- with the timers on the icons (no timer lane); the debuff row grows left then down from its top right, the end by the
+	-- orb, four 29-unit icons 6 apart in two rows. Both holders are sized from their settings and placed by their BOTTOM or
+	-- BOTTOMRIGHT, so a debuff row given another column grows about its centre: each end moves half a column.
+	local Auras = env._addons.KstyleUI_Auras
+	do
+		local tol = K.Scale.Pixel(1) + EPS
+		local shapes = {
+			buffs = { anchor = "BOTTOMRIGHT", h = -1, v = 1, count = 32, size = 31, spacing = 2 },
+			debuffs = { anchor = "TOPRIGHT", h = -1, v = -1, count = 8, size = 29, spacing = 6 },
+		}
+		for name, want in pairs(shapes) do
+			local desc = Auras.Panel.Group(name)
+			assert(desc and desc.container and not desc.failed, name .. ": the row is built on the engine")
+			local container, group = desc.container, desc.container._groups[name]
+			local point = container:GetPoint(1)
+			assert(container._flow.anchor == want.anchor and point == want.anchor and container._flow.horizontal == want.h and container._flow.vertical == want.v,
+				string.format("%s: grows from its %s, got %s %s, %s", name, want.anchor, tostring(container._flow.anchor), tostring(container._flow.horizontal), tostring(container._flow.vertical)))
+			assert(group.maxFrameCount == want.count and math.abs(group.layout.elementWidth - want.size) <= tol and math.abs(group.layout.elementSpacing - want.spacing) <= tol,
+				string.format("%s: %d icons of %s, %s apart, got %s of %.2f, %.2f", name, want.count, want.size, want.spacing, tostring(group.maxFrameCount), group.layout.elementWidth, group.layout.elementSpacing))
+		end
+		assert(K.Options.Read("Auras", "timer.position") == "center", "the timers sit on the icons")
+		local before = Rect(K, "auras.debuffs")
+		K.Options.Write("Auras", "debuffs.columns", 5)
+		env.RunTimers()
+		local after = Rect(K, "auras.debuffs")
+		local half = (29 + 6) / 2
+		assert(math.abs(after.l - (before.l - half)) <= 2 * tol and math.abs(after.r - (before.r + half)) <= 2 * tol and math.abs(after.b - before.b) <= EPS,
+			string.format("a fifth debuff column moves each end half a column: %.2f and %.2f", before.l - after.l, after.r - before.r))
+		K.Options.Write("Auras", "debuffs.columns", 4)
+		env.RunTimers()
+		local back = Rect(K, "auras.debuffs")
+		assert(math.abs(back.l - before.l) <= EPS and math.abs(back.r - before.r) <= EPS, "four columns again: the row's place again")
 	end
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child:IsVisible() then Undrawn(child, into) end
-	end
-	return into
-end
-for key in pairs(PLACES) do
-	local frame = K.Layout.Element(key).frame
-	local missing = Undrawn(frame, {})
-	assert(#missing == 0, key .. ": " .. #missing .. " shown textures have no rectangle on first show")
-end
 
--- Secrecy: the corner row (forty buffs, so the +N cell counts), the debuff row and the target's debuff row take auras;
--- a boss pull makes aura data secret; auras come and go and a restyle is asked for; nothing reaches an aura button,
--- nothing moves, and the restyle waits. When aura data is readable again the restyle lands, and nothing moved.
-do
-	local function TargetRow()
-		for _, container in ipairs(env._containers) do
-			if container._unit == "target" and not container._groups.count then
-				for key, group in pairs(container._groups) do
-					if group.filter:find("HARMFUL", 1, true) then return container, key end
+	-- The tooltip anchor lifts only over the threat meter and the target of target in its corner column; under Birg
+	-- neither reaches it, so it stays at 175 whichever shows.
+	do
+		local TT = env._addons.KstyleUI_Tooltips
+		local anchor = Rect(K, "tooltips.anchor")
+		local rects = {}
+		for _, key in ipairs(TT.Anchor.LIFTS) do
+			local r = Rect(K, key)
+			rects[#rects + 1] = { r.l, r.b, r.r, r.t }
+		end
+		assert(#rects == 2 and TT.Logic.Lift(anchor.b, anchor.r - TT.Anchor.COLUMN, anchor.r, rects, K.Tokens.Size("gapLarge"), TT.Anchor.REACH) == 0,
+			"the tooltip anchor never lifts under Birg")
+	end
+
+	-- Every texture the periphery shows draws on first show: a shown texture always has a valid rectangle.
+	local function Undrawn(frame, into)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			if child:IsVisible() then Undrawn(child, into) end
+		end
+		return into
+	end
+	for key in pairs(PLACES) do
+		local frame = K.Layout.Element(key).frame
+		local missing = Undrawn(frame, {})
+		assert(#missing == 0, key .. ": " .. #missing .. " shown textures have no rectangle on first show")
+	end
+
+	-- Secrecy: the corner row (forty buffs, so the +N cell counts), the debuff row and the target's debuff row take auras;
+	-- a boss pull makes aura data secret; auras come and go and a restyle is asked for; nothing reaches an aura button,
+	-- nothing moves, and the restyle waits. When aura data is readable again the restyle lands, and nothing moved.
+	do
+		local function TargetRow()
+			for _, container in ipairs(env._containers) do
+				if container._unit == "target" and not container._groups.count then
+					for key, group in pairs(container._groups) do
+						if group.filter:find("HARMFUL", 1, true) then return container, key end
+					end
 				end
 			end
 		end
-	end
-	local A = dofile("Tools/regression/auras_env.lua")
-	local buffs, debuffs = Auras.Panel.Group("buffs"), Auras.Panel.Group("debuffs")
-	local target, targetKey = TargetRow()
-	assert(target, "the target's line has its debuff row on the engine")
-	local function Host(container)
-		local host = container:GetParent()
-		return { host:GetLeft(), host:GetBottom(), host:GetRight(), host:GetTop() }
-	end
-	local disc = Rect(K, "unitframes.target")
-	local row = Host(target)
-	assert(row[1] >= disc.r - 2 + 35 + 38 - 1 and math.abs(row[4] - (disc.b + disc.t) / 2 - 17.5) <= K.Scale.Pixel(1) + EPS,
-		string.format("the target's debuff row starts 38 beyond the disc, centred on the axis: %.1f, %.1f", row[1], row[4]))
-	A.Assign(env, buffs.container, "buffs", 40)
-	A.Assign(env, debuffs.container, "debuffs", 6)
-	A.Assign(env, target, targetKey, 5)
-	env.RunTimers()
-	local still = { buffs = Rect(K, "auras.buffs"), debuffs = Rect(K, "auras.debuffs"), target = Host(target) }
-	local styled = 0
-	local style = Auras.Button.Style
-	Auras.Button.Style = function(...)
-		styled = styled + 1
-		return style(...)
-	end
-	env.SetCombat(true)
-	env._aurasSecret = true
-	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-	A.Assign(env, buffs.container, "buffs", 20)
-	A.Assign(env, debuffs.container, "debuffs", 8)
-	A.Assign(env, target, targetKey, 2)
-	K.Options.Write("Auras", "count.position", "BOTTOMRIGHT")
-	env.RunTimers()
-	NoErrors(env, K, "auras secret in a pull")
-	assert(styled == 0, "no aura button is restyled while aura data is secret, got " .. styled)
-	local function Same(label)
-		local now = { buffs = Rect(K, "auras.buffs"), debuffs = Rect(K, "auras.debuffs"), target = Host(target) }
-		for _, name in ipairs({ "buffs", "debuffs" }) do
-			assert(math.abs(now[name].l - still[name].l) <= EPS and math.abs(now[name].b - still[name].b) <= EPS and math.abs(now[name].r - still[name].r) <= EPS,
-				label .. ": the " .. name .. " row keeps its place")
+		local A = dofile("Tools/regression/auras_env.lua")
+		local buffs, debuffs = Auras.Panel.Group("buffs"), Auras.Panel.Group("debuffs")
+		local target, targetKey = TargetRow()
+		assert(target, "the target's line has its debuff row on the engine")
+		local function Host(container)
+			local host = container:GetParent()
+			return { host:GetLeft(), host:GetBottom(), host:GetRight(), host:GetTop() }
 		end
-		for i = 1, 4 do assert(math.abs(now.target[i] - still.target[i]) <= EPS, label .. ": the target's debuff row keeps its place") end
-	end
-	Same("auras secret")
-	env._aurasSecret = false
-	env.SetCombat(false)
-	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-	env.RunTimers()
-	NoErrors(env, K, "auras readable again")
-	assert(styled > 0, "the waiting restyle lands once aura data is readable")
-	Same("auras readable")
-	Auras.Button.Style = style
-	K.Options.Write("Auras", "count.position", "TOPRIGHT")
-	env.RunTimers()
-end
-
--- The three other map frames: the aura rows stay on Birg's places (no shift beside a crest map), the meters drop clear
--- of the map, nothing meets, and the square frame brings every place back.
-do
-	for _, frame in ipairs({ "medallion", "ring", "classic" }) do
-		K.Options.Write("Minimap", "frame", frame)
+		local disc = Rect(K, "unitframes.target")
+		local row = Host(target)
+		assert(row[1] >= disc.r - 2 + 35 + 38 - 1 and math.abs(row[4] - (disc.b + disc.t) / 2 - 17.5) <= K.Scale.Pixel(1) + EPS,
+			string.format("the target's debuff row starts 38 beyond the disc, centred on the axis: %.1f, %.1f", row[1], row[4]))
+		A.Assign(env, buffs.container, "buffs", 40)
+		A.Assign(env, debuffs.container, "debuffs", 6)
+		A.Assign(env, target, targetKey, 5)
 		env.RunTimers()
-		local label = "1920x1080, " .. frame .. " map"
-		for _, key in ipairs({ "auras.buffs", "auras.debuffs", "chat.main", "tooltips.anchor", "unitframes.boss" }) do
-			local r = Rect(K, key)
-			assert(math.abs(r.l - home[key].l) <= EPS and math.abs(r.b - home[key].b) <= EPS, label .. ": " .. key .. " keeps Birg's place")
+		local still = { buffs = Rect(K, "auras.buffs"), debuffs = Rect(K, "auras.debuffs"), target = Host(target) }
+		local styled = 0
+		local style = Auras.Button.Style
+		Auras.Button.Style = function(...)
+			styled = styled + 1
+			return style(...)
 		end
-		local damage, threat = Rect(K, "meters.damage"), Rect(K, "meters.threat")
-		-- The map's footprint as the fit counts it: a crest map's ring and plaques, a classic map's caption.
-		local w, h, ox, oy = L.Footprint("Birg", "minimap.main", "16:9", "medallions")
-		local fl, fb, fr, ft = L.Rect({ width = w, height = h, offsetX = ox, offsetY = oy }, L.Place("Birg", "medallions", "16:9", "minimap.main"), rw, rh)
-		assert(damage.t <= fb + EPS and threat.t <= fb + EPS and damage.t < home["meters.damage"].t,
-			string.format("%s: the meters drop under the map's footprint, %.1f, got %.1f", label, fb, damage.t))
-		assert(fl >= EDGE - 1 and fr <= rw - EDGE + 1 and ft <= rh - EDGE + 1, label .. ": the map's footprint stays on the screen")
-		CheckApart(K, label)
-		NoErrors(env, K, label)
+		env.SetCombat(true)
+		env._aurasSecret = true
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		A.Assign(env, buffs.container, "buffs", 20)
+		A.Assign(env, debuffs.container, "debuffs", 8)
+		A.Assign(env, target, targetKey, 2)
+		K.Options.Write("Auras", "count.position", "BOTTOMRIGHT")
+		env.RunTimers()
+		NoErrors(env, K, "auras secret in a pull")
+		assert(styled == 0, "no aura button is restyled while aura data is secret, got " .. styled)
+		local function Same(label)
+			local now = { buffs = Rect(K, "auras.buffs"), debuffs = Rect(K, "auras.debuffs"), target = Host(target) }
+			for _, name in ipairs({ "buffs", "debuffs" }) do
+				assert(math.abs(now[name].l - still[name].l) <= EPS and math.abs(now[name].b - still[name].b) <= EPS and math.abs(now[name].r - still[name].r) <= EPS,
+					label .. ": the " .. name .. " row keeps its place")
+			end
+			for i = 1, 4 do assert(math.abs(now.target[i] - still.target[i]) <= EPS, label .. ": the target's debuff row keeps its place") end
+		end
+		Same("auras secret")
+		env._aurasSecret = false
+		env.SetCombat(false)
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		env.RunTimers()
+		NoErrors(env, K, "auras readable again")
+		assert(styled > 0, "the waiting restyle lands once aura data is readable")
+		Same("auras readable")
+		Auras.Button.Style = style
+		K.Options.Write("Auras", "count.position", "TOPRIGHT")
+		env.RunTimers()
 	end
-	K.Options.Write("Minimap", "frame", "square")
-	env.RunTimers()
-	for key, want in pairs(home) do
-		local r = Rect(K, key)
-		assert(math.abs(r.l - want.l) <= EPS and math.abs(r.b - want.b) <= EPS and math.abs(r.r - want.r) <= EPS and math.abs(r.t - want.t) <= EPS,
-			"square again: " .. key .. " is back on its place")
-	end
-end
 
--- The story card's live callers pass no style and, for the guide skins, no root width: they get the answer the fit
--- gets, and Layouts.Slot the same slot. (Birg under Frames is DPS: test-layout-birg.lua part 6.)
-do
-	local live, fit = L.Story("Birg", rh, true), L.Story("Birg", rh, true, rw, nil, nil, nil, nil, "medallions")
-	for _, part in ipairs({ "quests", "guide" }) do
-		for _, field in ipairs({ "anchor", "x", "y", "width", "height" }) do
-			assert(live[part][field] == fit[part][field], "Story without a style: the " .. part .. " card's " .. field)
+	-- The three other map frames: the aura rows stay on Birg's places (no shift beside a crest map), the meters drop clear
+	-- of the map, nothing meets, and the square frame brings every place back.
+	do
+		for _, frame in ipairs({ "medallion", "ring", "classic" }) do
+			K.Options.Write("Minimap", "frame", frame)
+			env.RunTimers()
+			local label = "1920x1080, " .. frame .. " map"
+			for _, key in ipairs({ "auras.buffs", "auras.debuffs", "chat.main", "tooltips.anchor", "unitframes.boss" }) do
+				local r = Rect(K, key)
+				assert(math.abs(r.l - home[key].l) <= EPS and math.abs(r.b - home[key].b) <= EPS, label .. ": " .. key .. " keeps Birg's place")
+			end
+			local damage, threat = Rect(K, "meters.damage"), Rect(K, "meters.threat")
+			-- The map's footprint as the fit counts it: a crest map's ring and plaques, a classic map's caption.
+			local w, h, ox, oy = L.Footprint("Birg", "minimap.main", "16:9", "medallions")
+			local fl, fb, fr, ft = L.Rect({ width = w, height = h, offsetX = ox, offsetY = oy }, L.Place("Birg", "medallions", "16:9", "minimap.main"), rw, rh)
+			assert(damage.t <= fb + EPS and threat.t <= fb + EPS and damage.t < home["meters.damage"].t,
+				string.format("%s: the meters drop under the map's footprint, %.1f, got %.1f", label, fb, damage.t))
+			assert(fl >= EDGE - 1 and fr <= rw - EDGE + 1 and ft <= rh - EDGE + 1, label .. ": the map's footprint stays on the screen")
+			CheckApart(K, label)
+			NoErrors(env, K, label)
+		end
+		K.Options.Write("Minimap", "frame", "square")
+		env.RunTimers()
+		for key, want in pairs(home) do
+			local r = Rect(K, key)
+			assert(math.abs(r.l - want.l) <= EPS and math.abs(r.b - want.b) <= EPS and math.abs(r.r - want.r) <= EPS and math.abs(r.t - want.t) <= EPS,
+				"square again: " .. key .. " is back on its place")
 		end
 	end
-	local slot = L.Slot("Birg", rh)
-	assert(live.slot == fit.slot and slot.height == fit.slot and slot.anchor == "TOPLEFT" and slot.x == EDGE and slot.y == -34, "Story and Slot agree on the slot")
-	NoErrors(env, K, "the story card")
+
+	-- The story card's live callers pass no style and, for the guide skins, no root width: they get the answer the fit
+	-- gets, and Layouts.Slot the same slot. (Birg under Frames is DPS: test-layout-birg.lua part 6.)
+	do
+		local live, fit = L.Story("Birg", rh, true), L.Story("Birg", rh, true, rw, nil, nil, nil, nil, "medallions")
+		for _, part in ipairs({ "quests", "guide" }) do
+			for _, field in ipairs({ "anchor", "x", "y", "width", "height" }) do
+				assert(live[part][field] == fit[part][field], "Story without a style: the " .. part .. " card's " .. field)
+			end
+		end
+		local slot = L.Slot("Birg", rh)
+		assert(live.slot == fit.slot and slot.height == fit.slot and slot.anchor == "TOPLEFT" and slot.x == EDGE and slot.y == -34, "Story and Slot agree on the slot")
+		NoErrors(env, K, "the story card")
+	end
 end
+collectgarbage("collect")
 
 -- 2. The wide screens and one narrower than 16:9: every non-banded place moves with its edge or the centre, the top
--- band stays clear, the party keeps scale 1. Each boot of every addon is let go before the next, to keep the file
--- under its memory budget.
-env, K, L, Auras, home, viewers, edit = nil, nil, nil, nil, nil, nil, nil
-collectgarbage("collect")
-for _, case in ipairs({ { 3440, 1440, "centred", "21:9" }, { 5120, 1440, "spread", "32:9" }, { 2383, 1540, "centred", "16:9" } }) do
+-- band stays clear, the party keeps scale 1.
+local function Screen(case)
 	local senv, SK = Boot(case[1], case[2], case[3])
 	local label = string.format("%dx%d %s", case[1], case[2], case[3])
 	assert(SK.Scale.Aspect() == case[4], label .. ": the " .. case[4] .. " class")
@@ -405,7 +407,9 @@ for _, case in ipairs({ { 3440, 1440, "centred", "21:9" }, { 5120, 1440, "spread
 	CheckApart(SK, label)
 	CheckParty(senv, SK, label)
 	NoErrors(senv, SK, label)
-	senv, SK = nil, nil
+end
+for _, case in ipairs({ { 3440, 1440, "centred", "21:9" }, { 5120, 1440, "spread", "32:9" }, { 2383, 1540, "centred", "16:9" } }) do
+	Screen(case)
 	collectgarbage("collect")
 end
 
