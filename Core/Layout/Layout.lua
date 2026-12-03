@@ -1753,6 +1753,7 @@ function Layout.Update(key, values, merge, frames)
 	if el.aspect and (patch.width or patch.height) then
 		patch.width, patch.height = AspectFit(el, patch.width or patch.height * el.aspect)
 	end
+	if frames == true then StyleDefault(el) end
 	Write(el, patch, merge, frames == true)
 	return true
 end
