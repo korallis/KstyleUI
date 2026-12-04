@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local K = KstyleUI
-local Settings, Data, Path, Row, BarRow, Style, Viewers, Auras, Reskin, Rules, Grid, Focus, Keys, Tray = ns.Settings, ns.Data, ns.Path, ns.Row, ns.BarRow, ns.Style, ns.Viewers, ns.Auras, ns.Reskin, ns.Rules, ns.Grid, ns.Focus, ns.Keys, ns.Tray
+local Settings, Data, Path, Row, BarRow, Style, Viewers, Auras, Reskin, Rules, Grid, Focus, Keys, Tray, Lineup = ns.Settings, ns.Data, ns.Path, ns.Row, ns.BarRow, ns.Style, ns.Viewers, ns.Auras, ns.Reskin, ns.Rules, ns.Grid, ns.Focus, ns.Keys, ns.Tray, ns.Lineup
 
 local Mirror = {}
 ns.Mirror = Mirror
@@ -14,8 +14,6 @@ local DATA_EVENT = "CooldownViewerSettings.OnDataChanged"
 local RETRY_SECONDS = 1
 local MAX_RETRIES = 10
 local KEYS = { essential = "cooldowns.essential", utility = "cooldowns.utility", buffs = "cooldowns.buffs", bars = "cooldowns.bars", custom = "cooldowns.custom" }
-local COOLDOWN_LIST = { "essential", "utility" }
-local RANKED = { "bars", "essential", "utility" }
 local OTHER = { essential = "utility", utility = "essential" }
 local EMPTY = Rules.EMPTY
 
@@ -31,8 +29,7 @@ local merged = { essential = {}, utility = {} }
 local fighting = false
 local trinkets = { { equipSlot = 13 }, { equipSlot = 14 } }
 local swingStart, swingDuration, swingLate, swingStamp = nil, 0, false, 0
-local keysQueued, cooldownBars, chargeMax, barStamp = false, {}, {}, 0
-local held, picked, order, ordered = {}, {}, {}, false
+local keysQueued, chargeMax, barStamp = false, {}, 0
 local carried, itemLogged = {}, {}
 
 local pcall = pcall
@@ -797,27 +794,20 @@ local function CooldownBar(row, bar, entry)
 	CooldownTiming(row, bar)
 end
 
-local function Shows(cfg, entry)
-	local rule, active = Rules.For(entry), entry.auraID ~= nil
-	if rule.hide then return false, not rule.shift end
-	if rule.missing then return not active, not rule.shift end
-	return active or cfg.inactive, true
-end
-
-local function Draw(row, out, list)
+local function Draw(row, out, readable)
 	row.entries = out
 	local count = row:SetCount(#out)
 	for i = 1, count do
 		if not Live(row.group) then
 			return
 		end
-		local bar = row.bars and row.bars[i]
-		if cooldownBars[out[i]] then
-			if bar.entry ~= out[i] or bar.cdStamp ~= barStamp then CooldownBar(row, bar, out[i]) end
+		local entry, bar = out[i], row.bars and row.bars[i]
+		if Lineup.IsCooldown(entry) then
+			if bar.entry ~= entry or bar.cdStamp ~= barStamp then CooldownBar(row, bar, entry) end
 		elseif not bar then
-			ShowAuraIcon(row, row.icons[i], out[i])
-		elseif list then
-			ShowBar(row, bar, out[i])
+			ShowAuraIcon(row, row.icons[i], entry)
+		elseif readable then
+			ShowBar(row, bar, entry)
 		end
 	end
 end
@@ -830,99 +820,19 @@ local function Reshift(row)
 	end
 end
 
-local function Unknown(rule)
-	return type(rule.talent) == "string" and not Rules.Known(rule.talent)
-end
-
-local function Order()
-	ordered = true
-	Empty(order)
-	for _, group in ipairs(RANKED) do
-		for _, entry in ipairs(lists[group] or EMPTY) do
-			local rank = Rules.For(entry).group
-			if rank then
-				local j = #order
-				while j > 0 and Rules.For(order[j]).group > rank do order[j + 1], j = order[j], j - 1 end
-				order[j + 1] = entry
-			end
-		end
-	end
-end
-
 local function AssignAuras(row, list)
-	local out, blank, cfg = shown[row.group], row.blank, row.cfg
-	if list then
-		Empty(out)
-		Empty(blank)
-		for pass = 1, (cfg.keepPlace or not (cfg.inactive or Settings.current.rules.missing ~= "")) and 1 or 2 do
-			for _, entry in ipairs(list) do
-				local show, slot = Shows(cfg, entry)
-				if cfg.keepPlace and (show or slot) then
-					out[#out + 1], blank[entry] = entry, not show or nil
-				elseif show and (entry.auraID ~= nil) == (pass == 1) then
-					out[#out + 1] = entry
-				end
-			end
-		end
-		while blank[out[#out]] and #out > Grid.Capacity(cfg) do
-			blank[out[#out]], out[#out] = nil, nil
-		end
-	end
+	local out = shown[row.group]
+	if list then Lineup.Buffs(row.cfg, list, out, row.blank) end
 	if row.group == "bars" then
-		local custom, rules, auto, assigned = rows.custom and rows.custom.live and shown.custom, Settings.current.rules, Settings.current.custom.autoAdd, 0
-		Empty(held)
-		if custom and list then
-			Empty(custom)
-			Empty(picked)
-			for _, entry in ipairs(out) do
-				local rule = Rules.For(entry)
-				if auto or rule.group then picked[entry] = not Unknown(rule) and (rule.group or true) end
-			end
-			for _, entry in ipairs(list) do
-				local rule = Rules.For(entry)
-				if (auto or rule.group) and not rule.hide and not Unknown(rule) then assigned = assigned + 1 end
-			end
-		elseif custom then
-			for _, entry in ipairs(custom) do held[entry] = cooldownBars[entry] end
-		end
-		while cooldownBars[out[#out]] do out[#out] = nil end
-		Empty(cooldownBars)
-		for entry in pairs(held) do cooldownBars[entry] = true end
-		for _, group in ipairs((rules.cdBars ~= "" or rules.group ~= "") and COOLDOWN_LIST or EMPTY) do
-			for _, entry in ipairs(Live(group) and lists[group] or EMPTY) do
-				local rule = Rules.For(entry)
-				if entry.spell and (rule.cdBars or rule.group) and not rule.hide and not Unknown(rule) then
-					if not (custom and rule.group) then
-						if rule.cdBars then out[#out + 1], cooldownBars[entry] = entry, true end
-					elseif list then
-						picked[entry], cooldownBars[entry], assigned = rule.group, true, assigned + 1
-					end
-				end
-			end
-		end
+		local custom = rows.custom and rows.custom.live and rows.custom
+		local assigned = Lineup.Bars(out, custom and shown.custom, list, lists, Live)
 		if custom then
-			if list then
-				if not ordered then Order() end
-				for _, entry in ipairs(order) do
-					if picked[entry] then custom[#custom + 1] = entry end
-				end
-				local kept = 0
-				for _, entry in ipairs(out) do
-					if picked[entry] == nil then
-						kept = kept + 1
-						out[kept] = entry
-					elseif picked[entry] == true then
-						custom[#custom + 1] = entry
-					end
-				end
-				for i = #out, kept + 1, -1 do out[i] = nil end
-				rows.custom.assigned = assigned
-			end
-			Draw(rows.custom, custom, list)
-			Reshift(rows.custom)
+			if assigned then custom.assigned = assigned end
+			Draw(custom, shown.custom, list ~= nil)
+			Reshift(custom)
 		end
 	end
-	Draw(row, out, list)
+	Draw(row, out, list ~= nil)
 end
 
 local function FindAuras(list)
@@ -1139,7 +1049,8 @@ local function Rebuild(group)
 	if source == "dirty" and sources[group] == "layout" then
 		return true
 	end
-	scratch[group], lists[group], ordered = lists[group], list, false
+	scratch[group], lists[group] = lists[group], list
+	Lineup.Reorder()
 	if sources[group] ~= source then
 		sources[group] = source
 		ns.Log(group .. ": " .. #list .. " entries from the " .. source)
@@ -1213,7 +1124,8 @@ local ListenRules
 local function ApplySettings(key)
 	Settings.Read()
 	Keys.Reset()
-	barStamp, ordered = barStamp + 1, false
+	barStamp = barStamp + 1
+	Lineup.Reorder()
 	ListenRules()
 	Mirror.Custom()
 	for _, group in ipairs(GROUPS) do
@@ -1439,12 +1351,12 @@ end
 local function CooldownTimings(row, cooldownEvent)
 	for i = 1, row.count do
 		local bar = row.bars[i]
-		if cooldownBars[bar.entry] and Cooled(bar.entry) then CooldownTiming(row, bar, cooldownEvent) end
+		if Lineup.IsCooldown(bar.entry) and Cooled(bar.entry) then CooldownTiming(row, bar, cooldownEvent) end
 	end
 end
 
 local function RefreshCooldownBars(cooldownEvent)
-	if not (next(cooldownBars) and Live("bars")) then return end
+	if not (Lineup.HasCooldowns() and Live("bars")) then return end
 	CooldownTimings(rows.bars, cooldownEvent)
 	if rows.custom and rows.custom.live then CooldownTimings(rows.custom, cooldownEvent) end
 end
