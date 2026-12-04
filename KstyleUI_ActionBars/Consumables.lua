@@ -5,10 +5,15 @@ local K, C = KstyleUI, setmetatable(ns.Consumables, { __index = ns.BarClass })
 local OWNER, KEY = "ActionBarsConsumables", "consumables.bar"
 local holder, header, backing
 local buttons, selected, counts = {}, {}, {}
-local queued, applying, dirty = false, false, true
+local queued, applying, dirty, live, listening, refreshQueued = false, false, true, false, false, false
 C.buttons = buttons
+local INVENTORY_EVENTS = {
+	BAG_UPDATE_DELAYED = "Refresh", PLAYER_LEVEL_UP = "Refresh", SPELL_UPDATE_COOLDOWN = "Update", BAG_UPDATE_COOLDOWN = "Update",
+	GET_ITEM_INFO_RECEIVED = "ItemInfoReceived", SPELLS_CHANGED = "SpellsChanged",
+}
 
 local function Config() return ns.Config("consumables") end
+local function Wanted() return ns.running == true and Config().enabled == true end
 
 C.hovered, C.alpha, C.target = 0, 1, 1
 C.setAlpha = function(frame, value) frame:SetAlpha(value); C.alpha = value end
@@ -58,7 +63,7 @@ function C.Update()
 end
 
 function C.Dock()
-	if not holder or InCombatLockdown() or not Config().attached then return end
+	if not (live and Wanted()) or InCombatLockdown() or not Config().attached then return end
 	local style = K.HudStyle.Current()
 	local key = "unitframes.player"
 	local player = K.Layout.Element(key)
@@ -117,20 +122,57 @@ local function Build()
 	end
 end
 
-function C.Apply()
-	local on = ns.running and Config().enabled
-	for _, event in ipairs({ "BAG_UPDATE_DELAYED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN" }) do
-		if on then K.Events.Register(OWNER, event, event == "BAG_UPDATE_DELAYED" and C.Refresh or C.Update) else K.Events.Unregister(OWNER, event) end
+local function Bind(b, target)
+	local binding = target and "CLICK " .. target:GetName() .. ":LeftButton"
+	if b.binding ~= binding then
+		if ns.Keybind.active then ns.Keybind.Exit() end
+		b.binding = binding
+		Hint(b)
 	end
+	b.shortcut = target
+	PaintKey(b)
+end
+
+local function ClearShortcuts()
+	for _, b in ipairs(buttons) do
+		if b.shortcut then b.shortcut:SetAttribute("item", nil) end
+	end
+end
+
+local function Listen(on)
+	if on == listening then return end
+	listening = on
+	for event, handler in pairs(INVENTORY_EVENTS) do
+		if on then K.Events.Register(OWNER, event, C[handler]) else K.Events.Unregister(OWNER, event) end
+	end
+	if not on then
+		dirty = true
+		C.ForgetTravelUses()
+	end
+end
+
+local function Stop()
+	if not live then return end
+	live = false
+	K.Layout.SetLive(KEY, false)
+	ClearShortcuts()
+	for _, b in ipairs(buttons) do Bind(b, nil) end
+	if RegisterStateDriver then RegisterStateDriver(header, "visibility", "hide") else header:Hide() end
+	ns.Slab.PlaceConsumables()
+end
+
+function C.Apply()
+	local on = Wanted()
+	Listen(on)
 	if InCombatLockdown() then
 		if not queued then queued = true; K.Combat.Queue(C.Apply) end
 		return
 	end
 	queued = false
 	if applying then return end
+	if not on then Stop(); return end
 	applying = true
 	local cfg = Config()
-	if not holder and (not ns.running or not cfg.enabled) then applying = false; return end
 	if dirty then selected, counts = C.Scan(cfg); dirty = false end
 	C.selected, C.counts = selected, counts
 	if not holder and #selected == 0 and cfg.hideEmpty then applying = false; return end
@@ -142,7 +184,8 @@ function C.Apply()
 	local width, height = ns.GridSize(columns, used, size, gap)
 	holder:SetSize(width, height)
 	K.Layout.Register(holder, KEY, layouts.Default(KEY), { label = K.L["Consumables bar"], module = "ActionBars", scalable = true, plate = true })
-	K.Layout.SetLive(KEY, ns.running and cfg.enabled)
+	K.Layout.SetLive(KEY, true)
+	live = true
 	C.Dock()
 	if #buttons == 0 then applying = false; return end
 	local growth = cfg.growth
@@ -154,9 +197,7 @@ function C.Apply()
 	header:ClearAllPoints()
 	header:SetPoint(corner, holder, corner)
 	header:SetSize(liveColumns * (size + gap) - gap, liveRows * (size + gap) - gap)
-	for _, b in ipairs(buttons) do
-		if b.shortcut then b.shortcut:SetAttribute("item", nil) end
-	end
+	ClearShortcuts()
 	for i, b in ipairs(buttons) do
 		b:EnableMouse(cfg.clickThrough ~= true)
 		b.opts.size = size
@@ -177,7 +218,7 @@ function C.Apply()
 		b:SetAttribute("item", record and "item:" .. record.id or nil)
 		b:SetIcon(record and record.icon)
 		local target
-		if record and ns.running and cfg.enabled then
+		if record then
 			target = targets[record.key]
 			if not target then
 				target = CreateFrame("Button", "KstyleUI_Use_" .. record.key:gsub(":", "_"), header, "SecureActionButtonTemplate")
@@ -188,20 +229,13 @@ function C.Apply()
 			end
 			target:SetAttribute("item", "item:" .. record.id)
 		end
-		local binding = target and "CLICK " .. target:GetName() .. ":LeftButton"
-		if b.binding ~= binding then
-			if ns.Keybind.active then ns.Keybind.Exit() end
-			b.binding = binding
-			Hint(b)
-		end
-		b.shortcut = target
-		PaintKey(b)
+		Bind(b, target)
 		if not record then b.count:SetText(""); b.hotkey:SetText(""); b:ClearCooldown(); b:SetUsable(false) end
 		b:SetShown(i <= capacity and (record ~= nil or #selected == 0 and cfg.hideEmpty == false))
 	end
 	backing:SetAlpha(ns.BackdropAlpha())
 	backing:SetShown(cfg.backing == true)
-	local show = ns.running and cfg.enabled and (#selected > 0 or not cfg.hideEmpty)
+	local show = #selected > 0 or not cfg.hideEmpty
 	local driver = not show and "hide" or cfg.combat and cfg.idle and "show" or cfg.combat and "[combat] show; hide" or cfg.idle and "[combat] hide; show" or "hide"
 	if show and cfg.visibility and cfg.visibility:match("%S") then driver = cfg.visibility end
 	if RegisterStateDriver then RegisterStateDriver(header, "visibility", driver) else header:SetShown(show) end
@@ -220,20 +254,28 @@ function C.Refresh()
 	if not ns.running then return end
 	dirty = true
 	local cfg = Config()
-	if not InCombatLockdown() then C.Apply(); return end
+	if not cfg.enabled or not InCombatLockdown() then C.Apply(); return end
 	local _, found = C.Scan(cfg)
 	counts = found
 	C.counts = counts
 	C.Counts()
 	C.Update()
-	if not queued then queued = true; K.Combat.Queue(C.Apply) end
+	C.Apply()
+end
+
+local function RefreshQueued()
+	refreshQueued = false
+	C.Refresh()
+end
+
+function C.QueueRefresh()
+	if refreshQueued then return end
+	refreshQueued = true
+	C_Timer.After(0, RefreshQueued)
 end
 
 function C.Enable()
 	dirty = true
-	K.Events.Register(OWNER, "PLAYER_LEVEL_UP", C.Refresh)
-	K.Events.Register(OWNER, "GET_ITEM_INFO_RECEIVED", C.TravelChanged)
-	K.Events.Register(OWNER, "SPELLS_CHANGED", C.TravelChanged)
 	K.Callbacks.Register("ModuleChanged", OWNER, function(_, name) if name == "UnitFrames" then C.Apply() end end)
 	K.Callbacks.Register("SettingChanged", OWNER, function(_, module) if module == "ActionBars" then C.Refresh() end end)
 	K.Callbacks.Register("ProfileChanged", OWNER, C.Refresh)
@@ -245,6 +287,7 @@ function C.Enable()
 end
 
 function C.Disable()
+	Listen(false)
 	K.Events.UnregisterAll(OWNER)
 	K.Callbacks.UnregisterAll(OWNER)
 	K.Combat.Queue(C.Apply)

@@ -559,7 +559,7 @@ end
 
 function RefreshCurrent(pane)
 	local frame = pane.current
-	if not frame then
+	if not frame or not pane:IsVisible() then
 		return
 	end
 	local held = pane.held[frame]

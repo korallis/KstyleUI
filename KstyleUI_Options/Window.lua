@@ -228,7 +228,10 @@ function Window.SetFolded(fold)
 	end
 	state.folded = fold
 	if win.SetClipsChildren then win:SetClipsChildren(fold) end
-	if not fold then K.Layout.Restore(Pages.WINDOW_KEY) end
+	if not fold then
+		K.Layout.Restore(Pages.WINDOW_KEY)
+		ns.Changed()
+	end
 end
 
 function Window.Refresh()
@@ -626,10 +629,12 @@ local function Build()
 		if module == "OptionsPresentation" then
 			if key == "readableText" then RestyleText(); Widgets.RestyleUnder({ [win] = true }) end
 			preview.held = {}
-			ReloadPages()
-			Preview.Refresh(preview)
-			Relayout()
-		else
+			if win:IsShown() then
+				ReloadPages()
+				Preview.Refresh(preview)
+				Relayout()
+			end
+		elseif win:IsShown() then
 			Preview.Refresh(preview, module)
 		end
 		ns.Changed()
@@ -637,15 +642,15 @@ local function Build()
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
 		Preview.Invalidate(preview)
-		Preview.Refresh(preview, "Meters")
+		if win:IsShown() then Preview.Refresh(preview, "Meters") end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()
 		Preview.Invalidate(preview)
 		if win:IsShown() then
 			ReloadPages()
+			Preview.Refresh(preview)
 		end
-		Preview.Refresh(preview)
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileDeleted", OWNER, Stale)

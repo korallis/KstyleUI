@@ -1152,6 +1152,11 @@ local function Version()
 end
 
 local cpuTicker
+local function AboutShown()
+	local win, state = ns.Window.Frame(), ns.Window.State()
+	return win ~= nil and win:IsShown() and not state.folded and state.page == "About" and state.query == nil
+end
+
 function Pages.Cpu(metric)
 	local api = type(C_AddOnProfiler) == "table" and C_AddOnProfiler or {}
 	local enabled, on = pcall(api.IsEnabled)
@@ -1166,8 +1171,7 @@ function Pages.Cpu(metric)
 	end
 	if not cpuTicker and C_Timer and C_Timer.NewTicker then
 		cpuTicker = C_Timer.NewTicker(1, function()
-			local win = ns.Window.Frame()
-			if win and win:IsShown() and ns.Window.State().page == "About" and K.Store.Account().optionsCpuMetric then return ns.Changed() end
+			if AboutShown() and K.Store.Account().optionsCpuMetric then return ns.Changed() end
 			cpuTicker:Cancel()
 			cpuTicker = nil
 		end)
@@ -1219,7 +1223,7 @@ local function AboutItems()
 		get = function() return K.Store.Account().optionsCpuMetric or "" end,
 		set = function(value) K.Store.Account().optionsCpuMetric = value ~= "" and value or nil; ns.Changed() end })
 	local metric = K.Store.Account().optionsCpuMetric
-	if metric then add({ kind = "note", label = Pages.Cpu(metric) }) end
+	if metric and AboutShown() then add({ kind = "note", label = Pages.Cpu(metric) }) end
 	add({
 		kind = "button", label = L["What's new"], help = L["Shows the link to every version's release notes, ready to copy."],
 		buttons = { { label = L["Show"], onClick = function()

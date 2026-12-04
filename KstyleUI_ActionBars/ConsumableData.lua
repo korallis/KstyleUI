@@ -30,11 +30,23 @@ C.travel = { 6948, 282006, 260830, 191288, 18986, 260823, 260819, 260821, 18149,
 local travel, travelSpells = {}, { [556] = true, [3561] = true, [3562] = true, [3563] = true, [3565] = true, [3566] = true, [3567] = true, [18960] = true, [1297659] = true }
 for _, id in ipairs(C.travel) do travel[id] = true end
 local ranks, travelUses
+local waiting = {}
 
-function C.TravelChanged(event, id)
-	if event == "SPELLS_CHANGED" then travelUses = nil
-	elseif travelUses then travelUses[id] = nil end
+function C.ForgetTravelUses()
+	travelUses = nil
+end
+
+function C.SpellsChanged()
+	travelUses = nil
 	C.Refresh()
+end
+
+function C.ItemInfoReceived(_, id)
+	id = Plain(id, "number")
+	if not id then return end
+	if travelUses and travelUses[id] ~= nil then travelUses[id] = nil
+	elseif not waiting[id] then return end
+	C.QueueRefresh()
 end
 
 local function Classify(id, cfg, playerLevel)
@@ -49,7 +61,8 @@ local function Classify(id, cfg, playerLevel)
 	if UnitLevel and item and item.GetItemInfo then
 		if not playerLevel then return end
 		local required = Plain(select(5, item.GetItemInfo(id)), "number")
-		if not required or required > playerLevel then return end
+		if not required then waiting[id] = true; return end
+		if required > playerLevel then return end
 	end
 	local known = ranks[id]
 	if known then return cfg[known.key] ~= false and known.key or nil, known.rank end
@@ -76,6 +89,7 @@ end
 
 function C.Scan(cfg)
 	local counts, candidates, picked = {}, {}, {}
+	waiting = {}
 	local api = C_Container
 	if not (api and api.GetContainerNumSlots and api.GetContainerItemInfo) then return picked, counts end
 	local inventory = Constants and Constants.InventoryConstants or {}
