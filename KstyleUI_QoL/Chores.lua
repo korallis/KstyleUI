@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, and unwrapping new mounts and toys; each touches the game only while its switch is on and undoes only what it did. A movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. A profile change or any chore setting, the combat log's and container opening's included, runs these checks again, and ns.ChoreSetting tells CombatLog.lua the same; the combat log, containers and item transforms are their own parts: CombatLog.lua, Containers.lua and Transforms.lua.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, and unwrapping new mounts and toys; each touches the game only while its switch is on and undoes only what it did. A movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. The combat log, container opening and item transforms live in CombatLog.lua, Containers.lua and Transforms.lua, each with its own events and state; this part runs their syncs in the order the single chores part always did.
 local _, ns = ...
 
 local K = ns.K
@@ -93,7 +93,7 @@ local EVENTS = {
 	{ "autoUnwrap", { NEW_MOUNT_ADDED = Unwrap, NEW_TOY_ADDED = Unwrap } },
 }
 
-local function Sync()
+local function Sync(changed)
 	for _, entry in ipairs(EVENTS) do
 		local on = ns.running and ns.Get(entry[1])
 		for event, fn in pairs(entry[2]) do
@@ -101,28 +101,27 @@ local function Sync()
 		end
 	end
 	if muted or ns.Get("hideScreenshot") then Screenshot() end
+	ns.SyncCombatLog()
 	Toasts()
 	if ns.running and ns.Get("rollsClose") > 0 then Hook("rolls", GroupLootHistoryFrame, Rolls) end
 	if ns.running and ns.Get("skipCinematics") and not ns.Get("skipAuto") then
 		Hook("cinematic", type(CinematicFrame) == "table" and CinematicFrame.closeDialog, function() Confirm(false) end)
 		Hook("movie", MovieFrame, function(_, key) if ns.Ask(GetBindingFromClick, key) == "TOGGLEGAMEMENU" then Confirm(true) end end, "OnKeyUp")
 	end
+	ns.SyncContainers(changed)
 end
 
 local KEYS = { hideScreenshot = true, announceReset = true, autoLog = true, autoLogWhere = true, skipCinematics = true, skipMode = true, skipDelay = true,
 	autoLogDelay = true, skipAuto = true, hideToasts = true, rollsClose = true, autoOpen = true, openSkipWarbound = true, autoUnwrap = true }
 
-function ns.ChoreSetting(key)
-	return key == nil or KEYS[key] == true
-end
-
 ns.AddPart({
 	name = "chores",
-	Start = Sync,
-	Stop = function() movieToken, rollsToken = movieToken + 1, rollsToken + 1; Sync() end,
+	Start = function() Sync(); ns.SyncTransforms() end,
+	Stop = function() movieToken, rollsToken = movieToken + 1, rollsToken + 1; Sync(); ns.SyncTransforms() end,
 	Setting = function(key)
+		if key == nil or key == "hideTransforms" then ns.SyncTransforms() end
 		if key == nil or key == "skipCinematics" or key == "skipMode" or key == "skipDelay" or key == "skipAuto" then movieToken = movieToken + 1 end
-		if ns.ChoreSetting(key) then Sync() end
+		if key == nil or KEYS[key] then Sync(key) end
 		if key == nil or key == "rollsClose" then
 			local frame = GroupLootHistoryFrame
 			if hooks.rolls and ns.True(frame:IsShown()) then Rolls(frame) else rollsToken = rollsToken + 1 end

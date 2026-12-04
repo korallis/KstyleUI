@@ -1,4 +1,4 @@
--- Containers.lua: opening the containers in the bags, one at a time, out of combat and while no merchant, mail, bank, trade, auction house, guild bank or loot window is open; a container opens only when the game says it is unlocked and, while warbound ones are left, not warbound, and a stack that did not open is passed over only while it sits unchanged in its slot. It listens for bag and window changes only while the switch is on.
+-- Containers.lua: opening the containers in the bags, one at a time, out of combat and while no merchant, mail, bank, trade, auction house, guild bank or loot window is open; a container opens only when the game says it is unlocked and, while warbound ones are left, not warbound, and a stack that did not open is passed over only while it sits unchanged in its slot. It listens for bag and window changes only while the switch is on, and a setting change tries a container only when it is opening's own; the chores part in Chores.lua runs ns.SyncContainers at the same point as before the split.
 local _, ns = ...
 
 local K = ns.K
@@ -7,7 +7,7 @@ local OWNER = "QoL.containers"
 local HOLD = { "MerchantFrame", "MailFrame", "BankFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame", "LootFrame" }
 local EVENTS = { "BAG_UPDATE_DELAYED", "LOOT_CLOSED", "MAIL_CLOSED", "MERCHANT_CLOSED", "BANKFRAME_CLOSED", "TRADE_CLOSED", "AUCTION_HOUSE_CLOSED",
 	"GUILDBANKFRAME_CLOSED", "PLAYER_REGEN_ENABLED" }
-local KEYS = { autoOpen = true, openSkipWarbound = true }
+local OPENING = { autoOpen = true, openSkipWarbound = true }
 
 local stuck, opened = {}, nil
 
@@ -57,19 +57,10 @@ local function Open()
 	end
 end
 
-local function Sync()
+function ns.SyncContainers(changed)
 	local on = ns.running and ns.Get("autoOpen")
 	for _, event in ipairs(EVENTS) do
 		if on then K.Events.Register(OWNER, event, Open) else K.Events.Unregister(OWNER, event) end
 	end
-	if not on then stuck, opened = {}, nil else Open() end
+	if not on then stuck, opened = {}, nil elseif changed == nil or OPENING[changed] then Open() end
 end
-
-ns.AddPart({
-	name = "containers",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or KEYS[key] then Sync() end
-	end,
-})

@@ -1,4 +1,4 @@
--- CombatLog.lua: the combat log inside chosen instances: on in a matching instance and off on leaving it, after a 30-second grace while the delay is on; a hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline. It checks again on a profile change or any chore setting (ns.ChoreSetting, from Chores.lua) and listens for instance changes only while the switch is on.
+-- CombatLog.lua: the combat log inside chosen instances: on in a matching instance and off on leaving it, after a 30-second grace while the delay is on; a hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline. It listens for instance changes only while the switch is on; the chores part in Chores.lua runs ns.SyncCombatLog at the same point of each start, stop and setting change as before the split.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -63,19 +63,10 @@ local function Check(now)
 	end
 end
 
-local function Sync()
+function ns.SyncCombatLog()
 	local on = ns.running and ns.Get("autoLog")
 	for _, event in ipairs(EVENTS) do
 		if on then K.Events.Register(OWNER, event, Check) else K.Events.Unregister(OWNER, event) end
 	end
 	if logging or declined or ns.Get("autoLog") then Check() end
 end
-
-ns.AddPart({
-	name = "combatlog",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if ns.ChoreSetting(key) then Sync() end
-	end,
-})

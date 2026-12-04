@@ -95,10 +95,10 @@ Selling junk is one feature, in Bags: **Sell junk by itself** on the Bags page, 
 | `Windows.lua` | The auction house filter, the world map sidebars and the guild chat cover |
 | `RaidTools.lua` | The raid tools, the button its key binding clicks, and their layout for the preview |
 | `QuickFire.lua` | The three secure buttons the Quick fire world marker bindings click, and the snippets that keep the next marker and the markers Place put down |
-| `Chores.lua` | The screenshot notice, reset announcements, movie skipping, toasts, the loot rolls close and unwrapping |
-| `CombatLog.lua` | The combat log inside chosen instances, its grace after leaving and handing the log back to the player; like the chores, it checks again on any chore setting (`ns.ChoreSetting`), while container opening and transforms act only on their own |
-| `Containers.lua` | Opening containers and the stacks it passes over |
-| `Transforms.lua` | Taking item transforms off, and the wait for combat or the aura restriction to end |
+| `CombatLog.lua` | The combat log inside chosen instances, its grace after leaving and handing the log back to the player (`ns.SyncCombatLog`) |
+| `Containers.lua` | Opening containers and the stacks it passes over (`ns.SyncContainers`) |
+| `Transforms.lua` | Taking item transforms off, and the wait for combat or the aura restriction to end (`ns.SyncTransforms`) |
+| `Chores.lua` | The screenshot notice, reset announcements, movie skipping, toasts, the loot rolls close and unwrapping, and the one chores part that runs the three syncs above in a fixed order: on start, stop or any chore setting the log check comes before container opening and the transforms come last, but on a profile change or Hide item transforms the transforms come first |
 | `Preview.lua` | The page's live preview, drawn by the painters the screen uses |
 | `Module.lua` | The module's registration, `Enable` and `Disable`, and the event routing the parts share |
 
