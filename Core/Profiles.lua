@@ -356,23 +356,24 @@ local function ImportCooldowns(cooldowns, payload, target)
 	end
 end
 
+local function ImportPayload(text)
+	local payload, why, scope, _, cooldowns = Decode(text)
+	if scope and scope ~= "everything" then return Store.Decode(text) end
+	return payload, why, cooldowns
+end
+
 local import, reset = Store.Import, Store.ResetProfile
 function Store.Import(text, name, extras)
 	if not Store.IsLoaded() then return import(text, name) end
-	local payload, why, scope, _, cooldowns = Decode(text)
-	if scope == "everything" then
-		text = payload and Encode(payload)
-	elseif scope then
-		payload, why, cooldowns = Store.Decode(text)
-	end
+	local payload, why, cooldowns = ImportPayload(text)
 	if not payload then return false, why end
-	local checked, target = Store.CheckImport(text, name)
-	if not checked then return false, target end
+	local target, err = Store.ImportName(payload, name)
+	if not target then return false, err end
 	if Store.Module("ProfileTools").backups then
-		local ok, err = Profiles.Backup(L["Before import"])
-		if not ok then return false, err end
+		local ok, reason = Profiles.Backup(L["Before import"])
+		if not ok then return false, reason end
 	end
-	target = Store.ApplyImport(checked, target)
+	target = Store.ApplyImport(payload, target)
 	extras = extras or {}
 	for _, key in ipairs(extras.specs and payload.specs or {}) do K.Specialization.Assign(key, target) end
 	if extras.editMode and payload.editMode then ImportEditMode(payload.editMode, target) end
