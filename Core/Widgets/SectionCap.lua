@@ -50,9 +50,11 @@ function Widgets.PaintCapMaterial(gem, rule, alpha)
 		gem:SetVertexColor(Tokens.Color("materialGold"))
 	elseif Widgets.Medallions() then
 		gem:SetVertexColor(Tokens.Color("accent"))
-		Widgets.CardHeader(gem)
+		if gem.cardHeader ~= false then
+			Widgets.CardHeader(gem)
+		end
 	end
-	if not gem.headerTracked then
+	if not gem.headerTracked and gem.cardHeader ~= false then
 		Widgets.CardHeader(gem)
 	end
 end
@@ -206,6 +208,7 @@ function Widgets.SectionCap(parent, opts)
 	cap.counted = false
 	cap.gem = cap:CreateTexture(nil, "ARTWORK")
 	cap.gem:SetTexture((Tokens.Texture("diamond")))
+	cap.gem.cardHeader = opts.cardHeader
 	cap.rule = cap:CreateTexture(nil, "ARTWORK")
 	cap.label = Widgets.Text(cap, "caps", "capsGold")
 	cap.label:SetWordWrap(false)

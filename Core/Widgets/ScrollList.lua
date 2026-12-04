@@ -171,18 +171,53 @@ function List:GetData()
 	return self.items
 end
 
+local function Bind(self, first, last)
+	local rows, order, spare = self.rows, self.order, self.spare
+	local count, spares = #rows, 0
+	for i = 1, count do
+		order[i] = false
+	end
+	for _, row in ipairs(rows) do
+		local index = row.index
+		local slot = index and index - first + 1
+		if slot and index <= last and slot >= 1 and not order[slot] then
+			order[slot] = row
+		else
+			spares = spares + 1
+			spare[spares] = row
+		end
+	end
+	local used = 0
+	for slot = 1, count do
+		if not order[slot] then
+			used = used + 1
+			local row = spare[used]
+			row.index = nil
+			order[slot] = row
+		end
+	end
+	for i = 1, count do
+		rows[i], order[i], spare[i] = order[i], nil, nil
+	end
+end
+
 function List:Refresh(force)
 	local offset = self.offset
-	local first = FirstIndex(self, offset) - 1
+	local first = FirstIndex(self, offset)
 	local update = self.opts.updateRow or DefaultUpdate
 	local sized = self.tops ~= nil
 	local bottom = offset + ViewHeight(self)
+	local last = min(#self.items, first + #self.rows - 1)
+	while sized and last >= first and ItemTop(self, last) >= bottom do
+		last = last - 1
+	end
+	if force then
+		self.laidWidth = self:GetViewWidth()
+	end
+	Bind(self, first, last)
 	for i, row in ipairs(self.rows) do
-		local index = first + i
-		local item = self.items[index]
-		if sized and item ~= nil and ItemTop(self, index) >= bottom then
-			item = nil
-		end
+		local index = first + i - 1
+		local item = index <= last and self.items[index] or nil
 		if item ~= nil then
 			local y = Widgets.Snap(self, offset - ItemTop(self, index) - (row.lift or 0))
 			row:SetPoint("TOPLEFT", self.view, "TOPLEFT", 0, y)
@@ -293,13 +328,19 @@ local function Reveal(self, t)
 	self:Refresh()
 end
 
+function List:Hold()
+	self.held = true
+end
+
 function List:SetData(items, keepOffset, cascade)
+	self.held = nil
 	self.items = items or {}
 	Measure(self)
 	EnsureRows(self)
 	for _, row in ipairs(self.rows) do
 		row.index = nil
 	end
+	self.laidWidth = self:GetViewWidth()
 	local offset = keepOffset and min(self.offset, self:GetMaxOffset()) or 0
 	self.target = nil
 	Motion.Tween(self, "SetOffset", offset, offset, 0)
@@ -383,6 +424,7 @@ function Widgets.ScrollList(parent, opts)
 	list.opts = opts
 	list.items = {}
 	list.rows = {}
+	list.order, list.spare = {}, {}
 	list.offset = 0
 	list.view = CreateFrame("Frame", nil, list)
 	list.view:SetClipsChildren(true)
@@ -407,8 +449,9 @@ function Widgets.ScrollList(parent, opts)
 		Widgets.Hover(list, false)
 	end)
 	list:SetScript("OnSizeChanged", function(self)
-		if self.measuring then return end
-		if self.tops and self:GetViewWidth() ~= self.measuredWidth then
+		if self.measuring or self.held then return end
+		local width = self:GetViewWidth()
+		if self.tops and width ~= self.measuredWidth then
 			Measure(self)
 		end
 		EnsureRows(self)
@@ -417,7 +460,7 @@ function Widgets.ScrollList(parent, opts)
 			self.target = nil
 			Motion.Tween(self, "SetOffset", maxOffset, maxOffset, 0)
 		end
-		self:Refresh(true)
+		self:Refresh(width ~= self.laidWidth)
 	end)
 	list:EnableMouseWheel(true)
 	list:SetScript("OnMouseWheel", function(self, delta)

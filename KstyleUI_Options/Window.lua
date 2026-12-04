@@ -267,6 +267,7 @@ local function Select(id)
 		clear:Hide()
 	end
 	Preview.Show(preview, page)
+	content:Hold()
 	Relayout()
 	Render(false, true, changed)
 end
@@ -578,6 +579,14 @@ local function Build()
 	BottomFade(content)
 	picker = Rows.Create({ view = win })
 	picker:Hide()
+	local restyleContent = content.Restyle
+	content.Restyle = function(self)
+		Rows.ForgetHeights(self)
+		if self.measureRow then
+			Widgets.RestyleUnder({ [self.measureRow] = true })
+		end
+		restyleContent(self)
+	end
 	local setOffset = content.SetOffset
 	content.SetOffset = function(self, offset)
 		setOffset(self, offset)
@@ -608,7 +617,12 @@ local function Build()
 	end
 	state.scale = win:GetScale()
 
+	local function Stale()
+		Preview.Invalidate(preview)
+		ns.Changed()
+	end
 	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
+		Preview.Invalidate(preview)
 		if module == "OptionsPresentation" then
 			if key == "readableText" then RestyleText(); Widgets.RestyleUnder({ [win] = true }) end
 			preview.held = {}
@@ -620,20 +634,23 @@ local function Build()
 		end
 		ns.Changed()
 	end)
-	K.Callbacks.Register("ScaleChanged", OWNER, ns.Changed)
+	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
+		Preview.Invalidate(preview)
 		Preview.Refresh(preview, "Meters")
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()
+		Preview.Invalidate(preview)
 		if win:IsShown() then
 			ReloadPages()
 		end
 		Preview.Refresh(preview)
 		ns.Changed()
 	end)
-	K.Callbacks.Register("ProfileDeleted", OWNER, ns.Changed)
+	K.Callbacks.Register("ProfileDeleted", OWNER, Stale)
 	local ok = pcall(K.Callbacks.Register, "LayoutChanged", OWNER, function(_, key)
+		Preview.Invalidate(preview)
 		if key == Pages.WINDOW_KEY then
 			local scale = win:GetScale()
 			if scale ~= state.scale then
@@ -695,6 +712,7 @@ function Window.Show(page)
 	win:Open()
 	win:Raise()
 	Select(state.page)
+	Widgets.Reanchor(win)
 end
 
 function Window.Frame()

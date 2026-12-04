@@ -451,18 +451,21 @@ local function Settle(pane)
 end
 
 local function Span(pane, frame)
-	local _, _, top, bottom = Bounds(frame)
-	local _, _, ornamentTop, ornamentBottom = Widgets.OrnamentExtent({ [frame] = true })
+	local left, right, top, bottom = Bounds(frame)
+	local ornamentLeft, ornamentRight, ornamentTop, ornamentBottom = Widgets.OrnamentExtent({ [frame] = true })
 	local root = K.Store.Module("OptionsPresentation").preview and Edge(K.Scale.Root():GetEffectiveScale()) or 1
 	if ornamentTop and top and Known(root) then
 		top, bottom = math.max(top, ornamentTop * root), math.min(bottom, ornamentBottom * root)
 	end
+	if ornamentLeft and left and Known(root) then
+		left, right = math.min(left, ornamentLeft * root), math.max(right, ornamentRight * root)
+	end
 	local eff = Edge(pane.holder:GetEffectiveScale())
-	local holderTop, holderBottom = Edge(pane.holder:GetTop()), Edge(pane.holder:GetBottom())
+	local holderTop, holderBottom, holderLeft = Edge(pane.holder:GetTop()), Edge(pane.holder:GetBottom()), Edge(pane.holder:GetLeft())
 	if not (top and eff and eff > 0 and holderTop and holderBottom) then
 		return nil
 	end
-	return top / eff, bottom / eff, holderTop, holderBottom
+	return top / eff, bottom / eff, holderTop, holderBottom, left and (right - left) / eff, left and holderLeft and left / eff - holderLeft
 end
 
 local function Snug(pane, frame)
@@ -531,6 +534,29 @@ local function Holds(pane, frame, height)
 	return top <= holderTop + slack and bottom >= holderBottom - slack and bottom - holderBottom <= margin + 2 * Widgets.Border(pane) + slack
 end
 
+local function Near(a, b, slack)
+	return a ~= nil and b ~= nil and math.abs(a - b) <= slack
+end
+
+local function Kept(pane, frame, held, strict)
+	if math.abs(frame:GetScale() - held.scale) > SCALE_SAME then
+		return false
+	end
+	local top, bottom, holderTop, holderBottom, across, inset = Span(pane, frame)
+	local slack = K.Scale.Pixel(1)
+	local placed = not strict or Near(across, held.across, slack) and Near(inset, held.inset, slack)
+	if top and Near(top - bottom, held.span, slack) and placed then
+		return top <= holderTop + slack and bottom >= holderBottom - slack
+	end
+	return not strict and Holds(pane, frame, held.height)
+end
+
+local function Remember(pane, frame, held)
+	local top, bottom, _, _, across, inset = Span(pane, frame)
+	held.span, held.across, held.inset = top and top - bottom, across, inset
+	return top ~= nil
+end
+
 function RefreshCurrent(pane)
 	local frame = pane.current
 	if not frame then
@@ -540,7 +566,8 @@ function RefreshCurrent(pane)
 	local again = held and held.room == pane.room and held.wide == pane.wide
 	pane:Place(again and held.height or nil)
 	Settle(pane)
-	if again and math.abs(frame:GetScale() - held.scale) <= SCALE_SAME and Holds(pane, frame, held.height) then
+	if again and Kept(pane, frame, held) then
+		pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
 		return
 	end
 	if again and held.height then
@@ -548,7 +575,18 @@ function RefreshCurrent(pane)
 		Settle(pane)
 	end
 	local height = Snug(pane, frame)
-	pane.held[frame] = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale() }
+	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale() }
+	pane.held[frame] = held
+	pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
+end
+
+local function Unchanged(pane, frame)
+	local held = pane.held[frame]
+	return pane.fitted[frame] == pane.generation and held ~= nil and held.room == pane.room and held.wide == pane.wide
+end
+
+function Preview.Invalidate(pane)
+	pane.generation = pane.generation + 1
 end
 
 function Preview.Show(pane, page, section)
@@ -575,9 +613,29 @@ function Preview.Show(pane, page, section)
 	pane.module = page and page.module
 	pane.refit = nil
 	pane:SetShown(frame ~= nil)
-	if frame then
+	if frame and Unchanged(pane, frame) then
+		frame:Show()
+		pane:Place(pane.held[frame].height)
+		local offset = frame.previewOffset
+		if offset then
+			MovePreview(frame, -offset)
+		end
+		if frame.Refresh then
+			K.Call(frame.Refresh, frame)
+		end
+		if offset then
+			MovePreview(frame, offset)
+			Widgets.RestyleUnder({ [frame] = true }, Widgets.IsOrnament)
+		end
+		if not Kept(pane, frame, pane.held[frame], true) then
+			RefreshCurrent(pane)
+		end
+	elseif frame then
 		frame:Show()
 		RefreshCurrent(pane)
+	end
+	if frame and pane:IsVisible() then
+		Widgets.Reanchor(pane)
 	end
 	return frame ~= nil
 end
@@ -597,6 +655,8 @@ function Preview.Create(parent)
 	pane.holder:SetClipsChildren(true)
 	pane.built = {}
 	pane.held = {}
+	pane.fitted = {}
+	pane.generation = 0
 	pane.ruler = Widgets.Text(pane, "body", "text")
 	pane.ruler:Hide()
 	pane.Place = function(self, holderHeight)
@@ -622,7 +682,10 @@ function Preview.Create(parent)
 		return false
 	end
 	pane.SetRoom = function(self, width, height)
-		self.room = height
+		if self.room == height and self.roomWidth == width then
+			return
+		end
+		self.room, self.roomWidth = height, width
 		Widgets.Size(self, width, height)
 		self:Layout()
 	end
@@ -634,6 +697,7 @@ function Preview.Create(parent)
 	pane:Layout()
 	local restyle = pane.Restyle
 	pane.Restyle = function(self)
+		Preview.Invalidate(self)
 		restyle(self)
 		self:Layout()
 	end

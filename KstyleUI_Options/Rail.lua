@@ -22,6 +22,12 @@ local function IsSection(entry)
 	return type(entry) == "table" and entry.section == true
 end
 
+local function Redraw(row, texture)
+	if texture:IsVisible() and not texture:IsRectValid() then
+		Widgets.Reanchor(row)
+	end
+end
+
 local function PaintPage(row)
 	local selected = row.entry.id == row.rail.selected
 	local hover = row.hoverT or 0
@@ -36,6 +42,8 @@ local function PaintPage(row)
 			row.wash:SetColorTexture(r, g, b, WASH_ALPHA)
 		end
 		row.wash:Show()
+		Redraw(row, row.bar)
+		Redraw(row, row.wash)
 		Widgets.TextColor(row.label, "textEmphasis")
 	else
 		row.wash:Hide()
@@ -47,6 +55,7 @@ local function PaintSection(row)
 	local current = row.entry.index == row.rail.current
 	local hover = row.hoverT or 0
 	row.mark:SetShown(current)
+	Redraw(row, row.mark)
 	Widgets.Tint(row.mark, "accent")
 	if current then
 		Widgets.TextColor(row.label, "textEmphasis")
@@ -89,11 +98,15 @@ local function Lines(list, entry)
 	if not column then
 		return 1
 	end
-	Widgets.SetText(list.gauge, entry.label)
-	if Widgets.TextWidth(list.gauge, 0) > column then
-		return MAX_LINES
+	local key = tostring(entry.label) .. "\031" .. column
+	local known = list.lines[key]
+	if known then
+		return known
 	end
-	return 1
+	Widgets.SetText(list.gauge, entry.label)
+	local lines = Widgets.TextWidth(list.gauge, 0) > column and MAX_LINES or 1
+	list.lines[key] = lines
+	return lines
 end
 
 local function Place(row, entry)
@@ -119,6 +132,11 @@ end
 local function CreateRow(list)
 	local row = CreateFrame("Button", nil, list.view)
 	row.rail = list
+	row:HookScript("OnShow", function(self)
+		if self:IsVisible() then
+			Widgets.Reanchor(self)
+		end
+	end)
 	row.wash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
 	row.wash:SetAllPoints(row)
 	row.hover = row:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -161,8 +179,13 @@ end
 local function UpdateRow(row, entry)
 	row.entry = entry
 	row.page = not IsSection(entry) and entry or nil
-	Place(row, entry)
-	Widgets.SetText(row.label, entry.label)
+	local section, width = IsSection(entry), row.rail:GetViewWidth()
+	if not row.placedShown or row.placedLabel ~= entry.label or row.placedSection ~= section or row.placedWidth ~= width then
+		Place(row, entry)
+		Widgets.SetText(row.label, entry.label)
+		row.placedLabel, row.placedSection, row.placedWidth = entry.label, section, width
+		row.placedShown = row.rail:IsVisible() == true
+	end
 	Paint(row)
 end
 
@@ -207,6 +230,7 @@ function Rail.Create(parent, onSelect, onSection, onFold)
 	})
 	rail.gauge = Widgets.Text(rail, "body", "text")
 	rail.gauge:Hide()
+	rail.lines = {}
 	rail.onSelect = onSelect
 	rail.onSection = onSection
 	rail.onFold = onFold
@@ -240,6 +264,10 @@ function Rail.Create(parent, onSelect, onSection, onFold)
 	end
 	local restyle = rail.Restyle
 	rail.Restyle = function(self)
+		self.lines = {}
+		for _, row in ipairs(self.rows) do
+			row.placedLabel = nil
+		end
 		restyle(self)
 		PaintAll(self)
 	end
