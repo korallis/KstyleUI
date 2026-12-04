@@ -62,7 +62,7 @@ When the module starts it:
 6. Gives `HybridMinimap.CircleMask` the same square mask when `Blizzard_HybridMinimap` loads.
 7. Hooks `OnEnter` and `OnLeave` on `Minimap` (a `HookScript`, never `SetScript`) for the hover group.
 
-Turning it off puts `Minimap` back in its container with its saved points, size, level, Blizzard's mask and blob rings at 1, brings the hidden frames back, withdraws `GetMinimapShape` and asks for a reload.
+Turning it off puts `Minimap` back in its container with its saved points, size, level, Blizzard's mask and blob rings at 1, brings the hidden frames back, withdraws `GetMinimapShape` and asks for a reload. Withdrawing gives back the shape function another addon set before the module claimed it; a shape set after the module's stays (`test-minimap.lua`).
 
 ### The card
 

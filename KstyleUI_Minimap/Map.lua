@@ -43,6 +43,7 @@ local graceLeft = 0
 local openMenu
 local perfTicker, perfEvery
 local shapeShown, repositionQueued
+local shapeBefore
 
 local function Log(message)
 	K.DevTest.Log(MODULE, message)
@@ -902,6 +903,7 @@ function Map.Enable()
 	Adopt()
 	HideBlizzard()
 	HookBlizzard()
+	shapeBefore = GetMinimapShape
 	GetMinimapShape = MapShape
 	RegisterEvents()
 	RegisterCallbacks()
@@ -939,8 +941,9 @@ function Map.Disable()
 	end
 	Release()
 	if GetMinimapShape == MapShape then
-		GetMinimapShape = nil
+		GetMinimapShape = shapeBefore
 	end
+	shapeBefore = nil
 	shapeShown = nil
 	if Map.drawer then
 		Map.drawer:Reposition()
