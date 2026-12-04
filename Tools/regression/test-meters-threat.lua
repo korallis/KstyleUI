@@ -202,4 +202,38 @@ assert(M.Logged(env2, "UnitDetailedThreatSituation"), "the missing API is logged
 assert(#env2._errors == 0, "no Lua error: " .. tostring(env2._errors[1]))
 assert(#env._errors == 0, "no Lua error: " .. tostring(env._errors[1]))
 
+-- A settings change between two threat updates leaves one update pending, not two.
+do
+	local renv, rK = M.New()
+	renv._group = { raid = false, size = 3 }
+	renv._units.party1 = { name = "Kragar", class = "WARRIOR" }
+	renv._units.target = { name = "Magmatus", hostile = true }
+	renv._threat.player = { false, 1, 60, 50, 600000 }
+	renv._threat.party1 = { true, 3, 100, 100, 1000000 }
+	M.Enable(renv, rK)
+	M.Write(renv, rK, "damage.shown", false)
+	renv.FireEvent("PLAYER_TARGET_CHANGED")
+	renv.RunTimers()
+	local reads = 0
+	local situation = renv.UnitDetailedThreatSituation
+	renv.UnitDetailedThreatSituation = function(...)
+		reads = reads + 1
+		return situation(...)
+	end
+	local function Drained()
+		reads = 0
+		renv.RunTimers()
+		return reads
+	end
+	renv.FireEvent("UNIT_THREAT_LIST_UPDATE", "target")
+	local once = Drained()
+	assert(once > 0, "a threat update reads the threat list")
+	renv.FireEvent("UNIT_THREAT_LIST_UPDATE", "target")
+	rK.Options.Write("Meters", "threat.warnings", false)
+	renv.FireEvent("UNIT_THREAT_LIST_UPDATE", "target")
+	local after = Drained()
+	assert(after == once, "the pending update runs once: " .. once .. " reads for one, got " .. after)
+	assert(#renv._errors == 0, "no Lua error: " .. tostring(renv._errors[1]))
+end
+
 print("meters threat ok")

@@ -189,7 +189,6 @@ local function Alarm(on)
 end
 
 local function Update()
-	Threat.pending = false
 	local list = Threat.list
 	if not list or not ns.IsRunning() then
 		return
@@ -250,12 +249,17 @@ local function Update()
 	Alarm(ns.Get("threat.tankAlarm") and ns.Get("threat.warnings") and Threat.AlarmWanted(Threat.rows, count, tankRole))
 end
 
+local function ScheduledUpdate()
+	Threat.pending = false
+	Update()
+end
+
 local function Schedule()
 	if Threat.pending then
 		return
 	end
 	Threat.pending = true
-	C_Timer.After(UPDATE_DELAY, Update)
+	C_Timer.After(UPDATE_DELAY, ScheduledUpdate)
 end
 
 function Dock()
