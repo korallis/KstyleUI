@@ -1170,9 +1170,11 @@ end
 Store.migrations[51] = function(data)
 	for _, profile in pairs(data.profiles) do
 		local layout = type(profile) == "table" and profile.Layout
+		local hud = type(profile) == "table" and profile.HudStyle
+		local frames = type(hud) == "table" and hud.style == "frames"
 		local bars = type(profile) == "table" and profile.ActionBars
 		local consumables = type(bars) == "table" and bars.consumables
-		if type(layout) == "table" and layout.preset == "Birg" and type(consumables) == "table" and consumables.enabled == false then
+		if type(layout) == "table" and layout.preset == "Birg" and not frames and type(consumables) == "table" and consumables.enabled == false then
 			consumables.enabled = true
 		end
 	end

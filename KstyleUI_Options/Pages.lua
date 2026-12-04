@@ -842,10 +842,33 @@ local function OpenImport(paste, reason)
 		} })
 end
 
+local function ImportFailed(onError, why)
+	if onError then onError(why) else Notify(L["Import failed"], tostring(why)) end
+	return false, why
+end
+
+local function ConfirmImport(text, preview, choice, onError, name)
+	local message = K.Store.Module("ProfileTools").backups and L["Will change: %s. A Before import backup will be saved."] or L["Will change: %s."]
+	local labels = {}
+	for _, module in ipairs(preview.changes) do labels[#labels + 1] = Pages.ModuleLabel(module) end
+	message = format(message, #labels > 0 and table.concat(labels, ", ") or L["No changes"])
+	if preview.warning then message = message .. "\n\n" .. preview.warning end
+	K.Widgets.Popup({ title = L["Review import"], text = message,
+		editBox = { text = name, placeholder = L["Profile name (optional)"], maxLetters = 48 }, buttons = {
+			{ label = L["Cancel"] }, { label = L["Apply"], primary = true, onClick = function(handle)
+				local typed = handle:GetText():match("^%s*(.-)%s*$")
+				typed = typed ~= "" and typed or nil
+				if not K.Profiles.Stale(preview) then return Pages.ImportProfile(preview.text, typed, onError) end
+				local current, why = K.Profiles.Preview(text, choice.scope, choice.includeLayout, choice.extras)
+				if not current then return ImportFailed(onError, why) end
+				ConfirmImport(text, current, choice, onError, typed)
+			end },
+		} })
+end
+
 function Pages.ReviewImport(text, onError)
 	local function Failed(why)
-		if onError then onError(why) else Notify(L["Import failed"], tostring(why)) end
-		return false, why
+		return ImportFailed(onError, why)
 	end
 	if type(text) == "string" then text = text:match("^%s*(.-)%s*$") end
 	if type(text) == "string" and text ~= "" and not text:match("^KS[AS]%d+:") and not text:match("^KSUI%d+:") then
@@ -867,21 +890,11 @@ function Pages.ReviewImport(text, onError)
 	end
 	local review = K.Store.Module("ProfileTools").review
 	if not review and not (type(text) == "string" and text:match("^KSS1:")) then return Pages.ImportProfile(text, nil, onError) end
-	local preview, why = K.Profiles.Preview(text, ShareScope(), Pages.includeLayout ~= false, Extras())
+	local choice = { scope = K.Options.Copy(ShareScope()), includeLayout = Pages.includeLayout ~= false, extras = Extras() }
+	local preview, why = K.Profiles.Preview(text, choice.scope, choice.includeLayout, choice.extras)
 	if not preview then return Failed(why) end
 	if not review then return Pages.ImportProfile(preview.text, nil, onError) end
-	local message = K.Store.Module("ProfileTools").backups and L["Will change: %s. A Before import backup will be saved."] or L["Will change: %s."]
-	local labels = {}
-	for _, module in ipairs(preview.changes) do labels[#labels + 1] = Pages.ModuleLabel(module) end
-	message = format(message, #labels > 0 and table.concat(labels, ", ") or L["No changes"])
-	if preview.warning then message = message .. "\n\n" .. preview.warning end
-	K.Widgets.Popup({ title = L["Review import"], text = message,
-		editBox = { placeholder = L["Profile name (optional)"], maxLetters = 48 }, buttons = {
-			{ label = L["Cancel"] }, { label = L["Apply"], primary = true, onClick = function(handle)
-				local name = handle:GetText():match("^%s*(.-)%s*$")
-				Pages.ImportProfile(preview.text, name ~= "" and name or nil, onError)
-			end },
-		} })
+	ConfirmImport(text, preview, choice, onError)
 	return true, preview
 end
 

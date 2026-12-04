@@ -763,6 +763,55 @@ do
 	assert(Layout.Element("Test.Quiet").frame:IsShown() == false, "and follows it after")
 end
 
+-- An element whose module is off asks for no rule events and is not refreshed by them; it follows the target its module
+-- comes back to ---------------------------------------------------------------------------------------------------------
+
+do
+	local env, K = New({ boot = false })
+	K.Modules.Register(CoreEnv.Module("UnitFrames"))
+	CoreEnv.Boot(env)
+	local Layout = K.Layout
+	local function listeners(event)
+		local n = 0
+		for _, frame in ipairs(env._frames) do
+			if frame:IsEventRegistered(event) then n = n + 1 end
+		end
+		return n
+	end
+	assert(K.Modules.Enable("UnitFrames"))
+	local frame = Element(K, "Test.Owned", { label = "Owned", module = "UnitFrames" })
+	local others = listeners("PLAYER_TARGET_CHANGED")
+	assert(Layout.Set("Test.Owned", "shown", "target"))
+	assert(listeners("PLAYER_TARGET_CHANGED") == others + 1 and frame:IsShown() == false)
+	assert(K.Modules.Disable("UnitFrames"))
+	assert(listeners("PLAYER_TARGET_CHANGED") == others, "no running element needs the target event")
+	local reads, shown = 0, frame.IsShown
+	frame.IsShown = function(self)
+		reads = reads + 1
+		return shown(self)
+	end
+	env.SetTarget(true)
+	assert(reads == 0, "a target change reads no frame of a module that is off: " .. reads)
+	frame.IsShown = shown
+	assert(K.Modules.Enable("UnitFrames"))
+	assert(frame:IsShown() == true, "enabling the module shows the element for the target taken while it was off")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- An element its module took off screen keeps following its rule, as a docked bar does ---------------------------------
+
+do
+	local env, K = New()
+	local Layout = K.Layout
+	local frame = Element(K, "Test.Docked", { label = "Docked" })
+	assert(Layout.Set("Test.Docked", "shown", "target"))
+	assert(Layout.SetLive("Test.Docked", false))
+	env.SetTarget(true)
+	assert(frame:IsShown() == true, "an element off Layout's screen still shows with a target")
+	env.SetTarget(false)
+	assert(frame:IsShown() == false, "and hides without one")
+end
+
 -- Layout Mode's own settings are declared for the settings window -----------------------------------------------------
 
 do
