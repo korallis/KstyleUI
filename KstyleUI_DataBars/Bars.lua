@@ -1,4 +1,4 @@
--- Bars.lua: the experience, reputation and honour bars: a track that shows rested experience, the fill, segment ticks, a label in a glass plate on the line, and a tooltip; clean bars with no ornament around them (the overhaul's bible). Thin line (xp.line, Birg's) draws the experience bar under Medallions as the thin-line frames' 2-unit line through the middle of its place, with no black frame, over the dark track.
+-- Bars.lua: the experience, reputation and honour bars: a track that shows rested experience, the fill, segment ticks, a label in a glass plate on the line, and a tooltip; clean bars with no ornament around them (the overhaul's bible). Thin line (xp.line, Birg's) draws a sideways experience bar under Medallions as the thin-line frames' 2-unit line through the middle of its place, with no black frame, over the dark track.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -269,14 +269,14 @@ end
 
 local function Style(view, s)
 	local fill, track = view.fill, view.track
-	local line = view.def.id == "xp" and s.line == true and Widgets.Medallions()
+	local orientation = s.orientation == "VERTICAL" and "VERTICAL" or "HORIZONTAL"
+	local line = view.def.id == "xp" and s.line == true and orientation == "HORIZONTAL" and Widgets.Medallions()
 	local lineH = line and max(Widgets.Border(view.holder), Widgets.Snap(view.holder, Widgets.LINE_BAR)) or nil
 	fill.opts.height, track.opts.height = lineH, lineH
 	fill:SetLine(line)
 	track:SetLine(line)
 	fill:SetBarTexture(s.texture)
 	track:SetBarTexture(s.texture)
-	local orientation = s.orientation == "VERTICAL" and "VERTICAL" or "HORIZONTAL"
 	fill:SetOrientation(orientation)
 	track:SetOrientation(orientation)
 	fill:SetReverseFill(s.reverse == true)
