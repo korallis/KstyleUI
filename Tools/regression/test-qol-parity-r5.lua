@@ -150,6 +150,38 @@ do
 	clean(env, K)
 end
 
+-- Restriction timing: once auras were seen secret, in or out of combat, nothing is read until the restriction-change event, even after the game's answer turns false.
+do
+	local env, K = boot()
+	Q.Write(env, K, "hideTransforms", true)
+	Q.Reset(env)
+	env._secretAuras = true
+	wear(env, SKELETON)
+	assert(#Q.Calls(env, "GetBuffDataByIndex") == 0)
+	env._secretAuras = false
+	env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
+	assert(#Q.Calls(env, "GetBuffDataByIndex") == 0, "waits for the restriction-change event before reading")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(ids(env) == "", "comes off once the restriction lifts")
+	Q.Reset(env)
+	env.SetCombat(true)
+	env._secretAuras = true
+	wear(env, SKELETON)
+	env._secretAuras = false
+	env.SetCombat(false)
+	assert(#Q.Calls(env, "GetBuffDataByIndex") == 0, "a restriction seen in combat still waits for its event after combat ends")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(ids(env) == "", "and comes off once it lifts")
+	env._secretAuras = true
+	wear(env, SKELETON)
+	Q.Write(env, K, "hideTransforms", false)
+	env._secretAuras = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	Q.Write(env, K, "hideTransforms", true)
+	assert(ids(env) == "", "a restriction that lifted while the switch was off does not hold the sweep when it comes back on")
+	clean(env, K)
+end
+
 -- Missing APIs take the safe path: no secrecy answer, no aura reader or no cancel call cancels nothing and raises nothing.
 do
 	for _, missing in ipairs({ "C_Secrets", "C_UnitAuras", "CancelUnitBuff" }) do
