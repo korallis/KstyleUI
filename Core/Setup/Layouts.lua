@@ -273,7 +273,7 @@ local OFF = {
 	DPS = { "meters.threat" },
 	Tank = {},
 	Healer = { "meters.threat" },
-	Birg = { "meters.threat", "actionbars.bar4", "actionbars.bar5", "consumables.bar" },
+	Birg = { "meters.threat", "actionbars.bar4", "actionbars.bar5" },
 }
 
 local SHARED_SETTINGS = {

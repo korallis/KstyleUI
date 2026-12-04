@@ -180,8 +180,8 @@ do
 	assert(style == "medallions" and diagram["unitframes.player"].x == -278, "Diagram gives Birg's own 16:9 places and its style")
 	local dps, none = L.Diagram("DPS")
 	assert(none == nil and dps["unitframes.player"].x == L.Get("DPS")["unitframes.player"].x, "Diagram gives a role its base places")
-	-- Under Frames Birg differs from DPS only by its three preset switches: threat stays off, bars 4 and 5 and the
-	-- consumables bar go off.
+	-- Under Frames Birg differs from DPS only by its two preset switches: threat stays off, bars 4 and 5 go off. The
+	-- consumables bar shows (the owner, 2026-12-04).
 	local differ = {}
 	local birg, base = L.Settings("Birg"), L.Settings("DPS")
 	assert(#birg == #base, "Birg writes as many preset settings as DPS")
@@ -190,8 +190,9 @@ do
 		if entry.value ~= base[i].value then differ[#differ + 1] = entry.key end
 	end
 	table.sort(differ)
-	assert(table.concat(differ, ",") == "bar4.enabled,bar5.enabled,consumables.enabled", "Birg's switches differ from DPS's only for bars 4 and 5 and consumables, got " .. table.concat(differ, ","))
-	assert(L.Shown("Birg", "actionbars.bar4") == false and L.Shown("Birg", "meters.threat") == false and L.Shown("Birg", "consumables.bar") == false, "Birg starts with those off")
+	assert(table.concat(differ, ",") == "bar4.enabled,bar5.enabled", "Birg's switches differ from DPS's only for bars 4 and 5, got " .. table.concat(differ, ","))
+	assert(L.Shown("Birg", "actionbars.bar4") == false and L.Shown("Birg", "meters.threat") == false, "Birg starts with those off")
+	assert(L.Shown("Birg", "consumables.bar") ~= false, "Birg shows the consumables bar")
 end
 
 -- 2. Section 6 at 16:9 on the 2048 x 1152 canvas: places, sizes, rectangles, crest, cards. --------------------------

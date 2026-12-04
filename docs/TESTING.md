@@ -498,6 +498,11 @@ The whole layout:
 - [ ] 25. With the profiler ([`PROFILING.md`](PROFILING.md)), compare Birg with DPS in a fight. With each new setting off, its piece costs nothing.
 - [ ] 26. Birg reads at 1280x720 and 5120x1440, Centred and Spread, and on a screen narrower than 16:9. With the client in Chinese (zhCN, the game's font), and with names in a script the Barlow font lacks, the text draws without clipping.
 
+Birg look fixes (the owner, 2026-12-04):
+
+- [ ] 31. The damage meter shows while you play alone. On a profile that picked Birg before this change, `/reload` once: Meters > Damage meter > Only in a group now reads off, and the meter stands under the map while you quest solo. If you had switched Only in a group on yourself, it stays on.
+- [ ] 32. The consumables bar shows under Birg and never fades. A profile that picked Birg before this change keeps the bar off until you pick Birg again on step 3 of `/kstyle setup` (or switch Action Bars > Consumables bar on). With potions, food, bandages and other consumables in your bags, the bar stands left of the tray under bar 1, fully visible without pointing at it, and touches nothing at 1920x1080, 2560x1440, 5120x1440 and 3840x2160, Centred and Spread. Its buttons use their items out of combat and in combat.
+
 ## Run the smoke checks
 
 Type `/kstyle test`. Chat prints `Test finished: N passed, N failed, N warnings.` The test checks that each module you switched on is running, that no Lua error was caught since login, that the APIs KstyleUI needs exist, that a profile export round-trips, and each module's own check.

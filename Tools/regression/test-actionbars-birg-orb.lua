@@ -14,12 +14,13 @@ local COLUMN = {
 	"cooldowns.bars", "meters.swing", "combattext.player", "auras.debuffs",
 }
 local KNOWN = { [1] = { 3599, 8190, 8227 }, [2] = { 8075, 8071 }, [3] = { 5394 }, [4] = { 8512 } }
--- SPEC section 5 rows 1 to 18: the crest's and the bars' values under Birg, written here, not read from the bundle.
+-- SPEC section 5 rows 1 to 18 less the consumables bar's fade (the owner took it out on 2026-12-04, so the
+-- consumables bar never fades): the crest's and the bars' 17 values under Birg, written here, not read from the bundle.
 local WORN = {
 	{ "Crest", "placement", "free" }, { "Crest", "look", "minimal" }, { "ActionBars", "slab", false },
 	{ "ActionBars", "bar1.fade", true }, { "ActionBars", "bar2.fade", true }, { "ActionBars", "bar3.fade", true },
 	{ "ActionBars", "bar4.fade", true }, { "ActionBars", "bar5.fade", true }, { "ActionBars", "bar6.fade", true },
-	{ "ActionBars", "pet.fade", true }, { "ActionBars", "stance.fade", true }, { "ActionBars", "consumables.fade", true },
+	{ "ActionBars", "pet.fade", true }, { "ActionBars", "stance.fade", true },
 	{ "ActionBars", "crestTravel", false }, { "ActionBars", "crestRail", false }, { "ActionBars", "crestTide", false },
 	{ "ActionBars", "crestPower", true }, { "ActionBars", "crestEnergy", true }, { "ActionBars", "hubBadge", false },
 }
@@ -145,7 +146,7 @@ local function Faded(env, ns, what)
 	end
 end
 
--- Each of SPEC's 18 crest and bar rows reads its Birg value.
+-- Each of the 17 crest and bar rows reads its Birg value.
 local function Worn(K, what)
 	for i, row in ipairs(WORN) do
 		local value = K.Options.Read(row[1], row[2])
@@ -315,8 +316,8 @@ do
 			given = given + 1
 		end
 	end
-	-- The core's Rest section always registers, so row 74 (Rest panels.pet, step 32) loads here beside them.
-	assert(given == #WORN + 1, "the crest's and the bars' 18 rows (SPEC section 5 rows 1 to 18) and the core's row 74 load here, got " .. given)
+	-- The core's Rest section always registers, so the last row (Rest panels.pet, step 32) loads here beside them.
+	assert(given == #WORN + 1, "the crest's and the bars' 17 rows and the core's Rest row load here, got " .. given)
 	for _, row in ipairs(WORN) do
 		local ok, _, default = K.Setup.Bundle.Check({ section = row[1], key = row[2], value = row[3] })
 		assert(ok and K.Options.Equal(K.Options.Read(row[1], row[2]), default), "under Frames SPEC's " .. row[1] .. "." .. row[2] .. " reads its default")

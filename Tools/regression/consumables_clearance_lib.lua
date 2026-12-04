@@ -5,7 +5,11 @@ local Common = dofile("Tools/render/scenes/_common.lua")
 local function Overlap(a, b)
 	return a[1] < b[1] + b[3] - 0.01 and b[1] < a[1] + a[3] - 0.01 and a[2] < b[2] + b[4] - 0.01 and b[2] < a[2] + a[4] - 0.01
 end
-return function(preset, screens, style)
+-- extra (optional): modules, the scene modules whose drawn pieces the grid must clear (default the unit frames and
+-- cooldowns); check(env, ns, label, rect), run at every screen and arrangement after the grid is measured.
+return function(preset, screens, style, extra)
+	extra = extra or {}
+	local modules = extra.modules or { "unitframes", "cooldowns" }
 	rawset(_G, "RENDER_CONSUMABLES", 12)
 	local env, ns
 	for _, screen in ipairs(screens) do
@@ -35,7 +39,8 @@ return function(preset, screens, style)
 			assert(#ns.Consumables.selected == 12 and ns.Consumables.header:IsShown(), "exercise the maximum occupied footprint")
 			assert(rect[1] >= 0 and rect[2] >= 0 and rect[1] + rect[3] <= 1080 * screen[1] / screen[2] and rect[2] + rect[4] <= 1080, label .. ": keep consumables on screen")
 			local timers = 0
-			for _, module in ipairs({ "unitframes", "cooldowns" }) do
+			if extra.check then extra.check(env, ns, label, rect) end
+			for _, module in ipairs(modules) do
 				local scene = Hud.Module(module, opts)
 				for _, item in ipairs(scene.items) do
 					if item.text == "8s" or item.text == "14s" then timers = timers + 1 end

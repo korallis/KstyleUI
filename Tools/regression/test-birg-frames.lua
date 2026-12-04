@@ -138,9 +138,10 @@ do
 		-- canvas Auto measures (Scale.lua's Apply, Scale.CanvasWidth): Centred's (the 21:9 band of a wider screen) and
 		-- Spread's (the whole width).
 		local enabled = Layouts.Enabled("Birg")
-		for _, key in ipairs({ "meters.threat", "actionbars.bar4", "actionbars.bar5", "consumables.bar" }) do
+		for _, key in ipairs({ "meters.threat", "actionbars.bar4", "actionbars.bar5" }) do
 			assert(enabled[key] == false, "Birg keeps " .. key .. " off")
 		end
+		assert(enabled["consumables.bar"] ~= false, "Birg shows the consumables bar")
 		assert(K.Layout.Setting("arrangement") ~= "spread", "the boot is Centred, so CanvasWidth gives Centred's canvas")
 		local banded = 0
 		for _, screen in ipairs(SCREENS) do
@@ -156,7 +157,7 @@ do
 		end
 		assert(banded == 2, "3840x1080 and 5120x1440 are wider than the Centred canvas, got " .. banded)
 
-		-- DPS under Frames with the preset switches Birg keeps (threat off, bars 4 and 5 off, no consumables bar), in a fresh
+		-- DPS under Frames with the preset switches Birg keeps (threat off, bars 4 and 5 off), in a fresh
 		-- environment, by the same journey without Birg (DPS picked under Medallions, then Frames picked on General): an
 		-- element that keeps a place or a size only Birg gave it, in the environment Birg was picked in, shows against it.
 		local fresh, FK = Full(true)
@@ -165,7 +166,6 @@ do
 		FK.Options.Write("Meters", "threat.shown", false)
 		FK.Options.Write("ActionBars", "bar4.enabled", false)
 		FK.Options.Write("ActionBars", "bar5.enabled", false)
-		FK.Options.Write("ActionBars", "consumables.enabled", false)
 		fresh.RunTimers()
 		NoErrors(fresh, FK, "DPS under Frames")
 		local dps, differ, compared = Rects(FK), {}, 0
