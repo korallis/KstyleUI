@@ -655,11 +655,18 @@ function Component.Build(plate)
 	plate.castTime = time
 end
 
+local function TextRowsBelow(plate)
+	if plate.castNameBelow and Settings.Get("cast.showName") and Cast.NameBelow() then
+		return Settings.Get("cast.caster") and 2 or 1
+	end
+	return Settings.Get("lineBars") and Settings.Get("cast.showTime") and 1 or 0
+end
+
 function Component.Room(plate, anchor)
 	if not Settings.Get("cast.enabled") then
 		return 0
 	end
-	local label = not anchor and plate.castNameBelow and Settings.Get("cast.showName") and Cast.NameBelow() and (Settings.Get("cast.textSize") + GAP) * (Settings.Get("cast.caster") and 2 or 1) or 0
+	local label = not anchor and TextRowsBelow(plate) * (Settings.Get("cast.textSize") + GAP) or 0
 	local h = Cast.Height(plate, true)
 	local icon = Settings.Get("cast.showIcon") and not Settings.Get("cast.iconFull") and math.max(0, (Settings.Get("cast.iconScale") - 1) * h / 2 - Settings.Get("cast.iconY")) or 0
 	return math.max(0, h + Cast.Gap(plate) + Settings.Get("cast.offsetY") + Widgets.Border(plate.castBar) * 2 + label + icon)
