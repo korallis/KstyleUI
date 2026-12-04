@@ -49,6 +49,9 @@ ns.Skins.Add({
 	end,
 	OnSwitch = function(_, on)
 		RestedXP.Theme.Switch(on)
+		if not on then
+			RestedXP.Chrome.StopCleanupWatch()
+		end
 		local rxp = on and RestedXP.Addon()
 		if rxp then
 			RestedXP.Chrome.Start(rxp)
