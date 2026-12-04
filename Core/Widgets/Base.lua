@@ -1661,13 +1661,15 @@ local function Captured(roots, seen)
 	return places
 end
 
-local function Settled(region)
+local Keeper = {}
+
+function Keeper.Settled(region)
 	if IsFrame(region) then
 		return region:GetWidth(), region:GetHeight()
 	end
 end
 
-local function Held(regions, fn, ...)
+function Keeper.Held(regions, fn, ...)
 	local held = {}
 	for region in pairs(regions) do
 		held[region] = { following[region], region.kstyleFilling or false, region.kstyleReowning or false }
@@ -1682,7 +1684,7 @@ local function Held(regions, fn, ...)
 	end
 end
 
-local function Alone(fn, ...)
+function Keeper.Alone(fn, ...)
 	local was = replaying
 	mirroring, replaying = mirroring + 1, true
 	local ok, err = pcall(fn, ...)
@@ -1692,66 +1694,105 @@ local function Alone(fn, ...)
 	end
 end
 
-local function PutPlaces(places)
-	for region, was in pairs(places) do
-		helped[region] = Copied(was)
-		if was.sized then
-			region:SetSize(was.size[3], was.size[4])
+function Keeper.Writable(region)
+	return Plain(region) and (type(region.IsProtected) ~= "function" or Widgets.MayMove(region))
+end
+
+function Keeper.Each(items, fn)
+	local problem
+	for region, value in pairs(items) do
+		local ok, err = pcall(fn, region, value)
+		if not ok then
+			problem = problem or err
 		end
 	end
-	for region, was in pairs(places) do
-		local fill = was.fill
-		if was.filled then
-			region:SetPoint("TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7])
-			region:SetPoint("BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
-		end
-		for point, p in pairs(was.points) do
-			if was.pointed[point] then
-				region:SetPoint(point, p[1], p[2], p[5], p[6])
-			end
+	if problem then
+		error(problem, 0)
+	end
+end
+
+function Keeper.PutOne(region, was)
+	local fill = was.fill
+	if was.filled then
+		region:SetPoint("TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7])
+		region:SetPoint("BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+	end
+	for point, p in pairs(was.points) do
+		if was.pointed[point] then
+			region:SetPoint(point, p[1], p[2], p[5], p[6])
 		end
 	end
-	for region in pairs(places) do
-		Settled(region)
+end
+
+function Keeper.SizeOne(region, was)
+	helped[region] = Copied(was)
+	if was.sized then
+		region:SetSize(was.size[3], was.size[4])
+	end
+end
+
+function Keeper.PutPlaces(places)
+	local may = {}
+	for region, was in pairs(places) do
+		may[region] = Keeper.Writable(region) and was or nil
+	end
+	local sized, first = pcall(Keeper.Each, may, Keeper.SizeOne)
+	local put, second = pcall(Keeper.Each, may, Keeper.PutOne)
+	local settled, third = pcall(Keeper.Each, may, Keeper.Settled)
+	if not (sized and put and settled) then
+		error(first or second or third, 0)
 	end
 end
 
 local function Put(places)
-	Held(places, PutPlaces, places)
+	Keeper.Held(places, Keeper.PutPlaces, places)
 end
 
 local function RootSizes(roots)
 	local sizes = {}
 	for root in pairs(roots) do
-		sizes[root] = { root:GetWidth(), root:GetHeight() }
+		if Plain(root) then
+			sizes[root] = { root:GetWidth(), root:GetHeight() }
+		end
 	end
 	return sizes
 end
 
-local function SetRoots(sizes)
-	for root, size in pairs(sizes) do
-		root:SetSize(size[1], size[2])
-		Settled(root)
+function Keeper.Open(roots)
+	for root in pairs(roots) do
+		if not Keeper.Writable(root) then
+			return false
+		end
 	end
+	return true
 end
 
-local function SizeRoots(sizes)
-	Held(sizes, SetRoots, sizes)
+function Keeper.SetRoot(root, size)
+	root:SetSize(size[1], size[2])
+	Keeper.Settled(root)
 end
 
-local function Sized(sizes, fn, ...)
+function Keeper.SetRoots(sizes)
+	Keeper.Each(sizes, Keeper.SetRoot)
+end
+
+function Keeper.SizeRoots(sizes)
+	Keeper.Held(sizes, Keeper.SetRoots, sizes)
+end
+
+function Keeper.Sized(sizes, fn, ...)
 	local back = RootSizes(sizes)
-	local ok, err = pcall(SizeRoots, sizes)
+	local ok, err = pcall(Keeper.SizeRoots, sizes)
 	if ok then
 		ok, err = pcall(fn, ...)
 	end
-	local returned, problem = pcall(SizeRoots, back)
+	local returned, problem = pcall(Keeper.SizeRoots, back)
 	if not (ok and returned) then
 		error(ok and problem or err, 0)
 	end
 end
 
-local function ReplayKept(kept, list, now)
+function Keeper.ReplayKept(kept, list, now)
 	local ok, err = pcall(function()
 		Put(kept.places)
 		for _, region in ipairs(list) do
@@ -1768,7 +1809,10 @@ local function ReplayKept(kept, list, now)
 end
 
 function PlaceKept(kept, list)
-	Alone(Sized, kept.sizes, ReplayKept, kept, list, Captured(kept.roots, kept.seen))
+	if not Keeper.Open(kept.roots) then
+		return
+	end
+	Keeper.Alone(Keeper.Sized, kept.sizes, Keeper.ReplayKept, kept, list, Captured(kept.roots, kept.seen))
 end
 
 local function Holds(was, frame, width, height)
@@ -1780,18 +1824,23 @@ local function Holds(was, frame, width, height)
 	return size[3] == SnapIn(width, f) and size[4] == SnapIn(height, f)
 end
 
-local function MirrorOne(kept, region, place, ...)
+function Keeper.MirrorOne(kept, region, place, ...)
 	local record = helped[region]
 	local now = record and Capture(region, record)
-	if kept.places[region] then
-		Put({ [region] = kept.places[region] })
-	end
-	pcall(place, ...)
-	if helped[region] then
-		kept.places[region] = Capture(region, helped[region])
-	end
+	local ok, err = pcall(function(...)
+		if kept.places[region] then
+			Put({ [region] = kept.places[region] })
+		end
+		pcall(place, ...)
+		if helped[region] then
+			kept.places[region] = Capture(region, helped[region])
+		end
+	end, ...)
 	if now then
 		Put({ [region] = now })
+	end
+	if not ok then
+		error(err, 0)
 	end
 end
 
@@ -1800,8 +1849,8 @@ function Mirror(region, place, ...)
 		return
 	end
 	for kept in pairs(keeping) do
-		if Under(region, kept.roots, kept.seen) and not (place == Widgets.Size and Holds(kept.places[region], ...)) and Plain(region) then
-			Alone(Sized, kept.sizes, MirrorOne, kept, region, place, ...)
+		if Under(region, kept.roots, kept.seen) and not (place == Widgets.Size and Holds(kept.places[region], ...)) and Plain(region) and Keeper.Open(kept.roots) then
+			Keeper.Alone(Keeper.Sized, kept.sizes, Keeper.MirrorOne, kept, region, place, ...)
 		end
 	end
 end
@@ -1833,9 +1882,12 @@ function Widgets.Return(kept)
 			back[region] = was
 		end
 	end
-	Put(back)
+	local ok, err = pcall(Put, back)
 	for slice, was in pairs(kept.slices) do
 		back[slice] = ReturnSlice(slice, was)
+	end
+	if not ok then
+		error(err, 0)
 	end
 	return back
 end

@@ -263,7 +263,7 @@ local function resolvePendingSizeChange(self)
 	local script = rawget(self, "_sizeUnseen") and self._scripts.OnSizeChanged
 	if script then
 		rawset(self, "_sizeUnseen", nil)
-		script(self, self._width, self._height)
+		script(self, rawSize(self, "w"), rawSize(self, "h"))
 	end
 end
 function Object:SetSize(w, h) resize(self, w, h) end
