@@ -279,7 +279,7 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	if scope ~= "layout" then
 		for module in pairs(settings) do
 			if scope == "everything" or scope == "settings" or scope == module or selected and selected[module] then
-				local future = Merge(Store.Defaults(module), payload.settings[module])
+				local future = Store.WithDefaults(module, payload.settings[module])
 				if not Equal(settings[module], future) then changes[#changes + 1] = module end
 				settings[module] = future
 			end
@@ -296,7 +296,7 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	if editMode then changes[#changes + 1] = L["Edit Mode"] end
 	if cooldowns then changes[#changes + 1] = L["Cooldowns per specialization"] end
 	table.sort(changes)
-	payload.settings, payload.layout, payload.specs, payload.editMode = settings, layout, specs or nil, editMode or nil
+	payload.settings, payload.layout, payload.specs, payload.editMode = Store.WithoutDefaults(settings), layout, specs or nil, editMode or nil
 	local encoded = Encode(payload)
 	local valid, err = Store.Decode(encoded)
 	if not valid then return nil, err end
