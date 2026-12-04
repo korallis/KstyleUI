@@ -2661,6 +2661,7 @@ ns.Locale.Add({
 	["Merge groups"] = "Gruppen zusammenf\195\188hren",
 	["Merge stacks"] = "Stapel zusammenfassen",
 	["Message font"] = "Nachrichtenschrift",
+	["Meter rows draw 2-unit lines under their names, like the thin-line frames."] = "Messzeilen zeichnen 2 Einheiten hohe Linien unter ihren Namen, wie die D\195\188nnlinien-Rahmen.",
 	["Meter while dealing damage"] = "Anzeige beim Schadenverursachen",
 	["Meters"] = "Anzeigen",
 	["Meters key hides spell history"] = "Anzeigentaste blendet Zauberverlauf aus",

@@ -77,7 +77,12 @@ local function PlacePill(pill)
 		room = Widgets.Snap(bar, (Logic.Plain(entry:GetHeight()) or 0) - ROW_INSETS - math.max(Line(row.Name), Line(row.Value)) - Tokens.Size("gapTiny"))
 	end
 	pill.lane = room >= THIN_BAR
-	bar.opts.height = pill.lane and math.min(Widgets.Snap(bar, Tokens.Size("barHeight")), room) or math.max(1, Widgets.Snap(bar, Logic.Plain(holder:GetHeight()) or 4))
+	local line = pill.lane and ns.Get("lineBars") and true or false
+	bar.opts.height = line and math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR)) or pill.lane and math.min(Widgets.Snap(bar, Tokens.Size("barHeight")), room)
+		or math.max(1, Widgets.Snap(bar, Logic.Plain(holder:GetHeight()) or 4))
+	bar:SetLine(line)
+	if not line and bar.barEdge then bar.barEdge:SetShown(ns.Get("nameplateRows")) end
+	bar.backgroundName = line and "barTrack" or ns.Get("nameplateRows") and "slotWell" or "buttonFill"
 	bar:Restyle()
 	bar:ClearAllPoints()
 	Widgets.Point(bar, pill.lane and "BOTTOMLEFT" or "TOPLEFT", holder)

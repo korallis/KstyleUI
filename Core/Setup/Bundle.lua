@@ -104,6 +104,7 @@ local ROWS = {
 		{ "Auras", "buffs.timers", false },
 		{ "Rest", "panels.pet", true },
 		{ "Nameplates", "lineBars", true },
+		{ "Meters", "lineBars", true },
 	}),
 }
 

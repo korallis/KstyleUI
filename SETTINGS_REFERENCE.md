@@ -2110,6 +2110,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`.
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
 | `nameplateRows` | toggle | `true` | `true` or `false` | Nameplate-style meter rows | Match meter rows to nameplates. Off restores the previous rows and separate threat appearance. |
+| `lineBars` | toggle | `false` | `true` or `false` | Thin-line bars | Meter rows draw 2-unit lines under their names, like the thin-line frames. |
 | `followRole` | toggle | `true` | `true` or `false` | Show the meter for my role | Follows your group role, then spec role, after combat. Off restores the manual show switches. |
 | `roles.TANK` | dropdown | `"threat"` | `"damage"` Damage, `"threat"` Threat, `"both"` Both | Tank | The meter to show while tanking. This overrides the manual show switches. |
 | `roles.HEALER` | dropdown | `"damage"` | `"damage"` Damage, `"threat"` Threat, `"both"` Both | Healer | The meter to show while healing. This overrides the manual show switches. |

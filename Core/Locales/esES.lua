@@ -2661,6 +2661,7 @@ ns.Locale.Add({
 	["Merge groups"] = "Unir los grupos",
 	["Merge stacks"] = "Unir montones",
 	["Message font"] = "Fuente de los mensajes",
+	["Meter rows draw 2-unit lines under their names, like the thin-line frames."] = "Las filas del medidor dibujan l\195\173neas de 2 unidades bajo sus nombres, como los marcos de l\195\173nea fina.",
 	["Meter while dealing damage"] = "Medidor al infligir da\195\177o",
 	["Meters"] = "Medidores",
 	["Meters key hides spell history"] = "La tecla de medidores oculta el historial",

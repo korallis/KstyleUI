@@ -55,6 +55,7 @@ local DAMAGE_SPACING = 3
 
 ns.defaults = {
 	nameplateRows = true,
+	lineBars = false,
 	followRole = true,
 	roles = { TANK = "threat", HEALER = "damage", DAMAGER = "damage" },
 	fitCards = true,
@@ -283,6 +284,8 @@ function ns.Schema()
 	local schema = {
 		{ type = "toggle", key = "nameplateRows", label = L["Nameplate-style meter rows"],
 			help = L["Match meter rows to nameplates. Off restores the previous rows and separate threat appearance."] },
+		{ type = "toggle", key = "lineBars", label = L["Thin-line bars"], disableWhen = Is("nameplateRows", false),
+			help = L["Meter rows draw 2-unit lines under their names, like the thin-line frames."] },
 		{
 			type = "toggle", key = "followRole", label = L["Show the meter for my role"],
 			help = L["Follows your group role, then spec role, after combat. Off restores the manual show switches."],

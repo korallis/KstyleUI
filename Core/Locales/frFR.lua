@@ -2661,6 +2661,7 @@ ns.Locale.Add({
 	["Merge groups"] = "Fusionner les groupes",
 	["Merge stacks"] = "Fusionner les piles",
 	["Message font"] = "Police des messages",
+	["Meter rows draw 2-unit lines under their names, like the thin-line frames."] = "Les lignes du compteur tracent des traits de 2 unit\195\169s sous leurs noms, comme les cadres \195\160 ligne fine.",
 	["Meter while dealing damage"] = "Compteur en infligeant des d\195\169g\195\162ts",
 	["Meters"] = "Compteurs",
 	["Meters key hides spell history"] = "La touche des compteurs masque l'historique",

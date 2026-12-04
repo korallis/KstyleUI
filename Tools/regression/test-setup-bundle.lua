@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 73 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 74 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -80,7 +80,7 @@ do
 	end
 
 	local rows = Bundle.ROWS.Birg
-	assert(#rows == 73, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, 73, got " .. #rows)
+	assert(#rows == 74, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates and meter rows, 74, got " .. #rows)
 	local ids = {}
 	for i, row in ipairs(rows) do
 		local id = Id(row)
@@ -91,9 +91,9 @@ do
 	assert(ids["Crest.placement"] == 1 and ids["Crest.look"] == 2 and ids["ActionBars.slab"] == 3, "the crest moves free and minimal before the slab splits")
 	assert(ids["UnitFrames.lineFrames"] == 18 and ids["DataBars.strip.dockModules"] == 39 and ids["GroupFrames.party.power"] == 66, "the rows keep SPEC's order")
 	assert(ids["Meters.swing.label"] == 70 and ids["Auras.buffs.timers"] == 71 and ids["Rest.panels.pet"] == 72, "step 32's rows follow step 31's")
-	-- The owner, 2026-12-04: every Birg bar is the line frames' thin line, so the plates' bars follow the line after
-	-- the core's Rest row.
-	assert(ids["Nameplates.lineBars"] == 73, "the thin-line plates follow the Rest row")
+	-- The owner, 2026-12-04: every Birg bar is the line frames' thin line, so the plates' and the meters' bars follow
+	-- the line after the core's Rest row.
+	assert(ids["Nameplates.lineBars"] == 73 and ids["Meters.lineBars"] == 74, "the thin-line plates and meter rows follow the Rest row")
 	-- The owner, 2026-12-04: the damage meter shows while you play alone and the consumables bar never fades, so
 	-- Birg leaves both at their defaults.
 	assert(not ids["Meters.damage.group"] and not ids["ActionBars.consumables.fade"], "Birg writes neither Only in a group nor the consumables bar's fade")

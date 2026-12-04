@@ -86,7 +86,7 @@ Forever proof: `Interface/AddOns/Blizzard_APIDocumentationGenerated/AddOnsDocume
 
 ## The Birg bundle
 
-Birg's looks are module settings whose defaults are today's behaviour; `Core/Setup/Bundle.lua` writes Birg's value over each one still at its default and marks it, and gives back only what still holds its mark. `Bundle.ROWS.Birg` lists the 73 rows; the profile's `Bundle` section holds `applied`, `pending`, `suspended` and `marks`, and `controls` while a Controls set is owed ([below](#the-controls-set)). [The settings bundle](../../Core/Setup/README.md#the-settings-bundle) has every rule; `test-setup-bundle`, `test-birg-switch*`, `test-birg-frames*` and `test-birg-inert` drive it.
+Birg's looks are module settings whose defaults are today's behaviour; `Core/Setup/Bundle.lua` writes Birg's value over each one still at its default and marks it, and gives back only what still holds its mark. `Bundle.ROWS.Birg` lists the 74 rows; the profile's `Bundle` section holds `applied`, `pending`, `suspended` and `marks`, and `controls` while a Controls set is owed ([below](#the-controls-set)). [The settings bundle](../../Core/Setup/README.md#the-settings-bundle) has every rule; `test-setup-bundle`, `test-birg-switch*`, `test-birg-frames*` and `test-birg-inert` drive it.
 
 ```mermaid
 stateDiagram-v2
