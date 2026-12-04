@@ -586,6 +586,26 @@ do
 	clean(env, K)
 end
 
+-- Another chore's setting tries no container: only a bag, window or combat event, a profile change or opening's own settings do.
+do
+	local env, K = boot()
+	Q.Write(env, K, "autoOpen", true)
+	assert(#Q.Calls(env, "UseContainerItem") == 1, "the first container is tried")
+	Q.Write(env, K, "autoUnwrap", true)
+	Q.Write(env, K, "hideToasts", "both")
+	assert(#Q.Calls(env, "UseContainerItem") == 1, "another chore's setting tries no container, got " .. #Q.Calls(env, "UseContainerItem") .. " uses")
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	local used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 2 and used[2][1] == 1 and used[2][2] == 1, "the next bag update passes the stack over and tries the next container")
+	env._bags[0][3] = { itemID = 11, hasLoot = true, stackCount = 1, isLocked = false }
+	Q.Write(env, K, "autoUnwrap", false)
+	assert(#Q.Calls(env, "UseContainerItem") == 2, "a new container waits for a bag update, not another chore's setting")
+	Q.Write(env, K, "openSkipWarbound", false)
+	used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 3 and used[3][1] == 0 and used[3][2] == 3, "opening's own setting tries the new container")
+	clean(env, K)
+end
+
 -- A container tried just before a window opened, gone while the window holds opening back, does not hold back a fresh copy in its slot.
 do
 	local env, K = boot()

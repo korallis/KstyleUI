@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts; once auras were seen secret, reads wait for the restriction-change event however soon the game's answer turns false.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound, and a setting change tries one only when it is container opening's own; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts; once auras were seen secret, reads wait for the restriction-change event however soon the game's answer turns false.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -12,6 +12,7 @@ local TRANSFORMS = { [24708] = true, [24709] = true, [24710] = true, [24711] = t
 	[1213145] = true, [1214179] = true, [1214281] = true, [1214284] = true, [1220560] = true, [1220561] = true, [1220562] = true, [1220563] = true, [1220564] = true }
 
 local TOASTS = { loot = { "SHOW_LOOT_TOAST", "SHOW_LOOT_TOAST_UPGRADE", "SHOW_LOOT_TOAST_LEGENDARY_LOOTED", "LOOT_ITEM_ROLL_WON" }, achievements = { "ACHIEVEMENT_EARNED", "CRITERIA_EARNED" } }
+local OPENING = { autoOpen = true, openSkipWarbound = true }
 local HOLD = { "MerchantFrame", "MailFrame", "BankFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame", "LootFrame" }
 
 local muted, logging, hooked = false, false, false
@@ -254,7 +255,7 @@ local EVENTS = {
 	{ "autoUnwrap", { NEW_MOUNT_ADDED = Unwrap, NEW_TOY_ADDED = Unwrap } },
 }
 
-local function Sync()
+local function Sync(changed)
 	for _, entry in ipairs(EVENTS) do
 		local on = ns.running and ns.Get(entry[1])
 		for event, fn in pairs(entry[2]) do
@@ -269,7 +270,7 @@ local function Sync()
 		Hook("cinematic", type(CinematicFrame) == "table" and CinematicFrame.closeDialog, function() Confirm(false) end)
 		Hook("movie", MovieFrame, function(_, key) if ns.Ask(GetBindingFromClick, key) == "TOGGLEGAMEMENU" then Confirm(true) end end, "OnKeyUp")
 	end
-	if not (ns.running and ns.Get("autoOpen")) then stuck, opened = {}, nil else Open() end
+	if not (ns.running and ns.Get("autoOpen")) then stuck, opened = {}, nil elseif changed == nil or OPENING[changed] then Open() end
 end
 
 local KEYS = { hideScreenshot = true, announceReset = true, autoLog = true, autoLogWhere = true, skipCinematics = true, skipMode = true, skipDelay = true,
@@ -282,7 +283,7 @@ ns.AddPart({
 	Setting = function(key)
 		if key == nil or key == "hideTransforms" then Transforms() end
 		if key == nil or key == "skipCinematics" or key == "skipMode" or key == "skipDelay" or key == "skipAuto" then movieToken = movieToken + 1 end
-		if key == nil or KEYS[key] then Sync() end
+		if key == nil or KEYS[key] then Sync(key) end
 		if key == nil or key == "rollsClose" then
 			local frame = GroupLootHistoryFrame
 			if hooks.rolls and ns.True(frame:IsShown()) then Rolls(frame) else rollsToken = rollsToken + 1 end
