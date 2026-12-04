@@ -353,7 +353,9 @@ assert(classReads + flaskReads == 0, "a secret aura gate reads no aura, got " ..
 assert(not frame:IsShown(), "and shows nothing")
 env._aurasSecret = false
 aura()
-assert(classReads + flaskReads == 0 and not frame:IsShown(), "an aura event before the restriction change reads nothing, got " .. classReads + flaskReads)
+write("reminder.mana", true)
+write("reminder.mana", false)
+assert(classReads + flaskReads == 0 and not frame:IsShown(), "an aura event or a setting change before the restriction change reads nothing, got " .. classReads + flaskReads)
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED"); env.RunTimers()
 assert(classReads > 0 and frame:IsShown() and frame.text:GetText() == "Missing: Arcane Intellect", "the restriction lifting alone reads the auras again")
 

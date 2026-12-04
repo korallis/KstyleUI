@@ -237,9 +237,12 @@ end
 
 local function Subscribe(class, flasks, mana)
 	K.Events.UnregisterAll(OWNER)
-	known, carried, pending, frozen = nil, nil, nil, false
+	known, carried, pending = nil, nil, nil
 	if not mana then checking, ends = nil, nil end
-	if not on then return end
+	if not on then
+		frozen = false
+		return
+	end
 	for _, event in ipairs(EVENTS) do K.Events.Register(OWNER, event, Refresh) end
 	K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
 	if class or flasks then K.Events.RegisterUnit(OWNER, "UNIT_AURA", Aura, "player") end
