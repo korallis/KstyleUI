@@ -1324,7 +1324,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			UnregisterStateDriver(el.frame, "visibility")
 		end
 		el.driver, el.hidden, el.alphaSet, el.strataSet = nil, false, false, false
-		Watch.Forget(el)
+		Watch.ResetHover(el)
 		el.appliedScale, el.snapWidth, el.snapHeight = nil, nil, nil
 		byFrame[el.frame] = nil
 		Log(key .. " registered again with another frame")

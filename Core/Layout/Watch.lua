@@ -215,7 +215,7 @@ function Watch.Track(el)
 	end
 end
 
-function Watch.Forget(el)
+function Watch.ResetHover(el)
 	el.motionSet, el.hovered = false, false
 end
 
