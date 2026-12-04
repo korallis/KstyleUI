@@ -57,11 +57,34 @@ end
 
 local BARE_ALPHA, BARE_CORNER, BARE_OUTSET = 0.45, 16, 6
 
+-- BareShown(owner): the first show after the bare backing was laid out while its owner was hidden anchors the
+-- backing's textures again. A texture anchored while hidden keeps an invalid rect and is not drawn until it is
+-- anchored again while visible (the owner's in-game reading of 2026-11-27), and LayoutSlice's cache may skip the
+-- anchoring on a later call with the same geometry.
+local function BareShown(owner)
+	if not owner.bareStale then return end
+	owner.bareStale = nil
+	if owner.bareOn and owner.bareScrim then
+		Widgets.ReanchorSlice(owner.bareScrim)
+	end
+end
+
+local function BareLaid(owner)
+	local shown = owner:IsVisible()
+	if not Widgets.IsSecret(shown) and shown == true then return end
+	owner.bareStale = true
+	if not owner.bareHooked and type(owner.HookScript) == "function" then
+		owner.bareHooked = true
+		owner:HookScript("OnShow", BareShown)
+	end
+end
+
 function Widgets.Bare(owner, chrome, on)
 	on = on and true or false
 	if owner.bareOn == on then
 		if on and owner.bareScrim then
 			Widgets.LayoutSlice(owner.bareScrim, owner, BARE_CORNER, BARE_OUTSET, 0)
+			BareLaid(owner)
 		end
 		return on
 	end
@@ -79,6 +102,7 @@ function Widgets.Bare(owner, chrome, on)
 		Widgets.ShowSlice(slice, on)
 		if on then
 			Widgets.LayoutSlice(slice, owner, BARE_CORNER, BARE_OUTSET, 0)
+			BareLaid(owner)
 		end
 	end
 	return on

@@ -1,4 +1,4 @@
--- questcard_guide_env.lua: the Medallions quest card and RestedXP guide in one live Skins environment; screen.setup(env), when given, runs first in its setup.
+-- questcard_guide_env.lua: the Medallions quest card and RestedXP guide in one live Skins environment; screen.setup(env), when given, runs first in its setup. screen.skins, when given, is the profile's saved Skins section at login.
 local S = dofile("Tools/regression/skins_env.lua")
 local Quests = dofile("Tools/regression/quests_fake.lua")
 local RestedXP = dofile("Tools/regression/restedxp_fake.lua")
@@ -13,7 +13,7 @@ return function(screen, item, previous, nativeRects, questie)
 	local env, K, ns = S.New({
 		width = screen.width, height = screen.height, uiScale = screen.uiScale,
 		saved = {
-			version = 12, profiles = { Default = { Minimap = { enabled = true, frame = screen.frame }, Skins = previous and { quests = { continuation = false }, restedXP = { compose = false }, steelButtons = false, windowMetrics = false } or nil } },
+			version = 12, profiles = { Default = { Minimap = { enabled = true, frame = screen.frame }, Skins = screen.skins or previous and { quests = { continuation = false }, restedXP = { compose = false }, steelButtons = false, windowMetrics = false } or nil } },
 			characters = {}, layouts = {}, account = { setupSeen = true }, devlog = {},
 		},
 		setup = function(e)
