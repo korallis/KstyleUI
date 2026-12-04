@@ -623,19 +623,16 @@ local function Build()
 	end
 	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
 		Preview.Invalidate(preview)
-		local presentation = module == "OptionsPresentation"
-		if presentation then
+		if module == "OptionsPresentation" then
 			if key == "readableText" then RestyleText(); Widgets.RestyleUnder({ [win] = true }) end
 			preview.held = {}
-		end
-		if win:IsShown() then
-			if presentation then
+			if win:IsShown() then
 				ReloadPages()
 				Preview.Refresh(preview)
 				Relayout()
-			else
-				Preview.Refresh(preview, module)
 			end
+		elseif win:IsShown() then
+			Preview.Refresh(preview, module)
 		end
 		ns.Changed()
 	end)
