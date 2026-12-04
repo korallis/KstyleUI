@@ -586,6 +586,21 @@ do
 	clean(env, K)
 end
 
+-- A container tried just before a window opened, gone while the window holds opening back, does not hold back a fresh copy in its slot.
+do
+	local env, K = boot()
+	Q.Write(env, K, "autoOpen", true)
+	env.MerchantFrame:Show()
+	env._bags[0][2] = nil
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	env._bags[0][2] = { itemID = 7, hasLoot = true, stackCount = 2, isLocked = false }
+	env.MerchantFrame:Hide()
+	env.FireEvent("MERCHANT_CLOSED")
+	local used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 2 and used[2][1] == 0 and used[2][2] == 2, "the fresh copy opens once the window closes, got " .. tostring(used[2] and used[2][1]) .. "/" .. tostring(used[2] and used[2][2]))
+	clean(env, K)
+end
+
 do
 	local env, K = boot()
 	env.GuildBankFrame = env.CreateFrame("Frame", nil, env.UIParent)

@@ -137,6 +137,7 @@ local function Holds(bags, attempt)
 end
 
 local function ForgetChanged(bags)
+	if opened and not Holds(bags, opened) then opened = nil end
 	for _, slots in pairs(stuck) do
 		for slot, attempt in pairs(slots) do
 			if not Holds(bags, attempt) then slots[slot] = nil end
@@ -155,10 +156,8 @@ local function Open()
 		if type(frame) == "table" and ns.True(frame:IsShown()) then return end
 	end
 	if opened then
-		if Holds(bags, opened) then
-			stuck[opened.bag] = stuck[opened.bag] or {}
-			stuck[opened.bag][opened.slot] = opened
-		end
+		stuck[opened.bag] = stuck[opened.bag] or {}
+		stuck[opened.bag][opened.slot] = opened
 		opened = nil
 	end
 	for bag = 0, ns.Number(NUM_BAG_SLOTS) or 4 do
