@@ -573,166 +573,251 @@ local function CaptionSegment(view, on, rule, glyph, glyphGap, h)
 	if rule then Rule(view.xpRule, view.zones.right, Widgets.Snap(view.frame, h / 2), "TOPRIGHT", h, view.plateDrop) end
 end
 
-local function PlaceLine(view, s)
+local LINE_ZONES = { left = true, centre = true, right = true }
+
+local function DotSize(s, sample)
+	local size = s.fontSize * K.Theme.FontScale()
+	if sample and sample.dot.GetFont then
+		local _, font = sample.dot:GetFont()
+		if IsNumber(font) and font > 0 then
+			size = font
+		end
+	end
+	return size
+end
+
+local function LineMetrics(view, s)
 	local frame = view.frame
 	local _, h = Size(frame)
 	if view.line and view.line < h then
 		h = view.line
 	end
-	local edge = view.slab and 0 or view.topBar and Tokens.Size("screenMargin") or (view.bare and 0 or Pad(frame))
-	local unitGap, lift = Widgets.Snap(frame, UNIT_GAP), view.topBar and 0 or Widgets.Snap(frame, LINE_LIFT)
-	local order = view.order
+	local sample = view.order[1] and view.items[view.order[1]]
 	local step = K.Scale.Pixel(1) / Widgets.ScaleFactor(frame)
-	local dotSize = s.fontSize * K.Theme.FontScale()
-	local sample = order[1] and view.items[order[1]]
-	if sample and sample.dot.GetFont then
-		local _, size = sample.dot:GetFont()
-		if IsNumber(size) and size > 0 then
-			dotSize = size
-		end
-	end
+	local dotSize = DotSize(s, sample)
 	local padding = Widgets.Snap(frame, IsNumber(s.padding) and s.padding or 0)
-	local dotGap = Widgets.DotGap(dotSize, step, DOT_GAP_EM) + padding
-	local seg = view.deco
-	local pad = seg and Widgets.Snap(frame, SEGMENT_PAD) + padding or 0
-	local glyph = Widgets.Snap(frame, dotSize * GLYPH_SHARE)
-	local glyphGap = Widgets.Snap(frame, GLYPH_GAP)
-	local glyphRun = glyph + glyphGap
-	local x = edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0)
-	local positions, widths, zones = {}, { left = 0, centre = 0, right = 0 }, {}
-	local limits, hidden, last = {}, { left = {}, right = {} }, {}
-	local captionGap, caption, bareDock = LABEL_GAP, 0, view.bareDock and view.slab ~= nil
-	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, h) - PLATE_DROP or 0
+	local glyph, glyphGap = Widgets.Snap(frame, dotSize * GLYPH_SHARE), Widgets.Snap(frame, GLYPH_GAP)
+	local edge = view.slab and 0 or view.topBar and Tokens.Size("screenMargin") or (view.bare and 0 or Pad(frame))
+	return {
+		h = h, sample = sample, step = step, dotSize = dotSize, padding = padding, seg = view.deco, edge = edge,
+		start = edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0),
+		unitGap = Widgets.Snap(frame, UNIT_GAP),
+		lift = view.topBar and 0 or Widgets.Snap(frame, LINE_LIFT),
+		dotGap = Widgets.DotGap(dotSize, step, DOT_GAP_EM) + padding,
+		pad = view.deco and Widgets.Snap(frame, SEGMENT_PAD) + padding or 0,
+		glyph = glyph, glyphGap = glyphGap, glyphRun = glyph + glyphGap,
+		bareDock = view.bareDock and view.slab ~= nil,
+	}
+end
+
+local function UpdateDockDrop(view, m)
+	local frame, sample = view.frame, m.sample
+	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, m.h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
 	local rise, hang = 0, 0
-	if bareDock and sample then
+	if m.bareDock and sample then
 		local tall, size = Widgets.LineHeight(sample.value)
 		local gap = Widgets.Snap(frame, DOCK_GAP)
-		rise = floor(min(gap + (tall - size) / 2, max(0, tall - h)) / step + 1e-6) * step
+		rise = floor(min(gap + (tall - size) / 2, max(0, tall - m.h)) / m.step + 1e-6) * m.step
 		hang = max(0, (gap + tall - rise) * Widgets.ScaleFactor(frame) - K.Setup.Layouts.DOCK_DROP)
 	end
 	view.dockHang = hang
-	local top = view.slab and rise or lift
+	return view.slab and rise or m.lift
+end
+
+local function UpdateZoneLimits(view, m, g)
+	local frame = view.frame
 	if view.slab then
 		local layouts = K.Setup.Layouts
 		local left = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar1", "medallions")
 		local right = layouts.ActionBarFootprint(K.Scale.Aspect(), "actionbars.bar2", "medallions")
 		local ratio = frame:GetWidth() / (left + right + layouts.HubGap(K.Scale.Aspect()))
 		view.wingLeft, view.wingRight = left * ratio, right * ratio
-		limits.left = max(0, view.wingLeft - LABEL_GAP)
-		captionGap = seg and glyphRun + pad or sample and TextWidth(sample.dot, dotSize) + 2 * dotGap or LABEL_GAP
+		g.limits.left = max(0, view.wingLeft - LABEL_GAP)
+		g.captionGap = m.seg and m.glyphRun + m.pad or m.sample and TextWidth(m.sample.dot, m.dotSize) + 2 * m.dotGap or LABEL_GAP
 		local shown = view.slab.text:IsVisible()
-		caption = shown and TextWidth(view.slab.text, dotSize) or 0
-		limits.right = max(0, view.wingRight - LABEL_GAP - (shown and caption + captionGap or 0))
-		if bareDock then
-			hidden.centre = {}
-			limits.left = min(limits.left, max(0, frame:GetWidth() - caption - LABEL_GAP))
-			view.captionFit, view.captionSize = shown and caption, dotSize
+		g.caption = shown and TextWidth(view.slab.text, m.dotSize) or 0
+		g.limits.right = max(0, view.wingRight - LABEL_GAP - (shown and g.caption + g.captionGap or 0))
+		if m.bareDock then
+			g.hidden.centre = {}
+			g.limits.left = min(g.limits.left, max(0, frame:GetWidth() - g.caption - LABEL_GAP))
+			view.captionFit, view.captionSize = shown and g.caption, m.dotSize
 		end
 	elseif view.rail then
-		limits.right = max(0, frame:GetWidth() - 2 * edge - EDGE_BORDERS)
+		g.limits.right = max(0, frame:GetWidth() - 2 * m.edge - EDGE_BORDERS)
 	end
-	local signature = { tostring(view.slab), tostring(view.deco), tostring(view.topBar), tostring(view.docked), frame:GetWidth(), h, edge, unitGap, lift, dotGap, step, limits.left or 0, limits.right or 0, view.leftInset or 0, view.plateDrop }
-	for _, entry in ipairs(Strip.Modules(s) or {}) do zones[entry.id] = widths[entry.zone] and entry.zone or "right" end
-	local fit, sequence = view.topBar and view == Strip.view, order
-	if fit then
-		sequence = {}
-		for _, id in ipairs(order) do if zones[id] == "centre" then sequence[#sequence + 1] = id end end
-		for _, id in ipairs(order) do if zones[id] ~= "centre" then sequence[#sequence + 1] = id end end
-	elseif bareDock then
-		sequence = {}
-		for _, id in ipairs(order) do if zones[id] ~= "centre" then sequence[#sequence + 1] = id end end
-		for _, id in ipairs(order) do if zones[id] == "centre" then sequence[#sequence + 1] = id end end
+end
+
+local function CentreSplit(order, zones, centreFirst)
+	local sequence = {}
+	for _, id in ipairs(order) do if (zones[id] == "centre") == centreFirst then sequence[#sequence + 1] = id end end
+	for _, id in ipairs(order) do if (zones[id] == "centre") ~= centreFirst then sequence[#sequence + 1] = id end end
+	return sequence
+end
+
+local function LineSequence(view, s, m, g)
+	local zones = {}
+	for _, entry in ipairs(Strip.Modules(s) or {}) do zones[entry.id] = LINE_ZONES[entry.zone] and entry.zone or "right" end
+	g.zones = zones
+	if g.fit then
+		return CentreSplit(view.order, zones, true)
+	elseif m.bareDock then
+		return CentreSplit(view.order, zones, false)
 	end
-	for _, id in ipairs(sequence) do
+	return view.order
+end
+
+local function MeasureReadout(view, s, m, item)
+	local icon, bare = Glyphs(view, s, item.id)
+	local label = not bare and item.caption ~= "" and TextWidth(item.label, s.fontSize) or 0
+	local value = bare and 0 or WIDTH[item.id] and WIDTH[item.id](s) or TextWidth(item.value, s.fontSize)
+	local width = Widgets.Snap(view.frame, value + (label > 0 and m.unitGap + label or 0)) + (icon and (bare and m.glyph or m.glyphRun) or 0) + 2 * m.pad
+	return { width = width, value = value, label = label, icon = icon, bare = bare }
+end
+
+local function ShowValue(item, bare)
+	if item.bare ~= bare then
+		item.bare = bare
+		item.value:SetShown(not bare)
+	end
+end
+
+local function ReadoutZone(view, m, g, id)
+	local zone = g.zones[id] or "right"
+	if view.rail then zone = "right" end
+	if view.slab and zone == "centre" and not m.bareDock then zone = "left" end
+	return zone
+end
+
+local function ZoneLimit(view, m, g, zone)
+	local frame, widths, limits = view.frame, g.widths, g.limits
+	if m.bareDock and zone == "centre" then
+		local caption = g.caption
+		local right = caption + (widths.right > 0 and (caption > 0 and g.captionGap or LABEL_GAP) + widths.right + 2 or 0)
+		limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP))
+	end
+	if g.fit and zone ~= "centre" then
+		limits[zone] = (frame:GetWidth() - widths.centre) / 2 - m.edge - LABEL_GAP - (zone == "left" and view.leftInset or 0)
+	end
+	return limits[zone]
+end
+
+local function AllocateReadout(view, s, m, g, id, position)
+	local zone = ReadoutZone(view, m, g, id)
+	local limit = ZoneLimit(view, m, g, zone)
+	local widths, last, hidden = g.widths, g.last, g.hidden
+	local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
+	local gap = joined and not m.seg and Widgets.Snap(view.frame, TextWidth(view.items[id].dot, s.fontSize) + 2 * m.dotGap) or 0
+	local overflow = (view.slab or view.rail or g.fit and zone ~= "centre") and (#hidden[zone] > 0 or widths[zone] + gap + position.width + 2 > limit)
+	position.zone, position.offset, position.joined, position.overflow = zone, widths[zone] + gap, joined, overflow
+	if overflow then
+		hidden[zone][#hidden[zone] + 1] = id
+	else
+		widths[zone] = widths[zone] + gap + position.width
+		last[zone] = id
+	end
+	return id .. ":" .. zone .. ":" .. position.value .. ":" .. position.label .. (position.icon and ":i" or "") .. (position.bare and "b" or "")
+end
+
+local function NewLineGeometry(view)
+	return {
+		positions = {}, widths = { left = 0, centre = 0, right = 0 }, last = {},
+		limits = {}, hidden = { left = {}, right = {} }, captionGap = LABEL_GAP, caption = 0,
+		fit = view.topBar and view == Strip.view,
+	}
+end
+
+local function AllocateLine(view, s, m, g)
+	local signature = { tostring(view.slab), tostring(view.deco), tostring(view.topBar), tostring(view.docked), view.frame:GetWidth(), m.h, m.edge, m.unitGap, m.lift, m.dotGap, m.step, g.limits.left or 0, g.limits.right or 0, view.leftInset or 0, view.plateDrop }
+	for _, id in ipairs(LineSequence(view, s, m, g)) do
 		local item = view.items[id]
-		local icon, bare = Glyphs(view, s, id)
-		local label = not bare and item.caption ~= "" and TextWidth(item.label, s.fontSize) or 0
-		local value = bare and 0 or WIDTH[id] and WIDTH[id](s) or TextWidth(item.value, s.fontSize)
-		local width = Widgets.Snap(frame, value + (label > 0 and unitGap + label or 0)) + (icon and (bare and glyph or glyphRun) or 0) + 2 * pad
-		if item.bare ~= bare then
-			item.bare = bare
-			item.value:SetShown(not bare)
-		end
-		local zone = zones[id] or "right"
-		if view.rail then zone = "right" end
-		if view.slab and zone == "centre" and not bareDock then zone = "left" end
-		if bareDock and zone == "centre" then
-			local right = caption + (widths.right > 0 and (caption > 0 and captionGap or LABEL_GAP) + widths.right + 2 or 0)
-			limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP))
-		end
-		local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
-		local gap = joined and not seg and Widgets.Snap(frame, TextWidth(item.dot, s.fontSize) + 2 * dotGap) or 0
-		if fit and zone ~= "centre" then limits[zone] = (frame:GetWidth() - widths.centre) / 2 - edge - LABEL_GAP - (zone == "left" and view.leftInset or 0) end
-		local overflow = (view.slab or view.rail or fit and zone ~= "centre") and (#hidden[zone] > 0 or widths[zone] + gap + width + 2 > limits[zone])
-		positions[id] = { zone, widths[zone] + gap, width, joined, value, label, overflow, icon }
-		if overflow then
-			hidden[zone][#hidden[zone] + 1] = id
-		else
-			widths[zone] = widths[zone] + gap + width
-			last[zone] = id
-		end
-		signature[#signature + 1] = id .. ":" .. zone .. ":" .. value .. ":" .. label .. (icon and ":i" or "") .. (bare and "b" or "")
+		local position = MeasureReadout(view, s, m, item)
+		ShowValue(item, position.bare)
+		g.positions[id] = position
+		signature[#signature + 1] = AllocateReadout(view, s, m, g, id, position)
 	end
-	if bareDock then signature[#signature + 1] = "centre:" .. (limits.centre or 0) .. ":" .. tostring(view.captionFit) end
-	signature = table.concat(signature, "|")
-	if view.lineLayout == signature then return end
-	view.lineLayout = signature
+	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) end
+	g.signature = table.concat(signature, "|")
+end
+
+local function MarkHidden(view, g)
+	for _, item in pairs(view.items) do item.hiddenReadouts = nil end
+	for zone, ids in pairs(g.hidden) do
+		if g.last[zone] and #ids > 0 then view.items[g.last[zone]].hiddenReadouts = ids end
+	end
+end
+
+local function PlaceReadout(view, s, m, g, i, x)
+	local frame, order = view.frame, view.order
+	local item = view.items[order[i]]
+	local button, position, top = item.button, g.positions[item.id], g.top
+	local seg, slab = m.seg, view.slab
+	local width = position.width
+	local run = m.pad + (position.icon and m.glyphRun or 0)
+	item.valueWidth = position.value
+	item.overflow = position.overflow
+	button:SetShown(not item.overflow)
+	item.cell, item.inner = nil, nil
+	button:ClearAllPoints()
+	if view.topBar or slab then
+		local zone, widths = position.zone, g.widths
+		local anchor = zone == "centre" and "TOP" or zone == "left" and "TOPLEFT" or "TOPRIGHT"
+		local start = zone == "centre" and -widths[zone] / 2 or zone == "left" and m.edge - (seg and m.pad - m.padding or 0) or -m.edge - widths[zone] - (slab and 2 or 0)
+		Widgets.Point(button, "TOPLEFT", view.zones[zone], anchor, Widgets.Snap(frame, start + position.offset), 0)
+	else
+		Widgets.Point(button, "TOPRIGHT", frame, "TOPRIGHT", -Widgets.Snap(frame, x), 0)
+	end
+	Widgets.Size(button, max(1, width), max(1, m.h))
+	local corner = slab and "TOPLEFT" or "LEFT"
+	item.value:ClearAllPoints()
+	Widgets.Point(item.value, corner, button, corner, run, top)
+	item.value:SetWidth(Widgets.Snap(item.value, max(1, position.value + 2)))
+	item.value:SetJustifyH("LEFT")
+	item.label:SetShown(position.label > 0)
+	item.label:ClearAllPoints()
+	Widgets.Point(item.label, corner, button, corner, run + Widgets.Snap(button, position.value + m.unitGap), top)
+	item.label:SetWidth(Widgets.Snap(item.label, max(1, position.label + 2)))
+	item.label:SetJustifyH("LEFT")
+	local follows = (view.topBar or slab) and position.joined or not view.topBar and not slab and i > 1 and order[i] ~= "spacer" and order[i - 1] ~= "spacer"
+	Segment(view, item, seg and not item.overflow and follows, m.glyph, m.glyphGap, m.h, position.icon)
+	if not item.overflow then x = x + width end
+	local captionDot = not seg and slab and position.zone == "right" and position.offset == 0 and slab.text:IsVisible()
+	local dot = not seg and not item.overflow and (captionDot or follows)
+	item.dot:SetShown(dot)
+	if dot then
+		local dotWidth = TextWidth(item.dot, s.fontSize)
+		item.dot:ClearAllPoints()
+		Widgets.Point(item.dot, slab and "TOP" or "CENTER", captionDot and slab.text or button, corner, -(dotWidth / 2 + m.dotGap), top)
+		item.dot:SetWidth(Widgets.Snap(item.dot, max(1, dotWidth + 2)))
+		item.dot:SetJustifyH("CENTER")
+		x = x + Widgets.Snap(frame, dotWidth + 2 * m.dotGap)
+	end
+	return x
+end
+
+local function PlaceLine(view, s)
+	local frame = view.frame
+	local m = LineMetrics(view, s)
+	local g = NewLineGeometry(view)
+	g.top = UpdateDockDrop(view, m)
+	UpdateZoneLimits(view, m, g)
+	AllocateLine(view, s, m, g)
+	if view.lineLayout == g.signature then return end
+	view.lineLayout = g.signature
 	if view.slab then
+		local text = view.slab.text
 		view.zones.right:ClearAllPoints()
-		Widgets.Point(view.zones.right, "TOPRIGHT", view.slab.text:IsVisible() and view.slab.text or frame, view.slab.text:IsVisible() and "TOPLEFT" or "TOPRIGHT", -(view.slab.text:IsVisible() and captionGap or LABEL_GAP), 0)
+		Widgets.Point(view.zones.right, "TOPRIGHT", text:IsVisible() and text or frame, text:IsVisible() and "TOPLEFT" or "TOPRIGHT", -(text:IsVisible() and g.captionGap or LABEL_GAP), 0)
 		Widgets.Point(view.zones.right, "BOTTOMLEFT", frame, "BOTTOMLEFT")
 	end
-	for _, item in pairs(view.items) do item.hiddenReadouts = nil end
-	for zone, ids in pairs(hidden) do
-		if last[zone] and #ids > 0 then view.items[last[zone]].hiddenReadouts = ids end
+	MarkHidden(view, g)
+	local x = m.start
+	for i = #view.order, 1, -1 do
+		x = PlaceReadout(view, s, m, g, i, x)
 	end
-	for i = #order, 1, -1 do
-		local item = view.items[order[i]]
-		local button = item.button
-		local position = positions[item.id]
-		local valueWidth, labelWidth, width = position[5], position[6], position[3]
-		local run = pad + (position[8] and glyphRun or 0)
-		item.valueWidth = valueWidth
-		item.overflow = position[7]
-		button:SetShown(not item.overflow)
-		item.cell, item.inner = nil, nil
-		button:ClearAllPoints()
-		if view.topBar or view.slab then
-			local zone, offset = position[1], position[2]
-			local anchor = zone == "centre" and "TOP" or zone == "left" and "TOPLEFT" or "TOPRIGHT"
-			local start = zone == "centre" and -widths[zone] / 2 or zone == "left" and edge - (seg and pad - padding or 0) or -edge - widths[zone] - (view.slab and 2 or 0)
-			Widgets.Point(button, "TOPLEFT", view.zones[zone], anchor, Widgets.Snap(frame, start + offset), 0)
-		else
-			Widgets.Point(button, "TOPRIGHT", frame, "TOPRIGHT", -Widgets.Snap(frame, x), 0)
-		end
-		Widgets.Size(button, max(1, width), max(1, h))
-		item.value:ClearAllPoints()
-		Widgets.Point(item.value, view.slab and "TOPLEFT" or "LEFT", button, view.slab and "TOPLEFT" or "LEFT", run, top)
-		item.value:SetWidth(Widgets.Snap(item.value, max(1, valueWidth + 2)))
-		item.value:SetJustifyH("LEFT")
-		item.label:SetShown(labelWidth > 0)
-		item.label:ClearAllPoints()
-		Widgets.Point(item.label, view.slab and "TOPLEFT" or "LEFT", button, view.slab and "TOPLEFT" or "LEFT", run + Widgets.Snap(button, valueWidth + unitGap), top)
-		item.label:SetWidth(Widgets.Snap(item.label, max(1, labelWidth + 2)))
-		item.label:SetJustifyH("LEFT")
-		local follows = (view.topBar or view.slab) and position[4] or not view.topBar and not view.slab and i > 1 and order[i] ~= "spacer" and order[i - 1] ~= "spacer"
-		Segment(view, item, seg and not item.overflow and follows, glyph, glyphGap, h, position[8])
-		if not item.overflow then x = x + width end
-		local captionDot = not seg and view.slab and position[1] == "right" and position[2] == 0 and view.slab.text:IsVisible()
-		local dot = not seg and not item.overflow and (captionDot or follows)
-		item.dot:SetShown(dot)
-		if dot then
-			local dotWidth = TextWidth(item.dot, s.fontSize)
-			item.dot:ClearAllPoints()
-			Widgets.Point(item.dot, view.slab and "TOP" or "CENTER", captionDot and view.slab.text or button, view.slab and "TOPLEFT" or "LEFT", -(dotWidth / 2 + dotGap), top)
-			item.dot:SetWidth(Widgets.Snap(item.dot, max(1, dotWidth + 2)))
-			item.dot:SetJustifyH("CENTER")
-			x = x + Widgets.Snap(frame, dotWidth + 2 * dotGap)
-		end
-	end
-	view.contentWidth = Widgets.Snap(frame, view.topBar and 2 * (max(widths.left, widths.right) + edge + LABEL_GAP) + widths.centre or x - edge)
-	CaptionSegment(view, seg and view.slab ~= nil and view.slab.text:IsVisible(), widths.right > 0, glyph, glyphGap, h)
+	local widths = g.widths
+	view.contentWidth = Widgets.Snap(frame, view.topBar and 2 * (max(widths.left, widths.right) + m.edge + LABEL_GAP) + widths.centre or x - m.edge)
+	CaptionSegment(view, m.seg and view.slab ~= nil and view.slab.text:IsVisible(), widths.right > 0, m.glyph, m.glyphGap, m.h)
 	if view.docked then
 		if view.dockWidth ~= view.contentWidth then
 			frame:SetWidth(view.contentWidth)
