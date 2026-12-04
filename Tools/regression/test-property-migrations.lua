@@ -9,13 +9,18 @@ CoreEnv.Boot(probe)
 local Store, Layouts = PK.Store, PK.Setup.Layouts
 local DB_VERSION = Store.DB_VERSION
 
--- The words each migration reads: the names, strings and numbers in Store.lua from the end of the migration before it to its own
--- end, so the tables it reads (PLATE_V20 and the like) count; the layouts also use the element keys and their Orbs keys.
+-- The words each migration reads: the names, strings and numbers in Migrations.lua from the end of the migration before it to its
+-- own end, so the tables it reads (PLATE_V20 and the like) count; the layouts also use the element keys and their Orbs keys.
+-- Store.lua follows it in the source read, so the words of the whole store, which loads and repairs the data, count too.
 local REGIONS, ALL = {}
 do
-	local handle = assert(io.open("Core/Store.lua", "rb"))
-	local source = handle:read("*a"):gsub("\r", "")
-	handle:close()
+	local parts = {}
+	for i, path in ipairs({ "Core/Migrations.lua", "Core/Store.lua" }) do
+		local handle = assert(io.open(path, "rb"))
+		parts[i] = handle:read("*a"):gsub("\r", "")
+		handle:close()
+	end
+	local source = table.concat(parts, "\n")
 	local function Words(text)
 		local words, seen = { keys = {}, strings = {}, numbers = {}, sections = {} }, {}
 		local function Add(list, value)
@@ -68,7 +73,7 @@ do
 		last = finish
 	end
 	ALL = Words(source)
-	assert(#REGIONS >= 30, "found the migrations in Core/Store.lua, got " .. #REGIONS)
+	assert(#REGIONS >= 30, "found the migrations in Core/Migrations.lua, got " .. #REGIONS)
 end
 local ANCHORS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 
@@ -179,7 +184,7 @@ local function Saved(g, words)
 	return db
 end
 
--- A case is saved data for the whole load, aimed at one migration's words or at all of Store.lua one time in five, and for each
+-- A case is saved data for the whole load, aimed at one migration's words or at all of the store one time in five, and for each
 -- migration its own saved data, aimed at its words, to run it twice.
 local function Generate(g)
 	local c = { saved = Saved(g, g:bool(0.2) and ALL or g:pick(REGIONS).words), steps = {} }

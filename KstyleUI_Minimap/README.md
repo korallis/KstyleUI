@@ -187,7 +187,7 @@ Layout gives the element its position, size, shown rule, opacity and strata on t
 | `compartment.*` | off; top right; 1; 0, 0 | A crystal button in a map corner that counts and lists the addon compartment, with its corner, size and offsets; it shows only while the compartment has addons, and counts again whenever Blizzard's `UpdateDisplay` runs |
 | `drawer.button`, `drawer.place`, `drawer.places` | none; in the drawer; none | Pick a collected addon button and put it in the drawer, in the button column or hidden; `drawer.places` keeps each button's place by name, and the place row edits the picked button's entry |
 
-Store migration 22 moves a map saved at the old default (16 units from the top) under the zone heading, turns a saved `column.hover` off into on, and turns a text outline saved as none into the world layer's outline; any other saved choice stays. Saved data from the lens card migrates in `Core/Store.lua` (migration 6): the `compass` and `coords.position` settings go, and a saved size for `minimap.main` (the lens card's footprint) goes so the square builds at its default size; its position and any tuned button size stay.
+Store migration 22 moves a map saved at the old default (16 units from the top) under the zone heading, turns a saved `column.hover` off into on, and turns a text outline saved as none into the world layer's outline; any other saved choice stays. Saved data from the lens card migrates in `Core/Migrations.lua` (migration 6): the `compass` and `coords.position` settings go, and a saved size for `minimap.main` (the lens card's footprint) goes so the square builds at its default size; its position and any tuned button size stay.
 
 ## Why
 

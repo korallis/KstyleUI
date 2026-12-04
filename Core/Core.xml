@@ -14,6 +14,7 @@
 	<Script file="Features.lua"/>
 	<Script file="Codec.lua"/>
 	<Script file="Store.lua"/>
+	<Script file="Migrations.lua"/>
 	<Script file="Modules.lua"/>
 	<Script file="Combat.lua"/>
 	<Script file="Specialization.lua"/>

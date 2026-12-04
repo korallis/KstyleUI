@@ -123,7 +123,7 @@ Each tile is a square icon one border inside a one-pixel dark square plate (`bla
 | `reminder.font`, `reminder.size`, `reminder.outline` | the interface font, 13, the readability setting | font, slider and dropdown for every reminder text |
 | `extraBuffs.*`, `extraDebuffs.*` | `enabled` `false`; one row of six 36-unit icons; Show `important` / `crowdControl`; the rest as the main rows | **Show this row**, then the main rows' settings (filters, Show, sizes, growth, sort, swipe, tooltips, refresh mark, glow; buff rows add the Cooldown Manager choice, right-click cancel and the spell lists, debuff rows the dispel colour and type icon). Weapon enchantments and hiding Blizzard's frames stay with the main rows. A row that is off builds no frame |
 
-`Model.Group`, `Model.Timer` and `Model.Count` read these through limits and choice lists, so a damaged or hand-edited profile falls back to the defaults. Shown, position, scale, opacity and strata come from Layout's element rows. The saved-data migration 8 in `Core/Store.lua` drops the retired `card` section, the one buff row the Lumen setup wrote for the card and the retired `debuffs.dispelFirst` switch.
+`Model.Group`, `Model.Timer` and `Model.Count` read these through limits and choice lists, so a damaged or hand-edited profile falls back to the defaults. Shown, position, scale, opacity and strata come from Layout's element rows. The saved-data migration 8 in `Core/Migrations.lua` drops the retired `card` section, the one buff row the Lumen setup wrote for the card and the retired `debuffs.dispelFirst` switch.
 
 ## Why
 
