@@ -573,7 +573,20 @@ function Style.HealsOutside(f, k, size, w, h)
 	return { left = x, top = Widgets.Snap(f, (h - size - room) / 2), width = width, height = size, side = right and "LEFT" or "RIGHT", outside = true }
 end
 
+local pass = 0
+
+function Style.BeginPass()
+	pass = pass + 1
+end
+
+function Style.ApplyIfMissed(f)
+	if f.stylePass ~= pass then
+		Style.Apply(f)
+	end
+end
+
 function Style.Apply(f, width, height)
+	f.stylePass = pass
 	local cfg = Settings.current
 	local k = cfg[f.kind]
 	width = width or f.width or Widgets.Snap(f, Style.MemberWidth(f.kind))

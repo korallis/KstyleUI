@@ -56,9 +56,10 @@ local function ApplySecure()
 	local cfg = Settings.Refresh()
 	Register()
 	Restore()
+	Style.BeginPass()
 	Headers.ApplyParty(cfg.party)
 	Headers.ApplyRaid(cfg.raid)
-	Unit.ForEach(Style.Apply)
+	Unit.ForEach(Style.ApplyIfMissed)
 	Restore()
 	Unit.RefreshAll()
 end
@@ -89,7 +90,9 @@ local function Restyle()
 end
 
 local function Rescale()
-	Restyle()
+	if InCombatLockdown() then
+		Restyle()
+	end
 	Frames.Apply()
 end
 

@@ -309,6 +309,37 @@ do
 	assert(near(hovered.chrome.edge[1], ir) and near(hovered.chrome.edge[4], ia), "leaving eases back")
 end
 
+-- One apply styles each member once. A scale change or a setting styles every frame one time; in combat a scale
+-- change restyles at once and the secure apply styles each frame once more when combat ends.
+do
+	local styled, apply = {}, ns.Style.Apply
+	ns.Style.Apply = function(f, ...)
+		styled[f] = (styled[f] or 0) + 1
+		return apply(f, ...)
+	end
+	local function most()
+		local n = 0
+		for _, count in pairs(styled) do
+			n = math.max(n, count)
+		end
+		return n
+	end
+	K.Callbacks.Fire("ScaleChanged")
+	eq(most(), 1, "the most times a scale change styled one member")
+	styled = {}
+	K.Options.Write("GroupFrames", "raid.auraSize", 15)
+	eq(most(), 1, "the most times a setting styled one member")
+	styled = {}
+	env.SetCombat(true)
+	K.Callbacks.Fire("ScaleChanged")
+	eq(most(), 1, "the most times a scale change in combat styled one member")
+	env.SetCombat(false)
+	eq(most(), 2, "the most times one member was styled once combat ended")
+	ns.Style.Apply = apply
+	same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "the raid keeps its units")
+	eq(#env._errors, 0, "no errors: " .. tostring(env._errors[1]))
+end
+
 -- The secure header refreshes its children on each roster event; the module must add no delayed paint.
 local function paints(frame)
 	local n = 0
