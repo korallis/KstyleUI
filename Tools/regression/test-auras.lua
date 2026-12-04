@@ -251,6 +251,44 @@ do
 	check(bg.maxFrameCount == 10, "expired enchantments give their places back")
 end
 
+-- Weapon events change only the buff row's count, and only when an enchantment comes or goes; with Weapon enchantments off they change nothing.
+do
+	local env, K = start({ layout = true })
+	local container, bg = A.Container(env, "HELPFUL")
+	local rewrites = {}
+	for _, name in ipairs({ "SetAuraGroupLayout", "SetAuraGroupSortMethod", "SetAuraGroupFilterString", "SetAuraGroupCandidateFilters", "SetAuraGroupMaxFrameCount" }) do
+		local set = container[name]
+		rewrites[name] = 0
+		container[name] = function(...)
+			rewrites[name] = rewrites[name] + 1
+			return set(...)
+		end
+	end
+	local function total()
+		local n = 0
+		for name, calls in pairs(rewrites) do
+			n = n + calls
+			rewrites[name] = 0
+		end
+		return n
+	end
+	env.FireEvent("WEAPON_SLOT_CHANGED")
+	env.RunTimers()
+	check(total() == 0, "a weapon swap that changes no enchantment rewrites nothing")
+	env._enchants[env.INVSLOT_MAINHAND] = { enchantID = 1, hasExpirationTime = true, remainingTimeMs = 60000 }
+	env.FireEvent("WEAPON_ENCHANT_CHANGED")
+	env.RunTimers()
+	local counted = rewrites.SetAuraGroupMaxFrameCount
+	check(counted == 1 and total() == 1 and bg.maxFrameCount == 9, "a new enchantment sets only the buff count, to 9, got " .. bg.maxFrameCount)
+	K.Options.Write("Auras", "buffs.enchants", false)
+	total()
+	env._enchants = {}
+	env.FireEvent("WEAPON_ENCHANT_CHANGED")
+	env.FireEvent("WEAPON_SLOT_CHANGED")
+	env.RunTimers()
+	check(total() == 0 and bg.maxFrameCount == 10, "with Weapon enchantments off, weapon events rewrite nothing")
+end
+
 -- A panel smaller than the enchantment slots shows only as many enchantments as it has places.
 do
 	local env, K = start({ layout = true })
