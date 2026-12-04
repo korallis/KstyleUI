@@ -199,6 +199,9 @@ function Profiles.Export(scope, includeLayout, extras)
 		for module in pairs(payload.settings) do
 			if not selected[module] then payload.settings[module] = nil end
 		end
+		for module in pairs(selected) do
+			payload.settings[module] = payload.settings[module] or {}
+		end
 		if includeLayout == false then payload.layout, payload.namedLayouts = {}, nil end
 		scope = "modules"
 	elseif scope == "layout" then

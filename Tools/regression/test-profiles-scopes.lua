@@ -49,6 +49,23 @@ do
 	assert(account.restoreProfile == point and #K.Store.ListProfiles() == backups, "a rejected import keeps the recovery point and makes no profile")
 	assert(account.editModeBackup and account.restoreCharacters, "a rejected import keeps the recovery point's Edit Mode layouts and character choices")
 end
+do
+	local both = { Chat = true, ActionBars = true }
+	K.Options.Write("Chat", "size", 12)
+	K.Options.Write("ActionBars", "count", 8)
+	local mixed = assert(K.Profiles.Export(both, false))
+	K.Options.Write("ActionBars", "count", 12)
+	local defaults = assert(K.Profiles.Export(both, false))
+	K.Options.Write("Chat", "size", 20)
+	K.Options.Write("ActionBars", "count", 6)
+	local review = assert(K.Profiles.Preview(mixed))
+	assert(review.summary == "ActionBars, Chat", "a shared module at its defaults is part of the review: " .. review.summary)
+	assert(K.Store.Import(review.text))
+	assert(K.Options.Read("Chat", "size") == 12 and K.Options.Read("ActionBars", "count") == 8, "every chosen module arrives, one at its defaults")
+	local reset, why = K.Profiles.Preview(defaults)
+	assert(reset, "a share of modules all at their defaults can be reviewed: " .. tostring(why))
+	assert(K.Store.Import(reset.text) and K.Options.Read("ActionBars", "count") == 12, "and puts them back to their defaults")
+end
 assert(#env._errors == 0, tostring(env._errors[1]))
 
 K.Options.Write("ProfileTools", "review", false)
