@@ -355,6 +355,19 @@ local function TopBar(view)
 	end
 end
 
+local function ShowsClock(view)
+	if not (view and view.frame:IsVisible()) then return false end
+	for _, id in ipairs(view.order) do
+		if id == "time" then return true end
+	end
+	return false
+end
+
+local function PublishClock()
+	local s = ns.Settings().strip
+	K.Setup.Layouts.SetBarClock(running and (s.enabled ~= false and ShowsClock(Strip.view) or ShowsClock(Strip.second)))
+end
+
 function Strip.NewView(parent)
 	local frame = CreateFrame("Frame", nil, parent)
 	local card = CreateFrame("Frame", nil, frame)
@@ -371,6 +384,7 @@ function Strip.NewView(parent)
 		for _, item in pairs(view.items) do
 			ns.Click.Release(item)
 		end
+		PublishClock()
 	end)
 	return view
 end
@@ -1395,6 +1409,7 @@ local function RefreshSecond()
 	view.visible = on and view.frame:IsVisible()
 	PaintSecond(s)
 	ns.Readouts.Sync()
+	PublishClock()
 end
 
 local function RefreshMain()
@@ -1444,10 +1459,15 @@ function Strip.Refresh()
 	if not Strip.view or not running then
 		return
 	end
-	if InCombatLockdown() then stale = true DockAfterCombat() return end
-	stale = false
-	RefreshMain()
-	RefreshSecond()
+	if InCombatLockdown() then
+		stale = true
+		DockAfterCombat()
+	else
+		stale = false
+		RefreshMain()
+		RefreshSecond()
+	end
+	PublishClock()
 end
 
 function Strip.Docked()
@@ -1474,6 +1494,7 @@ function Strip.Reorder()
 		DockAfterCombat()
 	end
 	PaintSecond(s)
+	PublishClock()
 end
 
 function Strip.Dock()
@@ -1578,6 +1599,7 @@ end
 
 function Strip.Disable()
 	running = false
+	PublishClock()
 	local xp = ns.Bars and ns.Bars.views.xp
 	if xp then xp.onCaption = nil end
 	StopTicker()

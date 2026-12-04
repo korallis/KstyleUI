@@ -869,17 +869,10 @@ local function RegisterCallbacks()
 	Callbacks.Register("ClassChanged", MODULE, Map.Refresh)
 	Callbacks.Register("ScaleChanged", MODULE, Map.Refresh)
 	Callbacks.Register("ProfileChanged", MODULE, Map.Refresh)
-	Callbacks.Register("ModuleChanged", MODULE, function(_, module)
-		if module == "DataBars" then ClockChanged() end
-	end)
-	Callbacks.Register("LayoutChanged", MODULE, function(_, key)
-		if key == "databars.strip" then ClockChanged() end
-	end)
+	Callbacks.Register("BarClockChanged", MODULE, ClockChanged)
 	Callbacks.Register("SettingChanged", MODULE, function(_, module, key, value)
-		if module == MODULE then
-			if not Settings.Mirror(key, value) then Map.Refresh() end
-		elseif module == "DataBars" then
-			ClockChanged()
+		if module == MODULE and not Settings.Mirror(key, value) then
+			Map.Refresh()
 		end
 	end)
 end

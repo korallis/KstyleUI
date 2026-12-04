@@ -191,4 +191,47 @@ do
 	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
+-- The minimap clock follows the bar's clock as it shows: a Shown rule that hides the bar returns the minimap clock,
+-- and a second bar showing the time hides it as the first bar does. AB.Hiding runs OnHide as the client does.
+local AB = dofile("Tools/regression/actionbars_env.lua")
+for _, style in ipairs({ "frames", "medallions" }) do
+	local env, K, ns = D.New({ width = 1920, height = 1080, size = "auto", setup = M.Blizzard })
+	AB.Hiding(env)
+	K.Options.Write("HudStyle", "style", style)
+	Load(M.Files(), env)
+	K.Modules.Enable("Minimap")
+	local clock = env._addons.KstyleUI_Minimap.Map.face.clock
+	local view = ns.Strip.view
+	local function Settle()
+		env.RunTimers()
+		D.W.Settle(env)
+		env.RunTimers()
+	end
+	env.SetTarget(true)
+	K.Layout.Update("databars.strip", { shown = "target" })
+	Settle()
+	assert(view.frame:IsShown() and not clock:IsShown(), style .. ": with a target the bar shows the clock")
+	env.SetTarget(false)
+	Settle()
+	assert(not view.frame:IsShown() and not view.visible, style .. ": clearing the target hides the bar and stops its readouts")
+	assert(clock:IsShown(), style .. ": and the minimap clock returns")
+	env.SetTarget(true)
+	Settle()
+	assert(view.frame:IsShown() and view.visible and not clock:IsShown(), style .. ": a new target brings the bar's clock back")
+	K.Layout.Update("databars.strip", { shown = "always" })
+	local second = D.CoreEnv.DeepCopy(ns.Settings().strip.secondModules)
+	for _, entry in ipairs(second) do
+		entry.shown = entry.id == "time"
+	end
+	K.Options.Write("DataBars", "strip.secondModules", second)
+	K.Options.Write("DataBars", "strip.second", true)
+	K.Options.Write("DataBars", "strip.enabled", false)
+	Settle()
+	assert(ns.Strip.second.visible and not clock:IsShown(), style .. ": a second bar showing the time hides the minimap clock")
+	K.Options.Write("DataBars", "strip.second", false)
+	Settle()
+	assert(clock:IsShown(), style .. ": and with no bar showing the time the minimap clock returns")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 print("databars top ok: saved placements, inset, clock, migration and all styles/layouts/screens")

@@ -1411,6 +1411,7 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 end
 
 local DOCK_BAND, dockReach, dockHang = 15, 0, 0
+local barClock = false
 local hangLift, hangFrom, hangQueued = 0, 0, false
 Layouts.DOCK_DROP = 15
 local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
@@ -1432,6 +1433,17 @@ end
 
 function Layouts.DockHang()
 	return dockHang
+end
+
+function Layouts.BarClock()
+	return barClock
+end
+
+function Layouts.SetBarClock(onBar)
+	onBar = onBar == true
+	if onBar == barClock then return end
+	barClock = onBar
+	ns.Callbacks.Fire("BarClockChanged", onBar)
 end
 
 local function Rehang()
