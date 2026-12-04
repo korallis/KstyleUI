@@ -16,7 +16,7 @@ local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "facti
 local AURA_GATES = { "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 local levels, on, awaited, askedAt = {}, {}
 local icons, showing, stamp, buffUnit, hooked = {}, 0, 0
-local gated, held, latched = false, false, false
+local gated, holding, latched = false, nil, false
 
 local function Plain(v)
 	return not Logic.IsSecret(v) and v ~= nil
@@ -163,7 +163,7 @@ local function AurasReadable()
 end
 
 local function AuraReadsOpen()
-	if held or latched then
+	if holding or latched then
 		return false
 	end
 	latched = not AurasReadable()
@@ -359,17 +359,18 @@ local function Activating(state)
 	return type(states) == "table" and Plain(state) and state == states.Activating
 end
 
-local function ReleaseHold()
-	if held then
-		held, latched = false, latched or not AurasReadable()
+local function ReleaseHold(activation)
+	if holding == activation then
+		holding, latched = nil, latched or not AurasReadable()
 		RecheckBuffs()
 	end
 end
 
 local function Hold()
 	if C_Timer and type(C_Timer.After) == "function" then
-		held = true
-		C_Timer.After(0, ReleaseHold)
+		local activation = {}
+		holding = activation
+		C_Timer.After(0, function() ReleaseHold(activation) end)
 	else
 		latched = true
 	end
@@ -396,7 +397,7 @@ local function GateAuras(open)
 	if open == gated then
 		return
 	end
-	gated, held, latched = open, false, false
+	gated, holding, latched = open, nil, false
 	for _, event in ipairs(AURA_GATES) do
 		if open then
 			K.Events.Register(BUFFS, event, OnAuraGate)

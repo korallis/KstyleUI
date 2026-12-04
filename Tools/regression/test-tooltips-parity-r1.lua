@@ -251,6 +251,23 @@ env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.
 assert(#buffs() == 0, "any restriction hides the icons as it starts")
 env.RunTimers()
 assert(#buffs() == 2, "and one that leaves auras readable shows them again once it applies")
+local timerAfter, checks = env.C_Timer.After, {}
+env.C_Timer.After = function(_, fn) checks[#checks + 1] = fn end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.Activating)
+write("buffs.shown", false)
+write("buffs.shown", true)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.PvPMatch, restriction.Activating)
+env.C_Timer.After = timerAfter
+assert(#checks == 3, "each activation queues its own check, got " .. #checks)
+checks[1]()
+hover()
+assert(#buffs() == 0, "a check queued before Player buffs went off and on again releases nothing")
+checks[2]()
+hover()
+assert(#buffs() == 0, "an older activation's check does not release a newer one's hold")
+checks[3]()
+assert(#buffs() == 2, "the newest activation's check shows them again once auras read")
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
 tip:ClearLines()
 s.secretAuras = true
