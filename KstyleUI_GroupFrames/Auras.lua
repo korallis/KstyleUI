@@ -38,7 +38,6 @@ local DISPEL_FILTERS = { PLAYER = "HARMFUL|RAID", GROUP = "HARMFUL|RAID_PLAYER_D
 local ICON_CROP = 0.07
 local SWIPE_ALPHA = 0.65
 local LINE_SLACK = 0.5
-local RETRY_DELAY = 1
 local CONTAINER_LEVEL = 6
 local WASH_ALPHA = 0.16
 local ICON_INSET_LINES = 2
@@ -464,40 +463,43 @@ local function LayoutDispel(wash, ring, owner, chamfer, engine)
 	end
 end
 
+local RESTYLE_WAIT = Settings.MODULE .. ":auraRestyle"
 local pending = setmetatable({}, { __mode = "k" })
-local flushScheduled = false
-local ScheduleFlush, RestyleNow
+local RestyleNow
 
-local function Flush()
-	flushScheduled = false
+local function StopWaiting()
+	K.Events.Unregister(RESTYLE_WAIT, "PLAYER_REGEN_ENABLED")
+	K.Events.Unregister(RESTYLE_WAIT, "ADDON_RESTRICTION_STATE_CHANGED")
+end
+
+local function OnGate()
 	if AurasSecret() then
-		ScheduleFlush()
 		return
 	end
-	for f in pairs(pending) do
-		pending[f] = nil
+	StopWaiting()
+	local work = pending
+	pending = setmetatable({}, { __mode = "k" })
+	for f in pairs(work) do
 		if f.auras or f.buffs or f.indicators then
 			RestyleNow(f)
 		end
 	end
 end
 
-function ScheduleFlush()
-	if flushScheduled then
+local function Defer(f)
+	if not Unit.running then
 		return
 	end
-	if InCombatLockdown() then
-		flushScheduled = true
-		K.Combat.Queue(Flush)
-	elseif C_Timer and C_Timer.After then
-		flushScheduled = true
-		C_Timer.After(RETRY_DELAY, Flush)
+	if next(pending) == nil then
+		K.Events.Register(RESTYLE_WAIT, "PLAYER_REGEN_ENABLED", OnGate)
+		K.Events.Register(RESTYLE_WAIT, "ADDON_RESTRICTION_STATE_CHANGED", OnGate)
 	end
+	pending[f] = true
 end
 
-local function Defer(f)
-	pending[f] = true
-	ScheduleFlush()
+function Auras.Stop()
+	pending = setmetatable({}, { __mode = "k" })
+	StopWaiting()
 end
 
 local function Zoom(icon, zoom)

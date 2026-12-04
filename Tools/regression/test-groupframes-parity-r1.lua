@@ -358,6 +358,7 @@ do
 	K.Options.Write(MODULE, "auras.dispelAlpha", 0.1)
 	assert(f.dispelWash[1]:GetAlpha() == 0.3, "while auras are secret the highlight waits")
 	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	assert(f.dispelWash[1]:GetAlpha() == 0.1, "and applies when they are readable")
 	noErrors(env, K)

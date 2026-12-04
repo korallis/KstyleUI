@@ -144,6 +144,7 @@ do
 	K.Options.Write(MODULE, "auras.timerSize", 9)
 	assert(select(2, p.timer:GetFont()) == 15, "while auras are secret the size waits")
 	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	assert(select(2, p.timer:GetFont()) == 9, "and applies when they are readable")
 	write(env, K, "auras.timerSize", 0)

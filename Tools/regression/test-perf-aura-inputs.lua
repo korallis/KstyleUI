@@ -37,6 +37,7 @@ env._aurasSecret = true
 K.Options.Write("GroupFrames", "party.auraSize", 18)
 assert(#env._errors == 0, "P5c: never inspect or mutate restricted aura buttons to check cached inputs")
 env._aurasSecret = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 env.RunTimers()
 assert(#env._errors == 0, table.concat(env._errors, "\n"))
 print("perf aura inputs ok")

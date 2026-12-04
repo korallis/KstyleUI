@@ -237,6 +237,7 @@ end
 function Frames.Disable()
 	Frames.running = false
 	Follow()
+	ns.Auras.Stop()
 end
 
 K.DevTest.AddCheck("GroupFrames", function()

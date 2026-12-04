@@ -76,6 +76,7 @@ do
 		K.Options.Write(MODULE, "auras.countX", 0)
 		assert(offset(pd.count) == x0, "a change while auras are secret waits")
 		env.C_Secrets.ShouldAurasBeSecret = secret
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 		env.RunTimers()
 		assert(offset(pd.count) ~= x0, "and applies once they are readable")
 	end

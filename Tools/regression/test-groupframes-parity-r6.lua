@@ -149,6 +149,7 @@ do
 	K.Options.Write(MODULE, "indicator1.style", "ICON")
 	assert(p.bar:IsShown() and button._aura.durationBar == p.bar, "a change while auras are secret waits")
 	env.C_Secrets.ShouldAurasBeSecret = secret
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	assert(not p.bar:IsShown() and button._aura.durationBar == nil and p.skin:GetAlpha() == 1 and not p.square:IsShown(), "icon restores the tile once auras are readable")
 	write(env, K, "indicator1.style", "SQUARE")
