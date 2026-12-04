@@ -466,12 +466,18 @@ local function Face(text)
 		return
 	end
 	local current, size, flags = text:GetFont()
-	if faceFlags[text] == nil and not Widgets.IsSecret(flags) then
-		faceFlags[text] = type(flags) == "string" and flags or ""
-	end
+	local own = not Widgets.IsSecret(flags) and type(flags) == "string" and flags or ""
 	local path, _, lineFlags = ns.Style.FontFor(text, "body")
-	local want = ns.Style.InLine(text) and lineFlags or faceFlags[text] or flags
-	if type(path) == "string" and (current ~= path or (flags or "") ~= want) and Plain(size) then
+	local want = own
+	if ns.Style.InLine(text) then
+		if own ~= lineFlags then
+			faceFlags[text] = own
+		end
+		want = lineFlags
+	elseif faceFlags[text] then
+		want, faceFlags[text] = faceFlags[text], nil
+	end
+	if type(path) == "string" and (current ~= path or own ~= want) and Plain(size) then
 		text:SetFont(path, size, want)
 	end
 end
@@ -542,6 +548,10 @@ end
 
 local MENU_LEFT = 9
 
+local function CaptionFont(caption)
+	ns.Style.ApplyFont(caption, "caps", ns.Lumen.Size(caption:GetParent(), ns.Lumen.CAP_SIZE))
+end
+
 local function Caption(z, panel)
 	local frame = z.Frame
 	local bar = IsTable(frame.Border) and frame.Border.TitleBar
@@ -550,7 +560,7 @@ local function Caption(z, panel)
 	end
 	local caption = state.caption
 	if not caption then
-		local Parts, Style, Lumen = ns.Parts, ns.Style, ns.Lumen
+		local Parts = ns.Parts
 		if IsTable(frame.Controls) then
 			Parts.Hush(frame.Controls.Logo)
 		end
@@ -558,7 +568,7 @@ local function Caption(z, panel)
 		caption:SetPoint("LEFT", bar, "LEFT")
 		caption:SetJustifyH("LEFT")
 		caption:SetWordWrap(false)
-		Style.ApplyFont(caption, "caps", Lumen.Size(bar, Lumen.CAP_SIZE))
+		CaptionFont(caption)
 		Widgets.TextColor(caption, "capsGold")
 		state.caption = caption
 		local controls = IsTable(frame.Controls) and frame.Controls or {}
@@ -768,8 +778,8 @@ local function Paint(z)
 	local panel = IsTable(border) and K.Skin.Backdrop(border, { shape = "window", fill = "surface", shadow = true })
 	if panel then
 		panel:Show()
-		Caption(z, panel)
 		ns.Style.LineRoot(z.Frame)
+		Caption(z, panel)
 		state.panel = panel
 		Widgets.Bare(panel, panel.chrome, ns.Style.Line())
 	end
@@ -801,6 +811,7 @@ local function Paint(z)
 			if state.saved and state.panel then
 				Widgets.Bare(state.panel, state.panel.chrome, ns.Style.Line())
 				Text(z.Frame)
+				if state.caption then CaptionFont(state.caption) end
 			end
 			Fonts(z)
 		end })

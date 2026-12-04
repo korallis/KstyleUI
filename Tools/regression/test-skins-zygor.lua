@@ -191,6 +191,10 @@ do
 	local tabs = env.ZygorGuidesViewer.Tabs
 	local tab = tabs.Pool[1].Text
 	assert(tab:GetFont() == path, "a guide tab takes KstyleUI's face")
+	local _, size = tab:GetFont()
+	tab:SetFont(path, size, "THICKOUTLINE")
+	local _, _, flags = tab:GetFont()
+	assert(flags == "THICKOUTLINE", "Zygor's later outline was overridden even though Thin-line cards is off")
 	local before = tab._fontWrites
 	local cost = Budget.Count(env, function()
 		for _ = 1, 100 do
@@ -447,8 +451,18 @@ do
 	local label = zygor.label
 	local path, _, flags = label:GetFont()
 	assert(card.chrome.visible and path == (ns.Style.Font("body")), "off, the Zygor card keeps its glass and the body face")
+	local caption
+	for _, region in ipairs({ zygor.frame.Border.TitleBar:GetRegions() }) do
+		if region.GetText and region:GetText() == "SKYBORNE STARTER (1-13)" then caption = region end
+	end
+	assert(caption, "guide caption is visible")
+	local function capSize() return ns.Lumen.Size(caption:GetParent(), ns.Lumen.CAP_SIZE) end
 	K.Options.Write("Skins", "cards.line", true)
 	env.RunTimers()
+	local captionFace, captionSize, captionFlags = caption:GetFont()
+	assert(captionFace == K.Widgets.LabelFace() and captionFlags == "OUTLINE" and captionSize == capSize(),
+		"the bare guide caption should use the line face and outline at its cap size, got "
+			.. tostring(captionFace) .. " " .. tostring(captionSize) .. " " .. tostring(captionFlags))
 	local now, _, nowFlags = label:GetFont()
 	assert(not card.chrome.visible and card.bareOn and card.bareScrim[1]:IsShown(), "on, the Zygor card is bare")
 	assert(now == K.Widgets.LabelFace() and nowFlags == "OUTLINE", "on, the step text wears the label face, outlined, got " .. tostring(now) .. " " .. tostring(nowFlags))
@@ -457,5 +471,9 @@ do
 	local back, _, backFlags = label:GetFont()
 	assert(card.chrome.visible and not card.bareScrim[1]:IsShown(), "off again, the glass is back")
 	assert(back == path and backFlags == flags, "and Zygor's face and outline, got " .. tostring(back) .. " " .. tostring(backFlags))
+	local capBack, capBackSize, capBackFlags = caption:GetFont()
+	local capsFace, _, capsEdge = ns.Style.Font("caps")
+	assert(capBack == capsFace and capBackSize == capSize() and (capBackFlags or "") == (capsEdge or ""),
+		"and the caption's caps face, size and edge, got " .. tostring(capBack) .. " " .. tostring(capBackSize) .. " " .. tostring(capBackFlags))
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
 end
