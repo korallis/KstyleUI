@@ -57,10 +57,6 @@ end
 
 local BARE_ALPHA, BARE_CORNER, BARE_OUTSET = 0.45, 16, 6
 
--- BareShown(owner): the first show after the bare backing was laid out while its owner was hidden anchors the
--- backing's textures again. A texture anchored while hidden keeps an invalid rect and is not drawn until it is
--- anchored again while visible (the owner's in-game reading of 2026-11-27), and LayoutSlice's cache may skip the
--- anchoring on a later call with the same geometry.
 local function BareShown(owner)
 	if not owner.bareStale then return end
 	owner.bareStale = nil

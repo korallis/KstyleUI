@@ -3048,8 +3048,6 @@ local function ReanchorRegion(region)
 	end
 end
 
--- ReanchorSlice(slice): Reanchor for one nine-slice's own textures, the corners first, for a slice laid out while its
--- owner was hidden and now shown. A slice not yet drawn has nothing to anchor.
 local SLICE_ORDER = { 1, 3, 7, 9, 2, 4, 6, 8, 5 }
 function Widgets.ReanchorSlice(slice)
 	if type(slice) ~= "table" or rawget(slice, "pending") then return end

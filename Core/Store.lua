@@ -1167,8 +1167,6 @@ Store.migrations[50] = function(data)
 	end
 end
 
--- Version 51: Birg's preset switched the consumables bar off until 2026-12-04, when the owner asked for it shown. A
--- profile that picked Birg then and still has the bar off gets it switched on, once; the player's later choice stands.
 Store.migrations[51] = function(data)
 	for _, profile in pairs(data.profiles) do
 		local layout = type(profile) == "table" and profile.Layout
