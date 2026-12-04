@@ -1621,6 +1621,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`.
 | `party.portrait` | toggle | `true` | `true` or `false` | Portraits | Shows each member's portrait beside the bar. |
 | `party.portraitZoom` | slider | `0` | 0 to 0.3, step 0.05 | Portrait zoom | Crops into each portrait so the face fills more of it. |
 | `party.portraitRingAlpha` | slider | `1` | 0 to 1, step 0.05 | Ring opacity | How solid the class ring round each portrait or role ring is. |
+| `party.line` | toggle | `false` | `true` or `false` | Thin-line party frames | Each row shows a medallion disc and the name over a thin health line, like Thin-line frames. |
 | `party.power` | toggle | `true` | `true` or `false` | Power bar | Shows a thin mana, rage or energy bar under the health bar. |
 | `party.powerHeight` | slider | `3` | 1 to 12, step 1 | Power bar height | The height of the power bar in interface units. |
 | `party.textLayout` | dropdown | `"ABOVE"` | `"ABOVE"` Name above the bar, `"INSIDE"` Name on the bar | Name position | Puts the name above the health bar or on it. |

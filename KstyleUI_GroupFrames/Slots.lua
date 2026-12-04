@@ -158,6 +158,15 @@ local function Field(f, w, h)
 		blocked[#blocked + 1] = Box(health.left, health.top - CLEAR, health.width, health.height + CLEAR)
 		fill = nil
 	end
+	if parts.line then
+		local above, under = ns.Line.Room(f, "TOP"), ns.Line.Room(f, "BOTTOM")
+		blocked[#blocked + 1] = Box(health.left, health.top - above, health.width, health.height + above + under)
+		if parts.power then
+			blocked[#blocked + 1] = FromRect(parts.power)
+		end
+		local name = parts.name
+		blocked[#blocked + 1] = Box(name.left, name.top, parts.healthText.right - name.left, parts.rowText)
+	end
 	if parts.overlay then
 		local spot = parts.healthText
 		blocked[#blocked + 1] = Box(spot.left, spot.top, spot.right - spot.left, spot.height)
@@ -291,6 +300,7 @@ local ACROSS = { BOTTOM = "TOP", TOP = "BOTTOM", LEFT = "RIGHT", RIGHT = "LEFT" 
 
 local function LineOn(f, edge)
 	local p, border = Settings.current.prediction, Widgets.Border(f)
+	if f.parts.line then return 0 end
 	if p.shield and p.shieldPlace == edge then return border * p.shieldLines end
 	if p.healAbsorbLine and ACROSS[p.shieldPlace] == edge then return border * (p.healAbsorbLines > 0 and p.healAbsorbLines or p.shieldLines) end
 	return 0
@@ -394,9 +404,10 @@ function Slots.Placements(f)
 		local slot = cfg[Key(i)]
 		local place, bar = { point = slot.position, x = 0, y = 0, size = Widgets.Snap(f, Slots.Size(f, Style.Scaled(f, slot.size))), fits = false }, Bar(f, slot, i)
 		if bar ~= nil then
-			place.bar = Category(slot, f.kind) and bar and not edges[bar.edge] and bar or nil
+			local edge = bar and (f.parts.line and not bar.upright and "LINE" or bar.edge)
+			place.bar = Category(slot, f.kind) and bar and not edges[edge] and bar or nil
 			place.fits = place.bar ~= nil
-			if place.bar then edges[bar.edge] = true end
+			if place.bar then edges[edge] = true end
 		elseif Category(slot, f.kind) then
 			local spot
 			while heal and spots and spots.lane[lane] and Overlaps(spots.lane[lane], heal) do lane, crowded = lane + 1, true end

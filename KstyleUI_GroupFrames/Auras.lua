@@ -171,7 +171,7 @@ local function Fit(f, block)
 	local a = Settings.current.auras
 	if not a.timers or block.cells <= 0 then return block end
 	local geo, border = f.parts, Widgets.Border(f)
-	local floor, ceiling = geo.power and geo.power.top or f.height, Ceiling(f, geo)
+	local floor, ceiling = geo.power and not geo.line and geo.power.top or f.height, Ceiling(f, geo)
 	local drop, size = border + math.max(0, -Widgets.Snap(f, a.timerY)), TimerSize(block.size)
 	local over = block.top + block.height + drop + size * TEXT_LINE - floor
 	if over <= 0 then return block end
@@ -884,7 +884,7 @@ local function PlaceType(f)
 	local d, slot = Settings.current.dispel, f.typeFrame
 	if not slot or d.icon == "NONE" then return end
 	slot:SetFrameLevel(f.highlights:GetFrameLevel() + TEXT_ABOVE)
-	Style.Pin(f, f.typeIcon, d.icon, Widgets.Snap(f, math.min(d.iconSize, f.parts.health.height)), d.x, d.y)
+	Style.Pin(f, f.typeIcon, d.icon, Widgets.Snap(f, math.min(d.iconSize, Style.PinRoom(f))), d.x, d.y)
 end
 
 local function TypeOptions()
@@ -1733,7 +1733,7 @@ local function PaintSample(f, sample)
 		f.sampleType = f.sampleType or f.text:CreateTexture(nil, "OVERLAY")
 		f.sampleType:SetTexture((Tokens.Texture("dispel" .. sample.dispel:sub(1, 1))))
 		f.sampleType:SetVertexColor(own and own.r or 1, own and own.g or 1, own and own.b or 1)
-		Style.Pin(f, f.sampleType, d.icon, Widgets.Snap(f, math.min(d.iconSize, f.parts.health.height)), d.x, d.y)
+		Style.Pin(f, f.sampleType, d.icon, Widgets.Snap(f, math.min(d.iconSize, Style.PinRoom(f))), d.x, d.y)
 	end
 	if f.sampleType then f.sampleType:SetShown(sample.dispel ~= nil and d.icon ~= "NONE") end
 	local dispel = a.dispelHighlight and sample.dispel

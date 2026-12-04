@@ -117,7 +117,7 @@ local function Layout(f, parts, k)
 		PlaceIcon(f, f.role, roleRect, roleSize, cfg.roleX, cfg.roleY)
 		PlaceIcon(f, f.pipEdge, roleRect, roleSize, cfg.roleX, cfg.roleY)
 	else
-		roleSize = Widgets.Snap(f, math.min(roleSize, health.height))
+		roleSize = Widgets.Snap(f, math.min(roleSize, Style.PinRoom(f)))
 		Pin(f, f.role, cfg.rolePlace, roleSize, cfg.roleX, cfg.roleY)
 		Pin(f, f.pipEdge, cfg.rolePlace, roleSize, cfg.roleX, cfg.roleY)
 	end
@@ -135,12 +135,14 @@ local function Layout(f, parts, k)
 	f.assist:ClearAllPoints()
 	f.assist:SetSize(size, size)
 	f.assist:SetPoint("CENTER", f.leader, "CENTER", 0, 0)
-	local own = cfg.readySize > 0 and Widgets.Snap(f, math.min(cfg.readySize, health.height)) or nil
-	local ready, status = own or Widgets.Snap(f, math.min(health.height, k.iconSize * READY_SHARE)), own or 14
+	local room = Style.PinRoom(f)
+	local own = cfg.readySize > 0 and Widgets.Snap(f, math.min(cfg.readySize, room)) or nil
+	local ready, status = own or Widgets.Snap(f, math.min(room, k.iconSize * READY_SHARE)), own or 14
+	local spot = parts.line and parts.portrait or health
 	f.ready:ClearAllPoints()
 	f.ready:SetSize(ready, ready)
-	f.ready:SetPoint("CENTER", f, "TOPLEFT", Widgets.Snap(f, health.left + health.width / 2), -Widgets.Snap(f, health.top + health.height / 2))
-	local statusLeft, statusTop = health.left + health.width / 2 - status / 2, health.top + health.height / 2 - status / 2
+	f.ready:SetPoint("CENTER", f, "TOPLEFT", Widgets.Snap(f, spot.left + spot.width / 2), -Widgets.Snap(f, spot.top + spot.height / 2))
+	local statusLeft, statusTop = spot.left + spot.width / 2 - status / 2, spot.top + spot.height / 2 - status / 2
 	if parts.tidyLanes then
 		local laneSize = f.kind == "party" and 14 or 10
 		local portrait = parts.portrait
@@ -221,7 +223,7 @@ local function Layout(f, parts, k)
 	end
 	if f.combatIcon or cfg.combat then
 		f.combatIcon = f.combatIcon or f.text:CreateTexture(nil, "OVERLAY")
-		Pin(f, f.combatIcon, cfg.combatPlace, Widgets.Snap(f, math.min(cfg.combatSize, health.height)), cfg.combatX, cfg.combatY)
+		Pin(f, f.combatIcon, cfg.combatPlace, Widgets.Snap(f, math.min(cfg.combatSize, Style.PinRoom(f))), cfg.combatX, cfg.combatY)
 	end
 end
 Style.appliers[#Style.appliers + 1] = Layout
