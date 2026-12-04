@@ -2288,23 +2288,11 @@ function Store.Decode(text)
 	return checkPayload(payload)
 end
 
-function Store.CheckImport(text, name)
-	if not db then
-		return nil, NOT_LOADED
+function Store.ImportName(payload, name)
+	if name == nil then
+		return payload.name
 	end
-	local payload, err = Store.Decode(text)
-	if not payload then
-		log("import rejected: " .. err)
-		return nil, err
-	end
-	local target = payload.name
-	if name ~= nil then
-		target, err = validName(name)
-		if not target then
-			return nil, err
-		end
-	end
-	return payload, target
+	return validName(name)
 end
 
 function Store.ApplyImport(payload, name)
@@ -2315,9 +2303,18 @@ function Store.ApplyImport(payload, name)
 end
 
 function Store.Import(text, name)
-	local payload, target = Store.CheckImport(text, name)
+	if not db then
+		return false, NOT_LOADED
+	end
+	local payload, err = Store.Decode(text)
 	if not payload then
-		return false, target
+		log("import rejected: " .. err)
+		return false, err
+	end
+	local target
+	target, err = Store.ImportName(payload, name)
+	if not target then
+		return false, err
 	end
 	return true, Store.ApplyImport(payload, target)
 end
