@@ -39,7 +39,7 @@ local PLACES = {
 	["qol.lootfeed"] = { "BOTTOMLEFT", 17, 163, 318, 144 },
 	["tooltips.anchor"] = { "BOTTOMRIGHT", -17, 175, 180, 24 },
 	["combattext.player"] = { "BOTTOM", -190, 523, 160, 80 },
-	["unitframes.focus"] = { "BOTTOM", 435, 529, 261.25, 76 },
+	["unitframes.focus"] = { "BOTTOM", 435, 529, 261.25, 81 },
 	["unitframes.focustarget"] = { "BOTTOM", 389.38, 488, 170, 34 },
 	["groupframes.party"] = { "BOTTOM", -402.8, 491, 259, 223, tiles = { 1, 9 } },
 	["groupframes.raid"] = { "TOPLEFT", 311, -17, banded = true },

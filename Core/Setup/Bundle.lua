@@ -110,6 +110,8 @@ local ROWS = {
 		{ "Meters", "bareCard", true },
 		{ "Cooldowns", "bars.line", true },
 		{ "Cooldowns", "nameFont", ns.Tokens.FontPath(ns.Tokens.MEDALLIONS_PLATE_NAME_FACE) },
+		{ "UnitFrames", "focus.castbarHeight", 21 },
+		{ "DataBars", "xp.line", true },
 	}),
 }
 

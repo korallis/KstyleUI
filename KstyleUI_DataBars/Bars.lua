@@ -1,4 +1,4 @@
--- Bars.lua: the experience, reputation and honour bars: a track that shows rested experience, the fill, segment ticks, a label in a glass plate on the line, and a tooltip; clean bars with no ornament around them (the overhaul's bible).
+-- Bars.lua: the experience, reputation and honour bars: a track that shows rested experience, the fill, segment ticks, a label in a glass plate on the line, and a tooltip; clean bars with no ornament around them (the overhaul's bible). Thin line (xp.line, Birg's) draws the experience bar under Medallions as the thin-line frames' 2-unit line through the middle of its place, with no black frame, over the dark track.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -269,6 +269,11 @@ end
 
 local function Style(view, s)
 	local fill, track = view.fill, view.track
+	local line = view.def.id == "xp" and s.line == true and Widgets.Medallions()
+	local lineH = line and max(Widgets.Border(view.holder), Widgets.Snap(view.holder, Widgets.LINE_BAR)) or nil
+	fill.opts.height, track.opts.height = lineH, lineH
+	fill:SetLine(line)
+	track:SetLine(line)
 	fill:SetBarTexture(s.texture)
 	track:SetBarTexture(s.texture)
 	local orientation = s.orientation == "VERTICAL" and "VERTICAL" or "HORIZONTAL"
@@ -276,7 +281,7 @@ local function Style(view, s)
 	track:SetOrientation(orientation)
 	fill:SetReverseFill(s.reverse == true)
 	track:SetReverseFill(s.reverse == true)
-	track.barEdge:SetShown(s.border ~= false)
+	track.barEdge:SetShown(s.border ~= false and not line)
 	local strip = view.def.id == "xp" or s.medal == true
 	if view.stripped and not strip then
 		view.stripped = false
@@ -294,11 +299,17 @@ local function Style(view, s)
 		local edge = Widgets.Border(view.holder)
 		for _, bar in ipairs({ track, fill }) do
 			bar:ClearAllPoints()
-			Widgets.Point(bar, "TOPLEFT", view.content, "TOPLEFT", edge, -edge)
-			Widgets.Point(bar, "BOTTOMRIGHT", view.content, "BOTTOMRIGHT", -edge, edge)
+			if line then
+				Widgets.Point(bar, "LEFT", view.content, "LEFT")
+				Widgets.Point(bar, "RIGHT", view.content, "RIGHT")
+				bar:SetHeight(lineH)
+			else
+				Widgets.Point(bar, "TOPLEFT", view.content, "TOPLEFT", edge, -edge)
+				Widgets.Point(bar, "BOTTOMRIGHT", view.content, "BOTTOMRIGHT", -edge, edge)
+			end
 		end
 		view.edge:SetColorTexture(Widgets.Rgba("black", 1))
-		view.edge:Show()
+		view.edge:SetShown(not line)
 		fill:SetInnerEdge(fill:FlatTexture(), "barEdge")
 		if fill.barEdge then
 			fill.barEdge:SetShown(false)

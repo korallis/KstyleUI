@@ -1,4 +1,4 @@
--- CastBar.lua: duration-driven cast bars for player, target, focus and bosses, with icon-free Medallions slabs and 2-unit line bars, the spell under the line, for the thin-line frames.
+-- CastBar.lua: duration-driven cast bars for player, target, focus and bosses, with icon-free Medallions slabs and 2-unit line bars, the spell under the line, for the thin-line frames; under the thin-line frames the focus slab's attached cast takes the same line, the spell under it.
 local _, ns = ...
 
 local K = KstyleUI
@@ -474,6 +474,9 @@ local function Lined(cb)
 end
 
 local function Thin(cb, medallions)
+	if medallions and cb.attached and cb.kind == "focus" and Settings.Module().lineFrames == true then
+		return true
+	end
 	return medallions and not cb.attached and Settings.LINE[cb.kind] == true and Settings.CAST_ELEMENTS[cb.kind] ~= nil and Settings.Form(cb.kind) == "line"
 end
 

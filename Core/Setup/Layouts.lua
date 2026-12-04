@@ -546,6 +546,7 @@ do
 		local units, gap = Layouts.MEDALLIONS_UNITS, ns.Tokens.Size("gapMedium")
 		local b, size = BIRG, OWN_SIZES
 		local focus, mini = { 220 * MOCK_PX, 64 * MOCK_PX }, units.mini
+		local FOCUS_LINE_CAST = 5
 		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
 		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
 		local threatX = EDGE + size.map + GAP
@@ -559,7 +560,7 @@ do
 			["unitframes.target"] = At("BOTTOM", lineX, b.axis - size.line[2] / 2, size.line[1], size.line[2], { 2, b.disc / 2, rise, rise }),
 			["unitframes.pet"] = At("BOTTOM", -smallX, smallY, size.small[1], size.small[2], { b.mini / 2, 2, smallRise, smallRise }),
 			["unitframes.targettarget"] = At("BOTTOM", smallX, smallY, size.small[1], size.small[2], { 2, b.mini / 2, smallRise, smallRise }),
-			["unitframes.focus"] = At("BOTTOM", 435, 529, focus[1], focus[2]),
+			["unitframes.focus"] = At("BOTTOM", 435, 529, focus[1], focus[2] + FOCUS_LINE_CAST),
 			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 488, mini[1], mini[2]),
 			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP + BOSS_RIGHT), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, BOSS_RIGHT, 12, BOSS_TOP }),
 			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),

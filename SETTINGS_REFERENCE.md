@@ -1381,6 +1381,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`.
 | `xp.reverse` | toggle | `false` | `true` or `false` | Fill from the other end | Fills from right to left, or from top to bottom. |
 | `xp.segments` | slider | `10` | 0 to 20, step 1 | Segments | Ticks that split the bar into equal parts. 0 draws none. |
 | `xp.border` | toggle | `true` | `true` or `false` | Frame | Draws the chamfered frame around the bar. |
+| `xp.line` | toggle | `false` | `true` or `false` | Thin line | Medallions: the experience bar is a 2-unit line, like the thin-line frames. |
 | `xp.instrumentText` | toggle | `true` | `true` or `false` | Instrument experience text | Use small muted capitals under the Medallions sockets. Off restores the original face. |
 | `xp.caption` | toggle | `true` | `true` or `false` | Caption under the line | Medallions: the level and rested text under the experience line. |
 | `xp.rested` | toggle | `true` | `true` or `false` | Rested overlay | Shows how far your rested experience reaches past your current experience. |

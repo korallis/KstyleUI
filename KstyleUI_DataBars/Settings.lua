@@ -60,6 +60,7 @@ defaults.xp.segments = XP_SEGMENTS
 defaults.xp.fontSize = 11
 defaults.xp.instrumentText = true
 defaults.xp.caption = true
+defaults.xp.line = false
 defaults.xp.rested = true
 defaults.xp.restedColor = Rgb(Bars.TOKENS.cool, XP_RESTED_ALPHA)
 defaults.xp.questXP = false
@@ -228,6 +229,9 @@ function ns.Schema()
 		rows[#rows + 1] = { type = "slider", key = id .. ".segments", label = L["Segments"], help = L["Ticks that split the bar into equal parts. 0 draws none."], min = 0, max = MAX_SEGMENTS, step = 1 }
 		rows[#rows + 1] = { type = "toggle", key = id .. ".border", label = L["Frame"], help = L["Draws the chamfered frame around the bar."] }
 		if id == "xp" then
+			rows[#rows + 1] = { type = "toggle", key = "xp.line", label = L["Thin line"], help = L["Medallions: the experience bar is a 2-unit line, like the thin-line frames."], showWhen = function()
+				return Widgets.Medallions()
+			end }
 			rows[#rows + 1] = { type = "toggle", key = "xp.instrumentText", label = L["Instrument experience text"], help = L["Use small muted capitals under the Medallions sockets. Off restores the original face."] }
 			rows[#rows + 1] = { type = "toggle", key = "xp.caption", label = L["Caption under the line"], help = L["Medallions: the level and rested text under the experience line."], showWhen = function()
 				return Widgets.Medallions()
