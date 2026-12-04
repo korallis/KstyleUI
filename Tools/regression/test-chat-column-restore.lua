@@ -85,6 +85,8 @@ for _, undock in ipairs({ false, true }) do
 		assert(select(2, one.ScrollToBottomButton:GetPoint(1)) == column, where .. ": the scroll button sits on the column")
 		assert(column:GetAlpha() == 0, where .. ": the column waits for the pointer")
 		env.FCF_UpdateScrollbarAnchors(one)
+		local foot, footTo, footAt = one.ScrollBar:GetPoint(2)
+		assert(foot == "BOTTOMLEFT" and footTo == one and footAt == "BOTTOMRIGHT", where .. ": the game's re-anchor leaves the scroll bar's foot on the window, not the moved button")
 		env.ChatAlertFrame:UpdateAnchors()
 		if undock then
 			env.FCF_UnDockFrame(two)

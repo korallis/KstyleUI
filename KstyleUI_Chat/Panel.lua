@@ -98,6 +98,10 @@ local function Pad()
 	return Widgets.WindowInset()
 end
 
+local function ColumnInset()
+	return Scale.Snap(Pad())
+end
+
 local function ScrollWidth(frame)
 	local bar = frame.ScrollBar
 	if type(bar) ~= "table" or type(bar.GetWidth) ~= "function" then
@@ -591,7 +595,7 @@ function Panel.Place()
 	state.placing = false
 	state.anchors = anchors
 	state.waiting = false
-	if Column.Place(holder, chat, state.settings, g, Scale.Snap(Pad())) then
+	if Column.Place(holder, chat, state.settings, g, ColumnInset) then
 		for _, frame in ipairs(Column.Frames(chat, Panel.strip)) do
 			HookHover(frame)
 		end

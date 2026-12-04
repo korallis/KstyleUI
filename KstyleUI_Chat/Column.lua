@@ -167,8 +167,7 @@ local function Unpin(frame)
 	end
 end
 
-local function Scrolls(chat, on, scale)
-	local column = chat.buttonFrame
+local function Scrolls(column, on, scale, chat)
 	for _, frame in ipairs(Windows.List()) do
 		local button = frame.ScrollToBottomButton
 		if type(button) == "table" and on and frame.isDocked and Resize(button, scale) then
@@ -186,8 +185,7 @@ local function Scrolls(chat, on, scale)
 	return on and kept[chat.ScrollToBottomButton] and chat.ScrollToBottomButton or nil
 end
 
-local function Stack(chat, s, scale)
-	local column = chat.buttonFrame
+local function Stack(column, s, scale, chat)
 	local gap = max(0, tonumber(s.sideSpacing) or 2) / scale
 	local top, bottom, free = Picks(s)
 	for _, icon in ipairs(free) do
@@ -201,7 +199,7 @@ local function Stack(chat, s, scale)
 			above = icon
 		end
 	end
-	local below = Scrolls(chat, s.sideScroll == true, scale) or column
+	local below = Scrolls(column, s.sideScroll == true, scale, chat) or column
 	for i = #bottom, 1, -1 do
 		local icon = bottom[i]
 		if Resize(icon, scale) then
@@ -270,7 +268,7 @@ function Column.Place(holder, chat, s, g, inset)
 		return false
 	end
 	local column, friends, icons = chat.buttonFrame, QuickJoinToastButton, s.sideIcons
-	local side, x = s.sideRight and "RIGHT" or "LEFT", inset / g.k
+	local side, x = s.sideRight and "RIGHT" or "LEFT", inset() / g.k
 	local shown = type(friends) == "table" and not (type(icons) == "table" and icons.friends == false)
 	if type(friends) == "table" then Resize(friends, g.scale) end
 	local top = max(g.top / g.k, (s.tabsAbove and g.divider / g.k or 0) + x + (shown and Number(friends:GetHeight(), 0) * Ratio(friends, holder) / g.k or 0))
@@ -287,7 +285,7 @@ function Column.Place(holder, chat, s, g, inset)
 	end
 	local spot = kept[friends] and Free(s, "QuickJoinToastButton")
 	if spot then Spot(friends, column, spot) end
-	Stack(chat, s, g.scale)
+	Stack(column, s, g.scale, chat)
 	Draggable(s.sideFree == true)
 	return true
 end
