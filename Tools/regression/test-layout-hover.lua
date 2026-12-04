@@ -154,6 +154,23 @@ do
 	assert(reads == 0, "the shared poll reads an element taken off screen: " .. reads)
 end
 
+-- A hover check queued by OnLeave reads no element taken off screen before it runs ---------------------------------------
+
+do
+	local env, K = W.New()
+	local frame = Element(env, K, "Test.Leaving")
+	Enter(env, frame)
+	local reads = 0
+	frame.IsMouseOver = function()
+		reads = reads + 1
+		return false
+	end
+	W.Leave(frame)
+	assert(K.Layout.SetLive("Test.Leaving", false))
+	env.RunTimers()
+	assert(reads == 0, "the queued hover check reads an element taken off screen: " .. reads)
+end
+
 -- The element's OnShow hooks children made while it was hidden ----------------------------------------------------------
 
 do

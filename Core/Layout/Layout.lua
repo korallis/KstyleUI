@@ -1579,7 +1579,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 		end
 		el.over = setmetatable({}, { __mode = "k" })
 		el.checkHover = function()
-			if el.hovered and not StillOver(el) then
+			if el.hovered and IsLive(el) and not StillOver(el) then
 				SetHovered(el, false)
 			end
 		end

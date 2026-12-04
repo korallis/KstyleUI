@@ -404,6 +404,12 @@ do
 	bordered:SetLine(true)
 	bordered:SetLine(false)
 	assert(not bordered.barEdge.hard:IsShown(), "and so does a bar edge the caller hid")
+	local trackless = K.Widgets.StatusBar(K.Scale.Root(), { border = true })
+	trackless.barEdge.track:Hide()
+	trackless:SetLine(true)
+	trackless:SetLine(false)
+	assert(trackless.barEdge.hard:IsShown() and trackless.barEdge.soft:IsShown() and not trackless.barEdge.track:IsShown(),
+		"each region of the bar edge comes back as it was")
 
 	quiet:SetLine(true)
 	quiet:SetSparkShown(true)

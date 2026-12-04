@@ -691,18 +691,22 @@ local function Bare(self)
 	if self.sheen then self:StopSheen() end
 end
 
+local EDGE_REGIONS = { "soft", "hard", "track" }
+
 local function ShownDecorations(self)
-	return {
-		keyline = self.keyline and self.keyline:IsShown(),
-		edge = self.barEdge and self.barEdge.hard:IsShown(),
-		spark = self.spark and self.spark:IsShown(),
-	}
+	local kept = { keyline = self.keyline and self.keyline:IsShown(), spark = self.spark and self.spark:IsShown() }
+	if self.barEdge then
+		for _, region in ipairs(EDGE_REGIONS) do kept[region] = self.barEdge[region]:IsShown() end
+	end
+	return kept
 end
 
 local function GiveBack(self, kept)
 	if self.keyline then self.keyline:SetShown(kept.keyline) end
-	if self.barEdge then self.barEdge:SetShown(kept.edge) end
 	if self.spark then self.spark:SetShown(kept.spark) end
+	if self.barEdge then
+		for _, region in ipairs(EDGE_REGIONS) do self.barEdge[region]:SetShown(kept[region]) end
+	end
 end
 
 Widgets.LINE_BAR = 2

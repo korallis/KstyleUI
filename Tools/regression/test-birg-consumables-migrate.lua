@@ -42,5 +42,10 @@ frames.profiles.Default.HudStyle = { style = "frames" }
 local _, FK = Boot(frames)
 assert(FK.HudStyle.Current() == "frames" and FK.Setup.Bundle.Applied() == "", "the profile is on Frames with no bundle worn")
 assert(FK.Options.Read("ActionBars", "consumables.enabled") == false, "a Birg profile on Frames with the bar off keeps it off")
+local unknown = CoreEnv.DeepCopy(FIXTURE)
+unknown.profiles.Default.HudStyle = { style = "obsolete" }
+local _, UK = Boot(unknown)
+assert(UK.HudStyle.Current() == "medallions", "an unknown saved style reads as Medallions")
+assert(UK.Options.Read("ActionBars", "consumables.enabled") == true, "so the Birg profile gets the bar on as on Medallions")
 assert(#again._errors == 0, "no error")
 print("ok birg consumables migrate: an old Birg profile on Medallions gets the bar on once, and the player's choice stands after")
