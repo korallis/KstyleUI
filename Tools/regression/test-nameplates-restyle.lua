@@ -202,4 +202,62 @@ do
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 
+-- A setting restyles only the plates that show a unit. A pooled plate catches up when the game hands it a unit again,
+-- once and before it shows, and then hangs like the plate that was shown during the change.
+do
+	local env, K, ns = N.New()
+	local plates, restyled = {}, {}
+	for i = 1, 4 do
+		N.Add(env, "nameplate" .. i)
+		local plate = ns.Plates.Get("nameplate" .. i)
+		local restyle = plate.Restyle
+		plate.Restyle = function(self)
+			restyled[i] = (restyled[i] or 0) + 1
+			return restyle(self)
+		end
+		plates[i] = plate
+	end
+	local base = env._bases.nameplate2
+	for i = 2, 4 do
+		N.Remove(env, "nameplate" .. i)
+	end
+	K.Options.Write("Nameplates", "health.width", 140)
+	assert(restyled[1], "the shown plate restyles")
+	assert(not (restyled[2] or restyled[3] or restyled[4]), "pooled plates showing no unit are not restyled")
+	local atShow
+	local show = plates[2].Show
+	plates[2].Show = function(self, ...)
+		atShow = atShow or { restyles = restyled[2], shape = shape(self) }
+		return show(self, ...)
+	end
+	N.Add(env, "nameplate5", nil, { base = base })
+	assert(ns.Plates.Get("nameplate5") == plates[2], "the new unit reuses the pooled plate")
+	assert(atShow and atShow.restyles == 1, "the pooled plate catches up once before it shows, got " .. tostring(atShow and atShow.restyles))
+	assert(atShow.shape == shape(plates[1]), "and shows hanging like the shown plate\n  shown  " .. shape(plates[1]) .. "\n  pooled " .. atShow.shape)
+	assert(restyled[2] == 1, "it restyles once in all, got " .. tostring(restyled[2]))
+	N.Remove(env, "nameplate5")
+	N.Add(env, "nameplate6", nil, { base = base })
+	assert(restyled[2] == 1, "a pooled plate already up to date attaches with no restyle")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
+-- A pooled plate whose catch-up restyle fails stays out of date, so its next attach tries again.
+do
+	local env, K, ns = N.New()
+	N.Add(env, "nameplate1")
+	local plate, base = ns.Plates.Get("nameplate1"), env._bases.nameplate1
+	N.Remove(env, "nameplate1")
+	K.Options.Write("Nameplates", "health.width", 140)
+	local restyle, tries = plate.Restyle, 0
+	plate.Restyle = function(self)
+		tries = tries + 1
+		assert(tries > 1, "a component failed")
+		return restyle(self)
+	end
+	pcall(N.Add, env, "nameplate2", nil, { base = base })
+	N.Remove(env, "nameplate2")
+	N.Add(env, "nameplate3", nil, { base = base })
+	assert(tries == 2, "the next attach retries the failed restyle, tries " .. tries)
+end
+
 print("test-nameplates-restyle: ok")

@@ -56,9 +56,10 @@ local function ApplySecure()
 	local cfg = Settings.Refresh()
 	Register()
 	Restore()
+	Style.BeginPass()
 	Headers.ApplyParty(cfg.party)
 	Headers.ApplyRaid(cfg.raid)
-	Unit.ForEach(Style.Apply)
+	Unit.ForEach(Style.ApplyIfMissed)
 	Restore()
 	Unit.RefreshAll()
 end
@@ -89,7 +90,9 @@ local function Restyle()
 end
 
 local function Rescale()
-	Restyle()
+	if InCombatLockdown() then
+		Restyle()
+	end
 	Frames.Apply()
 end
 
@@ -221,6 +224,7 @@ end
 
 function Frames.Enable()
 	Frames.running = true
+	ns.Auras.Start()
 	Frames.gamepad = Blizzard.GamepadStyle()
 	Settings.Refresh()
 	if InCombatLockdown() then
@@ -237,6 +241,7 @@ end
 function Frames.Disable()
 	Frames.running = false
 	Follow()
+	ns.Auras.Stop()
 end
 
 K.DevTest.AddCheck("GroupFrames", function()

@@ -157,6 +157,7 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 	assert(A.CallCount(button) == before, "nothing on an aura button is touched while auras are secret")
 	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	assert(A.CallCount(button) > before, "the tile restyles once the auras are readable")
 	assert(#env._errors == 0, tostring(env._errors[1]))
@@ -229,8 +230,98 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 	assert(plate.auras._groups.debuffs.frames[1]:GetSize() ~= 32, "the buttons wait")
 	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	assert(plate.auras._groups.debuffs.frames[1]:GetSize() == 32, "and resize once the auras are readable")
+end
+
+-- A restyle waiting for readable auras waits for the restriction to change, with no timer polling it. Turning the
+-- module off leaves nothing waiting. A pooled plate's buttons keep up while auras are readable, so a restricted pull
+-- that reuses the plate shows them at the current size.
+
+do
+	local env, K, ns = N.New()
+	N.Add(env, "nameplate1")
+	local button = ns.Plates.Get("nameplate1").auras._groups.debuffs.frames[1]
+	local checks, ask = 0, env.C_Secrets.ShouldAurasBeSecret
+	env.C_Secrets.ShouldAurasBeSecret = function()
+		checks = checks + 1
+		return ask()
+	end
+	env._aurasSecret = true
+	K.Options.Write("Nameplates", "debuffs.size", 32)
+	assert(button:GetSize() ~= 32, "the buttons wait while auras are secret")
+	K.Modules.Disable("Nameplates")
+	checks = 0
+	assert(pcall(env.RunTimers), "a timer keeps checking the aura restriction after the module turned off")
+	assert(checks == 0, "nothing checks the aura restriction while the module is off")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	env.RunTimers()
+	assert(button:GetSize() ~= 32, "readable auras restyle nothing on the off module's plates")
+	K.Modules.Enable("Nameplates")
+	env.RunTimers()
+	assert(button:GetSize() == 32, "turning the module back on restyles the buttons")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K, ns = N.New()
+	local base = N.Add(env, "nameplate1")
+	local plate = ns.Plates.Get("nameplate1")
+	local button = plate.auras._groups.debuffs.frames[1]
+	env._aurasSecret = true
+	K.Options.Write("Nameplates", "debuffs.size", 32)
+	N.Remove(env, "nameplate1")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	assert(button:GetSize() == 32, "a plate that detached while its buttons waited restyles them once auras are readable")
+	env._aurasSecret = true
+	N.Add(env, "nameplate2", nil, { base = base })
+	assert(ns.Plates.Get("nameplate2") == plate, "the next unit reuses the plate")
+	assert(button:GetSize() == 32, "and a restricted pull shows its buttons at the new size")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K, ns = N.New()
+	local base = N.Add(env, "nameplate1")
+	local plate = ns.Plates.Get("nameplate1")
+	local button = plate.auras._groups.debuffs.frames[1]
+	N.Remove(env, "nameplate1")
+	K.Options.Write("Nameplates", "debuffs.size", 32)
+	assert(button:GetSize() == 32, "a setting restyles a pooled plate's buttons while auras are readable")
+	env._aurasSecret = true
+	env.SetCombat(true)
+	N.Add(env, "nameplate2", nil, { base = base })
+	assert(ns.Plates.Get("nameplate2") == plate, "a restricted pull reuses the pooled plate")
+	assert(button:GetSize() == 32, "and shows its buttons at the new size")
+	assert(#env._errors == 0, "no button is touched while auras are secret: " .. tostring(env._errors[1]))
+	env._aurasSecret = false
+	env.SetCombat(false)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A pooled plate with no aura container has no buttons to restyle, so it never joins the wait.
+do
+	local env, K, ns = N.New()
+	K.Options.Write("Nameplates", "debuffs.enabled", false)
+	N.Add(env, "nameplate1")
+	local plate = ns.Plates.Get("nameplate1")
+	assert(not (plate.auras or plate.kinds), "the case covers a plate with no aura container")
+	N.Remove(env, "nameplate1")
+	local checks, ask = 0, env.C_Secrets.ShouldAurasBeSecret
+	env.C_Secrets.ShouldAurasBeSecret = function()
+		checks = checks + 1
+		return ask()
+	end
+	env._aurasSecret = true
+	K.Options.Write("Nameplates", "health.width", 140)
+	assert(checks == 0, "a pooled plate with no aura container checks the aura restriction, " .. checks .. " times")
+	env._aurasSecret = false
+	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
 -- A container the engine refuses in combat is retried once after combat, not once per event ---------------

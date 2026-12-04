@@ -27,9 +27,10 @@ local byUnit = {}
 local byBase = setmetatable({}, { __mode = "k" })
 local built = {}
 local samples = {}
-local faded = setmetatable({}, { __mode = "k" })
+local alphaToReturn = setmetatable({}, { __mode = "k" })
 local hooked = setmetatable({}, { __mode = "k" })
 local refading = false
+local styleRevision = 0
 local plateFor = { target = nil, focus = nil }
 local plateForWorks = { target = true, focus = true }
 local highlighted = {}
@@ -54,13 +55,34 @@ function Plates.Each(fn, ...)
 	end
 end
 
+local function Restyle(plate)
+	plate:Restyle()
+	plate.styleRevision = styleRevision
+end
+
 local IGNORES_PARENT_ALPHA = { "selectionHighlight" }
 local KEEPS_ALPHA = { "SoftTargetFrame" }
 local childAlpha = setmetatable({}, { __mode = "k" })
 local childIgnored = setmetatable({}, { __mode = "k" })
 
+local function IsReadableAlpha(alpha)
+	return not IsSecret(alpha) and type(alpha) == "number"
+end
+
+local function ReadableAlpha(region)
+	local alpha = region:GetAlpha()
+	return IsReadableAlpha(alpha) and alpha or 1
+end
+
 local function OnBlizzardAlpha(frame, alpha)
-	if refading or not Plates.running or not faded[frame] or not IsSecret(alpha) and alpha == 0 then
+	if refading or not Plates.running or not alphaToReturn[frame] then
+		return
+	end
+	local readable = IsReadableAlpha(alpha)
+	if readable then
+		alphaToReturn[frame] = alpha
+	end
+	if readable and alpha == 0 then
 		return
 	end
 	refading = true
@@ -87,7 +109,9 @@ local function Fade(frame)
 	if not frame then
 		return
 	end
-	faded[frame] = true
+	if alphaToReturn[frame] == nil then
+		alphaToReturn[frame] = ReadableAlpha(frame)
+	end
 	Hook(frame)
 	refading = true
 	frame:SetAlpha(0)
@@ -96,8 +120,7 @@ local function Fade(frame)
 		local child = frame[key]
 		if type(child) == "table" and type(child.SetAlpha) == "function" then
 			if childAlpha[child] == nil then
-				local alpha = child:GetAlpha()
-				childAlpha[child] = not IsSecret(alpha) and type(alpha) == "number" and alpha or 1
+				childAlpha[child] = ReadableAlpha(child)
 			end
 			child:SetAlpha(0)
 		end
@@ -118,11 +141,12 @@ local function Fade(frame)
 end
 
 local function Unfade(frame)
-	if not (frame and faded[frame]) then
+	local nativeAlpha = frame and alphaToReturn[frame]
+	if not nativeAlpha then
 		return
 	end
-	faded[frame] = nil
-	frame:SetAlpha(1)
+	alphaToReturn[frame] = nil
+	frame:SetAlpha(nativeAlpha)
 	for _, key in ipairs(IGNORES_PARENT_ALPHA) do
 		local child = frame[key]
 		local alpha = type(child) == "table" and childAlpha[child]
@@ -275,11 +299,15 @@ local function Attach(unit)
 	local plate = byBase[base]
 	if not plate then
 		plate = ns.NewPlate(base)
+		plate.styleRevision = styleRevision
 		byBase[base] = plate
 		built[#built + 1] = plate
 	end
 	if plate.unit and plate.unit ~= unit and byUnit[plate.unit] == plate then
 		Detach(plate.unit)
+	end
+	if plate.styleRevision ~= styleRevision then
+		Restyle(plate)
 	end
 	byUnit[unit] = plate
 	plate:SetUnit(unit)
@@ -660,9 +688,18 @@ end
 function Plates.RestyleAll()
 	ns.Resource.Sync()
 	Plates.SyncOptions()
-	Plates.Each(function(plate)
-		plate:Restyle()
-	end)
+	styleRevision = styleRevision + 1
+	for i = 1, #built do
+		local plate = built[i]
+		if plate.unit then
+			Restyle(plate)
+		else
+			ns.Auras.RestyleButtons(plate)
+		end
+	end
+	for i = 1, #samples do
+		Restyle(samples[i])
+	end
 end
 
 function Plates.Start()
@@ -699,7 +736,8 @@ function Plates.Stop()
 	for unit in pairs(byUnit) do
 		Detach(unit)
 	end
-	for frame in pairs(faded) do
+	ns.Auras.Stop()
+	for frame in pairs(alphaToReturn) do
 		Unfade(frame)
 	end
 end

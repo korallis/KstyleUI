@@ -421,6 +421,7 @@ do
 	Batch(env, K, { { "indicator1.position", "BOTTOMLEFT" } }, true)
 	eq(one._points[1][1], "TOPRIGHT", "placement waits while auras are secret")
 	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	eq(one._points[1][1], "BOTTOMLEFT", "and lands once they are readable")
 	local plan = ns.Slots.Plan({ category = "HOTS", mine = true, spells = "" })
@@ -489,6 +490,7 @@ do
 	env._aurasSecret = true
 	K.Widgets.RestyleAll()
 	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 	env.RunTimers()
 	eq(runs, 1, "a restyle deferred while auras were secret runs once they are readable")
 	parts.restyleChrome = restyle
