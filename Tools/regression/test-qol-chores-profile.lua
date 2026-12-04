@@ -1,4 +1,4 @@
--- test-qol-chores-profile.lua: a profile change while a chore is part way. Another chore's setting runs the toast and log checks again. A log in its 30-second grace after leaving a dungeon keeps its first deadline when the new profile keeps the grace, and stops at once when the new profile turns automatic logging off; the stale deadline then does nothing. A container that was tried and did not open is passed over after a profile change that keeps opening on, whether its attempt is still outstanding or a bag update already passed it over, and tried again once a profile turns opening off and the next turns it back on.
+-- test-qol-chores-profile.lua: a profile change while a chore is part way. Another chore's setting runs the toast and log checks again. On a profile change the transforms run before the log check, and on start after it. A log in its 30-second grace after leaving a dungeon keeps its first deadline when the new profile keeps the grace, and stops at once when the new profile turns automatic logging off; the stale deadline then does nothing. A container that was tried and did not open is passed over after a profile change that keeps opening on, whether its attempt is still outstanding or a bag update already passed it over, and tried again once a profile turns opening off and the next turns it back on.
 local Q = dofile("Tools/regression/qol_env.lua")
 
 local function record(env, name)
@@ -15,6 +15,13 @@ local function stand(env)
 	local alerts = env.CreateFrame("Frame", "AlertFrame", env.UIParent)
 	env.AlertFrame = alerts
 	alerts:RegisterEvent("SHOW_LOOT_TOAST")
+	env._buffs, env._cancels = {}, {}
+	env.C_Secrets = { ShouldAurasBeSecret = function() return false end }
+	env.C_UnitAuras = { GetBuffDataByIndex = function(unit, i) if unit == "player" then return env._buffs[i] end end }
+	env.CancelUnitBuff = function(_, i)
+		env._cancels[#env._cancels + 1] = env._logging == true
+		table.remove(env._buffs, i)
+	end
 	env.NUM_BAG_SLOTS = 4
 	env._bags = { [0] = { { itemID = 7, hasLoot = true, stackCount = 2, isLocked = false } } }
 	env.C_Item.IsItemBindToAccount = function() return false end
@@ -25,9 +32,12 @@ local function stand(env)
 	}
 end
 
-local function boot(settings)
+local function boot(settings, prepare)
 	local saved = { version = 42, profiles = { Default = { QoL = settings } }, characters = {}, layouts = {}, account = { setupSeen = true }, devlog = {} }
-	local env, K = Q.New({ saved = saved, setup = stand })
+	local env, K = Q.New({ saved = saved, setup = function(env)
+		stand(env)
+		if prepare then prepare(env) end
+	end })
 	if not K.Modules.IsRunning("QoL") then Q.Enable(env, K) end
 	env.RunTimers()
 	env._saved = saved
@@ -133,6 +143,30 @@ do
 	env._instance = { true, "party" }
 	Q.Write(env, K, "autoUnwrap", true)
 	assert(env._logging == true, "another chore's setting checks the log again")
+	clean(env, K)
+end
+
+local SKELETON = 24723
+local BOTH = { enabled = true, hideTransforms = true, autoLog = true, autoLogWhere = "party" }
+
+local function costumed(env)
+	env._instance = { true, "party" }
+	env._buffs = { { spellId = SKELETON, auraInstanceID = 100 } }
+end
+
+-- A profile that turns on both the transforms and the log in a dungeon takes the costume off before the log starts.
+do
+	local env, K = boot({ enabled = true })
+	costumed(env)
+	switch(env, K, "Both", BOTH)
+	assert(#env._cancels == 1 and env._cancels[1] == false and env._logging == true, "the costume comes off before the log starts")
+	clean(env, K)
+end
+
+-- Starting with both on in a dungeon starts the log before the costume comes off.
+do
+	local env, K = boot(BOTH, costumed)
+	assert(#env._cancels == 1 and env._cancels[1] == true and env._logging == true, "the log starts before the costume comes off")
 	clean(env, K)
 end
 
