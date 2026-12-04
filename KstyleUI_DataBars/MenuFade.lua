@@ -11,9 +11,8 @@ ns.MenuFade = MenuFade
 local FADE_DELAY = 0.2
 local HELP_SYSTEM = "MicroButtons"
 
-local rows = {}
 local watched = setmetatable({}, { __mode = "k" })
-local live = false
+local live, revealRows = false, nil
 
 local function Pulsing(target)
 	local pulsing = Call(target.IsPulsing, target)
@@ -46,18 +45,16 @@ local function Editing()
 	return manager ~= nil and Flag(Call(manager.IsEditModeActive, manager), false)
 end
 
-local Reveal, RevealAll
-
 local function Inventory()
 	local element = type(K.Layout.Element) == "function" and K.Layout.Element("bags.inventory")
 	local frame = element and element.frame
 	if frame and not watched[frame] and type(frame.HookScript) == "function" then
 		watched[frame] = true
 		frame:HookScript("OnShow", function()
-			RevealAll()
+			revealRows()
 		end)
 		frame:HookScript("OnHide", function()
-			RevealAll()
+			revealRows()
 		end)
 	end
 	return frame
@@ -120,7 +117,7 @@ local function Spotlight(bar, want)
 	bar.glass:SetAlpha(only and 0 or 1)
 end
 
-function Reveal(bar)
+local function Reveal(bar)
 	if not bar or not live then
 		return
 	end
@@ -138,23 +135,7 @@ function Reveal(bar)
 	bar.fadeTarget = want
 	bar.fadeTween = K.Motion.Tween(content, "SetAlpha", from, want, duration, Tokens.Easing("fade"))
 end
-
 MenuFade.Reveal = Reveal
-
-function RevealAll()
-	for _, bar in ipairs(rows) do
-		Reveal(bar)
-	end
-end
-MenuFade.RevealAll = RevealAll
-
-function MenuFade.RevealSoon()
-	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-		C_Timer.After(0, RevealAll)
-	else
-		RevealAll()
-	end
-end
 
 local function StopWatching(bar)
 	if bar.watch then
@@ -163,7 +144,7 @@ local function StopWatching(bar)
 	end
 end
 
-local function Unfade(bar)
+function MenuFade.Clear(bar)
 	StopWatching(bar)
 	if bar.fadeTween then
 		K.Motion.Stop(bar.fadeTween)
@@ -219,7 +200,6 @@ end
 MenuFade.HoverIn, MenuFade.HoverOut = HoverIn, HoverOut
 
 function MenuFade.Watch(bar)
-	rows[#rows + 1] = bar
 	local content = bar.content
 	content:HookScript("OnEnter", function()
 		HoverIn(bar)
@@ -236,13 +216,10 @@ function MenuFade.Watch(bar)
 	end)
 end
 
-function MenuFade.Start()
-	live = true
+function MenuFade.Start(revealAll)
+	live, revealRows = true, revealAll
 end
 
 function MenuFade.Stop()
 	live = false
-	for _, bar in ipairs(rows) do
-		Unfade(bar)
-	end
 end

@@ -363,6 +363,20 @@ local function Sync(bar)
 	end
 end
 
+local function RevealAll()
+	for _, id in ipairs(ORDER) do
+		MenuFade.Reveal(bars[id])
+	end
+end
+
+local function RevealSoon()
+	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+		C_Timer.After(0, RevealAll)
+	else
+		RevealAll()
+	end
+end
+
 function Menus.SetDock(id, dock, parent, size, rows, inline)
 	local bar = bars[id]
 	if not bar or (bar.dock == dock and bar.dockParent == parent and bar.dockSize == size and bar.dockRows == rows and bar.inline == inline) then
@@ -388,7 +402,7 @@ function Menus.SetDock(id, dock, parent, size, rows, inline)
 	end
 	bar.signature = nil
 	Sync(bar)
-	MenuFade.RevealAll()
+	RevealAll()
 end
 
 local function Soon(id)
@@ -718,23 +732,23 @@ local function InstallHooks()
 		Hook(name, SyncAll)
 	end
 	for _, name in ipairs({ "OpenBag", "CloseBag", "ToggleBag", "OpenAllBags", "CloseAllBags", "ToggleAllBags", "ToggleBackpack" }) do
-		Hook(name, MenuFade.RevealSoon)
+		Hook(name, RevealSoon)
 	end
 	local tips = HelpTip
 	if type(tips) == "table" then
 		for _, method in ipairs({ "Show", "Hide", "HideAllSystem", "Release" }) do
 			if type(tips[method]) == "function" then
-				hooksecurefunc(tips, method, MenuFade.RevealSoon)
+				hooksecurefunc(tips, method, RevealSoon)
 			end
 		end
 	end
 	if type(EventRegistry) == "table" and type(EventRegistry.RegisterCallback) == "function" then
-		EventRegistry:RegisterCallback("EditMode.Enter", MenuFade.RevealAll, Menus)
-		EventRegistry:RegisterCallback("EditMode.Exit", MenuFade.RevealAll, Menus)
+		EventRegistry:RegisterCallback("EditMode.Enter", RevealAll, Menus)
+		EventRegistry:RegisterCallback("EditMode.Exit", RevealAll, Menus)
 	end
 	for _, method in ipairs({ "Enter", "Exit" }) do
 		if type(K.Layout[method]) == "function" then
-			hooksecurefunc(K.Layout, method, MenuFade.RevealAll)
+			hooksecurefunc(K.Layout, method, RevealAll)
 		end
 	end
 end
@@ -750,7 +764,7 @@ end
 function Menus.Enable()
 	YieldMenus()
 	running = true
-	MenuFade.Start()
+	MenuFade.Start(RevealAll)
 	enabling = true
 	InstallHooks()
 	for _, id in ipairs(ORDER) do
@@ -759,7 +773,7 @@ function Menus.Enable()
 		SyncBlizzard(id)
 	end
 	UpdatePortrait()
-	MenuFade.RevealAll()
+	RevealAll()
 	enabling = false
 	if ns.Strip and ns.Strip.view then
 		ns.Strip.Refresh()
@@ -775,6 +789,7 @@ function Menus.Disable()
 			for _, entry in ipairs(bar.entries) do
 				OnLeave(entry.button)
 			end
+			MenuFade.Clear(bar)
 			Sync(bar)
 		end
 		SyncBlizzard(id)
@@ -791,7 +806,7 @@ function Menus.Setting(key)
 		return
 	end
 	if key == "menus.always" then
-		MenuFade.RevealAll()
+		RevealAll()
 		return
 	end
 	local id, field = key:match("^(%a+)%.(.+)$")
@@ -837,7 +852,7 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 	UpdatePortrait()
 end)
 for _, event in ipairs({ "BAG_OPEN", "BAG_CLOSED" }) do
-	ns.Listen(event, MenuFade.RevealSoon)
+	ns.Listen(event, RevealSoon)
 end
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
 	ns.Listen(event, function()
@@ -873,6 +888,6 @@ ns.AddPart({
 			Sync(bars[id])
 			SyncBlizzard(id)
 		end
-		MenuFade.RevealAll()
+		RevealAll()
 	end,
 })

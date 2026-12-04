@@ -609,7 +609,7 @@ local function LineMetrics(view, s)
 	}
 end
 
-local function DockDrop(view, m)
+local function UpdateDockDrop(view, m)
 	local frame, sample = view.frame, m.sample
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, m.h) - PLATE_DROP or 0
 	view.plateDrop = view.deco and PLATE_DROP + view.dockReach or PLATE_DROP
@@ -624,7 +624,7 @@ local function DockDrop(view, m)
 	return view.slab and rise or m.lift
 end
 
-local function LineLimits(view, m, g)
+local function UpdateZoneLimits(view, m, g)
 	local frame = view.frame
 	if view.slab then
 		local layouts = K.Setup.Layouts
@@ -704,14 +704,13 @@ end
 local function AllocateReadout(view, s, m, g, id)
 	local item = view.items[id]
 	local width, value, label, icon, bare = MeasureReadout(view, s, m, item)
-	ShowValue(item, bare)
 	local zone = ReadoutZone(view, m, g, id)
 	local limit = ZoneLimit(view, m, g, zone)
 	local widths, last, hidden = g.widths, g.last, g.hidden
 	local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
 	local gap = joined and not m.seg and Widgets.Snap(view.frame, TextWidth(item.dot, s.fontSize) + 2 * m.dotGap) or 0
 	local overflow = (view.slab or view.rail or g.fit and zone ~= "centre") and (#hidden[zone] > 0 or widths[zone] + gap + width + 2 > limit)
-	g.positions[id] = { zone = zone, offset = widths[zone] + gap, width = width, joined = joined, value = value, label = label, overflow = overflow, icon = icon }
+	g.positions[id] = { zone = zone, offset = widths[zone] + gap, width = width, joined = joined, value = value, label = label, overflow = overflow, icon = icon, bare = bare }
 	if overflow then
 		hidden[zone][#hidden[zone] + 1] = id
 	else
@@ -721,21 +720,28 @@ local function AllocateReadout(view, s, m, g, id)
 	return id .. ":" .. zone .. ":" .. value .. ":" .. label .. (icon and ":i" or "") .. (bare and "b" or "")
 end
 
-local function LineGeometry(view, s, m)
-	local g = {
+local function NewLineGeometry(view)
+	return {
 		positions = {}, widths = { left = 0, centre = 0, right = 0 }, last = {},
 		limits = {}, hidden = { left = {}, right = {} }, captionGap = LABEL_GAP, caption = 0,
 		fit = view.topBar and view == Strip.view,
 	}
-	g.top = DockDrop(view, m)
-	LineLimits(view, m, g)
+end
+
+local function AllocateLine(view, s, m, g)
 	local signature = { tostring(view.slab), tostring(view.deco), tostring(view.topBar), tostring(view.docked), view.frame:GetWidth(), m.h, m.edge, m.unitGap, m.lift, m.dotGap, m.step, g.limits.left or 0, g.limits.right or 0, view.leftInset or 0, view.plateDrop }
-	for _, id in ipairs(LineSequence(view, s, m, g)) do
+	g.sequence = LineSequence(view, s, m, g)
+	for _, id in ipairs(g.sequence) do
 		signature[#signature + 1] = AllocateReadout(view, s, m, g, id)
 	end
 	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) end
 	g.signature = table.concat(signature, "|")
-	return g
+end
+
+local function ShowValues(view, g)
+	for _, id in ipairs(g.sequence) do
+		ShowValue(view.items[id], g.positions[id].bare)
+	end
 end
 
 local function MarkHidden(view, g)
@@ -796,7 +802,11 @@ end
 local function PlaceLine(view, s)
 	local frame = view.frame
 	local m = LineMetrics(view, s)
-	local g = LineGeometry(view, s, m)
+	local g = NewLineGeometry(view)
+	g.top = UpdateDockDrop(view, m)
+	UpdateZoneLimits(view, m, g)
+	AllocateLine(view, s, m, g)
+	ShowValues(view, g)
 	if view.lineLayout == g.signature then return end
 	view.lineLayout = g.signature
 	if view.slab then
