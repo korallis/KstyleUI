@@ -213,10 +213,9 @@ local function AurasSecret()
 end
 
 local function Untransform(event, _, info)
-	if event == "ADDON_RESTRICTION_STATE_CHANGED" then frozen = AurasSecret() end
+	if event == "ADDON_RESTRICTION_STATE_CHANGED" or not frozen then frozen = AurasSecret() end
 	if event == "UNIT_AURA" and not (frozen or Landed(info)) or event ~= nil and event ~= "UNIT_AURA" and not pending then return end
 	pending = true
-	frozen = frozen or AurasSecret()
 	local auras = C_UnitAuras
 	if frozen or ns.Ask(InCombatLockdown) ~= false or type(CancelUnitBuff) ~= "function" or type(auras) ~= "table"
 		or type(auras.GetBuffDataByIndex) ~= "function" then return end
