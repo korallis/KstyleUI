@@ -791,16 +791,13 @@ function Layout.Clamp(key, left, bottom, w, h)
 end
 
 local function TopInsetFor(el, anchor)
-	if not state.topInset or el.key == "databars.strip" or not anchor:match("^TOP") then
+	local inset = state.topInset
+	if not inset or inset == 0 or el.key == "databars.strip" or not anchor:match("^TOP") then
 		return 0
 	end
-	return state.topInset
+	return inset
 end
 
-local function ScreenRect(el, anchor, x, y, w, h)
-	local rw, rh = Layout.RootSize()
-	return G.Rect(anchor, x, y - TopInsetFor(el, anchor), w, h, rw, rh)
-end
 
 local function SavedPosition(el, left, bottom, w, h, anchor)
 	local rw, rh = Layout.RootSize()
@@ -811,7 +808,7 @@ end
 
 local function Place(el, anchor, x, y, w, h, f, pixel)
 	local rw, rh = Layout.RootSize()
-	local left, bottom = ScreenRect(el, anchor, x, y, w, h)
+	local left, bottom = G.Rect(anchor, x, y - TopInsetFor(el, anchor), w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1715,7 +1712,8 @@ local function Patch(el, field, value)
 	if field == "anchor" then
 		if clean ~= s.anchor then
 			local w, h = OnRootSize(el)
-			local left, bottom = ScreenRect(el, s.anchor, s.x, s.y, w, h)
+			local rw, rh = Layout.RootSize()
+			local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), w, h, rw, rh)
 			local _, x, y = SavedPosition(el, left, bottom, w, h, clean)
 			patch.x, patch.y = x, y
 		end
@@ -1789,9 +1787,10 @@ function Layout.Rect(key)
 	if el.preview then return unpack(el.preview) end
 	local w, h = OnRootSize(el)
 	if el.queued and el.left then return el.left, el.bottom, w, h end
+	local rw, rh = Layout.RootSize()
 	local pixel = Scale.Pixel(1)
 	local s = el.settings
-	local left, bottom = ScreenRect(el, s.anchor, s.x, s.y, w, h)
+	local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1819,6 +1818,13 @@ end
 
 function Layout.NearestPosition(key, left, bottom, w, h)
 	return SavedPosition(elements[key], left, bottom, w, h)
+end
+
+function Layout.CheckSaved(key, field, value)
+	local el, check = elements[key], CHECK[field]
+	if el and check then
+		return (check(el, value, false))
+	end
 end
 
 function Layout.Preview(key, left, bottom, w, h, scale)

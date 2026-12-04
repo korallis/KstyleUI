@@ -317,20 +317,30 @@ for _, case in ipairs({
 	{ "databars.strip", { height = "24" } },
 	{ "frames:databars.strip", { height = "24" } },
 	{ "databars.strip", { anchor = 5, x = "0", y = true, width = "wide", height = "24", shown = false } },
+	{ "databars.strip", { height = 1000000 } },
+	{ "databars.strip", { height = 40 }, 30 },
+	{ "databars.strip", { height = 5000 }, 790 },
 }) do
-	local key, entry = case[1], case[2]
+	local key, entry, want = case[1], case[2], case[3] or 22
 	local env, K = D.New({ width = 1920, height = 1080 })
 	K.Options.Write("HudStyle", "style", "frames")
 	K.Options.Write("DataBars", "strip.height", 32)
+	local frame = env.CreateFrame("Frame", nil, K.Scale.Root())
+	frame:SetSize(100, 40)
+	K.Layout.Register(frame, "minimap.main", { anchor = "TOPRIGHT", x = -33, y = -155 })
 	local payload = assert(K.Store.Decode(K.Store.Export()))
 	payload.layout = { [key] = entry }
 	assert(K.Store.Import(D.CoreEnv.CraftLua(payload), "Malformed"), "a layout entry of the wrong types still imports")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "an imported " .. key .. " of the wrong types must not stop reapplying the layout: " .. tostring(env._errors[1]))
-	near(K.Setup.Layouts.TopInset(), 22)
+	near(K.Setup.Layouts.TopInset(), want)
+	near(K.Layout.Get("databars.strip").height, want == 22 and 32 or want + 10)
+	local _, bottom, _, h = K.Layout.Rect("minimap.main")
+	local _, rh = K.Layout.RootSize()
+	near(bottom + h, rh - 155 - want, K.Scale.Pixel(1))
 	assert(K.Setup.Layouts.ActionBarSignature(), "the bar signature reads the checked placement")
 	local saved = D.CoreEnv.DeepCopy(env.KstyleUIDB)
 	local _, reloaded = D.New({ width = 1920, height = 1080, saved = saved })
-	near(reloaded.Setup.Layouts.TopInset(), 22)
+	near(reloaded.Setup.Layouts.TopInset(), want)
 	assert(reloaded.ErrorCount() == 0, "saved " .. key .. " of the wrong types must not stop login")
 end
 print("databars top ok: saved placements, inset, clock, migration and all styles/layouts/screens")
