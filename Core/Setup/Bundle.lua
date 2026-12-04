@@ -122,6 +122,7 @@ local ROWS = {
 		{ "DataBars", "xp.font", LINE_FACE },
 		{ "DataBars", "rep.font", LINE_FACE },
 		{ "DataBars", "honor.font", LINE_FACE },
+		{ "GroupFrames", "party.line", true },
 	}),
 }
 
