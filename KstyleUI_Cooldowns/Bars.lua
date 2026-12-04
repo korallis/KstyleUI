@@ -103,14 +103,12 @@ function BarRow:StyleBar(bar)
 	if countdown then
 		countdown:ClearAllPoints()
 		if line then
-			-- Under the line, its box held to the slot's foot so it never leaves the slot.
 			Widgets.Point(countdown, "TOPRIGHT", status, "BOTTOMRIGHT", 0, -ns.Settings.LINE_TEXT_GAP)
 			Widgets.Point(countdown, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
 		else
 			Widgets.Point(countdown, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
 		end
 		countdown:SetJustifyH("RIGHT")
-		-- Under the line the text hangs from its box's top, 2 units under the line, however tall the slot is.
 		countdown:SetJustifyV(line and "TOP" or "MIDDLE")
 		Style.Font(countdown, current.timerFont, cfg.timerSize, current.timerOutline, "timer")
 		if cfg.timer then

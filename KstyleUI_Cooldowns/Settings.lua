@@ -732,11 +732,6 @@ function Settings.BarColor()
 	return r, g, b, current.bars.fillOpacity
 end
 
--- BarLine(cfg) -> whether KstyleUI's own tracked bars draw as Thin-line bars: the setting on and each bar tall enough
--- for the 2-unit line, a 2-unit gap and the name and time under it in a row of their size plus 3, as the cast bars'
--- line holds its spell. The size is the one the settings ask the text to be drawn at, after the interface font scale
--- (Style.Font); the 3 units are slack for the text floor's rounding and the outline. A shorter bar keeps the square
--- bar. Blizzard's restyled bars measure the font they really hold instead (Reskin.lua's LineFits).
 Settings.LINE_TEXT_GAP = 2
 local LINE_TEXT_EXTRA = 3
 function Settings.BarLine(cfg)

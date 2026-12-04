@@ -11,7 +11,6 @@ ns.Reskin = Reskin
 local ICON_OUTSET = 0
 local LINE_ICON_GAP = 5
 local LINE_TEXT_GAP = 10
--- The text's outline: a pixel above its font and one below.
 local LINE_OUTLINE_PIXELS = 2
 
 local active = {}
@@ -226,7 +225,6 @@ local function SkinIcon(group, item)
 	if group == "buffs" then Reskin.Buff(item) end
 end
 
--- ReadPoints(region) -> the region's anchors as GetPoint gives them, or nil when one reads secret.
 local function ReadPoints(region)
 	local count = region:GetNumPoints()
 	if ns.IsSecret(count) then return nil end
@@ -241,7 +239,6 @@ local function ReadPoints(region)
 	return out
 end
 
--- Place(region, points): the line's own anchoring, which the Anchored hook below leaves alone.
 local placing = false
 local function Place(region, points)
 	placing = true
@@ -255,10 +252,6 @@ local function Place(region, points)
 	if not ok then error(err, 0) end
 end
 
--- Anchored(region, method, point): Blizzard anchored a region the line holds (SetBarContent anchors the bar's LEFT
--- without clearing its points, when Edit Mode's bar content changes or a pooled item is acquired). The call is folded
--- into the anchors kept aside, read back from the region, so leaving the line restores Blizzard's layout as it stands
--- now and never a stale one; then the line's own points go back on.
 local function Anchored(region, method, point)
 	if placing then return end
 	local side = K.Safe.Side(region)
@@ -285,9 +278,6 @@ local function Anchored(region, method, point)
 	if side.linePoints and Widgets.MayMove(side.lineItem or region) then Place(region, side.linePoints) end
 end
 
--- Hold(region, item, points) places a Blizzard bar region by points, its own anchors kept aside on the first move and
--- kept current by Anchored; Hold(region, item) puts them back. Nothing moves while the item may not, or while an anchor
--- reads secret.
 local function Hold(region, item, points)
 	if type(region) ~= "table" or type(region.GetPoint) ~= "function" or not Widgets.MayMove(item) then return false end
 	local side = K.Safe.Side(region)
@@ -317,7 +307,6 @@ local function Hold(region, item, points)
 	return true
 end
 
--- The line's thickness and the gap under it, in the item's own units (unit is Widgets.ScaleFactor(item)).
 local function LineThickness(bar, unit)
 	return math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR / unit))
 end
@@ -326,9 +315,6 @@ local function TextGap(item, unit)
 	return Widgets.Snap(item, Settings.LINE_TEXT_GAP / unit)
 end
 
--- The tallest text Blizzard's bar draws, in the bar's own units: the font size of its name and of its time, each only
--- while Blizzard shows it. Edit Mode's Bar Content decides the name (Icon Only hides it); KstyleUI's own name and time
--- settings never reach Blizzard's bar. A size that cannot be read leaves no room.
 local function DrawnText(bar)
 	local tallest = 0
 	for _, text in ipairs({ bar.Name, bar.Duration }) do
@@ -342,10 +328,6 @@ local function DrawnText(bar)
 	return tallest
 end
 
--- LineFits(item, bar, slot) -> whether a slot `slot` tall holds the line, the gap under it and the text the bar
--- really draws with its outline, a pixel above its font and one below. Everything is measured in the item's own
--- units, as LineBar lays the line out, and counted in whole pixels of them: the font is the one the bar holds, after
--- the text floor, the interface font scale and the item's and the viewer's scales, so it is set before this runs.
 local function LineFits(item, bar, slot)
 	local unit = Widgets.ScaleFactor(item)
 	local pixel = K.Scale.Pixel(1) / unit
@@ -353,8 +335,6 @@ local function LineFits(item, bar, slot)
 	return math.floor(room / pixel + 0.5) >= math.floor(DrawnText(bar) / pixel + 0.5) + LINE_OUTLINE_PIXELS
 end
 
--- Hang(text, on): a text Hold moved under the line hangs from the top of its box, 2 units under the line, however tall
--- the lane below it is; off, once Hold gives its anchors back, Blizzard's own vertical justification comes back.
 local function Hang(text, on)
 	if type(text) ~= "table" or type(text.SetJustifyV) ~= "function" then return end
 	local side = K.Safe.Side(text)
@@ -371,12 +351,6 @@ local function Hang(text, on)
 	end
 end
 
--- LineBar(item, bar, on): Thin-line bars on the restyled bar. On, the black edge goes, the dark track stays under the
--- fill, and the bar is a 2-unit line along the slot's top from the icon's right (the slot's left when Blizzard hides
--- the icon) to its end, with the time under its right end and the name before it, as the cast bars hold their spell.
--- Off, the edge and Blizzard's anchors come back.
--- The width the line's two points give it, set as well: the track's far edge rounds from GetWidth, which can still
--- hold the bar's old width until the new points resolve.
 local function SizeLine(bar, item, icon, gap)
 	local itemWidth, iconWidth = item:GetWidth(), icon and icon:GetWidth() or 0
 	if ns.IsSecret(itemWidth) or ns.IsSecret(iconWidth) or type(itemWidth) ~= "number" or type(iconWidth) ~= "number" then return end
@@ -403,7 +377,6 @@ local function LineBar(item, bar, on)
 	bar:SetHeight(LineThickness(bar, unit))
 	SizeLine(bar, item, iconShown and icon, iconShown and left[4] or 0)
 	local gap = TextGap(item, unit)
-	-- The time and the name under the line, their boxes held to the slot's foot, so no text box leaves its slot.
 	if Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap }, { "BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0 } }) then
 		Hang(bar.Duration, true)
 	end
