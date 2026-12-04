@@ -14,11 +14,13 @@ local WATCH = {
 -- Names(path) -> the functions path defines at the top level, by the line each starts on.
 local function Names(path)
 	local names, n = {}, 0
-	for line in io.lines(path) do
+	local file = assert(io.open(path, "rb"))
+	for line in file:lines() do
 		n = n + 1
 		local name = line:match("^local function ([%w_]+)") or line:match("^function ([%w_.]+)")
 		if name then names[n] = name end
 	end
+	file:close()
 	return names
 end
 
