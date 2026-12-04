@@ -270,6 +270,7 @@ Birg.SECRET_SOURCES = {
 Birg.SECRET_FILES = {
 	"Core/Callbacks.lua",
 	"Core/Layout/Layout.lua",
+	"Core/Layout/Watch.lua",
 	"Core/Scale.lua",
 	"Core/Setup/Bundle.lua",
 	"Core/Setup/EditMode.lua",
@@ -322,6 +323,7 @@ Birg.SECRET_FILES = {
 }
 
 Birg.SECRET_NEW_FILES = {
+	["Core/Layout/Watch.lua"] = true,
 	["Core/Setup/Bundle.lua"] = true,
 	["KstyleUI_ActionBars/SlabEnergy.lua"] = true,
 	["KstyleUI_ActionBars/SlabPower.lua"] = true,
