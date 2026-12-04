@@ -685,6 +685,23 @@ do
 	assert(env._game.rangeChecks[1] == 0, "a bar switched off stops its range checks")
 end
 
+-- Two buttons showing one slot each ask for its range checks and each releases only its own request. Blizzard's
+-- ActionBarButtonRangeCheckFrameMixin does the same (Blizzard_ActionBar/Shared/ActionButton.lua:395-411 at the
+-- pinned 9dc84f0), so its own bars rely on the engine counting requests per slot, as the stub does.
+do
+	local env, K, ns = new()
+	AB.Slot(env, 61, { texture = 1, type = "spell", id = 1 })
+	assert(env._game.rangeChecks[61] == 1, "bar 2 asks for range checks on the page 6 slot it shows")
+	K.Options.Write("ActionBars", "bar1.paging", "[mod:alt] 6; 1")
+	env._game.mod = "alt"
+	env.RunStateDrivers()
+	assert(AB.Button(ns, "bar1", 1).slot == 61 and env._game.rangeChecks[61] == 2, "bar 1 paged onto page 6 asks for the same slot")
+	env._game.mod = nil
+	env.RunStateDrivers()
+	assert(AB.Button(ns, "bar1", 1).slot == 1 and env._game.rangeChecks[61] == 1, "paging bar 1 away keeps bar 2's request")
+	assert(#env._errors == 0, AB.Errors(env))
+end
+
 -- The live preview builds plain icon buttons from the kit and follows the settings.
 do
 	local env, K = new()
