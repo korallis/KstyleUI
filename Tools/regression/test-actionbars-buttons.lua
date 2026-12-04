@@ -685,9 +685,10 @@ do
 	assert(env._game.rangeChecks[1] == 0, "a bar switched off stops its range checks")
 end
 
--- Two buttons showing one slot each ask for its range checks and each releases only its own request. Blizzard's
--- ActionBarButtonRangeCheckFrameMixin does the same (Blizzard_ActionBar/Shared/ActionButton.lua:395-411 at the
--- pinned 9dc84f0), so its own bars rely on the engine counting requests per slot, as the stub does.
+-- Two buttons showing one slot each ask for its range checks and each releases only its own request, as Blizzard's
+-- ActionBarButtonRangeCheckFrameMixin does (Blizzard_ActionBar/Shared/ActionButton.lua:395-411 at the pinned 9dc84f0).
+-- This pins the addon's calls; the stub counts requests per slot as that Blizzard code assumes the engine does, which
+-- only the client can confirm (an in-game check: bar 2's range tint after bar 1 pages away from page 6).
 do
 	local env, K, ns = new()
 	AB.Slot(env, 61, { texture = 1, type = "spell", id = 1 })
