@@ -107,6 +107,7 @@ local ROWS = {
 		{ "Meters", "lineBars", true },
 		{ "UnitFrames", "target.castbarInside", false },
 		{ "Skins", "cards.line", true },
+		{ "Meters", "bareCard", true },
 	}),
 }
 

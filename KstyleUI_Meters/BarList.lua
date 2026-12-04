@@ -1,4 +1,4 @@
--- BarList.lua: the meter card the damage and threat meters share: a section cap with the title and an aside or a fight switch, one row builder for damage and threat, with class-coloured bars, names and amount/share above the bar, and a split that opens under a hovered row, inside the card.
+-- BarList.lua: the meter card the damage and threat meters share: a section cap with the title and an aside or a fight switch, one row builder for damage and threat, with class-coloured bars, names and amount/share above the bar, and a split that opens under a hovered row, inside the card. Bare card (Birg's) hides the card's glass for the bare card's feathered backing.
 local _, ns = ...
 
 local K = KstyleUI
@@ -989,6 +989,7 @@ function List:Restyle()
 	self.nameScale, self.valueScale, self.marker = ns.Get("damage.nameScale"), ns.Get("damage.valueScale"), ns.Get("damage.playerMarker")
 	self.headerExtra = ns.Get("damage.headerHeight") + ns.Get("damage.titleY")
 	PaintFill(self)
+	Widgets.Bare(self.panel, self.panel.chrome, ns.Get("bareCard"))
 	self.plate = ns.Get("nameplateRows")
 	self.line = self.plate and ns.Get("lineBars")
 	self.block = self.plate or self.originalBlock

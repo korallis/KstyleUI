@@ -59,6 +59,12 @@ local BARE_ALPHA, BARE_CORNER, BARE_OUTSET = 0.45, 16, 6
 
 function Widgets.Bare(owner, chrome, on)
 	on = on and true or false
+	if owner.bareOn == on then
+		if on and owner.bareScrim then
+			Widgets.LayoutSlice(owner.bareScrim, owner, BARE_CORNER, BARE_OUTSET, 0)
+		end
+		return on
+	end
 	if chrome then
 		chrome:SetShown(not on)
 	end

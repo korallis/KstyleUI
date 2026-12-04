@@ -1,4 +1,4 @@
--- test-meters-line.lua: Meters > Thin-line bars (lineBars, off by default, greyed while nameplate-style rows are off; Birg's bundle turns it on). On, every nameplate-style meter row (the live damage meter and a threat card, which share the row code with the breakdowns) draws its bar as the thin-line unit frames' 2-unit line: no edge, keyline, lit top line, shade or glass, the dark track under the fill; the name and the amount keep their faces and sizes above the line, the row shrinks to the text and the line with Birg's 22-unit rows, and threat rows still pass clicks to the world; the swing timer, attached (the default and Birg's) or not, draws a 2-unit line at the foot of its place with no inner edge and the time above its right end. Off, or with nameplate-style rows off, every row and the swing bar come back as before.
+-- test-meters-line.lua: Meters > Thin-line bars (lineBars, off by default, greyed while nameplate-style rows are off; Birg's bundle turns it on). On, every nameplate-style meter row (the live damage meter and a threat card, which share the row code with the breakdowns) draws its bar as the thin-line unit frames' 2-unit line: no edge, keyline, lit top line, shade or glass, the dark track under the fill; the name and the amount keep their faces and sizes above the line, the row shrinks to the text and the line with Birg's 22-unit rows, and threat rows still pass clicks to the world; the swing timer, attached (the default and Birg's) or not, draws a 2-unit line at the foot of its place with no inner edge and the time above its right end. Off, or with nameplate-style rows off, every row and the swing bar come back as before. Meters > Bare card (Birg's) drops the damage and threat cards' glass for the bare card's feathered backing, the rows unchanged, and gives the glass back off.
 local M = dofile("Tools/regression/meters_env.lua")
 
 local function near(a, b, tolerance)
@@ -156,6 +156,22 @@ M.Write(env, K, "lineBars", false)
 Restyle()
 M.Tick(env)
 Back("again")
+-- Bare card (Birg's): the damage and threat cards drop their glass for the bare card's feathered backing, rows unchanged.
+assert(K.Options.Default("Meters", "bareCard") == false, "Bare card is off by default")
+for which, list in pairs(LISTS) do
+	assert(list.panel.chrome.visible and not list.panel.bareOn, which .. ": the card starts with its glass")
+end
+M.Write(env, K, "bareCard", true)
+Restyle()
+for which, list in pairs(LISTS) do
+	assert(not list.panel.chrome.visible and list.panel.bareOn and list.panel.bareScrim[1]:IsShown(), which .. ": Bare card: no glass, the soft backing")
+	assert(list.rows[1].frame:IsShown(), which .. ": the rows still show")
+end
+M.Write(env, K, "bareCard", false)
+Restyle()
+for which, list in pairs(LISTS) do
+	assert(list.panel.chrome.visible and not list.panel.bareScrim[1]:IsShown(), which .. ": off, the glass is back")
+end
 assert(#env._errors == 0, "no error: " .. tostring(env._errors[1]))
 assert(K.ErrorCount() == 0, "no addon error")
 print("ok meters line: 2-unit rows and swing line, fonts kept, and back")
