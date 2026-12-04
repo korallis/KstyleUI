@@ -151,7 +151,7 @@ local function Layout(f, parts)
 	end
 	Listen(f, on)
 	if on then
-		local tile, d, bar = f.reminder.tile, Settings.current.dispel, parts.health.height
+		local tile, d, bar = f.reminder.tile, Settings.current.dispel, Style.PinRoom(f)
 		local size, shift = Widgets.Snap(f, math.min(cfg.size, bar)), 0
 		if d.icon == cfg.place then
 			local gap, other = Widgets.Snap(f, Tokens.Size("gapTiny")), Widgets.Snap(f, math.min(d.iconSize, bar))

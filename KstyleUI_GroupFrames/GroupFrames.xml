@@ -18,6 +18,7 @@
 	<Script file="Slots.lua"/>
 	<Script file="Targets.lua"/>
 	<Script file="Medallions.lua"/>
+	<Script file="Line.lua"/>
 	<Script file="AutoLayout.lua"/>
 	<Script file="Extras.lua"/>
 	<Script file="ClickCast.lua"/>

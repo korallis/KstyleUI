@@ -17,6 +17,7 @@ local function TextParent(f, key)
 	return text.above and text[ABOVE_ICONS[key]] and f.textTop or f.text
 end
 local NAME_LINE_EXTRA = 2
+Style.NAME_LINE_EXTRA = NAME_LINE_EXTRA
 local ON_FILL_OUTLINE = "THICKOUTLINE"
 local ON_BAR_OUTLINE = "OUTLINE"
 local LEVEL_SHARE = 0.36
@@ -159,8 +160,13 @@ function Style.Pin(f, region, place, size, x, y)
 	local inset = Widgets.Snap(f, Tokens.Size("gapTiny"))
 	region:ClearAllPoints()
 	if size then region:SetSize(size, size) end
-	region:SetPoint(place, f.health, place, (place:find("LEFT") and inset or place:find("RIGHT") and -inset or 0) + Widgets.Snap(f, x or 0),
+	region:SetPoint(place, f.pinBox or f.health, place, (place:find("LEFT") and inset or place:find("RIGHT") and -inset or 0) + Widgets.Snap(f, x or 0),
 		(place:find("TOP") and -inset or place:find("BOTTOM") and inset or 0) + Widgets.Snap(f, y or 0))
+end
+
+function Style.PinRoom(f)
+	local parts = f.parts
+	return parts.pinRoom or parts.health.height
 end
 
 local function PlaceBar(f, bar, rect)
@@ -379,6 +385,13 @@ function Style.StatusSize(f, size)
 	return f.status and own > 0 and own or size
 end
 
+local function RowTextSize(f, cfg, k)
+	local health = k.healthText ~= "NONE" and k.healthTextSize or 0
+	local status = cfg.status.place == "AUTO" and (cfg.status.size > 0 and cfg.status.size or k.healthTextSize) or 0
+	local size = math.max(health, status)
+	return size > 0 and math.max(size, Widgets.FontSize(f.healthText, size)) or nil
+end
+
 local function PlaceOverlay(f, k, parts)
 	local cfg = Settings.current.text
 	local name, healthText = f.name, f.healthText
@@ -448,7 +461,7 @@ local function PlaceRow(f)
 	local gap = Widgets.Snap(f, Tokens.Size("gapSmall"))
 	local shown = k.healthText ~= "NONE"
 	local status = Style.InRow(f)
-	local onBar = shown and not status and k.healthTextPlace == "BAR"
+	local onBar = shown and not status and k.healthTextPlace == "BAR" and not parts.line
 	local inRow = status or (shown and not onBar)
 	local name, healthText, classLine = f.name, f.healthText, f.classLine
 	local cfg, size = Settings.current.text, Style.StatusSize(f, k.healthTextSize)
@@ -635,12 +648,13 @@ function Style.Apply(f, width, height)
 		laneSize = overlay and math.max(Geometry.LEGIBLE, Widgets.Snap(f, Style.Scaled(f, k.auraSize))) or nil,
 		nameMin = nameMin,
 		healthLine = k.healthTextSize + NAME_LINE_EXTRA,
+		rowSize = RowTextSize(f, cfg, k),
 		pixel = K.Scale.Pixel(1) / Widgets.ScaleFactor(f),
 	})
 	if cfg.names.bottom then Geometry.NamesBelow(parts, height) end
 	if healOut then parts.healRow = Style.HealsOutside(f, k, healOut, width, height) end
 	local bar, powerRect = parts.health, parts.power
-	local behind = cfg.power.behind and powerRect ~= nil
+	local behind = cfg.power.behind and powerRect ~= nil and not parts.line
 	if behind then
 		parts.health = { left = bar.left, top = bar.top, width = bar.width, height = powerRect.top + powerRect.height - bar.top }
 	end
@@ -725,7 +739,7 @@ Style.painters = {}
 
 Style.appliers[1] = function(f, parts)
 	local cfg = Settings.current.names
-	local on = cfg.divider and not parts.nameInside and not (parts.tile and ns.Medallions and ns.Medallions.Active())
+	local on = cfg.divider and not parts.nameInside and not parts.line and not (parts.tile and ns.Medallions and ns.Medallions.Active())
 	if not on then
 		if f.nameDivider then f.nameDivider:Hide() end
 		return

@@ -29,6 +29,9 @@
 -- RENDER_PARITY_R8=1 switches on round 8's: names under the bar (Medallions raid tiles and party rows) and party heal icons
 -- right of the frames past the debuffs, with the first member's three heals shown; =left puts the heals left of the frames, and
 -- =above gives raid frames the name above the bar first, so the row moves under the bar too.
+-- RENDER_GROUP_LINE=1 switches on Thin-line party frames (Birg's party rows: a disc and the name over a 2-unit health line);
+-- =states also gives the first member a shield, an incoming heal and aggro, the second goes offline, the third dies and the
+-- fourth carries a heal absorb.
 -- RENDER_PARTY_SIZE=3 keeps you and the first two members; RENDER_PARTY_RANGE=1 puts the second member out of range.
 -- RENDER_RAID_POWER=1 switches the raid power bar on.
 -- RENDER_GROUP_BUFFS=1 is Baine's v0.3.4 report: a client with no defensive classification, whose defensive slot filters
@@ -202,6 +205,11 @@ return Common.Run(function()
 	if R5 then members[1].healAbsorb = 20 end
 	if R6 then members[1].absorb = 25 end
 	if R7 then members[2].healAbsorb = 20 end
+	if os.getenv("RENDER_GROUP_LINE") == "states" then
+		members[1].absorb, members[1].incoming, members[1].threat, members[2].online = 30, 10, 3, false
+		if members[3] then members[3].dead, members[3].health = true, 0 end
+		if members[4] then members[4].healAbsorb = 15 end
+	end
 	G.SetRoster(env, r3c ~= "solo" and kind or nil, r3c ~= "solo" and members or {}, R6 and kind == "raid" and members[1] or PLAYER)
 	if not K.Modules.IsRunning("GroupFrames") then
 		assert(K.Modules.Enable("GroupFrames"))
@@ -277,6 +285,10 @@ return Common.Run(function()
 		env.RunTimers()
 		env.RunStateDrivers()
 		place(K, "groupframes.tanks", AT[kind][1] + 760, 40)
+	end
+	if os.getenv("RENDER_GROUP_LINE") then
+		K.Options.Write("GroupFrames", "party.line", true)
+		env.RunTimers()
 	end
 	if R8 then
 		for key, value in pairs({ ["names.bottom"] = true, ["raid.textLayout"] = R8 == "above" and "ABOVE" or nil, ["party.buffAnchor"] = R8 == "left" and "LEFT" or "RIGHT" }) do
