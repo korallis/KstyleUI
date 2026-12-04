@@ -228,7 +228,10 @@ function Window.SetFolded(fold)
 	end
 	state.folded = fold
 	if win.SetClipsChildren then win:SetClipsChildren(fold) end
-	if not fold then K.Layout.Restore(Pages.WINDOW_KEY) end
+	if not fold then
+		K.Layout.Restore(Pages.WINDOW_KEY)
+		ns.Changed()
+	end
 end
 
 function Window.Refresh()

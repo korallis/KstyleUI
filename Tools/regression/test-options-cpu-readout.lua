@@ -78,6 +78,21 @@ end)
 assert(renders == 0 and samples == 0, "search results must not refresh each second, rendered " .. renders .. " times and sampled " .. samples .. " metrics")
 assert(env.LiveTickers() == 0, "the ticker stops once a search replaces the About view")
 
+-- Folding the window to its header stops the readout; unfolding brings it back.
+Search("")
+ns.Window.SetFolded(true)
+assert(ns.Window.State().folded, "the window folded")
+samples = 0
+renders = Renders(function()
+	env.RunTickers()
+	settle()
+end)
+assert(renders == 0 and samples == 0 and env.LiveTickers() == 0, "a folded window must not refresh the readout, rendered " .. renders .. " times and sampled " .. samples .. " metrics")
+ns.Window.SetFolded(false)
+settle()
+assert(samples > 0 and env.LiveTickers() == 1, "unfolding samples the readout and starts its ticker again")
+Search("sounds")
+
 -- Back on About the readout samples and ticks again; closing the window stops it.
 Search("")
 assert(samples > 0 and env.LiveTickers() == 1, "clearing the search shows About's readout again")

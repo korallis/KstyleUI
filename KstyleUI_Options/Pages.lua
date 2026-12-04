@@ -1154,7 +1154,7 @@ end
 local cpuTicker
 local function AboutShown()
 	local win, state = ns.Window.Frame(), ns.Window.State()
-	return win ~= nil and win:IsShown() and state.page == "About" and state.query == nil
+	return win ~= nil and win:IsShown() and not state.folded and state.page == "About" and state.query == nil
 end
 
 function Pages.Cpu(metric)

@@ -559,7 +559,7 @@ end
 
 function RefreshCurrent(pane)
 	local frame = pane.current
-	if not frame then
+	if not frame or not pane:IsVisible() then
 		return
 	end
 	local held = pane.held[frame]
@@ -690,7 +690,7 @@ function Preview.Create(parent)
 		self:Layout()
 	end
 	pane.Layout = function(self)
-		if self:Place() and self:IsVisible() then
+		if self:Place() then
 			RefreshCurrent(self)
 		end
 	end
