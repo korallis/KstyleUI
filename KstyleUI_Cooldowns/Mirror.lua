@@ -57,17 +57,26 @@ local function Native(group)
 	Place(group)
 end
 
+local function ApplyPath(group, path)
+	local row, mirrored = rows[group], path == "mirror"
+	if row then
+		if group == "utility" then Tray.Sync(row, mirrored) end
+		if mirrored then row:Apply(Settings.current[group]) end
+		row.holder:SetShown(mirrored)
+		row.content:SetShown(mirrored)
+	end
+	if mirrored then
+		Viewers.Fade(group)
+	else
+		Viewers.Unfade(group)
+		if path == "reskin" then Native(group) end
+	end
+	if row then K.Layout.SetLive(KEYS[group], mirrored) end
+end
+
 local function Fail(group, why)
 	if Path.Fail(group, why) then
-		local row = rows[group]
-		if row then
-			row.content:Hide()
-			if group == "utility" then Tray.Sync(row, false) end
-		end
-		Viewers.Unfade(group)
-		if Path.Get(group) == "reskin" then
-			Native(group)
-		end
+		ApplyPath(group, Path.Get(group))
 		if group == "bars" then Mirror.Custom() end
 	end
 end
@@ -1637,16 +1646,9 @@ function Mirror.Start()
 		if path == "mirror" then
 			mirrored = true
 			aurasMirrored = aurasMirrored or Settings.AURA_GROUPS[group] == true
-			local row = Build(group)
-			if group == "utility" then Tray.Sync(row, Live(group)) end
-			row:Apply(Settings.current[group])
-			row.holder:Show()
-			row.content:Show()
-			Viewers.Fade(group)
-		elseif path == "reskin" then
-			Native(group)
+			Build(group)
 		end
-		if rows[group] then K.Layout.SetLive(KEYS[group], path == "mirror") end
+		ApplyPath(group, path)
 	end
 	if mirrored then
 		for event, fn in pairs(EVENTS) do
