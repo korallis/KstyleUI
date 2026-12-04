@@ -112,14 +112,6 @@ local ROWS = {
 		{ "Cooldowns", "nameFont", ns.Tokens.FontPath(ns.Tokens.MEDALLIONS_PLATE_NAME_FACE) },
 		{ "UnitFrames", "focus.castbarHeight", 21 },
 		{ "DataBars", "xp.line", true },
-		-- The tracked bars' line slot and caption, sized for the text floor after snapping, so the line and its name and
-		-- time fit at every supported screen with Auto size. From 1080 up the floor draws the caption 11 to 21 pixels tall
-		-- whatever its size; 22 units is the slot that holds that under the line where Auto size makes a unit smallest:
-		-- at 1452x1089 a unit is 0.75 pixels, so the slot (16.5 pixels) and the 2-unit line and gap (1.5 each) round
-		-- together, to 17 less 2 and 2 or to 16 less 1 and 1, 13 or 14 pixels of room for 11 and the outline. Below 1080
-		-- there is no floor, the slot is 14 or 15 pixels, and an 8-unit caption fits with pixels to spare. 21 units is too
-		-- short at 1452x1089. Layouts.lua's TRACKED_LINE_BAR follows, and Birg's focus and its target stand 8 higher
-		-- than over the 18-unit bars, 6 over the taller place.
 		{ "Cooldowns", "bars.height", 22 },
 		{ "Cooldowns", "bars.nameSize", 8 },
 		{ "Cooldowns", "bars.timerSize", 8 },

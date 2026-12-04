@@ -561,20 +561,16 @@ do
 			["unitframes.target"] = At("BOTTOM", lineX, b.axis - size.line[2] / 2, size.line[1], size.line[2], { 2, b.disc / 2, rise, rise }),
 			["unitframes.pet"] = At("BOTTOM", -smallX, smallY, size.small[1], size.small[2], { b.mini / 2, 2, smallRise, smallRise }),
 			["unitframes.targettarget"] = At("BOTTOM", smallX, smallY, size.small[1], size.small[2], { 2, b.mini / 2, smallRise, smallRise }),
-			-- The focus and its target stand 6 over the tracked bars' place (its top at 490).
 			["unitframes.focus"] = At("BOTTOM", 435, 537, focus[1], focus[2] + FOCUS_LINE_CAST),
 			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 496, mini[1], mini[2]),
 			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP + BOSS_RIGHT), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, BOSS_RIGHT, 12, BOSS_TOP }),
 			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),
-			-- The thin target cast: 21 units for the line and the spell under it, its top and left end where the 14-unit
-			-- bar's were, 168 wide so the timer at its foot's right end clears the target of target's boss collar.
 			["unitframes.castbar.target"] = At("BOTTOM", 252, 367, 168, 21),
 			["unitframes.resource"] = At("BOTTOM", 0, 318, 120, 14),
 			["meters.swing"] = At("BOTTOM", 0, 296, 220, 14),
 			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),
 			["cooldowns.utility"] = At("BOTTOM", 0, size.tray),
 			["cooldowns.buffs"] = At("BOTTOM", -(109 + 182.6 / 2), 439),
-			-- Two 22-unit line bars and their pitch, from 443, clear of the target's name (its top at 431.5).
 			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443, TRACKED, 2 * TRACKED_LINE_BAR + PITCH),
 			["auras.buffs"] = At("BOTTOMRIGHT", -EDGE, EDGE, 526, 66),
 			["auras.debuffs"] = At("BOTTOM", -(113.6 + 134 / 2), 320, 134, 62),
