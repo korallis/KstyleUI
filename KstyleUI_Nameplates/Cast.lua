@@ -815,8 +815,6 @@ function Component.Restyle(plate)
 	local timeBelow = line and Settings.Get("cast.showTime")
 	if Cast.NameBelow() then
 		ns.Plate.Place(plate.castName, "TOPLEFT", bar, "BOTTOMLEFT", 0, -GAP, state.width, Settings.Get("cast.textSize"))
-		-- Centred or right-aligned, the name spans the bar; with the timer under the line's right end it spans up to the
-		-- timer instead, as a left-aligned one does, and keeps its alignment in that lane.
 		local wide = align ~= "LEFT" and not timeBelow
 		if wide or plate.castWide then plate.castName:SetWidth(wide and Widgets.Snap(plate, opts.width) or 0) end
 		plate.castWide = wide

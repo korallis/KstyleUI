@@ -488,8 +488,6 @@ local function ThinRoom(cb)
 	if issecretvalue(h) or type(h) ~= "number" then
 		return true
 	end
-	-- Half a pixel of slack: an element snapped to the nearest pixel at another screen's scale may come out up to half a
-	-- pixel under the height that holds the line and the row exactly, as Birg's 21-unit target cast does at 32:9 (20.8).
 	local slack = cb.holder and K.Scale.Pixel(1) / Widgets.ScaleFactor(cb.holder) / 2 or 0
 	return h - THIN_GAP - (Settings.FontSize(cb.kind, "cast") + TEXT_EXTRA) >= Widgets.LINE_BAR - slack
 end
@@ -640,7 +638,6 @@ local function LayoutCaption(cb, width, height)
 	local gap = thin and THIN_GAP or CAPTION_GAP[mode]
 	local spare = height - gap - rowH
 	local lineH = thin and math.max(K.Scale.Pixel(1) / Widgets.ScaleFactor(frame), Snap(cb, Widgets.LINE_BAR))
-	-- The thin line's row needs no room check here: ThinRoom gave it room before the form went below the line.
 	local labelOn = inside or thin or spare >= (lineH or BAR_MIN)
 	local barOffset = thin and 0 or Snap(cb, CAPTION_OFFSET[mode])
 	if above then
