@@ -217,4 +217,17 @@ env.C_TaxiMap.GetTaxiNodesForMap = function() return { { name = env.Secret("secr
 assert(#R.Search("secret") == 0, "secret destination names are ignored")
 env.EJ_GetInstanceInfo = nil
 assert(R.DungeonLevels(state.dungeon) == nil, "missing EJ degrades silently")
+-- A profile switch that keeps the skin on but flips Dungeon entrances reconciles Blizzard's filter both ways.
+env, K, _, state = M.New()
+local first = K.Store.ProfileName()
+K.Store.CopyProfile(first, "Entrances off")
+K.Store.SetProfile("Entrances off")
+K.Store.Module("Skins").worldMap.entrances = false
+K.Store.SetProfile(first)
+assert(state.cvar == "1", "the first profile shows entrances")
+K.Store.SetProfile("Entrances off")
+assert(state.cvar == "0", "a profile with entrances off restores the player's own filter")
+K.Store.SetProfile(first)
+assert(state.cvar == "1", "a profile with entrances on takes the filter over again")
+assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("world map destinations, ranges, routes and toggles ok")
