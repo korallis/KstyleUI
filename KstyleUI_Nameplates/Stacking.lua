@@ -100,7 +100,7 @@ function Stacking.Bound(plate, rise)
 	if not frame then
 		return
 	end
-	if Bounding() then
+	if Bounding() and plate.unit then
 		local width, above, height, below = Stacking.Extent(plate)
 		local own, theirs = Plain(plate:GetEffectiveScale()), Plain(frame:GetEffectiveScale())
 		if not (width and own and theirs and own > 0 and theirs > 0) then
