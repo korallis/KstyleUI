@@ -46,13 +46,13 @@ local function RestyleDressPanel(panel)
 	panel:SetFrameLevel(math.max(0, panel:GetParent():GetFrameLevel() - 1))
 end
 
-function Leases.Dress(frame, rise, crest)
+function Leases.Dress(frame, rise)
 	local panel = panels[frame]
 	if not panel then
 		panel = CreateFrame("Frame", nil, frame)
 		panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, rise and Widgets.Snap(panel, Tokens.Size(rise)) or 0)
 		panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-		panel.chrome = Widgets.Chrome(panel, { shape = "panel", fill = "surface", popup = true, ornament = crest and "crest" or nil, inside = crest and {} or nil })
+		panel.chrome = Widgets.Chrome(panel, { shape = "panel", fill = "surface", popup = true })
 		panel.Restyle = RestyleDressPanel
 		RestyleDressPanel(panel)
 		panels[frame] = panel

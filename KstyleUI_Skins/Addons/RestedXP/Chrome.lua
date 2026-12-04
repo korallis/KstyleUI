@@ -66,7 +66,6 @@ local done = setmetatable({}, WEAK)
 local tips = setmetatable({}, WEAK)
 local hooks = {}
 local menu = { active = false, hooked = setmetatable({}, WEAK) }
-local dropped = setmetatable({}, WEAK)
 local state = { rxp = nil, tracked = false, guide = nil, chips = setmetatable({}, WEAK) }
 
 local function Active()
@@ -2047,25 +2046,6 @@ local function DressDialog(global)
 	local titled = IsTable(frame.obj) and Leases.Holder(frame, frame.obj.titletext)
 	if titled and titled.label then
 		Parts.Heading(panel, titled.label, { row = frame.obj.titletext })
-	end
-	local crest = panel.chrome.ornament
-	if crest and crest.inside then
-		for i = #crest.inside, 1, -1 do
-			crest.inside[i] = nil
-		end
-		if titled and titled.label then
-			crest.inside[1] = titled.label
-		end
-		if not dropped[frame] then
-			dropped[frame] = true
-			Hook(frame, "StopMovingOrSizing", "dialog drop " .. tostring(frame), function()
-				local shown = Leases.Panel(frame)
-				if shown and shown:IsShown() then
-					shown.chrome:RestyleOrnament()
-				end
-			end)
-		end
-		panel.chrome:RestyleOrnament()
 	end
 	Leases.UndressOnHide(frame)
 end
