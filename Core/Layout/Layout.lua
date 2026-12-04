@@ -1634,7 +1634,7 @@ function Layout.Remeasure(key)
 	return true
 end
 
-function Layout.RemeasureAtDefaultSize(key)
+function Layout.RemeasureAfterDefaultSizeChange(key)
 	local el = elements[key]
 	local default = el and el.default
 	if default and el.opts.resizable and (default.width ~= el.base.width or default.height ~= el.base.height) then

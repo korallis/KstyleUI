@@ -1998,7 +1998,7 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 				if own then
 					ns.Layout.Refresh(affected)
 				else
-					ns.Layout.RemeasureAtDefaultSize(affected)
+					ns.Layout.RemeasureAfterDefaultSizeChange(affected)
 				end
 			end
 			ns.Widgets.RestyleAll()
