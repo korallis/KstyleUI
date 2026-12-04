@@ -501,7 +501,7 @@ local function Rebuild(group)
 		return true
 	end
 	scratch[group], lists[group] = lists[group], list
-	Lineup.Reorder()
+	Lineup.ForgetOrder()
 	if sources[group] ~= source then
 		sources[group] = source
 		ns.Log(group .. ": " .. #list .. " entries from the " .. source)
@@ -576,7 +576,7 @@ local function ApplySettings(key)
 	Settings.Read()
 	Keys.Reset()
 	barStamp = barStamp + 1
-	Lineup.Reorder()
+	Lineup.ForgetOrder()
 	ListenRules()
 	Mirror.Custom()
 	for _, group in ipairs(GROUPS) do
@@ -719,7 +719,7 @@ local function ProcIcon(row, icon)
 	if ns.IsSecret(eventSpell) then
 		Refresh.Proc(row, icon)
 	elseif entry and (entry.spell == eventSpell or entry.spellID == eventSpell) then
-		Style.SetProc(icon, eventShow and row.cfg.procGlow and Refresh.Glows() and not icon.hushed)
+		Style.SetProc(icon, eventShow and Refresh.ProcAllowed(row, icon))
 	end
 end
 

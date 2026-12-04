@@ -56,7 +56,7 @@ function Lineup.HasCooldowns()
 	return next(cooldownBars) ~= nil
 end
 
-function Lineup.Reorder()
+function Lineup.ForgetOrder()
 	ordered = false
 end
 

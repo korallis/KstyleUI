@@ -406,9 +406,13 @@ local function Overlayed(spell)
 	return ok and not ns.IsSecret(on) and on == true
 end
 
+local function ProcAllowed(row, icon)
+	return row.cfg.procGlow and Glows() and not icon.hushed
+end
+
 local function Proc(row, icon)
 	local entry = icon.entry
-	local on = row.cfg.procGlow and Glows() and entry ~= nil and not icon.hushed and (Overlayed(entry.spell) or (entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
+	local on = ProcAllowed(row, icon) and entry ~= nil and (Overlayed(entry.spell) or (entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
 	Style.SetProc(icon, on)
 end
 
@@ -603,7 +607,7 @@ Refresh.SetDuration = SetDuration
 Refresh.Texture = Texture
 Refresh.SpellCooling = SpellCooling
 Refresh.Rule = Rule
-Refresh.Glows = Glows
+Refresh.ProcAllowed = ProcAllowed
 Refresh.Proc = Proc
 Refresh.Tint = Tint
 Refresh.Cooldown = Cooldown
