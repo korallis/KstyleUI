@@ -842,7 +842,7 @@ local function OpenImport(paste, reason)
 		} })
 end
 
-function Pages.ReviewImport(text, onError)
+function Pages.ReviewImport(text, onError, name)
 	local function Failed(why)
 		if onError then onError(why) else Notify(L["Import failed"], tostring(why)) end
 		return false, why
@@ -876,10 +876,12 @@ function Pages.ReviewImport(text, onError)
 	message = format(message, #labels > 0 and table.concat(labels, ", ") or L["No changes"])
 	if preview.warning then message = message .. "\n\n" .. preview.warning end
 	K.Widgets.Popup({ title = L["Review import"], text = message,
-		editBox = { placeholder = L["Profile name (optional)"], maxLetters = 48 }, buttons = {
+		editBox = { text = name, placeholder = L["Profile name (optional)"], maxLetters = 48 }, buttons = {
 			{ label = L["Cancel"] }, { label = L["Apply"], primary = true, onClick = function(handle)
-				local name = handle:GetText():match("^%s*(.-)%s*$")
-				Pages.ImportProfile(preview.text, name ~= "" and name or nil, onError)
+				local typed = handle:GetText():match("^%s*(.-)%s*$")
+				typed = typed ~= "" and typed or nil
+				if K.Profiles.Stale(preview) then return Pages.ReviewImport(text, onError, typed) end
+				Pages.ImportProfile(preview.text, typed, onError)
 			end },
 		} })
 	return true, preview

@@ -275,6 +275,7 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	if scope == "everything" and includeLayout == false then scope = "settings" end
 	if not selected and scope ~= "everything" and scope ~= "layout" and scope ~= "settings" and not payload.settings[scope] then return nil, L["This profile has no settings for that module."] end
 	local changes, settings, layout = {}, Copy(Store.Profile()), Copy(Store.Layout())
+	local receiving = { settings = Copy(settings), layout = Copy(layout) }
 	if scope ~= "layout" then
 		for module in pairs(settings) do
 			if scope == "everything" or scope == "settings" or scope == module or selected and selected[module] then
@@ -303,7 +304,12 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	local scaleChanged = Store.Module("ProfileTools").scaleWarning and future
 		and ((future.uiScaleGame == true) ~= (current.uiScaleGame == true) or future.uiScaleGame ~= true and (future.uiScaleAuto ~= current.uiScaleAuto or future.uiScaleAuto == false and future.uiScale ~= current.uiScale))
 	return { text = cooldowns and Envelope("everything", encoded, nil, cooldowns) or encoded, changes = changes, summary = #changes > 0 and table.concat(changes, ", ") or L["No changes"],
-		warning = scaleChanged and L["This import changes your interface size. Review Size in General after applying."] or nil }
+		warning = scaleChanged and L["This import changes your interface size. Review Size in General after applying."] or nil, receiving = receiving }
+end
+
+function Profiles.Stale(preview)
+	local receiving = preview.receiving
+	return not (Equal(receiving.settings, Store.Profile()) and Equal(receiving.layout, Store.Layout()))
 end
 
 local function ImportEditMode(chunks, name)
