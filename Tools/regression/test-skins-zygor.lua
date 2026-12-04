@@ -463,6 +463,11 @@ do
 	assert(captionFace == K.Widgets.LabelFace() and captionFlags == "OUTLINE" and captionSize == capSize,
 		"the bare guide caption should use the line face and outline at its cap size, got "
 			.. tostring(captionFace) .. " " .. tostring(captionSize) .. " " .. tostring(captionFlags))
+	local setFont, writes = caption.SetFont, 0
+	caption.SetFont = function(...) writes = writes + 1; return setFont(...) end
+	for _ = 1, 3 do caption:SetText(caption:GetText()) end
+	caption.SetFont = setFont
+	assert(writes == 0, "setting the same guide title again writes no font, got " .. writes)
 	local now, _, nowFlags = label:GetFont()
 	assert(not card.chrome.visible and card.bareOn and card.bareScrim[1]:IsShown(), "on, the Zygor card is bare")
 	assert(now == K.Widgets.LabelFace() and nowFlags == "OUTLINE", "on, the step text wears the label face, outlined, got " .. tostring(now) .. " " .. tostring(nowFlags))
