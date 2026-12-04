@@ -301,7 +301,7 @@ In game: check left/right click and Escape inside and outside combat, missing He
 | `SlabJewels.lua` | The Medallions hub's [resource jewels](#resource-jewels): combo points or holy power as gems on the ring |
 | `SlabHawks.lua` | The Medallions hub's [hawk perches](#hawk-perches): a hunter's Summon Hawk hawks and their timers on the ring |
 | `SlabStorm.lua` | The Medallions hub's [storm orbs](#storm-orbs): a shaman's Lightning Shield charges as orbs circling the emblem |
-| `SlabRanged.lua` | The [ranged crest trackers](#ranged-crest-trackers): a hunter's, mage's and warlock's rows and their own builders |
+| `SlabRanged.lua` | The [ranged crest trackers](#ranged-crest-trackers): a hunter's, mage's and warlock's rows and their own builders, each binding its piece's painter, the events it paints on and its motion step (`Paints`) |
 | `SlabVigil.lua`, `SlabGrove.lua`, `SlabStormforged.lua` | The priest's, druid's and shaman's [healer trackers](#healer-trackers) |
 | `Bindings.lua` | Keybind mirroring and the hotkey text |
 | `Keybind.lua` | Hover overlays, the Save/Discard panel and staged game bindings |
