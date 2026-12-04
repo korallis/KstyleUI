@@ -347,6 +347,16 @@ local function Each(list, fn)
 	end
 end
 
+local function Piece(owner, method, ...)
+	K.Call(ns[owner][method], ...)
+end
+
+local function Pieces(calls)
+	for _, call in ipairs(calls) do
+		Piece(call[1], call[2])
+	end
+end
+
 local function BuildParticles(hub)
 	local list = {}
 	for i = 1, PARTICLES do
@@ -696,7 +706,7 @@ local function Build()
 	Slab.crest = crest
 	local function Crowned()
 		if state.split then
-			ns.SlabCrown.Update()
+			Piece("SlabCrown", "Update")
 			Slab.Relisten()
 		end
 	end
@@ -715,7 +725,7 @@ local function Build()
 		})
 		K.Layout.SetLive(RAIL_KEY, false)
 		rail:HookScript("OnShow", function()
-			if Slab.RailFree() and not ns.SlabMedals.Locked() then ns.SlabTrackers.Update() end
+			if Slab.RailFree() and not ns.SlabMedals.Locked() then Piece("SlabTrackers", "Update") end
 		end)
 		Slab.rail = rail
 	end
@@ -760,8 +770,8 @@ end
 
 local function SizeBadge(hub)
 	BadgeAlpha(hub)
-	ns.SlabPower.Size()
-	ns.SlabEnergy.Size()
+	Piece("SlabPower", "Size")
+	Piece("SlabEnergy", "Size")
 	local numbered = ns.Config("hubNumber") ~= false
 	if not numbered and Pinned() then
 		return
@@ -893,9 +903,9 @@ local function Animate()
 	local changed = rest ~= state.rest
 	state.rest = rest
 	if changed then
-		ns.SlabMedals.Rest()
+		Piece("SlabMedals", "Rest")
 	end
-	ns.SlabEnergy.Update()
+	Piece("SlabEnergy", "Update")
 	if not (Slab.Allows("ambient") and K.Store.Module("Medallions").ambient ~= false and Slab.HubShown()) then
 		Motionless()
 		return
@@ -946,10 +956,10 @@ function Slab.Relisten()
 		Wake()
 	end
 	if state.built then
-		ns.SlabJewels.Update()
-		ns.SlabStorm.Update()
+		Piece("SlabJewels", "Update")
+		Piece("SlabStorm", "Update")
 	end
-	ns.SlabTrackers.Relisten()
+	Piece("SlabTrackers", "Relisten")
 end
 
 local function Edges(frame)
@@ -1038,7 +1048,7 @@ function Slab.KeepCrest()
 	place.scale = scale
 	local before = K.Layout.Saved(CREST_KEY)
 	K.Layout.Update(CREST_KEY, place)
-	ns.CrestShow.Keep(K.Layout.Saved(CREST_KEY) or place, before)
+	Piece("CrestShow", "Keep", K.Layout.Saved(CREST_KEY) or place, before)
 	local shrink = hs / rs / look / scale
 	if shrink < 1 then return shrink end
 end
@@ -1063,7 +1073,7 @@ local BAR_GATE = "local self = control\n" .. GATE
 
 local function Gated(gate)
 	state.gated = not gate:IsShown()
-	if ns.SlabCrown then ns.SlabCrown.Update() end
+	if ns.SlabCrown then Piece("SlabCrown", "Update") end
 	Slab.Relisten()
 end
 
@@ -1169,7 +1179,7 @@ function Leave(hub)
 		return
 	end
 	state.crisp, state.placed = false, nil
-	ns.SlabEnergy.Size()
+	Piece("SlabEnergy", "Size")
 	Widgets.Own(function()
 		hub:SetSize(state.ring, state.ring)
 		if hub:GetParent() == Slab.crest then
@@ -1237,10 +1247,10 @@ function Slab.CrestMoved()
 			end
 		end
 	end
-	ns.Totems.Update()
+	Piece("Totems", "Update")
 	if state.split then
-		ns.SlabCrown.Update()
-		if ns.Travel then ns.Travel.Refresh() end
+		Piece("SlabCrown", "Update")
+		Piece("Travel", "Refresh")
 	end
 end
 
@@ -1265,7 +1275,7 @@ function Slab.Relay()
 	OnCrest(Slab.hub)
 	SizeCrest(Slab.hub)
 	SizeBadge(Slab.hub)
-	ns.SlabTrackers.Update()
+	Piece("SlabTrackers", "Update")
 end
 
 function Slab.Badge()
@@ -1285,11 +1295,21 @@ function Slab.RailFree()
 	return Slab.rail ~= nil and crest ~= nil and crest.rail == "free" and ns.Stored("crestRail") ~= false and state.built and not faded[Slab.hub]
 end
 
+local HIDDEN_PIECES = {
+	{ "SlabRings", "Update" }, { "SlabEffects", "UpdateCap" }, { "SlabJewels", "Update" }, { "SlabHawks", "Update" }, { "SlabStorm", "Update" },
+	{ "SlabTrackers", "Update" }, { "SlabTarget", "Update" }, { "SlabCrown", "Update" }, { "Totems", "Update" }, { "SlabPower", "Update" },
+	{ "SlabEnergy", "Update" },
+}
+local SHOWN_PIECES = {
+	{ "SlabEffects", "UpdateCap" }, { "SlabJewels", "Update" }, { "SlabHawks", "Update" }, { "SlabStorm", "Update" }, { "SlabTrackers", "Update" },
+	{ "SlabTarget", "Update" }, { "SlabCrown", "Update" }, { "Totems", "Update" }, { "SlabRings", "Update" }, { "SlabPower", "Update" },
+}
+
 local function HideHub()
 	K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
 	RailLive(false)
 	if not state.built then
-		ns.Totems.Update()
+		Piece("Totems", "Update")
 		return
 	end
 	Seat(false)
@@ -1300,7 +1320,7 @@ local function HideHub()
 		Unfaded(hub)
 		hub:Hide()
 	end
-	if ns.Travel then ns.Travel.Refresh() end
+	Piece("Travel", "Refresh")
 	if K.Effects and K.Effects.Ambient then
 		K.Effects.Ambient("hub", nil, nil)
 	end
@@ -1312,17 +1332,7 @@ local function HideHub()
 		sweep.anim:Stop()
 		sweep:SetAlpha(0)
 	end)
-	ns.SlabRings.Update()
-	ns.SlabEffects.UpdateCap()
-	ns.SlabJewels.Update()
-	ns.SlabHawks.Update()
-	ns.SlabStorm.Update()
-	ns.SlabTrackers.Update()
-	ns.SlabTarget.Update()
-	ns.SlabCrown.Update()
-	ns.Totems.Update()
-	ns.SlabPower.Update()
-	ns.SlabEnergy.Update()
+	Pieces(HIDDEN_PIECES)
 end
 
 local function Hide()
@@ -1364,17 +1374,8 @@ local function Light(cfg, pinned)
 	end
 	Animate()
 	Slab.PlaceSides(true, cfg)
-	ns.SlabEffects.UpdateCap()
-	ns.SlabJewels.Update()
-	ns.SlabHawks.Update()
-	ns.SlabStorm.Update()
-	ns.SlabTrackers.Update()
-	ns.SlabTarget.Update()
-	ns.SlabCrown.Update()
-	ns.Totems.Update()
-	ns.SlabRings.Update()
-	ns.SlabPower.Update()
-	if ns.Travel then ns.Travel.Refresh() end
+	Pieces(SHOWN_PIECES)
+	Piece("Travel", "Refresh")
 	local listen = Slab.CrestVisible() and K.Events.Register or K.Events.Unregister
 	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
 end
@@ -1559,7 +1560,7 @@ function Slab.SetCombat(on)
 		end)
 	end
 	Animate()
-	if on then ns.SlabEnergy.Surge("combat") end
+	if on then Piece("SlabEnergy", "Surge", "combat") end
 end
 
 function Slab.InCombat()
@@ -1572,7 +1573,7 @@ function Slab.Pulse()
 	end
 	Play(Slab.hub.crest.pulse)
 	Play(Slab.hub.glyphs.flash)
-	ns.SlabEnergy.Kick()
+	Piece("SlabEnergy", "Kick")
 end
 
 function Slab.LevelUp(level)
@@ -1587,7 +1588,7 @@ function Slab.LevelUp(level)
 	end
 	if Moving() then
 		Slab.PaintPlaque(true)
-		ns.SlabEffects.LevelUp(hub, hub.burst.play, hub.burst.stop)
+		Piece("SlabEffects", "LevelUp", hub, hub.burst.play, hub.burst.stop)
 		Play(hub.caption.anim)
 		Play(hub.shock.anim)
 	end
@@ -1769,25 +1770,25 @@ function Slab.SyncCrest()
 		K.Events.Register(OWNER, "PLAYER_REGEN_DISABLED", OnCombat)
 		K.Events.Register(OWNER, "PLAYER_REGEN_ENABLED", OnCombat)
 		K.Events.Register(OWNER, "PLAYER_LEVEL_UP", OnLevel)
-		ns.Travel.Enable()
-		ns.SlabEffects.Enable()
+		Piece("Travel", "Enable")
+		Piece("SlabEffects", "Enable")
 	else
 		for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED" }) do
 			K.Events.Unregister(OWNER, event)
 		end
-		ns.SlabEffects.Disable()
+		Piece("SlabEffects", "Disable")
 	end
 	for _, name in ipairs(CREST_OWNERS) do
-		ns[name].SetEnabled(on)
+		Piece(name, "SetEnabled", on)
 	end
 	if not on then
 		HideHub()
-		ns.Travel.Disable()
+		Piece("Travel", "Disable")
 		if state.built and state.enabled and ns.running then
 			K.Widgets.ReloadPrompt(L["The crest is hidden. Reload to free its memory."])
 		end
 	end
-	ns.SlabGlyphs.Update()
+	Piece("SlabGlyphs", "Update")
 end
 
 local function OnStyle()
