@@ -433,20 +433,26 @@ do
 	clean(env, K)
 end
 
--- A log the player stopped inside stays off for the rest of that visit; the next visit, or turning the option on again, logs again.
+-- A log the player stopped inside stays off for the rest of that visit; the next visit, another instance, or turning the option on again, logs again.
 do
 	local env, K = boot()
+	env.GetInstanceInfo = function() return "", env._instance[2], 0, "", 0, 0, false, env._instance[3] end
 	Q.Write(env, K, "autoLog", true)
-	env._instance = { true, "raid" }
+	env._instance = { true, "raid", 409 }
 	env.FireEvent("PLAYER_ENTERING_WORLD")
 	env.LoggingCombat(false)
 	env.FireEvent("ZONE_CHANGED_NEW_AREA")
 	assert(env._logging == false, "a new area in the same raid leaves the stopped log off")
-	Q.Write(env, K, "autoLogWhere", "all")
-	assert(env._logging == false, "a settings change in the same raid leaves the stopped log off")
+	Q.Write(env, K, "autoLogWhere", "party")
+	Q.Write(env, K, "autoLogWhere", "raid")
+	assert(env._logging == false, "changing which instances log and back, in the same raid, leaves the stopped log off")
+	env._instance = { true, "raid", 469 }
+	env.FireEvent("PLAYER_ENTERING_WORLD")
+	assert(env._logging == true, "another raid reached without leaving logs again")
+	env.LoggingCombat(false)
 	env._instance = { false, "none" }
 	env.FireEvent("ZONE_CHANGED_NEW_AREA")
-	env._instance = { true, "raid" }
+	env._instance = { true, "raid", 469 }
 	env.FireEvent("PLAYER_ENTERING_WORLD")
 	assert(env._logging == true, "the next visit logs again")
 
