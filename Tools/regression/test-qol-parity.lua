@@ -443,13 +443,23 @@ do
 	env.LoggingCombat(false)
 	env.FireEvent("ZONE_CHANGED_NEW_AREA")
 	assert(env._logging == false, "a new area in the same raid leaves the stopped log off")
+	env._instance = { true, "raid" }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	env._instance = { true, "raid", 409 }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	assert(env._logging == false, "an instance ID that cannot be read for a moment leaves the stopped log off")
 	Q.Write(env, K, "autoLogWhere", "party")
 	Q.Write(env, K, "autoLogWhere", "raid")
 	assert(env._logging == false, "changing which instances log and back, in the same raid, leaves the stopped log off")
 	env._instance = { true, "raid", 469 }
 	env.FireEvent("PLAYER_ENTERING_WORLD")
 	assert(env._logging == true, "another raid reached without leaving logs again")
+	env._instance = { true, "raid" }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
 	env.LoggingCombat(false)
+	env._instance = { true, "raid", 469 }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	assert(env._logging == false, "a stop made while the instance ID could not be read holds once it can")
 	env._instance = { false, "none" }
 	env.FireEvent("ZONE_CHANGED_NEW_AREA")
 	env._instance = { true, "raid", 469 }

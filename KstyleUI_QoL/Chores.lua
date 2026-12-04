@@ -48,6 +48,10 @@ local function Visit(inside)
 	return id or true
 end
 
+local function Moved(from, to)
+	return to == nil or from ~= true and to ~= true and from ~= to
+end
+
 local function Check(now)
 	if type(LoggingCombat) ~= "function" or type(IsInInstance) ~= "function" then return end
 	if not hooked then
@@ -56,7 +60,11 @@ local function Check(now)
 	end
 	local inside, kind = IsInInstance()
 	visit = Visit(inside)
-	if declined ~= visit or not (ns.running and ns.Get("autoLog")) then declined = nil end
+	if declined and (Moved(declined, visit) or not (ns.running and ns.Get("autoLog"))) then
+		declined = nil
+	elseif declined == true then
+		declined = visit
+	end
 	local where = ns.Get("autoLogWhere")
 	local want = ns.running and ns.Get("autoLog") and ns.True(inside) and not ns.IsSecret(kind) and (where == "all" or kind == where or where == "both" and (kind == "raid" or kind == "party"))
 	if want then logToken = logToken + 1 end
