@@ -1,9 +1,10 @@
--- test-consumables-off.lua: a Consumables bar switched off reads no bags, docks nowhere and clears its item shortcuts, and switched on again, even in combat, reads afresh; item metadata arriving in a burst rescans the bags once, and only for items the bar waits on.
+-- test-consumables-off.lua: a Consumables bar switched off reads no bags, docks nowhere, paints no key label, stays faded in layout mode and clears its item shortcuts, and switched on again, even in combat, reads afresh; item metadata arriving in a burst rescans the bags once, only for items the bar waits on, and not again after a restart has read them.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local MYSTERY, OTHER, TRAVEL = 90002, 90003, 6948
 local bag, loaded, uses, reads = { 118, MYSTERY }, {}, { [TRAVEL] = false }, 0
 local env, K, ns = AB.New({ setup = function(e)
+	e.UnitLevel = function() return 60 end
 	e.C_Container = {
 		GetContainerNumSlots = function(index) return index == 0 and #bag or 0 end,
 		GetContainerItemInfo = function(_, slot)
@@ -67,6 +68,20 @@ env.RunTimers()
 assert(scans == 1 and restyles == 1, "a burst of metadata rescans and lays out the bar once, scanned " .. scans .. " and laid out " .. restyles .. " times")
 assert(#C.selected == 2, "the item whose metadata arrived joins the bar")
 
+-- Metadata queued before the bar restarts does not rescan the bags the restart already read.
+loaded[MYSTERY] = false
+env.FireEvent("BAG_UPDATE_DELAYED")
+loaded[MYSTERY] = true
+env.FireEvent("GET_ITEM_INFO_RECEIVED", MYSTERY, true)
+K.Options.Write("ActionBars", "consumables.enabled", false)
+K.Options.Write("ActionBars", "consumables.enabled", true)
+local afterRestart = scans
+env.RunTimers()
+assert(scans == afterRestart, "queued metadata rescanned after the bar had already restarted, scanned " .. scans - afterRestart .. " more times")
+assert(#C.selected == 2, "the restarted bar still holds the item whose metadata arrived")
+K.Options.Write("ActionBars", "consumables.fade", true)
+assert(C.target == 0, "a faded bar rests at its faded opacity")
+
 -- Switched off: the shortcuts are cleared, the header hides and nothing reads the bags.
 K.Options.Write("ActionBars", "consumables.enabled", false)
 assert(shortcut:GetAttribute("item") == nil, "switching the bar off clears its secure item shortcut")
@@ -95,6 +110,18 @@ local docks = #AB.W.Calls(C.holder, "ClearAllPoints")
 K.Callbacks.Fire("LayoutChanged", "unitframes.player")
 env.RunTimers()
 assert(#AB.W.Calls(C.holder, "ClearAllPoints") == docks, "a bar that is off does not dock to a moved player frame")
+
+local paints, setHotkey = 0, first.SetHotkey
+first.SetHotkey = function(...)
+	paints = paints + 1
+	return setHotkey(...)
+end
+env.FireEvent("UPDATE_BINDINGS")
+first.SetHotkey = setHotkey
+assert(paints == 0, "a bar that is off repaints no key label, painted " .. paints .. " times")
+K.Layout.Enter()
+assert(C.target == 0, "layout mode does not fade in a bar that is off")
+K.Layout.Exit()
 
 -- Switched back on: one fresh scan picks up what changed while it was off.
 bag = { 13446 }

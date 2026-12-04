@@ -23,7 +23,7 @@ local function Reveal()
 		local bar = ns.bars[def.key]
 		if bar then bar:RefreshFade() end
 	end
-	if ns.Consumables.header then ns.Consumables:RefreshFade() end
+	ns.Consumables:RefreshFade()
 end
 
 local function Quick(_, on)

@@ -5,7 +5,8 @@ local K, C = KstyleUI, setmetatable(ns.Consumables, { __index = ns.BarClass })
 local OWNER, KEY = "ActionBarsConsumables", "consumables.bar"
 local holder, header, backing
 local buttons, selected, counts = {}, {}, {}
-local queued, applying, dirty, live, listening, refreshQueued = false, false, true, false, false, false
+local queued, applying, dirty, live, listening = false, false, true, false, false
+local pendingRefresh
 C.buttons = buttons
 local INVENTORY_EVENTS = {
 	BAG_UPDATE_DELAYED = "Refresh", PLAYER_LEVEL_UP = "Refresh", SPELL_UPDATE_COOLDOWN = "Update", BAG_UPDATE_COOLDOWN = "Update",
@@ -18,6 +19,10 @@ local function Wanted() return ns.running == true and Config().enabled == true e
 C.hovered, C.alpha, C.target = 0, 1, 1
 C.setAlpha = function(frame, value) frame:SetAlpha(value); C.alpha = value end
 C.checkFade = function() C:CheckFade() end
+
+function C:RefreshFade()
+	if live then ns.BarClass.RefreshFade(self) end
+end
 
 local targets = {}
 
@@ -33,6 +38,7 @@ local function PaintKey(b)
 end
 
 function C.Bindings(family)
+	if not live then return end
 	for _, b in ipairs(buttons) do
 		Hint(b, family)
 		PaintKey(b)
@@ -147,6 +153,7 @@ local function Listen(on)
 	end
 	if not on then
 		dirty = true
+		pendingRefresh = nil
 		C.ForgetTravelUses()
 	end
 end
@@ -263,15 +270,15 @@ function C.Refresh()
 	C.Apply()
 end
 
-local function RefreshQueued()
-	refreshQueued = false
-	C.Refresh()
-end
-
 function C.QueueRefresh()
-	if refreshQueued then return end
-	refreshQueued = true
-	C_Timer.After(0, RefreshQueued)
+	if pendingRefresh then return end
+	local function Run()
+		if pendingRefresh ~= Run then return end
+		pendingRefresh = nil
+		C.Refresh()
+	end
+	pendingRefresh = Run
+	C_Timer.After(0, Run)
 end
 
 function C.Enable()
