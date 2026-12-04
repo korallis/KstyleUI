@@ -602,7 +602,7 @@ function Card:FitNote(room)
 		while Over(table.concat(letters, "", from)) do
 			local best
 			for _, at in ipairs(breaks) do
-				if at > from and not Over(Piece(from, at)) then best = at end
+				if at > from + 1 and not Over(Piece(from, at)) then best = at end
 			end
 			if not best then
 				for at = from + 1, #letters do
