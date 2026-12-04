@@ -1,4 +1,4 @@
--- StatusBar.lua: the status bar, with a texture, a background framed by a dark keyline or the square bar edge (a black pixel, then one of 45 percent black, round a dark track) that bordered bars and skinned Blizzard bars share, an optional spark and sheen, and values that only reach the engine's setters.
+-- StatusBar.lua: the status bar, with a texture, a background framed by a dark keyline or the square bar edge (a black pixel, then one of 45 percent black, round a dark track) that bordered bars and skinned Blizzard bars share, an optional spark and sheen, the thin-line finish (SetLine), and values that only reach the engine's setters.
 local _, ns = ...
 
 local Widgets = ns.Widgets
@@ -460,7 +460,7 @@ function Bar:PlaceInnerEdge()
 	local thickness = self:EdgeLine()
 	local px = Widgets.Snap(self, Scale.Pixel(math.max(thickness, 1)) / Widgets.ScaleFactor(self))
 	local token = self.innerEdgeToken or "black"
-	local show = self.innerEdgeOn == true and thickness > 0
+	local show = self.innerEdgeOn == true and thickness > 0 and not self.lineOn
 	for i = 1, 4 do
 		Widgets.Tint(edge[i], token)
 		edge[i]:SetShown(show)
@@ -515,7 +515,7 @@ function Bar:PlaceBacking()
 	backing:ClearAllPoints()
 	backing:SetAllPoints(self)
 	Widgets.Tint(backing, "black", BACKING_ALPHA)
-	backing:SetShown(self.backingOn == true)
+	backing:SetShown(self.backingOn == true and not self.lineOn)
 end
 
 function Bar:SetTrackBacking(on)
@@ -596,7 +596,7 @@ end
 
 function Bar:SetSparkShown(shown)
 	if self.spark then
-		self.spark:SetShown(shown)
+		self.spark:SetShown(shown and not self.lineOn)
 	end
 end
 
@@ -611,7 +611,7 @@ function Bar:PlaceFillCursor()
 		return
 	end
 	local thickness = self:EdgeThickness()
-	local show = self.fillCursorOn == true and thickness > 0
+	local show = self.fillCursorOn == true and thickness > 0 and not self.lineOn
 	local fill = self:GetStatusBarTexture()
 	if not show or not fill then
 		cursor:Hide()
@@ -660,7 +660,7 @@ local function SheenDistance(self)
 end
 
 function Bar:PlaySheen(loop)
-	if not self.sheenAnim or not Motion.Slides() then
+	if not self.sheenAnim or not Motion.Slides() or self.lineOn then
 		return
 	end
 	self.sheenMove:SetOffset(SheenDistance(self), 0)
@@ -677,6 +677,37 @@ function Bar:StopSheen()
 		self.sheen:Hide()
 		self.sheenLooping = false
 	end
+end
+
+local function Bare(self)
+	if self.keyline then self.keyline:Hide() end
+	if self.barEdge then self.barEdge:SetShown(false) end
+	if self.lit then
+		self.lit:Hide()
+		self.shade:Hide()
+	end
+	if self.spark then self.spark:Hide() end
+	if self.sheen then self:StopSheen() end
+end
+
+Widgets.LINE_BAR = 2
+
+function Bar:SetLine(on)
+	on = on == true
+	if (self.lineOn == true) == on then
+		return
+	end
+	self.lineOn = on
+	if on then
+		self.lineGlass, self.glassMode = self.glassMode, nil
+	else
+		self.glassMode, self.lineGlass = self.lineGlass, nil
+		if self.lit then
+			self.lit:Show()
+			self.shade:Show()
+		end
+	end
+	self:Restyle()
 end
 
 function Bar:Restyle()
@@ -727,6 +758,9 @@ function Bar:Restyle()
 	self:PlaceInnerEdge()
 	self:PlaceGlass()
 	self:PlaceFillCursor()
+	if self.lineOn then
+		Bare(self)
+	end
 end
 
 function Widgets.StatusBar(parent, opts)

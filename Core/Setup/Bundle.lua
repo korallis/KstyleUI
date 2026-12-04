@@ -103,6 +103,7 @@ local ROWS = {
 		{ "Meters", "swing.label", false },
 		{ "Auras", "buffs.timers", false },
 		{ "Rest", "panels.pet", true },
+		{ "Nameplates", "lineBars", true },
 	}),
 }
 

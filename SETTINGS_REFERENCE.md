@@ -2341,6 +2341,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`.
 | `range.alpha` | slider | `0.5` | 0.1 to 1, step 0.05 | Out of range opacity | How visible enemy plates out of range are. |
 | `range.spell` | text | `""` | text, up to 40 letters | Range spell | The spell whose range is checked. Blank uses your interrupt. |
 | `font` | font | `""` | one of choice list 3 (end of this file) | Font | The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading. |
+| `lineBars` | toggle | `false` | `true` or `false` | Thin-line bars | Draws health and cast bars as 2-unit lines like the thin-line frames; clicks keep the full height. |
 | `health.width` | slider | `156.75` | 80 to 240, step 1 | Width | The width of the health bar, in interface units. |
 | `health.texture` | texture | `"Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"` | a texture name | Bar texture | The texture the bar is filled with. |
 | `health.height` | slider | `12` | 6 to 24, step 1 | Bar height | The height of each bar, in interface units. |

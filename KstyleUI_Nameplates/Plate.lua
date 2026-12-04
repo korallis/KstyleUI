@@ -483,16 +483,25 @@ function Plate:Restyle()
 
 	local health = self.health
 	health:ClearAllPoints()
-	health:SetPoint("TOPLEFT", self, "TOPLEFT")
 	local barW, barH = Widgets.Snap(self, w), Widgets.Snap(self, h)
+	local line = Settings.Get("lineBars")
+	self.bandH, self.lineBars = barH, line
+	if line then
+		opts.height = Widgets.LINE_BAR
+		barH = math.max(Pixel(self), Widgets.Snap(self, Widgets.LINE_BAR))
+		Place(health, "LEFT", self, "LEFT", 0, 0, barW, barH, barW, self.bandH)
+	else
+		health:SetPoint("TOPLEFT", self, "TOPLEFT")
+	end
 	self.barW, self.barH = barW, barH
 	local orientation = Settings.Get("health.orientation")
 	health:SetOrientation(orientation)
 	health.vertical = orientation == "VERTICAL"
 	health:SetReverseFill(Settings.Get("health.reverse"))
 	health:SetBarTexture(Settings.Get("health.texture"))
+	health:SetFinish(line and "line" or nil)
 	health:Restyle()
-	local bare = not Settings.Get("health.border")
+	local bare = not Settings.Get("health.border") or line
 	if bare or self.healthBare then
 		self.healthBare = bare
 		if bare then health.under.edgeSoft:Hide() end
@@ -681,10 +690,10 @@ function Plate:LayoutName()
 	name:SetWidth(0)
 	if self.nameOnly then
 		name:SetJustifyH("CENTER")
-		Place(name, "CENTER", self, "CENTER", 0, 0, nil, nil, self.barW, self.barH)
+		Place(name, "CENTER", self, "CENTER", 0, 0, nil, nil, self.barW, self.bandH or self.barH)
 	else
 		name:SetJustifyH("CENTER")
-		Place(name, "BOTTOM", health, "TOP", 0, NAME_GAP + (self.subtitleRoom or 0), nil, nil, self.barW, self.barH)
+		Place(name, "BOTTOM", self.lineBars and self or health, "TOP", 0, NAME_GAP + (self.subtitleRoom or 0), nil, nil, self.barW, self.bandH or self.barH)
 	end
 	local sub = self.subtitle
 	if sub then
@@ -692,7 +701,7 @@ function Plate:LayoutName()
 		if self.nameOnly then
 			Place(sub, "TOP", name, "BOTTOM", 0, -SUB_GAP)
 		else
-			Place(sub, "BOTTOM", health, "TOP", 0, NAME_GAP, nil, nil, self.barW, self.barH)
+			Place(sub, "BOTTOM", self.lineBars and self or health, "TOP", 0, NAME_GAP, nil, nil, self.barW, self.bandH or self.barH)
 		end
 	end
 end
