@@ -1,4 +1,4 @@
--- test-databars-top.lua: the Frames top bar's zones, saved placement, inset, fit matrix, migration and shared clock; Layout Mode nudges, drops and anchor changes that keep the inset; and saved or imported bar entries of the wrong types.
+-- test-databars-top.lua: the Frames top bar's zones, saved placement, inset, fit matrix, migration and shared clock; Layout Mode nudges, drops and anchor changes that keep the inset; and saved or imported bar entries that Layout rejects, clamps or ignores, which leave the inset matching the drawn bar.
 local D = dofile("Tools/regression/databars_env.lua")
 local M = dofile("Tools/regression/minimap_env.lua")
 local Load = dofile("Tools/regression/load_files.lua")
