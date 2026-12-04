@@ -273,6 +273,46 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+do
+	local env, K = D.New({ width = 1920, height = 1080 })
+	K.Options.Write("HudStyle", "style", "frames")
+	K.Options.Write("DataBars", "strip.height", 32)
+	near(K.Setup.Layouts.TopInset(), 22)
+	local Layout, pixel = K.Layout, K.Scale.Pixel(1)
+	local frame = env.CreateFrame("Frame", nil, K.Scale.Root())
+	frame:SetSize(100, 40)
+	Layout.Register(frame, "minimap.main", { anchor = "TOPRIGHT", x = -33, y = -155 }, { label = "Minimap" })
+	assert(Layout.Enter())
+	local Mode = Layout.Mode
+	Mode.Select("minimap.main")
+	local left, bottom = Layout.Rect("minimap.main")
+	local overlay = Mode.Overlay()
+	overlay:GetScript("OnKeyDown")(overlay, "UP")
+	local nudgedLeft, nudgedBottom = Layout.Rect("minimap.main")
+	near(nudgedLeft, left, pixel / 2)
+	near(nudgedBottom, bottom + pixel, pixel / 2)
+	local function Cursor(x, y)
+		local scale = K.Scale.Root():GetEffectiveScale()
+		env._cursor = { (x + K.Scale.Origin()) * scale, y * scale }
+	end
+	K.Options.Write("Layout", "snap", false)
+	local plate = Mode.Plate("minimap.main")
+	Cursor(nudgedLeft + 50, nudgedBottom + 20)
+	plate:GetScript("OnDragStart")(plate, "LeftButton")
+	Cursor(nudgedLeft - 150, nudgedBottom - 40)
+	overlay:GetScript("OnUpdate")(overlay, 0.016)
+	local previewLeft, previewBottom = Layout.Rect("minimap.main")
+	plate:GetScript("OnDragStop")(plate)
+	local droppedLeft, droppedBottom = Layout.Rect("minimap.main")
+	near(droppedLeft, previewLeft, pixel)
+	near(droppedBottom, previewBottom, pixel)
+	Layout.Exit(true)
+	assert(Layout.Set("minimap.main", "anchor", "RIGHT"))
+	local anchoredLeft, anchoredBottom = Layout.Rect("minimap.main")
+	near(anchoredLeft, droppedLeft, pixel)
+	near(anchoredBottom, droppedBottom, pixel)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
 for _, case in ipairs({
 	{ "databars.strip", { height = "24" } },
 	{ "frames:databars.strip", { height = "24" } },

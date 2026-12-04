@@ -786,10 +786,28 @@ function Layout.Clamp(key, left, bottom, w, h)
 	return left, bottom
 end
 
+local function TopInsetFor(el, anchor)
+	if not state.topInset or el.key == "databars.strip" or not anchor:match("^TOP") then
+		return 0
+	end
+	return state.topInset
+end
+
+local function ScreenRect(el, anchor, x, y, w, h)
+	local rw, rh = Layout.RootSize()
+	return G.Rect(anchor, x, y - TopInsetFor(el, anchor), w, h, rw, rh)
+end
+
+local function SavedPosition(el, left, bottom, w, h, anchor)
+	local rw, rh = Layout.RootSize()
+	local x, y
+	anchor, x, y = G.Position(left, bottom, w, h, rw, rh, anchor)
+	return anchor, x, y + TopInsetFor(el, anchor)
+end
+
 local function Place(el, anchor, x, y, w, h, f, pixel)
 	local rw, rh = Layout.RootSize()
-	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
-	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
+	local left, bottom = ScreenRect(el, anchor, x, y, w, h)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1691,9 +1709,8 @@ local function Patch(el, field, value)
 	if field == "anchor" then
 		if clean ~= s.anchor then
 			local w, h = OnRootSize(el)
-			local rw, rh = Layout.RootSize()
-			local left, bottom = G.Rect(s.anchor, s.x, s.y, w, h, rw, rh)
-			local _, x, y = G.Position(left, bottom, w, h, rw, rh, clean)
+			local left, bottom = ScreenRect(el, s.anchor, s.x, s.y, w, h)
+			local _, x, y = SavedPosition(el, left, bottom, w, h, clean)
 			patch.x, patch.y = x, y
 		end
 		patch.anchor = clean
@@ -1766,11 +1783,9 @@ function Layout.Rect(key)
 	if el.preview then return unpack(el.preview) end
 	local w, h = OnRootSize(el)
 	if el.queued and el.left then return el.left, el.bottom, w, h end
-	local rw, rh = Layout.RootSize()
 	local pixel = Scale.Pixel(1)
 	local s = el.settings
-	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
-	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
+	local left, bottom = ScreenRect(el, s.anchor, s.x, s.y, w, h)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1792,9 +1807,12 @@ function Layout.Movement(key, left, bottom, w, h)
 		local offset = side == "above" and bottom - b or side == "below" and b - bottom or side == "left" and l - left or left - l
 		return { offset = offset }
 	end
-	local rw, rh = Layout.RootSize()
-	local anchor, x, y = G.Position(left, bottom, w, h, rw, rh, el.settings.anchor)
+	local anchor, x, y = SavedPosition(el, left, bottom, w, h, el.settings.anchor)
 	return { anchor = anchor, x = x, y = y }
+end
+
+function Layout.NearestPosition(key, left, bottom, w, h)
+	return SavedPosition(elements[key], left, bottom, w, h)
 end
 
 function Layout.Preview(key, left, bottom, w, h, scale)
