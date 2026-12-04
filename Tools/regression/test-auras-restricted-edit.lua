@@ -11,7 +11,7 @@ end
 
 write("debuffs.typeIcon", "TOPLEFT")
 local buffs, debuffs = ns.Panel.Group("buffs"), ns.Panel.Group("debuffs")
-local helpful = select(2, A.Container(env, "HELPFUL"))
+local buffRow, helpful = A.Container(env, "HELPFUL")
 local harmful = select(2, A.Container(env, "HARMFUL"))
 assert(#buffs.buttons > 0 and #debuffs.buttons > 0, "both rows have buttons")
 
@@ -60,11 +60,25 @@ assert(Styles() == 0, "no button is restyled while auras are secret")
 assert(debuffs.buttons[1].typeIcon._points[1][1] == "TOPLEFT", "the type icon waits for the lift")
 
 -- A weapon enchantment event while restricted changes only the count and builds no filter.
+local SETTERS = { "SetAuraGroupLayout", "SetAuraGroupSortMethod", "SetAuraGroupFilterString", "SetAuraGroupCandidateFilters", "SetAuraGroupMaxFrameCount" }
+local writes, setters = {}, {}
+for _, name in ipairs(SETTERS) do
+	local set = buffRow[name]
+	setters[name], writes[name] = set, 0
+	buffRow[name] = function(...)
+		writes[name] = writes[name] + 1
+		return set(...)
+	end
+end
 checks = 0
 local filter, room = helpful.filter, helpful.maxFrameCount
 env._enchants[env.INVSLOT_MAINHAND] = { enchantID = 1, hasExpirationTime = true, remainingTimeMs = 60000 }
 env.FireEvent("WEAPON_ENCHANT_CHANGED")
 env.RunTimers()
+for _, name in ipairs(SETTERS) do
+	buffRow[name] = setters[name]
+	assert(writes[name] == (name == "SetAuraGroupMaxFrameCount" and 1 or 0), "an enchantment event writes only the buff count, not " .. writes[name] .. " " .. name)
+end
 assert(helpful.maxFrameCount == room - 1, "a main-hand enchantment takes one buff place at once, " .. helpful.maxFrameCount .. " of " .. room)
 assert(checks == 0 and helpful.filter == filter, "an enchantment event builds no filter")
 assert(Styles() == 0, "an enchantment event restyles no button")
