@@ -456,11 +456,11 @@ do
 		if region.GetText and region:GetText() == "SKYBORNE STARTER (1-13)" then caption = region end
 	end
 	assert(caption, "guide caption is visible")
-	local function capSize() return ns.Lumen.Size(caption:GetParent(), ns.Lumen.CAP_SIZE) end
+	local capFace, capSize, capFlags = caption:GetFont()
 	K.Options.Write("Skins", "cards.line", true)
 	env.RunTimers()
 	local captionFace, captionSize, captionFlags = caption:GetFont()
-	assert(captionFace == K.Widgets.LabelFace() and captionFlags == "OUTLINE" and captionSize == capSize(),
+	assert(captionFace == K.Widgets.LabelFace() and captionFlags == "OUTLINE" and captionSize == capSize,
 		"the bare guide caption should use the line face and outline at its cap size, got "
 			.. tostring(captionFace) .. " " .. tostring(captionSize) .. " " .. tostring(captionFlags))
 	local now, _, nowFlags = label:GetFont()
@@ -472,8 +472,32 @@ do
 	assert(card.chrome.visible and not card.bareScrim[1]:IsShown(), "off again, the glass is back")
 	assert(back == path and backFlags == flags, "and Zygor's face and outline, got " .. tostring(back) .. " " .. tostring(backFlags))
 	local capBack, capBackSize, capBackFlags = caption:GetFont()
-	local capsFace, _, capsEdge = ns.Style.Font("caps")
-	assert(capBack == capsFace and capBackSize == capSize() and (capBackFlags or "") == (capsEdge or ""),
+	assert(capBack == capFace and capBackSize == capSize and capBackFlags == capFlags,
 		"and the caption's caps face, size and edge, got " .. tostring(capBack) .. " " .. tostring(capBackSize) .. " " .. tostring(capBackFlags))
+	K.Options.Write("Skins", "zygor.enabled", false)
+	env.RunTimers()
+	K.Options.Write("Skins", "cards.line", true)
+	env.RunTimers()
+	K.Options.Write("Skins", "zygor.enabled", true)
+	env.RunTimers()
+	local again, againSize, againFlags = caption:GetFont()
+	assert(caption:IsShown() and again == K.Widgets.LabelFace() and againSize == capSize and againFlags == "OUTLINE",
+		"switched on again under Thin-line cards, the caption wears the line face, got " .. tostring(again) .. " " .. tostring(againFlags))
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
+end
+
+-- Painted first under Thin-line cards, the caption wears the line face and still gets its caps face back off.
+do
+	local env, K, _, zygor = Boot({ skins = { cards = { line = true } } })
+	local caption
+	for _, region in ipairs({ zygor.frame.Border.TitleBar:GetRegions() }) do
+		if region.GetText and region:GetText() == "SKYBORNE STARTER (1-13)" then caption = region end
+	end
+	local face, size, flags = caption:GetFont()
+	assert(face == K.Widgets.LabelFace() and flags == "OUTLINE", "a caption first painted under Thin-line cards wears the line face, got " .. tostring(face) .. " " .. tostring(flags))
+	K.Options.Write("Skins", "cards.line", false)
+	env.RunTimers()
+	local off, offSize = caption:GetFont()
+	assert(off ~= K.Widgets.LabelFace() and offSize == size, "and its caps face at the same size off, got " .. tostring(off) .. " " .. tostring(offSize))
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
 end

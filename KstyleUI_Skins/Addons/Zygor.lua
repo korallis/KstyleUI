@@ -548,10 +548,6 @@ end
 
 local MENU_LEFT = 9
 
-local function CaptionFont(caption)
-	ns.Style.ApplyFont(caption, "caps", ns.Lumen.Size(caption:GetParent(), ns.Lumen.CAP_SIZE))
-end
-
 local function Caption(z, panel)
 	local frame = z.Frame
 	local bar = IsTable(frame.Border) and frame.Border.TitleBar
@@ -560,7 +556,7 @@ local function Caption(z, panel)
 	end
 	local caption = state.caption
 	if not caption then
-		local Parts = ns.Parts
+		local Parts, Style, Lumen = ns.Parts, ns.Style, ns.Lumen
 		if IsTable(frame.Controls) then
 			Parts.Hush(frame.Controls.Logo)
 		end
@@ -568,7 +564,7 @@ local function Caption(z, panel)
 		caption:SetPoint("LEFT", bar, "LEFT")
 		caption:SetJustifyH("LEFT")
 		caption:SetWordWrap(false)
-		CaptionFont(caption)
+		Style.ApplyFont(caption, "caps", Lumen.Size(bar, Lumen.CAP_SIZE))
 		Widgets.TextColor(caption, "capsGold")
 		state.caption = caption
 		local controls = IsTable(frame.Controls) and frame.Controls or {}
@@ -580,6 +576,13 @@ local function Caption(z, panel)
 	local title = IsTable(guide) and (guide.title_short or guide.title)
 	caption:SetText(type(title) == "string" and title:upper() or L["Zygor"])
 	caption:Show()
+end
+
+local function RestyleCaption()
+	local heading = state.caption and ns.Parts.HeadingOf(state.caption)
+	if heading then
+		heading:Restyle()
+	end
 end
 
 local facedTabs = setmetatable({}, { __mode = "k" })
@@ -778,8 +781,9 @@ local function Paint(z)
 	local panel = IsTable(border) and K.Skin.Backdrop(border, { shape = "window", fill = "surface", shadow = true })
 	if panel then
 		panel:Show()
-		ns.Style.LineRoot(z.Frame)
 		Caption(z, panel)
+		ns.Style.LineRoot(z.Frame)
+		RestyleCaption()
 		state.panel = panel
 		Widgets.Bare(panel, panel.chrome, ns.Style.Line())
 	end
@@ -811,7 +815,7 @@ local function Paint(z)
 			if state.saved and state.panel then
 				Widgets.Bare(state.panel, state.panel.chrome, ns.Style.Line())
 				Text(z.Frame)
-				if state.caption then CaptionFont(state.caption) end
+				RestyleCaption()
 			end
 			Fonts(z)
 		end })

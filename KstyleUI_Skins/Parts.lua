@@ -763,6 +763,10 @@ local function RestyleHeading(h)
 		Widgets.ApplyFont(h.caption, unpack(h.font))
 		h.caption:SetTextColor(unpack(h.color))
 	end
+	if ns.Style.InLine(h.caption) then
+		local _, size = h.caption:GetFont()
+		Widgets.ApplyFont(h.caption, Widgets.LabelFace(), size, "OUTLINE")
+	end
 	PlaceHeading(h)
 	h.gem:SetVertexColor(Widgets.Rgba("capsGold", 1))
 	Widgets.PaintCapMaterial(h.gem, h.rule, CAP_ALPHA)
