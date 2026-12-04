@@ -1995,7 +1995,7 @@ local Chrome = {}
 Chrome.__index = Chrome
 local CHROME_SLICES = { "shadow", "fill", "rim", "line" }
 local CHROME_PIECES = { "shadow", "fill", "rim", "line", "gilt", "materialFrame", "materialEdge", "materialBrackets", "bevel", "header" }
-local ReanchorRegion
+local ReanchorRegion, Undrawn
 
 local function NewTicks(owner)
 	local ticks = {}
@@ -2313,8 +2313,33 @@ function Chrome:ReanchorAll()
 	end
 end
 
+local function SliceUndrawn(slice)
+	if type(slice) ~= "table" or rawget(slice, "pending") then
+		return false
+	end
+	for i = 1, 9 do
+		local region = rawget(slice, i)
+		if region and Undrawn(region) then
+			return true
+		end
+	end
+	return false
+end
+
+function Chrome:Undrawn(pieces)
+	if pieces then
+		return SliceUndrawn(pieces)
+	end
+	for _, key in ipairs(CHROME_PIECES) do
+		if self[key] and SliceUndrawn(self[key]) then
+			return true
+		end
+	end
+	return self.grain ~= nil and Undrawn(self.grain) == true
+end
+
 function Chrome:Reanchor(pieces)
-	if self.released or self.onAuraButton or not OwnerVisible(self.owner) then
+	if self.released or self.onAuraButton or not OwnerVisible(self.owner) or not self:Undrawn(pieces) then
 		return
 	end
 	if not Widgets.MayMove(self.owner) then
@@ -3083,8 +3108,12 @@ local function Shown(region)
 	return not IsSecret(shown) and shown == true
 end
 
+function Undrawn(region)
+	return Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid()
+end
+
 function ReanchorRegion(region)
-	local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+	local count = Undrawn(region) and region:GetNumPoints() or 0
 	local plain = count > 0
 	for i = 1, count do
 		local at = (i - 1) * 5
