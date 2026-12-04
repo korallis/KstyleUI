@@ -471,9 +471,9 @@ local function ApplyChip(desc)
 	})
 end
 
-local function ApplyCapacity(desc)
-	desc.capacity = Capacity(desc)
-	desc.container:SetAuraGroupMaxFrameCount(desc.name, desc.capacity)
+local function ApplyCapacity(desc, capacity)
+	desc.capacity = capacity
+	desc.container:SetAuraGroupMaxFrameCount(desc.name, capacity)
 	ApplyChip(desc)
 end
 
@@ -489,7 +489,7 @@ local function ApplyGroup(desc)
 	if type(container.SetAuraGroupCandidateFilters) == "function" then
 		container:SetAuraGroupCandidateFilters(key, desc.candidates)
 	end
-	ApplyCapacity(desc)
+	ApplyCapacity(desc, Capacity(desc))
 end
 
 local function Init(desc, button)
@@ -760,16 +760,22 @@ local HANDLERS = {
 local function ApplyEnchants()
 	enchantsQueued = false
 	local desc = groups.buffs
-	if running and desc and not desc.failed and Capacity(desc) ~= desc.capacity then
-		K.Call(ApplyCapacity, desc)
+	if not (running and desc and not desc.failed) then
+		return
+	end
+	local capacity = Capacity(desc)
+	if capacity ~= desc.capacity then
+		K.Call(ApplyCapacity, desc, capacity)
 	end
 end
 
 local function OnEnchant()
-	if not enchantsQueued then
-		enchantsQueued = true
-		C_Timer.After(0, ApplyEnchants)
+	local desc = groups.buffs
+	if enchantsQueued or not desc or desc.failed or EnchantSlots(desc) == 0 then
+		return
 	end
+	enchantsQueued = true
+	C_Timer.After(0, ApplyEnchants)
 end
 
 local function OnTracked()

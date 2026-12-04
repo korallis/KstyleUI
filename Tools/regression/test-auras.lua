@@ -283,10 +283,17 @@ do
 	K.Options.Write("Auras", "buffs.enchants", false)
 	total()
 	env._enchants = {}
+	local after, armed = env.C_Timer.After, 0
+	env.C_Timer.After = function(...)
+		armed = armed + 1
+		return after(...)
+	end
 	env.FireEvent("WEAPON_ENCHANT_CHANGED")
 	env.FireEvent("WEAPON_SLOT_CHANGED")
+	env.C_Timer.After = after
 	env.RunTimers()
-	check(total() == 0 and bg.maxFrameCount == 10, "with Weapon enchantments off, weapon events rewrite nothing")
+	check(armed == 0, "with Weapon enchantments off, weapon events queue nothing, got " .. armed)
+	check(total() == 0 and bg.maxFrameCount == 10, "and rewrite nothing")
 end
 
 -- A panel smaller than the enchantment slots shows only as many enchantments as it has places.
