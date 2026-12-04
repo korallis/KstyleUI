@@ -189,10 +189,10 @@ if not REST then
 	local tracked = {}
 	for _, entry in ipairs(select(2, Classes.Get("HUNTER")).buffs) do tracked[entry[2]] = true end
 	local corner = Element("auras.buffs")
-	local bars = Footprint("cooldowns.bars")
+	local barPlace = Footprint("cooldowns.bars")
 	local rows, barIcons = {}, {}
 	for _, item in ipairs(scene.items) do
-		if item.kind == "texture" and tracked[item.fileID] and (item.alpha or 1) > 0 and Inside(item, bars) then
+		if item.kind == "texture" and tracked[item.fileID] and (item.alpha or 1) > 0 and Inside(item, barPlace) then
 			barIcons[#barIcons + 1] = item
 		elseif item.kind == "texture" and tracked[item.fileID] and (item.alpha or 1) > 0 and not Inside(item, corner) then
 			local y = math.floor(item.rect[2] + 0.5)
