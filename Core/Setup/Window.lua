@@ -47,7 +47,7 @@ local STYLES = {
 
 local panel
 local step, reached, applied, open = 0, 1, false, false
-local fittedStep
+local laidOutStep
 
 local function gap(name)
 	return Widgets.Snap(panel, Tokens.Size(name))
@@ -222,10 +222,10 @@ local function Refresh()
 	Select(panel.styleCards, StyleOf(choice.layout))
 	local arrangement = choice.arrangement or Scale.Arrangement()
 	if Wide() then Select(panel.arrangeCards, arrangement) end
-	local moved = step ~= fittedStep
-	fittedStep = step
-	if moved or panel.pages[2]:IsVisible() then FitStyles() end
-	if moved or panel.pages[3]:IsVisible() then
+	local opening, leaving = laidOutStep == nil, laidOutStep ~= step and laidOutStep
+	laidOutStep = step
+	if opening or panel.pages[2]:IsVisible() then FitStyles() end
+	if opening or leaving == 3 or panel.pages[3]:IsVisible() then
 		PlaceLayouts()
 		if not panel.preview.hovered then panel.preview:Draw(Setup.Shown(choice)) end
 	end
@@ -1632,7 +1632,7 @@ function Setup.ShowWindow()
 	end
 	panel.steps:SetTabs(tabs, 1)
 	panel.addons:Refresh()
-	step, fittedStep = 0, nil
+	step, laidOutStep = 0, nil
 	panel.welcomeNote:SetText(WelcomeNote())
 	panel.welcomeNote:SetShown(Setup.IsFirstRun())
 	SyncChoice()
