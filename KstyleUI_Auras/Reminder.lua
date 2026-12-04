@@ -1,4 +1,4 @@
--- Reminder.lua: the reminder card, off by default: out of combat it warns of low mana in a ready check, then names a class buff you know and lack, then a flask you carry when none is on you in a raid, reading auras only while the game says auras, and each aura it reads, are not secret.
+-- Reminder.lua: the reminder card, off by default: out of combat it warns of low mana in a ready check, then names a class buff you know and lack, then a flask you carry when none is on you in a raid, reading auras only while the game says auras, and each aura it reads, are not secret; once auras turn secret it reads none until the restriction changes and a fresh check says they are readable.
 local _, ns = ...
 
 local K = KstyleUI
@@ -22,10 +22,10 @@ local BUFFS = {
 	HUNTER = { { 13165, 13163, 5118, 13159, 20043, 13161, 415423, 469145 } },
 }
 local FLASKS = { { 13510, 17626 }, { 13511, 17627 }, { 13512, 17628 }, { 13513, 17629 }, { 274273, 1293740 }, { 274274, 1293741 }, { 274275, 1293742 }, { 274276, 1293743 } }
-local EVENTS = { "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }
+local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }
 
 local card, known, shown, checking, ends, carried, pending, subscribed, Watch
-local on = false
+local on, frozen = false, false
 
 local function Plain(value, kind)
 	if type(value) ~= kind or (issecretvalue and issecretvalue(value)) then return nil end
@@ -121,11 +121,16 @@ local function AurasReadable()
 	return ok and Plain(secret, "boolean") == false
 end
 
+local function AurasFrozen()
+	frozen = frozen or not AurasReadable()
+	return frozen
+end
+
 local function Missing()
 	if InCombatLockdown() or Plain(UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"), "boolean") ~= false then return nil end
 	local s = K.Store.Module(MODULE).reminder
 	if checking and (not ends or GetTime() < ends) and LowMana() then return MANA end
-	if not AurasReadable() then return nil end
+	if AurasFrozen() then return nil end
 	if s.enabled == true then
 		for _, entry in ipairs(Known()) do
 			local has = Has(entry)
@@ -193,6 +198,11 @@ local function Refresh(event)
 	card:SetShown(entry ~= nil)
 end
 
+local function Thaw(event)
+	frozen = false
+	Refresh(event)
+end
+
 local function SpellsChanged()
 	known = nil
 	Refresh()
@@ -227,10 +237,11 @@ end
 
 local function Subscribe(class, flasks, mana)
 	K.Events.UnregisterAll(OWNER)
-	known, carried, pending = nil, nil, nil
+	known, carried, pending, frozen = nil, nil, nil, false
 	if not mana then checking, ends = nil, nil end
 	if not on then return end
 	for _, event in ipairs(EVENTS) do K.Events.Register(OWNER, event, Refresh) end
+	K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
 	if class or flasks then K.Events.RegisterUnit(OWNER, "UNIT_AURA", Aura, "player") end
 	if class then K.Events.Register(OWNER, "SPELLS_CHANGED", SpellsChanged) end
 	if flasks then
