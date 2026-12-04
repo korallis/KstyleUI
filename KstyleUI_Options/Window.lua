@@ -623,29 +623,34 @@ local function Build()
 	end
 	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
 		Preview.Invalidate(preview)
-		if module == "OptionsPresentation" then
+		local presentation = module == "OptionsPresentation"
+		if presentation then
 			if key == "readableText" then RestyleText(); Widgets.RestyleUnder({ [win] = true }) end
 			preview.held = {}
-			ReloadPages()
-			Preview.Refresh(preview)
-			Relayout()
-		else
-			Preview.Refresh(preview, module)
+		end
+		if win:IsShown() then
+			if presentation then
+				ReloadPages()
+				Preview.Refresh(preview)
+				Relayout()
+			else
+				Preview.Refresh(preview, module)
+			end
 		end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
 		Preview.Invalidate(preview)
-		Preview.Refresh(preview, "Meters")
+		if win:IsShown() then Preview.Refresh(preview, "Meters") end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()
 		Preview.Invalidate(preview)
 		if win:IsShown() then
 			ReloadPages()
+			Preview.Refresh(preview)
 		end
-		Preview.Refresh(preview)
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileDeleted", OWNER, Stale)

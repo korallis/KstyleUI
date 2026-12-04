@@ -690,7 +690,7 @@ function Preview.Create(parent)
 		self:Layout()
 	end
 	pane.Layout = function(self)
-		if self:Place() then
+		if self:Place() and self:IsVisible() then
 			RefreshCurrent(self)
 		end
 	end
