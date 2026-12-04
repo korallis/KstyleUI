@@ -1,4 +1,4 @@
--- test-qol-feed.lua: the loot feed reads the player's own loot and money lines through the client's global strings, and shows them as short lines above the chat card.
+-- test-qol-feed.lua: the loot feed reads the player's own loot and money lines through the client's global strings, and shows them as short lines above the chat card, its names in the chat's message font.
 local Q = dofile("Tools/regression/qol_env.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
 
@@ -466,6 +466,42 @@ do
 	_, _, flags = line.name:GetFont()
 	assert(flags ~= "OUTLINE", "and the name its card style")
 	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- The names follow the chat's message font (Chat > Font, which Birg's bundle sets to the thin-line frames' face), so
+-- the feed reads as part of the chat: a change restyles the lines shown and every new one, money included. The plus
+-- marks and the stack counts keep the number face. The interface font, or a font that does not load, leaves the names
+-- in the body face.
+do
+	local env, K, ns = New()
+	local LINE = "Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"
+	local BROKEN = "Interface\\AddOns\\Missing\\Broken.ttf"
+	local function Pick(font)
+		K.Store.Module("Chat").font = font
+		K.Callbacks.Fire("SettingChanged", "Chat", "font")
+		Settle(env)
+	end
+	K.Store.RegisterDefaults("Chat", { framing = "card", font = "" })
+	local body, number = K.Tokens.Font("body"), K.Tokens.Font("number")
+	Loot(env, "You receive loot: " .. CLOTH .. "x2")
+	local line = ns.Feed.lines[1]
+	assert(line.name:GetFont() == body, "with the interface font the name keeps the body face")
+	Pick(LINE)
+	assert(line.name:GetFont() == LINE, "a chat font change restyles the name shown, got " .. tostring(line.name:GetFont()))
+	assert(line.plus:GetFont() == number and line.count:GetFont() == number, "the plus mark and the count keep the number face")
+	Money(env, "You loot 14 Copper")
+	local money = ns.Feed.lines[2]
+	assert(money and money.name:GetFont() == LINE, "a new line, money included, takes the chat's font")
+	local setFont = line.name.SetFont
+	line.name.SetFont = function(self, path, ...)
+		if path == BROKEN then return false end
+		return setFont(self, path, ...)
+	end
+	Pick(BROKEN)
+	assert(line.name:GetFont() == body, "a chat font that does not load leaves the name in the body face, got " .. tostring(line.name:GetFont()))
+	Pick("")
+	assert(line.name:GetFont() == body and money.name:GetFont() == body, "back on the interface font the names take the body face again")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 
 do

@@ -4602,7 +4602,7 @@ ns.Locale.Add({
 	["The fill texture of the health bar."] = "La texture de remplissage de la barre de vie.",
 	["The first-run setup is not available yet."] = "La configuration initiale n'est pas encore disponible.",
 	["The font of charge and stack counts."] = "La police des charges et des cumuls.",
-	["The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face."] = "La police des messages de discussion et de la zone de saisie, sauf si celle-ci a la sienne. Les onglets utilisent la police des titres.",
+	["The font of chat messages, the loot feed's names and the edit box unless it has its own."] = "La police des messages de discussion, des noms du flux de butin et de la zone de saisie, sauf si celle-ci a la sienne.",
 	["The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading."] = "La police des valeurs des plaques, des dur\195\169es des affaiblissements et du texte d'incantation facultatif. Les noms utilisent le titre Cinzel du kit.",
 	["The font of skinned window titles, headers and lists."] = "La police des titres, en-t\195\170tes et listes des fen\195\170tres habill\195\169es.",
 	["The font of stack counts and item levels."] = "La police des cumuls et des niveaux d'objet.",

@@ -1648,6 +1648,8 @@ function modules.lootfeed(opts)
 		end,
 	})
 	assert(K.Modules.IsRunning("QoL"), "QoL runs from the saved switch")
+	-- The preset is on before the loot comes, as in the game, so the lines are drawn in the look it gives the feed.
+	applyPreset(env, opts)
 	local function say(event, text)
 		env.FireEvent(event, text, "Korallis", "", "", "Korallis", "", 0, 0, "", 0, 1, "Player-1-1", 0)
 		env.RunTimers()
