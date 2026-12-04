@@ -231,7 +231,7 @@ ns.Locale.Add({
 	["Accept resurrection"] = "Wiederbelebung annehmen",
 	["Account imports bring their preferences, hotkeys and specialization choices. Off keeps yours."] = "Accountimporte bringen ihre Einstellungen, Profilk\195\188rzel und Spezialisierungszuordnung mit. Aus beh\195\164lt Eure eigenen.",
 	["Achievements"] = "Erfolge",
-	["Across bars draw 2-unit lines under their names and timers, like the thin-line frames."] = "Waagrechte Balken zeichnen 2 Einheiten d\195\188nne Linien unter Namen und Timer, wie die D\195\188nnlinien-Rahmen.",
+	["Across bars tall enough become 2-unit lines with the name and time under them, like cast bars."] = "Ausreichend hohe waagrechte Balken werden 2 Einheiten d\195\188nne Linien, Name und Zeit darunter, wie bei Zauberleisten.",
 	["Action Bars"] = "Aktionsleisten",
 	["Action bar 1"] = "Aktionsleiste 1",
 	["Action bar 2"] = "Aktionsleiste 2",

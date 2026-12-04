@@ -1,4 +1,4 @@
--- Bars.lua: a holder of KstyleUI tracked buff bars: a square bar (a black pixel round a dark track) with the icon on a dark button tile, the buff's name, a subtle fill driven by a duration object and a right-aligned countdown (a cooldown bar may split into one section per charge, with pixel lines and the recharging section filling, optionally darker, after the charges); past the last bar, a "+N" bar one slot above the full stack, clear of the buff row under it, lists the rest on hover. Under Thin-line bars (Birg's) an across bar keeps its slot and icon, drops the black pixel and its track, and draws the fill, at full strength, as the thin-line frames' 2-unit line over a dark track at the slot's foot, with the name and the countdown standing on the line.
+-- Bars.lua: a holder of KstyleUI tracked buff bars: a square bar (a black pixel round a dark track) with the icon on a dark button tile, the buff's name, a subtle fill driven by a duration object and a right-aligned countdown (a cooldown bar may split into one section per charge, with pixel lines and the recharging section filling, optionally darker, after the charges); past the last bar, a "+N" bar one slot above the full stack, clear of the buff row under it, lists the rest on hover. Under Thin-line bars (Birg's) an across bar keeps its slot and icon, drops the black pixel and its track, and draws the fill, at full strength, as the thin-line frames' 2-unit line over a dark track along the slot's top, with the name and the countdown under it as on the cast bars, when the bar is tall enough for them (Settings.BarLine).
 local _, ns = ...
 
 local K = KstyleUI
@@ -13,7 +13,6 @@ local ICON_CROP = 0.07
 local ICON_INSET_LINES = 3
 local ICON_INSET_MAX_SHARE = 0.2
 local TEXT_INSET = 10
-local LINE_GAP = 1
 local SPARK_EDGE = { HORIZONTAL = { "RIGHT", "LEFT" }, VERTICAL = { "TOP", "BOTTOM" } }
 
 function BarRow.New(parent, cfg)
@@ -63,7 +62,7 @@ function BarRow:StyleBar(bar)
 		left = height
 	end
 	local status = bar.status
-	local line = cfg.line == true and cfg.orientation ~= "VERTICAL"
+	local line = ns.Settings.BarLine(cfg) and cfg.orientation ~= "VERTICAL"
 	if (bar.line or false) ~= line then
 		bar.line = line
 		bar.edge:SetShown(not line)
@@ -73,7 +72,7 @@ function BarRow:StyleBar(bar)
 	status.opts.height = line and math.max(border, Widgets.Snap(holder, Widgets.LINE_BAR)) or math.max(1, cfg.height - 2 * border)
 	status:ClearAllPoints()
 	if line then
-		status:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", left + lineGap, 0)
+		status:SetPoint("TOPLEFT", bar, "TOPLEFT", left + lineGap, 0)
 	else
 		status:SetPoint("TOPLEFT", bar, "TOPLEFT", left + border, -border)
 	end
@@ -104,7 +103,7 @@ function BarRow:StyleBar(bar)
 	if countdown then
 		countdown:ClearAllPoints()
 		if line then
-			Widgets.Point(countdown, "BOTTOMRIGHT", status, "TOPRIGHT", 0, LINE_GAP)
+			Widgets.Point(countdown, "TOPRIGHT", status, "BOTTOMRIGHT", 0, -ns.Settings.LINE_TEXT_GAP)
 		else
 			Widgets.Point(countdown, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
 		end
@@ -116,11 +115,11 @@ function BarRow:StyleBar(bar)
 	end
 	bar.name:ClearAllPoints()
 	if line then
-		Widgets.Point(bar.name, "BOTTOMLEFT", status, "TOPLEFT", 0, LINE_GAP)
+		Widgets.Point(bar.name, "TOPLEFT", status, "BOTTOMLEFT", 0, -ns.Settings.LINE_TEXT_GAP)
 		if nameEnd == countdown then
-			Widgets.Point(bar.name, "BOTTOMRIGHT", countdown, "BOTTOMLEFT", -TEXT_INSET, 0)
+			Widgets.Point(bar.name, "TOPRIGHT", countdown, "TOPLEFT", -TEXT_INSET, 0)
 		else
-			Widgets.Point(bar.name, "BOTTOMRIGHT", status, "TOPRIGHT", 0, LINE_GAP)
+			Widgets.Point(bar.name, "TOPRIGHT", status, "BOTTOMRIGHT", 0, -ns.Settings.LINE_TEXT_GAP)
 		end
 	elseif cfg.icon then
 		Widgets.Point(bar.name, "LEFT", tile, "RIGHT", TEXT_INSET, 0)

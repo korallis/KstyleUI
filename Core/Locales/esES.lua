@@ -231,7 +231,7 @@ ns.Locale.Add({
 	["Accept resurrection"] = "Aceptar resurrecci\195\179n",
 	["Account imports bring their preferences, hotkeys and specialization choices. Off keeps yours."] = "Las importaciones de cuenta traen sus preferencias, atajos y elecciones de especializaci\195\179n. Desactivado conserva las tuyas.",
 	["Achievements"] = "Logros",
-	["Across bars draw 2-unit lines under their names and timers, like the thin-line frames."] = "Las barras horizontales dibujan l\195\173neas de 2 unidades bajo sus nombres y temporizadores, como los marcos de l\195\173nea fina.",
+	["Across bars tall enough become 2-unit lines with the name and time under them, like cast bars."] = "Las barras horizontales con altura suficiente son l\195\173neas de 2 unidades, con nombre y tiempo debajo, como las de lanzamiento.",
 	["Action Bars"] = "Barras de acci\195\179n",
 	["Action bar 1"] = "Barra de acci\195\179n 1",
 	["Action bar 2"] = "Barra de acci\195\179n 2",

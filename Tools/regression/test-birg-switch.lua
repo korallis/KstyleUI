@@ -22,7 +22,7 @@ NoErrors("boot")
 
 -- Every row of Birg's bundle names a key, a type and a choice that exist with every module loaded.
 local rows = Bundle.ROWS.Birg
-assert(#rows == 81, "Birg's bundle holds SPEC section 5's rows less the two the owner took out on 2026-12-04 and with the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines, 81, got " .. #rows)
+assert(#rows == 82, "Birg's bundle holds SPEC section 5's rows less the two the owner took out on 2026-12-04 and with the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height, 82, got " .. #rows)
 local wanted = {}
 for i, row in ipairs(rows) do
 	local ok, value, default = Bundle.Check(row)

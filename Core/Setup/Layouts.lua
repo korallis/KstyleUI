@@ -547,6 +547,7 @@ do
 		local b, size = BIRG, OWN_SIZES
 		local focus, mini = { 220 * MOCK_PX, 64 * MOCK_PX }, units.mini
 		local FOCUS_LINE_CAST = 5
+		local TRACKED_LINE_BAR = 18
 		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
 		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
 		local threatX = EDGE + size.map + GAP
@@ -570,7 +571,7 @@ do
 			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),
 			["cooldowns.utility"] = At("BOTTOM", 0, size.tray),
 			["cooldowns.buffs"] = At("BOTTOM", -(109 + 182.6 / 2), 439),
-			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443),
+			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443, TRACKED, 2 * TRACKED_LINE_BAR + PITCH),
 			["auras.buffs"] = At("BOTTOMRIGHT", -EDGE, EDGE, 526, 66),
 			["auras.debuffs"] = At("BOTTOM", -(113.6 + 134 / 2), 320, 134, 62),
 			["auras.extraBuffs"] = At("BOTTOMRIGHT", -SPARE_X, RAIL_BARS_Y),

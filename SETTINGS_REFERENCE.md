@@ -1282,7 +1282,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `bars.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `bars.height` | slider | `12` | 8 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `bars.orientation` | dropdown | `"HORIZONTAL"` | `"HORIZONTAL"` Horizontal, `"VERTICAL"` Vertical | Orientation | Whether the fill runs across or up the bar. |
-| `bars.line` | toggle | `false` | `true` or `false` | Thin-line bars | Across bars draw 2-unit lines under their names and timers, like the thin-line frames. |
+| `bars.line` | toggle | `false` | `true` or `false` | Thin-line bars | Across bars tall enough become 2-unit lines with the name and time under them, like cast bars. |
 | `bars.reverse` | toggle | `false` | `true` or `false` | Reverse fill | Drain the fill from the other end. |
 | `bars.icon` | toggle | `true` | `true` or `false` | Icon | Show the buff's icon at the start of the bar. |
 | `bars.iconZoom` | slider | `0.07` | 0 to 0.2, step 0.01 | Icon zoom | How much of the icon's edge is cropped. |

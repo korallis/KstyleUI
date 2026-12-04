@@ -1,4 +1,4 @@
--- Reskin.lua: Blizzard's own Cooldown Manager items restyled in place with the Skin helpers, their text set against the item scale Edit Mode's IconSize gives them and moved by the text offsets from their own anchors, tracked buffs shaded and counted by the spell rules, the tracked buff row stopped at the grid by Cap.
+-- Reskin.lua: Blizzard's own Cooldown Manager items restyled in place with the Skin helpers, their text set against the item scale Edit Mode's IconSize gives them and moved by the text offsets from their own anchors, tracked buffs shaded and counted by the spell rules, the tracked buff row stopped at the grid by Cap; under Thin-line bars (Birg's) a restyled tracked bar keeps its slot and icon and draws its fill as a 2-unit line along the slot's top, the name and time under it as on the cast bars, Blizzard's anchors kept aside and given back.
 local _, ns = ...
 
 local K = KstyleUI
@@ -9,6 +9,8 @@ local Reskin = {}
 ns.Reskin = Reskin
 
 local ICON_OUTSET = 0
+local LINE_ICON_GAP = 5
+local LINE_TEXT_GAP = 10
 
 local active = {}
 local watchedItems = setmetatable({}, { __mode = "k" })
@@ -222,6 +224,67 @@ local function SkinIcon(group, item)
 	if group == "buffs" then Reskin.Buff(item) end
 end
 
+-- Hold(region, item, points) places a Blizzard bar region by points, its own anchors kept aside on the first move;
+-- Hold(region, item) puts them back. Nothing moves while the item may not, or while an anchor reads secret.
+local function Hold(region, item, points)
+	if type(region) ~= "table" or type(region.GetPoint) ~= "function" or not Widgets.MayMove(item) then return false end
+	local side = K.Safe.Side(region)
+	local base = side.lineBase
+	if not points then
+		if not base then return false end
+		region:ClearAllPoints()
+		for _, anchor in ipairs(base) do
+			region:SetPoint(anchor[1], anchor[2], anchor[3], anchor[4], anchor[5])
+		end
+		side.lineBase = nil
+		return true
+	end
+	if not base then
+		local count = region:GetNumPoints()
+		if ns.IsSecret(count) then return false end
+		base = {}
+		for i = 1, count do
+			local anchor = { region:GetPoint(i) }
+			for j = 1, 5 do
+				if ns.IsSecret(anchor[j]) then return false end
+			end
+			base[i] = anchor
+		end
+		side.lineBase = base
+	end
+	region:ClearAllPoints()
+	for _, point in ipairs(points) do
+		region:SetPoint(point[1], point[2], point[3], point[4], point[5])
+	end
+	return true
+end
+
+-- LineBar(item, bar, on): Thin-line bars on the restyled bar. On, the black edge goes, the dark track stays under the
+-- fill, and the bar is a 2-unit line along the slot's top from the icon's right (the slot's left when Blizzard hides
+-- the icon) to its end, with the time under its right end and the name before it, as the cast bars hold their spell.
+-- Off, the edge and Blizzard's anchors come back.
+local function LineBar(item, bar, on)
+	local edge = Widgets.BarEdge(bar)
+	edge.soft:SetShown(not on)
+	edge.hard:SetShown(not on)
+	if not on then
+		Hold(bar, item)
+		Hold(bar.Name, item)
+		Hold(bar.Duration, item)
+		return
+	end
+	local unit = Widgets.ScaleFactor(item)
+	local icon = item.Icon
+	local iconShown = type(icon) == "table" and type(icon.IsShown) == "function" and icon:IsShown()
+	if ns.IsSecret(iconShown) then iconShown = true end
+	local left = iconShown and { "TOPLEFT", icon, "TOPRIGHT", Widgets.Snap(item, LINE_ICON_GAP / unit), 0 } or { "TOPLEFT", item, "TOPLEFT", 0, 0 }
+	if not Hold(bar, item, { left, { "TOPRIGHT", item, "TOPRIGHT", 0, 0 } }) then return end
+	bar:SetHeight(math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR / unit)))
+	local gap = Widgets.Snap(item, Settings.LINE_TEXT_GAP / unit)
+	Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap } })
+	Hold(bar.Name, item, { { "TOPLEFT", bar, "BOTTOMLEFT", 0, -gap }, { "TOPRIGHT", bar.Duration, "TOPLEFT", -Widgets.Snap(item, LINE_TEXT_GAP / unit), 0 } })
+end
+
 local function SkinBar(item)
 	local cfg, current, rule = Settings.current.bars, Settings.current, Rules.ForSpell(Spell(item))
 	local scale = ItemScale(item)
@@ -239,9 +302,12 @@ local function SkinBar(item)
 		end
 		Skin.Strip(bar, { keep = keep })
 		bar:SetStatusBarTexture(cfg.texture)
-		bar:SetStatusBarColor(Settings.BarColor())
+		local r, g, b, a = Settings.BarColor()
+		local line = Settings.BarLine(cfg)
+		bar:SetStatusBarColor(r, g, b, line and 1 or a)
 		Text(bar.Name, current.nameFont, cfg.nameSize / scale, current.nameOutline, "body")
 		Text(bar.Duration, current.timerFont, cfg.timerSize / scale, current.timerOutline, "timer")
+		LineBar(item, bar, line)
 	end
 	local frame = item.Icon
 	if type(frame) == "table" and IsTexture(frame.Icon) then
@@ -355,6 +421,7 @@ function Reskin.Stop()
 		active[group] = nil
 	end
 	for item, native in pairs(nativeBars) do
+		LineBar(item, item.Bar, false)
 		item:SetHeight(native[1])
 		item.Bar:SetHeight(native[2])
 		item.Icon:SetWidth(native[3])
