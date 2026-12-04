@@ -1,4 +1,4 @@
--- test-cooldowns-reskin-line.lua: Thin-line bars (bars.line, Birg's, with its 18-unit bars) on the restyled path, the one tracked buff bars take on a client whose aura data can turn secret. On, each of Blizzard's tracked bars keeps its slot, its height and its icon tile; the black edge goes, the dark track stays under a full-strength fill, and the bar becomes a 2-unit line along the slot's top from the icon's right to the slot's end, the time under its right end and the name before it, 2 units under the line, as the cast bars hold their spell. A 12-unit bar has no room for that and stays square. It holds through a scale change in combat; with Edit Mode's viewer at 130% the text draws 30% taller in a slot that keeps its height, so the bar is square until the viewer is back. Off, or when the restyle stops, Blizzard's own anchors, the bar's height and the edge come back, and the item frames themselves never move.
+-- test-cooldowns-reskin-line.lua: Thin-line bars (bars.line, Birg's, here with 18-unit bars) on the restyled path, the one tracked buff bars take on a client whose aura data can turn secret. On, each of Blizzard's tracked bars keeps its slot, its height and its icon tile; the black edge goes, the dark track stays under a full-strength fill, and the bar becomes a 2-unit line along the slot's top from the icon's right to the slot's end, the time under its right end and the name before it, 2 units under the line, as the cast bars hold their spell. A 12-unit bar has no room for that and stays square. It holds through a scale change in combat; with Edit Mode's viewer at 130% the text draws 30% taller in a slot that keeps its height, so the bar is square until the viewer is back. Off, or when the restyle stops, Blizzard's own anchors, the bar's height and the edge come back, and the item frames themselves never move.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Common = dofile("Tools/render/scenes/_common.lua")
 local F = dofile("Tools/regression/editmode_fake.lua")
@@ -31,11 +31,15 @@ local function Points(region)
 	end
 	return table.concat(out, "|")
 end
+-- JustifyV(text): a font string's vertical justification; one the fake game never set answers nil, the game's MIDDLE.
+local function JustifyV(text)
+	return text:GetJustifyV() or "MIDDLE"
+end
 local native = {}
 for _, item in ipairs(viewer._items) do
 	local bar = item.Bar
 	assert(select(3, bar:GetPoint(1)) == "RIGHT" and bar.Name:GetNumPoints() == 2, "the fake game anchors the bar after the icon")
-	native[item] = { bar = Points(bar), name = Points(bar.Name), duration = Points(bar.Duration) }
+	native[item] = { bar = Points(bar), name = Points(bar.Name), duration = Points(bar.Duration), nameV = JustifyV(bar.Name), durationV = JustifyV(bar.Duration) }
 end
 -- Moved(item) -> whether KstyleUI anchored the item frame itself (Blizzard's grid places items without these calls).
 local function Moved(item)
@@ -52,6 +56,7 @@ local function Off(what)
 		local bar, factor = item.Bar, Widgets.ScaleFactor(item)
 		assert(Points(bar) == native[item].bar and Points(bar.Name) == native[item].name and Points(bar.Duration) == native[item].duration,
 			what .. ": Blizzard's anchors are back, got " .. Points(bar))
+		assert(JustifyV(bar.Name) == native[item].nameV and JustifyV(bar.Duration) == native[item].durationV, what .. ": and Blizzard's vertical justification")
 		assert(W.Near((bar:GetHeight() + 2 * Widgets.Border(bar)) * factor, K.Scale.Snap(ns.Settings.current.bars.height)), what .. ": the bar fills its slot inside its edge")
 		local edge = Widgets.BarEdge(bar)
 		assert(edge.hard:IsShown() and edge.soft:IsShown(), what .. ": the black edge is back")
@@ -75,6 +80,7 @@ local function On(what)
 		assert(p == "TOPRIGHT" and rel == bar and rp == "BOTTOMRIGHT" and y < 0, what .. ": the time is under the line's right end")
 		p, rel, rp = bar.Name:GetPoint(1)
 		assert(p == "TOPLEFT" and rel == bar and rp == "BOTTOMLEFT", what .. ": the name is under the line")
+		assert(bar.Name:GetJustifyV() == "TOP" and bar.Duration:GetJustifyV() == "TOP", what .. ": the name and the time hang from their boxes' tops, under the line")
 		p, rel, rp = bar.Name:GetPoint(2)
 		assert(p == "BOTTOMRIGHT" and rel == bar.Duration and rp == "BOTTOMLEFT", what .. ": and stops before the time")
 		p, rel, rp, _, y = bar.Duration:GetPoint(2)

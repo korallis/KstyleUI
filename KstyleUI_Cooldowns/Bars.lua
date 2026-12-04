@@ -110,6 +110,8 @@ function BarRow:StyleBar(bar)
 			Widgets.Point(countdown, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
 		end
 		countdown:SetJustifyH("RIGHT")
+		-- Under the line the text hangs from its box's top, 2 units under the line, however tall the slot is.
+		countdown:SetJustifyV(line and "TOP" or "MIDDLE")
 		Style.Font(countdown, current.timerFont, cfg.timerSize, current.timerOutline, "timer")
 		if cfg.timer then
 			nameEnd, nameEndPoint = countdown, "LEFT"
@@ -130,6 +132,7 @@ function BarRow:StyleBar(bar)
 		Widgets.Point(bar.name, "LEFT", bar, "LEFT", TEXT_INSET, 0)
 		Widgets.Point(bar.name, "RIGHT", nameEnd, nameEndPoint, -TEXT_INSET, 0)
 	end
+	bar.name:SetJustifyV(line and "TOP" or "MIDDLE")
 	bar.name:SetShown(cfg.name)
 	if cfg.nameWrap or bar.nameWrap then
 		bar.nameWrap = cfg.nameWrap

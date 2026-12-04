@@ -1,4 +1,4 @@
--- test-cooldowns-bars-line.lua: Cooldowns > Tracked buff bars > Thin-line bars (bars.line, off by default; Birg's bundle turns it on and makes the bars 18 units). On, a tracked buff bar on the mirror path tall enough for the line and its text keeps its slot and its icon tile, drops the black pixel and its square track, and draws its fill at full strength as the thin-line frames' 2-unit line over a dark track along the slot's top, from the icon's right to the slot's end, with the name and the countdown 2 units under it as the cast bars hold their spell; the footprint and the spacing do not change. A 12-unit bar has no room for that and keeps the square bar. Off, the square bar comes back.
+-- test-cooldowns-bars-line.lua: Cooldowns > Tracked buff bars > Thin-line bars (bars.line, off by default; Birg's bundle turns it on and makes the bars 22 units with an 8-unit caption; this test uses 18-unit bars). On, a tracked buff bar on the mirror path tall enough for the line and its text keeps its slot and its icon tile, drops the black pixel and its square track, and draws its fill at full strength as the thin-line frames' 2-unit line over a dark track along the slot's top, from the icon's right to the slot's end, with the name and the countdown 2 units under it as the cast bars hold their spell; the footprint and the spacing do not change. A 12-unit bar has no room for that and keeps the square bar. Off, the square bar comes back.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local W = C.W
 
@@ -31,7 +31,7 @@ env.RunTimers()
 assert(#env._errors == 0 and K.ErrorCount() == 0, "the switch raised no error: " .. tostring(env._errors[1]))
 assert(ns.Settings.current.bars.line, "Thin-line bars is on")
 assert(not first.status.lineOn and first.edge.hard:IsShown(), "a 12-unit bar has no room for the line and the text under it, so it keeps the square bar")
--- Birg's 18-unit bars.
+-- 18-unit bars.
 K.Options.Write("Cooldowns", "bars.height", 18)
 env.RunTimers()
 local hw, hh = holder:GetSize()
@@ -57,6 +57,7 @@ for i, bar in ipairs({ first, second }) do
 	assert(nameEnd and nameEnd[2] == bar.countdown and nameEnd[3] == "BOTTOMLEFT", "bar " .. i .. ": the name stops short of the countdown")
 	local countdownFoot = Point(bar.countdown, "BOTTOMRIGHT")
 	assert(countdownFoot and countdownFoot[2] == bar and countdownFoot[3] == "BOTTOMRIGHT" and countdownFoot[5] == 0, "bar " .. i .. ": the countdown's box ends at the slot's foot")
+	assert(bar.name:GetJustifyV() == "TOP" and bar.countdown:GetJustifyV() == "TOP", "bar " .. i .. ": the name and the countdown hang from their boxes' tops, under the line")
 	local _, size = bar.name:GetFont()
 	assert(size >= 9, "bar " .. i .. ": the name keeps a readable size, got " .. tostring(size))
 	assert(h + K.Widgets.Snap(holder, ns.Settings.LINE_TEXT_GAP) + size + 3 <= bar:GetHeight() + 1e-6, "bar " .. i .. ": the line and its text fit the slot")
@@ -76,6 +77,7 @@ for i, bar in ipairs({ first, second }) do
 	assert(W.Near(color[4], fillAlpha), "bar " .. i .. ": the subtle fill is back")
 	local name = Point(bar.name, "LEFT")
 	assert(name and name[2] == bar.iconTile, "bar " .. i .. ": the name is centred beside the icon again")
+	assert(bar.name:GetJustifyV() == "MIDDLE" and bar.countdown:GetJustifyV() == "MIDDLE", "bar " .. i .. ": and both texts are centred in the bar's height")
 end
 local w3, h3 = holder:GetSize()
 assert(w3 == hw and h3 == hh, "the square bars have the same footprint")

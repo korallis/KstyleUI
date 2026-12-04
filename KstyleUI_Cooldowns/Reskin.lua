@@ -353,6 +353,24 @@ local function LineFits(item, bar, slot)
 	return math.floor(room / pixel + 0.5) >= math.floor(DrawnText(bar) / pixel + 0.5) + LINE_OUTLINE_PIXELS
 end
 
+-- Hang(text, on): a text Hold moved under the line hangs from the top of its box, 2 units under the line, however tall
+-- the lane below it is; off, once Hold gives its anchors back, Blizzard's own vertical justification comes back.
+local function Hang(text, on)
+	if type(text) ~= "table" or type(text.SetJustifyV) ~= "function" then return end
+	local side = K.Safe.Side(text)
+	if on then
+		if side.justifyV == nil then
+			local native = text:GetJustifyV()
+			if ns.IsSecret(native) then return end
+			side.justifyV = native or "MIDDLE"
+		end
+		text:SetJustifyV("TOP")
+	elseif side.justifyV ~= nil then
+		text:SetJustifyV(side.justifyV)
+		side.justifyV = nil
+	end
+end
+
 -- LineBar(item, bar, on): Thin-line bars on the restyled bar. On, the black edge goes, the dark track stays under the
 -- fill, and the bar is a 2-unit line along the slot's top from the icon's right (the slot's left when Blizzard hides
 -- the icon) to its end, with the time under its right end and the name before it, as the cast bars hold their spell.
@@ -371,8 +389,9 @@ local function LineBar(item, bar, on)
 	edge.hard:SetShown(not on)
 	if not on then
 		Hold(bar, item)
-		Hold(bar.Name, item)
-		Hold(bar.Duration, item)
+		for _, text in ipairs({ bar.Name, bar.Duration }) do
+			if Hold(text, item) then Hang(text, false) end
+		end
 		return
 	end
 	local unit = Widgets.ScaleFactor(item)
@@ -385,8 +404,12 @@ local function LineBar(item, bar, on)
 	SizeLine(bar, item, iconShown and icon, iconShown and left[4] or 0)
 	local gap = TextGap(item, unit)
 	-- The time and the name under the line, their boxes held to the slot's foot, so no text box leaves its slot.
-	Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap }, { "BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0 } })
-	Hold(bar.Name, item, { { "TOPLEFT", bar, "BOTTOMLEFT", 0, -gap }, { "BOTTOMRIGHT", bar.Duration, "BOTTOMLEFT", -Widgets.Snap(item, LINE_TEXT_GAP / unit), 0 } })
+	if Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap }, { "BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0 } }) then
+		Hang(bar.Duration, true)
+	end
+	if Hold(bar.Name, item, { { "TOPLEFT", bar, "BOTTOMLEFT", 0, -gap }, { "BOTTOMRIGHT", bar.Duration, "BOTTOMLEFT", -Widgets.Snap(item, LINE_TEXT_GAP / unit), 0 } }) then
+		Hang(bar.Name, true)
+	end
 end
 
 local function SkinBar(item)
