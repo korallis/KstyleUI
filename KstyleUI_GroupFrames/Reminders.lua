@@ -194,6 +194,7 @@ local function All()
 	if Settings.current.reminders.place == "NONE" then return end
 	Unit.ForEach(Show)
 end
+Reminders.Refresh = All
 
 local events = Frames.events
 for _, event in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ROLES_ASSIGNED" }) do
@@ -203,4 +204,3 @@ events[#events + 1] = { event = "SPELLS_CHANGED", fn = function()
 	known = nil
 	All()
 end }
-Reminders.Refresh = All
