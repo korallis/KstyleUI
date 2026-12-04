@@ -31,3 +31,11 @@ function ns.Plain(value)
 	end
 	return value
 end
+
+function ns.Present(value)
+	return ns.IsSecret(value) or value ~= nil
+end
+
+function ns.Finite(value)
+	return not ns.IsSecret(value) and type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
