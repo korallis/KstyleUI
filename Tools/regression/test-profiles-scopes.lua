@@ -39,6 +39,16 @@ assert(K.Profiles.Preview(clean).summary == "No changes", "review does not repor
 assert(K.Profiles.Preview("KSS1:broken") == nil, "bad scoped strings are rejected")
 local backups = #K.Store.ListProfiles()
 assert(not K.Store.Import("not a profile") and #K.Store.ListProfiles() == backups, "invalid imports create no backup or profile")
+do
+	local account = K.Store.Account()
+	local point = account.restoreProfile
+	account.editModeBackup = { profile = point, layouts = {}, activeLayout = 3 }
+	account.restoreCharacters = { profile = point, characters = {} }
+	local ok, why = K.Store.Import(assert(K.Profiles.Preview(clean)).text, "Bad|name")
+	assert(not ok and why:find("|", 1, true), "a valid share with an invalid name is rejected for its name: " .. tostring(why))
+	assert(account.restoreProfile == point and #K.Store.ListProfiles() == backups, "a rejected import keeps the recovery point and makes no profile")
+	assert(account.editModeBackup and account.restoreCharacters, "a rejected import keeps the recovery point's Edit Mode layouts and character choices")
+end
 assert(#env._errors == 0, tostring(env._errors[1]))
 
 K.Options.Write("ProfileTools", "review", false)
