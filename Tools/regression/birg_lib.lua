@@ -331,6 +331,7 @@ Birg.SECRET_NEW_FILES = {
 	["KstyleUI_Cooldowns/Lineup.lua"] = true,
 	["KstyleUI_Cooldowns/Refresh.lua"] = true,
 	["KstyleUI_Cooldowns/Tray.lua"] = true,
+	["KstyleUI_UnitFrames/CastForms.lua"] = true,
 	["KstyleUI_UnitFrames/Line.lua"] = true,
 }
 
