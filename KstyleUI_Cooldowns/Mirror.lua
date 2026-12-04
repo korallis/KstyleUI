@@ -1589,7 +1589,9 @@ local EVENTS = {
 
 local function Restart()
 	if running then
+		local frozen = aurasFrozen
 		Mirror.Stop()
+		aurasFrozen = frozen
 		Mirror.Start()
 	end
 end
@@ -1648,7 +1650,7 @@ function Mirror.Start()
 	viewerOff = Path.ViewerOff()
 	retries = 0
 	fighting = InCombatLockdown and InCombatLockdown() == true or false
-	auraOwed, aurasFrozen = false, false
+	auraOwed = false
 	local mirrored, aurasMirrored = false, false
 	for _, group in ipairs(GROUPS) do
 		local path = Path.Choose(group, Settings.current.path)
@@ -1672,6 +1674,8 @@ function Mirror.Start()
 		K.Events.RegisterUnit(MODULE, "UNIT_AURA", OnUnitAura, "player", "target")
 		K.Events.Register(MODULE, "PLAYER_TARGET_CHANGED", OnTargetChanged)
 		K.Events.Register(MODULE, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
+	else
+		aurasFrozen = false
 	end
 	K.Events.Register(MODULE, "CVAR_UPDATE", OnViewer)
 	K.Events.Register(MODULE, "VARIABLES_LOADED", OnViewer)
@@ -1692,7 +1696,7 @@ function Mirror.Stop()
 	running = false
 	pending = false
 	swingStart, swingLate, swingStamp = nil, false, swingStamp + 1
-	auraUnits = nil
+	auraUnits, aurasFrozen = nil, false
 	K.Widgets.OnActionPress(nil)
 	K.Widgets.OnActionKeys(nil)
 	Release()

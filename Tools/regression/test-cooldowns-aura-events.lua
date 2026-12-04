@@ -150,6 +150,16 @@ end, "an update seen while auras are secret, read as readable by the time its re
 Expect(1, function()
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 end, "the restriction change after it")
+cdm.secretAuras = true
+Aura("player", { isFullUpdate = true })
+env.RunTimers()
+cdm.secretAuras = false
+Expect(0, function()
+	K.Callbacks.Fire("ProfileChanged")
+end, "a profile change, which restarts the mirror, before the restriction changes")
+Expect(1, function()
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+end, "the restriction change after the restart")
 Expect(0, function()
 	Aura("player", { addedAuras = { { spellId = 9999, auraInstanceID = 901 } } })
 end, "the next unrelated update")
