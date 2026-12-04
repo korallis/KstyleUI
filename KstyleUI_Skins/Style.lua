@@ -140,8 +140,12 @@ function Style.Line()
 	return Style.Setting("cards", "line") == true
 end
 
-function Style.LineRoot(frame)
-	lineRoots[frame] = true
+local function Always()
+	return true
+end
+
+function Style.LineRoot(frame, Owned)
+	lineRoots[frame] = Owned or Always
 	return frame
 end
 
@@ -151,8 +155,9 @@ function Style.InLine(object)
 	end
 	local frame = object
 	for _ = 1, LINE_DEPTH do
-		if lineRoots[frame] then
-			return true
+		local Owned = lineRoots[frame]
+		if Owned then
+			return Owned() == true
 		end
 		if type(frame) ~= "table" or type(frame.GetParent) ~= "function" or type(frame.IsForbidden) == "function" and frame:IsForbidden() then
 			return false

@@ -752,15 +752,20 @@ local function PlaceHeading(h)
 end
 
 local function RestyleHeading(h)
+	local line = ns.Style.InLine(h.caption)
 	if Widgets.Readability("sectionHeadings") then
 		ns.Style.ApplyFont(h.caption, "caps", 10 * K.Theme.FontScale() * ns.Style.Setting("text", "size") / Widgets.ScaleFactor(h.caption))
 		local label = h.caption:GetText()
-		if not Widgets.IsSecret(label) and type(label) == "string" and label:find("%d") then
+		if not line and not Widgets.IsSecret(label) and type(label) == "string" and label:find("%d") then
 			Widgets.ApplyFont(h.caption, Tokens.FontPath("PTSerifBold"), select(2, h.caption:GetFont()))
 		end
 		h.caption:SetTextColor(Tokens.Color("capsGold"))
 	else
-		Widgets.ApplyFont(h.caption, unpack(h.font))
+		local path, size, flags = unpack(h.font)
+		if line then
+			path, flags = Widgets.LabelFace(), "OUTLINE"
+		end
+		Widgets.ApplyFont(h.caption, path, size, flags)
 		h.caption:SetTextColor(unpack(h.color))
 	end
 	PlaceHeading(h)

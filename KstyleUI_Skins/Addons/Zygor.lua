@@ -466,12 +466,18 @@ local function Face(text)
 		return
 	end
 	local current, size, flags = text:GetFont()
-	if faceFlags[text] == nil and not Widgets.IsSecret(flags) then
-		faceFlags[text] = type(flags) == "string" and flags or ""
-	end
+	local own = not Widgets.IsSecret(flags) and type(flags) == "string" and flags or ""
 	local path, _, lineFlags = ns.Style.FontFor(text, "body")
-	local want = ns.Style.InLine(text) and lineFlags or faceFlags[text] or flags
-	if type(path) == "string" and (current ~= path or (flags or "") ~= want) and Plain(size) then
+	local want = own
+	if ns.Style.InLine(text) then
+		if own ~= lineFlags then
+			faceFlags[text] = own
+		end
+		want = lineFlags
+	elseif faceFlags[text] then
+		want, faceFlags[text] = faceFlags[text], nil
+	end
+	if type(path) == "string" and (current ~= path or own ~= want) and Plain(size) then
 		text:SetFont(path, size, want)
 	end
 end
@@ -570,6 +576,13 @@ local function Caption(z, panel)
 	local title = IsTable(guide) and (guide.title_short or guide.title)
 	caption:SetText(type(title) == "string" and title:upper() or L["Zygor"])
 	caption:Show()
+end
+
+local function RestyleCaption()
+	local heading = state.caption and ns.Parts.HeadingOf(state.caption)
+	if heading then
+		heading:Restyle()
+	end
 end
 
 local facedTabs = setmetatable({}, { __mode = "k" })
@@ -770,6 +783,7 @@ local function Paint(z)
 		panel:Show()
 		Caption(z, panel)
 		ns.Style.LineRoot(z.Frame)
+		RestyleCaption()
 		state.panel = panel
 		Widgets.Bare(panel, panel.chrome, ns.Style.Line())
 	end
@@ -801,6 +815,7 @@ local function Paint(z)
 			if state.saved and state.panel then
 				Widgets.Bare(state.panel, state.panel.chrome, ns.Style.Line())
 				Text(z.Frame)
+				RestyleCaption()
 			end
 			Fonts(z)
 		end })

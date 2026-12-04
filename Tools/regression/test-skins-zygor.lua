@@ -191,6 +191,10 @@ do
 	local tabs = env.ZygorGuidesViewer.Tabs
 	local tab = tabs.Pool[1].Text
 	assert(tab:GetFont() == path, "a guide tab takes KstyleUI's face")
+	local _, size = tab:GetFont()
+	tab:SetFont(path, size, "THICKOUTLINE")
+	local _, _, flags = tab:GetFont()
+	assert(flags == "THICKOUTLINE", "Zygor's later outline was overridden even though Thin-line cards is off")
 	local before = tab._fontWrites
 	local cost = Budget.Count(env, function()
 		for _ = 1, 100 do
@@ -447,8 +451,23 @@ do
 	local label = zygor.label
 	local path, _, flags = label:GetFont()
 	assert(card.chrome.visible and path == (ns.Style.Font("body")), "off, the Zygor card keeps its glass and the body face")
+	local caption
+	for _, region in ipairs({ zygor.frame.Border.TitleBar:GetRegions() }) do
+		if region.GetText and region:GetText() == "SKYBORNE STARTER (1-13)" then caption = region end
+	end
+	assert(caption, "guide caption is visible")
+	local capFace, capSize, capFlags = caption:GetFont()
 	K.Options.Write("Skins", "cards.line", true)
 	env.RunTimers()
+	local captionFace, captionSize, captionFlags = caption:GetFont()
+	assert(captionFace == K.Widgets.LabelFace() and captionFlags == "OUTLINE" and captionSize == capSize,
+		"the bare guide caption should use the line face and outline at its cap size, got "
+			.. tostring(captionFace) .. " " .. tostring(captionSize) .. " " .. tostring(captionFlags))
+	local setFont, writes = caption.SetFont, 0
+	caption.SetFont = function(...) writes = writes + 1; return setFont(...) end
+	for _ = 1, 3 do caption:SetText(caption:GetText()) end
+	caption.SetFont = setFont
+	assert(writes == 0, "setting the same guide title again writes no font, got " .. writes)
 	local now, _, nowFlags = label:GetFont()
 	assert(not card.chrome.visible and card.bareOn and card.bareScrim[1]:IsShown(), "on, the Zygor card is bare")
 	assert(now == K.Widgets.LabelFace() and nowFlags == "OUTLINE", "on, the step text wears the label face, outlined, got " .. tostring(now) .. " " .. tostring(nowFlags))
@@ -457,5 +476,33 @@ do
 	local back, _, backFlags = label:GetFont()
 	assert(card.chrome.visible and not card.bareScrim[1]:IsShown(), "off again, the glass is back")
 	assert(back == path and backFlags == flags, "and Zygor's face and outline, got " .. tostring(back) .. " " .. tostring(backFlags))
+	local capBack, capBackSize, capBackFlags = caption:GetFont()
+	assert(capBack == capFace and capBackSize == capSize and capBackFlags == capFlags,
+		"and the caption's caps face, size and edge, got " .. tostring(capBack) .. " " .. tostring(capBackSize) .. " " .. tostring(capBackFlags))
+	K.Options.Write("Skins", "zygor.enabled", false)
+	env.RunTimers()
+	K.Options.Write("Skins", "cards.line", true)
+	env.RunTimers()
+	K.Options.Write("Skins", "zygor.enabled", true)
+	env.RunTimers()
+	local again, againSize, againFlags = caption:GetFont()
+	assert(caption:IsShown() and again == K.Widgets.LabelFace() and againSize == capSize and againFlags == "OUTLINE",
+		"switched on again under Thin-line cards, the caption wears the line face, got " .. tostring(again) .. " " .. tostring(againFlags))
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
+end
+
+-- Painted first under Thin-line cards, the caption wears the line face and still gets its caps face back off.
+do
+	local env, K, _, zygor = Boot({ skins = { cards = { line = true } } })
+	local caption
+	for _, region in ipairs({ zygor.frame.Border.TitleBar:GetRegions() }) do
+		if region.GetText and region:GetText() == "SKYBORNE STARTER (1-13)" then caption = region end
+	end
+	local face, size, flags = caption:GetFont()
+	assert(face == K.Widgets.LabelFace() and flags == "OUTLINE", "a caption first painted under Thin-line cards wears the line face, got " .. tostring(face) .. " " .. tostring(flags))
+	K.Options.Write("Skins", "cards.line", false)
+	env.RunTimers()
+	local off, offSize = caption:GetFont()
+	assert(off ~= K.Widgets.LabelFace() and offSize == size, "and its caps face at the same size off, got " .. tostring(off) .. " " .. tostring(offSize))
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
 end

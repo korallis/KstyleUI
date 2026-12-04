@@ -209,6 +209,21 @@ assert(#buffs() == 0, "combat ending is not a restriction ending, so the icons w
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
 assert(#buffs() == 2, "and return once the combat restriction ends")
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+env.C_MountJournal = {
+	GetMountFromSpell = function() return 1 end,
+	GetMountInfoByID = function() return "Test Mount" end,
+}
+s.auras[1].spellId = 123
+assert(K.Options.Write("Tooltips", "mountLine", true) ~= false)
+local readAura, scans = env.C_UnitAuras.GetAuraDataByIndex, 0
+env.C_UnitAuras.GetAuraDataByIndex = function(...)
+	scans = scans + 1
+	return readAura(...)
+end
+hover()
+assert(scans == 0, "the mount line scanned during restriction activation")
+env.C_UnitAuras.GetAuraDataByIndex = readAura
+assert(K.Options.Write("Tooltips", "mountLine", false) ~= false)
 assert(#buffs() == 0, "a restriction that starts before combat hides the icons at once, with no aura event")
 s.secretAuras = true
 env.RunTimers()
@@ -217,6 +232,9 @@ s.secretAuras = false
 env.FireEvent("UNIT_AURA", "mouseover")
 assert(#buffs() == 0, "an aura event does not resume reads before the restriction ends")
 env.FireEvent("PLAYER_REGEN_ENABLED")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.Activating)
+env.RunTimers()
+assert(#buffs() == 0, "an unrelated activation released the pending aura freeze")
 assert(#buffs() == 0, "nor does combat ending while auras read again")
 s.secretAuras = true
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
@@ -233,6 +251,23 @@ env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.
 assert(#buffs() == 0, "any restriction hides the icons as it starts")
 env.RunTimers()
 assert(#buffs() == 2, "and one that leaves auras readable shows them again once it applies")
+local timerAfter, checks = env.C_Timer.After, {}
+env.C_Timer.After = function(_, fn) checks[#checks + 1] = fn end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.Activating)
+write("buffs.shown", false)
+write("buffs.shown", true)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.PvPMatch, restriction.Activating)
+env.C_Timer.After = timerAfter
+assert(#checks == 3, "each activation queues its own check, got " .. #checks)
+checks[1]()
+hover()
+assert(#buffs() == 0, "a check queued before Player buffs went off and on again releases nothing")
+checks[2]()
+hover()
+assert(#buffs() == 0, "an older activation's check does not release a newer one's hold")
+checks[3]()
+assert(#buffs() == 2, "the newest activation's check shows them again once auras read")
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
 tip:ClearLines()
 s.secretAuras = true
@@ -275,6 +310,27 @@ write("buffs.shown", false)
 assert(#buffs() == 0, "off hides the icons at once")
 env.FireEvent("UNIT_AURA", "mouseover")
 assert(#buffs() == 0, "and stops following auras")
+env.C_Secrets = { ShouldAurasBeSecret = function() return s.secretAuras end }
+assert(K.Options.Write("Tooltips", "mountLine", true) ~= false)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+scans = 0
+env.C_UnitAuras.GetAuraDataByIndex = function(...)
+	scans = scans + 1
+	return readAura(...)
+end
+assert(not find(hover(), K.L["Mount"]) and scans == 0, "Mount line on its own holds aura reads as a restriction starts")
+env.RunTimers()
+assert(find(hover(), K.L["Mount"]) == "Test Mount", "and reads them once the restriction applies with auras readable")
+s.secretAuras = true
+hover()
+s.secretAuras = false
+env.FireEvent("PLAYER_REGEN_ENABLED")
+assert(not find(hover(), K.L["Mount"]), "a secret read holds the mount line until a restriction ends")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
+assert(find(hover(), K.L["Mount"]) == "Test Mount", "and the restriction ending brings it back")
+env.C_UnitAuras.GetAuraDataByIndex = readAura
+write("mountLine", false)
+env.C_Secrets = nil
 
 -- ID and stack keys: those lines show only while their key is held.
 write("maxStack", true)
@@ -511,7 +567,7 @@ local read, get = {}, ns.Settings.Get
 ns.Settings.Get = function(key) read[key] = true; return get(key) end
 hover()
 ns.Settings.Get = get
-for _, key in ipairs({ "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown" }) do
+for _, key in ipairs({ "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown", "mountLine" }) do
 	assert(not read[key], key .. " is read once per change, not on every unit tooltip")
 end
 
