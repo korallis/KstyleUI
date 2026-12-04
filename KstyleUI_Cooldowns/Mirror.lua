@@ -272,18 +272,18 @@ local function Reshift(row)
 end
 
 local function AssignAuras(row, list)
-	local out = shown[row.group]
-	if list then Lineup.Buffs(row.cfg, list, out, row.blank) end
+	local out, readable = shown[row.group], list ~= nil
+	if readable then Lineup.Buffs(row.cfg, list, out, row.blank) end
 	if row.group == "bars" then
 		local custom = rows.custom and rows.custom.live and rows.custom
 		local assigned = Lineup.Bars(out, custom and shown.custom, list, lists, Live)
 		if custom then
 			if assigned then custom.assigned = assigned end
-			Draw(custom, shown.custom, list ~= nil)
+			Draw(custom, shown.custom, readable)
 			Reshift(custom)
 		end
 	end
-	Draw(row, out, list ~= nil)
+	Draw(row, out, readable)
 end
 
 local function FindAuras(list)
