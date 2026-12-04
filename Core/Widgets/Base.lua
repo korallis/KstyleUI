@@ -1661,8 +1661,14 @@ local function Captured(roots, seen)
 	return places
 end
 
+local function Settled(region)
+	return region:GetWidth(), region:GetHeight()
+end
+
 local function Put(places)
+	local held = {}
 	for region in pairs(places) do
+		held[region] = { following[region], region.kstyleFilling or false, region.kstyleReowning or false }
 		following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
 	end
 	for region, was in pairs(places) do
@@ -1684,7 +1690,10 @@ local function Put(places)
 		end
 	end
 	for region in pairs(places) do
-		following[region], region.kstyleFilling, region.kstyleReowning = nil, false, false
+		Settled(region)
+	end
+	for region, was in pairs(held) do
+		following[region], region.kstyleFilling, region.kstyleReowning = was[1], was[2], was[3]
 	end
 end
 
@@ -1698,9 +1707,11 @@ end
 
 local function SizeRoots(sizes)
 	for root, size in pairs(sizes) do
-		following[root] = true
+		local was, reowning = following[root], root.kstyleReowning or false
+		following[root], root.kstyleReowning = true, true
 		root:SetSize(size[1], size[2])
-		following[root] = nil
+		Settled(root)
+		following[root], root.kstyleReowning = was, reowning
 	end
 end
 

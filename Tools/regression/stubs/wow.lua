@@ -243,6 +243,7 @@ end
 -- A size change runs OnSizeChanged, as the game does, so chrome that follows its owner's size relays out.
 -- A size no script has seen yet reaches the first OnSizeChanged script when the frame is next measured, as
 -- the game resolves a frame's rect on GetWidth or GetHeight: a hook set after SetSize runs inside that call.
+-- With the global LATE_SIZES set, every size change waits for that measure, not only one no script has seen.
 local notifySpanners
 local NOT_FRAMES
 local function resize(self, w, h)
@@ -251,7 +252,7 @@ local function resize(self, w, h)
 	end
 	self._width, self._height = w, h
 	local script = self._scripts.OnSizeChanged
-	if script then
+	if script and not rawget(_G, "LATE_SIZES") then
 		script(self, w, h)
 	elseif not NOT_FRAMES[self._type] then
 		rawset(self, "_sizeUnseen", true)
