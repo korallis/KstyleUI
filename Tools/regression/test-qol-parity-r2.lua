@@ -571,6 +571,18 @@ do
 	env.FireEvent("BAG_UPDATE_DELAYED")
 	used = Q.Calls(env, "UseContainerItem")
 	assert(#used == 4 and used[4][1] == 0 and used[4][2] == 2, "a fresh copy where the stuck stack was opens too")
+
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	env._bags[0][2] = nil
+	env._bags[0][1] = { itemID = 20, hasLoot = true, stackCount = 1, isLocked = false }
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 5 and used[5][2] == 1, "an earlier container opens first")
+	env._bags[0][1] = nil
+	env._bags[0][2] = { itemID = 7, hasLoot = true, stackCount = 2, isLocked = false }
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 6 and used[6][2] == 2, "a stuck stack that left while an earlier container opened does not hold back its fresh copy, got " .. #used .. " uses")
 	clean(env, K)
 end
 

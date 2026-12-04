@@ -123,28 +123,33 @@ local function Warbound(id)
 	return ns.Get("openSkipWarbound") and (type(C_Item) ~= "table" or ns.Ask(C_Item.IsItemBindToAccount, id) ~= false)
 end
 
-local function StillStuck(bag, slot, id, count)
-	local failed = stuck[bag] and stuck[bag][slot]
-	if failed and (failed[3] ~= id or failed[4] ~= count) then
-		stuck[bag][slot], failed = nil, nil
+local function Holds(bags, attempt)
+	local info = bags.GetContainerItemInfo(attempt.bag, attempt.slot)
+	return type(info) == "table" and ns.Number(info.itemID) == attempt.id and ns.Number(info.stackCount) == attempt.count
+end
+
+local function ForgetChanged(bags)
+	for _, slots in pairs(stuck) do
+		for slot, attempt in pairs(slots) do
+			if not Holds(bags, attempt) then slots[slot] = nil end
+		end
 	end
-	return failed ~= nil
 end
 
 local function Open()
 	local bags = C_Container
 	if not (ns.running and ns.Get("autoOpen")) or type(bags) ~= "table" or type(bags.GetContainerItemInfo) ~= "function" or type(bags.UseContainerItem) ~= "function"
-		or type(bags.GetContainerNumSlots) ~= "function" or ns.Ask(InCombatLockdown) ~= false then return end
+		or type(bags.GetContainerNumSlots) ~= "function" then return end
+	ForgetChanged(bags)
+	if ns.Ask(InCombatLockdown) ~= false then return end
 	for _, name in ipairs(HOLD) do
 		local frame = _G[name]
 		if type(frame) == "table" and ns.True(frame:IsShown()) then return end
 	end
 	if opened then
-		local bag, slot = opened[1], opened[2]
-		local info = bags.GetContainerItemInfo(bag, slot)
-		if type(info) == "table" and ns.Number(info.itemID) == opened[3] and ns.Number(info.stackCount) == opened[4] then
-			stuck[bag] = stuck[bag] or {}
-			stuck[bag][slot] = opened
+		if Holds(bags, opened) then
+			stuck[opened.bag] = stuck[opened.bag] or {}
+			stuck[opened.bag][opened.slot] = opened
 		end
 		opened = nil
 	end
@@ -152,9 +157,8 @@ local function Open()
 		for slot = 1, ns.Number(bags.GetContainerNumSlots(bag)) or 0 do
 			local info = bags.GetContainerItemInfo(bag, slot)
 			local id = type(info) == "table" and ns.Number(info.itemID)
-			local count = id and ns.Number(info.stackCount)
-			if not StillStuck(bag, slot, id, count) and id and ns.True(info.hasLoot) and not ns.IsSecret(info.isLocked) and info.isLocked == false and not Warbound(id) then
-				opened = { bag, slot, id, count }
+			if id and not (stuck[bag] and stuck[bag][slot]) and ns.True(info.hasLoot) and not ns.IsSecret(info.isLocked) and info.isLocked == false and not Warbound(id) then
+				opened = { bag = bag, slot = slot, id = id, count = ns.Number(info.stackCount) }
 				bags.UseContainerItem(bag, slot)
 				return
 			end
