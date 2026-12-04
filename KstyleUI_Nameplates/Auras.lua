@@ -471,6 +471,9 @@ local function OnGate()
 end
 
 local function RestyleButtons(plate)
+	if not (plate.auras or plate.kinds) then
+		return
+	end
 	if not AurasSecret() then
 		RestyleNow(plate)
 		return

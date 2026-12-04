@@ -304,6 +304,26 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- A pooled plate with no aura container has no buttons to restyle, so it never joins the wait.
+do
+	local env, K, ns = N.New()
+	K.Options.Write("Nameplates", "debuffs.enabled", false)
+	N.Add(env, "nameplate1")
+	local plate = ns.Plates.Get("nameplate1")
+	assert(not (plate.auras or plate.kinds), "the case covers a plate with no aura container")
+	N.Remove(env, "nameplate1")
+	local checks, ask = 0, env.C_Secrets.ShouldAurasBeSecret
+	env.C_Secrets.ShouldAurasBeSecret = function()
+		checks = checks + 1
+		return ask()
+	end
+	env._aurasSecret = true
+	K.Options.Write("Nameplates", "health.width", 140)
+	assert(checks == 0, "a pooled plate with no aura container checks the aura restriction, " .. checks .. " times")
+	env._aurasSecret = false
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- A container the engine refuses in combat is retried once after combat, not once per event ---------------
 
 do
