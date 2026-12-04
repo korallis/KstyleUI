@@ -104,7 +104,27 @@ point, relative, relativePoint = enemy.castTime:GetPoint(1)
 assert(point == "TOPRIGHT" and relative == enemy.castBar and relativePoint == "BOTTOMRIGHT", "the timer stands under the line's right end")
 local right = { enemy.castName:GetPoint(2) }
 assert(right[1] == "RIGHT" and right[2] == enemy.castTime and right[3] == "LEFT", "the name stops short of the timer")
+-- Centred or right-aligned, the name keeps out of the timer's lane too: it spans the line's foot up to the timer, not the
+-- whole bar, and keeps its alignment there.
+for _, align in ipairs({ "RIGHT", "CENTER" }) do
+	K.Options.Write("Nameplates", "cast.nameAlign", align)
+	env.RunTimers()
+	right = { enemy.castName:GetPoint(2) }
+	assert(right[1] == "RIGHT" and right[2] == enemy.castTime and right[3] == "LEFT", align .. ": the name stops short of the timer, got " .. tostring(right[1]))
+	local width = N.Last(enemy.castName, "SetWidth")
+	assert(not (width and width[1] > 0), align .. ": the name takes no bar-wide width over the timer, got " .. tostring(width and width[1]))
+	assert(enemy.castName:GetJustifyH() == align, align .. ": the name keeps its alignment")
+end
+K.Options.Write("Nameplates", "cast.nameAlign", "LEFT")
+env.RunTimers()
+assert(enemy.castName:GetNumPoints() == 2, "Left again: the name's two anchors")
+-- No timer: a right-aligned name spans the whole line's foot again.
 K.Options.Write("Nameplates", "cast.showTime", false)
+K.Options.Write("Nameplates", "cast.nameAlign", "RIGHT")
+env.RunTimers()
+local wide = N.Last(enemy.castName, "SetWidth")
+assert(enemy.castName:GetNumPoints() == 1 and wide and wide[1] > 0, "with no timer a right-aligned name spans the line")
+K.Options.Write("Nameplates", "cast.nameAlign", "LEFT")
 -- The spell's icon keeps the 6-unit bar's size, centred on the line.
 K.Options.Write("Nameplates", "cast.showIcon", true)
 env.RunTimers()
