@@ -1987,8 +1987,7 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 	ns.Combat.Queue(function()
 		for _, element in ipairs(ELEMENTS) do
 			if element.key:match("^cooldowns%.") or element.key == "meters.swing" then
-				local el = ns.Layout.Element(element.key)
-				if el then ns.Layout.Register(el.frame, el.key, el.base, el.opts) end
+				ns.Layout.Remeasure(element.key)
 			end
 		end
 		local name = ns.Layout.Setting("preset")
@@ -1996,12 +1995,10 @@ ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 			KstyleUIDB.scaleCache = nil
 			local own = OWN[name] and Owned(name)
 			for _, affected in ipairs(own and OWN_KIT.ownMapKeys or OWN_KIT.mapKeys) do
-				local el = ns.Layout.Element(affected)
-				if el and own then
+				if own then
 					ns.Layout.Refresh(affected)
-				elseif el then
-					if el.opts.resizable and el.default and (el.default.width ~= el.base.width or el.default.height ~= el.base.height) then ns.Layout.Refresh(affected) end
-					ns.Layout.Register(el.frame, el.key, el.base, el.opts)
+				else
+					ns.Layout.RemeasureAtDefaultSize(affected)
 				end
 			end
 			ns.Widgets.RestyleAll()

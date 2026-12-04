@@ -1625,6 +1625,24 @@ function Layout.Refresh(key)
 	return true
 end
 
+function Layout.Remeasure(key)
+	local el = elements[key]
+	if not el then
+		return false
+	end
+	Layout.Register(el.frame, key, el.base, el.opts)
+	return true
+end
+
+function Layout.RemeasureAtDefaultSize(key)
+	local el = elements[key]
+	local default = el and el.default
+	if default and el.opts.resizable and (default.width ~= el.base.width or default.height ~= el.base.height) then
+		Layout.Refresh(key)
+	end
+	return Layout.Remeasure(key)
+end
+
 function Layout.Reset(key)
 	local el = Ready(key)
 	if not el then
