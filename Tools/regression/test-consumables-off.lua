@@ -111,17 +111,25 @@ K.Callbacks.Fire("LayoutChanged", "unitframes.player")
 env.RunTimers()
 assert(#AB.W.Calls(C.holder, "ClearAllPoints") == docks, "a bar that is off does not dock to a moved player frame")
 
-local paints, setHotkey = 0, first.SetHotkey
-first.SetHotkey = function(...)
-	paints = paints + 1
-	return setHotkey(...)
+local setHotkey = first.SetHotkey
+local function CountPaints(action)
+	local paints = 0
+	first.SetHotkey = function(...)
+		paints = paints + 1
+		return setHotkey(...)
+	end
+	action()
+	first.SetHotkey = setHotkey
+	return paints
 end
-env.FireEvent("UPDATE_BINDINGS")
-first.SetHotkey = setHotkey
+local paints = CountPaints(function() env.FireEvent("UPDATE_BINDINGS") end)
 assert(paints == 0, "a bar that is off repaints no key label, painted " .. paints .. " times")
 K.Layout.Enter()
 assert(C.target == 0, "layout mode does not fade in a bar that is off")
 K.Layout.Exit()
+assert(ns.Keybind.Enter())
+assert(C.target == 0, "keybind mode does not fade in a bar that is off")
+ns.Keybind.Exit()
 
 -- Switched back on: one fresh scan picks up what changed while it was off.
 bag = { 13446 }
@@ -162,9 +170,13 @@ docks = #AB.W.Calls(C.holder, "ClearAllPoints")
 env.SetCombat(true)
 K.Callbacks.Fire("LayoutChanged", "unitframes.player")
 K.Options.Write("ActionBars", "consumables.enabled", false)
+paints = CountPaints(function() K.Options.Write("ActionBars", "bindingHints", false) end)
+assert(paints > 0, "a bar switched off in combat stays on screen until combat ends and keeps its key labels current")
 env.SetCombat(false)
 env.RunTimers()
 assert(#AB.W.Calls(C.holder, "ClearAllPoints") == docks, "a dock queued before the bar went off in combat does not move it")
 assert(env.Driver(C.header, "visibility") == "hide", "the bar switched off in combat hides when combat ends")
+paints = CountPaints(function() K.Options.Write("ActionBars", "bindingHints", true) end)
+assert(paints == 0, "once hidden after combat the bar repaints no key label, painted " .. paints .. " times")
 assert(#env._errors == 0, AB.Errors(env))
 print("ok consumables off")
