@@ -13,7 +13,7 @@ local MAX_AURAS, MAX_BUFFS = 40, 16
 local INSPECT_GAP, INSPECT_AGE = 1.5, 300
 local INSPECT, BUFFS = "TooltipsInspect", "TooltipsBuffs"
 local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown" }
-local levels, on, pending, hover = {}, {}
+local levels, on, pending = {}, {}
 local icons, showing, stamp, buffUnit, hooked = {}, 0, 0
 
 local function Plain(v)
@@ -193,9 +193,6 @@ local function Ready(_, guid)
 		if now - known.time > INSPECT_AGE then levels[old] = nil end
 	end
 	levels[guid] = { level = level, time = now }
-	if hover == guid and ns.active then
-		ns.Content.Refresh()
-	end
 end
 
 local function Inspect(unit, guid)
@@ -330,7 +327,6 @@ local function Follow(unit)
 end
 
 local function Clear()
-	hover = nil
 	if buffUnit then
 		Follow(nil)
 	end
@@ -397,8 +393,6 @@ function Units.Decorate(tooltip, data)
 		Mount(tooltip, unit)
 	end
 	if tooltip == GameTooltip and on.itemLevel and type(GetTime) == "function" and Yes(UnitIsPlayer, unit) then
-		Hook()
-		hover = data.guid
 		ItemLevel(tooltip, unit, data.guid)
 	end
 	LevelLine(tooltip, unit)

@@ -1,4 +1,4 @@
--- Content.lua: the tooltip data post-call: line colours, the heading rule, item quality edges, unit lines, the unit-only health bar, IDs and icons, and the rebuild of an open tooltip when a setting or a held ID or stack key changes.
+-- Content.lua: the tooltip data post-call: line colours, the heading rule, item quality edges, unit lines, the unit-only health bar, IDs and icons.
 local _, ns = ...
 
 local K = KstyleUI
@@ -126,22 +126,6 @@ end
 
 local function OnTooltip(tooltip, data)
 	K.Call(Decorate, tooltip, data)
-end
-
-function Content.Refresh()
-	local tip = GameTooltip
-	if type(tip) == "table" and type(tip.RefreshData) == "function" and Logic.No(InCombatLockdown) and Logic.Yes(tip.IsShown, tip) then
-		tip:RefreshData()
-	end
-end
-
-function Content.Watch()
-	if Settings.Get("idKey") ~= "none" or Settings.Get("stackKey") ~= "none" then
-		K.Events.Register(ns.MODULE, "MODIFIER_STATE_CHANGED", Content.Refresh)
-	else
-		K.Events.Unregister(ns.MODULE, "MODIFIER_STATE_CHANGED")
-	end
-	Content.Refresh()
 end
 
 function Content.IsRegistered()

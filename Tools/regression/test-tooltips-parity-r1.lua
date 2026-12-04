@@ -41,6 +41,15 @@ env.FireEvent("VARIABLES_LOADED")
 env.RunTimers()
 local tip, Get = env.GameTooltip, ns.Settings.Get
 
+-- Only Blizzard rebuilds an open tooltip, as a unit frame's or action button's UpdateTooltip does every 0.2 s
+-- (GameTooltip.lua:450-462 at 9dc84f0). A rebuild on KstyleUI's path runs Blizzard's tooltip processing tainted,
+-- which can leave the tooltip without its secret lines (GameTooltip.lua:997-1001).
+local blizzardRebuild, addonRebuilds = tip.RefreshData, 0
+tip.RefreshData = function() addonRebuilds = addonRebuilds + 1 end
+local function untouched(what)
+	assert(addonRebuilds == 0, what .. " rebuilt Blizzard's tooltip on KstyleUI's path")
+end
+
 local function write(key, value)
 	assert(K.Options.Write("Tooltips", key, value) ~= false, key .. " must write")
 	env.RunTimers()
@@ -115,7 +124,9 @@ assert(#s.asks == 1, "a second hover within the gap asks no more")
 env.FireEvent("INSPECT_READY", "Player-9-9")
 assert(not find(T.Lines(tip), K.L["Item level"]), "another player's answer adds nothing")
 env.FireEvent("INSPECT_READY", "Player-1-2")
-assert(find(T.Lines(tip), K.L["Item level"]) == "71", "the answer reaches the open tooltip")
+untouched("an inspect answer")
+blizzardRebuild(tip)
+assert(find(T.Lines(tip), K.L["Item level"]) == "71", "Blizzard's next rebuild shows the answer")
 env.FireEvent("INSPECT_READY", "Player-1-2")
 lines = hover()
 assert(find(lines, K.L["Item level"]) == "71" and #s.asks == 1, "the cached level shows without asking again")
@@ -315,8 +326,9 @@ env.FireEvent("INSPECT_READY", "Player-1-22")
 s.now, s.ilvl = 1400, 81.2
 player("Player-1-22")
 env.FireEvent("INSPECT_READY", "Player-1-22")
+blizzardRebuild(tip)
 local level, times = ilvl()
-assert(level == "81" and times == 1, "a fresher answer replaces the level on the open tooltip: " .. tostring(level) .. " x" .. times)
+assert(level == "81" and times == 1, "Blizzard's next rebuild replaces the level with the fresher answer: " .. tostring(level) .. " x" .. times)
 s.now = 1410
 player("Player-1-23")
 K.Modules.Disable("Tooltips")
@@ -390,7 +402,9 @@ assert(Logic.LevelLine("60级猎人（玩家）", "%s级", true, "玩家") == "6
 write("levelColor", false)
 hover()
 write("compactLevel", false)
-assert(T.Lines(tip)[2][1] == "Level 60 Hunter (Player)", "turning Compact off restores the open tooltip at once")
+untouched("a setting change")
+blizzardRebuild(tip)
+assert(T.Lines(tip)[2][1] == "Level 60 Hunter (Player)", "Blizzard's next rebuild after turning Compact off restores the line")
 
 local sample = K.Options.Preview("Tooltips")(env.CreateFrame("Frame", nil, K.Scale.Root()))
 for key, value in pairs({ ["buffs.position"] = "TOP", ["buffs.size"] = 40, ["buffs.perRow"] = 1 }) do write(key, value) end
@@ -414,10 +428,13 @@ T.BlizzardShow(tip, true)
 assert(not find(T.Lines(tip), K.L["Item ID"]), "no ID without Shift")
 env._modifiers.shift = true
 env.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
-assert(find(T.Lines(tip), K.L["Item ID"]) == "19019", "pressing Shift on an open tooltip adds the ID")
+untouched("pressing Shift")
+blizzardRebuild(tip)
+assert(find(T.Lines(tip), K.L["Item ID"]) == "19019", "Blizzard's next rebuild while Shift is held adds the ID")
 env._modifiers.shift = false
 env.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-assert(not find(T.Lines(tip), K.L["Item ID"]), "and releasing it takes it away")
+blizzardRebuild(tip)
+assert(not find(T.Lines(tip), K.L["Item ID"]), "and the one after releasing it takes it away")
 write("idKey", "none")
 write("stackKey", "SHIFT")
 lines = item()
@@ -448,6 +465,7 @@ other.FireEvent("VARIABLES_LOADED")
 other.RunTimers()
 assert(not otherK.Modules.IsRunning("Tooltips") and value == "1" and not memory(otherK.Store.Account()), "a login with Tooltips off puts the player's Detailed tooltips back")
 
+untouched("the whole run")
 T.Check(env, snap)
 K.Modules.Disable("Tooltips")
 assert(env._cvars.UberTooltips == "1", "turning the module off puts the player's Detailed tooltips back")
