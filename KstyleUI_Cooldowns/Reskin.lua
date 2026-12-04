@@ -224,38 +224,94 @@ local function SkinIcon(group, item)
 	if group == "buffs" then Reskin.Buff(item) end
 end
 
--- Hold(region, item, points) places a Blizzard bar region by points, its own anchors kept aside on the first move;
--- Hold(region, item) puts them back. Nothing moves while the item may not, or while an anchor reads secret.
+-- ReadPoints(region) -> the region's anchors as GetPoint gives them, or nil when one reads secret.
+local function ReadPoints(region)
+	local count = region:GetNumPoints()
+	if ns.IsSecret(count) then return nil end
+	local out = {}
+	for i = 1, count do
+		local anchor = { region:GetPoint(i) }
+		for j = 1, 5 do
+			if ns.IsSecret(anchor[j]) then return nil end
+		end
+		out[i] = anchor
+	end
+	return out
+end
+
+-- Place(region, points): the line's own anchoring, which the Anchored hook below leaves alone.
+local placing = false
+local function Place(region, points)
+	placing = true
+	local ok, err = pcall(function()
+		region:ClearAllPoints()
+		for _, point in ipairs(points) do
+			region:SetPoint(point[1], point[2], point[3], point[4], point[5])
+		end
+	end)
+	placing = false
+	if not ok then error(err, 0) end
+end
+
+-- Anchored(region, method, point): Blizzard anchored a region the line holds (SetBarContent anchors the bar's LEFT
+-- without clearing its points, when Edit Mode's bar content changes or a pooled item is acquired). The call is folded
+-- into the anchors kept aside, read back from the region, so leaving the line restores Blizzard's layout as it stands
+-- now and never a stale one; then the line's own points go back on.
+local function Anchored(region, method, point)
+	if placing then return end
+	local side = K.Safe.Side(region)
+	local base = side.lineBase
+	if not base then return end
+	local now = method ~= "ClearAllPoints" and ReadPoints(region) or nil
+	if method == "ClearAllPoints" then
+		side.lineBase = {}
+	elseif method == "SetAllPoints" then
+		side.lineBase = now or {}
+	elseif now and type(point) == "string" then
+		local found
+		for _, anchor in ipairs(now) do
+			if anchor[1] == point then found = anchor end
+		end
+		if found then
+			local kept = false
+			for i, anchor in ipairs(base) do
+				if anchor[1] == point then base[i], kept = found, true end
+			end
+			if not kept then base[#base + 1] = found end
+		end
+	end
+	if side.linePoints and Widgets.MayMove(side.lineItem or region) then Place(region, side.linePoints) end
+end
+
+-- Hold(region, item, points) places a Blizzard bar region by points, its own anchors kept aside on the first move and
+-- kept current by Anchored; Hold(region, item) puts them back. Nothing moves while the item may not, or while an anchor
+-- reads secret.
 local function Hold(region, item, points)
 	if type(region) ~= "table" or type(region.GetPoint) ~= "function" or not Widgets.MayMove(item) then return false end
 	local side = K.Safe.Side(region)
 	local base = side.lineBase
 	if not points then
 		if not base then return false end
-		region:ClearAllPoints()
-		for _, anchor in ipairs(base) do
-			region:SetPoint(anchor[1], anchor[2], anchor[3], anchor[4], anchor[5])
-		end
+		side.linePoints, side.lineItem = nil, nil
+		Place(region, base)
 		side.lineBase = nil
 		return true
 	end
 	if not base then
-		local count = region:GetNumPoints()
-		if ns.IsSecret(count) then return false end
-		base = {}
-		for i = 1, count do
-			local anchor = { region:GetPoint(i) }
-			for j = 1, 5 do
-				if ns.IsSecret(anchor[j]) then return false end
-			end
-			base[i] = anchor
-		end
+		base = ReadPoints(region)
+		if not base then return false end
 		side.lineBase = base
+		if not side.lineHooked then
+			side.lineHooked = true
+			for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints" }) do
+				if type(region[method]) == "function" then
+					hooksecurefunc(region, method, function(self, point) Anchored(self, method, point) end)
+				end
+			end
+		end
 	end
-	region:ClearAllPoints()
-	for _, point in ipairs(points) do
-		region:SetPoint(point[1], point[2], point[3], point[4], point[5])
-	end
+	side.linePoints, side.lineItem = points, item
+	Place(region, points)
 	return true
 end
 
@@ -329,7 +385,7 @@ function Reskin.Item(group, item)
 		return
 	end
 	if not watchedItems[item] then
-		for _, method in ipairs({ "SetScale", "OnCooldownIDSet" }) do
+		for _, method in ipairs({ "SetScale", "OnCooldownIDSet", "SetBarContent" }) do
 			if type(item[method]) == "function" then hooksecurefunc(item, method, Reskinned) end
 		end
 	end

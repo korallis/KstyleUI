@@ -441,6 +441,9 @@ local function Frame(env, frameType, parent)
 	return Own(env, env.CreateFrame(frameType, nil, parent))
 end
 
+-- Enum.CooldownViewerBarContent's three values, as the fake game's bar items take them.
+C.BAR_CONTENT = { IconAndName = 0, IconOnly = 1, NameOnly = 2 }
+
 function C.Item(env, viewer, id)
 	local item = Frame(env, "Frame", viewer)
 	item.GetCooldownID = function()
@@ -463,6 +466,18 @@ function C.Item(env, viewer, id)
 		bar.Name = FontString(env, bar)
 		bar.Duration = FontString(env, bar)
 		item.Bar = bar
+		-- SetBarContent(content) as CooldownViewerBuffBarItemMixin:SetBarContent does at 9dc84f0: shows or hides the
+		-- icon and the name and anchors the bar's LEFT, without clearing its points, after the icon (2 units on) or, with
+		-- Name Only, at the icon's left. The game's own anchor call stays out of the record of KstyleUI's calls.
+		item.SetBarContent = function(self, content)
+			local only = content == C.BAR_CONTENT.NameOnly
+			self.Icon:SetShown(not only)
+			self.Bar.Name:SetShown(content ~= C.BAR_CONTENT.IconOnly)
+			local off = env._callLogOff
+			env._callLogOff = true
+			self.Bar:SetPoint("LEFT", self.Icon, only and "LEFT" or "RIGHT", only and 0 or 2, 0)
+			env._callLogOff = off
+		end
 	else
 		item.Icon = Texture(env, item)
 		item.Overlay = Texture(env, item, "OVERLAY")
@@ -507,8 +522,18 @@ function C.Viewers(env)
 		viewer._items = {}
 		viewer._bars = name == "BuffBarCooldownViewer"
 		viewer.tooltipsShown = true
+		viewer.barContent = C.BAR_CONTENT.IconAndName
 		viewer.OnAcquireItemFrame = function(self, item)
 			item:SetMouseMotionEnabled(self.tooltipsShown)
+			if item.SetBarContent then item:SetBarContent(self.barContent) end
+		end
+		-- SetBarContent(content): Edit Mode's Bar Content, as BuffBarCooldownViewerMixin:SetBarContent passes it to every
+		-- active item.
+		viewer.SetBarContent = function(self, content)
+			self.barContent = content
+			for _, item in ipairs(self._items) do
+				if item.SetBarContent then item:SetBarContent(content) end
+			end
 		end
 		viewer.SetTooltipsShown = function(self, shown)
 			self.tooltipsShown = shown
