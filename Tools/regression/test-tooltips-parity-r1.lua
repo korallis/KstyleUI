@@ -221,6 +221,11 @@ assert(#buffs() == 0, "nor does combat ending while auras read again")
 s.secretAuras = true
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
 assert(#buffs() == 0, "a restriction ending while auras still read secret keeps them hidden")
+tip:ClearLines()
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.PvPMatch, restriction.Inactive)
+s.secretAuras = false
+hover()
+assert(#buffs() == 0, "so does one that ends while no player tooltip is open")
 s.secretAuras = false
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
 assert(#buffs() == 2, "the last restriction ending shows them again, with no aura event")
@@ -237,6 +242,14 @@ hover()
 assert(#buffs() == 0, "a restriction that applies while no player tooltip is open still holds the icons back")
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
 assert(#buffs() == 2, "until it ends")
+local shouldBeSecret, sampled = env.C_Secrets.ShouldAurasBeSecret, 0
+env.C_Secrets.ShouldAurasBeSecret = function() sampled = sampled + 1; return shouldBeSecret() end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+write("buffs.shown", false)
+assert(sampled == 0, "a check queued as a restriction starts does nothing once Player buffs is off")
+env.C_Secrets.ShouldAurasBeSecret = shouldBeSecret
+write("buffs.shown", true)
+hover()
 write("buffs.position", "RIGHT")
 write("buffs.perRow", 1)
 write("buffs.size", 30)

@@ -356,29 +356,23 @@ local function Activating(state)
 	return type(states) == "table" and Plain(state) and state == states.Activating
 end
 
-local function ReopenBuffs()
-	frozen = false
-	RecheckBuffs()
-end
-
-local function RecheckOnceApplied()
-	frozen = not AurasReadable()
-	RecheckBuffs()
+local function ResampleBuffs()
+	if gated then
+		frozen = not AurasReadable()
+		RecheckBuffs()
+	end
 end
 
 local function OnAuraGate(event, _, state)
-	if event == "ADDON_RESTRICTION_STATE_CHANGED" then
-		if not Activating(state) then
-			ReopenBuffs()
-			return
-		end
+	local restriction = event == "ADDON_RESTRICTION_STATE_CHANGED"
+	if restriction and Activating(state) then
 		frozen = true
 		RecheckBuffs()
 		if C_Timer and type(C_Timer.After) == "function" then
-			C_Timer.After(0, RecheckOnceApplied)
+			C_Timer.After(0, ResampleBuffs)
 		end
-	elseif event == "PLAYER_REGEN_ENABLED" and not AuraPredicate() then
-		ReopenBuffs()
+	elseif restriction or event == "PLAYER_REGEN_ENABLED" and not AuraPredicate() then
+		ResampleBuffs()
 	else
 		RecheckBuffs()
 	end
