@@ -42,6 +42,8 @@ function C.SpellsChanged()
 end
 
 function C.ItemInfoReceived(_, id)
+	id = Plain(id, "number")
+	if not id then return end
 	if travelUses and travelUses[id] ~= nil then travelUses[id] = nil
 	elseif not waiting[id] then return end
 	C.QueueRefresh()

@@ -62,7 +62,7 @@ function C.Update()
 end
 
 function C.Dock()
-	if not holder or InCombatLockdown() or not Config().attached then return end
+	if not live or InCombatLockdown() or not Config().attached then return end
 	local style = K.HudStyle.Current()
 	local key = "unitframes.player"
 	local player = K.Layout.Element(key)
@@ -138,9 +138,17 @@ local function ClearShortcuts()
 	end
 end
 
+local function Listen(on)
+	for event, handler in pairs(INVENTORY_EVENTS) do
+		if on then K.Events.Register(OWNER, event, C[handler]) else K.Events.Unregister(OWNER, event) end
+	end
+	if not on then
+		dirty = true
+		C.ForgetTravelUses()
+	end
+end
+
 local function Stop()
-	dirty = true
-	C.ForgetTravelUses()
 	if not live then return end
 	live = false
 	K.Layout.SetLive(KEY, false)
@@ -152,9 +160,7 @@ end
 
 function C.Apply()
 	local on = ns.running and Config().enabled
-	for event, handler in pairs(INVENTORY_EVENTS) do
-		if on then K.Events.Register(OWNER, event, C[handler]) else K.Events.Unregister(OWNER, event) end
-	end
+	Listen(on)
 	if InCombatLockdown() then
 		if not queued then queued = true; K.Combat.Queue(C.Apply) end
 		return
@@ -251,7 +257,7 @@ function C.Refresh()
 	C.counts = counts
 	C.Counts()
 	C.Update()
-	if not queued then queued = true; K.Combat.Queue(C.Apply) end
+	C.Apply()
 end
 
 local function RefreshQueued()
