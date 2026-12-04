@@ -18,6 +18,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 - Blizzard frames this module replaces are hidden only through `KstyleUI.Safe.HideBlizzard`.
 - At load the module only registers itself with `KstyleUI.Modules.Register`. It creates no frames, registers no events and installs no hooks until `Enable` runs. `test-modules-load.lua` checks the frames.
 - `Enable` lays out the bag and bank windows as soon as it builds them. A panel's first restyle runs while it is still 1x1, which caps its corner pad at half its short side; laying the window out sizes the panel, so its next restyle gives the full 16-unit inset. Without that, the bank was 6.4 units shorter, with a 9.6-unit inset, until something restyled every widget. `test-bags-bank.lua` checks it.
+- A window refresh reads each slot from the client once (`Window:Read`): sorting into sections, New items only, Sort to bottom, the pin check and painting share the slot's record for that refresh. Reads outside a refresh, such as a lock change, a pin click or the other characters' count scan, stay fresh. `test-bags-parity.lua` counts the reads.
 - Every element it shows registers with `KstyleUI.Layout.Register`, and every setting is declared through `KstyleUI.Options.Register`, so the player can resize and customise everything from the settings window.
 - UI comes from `KstyleUI.Widgets`, colours from `KstyleUI.Tokens` and strings from `KstyleUI.L`. Translations live in the core string tables; see Languages in the repository README.
 - Build mode: check that an API exists before calling it, check `issecretvalue` before any comparison, fall back to a safer path when the preferred one is unavailable, and log the path taken with `KstyleUI.DevTest.Log`.
@@ -113,6 +114,8 @@ The window opens on `BANKFRAME_OPENED`, and on `PLAYER_INTERACTION_MANAGER_FRAME
 
 - Turning the module on during a visit leaves Blizzard's bank for that visit and hides it when the visit ends.
 - Turning the module off during a visit ends the visit and gives Blizzard its bank back when `BANKFRAME_CLOSED` arrives.
+- Turning the module off ends the visit for Bags under either Replace bank setting, so a visit that closes while the module is off does not leave Bags pausing stack merging after it comes back on (`test-bags-parity.lua`).
+- Sort, Deposit all and Keep gold queued in combat belong to the visit they were clicked in: each `BANKFRAME_OPENED` starts a new visit, and queued work runs only while that same visit lasts (`test-bags-bank.lua`).
 - With Replace bank off, Blizzard's bank stays. A change to Replace bank takes effect after `/reload`, and the module asks for one.
 
 ## Other characters' counts and bags

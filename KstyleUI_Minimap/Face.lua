@@ -285,6 +285,7 @@ function Face.New(holder, opts)
 	Level(reveal, holder, LEVEL_REVEAL)
 	reveal:SetAllPoints(mapArea)
 	reveal:Hide()
+	reveal:HookScript("OnShow", Widgets.Reanchor)
 	face.reveal = reveal
 
 	local zoom = CreateFrame("Frame", nil, reveal)
@@ -505,6 +506,7 @@ local function ShowPlaque(plaque, shown)
 	if shown and plaque.stale then
 		plaque.stale = nil
 		plaque.chrome:Restyle()
+		Widgets.Reanchor(plaque)
 	end
 end
 
@@ -691,10 +693,8 @@ function Face:PlaceRound(round)
 	if crest and not self.enamel then
 		self.enamel = self.overlay:CreateTexture(nil, "OVERLAY", nil, RING_SUBLEVEL + 1)
 		self.enamel:SetTexture((Tokens.Texture("medMinimapCrestEnamel")))
-		self.enamel:SetAllPoints(ring)
 		self.runes = self.overlay:CreateTexture(nil, "OVERLAY", nil, RING_SUBLEVEL + 2)
 		self.runes:SetTexture((Tokens.Texture("medRuneGlyphs")))
-		self.runes:SetAllPoints(ring)
 		self.runes:SetBlendMode("ADD")
 		self.northBand = self.overlay:CreateTexture(nil, "OVERLAY", nil, RING_SUBLEVEL + 3)
 		self.northBand:SetTexture(path)
@@ -715,6 +715,8 @@ function Face:PlaceRound(round)
 	Widgets.Point(ring, "CENTER", self.mapArea, "CENTER")
 	ring:Show()
 	if crest then
+		self.enamel:SetAllPoints(ring)
+		self.runes:SetAllPoints(ring)
 		local band = self.northBand
 		Widgets.Size(band, outer * 2 * NORTH_GAP, outer * (NORTH_BOTTOM - NORTH_TOP))
 		Widgets.Point(band, "TOP", ring, "TOP", 0, -outer * NORTH_TOP)
@@ -864,7 +866,7 @@ function Face:Layout()
 	if self.layoutWidth == width and self.layoutHeight == height and self.layoutPixel == pixel and self.layoutRound == round and self.layoutBare == bare then
 		return
 	end
-	local again = round and (self.layoutBare or self.layoutHidden)
+	local again = round and (self.layoutBare or self.layoutHidden or self.layoutRound == false)
 	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound, self.layoutBare = width, height, pixel, round, bare
 	self.layoutHidden = not holder:IsVisible()
 	self.zonePlaced = nil
@@ -895,11 +897,6 @@ function Face:Layout()
 		diamond.gilt:SetSize(plateSize, plateSize)
 		diamond.fill:SetSize(max(0, plateSize - 4 * border), max(0, plateSize - 4 * border))
 	end
-
-	for _, layer in pairs(diamond) do
-		layer:ClearAllPoints()
-		Widgets.Point(layer, "CENTER", self.plate, "CENTER")
-	end
 	Widgets.Point(self.north, "CENTER", self.plate, "CENTER")
 
 	local x, rowY = Snap(card, CaptionX()), Snap(card, RowCenter(self))
@@ -911,13 +908,13 @@ function Face:Layout()
 	end
 	self.coordsAlone = round and (Settings.Get("clock.shown") ~= true or Face.Moved("clock"))
 	self:PlaceRound(round)
+	for _, layer in pairs(diamond) do
+		layer:ClearAllPoints()
+		Widgets.Point(layer, "CENTER", self.plate, "CENTER")
+	end
 	if again then
 		for _, plaque in ipairs(self.plaques) do plaque.stale = true end
 		self:PlaceRound(true)
-		if self.enamel then
-			self.enamel:SetAllPoints(self.ring)
-			self.runes:SetAllPoints(self.ring)
-		end
 	end
 	local seated = self.clockAnchor ~= nil
 	local dx, dy = Snap(card, Settings.Get("coords.x")), Snap(card, Settings.Get("coords.y"))

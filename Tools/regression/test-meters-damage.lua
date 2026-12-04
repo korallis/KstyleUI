@@ -285,4 +285,25 @@ assert(ns3.Damage.holder:IsShown(), "the window style shows the window again")
 assert(K3.Safe.IsHidden(env3.DamageMeter), "and hides Blizzard's meter")
 assert(#env3._errors == 0, "no Lua error: " .. tostring(env3._errors[1]))
 
+-- A settings change between two session updates leaves one refresh pending, not two.
+do
+	local renv, rK = M.New({ game = function(e) e._group = { raid = false, size = 2 } end })
+	renv._session = Session({ Source("Kragar", "WARRIOR", 2840, 28.4) }, 2840, 2840)
+	M.Enable(renv, rK)
+	renv.RunTimers()
+	local fetches = 0
+	local fetch = renv.C_DamageMeter.GetCombatSessionFromType
+	renv.C_DamageMeter.GetCombatSessionFromType = function(...)
+		fetches = fetches + 1
+		return fetch(...)
+	end
+	renv.FireEvent("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 1)
+	rK.Options.Write("Meters", "damage.spacing", 4)
+	renv.FireEvent("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, 1)
+	fetches = 0
+	renv.RunTimers()
+	assert(fetches == 1, "the pending refresh runs once, got " .. fetches)
+	assert(#renv._errors == 0, "no Lua error: " .. tostring(renv._errors[1]))
+end
+
 print("meters damage ok")

@@ -637,7 +637,6 @@ local function OwnSource(info)
 end
 
 local function Refresh(W)
-	W.pending = false
 	local list = W.list
 	if not list or not ns.IsRunning() then
 		return
@@ -687,7 +686,10 @@ local function Refresh(W)
 	FillSources(W, list, info, session)
 end
 for _, W in ipairs({ Damage, Second }) do
-	W.refresh = function() Refresh(W) end
+	W.scheduledRefresh = function()
+		W.pending = false
+		Refresh(W)
+	end
 end
 
 function ns.ResetMeters()
@@ -765,7 +767,7 @@ local function Schedule(W)
 		return
 	end
 	W.pending = true
-	C_Timer.After(ns.Get("damage.refresh"), W.refresh)
+	C_Timer.After(ns.Get("damage.refresh"), W.scheduledRefresh)
 end
 
 local function SkinVisibility()

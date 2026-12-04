@@ -169,6 +169,38 @@ do
 	assert(not buy:IsShown(), "Buy hides when no tab is left to buy")
 end
 
+-- A sort or deposit clicked in combat belongs to its bank visit ---------------------------------------
+
+do
+	local env, _, ns = New({ bankTabs = { [BANK.Character] = { 6, 7 }, [BANK.Account] = { 15 } } })
+	env.SetBank(true)
+	Run(env)
+	local win = ns.Bank.window
+	win.tabs:Select(BANK.Account)
+	Run(env)
+	env.SetCombat(true)
+	W.Click(win.depositButton)
+	W.Click(win.sortButton)
+	env.SetBank(false)
+	Run(env)
+	env.SetBank(true)
+	Run(env)
+	env.SetCombat(false)
+	Run(env)
+	assert(#B.Calls(env, "AutoDepositItemsIntoBank") == 0, "a deposit queued in combat is dropped once its visit ends")
+	assert(#B.Calls(env, "SortBank") == 0, "and so is a sort")
+
+	win.tabs:Select(BANK.Account)
+	Run(env)
+	env.SetCombat(true)
+	W.Click(win.depositButton)
+	W.Click(win.sortButton)
+	env.SetCombat(false)
+	Run(env)
+	assert(#B.Calls(env, "AutoDepositItemsIntoBank") == 1, "a deposit queued in combat runs after it during the same visit")
+	assert(#B.Calls(env, "SortBank") == 1, "and so does a sort")
+end
+
 -- Categories: the bank sorts into the same Lumen sections as the bags -------------------------------
 
 do

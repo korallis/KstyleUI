@@ -560,6 +560,32 @@ end
 assert(M.CoreEnv.Printed(env, "/reload"), "turning a reskin off asks for a reload")
 NoErrors(env, "disabled")
 
+-- Another addon's map shape: an earlier one returns on disable, and a later one keeps its claim ------
+
+do
+	local function Earlier()
+		return "CORNER-TOPLEFT"
+	end
+	local function Later()
+		return "SIDE-TOP"
+	end
+	local senv, sK = M.New({ enabled = true, setup = function(e)
+		e.GetMinimapShape = Earlier
+	end })
+	M.Settle(senv)
+	assert(senv.GetMinimapShape ~= Earlier, "enabling claims the map shape")
+	sK.Modules.Disable("Minimap")
+	M.Settle(senv)
+	assert(senv.GetMinimapShape == Earlier, "disabling gives the earlier addon its map shape back")
+	sK.Modules.Enable("Minimap")
+	M.Settle(senv)
+	senv.GetMinimapShape = Later
+	sK.Modules.Disable("Minimap")
+	M.Settle(senv)
+	assert(senv.GetMinimapShape == Later, "a shape another addon set after KstyleUI stays when KstyleUI turns off")
+	NoErrors(senv, "another addon's shape")
+end
+
 -- Migration from the lens card: version 4 data loses the north mark and the coordinate position, and a saved size
 -- for the element, which was the lens card's 318 by 346 footprint, so the square takes its new default size.
 -- Tuned button sizes and the element's position stay.

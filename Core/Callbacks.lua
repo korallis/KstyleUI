@@ -1,4 +1,4 @@
--- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged and BundleChanged.
+-- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged and BarClockChanged.
 local _, ns = ...
 
 local Callbacks = {}
@@ -19,6 +19,7 @@ local EVENTS = {
 	HudStyleChanged = true,
 	EffectsLevelChanged = true,
 	BundleChanged = true,
+	BarClockChanged = true,
 }
 
 local lists = {}
