@@ -2008,13 +2008,13 @@ local function NewTicks(owner)
 	return ticks
 end
 
-local function PrebuildChrome(owner)
+local function ChromeSite(owner)
 	local node = owner
 	while node do
-		if previews[node] or node:GetObjectType() == "AuraButton" then return true end
+		if previews[node] then return "preview" end
+		if node:GetObjectType() == "AuraButton" then return "aura" end
 		node = node:GetParent()
 	end
-	return false
 end
 
 function Widgets.Chrome(owner, opts)
@@ -2024,9 +2024,11 @@ function Widgets.Chrome(owner, opts)
 	if not shape then
 		error("KstyleUI.Widgets.Chrome: shape must be panel, card, window, rail, tile, socket or bar, got " .. tostring(shapeName), 2)
 	end
+	local site = ChromeSite(owner)
 	local c = setmetatable({
 		owner = owner,
-		prebuild = PrebuildChrome(owner),
+		prebuild = site ~= nil,
+		onAuraButton = site == "aura",
 		shape = shape,
 		shapeName = shapeName,
 		radius = opts.radius or opts.chamfer,
@@ -2312,7 +2314,7 @@ function Chrome:ReanchorAll()
 end
 
 function Chrome:Reanchor(pieces)
-	if self.released or not OwnerVisible(self.owner) then
+	if self.released or self.onAuraButton or not OwnerVisible(self.owner) then
 		return
 	end
 	if not Widgets.MayMove(self.owner) then
@@ -2331,7 +2333,7 @@ function Chrome:Reanchor(pieces)
 end
 
 function Chrome:ShowPieces(pieces, shown)
-	local first = shown and rawget(pieces, 1)
+	local first = shown and not self.onAuraButton and rawget(pieces, 1)
 	local was = first and first:IsShown()
 	Widgets.ShowSlice(pieces, shown)
 	if first and not IsSecret(was) and not was then
