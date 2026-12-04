@@ -4,7 +4,7 @@ The core addon's service files in `Core/` carry no comments beyond their first l
 
 ## Load and login order
 
-1. The core's files run in the order `Core/Core.xml` lists them. `Codec.lua` loads before `Store.lua`, and `Slash.lua` loads after `Options.lua`.
+1. The core's files run in the order `Core/Core.xml` lists them. `Codec.lua` loads before `Store.lua`, `Migrations.lua` right after it, and `Slash.lua` loads after `Options.lua`.
 2. `ADDON_LOADED` for `KstyleUI`: `Store` loads `KstyleUIDB`, repairs it, runs migrations and picks the character's profile.
 3. Module addons load next. Each calls `KstyleUI.Modules.Register(def)` and, after it, `KstyleUI.Options.Register(name, schema)`. Neither call starts anything.
 4. `PLAYER_LOGIN`: `Modules` runs `Enable` for each registered module whose switch is on, even in combat.
@@ -169,7 +169,7 @@ Records of other characters wait for those characters' logins. A shared (`*`) re
 | `Export(name) -> string, path` | A `KSUI1:` string for the profile, or the active one. `path` is `"C_EncodingUtil"` or `"Lua"`. |
 | `Decode(text) -> payload` or `nil, reason` | Validates a string and applies nothing. |
 | `Import(text, name) -> true, profileName` or `false, reason` | Validates the string, saves it as a new profile under a free name, and switches to it. |
-| `DB_VERSION`, `migrations[v]` | `migrations[v](db)` upgrades saved data from version `v - 1` to `v`. Load runs each missing step in order, and `Import` runs the same steps on older profiles. |
+| `DB_VERSION`, `migrations[v]` | `migrations[v](db)` upgrades saved data from version `v - 1` to `v`. Load runs each missing step in order, and `Import` runs the same steps on older profiles. `Core/Migrations.lua` holds the version and every step with the helpers only they use; `Store.lua` keeps the runner. |
 | Version 2 | `migrations[2]` replaces each profile's `Appearance.reducedMotion` switch with `Appearance.motion`: `true` becomes `"off"`, and `false` drops the key, leaving the default `"full"`. |
 | Version 4 | `migrations[4]` sets DataBars' `micro.shown` or `bags.shown` to `true` in a profile whose player had set that bar up: a bar setting changed from its version 3 default, or the bars set free of the readout card (`strip.menus` off). A bar handed back to Blizzard, or one never touched, takes the new default, hidden, so the readout card is one line. |
 | Version 21 | `migrations[21]` marks the saved data that can hold the `HudStyle` section's `style` and clears a saved value no build knows. |
