@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside stays off until that visit ends or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside stays off until that visit ends or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -116,6 +116,14 @@ local function Warbound(id)
 	return ns.Get("openSkipWarbound") and (type(C_Item) ~= "table" or ns.Ask(C_Item.IsItemBindToAccount, id) ~= false)
 end
 
+local function StillStuck(bag, slot, id, count)
+	local failed = stuck[bag] and stuck[bag][slot]
+	if failed and (failed[3] ~= id or failed[4] ~= count) then
+		stuck[bag][slot], failed = nil, nil
+	end
+	return failed ~= nil
+end
+
 local function Open()
 	local bags = C_Container
 	if not (ns.running and ns.Get("autoOpen")) or type(bags) ~= "table" or type(bags.GetContainerItemInfo) ~= "function" or type(bags.UseContainerItem) ~= "function"
@@ -125,16 +133,21 @@ local function Open()
 		if type(frame) == "table" and ns.True(frame:IsShown()) then return end
 	end
 	if opened then
-		local info = bags.GetContainerItemInfo(opened[1], opened[2])
-		if type(info) == "table" and ns.Number(info.itemID) == opened[3] and ns.Number(info.stackCount) == opened[4] then stuck[opened[3]] = true end
+		local bag, slot = opened[1], opened[2]
+		local info = bags.GetContainerItemInfo(bag, slot)
+		if type(info) == "table" and ns.Number(info.itemID) == opened[3] and ns.Number(info.stackCount) == opened[4] then
+			stuck[bag] = stuck[bag] or {}
+			stuck[bag][slot] = opened
+		end
 		opened = nil
 	end
 	for bag = 0, ns.Number(NUM_BAG_SLOTS) or 4 do
 		for slot = 1, ns.Number(bags.GetContainerNumSlots(bag)) or 0 do
 			local info = bags.GetContainerItemInfo(bag, slot)
 			local id = type(info) == "table" and ns.Number(info.itemID)
-			if id and not stuck[id] and ns.True(info.hasLoot) and not ns.IsSecret(info.isLocked) and info.isLocked == false and not Warbound(id) then
-				opened = { bag, slot, id, ns.Number(info.stackCount) }
+			local count = id and ns.Number(info.stackCount)
+			if not StillStuck(bag, slot, id, count) and id and ns.True(info.hasLoot) and not ns.IsSecret(info.isLocked) and info.isLocked == false and not Warbound(id) then
+				opened = { bag, slot, id, count }
 				bags.UseContainerItem(bag, slot)
 				return
 			end

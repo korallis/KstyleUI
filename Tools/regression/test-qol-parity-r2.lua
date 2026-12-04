@@ -553,6 +553,27 @@ do
 	clean(env, K)
 end
 
+-- A stack that did not open is passed over only while it sits unchanged in its slot; a fresh copy of the same container opens.
+do
+	local env, K = boot()
+	Q.Write(env, K, "autoOpen", true)
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	assert(#Q.Calls(env, "UseContainerItem") == 2, "two stacks that did not open are not tried again")
+	env._bags[0][2], env._bags[1][1] = nil, nil
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	env._bags[0][3] = { itemID = 7, hasLoot = true, stackCount = 1, isLocked = false }
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	local used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 3 and used[3][1] == 0 and used[3][2] == 3, "a fresh copy in another slot opens, got " .. #used .. " uses")
+	env._bags[0][3] = nil
+	env._bags[0][2] = { itemID = 7, hasLoot = true, stackCount = 2, isLocked = false }
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	used = Q.Calls(env, "UseContainerItem")
+	assert(#used == 4 and used[4][1] == 0 and used[4][2] == 2, "a fresh copy where the stuck stack was opens too")
+	clean(env, K)
+end
+
 do
 	local env, K = boot()
 	env.GuildBankFrame = env.CreateFrame("Frame", nil, env.UIParent)
