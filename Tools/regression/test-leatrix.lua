@@ -132,4 +132,19 @@ do
 	local restored, nextK = Boot(nil, false, env.KstyleUIDB)
 	assert(Get(nextK, "QoL", "fastLoot") and not Core.Printed(restored, "Leatrix Plus"), "notices off hides the restoration notice, not the restoration")
 end
+local function Nested(key, value)
+	local head, rest = key:match("^([^.]+)%.(.+)$")
+	if not head then return { [key] = value } end
+	return { [head] = Nested(rest, value) }
+end
+for _, feature in ipairs(features) do
+	local toggle, module, key = unpack(feature)
+	local saved = { version = 2, profiles = { Default = { [module] = Nested(key, false) } } }
+	local env = Boot({ [toggle] = "On", MinimapModder = "On" }, true, saved)
+	Core.Logout(env)
+	local restored, K = Boot({ [toggle] = "Off", MinimapModder = "On" }, true, env.KstyleUIDB)
+	assert(Get(K, module, key) == false, "Leatrix no longer handling " .. key .. " must not turn on a helper the player had off")
+	assert(not Core.Printed(env, "Leatrix Plus") and not Core.Printed(restored, "Leatrix Plus"), "a helper KstyleUI never switched off needs no Leatrix notice")
+	assert(#env._errors == 0 and #restored._errors == 0, tostring(env._errors[1] or restored._errors[1]))
+end
 print("Leatrix feature yields and login restoration ok")
