@@ -459,7 +459,7 @@ local function Style()
 	local reverse = ns.Get("swing.reverse")
 	local showTime = ns.Get("swing.time")
 	local attached = ns.Get("swing.attached")
-	local line = ns.Get("lineBars") and orientation ~= "VERTICAL"
+	local line = ns.LineBars() and orientation ~= "VERTICAL"
 	Swing.showTime, Swing.line = showTime, line
 	Swing.dirty = true
 	local r, g, b = ns.BarColor("swing", Theme.Class(), "friendly")

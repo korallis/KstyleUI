@@ -991,7 +991,7 @@ function List:Restyle()
 	PaintFill(self)
 	Widgets.Bare(self.panel, self.panel.chrome, ns.Get("bareCard"))
 	self.plate = ns.Get("nameplateRows")
-	self.line = self.plate and ns.Get("lineBars")
+	self.line = ns.LineBars()
 	self.block = self.plate or self.originalBlock
 	self.pad = Widgets.Snap(self.panel, not self.plate and self.block and BLOCK_PAD or self.panel.chrome:InsetUnits())
 	self.gap = Widgets.Snap(self.panel, Tokens.Size("gapSmall"))
@@ -1366,7 +1366,7 @@ function BarList.New(parent, section, opts)
 	list.rowSplit = opts.rowSplit
 	list.originalBlock = opts.block == true
 	list.plate = ns.Get("nameplateRows")
-	list.line = list.plate and ns.Get("lineBars")
+	list.line = ns.LineBars()
 	list.block = list.plate or list.originalBlock
 	list.iconsOn = opts.icons
 	list.onReset = opts.onReset
