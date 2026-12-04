@@ -563,7 +563,7 @@ do
 			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 488, mini[1], mini[2]),
 			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP + BOSS_RIGHT), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, BOSS_RIGHT, 12, BOSS_TOP }),
 			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),
-			["unitframes.castbar.target"] = At("BOTTOM", 256, 374, 176, 14),
+			["unitframes.castbar.target"] = At("BOTTOM", 256, 367, 176, 21),
 			["unitframes.resource"] = At("BOTTOM", 0, 318, 120, 14),
 			["meters.swing"] = At("BOTTOM", 0, 296, 220, 14),
 			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),

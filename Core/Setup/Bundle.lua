@@ -105,6 +105,7 @@ local ROWS = {
 		{ "Rest", "panels.pet", true },
 		{ "Nameplates", "lineBars", true },
 		{ "Meters", "lineBars", true },
+		{ "UnitFrames", "target.castbarInside", false },
 	}),
 }
 
