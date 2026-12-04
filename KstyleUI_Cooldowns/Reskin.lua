@@ -11,6 +11,8 @@ ns.Reskin = Reskin
 local ICON_OUTSET = 0
 local LINE_ICON_GAP = 5
 local LINE_TEXT_GAP = 10
+-- The text's outline: a pixel above its font and one below.
+local LINE_OUTLINE_PIXELS = 2
 
 local active = {}
 local watchedItems = setmetatable({}, { __mode = "k" })
@@ -315,6 +317,42 @@ local function Hold(region, item, points)
 	return true
 end
 
+-- The line's thickness and the gap under it, in the item's own units (unit is Widgets.ScaleFactor(item)).
+local function LineThickness(bar, unit)
+	return math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR / unit))
+end
+
+local function TextGap(item, unit)
+	return Widgets.Snap(item, Settings.LINE_TEXT_GAP / unit)
+end
+
+-- The tallest text Blizzard's bar draws, in the bar's own units: the font size of its name and of its time, each only
+-- while Blizzard shows it. Edit Mode's Bar Content decides the name (Icon Only hides it); KstyleUI's own name and time
+-- settings never reach Blizzard's bar. A size that cannot be read leaves no room.
+local function DrawnText(bar)
+	local tallest = 0
+	for _, text in ipairs({ bar.Name, bar.Duration }) do
+		local shown = type(text) == "table" and type(text.IsShown) == "function" and text:IsShown()
+		if ns.IsSecret(shown) or shown then
+			local _, size = text:GetFont()
+			if ns.IsSecret(size) or type(size) ~= "number" then return math.huge end
+			tallest = math.max(tallest, size)
+		end
+	end
+	return tallest
+end
+
+-- LineFits(item, bar, slot) -> whether a slot `slot` tall holds the line, the gap under it and the text the bar
+-- really draws with its outline, a pixel above its font and one below. Everything is measured in the item's own
+-- units, as LineBar lays the line out, and counted in whole pixels of them: the font is the one the bar holds, after
+-- the text floor, the interface font scale and the item's and the viewer's scales, so it is set before this runs.
+local function LineFits(item, bar, slot)
+	local unit = Widgets.ScaleFactor(item)
+	local pixel = K.Scale.Pixel(1) / unit
+	local room = slot - LineThickness(bar, unit) - TextGap(item, unit)
+	return math.floor(room / pixel + 0.5) >= math.floor(DrawnText(bar) / pixel + 0.5) + LINE_OUTLINE_PIXELS
+end
+
 -- LineBar(item, bar, on): Thin-line bars on the restyled bar. On, the black edge goes, the dark track stays under the
 -- fill, and the bar is a 2-unit line along the slot's top from the icon's right (the slot's left when Blizzard hides
 -- the icon) to its end, with the time under its right end and the name before it, as the cast bars hold their spell.
@@ -343,9 +381,9 @@ local function LineBar(item, bar, on)
 	if ns.IsSecret(iconShown) then iconShown = true end
 	local left = iconShown and { "TOPLEFT", icon, "TOPRIGHT", Widgets.Snap(item, LINE_ICON_GAP / unit), 0 } or { "TOPLEFT", item, "TOPLEFT", 0, 0 }
 	if not Hold(bar, item, { left, { "TOPRIGHT", item, "TOPRIGHT", 0, 0 } }) then return end
-	bar:SetHeight(math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR / unit)))
+	bar:SetHeight(LineThickness(bar, unit))
 	SizeLine(bar, item, iconShown and icon, iconShown and left[4] or 0)
-	local gap = Widgets.Snap(item, Settings.LINE_TEXT_GAP / unit)
+	local gap = TextGap(item, unit)
 	-- The time and the name under the line, their boxes held to the slot's foot, so no text box leaves its slot.
 	Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap }, { "BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0 } })
 	Hold(bar.Name, item, { { "TOPLEFT", bar, "BOTTOMLEFT", 0, -gap }, { "BOTTOMRIGHT", bar.Duration, "BOTTOMLEFT", -Widgets.Snap(item, LINE_TEXT_GAP / unit), 0 } })
@@ -368,11 +406,11 @@ local function SkinBar(item)
 		end
 		Skin.Strip(bar, { keep = keep })
 		bar:SetStatusBarTexture(cfg.texture)
-		local r, g, b, a = Settings.BarColor()
-		local line = Settings.BarLine(cfg)
-		bar:SetStatusBarColor(r, g, b, line and 1 or a)
 		Text(bar.Name, current.nameFont, cfg.nameSize / scale, current.nameOutline, "body")
 		Text(bar.Duration, current.timerFont, cfg.timerSize / scale, current.timerOutline, "timer")
+		local line = cfg.line == true and LineFits(item, bar, height)
+		local r, g, b, a = Settings.BarColor()
+		bar:SetStatusBarColor(r, g, b, line and 1 or a)
 		LineBar(item, bar, line)
 	end
 	local frame = item.Icon

@@ -1,4 +1,4 @@
--- test-cooldowns-reskin-line.lua: Thin-line bars (bars.line, Birg's, with its 18-unit bars) on the restyled path, the one tracked buff bars take on a client whose aura data can turn secret. On, each of Blizzard's tracked bars keeps its slot, its height and its icon tile; the black edge goes, the dark track stays under a full-strength fill, and the bar becomes a 2-unit line along the slot's top from the icon's right to the slot's end, the time under its right end and the name before it, 2 units under the line, as the cast bars hold their spell. A 12-unit bar has no room for that and stays square. It holds through a scale change in combat. Off, or when the restyle stops, Blizzard's own anchors, the bar's height and the edge come back, and the item frames themselves never move.
+-- test-cooldowns-reskin-line.lua: Thin-line bars (bars.line, Birg's, with its 18-unit bars) on the restyled path, the one tracked buff bars take on a client whose aura data can turn secret. On, each of Blizzard's tracked bars keeps its slot, its height and its icon tile; the black edge goes, the dark track stays under a full-strength fill, and the bar becomes a 2-unit line along the slot's top from the icon's right to the slot's end, the time under its right end and the name before it, 2 units under the line, as the cast bars hold their spell. A 12-unit bar has no room for that and stays square. It holds through a scale change in combat; with Edit Mode's viewer at 130% the text draws 30% taller in a slot that keeps its height, so the bar is square until the viewer is back. Off, or when the restyle stops, Blizzard's own anchors, the bar's height and the edge come back, and the item frames themselves never move.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Common = dofile("Tools/render/scenes/_common.lua")
 local F = dofile("Tools/regression/editmode_fake.lua")
@@ -97,9 +97,13 @@ env.RunTimers()
 On("on")
 
 env.SetCombat(true)
-viewer:SetScale(1.3)
+viewer:SetScale(0.8)
 viewer._items[1]:SetScale(0.7)
 On("a scale change in combat")
+viewer:SetScale(1.3)
+Off("the viewer at 130%, its text past the slot's room")
+viewer:SetScale(0.8)
+On("the viewer back at 80%")
 K.Options.Write("Cooldowns", "bars.line", false)
 env.RunTimers()
 Off("off in combat")
