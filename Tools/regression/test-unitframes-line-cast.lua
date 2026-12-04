@@ -408,7 +408,7 @@ do
 	WK.Options.Write("UnitFrames", "lineFrames", true)
 	WK.Options.Write("UnitFrames", "target.castbarInside", false)
 	wide.RunTimers()
-	assert(WK.Layout.Set("unitframes.castbar.target", "width", 176) and WK.Layout.Set("unitframes.castbar.target", "height", 21), "Birg's 176 by 21 target cast element")
+	assert(WK.Layout.Set("unitframes.castbar.target", "width", 168) and WK.Layout.Set("unitframes.castbar.target", "height", 21), "Birg's 168 by 21 target cast element")
 	wns.CastBars.Apply()
 	wide.RunTimers()
 	local target = wns.CastBars.Get("target")[1]
