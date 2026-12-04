@@ -1630,6 +1630,19 @@ function Store.Defaults(section)
 	return registered[section]
 end
 
+function Store.WithDefaults(section, values)
+	local out = deepCopy(type(values) == "table" and values or {})
+	local defaults = sectionDefaults(section)
+	if defaults then
+		fill(out, defaults)
+	end
+	return out
+end
+
+function Store.WithoutDefaults(settings)
+	return stripProfile(settings)
+end
+
 function Store.IsLoaded()
 	return db ~= nil
 end
