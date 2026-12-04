@@ -39,6 +39,7 @@ local function Step(act)
 	act()
 	env.RunTimers()
 	assert(AB.Errors(env) == "", AB.Errors(env))
+	assert(#env._blocked == 0, "no protected call in combat: " .. tostring(env._blocked[1]))
 	return State()
 end
 
