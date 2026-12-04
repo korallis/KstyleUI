@@ -194,9 +194,9 @@ do
 	rxp.fake.open(rxp.menuLists[2])
 	rxp.comms.OpenBrandedExport("Popup material export", "Copy this text", "Export content", 480, 240, function() end)
 	local dialog = env.RESTEDXP_BRANDED_EXPORT
-	local menu = assert(ns.RestedXP.Chrome.MenuPanel(rxp.menuLists[1]))
-	local submenu = assert(ns.RestedXP.Chrome.MenuPanel(rxp.menuLists[2]))
-	local panel = assert(ns.RestedXP.Chrome.DressPanel(dialog))
+	local menu = assert(ns.RestedXP.Leases.Panel(rxp.menuLists[1]))
+	local submenu = assert(ns.RestedXP.Leases.Panel(rxp.menuLists[2]))
+	local panel = assert(ns.RestedXP.Leases.Panel(dialog))
 	assert(menu:IsShown() and submenu:IsShown() and panel:IsShown())
 	Cycle(K, { menu.chrome, submenu.chrome, panel.chrome }, function()
 		assert(dialog.obj.titletext:GetText() == "RestedXP: Popup material export", "the leased dialog retains RestedXP's text")
