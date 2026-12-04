@@ -220,4 +220,34 @@ do
 	assert(row.count == 1, "the first update after aura data turns readable fills the rows")
 end
 
+-- The restriction lifting alone refreshes the rows: started while secret, or with a buff gone while frozen, with no aura or target event after.
+do
+	local env2, K2, ns2 = C.New({ setup = C.Game })
+	env2._cdm.auras[3001] = { auraInstanceID = 71 }
+	env2._cdm.secretAuras = true
+	K2.Options.Write("Cooldowns", "path", "mirror")
+	C.Enable(env2, K2)
+	env2.RunTimers()
+	local row = ns2.Mirror.Row("buffs")
+	env2.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env2.RunTimers()
+	assert(row.count == 0, "a restriction change while aura data is still secret reads nothing")
+	env2._cdm.secretAuras = false
+	env2.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env2.RunTimers()
+	assert(row.count == 1, "the restriction lifting fills the rows, got " .. row.count)
+
+	env2._cdm.secretAuras = true
+	env2.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env2.RunTimers()
+	env2._cdm.auras[3001] = nil
+	env2.FireEvent("UNIT_AURA", "player", { removedAuraInstanceIDs = { 71 } })
+	env2.RunTimers()
+	assert(row.count == 1, "the row keeps its last state while aura data is secret")
+	env2._cdm.secretAuras = false
+	env2.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env2.RunTimers()
+	assert(row.count == 0, "the restriction lifting drops a buff that left while frozen, got " .. row.count)
+end
+
 print("cooldowns aura events ok")

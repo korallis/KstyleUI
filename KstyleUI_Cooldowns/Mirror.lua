@@ -1662,6 +1662,7 @@ function Mirror.Start()
 		auraUnits = "both"
 		K.Events.RegisterUnit(MODULE, "UNIT_AURA", OnUnitAura, "player", "target")
 		K.Events.Register(MODULE, "PLAYER_TARGET_CHANGED", OnTargetChanged)
+		K.Events.Register(MODULE, "ADDON_RESTRICTION_STATE_CHANGED", RequestAuras)
 	end
 	K.Events.Register(MODULE, "CVAR_UPDATE", OnViewer)
 	K.Events.Register(MODULE, "VARIABLES_LOADED", OnViewer)
