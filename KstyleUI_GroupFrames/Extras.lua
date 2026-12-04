@@ -171,6 +171,7 @@ local function Roster()
 		K.Combat.Queue(function() g.queued = nil; Roster() end)
 	end
 end
+Extras.RosterChanged = Roster
 Frames.events[#Frames.events + 1] = { event = "PLAYER_ROLES_ASSIGNED", fn = Roster }
 
 local function Pick()
@@ -185,11 +186,6 @@ local function Pick()
 end
 _G.BINDING_HEADER_KSTYLEUI_ACTIONBARS = "KstyleUI"
 _G["BINDING_NAME_CLICK KstyleUI_GroupFramesTankPick:LeftButton"] = L["Add your target to tank frames"]
-local flush = Unit.FlushRoster
-function Unit.FlushRoster()
-	flush()
-	Roster()
-end
 
 local function BesideOn()
 	local pets = Settings.current.pets

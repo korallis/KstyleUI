@@ -639,7 +639,7 @@ local function Applied(f)
 end
 Style.appliers[#Style.appliers + 1] = Applied
 
-local function Roles()
+function Slots.RolesChanged()
 	local filtered = false
 	for i = 1, COUNT do filtered = filtered or Settings.current[Key(i)].role ~= "ANY" end
 	local had, role = mine ~= nil, mine and mine.role
@@ -649,13 +649,7 @@ local function Roles()
 	local preview = ns.Preview.live
 	if preview and preview:IsVisible() then preview:Refresh() end
 end
-ns.Frames.events[#ns.Frames.events + 1] = { event = "PLAYER_ROLES_ASSIGNED", fn = Roles }
-local flush = Unit.FlushRoster
-function Unit.FlushRoster()
-	local sizes = flush()
-	Roles()
-	return sizes
-end
+ns.Frames.events[#ns.Frames.events + 1] = { event = "PLAYER_ROLES_ASSIGNED", fn = Slots.RolesChanged }
 
 local function BuildSamples(f)
 	if not f.sample then

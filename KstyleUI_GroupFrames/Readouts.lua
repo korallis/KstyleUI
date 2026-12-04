@@ -201,17 +201,4 @@ function Readouts.Sample(list, plate)
 	return listed and Rows(list, #SAMPLE) or 0, height
 end
 
-for _, name in ipairs({ "Enable", "Disable", "Apply", "OnTransition" }) do
-	local fn = Frames[name]
-	Frames[name] = function(...)
-		fn(...)
-		Readouts.Refresh()
-	end
-end
 Frames.events[#Frames.events + 1] = { event = "PLAYER_ROLES_ASSIGNED", fn = Readouts.Refresh }
-local flushRoster = Unit.FlushRoster
-function Unit.FlushRoster()
-	local count = flushRoster()
-	Readouts.Refresh()
-	return count
-end
