@@ -1102,10 +1102,9 @@ local function Touches(unit, info)
 end
 
 function OnUnitAura(_, unit, info)
-	if auraQueued then
-		return
-	end
-	if auraOwed or Auras.Secret() or Touches(unit, info) then
+	if AurasFrozen() then
+		Owe()
+	elseif not auraQueued and (auraOwed or Touches(unit, info)) then
 		RequestAuras()
 	end
 end

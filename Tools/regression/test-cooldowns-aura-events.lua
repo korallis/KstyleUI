@@ -143,6 +143,14 @@ Expect(1, function()
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 end, "the restriction change once auras are readable")
 Expect(0, function()
+	cdm.secretAuras = true
+	Aura("player", { isFullUpdate = true })
+	cdm.secretAuras = false
+end, "an update seen while auras are secret, read as readable by the time its refresh runs")
+Expect(1, function()
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+end, "the restriction change after it")
+Expect(0, function()
 	Aura("player", { addedAuras = { { spellId = 9999, auraInstanceID = 901 } } })
 end, "the next unrelated update")
 
