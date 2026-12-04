@@ -12,18 +12,10 @@ ns.Column = Column
 local ICONS = { channels = { "ChatFrameChannelButton" }, voice = { "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton" }, menu = { "ChatFrameMenuButton" } }
 local MOVABLE = { "QuickJoinToastButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton", "ChatFrameMenuButton" }
 
-local state = {
-	active = false,
-	settings = nil,
-	chat = nil,
-	schedule = nil,
-	moving = nil,
-	hide = false,
-	factor = 1,
-}
+local panel
+local moving
 local kept, dragged, held = {}, {}, {}
 local sideBase, sideSet = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
-local busy = false
 
 local function IsText(v)
 	return not IsSecret(v) and type(v) == "string"
@@ -93,19 +85,16 @@ local function SideSet(frame, hide, factor, column)
 		sideBase[frame] = alpha
 	end
 	local scale = hide and 0 or (frame == column or frame:GetParent() == column) and 1 or factor
-	busy = true
 	if scale ~= 1 then
 		sideSet[frame] = (sideBase[frame] or 1) * scale
-		frame:SetAlpha(sideSet[frame])
+		ns.WriteAlpha(frame, sideSet[frame])
 	elseif sideSet[frame] ~= nil then
-		frame:SetAlpha(sideBase[frame] or 1)
+		ns.WriteAlpha(frame, sideBase[frame] or 1)
 		sideSet[frame] = nil
 	end
-	busy = false
 end
 
 function Column.Fade(chat, strip, hide, factor)
-	state.hide, state.factor = hide, factor
 	if not hide and factor == 1 and next(sideSet) == nil then
 		return
 	end
@@ -116,8 +105,8 @@ function Column.Fade(chat, strip, hide, factor)
 end
 
 local function Hold(button)
-	if not busy and kept[button] and sideSet[button] ~= nil then
-		SideSet(button, state.hide, state.factor)
+	if not ns.WritingAlpha() and kept[button] and sideSet[button] ~= nil then
+		SideSet(button, panel.Rule())
 	end
 end
 
@@ -178,7 +167,8 @@ local function Unpin(frame)
 	end
 end
 
-local function Scrolls(column, on, scale)
+local function Scrolls(chat, on, scale)
+	local column = chat.buttonFrame
 	for _, frame in ipairs(Windows.List()) do
 		local button = frame.ScrollToBottomButton
 		if type(button) == "table" and on and frame.isDocked and Resize(button, scale) then
@@ -193,10 +183,11 @@ local function Scrolls(column, on, scale)
 			Return(button)
 		end
 	end
-	return on and kept[state.chat.ScrollToBottomButton] and state.chat.ScrollToBottomButton or nil
+	return on and kept[chat.ScrollToBottomButton] and chat.ScrollToBottomButton or nil
 end
 
-local function Stack(column, s, scale)
+local function Stack(chat, s, scale)
+	local column = chat.buttonFrame
 	local gap = max(0, tonumber(s.sideSpacing) or 2) / scale
 	local top, bottom, free = Picks(s)
 	for _, icon in ipairs(free) do
@@ -210,7 +201,7 @@ local function Stack(column, s, scale)
 			above = icon
 		end
 	end
-	local below = Scrolls(column, s.sideScroll == true, scale) or column
+	local below = Scrolls(chat, s.sideScroll == true, scale) or column
 	for i = #bottom, 1, -1 do
 		local icon = bottom[i]
 		if Resize(icon, scale) then
@@ -222,34 +213,34 @@ local function Stack(column, s, scale)
 end
 
 local function DragStart(icon)
-	local s = state.settings
-	if not state.active or not s or s.sideFree ~= true or type(InCombatLockdown) ~= "function" or InCombatLockdown() or type(IsShiftKeyDown) ~= "function" or not IsShiftKeyDown() then
+	local s = panel.Settings()
+	if not panel.Active() or not s or s.sideFree ~= true or type(InCombatLockdown) ~= "function" or InCombatLockdown() or type(IsShiftKeyDown) ~= "function" or not IsShiftKeyDown() then
 		return
 	end
-	state.moving = icon
+	moving = icon
 	icon:SetMovable(true)
 	icon:StartMoving()
 end
 
 local function DragStop(icon)
-	if state.moving ~= icon then
+	if moving ~= icon then
 		return
 	end
-	state.moving = nil
+	moving = nil
 	icon:StopMovingOrSizing()
 	icon:SetUserPlaced(false)
 	icon:SetMovable(false)
-	local column, name = state.chat.buttonFrame, icon:GetName()
+	local column, name = panel.Chat().buttonFrame, icon:GetName()
 	local x, y = icon:GetCenter()
 	local values = { x, y, column:GetLeft(), column:GetTop(), icon:GetEffectiveScale(), column:GetEffectiveScale() }
 	for i = 1, 6 do
 		if IsSecret(values[i]) or type(values[i]) ~= "number" or not IsText(name) then
-			return state.schedule()
+			return panel.Schedule()
 		end
 	end
 	local own, scale = values[5], values[6]
 	local spots = {}
-	for key, spot in pairs(state.settings.sidePositions) do spots[key] = spot end
+	for key, spot in pairs(panel.Settings().sidePositions) do spots[key] = spot end
 	spots[name] = { x = floor((x * own - values[3] * scale) / scale + 0.5), y = floor((y * own - values[4] * scale) / scale + 0.5) }
 	K.Options.Write(ns.NAME, "sidePositions", spots)
 end
@@ -268,19 +259,18 @@ local function Draggable(on)
 	end
 end
 
-local function Release()
+function Column.Release()
 	for frame in pairs(kept) do Return(frame) end
 	Draggable(false)
 end
 
-function Column.Place(holder, chat, s, g)
-	state.chat = chat
+function Column.Place(holder, chat, s, g, inset)
 	if not (s.buttons and type(chat.buttonFrame) == "table" and Keep(chat.buttonFrame, true)) then
-		Release()
+		Column.Release()
 		return false
 	end
 	local column, friends, icons = chat.buttonFrame, QuickJoinToastButton, s.sideIcons
-	local side, x = s.sideRight and "RIGHT" or "LEFT", g.pad / g.k
+	local side, x = s.sideRight and "RIGHT" or "LEFT", inset / g.k
 	local shown = type(friends) == "table" and not (type(icons) == "table" and icons.friends == false)
 	if type(friends) == "table" then Resize(friends, g.scale) end
 	local top = max(g.top / g.k, (s.tabsAbove and g.divider / g.k or 0) + x + (shown and Number(friends:GetHeight(), 0) * Ratio(friends, holder) / g.k or 0))
@@ -297,19 +287,23 @@ function Column.Place(holder, chat, s, g)
 	end
 	local spot = kept[friends] and Free(s, "QuickJoinToastButton")
 	if spot then Spot(friends, column, spot) end
-	Stack(column, s, g.scale)
+	Stack(chat, s, g.scale)
 	Draggable(s.sideFree == true)
 	return true
 end
 
 local function Reflow()
-	if state.settings and state.settings.buttons then
-		state.schedule()
+	local s = panel.Settings()
+	if s and s.buttons then
+		panel.Schedule()
 	end
 end
 
-function Column.Watch(schedule)
-	state.schedule = schedule
+function Column.Bind(view)
+	panel = view
+end
+
+function Column.Watch()
 	if type(FCF_UpdateScrollbarAnchors) == "function" then
 		hooksecurefunc("FCF_UpdateScrollbarAnchors", function(frame)
 			local saved = type(frame) == "table" and kept[frame.ScrollToBottomButton]
@@ -321,8 +315,8 @@ function Column.Watch(schedule)
 	end
 	if type(ChatAlertFrame) == "table" and type(ChatAlertFrame.UpdateAnchors) == "function" then
 		hooksecurefunc(ChatAlertFrame, "UpdateAnchors", function()
-			local spot = kept[QuickJoinToastButton] and Free(state.settings, "QuickJoinToastButton")
-			if spot then Spot(QuickJoinToastButton, state.chat.buttonFrame, spot) end
+			local spot = kept[QuickJoinToastButton] and Free(panel.Settings(), "QuickJoinToastButton")
+			if spot then Spot(QuickJoinToastButton, panel.Chat().buttonFrame, spot) end
 		end)
 	end
 	for _, names in pairs(ICONS) do
@@ -334,18 +328,4 @@ function Column.Watch(schedule)
 			end
 		end
 	end
-end
-
-function Column.Start(settings)
-	state.active = true
-	state.settings = settings
-end
-
-function Column.Refresh(settings)
-	state.settings = settings
-end
-
-function Column.Stop()
-	state.active = false
-	Release()
 end

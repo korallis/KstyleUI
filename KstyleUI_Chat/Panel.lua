@@ -74,7 +74,6 @@ local logged = {}
 local HookHover, SideAlpha
 local mirrored = setmetatable({}, { __mode = "k" })
 local edits = setmetatable({}, { __mode = "k" })
-local busy = false
 
 local function Log(message)
 	K.DevTest.Log(ns.NAME, message)
@@ -182,9 +181,7 @@ function Panel.Geometry(chat)
 		near = right and 0 or apart,
 		far = right and apart or 0,
 		strip = strip,
-		room = room,
 		columnWidth = room - SIDE_ROOM + COLUMN_WIDTH,
-		pad = pad,
 		scale = scale,
 		bottom = foot,
 		divider = divider,
@@ -324,9 +321,7 @@ local function ApplyEdit(box, info)
 			factor = state.alpha or 1
 		end
 	end
-	busy = true
-	box:SetAlpha(info.wanted * factor)
-	busy = false
+	ns.WriteAlpha(box, info.wanted * factor)
 	if type(box.EnableMouse) == "function" then
 		box:EnableMouse(mouse)
 	end
@@ -342,7 +337,7 @@ local function EditAlpha(frame)
 		info = { frame = frame, wanted = Number(box:GetAlpha(), 1) }
 		edits[box] = info
 		hooksecurefunc(box, "SetAlpha", function(self, alpha)
-			if not busy then
+			if not ns.WritingAlpha() then
 				info.wanted = Number(alpha, 1)
 				ApplyEdit(self, info)
 			end
@@ -596,7 +591,7 @@ function Panel.Place()
 	state.placing = false
 	state.anchors = anchors
 	state.waiting = false
-	if Column.Place(holder, chat, state.settings, g) then
+	if Column.Place(holder, chat, state.settings, g, Scale.Snap(Pad())) then
 		for _, frame in ipairs(Column.Frames(chat, Panel.strip)) do
 			HookHover(frame)
 		end
@@ -646,6 +641,14 @@ local function OnEditModeExit()
 end
 
 Panel.Schedule = Schedule
+
+Column.Bind({
+	Settings = function() return state.settings end,
+	Chat = function() return state.chat end,
+	Active = function() return state.active end,
+	Rule = SideRule,
+	Schedule = Schedule,
+})
 
 local function OnLayoutChanged(_, key)
 	if state.active and key == KEY then
@@ -946,7 +949,7 @@ local function Watch(chat)
 	if type(FCFDock_SetPrimary) == "function" then
 		hooksecurefunc("FCFDock_SetPrimary", Schedule)
 	end
-	Column.Watch(Schedule)
+	Column.Watch()
 	if type(FCF_SavePositionAndDimensions) == "function" then
 		hooksecurefunc("FCF_SavePositionAndDimensions", function(frame)
 			if not state.active or frame ~= state.chat or state.placing or EditModeActive() then return end
@@ -972,7 +975,6 @@ end
 function Panel.Start(settings)
 	state.active = true
 	state.settings = settings
-	Column.Start(settings)
 	state.alpha = nil
 	local holder = state.holder or Build()
 	holder:Show()
@@ -1009,7 +1011,6 @@ local PLACE = {
 
 function Panel.Refresh(settings, key)
 	state.settings = settings
-	Column.Refresh(settings)
 	if not state.active or not state.holder then
 		return
 	end
@@ -1028,7 +1029,7 @@ end
 function Panel.Stop()
 	state.active = false
 	state.open = false
-	Column.Stop()
+	Column.Release()
 	if state.bounds and state.chat then
 		state.chat:SetResizeBounds(unpack(state.bounds))
 		state.bounds = nil
