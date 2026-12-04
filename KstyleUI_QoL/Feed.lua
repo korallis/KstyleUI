@@ -62,11 +62,13 @@ end
 
 local function ApplyFace(text, role, face, flags)
 	local size = Tokens.Size("lootText")
-	if face and Widgets.ApplyFont(text, face, size, flags) then
-		return
-	end
 	if face then
-		ns.LogOnce("feed-font:" .. face, "the chat font " .. face .. " did not load; the loot feed uses KstyleUI's " .. role .. " font")
+		local ok, loaded = pcall(Widgets.ApplyFont, text, face, size, flags)
+		if ok and loaded then
+			return
+		end
+		local reason = ok and "did not load" or "raised " .. tostring(loaded)
+		ns.LogOnce("feed-font:" .. face, "the chat font " .. face .. " " .. reason .. "; the loot feed uses KstyleUI's " .. role .. " font")
 	end
 	Widgets.ApplyFont(text, (Tokens.Font(role)), size, flags)
 end

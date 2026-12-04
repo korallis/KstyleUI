@@ -470,8 +470,8 @@ end
 
 -- The names follow the chat's message font (Chat > Font, which Birg's bundle sets to the thin-line frames' face), so
 -- the feed reads as part of the chat: a change restyles the lines shown and every new one, money included. The plus
--- marks and the stack counts keep the number face. The interface font, or a font that does not load, leaves the names
--- in the body face.
+-- marks and the stack counts keep the number face. The interface font, or a font that does not load or raises, leaves
+-- the names in the body face.
 do
 	local env, K, ns = New()
 	local LINE = "Interface\\AddOns\\KstyleUI\\Media\\Fonts\\BarlowSemiCondensedTabular-SemiBold.ttf"
@@ -492,15 +492,37 @@ do
 	Money(env, "You loot 14 Copper")
 	local money = ns.Feed.lines[2]
 	assert(money and money.name:GetFont() == LINE, "a new line, money included, takes the chat's font")
-	local setFont = line.name.SetFont
-	line.name.SetFont = function(self, path, ...)
-		if path == BROKEN then return false end
-		return setFont(self, path, ...)
+	-- The client refuses a font by returning false, or with an error; Refuse makes one name's font string do either.
+	local function Refuse(text, path, raise)
+		local setFont = text.SetFont
+		text.SetFont = function(self, font, ...)
+			if font ~= path then return setFont(self, font, ...) end
+			if raise then error("Invalid font file " .. font) end
+			return false
+		end
 	end
+	Refuse(line.name, BROKEN)
 	Pick(BROKEN)
 	assert(line.name:GetFont() == body, "a chat font that does not load leaves the name in the body face, got " .. tostring(line.name:GetFont()))
 	Pick("")
 	assert(line.name:GetFont() == body and money.name:GetFont() == body, "back on the interface font the names take the body face again")
+	-- A font refused with an error stays inside the line it styles: every shown name falls back, and a freed line that
+	-- comes back for new loot shows it in the body face and still leaves after its hold.
+	local THROWS = "Interface\\AddOns\\Missing\\Throws.ttf"
+	Pick(LINE)
+	for _, shown in ipairs(ns.Feed.lines) do Refuse(shown.name, THROWS, true) end
+	Pick(THROWS)
+	assert(line.name:GetFont() == body and money.name:GetFont() == body, "a chat font that raises leaves every shown name in the body face")
+	env.Release()
+	Settle(env)
+	assert(#ns.Feed.lines == 0, "the lines leave after their hold")
+	Loot(env, "You receive loot: " .. VEST)
+	local fresh = ns.Feed.lines[1]
+	assert(fresh == line or fresh == money, "a freed line comes back for the new loot")
+	assert(fresh:IsShown() and fresh.name:GetText() == "Worn Leather Vest" and fresh.name:GetFont() == body, "the new loot shows, in the body face")
+	env.Release()
+	Settle(env)
+	assert(#ns.Feed.lines == 0, "and leaves after its hold")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 

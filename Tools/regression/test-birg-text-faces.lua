@@ -1,9 +1,10 @@
--- test-birg-text-faces.lua: under Birg the chat, its edit box and tab names, the loot feed's names and the data bars' text (the dock's clock under the tray, the experience, reputation and honour captions) draw in the thin-line frames' face, Widgets.LabelFace(), which One typeface voice (on by default) makes the Medallions number face (the owner, 2026-12-04: everything under Birg in the line frames' faces). The Birg reference scene is built through Setup.Apply, so Birg's bundle is worn as in game; the DPS reference keeps the kit's faces.
+-- test-birg-text-faces.lua: under Birg the chat, its edit box and tab names, the loot feed's names and the data bars' text (the dock's clock under the tray, the experience, reputation and honour captions) draw in the thin-line frames' face, Widgets.LabelFace(), which One typeface voice (on by default) makes the Medallions number face (the owner, 2026-12-04: everything under Birg in the line frames' faces). The Birg reference scene is built through Setup.Apply, so Birg's bundle is worn as in game; the DPS reference keeps the kit's faces; and in one session with every module loaded, picking Birg then DPS moves the clock and the captions to the line face and back.
 rawset(_G, "RENDER_SCENE_LIB", true)
 local Reference = dofile("Tools/render/scenes/_reference.lua")
 
 local MODULES = { "chat", "lootfeed", "databars" }
 local FEED = { ["Bug Eye"] = true, ["Worn Leather Vest"] = true }
+local BARS = { "xp", "rep", "honor" }
 
 local function Build(layout)
 	local envs = {}
@@ -68,8 +69,9 @@ do
 	assert(chat:GetFont() == face, "the chat frame takes the line face")
 	assert(chat.editBox:GetFont() == face, "and the edit box, which follows the message font")
 	assert(TabFace(envs.chat) == face, "and the tab names, got " .. tostring(TabFace(envs.chat)))
-	for id, path in pairs(BarFaces(envs.databars)) do
-		assert(path == face, "the " .. id .. " caption is in the line face, got " .. tostring(path))
+	local bars = BarFaces(envs.databars)
+	for _, id in ipairs(BARS) do
+		assert(bars[id] == face, "the " .. id .. " caption is in the line face, got " .. tostring(bars[id]))
 	end
 end
 
@@ -89,5 +91,42 @@ do
 	local bars = BarFaces(envs.databars)
 	assert(bars.xp == Tokens.Font("caps") and bars.rep == Tokens.Font("prose") and bars.honor == Tokens.Font("prose"),
 		"the DPS captions keep the instrument caps and the prose face, got " .. tostring(bars.xp) .. ", " .. tostring(bars.rep) .. ", " .. tostring(bars.honor))
+end
+
+-- One session, as a player switches: picking Birg wears the bundle and the dock's clock and the bars' captions take the
+-- line face at once; picking DPS gives the bundle back and they take the kit's faces again, every module loaded.
+do
+	local Suite = dofile("Tools/regression/suite_env.lua")
+	local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
+	local env, K = Suite.New(nil, 1920, 1080, function(e)
+		e.SetQuiet(true)
+		e.SetCallLog(false)
+		EditModeFake.Install(e, { saved = {}, active = 1 })
+	end)
+	env.RunTimers()
+	local bars = env._addons.KstyleUI_DataBars
+	local function Pick(layout)
+		local choice = K.Setup.NewChoice()
+		choice.layout, choice.hudStyle = layout, "medallions"
+		assert(K.Setup.Apply(choice), "Setup.Apply takes " .. layout)
+		env.RunTimers()
+	end
+	local function Faces()
+		local faces = BarFaces(env)
+		faces.clock = (bars.Strip.view.items.time.value:GetFont())
+		return faces
+	end
+	Pick("Birg")
+	local face, faces = K.Widgets.LabelFace(), Faces()
+	for _, id in ipairs({ "clock", unpack(BARS) }) do
+		assert(faces[id] == face, "picking Birg puts the " .. id .. " in the line face, got " .. tostring(faces[id]))
+	end
+	Pick("DPS")
+	local Tokens = K.Tokens
+	faces = Faces()
+	assert(K.Store.Module("Bundle").applied == "", "DPS gives the bundle back")
+	assert(faces.clock == Tokens.Font("caps") and faces.xp == Tokens.Font("caps"), "the clock and the experience caption take the instrument caps again, got " .. tostring(faces.clock))
+	assert(faces.rep == Tokens.Font("prose") and faces.honor == Tokens.Font("prose"), "the reputation and honour captions take the prose face again")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "the switches raised no error: " .. tostring(env._errors[1]))
 end
 print("ok birg text faces")
