@@ -387,7 +387,7 @@ end
 
 -- Review probes (81b6b590), switched on: each failed before its fix.
 do
-	local file = assert(io.open("KstyleUI_Cooldowns/Mirror.lua", "rb"))
+	local file = assert(io.open("KstyleUI_Cooldowns/Refresh.lua", "rb"))
 	local source = file:read("*a")
 	file:close()
 	assert(not source:find("and text or", 1, true), "a secret count goes to SetCount untested: the client refuses a boolean test on it; branch on the public option only")
