@@ -296,6 +296,7 @@ In game: check left/right click and Escape inside and outside combat, missing He
 | `Bar.lua` | One bar: a Layout holder, a secure state header, the button grid, paging and the mouseover fade |
 | `Tray.lua` | The [Frames tray](#frames-tray): one card behind bars 1 and 2 while they stand stacked |
 | `Slab.lua` | The [Medallions slab](#medallions-slab): the slab behind bars 1 and 2, the crest hub between them and its motion |
+| `SocketDress.lua` | The Medallions socket on an action, pet, stance, travel, totem or vehicle slot and its class proc loop (`Slab.Dress`, `Slab.SetProc`, `Slab.Keybind`) |
 | `SlabEffects.lua` | The Medallions effects beside the slab: the slot ready flash, the hub's resource-cap ring and the hub's 3D models ([medallions-effects.md](../docs/medallions-effects.md)) |
 | `SlabJewels.lua` | The Medallions hub's [resource jewels](#resource-jewels): combo points or holy power as gems on the ring |
 | `SlabHawks.lua` | The Medallions hub's [hawk perches](#hawk-perches): a hunter's Summon Hawk hawks and their timers on the ring |

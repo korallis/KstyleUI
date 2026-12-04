@@ -11,6 +11,7 @@
 	<Script file="Tray.lua"/>
 	<Script file="Bar.lua"/>
 	<Script file="Slab.lua"/>
+	<Script file="SocketDress.lua"/>
 	<Script file="TravelItems.lua"/>
 	<Script file="TravelData.lua"/>
 	<Script file="Travel.lua"/>

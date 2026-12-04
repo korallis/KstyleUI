@@ -20,7 +20,7 @@ local SIDE = { rows = 2, gap = 4, pad = 6, clear = 12 }
 local GLOW_SHARE, BLOOM_SHARE = 1.5, 1.08
 local BADGE, BADGE_RISE, BADGE_LIFT = 18, 4, 40
 local CREST_REST = 1
-local ICON_INSET, ICON_CROP, KEYBIND = 3, 0.08, 10
+local KEYBIND = 10
 local PARTICLES, CALM_PARTICLES, PARTICLE_SIZE, PARTICLE_RISE = 10, 5, 7, 30
 local RUNE_TURN, COMBAT_SPEED, REST_SPEED = 90, 2.25, 0.5
 local BREATH_LOW, BREATH_HIGH, COMBAT_GLOW, GLYPH_REST, RUNE_REST = 0.28, 0.43, 1.35, 0.35, 0.25
@@ -30,8 +30,6 @@ local SWEEP_RUN, SWEEP_W, SWEEP_H = 0.5, 128, 16
 local PULSE_RUN, PULSE_SCALE = 0.35, 1.05
 local SHOCK_RUN, SHOCK_SCALE = 0.5, 1.6
 local BURST_RUN, BURST_SHARE = 1.2, 2
-local PROC_START = 0.35
-local FLIP = { rows = 4, columns = 4, frames = 16, seconds = 0.96 }
 local LEVEL_FLIP = { rows = 4, columns = 4, frames = 16, seconds = 1.2 }
 local PARTICLE_CELLS = { rows = 2, columns = 2, frames = 4 }
 
@@ -69,6 +67,10 @@ end
 
 function Slab.CrestLive()
 	return state.crest == true
+end
+
+function Slab.ExtraApplied()
+	return state.extra
 end
 
 function Slab.HubShown()
@@ -148,6 +150,7 @@ local function Known(name)
 	end
 	return nil
 end
+Slab.Known = Known
 
 function Slab.Texture(name, fallback)
 	return Known(name) or (Tokens.Texture(FALLBACK[fallback or name]))
@@ -160,6 +163,10 @@ end
 local function ClassTexture(prefix)
 	local class = ClassName()
 	return class and Known(prefix .. class) or Slab.Texture(prefix)
+end
+
+function Slab.LearnClass()
+	state.class = state.class or select(2, UnitClass("player"))
 end
 
 local CELLS = {}
@@ -176,6 +183,7 @@ local function Cells(name, default)
 	CELLS[name] = { rows = rows, columns = columns, frames = frames, seconds = Plain(seconds) and seconds or default.seconds }
 	return CELLS[name]
 end
+Slab.Cells = Cells
 
 local function ClassRGB()
 	local file = state.class
@@ -188,6 +196,7 @@ local function ClassRGB()
 	end
 	return r, g, b
 end
+Slab.ClassName, Slab.ClassTexture, Slab.ClassRGB = ClassName, ClassTexture, ClassRGB
 
 local function Region(parent, layer, sublevel, path, additive)
 	local t = parent:CreateTexture(nil, layer, nil, sublevel or 0)
@@ -199,6 +208,7 @@ local function Region(parent, layer, sublevel, path, additive)
 	end
 	return t
 end
+Slab.Region = Region
 
 local function LiftBadge(hub)
 	hub.badge:SetFrameLevel(hub.top:GetFrameLevel() + BADGE_LIFT)
@@ -283,6 +293,7 @@ local function Flipbook(g, cells, duration)
 	f:SetDuration(duration or cells.seconds)
 	return f
 end
+Slab.Flipbook = Flipbook
 
 local function Turn(region)
 	local g = Group(region, "REPEAT")
@@ -328,6 +339,7 @@ local function Play(g, kind)
 		g:Play()
 	end
 end
+Slab.Moving, Slab.Play = Moving, Play
 
 local function Each(list, fn)
 	for _, item in ipairs(list) do
@@ -921,6 +933,11 @@ local function Wake()
 	if state.built and Resting(Held()) ~= state.rest and Slab.HubShown() then Animate() end
 end
 
+function Slab.NoteProc(b, lit)
+	state.procs[b] = lit or nil
+	Wake()
+end
+
 function Slab.Relisten()
 	local live = Slab.CrestVisible()
 	local listen = live and K.Events.Register or K.Events.Unregister
@@ -1396,6 +1413,74 @@ local function Split(cfg)
 	Light(cfg)
 end
 
+local function JoinExtraRows(cfg, left, right)
+	local rise, covered = 0, true
+	Slab.joined = Slab.joined or {}
+	for key in pairs(Slab.joined) do Slab.joined[key] = nil end
+	if cfg.extraBarsApplied == "rows" or cfg.extraBarsApplied == "fives" then
+		for i, key in ipairs({ "bar4", "bar5" }) do
+			local bar, base = ns.bars[key], i == 1 and left or right
+			if bar and bar:Shown() and not bar.holderHidden and not bar.gateHidden then
+				local l, r, t, b = Edges(bar.holder)
+				local bl, br, bt = Edges(base.holder)
+				local _, _, _, spacing = Layouts().ActionBarGrid(K.Scale.Aspect(), base.def.element, nil, STYLE)
+				local unit = K.Scale.Root():GetEffectiveScale()
+				local slack = 2 * K.Scale.Pixel(1) * unit
+				if l and abs(l - bl) <= slack and abs(r - br) <= slack and abs(b - bt - spacing * (cfg.extraBarsApplied == "fives" and base.holder:GetEffectiveScale() or unit)) <= slack then
+					Slab.joined[key], rise = true, max(rise, (t - bt) / unit)
+					covered = covered and Slab.Panel(key, cfg) == "fit" and not cfg[key].backing
+				end
+			end
+		end
+	end
+	if not covered then
+		for key in pairs(Slab.joined) do Slab.joined[key] = nil end
+	end
+	return rise, covered
+end
+
+local function LayJoinedPlate(slab, left, right, rise, covered, pinned)
+	local spec = Slab.Spec()
+	local pad, gap = Widgets.Snap(slab, spec.pad), slab.gap
+	state.drawn = state.drawn or {}
+	if not pinned or faded[slab] or not slab:IsShown() then
+		for key in pairs(state.drawn) do state.drawn[key] = nil end
+		for key in pairs(Slab.joined) do state.drawn[key] = true end
+		slab:ClearAllPoints()
+		slab:SetPoint("TOPLEFT", left.holder, "TOPLEFT", -pad, pad + Widgets.Snap(slab, covered and rise or 0))
+		slab:SetPoint("BOTTOMRIGHT", right.holder, "BOTTOMRIGHT", pad, -Widgets.Snap(slab, spec.stripGap + spec.strip + spec.bottom))
+		gap:ClearAllPoints()
+		gap:SetPoint("TOPLEFT", left.holder, "TOPRIGHT", 0, 0)
+		gap:SetPoint("BOTTOMRIGHT", right.holder, "BOTTOMLEFT", 0, 0)
+		slab:SetFrameLevel(K.Scale.Root():GetFrameLevel())
+		Unfaded(slab)
+		slab:Show()
+	else
+		for key in pairs(Slab.joined) do Slab.joined[key] = nil end
+		for key in pairs(state.drawn) do Slab.joined[key] = true end
+	end
+	LayPlate(slab)
+end
+
+local function SeatJoinedHub(hub, slab, gapWidth, rise, left)
+	if state.split then
+		OnCrest(hub)
+		return
+	end
+	local unit = K.Scale.Root():GetEffectiveScale()
+	if not (Plain(unit) and unit > 0) then
+		unit = 1
+	end
+	Leave(hub)
+	hub:SetScale(max(0.01, min(Look(), (gapWidth / unit - 2 * MARGIN) / RING)))
+	hub:ClearAllPoints()
+	local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
+	hub:SetPoint("CENTER", slab.gap, "TOP", 0, Widgets.Snap(hub, lift))
+	hub:SetFrameLevel(slab:GetFrameLevel() + HUB_LIFT)
+	hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
+	LiftBadge(hub)
+end
+
 function Slab.Refresh()
 	if not Slab.Active() then
 		Hide()
@@ -1440,70 +1525,17 @@ function Slab.Refresh()
 	if not hold then
 		Seat(free and crest or false)
 	end
-	local spec = Slab.Spec()
-	local pad = Widgets.Snap(slab, spec.pad)
-	local rise, covered = 0, true
-	Slab.joined = Slab.joined or {}
-	for key in pairs(Slab.joined) do Slab.joined[key] = nil end
-	if cfg.extraBarsApplied == "rows" or cfg.extraBarsApplied == "fives" then
-		for i, key in ipairs({ "bar4", "bar5" }) do
-			local bar, base = ns.bars[key], i == 1 and left or right
-			if bar and bar:Shown() and not bar.holderHidden and not bar.gateHidden then
-				local l, r, t, b = Edges(bar.holder)
-				local bl, br, bt = Edges(base.holder)
-				local _, _, _, spacing = Layouts().ActionBarGrid(K.Scale.Aspect(), base.def.element, nil, STYLE)
-				local unit = K.Scale.Root():GetEffectiveScale()
-				local slack = 2 * K.Scale.Pixel(1) * unit
-				if l and abs(l - bl) <= slack and abs(r - br) <= slack and abs(b - bt - spacing * (cfg.extraBarsApplied == "fives" and base.holder:GetEffectiveScale() or unit)) <= slack then
-					Slab.joined[key], rise = true, max(rise, (t - bt) / unit)
-					covered = covered and Slab.Panel(key, cfg) == "fit" and not cfg[key].backing
-				end
-			end
-		end
-	end
-	if not covered then
-		for key in pairs(Slab.joined) do Slab.joined[key] = nil end
-	end
-	local pinned, gap = Pinned(), slab.gap
-	state.drawn = state.drawn or {}
-	if not pinned or faded[slab] or not slab:IsShown() then
-		for key in pairs(state.drawn) do state.drawn[key] = nil end
-		for key in pairs(Slab.joined) do state.drawn[key] = true end
-		slab:ClearAllPoints()
-		slab:SetPoint("TOPLEFT", left.holder, "TOPLEFT", -pad, pad + Widgets.Snap(slab, covered and rise or 0))
-		slab:SetPoint("BOTTOMRIGHT", right.holder, "BOTTOMRIGHT", pad, -Widgets.Snap(slab, spec.stripGap + spec.strip + spec.bottom))
-		gap:ClearAllPoints()
-		gap:SetPoint("TOPLEFT", left.holder, "TOPRIGHT", 0, 0)
-		gap:SetPoint("BOTTOMRIGHT", right.holder, "BOTTOMLEFT", 0, 0)
-		slab:SetFrameLevel(K.Scale.Root():GetFrameLevel())
-		Unfaded(slab)
-		slab:Show()
-	else
-		for key in pairs(Slab.joined) do Slab.joined[key] = nil end
-		for key in pairs(state.drawn) do Slab.joined[key] = true end
-	end
-	LayPlate(slab)
+	local rise, covered = JoinExtraRows(cfg, left, right)
+	local pinned = Pinned()
+	LayJoinedPlate(slab, left, right, rise, covered, pinned)
 	if not hub then
 		Slab.PlaceSides(true, cfg)
 		return true
 	end
 	local slabScale = slab:GetEffectiveScale()
 	PlaceSweeps(slab, (r2 - l1) / 2 / (Plain(slabScale) and slabScale > 0 and slabScale or 1))
-	local unit = K.Scale.Root():GetEffectiveScale()
-	if not (Plain(unit) and unit > 0) then
-		unit = 1
-	end
-	if not (hold or pinned) and state.split then
-		OnCrest(hub)
-	elseif not (hold or pinned) then
-		Leave(hub)
-		hub:SetScale(max(0.01, min(Look(), (gapWidth / unit - 2 * MARGIN) / RING)))
-		hub:ClearAllPoints()
-		local lift = rise > 0 and (rise - left.holder:GetHeight() * Widgets.ScaleFactor(left.holder)) / 2 or 0
-		hub:SetPoint("CENTER", gap, "TOP", 0, Widgets.Snap(hub, lift))
-		hub:SetFrameLevel(slab:GetFrameLevel() + HUB_LIFT)
-		hub.top:SetFrameLevel(hub:GetFrameLevel() + 2)
-		LiftBadge(hub)
+	if not (hold or pinned) then
+		SeatJoinedHub(hub, slab, gapWidth, rise, left)
 	end
 	Light(cfg, pinned)
 	return true
@@ -1703,252 +1735,12 @@ function Slab.PlaceConsumables()
 	end
 end
 
-local function SocketMask()
-	return Known("medSlotMask") or (Tokens.Texture("iconMask"))
-end
-
-local function ProcParts(b)
-	if not b.medProc then
-		local mask = b.overlay:CreateMaskTexture()
-		mask:SetTexture(SocketMask(), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-		mask:SetAllPoints(b.icon)
-		local frame = CreateFrame("Frame", nil, b.overlay)
-		frame:SetAllPoints(b)
-		frame.body = CreateFrame("Frame", nil, frame)
-		frame.body:SetAllPoints(frame)
-		Widgets.ProcMotion(frame, frame.body)
-		b.medProcFrame = frame
-		local loop = Region(frame.body, "OVERLAY", 6, nil, true)
-		loop:SetAllPoints(b.icon)
-		loop:AddMaskTexture(mask)
-		loop:Hide()
-		local start = Region(b.overlay, "OVERLAY", 7, Slab.Texture("medProcStart"), true)
-		start:SetAllPoints(b.icon)
-		start:AddMaskTexture(mask)
-		start:SetAlpha(0)
-		start.anim = Group(start)
-		Grow(start.anim, 0.7, 1.1, PROC_START)
-		Fade(start.anim, 1, 0, PROC_START)
-		local edge = Region(b.medProcFrame.body, "OVERLAY", 7, Slab.Texture("medSlotChecked"), true)
-		edge:SetAllPoints(b)
-		edge:Hide()
-		b.medProc, b.medProcStart, b.medProcEdge = loop, start, edge
-		b.medProcFrame.onProcHidden = function()
-			loop.anim:Stop()
-			loop:Hide()
-			edge:Hide()
-		end
-	end
-	return b.medProc, b.medProcStart, b.medProcEdge
-end
-
-local function ProcLoop(loop)
-	local path = ClassTexture("medProc")
-	local polished = ns.Config("procTransitions") == true
-	if loop.path == path and loop.polished == polished then
-		return
-	end
-	loop.path, loop.polished = path, polished
-	loop:SetTexture(path)
-	loop:SetTexCoord(0, 1, 0, 1)
-	if loop.anim then
-		loop.anim:Stop()
-	end
-	loop.anim = Group(loop, "REPEAT")
-	if ClassName() and path ~= Slab.Texture("medProc") then
-		Flipbook(loop.anim, Cells("medProc" .. ClassName(), FLIP), ns.Config("procTransitions") and 2 * Tokens.Duration("glowBreath") or nil)
-	else
-		Fade(loop.anim, 0.5, 1, FLIP.seconds / 2)
-		Fade(loop.anim, 1, 0.5, FLIP.seconds / 2, 2)
-	end
-end
-
-function Slab.SetProc(b, on, refresh)
-	if b.kind ~= "action" then
-		return
-	end
-	local active = Slab.Active()
-	state.procs[b] = on and active or nil
-	Wake()
-	ns.SlabEffects.SlotProc(b, on and active)
-	if b.lumenGlow then
-		b.slabProc = active
-		local glowing = b.proc == true and not active
-		if b.opts.procTransitions then
-			Widgets.ShowProc(b.lumenGlow, glowing, true, glowing and not K.Motion.ReducedMotion())
-			if active then b.lumenGlow:Hide() end
-		else
-			b.lumenGlow:SetShown(glowing)
-		end
-	end
-	if not (on and active) then
-		if b.medProc then
-			Widgets.ShowProc(b.medProcFrame, false, ns.Config("procTransitions") and active and Moving(), false)
-			if not b.medProcFrame.leave:IsPlaying() then
-				b.medProc.anim:Stop()
-				b.medProc:Hide()
-			end
-			b.medProcStart.anim:Stop()
-			b.medProcStart:SetAlpha(0)
-			if not b.medProcFrame.leave:IsPlaying() then b.medProcEdge:Hide() end
-		end
-		return
-	end
-	if b.procGlow then
-		b.procGlow:Stop()
-	end
-	state.class = state.class or select(2, UnitClass("player"))
-	local loop, start, edge = ProcParts(b)
-	ProcLoop(loop)
-	local r, g, bl = ClassRGB()
-	if loop.path == Slab.Texture("medProc") then
-		loop:SetVertexColor(r, g, bl, 1)
-	else
-		Widgets.Tint(loop, "white")
-	end
-	start:SetVertexColor(r, g, bl, start:GetAlpha())
-	edge:SetVertexColor(r, g, bl, 1)
-	edge:Show()
-	loop:Show()
-	local polished = ns.Config("procTransitions") == true and Moving()
-	local fresh = not b.medProcFrame.procShown
-	Widgets.ShowProc(b.medProcFrame, true, polished, Slab.Allows("pulse"))
-	if Slab.Allows("pulse") then
-		if not loop.anim:IsPlaying() then
-			loop:SetTexCoord(0, 1, 0, 1)
-			loop.anim:Play()
-		end
-	else
-		loop.anim:Stop()
-		if not Moving() then start.anim:Stop() end
-		if loop.path ~= Slab.Texture("medProc") then
-			local cells = Cells("medProc" .. ClassName(), FLIP)
-			loop:SetTexCoord(0, 1 / cells.columns, 0, 1 / cells.rows)
-		end
-	end
-	if not refresh and (fresh or not polished) then
-		Play(start.anim)
-		if Slab.HubShown() then
-			local holder = K.Effects.Holder and K.Effects.Holder("hub")
-			if not polished or not holder or holder >= K.Effects.PRIORITY.proc then Slab.Pulse() end
-			if ns.SlabEffects.Proc(Slab.hub) then ns.SlabEnergy.Surge(nil, true) end
-		end
-	end
-end
-
 local function OnCombat(event)
 	Slab.SetCombat(event == "PLAYER_REGEN_DISABLED")
 end
 
 local function OnLevel(_, level)
 	Slab.LevelUp(not IsSecret(level) and level or nil)
-end
-
-local function SlotLayer(parent, layer, sublevel, name, owner)
-	local t = parent:CreateTexture(nil, layer, nil, sublevel)
-	t:SetTexture((Tokens.Texture(name)))
-	t:SetAllPoints(owner)
-	return t
-end
-
-local DRESSED = { action = true, pet = true, stance = true, travel = true, totem = true, vehicle = true }
-
-function Slab.Keybind(b, wanted)
-	local cfg = K.Store.Module("ActionBars")
-	if wanted == nil then
-		wanted = b.kbar and cfg[b.kbar.def.key].hotkey == true or b.kind == "totem"
-	end
-	b.hotkey:SetShown(wanted and not (b.hasAction == false and Slab.Active() and DRESSED[b.kind] == true))
-	b.hotkey:SetAlpha(cfg.readableCountdown and b.realCooldown and 0.6 or 1)
-end
-
-local function Inset(b)
-	local slot = Layouts().MEDALLIONS_SLOT
-	if state.extra and slot and b.kbar and (b.kbar.def.key == "bar4" or b.kbar.def.key == "bar5") then
-		return ICON_INSET * b.opts.size / slot.size
-	end
-	if not (slot and b.kbar and Grouped(b.kbar.def)) then
-		return ICON_INSET
-	end
-	local _, _, _, _, size = Layouts().MedallionsGroup(K.Scale.Aspect())
-	return Plain(size) and ICON_INSET * size / slot.size or ICON_INSET
-end
-
-local function Socket(b, on)
-	local inset = on and Inset(b) or nil
-	if (b.medSocketOn == true) == on and b.opts.iconInset == inset then
-		return
-	end
-	b.medSocketOn = on
-	if not b.medCoords then
-		b.medCoords = { b.icon:GetTexCoord() }
-	end
-	b.chrome:SetShown(not on)
-	b.opts.iconInset = inset
-	if on then
-		b.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-	else
-		b.icon:SetTexCoord(unpack(b.medCoords))
-	end
-	b.placedOffset = nil
-	b:Paint()
-	ns.PlaceTexts(b)
-end
-
-local function Press(b)
-	if b.medSocketOn and b.pressHeld then
-		b.medPushed.release:Stop()
-		b.medPushed:SetAlpha(ns.Config("inputContinuity") and 0.6 or 1)
-		b.medPushed:Show()
-	elseif b.medSocketOn and ns.Config("inputContinuity") and Moving() and b.medPushed:IsShown() then
-		if not b.medPushed.release:IsPlaying() then b.medPushed.release:Play() end
-	else
-		b.medPushed:Hide()
-	end
-end
-
-function Slab.Dress(b)
-	local on = Slab.Active() and DRESSED[b.kind] == true and Known("medSlot") ~= nil
-	if not b.medFrame then
-		if not on then
-			return
-		end
-		b.medWell = b:CreateTexture(nil, "BACKGROUND", nil, 2)
-		b.medWell:SetAllPoints(b)
-		local well = Known("medSlotSocket")
-		if well then
-			b.medWell:SetTexture(well)
-		else
-			b.medWell:SetColorTexture(Tokens.Color("medSocket"))
-		end
-		b.medFrame = SlotLayer(b, "OVERLAY", 2, "medSlot", b)
-		b.medChecked = SlotLayer(b, "OVERLAY", 3, "medSlotChecked", b)
-		b.medChecked:SetBlendMode("ADD")
-		b.medHover = b.hoverLayer and SlotLayer(b.hoverLayer, "OVERLAY", 2, "medSlotHighlight", b)
-		if b.medHover then
-			b.medHover:SetBlendMode("ADD")
-		end
-		b.medPushed = SlotLayer(b, "OVERLAY", 3, "medSlotPushed", b)
-		b.medPushed:Hide()
-		b.medPushed.release = Group(b.medPushed)
-		Fade(b.medPushed.release, 0.6, 0, 0.1):SetSmoothing("IN")
-		b.medPushed.release:SetScript("OnFinished", function() b.medPushed:Hide() end)
-		if type(hooksecurefunc) == "function" then
-			hooksecurefunc(b, "SetSelected", Slab.Dress)
-			hooksecurefunc(b, "AnimatePress", Press)
-		end
-	end
-	if b.SetSlabDress then b:SetSlabDress(on) end
-	Socket(b, on)
-	if b.chrome.visible ~= (not on) then b.chrome:SetShown(not on) end
-	b.medFrame:SetShown(on)
-	b.medWell:SetShown(on)
-	b.medChecked:SetShown(on and b.selected == true)
-	if b.medHover then
-		b.medHover:SetShown(on)
-	end
-	Press(b)
-	Slab.Keybind(b)
 end
 
 local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb", "SlabPower", "SlabEnergy" }
