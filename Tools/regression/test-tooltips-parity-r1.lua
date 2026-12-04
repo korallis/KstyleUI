@@ -42,8 +42,8 @@ env.RunTimers()
 local tip, Get = env.GameTooltip, ns.Settings.Get
 
 -- Only Blizzard rebuilds an open tooltip, as a unit frame's or action button's UpdateTooltip does every 0.2 s
--- (GameTooltip.lua:450-462 at 9dc84f0). A rebuild on KstyleUI's path runs Blizzard's tooltip processing tainted,
--- which can leave the tooltip without its secret lines (GameTooltip.lua:997-1001).
+-- (GameTooltip.lua:451-463 at 9dc84f0). A rebuild on KstyleUI's path runs Blizzard's tooltip processing tainted,
+-- which can leave the tooltip without its secret lines (GameTooltip.lua:994-997).
 local blizzardRebuild, addonRebuilds = tip.RefreshData, 0
 tip.RefreshData = function() addonRebuilds = addonRebuilds + 1 end
 local function untouched(what)
@@ -203,6 +203,22 @@ assert(#buffs() == 0, "secret auras in combat show no icons")
 s.secretAuras = false
 env.FireEvent("PLAYER_REGEN_ENABLED")
 assert(#buffs() == 2, "and they return after combat")
+-- A restriction can start before combat lockdown. ADDON_RESTRICTION_STATE_CHANGED fires before it applies and after it
+-- ends (RestrictedActionsDocumentation.lua:96-107), so the predicate still reads false while the event is dispatched.
+local restriction, encounter = env.Enum.AddOnRestrictionState, env.Enum.AddOnRestrictionType.Encounter
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", encounter, restriction.Activating)
+s.secretAuras = true
+env.RunTimers()
+assert(#buffs() == 0, "a restriction that starts before combat hides the icons once it applies, with no aura event")
+s.secretAuras = false
+env.FireEvent("UNIT_AURA", "mouseover")
+assert(#buffs() == 0, "an aura event does not resume reads before the restriction ends")
+s.secretAuras = true
+env.FireEvent("PLAYER_REGEN_ENABLED")
+assert(#buffs() == 0, "combat ending while auras are still secret keeps them hidden")
+s.secretAuras = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", encounter, restriction.Inactive)
+assert(#buffs() == 2, "the restriction ending shows them again, with no aura event")
 write("buffs.position", "RIGHT")
 write("buffs.perRow", 1)
 write("buffs.size", 30)
@@ -221,6 +237,7 @@ s.combat = true
 hover()
 assert(#buffs() == 0, "without the secrecy predicate combat reads no auras")
 s.combat = false
+env.FireEvent("PLAYER_REGEN_ENABLED")
 hover()
 assert(#buffs() == 2, "and out of combat it does")
 write("buffs.shown", false)
@@ -386,6 +403,7 @@ env.InCombatLockdown, s.now, asked, reads = nil, 2100, #s.asks, 0
 player("Player-1-25")
 assert(#s.asks == asked and reads == 0, "without InCombatLockdown nothing is inspected and no aura is read")
 env.InCombatLockdown = lockdown
+env.FireEvent("PLAYER_REGEN_ENABLED")
 local getTime, errors = env.GetTime, K.ErrorCount()
 env.GetTime = nil
 player("Player-1-26")

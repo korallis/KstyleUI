@@ -13,8 +13,10 @@ local MAX_AURAS, MAX_BUFFS = 40, 16
 local INSPECT_GAP, INSPECT_AGE, INSPECT_WAIT = 1.5, 300, 10
 local INSPECT, BUFFS = "TooltipsInspect", "TooltipsBuffs"
 local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown" }
+local AURA_GATES = { "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 local levels, on, awaited, askedAt = {}, {}
 local icons, showing, stamp, buffUnit, hooked = {}, 0, 0
+local gated, frozen = false, false
 
 local function Plain(v)
 	return not Logic.IsSecret(v) and v ~= nil
@@ -285,10 +287,15 @@ local function Faction(tooltip, unit)
 	end
 end
 
+local function BuffReadsOpen()
+	frozen = frozen or not AurasReadable()
+	return not frozen
+end
+
 local function Buffs(unit)
 	local glass, count = Style.Glass(GameTooltip), 0
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-	if glass and unit and on["buffs.shown"] and type(get) == "function" and AurasReadable() then
+	if glass and unit and on["buffs.shown"] and type(get) == "function" and BuffReadsOpen() then
 		glass.buffs = glass.buffs or CreateFrame("Frame", nil, glass)
 		for i = 1, MAX_BUFFS do
 			local ok, aura = pcall(get, unit, i, "HELPFUL")
@@ -318,19 +325,55 @@ local function Buffs(unit)
 	showing = count
 end
 
-local function OnBuffs(event, unit)
-	if event ~= "UNIT_AURA" or Plain(unit) and (unit == buffUnit or Yes(UnitIsUnit, unit, buffUnit)) then
+local function OnAuras(_, unit)
+	if Plain(unit) and (unit == buffUnit or Yes(UnitIsUnit, unit, buffUnit)) then
 		Buffs(buffUnit)
+	end
+end
+
+local function RecheckBuffs()
+	if buffUnit then
+		Buffs(buffUnit)
+	end
+end
+
+local function Activating(state)
+	local states = Enum and Enum.AddOnRestrictionState
+	return type(states) == "table" and Plain(state) and state == states.Activating
+end
+
+local function OnAuraGate(event, _, state)
+	if event == "ADDON_RESTRICTION_STATE_CHANGED" and Activating(state) then
+		if C_Timer and type(C_Timer.After) == "function" then
+			C_Timer.After(0, RecheckBuffs)
+		end
+		return
+	end
+	if event ~= "PLAYER_REGEN_DISABLED" then
+		frozen = false
+	end
+	RecheckBuffs()
+end
+
+local function GateAuras(open)
+	if open == gated then
+		return
+	end
+	gated, frozen = open, false
+	for _, event in ipairs(AURA_GATES) do
+		if open then
+			K.Events.Register(BUFFS, event, OnAuraGate)
+		else
+			K.Events.Unregister(BUFFS, event)
+		end
 	end
 end
 
 local function Follow(unit)
 	if unit and not buffUnit then
-		K.Events.Register(BUFFS, "UNIT_AURA", OnBuffs)
-		K.Events.Register(BUFFS, "PLAYER_REGEN_DISABLED", OnBuffs)
-		K.Events.Register(BUFFS, "PLAYER_REGEN_ENABLED", OnBuffs)
+		K.Events.Register(BUFFS, "UNIT_AURA", OnAuras)
 	elseif not unit and buffUnit then
-		K.Events.UnregisterAll(BUFFS)
+		K.Events.Unregister(BUFFS, "UNIT_AURA")
 	end
 	buffUnit = unit
 	Buffs(unit)
@@ -361,6 +404,7 @@ function Units.Restyle()
 	if buffUnit then
 		Follow(on["buffs.shown"] and buffUnit or nil)
 	end
+	GateAuras(on["buffs.shown"] == true)
 end
 
 function Units.Decorate(tooltip, data)
