@@ -48,7 +48,15 @@ assert(#C.selected == 1, "only the potion is picked while the other item waits f
 scans, restyles = 0, 0
 env.FireEvent("GET_ITEM_INFO_RECEIVED", 4242, true)
 env.FireEvent("GET_ITEM_INFO_RECEIVED", 4243, true)
-env.FireEvent("GET_ITEM_INFO_RECEIVED", env.Secret(MYSTERY), true)
+local secretID, checked = env.Secret(MYSTERY), false
+local isSecret = env.issecretvalue
+env.issecretvalue = function(value)
+	checked = checked or rawequal(value, secretID)
+	return isSecret(value)
+end
+C.ItemInfoReceived("GET_ITEM_INFO_RECEIVED", secretID, true)
+env.issecretvalue = isSecret
+assert(checked, "a secret item id is checked before it keys any lookup")
 env.RunTimers()
 assert(scans == 0 and restyles == 0, "metadata for items neither carried nor travel exclusions must not rescan the bags, scanned " .. scans .. " times")
 loaded[MYSTERY] = true
@@ -109,8 +117,27 @@ K.Options.Write("ActionBars", "consumables.enabled", true)
 scans = 0
 env.FireEvent("BAG_UPDATE_DELAYED")
 assert(scans == 1, "a bar switched back on in combat counts bag changes at once, scanned " .. scans .. " times")
+local registers = 0
+local register = K.Events.Register
+K.Events.Register = function(owner, ...)
+	if owner == "ActionBarsConsumables" then registers = registers + 1 end
+	return register(owner, ...)
+end
+env.FireEvent("BAG_UPDATE_DELAYED")
+K.Events.Register = register
+assert(registers == 0, "a bag change in combat does not register the bar's listeners again, registered " .. registers .. " events")
 env.SetCombat(false)
 env.RunTimers()
 assert(#C.selected == 1 and C.selected[1].id == 13446, "a travel use learned while the bar was off excludes the item that shares it")
+
+-- A dock queued in combat does not move a bar switched off later in the same fight.
+docks = #AB.W.Calls(C.holder, "ClearAllPoints")
+env.SetCombat(true)
+K.Callbacks.Fire("LayoutChanged", "unitframes.player")
+K.Options.Write("ActionBars", "consumables.enabled", false)
+env.SetCombat(false)
+env.RunTimers()
+assert(#AB.W.Calls(C.holder, "ClearAllPoints") == docks, "a dock queued before the bar went off in combat does not move it")
+assert(env.Driver(C.header, "visibility") == "hide", "the bar switched off in combat hides when combat ends")
 assert(#env._errors == 0, AB.Errors(env))
 print("ok consumables off")

@@ -5,7 +5,7 @@ local K, C = KstyleUI, setmetatable(ns.Consumables, { __index = ns.BarClass })
 local OWNER, KEY = "ActionBarsConsumables", "consumables.bar"
 local holder, header, backing
 local buttons, selected, counts = {}, {}, {}
-local queued, applying, dirty, live, refreshQueued = false, false, true, false, false
+local queued, applying, dirty, live, listening, refreshQueued = false, false, true, false, false, false
 C.buttons = buttons
 local INVENTORY_EVENTS = {
 	BAG_UPDATE_DELAYED = "Refresh", PLAYER_LEVEL_UP = "Refresh", SPELL_UPDATE_COOLDOWN = "Update", BAG_UPDATE_COOLDOWN = "Update",
@@ -13,6 +13,7 @@ local INVENTORY_EVENTS = {
 }
 
 local function Config() return ns.Config("consumables") end
+local function Wanted() return ns.running == true and Config().enabled == true end
 
 C.hovered, C.alpha, C.target = 0, 1, 1
 C.setAlpha = function(frame, value) frame:SetAlpha(value); C.alpha = value end
@@ -62,7 +63,7 @@ function C.Update()
 end
 
 function C.Dock()
-	if not live or InCombatLockdown() or not Config().attached then return end
+	if not (live and Wanted()) or InCombatLockdown() or not Config().attached then return end
 	local style = K.HudStyle.Current()
 	local key = "unitframes.player"
 	local player = K.Layout.Element(key)
@@ -139,6 +140,8 @@ local function ClearShortcuts()
 end
 
 local function Listen(on)
+	if on == listening then return end
+	listening = on
 	for event, handler in pairs(INVENTORY_EVENTS) do
 		if on then K.Events.Register(OWNER, event, C[handler]) else K.Events.Unregister(OWNER, event) end
 	end
@@ -159,7 +162,7 @@ local function Stop()
 end
 
 function C.Apply()
-	local on = ns.running and Config().enabled
+	local on = Wanted()
 	Listen(on)
 	if InCombatLockdown() then
 		if not queued then queued = true; K.Combat.Queue(C.Apply) end
@@ -284,6 +287,7 @@ function C.Enable()
 end
 
 function C.Disable()
+	Listen(false)
 	K.Events.UnregisterAll(OWNER)
 	K.Callbacks.UnregisterAll(OWNER)
 	K.Combat.Queue(C.Apply)
