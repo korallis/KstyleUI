@@ -6,7 +6,7 @@ local F = dofile("Tools/regression/editmode_fake.lua")
 local previous = rawget(_G, "RENDER_SCREEN")
 rawset(_G, "RENDER_SCREEN", { width = 1920, height = 1080, uiScale = 768 / 1080, size = "auto" })
 local hooks = {}
-local env, K, ns = C.New({ setup = function(e)
+local env, K = C.New({ setup = function(e)
 	C.Game(e)
 	Common.ForceScreen(e)
 	local hook = e.hooksecurefunc
