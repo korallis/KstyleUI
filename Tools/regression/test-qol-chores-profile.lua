@@ -1,4 +1,4 @@
--- test-qol-chores-profile.lua: a profile change while a chore is part way. A log in its 30-second grace after leaving a dungeon keeps its first deadline when the new profile keeps the grace, and stops at once when the new profile turns automatic logging off; the stale deadline then does nothing. A container that was tried and did not open is passed over after a profile change that keeps opening on, and tried again once a profile turns opening off and the next turns it back on.
+-- test-qol-chores-profile.lua: a profile change while a chore is part way. Another chore's setting runs the toast and log checks again. A log in its 30-second grace after leaving a dungeon keeps its first deadline when the new profile keeps the grace, and stops at once when the new profile turns automatic logging off; the stale deadline then does nothing. A container that was tried and did not open is passed over after a profile change that keeps opening on, whether its attempt is still outstanding or a bag update already passed it over, and tried again once a profile turns opening off and the next turns it back on.
 local Q = dofile("Tools/regression/qol_env.lua")
 
 local function record(env, name)
@@ -12,6 +12,9 @@ local function stand(env)
 	local merchant = env.CreateFrame("Frame", "MerchantFrame", env.UIParent)
 	env.MerchantFrame = merchant
 	merchant:Hide()
+	local alerts = env.CreateFrame("Frame", "AlertFrame", env.UIParent)
+	env.AlertFrame = alerts
+	alerts:RegisterEvent("SHOW_LOOT_TOAST")
 	env.NUM_BAG_SLOTS = 4
 	env._bags = { [0] = { { itemID = 7, hasLoot = true, stackCount = 2, isLocked = false } } }
 	env.C_Item.IsItemBindToAccount = function() return false end
@@ -102,6 +105,34 @@ do
 	assert(#Q.Calls(env, "UseContainerItem") == 1, "opening off tries nothing")
 	switch(env, K, "On", { enabled = true, autoOpen = true })
 	assert(#Q.Calls(env, "UseContainerItem") == 2, "opening on again tries the stack once more, " .. #Q.Calls(env, "UseContainerItem") .. " uses")
+	clean(env, K)
+end
+
+-- A stack a bag update already passed over stays passed over across a profile that keeps opening on, and is tried again once opening goes off and on.
+do
+	local env, K = boot({ enabled = true, autoOpen = true })
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	assert(#Q.Calls(env, "UseContainerItem") == 1, "the bag update passes the unchanged stack over")
+	switch(env, K, "Same", { enabled = true, autoOpen = true })
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	assert(#Q.Calls(env, "UseContainerItem") == 1, "a profile that keeps opening on keeps the stack passed over, " .. #Q.Calls(env, "UseContainerItem") .. " uses")
+	switch(env, K, "Off", { enabled = true, autoOpen = false })
+	switch(env, K, "On", { enabled = true, autoOpen = true })
+	assert(#Q.Calls(env, "UseContainerItem") == 2, "opening off and on again tries the stack once more, " .. #Q.Calls(env, "UseContainerItem") .. " uses")
+	clean(env, K)
+end
+
+-- Another chore's setting runs the toast and log checks again: container opening's setting hides a loot toast the game registered late, and Unwrap's starts the log in a dungeon the game already reports, before its zone event.
+do
+	local env, K = boot({ enabled = true, hideToasts = "loot", autoLog = true, autoLogWhere = "party" })
+	local alerts = env.AlertFrame
+	assert(not alerts:IsEventRegistered("SHOW_LOOT_TOAST") and env._logging ~= true, "the loot toast is hidden and the log is off outside an instance")
+	alerts:RegisterEvent("LOOT_ITEM_ROLL_WON")
+	Q.Write(env, K, "openSkipWarbound", false)
+	assert(not alerts:IsEventRegistered("LOOT_ITEM_ROLL_WON"), "container opening's setting hides a loot toast the game registered late")
+	env._instance = { true, "party" }
+	Q.Write(env, K, "autoUnwrap", true)
+	assert(env._logging == true, "another chore's setting checks the log again")
 	clean(env, K)
 end
 
