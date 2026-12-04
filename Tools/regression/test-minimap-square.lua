@@ -33,14 +33,10 @@ local function Drawn(frame)
 	return n
 end
 
--- known: a set of textures to pass over. Only Shared() fills it: hover-group textures the crest medallion leaves undrawn too.
--- Every other shown texture must draw.
-local function AssertDrawn(env, frame, what, known)
+-- Every shown texture must draw.
+local function AssertDrawn(env, frame, what)
 	M.Settle(env)
-	local undrawn = {}
-	for _, region in ipairs(Undrawn(frame, {})) do
-		if not (known and known[region]) then undrawn[#undrawn + 1] = region end
-	end
+	local undrawn = Undrawn(frame, {})
 	local first = undrawn[1]
 	assert(#undrawn == 0, what .. ": " .. #undrawn .. " shown minimap textures have an invalid rect and are not drawn, the first "
 		.. tostring(first and (first:GetTexture() or first:GetAtlas() or "a colour fill")) .. "; lay them out again when they show")
@@ -302,35 +298,28 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280
 	end
 end
 
--- Shared(env, K, face, show) -> the hover group's textures the crest medallion leaves undrawn when show() opens the group. On staging
--- 3d360611 every frame leaves the zoom slider's rim, track and fill and the group's three glyph buttons undrawn on hover (they are
--- anchored once while the group is hidden); that is not this choice's to fix, so the square is held to adding none of its own.
-local function Shared(env, K, face, show, hide)
-	K.Options.Write("Minimap", "frame", "medallion")
-	M.Settle(env)
-	show()
-	M.Settle(env)
-	local known, n = {}, 0
-	for _, region in ipairs(Undrawn(face.reveal, {})) do known[region], n = true, n + 1 end
-	assert(n <= 6, "the crest medallion's hover group leaves " .. n .. " textures undrawn, more than the six it did on staging 3d360611")
-	hide()
-	K.Options.Write("Minimap", "frame", "square")
-	M.Settle(env)
-	return known
-end
-
 -- 5. Draw on first show: login, a switch from each frame and from Frames, the holder shown again, hover, and the settings preview.
 do
 	local env, K, ns = New({ settings = Settings("square") })
-	local holder = ns.Map.holder
+	local holder, face = ns.Map.holder, ns.Map.face
 	AssertDrawn(env, holder, "square at login")
-	-- Only the ways into the square are walked: the older faces already leave pieces undrawn when one is shown after another
-	-- (on staging 3d360611 and after, Frames to Medallions leaves 35, a crest frame switch 24 to 27), which is not this choice's to fix.
-	for _, frame in ipairs(OLD) do
+	-- Every older face draws whole after the square, after Frames, after another face and on hover: the hover group is laid out
+	-- while it is hidden, and a face's ring, plaques and N diamond are laid out while the face before it hides them.
+	for i, frame in ipairs(OLD) do
 		K.Options.Write("Minimap", "frame", frame)
-		M.Settle(env)
+		AssertDrawn(env, holder, frame .. " after the square")
+		K.Options.Write("HudStyle", "style", "frames")
+		AssertDrawn(env, holder, "Frames after " .. frame)
+		K.Options.Write("HudStyle", "style", "medallions")
+		AssertDrawn(env, holder, frame .. " after Frames")
+		face:SetRevealed(true)
+		AssertDrawn(env, holder, frame .. " on hover")
+		face:SetRevealed(false)
+		local other = OLD[i % #OLD + 1]
+		K.Options.Write("Minimap", "frame", other)
+		AssertDrawn(env, holder, other .. " after " .. frame)
 		K.Options.Write("Minimap", "frame", "square")
-		AssertDrawn(env, holder, "square after " .. frame)
+		AssertDrawn(env, holder, "square after " .. other)
 	end
 	K.Options.Write("HudStyle", "style", "frames")
 	AssertDrawn(env, holder, "Frames with the square saved")
@@ -353,10 +342,8 @@ do
 		assert(K.Layout.Set("minimap.main", "shown", "always"))
 		AssertDrawn(env, holder, "square picked after " .. frame .. " while hidden, then shown")
 	end
-	local face = ns.Map.face
-	local known = Shared(env, K, face, function() face:SetRevealed(true) end, function() face:SetRevealed(false) end)
 	face:SetRevealed(true)
-	AssertDrawn(env, holder, "square on hover", known)
+	AssertDrawn(env, holder, "square on hover")
 	face:SetRevealed(false)
 	M.Settle(env)
 	local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
@@ -365,15 +352,13 @@ do
 	local preview = K.Options.Preview("Minimap")(parent)
 	preview:SetPoint("CENTER", parent, "CENTER")
 	preview:Refresh()
-	M.Settle(env)
-	local opened = Undrawn(preview, {})
-	local shown = Shared(env, K, preview.face, function() preview:Refresh() end, function() end)
-	for _, region in ipairs(opened) do
-		assert(shown[region], "the settings preview opened on the square leaves a texture undrawn that the crest medallion draws: "
-			.. tostring(region:GetTexture() or "a colour fill"))
-	end
+	AssertDrawn(env, preview, "the settings preview opened on the square")
+	K.Options.Write("Minimap", "frame", "medallion")
 	preview:Refresh()
-	AssertDrawn(env, preview, "the settings preview", shown)
+	AssertDrawn(env, preview, "the settings preview on the crest medallion")
+	K.Options.Write("Minimap", "frame", "square")
+	preview:Refresh()
+	AssertDrawn(env, preview, "the settings preview")
 	assert(not preview.face.plate:IsVisible() and not preview.face.fill:IsVisible(), "the preview draws the bare square too")
 	NoErrors(env, K, "first show")
 end
