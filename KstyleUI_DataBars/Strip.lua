@@ -356,11 +356,8 @@ local function TopBar(view)
 end
 
 local function ShowsClock(view)
-	if not (view and view.frame:IsVisible()) then return false end
-	for _, id in ipairs(view.order) do
-		if id == "time" then return true end
-	end
-	return false
+	local item = view and view.items.time
+	return item ~= nil and item.button:IsVisible()
 end
 
 local function PublishClock()
@@ -743,6 +740,7 @@ local function PlaceLine(view, s)
 		end
 		view.docked:ReserveTitle(view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
+	PublishClock()
 end
 
 local function CaptionMoved()
@@ -1455,6 +1453,14 @@ local function RefreshMain()
 	ns.Readouts.Sync(true)
 end
 
+local function ResumeReadouts()
+	local view = Strip.view
+	if view.visible or not view.s or ns.Settings().strip.enabled == false or not view.frame:IsVisible() then return end
+	view.visible = true
+	ns.Readouts.Sync(true)
+	Strip.Update()
+end
+
 function Strip.Refresh()
 	if not Strip.view or not running then
 		return
@@ -1462,6 +1468,7 @@ function Strip.Refresh()
 	if InCombatLockdown() then
 		stale = true
 		DockAfterCombat()
+		ResumeReadouts()
 	else
 		stale = false
 		RefreshMain()

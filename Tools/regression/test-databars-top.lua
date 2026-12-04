@@ -218,6 +218,22 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	env.SetTarget(true)
 	Settle()
 	assert(view.frame:IsShown() and view.visible and not clock:IsShown(), style .. ": a new target brings the bar's clock back")
+	-- In combat the bar's layout waits for combat to end, but a bar the rule shows again reads its clock at once.
+	local now, time = env._clock, view.items.time.value
+	env.SetCombat(true)
+	env.SetTarget(false)
+	Settle()
+	assert(clock:IsShown(), style .. ": in combat, clearing the target returns the minimap clock")
+	now.hour, now.minute = 12, 9
+	env.SetTarget(true)
+	Settle()
+	assert(view.visible and not clock:IsShown(), style .. ": a target in combat brings the bar's clock back")
+	assert(time:GetText() == "12:09", style .. ": and it reads the time at once, got " .. tostring(time:GetText()))
+	now.minute = 10
+	ns.Strip.Tick()
+	assert(time:GetText() == "12:10", style .. ": and on each tick in combat, got " .. tostring(time:GetText()))
+	env.SetCombat(false)
+	Settle()
 	K.Layout.Update("databars.strip", { shown = "always" })
 	local second = D.CoreEnv.DeepCopy(ns.Settings().strip.secondModules)
 	for _, entry in ipairs(second) do
@@ -228,6 +244,29 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	K.Options.Write("DataBars", "strip.enabled", false)
 	Settle()
 	assert(ns.Strip.second.visible and not clock:IsShown(), style .. ": a second bar showing the time hides the minimap clock")
+	-- A clock the bar has no room for is not shown, so the minimap clock shows: here more gold pushes it off the bar.
+	local SHOWN = { spec = true, hearth = true, guild = true, friends = true, durability = true, gold = true, time = true }
+	local crowded = D.CoreEnv.DeepCopy(second)
+	for i, entry in ipairs(crowded) do
+		entry.shown = SHOWN[entry.id] == true
+		if entry.id == "time" then table.insert(crowded, table.remove(crowded, i)) end
+	end
+	env._game.money = 1
+	K.Options.Write("DataBars", "strip.secondModules", crowded)
+	Settle()
+	local time2 = ns.Strip.second.items.time
+	assert(not time2.overflow and not clock:IsShown(), style .. ": the crowded bar still has room for its clock")
+	env._game.money = 99999999999
+	env.FireEvent("PLAYER_MONEY")
+	Settle()
+	assert(time2.overflow, style .. ": more gold leaves no room for the clock")
+	assert(clock:IsShown(), style .. ": so the minimap clock shows")
+	env._game.money = 1
+	env.FireEvent("PLAYER_MONEY")
+	Settle()
+	assert(not time2.overflow and not clock:IsShown(), style .. ": and hides once the bar has room for its clock again")
+	K.Options.Write("DataBars", "strip.secondModules", second)
+	Settle()
 	K.Options.Write("DataBars", "strip.second", false)
 	Settle()
 	assert(clock:IsShown(), style .. ": and with no bar showing the time the minimap clock returns")
