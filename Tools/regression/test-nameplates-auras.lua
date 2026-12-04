@@ -236,7 +236,8 @@ do
 end
 
 -- A restyle waiting for readable auras waits for the restriction to change, with no timer polling it. Turning the
--- module off leaves nothing waiting; a plate that detaches drops its wait and catches up when it shows a unit again.
+-- module off leaves nothing waiting. A pooled plate's buttons keep up while auras are readable, so a restricted pull
+-- that reuses the plate shows them at the current size.
 
 do
 	local env, K, ns = N.New()
@@ -274,11 +275,32 @@ do
 	N.Remove(env, "nameplate1")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
-	env.RunTimers()
-	assert(button:GetSize() ~= 32, "a plate that detached drops its waiting restyle")
+	assert(button:GetSize() == 32, "a plate that detached while its buttons waited restyles them once auras are readable")
+	env._aurasSecret = true
 	N.Add(env, "nameplate2", nil, { base = base })
 	assert(ns.Plates.Get("nameplate2") == plate, "the next unit reuses the plate")
-	assert(button:GetSize() == 32, "which catches up on the waiting restyle before it shows")
+	assert(button:GetSize() == 32, "and a restricted pull shows its buttons at the new size")
+	env._aurasSecret = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K, ns = N.New()
+	local base = N.Add(env, "nameplate1")
+	local plate = ns.Plates.Get("nameplate1")
+	local button = plate.auras._groups.debuffs.frames[1]
+	N.Remove(env, "nameplate1")
+	K.Options.Write("Nameplates", "debuffs.size", 32)
+	assert(button:GetSize() == 32, "a setting restyles a pooled plate's buttons while auras are readable")
+	env._aurasSecret = true
+	env.SetCombat(true)
+	N.Add(env, "nameplate2", nil, { base = base })
+	assert(ns.Plates.Get("nameplate2") == plate, "a restricted pull reuses the pooled plate")
+	assert(button:GetSize() == 32, "and shows its buttons at the new size")
+	assert(#env._errors == 0, "no button is touched while auras are secret: " .. tostring(env._errors[1]))
+	env._aurasSecret = false
+	env.SetCombat(false)
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

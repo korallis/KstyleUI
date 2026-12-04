@@ -56,12 +56,8 @@ function Plates.Each(fn, ...)
 end
 
 local function Restyle(plate)
-	plate.styleRevision = styleRevision
 	plate:Restyle()
-end
-
-function Plates.RestyleOnAttach(plate)
-	plate.styleRevision = nil
+	plate.styleRevision = styleRevision
 end
 
 local IGNORES_PARENT_ALPHA = { "selectionHighlight" }
@@ -694,8 +690,11 @@ function Plates.RestyleAll()
 	Plates.SyncOptions()
 	styleRevision = styleRevision + 1
 	for i = 1, #built do
-		if built[i].unit then
-			Restyle(built[i])
+		local plate = built[i]
+		if plate.unit then
+			Restyle(plate)
+		else
+			ns.Auras.RestyleButtons(plate)
 		end
 	end
 	for i = 1, #samples do
@@ -737,6 +736,7 @@ function Plates.Stop()
 	for unit in pairs(byUnit) do
 		Detach(unit)
 	end
+	ns.Auras.Stop()
 	for frame in pairs(alphaToReturn) do
 		Unfade(frame)
 	end

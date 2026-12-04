@@ -462,7 +462,7 @@ local function OnGate()
 	local work = pending
 	pending = setmetatable({}, { __mode = "k" })
 	for plate in pairs(work) do
-		if plate.auras then
+		if plate.unit and plate.auras then
 			LayoutContainer(plate)
 		else
 			RestyleNow(plate)
@@ -481,13 +481,11 @@ local function RestyleButtons(plate)
 	end
 	pending[plate] = true
 end
+Auras.RestyleButtons = RestyleButtons
 
-local function DropWaitingRestyle(plate)
-	pending[plate] = nil
-	ns.Plates.RestyleOnAttach(plate)
-	if next(pending) == nil then
-		StopWaiting()
-	end
+function Auras.Stop()
+	pending = setmetatable({}, { __mode = "k" })
+	StopWaiting()
 end
 
 local function Shows(plate)
@@ -954,9 +952,6 @@ function Component.Refresh(plate)
 end
 
 function Component.Clear(plate)
-	if pending[plate] then
-		DropWaitingRestyle(plate)
-	end
 	ShowChip(plate, false)
 	Bind(plate, "none")
 	if plate.kinds then RefreshKinds(plate) end
