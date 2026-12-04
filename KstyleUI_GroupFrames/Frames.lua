@@ -64,7 +64,7 @@ local function ApplySecure()
 	Unit.RefreshAll()
 end
 
-function Frames.Apply()
+local function ApplyFrames()
 	if not Frames.Active() then
 		return
 	end
@@ -81,6 +81,11 @@ function Frames.Apply()
 		return
 	end
 	ApplySecure()
+end
+
+function Frames.Apply()
+	ApplyFrames()
+	ns.Readouts.Refresh()
 end
 
 local function Restyle()
@@ -120,10 +125,19 @@ local function OnLayout(_, key)
 	end
 end
 
+local function FlushRoster()
+	local sizes = Unit.FlushRoster()
+	ns.Readouts.Refresh()
+	ns.Slots.RolesChanged()
+	ns.AutoLayout.Check(sizes)
+	ns.Extras.RosterChanged()
+end
+
 local function Listen()
 	local Events, Callbacks = K.Events, K.Callbacks
 	Events.Register(MODULE, "GROUP_ROSTER_UPDATE", function()
-		Unit.RosterChanged()
+		Unit.RosterChanged(FlushRoster)
+		ns.Reminders.Refresh()
 		Headers.Resort()
 	end)
 	Events.Register(MODULE, "PLAYER_ENTERING_WORLD", Unit.RefreshAll)
@@ -208,7 +222,7 @@ local function Follow()
 	Converge()
 end
 
-function Frames.OnTransition()
+local function FollowGamepad()
 	local gamepad = Blizzard.GamepadStyle()
 	if gamepad == Frames.gamepad then
 		return
@@ -222,7 +236,14 @@ function Frames.OnTransition()
 	Follow()
 end
 
+function Frames.OnTransition()
+	FollowGamepad()
+	ns.Readouts.Refresh()
+end
+
 function Frames.Enable()
+	ns.AutoLayout.ReadRoster()
+	ns.Medallions.Start()
 	Frames.running = true
 	ns.Auras.Start()
 	Frames.gamepad = Blizzard.GamepadStyle()
@@ -236,12 +257,17 @@ function Frames.Enable()
 		Log("the gamepad interface is on: KstyleUI's group frames wait and Blizzard's stay for gamepad group targeting")
 	end
 	Log("party and raid headers are on SecureGroupHeaderTemplate")
+	ns.Readouts.Refresh()
+	ns.AutoLayout.Start()
 end
 
 function Frames.Disable()
+	ns.AutoLayout.Stop()
+	ns.Medallions.Stop()
 	Frames.running = false
 	Follow()
 	ns.Auras.Stop()
+	ns.Readouts.Refresh()
 end
 
 K.DevTest.AddCheck("GroupFrames", function()

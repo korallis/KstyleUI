@@ -6,6 +6,9 @@ local Widgets, Tokens = K.Widgets, K.Tokens
 local Settings, Style, Unit, Frames, Auras = ns.Settings, ns.Style, ns.Unit, ns.Frames, ns.Auras
 local Plain, issecretvalue = Unit.Plain, Unit.IsSecret
 
+local Reminders = {}
+ns.Reminders = Reminders
+
 local BUFFS = {
 	{ key = "fortitude", spells = { 1243, 21562 } },
 	{ key = "wild", spells = { 1126, 21849 } },
@@ -191,6 +194,7 @@ local function All()
 	if Settings.current.reminders.place == "NONE" then return end
 	Unit.ForEach(Show)
 end
+Reminders.Refresh = All
 
 local events = Frames.events
 for _, event in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ROLES_ASSIGNED" }) do
@@ -200,8 +204,3 @@ events[#events + 1] = { event = "SPELLS_CHANGED", fn = function()
 	known = nil
 	All()
 end }
-local rosterChanged = Unit.RosterChanged
-function Unit.RosterChanged(...)
-	rosterChanged(...)
-	All()
-end

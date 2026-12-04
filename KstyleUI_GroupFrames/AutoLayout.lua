@@ -214,25 +214,20 @@ local function OnSetting(_, module, key)
 	end
 end
 
-local enable, disable = Frames.Enable, Frames.Disable
-function Frames.Enable()
+function AutoLayout.ReadRoster()
 	AutoLayout.state = Read()
-	enable()
+end
+
+function AutoLayout.Start()
 	K.Callbacks.Register("SettingChanged", OWNER, OnSetting)
 	K.Callbacks.Register("ProfileChanged", OWNER, Recheck)
 	local cfg = Settings.current
 	if cfg.groups.hideEmpty or cfg.auto.shownOnly or cfg.party.centerSolo or cfg.party.smallRaid or cfg.raid.center then Recheck() end
 end
 
-function Frames.Disable()
+function AutoLayout.Stop()
 	K.Callbacks.Unregister("SettingChanged", OWNER)
 	K.Callbacks.Unregister("ProfileChanged", OWNER)
-	disable()
-end
-
-local flush = Unit.FlushRoster
-function Unit.FlushRoster()
-	AutoLayout.Check(flush())
 end
 
 for _, event in ipairs({ "PLAYER_ROLES_ASSIGNED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_DIFFICULTY_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do

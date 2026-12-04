@@ -541,21 +541,18 @@ local function Restyle()
 	end
 end
 
-local enable, disable = Frames.Enable, Frames.Disable
 local function Repaint()
 	for class in pairs(inked) do
 		inked[class] = nil
 	end
 end
 
-function Frames.Enable(...)
+function Medallions.Start()
 	K.Callbacks.Register("HudStyleChanged", OWNER, Restyle)
 	K.Callbacks.Register("ThemeChanged", OWNER, Repaint)
-	return enable(...)
 end
 
-function Frames.Disable(...)
+function Medallions.Stop()
 	K.Callbacks.Unregister("HudStyleChanged", OWNER)
 	K.Callbacks.Unregister("ThemeChanged", OWNER)
-	return disable(...)
 end
