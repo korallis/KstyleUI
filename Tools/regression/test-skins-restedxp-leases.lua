@@ -1,7 +1,7 @@
 -- test-skins-restedxp-leases.lua: the state matrix for the RestedXP skin's leases. A lease is KstyleUI's look lent to a widget RestedXP is showing that AceGUI or another library owns: a label of KstyleUI's own over the widget's hushed text, a kit button, edit box or scroll bar over its control, and the widget's own font swapped for the one drawn so the library measures what the player sees. Six review rounds on pull request #244 each found two or three more states in which a lease went wrong, so this test enumerates them: every leased window and dialog, crossed with every event the reviews found, in two orders, checking the same invariants after each step.
 --
 -- The surfaces: the leveling report (its Labels and Headings), the feedback form and the export box (title, edit label, edit box, Accept, Close and the scroll bars), the guide importer's list of guides (its chrome, arrow and value) and the guide configurator's page (its Labels and Heading).
--- The events: KstyleUI's text size changed while open; hidden and shown again; given back to AceGUI's pool and handed to another owner; made narrower and wider; a control disabled and enabled; RestedXP redrawing its theme, open and hidden.
+-- The events: KstyleUI's text size changed while open; hidden and shown again; given back to AceGUI's pool and handed to another owner; made narrower and wider; a control disabled and enabled; the skin's switch or the Skins module turned off while open, then on again; RestedXP redrawing its theme, open and hidden.
 -- The invariants: (1) no label is shorter than its words; (2) no label or control of KstyleUI's shows while its source is hidden, or after the lease ended; (3) a widget RestedXP has given back carries what it would carry had KstyleUI never run, whatever its next owner does with it; (4) nothing raised, nothing logged as failed, and nothing written or scripted onto a RestedXP or library object.
 --
 -- Invariant 3 is checked against a second world: the same RestedXP, driven through the same steps, with the Skins module never enabled. After every give-back, and after each thing the next owner does, every object RestedXP or AceGUI made under the widget is compared with its twin there: shown, alpha, size, points, font, font object, words, colours, justification, enabled. A hook KstyleUI left on the widget cannot be taken off (the game has no call for it), so "none of ours" means that the hooks do nothing once the lease has ended: if one acted, the twin would differ. SetScript, Hide and SetParent from outside RestedXP's own code fail the fake's seal (rxp.fake.check).
@@ -630,6 +630,27 @@ local EVENTS = {
 			Leased(s, surface, "button " .. i .. " disabled")
 			Both(s, p, function(w) Trust(w, function() surface.buttons(w)[i]:Enable() end) end)
 			Leased(s, surface, "button " .. i .. " enabled")
+		end
+	end },
+	{ "the skin or the Skins module switched off while open", function(s, p, surface)
+		for _, way in ipairs({ "switch", "module" }) do
+			local was = Was(s, surface)
+			if way == "switch" then
+				s.K.Options.Write("Skins", "restedXP.enabled", false)
+			else
+				s.K.Modules.Disable("Skins")
+			end
+			s.env.RunTimers()
+			Both(s, p, surface.close)
+			Ended(s, p, surface, was, "hidden with the " .. way .. " off")
+			if way == "switch" then
+				s.K.Options.Write("Skins", "restedXP.enabled", true)
+			else
+				s.K.Modules.Enable("Skins")
+			end
+			s.env.RunTimers()
+			Both(s, p, surface.open)
+			Leased(s, surface, "shown again with the " .. way .. " on")
 		end
 	end },
 	{ "RestedXP redraws its theme", function(s, p, surface)
