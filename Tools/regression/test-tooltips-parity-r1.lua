@@ -342,6 +342,42 @@ env.FireEvent("INSPECT_READY", "Player-1-24")
 local levels = upvalue(ns.Units.Decorate, "levels")
 assert(levels and levels["Player-1-24"] and not levels["Player-1-22"], "levels older than the refresh age leave the cache")
 
+-- An unanswered inspect stops listening when Item level or the module turns off, and once its answer is overdue.
+local listening = false
+local register, unregister = K.Events.Register, K.Events.Unregister
+K.Events.Register = function(owner, event, fn)
+	if owner == "TooltipsInspect" then listening = true end
+	return register(owner, event, fn)
+end
+K.Events.Unregister = function(owner, event)
+	if owner == "TooltipsInspect" then listening = false end
+	return unregister(owner, event)
+end
+s.now = 3000
+player("Player-1-30")
+assert(listening, "an inspect waits for its answer")
+write("itemLevel", false)
+assert(not listening, "turning Item level off stops waiting")
+env.FireEvent("INSPECT_READY", "Player-1-30")
+assert(not levels["Player-1-30"], "a late answer after Item level is off is not kept")
+write("itemLevel", true)
+s.now = 3010
+player("Player-1-31")
+K.Modules.Disable("Tooltips")
+assert(not listening, "turning Tooltips off stops waiting")
+env.FireEvent("INSPECT_READY", "Player-1-31")
+assert(not levels["Player-1-31"], "a late answer after Tooltips is off is not kept")
+K.Modules.Enable("Tooltips")
+env.RunTimers()
+s.now = 3020
+player("Player-1-32")
+env.FireEvent("INSPECT_READY", "Player-9-9")
+assert(listening, "another player's answer soon after leaves the wait open")
+s.now = 3040
+env.FireEvent("INSPECT_READY", "Player-9-9")
+assert(not listening, "an answer that never comes stops being awaited")
+K.Events.Register, K.Events.Unregister = register, unregister
+
 local lockdown, aurasAt = env.InCombatLockdown, env.C_UnitAuras.GetAuraDataByIndex
 local reads = 0
 env.C_UnitAuras.GetAuraDataByIndex = function(...) reads = reads + 1; return aurasAt(...) end

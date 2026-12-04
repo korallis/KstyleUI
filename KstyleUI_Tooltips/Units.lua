@@ -10,10 +10,10 @@ ns.Units = Units
 
 local GUILD_SEARCH = 4
 local MAX_AURAS, MAX_BUFFS = 40, 16
-local INSPECT_GAP, INSPECT_AGE = 1.5, 300
+local INSPECT_GAP, INSPECT_AGE, INSPECT_WAIT = 1.5, 300, 10
 local INSPECT, BUFFS = "TooltipsInspect", "TooltipsBuffs"
 local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown" }
-local levels, on, pending = {}, {}
+local levels, on, awaited, askedAt = {}, {}
 local icons, showing, stamp, buffUnit, hooked = {}, 0, 0
 
 local function Plain(v)
@@ -173,12 +173,22 @@ local function Mount(tooltip, unit)
 	end
 end
 
+local function StopWaiting()
+	if awaited then
+		awaited = nil
+		K.Events.Unregister(INSPECT, "INSPECT_READY")
+	end
+end
+
 local function Ready(_, guid)
-	local ask = pending
-	if not ask or not Plain(guid) or guid ~= ask.guid then
+	local ask = awaited
+	if not Plain(guid) or guid ~= ask.guid then
+		if GetTime() - askedAt > INSPECT_WAIT then
+			StopWaiting()
+		end
 		return
 	end
-	K.Events.Unregister(INSPECT, "INSPECT_READY")
+	StopWaiting()
 	local current = type(UnitGUID) == "function" and UnitGUID(ask.unit)
 	local get = C_PaperDollInfo and C_PaperDollInfo.GetInspectItemLevel
 	if not Plain(current) or current ~= guid or type(get) ~= "function" then
@@ -199,11 +209,11 @@ local function Inspect(unit, guid)
 	local now = GetTime()
 	local frame = InspectFrame
 	local open = type(frame) == "table" and frame:IsShown()
-	if (pending and now - pending.time < INSPECT_GAP) or not Logic.No(InCombatLockdown) or not Plain(open) or open
+	if (askedAt and now - askedAt < INSPECT_GAP) or not Logic.No(InCombatLockdown) or not Plain(open) or open
 		or type(NotifyInspect) ~= "function" or not Yes(CanInspect, unit) then
 		return
 	end
-	pending = { guid = guid, unit = unit, time = now }
+	askedAt, awaited = now, { guid = guid, unit = unit }
 	K.Events.Register(INSPECT, "INSPECT_READY", Ready)
 	NotifyInspect(unit)
 end
@@ -344,6 +354,9 @@ function Units.Restyle()
 	stamp = stamp + 1
 	for _, key in ipairs(OPTIONS) do
 		on[key] = ns.active and Settings.Get(key)
+	end
+	if not on.itemLevel then
+		StopWaiting()
 	end
 	if buffUnit then
 		Follow(on["buffs.shown"] and buffUnit or nil)
