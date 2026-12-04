@@ -314,6 +314,10 @@ local function ModuleRunning(el)
 	return ns.Modules.IsRunning(module)
 end
 
+local function IsLive(el)
+	return el.live ~= false and ModuleRunning(el)
+end
+
 local elements, order = {}, {}
 local links = {}
 local presetLinked = {}
@@ -1287,13 +1291,14 @@ end
 local function UpdateEvents()
 	local combat, target, hover, group, mount = state.active, false, false, false, false
 	for i = 1, #order do
-		local s = elements[order[i]].settings
+		local el = elements[order[i]]
+		local s = el.settings
 		combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
 		if s.shown ~= "always" then
 			target = target or Rules.NeedsTarget(s.shown)
-			hover = hover or s.shown == "mouseover"
-			group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(elements[order[i]].frame))
-			mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(elements[order[i]].frame)
+			hover = hover or s.shown == "mouseover" and IsLive(el)
+			group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(el.frame))
+			mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(el.frame)
 		end
 	end
 	UpdatePoll(hover)
@@ -1624,7 +1629,7 @@ function Layout.Elements()
 	local out = {}
 	for i, key in ipairs(order) do
 		local el = elements[key]
-		out[i] = { key = key, label = el.label, module = el.module, opts = Copy(el.opts), live = el.live ~= false and ModuleRunning(el) }
+		out[i] = { key = key, label = el.label, module = el.module, opts = Copy(el.opts), live = IsLive(el) }
 	end
 	return out
 end
@@ -1665,7 +1670,7 @@ end
 
 function Layout.Live(key)
 	local el = elements[key]
-	return el ~= nil and el.live ~= false and ModuleRunning(el)
+	return el ~= nil and IsLive(el)
 end
 
 function Layout.SetLive(key, live)
@@ -1679,6 +1684,7 @@ function Layout.SetLive(key, live)
 	end
 	el.live = live
 	RefreshLinks(key)
+	UpdateEvents()
 	if state.active then
 		Mode("Changed", key)
 	end
@@ -2145,6 +2151,7 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 			end
 		end
 	end
+	UpdateEvents()
 	if name == "ActionBars" and ns.Setup then RestyleLifted() end
 end)
 
