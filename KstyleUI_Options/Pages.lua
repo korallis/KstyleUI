@@ -890,7 +890,7 @@ function Pages.ReviewImport(text, onError)
 	end
 	local review = K.Store.Module("ProfileTools").review
 	if not review and not (type(text) == "string" and text:match("^KSS1:")) then return Pages.ImportProfile(text, nil, onError) end
-	local choice = { scope = ShareScope(), includeLayout = Pages.includeLayout ~= false, extras = Extras() }
+	local choice = { scope = K.Options.Copy(ShareScope()), includeLayout = Pages.includeLayout ~= false, extras = Extras() }
 	local preview, why = K.Profiles.Preview(text, choice.scope, choice.includeLayout, choice.extras)
 	if not preview then return Failed(why) end
 	if not review then return Pages.ImportProfile(preview.text, nil, onError) end

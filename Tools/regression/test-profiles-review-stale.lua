@@ -46,5 +46,21 @@ assert(K.Store.ProfileName() == "Unreviewed", "a receiving profile with Review i
 assert(host.editBox:GetText() == "Quiet", "with the typed name")
 Press()
 assert(K.Store.ProfileName() == "Quiet", "and Apply on it imports under that name")
+Press()
+
+K.Options.Write("ProfileTools", "review", true)
+K.Options.Write("ActionBars", "count", 7)
+local both = assert(K.Profiles.Export({ Chat = true, ActionBars = true }))
+K.Options.Write("ActionBars", "count", 5)
+ns.Pages.shareScope, ns.Pages.shareModules = "modules", { Chat = true }
+assert(ns.Pages.ReviewImport(both))
+ns.Pages.shareModules.ActionBars = true
+K.Options.Write("Chat", "size", 14)
+host.editBox:SetText("Picked")
+Press()
+assert(K.Store.ProfileName() == "Quiet", "an edit since the review reviews again")
+Press()
+assert(K.Store.ProfileName() == "Picked", "and Apply on the new review imports")
+assert(K.Options.Read("ActionBars", "count") == 5, "a module checked after the first review stays out of the import")
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("profiles review stale ok")
