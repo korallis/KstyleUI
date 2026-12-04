@@ -29,9 +29,13 @@ function BarRow:Resize()
 	Widgets.Size(self.holder, width, height)
 end
 
-local function Color(bar)
+local function FillColor(bar, shade)
 	local r, g, b, a = ns.Settings.BarColor()
-	bar.status:SetBarColor(r, g, b, bar.line and 1 or a)
+	return r * shade, g * shade, b * shade, bar.line and 1 or a
+end
+
+local function Color(bar)
+	bar.status:SetBarColor(FillColor(bar, 1))
 end
 
 function BarRow:ShowCount(bar, rule)
@@ -189,9 +193,7 @@ function BarRow:StyleRecharge(bar)
 	charge:SetBarTexture(cfg.texture)
 	charge:SetLine(bar.line == true)
 	charge:Restyle()
-	local r, g, b, a = ns.Settings.BarColor()
-	local shade = cfg.chargeShade and 1 - cfg.shadeAlpha or 1
-	charge:SetBarColor(r * shade, g * shade, b * shade, a)
+	charge:SetBarColor(FillColor(bar, cfg.chargeShade and 1 - cfg.shadeAlpha or 1))
 	local edge = SPARK_EDGE[cfg.orientation]
 	charge:ClearAllPoints()
 	charge:SetPoint(edge[cfg.reverse and 1 or 2], status:GetStatusBarTexture(), edge[cfg.reverse and 2 or 1])

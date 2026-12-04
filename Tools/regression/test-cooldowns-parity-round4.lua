@@ -312,11 +312,20 @@ do
 	local drawn, styled = #W.Calls(charged.hashes[1], "SetColorTexture"), #W.Calls(charged.recharge, "SetOrientation")
 	Fire(env, "SPELL_UPDATE_CHARGES"); Fire(env, "SPELL_UPDATE_COOLDOWN")
 	assert(#W.Calls(charged.hashes[1], "SetColorTexture") == drawn and #W.Calls(charged.recharge, "SetOrientation") == styled, "charge and cooldown events redraw no line and restyle no section")
+	Write("bars.height", 22)
+	Write("bars.line", true)
+	assert(charged.line == true and charged.recharge:IsShown())
+	assert(charged.status.colorRGBA[4] == charged.recharge.colorRGBA[4], "under Thin-line bars both sections fill at the same opacity with Partial charge shade off")
+	Write("bars.line", false)
 	local plain = { unpack(charged.recharge.colorRGBA, 1, 4) }
 	assert(plain[4] == ns.Settings.current.bars.fillOpacity, "the recharging section takes the bar colour")
 	Write("bars.chargeShade", true); Write("bars.shadeAlpha", 0.6)
 	local shaded = charged.recharge.colorRGBA
 	assert(math.abs(shaded[1] - plain[1] * 0.4) < 1e-6 and math.abs(shaded[3] - plain[3] * 0.4) < 1e-6 and shaded[4] == plain[4], "Partial charge shade darkens the recharging section by Shade darkness")
+	Write("bars.line", true)
+	local fill, recharge = charged.status.colorRGBA, charged.recharge.colorRGBA
+	assert(recharge[4] == fill[4] and math.abs(recharge[1] - fill[1] * 0.4) < 1e-6, "under Thin-line bars Partial charge shade darkens only the colour")
+	Write("bars.line", false)
 	Write("bars.lineWidth", 3); Write("bars.lineColor", { r = 1, g = 1, b = 1 })
 	assert(W.LastCall(charged.hashes[1], "SetColorTexture")[1] == 1, "the line colour applies")
 	env._cdm.charges[1002] = { current = 2, max = 2 }; Fire(env, "SPELL_UPDATE_CHARGES")
