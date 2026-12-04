@@ -1,4 +1,4 @@
--- test-layout-hover.lua: the mouseover rule finds the pointer over content Layout cannot hook: children made after the rule applied, frames mirrored over the element from outside its tree, and frames that deny access.
+-- test-layout-hover.lua: the mouseover rule finds the pointer over content Layout cannot hook: children made after the rule applied, frames mirrored over the element from outside its tree, and frames that deny access; its poll runs only while a live element uses the rule.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local function near(a, b, eps)

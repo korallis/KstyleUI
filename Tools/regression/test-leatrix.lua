@@ -1,4 +1,4 @@
--- test-leatrix.lua: only active Leatrix Plus features switch their matching helper off once, and a player's override survives reloads.
+-- test-leatrix.lua: only active Leatrix Plus features switch their matching helper off once, a player's override survives reloads, and login turns back on only a helper KstyleUI switched off.
 local W = dofile("Tools/regression/widget_env.lua")
 local Core = W.CoreEnv
 local features = {
