@@ -201,7 +201,7 @@ General > Settings window contains the presentation choices, all on by default: 
 
 ## Pages
 
-`Pages.List()` builds the pages each time the window opens or the profile changes. A page's rows are rebuilt each time it renders, so they always show the current values.
+`Pages.List()` builds the pages each time the window opens or the profile changes. A page's rows are rebuilt each time it renders, so they always show the current values. `Pages.lua` holds the page list, the General, module, Tasks and About pages and the helpers the other page files share; `Placement.lua` builds the Elements and Panels pages and each element's placement rows; `Profiles.lua` builds the Profiles page with its export, import and import review. `test-options-pages` pins the rows and search results of those three pages.
 
 | Page | Rows |
 | --- | --- |
