@@ -36,17 +36,14 @@ function C.ForgetTravelUses()
 	travelUses = nil
 end
 
-function C.SpellsChanged()
-	travelUses = nil
-	C.Refresh()
-end
-
-function C.ItemInfoReceived(_, id)
+function C.ItemInfoMatters(id)
 	id = Plain(id, "number")
-	if not id then return end
-	if travelUses and travelUses[id] ~= nil then travelUses[id] = nil
-	elseif not waiting[id] then return end
-	C.QueueRefresh()
+	if not id then return false end
+	if travelUses and travelUses[id] ~= nil then
+		travelUses[id] = nil
+		return true
+	end
+	return waiting[id] == true
 end
 
 local function Classify(id, cfg, playerLevel)
