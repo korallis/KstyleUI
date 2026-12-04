@@ -306,6 +306,7 @@ do
 end
 noErrors("short element")
 
+
 -- A resize that moves a running cast's name keeps an uninterruptible cast's tint and a fitted name's size.
 Write("player.castbarFit", true)
 assert(K.Layout.Set("unitframes.castbar.player", "height", 42), "a 42-unit element")
@@ -395,5 +396,29 @@ Stop("player")
 assert(Record(element) == before.element, "the element bar is the slab it was\n  " .. before.element .. "\n  " .. Record(element))
 assert(Record(inline) == before.inline, "the frame's bar is the slab it was\n  " .. before.inline .. "\n  " .. Record(inline))
 noErrors("off")
+
+-- Birg's 21-unit target cast at 32:9: the layout snaps it to the nearest pixel, 20.8 units, under the 21 that holds the
+-- line and the spell's row exactly by less than half a pixel; it is still the line with the spell under it.
+do
+	local Common = dofile("Tools/render/scenes/_common.lua")
+	local previous = rawget(_G, "RENDER_SCREEN")
+	rawset(_G, "RENDER_SCREEN", { width = 5120, height = 1440, uiScale = 768 / 1080, size = "auto" })
+	local wide, WK, wns = U.New({ setup = function(e) Common.ForceScreen(e) end })
+	WK.Options.Write("HudStyle", "style", "medallions")
+	WK.Options.Write("UnitFrames", "lineFrames", true)
+	WK.Options.Write("UnitFrames", "target.castbarInside", false)
+	wide.RunTimers()
+	assert(WK.Layout.Set("unitframes.castbar.target", "width", 176) and WK.Layout.Set("unitframes.castbar.target", "height", 21), "Birg's 176 by 21 target cast element")
+	wns.CastBars.Apply()
+	wide.RunTimers()
+	local target = wns.CastBars.Get("target")[1]
+	local h = target.layoutH
+	local px = WK.Scale.Pixel(1) / WK.Widgets.ScaleFactor(target.holder)
+	assert(h and h < 21 and h >= 21 - px / 2 - 1e-6, "at 32:9 the element snaps a hair under 21 units, got " .. tostring(h) .. " with a pixel of " .. tostring(px))
+	assert(target.thin and target.mode == "below", "the target's cast is still the line with the spell under it, got " .. tostring(target.mode))
+	assert(target.text:IsShown(), "and the spell's row shows under it, though the 2-unit line snaps up to 3 pixels there")
+	assert(#wide._errors == 0 and WK.ErrorCount() == 0, "32:9: no error: " .. tostring(wide._errors[1]))
+	rawset(_G, "RENDER_SCREEN", previous)
+end
 
 print("unitframes line cast ok")
