@@ -103,7 +103,9 @@ function BarRow:StyleBar(bar)
 	if countdown then
 		countdown:ClearAllPoints()
 		if line then
+			-- Under the line, its box held to the slot's foot so it never leaves the slot.
 			Widgets.Point(countdown, "TOPRIGHT", status, "BOTTOMRIGHT", 0, -ns.Settings.LINE_TEXT_GAP)
+			Widgets.Point(countdown, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
 		else
 			Widgets.Point(countdown, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
 		end
@@ -117,9 +119,9 @@ function BarRow:StyleBar(bar)
 	if line then
 		Widgets.Point(bar.name, "TOPLEFT", status, "BOTTOMLEFT", 0, -ns.Settings.LINE_TEXT_GAP)
 		if nameEnd == countdown then
-			Widgets.Point(bar.name, "TOPRIGHT", countdown, "TOPLEFT", -TEXT_INSET, 0)
+			Widgets.Point(bar.name, "BOTTOMRIGHT", countdown, "BOTTOMLEFT", -TEXT_INSET, 0)
 		else
-			Widgets.Point(bar.name, "TOPRIGHT", status, "BOTTOMRIGHT", 0, -ns.Settings.LINE_TEXT_GAP)
+			Widgets.Point(bar.name, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
 		end
 	elseif cfg.icon then
 		Widgets.Point(bar.name, "LEFT", tile, "RIGHT", TEXT_INSET, 0)

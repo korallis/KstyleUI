@@ -337,8 +337,9 @@ local function LineBar(item, bar, on)
 	if not Hold(bar, item, { left, { "TOPRIGHT", item, "TOPRIGHT", 0, 0 } }) then return end
 	bar:SetHeight(math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR / unit)))
 	local gap = Widgets.Snap(item, Settings.LINE_TEXT_GAP / unit)
-	Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap } })
-	Hold(bar.Name, item, { { "TOPLEFT", bar, "BOTTOMLEFT", 0, -gap }, { "TOPRIGHT", bar.Duration, "TOPLEFT", -Widgets.Snap(item, LINE_TEXT_GAP / unit), 0 } })
+	-- The time and the name under the line, their boxes held to the slot's foot, so no text box leaves its slot.
+	Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap }, { "BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0 } })
+	Hold(bar.Name, item, { { "TOPLEFT", bar, "BOTTOMLEFT", 0, -gap }, { "BOTTOMRIGHT", bar.Duration, "BOTTOMLEFT", -Widgets.Snap(item, LINE_TEXT_GAP / unit), 0 } })
 end
 
 local function SkinBar(item)
