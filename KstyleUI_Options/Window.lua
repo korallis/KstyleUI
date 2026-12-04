@@ -24,7 +24,7 @@ local DEFAULT_POSITION = { anchor = "CENTER", x = 0, y = 20 }
 local FLASH_ALPHA = 0.35
 
 local win, rail, content, preview, search, clear, layoutButton, resetButton, picker
-local state = { page = "General", pages = {} }
+local state = { page = "General", pages = {}, textFloor = false }
 local refreshQueued = false
 local Relayout
 
@@ -62,11 +62,23 @@ local function Target(items)
 	end
 end
 
+local function ReadableText()
+	return K.Store.Module("OptionsPresentation").readableText == true
+end
+
 local function RestyleText()
 	local scale = win:GetScale()
-	if not K.Store.Module("OptionsPresentation").readableText then win:SetScale(1) end
+	if not ReadableText() then win:SetScale(1) end
 	K.Setup.RestyleText(win, preview)
 	win:SetScale(scale)
+end
+
+local function FollowReadableText()
+	local readable = ReadableText()
+	if readable == state.textFloor then return end
+	state.textFloor = readable
+	RestyleText()
+	Widgets.RestyleUnder({ [win] = true })
 end
 
 local function Snap(units)
@@ -614,20 +626,17 @@ local function Build()
 		resizable = true, scalable = true,
 		minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
 	})
-	if K.Store.Module("OptionsPresentation").readableText then
-		RestyleText()
-		Widgets.RestyleUnder({ [win] = true })
-	end
+	FollowReadableText()
 	state.scale = win:GetScale()
 
 	local function Stale()
 		Preview.Invalidate(preview)
 		ns.Changed()
 	end
-	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
+	K.Callbacks.Register("SettingChanged", OWNER, function(_, module)
 		Preview.Invalidate(preview)
 		if module == "OptionsPresentation" then
-			if key == "readableText" then RestyleText(); Widgets.RestyleUnder({ [win] = true }) end
+			FollowReadableText()
 			preview.held = {}
 			if win:IsShown() then
 				ReloadPages()
@@ -647,6 +656,7 @@ local function Build()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()
 		Preview.Invalidate(preview)
+		FollowReadableText()
 		if win:IsShown() then
 			ReloadPages()
 			Preview.Refresh(preview)
@@ -660,7 +670,7 @@ local function Build()
 			local scale = win:GetScale()
 			if scale ~= state.scale then
 				state.scale = scale
-				if K.Store.Module("OptionsPresentation").readableText then RestyleText() end
+				if ReadableText() then RestyleText() end
 				Widgets.RestyleAll()
 			end
 		end

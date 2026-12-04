@@ -290,7 +290,7 @@ local function OnLayoutMode()
 	if on ~= ns.layout then
 		ns.layout = on
 		RefreshShown()
-		if ns.Consumables.header then ns.Consumables:RefreshFade() end
+		ns.Consumables:RefreshFade()
 	end
 end
 
