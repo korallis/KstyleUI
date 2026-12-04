@@ -732,7 +732,7 @@ end
 
 local function RestylePath(path)
 	local cap, meta, header = path.cap, path.meta, path.header
-	cap:SetLine(Style.Line())
+	cap:SetLine(Style.InLine(cap))
 	local air = Root(cap, CAP_TOP)
 	cap:ClearAllPoints()
 	cap:SetPoint("TOPLEFT", path.holder, "TOPLEFT", Widgets.Snap(cap, CAP_LEFT), -air)
@@ -932,7 +932,7 @@ end
 function Chrome.PaintBare()
 	local glass = state.lineGlass
 	if glass then
-		Widgets.Bare(glass, glass.chrome, Style.Line())
+		Widgets.Bare(glass, glass.chrome, Style.InLine(glass))
 	end
 end
 
@@ -1191,7 +1191,7 @@ local function GuideWindow(rxp)
 	local glass = path and Glass(f, { reach = true, target = path.card, ornament = false })
 	if glass and glass.chrome then
 		glass.chrome:SetHeader(nil, true)
-		Style.LineRoot(f)
+		Style.LineRoot(f, Active)
 		state.lineGlass = glass
 		Chrome.PaintBare()
 	end

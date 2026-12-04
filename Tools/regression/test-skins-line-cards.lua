@@ -44,6 +44,19 @@ assert(before.cap[1] ~= Widgets.LabelFace(), "off, the cap keeps its caps face")
 local outside = Widgets.FontString(env.UIParent, "OVERLAY")
 Style.ApplyFont(outside, "body", 12)
 
+-- Switched off without a reload, the RestedXP guide keeps its look through a Thin-line cards change; on again, it takes the current one.
+K.Options.Write("Skins", "restedXP.enabled", false)
+R.settle()
+assert(guideGlass.chrome.visible, "the reload prompt leaves the existing guide glass in place")
+K.Options.Write("Skins", "cards.line", true)
+R.settle()
+assert(guideGlass.chrome.visible and not guideGlass.bareOn,
+	"changing Thin-line cards repainted the switched-off RestedXP skin")
+assert(not guideCap.lineFace and (Face(step)) == before.step[1], "nor its cap or steps, got " .. tostring((Face(step))))
+K.Options.Write("Skins", "restedXP.enabled", true)
+R.settle()
+assert(not guideGlass.chrome.visible and guideGlass.bareOn and guideCap.lineFace and (Face(step)) == Widgets.LabelFace(),
+	"switched on again, the guide takes the current Thin-line cards choice")
 K.Options.Write("Skins", "cards.line", true)
 R.settle()
 assert(#env._errors == 0 and K.ErrorCount() == 0, "the switch raised no error: " .. tostring(env._errors[1]))

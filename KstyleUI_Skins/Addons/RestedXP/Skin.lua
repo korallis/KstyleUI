@@ -55,6 +55,7 @@ ns.Skins.Add({
 		local rxp = on and RestedXP.Addon()
 		if rxp then
 			RestedXP.Chrome.Start(rxp)
+			ns.Style.RestyleAll()
 		end
 		RestedXP.Chrome.SwitchArrow()
 		RestedXP.Rail.Switch(on and ns.Skins.Setting("restedXP", "rail") == true)
