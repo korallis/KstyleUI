@@ -1,7 +1,9 @@
--- test-groupframes-lifecycle.lua: Group Frames' enable, disable, apply, gamepad switch and roster flush reach every part in one fixed order:
+-- test-groupframes-lifecycle.lua: Group Frames' enable, disable, apply, gamepad switch and roster changes reach every part in one fixed order:
 -- the automatic layout reads the roster first, Medallions subscribes before the frames listen, the readouts follow each apply and
--- switch, and one roster flush feeds the readouts, the role-filtered slots, the automatic layout and the tank list in that order.
--- A combat roster change, a disable and a re-enable under the gamepad interface keep that order and leave nothing listening once off.
+-- switch, a roster change refreshes the reminders before the headers re-sort, and one roster flush feeds the readouts, the
+-- role-filtered slots, the automatic layout and the tank list in that order. A combat roster change, a disable and a re-enable under
+-- the gamepad interface keep that order and leave nothing listening once off. The traces were captured on staging before Frames.lua
+-- called these parts itself (PIN_CAPTURE=1 prints them).
 local G = dofile("Tools/regression/group_env.lua")
 
 local MKB, GAMEPAD = 0, 1
@@ -36,6 +38,7 @@ local names = {
 	[ns.AutoLayout.Check] = "auto.check",
 	[handler("PLAYER_ROLES_ASSIGNED", "Slots.lua")] = "slots.roles",
 	[handler("PLAYER_ROLES_ASSIGNED", "Extras.lua")] = "extras.roster",
+	[handler("PLAYER_REGEN_ENABLED", "Reminders.lua")] = "reminders",
 	[ns.Settings.Refresh] = "settings",
 	[ns.Auras.Start] = "auras.start",
 	[ns.Auras.Stop] = "auras.stop",
@@ -50,28 +53,68 @@ local names = {
 	[ns.Unit.ListenAll] = "unit.listen",
 	[ns.Unit.RefreshAll] = "unit.refresh",
 }
-local register, unregister = K.Callbacks.Register, K.Callbacks.Unregister
+local trace = {}
 
-local trace
-local function hook()
-	local fn = debug.getinfo(2, "f").func
-	local name = names[fn]
-	if name then
+-- Group Frames reaches these functions through its tables, its file locals (upvalues shared by every closure of a file) and
+-- Frames.events. Each reference becomes a recorder before the module starts, so every call lands in the trace however it is made.
+local recorders = {}
+for fn, name in pairs(names) do
+	recorders[fn] = function(...)
 		trace[#trace + 1] = name
-	elseif fn == register or fn == unregister then
-		local _, event = debug.getlocal(2, 1)
-		local _, owner = debug.getlocal(2, 2)
-		if type(owner) == "string" and owner:find("^GroupFrames") and not (fn == unregister and owner == "GroupFrames") then
-			trace[#trace + 1] = (fn == register and "+" or "-") .. event .. "@" .. owner
+		return fn(...)
+	end
+end
+local seen = { [K] = true, [env] = true }
+for _, recorder in pairs(recorders) do
+	seen[recorder] = true
+end
+local function ours(fn)
+	return debug.getinfo(fn, "S").source:find("KstyleUI_GroupFrames", 1, true) ~= nil
+end
+local function swap(value)
+	if seen[value] then
+		return
+	end
+	seen[value] = true
+	if type(value) == "table" then
+		for key, item in pairs(value) do
+			if recorders[item] then
+				value[key] = recorders[item]
+			end
+			if type(item) == "table" or type(item) == "function" then
+				swap(item)
+			end
 		end
+	elseif type(value) == "function" and ours(value) then
+		local i, name, item = 1, debug.getupvalue(value, 1)
+		while name do
+			if recorders[item] then
+				debug.setupvalue(value, i, recorders[item])
+			end
+			if type(item) == "table" or type(item) == "function" then
+				swap(item)
+			end
+			i = i + 1
+			name, item = debug.getupvalue(value, i)
+		end
+	end
+end
+swap(ns)
+
+local callbacks = K.Callbacks
+for sign, key in pairs({ ["+"] = "Register", ["-"] = "Unregister" }) do
+	local original = callbacks[key]
+	callbacks[key] = function(event, owner, ...)
+		if type(owner) == "string" and owner:find("^GroupFrames") and not (sign == "-" and owner == "GroupFrames") then
+			trace[#trace + 1] = sign .. event .. "@" .. owner
+		end
+		return original(event, owner, ...)
 	end
 end
 
 local function record(fn)
 	trace = {}
-	debug.sethook(hook, "c")
 	fn()
-	debug.sethook()
 	return table.concat(trace, " ")
 end
 
@@ -83,7 +126,7 @@ end
 
 local function members(n)
 	return G.Members(n, function(i, m)
-		m.role = (i == 2 or i == 7) and "HEALER" or (i == 1 and "TANK" or "DAMAGER")
+		m.role = i == 2 and "HEALER" or (i == 1 and "TANK" or "DAMAGER")
 	end)
 end
 
@@ -96,7 +139,7 @@ write("label.enabled", true)
 write("tanks.enabled", true)
 write("tanks.excludeSelf", true)
 write("groups.hideEmpty", true)
-G.SetRoster(env, "party", members(4))
+G.SetRoster(env, "party", members(3))
 env.RunTimers()
 
 local steps = {
@@ -105,7 +148,7 @@ local steps = {
 		env.RunTimers()
 	end },
 	{ "raid roster", function()
-		G.SetRoster(env, "raid", members(12))
+		G.SetRoster(env, "raid", members(6))
 		env.RunTimers()
 	end },
 	{ "own setting", function()
@@ -144,7 +187,7 @@ local steps = {
 	end },
 	{ "combat roster", function()
 		env.SetCombat(true)
-		G.SetRoster(env, "raid", members(22))
+		G.SetRoster(env, "raid", members(4))
 		env.RunTimers()
 	end },
 	{ "disable in combat", function()
@@ -164,7 +207,7 @@ local steps = {
 	end },
 	{ "combat roster under gamepad", function()
 		env.SetCombat(true)
-		G.SetRoster(env, "raid", members(8))
+		G.SetRoster(env, "raid", members(7))
 		env.RunTimers()
 		env.SetCombat(false)
 		env.RunTimers()
@@ -181,14 +224,14 @@ local steps = {
 		K.Callbacks.Fire("ProfileChanged")
 		K.Callbacks.Fire("HudStyleChanged")
 		K.Callbacks.Fire("ThemeChanged")
-		G.SetRoster(env, "raid", members(8))
+		G.SetRoster(env, "raid", members(5))
 		env.RunTimers()
 	end },
 }
 
 local expected = {
 	["enable"] = "frames.enable +HudStyleChanged@GroupFrames.Medallions +ThemeChanged@GroupFrames.Medallions auras.start +ThemeChanged@GroupFrames:auraInputs +ScaleChanged@GroupFrames:auraInputs settings blizzard headers.build unit.listen headers.show settings headers.party unit.refresh +SettingChanged@GroupFrames +ProfileChanged@GroupFrames +ThemeChanged@GroupFrames +ScaleChanged@GroupFrames +LayoutChanged@GroupFrames readouts +SettingChanged@GroupFrames.AutoLayout +ProfileChanged@GroupFrames.AutoLayout auto.check",
-	["raid roster"] = "unit.roster headers.resort unit.flush readouts slots.roles auto.check frames.apply settings headers.party unit.refresh readouts extras.roster",
+	["raid roster"] = "unit.roster reminders headers.resort unit.flush readouts slots.roles auto.check frames.apply settings headers.party unit.refresh readouts extras.roster",
 	["own setting"] = "settings frames.apply settings headers.party unit.refresh readouts",
 	["layout setting"] = "settings frames.apply settings headers.party unit.refresh readouts auto.check",
 	["readability preset"] = "frames.apply settings headers.party unit.refresh readouts",
@@ -197,15 +240,15 @@ local expected = {
 	["theme"] = "settings unit.refresh",
 	["scale"] = "frames.apply settings headers.party unit.refresh readouts",
 	["layout"] = "frames.apply settings headers.party unit.refresh readouts",
-	["roles"] = "headers.resort readouts slots.roles auto.check extras.roster",
+	["roles"] = "headers.resort reminders readouts slots.roles auto.check extras.roster",
 	["gamepad on"] = "frames.transition blizzard headers.build headers.stop unit.listen readouts",
 	["gamepad off"] = "frames.transition blizzard headers.build unit.listen headers.show settings headers.party unit.refresh readouts",
-	["combat roster"] = "unit.roster headers.resort unit.flush readouts slots.roles auto.check extras.roster",
+	["combat roster"] = "reminders unit.roster reminders headers.resort unit.flush readouts slots.roles auto.check extras.roster",
 	["disable in combat"] = "",
-	["combat ends"] = "frames.apply settings headers.party unit.refresh readouts extras.roster frames.disable -SettingChanged@GroupFrames.AutoLayout -ProfileChanged@GroupFrames.AutoLayout -HudStyleChanged@GroupFrames.Medallions -ThemeChanged@GroupFrames.Medallions blizzard headers.stop unit.listen auras.stop -ThemeChanged@GroupFrames:auraInputs -ScaleChanged@GroupFrames:auraInputs readouts",
+	["combat ends"] = "reminders frames.apply settings headers.party unit.refresh readouts extras.roster frames.disable -SettingChanged@GroupFrames.AutoLayout -ProfileChanged@GroupFrames.AutoLayout -HudStyleChanged@GroupFrames.Medallions -ThemeChanged@GroupFrames.Medallions blizzard headers.stop unit.listen auras.stop -ThemeChanged@GroupFrames:auraInputs -ScaleChanged@GroupFrames:auraInputs readouts",
 	["gamepad while off"] = "",
 	["enable under gamepad"] = "frames.enable +HudStyleChanged@GroupFrames.Medallions +ThemeChanged@GroupFrames.Medallions auras.start +ThemeChanged@GroupFrames:auraInputs +ScaleChanged@GroupFrames:auraInputs settings blizzard headers.build headers.stop unit.listen +SettingChanged@GroupFrames +ProfileChanged@GroupFrames +ThemeChanged@GroupFrames +ScaleChanged@GroupFrames +LayoutChanged@GroupFrames readouts +SettingChanged@GroupFrames.AutoLayout +ProfileChanged@GroupFrames.AutoLayout auto.check",
-	["combat roster under gamepad"] = "unit.roster headers.resort unit.flush readouts slots.roles auto.check extras.roster frames.apply readouts",
+	["combat roster under gamepad"] = "reminders unit.roster reminders headers.resort unit.flush readouts slots.roles auto.check extras.roster reminders frames.apply readouts",
 	["keyboard again"] = "frames.transition blizzard headers.build unit.listen headers.show settings headers.party unit.refresh readouts",
 	["disable"] = "frames.disable -SettingChanged@GroupFrames.AutoLayout -ProfileChanged@GroupFrames.AutoLayout -HudStyleChanged@GroupFrames.Medallions -ThemeChanged@GroupFrames.Medallions blizzard headers.stop unit.listen auras.stop -ThemeChanged@GroupFrames:auraInputs -ScaleChanged@GroupFrames:auraInputs readouts",
 	["off"] = "",

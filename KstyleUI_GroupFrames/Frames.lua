@@ -137,6 +137,7 @@ local function Listen()
 	local Events, Callbacks = K.Events, K.Callbacks
 	Events.Register(MODULE, "GROUP_ROSTER_UPDATE", function()
 		Unit.RosterChanged(FlushRoster)
+		ns.Reminders.Refresh()
 		Headers.Resort()
 	end)
 	Events.Register(MODULE, "PLAYER_ENTERING_WORLD", Unit.RefreshAll)
