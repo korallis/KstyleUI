@@ -1,4 +1,4 @@
--- Chrome.lua: KstyleUI's one glass card, buttons, scroll bars, ring checks, edit boxes, gilt titles and the Lumen cap on every RestedXP Guides window: the guide reads as one card (the cap with the guide's name and step above the active steps, the route's caption row when the guide's name runs to two lines (RestedXP's appended guide group and its version footer are hushed: the cap already names the guide), the folded list and the footer, with the quests docked under it when the story rail holds both); the active steps read as plain lines under the cap's title, in the quest lines' size, RestedXP's default colours swapped for KstyleUI's and its inline icons dropped, their check rings shown only under the pointer; while the story rail holds the guide the footer's cog and grip rest too and a right click on the cap opens RestedXP's menu; applied as RestedXP makes or first shows each window, and on RestedXP's menus only while RestedXP shows them.
+-- Chrome.lua: KstyleUI's one glass card, buttons, scroll bars, ring checks, edit boxes, gilt titles and the Lumen cap on every RestedXP Guides window: the guide reads as one card (the cap with the guide's name and step above the active steps, the route's caption row when the guide's name runs to two lines (RestedXP's appended guide group and its version footer are hushed: the cap already names the guide), the folded list and the footer, with the quests docked under it when the story rail holds both); the active steps read as plain lines under the cap's title, in the quest lines' size, RestedXP's default colours swapped for KstyleUI's and its inline icons dropped, their check rings shown only under the pointer; while the story rail holds the guide the footer's cog and grip rest too and a right click on the cap opens RestedXP's menu; applied as RestedXP makes or first shows each window, and on RestedXP's menus only while RestedXP shows them. Under Thin-line cards (Birg's) the guide's glass gives way to the bare card's feathered backing, its cap wears the line frames' label face in capitals and its text their faces.
 local _, ns = ...
 
 local K = KstyleUI
@@ -732,6 +732,7 @@ end
 
 local function RestylePath(path)
 	local cap, meta, header = path.cap, path.meta, path.header
+	cap:SetLine(Style.Line())
 	local air = Root(cap, CAP_TOP)
 	cap:ClearAllPoints()
 	cap:SetPoint("TOPLEFT", path.holder, "TOPLEFT", Widgets.Snap(cap, CAP_LEFT), -air)
@@ -928,7 +929,15 @@ function Chrome.SwitchArrow()
 	Yield()
 end
 
+function Chrome.PaintBare()
+	local glass = state.lineGlass
+	if glass then
+		Widgets.Bare(glass, glass.chrome, Style.Line())
+	end
+end
+
 local function Restyle()
+	Chrome.PaintBare()
 	if next(readable) then
 		for text, entry in pairs(readable) do
 			PaintReadable(text, entry)
@@ -1182,6 +1191,9 @@ local function GuideWindow(rxp)
 	local glass = path and Glass(f, { reach = true, target = path.card, ornament = false })
 	if glass and glass.chrome then
 		glass.chrome:SetHeader(nil, true)
+		Style.LineRoot(f)
+		state.lineGlass = glass
+		Chrome.PaintBare()
 	end
 	if path then
 		path.OnHead = function()

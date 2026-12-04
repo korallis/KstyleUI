@@ -253,6 +253,7 @@ Every skin styles its text, bars and accent lines through `ns.Style`, so the set
 | `bars.fill` | `left` | dropdown: fill from the left or from the right |
 | `accent.source` | `appearance` | dropdown: the interface accent, the class colour, or a custom colour |
 | `accent.color` | the kit accent | colour, shown for a custom accent |
+| `cards.line` | off; the Birg layout turns it on | toggle, Thin-line cards: the quest card and the guide card (RestedXP's and Zygor's) drop their glass for the bare card's feathered backing (`Widgets.Bare`), their caps wear the thin-line frames' label face in capitals, outlined, and the text inside them the label face (numbers the number face), outlined. Every other skinned window keeps its faces. |
 
 | Function | Behaviour |
 | --- | --- |
@@ -264,6 +265,7 @@ Every skin styles its text, bars and accent lines through `ns.Style`, so the set
 | `Style.Sweep(frame, opts) -> count` | Walks `frame` and its children (ten levels deep, skipping forbidden frames and the subtrees in `opts.skip`) and gives every Blizzard font string the skin's body face: a string with its own size keeps it times the text size setting, at no less than the body size, so dense windows (the addon list, communities, the group finder, professions) read at the body size or above; Blizzard's yellow (`NORMAL_FONT_COLOR`) becomes the `text` token, every other colour (white values, quality colours, red and grey states) stays. A string a skin styled with `Style.Text`, or one already in a kit face, is left alone, so the walk is safe to repeat. Hooks on each swept string's `SetFontObject` and `SetTextColor` keep the face and the mapping when Blizzard sets them again, and `opts.onShow` sweeps the frame again on each show, for strings made later. `Parts.EachRow` sweeps each list row it skins. A swept Blizzard string follows the Text settings and the Restyle pass. Identifiable addon-created subtrees take the skin face and yellow-text colour mapping at each skin or OnShow pass, preserving each string's exact current size and font flags. They receive no permanent hooks and do not join the Restyle pass, so later addon changes win. The Skins page's **Restyle other addons' text** switch defaults on; off skips those subtrees. Missing, secret or unrecognised source locations retain the Blizzard behaviour. |
 | `Style.Track(object)` | `object:Restyle()` runs in registration order when a look setting, the theme or the profile changes; tracking an object twice still restyles it once. |
 | `Style.Setting(group, key)` | A checked value, or the default. |
+| `Style.LineRoot(frame)`, `Style.InLine(object) -> bool`, `Style.FontFor(object, role) -> path, size, flags` | A card registers its frame as a line root; while Thin-line cards is on, `Style.ApplyFont` and `Style.FontFor` give text up to twelve parents below a root the label face (`Widgets.LabelFace`) or, for the number role, the number face, outlined. Off, or outside a root, they give the role's face and edge. |
 
 ### Lumen
 

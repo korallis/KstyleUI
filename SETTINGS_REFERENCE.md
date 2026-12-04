@@ -2843,6 +2843,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`.
 | `bars.fill` | dropdown | `"left"` | `"left"` Left to right, `"right"` Right to left | Bar fill direction | Which end skinned bars fill from. |
 | `accent.source` | dropdown | `"appearance"` | `"appearance"` Interface accent, `"class"` Class colour, `"custom"` Custom colour | Accent colour | The colour of selected tabs, headers and hairlines in skinned windows. |
 | `accent.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom accent | The accent when Accent colour is set to custom. |
+| `cards.line` | toggle | `false` | `true` or `false` | Thin-line cards | Bare quest and guide cards in the thin-line frames' faces. Birg turns it on. |
 
 ## Tooltips
 

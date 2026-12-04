@@ -1,4 +1,4 @@
--- Zygor.lua: the Zygor switch: once Zygor Guides Viewer has loaded it restyles the guide window in the KstyleUI theme without touching Zygor's settings, and hangs the window in a card of its own in the top left corner above the party frames, never taller than the card, its own mover in Layout Mode, re-placed after each step and after a layout change, out of combat, and kept out of Zygor's saved anchor while the rail holds it.
+-- Zygor.lua: the Zygor switch: once Zygor Guides Viewer has loaded it restyles the guide window in the KstyleUI theme without touching Zygor's settings, and hangs the window in a card of its own in the top left corner above the party frames, never taller than the card, its own mover in Layout Mode, re-placed after each step and after a layout change, out of combat, and kept out of Zygor's saved anchor while the rail holds it. Under Thin-line cards (Birg's) the window's glass gives way to the bare card's feathered backing and its step text wears the line frames' label face, outlined.
 local _, ns = ...
 
 local K = KstyleUI
@@ -18,6 +18,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 local state = { z = nil, frame = nil, master = nil, holder = nil, placed = nil, original = nil, queued = false, hooked = false, held = false, patched = false, saved = nil }
 local Place, Schedule, Restore, Fit, Text
+local faceFlags = setmetatable({}, { __mode = "k" })
 
 local function Log(message)
 	K.DevTest.Log(MODULE, "zygor: " .. message)
@@ -464,10 +465,14 @@ local function Face(text)
 	if not (IsTable(text) and type(text.GetFont) == "function") then
 		return
 	end
-	local path = ns.Style.Font("body")
 	local current, size, flags = text:GetFont()
-	if type(path) == "string" and current ~= path and Plain(size) then
-		text:SetFont(path, size, flags)
+	if faceFlags[text] == nil and not Widgets.IsSecret(flags) then
+		faceFlags[text] = type(flags) == "string" and flags or ""
+	end
+	local path, _, lineFlags = ns.Style.FontFor(text, "body")
+	local want = ns.Style.InLine(text) and lineFlags or faceFlags[text] or flags
+	if type(path) == "string" and (current ~= path or (flags or "") ~= want) and Plain(size) then
+		text:SetFont(path, size, want)
 	end
 end
 
@@ -764,6 +769,9 @@ local function Paint(z)
 	if panel then
 		panel:Show()
 		Caption(z, panel)
+		ns.Style.LineRoot(z.Frame)
+		state.panel = panel
+		Widgets.Bare(panel, panel.chrome, ns.Style.Line())
 	end
 	Text(z.Frame)
 	Steps(z.Frame)
@@ -789,7 +797,13 @@ local function Paint(z)
 				end
 			end))
 		end
-		state.restyle = ns.Style.Track({ Restyle = function() Fonts(z) end })
+		state.restyle = ns.Style.Track({ Restyle = function()
+			if state.saved and state.panel then
+				Widgets.Bare(state.panel, state.panel.chrome, ns.Style.Line())
+				Text(z.Frame)
+			end
+			Fonts(z)
+		end })
 		local bar = z.ProgressBar
 		if IsTable(bar) and type(bar.SetColor) == "function" then
 			hooksecurefunc(bar, "SetColor", T("SetColor", AccentBar))
