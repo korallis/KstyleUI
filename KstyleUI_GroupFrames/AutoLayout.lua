@@ -14,6 +14,7 @@ local MIN_WIDTH = 40
 local MIN_HEIGHT = 16
 local MIN_NAME = 6
 local SMALL_RAID = 10
+local OWNER = "GroupFrames.AutoLayout"
 local queued = false
 
 function AutoLayout.Bracket(members)
@@ -173,6 +174,9 @@ end
 
 local function Settle(sizes)
 	queued = false
+	if not Frames.running then
+		return
+	end
 	local cfg, state = Settings.current, AutoLayout.state
 	local now = Read(sizes)
 	AutoLayout.state = now
@@ -185,6 +189,9 @@ local function Settle(sizes)
 end
 
 function AutoLayout.Check(sizes)
+	if not Frames.running then
+		return
+	end
 	if InCombatLockdown() then
 		if not queued then
 			queued = true
@@ -207,14 +214,20 @@ local function OnSetting(_, module, key)
 	end
 end
 
-local enable = Frames.Enable
+local enable, disable = Frames.Enable, Frames.Disable
 function Frames.Enable()
 	AutoLayout.state = Read()
 	enable()
-	K.Callbacks.Register("SettingChanged", "GroupFrames.AutoLayout", OnSetting)
-	K.Callbacks.Register("ProfileChanged", "GroupFrames.AutoLayout", Recheck)
+	K.Callbacks.Register("SettingChanged", OWNER, OnSetting)
+	K.Callbacks.Register("ProfileChanged", OWNER, Recheck)
 	local cfg = Settings.current
 	if cfg.groups.hideEmpty or cfg.auto.shownOnly or cfg.party.centerSolo or cfg.party.smallRaid or cfg.raid.center then Recheck() end
+end
+
+function Frames.Disable()
+	K.Callbacks.Unregister("SettingChanged", OWNER)
+	K.Callbacks.Unregister("ProfileChanged", OWNER)
+	disable()
 end
 
 local flush = Unit.FlushRoster

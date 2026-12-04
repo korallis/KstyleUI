@@ -229,6 +229,22 @@ for _, button in ipairs(children(Headers.raid[1])) do
 end
 eq(any, false, "no unit events while off")
 
+-- Off, nothing Group Frames owns handles a profile, theme or scale change.
+do
+	local handled, call = {}, K.Call
+	K.Call = function(fn, owner, ...)
+		if type(owner) == "string" and owner:find("^GroupFrames") then
+			handled[#handled + 1] = owner
+		end
+		return call(fn, owner, ...)
+	end
+	for _, event in ipairs({ "ProfileChanged", "ThemeChanged", "ScaleChanged" }) do
+		K.Callbacks.Fire(event)
+	end
+	K.Call = call
+	eq(#handled, 0, "callbacks Group Frames handled while off (" .. table.concat(handled, ", ") .. ")")
+end
+
 -- Enable again reuses the frames.
 local before = #env._frames
 K.Modules.Enable("GroupFrames")
@@ -236,6 +252,42 @@ env.RunTimers()
 eq(#env._frames, before, "enabling again builds nothing new")
 same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "units come back")
 eq(#env._errors, 0, "no errors: " .. tostring(env._errors[1]))
+
+-- An automatic layout check queued in combat after the module was switched off does nothing when combat ends.
+do
+	local state = ns.AutoLayout.state
+	env.SetCombat(true)
+	K.Modules.Disable("GroupFrames")
+	K.Callbacks.Fire("ProfileChanged")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not K.Modules.IsRunning("GroupFrames"), "the module stops when combat ends")
+	assert(ns.AutoLayout.state == state, "the stopped module reads no group state for its automatic layout")
+	K.Modules.Enable("GroupFrames")
+	env.RunTimers()
+	same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "units come back again")
+end
+
+-- A roster timer still pending when the module was switched off queues nothing for the end of combat.
+do
+	env.FireEvent("GROUP_ROSTER_UPDATE")
+	K.Modules.Disable("GroupFrames")
+	env.SetCombat(true)
+	local queued, queue = 0, K.Combat.Queue
+	K.Combat.Queue = function(...)
+		if debug.getinfo(2, "S").source:find("KstyleUI_GroupFrames", 1, true) then
+			queued = queued + 1
+		end
+		return queue(...)
+	end
+	env.RunTimers()
+	K.Combat.Queue = queue
+	env.SetCombat(false)
+	eq(queued, 0, "callbacks the switched-off module queued for the end of combat")
+	K.Modules.Enable("GroupFrames")
+	env.RunTimers()
+	same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "units come back once more")
+end
 
 -- Hover eases the hairline toward the accent over the kit's hover time instead of switching at once.
 do

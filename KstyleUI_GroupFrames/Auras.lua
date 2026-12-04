@@ -72,11 +72,11 @@ local parts = setmetatable({}, { __mode = "k" })
 local owners = setmetatable({}, { __mode = "k" })
 local buffHolders = setmetatable({}, { __mode = "k" })
 local styleGeneration = 0
+local STYLE_INPUTS = Settings.MODULE .. ":auraInputs"
+local STYLE_EVENTS = { "ThemeChanged", "ScaleChanged" }
 
-for _, event in ipairs({ "ThemeChanged", "ScaleChanged" }) do
-	K.Callbacks.Register(event, "GroupFrames.AuraInputs", function()
-		styleGeneration = styleGeneration + 1
-	end)
+local function InvalidateStyles()
+	styleGeneration = styleGeneration + 1
 end
 
 local issecretvalue = issecretvalue or function()
@@ -497,7 +497,17 @@ local function Defer(f)
 	pending[f] = true
 end
 
+function Auras.Start()
+	InvalidateStyles()
+	for _, event in ipairs(STYLE_EVENTS) do
+		K.Callbacks.Register(event, STYLE_INPUTS, InvalidateStyles)
+	end
+end
+
 function Auras.Stop()
+	for _, event in ipairs(STYLE_EVENTS) do
+		K.Callbacks.Unregister(event, STYLE_INPUTS)
+	end
 	pending = setmetatable({}, { __mode = "k" })
 	StopWaiting()
 end

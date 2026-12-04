@@ -221,6 +221,7 @@ end
 
 function Frames.Enable()
 	Frames.running = true
+	ns.Auras.Start()
 	Frames.gamepad = Blizzard.GamepadStyle()
 	Settings.Refresh()
 	if InCombatLockdown() then

@@ -39,5 +39,16 @@ assert(#env._errors == 0, "P5c: never inspect or mutate restricted aura buttons 
 env._aurasSecret = false
 env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 env.RunTimers()
+local generation = buff.styledGeneration
+K.Callbacks.Fire("ThemeChanged")
+ns.Auras.Restyle(f)
+assert(buff.styledGeneration ~= generation, "P5c: a theme change restyles the aura buttons")
+K.Modules.Disable("GroupFrames")
+env.RunTimers()
+generation = buff.styledGeneration
+K.Callbacks.Fire("ThemeChanged")
+K.Modules.Enable("GroupFrames")
+env.RunTimers()
+assert(buff.styledGeneration ~= generation, "P5c: a theme change while the module is off still restyles its auras when it comes back on")
 assert(#env._errors == 0, table.concat(env._errors, "\n"))
 print("perf aura inputs ok")
