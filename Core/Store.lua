@@ -2273,26 +2273,38 @@ function Store.Decode(text)
 	return checkPayload(payload)
 end
 
-function Store.Import(text, name)
+function Store.CheckImport(text, name)
 	if not db then
-		return false, NOT_LOADED
+		return nil, NOT_LOADED
 	end
 	local payload, err = Store.Decode(text)
 	if not payload then
 		log("import rejected: " .. err)
-		return false, err
+		return nil, err
 	end
 	local target = payload.name
 	if name ~= nil then
 		target, err = validName(name)
 		if not target then
-			return false, err
+			return nil, err
 		end
 	end
-	target = Store.AddProfile(payload, target)
+	return payload, target
+end
+
+function Store.ApplyImport(payload, name)
+	local target = Store.AddProfile(payload, name)
 	Store.SetProfile(target)
 	log("imported profile " .. target)
-	return true, target
+	return target
+end
+
+function Store.Import(text, name)
+	local payload, target = Store.CheckImport(text, name)
+	if not payload then
+		return false, target
+	end
+	return true, Store.ApplyImport(payload, target)
 end
 
 function Store.AddProfile(payload, name)

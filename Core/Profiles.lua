@@ -199,6 +199,9 @@ function Profiles.Export(scope, includeLayout, extras)
 		for module in pairs(payload.settings) do
 			if not selected[module] then payload.settings[module] = nil end
 		end
+		for module in pairs(selected) do
+			payload.settings[module] = payload.settings[module] or {}
+		end
 		if includeLayout == false then payload.layout, payload.namedLayouts = {}, nil end
 		scope = "modules"
 	elseif scope == "layout" then
@@ -357,16 +360,18 @@ function Store.Import(text, name, extras)
 		payload, why, cooldowns = Store.Decode(text)
 	end
 	if not payload then return false, why end
+	local checked, target = Store.CheckImport(text, name)
+	if not checked then return false, target end
 	if Store.Module("ProfileTools").backups then
 		local ok, err = Profiles.Backup(L["Before import"])
 		if not ok then return false, err end
 	end
-	local ok, target = import(text, name)
-	extras = ok and extras or {}
+	target = Store.ApplyImport(checked, target)
+	extras = extras or {}
 	for _, key in ipairs(extras.specs and payload.specs or {}) do K.Specialization.Assign(key, target) end
 	if extras.editMode and payload.editMode then ImportEditMode(payload.editMode, target) end
 	if extras.cooldowns and cooldowns then ImportCooldowns(cooldowns, payload, target) end
-	return ok, target
+	return true, target
 end
 
 local PREFS = { gameFont = "boolean", gameTextScale = { 0.8, 1.5 }, combatFont = "boolean", nameFont = "boolean", combatTextScale = { 0.8, 1.5 },

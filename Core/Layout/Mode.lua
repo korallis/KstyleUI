@@ -491,8 +491,7 @@ local function EndDrag(commit)
 	if commit and d.moved then
 		local values = Layout.Movement(d.key, d.l, d.b, d.w, d.h)
 		if values.offset == nil and values.link == nil then
-			local rw, rh = Layout.RootSize()
-			values.anchor, values.x, values.y = G.Position(d.l, d.b, d.w, d.h, rw, rh)
+			values.anchor, values.x, values.y = Layout.NearestPosition(d.key, d.l, d.b, d.w, d.h)
 		end
 		if d.kind == "resize" then
 			values.width, values.height = d.w / d.factor, d.h / d.factor

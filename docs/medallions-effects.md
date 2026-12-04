@@ -51,7 +51,7 @@ A place is any key: `"hub"`, a slot button, a medallion, a cast bar. One effect 
 | Function | Behaviour |
 | --- | --- |
 | `Claim(place, priority, stop) -> token \| nil` | Takes the place when it is free or held at an equal or lower priority (the holder's `stop` runs); refuses a lower priority |
-| `ClaimFor(place, priority, seconds, stop)` | A claim the layer releases after `seconds` (`C_Timer.After`) |
+| `ClaimFor(place, priority, seconds, stop)` | A claim the layer releases after `seconds` (`C_Timer.After`). Each place keeps a pool of expiry callbacks, each counting the timers it waits on. A claim shares one only when none of those timers is longer than its own. Timers start in claim order, so the claim's timer is then due last of that callback's timers, and the callback releases only once all of them have run. A shorter claim after longer ones gets a callback of its own and frees the place on time. A place builds eight callbacks at its first timed claim. It adds one only when all of them wait on a timer longer than the new claim's |
 | `Release(place, token)`, `Stop(place)` | Frees the place; a replaced claim's token frees nothing |
 | `Holder(place) -> priority \| nil` | Who holds the place |
 | `Ambient(place, start, stop)` | Ambient motion for a place: it runs while the place is free and `Allows("ambient")`, and `stop` pauses it while any effect holds the place |

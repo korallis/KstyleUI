@@ -1,4 +1,4 @@
--- test-layout-hover.lua: the mouseover rule finds the pointer over content Layout cannot hook: children made after the rule applied, frames mirrored over the element from outside its tree, and frames that deny access.
+-- test-layout-hover.lua: the mouseover rule finds the pointer over content Layout cannot hook: children made after the rule applied, frames mirrored over the element from outside its tree, and frames that deny access; its poll runs only while a live element uses the rule.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local function near(a, b, eps)
@@ -114,6 +114,28 @@ do
 	assert(Layout.Set("Test.Off", "shown", "always"))
 	assert(Layout.Set("Test.Poll", "shown", "always"))
 	assert(env.LiveTickers() == base, "the poll stops when no element needs it")
+end
+
+-- Disabling the sole mouseover element's module, or taking it off screen, stops the poll; turning it back starts it -----
+
+do
+	local env, K = W.New({ boot = false })
+	K.Modules.Register(W.CoreEnv.Module("UnitFrames"))
+	W.CoreEnv.Boot(env)
+	local Layout = K.Layout
+	local base = env.LiveTickers()
+	K.Modules.Enable("UnitFrames")
+	Element(env, K, "Test.Owned", { label = "Owned", module = "UnitFrames" })
+	assert(env.LiveTickers() == base + 1, "a running module's mouseover element starts the poll")
+	K.Modules.Disable("UnitFrames")
+	assert(env.LiveTickers() == base, "disabling the only mouseover element's module stops the poll")
+	K.Modules.Enable("UnitFrames")
+	assert(env.LiveTickers() == base + 1, "enabling it again starts the poll")
+	assert(Layout.SetLive("Test.Owned", false))
+	assert(env.LiveTickers() == base, "an element taken off screen stops the poll")
+	assert(Layout.SetLive("Test.Owned", true))
+	assert(env.LiveTickers() == base + 1, "and putting it back starts it")
+	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
 -- The element's OnShow hooks children made while it was hidden ----------------------------------------------------------

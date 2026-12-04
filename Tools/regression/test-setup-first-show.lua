@@ -1,4 +1,4 @@
--- test-setup-first-show.lua: on the setup's first open, every step reached by Next as a player does draws every shown texture, none left with an invalid rect, with a role layout and with the Light card picked on the Layout step; and on the Layout step's first show, pointing at every layout card from every other one (and at the arrangements on a wide screen), leaving it and picking it draws every shown texture, with the pictures big, small or off: the Light card's footprint, the bars and the consumables that come back after Birg, the threat block Tank adds, and the Story slot that comes back after Light.
+-- test-setup-first-show.lua: on the setup's first open, every step reached by Next as a player does draws every shown texture, none left with an invalid rect, with a role layout and with the Light card picked on the Layout step; and on the Layout step's first show, pointing at every layout card from every other one (and at the arrangements on a wide screen), leaving it and picking it draws every shown texture, with the pictures big, small or off: the Light card's footprint, the bars and the consumables that come back after Birg, the threat block Tank adds, and the Story slot that comes back after Light; and a switch flipped on Modules, or a move on from it, lays out only the shown page, the others again when they show.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local Fake = dofile("Tools/regression/addons_fake.lua")
@@ -119,5 +119,26 @@ for _, case in ipairs({ { 1920, 1080, "big" }, { 1920, 1080, "small" }, { 1920, 
 		assert(panel.cards.Light.footprint:IsVisible(), label .. ": the Light card shows its footprint")
 	end
 	assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+-- A switch flipped on Modules, or moving on from it, measures only the shown page: HUD style and Layout wait for their next show.
+do
+	local env, K = Suite.New({ version = 42, profiles = { Default = {} }, characters = {}, account = { setupSeen = true } }, 1920, 1080, Fake.Install)
+	assert(K.Setup.Open(true))
+	local panel = K.Setup.window
+	for _ = 2, 4 do W.Click(panel.next) end
+	assert(K.Setup.Step() == 4, "Next reaches Modules")
+	local styled, captioned = #W.Calls(panel.styleHint, "ClearAllPoints"), #W.Calls(panel.previewName, "SetText")
+	W.Click(panel.toggles[K.Setup.PICKER[1].name])
+	assert(#W.Calls(panel.styleHint, "ClearAllPoints") == styled, "a module switch does not lay out the hidden HUD style page")
+	assert(#W.Calls(panel.previewName, "SetText") == captioned, "a module switch does not measure the hidden Layout page's captions")
+	W.Click(panel.next)
+	assert(#W.Calls(panel.styleHint, "ClearAllPoints") == styled and #W.Calls(panel.previewName, "SetText") == captioned, "moving on from Modules lays out neither hidden page")
+	for _, back in ipairs({ 3, 2 }) do
+		K.Setup.Go(back)
+		local undrawn = Undrawn(panel, {})
+		assert(#undrawn == 0, "going back to " .. NAMES[back] .. " lays it out again: " .. #undrawn .. " shown textures have an invalid rect")
+	end
+	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 print("setup first show ok")

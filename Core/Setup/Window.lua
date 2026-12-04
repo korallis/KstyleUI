@@ -47,6 +47,7 @@ local STYLES = {
 
 local panel
 local step, reached, applied, open = 0, 1, false, false
+local laidOutStep
 
 local function gap(name)
 	return Widgets.Snap(panel, Tokens.Size(name))
@@ -221,10 +222,12 @@ local function Refresh()
 	Select(panel.styleCards, StyleOf(choice.layout))
 	local arrangement = choice.arrangement or Scale.Arrangement()
 	if Wide() then Select(panel.arrangeCards, arrangement) end
-	FitStyles()
-	PlaceLayouts()
-	if not panel.preview.hovered then
-		panel.preview:Draw(Setup.Shown(choice))
+	local opening, leaving = laidOutStep == nil, laidOutStep ~= step and laidOutStep
+	laidOutStep = step
+	if opening or panel.pages[2]:IsVisible() then FitStyles() end
+	if opening or leaving == 3 or panel.pages[3]:IsVisible() then
+		PlaceLayouts()
+		if not panel.preview.hovered then panel.preview:Draw(Setup.Shown(choice)) end
 	end
 	local note = choice.light and L["Light setup: only the modules you switch on here are turned on. Every other module is turned off."]
 		or ns.Store.Module("Integrations").notices and L["On uses KstyleUI; Off keeps your other addon for that feature."]
@@ -1629,7 +1632,7 @@ function Setup.ShowWindow()
 	end
 	panel.steps:SetTabs(tabs, 1)
 	panel.addons:Refresh()
-	step = 0
+	step, laidOutStep = 0, nil
 	panel.welcomeNote:SetText(WelcomeNote())
 	panel.welcomeNote:SetShown(Setup.IsFirstRun())
 	SyncChoice()

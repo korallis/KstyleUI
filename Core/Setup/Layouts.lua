@@ -2286,6 +2286,14 @@ function Layouts.DataBarDock(name, class, style)
 	return { anchor = xp.anchor, x = xp.x, y = xp.y - Layouts.DOCK_DROP, width = xp.width or COLUMN, height = 12 }
 end
 
+local function StripField(field, style)
+	return ns.Layout.SavedField("databars.strip", field, style)
+end
+
+local function Offset(value)
+	return value and math.abs(value) >= 1e-6 and value or 0
+end
+
 function Layouts.DataBarHeight(style)
 	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
 	if style == "medallions" then return nil end
@@ -2298,12 +2306,12 @@ function Layouts.DataBarHeight(style)
 end
 
 function Layouts.DataBarPosition(style)
-	local saved = ns.Store.IsLoaded() and ns.Store.Layout() or {}
-	local entry = saved[(style or (ns.HudStyle and ns.HudStyle.Current() or "frames")) .. ":databars.strip"] or saved["databars.strip"] or {}
-	local position = { anchor = entry.anchor or "TOP", x = entry.x or 0, y = entry.y or 0, height = entry.height, width = entry.width, shown = entry.shown }
-	if type(position.x) == "number" and math.abs(position.x) < 1e-6 then position.x = 0 end
-	if type(position.y) == "number" and math.abs(position.y) < 1e-6 then position.y = 0 end
-	return position
+	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
+	return {
+		anchor = StripField("anchor", style) or "TOP",
+		x = Offset(StripField("x", style)), y = Offset(StripField("y", style)),
+		width = StripField("width", style), height = StripField("height", style), shown = StripField("shown", style),
+	}
 end
 
 function Layouts.TopInset(style, enabled, position)

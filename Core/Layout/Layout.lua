@@ -314,6 +314,10 @@ local function ModuleRunning(el)
 	return ns.Modules.IsRunning(module)
 end
 
+local function IsLive(el)
+	return el.live ~= false and ModuleRunning(el)
+end
+
 local elements, order = {}, {}
 local links = {}
 local presetLinked = {}
@@ -652,6 +656,11 @@ local function PresetLoops(key, target, style, layouts)
 	return false
 end
 
+local function PresetSets(el, over, field)
+	local opt = STYLED_OPT[field]
+	return over[field] ~= nil and (not opt or el.opts[opt])
+end
+
 local function StyleDefault(el)
 	local d = Copy(el.base)
 	local position = el.opts.defaultPosition and el.opts.defaultPosition()
@@ -674,8 +683,7 @@ local function StyleDefault(el)
 	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
-			local opt = STYLED_OPT[field]
-			local applies = over[field] ~= nil and (not opt or el.opts[opt])
+			local applies = PresetSets(el, over, field)
 			if applies then
 				d[field] = over[field]
 			end
@@ -786,10 +794,25 @@ function Layout.Clamp(key, left, bottom, w, h)
 	return left, bottom
 end
 
+local function TopInsetFor(el, anchor)
+	local inset = state.topInset
+	if not inset or inset == 0 or el.key == "databars.strip" or not anchor:match("^TOP") then
+		return 0
+	end
+	return inset
+end
+
+
+local function SavedPosition(el, left, bottom, w, h, anchor)
+	local rw, rh = Layout.RootSize()
+	local x, y
+	anchor, x, y = G.Position(left, bottom, w, h, rw, rh, anchor)
+	return anchor, x, y + TopInsetFor(el, anchor)
+end
+
 local function Place(el, anchor, x, y, w, h, f, pixel)
 	local rw, rh = Layout.RootSize()
-	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
-	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
+	local left, bottom = G.Rect(anchor, x, y - TopInsetFor(el, anchor), w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1269,13 +1292,14 @@ end
 local function UpdateEvents()
 	local combat, target, hover, group, mount = state.active, false, false, false, false
 	for i = 1, #order do
-		local s = elements[order[i]].settings
+		local el = elements[order[i]]
+		local s = el.settings
 		combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
 		if s.shown ~= "always" then
 			target = target or Rules.NeedsTarget(s.shown)
-			hover = hover or s.shown == "mouseover"
-			group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(elements[order[i]].frame))
-			mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(elements[order[i]].frame)
+			hover = hover or s.shown == "mouseover" and IsLive(el)
+			group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(el.frame))
+			mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(el.frame)
 		end
 	end
 	UpdatePoll(hover)
@@ -1606,7 +1630,7 @@ function Layout.Elements()
 	local out = {}
 	for i, key in ipairs(order) do
 		local el = elements[key]
-		out[i] = { key = key, label = el.label, module = el.module, opts = Copy(el.opts), live = el.live ~= false and ModuleRunning(el) }
+		out[i] = { key = key, label = el.label, module = el.module, opts = Copy(el.opts), live = IsLive(el) }
 	end
 	return out
 end
@@ -1647,7 +1671,7 @@ end
 
 function Layout.Live(key)
 	local el = elements[key]
-	return el ~= nil and el.live ~= false and ModuleRunning(el)
+	return el ~= nil and IsLive(el)
 end
 
 function Layout.SetLive(key, live)
@@ -1661,6 +1685,7 @@ function Layout.SetLive(key, live)
 	end
 	el.live = live
 	RefreshLinks(key)
+	UpdateEvents()
 	if state.active then
 		Mode("Changed", key)
 	end
@@ -1692,8 +1717,8 @@ local function Patch(el, field, value)
 		if clean ~= s.anchor then
 			local w, h = OnRootSize(el)
 			local rw, rh = Layout.RootSize()
-			local left, bottom = G.Rect(s.anchor, s.x, s.y, w, h, rw, rh)
-			local _, x, y = G.Position(left, bottom, w, h, rw, rh, clean)
+			local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), w, h, rw, rh)
+			local _, x, y = SavedPosition(el, left, bottom, w, h, clean)
 			patch.x, patch.y = x, y
 		end
 		patch.anchor = clean
@@ -1769,8 +1794,7 @@ function Layout.Rect(key)
 	local rw, rh = Layout.RootSize()
 	local pixel = Scale.Pixel(1)
 	local s = el.settings
-	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
-	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
+	local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1792,9 +1816,28 @@ function Layout.Movement(key, left, bottom, w, h)
 		local offset = side == "above" and bottom - b or side == "below" and b - bottom or side == "left" and l - left or left - l
 		return { offset = offset }
 	end
-	local rw, rh = Layout.RootSize()
-	local anchor, x, y = G.Position(left, bottom, w, h, rw, rh, el.settings.anchor)
+	local anchor, x, y = SavedPosition(el, left, bottom, w, h, el.settings.anchor)
 	return { anchor = anchor, x = x, y = y }
+end
+
+function Layout.NearestPosition(key, left, bottom, w, h)
+	return SavedPosition(elements[key], left, bottom, w, h)
+end
+
+function Layout.SavedField(key, field, style)
+	local el, check = elements[key], CHECK[field]
+	if not (el and check) then
+		return nil
+	end
+	local layouts = ns.Setup and ns.Setup.Layouts
+	local over = style ~= "frames" and layouts and layouts.Style and layouts.Style(Layout.Setting("preset"), key, style)
+	local always = STYLED[field]
+	local styled = over and (always or always ~= nil and PresetSets(el, over, field))
+	local entry = Entry(styled and style .. ":" .. key or key)
+	local value = entry and entry[field]
+	if value ~= nil then
+		return (check(el, value, false))
+	end
 end
 
 function Layout.Preview(key, left, bottom, w, h, scale)
@@ -2127,6 +2170,7 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 			end
 		end
 	end
+	UpdateEvents()
 	if name == "ActionBars" and ns.Setup then RestyleLifted() end
 end)
 
