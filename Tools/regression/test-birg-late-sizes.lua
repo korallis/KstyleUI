@@ -1,18 +1,20 @@
 -- test-birg-late-sizes.lua: picking Birg, leaving it and picking it again ends when the game reports a size change only
 -- as the frame is next measured (LATE_SIZES). Birg's crest keeps its usual places with Widgets.Keep, which resizes the
--- hub and back; a report that came after the guard let the hub's places be worked out inside themselves without end,
--- and the game crashed when Birg was picked.
+-- hub and back; a report that came after the guard let the hub's places be worked out inside themselves without end.
+-- At 5120x1440 with the Spread arrangement, as a tester whose game stopped when Birg was picked.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
 
 local DEEPEST = 150
 local edit = { saved = {}, active = 1 }
-local env, K = Suite.New(nil, 1920, 1080, function(e)
+local env, K = Suite.New(nil, 5120, 1440, function(e)
 	e.SetQuiet(true)
 	e.SetCallLog(false)
 	EditModeFake.Install(e, edit)
 end)
 env.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+env.RunTimers()
+K.Options.Write("Layout", "arrangement", "spread")
 env.RunTimers()
 rawset(_G, "LATE_SIZES", true)
 

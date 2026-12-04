@@ -1085,7 +1085,7 @@ local function Record(region)
 end
 
 local Reown, Refollow
-local keeping, mirroring, Mirror, PlaceKept = setmetatable({}, { __mode = "k" }), 0, nil, nil
+local keeping, mirroring, replaying, Mirror, PlaceKept = setmetatable({}, { __mode = "k" }), 0, false, nil, nil
 local followed, following = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local TEXT_CHANGES = { "SetText", "SetFormattedText", "SetFont", "SetFontObject", "SetWidth" }
 
@@ -1332,7 +1332,7 @@ function Widgets.PlaceAgain(roots, own)
 	table.sort(list, function(a, b)
 		return depth[a] < depth[b]
 	end)
-	if not own then
+	if not own and not replaying then
 		for kept in pairs(keeping) do
 			PlaceKept(kept, list)
 		end
@@ -1662,15 +1662,37 @@ local function Captured(roots, seen)
 end
 
 local function Settled(region)
-	return region:GetWidth(), region:GetHeight()
+	if IsFrame(region) then
+		return region:GetWidth(), region:GetHeight()
+	end
 end
 
-local function Put(places)
+local function Held(regions, fn, ...)
 	local held = {}
-	for region in pairs(places) do
+	for region in pairs(regions) do
 		held[region] = { following[region], region.kstyleFilling or false, region.kstyleReowning or false }
 		following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
 	end
+	local ok, err = pcall(fn, ...)
+	for region, was in pairs(held) do
+		following[region], region.kstyleFilling, region.kstyleReowning = was[1], was[2], was[3]
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
+local function Alone(fn, ...)
+	local was = replaying
+	mirroring, replaying = mirroring + 1, true
+	local ok, err = pcall(fn, ...)
+	mirroring, replaying = mirroring - 1, was
+	if not ok then
+		error(err, 0)
+	end
+end
+
+local function PutPlaces(places)
 	for region, was in pairs(places) do
 		helped[region] = Copied(was)
 		if was.sized then
@@ -1692,9 +1714,10 @@ local function Put(places)
 	for region in pairs(places) do
 		Settled(region)
 	end
-	for region, was in pairs(held) do
-		following[region], region.kstyleFilling, region.kstyleReowning = was[1], was[2], was[3]
-	end
+end
+
+local function Put(places)
+	Held(places, PutPlaces, places)
 end
 
 local function RootSizes(roots)
@@ -1705,30 +1728,47 @@ local function RootSizes(roots)
 	return sizes
 end
 
-local function SizeRoots(sizes)
+local function SetRoots(sizes)
 	for root, size in pairs(sizes) do
-		local was, reowning = following[root], root.kstyleReowning or false
-		following[root], root.kstyleReowning = true, true
 		root:SetSize(size[1], size[2])
 		Settled(root)
-		following[root], root.kstyleReowning = was, reowning
+	end
+end
+
+local function SizeRoots(sizes)
+	Held(sizes, SetRoots, sizes)
+end
+
+local function Sized(sizes, fn, ...)
+	local back = RootSizes(sizes)
+	local ok, err = pcall(SizeRoots, sizes)
+	if ok then
+		ok, err = pcall(fn, ...)
+	end
+	local returned, problem = pcall(SizeRoots, back)
+	if not (ok and returned) then
+		error(ok and problem or err, 0)
+	end
+end
+
+local function ReplayKept(kept, list, now)
+	local ok, err = pcall(function()
+		Put(kept.places)
+		for _, region in ipairs(list) do
+			if now[region] then
+				pcall(PlaceRecorded, region, helped[region])
+			end
+		end
+		kept.places = Captured(kept.roots, kept.seen)
+	end)
+	Put(now)
+	if not ok then
+		error(err, 0)
 	end
 end
 
 function PlaceKept(kept, list)
-	mirroring = mirroring + 1
-	local now, sizes = Captured(kept.roots, kept.seen), RootSizes(kept.roots)
-	SizeRoots(kept.sizes)
-	Put(kept.places)
-	for _, region in ipairs(list) do
-		if now[region] then
-			pcall(PlaceRecorded, region, helped[region])
-		end
-	end
-	kept.places = Captured(kept.roots, kept.seen)
-	Put(now)
-	SizeRoots(sizes)
-	mirroring = mirroring - 1
+	Alone(Sized, kept.sizes, ReplayKept, kept, list, Captured(kept.roots, kept.seen))
 end
 
 local function Holds(was, frame, width, height)
@@ -1740,28 +1780,28 @@ local function Holds(was, frame, width, height)
 	return size[3] == SnapIn(width, f) and size[4] == SnapIn(height, f)
 end
 
+local function MirrorOne(kept, region, place, ...)
+	local record = helped[region]
+	local now = record and Capture(region, record)
+	if kept.places[region] then
+		Put({ [region] = kept.places[region] })
+	end
+	pcall(place, ...)
+	if helped[region] then
+		kept.places[region] = Capture(region, helped[region])
+	end
+	if now then
+		Put({ [region] = now })
+	end
+end
+
 function Mirror(region, place, ...)
 	if mirroring > 0 or next(keeping) == nil then
 		return
 	end
 	for kept in pairs(keeping) do
 		if Under(region, kept.roots, kept.seen) and not (place == Widgets.Size and Holds(kept.places[region], ...)) and Plain(region) then
-			mirroring = mirroring + 1
-			local record, sizes = helped[region], RootSizes(kept.roots)
-			local now = record and Capture(region, record)
-			SizeRoots(kept.sizes)
-			if kept.places[region] then
-				Put({ [region] = kept.places[region] })
-			end
-			pcall(place, ...)
-			if helped[region] then
-				kept.places[region] = Capture(region, helped[region])
-			end
-			if now then
-				Put({ [region] = now })
-			end
-			SizeRoots(sizes)
-			mirroring = mirroring - 1
+			Alone(Sized, kept.sizes, MirrorOne, kept, region, place, ...)
 		end
 	end
 end

@@ -321,7 +321,7 @@ local function spanChanged(frame)
 	rawset(frame, "_lastSpan", { w, h })
 	local script = frame._scripts and frame._scripts.OnSizeChanged
 	if script and (last or (type(w) == "number" and w > 0) or (type(h) == "number" and h > 0)) then
-		script(frame, w, h)
+		if rawget(_G, "LATE_SIZES") then rawset(frame, "_sizeUnseen", true) else script(frame, w, h) end
 	end
 	return true
 end
