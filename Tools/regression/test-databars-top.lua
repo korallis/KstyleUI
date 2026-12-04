@@ -313,15 +313,19 @@ do
 	near(anchoredBottom, droppedBottom, pixel)
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
+-- Layout reads every field of the strip in Frames from the plain key, so a Frames-prefixed entry moves nothing.
 for _, case in ipairs({
-	{ "databars.strip", { height = "24" } },
-	{ "frames:databars.strip", { height = "24" } },
-	{ "databars.strip", { anchor = 5, x = "0", y = true, width = "wide", height = "24", shown = false } },
-	{ "databars.strip", { height = 1000000 } },
-	{ "databars.strip", { height = 40 }, 30 },
-	{ "databars.strip", { height = 5000 }, 790 },
+	{ { ["databars.strip"] = { height = "24" } } },
+	{ { ["frames:databars.strip"] = { height = "24" } } },
+	{ { ["databars.strip"] = { anchor = 5, x = "0", y = true, width = "wide", height = "24", shown = false } } },
+	{ { ["databars.strip"] = { height = 1000000 } } },
+	{ { ["databars.strip"] = { height = 40 } }, 30 },
+	{ { ["databars.strip"] = { height = 5000 } }, 790 },
+	{ { ["frames:databars.strip"] = { height = 5000 } } },
+	{ { ["databars.strip"] = { height = 40 }, ["frames:databars.strip"] = { height = 5000, y = -50 } }, 30 },
 }) do
-	local key, entry, want = case[1], case[2], case[3] or 22
+	local layout, want = case[1], case[2] or 22
+	local key = next(layout)
 	local env, K = D.New({ width = 1920, height = 1080 })
 	K.Options.Write("HudStyle", "style", "frames")
 	K.Options.Write("DataBars", "strip.height", 32)
@@ -329,7 +333,7 @@ for _, case in ipairs({
 	frame:SetSize(100, 40)
 	K.Layout.Register(frame, "minimap.main", { anchor = "TOPRIGHT", x = -33, y = -155 })
 	local payload = assert(K.Store.Decode(K.Store.Export()))
-	payload.layout = { [key] = entry }
+	payload.layout = layout
 	assert(K.Store.Import(D.CoreEnv.CraftLua(payload), "Malformed"), "a layout entry of the wrong types still imports")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "an imported " .. key .. " of the wrong types must not stop reapplying the layout: " .. tostring(env._errors[1]))
 	near(K.Setup.Layouts.TopInset(), want)

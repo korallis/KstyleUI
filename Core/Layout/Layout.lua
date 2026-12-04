@@ -656,6 +656,11 @@ local function PresetLoops(key, target, style, layouts)
 	return false
 end
 
+local function PresetSets(el, over, field)
+	local opt = STYLED_OPT[field]
+	return over[field] ~= nil and (not opt or el.opts[opt])
+end
+
 local function StyleDefault(el)
 	local d = Copy(el.base)
 	local position = el.opts.defaultPosition and el.opts.defaultPosition()
@@ -678,8 +683,7 @@ local function StyleDefault(el)
 	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
-			local opt = STYLED_OPT[field]
-			local applies = over[field] ~= nil and (not opt or el.opts[opt])
+			local applies = PresetSets(el, over, field)
 			if applies then
 				d[field] = over[field]
 			end
@@ -1820,9 +1824,18 @@ function Layout.NearestPosition(key, left, bottom, w, h)
 	return SavedPosition(elements[key], left, bottom, w, h)
 end
 
-function Layout.CheckSaved(key, field, value)
+function Layout.SavedField(key, field, style)
 	local el, check = elements[key], CHECK[field]
-	if el and check then
+	if not (el and check) then
+		return nil
+	end
+	local layouts = ns.Setup and ns.Setup.Layouts
+	local over = style ~= "frames" and layouts and layouts.Style and layouts.Style(Layout.Setting("preset"), key, style)
+	local always = STYLED[field]
+	local styled = over and (always or always ~= nil and PresetSets(el, over, field))
+	local entry = Entry(styled and style .. ":" .. key or key)
+	local value = entry and entry[field]
+	if value ~= nil then
 		return (check(el, value, false))
 	end
 end

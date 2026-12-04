@@ -2286,11 +2286,8 @@ function Layouts.DataBarDock(name, class, style)
 	return { anchor = xp.anchor, x = xp.x, y = xp.y - Layouts.DOCK_DROP, width = xp.width or COLUMN, height = 12 }
 end
 
-local function StripField(entry, field)
-	local value = entry[field]
-	if value ~= nil then
-		return ns.Layout.CheckSaved("databars.strip", field, value)
-	end
+local function StripField(field, style)
+	return ns.Layout.SavedField("databars.strip", field, style)
 end
 
 local function Offset(value)
@@ -2309,13 +2306,11 @@ function Layouts.DataBarHeight(style)
 end
 
 function Layouts.DataBarPosition(style)
-	local saved = ns.Store.IsLoaded() and ns.Store.Layout() or {}
-	local entry = saved[(style or (ns.HudStyle and ns.HudStyle.Current() or "frames")) .. ":databars.strip"] or saved["databars.strip"]
-	if type(entry) ~= "table" then entry = {} end
+	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
 	return {
-		anchor = StripField(entry, "anchor") or "TOP",
-		x = Offset(StripField(entry, "x")), y = Offset(StripField(entry, "y")),
-		width = StripField(entry, "width"), height = StripField(entry, "height"), shown = StripField(entry, "shown"),
+		anchor = StripField("anchor", style) or "TOP",
+		x = Offset(StripField("x", style)), y = Offset(StripField("y", style)),
+		width = StripField("width", style), height = StripField("height", style), shown = StripField("shown", style),
 	}
 end
 
