@@ -113,6 +113,8 @@ The window opens on `BANKFRAME_OPENED`, and on `PLAYER_INTERACTION_MANAGER_FRAME
 
 - Turning the module on during a visit leaves Blizzard's bank for that visit and hides it when the visit ends.
 - Turning the module off during a visit ends the visit and gives Blizzard its bank back when `BANKFRAME_CLOSED` arrives.
+- Turning the module off ends the visit for Bags under either Replace bank setting, so a visit that closes while the module is off does not leave Bags pausing stack merging after it comes back on (`test-bags-parity.lua`).
+- Sort, Deposit all and Keep gold queued in combat belong to the visit they were clicked in: each `BANKFRAME_OPENED` starts a new visit, and queued work runs only while that same visit lasts (`test-bags-bank.lua`).
 - With Replace bank off, Blizzard's bank stays. A change to Replace bank takes effect after `/reload`, and the module asks for one.
 
 ## Other characters' counts and bags
