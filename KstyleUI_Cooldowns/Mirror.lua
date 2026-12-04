@@ -24,7 +24,7 @@ local lists, scratch, shown, sources, fresh = {}, {}, {}, {}, {}
 local running = false
 local pending = false
 local retries = 0
-local auraQueued, auraOwed = false, false
+local auraQueued, auraOwed, aurasFrozen = false, false, false
 local auraUnits
 local trackedSpells, foundAuras = {}, { player = {}, target = {} }
 local merged = { essential = {}, utility = {} }
@@ -57,17 +57,26 @@ local function Native(group)
 	Place(group)
 end
 
+local function ApplyPath(group, path)
+	local row, mirrored = rows[group], path == "mirror"
+	if row then
+		if group == "utility" then Tray.Sync(row, mirrored) end
+		if mirrored then row:Apply(Settings.current[group]) end
+		row.holder:SetShown(mirrored)
+		row.content:SetShown(mirrored)
+	end
+	if mirrored then
+		Viewers.Fade(group)
+	else
+		Viewers.Unfade(group)
+		if path == "reskin" then Native(group) end
+	end
+	if row then K.Layout.SetLive(KEYS[group], mirrored) end
+end
+
 local function Fail(group, why)
 	if Path.Fail(group, why) then
-		local row = rows[group]
-		if row then
-			row.content:Hide()
-			if group == "utility" then Tray.Sync(row, false) end
-		end
-		Viewers.Unfade(group)
-		if Path.Get(group) == "reskin" then
-			Native(group)
-		end
+		ApplyPath(group, Path.Get(group))
 		if group == "bars" then Mirror.Custom() end
 	end
 end
@@ -975,9 +984,14 @@ local function Index()
 	ListenAuras(target)
 end
 
+local function AurasFrozen()
+	aurasFrozen = aurasFrozen or Auras.Secret()
+	return aurasFrozen
+end
+
 local function RefreshAuras()
-	if Auras.Secret() then
-		ns.LogOnce("auras-secret", "aura data is secret; the tracked buff mirror keeps its last state until it is readable")
+	if AurasFrozen() then
+		ns.LogOnce("auras-secret", "aura data is secret; the tracked buff mirror keeps its last state until the restriction changes and it is readable")
 		Owe()
 		return
 	end
@@ -1000,11 +1014,16 @@ end
 
 local function RequestAuras()
 	auraOwed = true
-	if auraQueued or not running or auraUnits == nil then
+	if auraQueued or aurasFrozen or not running or auraUnits == nil then
 		return
 	end
 	auraQueued = true
 	C_Timer.After(0, RunAuras)
+end
+
+local function Thaw()
+	aurasFrozen = false
+	RequestAuras()
 end
 
 local function Unreadable()
@@ -1083,10 +1102,9 @@ local function Touches(unit, info)
 end
 
 function OnUnitAura(_, unit, info)
-	if auraQueued then
-		return
-	end
-	if auraOwed or Auras.Secret() or Touches(unit, info) then
+	if AurasFrozen() then
+		Owe()
+	elseif not auraQueued and (auraOwed or Touches(unit, info)) then
 		RequestAuras()
 	end
 end
@@ -1100,7 +1118,7 @@ end
 local function Assign(group)
 	if COOLDOWN_GROUPS[group] then
 		AssignCooldowns(rows[group], Merged(group))
-	elseif Auras.Secret() then
+	elseif AurasFrozen() then
 		Owe()
 		if group == "bars" then AssignAuras(rows.bars) end
 	else
@@ -1571,7 +1589,9 @@ local EVENTS = {
 
 local function Restart()
 	if running then
+		local frozen = aurasFrozen
 		Mirror.Stop()
+		aurasFrozen = frozen
 		Mirror.Start()
 	end
 end
@@ -1637,16 +1657,9 @@ function Mirror.Start()
 		if path == "mirror" then
 			mirrored = true
 			aurasMirrored = aurasMirrored or Settings.AURA_GROUPS[group] == true
-			local row = Build(group)
-			if group == "utility" then Tray.Sync(row, Live(group)) end
-			row:Apply(Settings.current[group])
-			row.holder:Show()
-			row.content:Show()
-			Viewers.Fade(group)
-		elseif path == "reskin" then
-			Native(group)
+			Build(group)
 		end
-		if rows[group] then K.Layout.SetLive(KEYS[group], path == "mirror") end
+		ApplyPath(group, path)
 	end
 	if mirrored then
 		for event, fn in pairs(EVENTS) do
@@ -1660,6 +1673,9 @@ function Mirror.Start()
 		auraUnits = "both"
 		K.Events.RegisterUnit(MODULE, "UNIT_AURA", OnUnitAura, "player", "target")
 		K.Events.Register(MODULE, "PLAYER_TARGET_CHANGED", OnTargetChanged)
+		K.Events.Register(MODULE, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
+	else
+		aurasFrozen = false
 	end
 	K.Events.Register(MODULE, "CVAR_UPDATE", OnViewer)
 	K.Events.Register(MODULE, "VARIABLES_LOADED", OnViewer)
@@ -1680,7 +1696,7 @@ function Mirror.Stop()
 	running = false
 	pending = false
 	swingStart, swingLate, swingStamp = nil, false, swingStamp + 1
-	auraUnits = nil
+	auraUnits, aurasFrozen = nil, false
 	K.Widgets.OnActionPress(nil)
 	K.Widgets.OnActionKeys(nil)
 	Release()

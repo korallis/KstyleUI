@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -15,6 +15,7 @@ local TOASTS = { loot = { "SHOW_LOOT_TOAST", "SHOW_LOOT_TOAST_UPGRADE", "SHOW_LO
 local HOLD = { "MerchantFrame", "MailFrame", "BankFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame", "LootFrame" }
 
 local muted, logging, hooked = false, false, false
+local visit, declined
 local movieToken, rollsToken, logToken, waiting = 0, 0, 0
 local LOG_GRACE = 30
 local toasted, stuck, hooks = {}, {}, {}
@@ -41,17 +42,33 @@ local function Reset(_, text)
 	if channel and type(send) == "function" then send(text, channel) end
 end
 
+local function Visit(inside)
+	if not ns.True(inside) then return nil end
+	local id = type(GetInstanceInfo) == "function" and ns.Number((select(8, GetInstanceInfo())))
+	return id or true
+end
+
+local function Moved(from, to)
+	return to == nil or from ~= true and to ~= true and from ~= to
+end
+
 local function Check(now)
 	if type(LoggingCombat) ~= "function" or type(IsInInstance) ~= "function" then return end
 	if not hooked then
 		hooked = true
-		hooksecurefunc("LoggingCombat", function(on) if on ~= nil then logging = false end end)
+		hooksecurefunc("LoggingCombat", function(on) if on ~= nil then logging, declined = false, on == false and visit or nil end end)
 	end
 	local inside, kind = IsInInstance()
+	visit = Visit(inside)
+	if declined and (Moved(declined, visit) or not (ns.running and ns.Get("autoLog"))) then
+		declined = nil
+	elseif declined == true then
+		declined = visit
+	end
 	local where = ns.Get("autoLogWhere")
 	local want = ns.running and ns.Get("autoLog") and ns.True(inside) and not ns.IsSecret(kind) and (where == "all" or kind == where or where == "both" and (kind == "raid" or kind == "party"))
 	if want then logToken = logToken + 1 end
-	if want and not logging and not ns.True(LoggingCombat()) then
+	if want and not logging and not declined and not ns.True(LoggingCombat()) then
 		LoggingCombat(true)
 		logging = true
 		if ns.Get("autoLogNotice") then K.Print(L["Combat log started."]) end
@@ -66,7 +83,7 @@ local function Check(now)
 		end
 		logToken = logToken + 1
 		LoggingCombat(false)
-		logging = false
+		logging, declined = false, nil
 		if ns.Get("autoLogNotice") then K.Print(L["Combat log stopped."]) end
 	end
 end
@@ -114,25 +131,41 @@ local function Warbound(id)
 	return ns.Get("openSkipWarbound") and (type(C_Item) ~= "table" or ns.Ask(C_Item.IsItemBindToAccount, id) ~= false)
 end
 
+local function Holds(bags, attempt)
+	local info = bags.GetContainerItemInfo(attempt.bag, attempt.slot)
+	return type(info) == "table" and ns.Number(info.itemID) == attempt.id and ns.Number(info.stackCount) == attempt.count
+end
+
+local function ForgetChanged(bags)
+	if opened and not Holds(bags, opened) then opened = nil end
+	for _, slots in pairs(stuck) do
+		for slot, attempt in pairs(slots) do
+			if not Holds(bags, attempt) then slots[slot] = nil end
+		end
+	end
+end
+
 local function Open()
 	local bags = C_Container
 	if not (ns.running and ns.Get("autoOpen")) or type(bags) ~= "table" or type(bags.GetContainerItemInfo) ~= "function" or type(bags.UseContainerItem) ~= "function"
-		or type(bags.GetContainerNumSlots) ~= "function" or ns.Ask(InCombatLockdown) ~= false then return end
+		or type(bags.GetContainerNumSlots) ~= "function" then return end
+	ForgetChanged(bags)
+	if ns.Ask(InCombatLockdown) ~= false then return end
 	for _, name in ipairs(HOLD) do
 		local frame = _G[name]
 		if type(frame) == "table" and ns.True(frame:IsShown()) then return end
 	end
 	if opened then
-		local info = bags.GetContainerItemInfo(opened[1], opened[2])
-		if type(info) == "table" and ns.Number(info.itemID) == opened[3] and ns.Number(info.stackCount) == opened[4] then stuck[opened[3]] = true end
+		stuck[opened.bag] = stuck[opened.bag] or {}
+		stuck[opened.bag][opened.slot] = opened
 		opened = nil
 	end
 	for bag = 0, ns.Number(NUM_BAG_SLOTS) or 4 do
 		for slot = 1, ns.Number(bags.GetContainerNumSlots(bag)) or 0 do
 			local info = bags.GetContainerItemInfo(bag, slot)
 			local id = type(info) == "table" and ns.Number(info.itemID)
-			if id and not stuck[id] and ns.True(info.hasLoot) and not ns.IsSecret(info.isLocked) and info.isLocked == false and not Warbound(id) then
-				opened = { bag, slot, id, ns.Number(info.stackCount) }
+			if id and not (stuck[bag] and stuck[bag][slot]) and ns.True(info.hasLoot) and not ns.IsSecret(info.isLocked) and info.isLocked == false and not Warbound(id) then
+				opened = { bag = bag, slot = slot, id = id, count = ns.Number(info.stackCount) }
 				bags.UseContainerItem(bag, slot)
 				return
 			end
@@ -216,7 +249,7 @@ local function Sync()
 		end
 	end
 	if muted or ns.Get("hideScreenshot") then Screenshot() end
-	if logging or ns.Get("autoLog") then Check() end
+	if logging or declined or ns.Get("autoLog") then Check() end
 	Toasts()
 	if ns.running and ns.Get("rollsClose") > 0 then Hook("rolls", GroupLootHistoryFrame, Rolls) end
 	if ns.running and ns.Get("skipCinematics") and not ns.Get("skipAuto") then

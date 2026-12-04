@@ -452,7 +452,7 @@ local function ChipStyle(ctx)
 	end
 end
 
-local function ApplyChip(desc, filter, candidates)
+local function ApplyChip(desc)
 	local chip = desc.chip
 	if not chip then
 		return
@@ -461,14 +461,20 @@ local function ApplyChip(desc, filter, candidates)
 	local corner = Model.LastCell(ctx.group.growth)
 	Overflow.Apply(chip, {
 		enabled = true,
-		groups = { { filter = filter, candidates = candidates, cap = Capacity(desc), labels = Model.LABELS[desc.name] } },
-		cap = Capacity(desc), cell = ctx.icon, width = ctx.icon,
+		groups = { { filter = desc.filter, candidates = desc.candidates, cap = desc.capacity, labels = Model.LABELS[desc.name] } },
+		cap = desc.capacity, cell = ctx.icon, width = ctx.icon,
 		point = corner, rel = host, relPoint = corner, x = 0, y = corner:find("BOTTOM", 1, true) and ctx.foot or 0,
 		level = host:GetFrameLevel() + CHIP_LEVEL, style = ChipStyle(ctx),
 		accent = function()
 			return Tokens.Color(EDGE_TOKENS[KIND[desc.name]])
 		end,
 	})
+end
+
+local function ApplyCapacity(desc, capacity)
+	desc.capacity = capacity
+	desc.container:SetAuraGroupMaxFrameCount(desc.name, capacity)
+	ApplyChip(desc)
 end
 
 local function ApplyGroup(desc)
@@ -478,13 +484,12 @@ local function ApplyGroup(desc)
 	if method ~= nil and direction ~= nil then
 		container:SetAuraGroupSortMethod(key, method, direction)
 	end
-	local filter, candidates = Filter(desc), Candidates(desc)
-	container:SetAuraGroupFilterString(key, filter)
-	container:SetAuraGroupMaxFrameCount(key, Capacity(desc))
+	desc.filter, desc.candidates = Filter(desc), Candidates(desc)
+	container:SetAuraGroupFilterString(key, desc.filter)
 	if type(container.SetAuraGroupCandidateFilters) == "function" then
-		container:SetAuraGroupCandidateFilters(key, candidates)
+		container:SetAuraGroupCandidateFilters(key, desc.candidates)
 	end
-	ApplyChip(desc, filter, candidates)
+	ApplyCapacity(desc, Capacity(desc))
 end
 
 local function Init(desc, button)
@@ -755,16 +760,22 @@ local HANDLERS = {
 local function ApplyEnchants()
 	enchantsQueued = false
 	local desc = groups.buffs
-	if running and desc and not desc.failed then
-		K.Call(ApplyGroup, desc)
+	if not (running and desc and not desc.failed) then
+		return
+	end
+	local capacity = Capacity(desc)
+	if capacity ~= desc.capacity then
+		K.Call(ApplyCapacity, desc, capacity)
 	end
 end
 
 local function OnEnchant()
-	if not enchantsQueued then
-		enchantsQueued = true
-		C_Timer.After(0, ApplyEnchants)
+	local desc = groups.buffs
+	if enchantsQueued or not desc or desc.failed or EnchantSlots(desc) == 0 then
+		return
 	end
+	enchantsQueued = true
+	C_Timer.After(0, ApplyEnchants)
 end
 
 local function OnTracked()

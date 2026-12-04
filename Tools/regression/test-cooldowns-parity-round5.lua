@@ -193,8 +193,8 @@ do
 	assert(#W.Calls(cd.status, "SetTimerDuration") > timed, "its cooldown bar still follows its events")
 	env.SetCombat(false)
 	env._cdm.secretAuras = nil
-	Fire(env, "UNIT_AURA", "player", { isFullUpdate = true })
-	assert(Spells(row) == "4001,1002,1001", "the next readable refresh applies the change")
+	Fire(env, "ADDON_RESTRICTION_STATE_CHANGED")
+	assert(Spells(row) == "4001,1002,1001", "the refresh when the restriction lifts applies the change")
 	Clean(env, K, "restricted auras")
 end
 
