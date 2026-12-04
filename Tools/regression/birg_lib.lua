@@ -308,6 +308,7 @@ Birg.SECRET_FILES = {
 	"KstyleUI_Minimap/Settings.lua",
 	"KstyleUI_UnitFrames/Auras.lua",
 	"KstyleUI_UnitFrames/CastBar.lua",
+	"KstyleUI_UnitFrames/CastForms.lua",
 	"KstyleUI_UnitFrames/Dispel.lua",
 	"KstyleUI_UnitFrames/Format.lua",
 	"KstyleUI_UnitFrames/Frames.lua",
