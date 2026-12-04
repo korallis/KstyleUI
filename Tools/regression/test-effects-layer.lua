@@ -240,6 +240,12 @@ do
 	local held = E.Claim("hub", P.lowHealth, Stop("b"))
 	Fire(1)
 	assert(E.Holder("hub") == P.lowHealth and E.Release("hub", held), "a timer never frees a claim it did not make")
+	for i = 1, 8 do E.ClaimFor("flare", P.ready, 2, Stop("long " .. i)) end
+	E.ClaimFor("flare", P.ready, 0.2, Stop("short"))
+	Fire(#pending)
+	assert(E.Holder("flare") == nil and stops[#stops] == "short", "a short claim frees its place on its own timer while older, longer timers wait")
+	while #pending > 0 do Fire(1) end
+	assert(E.Holder("flare") == nil, "the replaced claims' timers leave the free place alone")
 
 	env.RunTimers()
 	local anchor = env.CreateFrame("Frame", nil, env.UIParent)

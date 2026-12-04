@@ -115,16 +115,9 @@ function Effects.Release(place, token)
 	return true
 end
 
-local RING = 8
-
-local function Expire(place, rec, slot)
-	slot.waiting = slot.waiting - 1
-	if slot.waiting > 0 or slot.token ~= rec.token then
-		return
-	end
-	local stop = rec.stop
-	Effects.Release(place, rec.token)
-	if stop then
+local function Expire(place, token)
+	local stop = places[place].stop
+	if Effects.Release(place, token) and stop then
 		stop()
 	end
 end
@@ -134,23 +127,9 @@ function Effects.ClaimFor(place, priority, seconds, stop)
 	if not token then
 		return nil
 	end
-	local rec = places[place]
-	local slots = rec.slots
-	if not slots then
-		slots = {}
-		for i = 1, RING do
-			local slot = { waiting = 0 }
-			slot.expire = function()
-				Expire(place, rec, slot)
-			end
-			slots[i] = slot
-		end
-		rec.slots, rec.next = slots, 0
-	end
-	rec.next = rec.next % RING + 1
-	local slot = slots[rec.next]
-	slot.token, slot.waiting = token, slot.waiting + 1
-	C_Timer.After(seconds, slot.expire)
+	C_Timer.After(seconds, function()
+		Expire(place, token)
+	end)
 	return token
 end
 
