@@ -621,4 +621,24 @@ do
 	clean(env, K)
 end
 
+-- A compact window refresh reads each slot from the client once, with New items only on or off. (The
+-- other characters' count scan reads the bags again half a second later, on its own timer.)
+for _, newOnly in ipairs({ false, true }) do
+	local env, K = new({ enabled = true, compactBags = true, recentItems = true, recentNewOnly = newOnly },
+		{ bags = { [0] = { size = 4, items = { Item("cloth"), Item("ring"), Item("potion") } } } })
+	local reads, read = {}, env.C_Container.GetContainerItemInfo
+	env.C_Container.GetContainerItemInfo = function(bag, id)
+		local key = bag .. ":" .. id
+		reads[key] = (reads[key] or 0) + 1
+		return read(bag, id)
+	end
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	for id = 1, 4 do
+		local count = reads["0:" .. id] or 0
+		assert(count == 1, "recentNewOnly " .. tostring(newOnly) .. ": the window reads slot 0:" .. id .. " once per refresh, got " .. count)
+	end
+	env.RunTimers()
+	clean(env, K)
+end
+
 print("bags parity ok: labels, sections, list, window, footer, auto open, warband gold and preview")

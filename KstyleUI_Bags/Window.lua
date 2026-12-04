@@ -21,6 +21,7 @@ local BIND_LABELS = { [2] = L["BoE"], [9] = L["WuE"] }
 local COPPER_PER_SILVER, SILVER_PER_GOLD = 100, 100
 local STRATA = "MEDIUM"
 local windows = {}
+local readPasses = 0
 local ANCHOR_FRACTIONS = {
 	TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
 	LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
@@ -358,6 +359,15 @@ function Window:Adopt(home, slot)
 	end
 end
 
+function Window:Read(slot)
+	local pass = self.readPass
+	if not pass or slot.readPass ~= pass then
+		slot.readPass = pass
+		Data.Read(slot.bag, slot.id, slot.record)
+	end
+	return slot.record
+end
+
 function Window:Sort(section)
 	local groups = section.groups
 	for _, group in pairs(groups) do
@@ -388,7 +398,7 @@ function Window:Sort(section)
 	if o.recent and Settings.Get("recentNewOnly") then
 		o.carried = {}
 		for _, slot in ipairs(section.order) do
-			local record = Data.Read(slot.bag, slot.id, slot.record)
+			local record = self:Read(slot)
 			if not record.isNew and record.itemID then
 				o.carried[record.itemID] = true
 			end
@@ -402,7 +412,7 @@ function Window:Sort(section)
 	local packed = Settings.Get("emptySlots") == "packed"
 	local families, stacks, merged, recent = {}, {}, {}, {}
 	for _, slot in ipairs(section.order) do
-		local record = Data.Read(slot.bag, slot.id, slot.record)
+		local record = self:Read(slot)
 		slot.shownCount = nil
 		local out = pinned and record.itemID and pinned[record.itemID]
 		local key, label, rank, category = self:Key(record, o, ranks, labels)
@@ -567,10 +577,10 @@ function Window:EnsurePins(section)
 	return order
 end
 
-local function Bottom(order, up)
+local function Bottom(win, order, up)
 	local rest, n = {}, 0
 	for _, slot in ipairs(order) do
-		if (not Data.Read(slot.bag, slot.id, slot.record).empty) == up then
+		if (not win:Read(slot).empty) == up then
 			n = n + 1
 			order[n] = slot
 		else
@@ -618,7 +628,7 @@ function Window:Ensure(section)
 					bagSlots[slotID] = slot
 				end
 			end
-			if slot and pinned and pinned[Data.Read(bag, slotID, slot.record).itemID] then
+			if slot and pinned and pinned[self:Read(slot).itemID] then
 				section.hidden = section.hidden + 1
 				if Widgets.MayMove(slot.button) then
 					slot.button:Hide()
@@ -645,7 +655,7 @@ function Window:Ensure(section)
 		end
 	end
 	if Settings.Get("sortBottom") and not self.remoteData and (self.view == "bags" or not self:Grouped(section)) then
-		Bottom(order, Data.GROWTH[Settings.Get("growth")][2])
+		Bottom(self, order, Data.GROWTH[Settings.Get("growth")][2])
 	end
 	if groups then
 		self:Sort(section)
@@ -1057,7 +1067,7 @@ end
 local slotLabels = {}
 
 function Window:UpdateSlot(slot)
-	local record = Data.Read(slot.bag, slot.id, slot.record)
+	local record = self:Read(slot)
 	local level = not record.empty and Settings.Get("showItemLevel") and Data.ItemLevel(record) or nil
 	local o, extra = self.opts, nil
 	if o.labels then
@@ -1218,6 +1228,8 @@ function Window:Refresh(force)
 		self.sections[#self.sections + 1], self.pinSection = section, section
 		table.insert(self.placed, 1, section)
 	end
+	readPasses = readPasses + 1
+	self.readPass = readPasses
 	for _, section in ipairs(self.sections) do
 		self:Ensure(section)
 	end
@@ -1230,6 +1242,7 @@ function Window:Refresh(force)
 			self:UpdateSlot(slot)
 		end
 	end
+	self.readPass = nil
 	self:UpdateFooter()
 	self:UpdateDropTargets()
 end
