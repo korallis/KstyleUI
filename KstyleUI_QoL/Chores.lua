@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside stays off until that visit ends or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -15,6 +15,7 @@ local TOASTS = { loot = { "SHOW_LOOT_TOAST", "SHOW_LOOT_TOAST_UPGRADE", "SHOW_LO
 local HOLD = { "MerchantFrame", "MailFrame", "BankFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame", "LootFrame" }
 
 local muted, logging, hooked = false, false, false
+local visiting, declined = false, false
 local movieToken, rollsToken, logToken, waiting = 0, 0, 0
 local LOG_GRACE = 30
 local toasted, stuck, hooks = {}, {}, {}
@@ -45,13 +46,14 @@ local function Check(now)
 	if type(LoggingCombat) ~= "function" or type(IsInInstance) ~= "function" then return end
 	if not hooked then
 		hooked = true
-		hooksecurefunc("LoggingCombat", function(on) if on ~= nil then logging = false end end)
+		hooksecurefunc("LoggingCombat", function(on) if on ~= nil then logging, declined = false, visiting and on == false end end)
 	end
 	local inside, kind = IsInInstance()
 	local where = ns.Get("autoLogWhere")
 	local want = ns.running and ns.Get("autoLog") and ns.True(inside) and not ns.IsSecret(kind) and (where == "all" or kind == where or where == "both" and (kind == "raid" or kind == "party"))
-	if want then logToken = logToken + 1 end
-	if want and not logging and not ns.True(LoggingCombat()) then
+	visiting = want
+	if want then logToken = logToken + 1 else declined = false end
+	if want and not logging and not declined and not ns.True(LoggingCombat()) then
 		LoggingCombat(true)
 		logging = true
 		if ns.Get("autoLogNotice") then K.Print(L["Combat log started."]) end
@@ -216,7 +218,7 @@ local function Sync()
 		end
 	end
 	if muted or ns.Get("hideScreenshot") then Screenshot() end
-	if logging or ns.Get("autoLog") then Check() end
+	if logging or declined or ns.Get("autoLog") then Check() end
 	Toasts()
 	if ns.running and ns.Get("rollsClose") > 0 then Hook("rolls", GroupLootHistoryFrame, Rolls) end
 	if ns.running and ns.Get("skipCinematics") and not ns.Get("skipAuto") then
