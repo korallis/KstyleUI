@@ -4602,7 +4602,7 @@ ns.Locale.Add({
 	["The fill texture of the health bar."] = "Die F\195\188lltextur des Gesundheitsbalkens.",
 	["The first-run setup is not available yet."] = "Die Ersteinrichtung ist noch nicht verf\195\188gbar.",
 	["The font of charge and stack counts."] = "Die Schrift der Aufladungs- und Stapelanzahl.",
-	["The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face."] = "Die Schrift der Chatnachrichten und des Eingabefelds, sofern es keine eigene hat. Reiter nutzen die Titelschrift.",
+	["The font of chat messages, the loot feed's names and the edit box unless it has its own."] = "Die Schrift der Chatnachrichten, der Namen in der Beuteanzeige und des Eingabefelds, sofern es keine eigene hat.",
 	["The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading."] = "Die Schrift f\195\188r Namensplakettenwerte, Schw\195\164chungszauber-Timer und optionalen Zaubertext. Namen verwenden die Cinzel-\195\156berschrift des Kits.",
 	["The font of skinned window titles, headers and lists."] = "Die Schrift der Titel, \195\156berschriften und Listen gestalteter Fenster.",
 	["The font of stack counts and item levels."] = "Die Schrift der Stapelanzahl und Gegenstandsstufen.",

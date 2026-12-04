@@ -4595,7 +4595,7 @@
 	"The fill texture of the health bar.",
 	"The first-run setup is not available yet.",
 	"The font of charge and stack counts.",
-	"The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face.",
+	"The font of chat messages, the loot feed's names and the edit box unless it has its own.",
 	"The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading.",
 	"The font of skinned window titles, headers and lists.",
 	"The font of stack counts and item levels.",

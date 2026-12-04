@@ -4595,7 +4595,7 @@
 	"The fill texture of the health bar.": "生命条的填充材质。",
 	"The first-run setup is not available yet.": "首次设置尚不可用。",
 	"The font of charge and stack counts.": "充能和层数的字体。",
-	"The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face.": "聊天消息的字体；输入框未单独设置时也使用它。标签页使用标题字体。",
+	"The font of chat messages, the loot feed's names and the edit box unless it has its own.": "聊天消息和战利品提示中名称的字体；输入框未单独设置时也使用它。",
 	"The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading.": "用于姓名板数值、减益计时和可选施法文字的字体。名称使用组件库的 Cinzel 标题字体。",
 	"The font of skinned window titles, headers and lists.": "美化窗口的标题、页眉和列表的字体。",
 	"The font of stack counts and item levels.": "层数和物品等级的字体。",

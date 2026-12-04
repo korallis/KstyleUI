@@ -1053,7 +1053,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Chat.<key>`.
 | `idleWake.system` | toggle | `false` | `true` or `false` | Wake on system messages | Player chat and whispers always wake the chat; these lines wake it too. |
 | `idleWake.achievements` | toggle | `false` | `true` or `false` | Wake on achievements | Player chat and whispers always wake the chat; these lines wake it too. |
 | `idleWake.npc` | toggle | `false` | `true` or `false` | Wake on NPC speech | Player chat and whispers always wake the chat; these lines wake it too. |
-| `font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Font | The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face. |
+| `font` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Font | The font of chat messages, the loot feed's names and the edit box unless it has its own. |
 | `fontSize` | slider | `-1` | 8 to 24, step 1; the default -1 means automatic, which the window shows as 12 | Text size | The size of chat messages, and of the edit box unless it has its own. |
 | `editFont` | font | `"messages"` | one of `"messages"` Message font, then choice list 3 (end of this file) | Edit box font | The font of the text you type. The default is the message font. |
 | `editFontSize` | slider | `-1` | 8 to 24, step 1; the default -1 means automatic, which the window shows as 12 | Edit box text size | The size of the text you type. The default is the message size. |

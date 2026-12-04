@@ -29,6 +29,8 @@ local function Rows(list)
 	return out
 end
 
+local LINE_FACE = ns.Tokens.FontPath("BarlowSemiBold")
+
 local ROWS = {
 	Birg = Rows({
 		{ "Crest", "placement", "free" },
@@ -115,6 +117,11 @@ local ROWS = {
 		{ "Cooldowns", "bars.height", 22 },
 		{ "Cooldowns", "bars.nameSize", 8 },
 		{ "Cooldowns", "bars.timerSize", 8 },
+		{ "Chat", "font", LINE_FACE },
+		{ "Chat", "tabFont", LINE_FACE },
+		{ "DataBars", "xp.font", LINE_FACE },
+		{ "DataBars", "rep.font", LINE_FACE },
+		{ "DataBars", "honor.font", LINE_FACE },
 	}),
 }
 

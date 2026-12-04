@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 84 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 89 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -80,7 +80,7 @@ do
 	end
 
 	local rows = Bundle.ROWS.Birg
-	assert(#rows == 84, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height and caption sizes, 84, got " .. #rows)
+	assert(#rows == 89, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height and caption sizes, and the chat's, its tabs', the experience, reputation and honour captions' line face, 89, got " .. #rows)
 	local ids = {}
 	for i, row in ipairs(rows) do
 		local id = Id(row)
@@ -100,6 +100,14 @@ do
 	-- Birg's tracked-bar caption after the bars' height, sized for the text floor so the line holds its text at every
 	-- supported screen (test-cooldowns-birg-line-screens).
 	assert(ids["Cooldowns.bars.nameSize"] == 83 and ids["Cooldowns.bars.timerSize"] == 84, "the tracked bars' caption sizes are rows 83 and 84")
+	-- The owner, 2026-12-04: everything under Birg in the line frames' faces, so the chat's message and tab fonts and the
+	-- data bars' caption fonts (the dock's clock reads the experience caption's) take the Medallions number face, which
+	-- One typeface voice makes the line frames' label face; the loot feed's names follow the chat's font.
+	local face = K.Tokens.FontPath("BarlowSemiBold")
+	for i, id in ipairs({ "Chat.font", "Chat.tabFont", "DataBars.xp.font", "DataBars.rep.font", "DataBars.honor.font" }) do
+		assert(ids[id] == 84 + i, id .. " is row " .. (84 + i) .. ", got " .. tostring(ids[id]))
+		assert(rows[ids[id]].value == face, id .. " takes the line frames' face")
+	end
 	assert(ids["DataBars.xp.line"] == 81, "DataBars.xp.line is row 81")
 	assert(ids["UnitFrames.focus.castbarHeight"] == 80, "UnitFrames.focus.castbarHeight is row 80")
 	assert(ids["Cooldowns.bars.line"] == 78, "Cooldowns.bars.line is row 78")
@@ -434,14 +442,21 @@ do
 	local env2, K2 = Boot(CoreEnv.DeepCopy(env.KstyleUIDB), { Chat = true })
 	assert(not K2.Store.Defaults("Chat"), "Chat did not load")
 	Apply(env2, K2, "DPS")
-	assert(Saved(K2).applied == "" and K2.Options.Equal(Saved(K2).marks["Chat.framing"], { value = "bare" }), "the mark for a module that did not load is kept")
+	local face = K2.Tokens.FontPath("BarlowSemiBold")
+	local chat = { ["Chat.framing"] = "bare", ["Chat.font"] = face, ["Chat.tabFont"] = face }
+	assert(Saved(K2).applied == "", "DPS wears no bundle")
+	for id, value in pairs(chat) do
+		assert(K2.Options.Equal(Saved(K2).marks[id], { value = value }), "the mark for " .. id .. ", in a module that did not load, is kept")
+	end
 	for id, mark in pairs(Saved(K2).marks) do
-		assert(id == "Chat.framing", "only the unloaded module's mark stays: " .. id .. " " .. tostring(mark))
+		assert(chat[id], "only the unloaded module's marks stay: " .. id .. " " .. tostring(mark))
 	end
 	NoErrors(env2, K2, "DPS without Chat")
 	CoreEnv.Logout(env2)
 	local env3, K3 = Boot(CoreEnv.DeepCopy(env2.KstyleUIDB))
-	assert(K3.Options.Read("Chat", "framing") == K3.Options.Default("Chat", "framing"), "chat gets its default back when its module loads again, got " .. tostring(K3.Options.Read("Chat", "framing")))
+	for _, key in ipairs({ "framing", "font", "tabFont" }) do
+		assert(K3.Options.Read("Chat", key) == K3.Options.Default("Chat", key), "chat's " .. key .. " gets its default back when its module loads again, got " .. tostring(K3.Options.Read("Chat", key)))
+	end
 	assert(Saved(K3).applied == "" and next(Saved(K3).marks) == nil, "the kept mark is settled")
 	AllDefault(K3, "Birg, DPS without Chat, Chat back")
 	NoErrors(env3, K3, "Chat back")
