@@ -514,6 +514,13 @@ local function SweepFrame(frame, skip, depth, otherAddon)
 	return count
 end
 
+local function SweepAgainOnShow(frame)
+	local entry = swept[frame]
+	if entry and (not entry.active or entry.active()) then
+		Style.Sweep(frame, { skip = entry.skip })
+	end
+end
+
 function Style.Sweep(frame, opts)
 	if type(frame) ~= "table" then
 		return 0
@@ -525,10 +532,8 @@ function Style.Sweep(frame, opts)
 		return 0
 	end
 	if opts.onShow and not Forbidden(frame) and type(frame.HookScript) == "function" and not swept[frame] then
-		swept[frame] = { skip = opts.skip }
-		frame:HookScript("OnShow", function(shown)
-			Style.Sweep(shown, { skip = swept[shown] and swept[shown].skip })
-		end)
+		swept[frame] = { skip = opts.skip, active = opts.active }
+		frame:HookScript("OnShow", SweepAgainOnShow)
 	end
 	return count
 end

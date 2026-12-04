@@ -10,11 +10,13 @@ ns.Units = Units
 
 local GUILD_SEARCH = 4
 local MAX_AURAS, MAX_BUFFS = 40, 16
-local INSPECT_GAP, INSPECT_AGE = 1.5, 300
+local INSPECT_GAP, INSPECT_AGE, INSPECT_WAIT = 1.5, 300, 10
 local INSPECT, BUFFS = "TooltipsInspect", "TooltipsBuffs"
 local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown" }
-local levels, on, pending, hover = {}, {}
+local AURA_GATES = { "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
+local levels, on, awaited, askedAt = {}, {}
 local icons, showing, stamp, buffUnit, hooked = {}, 0, 0
+local gated, frozen = false, false
 
 local function Plain(v)
 	return not Logic.IsSecret(v) and v ~= nil
@@ -146,10 +148,15 @@ function Units.AddID(tooltip, label, id)
 	Units.Pair(tooltip, label, Logic.IDText(id))
 end
 
+local function AuraPredicate()
+	local predicate = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	return type(predicate) == "function" and predicate or nil
+end
+
 local function AurasReadable()
-	local secrets = C_Secrets
-	if secrets and type(secrets.ShouldAurasBeSecret) == "function" then
-		local ok, secret = pcall(secrets.ShouldAurasBeSecret)
+	local predicate = AuraPredicate()
+	if predicate then
+		local ok, secret = pcall(predicate)
 		return ok and Plain(secret) and secret == false
 	end
 	return Logic.No(InCombatLockdown)
@@ -173,12 +180,23 @@ local function Mount(tooltip, unit)
 	end
 end
 
+local function StopWaiting()
+	if awaited then
+		awaited = nil
+		K.Events.Unregister(INSPECT, "INSPECT_READY")
+	end
+end
+
 local function Ready(_, guid)
-	local ask = pending
-	if not ask or not Plain(guid) or guid ~= ask.guid then
+	local ask = awaited
+	if GetTime() - askedAt >= INSPECT_WAIT then
+		StopWaiting()
 		return
 	end
-	K.Events.Unregister(INSPECT, "INSPECT_READY")
+	if not Plain(guid) or guid ~= ask.guid then
+		return
+	end
+	StopWaiting()
 	local current = type(UnitGUID) == "function" and UnitGUID(ask.unit)
 	local get = C_PaperDollInfo and C_PaperDollInfo.GetInspectItemLevel
 	if not Plain(current) or current ~= guid or type(get) ~= "function" then
@@ -193,21 +211,26 @@ local function Ready(_, guid)
 		if now - known.time > INSPECT_AGE then levels[old] = nil end
 	end
 	levels[guid] = { level = level, time = now }
-	if hover == guid and ns.active then
-		ns.Content.Refresh()
-	end
 end
 
 local function Inspect(unit, guid)
 	local now = GetTime()
 	local frame = InspectFrame
 	local open = type(frame) == "table" and frame:IsShown()
-	if (pending and now - pending.time < INSPECT_GAP) or not Logic.No(InCombatLockdown) or not Plain(open) or open
+	if (askedAt and now - askedAt < INSPECT_GAP) or not Logic.No(InCombatLockdown) or not Plain(open) or open
 		or type(NotifyInspect) ~= "function" or not Yes(CanInspect, unit) then
 		return
 	end
-	pending = { guid = guid, unit = unit, time = now }
+	local ask = { guid = guid, unit = unit }
+	askedAt, awaited = now, ask
 	K.Events.Register(INSPECT, "INSPECT_READY", Ready)
+	if C_Timer and type(C_Timer.After) == "function" then
+		C_Timer.After(INSPECT_WAIT, function()
+			if awaited == ask then
+				StopWaiting()
+			end
+		end)
+	end
 	NotifyInspect(unit)
 end
 
@@ -278,10 +301,15 @@ local function Faction(tooltip, unit)
 	end
 end
 
+local function BuffReadsOpen()
+	frozen = frozen or not AurasReadable()
+	return not frozen
+end
+
 local function Buffs(unit)
 	local glass, count = Style.Glass(GameTooltip), 0
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-	if glass and unit and on["buffs.shown"] and type(get) == "function" and AurasReadable() then
+	if glass and unit and on["buffs.shown"] and type(get) == "function" and BuffReadsOpen() then
 		glass.buffs = glass.buffs or CreateFrame("Frame", nil, glass)
 		for i = 1, MAX_BUFFS do
 			local ok, aura = pcall(get, unit, i, "HELPFUL")
@@ -311,26 +339,70 @@ local function Buffs(unit)
 	showing = count
 end
 
-local function OnBuffs(event, unit)
-	if event ~= "UNIT_AURA" or Plain(unit) and (unit == buffUnit or Yes(UnitIsUnit, unit, buffUnit)) then
+local function OnAuras(_, unit)
+	if Plain(unit) and (unit == buffUnit or Yes(UnitIsUnit, unit, buffUnit)) then
 		Buffs(buffUnit)
+	end
+end
+
+local function RecheckBuffs()
+	if buffUnit then
+		Buffs(buffUnit)
+	end
+end
+
+local function Activating(state)
+	local states = Enum and Enum.AddOnRestrictionState
+	return type(states) == "table" and Plain(state) and state == states.Activating
+end
+
+local function ResampleBuffs()
+	if gated then
+		frozen = not AurasReadable()
+		RecheckBuffs()
+	end
+end
+
+local function OnAuraGate(event, _, state)
+	local restriction = event == "ADDON_RESTRICTION_STATE_CHANGED"
+	if restriction and Activating(state) then
+		frozen = true
+		RecheckBuffs()
+		if C_Timer and type(C_Timer.After) == "function" then
+			C_Timer.After(0, ResampleBuffs)
+		end
+	elseif restriction or event == "PLAYER_REGEN_ENABLED" and not AuraPredicate() then
+		ResampleBuffs()
+	else
+		RecheckBuffs()
+	end
+end
+
+local function GateAuras(open)
+	if open == gated then
+		return
+	end
+	gated, frozen = open, false
+	for _, event in ipairs(AURA_GATES) do
+		if open then
+			K.Events.Register(BUFFS, event, OnAuraGate)
+		else
+			K.Events.Unregister(BUFFS, event)
+		end
 	end
 end
 
 local function Follow(unit)
 	if unit and not buffUnit then
-		K.Events.Register(BUFFS, "UNIT_AURA", OnBuffs)
-		K.Events.Register(BUFFS, "PLAYER_REGEN_DISABLED", OnBuffs)
-		K.Events.Register(BUFFS, "PLAYER_REGEN_ENABLED", OnBuffs)
+		K.Events.Register(BUFFS, "UNIT_AURA", OnAuras)
 	elseif not unit and buffUnit then
-		K.Events.UnregisterAll(BUFFS)
+		K.Events.Unregister(BUFFS, "UNIT_AURA")
 	end
 	buffUnit = unit
 	Buffs(unit)
 end
 
 local function Clear()
-	hover = nil
 	if buffUnit then
 		Follow(nil)
 	end
@@ -349,9 +421,13 @@ function Units.Restyle()
 	for _, key in ipairs(OPTIONS) do
 		on[key] = ns.active and Settings.Get(key)
 	end
+	if not on.itemLevel then
+		StopWaiting()
+	end
 	if buffUnit then
 		Follow(on["buffs.shown"] and buffUnit or nil)
 	end
+	GateAuras(on["buffs.shown"] == true)
 end
 
 function Units.Decorate(tooltip, data)
@@ -397,8 +473,6 @@ function Units.Decorate(tooltip, data)
 		Mount(tooltip, unit)
 	end
 	if tooltip == GameTooltip and on.itemLevel and type(GetTime) == "function" and Yes(UnitIsPlayer, unit) then
-		Hook()
-		hover = data.guid
 		ItemLevel(tooltip, unit, data.guid)
 	end
 	LevelLine(tooltip, unit)

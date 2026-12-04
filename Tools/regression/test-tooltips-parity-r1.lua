@@ -41,6 +41,15 @@ env.FireEvent("VARIABLES_LOADED")
 env.RunTimers()
 local tip, Get = env.GameTooltip, ns.Settings.Get
 
+-- Only Blizzard rebuilds an open tooltip, as a unit frame's or action button's UpdateTooltip does every 0.2 s
+-- (GameTooltip.lua:451-463 at 9dc84f0). A rebuild on KstyleUI's path runs Blizzard's tooltip processing tainted,
+-- which can leave the tooltip without its secret lines (GameTooltip.lua:994-997).
+local blizzardRebuild, addonRebuilds = tip.RefreshData, 0
+tip.RefreshData = function() addonRebuilds = addonRebuilds + 1 end
+local function untouched(what)
+	assert(addonRebuilds == 0, what .. " rebuilt Blizzard's tooltip on KstyleUI's path")
+end
+
 local function write(key, value)
 	assert(K.Options.Write("Tooltips", key, value) ~= false, key .. " must write")
 	env.RunTimers()
@@ -115,7 +124,9 @@ assert(#s.asks == 1, "a second hover within the gap asks no more")
 env.FireEvent("INSPECT_READY", "Player-9-9")
 assert(not find(T.Lines(tip), K.L["Item level"]), "another player's answer adds nothing")
 env.FireEvent("INSPECT_READY", "Player-1-2")
-assert(find(T.Lines(tip), K.L["Item level"]) == "71", "the answer reaches the open tooltip")
+untouched("an inspect answer")
+blizzardRebuild(tip)
+assert(find(T.Lines(tip), K.L["Item level"]) == "71", "Blizzard's next rebuild shows the answer")
 env.FireEvent("INSPECT_READY", "Player-1-2")
 lines = hover()
 assert(find(lines, K.L["Item level"]) == "71" and #s.asks == 1, "the cached level shows without asking again")
@@ -186,12 +197,59 @@ assert(#buffs() == 2, "a lost buff leaves the row")
 assert(#W.Calls(shown[1], "SetPoint") == places, "an aura change does not place the icons again")
 env.FireEvent("UNIT_AURA", "party1")
 assert(#buffs() == 2, "another unit's auras change nothing")
+-- ADDON_RESTRICTION_STATE_CHANGED fires before a restriction applies and after it ends
+-- (RestrictedActionsDocumentation.lua:96-107), so the predicate still reads false while the event is dispatched.
+local restriction, restrictions = env.Enum.AddOnRestrictionState, env.Enum.AddOnRestrictionType
 s.secretAuras = true
 env.FireEvent("PLAYER_REGEN_DISABLED")
 assert(#buffs() == 0, "secret auras in combat show no icons")
 s.secretAuras = false
 env.FireEvent("PLAYER_REGEN_ENABLED")
-assert(#buffs() == 2, "and they return after combat")
+assert(#buffs() == 0, "combat ending is not a restriction ending, so the icons wait")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
+assert(#buffs() == 2, "and return once the combat restriction ends")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+assert(#buffs() == 0, "a restriction that starts before combat hides the icons at once, with no aura event")
+s.secretAuras = true
+env.RunTimers()
+assert(#buffs() == 0, "and keeps them hidden once it applies and auras read secret")
+s.secretAuras = false
+env.FireEvent("UNIT_AURA", "mouseover")
+assert(#buffs() == 0, "an aura event does not resume reads before the restriction ends")
+env.FireEvent("PLAYER_REGEN_ENABLED")
+assert(#buffs() == 0, "nor does combat ending while auras read again")
+s.secretAuras = true
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
+assert(#buffs() == 0, "a restriction ending while auras still read secret keeps them hidden")
+tip:ClearLines()
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.PvPMatch, restriction.Inactive)
+s.secretAuras = false
+hover()
+assert(#buffs() == 0, "so does one that ends while no player tooltip is open")
+s.secretAuras = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
+assert(#buffs() == 2, "the last restriction ending shows them again, with no aura event")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.Activating)
+assert(#buffs() == 0, "any restriction hides the icons as it starts")
+env.RunTimers()
+assert(#buffs() == 2, "and one that leaves auras readable shows them again once it applies")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+tip:ClearLines()
+s.secretAuras = true
+env.RunTimers()
+s.secretAuras = false
+hover()
+assert(#buffs() == 0, "a restriction that applies while no player tooltip is open still holds the icons back")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
+assert(#buffs() == 2, "until it ends")
+local shouldBeSecret, sampled = env.C_Secrets.ShouldAurasBeSecret, 0
+env.C_Secrets.ShouldAurasBeSecret = function() sampled = sampled + 1; return shouldBeSecret() end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+write("buffs.shown", false)
+assert(sampled == 0, "a check queued as a restriction starts does nothing once Player buffs is off")
+env.C_Secrets.ShouldAurasBeSecret = shouldBeSecret
+write("buffs.shown", true)
+hover()
 write("buffs.position", "RIGHT")
 write("buffs.perRow", 1)
 write("buffs.size", 30)
@@ -210,6 +268,7 @@ s.combat = true
 hover()
 assert(#buffs() == 0, "without the secrecy predicate combat reads no auras")
 s.combat = false
+env.FireEvent("PLAYER_REGEN_ENABLED")
 hover()
 assert(#buffs() == 2, "and out of combat it does")
 write("buffs.shown", false)
@@ -315,8 +374,9 @@ env.FireEvent("INSPECT_READY", "Player-1-22")
 s.now, s.ilvl = 1400, 81.2
 player("Player-1-22")
 env.FireEvent("INSPECT_READY", "Player-1-22")
+blizzardRebuild(tip)
 local level, times = ilvl()
-assert(level == "81" and times == 1, "a fresher answer replaces the level on the open tooltip: " .. tostring(level) .. " x" .. times)
+assert(level == "81" and times == 1, "Blizzard's next rebuild replaces the level with the fresher answer: " .. tostring(level) .. " x" .. times)
 s.now = 1410
 player("Player-1-23")
 K.Modules.Disable("Tooltips")
@@ -330,6 +390,50 @@ env.FireEvent("INSPECT_READY", "Player-1-24")
 local levels = upvalue(ns.Units.Decorate, "levels")
 assert(levels and levels["Player-1-24"] and not levels["Player-1-22"], "levels older than the refresh age leave the cache")
 
+-- An unanswered inspect stops listening when Item level or the module turns off, and once its answer is overdue.
+local listening = false
+local register, unregister = K.Events.Register, K.Events.Unregister
+K.Events.Register = function(owner, event, fn)
+	if owner == "TooltipsInspect" then listening = true end
+	return register(owner, event, fn)
+end
+K.Events.Unregister = function(owner, event)
+	if owner == "TooltipsInspect" then listening = false end
+	return unregister(owner, event)
+end
+s.now = 3000
+player("Player-1-30")
+assert(listening, "an inspect waits for its answer")
+write("itemLevel", false)
+assert(not listening, "turning Item level off stops waiting")
+env.FireEvent("INSPECT_READY", "Player-1-30")
+assert(not levels["Player-1-30"], "a late answer after Item level is off is not kept")
+write("itemLevel", true)
+s.now = 3010
+player("Player-1-31")
+K.Modules.Disable("Tooltips")
+assert(not listening, "turning Tooltips off stops waiting")
+env.FireEvent("INSPECT_READY", "Player-1-31")
+assert(not levels["Player-1-31"], "a late answer after Tooltips is off is not kept")
+K.Modules.Enable("Tooltips")
+env.RunTimers()
+s.now = 3020
+player("Player-1-32")
+env.FireEvent("INSPECT_READY", "Player-9-9")
+assert(listening, "another player's answer soon after leaves the wait open")
+s.now = 3031
+env.RunTimers()
+assert(not listening, "an answer that never comes stops being awaited, with no further inspect event")
+local after = env.C_Timer.After
+env.C_Timer.After = function() end
+s.now = 3040
+player("Player-1-33")
+s.now = 3050
+env.FireEvent("INSPECT_READY", "Player-1-33")
+assert(not levels["Player-1-33"] and not listening, "an answer at the end of the wait is not kept")
+env.C_Timer.After = after
+K.Events.Register, K.Events.Unregister = register, unregister
+
 local lockdown, aurasAt = env.InCombatLockdown, env.C_UnitAuras.GetAuraDataByIndex
 local reads = 0
 env.C_UnitAuras.GetAuraDataByIndex = function(...) reads = reads + 1; return aurasAt(...) end
@@ -338,6 +442,7 @@ env.InCombatLockdown, s.now, asked, reads = nil, 2100, #s.asks, 0
 player("Player-1-25")
 assert(#s.asks == asked and reads == 0, "without InCombatLockdown nothing is inspected and no aura is read")
 env.InCombatLockdown = lockdown
+env.FireEvent("PLAYER_REGEN_ENABLED")
 local getTime, errors = env.GetTime, K.ErrorCount()
 env.GetTime = nil
 player("Player-1-26")
@@ -390,7 +495,9 @@ assert(Logic.LevelLine("60级猎人（玩家）", "%s级", true, "玩家") == "6
 write("levelColor", false)
 hover()
 write("compactLevel", false)
-assert(T.Lines(tip)[2][1] == "Level 60 Hunter (Player)", "turning Compact off restores the open tooltip at once")
+untouched("a setting change")
+blizzardRebuild(tip)
+assert(T.Lines(tip)[2][1] == "Level 60 Hunter (Player)", "Blizzard's next rebuild after turning Compact off restores the line")
 
 local sample = K.Options.Preview("Tooltips")(env.CreateFrame("Frame", nil, K.Scale.Root()))
 for key, value in pairs({ ["buffs.position"] = "TOP", ["buffs.size"] = 40, ["buffs.perRow"] = 1 }) do write(key, value) end
@@ -414,10 +521,13 @@ T.BlizzardShow(tip, true)
 assert(not find(T.Lines(tip), K.L["Item ID"]), "no ID without Shift")
 env._modifiers.shift = true
 env.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
-assert(find(T.Lines(tip), K.L["Item ID"]) == "19019", "pressing Shift on an open tooltip adds the ID")
+untouched("pressing Shift")
+blizzardRebuild(tip)
+assert(find(T.Lines(tip), K.L["Item ID"]) == "19019", "Blizzard's next rebuild while Shift is held adds the ID")
 env._modifiers.shift = false
 env.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-assert(not find(T.Lines(tip), K.L["Item ID"]), "and releasing it takes it away")
+blizzardRebuild(tip)
+assert(not find(T.Lines(tip), K.L["Item ID"]), "and the one after releasing it takes it away")
 write("idKey", "none")
 write("stackKey", "SHIFT")
 lines = item()
@@ -448,6 +558,7 @@ other.FireEvent("VARIABLES_LOADED")
 other.RunTimers()
 assert(not otherK.Modules.IsRunning("Tooltips") and value == "1" and not memory(otherK.Store.Account()), "a login with Tooltips off puts the player's Detailed tooltips back")
 
+untouched("the whole run")
 T.Check(env, snap)
 K.Modules.Disable("Tooltips")
 assert(env._cvars.UberTooltips == "1", "turning the module off puts the player's Detailed tooltips back")

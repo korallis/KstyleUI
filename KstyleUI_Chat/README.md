@@ -107,6 +107,7 @@ Tests: `Tools/regression/test-chat-format.lua` (the text helpers), `test-chat-me
 - Bounded: `historyLines` per window (default 100, 10 to 500); the oldest line goes first. Once a window's list is full, a new line takes the oldest line's place and the list's `first` field names where the oldest line now is, so one line changes one saved slot. Restoring or lowering the setting puts the list back in order, oldest first, and trims what is saved.
 - Restored once per UI load, when the chat module starts: each window gets its lines back, oldest first, through its own `AddMessage`, then one muted line, "Chat from your last session". `Messages.lua` adds no timestamp or short channel name to restored lines and does not save them twice; it lowers their coin icons as it does a new line's.
 - Off: `history = false` keeps and restores nothing, and turning it off forgets this character's lines.
+- Profiles: the lines belong to the character, not the profile, so the chat's start and a profile switch apply both settings to what is saved at once: a profile with history off forgets this character's lines and a smaller count trims them, before another line arrives. Turning the Chat module off keeps them.
 
 ## Timestamps
 

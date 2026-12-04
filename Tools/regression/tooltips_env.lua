@@ -218,6 +218,9 @@ function T.Blizzard(env)
 	env.Enum = {
 		TooltipDataType = { Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4, Currency = 5, UnitAura = 7, Mount = 10, Macro = 25 },
 		ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Artifact = 6, Heirloom = 7 },
+		-- RestrictedActionsConstantsDocumentation.lua at 9dc84f0.
+		AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 },
+		AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 },
 	}
 	local function color(r, g, b)
 		return { r = r, g = g, b = b, GetRGB = function(self) return self.r, self.g, self.b end }

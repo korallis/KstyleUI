@@ -2427,15 +2427,22 @@ local function Cleanup()
 	return true
 end
 
+function Chrome.StopCleanupWatch()
+	K.Events.Unregister(OWNER, "PLAYER_ENTERING_WORLD")
+	K.Events.Unregister(OWNER, "ADDON_LOADED")
+end
+
 local function WatchCleanup()
 	if Cleanup() then
 		return
 	end
 	local function Try()
+		if not Active() then
+			return
+		end
 		C_Timer.After(0, function()
 			if Active() and Cleanup() then
-				K.Events.Unregister(OWNER, "PLAYER_ENTERING_WORLD")
-				K.Events.Unregister(OWNER, "ADDON_LOADED")
+				Chrome.StopCleanupWatch()
 			end
 		end)
 	end

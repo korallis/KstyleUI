@@ -145,6 +145,23 @@ local _, K8, _, saved8 = Session(saved7, function(env, _, ns)
 	assert(Order(copied, 9, 13), "the copy window lists them oldest first: " .. table.concat(copied, " | "))
 end)
 
+-- A profile switch reconciles the kept lines before another line arrives: a smaller count trims them at once and a
+-- profile with history off forgets this character's lines, as turning the setting off does.
+local switching = Saved()
+switching.profiles.Short = { Chat = { enabled = true, historyLines = 1 } }
+switching.profiles.Quiet = { Chat = { enabled = true, history = false } }
+Session(switching, function(env, K)
+	for i = 1, 3 do
+		C.Say(env, env.ChatFrame1, "CHAT_MSG_GUILD", guild[i], { sender = "Thargor", guid = "Player-1-0002" })
+	end
+	assert(#Kept(K.Store.Account(), K) == 3, "three lines are kept before the switch")
+	K.Store.SetProfile("Short")
+	assert(#Kept(K.Store.Account(), K) == 1, "a profile with a smaller count trims the kept lines at once: " .. #Kept(K.Store.Account(), K))
+	K.Store.SetProfile("Quiet")
+	local history = K.Store.Account().chatHistory
+	assert(history == nil or history.characters[K.Store.CharacterKey()] == nil, "a profile with history off forgets this character's lines")
+end)
+
 -- Changed input: a full history an earlier version saved in order, then a lower and a higher line count, keep the order.
 local said = "|Hchannel:GUILD|h[G]|h |Hplayer:Thargor:42|h[|cff40c7ebThargor|r]|h: "
 saved8.account.chatHistory.characters[K8.Store.CharacterKey()].ChatFrame1 = {

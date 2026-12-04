@@ -958,6 +958,40 @@ do
 	Clean(env, rxp)
 end
 
+-- Switched off before the quest log button appears, the skin stops waiting for it; switched on, it waits again ---------
+
+do
+	local rxp
+	local env, K = S.New({ enabled = false, setup = function(env) rxp = Fake.Install(env) end })
+	local waits = {}
+	local register, unregister = K.Events.Register, K.Events.Unregister
+	function K.Events.Register(owner, event, fn)
+		if owner == "Skins.RestedXP" then waits[event] = true end
+		return register(owner, event, fn)
+	end
+	function K.Events.Unregister(owner, event)
+		if owner == "Skins.RestedXP" then waits[event] = nil end
+		return unregister(owner, event)
+	end
+	local function Waiting()
+		return waits.ADDON_LOADED == true and waits.PLAYER_ENTERING_WORLD == true
+	end
+	K.Modules.Enable("Skins")
+	env.RunTimers()
+	assert(Waiting(), "the skin waits for RestedXP's quest log button")
+	K.Options.Write("Skins", "restedXP.enabled", false)
+	assert(not waits.ADDON_LOADED and not waits.PLAYER_ENTERING_WORLD, "switched off, the skin stops waiting for the button")
+	K.Options.Write("Skins", "restedXP.enabled", true)
+	assert(Waiting(), "switched on again, the skin waits again")
+	K.Modules.Disable("Skins")
+	assert(not waits.ADDON_LOADED and not waits.PLAYER_ENTERING_WORLD, "with Skins off the skin stops waiting for the button")
+	K.Modules.Enable("Skins")
+	env.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+	env.RunTimers()
+	assert(K.Skin.IsSkinned(rxp.cleanupBtn, "Button") and not waits.ADDON_LOADED, "the button skins once it appears and the wait ends")
+	Clean(env, rxp)
+end
+
 -- Missing or renamed parts are logged once and skipped; the rest still skins --------------------------------------
 
 do

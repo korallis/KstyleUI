@@ -822,7 +822,7 @@ def.Apply = function(self)
 end
 def.OnSetting = function(self, key, value)
 	if setting then setting(self, key, value) end
-	if key == "entrances" then EntranceFilter() end
+	EntranceFilter()
 	if key == "services" then Hide(results) end
 	Refresh()
 end

@@ -70,7 +70,6 @@ local function ApplyAll()
 		Health.Restyle()
 		Anchor.Watch()
 		Detailed()
-		Content.Watch()
 	end
 end
 

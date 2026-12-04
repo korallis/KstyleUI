@@ -56,7 +56,7 @@ local function SkinPopup(popup)
 	if type(popup.ItemFrame) == "table" then
 		SkinItem(popup.ItemFrame)
 	end
-	Style.Sweep(popup, { onShow = true })
+	Style.Sweep(popup, { onShow = true, active = Skins.StillOn(KEY) })
 end
 
 local function Apply()
