@@ -197,28 +197,37 @@ assert(#buffs() == 2, "a lost buff leaves the row")
 assert(#W.Calls(shown[1], "SetPoint") == places, "an aura change does not place the icons again")
 env.FireEvent("UNIT_AURA", "party1")
 assert(#buffs() == 2, "another unit's auras change nothing")
+-- ADDON_RESTRICTION_STATE_CHANGED fires before a restriction applies and after it ends
+-- (RestrictedActionsDocumentation.lua:96-107), so the predicate still reads false while the event is dispatched.
+local restriction, restrictions = env.Enum.AddOnRestrictionState, env.Enum.AddOnRestrictionType
 s.secretAuras = true
 env.FireEvent("PLAYER_REGEN_DISABLED")
 assert(#buffs() == 0, "secret auras in combat show no icons")
 s.secretAuras = false
 env.FireEvent("PLAYER_REGEN_ENABLED")
-assert(#buffs() == 2, "and they return after combat")
--- A restriction can start before combat lockdown. ADDON_RESTRICTION_STATE_CHANGED fires before it applies and after it
--- ends (RestrictedActionsDocumentation.lua:96-107), so the predicate still reads false while the event is dispatched.
-local restriction, encounter = env.Enum.AddOnRestrictionState, env.Enum.AddOnRestrictionType.Encounter
-env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", encounter, restriction.Activating)
+assert(#buffs() == 0, "combat ending is not a restriction ending, so the icons wait")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
+assert(#buffs() == 2, "and return once the combat restriction ends")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+assert(#buffs() == 0, "a restriction that starts before combat hides the icons at once, with no aura event")
 s.secretAuras = true
 env.RunTimers()
-assert(#buffs() == 0, "a restriction that starts before combat hides the icons once it applies, with no aura event")
+assert(#buffs() == 0, "and keeps them hidden once it applies and auras read secret")
 s.secretAuras = false
 env.FireEvent("UNIT_AURA", "mouseover")
 assert(#buffs() == 0, "an aura event does not resume reads before the restriction ends")
-s.secretAuras = true
 env.FireEvent("PLAYER_REGEN_ENABLED")
-assert(#buffs() == 0, "combat ending while auras are still secret keeps them hidden")
+assert(#buffs() == 0, "nor does combat ending while auras read again")
+s.secretAuras = true
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Combat, restriction.Inactive)
+assert(#buffs() == 0, "a restriction ending while auras still read secret keeps them hidden")
 s.secretAuras = false
-env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", encounter, restriction.Inactive)
-assert(#buffs() == 2, "the restriction ending shows them again, with no aura event")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
+assert(#buffs() == 2, "the last restriction ending shows them again, with no aura event")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.Activating)
+assert(#buffs() == 0, "any restriction hides the icons as it starts")
+env.RunTimers()
+assert(#buffs() == 2, "and one that leaves auras readable shows them again once it applies")
 write("buffs.position", "RIGHT")
 write("buffs.perRow", 1)
 write("buffs.size", 30)
@@ -390,9 +399,17 @@ s.now = 3020
 player("Player-1-32")
 env.FireEvent("INSPECT_READY", "Player-9-9")
 assert(listening, "another player's answer soon after leaves the wait open")
+s.now = 3031
+env.RunTimers()
+assert(not listening, "an answer that never comes stops being awaited, with no further inspect event")
+local after = env.C_Timer.After
+env.C_Timer.After = function() end
 s.now = 3040
-env.FireEvent("INSPECT_READY", "Player-9-9")
-assert(not listening, "an answer that never comes stops being awaited")
+player("Player-1-33")
+s.now = 3051
+env.FireEvent("INSPECT_READY", "Player-1-33")
+assert(not levels["Player-1-33"] and not listening, "an answer after the wait is not kept")
+env.C_Timer.After = after
 K.Events.Register, K.Events.Unregister = register, unregister
 
 local lockdown, aurasAt = env.InCombatLockdown, env.C_UnitAuras.GetAuraDataByIndex

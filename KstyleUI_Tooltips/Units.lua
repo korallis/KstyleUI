@@ -148,10 +148,15 @@ function Units.AddID(tooltip, label, id)
 	Units.Pair(tooltip, label, Logic.IDText(id))
 end
 
+local function AuraPredicate()
+	local predicate = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	return type(predicate) == "function" and predicate or nil
+end
+
 local function AurasReadable()
-	local secrets = C_Secrets
-	if secrets and type(secrets.ShouldAurasBeSecret) == "function" then
-		local ok, secret = pcall(secrets.ShouldAurasBeSecret)
+	local predicate = AuraPredicate()
+	if predicate then
+		local ok, secret = pcall(predicate)
 		return ok and Plain(secret) and secret == false
 	end
 	return Logic.No(InCombatLockdown)
@@ -184,10 +189,11 @@ end
 
 local function Ready(_, guid)
 	local ask = awaited
+	if GetTime() - askedAt > INSPECT_WAIT then
+		StopWaiting()
+		return
+	end
 	if not Plain(guid) or guid ~= ask.guid then
-		if GetTime() - askedAt > INSPECT_WAIT then
-			StopWaiting()
-		end
 		return
 	end
 	StopWaiting()
@@ -215,8 +221,16 @@ local function Inspect(unit, guid)
 		or type(NotifyInspect) ~= "function" or not Yes(CanInspect, unit) then
 		return
 	end
-	askedAt, awaited = now, { guid = guid, unit = unit }
+	local ask = { guid = guid, unit = unit }
+	askedAt, awaited = now, ask
 	K.Events.Register(INSPECT, "INSPECT_READY", Ready)
+	if C_Timer and type(C_Timer.After) == "function" then
+		C_Timer.After(INSPECT_WAIT, function()
+			if awaited == ask then
+				StopWaiting()
+			end
+		end)
+	end
 	NotifyInspect(unit)
 end
 
@@ -342,17 +356,27 @@ local function Activating(state)
 	return type(states) == "table" and Plain(state) and state == states.Activating
 end
 
-local function OnAuraGate(event, _, state)
-	if event == "ADDON_RESTRICTION_STATE_CHANGED" and Activating(state) then
-		if C_Timer and type(C_Timer.After) == "function" then
-			C_Timer.After(0, RecheckBuffs)
-		end
-		return
-	end
-	if event ~= "PLAYER_REGEN_DISABLED" then
-		frozen = false
-	end
+local function ReopenBuffs()
+	frozen = false
 	RecheckBuffs()
+end
+
+local function OnAuraGate(event, _, state)
+	if event == "ADDON_RESTRICTION_STATE_CHANGED" then
+		if not Activating(state) then
+			ReopenBuffs()
+			return
+		end
+		frozen = true
+		RecheckBuffs()
+		if C_Timer and type(C_Timer.After) == "function" then
+			C_Timer.After(0, ReopenBuffs)
+		end
+	elseif event == "PLAYER_REGEN_ENABLED" and not AuraPredicate() then
+		ReopenBuffs()
+	else
+		RecheckBuffs()
+	end
 end
 
 local function GateAuras(open)
