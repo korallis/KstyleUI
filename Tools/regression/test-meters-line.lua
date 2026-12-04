@@ -1,4 +1,4 @@
--- test-meters-line.lua: Meters > Thin-line bars (lineBars, off by default, greyed while nameplate-style rows are off; Birg's bundle turns it on). On, every nameplate-style meter row (the live damage meter and a threat card, which share the row code with the breakdowns) draws its bar as the thin-line unit frames' 2-unit line: no edge, keyline, lit top line, shade or glass, the dark track under the fill; the name and the amount keep their faces and sizes above the line, the row shrinks to the text and the line with Birg's 22-unit rows, and threat rows still pass clicks to the world; the swing timer, attached (the default and Birg's) or not, draws a 2-unit line at the foot of its place with no inner edge and the time above its right end. Off, or with nameplate-style rows off, every row and the swing bar come back as before. Meters > Bare card (Birg's) drops the damage and threat cards' glass for the bare card's feathered backing, the rows unchanged, and gives the glass back off.
+-- test-meters-line.lua: Meters > Thin-line bars (lineBars, off by default, greyed while nameplate-style rows are off; Birg's bundle turns it on). On, every nameplate-style meter row (the live damage meter and a threat card, which share the row code with the breakdowns) draws its bar as the thin-line unit frames' 2-unit line: no edge, keyline, lit top line, shade or glass, the dark track under the fill; the name and the amount keep their faces and sizes above the line, the row shrinks to the text and the line with Birg's 22-unit rows, and threat rows still pass clicks to the world; the swing timer, attached (the default and Birg's) or not, draws a 2-unit line at the foot of its place with no inner edge and the time above its right end. Off, or with nameplate-style rows off, every row and the swing bar come back as before, the swing bar with its inner edge and the time inside it. Meters > Bare card (Birg's) drops the damage and threat cards' glass for the bare card's feathered backing, the rows unchanged, and gives the glass back off.
 local M = dofile("Tools/regression/meters_env.lua")
 
 local function near(a, b, tolerance)
@@ -148,9 +148,12 @@ assert(near(damage.rowHeight, before.damage.rowHeight) and near(threat.rowHeight
 M.Write(env, K, "lineBars", true)
 M.Write(env, K, "nameplateRows", false)
 Restyle()
+M.Tick(env)
 for which, list in pairs(LISTS) do
 	assert(not list.line and not list.rows[1].bar.lineOn, which .. ": no line without nameplate-style rows")
 end
+assert(not main.lineOn and main:GetHeight() > K.Widgets.LINE_BAR + px, "the swing bar leaves the line without nameplate-style rows")
+assert(main.innerEdgeOn and main.time:GetPoint(1) == "TOPRIGHT", "its inner edge is back and the time sits inside it again")
 M.Write(env, K, "nameplateRows", true)
 M.Write(env, K, "lineBars", false)
 Restyle()

@@ -620,6 +620,10 @@ function ns.Get(key)
 	return value
 end
 
+function ns.LineBars()
+	return ns.Get("nameplateRows") and ns.Get("lineBars")
+end
+
 function ns.Log(message)
 	K.DevTest.Log(ns.MODULE, message)
 end

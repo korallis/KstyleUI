@@ -231,6 +231,8 @@ function ns.Schema()
 		if id == "xp" then
 			rows[#rows + 1] = { type = "toggle", key = "xp.line", label = L["Thin line"], help = L["Medallions: the experience bar is a 2-unit line, like the thin-line frames."], showWhen = function()
 				return Widgets.Medallions()
+			end, disableWhen = function(settings)
+				return Get(settings, "xp").orientation == "VERTICAL"
 			end }
 			rows[#rows + 1] = { type = "toggle", key = "xp.instrumentText", label = L["Instrument experience text"], help = L["Use small muted capitals under the Medallions sockets. Off restores the original face."] }
 			rows[#rows + 1] = { type = "toggle", key = "xp.caption", label = L["Caption under the line"], help = L["Medallions: the level and rested text under the experience line."], showWhen = function()

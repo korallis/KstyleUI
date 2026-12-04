@@ -273,6 +273,39 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- A Time readout drawn as its glyph alone shows no time, so the minimap clock stays, on either bar, whether the
+-- readout or the bar's Icons choice makes it bare; with the value back the bar takes the clock again.
+do
+	local env, K, ns = D.New({ setup = M.Blizzard })
+	K.Options.Write("HudStyle", "style", "frames")
+	Load(M.Files(), env)
+	K.Modules.Enable("Minimap")
+	local clock = env._addons.KstyleUI_Minimap.Map.face.clock
+	K.Options.Write("DataBars", "strip.line", true)
+	local second = D.CoreEnv.DeepCopy(ns.Settings().strip.secondModules)
+	for _, entry in ipairs(second) do
+		entry.shown = entry.id == "time"
+	end
+	K.Options.Write("DataBars", "strip.secondModules", second)
+	for _, which in ipairs({ "first", "second" }) do
+		K.Options.Write("DataBars", "strip.second", which == "second")
+		K.Options.Write("DataBars", "strip.enabled", which == "first")
+		local item = (which == "first" and ns.Strip.view or ns.Strip.second).items.time
+		for _, bare in ipairs({ { show = "icon", icons = "off" }, { show = "bar", icons = "only" } }) do
+			local how = which .. " bar, Time " .. bare.show .. ", Icons " .. bare.icons
+			K.Options.Write("DataBars", "strip.icons", bare.icons)
+			K.Options.Write("DataBars", "strip.blocks.time.show", bare.show)
+			env.RunTimers()
+			assert(item.button:IsVisible() and item.icon:IsShown() and not item.value:IsShown(), how .. ": the readout is its glyph alone")
+			assert(clock:IsShown(), how .. ": the minimap clock stays")
+			K.Options.Write("DataBars", "strip.blocks.time.show", "both")
+			env.RunTimers()
+			assert(item.value:IsShown() and not clock:IsShown(), how .. ": with the value back the bar takes the clock")
+		end
+	end
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 do
 	local env, K = D.New({ width = 1920, height = 1080 })
 	K.Options.Write("HudStyle", "style", "frames")
