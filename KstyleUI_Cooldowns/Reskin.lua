@@ -319,6 +319,14 @@ end
 -- fill, and the bar is a 2-unit line along the slot's top from the icon's right (the slot's left when Blizzard hides
 -- the icon) to its end, with the time under its right end and the name before it, as the cast bars hold their spell.
 -- Off, the edge and Blizzard's anchors come back.
+-- The width the line's two points give it, set as well: the track's far edge rounds from GetWidth, which can still
+-- hold the bar's old width until the new points resolve.
+local function SizeLine(bar, item, icon, gap)
+	local itemWidth, iconWidth = item:GetWidth(), icon and icon:GetWidth() or 0
+	if ns.IsSecret(itemWidth) or ns.IsSecret(iconWidth) or type(itemWidth) ~= "number" or type(iconWidth) ~= "number" then return end
+	bar:SetWidth(math.max(1, itemWidth - (icon and iconWidth + gap or 0)))
+end
+
 local function LineBar(item, bar, on)
 	local edge = Widgets.BarEdge(bar)
 	edge.soft:SetShown(not on)
@@ -336,6 +344,7 @@ local function LineBar(item, bar, on)
 	local left = iconShown and { "TOPLEFT", icon, "TOPRIGHT", Widgets.Snap(item, LINE_ICON_GAP / unit), 0 } or { "TOPLEFT", item, "TOPLEFT", 0, 0 }
 	if not Hold(bar, item, { left, { "TOPRIGHT", item, "TOPRIGHT", 0, 0 } }) then return end
 	bar:SetHeight(math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR / unit)))
+	SizeLine(bar, item, iconShown and icon, iconShown and left[4] or 0)
 	local gap = Widgets.Snap(item, Settings.LINE_TEXT_GAP / unit)
 	-- The time and the name under the line, their boxes held to the slot's foot, so no text box leaves its slot.
 	Hold(bar.Duration, item, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -gap }, { "BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0 } })
