@@ -42,3 +42,22 @@ local idle = env.LiveTickers()
 env.RunTimers()
 for _ = 1, 20 do env.RunTickers() end
 assert(env.LiveTickers() == idle, "an absent native frame leaves no polling behind")
+
+-- Detaching gives Blizzard's UnitFrame the alpha it had before the fade, or the last alpha Blizzard asked for while
+-- the plate was attached, never a flat 1.
+local dimEnv, dimK = N.New()
+local dimBase = N.Base(dimEnv)
+dimBase.UnitFrame:SetAlpha(0.6)
+N.Add(dimEnv, "nameplate1", nil, { base = dimBase })
+local dimNative = dimBase.UnitFrame
+assert(dimNative:GetAlpha() == 0, "a dimmed native plate still fades")
+N.Remove(dimEnv, "nameplate1")
+assert(dimNative:GetAlpha() == 0.6, "detaching returns the native alpha from before the fade, got " .. tostring(dimNative:GetAlpha()))
+dimBase.UnitFrame = dimNative
+N.Add(dimEnv, "nameplate1", nil, { base = dimBase })
+dimNative:SetAlpha(0.4)
+assert(dimNative:GetAlpha() == 0, "Blizzard's request while attached is faded again")
+dimK.Modules.Disable("Nameplates")
+assert(dimNative:GetAlpha() == 0.4, "Disable returns the alpha Blizzard last asked for, got " .. tostring(dimNative:GetAlpha()))
+assert(#dimEnv._errors == 0, tostring(dimEnv._errors[1]))
+print("native alpha: 0.6 before the fade and 0.4 asked while attached both come back")
