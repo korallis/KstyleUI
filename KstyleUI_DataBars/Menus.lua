@@ -4,15 +4,15 @@ local _, ns = ...
 local K, L = ns.K, ns.L
 local Widgets, Tokens = K.Widgets, K.Tokens
 local floor, ceil, max, min, format = math.floor, math.ceil, math.max, math.min, string.format
+local Frame, Flag, Call = ns.GameFrame, ns.Flag, ns.QuietCall
+local MenuFade = ns.MenuFade
+local Pulsing = MenuFade.Pulsing
 
 local Menus = {}
 ns.Menus = Menus
 
 local PAD = 3
 local DOCK_LEVEL = 2
-
-local FADE_DELAY = 0.2
-local HELP_SYSTEM = "MicroButtons"
 
 local MICRO_ASPECT = 0.75
 local ICON_CROP = 0.07
@@ -66,24 +66,8 @@ Menus.GROUPS = GROUPS
 
 local bars = {}
 local entryOf = setmetatable({}, { __mode = "k" })
-local watched = setmetatable({}, { __mode = "k" })
 local queued, soon, hidden = {}, {}, {}
 local running, enabling, hooked = false, false, false
-
-local function Frame(name)
-	local frame = _G[name]
-	if type(frame) == "table" and type(frame.GetObjectType) == "function" then
-		return frame
-	end
-	return nil
-end
-
-local function Flag(value, default)
-	if ns.IsSecret(value) or value == nil then
-		return default
-	end
-	return value == true
-end
 
 local function IsTexture(region)
 	return type(region) == "table" and type(region.GetObjectType) == "function" and region:GetObjectType() == "Texture"
@@ -108,17 +92,6 @@ local function Visible(id)
 	return true
 end
 Menus.Visible = Visible
-
-local function Call(fn, ...)
-	if type(fn) ~= "function" then
-		return nil
-	end
-	local ok, a, b = pcall(fn, ...)
-	if ok then
-		return a, b
-	end
-	return nil
-end
 
 local function InvSlot(bag)
 	local slot = Call(C_Container and C_Container.ContainerIDToInventoryID, bag)
@@ -217,12 +190,6 @@ local function Portrait(entry)
 		return
 	end
 	icon:SetTexCoord(PORTRAIT_CROP, 1 - PORTRAIT_CROP, 0, 1)
-end
-
-local function Pulsing(target)
-	local pulsing = Call(target.IsPulsing, target)
-	local notified = Call(target.HasNotification, target)
-	return Flag(pulsing, false) or Flag(notified, false)
 end
 
 local function PaintMicro(entry, s)
@@ -421,7 +388,7 @@ function Menus.SetDock(id, dock, parent, size, rows, inline)
 	end
 	bar.signature = nil
 	Sync(bar)
-	Menus.Reveal()
+	MenuFade.RevealAll()
 end
 
 local function Soon(id)
@@ -537,225 +504,12 @@ local function BagTooltip(entry, tip)
 	tip:AddLine(L["Click: open this bag."], "text")
 end
 
-local function Shows(frame)
-	return frame ~= nil and Flag(Call(frame.IsShown, frame), false)
-end
-
-local function Over(frame)
-	local ok, over = pcall(frame.IsMouseOver, frame)
-	if not ok then
-		return false
-	end
-	if ns.IsSecret(over) then
-		return true
-	end
-	return over == true
-end
-
-local function Editing()
-	local layout = K.Layout
-	if type(layout.IsActive) == "function" and layout.IsActive() then
-		return true
-	end
-	local manager = Frame("EditModeManagerFrame")
-	return manager ~= nil and Flag(Call(manager.IsEditModeActive, manager), false)
-end
-
-local Reveal, RevealAll
-
-local function Inventory()
-	local element = type(K.Layout.Element) == "function" and K.Layout.Element("bags.inventory")
-	local frame = element and element.frame
-	if frame and not watched[frame] and type(frame.HookScript) == "function" then
-		watched[frame] = true
-		frame:HookScript("OnShow", function()
-			RevealAll()
-		end)
-		frame:HookScript("OnHide", function()
-			RevealAll()
-		end)
-	end
-	return frame
-end
-
-local function BagOpen()
-	local inventory = Inventory()
-	if Flag(Call(IsAnyBagOpen), false) then
-		return true
-	end
-	return Shows(inventory)
-end
-
-local function Pointed(bar)
-	for _, entry in ipairs(bar.entries) do
-		if Pulsing(entry.target) then
-			return true
-		end
-	end
-	local tips = HelpTip
-	if type(tips) ~= "table" or type(tips.IsShowingAnyInSystem) ~= "function" then
-		return false
-	end
-	local ok, showing = pcall(tips.IsShowingAnyInSystem, tips, HELP_SYSTEM)
-	return ok and Flag(showing, false)
-end
-
-local function Whole(bar)
-	local menus = ns.Settings().menus
-	return bar.inline or (type(menus) == "table" and menus.always == true) or bar.hover or Editing()
-end
-
-local function Lit(bar)
-	if Whole(bar) then
-		return true
-	end
-	if bar.id == "bags" then
-		return BagOpen()
-	end
-	return Pointed(bar)
-end
-
-local function Spotlight(bar, want)
-	if bar.id ~= "micro" then
-		return
-	end
-	local only = false
-	if not Whole(bar) then
-		for _, entry in ipairs(bar.entries) do
-			only = only or Pulsing(entry.target)
-		end
-	end
-	if not only and (not bar.spotlight or want == 0) then
-		return
-	end
-	bar.spotlight = only
-	for _, entry in ipairs(bar.entries) do
-		entry.button:SetAlpha((not only or Pulsing(entry.target)) and 1 or 0)
-	end
-	bar.glass:SetAlpha(only and 0 or 1)
-end
-
-function Reveal(bar)
-	if not bar or not running then
-		return
-	end
-	local want = Lit(bar) and 1 or 0
-	Spotlight(bar, want)
-	if bar.fadeTarget == want then
-		return
-	end
-	local content = bar.content
-	local from = content:GetAlpha()
-	if ns.IsSecret(from) or type(from) ~= "number" then
-		from = want
-	end
-	local duration = bar.fadeTarget == nil and 0 or Tokens.Duration("fade")
-	bar.fadeTarget = want
-	bar.fadeTween = K.Motion.Tween(content, "SetAlpha", from, want, duration, Tokens.Easing("fade"))
-end
-
-function RevealAll()
-	for _, id in ipairs(ORDER) do
-		Reveal(bars[id])
-	end
-end
-Menus.Reveal = RevealAll
-
-local function RevealSoon()
-	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-		C_Timer.After(0, RevealAll)
-	else
-		RevealAll()
-	end
-end
-
-local function StopWatching(bar)
-	if bar.watch then
-		bar.watch:Cancel()
-		bar.watch = nil
-	end
-end
-
-local function Unfade(bar)
-	if not bar then
-		return
-	end
-	StopWatching(bar)
-	if bar.fadeTween then
-		K.Motion.Stop(bar.fadeTween)
-		bar.fadeTween = nil
-	end
-	bar.fadeTarget, bar.hover, bar.checking = nil, false, false
-	bar.content:SetAlpha(1)
-	if bar.spotlight then
-		bar.spotlight = nil
-		for _, entry in ipairs(bar.entries) do
-			entry.button:SetAlpha(1)
-		end
-		bar.glass:SetAlpha(1)
-	end
-end
-
-local function Recheck(bar)
-	bar.checking = false
-	bar.hover = running and Over(bar.content)
-	if not bar.hover then
-		StopWatching(bar)
-	elseif not bar.watch and type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
-		bar.watch = C_Timer.NewTicker(FADE_DELAY, function()
-			if not Over(bar.content) then
-				Recheck(bar)
-			end
-		end)
-	end
-	Reveal(bar)
-end
-
-local function HoverIn(bar)
-	if not bar or not running then
-		return
-	end
-	bar.hover = true
-	Reveal(bar)
-end
-
-local function HoverOut(bar)
-	if not bar or not running or bar.checking then
-		return
-	end
-	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-		bar.checking = true
-		C_Timer.After(FADE_DELAY, function()
-			Recheck(bar)
-		end)
-	else
-		Recheck(bar)
-	end
-end
-
-local function WatchRow(bar)
-	local content = bar.content
-	content:HookScript("OnEnter", function()
-		HoverIn(bar)
-	end)
-	content:HookScript("OnLeave", function()
-		HoverOut(bar)
-	end)
-	if type(content.SetMouseMotionEnabled) ~= "function" then
-		ns.LogOnce("menus-motion", "SetMouseMotionEnabled is missing; a row comes in only under its buttons")
-		return
-	end
-	K.Combat.Queue(function()
-		content:SetMouseMotionEnabled(true)
-	end)
-end
-
 local function OnEnter(button)
 	local entry = entryOf[button]
 	if not entry or not running then
 		return
 	end
-	HoverIn(entry.bar)
+	MenuFade.HoverIn(entry.bar)
 	local tip = Widgets.Tooltip()
 	tip:SetOwner(button, "ANCHOR_TOP", 0, 0, nil, entry.bar.content)
 	K.Call(entry.bar.id == "micro" and MicroTooltip or BagTooltip, entry, tip)
@@ -768,7 +522,7 @@ local function OnLeave(button)
 		tip:Hide()
 	end
 	local entry = entryOf[button]
-	HoverOut(entry and entry.bar)
+	MenuFade.HoverOut(entry and entry.bar)
 end
 
 local function OnReceiveDrag(button)
@@ -854,7 +608,7 @@ end
 local function RepaintMicro()
 	if running then
 		Paint(bars.micro)
-		Reveal(bars.micro)
+		MenuFade.Reveal(bars.micro)
 	end
 end
 
@@ -888,7 +642,7 @@ local function Build(id)
 	glass:SetFrameLevel(content:GetFrameLevel())
 	glass.chrome = Widgets.Chrome(glass, { shape = "card", fill = "surface", popup = true })
 	local bar = { id = id, group = group, holder = holder, content = content, glass = glass, entries = {}, shown = {} }
-	WatchRow(bar)
+	MenuFade.Watch(bar)
 	for index, def in ipairs(group.buttons) do
 		local target = Frame(def.name)
 		if target then
@@ -964,23 +718,23 @@ local function InstallHooks()
 		Hook(name, SyncAll)
 	end
 	for _, name in ipairs({ "OpenBag", "CloseBag", "ToggleBag", "OpenAllBags", "CloseAllBags", "ToggleAllBags", "ToggleBackpack" }) do
-		Hook(name, RevealSoon)
+		Hook(name, MenuFade.RevealSoon)
 	end
 	local tips = HelpTip
 	if type(tips) == "table" then
 		for _, method in ipairs({ "Show", "Hide", "HideAllSystem", "Release" }) do
 			if type(tips[method]) == "function" then
-				hooksecurefunc(tips, method, RevealSoon)
+				hooksecurefunc(tips, method, MenuFade.RevealSoon)
 			end
 		end
 	end
 	if type(EventRegistry) == "table" and type(EventRegistry.RegisterCallback) == "function" then
-		EventRegistry:RegisterCallback("EditMode.Enter", RevealAll, Menus)
-		EventRegistry:RegisterCallback("EditMode.Exit", RevealAll, Menus)
+		EventRegistry:RegisterCallback("EditMode.Enter", MenuFade.RevealAll, Menus)
+		EventRegistry:RegisterCallback("EditMode.Exit", MenuFade.RevealAll, Menus)
 	end
 	for _, method in ipairs({ "Enter", "Exit" }) do
 		if type(K.Layout[method]) == "function" then
-			hooksecurefunc(K.Layout, method, RevealAll)
+			hooksecurefunc(K.Layout, method, MenuFade.RevealAll)
 		end
 	end
 end
@@ -996,6 +750,7 @@ end
 function Menus.Enable()
 	YieldMenus()
 	running = true
+	MenuFade.Start()
 	enabling = true
 	InstallHooks()
 	for _, id in ipairs(ORDER) do
@@ -1004,7 +759,7 @@ function Menus.Enable()
 		SyncBlizzard(id)
 	end
 	UpdatePortrait()
-	RevealAll()
+	MenuFade.RevealAll()
 	enabling = false
 	if ns.Strip and ns.Strip.view then
 		ns.Strip.Refresh()
@@ -1013,13 +768,13 @@ end
 
 function Menus.Disable()
 	running = false
+	MenuFade.Stop()
 	for _, id in ipairs(ORDER) do
 		local bar = bars[id]
 		if bar then
 			for _, entry in ipairs(bar.entries) do
 				OnLeave(entry.button)
 			end
-			Unfade(bar)
 			Sync(bar)
 		end
 		SyncBlizzard(id)
@@ -1036,7 +791,7 @@ function Menus.Setting(key)
 		return
 	end
 	if key == "menus.always" then
-		RevealAll()
+		MenuFade.RevealAll()
 		return
 	end
 	local id, field = key:match("^(%a+)%.(.+)$")
@@ -1082,7 +837,7 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 	UpdatePortrait()
 end)
 for _, event in ipairs({ "BAG_OPEN", "BAG_CLOSED" }) do
-	ns.Listen(event, RevealSoon)
+	ns.Listen(event, MenuFade.RevealSoon)
 end
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
 	ns.Listen(event, function()
@@ -1118,6 +873,6 @@ ns.AddPart({
 			Sync(bars[id])
 			SyncBlizzard(id)
 		end
-		RevealAll()
+		MenuFade.RevealAll()
 	end,
 })

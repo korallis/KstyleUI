@@ -35,18 +35,22 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 
 | File | What it holds |
 | --- | --- |
-| `Init.lua` | The addon table: the log, the event hub (`ns.Listen`), the callback hub (`ns.Subscribe`), the parts list and the shared defaults and schema tables |
+| `Init.lua` | The addon table: the log, the event hub (`ns.Listen`), the callback hub (`ns.Subscribe`), the parts list, the shared defaults and schema tables, and the guarded game reads the files share (`ns.GameFrame`, `ns.Flag`, `ns.QuietCall`) |
 | `Format.lua` | `ns.Format`: grouped and short numbers, percentages, bar texts, money and clock times |
 | `Sources.lua` | `ns.Sources`: experience, reputation and honour read from the game, guarded |
 | `Font.lua` | `ns.Font`: the font, size and outline of a bar's text |
 | `Bars.lua` | `ns.Bars`: the three bars, their values, ticks, text and tooltip |
 | `Blizzard.lua` | `ns.Blizzard`: fades Blizzard's status tracking bars |
 | `Strip.lua` | `ns.Strip`: the data strip, its items, ticker, clicks and tooltips |
+| `Readouts.lua` | `ns.Readouts`: the clock, bag space, specialization, Hearthstone, guild, friends, currency and the other optional readouts, added to the strip's value, tooltip and action registries |
 | `Click.lua` | `ns.Click`: the secure proxy that carries a strip click to Blizzard's own button |
+| `MenuFade.lua` | `ns.MenuFade`: the micro menu's and bag bar's fade, which owns each row's hover, watch ticker, tween and spotlight from `Start` to `Stop` |
 | `Menus.lua` | `ns.Menus`: KstyleUI's micro menu and bag bar, secure buttons that click Blizzard's hidden ones |
 | `Settings.lua` | The defaults, the settings rows and the live preview |
 | `Module.lua` | Registers the module and its settings, and runs each part's `Enable`, `Disable`, `Setting` and `Refresh` |
 | `Media/Glyphs.png` | The readout glyph sheet, drawn by `Tools/media/make_databar_glyphs.py`; its row is in `Media/PROVENANCE.md` |
+
+The one-line strip lays out in two steps in `Strip.lua`. `LineGeometry` measures the painted captions and readouts, gives each readout its zone and its offset, and marks the ones its zone has no room for as overflow, building the layout's signature as it goes; only when the signature changed does `PlaceReadout` move the buttons, values, labels, dots and glyph segments from those records. `MenuFade.lua` is not a part: `Menus.Enable` starts it and `Menus.Disable` stops it, which puts every row back at full alpha, and the menus' hooks and events call its `Reveal`, `RevealAll` and `RevealSoon`.
 
 Each part file adds a part with `ns.AddPart({ Enable, Disable, Setting, Refresh })`. `Module.lua` runs `Enable` in load order and `Disable` in reverse. `Setting(key)` runs when the player changes a DataBars setting, and `Refresh()` runs on `ProfileChanged`, `ThemeChanged` and `ScaleChanged`. Tests: `Tools/regression/test-databars-format.lua`, `test-databars-sources.lua`, `test-databars-bars.lua`, `test-databars-strip.lua` and `test-databars-menus.lua`, which load the module through `Tools/regression/databars_env.lua`.
 
