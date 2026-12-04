@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 74 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 84 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -80,7 +80,7 @@ do
 	end
 
 	local rows = Bundle.ROWS.Birg
-	assert(#rows == 74, "the Birg bundle has the 74 rows of SPEC section 5, got " .. #rows)
+	assert(#rows == 84, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height and caption sizes, 84, got " .. #rows)
 	local ids = {}
 	for i, row in ipairs(rows) do
 		local id = Id(row)
@@ -89,8 +89,26 @@ do
 		assert(type(row.value) ~= "nil", id .. " has a value")
 	end
 	assert(ids["Crest.placement"] == 1 and ids["Crest.look"] == 2 and ids["ActionBars.slab"] == 3, "the crest moves free and minimal before the slab splits")
-	assert(ids["UnitFrames.lineFrames"] == 19 and ids["DataBars.strip.dockModules"] == 40 and ids["GroupFrames.party.power"] == 68, "the rows keep SPEC's order")
-	assert(ids["Meters.swing.label"] == 72 and ids["Auras.buffs.timers"] == 73 and ids["Rest.panels.pet"] == 74, "step 32's rows follow step 31's")
+	assert(ids["UnitFrames.lineFrames"] == 18 and ids["DataBars.strip.dockModules"] == 39 and ids["GroupFrames.party.power"] == 66, "the rows keep SPEC's order")
+	assert(ids["Meters.swing.label"] == 70 and ids["Auras.buffs.timers"] == 71 and ids["Rest.panels.pet"] == 72, "step 32's rows follow step 31's")
+	-- The owner, 2026-12-04: every Birg bar is the line frames' thin line, so the plates' and the meters' bars follow
+	-- the line after the core's Rest row.
+	assert(ids["Nameplates.lineBars"] == 73 and ids["Meters.lineBars"] == 74, "the thin-line plates and meter rows follow the Rest row")
+	-- And the target's cast name under its line, as the player's (row 20), so the target's cast is the line too.
+	assert(ids["UnitFrames.target.castbarInside"] == 75 and ids["UnitFrames.player.castbarInside"] == 20, "the target's cast name goes under its line after them")
+	assert(ids["Cooldowns.bars.height"] == 82, "Cooldowns.bars.height is row 82")
+	-- Birg's tracked-bar caption after the bars' height, sized for the text floor so the line holds its text at every
+	-- supported screen (test-cooldowns-birg-line-screens).
+	assert(ids["Cooldowns.bars.nameSize"] == 83 and ids["Cooldowns.bars.timerSize"] == 84, "the tracked bars' caption sizes are rows 83 and 84")
+	assert(ids["DataBars.xp.line"] == 81, "DataBars.xp.line is row 81")
+	assert(ids["UnitFrames.focus.castbarHeight"] == 80, "UnitFrames.focus.castbarHeight is row 80")
+	assert(ids["Cooldowns.bars.line"] == 78, "Cooldowns.bars.line is row 78")
+	assert(ids["Cooldowns.nameFont"] == 79, "the tracked bars' names take the line frames' label face, row 79")
+	assert(ids["Meters.bareCard"] == 77, "Meters.bareCard is row 77")
+	assert(ids["Skins.cards.line"] == 76, "Skins.cards.line is row 76")
+	-- The owner, 2026-12-04: the damage meter shows while you play alone and the consumables bar never fades, so
+	-- Birg leaves both at their defaults.
+	assert(not ids["Meters.damage.group"] and not ids["ActionBars.consumables.fade"], "Birg writes neither Only in a group nor the consumables bar's fade")
 
 	for module, values in pairs(K.HudStyle.FRAMES_LOOK) do
 		for key in pairs(values) do
@@ -483,7 +501,7 @@ do
 		assert(id:match("^ActionBars%."), "only the unloaded module's marks stay: " .. id)
 		kept = kept + 1
 	end
-	assert(kept == 16, "every ActionBars mark is kept, got " .. kept)
+	assert(kept == 15, "every ActionBars mark is kept, got " .. kept)
 	NoErrors(env2, K2, "DPS without ActionBars")
 	CoreEnv.Logout(env2)
 	local index, order = {}, {}
@@ -493,7 +511,7 @@ do
 			if module == "ActionBars" then order[#order + 1] = module .. "." .. key end
 		end)
 	end })
-	assert(#order == 16, "every kept ActionBars mark is given back, got " .. #order)
+	assert(#order == 15, "every kept ActionBars mark is given back, got " .. #order)
 	for i = 2, #order do
 		assert(index[order[i]] < index[order[i - 1]], "the give-back runs in reverse list order: " .. order[i - 1] .. " then " .. order[i])
 	end
@@ -501,6 +519,49 @@ do
 	assert(next(Saved(K3).marks) == nil, "the kept marks are settled")
 	AllDefault(K3, "Birg, DPS without ActionBars, ActionBars back")
 	NoErrors(env3, K3, "ActionBars back")
+end
+
+-- The two rows the owner took out on 2026-12-04 (Meters.damage.group and ActionBars.consumables.fade): Birg now leaves
+-- the damage meter shown solo and the consumables bar unfaded and shown. A profile that wore the old bundle gets both
+-- defaults back at its next login, as for any key that is no longer a row; a value the player set (marked false)
+-- stays, and its mark goes.
+do
+	local env, K = Boot()
+	Apply(env, K, "Birg")
+	local marks = Saved(K).marks
+	assert(K.Options.Read("Meters", "damage.group") == false and K.Options.Read("ActionBars", "consumables.fade") == false, "Birg leaves Only in a group off and the consumables bar unfaded")
+	assert(K.Options.Read("ActionBars", "consumables.enabled") == true, "Birg shows the consumables bar")
+	assert(marks["Meters.damage.group"] == nil and marks["ActionBars.consumables.fade"] == nil, "Birg marks neither")
+	-- The old bundle's state, as a profile that wore it before this release saved it.
+	K.Store.Module("Meters").damage.group = true
+	K.Store.Module("ActionBars").consumables.fade = true
+	marks["Meters.damage.group"] = { value = true }
+	marks["ActionBars.consumables.fade"] = { value = true }
+	CoreEnv.Logout(env)
+	local db = CoreEnv.DeepCopy(env.KstyleUIDB)
+	local env2, K2 = Boot(CoreEnv.DeepCopy(db))
+	marks = Saved(K2).marks
+	assert(Saved(K2).applied == "Birg", "Birg stays worn")
+	assert(K2.Options.Read("Meters", "damage.group") == false, "the damage meter shows solo again after the login")
+	assert(K2.Options.Read("ActionBars", "consumables.fade") == false, "the consumables bar stops fading after the login")
+	assert(marks["Meters.damage.group"] == nil and marks["ActionBars.consumables.fade"] == nil, "the old marks go")
+	AllBirg(K2, "Birg after the old rows went")
+	NoErrors(env2, K2, "old rows given back")
+	-- The player had set both by hand while Birg was worn: the bundle marked them false. They stay; the marks go.
+	local mine, found = CoreEnv.DeepCopy(db), 0
+	for _, profile in pairs(mine.profiles) do
+		local bundle = type(profile) == "table" and profile.Bundle
+		if type(bundle) == "table" and type(bundle.marks) == "table" and bundle.marks["Meters.damage.group"] ~= nil then
+			bundle.marks["Meters.damage.group"], bundle.marks["ActionBars.consumables.fade"] = false, false
+			found = found + 1
+		end
+	end
+	assert(found == 1, "the saved profile holds the old marks")
+	local env3, K3 = Boot(mine)
+	marks = Saved(K3).marks
+	assert(K3.Options.Read("Meters", "damage.group") == true and K3.Options.Read("ActionBars", "consumables.fade") == true, "a value the player set stays")
+	assert(marks["Meters.damage.group"] == nil and marks["ActionBars.consumables.fade"] == nil, "and its false mark goes")
+	NoErrors(env3, K3, "player's own values")
 end
 
 -- A row whose key a loaded module no longer registers drops its mark; a row whose value no longer fits gives its key back; a module that did not load keeps its marks.

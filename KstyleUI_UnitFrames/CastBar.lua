@@ -1,4 +1,4 @@
--- CastBar.lua: duration-driven cast bars for player, target, focus and bosses, with icon-free Medallions slabs and thin bars for the thin-line frames.
+-- CastBar.lua: duration-driven cast bars for player, target, focus and bosses, with icon-free Medallions slabs and 2-unit line bars, the spell under the line, for the thin-line frames; under the thin-line frames the focus slab's attached cast takes the same line, the spell under it.
 local _, ns = ...
 
 local K = KstyleUI
@@ -37,7 +37,7 @@ local CAPTION_BAR = { above = 14, below = 14, inside = 14 }
 local CAPTION_OFFSET = { above = 0, below = 0.5, inside = 0 }
 local CAPTION_GAP = { above = 1, below = 3.5, inside = 0 }
 local CAPTION_TIMER_EM = { elapsed = 6.2, remaining = 3 }
-local THIN_GAP = 7
+local THIN_GAP = 4
 local MS = 1000
 local LIMITS = { minWidth = 6, minHeight = 6, maxWidth = 640, maxHeight = 640 }
 local LINE_BAR = 4
@@ -474,6 +474,9 @@ local function Lined(cb)
 end
 
 local function Thin(cb, medallions)
+	if medallions and cb.attached and cb.kind == "focus" and Settings.Module().lineFrames == true then
+		return true
+	end
 	return medallions and not cb.attached and Settings.LINE[cb.kind] == true and Settings.CAST_ELEMENTS[cb.kind] ~= nil and Settings.Form(cb.kind) == "line"
 end
 
@@ -485,7 +488,8 @@ local function ThinRoom(cb)
 	if issecretvalue(h) or type(h) ~= "number" then
 		return true
 	end
-	return h - THIN_GAP - (Settings.FontSize(cb.kind, "cast") + TEXT_EXTRA) >= BAR_MIN
+	local slack = cb.holder and K.Scale.Pixel(1) / Widgets.ScaleFactor(cb.holder) / 2 or 0
+	return h - THIN_GAP - (Settings.FontSize(cb.kind, "cast") + TEXT_EXTRA) >= Widgets.LINE_BAR - slack
 end
 
 local function Form(cb)
@@ -498,6 +502,7 @@ local function Form(cb)
 	else
 		cb.mode = not cb.medal and Caption(cb) or nil
 	end
+	cb.bar:SetLine(cb.thin and cb.mode == "below")
 	cb.iconRight, cb.showTotal = Settings.Value(cb.kind, "castbarIconRight"), cb.kind == "player" and Settings.Value(cb.kind, "castbarTotal")
 	cb.lagText = cb.kind == "player" and Settings.Value(cb.kind, "castbarLagText")
 	if cb.medalOn == cb.medal then
@@ -632,12 +637,13 @@ local function LayoutCaption(cb, width, height)
 	local thin = cb.thin and mode == "below"
 	local gap = thin and THIN_GAP or CAPTION_GAP[mode]
 	local spare = height - gap - rowH
-	local labelOn = inside or spare >= BAR_MIN
+	local lineH = thin and math.max(K.Scale.Pixel(1) / Widgets.ScaleFactor(frame), Snap(cb, Widgets.LINE_BAR))
+	local labelOn = inside or thin or spare >= (lineH or BAR_MIN)
 	local barOffset = thin and 0 or Snap(cb, CAPTION_OFFSET[mode])
 	if above then
 		barOffset = barOffset + Widgets.Snap(frame, K.Scale.Pixel(1) / Widgets.ScaleFactor(frame))
 	end
-	local barH = thin and (labelOn and spare or height) or math.min(CAPTION_BAR[mode], labelOn and not inside and spare or height - barOffset)
+	local barH = lineH or math.min(CAPTION_BAR[mode], labelOn and not inside and spare or height - barOffset)
 	local timerOn = labelOn and Settings.Value(cb.kind, "castbarTimer")
 	local em = CAPTION_TIMER_EM[Elapsed(cb) and "elapsed" or "remaining"] + (cb.lagText and LAG_EM or 0)
 	local timerW = timerOn and math.min(math.ceil(em * size), math.floor(width / (thin and 3 or 2))) or 0

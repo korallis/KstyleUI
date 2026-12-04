@@ -1,4 +1,4 @@
--- Card.lua: quest rows, compact single-quest pages, scroll hints and combat-safe item overlays.
+-- Card.lua: quest rows, compact single-quest pages, scroll hints and combat-safe item overlays; under Thin-line cards (Birg's) the card drops its glass for the bare card's feathered backing, its cap wears the line frames' label face in capitals and its lines their faces.
 local _, ns = ...
 
 local K = KstyleUI
@@ -766,6 +766,9 @@ function Card.Place(root, left, top, width, height)
 end
 
 local function Restyle()
+	local line = Style.Line()
+	Widgets.Bare(glass, glass.chrome, line)
+	cap:SetLine(line)
 	Style.ApplyFont(ruler, "body", TextSize())
 	Style.ApplyFont(countRuler, "number", TextSize())
 	ruler:SetSpacing(0)
@@ -800,6 +803,7 @@ function Card.Build(root)
 	card:SetScript("OnEnter", Peek)
 	card:SetScript("OnLeave", Peek)
 	card:Hide()
+	Style.LineRoot(card)
 	glass = CreateFrame("Frame", nil, card)
 	glass:SetAllPoints(card)
 	glass:SetFrameLevel(card:GetFrameLevel())

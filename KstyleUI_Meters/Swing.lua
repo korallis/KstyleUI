@@ -194,30 +194,39 @@ local function Arrange()
 			index = index + 1
 			bar.opts.width = (vertical or across) and size or width
 			bar.opts.height = (vertical or across) and height or size
+			local line = Swing.line and not vertical
+			local room = bar.opts.height
+			if line then bar.opts.height = math.max(Widgets.Border(bar), Widgets.Snap(holder, Widgets.LINE_BAR)) end
 			bar:Restyle()
 			bar:ClearAllPoints()
 			if vertical or across then
 				bar:SetPoint("BOTTOMLEFT", Swing.content, "BOTTOMLEFT", offset, 0)
 			else
-				bar:SetPoint("TOPLEFT", Swing.content, "TOPLEFT", 0, -offset)
+				bar:SetPoint("TOPLEFT", Swing.content, "TOPLEFT", 0, -offset - (line and Widgets.Snap(holder, size) - bar.opts.height or 0))
 			end
 			bar:Show()
 			if across then
 				for _, text in ipairs({ bar.label, bar.time }) do
 					local path, fontSize, flags = text:GetFont()
-					Widgets.ApplyFont(text, path, math.min(fontSize, bar.opts.height - 4), flags)
+					Widgets.ApplyFont(text, path, math.min(fontSize, room - 4), flags)
 					text:SetWordWrap(false)
 				end
 				local pad, inset = Widgets.Snap(bar, 1), Widgets.Snap(bar, Tokens.Size("gapSmall"))
-				local textHeight = Widgets.Snap(bar, math.max(1, bar.opts.height - 2))
+				local air = Widgets.Snap(bar, Tokens.Size("gapTiny"))
+				local textHeight = Widgets.Snap(bar, math.max(1, line and room - bar.opts.height - air or room - 2))
 				Widgets.Size(bar.time, 26, textHeight)
 				bar.time:ClearAllPoints()
-				bar.time:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -inset, -pad)
 				Widgets.Size(bar.label, math.max(1, bar.opts.width - 26 - 2 * inset), textHeight)
 				bar.label:ClearAllPoints()
-				bar.label:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -pad)
+				if line then
+					bar.time:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, air)
+					bar.label:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, air)
+				else
+					bar.time:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -inset, -pad)
+					bar.label:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -pad)
+				end
 			end
-			local fits = not attached or (not vertical and bar.opts.height >= 10 and bar.opts.width >= 90)
+			local fits = not attached or (not vertical and room >= 10 and bar.opts.width >= 90)
 			bar.time:SetShown(Swing.showTime and fits)
 			bar.label:SetShown((Swing.showTime or attached) and fits and not vertical and ns.Get("swing.label") ~= false)
 		else
@@ -450,7 +459,8 @@ local function Style()
 	local reverse = ns.Get("swing.reverse")
 	local showTime = ns.Get("swing.time")
 	local attached = ns.Get("swing.attached")
-	Swing.showTime = showTime
+	local line = ns.Get("lineBars") and orientation ~= "VERTICAL"
+	Swing.showTime, Swing.line = showTime, line
 	Swing.dirty = true
 	local r, g, b = ns.BarColor("swing", Theme.Class(), "friendly")
 	for _, slot in ipairs(SLOTS) do
@@ -466,12 +476,16 @@ local function Style()
 			bar.time:SetSize(0, 0)
 			bar.label:SetSize(0, 0)
 		end
-		bar:SetInnerEdge(attached, "castEdge")
-		bar:SetTrackBacking(attached)
+		bar:SetInnerEdge(attached and not line, "castEdge")
+		bar:SetTrackBacking(attached and not line)
+		bar:SetLine(line)
+		bar.barEdge:SetShown(not line)
 		ns.ApplyFont(bar.time, "swing", nil, attached and "time" or nil)
 		bar.time:ClearAllPoints()
 		if bar.vertical then
 			bar.time:SetPoint("BOTTOM", bar, "TOP", 0, Widgets.Snap(bar, Tokens.Size("gapTiny")))
+		elseif line then
+			bar.time:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, Widgets.Snap(bar, Tokens.Size("gapTiny")))
 		else
 			bar.time:SetPoint("RIGHT", bar, "RIGHT", -Widgets.Snap(bar, Tokens.Size("gapSmall")), 0)
 		end

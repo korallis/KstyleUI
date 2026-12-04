@@ -273,7 +273,7 @@ local OFF = {
 	DPS = { "meters.threat" },
 	Tank = {},
 	Healer = { "meters.threat" },
-	Birg = { "meters.threat", "actionbars.bar4", "actionbars.bar5", "consumables.bar" },
+	Birg = { "meters.threat", "actionbars.bar4", "actionbars.bar5" },
 }
 
 local SHARED_SETTINGS = {
@@ -546,6 +546,8 @@ do
 		local units, gap = Layouts.MEDALLIONS_UNITS, ns.Tokens.Size("gapMedium")
 		local b, size = BIRG, OWN_SIZES
 		local focus, mini = { 220 * MOCK_PX, 64 * MOCK_PX }, units.mini
+		local FOCUS_LINE_CAST = 5
+		local TRACKED_LINE_BAR = 22
 		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
 		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
 		local threatX = EDGE + size.map + GAP
@@ -559,17 +561,17 @@ do
 			["unitframes.target"] = At("BOTTOM", lineX, b.axis - size.line[2] / 2, size.line[1], size.line[2], { 2, b.disc / 2, rise, rise }),
 			["unitframes.pet"] = At("BOTTOM", -smallX, smallY, size.small[1], size.small[2], { b.mini / 2, 2, smallRise, smallRise }),
 			["unitframes.targettarget"] = At("BOTTOM", smallX, smallY, size.small[1], size.small[2], { 2, b.mini / 2, smallRise, smallRise }),
-			["unitframes.focus"] = At("BOTTOM", 435, 529, focus[1], focus[2]),
-			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 488, mini[1], mini[2]),
+			["unitframes.focus"] = At("BOTTOM", 435, 537, focus[1], focus[2] + FOCUS_LINE_CAST),
+			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 496, mini[1], mini[2]),
 			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP + BOSS_RIGHT), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, BOSS_RIGHT, 12, BOSS_TOP }),
 			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),
-			["unitframes.castbar.target"] = At("BOTTOM", 256, 374, 176, 14),
+			["unitframes.castbar.target"] = At("BOTTOM", 252, 367, 168, 21),
 			["unitframes.resource"] = At("BOTTOM", 0, 318, 120, 14),
 			["meters.swing"] = At("BOTTOM", 0, 296, 220, 14),
 			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),
 			["cooldowns.utility"] = At("BOTTOM", 0, size.tray),
 			["cooldowns.buffs"] = At("BOTTOM", -(109 + 182.6 / 2), 439),
-			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443),
+			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443, TRACKED, 2 * TRACKED_LINE_BAR + PITCH),
 			["auras.buffs"] = At("BOTTOMRIGHT", -EDGE, EDGE, 526, 66),
 			["auras.debuffs"] = At("BOTTOM", -(113.6 + 134 / 2), 320, 134, 62),
 			["auras.extraBuffs"] = At("BOTTOMRIGHT", -SPARE_X, RAIL_BARS_Y),

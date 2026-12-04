@@ -183,7 +183,7 @@ function Plate:LayoutBrackets()
 		return
 	end
 	local width = math.max(Plate.Pixel(self), Widgets.Snap(self, TICK_WIDTH))
-	local height = self.barH + Widgets.Snap(self, TICK_OVERHANG) * 2
+	local height = (self.bandH or self.barH) + Widgets.Snap(self, TICK_OVERHANG) * 2
 	local gap = Widgets.Snap(self, TICK_GAP)
 	for _, frame in ipairs(self.brackets.sides) do
 		local left = frame.side == "left"

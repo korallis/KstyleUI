@@ -1,4 +1,4 @@
--- SectionCap.lua: the rail section cap as the owner's picture draws it, a solid gilt diamond, a tracked Cinzel head, a half-strength gilt rule and an optional count at the right end, or a reserved width there for a count drawn by another frame, measured on a ruler that is never shown.
+-- SectionCap.lua: the rail section cap as the owner's picture draws it, a solid gilt diamond, a tracked Cinzel head (or, on a thin-line card, the line frames' label face in capitals, outlined), a half-strength gilt rule and an optional count at the right end, or a reserved width there for a count drawn by another frame, measured on a ruler that is never shown.
 local _, ns = ...
 
 local Widgets = ns.Widgets
@@ -160,6 +160,14 @@ function Cap:MeasureCount(value)
 	return width
 end
 
+function Cap:SetLine(on)
+	on = on == true
+	if (self.lineFace or false) ~= on then
+		self.lineFace = on
+		self:Restyle()
+	end
+end
+
 function Cap:Paint()
 	self.gem:SetVertexColor(Widgets.Rgba("capsGold", GEM_ALPHA))
 	self.rule:SetColorTexture(Widgets.Rgba("capsGold", RULE_ALPHA))
@@ -183,6 +191,10 @@ function Cap:Restyle()
 	self.gem:ClearAllPoints()
 	Widgets.Point(self.gem, "CENTER", self, "LEFT", Widgets.Snap(self, GEM_CENTRE * factor), 0)
 	Widgets.CapsSize(self.label, nil, factor)
+	if self.lineFace then
+		local _, capSize = self.label:GetFont()
+		Widgets.ApplyFont(self.label, Widgets.LabelFace(), capSize, "OUTLINE")
+	end
 	local path, size, flags = Tokens.Font("number")
 	Widgets.ApplyFont(self.count, path, size * factor, flags)
 	self.label:ClearAllPoints()

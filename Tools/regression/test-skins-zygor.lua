@@ -1,4 +1,4 @@
--- test-skins-zygor.lua: Zygor Guides Viewer's guide window hung in the guide card in the top left corner, sized to it or to its steps, painted without writing Zygor's settings, handed back where the player left it, and beaten by the guide shown last when RestedXP is loaded too.
+-- test-skins-zygor.lua: Zygor Guides Viewer's guide window hung in the guide card in the top left corner, sized to it or to its steps, painted without writing Zygor's settings, handed back where the player left it, and beaten by the guide shown last when RestedXP is loaded too. Under Thin-line cards (Birg's) the card's glass gives way to the bare backing and the step text wears the line frames' label face, outlined, and both come back off.
 local S = dofile("Tools/regression/skins_env.lua")
 local Fake = dofile("Tools/regression/zygor_fake.lua")
 local Quests = dofile("Tools/regression/quests_fake.lua")
@@ -437,4 +437,25 @@ do
 	zygor.Step()
 	env.RunTimers()
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "a restricted action bar must not stop the placement; read its edges with Widgets.Edges (KstyleUI_Skins/Addons/Zygor.lua Followed): " .. tostring(env._errors[1]))
+end
+
+-- Thin-line cards (Birg's): the card's glass gives way to the bare backing and the step text wears the label face,
+-- outlined; off again, Zygor's own outline and the glass come back.
+do
+	local env, K, ns, zygor = Boot()
+	local card = K.Skin.Parts(zygor.frame.Border).backdrop
+	local label = zygor.label
+	local path, _, flags = label:GetFont()
+	assert(card.chrome.visible and path == (ns.Style.Font("body")), "off, the Zygor card keeps its glass and the body face")
+	K.Options.Write("Skins", "cards.line", true)
+	env.RunTimers()
+	local now, _, nowFlags = label:GetFont()
+	assert(not card.chrome.visible and card.bareOn and card.bareScrim[1]:IsShown(), "on, the Zygor card is bare")
+	assert(now == K.Widgets.LabelFace() and nowFlags == "OUTLINE", "on, the step text wears the label face, outlined, got " .. tostring(now) .. " " .. tostring(nowFlags))
+	K.Options.Write("Skins", "cards.line", false)
+	env.RunTimers()
+	local back, _, backFlags = label:GetFont()
+	assert(card.chrome.visible and not card.bareScrim[1]:IsShown(), "off again, the glass is back")
+	assert(back == path and backFlags == flags, "and Zygor's face and outline, got " .. tostring(back) .. " " .. tostring(backFlags))
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
 end

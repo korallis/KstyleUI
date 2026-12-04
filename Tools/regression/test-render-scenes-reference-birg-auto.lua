@@ -182,15 +182,19 @@ for _, key in ipairs({ "actionbars.bar1", "actionbars.bar2" }) do
 end
 
 -- The tracked-buff viewer clears the party stack and the crest's ring. Blizzard's viewer draws it, so it is found as
--- drawn: the row holding all five of the hunter's tracked buffs that is not the corner's aura row.
+-- drawn: the row holding all five of the hunter's tracked buffs that is not the corner's aura row, nor the tracked bars,
+-- whose icons (22 units under Birg's thin-line bars) can share the viewer's top row; their own icons clear the ring too.
 if not REST then
 	local Classes = dofile("Tools/render/scenes/_classes.lua")
 	local tracked = {}
 	for _, entry in ipairs(select(2, Classes.Get("HUNTER")).buffs) do tracked[entry[2]] = true end
 	local corner = Element("auras.buffs")
-	local rows = {}
+	local barPlace = Footprint("cooldowns.bars")
+	local rows, barIcons = {}, {}
 	for _, item in ipairs(scene.items) do
-		if item.kind == "texture" and tracked[item.fileID] and (item.alpha or 1) > 0 and not Inside(item, corner) then
+		if item.kind == "texture" and tracked[item.fileID] and (item.alpha or 1) > 0 and Inside(item, barPlace) then
+			barIcons[#barIcons + 1] = item
+		elseif item.kind == "texture" and tracked[item.fileID] and (item.alpha or 1) > 0 and not Inside(item, corner) then
 			local y = math.floor(item.rect[2] + 0.5)
 			rows[y] = rows[y] or { ids = {}, box = { math.huge, math.huge, -math.huge, -math.huge } }
 			local row = rows[y]
@@ -214,6 +218,12 @@ if not REST then
 	local cx, cy, radius = (crest.left + crest.width / 2) * f, scene.screen.height - centre * f, crest.width / 2 * f
 	local nx, ny = math.max(viewer[1], math.min(cx, viewer[3])), math.max(viewer[2], math.min(cy, viewer[4]))
 	assert((nx - cx) ^ 2 + (ny - cy) ^ 2 >= radius ^ 2, "the tracked-buff viewer clears the crest's ring")
+	assert(#barIcons > 0, "the tracked bars draw their icons")
+	for _, item in ipairs(barIcons) do
+		local r = item.rect
+		local bx, by = math.max(r[1], math.min(cx, r[1] + r[3])), math.max(r[2], math.min(cy, r[2] + r[4]))
+		assert((bx - cx) ^ 2 + (by - cy) ^ 2 >= radius ^ 2, "a tracked bar's icon clears the crest's ring")
+	end
 end
 
 -- Last, so every check above has run: the same places in every module's environment.

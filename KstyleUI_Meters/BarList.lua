@@ -1,4 +1,4 @@
--- BarList.lua: the meter card the damage and threat meters share: a section cap with the title and an aside or a fight switch, one row builder for damage and threat, with class-coloured bars, names and amount/share above the bar, and a split that opens under a hovered row, inside the card.
+-- BarList.lua: the meter card the damage and threat meters share: a section cap with the title and an aside or a fight switch, one row builder for damage and threat, with class-coloured bars, names and amount/share above the bar, and a split that opens under a hovered row, inside the card. Bare card (Birg's) hides the card's glass for the bare card's feathered backing.
 local _, ns = ...
 
 local K = KstyleUI
@@ -457,11 +457,16 @@ local function NameSize(section)
 	return Tokens.Size(Widgets.Medallions() and "medallionsPlateNameSize" or "plateNameSize") * ns.Get(section .. ".fontSize") / Tokens.Size("number") * ns.Get("damage.nameScale")
 end
 
+local function BarUnits(list)
+	return list.line and Widgets.LINE_BAR or Tokens.Size("barHeight")
+end
+
 local function RowUnits(list)
 	local section = list.section
 	local em = ns.Get(section .. ".fontSize") * K.Theme.FontScale() * max(1, list.valueScale, list.plate and 1 or list.nameScale)
 	local text = em + TEXT_AIR
-	if list.plate then text = max(27, max(NameSize(section), em) + TEXT_AIR + Tokens.Size("barHeight"))
+	if list.line then text = max(NameSize(section), em) + TEXT_AIR + BarUnits(list)
+	elseif list.plate then text = max(27, max(NameSize(section), em) + TEXT_AIR + Tokens.Size("barHeight"))
 	elseif not list.block then text = text + PILL_GAP + PILL_HEIGHT end
 	return max(ns.Get(section .. ".rowHeight"), text)
 end
@@ -538,9 +543,10 @@ function StyleRow(list, row)
 		end
 	end
 	row.bar.barEdge = row.bar.barEdge or Widgets.BarEdge(row.bar)
-	row.bar.barEdge:SetShown(list.plate)
+	row.bar:SetLine(list.line)
+	row.bar.barEdge:SetShown(list.plate and not list.line)
 	row.bar.keyline:SetShown(not list.plate and not list.block)
-	row.bar.backgroundName = list.plate and "slotWell" or "buttonFill"
+	row.bar.backgroundName = list.line and "barTrack" or list.plate and "slotWell" or "buttonFill"
 	row.bar:SetLitShade(not list.plate and list.block and LIT_ALPHA or nil, not list.plate and list.block and SHADE_ALPHA or nil)
 	row.back:SetShown(false)
 	row.dot:SetShown(false)
@@ -602,7 +608,7 @@ local function PlaceBlockText(list, row)
 	row.textLayout, row.textJoined, row.textLast, row.textFirst, row.textInset = list.textLayout, row.joined, last, first, row.nameInset
 	local frame = row.frame
 	local inset = Widgets.Snap(list.panel, list.plate and BLOCK_TEXT_INSET or 7)
-	local rowHeight = list.rowHeight - (list.plate and Widgets.Snap(list.panel, Tokens.Size("barHeight") + TEXT_AIR) or 0)
+	local rowHeight = list.rowHeight - (list.plate and Widgets.Snap(list.panel, BarUnits(list) + TEXT_AIR) or 0)
 	local joined = list.percentWidth > 0 and row.joined == true
 	row.percent:ClearAllPoints()
 	Widgets.Point(row.percent, list.plate and "TOPRIGHT" or "RIGHT", frame, list.plate and "TOPRIGHT" or "RIGHT", -inset, 0)
@@ -646,11 +652,11 @@ function PlaceBlockRow(list, row, y, parent, x)
 	frame:ClearAllPoints()
 	frame:SetPoint("TOPLEFT", parent or panel, "TOPLEFT", x or list.pad, -y)
 	frame:SetSize(max(1, list.barWidth), list.rowHeight)
-	local slot = list.blockIcons and (list.rowHeight - (list.plate and Widgets.Snap(panel, Tokens.Size("barHeight") + TEXT_AIR) or 0)) or 0
+	local slot = list.blockIcons and (list.rowHeight - (list.plate and Widgets.Snap(panel, BarUnits(list) + TEXT_AIR) or 0)) or 0
 	local reach = slot > 0 and slot + Widgets.Snap(panel, BLOCK_ICON_GAP) or 0
 	row.nameInset = reach
 	bar.opts.width = max(1, list.barWidth - (list.plate and 0 or reach))
-	bar.opts.height = list.plate and Widgets.Snap(panel, Tokens.Size("barHeight")) or list.rowHeight
+	bar.opts.height = list.plate and max(K.Scale.Pixel(1) / Widgets.ScaleFactor(panel), Widgets.Snap(panel, BarUnits(list))) or list.rowHeight
 	bar:Restyle()
 	bar:ClearAllPoints()
 	bar:SetPoint(list.plate and "BOTTOMLEFT" or "TOPLEFT", frame, list.plate and "BOTTOMLEFT" or "TOPLEFT", list.plate and 0 or reach, 0)
@@ -983,7 +989,9 @@ function List:Restyle()
 	self.nameScale, self.valueScale, self.marker = ns.Get("damage.nameScale"), ns.Get("damage.valueScale"), ns.Get("damage.playerMarker")
 	self.headerExtra = ns.Get("damage.headerHeight") + ns.Get("damage.titleY")
 	PaintFill(self)
+	Widgets.Bare(self.panel, self.panel.chrome, ns.Get("bareCard"))
 	self.plate = ns.Get("nameplateRows")
+	self.line = self.plate and ns.Get("lineBars")
 	self.block = self.plate or self.originalBlock
 	self.pad = Widgets.Snap(self.panel, not self.plate and self.block and BLOCK_PAD or self.panel.chrome:InsetUnits())
 	self.gap = Widgets.Snap(self.panel, Tokens.Size("gapSmall"))
@@ -1358,6 +1366,7 @@ function BarList.New(parent, section, opts)
 	list.rowSplit = opts.rowSplit
 	list.originalBlock = opts.block == true
 	list.plate = ns.Get("nameplateRows")
+	list.line = list.plate and ns.Get("lineBars")
 	list.block = list.plate or list.originalBlock
 	list.iconsOn = opts.icons
 	list.onReset = opts.onReset

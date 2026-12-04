@@ -1,4 +1,4 @@
--- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the full width and 20 units tall at the top, with the spell name on its own row 7 units under it, centred, in capitals, in the label face, a flat fill in the class accent and the caption bar's spark on the fill's edge; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, a narrow element gives up the centring to keep the name clear of the timer, an element too short for the name's row holds the name inside the bar, a resize that moves a running cast's name keeps an uninterruptible cast's tint, a held failure's red and a fitted name's size, refitted after the spell target takes its room, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
+-- test-unitframes-line-cast.lua: under Thin-line frames the player's and target's cast bars leave the Medallions slab for a thin bar on their own elements: the element bar runs and the frame's inline bar does not; on Birg's 376 x 42 element the player's bar is the thin-line frames' 2-unit line (the owner, 2026-12-04: every Birg bar is the line) across the full width at the top, with no edge, inner edge, backing, lit line, glass or spark, and the spell name on its own row 4 units under it, centred, in capitals, in the label face, a flat fill in the class accent; the timer, when on, sits at the row's right end in the number face and the name stays centred under the bar; the fill stays flat whatever the hidden texture row holds; a restyle after layout and each cast start keep the thin look, the empty idle track keeps its spark off through a relayout and a restyle, a channel runs on the same bar, a secret spell name reaches SetText untouched, Spell name inside the bar puts the name in a 14-unit bar, the target keeps its name inside and, under its bar, centred past the caster glyph's slot, a narrow element gives up the centring to keep the name clear of the timer, an element too short for the name's row holds the name inside the bar, a resize that moves a running cast's name keeps an uninterruptible cast's tint, a held failure's red and a fitted name's size, refitted after the spell target takes its room, Frames never takes the thin route in its own texture, the line form stays off until its renderer loads, and switching the frames off gives back the slab bar on the player's frame exactly as before.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -31,7 +31,8 @@ local element = CastBars.Get("player")[1]
 local inline = CastBars.Inline("player")[1]
 local bar = element.bar
 local flat = Tokens.Texture("barFlat")
-local GAP = 7
+local GAP = 4
+local LINE = K.Widgets.LINE_BAR
 
 local cast = 0
 local function Cast(unit, name, secret)
@@ -114,26 +115,24 @@ local function Thin(where)
 	local row = Settings.FontSize("player", "cast") + 3
 	local barW, barH = bar:GetSize()
 	assert(near(barW, 376, 0.6), where .. ": the bar spans the element, got " .. tostring(barW))
-	assert(near(barH, Snap(bar, 42 - GAP - row), 0.6) and barH > 14, where .. ": the bar takes the height over the name row, not the 14-unit caption cap, got " .. tostring(barH))
+	assert(row > 0 and near(barH, Snap(bar, LINE), 0.6), where .. ": the bar is the 2-unit line, got " .. tostring(barH))
+	assert(bar.lineOn and not bar.glassOn and not bar.lit:IsShown() and not bar.shade:IsShown() and not bar.spark:IsShown(), where .. ": the line's finish: no lit line, shade, glass or spark")
 	local bp, brel, brp, bx, by = bar:GetPoint(1)
 	assert(bp == "TOPLEFT" and brel == element.frame and brp == "TOPLEFT" and near(bx, 0) and near(by, 0), where .. ": the bar sits at the element's top")
 	local tp, trel, trp, tx, ty = element.text:GetPoint(1)
 	assert(tp == "TOPLEFT" and trel == element.frame and trp == "TOPLEFT" and near(tx, 0), where .. ": the name starts at the element's left end")
-	assert(near(ty, -Snap(element.frame, barH + GAP), 0.6), where .. ": the name sits 7 units under the bar, got " .. tostring(ty))
+	assert(near(ty, -Snap(element.frame, barH + GAP), 0.6), where .. ": the name sits 4 units under the line, got " .. tostring(ty))
 	assert(near(W.LastCall(element.text, "SetWidth")[1], 376, 0.6) and element.text:GetJustifyH() == "CENTER", where .. ": the name spans the element, centred")
 	assert(element.text:GetJustifyV() == "TOP" and element.text:IsShown(), where .. ": the name shows from the top of its row")
 	assert(element.text:GetFont() == K.Widgets.LabelFace(), where .. ": the name is in the label face, not Cinzel capitals, got " .. tostring(element.text:GetFont()))
 	assert(not element.timer:IsShown() and not element.iconFrame:IsShown(), where .. ": no timer and no icon")
 	assert(bar.texturePath == flat, where .. ": a flat fill")
-	assert(bar.innerEdgeToken == "castEdge" and bar.keyline:IsShown() == false, where .. ": the caption bar's near-black edge, no keyline")
+	assert(bar.keyline:IsShown() == false and not (bar.innerEdge and bar.innerEdge[1]:IsShown()) and not (bar.backing and bar.backing:IsShown()), where .. ": no keyline, inner edge or backing on the line")
 	assert(not (element.slab and element.slab[5]:IsShown()), where .. ": no slab material")
 	local ar, ag, ab = K.Theme.Accent()
 	local fill = W.LastCall(bar, "SetStatusBarColor")
 	assert(fill and near(fill[1], ar) and near(fill[2], ag) and near(fill[3], ab), where .. ": the player's cast fills in the class accent")
-	local cursor = bar.fillCursor
-	assert(cursor and cursor:IsShown(), where .. ": the spark rides the fill")
-	local _, relative, relPoint = cursor:GetPoint(1)
-	assert(relative == bar:GetStatusBarTexture() and relPoint == "RIGHT", where .. ": on the fill's leading edge")
+	assert(not (bar.fillCursor and bar.fillCursor:IsShown()), where .. ": no fill cursor on the line")
 end
 
 Cast("player", "Lightning Bolt")
@@ -215,7 +214,7 @@ noErrors("secret name")
 Write("player.castbarInside", true)
 Cast("player", "Lightning Bolt")
 assert(element.thin and element.mode == "inside" and element.geometry.caption == "inside", "the thin bar takes the name inside")
-assert(near(select(2, bar:GetSize()), 14, 0.6), "inside a 14-unit bar")
+assert(near(select(2, bar:GetSize()), 14, 0.6) and not bar.lineOn and bar.innerEdge[1]:IsShown(), "inside a 14-unit bar with its edge, not a line")
 assert(select(2, element.text:GetPoint(1)) == bar, "the name sits on the bar")
 assert(element.text:GetFont() == K.Widgets.LabelFace() and bar.texturePath == flat, "in the label face, on the flat fill")
 Stop("player")
@@ -285,7 +284,7 @@ assert(K.Layout.Reset("unitframes.castbar.player"), "the cast element back at it
 env.RunTimers()
 do
 	local h = select(2, element.frame:GetSize())
-	assert(h - GAP - (Settings.FontSize("player", "cast") + 3) < 3, "the default element has no room for the row, at " .. tostring(h))
+	assert(h - GAP - (Settings.FontSize("player", "cast") + 3) < LINE, "the default element has no room for the line and the row, at " .. tostring(h))
 	assert(Settings.Value("player", "castbarInside") == false and element.thin and element.mode == "inside", "so the thin bar holds the name inside, got " .. tostring(element.mode))
 	Cast("player", "Lightning Bolt")
 	assert(element.text:IsShown() and select(2, element.text:GetPoint(1)) == bar and near(select(2, bar:GetSize()), 14, 0.6), "the name shows on a 14-unit bar")
@@ -306,6 +305,7 @@ do
 	env.RunTimers()
 end
 noErrors("short element")
+
 
 -- A resize that moves a running cast's name keeps an uninterruptible cast's tint and a fitted name's size.
 Write("player.castbarFit", true)
@@ -396,5 +396,29 @@ Stop("player")
 assert(Record(element) == before.element, "the element bar is the slab it was\n  " .. before.element .. "\n  " .. Record(element))
 assert(Record(inline) == before.inline, "the frame's bar is the slab it was\n  " .. before.inline .. "\n  " .. Record(inline))
 noErrors("off")
+
+-- Birg's 21-unit target cast at 32:9: the layout snaps it to the nearest pixel, 20.8 units, under the 21 that holds the
+-- line and the spell's row exactly by less than half a pixel; it is still the line with the spell under it.
+do
+	local Common = dofile("Tools/render/scenes/_common.lua")
+	local previous = rawget(_G, "RENDER_SCREEN")
+	rawset(_G, "RENDER_SCREEN", { width = 5120, height = 1440, uiScale = 768 / 1080, size = "auto" })
+	local wide, WK, wns = U.New({ setup = function(e) Common.ForceScreen(e) end })
+	WK.Options.Write("HudStyle", "style", "medallions")
+	WK.Options.Write("UnitFrames", "lineFrames", true)
+	WK.Options.Write("UnitFrames", "target.castbarInside", false)
+	wide.RunTimers()
+	assert(WK.Layout.Set("unitframes.castbar.target", "width", 168) and WK.Layout.Set("unitframes.castbar.target", "height", 21), "Birg's 168 by 21 target cast element")
+	wns.CastBars.Apply()
+	wide.RunTimers()
+	local target = wns.CastBars.Get("target")[1]
+	local h = target.layoutH
+	local px = WK.Scale.Pixel(1) / WK.Widgets.ScaleFactor(target.holder)
+	assert(h and h < 21 and h >= 21 - px / 2 - 1e-6, "at 32:9 the element snaps a hair under 21 units, got " .. tostring(h) .. " with a pixel of " .. tostring(px))
+	assert(target.thin and target.mode == "below", "the target's cast is still the line with the spell under it, got " .. tostring(target.mode))
+	assert(target.text:IsShown(), "and the spell's row shows under it, though the 2-unit line snaps up to 3 pixels there")
+	assert(#wide._errors == 0 and WK.ErrorCount() == 0, "32:9: no error: " .. tostring(wide._errors[1]))
+	rawset(_G, "RENDER_SCREEN", previous)
+end
 
 print("unitframes line cast ok")

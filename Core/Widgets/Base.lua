@@ -3030,23 +3030,36 @@ local function Shown(region)
 	return not IsSecret(shown) and shown == true
 end
 
-function Widgets.Reanchor(frame)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
-		local plain = count > 0
+local function ReanchorRegion(region)
+	local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+	local plain = count > 0
+	for i = 1, count do
+		local at = (i - 1) * 5
+		anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
+		for j = at + 1, at + 5 do plain = plain and not IsSecret(anchors[j]) end
+		plain = plain and anchors[at + 1] ~= nil
+	end
+	if plain then
+		region:ClearAllPoints()
 		for i = 1, count do
 			local at = (i - 1) * 5
-			anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
-			for j = at + 1, at + 5 do plain = plain and not IsSecret(anchors[j]) end
-			plain = plain and anchors[at + 1] ~= nil
+			region:SetPoint(anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5])
 		end
-		if plain then
-			region:ClearAllPoints()
-			for i = 1, count do
-				local at = (i - 1) * 5
-				region:SetPoint(anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5])
-			end
-		end
+	end
+end
+
+local SLICE_ORDER = { 1, 3, 7, 9, 2, 4, 6, 8, 5 }
+function Widgets.ReanchorSlice(slice)
+	if type(slice) ~= "table" or rawget(slice, "pending") then return end
+	for _, i in ipairs(SLICE_ORDER) do
+		local region = rawget(slice, i)
+		if region then ReanchorRegion(region) end
+	end
+end
+
+function Widgets.Reanchor(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		ReanchorRegion(region)
 	end
 	for _, child in ipairs({ frame:GetChildren() }) do
 		local kind = not keptOut[child] and Open(child) and Kind(child)

@@ -80,11 +80,11 @@ local TABLE = {
 	["unitframes.pet"] = { "BOTTOM", -302, 329.5, 102, 12, { 671, 329.5, 773, 341.5 } },
 	["unitframes.targettarget"] = { "BOTTOM", 302, 329.5, 102, 12, { 1275, 329.5, 1377, 341.5 } },
 	["unitframes.castbar.player"] = { "BOTTOM", 0, 240, 376, 42, { 836, 240, 1212, 282 } },
-	["unitframes.castbar.target"] = { "BOTTOM", 256, 374, 176, 14, { 1192, 374, 1368, 388 } },
+	["unitframes.castbar.target"] = { "BOTTOM", 252, 367, 168, 21, { 1192, 367, 1360, 388 } },
 	["unitframes.resource"] = { "BOTTOM", 0, 318, 120, 14, { 964, 318, 1084, 332 } },
 	["meters.swing"] = { "BOTTOM", 0, 296, 220, 14, { 914, 296, 1134, 310 } },
 	["cooldowns.buffs"] = { "BOTTOM", -200.3, 439, 182.6, 41.6, { 732.4, 439, 915, 480.6 } },
-	["cooldowns.bars"] = { "BOTTOM", 218.5, 443, 243, 27, { 1121, 443, 1364, 470 } },
+	["cooldowns.bars"] = { "BOTTOM", 218.5, 443, 243, 47, { 1121, 443, 1364, 490 } },
 	["auras.debuffs"] = { "BOTTOM", -180.6, 320, 134, 62, { 776.4, 320, 910.4, 382 } },
 	["cooldowns.utility"] = { "BOTTOM", 0, 42, 477, 62, { 785.5, 40, 1262.5, 102 } },
 	["databars.xp"] = { "BOTTOM", 0, 34, 317, 4, { 865.5, 34, 1182.5, 38 } },
@@ -109,8 +109,8 @@ local TABLE = {
 	["auras.extraDebuffs"] = { "BOTTOMRIGHT", -153.7, 265, 233.5, 50, { 1660.8, 265, 1894.3, 315 } },
 	["groupframes.party"] = { "BOTTOM", -402.8, 491 },
 	["groupframes.raid"] = { "TOPLEFT", 311, -17 },
-	["unitframes.focus"] = { "BOTTOM", 435, 529, 261.25, 76, { 1328.4, 529, 1589.6, 605 } },
-	["unitframes.focustarget"] = { "BOTTOM", 389.38, 488, 170, 34, { 1328.4, 488, 1498.4, 522 } },
+	["unitframes.focus"] = { "BOTTOM", 435, 537, 261.25, 81, { 1328.4, 537, 1589.6, 618 } },
+	["unitframes.focustarget"] = { "BOTTOM", 389.38, 496, 170, 34, { 1328.4, 496, 1498.4, 530 } },
 	["combattext.player"] = { "BOTTOM", -190, 523, 160, 80, { 754, 523, 914, 603 } },
 	["unitframes.boss"] = { "TOPRIGHT", -487, -29, 332.5, 384.75, { 1228.5, 738.25, 1561, 1123 } },
 	["actionbars.possess"] = { "TOPLEFT", 950, -17, 64, 30, { 950, 1105, 1014, 1135 } },
@@ -180,8 +180,8 @@ do
 	assert(style == "medallions" and diagram["unitframes.player"].x == -278, "Diagram gives Birg's own 16:9 places and its style")
 	local dps, none = L.Diagram("DPS")
 	assert(none == nil and dps["unitframes.player"].x == L.Get("DPS")["unitframes.player"].x, "Diagram gives a role its base places")
-	-- Under Frames Birg differs from DPS only by its three preset switches: threat stays off, bars 4 and 5 and the
-	-- consumables bar go off.
+	-- Under Frames Birg differs from DPS only by its two preset switches: threat stays off, bars 4 and 5 go off. The
+	-- consumables bar shows (the owner, 2026-12-04).
 	local differ = {}
 	local birg, base = L.Settings("Birg"), L.Settings("DPS")
 	assert(#birg == #base, "Birg writes as many preset settings as DPS")
@@ -190,8 +190,9 @@ do
 		if entry.value ~= base[i].value then differ[#differ + 1] = entry.key end
 	end
 	table.sort(differ)
-	assert(table.concat(differ, ",") == "bar4.enabled,bar5.enabled,consumables.enabled", "Birg's switches differ from DPS's only for bars 4 and 5 and consumables, got " .. table.concat(differ, ","))
-	assert(L.Shown("Birg", "actionbars.bar4") == false and L.Shown("Birg", "meters.threat") == false and L.Shown("Birg", "consumables.bar") == false, "Birg starts with those off")
+	assert(table.concat(differ, ",") == "bar4.enabled,bar5.enabled", "Birg's switches differ from DPS's only for bars 4 and 5, got " .. table.concat(differ, ","))
+	assert(L.Shown("Birg", "actionbars.bar4") == false and L.Shown("Birg", "meters.threat") == false, "Birg starts with those off")
+	assert(L.Shown("Birg", "consumables.bar") ~= false, "Birg shows the consumables bar")
 end
 
 -- 2. Section 6 at 16:9 on the 2048 x 1152 canvas: places, sizes, rectangles, crest, cards. --------------------------

@@ -1282,6 +1282,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `bars.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `bars.height` | slider | `12` | 8 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `bars.orientation` | dropdown | `"HORIZONTAL"` | `"HORIZONTAL"` Horizontal, `"VERTICAL"` Vertical | Orientation | Whether the fill runs across or up the bar. |
+| `bars.line` | toggle | `false` | `true` or `false` | Thin-line bars | Across bars tall enough become 2-unit lines with the name and time under them, like cast bars. |
 | `bars.reverse` | toggle | `false` | `true` or `false` | Reverse fill | Drain the fill from the other end. |
 | `bars.icon` | toggle | `true` | `true` or `false` | Icon | Show the buff's icon at the start of the bar. |
 | `bars.iconZoom` | slider | `0.07` | 0 to 0.2, step 0.01 | Icon zoom | How much of the icon's edge is cropped. |
@@ -1380,6 +1381,7 @@ Saved as `KstyleUIDB.profiles[<profile>].DataBars.<key>`.
 | `xp.reverse` | toggle | `false` | `true` or `false` | Fill from the other end | Fills from right to left, or from top to bottom. |
 | `xp.segments` | slider | `10` | 0 to 20, step 1 | Segments | Ticks that split the bar into equal parts. 0 draws none. |
 | `xp.border` | toggle | `true` | `true` or `false` | Frame | Draws the chamfered frame around the bar. |
+| `xp.line` | toggle | `false` | `true` or `false` | Thin line | Medallions: the experience bar is a 2-unit line, like the thin-line frames. |
 | `xp.instrumentText` | toggle | `true` | `true` or `false` | Instrument experience text | Use small muted capitals under the Medallions sockets. Off restores the original face. |
 | `xp.caption` | toggle | `true` | `true` or `false` | Caption under the line | Medallions: the level and rested text under the experience line. |
 | `xp.rested` | toggle | `true` | `true` or `false` | Rested overlay | Shows how far your rested experience reaches past your current experience. |
@@ -2110,6 +2112,8 @@ Saved as `KstyleUIDB.profiles[<profile>].Meters.<key>`.
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
 | `nameplateRows` | toggle | `true` | `true` or `false` | Nameplate-style meter rows | Match meter rows to nameplates. Off restores the previous rows and separate threat appearance. |
+| `lineBars` | toggle | `false` | `true` or `false` | Thin-line bars | Meter rows draw 2-unit lines under their names, like the thin-line frames. |
+| `bareCard` | toggle | `false` | `true` or `false` | Bare card | Meter cards drop their glass for a soft backing, like the thin-line cards. |
 | `followRole` | toggle | `true` | `true` or `false` | Show the meter for my role | Follows your group role, then spec role, after combat. Off restores the manual show switches. |
 | `roles.TANK` | dropdown | `"threat"` | `"damage"` Damage, `"threat"` Threat, `"both"` Both | Tank | The meter to show while tanking. This overrides the manual show switches. |
 | `roles.HEALER` | dropdown | `"damage"` | `"damage"` Damage, `"threat"` Threat, `"both"` Both | Healer | The meter to show while healing. This overrides the manual show switches. |
@@ -2341,6 +2345,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`.
 | `range.alpha` | slider | `0.5` | 0.1 to 1, step 0.05 | Out of range opacity | How visible enemy plates out of range are. |
 | `range.spell` | text | `""` | text, up to 40 letters | Range spell | The spell whose range is checked. Blank uses your interrupt. |
 | `font` | font | `""` | one of choice list 3 (end of this file) | Font | The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading. |
+| `lineBars` | toggle | `false` | `true` or `false` | Thin-line bars | Draws health and cast bars as 2-unit lines like the thin-line frames; clicks keep the full height. |
 | `health.width` | slider | `156.75` | 80 to 240, step 1 | Width | The width of the health bar, in interface units. |
 | `health.texture` | texture | `"Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"` | a texture name | Bar texture | The texture the bar is filled with. |
 | `health.height` | slider | `12` | 6 to 24, step 1 | Bar height | The height of each bar, in interface units. |
@@ -2841,6 +2846,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`.
 | `bars.fill` | dropdown | `"left"` | `"left"` Left to right, `"right"` Right to left | Bar fill direction | Which end skinned bars fill from. |
 | `accent.source` | dropdown | `"appearance"` | `"appearance"` Interface accent, `"class"` Class colour, `"custom"` Custom colour | Accent colour | The colour of selected tabs, headers and hairlines in skinned windows. |
 | `accent.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom accent | The accent when Accent colour is set to custom. |
+| `cards.line` | toggle | `false` | `true` or `false` | Thin-line cards | Bare quest and guide cards in the thin-line frames' faces. Birg turns it on. |
 
 ## Tooltips
 
