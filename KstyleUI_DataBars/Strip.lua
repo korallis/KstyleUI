@@ -357,7 +357,7 @@ end
 
 local function ShowsClock(view)
 	local item = view and view.items.time
-	return item ~= nil and item.button:IsVisible()
+	return item ~= nil and item.button:IsVisible() and not item.bare
 end
 
 local function PublishClock()
