@@ -457,8 +457,9 @@ The setup window's fixes. These are numbered 27 to 30 because 1 to 26 keep the b
   - The hint says Birg always uses Medallions, and does not move from card to card. The Centred and Spread cards sit under it.
   - Repeat with the client in German.
 - [ ] 30. Long words in the setup cards stay in their cards. With the client in German, French or Spanish, open step 3 with the setup window's scale at 0.8, then 0.65:
-  - No word in a card's note runs past the card's edge. A word too wide for its card is split with a hyphen ("Bedrohungs-" over "anzeige"); every other word stays whole.
-  - Back at scale 1, German notes have no split words. Headless measurements found none wider than its card there.
+  - No word in a card's note runs past the card's edge. A word too wide for its card is split with a hyphen ("Bedrohungs-" over "anzeige"), near a syllable where one fits; every other word stays whole.
+  - Back at scale 1 with Interface size Auto, German notes have no split words. At a smaller interface size they can.
+  - Change the body font (General) with step 3 open: the splits follow the new font.
   - With the client in Chinese, the notes are complete and wrap inside their cards. The headless renderer does not wrap Chinese, so only the game shows this.
 
 Orb and bars:

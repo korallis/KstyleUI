@@ -582,10 +582,11 @@ end
 
 function Card:FitNote(room)
 	local note, whole = self.note, self.whole
-	local _, size = note:GetFont()
+	local face, size, flags = note:GetFont()
 	local scale = note:GetEffectiveScale()
-	if self.fitRoom == room and self.fitSize == size and self.fitScale == scale then return end
-	self.fitRoom, self.fitSize, self.fitScale = room, size, scale
+	local fit = self.fit
+	if fit and fit.room == room and fit.face == face and fit.size == size and fit.flags == flags and fit.scale == scale then return end
+	self.fit = { room = room, face = face, size = size, flags = flags, scale = scale }
 	local function Over(text)
 		note:SetText(text)
 		return Widgets.TextWidth(note, 0) > room
@@ -593,18 +594,23 @@ function Card:FitNote(room)
 	local fitted = whole:gsub("%S+", function(word)
 		if not Over(word) then return nil end
 		local letters, breaks = Breaks(word)
-		if not letters or #breaks == 0 then return nil end
-		local parts, from, best = {}, 1, nil
-		for i = 1, #breaks do
-			local at = breaks[i]
-			local tail = letters[at - 1] == "-" and "" or "-"
-			if best and Over(table.concat(letters, "", from, at - 1) .. tail) then
-				parts[#parts + 1], from = table.concat(letters, "", from, best - 1) .. (letters[best - 1] == "-" and "" or "-"), best
-			end
-			best = at
+		if not letters then return nil end
+		local function Piece(from, stop)
+			return table.concat(letters, "", from, stop - 1) .. (letters[stop - 1] == "-" and "" or "-")
 		end
-		if best and Over(table.concat(letters, "", from)) then
-			parts[#parts + 1], from = table.concat(letters, "", from, best - 1) .. (letters[best - 1] == "-" and "" or "-"), best
+		local parts, from = {}, 1
+		while Over(table.concat(letters, "", from)) do
+			local best
+			for _, at in ipairs(breaks) do
+				if at > from and not Over(Piece(from, at)) then best = at end
+			end
+			if not best then
+				for at = from + 1, #letters do
+					if at == from + 1 or not Over(Piece(from, at)) then best = at end
+				end
+			end
+			if not best then break end
+			parts[#parts + 1], from = Piece(from, best), best
 		end
 		parts[#parts + 1] = table.concat(letters, "", from)
 		return table.concat(parts, " ")
