@@ -8,7 +8,7 @@ local L = ns.L
 local Codec = ns.Codec
 local format, sub, floor, huge = string.format, string.sub, math.floor, math.huge
 
-Store.DB_VERSION = 50
+Store.DB_VERSION = 51
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1163,6 +1163,19 @@ Store.migrations[50] = function(data)
 				local previous = type(bars.extraBarsPrevious) == "table" and bars.extraBarsPrevious[key]
 				if type(previous) == "table" then BarShape(previous.settings, shape) end
 			end
+		end
+	end
+end
+
+-- Version 51: Birg's preset switched the consumables bar off until 2026-12-04, when the owner asked for it shown. A
+-- profile that picked Birg then and still has the bar off gets it switched on, once; the player's later choice stands.
+Store.migrations[51] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local layout = type(profile) == "table" and profile.Layout
+		local bars = type(profile) == "table" and profile.ActionBars
+		local consumables = type(bars) == "table" and bars.consumables
+		if type(layout) == "table" and layout.preset == "Birg" and type(consumables) == "table" and consumables.enabled == false then
+			consumables.enabled = true
 		end
 	end
 end
