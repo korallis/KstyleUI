@@ -60,6 +60,10 @@ local function Restyle(plate)
 	plate:Restyle()
 end
 
+function Plates.RestyleOnAttach(plate)
+	plate.styleRevision = nil
+end
+
 local IGNORES_PARENT_ALPHA = { "selectionHighlight" }
 local KEEPS_ALPHA = { "SoftTargetFrame" }
 local childAlpha = setmetatable({}, { __mode = "k" })
