@@ -74,7 +74,7 @@ local MAX_RULE = 240
 local CUSTOM_RANGE = { count = { 1, 12, 1 }, shiftY = { -50, 50, 1 } }
 local SHIFT = { [""] = true, up = true, down = true }
 local MAX_NAME = 40
-local BAR_FLAGS = { "reverse", "icon", "name", "timer", "inactive", "showCount", "fillUp", "smooth", "spark", "nameWrap", "decimals", "cdSmooth", "hashLines", "chargeShade" }
+local BAR_FLAGS = { "reverse", "icon", "name", "timer", "inactive", "showCount", "fillUp", "smooth", "spark", "nameWrap", "decimals", "cdSmooth", "hashLines", "chargeShade", "line" }
 
 local PATH = { auto = true, mirror = true, reskin = true }
 local GROWTH = { center = true, right = true, left = true, rightAligned = true }
@@ -212,6 +212,7 @@ Settings.defaults = {
 		lineColor = { r = blackR, g = blackG, b = blackB },
 		chargeShade = false,
 		shadeAlpha = 0.5,
+		line = false,
 	},
 	custom = { name = "", count = 2, autoAdd = false, shift = "", shiftY = 0 },
 }
@@ -447,6 +448,7 @@ function Settings.Schema()
 		Add(schema, { type = "dropdown", key = "bars.growth", label = L["Growth"], help = L["Whether new bars stack upward or downward."], options = BAR_GROWTH_OPTIONS })
 		K.Widgets.BarRows(schema, "bars", { options = COLOR_SOURCE_OPTIONS, custom = IsCustomBar, height = BAR_RANGE.height })
 		Add(schema, { type = "dropdown", key = "bars.orientation", label = L["Orientation"], help = L["Whether the fill runs across or up the bar."], options = ORIENTATION_OPTIONS })
+		Add(schema, { type = "toggle", key = "bars.line", label = L["Thin-line bars"], help = L["Across bars draw 2-unit lines under their names and timers, like the thin-line frames."] })
 		Add(schema, Toggle(group, "reverse", L["Reverse fill"], L["Drain the fill from the other end."]))
 		Add(schema, Toggle(group, "icon", L["Icon"], L["Show the buff's icon at the start of the bar."]))
 		Add(schema, Slider(group, "iconZoom", L["Icon zoom"], L["How much of the icon's edge is cropped."], BAR_RANGE))
