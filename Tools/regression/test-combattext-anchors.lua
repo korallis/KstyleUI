@@ -173,6 +173,15 @@ do
 	env.FireEvent("GROUP_ROSTER_UPDATE")
 	env.RunTimers()
 
+	Hit(env, "party3", "WOUND", "", env.Secret(70), 1)
+	buttons[3]:SetAttribute("unit", nil)
+	env.FireEvent("GROUP_ROSTER_UPDATE")
+	env.RunTimers()
+	assert(#On(ns, buttons[3]) == 0, "a frame that lost its unit drops the numbers still in flight, got " .. #On(ns, buttons[3]))
+	buttons[3]:SetAttribute("unit", "party3")
+	env.FireEvent("GROUP_ROSTER_UPDATE")
+	env.RunTimers()
+
 	buttons[4].GetEffectiveAlpha = function()
 		return 0.3
 	end
