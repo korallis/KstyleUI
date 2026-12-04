@@ -153,7 +153,9 @@ local function Sweep(def)
 			Log(def.key .. ": " .. path .. " is missing on this client; its text is swept with the rest")
 		end
 	end
-	local count = ns.Style.Sweep(frame, { skip = skip, onShow = true })
+	local count = ns.Style.Sweep(frame, { skip = skip, onShow = true, active = function()
+		return running and Skins.IsOn(def.key)
+	end })
 	Log(def.key .. ": " .. count .. " Blizzard texts swept into the skin face")
 end
 

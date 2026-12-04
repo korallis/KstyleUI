@@ -144,6 +144,18 @@ do
 	later = S.Blizzard(env).text(frame)
 	S.Show(frame)
 	assert(later:GetFont() == bodyPath, "a string made later is swept when the window shows again")
+	local function Reopened()
+		local text = S.Blizzard(env).text(frame)
+		frame:Hide()
+		S.Show(frame)
+		return text:GetFont() == bodyPath and ns.Style.IsSwept(text)
+	end
+	K.Options.Write("Skins", "swept.enabled", false)
+	assert(not Reopened(), "a window whose skin is off walks no text when it shows again")
+	K.Options.Write("Skins", "swept.enabled", true)
+	assert(Reopened(), "switching the skin on again resumes the walk on show")
+	K.Modules.Disable("Skins")
+	assert(not Reopened(), "with Skins off a window walks no text when it shows again")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
