@@ -641,6 +641,7 @@ local EVENTS = {
 				s.K.Modules.Disable("Skins")
 			end
 			s.env.RunTimers()
+			Leased(s, surface, "still open with the " .. way .. " off")
 			Both(s, p, surface.close)
 			Ended(s, p, surface, was, "hidden with the " .. way .. " off")
 			if way == "switch" then
