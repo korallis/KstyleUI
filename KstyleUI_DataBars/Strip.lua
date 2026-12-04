@@ -597,9 +597,10 @@ local function LineMetrics(view, s)
 	local dotSize = DotSize(s, sample)
 	local padding = Widgets.Snap(frame, IsNumber(s.padding) and s.padding or 0)
 	local glyph, glyphGap = Widgets.Snap(frame, dotSize * GLYPH_SHARE), Widgets.Snap(frame, GLYPH_GAP)
+	local edge = view.slab and 0 or view.topBar and Tokens.Size("screenMargin") or (view.bare and 0 or Pad(frame))
 	return {
-		h = h, sample = sample, step = step, dotSize = dotSize, padding = padding, seg = view.deco,
-		edge = view.slab and 0 or view.topBar and Tokens.Size("screenMargin") or (view.bare and 0 or Pad(frame)),
+		h = h, sample = sample, step = step, dotSize = dotSize, padding = padding, seg = view.deco, edge = edge,
+		start = edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0),
 		unitGap = Widgets.Snap(frame, UNIT_GAP),
 		lift = view.topBar and 0 or Widgets.Snap(frame, LINE_LIFT),
 		dotGap = Widgets.DotGap(dotSize, step, DOT_GAP_EM) + padding,
@@ -810,7 +811,7 @@ local function PlaceLine(view, s)
 		Widgets.Point(view.zones.right, "BOTTOMLEFT", frame, "BOTTOMLEFT")
 	end
 	MarkHidden(view, g)
-	local x = m.edge + (view.rail and Widgets.Snap(frame, EDGE_BORDERS) or 0)
+	local x = m.start
 	for i = #view.order, 1, -1 do
 		x = PlaceReadout(view, s, m, g, i, x)
 	end

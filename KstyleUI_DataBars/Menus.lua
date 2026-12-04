@@ -403,7 +403,7 @@ function Menus.SetDock(id, dock, parent, size, rows, inline)
 	end
 	bar.signature = nil
 	Sync(bar)
-	RevealAll()
+	Menus.Reveal()
 end
 
 local function Soon(id)
