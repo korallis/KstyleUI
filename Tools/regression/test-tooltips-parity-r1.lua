@@ -228,6 +228,15 @@ env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.
 assert(#buffs() == 0, "any restriction hides the icons as it starts")
 env.RunTimers()
 assert(#buffs() == 2, "and one that leaves auras readable shows them again once it applies")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+tip:ClearLines()
+s.secretAuras = true
+env.RunTimers()
+s.secretAuras = false
+hover()
+assert(#buffs() == 0, "a restriction that applies while no player tooltip is open still holds the icons back")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Inactive)
+assert(#buffs() == 2, "until it ends")
 write("buffs.position", "RIGHT")
 write("buffs.perRow", 1)
 write("buffs.size", 30)
@@ -406,9 +415,9 @@ local after = env.C_Timer.After
 env.C_Timer.After = function() end
 s.now = 3040
 player("Player-1-33")
-s.now = 3051
+s.now = 3050
 env.FireEvent("INSPECT_READY", "Player-1-33")
-assert(not levels["Player-1-33"] and not listening, "an answer after the wait is not kept")
+assert(not levels["Player-1-33"] and not listening, "an answer at the end of the wait is not kept")
 env.C_Timer.After = after
 K.Events.Register, K.Events.Unregister = register, unregister
 

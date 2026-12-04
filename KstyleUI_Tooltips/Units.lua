@@ -189,7 +189,7 @@ end
 
 local function Ready(_, guid)
 	local ask = awaited
-	if GetTime() - askedAt > INSPECT_WAIT then
+	if GetTime() - askedAt >= INSPECT_WAIT then
 		StopWaiting()
 		return
 	end
@@ -361,6 +361,11 @@ local function ReopenBuffs()
 	RecheckBuffs()
 end
 
+local function RecheckOnceApplied()
+	frozen = not AurasReadable()
+	RecheckBuffs()
+end
+
 local function OnAuraGate(event, _, state)
 	if event == "ADDON_RESTRICTION_STATE_CHANGED" then
 		if not Activating(state) then
@@ -370,7 +375,7 @@ local function OnAuraGate(event, _, state)
 		frozen = true
 		RecheckBuffs()
 		if C_Timer and type(C_Timer.After) == "function" then
-			C_Timer.After(0, ReopenBuffs)
+			C_Timer.After(0, RecheckOnceApplied)
 		end
 	elseif event == "PLAYER_REGEN_ENABLED" and not AuraPredicate() then
 		ReopenBuffs()
