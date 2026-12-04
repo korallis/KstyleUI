@@ -183,7 +183,7 @@ end
 
 -- The tracked-buff viewer clears the party stack and the crest's ring. Blizzard's viewer draws it, so it is found as
 -- drawn: the row holding all five of the hunter's tracked buffs that is not the corner's aura row, nor the tracked bars,
--- whose icons (18 units under Birg's thin-line bars) can share the viewer's top row; their own icons clear the ring too.
+-- whose icons (22 units under Birg's thin-line bars) can share the viewer's top row; their own icons clear the ring too.
 if not REST then
 	local Classes = dofile("Tools/render/scenes/_classes.lua")
 	local tracked = {}

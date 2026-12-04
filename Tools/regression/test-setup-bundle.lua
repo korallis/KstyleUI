@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 82 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 84 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -80,7 +80,7 @@ do
 	end
 
 	local rows = Bundle.ROWS.Birg
-	assert(#rows == 82, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height, 82, got " .. #rows)
+	assert(#rows == 84, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height and caption sizes, 84, got " .. #rows)
 	local ids = {}
 	for i, row in ipairs(rows) do
 		local id = Id(row)
@@ -97,6 +97,9 @@ do
 	-- And the target's cast name under its line, as the player's (row 20), so the target's cast is the line too.
 	assert(ids["UnitFrames.target.castbarInside"] == 75 and ids["UnitFrames.player.castbarInside"] == 20, "the target's cast name goes under its line after them")
 	assert(ids["Cooldowns.bars.height"] == 82, "Cooldowns.bars.height is row 82")
+	-- Birg's tracked-bar caption after the bars' height, sized for the text floor so the line holds its text at every
+	-- supported screen (test-cooldowns-birg-line-screens).
+	assert(ids["Cooldowns.bars.nameSize"] == 83 and ids["Cooldowns.bars.timerSize"] == 84, "the tracked bars' caption sizes are rows 83 and 84")
 	assert(ids["DataBars.xp.line"] == 81, "DataBars.xp.line is row 81")
 	assert(ids["UnitFrames.focus.castbarHeight"] == 80, "UnitFrames.focus.castbarHeight is row 80")
 	assert(ids["Cooldowns.bars.line"] == 78, "Cooldowns.bars.line is row 78")

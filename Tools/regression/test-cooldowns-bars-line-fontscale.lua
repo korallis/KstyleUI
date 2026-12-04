@@ -1,4 +1,4 @@
--- test-cooldowns-bars-line-fontscale.lua: Thin-line bars' room check measures the name and the time at the size they are drawn, after the interface font scale: KstyleUI's own bars from the settings (Settings.BarLine), Blizzard's restyled bars from the font each text Blizzard shows really holds, in the item's own units (Codex's two probes: KstyleUI's name off with a 24-unit name font Blizzard still shows, and the viewer at 150%). With 18-unit bars and 10-unit text, the line and its text fit at 100% and the bars draw lines, on KstyleUI's own bars and on Blizzard's restyled ones; at 130% the text is 13 units, past the slot's room, so both keep the square bar, and back at 100% both draw lines again. Birg's 11-unit text at its 18-unit bars fits at 100% only.
+-- test-cooldowns-bars-line-fontscale.lua: Thin-line bars' room check measures the name and the time at the size they are drawn, after the interface font scale: KstyleUI's own bars from the settings (Settings.BarLine), Blizzard's restyled bars from the font each text Blizzard shows really holds, in the item's own units (Codex's two probes: KstyleUI's name off with a 24-unit name font Blizzard still shows, and the viewer at 150%). With 18-unit bars and 10-unit text, the line and its text fit at 100% and the bars draw lines, on KstyleUI's own bars and on Blizzard's restyled ones; at 130% the text is 13 units, past the slot's room, so both keep the square bar, and back at 100% both draw lines again. 11-unit text in 18-unit bars fits at 100% only; Birg's own 8-unit caption in its 22-unit bars fits up to 130%.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Common = dofile("Tools/render/scenes/_common.lua")
 local F = dofile("Tools/regression/editmode_fake.lua")
@@ -39,11 +39,14 @@ Scale(env, K, 1)
 assert(MirrorLines() == 2, "own bars: back at 100% the lines come back")
 assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
 
--- The check itself, Birg's text sizes.
+-- The check itself: 11-unit text in 18-unit bars fits at 100% and not at 110%. Birg's 8-unit caption in its 22-unit
+-- bars fits up to 130%.
 local cfg = { line = true, height = 18, nameSize = 11, timerSize = 11 }
-assert(ns.Settings.BarLine(cfg), "Birg's 11-unit text fits its 18-unit bars at 100%")
+assert(ns.Settings.BarLine(cfg), "11-unit text fits 18-unit bars at 100%")
 Scale(env, K, 1.1)
 assert(not ns.Settings.BarLine(cfg), "and not at 110%")
+Scale(env, K, 1.3)
+assert(ns.Settings.BarLine({ line = true, height = 22, nameSize = 8, timerSize = 8 }), "Birg's 8-unit caption fits its 22-unit bars at 130%")
 Scale(env, K, 1)
 
 -- Blizzard's restyled tracked bars.
