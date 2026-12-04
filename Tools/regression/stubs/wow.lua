@@ -243,7 +243,9 @@ end
 -- A size change runs OnSizeChanged, as the game does, so chrome that follows its owner's size relays out.
 -- A size no script has seen yet reaches the first OnSizeChanged script when the frame is next measured, as
 -- the game resolves a frame's rect on GetWidth or GetHeight: a hook set after SetSize runs inside that call.
+-- After env.SetLateSizes(true) every size change waits for that measure, not only one no script has seen.
 local notifySpanners
+local lateSizes = false
 local NOT_FRAMES
 local function resize(self, w, h)
 	if self._width == w and self._height == h then
@@ -251,7 +253,7 @@ local function resize(self, w, h)
 	end
 	self._width, self._height = w, h
 	local script = self._scripts.OnSizeChanged
-	if script then
+	if script and not lateSizes then
 		script(self, w, h)
 	elseif not NOT_FRAMES[self._type] then
 		rawset(self, "_sizeUnseen", true)
@@ -262,7 +264,7 @@ local function resolvePendingSizeChange(self)
 	local script = rawget(self, "_sizeUnseen") and self._scripts.OnSizeChanged
 	if script then
 		rawset(self, "_sizeUnseen", nil)
-		script(self, self._width, self._height)
+		script(self, rawSize(self, "w"), rawSize(self, "h"))
 	end
 end
 function Object:SetSize(w, h) resize(self, w, h) end
@@ -320,7 +322,7 @@ local function spanChanged(frame)
 	rawset(frame, "_lastSpan", { w, h })
 	local script = frame._scripts and frame._scripts.OnSizeChanged
 	if script and (last or (type(w) == "number" and w > 0) or (type(h) == "number" and h > 0)) then
-		script(frame, w, h)
+		if lateSizes then rawset(frame, "_sizeUnseen", true) else script(frame, w, h) end
 	end
 	return true
 end
@@ -1513,6 +1515,11 @@ function Stubs.NewEnv(opts)
 	-- check, _lastAlpha, the rect cache's generation) stays as it is. SetCallLog(true) records again from then on.
 	function env.SetCallLog(on)
 		env._callLogOff = on == false or nil
+	end
+
+	-- SetLateSizes(true) reports each size change only when the frame is next measured; false reports it at once.
+	function env.SetLateSizes(late)
+		lateSizes = late
 	end
 
 	-- How far a scroll frame's child has grown past the rect the frame last took: content there is undrawn.
