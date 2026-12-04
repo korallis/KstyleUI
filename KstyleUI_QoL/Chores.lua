@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts; once auras were seen secret, reads wait for the restriction-change event however soon the game's answer turns false.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -19,7 +19,7 @@ local visit, declined
 local movieToken, rollsToken, logToken, waiting = 0, 0, 0
 local LOG_GRACE = 30
 local toasted, stuck, hooks = {}, {}, {}
-local opened, pending
+local opened, pending, frozen
 local listening = false
 
 local function Screenshot()
@@ -52,11 +52,17 @@ local function Moved(from, to)
 	return to == nil or from ~= true and to ~= true and from ~= to
 end
 
+local function HandBack(on)
+	if on == nil then return end
+	logging = false
+	declined = on == false and ns.running and ns.Get("autoLog") and visit or nil
+end
+
 local function Check(now)
 	if type(LoggingCombat) ~= "function" or type(IsInInstance) ~= "function" then return end
 	if not hooked then
 		hooked = true
-		hooksecurefunc("LoggingCombat", function(on) if on ~= nil then logging, declined = false, on == false and visit or nil end end)
+		hooksecurefunc("LoggingCombat", HandBack)
 	end
 	local inside, kind = IsInInstance()
 	visit = Visit(inside)
@@ -201,12 +207,18 @@ local function Landed(info)
 	return false
 end
 
+local function AurasSecret()
+	local secrets = C_Secrets
+	return type(secrets) ~= "table" or select(2, pcall(ns.Ask, secrets.ShouldAurasBeSecret)) ~= false
+end
+
 local function Untransform(event, _, info)
-	if event == "UNIT_AURA" and not Landed(info) or event ~= nil and event ~= "UNIT_AURA" and not pending then return end
+	if event == "ADDON_RESTRICTION_STATE_CHANGED" or not frozen then frozen = AurasSecret() end
+	if event == "UNIT_AURA" and not (frozen or Landed(info)) or event ~= nil and event ~= "UNIT_AURA" and not pending then return end
 	pending = true
-	local auras, secrets = C_UnitAuras, C_Secrets
-	if ns.Ask(InCombatLockdown) ~= false or type(CancelUnitBuff) ~= "function" or type(auras) ~= "table" or type(auras.GetBuffDataByIndex) ~= "function"
-		or type(secrets) ~= "table" or select(2, pcall(ns.Ask, secrets.ShouldAurasBeSecret)) ~= false then return end
+	local auras = C_UnitAuras
+	if frozen or ns.Ask(InCombatLockdown) ~= false or type(CancelUnitBuff) ~= "function" or type(auras) ~= "table"
+		or type(auras.GetBuffDataByIndex) ~= "function" then return end
 	pending = false
 	local found, i = {}, 0
 	repeat
@@ -227,6 +239,7 @@ local function Transforms()
 			K.Events.RegisterUnit(UNDRESS, "UNIT_AURA", Untransform, "player")
 		else
 			K.Events.UnregisterAll(UNDRESS)
+			frozen = false
 		end
 	end
 	if on then Untransform() end
