@@ -12,11 +12,11 @@ local GUILD_SEARCH = 4
 local MAX_AURAS, MAX_BUFFS = 40, 16
 local INSPECT_GAP, INSPECT_AGE, INSPECT_WAIT = 1.5, 300, 10
 local INSPECT, BUFFS = "TooltipsInspect", "TooltipsBuffs"
-local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown" }
+local OPTIONS = { "itemLevel", "levelColor", "classLine", "compactLevel", "factionColor", "buffs.shown", "mountLine" }
 local AURA_GATES = { "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 local levels, on, awaited, askedAt = {}, {}
 local icons, showing, stamp, buffUnit, hooked = {}, 0, 0
-local gated, frozen = false, false
+local gated, held, latched = false, false, false
 
 local function Plain(v)
 	return not Logic.IsSecret(v) and v ~= nil
@@ -162,9 +162,17 @@ local function AurasReadable()
 	return Logic.No(InCombatLockdown)
 end
 
+local function AuraReadsOpen()
+	if held or latched then
+		return false
+	end
+	latched = not AurasReadable()
+	return not latched
+end
+
 local function Mount(tooltip, unit)
 	local auras, journal = C_UnitAuras, C_MountJournal
-	if not (auras and journal and type(auras.GetAuraDataByIndex) == "function" and type(journal.GetMountFromSpell) == "function" and type(journal.GetMountInfoByID) == "function") or not AurasReadable() then
+	if not (auras and journal and type(auras.GetAuraDataByIndex) == "function" and type(journal.GetMountFromSpell) == "function" and type(journal.GetMountInfoByID) == "function") or not AuraReadsOpen() then
 		return
 	end
 	for i = 1, MAX_AURAS do
@@ -301,15 +309,10 @@ local function Faction(tooltip, unit)
 	end
 end
 
-local function BuffReadsOpen()
-	frozen = frozen or not AurasReadable()
-	return not frozen
-end
-
 local function Buffs(unit)
 	local glass, count = Style.Glass(GameTooltip), 0
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-	if glass and unit and on["buffs.shown"] and type(get) == "function" and BuffReadsOpen() then
+	if glass and unit and on["buffs.shown"] and type(get) == "function" and AuraReadsOpen() then
 		glass.buffs = glass.buffs or CreateFrame("Frame", nil, glass)
 		for i = 1, MAX_BUFFS do
 			local ok, aura = pcall(get, unit, i, "HELPFUL")
@@ -356,23 +359,34 @@ local function Activating(state)
 	return type(states) == "table" and Plain(state) and state == states.Activating
 end
 
-local function ResampleBuffs()
-	if gated then
-		frozen = not AurasReadable()
+local function ReleaseHold()
+	if held then
+		held, latched = false, latched or not AurasReadable()
 		RecheckBuffs()
 	end
+end
+
+local function Hold()
+	if C_Timer and type(C_Timer.After) == "function" then
+		held = true
+		C_Timer.After(0, ReleaseHold)
+	else
+		latched = true
+	end
+	RecheckBuffs()
+end
+
+local function ReleaseLatch()
+	latched = not AurasReadable()
+	RecheckBuffs()
 end
 
 local function OnAuraGate(event, _, state)
 	local restriction = event == "ADDON_RESTRICTION_STATE_CHANGED"
 	if restriction and Activating(state) then
-		frozen = true
-		RecheckBuffs()
-		if C_Timer and type(C_Timer.After) == "function" then
-			C_Timer.After(0, ResampleBuffs)
-		end
+		Hold()
 	elseif restriction or event == "PLAYER_REGEN_ENABLED" and not AuraPredicate() then
-		ResampleBuffs()
+		ReleaseLatch()
 	else
 		RecheckBuffs()
 	end
@@ -382,7 +396,7 @@ local function GateAuras(open)
 	if open == gated then
 		return
 	end
-	gated, frozen = open, false
+	gated, held, latched = open, false, false
 	for _, event in ipairs(AURA_GATES) do
 		if open then
 			K.Events.Register(BUFFS, event, OnAuraGate)
@@ -427,7 +441,7 @@ function Units.Restyle()
 	if buffUnit then
 		Follow(on["buffs.shown"] and buffUnit or nil)
 	end
-	GateAuras(on["buffs.shown"] == true)
+	GateAuras(on["buffs.shown"] == true or on.mountLine == true)
 end
 
 function Units.Decorate(tooltip, data)
@@ -469,7 +483,7 @@ function Units.Decorate(tooltip, data)
 	if Settings.Get("targetLine") then
 		Target(tooltip, unit)
 	end
-	if Settings.Get("mountLine") and Yes(UnitIsPlayer, unit) then
+	if on.mountLine and Yes(UnitIsPlayer, unit) then
 		Mount(tooltip, unit)
 	end
 	if tooltip == GameTooltip and on.itemLevel and type(GetTime) == "function" and Yes(UnitIsPlayer, unit) then
