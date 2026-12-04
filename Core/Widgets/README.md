@@ -146,7 +146,7 @@ Content padding does not follow the drawn corner: `PadRadius()` keeps `Size("rad
 
 With either forged material, `PaintCapMaterial` substitutes the original forged diamond and tapered rule in `materialGold`; their rectangles, the caption's font and the count's position do not change. The owner's LEE-106 material ruling permits that finish change. The following solid-diamond/flat-rule recipe remains the Glass, Flat and Slate treatment.
 
-`SectionCap(parent, opts) -> Frame` heads a rail section as the owner's picture draws it (LEE-70, the picture wins over the faceted gem and the fading rule): the card's solid flat diamond (the kit's `diamond` texture, `capsGold`, 8 root units from point to point, 14 pixels on the reference panel: the one mark the Skins caption bullet draws too; `test-widgets-sectioncap.lua` holds it within a pixel on nine screens), the caption in the `caps` role at 12 units (Cinzel Medium spaced by its own font file, upper case, `capsGold`, the rule starting one gap after the last letter), a flat rule one border line thick in `capsGold` at half strength that does not fade, and an optional count at the right end in the `number` role, muted. Options: `text`, `count`, `width` (default 278, a rail's width inside its padding), `name`. `SetText(text)` and `SetCount(value)` (nil hides it; a secret reaches the font string untouched) change them; the rule runs from the caption to the count, or to the cap's right end. For a count another frame draws at the right end, `MeasureCount(text)` returns the text's width in the count's font, measured on a ruler font string that is never shown, and `SetReserve(width)` (nil clears it) stops the rule that width and a gap short of the right end; the cap's own count stays hidden and empty. Never park placeholder text in `count` and hide it with alpha: the client can draw it again on a later `SetTextColor`. `test-widgets-sectioncap.lua` holds it.
+`SectionCap(parent, opts) -> Frame` heads a rail section as the owner's picture draws it (LEE-70, the picture wins over the faceted gem and the fading rule): the card's solid flat diamond (the kit's `diamond` texture, `capsGold`, 8 root units from point to point, 14 pixels on the reference panel: the one mark the Skins caption bullet draws too; `test-widgets-sectioncap.lua` holds it within a pixel on nine screens), the caption in the `caps` role at 12 units (Cinzel Medium spaced by its own font file, upper case, `capsGold`, the rule starting one gap after the last letter), a flat rule one border line thick in `capsGold` at half strength that does not fade, and an optional count at the right end in the `number` role, muted. Options: `text`, `count`, `width` (default 278, a rail's width inside its padding), `name`, `cardHeader` (`false` for a cap that can never sit within reach of its card's top, such as a row in a scrolling list: its gem then never moves the card's Medallions header band, and showing or hiding it does not re-measure the card's other gems). `SetText(text)` and `SetCount(value)` (nil hides it; a secret reaches the font string untouched) change them; the rule runs from the caption to the count, or to the cap's right end. For a count another frame draws at the right end, `MeasureCount(text)` returns the text's width in the count's font, measured on a ruler font string that is never shown, and `SetReserve(width)` (nil clears it) stops the rule that width and a gap short of the right end; the cap's own count stays hidden and empty. Never park placeholder text in `count` and hide it with alpha: the client can draw it again on a later `SetTextColor`. `test-widgets-sectioncap.lua` holds it.
 
 `SetWrapWidth(width) -> height` opts a count-free section cap into wrapping within that width. Options uses it for localized headers: a long caption takes as many lines as it needs and hides the rule, and the caller gives the row the returned height plus its padding. A short caption keeps the normal single-line rule. Text changes and restyles refit the caption; caps that never opt in keep their existing geometry.
 
@@ -270,7 +270,7 @@ Options: `tabs = { { value, label, disabled }, ... }`, `value` (the selected tab
 
 | Method | Behaviour |
 | --- | --- |
-| `Select(value, silent) -> ok` | Selects a tab and runs `onSelect` unless `silent`. Returns `false` for an unknown or disabled tab. Selecting the selected tab does nothing. |
+| `Select(value, silent, instant) -> ok` | Selects a tab and runs `onSelect` unless `silent`. The underline slides to it, or moves at once when `instant` (a recycled list row showing another setting). Returns `false` for an unknown or disabled tab. Selecting the selected tab does nothing, except that `instant` ends a slide still running. |
 | `GetValue()` | |
 | `SetTabs(tabs, value)` | Replaces the tabs, reusing buttons and hiding the extras. |
 | `SetTabEnabled(value, enabled)` | A disabled tab shows `textDisabled` and cannot be clicked. |
@@ -291,7 +291,7 @@ Options: `value` (default `false`), `onChange(value, toggle)`, `label`, `name`, 
 
 The knob slides over `hover` (0.15 s, `outQuart`). Clicks play `IG_MAINMENU_OPTION_CHECKBOX_ON` or `_OFF`.
 
-Methods: `GetValue()`, `SetValue(value, silent)` (runs `onChange` when the value changes, unless `silent`), `Paint()`, `Restyle()`. Fields: `trackBox`, `track` and `fill` (pills), `knob`, `label`.
+Methods: `GetValue()`, `SetValue(value, silent, instant)` (runs `onChange` when the value changes, unless `silent`; the knob slides, or jumps when `instant`, which also ends a slide still running, as a recycled list row needs), `Paint()`, `Restyle()`. Fields: `trackBox`, `track` and `fill` (pills), `knob`, `label`.
 
 ## Slider
 
@@ -323,7 +323,7 @@ Options: `text`, `placeholder`, `width` (default 200), `height` (default `rowHei
 
 ## ScrollList
 
-`ScrollList(parent, opts) -> Frame`: a virtualised list. It makes only the rows that fit the view plus one, and recycles them as the list scrolls.
+`ScrollList(parent, opts) -> Frame`: a virtualised list. It makes only the rows that fit the view plus one, and recycles them as the list scrolls: a row keeps its item while that item stays in view, so a scroll step fills only the rows that come into view, and `rows` stays in screen order, the top row first. Before, every row moved to its neighbour's item at each row boundary, so every row on screen was filled again (and a reused switch slid to its new state) on each scroll step.
 
 Options: `width`, `height`, `rowHeight` (default `rowHeight`, 24), `createRow(list) -> row`, `updateRow(row, item, index, list)`, `onClick(item, index, list)` for the default rows, `stagger` (`false` turns off the row fade), `name`.
 
@@ -335,8 +335,9 @@ The default row is a button with a `body` label that shows `item.label`, or the 
 | `Scroll(delta)` | One wheel step: three rows, eased over `fade`. A step past either end overshoots by `gapMedium` and settles back on the end over `hover`. Content that fits does not move. Reduced motion scrolls at once and skips the bounce. |
 | `ScrollTo(offset, instant)`, `ScrollToIndex(index, instant)` | `ScrollToIndex` scrolls only as far as needed to show the row. |
 | `GetOffset()`, `GetMaxOffset()`, `GetData()`, `Refresh(force)`, `SetOffset(offset)` | `SetOffset` is the tween setter: it moves the rows at once. |
+| `Hold()` | Ignores size changes until the next `SetData`, which lays the list out at its new size. For a caller that resizes the list and then gives it new items, so the resize does not measure and fill the items it is about to replace. |
 
-Rows sit at whole-pixel offsets in a view that clips them. A 3-unit scroll bar shows while the content overflows: its thumb is `text` at 35% and turns `accent` under the mouse. Dragging the thumb keeps the grabbed point under the pointer; pressing the bar elsewhere centres the thumb there. When the list grows taller, the offset clamps to the new range. The wheel works anywhere over the list.
+Rows sit at whole-pixel offsets in a view that clips them. A 3-unit scroll bar shows while the content overflows: its thumb is `text` at 35% and turns `accent` under the mouse. Dragging the thumb keeps the grabbed point under the pointer; pressing the bar elsewhere centres the thumb there. When the list grows taller, the offset clamps to the new range. A change of width lays every row out again; a change of height only fills the rows that come into view. The wheel works anywhere over the list.
 
 Fields: `view`, `rows` (each with `index` and `list`), `bar`, `track`, `thumb`, `items`.
 

@@ -25,6 +25,7 @@ local DROPDOWN_RESERVE = DROPDOWN_GAPS * Tokens.Size("gapMedium") + DROPDOWN_CHE
 local PICTURE_COUNT, PICTURE_GAP, PICTURE_INSET, PICTURE_LABEL, PICTURE_MAX, PICTURE_MIN = 3, 12, 4, 24, 280, 200
 local TASK_HEIGHT = 36
 local SAMPLE_WIDTH, SAMPLE_HEIGHT = 180, 90
+local HEIGHT_CACHE = 6000
 
 local function Snap(frame, units)
 	return Widgets.Snap(frame, units)
@@ -422,6 +423,10 @@ function MAKERS.ornaments(row)
 	return holder
 end
 
+local function Redraw(frame)
+	if frame:IsVisible() then Widgets.Reanchor(frame) end
+end
+
 local function Control(row, kind)
 	local control = row.controls[kind]
 	if not control and MAKERS[kind] then
@@ -469,19 +474,19 @@ end
 
 local FILL = {}
 
-function FILL.toggle(control, item, value)
+function FILL.toggle(control, item, value, instant)
 	if item.shown then
 		local ok, painted = K.Call(item.shown, value)
 		value = ok and painted
 	end
-	control:SetValue(value == true, true)
+	control:SetValue(value == true, true, instant)
 	SetEnabled(control, not Model.IsDisabled(item))
 end
 
-function FILL.order(control, item, value)
+function FILL.order(control, item, value, instant)
 	value = value or {}
 	local enabled = not Model.IsDisabled(item)
-	control.toggle:SetValue(value.shown == true, true)
+	control.toggle:SetValue(value.shown == true, true, instant)
 	control.zone:SetValue(value.zone, true)
 	control.zone:SetShown(not (item.options and item.options.zones == false))
 	control.toggle:SetEnabled(enabled)
@@ -491,9 +496,9 @@ function FILL.order(control, item, value)
 	control.down:SetEnabled(enabled and at ~= nil and at < count)
 end
 
-function FILL.panel(control, item, value)
+function FILL.panel(control, item, value, instant)
 	local enabled = not Model.IsDisabled(item)
-	control.toggle:SetValue(value == true, true)
+	control.toggle:SetValue(value == true, true, instant)
 	control.toggle:SetEnabled(enabled)
 	control.move:SetEnabled(enabled)
 end
@@ -530,7 +535,7 @@ local function FillDropdown(control, item, value)
 end
 FILL.dropdown, FILL.font, FILL.texture = FillDropdown, FillDropdown, FillDropdown
 
-function FILL.segmented(control, item, value)
+function FILL.segmented(control, item, value, instant)
 	if control.options ~= item.options then
 		control.options = item.options
 		control:SetTabs(item.options, value)
@@ -538,7 +543,7 @@ function FILL.segmented(control, item, value)
 	for _, option in ipairs(item.options) do
 		control:SetTabEnabled(option.value, true)
 	end
-	control:Select(value, true)
+	control:Select(value, true, instant)
 	local enabled = not Model.IsDisabled(item)
 	for _, option in ipairs(item.options) do
 		control:SetTabEnabled(option.value, enabled and not option.disabled)
@@ -645,7 +650,7 @@ local function SelectedLabel(item)
 	return tostring(value)
 end
 
-local function ControlWidth(row, item, control, full)
+local function ControlWidth(row, item, control, full, measuring)
 	local width = Snap(row, Rows.CONTROL_WIDTH)
 	if not control or not DROPDOWNS[item.kind] or not item.options then
 		return width
@@ -653,18 +658,18 @@ local function ControlWidth(row, item, control, full)
 	Widgets.SetText(row.gauge, SelectedLabel(item) or "")
 	local needed = Widgets.TextWidth(row.gauge, 0) + Snap(row, DROPDOWN_RESERVE)
 	width = max(width, min(Snap(row, full), Snap(row, needed)))
-	if control.opts.width ~= width then
+	if not measuring and control.opts.width ~= width then
 		control.opts.width = width
 		control:Restyle()
 	end
 	return width
 end
 
-local function PlaceText(row, item, control, width)
+local function PlaceText(row, item, control, width, measuring)
 	local gap, tiny = Gap(row), Snap(row, Tokens.Size("gapTiny"))
 	if Widgets.Readability("sectionHeadings") then tiny = Snap(row, 2) end
 	local full = width - 2 * gap
-	local reserve = control and ControlWidth(row, item, control, full) + gap or 0
+	local reserve = control and ControlWidth(row, item, control, full, measuring) + gap or 0
 	local column = full - reserve
 	local stacked = control ~= nil and (item.kind == "pictures" or item.kind == "ornaments" or item.kind == "segmented" and (#item.options > 3 or item.stacked) or Widgets.TextWidth(row.label, 0) > column)
 	if stacked and control.Fit then
@@ -682,6 +687,9 @@ local function PlaceText(row, item, control, width)
 	local band = stacked and labelHeight + tiny + controlHeight or banded and max(labelHeight, controlHeight) or 0
 	local blockHeight = (stacked or banded) and band + helpBlock or max(labelHeight + helpBlock, controlHeight)
 	local height = Snap(row, max(Rows.HEIGHT, blockHeight + 2 * gap))
+	if measuring then
+		return height
+	end
 	local top = Snap(row, (height - ((stacked or banded) and blockHeight or labelHeight + helpBlock)) / 2)
 	local labelTop = banded and top + Snap(row, (band - labelHeight) / 2) or top
 	local helpTop = Snap(row, (stacked or banded) and top + band + tiny or top + labelHeight + tiny)
@@ -707,12 +715,14 @@ local function PlaceText(row, item, control, width)
 	return height
 end
 
-local function ShowHeader(row, item, width)
+local function ShowHeader(row, item, width, measuring)
 	local gap = Gap(row)
 	if (item.level or 1) == 1 or Widgets.Readability("sectionHeadings") then
-		row.caption:ClearAllPoints()
-		Widgets.Point(row.caption, "BOTTOMLEFT", row, "BOTTOMLEFT", gap, gap)
-		Widgets.Point(row.caption, "BOTTOMRIGHT", row, "BOTTOMRIGHT", -gap, gap)
+		if not measuring then
+			row.caption:ClearAllPoints()
+			Widgets.Point(row.caption, "BOTTOMLEFT", row, "BOTTOMLEFT", gap, gap)
+			Widgets.Point(row.caption, "BOTTOMRIGHT", row, "BOTTOMRIGHT", -gap, gap)
+		end
 		row.caption:SetText(item.label)
 		local height = row.caption:SetWrapWidth(width - 2 * gap)
 		row.caption:Show()
@@ -728,6 +738,9 @@ local function ShowHeader(row, item, width)
 		local room = max(1, width - 3 * gap - row.mark:GetWidth())
 		if Widgets.TextWidth(row.label, 0) > room then
 			local height = Widgets.WrappedHeight(row.label, room)
+			if measuring then
+				return Snap(row, max(Rows.HEIGHT, height + 2 * gap))
+			end
 			row.label:SetWordWrap(true)
 			Widgets.Size(row.label, room, height)
 			Widgets.Point(row.mark, "TOPLEFT", row, "TOPLEFT", gap, -gap)
@@ -741,10 +754,13 @@ local function ShowHeader(row, item, width)
 	return Rows.HEIGHT
 end
 
-local function ShowNote(row, item, width)
+local function ShowNote(row, item, width, measuring)
 	local gap = Gap(row)
 	Widgets.SetText(row.note, item.label)
 	local height = Snap(row, max(Rows.HEIGHT, Widgets.WrappedHeight(row.note, max(1, width - 2 * gap)) + 2 * gap))
+	if measuring then
+		return height
+	end
 	row.note:ClearAllPoints()
 	Widgets.Point(row.note, "TOPLEFT", row, "TOPLEFT", gap, -gap)
 	Widgets.Point(row.note, "BOTTOMRIGHT", row, "BOTTOMRIGHT", -gap, gap)
@@ -757,14 +773,15 @@ local function SameSetting(a, b)
 		and a.page == b.page and a.module == b.module and a.key == b.key and a.element == b.element and a.entry == b.entry
 end
 
-local function Layout(row, item, width)
+local function Layout(row, item, width, instant, measuring)
 	local kind = item.kind
-	Widgets.StyleText(row.label, "body")
-	Widgets.StyleText(row.help, "body")
-	if Widgets.Readability("sectionHeadings") then
-		local path, _, flags = Tokens.Font("body")
-		Widgets.ApplyFont(row.label, path, 12 * K.Theme.FontScale(), flags)
-		Widgets.ApplyFont(row.help, path, 11 * K.Theme.FontScale(), flags)
+	local path, _, flags = Tokens.Font("body")
+	local readable = Widgets.Readability("sectionHeadings")
+	if not (readable and Widgets.ApplyFont(row.label, path, 12 * K.Theme.FontScale(), flags)) then
+		Widgets.StyleText(row.label, "body")
+	end
+	if not (readable and Widgets.ApplyFont(row.help, path, 11 * K.Theme.FontScale(), flags)) then
+		Widgets.StyleText(row.help, "body")
 	end
 	for controlKind, control in pairs(row.controls) do
 		if controlKind ~= kind then
@@ -777,9 +794,14 @@ local function Layout(row, item, width)
 	row.label:SetWordWrap(false)
 	row.label:SetHeight(0)
 	if kind == "header" then
-		return ShowHeader(row, item, width), nil
+		return ShowHeader(row, item, width, measuring), nil
 	elseif kind == "note" then
-		return ShowNote(row, item, width), nil
+		return ShowNote(row, item, width, measuring), nil
+	elseif kind == "task" and measuring then
+		Widgets.SetText(row.help, item.help or "")
+		local height = Widgets.WrappedHeight(row.help, max(1, width - 2 * Gap(row)))
+		local tiny = Snap(row, Widgets.Readability("sectionHeadings") and 2 or Tokens.Size("gapTiny"))
+		return Snap(row, TASK_HEIGHT + height + tiny + Gap(row)), nil
 	elseif kind == "task" then
 		local control = Control(row, kind)
 		control.opts.width = max(1, width - 2 * Gap(row))
@@ -800,12 +822,12 @@ local function Layout(row, item, width)
 	local control = Control(row, kind)
 	if kind == "segmented" then
 		control.opts.width, control.opts.wrap = Rows.CONTROL_WIDTH, false
-		FILL.segmented(control, item, Value(item))
+		FILL.segmented(control, item, Value(item), instant)
 		control:Layout()
 	end
 	Widgets.SetText(row.label, item.label)
 	Widgets.SetText(row.help, item.help or "")
-	return PlaceText(row, item, control, width), control
+	return PlaceText(row, item, control, width, measuring), control
 end
 
 local function RowWidth(list)
@@ -816,27 +838,85 @@ local function RowWidth(list)
 	return width
 end
 
-function Rows.Measure(item, _, list, width)
+local function Style(row)
+	local path, size, flags = Tokens.Font("body")
+	local caps, capsSize = Tokens.Font("caps")
+	local _, captionSize = Tokens.Font("caption")
+	return format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s", tostring(path), tostring(size), tostring(flags), tostring(caps), tostring(capsSize), tostring(captionSize),
+		tostring(K.Theme.FontScale()), tostring(K.Theme.outline), tostring(Widgets.Readability("sectionHeadings")), tostring(Widgets.ScaleFactor(row)),
+		tostring(K.Store.Module("OptionsPresentation").switches))
+end
+
+local function OptionLabels(item)
+	local labels = {}
+	for i, option in ipairs(type(item.options) == "table" and item.options or {}) do
+		labels[i] = tostring(option.label)
+	end
+	return table.concat(labels, "\031")
+end
+
+local function HeightKey(item, width)
+	local kind = item.kind
+	local extra = ""
+	if kind == "header" then
+		extra = tostring(item.level or 1)
+	elseif DROPDOWNS[kind] and item.options then
+		extra = tostring(SelectedLabel(item))
+	elseif kind == "segmented" then
+		extra = tostring(item.stacked) .. "\031" .. OptionLabels(item)
+	elseif kind == "pictures" or kind == "ornaments" then
+		extra = tostring(type(item.options) == "table" and #item.options or 0)
+	end
+	return format("%s\030%s\030%s\030%s\030%s", tostring(kind), tostring(item.label), tostring(item.help or ""), tostring(width), extra)
+end
+
+function Rows.Measure(item, index, list, width)
 	local row = list.measureRow
 	if not row then
-		row = Rows.Create(list)
+		row = Rows.Create(list, true)
 		row:Hide()
 		list.measureRow = row
 	end
+	width = width and width > 0 and width or RowWidth(list)
+	local style = index ~= 1 and index ~= nil and list.passStyle or Style(row)
+	list.passStyle = style
+	local heights = list.heights
+	if not heights or list.heightStyle ~= style or list.heightCount > HEIGHT_CACHE then
+		heights = {}
+		list.heights, list.heightStyle, list.heightCount = heights, style, 0
+	end
+	local key = HeightKey(item, width)
+	local height = heights[key]
+	if height then
+		return height
+	end
 	row.updating = true
-	local height = Layout(row, item, width and width > 0 and width or RowWidth(list))
+	height = Layout(row, item, width, true, true)
 	row.updating = false
+	heights[key] = height
+	list.heightCount = list.heightCount + 1
 	return height
+end
+
+function Rows.ForgetHeights(list)
+	list.heights = nil
 end
 
 function Rows.Update(row, item, _, list)
 	local kind = item.kind
 	local keep = SameSetting(row.item, item)
+	if not keep then
+		local slider = row.controls.slider
+		if slider and Dragging(slider) then
+			slider:SetScript("OnUpdate", nil)
+			Flush(row)
+		end
+		row.pending = nil
+	end
 	row.updating = true
-	if not keep then row.pending = nil end
 	row.item = item
 	row.list = list or row.list
-	local _, control = Layout(row, item, RowWidth(row.list))
+	local _, control = Layout(row, item, RowWidth(row.list), not keep)
 	local slider = row.controls.slider
 	if slider then
 		local numeric = K.Store.Module("OptionControls").numericInput
@@ -855,12 +935,13 @@ function Rows.Update(row, item, _, list)
 		row.help:Show()
 		if control then
 			if not (keep and Dragging(control)) then
-				K.Call(FILL[kind], control, item, Value(item))
+				K.Call(FILL[kind], control, item, Value(item), not keep)
 			end
 			control:Show()
 		end
 	end
 	row.updating = false
+	Redraw(row)
 end
 
 function Rows.Restyle(row)
@@ -900,7 +981,7 @@ function Rows.FullLabel(frame, text, fullText)
 	frame:HookScript("OnLeave", HideFull)
 end
 
-function Rows.Create(list)
+function Rows.Create(list, measuring)
 	local row = CreateFrame("Frame", nil, list.view)
 	row.list = list
 	row.controls = {}
@@ -916,7 +997,7 @@ function Rows.Create(list)
 	row.help:SetJustifyH("LEFT")
 	row.help:SetJustifyV("TOP")
 	row.help:SetWordWrap(true)
-	row.caption = Widgets.SectionCap(row)
+	row.caption = Widgets.SectionCap(row, { cardHeader = false })
 	row.note = Widgets.Text(row, "body", "text")
 	row.note:SetJustifyH("LEFT")
 	row.note:SetJustifyV("TOP")
@@ -926,7 +1007,9 @@ function Rows.Create(list)
 	row.changed = row:CreateTexture(nil, "OVERLAY")
 	row.changed:SetTexture((Tokens.Texture("diamond")))
 	Widgets.Size(row.changed, 4, 4)
-	Widgets.Point(row.changed, "RIGHT", row.label, "LEFT", -2, 0)
+	if not measuring then
+		Widgets.Point(row.changed, "RIGHT", row.label, "LEFT", -2, 0)
+	end
 	row.changed:Hide()
 	row:SetScript("OnMouseUp", function(self, button)
 		local item = self.item
@@ -940,5 +1023,6 @@ function Rows.Create(list)
 	row.Restyle = Rows.Restyle
 	Rows.Restyle(row)
 	Widgets.Track(row)
+	if not measuring then row:HookScript("OnShow", Redraw) end
 	return row
 end
