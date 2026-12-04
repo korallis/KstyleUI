@@ -30,6 +30,7 @@ local samples = {}
 local alphaToReturn = setmetatable({}, { __mode = "k" })
 local hooked = setmetatable({}, { __mode = "k" })
 local refading = false
+local styleRevision = 0
 local plateFor = { target = nil, focus = nil }
 local plateForWorks = { target = true, focus = true }
 local highlighted = {}
@@ -52,6 +53,11 @@ function Plates.Each(fn, ...)
 	for i = 1, #samples do
 		fn(samples[i], ...)
 	end
+end
+
+local function Restyle(plate)
+	plate.styleRevision = styleRevision
+	plate:Restyle()
 end
 
 local IGNORES_PARENT_ALPHA = { "selectionHighlight" }
@@ -293,11 +299,15 @@ local function Attach(unit)
 	local plate = byBase[base]
 	if not plate then
 		plate = ns.NewPlate(base)
+		plate.styleRevision = styleRevision
 		byBase[base] = plate
 		built[#built + 1] = plate
 	end
 	if plate.unit and plate.unit ~= unit and byUnit[plate.unit] == plate then
 		Detach(plate.unit)
+	end
+	if plate.styleRevision ~= styleRevision then
+		Restyle(plate)
 	end
 	byUnit[unit] = plate
 	plate:SetUnit(unit)
@@ -678,9 +688,15 @@ end
 function Plates.RestyleAll()
 	ns.Resource.Sync()
 	Plates.SyncOptions()
-	Plates.Each(function(plate)
-		plate:Restyle()
-	end)
+	styleRevision = styleRevision + 1
+	for i = 1, #built do
+		if built[i].unit then
+			Restyle(built[i])
+		end
+	end
+	for i = 1, #samples do
+		Restyle(samples[i])
+	end
 end
 
 function Plates.Start()

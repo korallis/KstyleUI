@@ -202,4 +202,36 @@ do
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 
+-- A setting restyles only the plates that show a unit. A pooled plate catches up when the game hands it a unit again,
+-- once and before it shows, and then hangs like the plate that was shown during the change.
+do
+	local env, K, ns = N.New()
+	local plates, restyled = {}, {}
+	for i = 1, 4 do
+		N.Add(env, "nameplate" .. i)
+		local plate = ns.Plates.Get("nameplate" .. i)
+		local restyle = plate.Restyle
+		plate.Restyle = function(self)
+			restyled[i] = (restyled[i] or 0) + 1
+			return restyle(self)
+		end
+		plates[i] = plate
+	end
+	local base = env._bases.nameplate2
+	for i = 2, 4 do
+		N.Remove(env, "nameplate" .. i)
+	end
+	K.Options.Write("Nameplates", "health.width", 140)
+	assert(restyled[1], "the shown plate restyles")
+	assert(not (restyled[2] or restyled[3] or restyled[4]), "pooled plates showing no unit are not restyled")
+	N.Add(env, "nameplate5", nil, { base = base })
+	assert(ns.Plates.Get("nameplate5") == plates[2], "the new unit reuses the pooled plate")
+	assert(restyled[2] == 1, "the pooled plate catches up once before it shows, got " .. tostring(restyled[2]))
+	assert(shape(plates[2]) == shape(plates[1]), "and hangs like the shown plate\n  shown  " .. shape(plates[1]) .. "\n  pooled " .. shape(plates[2]))
+	N.Remove(env, "nameplate5")
+	N.Add(env, "nameplate6", nil, { base = base })
+	assert(restyled[2] == 1, "a pooled plate already up to date attaches with no restyle")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
+
 print("test-nameplates-restyle: ok")
