@@ -96,7 +96,7 @@ Selling junk is one feature, in Bags: **Sell junk by itself** on the Bags page, 
 | `RaidTools.lua` | The raid tools, the button its key binding clicks, and their layout for the preview |
 | `QuickFire.lua` | The three secure buttons the Quick fire world marker bindings click, and the snippets that keep the next marker and the markers Place put down |
 | `Chores.lua` | The screenshot notice, reset announcements, movie skipping, toasts, the loot rolls close and unwrapping |
-| `CombatLog.lua` | The combat log inside chosen instances, its grace after leaving and handing the log back to the player |
+| `CombatLog.lua` | The combat log inside chosen instances, its grace after leaving and handing the log back to the player; like the chores, it checks again on any chore setting (`ns.ChoreSetting`), while container opening and transforms act only on their own |
 | `Containers.lua` | Opening containers and the stacks it passes over |
 | `Transforms.lua` | Taking item transforms off, and the wait for combat or the aura restriction to end |
 | `Preview.lua` | The page's live preview, drawn by the painters the screen uses |

@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, and unwrapping new mounts and toys; each touches the game only while its switch is on and undoes only what it did. A movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. The combat log, containers and item transforms are their own parts: CombatLog.lua, Containers.lua and Transforms.lua.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, and unwrapping new mounts and toys; each touches the game only while its switch is on and undoes only what it did. A movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. A profile change or any chore setting, the combat log's and container opening's included, runs these checks again, and ns.ChoreSetting tells CombatLog.lua the same; the combat log, containers and item transforms are their own parts: CombatLog.lua, Containers.lua and Transforms.lua.
 local _, ns = ...
 
 local K = ns.K
@@ -109,8 +109,12 @@ local function Sync()
 	end
 end
 
-local KEYS = { hideScreenshot = true, announceReset = true, skipCinematics = true, skipMode = true, skipDelay = true, skipAuto = true, hideToasts = true, rollsClose = true,
-	autoUnwrap = true }
+local KEYS = { hideScreenshot = true, announceReset = true, autoLog = true, autoLogWhere = true, skipCinematics = true, skipMode = true, skipDelay = true,
+	autoLogDelay = true, skipAuto = true, hideToasts = true, rollsClose = true, autoOpen = true, openSkipWarbound = true, autoUnwrap = true }
+
+function ns.ChoreSetting(key)
+	return key == nil or KEYS[key] == true
+end
 
 ns.AddPart({
 	name = "chores",
@@ -118,7 +122,7 @@ ns.AddPart({
 	Stop = function() movieToken, rollsToken = movieToken + 1, rollsToken + 1; Sync() end,
 	Setting = function(key)
 		if key == nil or key == "skipCinematics" or key == "skipMode" or key == "skipDelay" or key == "skipAuto" then movieToken = movieToken + 1 end
-		if key == nil or KEYS[key] then Sync() end
+		if ns.ChoreSetting(key) then Sync() end
 		if key == nil or key == "rollsClose" then
 			local frame = GroupLootHistoryFrame
 			if hooks.rolls and ns.True(frame:IsShown()) then Rolls(frame) else rollsToken = rollsToken + 1 end
