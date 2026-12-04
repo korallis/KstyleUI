@@ -259,9 +259,10 @@ local function Detach(unit)
 		if selected == plate then highlighted[which] = nil end
 	end
 	Unfade(plate.unitFrame)
-	plate.unitFrame, plate.boundsTried = nil, nil
+	plate.unitFrame = nil
 	if plate.fadeTicker then plate.fadeTicker:Cancel(); plate.fadeTicker = nil end
 	plate:ClearUnit()
+	ns.Stacking.Release(plate)
 end
 
 local function FadeLater(plate, base, unit)
@@ -311,6 +312,7 @@ local function Attach(unit)
 	end
 	byUnit[unit] = plate
 	plate:SetUnit(unit)
+	ns.Stacking.Bound(plate, plate.rise or 0)
 	for which in pairs(plateForWorks) do
 		if Plates.IsUnit(plate, which) then highlighted[which] = plate end
 	end

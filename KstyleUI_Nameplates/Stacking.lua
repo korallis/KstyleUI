@@ -89,6 +89,12 @@ local function Register(plate)
 	end
 end
 
+local function CoverBase(plate)
+	local frame = plate.stackBounds
+	frame:ClearAllPoints()
+	frame:SetAllPoints(plate.base)
+end
+
 function Stacking.Bound(plate, rise)
 	local frame = plate.stackBounds
 	if not frame then
@@ -108,8 +114,14 @@ function Stacking.Bound(plate, rise)
 		frame:SetSize(width * k, (above + height + below) * k * Settings.Get("stacking.spacing"))
 		Register(plate)
 	elseif plate.boundTo then
-		frame:ClearAllPoints()
-		frame:SetAllPoints(plate.base)
+		CoverBase(plate)
+	end
+end
+
+function Stacking.Release(plate)
+	plate.boundsTried = nil
+	if plate.boundTo then
+		CoverBase(plate)
 	end
 end
 
