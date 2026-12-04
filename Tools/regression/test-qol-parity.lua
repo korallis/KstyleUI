@@ -480,6 +480,12 @@ do
 	env._instance = { true, "raid" }
 	env.FireEvent("PLAYER_ENTERING_WORLD")
 	assert(env._logging == true, "a log stopped outside any instance does not keep the next visit from logging")
+
+	Q.Write(env, K, "autoLog", false)
+	env.LoggingCombat(true)
+	env.LoggingCombat(false)
+	Q.Write(env, K, "autoLog", true)
+	assert(env._logging == true, "a log the player stops while the option is off does not keep turning it on from logging")
 	clean(env, K)
 end
 

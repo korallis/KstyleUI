@@ -1,4 +1,4 @@
--- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
+-- Chores.lua: small switches: no screenshot notice, telling the group about an instance reset, the combat log inside chosen instances, skipping movies, hiding loot or achievement toasts, closing the loot rolls window after a delay, opening containers, unwrapping new mounts and toys, and taking off the costume, food and toy transforms in TRANSFORMS; each touches the game only while its switch is on and undoes only what it did. A hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline; a movie skip waits only while Shift was up at its start and no skip setting changed, and without Skip at once only Escape answers the movie's prompt. Containers open only when the game says they are unlocked and, while warbound ones are left, not warbound; a stack that did not open is passed over only while it sits unchanged in its slot. A transform comes off only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -52,11 +52,17 @@ local function Moved(from, to)
 	return to == nil or from ~= true and to ~= true and from ~= to
 end
 
+local function HandBack(on)
+	if on == nil then return end
+	logging = false
+	declined = on == false and ns.running and ns.Get("autoLog") and visit or nil
+end
+
 local function Check(now)
 	if type(LoggingCombat) ~= "function" or type(IsInInstance) ~= "function" then return end
 	if not hooked then
 		hooked = true
-		hooksecurefunc("LoggingCombat", function(on) if on ~= nil then logging, declined = false, on == false and visit or nil end end)
+		hooksecurefunc("LoggingCombat", HandBack)
 	end
 	local inside, kind = IsInInstance()
 	visit = Visit(inside)
