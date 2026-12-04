@@ -565,3 +565,5 @@ The following C1-C5 entries exceed the pre-change staging counts (base 92135ee2)
 | `hud_reference` | 3440x1440 | `KstyleUI_Skins/Addons/RestedXP/Chrome.lua` | 3 | 4 | LEE-5882 |
 | `hud_reference` | 5120x1440 | `KstyleUI_Skins/Addons/RestedXP/Chrome.lua` | 3 | 4 | LEE-5882 |
 | `hud_reference` | 5120x1440 spread | `KstyleUI_Skins/Addons/RestedXP/Chrome.lua` | 3 | 4 | LEE-5882 |
+
+The `KstyleUI_Skins/Addons/RestedXP/Leases.lua` rows (`gallery_restedxp`, every screen) are regions that moved, not new ones: the RestedXP leases (the labels and scroll bars lent to RestedXP's pooled dialogs) moved out of `Chrome.lua`, whose rows fell by the same counts, so each scene and screen total is unchanged. Their ticket is LEE-5882.

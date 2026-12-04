@@ -65,6 +65,8 @@ end
 
 local Try = RestedXP.Try
 
+RestedXP.ART = { "rxpBackground", "rxpBorder", "rxpShadow" }
+
 local function Method(object, name)
 	return type(object) == "table" and type(object[name]) == "function"
 end

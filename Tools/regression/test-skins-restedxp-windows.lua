@@ -273,7 +273,7 @@ do
 
 	local list, menuArt = rxp.menuLists[1], env.L_DropDownList1MenuBackdrop
 	rxp:ShowMenu()
-	assert(Glass(K, list) or (ns.RestedXP.Chrome.MenuPanel(list) and ns.RestedXP.Chrome.MenuPanel(list):IsShown()), "RestedXP's guide menu sits on glass")
+	assert(Glass(K, list) or (ns.RestedXP.Leases.Panel(list) and ns.RestedXP.Leases.Panel(list):IsShown()), "RestedXP's guide menu sits on glass")
 	assert(menuArt:GetAlpha() == 0, "the menu library's backdrop is hidden while RestedXP's menu shows")
 	local menuFont = env.L_DropDownList1Button1NormalText:GetFont()
 	assert(menuFont == (ns.Style.Font("body")), "menu rows use KstyleUI's font")
@@ -281,7 +281,7 @@ do
 	assert(env.L_DropDownList2MenuBackdrop:GetAlpha() == 0, "a submenu of RestedXP's menu is dressed too")
 	rxp.fake.close(list)
 	rxp.fake.close(rxp.menuLists[2])
-	assert(menuArt:GetAlpha() == 1 and not ns.RestedXP.Chrome.MenuPanel(list):IsShown(), "closing it gives the shared menu its own look back")
+	assert(menuArt:GetAlpha() == 1 and not ns.RestedXP.Leases.Panel(list):IsShown(), "closing it gives the shared menu its own look back")
 	rxp.fake.open(list)
 	assert(menuArt:GetAlpha() == 1, "another addon's menu in the same list keeps its own look")
 	rxp.fake.close(list)
@@ -307,7 +307,7 @@ do
 		rawset(list, "GetName", nil)
 		meta.__index = index
 		assert(#env._errors == 0 and not S.Logged(env, "secret name"), "a secret menu name is never used as a key: " .. tostring(env._errors[1] or S.Logged(env, "secret name")))
-		assert(ns.RestedXP.Chrome.MenuPanel(list):IsShown() and menuArt:GetAlpha() == 1, "the menu still takes its glass; the art found by name keeps its look")
+		assert(ns.RestedXP.Leases.Panel(list):IsShown() and menuArt:GetAlpha() == 1, "the menu still takes its glass; the art found by name keeps its look")
 		rxp.fake.close(list)
 	end
 	Clean(env, rxp)
@@ -821,7 +821,7 @@ do
 		local titleOwn = { "Fonts\\FRIZQT__.TTF", 12 }
 		if previous then assert(previous ~= frame, "feedback does not release its AceGUI frame on close") end
 		previous = frame
-		local panel = ns.RestedXP.Chrome.DressPanel(frame)
+		local panel = ns.RestedXP.Leases.Panel(frame)
 		assert(panel and panel:IsShown(), "RestedXP's dialog sits on glass while RestedXP shows it")
 		local panelPoint, panelOn, _, _, panelY = panel:GetPoint(1)
 		assert(panelPoint == "TOPLEFT" and panelOn == frame and W.Near(panelY, K.Widgets.Snap(panel, K.Tokens.Size("gapMedium"))), "the dialog's glass rises a medium gap over AceGUI's title too, got " .. tostring(panelY))
@@ -915,7 +915,7 @@ do
 	rxp.fake.open(frame)
 	assert(Alpha(frame._pieces[1]) == 1, "another addon showing the frame sees its own look")
 	do
-		assert(not ns.RestedXP.Chrome.DressPanel(frame):IsShown(), "and no glass of RestedXP's")
+		assert(not ns.RestedXP.Leases.Panel(frame):IsShown(), "and no glass of RestedXP's")
 	end
 	frame._pieces[1]:SetAlpha(0.5)
 	rxp.fake.close(frame)
@@ -924,7 +924,7 @@ do
 	rxp.comms.OpenBrandedExport("Again", "Still editable", "Content", nil, nil, function() end)
 	assert(env.RESTEDXP_BRANDED_EXPORT == export, "AceGUI reuses the frame released by the export box")
 	local reused = ns.Parts.HeadingOf(Replacement(export.obj.titletext))
-	NewCheck(ns.RestedXP.Chrome.DressPanel(export):IsShown() and reused and reused.panel == ns.RestedXP.Chrome.DressPanel(export) and reused.gem:IsVisible(), "the heading comes back with the glass on RestedXP's reuse, on the caption it has now")
+	NewCheck(ns.RestedXP.Leases.Panel(export):IsShown() and reused and reused.panel == ns.RestedXP.Leases.Panel(export) and reused.gem:IsVisible(), "the heading comes back with the glass on RestedXP's reuse, on the caption it has now")
 	local edit = export.obj.children[1]
 	NewCheck(Proxy(K, edit.editBox, "EditBox") and Proxy(K, edit.editBox, "EditBox"):IsShown(), "a pooled edit widget is redressed on RestedXP reuse")
 	rxp.fake.close(export)
