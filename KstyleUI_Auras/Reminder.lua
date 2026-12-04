@@ -1,4 +1,4 @@
--- Reminder.lua: the reminder card, off by default: out of combat it warns of low mana in a ready check, then names a class buff you know and lack, then a flask you carry when none is on you in a raid, reading each aura only while the game says it is not secret.
+-- Reminder.lua: the reminder card, off by default: out of combat it warns of low mana in a ready check, then names a class buff you know and lack, then a flask you carry when none is on you in a raid, reading auras only while the game says auras, and each aura it reads, are not secret.
 local _, ns = ...
 
 local K = KstyleUI
@@ -114,10 +114,18 @@ end
 
 local MANA = { text = L["Low mana"], icon = 132794 }
 
+local function AurasReadable()
+	local secrets = C_Secrets
+	if not (secrets and type(secrets.ShouldAurasBeSecret) == "function") then return false end
+	local ok, secret = pcall(secrets.ShouldAurasBeSecret)
+	return ok and Plain(secret, "boolean") == false
+end
+
 local function Missing()
 	if InCombatLockdown() or Plain(UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"), "boolean") ~= false then return nil end
 	local s = K.Store.Module(MODULE).reminder
 	if checking and (not ends or GetTime() < ends) and LowMana() then return MANA end
+	if not AurasReadable() then return nil end
 	if s.enabled == true then
 		for _, entry in ipairs(Known()) do
 			local has = Has(entry)
