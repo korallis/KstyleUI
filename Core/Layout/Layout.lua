@@ -1078,7 +1078,7 @@ local function StillOver(el)
 end
 
 local function PollElement(el)
-	if ModuleRunning(el) then
+	if IsLive(el) then
 		SetHovered(el, StillOver(el))
 	end
 end
@@ -1245,10 +1245,12 @@ end
 local function RefreshDynamic()
 	for i = 1, #order do
 		local el = elements[order[i]]
-		if not IsProtectedFrame(el.frame) then
-			ApplyVisibility(el)
+		if ModuleRunning(el) then
+			if not IsProtectedFrame(el.frame) then
+				ApplyVisibility(el)
+			end
+			ApplyAlpha(el)
 		end
-		ApplyAlpha(el)
 	end
 end
 
@@ -1294,12 +1296,14 @@ local function UpdateEvents()
 	for i = 1, #order do
 		local el = elements[order[i]]
 		local s = el.settings
-		combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
-		if s.shown ~= "always" then
-			target = target or Rules.NeedsTarget(s.shown)
-			hover = hover or s.shown == "mouseover" and IsLive(el)
-			group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(el.frame))
-			mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(el.frame)
+		if ModuleRunning(el) then
+			combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
+			if s.shown ~= "always" then
+				target = target or Rules.NeedsTarget(s.shown)
+				hover = hover or s.shown == "mouseover" and IsLive(el)
+				group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(el.frame))
+				mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(el.frame)
+			end
 		end
 	end
 	UpdatePoll(hover)
@@ -2161,6 +2165,7 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 	if name == "DataBars" then
 		if TopInset() ~= state.topInset then ApplyAll(true) end
 	end
+	UpdateEvents()
 	for i = 1, #order do
 		local el = elements[order[i]]
 		if el.module == name then
@@ -2170,7 +2175,6 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 			end
 		end
 	end
-	UpdateEvents()
 	if name == "ActionBars" and ns.Setup then RestyleLifted() end
 end)
 

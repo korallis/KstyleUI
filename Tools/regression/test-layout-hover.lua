@@ -138,6 +138,22 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- A poll another element keeps running reads no element taken off screen -------------------------------------------------
+
+do
+	local env, K = W.New()
+	Element(env, K, "Test.Live")
+	local off = Element(env, K, "Test.OffScreen")
+	assert(K.Layout.SetLive("Test.OffScreen", false))
+	local reads = 0
+	off.IsMouseOver = function()
+		reads = reads + 1
+		return false
+	end
+	env.RunTickers()
+	assert(reads == 0, "the shared poll reads an element taken off screen: " .. reads)
+end
+
 -- The element's OnShow hooks children made while it was hidden ----------------------------------------------------------
 
 do
