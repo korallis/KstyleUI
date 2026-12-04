@@ -243,7 +243,7 @@ Flyout.FlyoutOf = FlyoutOf
 
 function Flyout.Refresh()
 	pending = false
-	if not Flyout.frame then
+	if not (Flyout.frame and ns.running) then
 		return
 	end
 	if InCombatLockdown() and not ns.enabling then
