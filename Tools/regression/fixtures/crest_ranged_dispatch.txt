@@ -1,8 +1,10 @@
 == HUNTER
 refresh:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -76,6 +78,7 @@ UNIT_TARGET pet:
 UNIT_TARGET target:
 target:
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintTrack crest/8:1
@@ -212,8 +215,10 @@ secret UNIT_TARGET target:
 auras readable:
 combat ends:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -224,6 +229,7 @@ combat ends:
   PaintOrders crest/11:1
 no target:
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintTrack crest/8:1
@@ -231,10 +237,13 @@ no target:
   PaintOrders crest/11:1
 motion calm:
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -245,8 +254,10 @@ motion calm:
   PaintOrders crest/11:1
 motion calm refresh:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -257,8 +268,10 @@ motion calm refresh:
   PaintOrders crest/11:1
 motion off:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -269,8 +282,10 @@ motion off:
   PaintOrders crest/11:1
 motion off refresh:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -281,10 +296,13 @@ motion off refresh:
   PaintOrders crest/11:1
 motion full:
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -295,8 +313,10 @@ motion full:
   PaintOrders crest/11:1
 motion full refresh:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -308,6 +328,7 @@ motion full refresh:
 pet dismissed:
   PaintPet crest/4:1
   Mourn crest/4:1 *2
+  Breathe crest/4:1
   PaintOrders crest/11:1
 no pet SPELL_UPDATE_COOLDOWN:
   Rail.Paint crest/18:1
@@ -328,6 +349,7 @@ no pet UNIT_POWER_UPDATE target:
 pet back:
   PaintPet crest/4:1
   Mourn crest/4:1
+  Breathe crest/4:1
   PaintOrders crest/11:1
 frames:
   Mourn row/4:1 *2
@@ -336,120 +358,172 @@ frames:
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
+  Breathe row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
   PaintShot row/2:1
   PaintPet row/4:1
   PaintOrders row/11:1
-  Mourn row/4:1 *2
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
   PaintReach row/9:1
   PaintSwing row/14:1
   PaintTrack row/8:1
@@ -518,19 +592,10 @@ frames UNIT_TARGET pet:
 frames UNIT_TARGET target:
 medallions:
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -540,19 +605,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -562,19 +618,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -584,19 +631,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -606,19 +644,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -628,19 +657,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -650,19 +670,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -672,19 +683,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -694,19 +696,10 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
-  Mourn crest/4:1
-  PaintReach crest/9:1
-  PaintSwing crest/14:1
-  Rail.Paint crest/18:1
-  PaintTrack crest/8:1
-  PaintShot crest/2:1
-  PaintPet crest/4:1
-  PaintOrders crest/11:1
-  Rail.Paint crest/18:1 *2
-  Mourn crest/4:1
-  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1
@@ -716,8 +709,127 @@ medallions:
   PaintPet crest/4:1
   PaintOrders crest/11:1
   Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
   Mourn crest/4:1
   Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1
+  Rail.Paint crest/18:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1
+  Breathe crest/4:1
   Mourn crest/4:1
   PaintReach crest/9:1
   PaintSwing crest/14:1

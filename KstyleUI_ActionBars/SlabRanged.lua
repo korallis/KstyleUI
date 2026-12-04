@@ -1383,8 +1383,10 @@ local function StillRail(r)
 	end
 end
 
+local BuildRail = ns.SlabRail.Build
+
 local function RailPiece(parent, spec, level)
-	return Paints(ns.SlabRail.Build(parent, spec, level), PaintRail, ON.rail, StillRail)
+	return Paints(BuildRail(parent, spec, level), PaintRail, ON.rail, StillRail)
 end
 
 local function Painters(form)

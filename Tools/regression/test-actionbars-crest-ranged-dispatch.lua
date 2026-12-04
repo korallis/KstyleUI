@@ -98,7 +98,7 @@ local EVENTS = {
 }
 
 local function Run(class)
-	local env, K, ns = R.New(class, { trinket = true, bags = { [6265] = 2, [5512] = 1, [5514] = 1 }, pet = { max = 100, missing = 20 },
+	local env, K, ns = R.New(class, { trinket = true, bags = { [6265] = 2, [5512] = 1, [5514] = 1 }, pet = { max = 100, missing = 20, mood = 2 },
 		petSpells = { 2649 } })
 	local Start, Take = Record(ns)
 	Start()
@@ -159,7 +159,7 @@ local function Run(class)
 	end)
 	Events("no pet ", { "SPELL_UPDATE_COOLDOWN", "UNIT_HEALTH", "UNIT_PET", "UNIT_POWER_UPDATE" })
 	Step("pet back", function()
-		env._pet = { max = 100, missing = 20 }
+		env._pet = { max = 100, missing = 20, mood = 2 }
 		env.FireEvent("UNIT_PET", "player")
 	end)
 	Step("frames", function() K.Options.Write("HudStyle", "style", "frames") end)
@@ -175,7 +175,7 @@ end
 debug.sethook()
 got = table.concat(got, "\n") .. "\n"
 for _, name in ipairs({ "PaintSwing", "PaintPet", "PaintTrack", "PaintOrders", "PaintShot", "PaintWisps", "PaintReach", "Rail.Paint", "Spin",
-	"Bob", "Mourn", "UpdateAllAuras", "lowMana" }) do
+	"Bob", "Breathe", "Mourn", "UpdateAllAuras", "lowMana" }) do
 	assert(got:find("\n  " .. name:gsub("%.", "%%.") .. " ", 1), "the pin sees " .. name)
 end
 if os.getenv("CREST_RANGED_DISPATCH_WRITE") then
