@@ -172,6 +172,21 @@ do
 	assert(#Q.Calls(env, "GetBuffDataByIndex") == 0, "a restriction seen in combat still waits for its event after combat ends")
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	assert(ids(env) == "", "and comes off once it lifts")
+	Q.Reset(env)
+	env._secretAuras = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env._secretAuras = false
+	wear(env, SKELETON)
+	assert(#Q.Calls(env, "GetBuffDataByIndex") == 0, "a restriction that began with nothing waiting holds reads until its lift event")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(ids(env) == "", "and the costume comes off once it lifts")
+	env._secretAuras = true
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env._buffs = { { spellId = SKELETON } }
+	env.FireEvent("UNIT_AURA", "player", { updatedAuraInstanceIDs = { 1 } })
+	env._secretAuras = false
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	assert(ids(env) == "", "any aura change while frozen sweeps once the restriction lifts, whatever its payload says")
 	env._secretAuras = true
 	wear(env, SKELETON)
 	Q.Write(env, K, "hideTransforms", false)

@@ -207,17 +207,18 @@ local function Landed(info)
 	return false
 end
 
-local function AurasFrozen(secrets)
-	frozen = frozen or type(secrets) ~= "table" or select(2, pcall(ns.Ask, secrets.ShouldAurasBeSecret)) ~= false
-	return frozen
+local function AurasSecret()
+	local secrets = C_Secrets
+	return type(secrets) ~= "table" or select(2, pcall(ns.Ask, secrets.ShouldAurasBeSecret)) ~= false
 end
 
 local function Untransform(event, _, info)
-	if event == "ADDON_RESTRICTION_STATE_CHANGED" then frozen = false end
-	if event == "UNIT_AURA" and not Landed(info) or event ~= nil and event ~= "UNIT_AURA" and not pending then return end
+	if event == "ADDON_RESTRICTION_STATE_CHANGED" then frozen = AurasSecret() end
+	if event == "UNIT_AURA" and not (frozen or Landed(info)) or event ~= nil and event ~= "UNIT_AURA" and not pending then return end
 	pending = true
+	frozen = frozen or AurasSecret()
 	local auras = C_UnitAuras
-	if AurasFrozen(C_Secrets) or ns.Ask(InCombatLockdown) ~= false or type(CancelUnitBuff) ~= "function" or type(auras) ~= "table"
+	if frozen or ns.Ask(InCombatLockdown) ~= false or type(CancelUnitBuff) ~= "function" or type(auras) ~= "table"
 		or type(auras.GetBuffDataByIndex) ~= "function" then return end
 	pending = false
 	local found, i = {}, 0
