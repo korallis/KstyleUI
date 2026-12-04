@@ -596,6 +596,7 @@ end
 
 function Bar:SetSparkShown(shown)
 	if self.spark then
+		if self.lineKept then self.lineKept.spark = shown end
 		self.spark:SetShown(shown and not self.lineOn)
 	end
 end
@@ -690,6 +691,20 @@ local function Bare(self)
 	if self.sheen then self:StopSheen() end
 end
 
+local function ShownDecorations(self)
+	return {
+		keyline = self.keyline and self.keyline:IsShown(),
+		edge = self.barEdge and self.barEdge.hard:IsShown(),
+		spark = self.spark and self.spark:IsShown(),
+	}
+end
+
+local function GiveBack(self, kept)
+	if self.keyline then self.keyline:SetShown(kept.keyline) end
+	if self.barEdge then self.barEdge:SetShown(kept.edge) end
+	if self.spark then self.spark:SetShown(kept.spark) end
+end
+
 Widgets.LINE_BAR = 2
 
 function Bar:SetLine(on)
@@ -700,12 +715,15 @@ function Bar:SetLine(on)
 	self.lineOn = on
 	if on then
 		self.lineGlass, self.glassMode = self.glassMode, nil
+		self.lineKept = ShownDecorations(self)
 	else
 		self.glassMode, self.lineGlass = self.lineGlass, nil
 		if self.lit then
 			self.lit:Show()
 			self.shade:Show()
 		end
+		GiveBack(self, self.lineKept)
+		self.lineKept = nil
 	end
 	self:Restyle()
 end
