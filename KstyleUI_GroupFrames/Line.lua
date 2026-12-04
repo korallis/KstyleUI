@@ -146,8 +146,9 @@ function Line.Parts(out, w, h, o, f)
 	local plan = {}
 	local k = Settings.current.party
 	local function Drawn(rect, at)
-		local shifted = rect == block
-		return { left = rect.left + (shifted and k.auraX or 0), top = at - (shifted and k.auraY or 0), width = rect.width, height = Height(rect) }
+		local x = rect == block and k.auraX or rect == heals and k.buffX or 0
+		local y = rect == block and k.auraY or rect == heals and k.buffY or 0
+		return { left = rect.left + x, top = at - y, width = rect.width, height = Height(rect) }
 	end
 	local placed = { { left = name.left, top = nameTop, width = name.width, height = name.height } }
 	local textLeft = name.left + name.width
@@ -208,6 +209,13 @@ function Line.Parts(out, w, h, o, f)
 		end
 		Place(heals, at)
 	end
+	if heals then
+		local drawnHeals, above = Drawn(heals, plan[heals]), Line.Room(f, "TOP")
+		local hull = { left = healthRect.left, top = healthRect.top - above, width = healthRect.width, height = healthRect.height + above + Line.Room(f, "BOTTOM") }
+		if Overlap(drawnHeals, hull) or (powerRect and Overlap(drawnHeals, powerRect)) then
+			return out
+		end
+	end
 	for rect, at in pairs(plan) do
 		rect.top = at
 	end
@@ -219,7 +227,9 @@ function Line.Parts(out, w, h, o, f)
 	if powerRect then
 		out.power = powerRect
 	end
-	out.line, out.pinRoom, out.rowText = true, h, text
+	local pinTop = below and 0 or top - nameGap
+	out.line, out.pinTop, out.rowText = true, pinTop, text
+	out.pinRoom = (below and top + LINE + nameGap or h) - pinTop
 	return out
 end
 
@@ -281,8 +291,8 @@ local function PinBox(f, parts)
 	if on then
 		local box, health, Snap = f.linePin, parts.health, Widgets.Snap
 		box:ClearAllPoints()
-		box:SetPoint("TOPLEFT", f, "TOPLEFT", Snap(f, health.left), 0)
-		box:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", Snap(f, health.left + health.width), -Snap(f, parts.pinRoom))
+		box:SetPoint("TOPLEFT", f, "TOPLEFT", Snap(f, health.left), -Snap(f, parts.pinTop))
+		box:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", Snap(f, health.left + health.width), -Snap(f, parts.pinTop + parts.pinRoom))
 	end
 end
 

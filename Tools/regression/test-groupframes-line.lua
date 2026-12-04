@@ -576,6 +576,62 @@ do
 	env.RunTimers()
 end
 
+-- Icons pinned to a corner keep off the name line's text, as on the slab bar under its text: the lane box covers the
+-- line's side of the row, so a top-right dispel type icon sits under the percent, not over it.
+do
+	local was = ns.Settings.current.dispel.icon
+	K.Options.Write("GroupFrames", "dispel.icon", "TOPRIGHT")
+	for _, below in ipairs({ false, true }) do
+		K.Options.Write("GroupFrames", "names.bottom", below)
+		env.RunTimers()
+		local f = ByUnit(ns, "party1")
+		local parts, at = f.parts, {}
+		assert(parts.line and f.pinBox == f.linePin, "the row keeps the line and pins to its lane box")
+		for i = 1, f.linePin:GetNumPoints() do
+			local point, _, _, x, y = f.linePin:GetPoint(i)
+			at[point] = { x, -y }
+		end
+		local box = { left = at.TOPLEFT[1], top = at.TOPLEFT[2], width = at.BOTTOMRIGHT[1] - at.TOPLEFT[1], height = at.BOTTOMRIGHT[2] - at.TOPLEFT[2] }
+		local name = parts.name
+		local text = { left = name.left, top = name.top, width = parts.healthText.right - name.left, height = parts.rowText }
+		local what = below and "names under" or "names above"
+		assert(not Overlap(box, text), what .. ": the lane box keeps off the name line's text")
+		assert(ns.Style.PinRoom(f) >= ns.Settings.current.dispel.iconSize, what .. ": the dispel type icon keeps its size")
+	end
+	K.Options.Write("GroupFrames", "names.bottom", false)
+	K.Options.Write("GroupFrames", "dispel.icon", was)
+	env.RunTimers()
+end
+
+-- Heal icon offsets move the drawn heal icons, so the line fits them where they are drawn: shifted 10 units down onto
+-- the line, they keep the slab, and the line never runs under them.
+do
+	local k = ns.Settings.current.party
+	local was = { k.buffY, k.auraPosition }
+	K.Options.Write("GroupFrames", "party.auraPosition", "OUTSIDE_RIGHT")
+	for _, below in ipairs({ false, true }) do
+		K.Options.Write("GroupFrames", "names.bottom", below)
+		for _, offset in ipairs({ 0, -10 }) do
+			K.Options.Write("GroupFrames", "party.buffY", offset)
+			env.RunTimers()
+			local f = ByUnit(ns, "party1")
+			local parts = f.parts
+			local what = (below and "names under" or "names above") .. ", heal offset " .. offset
+			if offset == 0 then
+				assert(parts.line, what .. ": the row keeps the line")
+			end
+			local row = select(7, ns.Auras.HealIcons(f, ns.Settings.current.party))
+			if parts.line and row then
+				assert(not Overlap(row, parts.health) and not (parts.power and Overlap(row, parts.power)), what .. ": the drawn heal icons clear the lines")
+			end
+		end
+	end
+	K.Options.Write("GroupFrames", "names.bottom", false)
+	K.Options.Write("GroupFrames", "party.buffY", was[1])
+	K.Options.Write("GroupFrames", "party.auraPosition", was[2])
+	env.RunTimers()
+end
+
 -- Role and marker icons switched off take no room: a 190 by 31 row with names under the line and power fits the line.
 do
 	local width = ns.Settings.current.party.width
