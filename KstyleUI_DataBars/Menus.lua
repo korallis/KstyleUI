@@ -368,6 +368,7 @@ local function RevealAll()
 		MenuFade.Reveal(bars[id])
 	end
 end
+Menus.Reveal = RevealAll
 
 local function RevealSoon()
 	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then

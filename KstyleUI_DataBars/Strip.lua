@@ -671,7 +671,7 @@ local function MeasureReadout(view, s, m, item)
 	local label = not bare and item.caption ~= "" and TextWidth(item.label, s.fontSize) or 0
 	local value = bare and 0 or WIDTH[item.id] and WIDTH[item.id](s) or TextWidth(item.value, s.fontSize)
 	local width = Widgets.Snap(view.frame, value + (label > 0 and m.unitGap + label or 0)) + (icon and (bare and m.glyph or m.glyphRun) or 0) + 2 * m.pad
-	return width, value, label, icon, bare
+	return { width = width, value = value, label = label, icon = icon, bare = bare }
 end
 
 local function ShowValue(item, bare)
@@ -701,23 +701,21 @@ local function ZoneLimit(view, m, g, zone)
 	return limits[zone]
 end
 
-local function AllocateReadout(view, s, m, g, id)
-	local item = view.items[id]
-	local width, value, label, icon, bare = MeasureReadout(view, s, m, item)
+local function AllocateReadout(view, s, m, g, id, position)
 	local zone = ReadoutZone(view, m, g, id)
 	local limit = ZoneLimit(view, m, g, zone)
 	local widths, last, hidden = g.widths, g.last, g.hidden
 	local joined = widths[zone] > 0 and id ~= "spacer" and last[zone] ~= "spacer"
-	local gap = joined and not m.seg and Widgets.Snap(view.frame, TextWidth(item.dot, s.fontSize) + 2 * m.dotGap) or 0
-	local overflow = (view.slab or view.rail or g.fit and zone ~= "centre") and (#hidden[zone] > 0 or widths[zone] + gap + width + 2 > limit)
-	g.positions[id] = { zone = zone, offset = widths[zone] + gap, width = width, joined = joined, value = value, label = label, overflow = overflow, icon = icon, bare = bare }
+	local gap = joined and not m.seg and Widgets.Snap(view.frame, TextWidth(view.items[id].dot, s.fontSize) + 2 * m.dotGap) or 0
+	local overflow = (view.slab or view.rail or g.fit and zone ~= "centre") and (#hidden[zone] > 0 or widths[zone] + gap + position.width + 2 > limit)
+	position.zone, position.offset, position.joined, position.overflow = zone, widths[zone] + gap, joined, overflow
 	if overflow then
 		hidden[zone][#hidden[zone] + 1] = id
 	else
-		widths[zone] = widths[zone] + gap + width
+		widths[zone] = widths[zone] + gap + position.width
 		last[zone] = id
 	end
-	return id .. ":" .. zone .. ":" .. value .. ":" .. label .. (icon and ":i" or "") .. (bare and "b" or "")
+	return id .. ":" .. zone .. ":" .. position.value .. ":" .. position.label .. (position.icon and ":i" or "") .. (position.bare and "b" or "")
 end
 
 local function NewLineGeometry(view)
@@ -730,18 +728,15 @@ end
 
 local function AllocateLine(view, s, m, g)
 	local signature = { tostring(view.slab), tostring(view.deco), tostring(view.topBar), tostring(view.docked), view.frame:GetWidth(), m.h, m.edge, m.unitGap, m.lift, m.dotGap, m.step, g.limits.left or 0, g.limits.right or 0, view.leftInset or 0, view.plateDrop }
-	g.sequence = LineSequence(view, s, m, g)
-	for _, id in ipairs(g.sequence) do
-		signature[#signature + 1] = AllocateReadout(view, s, m, g, id)
+	for _, id in ipairs(LineSequence(view, s, m, g)) do
+		local item = view.items[id]
+		local position = MeasureReadout(view, s, m, item)
+		ShowValue(item, position.bare)
+		g.positions[id] = position
+		signature[#signature + 1] = AllocateReadout(view, s, m, g, id, position)
 	end
 	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) end
 	g.signature = table.concat(signature, "|")
-end
-
-local function ShowValues(view, g)
-	for _, id in ipairs(g.sequence) do
-		ShowValue(view.items[id], g.positions[id].bare)
-	end
 end
 
 local function MarkHidden(view, g)
@@ -806,7 +801,6 @@ local function PlaceLine(view, s)
 	g.top = UpdateDockDrop(view, m)
 	UpdateZoneLimits(view, m, g)
 	AllocateLine(view, s, m, g)
-	ShowValues(view, g)
 	if view.lineLayout == g.signature then return end
 	view.lineLayout = g.signature
 	if view.slab then
