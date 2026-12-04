@@ -315,7 +315,7 @@ do
 	Write("bars.height", 22)
 	Write("bars.line", true)
 	assert(charged.line == true and charged.recharge:IsShown())
-	assert(charged.status.colorRGBA[4] == charged.recharge.colorRGBA[4], "under Thin-line bars both sections fill at the same opacity with Partial charge shade off")
+	assert(charged.status.colorRGBA[4] == 1 and charged.recharge.colorRGBA[4] == 1, "under Thin-line bars both sections fill at full strength with Partial charge shade off")
 	Write("bars.line", false)
 	local plain = { unpack(charged.recharge.colorRGBA, 1, 4) }
 	assert(plain[4] == ns.Settings.current.bars.fillOpacity, "the recharging section takes the bar colour")
@@ -324,7 +324,7 @@ do
 	assert(math.abs(shaded[1] - plain[1] * 0.4) < 1e-6 and math.abs(shaded[3] - plain[3] * 0.4) < 1e-6 and shaded[4] == plain[4], "Partial charge shade darkens the recharging section by Shade darkness")
 	Write("bars.line", true)
 	local fill, recharge = charged.status.colorRGBA, charged.recharge.colorRGBA
-	assert(recharge[4] == fill[4] and math.abs(recharge[1] - fill[1] * 0.4) < 1e-6, "under Thin-line bars Partial charge shade darkens only the colour")
+	assert(recharge[4] == 1 and fill[4] == 1 and math.abs(recharge[1] - fill[1] * 0.4) < 1e-6, "under Thin-line bars Partial charge shade darkens only the colour")
 	Write("bars.line", false)
 	Write("bars.lineWidth", 3); Write("bars.lineColor", { r = 1, g = 1, b = 1 })
 	assert(W.LastCall(charged.hashes[1], "SetColorTexture")[1] == 1, "the line colour applies")
