@@ -118,7 +118,7 @@ f = baura.timerOptions.textFormatter
 assert(f:FormatNumber(245) == "4:05" and f:FormatNumber(59) == "59" and f:FormatNumber(300) == "5m", "minutes and seconds under five minutes")
 write("iconZoom", 0.07)
 assert(baura.timerOptions.textFormatter == f, "the rule formatter is cached")
-assert(ns.Panel.RuleFormatter(Model.Timer(K.Store.Module("Auras"))) == f, "the preview takes the same formatter")
+assert(ns.Row.RuleFormatter(Model.Timer(K.Store.Module("Auras"))) == f, "the preview takes the same formatter")
 write("timer.seconds", true)
 assert(baura.timerOptions.textFormatter:FormatNumber(24) == "24s" and baura.timerOptions.textFormatter:FormatNumber(245) == "4:05", "the suffix returns with precise timers")
 write("timer.format", "decimal")

@@ -64,7 +64,7 @@ function Preview.Build(...)
 		local function snap(units)
 			return Widgets.Snap(canvas, units)
 		end
-		local ctx = { group = group, timer = timer, count = count, icon = snap(group.iconSize), edge = edge, iconZoom = Model.IconZoom(Settings()), rule = ns.Panel.RuleFormatter(timer) }
+		local ctx = { group = group, timer = timer, count = count, icon = snap(group.iconSize), edge = edge, iconZoom = Model.IconZoom(Settings()), rule = ns.Row.RuleFormatter(timer) }
 		ctx.width, ctx.height = Model.ElementSize(group, timer, snap)
 		ctx.spacing, ctx.rowSpacing = Model.Gaps(group, timer, snap)
 		return ctx
