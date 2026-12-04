@@ -2291,36 +2291,15 @@ function Chrome:Layout()
 	self:LayoutBevel(corner, line, f)
 end
 
-local function Redrawable(chrome)
-	local owner = chrome.owner
-	if chrome.released or type(owner.IsVisible) ~= "function" or not Widgets.MayMove(owner) then
+local function OwnerVisible(owner)
+	if type(owner.IsVisible) ~= "function" then
 		return false
 	end
 	local visible = owner:IsVisible()
 	return not IsSecret(visible) and visible == true
 end
 
-function Chrome:ShowPieces(pieces, shown)
-	local first = shown and rawget(pieces, 1)
-	local was = first and first:IsShown()
-	Widgets.ShowSlice(pieces, shown)
-	if first and not IsSecret(was) and not was and Redrawable(self) then
-		Widgets.ReanchorSlice(pieces)
-	end
-end
-
-local function ShowOnce(chrome, key, slice, shown)
-	shown = shown and true or false
-	if chrome[key] ~= shown then
-		chrome[key] = shown
-		chrome:ShowPieces(slice, shown)
-	end
-end
-
-function Chrome:Reanchor()
-	if not Redrawable(self) then
-		return
-	end
+function Chrome:ReanchorAll()
 	for _, key in ipairs(CHROME_PIECES) do
 		local pieces = self[key]
 		if pieces then
@@ -2329,6 +2308,42 @@ function Chrome:Reanchor()
 	end
 	if self.grain then
 		ReanchorRegion(self.grain)
+	end
+end
+
+function Chrome:Reanchor(pieces)
+	if self.released or not OwnerVisible(self.owner) then
+		return
+	end
+	if not Widgets.MayMove(self.owner) then
+		if not self.reanchorQueued then
+			self.reanchorQueued = true
+			ns.Combat.Queue(function()
+				self.reanchorQueued = false
+				self:Reanchor()
+			end)
+		end
+	elseif pieces then
+		Widgets.ReanchorSlice(pieces)
+	else
+		self:ReanchorAll()
+	end
+end
+
+function Chrome:ShowPieces(pieces, shown)
+	local first = shown and rawget(pieces, 1)
+	local was = first and first:IsShown()
+	Widgets.ShowSlice(pieces, shown)
+	if first and not IsSecret(was) and not was then
+		self:Reanchor(pieces)
+	end
+end
+
+local function ShowOnce(chrome, key, slice, shown)
+	shown = shown and true or false
+	if chrome[key] ~= shown then
+		chrome[key] = shown
+		chrome:ShowPieces(slice, shown)
 	end
 end
 
