@@ -43,7 +43,7 @@ local CEILINGS = {
 	["Core/Skin.lua"] = { OnClick = 2, OnDisable = 6, OnEnable = 6, OnEnter = 30, OnHide = 1, OnLeave = 30, OnMouseDown = 6, OnMouseUp = 6, OnShow = 224, SetAlpha = 1, SetChecked = 2, SetColorTexture = 1, SetTabSelected = 5, SetVertexColor = 1,
 		why = "a hushed texture answers each owner alpha or recolour once (texture alpha is one value); skinned buttons, tabs and check boxes repaint on each hover, press, enable and check; a skinned window re-places its metrics each time it shows, and the trainer relays out its list" },
 	["Core/Widgets/Base.lua"] = { OnSizeChanged = 7,
-		why = "chrome on another addon's frame relays out on each OnSizeChanged" },
+		why = "a region placed against another addon's frame through Widgets.Point is placed again on each OnSizeChanged" },
 	["Core/Widgets/StatusBar.lua"] = { OnSizeChanged = 12,
 		why = "a bar edge relays out on each OnSizeChanged" },
 	["KstyleUI_Minimap/Drawer.lua"] = { Play = 1, SetAlpha = 1, SetPoint = 2,

@@ -39,7 +39,11 @@
 --   Birg.SECRET_FILES     the TOC-loaded Lua files the Birg steps add or edit (SPEC section 9)
 --   Birg.SECRET_NEW_FILES those of them the baseline commit does not hold; every other one must be in the exported
 --                         tree before --secret-baseline overwrites the fixture, and none of these may be, so a
---                         partial export, or a tree holding a file newer than the commit, is refused
+--                         partial export, or a tree holding a file newer than the commit, is refused;
+--                         test-birg-inert.lua counts the code in these as Birg's own
+--   Birg.SECRET_SPLIT_FILES the others the baseline commit does not hold: files split out of one it holds since
+--                         (Core/Widgets/Chrome.lua out of Base.lua), scanned and exported like SECRET_NEW_FILES
+--                         but not Birg's own code
 --   Birg.SECRET_BASELINE  fixtures/birg-secret-baseline.txt: the findings in those files on origin/staging before
 --                         the first Birg change, per file, kind and name
 --   Birg.SecretCounts(source) -> { ["kind name"] = count }
@@ -279,6 +283,7 @@ Birg.SECRET_FILES = {
 	"Core/Setup/Window.lua",
 	"Core/Tokens.lua",
 	"Core/Widgets/Base.lua",
+	"Core/Widgets/Chrome.lua",
 	"Core/Widgets/Medallion.lua",
 	"Core/Widgets/UnitBar.lua",
 	"KstyleUI_ActionBars/Bar.lua",
@@ -333,6 +338,10 @@ Birg.SECRET_NEW_FILES = {
 	["KstyleUI_Cooldowns/Tray.lua"] = true,
 	["KstyleUI_UnitFrames/CastForms.lua"] = true,
 	["KstyleUI_UnitFrames/Line.lua"] = true,
+}
+
+Birg.SECRET_SPLIT_FILES = {
+	["Core/Widgets/Chrome.lua"] = true,
 }
 
 Birg.SECRET_BASELINE = "Tools/regression/fixtures/birg-secret-baseline.txt"
@@ -425,6 +434,10 @@ local function ReadFile(path)
 	return text
 end
 
+local function NewSince(file)
+	return Birg.SECRET_NEW_FILES[file] or Birg.SECRET_SPLIT_FILES[file] or false
+end
+
 -- rev is the full commit the folder dir was exported from (git archive <rev> | tar -x -C <dir>); the library runs
 -- no git itself, so it cannot check the pair: the header records rev as given.
 local function WriteBaseline(rev, dir)
@@ -444,7 +457,7 @@ local function WriteBaseline(rev, dir)
 	local read, missing, newer = {}, {}, {}
 	for _, file in ipairs(Birg.SECRET_FILES) do
 		local source = ReadFile(dir .. "/" .. file)
-		if source and Birg.SECRET_NEW_FILES[file] then
+		if source and NewSince(file) then
 			newer[#newer + 1] = file
 		elseif source then
 			read[#read + 1] = file
@@ -453,20 +466,20 @@ local function WriteBaseline(rev, dir)
 				local kind, name = key:match("^(%S+) (.+)$")
 				lines[#lines + 1] = table.concat({ file, kind, name, tostring(counts[key]) }, "\t")
 			end
-		elseif not Birg.SECRET_NEW_FILES[file] then
+		elseif not NewSince(file) then
 			missing[#missing + 1] = file
 		end
 	end
 	if #missing > 0 then
 		io.stderr:write("birg_lib.lua: " .. dir .. " lacks " .. #missing .. " of the files the baseline commit holds ("
 			.. table.concat(missing, ", ") .. "); export the commit's whole tree there first, or add a file new since"
-			.. " to Birg.SECRET_NEW_FILES\n")
+			.. " to Birg.SECRET_NEW_FILES or SECRET_SPLIT_FILES\n")
 		os.exit(2)
 	end
 	if #newer > 0 then
-		io.stderr:write("birg_lib.lua: " .. dir .. " holds " .. #newer .. " of the files Birg.SECRET_NEW_FILES says the baseline"
+		io.stderr:write("birg_lib.lua: " .. dir .. " holds " .. #newer .. " of the files Birg.SECRET_NEW_FILES and SECRET_SPLIT_FILES say the baseline"
 			.. " commit lacks (" .. table.concat(newer, ", ") .. "), so it is not that commit's tree; export the commit"
-			.. " itself to an empty folder, or take a file the commit holds out of Birg.SECRET_NEW_FILES\n")
+			.. " itself to an empty folder, or take a file the commit holds out of Birg.SECRET_NEW_FILES or SECRET_SPLIT_FILES\n")
 		os.exit(2)
 	end
 	local handle = assert(io.open(Birg.SECRET_BASELINE, "wb"))

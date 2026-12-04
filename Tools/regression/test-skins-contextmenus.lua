@@ -633,7 +633,7 @@ do
 	end
 end
 
--- The Chrome change in Core/Widgets/Base.lua ------------------------------------------------------------------------------------
+-- The Chrome change in Core/Widgets/Chrome.lua ----------------------------------------------------------------------------------
 
 do
 	local env, K, _, nm = E.New()
