@@ -13,6 +13,7 @@
 	<Script file="Pips.lua"/>
 	<Script file="Resource.lua"/>
 	<Script file="CastEffects.lua"/>
+	<Script file="CastForms.lua"/>
 	<Script file="CastBar.lua"/>
 	<Script file="Dispel.lua"/>
 	<Script file="Totems.lua"/>
