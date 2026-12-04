@@ -528,6 +528,34 @@ local function BuildWelcome(page)
 	page:Restyle()
 end
 
+local VOWELS = {}
+for letter in ("aeiouyAEIOUY\195\164\195\182\195\188\195\132\195\150\195\156\195\160\195\162\195\161\195\169\195\168\195\170\195\171\195\174\195\175\195\173\195\172\195\180\195\179\195\178\195\187\195\185\195\186"):gmatch("[%z\1-\127\194-\244][\128-\191]*") do VOWELS[letter] = true end
+local ONSETS = {}
+for cluster in ("bl br ch ck cl cr dr fl fr gl gr gn kl kn kr pf ph pl pr qu sch schl schm schn schr schw sp spr st str th tr zw"):gmatch("%a+") do ONSETS[cluster] = true end
+local SPLIT_EDGE = 3
+
+local function Breaks(word)
+	local letters, out = {}, {}
+	for letter in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		if #letter > 2 or letter == "|" then return nil end
+		letters[#letters + 1] = letter
+	end
+	for i = SPLIT_EDGE + 1, #letters - SPLIT_EDGE + 1 do
+		local joint = table.concat(letters, "", 1, i - 1):match("ungs$") or table.concat(letters, "", 1, i - 1):match("[hk]eits$")
+		if letters[i - 1] == "-" or joint then
+			out[#out + 1] = i
+		elseif not VOWELS[letters[i]] and letters[i]:match("^[%a\194-\244]") then
+			local vowel = i
+			while letters[vowel] and not VOWELS[letters[vowel]] do vowel = vowel + 1 end
+			local last, start, seen = letters[vowel] and vowel - 1 or 0, vowel - 1, false
+			while start > 1 and not VOWELS[letters[start - 1]] and ONSETS[table.concat(letters, "", start - 1, last):lower()] do start = start - 1 end
+			for k = 1, i - 1 do seen = seen or VOWELS[letters[k]] == true end
+			if last > 0 and start == i and seen and letters[i - 2] ~= "-" and not (letters[i] == "s" and table.concat(letters, "", 1, i):match("ungs$")) then out[#out + 1] = i end
+		end
+	end
+	return letters, out
+end
+
 local Card = {}
 
 function Card:Paint()
@@ -552,6 +580,44 @@ function Card:FitTitle(room)
 	title:SetWidth(room + Widgets.TrackPad(title))
 end
 
+function Card:FitNote(room)
+	local note, whole = self.note, self.whole
+	local face, size, flags = note:GetFont()
+	local scale = note:GetEffectiveScale()
+	local fit = self.fit
+	if fit and fit.room == room and fit.face == face and fit.size == size and fit.flags == flags and fit.scale == scale then return end
+	self.fit = { room = room, face = face, size = size, flags = flags, scale = scale }
+	local function Over(text)
+		note:SetText(text)
+		return Widgets.TextWidth(note, 0) > room
+	end
+	local fitted = whole:gsub("%S+", function(word)
+		if not Over(word) then return nil end
+		local letters, breaks = Breaks(word)
+		if not letters then return nil end
+		local function Piece(from, stop)
+			return table.concat(letters, "", from, stop - 1) .. (letters[stop - 1] == "-" and "" or "-")
+		end
+		local parts, from = {}, 1
+		while Over(table.concat(letters, "", from)) do
+			local best
+			for _, at in ipairs(breaks) do
+				if at > from + 1 and not Over(Piece(from, at)) then best = at end
+			end
+			if not best then
+				for at = from + 1, #letters do
+					if at == from + 1 or not Over(Piece(from, at)) then best = at end
+				end
+			end
+			if not best then break end
+			parts[#parts + 1], from = Piece(from, best), best
+		end
+		parts[#parts + 1] = table.concat(letters, "", from)
+		return table.concat(parts, " ")
+	end)
+	note:SetText(fitted)
+end
+
 function Card:Restyle()
 	local pad = Widgets.Snap(self, Tokens.Size("gapLarge"))
 	self:FitTitle(max(1, self:GetWidth() - pad * 2))
@@ -560,7 +626,9 @@ function Card:Restyle()
 	Widgets.Point(self.title, "TOPLEFT", self, "TOPLEFT", pad, -(pad + picture))
 	self.note:ClearAllPoints()
 	Widgets.Point(self.note, "TOPLEFT", self.title, "BOTTOMLEFT", 0, -Widgets.Snap(self, Tokens.Size("gapSmall")))
-	self.note:SetWidth(max(1, self:GetWidth() - pad * 2))
+	local room = max(1, self:GetWidth() - pad * 2)
+	self:FitNote(room)
+	self.note:SetWidth(room)
 	self:Paint()
 end
 
@@ -867,6 +935,7 @@ local function NewCard(page, width, height, title, note, pick)
 	Widgets.CapsSize(card.title)
 	card.title:SetText(title)
 	card.note = Paragraph(card, "body", "text", width, "body")
+	card.whole = note
 	card.note:SetText(note)
 	card.onClick = function()
 		pick()
@@ -1039,6 +1108,7 @@ PlaceLayouts = function()
 		local style = StyleOf(name)
 		card.picture:SetTexture(picture and shown and LAYOUT_PICTURE_PATH .. style:sub(1, 1):upper() .. style:sub(2) .. name .. ".tga" or nil)
 		card:FitTitle(max(1, card:GetWidth() - 2 * pad))
+		card:FitNote(max(1, card:GetWidth() - 2 * pad))
 		card.title:ClearAllPoints()
 		Widgets.Point(card.title, "TOPLEFT", card, "TOPLEFT", pad, -(pad + room))
 		height = max(height, room + 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, card:GetWidth() - 2 * pad))
@@ -1072,6 +1142,7 @@ PlaceLayouts = function()
 		for _ = 1, 4 do
 			local side, stack = full - min(most, want) * REFERENCE_WIDTH / REFERENCE_HEIGHT - pad, 0
 			for _, card in pairs(panel.arrangeCards) do
+				card:FitNote(max(1, side - 2 * pad))
 				stack = max(stack, 2 * pad + Widgets.LineHeight(card.title) + spacing + Widgets.WrappedHeight(card.note, side - 2 * pad))
 			end
 			need = CaptionHeight(side) + gap("gapMedium") + Widgets.WrappedHeight(hint, side) + spacing + #ARRANGEMENTS * (Widgets.Snap(panel, stack) + spacing) - spacing
