@@ -24,7 +24,7 @@ local lists, scratch, shown, sources, fresh = {}, {}, {}, {}, {}
 local running = false
 local pending = false
 local retries = 0
-local auraQueued, auraOwed = false, false
+local auraQueued, auraOwed, aurasFrozen = false, false, false
 local auraUnits
 local trackedSpells, foundAuras = {}, { player = {}, target = {} }
 local merged = { essential = {}, utility = {} }
@@ -984,9 +984,14 @@ local function Index()
 	ListenAuras(target)
 end
 
+local function AurasFrozen()
+	aurasFrozen = aurasFrozen or Auras.Secret()
+	return aurasFrozen
+end
+
 local function RefreshAuras()
-	if Auras.Secret() then
-		ns.LogOnce("auras-secret", "aura data is secret; the tracked buff mirror keeps its last state until it is readable")
+	if AurasFrozen() then
+		ns.LogOnce("auras-secret", "aura data is secret; the tracked buff mirror keeps its last state until the restriction changes and it is readable")
 		Owe()
 		return
 	end
@@ -1009,11 +1014,16 @@ end
 
 local function RequestAuras()
 	auraOwed = true
-	if auraQueued or not running or auraUnits == nil then
+	if auraQueued or aurasFrozen or not running or auraUnits == nil then
 		return
 	end
 	auraQueued = true
 	C_Timer.After(0, RunAuras)
+end
+
+local function Thaw()
+	aurasFrozen = false
+	RequestAuras()
 end
 
 local function Unreadable()
@@ -1109,7 +1119,7 @@ end
 local function Assign(group)
 	if COOLDOWN_GROUPS[group] then
 		AssignCooldowns(rows[group], Merged(group))
-	elseif Auras.Secret() then
+	elseif AurasFrozen() then
 		Owe()
 		if group == "bars" then AssignAuras(rows.bars) end
 	else
@@ -1639,7 +1649,7 @@ function Mirror.Start()
 	viewerOff = Path.ViewerOff()
 	retries = 0
 	fighting = InCombatLockdown and InCombatLockdown() == true or false
-	auraOwed = false
+	auraOwed, aurasFrozen = false, false
 	local mirrored, aurasMirrored = false, false
 	for _, group in ipairs(GROUPS) do
 		local path = Path.Choose(group, Settings.current.path)
@@ -1662,7 +1672,7 @@ function Mirror.Start()
 		auraUnits = "both"
 		K.Events.RegisterUnit(MODULE, "UNIT_AURA", OnUnitAura, "player", "target")
 		K.Events.Register(MODULE, "PLAYER_TARGET_CHANGED", OnTargetChanged)
-		K.Events.Register(MODULE, "ADDON_RESTRICTION_STATE_CHANGED", RequestAuras)
+		K.Events.Register(MODULE, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
 	end
 	K.Events.Register(MODULE, "CVAR_UPDATE", OnViewer)
 	K.Events.Register(MODULE, "VARIABLES_LOADED", OnViewer)

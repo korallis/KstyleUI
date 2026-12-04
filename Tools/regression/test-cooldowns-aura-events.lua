@@ -130,15 +130,18 @@ Expect(1, function()
 	Aura("player", { addedAuras = { { spellId = 3222, auraInstanceID = 800 } } })
 end, "the override spell's aura added")
 
--- While aura data is secret nothing is read. The first update after it, even an unrelated one, refreshes.
+-- While aura data is secret nothing is read, nor once it reads as readable again, until the restriction changes; that change alone refreshes.
 cdm.secretAuras = true
 Expect(0, function()
 	Aura("player", env.Secret({ isFullUpdate = true }))
 end, "an update while auras are secret")
 cdm.secretAuras = false
-Expect(1, function()
+Expect(0, function()
 	Aura("player", { addedAuras = { { spellId = 9999, auraInstanceID = 900 } } })
-end, "the first update after auras turn readable")
+end, "an update before the restriction changes")
+Expect(1, function()
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+end, "the restriction change once auras are readable")
 Expect(0, function()
 	Aura("player", { addedAuras = { { spellId = 9999, auraInstanceID = 901 } } })
 end, "the next unrelated update")
@@ -204,7 +207,7 @@ K.Modules.Disable("Cooldowns")
 Expect(0, function() end, "a refresh queued before Disable")
 assert(AuraUnits() == "", "Disable stops listening to UNIT_AURA")
 
--- Started while aura data is secret, the rows stay empty; the first update after it turns readable fills them.
+-- Started while aura data is secret, the rows stay empty, even after an aura update once it reads as readable; the restriction change fills them.
 do
 	local env2, K2, ns2 = C.New({ setup = C.Game })
 	env2._cdm.auras[3001] = { auraInstanceID = 71 }
@@ -217,7 +220,10 @@ do
 	env2._cdm.secretAuras = false
 	env2.FireEvent("UNIT_AURA", "player", { addedAuras = { { spellId = 9999, auraInstanceID = 500 } } })
 	env2.RunTimers()
-	assert(row.count == 1, "the first update after aura data turns readable fills the rows")
+	assert(row.count == 0, "an aura update before the restriction changes reads nothing")
+	env2.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	env2.RunTimers()
+	assert(row.count == 1, "the restriction change after aura data turns readable fills the rows")
 end
 
 -- The restriction lifting alone refreshes the rows: started while secret, or with a buff gone while frozen, with no aura or target event after.
