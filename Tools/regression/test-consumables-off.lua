@@ -1,0 +1,83 @@
+-- test-consumables-off.lua: a Consumables bar switched off reads no bags and clears its item shortcuts; item metadata arriving in a burst rescans the bags once, and only for items the bar waits on.
+local AB = dofile("Tools/regression/actionbars_env.lua")
+
+local MYSTERY = 90002
+local bag, loaded, reads = { 118, MYSTERY }, {}, 0
+local env, K, ns = AB.New({ setup = function(e)
+	e.C_Container = {
+		GetContainerNumSlots = function(index) return index == 0 and #bag or 0 end,
+		GetContainerItemInfo = function(_, slot)
+			reads = reads + 1
+			return bag[slot] and { itemID = bag[slot], stackCount = 5, iconFileID = 134829 }
+		end,
+	}
+	e.C_Item = {
+		GetItemCooldown = function() return 0, 0, 1 end,
+		GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, 0 end,
+		GetItemSpell = function(id) return "Use", id end,
+		GetItemInfo = function(id)
+			if id == MYSTERY and not loaded[id] then return end
+			return "Item", nil, nil, 1, 1, nil, nil, 20
+		end,
+	}
+end })
+AB.Enable(env, K)
+local C = ns.Consumables
+local scan, scans = C.Scan, 0
+C.Scan = function(...) scans = scans + 1; return scan(...) end
+local first = C.buttons[1]
+local restyle, restyles = first.Restyle, 0
+first.Restyle = function(...) restyles = restyles + 1; return restyle(...) end
+
+local shortcut = first.shortcut
+assert(shortcut and shortcut:GetAttribute("item") == "item:118", "the carried potion gets a secure item shortcut")
+assert(#C.selected == 1, "only the potion is picked while the other item waits for its metadata")
+
+-- Item metadata arriving in one frame rescans the bags once, and only for an item the bar waits on.
+scans, restyles = 0, 0
+env.FireEvent("GET_ITEM_INFO_RECEIVED", 4242, true)
+env.FireEvent("GET_ITEM_INFO_RECEIVED", 4243, true)
+env.RunTimers()
+assert(scans == 0 and restyles == 0, "metadata for items neither carried nor travel exclusions must not rescan the bags, scanned " .. scans .. " times")
+loaded[MYSTERY] = true
+env.FireEvent("GET_ITEM_INFO_RECEIVED", 4242, true)
+env.FireEvent("GET_ITEM_INFO_RECEIVED", MYSTERY, true)
+env.FireEvent("GET_ITEM_INFO_RECEIVED", C.travel[1], true)
+env.RunTimers()
+assert(scans == 1 and restyles == 1, "a burst of metadata rescans and lays out the bar once, scanned " .. scans .. " and laid out " .. restyles .. " times")
+assert(#C.selected == 2, "the item whose metadata arrived joins the bar")
+
+-- Switched off: the shortcuts are cleared, the header hides and nothing reads the bags.
+K.Options.Write("ActionBars", "consumables.enabled", false)
+assert(shortcut:GetAttribute("item") == nil, "switching the bar off clears its secure item shortcut")
+assert(first.binding == nil, "switching the bar off releases its key binding")
+assert(env.Driver(C.header, "visibility") == "hide", "switching the bar off hides its secure header")
+reads, scans = 0, 0
+K.Callbacks.Fire("ProfileChanged")
+restyles = 0
+local cooldowns = 0
+env.C_Item.GetItemCooldown = function() cooldowns = cooldowns + 1; return 0, 0, 1 end
+env.FireEvent("PLAYER_LEVEL_UP", 2)
+env.FireEvent("GET_ITEM_INFO_RECEIVED", MYSTERY, true)
+env.FireEvent("SPELLS_CHANGED")
+env.FireEvent("BAG_UPDATE_DELAYED")
+env.FireEvent("BAG_UPDATE_COOLDOWN")
+K.Options.Write("ActionBars", "consumables.count", false)
+env.SetCombat(true)
+env.FireEvent("PLAYER_LEVEL_UP", 3)
+K.Options.Write("ActionBars", "consumables.count", true)
+env.SetCombat(false)
+env.RunTimers()
+assert(reads == 0 and scans == 0, "a bar that is off reads no bags, read " .. reads .. " slots in " .. scans .. " scans")
+assert(restyles == 0 and cooldowns == 0, "a bar that is off restyles no button and reads no cooldown, restyled " .. restyles .. " times, read " .. cooldowns .. " cooldowns")
+assert(shortcut:GetAttribute("item") == nil and env.Driver(C.header, "visibility") == "hide", "the bar stays cleared and hidden while off")
+
+-- Switched back on: one fresh scan picks up what changed while it was off.
+bag = { 13446 }
+K.Options.Write("ActionBars", "consumables.enabled", true)
+assert(scans == 1, "switching the bar on scans the bags once, scanned " .. scans .. " times")
+assert(#C.selected == 1 and C.selected[1].id == 13446, "switching the bar on shows what the bags hold now")
+assert(first.shortcut and first.shortcut:GetAttribute("item") == "item:13446", "switching the bar on restores the secure item shortcut")
+assert(env.Driver(C.header, "visibility") ~= "hide", "switching the bar on shows its secure header")
+assert(#env._errors == 0, AB.Errors(env))
+print("ok consumables off")
