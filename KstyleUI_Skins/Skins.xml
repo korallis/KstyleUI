@@ -2,6 +2,7 @@
 	<Script file="Init.lua"/>
 	<Script file="Style.lua"/>
 	<Script file="Parts.lua"/>
+	<Script file="WindowMetrics.lua"/>
 	<Script file="Lumen.lua"/>
 	<Script file="Registry.lua"/>
 	<Script file="Guide.lua"/>

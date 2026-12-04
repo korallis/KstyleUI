@@ -157,6 +157,7 @@ switching off.
 | `Init.lua` | The addon table the files share |
 | `Style.lua` | `ns.Style`: the shared look settings and the functions that apply them |
 | `Parts.lua` | `ns.Parts`: quality rims and accent lines drawn on KstyleUI's own child frames |
+| `WindowMetrics.lua` | `ns.WindowMetrics.Apply(frame)`: the shared window measures (**Consistent window spacing**) on a native window whose skin lists it in `metrics`: placed when the skin applies and on each show, skipped in combat |
 | `Lumen.lua` | `ns.Lumen`: the Lumen pieces the skins share (gilt and quest gold, the gem, the section cap, the ring check box), and the one place that switches to S1's names |
 | `Registry.lua` | `ns.Skins`: the skin registry |
 | Part A, B and C sections | One file per skin. Each part adds its `Script` lines between its own two comment lines, so parallel branches never edit the same lines. |
