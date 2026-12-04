@@ -147,4 +147,12 @@ for _, feature in ipairs(features) do
 	assert(not Core.Printed(env, "Leatrix Plus") and not Core.Printed(restored, "Leatrix Plus"), "a helper KstyleUI never switched off needs no Leatrix notice")
 	assert(#env._errors == 0 and #restored._errors == 0, tostring(env._errors[1] or restored._errors[1]))
 end
+do
+	local saved = { version = 2, profiles = { Default = { QoL = { autoQuests = false, fastLoot = false }, Integrations = { leatrix = { AutomateQuests = true, FasterLooting = true } } } } }
+	local env, K = Boot({ AutomateQuests = "Off", FasterLooting = "Off" }, true, saved)
+	assert(Get(K, "QoL", "autoQuests") == false and Get(K, "QoL", "fastLoot") == false, "an older marker cannot tell a helper KstyleUI switched off from one already off, so login keeps it off")
+	assert(next(K.Store.Module("Integrations").leatrix) == nil, "login clears the older markers")
+	assert(not Core.Printed(env, "Leatrix Plus"), "keeping a helper off needs no notice")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
 print("Leatrix feature yields and login restoration ok")
