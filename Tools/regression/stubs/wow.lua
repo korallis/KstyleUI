@@ -20,11 +20,11 @@ end
 -- it. Only an environment made while the global PIXEL_AUDIT is set records it (pixel_audit_lib.lua).
 -- The kit's placement helpers (Widgets.Point, Fill and Size) place for their caller, so a region they place is the
 -- caller's: the first addon file up the stack outside them. When the kit replays a placement (on a rescale or a size
--- change), or Widgets.Reanchor anchors a region again at the points it already has with its own SetPoint calls, the
--- region keeps the file that placed it first (KEEP).
+-- change), or Widgets.Reanchor or Widgets.ReanchorSlice anchors a region again at the points it already has (their
+-- shared ReanchorRegion makes the SetPoint calls), the region keeps the file that placed it first (KEEP).
 local HELPERS = { Point = true, Fill = true, Size = true }
 local REPLAYS = { PlaceAgain = true, Reown = true, Refollow = true, Refill = true }
-local REANCHORS = { Reanchor = true }
+local REANCHORS = { Reanchor = true, ReanchorRegion = true }
 local KIT = "Core/Widgets/Base.lua"
 local KEEP = {}
 local function origin()
