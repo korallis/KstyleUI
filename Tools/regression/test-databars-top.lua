@@ -273,4 +273,24 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+for _, case in ipairs({
+	{ "databars.strip", { height = "24" } },
+	{ "frames:databars.strip", { height = "24" } },
+	{ "databars.strip", { anchor = 5, x = "0", y = true, width = "wide", height = "24", shown = false } },
+}) do
+	local key, entry = case[1], case[2]
+	local env, K = D.New({ width = 1920, height = 1080 })
+	K.Options.Write("HudStyle", "style", "frames")
+	K.Options.Write("DataBars", "strip.height", 32)
+	local payload = assert(K.Store.Decode(K.Store.Export()))
+	payload.layout = { [key] = entry }
+	assert(K.Store.Import(D.CoreEnv.CraftLua(payload), "Malformed"), "a layout entry of the wrong types still imports")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "an imported " .. key .. " of the wrong types must not stop reapplying the layout: " .. tostring(env._errors[1]))
+	near(K.Setup.Layouts.TopInset(), 22)
+	assert(K.Setup.Layouts.ActionBarSignature(), "the bar signature reads the checked placement")
+	local saved = D.CoreEnv.DeepCopy(env.KstyleUIDB)
+	local _, reloaded = D.New({ width = 1920, height = 1080, saved = saved })
+	near(reloaded.Setup.Layouts.TopInset(), 22)
+	assert(reloaded.ErrorCount() == 0, "saved " .. key .. " of the wrong types must not stop login")
+end
 print("databars top ok: saved placements, inset, clock, migration and all styles/layouts/screens")

@@ -2286,6 +2286,21 @@ function Layouts.DataBarDock(name, class, style)
 	return { anchor = xp.anchor, x = xp.x, y = xp.y - Layouts.DOCK_DROP, width = xp.width or COLUMN, height = 12 }
 end
 
+local function Finite(value)
+	if issecretvalue and issecretvalue(value) then
+		return false
+	end
+	return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function Positive(value)
+	return Finite(value) and value > 0
+end
+
+local function Offset(value)
+	return Finite(value) and math.abs(value) >= 1e-6 and value or 0
+end
+
 function Layouts.DataBarHeight(style)
 	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
 	if style == "medallions" then return nil end
@@ -2299,11 +2314,15 @@ end
 
 function Layouts.DataBarPosition(style)
 	local saved = ns.Store.IsLoaded() and ns.Store.Layout() or {}
-	local entry = saved[(style or (ns.HudStyle and ns.HudStyle.Current() or "frames")) .. ":databars.strip"] or saved["databars.strip"] or {}
-	local position = { anchor = entry.anchor or "TOP", x = entry.x or 0, y = entry.y or 0, height = entry.height, width = entry.width, shown = entry.shown }
-	if type(position.x) == "number" and math.abs(position.x) < 1e-6 then position.x = 0 end
-	if type(position.y) == "number" and math.abs(position.y) < 1e-6 then position.y = 0 end
-	return position
+	local entry = saved[(style or (ns.HudStyle and ns.HudStyle.Current() or "frames")) .. ":databars.strip"] or saved["databars.strip"]
+	if type(entry) ~= "table" then entry = {} end
+	return {
+		anchor = ns.Layout.Geometry.IsAnchor(entry.anchor) and entry.anchor or "TOP",
+		x = Offset(entry.x), y = Offset(entry.y),
+		width = Positive(entry.width) and entry.width or nil,
+		height = Positive(entry.height) and entry.height or nil,
+		shown = ns.Layout.Rules.IsRule(entry.shown) and entry.shown or nil,
+	}
 end
 
 function Layouts.TopInset(style, enabled, position)
@@ -2336,13 +2355,6 @@ function Layouts.Rect(element, position, rootWidth, rootHeight, style)
 	local inset = element.key ~= "databars.strip" and position.anchor:match("^TOP") and Layouts.TopInset(style) or 0
 	local bottom = rootHeight * fy + position.y - inset - height * fy + (element.offsetY or 0)
 	return left, bottom, left + width, bottom + height
-end
-
-local function Positive(value)
-	if issecretvalue and issecretvalue(value) then
-		return false
-	end
-	return type(value) == "number" and value == value and value > 0 and value < math.huge
 end
 
 function Layouts.Enabled(name, profile)
