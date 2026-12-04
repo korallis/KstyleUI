@@ -70,26 +70,43 @@ local reuseBase = N.Add(reuseEnv, "nameplate1")
 local reused = reuseNs.Plates.Get("nameplate1")
 reuseEnv.RunTimers()
 local bounds = assert(N.Last(reuseBase, "SetStackingBoundsFrame"), "the plate registered its stacking bounds")[1]
-assert(bounds == reused.stackBounds and select(2, bounds:GetPoint(1)) == reused, "the bounds follow the plate's footprint")
-N.Remove(reuseEnv, "nameplate1")
-N.Add(reuseEnv, "nameplate2", { widgetsOnly = true }, { base = reuseBase })
-reuseEnv.RunTimers()
-assert(not reuseNs.Plates.Get("nameplate2"), "a widgets-only unit keeps Blizzard's plate")
-assert(N.Last(reuseBase, "SetStackingBoundsFrame")[1] == bounds, "the engine keeps the registered frame")
+assert(bounds == reused.stackBounds, "the base stacks by the plate's own bounds frame")
+
+local function FollowsPlate(label)
+	assert(bounds:GetNumPoints() == 1 and select(2, bounds:GetPoint(1)) == reused, label .. ": the bounds follow the plate's footprint")
+end
+
 local function CoversBase(label)
 	assert(bounds:GetNumPoints() == 2 and select(2, bounds:GetPoint(1)) == reuseBase and select(2, bounds:GetPoint(2)) == reuseBase,
 		label .. ": the native-only plate stacks by its base, not by the old KstyleUI plate")
 end
-CoversBase("after the reuse")
+
+local function HandBase(from, to, data)
+	N.Remove(reuseEnv, from)
+	N.Add(reuseEnv, to, data, { base = reuseBase })
+end
+
+FollowsPlate("a normal unit")
+local firstHeight = N.Last(bounds, "SetSize")[2]
+HandBase("nameplate1", "nameplate2", { widgetsOnly = true })
+reuseEnv.RunTimers()
+assert(not reuseNs.Plates.Get("nameplate2"), "a widgets-only unit keeps Blizzard's plate")
+assert(N.Last(reuseBase, "SetStackingBoundsFrame")[1] == bounds, "the engine keeps the registered frame")
+CoversBase("a widgets-only unit")
+HandBase("nameplate2", "nameplate3")
+assert(reuseNs.Plates.Get("nameplate3") == reused, "the next normal unit reuses the plate")
+FollowsPlate("the next normal unit")
+
 -- A stacking sync, such as a spacing change, settles every built plate, the pooled one included.
+HandBase("nameplate3", "nameplate4", { widgetsOnly = true })
 reuseK.Options.Write("Nameplates", "stacking.spacing", 1.2)
 reuseEnv.RunTimers()
-CoversBase("after a stacking sync")
-N.Remove(reuseEnv, "nameplate2")
-N.Add(reuseEnv, "nameplate3", nil, { base = reuseBase })
-assert(reuseNs.Plates.Get("nameplate3") == reused, "the next normal unit reuses the plate")
-assert(bounds:GetNumPoints() == 1 and select(2, bounds:GetPoint(1)) == reused, "and its bounds follow the plate's footprint again")
-local size = N.Last(bounds, "SetSize")
-assert(size and size[1] > 0 and size[2] > 0, "with the plate's footprint")
+CoversBase("a stacking sync while the base is Blizzard's")
+local sizedBefore = #N.Calls(bounds, "SetSize")
+HandBase("nameplate4", "nameplate5")
+FollowsPlate("a normal unit after the sync")
+assert(#N.Calls(bounds, "SetSize") > sizedBefore, "the new unit sizes the bounds afresh")
+local height = N.Last(bounds, "SetSize")[2]
+assert(math.abs(height - firstHeight * 1.2) < 1e-6, "at the spacing changed while the base was Blizzard's: " .. height .. " for " .. firstHeight * 1.2)
 assert(#reuseEnv._errors == 0, tostring(reuseEnv._errors[1]))
-print("stacking bounds: plate, then the base for a widgets-only unit, then the plate again")
+print("stacking bounds: plate, then the base for a widgets-only unit, then the plate again, through a stacking sync")
