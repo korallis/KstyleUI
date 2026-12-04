@@ -27,10 +27,15 @@ local function Record(ns)
 			owner[key] = function(...)
 				if depth == 0 then log[#log + 1] = name .. "." .. key end
 				depth = depth + 1
-				local result = { pcall(fn, ...) }
+				local result = { n = 0 }
+				local function Keep(ok, ...)
+					result.ok, result.n = ok, select("#", ...)
+					for i = 1, result.n do result[i] = (select(i, ...)) end
+				end
+				Keep(pcall(fn, ...))
 				depth = depth - 1
-				if not result[1] then error(result[2], 0) end
-				return unpack(result, 2, table.maxn(result))
+				if not result.ok then error(result[1], 0) end
+				return unpack(result, 1, result.n)
 			end
 		end
 	end
@@ -63,7 +68,8 @@ local function Run(class)
 	local function Step(name, act)
 		act()
 		env.RunTimers()
-		seen[#seen + 1] = name .. ": " .. Take()
+		local steps = Take()
+		seen[#seen + 1] = name .. ":" .. (steps ~= "" and " " .. steps or "")
 		assert(AB.Errors(env) == "", class .. " " .. name .. ": " .. AB.Errors(env))
 	end
 	local Layout = K.Layout
