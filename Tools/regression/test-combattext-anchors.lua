@@ -138,6 +138,7 @@ do
 	buttons[4]:SetAttribute("unit", "party2")
 	env.FireEvent("GROUP_ROSTER_UPDATE")
 	env.RunTimers()
+	assert(#On(ns, buttons[3]) == 0, "a frame that now shows party3 drops party2's number still in flight, got " .. #On(ns, buttons[3]))
 	Hit(env, "party2", "WOUND", "", env.Secret(70), 1)
 	assert(#On(ns, buttons[4]) == 1, "after a roster change party2's numbers follow its new frame")
 
@@ -166,7 +167,7 @@ do
 	Hit(env, "party2", "WOUND", "", env.Secret(70), 1)
 	env.RunTimers()
 	Hit(env, "party2", "WOUND", "", env.Secret(70), 1)
-	assert(#On(ns, buttons[3]) == 2, "a hidden frame whose unit moved still triggers the rescan, got " .. #On(ns, buttons[3]))
+	assert(#On(ns, buttons[3]) == 1, "a hidden frame whose unit moved still triggers the rescan, so the next hit finds the new frame, got " .. #On(ns, buttons[3]))
 	buttons[2]:SetAttribute("unit", "party2")
 	buttons[3]:SetAttribute("unit", "party3")
 	env.FireEvent("GROUP_ROSTER_UPDATE")

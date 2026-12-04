@@ -97,6 +97,9 @@ local function Emitter(frame, kind, pool)
 end
 
 local function Add(unit, emitter)
+	if emitter.unit and emitter.unit ~= unit then
+		Display.Clear(emitter)
+	end
 	emitter.unit = unit
 	local list = byUnit[unit]
 	if not list then
