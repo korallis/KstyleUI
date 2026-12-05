@@ -68,8 +68,9 @@ local function Boot(width, height, arrangement, edit)
 	return env, K
 end
 
--- An element's rectangle as its frame stands, in the root's units: Layout.Rect computes where Layout means to put it,
--- so the frame is measured and must agree with it, and the measured bounds are what every check reads.
+-- An element's rectangle as its frame stands, in the root's units: Layout.Rect computes where Layout means to put it
+-- from the frame's live size, so the frame must agree with its place (its size agrees by construction), and the
+-- measured bounds are what every check reads.
 local function Rect(K, key)
 	local l, b, w, h = K.Layout.Rect(key)
 	assert(l and b and w and h, key .. ": Layout places it")

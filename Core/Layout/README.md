@@ -183,7 +183,7 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `Exit(save)` | Closes Layout Mode. `Exit(false)` restores the layout saved when Layout Mode opened; any other value keeps the changes. |
 | `Toggle()`, `IsActive()` | `/kstyle layout` calls `Toggle`. |
 | `Undo()`, `Redo()`, `CanUndo()`, `CanRedo()` | The history of one Layout Mode session. Changes made outside Layout Mode are not recorded. |
-| `Rect(key) -> left, bottom, width, height` | The element's rect in root units, as applied. |
+| `Rect(key) -> left, bottom, width, height` | The element's rect in root units, as applied: the place Layout computes and the frame's live size, so a test that compares a frame with it checks place only. |
 | `RefreshAlpha(key, duration) -> boolean` | Applies the element's alpha again over `duration` seconds (0 is instant). The combat calm uses it. `false` for an unknown key. |
 | `Preview(key, left, bottom, width, height, scale)` | Moves the frame without saving, for drags. |
 | `Restore(key)` | Applies the saved settings again, after a preview. |
