@@ -3,6 +3,7 @@
 	<Script file="Logic.lua"/>
 	<Script file="Settings.lua"/>
 	<Script file="Plate.lua"/>
+	<Script file="Quest.lua"/>
 	<Script file="Cast.lua"/>
 	<Script file="Auras.lua"/>
 	<Script file="Resource.lua"/>
