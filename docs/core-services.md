@@ -145,6 +145,8 @@ Records of other characters wait for those characters' logins. A shared (`*`) re
 | `IsHidden(frame) -> boolean` | True after `HideBlizzard` has reparented the frame. |
 | `Side(frame) -> table` | Per-frame state in a weak-keyed table. Never write fields onto a Blizzard frame. Use this table instead. |
 
+A request stays pending until the reparent takes: the frame's parent is the hidden frame after a hide, or no longer is after a restore. A restore returns any frame it finds on the hidden frame to its first parent, even one whose hide threw after the move. A reparent that throws is reported through the error handler, and one the client ignores, as it does a blocked call, is logged. Either is retried a second later, through the same combat and Edit Mode waits, up to three times; a frame that refuses them all stays as it is until the next request for it. A newer request for a frame replaces the older one, whose waiting tries and retries then do nothing. Each frame's reparent runs on its own, so one frame that refuses never keeps another hidden or shown (`test-combat`).
+
 ## Store
 
 ### Saved data

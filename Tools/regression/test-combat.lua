@@ -1,4 +1,4 @@
--- test-combat.lua: Combat.Queue holds protected work until combat ends, and Safe hides Blizzard frames only out of combat and Edit Mode.
+-- test-combat.lua: Combat.Queue holds protected work until combat ends, and Safe hides Blizzard frames only out of combat and Edit Mode and retries a reparent that fails.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Raises = CoreEnv.Raises
 
@@ -187,6 +187,187 @@ do
 	end
 	assert(logged, "a missing frame is logged to the devlog")
 	Raises(function() Safe.HideBlizzard("PlayerFrame") end, "frame", "HideBlizzard with a name instead of a frame")
+end
+
+-- Safe: a reparent that fails ------------------------------------------------------------------
+
+-- refuse(frame, times, mode, onRefuse) makes the frame's next `times` SetParent calls fail: "throw" raises before the
+-- move, "late" moves it and then raises (as a hook that throws does), and "ignore" leaves the parent as it was (as a
+-- blocked call does). onRefuse runs at each refusal.
+local function refuse(frame, times, mode, onRefuse)
+	local real = frame.SetParent
+	frame.SetParent = function(self, parent)
+		if times <= 0 then
+			return real(self, parent)
+		end
+		times = times - 1
+		if onRefuse then
+			onRefuse()
+		end
+		if mode == "late" then
+			real(self, parent)
+		end
+		if mode ~= "ignore" then
+			error("SetParent refused")
+		end
+	end
+end
+
+do
+	local env, K = editModeEnv()
+	CoreEnv.Boot(env)
+	local Safe = K.Safe
+	local function drain(what)
+		local ran, err = pcall(env.RunTimers)
+		assert(ran, what .. ": a failed reparent must stay inside Safe, got " .. tostring(err))
+	end
+	local a = env.CreateFrame("Frame", "MultiBarLeft", env.UIParent)
+	local b = env.CreateFrame("Frame", "MultiBarRight", env.UIParent)
+	Safe.HideBlizzard(a)
+	Safe.HideBlizzard(b)
+	drain("hide")
+	local hidden = a:GetParent()
+	assert(hidden ~= env.UIParent and b:GetParent() == hidden, "both bars are hidden")
+
+	-- One bar's restore throws once: the error is reported, the other bar comes back, and the retry brings it back.
+	refuse(a, 1, "throw")
+	Safe.RestoreBlizzard(a)
+	Safe.RestoreBlizzard(b)
+	drain("restore that throws")
+	assert(b:GetParent() == env.UIParent, "the other bar comes back")
+	assert(a:GetParent() == env.UIParent and not Safe.IsHidden(a), "the retry brings the failed bar back")
+	assert(#env._errors == 1 and tostring(env._errors[1]):find("SetParent refused", 1, true), "the failure is reported once")
+
+	-- A restore the client ignores, as it does a blocked call, is tried again.
+	Safe.HideBlizzard(a)
+	drain("hide again")
+	refuse(a, 1, "ignore")
+	Safe.RestoreBlizzard(a)
+	drain("ignored restore")
+	assert(a:GetParent() == env.UIParent, "an ignored restore is tried again")
+
+	-- The retry waits for combat to end.
+	Safe.HideBlizzard(a)
+	drain("hide before combat")
+	refuse(a, 1, "throw", function()
+		env.SetCombat(true)
+	end)
+	Safe.RestoreBlizzard(a)
+	drain("restore that throws as combat starts")
+	assert(a:GetParent() == hidden, "no retry in combat")
+	env.SetCombat(false)
+	assert(a:GetParent() == env.UIParent, "the retry runs after combat")
+
+	-- A bar that keeps refusing is retried three times, a second apart, and then waits for the next request.
+	Safe.HideBlizzard(a)
+	drain("hide before refusing")
+	local before = #env._errors
+	local delays = {}
+	local after = env.C_Timer.After
+	env.C_Timer.After = function(delay, fn)
+		delays[#delays + 1] = delay
+		return after(delay, fn)
+	end
+	refuse(a, math.huge, "throw")
+	Safe.RestoreBlizzard(a)
+	drain("restore that keeps throwing")
+	env.C_Timer.After = after
+	assert(a:GetParent() == hidden and Safe.IsHidden(a), "the refused bar stays hidden")
+	assert(#env._errors - before == 4, "the first try and three retries, got " .. (#env._errors - before))
+	assert(table.concat(delays, ",") == "0,1,1,1", "the retries wait a second each, got " .. table.concat(delays, ","))
+	a.SetParent = nil
+	drain("after the retries")
+	assert(a:GetParent() == hidden, "nothing retries after the third retry")
+	Safe.RestoreBlizzard(a)
+	drain("the next request")
+	assert(a:GetParent() == env.UIParent, "the next request tries again")
+
+	-- Two requests before the first runs are one request: the older one's try does nothing, and the newer one has the
+	-- three retries, never two tries back to back.
+	Safe.HideBlizzard(a)
+	drain("hide before two requests")
+	before = #env._errors
+	delays = {}
+	env.C_Timer.After = function(delay, fn)
+		delays[#delays + 1] = delay
+		return after(delay, fn)
+	end
+	refuse(a, math.huge, "throw")
+	Safe.RestoreBlizzard(a)
+	Safe.RestoreBlizzard(a)
+	drain("two restores that keep throwing")
+	env.C_Timer.After = after
+	assert(#env._errors - before == 4, "the newer request tries once and retries three times, got " .. (#env._errors - before))
+	assert(table.concat(delays, ",") == "0,0,1,1,1", "the older request's try does nothing, got " .. table.concat(delays, ","))
+	a.SetParent = nil
+	Safe.RestoreBlizzard(a)
+	drain("restore after two requests")
+	assert(a:GetParent() == env.UIParent, "the bar comes back")
+
+	-- A request that waits for Edit Mode, replaced before Edit Mode closes: closing Edit Mode wakes only the older one,
+	-- which does nothing, so the newer one still has one try and three retries.
+	Safe.HideBlizzard(a)
+	drain("hide before Edit Mode")
+	before = #env._errors
+	refuse(a, math.huge, "throw")
+	env.EditModeManagerFrame:Show()
+	Safe.RestoreBlizzard(a)
+	drain("restore while Edit Mode is open")
+	assert(#env._errors == before, "the restore waits for Edit Mode")
+	Safe.RestoreBlizzard(a)
+	env.EditModeManagerFrame:Hide()
+	env.EventRegistry:TriggerEvent("EditMode.Exit")
+	drain("Edit Mode closes before the newer request runs")
+	assert(#env._errors - before == 4, "the newer request tries once and retries three times, got " .. (#env._errors - before))
+	a.SetParent = nil
+	Safe.RestoreBlizzard(a)
+	drain("restore after Edit Mode")
+	assert(a:GetParent() == env.UIParent, "the bar comes back")
+
+	-- A hide that moves the bar and then throws, and a restore asked for before its retry: the bar returns to its first
+	-- parent, and the hide's retry, now replaced, does nothing.
+	local e = env.CreateFrame("Frame", "MultiBar5", env.UIParent)
+	local held = {}
+	env.C_Timer.After = function(delay, fn)
+		if delay > 0 then
+			held[#held + 1] = fn
+			return
+		end
+		return after(delay, fn)
+	end
+	refuse(e, 1, "late")
+	Safe.HideBlizzard(e)
+	drain("hide that moves and throws")
+	assert(e:GetParent() == hidden and #held == 1, "the hide moved the bar and waits to retry")
+	Safe.RestoreBlizzard(e)
+	drain("restore before the retry")
+	env.C_Timer.After = after
+	assert(e:GetParent() == env.UIParent and not Safe.IsHidden(e), "the restore returns the bar to its first parent")
+	held[1]()
+	drain("the replaced retry")
+	assert(e:GetParent() == env.UIParent and not Safe.IsHidden(e), "the replaced hide's retry does nothing")
+
+	-- A hide that throws, before or after the move, keeps the first parent for the restore.
+	local c = env.CreateFrame("Frame", "StanceBar", env.UIParent)
+	local d = env.CreateFrame("Frame", "PetActionBar", env.UIParent)
+	refuse(c, 1, "late")
+	refuse(d, 1, "throw")
+	Safe.HideBlizzard(c)
+	Safe.HideBlizzard(d)
+	drain("hide that throws")
+	assert(c:GetParent() == hidden and Safe.IsHidden(c), "a hide that moved the bar and then threw counts as hidden")
+	assert(d:GetParent() == hidden and Safe.IsHidden(d), "a hide that threw first is retried")
+	Safe.RestoreBlizzard(c)
+	Safe.RestoreBlizzard(d)
+	drain("restore after a hide that threw")
+	assert(c:GetParent() == env.UIParent and d:GetParent() == env.UIParent, "both return to their first parent")
+
+	-- A hide the client ignores is tried again.
+	local f = env.CreateFrame("Frame", "MultiBar6", env.UIParent)
+	refuse(f, 1, "ignore")
+	Safe.HideBlizzard(f)
+	drain("ignored hide")
+	assert(f:GetParent() == hidden and Safe.IsHidden(f), "an ignored hide is tried again")
 end
 
 -- Safe.Side ------------------------------------------------------------------------------------
