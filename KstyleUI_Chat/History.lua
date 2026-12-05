@@ -201,4 +201,5 @@ end
 
 function History.Stop()
 	state.on = false
+	History.restoring = false
 end

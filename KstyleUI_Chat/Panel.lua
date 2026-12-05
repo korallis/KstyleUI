@@ -998,8 +998,8 @@ function Panel.Start(settings)
 	K.Callbacks.Register(LAYOUT_CHANGED, Panel, OnLayoutChanged)
 	local registry = EventRegistry
 	if type(registry) == "table" and type(registry.RegisterCallback) == "function" then
-		registry:RegisterCallback(EDIT_MODE_EXIT, OnEditModeExit, Panel)
 		state.editMode = true
+		registry:RegisterCallback(EDIT_MODE_EXIT, OnEditModeExit, Panel)
 	end
 	Panel.Place()
 	Schedule()
@@ -1030,29 +1030,47 @@ function Panel.Refresh(settings, key)
 	end
 end
 
-function Panel.Stop()
-	state.active = false
-	state.open = false
-	Column.Release()
-	if state.bounds and state.chat then
-		state.chat:SetResizeBounds(unpack(state.bounds))
-		state.bounds = nil
-	end
+local function ReleaseEditMode()
 	local registry = EventRegistry
 	if state.editMode and type(registry) == "table" and type(registry.UnregisterCallback) == "function" then
 		registry:UnregisterCallback(EDIT_MODE_EXIT, Panel)
 	end
 	state.editMode = false
-	K.Callbacks.Unregister(LAYOUT_CHANGED, Panel)
-	Idle()
+end
+
+local function RestoreBounds()
+	if state.bounds and state.chat then
+		state.chat:SetResizeBounds(unpack(state.bounds))
+	end
+	state.bounds = nil
+end
+
+local function RestoreAlpha()
 	SideAlpha()
 	state.alpha = nil
 	SetChatAlpha(1)
-	RestoreDock()
+end
+
+local function RestoreEdits()
 	for _, frame in ipairs(Windows.List()) do
 		PlaceEdit(frame, false)
 	end
+end
+
+local function HideHolder()
 	if state.holder then
 		state.holder:Hide()
+	end
+end
+
+local RESTORE = { Column.Release, RestoreBounds, Idle, RestoreAlpha, RestoreDock, RestoreEdits, HideHolder }
+
+function Panel.Stop()
+	state.active = false
+	state.open = false
+	K.Call(ReleaseEditMode)
+	K.Callbacks.Unregister(LAYOUT_CHANGED, Panel)
+	for _, step in ipairs(RESTORE) do
+		K.Call(step)
 	end
 end

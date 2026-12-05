@@ -1498,7 +1498,7 @@ end
 local function RefreshMain()
 	local view = Strip.view
 	local s = ns.Settings().strip
-	local xp = ns.Bars and ns.Bars.views.xp
+	local xp = ns.Bars.Running() and ns.Bars.views.xp or nil
 	if s.enabled == false then
 		if xp then xp.onCaption = nil end
 		view.dockShown = false
@@ -1511,7 +1511,7 @@ local function RefreshMain()
 	view.order = Order(s)
 	Strip.order = view.order
 	DockMeter(view, s)
-	local dock = K.Setup.Layouts.DataBarDock()
+	local dock = xp and K.Setup.Layouts.DataBarDock()
 	K.Layout.SetLive(KEY, s.enabled ~= false and not dock)
 	view.slab = dock and xp or nil
 	view.bareDock = Strip.BareDock(s, view.slab ~= nil)
@@ -1691,6 +1691,8 @@ end
 
 function Strip.Disable()
 	running = false
+	if Strip.second then Strip.second.visible = false end
+	ns.Readouts.Sync(false)
 	PublishClock()
 	local xp = ns.Bars and ns.Bars.views.xp
 	if xp then xp.onCaption = nil end
