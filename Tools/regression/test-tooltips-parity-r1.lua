@@ -614,6 +614,43 @@ other.FireEvent("VARIABLES_LOADED")
 other.RunTimers()
 assert(not otherK.Modules.IsRunning("Tooltips") and value == "1" and not memory(otherK.Store.Account()), "a login with Tooltips off puts the player's Detailed tooltips back")
 
+-- A timer queued before the tooltip hides and Tooltips goes off and on again acts on nothing of the next hover:
+-- an old activation's check releases no newer hold, and an old inspect's expiry ends no newer wait.
+write("buffs.shown", true)
+write("itemLevel", true)
+local timerAt = env.C_Timer.After
+local function queue(step)
+	local queued = {}
+	env.C_Timer.After = function(_, fn) queued[#queued + 1] = fn end
+	step()
+	env.C_Timer.After = timerAt
+	return queued
+end
+s.now, s.secretAuras = 5000, false
+local old = queue(function()
+	player("Player-1-40")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Chat, restriction.Activating)
+end)
+assert(#old == 2, "the hover's inspect and the activation each queue a timer, got " .. #old)
+T.BlizzardShow(tip, false)
+K.Modules.Disable("Tooltips")
+K.Modules.Enable("Tooltips")
+env.RunTimers()
+s.now = 5010
+local new = queue(function()
+	player("Player-1-41")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", restrictions.Encounter, restriction.Activating)
+end)
+assert(#new == 2 and #buffs() == 0, "the next hover asks again and its activation holds the icons back")
+for _, fire in ipairs(old) do fire() end
+assert(#buffs() == 0, "a check queued before the tooltip hid and Tooltips went off and on releases nothing")
+env.FireEvent("INSPECT_READY", "Player-1-41")
+assert(levels["Player-1-41"], "an inspect expiry queued before then does not end the next hover's wait")
+new[2]()
+assert(#buffs() == 2, "the next hover's own check shows the icons once auras read")
+write("buffs.shown", false)
+write("itemLevel", false)
+
 untouched("the whole run")
 T.Check(env, snap)
 K.Modules.Disable("Tooltips")
