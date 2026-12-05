@@ -126,11 +126,11 @@ return Common.Run(function()
 		end,
 	}))
 	if not K.Modules.IsRunning("QoL") then assert(K.Modules.Enable("QoL")) end
-	for key, value in pairs(defaults and {} or ON) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
-	for key, value in pairs(round2 and ROUND2 or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
-	for key, value in pairs(round3 and ROUND3 or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
-	for key, value in pairs(round3b and ROUND3B or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
-	for key, value in pairs(round4 and ROUND4 or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
+	for key, value in Common.Sorted(defaults and {} or ON) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
+	for key, value in Common.Sorted(round2 and ROUND2 or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
+	for key, value in Common.Sorted(round3 and ROUND3 or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
+	for key, value in Common.Sorted(round3b and ROUND3B or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
+	for key, value in Common.Sorted(round4 and ROUND4 or {}) do assert(K.Options.Write("QoL", key, value) ~= false, key) end
 	if round5 then assert(K.Options.Write("QoL", "hideTransforms", true) ~= false, "hideTransforms") end
 	if round4 then env.FireEvent("SPELL_UPDATE_COOLDOWN") end
 	if round3b then

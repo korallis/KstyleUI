@@ -72,7 +72,9 @@ function Reach.New(width, height, style, layout, saved)
 		local glyphs={}
 		for _,button in ipairs(DataBars.MICRO) do glyphs[button[1]]=135036 end
 		DataBars.Menus(e,{glyphs=glyphs,bags={[31]=135036,[32]=135036,[33]=135036,[34]=135036,[35]=135036},backpack=135036,keyring=135036})
+		local clock = e.date
 		Chat.Install(e, {})
+		e.date = clock -- Chat.Install hands date the real os.date; the DataBars stand-in's fixed time keeps runs alike.
 		e._reachEdit={saved={},active=1}
 		EditMode.Install(e,e._reachEdit)
 		for _, unit in ipairs({"target", "focus", "focustarget", "targettarget", "pet", "boss1", "boss2", "boss3", "boss4", "boss5"}) do

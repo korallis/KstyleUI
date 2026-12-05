@@ -9,6 +9,34 @@ local Common = {}
 
 Common.Scene = dofile("Tools/render/scene.lua")
 
+local function keyBefore(a, b)
+	local ta, tb = type(a), type(b)
+	if ta ~= tb then
+		return ta < tb
+	end
+	return a < b
+end
+
+-- Sorted(t) -> an iterator over t's number and string keys in order, numbers first, with their values. A scene that
+-- writes settings or places elements from a table uses it instead of pairs: LuaJIT seeds its string hashes afresh on
+-- every run, each write lays the addon out again, and the order decides which frames it makes first, which the
+-- renderer stacks by. With pairs the same scene drew differently from run to run.
+function Common.Sorted(t)
+	local keys = {}
+	for key in pairs(t) do
+		keys[#keys + 1] = key
+	end
+	table.sort(keys, keyBefore)
+	local i = 0
+	return function()
+		i = i + 1
+		local key = keys[i]
+		if key ~= nil then
+			return key, t[key]
+		end
+	end
+end
+
 function Common.PreviousFinish()
 	return os.getenv("RENDER_FINISH") == "previous"
 end
