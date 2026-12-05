@@ -1759,108 +1759,111 @@ function Medals.Confirm(m, cooling)
 	end
 end
 
-function Medals.Refresh(m, event)
+local function RefreshCooldown(m, event)
 	local spec = m.spec
-	if spec.feed == "cooldown" then
-		local cooling, duration
-		if spec.route == "petCooldown" then
-			cooling = PetCooling(m, spec.spell, event)
+	local cooling, duration
+	if spec.route == "petCooldown" then
+		cooling = PetCooling(m, spec.spell, event)
+	else
+		local api = C_Spell
+		duration = api and type(api.GetSpellCooldownDuration) == "function" and api.GetSpellCooldownDuration(spec.spell, true)
+		if duration and m.timer.SetCooldownFromDurationObject then
+			m.timer:SetCooldownFromDurationObject(duration, true)
 		else
-			local api = C_Spell
-			duration = api and type(api.GetSpellCooldownDuration) == "function" and api.GetSpellCooldownDuration(spec.spell, true)
-			if duration and m.timer.SetCooldownFromDurationObject then
-				m.timer:SetCooldownFromDurationObject(duration, true)
-			else
-				m.timer:Clear()
-			end
-			cooling = (m.bar or m.ready) and duration and Cooling(m, spec.spell, event) or false
+			m.timer:Clear()
 		end
-		local refill = m.bar and (cooling ~= m.cooled or cooling and (event == nil or event == "SPELL_UPDATE_COOLDOWN"))
-		if refill then
-			Refill(m.bar, cooling and duration)
-		end
-		if cooling ~= m.cooled or cooling and m.keeps and m.armed ~= spec.spell then
-			Medals.Confirm(m, cooling)
-		end
-		return
+		cooling = (m.bar or m.ready) and duration and Cooling(m, spec.spell, event) or false
 	end
-	if spec.feed == "enchant" then
-		local get = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
-		local info = type(get) == "function" and get(spec.slot == "OffHand" and 17 or 16)
-		local id = type(info) == "table" and info.enchantID
-		local alpha = not IsSecret(id) and spec.reject and spec.reject[id] and 0 or 1
-		m.lit.gate:SetAlpha(alpha)
-		for _, mirror in ipairs(m.lit.mirrors or NONE) do
-			mirror.gate:SetAlpha(alpha)
-		end
-		return
+	local refill = m.bar and (cooling ~= m.cooled or cooling and (event == nil or event == "SPELL_UPDATE_COOLDOWN"))
+	if refill then
+		Refill(m.bar, cooling and duration)
 	end
-	if spec.feed == "threat" then
-		local read = UnitDetailedThreatSituation
-		local tanking, _, scaled
-		if read then
-			tanking, _, scaled = read("player", "target")
+	if cooling ~= m.cooled or cooling and m.keeps and m.armed ~= spec.spell then
+		Medals.Confirm(m, cooling)
+	end
+end
+
+local function RefreshEnchant(m)
+	local spec = m.spec
+	local get = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
+	local info = type(get) == "function" and get(spec.slot == "OffHand" and 17 or 16)
+	local id = type(info) == "table" and info.enchantID
+	local alpha = not IsSecret(id) and spec.reject and spec.reject[id] and 0 or 1
+	m.lit.gate:SetAlpha(alpha)
+	for _, mirror in ipairs(m.lit.mirrors or NONE) do
+		mirror.gate:SetAlpha(alpha)
+	end
+end
+
+local function RefreshThreat(m)
+	local read = UnitDetailedThreatSituation
+	local tanking, _, scaled
+	if read then
+		tanking, _, scaled = read("player", "target")
+	end
+	if not IsSecret(scaled) and scaled == nil then
+		scaled = 0
+	end
+	if not IsSecret(tanking) and tanking == nil then
+		tanking = false
+	end
+	if m.bar then
+		m.bar:SetValue(scaled)
+	end
+	m.lit:SetAlphaFromBoolean(tanking, 1, 0)
+end
+
+local function RefreshItem(m)
+	local spec = m.spec
+	local item = C_Item
+	local id, start, duration, enable, gcd
+	if spec.slot and type(GetInventoryItemID) == "function" and type(GetInventoryItemCooldown) == "function" then
+		id = GetInventoryItemID("player", spec.slot)
+		id = not IsSecret(id) and id or nil
+		start, duration, enable, gcd = GetInventoryItemCooldown("player", spec.slot)
+	end
+	for _, each in ipairs(spec.items or NONE) do
+		local count = item and item.GetItemCount and item.GetItemCount(each)
+		if not IsSecret(count) and type(count) == "number" and count > 0 then
+			id = each
+			start, duration = item.GetItemCooldown(each)
+			break
 		end
-		if not IsSecret(scaled) and scaled == nil then
-			scaled = 0
+	end
+	m.lit:SetShown(id ~= nil)
+	if id then
+		local icon = m.lit.icon
+		if icon then
+			icon:SetTexture(item.GetItemIconByID and item.GetItemIconByID(id) or spec.texture)
 		end
-		if not IsSecret(tanking) and tanking == nil then
-			tanking = false
+		local cooling = not (IsSecret(start) or IsSecret(duration) or IsSecret(enable) or IsSecret(gcd)) and type(duration) == "number" and duration > 0
+			and enable ~= 0 and gcd ~= true
+		if cooling then
+			m.timer:SetCooldown(start, duration)
+		else
+			m.timer:Clear()
+		end
+		if icon then
+			icon:SetDesaturated(cooling)
+		end
+		if m.ready then
+			m.ready:SetShown(not cooling)
 		end
 		if m.bar then
-			m.bar:SetValue(scaled)
+			local util = C_DurationUtil
+			if cooling and not m.span and util and type(util.CreateDuration) == "function" then
+				m.span = util.CreateDuration()
+			end
+			if cooling and m.span then
+				m.span:SetTimeFromStart(start, duration)
+			end
+			Refill(m.bar, cooling and m.span)
 		end
-		m.lit:SetAlphaFromBoolean(tanking, 1, 0)
-		return
 	end
-	if spec.feed == "item" then
-		local item = C_Item
-		local id, start, duration, enable, gcd
-		if spec.slot and type(GetInventoryItemID) == "function" and type(GetInventoryItemCooldown) == "function" then
-			id = GetInventoryItemID("player", spec.slot)
-			id = not IsSecret(id) and id or nil
-			start, duration, enable, gcd = GetInventoryItemCooldown("player", spec.slot)
-		end
-		for _, each in ipairs(spec.items or NONE) do
-			local count = item and item.GetItemCount and item.GetItemCount(each)
-			if not IsSecret(count) and type(count) == "number" and count > 0 then
-				id = each
-				start, duration = item.GetItemCooldown(each)
-				break
-			end
-		end
-		m.lit:SetShown(id ~= nil)
-		if id then
-			local icon = m.lit.icon
-			if icon then
-				icon:SetTexture(item.GetItemIconByID and item.GetItemIconByID(id) or spec.texture)
-			end
-			local cooling = not (IsSecret(start) or IsSecret(duration) or IsSecret(enable) or IsSecret(gcd)) and type(duration) == "number" and duration > 0
-				and enable ~= 0 and gcd ~= true
-			if cooling then
-				m.timer:SetCooldown(start, duration)
-			else
-				m.timer:Clear()
-			end
-			if icon then
-				icon:SetDesaturated(cooling)
-			end
-			if m.ready then
-				m.ready:SetShown(not cooling)
-			end
-			if m.bar then
-				local util = C_DurationUtil
-				if cooling and not m.span and util and type(util.CreateDuration) == "function" then
-					m.span = util.CreateDuration()
-				end
-				if cooling and m.span then
-					m.span:SetTimeFromStart(start, duration)
-				end
-				Refill(m.bar, cooling and m.span)
-			end
-		end
-		return
-	end
+end
+
+local function RefreshUsable(m, event)
+	local spec = m.spec
 	local api, lit = C_Spell, nil
 	if not (api and type(api.IsSpellUsable) == "function") then
 		return
@@ -1887,4 +1890,11 @@ function Medals.Refresh(m, event)
 		m.lit:SetShown(lit ~= nil)
 		m.usable = lit
 	end
+end
+
+local FEED_REFRESH = { cooldown = RefreshCooldown, enchant = RefreshEnchant, threat = RefreshThreat, item = RefreshItem }
+
+function Medals.Refresh(m, event)
+	local refresh = FEED_REFRESH[m.spec.feed] or RefreshUsable
+	refresh(m, event)
 end
