@@ -104,8 +104,21 @@ function Style.LayoutWash(wash, owner, chamfer)
 	Widgets.LayoutSlice(wash, owner, chamfer or corner, 0)
 end
 
+local function Visible(f)
+	local shown = f:IsVisible()
+	return not Widgets.IsSecret(shown) and shown == true
+end
+
+local function DrawIfStale(f)
+	if f.stale then
+		f.stale = nil
+		Widgets.Reanchor(f)
+	end
+end
+
 function Style.Build(f, kind)
 	f.kind = kind
+	f:HookScript("OnShow", DrawIfStale)
 	f.chrome = Widgets.Chrome(f, { shape = "tile", fill = "surface", shadow = kind == "party" })
 	f.health = Widgets.UnitBar(f, { lowHealth = true, spark = false })
 	f.power = Widgets.UnitBar(f, { loss = false, spark = false })
@@ -732,6 +745,7 @@ function Style.Apply(f, width, height)
 		Style.appliers[i](f, parts, k)
 	end
 	Style.Paint(f)
+	f.stale = not Visible(f) or nil
 end
 
 Style.appliers = {}
