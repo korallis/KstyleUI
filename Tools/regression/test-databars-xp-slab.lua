@@ -1,4 +1,4 @@
--- test-databars-xp-slab.lua: under Medallions the experience bar and the data bar hung from it follow bars 1 and 2 when they split, join or change button size, whichever of Action Bars and Data Bars starts first, and sit where a reload with the same choices puts them.
+-- test-databars-xp-slab.lua: under Medallions the experience bar and the data bar hung from it follow bars 1 and 2 when they split, join or change button size or count, whichever of Action Bars and Data Bars starts first, and sit where a reload with the same choices puts them.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
@@ -9,6 +9,8 @@ local STEPS = {
 	{ "joined with 40-pixel buttons", "bar1.size", 40 },
 	{ "split with 40-pixel buttons", "slab", false },
 	{ "joined again with 40-pixel buttons", "slab", true },
+	{ "joined with eight buttons on bar 1", "bar1.buttons", 8 },
+	{ "split with eight buttons on bar 1", "slab", false },
 }
 
 local function Boot(saved, later)
