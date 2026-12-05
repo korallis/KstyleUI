@@ -8,6 +8,7 @@ Layout.Dock = Dock
 local hosts = {}
 local HOME = { "anchor", "x", "y", "width", "height", "scale", "attachTo" }
 local HOME_SLACK = 0.5
+local PLACE = { "anchor", "x", "y", "attachTo" }
 
 function Dock.Offer(key, host)
 	if type(host) ~= "table" or type(host.Anchor) ~= "function" or type(host.Reserve) ~= "function" then
@@ -45,14 +46,22 @@ function Dock.Hold(key, docked)
 	end
 end
 
-function Dock.AtHome(key)
+local function Matches(key, fields, slack)
 	local el = Layout.Element(key)
 	if not (el and el.settings and el.default) then return nil end
-	for _, field in ipairs(HOME) do
+	for _, field in ipairs(fields) do
 		local a, b = el.settings[field], el.default[field]
-		if a ~= b and not (type(a) == "number" and type(b) == "number" and math.abs(a - b) < HOME_SLACK) then return false end
+		if a ~= b and not (type(a) == "number" and type(b) == "number" and math.abs(a - b) < slack) then return false end
 	end
 	return true
+end
+
+function Dock.AtHome(key)
+	return Matches(key, HOME, HOME_SLACK)
+end
+
+function Dock.AtDefaultPlace(key)
+	return Matches(key, PLACE, 0)
 end
 
 local function BarAtHome(key)

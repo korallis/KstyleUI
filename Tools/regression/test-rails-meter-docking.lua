@@ -101,6 +101,10 @@ assert(meter.column:GetAlpha() == 1, "moving the strip restores the meter's own 
 
 K.Layout.Reset("databars.strip")
 docked("resetting the strip's place")
+K.Layout.Update("databars.strip", { x = K.Layout.Get("databars.strip").x + 0.25 })
+released("a quarter unit off its default x")
+K.Layout.Reset("databars.strip")
+docked("reset again")
 K.Layout.Update("databars.strip", { attachTo = "meters.threat", side = "above" })
 released("attaching the strip at its default x and y")
 K.Options.Write("Meters", "damage.title", false)

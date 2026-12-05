@@ -1408,16 +1408,9 @@ function Strip.Tick()
 	Strip.Update(true)
 end
 
-local function AtHome()
-	local layout = K.Layout.Get(KEY)
-	local element = K.Layout.Element(KEY)
-	local default = element and element.default
-	return layout and default and layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and layout.attachTo == default.attachTo
-end
-
 local function DockMeter(view, s)
 	local anchor = not K.Setup.Layouts.DataBarDock() and not (s.placement == "top" and not Widgets.Medallions()) and s.enabled ~= false and s.dockMeter ~= false and LineMode(s) and not s.menus and K.Layout.Dock.Anchor(METER)
-	if anchor and AtHome() and not K.Layout.IsActive() then
+	if anchor and K.Layout.Dock.AtDefaultPlace(KEY) and not K.Layout.IsActive() then
 		K.Layout.Dock.Reserve(METER, (view.contentWidth or 0) + Widgets.Snap(view.frame, LABEL_GAP))
 		local width, pixel = math.max(1, view.contentWidth or 1), K.Scale.Pixel(1)
 		if view.docked == anchor and view.dockWidth == width and view.dockPixel == pixel then return false end
