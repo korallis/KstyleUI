@@ -1,4 +1,4 @@
--- test-skins-bar-glass.lua: the lit glass finish on the Blizzard bars the skins dress (part B and part C kit bars, as the trainer, legacy and RestedXP bars): it rides the fill on whole pixels at every screen, survives the strip each show runs (layers made after the skin too), follows a height change, and Lit glass bars off hides it, with no glass made when the switch starts off, on a protected bar in combat, on a bar not yet shown, or on a bar without the status bar methods it reads.
+-- test-skins-bar-glass.lua: the lit glass finish on the Blizzard bars the skins dress (part B and part C kit bars, as the trainer, legacy and RestedXP bars): it rides the fill on whole pixels at every screen, survives the strip each show runs (layers made after the skin too), follows a height change, and Lit glass bars off hides it, with no glass made when the switch starts off, on a protected bar in combat, on a bar not yet shown, or on a bar without the status bar methods it reads; glass placed while a protected bar hides is placed again once combat ends when the bar shows in combat.
 local S = dofile("Tools/regression/skins_env.lua")
 
 local SCREENS = { { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }
@@ -84,6 +84,44 @@ do
 	K.Options.Write("Appearance", "litBars", true)
 	Restrip(bar)
 	assert(edge.glassOn and edge.glass[1]:GetAlpha() > 0 and edge.glass[4]:GetAlpha() > 0, "glass made after the skin survives the next show's strip")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no errors")
+end
+
+-- Glass placed while a protected bar hides is placed again when the bar shows, and when it shows in combat, once combat
+-- ends: no anchor write to the bar's glass in combat, and every glass layer draws after it.
+do
+	local env, K, ns, B = Started(SCREENS[1])
+	local guarded = Bar(B, 20)
+	guarded.IsProtected = function()
+		return true
+	end
+	local edge = ns.PartC.Bar(guarded)
+	assert(edge.glassOn and guarded:IsVisible(), "the protected bar shows in its glass")
+	guarded:Hide()
+	K.Options.Write("Appearance", "litBars", false)
+	K.Options.Write("Appearance", "litBars", true)
+	assert(edge.glassOn and edge.glassUnseen, "Lit glass bars turned off and on places the glass while the bar hides")
+	local inCombat, writes = false, 0
+	for i = 1, 4 do
+		local layer = edge.glass[i]
+		for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints" }) do
+			local write = layer[method]
+			layer[method] = function(...)
+				if inCombat then writes = writes + 1 end
+				return write(...)
+			end
+		end
+	end
+	env.SetCombat(true)
+	inCombat = true
+	guarded:Show()
+	inCombat = false
+	assert(writes == 0, "a protected bar shown in combat leaves its glass alone until combat ends, not " .. writes .. " anchor writes")
+	env.SetCombat(false)
+	for i = 1, 4 do
+		local layer = edge.glass[i]
+		assert(layer:IsVisible() and layer:IsRectValid(), "the protected bar's glass layer " .. i .. ", placed while the bar hid, draws once combat ends")
+	end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "no errors")
 end
 

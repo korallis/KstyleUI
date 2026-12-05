@@ -297,6 +297,24 @@ local function Waits(edge, bar)
 	return true
 end
 
+local function PlaceUnseenGlass(self, bar)
+	if not self.glassUnseen then
+		return
+	end
+	if type(bar.IsProtected) == "function" and not Widgets.MayMove(bar) then
+		if not self.glassQueued then
+			self.glassQueued = true
+			ns.Combat.Queue(function()
+				self.glassQueued = nil
+				PlaceUnseenGlass(self, bar)
+			end)
+		end
+		return
+	end
+	self.glass.fill = nil
+	Bar.PlaceGlass(self, bar)
+end
+
 local function WatchGlass(self, bar)
 	local shown = bar:IsVisible()
 	self.glassUnseen = not Widgets.IsSecret(shown) and not shown or nil
@@ -305,10 +323,7 @@ local function WatchGlass(self, bar)
 	end
 	self.glassWatched = true
 	bar:HookScript("OnShow", function()
-		if self.glassUnseen then
-			self.glass.fill = nil
-			Bar.PlaceGlass(self, bar)
-		end
+		PlaceUnseenGlass(self, bar)
 	end)
 end
 
