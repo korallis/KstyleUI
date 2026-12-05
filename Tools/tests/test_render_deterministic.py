@@ -21,7 +21,8 @@ PARALLEL = 4
 # Birg draws its own fixture, bundle and crest pieces (the power gauge, the class energy, the tray), so it runs too.
 CONFIGS = [("1280x720", "DPS"), ("1366x768", "Healer"), ("3840x2160", "Tank"), ("1920x1080", "Birg")]
 # Scenes that drew differently from run to run: settings written from a table in pairs order (bags, auras, group lanes),
-# stand-in tooltips and chat buttons made in pairs order, and function addresses in the JSON (layout_hud's movers).
+# stand-in tooltips and chat buttons made in pairs order, function addresses in the JSON (layout_hud's movers), and
+# GroupFrames registering its party and raid elements in pairs order (the Panels page's rows).
 OTHERS = [
     ("bags_parity", {}),
     ("bags_parity", {"RENDER_BAGS_LIST": "1"}),
@@ -29,6 +30,8 @@ OTHERS = [
     ("gallery_tooltips", {}),
     ("group_lanes", {"RENDER_EXTRAS": "1"}),
     ("layout_hud", {}),
+    ("options_panels", {}),
+    ("options_panels", {"RENDER_END": "1"}),
     ("shell_parity", {
         "RENDER_SHELL_MODULE": "Chat",
         "RENDER_CHAT_SETTINGS": "buttons=true;sideHover=false;sideIcons.channels=true;sideIcons.menu=true;sideIcons.friends=true",

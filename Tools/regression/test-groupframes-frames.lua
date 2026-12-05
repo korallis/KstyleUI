@@ -62,6 +62,16 @@ for kind, key in pairs({ party = "groupframes.party", raid = "groupframes.raid" 
 	eq(el.opts.scalable, true, key .. " is scalable")
 	eq(el.label, K.Setup.Layouts.Element(key).label, key .. " uses the setup's label")
 end
+-- The Elements and Panels pages and Layout Mode list elements in the order they registered: party before raid in
+-- every session, never in the hash order of a table, which changes from one session to the next in game.
+local function groupOrder()
+	local keys = {}
+	for _, element in ipairs(K.Layout.Elements()) do
+		if element.module == "GroupFrames" then keys[#keys + 1] = element.key end
+	end
+	return keys
+end
+same(groupOrder(), { "groupframes.party", "groupframes.raid" }, "GroupFrames' elements, in the order the pages list them")
 -- KSTY-57: the party stands bare, so its holder is the rows; the raid sits in its card, so its holder is the eight
 -- groups inside the card's 20 padding, under a section cap and a gap.
 local pgeo = ns.Geometry.Party(ns.Settings.current.party)

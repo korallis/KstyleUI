@@ -8,6 +8,7 @@ local Frames = { running = false, gamepad = false }
 ns.Frames = Frames
 
 local MODULE = Settings.MODULE
+local KINDS = { "party", "raid" }
 local KEYS = { party = "groupframes.party", raid = "groupframes.raid" }
 local BLIZZARD_ADDON = "Blizzard_CompactRaidFrames"
 
@@ -29,7 +30,8 @@ local function Register()
 	if registered == scale then return end
 	local first = not registered
 	registered = scale
-	for kind, key in pairs(KEYS) do
+	for _, kind in ipairs(KINDS) do
+		local key = KEYS[kind]
 		local holder = Headers.holders[kind]
 		local element = Layouts and Layouts.Element(key)
 		local position = Layouts and Layouts.Default(key) or { anchor = "TOPLEFT", x = 0, y = 0 }
@@ -46,8 +48,8 @@ end
 
 local function Restore()
 	if K.Layout and K.Layout.Restore then
-		for _, key in pairs(KEYS) do
-			K.Layout.Restore(key)
+		for _, kind in ipairs(KINDS) do
+			K.Layout.Restore(KEYS[kind])
 		end
 	end
 end
