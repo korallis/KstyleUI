@@ -168,6 +168,85 @@ local function Stop()
 	ns.Slab.PlaceConsumables()
 end
 
+local function LayHolder(cfg, style)
+	local layouts = K.Setup.Layouts
+	local rows, size, gap, perRow = layouts.ConsumableGrid(nil, style)
+	local capacity = cfg.buttons or 12
+	local columns, used = layouts.BarShape(capacity, perRow, rows, cfg.orientation)
+	local width, height = ns.GridSize(columns, used, size, gap)
+	holder:SetSize(width, height)
+	K.Layout.Register(holder, KEY, layouts.Default(KEY), { label = K.L["Consumables bar"], module = "ActionBars", scalable = true, plate = true })
+	K.Layout.SetLive(KEY, true)
+	live = true
+	C.Dock()
+	return { size = size, gap = gap, capacity = capacity, columns = columns, used = used }
+end
+
+local function LayHeader(cfg, grid)
+	local size, gap, columns, used = grid.size, grid.gap, grid.columns, grid.used
+	local growth = cfg.growth
+	local left, up = growth:find("LEFT") ~= nil, growth:find("UP") ~= nil
+	local corner = (up and "BOTTOM" or "TOP") .. (left and "RIGHT" or "LEFT")
+	local occupied = #selected == 0 and cfg.hideEmpty == false and grid.capacity or math.max(1, #selected)
+	local liveColumns = cfg.orientation == "VERTICAL" and math.ceil(occupied / used) or math.min(columns, occupied)
+	local liveRows = cfg.orientation == "VERTICAL" and math.min(used, occupied) or math.ceil(occupied / columns)
+	header:ClearAllPoints()
+	header:SetPoint(corner, holder, corner)
+	header:SetSize(liveColumns * (size + gap) - gap, liveRows * (size + gap) - gap)
+	grid.left, grid.up, grid.corner, grid.occupied = left, up, corner, occupied
+end
+
+local function Dress(b, cfg, size, style)
+	b:EnableMouse(cfg.clickThrough ~= true)
+	b.opts.size = size
+	b.opts.hideNumbers = cfg.cooldown == false
+	b.opts.procTransitions, b.opts.inputContinuity = ns.Config("procTransitions"), ns.Config("inputContinuity")
+	ns.StyleTextsFor(b, "consumables")
+	b:Restyle()
+	b:SetAccent(ns.AccentRGB())
+	K.Widgets.MedallionsIcon(b, style == "medallions")
+end
+
+local function Seat(b, i, cfg, grid)
+	local size, gap, columns, used, corner = grid.size, grid.gap, grid.columns, grid.used, grid.corner
+	local col, row
+	local position = cfg.reverse and grid.occupied + 1 - i or i
+	if cfg.orientation == "VERTICAL" then row, col = (position - 1) % used, math.floor((position - 1) / used)
+	else col, row = (position - 1) % columns, math.floor((position - 1) / columns) end
+	b:ClearAllPoints()
+	b:SetPoint(corner, header, corner, (grid.left and -1 or 1) * col * (size + gap), (grid.up and 1 or -1) * row * (size + gap))
+end
+
+local function Shortcut(record)
+	local target = targets[record.key]
+	if not target then
+		target = CreateFrame("Button", "KstyleUI_Use_" .. record.key:gsub(":", "_"), header, "SecureActionButtonTemplate")
+		target:EnableMouse(false)
+		target:RegisterForClicks("AnyUp", "AnyDown")
+		target:SetAttribute("type", "item")
+		targets[record.key] = target
+	end
+	target:SetAttribute("item", "item:" .. record.id)
+	return target
+end
+
+local function Fill(b, i, cfg, capacity)
+	local record = selected[i]
+	b.itemID, b.hasAction = record and record.id, record ~= nil
+	b:SetAttribute("item", record and "item:" .. record.id or nil)
+	b:SetIcon(record and record.icon)
+	Bind(b, record and Shortcut(record))
+	if not record then b.count:SetText(""); b.hotkey:SetText(""); b:ClearCooldown(); b:SetUsable(false) end
+	b:SetShown(i <= capacity and (record ~= nil or #selected == 0 and cfg.hideEmpty == false))
+end
+
+local function Visibility(cfg)
+	local show = #selected > 0 or not cfg.hideEmpty
+	local driver = not show and "hide" or cfg.combat and cfg.idle and "show" or cfg.combat and "[combat] show; hide" or cfg.idle and "[combat] hide; show" or "hide"
+	if show and cfg.visibility and cfg.visibility:match("%S") then driver = cfg.visibility end
+	if RegisterStateDriver then RegisterStateDriver(header, "visibility", driver) else header:SetShown(show) end
+end
+
 function C.Apply()
 	local on = Wanted()
 	Listen(on)
@@ -184,68 +263,19 @@ function C.Apply()
 	C.selected, C.counts = selected, counts
 	if not holder and #selected == 0 and cfg.hideEmpty then applying = false; return end
 	Build()
-	local style, layouts = K.HudStyle.Current(), K.Setup.Layouts
-	local rows, size, gap, perRow = layouts.ConsumableGrid(nil, style)
-	local capacity = cfg.buttons or 12
-	local columns, used = layouts.BarShape(capacity, perRow, rows, cfg.orientation)
-	local width, height = ns.GridSize(columns, used, size, gap)
-	holder:SetSize(width, height)
-	K.Layout.Register(holder, KEY, layouts.Default(KEY), { label = K.L["Consumables bar"], module = "ActionBars", scalable = true, plate = true })
-	K.Layout.SetLive(KEY, true)
-	live = true
-	C.Dock()
+	local style = K.HudStyle.Current()
+	local grid = LayHolder(cfg, style)
 	if #buttons == 0 then applying = false; return end
-	local growth = cfg.growth
-	local left, up = growth:find("LEFT") ~= nil, growth:find("UP") ~= nil
-	local corner = (up and "BOTTOM" or "TOP") .. (left and "RIGHT" or "LEFT")
-	local occupied = #selected == 0 and cfg.hideEmpty == false and capacity or math.max(1, #selected)
-	local liveColumns = cfg.orientation == "VERTICAL" and math.ceil(occupied / used) or math.min(columns, occupied)
-	local liveRows = cfg.orientation == "VERTICAL" and math.min(used, occupied) or math.ceil(occupied / columns)
-	header:ClearAllPoints()
-	header:SetPoint(corner, holder, corner)
-	header:SetSize(liveColumns * (size + gap) - gap, liveRows * (size + gap) - gap)
+	LayHeader(cfg, grid)
 	ClearShortcuts()
 	for i, b in ipairs(buttons) do
-		b:EnableMouse(cfg.clickThrough ~= true)
-		b.opts.size = size
-		b.opts.hideNumbers = cfg.cooldown == false
-		b.opts.procTransitions, b.opts.inputContinuity = ns.Config("procTransitions"), ns.Config("inputContinuity")
-		ns.StyleTextsFor(b, "consumables")
-		b:Restyle()
-		b:SetAccent(ns.AccentRGB())
-		K.Widgets.MedallionsIcon(b, style == "medallions")
-		local col, row
-		local position = cfg.reverse and occupied + 1 - i or i
-		if cfg.orientation == "VERTICAL" then row, col = (position - 1) % used, math.floor((position - 1) / used)
-		else col, row = (position - 1) % columns, math.floor((position - 1) / columns) end
-		b:ClearAllPoints()
-		b:SetPoint(corner, header, corner, (left and -1 or 1) * col * (size + gap), (up and 1 or -1) * row * (size + gap))
-		local record = selected[i]
-		b.itemID, b.hasAction = record and record.id, record ~= nil
-		b:SetAttribute("item", record and "item:" .. record.id or nil)
-		b:SetIcon(record and record.icon)
-		local target
-		if record then
-			target = targets[record.key]
-			if not target then
-				target = CreateFrame("Button", "KstyleUI_Use_" .. record.key:gsub(":", "_"), header, "SecureActionButtonTemplate")
-				target:EnableMouse(false)
-				target:RegisterForClicks("AnyUp", "AnyDown")
-				target:SetAttribute("type", "item")
-				targets[record.key] = target
-			end
-			target:SetAttribute("item", "item:" .. record.id)
-		end
-		Bind(b, target)
-		if not record then b.count:SetText(""); b.hotkey:SetText(""); b:ClearCooldown(); b:SetUsable(false) end
-		b:SetShown(i <= capacity and (record ~= nil or #selected == 0 and cfg.hideEmpty == false))
+		Dress(b, cfg, grid.size, style)
+		Seat(b, i, cfg, grid)
+		Fill(b, i, cfg, grid.capacity)
 	end
 	backing:SetAlpha(ns.BackdropAlpha())
 	backing:SetShown(cfg.backing == true)
-	local show = #selected > 0 or not cfg.hideEmpty
-	local driver = not show and "hide" or cfg.combat and cfg.idle and "show" or cfg.combat and "[combat] show; hide" or cfg.idle and "[combat] hide; show" or "hide"
-	if show and cfg.visibility and cfg.visibility:match("%S") then driver = cfg.visibility end
-	if RegisterStateDriver then RegisterStateDriver(header, "visibility", driver) else header:SetShown(show) end
+	Visibility(cfg)
 	C:RefreshFade()
 	C.Counts()
 	C.Update()
@@ -270,7 +300,7 @@ function C.Refresh()
 	C.Apply()
 end
 
-function C.QueueRefresh()
+local function QueueRefresh()
 	if pendingRefresh then return end
 	local function Run()
 		if pendingRefresh ~= Run then return end
@@ -279,6 +309,15 @@ function C.QueueRefresh()
 	end
 	pendingRefresh = Run
 	C_Timer.After(0, Run)
+end
+
+function C.ItemInfoReceived(_, id)
+	if C.ItemInfoMatters(id) then QueueRefresh() end
+end
+
+function C.SpellsChanged()
+	C.ForgetTravelUses()
+	C.Refresh()
 end
 
 function C.Enable()
