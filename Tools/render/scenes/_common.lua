@@ -314,6 +314,12 @@ function Common.ForceScreen(env, completePreset)
 	end
 end
 
+-- Locale(env) -> the locale the scene's client reports: RENDER_LOCALE once ForceScreen has set it, else enUS. The client
+-- always answers GetLocale; the stub environments define it only for a chosen locale.
+function Common.Locale(env)
+	return env.GetLocale and env.GetLocale() or "enUS"
+end
+
 -- Errors(env, K) -> the first error the stubs or KstyleUI caught, or nil.
 -- ChatSettings(env, K): RENDER_CHAT_SETTINGS ("key=value;key=value") writes chat options the way the settings window
 -- does, so a render shows options switched on. Values are true, false, numbers or text; nested keys use dots.

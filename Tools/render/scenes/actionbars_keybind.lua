@@ -10,7 +10,7 @@ return Common.Run(function()
 		setup = function(e)
 			Common.ForceScreen(e)
 			e.GetBindingText = function(key)
-				return e.GetLocale() == "deDE" and key:gsub("CTRL", "STRG") or key
+				return Common.Locale(e) == "deDE" and key:gsub("CTRL", "STRG") or key
 			end
 			e._game.forms = { { texture = 132320, spellID = 1784, isActive = true } }
 			e._game.bindings.SHAPESHIFTBUTTON1 = { "CTRL-F" }

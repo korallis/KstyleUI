@@ -77,12 +77,14 @@ return Common.Run(function()
 	env.RunTimers()
 	Gallery.Ticks(W, env, 40)
 	env.RunTimers()
-	local pick = os.getenv("RENDER_SETUP_PICK")
+	local pick, point = os.getenv("RENDER_SETUP_PICK"), os.getenv("RENDER_SETUP_POINT")
+	if (pick and pick ~= "" or point and point ~= "") and not K.Setup.window then
+		error("RENDER_SETUP_PICK and RENDER_SETUP_POINT click and point at setup cards, so they need RENDER_SUBJECT=setup", 0)
+	end
 	if pick and pick ~= "" then
 		assert(K.Setup.window.cards[pick] or K.Setup.window.styleCards[pick], pick).onClick()
 		Gallery.Ticks(W, env, 40)
 	end
-	local point = os.getenv("RENDER_SETUP_POINT")
 	if point and point ~= "" then
 		W.Enter(assert(K.Setup.window.cards[point] or K.Setup.window.arrangeCards[point], point))
 		Gallery.Ticks(W, env, 40)
