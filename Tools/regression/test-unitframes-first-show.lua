@@ -13,46 +13,7 @@ local function Undrawn(frame, into)
 	return into
 end
 
--- In game a secure button and every frame above it report protected, and in lockdown the game blocks anchoring a
--- protected frame or a region one owns (docs/ORNAMENT-SPEC.md, Combat lockdown). Lockdown models both.
-local KINDS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "boss" }
-local ANCHORING = { SetPoint = true, SetAllPoints = true, ClearAllPoints = true, SetSize = true, SetWidth = true, SetHeight = true }
-local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
-local function Protected()
-	return true, true
-end
-local recording = {}
-
-local function Lockdown(env, ns)
-	for _, kind in ipairs(KINDS) do
-		for _, view in ipairs(ns.Frames.Get(kind).views) do
-			local frame = view.button
-			while frame and frame ~= env.UIParent do
-				frame.IsProtected = Protected
-				frame = frame:GetParent()
-			end
-		end
-	end
-	env._blockedAnchors = {}
-	local meta = getmetatable(env.UIParent)
-	if recording[meta] then return end
-	recording[meta] = true
-	local index = meta.__index
-	meta.__index = function(object, key)
-		local method = index(object, key)
-		if not ANCHORING[key] or type(method) ~= "function" then return method end
-		return function(self, ...)
-			local e = self._env
-			if e and e._blockedAnchors and e.InCombatLockdown() then
-				local owner = REGIONS[self._type] and self._parent or self
-				if owner and rawget(owner, "IsProtected") == Protected then
-					e._blockedAnchors[#e._blockedAnchors + 1] = tostring(self._type) .. ":" .. key
-				end
-			end
-			return method(self, ...)
-		end
-	end
-end
+local KINDS, Lockdown, Protected = U.KINDS, U.Lockdown, U.Protected
 
 local UNITS = {
 	target = { name = "Kodo", level = 32, health = 3650, healthMax = 36500, reaction = 2, canAttack = true },
