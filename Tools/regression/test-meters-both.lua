@@ -1,4 +1,4 @@
--- test-meters-both.lua: DPS and manual meter choices pair separate cards, threat at the slot width beside damage, across styles, layouts and screens; a threat card moved or attached elsewhere keeps the place Layout gives it.
+-- test-meters-both.lua: DPS and manual meter choices pair separate cards, threat at the slot width beside damage, across styles, layouts and screens; a threat card moved, attached or resized out of the pair keeps the place and size Layout gives it.
 local M = dofile("Tools/regression/meters_env.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
 
@@ -121,6 +121,16 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840
 			K.Layout.Update("meters.threat", { attachTo = "" })
 			env.RunTimers()
 			Paired(ns, "threat detached again")
+			assert(K.Layout.Enter())
+			K.Layout.Update("meters.threat", { width = 260, height = 150 })
+			env.RunTimers()
+			Placed(K, ns, "resizing the paired threat in Layout Mode")
+			assert(math.abs(ns.Threat.holder:GetWidth() - 260) < 1 and math.abs(ns.Threat.holder:GetHeight() - 150) < 1,
+				"resizing the paired threat in Layout Mode: threat takes the new size, not the one it had before it paired")
+			K.Layout.Exit()
+			K.Layout.Reset("meters.threat")
+			env.RunTimers()
+			Paired(ns, "threat reset after the resize")
 		end
 	end
 end
