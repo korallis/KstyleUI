@@ -716,6 +716,12 @@ local function Shade()
 	end
 end
 
+local function ShadeShown()
+	if Panel.Bare() then
+		Shade()
+	end
+end
+
 local function Paint(settings)
 	local glass = state.glass
 	local bare = Panel.Bare(settings)
@@ -740,9 +746,9 @@ local function Paint(settings)
 	end
 	SyncHeader()
 	local shade = state.shade
+	Widgets.ShowSlice(shade, bare)
 	Shade()
 	Widgets.ColorSlice(shade, Widgets.Rgba("black", SHADE_ALPHA * (state.factor or 1)))
-	Widgets.ShowSlice(shade, bare)
 	glass.copy:Paint()
 	glass.plus:Paint()
 	Panel.Rest()
@@ -927,6 +933,7 @@ local function Build()
 	end
 	HookHover(holder)
 	holder:HookScript("OnSizeChanged", Shade)
+	holder:HookScript("OnShow", ShadeShown)
 	HookHover(glass)
 	HookHover(glass.plus)
 	HookHover(glass.copy)
