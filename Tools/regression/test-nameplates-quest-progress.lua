@@ -1,4 +1,4 @@
--- test-nameplates-quest-progress.lua: quest progress draws and reflows each plate exactly as it did before its code left Plate.lua: two quest mobs on their own bases, then a third and a plain mob taking over the first one's base, through quest log updates that change an objective's type, size and icon changes, a fight, a secret objective, a cast that hides the name, the preview's sample, the option off and a mob with the same progress taking over a base, each plate's quest text, objective icon, quest rise, aura row and stacking bounds digest to the values captured on staging (PIN_CAPTURE=1 prints the digests; PIN_DUMP=<step> prints one step in full).
+-- test-nameplates-quest-progress.lua: quest progress draws and reflows each plate exactly as it did before its code left Plate.lua: two quest mobs on their own bases, then a third and a plain mob taking over the first one's base, through quest log updates that change an objective's type, size and icon changes, a PvP badge coming and going, a fight, a secret objective, a cast that hides the name, the preview's sample, the option off and a mob with the same progress taking over a base, each plate's quest text, objective icon, quest rise, aura row and stacking bounds digest to the values captured on staging (PIN_CAPTURE=1 prints the digests; PIN_DUMP=<step> prints one step in full).
 local N = dofile("Tools/regression/nameplates_env.lua")
 
 local CAPTURE = os.getenv("PIN_CAPTURE") == "1"
@@ -146,6 +146,18 @@ local STEPS = {
 	{ "name size", function() Set("name.size", 15) end },
 	{ "no icon", function() Set("markers.questIcon", false) end },
 	{ "icon again", function() Set("markers.questIcon", true) end },
+	{ "pvp badge", function()
+		Set("markers.pvp", true)
+		Set("markers.pvpPlayersOnly", false)
+		env._units.nameplate5.pvp, env._units.nameplate5.faction = true, "Horde"
+		env.FireEvent("UNIT_FACTION", "nameplate5")
+		env.RunTimers()
+	end },
+	{ "pvp badge gone", function()
+		env._units.nameplate5.pvp = false
+		env.FireEvent("UNIT_FACTION", "nameplate5")
+		env.RunTimers()
+	end },
 	{ "fight", function()
 		env.SetCombat(true)
 		env.FireEvent("PLAYER_REGEN_DISABLED")
@@ -213,6 +225,8 @@ local expected = {
 	["name size"] = 1706894264,
 	["no icon"] = 3241475580,
 	["icon again"] = 1706894264,
+	["pvp badge"] = 1646031469,
+	["pvp badge gone"] = 1706894264,
 	["fight"] = 642050217,
 	["fight ends"] = 642050217,
 	["secret"] = 642050217,
