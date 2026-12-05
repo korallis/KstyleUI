@@ -18,7 +18,7 @@ return {
 			["texture:SetAlpha"] = 1,
 		},
 	},
-	["Core/Widgets/Base.lua"] = {
+	["Core/Widgets/Chrome.lua"] = {
 		why = "KstyleUI controls show, hide or SetShown on their own card header nodes on settings and state changes. These three hooks update the header ornament only when visibility changes; Blizzard and other addons do not drive these private nodes.",
 		calls = {
 			["node:Show"] = 1,

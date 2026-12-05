@@ -1,6 +1,6 @@
 # Widget kit
 
-`KstyleUI.Widgets` is the component kit every KstyleUI window and module builds its UI from. Each component matches [`docs/design/mockups/05_kit_hunter.jpg`](../../docs/design/mockups/05_kit_hunter.jpg). `Core/Widgets/Widgets.xml` loads the files in order: `Base.lua` first, then one file per component.
+`KstyleUI.Widgets` is the component kit every KstyleUI window and module builds its UI from. Each component matches [`docs/design/mockups/05_kit_hunter.jpg`](../../docs/design/mockups/05_kit_hunter.jpg). `Core/Widgets/Widgets.xml` loads the files in order: `Base.lua` first, then `Chrome.lua`, then one file per component.
 
 The roadmap's [Core public API](../../docs/superpowers/plans/2026-11-07-kstyleui-roadmap.md#core-public-api) names stay binding. This page lists every function, its options and its behaviour. Tests: `Tools/regression/test-widgets-*.lua`, which load the core through `Tools/regression/widget_env.lua`.
 
@@ -78,6 +78,8 @@ The kit registers the `Widgets` settings page with `Store.RegisterDefaults` and 
 - A frame made in combat takes the keyboard through `Combat.Queue` once combat ends.
 
 ## Chrome
+
+`Chrome.lua` holds `Widgets.Chrome`, the card registry (`Widgets.Cards`) and `Widgets.CardHeader`. It builds and places its pieces with the slice and texture builders `Base.lua` lends it in `Widgets.ChromeKit` (`NewTexture`, `NewSlice` with its deferred build, `MaterializeSlice`, `SliceCoords`, `SnapIn`, `ReanchorRegion`, the preview set, the ring line counts and the `surface` alpha), so a deferred slice, its colour cache and the layout records `Keep` and `Return` read stay exactly as `Base.lua` makes them. Nothing outside the kit reads `ChromeKit`.
 
 `opts.popup = true` marks an existing floating surface at construction: the Medallions steel and, under Frames, every non-Glass material paint an opaque fill even on a tile, while a tile retains its small edge dimensions and never receives the card's forged frame/brackets. Flat and Slate apply their material rim tint. The flag is forwarded by Panel and Skin backdrop/window helpers. Glass stays unchanged; ordinary embedded tiles are not opted in. See [Popup surfaces](../../docs/popup-materials.md) for consumers and deliberate exceptions.
 
