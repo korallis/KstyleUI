@@ -79,7 +79,13 @@ data is shipped or guessed.
 Recorded services of the player's faction on a zone or city map draw as small
 diamonds in the route's style, coloured by kind; one NPC within 30 yards that
 offers several services is one pin whose tooltip lists them; a click routes
-there. They draw on map changes while the map is shown; a visit behind the
+there. `List` returns a kind's records sorted by saved key, never in the saved
+table's traversal order, which Lua leaves undefined. Pins are built and filled in
+that order, so for the same saved services each pin always holds the same record,
+pins that overlap (bankers standing side by side) included; which overlapping pin
+the client draws on top or gives the pointer is untested. The first record in the
+order anchors a merged pin's place, and an exact tie for Nearest goes to it. A new record that merges with others can still move
+or join their pins. They draw on map changes while the map is shown; a visit behind the
 closed map waits for it to open, and the one hook on `OnCanvasScaleChanged`
 only resizes and re-anchors the shown pins from their saved projection. An
 empty search lists six "Nearest ..." rows; typing a service puts its row first.
