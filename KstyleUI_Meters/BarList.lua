@@ -92,6 +92,7 @@ end
 BarList.DOT_GAP_EM = DOT_GAP_EM
 
 local List = {}
+local cards = {}
 
 local function Plain(value)
 	return type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value == value
@@ -821,10 +822,16 @@ local function HoldTitle(list)
 	end
 end
 
-function List:ReserveTitle(width)
-	if self.stripReserve ~= width then
-		self.stripReserve = width
-		HoldTitle(self)
+local function ReserveTitle(list, width)
+	if list.stripReserve ~= width then
+		list.stripReserve = width
+		HoldTitle(list)
+	end
+end
+
+local function TitleDock(list)
+	if list.cap.frame:IsVisible() then
+		return list.column
 	end
 end
 
@@ -933,8 +940,7 @@ local function ReachRoom(list, left)
 		return 0
 	end
 	local room = (left and x1 - edge1 or edge2 - x2) - Tokens.Size("screenMargin") * scale
-	local side = K.Safe.Side(root)
-	for _, other in pairs(side.meterCards or {}) do
+	for _, other in pairs(cards) do
 		if other ~= list and other.panel:IsVisible() and not (other.section == "threat" and ns.Threat.paired) then
 			local o1, o2, oTop, oBottom = Rect(other.panel)
 			if o1 and oTop > bottom and oBottom < top then
@@ -1063,11 +1069,9 @@ function List:Restyle()
 end
 
 local function Publish(list)
-	local side = K.Safe.Side(K.Scale.Root())
-	side.meterCards = side.meterCards or {}
-	side.meterCards[list.key] = list
-	if list.key == "meters.damage" and side.dockDataStrip then
-		K.Call(side.dockDataStrip)
+	cards[list.key] = list
+	if list.dock then
+		K.Layout.Dock.Changed(list.key)
 	end
 end
 
@@ -1385,6 +1389,7 @@ function BarList.New(parent, section, opts)
 	list.capAlpha = 1
 	list.key = opts.key
 	list.reaching = opts.reach == true
+	list.dock = opts.dock == true
 	list.placedReach = 0
 	list.icons = false
 	list.rows = {}
@@ -1472,6 +1477,12 @@ function BarList.New(parent, section, opts)
 	holder:HookScript("OnSizeChanged", function()
 		list:Restyle()
 	end)
+	if list.dock then
+		K.Layout.Dock.Offer(list.key, {
+			Anchor = function() return TitleDock(list) end,
+			Reserve = function(width) ReserveTitle(list, width) end,
+		})
+	end
 	Widgets.Track(list)
 	list:Restyle()
 	return list

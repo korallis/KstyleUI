@@ -77,6 +77,7 @@ Verification: `test-core-parity-round1`, `test-core-parity-round1-review` (the r
 | `Layout.lua` | The registry, per-profile settings, applying (geometry, secure drivers, visibility and opacity), sessions, undo, and Layout Mode's own settings page |
 | `Mode.lua` | `Layout.Mode`: Layout Mode's screen: plates, handles, guides, the grid, the story slot's outline, the keyboard and the toolbar. The story slot's label and hint stand on their own glass card at its top; the card hides while a mover plate covers any of it, so a plate's label is never written over and the guidance never hides half under a plate. |
 | `Calm.lua` | `Layout.Calm`: the combat calm, which rests the idle lines at 30%, the readout card at a legible 65%, dims the cards you read to 75% and the story card (tracker and guide) only to 90% in combat |
+| `Dock.lua` | `Layout.Dock`: the docks one element offers another ([below](#docks)) |
 | `Rest.lua` | `Layout.Rest`: the Medallions leave-combat dim of the secondary unit frames, and the clean screen at rest ([below](#the-clean-screen-at-rest)); a frame in both (the pet, with its panel on) takes the lower level, and with every default no key is in both, so `Rest.Level` is unchanged (`test-layout-rest-pet.lua`) |
 
 Tests: `Tools/regression/test-layout.lua` (maths, snapping, resize clamping, history, shown rules), `test-layout-service.lua` (the registry against the stubs), `test-layout-scale-round-trip.lua` (a scale away from 1 and back keeps an element's pixels and place), `test-layout-hover.lua` (the mouseover rule over content Layout cannot hook), `test-layout-rule-events.lua` (a step trace of the rule events, the hover poll and the frames each callback reads, through enable, disable, a profile switch, Layout Mode and combat), `test-layout-mode.lua` (the screen, driven like a player), `test-layout-calm.lua` (the combat calm) and `test-layout-rest.lua` (the clean screen at rest).
@@ -195,6 +196,17 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `Setting(key)` | One of Layout Mode's own settings, checked. |
 
 `LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`.
+
+## Docks
+
+`Layout.Dock` lets one module's element sit inside another's without either reading the other's frames or tables. The host offers a dock under its element key; a guest asks for it and decides for itself whether to dock. The damage meter offers its title row (`meters.damage`) and the data strip docks there (`test-rails-meter-docking.lua`).
+
+| Function | Behaviour |
+| --- | --- |
+| `Dock.Offer(key, host)` | The host registers `host.Anchor()`, which returns the region a guest sits against while the dock is open and `nil` while it is not (the meter: its rate, while the card's cap shows), and `host.Reserve(width)`, which makes room for a guest `width` units wide, or gives the room back for `nil` (the meter: its title). Offering again replaces the host. |
+| `Dock.Anchor(key) -> region` or `nil` | The host's anchor now, or `nil` when nothing offers that key. |
+| `Dock.Reserve(key, width)` | Passes the guest's width, or `nil`, to the host. |
+| `Dock.Changed(key)` | The host calls it when the dock may have opened, closed or moved (the meter: after each fit and whenever its card shows or hides); Core fires `DockChanged(key)` through `KstyleUI.Callbacks`, and each guest asks again. |
 
 ## Whole pixels
 

@@ -7,4 +7,5 @@
 	<Script file="Mode.lua"/>
 	<Script file="Calm.lua"/>
 	<Script file="Rest.lua"/>
+	<Script file="Dock.lua"/>
 </Ui>

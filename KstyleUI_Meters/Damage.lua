@@ -796,7 +796,7 @@ local function Build(W)
 	local width, height = ns.Footprint(KEY)
 	if W == Second then width = SECOND_WIDTH end
 	W.list = ns.BarList.New(K.Scale.Root(), "damage", {
-		key = W.key, width = width or 269, height = height or 158, columns = Columns, onClick = Bind(OnClick), block = true, reach = W == Damage,
+		key = W.key, width = width or 269, height = height or 158, columns = Columns, onClick = Bind(OnClick), block = true, reach = W == Damage, dock = W == Damage,
 		onRowClick = Bind(OnRowClick), tooltip = Bind(Tooltip), onSwitch = Bind(OnSwitch), switchTooltip = Bind(SwitchTooltip),
 		rowTooltip = Bind(RowTooltip), rowSplits = Bind(RowSplits), rowSplit = Bind(RowSplit),
 		onTitle = function(list, button) OnClick(W, list, button, true) end, titleTooltip = Bind(TitleTooltip), onWheel = Bind(OnWheel), icons = Icons, onReset = Bind(OnReset),
