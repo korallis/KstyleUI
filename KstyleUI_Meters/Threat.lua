@@ -264,12 +264,11 @@ end
 
 function Dock()
 	local holder = Threat.holder
-	local element = K.Layout.Element(KEY)
-	local layout, default = element and element.settings, element and element.default
-	if not holder or not layout or InCombatLockdown() then
+	local place = K.Layout.Dock.AtDefaultPlace(KEY)
+	if not holder or place == nil or InCombatLockdown() then
 		return
 	end
-	local atDefault = layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and layout.attachTo == default.attachTo and not K.Layout.IsActive()
+	local atDefault = place and not K.Layout.IsActive()
 	local damage = ns.Damage.holder
 	local both = atDefault and Visible() and ns.MeterShown("damage") and ns.Damage.Mode() == "window" and damage and ns.Damage.list.panel:IsShown() and not ns.Damage2.Wanted()
 	Threat.paired = both == true
