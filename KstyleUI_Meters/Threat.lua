@@ -269,7 +269,7 @@ function Dock()
 	if not holder or not layout or InCombatLockdown() then
 		return
 	end
-	local atDefault = layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and not K.Layout.IsActive()
+	local atDefault = layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and layout.attachTo == default.attachTo and not K.Layout.IsActive()
 	local damage = ns.Damage.holder
 	local both = atDefault and Visible() and ns.MeterShown("damage") and ns.Damage.Mode() == "window" and damage and ns.Damage.list.panel:IsShown() and not ns.Damage2.Wanted()
 	Threat.paired = both == true
@@ -288,9 +288,8 @@ function Dock()
 		ns.Damage.list:Fit()
 		Threat.docked = true
 	elseif Threat.docked then
-		holder:ClearAllPoints()
-		K.Widgets.Point(holder, layout.anchor, K.Scale.Root(), layout.anchor, layout.x, layout.y, true)
 		Threat.docked = false
+		K.Layout.Restore(KEY)
 	end
 end
 

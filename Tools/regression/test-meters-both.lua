@@ -1,6 +1,18 @@
--- test-meters-both.lua: DPS and manual meter choices pair separate cards, threat at the slot width beside damage, across styles, layouts and screens.
+-- test-meters-both.lua: DPS and manual meter choices pair separate cards, threat at the slot width beside damage, across styles, layouts and screens; a threat card moved or attached elsewhere keeps the place Layout gives it.
 local M = dofile("Tools/regression/meters_env.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
+
+local function Placed(K, ns, what)
+	local rect = assert(Geometry.Rect(ns.Threat.holder, K.Scale.Root()))
+	local left, bottom, width, height = K.Layout.Rect("meters.threat")
+	assert(not ns.Threat.paired, what .. ": threat leaves the pair")
+	assert(math.abs(rect.left - left) < 0.01 and math.abs(rect.bottom - bottom) < 0.01 and math.abs(rect.right - rect.left - width) < 0.01 and math.abs(rect.top - rect.bottom - height) < 0.01,
+		what .. ": threat stands where Layout places it")
+end
+
+local function Paired(ns, what)
+	assert(ns.Threat.paired and select(2, ns.Threat.holder:GetPoint(1)) == ns.Damage.list.panel, what .. ": threat pairs beside damage")
+end
 
 local function Pair(env, K, ns)
 	local root = K.Scale.Root()
@@ -97,6 +109,18 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840
 			assert(ns.Threat.holder:GetWidth() == ns.SLOT_WIDTH, "resizing damage keeps the docked threat at the slot width")
 			K.Layout.Update("meters.threat", { x = -900 })
 			assert(select(2, ns.Threat.holder:GetPoint(1)) == K.Scale.Root(), "a custom threat position wins")
+			K.Layout.Reset("meters.threat")
+			env.RunTimers()
+			Paired(ns, "threat back at its default place")
+			K.Layout.Update("meters.threat", { attachTo = "meters.damage", side = "above" })
+			env.RunTimers()
+			Placed(K, ns, "attaching threat to the damage meter at its default x and y")
+			M.Write(env, K, "damage.shown", false)
+			M.Write(env, K, "damage.shown", true)
+			Placed(K, ns, "the damage meter hidden and shown while threat is attached")
+			K.Layout.Update("meters.threat", { attachTo = "" })
+			env.RunTimers()
+			Paired(ns, "threat detached again")
 		end
 	end
 end
