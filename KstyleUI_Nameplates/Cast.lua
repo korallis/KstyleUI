@@ -881,8 +881,10 @@ function Cast.Sample(plate)
 	plate.cast:Show()
 	plate.castIcon:SetTexture(sample.texture)
 	plate.castAtMe, plate.castAtMeOn = Settings.Get("cast.targetGlow") and sample.atMe or nil, nil
-	local target = plate.castAtMe and UnitName("player") or sample.target
-	Cast.Name(plate, K.Locale.Upper(sample.text), Settings.Get("cast.showTarget") and not WhoPlace(plate) and target or nil)
+	local target = sample.target
+	if plate.castAtMe then target = UnitName("player") end
+	if not Settings.Get("cast.showTarget") or WhoPlace(plate) then target = nil end
+	Cast.Name(plate, K.Locale.Upper(sample.text), target)
 	SetWho(plate, WhoRoom(plate) and sample.target or nil, sample.targetClass, sample.atMe)
 	plate.castTime:SetText(sample.time)
 	plate.castTime:SetShown(Settings.Get("cast.showTime"))
