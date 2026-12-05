@@ -331,6 +331,27 @@ local function ApplyEdit(box, info)
 	end
 end
 
+local function ReadFocus()
+	state.typing, state.open = false, false
+	for _, frame in ipairs(Windows.List()) do
+		local box = frame.editBox
+		if type(box) == "table" and Focused(box) then
+			state.typing, state.open = true, frame.isDocked ~= nil
+			return
+		end
+	end
+end
+
+local function Focus(box, info, typing)
+	state.typing = typing
+	state.open = typing and info.frame.isDocked ~= nil
+	if state.active then
+		ApplyEdit(box, info)
+		Panel.Place()
+		Panel.Wake()
+	end
+end
+
 local function EditAlpha(frame)
 	local box = frame.editBox
 	if type(box) ~= "table" or type(box.SetAlpha) ~= "function" then
@@ -343,22 +364,16 @@ local function EditAlpha(frame)
 		hooksecurefunc(box, "SetAlpha", function(self, alpha)
 			if not ns.WritingAlpha() then
 				info.wanted = Number(alpha, 1)
-				ApplyEdit(self, info)
+				if state.active then
+					ApplyEdit(self, info)
+				end
 			end
 		end)
 		box:HookScript("OnEditFocusGained", function(self)
-			ApplyEdit(self, info)
-			state.typing = true
-			state.open = info.frame.isDocked ~= nil
-			Panel.Place()
-			Panel.Wake()
+			Focus(self, info, true)
 		end)
 		box:HookScript("OnEditFocusLost", function(self)
-			ApplyEdit(self, info)
-			state.typing = false
-			state.open = false
-			Panel.Place()
-			Panel.Wake()
+			Focus(self, info, false)
 		end)
 	end
 	ApplyEdit(box, info)
@@ -677,23 +692,30 @@ function Panel.Rest()
 	end
 end
 
+local function Hover(on)
+	state.hover = on
+	if state.active then
+		Panel.Rest()
+		Panel.Wake()
+	end
+end
+
 local function Reveal()
 	state.generation = (state.generation or 0) + 1
-	state.hover = true
-	Panel.Rest()
-	Panel.Wake()
+	Hover(true)
 end
 
 local function Conceal()
 	local generation = (state.generation or 0) + 1
 	state.generation = generation
+	if not state.active then
+		Hover(false)
+		return
+	end
 	C_Timer.After(0, function()
-		if state.generation ~= generation then
-			return
+		if state.generation == generation then
+			Hover(false)
 		end
-		state.hover = false
-		Panel.Rest()
-		Panel.Wake()
 	end)
 end
 
@@ -1008,6 +1030,7 @@ function Panel.Start(settings)
 		state.editMode = true
 		registry:RegisterCallback(EDIT_MODE_EXIT, OnEditModeExit, Panel)
 	end
+	ReadFocus()
 	Panel.Place()
 	Schedule()
 	Idle()
