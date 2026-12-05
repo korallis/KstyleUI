@@ -377,12 +377,6 @@ function Bar:Apply(geometryOnly)
 	local groupedWidth = ns.Slab.Grouped(self.def) and K.Setup.Layouts.ActionBarFootprint(K.Scale.Aspect(), self.def.element, K.HudStyle.Current()) or nil
 	if self.registered and self.groupedWidth ~= groupedWidth then
 		self:Register()
-		local strip = K.Layout.Element("databars.xp")
-		if strip then
-			local footprint = K.Setup.Layouts.Element(strip.key)
-			if footprint then strip.frame:SetSize(footprint.width, footprint.height) end
-			K.Layout.Register(strip.frame, strip.key, K.Setup.Layouts.Default(strip.key), strip.opts)
-		end
 	end
 	self.groupedWidth = groupedWidth
 	self:UpdateLive()

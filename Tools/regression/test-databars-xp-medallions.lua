@@ -6,7 +6,16 @@ local function eq(got, want, what)
 	assert(got == want, what .. ": expected " .. tostring(want) .. ", got " .. tostring(got))
 end
 
-local env, K, ns, game = D.New({ game = { level = 11, xp = 3400, xpMax = 10000, rested = 1400 } })
+-- Frames start in the MEDIUM strata, as the game's do, so going back to Frames has a layer to restore.
+local function GameStrata(e)
+	local create = e.CreateFrame
+	e.CreateFrame = function(...)
+		local frame = create(...)
+		if frame and frame.SetFrameStrata and frame:GetFrameStrata() == nil then frame:SetFrameStrata("MEDIUM") end
+		return frame
+	end
+end
+local env, K, ns, game = D.New({ game = { level = 11, xp = 3400, xpMax = 10000, rested = 1400 }, setup = GameStrata })
 local xp, rep = ns.Bars.views.xp, ns.Bars.views.rep
 local flat = K.Tokens.Texture("barFlat")
 local DOT = " \194\183 "
@@ -113,7 +122,6 @@ eq(select(2, xp.text:GetFont()), select(2, ref:GetFont()), "the font size settin
 noErrors("medallions strips")
 eq(xp.holder:GetFrameStrata(), "LOW", "under Medallions the experience strip sits at the slab's strata, under the hub")
 
-local before = xp.lowered
 K.Options.Write("HudStyle", "style", "frames")
 eq(xp.text:GetText(), "Level 11" .. DOT .. "34%" .. DOT .. RESTED, "Frames keeps the level caption")
 eq(select(1, xp.text:GetPoint(1)), "TOP", "centred under the bar")
@@ -122,6 +130,6 @@ eq(rep.edge:IsShown(), false, "no strip edge")
 eq(rep.fill.innerEdgeOn, false, "no inner edge")
 eq(rep.track.lit:IsShown(), true, "and its lit edge is back")
 eq(rep.fill.texturePath, K.Options.Read("DataBars", "rep.texture"), "with the texture its settings name")
-eq(xp.holder:GetFrameStrata(), before, "back in Frames the experience strip gets the strata it had before Medallions")
+eq(xp.holder:GetFrameStrata(), "MEDIUM", "back in Frames the experience strip gets the strata it was made in")
 noErrors("back to Frames")
 print("databars xp medallions ok")
