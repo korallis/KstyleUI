@@ -170,7 +170,7 @@ function Style.New(parent, kind)
 	view.discInner = disc:CreateTexture(nil, "BORDER", nil, 1)
 	view.discInner:SetTexture((Tokens.Texture("diamond")))
 	disc:Hide()
-	disc:HookScript("OnShow", Widgets.Reanchor)
+	disc:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 
 	local top = CreateFrame("Frame", nil, parent)
 	top:SetFrameLevel(base + LEVEL_TEXT)
