@@ -250,8 +250,8 @@ M.S.Show(map)
 assert(Shown() > 0, "the first map open pins what was recorded before it")
 
 -- Bankers standing side by side draw overlapping pins. The pins follow the saved keys' order, never the table's
--- traversal order, which Lua leaves undefined, so the stack is always the same and a newly recorded banker never
--- reshuffles the others.
+-- traversal order, which Lua leaves undefined, so the stack is always the same, and a newly recorded banker with its
+-- own name takes its place in it without moving the others.
 local function PinNames()
 	local names = {}
 	for _, each in ipairs(Services.pins) do if each:IsShown() then names[#names + 1] = each.row.name end end
