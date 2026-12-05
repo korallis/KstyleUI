@@ -675,10 +675,10 @@ end
 
 local function Listen(on)
 	if on == state.listening then return end
-	state.listening = on
 	local Events = K.Events
 	Events.UnregisterAll(OWNER)
 	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
+	state.listening = on
 	if not on then return end
 	K.Callbacks.Register("EffectsLevelChanged", OWNER, OnMotion)
 	Events.Register(OWNER, "PLAYER_TOTEM_UPDATE", OnTotem)
@@ -696,9 +696,15 @@ local function Listen(on)
 end
 
 local function Blizzard(on)
-	if on ~= (state.hidBlizzard == true) then
-		state.hidBlizzard = on
-		if on then K.Safe.HideBlizzard(MultiCastActionBarFrame) else K.Safe.RestoreBlizzard(MultiCastActionBarFrame) end
+	if on == (state.hidBlizzard == true) then
+		return
+	end
+	if on then
+		state.hidBlizzard = true
+		K.Safe.HideBlizzard(MultiCastActionBarFrame)
+	else
+		K.Safe.RestoreBlizzard(MultiCastActionBarFrame)
+		state.hidBlizzard = false
 	end
 end
 
@@ -715,6 +721,27 @@ local function Detach()
 	state.crest = false
 end
 
+local function Conceal()
+	local header = state.header
+	if not header then
+		return
+	end
+	UnregisterStateDriver(header, "visibility")
+	header:Hide()
+	for _, b in ipairs(state.sockets) do
+		b.fan:Hide()
+		b:SetAttribute("type", nil)
+	end
+	state.call:SetAttribute("*type1", nil)
+	state.call:SetAttribute("*type2", nil)
+	Detach()
+end
+
+local function Retire()
+	K.Call(Conceal)
+	Listen(false)
+end
+
 local function Apply()
 	state.pending = false
 	local on, was = Wanted(), state.shown
@@ -726,19 +753,7 @@ local function Apply()
 	end
 	state.shown = on
 	if not on then
-		local header = state.header
-		if header then
-			UnregisterStateDriver(header, "visibility")
-			header:Hide()
-			for _, b in ipairs(state.sockets) do
-				b.fan:Hide()
-				b:SetAttribute("type", nil)
-			end
-			state.call:SetAttribute("*type1", nil)
-			state.call:SetAttribute("*type2", nil)
-			Detach()
-		end
-		Listen(false)
+		Retire()
 	else
 		RegisterStateDriver(state.header, "visibility", OVERRIDDEN)
 		Listen(true)
@@ -754,6 +769,18 @@ local function Apply()
 	end
 end
 
+local function GiveBack()
+	state.shown = false
+	K.Call(Retire)
+	Blizzard(false)
+end
+
+local function Settle()
+	if not K.Call(Apply) and not state.shown then
+		GiveBack()
+	end
+end
+
 function Totems.OnCrest()
 	return state.crest == true
 end
@@ -765,7 +792,7 @@ function Totems.Update()
 	end
 	if state.pending then return end
 	state.pending = true
-	K.Combat.Queue(Apply)
+	K.Combat.Queue(Settle)
 end
 
 local function OnSetting(_, module, key)
@@ -784,7 +811,11 @@ function Totems.SetEnabled(on)
 	else
 		K.Callbacks.Unregister("SettingChanged", OWNER)
 	end
-	Totems.Update()
+	if on then
+		Totems.Update()
+	elseif not K.Call(Totems.Update) then
+		K.Combat.Queue(GiveBack)
+	end
 end
 
 _G["BINDING_NAME_CLICK KstyleUI_TotemSlot1:LeftButton"] = L["Earth totem"]

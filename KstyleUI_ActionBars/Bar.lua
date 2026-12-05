@@ -536,6 +536,14 @@ function Bar:SetHovered(on)
 	end
 end
 
+function Bar:Conceal()
+	if type(RegisterStateDriver) == "function" then
+		RegisterStateDriver(self.header, "visibility", "hide")
+	else
+		self.header:Hide()
+	end
+end
+
 function Bar:Release()
 	for _, b in ipairs(self.buttons) do
 		ns.Button.Release(b)
