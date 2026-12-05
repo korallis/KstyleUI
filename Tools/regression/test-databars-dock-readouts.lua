@@ -2,11 +2,9 @@
 local D = dofile("Tools/regression/databars_env.lua")
 local Fixture = dofile("Tools/regression/databars_readouts_fixture.lua")
 local Scene = dofile("Tools/render/scene.lua")
-local Load = dofile("Tools/regression/load_files.lua")
 
 for _, screen in ipairs({ {1920,1080}, {2560,1440}, {5120,1440}, {3840,2160} }) do
 	local env, K, ns = D.New({ width = screen[1], height = screen[2], size = "auto", setup = function(e) D.Menus(e); Fixture(e) end })
-	Load({ "KstyleUI_ActionBars/TravelData.lua" }, env)
 	env.RunTimers()
 	local s, view = ns.Settings().strip, ns.Strip.view
 	assert(table.concat(view.order, ",") == "fps,latency,gold,durability,time", "the Medallions dock defaults to the original five readouts")

@@ -1,20 +1,17 @@
--- TravelData.lua: the reusable, secret-safe travel inventory; no frames or events until a consumer asks for it.
+-- Travel.lua: the secret-safe travel inventory and Hearthstone readout that Action Bars and Data Bars share; no frames or events, it reads only when asked.
 local _, ns = ...
 
 local Travel = {}
-ns.TravelData = Travel
-KstyleUI.Safe.Side(KstyleUI).travelData = Travel
+ns.Travel = Travel
 
 local CLASS = { 18960, 556, 698, 437169 }
 local PORTALS = { 3561, 3562, 3563, 3565, 3566, 3567, 1297659, 10059, 11416, 11417, 11418, 11419, 11420 }
 local MOUNTS = { 13819, 23214, 5784, 23161 }
 
-function Travel.Plain(value, kind)
+local function Plain(value, kind)
 	if (type(issecretvalue) == "function" and issecretvalue(value)) or type(value) ~= kind then return nil end
 	return value
 end
-
-local Plain = Travel.Plain
 
 local function Spell(list, id)
 	local book, api = C_SpellBook, C_Spell
@@ -53,7 +50,7 @@ function Travel.Read()
 	if carried[6948] then groups[1][1] = carried[6948] end
 	for _, id in ipairs(CLASS) do Spell(groups[1], id) end
 	for _, id in ipairs(PORTALS) do Spell(groups[2], id) end
-	for _, id in ipairs(ns.TRAVEL_ITEMS) do
+	for _, id in ipairs(Travel.ITEMS) do
 		local entry = carried[id]
 		if not entry and itemAPI and type(itemAPI.IsEquippedItem) == "function" and Plain(itemAPI.IsEquippedItem(id), "boolean") == true then
 			local name = type(itemAPI.GetItemNameByID) == "function" and Plain(itemAPI.GetItemNameByID(id), "string")
@@ -91,7 +88,7 @@ function Travel.Hearth()
 		local now = type(GetTime) == "function" and Plain(GetTime(), "number")
 		if start and duration and now then
 			local remaining = math.max(0, start + duration - now)
-			cooldown = remaining == 0 and KstyleUI.L["ready"] or KstyleUI.Widgets.Duration.Format(remaining)
+			cooldown = remaining == 0 and ns.L["ready"] or ns.Widgets.Duration.Format(remaining)
 		end
 	end
 	return bind, cooldown

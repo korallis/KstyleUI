@@ -103,6 +103,16 @@ After `Enable` succeeds, `Modules` fires `ModuleChanged(name, true)`. After `Dis
 
 Tests: `test-nameplates-interrupt.lua`, `test-api-cooldown-contracts.lua` and `test-cast-caster.lua`.
 
+## Travel
+
+`Core/Travel.lua` (`KstyleUI.Travel`) reads the player's travel inventory for the Medallions crest's travel flyout (Action Bars) and the data bar's Hearthstone readout and travel clicks (Data Bars). It has no frames or events and reads only when one of them asks, so nothing reads while both are off; each caller keeps its own cache and its secure buttons.
+
+- `Travel.Read()` returns three ordered lists, Home, Travel and Mounts, of `{ kind, id, name, icon }` entries (`kind` is `"item"` or `"spell"`), plus whether a Hearthstone (`item:6948`) is carried. Home is the Hearthstone and the class travel spells the player knows; Travel the known portals and teleports, then the curated transport items carried or equipped; Mounts the usable carried mount items, class mount spells and, where the client has `C_MountJournal`, collected usable mounts. A secret value is never compared or indexed: its entry is left out.
+- `Travel.Hearth()` returns the bind location and the Hearthstone's cooldown text (`ready`, a duration, or `--` when unreadable or secret).
+- `Travel.ITEMS` lists the curated transport item IDs. `Core/TravelItems.lua` is generated from `Tools/data/travel-items.json` by `python Tools/data/travel-items.py`.
+
+The API proofs are in the [Action Bars README](../KstyleUI_ActionBars/README.md#crest-travel). Tests: `test-travel-reads.lua`, `test-actionbars-travel.lua` and `test-databars-readouts.lua`.
+
 ## CVars
 
 A module that writes a game CVar puts the player's own value back when it stops. A module that is off at login runs no code, so without this service a character that logs in with the module off keeps what KstyleUI wrote on an earlier login, or on another character. `Core/CVars.lua` closes that gap once per login. Its one function, `KstyleUI.CVars.Loaded()`, returns true once `VARIABLES_LOADED` has fired; a module that writes a CVar from `Enable` checks it first, because before that event a CVar can read a stand-in value that looks like the player's own.

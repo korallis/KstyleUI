@@ -61,12 +61,6 @@ local function Spec(s)
 	return Readouts.SpecText(s, name, group, s.specLoadout and Loadout(Plain(specID, "number")) or nil)
 end
 
-local function Hearth()
-	local travel = K.Safe.Side(K).travelData
-	if travel then return travel.Hearth() end
-	return L["--"], L["--"]
-end
-
 local function HearthText(mode, bind, cooldown)
 	if mode == "location" or mode == "smart" and cooldown == L["ready"] then return bind end
 	if mode == "cooldown" or mode == "smart" then return cooldown end
@@ -98,7 +92,7 @@ local function Remaining(start, duration)
 end
 
 function Readouts.Travel(value)
-	if value == "" or value == "item:6948" then return Hearth() end
+	if value == "" or value == "item:6948" then return K.Travel.Hearth() end
 	local kind, id = value:match("^(%a+):(%d+)$")
 	id = tonumber(id)
 	local cooldown = L["--"]
@@ -125,9 +119,9 @@ end
 
 local travelGroups, travelFresh
 function Readouts.TravelChoices(click)
-	local out, travel = { { value = "", label = click == "hearthLeft" and L["Hearthstone"] or L["None"] } }, K.Safe.Side(K).travelData
-	if travel and not travelFresh and not InCombatLockdown() then
-		travelGroups, travelFresh = travel.Read(), type(C_Timer) == "table" and type(C_Timer.After) == "function"
+	local out = { { value = "", label = click == "hearthLeft" and L["Hearthstone"] or L["None"] } }
+	if not travelFresh and not InCombatLockdown() then
+		travelGroups, travelFresh = K.Travel.Read(), type(C_Timer) == "table" and type(C_Timer.After) == "function"
 		if travelFresh then C_Timer.After(0, function() travelFresh = nil end) end
 	end
 	for g = 1, 2 do
@@ -550,7 +544,7 @@ Strip.TOOLTIPS.spec = function(_, tip)
 	ProtectedNote(tip, Readouts.CanSwitch() and L["Click: switch specialization."] or L["Click: open talents."])
 end
 Strip.TOOLTIPS.hearth = function(_, tip)
-	local bind, cooldown = Hearth()
+	local bind, cooldown = K.Travel.Hearth()
 	tip:AddDoubleLine(L["Home"], bind)
 	tip:AddDoubleLine(L["Cooldown"], cooldown)
 	if Settings().hearthOthers then

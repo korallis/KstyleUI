@@ -3,8 +3,8 @@ local AB = dofile("Tools/regression/actionbars_env.lua")
 local Fixture = dofile("Tools/regression/travel_fixture.lua")
 local env, K, ns = AB.New({ class = "MAGE" })
 local data = Fixture.Install(env, true)
-local read, reads = ns.TravelData.Read, 0
-ns.TravelData.Read = function(...) reads = reads + 1; return read(...) end
+local read, reads = K.Travel.Read, 0
+K.Travel.Read = function(...) reads = reads + 1; return read(...) end
 env._resolveRects = true
 AB.Enable(env, K)
 env.RunTimers()
@@ -17,7 +17,7 @@ local curated = file:read("*a")
 file:close()
 local ids = {}
 for id in curated:gmatch('"(%d+)"%s*:') do ids[tonumber(id)] = true end
-for _, id in ipairs(ns.TRAVEL_ITEMS) do assert(ids[id], "regenerate TravelItems.lua with python Tools/data/travel-items.py"); ids[id] = nil end
+for _, id in ipairs(K.Travel.ITEMS) do assert(ids[id], "regenerate TravelItems.lua with python Tools/data/travel-items.py"); ids[id] = nil end
 assert(next(ids) == nil, "regenerate TravelItems.lua with python Tools/data/travel-items.py")
 assert(travel.crest and travel.crest:IsShown(), AB.Errors(env))
 assert(travel.crest:GetAttribute("type1") == "item" and travel.crest:GetAttribute("item1") == "item:6948")
@@ -72,24 +72,24 @@ AB.Click(env, travel.crest, "RightButton", false)
 assert(not travel.menu:IsShown(), "no empty flyout")
 data.items = { env.Secret({}), { itemID = env.Secret(6948) } }
 data.cooldown = { env.Secret(0), env.Secret(3600) }
-local bind, cooldown = ns.TravelData.Hearth()
+local bind, cooldown = K.Travel.Hearth()
 assert(bind == "Stormwind City" and cooldown == "--", "secret cooldowns stay unread")
 env.FireEvent("BAG_UPDATE_DELAYED")
 assert(travel.crest:GetAttribute("type1") == nil, "secret bag records and IDs never get indexed or compared")
 env.C_MountJournal = { GetMountIDs = function() return { 1, 2, 3, 4 } end, GetMountInfoByID = function(id)
 	return "Mount", 470 + id, 132261, false, id ~= 2, 0, false, false, nil, id == 4, id ~= 3
 end }
-local groups = ns.TravelData.Read()
+local groups = K.Travel.Read()
 assert(#groups[3] == 1 and groups[3][1].id == 471, "optional journal filters unusable, uncollected and hidden mounts")
 env.C_MountJournal.GetMountIDs = function() return env.Secret({}) end
-assert(#ns.TravelData.Read()[3] == 0)
+assert(#K.Travel.Read()[3] == 0)
 env.C_Item.IsEquippedItem = function(id) return id == 18986 end
 env.C_Item.GetItemNameByID = function() return "Ultrasafe Transporter: Gadgetzan" end
 env.C_Item.GetItemIconByID = function() return 133716 end
-groups = ns.TravelData.Read()
+groups = K.Travel.Read()
 assert(#groups[2] == 1 and groups[2][1].id == 18986, "keep a curated teleporter available after the secure item action equips it")
 env.C_Item.IsEquippedItem = function() return env.Secret(true) end
-assert(#ns.TravelData.Read()[2] == 0, "never test secret equipment state")
+assert(#K.Travel.Read()[2] == 0, "never test secret equipment state")
 K.Options.Write("HudStyle", "style", "frames")
 assert(not travel.crest:IsShown(), "other HUD styles stay click-through")
 assert(#env._blocked == 0 and #env._errors == 0, AB.Errors(env))
