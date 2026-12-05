@@ -160,4 +160,27 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840
 		end
 	end
 end
+do
+	local env, K, ns = M.New({ saved = { version = 38, profiles = { Default = { Meters = { followRole = false } } } }, setup = function(e) e._group.size = 5 end })
+	M.Enable(env, K)
+	M.Write(env, K, "damage.shown", true)
+	M.Write(env, K, "threat.shown", true)
+	env.RunTimers()
+	local x = K.Layout.Get("meters.threat").x
+	K.Layout.Update("meters.threat", { x = x - 50, width = ns.SLOT_WIDTH, height = ns.Damage.holder:GetHeight() })
+	K.Layout.Update("meters.threat", { x = x })
+	env.RunTimers()
+	Paired(ns, "threat whose own size is the pair's size")
+	ns.Damage.list:Finish(5)
+	ns.Threat.list:Finish(0)
+	local shared = ns.Threat.list.panel:GetHeight()
+	assert(K.Layout.Enter())
+	env.RunTimers()
+	Placed(K, ns, "Layout Mode opening with threat at the pair's size")
+	assert(ns.Threat.list.panel:GetHeight() < shared and ns.Threat.list.panel:GetHeight() == ns.Threat.list.fitHeight,
+		"threat out of the pair fits its own rows, not the damage card's: " .. ns.Threat.list.panel:GetHeight() .. " of " .. shared)
+	K.Layout.Exit(true)
+	Paired(ns, "Layout Mode closing with threat at the pair's size")
+	assert(ns.Threat.list.panel:GetHeight() == ns.Damage.list.panel:GetHeight(), "paired again, threat takes the damage card's height")
+end
 print("DPS and manual meter choices ok: both styles, 3 layouts, 7 screens")

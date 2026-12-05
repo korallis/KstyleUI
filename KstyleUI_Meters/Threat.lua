@@ -276,6 +276,7 @@ function Dock()
 	if Threat.soloWidth and not both then
 		holder:SetSize(Threat.soloWidth, Threat.soloHeight)
 		Threat.soloWidth, Threat.soloHeight = nil, nil
+		Threat.list:Fit()
 		ns.Damage.list:Fit()
 	end
 	if both then
