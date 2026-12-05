@@ -278,6 +278,7 @@ Birg.SECRET_FILES = {
 	"Core/Scale.lua",
 	"Core/Setup/Bundle.lua",
 	"Core/Setup/EditMode.lua",
+	"Core/Setup/EditModeWrite.lua",
 	"Core/Setup/Layouts.lua",
 	"Core/Setup/Setup.lua",
 	"Core/Setup/Window.lua",
@@ -341,6 +342,7 @@ Birg.SECRET_NEW_FILES = {
 }
 
 Birg.SECRET_SPLIT_FILES = {
+	["Core/Setup/EditModeWrite.lua"] = true,
 	["Core/Widgets/Chrome.lua"] = true,
 }
 
