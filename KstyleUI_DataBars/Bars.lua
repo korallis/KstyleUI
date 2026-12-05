@@ -258,13 +258,13 @@ function Bars.Quest(view, s, info)
 	local sig = table.concat({ room, w, h, direction, s.texture, c.r, c.g, c.b, c.a or 1 }, ":")
 	if view.questSig == sig then return end
 	view.questSig = sig
+	quest:Show()
 	quest:ClearAllPoints()
 	Widgets.Point(quest, points[1], fill, points[2])
 	Widgets.Point(quest, points[3], fill, points[4])
 	if vertical then quest:SetHeight(Widgets.Snap(quest, h * room)) else quest:SetWidth(Widgets.Snap(quest, w * room)) end
 	quest:SetTexture(s.texture)
 	quest:SetVertexColor(c.r, c.g, c.b, c.a or 1)
-	quest:Show()
 end
 
 local function Footprint(key)

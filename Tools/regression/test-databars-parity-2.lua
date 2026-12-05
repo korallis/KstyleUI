@@ -381,6 +381,18 @@ assert(not bar.quest:IsShown(), "off hides the mark")
 x.quests[2].ready = false
 env.FireEvent("QUEST_LOG_UPDATE")
 assert(not bar.quest:IsShown(), "and stops following the quest log")
+-- A mark placed while hidden is not drawn when it shows (AGENTS.md's Draw on first show): turned on again, and shown
+-- again when the next quest is ready after it hid, the mark draws.
+write("xp.questXP", true)
+assert(bar.quest:IsVisible() and bar.quest:IsRectValid(), "turned on again, the mark shows and draws")
+x.quests[1].ready = false
+env.FireEvent("QUEST_LOG_UPDATE")
+assert(not bar.quest:IsShown(), "with no quest ready the mark hides")
+x.quests[2].ready = true
+env.FireEvent("QUEST_LOG_UPDATE")
+assert(bar.quest:IsVisible() and bar.quest:IsRectValid(), "the next ready quest shows the mark again, drawn")
+x.quests[1].ready, x.quests[2].ready = true, false
+write("xp.questXP", false)
 K.Events.Register = register
 
 -- The Medallions dock gives round 1's readouts and Class resources their own glyphs, and keeps them with icons off.
