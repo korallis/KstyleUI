@@ -1,4 +1,4 @@
--- test-unitframes-slab-arm.lua: the fitted player and target slabs dock their arms to the Medallions action slab only while Action Bars runs with the crest, bars 1 and 2 are joined in one row (the applied join wins over the saved one until combat ends) and stand within half a unit of their default places, shown, and the unit frame stands at its own; Action Bars off, split, rows or fives, a bar or the frame moved, Fitted slabs off or the Frames style take the arms away, and each way back docks them again.
+-- test-unitframes-slab-arm.lua: the fitted player and target slabs dock their arms to the Medallions action slab only while Action Bars runs with the crest, bars 1 and 2 are joined in one row (the applied join wins over the saved one until combat ends) and stand less than half a unit from their default places, shown (a bar Layout does not know counts as home), and the unit frame stands at its own (a frame Layout does not know does not); Action Bars off, split, rows or fives, a bar or the frame moved, Fitted slabs off or the Frames style take the arms away, and each way back docks them again.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local env, K = Suite.New(nil, 1920, 1080)
 local choice = K.Setup.NewChoice()
@@ -21,6 +21,8 @@ assert(K.Layout.Set("actionbars.bar1", "y", y + 0.4))
 arms("bar 1 0.4 units off its default", true)
 assert(K.Layout.Set("actionbars.bar1", "y", y + 0.6))
 arms("bar 1 0.6 units off its default", false)
+assert(K.Layout.Set("actionbars.bar1", "y", y + 0.5))
+arms("bar 1 exactly half a unit off its default", false)
 K.Layout.Reset("actionbars.bar1")
 arms("bar 1 reset", true)
 local x = K.Layout.Get("unitframes.player").x
@@ -28,6 +30,21 @@ assert(K.Layout.Set("unitframes.player", "x", x - 10))
 arms("the player frame moved", false, true)
 K.Layout.Reset("unitframes.player")
 arms("the player frame reset", true)
+local element = K.Layout.Element
+local function Unknown(missing, label, player, target)
+	K.Layout.Element = function(key)
+		if key == missing then return nil end
+		return element(key)
+	end
+	frames.Relayout(frames.Get("player"))
+	frames.Relayout(frames.Get("target"))
+	arms(label, player, target)
+	K.Layout.Element = element
+end
+Unknown("actionbars.bar2", "bar 2 unknown to Layout counts as home", true)
+Unknown("unitframes.player", "the player frame unknown to Layout", false, true)
+frames.Relayout(frames.Get("player"))
+arms("the player frame known again", true)
 
 K.Options.Write("ActionBars", "slab", false)
 arms("bars 1 and 2 split", false)

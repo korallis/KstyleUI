@@ -207,8 +207,8 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `Dock.Anchor(key) -> region` or `nil` | The host's anchor now, or `nil` when nothing offers that key. |
 | `Dock.Reserve(key, width)` | Passes the guest's width, or `nil`, to the host. |
 | `Dock.Changed(key)` | The host calls it when the dock may have opened, closed or moved (the meter: after each fit and whenever its card shows or hides); Core fires `DockChanged(key)` through `KstyleUI.Callbacks`, and each guest asks again. |
-| `Dock.AtHome(key) -> boolean` or `nil` | Whether the element stands where its defaults put it: anchor, x, y, width, height, scale and attachment, numbers to within half a unit. `nil` for an unknown key. |
-| `Dock.SlabOpen() -> boolean` | Whether the Medallions action slab takes the fitted player and target slabs' arms: Medallions, Action Bars on with the crest, bars 1 and 2 joined as applied (a join or split saved in combat counts once it applies), no extra bars in rows or fives, and bars 1 and 2 shown at home. Unit Frames asks it and keeps its own frame's `AtHome` check and the arm's drawing (`test-unitframes-slab-arm.lua`). |
+| `Dock.AtHome(key) -> boolean` or `nil` | Whether the element stands where its defaults put it: anchor, x, y, width, height, scale and attachment equal, numbers less than half a unit apart (exactly half a unit is away). `nil` for a key Layout does not know. |
+| `Dock.SlabOpen() -> boolean` | Whether the Medallions action slab takes the fitted player and target slabs' arms: Medallions, Action Bars on with the crest, bars 1 and 2 joined as applied (a join or split saved in combat counts once it applies), no extra bars in rows or fives, and bars 1 and 2 shown at home (a bar Layout does not know counts as home). Unit Frames asks it and keeps its own frame's `AtHome` check and the arm's drawing (`test-unitframes-slab-arm.lua`). |
 
 ## Whole pixels
 
