@@ -513,7 +513,7 @@ local function Refresh(W)
 		return
 	end
 	local visible = Visible(W)
-	list.panel:SetShown(visible)
+	list:SetShown(visible)
 	if not visible then
 		return
 	end
@@ -854,7 +854,7 @@ local function Close(W)
 	ns.UnwatchAll(W)
 	W.currentID = nil
 	Back(W)
-	W.list.panel:Hide()
+	W.list:SetShown(false)
 	W.holder:Hide()
 end
 

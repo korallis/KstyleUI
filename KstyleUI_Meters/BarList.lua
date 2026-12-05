@@ -1062,6 +1062,15 @@ function List:Restyle()
 	UpdateReach(self)
 end
 
+local function Publish(list)
+	local side = K.Safe.Side(K.Scale.Root())
+	side.meterCards = side.meterCards or {}
+	side.meterCards[list.key] = list
+	if list.key == "meters.damage" and side.dockDataStrip then
+		K.Call(side.dockDataStrip)
+	end
+end
+
 function List:Fit()
 	local _, holderHeight = Size(self.holder, self.width, self.height)
 	local capacity, count = self.capacity or 0, self.count or 0
@@ -1079,12 +1088,15 @@ function List:Fit()
 	end
 	self.panel:SetHeight(height)
 	if self.key then
-		local side = K.Safe.Side(K.Scale.Root())
-		side.meterCards = side.meterCards or {}
-		side.meterCards[self.key] = self
-		if self.key == "meters.damage" and side.dockDataStrip then
-			K.Call(side.dockDataStrip)
-		end
+		Publish(self)
+	end
+end
+
+function List:SetShown(shown)
+	local was = self.panel:IsShown()
+	self.panel:SetShown(shown)
+	if self.key and self.panel:IsShown() ~= was then
+		Publish(self)
 	end
 end
 
