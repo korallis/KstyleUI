@@ -1994,6 +1994,8 @@ end
 local Chrome = {}
 Chrome.__index = Chrome
 local CHROME_SLICES = { "shadow", "fill", "rim", "line" }
+local CHROME_PIECES = { "shadow", "fill", "rim", "line", "gilt", "materialFrame", "materialEdge", "materialBrackets", "bevel", "header" }
+local ReanchorRegion, Undrawn
 
 local function NewTicks(owner)
 	local ticks = {}
@@ -2006,13 +2008,13 @@ local function NewTicks(owner)
 	return ticks
 end
 
-local function PrebuildChrome(owner)
+local function ChromeSite(owner)
 	local node = owner
 	while node do
-		if previews[node] or node:GetObjectType() == "AuraButton" then return true end
+		if previews[node] then return "preview" end
+		if node:GetObjectType() == "AuraButton" then return "aura" end
 		node = node:GetParent()
 	end
-	return false
 end
 
 function Widgets.Chrome(owner, opts)
@@ -2022,9 +2024,11 @@ function Widgets.Chrome(owner, opts)
 	if not shape then
 		error("KstyleUI.Widgets.Chrome: shape must be panel, card, window, rail, tile, socket or bar, got " .. tostring(shapeName), 2)
 	end
+	local site = ChromeSite(owner)
 	local c = setmetatable({
 		owner = owner,
-		prebuild = PrebuildChrome(owner),
+		prebuild = site ~= nil,
+		onAuraButton = site == "aura",
 		shape = shape,
 		shapeName = shapeName,
 		radius = opts.radius or opts.chamfer,
@@ -2065,6 +2069,8 @@ function Widgets.Chrome(owner, opts)
 			if not c.drawReady then
 				local ready = c:Restyle()
 				if ready then c:DrawSlices() end
+			else
+				c:Reanchor()
 			end
 		end)
 		owner:HookScript("OnSizeChanged", function()
@@ -2287,11 +2293,84 @@ function Chrome:Layout()
 	self:LayoutBevel(corner, line, f)
 end
 
+local function OwnerVisible(owner)
+	if type(owner.IsVisible) ~= "function" then
+		return false
+	end
+	local visible = owner:IsVisible()
+	return not IsSecret(visible) and visible == true
+end
+
+function Chrome:ReanchorAll()
+	for _, key in ipairs(CHROME_PIECES) do
+		local pieces = self[key]
+		if pieces then
+			Widgets.ReanchorSlice(pieces)
+		end
+	end
+	if self.grain then
+		ReanchorRegion(self.grain)
+	end
+end
+
+local function SliceUndrawn(slice)
+	if type(slice) ~= "table" or rawget(slice, "pending") then
+		return false
+	end
+	for i = 1, 9 do
+		local region = rawget(slice, i)
+		if region and Undrawn(region) then
+			return true
+		end
+	end
+	return false
+end
+
+function Chrome:Undrawn(pieces)
+	if pieces then
+		return SliceUndrawn(pieces)
+	end
+	for _, key in ipairs(CHROME_PIECES) do
+		if self[key] and SliceUndrawn(self[key]) then
+			return true
+		end
+	end
+	return self.grain ~= nil and Undrawn(self.grain) == true
+end
+
+function Chrome:Reanchor(pieces)
+	if self.released or self.onAuraButton or not OwnerVisible(self.owner) or not self:Undrawn(pieces) then
+		return
+	end
+	if not Widgets.MayMove(self.owner) then
+		if not self.reanchorQueued then
+			self.reanchorQueued = true
+			ns.Combat.Queue(function()
+				self.reanchorQueued = false
+				self:Reanchor()
+			end)
+		end
+	elseif pieces then
+		Widgets.ReanchorSlice(pieces)
+	else
+		self:ReanchorAll()
+	end
+end
+
+function Chrome:ShowPieces(pieces, shown)
+	local first = shown and not self.onAuraButton and rawget(pieces, 1)
+	local was = first and first:IsShown()
+	Widgets.ShowSlice(pieces, shown)
+	if first and not IsSecret(was) and not was then
+		self:Reanchor(pieces)
+	end
+end
+
 local function ShowOnce(chrome, key, slice, shown)
 	shown = shown and true or false
 	if chrome[key] ~= shown then
 		chrome[key] = shown
-		Widgets.ShowSlice(slice, shown)
+		chrome:ShowPieces(slice, shown)
 	end
 end
 
@@ -2337,17 +2416,17 @@ function Chrome:SyncMaterialFrame()
 	local active = self.frameWanted and self.frameReady
 	local accent = active and (self.ownEdge or self.proc)
 	if self.line then
-		Widgets.ShowSlice(self.line, self.visible and not active)
+		self:ShowPieces(self.line, self.visible and not active)
 	end
-	Widgets.ShowSlice(self.rim, self.visible and not active)
+	self:ShowPieces(self.rim, self.visible and not active)
 	if self.materialEdge then
-		Widgets.ShowSlice(self.materialEdge, self.visible and accent and true or false)
+		self:ShowPieces(self.materialEdge, self.visible and accent and true or false)
 	end
 	if self.materialFrame then
-		Widgets.ShowSlice(self.materialFrame, self.visible and active)
+		self:ShowPieces(self.materialFrame, self.visible and active)
 	end
 	if self.materialBrackets then
-		Widgets.ShowSlice(self.materialBrackets, self.visible and active and self.bracketsWanted)
+		self:ShowPieces(self.materialBrackets, self.visible and active and self.bracketsWanted)
 	end
 	if self.gilt then
 		ShowOnce(self, "giltState", self.gilt, self.visible and self.ticksShown and not self.steel and not (active and self.bracketsWanted))
@@ -2437,8 +2516,8 @@ function Chrome:PaintBevel()
 		return
 	end
 	local shown = self.visible and self:Bevelled()
-	Widgets.ShowSlice(bevel, shown)
-	Widgets.ShowSlice(self.header, shown and self.headerSplit ~= nil)
+	self:ShowPieces(bevel, shown)
+	self:ShowPieces(self.header, shown and self.headerSplit ~= nil)
 	if not shown then
 		return
 	end
@@ -2698,7 +2777,6 @@ function Chrome:PaintMaterial()
 				bracket:ClearAllPoints()
 				bracket:SetPoint(corner, owner, corner)
 				bracket:SetSize(8 * pixels * pixel, 8 * pixels * pixel)
-				bracket:SetShown(self.visible and min(w, h) >= 16 * pixels * pixel)
 			end
 		end
 		self:SyncMaterialFrame()
@@ -2952,10 +3030,10 @@ function Chrome:SetShown(shown)
 	if self.grain then
 		self:PaintMaterial()
 	end
-	Widgets.ShowSlice(self.fill, shown)
-	Widgets.ShowSlice(self.rim, shown)
+	self:ShowPieces(self.fill, shown)
+	self:ShowPieces(self.rim, shown)
 	if self.line then
-		Widgets.ShowSlice(self.line, shown)
+		self:ShowPieces(self.line, shown)
 	end
 	if self.gilt then
 		ShowOnce(self, "giltState", self.gilt, self.visible and self.ticksShown)
@@ -3030,8 +3108,12 @@ local function Shown(region)
 	return not IsSecret(shown) and shown == true
 end
 
-local function ReanchorRegion(region)
-	local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
+function Undrawn(region)
+	return Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid()
+end
+
+function ReanchorRegion(region)
+	local count = Undrawn(region) and region:GetNumPoints() or 0
 	local plain = count > 0
 	for i = 1, count do
 		local at = (i - 1) * 5

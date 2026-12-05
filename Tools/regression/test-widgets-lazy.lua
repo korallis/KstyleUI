@@ -253,6 +253,11 @@ do
 	chrome:SetFillRGBA(0.2, 0.3, 0.4, 0.5)
 	assert(count(env) == before and W.SameColor(chrome.fill[5], 0.2, 0.3, 0.4, 0.5), "first combat show must reuse the prepared art without touching its protected owner")
 	env.SetCombat(false)
+	env.RunTimers()
+	for _, region in ipairs({ owner:GetRegions() }) do
+		assert(not (region._type == "Texture" and region:IsVisible() and not region:IsRectValid()),
+			"the prepared art, laid out while its protected owner was hidden, is anchored again once combat ends, with no further hide and show")
+	end
 end
 
 do
