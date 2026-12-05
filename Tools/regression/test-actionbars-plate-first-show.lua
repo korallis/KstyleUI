@@ -1,4 +1,4 @@
--- test-actionbars-plate-first-show.lua: AGENTS.md's Draw on first show for the Medallions bar plates. After a reload under DPS the slab's plate round the joined bars 1 and 2, and under Birg each detached bar's own plate, shows no texture with an invalid rect; neither does a plate shown again after Frames and back, after bar 2 is switched off (bar 1 then wears its own plate) and on, or after a bar's plate is resized while hidden.
+-- test-actionbars-plate-first-show.lua: AGENTS.md's Draw on first show for the Medallions bar plates. After a reload under DPS the slab's plate round the joined bars 1 and 2, and under Birg each detached bar's own plate, shows no texture with an invalid rect; neither does a plate shown again after Frames and back, after bar 2 is switched off (bar 1 then wears its own plate) and on, or when Birg's bar 2, saved off, is switched on and builds its plate.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
@@ -15,12 +15,16 @@ local function Undrawn(frame, into)
 	return into
 end
 
-local function Reload(layout)
+local function Reload(layout, before)
 	local first, kit = Suite.New(nil, 1920, 1080)
 	local choice = kit.Setup.NewChoice()
 	choice.hudStyle, choice.layout = "medallions", layout
 	assert(kit.Setup.Apply(choice), layout .. ": the setup applies")
 	first.RunTimers()
+	if before then
+		before(first, kit)
+		first.RunTimers()
+	end
 	first.FireEvent("PLAYER_LOGOUT")
 	local env, K = Suite.New(CoreEnv.DeepCopy(first.KstyleUIDB), 1920, 1080)
 	env.FireEvent("PLAYER_ENTERING_WORLD", false, true)
@@ -63,11 +67,13 @@ do
 	for _, key in ipairs({ "bar1", "bar2" }) do
 		Drawn(env, K, ns.Slab.sides[key], "Birg, after a reload: " .. key .. "'s plate")
 	end
-	Write(env, K, "bar2.enabled", false)
-	assert(not ns.Slab.sides.bar2:IsVisible(), "Birg: bar 2 off hides its plate")
-	Write(env, K, "bar2.size", 48)
+end
+
+do
+	local env, K, ns = Reload("Birg", function(_, kit) kit.Options.Write("ActionBars", "bar2.enabled", false) end)
+	assert(not ns.Slab.sides.bar2, "Birg, bar 2 saved off: its plate is not built at login")
 	Write(env, K, "bar2.enabled", true)
-	Drawn(env, K, ns.Slab.sides.bar2, "Birg, bar 2 resized while off and on again")
+	Drawn(env, K, ns.Slab.sides.bar2, "Birg, bar 2 switched on after a reload with it off: its new plate")
 	Drawn(env, K, ns.Slab.sides.bar1, "Birg, bar 1 while bar 2 came back")
 end
 
