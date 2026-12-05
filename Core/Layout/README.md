@@ -199,7 +199,7 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 
 ## Docks
 
-`Layout.Dock` lets one module's element sit inside another's without either reading the other's frames or tables. The host offers a dock under its element key; a guest asks for it and decides for itself whether to dock. The damage meter offers its title row (`meters.damage`) and the data strip docks there (`test-rails-meter-docking.lua`).
+`Layout.Dock` lets one module's element sit inside another's without either reading the other's frames or tables. The host offers a dock under its element key; a guest asks for it and decides for itself whether to dock. The damage meter offers its title row (`meters.damage`) and the data strip docks there (`test-rails-meter-docking.lua`). Two queries answer for the Medallions action slab, which no module offers: Core reads Action Bars' saved and applied join for it, as the HUD layouts do.
 
 | Function | Behaviour |
 | --- | --- |
@@ -207,6 +207,8 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `Dock.Anchor(key) -> region` or `nil` | The host's anchor now, or `nil` when nothing offers that key. |
 | `Dock.Reserve(key, width)` | Passes the guest's width, or `nil`, to the host. |
 | `Dock.Changed(key)` | The host calls it when the dock may have opened, closed or moved (the meter: after each fit and whenever its card shows or hides); Core fires `DockChanged(key)` through `KstyleUI.Callbacks`, and each guest asks again. |
+| `Dock.AtHome(key) -> boolean` or `nil` | Whether the element stands where its defaults put it: anchor, x, y, width, height, scale and attachment, numbers to within half a unit. `nil` for an unknown key. |
+| `Dock.SlabOpen() -> boolean` | Whether the Medallions action slab takes the fitted player and target slabs' arms: Medallions, Action Bars on with the crest, bars 1 and 2 joined as applied (a join or split saved in combat counts once it applies), no extra bars in rows or fives, and bars 1 and 2 shown at home. Unit Frames asks it and keeps its own frame's `AtHome` check and the arm's drawing (`test-unitframes-slab-arm.lua`). |
 
 ## Whole pixels
 
