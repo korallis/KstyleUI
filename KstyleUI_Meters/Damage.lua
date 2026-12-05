@@ -372,7 +372,7 @@ local function Context(W)
 	if meterType == nil or not (Enum and Enum.DamageMeterSessionType) then
 		return nil
 	end
-	local sessionType, sessionID, name = Sessions.Fight(ns.Get(W.sessionKey), W.currentID)
+	local sessionType, sessionID, name = Sessions.Fight(ns.Get(W.sessionKey), W)
 	return info, meterType, sessionType, sessionID, name
 end
 
@@ -750,7 +750,7 @@ end
 local function SwitchTooltip(W, tip)
 	tip:AddLine(L["Click for the next fight: this fight, the last fight or every fight."])
 	if W.list and Api() then
-		local id, name = Sessions.Previous(W.currentID)
+		local id, name = Sessions.Previous(W)
 		if id then
 			tip:AddLine(string.format(L["Last fight: %s"], name or L["Previous fight"]))
 		else

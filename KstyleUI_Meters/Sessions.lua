@@ -16,7 +16,7 @@ local function SessionID(session)
 	return Logic.Plain(session.sessionID)
 end
 
-function Sessions.Previous(current)
+function Sessions.Previous(window)
 	local meter = C_DamageMeter
 	if type(meter.GetAvailableCombatSessions) ~= "function" or type(meter.GetCombatSessionFromID) ~= "function" then
 		ns.LogOnce("noSessionList", "C_DamageMeter cannot list past fights on this client; the previous fight stays empty")
@@ -26,6 +26,7 @@ function Sessions.Previous(current)
 	if not ok or not Readable(sessions) then
 		return nil
 	end
+	local current = window.currentID
 	if current == nil then
 		for i = 1, #sessions do
 			local id = SessionID(sessions[i])
@@ -44,9 +45,9 @@ function Sessions.Previous(current)
 	return best, PlainString(name)
 end
 
-function Sessions.Fight(session, current)
+function Sessions.Fight(session, window)
 	if session == "Previous" then
-		local id, name = Sessions.Previous(current)
+		local id, name = Sessions.Previous(window)
 		return nil, id, name
 	end
 	local types = Enum and Enum.DamageMeterSessionType
