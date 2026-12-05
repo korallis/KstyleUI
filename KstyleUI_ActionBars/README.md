@@ -289,26 +289,47 @@ In game: check left/right click and Escape inside and outside combat, missing He
 | --- | --- |
 | `Init.lua` | The addon table the files share |
 | `Data.lua` | The bar table and the pure parts: `GridSize`, `Cell`, `Slot`, `PagingDriver`, `PAGE_SNIPPET`, `FontFlags` |
-| `Settings.lua` | The defaults and the settings schema |
 | `Socket.lua` | The action bars' state on the kit's shared `Slot` (see [Lumen sockets](#lumen-sockets)) and the one table of tokens it reads |
+| `ConsumableData.lua` | `ns.Consumables`: the curated Forever consumable ranks, highest first, and secret-safe bag selection for the [automatic consumables bar](#automatic-consumables-bar) |
+| `Visibility.lua` | The visibility macro editor and the per-character secure visibility gates (`ns.VISIBILITY_CONDITIONS`, `ns.VisibilityMacro`) |
+| `Settings.lua` | The defaults and the settings schema |
+| `Crest.lua` | The crest page: where the crest and its rail sit, the centrepiece size, and when each crest piece shows (`ns.CrestShow`) |
 | `Button.lua` | One button: the kit's `Slot` on `SecureActionButtonTemplate`, and every visual update |
 | `Flyout.lua` | KstyleUI's own secure spell flyout |
-| `Bar.lua` | One bar: a Layout holder, a secure state header, the button grid, paging and the mouseover fade |
 | `Tray.lua` | The [Frames tray](#frames-tray): one card behind bars 1 and 2 while they stand stacked |
+| `Bar.lua` | One bar: a Layout holder, a secure state header, the button grid, paging and the mouseover fade |
 | `Slab.lua` | The [Medallions slab](#medallions-slab): the slab behind bars 1 and 2, the crest hub between them and its motion |
 | `SocketDress.lua` | The Medallions socket on an action, pet, stance, travel, totem or vehicle slot and its class proc loop (`Slab.Dress`, `Slab.SetProc`, `Slab.Keybind`) |
+| `Travel.lua` | `ns.Travel`: the Medallions crest's secure Hearthstone and its grouped travel flyout ([Crest travel](#crest-travel)) |
+| `SlabMedals.lua` | `ns.SlabMedals`: the crest's shared medals and ring sockets, its named seats, and the parts the class trackers share ([crest medals and sockets](../docs/medallions-effects.md#crest-medals-and-sockets)) |
+| `SlabSeats.lua` | `ns.SlabSeats`: the crest's seat registry: a seat holds one owner and earlier rows win ([seats](../docs/medallions-effects.md#seats)) |
+| `SlabUnleashed.lua` | `ns.SlabUnleashed`: the crest erupting in class fire while a major cooldown burns ([Unleashed](../docs/medallions-effects.md#unleashed)) |
+| `SlabHeat.lua` | `ns.SlabHeat`: Rising heat, a halo in the class colour that warms a step with each combo point or stack the crest counts ([rising heat](../docs/medallions-effects.md#rising-heat)) |
+| `SlabArmory.lua` | `ns.SlabArmory`: the warrior's, paladin's and rogue's crest effects, objects perched inside the ring ([melee crest effects](../docs/medallions-effects.md#melee-crest-effects)) |
 | `SlabEffects.lua` | The Medallions effects beside the slab: the slot ready flash, the hub's resource-cap ring and the hub's 3D models ([medallions-effects.md](../docs/medallions-effects.md)) |
+| `SlabGlyphs.lua` | `ns.SlabGlyphs`: the bezel's glyph band, whose glyph tide is fed the player's power ([glyph tide and stance mantle](../docs/medallions-effects.md#glyph-tide-and-stance-mantle)) |
 | `SlabJewels.lua` | The Medallions hub's [resource jewels](#resource-jewels): combo points or holy power as gems on the ring |
 | `SlabHawks.lua` | The Medallions hub's [hawk perches](#hawk-perches): a hunter's Summon Hawk hawks and their timers on the ring |
 | `SlabStorm.lua` | The Medallions hub's [storm orbs](#storm-orbs): a shaman's Lightning Shield charges as orbs circling the emblem |
-| `SlabRanged.lua` | The [ranged crest trackers](#ranged-crest-trackers): a hunter's, mage's and warlock's rows and their own builders, each binding its piece's painter, the events it paints on and its motion step (`Paints`) |
+| `SlabRail.lua` | `ns.SlabRail`: every class's crest rail, up to four known abilities of the talent tree the game names ([crest rail](../docs/medallions-effects.md#crest-rail)) |
+| `SlabOrb.lua` | `ns.SlabOrb`: every class's centrepiece, a dark glass orb in the tree's colour that answers events ([the glass orb](../docs/medallions-effects.md#the-glass-orb)) |
+| `SlabPower.lua` | `ns.SlabPower`: the crest's power readout, the player's power as an outlined number in the crest's middle (`ActionBars.crestPower`, off by default) |
+| `SlabEnergy.lua` | `ns.SlabEnergy`: the crest's class energy, light in the talent tree's colour round the crest (`ActionBars.crestEnergy`, off by default; [class energy](../docs/medallions-effects.md#class-energy)) |
+| `SlabTrackers.lua` | `ns.SlabTrackers`: the crest trackers' one lifecycle for every class: a class registers its rows, and each row is built only while the class knows it ([crest trackers](../docs/medallions-effects.md#crest-trackers)) |
 | `SlabVigil.lua`, `SlabGrove.lua`, `SlabStormforged.lua` | The priest's, druid's and shaman's [healer trackers](#healer-trackers) |
+| `SlabCrown.lua` | `ns.SlabCrown`: the crest's [crown](#crown), one piece per point fanned out of the top of the bezel |
+| `SlabRings.lua` | `ns.SlabRings`: the ring-edge timing layers on every timer ring ([ring-edge timers](../docs/medallions-effects.md#ring-edge-timers)) |
+| `SlabRanged.lua` | The [ranged crest trackers](#ranged-crest-trackers): a hunter's, mage's and warlock's rows and their own builders, each binding its piece's painter, the events it paints on and its motion step (`Paints`) |
+| `SlabPopoffs.lua` | `ns.SlabPopoffs`: the crest's [signature pop-offs](#signature-pop-offs), one or two class moments that leave the crest while their aura lasts |
+| `SlabTarget.lua` | `ns.SlabTarget`: the crest's two target effects ([target effects](../docs/medallions-effects.md#target-effects)) |
+| `Totems.lua` | `ns.Totems`: the shaman's [Spirit Poles](#spirit-poles), KstyleUI's own secure totem bar in place of Blizzard's `MultiCastActionBarFrame` |
 | `Bindings.lua` | Keybind mirroring and the hotkey text |
 | `Keybind.lua` | Hover overlays, the Save/Discard panel and staged game bindings |
 | `Blizzard.lua` | Hiding and restoring Blizzard's bars, and the gamepad check |
 | `Vehicle.lua` | The leave-vehicle button beyond the Medallions slab's right end (bar 2, or bar 1 while bar 2 is hidden), or beside bar 1 in Frames (beyond an active stance bar) |
 | `Preview.lua` | The settings window's live preview |
 | `Ranks.lua` | One learned-spell dialog: update ranks or add new active spells to empty visible slots |
+| `Consumables.lua` | The [automatic consumables bar](#automatic-consumables-bar): a secure item bar filled automatically, fixed during combat, with the action bars' sockets and options |
 | `Module.lua` | `Modules.Register`, `Enable`, `Disable`, events and settings changes |
 
 Tests: `Tools/regression/test-actionbars-data.lua` (the pure parts and the page snippet), `test-actionbars.lua` (bars, paging, bindings, Blizzard's bars, gamepad mode, combat, the settings page) and `test-actionbars-buttons.lua` (button states, flyouts, the leave-vehicle button, the pet and stance bars, the preview). `Tools/regression/actionbars_env.lua` is their fake game: action slots, bindings, a pet, forms, flyouts, secure frames that record protected calls in combat, and a restricted environment that runs the page snippet and wrapped clicks.

@@ -120,6 +120,10 @@ four additions off for the matching before capture.
 
 ### Travel stops and unexplored areas
 
+`WorldMapRoads.lua` builds a continent's road graph from `KstyleUI_Routes` the
+first time a route or a nearest-service lookup needs it, and weighs roads,
+transports, the hearthstone and teleports by travel time.
+
 **Travel stops** (on by default) adds every client transport to the road route.
 Boats and zeppelins between the continents join the two shipped graphs by their
 shared dock ids, so a destination on the other continent gets a route instead of
@@ -145,7 +149,7 @@ teleport step shows its time without yards. A cross-continent leg draws only
 where it lands. Off keeps today's single-continent routes, labels and card
 exactly.
 
-**Reveal unexplored areas** (off by default: it changes what the map shows)
+**Reveal unexplored areas** (`WorldMapReveal.lua`; off by default: it changes what the map shows)
 draws each overlay the client's `WorldMapOverlay` table lists for the open map but
 `C_MapExplorationInfo.GetExploredMapTextures` does not, on Blizzard's
 `MapExplorationPinTemplate` pin, one draw sublevel under the explored art, tinted
@@ -171,7 +175,10 @@ switching off.
 | `WindowMetrics.lua` | `ns.WindowMetrics.Apply(frame)`: the shared window measures (**Consistent window spacing**) on a native window whose skin lists it in `metrics`: placed when the skin applies and on each show, skipped in combat |
 | `Lumen.lua` | `ns.Lumen`: the Lumen pieces the skins share (gilt and quest gold, the gem, the section cap, the ring check box), and the one place that switches to S1's names |
 | `Registry.lua` | `ns.Skins`: the skin registry |
+| `Guide.lua` | `ns.Guide`: the guide card in the top left corner that RestedXP's and Zygor's skins share; the guide shown last holds it |
+| `ContextMenus.lua` | The Context menus skin (key `contextMenus`): KstyleUI's tracking, addon and quest menus in pooled material chrome outside combat, through `Menu.ModifyMenu`; secure and unrelated menus are left alone |
 | Part A, B and C sections | One file per skin. Each part adds its `Script` lines between its own two comment lines, so parallel branches never edit the same lines. |
+| Encounter section | `Encounter/Warnings.lua`, the Encounter warnings skin: Forever's `RaidWarningFrame` (`Blizzard_RaidWarning`), where boss emotes, boss whispers and raid warnings show, on a glass lane above the target |
 | Other addons section | One folder per addon whose windows the module restyles, such as `Addons/RestedXP/`, between its own two comment lines. |
 | `Preview.lua` | `ns.Preview.Build`, the settings window's live preview |
 | `Module.lua` | Registers the module, its defaults and its settings. It must load last: it reads every skin the files above added. |

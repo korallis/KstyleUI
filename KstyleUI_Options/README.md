@@ -167,6 +167,24 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 - UI comes from `KstyleUI.Widgets`, colours from `KstyleUI.Tokens` and strings from `KstyleUI.L`. Translations live in the core string tables; see Languages in the repository README.
 - Build mode: check that an API exists before calling it, check `issecretvalue` before any comparison, fall back to a safer path when the preferred one is unavailable, and log the path taken with `KstyleUI.DevTest.Log`.
 
+## Files
+
+`Options.xml` loads them in this order:
+
+| File | What it holds |
+| --- | --- |
+| `Init.lua` | The addon table the files share |
+| `Model.lua` | The settings window's rows as data: schema binding, `showWhen` and `disableWhen`, section pruning and search |
+| `Notes.lua` | The highlights of the newest three versions in `CHANGELOG.md`, shown under About > What's new; `test-options-notes` keeps them in step |
+| `About.lua` | The About page's Status section: the Load check switch, each KstyleUI part's state, the setup in use, other addons and a copyable report |
+| `Pages.lua` | The page list, the General, module, Tasks and About pages, and the helpers the Elements, Panels and Profiles pages share ([Pages](#pages)) |
+| `Placement.lua` | The Elements and Panels pages: each Layout element's placement rows and reset, and the Panels list of Show switches |
+| `Profiles.lua` | The Profiles page: the active profile, character and specialization profiles, profile hotkeys and tools, and sharing as text with a review before import |
+| `Rows.lua` | One settings row: a header, a note, or a label with wrapping help text and the kit control its kind needs, as tall as its text |
+| `Preview.lua` | The live preview pane: a module's own preview builder, or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane |
+| `Rail.lua` | The category rail: one entry per page, the selected page with an accent bar and wash, and under it the open page's sections, the current one marked |
+| `Window.lua` | The settings window: header and search, the category rail, the option rows, the live preview, and the Layout Mode and Reset buttons |
+
 ## How it opens
 
 The core's `Options.Open(page)` loads this addon with `C_AddOns.LoadAddOn` the first time, and `Window.lua` hands it `Window.Show` through `Options.SetWindow`. `/kstyle`, the KstyleUI category in Blizzard's Settings panel and the addon compartment all call `Options.Open` (see `Core/OptionsEntry.lua` and `docs/core-services.md`).
