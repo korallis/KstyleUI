@@ -258,6 +258,40 @@ for _, failing in ipairs(NAMES) do
 	end
 end
 
+-- Under the Frames HUD both strips stand on their own, each a live element in the layout. A strip that throws while it
+-- switches on, before or after a first clean run, leaves neither live while Data Bars runs, so Layout no longer treats
+-- the hidden strips as on screen. With the failure gone both are live again.
+for _, how in ipairs({ "late", "early" }) do
+	local label = "Strip under Frames (" .. how .. ")"
+	local env, K, ns, _, probe = DataBars(nil, how)
+	K.Options.Write("HudStyle", "style", "frames")
+	K.Options.Write("DataBars", "strip.second", true)
+	local function Live()
+		return "strip=" .. tostring(K.Layout.Live("databars.strip")) .. " second=" .. tostring(K.Layout.Live("databars.strip2"))
+	end
+	K.Modules.Enable("DataBars")
+	env.RunTimers()
+	assert(#env._errors == 0 and Live() == "strip=true second=true", label .. ": both strips start live: " .. Live() .. " " .. Errors(env))
+	K.Modules.Disable("DataBars")
+	env.RunTimers()
+
+	probe.run.fail = "Strip"
+	K.Modules.Enable("DataBars")
+	env.RunTimers()
+	assert(#env._errors == 1 and K.Modules.IsRunning("DataBars"), label .. ": the error is reported and Data Bars runs: " .. Errors(env))
+	assert(not ns.Strip.view.frame:IsShown() and not ns.Strip.second.frame:IsShown(), label .. ": both strips are hidden")
+	assert(Live() == "strip=false second=false", label .. ": and neither is live: " .. Live())
+	K.Modules.Disable("DataBars")
+	env.RunTimers()
+
+	probe.run.fail = nil
+	K.Modules.Enable("DataBars")
+	env.RunTimers()
+	assert(#env._errors == 1 and Live() == "strip=true second=true", label .. ": with the failure gone both are live again: " .. Live())
+	K.Modules.Disable("DataBars")
+	env.RunTimers()
+end
+
 -- The plan's case: the bars register their quest experience events, then throw. Those events are released, the bars
 -- stay hidden through their own events, and the strip after them still draws and updates its gold on a money event.
 do

@@ -1717,6 +1717,8 @@ function Strip.Disable()
 		Strip.view.frame:Hide()
 	end
 	if Strip.second then Strip.second.frame:Hide() end
+	K.Layout.SetLive(KEY, false)
+	K.Layout.SetLive(KEY2, false)
 	K.Setup.Layouts.SetDockHang(0)
 end
 
