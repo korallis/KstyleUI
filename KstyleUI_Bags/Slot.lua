@@ -293,9 +293,7 @@ function Slot.Layout(slot, size, force, height)
 	slot.inset = Widgets.Border(button) * ICON_INSET_LINES
 	slot.placedOffset = nil
 	Place(slot)
-	if slot.junk:IsShown() then
-		PlaceJunk(slot)
-	end
+	PlaceJunk(slot)
 	slot.chrome:Restyle()
 	Slot.Paint(slot)
 end
