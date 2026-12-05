@@ -25,7 +25,7 @@ for i = 1, MAX_PARTY do
 end
 
 local Dock
-local Threat = { section = "threat", key = KEY, roster = {}, size = 0, rows = {}, order = {}, count = 0 }
+local Threat = { section = "threat", key = KEY, roster = {}, size = 0, rows = {}, order = {}, count = 0, layoutMode = false }
 ns.Threat = Threat
 
 local function IsSecret(v)
@@ -268,7 +268,8 @@ function Dock()
 	if not holder or place == nil or InCombatLockdown() then
 		return
 	end
-	local atDefault = place and not K.Layout.IsActive()
+	Threat.layoutMode = K.Layout.IsActive()
+	local atDefault = place and not Threat.layoutMode
 	local damage = ns.Damage.holder
 	local both = atDefault and Visible() and ns.MeterShown("damage") and ns.Damage.Mode() == "window" and damage and ns.Damage.list.panel:IsShown() and not ns.Damage2.Wanted()
 	Threat.paired = both == true
@@ -331,6 +332,12 @@ function Threat:Resized()
 		Dock()
 		self.list:Restyle()
 		Schedule()
+	end
+end
+
+function Threat:DamageDockChanged()
+	if self.list and K.Layout.IsActive() ~= self.layoutMode then
+		Dock()
 	end
 end
 
