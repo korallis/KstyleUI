@@ -1,0 +1,795 @@
+== default
+page Tasks | Tasks | reset=false | preview=true
+page General | General | reset=true | preview=true
+page Panels | Panels | reset=false | preview=true
+  note | nil | nil | Show only the panels you want. A panel attached to one you hide goes back to its own saved place. | nil | Panels | nil | nil
+  header | nil | nil | Unit Frames | 1 | Panels | nil | nil
+  panel | nil | nil | Player frame | nil | Panels | true | Turn on Enable Unit Frames to use it.
+  header | nil | nil | Existing addons | 1 | Panels | nil | nil
+  panel | nil | nil | Boss timers | nil | Panels | nil | nil
+  panel | nil | nil | Boss announcements | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 1 | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 2 | nil | Panels | nil | nil
+  header | nil | nil | Other | 1 | Panels | nil | nil
+  panel | nil | nil | Clock | nil | Panels | nil | nil
+  panel | nil | nil | Compass | nil | Panels | nil | nil
+  button | nil | nil | Show all | nil | Panels | nil | Turns every hidden panel back on.
+page Elements | Elements | reset=true | preview=true
+  header | Layout | nil | Layout Mode | nil | Elements | nil | nil
+  toggle | Layout | grid | Show the grid | nil | Elements | nil | Draws a grid in Layout Mode, and elements snap to its lines.
+  slider | Layout | gridSize | Grid spacing | nil | Elements | nil | The distance between grid lines, in interface units.
+  toggle | Layout | snap | Snap while dragging | nil | Elements | nil | Snaps to other elements, the screen edges and the centre as you drag.
+  slider | Layout | gridAlpha | Grid brightness | nil | Elements | nil | Dims or brightens grid lines; zero hides them. The centre guides stay visible.
+  slider | Layout | nudgeStep | Shift nudge distance | nil | Elements | nil | Physical pixels moved by Shift and an arrow key; plain arrows still move one pixel.
+  dropdown | Layout | overlap | Overlap cycling | nil | Elements | nil | Choose how scrolling selects stacked movers; other scrolling scales the element.
+  slider | Layout | snapDistance | Snap distance | nil | Elements | nil | How close an edge comes, in interface units, before it snaps.
+  toggle | Layout | showCoordinates | Show coordinates on every plate | nil | Elements | nil | Keeps position and size details visible on every Layout Mode plate.
+  header | Layout | nil | Screen | nil | Elements | nil | nil
+  dropdown | Layout | canvas | HUD width | nil | Elements | nil | On wider screens the HUD stays in a centred band this wide; the world still fills the screen.
+  dropdown | Layout | arrangement | Ultrawide arrangement | nil | Elements | nil | Wider screens: Centred keeps all in the HUD width; Spread moves the side columns to the edges.
+  header | Layout | nil | Combat | nil | Elements | nil | nil
+  toggle | Layout | calm | Calm the rails in combat | nil | Elements | nil | In combat, chat, the map, the menus and the XP line fade until you point at them.
+  header | Rest | nil | Clean screen at rest | nil | Elements | nil | nil
+  toggle | Rest | enabled | Fade panels at rest | nil | Elements | nil | Out of combat with no target, panels fade; hover, a target, a cast or combat brings them back.
+  slider | Rest | alpha | Rest opacity | nil | Elements | nil | How much of a resting panel still shows.
+  toggle | Rest | panels.actionBars | Action bars | nil | Elements | nil | Every action bar, with the Medallions slab and hub.
+  toggle | Rest | panels.player | Player frame | nil | Elements | nil | Your own unit frame and class resource.
+  toggle | Rest | panels.pet | Pet frame | nil | Elements | nil | Your pet's unit frame, resting with the player frame. Off, it keeps only the dim after combat.
+  toggle | Rest | panels.strip | Data strip | nil | Elements | nil | The readout strip, its menus and the experience line.
+  toggle | Rest | panels.cooldowns | Cooldowns | nil | Elements | nil | KstyleUI's own cooldown rows; rows the game draws itself stay as they are.
+  header | LayoutControls | nil | Mover controls | nil | Elements | nil | nil
+  toggle | LayoutControls | clearMovers | See-through movers | nil | Elements | nil | Uses 35 percent opacity and label tags on movers. Off restores the old solid plates.
+  toggle | LayoutControls | search | Find Layout Mode elements | nil | Elements | nil | Adds a searchable element list to the toolbar. Off keeps the previous drag-only toolbar.
+  toggle | LayoutControls | guides | Clear snap guides | nil | Elements | nil | Thicker snap lines that fade in as an element snaps. Off restores the thin lines.
+  toggle | nil | nil | Double-click movers for settings | nil | Elements | nil | Opens element settings on double-click. Action bars keep their own shortcut setting.
+  toggle | nil | nil | Light the grid around the pointer | nil | Elements | nil | While you drag, grid lines near the pointer brighten. Off keeps the grid even.
+  toggle | nil | nil | Fade the toolbar until pointed at | nil | Elements | nil | The Layout Mode toolbar rests at 25 percent until pointed at; hold Shift to hide it.
+  toggle | nil | nil | Show fine placement | nil | Elements | nil | Shows anchor, offsets, strata, snap and attachment points for every element.
+  header | nil | nil | Existing addons | 1 | Elements | nil | nil
+  header | nil | nil | Boss timers | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Boss announcements | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | WeakAuras anchor 1 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | WeakAuras anchor 2 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other | 1 | Elements | nil | nil
+  header | nil | nil | Clock | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Extra width | nil | Elements | nil | Adds interface units to the matched width; zero matches exactly.
+  slider | nil | nil | Extra height | nil | Elements | nil | Adds interface units to the matched height; zero matches exactly.
+  dropdown | nil | nil | Match width of | nil | Elements | nil | Takes the width from this element, attached or not.
+  dropdown | nil | nil | Match height of | nil | Elements | nil | Takes the height from this element, attached or not.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Width | nil | Elements | nil | The element's width in interface units.
+  slider | nil | nil | Height | nil | Elements | nil | The element's height in interface units.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Compass | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Extra width | nil | Elements | nil | Adds interface units to the matched width; zero matches exactly.
+  slider | nil | nil | Extra height | nil | Elements | nil | Adds interface units to the matched height; zero matches exactly.
+  dropdown | nil | nil | Match width of | nil | Elements | nil | Takes the width from this element, attached or not.
+  dropdown | nil | nil | Match height of | nil | Elements | nil | Takes the height from this element, attached or not.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Width | nil | Elements | nil | The element's width in interface units.
+  slider | nil | nil | Height | nil | Elements | nil | The element's height in interface units.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | First-run setup | 2 | Elements | nil | nil
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+page Profiles | Profiles | reset=false | preview=true
+  header | nil | nil | Active profile | 1 | Profiles | nil | nil
+  toggle | nil | nil | Use a profile per specialization | nil | Profiles | nil | Switch profiles with your spec after combat; without specs, use your assigned role.
+  note | nil | nil | Every specialization starts on your current profile. Pick another profile to customize it. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Tank | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Tank layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Healer | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Healer layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Damage | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Damage layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  button | nil | nil | Save layout | nil | Profiles | nil | Save the current element positions under a name, then choose it for a specialization.
+  dropdown | nil | nil | Delete layout | nil | Profiles | nil | Specializations using a deleted layout return to their profile's layout.
+  dropdown | nil | nil | Profile | nil | Profiles | nil | The profile this character uses.
+  button | nil | nil | New profile | nil | Profiles | nil | Creates a profile with the default settings and switches to it.
+  dropdown | nil | nil | New profile from a preset | nil | Profiles | nil | Creates a profile from a role and HUD style preset, then switches to it.
+  dropdown | nil | nil | Copy from | nil | Profiles | nil | Copies another profile's settings and layout into this one.
+  button | nil | nil | Rename | nil | Profiles | nil | Renames the active profile.
+  dropdown | nil | nil | Delete | nil | Profiles | nil | Deletes another profile. The active one cannot be deleted.
+  button | nil | nil | Reset profile | nil | Profiles | nil | Puts every setting and position of this profile back to the defaults.
+  header | ProfileTools | nil | Profile tools | nil | Profiles | nil | nil
+  toggle | ProfileTools | review | Scoped sharing and import review | nil | Profiles | nil | Choose what to share and review imports. Off shares and imports whole profiles directly.
+  toggle | ProfileTools | backups | Recovery backups | nil | Profiles | nil | Saves a restore point before setup, import or reset. Off keeps the previous direct changes.
+  toggle | ProfileTools | scaleWarning | Warn about imported interface size | nil | Profiles | nil | Adds a note to import review when the shared settings change your interface size.
+  toggle | ProfileTools | accountChoices | Import account choices | nil | Profiles | nil | Account imports bring their preferences, hotkeys and specialization choices. Off keeps yours.
+  header | nil | nil | Share | 1 | Profiles | nil | nil
+  dropdown | nil | nil | Share scope | nil | Profiles | nil | Share everything, a layout, or selected modules; imports keep the other settings.
+  toggle | nil | nil | Include layout | nil | Profiles | nil | Share element positions and saved layouts with the profile. Off shares settings only.
+  toggle | nil | nil | Include specialization assignments | nil | Profiles | nil | Shares which specializations use this profile; imports assign them again.
+  toggle | nil | nil | Include cooldowns per specialization | nil | Profiles | nil | Shares each specialization's cooldown spells; imports give each its own copy of the profile.
+  toggle | nil | nil | Include Edit Mode layout | nil | Profiles | nil | Shares your active Edit Mode layout; imports add it after combat and switch to it.
+  button | nil | nil | Restore backup | nil | Profiles | true | No backup is available.
+  button | nil | nil | Export | nil | Profiles | nil | Shows this profile as a string you can copy and share.
+  button | nil | nil | Export every profile | nil | Profiles | nil | Shows all your profiles, character and specialization choices, account preferences and profile hotkeys as one string to copy.
+  button | nil | nil | Import | nil | Profiles | nil | Import a shared profile, selected settings or an account backup.
+  header | nil | nil | Profile hotkeys | 1 | Profiles | nil | nil
+  note | nil | nil | Bind each hotkey under KstyleUI in the game's Key Bindings; it switches after combat. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Switch to profile hotkey 1 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 2 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 3 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 4 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 5 | nil | Profiles | nil | Not bound
+  header | nil | nil | Characters | 1 | Profiles | nil | nil
+  dropdown | nil | nil | Realm-Tester | nil | Profiles | nil | This character. Choosing a profile switches to it now.
+page About | About | reset=false | preview=false
+search scale
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Layout Mode | 2 | Elements | nil | nil
+  dropdown | Layout | overlap | Overlap cycling | nil | Elements | nil | Choose how scrolling selects stacked movers; other scrolling scales the element.
+  toggle | Layout | showCoordinates | Show coordinates on every plate | nil | Elements | nil | Keeps position and size details visible on every Layout Mode plate.
+  header | nil | nil | Other / Clock | 2 | Elements | nil | nil
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  header | nil | nil | Other / Compass | 2 | Elements | nil | nil
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  header | nil | nil | Other / First-run setup | 2 | Elements | nil | nil
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Profile tools | 2 | Profiles | nil | nil
+  toggle | ProfileTools | scaleWarning | Warn about imported interface size | nil | Profiles | nil | Adds a note to import review when the shared settings change your interface size.
+search profile
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Active profile | 2 | Profiles | nil | nil
+  toggle | nil | nil | Use a profile per specialization | nil | Profiles | nil | Switch profiles with your spec after combat; without specs, use your assigned role.
+  note | nil | nil | Every specialization starts on your current profile. Pick another profile to customize it. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Tank | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Tank layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Healer | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Healer layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Damage | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Damage layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  button | nil | nil | Save layout | nil | Profiles | nil | Save the current element positions under a name, then choose it for a specialization.
+  dropdown | nil | nil | Delete layout | nil | Profiles | nil | Specializations using a deleted layout return to their profile's layout.
+  dropdown | nil | nil | Profile | nil | Profiles | nil | The profile this character uses.
+  button | nil | nil | New profile | nil | Profiles | nil | Creates a profile with the default settings and switches to it.
+  dropdown | nil | nil | New profile from a preset | nil | Profiles | nil | Creates a profile from a role and HUD style preset, then switches to it.
+  dropdown | nil | nil | Copy from | nil | Profiles | nil | Copies another profile's settings and layout into this one.
+  button | nil | nil | Rename | nil | Profiles | nil | Renames the active profile.
+  dropdown | nil | nil | Delete | nil | Profiles | nil | Deletes another profile. The active one cannot be deleted.
+  button | nil | nil | Reset profile | nil | Profiles | nil | Puts every setting and position of this profile back to the defaults.
+  header | nil | nil | Profile tools | 2 | Profiles | nil | nil
+  toggle | ProfileTools | review | Scoped sharing and import review | nil | Profiles | nil | Choose what to share and review imports. Off shares and imports whole profiles directly.
+  toggle | ProfileTools | backups | Recovery backups | nil | Profiles | nil | Saves a restore point before setup, import or reset. Off keeps the previous direct changes.
+  toggle | ProfileTools | scaleWarning | Warn about imported interface size | nil | Profiles | nil | Adds a note to import review when the shared settings change your interface size.
+  toggle | ProfileTools | accountChoices | Import account choices | nil | Profiles | nil | Account imports bring their preferences, hotkeys and specialization choices. Off keeps yours.
+  header | nil | nil | Share | 2 | Profiles | nil | nil
+  dropdown | nil | nil | Share scope | nil | Profiles | nil | Share everything, a layout, or selected modules; imports keep the other settings.
+  toggle | nil | nil | Include layout | nil | Profiles | nil | Share element positions and saved layouts with the profile. Off shares settings only.
+  toggle | nil | nil | Include specialization assignments | nil | Profiles | nil | Shares which specializations use this profile; imports assign them again.
+  toggle | nil | nil | Include cooldowns per specialization | nil | Profiles | nil | Shares each specialization's cooldown spells; imports give each its own copy of the profile.
+  toggle | nil | nil | Include Edit Mode layout | nil | Profiles | nil | Shares your active Edit Mode layout; imports add it after combat and switch to it.
+  button | nil | nil | Restore backup | nil | Profiles | true | No backup is available.
+  button | nil | nil | Export | nil | Profiles | nil | Shows this profile as a string you can copy and share.
+  button | nil | nil | Export every profile | nil | Profiles | nil | Shows all your profiles, character and specialization choices, account preferences and profile hotkeys as one string to copy.
+  button | nil | nil | Import | nil | Profiles | nil | Import a shared profile, selected settings or an account backup.
+  header | nil | nil | Profile hotkeys | 2 | Profiles | nil | nil
+  note | nil | nil | Bind each hotkey under KstyleUI in the game's Key Bindings; it switches after combat. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Switch to profile hotkey 1 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 2 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 3 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 4 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 5 | nil | Profiles | nil | Not bound
+  header | nil | nil | Characters | 2 | Profiles | nil | nil
+  dropdown | nil | nil | Realm-Tester | nil | Profiles | nil | This character. Choosing a profile switches to it now.
+search anchor
+  header | nil | nil | Panels | 1 | Panels | nil | nil
+  header | nil | nil | Existing addons | 2 | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 1 | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 2 | nil | Panels | nil | nil
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Mover controls | 2 | Elements | nil | nil
+  toggle | nil | nil | Show fine placement | nil | Elements | nil | Shows anchor, offsets, strata, snap and attachment points for every element.
+  header | nil | nil | Existing addons / Boss timers | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Existing addons / Boss announcements | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Existing addons / WeakAuras anchor 1 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / WeakAuras anchor 2 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / Clock | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Other / Compass | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Other / First-run setup | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+search panel
+  header | nil | nil | Panels | 1 | Panels | nil | nil
+  note | nil | nil | Show only the panels you want. A panel attached to one you hide goes back to its own saved place. | nil | Panels | nil | nil
+  header | nil | nil | Unit Frames | 2 | Panels | nil | nil
+  panel | nil | nil | Player frame | nil | Panels | true | Turn on Enable Unit Frames to use it.
+  header | nil | nil | Existing addons | 2 | Panels | nil | nil
+  panel | nil | nil | Boss timers | nil | Panels | nil | nil
+  panel | nil | nil | Boss announcements | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 1 | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 2 | nil | Panels | nil | nil
+  header | nil | nil | Other | 2 | Panels | nil | nil
+  panel | nil | nil | Clock | nil | Panels | nil | nil
+  panel | nil | nil | Compass | nil | Panels | nil | nil
+  button | nil | nil | Show all | nil | Panels | nil | Turns every hidden panel back on.
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Clean screen at rest | 2 | Elements | nil | nil
+  toggle | Rest | enabled | Fade panels at rest | nil | Elements | nil | Out of combat with no target, panels fade; hover, a target, a cast or combat brings them back.
+  slider | Rest | alpha | Rest opacity | nil | Elements | nil | How much of a resting panel still shows.
+search export
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Share | 2 | Profiles | nil | nil
+  button | nil | nil | Export | nil | Profiles | nil | Shows this profile as a string you can copy and share.
+  button | nil | nil | Export every profile | nil | Profiles | nil | Shows all your profiles, character and specialization choices, account preferences and profile hotkeys as one string to copy.
+search reset
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Existing addons / Boss timers | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / Boss announcements | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / WeakAuras anchor 1 | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / WeakAuras anchor 2 | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / Clock | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / Compass | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / First-run setup | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Active profile | 2 | Profiles | nil | nil
+  dropdown | nil | nil | New profile from a preset | nil | Profiles | nil | Creates a profile from a role and HUD style preset, then switches to it.
+  button | nil | nil | Reset profile | nil | Profiles | nil | Puts every setting and position of this profile back to the defaults.
+  header | nil | nil | Profile tools | 2 | Profiles | nil | nil
+  toggle | ProfileTools | backups | Recovery backups | nil | Profiles | nil | Saves a restore point before setup, import or reset. Off keeps the previous direct changes.
+== a hidden panel, fine placement on and no Tasks page
+page General | General | reset=true | preview=true
+page Panels | Panels | reset=false | preview=true
+  note | nil | nil | Show only the panels you want. A panel attached to one you hide goes back to its own saved place. | nil | Panels | nil | nil
+  header | nil | nil | Unit Frames | 1 | Panels | nil | nil
+  panel | nil | nil | Player frame | nil | Panels | true | Turn on Enable Unit Frames to use it.
+  header | nil | nil | Existing addons | 1 | Panels | nil | nil
+  panel | nil | nil | Boss timers | nil | Panels | nil | nil
+  panel | nil | nil | Boss announcements | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 1 | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 2 | nil | Panels | nil | nil
+  header | nil | nil | Other | 1 | Panels | nil | nil
+  panel | nil | nil | Clock | nil | Panels | nil | nil
+  panel | nil | nil | Compass | nil | Panels | nil | Hidden.
+  button | nil | nil | Show all | nil | Panels | nil | Turns every hidden panel back on.
+page Elements | Elements | reset=true | preview=true
+  header | Layout | nil | Layout Mode | nil | Elements | nil | nil
+  toggle | Layout | grid | Show the grid | nil | Elements | nil | Draws a grid in Layout Mode, and elements snap to its lines.
+  slider | Layout | gridSize | Grid spacing | nil | Elements | nil | The distance between grid lines, in interface units.
+  toggle | Layout | snap | Snap while dragging | nil | Elements | nil | Snaps to other elements, the screen edges and the centre as you drag.
+  slider | Layout | gridAlpha | Grid brightness | nil | Elements | nil | Dims or brightens grid lines; zero hides them. The centre guides stay visible.
+  slider | Layout | nudgeStep | Shift nudge distance | nil | Elements | nil | Physical pixels moved by Shift and an arrow key; plain arrows still move one pixel.
+  dropdown | Layout | overlap | Overlap cycling | nil | Elements | nil | Choose how scrolling selects stacked movers; other scrolling scales the element.
+  slider | Layout | snapDistance | Snap distance | nil | Elements | nil | How close an edge comes, in interface units, before it snaps.
+  toggle | Layout | showCoordinates | Show coordinates on every plate | nil | Elements | nil | Keeps position and size details visible on every Layout Mode plate.
+  header | Layout | nil | Screen | nil | Elements | nil | nil
+  dropdown | Layout | canvas | HUD width | nil | Elements | nil | On wider screens the HUD stays in a centred band this wide; the world still fills the screen.
+  dropdown | Layout | arrangement | Ultrawide arrangement | nil | Elements | nil | Wider screens: Centred keeps all in the HUD width; Spread moves the side columns to the edges.
+  header | Layout | nil | Combat | nil | Elements | nil | nil
+  toggle | Layout | calm | Calm the rails in combat | nil | Elements | nil | In combat, chat, the map, the menus and the XP line fade until you point at them.
+  header | Rest | nil | Clean screen at rest | nil | Elements | nil | nil
+  toggle | Rest | enabled | Fade panels at rest | nil | Elements | nil | Out of combat with no target, panels fade; hover, a target, a cast or combat brings them back.
+  slider | Rest | alpha | Rest opacity | nil | Elements | nil | How much of a resting panel still shows.
+  toggle | Rest | panels.actionBars | Action bars | nil | Elements | nil | Every action bar, with the Medallions slab and hub.
+  toggle | Rest | panels.player | Player frame | nil | Elements | nil | Your own unit frame and class resource.
+  toggle | Rest | panels.pet | Pet frame | nil | Elements | nil | Your pet's unit frame, resting with the player frame. Off, it keeps only the dim after combat.
+  toggle | Rest | panels.strip | Data strip | nil | Elements | nil | The readout strip, its menus and the experience line.
+  toggle | Rest | panels.cooldowns | Cooldowns | nil | Elements | nil | KstyleUI's own cooldown rows; rows the game draws itself stay as they are.
+  header | LayoutControls | nil | Mover controls | nil | Elements | nil | nil
+  toggle | LayoutControls | clearMovers | See-through movers | nil | Elements | nil | Uses 35 percent opacity and label tags on movers. Off restores the old solid plates.
+  toggle | LayoutControls | search | Find Layout Mode elements | nil | Elements | nil | Adds a searchable element list to the toolbar. Off keeps the previous drag-only toolbar.
+  toggle | LayoutControls | guides | Clear snap guides | nil | Elements | nil | Thicker snap lines that fade in as an element snaps. Off restores the thin lines.
+  toggle | nil | nil | Double-click movers for settings | nil | Elements | nil | Opens element settings on double-click. Action bars keep their own shortcut setting.
+  toggle | nil | nil | Light the grid around the pointer | nil | Elements | nil | While you drag, grid lines near the pointer brighten. Off keeps the grid even.
+  toggle | nil | nil | Fade the toolbar until pointed at | nil | Elements | nil | The Layout Mode toolbar rests at 25 percent until pointed at; hold Shift to hide it.
+  toggle | nil | nil | Show fine placement | nil | Elements | nil | Shows anchor, offsets, strata, snap and attachment points for every element.
+  header | nil | nil | Existing addons | 1 | Elements | nil | nil
+  header | nil | nil | Boss timers | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Boss announcements | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | WeakAuras anchor 1 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | WeakAuras anchor 2 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other | 1 | Elements | nil | nil
+  header | nil | nil | Clock | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Extra width | nil | Elements | nil | Adds interface units to the matched width; zero matches exactly.
+  slider | nil | nil | Extra height | nil | Elements | nil | Adds interface units to the matched height; zero matches exactly.
+  dropdown | nil | nil | Match width of | nil | Elements | nil | Takes the width from this element, attached or not.
+  dropdown | nil | nil | Match height of | nil | Elements | nil | Takes the height from this element, attached or not.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Width | nil | Elements | nil | The element's width in interface units.
+  slider | nil | nil | Height | nil | Elements | nil | The element's height in interface units.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Compass | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Extra width | nil | Elements | nil | Adds interface units to the matched width; zero matches exactly.
+  slider | nil | nil | Extra height | nil | Elements | nil | Adds interface units to the matched height; zero matches exactly.
+  dropdown | nil | nil | Match width of | nil | Elements | nil | Takes the width from this element, attached or not.
+  dropdown | nil | nil | Match height of | nil | Elements | nil | Takes the height from this element, attached or not.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Width | nil | Elements | nil | The element's width in interface units.
+  slider | nil | nil | Height | nil | Elements | nil | The element's height in interface units.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | First-run setup | 2 | Elements | nil | nil
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+page Profiles | Profiles | reset=false | preview=true
+  header | nil | nil | Active profile | 1 | Profiles | nil | nil
+  toggle | nil | nil | Use a profile per specialization | nil | Profiles | nil | Switch profiles with your spec after combat; without specs, use your assigned role.
+  note | nil | nil | Every specialization starts on your current profile. Pick another profile to customize it. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Tank | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Tank layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Healer | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Healer layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Damage | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Damage layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  button | nil | nil | Save layout | nil | Profiles | nil | Save the current element positions under a name, then choose it for a specialization.
+  dropdown | nil | nil | Delete layout | nil | Profiles | nil | Specializations using a deleted layout return to their profile's layout.
+  dropdown | nil | nil | Profile | nil | Profiles | nil | The profile this character uses.
+  button | nil | nil | New profile | nil | Profiles | nil | Creates a profile with the default settings and switches to it.
+  dropdown | nil | nil | New profile from a preset | nil | Profiles | nil | Creates a profile from a role and HUD style preset, then switches to it.
+  dropdown | nil | nil | Copy from | nil | Profiles | nil | Copies another profile's settings and layout into this one.
+  button | nil | nil | Rename | nil | Profiles | nil | Renames the active profile.
+  dropdown | nil | nil | Delete | nil | Profiles | nil | Deletes another profile. The active one cannot be deleted.
+  button | nil | nil | Reset profile | nil | Profiles | nil | Puts every setting and position of this profile back to the defaults.
+  header | ProfileTools | nil | Profile tools | nil | Profiles | nil | nil
+  toggle | ProfileTools | review | Scoped sharing and import review | nil | Profiles | nil | Choose what to share and review imports. Off shares and imports whole profiles directly.
+  toggle | ProfileTools | backups | Recovery backups | nil | Profiles | nil | Saves a restore point before setup, import or reset. Off keeps the previous direct changes.
+  toggle | ProfileTools | scaleWarning | Warn about imported interface size | nil | Profiles | nil | Adds a note to import review when the shared settings change your interface size.
+  toggle | ProfileTools | accountChoices | Import account choices | nil | Profiles | nil | Account imports bring their preferences, hotkeys and specialization choices. Off keeps yours.
+  header | nil | nil | Share | 1 | Profiles | nil | nil
+  dropdown | nil | nil | Share scope | nil | Profiles | nil | Share everything, a layout, or selected modules; imports keep the other settings.
+  toggle | nil | nil | Include layout | nil | Profiles | nil | Share element positions and saved layouts with the profile. Off shares settings only.
+  toggle | nil | nil | Include specialization assignments | nil | Profiles | nil | Shares which specializations use this profile; imports assign them again.
+  toggle | nil | nil | Include cooldowns per specialization | nil | Profiles | nil | Shares each specialization's cooldown spells; imports give each its own copy of the profile.
+  toggle | nil | nil | Include Edit Mode layout | nil | Profiles | nil | Shares your active Edit Mode layout; imports add it after combat and switch to it.
+  button | nil | nil | Restore backup | nil | Profiles | true | No backup is available.
+  button | nil | nil | Export | nil | Profiles | nil | Shows this profile as a string you can copy and share.
+  button | nil | nil | Export every profile | nil | Profiles | nil | Shows all your profiles, character and specialization choices, account preferences and profile hotkeys as one string to copy.
+  button | nil | nil | Import | nil | Profiles | nil | Import a shared profile, selected settings or an account backup.
+  header | nil | nil | Profile hotkeys | 1 | Profiles | nil | nil
+  note | nil | nil | Bind each hotkey under KstyleUI in the game's Key Bindings; it switches after combat. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Switch to profile hotkey 1 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 2 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 3 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 4 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 5 | nil | Profiles | nil | Not bound
+  header | nil | nil | Characters | 1 | Profiles | nil | nil
+  dropdown | nil | nil | Realm-Tester | nil | Profiles | nil | This character. Choosing a profile switches to it now.
+page About | About | reset=false | preview=false
+search scale
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Layout Mode | 2 | Elements | nil | nil
+  dropdown | Layout | overlap | Overlap cycling | nil | Elements | nil | Choose how scrolling selects stacked movers; other scrolling scales the element.
+  toggle | Layout | showCoordinates | Show coordinates on every plate | nil | Elements | nil | Keeps position and size details visible on every Layout Mode plate.
+  header | nil | nil | Other / Clock | 2 | Elements | nil | nil
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  header | nil | nil | Other / Compass | 2 | Elements | nil | nil
+  toggle | nil | nil | Match width | nil | Elements | nil | Uses the other element's width within this element's size limits.
+  toggle | nil | nil | Match height | nil | Elements | nil | Uses the other element's height within this element's size limits.
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  header | nil | nil | Other / First-run setup | 2 | Elements | nil | nil
+  slider | nil | nil | Scale | nil | Elements | nil | Makes the element larger or smaller.
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Profile tools | 2 | Profiles | nil | nil
+  toggle | ProfileTools | scaleWarning | Warn about imported interface size | nil | Profiles | nil | Adds a note to import review when the shared settings change your interface size.
+search profile
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Active profile | 2 | Profiles | nil | nil
+  toggle | nil | nil | Use a profile per specialization | nil | Profiles | nil | Switch profiles with your spec after combat; without specs, use your assigned role.
+  note | nil | nil | Every specialization starts on your current profile. Pick another profile to customize it. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Tank | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Tank layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Healer | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Healer layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  dropdown | nil | nil | Damage | nil | Profiles | nil | The profile for this specialization or assigned role. Changes wait until combat ends.
+  dropdown | nil | nil | Damage layout | nil | Profiles | nil | Positions only. Every other setting stays with the profile. Changes wait until combat ends.
+  button | nil | nil | Save layout | nil | Profiles | nil | Save the current element positions under a name, then choose it for a specialization.
+  dropdown | nil | nil | Delete layout | nil | Profiles | nil | Specializations using a deleted layout return to their profile's layout.
+  dropdown | nil | nil | Profile | nil | Profiles | nil | The profile this character uses.
+  button | nil | nil | New profile | nil | Profiles | nil | Creates a profile with the default settings and switches to it.
+  dropdown | nil | nil | New profile from a preset | nil | Profiles | nil | Creates a profile from a role and HUD style preset, then switches to it.
+  dropdown | nil | nil | Copy from | nil | Profiles | nil | Copies another profile's settings and layout into this one.
+  button | nil | nil | Rename | nil | Profiles | nil | Renames the active profile.
+  dropdown | nil | nil | Delete | nil | Profiles | nil | Deletes another profile. The active one cannot be deleted.
+  button | nil | nil | Reset profile | nil | Profiles | nil | Puts every setting and position of this profile back to the defaults.
+  header | nil | nil | Profile tools | 2 | Profiles | nil | nil
+  toggle | ProfileTools | review | Scoped sharing and import review | nil | Profiles | nil | Choose what to share and review imports. Off shares and imports whole profiles directly.
+  toggle | ProfileTools | backups | Recovery backups | nil | Profiles | nil | Saves a restore point before setup, import or reset. Off keeps the previous direct changes.
+  toggle | ProfileTools | scaleWarning | Warn about imported interface size | nil | Profiles | nil | Adds a note to import review when the shared settings change your interface size.
+  toggle | ProfileTools | accountChoices | Import account choices | nil | Profiles | nil | Account imports bring their preferences, hotkeys and specialization choices. Off keeps yours.
+  header | nil | nil | Share | 2 | Profiles | nil | nil
+  dropdown | nil | nil | Share scope | nil | Profiles | nil | Share everything, a layout, or selected modules; imports keep the other settings.
+  toggle | nil | nil | Include layout | nil | Profiles | nil | Share element positions and saved layouts with the profile. Off shares settings only.
+  toggle | nil | nil | Include specialization assignments | nil | Profiles | nil | Shares which specializations use this profile; imports assign them again.
+  toggle | nil | nil | Include cooldowns per specialization | nil | Profiles | nil | Shares each specialization's cooldown spells; imports give each its own copy of the profile.
+  toggle | nil | nil | Include Edit Mode layout | nil | Profiles | nil | Shares your active Edit Mode layout; imports add it after combat and switch to it.
+  button | nil | nil | Restore backup | nil | Profiles | true | No backup is available.
+  button | nil | nil | Export | nil | Profiles | nil | Shows this profile as a string you can copy and share.
+  button | nil | nil | Export every profile | nil | Profiles | nil | Shows all your profiles, character and specialization choices, account preferences and profile hotkeys as one string to copy.
+  button | nil | nil | Import | nil | Profiles | nil | Import a shared profile, selected settings or an account backup.
+  header | nil | nil | Profile hotkeys | 2 | Profiles | nil | nil
+  note | nil | nil | Bind each hotkey under KstyleUI in the game's Key Bindings; it switches after combat. | nil | Profiles | nil | nil
+  dropdown | nil | nil | Switch to profile hotkey 1 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 2 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 3 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 4 | nil | Profiles | nil | Not bound
+  dropdown | nil | nil | Switch to profile hotkey 5 | nil | Profiles | nil | Not bound
+  header | nil | nil | Characters | 2 | Profiles | nil | nil
+  dropdown | nil | nil | Realm-Tester | nil | Profiles | nil | This character. Choosing a profile switches to it now.
+search anchor
+  header | nil | nil | Panels | 1 | Panels | nil | nil
+  header | nil | nil | Existing addons | 2 | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 1 | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 2 | nil | Panels | nil | nil
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Mover controls | 2 | Elements | nil | nil
+  toggle | nil | nil | Show fine placement | nil | Elements | nil | Shows anchor, offsets, strata, snap and attachment points for every element.
+  header | nil | nil | Existing addons / Boss timers | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Existing addons / Boss announcements | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Existing addons / WeakAuras anchor 1 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / WeakAuras anchor 2 | 2 | Elements | nil | nil
+  dropdown | nil | nil | Shown | nil | Elements | nil | When the element shows.
+  dropdown | nil | nil | Attach to | nil | Elements | nil | Follows another element. An unavailable element uses your saved place.
+  dropdown | nil | nil | Side | nil | Elements | nil | Which side of the other element this one sits on.
+  slider | nil | nil | Offset | nil | Elements | nil | The gap from the attached element, in interface units.
+  dropdown | nil | nil | Point on this element | nil | Elements | nil | Joins this point to a point on the other element instead of using Side.
+  dropdown | nil | nil | Point on the other element | nil | Elements | nil | The point on the attached element that this element joins.
+  slider | nil | nil | Attached X offset | nil | Elements | nil | Moves an attached element left or right of where it joins.
+  slider | nil | nil | Attached Y offset | nil | Elements | nil | Moves an attached element down or up from where it joins.
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  dropdown | nil | nil | Snap | nil | Elements | nil | Snap this element to everything, nothing or one element while dragging.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  slider | nil | nil | Opacity in combat | nil | Elements | nil | How solid the element is while you fight.
+  slider | nil | nil | Opacity out of combat | nil | Elements | nil | How solid the element is the rest of the time.
+  dropdown | nil | nil | Strata | nil | Elements | nil | Which layer the element draws in, from back to front.
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / Clock | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Other / Compass | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+  header | nil | nil | Other / First-run setup | 2 | Elements | nil | nil
+  dropdown | nil | nil | Anchor | nil | Elements | nil | The point of the screen the element is placed from.
+  slider | nil | nil | X offset | nil | Elements | nil | Moves the element left or right from its anchor.
+  slider | nil | nil | Y offset | nil | Elements | nil | Moves the element down or up from its anchor.
+search panel
+  header | nil | nil | Panels | 1 | Panels | nil | nil
+  note | nil | nil | Show only the panels you want. A panel attached to one you hide goes back to its own saved place. | nil | Panels | nil | nil
+  header | nil | nil | Unit Frames | 2 | Panels | nil | nil
+  panel | nil | nil | Player frame | nil | Panels | true | Turn on Enable Unit Frames to use it.
+  header | nil | nil | Existing addons | 2 | Panels | nil | nil
+  panel | nil | nil | Boss timers | nil | Panels | nil | nil
+  panel | nil | nil | Boss announcements | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 1 | nil | Panels | nil | nil
+  panel | nil | nil | WeakAuras anchor 2 | nil | Panels | nil | nil
+  header | nil | nil | Other | 2 | Panels | nil | nil
+  panel | nil | nil | Clock | nil | Panels | nil | nil
+  panel | nil | nil | Compass | nil | Panels | nil | Hidden.
+  button | nil | nil | Show all | nil | Panels | nil | Turns every hidden panel back on.
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Clean screen at rest | 2 | Elements | nil | nil
+  toggle | Rest | enabled | Fade panels at rest | nil | Elements | nil | Out of combat with no target, panels fade; hover, a target, a cast or combat brings them back.
+  slider | Rest | alpha | Rest opacity | nil | Elements | nil | How much of a resting panel still shows.
+search export
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Share | 2 | Profiles | nil | nil
+  button | nil | nil | Export | nil | Profiles | nil | Shows this profile as a string you can copy and share.
+  button | nil | nil | Export every profile | nil | Profiles | nil | Shows all your profiles, character and specialization choices, account preferences and profile hotkeys as one string to copy.
+search reset
+  header | nil | nil | Elements | 1 | Elements | nil | nil
+  header | nil | nil | Existing addons / Boss timers | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / Boss announcements | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / WeakAuras anchor 1 | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Existing addons / WeakAuras anchor 2 | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / Clock | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / Compass | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Other / First-run setup | 2 | Elements | nil | nil
+  button | nil | nil | Reset this element | nil | Elements | nil | Puts the element back where its module placed it.
+  header | nil | nil | Profiles | 1 | Profiles | nil | nil
+  header | nil | nil | Active profile | 2 | Profiles | nil | nil
+  dropdown | nil | nil | New profile from a preset | nil | Profiles | nil | Creates a profile from a role and HUD style preset, then switches to it.
+  button | nil | nil | Reset profile | nil | Profiles | nil | Puts every setting and position of this profile back to the defaults.
+  header | nil | nil | Profile tools | 2 | Profiles | nil | nil
+  toggle | ProfileTools | backups | Recovery backups | nil | Profiles | nil | Saves a restore point before setup, import or reset. Off keeps the previous direct changes.
