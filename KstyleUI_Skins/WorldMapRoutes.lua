@@ -10,7 +10,7 @@ local Roads = ns.WorldMapRoads
 
 local map, panel, search, card, title, distance, note, clear
 local active, previousCVar, previousWaypoint, previousTrack, ownsWaypoint
-local target, canvas, elapsed = nil, nil, 0
+local target, canvas, followTicker = nil, nil, nil
 local routeX, routeY, routeMap, routeTarget, routeMounted, routeRoads, routeTravel
 local routePlayerMap, routePlayerX, routePlayerY
 local routeWidth, routeHeight, routeScale, routeContinent
@@ -373,16 +373,21 @@ local function TravelTime(yards, minutes)
 end
 
 local RefreshRoute
-local function Tick(_, delta)
-	elapsed = elapsed + delta
-	if elapsed >= 0.25 then elapsed = 0; RefreshRoute() end
+local function Follow(on)
+	if on == (followTicker ~= nil) then return end
+	if followTicker then
+		followTicker:Cancel()
+		followTicker = nil
+	elseif type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
+		followTicker = C_Timer.NewTicker(0.25, function() RefreshRoute() end)
+	end
 end
 
 RefreshRoute = function()
 	if not card then return end
 	local show = On("routes") and target ~= nil
 	card:SetShown(show and not Listing())
-	panel:SetScript("OnUpdate", show and not target.notice and Tick or nil)
+	Follow(show and not target.notice and panel:IsVisible())
 	if not show then routeMap, lastTitle, lastDistance = nil, nil, nil; DrawRoute() return end
 	if Secret(target.name) then
 		title:SetText(target.name); lastTitle = nil
@@ -690,7 +695,7 @@ local function Build()
 	end)
 	clear = Widgets.Button(card, { width = 80, height = 24, text = L["Clear"], onClick = Routes.Clear })
 	clear:SetPoint("BOTTOMRIGHT", -12, 10)
-	panel:SetScript("OnHide", function() panel:SetScript("OnUpdate", nil); search:ClearFocus(); search:SetText(""); Hide(results) end)
+	panel:SetScript("OnHide", function() Follow(false); search:ClearFocus(); search:SetText(""); Hide(results) end)
 	panel:SetScript("OnShow", RefreshRoute)
 	Routes.panel, Routes.search, Routes.card, Routes.distance, Routes.note, Routes.chip, Routes.steps = panel, search, card, distance, note, chip, stepRows
 end

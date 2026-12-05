@@ -47,6 +47,11 @@ to avoid Blizzard's protected pin setup. The sibling route
 card uses the quest card's chrome and fonts. Its dotted straight line redraws
 when the player or map changes; distance is in yards and time is approximate at
 7 yd/s on foot or 14 yd/s mounted. Terrain may block that line; road routing comes later.
+No event reports the player moving, so while the open map shows a route one
+`C_Timer.NewTicker` reads the position every 0.25 s (`Follow`), never an
+`OnUpdate`; closing the map (the panel's `OnHide`), clearing the route or turning
+Search and routes off stops it, and opening the map with a route starts it again
+(`test-worldmap-routes.lua`).
 Clear restores the most recent manual waypoint when the route still owns the current one. Scroll over search results for further matches; duplicate names include coordinates.
 
 Entrance tooltip levels come from `GetDungeonEntrancesForMap`, the seventh
