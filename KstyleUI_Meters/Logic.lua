@@ -32,6 +32,30 @@ function Logic.Plain(value)
 end
 local Plain = Logic.Plain
 
+function Logic.Readable(t)
+	if IsSecret(t) or type(t) ~= "table" then
+		return false
+	end
+	if type(canaccesstable) == "function" then
+		local ok, can = pcall(canaccesstable, t)
+		if not ok or IsSecret(can) or can ~= true then
+			return false
+		end
+	end
+	return true
+end
+
+function Logic.PlainString(value)
+	if IsSecret(value) or type(value) ~= "string" or value == "" then
+		return nil
+	end
+	return value
+end
+
+function Logic.Present(value)
+	return IsSecret(value) or value ~= nil
+end
+
 Logic.Abbreviate = KstyleUI.Widgets.ShortNumber
 
 function Logic.GameUnits(value)

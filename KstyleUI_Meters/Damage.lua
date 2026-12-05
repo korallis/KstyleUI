@@ -3,7 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local L = K.L
-local Logic = ns.Logic
+local Logic, Sessions = ns.Logic, ns.Sessions
 
 local KEY, SECOND = "meters.damage", "meters.damage2"
 local LIMITS = { minWidth = 120, maxWidth = 600, minHeight = 40, maxHeight = 800 }
@@ -27,14 +27,14 @@ end
 local Damage, Second = Window("damage", KEY), Window("damage2", SECOND)
 ns.Damage, ns.Damage2, ns.SLOT_WIDTH = Damage, Second, SECOND_WIDTH
 
-local IsSecret = Logic.IsSecret
+local IsSecret, Readable, PlainString, Present = Logic.IsSecret, Logic.Readable, Logic.PlainString, Logic.Present
+local Amount = Sessions.Amount
 local max, min = math.max, math.min
 local PLAYER = "player"
 local NO_REST = { Deaths = true, EnemyDamageTaken = true }
 local FAMILY = { DamageDone = "HealingDone", Dps = "Hps", HealingDone = "DamageDone", Hps = "Dps" }
 local HEALING = { HealingDone = true, Hps = true }
 local CLASS_TEXTURE = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
-local order = {}
 local classIcons = {}
 local abbreviate = Logic.Abbreviate
 local reporting = false
@@ -106,26 +106,6 @@ local function Info(key)
 end
 ns.MeterInfo = Info
 
-local function Readable(t)
-	if IsSecret(t) or type(t) ~= "table" then
-		return false
-	end
-	if type(canaccesstable) == "function" then
-		local ok, can = pcall(canaccesstable, t)
-		if not ok or IsSecret(can) or can ~= true then
-			return false
-		end
-	end
-	return true
-end
-
-local function PlainString(value)
-	if IsSecret(value) or type(value) ~= "string" or value == "" then
-		return nil
-	end
-	return value
-end
-
 local function Alone()
 	return ns.Get("damage.group") and IsInGroup() ~= true
 end
@@ -143,10 +123,6 @@ local function DeathText(seconds)
 end
 ns.DeathText = DeathText
 
-local function Present(value)
-	return IsSecret(value) or value ~= nil
-end
-
 local function Hidden(W, list)
 	ns.LogOnce("damageHidden", "C_DamageMeter data is hidden from addons right now; the window waits for it")
 	if W.filled == W.view and (list.count or 0) > 0 then
@@ -154,52 +130,6 @@ local function Hidden(W, list)
 		return
 	end
 	list:Finish(0, L["Hidden in combat"])
-end
-
-local function SessionID(session)
-	if not Readable(session) then
-		return nil
-	end
-	return Logic.Plain(session.sessionID)
-end
-
-local function PreviousFight(W)
-	local meter = C_DamageMeter
-	if type(meter.GetAvailableCombatSessions) ~= "function" or type(meter.GetCombatSessionFromID) ~= "function" then
-		ns.LogOnce("noSessionList", "C_DamageMeter cannot list past fights on this client; the previous fight stays empty")
-		return nil
-	end
-	local ok, sessions = pcall(meter.GetAvailableCombatSessions)
-	if not ok or not Readable(sessions) then
-		return nil
-	end
-	local current = W.currentID
-	if current == nil then
-		for i = 1, #sessions do
-			local id = SessionID(sessions[i])
-			if id and (current == nil or id > current) then
-				current = id
-			end
-		end
-	end
-	local best, name
-	for i = 1, #sessions do
-		local id = SessionID(sessions[i])
-		if id and current and id < current and (best == nil or id > best) then
-			best, name = id, sessions[i].name
-		end
-	end
-	return best, PlainString(name)
-end
-
-local function Fight(W)
-	local session = ns.Get(W.sessionKey)
-	if session == "Previous" then
-		local id, name = PreviousFight(W)
-		return nil, id, name
-	end
-	local types = Enum and Enum.DamageMeterSessionType
-	return types and types[session], nil, nil
 end
 
 local function Switch(list, sessionKey, name)
@@ -276,48 +206,6 @@ local function RateOf(sources, info, guid)
 		end
 	end
 	return nil
-end
-
-local function Entries(entries)
-	local n = 0
-	while Readable(entries[n + 1]) do
-		n = n + 1
-	end
-	return n
-end
-
-local function Amount(entry, info)
-	if info.perSecond then
-		return entry.amountPerSecond
-	end
-	return entry.totalAmount
-end
-
-local function Order(entries, n, info)
-	for i = 1, n do
-		order[i] = i
-	end
-	for i = #order, n + 1, -1 do
-		order[i] = nil
-	end
-	if info.deaths then
-		return
-	end
-	for i = 1, n do
-		if not Logic.Plain(Amount(entries[i], info)) then
-			return
-		end
-	end
-	for i = 2, n do
-		local k = order[i]
-		local amount = Amount(entries[k], info)
-		local j = i - 1
-		while j >= 1 and Amount(entries[order[j]], info) < amount do
-			order[j + 1] = order[j]
-			j = j - 1
-		end
-		order[j + 1] = k
-	end
 end
 
 local function Span(W, list, n, pinned)
@@ -427,8 +315,7 @@ local function FillSources(W, list, info, session)
 	local displays = Enum and Enum.DamageMeterSourceDisplayType
 	local enemy = displays and displays.Enemy
 	list:SetRest(RateOf(sources, info))
-	local n = Entries(sources)
-	Order(sources, n, info)
+	local n, order = Sessions.Rank(sources, info)
 	local mine
 	for p = 1, n do
 		if sources[order[p]].isLocalPlayer == true then
@@ -478,14 +365,6 @@ local function SpellName(spell, sourceName)
 	return name
 end
 
-local function SourceData(meterType, sessionType, sessionID, guid, creature)
-	local meter = C_DamageMeter
-	if sessionID then
-		return pcall(meter.GetCombatSessionSourceFromID, sessionID, meterType, guid, creature)
-	end
-	return pcall(meter.GetCombatSessionSourceFromType, sessionType, meterType, guid, creature)
-end
-
 local function Context(W)
 	local info = Info(W.meterKey)
 	local meterTypes = Enum and Enum.DamageMeterType
@@ -493,7 +372,7 @@ local function Context(W)
 	if meterType == nil or not (Enum and Enum.DamageMeterSessionType) then
 		return nil
 	end
-	local sessionType, sessionID, name = Fight(W)
+	local sessionType, sessionID, name = Sessions.Fight(ns.Get(W.sessionKey), W.currentID)
 	return info, meterType, sessionType, sessionID, name
 end
 
@@ -524,7 +403,7 @@ local function RowSplit(W, split, list, i)
 		split:SetNote(L["Click for every spell"])
 		return true
 	end
-	local ok, source = SourceData(meterType, sessionType, sessionID, slot.guid, slot.creature)
+	local ok, source = Sessions.Source(meterType, sessionType, sessionID, slot.guid, slot.creature)
 	if not ok or not Readable(source) or not Readable(source.combatSpells) then
 		split:SetNote(L["The spells show after combat."])
 		return true
@@ -570,15 +449,8 @@ local function RowSplits(W, list, i)
 	return slot ~= nil and slot.ok == true and i <= (list.count or 0) and SourceApi()
 end
 
-local function Session(meterType, sessionType, sessionID)
-	if sessionID then
-		return pcall(C_DamageMeter.GetCombatSessionFromID, sessionID, meterType)
-	end
-	return pcall(C_DamageMeter.GetCombatSessionFromType, sessionType, meterType)
-end
-
 local function FillSpells(W, list, info, meterType, sessionType, sessionID, who)
-	local ok, source = SourceData(meterType, sessionType, sessionID, who.guid, who.creature)
+	local ok, source = Sessions.Source(meterType, sessionType, sessionID, who.guid, who.creature)
 	if not ok then
 		ns.LogOnce("damageSourceError", "C_DamageMeter's source call failed: " .. tostring(source))
 		list:Finish(0, L["No data yet"])
@@ -593,14 +465,13 @@ local function FillSpells(W, list, info, meterType, sessionType, sessionID, who)
 	if not Present(maxAmount) then
 		maxAmount = 1
 	end
-	local sessionOk, session = Session(meterType, sessionType, sessionID)
+	local sessionOk, session = Sessions.Session(meterType, sessionType, sessionID)
 	if sessionOk and Readable(session) and Readable(session.combatSources) and (who.own or who.guid) then
 		list:SetRest(RateOf(session.combatSources, info, not who.own and who.guid or nil))
 	end
 	local format = ns.Get("damage.format")
 	local percent = ns.Get("damage.percent")
-	local n = Entries(spells)
-	Order(spells, n, info)
+	local n, order = Sessions.Rank(spells, info)
 	local first, count = Span(W, list, n)
 	for i = 1, count do
 		local spell = spells[order[first + i]]
@@ -673,7 +544,7 @@ local function Refresh(W)
 		FillSpells(W, list, info, meterType, sessionType, sessionID, own or drill)
 		return
 	end
-	local ok, session = Session(meterType, sessionType, sessionID)
+	local ok, session = Sessions.Session(meterType, sessionType, sessionID)
 	if not ok then
 		ns.LogOnce("damageError", "C_DamageMeter's session call failed: " .. tostring(session))
 		list:Finish(0, L["No data yet"])
@@ -879,7 +750,7 @@ end
 local function SwitchTooltip(W, tip)
 	tip:AddLine(L["Click for the next fight: this fight, the last fight or every fight."])
 	if W.list and Api() then
-		local id, name = PreviousFight(W)
+		local id, name = Sessions.Previous(W.currentID)
 		if id then
 			tip:AddLine(string.format(L["Last fight: %s"], name or L["Previous fight"]))
 		else
