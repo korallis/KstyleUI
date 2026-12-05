@@ -557,10 +557,9 @@ function Swing:Apply()
 	if not self.holder or not ns.IsRunning() then
 		return
 	end
-	local el = K.Layout.Element(KEY)
-	if el then
+	if K.Layout.Element(KEY) then
 		self.holder:SetSize(ns.Footprint(KEY) or 260, ns.Get("swing.attached") and 14 or 8)
-		K.Layout.Register(el.frame, KEY, el.base, el.opts)
+		K.Layout.Remeasure(KEY)
 	end
 	ns.SetLive(KEY, ns.Get("swing.shown"))
 	if not ns.Get("swing.shown") then

@@ -11,6 +11,7 @@ local Strip = {}
 ns.Strip = Strip
 
 local KEY, KEY2 = "databars.strip", "databars.strip2"
+local METER = "meters.damage"
 local TICK_SECONDS = 1
 local LABEL_GAP = 6
 local ROW_SHARE = 1.8
@@ -823,7 +824,7 @@ local function PlaceLine(view, s)
 			frame:SetWidth(view.contentWidth)
 			view.dockWidth = view.contentWidth
 		end
-		view.docked:ReserveTitle(view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
+		K.Layout.Dock.Reserve(METER, view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
 	PublishClock()
 end
@@ -1408,24 +1409,22 @@ function Strip.Tick()
 end
 
 local function DockMeter(view, s)
-	local side = K.Safe.Side(K.Scale.Root())
-	local meter = side.meterCards and side.meterCards["meters.damage"]
 	local layout = K.Layout.Get(KEY)
 	local element = K.Layout.Element(KEY)
 	local default = element and element.default
-	local on = not K.Setup.Layouts.DataBarDock() and not (s.placement == "top" and not Widgets.Medallions()) and s.enabled ~= false and s.dockMeter ~= false and LineMode(s) and not s.menus and meter and meter.cap.frame:IsVisible() and layout and default and layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and not K.Layout.IsActive()
-	if on then
-		meter:ReserveTitle((view.contentWidth or 0) + Widgets.Snap(view.frame, LABEL_GAP))
+	local anchor = not K.Setup.Layouts.DataBarDock() and not (s.placement == "top" and not Widgets.Medallions()) and s.enabled ~= false and s.dockMeter ~= false and LineMode(s) and not s.menus and K.Layout.Dock.Anchor(METER)
+	if anchor and layout and default and layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and not K.Layout.IsActive() then
+		K.Layout.Dock.Reserve(METER, (view.contentWidth or 0) + Widgets.Snap(view.frame, LABEL_GAP))
 		local width = math.max(1, view.contentWidth or 1)
-		if view.docked == meter and view.dockWidth == width then return false end
-		local changed = view.docked ~= meter
+		if view.docked == anchor and view.dockWidth == width then return false end
+		local changed = view.docked ~= anchor
 		view.frame:ClearAllPoints()
-		Widgets.Point(view.frame, "RIGHT", meter.column, "LEFT", -LABEL_GAP, 0)
+		Widgets.Point(view.frame, "RIGHT", anchor, "LEFT", -LABEL_GAP, 0)
 		Widgets.Size(view.frame, width, LINE)
-		view.docked, view.dockWidth = meter, width
+		view.docked, view.dockWidth = anchor, width
 		return changed
 	elseif view.docked then
-		view.docked:ReserveTitle(nil)
+		K.Layout.Dock.Reserve(METER, nil)
 		view.docked, view.dockWidth = nil, nil
 		view.frame:ClearAllPoints()
 		view.frame:SetPoint(layout.anchor, K.Scale.Root(), layout.anchor, layout.x, layout.y)
@@ -1589,7 +1588,7 @@ function Strip.Reorder()
 	PublishClock()
 end
 
-function Strip.Dock()
+local function Redock()
 	local view = Strip.view
 	if view and running and DockMeter(view, ns.Settings().strip) then
 		Strip.Refresh()
@@ -1647,7 +1646,6 @@ local function Build()
 	Register(frame, KEY)
 	Strip.view = view
 	frame:HookScript("OnShow", Strip.Refresh)
-	K.Safe.Side(K.Scale.Root()).dockDataStrip = Strip.Dock
 	return view
 end
 
@@ -1766,8 +1764,14 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 end)
 
 ns.Subscribe("LayoutChanged", function(key)
-	if (key == KEY or key == KEY2 or key == "meters.damage" or key == "databars.xp") and running then
+	if (key == KEY or key == KEY2 or key == METER or key == "databars.xp") and running then
 		Strip.Refresh()
+	end
+end)
+
+ns.Subscribe("DockChanged", function(key)
+	if key == METER then
+		Redock()
 	end
 end)
 

@@ -41,7 +41,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Font.lua` | `ns.Font`: the font, size and outline of a bar's text |
 | `Bars.lua` | `ns.Bars`: the three bars, their values, ticks, text and tooltip |
 | `Blizzard.lua` | `ns.Blizzard`: fades Blizzard's status tracking bars |
-| `Strip.lua` | `ns.Strip`: the data strip, its items, ticker, clicks and tooltips |
+| `Strip.lua` | `ns.Strip`: the data strip, its items, ticker, clicks and tooltips, and whether it docks into the damage meter's title row, which it asks `Layout.Dock` for (`meters.damage`) |
 | `Readouts.lua` | `ns.Readouts`: the clock, bag space, specialization, Hearthstone, guild, friends, currency and the other optional readouts, added to the strip's value, tooltip and action registries |
 | `Click.lua` | `ns.Click`: the secure proxy that carries a strip click to Blizzard's own button |
 | `MenuFade.lua` | `ns.MenuFade`: the micro menu's and bag bar's fade, which owns each row's hover, watch ticker, tween and spotlight from `Start` to `Stop` |
