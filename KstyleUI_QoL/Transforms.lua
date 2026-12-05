@@ -1,4 +1,4 @@
--- Transforms.lua: the costume, food and toy transforms in TRANSFORMS taken off while their switch is on, only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts; once auras were seen secret, reads wait for the restriction-change event however soon the game's answer turns false. It listens for auras only while the switch is on; the chores part in Chores.lua runs ns.SyncTransforms at the same point of each start, stop and setting change as before the split.
+-- Transforms.lua: the costume, food and toy transforms in TRANSFORMS taken off while their switch is on, only out of combat while the game shows auras, so one that lands in combat or while auras are secret comes off when combat ends or the restriction lifts; once auras were seen secret, reads wait for the restriction-change event however soon the game's answer turns false. It listens for auras only while the switch is on. It is a QoL part of its own: it starts and stops with QoL, after the combat log and container opening, and a setting change runs it again only for Hide item transforms.
 local _, ns = ...
 
 local K = ns.K
@@ -61,4 +61,11 @@ local function Transforms()
 	if on then Untransform() end
 end
 
-ns.SyncTransforms = Transforms
+ns.AddPart({
+	name = "transforms",
+	Start = Transforms,
+	Stop = Transforms,
+	Setting = function(key)
+		if key == nil or key == "hideTransforms" then Transforms() end
+	end,
+})

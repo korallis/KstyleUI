@@ -95,16 +95,16 @@ Selling junk is one feature, in Bags: **Sell junk by itself** on the Bags page, 
 | `Windows.lua` | The auction house filter, the world map sidebars and the guild chat cover |
 | `RaidTools.lua` | The raid tools, the button its key binding clicks, and their layout for the preview |
 | `QuickFire.lua` | The three secure buttons the Quick fire world marker bindings click, and the snippets that keep the next marker and the markers Place put down |
-| `CombatLog.lua` | The combat log inside chosen instances, its grace after leaving and handing the log back to the player (`ns.SyncCombatLog`) |
-| `Containers.lua` | Opening containers and the stacks it passes over (`ns.SyncContainers`) |
-| `Transforms.lua` | Taking item transforms off, and the wait for combat or the aura restriction to end (`ns.SyncTransforms`) |
-| `Chores.lua` | The screenshot notice, reset announcements, movie skipping, toasts, the loot rolls close and unwrapping, and the one chores part that runs the three syncs above in a fixed order: on start, stop or any chore setting the log check comes before container opening and the transforms come last, but on a profile change or Hide item transforms the transforms come first |
+| `Chores.lua` | The screenshot notice, reset announcements, movie skipping, toasts, the loot rolls close and unwrapping. Each runs again only on its own settings, as do the three parts below. QoL runs its parts in load order, so the chores hide the toasts before containers open, and the combat log, container opening and the transforms start, stop and take a profile change in that order |
+| `CombatLog.lua` | The combat log inside chosen instances, its grace after leaving and handing the log back to the player; a part of its own, the first of the three |
+| `Containers.lua` | Opening containers and the stacks it passes over; a part of its own, after the combat log |
+| `Transforms.lua` | Taking item transforms off, and the wait for combat or the aura restriction to end; a part of its own, after container opening |
 | `Preview.lua` | The page's live preview, drawn by the painters the screen uses |
 | `Module.lua` | The module's registration, `Enable` and `Disable`, and the event routing the parts share |
 
 ## Tests
 
-`test-qol.lua` (settings, setup, settings window, migration 5), `test-qol-loot.lua`, `test-qol-feed.lua`, `test-qol-repair.lua`, `test-qol-quests.lua`, `test-qol-camera.lua`, `test-qol-alerts.lua`, `test-qol-parity.lua`, `test-qol-parity-r2.lua`, `test-qol-parity-r3.lua`, `test-qol-parity-r3b.lua`, `test-qol-parity-r4.lua`, `test-qol-parity-r5.lua` and `test-qol-chores-profile.lua` (a profile change while a log grace or a container attempt is outstanding), on the stand-ins in `Tools/regression/qol_env.lua`.
+`test-qol.lua` (settings, setup, settings window, migration 5), `test-qol-loot.lua`, `test-qol-feed.lua`, `test-qol-repair.lua`, `test-qol-quests.lua`, `test-qol-camera.lua`, `test-qol-alerts.lua`, `test-qol-parity.lua`, `test-qol-parity-r2.lua`, `test-qol-parity-r3.lua`, `test-qol-parity-r3b.lua`, `test-qol-parity-r4.lua`, `test-qol-parity-r5.lua` and `test-qol-chores-profile.lua` (a profile change while a log grace or a container attempt is outstanding, each chore on its own settings, and the order of the log, container opening and the transforms), on the stand-ins in `Tools/regression/qol_env.lua`.
 
 ## Leatrix Plus
 

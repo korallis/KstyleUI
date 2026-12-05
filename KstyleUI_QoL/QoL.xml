@@ -14,10 +14,10 @@
 	<Script file="Movement.lua"/>
 	<Script file="Range.lua"/>
 	<Script file="Keys.lua"/>
+	<Script file="Chores.lua"/>
 	<Script file="CombatLog.lua"/>
 	<Script file="Containers.lua"/>
 	<Script file="Transforms.lua"/>
-	<Script file="Chores.lua"/>
 	<Script file="Commands.lua"/>
 	<Script file="Windows.lua"/>
 	<Script file="RaidTools.lua"/>

@@ -1,4 +1,4 @@
--- Containers.lua: opening the containers in the bags, one at a time, out of combat and while no merchant, mail, bank, trade, auction house, guild bank or loot window is open; a container opens only when the game says it is unlocked and, while warbound ones are left, not warbound, and a stack that did not open is passed over only while it sits unchanged in its slot. It listens for bag and window changes only while the switch is on, and a setting change tries a container only when it is opening's own; the chores part in Chores.lua runs ns.SyncContainers at the same point as before the split.
+-- Containers.lua: opening the containers in the bags, one at a time, out of combat and while no merchant, mail, bank, trade, auction house, guild bank or loot window is open; a container opens only when the game says it is unlocked and, while warbound ones are left, not warbound, and a stack that did not open is passed over only while it sits unchanged in its slot. It listens for bag and window changes only while the switch is on. It is a QoL part of its own: it starts and stops with QoL, after the combat log and before the transforms, and a setting change tries a container only when the setting is opening's own.
 local _, ns = ...
 
 local K = ns.K
@@ -57,10 +57,19 @@ local function Open()
 	end
 end
 
-function ns.SyncContainers(changed)
+local function Sync()
 	local on = ns.running and ns.Get("autoOpen")
 	for _, event in ipairs(EVENTS) do
 		if on then K.Events.Register(OWNER, event, Open) else K.Events.Unregister(OWNER, event) end
 	end
-	if not on then stuck, opened = {}, nil elseif changed == nil or OPENING[changed] then Open() end
+	if on then Open() else stuck, opened = {}, nil end
 end
+
+ns.AddPart({
+	name = "containers",
+	Start = Sync,
+	Stop = Sync,
+	Setting = function(key)
+		if key == nil or OPENING[key] then Sync() end
+	end,
+})
