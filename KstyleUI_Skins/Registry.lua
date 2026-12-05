@@ -177,7 +177,7 @@ local function Run(def)
 		K.Call(Sweep, def)
 		if def.metrics then
 			for _, name in ipairs(type(def.metrics) == "table" and def.metrics or { def.frame }) do
-				K.Call(ns.Parts.WindowMetrics, _G[name])
+				K.Call(ns.WindowMetrics.Apply, _G[name])
 			end
 		end
 		Log(def.key .. ": applied")
