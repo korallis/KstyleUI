@@ -297,6 +297,40 @@ local function Waits(edge, bar)
 	return true
 end
 
+local unseenGlass = setmetatable({}, { __mode = "k" })
+local watchedGlass = setmetatable({}, { __mode = "k" })
+local queuedGlass = setmetatable({}, { __mode = "k" })
+
+local function PlaceUnseenGlass(self, bar)
+	if not unseenGlass[self] then
+		return
+	end
+	if type(bar.IsProtected) == "function" and not Widgets.MayMove(bar) then
+		if not queuedGlass[self] then
+			queuedGlass[self] = true
+			ns.Combat.Queue(function()
+				queuedGlass[self] = nil
+				PlaceUnseenGlass(self, bar)
+			end)
+		end
+		return
+	end
+	self.glass.fill = nil
+	Bar.PlaceGlass(self, bar)
+end
+
+local function WatchGlass(self, bar)
+	local shown = bar:IsVisible()
+	unseenGlass[self] = not Widgets.IsSecret(shown) and not shown or nil
+	if not unseenGlass[self] or watchedGlass[self] then
+		return
+	end
+	watchedGlass[self] = true
+	bar:HookScript("OnShow", function()
+		PlaceUnseenGlass(self, bar)
+	end)
+end
+
 function Bar:PlaceGlass(bar)
 	bar = bar or self
 	local glass, on = self.glass, self.glassMode and Widgets.Readability("litBars") and type(CreateColor) == "function"
@@ -307,6 +341,7 @@ function Bar:PlaceGlass(bar)
 		on = fill and type(fill.SetGradient) == "function" and pixels and pixels >= GLASS_MIN_PIXELS
 	end
 	if not on then
+		unseenGlass[self] = nil
 		if self.glassOn then
 			self.glassOn, glass.fill = false, nil
 			for i = 1, 4 do
@@ -356,20 +391,21 @@ function Bar:PlaceGlass(bar)
 			glass[i]:ClearAllPoints()
 		end
 	end
+	light:Show()
+	top:SetShown(rims)
+	if depth then
+		depth:SetShown(full)
+	end
 	for _, layer in ipairs({ light, top }) do
 		layer:SetPoint(near1, fill, near1, x, y)
 		layer:SetPoint(near2, fill, near2, x, y)
 	end
 	light[size](light, n * px)
 	light:SetGradient(direction, glassColors[lo], glassColors[hi])
-	light:Show()
 	top[size](top, px)
 	Widgets.Tint(top, "white", GLASS_RIM_LIT)
-	top:SetShown(rims)
-	if depth then
-		depth:SetShown(full)
-	end
 	if full then
+		low:SetShown(rims)
 		depth:SetPoint(near1, light, far1)
 		depth:SetPoint(far2, fill, far2, -x, -y)
 		depth:SetGradient(direction, glassColors[lo + 2], glassColors[hi + 2])
@@ -377,8 +413,8 @@ function Bar:PlaceGlass(bar)
 		low:SetPoint(far2, fill, far2, -x, -y)
 		low[size](low, px)
 		Widgets.Tint(low, "black", GLASS_RIM_LOW)
-		low:SetShown(rims)
 	end
+	WatchGlass(self, bar)
 end
 
 local function Ends(visibleTop, visibleBot, tHi, tLo, span)
