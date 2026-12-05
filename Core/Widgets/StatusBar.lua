@@ -356,20 +356,21 @@ function Bar:PlaceGlass(bar)
 			glass[i]:ClearAllPoints()
 		end
 	end
+	light:Show()
+	top:SetShown(rims)
+	if depth then
+		depth:SetShown(full)
+	end
 	for _, layer in ipairs({ light, top }) do
 		layer:SetPoint(near1, fill, near1, x, y)
 		layer:SetPoint(near2, fill, near2, x, y)
 	end
 	light[size](light, n * px)
 	light:SetGradient(direction, glassColors[lo], glassColors[hi])
-	light:Show()
 	top[size](top, px)
 	Widgets.Tint(top, "white", GLASS_RIM_LIT)
-	top:SetShown(rims)
-	if depth then
-		depth:SetShown(full)
-	end
 	if full then
+		low:SetShown(rims)
 		depth:SetPoint(near1, light, far1)
 		depth:SetPoint(far2, fill, far2, -x, -y)
 		depth:SetGradient(direction, glassColors[lo + 2], glassColors[hi + 2])
@@ -377,7 +378,6 @@ function Bar:PlaceGlass(bar)
 		low:SetPoint(far2, fill, far2, -x, -y)
 		low[size](low, px)
 		Widgets.Tint(low, "black", GLASS_RIM_LOW)
-		low:SetShown(rims)
 	end
 end
 

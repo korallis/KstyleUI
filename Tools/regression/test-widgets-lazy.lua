@@ -91,6 +91,13 @@ do
 end
 
 local REGION = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+-- Widgets.Reanchor sets a point again with all five of GetPoint's values, so compare each anchor, not how many arguments set it.
+local function anchors(points)
+	local out = {}
+	for i, p in ipairs(points) do out[i] = { p[1], p[2], p[3], p[4], p[5] } end
+	return out
+end
+
 local function snapshot(owner, chrome, glow)
 	local names, regions = {}, {}
 	local function name(object, key)
@@ -143,7 +150,7 @@ local function snapshot(owner, chrome, glow)
 	end
 	local out = {}
 	for key, region in pairs(regions) do
-		out[key] = encode({ points = region._points, width = region:GetWidth(), height = region:GetHeight(),
+		out[key] = encode({ points = anchors(region._points), width = region:GetWidth(), height = region:GetHeight(),
 			state = region._state, alpha = region:GetAlpha(), shown = region:IsShown() })
 	end
 	for object, key in pairs(names) do
