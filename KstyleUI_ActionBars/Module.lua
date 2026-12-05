@@ -621,9 +621,9 @@ local function Enable()
 	ns.StylePossess()
 	UpdateAll()
 	ns.Slab.Enable()
-	ns.CrestShow.SetEnabled(true)
+	K.Call(ns.CrestShow.SetEnabled, true)
 	if ns.SettleJoin() then ApplyAll() end
-	ns.Totems.SetEnabled(true)
+	K.Call(ns.Totems.SetEnabled, true)
 	ns.enabling = false
 	ns.Keybind.Enable()
 	ns.Consumables.Enable()
@@ -643,8 +643,8 @@ local function Disable()
 		end
 	end
 	ns.Flyout.Close()
-	ns.Totems.SetEnabled(false)
-	ns.CrestShow.SetEnabled(false)
+	K.Call(ns.Totems.SetEnabled, false)
+	K.Call(ns.CrestShow.SetEnabled, false)
 	ns.Slab.Disable()
 	ns.Ranks.Stop()
 	ns.RestoreBlizzard()
