@@ -303,14 +303,17 @@ Birg.SECRET_FILES = {
 	"KstyleUI_Cooldowns/Grid.lua",
 	"KstyleUI_Cooldowns/Lineup.lua",
 	"KstyleUI_Cooldowns/Mirror.lua",
+	"KstyleUI_Cooldowns/NativeBar.lua",
 	"KstyleUI_Cooldowns/Preview.lua",
 	"KstyleUI_Cooldowns/Refresh.lua",
+	"KstyleUI_Cooldowns/Reskin.lua",
 	"KstyleUI_Cooldowns/Row.lua",
 	"KstyleUI_Cooldowns/Settings.lua",
 	"KstyleUI_Cooldowns/Tray.lua",
 	"KstyleUI_DataBars/Bars.lua",
 	"KstyleUI_DataBars/Settings.lua",
 	"KstyleUI_DataBars/Strip.lua",
+	"KstyleUI_GroupFrames/Line.lua",
 	"KstyleUI_Minimap/Face.lua",
 	"KstyleUI_Minimap/Map.lua",
 	"KstyleUI_Minimap/Settings.lua",
@@ -336,6 +339,7 @@ Birg.SECRET_NEW_FILES = {
 	["KstyleUI_ActionBars/SlabEnergy.lua"] = true,
 	["KstyleUI_ActionBars/SlabPower.lua"] = true,
 	["KstyleUI_Cooldowns/Tray.lua"] = true,
+	["KstyleUI_GroupFrames/Line.lua"] = true,
 	["KstyleUI_UnitFrames/Line.lua"] = true,
 }
 
@@ -345,6 +349,7 @@ Birg.SECRET_SPLIT_FILES = {
 	["Core/Widgets/Chrome.lua"] = true,
 	["KstyleUI_ActionBars/SocketDress.lua"] = true,
 	["KstyleUI_Cooldowns/Lineup.lua"] = true,
+	["KstyleUI_Cooldowns/NativeBar.lua"] = true,
 	["KstyleUI_Cooldowns/Refresh.lua"] = true,
 	["KstyleUI_UnitFrames/CastForms.lua"] = true,
 }
