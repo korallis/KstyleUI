@@ -186,6 +186,7 @@ function Widgets.CloseButton(parent, onClick)
 	button.onClick = onClick
 	button.glyph = button:CreateTexture(nil, "ARTWORK")
 	button.glyph:SetTexture((Tokens.Texture("glyphClose")))
+	button:HookScript("OnShow", Widgets.Reanchor)
 	Widgets.HookPointer(button)
 	button:Restyle()
 	return Widgets.Track(button)

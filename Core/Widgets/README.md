@@ -224,6 +224,8 @@ Fields: `chrome`, `content` (a frame one `chrome:Inset("gapMedium")` inside, bel
 | `Close()` | Hides at once and runs `onClose`. |
 | `Toggle()`, `SetTitle(text)`, `Restyle()` | |
 
+A closed panel is restyled while hidden (a scale or theme change, a layout pass at login), so its title cap re-anchors its undrawn gem and rule each time it shows (`Reanchor` from the cap's `OnShow`), as the close button does its glyph; `Tools/regression/test-widgets-panel-first-show.lua` reopens a panel after a restyle while closed.
+
 ## Button
 
 `Button(parent, opts) -> Button`: a rounded tile on the button grade's body (`buttonFill`) with a centred label.
@@ -239,7 +241,7 @@ Options: `text`, `width` (default: the text plus `gapLarge` each side, at least 
 
 Methods: `SetText(text)` (resizes an automatic width), `GetText()`, `Paint()`, `Restyle()`. Field: `label`.
 
-`CloseButton(parent, onClick) -> Button`: a 20-unit button with the `glyphClose` cross, `text` at rest and `textHover` under the mouse.
+`CloseButton(parent, onClick) -> Button`: a 20-unit button with the `glyphClose` cross, `text` at rest and `textHover` under the mouse. It re-anchors its glyph each time it shows if a restyle placed it while hidden (`Reanchor` from its `OnShow`).
 
 ## IconButton
 
