@@ -221,50 +221,50 @@ return Common.Run(function()
 	if os.getenv("RENDER_RAID_POWER") == "1" then K.Options.Write("GroupFrames", "raid.power", true) end
 	if os.getenv("RENDER_TEXT_PRESET") == "Readable" and K.Profiles then K.Profiles.Readable("Readable") end
 	if os.getenv("RENDER_PARITY_R1") == "1" then
-		for key, value in pairs({ ["health.colorSource"] = "gradient", ["health.alpha"] = 0.85, ["icons.roleDamager"] = false,
+		for key, value in Common.Sorted({ ["health.colorSource"] = "gradient", ["health.alpha"] = 0.85, ["icons.roleDamager"] = false,
 			["power.damagers"] = false, ["groups.show2"] = false, ["auras.dispelAlpha"] = 0.3, ["auras.dispelLines"] = 1 }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 	end
 	if R3A then
-		for key, value in pairs({ ["reminders.place"] = "TOPRIGHT", ["status.place"] = "CENTER", ["dispel.icon"] = "LEFT", ["names.align"] = "CENTER",
+		for key, value in Common.Sorted({ ["reminders.place"] = "TOPRIGHT", ["status.place"] = "CENTER", ["dispel.icon"] = "LEFT", ["names.align"] = "CENTER",
 			["names.divider"] = true, ["numbers.show"] = true, ["mana.mode"] = "BOTH", ["label.enabled"] = true }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 	end
 	if R4 then
-		for key, value in pairs({ ["icons.rolePlace"] = "LEFT", ["icons.roleX"] = 2, ["reminders.place"] = "TOPRIGHT", ["reminders.glow"] = true,
+		for key, value in Common.Sorted({ ["icons.rolePlace"] = "LEFT", ["icons.roleX"] = 2, ["reminders.place"] = "TOPRIGHT", ["reminders.glow"] = true,
 			["names.height"] = 18, ["party.buffX"] = -4, ["raid.buffY"] = 2, ["sort.classFirst"] = true, ["raid.center"] = true }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 	end
 	if os.getenv("RENDER_PARITY_R2") == "1" then
-		for key, value in pairs({ ["icons.roleText"] = true, ["icons.combat"] = true, ["icons.combatClass"] = true, ["icons.markerPlace"] = "TOPRIGHT",
+		for key, value in Common.Sorted({ ["icons.roleText"] = true, ["icons.combat"] = true, ["icons.combatClass"] = true, ["icons.markerPlace"] = "TOPRIGHT",
 			["prediction.overshield"] = true, ["prediction.absorbPlace"] = "END", ["prediction.healAbsorbLine"] = true, ["prediction.shieldPlace"] = "TOP",
 			["accent.targetLines"] = 1, ["power.behind"] = true }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 	end
 	if r3c then
-		for key, value in pairs({ ["prediction.absorbStyle"] = "STRIPES", ["prediction.healAbsorbStyle"] = "STRIPES", ["prediction.glow"] = true,
+		for key, value in Common.Sorted({ ["prediction.absorbStyle"] = "STRIPES", ["prediction.healAbsorbStyle"] = "STRIPES", ["prediction.glow"] = true,
 			["prediction.maxLoss"] = "STRIPES", ["threat.edge"] = true, ["party.portrait"] = true, ["raid.merge"] = true, ["health.missing"] = r3c == "missing" }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
-		for key, value in pairs(({ solo = { ["party.showSolo"] = true, ["party.centerSolo"] = true }, small = { ["party.smallRaid"] = true },
+		for key, value in Common.Sorted(({ solo = { ["party.showSolo"] = true, ["party.centerSolo"] = true }, small = { ["party.smallRaid"] = true },
 			layout = { ["auto.smallWidth"] = 150, ["auto.smallHeight"] = 48, ["auto.smallX"] = 40, ["auto.smallY"] = -30, ["auto.icons"] = true,
 				["auto.heals"] = true, ["accent.hoverLines"] = 2 } })[r3c] or {}) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 	end
 	if os.getenv("RENDER_PARITY_R3B") == "1" then
-		for key, value in pairs({ ["targets.enabled"] = true, ["text.above"] = true, ["party.auraX"] = 12, ["auras.textOutline"] = "THICKOUTLINE", ["indicator1.show"] = "RAID" }) do
+		for key, value in Common.Sorted({ ["targets.enabled"] = true, ["text.above"] = true, ["party.auraX"] = 12, ["auras.textOutline"] = "THICKOUTLINE", ["indicator1.show"] = "RAID" }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 		env.RunTimers()
 		env.RunStateDrivers()
 	end
 	if R5 then
-		for key, value in pairs({ ["sort.classFirst"] = true, ["sort.classFirstIn"] = "PARTY", ["sort.partyOwn"] = true, ["sort.partyClass1"] = "PRIEST",
+		for key, value in Common.Sorted({ ["sort.classFirst"] = true, ["sort.classFirstIn"] = "PARTY", ["sort.partyOwn"] = true, ["sort.partyClass1"] = "PRIEST",
 			["icons.leaderX"] = 3, ["names.x"] = 2, ["numbers.show"] = true, ["numbers.y"] = 2, ["text.above"] = true, ["text.aboveHealth"] = false,
 			["prediction.healAbsorbStyle"] = "STRIPES", ["prediction.backingOwn"] = true, ["prediction.healAbsorbBacking"] = 0.3,
 			["auras.zoomEach"] = true, ["buffs.zoom"] = 0.15, ["indicator1.x"] = -1, ["pets.enabled"] = true, ["tanks.enabled"] = true,
@@ -278,7 +278,7 @@ return Common.Run(function()
 		place(K, "groupframes.boss", AT[kind][1] + 1000, 40)
 	end
 	if R7 then
-		for key, value in pairs({ ["party.selfPosition"] = "LAST", ["pets.enabled"] = true, ["pets.beside"] = true, ["auras.dispelUnder"] = true,
+		for key, value in Common.Sorted({ ["party.selfPosition"] = "LAST", ["pets.enabled"] = true, ["pets.beside"] = true, ["auras.dispelUnder"] = true,
 			["tanks.enabled"] = true, ["tanks.height"] = 16, ["tanks.icons"] = true }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
@@ -291,13 +291,13 @@ return Common.Run(function()
 		env.RunTimers()
 	end
 	if R8 then
-		for key, value in pairs({ ["names.bottom"] = true, ["raid.textLayout"] = R8 == "above" and "ABOVE" or nil, ["party.buffAnchor"] = R8 == "left" and "LEFT" or "RIGHT" }) do
+		for key, value in Common.Sorted({ ["names.bottom"] = true, ["raid.textLayout"] = R8 == "above" and "ABOVE" or nil, ["party.buffAnchor"] = R8 == "left" and "LEFT" or "RIGHT" }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 		env.RunTimers()
 	end
 	if R6 then
-		for key, value in pairs({ ["prediction.edge"] = true, ["icons.roleBehind"] = true, ["indicator1.style"] = "BAR", ["indicator1.position"] = "BOTTOM",
+		for key, value in Common.Sorted({ ["prediction.edge"] = true, ["icons.roleBehind"] = true, ["indicator1.style"] = "BAR", ["indicator1.position"] = "BOTTOM",
 			["indicator1.color"] = { r = 0.35, g = 0.85, b = 0.55 }, ["indicator1.reverse"] = true, ["indicator1.over"] = true, ["indicator2.style"] = "SQUARE", ["indicator2.color"] = { r = 0.95, g = 0.7, b = 0.2 },
 			["follow.text"] = true, ["follow.auras"] = true, ["follow.heals"] = true, ["follow.icons"] = true, ["follow.power"] = true, ["auto.customLeast"] = 16, ["auto.customWidth"] = 130,
 			["auto.customHeight"] = 40, ["tanks.enabled"] = true, ["tanks.excludeSelf"] = true }) do
@@ -308,7 +308,7 @@ return Common.Run(function()
 		place(K, "groupframes.tanks", AT[kind][1] + 760, 40)
 	end
 	if EXTRAS then
-		for key, value in pairs({ ["pets.enabled"] = true, ["tanks.enabled"] = true, ["boss.display"] = "ALWAYS", ["boss.dungeons"] = true }) do
+		for key, value in Common.Sorted({ ["pets.enabled"] = true, ["tanks.enabled"] = true, ["boss.display"] = "ALWAYS", ["boss.dungeons"] = true }) do
 			K.Options.Write("GroupFrames", key, value)
 		end
 		env.RunTimers()

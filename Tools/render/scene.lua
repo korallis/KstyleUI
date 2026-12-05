@@ -1997,7 +1997,8 @@ function encode(value, out, skip)
 			out[#out + 1] = "}"
 		end
 	else
-		out[#out + 1] = encodeString(tostring(value))
+		-- A function, userdata or thread has no JSON form; its type name stands in, never its run-to-run address.
+		out[#out + 1] = encodeString(kind)
 	end
 end
 
