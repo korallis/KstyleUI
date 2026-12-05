@@ -34,6 +34,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Data.lua` | `ns.Data`: the bags that exist, what a slot holds, junk, item levels, item categories (built-in and custom), the search grammar and its matches, free slots, grid maths, pinned item IDs and the footer's currency line. No frames. |
 | `Settings.lua` | `ns.Settings`: the defaults, the settings page and checked reads |
 | `Slot.lua` | `ns.Slot`: one item slot, Blizzard's `ContainerFrameItemButtonTemplate` dressed as a KstyleUI tile |
+| `Quick.lua` | `ns.Quick`: Quick actions (off by default): with Alt held over a bag item that Disenchant or Pick Lock works on, one secure cast button over the slot, set out of combat only; right-click casts, left-click still pins |
 | `Grouping.lua` | `ns.Grouping`: Compact Bags' grouping pass: the section each slot falls in (`Grouping.Key`), the empty slots packed into one tile and the stacks merged into one (`Grouping.DrawsTile`), and how much of a new item was picked up (`Grouping.TrackRecent`). No frames: `Window:Sort` makes the sections and moves or hides the buttons, one slot at a time. |
 | `Window.lua` | `ns.Window`: a glass panel with search, sort, slot grids per section or per item category under Lumen section caps in one height-bounded scrolling viewport, and a footer |
 | `List.lua` | `ns.List`: the category list beside a window: its views, the bank's tabs and its sections |
