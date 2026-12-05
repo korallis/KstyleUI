@@ -1408,27 +1408,31 @@ function Strip.Tick()
 	Strip.Update(true)
 end
 
-local function DockMeter(view, s)
+local function AtHome()
 	local layout = K.Layout.Get(KEY)
 	local element = K.Layout.Element(KEY)
 	local default = element and element.default
+	return layout and default and layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and layout.attachTo == default.attachTo
+end
+
+local function DockMeter(view, s)
 	local anchor = not K.Setup.Layouts.DataBarDock() and not (s.placement == "top" and not Widgets.Medallions()) and s.enabled ~= false and s.dockMeter ~= false and LineMode(s) and not s.menus and K.Layout.Dock.Anchor(METER)
-	if anchor and layout and default and layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and not K.Layout.IsActive() then
+	if anchor and AtHome() and not K.Layout.IsActive() then
 		K.Layout.Dock.Reserve(METER, (view.contentWidth or 0) + Widgets.Snap(view.frame, LABEL_GAP))
-		local width = math.max(1, view.contentWidth or 1)
-		if view.docked == anchor and view.dockWidth == width then return false end
+		local width, pixel = math.max(1, view.contentWidth or 1), K.Scale.Pixel(1)
+		if view.docked == anchor and view.dockWidth == width and view.dockPixel == pixel then return false end
 		local changed = view.docked ~= anchor
+		K.Layout.Dock.Hold(KEY, true)
 		view.frame:ClearAllPoints()
 		Widgets.Point(view.frame, "RIGHT", anchor, "LEFT", -LABEL_GAP, 0)
 		Widgets.Size(view.frame, width, LINE)
-		view.docked, view.dockWidth = anchor, width
+		view.docked, view.dockWidth, view.dockPixel = anchor, width, pixel
 		return changed
 	elseif view.docked then
 		K.Layout.Dock.Reserve(METER, nil)
-		view.docked, view.dockWidth = nil, nil
-		view.frame:ClearAllPoints()
-		view.frame:SetPoint(layout.anchor, K.Scale.Root(), layout.anchor, layout.x, layout.y)
-		view.frame:SetSize(layout.width, layout.height)
+		K.Layout.Dock.Hold(KEY, false)
+		view.docked, view.dockWidth, view.dockPixel = nil, nil, nil
+		K.Layout.Restore(KEY)
 		return true
 	end
 	return false

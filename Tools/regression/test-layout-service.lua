@@ -1,4 +1,4 @@
--- test-layout-service.lua: KstyleUI.Layout's registry: Register, Elements, Get, Set, per-profile saving, re-application, shown rules, opacity, undo and Layout Mode sessions.
+-- test-layout-service.lua: KstyleUI.Layout's registry: Register, Elements, Get, Set, per-profile saving, re-application, shown rules, opacity, undo, Layout Mode sessions and a docked guest's hold.
 local W = dofile("Tools/regression/widget_env.lua")
 local CoreEnv = W.CoreEnv
 
@@ -810,6 +810,27 @@ do
 	assert(frame:IsShown() == true, "an element off Layout's screen still shows with a target")
 	env.SetTarget(false)
 	assert(frame:IsShown() == false, "and hides without one")
+end
+
+-- A docked guest's element keeps the size and place its dock gives it until it lets go; its strata still applies --------
+
+do
+	local env, K = New()
+	local Layout = K.Layout
+	local frame = Element(K, "Test.Guest", { label = "Guest", resizable = true, minWidth = 20, maxWidth = 400, minHeight = 10, maxHeight = 90 })
+	local host = CreateFrameFor(K)
+	Layout.Dock.Hold("Test.Guest", true)
+	frame:ClearAllPoints()
+	frame:SetPoint("RIGHT", host, "LEFT", -6, 0)
+	frame:SetSize(80, 12)
+	Layout.Update("Test.Guest", { width = 240, strata = "HIGH" })
+	Layout.Refresh("Test.Guest")
+	assert(select(2, frame:GetPoint(1)) == host and frame:GetWidth() == 80 and frame:GetHeight() == 12, "Layout leaves a held element where its dock put it")
+	assert(frame:GetFrameStrata() == "HIGH", "while its strata still applies")
+	Layout.Dock.Hold("Test.Guest", false)
+	Layout.Restore("Test.Guest")
+	assert(select(2, frame:GetPoint(1)) == K.Scale.Root() and near(frame:GetWidth(), 240), "letting go and restoring gives Layout the place and size back")
+	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
 -- Layout Mode's own settings are declared for the settings window -----------------------------------------------------

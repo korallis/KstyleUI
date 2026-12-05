@@ -845,8 +845,20 @@ local function OwnSize(el, frame, f, pixel)
 	return w, h
 end
 
+local function ApplyStrata(el)
+	local s = el.settings
+	if el.strataSet or s.strata ~= el.default.strata then
+		el.strataSet = true
+		el.frame:SetFrameStrata(s.strata)
+	end
+end
+
 local function ApplyGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
+	if el.docked then
+		ApplyStrata(el)
+		return
+	end
 	if not Placeable(el, s) then
 		LogOnce(el.key .. ":unplaceable", format("%s has no anchor, offset or size to place it by; it stays where it is", el.key))
 		return
@@ -891,10 +903,7 @@ local function ApplyGeometry(el, quiet)
 			C_Timer.After(0, RestyleWidgets)
 		end
 	end
-	if el.strataSet or s.strata ~= el.default.strata then
-		el.strataSet = true
-		frame:SetFrameStrata(s.strata)
-	end
+	ApplyStrata(el)
 	el.placing = false
 end
 
@@ -1323,7 +1332,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 		if el.driver and type(UnregisterStateDriver) == "function" and MayMove(el.frame) then
 			UnregisterStateDriver(el.frame, "visibility")
 		end
-		el.driver, el.hidden, el.alphaSet, el.strataSet = nil, false, false, false
+		el.driver, el.hidden, el.alphaSet, el.strataSet, el.docked = nil, false, false, false, nil
 		Watch.ResetHover(el)
 		el.appliedScale, el.snapWidth, el.snapHeight = nil, nil, nil
 		byFrame[el.frame] = nil
@@ -1732,6 +1741,7 @@ function Layout.Enter()
 	history:Clear()
 	Watch.Update()
 	Layout.Rest.Listen()
+	Layout.Dock.ChangedAll()
 	Mode("Show")
 	Log(format("entered Layout Mode with %d elements", #order))
 	return true
@@ -1743,6 +1753,7 @@ local function Close()
 	Watch.Update()
 	Layout.Rest.Listen()
 	Mode("Hide", Watch.InCombat())
+	Layout.Dock.ChangedAll()
 end
 
 function Layout.Exit(save)
