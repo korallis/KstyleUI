@@ -443,7 +443,7 @@ env.RunTimers()
 s.now = 2000
 player("Player-1-24")
 env.FireEvent("INSPECT_READY", "Player-1-24")
-local levels = upvalue(ns.Units.Decorate, "levels")
+local levels = upvalue(ns.Inspect.Level, "levels")
 assert(levels and levels["Player-1-24"] and not levels["Player-1-22"], "levels older than the refresh age leave the cache")
 
 -- An unanswered inspect stops listening when Item level or the module turns off, and once its answer is overdue.
