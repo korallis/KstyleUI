@@ -873,11 +873,12 @@ function Object:GetFrameLevel()
 	return self._parent and self._parent:GetFrameLevel() + 1 or 0
 end
 
--- A frame with no strata of its own draws in its parent's, and one with no parent in MEDIUM, as the renderer draws it,
--- so GetFrameStrata never answers nil (SimpleFrameAPIDocumentation.lua at 9dc84f0: strata, Nilable = false; FrameUtil.lua's
--- SetParentMaintainRenderLayering saves the strata around SetParent because the frame would take the new parent's).
+-- GetFrameStrata never answers nil (SimpleFrameAPIDocumentation.lua at 9dc84f0: strata, Nilable = false). The answer follows
+-- the renderer's model, which the pinned source does not spell out: a frame's own strata, else its nearest ancestor's, else
+-- MEDIUM. FrameUtil.lua's SetParentMaintainRenderLayering, saving a strata across SetParent, is consistent with it. Only the
+-- layers the renderer ranks count as a frame's own, so the stub and the renderer never disagree.
 local STRATA = { WORLD = true, BACKGROUND = true, LOW = true, MEDIUM = true, HIGH = true, DIALOG = true, FULLSCREEN = true,
-	FULLSCREEN_DIALOG = true, TOOLTIP = true, BLIZZARD = true }
+	FULLSCREEN_DIALOG = true, TOOLTIP = true }
 function Object:GetFrameStrata()
 	local frame = self
 	while frame do

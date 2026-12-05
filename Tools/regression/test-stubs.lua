@@ -124,8 +124,8 @@ assert(#regions == 2 and regions[1] == made and regions[2] == text, "GetRegions 
 local kids = { parent:GetChildren() }
 assert(#kids == 1 and kids[1] == kid, "GetChildren lists the frames made with the frame as parent")
 
--- A frame's strata is its own, else its parent's, else MEDIUM, so GetFrameStrata never answers nil, as in the game, and a
--- strata saved to restore later is a real layer. Reading it records no call on the ancestors it walks.
+-- GetFrameStrata never answers nil, as in the game, so a strata saved to restore later is a real layer. It follows the
+-- renderer's model: a frame's own strata, else its parent's, else MEDIUM. Reading it records no call on the ancestors it walks.
 assert(env.CreateFrame("Frame"):GetFrameStrata() == "MEDIUM", "a frame with no parent and no strata draws in MEDIUM")
 assert(kid:GetFrameStrata() == "MEDIUM", "a frame with no strata of its own draws in its parent's")
 parent:SetFrameStrata("LOW")
