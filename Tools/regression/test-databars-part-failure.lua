@@ -292,6 +292,45 @@ for _, how in ipairs({ "late", "early" }) do
 	env.RunTimers()
 end
 
+-- Lockdown already on at login, the fixture the reload-in-combat tests hold (the client's order is not yet checked on
+-- Forever; see test-unitframes-castbar-combat-reload.lua): Data Bars starts inside the lockdown, where a strip that throws
+-- cannot be hidden. Standing on its own under Frames, it stays live exactly while it shows, and when the fight ends it is
+-- hidden and leaves the layout. Data Bars runs on.
+for _, how in ipairs({ "late", "early" }) do
+	local label = "Strip at a login in combat (" .. how .. ")"
+	local saved = { version = 51, account = { setupSeen = true }, profiles = { Default = {
+		HudStyle = { style = "frames" }, DataBars = { enabled = true },
+	} } }
+	local env, K, ns = D.New({ enable = false, saved = saved, setup = function(e)
+		-- Made before any addon's frame, so it sees PLAYER_LOGIN first: the part is wrapped and the fight on before Modules starts Data Bars.
+		local first = e.CreateFrame("Frame")
+		first:RegisterEvent("PLAYER_LOGIN")
+		first:SetScript("OnEvent", function()
+			local part = e._addons.KstyleUI_DataBars.parts[3]
+			local enable = part.Enable
+			part.Enable = function(...)
+				if how == "early" then
+					error("injected data bars part failure: Strip")
+				end
+				enable(...)
+				error("injected data bars part failure: Strip")
+			end
+			e.SetCombat(true)
+		end)
+	end })
+	local function Shown()
+		return ns.Strip.view ~= nil and ns.Strip.view.frame:IsShown()
+	end
+	env.RunTimers()
+	assert(env.InCombatLockdown() and K.Modules.IsRunning("DataBars"), label .. ": Data Bars starts in the fight")
+	assert(#env._errors == 1 and Errors(env):find("injected data bars part failure: Strip", 1, true), label .. ": the error is reported: " .. Errors(env))
+	assert(Shown() == (how == "late") and K.Layout.Live("databars.strip") == Shown(), label .. ": in the fight the strip is live exactly while it shows")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not Shown() and K.Layout.Live("databars.strip") == false, label .. ": after the fight the strip is hidden and not live")
+	assert(K.Modules.IsRunning("DataBars") and #env._errors == 1, label .. ": Data Bars runs on: " .. Errors(env))
+end
+
 -- The plan's case: the bars register their quest experience events, then throw. Those events are released, the bars
 -- stay hidden through their own events, and the strip after them still draws and updates its gold on a money event.
 do
