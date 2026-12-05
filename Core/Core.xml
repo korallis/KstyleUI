@@ -20,6 +20,8 @@
 	<Script file="Combat.lua"/>
 	<Script file="Specialization.lua"/>
 	<Script file="Interrupt.lua"/>
+	<Script file="Travel.lua"/>
+	<Script file="TravelItems.lua"/>
 	<Script file="Safe.lua"/>
 	<Script file="DevTest.lua"/>
 	<Script file="DevTestEditMode.lua"/>

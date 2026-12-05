@@ -1742,8 +1742,6 @@ function modules.databars(opts)
 	})
 	env.RunTimers()
 	D.W.Settle(env)
-	dofile("Tools/regression/load_files.lua")({ "KstyleUI_ActionBars/TravelData.lua" }, env)
-	ns.Strip.Refresh()
 	local scene = build(env, opts)
 	if portraitNote then
 		scene.log[#scene.log + 1] = portraitNote

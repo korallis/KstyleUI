@@ -484,10 +484,17 @@ if isFrames then
 	write("strip.brokerPlugin", "Bagnon")
 	for _, entry in ipairs(s.modules) do entry.shown = entry.id ~= "reagents"; entry.zone = entry.id == "time" and "centre" or (entry.id == "spec" or entry.id == "location") and "left" or "right" end
 	write("strip.modules", s.modules)
-	for _, width in ipairs({ 400, 0 }) do
+	-- With an unread Hearthstone ("-- --") every readout fits at the automatic width; a read one ("ready Stormwind") sends the broker to the tooltip.
+	local bind, start = game.bind, game.start
+	for _, case in ipairs({ { 400, false, "broker" }, { 0, false, "" }, { 0, true, "broker" } }) do
+		local width, read, waits = case[1], case[2], case[3]
+		game.bind, game.start = read and bind or nil, read and start or nil
 		write("strip.locationWidth", width > 0 and "manual" or "auto")
 		write("strip.locationMaxWidth", math.max(60, width))
 		write("strip.brokerWidth", width)
+		ns.Strip.Refresh()
+		env.RunTimers()
+		eq(text("hearth"), read and "ready Stormwind" or "-- --")
 		local cx, _, cw = Scene.Rect(env, item("time").button)
 		for _, entry in ipairs(s.modules) do
 			if entry.zone ~= "centre" and shown(entry.id) then
@@ -495,9 +502,11 @@ if isFrames then
 				assert(left + w <= cx or left >= cx + cw, entry.id .. " overlaps the centre clock at width " .. width .. ": " .. left .. " to " .. left + w)
 			end
 		end
-		local waiting = false
-		for _, readout in pairs(ns.Strip.view.items) do waiting = waiting or readout.hiddenReadouts ~= nil end
-		assert(waiting == (width > 0), "only the readouts that do not fit wait in a tooltip")
+		local waiting = {}
+		for _, readout in pairs(ns.Strip.view.items) do
+			for _, id in ipairs(readout.hiddenReadouts or {}) do waiting[#waiting + 1] = id end
+		end
+		eq(table.concat(waiting, ","), waits, "only the readouts that do not fit wait in a tooltip")
 	end
 else
 	write("strip.placement", "rail")

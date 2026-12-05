@@ -57,10 +57,8 @@ local env, K, ns = D.New({
 	end,
 })
 x.club = 1
-K.Safe.Side(K).travelData = {
-	Hearth = function() return "Stormwind", x.cool end,
-	Read = function() return { { { kind = "item", id = 6948, name = "Hearthstone" }, { kind = "spell", id = 556, name = "Astral Recall" } }, { { kind = "spell", id = 3561, name = "Teleport: Stormwind" } }, {} } end,
-}
+K.Travel.Hearth = function() return "Stormwind", x.cool end
+K.Travel.Read = function() return { { { kind = "item", id = 6948, name = "Hearthstone" }, { kind = "spell", id = 556, name = "Astral Recall" } }, { { kind = "spell", id = 3561, name = "Teleport: Stormwind" } }, {} } end
 
 local function write(key, value) assert(K.Options.Write("DataBars", key, value) ~= false, key); env.RunTimers() end
 local function item(id) return ns.Strip.view.items[id] end
@@ -269,7 +267,7 @@ eq(choices[1].label, "None")
 eq(choices[2].value, "item:6948", "the Hearthstone is a choice for other clicks")
 eq(choices[4].value, "spell:3561")
 eq(ns.Readouts.TravelChoices("hearthLeft")[2].value, "spell:556", "the left click lists the Hearthstone as its default only")
-local travel, scans = K.Safe.Side(K).travelData, 0
+local travel, scans = K.Travel, 0
 local read = travel.Read
 travel.Read = function() scans = scans + 1 return read() end
 local function lists() for _, key in ipairs({ "Left", "Right", "Middle" }) do K.Options.Row("DataBars", "strip.hearth" .. key).options() end end
