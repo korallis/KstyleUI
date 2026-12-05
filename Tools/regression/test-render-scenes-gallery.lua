@@ -12,7 +12,7 @@ local galleryScenes = L.galleryScenes(function(name)
 	return name:match("^gallery_skins_") == nil and name ~= "gallery_groupframes"
 end)
 assert(#galleryScenes >= 1, "at least one gallery scene")
-local galleryItems = {}
+local galleryItems, barCrops = {}, nil
 -- Only the widget checks below read a scene's items; keeping every scene's would hold most of the heap live, so
 -- the collector could not reclaim the finished scenes and the test would peak over its 4096 MB.
 local function keepsItems(name)
@@ -43,6 +43,22 @@ for _, name in ipairs(galleryScenes) do
 	end
 	if keepsItems(name) then
 		galleryItems[name] = scene.items
+	end
+	if name == "gallery_actionbars" then
+		barCrops = scene.frames
+	end
+end
+
+-- The bars gallery's captions describe the Medallions bars and its profile names that style, so a run under
+-- RENDER_HUD_STYLE=Frames crops the same frames in the same places.
+do
+	local style = rawget(_G, "RENDER_HUD_STYLE")
+	rawset(_G, "RENDER_HUD_STYLE", "Frames")
+	local frames = check("gallery_actionbars", dofile("Tools/render/scenes/gallery_actionbars.lua")()).frames
+	rawset(_G, "RENDER_HUD_STYLE", style)
+	assert(barCrops and #frames == #barCrops, "gallery_actionbars under Frames lists the same frames")
+	for i, frame in ipairs(frames) do
+		assert(frame.name == barCrops[i].name and table.concat(frame.rect, ",") == table.concat(barCrops[i].rect, ","), "gallery_actionbars under Frames crops " .. frame.name .. " where the default run does")
 	end
 end
 L.globs({ partial = true })
