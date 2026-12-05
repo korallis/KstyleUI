@@ -34,6 +34,20 @@ local function Accent()
 	return Settings.Accent()
 end
 
+local function NotePlaced(slot)
+	if not slot.button:IsVisible() then
+		slot.placedHidden = true
+	end
+end
+
+local function DrawOnShow(button)
+	local slot = bySlotButton[button]
+	if slot and slot.placedHidden then
+		slot.placedHidden = not Widgets.MayMove(button) or nil
+		Widgets.ReanchorWhenMovable(button)
+	end
+end
+
 local function PlaceIcon(slot)
 	local button = slot.button
 	if not Widgets.MayMove(button) then
@@ -52,6 +66,7 @@ local function PlaceIcon(slot)
 	else
 		slot.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset - offset)
 	end
+	NotePlaced(slot)
 end
 
 local function EdgeColor(slot)
@@ -200,6 +215,13 @@ local function NewMark(slot)
 	return setmetatable({ texture = texture, mask = mask, pulse = pulse, playing = false }, Mark)
 end
 
+local function PlaceMark(slot)
+	local button, inset = slot.button, Widgets.Snap(slot.button, TEXT_INSET)
+	slot.mark:ClearAllPoints()
+	slot.mark:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
+	NotePlaced(slot)
+end
+
 local function Place(slot)
 	local button, list = slot.button, slot.list
 	local inset = Widgets.Snap(button, TEXT_INSET)
@@ -229,8 +251,7 @@ local function Place(slot)
 		text:SetPoint("RIGHT", button, "RIGHT", -Widgets.Snap(button, LIST_FIGURE_ROOM), 0)
 	end
 	if slot.mark then
-		slot.mark:ClearAllPoints()
-		slot.mark:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
+		PlaceMark(slot)
 	end
 	slot.count:ClearAllPoints()
 	slot.level:ClearAllPoints()
@@ -240,6 +261,24 @@ local function Place(slot)
 	else
 		slot.count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -figure, figure)
 		slot.level:SetPoint(corner, button, corner, figure, separate and -figure or figure)
+	end
+end
+
+local function PlaceJunk(slot)
+	local button, junk = slot.button, slot.junk
+	local inset, size = Widgets.Snap(button, TEXT_INSET), Widgets.Snap(button, JUNK_SIZE)
+	junk:SetSize(size, size)
+	junk:ClearAllPoints()
+	junk:SetPoint("TOPRIGHT", button, slot.list and "TOPLEFT" or "TOPRIGHT", slot.list and slot.height - inset or -inset, -inset)
+	NotePlaced(slot)
+end
+
+local function ShowJunk(slot, shown)
+	if not shown then
+		slot.junk:Hide()
+	elseif not slot.junk:IsShown() then
+		slot.junk:Show()
+		PlaceJunk(slot)
 	end
 end
 
@@ -253,12 +292,8 @@ function Slot.Layout(slot, size, force, height)
 	Widgets.Size(button, size, slot.height)
 	slot.inset = Widgets.Border(button) * ICON_INSET_LINES
 	slot.placedOffset = nil
-	local inset = Widgets.Snap(button, TEXT_INSET)
 	Place(slot)
-	local junkSize = Widgets.Snap(button, JUNK_SIZE)
-	slot.junk:SetSize(junkSize, junkSize)
-	slot.junk:ClearAllPoints()
-	slot.junk:SetPoint("TOPRIGHT", button, slot.list and "TOPLEFT" or "TOPRIGHT", slot.list and slot.height - inset or -inset, -inset)
+	PlaceJunk(slot)
 	slot.chrome:Restyle()
 	Slot.Paint(slot)
 end
@@ -294,6 +329,9 @@ local function Region(slot, key, on)
 	if region and slot[key .. "On"] ~= on then
 		slot[key .. "On"] = on
 		region:SetShown(on)
+		if on and key == "mark" then
+			PlaceMark(slot)
+		end
 	end
 	return region
 end
@@ -345,7 +383,7 @@ function Slot.Update(slot, record, level, match, packed, extra, shownCount)
 	else
 		slot.level:Hide()
 	end
-	slot.junk:SetShown(not empty and record.junk == true and Settings.Get("showJunk"))
+	ShowJunk(slot, not empty and record.junk == true and Settings.Get("showJunk"))
 	if extra or slot.labeled then
 		extra = extra or NONE
 		if extra.bind or slot.bind then
@@ -533,6 +571,7 @@ function Slot.New(parent, id, opts)
 	bySlotButton[button] = slot
 	button:HookScript("OnEnter", OnEnter)
 	button:HookScript("OnLeave", OnLeave)
+	button:HookScript("OnShow", DrawOnShow)
 	button:HookScript("OnMouseDown", OnMouseDown)
 	button:HookScript("OnMouseUp", OnMouseUp)
 	if opts.pin then

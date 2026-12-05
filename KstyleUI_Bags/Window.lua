@@ -1206,8 +1206,8 @@ function Window:Open()
 	if self.spec.views then
 		self.view, self.only = Settings.Get("openTo"), nil
 	end
-	self:Refresh()
 	self.panel:Open()
+	self:Refresh()
 end
 
 function Window:Close()

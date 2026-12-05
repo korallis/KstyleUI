@@ -47,7 +47,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Preview.lua` | The settings window's live preview |
 | `Module.lua` | Registers the module, its settings page and preview, its events and callbacks, and its `/kstyle test` check; follows the interface style |
 
-Tests: `Tools/regression/test-bags-data.lua`, `test-bags-window.lua`, `test-bags-hooks.lua`, `test-bags-bank.lua`, `test-bags-junk.lua`, `test-bags-alts.lua` (counts, tooltips and the picker's read-only view) and `test-bags-gamepad.lua`, and `test-bags-grouping.lua` (the groups, packed empties, merged and picked-up counts, and a regroup that waits for combat), which load the module through `Tools/regression/bags_env.lua`, a fake inventory with Blizzard's open and close functions.
+Tests: `Tools/regression/test-bags-data.lua`, `test-bags-window.lua`, `test-bags-hooks.lua`, `test-bags-bank.lua`, `test-bags-junk.lua`, `test-bags-alts.lua` (counts, tooltips and the picker's read-only view) and `test-bags-gamepad.lua`, and `test-bags-grouping.lua` (the groups, packed empties, merged and picked-up counts, and a regroup that waits for combat), `test-bags-first-show.lua` (every texture draws on each open and bag change), which load the module through `Tools/regression/bags_env.lua`, a fake inventory with Blizzard's open and close functions.
 
 ## The bag window
 
@@ -141,6 +141,8 @@ The window follows Blizzard's own bag functions, so every key binding, the bag b
 `Safe.HideBlizzard` reparents `ContainerFrameCombinedBags` and `ContainerFrameContainer`, which holds the single bag frames `ContainerFrame1` and up, to a hidden frame. Blizzard keeps opening and closing them there, unseen.
 
 When the window closes by its close button or Escape, `Blizzard.Release` hides each Blizzard bag frame that is shown but not visible, so Blizzard's state matches the window and the next key press opens the bags at once.
+
+In game a texture anchored while it or a parent was hidden is not drawn when it shows (AGENTS.md's Draw on first show). So `Window:Open` shows the panel before it lays the window out, and a slot whose icon or junk dot was placed while its button was hidden (every slot at login, a slot laid out after a restyle or a bag change while closed, or before it shows while the window is open) re-anchors its undrawn textures the next time it shows (`Widgets.ReanchorWhenMovable`), then never again until it is placed hidden once more; a button that may not move in combat keeps that mark until its own textures can be re-anchored, so a window closed before combat ends still draws when it opens after. The junk dot and the reagent bag marker are placed when they turn on. The panel's own title cap and close glyph repair themselves (`Core/Widgets`). `Tools/regression/test-bags-first-show.lua` holds it.
 
 ## Combat
 

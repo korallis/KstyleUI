@@ -98,6 +98,7 @@ do
 	assert(reagent.button:GetParent():GetParent() == win.sections[3].grid, "reagent slots move to their row")
 	write(env, K, "separateReagents", false)
 	assert(#win.sections[3].order == 0 and reagent.button:GetParent():GetParent() == win.sections[1].grid and shown(reagent.mark), "turning it off restores the shared grid")
+	assert(reagent.mark:IsVisible() and reagent.mark:IsRectValid(), "back in the shared grid, the marker draws: a mark placed while hidden is not drawn when it shows")
 	write(env, K, "reagentMark", false)
 	assert(not shown(reagent.mark))
 	clean(env, K)
