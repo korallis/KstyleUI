@@ -170,6 +170,7 @@ function Style.New(parent, kind)
 	view.discInner = disc:CreateTexture(nil, "BORDER", nil, 1)
 	view.discInner:SetTexture((Tokens.Texture("diamond")))
 	disc:Hide()
+	disc:HookScript("OnShow", Widgets.Reanchor)
 
 	local top = CreateFrame("Frame", nil, parent)
 	top:SetFrameLevel(base + LEVEL_TEXT)
@@ -610,11 +611,11 @@ local function LumenTexts(view, g)
 			Centre(view, view.caption, "RIGHT", parent, "TOPLEFT", cap.x + cap.w, cap)
 			view.caption:SetJustifyH("RIGHT")
 			local rule = view.capRule
+			rule:Show()
 			rule:ClearAllPoints()
 			rule:SetPoint("LEFT", view.capLabel, "RIGHT", Snap(view, RULE_GAP), 0)
 			rule:SetPoint("RIGHT", view.caption, "LEFT", -Snap(view, RULE_GAP), 0)
 			rule:SetHeight(Widgets.Border(parent))
-			rule:Show()
 		else
 			view.capLabel:Hide()
 			view.caption:Hide()
@@ -641,11 +642,11 @@ local function PlaceScrim(view, g)
 	end
 	local r, gg, b = Tokens.Color("black")
 	scrim:SetVertexColor(r, gg, b, pad[3])
+	scrim:Show()
 	scrim:ClearAllPoints()
 	scrim:SetPoint("CENTER", view.parent, "TOPLEFT", Snap(view, g.glass.x + g.glass.w / 2), -Snap(view, g.glass.y + g.glass.h / 2))
 	local padY = view.kind == "boss" and math.min(pad[2], view.s.gap / 2) or pad[2]
 	scrim:SetSize(Snap(view, g.glass.w + 2 * pad[1]), Snap(view, g.glass.h + 2 * padY))
-	scrim:Show()
 end
 
 local function LayoutLumen(view, g, s)

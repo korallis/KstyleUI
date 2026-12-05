@@ -115,6 +115,7 @@ function Widgets.Medallion(parent)
 	m.low:SetBlendMode("ADD")
 	m.low:SetAllPoints(m.lowFrame)
 	m.lowFrame:Hide()
+	m.lowFrame:HookScript("OnShow", Widgets.Reanchor)
 	m.pulse = NewPulse(m.lowFrame)
 	m.plaque = CreateFrame("Frame", nil, m)
 	m.plaqueArt = m.plaque:CreateTexture(nil, "BACKGROUND")
@@ -132,6 +133,16 @@ function Widgets.Medallion(parent)
 	return m
 end
 
+local function AnchorSheen(self)
+	self.sheen:ClearAllPoints()
+	self.sheen:SetPoint("CENTER", self.portrait, "CENTER", -self.sheenSide, 0)
+end
+
+local function ShowSheen(self)
+	self.sheen:Show()
+	if not self.sheen:IsRectValid() then AnchorSheen(self) end
+end
+
 function Medallion:Layout(size, plaqueSide)
 	self.size, self.plaqueSide = size, plaqueSide
 	local level = self:GetFrameLevel()
@@ -141,9 +152,9 @@ function Medallion:Layout(size, plaqueSide)
 	self.portrait:SetSize(inner, inner)
 	local spread = Snap(self, size * (self.cleanLow and LOW_SPREAD or OLD_LOW_SPREAD))
 	self.lowFrame:SetSize(spread, spread)
-	self.sheen:ClearAllPoints()
+	self.sheenSide = inner
 	self.sheen:SetSize(inner, inner)
-	self.sheen:SetPoint("CENTER", self.portrait, "CENTER", -inner, 0)
+	AnchorSheen(self)
 	self.sheenAnim.move:SetOffset(2 * inner, 0)
 	if not plaqueSide then
 		self.plaque:Hide()
@@ -232,7 +243,7 @@ end
 local function SheenParts(self)
 	if not self.sheenStart then
 		self.sheenStart = function()
-			self.sheen:Show()
+			ShowSheen(self)
 			self.sheenAnim:Play()
 		end
 		self.sheenStop = function()
@@ -256,7 +267,11 @@ function Medallion:Sheen(on)
 		return
 	end
 	local want = on == true and Allows("ambient")
-	self.sheen:SetShown(want)
+	if want then
+		ShowSheen(self)
+	else
+		self.sheen:Hide()
+	end
 	if want and not self.sheenAnim:IsPlaying() then
 		self.sheenAnim:Play()
 	elseif not want then

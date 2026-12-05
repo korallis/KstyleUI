@@ -518,7 +518,7 @@ A fed crown's stacks reach it only through Blizzard's aura slots, whose buttons 
 | `Sheen(on)` | A 1.75 s translation across the portrait every 5 s, off under reduced motion. |
 | `FlipIn()` | A 0.18 s scale from 5% width at full alpha; nothing when motion is off. |
 
-No part runs Lua per frame: the curve, the pulse, the sheen and the flip are all engine work. `Widgets.LowHealthCurve()` is the same 40% step curve `UnitBar` uses for its red fill.
+No part runs Lua per frame: the curve, the pulse, the sheen and the flip are all engine work. The sheen and the low-health ring are laid out while hidden, and in game a texture anchored while hidden was not drawn when it showed, so the sheen is anchored again when it shows with an invalid rect and the ring's frame re-anchors it each time it shows (`Reanchor`). `Widgets.LowHealthCurve()` is the same 40% step curve `UnitBar` uses for its red fill.
 
 ## Popup and Confirm
 
