@@ -19,7 +19,7 @@ end
 local function Check(env, K, want, when)
 	env.RunTimers()
 	eq(K.Layout.Get(KEY).strata, want, when .. ": the Strata setting")
-	eq(K.Layout.Element(KEY).frame:GetFrameStrata() or "MEDIUM", want, when .. ": the layer the bar draws in")
+	eq(K.Layout.Element(KEY).frame:GetFrameStrata(), want, when .. ": the layer the bar draws in")
 end
 
 local function Choose(env, K, strata)

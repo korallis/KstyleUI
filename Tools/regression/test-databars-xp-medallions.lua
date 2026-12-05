@@ -6,16 +6,7 @@ local function eq(got, want, what)
 	assert(got == want, what .. ": expected " .. tostring(want) .. ", got " .. tostring(got))
 end
 
--- Frames start in the MEDIUM strata, as the game's do, so going back to Frames has a layer to restore.
-local function GameStrata(e)
-	local create = e.CreateFrame
-	e.CreateFrame = function(...)
-		local frame = create(...)
-		if frame and frame.SetFrameStrata and frame:GetFrameStrata() == nil then frame:SetFrameStrata("MEDIUM") end
-		return frame
-	end
-end
-local env, K, ns, game = D.New({ game = { level = 11, xp = 3400, xpMax = 10000, rested = 1400 }, setup = GameStrata })
+local env, K, ns, game = D.New({ game = { level = 11, xp = 3400, xpMax = 10000, rested = 1400 } })
 local xp, rep = ns.Bars.views.xp, ns.Bars.views.rep
 local flat = K.Tokens.Texture("barFlat")
 local DOT = " \194\183 "
