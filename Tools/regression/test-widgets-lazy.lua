@@ -236,7 +236,7 @@ end
 same(exercise(false), exercise(true), "medallions slot")
 same(card(false), card(true), "medallions card")
 
-do
+local function protectedFirstCombatShow(restrictedWhileShown)
 	local env, K = W.New()
 	local owner = env.CreateFrame("Button", nil, K.Scale.Root(), "SecureActionButtonTemplate")
 	owner.IsProtected = function() return true end
@@ -248,17 +248,27 @@ do
 	for _, method in ipairs({ "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetSize", "SetScale", "SetParent", "SetFrameLevel" }) do
 		owner[method] = function() error("protected frame mutation during combat: " .. method) end
 	end
+	if restrictedWhileShown then
+		env.RestrictAnchoring(owner)
+	end
 	owner._shown = true
 	owner:GetScript("OnShow")(owner)
 	chrome:SetFillRGBA(0.2, 0.3, 0.4, 0.5)
 	assert(count(env) == before and W.SameColor(chrome.fill[5], 0.2, 0.3, 0.4, 0.5), "first combat show must reuse the prepared art without touching its protected owner")
+	if restrictedWhileShown then
+		env.RestrictAnchoring(owner, false)
+	end
 	env.SetCombat(false)
 	env.RunTimers()
 	for _, region in ipairs({ owner:GetRegions() }) do
 		assert(not (region._type == "Texture" and region:IsVisible() and not region:IsRectValid()),
-			"the prepared art, laid out while its protected owner was hidden, is anchored again once combat ends, with no further hide and show")
+			"the prepared art, laid out while its protected owner was hidden, is anchored again once combat ends, with no further hide and show"
+			.. (restrictedWhileShown and ", though its anchoring was restricted when it showed" or ""))
 	end
 end
+
+protectedFirstCombatShow(false)
+protectedFirstCombatShow(true)
 
 do
 	local original, measured = dofile, nil
