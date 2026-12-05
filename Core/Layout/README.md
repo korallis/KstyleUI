@@ -203,7 +203,7 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 
 | Function | Behaviour |
 | --- | --- |
-| `Dock.Offer(key, host)` | The host registers `host.Anchor()`, which returns the region a guest sits against while the dock is open and `nil` while it is not (the meter: its rate, while the card's cap shows), and `host.Reserve(width)`, which makes room for a guest `width` units wide, or gives the room back for `nil` (the meter: its title). Offering again replaces the host. |
+| `Dock.Offer(key, host)` | The host registers `host.Anchor()`, which returns the region a guest sits against while the dock is open and `nil` while it is not (the meter: its rate, while the card's cap shows), and `host.Reserve(width)`, which makes room for a guest `width` units wide, or gives the room back for `nil` (the meter: its title). A key has one host, which offers once, when it is built (the damage card does); a second offer would replace the first without giving its room back. |
 | `Dock.Anchor(key) -> region` or `nil` | The host's anchor now, or `nil` when nothing offers that key. |
 | `Dock.Reserve(key, width)` | Passes the guest's width, or `nil`, to the host. |
 | `Dock.Changed(key)` | The host calls it when the dock may have opened, closed or moved (the meter: after each fit and whenever its card shows or hides); Core fires `DockChanged(key)` through `KstyleUI.Callbacks`, and each guest asks again. |
