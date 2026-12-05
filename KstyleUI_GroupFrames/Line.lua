@@ -413,33 +413,12 @@ local function Face(f)
 	ns.Names.Apply(f)
 end
 
-local function Shown(f)
-	local shown = f:IsVisible()
-	return not Unit.IsSecret(shown) and shown == true
-end
-
-local function OnShow(f)
-	if f.lineStale then
-		f.lineStale = nil
-		Widgets.Reanchor(f)
-	end
-end
-
-local function Settle(f)
-	if not f.lineHooked then
-		f.lineHooked = true
-		f:HookScript("OnShow", OnShow)
-	end
-	f.lineStale = not Shown(f) or nil
-end
-
 local function Applied(f, parts)
 	if not parts.line then
 		if f.lineOn then
 			f.lineOn = nil
 			HaloOff(f)
 			Recase(f)
-			f.lineStale = not Shown(f) or nil
 		end
 		return
 	end
@@ -451,6 +430,5 @@ local function Applied(f, parts)
 	Face(f)
 	Recase(f)
 	HaloOn(f, parts.portrait)
-	Settle(f)
 end
 Style.appliers[#Style.appliers + 1] = Applied
