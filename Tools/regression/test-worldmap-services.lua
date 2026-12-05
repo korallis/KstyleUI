@@ -249,6 +249,23 @@ assert(Saved("reagent")["72"], "reagents that arrive with MERCHANT_UPDATE record
 M.S.Show(map)
 assert(Shown() > 0, "the first map open pins what was recorded before it")
 
+-- Bankers standing side by side draw overlapping pins. The pins follow the saved keys' order, never the table's hash
+-- order, so the stack is the same in every session and a newly recorded banker never reshuffles the others.
+local function PinNames()
+	local names = {}
+	for _, each in ipairs(Services.pins) do if each:IsShown() then names[#names + 1] = each.row.name end end
+	return table.concat(names, ",")
+end
+K.Store.Account().mapServices = {}
+for _, id in ipairs({ 3320, 3309, 4550, 2456, 3318, 4549, 2455 }) do
+	Visit("Banker " .. id, id, 320, 300, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8)
+end
+local stack = "Banker 2455,Banker 2456,Banker 3309,Banker 3318,Banker 3320,Banker 4549,Banker 4550"
+assert(PinNames() == stack, "overlapping pins stack in the saved keys' order, got " .. PinNames())
+Visit("Banker 3000", 3000, 320, 300, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8)
+assert(PinNames() == "Banker 2455,Banker 2456,Banker 3000,Banker 3309,Banker 3318,Banker 3320,Banker 4549,Banker 4550",
+	"a newly recorded banker takes its place in the stack without moving the others, got " .. PinNames())
+
 for _, api in ipairs({ "C_PlayerInteractionManager", "C_Item", "UnitGUID", "CanMerchantRepair", "GetMerchantItemID" }) do env[api] = nil end
 Visit("Keeper", nil, 300, 300, "GOSSIP_SHOW", nil, { binder = true })
 Visit("Smith", nil, 300, 300, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 5, { repair = true, items = { 17030 } })

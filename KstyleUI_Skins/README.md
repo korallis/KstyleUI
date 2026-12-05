@@ -79,7 +79,10 @@ data is shipped or guessed.
 Recorded services of the player's faction on a zone or city map draw as small
 diamonds in the route's style, coloured by kind; one NPC within 30 yards that
 offers several services is one pin whose tooltip lists them; a click routes
-there. They draw on map changes while the map is shown; a visit behind the
+there. Pins are built in the saved keys' order (`List` sorts them), never in the
+saved table's hash order, so pins that overlap, such as bankers standing side by
+side, stack the same way in every session and a newly recorded NPC never
+reshuffles the others. They draw on map changes while the map is shown; a visit behind the
 closed map waits for it to open, and the one hook on `OnCanvasScaleChanged`
 only resizes and re-anchors the shown pins from their saved projection. An
 empty search lists six "Nearest ..." rows; typing a service puts its row first.
