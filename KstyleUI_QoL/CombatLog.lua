@@ -1,4 +1,4 @@
--- CombatLog.lua: the combat log inside chosen instances: on in a matching instance and off on leaving it, after a 30-second grace while the delay is on; a hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline. It listens for instance changes only while the switch is on; the chores part in Chores.lua runs ns.SyncCombatLog at the same point of each start, stop and setting change as before the split.
+-- CombatLog.lua: the combat log inside chosen instances: on in a matching instance and off on leaving it, after a 30-second grace while the delay is on; a hook on LoggingCombat hands the log back to the player once anyone else starts or stops it, a log the player stops inside an instance while the switch is on stays off until they leave it or the switch is turned on again, and the log's grace keeps its first deadline. It listens for instance changes only while the switch is on. It is a QoL part of its own: it starts and stops with QoL, before container opening and the transforms, and a setting change checks the log again only when the setting is the log's own.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -6,6 +6,7 @@ local K, L = ns.K, ns.L
 local OWNER = "QoL.combatlog"
 local EVENTS = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }
 local LOG_GRACE = 30
+local KEYS = { autoLog = true, autoLogWhere = true, autoLogDelay = true }
 
 local logging, hooked = false, false
 local visit, declined
@@ -63,10 +64,19 @@ local function Check(now)
 	end
 end
 
-function ns.SyncCombatLog()
+local function Sync()
 	local on = ns.running and ns.Get("autoLog")
 	for _, event in ipairs(EVENTS) do
 		if on then K.Events.Register(OWNER, event, Check) else K.Events.Unregister(OWNER, event) end
 	end
 	if logging or declined or ns.Get("autoLog") then Check() end
 end
+
+ns.AddPart({
+	name = "combatlog",
+	Start = Sync,
+	Stop = Sync,
+	Setting = function(key)
+		if key == nil or KEYS[key] then Sync() end
+	end,
+})
