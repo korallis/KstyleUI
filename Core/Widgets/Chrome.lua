@@ -4,7 +4,7 @@ local _, ns = ...
 local Widgets, Tokens, Scale = ns.Widgets, ns.Tokens, ns.Scale
 local Kit = Widgets.ChromeKit
 local NewTexture, NewSlice, MaterializeSlice, SliceCoords = Kit.NewTexture, Kit.NewSlice, Kit.MaterializeSlice, Kit.SliceCoords
-local SnapIn, ReanchorRegion, Undrawn, previews = Kit.SnapIn, Kit.ReanchorRegion, Kit.Undrawn, Kit.Previews
+local SnapIn, ReanchorRegion, MaybeUndrawn, previews = Kit.SnapIn, Kit.ReanchorRegion, Kit.MaybeUndrawn, Kit.Previews
 local RINGS, SURFACE_ALPHA, TEXELS = Kit.RINGS, Kit.SURFACE_ALPHA, Widgets.TEXTURE_TEXELS
 local IsSecret, PaintSlice = Widgets.IsSecret, Widgets.PaintSlice
 local abs, floor, log, max, min = math.abs, math.floor, math.log, math.max, math.min
@@ -346,33 +346,33 @@ function Chrome:ReanchorAll()
 	end
 end
 
-local function SliceUndrawn(slice)
+local function SliceMaybeUndrawn(slice)
 	if type(slice) ~= "table" or rawget(slice, "pending") then
 		return false
 	end
 	for i = 1, 9 do
 		local region = rawget(slice, i)
-		if region and Undrawn(region) then
+		if region and MaybeUndrawn(region) then
 			return true
 		end
 	end
 	return false
 end
 
-function Chrome:Undrawn(pieces)
+function Chrome:MaybeUndrawn(pieces)
 	if pieces then
-		return SliceUndrawn(pieces)
+		return SliceMaybeUndrawn(pieces)
 	end
 	for _, key in ipairs(CHROME_PIECES) do
-		if self[key] and SliceUndrawn(self[key]) then
+		if self[key] and SliceMaybeUndrawn(self[key]) then
 			return true
 		end
 	end
-	return self.grain ~= nil and Undrawn(self.grain) == true
+	return self.grain ~= nil and MaybeUndrawn(self.grain) == true
 end
 
 function Chrome:Reanchor(pieces)
-	if self.released or self.onAuraButton or not OwnerVisible(self.owner) or not self:Undrawn(pieces) then
+	if self.released or self.onAuraButton or not OwnerVisible(self.owner) or not self:MaybeUndrawn(pieces) then
 		return
 	end
 	if not Widgets.MayMove(self.owner) then

@@ -2035,8 +2035,16 @@ local function Shown(region)
 	return not IsSecret(shown) and shown == true
 end
 
+local function ShownTexture(region)
+	return Shown(region) and Kind(region) == "Texture"
+end
+
 local function Undrawn(region)
-	return Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid()
+	return ShownTexture(region) and not Widgets.Restricted(region) and not region:IsRectValid()
+end
+
+local function MaybeUndrawn(region)
+	return ShownTexture(region) and (Widgets.Restricted(region) or not region:IsRectValid())
 end
 
 local function ReanchorRegion(region)
@@ -2197,7 +2205,7 @@ Widgets.ChromeKit = {
 	SliceCoords = SliceCoords,
 	SnapIn = SnapIn,
 	ReanchorRegion = ReanchorRegion,
-	Undrawn = Undrawn,
+	MaybeUndrawn = MaybeUndrawn,
 	Previews = previews,
 	RINGS = RINGS,
 	SURFACE_ALPHA = SURFACE_ALPHA,
