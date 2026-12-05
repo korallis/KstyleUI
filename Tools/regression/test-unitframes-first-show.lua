@@ -138,7 +138,8 @@ do
 	env.SetCombat(true)
 	frame:ClearAllPoints()
 	own:SetPoint("CENTER")
-	assert(#env._blockedAnchors == 2, "in combat the model records anchoring a protected frame and its own texture: " .. #env._blockedAnchors)
+	local recorded = table.concat(env._blockedAnchors, " ")
+	assert(recorded == "Frame:ClearAllPoints Texture:SetPoint", "in combat the model records anchoring a protected frame and its own texture: " .. recorded)
 	env.SetCombat(false)
 end
 print("ok unitframes first show: the player's frame at login and every frame the unit watch shows draw each texture, also after a restyle while hidden, in and out of combat with nothing the game blocks, at every motion level")
