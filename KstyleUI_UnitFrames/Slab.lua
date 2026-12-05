@@ -14,7 +14,6 @@ local LEVEL_MEDAL, LEVEL_FIT = 3, 7
 local TEXT_GAP = 4
 local SHEEN = { player = true, target = true }
 local DOCK, DOCK_UNDER, DOCK_SHORT, DOCK_H = { player = 1, target = -1 }, 20, 40, 16
-local HOME = { "anchor", "x", "y", "width", "height", "scale", "attachTo" }
 
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
@@ -173,21 +172,8 @@ function Slab.Caption(view)
 	NameLine(view, g)
 end
 
-local function Home(key, bar)
-	local el = K.Layout and K.Layout.Element and K.Layout.Element(key)
-	if not (el and el.settings and el.default) then return bar == true end
-	if bar and not el.frame:IsShown() then return false end
-	for _, field in ipairs(HOME) do
-		local a, b = el.settings[field], el.default[field]
-		if a ~= b and not (type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.5) then return false end
-	end
-	return true
-end
-
 local function Docked(view)
-	local bars = K.Store.Module("ActionBars") or {}
-	return DOCK[view.kind] ~= nil and view.s.fittedSlabs and K.HudStyle.Current() == "medallions" and bars.enabled ~= false and bars.crest ~= false
-		and K.Setup.Layouts.SlabJoined(bars) and bars.extraBarsApplied ~= "rows" and bars.extraBarsApplied ~= "fives" and Home(Settings.ELEMENTS[view.kind]) and Home("actionbars.bar1", true) and Home("actionbars.bar2", true) or false
+	return DOCK[view.kind] ~= nil and view.s.fittedSlabs and K.Layout.Dock.AtHome(Settings.ELEMENTS[view.kind]) == true and K.Layout.Dock.SlabOpen()
 end
 
 local function Dock(view, g)
