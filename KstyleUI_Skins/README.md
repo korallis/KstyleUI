@@ -44,9 +44,13 @@ Left-clicking a native entrance, flight or map-link pin keeps Blizzard's own
 super-track toggle and draws or clears our route without adding a waypoint.
 Selecting a result on another map changes the map only out of combat; combat keeps the current map
 to avoid Blizzard's protected pin setup. The sibling route
-card uses the quest card's chrome and fonts. Its dotted straight line redraws
-when the player or map changes; distance is in yards and time is approximate at
-7 yd/s on foot or 14 yd/s mounted. Terrain may block that line; road routing comes later.
+card uses the quest card's chrome and fonts. When **Follow roads** (on by default) is on
+and roads, flights and boats connect (`WorldMapRoads.lua`), the line follows them, dotted
+along roads and dashed off road (over 60 yd) and on a flight, boat, zeppelin or tram leg, and the time is the route's own estimate
+with each leg's travel and wait. Otherwise it is a dashed straight line, which terrain
+may block, timed at 7 yd/s on foot or 14 yd/s mounted. It redraws when the player
+moves, mounts or changes map, or **Follow roads** or **Travel stops** changes; distance
+is in yards.
 No event reports the player moving, so while the open map shows a route one
 `C_Timer.NewTicker` reads the position every 0.25 s (`Follow`), never an
 `OnUpdate`; closing the map (the panel's `OnHide`), clearing the route or turning

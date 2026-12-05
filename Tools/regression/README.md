@@ -12,7 +12,7 @@ bash Tools/regression/run-all.sh test-layout-tag-budget.lua     # explicit files
 
 To see a failing test's full output, run that test alone, for example `lua5.1 Tools/regression/test-taint-scan.lua`.
 
-Run the tests from the root of a git checkout. `test-fs.lua`, `test-lua-runtime.lua`, `test-lua-source.lua` and `test-shell-guard.lua` read the files git tracks through `fs.tracked` (`git ls-files`). In a `git archive` export or a copied tree, below the root of another clone, or without git on PATH, they fail with an error that says which.
+Run the tests from the root of a git checkout. `test-fs.lua`, `test-lua-runtime.lua`, `test-lua-source.lua` and `test-shell-guard.lua` read the files git tracks through `fs.tracked` (`git ls-files`). In a `git archive` export or a copied tree, below the root of another clone, or without git on PATH, they fail with an error that says which. Because they scan every tracked Lua file (the shell guard skips `Tools/regression/fixtures/`), `test-shell-guard.lua` and `test-lua-source.lua` judge any new or changed test file too (the shell only through `fs.lua`, no `io.lines` or `io.input`, and `io.open` only with a literal binary mode), and `gate.sh` in its default fast mode runs no tests: run both by hand before pushing a change under `Tools/`.
 
 ## HUD reach gate
 
