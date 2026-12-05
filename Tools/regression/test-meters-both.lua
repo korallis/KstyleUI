@@ -1,4 +1,4 @@
--- test-meters-both.lua: DPS and manual meter choices pair separate cards, threat at the slot width beside damage, across styles, layouts and screens; a threat card moved, attached or resized out of the pair keeps the place and size Layout gives it.
+-- test-meters-both.lua: DPS and manual meter choices pair separate cards, threat at the slot width beside damage, across styles, layouts and screens; a threat card moved, attached or resized out of the pair keeps the place and size Layout gives it; Layout Mode opening takes threat out of the pair, and closing it, by hand or for combat, pairs it again.
 local M = dofile("Tools/regression/meters_env.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
 
@@ -128,6 +128,26 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840
 			env.RunTimers()
 			Paired(ns, "threat detached again")
 			assert(K.Layout.Enter())
+			Placed(K, ns, "Layout Mode opening")
+			local left, bottom, width, height = K.Layout.Rect("meters.threat")
+			K.Layout.Preview("meters.threat", left - 100, bottom, width, height)
+			K.Layout.Restore("meters.threat")
+			Placed(K, ns, "a cancelled threat drag in Layout Mode")
+			K.Layout.Exit(true)
+			Paired(ns, "Layout Mode closing")
+			assert(K.Layout.Enter())
+			K.Layout.Update("meters.threat", { attachTo = "meters.damage", side = "above" })
+			K.Layout.Update("meters.threat", { attachTo = "" })
+			Placed(K, ns, "threat attached and detached in Layout Mode")
+			K.Layout.Exit(true)
+			Paired(ns, "Layout Mode closing after a detach")
+			assert(K.Layout.Enter())
+			env.SetCombat(true)
+			Paired(ns, "combat closing Layout Mode")
+			env.SetCombat(false)
+			env.RunTimers()
+			Paired(ns, "after that combat")
+			assert(K.Layout.Enter())
 			K.Layout.Update("meters.threat", { width = 260, height = 150 })
 			env.RunTimers()
 			Placed(K, ns, "resizing the paired threat in Layout Mode")
@@ -139,5 +159,28 @@ for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840
 			Paired(ns, "threat reset after the resize")
 		end
 	end
+end
+do
+	local env, K, ns = M.New({ saved = { version = 38, profiles = { Default = { Meters = { followRole = false } } } }, setup = function(e) e._group.size = 5 end })
+	M.Enable(env, K)
+	M.Write(env, K, "damage.shown", true)
+	M.Write(env, K, "threat.shown", true)
+	env.RunTimers()
+	local x = K.Layout.Get("meters.threat").x
+	K.Layout.Update("meters.threat", { x = x - 50, width = ns.SLOT_WIDTH, height = ns.Damage.holder:GetHeight() })
+	K.Layout.Update("meters.threat", { x = x })
+	env.RunTimers()
+	Paired(ns, "threat whose own size is the pair's size")
+	ns.Damage.list:Finish(5)
+	ns.Threat.list:Finish(0)
+	local shared = ns.Threat.list.panel:GetHeight()
+	assert(K.Layout.Enter())
+	env.RunTimers()
+	Placed(K, ns, "Layout Mode opening with threat at the pair's size")
+	assert(ns.Threat.list.panel:GetHeight() < shared and ns.Threat.list.panel:GetHeight() == ns.Threat.list.fitHeight,
+		"threat out of the pair fits its own rows, not the damage card's: " .. ns.Threat.list.panel:GetHeight() .. " of " .. shared)
+	K.Layout.Exit(true)
+	Paired(ns, "Layout Mode closing with threat at the pair's size")
+	assert(ns.Threat.list.panel:GetHeight() == ns.Damage.list.panel:GetHeight(), "paired again, threat takes the damage card's height")
 end
 print("DPS and manual meter choices ok: both styles, 3 layouts, 7 screens")
