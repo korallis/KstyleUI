@@ -274,6 +274,7 @@ Birg.SECRET_SOURCES = {
 
 Birg.SECRET_FILES = {
 	"Core/Callbacks.lua",
+	"Core/Layout/Dock.lua",
 	"Core/Layout/Layout.lua",
 	"Core/Layout/Rest.lua",
 	"Core/Layout/Watch.lua",
@@ -389,6 +390,7 @@ Birg.SECRET_NEW_FILES = {
 }
 
 Birg.SECRET_SPLIT_FILES = {
+	["Core/Layout/Dock.lua"] = true,
 	["Core/Layout/Watch.lua"] = true,
 	["Core/Migrations.lua"] = true,
 	["Core/Setup/EditModeWrite.lua"] = true,
