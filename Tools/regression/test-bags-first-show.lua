@@ -1,4 +1,4 @@
--- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect.
+-- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), also when the window closes before combat ends, every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect.
 local B = dofile("Tools/regression/bags_env.lua")
 local W, Item = B.W, B.Item
 
@@ -98,6 +98,17 @@ for _, compact in ipairs({ false, true }) do
 	env.SetCombat(false)
 	env.RunTimers()
 	Drawn(env, K, ns, layout .. ", a first open in combat, once combat ends")
+
+	env, K, ns = New(compact)
+	W.Lockdown(env, SecureButtons(ns))
+	env.SetCombat(true)
+	Toggle(env)
+	Toggle(env)
+	env.SetCombat(false)
+	env.RunTimers()
+	Toggle(env)
+	assert(#env._blockedAnchors == 0, layout .. ", opened and closed in combat: the game blocks " .. #env._blockedAnchors .. " anchoring calls")
+	Drawn(env, K, ns, layout .. ", opened and closed in combat, then reopened after it")
 end
 
 print("bags first show ok")

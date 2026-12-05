@@ -43,7 +43,7 @@ end
 local function DrawOnShow(button)
 	local slot = bySlotButton[button]
 	if slot and slot.placedHidden then
-		slot.placedHidden = nil
+		slot.placedHidden = not Widgets.MayMove(button) or nil
 		Widgets.ReanchorWhenMovable(button)
 	end
 end
@@ -215,6 +215,13 @@ local function NewMark(slot)
 	return setmetatable({ texture = texture, mask = mask, pulse = pulse, playing = false }, Mark)
 end
 
+local function PlaceMark(slot)
+	local button, inset = slot.button, Widgets.Snap(slot.button, TEXT_INSET)
+	slot.mark:ClearAllPoints()
+	slot.mark:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
+	NotePlaced(slot)
+end
+
 local function Place(slot)
 	local button, list = slot.button, slot.list
 	local inset = Widgets.Snap(button, TEXT_INSET)
@@ -244,8 +251,7 @@ local function Place(slot)
 		text:SetPoint("RIGHT", button, "RIGHT", -Widgets.Snap(button, LIST_FIGURE_ROOM), 0)
 	end
 	if slot.mark then
-		slot.mark:ClearAllPoints()
-		slot.mark:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
+		PlaceMark(slot)
 	end
 	slot.count:ClearAllPoints()
 	slot.level:ClearAllPoints()
@@ -325,6 +331,9 @@ local function Region(slot, key, on)
 	if region and slot[key .. "On"] ~= on then
 		slot[key .. "On"] = on
 		region:SetShown(on)
+		if on and key == "mark" then
+			PlaceMark(slot)
+		end
 	end
 	return region
 end
