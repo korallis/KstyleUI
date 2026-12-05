@@ -44,7 +44,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Threat.lua` | The threat meter |
 | `DamageSkin.lua` | The restyle of Blizzard's Damage Meter windows and their spell breakdown windows |
 | `Sessions.lua` | The fights in `C_DamageMeter`: the session a window's fight switch names (`Sessions.Fight`, and `Sessions.Previous` for the last fight), its sources and a source's spells (`Sessions.Session`, `Sessions.Source`), and their rank by the meter's amount (`Sessions.Rank`). No frames. |
-| `Damage.lua` | The damage meter windows (the main one and the optional second), their fight segments, spell lists and reports to chat, and the choice between them and the restyle |
+| `Damage.lua` | The damage meter windows (the main one and the optional second): the fight segment and spell lists they show from `Sessions.lua`'s reads, their reports to chat, and the choice between them and the restyle |
 | `Timer.lua` | The standalone combat timer: one ticker that runs only in combat while the time shows |
 | `History.lua` | Spell history: the player's last casts as a strip of icons and as a card of the meter's rows |
 | `Preview.lua` | The settings window's live preview; in a pane too narrow for two meters side by side (under 248 units each) the damage sample sits over the threat sample |
