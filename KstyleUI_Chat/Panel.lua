@@ -740,9 +740,9 @@ local function Paint(settings)
 	end
 	SyncHeader()
 	local shade = state.shade
+	Widgets.ShowSlice(shade, bare)
 	Shade()
 	Widgets.ColorSlice(shade, Widgets.Rgba("black", SHADE_ALPHA * (state.factor or 1)))
-	Widgets.ShowSlice(shade, bare)
 	glass.copy:Paint()
 	glass.plus:Paint()
 	Panel.Rest()
