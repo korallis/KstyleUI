@@ -1,4 +1,4 @@
--- test-travel-reads.lua: the data bar's Hearthstone readout and travel click choices and the crest's travel read one inventory with Data Bars alone, Action Bars alone and both loaded, and nothing reads it while both are off.
+-- test-travel-reads.lua: the data bar's Hearthstone readout and travel click choices and the crest's travel read one inventory with Data Bars alone, Action Bars alone and both loaded, and while both are off nothing reads it until the player opens a travel click list.
 local D = dofile("Tools/regression/databars_env.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
@@ -126,6 +126,10 @@ do
 	env.RunTimers()
 	assert(not K.Modules.IsEnabled("ActionBars") and not K.Modules.IsEnabled("DataBars"))
 	assert(next(calls) == nil, "both consumers off read no travel inventory, bind location or cooldown")
+	for _ = 1, 2 do
+		for _, click in ipairs({ "hearthLeft", "hearthRight", "hearthMiddle" }) do Values(K, click) end
+	end
+	eq(calls.GetContainerItemInfo, 3, "opening the Data Bars travel click lists reads the three carried bag slots once, as the player asks for them")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
 
