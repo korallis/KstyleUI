@@ -1,4 +1,4 @@
--- Dock.lua: Layout.Dock, the docks one HUD element offers another: the host registers the region a guest may sit against and how it makes room there, says when that may have changed, and each guest decides for itself whether to dock; and whether the Medallions action slab takes the fitted unit slabs' arms.
+-- Dock.lua: Layout.Dock, the docks one HUD element offers another: the host registers the region a guest may sit against and how it makes room there, says when that may have changed, and each guest decides for itself whether to dock and holds its element out of Layout's placement while docked; and whether the Medallions action slab takes the fitted unit slabs' arms.
 local _, ns = ...
 
 local Layout = ns.Layout
@@ -30,6 +30,19 @@ end
 
 function Dock.Changed(key)
 	ns.Callbacks.Fire("DockChanged", key)
+end
+
+function Dock.ChangedAll()
+	for key in pairs(hosts) do
+		Dock.Changed(key)
+	end
+end
+
+function Dock.Hold(key, docked)
+	local el = Layout.Element(key)
+	if el then
+		el.docked = docked == true or nil
+	end
 end
 
 function Dock.AtHome(key)

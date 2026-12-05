@@ -1,22 +1,55 @@
--- test-rails-meter-docking.lua: the data strip docks beside the meter title, stays through a meter resize, leaves whenever the card is not shown or Meters turns off (in and out of combat) and docks again when it shows, and custom strip positions remain movable.
+-- test-rails-meter-docking.lua: the data strip docks beside the meter title at login and whichever module starts first, stays through a meter resize and anything that places it again, leaves whenever the card is not shown, Layout Mode is open, the strip is attached or Meters or Data Bars turns off (in and out of combat) for the place Layout gives it, and docks again when it can; custom strip positions remain movable.
 local M = dofile("Tools/regression/meters_env.lua")
 local D = dofile("Tools/regression/databars_env.lua")
 local Load = dofile("Tools/regression/load_files.lua")
-local env, K, meters = M.New({ setup = function(e)
-	D.Game(e)
-	D.Blizzard(e)
-	D.Menus(e)
-end })
-Load(D.Files(), env)
-K.Options.Write("DataBars", "strip.menus", false)
-K.Options.Write("DataBars", "strip.placement", "rail")
-K.Modules.Enable("DataBars")
-M.Enable(env, K)
-env.RunTimers()
-M.W.Settle(env)
-local strip = env._addons.KstyleUI_DataBars.Strip
-strip.Refresh()
-local view, meter = strip.view, meters.Damage.list
+local Geometry = dofile("Tools/regression/geometry.lua")
+local env, K, meters, strip, view, meter
+
+local function Start(metersFirst)
+	env, K, meters = M.New({ setup = function(e)
+		D.Game(e)
+		D.Blizzard(e)
+		D.Menus(e)
+	end })
+	Load(D.Files(), env)
+	K.Options.Write("DataBars", "strip.menus", false)
+	K.Options.Write("DataBars", "strip.placement", "rail")
+	if metersFirst then
+		M.Enable(env, K)
+		K.Modules.Enable("DataBars")
+	else
+		K.Modules.Enable("DataBars")
+		M.Enable(env, K)
+	end
+	env.RunTimers()
+	M.W.Settle(env)
+	strip = env._addons.KstyleUI_DataBars.Strip
+	view, meter = strip.view, meters.Damage.list
+end
+
+local function Login()
+	env, K = M.W.New({
+		boot = false,
+		saved = { version = 51, account = { setupSeen = true }, profiles = { Default = {
+			Meters = { enabled = true, followRole = false },
+			DataBars = { enabled = true, strip = { menus = false, placement = "rail" } },
+		} } },
+		setup = function(e)
+			M.Game(e, {})
+			D.Game(e)
+			D.Blizzard(e)
+			D.Menus(e)
+		end,
+	})
+	Load(M.Files(), env)
+	Load(D.Files(), env)
+	M.W.CoreEnv.Boot(env)
+	env.RunTimers()
+	M.W.Settle(env)
+	meters = env._addons.KstyleUI_Meters
+	strip = env._addons.KstyleUI_DataBars.Strip
+	view, meter = strip.view, meters.Damage.list
+end
 
 local function docked(what)
 	local from, target, to = view.frame:GetPoint(1)
@@ -24,12 +57,14 @@ local function docked(what)
 	assert(meter.stripReserve == view.contentWidth + K.Widgets.Snap(view.frame, 6), what .. ": the title gives the strip its width")
 end
 local function released(what)
-	local from, target, to, x, y = view.frame:GetPoint(1)
-	local place = K.Layout.Get("databars.strip")
 	assert(view.docked == nil and meter.stripReserve == nil, what .. ": the title room is given back")
-	assert(target == K.Scale.Root() and from == place.anchor and to == place.anchor and x == place.x and y == place.y, what .. ": the strip returns to its own place")
+	local rect = assert(Geometry.Rect(view.frame, K.Scale.Root()))
+	local left, bottom, width, height = K.Layout.Rect("databars.strip")
+	assert(math.abs(rect.left - left) < 0.01 and math.abs(rect.bottom - bottom) < 0.01 and math.abs(rect.right - rect.left - width) < 0.01 and math.abs(rect.top - rect.bottom - height) < 0.01,
+		what .. ": the strip returns to the place Layout gives it")
 end
 
+Start(false)
 docked("the default data strip")
 meter:SetRest("123 DPS")
 assert(meter.column:GetAlpha() == 1 and meter.column:IsVisible() and meter.column:GetText() == "123 DPS", "docking must preserve the visible meter rate")
@@ -64,6 +99,33 @@ assert(meter.column:GetAlpha() == 1, "moving the strip restores the meter's own 
 
 K.Layout.Reset("databars.strip")
 docked("resetting the strip's place")
+K.Layout.Update("databars.strip", { attachTo = "meters.threat", side = "above" })
+released("attaching the strip at its default x and y")
+K.Options.Write("Meters", "damage.title", false)
+released("hiding the title while attached")
+K.Options.Write("Meters", "damage.title", true)
+released("showing the title while attached")
+K.Layout.Update("databars.strip", { attachTo = "" })
+docked("detaching the strip")
+K.Options.Write("Appearance", "worldText", not K.Appearance.Get("worldText"))
+env.RunTimers()
+docked("a readability change")
+K.Options.Write("Appearance", "uiScale", 0.6)
+env.RunTimers()
+docked("a smaller Interface size")
+assert(view.frame:GetHeight() == K.Widgets.Snap(view.frame, 12), "the docked strip's line height snaps at the new size")
+K.Options.Write("Appearance", "uiScale", 1)
+env.RunTimers()
+docked("the Interface size back")
+assert(view.frame:GetHeight() == K.Widgets.Snap(view.frame, 12), "and snaps again")
+K.Layout.Enter()
+released("opening Layout Mode")
+local left, bottom, width, height = K.Layout.Rect("databars.strip")
+K.Layout.Preview("databars.strip", left - 100, bottom, width, height)
+K.Layout.Restore("databars.strip")
+released("cancelling a drag in Layout Mode")
+K.Layout.Exit(true)
+docked("closing Layout Mode")
 K.Layout.Update("meters.damage", { width = 300 })
 env.RunTimers()
 M.W.Settle(env)
@@ -109,5 +171,34 @@ M.Disable(env, K)
 released("turning Meters off")
 M.Enable(env, K)
 docked("turning Meters on")
+K.Modules.Disable("DataBars")
+env.RunTimers()
+assert(meter.stripReserve == nil and not view.frame:IsShown(), "turning Data Bars off gives the title room back")
+K.Modules.Enable("DataBars")
+env.RunTimers()
+docked("turning Data Bars on while Meters runs")
+assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+
+Start(true)
+docked("Meters started before Data Bars")
+K.Modules.Disable("DataBars")
+env.RunTimers()
+K.Modules.Enable("DataBars")
+env.RunTimers()
+docked("Data Bars off and on after Meters started first")
+assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+
+Login()
+docked("logging in with both modules on")
+K.Layout.Update("databars.strip", { matchWidth = true, link = { width = "meters.threat" } })
+docked("the strip's width matched to the threat meter")
+K.Layout.Update("meters.threat", { width = 301 })
+env.RunTimers()
+docked("resizing the threat meter it matches")
+K.Layout.Update("databars.strip", { attachTo = "meters.threat", side = "above" })
+released("attaching the matched strip")
+local _, _, stripWidth = K.Layout.Rect("databars.strip")
+local _, _, threatWidth = K.Layout.Rect("meters.threat")
+assert(math.abs(stripWidth - threatWidth) < 0.01, "the released strip takes the threat meter's width")
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("meter cap docking ok")
