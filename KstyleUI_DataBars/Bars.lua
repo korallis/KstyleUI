@@ -267,6 +267,26 @@ function Bars.Quest(view, s, info)
 	quest:Show()
 end
 
+local function Footprint(key)
+	local layouts = K.Setup and K.Setup.Layouts
+	local element = layouts and layouts.Element(key)
+	if element then
+		return element.width, element.height, element.label, layouts.Default(key)
+	end
+	ns.LogOnce("footprint:" .. key, key .. " has no footprint in Setup.Layouts; using the fallback size and position")
+	return FALLBACK_WIDTH, FALLBACK_HEIGHT, key, { anchor = FALLBACK_POSITION.anchor, x = FALLBACK_POSITION.x, y = FALLBACK_POSITION.y }
+end
+
+local function Register(view)
+	local key = view.def.key
+	local width, height, label, position = Footprint(key)
+	view.holder:SetSize(width, height)
+	K.Layout.Register(view.holder, key, position, {
+		label = label, module = ns.MODULE, resizable = true,
+		minWidth = MIN_SIZE, minHeight = MIN_SIZE, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
+	})
+end
+
 local function Style(view, s)
 	local fill, track = view.fill, view.track
 	local orientation = s.orientation == "VERTICAL" and "VERTICAL" or "HORIZONTAL"
@@ -325,13 +345,6 @@ local function Style(view, s)
 	LayoutTicks(view, s)
 	Font.Caption(view.text, s, view.def.id == "xp" and s.medal)
 	PlaceText(view, s.textPosition, s.medal)
-	if view.def.id == "xp" and s.medal and not view.lowered then
-		view.lowered = view.holder:GetFrameStrata()
-		view.holder:SetFrameStrata(SLAB_STRATA)
-	elseif view.lowered and not s.medal then
-		view.holder:SetFrameStrata(view.lowered)
-		view.lowered = nil
-	end
 end
 
 function Bars.PaintValues(view, s, info, instant)
@@ -471,28 +484,23 @@ function Bars.NewView(parent, def)
 	return view
 end
 
-local function Footprint(key)
-	local layouts = K.Setup and K.Setup.Layouts
-	local element = layouts and layouts.Element(key)
-	if element then
-		return element.width, element.height, element.label, layouts.Default(key)
+local function Lower(view, lowered)
+	if lowered == view.lowered then
+		return
 	end
-	ns.LogOnce("footprint:" .. key, key .. " has no footprint in Setup.Layouts; using the fallback size and position")
-	return FALLBACK_WIDTH, FALLBACK_HEIGHT, key, { anchor = FALLBACK_POSITION.anchor, x = FALLBACK_POSITION.x, y = FALLBACK_POSITION.y }
+	view.lowered = lowered
+	view.holder:SetFrameStrata(lowered and SLAB_STRATA or view.strata)
+	Register(view)
 end
 
 local function Build(def)
 	local view = Bars.NewView(K.Scale.Root(), def)
 	local holder = view.holder
-	local width, height, label, position = Footprint(def.key)
-	holder:SetSize(width, height)
 	holder:EnableMouse(true)
 	holder:HookScript("OnEnter", OnEnter)
 	holder:HookScript("OnLeave", OnLeave)
-	K.Layout.Register(holder, def.key, position, {
-		label = label, module = ns.MODULE, resizable = true,
-		minWidth = MIN_SIZE, minHeight = MIN_SIZE, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
-	})
+	view.strata, view.lowered = holder:GetFrameStrata(), false
+	Register(view)
 	Bars.views[def.id] = view
 	return view
 end
@@ -503,6 +511,7 @@ function Bars.Update(id, instant)
 		return
 	end
 	local s = Settings(view)
+	Lower(view, view.def.id == "xp" and s.medal == true)
 	local info, why = view.def.read()
 	if info and id == "honor" and s.show == "pvp" and not Sources.InPvP() then
 		info, why = nil, "not in PvP"

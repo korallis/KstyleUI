@@ -93,7 +93,7 @@ LEE-20 (2026-11-09, "let the picture win") replaced the old four-unit segmented 
 | `<bar>.fontSize` | 11 for experience (the Medallions instrument caption), 9 (the `caption` size) for the others | 6 to 24, times the Appearance page's text size |
 | `<bar>.outline` | `WORLD` for XP, `OUTLINE` for the others | `WORLD` (an outline with the kit's shadow, the world layer), `NONE` (a soft shadow), `OUTLINE` or `THICKOUTLINE` |
 
-Layout gives each bar its shown rule, position, size, opacity and strata.
+Layout gives each bar its shown rule, position, size, opacity and strata. Under Medallions the experience strip draws in the Low layer, under the slab's frames; under Frames it keeps the layer it was made in. `Bars.Update` registers the strip again whenever it changes layer, at login and on a HUD style switch, after setting the layer and its `Setup.Layouts` footprint size, so Layout's default strata and size are the ones it draws with: Elements > Experience bar > Strata reads Low on the slab from login on, a chosen layer applies over it, and Reset gives Low back (`test-databars-xp-strata`). Bars 1 and 2 need no hand-off: Layout places the strip from the slab on every restyle (`Layouts.ActionBarPlace`), so it follows them when they split, join or change button size, whichever module starts first (`test-databars-xp-slab`).
 
 ## Data bar readouts
 
