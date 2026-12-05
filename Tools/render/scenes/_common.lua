@@ -322,7 +322,8 @@ function Common.ChatSettings(env, K)
 	-- as the game keeps them while the player is logged out of voice chat (VoiceToggleButton.lua:17-21), from before
 	-- the settings so the column is laid out without them, as the game's OnHide reflow leaves it.
 	if os.getenv("RENDER_CHAT_SETTINGS") then
-		for name, rgb in pairs({ QuickJoinToastButton = { 0.25, 0.6, 1 }, ChatFrameChannelButton = { 0.95, 0.7, 0.2 }, ChatFrameMenuButton = { 0.4, 0.85, 0.4 } }) do
+		for _, button in ipairs({ { "QuickJoinToastButton", { 0.25, 0.6, 1 } }, { "ChatFrameMenuButton", { 0.4, 0.85, 0.4 } }, { "ChatFrameChannelButton", { 0.95, 0.7, 0.2 } } }) do
+			local name, rgb = button[1], button[2]
 			local tile = env[name] and env[name]:CreateTexture(nil, "ARTWORK")
 			if tile then
 				tile:SetAllPoints(env[name])
