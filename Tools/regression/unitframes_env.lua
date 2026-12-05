@@ -733,45 +733,22 @@ end
 U.KINDS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "boss" }
 
 -- Lockdown(env, ns) models combat lockdown for the unit frames. In game a secure button and every frame above it report
--- protected, and in lockdown the game blocks anchoring a protected frame or a region one owns (docs/ORNAMENT-SPEC.md,
--- Combat lockdown). It marks each view's button and the frames above it protected (their IsProtected is U.Protected) and,
--- while InCombatLockdown is true, records each anchoring call the game would block in env._blockedAnchors.
-local ANCHORING = { SetPoint = true, SetAllPoints = true, ClearAllPoints = true, SetSize = true, SetWidth = true, SetHeight = true }
-local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
-function U.Protected()
-	return true, true
-end
-local recording = {}
+-- protected, so it hands each view's button and the frames above it to the widget kit's W.Lockdown, which records each
+-- anchoring call the game would block in env._blockedAnchors while InCombatLockdown is true.
+U.Protected = W.Protected
 
 function U.Lockdown(env, ns)
+	local frames = {}
 	for _, kind in ipairs(U.KINDS) do
 		for _, view in ipairs(ns.Frames.Get(kind).views) do
 			local frame = view.button
 			while frame and frame ~= env.UIParent do
-				frame.IsProtected = U.Protected
+				frames[#frames + 1] = frame
 				frame = frame:GetParent()
 			end
 		end
 	end
-	env._blockedAnchors = {}
-	local meta = getmetatable(env.UIParent)
-	if recording[meta] then return end
-	recording[meta] = true
-	local index = meta.__index
-	meta.__index = function(object, key)
-		local method = index(object, key)
-		if not ANCHORING[key] or type(method) ~= "function" then return method end
-		return function(self, ...)
-			local e = self._env
-			if e and e._blockedAnchors and e.InCombatLockdown() then
-				local owner = REGIONS[self._type] and self._parent or self
-				if owner and rawget(owner, "IsProtected") == U.Protected then
-					e._blockedAnchors[#e._blockedAnchors + 1] = tostring(self._type) .. ":" .. key
-				end
-			end
-			return method(self, ...)
-		end
-	end
+	W.Lockdown(env, frames)
 end
 
 -- DbVersion() -> the saved-data version the core runs at, read from Core/Migrations.lua. A profile saved at the current

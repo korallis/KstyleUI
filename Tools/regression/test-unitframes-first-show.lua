@@ -131,5 +131,15 @@ do
 	assert(not own:IsRectValid() and #env._blockedAnchors == 0, "its own texture waits, with no anchoring the game blocks: " .. tostring(env._blockedAnchors[1]))
 	env.SetCombat(false)
 	assert(own:IsRectValid(), "and draws once combat ends")
+	-- The model itself: Lockdown marks the unit buttons protected, and in combat it records an anchoring call on a
+	-- protected frame or a region one owns, so the checks above that nothing was blocked cannot pass on a silent model.
+	local button = ns.Frames.Get("player").views[1].button
+	assert(rawget(button, "IsProtected") == Protected and rawget(button:GetParent(), "IsProtected") == Protected, "Lockdown marks the player's button and its parent protected")
+	env.SetCombat(true)
+	frame:ClearAllPoints()
+	own:SetPoint("CENTER")
+	local recorded = table.concat(env._blockedAnchors, " ")
+	assert(recorded == "Frame:ClearAllPoints Texture:SetPoint", "in combat the model records anchoring a protected frame and its own texture: " .. recorded)
+	env.SetCombat(false)
 end
 print("ok unitframes first show: the player's frame at login and every frame the unit watch shows draw each texture, also after a restyle while hidden, in and out of combat with nothing the game blocks, at every motion level")
