@@ -2074,20 +2074,32 @@ function Widgets.ReanchorSlice(slice)
 	end
 end
 
-local function ReanchorChildren(frame)
-	for _, child in ipairs({ frame:GetChildren() }) do
-		local kind = not keptOut[child] and Open(child) and Kind(child)
-		if kind and kind ~= "AuraContainer" then
-			local protected = child:IsProtected()
-			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
-		end
+local function ReanchorRegions(...)
+	for i = 1, select("#", ...) do
+		ReanchorRegion((select(i, ...)))
 	end
 end
 
-function Widgets.Reanchor(frame)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		ReanchorRegion(region)
+local function ReanchorChild(child)
+	local kind = not keptOut[child] and Open(child) and Kind(child)
+	if kind and kind ~= "AuraContainer" then
+		local protected = child:IsProtected()
+		if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
 	end
+end
+
+local function ReanchorEachChild(...)
+	for i = 1, select("#", ...) do
+		ReanchorChild((select(i, ...)))
+	end
+end
+
+local function ReanchorChildren(frame)
+	ReanchorEachChild(frame:GetChildren())
+end
+
+function Widgets.Reanchor(frame)
+	ReanchorRegions(frame:GetRegions())
 	ReanchorChildren(frame)
 end
 

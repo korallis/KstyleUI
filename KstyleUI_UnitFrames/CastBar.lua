@@ -167,6 +167,7 @@ local function NewFlash(cb)
 	flash:SetAllPoints(cb.bar)
 	flash:SetFrameLevel(cb.bar:GetFrameLevel() + FLASH_LEVEL)
 	flash:Hide()
+	flash:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 	local wash = flash:CreateTexture(nil, "OVERLAY")
 	wash:SetColorTexture(Tokens.Color("white"))
 	wash:SetBlendMode("ADD")
@@ -312,6 +313,7 @@ local function New(parent, kind, unit)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame.cb = cb
 	frame:Hide()
+	frame:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 	cb.frame = frame
 	local iconFrame = CreateFrame("Frame", nil, frame)
 	cb.iconFrame = iconFrame
@@ -1024,10 +1026,10 @@ local function Latency(cb, channel, startMs, endMs)
 	local start = (reverse == true) ~= (channel == true)
 	local point = vertical and (start and "BOTTOM" or "TOP") or (start and "LEFT" or "RIGHT")
 	local share = math.min(1, ms / (endMs - startMs))
+	cb.latency:Show()
 	cb.latency:ClearAllPoints()
 	cb.latency:SetPoint(point, cb.bar, point)
 	cb.latency:SetSize(vertical and w or w * share, vertical and h * share or h)
-	cb.latency:Show()
 end
 
 function CastBars.Important(cb, spellID, sample)

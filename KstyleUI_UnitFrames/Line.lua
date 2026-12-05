@@ -324,7 +324,7 @@ end
 function Line.Shown(view)
 	if view.lineStale then
 		view.lineStale = nil
-		Widgets.Reanchor(view.parent)
+		Widgets.ReanchorWhenMovable(view.parent)
 	end
 end
 
