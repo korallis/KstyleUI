@@ -77,7 +77,7 @@ same(fs.list(toc), { "Core", "Fix.toc", "Fix_Mod" }, "a remembered listing is no
 same(other.list(toc), { "Core", "Fix.toc", "Fix_Mod" }, "another fs in the same process answers from the same memory")
 fs.tracked(toc .. "/*.lua")
 fs.tracked(toc .. "/*.lua")
-assert(started == 2, "three listings of one folder and two of one pattern start 2 processes, not " .. started)
+assert(started == 3, "three listings of one folder, two of one pattern and the one checkout probe start 3 processes, not " .. started)
 same(fs.list(dir), { "OK", "__MISSING__", "__OK__" }, "the temp folder lists what it holds")
 assert(io.open(dir .. "/late", "wb")):close()
 same(fs.list(dir), { "OK", "__MISSING__", "__OK__", "late" }, "a listing under the temp folder is read again, so it shows a file written since")
@@ -87,32 +87,65 @@ fs.rmtree(dir .. "/made")
 same(fs.list(dir, { dirs = true, allow_empty = true }), {}, "and not a folder removed since")
 other.popen = real
 
-local function printing(lines)
-	fs.popen = function()
+-- printing(replies) makes each command print the lines of the first reply whose text it holds, and others print nothing.
+local function printing(replies)
+	fs.popen = function(command)
+		local out = {}
+		for _, reply in ipairs(replies) do
+			if command:find(reply[1], 1, true) then
+				out = reply[2]
+				break
+			end
+		end
 		local i = 0
 		return {
 			lines = function()
 				return function()
 					i = i + 1
-					return lines[i]
+					return out[i]
 				end
 			end,
 			close = function() end,
 		}
 	end
 end
-printing({ "Core/", "Fix.toc" })
+local OK = "//fs:ok//"
+printing({ { "", { "Core/", "Fix.toc" } } })
 raises(function()
 	fs.list(toc, { allow_empty = true })
 end, "listing " .. toc .. " failed")
-printing({ "Core/", "//fs:missing//x" })
+printing({ { "", { "Core/", "//fs:missing//x" } } })
 raises(function()
 	fs.list(toc, { allow_empty = true })
 end, "failed")
-printing({ "Core/A.lua" })
+
+-- git ls-files: what each place a test can run from answers. Before it lists, fs.tracked asks git where this folder
+-- stands, and anywhere but a checkout's root the error says why the tracked files cannot be read.
+local ROOT, GIT = { "git rev-parse", { "true", "", OK } }, { "git --version", { OK } }
+printing({ { "git ls-files", { "Core/A.lua" } }, ROOT })
 raises(function()
 	fs.tracked("*.lua")
 end, "git ls-files *.lua failed")
+printing({ { "git ls-files", { OK } }, ROOT })
+same(fs.tracked("*.none"), {}, "at a checkout's root a pattern git tracks nothing for lists nothing")
+for _, case in ipairs({
+	{ "a git archive export", {}, { GIT }, "git found no work tree here" },
+	{ "an export unpacked inside another clone", { OK }, { { "git rev-parse", { "true", "export/", OK } } }, "not the root of a git checkout" },
+	{ "an export inside a clone that tracks a file there", { "export/A.lua", OK }, { { "git rev-parse", { "true", "export/", OK } } },
+		"not the root of a git checkout" },
+	{ "the .git folder", {}, { { "git rev-parse", { "false", "", OK } } }, "not the root of a git checkout" },
+	{ "a machine without git", {}, {}, "git did not run" },
+}) do
+	local replies = { { "git ls-files", case[2] } }
+	for _, reply in ipairs(case[3]) do
+		replies[#replies + 1] = reply
+	end
+	printing(replies)
+	local ok, err = pcall(fs.tracked, "*.lua")
+	err = tostring(err)
+	assert(not ok and err:find("git ls-files *.lua cannot list the files git tracks", 1, true) and err:find(case[4], 1, true),
+		"in " .. case[1] .. " the error says " .. case[4] .. ": " .. err)
+end
 fs.popen = other.popen
 
 print("fs ok")

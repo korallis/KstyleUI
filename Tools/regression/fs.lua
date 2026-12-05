@@ -2,7 +2,7 @@
 --
 --   local fs = dofile("Tools/regression/fs.lua")
 --   fs.list(dir, { dirs = true, match = "KstyleUI_*", allow_empty = true }) -> sorted names in dir
---   fs.tracked("*.lua")                                                     -> sorted paths git tracks
+--   fs.tracked("*.lua")                                                     -> sorted paths git tracks; raises outside a git checkout
 --   fs.tmp()                                                                -> this process's own temp folder
 --   fs.popen                                                                -> io.popen; a test may replace it
 --   fs.mkdir(path), fs.rmtree(path)                                         -> only inside fs.tmp()
@@ -138,9 +138,32 @@ function fs.list(dir, opts)
 	return names
 end
 
+-- WHERE[place] -> why git ls-files cannot list this repository's files from here, for each place but the root.
+local WHERE = {
+	outside = "git found no work tree here (a git archive export or a copied tree has no .git; git's own message is above)."
+		.. " Run the test from a clone.",
+	below = "this folder is not the root of a git checkout: it sits inside another one (an export unpacked inside a clone?) or in .git."
+		.. " Run the test from the repository root of a clone.",
+	nogit = "git did not run, so whether this folder is a checkout is unknown. Put git on PATH and run the test from a clone.",
+}
+
+-- checkout() -> where this folder stands for git: "root" of a work tree, "below" its root (or in .git), "outside" any,
+-- or "nogit" when git itself does not run. A process keeps the answer once git has given one.
+local function checkout()
+	local lines, status = remembered("git rev-parse --is-inside-work-tree --show-prefix && echo " .. OK, "")
+	if status == "ok" then
+		return lines[1] == "true" and lines[2] == "" and "root" or "below"
+	end
+	return select(2, run("git --version >" .. NULL .. " 2>" .. NULL .. " && echo " .. OK)) == "ok" and "outside" or "nogit"
+end
+
 function fs.tracked(pattern)
 	assert(not pattern:find('["\r\n]'), "fs: a pattern with quotes: " .. pattern)
 	trace("t", pattern)
+	local place = checkout()
+	if place ~= "root" then
+		error("fs: git ls-files " .. pattern .. " cannot list the files git tracks: " .. WHERE[place])
+	end
 	local paths = must('git ls-files "' .. pattern .. '" && echo ' .. OK, "git ls-files " .. pattern, true)
 	for _, path in ipairs(paths) do
 		assert(path:sub(1, 1) ~= '"', "fs: git quoted a path that is not ASCII: " .. path)
