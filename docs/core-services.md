@@ -105,7 +105,7 @@ Tests: `test-nameplates-interrupt.lua`, `test-api-cooldown-contracts.lua` and `t
 
 ## Travel
 
-`Core/Travel.lua` (`KstyleUI.Travel`) reads the player's travel inventory for the Medallions crest's travel flyout (Action Bars) and the data bar's Hearthstone readout and travel clicks (Data Bars). It has no frames or events and reads only when one of them asks, so nothing reads while both are off; each caller keeps its own cache and its secure buttons.
+`Core/Travel.lua` (`KstyleUI.Travel`) reads the player's travel inventory for the Medallions crest's travel flyout (Action Bars) and the data bar's Hearthstone readout and travel clicks (Data Bars). It has no frames or events and reads only when one of them asks: while both are off nothing reads at login or on game events, and only opening the data bar's travel click lists in the settings reads, once, on demand. Each caller keeps its own cache and its secure buttons.
 
 - `Travel.Read()` returns three ordered lists, Home, Travel and Mounts, of `{ kind, id, name, icon }` entries (`kind` is `"item"` or `"spell"`), plus whether a Hearthstone (`item:6948`) is carried. Home is the Hearthstone and the class travel spells the player knows; Travel the known portals and teleports, then the curated transport items carried or equipped; Mounts the usable carried mount items, class mount spells and, where the client has `C_MountJournal`, collected usable mounts. A secret value is never compared or indexed: a secret bag record, item ID or known-spell answer leaves its entry out, and a secret name or icon leaves only that field nil.
 - `Travel.Hearth()` returns the bind location and the Hearthstone's cooldown text (`ready`, a duration, or `--` when unreadable or secret).

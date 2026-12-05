@@ -486,7 +486,7 @@ if isFrames then
 	write("strip.modules", s.modules)
 	-- With an unread Hearthstone ("-- --") every readout fits at the automatic width; a read one ("ready Stormwind") sends the broker to the tooltip.
 	local bind, start = game.bind, game.start
-	for _, case in ipairs({ { 400, false, true }, { 0, false, false }, { 0, true, true } }) do
+	for _, case in ipairs({ { 400, false, "broker" }, { 0, false, "" }, { 0, true, "broker" } }) do
 		local width, read, waits = case[1], case[2], case[3]
 		game.bind, game.start = read and bind or nil, read and start or nil
 		write("strip.locationWidth", width > 0 and "manual" or "auto")
@@ -502,9 +502,11 @@ if isFrames then
 				assert(left + w <= cx or left >= cx + cw, entry.id .. " overlaps the centre clock at width " .. width .. ": " .. left .. " to " .. left + w)
 			end
 		end
-		local waiting = false
-		for _, readout in pairs(ns.Strip.view.items) do waiting = waiting or readout.hiddenReadouts ~= nil end
-		assert(waiting == waits, "only the readouts that do not fit wait in a tooltip")
+		local waiting = {}
+		for _, readout in pairs(ns.Strip.view.items) do
+			for _, id in ipairs(readout.hiddenReadouts or {}) do waiting[#waiting + 1] = id end
+		end
+		eq(table.concat(waiting, ","), waits, "only the readouts that do not fit wait in a tooltip")
 	end
 else
 	write("strip.placement", "rail")
