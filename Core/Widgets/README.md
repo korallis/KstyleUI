@@ -587,3 +587,7 @@ The panel is as wide as its widest line (a double line counts both halves and a 
 | `Parts(frame) -> table` | The KstyleUI parts made for the frame: `backdrop`, `glyph`, `underline`, `track`, `thumb`, `back`, `forward`, `box`, `mark` and `text`, as the helper made them. |
 
 The parts restyle with the kit on `ThemeChanged` and `ScaleChanged`. Blizzard's button font objects can recolour a button's text on a state change the hooks do not see; `Button` repaints on enter, leave, enable, disable and show.
+
+## Ornaments
+
+`Ornaments.lua` places the painted ornaments `Widgets.Ornament` hands out; [ORNAMENT-SPEC.md](../../docs/ORNAMENT-SPEC.md) holds their rules. A bar handle's `Frame` fits first and draws after. `SpanEdges` reads the bar and any span joined under it and `Obstacles` lists what the pieces keep clear of. Then `Box`, `Clearance`, `Yoke`, `Classify`, `SpanReach`, `Ends`, `Caps`, `Lanes` and `Rails` choose the box, the reach, the end or cap pair, the rail lanes and the rail runs between cuts, and `ForgeCrest` picks a forged rail's crest; none of them touches a texture. `DrawRails` and `DrawEnds` then place those choices in the order one pass used to, so each piece keeps its pooled texture, and only then does the handle keep what its next draw reads: its height, and a swapping handle's reach and span drop.
