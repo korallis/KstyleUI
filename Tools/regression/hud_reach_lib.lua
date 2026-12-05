@@ -224,8 +224,7 @@ function Reach.Run(wantedStyle, wantedLayout, wantedScreen, extra)
 	local function stratum(frame)
 		while frame do
 			local value=frame._state.FrameStrata
-			-- The stub's GetFrameStrata answers nil for a frame never given one, where the game names its parent's;
-			-- a strata copied from such a frame (after a live HUD style switch) is read as unset, as the game would.
+			-- Read raw, as the stub's GetFrameStrata walks it, so measuring records no calls on the frames measured.
 			if value and strata[value[1]] then return strata[value[1]] end
 			frame=frame._parent
 		end

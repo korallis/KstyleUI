@@ -873,6 +873,23 @@ function Object:GetFrameLevel()
 	return self._parent and self._parent:GetFrameLevel() + 1 or 0
 end
 
+-- A frame with no strata of its own draws in its parent's, and one with no parent in MEDIUM, as the renderer draws it,
+-- so GetFrameStrata never answers nil (SimpleFrameAPIDocumentation.lua at 9dc84f0: strata, Nilable = false; FrameUtil.lua's
+-- SetParentMaintainRenderLayering saves the strata around SetParent because the frame would take the new parent's).
+local STRATA = { WORLD = true, BACKGROUND = true, LOW = true, MEDIUM = true, HIGH = true, DIALOG = true, FULLSCREEN = true,
+	FULLSCREEN_DIALOG = true, TOOLTIP = true, BLIZZARD = true }
+function Object:GetFrameStrata()
+	local frame = self
+	while frame do
+		local own = frame._state.FrameStrata
+		if own and STRATA[own[1]] then
+			return own[1]
+		end
+		frame = frame._parent
+	end
+	return "MEDIUM"
+end
+
 -- The frames and regions made on a frame, in creation order.
 function Object:GetChildren() return unpack(self._kids) end
 function Object:GetRegions() return unpack(self._regions) end

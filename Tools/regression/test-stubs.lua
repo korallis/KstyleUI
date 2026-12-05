@@ -123,6 +123,19 @@ local regions = { parent:GetRegions() }
 assert(#regions == 2 and regions[1] == made and regions[2] == text, "GetRegions lists the textures and font strings made on the frame")
 local kids = { parent:GetChildren() }
 assert(#kids == 1 and kids[1] == kid, "GetChildren lists the frames made with the frame as parent")
+
+-- A frame's strata is its own, else its parent's, else MEDIUM, so GetFrameStrata never answers nil, as in the game, and a
+-- strata saved to restore later is a real layer. Reading it records no call on the ancestors it walks.
+assert(env.CreateFrame("Frame"):GetFrameStrata() == "MEDIUM", "a frame with no parent and no strata draws in MEDIUM")
+assert(kid:GetFrameStrata() == "MEDIUM", "a frame with no strata of its own draws in its parent's")
+parent:SetFrameStrata("LOW")
+local parentCalls = #parent._calls
+assert(kid:GetFrameStrata() == "LOW", "and follows the parent's later change")
+assert(#parent._calls == parentCalls, "reading a child's strata records no call on its parent")
+kid:SetFrameStrata("DIALOG")
+local grandchild = env.CreateFrame("Frame", nil, kid)
+assert(kid:GetFrameStrata() == "DIALOG" and grandchild:GetFrameStrata() == "DIALOG" and parent:GetFrameStrata() == "LOW",
+	"a frame's own strata wins, and its children take it")
 assert(made:GetObjectType() == "Texture" and made:GetParent() == parent)
 
 -- Buttons are enabled until Disable, and Enable and Disable run the frame's scripts.
