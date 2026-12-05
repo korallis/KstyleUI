@@ -44,6 +44,8 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Bars.lua` | Optional bar looks: the bar filling with missing health, patterned shields and heal absorbs, the shield glow and lost maximum health |
 | `Auras.lua` | `ns.Auras`: debuff icons in the priority order, clipped to the cells that fit with a `+` for the rest, dressed as the kit's chamfered icon tiles; the dispellable debuff highlight and the boss debuff glow in a highlights container; your own heals over time in a third; all on the AuraContainer engine |
 | `AuraSamples.lua` | The settings preview's sample auras on each sample frame: debuff icons with stack and timer labels, the `+` chip, heal icons, the boss icon, the dispel highlight and the type icon, built, laid out and painted through `Button.built`, `Style.appliers` and `Style.painters` with the tiles and measures `Auras.lua` exports |
+| `Reminders.lua` | `ns.Reminders`: the missing buff on each group frame, the first buff you know that a member lacks, read by spell name only while neither the aura data nor that buff is secret |
+| `Readouts.lua` | `ns.Readouts`: two movable displays made only once switched on, your group's healers with their mana and your raid group's number, both placed in Layout Mode |
 | `Slots.lua` | `ns.Slots`: the six indicator slots, aura slots on the engine that take a category the game's own filters define |
 | `Targets.lua` | `ns.Targets`: party targets, a secure button beside each party frame for that member's target, built out of combat once switched on |
 | `Medallions.lua` | `ns.Medallions`: the Medallions HUD style's look: painted badge medallions on the party, class-coloured raid tiles in the group tile slab material, a steel target ring |

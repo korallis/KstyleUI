@@ -75,6 +75,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Cast.lua` | `ns.Cast`: the cast bar component |
 | `Core/Interrupt.lua` | `ns.Interrupt` is `KstyleUI.Interrupt`: the player's interrupt spell, whether it is ready and when it is back ([core services](../docs/core-services.md#interrupt)) |
 | `Auras.lua` | `ns.Auras`: the debuff component |
+| `Resource.lua` | `ns.Resource`: on the target's plate, the player's combo points as pips like the unit frames' resource pips, and optionally the player's energy as a bar |
 | `Plates.lua` | `ns.Plates`: attach and detach, the Blizzard fade, events, target and focus tracking |
 | `CVars.lua` | `ns.CVars`: the nameplate CVars |
 | `Stacking.lua` | `ns.Stacking`: the nameplate size the game stacks and clicks by |
