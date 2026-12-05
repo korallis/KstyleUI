@@ -130,6 +130,7 @@ local function LayoutTicks(view, s)
 	local border = Widgets.Border(holder)
 	for i, tick in ipairs(view.ticks) do
 		if count > 1 and i < count then
+			tick:Show()
 			tick:ClearAllPoints()
 			if vertical then
 				local y = Widgets.Snap(holder, h * i / count)
@@ -143,7 +144,6 @@ local function LayoutTicks(view, s)
 				tick:SetWidth(border)
 			end
 			Widgets.Tint(tick, "edgeOuter")
-			tick:Show()
 		else
 			tick:Hide()
 		end
@@ -451,6 +451,7 @@ function Bars.NewView(parent, def)
 	view.holder = holder
 	local content = CreateFrame("Frame", nil, holder)
 	content:SetAllPoints(holder)
+	content:HookScript("OnShow", Widgets.Reanchor)
 	view.content = content
 	view.edge = content:CreateTexture(nil, "BACKGROUND")
 	view.edge:SetAllPoints(content)
