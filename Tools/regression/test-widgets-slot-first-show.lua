@@ -1,4 +1,4 @@
--- test-widgets-slot-first-show.lua: AGENTS.md's Draw on first show for the shared action slot's state layers, through Action Bars under Medallions and Frames. The hover, press, held and proc layers are built and placed while hidden, so on an action button's first hover, press, held press and proc after login, on the next ones, after its bar is switched off and on, after a restyle while they are hidden, with the soft glow and smooth hover settings off, with motion off and in combat, every shown texture of the button draws: none is left with an invalid rect. Under Medallions that includes the socket's hover highlight on the hover layer.
+-- test-widgets-slot-first-show.lua: AGENTS.md's Draw on first show for the shared action slot's state layers, through Action Bars under Medallions and Frames. The hover, press, held and proc layers are built and placed while hidden, so on an action button's first hover, press, held press and proc after login, on the next ones, after its bar is switched off and on, after a restyle while they are hidden, with the soft glow and smooth hover settings off, with motion off and in combat, every shown texture of the button draws, with no protected call: none is left with an invalid rect. Under Medallions that includes the socket's hover highlight on the hover layer.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local W = AB.W
 
@@ -20,6 +20,7 @@ local function Drawn(env, K, b, what)
 	assert(#undrawn == 0, what .. ": the button shows " .. #undrawn .. " textures with an invalid rect, not drawn, the first "
 		.. tostring(first and (first:GetTexture() or first:GetAtlas() or "a colour fill")) .. "; lay the layer out again when it shows")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": no error: " .. AB.Errors(env))
+	assert(#env._blocked == 0, what .. ": no protected call: " .. tostring(env._blocked[1]))
 end
 
 local function Hover(env, K, b, what)

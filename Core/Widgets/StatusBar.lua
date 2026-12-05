@@ -297,6 +297,21 @@ local function Waits(edge, bar)
 	return true
 end
 
+local function WatchGlass(self, bar)
+	local shown = bar:IsVisible()
+	self.glassUnseen = not Widgets.IsSecret(shown) and not shown or nil
+	if not self.glassUnseen or self.glassWatched then
+		return
+	end
+	self.glassWatched = true
+	bar:HookScript("OnShow", function()
+		if self.glassUnseen then
+			self.glass.fill = nil
+			Bar.PlaceGlass(self, bar)
+		end
+	end)
+end
+
 function Bar:PlaceGlass(bar)
 	bar = bar or self
 	local glass, on = self.glass, self.glassMode and Widgets.Readability("litBars") and type(CreateColor) == "function"
@@ -307,6 +322,7 @@ function Bar:PlaceGlass(bar)
 		on = fill and type(fill.SetGradient) == "function" and pixels and pixels >= GLASS_MIN_PIXELS
 	end
 	if not on then
+		self.glassUnseen = nil
 		if self.glassOn then
 			self.glassOn, glass.fill = false, nil
 			for i = 1, 4 do
@@ -379,6 +395,7 @@ function Bar:PlaceGlass(bar)
 		low[size](low, px)
 		Widgets.Tint(low, "black", GLASS_RIM_LOW)
 	end
+	WatchGlass(self, bar)
 end
 
 local function Ends(visibleTop, visibleBot, tHi, tLo, span)

@@ -1,4 +1,4 @@
--- test-bar-glass.lua: one lit glass finish on every bar (v0.3.0): a soft top light, one-pixel rims and depth riding the fill on whole pixels at every screen, the light alone on meter bars, none on overlays or short and upright bars, and Appearance > Lit glass bars off restoring each bar's previous finish exactly, and on again drawing every glass layer.
+-- test-bar-glass.lua: one lit glass finish on every bar (v0.3.0): a soft top light, one-pixel rims and depth riding the fill on whole pixels at every screen, the light alone on meter bars, none on overlays or short and upright bars, and Appearance > Lit glass bars off restoring each bar's previous finish exactly, and on again drawing every glass layer, on a shown bar at once and on a hidden one (the idle swing timer) when it shows.
 local W = dofile("Tools/regression/widget_env.lua")
 local M = dofile("Tools/regression/meters_env.lua")
 
@@ -245,6 +245,27 @@ do
 	for i = 1, 4 do
 		assert(bar.glass[i]:IsShown(), "under Medallions the cast bar's glass layer " .. i .. " shows")
 	end
+end
+
+-- A bar whose glass is placed while it hides draws it when it shows: the idle swing timer, with Lit glass bars turned
+-- off and on, then the player's next swing.
+do
+	local env, K, ns = M.New({ setup = withColor })
+	M.Enable(env, K)
+	M.Write(env, K, "swing.attached", false)
+	local main = ns.Swing.bars[M.SWING.MainHand]
+	env.RunTimers()
+	assert(not main:IsVisible(), "the idle swing timer hides")
+	K.Options.Write("Appearance", "litBars", false)
+	K.Options.Write("Appearance", "litBars", true)
+	env.FireEvent("PLAYER_SWING", 2, M.SWING.MainHand)
+	env.RunTimers()
+	assert(main:IsVisible() and main.glassOn, "a swing shows the timer, in its glass")
+	for i = 1, 4 do
+		local layer = main.glass[i]
+		assert(not (layer and layer:IsVisible()) or layer:IsRectValid(), "the swing timer's glass layer " .. i .. ", placed while the timer hid, draws when a swing shows it")
+	end
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no errors: " .. tostring(env._errors[1]))
 end
 
 print("ok bar glass")
