@@ -2074,16 +2074,40 @@ function Widgets.ReanchorSlice(slice)
 	end
 end
 
-function Widgets.Reanchor(frame)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		ReanchorRegion(region)
-	end
+local function ReanchorChildren(frame)
 	for _, child in ipairs({ frame:GetChildren() }) do
 		local kind = not keptOut[child] and Open(child) and Kind(child)
 		if kind and kind ~= "AuraContainer" then
 			local protected = child:IsProtected()
 			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
 		end
+	end
+end
+
+function Widgets.Reanchor(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		ReanchorRegion(region)
+	end
+	ReanchorChildren(frame)
+end
+
+local reanchorQueued = setmetatable({}, { __mode = "k" })
+
+local function ReanchorAfterCombat(frame)
+	reanchorQueued[frame] = nil
+	local shown = frame:IsVisible()
+	if not IsSecret(shown) and shown == true then Widgets.Reanchor(frame) end
+end
+
+function Widgets.ReanchorWhenMovable(frame)
+	if Widgets.MayMove(frame) then
+		Widgets.Reanchor(frame)
+		return
+	end
+	ReanchorChildren(frame)
+	if not reanchorQueued[frame] then
+		reanchorQueued[frame] = true
+		ns.Combat.Queue(function() ReanchorAfterCombat(frame) end)
 	end
 end
 

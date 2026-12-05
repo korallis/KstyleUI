@@ -329,6 +329,7 @@ local function OnButtonShow(button)
 		if view.form == "line" then ns.Line.Shown(view) end
 		if not TargetTransitions(view) then Unit.All(view, view.unit, true) end
 		Frames.Range(view)
+		if view.form ~= "line" then K.Widgets.ReanchorWhenMovable(view.parent) end
 	end
 	ns.Auras.Sync(view)
 end

@@ -115,6 +115,7 @@ function Widgets.Medallion(parent)
 	m.low:SetBlendMode("ADD")
 	m.low:SetAllPoints(m.lowFrame)
 	m.lowFrame:Hide()
+	m.lowFrame:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 	m.pulse = NewPulse(m.lowFrame)
 	m.plaque = CreateFrame("Frame", nil, m)
 	m.plaqueArt = m.plaque:CreateTexture(nil, "BACKGROUND")
@@ -130,6 +131,11 @@ function Widgets.Medallion(parent)
 	m.size = 0
 	m:SetRingColor(Tokens.Color("steel"))
 	return m
+end
+
+local function ShowSheen(self)
+	self.sheen:Show()
+	if not self.sheen:IsRectValid() then Widgets.ReanchorWhenMovable(self) end
 end
 
 function Medallion:Layout(size, plaqueSide)
@@ -232,7 +238,7 @@ end
 local function SheenParts(self)
 	if not self.sheenStart then
 		self.sheenStart = function()
-			self.sheen:Show()
+			ShowSheen(self)
 			self.sheenAnim:Play()
 		end
 		self.sheenStop = function()
