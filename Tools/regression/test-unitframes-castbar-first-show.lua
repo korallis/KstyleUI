@@ -1,4 +1,4 @@
--- test-unitframes-castbar-first-show.lua: AGENTS.md's Draw on first show for the unit frames' cast bars under Medallions and Frames. Each cast bar is laid out while hidden and shows when a cast starts, its outcome flash shows when the cast succeeds or is interrupted, and the player's latency zone is placed on each cast. So on the player's, target's and focus's first cast after login, on the next cast, on a cast that starts while the last one fades, after the HUD style is switched and back, after picking the Tank, Birg and DPS layouts in the setup, and on a cast in combat with no anchoring the game blocks in lockdown, every shown cast bar draws every shown texture while it casts and as its outcome flashes: none is left with an invalid rect.
+-- test-unitframes-castbar-first-show.lua: AGENTS.md's Draw on first show for the unit frames' cast bars under Medallions and Frames. Each cast bar is laid out while hidden and shows when a cast starts, its outcome flash shows when the cast succeeds or is interrupted, and the player's latency zone is placed on each cast. So on the player's, target's and focus's first cast after login, on the next cast, on a cast that starts while the last one fades, after the HUD style is switched and back, after picking the Tank, Birg and DPS layouts in the setup, and on a cast in combat with no anchoring the game blocks in lockdown, every shown cast bar draws every shown texture while it casts and as its outcome flashes, the flash's wash before the next frame: none is left with an invalid rect.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 -- The owner's in-game reading of 2026-11-27: a texture anchored while it or a parent was hidden read IsRectValid false
@@ -48,10 +48,13 @@ local function Start(env, unit)
 	env.RunTimers()
 end
 
-local function Finish(env, unit, outcome)
+local function Finish(env, ns, unit, outcome, what)
 	env._units[unit].cast = nil
 	env.FireEvent(outcome, unit, "Cast-" .. casts, 116, casts)
 	env.FireEvent("UNIT_SPELLCAST_STOP", unit, "Cast-" .. casts, 116, casts)
+	for _, cb in ipairs(Bars(ns, unit)) do
+		assert(cb.flash:IsVisible() and cb.flash.wash:IsRectValid(), what .. ": " .. unit .. "'s outcome flash shows and draws its wash before the next frame")
+	end
 	env.RunTimers()
 end
 
@@ -59,11 +62,11 @@ local function Cast(env, K, ns, what)
 	for _, unit in ipairs(CASTERS) do
 		Start(env, unit)
 		Drawn(env, K, ns, unit, what)
-		Finish(env, unit, "UNIT_SPELLCAST_SUCCEEDED")
+		Finish(env, ns, unit, "UNIT_SPELLCAST_SUCCEEDED", what .. ", as it succeeds")
 		Drawn(env, K, ns, unit, what .. ", as it succeeds")
 		Start(env, unit)
 		Drawn(env, K, ns, unit, what .. ", cast again while the last one fades")
-		Finish(env, unit, "UNIT_SPELLCAST_INTERRUPTED")
+		Finish(env, ns, unit, "UNIT_SPELLCAST_INTERRUPTED", what .. ", as it is interrupted")
 		Drawn(env, K, ns, unit, what .. ", as it is interrupted")
 		U.W.Settle(env)
 		for _, cb in ipairs(Bars(ns, unit)) do assert(cb.empty, what .. ": " .. unit .. "'s cast bar hides once the cast ends") end
@@ -75,7 +78,8 @@ local function PickLayout(env, K, layout, style)
 	choice.layout, choice.hudStyle = layout, style
 	assert(K.Setup.Apply(choice), "the setup applies " .. layout)
 	env.RunTimers()
-	assert(K.Layout.Setting("preset") == layout, "the layout is " .. layout)
+	local want = K.Setup.Layouts.StyleFor(layout) or style
+	assert(K.Layout.Setting("preset") == layout and K.HudStyle.Current() == want, "picking " .. layout .. " under " .. style .. " gives " .. layout .. " in " .. want)
 end
 
 for _, style in ipairs({ "medallions", "frames" }) do
