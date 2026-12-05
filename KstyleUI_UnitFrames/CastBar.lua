@@ -312,6 +312,7 @@ local function New(parent, kind, unit)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame.cb = cb
 	frame:Hide()
+	frame:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 	cb.frame = frame
 	local iconFrame = CreateFrame("Frame", nil, frame)
 	cb.iconFrame = iconFrame
