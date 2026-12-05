@@ -381,6 +381,10 @@ local function BuildParticles(hub)
 	return list
 end
 
+local function ReanchorPlate(plate)
+	Widgets.ReanchorSlice(plate.slice)
+end
+
 local function Plate(parent)
 	local plate = CreateFrame("Frame", nil, parent)
 	plate:SetFrameStrata(STRATA)
@@ -388,6 +392,7 @@ local function Plate(parent)
 	local ok, slice = pcall(Widgets.NineSlice, plate, "medActionSlab", "BACKGROUND")
 	if ok and slice then
 		plate.slice = slice
+		plate:HookScript("OnShow", ReanchorPlate)
 	else
 		local fill = pcall(Tokens.Color, "medFillBottom") and "medFillBottom" or "buttonFill"
 		plate.chrome = Widgets.Chrome(plate, { shape = "tile", fill = fill, shadow = false })
