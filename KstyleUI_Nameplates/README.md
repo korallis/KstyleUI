@@ -71,6 +71,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Logic.lua` | `ns.Logic`: pure rules. Threat states, the colour a bar uses, classification markers, level text, the plate's scale and the CVar plan. |
 | `Settings.lua` | `ns.Settings`: the defaults, the settings page, and `Get(key)`, a checked and cached read of one setting |
 | `Plate.lua` | `ns.NewPlate(parent, sample)`: one plate, and `ns.Components`, the parts later files add to every plate |
+| `Quest.lua` | Quest progress on a quest mob's plate: the first open objective's count from the unit's tooltip after the name, its type icon from a cached read of the quest log (cleared on `QUEST_LOG_UPDATE` and `UNIT_QUEST_LOG_CHANGED`), `Plate.QuestRise`, the room it adds above the name for the debuffs and the stacking bounds, and its fade, layout and clearing with the plate |
 | `Cast.lua` | `ns.Cast`: the cast bar component |
 | `Core/Interrupt.lua` | `ns.Interrupt` is `KstyleUI.Interrupt`: the player's interrupt spell, whether it is ready and when it is back ([core services](../docs/core-services.md#interrupt)) |
 | `Auras.lua` | `ns.Auras`: the debuff component |
