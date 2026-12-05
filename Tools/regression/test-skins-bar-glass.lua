@@ -100,7 +100,7 @@ do
 	guarded:Hide()
 	K.Options.Write("Appearance", "litBars", false)
 	K.Options.Write("Appearance", "litBars", true)
-	assert(edge.glassOn and edge.glassUnseen, "Lit glass bars turned off and on places the glass while the bar hides")
+	assert(edge.glassOn and not edge.glass[1]:IsRectValid(), "Lit glass bars turned off and on places the glass while the bar hides, so it is not drawn yet")
 	local inCombat, writes = false, 0
 	for i = 1, 4 do
 		local layer = edge.glass[i]

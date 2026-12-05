@@ -297,15 +297,19 @@ local function Waits(edge, bar)
 	return true
 end
 
+local unseenGlass = setmetatable({}, { __mode = "k" })
+local watchedGlass = setmetatable({}, { __mode = "k" })
+local queuedGlass = setmetatable({}, { __mode = "k" })
+
 local function PlaceUnseenGlass(self, bar)
-	if not self.glassUnseen then
+	if not unseenGlass[self] then
 		return
 	end
 	if type(bar.IsProtected) == "function" and not Widgets.MayMove(bar) then
-		if not self.glassQueued then
-			self.glassQueued = true
+		if not queuedGlass[self] then
+			queuedGlass[self] = true
 			ns.Combat.Queue(function()
-				self.glassQueued = nil
+				queuedGlass[self] = nil
 				PlaceUnseenGlass(self, bar)
 			end)
 		end
@@ -317,11 +321,11 @@ end
 
 local function WatchGlass(self, bar)
 	local shown = bar:IsVisible()
-	self.glassUnseen = not Widgets.IsSecret(shown) and not shown or nil
-	if not self.glassUnseen or self.glassWatched then
+	unseenGlass[self] = not Widgets.IsSecret(shown) and not shown or nil
+	if not unseenGlass[self] or watchedGlass[self] then
 		return
 	end
-	self.glassWatched = true
+	watchedGlass[self] = true
 	bar:HookScript("OnShow", function()
 		PlaceUnseenGlass(self, bar)
 	end)
@@ -337,7 +341,7 @@ function Bar:PlaceGlass(bar)
 		on = fill and type(fill.SetGradient) == "function" and pixels and pixels >= GLASS_MIN_PIXELS
 	end
 	if not on then
-		self.glassUnseen = nil
+		unseenGlass[self] = nil
 		if self.glassOn then
 			self.glassOn, glass.fill = false, nil
 			for i = 1, 4 do
