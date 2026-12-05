@@ -91,16 +91,20 @@ local function Select(overlay)
 	Mode.Refresh()
 end
 
-function Mode.Exit()
-	Mode.active = false
+local function Repaint()
 	for _, list in ipairs({ ns.actionButtons, ns.petButtons, ns.stanceButtons }) do
 		for _, button in ipairs(list) do ns.Button.UpdateAlpha(button) end
 	end
+end
+
+function Mode.Exit()
+	Mode.active = false
+	K.Call(Repaint)
 	Mode.selected, Mode.pending = nil, nil
-	if Mode.confirmation then Mode.confirmation:Close(); Mode.confirmation = nil end
+	if Mode.confirmation then K.Call(Mode.confirmation.Close, Mode.confirmation); Mode.confirmation = nil end
 	Mode.confirmed = nil
 	K.Events.UnregisterAll(OWNER)
-	for _, overlay in pairs(Mode.overlays) do overlay:Hide() end
+	for _, overlay in pairs(Mode.overlays) do K.Call(overlay.Hide, overlay) end
 	if Mode.panel then
 		Mode.panel:EnableKeyboard(false)
 		Mode.panel:Hide()
@@ -304,7 +308,7 @@ function Mode.Enable()
 end
 
 function Mode.Disable()
-	Mode.Exit()
+	K.Call(Mode.Exit)
 	local registry = EventRegistry
 	if type(registry) == "table" and type(registry.UnregisterCallback) == "function" then
 		registry:UnregisterCallback(QUICK_ON, Mode)

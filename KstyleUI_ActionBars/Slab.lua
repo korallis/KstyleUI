@@ -1756,6 +1756,39 @@ local function Waited()
 	Slab.SyncCrest()
 end
 
+local function Unlisten()
+	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED" }) do
+		K.Events.Unregister(OWNER, event)
+	end
+end
+
+local function Switch(on)
+	state.crest = on
+	if on then
+		state.combat = InCombatLockdown() == true
+		Slab.Refresh()
+		K.Events.Register(OWNER, "PLAYER_REGEN_DISABLED", OnCombat)
+		K.Events.Register(OWNER, "PLAYER_REGEN_ENABLED", OnCombat)
+		K.Events.Register(OWNER, "PLAYER_LEVEL_UP", OnLevel)
+		Piece("Travel", "Enable")
+		Piece("SlabEffects", "Enable")
+	else
+		K.Call(Unlisten)
+		Piece("SlabEffects", "Disable")
+	end
+	for _, name in ipairs(CREST_OWNERS) do
+		Piece(name, "SetEnabled", on)
+	end
+	if not on then
+		K.Call(HideHub)
+		Piece("Travel", "Disable")
+		if state.built and state.enabled and ns.running then
+			K.Widgets.ReloadPrompt(L["The crest is hidden. Reload to free its memory."])
+		end
+	end
+	Piece("SlabGlyphs", "Update")
+end
+
 function Slab.SyncCrest()
 	local on = state.enabled and ns.running == true and not Slab.CrestOff()
 	if on == state.crest then
@@ -1768,32 +1801,7 @@ function Slab.SyncCrest()
 		end
 		return
 	end
-	state.crest = on
-	if on then
-		state.combat = InCombatLockdown() == true
-		Slab.Refresh()
-		K.Events.Register(OWNER, "PLAYER_REGEN_DISABLED", OnCombat)
-		K.Events.Register(OWNER, "PLAYER_REGEN_ENABLED", OnCombat)
-		K.Events.Register(OWNER, "PLAYER_LEVEL_UP", OnLevel)
-		Piece("Travel", "Enable")
-		Piece("SlabEffects", "Enable")
-	else
-		for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED" }) do
-			K.Events.Unregister(OWNER, event)
-		end
-		Piece("SlabEffects", "Disable")
-	end
-	for _, name in ipairs(CREST_OWNERS) do
-		Piece(name, "SetEnabled", on)
-	end
-	if not on then
-		HideHub()
-		Piece("Travel", "Disable")
-		if state.built and state.enabled and ns.running then
-			K.Widgets.ReloadPrompt(L["The crest is hidden. Reload to free its memory."])
-		end
-	end
-	Piece("SlabGlyphs", "Update")
+	Switch(on)
 end
 
 local function OnStyle()
@@ -1839,8 +1847,10 @@ end
 
 function Slab.Disable()
 	state.enabled = false
-	Slab.SyncCrest()
-	K.Events.UnregisterAll(OWNER)
+	if not K.Call(Slab.SyncCrest) and state.crest then
+		K.Call(Switch, false)
+	end
+	K.Call(K.Events.UnregisterAll, OWNER)
 	K.Callbacks.Unregister("HudStyleChanged", OWNER)
 	K.Callbacks.Unregister("SettingChanged", OWNER)
 	if K.Effects then

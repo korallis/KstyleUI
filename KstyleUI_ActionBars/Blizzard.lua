@@ -46,6 +46,6 @@ end
 
 function ns.RestoreBlizzard()
 	for _, name in ipairs(ns.BLIZZARD_BARS) do
-		K.Safe.RestoreBlizzard(_G[name])
+		K.Call(K.Safe.RestoreBlizzard, _G[name])
 	end
 end
