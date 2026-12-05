@@ -377,6 +377,21 @@ end, function(env, K)
 	assert(Back(env, K, env.MultiCastActionBarFrame), "Blizzard's totem bar comes back")
 end)
 
+-- The reparent that gives a Blizzard bar back throws once, on Safe's later timer: the other bars still come back, and
+-- Safe's retry brings that one back too.
+for _, name in ipairs({ "MainActionBar", "MultiCastActionBarFrame" }) do
+	Check(name .. "'s reparent", "SHAMAN", function(_, _, env)
+		local frame = env[name]
+		frame.SetParent = function()
+			frame.SetParent = nil
+			error(INJECTED)
+		end
+		return function() frame.SetParent = nil end
+	end, function(env, K)
+		assert(Back(env, K, env.MultiCastActionBarFrame), "Blizzard's totem bar comes back")
+	end)
+end
+
 -- Releasing the crest's own events throws: the crest's pieces are still switched off and release theirs.
 Check("the crest's event release", "ROGUE", function(_, K)
 	local unregister, refused = K.Events.Unregister, false

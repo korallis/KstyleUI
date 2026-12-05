@@ -1,9 +1,10 @@
--- Safe.lua: taint-safe helpers: hide Blizzard frames by reparenting them onto a hidden frame that spans UIParent, so a hidden frame whose anchors name no frame (they hang on its parent) keeps a rect for Edit Mode and the client to read, and weak-keyed per-frame side tables.
+-- Safe.lua: taint-safe helpers: hide Blizzard frames by reparenting them onto a hidden frame that spans UIParent, so a hidden frame whose anchors name no frame (they hang on its parent) keeps a rect for Edit Mode and the client to read, keep a reparent pending until it takes and retry one that fails, and weak-keyed per-frame side tables.
 local _, ns = ...
 
 local Safe = {}
 ns.Safe = Safe
 
+local RETRY_DELAY, RETRIES = 1, 3
 local WEAK = { __mode = "k" }
 local wanted = setmetatable({}, WEAK)
 local hidden = setmetatable({}, WEAK)
@@ -12,7 +13,7 @@ local waiting = setmetatable({}, WEAK)
 local side = setmetatable({}, WEAK)
 local hiddenParent
 local listening = false
-local schedule
+local schedule, apply
 
 local function log(message)
 	ns.DevTest.Log("Safe", message)
@@ -33,14 +34,14 @@ local function onEditModeExit()
 		EventRegistry:UnregisterCallback("EditMode.Exit", Safe)
 	end
 	listening = false
-	for frame in pairs(waiting) do
+	for frame, request in pairs(waiting) do
 		waiting[frame] = nil
-		schedule(frame)
+		schedule(frame, request)
 	end
 end
 
-local function waitForEditMode(frame)
-	waiting[frame] = true
+local function waitForEditMode(frame, request)
+	waiting[frame] = request
 	if listening then
 		return
 	end
@@ -60,43 +61,75 @@ local function editModeOpen()
 	return EditModeManagerFrame ~= nil and EditModeManagerFrame.IsEditModeActive ~= nil and EditModeManagerFrame:IsEditModeActive() == true
 end
 
-local function apply(frame)
-	local want = wanted[frame]
-	if not want then
+local function reparent(frame, want)
+	local parent = frame:GetParent()
+	if want == "hide" then
+		if parent ~= hiddenParent then
+			originals[frame] = parent
+			frame:SetParent(hiddenParent)
+		end
+		hidden[frame] = frame:GetParent() == hiddenParent or nil
+		return hidden[frame] == true
+	end
+	if parent == hiddenParent then
+		frame:SetParent(originals[frame])
+		if frame:GetParent() == hiddenParent then
+			return false
+		end
+	end
+	hidden[frame], originals[frame] = nil, nil
+	return true
+end
+
+local function retry(frame, request)
+	request.failed = request.failed + 1
+	local what = "the " .. request.want .. " of " .. tostring(frame:GetName())
+	if request.failed > RETRIES or not (C_Timer and C_Timer.After) then
+		log(what .. " did not take; the next request tries again")
+		return
+	end
+	log(what .. " did not take; retry " .. request.failed .. " of " .. RETRIES)
+	C_Timer.After(RETRY_DELAY, function()
+		apply(frame, request)
+	end)
+end
+
+function apply(frame, request)
+	if request == nil or wanted[frame] ~= request then
 		return
 	end
 	if InCombatLockdown() then
 		ns.Combat.Queue(function()
-			apply(frame)
+			apply(frame, request)
 		end)
 		return
 	end
 	if editModeOpen() then
-		waitForEditMode(frame)
+		waitForEditMode(frame, request)
 		return
 	end
-	wanted[frame] = nil
-	local parent = frame:GetParent()
-	if want == "hide" and (not hidden[frame] or parent ~= hiddenParent) then
-		originals[frame] = parent
-		frame:SetParent(hiddenParent)
-		hidden[frame] = true
-	elseif want == "restore" and hidden[frame] then
-		if parent == hiddenParent then
-			frame:SetParent(originals[frame])
-		end
-		hidden[frame], originals[frame] = nil, nil
+	local ok, done = ns.Call(reparent, frame, request.want)
+	if not (ok and done) then
+		retry(frame, request)
+	elseif wanted[frame] == request then
+		wanted[frame] = nil
 	end
 end
 
-function schedule(frame)
+function schedule(frame, request)
 	if C_Timer and C_Timer.After then
 		C_Timer.After(0, function()
-			apply(frame)
+			apply(frame, request)
 		end)
 	else
-		apply(frame)
+		apply(frame, request)
 	end
+end
+
+local function ask(frame, want)
+	local request = { want = want, failed = 0 }
+	wanted[frame] = request
+	schedule(frame, request)
 end
 
 local function isFrame(frame)
@@ -119,8 +152,7 @@ function Safe.HideBlizzard(frame)
 		hiddenParent:SetAllPoints(UIParent)
 		hiddenParent:Hide()
 	end
-	wanted[frame] = "hide"
-	schedule(frame)
+	ask(frame, "hide")
 end
 
 function Safe.RestoreBlizzard(frame)
@@ -133,8 +165,7 @@ function Safe.RestoreBlizzard(frame)
 	if not hidden[frame] and wanted[frame] == nil then
 		return
 	end
-	wanted[frame] = "restore"
-	schedule(frame)
+	ask(frame, "restore")
 end
 
 function Safe.IsHidden(frame)
