@@ -34,6 +34,20 @@ local function Accent()
 	return Settings.Accent()
 end
 
+local function NotePlaced(slot)
+	if not slot.button:IsVisible() then
+		slot.placedHidden = true
+	end
+end
+
+local function DrawOnShow(button)
+	local slot = bySlotButton[button]
+	if slot and slot.placedHidden then
+		slot.placedHidden = nil
+		Widgets.ReanchorWhenMovable(button)
+	end
+end
+
 local function PlaceIcon(slot)
 	local button = slot.button
 	if not Widgets.MayMove(button) then
@@ -52,6 +66,7 @@ local function PlaceIcon(slot)
 	else
 		slot.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset - offset)
 	end
+	NotePlaced(slot)
 end
 
 local function EdgeColor(slot)
@@ -243,6 +258,24 @@ local function Place(slot)
 	end
 end
 
+local function PlaceJunk(slot)
+	local button, junk = slot.button, slot.junk
+	local inset, size = Widgets.Snap(button, TEXT_INSET), Widgets.Snap(button, JUNK_SIZE)
+	junk:SetSize(size, size)
+	junk:ClearAllPoints()
+	junk:SetPoint("TOPRIGHT", button, slot.list and "TOPLEFT" or "TOPRIGHT", slot.list and slot.height - inset or -inset, -inset)
+	NotePlaced(slot)
+end
+
+local function ShowJunk(slot, shown)
+	if not shown then
+		slot.junk:Hide()
+	elseif not slot.junk:IsShown() then
+		slot.junk:Show()
+		PlaceJunk(slot)
+	end
+end
+
 function Slot.Layout(slot, size, force, height)
 	local button = slot.button
 	if (slot.size == size and slot.rowHeight == height and not force) or not Widgets.MayMove(button) then
@@ -253,12 +286,10 @@ function Slot.Layout(slot, size, force, height)
 	Widgets.Size(button, size, slot.height)
 	slot.inset = Widgets.Border(button) * ICON_INSET_LINES
 	slot.placedOffset = nil
-	local inset = Widgets.Snap(button, TEXT_INSET)
 	Place(slot)
-	local junkSize = Widgets.Snap(button, JUNK_SIZE)
-	slot.junk:SetSize(junkSize, junkSize)
-	slot.junk:ClearAllPoints()
-	slot.junk:SetPoint("TOPRIGHT", button, slot.list and "TOPLEFT" or "TOPRIGHT", slot.list and slot.height - inset or -inset, -inset)
+	if slot.junk:IsShown() then
+		PlaceJunk(slot)
+	end
 	slot.chrome:Restyle()
 	Slot.Paint(slot)
 end
@@ -345,7 +376,7 @@ function Slot.Update(slot, record, level, match, packed, extra, shownCount)
 	else
 		slot.level:Hide()
 	end
-	slot.junk:SetShown(not empty and record.junk == true and Settings.Get("showJunk"))
+	ShowJunk(slot, not empty and record.junk == true and Settings.Get("showJunk"))
 	if extra or slot.labeled then
 		extra = extra or NONE
 		if extra.bind or slot.bind then
@@ -533,6 +564,7 @@ function Slot.New(parent, id, opts)
 	bySlotButton[button] = slot
 	button:HookScript("OnEnter", OnEnter)
 	button:HookScript("OnLeave", OnLeave)
+	button:HookScript("OnShow", DrawOnShow)
 	button:HookScript("OnMouseDown", OnMouseDown)
 	button:HookScript("OnMouseUp", OnMouseUp)
 	if opts.pin then

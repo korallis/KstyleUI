@@ -1,0 +1,103 @@
+-- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect.
+local B = dofile("Tools/regression/bags_env.lua")
+local W, Item = B.W, B.Item
+
+-- The owner's in-game reading of 2026-11-27: a texture anchored while it or a parent was hidden read IsRectValid false
+-- and was not drawn when it showed. stubs/wow.lua models it.
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+
+local function Bags()
+	return {
+		[0] = { size = 16, items = { [1] = Item("potion"), [2] = Item("sword"), [3] = Item("helm"), [4] = Item("junk"), [5] = Item("hearth") } },
+		[1] = { size = 8, items = { [1] = Item("cloth"), [8] = Item("ring") } },
+		[-1] = { size = 4, items = { [1] = Item("key") } },
+	}
+end
+
+local function Drawn(env, K, ns, what)
+	local panel = ns.Inventory.window.panel
+	assert(panel:IsVisible(), what .. ": the bag window shows")
+	local undrawn = Undrawn(panel, {})
+	local first = undrawn[1]
+	assert(#undrawn == 0, what .. ": the bag window shows " .. #undrawn .. " textures with an invalid rect, not drawn, the first "
+		.. tostring(first and (first:GetTexture() or first:GetAtlas() or "a colour fill")) .. "; lay them out again when they show")
+	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": no error: " .. tostring(env._errors[1]))
+end
+
+local function Toggle(env)
+	env.ToggleAllBags()
+	env.RunTimers()
+	W.Settle(env)
+end
+
+local function Change(env, bag, slot, item)
+	B.Put(env, bag, slot, item)
+	env.RunTimers()
+	W.Settle(env)
+end
+
+local function New(compact)
+	local env, K, ns = B.New({ bags = Bags() })
+	if compact then K.Options.Write("Bags", "compactBags", true) end
+	env.RunTimers()
+	return env, K, ns
+end
+
+local function SecureButtons(ns)
+	local buttons = {}
+	for _, bagSlots in pairs(ns.Inventory.window.slots) do
+		for _, slot in pairs(bagSlots) do buttons[#buttons + 1] = slot.button end
+	end
+	return buttons
+end
+
+for _, compact in ipairs({ false, true }) do
+	local layout = compact and "compact" or "default"
+	local env, K, ns = New(compact)
+	Toggle(env)
+	Drawn(env, K, ns, layout .. ", the first open")
+	Toggle(env)
+	Change(env, 0, 6, Item("ring"))
+	Toggle(env)
+	Drawn(env, K, ns, layout .. ", reopened after a bag change while closed")
+	Toggle(env)
+	K.Options.Write("Bags", "slotSize", 44)
+	env.RunTimers()
+	Toggle(env)
+	Drawn(env, K, ns, layout .. ", reopened after a slot size change while closed")
+	Change(env, 1, 3, Item("potion"))
+	Drawn(env, K, ns, layout .. ", a bag change while open")
+	Change(env, 0, 1, nil)
+	Drawn(env, K, ns, layout .. ", an item removed while open")
+	Change(env, 0, 7, Item("junk"))
+	Drawn(env, K, ns, layout .. ", junk landing in an empty slot while open")
+	Toggle(env)
+	Toggle(env)
+	Drawn(env, K, ns, layout .. ", a plain reopen")
+
+	env, K, ns = New(compact)
+	env.SetCombat(true)
+	Toggle(env)
+	Drawn(env, K, ns, layout .. ", a first open in combat, the item buttons not protected (the module's README)")
+	env.SetCombat(false)
+	env.RunTimers()
+
+	env, K, ns = New(compact)
+	W.Lockdown(env, SecureButtons(ns))
+	env.SetCombat(true)
+	Toggle(env)
+	assert(#env._blockedAnchors == 0, layout .. ", a first open in combat: the game blocks " .. #env._blockedAnchors .. " anchoring calls, the first " .. tostring(env._blockedAnchors[1]))
+	env.SetCombat(false)
+	env.RunTimers()
+	Drawn(env, K, ns, layout .. ", a first open in combat, once combat ends")
+end
+
+print("bags first show ok")
