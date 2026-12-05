@@ -59,9 +59,12 @@ end
 local function released(what)
 	assert(view.docked == nil and meter.stripReserve == nil, what .. ": the title room is given back")
 	local rect = assert(Geometry.Rect(view.frame, K.Scale.Root()))
-	local left, bottom, width, height = K.Layout.Rect("databars.strip")
-	assert(math.abs(rect.left - left) < 0.01 and math.abs(rect.bottom - bottom) < 0.01 and math.abs(rect.right - rect.left - width) < 0.01 and math.abs(rect.top - rect.bottom - height) < 0.01,
-		what .. ": the strip returns to the place Layout gives it")
+	local left, bottom = K.Layout.Rect("databars.strip")
+	assert(math.abs(rect.left - left) < 0.01 and math.abs(rect.bottom - bottom) < 0.01, what .. ": the strip returns to the place Layout gives it")
+	-- Layout.Rect reads the size from the live frame, so the size is checked against the element's own settings.
+	local s, k, pixel = K.Layout.Get("databars.strip"), view.frame:GetEffectiveScale() / K.Scale.Root():GetEffectiveScale(), K.Scale.Pixel(1)
+	assert(s.matchWidth or math.abs(rect.right - rect.left - s.width * k) <= pixel, what .. ": the strip takes the width Layout gives it")
+	assert(s.matchHeight or math.abs(rect.top - rect.bottom - s.height * k) <= pixel, what .. ": the strip takes the height Layout gives it")
 end
 
 local function inked(token, what)
