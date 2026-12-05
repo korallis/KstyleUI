@@ -716,6 +716,12 @@ local function Shade()
 	end
 end
 
+local function ShadeShown()
+	if Panel.Bare() then
+		Shade()
+	end
+end
+
 local function Paint(settings)
 	local glass = state.glass
 	local bare = Panel.Bare(settings)
@@ -927,6 +933,7 @@ local function Build()
 	end
 	HookHover(holder)
 	holder:HookScript("OnSizeChanged", Shade)
+	holder:HookScript("OnShow", ShadeShown)
 	HookHover(glass)
 	HookHover(glass.plus)
 	HookHover(glass.copy)
