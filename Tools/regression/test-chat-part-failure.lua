@@ -479,6 +479,122 @@ end, function(env, _, ns)
 	assert(decorated == 1, "Messages decorates the new line")
 end)
 
+-- Panel's hooks on Blizzard's window, tab and input box cannot come off. While the panel is not running, because it
+-- failed after hooking them or because Chat is off, pointing at the window or its tab, leaving it, and the box taking
+-- focus, losing it or getting a new alpha from Blizzard start no timer and touch no frame. The hooks still note the
+-- pointer, the focus and Blizzard's alpha, so the panel starts from them when it runs again.
+for _, why in ipairs({ "failed", "off" }) do
+	local env, K, ns, probe = Chat("Panel", "late")
+	if why == "off" then
+		probe.run.fail = nil
+	end
+	C.Enable(env, K)
+	if why == "off" then
+		K.Modules.Disable("Chat")
+		env.RunTimers()
+	end
+	local Panel = ns.Panel
+	assert(not Panel.Holder():IsShown(), why .. ": the panel is not running")
+	local chat, tab, box = env.ChatFrame1, env.ChatFrame1Tab, env.ChatFrame1.editBox
+	-- The tab is left out: its skin, which Chat keeps until a reload, paints it on hover whatever Panel does.
+	local frames = { chat, box, env.GENERAL_CHAT_DOCK }
+	local marks = {}
+	for i, frame in ipairs(frames) do
+		marks[i] = #frame._calls
+	end
+	local acted = {}
+	local spied = {}
+	for _, name in ipairs({ "Rest", "Place", "Wake" }) do
+		spied[name] = Panel[name]
+		Panel[name] = function(...)
+			acted[#acted + 1] = name
+			return spied[name](...)
+		end
+	end
+	local after = env.C_Timer.After
+	env.C_Timer.After = function(...)
+		acted[#acted + 1] = "timer"
+		return after(...)
+	end
+
+	chat:GetScript("OnEnter")(chat)
+	tab:GetScript("OnEnter")(tab)
+	tab:GetScript("OnLeave")(tab)
+	chat:GetScript("OnLeave")(chat)
+	rawset(box, "HasFocus", function()
+		return true
+	end)
+	box:GetScript("OnEditFocusGained")(box)
+	rawset(box, "HasFocus", nil)
+	box:GetScript("OnEditFocusLost")(box)
+	local own = #box._calls
+	box:SetAlpha(0.35)
+
+	env.C_Timer.After = after
+	for name, original in pairs(spied) do
+		Panel[name] = original
+	end
+	assert(#acted == 0, why .. ": the hooks start no timer and run no panel work: " .. table.concat(acted, " "))
+	for i, frame in ipairs(frames) do
+		for n = marks[i] + 1, #frame._calls do
+			local method = frame._calls[n].method
+			assert(frame == box and n == own + 1 or method:find("^Get") or method:find("^Is") or method == "HasFocus",
+				why .. ": " .. tostring(frame:GetName()) .. " is left alone, but got " .. method)
+		end
+	end
+
+	probe.run.fail = nil
+	if why == "failed" then
+		K.Modules.Disable("Chat")
+		env.RunTimers()
+	end
+	K.Modules.Enable("Chat")
+	env.RunTimers()
+	assert(Panel.Holder():IsShown(), why .. ": the panel runs again")
+	local plus = Panel.Glass().plus
+	assert(not plus:IsShown(), why .. ": the pointer left while it was off, so the panel starts at rest")
+	chat:GetScript("OnEnter")(chat)
+	assert(plus:IsShown(), why .. ": pointing at the window shows the panel's glyph again")
+	chat:GetScript("OnLeave")(chat)
+	env.RunTimers()
+	assert(not plus:IsShown(), why .. ": and leaving it hides the glyph")
+	assert(box:GetAlpha() == 0, why .. ": the box rests hidden while nobody types")
+	rawset(box, "HasFocus", function()
+		return true
+	end)
+	box:GetScript("OnEditFocusGained")(box)
+	rawset(box, "HasFocus", nil)
+	assert(math.abs(box:GetAlpha() - 0.35) < 1e-6, why .. ": typing shows the box at the alpha Blizzard gave it while the panel was off")
+	assert(#env._errors == (why == "failed" and 1 or 0), why .. ": nothing else throws: " .. table.concat(Errors(env), " | "))
+	K.Modules.Disable("Chat")
+	env.RunTimers()
+end
+
+-- An input box that keeps focus while the chat is switched off and on fires no focus hook, so the panel reads the
+-- focus when it starts: it keeps the room it gave the box.
+do
+	local env, K, ns = Chat()
+	C.Enable(env, K)
+	local chat, box = env.ChatFrame1, env.ChatFrame1.editBox
+	local rest = ns.Panel.Geometry(chat).bottom
+	rawset(box, "HasFocus", function()
+		return true
+	end)
+	box:GetScript("OnEditFocusGained")(box)
+	local typing = ns.Panel.Geometry(chat).bottom
+	assert(typing > rest, "typing gives the box room in the panel")
+	K.Modules.Disable("Chat")
+	env.RunTimers()
+	K.Modules.Enable("Chat")
+	env.RunTimers()
+	assert(ns.Panel.Geometry(chat).bottom == typing, "started while typing, the panel keeps the box's room: " .. ns.Panel.Geometry(chat).bottom)
+	rawset(box, "HasFocus", nil)
+	box:GetScript("OnEditFocusLost")(box)
+	assert(ns.Panel.Geometry(chat).bottom == rest, "and gives it back when typing ends")
+	K.Modules.Disable("Chat")
+	env.RunTimers()
+end
+
 -- A whisper window opened after Frames failed is left as Blizzard drew it, and Frames styles it once it runs again.
 do
 	local env, K, _, probe = Chat("Frames", "late")
