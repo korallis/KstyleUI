@@ -36,7 +36,8 @@
 --   Birg.SECRET_SOURCES   further secret sources for secret_lint.lua's Lint(source, extra): every function the
 --                         Birg files read whose Forever documentation marks its returns secret, always or under a
 --                         restriction, beyond the lint's own list (see the list for the citations)
---   Birg.SECRET_FILES     the TOC-loaded Lua files the Birg steps add or edit (SPEC section 9)
+--   Birg.SECRET_FILES     the TOC-loaded Lua files the Birg steps add or edit (SPEC section 9), and any file split out
+--                         of one of them since
 --   Birg.SECRET_NEW_FILES those of them the baseline commit does not hold; every other one must be in the exported
 --                         tree before --secret-baseline overwrites the fixture, and none of these may be, so a
 --                         partial export, or a tree holding a file newer than the commit, is refused;
@@ -297,6 +298,7 @@ Birg.SECRET_FILES = {
 	"KstyleUI_ActionBars/SlabGlyphs.lua",
 	"KstyleUI_ActionBars/SlabOrb.lua",
 	"KstyleUI_ActionBars/SlabPower.lua",
+	"KstyleUI_ActionBars/SocketDress.lua",
 	"KstyleUI_ActionBars/SlabTrackers.lua",
 	"KstyleUI_Cooldowns/Grid.lua",
 	"KstyleUI_Cooldowns/Lineup.lua",
@@ -330,20 +332,21 @@ Birg.SECRET_FILES = {
 }
 
 Birg.SECRET_NEW_FILES = {
-	["Core/Layout/Watch.lua"] = true,
 	["Core/Setup/Bundle.lua"] = true,
 	["KstyleUI_ActionBars/SlabEnergy.lua"] = true,
 	["KstyleUI_ActionBars/SlabPower.lua"] = true,
-	["KstyleUI_Cooldowns/Lineup.lua"] = true,
-	["KstyleUI_Cooldowns/Refresh.lua"] = true,
 	["KstyleUI_Cooldowns/Tray.lua"] = true,
-	["KstyleUI_UnitFrames/CastForms.lua"] = true,
 	["KstyleUI_UnitFrames/Line.lua"] = true,
 }
 
 Birg.SECRET_SPLIT_FILES = {
+	["Core/Layout/Watch.lua"] = true,
 	["Core/Setup/EditModeWrite.lua"] = true,
 	["Core/Widgets/Chrome.lua"] = true,
+	["KstyleUI_ActionBars/SocketDress.lua"] = true,
+	["KstyleUI_Cooldowns/Lineup.lua"] = true,
+	["KstyleUI_Cooldowns/Refresh.lua"] = true,
+	["KstyleUI_UnitFrames/CastForms.lua"] = true,
 }
 
 Birg.SECRET_BASELINE = "Tools/regression/fixtures/birg-secret-baseline.txt"

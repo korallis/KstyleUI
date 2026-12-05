@@ -1,7 +1,7 @@
 -- test-actionbars-crest-ranged-dispatch.lua: which painter a hunter's, mage's and warlock's crest runs on which piece, for
 -- a full refresh, each event the pieces listen for, a target, combat, rest, secret auras, Full, Calm and Off motion and a
--- dismissed pet. The calls are pinned as the staging code made them, so giving each piece its own painter keeps every call
--- and its order.
+-- dismissed pet, and the event arguments the swing and rail painters are handed. The calls are pinned as the staging code
+-- made them, so giving each piece its own painter keeps every call, its order and what it forwards.
 local R = dofile("Tools/regression/ranged_env.lua")
 
 local GOLDEN = "Tools/regression/fixtures/crest_ranged_dispatch.txt"
@@ -10,6 +10,23 @@ local WATCH = {
 	PaintSwing = true, PaintPet = true, PaintTrack = true, PaintOrders = true, PaintReach = true, PaintShot = true,
 	PaintWisps = true, Spin = true, Bob = true, Breathe = true, Mourn = true, ["Rail.Paint"] = true,
 }
+-- The painters handed the event's own arguments after the piece: the swing's duration and kind, the rail's cast.
+local FORWARDS = { PaintSwing = true, ["Rail.Paint"] = true }
+
+-- Arguments(level) -> the parameters after the piece that the function at level was called with, as text,
+-- without the trailing nils; a table or function reads as its type, never its address. Lua 5.1 lists the
+-- stack's temporaries after the parameters, named "(*temporary)".
+local function Arguments(level)
+	local args, last = {}, 0
+	for i = 2, 20 do
+		local name, value = debug.getlocal(level, i)
+		if not name or name:sub(1, 1) == "(" then break end
+		local kind = type(value)
+		args[#args + 1] = (kind == "table" or kind == "function" or kind == "userdata") and kind or tostring(value)
+		if value ~= nil then last = #args end
+	end
+	return table.concat(args, ", ", 1, last)
+end
 
 -- Names(path) -> the functions path defines at the top level, by the line each starts on.
 local function Names(path)
@@ -73,7 +90,7 @@ local function Record(ns)
 		local name = info and info.what == "Lua" and Named(info.source, info.linedefined)
 		if name and WATCH[name] then
 			local _, piece = debug.getlocal(2, 1)
-			log[#log + 1] = name .. " " .. Key(piece)
+			log[#log + 1] = name .. " " .. Key(piece) .. (FORWARDS[name] and " (" .. Arguments(3) .. ")" or "")
 		end
 	end, "c")
 	local function Take()
@@ -92,6 +109,8 @@ local function Record(ns)
 end
 
 local UNITS = { "player", "pet", "target" }
+-- PLAYER_SWING carries swingDuration and swingType (Enum.PlayerSwingType.Ranged is 2), as the client fires it.
+local PAYLOAD = { PLAYER_SWING = { 2.8, 2 } }
 local EVENTS = {
 	"BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "GROUP_ROSTER_UPDATE", "MINIMAP_UPDATE_TRACKING", "PLAYER_SWING",
 	"PLAYER_TARGET_CHANGED", "SPELL_RANGE_CHECK_UPDATE", "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE",
@@ -119,7 +138,7 @@ local function Run(class)
 					Step(tag .. event .. " " .. unit, function() env.FireEvent(event, unit, nil, event == "UNIT_SPELLCAST_SUCCEEDED" and 116 or nil) end)
 				end
 			else
-				Step(tag .. event, function() env.FireEvent(event) end)
+				Step(tag .. event, function() env.FireEvent(event, unpack(PAYLOAD[event] or {})) end)
 			end
 		end
 	end

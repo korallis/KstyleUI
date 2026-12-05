@@ -12,9 +12,10 @@ local MAKERS = { CreateTexture = true, CreateMaskTexture = true, CreateFontStrin
 -- EffectsLevelChanged callbacks restyle the buttons. Everything else these owners hold belongs to the crest.
 local KEPT_EVENTS = { ["ActionBars.Slab PLAYER_ENTERING_WORLD"] = true }
 local KEPT_CALLBACKS = { ["ActionBars.Slab HudStyleChanged"] = true, ["ActionBars.Slab SettingChanged"] = true, ["ActionBars.Slab EffectsLevelChanged"] = true }
--- Slab.lua also builds the slab plate, the side plates and every button's Medallions dressing and slot proc, which
--- stay with the crest off; anything else it makes belongs to the crest.
-local SHARED = { Plate = true, LayPlate = true, BuildSlab = true, BuildPlate = true, PlaceSides = true, Dress = true, SlotLayer = true, Socket = true, SocketMask = true, Inset = true, Press = true, Keybind = true, ProcParts = true, ProcLoop = true }
+-- Slab.lua also builds the slab plate and the side plates, which stay with the crest off; anything else it makes
+-- belongs to the crest. Every button's Medallions dressing and slot proc stay too: they live in SocketDress.lua,
+-- which is not a crest file.
+local SHARED = { Plate = true, LayPlate = true, BuildSlab = true, BuildPlate = true, PlaceSides = true }
 
 local function CrestOwner(owner)
 	return owner == "ActionBars.Slab" or owner:find("^ActionBars%.Slab") ~= nil or owner:find("^ActionBars%.Travel") ~= nil or owner == "SlabEffects"
@@ -22,6 +23,22 @@ end
 
 -- Slab.lua's region and animation helpers serve both; the builder that called them decides.
 local HELPERS = { Region = true, Group = true, Fade = true, Grow = true, Flipbook = true, Turn = true, Each = true, Play = true, Texture = true }
+
+-- Both lists name functions by the name Slab.lua calls them; a name it no longer declares would match nothing.
+do
+	local declared = {}
+	local source = assert(io.open("KstyleUI_ActionBars/Slab.lua", "rb"))
+	for line in source:lines() do
+		local name = line:match("^%s*local%s+function%s+([%w_]+)%s*%(") or line:match("^%s*function%s+Slab%.([%w_]+)%s*%(")
+		if name then declared[name] = true end
+	end
+	source:close()
+	for _, list in ipairs({ SHARED, HELPERS }) do
+		for name in pairs(list) do
+			assert(declared[name], name .. " is not a function in Slab.lua any more; take it off the list or follow it to its new file")
+		end
+	end
+end
 
 -- The nearest action bars file on the stack owns a call: every Slab*.lua and the travel button's files are the
 -- crest's. In Slab.lua the nearest function past the helpers decides: the shared work above, or the crest's.
