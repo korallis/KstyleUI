@@ -13,6 +13,7 @@
 	<Script file="Prediction.lua"/>
 	<Script file="Bars.lua"/>
 	<Script file="Auras.lua"/>
+	<Script file="AuraSamples.lua"/>
 	<Script file="Reminders.lua"/>
 	<Script file="Readouts.lua"/>
 	<Script file="Slots.lua"/>
