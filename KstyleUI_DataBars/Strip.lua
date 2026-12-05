@@ -1577,14 +1577,18 @@ function Strip.Pending()
 	return stale and Strip.Docked()
 end
 
+local function PaintInCombat(view, s)
+	view.order, view.combat = Order(s), true
+	Strip.Paint(view, s, Read(view, s))
+	view.combat = nil
+	DockInk(view)
+end
+
 function Strip.Reorder()
 	local view, s = Strip.view, ns.Settings().strip
 	if not InCombatLockdown() then return Strip.Refresh() end
 	if view and running and view.visible and s.enabled ~= false then
-		view.order, view.combat = Order(s), true
-		Strip.Paint(view, s, Read(view, s))
-		view.combat = nil
-		DockInk(view)
+		PaintInCombat(view, s)
 	else
 		DockAfterCombat()
 	end
@@ -1593,10 +1597,10 @@ function Strip.Reorder()
 end
 
 local function Redock()
-	local view = Strip.view
-	if view and running and DockMeter(view, ns.Settings().strip) then
-		Strip.Refresh()
-	end
+	local view, s = Strip.view, ns.Settings().strip
+	if not (view and running and DockMeter(view, s)) then return end
+	if InCombatLockdown() and view.visible and s.enabled ~= false then PaintInCombat(view, s) end
+	Strip.Refresh()
 end
 
 local function NeedsTicker(s)
