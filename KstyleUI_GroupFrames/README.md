@@ -80,7 +80,7 @@ A kit lane below nine times its pixel-snapped fitting floor retains the already 
 
 The holders are scalable rather than resizable: frame width, height, spacing and growth are settings, and the holder's size follows them. Layout Mode scales a whole group block.
 
-`Frames.lua` registers and restores the party element before the raid element, from its `KINDS` list. Layout keeps elements in the order they first register, and the Elements and Panels pages and Layout Mode's element list show them in that order; a loop over a keyed table would follow the client's per-session string hash and swap the two rows from one session to the next. `test-groupframes-frames.lua` pins the order.
+`Frames.lua` registers and restores the party element before the raid element, from its `KINDS` list. Layout keeps elements in the order they first register, and the Elements and Panels pages, Layout Mode's element list and its cycling through overlapping movers follow that order. A loop over a keyed table has no defined order, so either row could come first. `test-groupframes-frames.lua` pins the order.
 
 ## Headers
 

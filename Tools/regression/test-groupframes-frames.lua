@@ -62,8 +62,8 @@ for kind, key in pairs({ party = "groupframes.party", raid = "groupframes.raid" 
 	eq(el.opts.scalable, true, key .. " is scalable")
 	eq(el.label, K.Setup.Layouts.Element(key).label, key .. " uses the setup's label")
 end
--- The Elements and Panels pages and Layout Mode list elements in the order they registered: party before raid in
--- every session, never in the hash order of a table, which changes from one session to the next in game.
+-- The Elements and Panels pages and Layout Mode list elements in the order they registered: party before raid, never
+-- in a keyed table's traversal order, which Lua leaves undefined.
 local function groupOrder()
 	local keys = {}
 	for _, element in ipairs(K.Layout.Elements()) do
