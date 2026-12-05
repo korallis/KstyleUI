@@ -292,8 +292,10 @@ for _, how in ipairs({ "late", "early" }) do
 	env.RunTimers()
 end
 
--- A reload in combat starts Data Bars at login inside the lockdown, where a strip that throws cannot be hidden: it
--- stays live exactly while it shows, and when the fight ends it is hidden and leaves the layout. Data Bars runs on.
+-- Lockdown already on at login, the fixture the reload-in-combat tests hold (the client's order is not yet checked on
+-- Forever; see test-unitframes-castbar-combat-reload.lua): Data Bars starts inside the lockdown, where a strip that throws
+-- cannot be hidden. Standing on its own under Frames, it stays live exactly while it shows, and when the fight ends it is
+-- hidden and leaves the layout. Data Bars runs on.
 for _, how in ipairs({ "late", "early" }) do
 	local label = "Strip at a login in combat (" .. how .. ")"
 	local saved = { version = 51, account = { setupSeen = true }, profiles = { Default = {
