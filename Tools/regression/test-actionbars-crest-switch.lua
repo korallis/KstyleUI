@@ -27,10 +27,12 @@ local HELPERS = { Region = true, Group = true, Fade = true, Grow = true, Flipboo
 -- Both lists name functions by the name Slab.lua calls them; a name it no longer declares would match nothing.
 do
 	local declared = {}
-	for line in io.lines("KstyleUI_ActionBars/Slab.lua") do
+	local source = assert(io.open("KstyleUI_ActionBars/Slab.lua", "rb"))
+	for line in source:lines() do
 		local name = line:match("^%s*local%s+function%s+([%w_]+)%s*%(") or line:match("^%s*function%s+Slab%.([%w_]+)%s*%(")
 		if name then declared[name] = true end
 	end
+	source:close()
 	for _, list in ipairs({ SHARED, HELPERS }) do
 		for name in pairs(list) do
 			assert(declared[name], name .. " is not a function in Slab.lua any more; take it off the list or follow it to its new file")
