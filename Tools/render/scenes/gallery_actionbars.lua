@@ -24,8 +24,10 @@ end
 
 return Common.Run(function()
 	local AB = dofile("Tools/regression/actionbars_env.lua")
+	-- The captions describe the Medallions bars, so the profile names that style and RENDER_HUD_STYLE leaves it be.
 	local saved = Gallery.Saved({
 		ActionBars = { bar3 = { enabled = true }, bar2 = { backing = true, rows = 1 } },
+		HudStyle = { style = "medallions" },
 	})
 	local env, K, ns = AB.New({
 		class = "WARRIOR",
