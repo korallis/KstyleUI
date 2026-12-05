@@ -583,6 +583,10 @@ function Bars.Enable()
 	Bars.UpdateAll(true)
 end
 
+function Bars.Running()
+	return running
+end
+
 function Bars.Disable()
 	running = false
 	QuestEvents()

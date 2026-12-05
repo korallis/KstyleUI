@@ -60,19 +60,23 @@ function Blizzard.IsFaded()
 	return faded
 end
 
+local function Wanted()
+	return ns.Settings().fadeBlizzard and ns.Bars.Running()
+end
+
 ns.AddPart({
 	Enable = function()
-		Blizzard.Apply(ns.Settings().fadeBlizzard)
+		Blizzard.Apply(Wanted())
 	end,
 	Disable = function()
 		Blizzard.Apply(false)
 	end,
 	Setting = function(key)
 		if key == "fadeBlizzard" then
-			Blizzard.Apply(ns.Settings().fadeBlizzard)
+			Blizzard.Apply(Wanted())
 		end
 	end,
 	Refresh = function()
-		Blizzard.Apply(ns.Settings().fadeBlizzard)
+		Blizzard.Apply(Wanted())
 	end,
 })

@@ -756,8 +756,3 @@ function Readouts.Sync(shown)
 		end
 	end
 end
-
-ns.AddPart({ Disable = function()
-	if Strip.second then Strip.second.visible = false end
-	Readouts.Sync(false)
-end })

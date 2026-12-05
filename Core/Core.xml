@@ -16,6 +16,7 @@
 	<Script file="Store.lua"/>
 	<Script file="Migrations.lua"/>
 	<Script file="Modules.lua"/>
+	<Script file="Parts.lua"/>
 	<Script file="Combat.lua"/>
 	<Script file="Specialization.lua"/>
 	<Script file="Interrupt.lua"/>

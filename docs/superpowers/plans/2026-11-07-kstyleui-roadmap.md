@@ -46,6 +46,7 @@ Phase 1 creates these names. Later phases use them exactly as written. A phase p
 KstyleUI.VERSION                                  -- string, set by the packager
 KstyleUI.Modules.Register(def)                    -- def = { name, defaults, Enable, Disable }
 KstyleUI.Modules.IsEnabled(name) -> boolean
+KstyleUI.Parts.New(list, start, stop) -> run      -- run.Start(...), run.Each(hook, ...), run.Stop(); a part whose start throws is stopped and left out
 KstyleUI.Callbacks.Register(event, owner, fn)     -- events: ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, IconsChanged
 KstyleUI.Callbacks.Fire(event, ...)
 KstyleUI.Tokens.Color(name) -> r, g, b, a         -- names from the spec's colour table

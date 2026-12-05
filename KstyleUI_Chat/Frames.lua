@@ -496,7 +496,7 @@ local function ApplyFrame(frame)
 end
 
 local function Style(frame)
-	if styled[frame] then
+	if styled[frame] or not state.active then
 		return
 	end
 	styled[frame] = true
@@ -513,10 +513,8 @@ local function Style(frame)
 	if tab then
 		StyleTab(frame, tab)
 	end
-	if state.active then
-		ApplyFrame(frame)
-		Panel.Sync()
-	end
+	ApplyFrame(frame)
+	Panel.Sync()
 end
 
 local function ApplyAll()
@@ -526,6 +524,8 @@ local function ApplyAll()
 	for _, frame in ipairs(Windows.List()) do
 		if styled[frame] then
 			ApplyFrame(frame)
+		else
+			Style(frame)
 		end
 	end
 end
@@ -716,6 +716,7 @@ end
 
 function Frames.Stop()
 	state.active = false
+	K.Events.Unregister(ns.NAME, "UPDATE_CHAT_WINDOWS")
 	Buttons()
 	for _, frame in ipairs(Windows.List()) do
 		Grip(frame)
