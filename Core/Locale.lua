@@ -1,4 +1,4 @@
--- Locale.lua: the locale table KstyleUI.L, which reads the client's string table and returns the key for a string with no entry, plus capitals that keep their accents and the game font that stands in where KstyleUI's faces lack the client's script.
+-- Locale.lua: the locale table KstyleUI.L, which reads the client's string table and returns the key for a string with no entry, plus capitals that keep their accents and the game fonts that stand in where a face lacks the client's script or another alphabet a name can use.
 local _, ns = ...
 
 local L = setmetatable({}, {
@@ -17,11 +17,12 @@ if type(CLIENT) ~= "string" then
 end
 local SHARED_TABLE = { esMX = "esES" }
 local GAME_FONTS = {
-	zhCN = { path = "Fonts\\ARKai_T.ttf", every = true },
-	zhTW = { path = "Fonts\\blei00d.TTF", every = true },
-	koKR = { path = "Fonts\\2002.TTF", every = true },
-	ruRU = { path = "Fonts\\FRIZQT___CYR.TTF" },
+	zhCN = { path = "Fonts\\ARKai_T.ttf", alphabet = "simplifiedchinese", every = true },
+	zhTW = { path = "Fonts\\blei00d.TTF", alphabet = "traditionalchinese", every = true },
+	koKR = { path = "Fonts\\2002.TTF", alphabet = "korean", every = true },
+	ruRU = { path = "Fonts\\FRIZQT___CYR.TTF", alphabet = "russian" },
 }
+local STAND_IN_ORDER = { "ruRU", "koKR", "zhCN", "zhTW" }
 local LATIN_ONLY = { ["Cinzel-SemiBold.ttf"] = true, ["CinzelCaps-Medium.ttf"] = true, ["CinzelNames-Medium.ttf"] = true, ["CinzelUnit-Medium.ttf"] = true, ["CinzelNames-SemiBold.ttf"] = true, ["CinzelUnit-SemiBold.ttf"] = true, ["FolioDisplay-Regular.ttf"] = true, ["BarlowSemiCondensedTabular-SemiBold.ttf"] = true, ["BarlowSemiCondensedTabular-Bold.ttf"] = true }
 local TRACKED_FACES = { ["CinzelCaps-Medium.ttf"] = true, ["CinzelNames-Medium.ttf"] = true, ["CinzelUnit-Medium.ttf"] = true, ["FolioCaps-SemiBold.ttf"] = true, ["CinzelNames-SemiBold.ttf"] = true, ["CinzelUnit-SemiBold.ttf"] = true }
 local SPACED_FACES = { ["AlegreyaSansTabular-Regular.ttf"] = true, ["AlegreyaSansTabular-Medium.ttf"] = true, ["AlegreyaSansTabular-Bold.ttf"] = true, ["AlegreyaSansTabular-ExtraBold.ttf"] = true }
@@ -52,18 +53,37 @@ function Locale.IsTranslation(text)
 	return translations[text] == true
 end
 
+local function OwnFile(path)
+	local at = path:find(OWN_FONTS, 1, true)
+	return at and path:sub(at + #OWN_FONTS)
+end
+
 function Locale.Font(path)
 	if not fallback or type(path) ~= "string" then
 		return path
 	end
-	local at = path:find(OWN_FONTS, 1, true)
-	if not at then
-		return path
-	end
-	if fallback.every or LATIN_ONLY[path:sub(at + #OWN_FONTS)] then
+	local file = OwnFile(path)
+	if file and (fallback.every or LATIN_ONLY[file]) then
 		return fallback.path
 	end
 	return path
+end
+
+local function DrawsAlphabet(path, game)
+	if game == fallback then
+		return true
+	end
+	local file = game.alphabet == "russian" and OwnFile(path)
+	return file and not LATIN_ONLY[file] or false
+end
+
+function Locale.StandIns(path)
+	local out = {}
+	for i, code in ipairs(STAND_IN_ORDER) do
+		local game = GAME_FONTS[code]
+		out[i] = { alphabet = game.alphabet, path = DrawsAlphabet(path, game) and path or game.path }
+	end
+	return out
 end
 
 local function Capital(lead, trail)

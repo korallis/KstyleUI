@@ -118,7 +118,9 @@ in English.
 
 Cinzel and Alegreya Sans have no Chinese or Korean glyphs. On `zhCN`, `zhTW` and `koKR` clients every
 KstyleUI text uses the game's own font for that language, and on `ruRU` the game's Cyrillic font
-replaces Cinzel. A font you pick from another addon stays your choice.
+replaces Cinzel. A font you pick from another addon stays your choice. On every client, a string in
+another alphabet, such as a Russian player's name on a German client, draws in the game's own face
+for that alphabet through a font family (`Widgets.SetFont`), while Latin text keeps KstyleUI's face.
 
 1. Code reads every string as `L["English text"]`. After you add or change one, run
    `python3 Tools/locale/strings.py sync`. It rewrites the English base `Tools/locale/enUS.json`,

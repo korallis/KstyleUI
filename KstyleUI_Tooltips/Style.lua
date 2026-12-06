@@ -730,9 +730,9 @@ function Style.StyleFont(object, role, scaleFrame, semantic)
 		return
 	end
 	local snapped = Widgets.FontSize(scaleFrame, size)
-	if object:SetFont(path, snapped, flags) == false then
+	if not Widgets.SetFont(object, path, snapped, flags) then
 		local fallback = Tokens.Font(KitRole(role, semantic))
-		object:SetFont(fallback, snapped, flags)
+		Widgets.SetFont(object, fallback, snapped, flags)
 		Settings.LogOnce("font:" .. tostring(path), "the font " .. tostring(path) .. " did not load; tooltips use KstyleUI's font")
 	end
 	if flags == "" then

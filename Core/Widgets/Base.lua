@@ -648,6 +648,61 @@ end
 
 local unset = setmetatable({}, { __mode = "k" })
 
+local FONT_OBJECT_LOOK = {
+	{ "GetJustifyH", "SetJustifyH" },
+	{ "GetJustifyV", "SetJustifyV" },
+	{ "GetSpacing", "SetSpacing" },
+	{ "GetIndentedWordWrap", "SetIndentedWordWrap" },
+}
+local lookBeforeFamily = {}
+
+local function SetRegionFamily(region, family)
+	local r, g, b, a = region:GetTextColor()
+	for i, look in ipairs(FONT_OBJECT_LOOK) do
+		local get = region[look[1]]
+		if type(get) == "function" then
+			lookBeforeFamily[i] = get(region)
+		else
+			lookBeforeFamily[i] = nil
+		end
+	end
+	region:SetFontObject(family)
+	if not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a)) and type(r) == "number" then
+		region:SetTextColor(r, g, b, a)
+	end
+	for i, look in ipairs(FONT_OBJECT_LOOK) do
+		local value = lookBeforeFamily[i]
+		if not IsSecret(value) and value ~= nil and type(region[look[2]]) == "function" then
+			region[look[2]](region, value)
+		end
+	end
+end
+
+local function SetFontObjectFaces(font, path, height, flags)
+	if font:SetFont(path, height, flags) == false then
+		return false
+	end
+	for _, standIn in ipairs(ns.Locale.StandIns(path)) do
+		local member = font:GetFontObjectForAlphabet(standIn.alphabet)
+		if member and member ~= font then
+			member:SetFont(standIn.path, height, flags)
+		end
+	end
+	return true
+end
+
+function Widgets.SetFont(target, path, height, flags)
+	if target:GetObjectType() == "Font" then
+		return SetFontObjectFaces(target, path, height, flags)
+	end
+	local family = ns.Fonts.Family(path, height, flags)
+	if not family then
+		return target:SetFont(path, height, flags) ~= false
+	end
+	SetRegionFamily(target, family)
+	return true
+end
+
 function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 	if IsSecret(size) or type(size) ~= "number" or size ~= size or size <= 0 or size == math.huge then
 		return false
@@ -664,7 +719,7 @@ function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 	height = max(1, height)
 	local current, currentHeight, currentFlags = text:GetFont()
 	local same = not unset[text] and current == path and currentHeight == height and currentFlags == flags
-	local ok = same or text:SetFont(path, height, flags) ~= false
+	local ok = same or Widgets.SetFont(text, path, height, flags)
 	unset[text] = not ok or nil
 	Shadow(text, flags, f, plain or panel)
 	if not plain then

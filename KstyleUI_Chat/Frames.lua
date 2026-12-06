@@ -481,7 +481,7 @@ local function ApplyFrame(frame)
 		TabCase(tab)
 		local text = TabText(tab)
 		if type(text) == "table" and type(text.SetFont) == "function" then
-			text:SetFont(tabPath, Widgets.FontSize(text, tabSize), "")
+			Widgets.SetFont(text, tabPath, Widgets.FontSize(text, tabSize), "")
 			if type(text.SetShadowOffset) == "function" then
 				text:SetShadowOffset(0, 0)
 			end

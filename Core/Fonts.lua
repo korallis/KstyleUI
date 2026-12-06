@@ -1,4 +1,4 @@
--- Fonts.lua: asks the game for every font KstyleUI may use while it is loading, since this client loads a font file only when first asked for during a loading screen.
+-- Fonts.lua: asks the game for every font KstyleUI may use while it is loading, since this client loads a font file only when first asked for during a loading screen, and makes the font families that draw other alphabets in the game's own faces.
 local addonName, ns = ...
 
 local Tokens, Theme, Store, L = ns.Tokens, ns.Theme, ns.Store, ns.L
@@ -14,6 +14,8 @@ local holders = {}
 local loaded = {}
 local reported = {}
 local made = 0
+local families = {}
+local familiesMade = 0
 
 local function Log(message)
 	ns.DevTest.Log(SECTION, message)
@@ -41,6 +43,47 @@ end
 
 function Fonts.IsLoaded(path)
 	return loaded[path] == true
+end
+
+local function SamePath(a, b)
+	return type(a) == "string" and (a:lower():gsub("/", "\\")) == (b:lower():gsub("/", "\\"))
+end
+
+local function MakeFamily(path, height, flags)
+	local members = { { alphabet = "roman", file = path, height = height, flags = flags } }
+	for _, standIn in ipairs(ns.Locale.StandIns(path)) do
+		members[#members + 1] = { alphabet = standIn.alphabet, file = standIn.path, height = height, flags = flags }
+	end
+	familiesMade = familiesMade + 1
+	local ok, family = pcall(CreateFontFamily, "KstyleUIFamily" .. familiesMade, members)
+	if ok and type(family) == "table" and SamePath(family:GetFont(), path) then
+		return family
+	end
+	local reason = ok and "it came back without the face" or tostring(family)
+	Log("the font family for " .. path .. " did not form (" .. reason .. "); its text keeps the face alone")
+	return false
+end
+
+function Fonts.Family(path, height, flags)
+	if type(CreateFontFamily) ~= "function" or type(path) ~= "string" then
+		return nil
+	end
+	local byPath = families[path]
+	if not byPath then
+		byPath = {}
+		families[path] = byPath
+	end
+	local byFlags = byPath[flags]
+	if not byFlags then
+		byFlags = {}
+		byPath[flags] = byFlags
+	end
+	local family = byFlags[height]
+	if family == nil and Fonts.Request(path) then
+		family = MakeFamily(path, height, flags)
+		byFlags[height] = family
+	end
+	return family or nil
 end
 
 local function Collect(value, out, depth, seen)
