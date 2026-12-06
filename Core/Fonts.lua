@@ -9,6 +9,7 @@ ns.Fonts = Fonts
 local SECTION = "Fonts"
 local PROBE_SIZE = 12
 local MAX_DEPTH = 8
+local MAX_FAMILIES = 1024
 
 local holders = {}
 local loaded = {}
@@ -45,21 +46,38 @@ function Fonts.IsLoaded(path)
 	return loaded[path] == true
 end
 
-local function SamePath(a, b)
-	return type(a) == "string" and (a:lower():gsub("/", "\\")) == (b:lower():gsub("/", "\\"))
+local function PathKey(path)
+	return type(path) == "string" and (path:lower():gsub("/", "\\")) or nil
+end
+
+local function TookFaces(family, members)
+	local face = PathKey(family:GetFont())
+	for _, member in ipairs(members) do
+		if face == PathKey(member.file) then
+			return true
+		end
+	end
+	return false
 end
 
 local function MakeFamily(path, height, flags)
+	if familiesMade >= MAX_FAMILIES then
+		if familiesMade == MAX_FAMILIES then
+			familiesMade = familiesMade + 1
+			Log(MAX_FAMILIES .. " font families made this session; new sizes keep their face alone until a reload")
+		end
+		return false
+	end
 	local members = { { alphabet = "roman", file = path, height = height, flags = flags } }
 	for _, standIn in ipairs(ns.Locale.StandIns(path)) do
 		members[#members + 1] = { alphabet = standIn.alphabet, file = standIn.path, height = height, flags = flags }
 	end
 	familiesMade = familiesMade + 1
 	local ok, family = pcall(CreateFontFamily, "KstyleUIFamily" .. familiesMade, members)
-	if ok and type(family) == "table" and SamePath(family:GetFont(), path) then
+	if ok and type(family) == "table" and TookFaces(family, members) then
 		return family
 	end
-	local reason = ok and "it came back without the face" or tostring(family)
+	local reason = ok and "it came back without its faces" or tostring(family)
 	Log("the font family for " .. path .. " did not form (" .. reason .. "); its text keeps the face alone")
 	return false
 end

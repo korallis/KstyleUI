@@ -23,6 +23,10 @@ local GAME_FONTS = {
 	ruRU = { path = "Fonts\\FRIZQT___CYR.TTF", alphabet = "russian" },
 }
 local STAND_IN_ORDER = { "ruRU", "koKR", "zhCN", "zhTW" }
+local ALPHABETS = {}
+for i, code in ipairs(STAND_IN_ORDER) do
+	ALPHABETS[i] = GAME_FONTS[code].alphabet
+end
 local LATIN_ONLY = { ["Cinzel-SemiBold.ttf"] = true, ["CinzelCaps-Medium.ttf"] = true, ["CinzelNames-Medium.ttf"] = true, ["CinzelUnit-Medium.ttf"] = true, ["CinzelNames-SemiBold.ttf"] = true, ["CinzelUnit-SemiBold.ttf"] = true, ["FolioDisplay-Regular.ttf"] = true, ["BarlowSemiCondensedTabular-SemiBold.ttf"] = true, ["BarlowSemiCondensedTabular-Bold.ttf"] = true }
 local TRACKED_FACES = { ["CinzelCaps-Medium.ttf"] = true, ["CinzelNames-Medium.ttf"] = true, ["CinzelUnit-Medium.ttf"] = true, ["FolioCaps-SemiBold.ttf"] = true, ["CinzelNames-SemiBold.ttf"] = true, ["CinzelUnit-SemiBold.ttf"] = true }
 local SPACED_FACES = { ["AlegreyaSansTabular-Regular.ttf"] = true, ["AlegreyaSansTabular-Medium.ttf"] = true, ["AlegreyaSansTabular-Bold.ttf"] = true, ["AlegreyaSansTabular-ExtraBold.ttf"] = true }
@@ -35,6 +39,7 @@ local fallback = GAME_FONTS[CLIENT]
 
 Locale.CLIENT = CLIENT
 Locale.SPACED = not (fallback and fallback.every)
+Locale.ALPHABETS = ALPHABETS
 
 function Locale.Uses(code)
 	return code == CLIENT or code == SHARED_TABLE[CLIENT]
@@ -69,19 +74,22 @@ function Locale.Font(path)
 	return path
 end
 
-local function DrawsAlphabet(path, game)
+local function StandIn(path, game)
 	if game == fallback then
-		return true
+		return Locale.Font(path)
 	end
 	local file = game.alphabet == "russian" and OwnFile(path)
-	return file and not LATIN_ONLY[file] or false
+	if file and not LATIN_ONLY[file] then
+		return path
+	end
+	return game.path
 end
 
 function Locale.StandIns(path)
 	local out = {}
 	for i, code in ipairs(STAND_IN_ORDER) do
 		local game = GAME_FONTS[code]
-		out[i] = { alphabet = game.alphabet, path = DrawsAlphabet(path, game) and path or game.path }
+		out[i] = { alphabet = game.alphabet, path = StandIn(path, game) }
 	end
 	return out
 end

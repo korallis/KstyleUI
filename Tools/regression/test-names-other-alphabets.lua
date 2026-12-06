@@ -1,9 +1,10 @@
--- test-names-other-alphabets.lua: on a German or English client a Cyrillic, Korean or Chinese name on the target and target-of-target frames draws in the game's own face for that alphabet, while a Latin name keeps KstyleUI's face, size and edge exactly as before (DC-20261206-3: a deDE tester saw Russian names as rows of boxes). The kit gives each text a font family whose roman face is KstyleUI's and whose other alphabets are the game's faces, keeps the text's colour, justification, spacing and indent when it does, and gives a Blizzard font object's other alphabets the same stand-ins. A face that draws Cyrillic itself keeps Cyrillic text, a Russian client keeps its own font for Cyrillic, and a client without CreateFontFamily keeps setting the face alone.
+-- test-names-other-alphabets.lua: on a German or English client a Cyrillic, Korean or Chinese name on the target and target-of-target frames draws in the game's own face for that alphabet, while a Latin name keeps KstyleUI's face, size and edge exactly as before (DC-20261206-3: a deDE tester saw Russian names as rows of boxes). The kit gives each text a font family whose roman face is KstyleUI's and whose other alphabets are the game's faces, keeps the text's colour, justification, spacing and indent when it does, and gives a Blizzard font object's other alphabets the same stand-ins, which Tooltips puts back when it turns off. A face that draws Cyrillic itself keeps Cyrillic text, a client's own alphabet takes the game's face whenever the chosen face lacks it, a chat window takes its family again after Blizzard writes the same font back, a family the client refuses leaves the face alone and is not asked for again, and a client without CreateFontFamily keeps setting the face alone.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
 local OWN = "Interface\\AddOns\\KstyleUI\\Media\\Fonts\\"
 local CYRILLIC_FACE, KOREAN_FACE, CHINESE_FACE = "Fonts\\FRIZQT___CYR.TTF", "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf"
+local TRADITIONAL_FACE = "Fonts\\blei00d.TTF"
 local NAMES = { roman = "Arthas", russian = "Владимир", korean = "세종대왕", simplifiedchinese = "李白" }
 
 -- The client picks a family's member from the alphabet of the text it draws (Total RP 3's FontUtil.GetFontForText
@@ -166,6 +167,150 @@ do
 	Show(env, NAMES.korean)
 	assert(Drawn(env, NameText(ns, "target")) == KOREAN_FACE, "ruRU: a Korean name draws in the game's Korean face")
 	Clean(env, K, "ruRU")
+end
+
+-- Every client: a chosen face that lacks the client's own alphabet gives way to the game's face for it, a face with
+-- Cyrillic keeps it, and the family has a member for each alphabet a name can use.
+do
+	local CINZEL, SERIF = OWN .. "CinzelNames-SemiBold.ttf", OWN .. "PTSerif-Regular.ttf"
+	local NATIVE = {
+		ruRU = { "russian", CYRILLIC_FACE },
+		koKR = { "korean", KOREAN_FACE },
+		zhCN = { "simplifiedchinese", CHINESE_FACE },
+		zhTW = { "traditionalchinese", TRADITIONAL_FACE },
+		deDE = { "traditionalchinese", TRADITIONAL_FACE },
+	}
+	for locale, want in pairs(NATIVE) do
+		local env, K = W.New({ setup = function(e)
+			e.GetLocale = function()
+				return locale
+			end
+		end })
+		local members = {}
+		for _, standIn in ipairs(K.Locale.StandIns(CINZEL)) do
+			members[standIn.alphabet] = standIn.path
+		end
+		assert(members[want[1]] == want[2], locale .. ": Cinzel's " .. want[1] .. " member is " .. want[2] .. ", got " .. tostring(members[want[1]]))
+		for _, alphabet in ipairs({ "russian", "korean", "simplifiedchinese", "traditionalchinese" }) do
+			assert(members[alphabet], locale .. ": the family has a " .. alphabet .. " member")
+		end
+		if locale == "ruRU" or locale == "deDE" then
+			for _, standIn in ipairs(K.Locale.StandIns(SERIF)) do
+				if standIn.alphabet == "russian" then
+					assert(standIn.path == SERIF, locale .. ": PT Serif keeps its own Cyrillic, got " .. tostring(standIn.path))
+				end
+			end
+		end
+		Clean(env, K, locale .. " stand-ins")
+	end
+end
+
+-- A family the client refuses leaves the face alone and is asked for once; one that answers with another of its
+-- faces still takes the text; past the session's budget a new size keeps the face alone.
+do
+	local env, K = W.New({ setup = ModelFamilies })
+	local Widgets, face = K.Widgets, K.Tokens.Font("names")
+	local text = Widgets.Text(K.Scale.Root(), "names", "text")
+	local model, asked = env.CreateFontFamily, 0
+	env.CreateFontFamily = function()
+		asked = asked + 1
+		error("refused")
+	end
+	Widgets.ApplyFont(text, face, 21, "")
+	Widgets.ApplyFont(text, face, 21, "")
+	assert(asked == 1, "a refused family is asked for once per face, size and edge, got " .. asked)
+	assert(text._state.Font and text._state.Font[1] == face, "and its text keeps the face alone")
+	env.CreateFontFamily = function(name, members)
+		local family = model(name, members)
+		family:SetFont(family:GetFontObjectForAlphabet("russian"):GetFont())
+		return family
+	end
+	Widgets.ApplyFont(text, face, 22, "")
+	text:SetText(NAMES.russian)
+	assert(Drawn(env, text) == CYRILLIC_FACE, "a family that answers with its Cyrillic face still takes the text")
+	env.CreateFontFamily = model
+	local last
+	for height = 100, 1200 do
+		last = K.Fonts.Family(face, height, "")
+	end
+	assert(last == nil, "past the budget a new size keeps the face alone")
+	assert(K.Fonts.Family(face, 22, "") ~= nil, "and a family made before it stays")
+	assert(#env._errors == 0, "no error: " .. tostring(env._errors[1]))
+end
+
+-- A text whose font was copied natively takes its family when the kit sets the same font.
+do
+	local env, K = W.New({ setup = ModelFamilies })
+	local Widgets, face = K.Widgets, K.Tokens.Font("names")
+	local text = Widgets.Text(K.Scale.Root(), "names", "text")
+	Widgets.ApplyFont(text, face, 20, "")
+	local copy = Widgets.Text(K.Scale.Root(), "names", "text")
+	copy:SetFont(text:GetFont())
+	Widgets.ApplyFont(copy, face, 20, "")
+	copy:SetText(NAMES.korean)
+	assert(Drawn(env, copy) == KOREAN_FACE, "a text given the same font natively still takes the family")
+	Clean(env, K, "copied font")
+end
+
+-- Chat: a window takes its family again after Blizzard writes the same font back to it.
+do
+	local C = dofile("Tools/regression/chat_env.lua")
+	local env, K = C.New({ setup = ModelFamilies })
+	K.Modules.Enable("Chat")
+	env.RunTimers()
+	local frame = env.ChatFrame1
+	local function HasFamily()
+		local object = frame._state.FontObject and frame._state.FontObject[1]
+		return frame._state.Font == nil and type(object) == "table" and rawget(object, "_members") ~= nil
+	end
+	assert(HasFamily(), "a chat window takes a font family")
+	assert(select(1, frame._state.FontObject[1]:GetFontObjectForAlphabet("korean"):GetFont()) == KOREAN_FACE, "whose Korean member is the game's Korean face")
+	env.FireEvent("UPDATE_CHAT_WINDOWS")
+	frame:SetFont(frame:GetFont())
+	env.RunTimers()
+	assert(HasFamily(), "UPDATE_CHAT_WINDOWS writes the window's font back (ChatFrameOverrides.lua), and the window takes its family again")
+	env.FCF_SetChatWindowFontSize(nil, frame, K.Store.Module("Chat").fontSize)
+	env.RunTimers()
+	assert(HasFamily(), "a size picked from the tab menu that equals the setting gives the window its family again")
+	Clean(env, K, "chat")
+end
+
+-- Tooltips: the title font object's other alphabets take stand-ins at its size, and turning Tooltips off puts back
+-- each member's own face, size and edge.
+do
+	local T = dofile("Tools/regression/tooltips_env.lua")
+	local ORIGINAL = {
+		russian = { "Fonts\\MORPHEUS_CYR.TTF", 14, "" },
+		korean = { KOREAN_FACE, 12, "" },
+		simplifiedchinese = { "Fonts\\ARHei.ttf", 16, "" },
+	}
+	local header
+	local env, K = T.New({ setup = function(e)
+		ModelFamilies(e)
+		local members = { { alphabet = "roman", file = "Fonts\\FRIZQT__.TTF", height = 14, flags = "" } }
+		for alphabet, font in pairs(ORIGINAL) do
+			members[#members + 1] = { alphabet = alphabet, file = font[1], height = font[2], flags = font[3] }
+		end
+		header = e.CreateFontFamily("GameTooltipHeaderText", members)
+		e.GameTooltipHeaderText = header
+	end })
+	K.Modules.Enable("Tooltips")
+	env.RunTimers()
+	local _, height, flags = header:GetFont()
+	for alphabet in pairs(ORIGINAL) do
+		local file, memberHeight, memberFlags = header:GetFontObjectForAlphabet(alphabet):GetFont()
+		assert(memberHeight == height and memberFlags == flags, "Tooltips sets the title's " .. alphabet .. " member at the title's size and edge")
+		if alphabet ~= "russian" then
+			assert(file ~= "Fonts\\FRIZQT__.TTF" and file:sub(1, #OWN) ~= OWN or file == header:GetFont(), alphabet .. " keeps a face that has its glyphs, got " .. tostring(file))
+		end
+	end
+	K.Modules.Disable("Tooltips")
+	env.RunTimers()
+	for alphabet, font in pairs(ORIGINAL) do
+		local file, memberHeight, memberFlags = header:GetFontObjectForAlphabet(alphabet):GetFont()
+		assert(file == font[1] and memberHeight == font[2] and memberFlags == font[3], "turning Tooltips off puts back the " .. alphabet .. " member's " .. font[1] .. " at " .. font[2] .. ", got " .. tostring(file) .. " at " .. tostring(memberHeight))
+	end
+	Clean(env, K, "tooltips")
 end
 
 print("names in other alphabets ok")

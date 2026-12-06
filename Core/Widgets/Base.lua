@@ -647,6 +647,7 @@ function Widgets.SyncTracking(text)
 end
 
 local unset = setmetatable({}, { __mode = "k" })
+local familyOn = setmetatable({}, { __mode = "k" })
 
 local FONT_OBJECT_LOOK = {
 	{ "GetJustifyH", "SetJustifyH" },
@@ -691,16 +692,48 @@ local function SetFontObjectFaces(font, path, height, flags)
 	return true
 end
 
+function Widgets.SaveFontMembers(font, saved)
+	for _, alphabet in ipairs(ns.Locale.ALPHABETS) do
+		local member = font:GetFontObjectForAlphabet(alphabet)
+		if member and member ~= font and not saved[member] then
+			saved[member] = { member:GetFont() }
+		end
+	end
+end
+
+function Widgets.RestoreFontMembers(saved)
+	for member, font in pairs(saved) do
+		local file, height, flags = font[1], font[2], font[3]
+		if not (IsSecret(file) or IsSecret(height) or IsSecret(flags)) and type(file) == "string" and type(height) == "number" then
+			member:SetFont(file, height, flags or "")
+		end
+		saved[member] = nil
+	end
+end
+
+function Widgets.ForgetFont(text)
+	unset[text] = true
+end
+
 function Widgets.SetFont(target, path, height, flags)
 	if target:GetObjectType() == "Font" then
 		return SetFontObjectFaces(target, path, height, flags)
 	end
 	local family = ns.Fonts.Family(path, height, flags)
+	familyOn[target] = family
 	if not family then
 		return target:SetFont(path, height, flags) ~= false
 	end
 	SetRegionFamily(target, family)
 	return true
+end
+
+local function HasFont(text, path, height, flags)
+	local current, currentHeight, currentFlags = text:GetFont()
+	if unset[text] or current ~= path or currentHeight ~= height or currentFlags ~= flags then
+		return false
+	end
+	return familyOn[text] == ns.Fonts.Family(path, height, flags)
 end
 
 function Widgets.ApplyFont(text, path, size, flags, plain, panel)
@@ -717,8 +750,7 @@ function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 		return false
 	end
 	height = max(1, height)
-	local current, currentHeight, currentFlags = text:GetFont()
-	local same = not unset[text] and current == path and currentHeight == height and currentFlags == flags
+	local same = HasFont(text, path, height, flags)
 	local ok = same or Widgets.SetFont(text, path, height, flags)
 	unset[text] = not ok or nil
 	Shadow(text, flags, f, plain or panel)
