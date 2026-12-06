@@ -256,6 +256,16 @@ do
 	Widgets.ApplyFont(copy, face, 20, "")
 	copy:SetText(NAMES.korean)
 	assert(Drawn(env, copy) == KOREAN_FACE, "a text given the same font natively still takes the family")
+	local window = env.CreateFrame("ScrollingMessageFrame", nil, K.Scale.Root())
+	window:SetFont(face, Widgets.FontSize(window, 25), "")
+	local model, made = env.CreateFontFamily, 0
+	env.CreateFontFamily = function(...)
+		made = made + 1
+		return model(...)
+	end
+	Widgets.ApplyFont(window, face, 25, "")
+	assert(made == 0 and window._state.Font, "a chat window that already has the font keeps it and spends no family")
+	env.CreateFontFamily = model
 	Clean(env, K, "copied font")
 end
 

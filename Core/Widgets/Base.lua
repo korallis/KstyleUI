@@ -741,7 +741,7 @@ local function KeepsFamily(text, sameFace, path, height, flags)
 	if family then
 		return not unset[text] and family == ns.Fonts.Family(path, height, flags) and text:GetFontObject() == family
 	end
-	return sameFace and (family == false or ns.Fonts.Family(path, height, flags) == nil)
+	return sameFace and (family == false or not FAMILY_TYPES[text:GetObjectType()] or ns.Fonts.Family(path, height, flags) == nil)
 end
 
 function Widgets.ApplyFont(text, path, size, flags, plain, panel)
