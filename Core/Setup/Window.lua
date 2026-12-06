@@ -326,14 +326,19 @@ end
 local ScrollView = {}
 
 function ScrollView:Offset()
-	return self.offset
+	local _, _, _, _, offset = self.body:GetPoint(1)
+	return offset or 0
 end
 
 function ScrollView:ScrollTo(offset)
 	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(self)
 	local last = math.floor(max(0, self.body:GetHeight() - self:GetHeight()) / pixel + 0.001) * pixel
-	self.offset = min(last, Widgets.Snap(self, max(0, offset)))
-	Widgets.Point(self.body, "TOPLEFT", self, "TOPLEFT", 0, self.offset)
+	Widgets.Point(self.body, "TOPLEFT", self, "TOPLEFT", 0, min(last, Widgets.Snap(self, max(0, offset))))
+	if self.onScroll then self.onScroll(self:Offset()) end
+end
+
+local function KeepOffset(view)
+	view:ScrollTo(view:Offset())
 end
 
 function Setup.ScrollView(page, width)
@@ -343,9 +348,10 @@ function Setup.ScrollView(page, width)
 	end
 	view:SetClipsChildren(true)
 	view:EnableMouseWheel(true)
-	view.body, view.offset = CreateFrame("Frame", nil, view), 0
+	view.body = CreateFrame("Frame", nil, view)
 	Widgets.Size(view.body, width, 1)
 	Widgets.Point(view.body, "TOPLEFT", view, "TOPLEFT", 0, 0)
+	view:HookScript("OnSizeChanged", KeepOffset)
 	return view
 end
 
@@ -507,12 +513,11 @@ local function BuildWelcome(page)
 	Widgets.Size(branded, width, 400)
 	BuildBrandedWelcome(branded)
 	local bar, thumb, PlaceBar = ScrollBar(page, scroll, branded)
-	local function ScrollTo(offset)
-		scroll:ScrollTo(offset)
-		bar:SetShown(scroll:IsShown() and PlaceBar(scroll:Offset()) > 1)
+	function scroll.onScroll(offset)
+		bar:SetShown(scroll:IsShown() and PlaceBar(offset) > 1)
 	end
 	scroll:SetScript("OnMouseWheel", function(_, delta)
-		ScrollTo(scroll:Offset() - delta * Widgets.LineHeight(branded.features) * 3)
+		scroll:ScrollTo(scroll:Offset() - delta * Widgets.LineHeight(branded.features) * 3)
 	end)
 	function page:Restyle()
 		WelcomeSteps(classic)
@@ -541,7 +546,7 @@ local function BuildWelcome(page)
 			Widgets.Size(panel, WIDTH, panel.opts.height)
 		end
 		Widgets.Size(branded, branded:GetWidth(), max(scroll:GetHeight(), height))
-		ScrollTo(0)
+		scroll:ScrollTo(0)
 	end
 	page.scroll, page.branded, page.classic, page.bar, page.thumb = scroll, branded, classic, bar, thumb
 	page:HookScript("OnShow", function(self)
@@ -1211,9 +1216,9 @@ local function BuildModules(page, width)
 		thumb:SetColorTexture(Widgets.Rgba("accent", 0.6))
 		bar:SetShown(PlaceBar(scroll:Offset()) > 0)
 	end
+	scroll.onScroll = bar.Place
 	scroll:SetScript("OnMouseWheel", function(_, delta)
 		scroll:ScrollTo(scroll:Offset() - delta * ROW_HEIGHT)
-		bar.Place()
 	end)
 	panel.moduleScroll, panel.moduleBody, panel.moduleBar = scroll, body, bar
 	panel.toggles = {}
@@ -1269,7 +1274,6 @@ PlaceModules = function()
 	if ns.Store.Module("Setup").readableNotes and height > panel.moduleScroll:GetHeight() then height = Place(0) end
 	panel.moduleBody:SetHeight(height)
 	panel.moduleScroll:ScrollTo(panel.moduleScroll:Offset())
-	panel.moduleBar.Place()
 end
 
 local function BuildStyles(page, width)
