@@ -323,6 +323,26 @@ function Setup.Step()
 	return step
 end
 
+local laterTakes = {}
+
+local function TakeLaterRects()
+	for scroll, onTaken in pairs(laterTakes) do
+		laterTakes[scroll] = nil
+		if scroll:IsVisible() then
+			scroll:UpdateScrollChildRect()
+			onTaken()
+		end
+	end
+end
+
+function Setup.TakeScrollRect(scroll, onTaken)
+	scroll:UpdateScrollChildRect()
+	onTaken()
+	if not scroll:IsVisible() then return end
+	if next(laterTakes) == nil then C_Timer.After(0, TakeLaterRects) end
+	laterTakes[scroll] = onTaken
+end
+
 function Setup.NoteStyle(text)
 	local readable = ns.Store.Module("Setup").readableNotes
 	Widgets.Fitted(text, not readable and not text.bodyNote)
@@ -1218,6 +1238,11 @@ local function BuildModules(page, width)
 	end
 end
 
+local function KeepModuleScroll()
+	panel.moduleScroll:SetVerticalScroll(max(0, min(panel.moduleScroll:GetVerticalScroll() or 0, panel.moduleBody:GetHeight() - panel.moduleScroll:GetHeight())))
+	panel.moduleBar.Place()
+end
+
 PlaceModules = function()
 	local column = panel.moduleBody:GetWidth() / 2
 	local top = ns.Store.Module("Setup").readableNotes and max(HEADER_HEIGHT, Widgets.WrappedHeight(panel.moduleNote, panel.moduleNote:GetWidth())) or HEADER_HEIGHT
@@ -1250,9 +1275,7 @@ PlaceModules = function()
 	local height = Place(ROW_HEIGHT)
 	if ns.Store.Module("Setup").readableNotes and height > panel.moduleScroll:GetHeight() then height = Place(0) end
 	panel.moduleBody:SetHeight(height)
-	panel.moduleScroll:UpdateScrollChildRect()
-	panel.moduleScroll:SetVerticalScroll(max(0, min(panel.moduleScroll:GetVerticalScroll() or 0, panel.moduleBody:GetHeight() - panel.moduleScroll:GetHeight())))
-	panel.moduleBar.Place()
+	Setup.TakeScrollRect(panel.moduleScroll, KeepModuleScroll)
 end
 
 local function BuildStyles(page, width)

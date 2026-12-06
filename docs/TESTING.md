@@ -131,7 +131,7 @@ After the reload, KstyleUI's frames replace Blizzard's and sit where the layout 
 Check:
 
 - [ ] **Back**, **Next** and the step strip move between steps, and steps you have not reached cannot be clicked.
-- [ ] With a supported addon enabled (such as Questie or Details) so **Your addons** appears, on a fresh login open `/kstyle setup` and press **Next** through all six steps. Each step draws whole the first time it shows, before any scroll or click: the pictures and text on **Welcome**, **HUD style**, **Layout** and **Summary**, and on **Modules** and **Your addons** every switch's whole track, fill and knob, not a bare knob.
+- [ ] With a supported addon enabled (such as Questie or Details) so **Your addons** appears, on a fresh login open `/kstyle setup` and press **Next** through all six steps. Each step draws whole the first time it shows, before any scroll or click: the pictures and text on **Welcome**, **HUD style**, **Layout** and **Summary**, and on **Modules** and **Your addons** every switch's whole track, fill and knob, not a bare knob. On a German (deDE) client too, **Modules** shows a switch for every module, not only its note and **All on** / **All off**, and still does after going back to **Layout** and on again.
 - [ ] **Reload** reloads with no "Interface action blocked" message.
 - [ ] If you are in combat when you press **Apply**, **Reload** stays disabled until combat ends.
 
