@@ -647,6 +647,102 @@ function Widgets.SyncTracking(text)
 end
 
 local unset = setmetatable({}, { __mode = "k" })
+local familyOn = setmetatable({}, { __mode = "k" })
+local CAN_MAKE_FAMILIES = type(CreateFontFamily) == "function"
+local FAMILY_TYPES = { FontString = true, EditBox = true }
+
+local FONT_OBJECT_LOOK = {
+	{ "GetJustifyH", "SetJustifyH" },
+	{ "GetJustifyV", "SetJustifyV" },
+	{ "GetSpacing", "SetSpacing" },
+	{ "GetIndentedWordWrap", "SetIndentedWordWrap" },
+}
+local lookBeforeFamily = {}
+
+local function SetRegionFamily(region, family)
+	local r, g, b, a = region:GetTextColor()
+	for i, look in ipairs(FONT_OBJECT_LOOK) do
+		local get = region[look[1]]
+		if type(get) == "function" then
+			lookBeforeFamily[i] = get(region)
+		else
+			lookBeforeFamily[i] = nil
+		end
+	end
+	region:SetFontObject(family)
+	if not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a)) and type(r) == "number" then
+		region:SetTextColor(r, g, b, a)
+	end
+	for i, look in ipairs(FONT_OBJECT_LOOK) do
+		local value = lookBeforeFamily[i]
+		if not IsSecret(value) and value ~= nil and type(region[look[2]]) == "function" then
+			region[look[2]](region, value)
+		end
+	end
+end
+
+local function SetFontObjectFaces(font, path, height, flags)
+	if font:SetFont(path, height, flags) == false then
+		return false
+	end
+	for _, standIn in ipairs(ns.Locale.StandIns(path)) do
+		local member = font:GetFontObjectForAlphabet(standIn.alphabet)
+		if member and member ~= font then
+			member:SetFont(standIn.path, height, flags)
+		end
+	end
+	return true
+end
+
+function Widgets.SaveFontMembers(font, saved)
+	if not CAN_MAKE_FAMILIES then
+		return
+	end
+	for _, alphabet in ipairs(ns.Locale.ALPHABETS) do
+		local member = font:GetFontObjectForAlphabet(alphabet)
+		if member and member ~= font and not saved[member] then
+			saved[member] = { member:GetFont() }
+		end
+	end
+end
+
+function Widgets.RestoreFontMembers(saved)
+	for member, font in pairs(saved) do
+		local file, height, flags = font[1], font[2], font[3]
+		if not (IsSecret(file) or IsSecret(height) or IsSecret(flags)) and type(file) == "string" and type(height) == "number" then
+			member:SetFont(file, height, flags or "")
+		end
+		saved[member] = nil
+	end
+end
+
+function Widgets.SetFont(target, path, height, flags)
+	if not CAN_MAKE_FAMILIES then
+		return target:SetFont(path, height, flags) ~= false
+	end
+	local kind = target:GetObjectType()
+	if kind == "Font" then
+		return SetFontObjectFaces(target, path, height, flags)
+	end
+	local family = false
+	if FAMILY_TYPES[kind] then
+		family = ns.Fonts.Family(path, height, flags)
+	end
+	familyOn[target] = family
+	if not family then
+		return target:SetFont(path, height, flags) ~= false
+	end
+	SetRegionFamily(target, family)
+	return true
+end
+
+local function KeepsFamily(text, sameFace, path, height, flags)
+	local family = familyOn[text]
+	if family then
+		return not unset[text] and family == ns.Fonts.Family(path, height, flags) and text:GetFontObject() == family
+	end
+	return sameFace and (family == false or not FAMILY_TYPES[text:GetObjectType()] or ns.Fonts.Family(path, height, flags) == nil)
+end
 
 function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 	if IsSecret(size) or type(size) ~= "number" or size ~= size or size <= 0 or size == math.huge then
@@ -664,7 +760,13 @@ function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 	height = max(1, height)
 	local current, currentHeight, currentFlags = text:GetFont()
 	local same = not unset[text] and current == path and currentHeight == height and currentFlags == flags
-	local ok = same or text:SetFont(path, height, flags) ~= false
+	local ok
+	if not CAN_MAKE_FAMILIES then
+		ok = same or text:SetFont(path, height, flags) ~= false
+	else
+		same = KeepsFamily(text, same, path, height, flags)
+		ok = same or Widgets.SetFont(text, path, height, flags)
+	end
 	unset[text] = not ok or nil
 	Shadow(text, flags, f, plain or panel)
 	if not plain then

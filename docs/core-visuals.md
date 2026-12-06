@@ -350,5 +350,6 @@ A font that fails while the game loads, such as one from a removed addon, gets o
 | --- | --- |
 | `Fonts.Request(path) -> loaded` | Asks the game for the font at `path` and returns whether it loaded. A loaded font is not asked for again. A value that is not a `.ttf` or `.otf` path, or a client without `CreateFont`, returns `false` and raises nothing. |
 | `Fonts.IsLoaded(path) -> boolean` | Whether `path` has loaded this session. |
+| `Fonts.Family(path, height, flags) -> font or nil` | A font family (`CreateFontFamily`, named `KstyleUIFamily<n>`) whose roman face is `path` and whose other alphabets are `Locale.StandIns(path)`, all at `height` and `flags`, made once per face, height and edge and reused, up to 1,024 a session: a full boot with every module on makes 18, and each change of UI scale up to 18 more. The client draws each string with the member for that string's alphabet, so a Cyrillic, Korean or Chinese name gets a face with its glyphs while Latin text keeps `path`. `nil` on a client without `CreateFontFamily`, for a face that has not loaded, past the budget, or when the client refuses the family or it answers `GetFont` with none of its faces (one devlog line each); the caller then sets the face alone, and a refused family is not asked for again. |
 
 Tests: `Tools/regression/test-fonts.lua`.
