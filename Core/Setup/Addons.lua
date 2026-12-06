@@ -20,6 +20,7 @@ function Setup.AddonsPage(page, width, changed)
 	local function Scroll(offset)
 		scroll:SetVerticalScroll(math.max(0, math.min(math.max(0, body:GetHeight() - scroll:GetHeight()), offset)))
 	end
+	local function KeepScroll() Scroll(scroll:GetVerticalScroll() or 0) end
 	scroll:SetScript("OnMouseWheel", function(_, delta) Scroll(scroll:GetVerticalScroll() - delta * 44) end)
 	function view:Sync()
 		for _, group in ipairs(self.active) do
@@ -59,8 +60,7 @@ function Setup.AddonsPage(page, width, changed)
 			heights[col] = heights[col] + y + gap
 		end
 		body:SetHeight(math.max(heights[1], heights[2]))
-		scroll:UpdateScrollChildRect()
-		Scroll(scroll:GetVerticalScroll() or 0)
+		Setup.TakeScrollRect(scroll, KeepScroll)
 	end
 	function view:Refresh()
 		for _, group in pairs(self.groups) do group.frame:Hide() end
