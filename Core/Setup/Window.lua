@@ -323,24 +323,36 @@ function Setup.Step()
 	return step
 end
 
-local laterTakes = {}
+local ScrollView = {}
 
-local function TakeLaterRects()
-	for scroll, onTaken in pairs(laterTakes) do
-		laterTakes[scroll] = nil
-		if scroll:IsVisible() then
-			scroll:UpdateScrollChildRect()
-			onTaken()
-		end
-	end
+function ScrollView:Offset()
+	local _, _, _, _, offset = self.body:GetPoint(1)
+	return offset or 0
 end
 
-function Setup.TakeScrollRect(scroll, onTaken)
-	scroll:UpdateScrollChildRect()
-	onTaken()
-	if not scroll:IsVisible() then return end
-	if next(laterTakes) == nil then C_Timer.After(0, TakeLaterRects) end
-	laterTakes[scroll] = onTaken
+function ScrollView:ScrollTo(offset)
+	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(self)
+	local last = math.floor(max(0, self.body:GetHeight() - self:GetHeight()) / pixel + 0.001) * pixel
+	Widgets.Point(self.body, "TOPLEFT", self, "TOPLEFT", 0, min(last, Widgets.Snap(self, max(0, offset))))
+	if self.onScroll then self.onScroll(self:Offset()) end
+end
+
+local function KeepOffset(view)
+	view:ScrollTo(view:Offset())
+end
+
+function Setup.ScrollView(page, width)
+	local view = CreateFrame("Frame", nil, page)
+	for k, fn in pairs(ScrollView) do
+		view[k] = fn
+	end
+	view:SetClipsChildren(true)
+	view:EnableMouseWheel(true)
+	view.body = CreateFrame("Frame", nil, view)
+	Widgets.Size(view.body, width, 1)
+	Widgets.Point(view.body, "TOPLEFT", view, "TOPLEFT", 0, 0)
+	view:HookScript("OnSizeChanged", KeepOffset)
+	return view
 end
 
 function Setup.NoteStyle(text)
@@ -494,22 +506,18 @@ local function BuildWelcome(page)
 	local classic = CreateFrame("Frame", nil, page)
 	Widgets.Fill(classic, page, 0, 0, 0, 0)
 	classic.title, classic.note = BuildClassicWelcome(classic)
-	local scroll = CreateFrame("ScrollFrame", nil, page)
+	local width = WIDTH - 2 * Widgets.WindowInset(panel)
+	local scroll = Setup.ScrollView(page, width)
 	Widgets.Fill(scroll, page, 0, 0, 0, 0)
-	scroll:SetClipsChildren(true)
-	scroll:EnableMouseWheel(true)
-	local branded = CreateFrame("Frame", nil, scroll)
-	Widgets.Size(branded, WIDTH - 2 * Widgets.WindowInset(panel), 400)
-	scroll:SetScrollChild(branded)
+	local branded = scroll.body
+	Widgets.Size(branded, width, 400)
 	BuildBrandedWelcome(branded)
 	local bar, thumb, PlaceBar = ScrollBar(page, scroll, branded)
-	local function ScrollTo(offset)
-		offset = Widgets.Snap(scroll, max(0, min(max(0, branded:GetHeight() - scroll:GetHeight()), offset)))
-		scroll:SetVerticalScroll(offset)
+	function scroll.onScroll(offset)
 		bar:SetShown(scroll:IsShown() and PlaceBar(offset) > 1)
 	end
 	scroll:SetScript("OnMouseWheel", function(_, delta)
-		ScrollTo(scroll:GetVerticalScroll() - delta * Widgets.LineHeight(branded.features) * 3)
+		scroll:ScrollTo(scroll:Offset() - delta * Widgets.LineHeight(branded.features) * 3)
 	end)
 	function page:Restyle()
 		WelcomeSteps(classic)
@@ -538,8 +546,7 @@ local function BuildWelcome(page)
 			Widgets.Size(panel, WIDTH, panel.opts.height)
 		end
 		Widgets.Size(branded, branded:GetWidth(), max(scroll:GetHeight(), height))
-		scroll:UpdateScrollChildRect()
-		ScrollTo(0)
+		scroll:ScrollTo(0)
 	end
 	page.scroll, page.branded, page.classic, page.bar, page.thumb = scroll, branded, classic, bar, thumb
 	page:HookScript("OnShow", function(self)
@@ -1201,21 +1208,17 @@ local function BuildModules(page, width)
 	local allOn = Widgets.Button(page, { text = L["All on"], onClick = function() SetAll(true) end })
 	Widgets.Point(allOn, "RIGHT", allOff, "LEFT", -gap("gapSmall"), 0)
 	local top = Widgets.Snap(page, HEADER_HEIGHT) + gap("gapMedium")
-	local scroll = CreateFrame("ScrollFrame", nil, page)
+	local scroll = Setup.ScrollView(page, width)
 	Widgets.Fill(scroll, page, 0, top, 0, 0)
-	scroll:SetClipsChildren(true)
-	scroll:EnableMouseWheel(true)
-	local body = CreateFrame("Frame", nil, scroll)
-	Widgets.Size(body, width, 1)
-	scroll:SetScrollChild(body)
+	local body = scroll.body
 	local bar, thumb, PlaceBar = ScrollBar(page, scroll, body)
 	function bar.Place()
 		thumb:SetColorTexture(Widgets.Rgba("accent", 0.6))
-		bar:SetShown(PlaceBar(scroll:GetVerticalScroll() or 0) > 0)
+		bar:SetShown(PlaceBar(scroll:Offset()) > 0)
 	end
+	scroll.onScroll = bar.Place
 	scroll:SetScript("OnMouseWheel", function(_, delta)
-		scroll:SetVerticalScroll(max(0, min(max(0, body:GetHeight() - scroll:GetHeight()), (scroll:GetVerticalScroll() or 0) - delta * ROW_HEIGHT)))
-		bar.Place()
+		scroll:ScrollTo(scroll:Offset() - delta * ROW_HEIGHT)
 	end)
 	panel.moduleScroll, panel.moduleBody, panel.moduleBar = scroll, body, bar
 	panel.toggles = {}
@@ -1236,11 +1239,6 @@ local function BuildModules(page, width)
 		toggle.note = note
 		panel.toggles[name] = toggle
 	end
-end
-
-local function KeepModuleScroll()
-	panel.moduleScroll:SetVerticalScroll(max(0, min(panel.moduleScroll:GetVerticalScroll() or 0, panel.moduleBody:GetHeight() - panel.moduleScroll:GetHeight())))
-	panel.moduleBar.Place()
 end
 
 PlaceModules = function()
@@ -1275,7 +1273,7 @@ PlaceModules = function()
 	local height = Place(ROW_HEIGHT)
 	if ns.Store.Module("Setup").readableNotes and height > panel.moduleScroll:GetHeight() then height = Place(0) end
 	panel.moduleBody:SetHeight(height)
-	Setup.TakeScrollRect(panel.moduleScroll, KeepModuleScroll)
+	panel.moduleScroll:ScrollTo(panel.moduleScroll:Offset())
 end
 
 local function BuildStyles(page, width)

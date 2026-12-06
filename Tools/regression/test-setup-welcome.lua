@@ -94,7 +94,7 @@ for _, locale in ipairs({ "deDE", "frFR", "esES", "zhCN" }) do
 	clean(env, page)
 	local scroll = page.scroll
 	scroll:GetScript("OnMouseWheel")(scroll, -1)
-	local offset = scroll:GetVerticalScroll() / K.Widgets.Snap(scroll, K.Scale.Pixel(1))
+	local offset = scroll:Offset() / K.Widgets.Snap(scroll, K.Scale.Pixel(1))
 	assert(math.abs(offset - math.floor(offset + 0.5)) < 0.01, "snap welcome scrolling to whole physical pixels")
 	local offenders = Audit.Check(clean(env, page), 1080)
 	assert(#offenders == 0, "keep the scrolled welcome on the pixel grid: " .. table.concat(Audit.Lines("welcome", offenders), "\n"))
@@ -104,7 +104,7 @@ for _, locale in ipairs({ "deDE", "frFR", "esES", "zhCN" }) do
 	assert(page.bar:IsShown() == overflow, "show the scroll thumb when welcome content overflows")
 	assert(not overflow or thumbX > viewX + viewWidth, "keep the scroll thumb beside the content, where the banner cannot cover it")
 	for _ = 1, 30 do scroll:GetScript("OnMouseWheel")(scroll, -1) end
-	assert(math.abs(scroll:GetVerticalScroll() - math.max(0, page.branded:GetHeight() - scroll:GetHeight())) < 1, "the smallest interface size can reach all welcome content")
+	assert(math.abs(scroll:Offset() - math.max(0, page.branded:GetHeight() - scroll:GetHeight())) < 1, "the smallest interface size can reach all welcome content")
 	clean(env, page)
 	local _, noteY, _, noteHeight = Scene.Rect(env, K.Setup.window.welcomeNote)
 	local _, viewY, _, viewHeight = Scene.Rect(env, scroll)
