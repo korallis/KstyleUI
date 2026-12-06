@@ -1,4 +1,4 @@
--- test-setup-pages-draw.lua: every setup step draws its content in enUS and deDE, on its first show and after moving back and forth, where content held in a ScrollFrame counts as undrawn as the client left it on Welcome and Modules; every shown texture has a valid rect, each step's own content sits inside its visible area, and All on and All off still set every module switch.
+-- test-setup-pages-draw.lua: every setup step draws its content in enUS and deDE, on its first show and after moving back and forth, where content held in a ScrollFrame counts as undrawn as the client left it on Welcome and Modules; every shown texture has a valid rect, each step's own content sits inside its visible area and its scroll view clips it, a Modules list taller than its view scrolls to its last note and no further and keeps its offset through a shorter list and a layout replay, and All on and All off still set every module switch.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local Fake = dofile("Tools/regression/addons_fake.lua")
@@ -46,6 +46,17 @@ local function InView(region)
 	return not clip or bottom < clip:GetTop() and top > clip:GetBottom()
 end
 
+local function View(panel, step)
+	if step == 1 then return panel.pages[1].scroll end
+	if step == 4 then return panel.moduleScroll end
+	if panel.pages[step] == panel.addonsPage then return panel.addons.scroll end
+end
+
+local function InBody(region, view)
+	local top, bottom = region:GetTop(), region:GetBottom()
+	return region:IsVisible() and top and bottom and top <= view.body:GetTop() + 0.01 and bottom >= view.body:GetBottom() - 0.01
+end
+
 local function Content(K, panel, step)
 	local regions = {}
 	local function Add(region) regions[#regions + 1] = region end
@@ -64,7 +75,8 @@ local function Content(K, panel, step)
 		Add(toggles[K.Setup.PICKER[1].name])
 		Add(toggles[K.Setup.PICKER[9].name])
 	elseif panel.pages[step] == panel.addonsPage then
-		for _, group in ipairs(panel.addons.active) do Add(group.title) end
+		Add(panel.addons.active[1].title)
+		Add(panel.addons.active[1].active[1].control)
 	else
 		Add(panel.summary)
 	end
@@ -80,8 +92,19 @@ local function Check(K, panel, label)
 		.. (first and InScrollFrame(first) and " held in a ScrollFrame" or " with an invalid rect"))
 	local content = Content(K, panel, step)
 	assert(#content > 0, label .. ": " .. name .. " has content to check")
+	local view = View(panel, step)
 	for i, region in ipairs(content) do
 		assert(InView(region), label .. ": " .. name .. "'s content " .. i .. " shows inside its visible area")
+		assert(not view or Clip(region) == view, label .. ": " .. name .. "'s scroll view clips its content " .. i)
+	end
+	if panel.pages[step] == panel.addonsPage then
+		assert(#panel.addons.active > 0, label .. ": Your addons lists the fake addons")
+		for _, group in ipairs(panel.addons.active) do
+			assert(InBody(group.title, view), label .. ": " .. tostring(group.title:GetText()) .. " shows in the Your addons list")
+			for _, item in ipairs(group.active) do
+				assert(InBody(item.control, view) and InBody(item.note, view), label .. ": " .. item.row.module .. "." .. item.row.key .. " shows its control and note in the Your addons list")
+			end
+		end
 	end
 	if step == 4 then
 		for _, entry in ipairs(K.Setup.PICKER) do
@@ -90,6 +113,42 @@ local function Check(K, panel, label)
 			assert(toggle:GetTop() <= panel.moduleBody:GetTop() + 0.01, label .. ": " .. entry.name .. " sits inside the list")
 		end
 	end
+end
+
+local function Lowest(K, panel)
+	local lowest
+	for _, entry in ipairs(K.Setup.PICKER) do
+		local note = panel.toggles[entry.name].note
+		if not lowest or note:GetBottom() < lowest:GetBottom() then lowest = note end
+	end
+	return lowest
+end
+
+local function AtOffset(view)
+	return math.abs(view.body:GetTop() - view:GetTop() - view:Offset()) < 0.01
+end
+
+local function CheckScrolling(K, panel, label)
+	local view, note = panel.moduleScroll, panel.toggles[K.Setup.PICKER[#K.Setup.PICKER].name].note
+	local pixel = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(view)
+	local text = note:GetText()
+	note:SetText(string.rep(text .. " ", 8))
+	assert(K.Setup.Go(3) and K.Setup.Go(4))
+	local last = Lowest(K, panel)
+	assert(last:GetBottom() < view:GetBottom() and panel.moduleBar:IsShown(), label .. ": a long note runs the Modules list past its view and shows the scroll thumb")
+	local wheel = view:GetScript("OnMouseWheel")
+	for _ = 1, 60 do wheel(view, -1) end
+	assert(view:Offset() > 0 and AtOffset(view), label .. ": the wheel moves the list up by its offset")
+	local bottom, floor = panel.moduleBody:GetBottom(), view:GetBottom()
+	assert(bottom <= floor + 0.01 and bottom >= floor - pixel, label .. ": the wheel stops with the list's end on the view's last whole pixel, not past it")
+	assert(InView(last), label .. ": the wheel reaches the last note")
+	note:SetText(text)
+	assert(K.Setup.Go(3) and K.Setup.Go(4))
+	assert(AtOffset(view) and (view:Offset() == 0 or panel.moduleBody:GetBottom() <= view:GetBottom() + 0.01), label .. ": a shorter list keeps its offset inside its range")
+	for _ = 1, 3 do wheel(view, -1) end
+	local offset = view:Offset()
+	K.Widgets.PlaceAgain()
+	assert(view:Offset() == offset and AtOffset(view), label .. ": a layout replay keeps the list at its offset")
 end
 
 local function Button(frame, text)
@@ -135,6 +194,9 @@ for _, locale in ipairs({ "enUS", "deDE" }) do
 			end
 			Check(K, panel, label .. " after " .. case[1])
 		end
+
+		CheckScrolling(K, panel, label)
+		Check(K, panel, label .. " after scrolling")
 
 		panel:Close()
 		assert(K.Setup.Open(true))

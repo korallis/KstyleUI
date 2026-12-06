@@ -330,8 +330,9 @@ function ScrollView:Offset()
 end
 
 function ScrollView:ScrollTo(offset)
-	local range = max(0, self.body:GetHeight() - self:GetHeight())
-	self.offset = Widgets.Snap(self, max(0, min(range, offset)))
+	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(self)
+	local last = math.floor(max(0, self.body:GetHeight() - self:GetHeight()) / pixel + 0.001) * pixel
+	self.offset = min(last, Widgets.Snap(self, max(0, offset)))
 	Widgets.Point(self.body, "TOPLEFT", self, "TOPLEFT", 0, self.offset)
 end
 
