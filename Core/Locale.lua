@@ -27,11 +27,14 @@ local ALPHABETS = {}
 for i, code in ipairs(STAND_IN_ORDER) do
 	ALPHABETS[i] = GAME_FONTS[code].alphabet
 end
-local LATIN_ONLY = { ["Cinzel-SemiBold.ttf"] = true, ["CinzelCaps-Medium.ttf"] = true, ["CinzelNames-Medium.ttf"] = true, ["CinzelUnit-Medium.ttf"] = true, ["CinzelNames-SemiBold.ttf"] = true, ["CinzelUnit-SemiBold.ttf"] = true, ["FolioDisplay-Regular.ttf"] = true, ["BarlowSemiCondensedTabular-SemiBold.ttf"] = true, ["BarlowSemiCondensedTabular-Bold.ttf"] = true }
+local LATIN_ONLY = {}
+for _, file in ipairs({ "Cinzel-SemiBold.ttf", "CinzelCaps-Medium.ttf", "CinzelNames-Medium.ttf", "CinzelUnit-Medium.ttf", "CinzelNames-SemiBold.ttf", "CinzelUnit-SemiBold.ttf", "FolioDisplay-Regular.ttf", "BarlowSemiCondensedTabular-SemiBold.ttf", "BarlowSemiCondensedTabular-Bold.ttf" }) do
+	LATIN_ONLY[file:lower()] = true
+end
 local TRACKED_FACES = { ["CinzelCaps-Medium.ttf"] = true, ["CinzelNames-Medium.ttf"] = true, ["CinzelUnit-Medium.ttf"] = true, ["FolioCaps-SemiBold.ttf"] = true, ["CinzelNames-SemiBold.ttf"] = true, ["CinzelUnit-SemiBold.ttf"] = true }
 local SPACED_FACES = { ["AlegreyaSansTabular-Regular.ttf"] = true, ["AlegreyaSansTabular-Medium.ttf"] = true, ["AlegreyaSansTabular-Bold.ttf"] = true, ["AlegreyaSansTabular-ExtraBold.ttf"] = true }
 local OWN_ROOT = "interface\\addons\\kstyleui\\media\\fonts\\"
-local OWN_FONTS = "\\KstyleUI\\Media\\Fonts\\"
+local OWN_FONTS = "\\kstyleui\\media\\fonts\\"
 local CAPITALS = { ["\197\147"] = "\197\146", ["\195\191"] = "\197\184" }
 local SMALLS = { ["\197\146"] = "\197\147", ["\197\184"] = "\195\191" }
 
@@ -58,9 +61,17 @@ function Locale.IsTranslation(text)
 	return translations[text] == true
 end
 
+local ownFiles = {}
+
 local function OwnFile(path)
-	local at = path:find(OWN_FONTS, 1, true)
-	return at and path:sub(at + #OWN_FONTS)
+	local file = ownFiles[path]
+	if file == nil then
+		local key = path:lower():gsub("/", "\\")
+		local at = key:find(OWN_FONTS, 1, true)
+		file = at and key:sub(at + #OWN_FONTS) or false
+		ownFiles[path] = file
+	end
+	return file
 end
 
 function Locale.Font(path)

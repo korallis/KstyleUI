@@ -648,6 +648,8 @@ end
 
 local unset = setmetatable({}, { __mode = "k" })
 local familyOn = setmetatable({}, { __mode = "k" })
+local CAN_MAKE_FAMILIES = type(CreateFontFamily) == "function"
+local FAMILY_TYPES = { FontString = true, EditBox = true }
 
 local FONT_OBJECT_LOOK = {
 	{ "GetJustifyH", "SetJustifyH" },
@@ -693,6 +695,9 @@ local function SetFontObjectFaces(font, path, height, flags)
 end
 
 function Widgets.SaveFontMembers(font, saved)
+	if not CAN_MAKE_FAMILIES then
+		return
+	end
 	for _, alphabet in ipairs(ns.Locale.ALPHABETS) do
 		local member = font:GetFontObjectForAlphabet(alphabet)
 		if member and member ~= font and not saved[member] then
@@ -711,15 +716,18 @@ function Widgets.RestoreFontMembers(saved)
 	end
 end
 
-function Widgets.ForgetFont(text)
-	unset[text] = true
-end
-
 function Widgets.SetFont(target, path, height, flags)
-	if target:GetObjectType() == "Font" then
+	if not CAN_MAKE_FAMILIES then
+		return target:SetFont(path, height, flags) ~= false
+	end
+	local kind = target:GetObjectType()
+	if kind == "Font" then
 		return SetFontObjectFaces(target, path, height, flags)
 	end
-	local family = ns.Fonts.Family(path, height, flags)
+	local family = false
+	if FAMILY_TYPES[kind] then
+		family = ns.Fonts.Family(path, height, flags)
+	end
 	familyOn[target] = family
 	if not family then
 		return target:SetFont(path, height, flags) ~= false
@@ -728,12 +736,12 @@ function Widgets.SetFont(target, path, height, flags)
 	return true
 end
 
-local function HasFont(text, path, height, flags)
-	local current, currentHeight, currentFlags = text:GetFont()
-	if unset[text] or current ~= path or currentHeight ~= height or currentFlags ~= flags then
-		return false
+local function KeepsFamily(text, sameFace, path, height, flags)
+	local family = familyOn[text]
+	if family then
+		return not unset[text] and family == ns.Fonts.Family(path, height, flags) and text:GetFontObject() == family
 	end
-	return familyOn[text] == ns.Fonts.Family(path, height, flags)
+	return sameFace and (family == false or ns.Fonts.Family(path, height, flags) == nil)
 end
 
 function Widgets.ApplyFont(text, path, size, flags, plain, panel)
@@ -750,8 +758,15 @@ function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 		return false
 	end
 	height = max(1, height)
-	local same = HasFont(text, path, height, flags)
-	local ok = same or Widgets.SetFont(text, path, height, flags)
+	local current, currentHeight, currentFlags = text:GetFont()
+	local same = not unset[text] and current == path and currentHeight == height and currentFlags == flags
+	local ok
+	if not CAN_MAKE_FAMILIES then
+		ok = same or text:SetFont(path, height, flags) ~= false
+	else
+		same = KeepsFamily(text, same, path, height, flags)
+		ok = same or Widgets.SetFont(text, path, height, flags)
+	end
 	unset[text] = not ok or nil
 	Shadow(text, flags, f, plain or panel)
 	if not plain then

@@ -618,19 +618,12 @@ local function OnDocking(frame)
 	end
 end
 
-local function ForgetWindowFonts()
-	for _, frame in ipairs(Windows.List()) do
-		Widgets.ForgetFont(frame)
-	end
-end
-
 local pick
 
 local function OnFontSize(button, _, size)
 	if not state.active then
 		return
 	end
-	ForgetWindowFonts()
 	if size == nil and type(button) == "table" then
 		size = button.value
 	end
@@ -698,7 +691,6 @@ end
 local function OnChatWindows()
 	C_Timer.After(0, function()
 		Windows.Scan()
-		ForgetWindowFonts()
 		ApplyAll()
 	end)
 end

@@ -1,4 +1,4 @@
--- test-names-other-alphabets.lua: on a German or English client a Cyrillic, Korean or Chinese name on the target and target-of-target frames draws in the game's own face for that alphabet, while a Latin name keeps KstyleUI's face, size and edge exactly as before (DC-20261206-3: a deDE tester saw Russian names as rows of boxes). The kit gives each text a font family whose roman face is KstyleUI's and whose other alphabets are the game's faces, keeps the text's colour, justification, spacing and indent when it does, and gives a Blizzard font object's other alphabets the same stand-ins, which Tooltips puts back when it turns off. A face that draws Cyrillic itself keeps Cyrillic text, a client's own alphabet takes the game's face whenever the chosen face lacks it, a chat window takes its family again after Blizzard writes the same font back, a family the client refuses leaves the face alone and is not asked for again, and a client without CreateFontFamily keeps setting the face alone.
+-- test-names-other-alphabets.lua: on a German or English client a Cyrillic, Korean or Chinese name on the target and target-of-target frames draws in the game's own face for that alphabet, while a Latin name keeps KstyleUI's face, size and edge exactly as before (DC-20261206-3: a deDE tester saw Russian names as rows of boxes). The kit gives each text a font family whose roman face is KstyleUI's and whose other alphabets are the game's faces, keeps the text's colour, justification, spacing and indent when it does, and gives a Blizzard font object's other alphabets the same stand-ins, which Tooltips puts back when it turns off. A face that draws Cyrillic itself keeps Cyrillic text, a client's own alphabet takes the game's face whenever the chosen face lacks it, a chat window keeps its own font while its edit box and tabs take families, a text keeps its family until Blizzard hands it another font object, a family the client refuses leaves the face alone and is not asked for again, and a client without CreateFontFamily keeps setting the face alone.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -191,6 +191,12 @@ do
 			members[standIn.alphabet] = standIn.path
 		end
 		assert(members[want[1]] == want[2], locale .. ": Cinzel's " .. want[1] .. " member is " .. want[2] .. ", got " .. tostring(members[want[1]]))
+		local spelled = CINZEL:gsub("\\", "/"):lower()
+		for _, standIn in ipairs(K.Locale.StandIns(spelled)) do
+			if standIn.alphabet == want[1] then
+				assert(standIn.path == want[2], locale .. ": " .. spelled .. " is Cinzel too, so its " .. want[1] .. " member is " .. want[2] .. ", got " .. tostring(standIn.path))
+			end
+		end
 		for _, alphabet in ipairs({ "russian", "korean", "simplifiedchinese", "traditionalchinese" }) do
 			assert(members[alphabet], locale .. ": the family has a " .. alphabet .. " member")
 		end
@@ -244,35 +250,71 @@ do
 	local Widgets, face = K.Widgets, K.Tokens.Font("names")
 	local text = Widgets.Text(K.Scale.Root(), "names", "text")
 	Widgets.ApplyFont(text, face, 20, "")
-	local copy = Widgets.Text(K.Scale.Root(), "names", "text")
+	local copy = K.Scale.Root():CreateFontString(nil, "ARTWORK")
 	copy:SetFont(text:GetFont())
+	assert(select(2, copy:GetFont()) == select(2, text:GetFont()) and Widgets.FontSize(copy, 20) == Widgets.FontSize(text, 20), "the copy holds the very font the kit asks for")
 	Widgets.ApplyFont(copy, face, 20, "")
 	copy:SetText(NAMES.korean)
 	assert(Drawn(env, copy) == KOREAN_FACE, "a text given the same font natively still takes the family")
 	Clean(env, K, "copied font")
 end
 
--- Chat: a window takes its family again after Blizzard writes the same font back to it.
+-- Chat: a window keeps setting its own font, as Blizzard's chat does (FontableFrameMixin.SetFont writes the window's
+-- own copy of ChatFontNormal, whose family draws every alphabet), and its edit box and tab names take families.
 do
 	local C = dofile("Tools/regression/chat_env.lua")
 	local env, K = C.New({ setup = ModelFamilies })
 	K.Modules.Enable("Chat")
 	env.RunTimers()
 	local frame = env.ChatFrame1
-	local function HasFamily()
-		local object = frame._state.FontObject and frame._state.FontObject[1]
-		return frame._state.Font == nil and type(object) == "table" and rawget(object, "_members") ~= nil
+	local function HasFamily(region)
+		local object = region._state.FontObject and region._state.FontObject[1]
+		return region._state.Font == nil and type(object) == "table" and rawget(object, "_members") ~= nil
 	end
-	assert(HasFamily(), "a chat window takes a font family")
-	assert(select(1, frame._state.FontObject[1]:GetFontObjectForAlphabet("korean"):GetFont()) == KOREAN_FACE, "whose Korean member is the game's Korean face")
+	assert(frame._state.Font and not HasFamily(frame), "a chat window sets its own font, never a family")
+	assert(HasFamily(frame.editBox), "the edit box takes a family")
+	assert(HasFamily(env.ChatFrame1Tab.Text), "the tab name takes a family, so a whisper tab draws the name's alphabet")
+	local tabFamily = env.ChatFrame1Tab.Text._state.FontObject[1]
+	assert(select(1, tabFamily:GetFontObjectForAlphabet("korean"):GetFont()) == KOREAN_FACE, "whose Korean member is the game's Korean face")
 	env.FireEvent("UPDATE_CHAT_WINDOWS")
 	frame:SetFont(frame:GetFont())
 	env.RunTimers()
-	assert(HasFamily(), "UPDATE_CHAT_WINDOWS writes the window's font back (ChatFrameOverrides.lua), and the window takes its family again")
-	env.FCF_SetChatWindowFontSize(nil, frame, K.Store.Module("Chat").fontSize)
-	env.RunTimers()
-	assert(HasFamily(), "a size picked from the tab menu that equals the setting gives the window its family again")
+	assert(frame._state.Font and HasFamily(frame.editBox), "UPDATE_CHAT_WINDOWS writing the window's font back changes nothing")
 	Clean(env, K, "chat")
+end
+
+-- A family text is kept while its family stays attached, whatever face the family answers with, and set again when
+-- Blizzard hands the text another font object.
+do
+	local env, K = W.New({ setup = ModelFamilies })
+	local model = env.CreateFontFamily
+	env.CreateFontFamily = function(name, members)
+		local family = model(name, members)
+		family:SetFont(family:GetFontObjectForAlphabet("russian"):GetFont())
+		return family
+	end
+	local Widgets, face = K.Widgets, K.Tokens.Font("names")
+	local text = Widgets.Text(K.Scale.Root(), "names", "text")
+	local function Attached()
+		local count = 0
+		for _, call in ipairs(text._calls) do
+			if call.method == "SetFontObject" then
+				count = count + 1
+			end
+		end
+		return count
+	end
+	Widgets.ApplyFont(text, face, 24, "")
+	local attachedOnce = Attached()
+	assert(attachedOnce > 0, "the text took a family")
+	Widgets.ApplyFont(text, face, 24, "")
+	Widgets.ApplyFont(text, face, 24, "")
+	assert(Attached() == attachedOnce, "the same font twice more attaches nothing, got " .. (Attached() - attachedOnce) .. " more")
+	text:SetFontObject(env.CreateFont("GameFontNormal"))
+	Widgets.ApplyFont(text, face, 24, "")
+	text:SetText(NAMES.russian)
+	assert(Drawn(env, text) == CYRILLIC_FACE, "after Blizzard hands the text another font object, the same font attaches the family again")
+	Clean(env, K, "kept family")
 end
 
 -- Tooltips: the title font object's other alphabets take stand-ins at its size, and turning Tooltips off puts back
