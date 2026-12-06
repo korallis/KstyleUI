@@ -4,15 +4,17 @@ local W = dofile("Tools/regression/widget_env.lua")
 local Fake = dofile("Tools/regression/addons_fake.lua")
 
 -- Reported 2026-12-06 on a deDE client (DC-20261206-1): the Modules step showed its note and All on / All off but no
--- switch. The client draws a scroll child only within the rect its scroll frame last took (test-setup-scroll-rect), and
--- a page's rects are not laid out in the client frame it shows (test-setup-style-fit-nil-rects). Suspected, not
--- measured: a take in that frame takes no rect. This file models that on the two lists alone; a frame later the take
--- counts.
+-- switch. The client draws a scroll child only within the rect its scroll frame last took (test-setup-scroll-rect). On
+-- the HUD style step, regions read nil from GetTop and GetBottom in the client frame the page showed and had rects a
+-- frame later (test-setup-style-fit-nil-rects). The hypothesis this file models, on the two lists alone, is not
+-- measured: a take in the frame a list's page shows leaves the list with an empty rect, and a frame later a take counts.
 local function Model(env, scrolls)
-	local frame, shownAt = 0, {}
+	local frame, shownAt, takes = 0, {}, {}
 	for _, scroll in ipairs(scrolls) do
 		local take = scroll.UpdateScrollChildRect
+		takes[scroll] = 0
 		scroll.UpdateScrollChildRect = function(self)
+			takes[self] = takes[self] + 1
 			if self:IsVisible() then
 				shownAt[self] = shownAt[self] or frame
 				if shownAt[self] == frame then
@@ -25,13 +27,15 @@ local function Model(env, scrolls)
 			return take(self)
 		end
 	end
-	return function()
+	local function NextFrame()
 		for _, scroll in ipairs(scrolls) do
 			if scroll:IsVisible() then shownAt[scroll] = shownAt[scroll] or frame else shownAt[scroll] = nil end
 		end
 		frame = frame + 1
 		env.RunTimers()
 	end
+	local function Takes(scroll) return takes[scroll] end
+	return NextFrame, Takes
 end
 
 local function Button(frame, text)
@@ -60,7 +64,7 @@ for _, locale in ipairs({ "enUS", "deDE" }) do
 		end)
 		assert(K.Setup.Open(true))
 		local panel = K.Setup.window
-		local NextFrame = Model(env, { panel.moduleScroll, panel.addons.scroll })
+		local NextFrame, Takes = Model(env, { panel.moduleScroll, panel.addons.scroll })
 		NextFrame()
 		for _ = 2, 4 do
 			W.Click(panel.next)
@@ -95,11 +99,17 @@ for _, locale in ipairs({ "enUS", "deDE" }) do
 			assert(env.Undrawn(panel.moduleScroll) == 0, label .. ": the list stays drawn after " .. case[1])
 		end
 
-		assert(K.Setup.Go(3))
-		NextFrame()
-		assert(K.Setup.Go(4))
-		panel:Close()
-		NextFrame()
+		local function LeaveBeforeNextFrame(leave, what)
+			assert(K.Setup.Go(3))
+			NextFrame()
+			assert(K.Setup.Go(4))
+			leave()
+			local before = Takes(panel.moduleScroll)
+			NextFrame()
+			assert(Takes(panel.moduleScroll) == before, label .. ": " .. what .. " before the next frame, the Modules list takes no rect while hidden")
+		end
+		LeaveBeforeNextFrame(function() assert(K.Setup.Go(3)) end, "moving on from Modules")
+		LeaveBeforeNextFrame(function() panel:Close() end, "closing the window")
 		assert(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 	end
 end
