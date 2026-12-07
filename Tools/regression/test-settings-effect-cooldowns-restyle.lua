@@ -52,10 +52,14 @@ local function Tick(env)
 	env.RunTimers()
 end
 
-local mirrorOnly = {}
+-- Quieter cooldowns quiets KstyleUI's cooldown icons only, so it follows the cooldown groups as the cooldown rules do.
+local ROWS = {}
 for _, group in ipairs(GROUPS) do
-	for _, key in ipairs(MIRROR_ONLY[group]) do mirrorOnly[group .. "." .. key] = group end
+	for _, key in ipairs(MIRROR_ONLY[group]) do ROWS[#ROWS + 1] = { key = group .. "." .. key, group = group } end
 end
+ROWS[#ROWS + 1] = { key = "quietCooldown", group = "essential" }
+local mirrorOnly = {}
+for _, row in ipairs(ROWS) do mirrorOnly[row.key] = row.group end
 
 -- On Blizzard's restyled viewers the judge also writes every mirror-only row that shows, so one that shows there is
 -- named dead as well as shown.
@@ -83,10 +87,8 @@ for _, path in ipairs({ "reskin", "auto", "mirror" }) do
 		})
 		results[#results + 1] = result
 		local states = States(result.K)
-		for _, group in ipairs(GROUPS) do
-			for _, key in ipairs(MIRROR_ONLY[group]) do
-				Expect(result.label, group .. "." .. key, states[group .. "." .. key], RESTYLED[path][group] and "hidden" or "shown")
-			end
+		for _, row in ipairs(ROWS) do
+			Expect(result.label, row.key, states[row.key], RESTYLED[path][row.group] and "hidden" or "shown")
 		end
 		for _, key in ipairs(CHIP_ROWS) do Expect(result.label, key, states[key], "shown") end
 		local fill = result.keys["bars.fillOpacity"]
