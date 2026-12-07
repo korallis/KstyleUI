@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; its report keeps the state at the end of a long line.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -82,6 +82,37 @@ local _, moved = Effect.Mismatch(Drawn(DrawingChild), Drawn(function(env, holder
 	DrawingChild(env, holder)
 end))
 if moved == 0 then problems[#problems + 1] = "a holder with a child that draws, moved: reads as unmoved" end
+-- A piece a write set back to the game's own starting value reads as one never set: alpha 1, and a text width of 0,
+-- which lets the text size itself. A text given a real width still reads.
+local function Text(width)
+	return function(_, holder)
+		local text = holder:CreateFontString(nil, "ARTWORK")
+		text:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+		text:SetText("Rail seat")
+		if width then text:SetWidth(width) end
+	end
+end
+local function Tile(alpha)
+	return function(_, holder)
+		local tile = holder:CreateTexture(nil, "ARTWORK")
+		tile:SetTexture("Interface\\Buttons\\WHITE8X8")
+		if alpha then tile:SetAlpha(alpha) end
+	end
+end
+local PAIRS = {
+	{ "a tile set back to alpha 1", Tile(1), Tile(nil), false },
+	{ "a tile at alpha 0.5", Tile(0.5), Tile(nil), true },
+	{ "a text set back to width 0", Text(0), Text(nil), false },
+	{ "a text 50 wide", Text(50), Text(nil), true },
+}
+for _, pair in ipairs(PAIRS) do
+	local label, one, other, differs = pair[1], pair[2], pair[3], pair[4]
+	local lines, count = Effect.Mismatch(Drawn(one), Drawn(other))
+	if count > 0 then seen = seen + 1 end
+	if (count > 0) ~= differs then
+		problems[#problems + 1] = label .. (differs and ": reads as never set" or ": reads unlike one never set: " .. table.concat(lines, "; "))
+	end
+end
 assert(seen > 0, "positive control: no case read as drawn")
 assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))
-print("settings checker empty frames ok (" .. #CASES + 1 .. " cases, " .. seen + 1 .. " drawn)")
+print("settings checker ok (" .. #CASES + #PAIRS + 1 .. " cases, " .. seen + 1 .. " drawn)")
