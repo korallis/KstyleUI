@@ -86,6 +86,17 @@ local function Uncut(env, view, what)
 	end
 end
 
+-- A4 on a compact plate: its body is too short for the health row's text and the number to stack, so the number
+-- takes its own column at the bar's end and the name and health text end before it (their glyphs once touched).
+local function BesideNumber(g, what)
+	for _, key in ipairs({ "name", "healthText" }) do
+		local r = g[key]
+		if r then
+			assert(r.x + r.w <= g.powerText.x + 1e-6, what .. ": the " .. key .. " ends at " .. r.x + r.w .. ", past the number's column at " .. g.powerText.x)
+		end
+	end
+end
+
 -- A1, A2 and A4 on every form.
 for _, f in ipairs(FORMS) do
 	local env, K, _, view = Build(f)
@@ -108,6 +119,7 @@ for _, f in ipairs(FORMS) do
 			.. box.y .. " to " .. box.y + box.h .. " of " .. glass.y .. " to " .. glass.y + glass.h)
 	end
 	Uncut(env, view, what)
+	if view.geometry.compact then BesideNumber(view.geometry, what) end
 	Power(env, 4400)
 	Reads(env, view, what .. " at full mana", 4400, 4400, "100%")
 	Uncut(env, view, what .. " at full mana")
@@ -116,8 +128,9 @@ for _, f in ipairs(FORMS) do
 	NoErrors(env, K, what)
 end
 
--- A2 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a 15-unit
--- box 2.2 units past an 18-unit glass) and is as tall as its font whenever the glass is. Below the kit's text floor
+-- A2 and A4 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a
+-- 15-unit box 2.2 units past an 18-unit glass), is as tall as its font whenever the glass is, and sits beside the
+-- name and health text. Below the kit's text floor
 -- the font draws at the floor while the layout sizes boxes from the setting, as for every unit-frame text. Records
 -- the plate body heights it reached in bodies.
 local function SweepCompact(style, room, bodies)
@@ -140,6 +153,7 @@ local function SweepCompact(style, room, bodies)
 			if size >= K.Scale.TEXT_FLOOR then
 				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			end
+			BesideNumber(g, what)
 		end
 	end
 	NoErrors(env, K, style .. " compact plate sweep, " .. room.name)

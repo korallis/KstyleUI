@@ -57,6 +57,10 @@ local function Size(s, element, scale)
 	return (fonts and fonts.size or 11) * scale
 end
 
+local function TextH(size)
+	return size + NAME_EXTRA
+end
+
 local function Column(s, format, size, room)
 	return min(Format.ColumnWidth(format or "none", size, s.healthDecimal, s.healthValues), max(0, floor(room * (s.healthValues and VALUES_SHARE or MAX_COLUMN_SHARE))))
 end
@@ -232,25 +236,46 @@ local function Full(out, s, scale, height)
 	end
 end
 
+local function BarNumber(s)
+	local format = s.powerText or "none"
+	return s.power and format ~= "none" and format ~= "legacy"
+end
+
+local function NumberBox(out, s, scale, x, w)
+	local power, glass = out.power, out.glass
+	local h = max(power.h, TextH(Size(s, "power", scale)))
+	local y = power.y + (power.h - h) / 2
+	if glass and power.y >= glass.y and power.y + power.h <= glass.y + glass.h then
+		h = min(h, glass.h)
+		y = max(glass.y, min(y, glass.y + glass.h - h))
+	end
+	return Rect(x, y, w, h)
+end
+
 local function Compact(out, s, scale, left, right, height)
 	local ix, iw = left + COMPACT_PAD, right - left - 2 * COMPACT_PAD
 	local top, bottom = COMPACT_PAD, height - COMPACT_PAD
-	local healthCol = Column(s, s.healthText, Size(s, "health", scale), iw)
 	local powerH = PowerHeight(s, max(0, bottom - top))
 	local healthH = max(0, bottom - top - PowerRoom(powerH))
 	out.health = Rect(ix, top, iw, healthH)
-	local textRight = ix + iw - COMPACT_PAD
+	local textRight, room = ix + iw - COMPACT_PAD, iw
+	if powerH > 0 then
+		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
+		if BarNumber(s) then
+			local w = min(Format.ColumnWidth(s.powerText, Size(s, "power", scale)), max(0, iw - 2 * COMPACT_PAD))
+			out.powerText = NumberBox(out, s, scale, textRight - w, w)
+			textRight, room = textRight - w - GAP, room - w - GAP
+		end
+	end
+	local healthCol = Column(s, s.healthText, Size(s, "health", scale), room)
 	if healthCol > 0 then
-		local w = min(healthCol, max(0, iw - 2 * COMPACT_PAD))
+		local w = min(healthCol, max(0, textRight - ix - COMPACT_PAD))
 		out.healthText = Rect(textRight - w, top, w, healthH)
 		textRight = textRight - w - GAP
 	end
 	if s.name then
 		local x = ix + COMPACT_PAD
-		out.name = Rect(x, top, textRight - x, healthH)
-	end
-	if powerH > 0 then
-		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
+		out.name = Rect(x, top, max(0, textRight - x), healthH)
 	end
 end
 
@@ -262,10 +287,6 @@ local CARD = { padX = 18, top = 16, bottom = 14, capGap = 10, nameGap = 6, healt
 local ROW = { pill = 6, gap = 1, power = 3 }
 
 Geometry.CAST_LINE, Geometry.BOLD_LINE, Geometry.GEM = CAST_LINE, BOLD_LINE, GEM
-
-local function TextH(size)
-	return size + NAME_EXTRA
-end
 
 local function Above(x, w, bottom, size)
 	local h = TextH(size)
@@ -787,15 +808,9 @@ local function Marker(out, s)
 end
 
 local function PowerLane(out, s, scale)
-	if out.form == "line" or out.powerText or not (s.power and out.power) or (s.powerText or "none") == "none" or s.powerText == "legacy" then return end
-	local power, glass = out.power, out.glass
-	local h = max(power.h, TextH(Size(s, "power", scale)))
-	local y = power.y + (power.h - h) / 2
-	if glass and power.y >= glass.y and power.y + power.h <= glass.y + glass.h then
-		h = min(h, glass.h)
-		y = max(glass.y, min(y, glass.y + glass.h - h))
-	end
-	out.powerText = Rect(power.x + TEXT_GAP, y, max(0, power.w - 2 * TEXT_GAP), h)
+	if out.form == "line" or out.powerText or not (out.power and BarNumber(s)) then return end
+	local power = out.power
+	out.powerText = NumberBox(out, s, scale, power.x + TEXT_GAP, max(0, power.w - 2 * TEXT_GAP))
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
