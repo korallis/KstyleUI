@@ -717,7 +717,7 @@ function Style.Apply(f, width, height)
 		Widgets.LayoutSlice(f.hoverLine, f.text, f.chrome:Chamfer(), -Widgets.Border(f.text))
 		Widgets.ShowSlice(f.hoverLine, hoverLine)
 	end
-	f.tileless = parts.overlay == true or (f.kind == "party" and k.roleRing == true)
+	f.tileless = parts.overlay == true or f.showRoleRing
 	if not f.chromeHooked then
 		f.chromeHooked = true
 		local restyle = f.chrome.Restyle

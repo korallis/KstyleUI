@@ -111,7 +111,13 @@ end
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
 --     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
---     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them.
+--     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them;
+--   size: where a region's anchors pin both side edges, or both top and bottom, the game takes that width or height
+--     from the anchors, so an explicit size along it reads as unset: a ring texture sized for one layout and pinned
+--     corner to corner in the next draws the same as one never sized;
+--   bare: an unnamed frame with no state of its own, no shown region, no visible child frame and nothing visible
+--     anchored to it draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now
+--     hidden reads as the nothing it draws.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -127,6 +133,43 @@ local function Anchor(point)
 		return out
 	end
 	return { n = 5, point[1], point[2], point[3] or point[1], point[4] or 0, point[5] or 0 }
+end
+
+local EDGES = { "LEFT", "RIGHT", "TOP", "BOTTOM" }
+
+-- Spans(points) -> wide, tall: whether the anchors pin both side edges and both top and bottom (see size above).
+local function Spans(points)
+	local pinned = {}
+	for _, point in ipairs(points) do
+		for _, edge in ipairs(EDGES) do
+			if type(point[1]) == "string" and point[1]:find(edge, 1, true) then pinned[edge] = true end
+		end
+	end
+	return pinned.LEFT and pinned.RIGHT, pinned.TOP and pinned.BOTTOM
+end
+
+-- Held(env) -> the frames something visible hangs on: a visible child frame, a shown region of their own, or a visible
+-- frame or shown region anchored to them (see bare above).
+local function Held(env)
+	local held = {}
+	local function Anchors(object)
+		for _, point in ipairs(object._points) do
+			if type(point[2]) == "table" then held[point[2]] = true end
+		end
+	end
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() then
+			if frame._parent then held[frame._parent] = true end
+			Anchors(frame)
+			for _, region in ipairs(frame._regions) do
+				if region._shown then
+					held[frame] = true
+					Anchors(region)
+				end
+			end
+		end
+	end
+	return held
 end
 
 local function Unseen(object)
@@ -147,10 +190,16 @@ local function Line(env, object, labels)
 	local skip = text and (resolved and DRAWN_TEXT or RESOLVED) or resolved and ALPHA_SETTERS or nil
 	local alpha = rawget(object, "_alpha")
 	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
+	local width, height = rawget(object, "_width"), rawget(object, "_height")
+	if resolved then
+		local wide, tall = Spans(object._points)
+		if wide then width = nil end
+		if tall then height = nil end
+	end
 	local parts = {
 		Label(object, labels),
 		"scale=" .. Number(object._scale),
-		"size=" .. Value(env, rawget(object, "_width"), labels, 1) .. "x" .. Value(env, rawget(object, "_height"), labels, 1),
+		"size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1),
 		"alpha=" .. Value(env, alpha, labels, 1),
 		"points=" .. concat(points, ","),
 		"state=" .. StateText(env, object._state, labels, skip),
@@ -174,9 +223,16 @@ function Effect.Snapshot(env, observe)
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	local resolved = drawn[env]
+	local held = resolved and Held(env)
+	local function Bare(frame)
+		return not (frame:GetName() or held[frame]) and StateText(env, frame._state, labels, ALPHA_SETTERS) == ""
+			and Animations(env, frame, labels) == ""
+	end
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then add(Line(env, frame, labels)) end
+			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()) or Bare(frame))) then
+				add(Line(env, frame, labels))
+			end
 			for _, region in ipairs(frame._regions) do
 				if region._shown and not (resolved and Unseen(region)) then add(Line(env, region, labels)) end
 			end

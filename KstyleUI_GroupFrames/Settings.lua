@@ -18,7 +18,6 @@ end
 local HEAL_ALPHA = 0.5
 local ABSORB_ALPHA = 0.45
 local HEAL_ABSORB_ALPHA = 0.7
-local READABLE_RANGE_ALPHA = 0.7
 local INDICATOR_SLOTS = 6
 Settings.INDICATOR_SLOTS = INDICATOR_SLOTS
 
@@ -71,7 +70,7 @@ Settings.defaults = {
 		healthFont = THEME_FONT, healthOutline = "NONE",
 		above = false, aboveName = true, aboveHealth = true, aboveExtra = true,
 	},
-	range = { fade = true, alpha = 0.4 },
+	range = { fade = true, alpha = 0.4, alphaReadable = 0.7 },
 	icons = {
 		role = true, roleShapes = true, statuses = true, afk = true, resurrection = true, summon = true, leader = true, marker = true, readyCheck = true,
 		roleTank = true, roleHealer = true, roleDamager = true, roleInCombat = true, leaderInCombat = true,
@@ -319,6 +318,7 @@ function Settings.Schema(includeText)
 		add(Dropdown(p .. "growth", L["Growth"], L["Which way the next frame goes."], GROWTH))
 		add(Toggle(p .. "card", L["Card"], L["Seats the frames in a card with a title, as the quest tracker is."]))
 		add(Toggle(p .. "roleRing", L["Role rings"], L["A ring in the class colour with the role's letter where the portrait would be."]))
+		schema[#schema].showWhen = Portraits(kind)
 		add(Toggle(p .. "classLine", L["Class and level"], L["A small caption with the member's class and level at the right."]))
 		schema[#schema].showWhen = Portraits(kind)
 		if kind == "party" then
@@ -331,7 +331,7 @@ function Settings.Schema(includeText)
 			add(Slider(p .. "portraitZoom", L["Portrait zoom"], L["Crops into each portrait so the face fills more of it."], 0, 0.3, 0.05))
 			schema[#schema].showWhen = Is(p .. "portrait", true)
 			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
-			schema[#schema].showWhen = function(settings) return Is(p .. "portrait", true)(settings) or Is(p .. "roleRing", true)(settings) or ns.Medallions.Active() end
+			schema[#schema].showWhen = function(settings) return Is(p .. "portrait", true)(settings) or ns.Medallions.Active() end
 			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
 			schema[#schema].showWhen = function(settings)
 				return Is(p .. "portrait", true)(settings) and Is(p .. "textLayout", "ABOVE")(settings) and not Is("health.orientation", "VERTICAL")(settings) and ns.Medallions.Active()
@@ -812,8 +812,10 @@ function Settings.Schema(includeText)
 		end
 		add({ type = "header", label = L["Range and highlight"] })
 		add(Toggle("range.fade", L["Fade out of range"], L["Fades members who are too far away to heal."]))
-		add(Slider("range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
-		schema[#schema].showWhen = Is("range.fade", true)
+		for _, readable in ipairs({ false, true }) do
+			add(Slider(readable and "range.alphaReadable" or "range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
+			schema[#schema].showWhen = function(settings) return Is("range.fade", true)(settings) and Is("readable.text", readable)(settings) end
+		end
 		add(Dropdown("accent.source", L["Highlight colour"], L["The colour that marks your target and the frame under the mouse."], ACCENT))
 		add({ type = "color", key = "accent.color", label = L["Custom highlight colour"], help = L["The highlight colour when it uses a custom colour."], showWhen = Is("accent.source", "custom") })
 		add(Toggle("accent.hover", L["Hover highlight"], L["Lights the frame's edge under the mouse."]))
@@ -985,7 +987,7 @@ function Settings.Refresh()
 			end
 		end
 	end
-	if current.readable.text then current.range.alpha = math.max(current.range.alpha, READABLE_RANGE_ALPHA) end
+	if current.readable.text then current.range.alpha = current.range.alphaReadable end
 	return current
 end
 
@@ -998,18 +1000,22 @@ function Settings.ClassList(kind)
 	return kind == "party" and current.sort.partyOwn and "partyClass" or "class"
 end
 
-K.Callbacks.Register("SettingChanged", MODULE .. ":classOrder", function(_, module, key, value)
+local ORDERED_LISTS = { ["sort.class"] = true, ["sort.partyClass"] = true, ["auras.priority"] = true }
+
+K.Callbacks.Register("SettingChanged", MODULE .. ":order", function(_, module, key, value)
 	local list, at = nil, nil
-	if module == MODULE and type(key) == "string" then list, at = key:match("^sort%.(%a+)(%d+)$") end
-	at = (list == "class" or list == "partyClass") and tonumber(at)
+	if module == MODULE and type(key) == "string" then list, at = key:match("^(.-)(%d+)$") end
+	at = ORDERED_LISTS[list] and tonumber(at)
 	if not at then return end
+	Settings.Schema()
+	local choices = Settings.rows[key].options
 	local free = {}
-	for _, class in ipairs(Settings.CLASSES) do free[class] = true end
-	for i = 1, #Settings.CLASSES do free[Settings.Get("sort." .. list .. i)] = nil end
-	for i = 1, #Settings.CLASSES do
-		if i ~= at and Settings.Get("sort." .. list .. i) == value then
-			for _, class in ipairs(Settings.CLASSES) do
-				if free[class] then return K.Options.Write(MODULE, "sort." .. list .. i, class) end
+	for _, choice in ipairs(choices) do free[choice.value] = true end
+	for i = 1, #choices do free[Settings.Get(list .. i)] = nil end
+	for i = 1, #choices do
+		if i ~= at and Settings.Get(list .. i) == value then
+			for _, choice in ipairs(choices) do
+				if free[choice.value] then return K.Options.Write(MODULE, list .. i, choice.value) end
 			end
 		end
 	end
