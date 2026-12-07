@@ -1803,7 +1803,7 @@ end)
 
 ns.Subscribe("HudStyleChanged", Strip.Refresh)
 ns.Subscribe("TrayChanged", function()
-	if Strip.view and Strip.view.bareDock then Strip.Refresh() end
+	if Strip.Docked() and Strip.view.bareDock then Strip.Refresh() end
 end)
 
 ns.Subscribe("ModuleChanged", function(module)
