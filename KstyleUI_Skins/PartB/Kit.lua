@@ -142,10 +142,11 @@ local function PaintButton(parts)
 	end
 	local text = parts.text
 	if text then
+		local colors = ns.Style.BUTTON_TEXT_COLORS
 		if enabled then
-			text:SetTextColor(Widgets.MixTokens("text", 1, "textHover", 1, hover))
+			text:SetTextColor(Widgets.MixTokens(colors.normal, 1, colors.highlight, 1, hover))
 		else
-			Widgets.TextColor(text, "textDisabled")
+			Widgets.TextColor(text, colors.disabled)
 		end
 	end
 end

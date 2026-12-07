@@ -17,6 +17,12 @@ local ACCENTS = { appearance = true, class = true, custom = true }
 local GROUPS = { text = true, bars = true, accent = true, cards = true }
 local LINE_DEPTH = 12
 local FALLBACK_FONT = "GameFontHighlight"
+local BUTTON_TEXT_COLORS = { normal = "text", highlight = "textHover", disabled = "textDisabled" }
+local BUTTON_STATES = {
+	{ key = "normal", set = "SetNormalFontObject", get = "GetNormalFontObject" },
+	{ key = "highlight", set = "SetHighlightFontObject", get = "GetHighlightFontObject" },
+	{ key = "disabled", set = "SetDisabledFontObject", get = "GetDisabledFontObject" },
+}
 
 local WEAK = { __mode = "k" }
 local roles = setmetatable({}, WEAK)
@@ -207,25 +213,35 @@ local function MatchStateFonts(text, held)
 		return
 	end
 	flags = flags or ""
-	local font = held.font
 	local object = text:GetFontObject()
-	if object and object ~= font then
-		font:CopyFontObject(object)
-	end
-	local heldPath, heldHeight, heldFlags = font:GetFont()
-	if heldPath ~= path or heldHeight ~= height or heldFlags ~= flags then
-		font:SetFont(path, height, flags)
-	end
-	font:SetShadowOffset(text:GetShadowOffset())
-	font:SetShadowColor(text:GetShadowColor())
-	local r, g, b, a = text:GetTextColor()
-	if not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a)) and type(r) == "number" then
-		font:SetTextColor(r, g, b, a)
-	end
+	local shadowX, shadowY = text:GetShadowOffset()
+	local shadowR, shadowG, shadowB, shadowA = text:GetShadowColor()
 	local button = held.button
-	button:SetNormalFontObject(font)
-	button:SetHighlightFontObject(font)
-	button:SetDisabledFontObject(font)
+	for _, state in ipairs(BUTTON_STATES) do
+		local font = held[state.key]
+		if object and object ~= font then
+			font:CopyFontObject(object)
+		end
+		local heldPath, heldHeight, heldFlags = font:GetFont()
+		if heldPath ~= path or heldHeight ~= height or heldFlags ~= flags then
+			font:SetFont(path, height, flags)
+		end
+		font:SetShadowOffset(shadowX, shadowY)
+		font:SetShadowColor(shadowR, shadowG, shadowB, shadowA)
+		font:SetTextColor(Widgets.Rgba(BUTTON_TEXT_COLORS[state.key]))
+		if button[state.get](button) ~= font then
+			button[state.set](button, font)
+		end
+	end
+end
+
+local function HasStateFonts(button, held)
+	for _, state in ipairs(BUTTON_STATES) do
+		if button[state.get](button) ~= held[state.key] then
+			return false
+		end
+	end
+	return true
 end
 
 function Style.KeepButtonFont(button, active)
@@ -234,9 +250,15 @@ function Style.KeepButtonFont(button, active)
 		return
 	end
 	local held = stateFonts[text]
+	if held and HasStateFonts(button, held) then
+		return
+	end
 	if not held then
-		stateFontCount = stateFontCount + 1
-		held = { button = button, font = CreateFont("KstyleUISkinButtonFont" .. stateFontCount), active = active }
+		held = { button = button, active = active }
+		for _, state in ipairs(BUTTON_STATES) do
+			stateFontCount = stateFontCount + 1
+			held[state.key] = CreateFont("KstyleUISkinButtonFont" .. stateFontCount)
+		end
 		stateFonts[text] = held
 	end
 	MatchStateFonts(text, held)
@@ -648,6 +670,7 @@ local function FontOptions()
 end
 
 Style.SIZE_MIN, Style.SIZE_MAX, Style.SIZE_STEP = SIZE_MIN, SIZE_MAX, SIZE_STEP
+Style.BUTTON_TEXT_COLORS = BUTTON_TEXT_COLORS
 
 function Style.Rows()
 	return {
