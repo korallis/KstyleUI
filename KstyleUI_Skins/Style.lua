@@ -40,6 +40,15 @@ local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
 end
 
+local function AnySecret(...)
+	for i = 1, select("#", ...) do
+		if IsSecret((select(i, ...))) then
+			return true
+		end
+	end
+	return false
+end
+
 local function IsUnit(value)
 	return not IsSecret(value) and type(value) == "number" and value == value and value >= 0 and value <= 1
 end
@@ -224,6 +233,26 @@ local function ButtonFonts(button)
 	return fonts
 end
 
+local function Keep(font, get, set, ...)
+	if AnySecret(...) then
+		return
+	end
+	local a, b, c, d = font[get](font)
+	local wantA, wantB, wantC, wantD = ...
+	if a ~= wantA or b ~= wantB or c ~= wantC or d ~= wantD then
+		font[set](font, ...)
+	end
+end
+
+local function IsStateFont(held, object)
+	for _, font in pairs(held.fonts) do
+		if font == object then
+			return true
+		end
+	end
+	return false
+end
+
 local function MatchStateFonts(text, held)
 	local path, height, flags = text:GetFont()
 	if IsSecret(path) or IsSecret(height) or type(path) ~= "string" or type(height) ~= "number" then
@@ -233,19 +262,24 @@ local function MatchStateFonts(text, held)
 	local object = text:GetFontObject()
 	local shadowX, shadowY = text:GetShadowOffset()
 	local shadowR, shadowG, shadowB, shadowA = text:GetShadowColor()
+	local spacing, justifyH, justifyV = text:GetSpacing(), text:GetJustifyH(), text:GetJustifyV()
+	local newSource = object ~= nil and object ~= held.source and not IsStateFont(held, object)
+	if newSource then
+		held.source = object
+	end
 	local button = held.button
 	for _, state in ipairs(BUTTON_STATES) do
 		local font = held.fonts[state.key]
-		if object and object ~= font then
+		if newSource then
 			font:CopyFontObject(object)
 		end
-		local heldPath, heldHeight, heldFlags = font:GetFont()
-		if heldPath ~= path or heldHeight ~= height or heldFlags ~= flags then
-			font:SetFont(path, height, flags)
-		end
-		font:SetShadowOffset(shadowX, shadowY)
-		font:SetShadowColor(shadowR, shadowG, shadowB, shadowA)
-		font:SetTextColor(Widgets.Rgba(BUTTON_TEXT_COLORS[state.key]))
+		Keep(font, "GetFont", "SetFont", path, height, flags)
+		Keep(font, "GetShadowOffset", "SetShadowOffset", shadowX, shadowY)
+		Keep(font, "GetShadowColor", "SetShadowColor", shadowR, shadowG, shadowB, shadowA)
+		Keep(font, "GetSpacing", "SetSpacing", spacing)
+		Keep(font, "GetJustifyH", "SetJustifyH", justifyH)
+		Keep(font, "GetJustifyV", "SetJustifyV", justifyV)
+		Keep(font, "GetTextColor", "SetTextColor", Widgets.Rgba(BUTTON_TEXT_COLORS[state.key]))
 		if button[state.get](button) ~= font then
 			button[state.set](button, font)
 		end
@@ -668,6 +702,10 @@ function Style.MetricText(text, title, cap)
 	end
 	if type(text.SetSpacing) == "function" then
 		text:SetSpacing(cap and 0 or math.max(0, Widgets.Snap(text, 16 * K.Theme.FontScale()) - Widgets.LineHeight(text)))
+	end
+	local held = stateFonts[text]
+	if held and held.active() then
+		MatchStateFonts(text, held)
 	end
 end
 

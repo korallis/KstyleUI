@@ -24,15 +24,20 @@ local function Shadow(env, text)
 	return " shadow " .. Numbers(env, text:GetShadowColor()) .. " offset " .. Numbers(env, text:GetShadowOffset())
 end
 
--- Look(env, text) -> the label's face and size, colour and shadow.
-local function Look(env, text)
-	return Font(text) .. " colour " .. Numbers(env, text:GetTextColor()) .. Shadow(env, text)
+-- Layout(text) -> the label's line spacing and justification, which no state font may change.
+local function Layout(text)
+	return " spacing " .. tostring(text:GetSpacing()) .. " justify " .. tostring(text:GetJustifyH()) .. " " .. tostring(text:GetJustifyV())
 end
 
--- Want(env, K, text, colour) -> the look the label should show in one state: its face, size and shadow now, in the
--- skin's colour for that state.
+-- Look(env, text) -> the label's face and size, colour, shadow, spacing and justification.
+local function Look(env, text)
+	return Font(text) .. " colour " .. Numbers(env, text:GetTextColor()) .. Shadow(env, text) .. Layout(text)
+end
+
+-- Want(env, K, text, colour) -> the look the label should show in one state: its face, size, shadow, spacing and
+-- justification now, in the skin's colour for that state.
 local function Want(env, K, text, colour)
-	return Font(text) .. " colour " .. Numbers(env, K.Widgets.Rgba(colour)) .. Shadow(env, text)
+	return Font(text) .. " colour " .. Numbers(env, K.Widgets.Rgba(colour)) .. Shadow(env, text) .. Layout(text)
 end
 
 local function Label(button)
@@ -47,13 +52,22 @@ local function Buttons(menu)
 	return list
 end
 
--- WatchStateFonts(env, button) -> a function that counts the state fonts written to the button since.
+local FONT_WRITES = { "CopyFontObject", "SetFont", "SetShadowOffset", "SetShadowColor", "SetSpacing", "SetJustifyH", "SetJustifyV", "SetTextColor" }
+
+-- WatchStateFonts(env, button) -> a function that counts the state fonts written to the button, and the writes to the
+-- state fonts it has now, since.
 local function WatchStateFonts(env, button)
 	local writes = 0
+	local function Count()
+		writes = writes + 1
+	end
 	for _, method in ipairs({ "SetNormalFontObject", "SetHighlightFontObject", "SetDisabledFontObject" }) do
-		env.hooksecurefunc(button, method, function()
-			writes = writes + 1
-		end)
+		env.hooksecurefunc(button, method, Count)
+	end
+	for _, font in ipairs({ button:GetNormalFontObject(), button:GetHighlightFontObject(), button:GetDisabledFontObject() }) do
+		for _, method in ipairs(FONT_WRITES) do
+			env.hooksecurefunc(font, method, Count)
+		end
 	end
 	return function()
 		return writes
@@ -103,7 +117,7 @@ do
 	plain:SetNormalFontObject(env.GameFontHighlightLarge)
 	plain:SetHighlightFontObject(env.GameFontHighlightLarge)
 	W.Enter(plain)
-	local want = Font(env.GameFontHighlightLarge) .. " colour 1,1,1,1 shadow 0,0,0,1 offset 1,-1"
+	local want = Font(env.GameFontHighlightLarge) .. " colour 1,1,1,1 shadow 0,0,0,1 offset 1,-1 spacing 0 justify CENTER MIDDLE"
 	assert(Look(env, text) == want, "the stub gives a button's label its highlight font's look under the pointer, got " .. Look(env, text))
 end
 
@@ -156,14 +170,14 @@ PointerPasses(env, K, first, "on the first open")
 
 -- The menu builds its list again on each open: AddButton clears the buttons' OnEnter and OnLeave and another addon's
 -- hook adds its own button. A button still lit then has lost the OnLeave that would dim it, so the skin dims it. A button
--- that already has its state fonts takes no font writes.
+-- that already has its state fonts takes no font writes, and its state fonts take none.
 local lit = first[7]
 local installed = WatchStateFonts(env, first[1])
 W.Enter(lit)
 W.Settle(env)
 Reopen(env, menu)
 assert(K.Skin.Parts(lit).hoverT == 0, "a button lit when the menu builds its list again goes dark")
-assert(installed() == 0, "a button that has its state fonts takes no font writes when the menu opens again, got " .. installed())
+assert(installed() == 0, "a button that has its state fonts takes no font writes when the menu opens again, and its fonts none, got " .. installed())
 local reopened = Buttons(menu)
 assert(#reopened == 9 and Label(reopened[9]):GetText() == ADDED, "another addon's button joins the list when the menu opens again")
 assert(Font(Label(reopened[9])) == restFont, "the added button's label takes the skin's font, got " .. Font(Label(reopened[9])))
@@ -197,10 +211,14 @@ assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 
 -- Another addon may give a label a secret alpha, and GetTextColor may answer nothing (SimpleFontStringAPIDocumentation.lua:367
 -- at Forever 9dc84f0). Neither stops a restyle, and the state fonts then show the skin's colours in place of the
--- secret one.
-local secretLabel, silentLabel = Label(reopened[2]), Label(reopened[3])
+-- secret one. Blizzard's own code may give a label a secret shadow (SetShadowColor allows secrets when untainted, :622);
+-- the state fonts keep their last shadow and still take the new size.
+local secretLabel, silentLabel, shadowLabel = Label(reopened[2]), Label(reopened[3]), Label(reopened[4])
 secretLabel:SetTextColor(1, 1, 1, env.Secret(0.75))
 rawset(silentLabel, "GetTextColor", function() end)
+rawset(shadowLabel, "GetShadowColor", function()
+	return 0, 0, 0, env.Secret(1)
+end)
 env.SetCombat(true)
 K.Options.Write("Skins", "text.size", 1.1)
 env.RunTimers()
@@ -208,11 +226,13 @@ W.Settle(env)
 env.SetCombat(false)
 env.RunTimers()
 W.Settle(env)
-assert(#env._errors == 0 and K.ErrorCount() == 0, "a secret or missing label colour throws nothing: " .. tostring(env._errors[1]))
+assert(#env._errors == 0 and K.ErrorCount() == 0, "a secret or missing label colour, or a secret shadow, throws nothing: " .. tostring(env._errors[1]))
 assert(Font(secretLabel) ~= larger, "the text size change reaches a label with a secret colour, still " .. Font(secretLabel))
 rawset(silentLabel, "GetTextColor", nil)
 PointerPasses(env, K, { reopened[3] }, "after its colour answered nothing")
 PointerPasses(env, K, { reopened[2] }, "with a secret colour", false)
+PointerPasses(env, K, { reopened[4] }, "with a secret shadow")
+rawset(shadowLabel, "GetShadowColor", nil)
 
 -- BlizzardPasses(env, buttons, when) checks each button has Blizzard's state fonts and passes the pointer over it and
 -- away: its label stays in Blizzard's font throughout.
