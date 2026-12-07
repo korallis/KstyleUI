@@ -556,7 +556,8 @@ function ns.PlaceTexts(b)
 			local across = corner and math.max(inset, Widgets.Snap(fs, corner) + Widgets.Snap(fs, 1)) or inset
 			fs:ClearAllPoints()
 			fs:SetWidth(spec.key == "macro" and math.max(1, b.opts.size - 2 * TEXT_INSET) or 0)
-			fs:SetPoint(anchor, b, anchor, Widgets.Snap(fs, (left and across or right and -across or 0) + place.x), Widgets.Snap(fs, (top and -inset or bottom and inset or 0) + place.y))
+			local relative = spec.key == "cooldown" and place.anchor == "" and b.icon or b
+			fs:SetPoint(anchor, relative, anchor, Widgets.Snap(fs, (left and across or right and -across or 0) + place.x), Widgets.Snap(fs, (top and -inset or bottom and inset or 0) + place.y))
 			if spec.key == "macro" and place.anchor == "" then
 				fs:ClearAllPoints()
 				Widgets.Point(fs, "BOTTOMLEFT", b, "BOTTOMLEFT", TEXT_INSET + place.x, TEXT_INSET + place.y)
