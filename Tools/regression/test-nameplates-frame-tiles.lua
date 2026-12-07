@@ -212,36 +212,36 @@ do
 	assert(Tinted(edge, "Magic"), "a Magic debuff tints the ring tile's edge")
 
 	DK.Options.Write("Nameplates", "debuffs.frameTiles", true)
-	local rim = Tile(dbutton).rim
+	local framedRim = Tile(dbutton).rim
 	assert(not edge:IsShown() and #dbutton._aura.dispel == 9, "framed with dispel colours on, the edge is let go and hidden and the rim's nine pieces are bound")
 	for i, entry in ipairs(dbutton._aura.dispel) do
-		assert(entry.texture == rim[i], "bound piece " .. i .. " is rim piece " .. i)
+		assert(entry.texture == framedRim[i], "bound piece " .. i .. " is rim piece " .. i)
 	end
 	Apply(nil)
-	for i, piece in ipairs(rim) do
+	for i, piece in ipairs(framedRim) do
 		assert(Tinted(piece, "None"), "a typeless debuff rims piece " .. i .. " in the game's own colour")
 	end
 	assert(not edge:IsShown(), "and the old edge stays hidden")
 
 	DK.Options.Write("Nameplates", "debuffs.border", false)
-	assert(#dbutton._aura.dispel == 0 and Shown(rim) == 0 and not edge:IsShown(), "Debuff border off lets the rim go and hides it, dispel colours still on")
+	assert(#dbutton._aura.dispel == 0 and Shown(framedRim) == 0 and not edge:IsShown(), "Debuff border off lets the rim go and hides it, dispel colours still on")
 	DK.Options.Write("Nameplates", "debuffs.border", true)
 	assert(#dbutton._aura.dispel == 9, "border on binds the rim again")
 	Apply("Magic")
-	for i, piece in ipairs(rim) do
+	for i, piece in ipairs(framedRim) do
 		assert(Tinted(piece, "Magic"), "a Magic debuff rims piece " .. i .. " in blue")
 	end
 
 	DK.Options.Write("Nameplates", "debuffs.frameTiles", false)
-	assert(#dbutton._aura.dispel == 1 and dbutton._aura.dispel[1].texture == edge and Shown(rim) == 0, "back on the ring tile the rim is let go and hidden and the edge is bound again")
+	assert(#dbutton._aura.dispel == 1 and dbutton._aura.dispel[1].texture == edge and Shown(framedRim) == 0, "back on the ring tile the rim is let go and hidden and the edge is bound again")
 	Apply(nil)
 	assert(not edge:IsShown(), "the ring tile's edge stays off for a typeless debuff, as before")
 	Apply("Magic")
 	assert(Tinted(edge, "Magic"), "and tints for a Magic one")
 
-	local painted = #N.Calls(rim[1], "SetVertexColor")
+	local painted = #N.Calls(framedRim[1], "SetVertexColor")
 	DK.Options.Write("Nameplates", "debuffs.spacing", 4)
-	assert(#N.Calls(rim[1], "SetVertexColor") == painted and Shown(rim) == 0, "a ring tile's restyle leaves the unused rim alone")
+	assert(#N.Calls(framedRim[1], "SetVertexColor") == painted and Shown(framedRim) == 0, "a ring tile's restyle leaves the unused rim alone")
 	NoErrors(denv, DK, "dispel switches")
 end
 
