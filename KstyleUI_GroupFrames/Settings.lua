@@ -998,18 +998,22 @@ function Settings.ClassList(kind)
 	return kind == "party" and current.sort.partyOwn and "partyClass" or "class"
 end
 
-K.Callbacks.Register("SettingChanged", MODULE .. ":classOrder", function(_, module, key, value)
+local ORDERED_LISTS = { ["sort.class"] = true, ["sort.partyClass"] = true, ["auras.priority"] = true }
+
+K.Callbacks.Register("SettingChanged", MODULE .. ":order", function(_, module, key, value)
 	local list, at = nil, nil
-	if module == MODULE and type(key) == "string" then list, at = key:match("^sort%.(%a+)(%d+)$") end
-	at = (list == "class" or list == "partyClass") and tonumber(at)
+	if module == MODULE and type(key) == "string" then list, at = key:match("^(.-)(%d+)$") end
+	at = ORDERED_LISTS[list] and tonumber(at)
 	if not at then return end
+	Settings.Schema()
+	local choices = Settings.rows[key].options
 	local free = {}
-	for _, class in ipairs(Settings.CLASSES) do free[class] = true end
-	for i = 1, #Settings.CLASSES do free[Settings.Get("sort." .. list .. i)] = nil end
-	for i = 1, #Settings.CLASSES do
-		if i ~= at and Settings.Get("sort." .. list .. i) == value then
-			for _, class in ipairs(Settings.CLASSES) do
-				if free[class] then return K.Options.Write(MODULE, "sort." .. list .. i, class) end
+	for _, choice in ipairs(choices) do free[choice.value] = true end
+	for i = 1, #choices do free[Settings.Get(list .. i)] = nil end
+	for i = 1, #choices do
+		if i ~= at and Settings.Get(list .. i) == value then
+			for _, choice in ipairs(choices) do
+				if free[choice.value] then return K.Options.Write(MODULE, list .. i, choice.value) end
 			end
 		end
 	end
