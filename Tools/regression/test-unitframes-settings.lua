@@ -48,7 +48,8 @@ assert(defaults.player.healthText == "both" and defaults.target.healthText == "b
 assert(defaults.focus.healthText == "both" and defaults.boss.healthText == "both", "so do the other full frames")
 assert(defaults.targettarget.healthText == "percent" and defaults.pet.healthText == "percent", "the small frames show a percentage inside the bar")
 for _, kind in ipairs({ "player", "target", "focus", "boss" }) do
-	assert(defaults[kind].powerText == (kind == "player" and "auto" or "none"), kind .. ": the player's power has an automatic readout; other frames keep optional numbers")
+	local auto = kind == "player" or kind == "focus"
+	assert(defaults[kind].powerText == (auto and "auto" or "none"), kind .. ": the player's and the focus's power read automatically (the focus number shows once its Power bar is on); other frames keep optional numbers")
 end
 -- The Lumen mockup's type (arena2/parent/index.html, one unit per pixel): the vitals name 17 over a 15-unit value
 -- and a 12-unit level disc; the sigil's name 17 over its 13-unit level line (round 2, Astra #4: the mockup's 20 drowned

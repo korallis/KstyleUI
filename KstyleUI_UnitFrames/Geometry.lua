@@ -160,8 +160,8 @@ local function Full(out, s, scale, height)
 		end
 		return n
 	end
-	local nameMin = nameH > 0 and ceil(nameSize * GLYPH_SHARE) or 0
-	if rowH > 0 and Need(PAD_TOP, ROW_GAP, nameMin, rowH) > room then
+	local nameNeed = powerH > 0 and nameH > 0 and ceil(nameSize * GLYPH_SHARE) or nameH
+	if rowH > 0 and Need(PAD_TOP, ROW_GAP, nameNeed, rowH) > room then
 		rowH = 0
 	end
 	if nameH > 0 and Need(PAD_TOP, ROW_GAP, nameH, rowH) > room then

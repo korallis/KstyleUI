@@ -12,7 +12,9 @@ for _, style in ipairs({ "frames", "medallions" }) do
 		assert(g.healthSub == nil, "the in-card power number replaces the secondary health percentage")
 		assert(g.name.x + g.name.w <= g.powerText.x, "the name and power number have separate room")
 	else
-		assert(g.powerReserve == nil and g.powerText.y == g.power.y and g.powerText.h == g.power.h, "Frames uses the existing power bar without moving its layout")
+		local _, size = view.powerText:GetFont()
+		assert(g.powerReserve == nil and near(g.powerText.y + g.powerText.h / 2, g.power.y + g.power.h / 2) and g.powerText.h >= size,
+			"Frames writes the number on the existing power bar without moving its layout, centred on it in a box as tall as its font")
 		assert(view.powerFillClip:IsShown(), "Frames must keep its fill-clipped ink visible")
 	end
 	assert(view.powerText:GetJustifyH() == "RIGHT", "the number is right-aligned")

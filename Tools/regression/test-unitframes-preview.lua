@@ -50,7 +50,9 @@ assert(preview and preview ~= pane.placeholder and preview.Refresh, "the preview
 assert(preview.kind == "player", "the preview starts on the player frame")
 local view = preview.views.player
 assert(U.Shown(env, view.name) == "VALERIN", "the sample name in capitals")
-assert(U.Shown(env, view.healthText) == "3.1K / 3.9K  " .. math.ceil(3120 / 3980 * 100) .. "%", "at the Medallions size the sample reads current and max, then the percent by Blizzard's ceil formula, on one line")
+assert(U.Shown(env, view.healthText) == math.ceil(3120 / 3980 * 100) .. "%" and U.Shown(env, view.healthSub) == "3.1K / 3.9K",
+	"at the Medallions size the sample reads the percent by Blizzard's ceil formula on the track, current and max in the row")
+assert(view.power:IsVisible() and view.powerText:IsVisible(), "the row keeps the sample's power bar and number, the name giving up room for them")
 assert(view.icons.leader:IsShown(), "the player sample shows where the leader icon sits")
 do
 	-- The sample's power bar reads the player's own power type (the owner's ruling of 2026-11-08: power is never
