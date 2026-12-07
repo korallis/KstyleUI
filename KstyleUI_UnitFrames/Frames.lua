@@ -299,13 +299,10 @@ local function ShowUnitTooltip(button)
 	end
 end
 
-local function HideUnitTooltip(button, opened)
+local function HideUnitTooltip(button)
 	button.UpdateTooltip = nil
 	if not OwnPathReady() then
-		if opened then
-			CloseNative(button)
-		end
-		return
+		return CloseNative(button)
 	end
 	if GameTooltip:IsOwned(button) then
 		GameTooltip:FadeOut()
@@ -321,7 +318,7 @@ local function Tooltip(button, combat)
 		if show then
 			ShowUnitTooltip(button)
 		else
-			HideUnitTooltip(button, true)
+			HideUnitTooltip(button)
 		end
 	end
 end
@@ -338,7 +335,9 @@ local function OnLeave(button)
 	hovered, button.tip = nil, nil
 	button.view.hovered = false
 	Frames.Edge(button.view)
-	HideUnitTooltip(button, opened)
+	if opened then
+		HideUnitTooltip(button)
+	end
 end
 
 local function Poll(uf)
