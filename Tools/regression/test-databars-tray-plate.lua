@@ -1,4 +1,4 @@
--- test-databars-tray-plate.lua: the bare dock's centre readouts under the Medallions cooldown tray (DC-20261207-9). Before the tray stands the clock wears the black scrim and no plate is built. While Setup.Layouts says the tray stands (TrayChanged), one forged plate (Plate.lua: trayPlate in three BACKGROUND pieces on the strip's frame, the right end mirrored) runs from the first centre readout to the last, 3 units out, with pointed ends half its height wide. It fills the band the dock gives its readouts: its top on the experience line's foot and its foot on the clock's, rounded up to a whole pixel so it draws on the pixel grid. The centre readouts drop their scrims, every side readout keeps its own, the plate clears the side readouts and the caption, also with near-equal sides on lines just wide enough for the clock (review finding 2), and every piece draws on first show. A second centre readout shares the one plate, and a Spacer alone in the centre stands on none. A clock that the widened caption pushed out comes back wearing the plate when the caption hides, with no full repaint (review finding 3). With the tray gone the plate hides and the scrims come back. The plated dock and Frames draw no tray plate, the plated dock, a Data bar switched off and a stopped strip do no work on TrayChanged, and outside combat neither does the second strip.
+-- test-databars-tray-plate.lua: the bare dock's centre readouts under the Medallions cooldown tray (DC-20261207-9). Before the tray stands the clock wears the black scrim and no plate is built. While Setup.Layouts says the tray stands (TrayChanged), one forged plate (Plate.lua: trayPlate in three BACKGROUND pieces on the strip's frame, the right end mirrored) runs from the first centre readout to the last, 3 units out, with pointed ends half its height wide. It fills the band the dock gives its readouts: its top on the experience line's foot and its foot on the clock's, rounded up to a whole pixel so it draws on the pixel grid. The centre readouts drop their scrims, every side readout keeps its own, the plate clears the side readouts and the caption, also with near-equal sides on lines just wide enough for the clock (review finding 2), and every piece draws on first show. A second centre readout shares the one plate, and a Spacer alone in the centre stands on none. A clock that the widened caption pushed out comes back wearing the plate when the caption hides, with no full repaint (review finding 3). With the tray gone the plate hides and the scrims come back, the caption's relayout writes neither, and a full repaint leaves the hidden plate alone. The plated dock and Frames draw no tray plate, the plated dock, a Data bar switched off and a stopped strip do no work on TrayChanged, and outside combat neither does the second strip.
 local D = dofile("Tools/regression/databars_env.lua")
 local Scene = dofile("Tools/render/scene.lua")
 local W = D.W
@@ -159,9 +159,63 @@ Check("the default readouts again", time, time, { time = true })
 Layouts.SetTrayFramed(false)
 settle()
 assert(Worn(frame) == 0 and Scrim(time.value), "the tray gone, the plate hides and the clock's scrim comes back")
+
+-- Review round 8: with the tray gone, the caption's own relayout (CaptionMoved) does no backing work, no plate write
+-- and no scrim call, as before this change; the strip paints the scrims. With the tray standing the same relayout lays
+-- the backing, which proves the counters record, and leaves the plate's anchors alone while its run is unchanged.
+local function Count(run)
+	local counts, saved = { plate = 0, scrims = 0, painted = 0 }, {}
+	for _, piece in ipairs(Plates(frame)) do
+		for _, method in ipairs({ "SetShown", "Show", "Hide", "SetPoint", "ClearAllPoints", "SetWidth" }) do
+			local original = piece[method]
+			saved[#saved + 1] = { piece, method, rawget(piece, method) }
+			piece[method] = function(...)
+				counts.plate = counts.plate + 1
+				return original(...)
+			end
+		end
+	end
+	-- Only the readouts' scrims count: the experience bar scrims its own caption as its text changes.
+	local readouts = {}
+	for _, item in pairs(items) do readouts[item.label], readouts[item.value] = true, true end
+	local TextScrim, Paint = Widgets.TextScrim, ns.Strip.Paint
+	Widgets.TextScrim = function(text, ...)
+		if readouts[text] then counts.scrims = counts.scrims + 1 end
+		return TextScrim(text, ...)
+	end
+	ns.Strip.Paint = function(...)
+		counts.painted = counts.painted + 1
+		return Paint(...)
+	end
+	run()
+	Widgets.TextScrim, ns.Strip.Paint = TextScrim, Paint
+	for _, entry in ipairs(saved) do entry[1][entry[2]] = entry[3] end
+	return counts
+end
+local function Relayout()
+	return Count(function()
+		game.rested = 45000
+		env.FireEvent("UPDATE_EXHAUSTION")
+		settle()
+		game.rested = 0
+		env.FireEvent("UPDATE_EXHAUSTION")
+		settle()
+	end)
+end
+local off = Relayout()
+assert(off.painted == 0 and off.plate == 0 and off.scrims == 0, string.format("the tray gone, a caption relayout writes no plate and no scrim, got %d plate writes and %d scrim calls (%d paints)", off.plate, off.scrims, off.painted))
+local repaint = Count(function()
+	ns.Strip.Refresh()
+	settle()
+end)
+assert(repaint.painted > 0 and repaint.plate == 0, "the tray gone, a full repaint leaves the hidden plate alone, got " .. repaint.plate .. " plate writes (" .. repaint.painted .. " paints)")
 Layouts.SetTrayFramed(true)
 settle()
 assert(Worn(frame) == 3 and #Plates(frame) == 3, "standing again, the same three pieces show")
+local on = Relayout()
+assert(on.painted == 0 and on.scrims > 0, "standing, the caption relayout lays the backing, got " .. on.scrims .. " scrim calls (" .. on.painted .. " paints)")
+assert(on.plate == 0, "standing, a caption relayout that leaves the clock in place writes no plate anchor, got " .. on.plate)
+Check("after the caption relayouts", time, time, { time = true })
 
 -- Review finding 3: a clock pushed out by the widened caption comes back wearing the plate when the caption hides,
 -- through the caption's own relayout (CaptionMoved), with no full repaint.

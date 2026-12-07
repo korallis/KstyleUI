@@ -1,4 +1,4 @@
--- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live row's tray is switched on and can stand, whatever its Shown rule: a row hidden out of combat stays published and fires no TrayChanged as it hides and shows; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues and lays it out on each show from the settings it was last synced with; switching Tray statues applies no row, restores no layout and leaves the spell rules alone; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
+-- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live row's tray is switched on and can stand, whatever its Shown rule: a row hidden out of combat stays published and fires no TrayChanged as it hides and shows; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues and lays it out on each show from the settings it was last synced with; switching Tray statues applies no row, restores no layout and leaves the spell rules and the tray's frame, body and inlay alone; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local U = C.CATEGORY.Utility
 
@@ -277,8 +277,24 @@ do
 	Write("utility.timer", timer)
 	assert(applied > 0 and restored > 0 and reset > 0, "a full settings pass applies the rows, restores their layouts and resets the spell rules, got " .. applied .. ", " .. restored .. " and " .. reset)
 	applied, restored, reset = 0, 0, 0
+	-- Review round 8: nor does it lay the tray's frame, body or inlay again; only the statues change.
+	local writes, kept = 0, {}
+	for _, region in ipairs({ frame, frame.body[1], frame.body[2], frame.body[3], frame.inlay }) do
+		for _, method in ipairs({ "ClearAllPoints", "SetPoint", "SetSize", "SetWidth", "SetHeight", "SetShown", "Show", "Hide", "SetFrameLevel" }) do
+			local original = region[method]
+			if original then
+				kept[#kept + 1] = { region, method, rawget(region, method) }
+				region[method] = function(...)
+					writes = writes + 1
+					return original(...)
+				end
+			end
+		end
+	end
 	Write("utility.statues", false)
+	for _, entry in ipairs(kept) do entry[1][entry[2]] = entry[3] end
 	assert(applied == 0 and restored == 0 and reset == 0, "Tray statues applies no row, restores no layout and resets no spell rule, got " .. applied .. ", " .. restored .. " and " .. reset)
+	assert(writes == 0, "Tray statues leaves the tray's frame, body and inlay alone, got " .. writes .. " writes")
 	K.Layout.Restore, ns.Rules.Reset = Restore, Reset
 	for _, entry in ipairs(mirrored) do entry[1].Apply = entry[2] end
 	assert(row.cfg.statues == false and Shown(row) and row.tray == frame, "statues off, the tray stays")
