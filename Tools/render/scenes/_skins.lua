@@ -63,7 +63,7 @@ Skins.WINDOWS = {
 		caption = "FriendsFrame: window glass; the battle tag bar on a surface tile; the status dropdown, buttons and the tab strip on the button body; friend rows keep Blizzard's tints under an accent highlight.",
 		match = "Window grade as the chat panel; the tag bar as the mockup's glass tiles." },
 	legacy = { grade = "window", reference = "chat",
-		caption = "LegacySystemFrame: window glass; the three side tabs on button-body rims; the reward progress bar in the bar grade. Reward cards keep Blizzard's art (stand-ins here).",
+		caption = "LegacySystemFrame: window glass over a solid page panel while page art is off; the three side tabs on button-body rims; the reward progress bar in the bar grade; milestone numbers dark on an earned gem and white on one ahead. Reward cards keep Blizzard's icons (stand-ins here).",
 		match = "Window grade as the chat panel; the progress bar as the buff bars." },
 	loot = { grade = "window", reference = "chat",
 		caption = "LootFrame: window glass; each row on a surface tile with its icon on a button-body rim in the quality colour and the quality label in that colour.",

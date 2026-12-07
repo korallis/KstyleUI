@@ -16,9 +16,11 @@ local SEARCH_BOXES = { "ChallengesPage.CategoryList.SearchBox", "TreePage.Legacy
 local CARD_ART = { "RewardCardBG", "Highlight", "IconBorder", "LevelSquare" }
 local ICON_CROP = 0.07
 local GEM_UNITS = 22
+local INK_TOLERANCE = 0.004
 
 local pageArt = {}
 local cards = setmetatable({}, { __mode = "k" })
+local solidPages
 
 local function ShowPageArt()
 	local alpha = Skins.Setting(KEY, "pageArt") and 1 or 0
@@ -27,14 +29,43 @@ local function ShowPageArt()
 	end
 end
 
+local function Ink(text, name)
+	local r, g, b, a = K.Widgets.Rgba(name)
+	local cr, cg, cb = text:GetTextColor()
+	if type(cr) == "number" and math.abs(cr - r) < INK_TOLERANCE and math.abs(cg - g) < INK_TOLERANCE and math.abs(cb - b) < INK_TOLERANCE then
+		return
+	end
+	text:SetTextColor(r, g, b, a)
+end
+
 local function PaintCard(card)
 	local state = cards[card]
 	local earned = Parts.IsTexture(card.EarnedCheckmark) and card.EarnedCheckmark:IsShown() == true
-	if state.rim then
-		state.rim:SetRimColor(Tokens.Color(earned and "gilt" or "slotRim"))
+	local gemColor = K.Widgets.ColorName(earned and "gilt" or "giltDim")
+	if state.gemColor ~= gemColor then
+		state.gemColor = gemColor
+		if state.rim then
+			state.rim:SetRimColor(Tokens.Color(earned and "gilt" or "slotRim"))
+		end
+		K.Widgets.Tint(state.gem, gemColor)
 	end
-	K.Widgets.Tint(state.gem, earned and "gilt" or "giltDim")
-	K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
+	if card.Level then
+		Ink(card.Level, earned and "plaqueFill" or "white")
+	end
+	if card.RewardName then
+		Ink(card.RewardName, earned and "textEmphasis" or "labelMuted")
+	end
+end
+
+local function SolidPages(frame, panel)
+	if solidPages or not panel then
+		return
+	end
+	solidPages = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+	local inset = Tokens.Size("radius") / 2
+	K.Widgets.Fill(solidPages, frame, inset, inset, inset, inset)
+	local r, g, b = Tokens.Color("surface")
+	solidPages:SetColorTexture(r, g, b, 1)
 end
 
 local function RewardCard(card)
@@ -54,6 +85,7 @@ local function RewardCard(card)
 		state.gem = card:CreateTexture(nil, "ARTWORK")
 		state.gem:SetTexture((Tokens.Texture("diamond")))
 		state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
+		K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
 		cards[card] = state
 		if type(card.Refresh) == "function" then
 			hooksecurefunc(card, "Refresh", PaintCard)
@@ -118,7 +150,7 @@ local function Apply()
 	if not frame then
 		return
 	end
-	Kit.Window(frame, { tabs = false })
+	SolidPages(frame, Kit.Window(frame, { tabs = false }))
 	if type(frame.Tabs) == "table" then
 		for _, tab in ipairs(frame.Tabs) do
 			Parts.SideTab(tab)
@@ -166,7 +198,7 @@ Skins.Add({
 	rows = {
 		{
 			type = "toggle", key = "pageArt", label = L["Page art"],
-			help = L["Shows Blizzard's art behind the Legacy pages instead of plain glass."],
+			help = L["Shows Blizzard's art behind the Legacy pages instead of a plain dark panel."],
 		},
 	},
 	metrics = true,
