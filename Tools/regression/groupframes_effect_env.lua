@@ -341,13 +341,15 @@ function E.Bless(style, kind, keys)
 	})
 end
 
--- Range(style): party frames with Thaldren out of range of a completed range check. Fade out of range is the control.
-function E.Range(style)
+-- Range(style, readable): party frames with Thaldren out of range of a completed range check, Readable names and numbers
+-- on or off; each keeps its own Out of range opacity. Fade out of range is the control.
+function E.Range(style, readable)
 	local members = E.Party()
 	members[2].inRange = false
 	return Judge({
-		label = "party, a member out of range, under " .. style, boot = E.Boot("party", members),
-		profile = E.Profile(style), control = "range.fade", keys = { "range.alpha" },
+		label = "party, a member out of range, Readable names and numbers " .. (readable and "on" or "off") .. ", under " .. style,
+		boot = E.Boot("party", members), profile = E.Profile(style, { readable = { text = readable } }), control = "range.fade",
+		keys = { readable and "range.alphaReadable" or "range.alpha" },
 	})
 end
 

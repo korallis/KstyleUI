@@ -18,7 +18,6 @@ end
 local HEAL_ALPHA = 0.5
 local ABSORB_ALPHA = 0.45
 local HEAL_ABSORB_ALPHA = 0.7
-local READABLE_RANGE_ALPHA = 0.7
 local INDICATOR_SLOTS = 6
 Settings.INDICATOR_SLOTS = INDICATOR_SLOTS
 
@@ -71,7 +70,7 @@ Settings.defaults = {
 		healthFont = THEME_FONT, healthOutline = "NONE",
 		above = false, aboveName = true, aboveHealth = true, aboveExtra = true,
 	},
-	range = { fade = true, alpha = 0.4 },
+	range = { fade = true, alpha = 0.4, alphaReadable = 0.7 },
 	icons = {
 		role = true, roleShapes = true, statuses = true, afk = true, resurrection = true, summon = true, leader = true, marker = true, readyCheck = true,
 		roleTank = true, roleHealer = true, roleDamager = true, roleInCombat = true, leaderInCombat = true,
@@ -813,8 +812,10 @@ function Settings.Schema(includeText)
 		end
 		add({ type = "header", label = L["Range and highlight"] })
 		add(Toggle("range.fade", L["Fade out of range"], L["Fades members who are too far away to heal."]))
-		add(Slider("range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
-		schema[#schema].showWhen = Is("range.fade", true)
+		for _, readable in ipairs({ false, true }) do
+			add(Slider(readable and "range.alphaReadable" or "range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
+			schema[#schema].showWhen = function(settings) return Is("range.fade", true)(settings) and Is("readable.text", readable)(settings) end
+		end
 		add(Dropdown("accent.source", L["Highlight colour"], L["The colour that marks your target and the frame under the mouse."], ACCENT))
 		add({ type = "color", key = "accent.color", label = L["Custom highlight colour"], help = L["The highlight colour when it uses a custom colour."], showWhen = Is("accent.source", "custom") })
 		add(Toggle("accent.hover", L["Hover highlight"], L["Lights the frame's edge under the mouse."]))
@@ -986,7 +987,7 @@ function Settings.Refresh()
 			end
 		end
 	end
-	if current.readable.text and current.range.alpha == Settings.defaults.range.alpha then current.range.alpha = READABLE_RANGE_ALPHA end
+	if current.readable.text then current.range.alpha = current.range.alphaReadable end
 	return current
 end
 
