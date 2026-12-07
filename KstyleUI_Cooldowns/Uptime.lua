@@ -51,22 +51,32 @@ local function Covered(icon)
 	return icon.onCooldown and icon.coolingTrusted or icon.recharging and icon.rechargeTimed and (icon.rechargeNumbers or icon.rechargeSwipe)
 end
 
+local function Reveal(layer, shown)
+	layer.shown = shown
+	layer.gate:SetAlpha(shown and 1 or 0)
+	local digits = layer.icon.countdown
+	if digits then digits:SetAlpha(shown and 0 or 1) end
+end
+
 function Uptime.Gate(icon)
 	local layer = layers[icon]
 	if not layer then return end
 	local shown = available and Current(layer) and not Covered(icon) or false
-	if layer.shown ~= shown then
-		layer.shown = shown
-		layer.gate:SetAlpha(shown and 1 or 0)
-	end
+	if layer.shown ~= shown then Reveal(layer, shown) end
+end
+
+local function Guarded(fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok then Broken(err) end
+end
+
+local function Reread(layer)
+	Guarded(layer.container.UpdateAllAuras, layer.container)
 end
 
 local function OnTarget()
 	for _, layer in pairs(layers) do
-		if available and Current(layer) and layer.gate:IsVisible() then
-			local ok, err = pcall(layer.container.UpdateAllAuras, layer.container)
-			if not ok then Broken(err) end
-		end
+		if available and Current(layer) and layer.gate:IsVisible() then Reread(layer) end
 	end
 end
 
@@ -118,10 +128,7 @@ end
 local function Stop(key, message)
 	available = false
 	ns.LogOnce(key, message)
-	for _, layer in pairs(layers) do
-		layer.shown = false
-		layer.gate:SetAlpha(0)
-	end
+	for _, layer in pairs(layers) do Reveal(layer, false) end
 	Release()
 end
 
@@ -214,19 +221,15 @@ local function Apply(row, icon, key, ids)
 	if on and not layer.styled then Style(row, icon, layer) end
 end
 
-local function Guarded(fn, ...)
-	local ok, err = pcall(fn, ...)
-	if not ok then Broken(err) end
-end
-
 function Uptime.Sync(row, icon)
 	local key, ids = Wanted(row, icon)
 	local was = icon.uptimeWant
 	icon.uptimeWant = key
 	local layer = layers[icon]
-	local owed
+	local owed, missed
 	if layer then
 		owed = layer.key ~= key or key ~= nil and not layer.styled
+		missed = was ~= key and layer.on and layer.key == key
 	else
 		owed = key ~= nil
 	end
@@ -238,6 +241,7 @@ function Uptime.Sync(row, icon)
 		end
 	end
 	if was ~= key then Relisten() end
+	if available and missed then Reread(layer) end
 	Uptime.Gate(icon)
 end
 
