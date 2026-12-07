@@ -80,7 +80,39 @@ local function Opened(spec, closedInCombat)
 	return #Undrawn(B, parts)
 end
 
+-- Two loot rolls or two popups open in combat and the first closed before combat ends: the skin styles all four of its
+-- frames, Blizzard fills the lowest free one first, so the second still shows and takes its skin when combat ends.
+local SIBLINGS = { lootrolls = { "GroupLootFrame1", "GroupLootFrame2" }, popups = { "StaticPopup1", "StaticPopup2" } }
+
+local function SiblingStillOpen(spec, names)
+	local B, parts
+	local env, K, ns = S.New({ before = function(e)
+		B = S.Blizzard(e)
+		parts = select(2, Windows.Build(spec.key, e, B))
+	end })
+	K.Modules.Enable("Skins")
+	if spec.addon then S.LoadAddOn(env, spec.addon) end
+	local first, second = env[names[1]], env[names[2]]
+	env.SetCombat(true)
+	S.Show(first)
+	S.Show(second)
+	env.RunTimers()
+	W.Settle(env)
+	first:Hide()
+	env.SetCombat(false)
+	W.Settle(env)
+	for _, skin in ipairs(spec.skins) do
+		Check(ns.Skins.IsApplied(skin), spec.key .. ": with " .. names[2] .. " still open when combat ends, the " .. skin .. " skin applies")
+	end
+	local undrawn = #Undrawn(B, { show = { second } })
+	Check(undrawn == 0, spec.key .. ": " .. names[2] .. ", open when its skin applied, has " .. undrawn .. " undrawn skin textures")
+	Check(#env._errors == 0, spec.key .. ": " .. tostring(env._errors[1]))
+end
+
 for _, spec in ipairs(Windows.LIST) do
+	if SIBLINGS[spec.key] and (not arg[1] or arg[1] == spec.key) then
+		SiblingStillOpen(spec, SIBLINGS[spec.key])
+	end
 	if not arg[1] or arg[1] == spec.key then
 		local outOfCombat, afterCombat = Opened(spec, false), Opened(spec, true)
 		Check(afterCombat <= outOfCombat, spec.key .. ": opened again after combat, " .. afterCombat .. " of the skin's shown textures have no valid rect, more than the " .. outOfCombat .. " on a window opened out of combat")

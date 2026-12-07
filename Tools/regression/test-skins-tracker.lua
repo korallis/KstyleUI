@@ -784,4 +784,35 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- A reload in combat asks for the tracker skin in combat: it waits for combat to end and applies then while the tracker
+-- shows. With the tracker hidden when combat ends it waits for the tracker's next show, and every texture of its glass
+-- then has a valid rect; in game a texture anchored while hidden is not drawn (DC-20261207-19 review).
+for _, hiddenAtEnd in ipairs({ false, true }) do
+	local p
+	local env, K, ns = S.New({ before = function(env)
+		p = Tracker(env, S.Blizzard(env))
+	end })
+	local when = hiddenAtEnd and "hidden when combat ends" or "shown when combat ends"
+	env.SetCombat(true)
+	K.Modules.Enable("Skins")
+	S.LoadAddOn(env, "Blizzard_ObjectiveTracker")
+	assert(not ns.Skins.IsApplied("tracker"), "in combat the tracker skin waits for combat to end")
+	if hiddenAtEnd then p.tracker:Hide() end
+	env.SetCombat(false)
+	S.W.Settle(env)
+	assert(ns.Skins.IsApplied("tracker") == not hiddenAtEnd, "the tracker " .. when .. ": the skin applies only while the tracker shows")
+	if hiddenAtEnd then
+		S.Show(p.tracker)
+		env.RunTimers()
+		S.W.Settle(env)
+		assert(ns.Skins.IsApplied("tracker"), "the tracker hidden when combat ended takes its skin at its next show")
+	end
+	local undrawn = 0
+	for _, region in ipairs({ K.Skin.Parts(p.tracker).backdrop:GetRegions() }) do
+		if region:GetObjectType() == "Texture" and region:IsVisible() and not region:IsRectValid() then undrawn = undrawn + 1 end
+	end
+	assert(undrawn == 0, "the tracker " .. when .. ": " .. undrawn .. " of its glass textures have no valid rect")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 print("skins tracker ok")
