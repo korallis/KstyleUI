@@ -343,6 +343,21 @@ function E.Range(style)
 end
 
 -- Manager(style): the game's raid manager in a raid of ten. Hide Blizzard raid frames is the control.
+-- RoleRing(style, kind, portrait): Role rings on party frames with portraits saved on or off, or on a raid of ten. On
+-- Frames the saved look mark says Frames turned portraits off when picked, so a load leaves the player's later choice
+-- alone (Core/HudStyle.lua Look). The ring stands in the portrait's place, so it can draw only on party frames with portraits
+-- on, where Class and level, shown by the same rule, is the control; frame width is the control elsewhere.
+function E.RoleRing(style, kind, portrait)
+	local party = kind == "party"
+	local profile = E.Profile(style, party and { party = { portrait = portrait } } or nil)
+	if party and style == "frames" then profile.HudStyle.look = { ["GroupFrames.party.portrait"] = true } end
+	return Judge({
+		label = (party and ("party, portraits " .. (portrait and "on" or "off")) or "raid of 10") .. ", under " .. style,
+		boot = party and E.Boot("party", E.Party()) or E.Boot("raid", E.Raid(10)), profile = profile,
+		control = party and portrait and "party.classLine" or kind .. ".width", keys = { kind .. ".roleRing" },
+	})
+end
+
 function E.Manager(style)
 	return Judge({
 		label = "raid of 10, the game's raid manager, under " .. style, boot = E.Boot("raid", E.Raid(10)),
