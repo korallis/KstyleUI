@@ -51,11 +51,16 @@ local function Covered(icon)
 	return icon.onCooldown and icon.coolingTrusted or icon.recharging and icon.rechargeTimed and (icon.rechargeNumbers or icon.rechargeSwipe)
 end
 
+local function Yield(layer)
+	local icon = layer.icon
+	local digits = icon.countdown
+	if digits then digits:SetAlpha(layer.shown and icon.drawsSwipe and 0 or 1) end
+end
+
 local function Reveal(layer, shown)
 	layer.shown = shown
 	layer.gate:SetAlpha(shown and 1 or 0)
-	local digits = layer.icon.countdown
-	if digits then digits:SetAlpha(shown and 0 or 1) end
+	Yield(layer)
 end
 
 function Uptime.Gate(icon)
@@ -248,6 +253,7 @@ end
 function Uptime.Look(row, icon)
 	local layer = layers[icon]
 	if not (layer and available) then return end
+	Yield(layer)
 	layer.styled = false
 	if not (layer.on and Wanted(row, icon) == layer.key) then return end
 	if Auras.Secret() then

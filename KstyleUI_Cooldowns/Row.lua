@@ -116,7 +116,8 @@ function Row:Look(icon)
 	local bare = only or cfg.numbersOnly
 	local cooldown = icon.cooldown
 	cooldown:SetHideCountdownNumbers(not cfg.timer or only)
-	if type(cooldown.SetDrawSwipe) == "function" then cooldown:SetDrawSwipe(cfg.swipe and not rule.noSwipe and not bare) end
+	icon.drawsSwipe = cfg.swipe and not rule.noSwipe and not bare
+	if type(cooldown.SetDrawSwipe) == "function" then cooldown:SetDrawSwipe(icon.drawsSwipe) end
 	cooldown:SetReverse(group == "buffs" or rule.reverse and true or false)
 	icon.count:SetAlpha((cfg.showCount or rule.count) and not rule.noCount and not cfg.numbersOnly and 1 or 0)
 	if (icon.countOnly or false) ~= bare then

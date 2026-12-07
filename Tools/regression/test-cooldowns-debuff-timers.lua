@@ -1,4 +1,4 @@
--- test-cooldowns-debuff-timers.lua: a mirrored cooldown icon shows the time left on the player's own debuff from its spell on the target (any rank Blizzard links to it), drawn by the aura engine while the spell is not cooling; a proven cooldown or a recharge the player shows takes the icon, a global cooldown alone does not; it follows a target change at the containers' next update and rereads the target when an icon wants its container's spell again in one restriction, the icon's own countdown numbers never draw under the debuff's (the global cooldown alone draws none), it never touches the engine's aura buttons while auras are secret, never shows another spell's debuff on a reused icon, skips items and spells Blizzard marks HideAura, leaves the icon's own textures drawn when it first shows, restyles only wanted timers, retires with its icon, its switch and the module (cleaning up after a secret stop once auras are readable), and a refused engine call or a container the client will not make stops only the timers, at once even while auras are secret (DC-20261207-4: a Balance druid's Moonfire, Insect Swarm, Rake and Rip icons showed no time; DC-20261207-10: the old target's time came back, and an unproven cooldown's numbers drew under the debuff's).
+-- test-cooldowns-debuff-timers.lua: a mirrored cooldown icon shows the time left on the player's own debuff from its spell on the target (any rank Blizzard links to it), drawn by the aura engine while the spell is not cooling; a proven cooldown or a recharge the player shows takes the icon, a global cooldown alone does not; it follows a target change at the containers' next update and rereads the target when an icon wants its container's spell again in one restriction, the icon's own countdown numbers yield to the debuff's while its own sweep shows the cooldown (the global cooldown alone draws none, and with no sweep of its own an unproven cooldown keeps them), it never touches the engine's aura buttons while auras are secret, never shows another spell's debuff on a reused icon, skips items and spells Blizzard marks HideAura, leaves the icon's own textures drawn when it first shows, restyles only wanted timers, retires with its icon, its switch and the module (cleaning up after a secret stop once auras are readable), and a refused engine call or a container the client will not make stops only the timers, at once even while auras are secret (DC-20261207-4: a Balance druid's Moonfire, Insect Swarm, Rake and Rip icons showed no time; DC-20261207-10: the old target's time came back, and an unproven cooldown's numbers drew under the debuff's).
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local W = C.W
@@ -240,28 +240,45 @@ cdm.cooldown[FERAL_FIRE] = nil
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
 
 -- Both countdowns sit on the icon's countdown anchor, so with Global cooldown and Timers on the icon's own numbers
--- must never draw under the debuff's. The global cooldown alone is too short to draw any; the numbers of a cooldown the
--- icon cannot prove stand down while the debuff's time may show, and a proven cooldown takes the icon with its own.
+-- must not draw under the debuff's. The global cooldown alone is too short to draw any, under Numbers only too, where
+-- nothing else hides them. A cooldown the icon cannot prove yields its numbers to the debuff's while its own sweep shows
+-- it; with no sweep of its own (Numbers only) its numbers are its only sign and stay. A proven cooldown takes the icon.
 local function Lasting(seconds) return { kind = "cooldown", spell = FERAL_FIRE, total = seconds } end
+local function Unproven(seconds)
+	env.C_Spell.GetSpellCooldown = function() return nil end
+	cdm.durations[FERAL_FIRE] = Lasting(seconds)
+	feral.cooldown:Hide()
+	feral.cooldown:Show()
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+end
+local function Ready()
+	env.C_Spell.GetSpellCooldown = cooldownInfo
+	cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = nil, nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+end
+local function GlobalCooldown()
+	cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = Lasting(1.5), { active = true, gcd = true }
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+end
 local feralTimer = Layer(env, feral).cooldown
-cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = Lasting(1.5), { active = true, gcd = true }
-env.FireEvent("SPELL_UPDATE_COOLDOWN")
+GlobalCooldown()
 assert(Shows(feral) and Digits(feralTimer) and not Digits(feral.cooldown), "a global cooldown alone draws only the debuff's numbers")
 cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = Lasting(8), { active = true }
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
 assert(not Shows(feral) and Digits(feral.cooldown), "a proven cooldown takes the icon with its own numbers")
-cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = nil, nil
-env.FireEvent("SPELL_UPDATE_COOLDOWN")
-env.C_Spell.GetSpellCooldown = function() return nil end
-cdm.durations[FERAL_FIRE] = Lasting(8)
-feral.cooldown:Hide()
-feral.cooldown:Show()
-env.FireEvent("SPELL_UPDATE_COOLDOWN")
+Ready()
+Unproven(8)
 assert(feral.cooling and Shows(feral) and Digits(feralTimer), "a cooldown that cannot be proven while its flags cannot be read leaves the debuff's time up")
-assert(not Digits(feral.cooldown), "and its own numbers do not draw under the debuff's")
-env.C_Spell.GetSpellCooldown = cooldownInfo
-cdm.durations[FERAL_FIRE] = nil
-env.FireEvent("SPELL_UPDATE_COOLDOWN")
+assert(not Digits(feral.cooldown), "and its own numbers do not draw under the debuff's while its sweep shows it")
+K.Options.Write("Cooldowns", "essential.numbersOnly", true)
+Slots.Set(env, "target", {})
+assert(not Shows(feral) and Digits(feral.cooldown), "under Numbers only, with no debuff on the target, that cooldown keeps its numbers, its only sign")
+Ready()
+Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = 40 } })
+GlobalCooldown()
+assert(Shows(feral) and Digits(feralTimer) and not Digits(feral.cooldown), "under Numbers only the global cooldown alone still draws no numbers under the debuff's")
+Ready()
+K.Options.Write("Cooldowns", "essential.numbersOnly", false)
 K.Options.Write("Cooldowns", "essential.gcd", false)
 
 -- A recharge the player shows with Recharge countdown keeps its place over the debuff.
