@@ -111,6 +111,87 @@ local function ColorResult(wrap, r, g, b, a)
 	return c
 end
 
+-- InstallTooltip(env) adds GameTooltip and Blizzard's unit frame tooltip helpers as Forever has them (wow-ui-source
+-- 9dc84f0). GameTooltip_SetDefaultAnchor gives the tooltip its owner and clears it (Blizzard_SharedXML/
+-- SharedTooltipTemplates.lua:87-88); SetUnit writes the unit's lines, here its name, and answers whether the unit
+-- exists. UnitFrame_OnEnter runs UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint
+-- under the unit and makes itself the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408).
+-- U.TooltipTick runs that refresh as GameTooltip_OnUpdate does; U.Tooltip reads what the tooltip shows.
+function U.InstallTooltip(env)
+	env.UNIT_POPUP_RIGHT_CLICK = "<Right click for Frame Settings>"
+	local tip = { _lines = {}, _shown = false }
+	function tip:SetOwner(owner)
+		self._owner, self._unit, self._lines = owner, nil, {}
+	end
+	function tip:GetOwner()
+		return self._owner
+	end
+	function tip:SetUnit(token)
+		local u = env._units[token]
+		self._unit, self._lines = u and token, { u and u.name }
+		return u ~= nil
+	end
+	function tip:AddLine(text)
+		self._lines[#self._lines + 1] = text
+	end
+	function tip:Show()
+		self._shown = true
+	end
+	function tip:FadeOut()
+		self._shown = false
+	end
+	env.GameTooltip = tip
+	function env.GameTooltip_SetDefaultAnchor(tooltip, parent)
+		tooltip:SetOwner(parent, "ANCHOR_NONE")
+	end
+	function env.GameTooltip_AddBlankLineToTooltip(tooltip)
+		tooltip:AddLine(" ")
+	end
+	function env.GameTooltip_AddInstructionLine(tooltip, text)
+		tooltip:AddLine(text)
+	end
+	function env.UnitFrame_UpdateTooltip(frame)
+		env.GameTooltip_SetDefaultAnchor(tip, frame)
+		if tip:SetUnit(frame.unit, frame.hideStatusOnTooltip) then
+			env.GameTooltip_AddBlankLineToTooltip(tip)
+			env.GameTooltip_AddInstructionLine(tip, env.UNIT_POPUP_RIGHT_CLICK)
+			tip:Show()
+			frame.UpdateTooltip = env.UnitFrame_UpdateTooltip
+		else
+			frame.UpdateTooltip = nil
+		end
+	end
+	function env.UnitFrame_OnEnter(frame)
+		env.UnitFrame_UpdateTooltip(frame)
+	end
+	function env.UnitFrame_OnLeave(frame)
+		frame.UpdateTooltip = nil
+		tip:FadeOut()
+	end
+end
+
+-- Tooltip(env) -> the unit GameTooltip shows, nil while it is closed, and its lines, top first.
+function U.Tooltip(env)
+	local tip = env.GameTooltip
+	if not tip._shown then
+		return nil, {}
+	end
+	local lines = {}
+	for i, text in ipairs(tip._lines) do
+		lines[i] = text
+	end
+	return tip._unit, lines
+end
+
+-- TooltipTick(env) refreshes the open tooltip as GameTooltip_OnUpdate does: through its owner's UpdateTooltip.
+function U.TooltipTick(env)
+	local tip = env.GameTooltip
+	local owner = tip._shown and tip:GetOwner()
+	if owner and owner.UpdateTooltip then
+		owner:UpdateTooltip()
+	end
+end
+
 -- Install(env) adds the unit API fakes to an environment before the core loads.
 function U.Install(env)
 	env._units = {
@@ -517,12 +598,7 @@ function U.Install(env)
 	function env.CreateColor(r, g, b, a)
 		return { r = r, g = g, b = b, a = a or 1 }
 	end
-	function env.UnitFrame_OnEnter(frame)
-		env._tooltip = frame.unit
-	end
-	function env.UnitFrame_OnLeave()
-		env._tooltip = nil
-	end
+	U.InstallTooltip(env)
 
 	-- A fake AuraContainer engine: CreateFrame("AuraContainer", ..., "CustomAuraContainerTemplate") returns a
 	-- frame with the container's methods. AddAuraGroup makes a batch of aura buttons and runs initializeFrame
