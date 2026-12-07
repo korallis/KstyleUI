@@ -355,7 +355,9 @@ def memory_text(mb):
 def problems(name, result, seconds, megabytes, strict_cpu=True):
     lines = []
     if result["stopped"]:
-        lines.append("FAIL {0}: stopped by the {1} s wall-clock hang guard.".format(name, fmt(result.get("hang_limit", HANG_GUARD))))
+        lines.append("FAIL {0}: stopped by the {1} s wall-clock hang guard after {2} CPU s; the load was {3} on {4} CPUs "
+                     "when it started.".format(name, fmt(result.get("hang_limit", HANG_GUARD)), fmt(result.get("cpu")),
+                                               fmt(result.get("load")), os.cpu_count() or "n/a"))
     elif seconds is not None and result["cpu"] is not None and result["cpu"] > seconds:
         lines.append("{0} {1}: used {2:.2f} CPU s, over the {3} CPU s budget. Make the test cheaper.".format(
             "FAIL" if strict_cpu else "WARN", name, result["cpu"], fmt(seconds)))
