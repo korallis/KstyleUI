@@ -142,6 +142,21 @@ for _, missing in ipairs(MISSING) do
 end
 env.SetCombat(false)
 
+-- A failure inside Blizzard's anchor helper, past what the handler checks, is not hidden: the error still reaches the
+-- caller. The highlight lights before the tooltip opens, so the failure cannot take it, and no tooltip is left open.
+local container = env.SharedTooltipDefaultContainer
+local getPoint = container.GetPoint
+container.GetPoint = nil
+local entered = pcall(W.Enter, player.button)
+assert(not entered, "the anchor helper fails without its container's GetPoint")
+assert(player.edge and player.edge:IsShown(), "the anchor helper failing leaves the hover highlight lit")
+closed("the anchor helper failing")
+W.Leave(player.button)
+assert(not player.edge:IsShown(), "leaving after the anchor helper failed clears the highlight")
+closed("left after the anchor helper failed")
+container.GetPoint = getPoint
+noErrors("the anchor helper failing")
+
 -- An API that goes missing while the tooltip is open stops its refresh instead of failing on every tick.
 W.Enter(player.button)
 expectUnitOnly(player, "hovered with every API present")
