@@ -557,6 +557,10 @@ do
 	strict:SetID(4)
 	assert(strict:GetID() == 4 and strict:GetAlpha() == 1, "a strict frame still answers what was stored or defaulted")
 	Stubs.NewEnv().CreateFrame("Frame"):StopMovingOrSizing()
+	local here = debug.getinfo(1, "l").currentline
+	local made, label = strictEnv.CreateFrame("Frame"), strict:CreateFontString(nil, "OVERLAY")
+	assert(made:GetSourceLocation() == "Tools/regression/test-stubs.lua:" .. (here + 1)
+		and label:GetSourceLocation() == made:GetSourceLocation(), "a frame and a region answer the file and line that made them, got " .. tostring(made:GetSourceLocation()))
 
 	local font = strictEnv.CreateFont("TestLookFont")
 	font:SetFont("Fonts\\FRIZQT__.TTF", 12, "")

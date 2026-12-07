@@ -1072,9 +1072,29 @@ function Object:CanBeAccessedInContext() return not denied(self) end
 
 local ObjectMeta = {}
 
+-- GetSourceLocation answers where the object was made, as the client does (SimpleScriptRegionAPIDocumentation.lua:294,
+-- a string that is never nil): the file and line of the first caller outside the stub. A test's stand-in for a Blizzard
+-- frame answers its fixture's file, which, like Blizzard's own, names no other addon.
+local STUB_FILE = "Tools/regression/stubs/"
+local function madeAt()
+	for level = 3, 60 do
+		local info = debug.getinfo(level, "Sl")
+		if not info then
+			break
+		end
+		local source = info.source
+		if source:sub(1, 1) == "@" and not source:find(STUB_FILE, 1, true) then
+			return source:sub(2):gsub("^%./", "") .. ":" .. info.currentline
+		end
+	end
+	return STUB_FILE .. "wow.lua"
+end
+function Object:GetSourceLocation() return self._source end
+
 local function newObject(env, objectType, name, parent)
 	return setmetatable({
 		_env = env, _type = objectType, _name = name, _parent = parent, _calls = {}, _state = {}, _lastAlpha = false,
+		_source = madeAt(),
 		_scripts = {}, _events = {}, _attributes = {}, _points = {}, _scale = 1, _shown = true,
 		_kids = {}, _regions = {}, _enabled = true, _origin = env._trackOrigin and originFile(),
 		_denied = parent and type(rawget(parent, "_denied")) == "function" and parent._denied or nil,
