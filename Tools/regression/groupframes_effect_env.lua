@@ -6,6 +6,7 @@ local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local E = { G = G, Effect = Effect, MODULE = "GroupFrames" }
 
 local FOLDER = "KstyleUI_GroupFrames"
+-- The class order group_env.lua gives CLASS_SORT_ORDER, so the default sort.class and sort.partyClass lists.
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 E.CLASSES = CLASSES
 local ROLES = { WARRIOR = "TANK", PALADIN = "HEALER", PRIEST = "HEALER", SHAMAN = "HEALER", DRUID = "HEALER" }
@@ -61,14 +62,17 @@ local function FoughtOnce(env, K)
 	env.SetCombat(false)
 end
 
--- OpaqueFromBirth(env): a new frame's alpha is 1 in the game (GetAlpha), so a later SetAlpha(1) draws nothing new; the
--- stub keeps no alpha until one is set, so a frame a live apply sets to 1 and a fresh load never touches (Medallions'
--- debuff clip) would read as a change the player cannot see. Each frame starts with the alpha the game gives it.
-local function OpaqueFromBirth(env)
+-- GameDefaultsFromBirth(env): a new frame's alpha is 1 in the game (GetAlpha) and a new status bar fills from the left
+-- (SetReverseFill false), so a later SetAlpha(1) or SetReverseFill(false) draws nothing new. The stub keeps no state
+-- until a setter runs, so a frame a live apply sets back to the default and a fresh load never touches (Medallions'
+-- debuff clip, a health bar after Missing health is switched off) would read as a change the player cannot see. Each
+-- frame starts with the state the game gives it.
+local function GameDefaultsFromBirth(env)
 	local create = env.CreateFrame
-	env.CreateFrame = function(...)
-		local frame = create(...)
+	env.CreateFrame = function(kind, ...)
+		local frame = create(kind, ...)
 		frame:SetAlpha(1)
+		if kind == "StatusBar" then frame:SetReverseFill(false) end
 		return frame
 	end
 end
@@ -81,7 +85,7 @@ function E.Boot(kind, members, opts)
 	return function(saved)
 		local env, K = G.New({ saved = saved, setup = function(e)
 			e.SetCallLog(false)
-			OpaqueFromBirth(e)
+			GameDefaultsFromBirth(e)
 			if opts.setup then opts.setup(e) end
 		end })
 		G.SetRoster(env, kind, G.CoreEnv.DeepCopy(members), G.CoreEnv.DeepCopy(opts.you or YOU))
@@ -175,38 +179,39 @@ local function Swap(list)
 	end
 end
 
--- PartySort(style): class first on party frames, the class order and where class first applies; then a party class
--- order of its own (paladin and warrior swapped against the shared order, so switching it off reorders the party) and
--- each of its places. Party Sort by is the control.
-function E.PartySort(style)
-	local boot = E.Boot("party", E.SortParty())
-	local own = { "PALADIN", "WARRIOR" }
-	for i = 3, #CLASSES do own[i] = CLASSES[i] end
-	return {
-		Judge({
-			label = "party, class first, under " .. style, boot = boot,
-			profile = E.Profile(style, { sort = { classFirst = true } }),
-			control = "party.sortBy", keys = With(E.CLASS_ROWS, "sort.classFirst", "sort.classFirstIn"), values = Swap(CLASSES),
-			combat = true, observe = Order,
-		}),
-		Judge({
-			label = "party, its own class order, under " .. style, boot = boot,
-			profile = E.Profile(style, { sort = { classFirst = true, partyOwn = true, partyClass1 = own[1], partyClass2 = own[2] } }),
-			control = "party.sortBy", keys = With(E.PARTY_CLASS_ROWS, "sort.partyOwn"), values = Swap(own), combat = true, observe = Order,
-		}),
-	}
+-- PartyClassFirst(style): class first on party frames, where it applies and the class order. Party Sort by is the
+-- control.
+function E.PartyClassFirst(style)
+	return Judge({
+		label = "party, class first, under " .. style, boot = E.Boot("party", E.SortParty()),
+		profile = E.Profile(style, { sort = { classFirst = true } }),
+		control = "party.sortBy", keys = With(E.CLASS_ROWS, "sort.classFirst", "sort.classFirstIn"), values = Swap(CLASSES),
+		combat = true, observe = Order,
+	})
 end
 
--- RaidSort(style, sortBy): with groups side by side and class first on, every class row and class first itself; with
--- Sort by Class, the class order alone. Raid Sort by is the control.
-function E.RaidSort(style, sortBy)
+-- PartyOwn(style): a party class order of its own, with the paladin and the warrior swapped against the shared order so
+-- switching it off reorders the party, and each of its places. Party Sort by is the control.
+function E.PartyOwn(style)
+	local own = { "PALADIN", "WARRIOR" }
+	for i = 3, #CLASSES do own[i] = CLASSES[i] end
+	return Judge({
+		label = "party, its own class order, under " .. style, boot = E.Boot("party", E.SortParty()),
+		profile = E.Profile(style, { sort = { classFirst = true, partyOwn = true, partyClass1 = own[1], partyClass2 = own[2] } }),
+		control = "party.sortBy", keys = With(E.PARTY_CLASS_ROWS, "sort.partyOwn"), values = Swap(own), combat = true, observe = Order,
+	})
+end
+
+-- RaidSort(style, sortBy, keys): with groups side by side and class first on, class first itself, where it applies
+-- and the class order; with Sort by Class, the class order alone. keys picks the rows one file judges. Raid Sort by is
+-- the control.
+function E.RaidSort(style, sortBy, keys)
 	local grouped = sortBy == "GROUP"
 	return Judge({
 		label = "raid of 10, " .. (grouped and "groups side by side, class first" or "sorted by class") .. ", under " .. style,
 		boot = E.Boot("raid", E.SortRaid()),
 		profile = E.Profile(style, { raid = { sortBy = sortBy }, sort = { classFirst = grouped } }),
-		control = "raid.sortBy", keys = grouped and With(E.CLASS_ROWS, "sort.classFirst", "sort.classFirstIn") or E.CLASS_ROWS,
-		values = Swap(CLASSES), combat = true, observe = Order,
+		control = "raid.sortBy", keys = keys, values = Swap(CLASSES), combat = true, observe = Order,
 	})
 end
 
@@ -216,13 +221,18 @@ local BRACKETS = {
 	large = { members = 30, label = "raid of 30, compact frames", control = "auto.size" },
 }
 
--- Auto(style, size): a raid in the size's bracket and that size's width, height and offsets. Size by raid size is the
--- control where the bracket changes the frames by itself; an own size changes nothing until a value is set, so raid
--- frame width is its control.
-function E.Auto(style, size)
-	local bracket = BRACKETS[size]
+-- AutoKeys(size, parts) -> the rows of one raid size: auto.<size>Width, Height, X and Y, or the parts named.
+function E.AutoKeys(size, parts)
 	local keys = {}
-	for _, part in ipairs({ "Width", "Height", "X", "Y" }) do keys[#keys + 1] = "auto." .. size .. part end
+	for _, part in ipairs(parts or { "Width", "Height", "X", "Y" }) do keys[#keys + 1] = "auto." .. size .. part end
+	return keys
+end
+
+-- Auto(style, size, keys): a raid in the size's bracket and that size's rows in keys. Size by raid size is the control
+-- where the bracket changes the frames by itself; an own size changes nothing until a value is set, so raid frame width
+-- is its control.
+function E.Auto(style, size, keys)
+	local bracket = BRACKETS[size]
 	return Judge({
 		label = bracket.label .. ", under " .. style, boot = E.Boot("raid", E.Raid(bracket.members)),
 		profile = E.Profile(style, { auto = bracket.auto }), control = bracket.control, keys = keys, combat = true,
@@ -305,14 +315,16 @@ end
 local REMINDERS = { place = "TOPRIGHT", tankBlessing = "KINGS", healerBlessing = "WISDOM", damageBlessing = "MIGHT" }
 local PARTY_CLASSES = { "PALADIN", "PRIEST", "WARRIOR", "SHAMAN", "DRUID" }
 
--- Bless(style, kind): you are a paladin with a blessing chosen for each role, and each class's own blessing row on the
--- members of that class: in a raid of ten all nine classes, in a party yours and your four members'. The healers'
--- blessing is the control: Missing buff size cannot be, as the icon never passes the health bar's height, which on
--- party frames is under its smallest size.
-function E.Bless(style, kind)
+-- Bless(style, kind, keys): you are a paladin with a blessing chosen for each role, and each class's own blessing row
+-- on the members of that class (or the rows in keys): in a raid of ten all nine classes, in a party yours and your four
+-- members'. The healers' blessing is the control: Missing buff size cannot be, as the icon never passes the health
+-- bar's height, which on party frames is under its smallest size.
+function E.Bless(style, kind, keys)
 	local raid = kind == "raid"
-	local keys = {}
-	for _, class in ipairs(raid and CLASSES or PARTY_CLASSES) do keys[#keys + 1] = "reminders.bless" .. class end
+	if not keys then
+		keys = {}
+		for _, class in ipairs(raid and CLASSES or PARTY_CLASSES) do keys[#keys + 1] = "reminders.bless" .. class end
+	end
 	local boot = E.Boot(kind, raid and E.Raid(10) or E.Party(), { setup = Paladin, you = { name = "Tester", class = "PALADIN", role = "HEALER" } })
 	return Judge({
 		label = (raid and "raid of 10" or "party") .. ", a paladin's missing blessings, under " .. style, boot = boot,
