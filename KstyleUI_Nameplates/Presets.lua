@@ -115,7 +115,7 @@ function Presets.OnSetting(_, module, key)
 			K.Options.Write(MODULE, "health.height", ns.Medallions.HEIGHT)
 		end
 	elseif key ~= "enabled" and key ~= "personalResource" and key ~= "lineBars" and not key:find("^cvars%.") and Settings.Get("preset") ~= "custom"
-		and not K.HudStyle.looking then
+		and not K.HudStyle.looking and not K.Setup.Bundle.Syncing() then
 		Presets.applying = true
 		K.Options.Write(MODULE, "preset", "custom")
 		Presets.applying = false

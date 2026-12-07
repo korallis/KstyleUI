@@ -18,6 +18,8 @@ local GAP = Tokens.Size("gapTiny")
 local ICON_CROP = 0.07
 local RINGS = { "black", "hostile", "black" }
 local RING_LEVELS, DISPEL_LEVEL = { 1, 2, 4 }, 3
+local SOCKET_LINES, FRAME_ICON_LINES = 3, 2
+local MASK_WRAP = "CLAMPTOBLACKADDITIVE"
 local OUT_X = { TOPRIGHT = 1, BOTTOMRIGHT = 1, TOPLEFT = -1, BOTTOMLEFT = -1, CENTER = 0 }
 local OUT_Y = { TOPRIGHT = 1, TOPLEFT = 1, BOTTOMRIGHT = -1, BOTTOMLEFT = -1, CENTER = 0 }
 local CUE_ALPHA, CUE_HEIGHT = 0.8, 2
@@ -61,11 +63,29 @@ local function AurasSecret()
 	return InCombatLockdown()
 end
 
-local function Grid(frame)
-	local raw = Settings.Get("debuffs.size")
+local function TileSettings()
+	return Settings.Get("debuffs.frameTiles"), Settings.Get("debuffs.frameSize"), Settings.Get("debuffs.size"), Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop"),
+		Settings.Get("debuffs.border"), Settings.Get("debuffs.dispelColor")
+end
+
+local function MarkStyled(plate)
+	plate.styledTiles = { TileSettings() }
+end
+
+local function AppliedTiles(plate)
+	local styled = plate and plate.styledTiles
+	if styled and AurasSecret() then
+		return styled[1], styled[2], styled[3], styled[4], styled[5], styled[6]
+	end
+	return TileSettings()
+end
+
+local function Grid(frame, kind, plate)
+	local framed, frameSize, iconSize, crop = AppliedTiles(plate or frame)
+	local raw = framed and (kind or "debuffs") == "debuffs" and frameSize or iconSize
 	local size = Widgets.Snap(frame, raw)
 	local spacing = Widgets.Snap(frame, Settings.Get("debuffs.spacing"))
-	local height = Settings.Get("debuffs.cropped") and Widgets.Snap(frame, raw * (1 - Settings.Get("debuffs.crop") / 50)) or size
+	local height = crop and Widgets.Snap(frame, raw * (1 - crop / 50)) or size
 	return size, spacing, Settings.Get("debuffs.columns"), Settings.Get("debuffs.rows"), height
 end
 Auras.GROUP, Auras.OVERFLOW_MAX, Auras.Grid = GROUP, OVERFLOW_MAX, Grid
@@ -104,8 +124,8 @@ local function SortOptions()
 	return method, direction
 end
 
-local function GroupLayout(plate)
-	local size, spacing, _, _, height = Grid(plate)
+local function GroupLayout(plate, kind)
+	local size, spacing, _, _, height = Grid(plate, kind)
 	return { elementSpacing = spacing, lineSpacing = spacing + Lane(plate), elementWidth = size, elementHeight = height }
 end
 
@@ -161,7 +181,7 @@ local function NewTile(owner, kind)
 	end
 	local icon = skin:CreateTexture(nil, "ARTWORK")
 	icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-	return { skin = skin, icon = icon, rings = rings, bare = false, crop = 0, kind = kind or "debuffs" }
+	return { skin = skin, icon = icon, rings = rings, ringed = true, framed = false, crop = 0, kind = kind or "debuffs" }
 end
 
 local function Inset(region, skin, inset)
@@ -170,18 +190,61 @@ local function Inset(region, skin, inset)
 	region:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -inset, inset)
 end
 
+local function TileLook(tile)
+	local framed, _, _, crop, border, dispel = AppliedTiles(tile.plate)
+	return tile.kind == "debuffs" and framed, border, dispel, crop
+end
+
+local function FrameParts(tile)
+	if not tile.rim then
+		tile.rim = Widgets.NineSlice(tile.skin, "chamferTile", "BORDER")
+		Widgets.ShowSlice(tile.rim, false)
+		tile.mask = tile.skin:CreateMaskTexture()
+		tile.mask:SetTexture((Tokens.Texture("iconMask")), MASK_WRAP, MASK_WRAP)
+		tile.mask:SetAllPoints(tile.icon)
+	end
+	return tile
+end
+
+local function PaintRim(tile)
+	if tile.rim and tile.dispelBound ~= "rim" then
+		Widgets.ColorSlice(tile.rim, Tokens.Color("hostile"))
+		local _, border = TileLook(tile)
+		Widgets.ShowSlice(tile.rim, tile.framed and border)
+	end
+end
+
+local function LayoutFrame(tile, framed)
+	FrameParts(tile)
+	if framed ~= tile.framed then
+		tile.framed = framed
+		if framed then
+			tile.icon:AddMaskTexture(tile.mask)
+		else
+			tile.icon:RemoveMaskTexture(tile.mask)
+		end
+		if tile.cooldown then tile.cooldown:SetSwipeTexture((Tokens.Texture(framed and "iconMask" or "barFlat"))) end
+	end
+	Widgets.LayoutSlice(tile.rim, tile.skin, SOCKET_LINES * Widgets.Border(tile.skin), 0)
+	PaintRim(tile)
+end
+
 local function LayoutTile(tile)
 	local skin = tile.skin
 	local px = K.Scale.Pixel(1) / Widgets.ScaleFactor(skin)
-	local bare = not Settings.Get("debuffs.border")
+	local framed, border, _, cropped = TileLook(tile)
+	local bare = not border
+	local ringed = not (bare or framed)
 	for i, ring in ipairs(tile.rings) do
 		Inset(ring, skin, px * (i - 1))
-		if bare ~= tile.bare then ring:SetShown(not bare) end
+		if ringed ~= tile.ringed then ring:SetShown(ringed) end
 	end
-	tile.bare = bare
+	tile.ringed = ringed
+	if framed or tile.framed then LayoutFrame(tile, framed) end
 	if tile.dispel then Inset(tile.dispel, skin, tile.kind == "buffs" and -2 * px or px) end
-	Inset(tile.icon, skin, bare and 0 or px * #tile.rings)
-	local crop = Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop") / 100 or 0
+	local inset = framed and FRAME_ICON_LINES * Widgets.Border(skin) or px * #tile.rings
+	Inset(tile.icon, skin, bare and 0 or inset)
+	local crop = (cropped or 0) / 100
 	if crop ~= tile.crop then
 		tile.crop = crop
 		local edge = 0.5 - (0.5 - ICON_CROP) * (1 - 2 * crop)
@@ -256,28 +319,60 @@ local dispelOptions
 local function DispelOptions(kind)
 	if dispelOptions == nil then
 		local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
-		dispelOptions = styles and styles.PreserveAsset ~= nil and { style = styles.PreserveAsset, showWhenHarmful = true } or false
+		local style = styles and styles.PreserveAsset
+		dispelOptions = style ~= nil and {
+			harmful = { style = style, showWhenHarmful = true },
+			buffs = { style = style, showWhenHelpful = true, showWhenHarmful = false },
+			rim = { style = style, showWhenHarmful = true, showWithoutDispelType = true },
+		} or false
 		if not dispelOptions then
 			LogOnce("aura-dispel", "Enum.CustomAuraButtonDispelTypeTextureStyle is missing; aura tiles show no dispel colour")
-		else
-			dispelOptions.buffs = { style = dispelOptions.style, showWhenHelpful = true, showWhenHarmful = false }
 		end
 	end
-	return dispelOptions and (kind == "buffs" and dispelOptions.buffs or dispelOptions) or nil
+	return dispelOptions and (dispelOptions[kind] or dispelOptions.harmful) or nil
+end
+
+local function DispelTarget(p)
+	local framed, border, dispel = TileLook(p)
+	local buffs = p.kind == "buffs"
+	local wanted = buffs and Settings.Get("buffs.dispelGlow") or not buffs and dispel and border
+	if not wanted or DispelOptions(p.kind) == nil then
+		return nil
+	end
+	return framed and "rim" or "edge"
+end
+
+local function DispelRegions(p, target)
+	if target == "rim" then
+		return FrameParts(p).rim
+	end
+	p.edge = p.edge or { Dispel(p) }
+	return p.edge
+end
+
+local function BindDispel(button, p)
+	local target = DispelTarget(p)
+	if target == p.dispelBound or type(button.AddDispelTypeTexture) ~= "function" or type(button.RemoveDispelTypeTexture) ~= "function" then
+		return
+	end
+	if p.dispelBound then
+		for _, region in ipairs(DispelRegions(p, p.dispelBound)) do
+			button:RemoveDispelTypeTexture(region)
+			region:Hide()
+		end
+	end
+	if target then
+		local options = DispelOptions(target == "rim" and "rim" or p.kind)
+		for _, region in ipairs(DispelRegions(p, target)) do
+			button:AddDispelTypeTexture(region, options)
+		end
+	end
+	p.dispelBound = target
+	PaintRim(p)
 end
 
 local function Cues(button, p)
-	local buffs = p.kind == "buffs"
-	local dispel = (buffs and Settings.Get("buffs.dispelGlow") or not buffs and Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border")) and DispelOptions(p.kind) ~= nil
-	if dispel ~= (p.dispelBound == true) and type(button.AddDispelTypeTexture) == "function" and type(button.RemoveDispelTypeTexture) == "function" then
-		if dispel then
-			button:AddDispelTypeTexture(Dispel(p), DispelOptions(p.kind))
-		else
-			button:RemoveDispelTypeTexture(p.dispel)
-			p.dispel:Hide()
-		end
-		p.dispelBound = dispel
-	end
+	BindDispel(button, p)
 	local cue = Settings.Get("debuffs.pandemic") and p.kind == "debuffs"
 	if cue ~= (p.cueBound == true) and type(button.AddPandemicRegion) == "function" and type(button.RemovePandemicRegion) == "function" then
 		if cue then
@@ -300,7 +395,7 @@ local function StyleButton(button)
 	if not p then
 		return
 	end
-	local size, _, _, _, height = Grid(p.skin)
+	local size, _, _, _, height = Grid(p.skin, p.kind, p.plate)
 	local endings = K.Appearance.Get("auraEndings")
 	if p.cooldown and type(p.cooldown.SetDrawBling) == "function" then
 		p.cooldown:SetDrawBling(not endings)
@@ -315,11 +410,13 @@ local function StyleButton(button)
 	Cues(button, p)
 end
 
-local function BuildButton(button, kind)
+local function BuildButton(button, kind, plate)
 	if not pcall(button.EnableMouse, button, false) then
 		LogOnce("aura-mouse", "aura buttons refused EnableMouse(false); debuff icons may catch clicks")
 	end
+	if not plate.styledTiles then MarkStyled(plate) end
 	local tile = NewTile(button, kind)
+	tile.plate = plate
 	local cooldown = CreateFrame("Cooldown", nil, tile.skin)
 	cooldown:SetAllPoints(tile.icon)
 	cooldown:SetSwipeTexture((Tokens.Texture("barFlat")))
@@ -336,21 +433,21 @@ local function BuildButton(button, kind)
 	button:SetApplicationCount(tile.count)
 end
 
-local inits = {}
-local function InitButton(kind)
-	inits[kind] = inits[kind] or function(button)
-		local ok, err = pcall(BuildButton, button, kind)
+local function InitButton(plate, kind)
+	plate.initButton = plate.initButton or {}
+	plate.initButton[kind] = plate.initButton[kind] or function(button)
+		local ok, err = pcall(BuildButton, button, kind, plate)
 		if not ok then
 			LogOnce("aura-button", "building an aura button failed: " .. tostring(err))
 		end
 	end
-	return inits[kind]
+	return plate.initButton[kind]
 end
 
 local function GroupOptions(plate)
 	local options = {
 		maxFrameCount = Cap(),
-		initializeFrame = InitButton("debuffs"),
+		initializeFrame = InitButton(plate, "debuffs"),
 		layout = GroupLayout(plate),
 		candidateFilters = Candidates(),
 	}
@@ -365,7 +462,7 @@ local function SyncSunder(plate, container)
 		if on then container:SetAuraGroupLayout(SUNDER_GROUP, GroupLayout(plate)) end
 	elseif on then
 		local ok, err = pcall(container.AddAuraGroup, container, SUNDER_GROUP, "HARMFUL|!PLAYER",
-			{ maxFrameCount = 1, initializeFrame = InitButton("debuffs"), layout = GroupLayout(plate), candidateFilters = { includeSpellIDs = SUNDER } })
+			{ maxFrameCount = 1, initializeFrame = InitButton(plate, "debuffs"), layout = GroupLayout(plate), candidateFilters = { includeSpellIDs = SUNDER } })
 		plate.sunderGroup = ok
 		if not ok then LogOnce("aura-sunder", "the Sunder Armor group could not be added: " .. tostring(err)) end
 	end
@@ -438,6 +535,7 @@ local function RestyleGroup(container, key)
 end
 
 local function RestyleNow(plate)
+	MarkStyled(plate)
 	if plate.auras then
 		RestyleGroup(plate.auras, GROUP)
 		if plate.sunderGroup then RestyleGroup(plate.auras, SUNDER_GROUP) end
@@ -446,8 +544,6 @@ local function RestyleNow(plate)
 		for kind, container in pairs(plate.kinds) do RestyleGroup(container, kind) end
 	end
 end
-
-local LayoutContainer
 
 local function StopWaiting()
 	K.Events.Unregister(RESTYLE_WAIT, "PLAYER_REGEN_ENABLED")
@@ -462,10 +558,11 @@ local function OnGate()
 	local work = pending
 	pending = setmetatable({}, { __mode = "k" })
 	for plate in pairs(work) do
-		if plate.unit and plate.auras then
-			LayoutContainer(plate)
+		if plate.unit then
+			plate:Restyle()
 		else
 			RestyleNow(plate)
+			ns.Plates.Outdate(plate)
 		end
 	end
 end
@@ -553,7 +650,7 @@ local function Span(kind, size, spacing)
 end
 
 local function KindSpot(plate, kind)
-	local size, spacing, _, _, height = Grid(plate)
+	local size, spacing, _, _, height = Grid(plate, kind)
 	local place, step = Settings.Get(kind .. ".place"), 0
 	local v, left, right = PLACES[place][6], Span(kind, size, spacing)
 	for _, other in ipairs(Settings.Get("ccs.first") and CC_FIRST or KIND_ORDER) do
@@ -667,7 +764,7 @@ local function ShowChip(plate, on)
 	end
 end
 
-function LayoutContainer(plate)
+local function LayoutContainer(plate)
 	local lane = SettingsLane(plate)
 	if AurasSecret() then
 		lane = math.max(plate.timerLane or 0, lane)
@@ -709,7 +806,7 @@ end
 
 local function LayoutKind(plate, kind, container)
 	local spot = PlaceKind(plate, kind, container)
-	local size, spacing = Grid(plate)
+	local size, spacing = Grid(plate, kind)
 	local count = Settings.Get(kind .. ".count")
 	local axis, direction = AnchorUtil and AnchorUtil.FlowLayoutAxis, AnchorUtil and AnchorUtil.FlowDirection
 	if axis and direction then
@@ -718,7 +815,7 @@ local function LayoutKind(plate, kind, container)
 		container:SetFlowLayoutGrowthDirection(direction[spot[4]], direction.Down)
 		container:SetFlowLayoutMaximumLineSize(Logic.AuraLineSize(count, size, spacing) + LINE_SLACK)
 	end
-	container:SetAuraGroupLayout(kind, GroupLayout(plate))
+	container:SetAuraGroupLayout(kind, GroupLayout(plate, kind))
 	container:SetAuraGroupMaxFrameCount(kind, count)
 	container:SetAuraGroupFilterString(kind, KindFilter(kind))
 	local raise = Settings.Get("debuffs.raise")
@@ -734,7 +831,7 @@ local function NewKind(plate, kind)
 	if added then
 		if type(container.SetEditModePreviewEnabled) == "function" then pcall(container.SetEditModePreviewEnabled, container, false) end
 		added, err = pcall(container.AddAuraGroup, container, kind, KindFilter(kind),
-			{ maxFrameCount = Settings.Get(kind .. ".count"), initializeFrame = InitButton(kind), layout = GroupLayout(plate) })
+			{ maxFrameCount = Settings.Get(kind .. ".count"), initializeFrame = InitButton(plate, kind), layout = GroupLayout(plate, kind) })
 		if not added then container:Hide() end
 	end
 	if added then return container end
@@ -793,7 +890,7 @@ local function KindSamples(plate)
 		if holder then
 			holder:SetShown(shown)
 			if shown then
-				local size, spacing, _, _, height = Grid(plate)
+				local size, spacing, _, _, height = Grid(plate, kind)
 				local n, icons = Settings.Get(kind .. ".count"), KINDS[kind].icons
 				icons = icons[Settings.Get("buffs.filter")] or icons
 				for i = #holder.icons + 1, n do
@@ -841,11 +938,13 @@ local function SampleTexts(tile, i, size)
 	end
 	local cue = Settings.Get("debuffs.pandemic") and i == 2
 	if cue or tile.cue then Cue(tile):SetShown(cue) end
-	local dispel = Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border") and i == 1
+	local magic = Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border") and i == 1
+	local dispel = magic and not tile.framed
 	if dispel or tile.dispel then
 		Dispel(tile):SetVertexColor(Tokens.Color("magic"))
 		tile.dispel:SetShown(dispel)
 	end
+	if tile.framed and magic then Widgets.ColorSlice(tile.rim, Tokens.Color("magic")) end
 end
 
 local function LayoutSamples(plate)

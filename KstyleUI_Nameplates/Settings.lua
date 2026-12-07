@@ -65,7 +65,7 @@ Settings.defaults = {
 		growthX = "LEFT", growthY = "UP", showTime = true, showCount = true, textSize = 11, outline = "OUTLINE", readableText = true, expiring = 5,
 		timePlace = "BELOW", timeX = 0, timeY = 0, countPlace = "TOPRIGHT", countX = 0, countY = 0,
 		border = true, cropped = false, crop = 10, raise = false, dispelColor = false, pandemic = false, tooltips = false,
-		nameGap = Tokens.Size("gapMedium"), sunder = false,
+		nameGap = Tokens.Size("gapMedium"), sunder = false, frameTiles = false, frameSize = 24,
 	},
 	threat = {
 		display = "glow", keyline = true, shapes = true, role = "auto", groupOnly = true, name = false, calm = false, overTypes = true,
@@ -509,9 +509,19 @@ function Settings.Schema()
 			disableWhen = Off("debuffs.enabled"),
 		},
 		{
+			type = "toggle", key = "debuffs.frameTiles", label = L["Target frame tiles"],
+			help = L["Draws each debuff like the target frame's: a rounded icon in a rim. Birg turns this on."],
+			disableWhen = Off("debuffs.enabled"),
+		},
+		{
 			type = "slider", key = "debuffs.size", label = L["Icon size"],
 			help = L["The size of each debuff icon, in interface units."],
 			min = 10, max = 40, step = 1, disableWhen = Off("debuffs.enabled"),
+		},
+		{
+			type = "slider", key = "debuffs.frameSize", label = L["Target frame tile size"],
+			help = L["The size of each debuff tile while Target frame tiles is on, in interface units."],
+			min = 10, max = 40, step = 1, disableWhen = Either(Off("debuffs.enabled"), Off("debuffs.frameTiles")),
 		},
 		{
 			type = "slider", key = "debuffs.spacing", label = L["Spacing"],

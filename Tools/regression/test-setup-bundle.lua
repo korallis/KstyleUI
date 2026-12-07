@@ -1,4 +1,4 @@
--- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 90 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
+-- test-setup-bundle.lua: the Birg settings bundle (Core/Setup/Bundle.lua): its 93 rows in order, worn through Setup.Apply only over values at their defaults, skipped without error where a key, a type or a choice is missing, given back on a preset change, suspended and resumed with the HUD style, a hand-set value surviving all of it, one pass after combat, a pass owed across a logout, nothing new on login or a profile switch, a row whose value changed in a release, the Light journeys, Profiles.FromPreset, and the hold Setup.Apply takes, Birg picked from Frames in combat and Frames picked in combat (each with and without a reload before combat ends), a Frames profile switching to a Medallions Birg profile that never wore the bundle, a mark for a module that did not load kept until it does, the two rows a release took out (Only in a group and the consumables bar's fade) given back at the next login where they still hold the old bundle's value and kept where the player set them, a setting picked while Birg is suspended or owed (and none inside Setup's hold), kept ActionBars marks given back in reverse list order, and marks for keys that left a loaded module dropped or given back while an unloaded module keeps them.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
@@ -80,7 +80,7 @@ do
 	end
 
 	local rows = Bundle.ROWS.Birg
-	assert(#rows == 90, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height and caption sizes, and the chat's, its tabs', the experience, reputation and honour captions' line face and the thin-line party rows, 90, got " .. #rows)
+	assert(#rows == 93, "the Birg bundle has the 72 rows of SPEC section 5 less the two the owner took out on 2026-12-04, and the thin-line plates, meter rows and target cast line and the thin-line cards and the bare meter cards and the thin-line tracked bars and their names' face and the focus cast and experience lines and the tracked bars' height and caption sizes, and the chat's, its tabs', the experience, reputation and honour captions' line face, the thin-line party rows and the plates' debuffs in the target frame's tiles, 93, got " .. #rows)
 	local ids = {}
 	for i, row in ipairs(rows) do
 		local id = Id(row)
@@ -109,6 +109,11 @@ do
 		assert(rows[ids[id]].value == face, id .. " takes the line frames' face")
 	end
 	assert(ids["GroupFrames.party.line"] == 90, "GroupFrames.party.line is row 90, the party rows matching the thin-line frames")
+	-- DC-20261207-6 (Option A, signed off 2026-12-07): every enemy plate shows the player's debuffs in the target
+	-- frame's tiles, rimmed in their dispel colour and underlined in gold in the refresh window.
+	for i, id in ipairs({ "Nameplates.debuffs.frameTiles", "Nameplates.debuffs.dispelColor", "Nameplates.debuffs.pandemic" }) do
+		assert(ids[id] == 90 + i and rows[ids[id]].value == true, id .. " is row " .. (90 + i) .. " and turns on, got " .. tostring(ids[id]))
+	end
 	assert(ids["DataBars.xp.line"] == 81, "DataBars.xp.line is row 81")
 	assert(ids["UnitFrames.focus.castbarHeight"] == 80, "UnitFrames.focus.castbarHeight is row 80")
 	assert(ids["Cooldowns.bars.line"] == 78, "Cooldowns.bars.line is row 78")
