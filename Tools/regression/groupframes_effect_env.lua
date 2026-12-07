@@ -332,6 +332,16 @@ function E.Bless(style, kind, keys)
 	})
 end
 
+-- Range(style): party frames with Thaldren out of range of a completed range check. Fade out of range is the control.
+function E.Range(style)
+	local members = E.Party()
+	members[2].inRange = false
+	return Judge({
+		label = "party, a member out of range, under " .. style, boot = E.Boot("party", members),
+		profile = E.Profile(style), control = "range.fade", keys = { "range.alpha" },
+	})
+end
+
 -- Manager(style): the game's raid manager in a raid of ten. Hide Blizzard raid frames is the control.
 function E.Manager(style)
 	return Judge({
