@@ -42,6 +42,28 @@ function Lib.Content(pane)
 end
 
 -- The pane's fit: its size, the holder's and the preview's scale and anchor.
+-- Every shown region's rect under frame, frame first, in a fixed walk; a region with no rect reads -1.
+function Lib.Rects(frame, out)
+	out = out or {}
+	local function Add(region)
+		if region:IsVisible() then
+			local left, top, width, height = region:GetLeft(), region:GetTop(), region:GetWidth(), region:GetHeight()
+			out[#out + 1] = string.format("%s %.3f %.3f %.3f %.3f", region:GetObjectType(), tonumber(left) or -1, tonumber(top) or -1, tonumber(width) or -1, tonumber(height) or -1)
+		end
+	end
+	Add(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do Add(region) end
+	for _, child in ipairs({ frame:GetChildren() }) do Lib.Rects(child, out) end
+	return out
+end
+
+-- The first line where two rect lists differ, or nil.
+function Lib.FirstDifference(before, after)
+	for i = 1, math.max(#before, #after) do
+		if before[i] ~= after[i] then return tostring(before[i]) .. "  ->  " .. tostring(after[i]) end
+	end
+end
+
 function Lib.Fit(pane)
 	local frame = pane.current
 	local out = { tostring(pane:IsShown()), Number(pane:GetWidth()), Number(pane:GetHeight()), Number(pane.holder:GetWidth()), Number(pane.holder:GetHeight()) }

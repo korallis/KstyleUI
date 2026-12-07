@@ -4,27 +4,6 @@ local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local view = Lib.Open("General")
 local K, pane = view.K, view.pane
 
--- Every shown region's rect under the shown preview, in order.
-local function Rects(frame, out)
-	out = out or {}
-	local function Add(region)
-		if region:IsVisible() then
-			local left, top, width, height = region:GetLeft(), region:GetTop(), region:GetWidth(), region:GetHeight()
-			out[#out + 1] = string.format("%s %.3f %.3f %.3f %.3f", region:GetObjectType(), tonumber(left) or -1, tonumber(top) or -1, tonumber(width) or -1, tonumber(height) or -1)
-		end
-	end
-	Add(frame)
-	for _, region in ipairs({ frame:GetRegions() }) do Add(region) end
-	for _, child in ipairs({ frame:GetChildren() }) do Rects(child, out) end
-	return out
-end
-
-local function FirstDifference(before, after)
-	for i = 1, math.max(#before, #after) do
-		if before[i] ~= after[i] then return tostring(before[i]) .. "  ->  " .. tostring(after[i]) end
-	end
-end
-
 local pages = { "General", "Panels", "Elements", "Profiles" }
 for _, module in ipairs(K.Options.List()) do
 	if K.Options.Preview(module) and module ~= "CombatText" then pages[#pages + 1] = module end
@@ -34,11 +13,10 @@ for _, page in ipairs(pages) do
 	K.Options.Open(page)
 	view.Settle()
 	assert(pane.current and pane:IsVisible(), page .. " shows its preview")
-	local rects, fit = Rects(pane.current), Lib.Fit(pane)
+	local rects, fit = Lib.Rects(pane.current), Lib.Fit(pane)
 	view.ns.Preview.Refresh(pane)
 	view.Settle()
-	local again = Rects(pane.current)
-	local moved = FirstDifference(rects, again)
+	local moved = Lib.FirstDifference(rects, Lib.Rects(pane.current))
 	assert(not moved, page .. ": a second fit moves the preview, so one fit left it unfinished: " .. tostring(moved))
 	assert(Lib.Fit(pane) == fit, page .. ": a second fit fits the pane differently:\n" .. fit .. "\n" .. Lib.Fit(pane))
 end
