@@ -263,15 +263,12 @@ local function Compact(out, s, scale, left, right, height)
 	local powerH = PowerHeight(s, max(0, bottom - top))
 	local healthH = max(0, bottom - top - PowerRoom(powerH))
 	out.health = Rect(ix, top, iw, healthH)
-	local textRight, room = ix + iw - COMPACT_PAD, iw
+	local textRight = ix + iw - COMPACT_PAD
 	if powerH > 0 then
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
-		if BarNumber(s) then
-			local x, w = NumberColumn(out.power, s, scale)
-			textRight, room = x - GAP, room - w - GAP
-		end
+		if BarNumber(s) then textRight = NumberColumn(out.power, s, scale) - GAP end
 	end
-	local healthCol = Column(s, s.healthText, Size(s, "health", scale), room)
+	local healthCol = Column(s, s.healthText, Size(s, "health", scale), iw)
 	if healthCol > 0 then
 		local w = min(healthCol, max(0, textRight - ix - COMPACT_PAD))
 		out.healthText = Rect(textRight - w, top, w, healthH)

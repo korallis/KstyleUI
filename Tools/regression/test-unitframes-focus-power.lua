@@ -88,6 +88,8 @@ end
 
 -- A4 on a compact plate: its body is too short for the health row's text and the number to stack, so the number
 -- takes its own column at the bar's end and the name and health text end before it (their glyphs once touched).
+-- The column comes out of the name's share: the health text keeps the width it has with the number off, unless the
+-- name has nothing left to give. Taken from the health text, the column cut "3.9K / 3.9K  100%" from 82 units to 59.
 local function BesideNumber(g, what)
 	for _, key in ipairs({ "name", "healthText" }) do
 		local r = g[key]
@@ -99,6 +101,18 @@ end
 
 -- A2: on a frame that draws its glass (a plate), the number's box stays inside it. The Lumen forms draw none, and
 -- their number stays centred on its bar.
+local function HealthKeepsWidth(env, K, view, what)
+	local on = view.geometry
+	local onW, nameW = on.healthText and on.healthText.w or 0, on.name and on.name.w or 0
+	K.Options.Write("UnitFrames", "focus.powerText", "none")
+	env.RunTimers()
+	local offW = view.geometry.healthText and view.geometry.healthText.w or 0
+	K.Options.Write("UnitFrames", "focus.powerText", "auto")
+	env.RunTimers()
+	assert(onW + 1e-6 >= offW or nameW <= 1e-6, what .. ": the health text is " .. onW .. " units wide with the number on and "
+		.. offW .. " with it off, while the name still has " .. nameW)
+end
+
 local function InsideGlass(g, what)
 	local box, glass = g.powerText, g.glass
 	assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
@@ -156,6 +170,7 @@ local function SweepCompact(style, room, bodies)
 				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			end
 			BesideNumber(g, what)
+			HealthKeepsWidth(env, K, view, what)
 		end
 	end
 	NoErrors(env, K, style .. " compact plate sweep, " .. room.name)
