@@ -1,4 +1,4 @@
--- test-options-preview-restyle.lua: a widget-kit restyle that changes nothing a preview draws restyles the preview's widgets and lays nothing out (DC-20261207-9, r4.3, B4). Slim bright switches, written directly and from a search, on General's sample, its Existing addons lanes, Elements, Profiles and a module's preview, and with the window closed, shows, places and redraws no preview and anchors no sample text, while the restyle still reaches the sample; a change of the HUD style, which changes the theme, or of the profile refits the preview as a fresh open would.
+-- test-options-preview-restyle.lua: a widget-kit restyle that changes nothing a preview draws restyles the preview's widgets and lays nothing out (DC-20261207-9, r4.3, B4). Slim bright switches, written directly and from a search, on General's sample, its Existing addons lanes, Elements, Profiles and a module's preview, and with the window closed, shows, places and redraws no preview and anchors no sample text, while the restyle still reaches the sample; a change of the HUD style, which changes the theme, or of the profile refits the preview as a fresh open would; and the sample lays itself out in one pass.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -97,6 +97,34 @@ for _, page in ipairs({ "General", "Elements" }) do
 		local _, freshFit = view.Fresh()
 		assert(Lib.Content(view.pane) == live and freshFit == fit, "the HUD style " .. style .. " on " .. page .. " leaves the preview as a fresh open shows it")
 	end
+end
+
+-- The typography sample lays itself out in one pass. The pane centres a sized preview, so the sample's own size moves its
+-- left edge, and its texts snap to that edge on screen; laid out once from a size another scale left, every text sits
+-- where a second layout puts it.
+do
+	local view = Lib.Open("General")
+	local K = view.K
+	local holder = view.env.CreateFrame("Frame", nil, K.Scale.Root())
+	holder:SetSize(301, 401)
+	holder:SetPoint("CENTER", K.Scale.Root(), "CENTER", 0.3, 0)
+	local sample = view.ns.Preview.Sample(holder)
+	sample:SetPoint("CENTER", holder, "CENTER")
+	local function Places()
+		local out = {}
+		for _, region in ipairs({ sample:GetRegions() }) do
+			if region.GetText and region:GetNumPoints() > 0 then
+				local point, _, relative, x, y = region:GetPoint(1)
+				out[#out + 1] = string.format("%s %s %.4f %.4f", point, relative, x, y)
+			end
+		end
+		return table.concat(out, " | ")
+	end
+	K.Widgets.Size(sample, 37, 11)
+	sample:Refresh()
+	local once = Places()
+	sample:Refresh()
+	assert(once ~= "" and Places() == once, "one layout of the sample leaves its texts where a second puts them\n  once:  " .. once .. "\n  twice: " .. Places())
 end
 
 -- A profile change refits the preview, which then matches a fresh open: to a copy under the other HUD style and back.
