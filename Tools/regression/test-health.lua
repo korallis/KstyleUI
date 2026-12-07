@@ -1,4 +1,4 @@
--- test-health.lua: the load check names each broken KstyleUI part once per session with its one-click fix, stays silent when switched off or when nothing is wrong, and the About page's Status section and copied report carry no personal data.
+-- test-health.lua: the load check names each broken KstyleUI part once per session with its one-click fix, points a part that hit an error to Copy report, stays silent when switched off or when nothing is wrong, and the About page's Status section and copied report carry no personal data.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local O = dofile("Tools/regression/options_env.lua")
 
@@ -94,13 +94,16 @@ do
 	for _, line in ipairs({ "Action bars: Turned off in the AddOn list", "Bags: Did not load: Out of date", "Chat: Not the same version as KstyleUI",
 		"Meters: Hit an error while loading", "Unit frames: Hit an error while loading", "Nameplates: Hit an error while loading",
 		"Minimap: Waiting for a reload", "World map routes: Missing", "Turn them back on and reload to finish.", "A reload usually loads them again.",
-		"Update KstyleUI from the link below so every part matches, then restart the game." }) do
+		"Update KstyleUI from the link below so every part matches, then restart the game.",
+		"If it happens again after a reload, type /kstyle, open About, press Copy beside Copy report and share that line with your bug report." }) do
 		assert(notice.text:find(line, 1, true), "the notice names: " .. line .. "\n" .. notice.text)
 	end
 	for _, quiet in ipairs({ "Quality of life", "Settings window", "Window skins" }) do
 		assert(not notice.text:find(quiet, 1, true), quiet .. " is fine and must stay out of the notice")
 	end
 	assert(notice.editBox and notice.editBox.text:find("curseforge", 1, true), "update problems carry the download link")
+	local reloadAt, reportAt, updateAt = notice.text:find("A reload usually", 1, true), notice.text:find("press Copy beside Copy report", 1, true), notice.text:find("Update KstyleUI", 1, true)
+	assert(reloadAt < reportAt and reportAt < updateAt, "the report line follows the reload it backs up, and the update line stays beside its link:\n" .. notice.text)
 	local fix = notice.buttons[2]
 	assert(notice.buttons[1].label == "Later" and fix.reload and fix.label == "Turn on and reload", "Later, then Turn on and reload")
 	env.SetCombat(true)
@@ -121,6 +124,7 @@ do
 	assert(#popups == 2 and popups[2].text:find("Quality of life: Hit an error while loading", 1, true), "a module that fails later gets its own notice")
 	assert(not popups[2].text:find("Action bars", 1, true) and not popups[2].editBox, "the later notice names only the new problem")
 	assert(popups[2].buttons[2].label == "Reload now", "an error offers a reload")
+	assert(popups[2].text:find("press Copy beside Copy report", 1, true), "an error points to the report in case a reload does not fix it:\n" .. popups[2].text)
 	assert(host.body:GetText():find("Action bars", 1, true), "the first notice stays up while the later one waits")
 	notice.handle:Close()
 	assert(host.body:GetText():find("Quality of life: Hit an error while loading", 1, true), "closing the first notice shows the later one:\n" .. host.body:GetText())
@@ -177,6 +181,7 @@ do
 	local _, _, popups, enabled = Boot()
 	local notice = assert(popups[1], "a part whose KstyleUI is turned off gets a notice")
 	assert(not notice.editBox and notice.text:find("Turn them back on", 1, true), "turning KstyleUI back on is the fix, not an update:\n" .. notice.text)
+	assert(not notice.text:find("Copy report", 1, true), "a part that hit no error needs no report:\n" .. notice.text)
 	notice.buttons[2].onClick()
 	assert(enabled[1] == "KstyleUI@" .. GUID, "the fix turns KstyleUI itself on for this character: " .. tostring(enabled[1]))
 end
@@ -240,6 +245,7 @@ do
 		assert(item.kind ~= "note" or not tostring(item.label):find("\n", 1, true), "each status line is its own row:\n" .. tostring(item.label))
 	end
 	local copy = O.Find(Items(), function(item) return item.label == "Copy report" end)
+	assert(#copy.buttons == 1 and copy.buttons[1].label == "Copy", "the notice tells the player to press Copy beside Copy report, so the row keeps that one button")
 	local shown
 	local popup = K.Widgets.Popup
 	K.Widgets.Popup = function(spec) shown = spec; return popup(spec) end
