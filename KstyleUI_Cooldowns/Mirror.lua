@@ -930,7 +930,7 @@ end
 
 local function ApplyStatues()
 	Settings.ReadStatues()
-	Tray.Sync(rows.utility, Live("utility"))
+	Tray.Statues(rows.utility)
 end
 
 local function OnSetting(_, module, key)

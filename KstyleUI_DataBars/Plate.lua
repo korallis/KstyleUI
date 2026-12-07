@@ -1,4 +1,4 @@
--- Plate.lua: the forged plate under a bare dock's centre readouts while the Medallions cooldown tray stands, in place of their black scrims, so the clock under the tray reads as part of it: the tray's plate art in three pieces, from the first centre readout to the last, filling the band the dock gives its readouts under the experience line, its pointed ends half its height wide; built the first time it shows.
+-- Plate.lua: the forged plate under a bare dock's centre readouts while the Medallions cooldown tray stands, in place of their black scrims, so the clock under the tray reads as part of it: the tray's plate art in three pieces, from the first centre readout to the last, filling the band the dock gives its readouts under the experience line, its pointed ends half its height wide; built the first time it shows, hidden once when it goes and laid again only when its run, band or snapped sizes change.
 local _, ns = ...
 
 local K = ns.K
@@ -31,8 +31,7 @@ local function Build(owner)
 	return pieces
 end
 
-local function Lay(owner, pieces, first, last, top, bottom)
-	local pad, tip = Widgets.Snap(owner, PAD_X), Tip(owner, top - bottom)
+local function Lay(pieces, first, last, top, bottom, pad, tip)
 	local left, middle, right = unpack(pieces)
 	left:ClearAllPoints()
 	left:SetPoint("TOPRIGHT", first, "TOPLEFT", -pad, top)
@@ -47,14 +46,27 @@ local function Lay(owner, pieces, first, last, top, bottom)
 	middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
 end
 
+local function ShowPlate(plate, shown)
+	if plate.shown == shown then return end
+	plate.shown = shown
+	for _, piece in ipairs(plate) do piece:SetShown(shown) end
+end
+
 function Plate.Wear(owner, first, last, top, bottom)
-	local shown = first ~= nil
-	local pieces = worn[owner]
-	if not pieces then
-		if not shown then return end
-		pieces = Build(owner)
-		worn[owner] = pieces
+	local plate = worn[owner]
+	if not first then
+		if plate then ShowPlate(plate, false) end
+		return
 	end
-	for _, piece in ipairs(pieces) do piece:SetShown(shown) end
-	if shown then Lay(owner, pieces, first, last, top, bottom) end
+	if not plate then
+		plate = Build(owner)
+		worn[owner] = plate
+	end
+	local pad, tip = Widgets.Snap(owner, PAD_X), Tip(owner, top - bottom)
+	local at = plate.at
+	if not (at and at[1] == first and at[2] == last and at[3] == top and at[4] == bottom and at[5] == pad and at[6] == tip) then
+		plate.at = { first, last, top, bottom, pad, tip }
+		Lay(plate, first, last, top, bottom, pad, tip)
+	end
+	ShowPlate(plate, true)
 end

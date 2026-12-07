@@ -1,4 +1,4 @@
--- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with, and anchored with plain points so it does no work while hidden.
+-- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with (Tray statues lays only the statues), and anchored with plain points so it does no work while hidden.
 local _, ns = ...
 
 local K = KstyleUI
@@ -100,6 +100,11 @@ function Tray.Sync(row, live, cfg)
 	frame:SetFrameLevel(row.holder:GetFrameLevel())
 	Lay(row)
 	frame:Show()
+end
+
+function Tray.Statues(row)
+	local frame = row and row.framed and row.tray
+	if frame then LayStatues(frame, frame.cfg.statues ~= false) end
 end
 
 function Tray.SyncLive(row, live)

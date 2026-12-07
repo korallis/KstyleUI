@@ -850,7 +850,7 @@ local function PlaceLine(view, s)
 		end
 		K.Layout.Dock.Reserve(METER, view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
-	if m.bareDock then Back(view) end
+	if m.bareDock and view.plated then Back(view) end
 	PublishClock()
 end
 
