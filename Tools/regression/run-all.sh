@@ -6,7 +6,7 @@
 # matching quotes or a trailing # comment, the same lines runner_platform.gate_config reads in Python.
 load_machine_gate_config() {
 	local file="${KSTYLEUI_GATE_CONFIG:-${HOME:-}/.config/kstyleui/gate.env}" line key value
-	local pattern='^(export[ ]+)?(KSTYLEUI_SLOTS|JOBS|KSTYLEUI_PY_JOBS)=["'"'"']?([0-9]+)["'"'"']?$'
+	local pattern='^(export[[:space:]]+)?(KSTYLEUI_SLOTS|JOBS|KSTYLEUI_PY_JOBS)=(["'"'"']?)([0-9]+)(["'"'"']?)$'
 	[ -r "$file" ] && [ -f "$file" ] || return 0
 	while IFS= read -r line || [ -n "$line" ]; do
 		line="${line#"${line%%[! $'\t']*}"}"
@@ -17,8 +17,9 @@ load_machine_gate_config() {
 		esac
 		line="${line%"${line##*[! $'\t']}"}"
 		[[ "$line" =~ $pattern ]] || continue
+		[ "${BASH_REMATCH[3]}" = "${BASH_REMATCH[5]}" ] || continue
 		key="${BASH_REMATCH[2]}"
-		value="${BASH_REMATCH[3]}"
+		value="${BASH_REMATCH[4]}"
 		if [ "$key" != KSTYLEUI_SLOTS ] && [ "$value" -lt 1 ]; then continue; fi
 		if [ -z "${!key:-}" ]; then
 			export "$key=$value"

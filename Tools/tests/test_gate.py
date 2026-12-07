@@ -3,8 +3,10 @@
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -324,6 +326,32 @@ class GateTest(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertEqual(result.stdout.strip(), "slots=3 jobs=unset py=8", result.stderr)
             self.assertFalse(Path(tmp, "ran").exists())
+
+
+    def test_the_bash_and_python_readers_of_the_machine_gate_config_agree_line_by_line(self):
+        # Intent: DC-20261207-18. run-all.sh (bash) and runner_platform.gate_config (Python) read the same file, so a
+        # line one accepts and the other rejects would give a bash gate and a Python run different slot counts.
+        sys.path.insert(0, str(REPO / "Tools" / "regression"))
+        import runner_platform
+        lines = ["export KSTYLEUI_SLOTS=14", "KSTYLEUI_PY_JOBS='8'", JOBS_KEY + "=6", JOBS_KEY + "=0",
+                 "export\tKSTYLEUI_SLOTS=5", "KSTYLEUI_SLOTS=\"14'", "KSTYLEUI_SLOTS='14\"", "  " + JOBS_KEY + "=6  # c",
+                 "export KSTYLEUI_PY_JOBS=7 # x", JOBS_KEY + '=\"6\"', JOBS_KEY + "='6'", "export  " + JOBS_KEY + "=3",
+                 "# " + JOBS_KEY + "=9", JOBS_KEY + "=abc", "OTHER=4", JOBS_KEY + "=6\t# tab comment", "KSTYLEUI_SLOTS=0",
+                 JOBS_KEY + "=+6", JOBS_KEY + "='6", JOBS_KEY + "=6'"]
+        show = 'echo "${KSTYLEUI_SLOTS:-}|${' + JOBS_KEY + ':-}|${KSTYLEUI_PY_JOBS:-}"'
+        base = {key: value for key, value in os.environ.items() if key not in GATE_KEYS}
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp, "gate.env")
+            for line in lines:
+                with self.subTest(line=line):
+                    config.write_text(line + "\n", encoding="utf-8")
+                    with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}):
+                        python = runner_platform.gate_config()
+                    result = subprocess.run(["bash", "--noprofile", "--norc", "-c", "source Tools/regression/run-all.sh; " + show],
+                                            cwd=REPO, env=dict(base, KSTYLEUI_GATE_CONFIG=str(config)),
+                                            capture_output=True, text=True)
+                    bash = {key: int(value) for key, value in zip(GATE_KEYS, result.stdout.strip().split("|")) if value}
+                    self.assertEqual(bash, python, result.stderr)
 
 
 if __name__ == "__main__":
