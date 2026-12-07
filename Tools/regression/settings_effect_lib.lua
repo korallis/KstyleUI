@@ -112,6 +112,22 @@ local function Anchor(point)
 	return { n = 5, point[1], point[2], point[3] or point[1], point[4] or 0, point[5] or 0 }
 end
 
+-- Effect.Unseen, when a test sets it, leaves out what the game draws nothing of: a frame or region whose alpha is 0, or
+-- one under a frame whose alpha is 0 with no frame between them that ignores its parent's alpha, and the frame itself
+-- (not its regions) of one with no anchor, which the game gives no rect. A piece kept built at alpha 0 for a later pick,
+-- or an event frame made on first use, then reads as the nothing it draws. Off by default.
+Effect.Unseen = false
+
+local function Unseen(object)
+	if not Effect.Unseen then return false end
+	while object do
+		if rawget(object, "_alpha") == 0 then return true end
+		if rawget(object, "_ignoreParentAlpha") then return false end
+		object = object._parent
+	end
+	return false
+end
+
 -- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
 local function Line(env, object, labels)
 	local points = {}
@@ -145,9 +161,9 @@ function Effect.Snapshot(env, observe)
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			add(Line(env, frame, labels))
+			if not Unseen(frame) and not (Effect.Unseen and #frame._points == 0) then add(Line(env, frame, labels)) end
 			for _, region in ipairs(frame._regions) do
-				if region._shown then add(Line(env, region, labels)) end
+				if region._shown and not Unseen(region) then add(Line(env, region, labels)) end
 			end
 		end
 	end
