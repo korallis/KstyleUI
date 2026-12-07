@@ -75,4 +75,52 @@ expectUnitOnly(target, "switching back to Always while hovered")
 W.Leave(target.button)
 noErrors("the unit tooltip setting")
 
+-- A missing tooltip API or frame skips the tooltip and nothing else: no Lua error, and the hover highlight still lights
+-- and clears, in and out of combat, with the unit tooltip on Always.
+local tip = env.GameTooltip
+local MISSING = {
+	{ env, "GameTooltip", "GameTooltip" },
+	{ env, "GameTooltip_SetDefaultAnchor", "GameTooltip_SetDefaultAnchor" },
+	{ tip, "SetUnit", "GameTooltip:SetUnit" },
+	{ tip, "Show", "GameTooltip:Show" },
+	{ tip, "FadeOut", "GameTooltip:FadeOut" },
+}
+write("player.hoverBorder", true)
+for _, missing in ipairs(MISSING) do
+	local holder, key, label = missing[1], missing[2], missing[3]
+	local kept = holder[key]
+	holder[key] = nil
+	for _, combat in ipairs({ false, true }) do
+		local where = label .. " missing" .. (combat and " in combat" or "")
+		env.SetCombat(combat)
+		W.Enter(player.button)
+		assert(player.edge and player.edge:IsShown(), where .. ": hovering still lights the highlight")
+		U.TooltipTick(env)
+		W.Leave(player.button)
+		assert(not player.edge:IsShown(), where .. ": leaving clears the highlight")
+		noErrors(where)
+	end
+	holder[key] = kept
+end
+env.SetCombat(false)
+
+-- An API that goes missing while the tooltip is open stops its refresh instead of failing on every tick.
+W.Enter(player.button)
+expectUnitOnly(player, "hovered with every API present")
+local setUnit = tip.SetUnit
+tip.SetUnit = nil
+U.TooltipTick(env)
+assert(player.button.UpdateTooltip == nil, "a refresh that cannot run leaves the tooltip no refresh to call")
+U.TooltipTick(env)
+tip.SetUnit = setUnit
+W.Leave(player.button)
+noErrors("an API lost while the tooltip is open")
+
+-- With every API back, the tooltip opens again without the hint.
+W.Enter(player.button)
+expectUnitOnly(player, "hovered again once the APIs are back")
+W.Leave(player.button)
+assert(U.Tooltip(env) == nil, "leaving closes it")
+noErrors("the APIs back")
+
 print("test-unitframes-tooltip-hint: ok")

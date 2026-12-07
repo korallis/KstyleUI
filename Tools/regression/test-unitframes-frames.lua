@@ -202,7 +202,7 @@ assert(U.Shown(env, boss.views[1].name) == "MAGMATUS", "bosses update on INSTANC
 assert(U.Shown(env, boss.views[1].levelText) == "??", "a level of -1 shows ??")
 noErrors("other units")
 
--- Tooltips use Blizzard's unit frame helpers.
+-- Hovering a frame opens its unit's tooltip, and leaving closes it.
 W.Enter(player.button)
 assert(U.Tooltip(env) == "player", "hovering a frame shows the unit tooltip")
 W.Leave(player.button)

@@ -183,10 +183,11 @@ function U.Tooltip(env)
 	return tip._unit, lines
 end
 
--- TooltipTick(env) refreshes the open tooltip as GameTooltip_OnUpdate does: through its owner's UpdateTooltip.
+-- TooltipTick(env) refreshes the open tooltip as GameTooltip_OnUpdate does: through its owner's UpdateTooltip. With no
+-- GameTooltip there is no tick.
 function U.TooltipTick(env)
 	local tip = env.GameTooltip
-	local owner = tip._shown and tip:GetOwner()
+	local owner = tip and tip._shown and tip:GetOwner()
 	if owner and owner.UpdateTooltip then
 		owner:UpdateTooltip()
 	end
