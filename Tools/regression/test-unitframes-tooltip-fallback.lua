@@ -219,6 +219,7 @@ env.SetCombat(false)
 -- The same with KstyleUI's own path unable to run: a frame that asked for no tooltip hands nothing to Blizzard's
 -- UnitFrame_OnLeave, which would close whatever tooltip is open.
 write("unitTooltip", "never")
+local isOwned = rawget(tip, "IsOwned")
 rawset(tip, "IsOwned", false)
 otherOpens()
 W.Enter(button)
@@ -248,7 +249,7 @@ W.Leave(button)
 assert(Missing("UnitFrame_OnLeave") == 1, "leaving with UnitFrame_OnLeave missing logs it")
 assert(button.UpdateTooltip == nil, "leaving with UnitFrame_OnLeave missing stops the frame's refresh")
 env.UnitFrame_OnLeave = onLeave
-rawset(tip, "IsOwned", nil)
+rawset(tip, "IsOwned", isOwned)
 closeTooltip()
 
 assert(#env._errors == 0, "no Lua error reached the player outside the cases above: " .. tostring(env._errors[1]))
