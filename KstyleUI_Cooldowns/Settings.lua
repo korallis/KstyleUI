@@ -380,7 +380,7 @@ function Settings.Schema()
 			Add(schema, Toggle(group, "edge", L["Cooldown edge"], L["Show the bright line that sweeps around a cooling icon."]))
 			Add(schema, Toggle(group, "desaturate", L["Grey while cooling"], L["Show an icon in grey while its spell is on cooldown."]))
 			Add(schema, Toggle(group, "usable", L["Dim unusable"], L["Dim an icon while you cannot cast its spell."]))
-			Add(schema, Toggle(group, "readyGlow", L["Ready glow"], L["A soft accent glow around a spell that is ready."]), group)
+			Add(schema, Toggle(group, "readyGlow", L["Ready glow"], L["A soft accent glow around a spell that is ready."]))
 			Add(schema, Toggle(group, "procGlow", L["Proc glow"], L["Pulse an icon while the game highlights its spell."]))
 		else
 			Add(schema, Toggle(group, "inactive", L["Show inactive"], L["Keep a dimmed icon while the buff is off you. Active buffs come first."]), group)
@@ -496,8 +496,7 @@ function Settings.Schema()
 	end
 
 	local schema = {
-		{ type = "toggle", key = "quietCooldown", label = L["Quieter cooldowns"], help = L["Removes the bright edge from the global cooldown and keeps cooling icons readable."],
-			showWhen = function(settings) return Mirrors("essential", settings) end },
+		{ type = "toggle", key = "quietCooldown", label = L["Quieter cooldowns"], help = L["Removes the bright edge from the global cooldown and keeps cooling icons readable."] },
 		{ type = "toggle", key = "readableCountdown", label = L["Readable countdowns"], help = L["Uses the same bare seconds and minute labels as action buttons."] },
 		{ type = "toggle", key = "medallionsIcons", label = L["Match Medallions sockets"], help = L["In Medallions, shows cooldowns as round crest medals on rails and tracked buffs in a metal frame."] },
 		{ type = "header", label = L["Cooldown Manager"] },

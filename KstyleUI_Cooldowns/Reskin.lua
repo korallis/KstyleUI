@@ -68,49 +68,69 @@ local function Reverse(bar, reverse)
 	end
 end
 
+local function Spell(item)
+	if type(item.GetSpellID) ~= "function" then return nil end
+	local ok, spell = pcall(item.GetSpellID, item)
+	return ok and spell or nil
+end
+
 local DIM_COLOURS = { "ITEM_NOT_USABLE_COLOR", "ITEM_NOT_ENOUGH_MANA_COLOR" }
 
-local function Dimmed(r, g, b)
+local function Constant(key)
 	local constants = CooldownViewerConstants
-	if type(constants) ~= "table" or ns.IsSecret(r) or ns.IsSecret(g) or ns.IsSecret(b) then return false end
+	local colour = type(constants) == "table" and constants[key]
+	return type(colour) == "table" and colour or nil
+end
+
+local function Plain(r, g, b)
+	return not (ns.IsSecret(r) or ns.IsSecret(g) or ns.IsSecret(b)) and type(r) == "number" and type(g) == "number" and type(b) == "number"
+end
+
+local function Dimmed(state)
+	if not Plain(state.r, state.g, state.b) then return false end
 	for _, key in ipairs(DIM_COLOURS) do
-		local colour = constants[key]
-		if type(colour) == "table" and colour.r == r and colour.g == g and colour.b == b then return true end
+		local colour = Constant(key)
+		if colour and colour.r == state.r and colour.g == state.g and colour.b == state.b then return true end
 	end
 	return false
 end
 
-local function Redim(icon, state)
-	state.busy, state.undimmed = true, nil
-	icon:SetVertexColor(state.r, state.g, state.b, state.a)
-	state.busy = nil
+local function Cooling(item)
+	local cooling = item.isOnActualCooldown
+	if ns.IsSecret(cooling) then return nil end
+	return cooling == true
 end
 
-local function Undim(icon, group, state)
-	local usable = type(CooldownViewerConstants) == "table" and CooldownViewerConstants.ITEM_USABLE_COLOR
-	if active[group] and not Settings.current[group].usable and type(usable) == "table" and Dimmed(state.r, state.g, state.b) then
-		state.busy, state.undimmed = true, true
-		icon:SetVertexColor(usable.r, usable.g, usable.b, usable.a)
+local function Paint(item, group, state)
+	local cfg, r, g, b, a = Settings.current[group], state.r, state.g, state.b, state.a
+	local tinted, dimmed, usable = false, Dimmed(state), Constant("ITEM_USABLE_COLOR")
+	if active[group] and dimmed and not cfg.usable and usable then
+		r, g, b, a, dimmed, tinted = usable.r, usable.g, usable.b, usable.a, false, true
+	end
+	if active[group] and Settings.current.quietCooldown and not dimmed and Cooling(item) and Plain(r, g, b) then
+		r, g, b, tinted = r * Style.QUIET, g * Style.QUIET, b * Style.QUIET, true
+	end
+	if tinted or state.tinted then
+		state.busy, state.tinted = true, tinted or nil
+		item.Icon:SetVertexColor(r, g, b, a)
 		state.busy = nil
-	elseif state.undimmed then
-		Redim(icon, state)
 	end
 end
 
-local function WatchColour(icon, group)
-	local side = K.Safe.Side(icon)
-	local state = side.vertexColour
-	if not state then
-		local r, g, b, a = icon:GetVertexColor()
-		state = { r = r, g = g, b = b, a = a }
-		side.vertexColour = state
-		hooksecurefunc(icon, "SetVertexColor", function(texture, red, green, blue, alpha)
-			if state.busy then return end
-			state.r, state.g, state.b, state.a, state.undimmed = red, green, blue, alpha, nil
-			Undim(texture, group, state)
-		end)
+local function ReadyColour(item)
+	local rule = Rules.ForSpell(Spell(item))
+	if rule.glow then return Rules.Colour(rule.glow, "glow") end
+	return Style.CustomAccent()
+end
+
+local function Ready(item, group, state)
+	local cfg = Settings.current[group]
+	local ready = active[group] and cfg.readyGlow and Cooling(item) == false and not (cfg.usable and Dimmed(state))
+	if ready then
+		Style.Glow(K.Safe.Side(item), item, "ready", true, ReadyColour(item))
+	else
+		Style.Glow(K.Safe.Side(item), item, "ready", false)
 	end
-	Undim(icon, group, state)
 end
 
 local function GcdOnly(item)
@@ -118,12 +138,32 @@ local function GcdOnly(item)
 	return not ns.IsSecret(onGCD) and onGCD == true and item.cooldownShowSwipe == true and item.cooldownUseAuraDisplayTime ~= true
 end
 
-local function GcdAndProc(item)
+local function Follow(item)
 	local group = watchedItems[item]
 	if not (active[group] and Settings.COOLDOWN_GROUPS[group]) then return end
 	local cfg = Settings.current[group]
 	Fade(item.Cooldown, cfg.gcd or not GcdOnly(item))
 	Fade(item.SpellActivationAlert, cfg.procGlow)
+	local state = IsTexture(item.Icon) and K.Safe.Side(item.Icon).vertexColour
+	if state then
+		Paint(item, group, state)
+		Ready(item, group, state)
+	end
+end
+
+local function WatchColour(item, group)
+	local icon = item.Icon
+	local side = K.Safe.Side(icon)
+	if side.vertexColour then return end
+	local r, g, b, a = icon:GetVertexColor()
+	local state = { r = r, g = g, b = b, a = a }
+	side.vertexColour = state
+	hooksecurefunc(icon, "SetVertexColor", function(_, red, green, blue, alpha)
+		if state.busy then return end
+		state.r, state.g, state.b, state.a, state.tinted = red, green, blue, alpha, nil
+		Paint(item, group, state)
+		Ready(item, group, state)
+	end)
 end
 
 local function Native(text, item, moved, x, y)
@@ -152,12 +192,6 @@ local function Native(text, item, moved, x, y)
 	text:SetJustifyH(base.justify)
 	if not moved then side.base = nil end
 	return moved
-end
-
-local function Spell(item)
-	if type(item.GetSpellID) ~= "function" then return nil end
-	local ok, spell = pcall(item.GetSpellID, item)
-	return ok and spell or nil
 end
 
 function Reskin.Buff(item)
@@ -308,8 +342,8 @@ local function SkinIcon(group, item)
 	if group == "buffs" then Reskin.Buff(item) end
 	if Settings.COOLDOWN_GROUPS[group] and IsTexture(icon) then
 		Toggle(icon, group, "SetDesaturated", "desaturate", false, type(icon.IsDesaturated) == "function" and icon:IsDesaturated())
-		WatchColour(icon, group)
-		GcdAndProc(item)
+		WatchColour(item, group)
+		Follow(item)
 	end
 end
 
@@ -362,7 +396,7 @@ function Reskin.Item(group, item)
 			if type(item[method]) == "function" then hooksecurefunc(item, method, Reskinned) end
 		end
 		for _, method in ipairs({ "RefreshSpellCooldownInfo", "RefreshOverlayGlow" }) do
-			if type(item[method]) == "function" then hooksecurefunc(item, method, GcdAndProc) end
+			if type(item[method]) == "function" then hooksecurefunc(item, method, Follow) end
 		end
 	end
 	watchedItems[item] = group
@@ -446,8 +480,13 @@ local function Restore(_, item)
 	end
 	Release(cooldown, "SetDrawEdge")
 	Release(item.Icon, "SetDesaturated")
+	Style.Glow(side, item, "ready", false)
 	local colour = IsTexture(item.Icon) and K.Safe.Side(item.Icon).vertexColour
-	if colour and colour.undimmed then Redim(item.Icon, colour) end
+	if colour and colour.tinted then
+		colour.busy, colour.tinted = true, nil
+		item.Icon:SetVertexColor(colour.r, colour.g, colour.b, colour.a)
+		colour.busy = nil
+	end
 	Fade(cooldown, true)
 	Fade(item.SpellActivationAlert, true)
 end
