@@ -1139,6 +1139,21 @@ function Object:SetTextColor(...)
 	self._state.TextColor = pack(...)
 end
 
+-- CopyFontObject(source) gives a Font the source's face, colour, shadow, spacing and justification, and a font family's
+-- member for each alphabet (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured.
+local COPIED_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV", "Alpha", "IndentedWordWrap" }
+function Object:CopyFontObject(source)
+	local font = pack(source:GetFont())
+	self._state.Font = font[1] ~= nil and font or nil
+	self._state.FontObject = nil
+	for _, field in ipairs(COPIED_LOOK) do
+		self._state[field] = source._state[field]
+	end
+	local members = rawget(source, "_members")
+	rawset(self, "_members", members)
+	rawset(self, "GetFontObjectForAlphabet", members and rawget(source, "GetFontObjectForAlphabet") or nil)
+end
+
 -- A texture's masks, in the order AddMaskTexture added them.
 function Object:AddMaskTexture(mask)
 	self._masks = self._masks or {}
