@@ -192,6 +192,47 @@ for body = 20, 35 do
 	assert(bodies[body], "the compact plate sweep reached a " .. body .. "-unit body")
 end
 
+-- A4 at the focus's narrowest: a text the frame sizes to its box is hidden when its box has no width, because the
+-- client draws a text with no width whole. On a 120- to 140-unit compact plate with the number on, the name's box
+-- has no width, and shown at that width it drew the whole name over the health text. The slab's health text and
+-- number reach the same state on a 120-unit slab. The texts' own widths can be secret, so the check reads the box,
+-- snapped to the pixel grid as the frame sizes it. The sweep must meet a box with no width.
+local SIZED = { plate = { "name", "healthText", "healthSub", "powerText", "levelText" }, slab = { "healthText", "powerText" } }
+local function NoUnboundedText(f, heights)
+	local env, K, _, view = Build(f)
+	Focus(env, MAGE)
+	local met = 0
+	for _, text in ipairs({ "auto", "none" }) do
+		K.Options.Write("UnitFrames", "focus.powerText", text)
+		for _, width in ipairs({ 120, 130, 140, 160, 200 }) do
+			K.Layout.Set("unitframes.focus", "width", width)
+			for _, height in ipairs(heights) do
+				K.Layout.Set("unitframes.focus", "height", height)
+				env.RunTimers()
+				local g = view.geometry
+				for _, key in ipairs(SIZED[g.form]) do
+					local box = g[key]
+					if box and K.Widgets.Snap(view.parent, box.w) <= 0 then
+						met = met + 1
+						assert(not view[key]:IsShown(), f.name .. " " .. width .. " by " .. height .. " units, Text " .. text .. ": the "
+							.. key .. " is shown in a box with no width, so the client draws it whole")
+					end
+				end
+			end
+		end
+	end
+	NoErrors(env, K, f.name .. " at its narrowest")
+	return met
+end
+local compactThenFull, every = {}, {}
+for height = 24, 35 do compactThenFull[#compactThenFull + 1] = height end
+for height = 36, 160, 4 do compactThenFull[#compactThenFull + 1] = height end
+for height = 24, 160, 2 do every[#every + 1] = height end
+local metPlate = NoUnboundedText({ name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, compactThenFull)
+	+ NoUnboundedText({ name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } }, compactThenFull)
+local metSlab = NoUnboundedText({ name = "Medallions fitted slab" }, every)
+assert(metPlate > 0 and metSlab > 0, "the narrow sweep met boxes with no width (" .. metPlate .. " on plates, " .. metSlab .. " on the slab)")
+
 -- A2 with the power bar above the health bar: on a plate the number's box stays inside the glass, and on a compact
 -- plate or a card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact
 -- plate's box ran 2 units above the glass and a 35-unit card's stayed behind with the health bar.

@@ -117,7 +117,7 @@ A frame 36 units tall or more is a full frame. Its column starts at the portrait
 
 A frame shorter than the kit's room squeezes the gaps first, down to 1 unit between the rows and 4 above the name, and keeps every part.
 
-Text never pushes a bar out of the frame, and no two texts overlap. The track always keeps room for its own text. The row under the track gives way first, then the name, which shrinks to the height of its capitals and is left out below that. Every text rect is clamped inside the frame. A shorter frame is compact: the name and the health text sit inside the health bar, and there is no badge.
+Text never pushes a bar out of the frame, and no two texts overlap. The track always keeps room for its own text. The row under the track gives way first, then the name, which shrinks to the height of its capitals and is left out below that. Every text rect is clamped inside the frame. A text whose rect has no width (snapped to the pixel grid) is hidden (`PlaceText` in `Style.lua`): the client draws a text with no width whole, so a compact plate 120 units wide with the number on once drew the whole name over the health text, and a narrow slab its number (`test-unitframes-focus-power`). A shorter frame is compact: the name and the health text sit inside the health bar, and there is no badge.
 
 ## HUD style
 

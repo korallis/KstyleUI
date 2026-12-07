@@ -292,7 +292,7 @@ local function PlaceBar(view, bar, rect)
 end
 
 local function PlaceText(view, text, rect)
-	if not rect then
+	if not rect or Snap(view, rect.w) <= 0 then
 		text:Hide()
 		return
 	end
