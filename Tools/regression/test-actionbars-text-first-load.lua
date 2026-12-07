@@ -1,4 +1,4 @@
--- test-actionbars-text-first-load.lua: a fresh load sizes the action bars' text as any later restyle does, under both HUD styles: a load draws the same as the same load after a write put back to its default, and a load with Readable countdowns off draws the same as switching it off live; a write that does change a text size shows, so the comparison sees text.
+-- test-actionbars-text-first-load.lua: a fresh load sizes the action bars' text as any later restyle does, under both HUD styles: a load draws the same as the same load after a write put back to its default, and a load with Readable countdowns off draws the same as switching it off live; a write that does change a text size (the count's) shows, so the comparison sees text.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -31,12 +31,12 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	local env, K = Boot({ HudStyle = { style = style } })
 	local loaded = Effect.Snapshot(env)
 
-	-- Positive control: a smaller cooldown text size redraws the countdowns, so a text size difference shows.
-	local size = K.Options.Read(MODULE, "text.cooldown.size")
-	Write(env, K, "text.cooldown.size", size - 4)
+	-- Positive control: a larger count text size redraws the counts, so a text size difference shows.
+	local size = K.Options.Read(MODULE, "text.count.size")
+	Write(env, K, "text.count.size", size + 4)
 	local _, changed = Effect.Mismatch(loaded, Effect.Snapshot(env))
-	assert(changed > 0, style .. ": a smaller cooldown text size shows")
-	Write(env, K, "text.cooldown.size", size)
+	assert(changed > 0, style .. ": a larger count text size shows")
+	Write(env, K, "text.count.size", size)
 
 	-- Any write restyles every button; put back to its default it must draw what the fresh load drew.
 	Write(env, K, "quietCooldown", false)
