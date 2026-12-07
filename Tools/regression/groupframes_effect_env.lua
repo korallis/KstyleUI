@@ -1,0 +1,331 @@
+-- groupframes_effect_env.lua: the group frames' settings effect scenarios: a fresh load from saved data with a party or a raid of mixed groups, classes and roles, and one Effect.Judge spec per family and context.
+local G = dofile("Tools/regression/group_env.lua")
+local A = dofile("Tools/regression/auras_env.lua")
+local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+
+local E = { G = G, Effect = Effect, MODULE = "GroupFrames" }
+
+local FOLDER = "KstyleUI_GroupFrames"
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+E.CLASSES = CLASSES
+local ROLES = { WARRIOR = "TANK", PALADIN = "HEALER", PRIEST = "HEALER", SHAMAN = "HEALER", DRUID = "HEALER" }
+local YOU = { name = "Tester", class = "HUNTER", role = "DAMAGER" }
+E.STYLES = { "medallions", "frames" }
+
+local function Member(i, class, group)
+	return { name = "Raider" .. i, class = class, role = ROLES[class] or "DAMAGER", group = group, health = 40 + (i * 7) % 60, maxHealth = 100 }
+end
+
+-- Raid(n) -> n members dealt round all eight groups, so every group has someone from eight players up, with the nine
+-- classes in turn and each class's usual role.
+function E.Raid(n)
+	local out = {}
+	for i = 1, n do out[i] = Member(i, CLASSES[(i - 1) % #CLASSES + 1], (i - 1) % 8 + 1) end
+	return out
+end
+
+-- SortRaid() -> ten players in groups 1 and 2, out of class order: group 1 holds the classes at the odd places of the
+-- class order and group 2 the even ones and a second warrior, so group 2 holds the first two classes and a class
+-- swapped with the first place passes someone there.
+function E.SortRaid()
+	local out = {}
+	for i, class in ipairs({ "DRUID", "PRIEST", "WARRIOR", "MAGE", "HUNTER", "WARLOCK", "PALADIN", "SHAMAN", "WARRIOR", "ROGUE" }) do
+		out[i] = Member(i, class, i <= 5 and 1 or 2)
+	end
+	return out
+end
+
+-- Party() -> four members besides you (a hunter), in an order no class sort keeps.
+function E.Party()
+	return {
+		{ name = "Mirelle", class = "PRIEST", role = "HEALER", health = 70, maxHealth = 100 },
+		{ name = "Thaldren", class = "WARRIOR", role = "TANK", health = 50, maxHealth = 100 },
+		{ name = "Kragar", class = "SHAMAN", role = "DAMAGER", health = 90, maxHealth = 100 },
+		{ name = "Sylaen", class = "DRUID", role = "HEALER", health = 80, maxHealth = 100 },
+	}
+end
+
+-- Profile(style, own) -> saved sections: the HUD style and the group frames on with own's settings.
+function E.Profile(style, own)
+	local frames = own and G.CoreEnv.DeepCopy(own) or {}
+	frames.enabled = true
+	return { HudStyle = { style = style }, GroupFrames = frames }
+end
+
+-- FoughtOnce(env, K): the core's combat queue makes its event frame (Core/Combat.lua, Core/Events.lua) the first time it
+-- holds work and keeps it. That frame has no size and nothing in it, so the game draws nothing for it, but the snapshot
+-- counts every shown frame; after one fight every load has it, and a write in combat adds no line a fresh load lacks.
+local function FoughtOnce(env, K)
+	env.SetCombat(true)
+	K.Combat.Queue(env.RunStateDrivers)
+	env.SetCombat(false)
+end
+
+-- OpaqueFromBirth(env): a new frame's alpha is 1 in the game (GetAlpha), so a later SetAlpha(1) draws nothing new; the
+-- stub keeps no alpha until one is set, so a frame a live apply sets to 1 and a fresh load never touches (Medallions'
+-- debuff clip) would read as a change the player cannot see. Each frame starts with the alpha the game gives it.
+local function OpaqueFromBirth(env)
+	local create = env.CreateFrame
+	env.CreateFrame = function(...)
+		local frame = create(...)
+		frame:SetAlpha(1)
+		return frame
+	end
+end
+
+-- Boot(kind, members, opts) -> boot(saved) for Effect.Judge: a fresh load from saved data with the group frames on,
+-- then the roster joins, as a player who logs in and is invited, and one fight comes and goes. opts.setup adds client
+-- APIs before the addon loads; opts.you is your own unit's member (a hunter by default).
+function E.Boot(kind, members, opts)
+	opts = opts or {}
+	return function(saved)
+		local env, K = G.New({ saved = saved, setup = function(e)
+			e.SetCallLog(false)
+			OpaqueFromBirth(e)
+			if opts.setup then opts.setup(e) end
+		end })
+		G.SetRoster(env, kind, G.CoreEnv.DeepCopy(members), G.CoreEnv.DeepCopy(opts.you or YOU))
+		FoughtOnce(env, K)
+		env.RunTimers()
+		return env, K
+	end
+end
+
+local function Frames(env)
+	local out = {}
+	env._addons[FOLDER].Unit.ForEach(function(f)
+		if f.unit and f:IsVisible() then out[#out + 1] = f end
+	end)
+	return out
+end
+
+-- Judge(spec) judges one family in one context, reading alpha and points as the game resolves them: the headers' pooled
+-- buttons swap units whenever the roster or the order changes.
+local function Judge(spec)
+	spec.module, spec.resolved = E.MODULE, true
+	return Effect.Judge(spec)
+end
+
+-- Order(env) -> one line per shown group header: its members' names in the order the header lays them out, child 1
+-- first. A snapshot line carries no sibling index, so a re-sort that swaps members between buttons would read as no
+-- change; this is the order the player sees.
+local function Order(env)
+	local out = {}
+	env._addons[FOLDER].Headers.All(function(header)
+		if header:IsVisible() then
+			local names = {}
+			for i, unit in ipairs(G.Shown(header)) do names[i] = (env.UnitName(unit)) end
+			out[#out + 1] = "order: " .. table.concat(names, ",")
+		end
+	end)
+	return out
+end
+
+-- Check(results, candidates, done) prints the report lines when asked, fails on every problem and on a candidate no
+-- context judged, and prints done.
+function E.Check(results, candidates, done)
+	Effect.Print(results)
+	Effect.Assert(results, Effect.Covered(results, candidates))
+	print(done)
+end
+
+function E.Keys(prefix, from, to)
+	local out = {}
+	for i = from, to do out[#out + 1] = prefix .. i end
+	return out
+end
+
+-- Groups(style, sortBy, label): each Show group row in a raid of ten over all eight groups. Raid spacing is the control.
+function E.Groups(style, sortBy, label)
+	return Judge({
+		label = "raid of 10, " .. label .. ", under " .. style, boot = E.Boot("raid", E.Raid(10)),
+		profile = E.Profile(style, { raid = { sortBy = sortBy } }),
+		control = "raid.spacing", keys = E.Keys("groups.show", 1, 8), combat = true, observe = Order,
+	})
+end
+
+E.CLASS_ROWS = E.Keys("sort.class", 1, 9)
+E.PARTY_CLASS_ROWS = E.Keys("sort.partyClass", 1, 9)
+
+local function With(list, ...)
+	local out = { ... }
+	for _, key in ipairs(list) do out[#out + 1] = key end
+	return out
+end
+
+-- SortParty() -> four members besides you (a hunter), out of class order, with the classes at the first two places of
+-- the class order among them, so a class swapped with the first place passes someone on screen.
+function E.SortParty()
+	return {
+		{ name = "Mirelle", class = "PALADIN", role = "HEALER", health = 70, maxHealth = 100 },
+		{ name = "Thaldren", class = "WARRIOR", role = "TANK", health = 50, maxHealth = 100 },
+		{ name = "Kragar", class = "SHAMAN", role = "DAMAGER", health = 90, maxHealth = 100 },
+		{ name = "Sylaen", class = "DRUID", role = "HEALER", health = 80, maxHealth = 100 },
+	}
+end
+
+-- Swap(list) -> values for Effect.Judge: one pick per place of a class order, the class in the list's first place (the
+-- second, for the first place). Picking it swaps the two places, and the rosters above hold both first classes in one
+-- group, so the swap passes someone on screen; one change is enough for a list of choices, and a re-sort costs a
+-- secure apply per write.
+local function Swap(list)
+	return function(row, current, key)
+		if not key:find("^sort%.%a*[cC]lass%d$") then return Effect.Values(row, current) end
+		return { key:match("(%d)$") == "1" and list[2] or list[1] }
+	end
+end
+
+-- PartySort(style): class first on party frames, the class order and where class first applies; then a party class
+-- order of its own (paladin and warrior swapped against the shared order, so switching it off reorders the party) and
+-- each of its places. Party Sort by is the control.
+function E.PartySort(style)
+	local boot = E.Boot("party", E.SortParty())
+	local own = { "PALADIN", "WARRIOR" }
+	for i = 3, #CLASSES do own[i] = CLASSES[i] end
+	return {
+		Judge({
+			label = "party, class first, under " .. style, boot = boot,
+			profile = E.Profile(style, { sort = { classFirst = true } }),
+			control = "party.sortBy", keys = With(E.CLASS_ROWS, "sort.classFirst", "sort.classFirstIn"), values = Swap(CLASSES),
+			combat = true, observe = Order,
+		}),
+		Judge({
+			label = "party, its own class order, under " .. style, boot = boot,
+			profile = E.Profile(style, { sort = { classFirst = true, partyOwn = true, partyClass1 = own[1], partyClass2 = own[2] } }),
+			control = "party.sortBy", keys = With(E.PARTY_CLASS_ROWS, "sort.partyOwn"), values = Swap(own), combat = true, observe = Order,
+		}),
+	}
+end
+
+-- RaidSort(style, sortBy): with groups side by side and class first on, every class row and class first itself; with
+-- Sort by Class, the class order alone. Raid Sort by is the control.
+function E.RaidSort(style, sortBy)
+	local grouped = sortBy == "GROUP"
+	return Judge({
+		label = "raid of 10, " .. (grouped and "groups side by side, class first" or "sorted by class") .. ", under " .. style,
+		boot = E.Boot("raid", E.SortRaid()),
+		profile = E.Profile(style, { raid = { sortBy = sortBy }, sort = { classFirst = grouped } }),
+		control = "raid.sortBy", keys = grouped and With(E.CLASS_ROWS, "sort.classFirst", "sort.classFirstIn") or E.CLASS_ROWS,
+		values = Swap(CLASSES), combat = true, observe = Order,
+	})
+end
+
+local BRACKETS = {
+	small = { members = 10, label = "raid of 10, larger frames", control = "auto.size" },
+	custom = { members = 20, label = "raid of 20, own size from 15", control = "raid.width", auto = { customLeast = 15 } },
+	large = { members = 30, label = "raid of 30, compact frames", control = "auto.size" },
+}
+
+-- Auto(style, size): a raid in the size's bracket and that size's width, height and offsets. Size by raid size is the
+-- control where the bracket changes the frames by itself; an own size changes nothing until a value is set, so raid
+-- frame width is its control.
+function E.Auto(style, size)
+	local bracket = BRACKETS[size]
+	local keys = {}
+	for _, part in ipairs({ "Width", "Height", "X", "Y" }) do keys[#keys + 1] = "auto." .. size .. part end
+	return Judge({
+		label = bracket.label .. ", under " .. style, boot = E.Boot("raid", E.Raid(bracket.members)),
+		profile = E.Profile(style, { auto = bracket.auto }), control = bracket.control, keys = keys, combat = true,
+	})
+end
+
+local DEBUFF_GROUPS = { "boss", "important", "dispels", "debuffs" }
+
+-- Debuffed(env): each member carries a debuff of each kind the row sorts (the engine files them into its groups) and a
+-- harmful aura the boss glow slot takes.
+local function Debuffed(env)
+	for _, f in ipairs(Frames(env)) do
+		local container = f.auras
+		for _, key in ipairs(DEBUFF_GROUPS) do
+			if container and container._groups[key] then A.Assign(env, container, key, 1) end
+		end
+		G.Auras(env, f.unit, { { id = 6788, icon = 135940, harmful = true } })
+	end
+end
+
+-- RowOrder(env) -> one line per member: the order of the debuff row's groups that show, by the layout index the engine
+-- lays them out by (AuraContainer flow layout); the stub keeps the index on the group, not as frame points.
+local function RowOrder(env)
+	local out = {}
+	for _, f in ipairs(Frames(env)) do
+		local container, shown = f.auras, {}
+		for _, key in ipairs(DEBUFF_GROUPS) do
+			local group = container and container._groups[key]
+			if group and #group.active > 0 then shown[#shown + 1] = group end
+		end
+		table.sort(shown, function(a, b) return (a.layout and a.layout.layoutIndex or 0) < (b.layout and b.layout.layoutIndex or 0) end)
+		local keys = {}
+		for i, group in ipairs(shown) do keys[i] = group.key end
+		out[#out + 1] = "debuff row " .. f.unit .. ": " .. table.concat(keys, ",")
+	end
+	return out
+end
+
+local function IsPlace(key)
+	return key:find("^auras%.priority%d$") ~= nil
+end
+
+-- Priority(style, kind): the four debuff priority places on party or raid frames, with debuffs of every kind up. Every
+-- other kind a player picks at a place must reorder the row: the four places list four kinds, so a pick is never a
+-- repeat that changes nothing. The glow on boss and important debuffs is the control.
+function E.Priority(style, kind)
+	local raid = kind == "raid"
+	return Judge({
+		label = (raid and "raid of 10" or "party") .. ", debuffs of every kind, under " .. style,
+		boot = raid and E.Boot("raid", E.Raid(10)) or E.Boot("party", E.Party()),
+		profile = E.Profile(style), show = Debuffed, observe = RowOrder,
+		control = "auras.glow", keys = E.Keys("auras.priority", 1, 4),
+		values = function(row, current, key)
+			if IsPlace(key) then return {} end
+			return Effect.Values(row, current)
+		end,
+		extra = function(key, row, current)
+			if IsPlace(key) then return Effect.Values(row, current) end
+		end,
+	})
+end
+
+local BLESSINGS = { [19740] = "Blessing of Might", [25782] = "Greater Blessing of Might", [19742] = "Blessing of Wisdom",
+	[25894] = "Greater Blessing of Wisdom", [20217] = "Blessing of Kings", [25898] = "Greater Blessing of Kings" }
+local KNOWN = { [19740] = true, [19742] = true, [20217] = true }
+
+-- Paladin(env): you know Blessing of Might, Wisdom and Kings and no other buff, nobody carries one, and the game hides
+-- no aura (C_SpellBook.IsSpellKnown, C_Spell.GetSpellName and GetSpellTexture, C_UnitAuras.GetAuraDataBySpellName and
+-- C_Secrets.ShouldSpellAuraBeSecret, as KstyleUI_GroupFrames/README.md cites them at the pinned commit).
+local function Paladin(env)
+	env.C_SpellBook = { IsSpellKnown = function(id) return KNOWN[id] == true end }
+	env.C_Spell = env.C_Spell or {}
+	env.C_Spell.GetSpellName = function(id) return BLESSINGS[id] end
+	env.C_Spell.GetSpellTexture = function(id) return 100000 + id end
+	env.C_Secrets.ShouldSpellAuraBeSecret = function() return false end
+	env.C_UnitAuras = env.C_UnitAuras or {}
+	env.C_UnitAuras.GetAuraDataBySpellName = function() return nil end
+end
+
+local REMINDERS = { place = "TOPRIGHT", tankBlessing = "KINGS", healerBlessing = "WISDOM", damageBlessing = "MIGHT" }
+local PARTY_CLASSES = { "PALADIN", "PRIEST", "WARRIOR", "SHAMAN", "DRUID" }
+
+-- Bless(style, kind): you are a paladin with a blessing chosen for each role, and each class's own blessing row on the
+-- members of that class: in a raid of ten all nine classes, in a party yours and your four members'. The healers'
+-- blessing is the control: Missing buff size cannot be, as the icon never passes the health bar's height, which on
+-- party frames is under its smallest size.
+function E.Bless(style, kind)
+	local raid = kind == "raid"
+	local keys = {}
+	for _, class in ipairs(raid and CLASSES or PARTY_CLASSES) do keys[#keys + 1] = "reminders.bless" .. class end
+	local boot = E.Boot(kind, raid and E.Raid(10) or E.Party(), { setup = Paladin, you = { name = "Tester", class = "PALADIN", role = "HEALER" } })
+	return Judge({
+		label = (raid and "raid of 10" or "party") .. ", a paladin's missing blessings, under " .. style, boot = boot,
+		profile = E.Profile(style, { reminders = REMINDERS }), control = "reminders.healerBlessing", keys = keys,
+	})
+end
+
+-- Manager(style): the game's raid manager in a raid of ten. Hide Blizzard raid frames is the control.
+function E.Manager(style)
+	return Judge({
+		label = "raid of 10, the game's raid manager, under " .. style, boot = E.Boot("raid", E.Raid(10)),
+		profile = E.Profile(style), control = "blizzard.raid", keys = { "blizzard.keepManager" },
+	})
+end
+
+return E
