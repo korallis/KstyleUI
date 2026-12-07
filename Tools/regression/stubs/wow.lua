@@ -914,8 +914,9 @@ function Object:GetNumRegions() return #self._regions end
 -- disabled, the highlight font while the pointer is over it, else the normal font (a template's DisabledFont,
 -- HighlightFont and NormalFont, as MainMenuFrameTemplates.xml:13-15 gives the game menu's buttons). The client swaps
 -- it as the state changes. Whether it does so before or after the button's own scripts is not measured, so the
--- stand-in swaps it after them, and a script that sets the label's font back cannot pass for a fix. A frame with no
--- state font is left alone without a call, so the call logs other tests read do not change.
+-- stand-in swaps it after them, and a script that sets the label's font back cannot pass for a fix. The client swaps it
+-- inside the button, not through the label's Lua method, so a hook on that method does not run. A frame with no state
+-- font is left alone without a call, so the call logs other tests read do not change.
 local function stateFont(self, field)
 	local stored = self._state[field]
 	return stored and stored[1]
@@ -943,7 +944,7 @@ local function showStateFont(self, over)
 	end
 	local text = self:GetFontString()
 	if text then
-		text:SetFontObject(font)
+		getmetatable(text).__index(text, "SetFontObject")(text, font)
 		for _, field in ipairs(FONT_LOOK) do
 			if font._state[field] then
 				copyStored(text, font, field)
@@ -1213,6 +1214,20 @@ function Object:GetText()
 	local stored = self._state.Text
 	return stored and stored[1]
 end
+-- Whether SetFontObject also hands the object's look to a string, over a look the string set itself, is not measured.
+-- markOwnLook(object) marks each look the object holds as it takes a font object; the look getters treat a marked look
+-- that differs from the font object's as unmeasured, until a setter gives it again.
+local function markOwnLook(self)
+	local marked = rawget(self, "_ownLook")
+	for _, field in ipairs(FONT_LOOK) do
+		if self._state[field] then
+			marked = marked or {}
+			marked[field] = true
+		end
+	end
+	self._ownLook = marked
+end
+
 -- SetFontObject hands the object's font to the string, over a font SetFont gave it before; SetFont gives it a font of
 -- its own, over the object's. GetFont answers the string's own font, else its font object's, as the game does.
 for _, method in ipairs({ "SetFont", "SetFontObject" }) do
@@ -1222,6 +1237,7 @@ for _, method in ipairs({ "SetFont", "SetFontObject" }) do
 		self._state[field] = pack(...)
 		if method == "SetFontObject" then
 			self._state.Font = nil
+			markOwnLook(self)
 		end
 	end
 end
@@ -1324,6 +1340,30 @@ local function unmodelled(self, key)
 	end
 end
 
+-- unmeasured(self, key, measuredBy): the client answers key with a value the pinned source does not document and no one
+-- has measured. In a strict environment that raises, naming the line that measures it in the client; any other
+-- environment carries on, and the caller answers what it stores.
+local function unmeasured(self, key, measuredBy)
+	if self._env and self._env._strict then
+		error(key .. " on a " .. tostring(self._type) .. " answers a value that is not documented or measured; measure it in the client with: " .. tostring(measuredBy), 3)
+	end
+end
+
+-- A string made from a Font template takes that Font as its font object: Blizzard's covenant upgrades compare
+-- GetFontObject() with the SystemFont_Shadow_Med2 their XML string inherits (Blizzard_CovenantSanctumUpgrades.lua:621,
+-- .xml:380). In a strict environment a template the stand-in made no Font for raises, naming it.
+local function templateFont(child, template)
+	if type(template) ~= "string" or template == "" then
+		return
+	end
+	local font = child._env and child._env[template]
+	if type(font) == "table" and rawget(font, "_type") == "Font" then
+		child._state.FontObject = pack(font)
+	elseif child._env and child._env._strict then
+		error("CreateFontString(): the template " .. template .. " is no Font in this environment; give the stand-in one", 4)
+	end
+end
+
 local function genericMethod(key)
 	local childType = key:match("^Create(%u%w*)$")
 	if childType then
@@ -1342,6 +1382,7 @@ local function genericMethod(key)
 			if childType == "FontString" then
 				child._font = type(c) == "string" and c ~= ""
 				child._template = type(c) == "string" and c or nil
+				templateFont(child, c)
 			end
 			if REGIONS[childType] then
 				self._regions[#self._regions + 1] = child
@@ -1373,19 +1414,82 @@ local function genericMethod(key)
 	end
 end
 
--- A string, edit box or Font with no look of its own shows its font object's, as GetFont reads through to the object's
--- face. One with neither answers nothing: the client's look for a fresh Font is not documented or measured.
+-- The look a fresh object shows before anything sets it. UI.xsd at Forever 9dc84f0 documents some of it for a <Font>
+-- (FontType :505-509) and a <FontString> (:763-771); CreateFont and CreateFontString make the same objects. Nothing
+-- documents the rest: a fresh object's colour and shadow, a Font's IndentedWordWrap, or any EditBox look.
+local DEFAULT_LOOK = {
+	Font = { Spacing = pack(0), JustifyH = pack("CENTER"), JustifyV = pack("MIDDLE") },
+	FontString = { Spacing = pack(0), JustifyH = pack("CENTER"), JustifyV = pack("MIDDLE"), IndentedWordWrap = pack(false) },
+}
+-- The client lines that measure what is left, each short enough for the chat box (255 characters). A fresh object's
+-- look: run the line for its type, then PRINT_LOOK. Whether SetFontObject replaces a look the object set itself: the
+-- line for its type, then OWN_LOOK, NEXT_FONT and PRINT_LOOK; PRINT_LOOK then shows GameFontHighlight's look if it
+-- does, or green, red, 3 -3, 4, RIGHT, TOP and true if it does not.
+local PRINT_LOOK = "/run print(KP:GetTextColor()) print(KP:GetShadowColor()) print(KP:GetShadowOffset()) print(KP:GetSpacing(), KP:GetJustifyH(), KP:GetJustifyV(), KP:GetIndentedWordWrap())"
+local OWN_LOOK = '/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0) KP:SetShadowColor(1, 0, 0) KP:SetShadowOffset(3, -3) KP:SetSpacing(4) KP:SetJustifyH("RIGHT") KP:SetJustifyV("TOP") KP:SetIndentedWordWrap(true)'
+local NEXT_FONT = "/run KP:SetFontObject(GameFontHighlight)"
+local MAKE_PROBE = {
+	Font = '/run KP = CreateFont("KstyleUIProbe" .. GetTime())',
+	FontString = "/run KP = UIParent:CreateFontString()",
+	EditBox = '/run KP = CreateFrame("EditBox")',
+}
+local MEASURE_LOOK, MEASURE_HANDOVER = {}, {}
+for objectType, make in pairs(MAKE_PROBE) do
+	MEASURE_LOOK[objectType] = make .. " then " .. PRINT_LOOK
+	MEASURE_HANDOVER[objectType] = make .. " then " .. OWN_LOOK .. " then " .. NEXT_FONT .. " then " .. PRINT_LOOK
+end
+
+-- lookOf(object, field) -> the look an object shows for a field: its own, else its font object's, else the documented
+-- default for the object at the end of that chain. With none, nil and that object.
+local function lookOf(object, field)
+	local own = object._state[field]
+	if own then
+		return own
+	end
+	local from = fontObjectOf(object)
+	if from then
+		return lookOf(from, field)
+	end
+	local default = DEFAULT_LOOK[object._type]
+	return default and default[field], object
+end
+
+local function sameLook(a, b)
+	if not (a and b) or a.n ~= b.n then
+		return false
+	end
+	for i = 1, a.n do
+		if a[i] ~= b[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- ownLookUnsure(object, field) -> true when the object set the look itself before SetFontObject (markOwnLook) and its
+-- font object shows another: the client shows one of the two, and which is not measured.
+local function ownLookUnsure(object, field)
+	local marked = rawget(object, "_ownLook")
+	if not (marked and marked[field]) then
+		return false
+	end
+	local from = fontObjectOf(object)
+	return not sameLook(object._state[field], from and (lookOf(from, field)))
+end
+
+-- A string, edit box or Font shows its own look, else its font object's, else the documented default; any other answer
+-- is unmeasured.
 for _, field in ipairs(FONT_LOOK) do
 	local getter = "Get" .. field
 	Object[getter] = function(self)
-		local own = self._state[field]
-		if own then
-			return unpack(own, 1, own.n)
+		if ownLookUnsure(self, field) then
+			unmeasured(self, getter, MEASURE_HANDOVER[self._type])
 		end
-		local from = fontObjectOf(self)
-		if from then
-			return from[getter](from)
+		local look, fresh = lookOf(self, field)
+		if look then
+			return unpack(look, 1, look.n)
 		end
+		unmeasured(self, getter, MEASURE_LOOK[fresh._type])
 		return nil
 	end
 end
@@ -1440,57 +1544,129 @@ function Object:SetVerticalScroll(offset)
 	end
 end
 
--- A Font refuses secret arguments from addon code and needs each required number (SimpleFontAPIDocumentation.lua at
--- Forever 9dc84f0: SetShadowColor :264, SetShadowOffset :277, SetTextColor :298). A FontString takes a secret text
--- colour (SimpleFontStringAPIDocumentation.lua:675); its shadow setters share the Font's rule, which this stub does
--- not check on a string.
-local FONT_NUMBERS = {
+-- The look setters. Each needs its required numbers, and refuses a secret from addon code ("AllowedWhenUntainted"),
+-- as Blizzard_APIDocumentationGenerated at Forever 9dc84f0 documents for a Font (SimpleFontAPIDocumentation.lua:264,
+-- 277, 298), a FontString (SimpleFontStringAPIDocumentation.lua:620, 633) and an EditBox
+-- (SimpleEditBoxAPIDocumentation.lua:857, 870, 902). A FontString's SetTextColor takes a secret ("AllowedWhenTainted",
+-- SimpleFontStringAPIDocumentation.lua:675). A setter gives the look again, so it is no longer unsure (markOwnLook).
+local LOOK_NUMBERS = {
 	SetTextColor = { "colorR", "colorG", "colorB" },
 	SetShadowColor = { "colorR", "colorG", "colorB" },
 	SetShadowOffset = { "offsetX", "offsetY" },
 }
-for method, required in pairs(FONT_NUMBERS) do
-	local store = quietSetter(method:sub(4))
+local CHECKS_LOOK = { Font = true, FontString = true, EditBox = true }
+local TAKES_SECRET = { FontString = { SetTextColor = true } }
+local function checkLook(self, method, ...)
+	local takesSecret = TAKES_SECRET[self._type]
+	takesSecret = takesSecret and takesSecret[method]
+	if not takesSecret then
+		for i = 1, select("#", ...) do
+			if secretValues[(select(i, ...))] then
+				error(self._type .. ":" .. method .. "(): secret values are not allowed from addon code", 4)
+			end
+		end
+	end
+	for i, name in ipairs(LOOK_NUMBERS[method]) do
+		local value = select(i, ...)
+		if type(value) ~= "number" and not (takesSecret and secretValues[value]) then
+			error(self._type .. ":" .. method .. "(): " .. name .. " must be a number", 4)
+		end
+	end
+end
+for _, field in ipairs(FONT_LOOK) do
+	local method = "Set" .. field
+	local store = quietSetter(field)
+	local numbers = LOOK_NUMBERS[method]
 	Object[method] = function(self, ...)
-		if self._type == "Font" then
-			for i = 1, select("#", ...) do
-				if secretValues[(select(i, ...))] then
-					error("Font:" .. method .. "(): secret values are not allowed from addon code", 3)
-				end
-			end
-			for i, name in ipairs(required) do
-				if type((select(i, ...))) ~= "number" then
-					error("Font:" .. method .. "(): " .. name .. " must be a number", 3)
-				end
-			end
+		if numbers and CHECKS_LOOK[self._type] then
+			checkLook(self, method, ...)
+		end
+		local marked = rawget(self, "_ownLook")
+		if marked then
+			marked[field] = nil
 		end
 		store(self, ...)
 	end
 end
 
--- CopyFontObject(source) gives a Font the source's face, look (its own or its font object's) and alpha, and a font family's members
--- (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured.
+-- CopyFontObject(source) gives a Font the face, look and alpha the source shows, and a font family's members
+-- (ModelFontFamilies). A look the source shows unsure (ownLookUnsure) stays unsure in the copy. That the client's copy
+-- keeps a family's members is assumed, not measured: /run local f = CreateFont("KstyleUIProbeCopy")
+-- f:CopyFontObject(GameFontNormal) print(GameFontNormal:GetFontObjectForAlphabet("russian") ~= GameFontNormal,
+-- f:GetFontObjectForAlphabet("russian") ~= f) prints true true if it does.
 function Object:CopyFontObject(source)
 	local font = pack(source:GetFont())
 	self._state.Font = font[1] ~= nil and font or nil
 	self._state.FontObject = nil
+	local unsure
 	for _, field in ipairs(FONT_LOOK) do
-		local look = pack(source["Get" .. field](source))
-		self._state[field] = look[1] ~= nil and look or nil
+		local look = lookOf(source, field)
+		self._state[field] = look and pack(unpack(look, 1, look.n)) or nil
+		if look and ownLookUnsure(source, field) then
+			unsure = unsure or {}
+			unsure[field] = true
+		end
 	end
+	self._ownLook = unsure
 	copyStored(self, source, "Alpha")
 	rawset(self, "_members", rawget(source, "_members"))
 end
 
 -- A font family answers its member for the alphabet, any other Font itself (SimpleFontAPIDocumentation.lua:75: the
--- return is never nil). The client gives a FontString no such method; this stub still answers it nothing there.
+-- return is never nil). Only a Font has the method (ONLY_ON).
 function Object:GetFontObjectForAlphabet(alphabet)
 	local members = rawget(self, "_members")
-	if members then
-		return members[alphabet] or self
+	return members and members[alphabet] or self
+end
+
+-- A slider always has a thumb texture: GetThumbTexture never answers nil (SimpleSliderAPIDocumentation.lua:79-88), and
+-- SetThumbTexture(asset) draws a texture asset in it (:195-202). The stub makes the thumb on first use. A texture
+-- object is not a documented asset; what the client does with one is unmeasured, and otherwise it becomes the thumb.
+local MEASURE_THUMB = '/run local s = CreateFrame("Slider") local t = s:CreateTexture() s:SetThumbTexture(t) print(s:GetThumbTexture() == t)'
+local function thumbOf(self)
+	local thumb = rawget(self, "_thumb")
+	if not thumb then
+		thumb = newObject(self._env, "Texture", nil, self)
+		self._regions[#self._regions + 1] = thumb
+		self._thumb = thumb
 	end
-	if self._type == "Font" then
-		return self
+	return thumb
+end
+function Object:GetThumbTexture()
+	return thumbOf(self)
+end
+function Object:SetThumbTexture(asset)
+	if type(asset) == "table" then
+		unmeasured(self, "SetThumbTexture", MEASURE_THUMB)
+		self._thumb = asset
+		return
+	end
+	thumbOf(self):SetTexture(asset)
+end
+
+-- A status bar fills from its start until SetReverseFill(true): UI.xsd at Forever 9dc84f0 gives a <StatusBar>
+-- reverseFill="false" (:1007), and CreateFrame makes the same object. The flag is a bool
+-- (SimpleStatusBarAPIDocumentation.lua), so nil reads as false, as the client's bool arguments do.
+local storeReverseFill = quietSetter("ReverseFill")
+function Object:SetReverseFill(isReverseFill)
+	storeReverseFill(self, isReverseFill and true or false)
+end
+function Object:GetReverseFill()
+	local stored = self._state.ReverseFill
+	return stored ~= nil and stored[1] or false
+end
+
+-- GetResizeBounds answers the four SetResizeBounds gave, a minimum and an optional maximum
+-- (SimpleFrameAPIDocumentation.lua:591, 1447). What it answers for bounds never set, or a maximum never given, is not
+-- documented or measured.
+local MEASURE_BOUNDS = '/run local f = CreateFrame("Frame") print(f:GetResizeBounds()) f:SetResizeBounds(10, 20) print(f:GetResizeBounds())'
+function Object:GetResizeBounds()
+	local bounds = rawget(self, "_resizeBounds")
+	if not (bounds and bounds[3] ~= nil and bounds[4] ~= nil) then
+		unmeasured(self, "GetResizeBounds", MEASURE_BOUNDS)
+	end
+	if bounds then
+		return bounds[1], bounds[2], bounds[3], bounds[4]
 	end
 end
 
@@ -1620,8 +1796,21 @@ for name in ([[CopyFontObject GetAlpha GetFont GetFontHeight GetFontObject GetFo
 	FONT_METHODS[name] = true
 end
 
+-- Methods only one widget type documents (Blizzard_APIDocumentationGenerated at Forever 9dc84f0): the Font's in
+-- SimpleFontAPIDocumentation.lua, the Slider's thumb in SimpleSliderAPIDocumentation.lua and the StatusBar's reverse
+-- fill in SimpleStatusBarAPIDocumentation.lua. On any other object they read as nil, as on the client's.
+local ONLY_ON = {
+	CopyFontObject = "Font",
+	GetFontObjectForAlphabet = "Font",
+	GetThumbTexture = "Slider",
+	SetThumbTexture = "Slider",
+	GetReverseFill = "StatusBar",
+	SetReverseFill = "StatusBar",
+}
+
 ObjectMeta.__index = function(object, key)
-	if not METHODS[key] or (rawget(object, "_type") == "Font" and not FONT_METHODS[key]) then
+	local objectType = rawget(object, "_type")
+	if not METHODS[key] or (objectType == "Font" and not FONT_METHODS[key]) or (ONLY_ON[key] and ONLY_ON[key] ~= objectType) then
 		return nil
 	end
 	if object._env and object._env._quiet then

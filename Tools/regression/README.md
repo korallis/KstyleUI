@@ -104,6 +104,10 @@ Every command prints measured CPU and wall time. Failed commands include those m
 
 Reference-unit fixtures isolate the fit cap: `load_files.lua` supplies their unrestricted 1.5 maximum. Pass `fit = true` to exercise the production preset-fit calculation, which sizes Auto alone: a numeric size is a chosen size and applies without it. `size = "default"` and render scenes enable it automatically. `test-setup-collisions.lua` explicitly opts into it across nine screens, Auto and three chosen requests, and all three presets. `test-pixels.lua` checks unbounded pixel arithmetic; `test-text-pixels.lua` builds modules once and drives live display/size changes through production fit and restyle callbacks. Its optional `STUB_ENVS` collector and `STUB_FONT_ORIGINS` marker distinguish addon setters from scene stand-ins: engine-sized world numbers and manually copied chat lines are not addon font setters.
 
+## Strict stubs
+
+`Stubs.NewEnv({ strict = true })` makes the stub refuse to pass silently. A method it has not modelled raises and names itself. So does a value the client answers that the pinned source does not document and no one has measured, such as a fresh string's shadow. That error carries the client lines that measure the value, which are written beside the rule in `stubs/wow.lua`. Model a value only from the pinned source, `UI.xsd` included, or from a client measurement. Any other environment carries on and answers what it stores. `test-skins-gamemenu-hover-font.lua` runs strict. Stand-ins that need a Blizzard font take it from `blizzard_fonts.lua`, which builds it as its XML does.
+
 ## Property tests
 
 Three test files check properties on random cases instead of fixed ones. `property_lib.lua` makes each case from a seed and the case number with its own generator (Park and Miller's, exact in both Lua 5.1 and LuaJIT), so the same seed and case give the same case on every machine.
@@ -330,6 +334,7 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 | `toc_files.lua` | Lists the files the game loads, in load order, from the TOCs and their XML includes. |
 | `load_files.lua` | Runs addon files in a stub environment with the addon's `...` arguments. |
 | `stubs/wow.lua` | A stub WoW API for offline tests. Extend it additively. |
+| `blizzard_fonts.lua` | Makes the Blizzard font objects the stand-ins use (`GameFontNormal`, the tooltip fonts and others) as the pinned XML defines them, as a font family once families are modelled. |
 | `widget_env.lua` | Loads the core with the widget kit, boots it, and drives frames like a player: hover, press, click, keys and tween frames. |
 | `render_scenes_lib.lua` | Loads the render scene scripts as libraries and checks a built scene for the `test-render-scenes-*.lua` tests, which split the scenes by area so each file stays short. |
 | `spike_env.lua` | Loads the spike addon into a stub environment that fakes the game APIs its spikes call. |

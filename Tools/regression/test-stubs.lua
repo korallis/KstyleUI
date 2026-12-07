@@ -568,7 +568,7 @@ do
 	font:SetTextColor(1, 0.5, 0)
 	font:SetJustifyH("LEFT")
 	local looked = strict:CreateFontString(nil, "OVERLAY")
-	assert(select("#", looked:GetJustifyH()) == 1, "a string with no look and no font object answers one nil, as a getter does")
+	assert(looked:GetJustifyH() == "CENTER" and looked:GetSpacing() == 0, "a fresh string shows UI.xsd's FontString defaults")
 	looked:SetFontObject(font)
 	assert(looked:GetJustifyH() == "LEFT" and select(2, looked:GetTextColor()) == 0.5, "a string shows its font object's look")
 	looked:SetFontObject("TestLookFont")
@@ -578,6 +578,160 @@ do
 	local copy = strictEnv.CreateFont()
 	copy:CopyFontObject(looked)
 	assert(copy:GetJustifyH() == "RIGHT" and select(2, copy:GetTextColor()) == 0.5, "a copy takes the look the source shows, its own and its font object's")
+end
+
+-- What the client answers for a fresh object's colour and shadow, a fresh Font's indented wrap and any fresh edit box
+-- look is not documented: a strict environment raises with the client lines that measure it, any other answers
+-- nothing. So does a look a string set itself before SetFontObject, where its new font object shows another.
+do
+	local e = Stubs.NewEnv({ strict = true })
+	local fresh = e.UIParent:CreateFontString(nil, "OVERLAY")
+	assert(fresh:GetJustifyV() == "MIDDLE" and fresh:GetIndentedWordWrap() == false, "UI.xsd's FontString defaults")
+	raises(function() fresh:GetTextColor() end, "GetTextColor on a FontString answers a value that is not documented or measured; measure it in the client with: /run KP = UIParent:CreateFontString() then /run print(KP:GetTextColor())")
+	raises(function() fresh:GetShadowColor() end, "measure it in the client with: /run KP = UIParent:CreateFontString()")
+	raises(function() fresh:GetShadowOffset() end, "measure it in the client with: /run KP = UIParent:CreateFontString()")
+	local freshFont = e.CreateFont()
+	assert(freshFont:GetJustifyH() == "CENTER" and freshFont:GetJustifyV() == "MIDDLE" and freshFont:GetSpacing() == 0, "UI.xsd's Font defaults")
+	raises(function() freshFont:GetIndentedWordWrap() end, "/run KP = CreateFont(")
+	fresh:SetFontObject(freshFont)
+	raises(function() fresh:GetIndentedWordWrap() end, "/run KP = CreateFont(")
+	raises(function() e.CreateFrame("EditBox"):GetJustifyH() end, '/run KP = CreateFrame("EditBox")')
+	local loose = Stubs.NewEnv().UIParent:CreateFontString(nil, "OVERLAY")
+	assert(select("#", loose:GetShadowOffset()) == 1 and loose:GetShadowOffset() == nil, "a loose environment answers one nil")
+
+	local normal, highlight = e.CreateFont(), e.CreateFont()
+	normal:SetTextColor(1, 0.82, 0)
+	highlight:SetTextColor(1, 1, 1)
+	local own = e.UIParent:CreateFontString(nil, "OVERLAY")
+	own:SetFontObject(normal)
+	own:SetTextColor(0, 1, 0)
+	assert(select(2, own:GetTextColor()) == 1, "a colour set after SetFontObject is the string's")
+	own:SetFontObject(highlight)
+	raises(function() own:GetTextColor() end, "/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0)")
+	local copied = e.CreateFont()
+	copied:CopyFontObject(own)
+	raises(function() copied:GetTextColor() end, "/run KP:SetFontObject(GameFontNormal)")
+	own:SetTextColor(1, 1, 1)
+	own:SetFontObject(highlight)
+	assert(own:GetTextColor() == 1, "an own look the new font object shares is no question")
+	own:SetTextColor(0, 0, 1)
+	assert(select(3, own:GetTextColor()) == 1, "a setter gives the look again")
+end
+
+-- Each look setter needs its numbers and refuses a secret from addon code, except a FontString's text colour, which
+-- takes one (SimpleFontStringAPIDocumentation.lua:620, 633, 675; SimpleEditBoxAPIDocumentation.lua:857, 870, 902).
+do
+	local e = Stubs.NewEnv()
+	local str, box = e.UIParent:CreateFontString(nil, "OVERLAY"), e.CreateFrame("EditBox")
+	raises(function() str:SetShadowColor(0, 0, e.Secret(0)) end, "FontString:SetShadowColor(): secret values are not allowed")
+	raises(function() str:SetShadowColor() end, "FontString:SetShadowColor(): colorR must be a number")
+	raises(function() str:SetShadowOffset(1) end, "FontString:SetShadowOffset(): offsetY must be a number")
+	str:SetTextColor(e.Secret(1), 0, 0)
+	raises(function() str:SetTextColor(nil, 0, 0) end, "FontString:SetTextColor(): colorR must be a number")
+	raises(function() box:SetTextColor(e.Secret(1), 0, 0) end, "EditBox:SetTextColor(): secret values are not allowed")
+	raises(function() box:SetShadowOffset(e.Secret(1), 0) end, "EditBox:SetShadowOffset(): secret values are not allowed")
+	str:SetShadowColor(0, 0, 0)
+	str:SetShadowOffset(1, -1)
+	assert(select(2, str:GetShadowOffset()) == -1, "a string stores a shadow it may take")
+end
+
+-- Methods one widget type documents are nil on the rest: the Font's alphabet and copy, the Slider's thumb and the
+-- StatusBar's reverse fill.
+do
+	local e = Stubs.NewEnv()
+	local str, frame = e.UIParent:CreateFontString(nil, "OVERLAY"), e.CreateFrame("Frame")
+	assert(str.GetFontObjectForAlphabet == nil and str.CopyFontObject == nil, "a FontString has no alphabet or copy method")
+	assert(e.CreateFont().GetFontObjectForAlphabet ~= nil, "a Font has them")
+	assert(frame.GetThumbTexture == nil and frame.GetReverseFill == nil, "a Frame has no thumb or reverse fill")
+
+	local slider = e.CreateFrame("Slider")
+	local thumb = slider:GetThumbTexture()
+	assert(thumb and thumb:GetObjectType() == "Texture" and thumb:GetParent() == slider and slider:GetThumbTexture() == thumb, "a slider always has its own thumb texture")
+	local listed = false
+	for _, region in ipairs({ slider:GetRegions() }) do
+		listed = listed or region == thumb
+	end
+	assert(listed, "the thumb is one of the slider's regions")
+	slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+	assert(thumb:GetTexture() == "Interface\\Buttons\\UI-SliderBar-Button-Horizontal", "SetThumbTexture draws the asset in the thumb")
+	local art = slider:CreateTexture()
+	slider:SetThumbTexture(art)
+	assert(slider:GetThumbTexture() == art, "a loose environment takes a texture object as the thumb")
+	local strictSlider = Stubs.NewEnv({ strict = true }).CreateFrame("Slider")
+	raises(function() strictSlider:SetThumbTexture(strictSlider:CreateTexture()) end, '/run local s = CreateFrame("Slider")')
+
+	local status = e.CreateFrame("StatusBar")
+	assert(status:GetReverseFill() == false, "a status bar fills from its start")
+	status:SetReverseFill(true)
+	assert(status:GetReverseFill() == true, "until SetReverseFill(true)")
+	status:SetReverseFill(nil)
+	assert(status:GetReverseFill() == false, "nil reads as false")
+end
+
+-- Resize bounds answer what SetResizeBounds gave; bounds never set, or a maximum never given, are unmeasured.
+do
+	local loose = Stubs.NewEnv().CreateFrame("Frame")
+	assert(loose:GetResizeBounds() == nil, "a loose environment answers nothing for bounds never set")
+	local e = Stubs.NewEnv({ strict = true })
+	local frame = e.CreateFrame("Frame")
+	raises(function() frame:GetResizeBounds() end, '/run local f = CreateFrame("Frame") print(f:GetResizeBounds())')
+	frame:SetResizeBounds(10, 20)
+	raises(function() frame:GetResizeBounds() end, "f:SetResizeBounds(10, 20)")
+	frame:SetResizeBounds(10, 20, 300, 400)
+	local minW, minH, maxW, maxH = frame:GetResizeBounds()
+	assert(minW == 10 and minH == 20 and maxW == 300 and maxH == 400, "the bounds SetResizeBounds gave")
+end
+
+-- A string made from a Font template takes that Font as its font object; a strict environment refuses a template it
+-- has no Font for.
+do
+	local e = Stubs.NewEnv()
+	local font = e.CreateFont("TestTemplateFont")
+	font:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	local templated = e.UIParent:CreateFontString(nil, "OVERLAY", "TestTemplateFont")
+	assert(templated:GetFontObject() == font and templated:GetFont() == "Fonts\\FRIZQT__.TTF", "the template's Font is the string's font object")
+	assert(e.UIParent:CreateFontString(nil, "OVERLAY", "NoSuchFont"):GetFontObject() == nil, "a loose environment leaves an unknown template alone")
+	local strict = Stubs.NewEnv({ strict = true })
+	raises(function() strict.UIParent:CreateFontString(nil, "OVERLAY", "NoSuchFont") end, "the template NoSuchFont is no Font in this environment")
+end
+
+-- The Blizzard fonts the stand-ins use carry their XML look (Tools/regression/blizzard_fonts.lua), and a font family's
+-- members once families are modelled.
+do
+	local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
+	local e = Stubs.NewEnv({ strict = true })
+	local tip = Fonts.Make(e, "GameTooltipText")
+	assert(e.GameTooltipText == tip and Fonts.Make(e, "GameTooltipText") == tip, "made once, as the global")
+	local path, height = tip:GetFont()
+	assert(path == "Fonts\\FRIZQT__.TTF" and height == 12 and tip:GetJustifyH() == "LEFT" and tip:GetTextColor() == 1, "Tooltip_Med's face, left, in white")
+	raises(function() tip:GetShadowOffset() end, "/run KP = CreateFont(")
+	local large = Fonts.Make(e, "GameFontDisableLarge")
+	assert(select(2, large:GetFont()) == 16 and large:GetTextColor() == 0.5 and select(4, large:GetShadowColor()) == 1 and select(2, large:GetShadowOffset()) == -1, "SystemFont_Shadow_Large's face and shadow, in grey")
+	local families = Stubs.NewEnv()
+	families.ModelFontFamilies()
+	local cyrillic = Fonts.Make(families, "GameFontNormal"):GetFontObjectForAlphabet("russian")
+	path, height = cyrillic:GetFont()
+	assert(path == "Fonts\\FRIZQT___CYR.TTF" and height == 12 and select(2, cyrillic:GetShadowOffset()) == -1, "a family's member carries its face and shadow")
+end
+
+-- The client swaps a button's state font inside the button: the label takes it, and a hook on the label's own
+-- SetFontObject does not run.
+do
+	local e = Stubs.NewEnv()
+	local button = e.CreateFrame("Button")
+	local caption = button:CreateFontString(nil, "OVERLAY")
+	button:SetFontString(caption)
+	local normal, highlight = e.CreateFont(), e.CreateFont()
+	button:SetNormalFontObject(normal)
+	button:SetHighlightFontObject(highlight)
+	local hooked = 0
+	e.hooksecurefunc(caption, "SetFontObject", function()
+		hooked = hooked + 1
+	end)
+	e.PointerOver(button, true)
+	assert(caption:GetFontObject() == highlight and hooked == 0, "the label takes the highlight font and no hook on it runs")
+	e.PointerOver(button, false)
+	assert(caption:GetFontObject() == normal and hooked == 0, "and the normal font when the pointer leaves")
 end
 
 print("stubs ok")
