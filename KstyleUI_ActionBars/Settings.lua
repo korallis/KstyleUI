@@ -871,6 +871,11 @@ function ns.CrestPieceRows()
 	}
 end
 
+local TextStyled = {
+	cooldown = function(settings) return settings.readableCountdown ~= true end,
+	hotkey = function() return K.HudStyle.Current() ~= "medallions" end,
+}
+
 local function RailSeatShown(settings)
 	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and K.HudStyle.Current() == "medallions" and settings.crest ~= false
 end
@@ -941,9 +946,10 @@ function ns.Schema()
 	schema[#schema + 1] = { type = "header", label = L["Text"] }
 	for _, text in ipairs(ns.TEXTS) do
 		local base = "text." .. text.key
+		local styled = TextStyled[text.key]
 		schema[#schema + 1] = { type = "dropdown", key = base .. ".font", label = text.label .. ": " .. L["font"], help = L["The font of this text on every bar."], options = FontOptions }
-		schema[#schema + 1] = { type = "slider", key = base .. ".size", label = text.label .. ": " .. L["size"], help = L["The size of this text, before the interface text size."], min = FONT_MIN, max = FONT_MAX, step = 1 }
-		schema[#schema + 1] = { type = "dropdown", key = base .. ".outline", label = text.label .. ": " .. L["outline"], help = L["A soft shadow, or an outline for busy scenes."], options = OUTLINE_OPTIONS }
+		schema[#schema + 1] = { type = "slider", key = base .. ".size", label = text.label .. ": " .. L["size"], help = L["The size of this text, before the interface text size."], min = FONT_MIN, max = FONT_MAX, step = 1, showWhen = styled }
+		schema[#schema + 1] = { type = "dropdown", key = base .. ".outline", label = text.label .. ": " .. L["outline"], help = L["A soft shadow, or an outline for busy scenes."], options = OUTLINE_OPTIONS, showWhen = styled }
 	end
 	local function NotCustom(settings)
 		return settings.accent ~= "custom"
