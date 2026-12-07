@@ -142,6 +142,23 @@ for _, form in ipairs({ "line", "slab" }) do
 	env.RunTimers()
 	assert(image:IsShown() and image:GetTexture() == IMAGE, form .. ": a change made while the frame was hidden shows the picture")
 	Drawn(ns, form .. ", shown again after Custom image was chosen while hidden")
+
+	U.Lockdown(env, ns)
+	Write("player.portraitStyle", "portrait")
+	env.SetCombat(true)
+	Write("player.portraitStyle", "custom")
+	env.FireEvent("UNIT_PORTRAIT_UPDATE", "player")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(#env._blockedAnchors == 0, form .. ": choosing Custom image in combat anchors nothing the game blocks, the first " .. tostring(env._blockedAnchors[1]))
+	assert(image:IsShown() and image:GetTexture() == IMAGE, form .. ": the picture shows once chosen in combat")
+	Drawn(ns, form .. ", Custom image chosen in combat")
+	-- Positive control: in combat the lockdown model records anchoring a region of a protected frame.
+	env.SetCombat(true)
+	view.button:CreateTexture():SetPoint("CENTER")
+	assert(#env._blockedAnchors == 1, form .. ": the lockdown model records a blocked anchor, so its silence above means something")
+	env.SetCombat(false)
+	env._blockedAnchors = {}
 	NoErrors(env, K, form)
 end
 

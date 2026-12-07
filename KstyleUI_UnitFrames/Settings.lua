@@ -1413,16 +1413,16 @@ local function KindRows(schema, kind)
 		type = "toggle", key = "portrait", label = L["Portrait"],
 		help = L["Shows a portrait beside the bars."],
 	})
-	local own = kind == "player"
+	local isPlayer = kind == "player"
 	schema[#schema + 1] = Row(kind, {
 		type = "dropdown", key = "portraitStyle", label = L["Portrait style"],
-		help = own and L["A 2D character portrait, your class icon or a picture of your own."] or L["A 2D character portrait or the unit's class icon."],
-		options = own and CHOICES.portraitStylePlayer or CHOICES.portraitStyle,
+		help = isPlayer and L["A 2D character portrait, your class icon or a picture of your own."] or L["A 2D character portrait or the unit's class icon."],
+		options = isPlayer and CHOICES.portraitStylePlayer or CHOICES.portraitStyle,
 	}, portraitOn)
 	local function customImage(s)
 		return portraitOn(s) and s.portraitStyle == "custom"
 	end
-	if own then
+	if isPlayer then
 		schema[#schema + 1] = Note(kind, L["Put a square PNG named Portrait.png, 256 by 256 pixels (128 or 512 work too), in %s, then type /reload. If it still does not show, restart the game. Until the game finds the picture, your usual portrait shows."]:format(Settings.PORTRAIT_FOLDER), customImage)
 	end
 	schema[#schema + 1] = Row(kind, {
