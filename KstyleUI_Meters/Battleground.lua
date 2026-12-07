@@ -13,16 +13,11 @@ table.sort(keys)
 local Battleground = { placedInside = false }
 ns.Battleground = Battleground
 
-local function Inside()
-	local _, instanceType = IsInInstance()
-	return instanceType == "pvp"
-end
-
 function Battleground:Apply()
 	if not ns.IsRunning() then
 		return
 	end
-	local inside = Inside()
+	local inside = K.Setup.Layouts.InBattleground()
 	if inside == self.placedInside then
 		return
 	end

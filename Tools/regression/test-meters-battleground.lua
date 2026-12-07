@@ -138,6 +138,20 @@ K.Options.Write("Meters", "threat.shown", false)
 K.Options.Write("Meters", "followRole", followRole)
 env.RunTimers()
 
+-- A client with no IsInInstance, or a secret instance type, reads as outside a battleground: a loading screen and a
+-- refresh of the card move nothing and raise nothing.
+local isInInstance = env.IsInInstance
+for _, case in ipairs({ { "no IsInInstance", nil }, { "a secret instance type", function() return true, env.Secret("pvp") end } }) do
+	env.IsInInstance = case[2]
+	Battleground.Enter(env)
+	K.Layout.Refresh(DAMAGE)
+	env.RunTimers()
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "with " .. case[1] .. " the card's placement raised: " .. tostring(env._errors[1]))
+	assert(Same(Rect(DAMAGE), home), "with " .. case[1] .. " the card moved from " .. Show(home) .. " to " .. Show(Rect(DAMAGE)))
+	Battleground.Leave(env)
+end
+env.IsInInstance = isInInstance
+
 -- With Meters off a loading screen re-places no meter card; with it on, the same trip moves the card.
 K.Modules.Disable("Meters")
 env.RunTimers()

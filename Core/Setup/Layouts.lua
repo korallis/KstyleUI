@@ -2361,10 +2361,17 @@ local function Coordinate(value)
 	return type(value) == "number" and value == value and value > -math.huge and value < math.huge
 end
 
-function Layouts.BattlegroundColumn()
+function Layouts.InBattleground()
+	if type(IsInInstance) ~= "function" then
+		return false
+	end
 	local _, instanceType = IsInInstance()
+	return not (issecretvalue and issecretvalue(instanceType)) and instanceType == "pvp"
+end
+
+function Layouts.BattlegroundColumn()
 	local column, root = RightManagedFrameContainer, ns.Scale.Root()
-	if instanceType ~= "pvp" or not column or not root then
+	if not Layouts.InBattleground() or not column or not root then
 		return nil
 	end
 	local right, top, scale = column:GetRight(), column:GetTop(), column:GetEffectiveScale()

@@ -2242,7 +2242,7 @@ local function battlegroundColumn(env)
 		name:SetFont("Fonts\\ARIALN.TTF", 11, "OUTLINE")
 		name:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -2)
 		name:SetText(carrier[1])
-		local flag = block(frame, 18, 18, 22, -7, 0.85, 0.15, 0.15)
+		local flag = block(frame, 14, 14, 16, -9, 0.85, 0.15, 0.15)
 		flag:SetFrameLevel(frame:GetFrameLevel() + 1)
 		y = y - 32 - 10
 		block(column, 77, 16, -18, y, 0.1, 0.1, 0.12)
