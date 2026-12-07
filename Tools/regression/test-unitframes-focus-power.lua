@@ -88,7 +88,7 @@ end
 
 -- A1, A2 and A4 on every form.
 for _, f in ipairs(FORMS) do
-	local env, K, ns, view = Build(f)
+	local env, K, _, view = Build(f)
 	Focus(env, MAGE)
 	local what = f.name
 	assert(view.geometry.form == f.form, what .. ": the focus frame is a " .. f.form .. ", got " .. tostring(view.geometry.form))
@@ -116,7 +116,7 @@ end
 -- A6: live updates, out of combat and in combat, on the slab and on the card.
 for _, f in ipairs({ FORMS[1], FORMS[6] }) do
 	for _, combat in ipairs({ false, true }) do
-		local env, K, ns, view = Build(f)
+		local env, K, _, view = Build(f)
 		local what = f.name .. (combat and ", in combat" or "")
 		if combat then env.SetCombat(true) end
 		local full = Copy(MAGE)
@@ -151,7 +151,7 @@ end
 
 -- A7: in a boss pull the mana is secret; the bar takes it through SetValue and the number comes from UnitPowerPercent.
 for _, f in ipairs({ FORMS[1], FORMS[6] }) do
-	local env, K, ns, view = Build(f)
+	local env, K, _, view = Build(f)
 	Focus(env, MAGE)
 	env._restricted = true
 	Power(env, 1100)
