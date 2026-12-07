@@ -15,15 +15,16 @@ local WIRED = {
 
 -- HIDDEN: rows whose effect Blizzard's layout or Edit Mode owns on a restyled viewer (the module README gives each
 -- row's proof). The tracked buffs' icon size, icons per row and rows (CHIP_ROWS) show on every path: they cap
--- Blizzard's restyled row and size its +N chip.
-local COOLDOWN_ROWS = { "size", "spacing", "columns", "rows", "growth", "wrap" }
+-- Blizzard's restyled row and size its +N chip. The cooldown rows Setup's Edit Mode writer reads to place Blizzard's
+-- rows (PLACED_ROWS) show on every path too; test-settings-effect-cooldowns-editmode.lua judges what they move.
 local HIDDEN = {
-	essential = COOLDOWN_ROWS,
-	utility = COOLDOWN_ROWS,
+	essential = { "columns", "rows", "growth", "wrap" },
+	utility = { "rows", "growth", "wrap" },
 	buffs = { "spacing", "growth", "wrap", "inactive" },
 	bars = { "width", "spacing", "count", "growth", "orientation", "inactive" },
 }
 local CHIP_ROWS = { "buffs.size", "buffs.columns", "buffs.rows" }
+local PLACED_ROWS = { "essential.size", "essential.spacing", "utility.size", "utility.spacing", "utility.columns" }
 
 -- The groups each Display choice restyles. The env's auras can turn secret, as on Forever, so Automatic restyles the
 -- tracked buff icons and bars and mirrors the cooldowns.
@@ -194,6 +195,7 @@ for _, path in ipairs({ "reskin", "auto", "mirror" }) do
 				Expect(result.label, row.key, RESTYLED[path][row.group] and Verdict(result, row.key) or states[row.key], RESTYLED[path][row.group] and "acts" or "shown")
 			end
 			for _, key in ipairs(CHIP_ROWS) do Expect(result.label, key, states[key], "shown") end
+			for _, key in ipairs(PLACED_ROWS) do Expect(result.label, key, states[key], "shown") end
 			local lines = form.bars.line == true
 			Expect(result.label, "bars.fillOpacity", Verdict(result, "bars.fillOpacity"), lines and RESTYLED[path].bars and "disabled" or "acts")
 		end
