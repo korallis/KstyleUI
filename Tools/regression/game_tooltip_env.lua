@@ -12,10 +12,13 @@
 -- Both containers sit where the XML puts them, at BOTTOMRIGHT -9, 85.
 --
 -- GameTooltip is a stub frame, as the client's is, so other modules can parent to it and skin it. It keeps its owner,
--- its unit and its lines. SetOwner clears and closes it. SetUnit writes UnitName(unit), shows it and answers whether
--- there is such a unit, as the client's tooltip data handler does
--- (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:264-306). GetOwner and IsOwned answer from the owner. Hide
--- and FadeOut close it and drop the owner; Show, IsShown, SetPoint and GetPoint are the stub frame's own.
+-- its unit and its lines. SetUnit is Lua in the client, a data accessor (TooltipDataHandler.lua:446-453, 582) whose
+-- processor calls the tooltip's own Hide when there is no unit data and its own Show when there is
+-- (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:264-306). So the stand-in calls self:Hide() and self:Show(),
+-- whatever they are at the time: a test that takes one away sees SetUnit raise, as it does in game. SetOwner, Hide
+-- and FadeOut are engine methods with no Lua definition in wow-ui-source 9dc84f0; they close the frame without going
+-- through its Lua Hide field, so they keep the frame's own hide. GetOwner and IsOwned answer from the owner. Hide and
+-- FadeOut close it and drop the owner; Show, IsShown, SetPoint and GetPoint are the stub frame's own.
 local GT = {}
 
 local function container(env, name)
@@ -27,7 +30,7 @@ end
 
 local function installTooltip(env)
 	local tip = env.CreateFrame("GameTooltip", "GameTooltip", env.UIParent)
-	local show, hide = tip.Show, tip.Hide
+	local hide = tip.Hide
 	hide(tip)
 	tip._lines = {}
 	function tip:SetOwner(owner, anchor)
@@ -43,10 +46,11 @@ local function installTooltip(env)
 	function tip:SetUnit(unit)
 		local name = env.UnitName and env.UnitName(unit)
 		if name == nil then
+			self:Hide()
 			return false
 		end
 		self._unit, self._lines = unit, { name }
-		show(self)
+		self:Show()
 		return true
 	end
 	function tip:AddLine(text)

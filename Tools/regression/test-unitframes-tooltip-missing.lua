@@ -78,7 +78,7 @@ local function hinted(seen)
 	return false
 end
 
--- 0. Positive control for the stand-in: like Blizzard's tooltip data processor (TooltipDataHandler.lua:264-306), its
+-- 0. Positive controls for the stand-in: like Blizzard's tooltip data processor (TooltipDataHandler.lua:264-306), its
 -- SetUnit reaches the tooltip's current Show, and hides the tooltip when there is no unit data.
 do
 	local restore = take({ tip, "Show" })
@@ -88,6 +88,13 @@ do
 	tip:SetOwner(other, "ANCHOR_RIGHT")
 	assert(tip:SetUnit("player") and GT.Shown(tip), "the stand-in's SetUnit shows the unit")
 	assert(tip:SetUnit("boss9") == false and GT.Shown(tip) == nil, "the stand-in's SetUnit hides without unit data")
+	-- SetOwner is an engine method: it closes the tooltip without its Lua Hide, which a test may take away.
+	tip:SetOwner(other, "ANCHOR_RIGHT")
+	tip:SetUnit("player")
+	local restoreHide = take({ tip, "Hide" })
+	tip:SetOwner(other, "ANCHOR_RIGHT")
+	restoreHide()
+	assert(GT.Shown(tip) == nil, "the stand-in's SetOwner closes the tooltip with its Lua Hide taken away")
 	tip:Hide()
 end
 
