@@ -103,7 +103,7 @@ do
 	plain:SetNormalFontObject(env.GameFontHighlightLarge)
 	plain:SetHighlightFontObject(env.GameFontHighlightLarge)
 	W.Enter(plain)
-	local want = Font(env.GameFontHighlightLarge) .. " colour 1,1,1 shadow 0,0,0 offset 1,-1"
+	local want = Font(env.GameFontHighlightLarge) .. " colour 1,1,1,1 shadow 0,0,0,1 offset 1,-1"
 	assert(Look(env, text) == want, "the stub gives a button's label its highlight font's look under the pointer, got " .. Look(env, text))
 end
 

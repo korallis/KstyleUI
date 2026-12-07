@@ -15,6 +15,7 @@
 -- AddonList.xml:121, CommunitiesFrame.xml:304, FriendsFrame.xml:391, Blizzard_LegacySystem.xml:5, LootFrame.xml:117,
 -- GroupLootFrame.xml:292, GameDialog.xml:52, ReadyCheck.xml:16.
 local S = dofile("Tools/regression/skins_env.lua")
+local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
 
 local Windows = { S = S }
 
@@ -1049,16 +1050,6 @@ function build.worldmap(env, B)
 	return map, { show = { map, log }, bounds = { map, log }, maps = { canvas } }
 end
 
--- MenuFont(env, name, shade) -> the Blizzard font object name: FRIZQT__ at 16 in a grey of that shade, with
--- SystemFont_Shadow_Large's black shadow one unit right and down (Blizzard_Fonts_Shared/Shared/Fonts.xml:597-605).
-local function MenuFont(env, name, shade)
-	local font = env[name] or env.CreateFont(name)
-	font:SetFont("Fonts\\FRIZQT__.TTF", 16, "")
-	font:SetTextColor(shade, shade, shade)
-	font:SetShadowColor(0, 0, 0)
-	font:SetShadowOffset(1, -1)
-	return font
-end
 
 -- The game menu (Shared/GameMenuFrame.xml:7): a header and pooled buttons.
 function build.gamemenu(env, B)
@@ -1079,9 +1070,9 @@ function build.gamemenu(env, B)
 		self.Text:SetText(text)
 	end
 	-- MainMenuFrameButtonTemplate (MainMenuFrameTemplates.xml:11-16): each button's normal and highlight fonts are
-	-- GameFontHighlightLarge and its disabled font GameFontDisableLarge, FRIZQT__ at 16 in white and grey
-	-- (FontStyles.xml:172-202, Fonts.xml:488), and its label starts in the normal font.
-	local large, grey = MenuFont(env, "GameFontHighlightLarge", 1), MenuFont(env, "GameFontDisableLarge", 0.5)
+	-- GameFontHighlightLarge and its disabled font GameFontDisableLarge, FRIZQT__ at 16 in white and grey with a black
+	-- shadow (blizzard_fonts.lua), and its label starts in the normal font.
+	local large, grey = Fonts.Make(env, "GameFontHighlightLarge"), Fonts.Make(env, "GameFontDisableLarge")
 	local buttons, active = {}, 0
 	-- AddButton(self, label, isDisabled) takes the next pooled button, as MainMenuFrameMixin:AddButton does each time
 	-- the menu builds its list: it clears the button's OnEnter and OnLeave scripts and sets whether it is enabled.
@@ -2296,8 +2287,12 @@ function build.readycheck(env, B)
 end
 
 -- Build(key, env, B) -> frame, parts for one window of Windows.LIST.
+-- The stand-in text takes GameFontNormal (skins_env's B.text) or GameFontNormalSmall as its template, so both are made
+-- first.
 function Windows.Build(key, env, B)
 	local builder = assert(build[key], "no stand-in window " .. tostring(key))
+	Fonts.Make(env, "GameFontNormal")
+	Fonts.Make(env, "GameFontNormalSmall")
 	local frame, parts = builder(env, B)
 	parts = parts or {}
 	parts.show = parts.show or { frame }
