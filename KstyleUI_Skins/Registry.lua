@@ -215,12 +215,27 @@ local function Shown(frame)
 	return not IsSecret(shown) and shown == true
 end
 
+local function Visible(name)
+	local frame = _G[name]
+	if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then
+		return false
+	end
+	local visible = frame:IsVisible()
+	return not IsSecret(visible) and visible == true
+end
+
 local function WindowOpen(def)
-	if not def.frame then
+	if not def.frame or Visible(def.frame) then
 		return true
 	end
-	local visible = _G[def.frame]:IsVisible()
-	return not IsSecret(visible) and visible == true
+	if type(def.metrics) == "table" then
+		for _, name in ipairs(def.metrics) do
+			if Visible(name) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function Apply(def)
