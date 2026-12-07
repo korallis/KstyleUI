@@ -568,7 +568,7 @@ function Window:PlaceSlots(section)
 		return
 	end
 	local size, spacing, growth, height = geometry.size, geometry.spacing, geometry.growth, geometry.height
-	local list, stripes = geometry.list, geometry.stripes
+	local stripes = geometry.stripes
 	local step = height + spacing
 	local cols, rows = section.cols, section.rows
 	section.grid:ClearAllPoints()
@@ -584,9 +584,7 @@ function Window:PlaceSlots(section)
 			button:SetPoint("TOPLEFT", section.grid, "TOPLEFT", x, y)
 			button:SetShown(row >= first and row <= last)
 		end
-		if list then
-			Slot.SetStripe(slot, stripes and i % 2 == 0)
-		end
+		Slot.SetStripe(slot, stripes and i % 2 == 0)
 	end
 end
 
