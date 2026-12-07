@@ -734,3 +734,4 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv[1:]))
     except KeyboardInterrupt:
         sys.exit(130)
+# diag: touch the runner so the Windows jobs run (throwaway branch, never merged).
