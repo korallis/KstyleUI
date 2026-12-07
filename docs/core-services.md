@@ -15,8 +15,9 @@ The core addon's service files in `Core/` carry no comments beyond their first l
 
 | Name | Behaviour |
 | --- | --- |
-| `KstyleUI.Call(fn, ...) -> ok, ...` | Runs `fn`. An error goes to `geterrorhandler()`, is counted and is logged to the devlog. Use it where one failure must not stop the next caller. In the game `xpcall` passes the arguments, so `Call` allocates nothing. Plain Lua 5.1 in CI falls back to a closure. |
+| `KstyleUI.Call(fn, ...) -> ok, ...` | Runs `fn`. An error goes to `geterrorhandler()`, is counted and is logged to the devlog, followed by an `at <trace>` line when the stack holds KstyleUI code. Use it where one failure must not stop the next caller. In the game `xpcall` passes the arguments, so `Call` allocates nothing. Plain Lua 5.1 in CI falls back to a closure. |
 | `KstyleUI.ErrorCount() -> number` | Errors that `Call` caught since login. `/kstyle test` fails when it is above 0. |
+| `KstyleUI.LastErrorTrace() -> string or nil` | Where the last error `Call` caught happened: up to six `folder/file.lua:line` places from `debugstack`, the throw first, joined by ` < `. A place counts only when its frame's source is `Interface/AddOns/<folder>/<path>.lua` for one of KstyleUI's own 18 folders, with a path of letters, digits, underscores and slashes only, as every shipped file has, so another addon's path or a file name holding a hyphen, a space or `..` does not show; `Call`'s own frames in `Init.lua` are left out. It never holds the error's text. The file names come from the stack and are not checked against the shipped files, so a chunk that another addon names as a KstyleUI file in that shape would show under that name. It is set once the client's error handler returns, so an error caught inside that handler cannot replace it. Nil when the client has no `debugstack`, the stack is secret, reading it throws or it holds no KstyleUI frame. |
 | `KstyleUI.Print(message)` | Prints `KstyleUI: <message>` to chat. |
 
 ## Locale
@@ -78,6 +79,7 @@ When `owner` is a module name from `Features.modules`, `Register` raises an erro
 | `IsEnabled(name) -> boolean` | True when the module is registered and its switch is on in the active profile. Raises an error for a name that is not in `Features.modules`. |
 | `IsRunning(name) -> boolean` | True between a successful `Enable` and the next `Disable`. |
 | `HasFailed(name) -> boolean` | True when the last `Enable` raised an error. `Disable` ran to clean up. |
+| `FailureTrace(name) -> string or nil` | While `HasFailed(name)`, the `LastErrorTrace()` of the error that stopped its `Enable`; the load check's copied report shows it. Nil otherwise. |
 | `Enable(name)`, `Disable(name)` | Set the switch in the active profile, then start or stop the module. In combat the change waits for `Combat.Queue`. Before `PLAYER_LOGIN` only the switch changes. |
 | `List() -> { name, ... }` | Registered modules in registration order. |
 | `NeedsReload() -> boolean` | True after a `reskin` module was turned off. |
