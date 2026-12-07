@@ -254,8 +254,15 @@ function Effect.Snapshot(env, observe)
 	return { lines = lines }
 end
 
--- Mismatch(a, b, limit, sides) -> the lines one snapshot holds more often than the other, at most limit of them, and
--- the whole count. Lines carry no sibling index, so pooled frames that swapped places compare equal.
+-- Clip(line) -> the line, its middle cut when it is long: a line names the object first and ends with its state,
+-- animations and text, the fields that say what it draws, while its anchors fill the middle.
+local function Clip(line)
+	if #line <= 240 then return line end
+	return line:sub(1, 120) .. " ... " .. line:sub(-115)
+end
+
+-- Mismatch(a, b, limit, sides) -> the lines one snapshot holds more often than the other, at most limit of them, each
+-- clipped, and the whole count. Lines carry no sibling index, so pooled frames that swapped places compare equal.
 function Effect.Mismatch(a, b, limit, sides)
 	sides = sides or { "live only:", "reload only:" }
 	local out, count = {}, 0
@@ -263,7 +270,7 @@ function Effect.Mismatch(a, b, limit, sides)
 		for line, n in pairs(from.lines) do
 			if (to.lines[line] or 0) < n then
 				count = count + 1
-				if #out < (limit or 4) then out[#out + 1] = side .. " " .. line:sub(1, 240) end
+				if #out < (limit or 4) then out[#out + 1] = side .. " " .. Clip(line) end
 			end
 		end
 	end

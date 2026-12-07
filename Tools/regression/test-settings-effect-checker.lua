@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; its report keeps the state at the end of a long line.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -62,6 +62,17 @@ for _, case in ipairs(CASES) do
 		problems[#problems + 1] = label .. (draws and ": reads as nothing" or ": reads as drawn: " .. table.concat(lines, "; "))
 	end
 end
+-- A report names what a line draws even when its anchors make it long: the cooldown's state ends its line.
+local cooldown
+for _, case in ipairs(CASES) do
+	if case[1]:find("cooldown", 1, true) then cooldown = case end
+end
+assert(cooldown, "the cooldown case is gone")
+local report = table.concat((Effect.Mismatch(Drawn(cooldown[3]), bare, 99)), "\n")
+if not report:find("Cooldown=(", 1, true) then
+	problems[#problems + 1] = "a long line's report leaves out the state that draws: " .. report
+end
+
 -- A holder whose child draws keeps its own line, which says where it sits: the child's line names the holder by path,
 -- so moving the holder alone shows only there.
 local _, moved = Effect.Mismatch(Drawn(DrawingChild), Drawn(function(env, holder)
