@@ -175,6 +175,39 @@ for body = 20, 35 do
 	assert(bodies[body], "the compact plate sweep reached a " .. body .. "-unit body")
 end
 
+-- A2 with the power bar above the health bar: the number's box stays inside the glass, and on a compact plate or a
+-- card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact
+-- plate's box ran 2 units above the glass and a 35-unit card's stayed behind with the health bar.
+local function NumberOverHealth(env, view, g, what)
+	local box, bar, glass = g.powerText, g.power, g.glass
+	assert(bar.y < g.health.y and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the bar sits above the health bar and the number shows")
+	assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
+		.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
+	if g.compact or g.form == "card" then
+		local mid = box.y + box.h / 2
+		assert(mid >= bar.y - 1e-6 and mid <= bar.y + bar.h + 1e-6, what .. ": the number's centre " .. mid .. " lies on the bar, " .. bar.y .. " to " .. bar.y + bar.h)
+	end
+end
+
+-- Every height from 24 to 100 units. A full plate 56 to 74 units tall has no room for the mana row under its name and
+-- track and drops the bar (to 76 on staging); every other height must show it.
+for _, f in ipairs({ { style = "medallions", form = "plate" }, { style = "frames", form = "plate" }, { style = "frames", form = "column" } }) do
+	local env, K, _, view = Build({ frames = f.style == "frames", writes = { ["focus.style"] = f.form, ["focus.powerAbove"] = true } })
+	Focus(env, MAGE)
+	for height = 24, 100 do
+		K.Layout.Set("unitframes.focus", "height", height)
+		env.RunTimers()
+		local g = view.geometry
+		local what = f.style .. " " .. g.form .. " " .. height .. " units tall, power above health"
+		if g.power then
+			NumberOverHealth(env, view, g, what)
+		else
+			assert(g.form == "plate" and not g.compact and height >= 56 and height <= 74, what .. ": the power bar shows")
+		end
+	end
+	NoErrors(env, K, f.style .. " " .. f.form .. " power above health")
+end
+
 -- A6: live updates, out of combat and in combat, on the slab and on the card.
 for _, f in ipairs({ FORMS[1], FORMS[6] }) do
 	for _, combat in ipairs({ false, true }) do

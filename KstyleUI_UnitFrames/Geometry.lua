@@ -252,6 +252,11 @@ local function NumberBox(out, s, scale, x, w)
 	return Rect(x, y, w, h)
 end
 
+local function NumberColumn(power, s, scale)
+	local w = min(Format.ColumnWidth(s.powerText, Size(s, "power", scale)), max(0, power.w - 2 * COMPACT_PAD))
+	return power.x + power.w - COMPACT_PAD - w, w
+end
+
 local function Compact(out, s, scale, left, right, height)
 	local ix, iw = left + COMPACT_PAD, right - left - 2 * COMPACT_PAD
 	local top, bottom = COMPACT_PAD, height - COMPACT_PAD
@@ -262,9 +267,8 @@ local function Compact(out, s, scale, left, right, height)
 	if powerH > 0 then
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
 		if BarNumber(s) then
-			local w = min(Format.ColumnWidth(s.powerText, Size(s, "power", scale)), max(0, iw - 2 * COMPACT_PAD))
-			out.powerText = NumberBox(out, s, scale, textRight - w, w)
-			textRight, room = textRight - w - GAP, room - w - GAP
+			local x, w = NumberColumn(out.power, s, scale)
+			textRight, room = x - GAP, room - w - GAP
 		end
 	end
 	local healthCol = Column(s, s.healthText, Size(s, "health", scale), room)
@@ -810,7 +814,9 @@ end
 local function PowerLane(out, s, scale)
 	if out.form == "line" or out.powerText or not (out.power and BarNumber(s)) then return end
 	local power = out.power
-	out.powerText = NumberBox(out, s, scale, power.x + TEXT_GAP, max(0, power.w - 2 * TEXT_GAP))
+	local x, w = power.x + TEXT_GAP, max(0, power.w - 2 * TEXT_GAP)
+	if out.compact and out.form == "plate" then x, w = NumberColumn(power, s, scale) end
+	out.powerText = NumberBox(out, s, scale, x, w)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
@@ -867,8 +873,8 @@ function Geometry.Frame(s, width, height, fontScale)
 		out.glass = Rect(0, 0, width, height)
 		out.panel = Rect(0, 0, width, height)
 		lumen(out, s, width, height, scale)
-		PowerLane(out, s, scale)
 		PowerAbove(out, s)
+		PowerLane(out, s, scale)
 		Marker(out, s)
 		return out
 	end
@@ -882,8 +888,8 @@ function Geometry.Frame(s, width, height, fontScale)
 		Badge(out, s)
 		Full(out, s, scale, height)
 	end
-	PowerLane(out, s, scale)
 	PowerAbove(out, s)
+	PowerLane(out, s, scale)
 	Marker(out, s)
 	return out
 end
