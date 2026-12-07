@@ -191,8 +191,8 @@ local function Inset(region, skin, inset)
 end
 
 local function TileLook(tile)
-	local framed, _, _, _, border, dispel = AppliedTiles(tile.plate)
-	return tile.kind == "debuffs" and framed, border, dispel
+	local framed, _, _, crop, border, dispel = AppliedTiles(tile.plate)
+	return tile.kind == "debuffs" and framed, border, dispel, crop
 end
 
 local function FrameParts(tile)
@@ -232,7 +232,7 @@ end
 local function LayoutTile(tile)
 	local skin = tile.skin
 	local px = K.Scale.Pixel(1) / Widgets.ScaleFactor(skin)
-	local framed, border = TileLook(tile)
+	local framed, border, _, cropped = TileLook(tile)
 	local bare = not border
 	local ringed = not (bare or framed)
 	for i, ring in ipairs(tile.rings) do
@@ -244,7 +244,7 @@ local function LayoutTile(tile)
 	if tile.dispel then Inset(tile.dispel, skin, tile.kind == "buffs" and -2 * px or px) end
 	local inset = framed and FRAME_ICON_LINES * Widgets.Border(skin) or px * #tile.rings
 	Inset(tile.icon, skin, bare and 0 or inset)
-	local crop = Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop") / 100 or 0
+	local crop = (cropped or 0) / 100
 	if crop ~= tile.crop then
 		tile.crop = crop
 		local edge = 0.5 - (0.5 - ICON_CROP) * (1 - 2 * crop)

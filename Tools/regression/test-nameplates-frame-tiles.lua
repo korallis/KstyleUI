@@ -1,4 +1,4 @@
--- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. The engine's tint and visibility hold through every switch order (dispel colour, border, tiles); a switch while aura data is secret waits for it to be readable, the layout keeping the buttons' size in both directions, a batch built meanwhile matching them, and the whole plate (slots, enemy buffs on a plate without debuffs, stacking bounds) restyling once readable; enemy buffs keep Icon size; off again, the ring tile comes back as it was and later restyles leave the rim alone; Frames draws the same tile; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
+-- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. The engine's tint and visibility hold through every switch order (dispel colour, border, tiles); a switch while aura data is secret waits for it to be readable, the layout keeping the buttons' size in both directions, a batch built meanwhile matching their size, shape, border, dispel binding and crop, and the whole plate (slots, enemy buffs on a plate without debuffs, stacking bounds) restyling once readable; enemy buffs keep Icon size; off again, the ring tile comes back as it was and later restyles leave the rim alone; Frames draws the same tile; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
 local N = dofile("Tools/regression/nameplates_env.lua")
 
 local ICON_MASK = "Interface\\AddOns\\KstyleUI\\Media\\Textures\\SocketMask.png"
@@ -321,6 +321,25 @@ do
 	cenv.RunTimers()
 	assert(#cgroup.frames[1]._aura.dispel == 0 and #cfresh._aura.dispel == 0 and Shown(Tile(cfresh).rim) == 0, "and both batches let it go once readable")
 	NoErrors(cenv, CK, "border while secret")
+
+	local renv, RK, rns = N.New()
+	N.Add(renv, "nameplate1")
+	local rgroup = rns.Plates.Get("nameplate1").auras._groups.debuffs
+	local function Rows(frame)
+		local coords = N.Last(frame._aura.icon, "SetTexCoord")
+		return coords[3], coords[4]
+	end
+	local top = Rows(rgroup.frames[1])
+	renv._aurasSecret = true
+	RK.Options.Write("Nameplates", "debuffs.cropped", true)
+	rgroup.provider:CreateFrameBatch()
+	local rfresh = rgroup.frames[#rgroup.frames]
+	assert(Rows(rfresh) == top and rfresh:GetHeight() == 22 and rgroup.layout.elementHeight == 22, "a batch built while Cropped icons waits keeps its siblings' crop and height")
+	renv._aurasSecret = false
+	renv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	renv.RunTimers()
+	assert(Rows(rfresh) > top and Rows(rgroup.frames[1]) == Rows(rfresh) and rfresh:GetHeight() < 22 and rgroup.layout.elementHeight == rfresh:GetHeight(), "and both batches crop together once readable")
+	NoErrors(renv, RK, "crop while secret")
 
 	local kenv, KK, kns = N.New()
 	KK.Options.Write("Nameplates", "debuffs.enabled", false)
