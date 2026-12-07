@@ -8,6 +8,7 @@ local Quests = dofile("Tools/regression/quests_fake.lua")
 local Measure = dofile("Tools/regression/databars_env.lua")
 local M = dofile("Tools/regression/minimap_env.lua")
 local Windows = dofile("Tools/regression/skins_windows.lua")
+local ButtonFonts = dofile("Tools/regression/skins_button_fonts.lua")
 
 local REPLAYS = 4
 local STUB = "@Tools/regression/stubs/wow.lua"
@@ -40,8 +41,8 @@ local SCRIPTS = {
 -- the object it is hooked on, the setters its hook may call and how often each per replayed call; on any other type,
 -- and through any other setter, that hook may write nothing.
 local CEILINGS = {
-	["Core/Skin.lua"] = { OnClick = 2, OnDisable = 6, OnEnable = 6, OnEnter = 30, OnHide = 1, OnLeave = 30, OnMouseDown = 6, OnMouseUp = 6, OnShow = 224, SetAlpha = 1, SetChecked = 2, SetColorTexture = 1, SetTabSelected = 5, SetVertexColor = 1,
-		why = "a hushed texture answers each owner alpha or recolour once (texture alpha is one value); skinned buttons, tabs and check boxes repaint on each hover, press, enable and check; a skinned window re-places its metrics each time it shows, and the trainer relays out its list" },
+	["Core/Skin.lua"] = { OnClick = 2, OnDisable = 6, OnEnable = 6, OnEnter = 30, OnHide = 1, OnLeave = 30, OnMouseDown = 6, OnMouseUp = 6, OnShow = 224, SetAlpha = 1, SetChecked = 2, SetColorTexture = 1, SetTabSelected = 6, SetVertexColor = 1,
+		why = "a hushed texture answers each owner alpha or recolour once (texture alpha is one value); skinned buttons, tabs and check boxes repaint on each hover, press, enable and check, and a tab system's selection, which gives the tab a new normal font (TabSystemTemplates.lua:65), has the skin put its own font back once (Style.lua); a skinned window re-places its metrics each time it shows, and the trainer relays out its list" },
 	["Core/Widgets/Base.lua"] = { OnSizeChanged = 7,
 		why = "a region placed against another addon's frame through Widgets.Point is placed again on each OnSizeChanged" },
 	["Core/Widgets/StatusBar.lua"] = { OnSizeChanged = 12,
@@ -78,8 +79,8 @@ local CEILINGS = {
 		why = "SyncQuestie keeps the two trackers in step on each Questie and tracker update" },
 	["KstyleUI_Skins/Registry.lua"] = { OnShow = 224,
 		why = "a skinned window re-places its metrics each time it shows" },
-	["KstyleUI_Skins/Style.lua"] = { OnShow = 224, SetFontObject = 1, SetStatusBarColor = 1, SetTextColor = 1,
-		why = "a skinned window re-places its metrics each time it shows, and swept text and bars follow the owner's font and colour each call" },
+	["KstyleUI_Skins/Style.lua"] = { OnShow = 224, SetDisabledFontObject = 1, SetFontObject = 1, SetHighlightFontObject = 1, SetNormalFontObject = 1, SetStatusBarColor = 1, SetTextColor = 1,
+		why = "a skinned window re-places its metrics each time it shows, swept text and bars follow the owner's font and colour each call, and a button's state font Blizzard sets (a tab's on each selection) is put back to the skin's once" },
 	["KstyleUI_Skins/Tracker.lua"] = { EndLayout = 18, OnEnter = 3, OnLeave = 3, SetAlpha = 1, SetCollapsed = 1, SetFontObject = 1, SetHeader = 2, SetText = 2, UpdateHeaderPosition = 2, UpdateHighlight = 2,
 		why = "the tracker restyles its lines, headers and highlights after each Blizzard layout, text and hover" },
 }
@@ -427,6 +428,9 @@ do
 			for _, spec in ipairs(Windows.LIST) do
 				local _, parts = Windows.Build(spec.key, e, B)
 				shown[#shown + 1] = parts.show
+			end
+			for _, spec in ipairs(Windows.LIST) do
+				ButtonFonts.Dress(e, spec.key, B.made)
 			end
 		end,
 	})

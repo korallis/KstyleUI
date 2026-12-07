@@ -28,6 +28,7 @@ local CONFIGURATOR_BUTTONS = { "backbutton", "resetbutton", "submitbutton" }
 local BADGE = { button = 24, inset = 3, chip = "gapSmall", noteDrop = 7, v2Title = 43 }
 local BANNERS = { "ZoneTextFrame", "SubZoneTextFrame" }
 local OPTION_WIDGET = "RXPV2GuideConfiguratorOption"
+local skinOn = Skins.StillOn(KEY)
 local RXP_MARGIN = 4
 local GUTTER_GAP = "gapTiny"
 local HEADER_OVERLAP = 9
@@ -829,6 +830,7 @@ end
 local function Button(button)
 	if IsTable(button) and type(button.GetRegions) == "function" and not Skin.IsSkinned(button, "Button") then
 		Skin.Strip(button, { children = RXP_ART })
+		Style.Own(button, skinOn)
 		Kit.Button(button)
 	end
 end

@@ -316,6 +316,7 @@ local function OnSetting(_, module, key, value)
 		end
 		return
 	end
+	ns.Style.SyncButtonFonts()
 	if value == true then
 		Switch(def, true)
 		Arm(def)
@@ -365,6 +366,7 @@ function Skins.Start()
 			K.Widgets.ReloadPrompt(L["Reload to apply the window spacing choice."])
 		end
 		ns.Style.RestyleAll()
+		ns.Style.SyncButtonFonts()
 		for _, def in ipairs(order) do
 			Switch(def, Skins.IsOn(def.key))
 			if applied[def.key] and type(def.OnSetting) == "function" then
@@ -380,6 +382,7 @@ function Skins.Start()
 		Switch(def, Skins.IsOn(def.key))
 	end
 	ArmAll()
+	ns.Style.SyncButtonFonts()
 end
 
 function Skins.Stop()
@@ -388,4 +391,5 @@ function Skins.Stop()
 	for _, def in ipairs(order) do
 		Switch(def, false)
 	end
+	ns.Style.SyncButtonFonts()
 end
