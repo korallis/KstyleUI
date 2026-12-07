@@ -1420,7 +1420,7 @@ local function KindRows(schema, kind)
 		options = isPlayer and CHOICES.portraitStylePlayer or CHOICES.portraitStyle,
 	}, portraitOn)
 	local function customImage(s)
-		return portraitOn(s) and s.portraitStyle == "custom"
+		return isPlayer and portraitOn(s) and s.portraitStyle == "custom"
 	end
 	if isPlayer then
 		schema[#schema + 1] = Note(kind, L["Put a square PNG named Portrait.png, 256 by 256 pixels (128 or 512 work too), in %s, then type /reload. If it still does not show, restart the game. Until the game finds the picture, your usual portrait shows."]:format(Settings.PORTRAIT_FOLDER), customImage)

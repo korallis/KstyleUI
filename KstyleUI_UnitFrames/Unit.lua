@@ -987,21 +987,22 @@ local function PortraitArt(texture, unit, s)
 	end
 end
 
+local function ClearImages(view)
+	if view.portrait.overImage then K.Widgets.PortraitImage(view.portrait, view.mask, nil) end
+	local medallion = view.medallion
+	if medallion and medallion.portrait.overImage then medallion:SetImage(nil) end
+end
+
 function Unit.Image(view, s)
-	local file = s.portrait ~= false and s.portraitStyle == "custom" and ns.Settings.PORTRAIT_IMAGE or nil
-	local medallion, portrait = nil, view.portrait
-	if ns.Settings.MEDAL[view.form] then
-		medallion = view.medallion
-		portrait = medallion and medallion.portrait
-	end
-	if not portrait or not (file or portrait.overImage) then
+	if not (s.portrait ~= false and s.portraitStyle == "custom") then
+		ClearImages(view)
 		return
 	end
-	local image
-	if medallion then
-		image = medallion:SetImage(file)
-	else
-		image = K.Widgets.PortraitImage(portrait, view.mask, file)
+	local file, image = ns.Settings.PORTRAIT_IMAGE, nil
+	if not ns.Settings.MEDAL[view.form] then
+		image = K.Widgets.PortraitImage(view.portrait, view.mask, file)
+	elseif view.medallion then
+		image = view.medallion:SetImage(file)
 	end
 	if image then Unit.Crop(image, s, 0, 1, 0, 1) end
 end
@@ -1011,10 +1012,9 @@ function Unit.Portrait(view, unit)
 		ns.Slab.Portrait(view, unit)
 		return
 	end
-	if not view.s.portrait then
-		return
+	if view.s.portrait then
+		PortraitArt(view.portrait, unit, view.s)
 	end
-	PortraitArt(view.portrait, unit, view.s)
 	Unit.Image(view, view.s)
 end
 

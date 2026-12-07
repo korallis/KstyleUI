@@ -1,4 +1,4 @@
--- test-unitframes-custom-portrait.lua: the player's Custom image portrait style (DC-20261207-8). Only the player frame offers it, with a note that says where the file goes; another frame's saved custom value falls back to Character portrait. Under Birg's thin-line frames, the Medallions slab and Frames, the picture draws on its own texture over the usual portrait, through the same mask, so the bust or 2D portrait still draws underneath when the file is missing. Mirror portrait and Portrait zoom crop it (and show under Medallions only for it), a portrait update keeps it, a dead player's picture greys with the bust, switching the style off hides and clears it, nothing is made while it is off, and a frame shown again after a change made while hidden draws it.
+-- test-unitframes-custom-portrait.lua: the player's Custom image portrait style (DC-20261207-8). Only the player frame offers it, with a note that says where the file goes; another frame's saved custom value falls back to Character portrait. Under Birg's thin-line frames, the Medallions slab and Frames, the picture draws on its own texture over the usual portrait, through the same mask, so the bust or 2D portrait still draws underneath when the file is missing. Mirror portrait and Portrait zoom crop it (and show under Medallions only for it), a portrait update keeps it, a dead player's picture greys with the bust, a file SetTexture reports missing leaves the layer hidden, switching the style or Portrait off hides and clears it on the disc and the flat portrait alike, nothing is made while it is off, a frame shown again after a change made while hidden draws it, and a first choice or a Plate to Standard change made in combat shows it once combat ends, with nothing the game blocks.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -88,6 +88,11 @@ do
 	K.Options.Write("UnitFrames", "player.portrait", false)
 	assert(not note.showWhen(settings) and not mirror.showWhen(settings), "Portrait off hides the note and the crop rows")
 	K.Options.Write("UnitFrames", "player.portrait", true)
+	settings.target.portraitStyle = "custom"
+	K.Options.Write("UnitFrames", "edit", "target")
+	assert(not K.Options.Row("UnitFrames", "target.portraitMirror").showWhen(settings) and not K.Options.Row("UnitFrames", "target.portraitZoom").showWhen(settings),
+		"a saved custom value on the target shows no crop rows under Medallions, since the target's disc keeps its bust")
+	settings.target.portraitStyle = nil
 	NoErrors(env, K, "settings")
 end
 
@@ -134,6 +139,13 @@ for _, form in ipairs({ "line", "slab" }) do
 
 	Write("player.portraitStyle", "portrait")
 	assert(not image:IsShown() and image:GetTexture() == nil and m.portrait:GetTexture() == BUST, form .. ": Character portrait hides and clears the picture")
+
+	local setTexture = image.SetTexture
+	rawset(image, "SetTexture", function(self, file, ...) setTexture(self, file, ...) return file == nil end)
+	Write("player.portraitStyle", "custom")
+	assert(not image:IsShown() and m.portrait:GetTexture() == BUST, form .. ": a file SetTexture reports missing leaves the layer hidden over the bust")
+	Write("player.portraitStyle", "portrait")
+	rawset(image, "SetTexture", nil)
 
 	local button = view.button
 	button:Hide()
@@ -189,13 +201,64 @@ do
 	local c = Coords(image)
 	assert(Near(c[1], 0.9) and Near(c[2], 0.1) and Near(c[3], 0.1) and Near(c[4], 0.9), "Frames: Mirror portrait and Portrait zoom crop the picture")
 	Write("player.portrait", false)
-	assert(not image:IsVisible(), "Frames: Portrait off hides the picture with the portrait")
+	assert(not image:IsShown() and image:GetTexture() == nil, "Frames: Portrait off hides and clears the picture")
 	Write("player.portrait", true)
-	assert(image:IsVisible(), "Frames: Portrait on brings it back")
+	assert(image:IsVisible() and image:GetTexture() == IMAGE, "Frames: Portrait on brings it back")
 	Drawn(ns, "Frames, Custom image")
 	Write("player.portraitStyle", "class")
 	assert(not image:IsShown() and image:GetTexture() == nil, "Frames: Class icon hides and clears the picture")
+	Write("player.portraitStyle", "custom")
+	K.Options.Write("HudStyle", "style", "medallions")
+	env.RunTimers()
+	local disc = view.medallion.portrait.overImage
+	assert(disc and disc:IsShown() and disc:GetTexture() == IMAGE, "Medallions after Frames: the disc wears the picture")
+	Write("player.portraitStyle", "portrait")
+	assert(not disc:IsShown() and image:GetTexture() == nil and not image:IsShown(), "Character portrait clears the picture on the disc and on the hidden flat portrait")
 	NoErrors(env, K, "Frames")
+end
+
+-- First choice in combat, and a form change in combat, on fresh frames: Birg's line and the slab.
+for _, form in ipairs({ "line", "slab" }) do
+	for _, case in ipairs({ "first", "form" }) do
+		local env, K, ns = New()
+		local function Write(key, value)
+			K.Options.Write("UnitFrames", key, value)
+			env.RunTimers()
+		end
+		Write("lineFrames", form == "line")
+		if case == "form" then
+			Write("player.style", "plate")
+			Write("player.portraitStyle", "custom")
+		end
+		U.Lockdown(env, ns)
+		env.SetCombat(true)
+		if case == "first" then Write("player.portraitStyle", "custom") else Write("player.style", "column") end
+		env.SetCombat(false)
+		env.RunTimers()
+		local view = ns.Frames.Get("player").views[1]
+		local what = form .. ", " .. (case == "first" and "Custom image first chosen in combat" or "Plate to Standard in combat")
+		assert(view.form == form, what .. ": the player's frame is a " .. form .. " frame")
+		local m = view.medallion
+		local image = m.portrait.overImage
+		assert(m.portrait:GetTexture() == BUST, what .. ": the bust is painted once combat ends, with no portrait event")
+		assert(image and image:IsShown() and image:GetTexture() == IMAGE, what .. ": the picture shows once combat ends, with no portrait event")
+		assert(not m:IsProtected() and not image:GetParent():IsProtected(), what .. ": the picture's owner is an open frame, so the client lets it be anchored in combat")
+		assert(#env._blockedAnchors == 0, what .. ": nothing the game blocks, the first " .. tostring(env._blockedAnchors[1]))
+		if case == "first" then
+			Drawn(ns, what)
+		else
+			-- Only the disc: on staging the slab's panel and power already draw nothing after this change in combat.
+			assert(#Undrawn(m, {}) == 0, what .. ": the disc's textures draw")
+		end
+		-- Positive control on the picture's real owner: were it protected, the model would record anchoring the picture.
+		local fresh = K.Widgets.Medallion(view.parent)
+		W.Lockdown(env, { fresh })
+		env.SetCombat(true)
+		fresh:SetImage(IMAGE)
+		env.SetCombat(false)
+		assert(#env._blockedAnchors > 0, what .. ": the model records the picture anchored on a protected owner")
+		NoErrors(env, K, what)
+	end
 end
 
 -- The settings window: the note under Portrait style, and the preview's disc wearing the picture.

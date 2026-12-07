@@ -192,7 +192,7 @@ function Widgets.PortraitImage(portrait, mask, file)
 		if image and image.file then
 			image:SetTexture(nil)
 			image:Hide()
-			image.file = nil
+			image.file, image.missing = nil, nil
 		end
 		return nil
 	end
@@ -204,8 +204,12 @@ function Widgets.PortraitImage(portrait, mask, file)
 		portrait.overImage = image
 	end
 	if image.file ~= file then
-		image:SetTexture(file)
-		image.file = file
+		local set = image:SetTexture(file)
+		image.file, image.missing = file, set == false
+	end
+	if image.missing then
+		image:Hide()
+		return nil
 	end
 	image:SetTexCoord(0, 1, 0, 1)
 	image:Show()
