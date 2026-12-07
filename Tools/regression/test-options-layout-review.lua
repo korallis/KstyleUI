@@ -75,6 +75,33 @@ layout.ResetAll()
 env.RunTimers()
 map.Refresh = refresh
 assert(redraws == 1, "one Reset All redraws the map once, not " .. redraws .. " times")
+
+-- A restyle of the shown map is a style pass: it draws the boxes it last measured again, at the current scale and
+-- theme, and reads no layout, so the preview's fit, which restyles after each redraw, measures the layout once.
+local shownBoxes, points = 0, 0
+for _, b in ipairs(map.boxes) do
+	if b:IsShown() then shownBoxes = shownBoxes + 1 end
+end
+local firstBox = map.boxes[1]
+local setPoint = firstBox.SetPoint
+firstBox.SetPoint = function(...)
+	points = points + 1
+	return setPoint(...)
+end
+local layoutRect, shownReads = layout.Rect, 0
+layout.Rect = function(...)
+	shownReads = shownReads + 1
+	return layoutRect(...)
+end
+map:Restyle()
+layout.Rect, firstBox.SetPoint = layoutRect, setPoint
+local restyledBoxes = 0
+for _, b in ipairs(map.boxes) do
+	if b:IsShown() then restyledBoxes = restyledBoxes + 1 end
+end
+assert(map:IsVisible() and shownBoxes > 20, "the map shows the review's boxes, shows " .. shownBoxes)
+assert(points > 0 and restyledBoxes == shownBoxes, "a restyle of the shown map draws its boxes again")
+assert(shownReads == 0, "a restyle of the shown map reads no layout, read " .. shownReads .. " rects")
 account.optionsPreviewAll = false
 K.Options.Open("About")
 K.Options.Open("Elements")
