@@ -125,6 +125,8 @@ local function Order(env)
 	return out
 end
 
+E.Order = Order
+
 -- Check(results, candidates, done) prints the report lines when asked, fails on every problem and on a candidate no
 -- context judged, and prints done.
 function E.Check(results, candidates, done, extra)

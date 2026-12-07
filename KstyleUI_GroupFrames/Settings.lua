@@ -183,6 +183,17 @@ local function TextSlotRows(schema)
 	moreRows(schema)
 end
 
+local function SortFollowsClassFirst(settings, kind)
+	local sort = settings[kind]
+	if kind == "raid" then return sort.sortBy == "GROUP" and sort.merge ~= true end
+	return sort.sortBy == "INDEX" or sort.sortBy == "NAME"
+end
+
+local function ClassFirstSorts(settings, kind)
+	local sort = settings.sort
+	return sort.classFirst == true and (sort.classFirstIn == "BOTH" or sort.classFirstIn == kind:upper()) and SortFollowsClassFirst(settings, kind)
+end
+
 function Settings.Schema(includeText)
 	if Settings.schema then
 		if includeText then TextSlotRows(Settings.schema) end
@@ -560,17 +571,22 @@ function Settings.Schema(includeText)
 			Options({ { "reaction", L["Friendly colour"] }, { "raid", L["Like the raid frames"] } }), { showWhen = boss }))
 		Extra("boss.", boss)
 		add({ type = "header", label = L["Class order"] })
-		add(Toggle("sort.classFirst", L["Sort by class first"], L["Sorts each group's members by the class order below; role order still comes first."]))
-		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, { showWhen = Is("sort.classFirst", true) }))
-		local ordered = function(settings) return settings.sort.classFirst or settings.raid.sortBy == "CLASS" end
+		local function ClassFirstSortsAny(settings) return ClassFirstSorts(settings, "party") or ClassFirstSorts(settings, "raid") end
+		add(Toggle("sort.classFirst", L["Sort by class first"], L["Sorts each group's members by the class order below; role order still comes first."],
+			{ disableWhen = function(settings) return settings.sort.classFirst == true and not ClassFirstSortsAny(settings) end }))
+		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, { showWhen = Is("sort.classFirst", true),
+			disableWhen = function(settings) return not (SortFollowsClassFirst(settings, "party") or SortFollowsClassFirst(settings, "raid")) end }))
+		local ordered = function(settings)
+			return settings.raid.sortBy == "CLASS" or ClassFirstSorts(settings, "raid") or (ClassFirstSorts(settings, "party") and settings.sort.partyOwn ~= true)
+		end
 		for i = 1, #classes do
 			add(Dropdown("sort.class" .. i, L["Class %d"]:format(i), L["Which class takes this place; a repeat's place goes to the class the list leaves out."], classes, { showWhen = ordered }))
 		end
-		local partyFirst = function(settings) return settings.sort.classFirst and settings.sort.classFirstIn ~= "RAID" end
+		local partyFirst = function(settings) return ClassFirstSorts(settings, "party") end
 		add(Toggle("sort.partyOwn", L["Own party class order"], L["Party frames follow a class order of their own; off, they follow the list above."], { showWhen = partyFirst }))
 		for i = 1, #classes do
 			add(Dropdown("sort.partyClass" .. i, L["Party class %d"]:format(i), L["The class in this place on party frames; a repeat's place goes to the one left out."], classes,
-				{ showWhen = function(settings) return partyFirst(settings) and settings.sort.partyOwn end }))
+				{ showWhen = function(settings) return partyFirst(settings) and settings.sort.partyOwn == true end }))
 		end
 		After(schema, "prediction.glow", { Toggle("prediction.edge", L["Shield edge"], L["A bright line where a shield meets the health."], { showWhen = Is("prediction.absorbs", true) }) })
 		After(schema, "icons.roleText", { Toggle("icons.roleBehind", L["Role icons under the highlights"], L["Draws role icons under the hover line, the names and the target ring."], { showWhen = placed }) })
@@ -992,8 +1008,7 @@ function Settings.Refresh()
 end
 
 function Settings.ClassFirst(kind)
-	local sort = current.sort
-	return sort.classFirst and (sort.classFirstIn == "BOTH" or sort.classFirstIn == kind:upper())
+	return ClassFirstSorts(current, kind)
 end
 
 function Settings.ClassList(kind)
