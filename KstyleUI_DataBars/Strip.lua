@@ -755,7 +755,7 @@ local function MarkCentre(view, g)
 	for _, id in ipairs(view.order) do
 		local item, position = view.items[id], g.positions[id]
 		item.centre = position.zone == "centre" or nil
-		if item.centre and not position.overflow then first, last = first or item, item end
+		if item.centre and not position.overflow and id ~= "spacer" then first, last = first or item, item end
 	end
 	view.centreFirst, view.centreLast = first, last
 end
@@ -850,7 +850,7 @@ local function PlaceLine(view, s)
 		end
 		K.Layout.Dock.Reserve(METER, view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
-	Back(view)
+	if m.bareDock then Back(view) end
 	PublishClock()
 end
 
@@ -1802,7 +1802,9 @@ ns.Subscribe("DockChanged", function(key)
 end)
 
 ns.Subscribe("HudStyleChanged", Strip.Refresh)
-ns.Subscribe("TrayChanged", Strip.Refresh)
+ns.Subscribe("TrayChanged", function()
+	if Strip.view and Strip.view.bareDock then Strip.Refresh() end
+end)
 
 ns.Subscribe("ModuleChanged", function(module)
 	if module == "Meters" and running then

@@ -929,7 +929,7 @@ local function Restart()
 end
 
 local function ApplyStatues()
-	Settings.Read()
+	Settings.ReadStatues()
 	Tray.Sync(rows.utility, Live("utility"))
 end
 

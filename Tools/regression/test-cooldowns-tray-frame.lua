@@ -1,4 +1,4 @@
--- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live tray stands; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues and lays it out on each show from the settings it was last synced with; switching Tray statues applies no row and restores no layout; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
+-- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live row's tray is switched on and can stand, whatever its Shown rule: a row hidden out of combat stays published and fires no TrayChanged as it hides and shows; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues and lays it out on each show from the settings it was last synced with; switching Tray statues applies no row, restores no layout and leaves the spell rules alone; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local U = C.CATEGORY.Utility
 
@@ -245,8 +245,8 @@ do
 	local fl, fb, fr, ft = Box(frame)
 	-- Review finding 5: the switch touches only the statues: no row applies its settings again and no layout is
 	-- restored. The counters record a full settings pass (Timers) first, so their silence below means something.
-	local applied, restored = 0, 0
-	local mirrored, Restore = {}, K.Layout.Restore
+	local applied, restored, reset = 0, 0, 0
+	local mirrored, Restore, Reset = {}, K.Layout.Restore, ns.Rules.Reset
 	for _, group in ipairs({ "essential", "utility", "buffs" }) do
 		local each = ns.Mirror.Row(group)
 		if each then
@@ -262,14 +262,18 @@ do
 		restored = restored + 1
 		return Restore(...)
 	end
+	ns.Rules.Reset = function(...)
+		reset = reset + 1
+		return Reset(...)
+	end
 	local timer = row.cfg.timer
 	Write("utility.timer", not timer)
 	Write("utility.timer", timer)
-	assert(applied > 0 and restored > 0, "a full settings pass applies the rows and restores their layouts, got " .. applied .. " and " .. restored)
-	applied, restored = 0, 0
+	assert(applied > 0 and restored > 0 and reset > 0, "a full settings pass applies the rows, restores their layouts and resets the spell rules, got " .. applied .. ", " .. restored .. " and " .. reset)
+	applied, restored, reset = 0, 0, 0
 	Write("utility.statues", false)
-	assert(applied == 0 and restored == 0, "Tray statues applies no row and restores no layout, got " .. applied .. " and " .. restored)
-	K.Layout.Restore = Restore
+	assert(applied == 0 and restored == 0 and reset == 0, "Tray statues applies no row, restores no layout and resets no spell rule, got " .. applied .. ", " .. restored .. " and " .. reset)
+	K.Layout.Restore, ns.Rules.Reset = Restore, Reset
 	for _, entry in ipairs(mirrored) do entry[1].Apply = entry[2] end
 	assert(row.cfg.statues == false and Shown(row) and row.tray == frame, "statues off, the tray stays")
 	assert(not frame.caps[1]:IsShown() and not frame.caps[2]:IsShown(), "statues off, both statues hide")
@@ -378,10 +382,16 @@ do
 		assert(#undrawn == 0, label .. ": " .. #undrawn .. " shown textures have an invalid rect, the first " .. tostring(undrawn[1] and (undrawn[1]:GetTexture() or "a colour fill")))
 		for _, cap in ipairs(hrow.tray.caps) do assert(cap:IsVisible(), label .. ": the caps draw") end
 	end
+	-- The tray stays published while its Shown rule hides it, so the dock's plate does not come and go with each pull.
+	local changes = 0
+	HK.Callbacks.Register("TrayChanged", "test-first-show", function() changes = changes + 1 end)
+	assert(HK.Setup.Layouts.TrayFramed() == true, "hidden by its Shown rule, the framed row is still published")
 	Cool(henv, { 2004 })
 	henv.SetCombat(true)
 	Seen("built hidden, shown by combat")
 	henv.SetCombat(false)
+	assert(not hrow.holder:IsShown(), "out of combat again the Shown rule hides the holder")
+	assert(HK.Setup.Layouts.TrayFramed() == true and changes == 0, "the Shown rule hiding and showing the row neither withdraws the tray nor fires TrayChanged, fired " .. changes)
 	Set("utility.frame", false)
 	Set("utility.frame", true)
 	Cool(henv, { 2004, 2005 })

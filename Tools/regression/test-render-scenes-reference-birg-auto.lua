@@ -1,4 +1,4 @@
--- test-render-scenes-reference-birg-auto.lua: the Birg reference at Auto on 1920x1080 is one HUD: every module's environment has the same root, effective scale and places for the crest, the essential row, the player frame and the map; the crest's centre stands on Birg's axis (410 units up, 64.4% down the root); the player and target line frames mirror within a pixel; each frame's text draws inside its planned footprint and reach (Thessaly and 78 on the player, Bloodtalon Matriarch and 62 on the target, Bristleback and 69 on the pet, the four party names, the cast's name); the tray holds only the cooling spells, between both its caps, and draws its body (two finished ends and the middle between them) and its centre inlay across the row; the crest draws its socket, class crest, bezel and glass; every action bar's header is at effective alpha 0 with nothing drawn in its rect; and the tracked-buff viewer clears the party stack and the crest's ring. The -rest twin (BIRG_REST) draws the fight's end through this file: no target text, no tray icon, the tray's body, inlay and caps and the crest's art still drawn; both run with the strict guard empty.
+-- test-render-scenes-reference-birg-auto.lua: the Birg reference at Auto on 1920x1080 is one HUD: every module's environment has the same root, effective scale and places for the crest, the essential row, the player frame and the map; the crest's centre stands on Birg's axis (410 units up, 64.4% down the root); the player and target line frames mirror within a pixel; each frame's text draws inside its planned footprint and reach (Thessaly and 78 on the player, Bloodtalon Matriarch and 62 on the target, Bristleback and 69 on the pet, the four party names, the cast's name); the tray holds only the cooling spells, between both its caps, and draws its body (two finished ends and the middle between them) and its centre inlay across the row; the dock's clock sits on the tray's plate; the crest draws its socket, class crest, bezel and glass; every action bar's header is at effective alpha 0 with nothing drawn in its rect; and the tracked-buff viewer clears the party stack and the crest's ring. The -rest twin (BIRG_REST) draws the fight's end through this file: no target text, no tray icon, the tray's body, inlay, caps and plate and the crest's art still drawn; both run with the strict guard empty.
 rawset(_G, "RENDER_SCENE_LIB", true)
 local Reference = dofile("Tools/render/scenes/_reference.lua")
 local Guard = dofile("Tools/render/guard.lua")
@@ -157,6 +157,20 @@ assert(Inside({ rect = body }, tray) and body[3] >= (tray[3] - tray[1]) * 0.8, s
 assert(math.abs(middle[1] - left[1] - left[3]) <= 1 and math.abs(middle[1] + middle[3] - right[1]) <= 1, "the tray's middle runs from its left end to its right end")
 assert(math.abs(middle[2] - left[2]) <= 1 and math.abs(right[2] - left[2]) <= 1 and math.abs(middle[4] - left[4]) <= 1, "the tray's three pieces share its top and height")
 assert(math.abs(inlay[1] + inlay[3] / 2 - body[1] - body[3] / 2) <= 1 and Inside({ rect = inlay }, tray), "the tray's inlay is centred on its body")
+
+-- The bare dock's clock sits on the tray's plate (KstyleUI_DataBars/Plate.lua): the scene carries the standing tray into
+-- the Data Bars environment (_lumen.lua), so the plate's three pieces draw and run past both ends of the clock.
+local clockText = envs.databars._addons.KstyleUI_DataBars.Strip.view.items.time.value
+local plate, clock = {}, nil
+for _, item in ipairs(scene.items) do
+	if item.kind == "texture" and (item.alpha or 1) > 0 and tostring(item.file):find("Medallions/Tray/Plate.png", 1, true) then plate[#plate + 1] = item.rect end
+	if item.object == clockText then clock = item.rect end
+end
+assert(#plate == 3, "the dock's clock sits on the tray plate's three pieces, got " .. #plate)
+assert(clock, "the dock's clock draws")
+local plateLeft, plateRight = math.huge, -math.huge
+for _, rect in ipairs(plate) do plateLeft, plateRight = math.min(plateLeft, rect[1]), math.max(plateRight, rect[1] + rect[3]) end
+assert(plateLeft < clock[1] and plateRight > clock[1] + clock[3], string.format("the plate (%.1f to %.1f) runs past both ends of the clock (%.1f to %.1f)", plateLeft, plateRight, clock[1], clock[1] + clock[3]))
 
 -- The crest's own art is drawn on the crest: its socket, the class crest, the bezel and the glass.
 local ring = Element("actionbars.crest")

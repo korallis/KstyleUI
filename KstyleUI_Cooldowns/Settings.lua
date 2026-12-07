@@ -650,6 +650,14 @@ local function ReadBars(out, saved, defaults)
 	grid.wrap = out.growth == "down" and "down" or "up"
 end
 
+local function Statues(saved)
+	return not (type(saved.utility) == "table" and saved.utility.statues == false)
+end
+
+function Settings.ReadStatues()
+	current.utility.statues = Statues(Section())
+end
+
 function Settings.Read()
 	local saved, defaults = Section(), Settings.defaults
 	for _, key in ipairs({ "quietCooldown", "readableCountdown", "medallionsIcons" }) do current[key] = Bool(saved[key], true) end
@@ -686,7 +694,7 @@ function Settings.Read()
 			current[group].columns, current[group].rows, current[group].centreGap, current[group].frame = columns, rows, centre, framed
 			local own = type(saved[group]) == "table" and saved[group] or {}
 			current[group].onlyCooling = group == "utility" and own.onlyCooling == true
-			current[group].statues = group == "utility" and own.statues ~= false
+			current[group].statues = group == "utility" and Statues(saved)
 			if current[group].wrap == "auto" then current[group].wrap = saved.attached ~= false and "up" or "down" end
 		end
 	end
