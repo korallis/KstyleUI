@@ -985,7 +985,7 @@ function Settings.Refresh()
 			end
 		end
 	end
-	if current.readable.text then current.range.alpha = math.max(current.range.alpha, READABLE_RANGE_ALPHA) end
+	if current.readable.text and current.range.alpha == Settings.defaults.range.alpha then current.range.alpha = READABLE_RANGE_ALPHA end
 	return current
 end
 
