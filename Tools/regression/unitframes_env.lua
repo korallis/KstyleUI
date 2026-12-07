@@ -112,9 +112,10 @@ local function ColorResult(wrap, r, g, b, a)
 end
 
 -- InstallTooltip(env) adds GameTooltip and Blizzard's unit frame tooltip helpers as Forever has them (wow-ui-source
--- 9dc84f0). GameTooltip_SetDefaultAnchor gives the tooltip its owner and clears it (Blizzard_SharedXML/
--- SharedTooltipTemplates.lua:87-88); SetUnit writes the unit's lines, here its name, and answers whether the unit
--- exists. UnitFrame_OnEnter runs UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint
+-- 9dc84f0). GameTooltip_SetDefaultAnchor gives the tooltip its owner, which clears it, then reads
+-- SharedTooltipDefaultContainer's point and anchors the tooltip there (Blizzard_SharedXML/SharedTooltipTemplates.lua:87-114;
+-- the corner arithmetic between is left out, its dependencies kept); SetUnit writes the unit's lines, here its name,
+-- and answers whether the unit exists. UnitFrame_OnEnter runs UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint
 -- under the unit and makes itself the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408).
 -- U.TooltipTick runs that refresh as GameTooltip_OnUpdate does; U.Tooltip reads what the tooltip shows.
 function U.InstallTooltip(env)
@@ -125,6 +126,9 @@ function U.InstallTooltip(env)
 	end
 	function tip:GetOwner()
 		return self._owner
+	end
+	function tip:SetPoint(point, relativeTo)
+		self._point = { point, relativeTo }
 	end
 	function tip:SetUnit(token)
 		local u = env._units[token]
@@ -141,8 +145,15 @@ function U.InstallTooltip(env)
 		self._shown = false
 	end
 	env.GameTooltip = tip
+	local container = {}
+	function container:GetPoint()
+		return "BOTTOMRIGHT", env.UIParent, "BOTTOMRIGHT", -95, 110
+	end
+	env.SharedTooltipDefaultContainer = container
 	function env.GameTooltip_SetDefaultAnchor(tooltip, parent)
 		tooltip:SetOwner(parent, "ANCHOR_NONE")
+		local point = env.SharedTooltipDefaultContainer:GetPoint(1)
+		tooltip:SetPoint(point, env.SharedTooltipDefaultContainer)
 	end
 	function env.GameTooltip_AddBlankLineToTooltip(tooltip)
 		tooltip:AddLine(" ")
@@ -170,9 +181,10 @@ function U.InstallTooltip(env)
 	end
 end
 
--- Tooltip(env) -> the unit GameTooltip shows, nil while it is closed, and its lines, top first.
-function U.Tooltip(env)
-	local tip = env.GameTooltip
+-- Tooltip(env, tooltip) -> the unit the tooltip shows, nil while it is closed, and its lines, top first. The tooltip is
+-- GameTooltip unless a test passes the stand-in itself, as it does while GameTooltip is taken away.
+function U.Tooltip(env, tooltip)
+	local tip = tooltip or env.GameTooltip
 	if not tip._shown then
 		return nil, {}
 	end

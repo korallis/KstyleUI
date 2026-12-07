@@ -97,16 +97,24 @@ nothingBlocked("hovering in combat")
 env.SetCombat(false)
 noErrors("hovering in combat")
 
--- A missing tooltip API or frame skips the tooltip and nothing else: no Lua error, nothing the game blocks, and the
--- hover highlight still lights and clears, in and out of combat, with the unit tooltip on Always.
+-- A missing tooltip API, frame or anchor dependency skips the tooltip and nothing else, in and out of combat with the
+-- unit tooltip on Always: hovering opens no tooltip that could not be anchored or dismissed, a refresh, Never and
+-- leaving leave none open, the highlight still lights and clears, and nothing raises a Lua error or is blocked.
+-- SetOwner, SetPoint and SharedTooltipDefaultContainer are what GameTooltip_SetDefaultAnchor itself needs.
 local tip = env.GameTooltip
 local MISSING = {
 	{ env, "GameTooltip", "GameTooltip" },
 	{ env, "GameTooltip_SetDefaultAnchor", "GameTooltip_SetDefaultAnchor" },
+	{ env, "SharedTooltipDefaultContainer", "SharedTooltipDefaultContainer" },
+	{ tip, "SetOwner", "GameTooltip:SetOwner" },
+	{ tip, "SetPoint", "GameTooltip:SetPoint" },
 	{ tip, "SetUnit", "GameTooltip:SetUnit" },
 	{ tip, "Show", "GameTooltip:Show" },
 	{ tip, "FadeOut", "GameTooltip:FadeOut" },
 }
+local function closed(where)
+	assert(U.Tooltip(env, tip) == nil, where .. ": a tooltip is left open")
+end
 write("player.hoverBorder", true)
 for _, missing in ipairs(MISSING) do
 	local holder, key, label = missing[1], missing[2], missing[3]
@@ -117,9 +125,16 @@ for _, missing in ipairs(MISSING) do
 		env.SetCombat(combat)
 		W.Enter(player.button)
 		assert(player.edge and player.edge:IsShown(), where .. ": hovering still lights the highlight")
+		closed(where .. ", hovered")
 		U.TooltipTick(env)
+		closed(where .. ", refreshed")
+		write("unitTooltip", "never")
+		closed(where .. ", switched to Never")
+		write("unitTooltip", "always")
+		closed(where .. ", switched back to Always")
 		W.Leave(player.button)
 		assert(not player.edge:IsShown(), where .. ": leaving clears the highlight")
+		closed(where .. ", left")
 		nothingBlocked(where)
 		noErrors(where)
 	end
