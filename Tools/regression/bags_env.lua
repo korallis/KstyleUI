@@ -409,7 +409,10 @@ function B.Game(env, opts)
 			env.FireEvent("BANKFRAME_CLOSED")
 		end
 	end
+	-- Hidden until shown, as Forever's GameTooltip is (SharedTooltipTemplate is hidden="true",
+	-- Blizzard_SharedXML/SharedTooltipTemplates.xml:95 at 9dc84f0).
 	env.GameTooltip = env.CreateFrame("GameTooltip", "GameTooltip", env.UIParent)
+	env.GameTooltip:Hide()
 	rawset(env.GameTooltip, "SetOwner", function(_, owner)
 		record(env, "GameTooltip:SetOwner", owner)
 	end)

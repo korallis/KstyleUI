@@ -55,8 +55,7 @@ local DISENCHANT = 13262
 -- Boot(saved, visits) -> env, K: a player with bound, unbound and set gear, new junk, two new potion stacks beside ones
 -- they carried, stacks enough for a section to wrap, a reagent bag, a keyring and two currencies, one tracked; on a
 -- first load they pin a potion. With visits, also what a visit needs, and what the add-on says in chat is kept.
--- As in the game, Core's login starts the module only when the saved switch is on, and the tooltip starts hidden
--- (SharedTooltipTemplate is hidden="true", Blizzard_SharedXML/SharedTooltipTemplates.xml:95 at 9dc84f0).
+-- As in the game, Core's login starts the module only when the saved switch is on.
 local function Bags(visits)
 	return {
 		[0] = { size = 16, items = {
@@ -111,7 +110,6 @@ local function Boot(saved, visits)
 		currencies = { { name = "Honor", quantity = 120, iconFileID = 1, currencyTypesID = 43 } },
 		setup = function(e)
 			e.SetCallLog(false)
-			e.GameTooltip:Hide()
 			if visits then
 				e.CreateFrame("Frame", "CharacterFrame", e.UIParent):Hide()
 				SellJunk(e)
