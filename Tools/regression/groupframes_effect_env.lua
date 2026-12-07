@@ -127,10 +127,19 @@ end
 
 -- Check(results, candidates, done) prints the report lines when asked, fails on every problem and on a candidate no
 -- context judged, and prints done.
-function E.Check(results, candidates, done)
+function E.Check(results, candidates, done, extra)
 	Effect.Print(results)
-	Effect.Assert(results, Effect.Covered(results, candidates))
+	local problems = Effect.Covered(results, candidates)
+	for _, text in ipairs(extra or {}) do problems[#problems + 1] = text end
+	Effect.Assert(results, problems)
 	print(done)
+end
+
+-- Hidden(result, key, problems): adds a problem unless the key's row was hidden in the result's context.
+function E.Hidden(result, key, problems)
+	local verdict = result.keys[key]
+	local shown = verdict and verdict.shown or "not judged"
+	if shown ~= "hidden" then problems[#problems + 1] = result.label .. ": " .. key .. " is " .. shown .. ", but no ring can stand there" end
 end
 
 function E.Keys(prefix, from, to)
@@ -355,6 +364,17 @@ function E.RoleRing(style, kind, portrait)
 		label = (party and ("party, portraits " .. (portrait and "on" or "off")) or "raid of 10") .. ", under " .. style,
 		boot = party and E.Boot("party", E.Party()) or E.Boot("raid", E.Raid(10)), profile = profile,
 		control = party and portrait and "party.classLine" or kind .. ".width", keys = { kind .. ".roleRing" },
+	})
+end
+
+-- RingOpacity(style, portrait): Ring opacity on party frames with role rings saved on and portraits saved on or off.
+-- A role ring needs the portrait's place, so off medallion discs the row can act only with portraits on.
+function E.RingOpacity(style, portrait)
+	local profile = E.Profile(style, { party = { portrait = portrait, roleRing = true } })
+	if style == "frames" then profile.HudStyle.look = { ["GroupFrames.party.portrait"] = true } end
+	return Judge({
+		label = "party with role rings, portraits " .. (portrait and "on" or "off") .. ", under " .. style,
+		boot = E.Boot("party", E.Party()), profile = profile, control = "party.width", keys = { "party.portraitRingAlpha" },
 	})
 end
 
