@@ -3,6 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Skin, Tokens, L = K.Skin, K.Tokens, K.L
+local IsSecret = K.Widgets.IsSecret
 local Style, Parts, Skins, Kit = ns.Style, ns.Parts, ns.Skins, ns.PartC
 
 local KEY = "legacy"
@@ -29,13 +30,33 @@ local function ShowPageArt()
 	end
 end
 
+local function Plain(value)
+	return not IsSecret(value) and type(value) == "number"
+end
+
+local function Inked(text, r, g, b)
+	local cr, cg, cb = text:GetTextColor()
+	if not (Plain(cr) and Plain(cg) and Plain(cb)) then
+		return false
+	end
+	return math.abs(cr - r) < INK_TOLERANCE and math.abs(cg - g) < INK_TOLERANCE and math.abs(cb - b) < INK_TOLERANCE
+end
+
 local function Ink(text, name)
 	local r, g, b, a = K.Widgets.Rgba(name)
-	local cr, cg, cb = text:GetTextColor()
-	if type(cr) == "number" and math.abs(cr - r) < INK_TOLERANCE and math.abs(cg - g) < INK_TOLERANCE and math.abs(cb - b) < INK_TOLERANCE then
-		return
+	if not Inked(text, r, g, b) then
+		text:SetTextColor(r, g, b, a)
 	end
-	text:SetTextColor(r, g, b, a)
+end
+
+local function PlaceGem(gem, card)
+	gem:ClearAllPoints()
+	gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
+end
+
+local function Undrawn(texture)
+	local visible = texture:IsVisible()
+	return not IsSecret(visible) and visible == true and not K.Widgets.Restricted(texture) and not texture:IsRectValid()
 end
 
 local function PaintCard(card)
@@ -48,6 +69,9 @@ local function PaintCard(card)
 			state.rim:SetRimColor(Tokens.Color(earned and "gilt" or "slotRim"))
 		end
 		K.Widgets.Tint(state.gem, gemColor)
+	end
+	if Undrawn(state.gem) then
+		PlaceGem(state.gem, card)
 	end
 	if card.Level then
 		Ink(card.Level, earned and "plaqueFill" or "white")
@@ -66,6 +90,7 @@ local function SolidPages(frame, panel)
 	K.Widgets.Fill(solidPages, frame, inset, inset, inset, inset)
 	local r, g, b = Tokens.Color("surface")
 	solidPages:SetColorTexture(r, g, b, 1)
+	panel:HookScript("OnShow", K.Widgets.ReanchorWhenMovable)
 end
 
 local function RewardCard(card)
@@ -84,7 +109,7 @@ local function RewardCard(card)
 		end
 		state.gem = card:CreateTexture(nil, "ARTWORK")
 		state.gem:SetTexture((Tokens.Texture("diamond")))
-		state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
+		PlaceGem(state.gem, card)
 		K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
 		cards[card] = state
 		if type(card.Refresh) == "function" then
