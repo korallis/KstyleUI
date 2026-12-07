@@ -614,6 +614,7 @@ function ns.StyleTextsFor(b, barKey)
 	b.count:SetShown(cfg.count ~= false)
 	b.macroText:SetShown(cfg.macro == true)
 	b.cooldown:SetHideCountdownNumbers(cfg.cooldown ~= true)
+	b.count:SetJustifyH("RIGHT")
 	ns.PlaceTexts(b)
 end
 
