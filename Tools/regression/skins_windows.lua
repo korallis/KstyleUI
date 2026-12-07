@@ -1946,6 +1946,29 @@ function build.friends(env, B)
 	return f, { bounds = { f, f.Tabs[1] } }
 end
 
+-- The player's Legacy points and the reward track from the DC-20261207-19 report: one milestone earned, three ahead.
+local LEGACY_POINTS = 18
+local LEGACY_REWARDS = {
+	{ level = 15, name = "Holstered Replica Ironforge Air Rifle" },
+	{ level = 25, name = "Spectral Bear Cub" },
+	{ level = 40, name = "Spectral Bear Tabard" },
+	{ level = 55, name = "Reins of the Spectral Bear" },
+}
+-- DISABLED_FONT_COLOR, the grey the report's screenshot shows on unearned names and levels (128 of 255).
+local DISABLED_GREY = 0.5
+
+-- RenownLevelMixin:Refresh (RewardTrackTemplates.lua:389), with LegacyRewardCardTemplate's colours
+-- (Blizzard_LegacyRewardTrack.xml:18-22): an earned card's level and name in WHITE_FONT_COLOR and its icon in colour,
+-- an unearned one's in DISABLED_FONT_COLOR and desaturated, and the check mark on earned cards.
+local function RefreshRewardCard(card, _, displayLevel)
+	local earned = card.level <= displayLevel
+	local shade = earned and 1 or DISABLED_GREY
+	card.Icon:SetDesaturated(not earned)
+	card.Level:SetTextColor(shade, shade, shade)
+	card.RewardName:SetTextColor(shade, shade, shade)
+	card.EarnedCheckmark:SetShown(earned)
+end
+
 -- The Legacy window (Blizzard_LegacySystem.xml:5, 920 by 575) on its reward track page.
 function build.legacy(env, B)
 	local f = Window(B, "LegacySystemFrame", nil, 920, 575, "Legacy")
@@ -1971,8 +1994,8 @@ function build.legacy(env, B)
 	track.Icon = Colour(B, track, "ARTWORK", 0.2, 0.18, 0.12, 1)
 	track.Icon:SetSize(64, 64)
 	Anchor(track.Icon, track, "TOP", 0, -50)
-	track.Points = Text(B.text(track), "1,240", "CENTER", track.Icon, "CENTER", 0, -10)
-	track.PointsLabel = Text(B.text(track), "Legacy points", "TOP", track.Icon, "BOTTOM", 0, 0)
+	track.Points = Text(B.text(track), tostring(LEGACY_POINTS), "CENTER", track.Icon, "CENTER", 0, -10)
+	track.PointsLabel = Text(B.text(track), "Legacy Points", "TOP", track.Icon, "BOTTOM", 0, 0)
 	track.ProgressBarBackground = B.texture(track)
 	track.ProgressBarBackground:SetSize(850, 12)
 	track.ProgressBarBackground:SetPoint("TOP", track.PointsLabel, "BOTTOM", 0, -55)
@@ -1992,8 +2015,9 @@ function build.legacy(env, B)
 	progress.ClipFrame = B.frame("Frame", progress)
 	progress.ClipFrame:SetAllPoints(progress)
 	local cards = {}
-	for i, name in ipairs({ "Tabard of the Legacy", "Riding Crocolisk", "Title: Enduring", "Bag of Relics" }) do
+	for i, reward in ipairs(LEGACY_REWARDS) do
 		local card = B.frame("Frame", progress.ClipFrame)
+		card.level = reward.level
 		card:SetSize(216, 241)
 		card:SetPoint("TOPLEFT", progress.ClipFrame, "TOPLEFT", 4 + (i - 1) * 211, -24)
 		card.RewardCardBG = Colour(B, card, "BACKGROUND", 0.08, 0.09, 0.1, 0.9)
@@ -2010,18 +2034,29 @@ function build.legacy(env, B)
 		card.LevelSquare = Colour(B, card, "OVERLAY", 0.5, 0.42, 0.25, 1)
 		card.LevelSquare:SetSize(36, 36)
 		card.LevelSquare:SetPoint("TOP", card, "TOP", 0, 18)
-		card.Level = Text(B.text(card), tostring(i + 1), "CENTER", card.LevelSquare, "CENTER", 0, 0)
+		card.Level = Text(B.text(card), tostring(reward.level), "CENTER", card.LevelSquare, "CENTER", 0, 0)
 		card.EarnedCheckmark = B.texture(card, "OVERLAY")
-		card.EarnedCheckmark:SetShown(i <= 2)
-		card.RewardName = Text(B.text(card), name, "TOP", card.IconBorder, "BOTTOM", 0, -10)
+		card.EarnedCheckmark:SetAtlas("worldquest-tracker-checkmark")
+		card.EarnedCheckmark:SetSize(40, 35)
+		card.EarnedCheckmark:SetPoint("TOPRIGHT", card, "TOPRIGHT", -20, -15)
+		card.RewardName = Text(B.text(card), reward.name, "TOP", card.IconBorder, "BOTTOM", 0, -10)
 		card.RewardName:SetWidth(120)
 		card.Textures = { card.RewardCardBG, card.Highlight, card.Icon, card.LevelSquare, card.EarnedCheckmark, card.IconBorder }
+		card.Refresh = RefreshRewardCard
 		cards[i] = card
 	end
 	function progress.GetElements()
 		return cards
 	end
 	function progress.Init() end
+	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18) inits the track and selects a level, and
+	-- OnTrackUpdate (:128) refreshes each card at the player's points.
+	track:SetScript("OnShow", function()
+		progress:Init()
+		for _, card in ipairs(cards) do
+			card:Refresh(LEGACY_POINTS, LEGACY_POINTS, false)
+		end
+	end)
 	local challenges = B.frame("Frame", f)
 	f.ChallengesPage = challenges
 	challenges:Hide()

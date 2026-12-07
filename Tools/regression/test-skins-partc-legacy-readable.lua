@@ -1,0 +1,238 @@
+-- test-skins-partc-legacy-readable.lua: the Legacy window reads over a busy world (DC-20261207-19): with page art off its page area is solid behind the glass while the window's rim keeps the Panel opacity, and after Blizzard's own card refresh every milestone number reads on its gem and every reward name on the panel, earned or not, under both HUD styles.
+local Windows = dofile("Tools/regression/skins_windows.lua")
+local S = Windows.S
+local W = S.W
+
+-- WCAG 2 AA for body text, the brief's bar for every label on this page.
+local READABLE = 4.5
+-- The skins_windows stand-in's points: the 15 milestone is earned, 25, 40 and 55 are ahead.
+local POINTS = 18
+-- Units in from the window's edge that the page art's rect reaches on every page (Blizzard_LegacyRewardTrack.xml,
+-- Blizzard_LegacyChallenges.xml, Blizzard_LegacyTree.xml put it 1 to 10 units in); sampled points stay inside it.
+local PAGE_EDGE = 12
+local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
+
+local failures = {}
+local function Check(ok, message)
+	if not ok then failures[#failures + 1] = message end
+end
+
+local function Linear(c)
+	return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
+end
+
+local function Luminance(r, g, b)
+	return 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b)
+end
+
+local function Contrast(a, b)
+	local la, lb = Luminance(a[1], a[2], a[3]), Luminance(b[1], b[2], b[3])
+	return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+end
+
+local function TextColor(text)
+	local r, g, b = text:GetTextColor()
+	return { r, g, b }
+end
+
+local function Contains(region, x, y)
+	local left, right, bottom, top = region:GetLeft(), region:GetRight(), region:GetBottom(), region:GetTop()
+	return left and right and bottom and top and x >= left and x <= right and y >= bottom and y <= top
+end
+
+local function Layered(frame, x, y, into, depth)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:GetObjectType() == "Texture" and region:IsVisible() and region:GetEffectiveAlpha() > 0 and Contains(region, x, y) then
+			local layer, sublevel = region:GetDrawLayer()
+			into[#into + 1] = { region = region, level = frame:GetFrameLevel(), layer = LAYERS[layer] or 1, sublevel = sublevel or 0, order = #into }
+		end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() and depth < 12 then Layered(child, x, y, into, depth + 1) end
+	end
+	return into
+end
+
+-- Behind(roots, x, y) -> the colour and opacity the textures under roots draw at x, y, composited in the client's
+-- order (frame level, draw layer, sublevel, creation) over nothing: what a player sees there before the world.
+local function Behind(roots, x, y)
+	local drawn = {}
+	for _, root in ipairs(roots) do Layered(root, x, y, drawn, 0) end
+	table.sort(drawn, function(a, b)
+		if a.level ~= b.level then return a.level < b.level end
+		if a.layer ~= b.layer then return a.layer < b.layer end
+		if a.sublevel ~= b.sublevel then return a.sublevel < b.sublevel end
+		return a.order < b.order
+	end)
+	local colour, opacity = { 0, 0, 0 }, 0
+	for _, piece in ipairs(drawn) do
+		local region = piece.region
+		local a = region:GetEffectiveAlpha()
+		local r, g, b = region:GetVertexColor()
+		local fill = region._state.ColorTexture
+		if fill then r, g, b = fill[1], fill[2], fill[3] end
+		colour = { colour[1] * (1 - a) + r * a, colour[2] * (1 - a) + g * a, colour[3] * (1 - a) + b * a }
+		opacity = opacity + (1 - opacity) * a
+	end
+	return colour, opacity
+end
+
+local function Centre(region)
+	return (region:GetLeft() + region:GetRight()) / 2, (region:GetBottom() + region:GetTop()) / 2
+end
+
+local function Gem(K, card)
+	local diamond = K.Tokens.Texture("diamond")
+	for _, region in ipairs({ card:GetRegions() }) do
+		if region:GetObjectType() == "Texture" and region:GetTexture() == diamond and region:IsVisible() then
+			return region
+		end
+	end
+end
+
+local function Undrawn(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() then Undrawn(child, into) end
+	end
+	return into
+end
+
+-- Open(style, opts) -> env, K, the Legacy window shown as a player opens it: Skins on, Blizzard_LegacySystem loaded,
+-- the window shown, its reward track page refreshing its cards at the player's points.
+local function Open(style, opts)
+	opts = opts or {}
+	local B, parts
+	local env, K = S.New({ before = function(e)
+		B = S.Blizzard(e)
+		parts = select(2, Windows.Build("legacy", e, B))
+	end })
+	K.Options.Write("HudStyle", "style", style)
+	if opts.skinOff then K.Options.Write("Skins", "legacy.enabled", false) end
+	K.Modules.Enable("Skins")
+	S.LoadAddOn(env, "Blizzard_LegacySystem")
+	for _, frame in ipairs(parts.show) do S.Show(frame) end
+	env.RunTimers()
+	W.Settle(env)
+	return env, K, env.LegacySystemFrame
+end
+
+-- PageArea(frame) -> points across the window's page area, clear of its rim.
+local function PageArea(frame)
+	local points = {}
+	local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+	for i = 0, 8 do
+		for j = 0, 8 do
+			points[#points + 1] = { left + PAGE_EDGE + (right - left - 2 * PAGE_EDGE) * i / 8, bottom + PAGE_EDGE + (top - bottom - 2 * PAGE_EDGE) * j / 8 }
+		end
+	end
+	return points
+end
+
+local function Glass(K, frame)
+	return { K.Skin.Parts(frame).backdrop }
+end
+
+local function Opaque(K, frame, label)
+	local worst = 1
+	for _, p in ipairs(PageArea(frame)) do
+		local _, opacity = Behind(Glass(K, frame), p[1], p[2])
+		worst = math.min(worst, opacity)
+	end
+	Check(worst >= 0.99, label .. ": the page area must be solid behind the glass with page art off, got opacity " .. string.format("%.3f", worst))
+end
+
+local function Rim(K, frame)
+	local x, y = frame:GetLeft() + 2, (frame:GetBottom() + frame:GetTop()) / 2
+	return select(2, Behind(Glass(K, frame), x, y))
+end
+
+for _, style in ipairs({ "medallions", "frames" }) do
+	local env, K, frame = Open(style)
+	local label = "legacy (" .. style .. ")"
+	local track = frame.RewardTrackPage
+	local cards = track.LegacyRewardProgressFrame:GetElements()
+
+	Opaque(K, frame, label)
+	local rim = Rim(K, frame)
+	K.Options.Write("Widgets", "panelOpacity", 0.5)
+	W.Settle(env)
+	Opaque(K, frame, label .. " at Panel opacity 0.5")
+	local thinRim = Rim(K, frame)
+	Check(thinRim < rim and thinRim < 0.99, label .. ": the window's rim keeps the Panel opacity, see-through at 0.5, got " .. string.format("%.3f", thinRim) .. " from " .. string.format("%.3f", rim))
+
+	local function Readable(text, what)
+		local x, y = Centre(text)
+		local behind = Behind(Glass(K, frame), x, y)
+		local ratio = Contrast(TextColor(text), behind)
+		Check(ratio >= READABLE, label .. ": " .. what .. " reads at " .. string.format("%.2f", ratio) .. ":1 on the panel, under " .. READABLE)
+	end
+	Readable(track.Points, "the points")
+	Readable(track.PointsLabel, "the Legacy Points label")
+
+	local function Milestones(points, when)
+		for _, card in ipairs(cards) do
+			card:Refresh(points, points, false)
+		end
+		local earnedGem, aheadGem
+		for _, card in ipairs(cards) do
+			local earned = card.level <= points
+			local state = (earned and "earned " or "unearned ") .. card.level .. " " .. when
+			local gem = Gem(K, card)
+			Check(gem ~= nil, label .. ": the " .. state .. " milestone has its gem")
+			if gem then
+				local gr, gg, gb = gem:GetVertexColor()
+				local ratio = Contrast(TextColor(card.Level), { gr, gg, gb })
+				Check(ratio >= READABLE, label .. ": the " .. state .. " milestone number reads at " .. string.format("%.2f", ratio) .. ":1 on its gem, under " .. READABLE)
+				if earned then earnedGem = Luminance(gr, gg, gb) else aheadGem = Luminance(gr, gg, gb) end
+			end
+			Readable(card.RewardName, "the " .. state .. " reward name")
+		end
+		Check(earnedGem and aheadGem and earnedGem > aheadGem, label .. ": an earned milestone's gem is brighter than one ahead " .. when)
+		local earnedName, aheadName = TextColor(cards[1].RewardName), TextColor(cards[#cards].RewardName)
+		Check(Luminance(earnedName[1], earnedName[2], earnedName[3]) > Luminance(aheadName[1], aheadName[2], aheadName[3]), label .. ": an earned reward's name is brighter than one not yet earned " .. when)
+	end
+	Milestones(POINTS, "at 18 points")
+	Milestones(30, "after Blizzard refreshes the track at 30 points")
+
+	K.Options.Write("Skins", "legacy.pageArt", true)
+	Check(track.Background:GetAlpha() == 1 and frame.ChallengesPage.Background:GetAlpha() == 1 and frame.TreePage.Background:GetAlpha() == 1, label .. ": Page art shows Blizzard's art on every page")
+	K.Options.Write("Skins", "legacy.pageArt", false)
+	Check(track.Background:GetAlpha() == 0 and frame.TreePage.Background:GetAlpha() == 0, label .. ": switching Page art off hides it again")
+
+	track:Hide()
+	S.Show(frame.ChallengesPage)
+	W.Settle(env)
+	Opaque(K, frame, label .. " on the Challenges page")
+	frame.ChallengesPage:Hide()
+	S.Show(frame.TreePage)
+	W.Settle(env)
+	Opaque(K, frame, label .. " on the Tree page")
+
+	local undrawn = Undrawn(K.Skin.Parts(frame).backdrop, {})
+	for _, card in ipairs(cards) do
+		local gem = Gem(K, card)
+		if gem and not gem:IsRectValid() then undrawn[#undrawn + 1] = gem end
+	end
+	Check(#undrawn == 0, label .. ": " .. #undrawn .. " of KstyleUI's shown textures have no valid rect on first show")
+	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+do
+	local env, K, frame = Open("medallions", { skinOff = true })
+	Check(not K.Skin.IsSkinned(frame, "Window"), "with the Legacy skin off the window keeps Blizzard's look")
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local shade = card.level <= POINTS and 1 or 0.5
+		local colour = TextColor(card.RewardName)
+		Check(W.Near(colour[1], shade) and W.Near(colour[2], shade) and W.Near(colour[3], shade), "with the Legacy skin off a reward name keeps Blizzard's colour")
+		Check(Gem(K, card) == nil, "with the Legacy skin off no gem is drawn")
+	end
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+if #failures > 0 then
+	error(#failures .. " legacy readability failures:\n" .. table.concat(failures, "\n"))
+end
+print("skins part C legacy readable ok")
