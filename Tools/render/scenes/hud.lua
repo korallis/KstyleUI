@@ -1668,8 +1668,57 @@ end
 
 -- Minimap: the square map with the zone and clock bands; the hover-only controls stay hidden, as at rest ------
 
+-- RENDER_BATTLEGROUND=1: the player is in a battleground with both flags taken and a capture bar up. Blizzard's right
+-- column (RightManagedFrameContainer, where its frame-position delegate pins it) holds a flat capture bar stand-in and
+-- two flag carriers, built and laid out as Blizzard_Deprecated_ArenaUI does (Tools/regression/battleground_env.lua
+-- cites the pinned XML) in Blizzard's own art, class circles and faction icons; their pets stay hidden, as they do
+-- unless the client sees one with showArenaEnemyPets on. In Birg the Minimap module moves the column left of the map
+-- and dresses the carriers; elsewhere it stays where Blizzard puts it.
+local BATTLEGROUND_CARRIERS = { { "Thorne", 0.62, { 0, 0.25, 0, 0.25 } }, { "Valka", 0.85, { 0.25, 0.49609375, 0, 0.25 } } }
+-- UnitClass for the carriers' tokens as the client answers it.
+local BATTLEGROUND_CLASSES = { arena1 = "WARRIOR", arena2 = "MAGE" }
+
+local function battlegroundColumn(env)
+	local B = dofile("Tools/regression/battleground_env.lua")
+	local unitClass = env.UnitClass
+	env.UnitClass = function(unit)
+		local class = BATTLEGROUND_CLASSES[unit]
+		if class then return class:sub(1, 1) .. class:sub(2):lower(), class end
+		if unitClass then return unitClass(unit) end
+	end
+	local column = env.CreateFrame("Frame", "RightManagedFrameContainer", env.UIParent)
+	column:SetSize(B.WIDTH, B.HEIGHT)
+	B.Carriers(env, column)
+	env.ManageFramePositions()
+	local capture = env.CreateFrame("Frame", nil, column)
+	capture:SetSize(196, 26)
+	capture:SetPoint("TOPRIGHT", column, "TOPRIGHT", 0, 0)
+	local track = capture:CreateTexture(nil, "BACKGROUND")
+	track:SetAllPoints(capture)
+	track:SetColorTexture(0.1, 0.1, 0.12, 1)
+	local held = capture:CreateTexture(nil, "ARTWORK")
+	held:SetPoint("TOPLEFT", capture, "TOPLEFT", 3, -3)
+	held:SetSize(110, 20)
+	held:SetColorTexture(0.2, 0.4, 0.85, 1)
+	for i, carrier in ipairs(BATTLEGROUND_CARRIERS) do
+		local name = "ArenaEnemyMatchFrame" .. i
+		local frame = env[name]
+		env[name .. "Name"]:SetText(carrier[1])
+		env[name .. "HealthBar"]:SetValue(carrier[2])
+		local portrait = env[name .. "ClassPortrait"]
+		portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+		portrait:SetTexCoord(carrier[3][1], carrier[3][2], carrier[3][3], carrier[3][4])
+		portrait:SetSize(30, 30)
+		portrait:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -11, -4)
+		portrait:Show()
+		B.Flag(env, i, true, false)
+	end
+	return column
+end
+
 function modules.minimap(opts)
 	local M = dofile("Tools/regression/minimap_env.lua")
+	local battleground, column = os.getenv("RENDER_BATTLEGROUND") == "1", nil
 	-- opts.zone, opts.clock ({ hour, minute, realmHour, realmMinute }) and opts.position ({ x, y }, 0 to 1) are the
 	-- zone, the clock and the player's map position the module reads.
 	local env, K, ns = M.New({
@@ -1682,6 +1731,10 @@ function modules.minimap(opts)
 		setup = function(env)
 			shared(env, opts)
 			Common.ForceScreen(env, true)
+			if battleground then
+				env.IsInInstance = function() return true, "pvp" end
+				column = battlegroundColumn(env)
+			end
 			env._clock = opts.clock or { hour = 14, minute = 32, realmHour = 9, realmMinute = 5 }
 			for name, value in pairs(opts.cvars or {}) do
 				env._cvars[name] = value
@@ -1698,10 +1751,14 @@ function modules.minimap(opts)
 	-- game clips the frame.
 	local map, note = Hud.Terrain(env)
 	-- A face Apply changes (Birg's square map) sets the frame's mask again; the stand-in follows it, as the world does.
-	local scene = build(env, opts, { roots = { ns.Map.holder } }, function()
+	local scene = build(env, opts, { roots = { ns.Map.holder, column } }, function()
 		note = Hud.Remask(env, map, note)
 	end)
 	scene.log[#scene.log + 1] = note
+	if column then
+		local left, bottom, right, top = column:GetLeft(), column:GetBottom(), column:GetRight(), column:GetTop()
+		scene.log[#scene.log + 1] = ("in a battleground: Blizzard's column (a capture bar stand-in and two flag carriers in Blizzard's art) at %.1f, %.1f to %.1f, %.1f UIParent units"):format(left, bottom, right, top)
+	end
 	return finish(env, K, scene, "minimap"), ns
 end
 
@@ -2206,55 +2263,9 @@ end
 -- meter when the layout shows it. The client has secret restrictions, as Forever does, so auto picks KstyleUI's own
 -- card. With opts.meterSecret the player is in combat and the game hands every amount over as a secret.
 
--- RENDER_BATTLEGROUND=1: the player is in a battleground with both flags taken and a capture bar up, so Blizzard's
--- right column (RightManagedFrameContainer, where its frame-position delegate pins it) holds the capture bar and two
--- flag carriers with their pets at their pinned sizes (Tools/regression/battleground_env.lua cites them), drawn as
--- flat stand-ins; the meter cards stand where KstyleUI puts them there.
-local BATTLEGROUND_CARRIERS = { { "Thorne", 0.62 }, { "Valka", 0.85 } }
-
-local function battlegroundColumn(env)
-	local B = dofile("Tools/regression/battleground_env.lua")
-	local column = env.CreateFrame("Frame", "RightManagedFrameContainer", env.UIParent)
-	column:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", B.RIGHT, B.TOP)
-	column:SetSize(B.WIDTH, B.HEIGHT)
-	local function block(parent, width, height, x, y, r, g, b)
-		local frame = env.CreateFrame("Frame", nil, parent)
-		frame:SetSize(width, height)
-		frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", x, y)
-		local fill = frame:CreateTexture(nil, "BACKGROUND")
-		fill:SetAllPoints(frame)
-		fill:SetColorTexture(r, g, b, 1)
-		return frame
-	end
-	local capture = block(column, 196, 26, 0, 0, 0.1, 0.1, 0.12)
-	local alliance = capture:CreateTexture(nil, "ARTWORK")
-	alliance:SetPoint("TOPLEFT", capture, "TOPLEFT", 3, -3)
-	alliance:SetSize(110, 20)
-	alliance:SetColorTexture(0.2, 0.4, 0.85, 1)
-	local y = -(26 + 10)
-	for _, carrier in ipairs(BATTLEGROUND_CARRIERS) do
-		local frame = block(column, 112, 32, -18, y, 0.06, 0.06, 0.08)
-		local health = frame:CreateTexture(nil, "ARTWORK")
-		health:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
-		health:SetSize(108 * carrier[2], 12)
-		health:SetColorTexture(0.2, 0.75, 0.25, 1)
-		local name = frame:CreateFontString(nil, "OVERLAY")
-		name:SetFont("Fonts\\ARIALN.TTF", 11, "OUTLINE")
-		name:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -2)
-		name:SetText(carrier[1])
-		local flag = block(frame, 14, 14, 16, -9, 0.85, 0.15, 0.15)
-		flag:SetFrameLevel(frame:GetFrameLevel() + 1)
-		y = y - 32 - 10
-		block(column, 77, 16, -18, y, 0.1, 0.1, 0.12)
-		y = y - 16 - 10
-	end
-	return column
-end
-
 function modules.meters(opts)
 	local M = dofile("Tools/regression/meters_env.lua")
 	local rows = opts.damage or {}
-	local battleground = os.getenv("RENDER_BATTLEGROUND") == "1"
 	local hide
 	local env, K, ns = M.New(Common.ScreenOpts({
 		followRole = opts.followRole,
@@ -2280,10 +2291,6 @@ function modules.meters(opts)
 			end
 			env.C_Texture = env.C_Texture or {}
 			env.C_Texture.GetAtlasInfo = Scene.AtlasInfo
-			if battleground then
-				env.IsInInstance = function() return true, "pvp" end
-				battlegroundColumn(env)
-			end
 			local me = opts.meterMe or 1
 			local sources, total = {}, 0
 			for i, row in ipairs(rows) do
@@ -2316,9 +2323,6 @@ function modules.meters(opts)
 	if opts.meterSecret then
 		env.SetCombat(true)
 		env.FireEvent("PLAYER_REGEN_DISABLED")
-	end
-	if battleground then
-		env.FireEvent("PLAYER_ENTERING_WORLD", false, true)
 	end
 	env.FireEvent("GROUP_ROSTER_UPDATE")
 	env.FireEvent("DAMAGE_METER_CURRENT_SESSION_UPDATED")
@@ -2382,10 +2386,6 @@ function modules.meters(opts)
 		tick(env, 0.3)
 	end
 	local scene = build(env, opts)
-	if battleground then
-		local left, bottom, width, height = K.Layout.Rect("meters.damage")
-		scene.log[#scene.log + 1] = ("in a battleground: Blizzard's capture bar and two flag carriers stand in RightManagedFrameContainer, and the damage card at %.1f, %.1f, %.1f by %.1f root units"):format(left, bottom, width, height)
-	end
 	if opts.meterHover then
 		scene.log[#scene.log + 1] = "the pointer rests on the player's row of the damage meter: its split lists the top three spells under the row"
 	end
