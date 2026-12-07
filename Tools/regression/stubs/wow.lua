@@ -1074,8 +1074,10 @@ local ObjectMeta = {}
 
 -- GetSourceLocation answers where the object was made, as the client does (SimpleScriptRegionAPIDocumentation.lua:294,
 -- a string that is never nil): the file and line of the first caller outside the stub. A test's stand-in for a Blizzard
--- frame answers its fixture's file, which, like Blizzard's own, names no other addon.
+-- frame answers its fixture's file, which, like Blizzard's own, names no other addon. The answer lives beside the object,
+-- not on it, so a test that lists an object's fields does not change when a fixture's lines move.
 local STUB_FILE = "Tools/regression/stubs/"
+local sources = setmetatable({}, { __mode = "k" })
 local function madeAt()
 	for level = 3, 60 do
 		local info = debug.getinfo(level, "Sl")
@@ -1089,16 +1091,17 @@ local function madeAt()
 	end
 	return STUB_FILE .. "wow.lua"
 end
-function Object:GetSourceLocation() return self._source end
+function Object:GetSourceLocation() return sources[self] end
 
 local function newObject(env, objectType, name, parent)
-	return setmetatable({
+	local object = setmetatable({
 		_env = env, _type = objectType, _name = name, _parent = parent, _calls = {}, _state = {}, _lastAlpha = false,
-		_source = madeAt(),
 		_scripts = {}, _events = {}, _attributes = {}, _points = {}, _scale = 1, _shown = true,
 		_kids = {}, _regions = {}, _enabled = true, _origin = env._trackOrigin and originFile(),
 		_denied = parent and type(rawget(parent, "_denied")) == "function" and parent._denied or nil,
 	}, ObjectMeta)
+	sources[object] = madeAt()
+	return object
 end
 
 -- An AnimationGroup plays from the stub clock (env._now) when Play is called, so a render can sample its
@@ -1383,6 +1386,7 @@ for _, field in ipairs(FONT_LOOK) do
 		if from then
 			return from[getter](from)
 		end
+		return nil
 	end
 end
 
