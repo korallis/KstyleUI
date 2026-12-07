@@ -516,7 +516,7 @@ function Settings.Schema()
 		{
 			type = "slider", key = "debuffs.size", label = L["Icon size"],
 			help = L["The size of each debuff icon, in interface units."],
-			min = 10, max = 40, step = 1, disableWhen = Either(Off("debuffs.enabled"), Is("debuffs.frameTiles", true)),
+			min = 10, max = 40, step = 1, disableWhen = Off("debuffs.enabled"),
 		},
 		{
 			type = "slider", key = "debuffs.frameSize", label = L["Target frame tile size"],

@@ -67,11 +67,26 @@ local function FrameTiles()
 	return Settings.Get("debuffs.frameTiles")
 end
 
-local function Grid(frame)
-	local raw = Settings.Get(FrameTiles() and "debuffs.frameSize" or "debuffs.size")
+local function TileSettings()
+	return FrameTiles(), Settings.Get("debuffs.frameSize"), Settings.Get("debuffs.size"), Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop")
+end
+
+local function MarkStyled(plate)
+	plate.styledTiles = { TileSettings() }
+end
+
+local function Grid(frame, kind)
+	local framed, frameSize, iconSize, crop
+	local styled = frame.styledTiles
+	if styled and AurasSecret() then
+		framed, frameSize, iconSize, crop = styled[1], styled[2], styled[3], styled[4]
+	else
+		framed, frameSize, iconSize, crop = TileSettings()
+	end
+	local raw = framed and (kind or "debuffs") == "debuffs" and frameSize or iconSize
 	local size = Widgets.Snap(frame, raw)
 	local spacing = Widgets.Snap(frame, Settings.Get("debuffs.spacing"))
-	local height = Settings.Get("debuffs.cropped") and Widgets.Snap(frame, raw * (1 - Settings.Get("debuffs.crop") / 50)) or size
+	local height = crop and Widgets.Snap(frame, raw * (1 - crop / 50)) or size
 	return size, spacing, Settings.Get("debuffs.columns"), Settings.Get("debuffs.rows"), height
 end
 Auras.GROUP, Auras.OVERFLOW_MAX, Auras.Grid = GROUP, OVERFLOW_MAX, Grid
@@ -110,8 +125,8 @@ local function SortOptions()
 	return method, direction
 end
 
-local function GroupLayout(plate)
-	local size, spacing, _, _, height = Grid(plate)
+local function GroupLayout(plate, kind)
+	local size, spacing, _, _, height = Grid(plate, kind)
 	return { elementSpacing = spacing, lineSpacing = spacing + Lane(plate), elementWidth = size, elementHeight = height }
 end
 
@@ -224,7 +239,7 @@ local function LayoutTile(tile)
 		if ringed ~= tile.ringed then ring:SetShown(ringed) end
 	end
 	tile.ringed = ringed
-	if framed or tile.rim then LayoutFrame(tile, framed) end
+	if framed or tile.framed then LayoutFrame(tile, framed) end
 	if tile.dispel then Inset(tile.dispel, skin, tile.kind == "buffs" and -2 * px or px) end
 	local inset = framed and FRAME_ICON_LINES * Widgets.Border(skin) or px * #tile.rings
 	Inset(tile.icon, skin, bare and 0 or inset)
@@ -378,7 +393,7 @@ local function StyleButton(button)
 	if not p then
 		return
 	end
-	local size, _, _, _, height = Grid(p.skin)
+	local size, _, _, _, height = Grid(p.skin, p.kind)
 	local endings = K.Appearance.Get("auraEndings")
 	if p.cooldown and type(p.cooldown.SetDrawBling) == "function" then
 		p.cooldown:SetDrawBling(not endings)
@@ -489,6 +504,7 @@ local function NewContainer(plate)
 		pcall(container.SetEditModePreviewEnabled, container, false)
 	end
 	local added, err = pcall(container.AddAuraGroup, container, GROUP, Filter(plate), GroupOptions(plate))
+	if not plate.styledTiles then MarkStyled(plate) end
 	if not added then
 		container:Hide()
 		available = false
@@ -516,6 +532,7 @@ local function RestyleGroup(container, key)
 end
 
 local function RestyleNow(plate)
+	MarkStyled(plate)
 	if plate.auras then
 		RestyleGroup(plate.auras, GROUP)
 		if plate.sunderGroup then RestyleGroup(plate.auras, SUNDER_GROUP) end
@@ -631,7 +648,7 @@ local function Span(kind, size, spacing)
 end
 
 local function KindSpot(plate, kind)
-	local size, spacing, _, _, height = Grid(plate)
+	local size, spacing, _, _, height = Grid(plate, kind)
 	local place, step = Settings.Get(kind .. ".place"), 0
 	local v, left, right = PLACES[place][6], Span(kind, size, spacing)
 	for _, other in ipairs(Settings.Get("ccs.first") and CC_FIRST or KIND_ORDER) do
@@ -787,7 +804,7 @@ end
 
 local function LayoutKind(plate, kind, container)
 	local spot = PlaceKind(plate, kind, container)
-	local size, spacing = Grid(plate)
+	local size, spacing = Grid(plate, kind)
 	local count = Settings.Get(kind .. ".count")
 	local axis, direction = AnchorUtil and AnchorUtil.FlowLayoutAxis, AnchorUtil and AnchorUtil.FlowDirection
 	if axis and direction then
@@ -796,7 +813,7 @@ local function LayoutKind(plate, kind, container)
 		container:SetFlowLayoutGrowthDirection(direction[spot[4]], direction.Down)
 		container:SetFlowLayoutMaximumLineSize(Logic.AuraLineSize(count, size, spacing) + LINE_SLACK)
 	end
-	container:SetAuraGroupLayout(kind, GroupLayout(plate))
+	container:SetAuraGroupLayout(kind, GroupLayout(plate, kind))
 	container:SetAuraGroupMaxFrameCount(kind, count)
 	container:SetAuraGroupFilterString(kind, KindFilter(kind))
 	local raise = Settings.Get("debuffs.raise")
@@ -812,7 +829,7 @@ local function NewKind(plate, kind)
 	if added then
 		if type(container.SetEditModePreviewEnabled) == "function" then pcall(container.SetEditModePreviewEnabled, container, false) end
 		added, err = pcall(container.AddAuraGroup, container, kind, KindFilter(kind),
-			{ maxFrameCount = Settings.Get(kind .. ".count"), initializeFrame = InitButton(kind), layout = GroupLayout(plate) })
+			{ maxFrameCount = Settings.Get(kind .. ".count"), initializeFrame = InitButton(kind), layout = GroupLayout(plate, kind) })
 		if not added then container:Hide() end
 	end
 	if added then return container end
@@ -871,7 +888,7 @@ local function KindSamples(plate)
 		if holder then
 			holder:SetShown(shown)
 			if shown then
-				local size, spacing, _, _, height = Grid(plate)
+				local size, spacing, _, _, height = Grid(plate, kind)
 				local n, icons = Settings.Get(kind .. ".count"), KINDS[kind].icons
 				icons = icons[Settings.Get("buffs.filter")] or icons
 				for i = #holder.icons + 1, n do

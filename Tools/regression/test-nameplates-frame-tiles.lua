@@ -1,4 +1,4 @@
--- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. A switch while aura data is secret waits for it to be readable; off again, the ring tile comes back as it was; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
+-- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. The engine's tint and visibility hold through every switch order (dispel colour, border, tiles); a switch while aura data is secret waits for it to be readable, the layout keeping the buttons' size in both directions; enemy buffs keep Icon size; off again, the ring tile comes back as it was and later restyles leave the rim alone; Frames draws the same tile; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
 local N = dofile("Tools/regression/nameplates_env.lua")
 
 local ICON_MASK = "Interface\\AddOns\\KstyleUI\\Media\\Textures\\SocketMask.png"
@@ -176,6 +176,104 @@ do
 	end
 	RingTile(birg, "after Birg")
 	NoErrors(benv, BK, "Birg")
+end
+
+-- The engine's tint and visibility through every switch, in either order --------------------------------------------
+-- Apply stands in for the engine's refresh: Blizzard_CustomAuraButton.lua at 9dc84f0 shows a bound dispel texture
+-- when ShouldShowDispelTypeForAura passes (:454-477: harmful needs showWhenHarmful, typeless needs
+-- showWithoutDispelType) and PreserveAsset only colours it (:533-534), in the type's colour or "None"'s.
+
+do
+	local denv, DK, dns = N.New()
+	N.Add(denv, "nameplate1")
+	local dbutton = dns.Plates.Get("nameplate1").auras._groups.debuffs.frames[1]
+	local COLOURS = { Magic = denv.DEBUFF_TYPE_MAGIC_COLOR, None = denv.DEBUFF_TYPE_NONE_COLOR }
+	local function Apply(dispelName)
+		for _, entry in ipairs(dbutton._aura.dispel) do
+			local o = entry.options
+			if o.showAlways or o.showWhenHarmful and (dispelName ~= nil or o.showWithoutDispelType) then
+				entry.texture:SetVertexColor(COLOURS[dispelName or "None"]:GetRGBA())
+				entry.texture:Show()
+			else
+				entry.texture:Hide()
+			end
+		end
+	end
+	local function Tinted(region, name)
+		local r, g, b = region:GetVertexColor()
+		local wr, wg, wb = COLOURS[name]:GetRGBA()
+		return region:IsShown() and N.SameColor(r, g, b, wr, wg, wb)
+	end
+	DK.Options.Write("Nameplates", "debuffs.dispelColor", true)
+	assert(#dbutton._aura.dispel == 1, "the ring tile binds its one dispel edge")
+	local edge = dbutton._aura.dispel[1].texture
+	Apply("Magic")
+	assert(Tinted(edge, "Magic"), "a Magic debuff tints the ring tile's edge")
+
+	DK.Options.Write("Nameplates", "debuffs.frameTiles", true)
+	local rim = Tile(dbutton).rim
+	assert(not edge:IsShown() and #dbutton._aura.dispel == 9, "framed with dispel colours on, the edge is let go and hidden and the rim's nine pieces are bound")
+	for i, entry in ipairs(dbutton._aura.dispel) do
+		assert(entry.texture == rim[i], "bound piece " .. i .. " is rim piece " .. i)
+	end
+	Apply(nil)
+	for i, piece in ipairs(rim) do
+		assert(Tinted(piece, "None"), "a typeless debuff rims piece " .. i .. " in the game's own colour")
+	end
+	assert(not edge:IsShown(), "and the old edge stays hidden")
+
+	DK.Options.Write("Nameplates", "debuffs.border", false)
+	assert(#dbutton._aura.dispel == 0 and Shown(rim) == 0 and not edge:IsShown(), "Debuff border off lets the rim go and hides it, dispel colours still on")
+	DK.Options.Write("Nameplates", "debuffs.border", true)
+	assert(#dbutton._aura.dispel == 9, "border on binds the rim again")
+	Apply("Magic")
+	for i, piece in ipairs(rim) do
+		assert(Tinted(piece, "Magic"), "a Magic debuff rims piece " .. i .. " in blue")
+	end
+
+	DK.Options.Write("Nameplates", "debuffs.frameTiles", false)
+	assert(#dbutton._aura.dispel == 1 and dbutton._aura.dispel[1].texture == edge and Shown(rim) == 0, "back on the ring tile the rim is let go and hidden and the edge is bound again")
+	Apply(nil)
+	assert(not edge:IsShown(), "the ring tile's edge stays off for a typeless debuff, as before")
+	Apply("Magic")
+	assert(Tinted(edge, "Magic"), "and tints for a Magic one")
+
+	local painted = #N.Calls(rim[1], "SetVertexColor")
+	DK.Options.Write("Nameplates", "debuffs.spacing", 4)
+	assert(#N.Calls(rim[1], "SetVertexColor") == painted and Shown(rim) == 0, "a ring tile's restyle leaves the unused rim alone")
+	NoErrors(denv, DK, "dispel switches")
+end
+
+-- A switch while aura data is secret keeps the layout at the buttons' size until both can change --------------------
+
+do
+	local senv, SK, sns = N.New()
+	SK.Options.Write("Nameplates", "buffs.enabled", true)
+	N.Add(senv, "nameplate1")
+	local splate = sns.Plates.Get("nameplate1")
+	local sgroup = splate.auras._groups.debuffs
+	local buffs = splate.kinds.buffs._groups.buffs
+	SK.Options.Write("Nameplates", "debuffs.frameSize", 40)
+	SK.Options.Write("Nameplates", "debuffs.frameTiles", true)
+	assert(sgroup.frames[1]:GetWidth() == 40 and sgroup.layout.elementWidth == 40, "framed at 40, the buttons and their slots are 40")
+	assert(buffs.frames[1]:GetWidth() == 22 and buffs.layout.elementWidth == 22, "enemy buffs keep the ring tile at Icon size")
+	senv._aurasSecret = true
+	SK.Options.Write("Nameplates", "debuffs.frameTiles", false)
+	assert(sgroup.frames[1]:GetWidth() == 40 and sgroup.layout.elementWidth == 40, "framed to ring while secret: the slots keep the 40-unit buttons' size")
+	assert(select(1, sns.Auras.Grid(splate)) == 40, "and so do the plate's extent and its stacking footprint")
+	senv._aurasSecret = false
+	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	senv.RunTimers()
+	assert(sgroup.frames[1]:GetWidth() == 22 and sgroup.layout.elementWidth == 22, "once readable the buttons and slots change together")
+	senv._aurasSecret = true
+	SK.Options.Write("Nameplates", "debuffs.frameTiles", true)
+	assert(sgroup.layout.elementWidth == 22, "ring to framed while secret: the slots keep the 22-unit buttons' size")
+	senv._aurasSecret = false
+	senv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	senv.RunTimers()
+	assert(sgroup.frames[1]:GetWidth() == 40 and sgroup.layout.elementWidth == 40, "and change together once readable")
+	assert(buffs.frames[1]:GetWidth() == 22 and buffs.layout.elementWidth == 22, "enemy buffs stay at Icon size throughout")
+	NoErrors(senv, SK, "secret sizes")
 end
 
 -- Under Frames the switch draws the same tile at its own size, leaving the Frames style's 29-unit icons to the ring tile --
