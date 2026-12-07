@@ -1,4 +1,4 @@
--- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with (Tray statues lays only the statues), and anchored with plain points so it does no work while hidden.
+-- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with (Tray statues lays only the statues, showing them before anchoring them so they draw), doing nothing while switched off, and anchored with plain points so it does no work while hidden.
 local _, ns = ...
 
 local K = KstyleUI
@@ -31,14 +31,14 @@ local function LayStatues(frame, shown)
 	local tray = Layouts.COOLDOWN_TRAY
 	local size, overlap, drop = Widgets.Snap(frame, tray.cap), Widgets.Snap(frame, tray.overlap), Widgets.Snap(frame, tray.drop)
 	local left, right = unpack(Statues(frame))
+	left:Show()
+	right:Show()
 	left:SetSize(size, size)
 	right:SetSize(size, size)
 	left:ClearAllPoints()
 	left:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", overlap, -drop)
 	right:ClearAllPoints()
 	right:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", -overlap, -drop)
-	left:Show()
-	right:Show()
 end
 
 local function LayBody(frame, width)
@@ -70,7 +70,7 @@ local function Lay(row)
 	frame:SetPoint("TOPLEFT", row.holder, "TOPLEFT", -padX, padY)
 	frame:SetPoint("BOTTOMRIGHT", row.holder, "BOTTOMRIGHT", padX, -padY)
 	LayBody(frame, ns.Grid.Size(cfg) + 2 * tray.padX)
-	LayStatues(frame, cfg.statues ~= false)
+	LayStatues(frame, frame.statues)
 end
 
 local function Build(row)
@@ -89,22 +89,25 @@ function Tray.Sync(row, live, cfg)
 	if not row then return end
 	cfg = cfg or row.cfg
 	local on = live == true and cfg.frame == true
-	row.framed = on or nil
 	local frame = row.tray
 	if not on then
-		if frame then frame:Hide() end
+		if row.framed then frame:Hide() end
+		row.framed = nil
 		return
 	end
+	row.framed = true
 	frame = frame or Build(row)
-	frame.cfg = cfg
+	frame.cfg, frame.statues = cfg, cfg.statues ~= false
 	frame:SetFrameLevel(row.holder:GetFrameLevel())
 	Lay(row)
 	frame:Show()
 end
 
-function Tray.Statues(row)
+function Tray.Statues(row, shown)
 	local frame = row and row.framed and row.tray
-	if frame then LayStatues(frame, frame.cfg.statues ~= false) end
+	if not frame then return end
+	frame.statues = shown
+	LayStatues(frame, shown)
 end
 
 function Tray.SyncLive(row, live)

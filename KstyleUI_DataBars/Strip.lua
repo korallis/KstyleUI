@@ -768,7 +768,10 @@ local function Back(view)
 		Widgets.TextScrim(item.label, shown and item.label:IsShown())
 		Widgets.TextScrim(item.value, shown and not item.bare)
 	end
-	ns.Plate.Wear(view.frame, first and first.button, last and last.button, view.bandTop, view.bandBottom)
+	if first or view.wearing then
+		ns.Plate.Wear(view.frame, first and first.button, last and last.button, view.bandTop, view.bandBottom)
+		view.wearing = first ~= nil or nil
+	end
 end
 
 local function PlaceReadout(view, s, m, g, i, x)
@@ -835,7 +838,7 @@ local function PlaceLine(view, s)
 		Widgets.Point(view.zones.right, "BOTTOMLEFT", frame, "BOTTOMLEFT")
 	end
 	MarkHidden(view, g)
-	if m.bareDock then MarkCentre(view, g) end
+	if m.bareDock and view.plated then MarkCentre(view, g) end
 	local x = m.start
 	for i = #view.order, 1, -1 do
 		x = PlaceReadout(view, s, m, g, i, x)
@@ -1804,7 +1807,7 @@ end)
 ns.Subscribe("HudStyleChanged", Strip.Refresh)
 ns.Subscribe("TrayChanged", function()
 	if not (Strip.Docked() and Strip.view.bareDock) then return end
-	if InCombatLockdown() then Strip.Refresh() else RefreshMain() end
+	if InCombatLockdown() then PaintInCombat(Strip.view, ns.Settings().strip) else RefreshMain() end
 end)
 
 ns.Subscribe("ModuleChanged", function(module)

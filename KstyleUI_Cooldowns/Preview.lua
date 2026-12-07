@@ -247,6 +247,13 @@ function Preview.Build(...)
 		FocusSample(frame)
 	end
 
+	local function ApplySetting(frame, key)
+		if key ~= "utility.statues" then return false end
+		Settings.ReadStatues()
+		Tray.Statues(frame.rows.utility, Settings.current.utility.statues ~= false)
+		return true
+	end
+
 	build = function(parent)
 		Settings.Read()
 		local frame = CreateFrame("Frame", nil, parent)
@@ -262,6 +269,7 @@ function Preview.Build(...)
 		end
 		frame.caption = Widgets.Text(frame, "caps", "text")
 		frame.Refresh = Refresh
+		frame.ApplySetting = ApplySetting
 		Refresh(frame)
 		return frame
 	end

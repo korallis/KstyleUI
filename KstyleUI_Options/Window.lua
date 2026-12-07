@@ -633,7 +633,11 @@ local function Build()
 		Preview.Invalidate(preview)
 		ns.Changed()
 	end
-	K.Callbacks.Register("SettingChanged", OWNER, function(_, module)
+	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
+		if win:IsShown() and Preview.ApplySetting(preview, module, key) then
+			ns.Changed()
+			return
+		end
 		Preview.Invalidate(preview)
 		if module == "OptionsPresentation" then
 			FollowReadableText()

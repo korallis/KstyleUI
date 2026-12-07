@@ -476,10 +476,10 @@ do
 	-- A Timers write is not the preview's to answer, so the window refreshes it as before.
 	assert(preview.ApplySetting and preview:ApplySetting("utility.timer") == false, "the preview leaves a Timers write to the window's refresh")
 	local tray, applied, writes, kept = utility.tray, 0, 0, {}
-	for _, row in pairs(preview.rows) do
-		local apply = row.Apply
-		kept[#kept + 1] = { row, "Apply", rawget(row, "Apply") }
-		row.Apply = function(...)
+	for _, each in pairs(preview.rows) do
+		local apply = each.Apply
+		kept[#kept + 1] = { each, "Apply", rawget(each, "Apply") }
+		each.Apply = function(...)
 			applied = applied + 1
 			return apply(...)
 		end

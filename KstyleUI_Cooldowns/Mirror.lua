@@ -930,7 +930,7 @@ end
 
 local function ApplyStatues()
 	Settings.ReadStatues()
-	Tray.Statues(rows.utility)
+	Tray.Statues(rows.utility, Settings.current.utility.statues ~= false)
 end
 
 local function OnSetting(_, module, key)

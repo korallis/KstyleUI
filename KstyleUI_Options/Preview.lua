@@ -640,6 +640,13 @@ function Preview.Show(pane, page, section)
 	return frame ~= nil
 end
 
+function Preview.ApplySetting(pane, module, key)
+	local frame = pane.current
+	if not (key and frame and frame.ApplySetting and module == pane.module and pane:IsVisible()) then return false end
+	local ok, applied = K.Call(frame.ApplySetting, frame, key)
+	return ok and applied == true
+end
+
 function Preview.Refresh(pane, module)
 	if pane.page and pane.page.builtinPreview then
 		Preview.Show(pane, pane.page, pane.section)
