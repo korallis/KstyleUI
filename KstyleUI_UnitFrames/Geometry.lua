@@ -788,9 +788,14 @@ end
 
 local function PowerLane(out, s, scale)
 	if out.form == "line" or out.powerText or not (s.power and out.power) or (s.powerText or "none") == "none" or s.powerText == "legacy" then return end
-	local power = out.power
+	local power, glass = out.power, out.glass
 	local h = max(power.h, TextH(Size(s, "power", scale)))
-	out.powerText = Rect(power.x + TEXT_GAP, power.y + (power.h - h) / 2, max(0, power.w - 2 * TEXT_GAP), h)
+	local y = power.y + (power.h - h) / 2
+	if glass and power.y >= glass.y and power.y + power.h <= glass.y + glass.h then
+		h = min(h, glass.h)
+		y = max(glass.y, min(y, glass.y + glass.h - h))
+	end
+	out.powerText = Rect(power.x + TEXT_GAP, y, max(0, power.w - 2 * TEXT_GAP), h)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }

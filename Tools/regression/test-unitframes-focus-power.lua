@@ -1,4 +1,4 @@
--- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame (A2), with neither the number nor a health detail beside it cut off at 66%, at full mana or beside 9.9K / 9.9K health (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
+-- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame's glass, also on a compact plate at every height and text size (A2), with neither the number nor a health detail beside it cut off at 66%, at full mana or beside 9.9K / 9.9K health (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local D = dofile("Tools/regression/databars_env.lua")
 local W = U.W
@@ -103,6 +103,9 @@ for _, f in ipairs(FORMS) do
 	else
 		assert(box.y >= -1e-6 and box.y + box.h <= height + 1e-6, what .. ": the power text stays inside the frame, got "
 			.. box.y .. " to " .. box.y + box.h .. " of " .. height)
+		local glass = view.geometry.glass
+		assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the power text stays inside the glass, got "
+			.. box.y .. " to " .. box.y + box.h .. " of " .. glass.y .. " to " .. glass.y + glass.h)
 	end
 	Uncut(env, view, what)
 	Power(env, 4400)
@@ -111,6 +114,32 @@ for _, f in ipairs(FORMS) do
 	Focus(env, STOUT)
 	Uncut(env, view, what .. " with 9.9K health")
 	NoErrors(env, K, what)
+end
+
+-- A2 on a compact plate at every height a focus can take below the full plate's 36 units and at the text size
+-- slider's ends and between: the number's box stays inside the plate's glass (the strict render's guard failed a
+-- 15-unit box 2.2 units past an 18-unit glass), and is as tall as its font whenever the glass is. Below the kit's
+-- text floor the font draws at the floor while the layout sizes boxes from the setting, as for every unit-frame text.
+for _, style in ipairs({ "medallions", "frames" }) do
+	local env, K, _, view = Build({ frames = style == "frames", writes = { ["focus.style"] = "plate" } })
+	Focus(env, MAGE)
+	for _, size in ipairs({ 6, 12, 20, 32 }) do
+		K.Options.Write("UnitFrames", "focus.fonts.power.size", size)
+		for height = 24, 35 do
+			K.Layout.Set("unitframes.focus", "height", height)
+			env.RunTimers()
+			local g = view.geometry
+			local box, glass, font = g.powerText, g.glass, select(2, view.powerText:GetFont())
+			local what = style .. " compact plate " .. height .. " units tall, text size " .. size
+			assert(g.compact and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the number shows")
+			assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
+				.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
+			if size >= K.Scale.TEXT_FLOOR then
+				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
+			end
+		end
+	end
+	NoErrors(env, K, style .. " compact plate sweep")
 end
 
 -- A6: live updates, out of combat and in combat, on the slab and on the card.
