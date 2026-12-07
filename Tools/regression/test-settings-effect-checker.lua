@@ -1,0 +1,76 @@
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does.
+local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+local W = dofile("Tools/regression/widget_env.lua")
+
+-- Drawn(dress) -> the resolved snapshot of a load with one box on screen and, when dress is given, an unnamed holder
+-- over it that dress(env, holder) fills.
+local function Drawn(dress)
+	local env, K = W.New({ setup = function(e) e.SetCallLog(false) end })
+	Effect.Resolve(env)
+	local box = env.CreateFrame("Frame", nil, K.Scale.Root())
+	box:SetSize(100, 100)
+	box:SetPoint("CENTER")
+	box:CreateTexture(nil, "ARTWORK"):SetColorTexture(0.2, 0.2, 0.2, 1)
+	if dress then
+		local holder = env.CreateFrame("Frame", nil, box)
+		holder:SetAllPoints(box)
+		holder:SetID(1)
+		holder:SetFrameLevel(5)
+		holder:SetFrameStrata("HIGH")
+		holder:SetClipsChildren(true)
+		holder:SetAlpha(0.5)
+		dress(env, holder)
+	end
+	env.RunTimers()
+	return Effect.Snapshot(env)
+end
+
+local function DrawingChild(env, holder)
+	local child = env.CreateFrame("Frame", nil, holder)
+	child:SetAllPoints(holder)
+	child:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 0, 0, 1)
+end
+
+local CASES = {
+	{ "an emptied holder", false, function() end },
+	{ "a chain of emptied holders", false, function(env, holder) env.CreateFrame("Frame", nil, holder):SetAllPoints(holder) end },
+	{ "a holder whose only texture is hidden", false, function(_, holder) holder:CreateTexture(nil, "ARTWORK"):Hide() end },
+	{ "a holder its own setters only flag", false, function(_, holder)
+		holder:SetToplevel(true)
+		holder:SetUsingParentLevel(true)
+		holder:SetFlattensRenderLayers(true)
+		holder:SetHitRectInsets(2, 2, 2, 2)
+		holder:SetDrawLayerEnabled("ARTWORK", false)
+	end },
+	{ "a holder that takes the mouse", true, function(_, holder) holder:EnableMouse(true) end },
+	{ "a holder that shows a texture", true, function(_, holder) holder:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1) end },
+	{ "a holder with a cooldown that draws from its state", true, function(env, holder)
+		local cooldown = env.CreateFrame("Cooldown", nil, holder)
+		cooldown:SetAllPoints(holder)
+		cooldown:SetCooldown(0, 10)
+	end },
+	{ "a holder with a child that draws", true, function(env, holder) DrawingChild(env, holder) end },
+}
+
+local bare = Drawn(nil)
+local problems, seen = {}, 0
+for _, case in ipairs(CASES) do
+	local label, draws, dress = case[1], case[2], case[3]
+	local lines, count = Effect.Mismatch(Drawn(dress), bare)
+	if count > 0 then seen = seen + 1 end
+	if (count > 0) ~= draws then
+		problems[#problems + 1] = label .. (draws and ": reads as nothing" or ": reads as drawn: " .. table.concat(lines, "; "))
+	end
+end
+-- A holder whose child draws keeps its own line, which says where it sits: the child's line names the holder by path,
+-- so moving the holder alone shows only there.
+local _, moved = Effect.Mismatch(Drawn(DrawingChild), Drawn(function(env, holder)
+	holder:ClearAllPoints()
+	holder:SetPoint("TOPLEFT", holder:GetParent(), "TOPLEFT", 10, -10)
+	holder:SetSize(50, 50)
+	DrawingChild(env, holder)
+end))
+if moved == 0 then problems[#problems + 1] = "a holder with a child that draws, moved: reads as unmoved" end
+assert(seen > 0, "positive control: no case read as drawn")
+assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))
+print("settings checker empty frames ok (" .. #CASES + 1 .. " cases, " .. seen + 1 .. " drawn)")

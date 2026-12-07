@@ -115,10 +115,12 @@ end
 --   size: where a region's anchors pin both side edges, or both top and bottom, the game takes that width or height
 --     from the anchors, so an explicit size along it reads as unset: a ring texture sized for one layout and pinned
 --     corner to corner in the next draws the same as one never sized;
---   empty: an unnamed frame with no state of its own, no shown region and no shown child frame that draws anything
---     draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now hidden, or a holder a
---     layout keeps shown and emptied for its next use, reads as the nothing it draws. Lines name an anchor by its path,
---     not its place, so moving such a frame alone is not seen.
+--   empty: an unnamed frame that does not take the mouse, with no shown region and no shown child frame that draws
+--     anything, draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now hidden, or
+--     a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads as the
+--     nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as a
+--     cooldown, also draws from state beyond its alpha. Lines name an anchor by its path, not its place, so moving
+--     such a frame alone is not seen.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -204,6 +206,11 @@ end
 
 local kept = setmetatable({}, { __mode = "k" })
 
+-- Resolve(env) reads every later snapshot of this load as the game draws it (see drawn above).
+function Effect.Resolve(env)
+	drawn[env] = true
+end
+
 -- Snapshot(env, observe) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars a stub
 -- keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
 function Effect.Snapshot(env, observe)
@@ -217,7 +224,8 @@ function Effect.Snapshot(env, observe)
 	local function Draws(frame)
 		if draws[frame] == nil then
 			draws[frame] = true
-			local found = frame:GetName() ~= nil or StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
+			local found = frame:GetName() ~= nil or frame._mouse == true
+				or frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
 				or Animations(env, frame, labels) ~= ""
 			for _, region in ipairs(frame._regions) do found = found or region._shown == true end
 			for _, child in ipairs(children[frame] or {}) do found = found or Draws(child) end
@@ -426,7 +434,7 @@ end
 function Effect.Judge(spec)
 	local function Boot(saved)
 		local booted, kit = spec.boot(saved)
-		drawn[booted] = spec.resolved == true or nil
+		if spec.resolved then Effect.Resolve(booted) end
 		return booted, kit
 	end
 	local env, K = Boot(Effect.FreshSaved(spec.profile))
