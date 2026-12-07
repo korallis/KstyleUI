@@ -236,10 +236,15 @@ local function RefreshKind(kind, instant)
 	ns.CastBars.Refresh(kind)
 end
 
+local function CanShowUnitTooltip(tooltip)
+	return tooltip and tooltip.SetOwner and tooltip.SetPoint and tooltip.SetUnit and tooltip.Show and tooltip.FadeOut
+		and GameTooltip_SetDefaultAnchor and SharedTooltipDefaultContainer
+end
+
 local function ShowUnitTooltip(button)
 	local tooltip = GameTooltip
 	button.UpdateTooltip = nil
-	if tooltip and tooltip.SetUnit and tooltip.Show and GameTooltip_SetDefaultAnchor then
+	if CanShowUnitTooltip(tooltip) then
 		GameTooltip_SetDefaultAnchor(tooltip, button)
 		if tooltip:SetUnit(button.unit) then
 			tooltip:Show()
@@ -269,9 +274,9 @@ end
 
 local function OnEnter(button)
 	hovered, button.tip = button, false
-	Tooltip(button, InCombatLockdown())
 	button.view.hovered = true
 	Frames.Edge(button.view)
+	Tooltip(button, InCombatLockdown())
 end
 
 local function OnLeave(button)
