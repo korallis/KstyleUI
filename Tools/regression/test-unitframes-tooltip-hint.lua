@@ -15,21 +15,28 @@ local function noErrors(where)
 	assert(K.ErrorCount() == 0, where .. ": KstyleUI caught an error")
 end
 
--- The tooltip shows the view's unit with the lines the game writes for it and nothing under them.
+-- What the player sees on a hovered frame: the tooltip open, owned by the frame's button, holding the unit's own lines
+-- and nothing else. Comparing every line, not looking for UNIT_POPUP_RIGHT_CLICK, catches the hint under any name.
 local function expectUnitOnly(view, where)
-	local unit, lines = U.Tooltip(env)
-	assert(unit == view.unit, where .. ": the tooltip shows " .. view.unit .. ", not " .. tostring(unit))
+	local shown = GT.Shown(env.GameTooltip)
+	assert(shown, where .. ": the unit tooltip is open")
+	assert(shown.owner == view.button, where .. ": the open tooltip is the hovered frame's")
+	assert(shown.unit == view.unit, where .. ": the tooltip shows " .. view.unit .. ", not " .. tostring(shown.unit))
 	local name = env._units[view.unit].name
-	assert(#lines == 1 and lines[1] == name,
-		where .. ": the tooltip holds only the unit's own lines, got " .. table.concat(lines, " | "))
+	assert(#shown.lines == 1 and shown.lines[1] == name,
+		where .. ": the tooltip holds only the unit's own lines, got " .. table.concat(shown.lines, " | "))
 end
 
--- Positive control: Blizzard's own helper adds the hint in this environment, so its absence below is the module's doing.
+-- Positive control on a frame of Blizzard's own: Blizzard's helpers add the hint in this environment, so its absence
+-- below is the module's doing.
 local player = Frames.Get("player").views[1]
-env.UnitFrame_OnEnter(player.button)
+local blizzardFrame = env.CreateFrame("Button", "PlayerFrame", env.UIParent)
+blizzardFrame.unit = "player"
+env.UnitFrame_OnEnter(blizzardFrame)
 local _, blizzard = U.Tooltip(env)
-assert(blizzard[#blizzard] == env.UNIT_POPUP_RIGHT_CLICK, "Blizzard's UnitFrame_OnEnter adds the right-click hint")
-env.UnitFrame_OnLeave(player.button)
+assert(#blizzard == 3 and blizzard[1] == env._units.player.name,
+	"Blizzard's UnitFrame_OnEnter adds the blank line and the right-click hint under the unit, got " .. table.concat(blizzard, " | "))
+env.UnitFrame_OnLeave(blizzardFrame)
 
 U.SetUnit(env, "target", { name = "Ogre", level = 62, health = 3000, healthMax = 4000, reaction = 2, canAttack = true })
 U.SetUnit(env, "targettarget", { name = "Valerin", class = "PRIEST", level = 60, health = 10, healthMax = 20, isPlayer = true, reaction = 5 })
@@ -40,7 +47,8 @@ for i = 1, 5 do
 	U.SetUnit(env, "boss" .. i, { name = "Boss " .. i, level = -1, classification = "worldboss", health = 70, healthMax = 100, reaction = 2, canAttack = true })
 end
 
--- Every view of every kind: hovering, the tooltip's own refresh while it stays open, and leaving.
+-- Every view of every kind: hovering, each of the tooltip's own refreshes while it stays open (the unit renamed before
+-- each, so a refresh that does not run shows the old name), and leaving.
 local hovered = 0
 for _, kind in ipairs(U.KINDS) do
 	for _, view in ipairs(Frames.Get(kind).views) do
@@ -49,11 +57,16 @@ for _, kind in ipairs(U.KINDS) do
 		W.Enter(button)
 		expectUnitOnly(view, view.unit .. " hovered")
 		local unit = env._units[view.unit]
-		unit.name = unit.name .. " the Bold"
-		U.TooltipTick(env)
-		expectUnitOnly(view, view.unit .. " refreshed while hovered")
+		local name = unit.name
+		for tick = 1, 3 do
+			unit.name = name .. " " .. tick
+			U.TooltipTick(env)
+			expectUnitOnly(view, view.unit .. " refresh " .. tick .. " while hovered")
+		end
+		unit.name = name
 		W.Leave(button)
 		assert(U.Tooltip(env) == nil, view.unit .. ": leaving closes the tooltip")
+		assert(button.UpdateTooltip == nil, view.unit .. ": leaving stops the tooltip's refresh")
 		hovered = hovered + 1
 	end
 end

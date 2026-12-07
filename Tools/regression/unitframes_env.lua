@@ -115,8 +115,9 @@ end
 -- InstallTooltip(env) adds GameTooltip and Blizzard's default anchor from the shared stand-in (game_tooltip_env.lua),
 -- and Blizzard's unit frame tooltip helpers as Forever has them (wow-ui-source 9dc84f0): UnitFrame_OnEnter runs
 -- UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint under the unit and makes itself
--- the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408). U.TooltipTick runs that refresh as
--- GameTooltip_OnUpdate does; U.Tooltip reads what the tooltip shows.
+-- the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408). GameTooltip_OnUpdate refreshes the
+-- open tooltip through the owner GetOwner returns, as Blizzard_GameTooltip/Mainline/GameTooltip.lua:451-464 does once
+-- its 0.2-second timer runs out; U.TooltipTick runs it while the tooltip shows. U.Tooltip reads what the tooltip shows.
 function U.InstallTooltip(env)
 	GT.Install(env)
 	env.UNIT_POPUP_RIGHT_CLICK = "<Right click for Frame Settings>"
@@ -145,6 +146,14 @@ function U.InstallTooltip(env)
 		frame.UpdateTooltip = nil
 		env.GameTooltip:FadeOut()
 	end
+	function env.GameTooltip_OnUpdate(tooltip)
+		local owner = tooltip:GetOwner()
+		if owner and owner.UpdateTooltip then
+			owner:UpdateTooltip()
+		elseif tooltip.UpdateTooltip then
+			tooltip:UpdateTooltip()
+		end
+	end
 end
 
 -- Tooltip(env, tooltip) -> the unit the tooltip shows, nil while it is closed, and its lines, top first. The tooltip is
@@ -157,13 +166,11 @@ function U.Tooltip(env, tooltip)
 	return shown.unit, shown.lines
 end
 
--- TooltipTick(env) refreshes the open tooltip as GameTooltip_OnUpdate does: through its owner's UpdateTooltip. With no
--- GameTooltip there is no tick.
+-- TooltipTick(env) runs one GameTooltip_OnUpdate refresh. A closed tooltip has no OnUpdate, so it does nothing then.
 function U.TooltipTick(env)
-	local shown = env.GameTooltip and GT.Shown(env.GameTooltip)
-	local owner = shown and shown.owner
-	if owner and owner.UpdateTooltip then
-		owner:UpdateTooltip()
+	local tip = env.GameTooltip
+	if tip and GT.Shown(tip) then
+		env.GameTooltip_OnUpdate(tip)
 	end
 end
 
