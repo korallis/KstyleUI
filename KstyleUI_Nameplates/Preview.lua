@@ -9,6 +9,7 @@ local Preview = {}
 ns.Preview = Preview
 
 local SAMPLE_Y = 160
+local built = {}
 local SIZE_LIMITS = { minWidth = 40, maxWidth = 320, minHeight = 4, maxHeight = 40 }
 
 Preview.SAMPLES = {
@@ -118,24 +119,26 @@ function Preview.Build(parent)
 	frame.plates = {}
 	Stack(frame)
 	frame:SetScript("OnSizeChanged", Stack)
+	function frame.Restyle()
+		Plates.ReadSize()
+		for _, plate in ipairs(frame.plates) do
+			plate:Restyle()
+		end
+		Stack(frame)
+	end
 	function frame.Refresh()
 		Settings.Invalidate()
-		if not Plates.running then
-			Plates.ReadSize()
-		end
-		for _, plate in ipairs(frame.plates) do
-			plate:Restyle()
-		end
-		Stack(frame)
-	end
-	function frame.Restyle()
-		for _, plate in ipairs(frame.plates) do
-			plate:Restyle()
-		end
-		Stack(frame)
+		frame.Restyle()
 	end
 	K.Widgets.Track(frame)
+	built[#built + 1] = frame
 	return frame
+end
+
+function Preview.Restack()
+	for _, frame in ipairs(built) do
+		if frame:IsVisible() then Stack(frame) end
+	end
 end
 
 local layoutHooked = false

@@ -195,7 +195,7 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `SetLive(key, live) -> boolean` | A module switches one of its elements off (`false`) or on (`true`, the default) when the element's own setting changes, such as a unit frame, a cast bar, an action bar or a meter switched off. A change refreshes the element's plate and fires `LayoutChanged(key)`. Returns `false` for an unknown key. |
 | `Setting(key)` | One of Layout Mode's own settings, checked. |
 
-`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`.
+`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`. `LayoutApplied` fires once Layout has applied every element again, which it does at load and login, after a scale or profile change, after a setting that moves lifted panels, and when the top inset changes; something that draws the live layout, such as the settings window's screen map, follows it so it never draws the HUD half applied.
 
 ## Docks
 

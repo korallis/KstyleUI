@@ -736,10 +736,9 @@ function Preview.Update(pane, module)
 end
 
 local function Restyled(pane)
-	pane.restyled = nil
 	if pane.style ~= StyleKey(pane) then
 		Preview.Invalidate(pane)
-		pane:Layout()
+		if pane:IsVisible() then pane:Layout() end
 		return
 	end
 	local frame, held = pane.current, pane.current and pane.held[pane.current]
@@ -800,9 +799,8 @@ function Preview.Create(parent)
 	local restyle = pane.Restyle
 	pane.Restyle = function(self)
 		restyle(self)
-		if self.restyled then return end
-		self.restyled = true
-		C_Timer.After(0, function() Restyled(self) end)
+		if self.current and self:IsVisible() then Widgets.RestyleUnder({ [self.holder] = true }) end
+		Restyled(self)
 	end
 	return pane
 end

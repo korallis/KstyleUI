@@ -258,7 +258,6 @@ function Window.Refresh()
 	if win and win:IsShown() then
 		Render(true)
 		Preview.Update(preview)
-		if preview:IsShown() ~= state.listBesidePreview then Relayout(true) end
 	end
 end
 
@@ -290,8 +289,8 @@ local function Select(id)
 		search:SetText("")
 		clear:Hide()
 	end
-	Preview.Show(preview, page)
 	content:Hold()
+	Preview.Show(preview, page)
 	Relayout()
 	Render(false, true, changed)
 end
@@ -619,6 +618,11 @@ local function Build()
 		TrackSection()
 	end
 	preview = Preview.Create(win)
+	local function FollowPreview()
+		if preview:IsShown() ~= state.listBesidePreview then Relayout(true) end
+	end
+	preview:HookScript("OnShow", FollowPreview)
+	preview:HookScript("OnHide", FollowPreview)
 	win.categoryCap = Widgets.SectionCap(win, { text = L["Settings"] })
 	win.pageCap = Widgets.SectionCap(win)
 	layoutButton = Widgets.Button(win, { text = L["Layout Mode"], primary = true, onClick = EnterLayout })
@@ -671,6 +675,9 @@ local function Build()
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
+	K.Callbacks.Register("LayoutApplied", OWNER, function()
+		if win:IsShown() then Preview.Update(preview) end
+	end)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
 		Preview.Invalidate(preview)
 		if win:IsShown() then Preview.Update(preview, "Meters") end

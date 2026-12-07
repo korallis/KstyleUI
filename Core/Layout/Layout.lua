@@ -1079,6 +1079,7 @@ local function ApplyAll(instant)
 	for i = 1, #order do
 		ns.Call(Apply, elements[order[i]], instant)
 	end
+	ns.Callbacks.Fire("LayoutApplied")
 end
 
 local function LeaveForCombat()

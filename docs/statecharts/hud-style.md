@@ -49,7 +49,7 @@ stateDiagram-v2
 | `KstyleUI_Skins/Quests/Quests.lua` | `Replace`: places the quest card again. |
 | `KstyleUI_QoL/Feed.lua` | `Restyle`, registered while the loot feed is on. |
 | `KstyleUI_GroupFrames/Medallions.lua` | `Frames.Apply`, registered while the group frames run: the party medallions and the raid tiles. |
-| `KstyleUI_Nameplates/Medallions.lua` | `Plates.RestyleAll`, registered while the plates run: the badges, brackets and level diamonds. |
+| `KstyleUI_Nameplates/Medallions.lua` | `Plates.ReadSize` and `Plates.RestyleAll`, registered while the plates run: the badges, brackets and level diamonds; `RestyleAll` then restacks a shown settings preview (`Preview.Restack`), which reads the plates' size itself whenever it draws. |
 | `Core/Widgets/Base.lua` | Fires `ThemeChanged` when the switch enters or leaves Medallions, so every module repaints its gilt as steel (or back), cards take or drop the steel material, the forged ornaments show or hide and the minimap turns round or square. |
 | `Core/EffectModels.lua` | Leaving Medallions stops every live 3D model. |
 | `Core/Vignette.lua` | Listens to the player's health and death only under Medallions; shows or hides the low-health vignette. |
