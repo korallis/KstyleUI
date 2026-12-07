@@ -110,8 +110,9 @@ end
 --     is secret: the game draws the alpha a secret check picks, it only hides it from Lua;
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
---     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
---     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them.
+--     for a later pick, or an event frame made on first use, reads as the nothing it draws. So does an unnamed plain
+--     frame with no shown region and no shown child: a holder a layout keeps, emptied, for its next use. A named frame
+--     with no anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -136,6 +137,18 @@ local function Unseen(object)
 		object = object._parent
 	end
 	return false
+end
+
+-- Empty(frame) is true for an unnamed plain frame with no shown region and no shown child.
+local function Empty(frame)
+	if frame._type ~= "Frame" or frame:GetName() then return false end
+	for _, region in ipairs(frame._regions) do
+		if region._shown then return false end
+	end
+	for _, child in ipairs(frame._kids or {}) do
+		if child._shown then return false end
+	end
+	return true
 end
 
 -- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
@@ -176,7 +189,7 @@ function Effect.Snapshot(env, observe)
 	local resolved = drawn[env]
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then add(Line(env, frame, labels)) end
+			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()) or Empty(frame))) then add(Line(env, frame, labels)) end
 			for _, region in ipairs(frame._regions) do
 				if region._shown and not (resolved and Unseen(region)) then add(Line(env, region, labels)) end
 			end
