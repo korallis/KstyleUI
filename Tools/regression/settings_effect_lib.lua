@@ -108,6 +108,8 @@ end
 --   alpha: a pooled frame keeps the last arguments of each alpha setter from the unit it showed before (a range fade's
 --     SetAlphaFromBoolean beside a later SetAlpha), so the line reads the alpha the frame ends with, revealed where it
 --     is secret: the game draws the alpha a secret check picks, it only hides it from Lua;
+--   defaults: an alpha never set is the 1 the game starts every frame and region at, and a font string's width set to
+--     0 is the unset width that lets its text size itself, so a piece a write set back to them reads as one never set;
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
 --     for a later pick, or an event frame made on first use, reads as the nothing it draws. So does an unnamed plain
@@ -160,10 +162,13 @@ local function Line(env, object, labels)
 	local skip = text and (resolved and DRAWN_TEXT or RESOLVED) or resolved and ALPHA_SETTERS or nil
 	local alpha = rawget(object, "_alpha")
 	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
+	if resolved and alpha == nil then alpha = 1 end
+	local width = rawget(object, "_width")
+	if resolved and text and width == 0 then width = nil end
 	local parts = {
 		Label(object, labels),
 		"scale=" .. Number(object._scale),
-		"size=" .. Value(env, rawget(object, "_width"), labels, 1) .. "x" .. Value(env, rawget(object, "_height"), labels, 1),
+		"size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, rawget(object, "_height"), labels, 1),
 		"alpha=" .. Value(env, alpha, labels, 1),
 		"points=" .. concat(points, ","),
 		"state=" .. StateText(env, object._state, labels, skip),
