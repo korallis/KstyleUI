@@ -405,6 +405,13 @@ local function StyleText(text, path, size, flags)
 	end
 end
 
+local function ShapeTarget(cb)
+	local t, text = cb.targetText, cb.text
+	t:SetSize(cb.targetW, text:GetHeight())
+	t:SetJustifyV(text:GetJustifyV())
+	t:SetJustifyH(cb.targetOn)
+end
+
 local function StyleTarget(cb)
 	local t, own, path, size, flags = cb.targetText, Settings.Value(cb.kind, "castbarTargetSize"), cb.text:GetFont()
 	StyleText(t, path, own > 0 and own * K.Theme.FontScale() or size, flags)
@@ -412,6 +419,7 @@ local function StyleTarget(cb)
 	t:SetShadowOffset(cb.text:GetShadowOffset())
 	local c = Settings.Value(cb.kind, "castbarTargetColor")
 	t:SetTextColor(c.r, c.g, c.b)
+	if cb.targetOn then ShapeTarget(cb) end
 end
 
 local function Inked(cb)
@@ -477,15 +485,13 @@ local function PlaceTarget(cb)
 		cb.ornament.texts[#cb.ornament.texts + 1] = t
 		StyleTarget(cb)
 	end
-	cb.targetOn = place
 	local pad = Snap(cb, TEXT_PAD)
 	local half = Snap(cb, (w - TEXT_PAD) / 2)
+	cb.targetOn, cb.targetW = place, half
 	local tx, ty = Nudge(cb, "castbarTarget")
 	text:SetWidth(half)
 	t:ClearAllPoints()
-	t:SetSize(half, text:GetHeight())
-	t:SetJustifyV(text:GetJustifyV())
-	t:SetJustifyH(place)
+	ShapeTarget(cb)
 	if place == "RIGHT" then
 		t:SetPoint("LEFT", text, "RIGHT", pad + tx, ty)
 	else
