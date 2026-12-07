@@ -2206,9 +2206,55 @@ end
 -- meter when the layout shows it. The client has secret restrictions, as Forever does, so auto picks KstyleUI's own
 -- card. With opts.meterSecret the player is in combat and the game hands every amount over as a secret.
 
+-- RENDER_BATTLEGROUND=1: the player is in a battleground with both flags taken and a capture bar up, so Blizzard's
+-- right column (RightManagedFrameContainer, where its frame-position delegate pins it) holds the capture bar and two
+-- flag carriers with their pets at their pinned sizes (Tools/regression/battleground_env.lua cites them), drawn as
+-- flat stand-ins; the meter cards stand where KstyleUI puts them there.
+local BATTLEGROUND_CARRIERS = { { "Thorne", 0.62 }, { "Valka", 0.85 } }
+
+local function battlegroundColumn(env)
+	local B = dofile("Tools/regression/battleground_env.lua")
+	local column = env.CreateFrame("Frame", "RightManagedFrameContainer", env.UIParent)
+	column:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", B.RIGHT, B.TOP)
+	column:SetSize(B.WIDTH, B.HEIGHT)
+	local function block(parent, width, height, x, y, r, g, b)
+		local frame = env.CreateFrame("Frame", nil, parent)
+		frame:SetSize(width, height)
+		frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", x, y)
+		local fill = frame:CreateTexture(nil, "BACKGROUND")
+		fill:SetAllPoints(frame)
+		fill:SetColorTexture(r, g, b, 1)
+		return frame
+	end
+	local capture = block(column, 196, 26, 0, 0, 0.1, 0.1, 0.12)
+	local alliance = capture:CreateTexture(nil, "ARTWORK")
+	alliance:SetPoint("TOPLEFT", capture, "TOPLEFT", 3, -3)
+	alliance:SetSize(110, 20)
+	alliance:SetColorTexture(0.2, 0.4, 0.85, 1)
+	local y = -(26 + 10)
+	for _, carrier in ipairs(BATTLEGROUND_CARRIERS) do
+		local frame = block(column, 112, 32, -18, y, 0.06, 0.06, 0.08)
+		local health = frame:CreateTexture(nil, "ARTWORK")
+		health:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
+		health:SetSize(108 * carrier[2], 12)
+		health:SetColorTexture(0.2, 0.75, 0.25, 1)
+		local name = frame:CreateFontString(nil, "OVERLAY")
+		name:SetFont("Fonts\\ARIALN.TTF", 11, "OUTLINE")
+		name:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -2)
+		name:SetText(carrier[1])
+		local flag = block(frame, 18, 18, 22, -7, 0.85, 0.15, 0.15)
+		flag:SetFrameLevel(frame:GetFrameLevel() + 1)
+		y = y - 32 - 10
+		block(column, 77, 16, -18, y, 0.1, 0.1, 0.12)
+		y = y - 16 - 10
+	end
+	return column
+end
+
 function modules.meters(opts)
 	local M = dofile("Tools/regression/meters_env.lua")
 	local rows = opts.damage or {}
+	local battleground = os.getenv("RENDER_BATTLEGROUND") == "1"
 	local hide
 	local env, K, ns = M.New(Common.ScreenOpts({
 		followRole = opts.followRole,
@@ -2234,6 +2280,10 @@ function modules.meters(opts)
 			end
 			env.C_Texture = env.C_Texture or {}
 			env.C_Texture.GetAtlasInfo = Scene.AtlasInfo
+			if battleground then
+				env.IsInInstance = function() return true, "pvp" end
+				battlegroundColumn(env)
+			end
 			local me = opts.meterMe or 1
 			local sources, total = {}, 0
 			for i, row in ipairs(rows) do
@@ -2266,6 +2316,9 @@ function modules.meters(opts)
 	if opts.meterSecret then
 		env.SetCombat(true)
 		env.FireEvent("PLAYER_REGEN_DISABLED")
+	end
+	if battleground then
+		env.FireEvent("PLAYER_ENTERING_WORLD", false, true)
 	end
 	env.FireEvent("GROUP_ROSTER_UPDATE")
 	env.FireEvent("DAMAGE_METER_CURRENT_SESSION_UPDATED")
@@ -2329,6 +2382,10 @@ function modules.meters(opts)
 		tick(env, 0.3)
 	end
 	local scene = build(env, opts)
+	if battleground then
+		local left, bottom, width, height = K.Layout.Rect("meters.damage")
+		scene.log[#scene.log + 1] = ("in a battleground: Blizzard's capture bar and two flag carriers stand in RightManagedFrameContainer, and the damage card at %.1f, %.1f, %.1f by %.1f root units"):format(left, bottom, width, height)
+	end
 	if opts.meterHover then
 		scene.log[#scene.log + 1] = "the pointer rests on the player's row of the damage meter: its split lists the top three spells under the row"
 	end

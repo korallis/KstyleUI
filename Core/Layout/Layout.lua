@@ -708,6 +708,8 @@ local function StoreKey(el, field, frames)
 	return el.key
 end
 
+local Battleground
+
 local function Resolve(el)
 	StyleDefault(el)
 	local s, d = el.settings, el.default
@@ -738,6 +740,7 @@ local function Resolve(el)
 	else
 		s.width, s.height = FrameSize(el.frame)
 	end
+	Battleground(el, s)
 	links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
 	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
@@ -781,6 +784,19 @@ local function TopInsetFor(el, anchor)
 		return 0
 	end
 	return inset
+end
+
+function Battleground(el, s)
+	local setup, d = ns.Setup and ns.Setup.Layouts, el.default
+	if not (setup and setup.BATTLEGROUND_KEYS[el.key]) or s.attachTo ~= "" or s.anchor ~= d.anchor or s.x ~= d.x or s.y ~= d.y then
+		return
+	end
+	local rw, rh = Layout.RootSize()
+	local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), s.width, s.height, rw, rh)
+	local drop = setup.BattlegroundDrop(el.key, left, bottom, left + s.width, bottom + s.height)
+	if drop then
+		s.y, d.y = s.y - drop, d.y - drop
+	end
 end
 
 
