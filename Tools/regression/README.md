@@ -98,6 +98,10 @@ Every command prints measured CPU and wall time. Failed commands include those m
 
 `bash Tools/regression/run-all.sh --margins` runs files serially and lists those using at least 80% of their CPU or peak memory budget. Wall time does not determine this list. Runs without a CPU budget still report peak-memory margins. Allowance removal is a dedicated serial `--margins` calibration review: propose deleting a line only when the file is below 16 CPU seconds on every sampled Mac. Normal shard runs never expire an allowance from a single fast sample. LEE-5827 owns reducing these files and removing the lines; the list may only shrink.
 
+## Show and hide scripts
+
+As the client does, the stub runs `OnShow` on a frame that becomes visible and on each shown frame under it, and `OnHide` on a visible frame that hides and on each shown frame under it. Whether the frame was visible is read from the stub's own fields, so the check makes no widget call: `path_budget.lua` counts widget calls, and the client makes none here. A test needs no hand-run `OnHide` after a `Hide()`; a second call runs the handler twice. A fixture that hides a frame through a secure driver (`RunStateDrivers`) gets the same scripts, so an action bar's pet bar hides with no pet out, and the stance bar with no forms, as in the client (`test-actionbars-medallions-panels`).
+
 ## Interface size in tests
 
 `Stubs.NewEnv` takes a `size` option: the Appearance page's Interface size the addon starts at. It is 1 by default, so a root unit is a whole number of pixels on the stub screens and a module test can measure exact unit sizes; `load_files.lua` applies it once `Core/Appearance.lua` registers its defaults. Pass `size = "default"` to test the size KstyleUI ships (`Scale.DEFAULT_USER_SCALE`, 16 / 19), as `test-hud-scale.lua`, `test-appearance.lua` and the owner's screen in the setup tests do. The render scenes always use the shipped size (`Common.ForceScreen`). The Lumen layouts are drawn on the shipped canvas (`Setup.Layouts.HEIGHT`) whatever the size.

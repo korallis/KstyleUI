@@ -1,0 +1,109 @@
+-- test-options-preview-map-order.lua: the Elements and Panels screen maps draw every box whatever the order it is anchored and shown in, and measure and draw once per change (DC-20261207-9, B1). A map built while the pane is hidden (anchored, then shown) and a pooled box hidden and used again (a lane switched off and on, on Elements and on Panels) draw at once; the cached map shown again from a search measures once and anchors each box once; the window scaled draws the boxes again at the new scale without measuring; every time the map draws what a fresh open draws.
+local Lib = dofile("Tools/regression/preview_follow_lib.lua")
+local W = dofile("Tools/regression/widget_env.lua")
+
+local function Boxes(map)
+	local shown, drawn = 0, 0
+	for _, box in ipairs(map.boxes) do
+		if box:IsVisible() then
+			shown = shown + 1
+			if box:IsRectValid() then drawn = drawn + 1 end
+		end
+	end
+	return shown, drawn
+end
+
+-- Count(view, map, action) -> the layout rects read and the anchors of map's first box while action runs.
+local function Count(view, map, action)
+	local layout, first = view.K.Layout, map.boxes[1]
+	local rect, setPoint, reads, points = layout.Rect, first.SetPoint, 0, 0
+	layout.Rect = function(...)
+		reads = reads + 1
+		return rect(...)
+	end
+	first.SetPoint = function(...)
+		points = points + 1
+		return setPoint(...)
+	end
+	action()
+	layout.Rect, first.SetPoint = rect, setPoint
+	return reads, points
+end
+
+-- Every shown box draws, and the map draws what a fresh open of the page draws.
+local function Right(view, label)
+	assert(#view.env._errors == 0 and view.K.ErrorCount() == 0, label .. ": Lua errors: " .. tostring(view.env._errors[1]))
+	local map = view.pane.current
+	local shown, drawn = Boxes(map)
+	assert(map:IsVisible() and shown > 0 and drawn == shown, label .. ": " .. shown .. " boxes shown, " .. drawn .. " drawn")
+	local live = Lib.Content(view.pane)
+	view.Fresh()
+	assert(Lib.Content(view.pane) == live, label .. ": the map differs from a fresh open")
+end
+
+-- Anchored, then shown: the first open of Elements after a page with no preview builds and draws the map while the
+-- pane is hidden, and the pane shows it after.
+do
+	local view = Lib.Open("General")
+	view.K.Options.Open("About")
+	view.Settle()
+	assert(not view.pane:IsShown(), "About shows no preview")
+	view.K.Options.Open("Elements")
+	view.Settle()
+	Right(view, "the map built while the pane was hidden")
+end
+
+-- A pooled box hidden and used again: a lane switched off and on, on Elements and on Panels. Each change measures the
+-- layout once and anchors each box once.
+for _, page in ipairs({ "Elements", "Panels" }) do
+	local view = Lib.Open(page)
+	local K = view.K
+	local shownBefore = Boxes(view.pane.current)
+	for _, on in ipairs({ false, true }) do
+		local label = page .. ", the timer lane " .. (on and "on" or "off")
+		local reads, points = Count(view, view.pane.current, function()
+			K.Options.Write("Integrations", "timerLane", on)
+			view.Settle()
+		end)
+		local one = Count(view, view.pane.current, function() view.pane.current.Model() end)
+		assert(reads == one and points == 1, label .. ": one measurement and one draw, read " .. reads .. " rects (one measurement reads " .. one .. ") and anchored the first box " .. points .. " times")
+		assert(Boxes(view.pane.current) == shownBefore - (on and 0 or 1), label .. ": the lane's box " .. (on and "shows" or "goes"))
+		Right(view, label)
+	end
+end
+
+-- Shown, then anchored: the cached Elements map shown again from a search measures once and anchors each box once.
+do
+	local view = Lib.Open("Elements")
+	local K, pane = view.K, view.pane
+	local map = pane.current
+	local one = Count(view, view.pane.current, function() map.Model() end)
+	local label = K.L["Previews on Elements and Profiles"]
+	Lib.Search(view, label)
+	local function Switch()
+		W.Click(Lib.Toggle(view, function(item) return item.label == label end))
+		view.Settle()
+	end
+	Switch()
+	assert(not pane:IsShown(), "the previews switched off from the search hide the pane")
+	local reads, points = Count(view, map, Switch)
+	assert(pane:IsVisible() and pane.current == map, "the previews switched on again show the cached map")
+	assert(reads == one and points == 1, "the cached map shows with one measurement and one draw, read " .. reads .. " rects (one measurement reads " .. one .. ") and anchored the first box " .. points .. " times")
+	Lib.Search(view, "")
+	Right(view, "the cached map shown again from a search")
+end
+
+-- The window scaled: the boxes draw again at the new scale from the last measurement.
+do
+	local view = Lib.Open("Elements")
+	for _, scale in ipairs({ 0.8, 1 }) do
+		local _, points = Count(view, view.pane.current, function()
+			view.K.Layout.Set("Options.Window", "scale", scale)
+			view.Settle()
+		end)
+		assert(points >= 1, "the window at scale " .. scale .. " draws the boxes again")
+		Right(view, "the window at scale " .. scale)
+	end
+end
+
+print("ok - the screen maps draw every box whatever the order, measuring and drawing once per change")

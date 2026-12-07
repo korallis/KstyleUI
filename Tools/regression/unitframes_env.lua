@@ -308,18 +308,13 @@ function U.Install(env)
 		return secretWhen(env._restricted, curve and curve:Evaluate(share) or share)
 	end
 	dofile("Tools/regression/abbreviate_env.lua")(env)
-	-- Unit watches show a frame while its unit exists, as SecureStateDriverManager does, and run the
+	-- Unit watches show a frame while its unit exists, as SecureStateDriverManager does; the stub runs the
 	-- frame's OnShow and OnHide scripts on a change. They rescan with the state drivers.
 	local function setVisible(frame, shown)
-		local was = frame:IsShown()
 		if shown then
 			frame:Show()
 		else
 			frame:Hide()
-		end
-		local script = not shown and frame:GetScript("OnHide")
-		if was ~= shown and script then
-			script(frame)
 		end
 	end
 	function env.RunUnitWatches()

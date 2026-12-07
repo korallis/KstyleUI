@@ -13,7 +13,11 @@ local function Near(a, b, px, what)
 end
 
 local function Start(width, height, saved)
-	local env, K, ns = AB.New({ width = width, height = height, class = "WARLOCK", saved = saved, setup = function(e) e._resolveRects = true end })
+	-- The warlock has its demon out, so the pet bar (shown by its [@pet,exists] driver) and its panel stand.
+	local env, K, ns = AB.New({ width = width, height = height, class = "WARLOCK", saved = saved, setup = function(e)
+		e._resolveRects = true
+		e._game.petExists = true
+	end })
 	AB.Hiding(env)
 	AB.Enable(env, K)
 	env.RunTimers()

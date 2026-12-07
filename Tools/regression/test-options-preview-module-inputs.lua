@@ -1,0 +1,93 @@
+-- test-options-preview-module-inputs.lua: a module's preview follows what it draws from outside its own settings (DC-20261207-9). The Cooldowns preview's tray follows the HUD style both ways, as the live tray does; with Glows only in combat its ready and proc glows light on entering combat and go on leaving it; the Minimap preview's clock follows the Data bar, which takes the clock while it shows, switched directly and from a search. Each time the preview matches a fresh open of the page.
+local C = dofile("Tools/regression/cooldowns_env.lua")
+local O = dofile("Tools/regression/options_env.lua")
+local Load = dofile("Tools/regression/load_files.lua")
+local Lib = dofile("Tools/regression/preview_follow_lib.lua")
+local W = O.W
+
+-- The live preview and a fresh open of the same page agree on what it shows.
+local function Fresh(view, label)
+	local live = Lib.Content(view.pane)
+	view.Fresh()
+	assert(Lib.Content(view.pane) == live, label .. ": the preview differs from a fresh open")
+end
+
+-- Cooldowns: eight utility spells under the tray, glowing essential icons, Glows only in combat.
+do
+	local sample = C.Sample()
+	for id = 204, 211 do sample[id] = { spellID = 1800 + id, category = C.CATEGORY.Utility } end
+	local saved = {
+		version = 42,
+		profiles = { Default = { Cooldowns = {
+			enabled = true, path = "mirror", glowsInCombat = true,
+			utility = { onlyCooling = true, frame = true, columns = 8, rows = 1, growth = "left" },
+			essential = { readyGlow = true, procGlow = true, onlyCooling = false },
+		} } },
+		characters = {},
+	}
+	local env, K, cooldowns = C.New({ saved = saved, cooldowns = sample, setup = function(e)
+		e.SetCallLog(false)
+		C.Game(e)
+		e.C_AddOns = e.C_AddOns or {}
+		e.C_AddOns.LoadAddOn = function(name)
+			if name == "KstyleUI_Options" and not e._addons[name] then Load(O.Files(), e) end
+			return true
+		end
+	end })
+	K.Options.Open("Cooldowns")
+	local view = Lib.Attach(env, K)
+	view.Settle()
+	local frame = view.pane.current
+	assert(frame and view.pane:IsVisible(), "Cooldowns shows its preview")
+	local function Tray(row)
+		return row and row.tray and row.tray:IsVisible() or false
+	end
+	for _, style in ipairs({ "frames", "medallions", "frames", "medallions" }) do
+		K.Options.Write("HudStyle", "style", style)
+		view.Settle()
+		local live = Tray(cooldowns.Mirror.Row("utility"))
+		assert(live == (style == "medallions"), "the live tray stands only under Medallions")
+		assert(Tray(frame.rows.utility) == live, "the preview's tray follows the HUD style " .. style .. " as the live tray does")
+		Fresh(view, "the HUD style " .. style)
+	end
+	local function Glows()
+		local icons = frame.rows.essential.icons
+		local proc = rawget(icons[4], "lumenGlow")
+		return icons[2].readyGlow.holder:IsVisible(), proc ~= nil and proc:IsVisible()
+	end
+	local ready, proc = Glows()
+	assert(not ready and not proc, "out of combat the preview shows no glows")
+	for _, combat in ipairs({ true, false, true, false }) do
+		env.SetCombat(combat)
+		view.Settle()
+		ready, proc = Glows()
+		assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light on entering" or "go on leaving") .. " combat")
+		Fresh(view, combat and "in combat" or "after combat")
+	end
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no Lua errors: " .. tostring(env._errors[1]))
+end
+
+-- Minimap: the Data bar takes the clock while it shows; the preview's clock follows it, directly and from a search.
+for _, search in ipairs({ false, true }) do
+	local view = Lib.Open("Minimap", { before = function(K) K.Options.Write("DataBars", "enabled", true) end })
+	local K, frame = view.K, view.pane.current
+	local function Clock() return frame.face.clock:IsVisible() end
+	assert(K.Setup.Layouts.BarClock() and not Clock(), "with the Data bar showing, the preview has no clock")
+	for _, on in ipairs({ false, true, false, true }) do
+		if search then
+			Lib.Search(view, K.Options.Row("DataBars", "strip.enabled").label)
+			W.Click(Lib.Toggle(view, function(item) return item.module == "DataBars" and item.key == "strip.enabled" end))
+		else
+			K.Options.Write("DataBars", "strip.enabled", on)
+		end
+		view.Settle()
+		local how = (on and "on" or "off") .. (search and " from a search" or "")
+		assert(K.Options.Read("DataBars", "strip.enabled") == on, "the Data bar switches " .. how)
+		assert(Clock() == not on, "the preview's clock " .. (on and "goes" or "shows") .. " with the Data bar " .. how)
+		if search then Lib.Search(view, "") end
+		Fresh(view, "the Data bar " .. how)
+	end
+	assert(#view.env._errors == 0 and K.ErrorCount() == 0, "no Lua errors: " .. tostring(view.env._errors[1]))
+end
+
+print("ok - module previews follow the HUD style, combat and the Data bar's clock")

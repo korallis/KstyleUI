@@ -352,7 +352,6 @@ do
 	click(cover)
 	assert(not cover:IsShown() and messages:GetAlpha() == 0.9, "a click shows it")
 	comm:Hide()
-	comm:GetScript("OnHide")(comm)
 	comm:Show()
 	assert(cover:IsShown() and messages:GetAlpha() == 0, "closing the window covers it again")
 	comm:OnClubSelected(9)

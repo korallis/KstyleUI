@@ -321,7 +321,6 @@ do
 	window:GetScript("OnShow")(window)
 	eq(Alpha(env, ns, "bags"), 1, "KstyleUI's bag window open keeps it")
 	window:Hide()
-	window:GetScript("OnHide")(window)
 	eq(Alpha(env, ns, "bags"), 0, "closing the window by its own button takes the bar away")
 	K.Layout.Element = element
 	eq(#env._errors, 0, tostring(env._errors[1]))

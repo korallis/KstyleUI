@@ -64,10 +64,8 @@ for _, spec in ipairs(PAGES) do
 	Lib.Search(view, K.L["Tray statues"])
 	for _, on in ipairs({ false, true }) do
 		local toggle = Lib.Toggle(view, function(item) return item.module == "Cooldowns" and item.key == "utility.statues" end)
-		local related, wide = Lib.Check(view, "Tray statues from search on " .. where, function() W.Click(toggle) end)
-		assert(not related and not wide, "Tray statues from search on " .. where .. " changes the preview")
-		related = Lib.Check(view, "the window's refresh after Tray statues on " .. where, settle)
-		assert(not related, "the window's refresh after Tray statues on " .. where .. " changes the preview")
+		local related = Lib.Check(view, "Tray statues from search on " .. where, function() W.Click(toggle) end)
+		assert(not related, "Tray statues from search on " .. where .. " changes the preview")
 		assert(K.Options.Read("Cooldowns", "utility.statues") == on and tray.caps[1]:IsShown() == on, "Tray statues from search on " .. where .. " switches the statues " .. (on and "on" or "off"))
 	end
 	Lib.Search(view, "")

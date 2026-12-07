@@ -1,4 +1,4 @@
--- preview_follow_lib.lua: Run(spec) opens a settings page's live preview in a fresh suite and writes every setting of one half of the modules to another value and back (DC-20261207-9). After each write the shown preview must equal a forced redraw of itself and the preview a fresh open would choose and fit, and a write that changes nothing it draws must not redraw, refit or show it again, unless the write made the widget kit restyle every widget (RestyleAll), which restyles the preview with the rest of the interface.
+-- preview_follow_lib.lua: Run(spec) opens a settings page's live preview in a fresh suite and writes every setting of one half of the modules to another value and back (DC-20261207-9). After each write the shown preview must equal a forced redraw of itself and the preview a fresh open would choose and fit, and a write that changes nothing it draws must not redraw, refit or show it again, even when the widget kit restyles every widget, unless it changed the theme or the scale (the kit's style revision), which refits every preview. Each module's settings are written together in one frame first and checked one by one only where the frame touched the preview, and each frame is checked after the window's refresh at its end, as a player sees it; a write outside the shown preview's module must leave the preview alone until that refresh.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -96,12 +96,12 @@ function Lib.Attach(env, K)
 	view.pane = view.ns.Window.Parts().preview
 
 	-- Preview work while Watch runs: the pane shown again, placed (every redraw and refit places it) or a shown
-	-- preview's Refresh; and whether the widget kit restyled every widget meanwhile.
-	local counting, broadcast = nil, false
-	local Show, Place, restyleAll = view.ns.Preview.Show, view.pane.Place, K.Widgets.RestyleAll
+	-- preview's Refresh; and whether the widget kit's style revision moved meanwhile (a theme or scale change,
+	-- which restyles and refits every preview).
+	local counting = nil
+	local Show, Place = view.ns.Preview.Show, view.pane.Place
 	view.ns.Preview.Show = function(...) if counting then counting.show = counting.show + 1 end return Show(...) end
 	view.pane.Place = function(...) if counting then counting.place = counting.place + 1 end return Place(...) end
-	K.Widgets.RestyleAll = function(...) if counting then broadcast = true end return restyleAll(...) end
 	local refreshes = {}
 	local function Wrap(frame)
 		if not frame or refreshes[frame] or not frame.Refresh then return end
@@ -109,14 +109,19 @@ function Lib.Attach(env, K)
 		refreshes[frame] = refresh
 		frame.Refresh = function(...) if counting then counting.refresh = counting.refresh + 1 end return refresh(...) end
 	end
+	-- The work done so far in the running Watch.
+	function view.Busy()
+		return counting and counting.show + counting.place + counting.refresh or 0
+	end
 	function view.Watch(action)
 		Wrap(view.pane.current)
-		counting, broadcast = { show = 0, place = 0, refresh = 0 }, false
+		counting = { show = 0, place = 0, refresh = 0 }
+		local revision = K.Widgets.StyleRevision()
 		action()
-		local done, wide = counting, broadcast
+		local done = counting
 		counting = nil
 		Wrap(view.pane.current)
-		return done.show + done.place + done.refresh, wide, done
+		return done.show + done.place + done.refresh, K.Widgets.StyleRevision() ~= revision, done
 	end
 	-- A forced redraw of the shown preview, outside any watch.
 	function view.Redraw()
@@ -163,36 +168,45 @@ function Lib.Choice(pane)
 	return page and page.builtinPreview and page.builtinPreview(pane.section)
 end
 
--- Checks one write against the content the previous check left (view.content; nil after anything else changed the
--- window). Returns whether it changed what the preview draws and whether it restyled every widget. A setting handler
--- registered after the window's (a module switched on after the window opened) can move what the preview draws after
--- the window saw the write; given undo, such a write is replayed and the window's refresh at the end of the frame must
--- then show it.
-function Lib.Check(view, name, write, undo)
+-- Frame(view, writes) -> what one frame of writes ({ run, module } each) did to the preview, judged after the window's
+-- refresh at its end against the content the previous check left (view.content; nil after anything else changed the
+-- window): the work done (did, done), the work done during writes outside the shown preview's module (early), which must
+-- wait for that refresh, whether the kit's style revision moved (restyled), whether a forced redraw changes the preview
+-- (stale) and whether it now draws or picks another preview than before (related).
+local function Frame(view, writes)
 	local pane = view.pane
-	local before, chosen, fit, choice = view.content or Lib.Content(pane), pane.current, Lib.Fit(pane), Lib.Choice(pane)
-	local did, wide, done = view.Watch(write)
-	-- Nothing redrew, placed or showed the preview and no widget restyle ran, so it still shows what it showed.
-	local live = (did > 0 or wide) and Lib.Content(pane) or before
+	local before, choice = view.content or Lib.Content(pane), Lib.Choice(pane)
+	local early = 0
+	local did, restyled, done = view.Watch(function()
+		for _, write in ipairs(writes) do
+			local start, own = view.Busy(), write.module == nil or write.module == pane.module
+			write.run()
+			if not own then early = early + view.Busy() - start end
+		end
+		view.Settle()
+	end)
+	-- Nothing redrew, placed or showed the preview and the style did not change, so it still shows what it showed.
+	local live = (did > 0 or restyled) and Lib.Content(pane) or before
 	view.Redraw()
 	local redrawn = Lib.Content(pane)
-	if live ~= redrawn and undo then
-		undo()
-		view.Settle()
-		view.Redraw()
-		before = Lib.Content(pane)
-		write()
-		view.Settle()
-		live = Lib.Content(pane)
-		view.Redraw()
-		redrawn = Lib.Content(pane)
-		assert(live == redrawn, name .. ": the shown preview is stale after the window's refresh at the end of the frame")
-	end
-	assert(live == redrawn, name .. ": the shown preview is stale; a redraw changes it")
-	local related = redrawn ~= before or Lib.Choice(pane) ~= choice
 	view.content = redrawn
-	if related or did > 0 then
-		view.Settle()
+	return { did = did, done = done, early = early, restyled = restyled, stale = live ~= redrawn, related = redrawn ~= before or Lib.Choice(pane) ~= choice }
+end
+
+-- The window's own presentation settings lay the window out again, its preview pane included, as they are written.
+local AT_ONCE = { OptionsPresentation = true }
+
+-- Checks one write of module's (nil for a click whose setting the caller checks itself) and the window's refresh at
+-- the end of its frame. Returns whether it changed what the preview draws, whether it changed the kit's style revision
+-- (the one cause that may refit a preview whose drawing did not change) and the work it did.
+function Lib.Check(view, name, write, module)
+	local pane = view.pane
+	local chosen, fit = pane.current, Lib.Fit(pane)
+	local f = Frame(view, { { run = write, module = module } })
+	assert(not f.stale, name .. ": the shown preview is stale; a redraw changes it")
+	assert(f.early == 0 or f.restyled or AT_ONCE[module], string.format("%s works on the preview as it is written (%d times) instead of at the window's refresh at the end of the frame", name, f.early))
+	local related = f.related
+	if related or f.did > 0 then
 		local liveFit, shown = Lib.Fit(pane), pane.current
 		local fresh, freshFit = view.Fresh()
 		assert(fresh == shown, name .. ": the pane shows another preview than a fresh open would")
@@ -200,8 +214,8 @@ function Lib.Check(view, name, write, undo)
 		related = related or freshFit ~= fit or fresh ~= chosen
 		view.content = Lib.Content(pane)
 	end
-	assert(related or wide or did == 0, string.format("%s changes nothing the preview draws, yet the window worked on it (shown %d, placed %d, redrawn %d)", name, done.show, done.place, done.refresh))
-	return related, wide
+	assert(related or f.restyled or f.did == 0, string.format("%s changes nothing the preview draws, yet the window worked on it (shown %d, placed %d, redrawn %d)", name, f.done.show, f.done.place, f.done.refresh))
+	return related, f.restyled, f.did
 end
 
 -- The settings a player can write in module: its rows, and the window's own switch for a feature module whose rows
@@ -220,39 +234,71 @@ local function Settings(K, module)
 	return list
 end
 
--- Writes one setting to another value and back, adding it to result.related or result.broadcast.
+-- Writes one setting to another value and back, adding it to result.related when either write changes the preview.
+-- Returns whether either write changed or worked on the preview.
 local function Sweep1(view, result, module, row)
 	local K = view.K
 	local value = K.Options.Read(module, row.key)
 	local other = Lib.Other(K, row, value)
 	local name = module .. "." .. row.key
-	local function Back() K.Options.Write(module, row.key, value) end
-	local function There() K.Options.Write(module, row.key, other) end
 	result.rows = result.rows + 1
-	local there, wideThere = Lib.Check(view, name, There, Back)
-	local back, wideBack = false, false
-	if there or wideThere then
-		back, wideBack = Lib.Check(view, name .. " back", Back, There)
-	else
-		-- The first write changed nothing the preview draws and did no work on it, so writing the old value back must
-		-- do no work either.
-		local did, wide, done = view.Watch(Back)
-		assert(did == 0 and not wide, string.format("%s back changes nothing the preview draws, yet the window worked on it (shown %d, placed %d, redrawn %d)", name, done.show, done.place, done.refresh))
-	end
+	local there, restyledThere, didThere = Lib.Check(view, name, function() K.Options.Write(module, row.key, other) end, module)
+	local back, restyledBack, didBack = Lib.Check(view, name .. " back", function() K.Options.Write(module, row.key, value) end, module)
 	if there or back then result.related[#result.related + 1] = name end
-	if wideThere or wideBack then result.broadcast[#result.broadcast + 1] = name end
+	return there or back or restyledThere or restyledBack or didThere + didBack > 0
 end
 
--- Every setting of opts.modules (every module by default), written to another value and back. The window's deferred
--- refresh runs once per module, after the module's writes, and must leave the preview as a forced redraw would.
+-- Writes every row of rows to another value in one frame and back in the next. A group whose two frames leave the
+-- preview as it was, untouched, clears all its rows at once; any other is halved, down to single rows checked one by
+-- one. Settings that change the preview only together (an element two switches show) need no single one to; a group
+-- that left the preview stale, or worked on it without changing it, must have a row that does so alone. Returns whether
+-- any of its rows changed or worked on the preview.
+local function Group(view, result, module, rows)
+	if #rows == 1 then return Sweep1(view, result, module, rows[1]) end
+	local K = view.K
+	local there, back = {}, {}
+	for i, row in ipairs(rows) do
+		local value = K.Options.Read(module, row.key)
+		local other = Lib.Other(K, row, value)
+		there[i] = { module = module, run = function() K.Options.Write(module, row.key, other) end }
+		back[i] = { module = module, run = function() K.Options.Write(module, row.key, value) end }
+	end
+	local function Quiet(f)
+		return not (f.stale or f.related or f.restyled) and f.did == 0
+	end
+	local a, b = Frame(view, there), Frame(view, back)
+	if Quiet(a) and Quiet(b) then
+		result.rows = result.rows + #rows
+		return false
+	end
+	local half = math.floor(#rows / 2)
+	local first = Group(view, result, module, { unpack(rows, 1, half) })
+	local second = Group(view, result, module, { unpack(rows, half + 1) })
+	local function Unexplained(f)
+		return f.stale or f.did > 0 and not (f.related or f.restyled)
+	end
+	if not (first or second) and (Unexplained(a) or Unexplained(b)) then
+		local names = {}
+		for _, row in ipairs(rows) do names[#names + 1] = row.key end
+		error(string.format("%s's settings %s, written together, %s, though each alone leaves it quiet", module, table.concat(names, ", "),
+			(a.stale or b.stale) and "leave the preview stale" or "work on a preview whose drawing they do not change"))
+	end
+	return true
+end
+
+-- Every setting of opts.modules (every module by default), written to another value and back: a module's own switch
+-- alone, as a player can switch a module only before or after changing its settings, then its other settings together,
+-- then in halves wherever they change or work on the preview, down to single settings.
 function Lib.Sweep(view, opts)
 	opts = opts or {}
-	local result = { rows = 0, related = {}, broadcast = {} }
+	local result = { rows = 0, related = {} }
 	for _, module in ipairs(opts.modules or view.K.Options.List()) do
+		local rows, switch = {}, nil
 		for _, row in ipairs(Settings(view.K, module)) do
-			Sweep1(view, result, module, row)
+			if row.key == "enabled" then switch = row else rows[#rows + 1] = row end
 		end
-		Lib.Check(view, module .. "'s deferred refresh", view.Settle)
+		if switch then Sweep1(view, result, module, switch) end
+		if #rows > 0 then Group(view, result, module, rows) end
 	end
 	return result
 end

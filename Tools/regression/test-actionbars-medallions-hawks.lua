@@ -486,8 +486,6 @@ do
 	Hawk(env, 3, 101)
 	assert(right.fire.loop:IsPlaying(), "a second hawk burns on its own perch")
 	Gone(env, 2)
-	-- The stub's Hide runs no OnHide script, so this runs the one the game would.
-	left.lit:GetScript("OnHide")(left.lit)
 	assert(not left.fire:IsVisible() and not left.fire.loop:IsPlaying() and right.fire.loop:IsPlaying(), "an expired hawk's aura hides and stops with it")
 	K.Options.Write("Medallions", "motion", "off")
 	env.RunTimers()
@@ -503,7 +501,6 @@ do
 	assert(right.fire.loop:IsPlaying(), "a readable hawk burns again")
 	K.Options.Write("ActionBars", "crestHawks", false)
 	env.RunTimers()
-	right.lit:GetScript("OnHide")(right.lit)
 	assert(not right.fire:IsVisible() and not right.fire.loop:IsPlaying(), "Hawk perches off hides the aura and stops its loop")
 end
 
