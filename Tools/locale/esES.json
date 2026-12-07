@@ -4345,6 +4345,7 @@
 	"Start point": "Punto de partida",
 	"Start the combat log as you enter an instance and stop it as you leave.": "Inicia el registro de combate al entrar en una instancia y lo detiene al salir.",
 	"Start with tasks": "Empezar con tareas",
+	"Starts numbers on the target frame above it, so they never cover its name, health or cast bar.": "Hace que las cifras del marco del objetivo empiecen encima de él, para que nunca tapen su nombre, su salud ni su barra de lanzamiento.",
 	"Stats": "Estadísticas",
 	"Stats size": "Tamaño de estadísticas",
 	"Status": "Estado",

@@ -1,5 +1,6 @@
 -- test-combattext-numbers.lua: KstyleUI_CombatText turns UNIT_COMBAT into animated numbers in the player's field, never touching a secret amount; given "frames" it checks the Frames HUD style.
 local isFrames = ... == "frames"
+local function Styled(key) return isFrames and key or key .. "Medallions" end
 local CT = dofile("Tools/regression/combattext_env.lua")
 if isFrames then CT = dofile("Tools/regression/frames_lib.lua")(CT) end
 local Hit, Shown, Text, Anim, Finish, LastCall = CT.Hit, CT.Shown, CT.Text, CT.Anim, CT.Finish, CT.LastCall
@@ -149,7 +150,7 @@ do
 	assert(Anim(crit, "pop").scaleFrom > 1, "a critical hit pops in")
 
 	K.Options.Write("CombatText", "critColor", false)
-	K.Options.Write("CombatText", "critScale", 1)
+	K.Options.Write("CombatText", Styled("critScale"), 1)
 	Hit(env, "player", "WOUND", "CRITICAL", env.Secret(1900), 1)
 	local calm = Shown(ns)[4]
 	assert(near(calm.frame:GetScale(), 1) and (isFrames and isColor(calm, K, "white") or not isFrames and isLook(calm, ns, "damage")), "a critical size of 1 and no critical colour turn the emphasis off")
@@ -191,7 +192,7 @@ do
 	local school = Shown(ns)[2]
 	assert(isColor(school, K, "schoolFire"), "by spell school, fire damage takes the fire colour")
 	K.Options.Write("CombatText", "colorMode", "single")
-	K.Options.Write("CombatText", "damageColor", { r = 0.1, g = 0.2, b = 0.3 })
+	K.Options.Write("CombatText", Styled("damageColor"), { r = 0.1, g = 0.2, b = 0.3 })
 	Hit(env, "player", "WOUND", "", env.Secret(5), 8)
 	local r, g, b = color(Shown(ns)[3])
 	assert(near(r, 0.1) and near(g, 0.2) and near(b, 0.3), "one colour for all damage when the school is not followed")
@@ -224,7 +225,7 @@ do
 	end
 	assert(Text(env, shown[1]) == "secret:short(2)" and Text(env, shown[cap]) == "secret:short(" .. (cap + 1) .. ")", "the oldest number makes way for the newest")
 
-	K.Options.Write("CombatText", "maxPerFrame", 2)
+	K.Options.Write("CombatText", Styled("maxPerFrame"), 2)
 	Hit(env, "player", "WOUND", "", env.Secret(6), 1)
 	assert(#Shown(ns) == 2, "a lower limit applies to the next number")
 
@@ -244,7 +245,7 @@ do
 	assert(#env._frames == frames, "numbers come from the pool: " .. (#env._frames - frames) .. " frames were made")
 
 	local lanes = {}
-	K.Options.Write("CombatText", "maxPerFrame", 3)
+	K.Options.Write("CombatText", Styled("maxPerFrame"), 3)
 	for i = 1, 3 do
 		Hit(env, "player", "WOUND", "", env.Secret(i), 1)
 	end
@@ -319,7 +320,7 @@ end
 do
 	local env, K, ns = enabled()
 	Hit(env, "player", "WOUND", "", env.Secret(1), 1)
-	K.Options.Write("CombatText", "size", 30)
+	K.Options.Write("CombatText", Styled("size"), 30)
 	K.Options.Write("CombatText", "outline", "NONE")
 	Hit(env, "player", "WOUND", "", env.Secret(1), 1)
 	local newest = Shown(ns)[2]

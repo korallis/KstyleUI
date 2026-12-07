@@ -4345,6 +4345,7 @@
 	"Start point",
 	"Start the combat log as you enter an instance and stop it as you leave.",
 	"Start with tasks",
+	"Starts numbers on the target frame above it, so they never cover its name, health or cast bar.",
 	"Stats",
 	"Stats size",
 	"Status",

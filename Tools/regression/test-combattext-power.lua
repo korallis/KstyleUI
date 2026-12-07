@@ -99,13 +99,13 @@ info.fail = nil
 for _, value in ipairs({ 12345, -4, 0 }) do
 	assert(Gain("ENERGIZE", env.Secret(value), "MANA") == nil, "a secret gain of " .. value .. " is refused")
 end
-K.Options.Write("CombatText", "maxPerFrame", 1)
+K.Options.Write("CombatText", "maxPerFrameMedallions", 1)
 CT.Hit(env, "player", "WOUND", "", 120, 1)
 local hit = CT.Shown(ns)[1]
 Gain("ENERGIZE", env.Secret(0), "MANA")
 assert(hit.live and not hit.retiring and CT.Shown(ns)[1] == hit, "a secret gain never displaces a real hit")
 Clear()
-K.Options.Write("CombatText", "maxPerFrame", 4)
+K.Options.Write("CombatText", "maxPerFrameMedallions", ns.Settings.defaults.maxPerFrameMedallions)
 
 -- Without the game's number formatters a gain keeps its plus sign.
 local short, full = env.AbbreviateNumbers, env.BreakUpLargeNumbers

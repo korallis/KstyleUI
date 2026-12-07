@@ -15,7 +15,7 @@ env._now = 10.251
 CT.Hit(env, "player", "WOUND", "", 40, 1)
 assert(#emitter.active == 2, "hits after the merge window stay separate")
 ns.Display.Clear(emitter)
-K.Options.Write("CombatText", "maxPerFrame", 5)
+K.Options.Write("CombatText", "maxPerFrameMedallions", 5)
 local lanes = {}
 for i = 1, 5 do
 	CT.Hit(env, "player", "WOUND", "", env.Secret(i), env.Secret(1))

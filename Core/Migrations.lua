@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 51
+Store.DB_VERSION = 52
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1172,6 +1172,40 @@ Store.migrations[51] = function(data)
 		local consumables = type(bars) == "table" and bars.consumables
 		if type(layout) == "table" and layout.preset == "Birg" and not frames and type(consumables) == "table" and consumables.enabled == false then
 			consumables.enabled = true
+		end
+	end
+end
+
+local COMBAT_TEXT_FRAMES = {
+	size = 18, critScale = 1.6, duration = 1.2, maxPerFrame = 4,
+	damageColor = { r = 1, g = 1, b = 1 },
+	critTint = { r = 0xe8 / 255, g = 0xc1 / 255, b = 0x4f / 255 },
+}
+
+local function SameValue(a, b)
+	if type(a) == "table" and type(b) == "table" then
+		return a.r == b.r and a.g == b.g and a.b == b.b
+	end
+	return a == b
+end
+
+local function CopyValue(value)
+	if type(value) ~= "table" then return value end
+	local copy = {}
+	for field, part in pairs(value) do copy[field] = part end
+	return copy
+end
+
+Store.migrations[52] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local text = type(profile) == "table" and profile.CombatText
+		if type(text) == "table" then
+			for key, frames in pairs(COMBAT_TEXT_FRAMES) do
+				local value, styled = text[key], key .. "Medallions"
+				if value ~= nil and text[styled] == nil and not SameValue(value, frames) then
+					text[styled] = CopyValue(value)
+				end
+			end
 		end
 	end
 end

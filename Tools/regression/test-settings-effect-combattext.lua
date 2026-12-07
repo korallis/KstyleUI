@@ -81,14 +81,19 @@ local function Observe(env)
 	return { "DAMAGE_TEXT_FONT=" .. tostring(env.DAMAGE_TEXT_FONT) }
 end
 
--- OtherStyle(style) -> extra values: each setting's default under the other HUD style, where the two differ. A player
--- can pick it, and it must draw as picked, not as this style's default.
-local Settings = select(3, CT.New({ login = false })).Settings
+-- OtherStyle(style) -> extra values: a styled setting's default under the other HUD style. A player can pick it, and it
+-- must draw as picked, not as this style's default. Frames' defaults are the module's; Medallions' are KSTY-110's look.
+local FRAMES = select(3, CT.New({ login = false })).Settings.defaults
+local MEDALLIONS = {
+	size = 20, critScale = 1.4, duration = 0.9, maxPerFrame = 6,
+	damageColor = { r = 0xff / 255, g = 0xd2 / 255, b = 0x3f / 255 },
+	critTint = { r = 0xff / 255, g = 0xf1 / 255, b = 0xa8 / 255 },
+}
 local function OtherStyle(style)
 	return function(key)
-		local frames, medallions = Settings.defaults[key], Settings.MEDALLIONS[key]
-		if medallions == nil or Effect.Equal(frames, medallions) then return {} end
-		return { style == "medallions" and frames or medallions }
+		local base = key:match("^(.+)Medallions$") or key
+		if MEDALLIONS[base] == nil then return {} end
+		return { style == "medallions" and FRAMES[base] or MEDALLIONS[base] }
 	end
 end
 

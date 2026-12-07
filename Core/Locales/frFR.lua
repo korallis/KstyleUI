@@ -4352,6 +4352,7 @@ ns.Locale.Add({
 	["Start point"] = "Point de d\195\169part",
 	["Start the combat log as you enter an instance and stop it as you leave."] = "Lance le journal de combat en entrant en instance et l'arr\195\170te en sortant.",
 	["Start with tasks"] = "Commencer par les t\195\162ches",
+	["Starts numbers on the target frame above it, so they never cover its name, health or cast bar."] = "Fait partir les nombres du cadre de la cible au-dessus de lui, pour qu'ils ne cachent jamais son nom, sa vie ou sa barre d'incantation.",
 	["Stats"] = "Caract\195\169ristiques",
 	["Stats size"] = "Taille des caract\195\169ristiques",
 	["Status"] = "\195\137tat",

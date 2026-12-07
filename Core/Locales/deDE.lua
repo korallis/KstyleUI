@@ -4352,6 +4352,7 @@ ns.Locale.Add({
 	["Start point"] = "Startpunkt",
 	["Start the combat log as you enter an instance and stop it as you leave."] = "Startet das Kampflog beim Betreten einer Instanz und beendet es beim Verlassen.",
 	["Start with tasks"] = "Mit Aufgaben starten",
+	["Starts numbers on the target frame above it, so they never cover its name, health or cast bar."] = "L\195\164sst Zahlen auf dem Zielrahmen \195\188ber ihm beginnen, damit sie nie seinen Namen, seine Gesundheit oder seinen Zauberbalken verdecken.",
 	["Stats"] = "Werte",
 	["Stats size"] = "Gr\195\182\195\159e der Werte",
 	["Status"] = "Status",

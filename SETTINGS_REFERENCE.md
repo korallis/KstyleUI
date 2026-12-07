@@ -1105,6 +1105,7 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`.
 | `worldFace` | font | `""` | one of choice list 3 (end of this file) | World number font | Log out to the character screen and back in to apply this font; /reload is not enough. |
 | `calmNumbers` | toggle | `true` | `true` or `false` | Calmer combat numbers | Five lanes, brief fades and combined nearby hits. Secret amounts always stay separate. |
 | `clearLanes` | toggle | `true` | `true` or `false` | Keep combat text clear | In Medallions, places your numbers above the cast bars and target numbers above the debuffs. |
+| `clearLanesFrames` | toggle | `false` | `true` or `false` | Keep combat text clear | Starts numbers on the target frame above it, so they never cover its name, health or cast bar. |
 | `style` | dropdown | `"rise"` | `"rise"` Rise, `"arc"` Arc, `"pop"` Pop | Animation | Numbers rise straight up, arc to one side, or pop in and drift. |
 | `direction` | dropdown | `"up"` | `"up"` Upward, `"down"` Downward | Scroll direction | Move combat text upward or downward. |
 | `damage` | toggle | `true` | `true` or `false` | Damage | Shows the damage you take. |
@@ -1113,19 +1114,25 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`.
 | `power` | toggle | `false` | `true` or `false` | Power gains | Shows the mana, rage, energy and other power you gain, with a plus sign. |
 | `format` | dropdown | `"short"` | `"short"` Short, such as 12.3K, `"full"` Full, such as 12,345 | Number format | Short numbers such as 12.3K, or full numbers such as 12,345. |
 | `duration` | slider | `1.2` | 0.6 to 3, step 0.1 | Duration | How long each number stays on screen, in seconds. |
+| `durationMedallions` | slider | `0.9` | 0.6 to 3, step 0.1 | Duration | How long each number stays on screen, in seconds. |
 | `maxPerFrame` | slider | `4` | 1 to 8, step 1 | Numbers at once | The most numbers one place shows at a time; the oldest makes way. |
+| `maxPerFrameMedallions` | slider | `6` | 1 to 8, step 1 | Numbers at once | The most numbers one place shows at a time; the oldest makes way. |
 | `font` | font | `""` | one of choice list 3 (end of this file) | Font | The typeface of the numbers. |
 | `size` | slider | `18` | 8 to 40, step 1 | Size | The text size of the numbers. |
+| `sizeMedallions` | slider | `20` | 8 to 40, step 1 | Size | The text size of the numbers. |
 | `outline` | dropdown | `"OUTLINE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or a thin or thick outline that reads well over the game world. |
 | `shadow` | dropdown | `"style"` | `"style"` Current style, `"show"` Show, `"hide"` Hide | Text shadow | Keep the current outline's shadow, or show or hide it explicitly. |
 | `colorMode` | dropdown | `"single"` | `"school"` By spell school, `"single"` One colour | Damage colour | Colour damage by its spell school, or use one colour for all damage. |
 | `damageColor` | color | `{ r = 1, g = 1, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Damage | The colour of damage when it does not follow the school, or the school is hidden. |
+| `damageColorMedallions` | color | `{ r = 1, g = 0.8235, b = 0.2471 }` | a colour { r, g, b }, each 0 to 1 | Damage | The colour of damage when it does not follow the school, or the school is hidden. |
 | `healColor` | color | `{ r = 0.3843, g = 0.8353, b = 0.5529 }` | a colour { r, g, b }, each 0 to 1 | Heals | The colour of healing numbers. |
 | `missColor` | color | `{ r = 0.7843, g = 0.8196, b = 0.8549 }` | a colour { r, g, b }, each 0 to 1 | Misses | The colour of words such as Dodge and Absorb. |
 | `powerColor` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Power gains | The colour of power gains. |
 | `critScale` | slider | `1.6` | 1 to 2, step 0.05 | Critical size | How much larger critical hits and heals appear; 1 turns the emphasis off. |
+| `critScaleMedallions` | slider | `1.4` | 1 to 2, step 0.05 | Critical size | How much larger critical hits and heals appear; 1 turns the emphasis off. |
 | `critColor` | toggle | `true` | `true` or `false` | Colour critical hits | Draws critical damage in its own colour. |
 | `critTint` | color | `{ r = 0.9098, g = 0.7569, b = 0.3098 }` | a colour { r, g, b }, each 0 to 1 | Critical colour | The colour of critical damage. |
+| `critTintMedallions` | color | `{ r = 1, g = 0.9451, b = 0.6588 }` | a colour { r, g, b }, each 0 to 1 | Critical colour | The colour of critical damage. |
 | `units.player` | toggle | `true` | `true` or `false` | You | Shows the damage and healing you take. |
 | `playerPlacement` | dropdown | `"field"` | `"field"` Above your character, `"frame"` On your player frame | Your numbers | In their own field above your character, or on your KstyleUI player frame. |
 | `fieldDistance` | slider | `48` | 8 to 120, step 4 | Travel above you | How far your numbers move in their field above your character, up to the field's height. |

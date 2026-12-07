@@ -17,6 +17,7 @@ local FIELD_HEADROOM = 1.2
 local FRAME_LANE = 1.6
 local FRAME_ARC = 0.7
 local TOP_START = 0.6
+local DEBUFF_LANE = { medallions = 60, frames = 0 }
 local GROUP_TRAVEL = 0.6
 local ARC_APEX = 0.45
 local ARC_RISE, ARC_FALL = 0.5, 0.8
@@ -171,11 +172,11 @@ local function FrameGeometry(emitter, cfg)
 	end
 	local point = cfg.framePoint
 	local y = point == "TOP" and size * TOP_START or 0
-	if cfg.clearLanes and emitter.kind == "unit" and emitter.unit == "target" and K.HudStyle.Current() == "medallions" then
+	if cfg.clearLanes and emitter.kind == "unit" and emitter.unit == "target" then
 		point = "TOP"
 		local pop = math.max(POP_FROM, CRIT_POP_FROM, 1)
 		local fall = cfg.style == "arc" and travel * (ARC_FALL - ARC_RISE) or 0
-		y = 60 + size * math.max(1, cfg.critScale) * pop / 2 + fall
+		y = DEBUFF_LANE[K.HudStyle.Current()] + size * math.max(1, cfg.critScale) * pop / 2 + fall
 	end
 	return point, NextLane(emitter, cfg) * size * FRAME_LANE, y, travel, travel * FRAME_ARC, sizeScale
 end
