@@ -1,7 +1,6 @@
 -- test-settings-effect-bags.lua: the reagent bag rows change the bag window a player sees, live, in every layout and view where they show, and each choice of the six Open and close with rows opens and closes the bags as it says at its window, in both HUD styles; a fresh load draws the same as the live write.
 local B = dofile("Tools/regression/bags_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
-Effect.GameAnchors = true
 
 local MODULE = "Bags"
 local CANDIDATES = { "categorizeReagents", "separateReagents", "autoMerchant", "autoMail", "autoAuction", "autoTrade", "autoLoot", "autoQuest" }
@@ -113,19 +112,21 @@ local LAYOUTS = {
 	{ "fixed grid, bag-by-bag view", { openTo = "bags" }, "separateReagents" },
 }
 
+-- resolved: under Frames a fresh load replays the window's corner brackets through Widgets.Reanchor from the stub's
+-- GetPoint, so the same anchor reads ("BOTTOMLEFT", f, "BOTTOMLEFT", nil, nil) there and without offsets live.
 local results = {}
 for _, style in ipairs({ "medallions", "frames" }) do
 	for _, layout in ipairs(LAYOUTS) do
 		local bags = { enabled = true }
 		for key, value in pairs(layout[2]) do bags[key] = value end
 		results[#results + 1] = Effect.Judge({
-			module = MODULE, label = "Bags under " .. style .. ", " .. layout[1], boot = Boot, show = OpenBags,
+			module = MODULE, resolved = true, label = "Bags under " .. style .. ", " .. layout[1], boot = Boot, show = OpenBags,
 			profile = { HudStyle = { style = style }, Bags = bags },
 			control = "reagentMark", keys = { layout[3] },
 		})
 	end
 	results[#results + 1] = Effect.Judge({
-		module = MODULE, label = "Bags under " .. style .. " at each window", boot = Boot, show = Visits,
+		module = MODULE, resolved = true, label = "Bags under " .. style .. " at each window", boot = Boot, show = Visits,
 		profile = { HudStyle = { style = style }, Bags = { enabled = true } },
 		control = "slotSize", match = function(key) return AUTO[key] end,
 		values = AutoValues, extra = AutoChoices,

@@ -1,8 +1,6 @@
 -- test-settings-effect-actionbars-rail.lua: each Rail seat row puts the known ability a mage picks on that seat of the crest's cooldown rail, live, and the same as a fresh load, under Medallions with the slab joined (written in combat too, landing once combat ends) and with it split; under Frames and with Show the crest off, where no crest and so no rail is built, the rows still show and change nothing (listed for Lee), while a sibling row there still acts.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
-Effect.GameAnchors = true
-Effect.Unseen = true
 
 local MODULE = "ActionBars"
 local SEATS = { "crestRailSeat1", "crestRailSeat2", "crestRailSeat3", "crestRailSeat4" }
@@ -45,9 +43,11 @@ do
 	assert(count == 0, "the show draws the same twice on one load: " .. table.concat(lines, " || "))
 end
 
+-- resolved: undoing a seat pick keeps the seat built for it at alpha 0 for the next pick, and a write in combat makes
+-- Core's event frame on first use, unnamed and unanchored. Neither draws anything; a fresh load makes neither.
 local function Judge(label, profile, control, combat)
 	return Effect.Judge({
-		module = MODULE, label = "Rail seats under " .. label, boot = Boot, show = Show,
+		module = MODULE, resolved = true, label = "Rail seats under " .. label, boot = Boot, show = Show,
 		profile = profile, control = control, keys = SEATS, combat = combat,
 	})
 end

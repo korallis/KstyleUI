@@ -1,7 +1,5 @@
 -- test-settings-effect-appearance-fonts.lua: each Fonts by role row (Appearance) redraws the text of its role, live and the same as a fresh load, wherever a player reads that role, under both HUD styles: Display, Capitals, Body and Caption in the setup window, Heading in Layout Mode, Number and Time on the minimap, Timer on the player's buffs and Names on a unit's tooltip; setting the row back to Default restores the look. The Title row changes neither a unit's tooltip nor a KstyleUI tooltip, while the rows that draw their titles do (listed for the lead).
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
-Effect.GameAnchors = true
-Effect.Unseen = true
 
 local MODULE = "Appearance"
 local FONTS = "Interface\\AddOns\\KstyleUI\\Media\\Fonts\\"
@@ -127,6 +125,9 @@ local SCENES = {
 	UNIT_TOOLTIP,
 }
 
+-- resolved: under Frames a fresh load replays the kit's corner brackets (seen in Layout Mode) through Widgets.Reanchor
+-- from the stub's GetPoint, so the same anchor reads ("BOTTOMLEFT", f, "BOTTOMLEFT", nil, nil) there and without offsets
+-- live.
 local results, keys = {}, {}
 for _, style in ipairs({ "medallions", "frames" }) do
 	for _, scene in ipairs(SCENES) do
@@ -136,7 +137,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			keys[key] = true
 		end
 		results[#results + 1] = Effect.Judge({
-			module = MODULE, label = "Fonts by role under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
+			module = MODULE, resolved = true, label = "Fonts by role under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
 			profile = { HudStyle = { style = style } }, control = scene.control or "fontScale",
 			match = function(key) return family[key] end, values = Pick,
 		})
@@ -157,7 +158,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	for _, pin in ipairs({ { UNIT_TOOLTIP, "roleFontNames" }, { KIT_TOOLTIP, "roleFontBody" } }) do
 		local scene, control = pin[1], pin[2]
 		local result = Effect.Judge({
-			module = MODULE, label = "Title font under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
+			module = MODULE, resolved = true, label = "Title font under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
 			profile = { HudStyle = { style = style } }, control = control, keys = { "roleFontTitle" }, values = Pick,
 		})
 		Effect.Print({ result })
