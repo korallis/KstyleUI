@@ -994,12 +994,10 @@ end
 
 -- CastFamily(label, parts, control, own, more) -> a Sweep family for the X and Y rows of each cast bar part in parts
 -- ("castbarText", "castbarTimer", "castbarTarget"), judged while the unit casts (EffectCast) with control as the
--- sibling row, the cast bar on, its spark off and own as the frame's other saved settings; more adds family fields
--- (keys, when, layout, shared, reload). The spark is off because the widget kit repaints the bar's fill cursor white
--- whenever the layout restyles it, and the cast bar recolours it only on its own restyles, so it would show as a
--- reload difference on every row (listed in the unit frames README).
+-- sibling row, the cast bar and its spark on and own as the frame's other saved settings; more adds family fields
+-- (keys, when, layout, shared, reload).
 function U.CastFamily(label, parts, control, own, more)
-	local saved = { castbar = true, castbarSpark = false }
+	local saved = { castbar = true }
 	for key, value in pairs(own or {}) do saved[key] = value end
 	local family = {
 		label = label, show = U.EffectCast,
