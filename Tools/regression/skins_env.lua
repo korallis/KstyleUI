@@ -12,6 +12,7 @@
 local W = dofile("Tools/regression/widget_env.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 local Load = dofile("Tools/regression/load_files.lua")
+local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
 
 local S = { W = W }
 
@@ -131,7 +132,9 @@ function S.Blizzard(env)
 		t:SetTexture("Interface\\Blizzard\\Art")
 		return b.add(t)
 	end
+	-- text(frame) -> a Blizzard string from the GameFontNormal template, which is made first so the string inherits it.
 	function b.text(frame)
+		Fonts.Make(env, "GameFontNormal")
 		return b.add(frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
 	end
 	function b.snapshot()

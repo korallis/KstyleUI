@@ -6,8 +6,10 @@
 -- Each is read from Blizzard_Fonts_Shared/Shared/FontStyles.xml and Fonts.xml at Forever 9dc84f0 and flattened through
 -- its inherits: the font family's member faces, the member shadow, and the style's colour and justification. A shadow
 -- colour leaves alpha at UI.xsd's ColorType default of 1 (:311). What the XML leaves out stays unset, so the stub
--- answers UI.xsd's default for it or treats it as unmeasured: GameFontNormal's NORMAL_FONT_COLOR is an engine colour
--- the source does not define, SystemFont_Shadow_Small gives no shadow offset, and the tooltip families give no shadow.
+-- answers its test-only default (TEST_DEFAULT_LOOK): SystemFont_Shadow_Small gives no shadow offset, and the tooltip
+-- families give no shadow. GameFontNormal's and GameFontNormalSmall's NORMAL_FONT_COLOR is an engine colour the source
+-- does not define, so their colour is an engine look (env.EngineLook): defined, so SetFontObject hands it over, and
+-- read from the stub's test-only table.
 
 local Fonts = {}
 
@@ -56,8 +58,8 @@ local FAMILIES = {
 }
 
 local STYLES = {
-	GameFontNormal = { family = "SystemFont_Shadow_Med1" }, -- FontStyles.xml:50
-	GameFontNormalSmall = { family = "SystemFont_Shadow_Small" }, -- FontStyles.xml:56
+	GameFontNormal = { family = "SystemFont_Shadow_Med1", engineColor = "NORMAL_FONT_COLOR" }, -- FontStyles.xml:50-51
+	GameFontNormalSmall = { family = "SystemFont_Shadow_Small", engineColor = "NORMAL_FONT_COLOR" }, -- FontStyles.xml:56-57
 	GameFontHighlightLarge = { family = "SystemFont_Shadow_Large", color = { 1, 1, 1, 1 } }, -- FontStyles.xml:196, 172
 	GameFontDisableLarge = { family = "SystemFont_Shadow_Large", color = { 0.5, 0.5, 0.5, 1 } }, -- FontStyles.xml:200, 172
 	GameTooltipHeaderText = { family = "GameTooltipHeader", color = { 1, 1, 1, 1 }, justifyH = "LEFT" }, -- FontStyles.xml:314
@@ -97,6 +99,8 @@ function Fonts.Make(env, name)
 	Dress(font, family)
 	if style.color then
 		font:SetTextColor(unpack(style.color))
+	elseif style.engineColor then
+		env.EngineLook(font, "TextColor", style.engineColor)
 	end
 	if style.justifyH then
 		font:SetJustifyH(style.justifyH)

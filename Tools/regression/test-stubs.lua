@@ -630,6 +630,40 @@ do
 	assert(own:GetTextColor() == 0 and select(3, own:GetTextColor()) == 1, "a setter gives the string its own look again")
 end
 
+-- A colour Blizzard's XML takes from the engine, such as GameFontNormal's NORMAL_FONT_COLOR, is defined: it reads the
+-- test-only table's Engine value, SetFontObject hands it over, a copy keeps it and a setter replaces it. An engine value
+-- the table lacks raises in a strict environment and answers one nil in any other.
+do
+	local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
+	local e = Stubs.NewEnv({ strict = true })
+	local normal = Fonts.Make(e, "GameFontNormal")
+	local shown = table.concat({ normal:GetTextColor() }, ",")
+	assert(shown == "1,0.82,0,1", "GameFontNormal shows NORMAL_FONT_COLOR, Blizzard's yellow, got " .. shown)
+	assert(select(2, Fonts.Make(e, "GameFontNormalSmall"):GetTextColor()) == 0.82, "so does GameFontNormalSmall")
+	local line = Stubs.MEASURE_LOOK_LINES.engine.NORMAL_FONT_COLOR
+	assert(#line <= 255 and line:find("^/run "), "the line that measures it is one /run that fits the chat box: " .. line)
+	local own = e.UIParent:CreateFontString(nil, "OVERLAY")
+	own:SetTextColor(0, 1, 0)
+	own:SetFontObject(normal)
+	assert(own:GetTextColor() == 1 and select(2, own:GetTextColor()) == 0.82, "SetFontObject hands the engine colour over, replacing the string's own")
+	local copy = e.CreateFont()
+	copy:CopyFontObject(normal)
+	assert(select(2, copy:GetTextColor()) == 0.82, "a copy keeps the engine colour")
+	normal:SetTextColor(0, 0, 1)
+	assert(normal:GetTextColor() == 0 and own:GetTextColor() == 0, "a setter replaces it, and a string using the font follows")
+	local small, white = Fonts.Make(e, "GameFontNormalSmall"), e.CreateFont()
+	white:SetTextColor(1, 1, 1)
+	small:SetFontObject(white)
+	assert(select(2, small:GetTextColor()) == 1, "SetFontObject replaces a Font's engine colour too")
+	local unknown = e.CreateFont()
+	e.EngineLook(unknown, "TextColor", "KSTYLEUI_PROBE_COLOR")
+	raises(function() unknown:GetTextColor() end, "GetTextColor on a Font answers a value that is not documented or measured; measure it in the client with: /run print(KSTYLEUI_PROBE_COLOR:GetRGBA())")
+	local loose = Stubs.NewEnv()
+	local looseFont = loose.CreateFont()
+	loose.EngineLook(looseFont, "TextColor", "KSTYLEUI_PROBE_COLOR")
+	assert(select("#", looseFont:GetTextColor()) == 1 and looseFont:GetTextColor() == nil, "a loose environment answers one nil for it")
+end
+
 -- Each look setter needs its numbers and refuses a secret from addon code, except a FontString's text colour, which
 -- takes one (SimpleFontStringAPIDocumentation.lua:620, 633, 675; SimpleEditBoxAPIDocumentation.lua:857, 870, 902).
 do

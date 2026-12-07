@@ -1402,21 +1402,26 @@ end
 -- (DC-20261207-11) so the harness answers instead of blocking. UI.xsd at Forever 9dc84f0 documents only a <Font>'s spacing and
 -- justification (FontType :505-509) and a <FontString>'s (:763-771) with its indented wrap (:771); the colour, the
 -- shadow, a Font's or EditBox's indented wrap and an EditBox's justification are the standard look, unmeasured.
--- Shipped code must not depend on them. A field or type this table lacks stays unmeasured and raises in a strict
--- environment. The hand-over rule is a test-only default too: SetFontObject replaces every field the font object
--- defines (handOverLook) and leaves the string's own value for a field it does not.
+-- Engine holds the value of an engine colour Blizzard's XML names (engineLooks): NORMAL_FONT_COLOR is Blizzard's normal
+-- yellow, which FontStyles.xml writes as 1.0, 0.82, 0 where it spells it out (:173, :312). Shipped code must not depend
+-- on any of them. A field, type or engine value this table lacks stays unmeasured and raises in a strict environment.
+-- The hand-over rule is a test-only default too: SetFontObject replaces every field the font object defines
+-- (handOverLook) and leaves the string's own value for a field it does not.
 local function standardLook(justifyH)
 	return {
 		TextColor = pack(1, 1, 1, 1), ShadowColor = pack(0, 0, 0, 0), ShadowOffset = pack(0, 0), Spacing = pack(0),
 		JustifyH = pack(justifyH), JustifyV = pack("MIDDLE"), IndentedWordWrap = pack(false),
 	}
 end
-local TEST_DEFAULT_LOOK = { Font = standardLook("CENTER"), FontString = standardLook("CENTER"), EditBox = standardLook("LEFT") }
+local TEST_DEFAULT_LOOK = {
+	Font = standardLook("CENTER"), FontString = standardLook("CENTER"), EditBox = standardLook("LEFT"),
+	Engine = { NORMAL_FONT_COLOR = pack(1, 0.82, 0, 1) },
+}
 
 -- The client lines that measure TEST_DEFAULT_LOOK, each short enough for the chat box (255 characters). A fresh
 -- object's look: the make line for its type, then print. The hand-over rule: make.FontString, ownLook, nextFont, then
 -- print, which shows GameFontHighlight's look if SetFontObject replaces the string's own, or green, red, 3 -3, 4,
--- RIGHT, TOP and true if it does not.
+-- RIGHT, TOP and true if it does not. An engine value: its line prints the colour and a Font that names it.
 local MEASURE_LOOK_LINES = {
 	make = {
 		Font = '/run KP = CreateFont("KstyleUIProbe" .. GetTime())',
@@ -1426,7 +1431,16 @@ local MEASURE_LOOK_LINES = {
 	print = "/run print(KP:GetTextColor()) print(KP:GetShadowColor()) print(KP:GetShadowOffset()) print(KP:GetSpacing(), KP:GetJustifyH(), KP:GetJustifyV(), KP:GetIndentedWordWrap())",
 	ownLook = '/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0) KP:SetShadowColor(1, 0, 0) KP:SetShadowOffset(3, -3) KP:SetSpacing(4) KP:SetJustifyH("RIGHT") KP:SetJustifyV("TOP") KP:SetIndentedWordWrap(true)',
 	nextFont = "/run KP:SetFontObject(GameFontHighlight)",
+	engine = { NORMAL_FONT_COLOR = "/run print(NORMAL_FONT_COLOR:GetRGBA()) print(GameFontNormal:GetTextColor())" },
 }
+
+-- engineLooks[object][field] -> { engine = name }: the object's XML defines the field through a value only the engine
+-- holds, such as GameFontNormal's <Color color="NORMAL_FONT_COLOR"/>, which Blizzard_SharedXMLBase/Color.lua:82 reads
+-- from C_UIColor.GetColors() at Forever 9dc84f0. The object defines the field, so SetFontObject hands it over and a
+-- fresh object's default never answers it. It reads TEST_DEFAULT_LOOK.Engine[name], and raises in a strict environment
+-- for a name the table lacks. It lives beside the object, not in _state, so nothing that reads stored values takes it
+-- for one, and a setter replaces it.
+local engineLooks = setmetatable({}, { __mode = "k" })
 
 -- definedLook(object, field) -> the look an object holds for a field, else its font object's, through the chain. With
 -- neither, nil and the object at the chain's end.
@@ -1434,6 +1448,10 @@ local function definedLook(object, field)
 	local own = object._state[field]
 	if own then
 		return own
+	end
+	local engine = engineLooks[object]
+	if engine and engine[field] then
+		return engine[field]
 	end
 	local from = fontObjectOf(object)
 	if from then
@@ -1458,19 +1476,32 @@ handOverLook = function(self)
 	if not from then
 		return
 	end
+	local engine = engineLooks[self]
 	for _, field in ipairs(FONT_LOOK) do
 		if definedLook(from, field) then
 			self._state[field] = nil
+			if engine then
+				engine[field] = nil
+			end
 		end
 	end
 end
 
 -- A string, edit box or Font shows its own look, else its font object's, else TEST_DEFAULT_LOOK's; any other object
--- has no modelled look, which raises in a strict environment.
+-- has no modelled look, and an engine look (engineLooks) has no measured value, both of which raise in a strict
+-- environment.
 for _, field in ipairs(FONT_LOOK) do
 	local getter = "Get" .. field
 	Object[getter] = function(self)
 		local look, fresh = lookOf(self, field)
+		local engine = look and look.engine
+		if engine then
+			look = TEST_DEFAULT_LOOK.Engine[engine]
+			if not look then
+				unmeasured(self, getter, MEASURE_LOOK_LINES.engine[engine] or "/run print(" .. engine .. ":GetRGBA())")
+				return nil
+			end
+		end
 		if look then
 			return unpack(look, 1, look.n)
 		end
@@ -1579,10 +1610,16 @@ function Object:CopyFontObject(source)
 	local font = pack(source:GetFont())
 	self._state.Font = font[1] ~= nil and font or nil
 	self._state.FontObject = nil
+	local engine = {}
 	for _, field in ipairs(FONT_LOOK) do
 		local look = lookOf(source, field)
-		self._state[field] = look and pack(unpack(look, 1, look.n)) or nil
+		if look and look.engine then
+			engine[field], self._state[field] = look, nil
+		else
+			self._state[field] = look and pack(unpack(look, 1, look.n)) or nil
+		end
 	end
+	engineLooks[self] = next(engine) and engine or nil
 	copyStored(self, source, "Alpha")
 	rawset(self, "_members", rawget(source, "_members"))
 end
@@ -1881,6 +1918,13 @@ function Stubs.NewEnv(opts)
 			env[name] = font
 		end
 		return font
+	end
+
+	-- EngineLook(object, field, name): the object's XML defines field through the engine value name (engineLooks).
+	function env.EngineLook(object, field, name)
+		local looks = engineLooks[object] or {}
+		looks[field] = { engine = name }
+		engineLooks[object] = looks
 	end
 
 	-- ModelFontFamilies() gives the client CreateFontFamily: a Font whose members answer GetFontObjectForAlphabet for
