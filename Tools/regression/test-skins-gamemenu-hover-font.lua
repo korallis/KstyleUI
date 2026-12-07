@@ -1,4 +1,4 @@
--- test-skins-gamemenu-hover-font.lua: a game menu button's label keeps the skin's face, size and shadow while the pointer is over it, after the pointer leaves, after the menu builds its list again, on a button another addon adds, while the button is disabled, with motion off, after the text size changes and when another addon makes the label's colour secret or the client answers none, each state shows the skin's colour for it (rest, hover, disabled), and the hover still lights the button (DC-20261207-11: a tester saw Exit Game and Return to Game grow under the pointer and stay large, because the template's GameFontHighlightLarge replaced the skin's font on each state change). Turning the skin or the Skins module off stops the state fonts; turning it back on gives them to every button on the next open, one first seen while it was off included; and a label's font family carries into them.
+-- test-skins-gamemenu-hover-font.lua: a game menu button's label keeps the skin's face, size and shadow while the pointer is over it, after the pointer leaves, after the menu builds its list again, on a button another addon adds, while the button is disabled, with motion off, after the text size changes and when another addon makes the label's colour secret or the client answers none, each state shows the skin's colour for it (rest, hover, disabled), and the hover still lights the button (DC-20261207-11: a tester saw Exit Game and Return to Game grow under the pointer and stay large, because the template's GameFontHighlightLarge replaced the skin's font on each state change). Turning the skin or the Skins module off gives every button Blizzard's fonts back and stops the skin's work on them; turning it back on puts the skin's fonts back on every button, one first seen while it was off included; a label's font family carries into them; and the stub runs strict, so no method it has not modelled answers silently.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -60,9 +60,10 @@ local function WatchStateFonts(env, button)
 	end
 end
 
--- Open(setup) builds the game menu with another addon's InitButtons hook, turns Skins on and shows the menu.
+-- Open(setup) builds the game menu with another addon's InitButtons hook, turns Skins on and shows the menu. The stub
+-- runs strict: a method it has not modelled raises instead of doing nothing.
 local function Open(setup)
-	local env, K, ns = S.New({ setup = setup, before = function(e)
+	local env, K, ns = S.New({ strict = true, setup = setup, before = function(e)
 		local B = S.Blizzard(e)
 		Windows.Build("gamemenu", e, B)
 		e.hooksecurefunc(e.GameMenuFrame, "InitButtons", function(menu)
@@ -213,13 +214,32 @@ rawset(silentLabel, "GetTextColor", nil)
 PointerPasses(env, K, { reopened[3] }, "after its colour answered nothing")
 PointerPasses(env, K, { reopened[2] }, "with a secret colour", false)
 
--- Turning the game menu skin or the Skins module off stops the state fonts until the reload: the reopened menu leaves a
--- button another addon adds in Blizzard's fonts and writes no state font to a button it skinned before. The hook still
--- dresses that button's body while the skin is off; turned back on, the next open gives every button its state fonts,
--- that one included.
+-- BlizzardPasses(env, buttons, when) checks each button has Blizzard's state fonts and passes the pointer over it and
+-- away: its label stays in Blizzard's font throughout.
+local function BlizzardPasses(e, buttons, when)
+	local large = Font(e.GameFontHighlightLarge)
+	for _, button in ipairs(buttons) do
+		local text = Label(button)
+		local name = text:GetText() .. " " .. when
+		assert(button:GetNormalFontObject() == e.GameFontHighlightLarge and button:GetHighlightFontObject() == e.GameFontHighlightLarge
+			and button:GetDisabledFontObject() == e.GameFontDisableLarge, name .. ": the button has Blizzard's state fonts")
+		assert(Font(text) == large, name .. ": the label is in Blizzard's font, got " .. Font(text))
+		W.Enter(button)
+		W.Settle(e)
+		assert(Font(text) == large, name .. ": under the pointer the label keeps Blizzard's font, got " .. Font(text))
+		W.Leave(button)
+		W.Settle(e)
+		assert(Font(text) == large, name .. ": after the pointer leaves the label keeps Blizzard's font, got " .. Font(text))
+	end
+end
+
+-- Turning the game menu skin or the Skins module off gives every button Blizzard's state fonts back and its label
+-- Blizzard's font, and stops the skin's work on them: the reopened menu leaves a button another addon adds in Blizzard's
+-- art, writes no font to the others, and a text size change leaves the labels alone. The bodies keep the skin until the
+-- reload. Turned back on, the skin puts its fonts back on every button at once, the one first seen while it was off
+-- included, in the text size set meanwhile, and again each time the menu opens.
 for _, off in ipairs({ "gameMenu.enabled", "Skins" }) do
 	local offEnv, offK, _, offMenu = Open()
-	local watched = WatchStateFonts(offEnv, Buttons(offMenu)[1])
 	local function Turn(on)
 		if off ~= "Skins" then
 			offK.Options.Write("Skins", off, on)
@@ -231,19 +251,26 @@ for _, off in ipairs({ "gameMenu.enabled", "Skins" }) do
 		offEnv.RunTimers()
 		W.Settle(offEnv)
 	end
+	local skinFont = Font(Label(Buttons(offMenu)[1]))
 	Turn(false)
+	BlizzardPasses(offEnv, Buttons(offMenu), off .. " off")
+	local watched = WatchStateFonts(offEnv, Buttons(offMenu)[1])
+	offK.Options.Write("Skins", "text.size", 1.2)
+	offEnv.RunTimers()
+	W.Settle(offEnv)
 	Reopen(offEnv, offMenu)
 	local added = Buttons(offMenu)[9]
 	assert(added and Label(added):GetText() == ADDED, off .. " off: another addon's button still joins the list")
-	assert(offK.Skin.IsSkinned(added, "Button"), off .. " off: this case needs a button whose body the hook dressed while the skin was off")
-	local normal = added:GetNormalFontObject()
-	assert(normal == offEnv.GameFontHighlightLarge, off .. " off: the added button keeps Blizzard's normal font, got " .. tostring(normal and normal:GetName()))
-	assert(watched() == 0, off .. " off: the button skinned before takes no state font when the menu opens again, got " .. watched())
+	assert(not offK.Skin.IsSkinned(added, "Button"), off .. " off: the skin leaves a button another addon adds in Blizzard's art")
+	assert(watched() == 0, off .. " off: opening the menu again writes no font to a button, got " .. watched())
+	BlizzardPasses(offEnv, Buttons(offMenu), off .. " off after a text size change and another open")
 	Turn(true)
-	Reopen(offEnv, offMenu)
 	local back = Buttons(offMenu)
-	assert(back[9] == added, off .. " back on: the pool hands the added button back")
+	assert(offK.Skin.IsSkinned(added, "Button"), off .. " back on: the skin dresses the button first seen while it was off")
+	assert(Font(Label(back[1])) ~= skinFont, off .. " back on: the labels take the text size set while the skin was off, still " .. skinFont)
 	PointerPasses(offEnv, offK, back, off .. " back on")
+	Reopen(offEnv, offMenu)
+	PointerPasses(offEnv, offK, Buttons(offMenu), off .. " back on after the menu opens again")
 	assert(#offEnv._errors == 0 and offK.ErrorCount() == 0, tostring(offEnv._errors[1]))
 end
 
@@ -267,4 +294,4 @@ do
 	assert(#familyEnv._errors == 0, tostring(familyEnv._errors[1]))
 end
 
-print("game menu labels keep their face and size and show the skin's rest, hover and disabled colours through hover, leave, reopen, added buttons, disable, motion off, text size and secret colours; the state fonts stop with the skin, come back with it for every button and carry the label's font family")
+print("game menu labels keep their face and size and show the skin's rest, hover and disabled colours through hover, leave, reopen, added buttons, disable, motion off, text size and secret colours; switching the skin off gives Blizzard's fonts back, switching it on puts the skin's back on every button, and the state fonts carry the label's font family")
