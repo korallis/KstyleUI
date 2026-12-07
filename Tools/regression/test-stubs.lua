@@ -547,4 +547,31 @@ do
 	assert(e.TakesClick(button, "MiddleButton"), "AnyUp takes every mouse button")
 end
 
+-- A strict environment raises on a method the stub has not modelled, so a test that opts in cannot pass through a
+-- silent no-op; any other environment keeps doing nothing. A string, edit box or Font with no look of its own shows its
+-- font object's.
+do
+	local strictEnv = Stubs.NewEnv({ strict = true })
+	local strict = strictEnv.CreateFrame("Frame")
+	raises(function() strict:StopMovingOrSizing() end, "stub method StopMovingOrSizing on a Frame is not modelled")
+	strict:SetID(4)
+	assert(strict:GetID() == 4 and strict:GetAlpha() == 1, "a strict frame still answers what was stored or defaulted")
+	Stubs.NewEnv().CreateFrame("Frame"):StopMovingOrSizing()
+
+	local font = strictEnv.CreateFont("TestLookFont")
+	font:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	font:SetTextColor(1, 0.5, 0)
+	font:SetJustifyH("LEFT")
+	local text = strict:CreateFontString(nil, "OVERLAY")
+	text:SetFontObject(font)
+	assert(text:GetJustifyH() == "LEFT" and select(2, text:GetTextColor()) == 0.5, "a string shows its font object's look")
+	text:SetFontObject("TestLookFont")
+	assert(text:GetJustifyH() == "LEFT" and text:GetFont() == "Fonts\\FRIZQT__.TTF", "a font object named by its global reads through too")
+	text:SetJustifyH("RIGHT")
+	assert(text:GetJustifyH() == "RIGHT", "a string's own look wins")
+	local copy = strictEnv.CreateFont()
+	copy:CopyFontObject(text)
+	assert(copy:GetJustifyH() == "RIGHT" and select(2, copy:GetTextColor()) == 0.5, "a copy takes the look the source shows, its own and its font object's")
+end
+
 print("stubs ok")

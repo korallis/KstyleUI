@@ -1202,14 +1202,25 @@ for _, method in ipairs({ "SetFont", "SetFontObject" }) do
 		end
 	end
 end
+-- fontObjectOf(object) -> the Font a string, edit box or Font takes its face and look from, by object or by name.
+local function fontObjectOf(object)
+	local from = object._state.FontObject
+	from = from and from[1]
+	if type(from) == "string" then
+		from = object._env and object._env[from]
+	end
+	if type(from) == "table" and from ~= object and type(from.GetFont) == "function" then
+		return from
+	end
+end
+
 function Object:GetFont()
 	local own = self._state.Font
 	if own then
 		return unpack(own, 1, own.n)
 	end
-	local from = self._state.FontObject
-	from = from and from[1]
-	if type(from) == "table" and from ~= self and type(from.GetFont) == "function" then
+	local from = fontObjectOf(self)
+	if from then
 		return from:GetFont()
 	end
 end
@@ -1282,7 +1293,14 @@ end
 local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
 
 -- A documented method with no hand-written behaviour: Create<Type> makes a child, Set<X> stores its
--- arguments for Get<X>, and any other method does nothing.
+-- arguments for Get<X>, and any other method does nothing. In an environment made with strict = true, a method that
+-- would do nothing raises instead, naming the method to model here.
+local function unmodelled(self, key)
+	if self._env and self._env._strict then
+		error("stub method " .. key .. " on a " .. tostring(self._type) .. " is not modelled; give it behaviour in Tools/regression/stubs/wow.lua", 3)
+	end
+end
+
 local function genericMethod(key)
 	local childType = key:match("^Create(%u%w*)$")
 	if childType then
@@ -1327,7 +1345,25 @@ local function genericMethod(key)
 			return DEFAULTS[getField]
 		end
 	end
-	return function() end
+	return function(self)
+		unmodelled(self, key)
+	end
+end
+
+-- A string, edit box or Font with no look of its own shows its font object's, as GetFont reads through to the object's
+-- face. One with neither answers nothing: the client's look for a fresh Font is not documented or measured.
+for _, field in ipairs(FONT_LOOK) do
+	local getter = "Get" .. field
+	Object[getter] = function(self)
+		local own = self._state[field]
+		if own then
+			return unpack(own, 1, own.n)
+		end
+		local from = fontObjectOf(self)
+		if from then
+			return from[getter](from)
+		end
+	end
 end
 
 -- Quiet mode (env.SetQuiet) is for the performance check: a lookup returns one shared function per
@@ -1408,14 +1444,15 @@ for method, required in pairs(FONT_NUMBERS) do
 	end
 end
 
--- CopyFontObject(source) gives a Font the source's face, look and alpha, and a font family's members
+-- CopyFontObject(source) gives a Font the source's face, look (its own or its font object's) and alpha, and a font family's members
 -- (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured.
 function Object:CopyFontObject(source)
 	local font = pack(source:GetFont())
 	self._state.Font = font[1] ~= nil and font or nil
 	self._state.FontObject = nil
 	for _, field in ipairs(FONT_LOOK) do
-		copyStored(self, source, field)
+		local look = pack(source["Get" .. field](source))
+		self._state[field] = look[1] ~= nil and look or nil
 	end
 	copyStored(self, source, "Alpha")
 	rawset(self, "_members", rawget(source, "_members"))
@@ -1616,6 +1653,7 @@ function Stubs.NewEnv(opts)
 		made[#made + 1] = env
 	end
 	env._combat = false
+	env._strict = opts.strict == true
 	env._frames = {}
 	env._showScripts = shownScripts
 	local timers = {}
