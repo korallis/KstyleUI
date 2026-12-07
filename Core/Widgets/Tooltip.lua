@@ -61,6 +61,14 @@ local function NewLine(self)
 	return line
 end
 
+local function StyleLine(text, kind)
+	Widgets.StyleText(text, ROLES[kind])
+	if kind == "title" and ns.Theme.RoleFont("title") ~= "" then
+		local _, size, flags = text:GetFont()
+		Widgets.ApplyFont(text, (Tokens.Font("title")), size, flags)
+	end
+end
+
 local function Acquire(self, kind)
 	local line = self.pool[#self.pool]
 	if line then
@@ -73,7 +81,7 @@ local function Acquire(self, kind)
 	line.right:Hide()
 	line.divider:Hide()
 	if ROLES[kind] then
-		Widgets.StyleText(line.left, ROLES[kind])
+		StyleLine(line.left, kind)
 		line.left:Show()
 	end
 	self.used[#self.used + 1] = line

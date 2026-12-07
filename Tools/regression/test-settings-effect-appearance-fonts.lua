@@ -47,9 +47,12 @@ local UNIT_TOOLTIP = {
 	end,
 }
 
--- The player hovers an item: its title is no one's name, so it draws in the Title font once the player picks one.
+-- The player hovers an item: its title is no one's name, so it draws in the Title font once the player picks one. The
+-- game draws a tooltip's first line with the GameTooltipHeaderText font object (textLeft1Font, Blizzard_SharedXML/
+-- SharedTooltipTemplates.xml:12 at 9dc84f0), which the stand-in lines do not inherit, so the scene observes that object.
 local ITEM_TOOLTIP = {
 	"an item's tooltip", { "roleFontTitle" }, UNIT_TOOLTIP[3],
+	observe = function(env) return { "GameTooltipHeaderText=" .. tostring((env.GameTooltipHeaderText:GetFont())) } end,
 	function(env)
 		local T = dofile("Tools/regression/tooltips_env.lua")
 		local tip = env.GameTooltip
@@ -157,7 +160,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 		end
 		results[#results + 1] = Effect.Judge({
 			module = MODULE, resolved = true, label = "Fonts by role under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
-			profile = { HudStyle = { style = style } }, control = scene.control or "fontScale",
+			profile = { HudStyle = { style = style } }, control = scene.control or "fontScale", observe = scene.observe,
 			match = function(key) return family[key] end, values = Pick,
 		})
 	end
