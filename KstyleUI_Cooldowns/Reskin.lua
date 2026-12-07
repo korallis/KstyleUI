@@ -227,6 +227,15 @@ local function SkinBar(item)
 	NativeBar.Keep(item)
 	local height = Widgets.Snap(item, cfg.height / Widgets.ScaleFactor(item))
 	item:SetHeight(height)
+	local frame = item.Icon
+	if type(frame) == "table" and IsTexture(frame.Icon) then
+		frame:SetWidth(height)
+		frame:SetHeight(height)
+		Skin.Strip(frame, { keep = Keep(frame.Icon) })
+		Crop(frame.Icon, cfg.iconZoom)
+		Outset(Skin.Backdrop(frame, { shape = "tile", fill = "buttonFill", inset = -ICON_OUTSET / scale }), ICON_OUTSET / scale)
+		Text(frame.Applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, ((cfg.showCount or rule.count) and not rule.noCount) == true)
+	end
 	local bar = item.Bar
 	if type(bar) == "table" and type(bar.GetStatusBarTexture) == "function" then
 		bar:SetHeight(math.max(1, height - 2 * Widgets.Border(bar)))
@@ -242,15 +251,6 @@ local function SkinBar(item)
 		local r, g, b, a = Settings.BarColor()
 		bar:SetStatusBarColor(r, g, b, line and 1 or a)
 		NativeBar.Line(item, bar, line)
-	end
-	local frame = item.Icon
-	if type(frame) == "table" and IsTexture(frame.Icon) then
-		frame:SetWidth(height)
-		frame:SetHeight(height)
-		Skin.Strip(frame, { keep = Keep(frame.Icon) })
-		Crop(frame.Icon, cfg.iconZoom)
-		Outset(Skin.Backdrop(frame, { shape = "tile", fill = "buttonFill", inset = -ICON_OUTSET / scale }), ICON_OUTSET / scale)
-		Text(frame.Applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, ((cfg.showCount or rule.count) and not rule.noCount) == true)
 	end
 end
 

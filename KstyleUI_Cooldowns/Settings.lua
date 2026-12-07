@@ -458,7 +458,12 @@ function Settings.Schema()
 		Add(schema, Toggle(group, "timer", L["Timer"], L["Show the seconds left on the bar."]))
 		Add(schema, Toggle(group, "showCount", L["Show stack counts"], L["Show the number of applications on aura icons."]))
 		Add(schema, Toggle(group, "inactive", L["Show inactive"], L["Keep an empty bar while the buff is off you. Active bars come first."]))
-		Add(schema, Slider(group, "fillOpacity", L["Fill opacity"], L["How strong the bar's coloured fill appears."], BAR_RANGE))
+		local fillOpacity = Slider(group, "fillOpacity", L["Fill opacity"], L["How strong the bar's coloured fill appears."], BAR_RANGE)
+		fillOpacity.disableWhen = function(settings)
+			local bars = settings.bars
+			return type(bars) == "table" and bars.orientation ~= "VERTICAL" and Settings.BarLine(bars)
+		end
+		Add(schema, fillOpacity)
 		Add(schema, Slider(group, "nameSize", L["Name size"], L["The size of the buff's name."], BAR_RANGE))
 		Add(schema, Slider(group, "timerSize", L["Timer size"], L["The size of the seconds left."], BAR_RANGE))
 		Add(schema, Slider(group, "countSize", L["Count size"], L["The size of the stack count."], BAR_RANGE))
