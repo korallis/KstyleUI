@@ -309,6 +309,8 @@ do
 	assert(Rails(row) == 0, "statues off, no rail draws")
 	Write("utility.statues", true)
 	assert(frame.caps[1]:IsShown() and frame.caps[2]:IsShown(), "statues on again, both statues show")
+	-- Review round 9: anchored while shown, so the client draws them (Draw on first show).
+	assert(frame.caps[1]:IsRectValid() and frame.caps[2]:IsRectValid(), "statues on again, both statues draw")
 	Check("statues on again")
 	Clean(env, K, "statues")
 end
@@ -469,10 +471,39 @@ do
 	preview:Refresh()
 	local caps = utility.tray.caps
 	assert(Shown(utility) and not (caps and (caps[1]:IsShown() or caps[2]:IsShown())), "on again with the statues off, the preview's tray shows no statue")
+	-- Review round 9: the open settings window hands a Tray statues write to the preview (ApplySetting), which lays only
+	-- the statues, as the live HUD does: no row applies its settings again and the tray's frame, body and inlay stay.
+	-- A Timers write is not the preview's to answer, so the window refreshes it as before.
+	assert(preview.ApplySetting and preview:ApplySetting("utility.timer") == false, "the preview leaves a Timers write to the window's refresh")
+	local tray, applied, writes, kept = utility.tray, 0, 0, {}
+	for _, row in pairs(preview.rows) do
+		local apply = row.Apply
+		kept[#kept + 1] = { row, "Apply", rawget(row, "Apply") }
+		row.Apply = function(...)
+			applied = applied + 1
+			return apply(...)
+		end
+	end
+	for _, region in ipairs({ tray, tray.body[1], tray.body[2], tray.body[3], tray.inlay }) do
+		for _, method in ipairs({ "ClearAllPoints", "SetPoint", "SetSize", "SetWidth", "SetHeight", "SetShown", "Show", "Hide", "SetFrameLevel" }) do
+			local original = region[method]
+			kept[#kept + 1] = { region, method, rawget(region, method) }
+			region[method] = function(...)
+				writes = writes + 1
+				return original(...)
+			end
+		end
+	end
+	Set("utility.statues", true)
+	assert(preview:ApplySetting("utility.statues") == true, "the preview answers a Tray statues write itself")
+	for _, entry in ipairs(kept) do entry[1][entry[2]] = entry[3] end
+	caps = tray.caps
+	assert(caps and caps[1]:IsShown() and caps[2]:IsShown() and caps[1]:IsRectValid() and caps[2]:IsRectValid(), "statues on, the preview's statues show and draw")
+	assert(applied == 0 and writes == 0, "the preview's Tray statues path applies no row and leaves the tray's frame, body and inlay alone, got " .. applied .. " and " .. writes)
 	Clean(penv, PK, "preview")
 end
 
--- 11. Off, the frame does no work: shown once and switched off, a new icon size lays nothing out on it; shown again
+-- 11. Off, the frame does no work: shown once and switched off, a new icon size lays out, shows or hides nothing on it; shown again
 -- and the module disabled, a HUD scale change lays nothing out on it either.
 do
 	local wenv, WK, wns, Set = New(TRAY)
@@ -480,7 +511,7 @@ do
 	local tray = wrow.tray
 	assert(Shown(wrow), "the tray shows before it is switched off")
 	local work = 0
-	for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "SetWidth", "SetHeight" }) do
+	for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "SetWidth", "SetHeight", "Show", "Hide", "SetShown", "SetFrameLevel" }) do
 		local original = tray[method]
 		tray[method] = function(self, ...)
 			work = work + 1
@@ -498,7 +529,7 @@ do
 	local size = wns.Settings.Read().utility.size
 	Set("utility.size", size + 6)
 	assert(wrow.cfg.size == size + 6, "the icon size changed")
-	assert(work == hiding, "switched off, a new icon size lays out the hidden tray " .. work - hiding .. " times")
+	assert(work == hiding, "switched off, a new icon size lays out, shows or hides the hidden tray " .. work - hiding .. " times")
 	Set("utility.frame", true)
 	assert(Shown(wrow) and wrow.tray == tray, "switched on again, the same frame shows")
 	WK.Modules.Disable("Cooldowns")

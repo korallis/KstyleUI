@@ -1,4 +1,4 @@
--- test-databars-tray-plate.lua: the bare dock's centre readouts under the Medallions cooldown tray (DC-20261207-9). Before the tray stands the clock wears the black scrim and no plate is built. While Setup.Layouts says the tray stands (TrayChanged), one forged plate (Plate.lua: trayPlate in three BACKGROUND pieces on the strip's frame, the right end mirrored) runs from the first centre readout to the last, 3 units out, with pointed ends half its height wide. It fills the band the dock gives its readouts: its top on the experience line's foot and its foot on the clock's, rounded up to a whole pixel so it draws on the pixel grid. The centre readouts drop their scrims, every side readout keeps its own, the plate clears the side readouts and the caption, also with near-equal sides on lines just wide enough for the clock (review finding 2), and every piece draws on first show. A second centre readout shares the one plate, and a Spacer alone in the centre stands on none. A clock that the widened caption pushed out comes back wearing the plate when the caption hides, with no full repaint (review finding 3). With the tray gone the plate hides and the scrims come back, the caption's relayout writes neither, and a full repaint leaves the hidden plate alone. The plated dock and Frames draw no tray plate, the plated dock, a Data bar switched off and a stopped strip do no work on TrayChanged, and outside combat neither does the second strip.
+-- test-databars-tray-plate.lua: the bare dock's centre readouts under the Medallions cooldown tray (DC-20261207-9). Before the tray stands the clock wears the black scrim and no plate is built. While Setup.Layouts says the tray stands (TrayChanged), one forged plate (Plate.lua: trayPlate in three BACKGROUND pieces on the strip's frame, the right end mirrored) runs from the first centre readout to the last, 3 units out, with pointed ends half its height wide. It fills the band the dock gives its readouts: its top on the experience line's foot and its foot on the clock's, rounded up to a whole pixel so it draws on the pixel grid. The centre readouts drop their scrims, every side readout keeps its own, the plate clears the side readouts and the caption, also with near-equal sides on lines just wide enough for the clock (review finding 2), and every piece draws on first show. A second centre readout shares the one plate, and a Spacer alone in the centre stands on none. A clock that the widened caption pushed out comes back wearing the plate when the caption hides, with no full repaint (review finding 3). With the tray gone the plate hides and the scrims come back, the caption's relayout writes neither, and a full repaint leaves the hidden plate alone, neither marking the centre run nor asking for the plate. A run that changed while the tray was gone draws when it stands again, and in combat the plate comes and goes with the tray at once. The plated dock and Frames draw no tray plate, the plated dock, a Data bar switched off and a stopped strip do no work on TrayChanged, and outside combat neither does the second strip.
 local D = dofile("Tools/regression/databars_env.lua")
 local Scene = dofile("Tools/render/scene.lua")
 local W = D.W
@@ -155,6 +155,17 @@ assert(Worn(frame) == 0, "a Spacer alone in the centre stands on no plate")
 Shown(defaults)
 Check("the default readouts again", time, time, { time = true })
 
+-- Review round 9: a run that changed while the tray was gone (gold into the centre) is laid while the plate shows
+-- again, so every piece draws (Draw on first show).
+Layouts.SetTrayFramed(false)
+settle()
+Zone("gold", "centre")
+Layouts.SetTrayFramed(true)
+settle()
+Check("standing again over a run that changed while the tray was gone", first, last, { time = true, gold = true })
+Zone("gold", goldZone)
+Check("gold back on its side", time, time, { time = true })
+
 -- The tray gone: the plate hides and the scrims are back; standing again, the same pieces show.
 Layouts.SetTrayFramed(false)
 settle()
@@ -164,7 +175,7 @@ assert(Worn(frame) == 0 and Scrim(time.value), "the tray gone, the plate hides a
 -- and no scrim call, as before this change; the strip paints the scrims. With the tray standing the same relayout lays
 -- the backing, which proves the counters record, and leaves the plate's anchors alone while its run is unchanged.
 local function Count(run)
-	local counts, saved = { plate = 0, scrims = 0, painted = 0 }, {}
+	local counts, saved = { plate = 0, scrims = 0, painted = 0, wears = 0 }, {}
 	for _, piece in ipairs(Plates(frame)) do
 		for _, method in ipairs({ "SetShown", "Show", "Hide", "SetPoint", "ClearAllPoints", "SetWidth" }) do
 			local original = piece[method]
@@ -187,8 +198,17 @@ local function Count(run)
 		counts.painted = counts.painted + 1
 		return Paint(...)
 	end
+	-- Whether the centre run was marked (MarkCentre), told by a marker it would replace.
+	local Wear, marker, centre = ns.Plate.Wear, {}, view.centreFirst
+	ns.Plate.Wear = function(...)
+		counts.wears = counts.wears + 1
+		return Wear(...)
+	end
+	view.centreFirst = marker
 	run()
-	Widgets.TextScrim, ns.Strip.Paint = TextScrim, Paint
+	counts.marked = view.centreFirst ~= marker
+	if not counts.marked then view.centreFirst = centre end
+	Widgets.TextScrim, ns.Strip.Paint, ns.Plate.Wear = TextScrim, Paint, Wear
 	for _, entry in ipairs(saved) do entry[1][entry[2]] = entry[3] end
 	return counts
 end
@@ -204,18 +224,34 @@ local function Relayout()
 end
 local off = Relayout()
 assert(off.painted == 0 and off.plate == 0 and off.scrims == 0, string.format("the tray gone, a caption relayout writes no plate and no scrim, got %d plate writes and %d scrim calls (%d paints)", off.plate, off.scrims, off.painted))
+assert(off.wears == 0 and not off.marked, "the tray gone, a caption relayout neither marks the centre run nor asks for the plate, got " .. off.wears .. " plate calls")
 local repaint = Count(function()
 	ns.Strip.Refresh()
 	settle()
 end)
 assert(repaint.painted > 0 and repaint.plate == 0, "the tray gone, a full repaint leaves the hidden plate alone, got " .. repaint.plate .. " plate writes (" .. repaint.painted .. " paints)")
+assert(repaint.wears == 0 and not repaint.marked, "the tray gone, a full repaint neither marks the centre run nor asks for the plate, got " .. repaint.wears .. " plate calls")
 Layouts.SetTrayFramed(true)
 settle()
 assert(Worn(frame) == 3 and #Plates(frame) == 3, "standing again, the same three pieces show")
 local on = Relayout()
 assert(on.painted == 0 and on.scrims > 0, "standing, the caption relayout lays the backing, got " .. on.scrims .. " scrim calls (" .. on.painted .. " paints)")
 assert(on.plate == 0, "standing, a caption relayout that leaves the clock in place writes no plate anchor, got " .. on.plate)
+assert(on.wears > 0 and on.marked, "standing, the caption relayout marks the centre run and asks for the plate (the positive control)")
 Check("after the caption relayouts", time, time, { time = true })
+
+-- Review round 9: switched off in combat, the plate goes at once and the clock's scrim is back, as the tray itself
+-- goes; switched on in combat, the plate shows at once. After combat it still draws in place.
+env.SetCombat(true)
+Layouts.SetTrayFramed(false)
+settle()
+assert(Worn(frame) == 0 and Scrim(time.value), "the tray gone in combat, the plate hides and the clock's scrim is back at once")
+Layouts.SetTrayFramed(true)
+settle()
+assert(Worn(frame) == 3 and not Scrim(time.value), "standing again in combat, the clock is on its plate at once")
+env.SetCombat(false)
+settle()
+Check("after combat", time, time, { time = true })
 
 -- Review finding 3: a clock pushed out by the widened caption comes back wearing the plate when the caption hides,
 -- through the caption's own relayout (CaptionMoved), with no full repaint.
