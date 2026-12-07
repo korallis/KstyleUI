@@ -49,16 +49,6 @@ local function Ink(text, name)
 	end
 end
 
-local function PlaceGem(gem, card)
-	gem:ClearAllPoints()
-	gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
-end
-
-local function Undrawn(texture)
-	local visible = texture:IsVisible()
-	return not IsSecret(visible) and visible == true and not K.Widgets.Restricted(texture) and not texture:IsRectValid()
-end
-
 local function PaintCard(card)
 	local state = cards[card]
 	local earned = Parts.IsTexture(card.EarnedCheckmark) and card.EarnedCheckmark:IsShown() == true
@@ -69,9 +59,6 @@ local function PaintCard(card)
 			state.rim:SetRimColor(Tokens.Color(earned and "gilt" or "slotRim"))
 		end
 		K.Widgets.Tint(state.gem, gemColor)
-	end
-	if Undrawn(state.gem) then
-		PlaceGem(state.gem, card)
 	end
 	if card.Level then
 		Ink(card.Level, earned and "plaqueFill" or "white")
@@ -90,7 +77,6 @@ local function SolidPages(frame, panel)
 	K.Widgets.Fill(solidPages, frame, inset, inset, inset, inset)
 	local r, g, b = Tokens.Color("surface")
 	solidPages:SetColorTexture(r, g, b, 1)
-	panel:HookScript("OnShow", K.Widgets.ReanchorWhenMovable)
 end
 
 local function RewardCard(card)
@@ -109,7 +95,7 @@ local function RewardCard(card)
 		end
 		state.gem = card:CreateTexture(nil, "ARTWORK")
 		state.gem:SetTexture((Tokens.Texture("diamond")))
-		PlaceGem(state.gem, card)
+		state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
 		K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
 		cards[card] = state
 		if type(card.Refresh) == "function" then

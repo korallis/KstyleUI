@@ -210,20 +210,32 @@ local function Report()
 	return #groups.failed == 0, table.concat(parts, "; ")
 end
 
+local function Shown(frame)
+	local shown = frame:IsShown()
+	return not IsSecret(shown) and shown == true
+end
+
+local function WindowOpen(def)
+	if not def.frame then
+		return true
+	end
+	local visible = _G[def.frame]:IsVisible()
+	return not IsSecret(visible) and visible == true
+end
+
 local function Apply(def)
 	if InCombatLockdown() then
 		Log(def.key .. ": waits for combat to end")
 		K.Combat.Queue(function()
-			Run(def)
+			if WindowOpen(def) then
+				Run(def)
+			else
+				Log(def.key .. ": the window closed in combat; the skin waits for its next show")
+			end
 		end)
 		return
 	end
 	Run(def)
-end
-
-local function Shown(frame)
-	local shown = frame:IsShown()
-	return not IsSecret(shown) and shown == true
 end
 
 local function Watch(def)
