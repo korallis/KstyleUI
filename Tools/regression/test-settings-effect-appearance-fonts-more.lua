@@ -1,4 +1,4 @@
--- test-settings-effect-appearance-fonts-more.lua: the Unit name, Prose and World text font rows (Appearance) change what they draw, live, the same as a fresh load, and back on Default, under both HUD styles: Unit on a column player frame (Frames) and the settings window's live preview (Medallions), Prose on the experience bar's text (Frames, and Medallions with Instrument experience text off), World on the font the game draws world numbers in once Combat text's KstyleUI font for world numbers is on.
+-- test-settings-effect-appearance-fonts-more.lua: the Unit name, Prose and World text font rows (Appearance) change what they draw, live, the same as a fresh load, and back on Default, under both HUD styles: Unit on a column player frame (Frames) and the sample unit name in the settings window's live preview (Medallions), Prose on the experience bar's text (Frames, and Medallions with Instrument experience text off), World on the font the game draws world numbers in once Combat text's KstyleUI font for world numbers is on.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 Effect.GameAnchors = true
 Effect.Unseen = true
@@ -91,9 +91,9 @@ Effect.Print(results)
 Effect.Assert(results, Effect.Covered(results, { "roleFontUnit", "roleFontProse", "roleFontWorld" }))
 
 -- Medallions has no sibling row for these pieces, so each row is checked on its own text: live, the same after a fresh
--- load, and back on Default. No unit frame takes the column form there, so Unit is read on the settings window's live
--- preview of one ("Frost Howler"); the style pins the World face; and the experience text draws in Prose only with
--- Instrument experience text off. Any Appearance write also leaves the settings preview's panel grown and Data Bars'
+-- load, and back on Default. No unit frame takes the column form there, so the Unit role draws only the sample unit
+-- name in the settings window's live preview ("Frost Howler", KstyleUI_Options/Preview.lua); the style pins the World
+-- face; and the experience text draws in Prose only with Instrument experience text off. Any Appearance write also leaves the settings preview's panel grown and Data Bars'
 -- side bars faded where a fresh load does not (the part report lists both), which is why the oracle cannot judge here.
 local MEDALLIONS = {
 	{ "roleFontUnit", "the settings window's live preview", {}, OptionsBoot, ShownFont("^FROST HOWLER$") },
