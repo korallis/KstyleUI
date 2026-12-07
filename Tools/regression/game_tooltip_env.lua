@@ -97,7 +97,7 @@ function GT.Install(env)
 end
 
 function GT.Shown(tooltip)
-	if not rawget(tooltip, "_shown") then
+	if not tooltip._shown then
 		return nil
 	end
 	local lines = {}
