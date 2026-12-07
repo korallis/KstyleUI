@@ -199,8 +199,8 @@ end
 -- Blizzard keeps refreshing a restyled icon: every override follows Blizzard's next call, and with the row on
 -- Blizzard's own value goes through. The first spell goes on its real cooldown, the second runs short of mana and then
 -- off the global cooldown, and the third lights up and sweeps the global cooldown while ready. A sweep that shows an
--- aura or a recharging charge (no swipe) is no GCD sweep, an out-of-range red is no dimming, and a spell short of mana
--- is never quieted, so these stay whatever the rows say.
+-- aura or a recharging charge (no swipe) is no GCD sweep, an out-of-range red is no dimming, and a cooling spell short
+-- of mana keeps Blizzard's dim colour unquieted while Dim unusable is on, so these stay whatever the rows say.
 -- The rows are written live, as a player switches them: a saved Ready glow of the cooldowns is one of the old
 -- defaults Core/Migrations.lua:242 drops from a saved profile.
 local function Follows(on, want)
@@ -248,18 +248,22 @@ local function Follows(on, want)
 	first.isOnActualCooldown = false
 	first:RefreshSpellCooldownInfo()
 	got.cooledGlow, got.cooledQuiet = Glowing(first), select(1, first.Icon:GetVertexColor()) < 1
-	local order = { "desaturate", "quiet", "usable", "procGlow", "gcd", "gcdEnds", "readyGlow", "coolingGlow", "shortGlow", "auraSweep", "chargeEdge", "range", "cooledGlow", "cooledQuiet" }
+	second.isOnActualCooldown = true
+	second:RefreshSpellCooldownInfo()
+	second.Icon:SetVertexColor(0.5, 0.5, 1, 1)
+	got.shortCooling = select(1, second.Icon:GetVertexColor()) == 0.5
+	local order = { "desaturate", "quiet", "usable", "procGlow", "gcd", "gcdEnds", "readyGlow", "coolingGlow", "shortGlow", "auraSweep", "chargeEdge", "range", "cooledGlow", "cooledQuiet", "shortCooling" }
 	for _, key in ipairs(order) do
 		Expect("Blizzard's refreshes with every row " .. (on and "on" or "off"), key, tostring(got[key]), tostring(want[key]))
 	end
 end
 Follows(false, {
 	desaturate = false, quiet = false, usable = false, procGlow = false, gcd = false, gcdEnds = true, readyGlow = false, coolingGlow = false,
-	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = false, cooledQuiet = false,
+	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = false, cooledQuiet = false, shortCooling = false,
 })
 Follows(true, {
 	desaturate = true, quiet = true, usable = true, procGlow = true, gcd = true, gcdEnds = true, readyGlow = true, coolingGlow = false,
-	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = true, cooledQuiet = false,
+	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = true, cooledQuiet = false, shortCooling = true,
 })
 
 Effect.Print(results)
