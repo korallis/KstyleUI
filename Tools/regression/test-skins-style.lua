@@ -181,7 +181,7 @@ do
 	local bodyPath, bodySize = Style.Font("body")
 	local path, size = label:GetFont()
 	assert(path == bodyPath and FontSize(K, label, size, bodySize), "a string with no font of its own takes the body face at the body size")
-	assert(W.SameRGB({ GetVertexColor = function() return label:GetTextColor() end }, K.Tokens.Color("text")), "Blizzard's default text reads in the text token")
+	assert(W.SameRGB({ GetVertexColor = function() return label:GetTextColor() end }, left:GetTextColor()), "a string with no colour of its own keeps the colour an unswept twin shows")
 	path, size = small:GetFont()
 	assert(path == bodyPath and FontSize(K, small, size, bodySize), "a smaller string rises to the body size")
 	assert(W.SameRGB({ GetVertexColor = function() return small:GetTextColor() end }, K.Tokens.Color("text")), "Blizzard's yellow becomes the text token")
