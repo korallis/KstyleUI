@@ -6,7 +6,8 @@ local MODULE = "Cooldowns"
 local GROUPS = { "essential", "utility", "buffs", "bars" }
 
 -- The rows each group's KstyleUI icons or bars read and its restyled Blizzard viewer does not: Reskin.lua, NativeBar.lua
--- and Cap.lua read the rest, the +N chip taking the tracked buffs' icon size, icons per row and rows.
+-- and Cap.lua read the rest, so the tracked buffs' icon size, icons per row and rows (CHIP_ROWS) show on every path: they
+-- cap Blizzard's restyled row and size its +N chip.
 local COOLDOWN_ROWS = { "size", "spacing", "columns", "rows", "growth", "wrap", "gcd", "desaturate", "usable", "readyGlow", "procGlow" }
 local MIRROR_ONLY = {
 	essential = COOLDOWN_ROWS,
@@ -14,6 +15,7 @@ local MIRROR_ONLY = {
 	buffs = { "spacing", "growth", "wrap", "inactive" },
 	bars = { "width", "spacing", "count", "growth", "orientation", "reverse", "icon", "name", "timer", "inactive" },
 }
+local CHIP_ROWS = { "buffs.size", "buffs.columns", "buffs.rows" }
 
 -- The groups each Display choice restyles. The env's auras can turn secret, as on Forever, so Automatic restyles the
 -- tracked buff icons and bars and mirrors the cooldowns.
@@ -86,6 +88,7 @@ for _, path in ipairs({ "reskin", "auto", "mirror" }) do
 				Expect(result.label, group .. "." .. key, states[group .. "." .. key], RESTYLED[path][group] and "hidden" or "shown")
 			end
 		end
+		for _, key in ipairs(CHIP_ROWS) do Expect(result.label, key, states[key], "shown") end
 		local fill = result.keys["bars.fillOpacity"]
 		local got = fill and (fill.shown ~= "shown" and fill.shown or fill.acts and "acts" or "dead") or "missing"
 		Expect(result.label, "bars.fillOpacity", got, RESTYLED[path].bars and "disabled" or "acts")
