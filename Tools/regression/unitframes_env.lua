@@ -723,40 +723,6 @@ function U.SizeEvents(env)
 	end
 end
 
--- GamePoints(env) makes the stub hold an anchor as the game resolves it: SetPoint(point, relative, relativePoint) with
--- its offsets left out holds offsets of 0, which GetPoint returns in game. The widget kit's Reanchor replays GetPoint's
--- values, so without it a replayed anchor reads unlike the one first set, although the game draws both alike. It changes
--- the stub's shared method table, once for every environment the stub made. The method lookup may be wrapped, as the
--- lockdown model wraps it, so the table is found through the wrapped lookups too.
-local function StubMethods(lookup, depth)
-	for i = 1, 64 do
-		local name, value = debug.getupvalue(lookup, i)
-		if name == nil then return nil end
-		if name == "Object" and type(value) == "table" and value.SetPoint then return value end
-		if name == "index" and type(value) == "function" and depth < 4 then
-			local found = StubMethods(value, depth + 1)
-			if found then return found end
-		end
-	end
-end
-
-function U.GamePoints(env)
-	local Object = StubMethods(getmetatable(env.UIParent).__index, 1)
-	assert(Object, "GamePoints: the stub's object methods were not found")
-	if Object.SetPointAsGiven then
-		return
-	end
-	local asGiven = Object.SetPoint
-	Object.SetPointAsGiven = asGiven
-	function Object:SetPoint(point, ...)
-		local relative, relativePoint, x, y = ...
-		if type(relativePoint) == "string" and select("#", ...) <= 4 then
-			return asGiven(self, point, relative, relativePoint, x or 0, y or 0)
-		end
-		return asGiven(self, point, ...)
-	end
-end
-
 -- EventFrames(env) makes a frame made with no parent read as not visible while it has no anchor and no size, such as
 -- the core's event frames, which an owner makes the first time it registers an event. The game draws nothing for it,
 -- but the stub counts it as shown, so it would appear only in a load that happened to register that owner's events.
@@ -856,7 +822,7 @@ function U.EffectCast(kind)
 end
 
 -- EffectBoot(saved) -> env, K: the unit frames for a settings effect test (settings_effect_lib.lua), loaded from data
--- saved at the current version, with the lockdown model and the game's rules for anchors and event frames on. A cast's
+-- saved at the current version, with the lockdown model and the game's rule for event frames on. A cast's
 -- spell target shows while env._castTarget holds a name. Motion is Off, as a player can set it: the stub never ticks
 -- OnUpdate, so under Full a fade would stay at its first frame, while Off lands it at once, as a player sees it once the
 -- fade ends.
@@ -870,7 +836,6 @@ function U.EffectBoot(saved)
 		e.SetCallLog(false)
 		e.UnitShouldDisplaySpellTargetName = function() return e._castTarget ~= nil end
 		e.UnitSpellTargetName = function() return e._castTarget end
-		U.GamePoints(e)
 		U.EventFrames(e)
 	end })
 	U.Lockdown(env, ns)
