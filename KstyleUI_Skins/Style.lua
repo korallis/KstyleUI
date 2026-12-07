@@ -218,7 +218,10 @@ local function MatchStateFonts(text, held)
 	end
 	font:SetShadowOffset(text:GetShadowOffset())
 	font:SetShadowColor(text:GetShadowColor())
-	font:SetTextColor(text:GetTextColor())
+	local r, g, b, a = text:GetTextColor()
+	if not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a)) and type(r) == "number" then
+		font:SetTextColor(r, g, b, a)
+	end
 	local button = held.button
 	button:SetNormalFontObject(font)
 	button:SetHighlightFontObject(font)
