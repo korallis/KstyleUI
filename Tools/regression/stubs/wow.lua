@@ -897,6 +897,37 @@ function Object:GetRegions() return unpack(self._regions) end
 function Object:GetNumChildren() return #self._kids end
 function Object:GetNumRegions() return #self._regions end
 
+-- A button draws its label in one of its state fonts, over any font set on the label itself: the disabled font while
+-- disabled, the highlight font while the pointer is over it or its highlight is locked, else the normal font (a
+-- template's DisabledFont, HighlightFont and NormalFont, UI.xsd ButtonType). The client swaps it as the state changes.
+-- Whether it does so before or after the button's own scripts is not measured, so the stand-in swaps it after them, and
+-- a script that sets the label's font back cannot pass for a fix. The client swaps it inside the button, not through
+-- the label's Lua method, so by default a hook on that method does not run; Stubs.NewEnv({ stateFontHooks = true })
+-- runs it, the other rule, until a client measures which one holds. A button with no font for its state leaves the
+-- label alone without a call, so the call logs other tests read do not change.
+local function stateFont(self, field)
+	local stored = self._state[field]
+	return stored and stored[1]
+end
+local function showStateFont(self)
+	local font
+	if self._enabled == false then
+		font = stateFont(self, "DisabledFontObject")
+	elseif self._pointerOver or self._highlightLocked then
+		font = stateFont(self, "HighlightFontObject")
+	end
+	font = font or stateFont(self, "NormalFontObject")
+	local text = font and stateFont(self, "FontString")
+	if not text then
+		return
+	end
+	if self._env._stateFontHooks then
+		text:SetFontObject(font)
+	else
+		getmetatable(text).__index(text, "SetFontObject")(text, font)
+	end
+end
+
 -- Buttons and other controls are enabled until Disable. A change runs OnEnable or OnDisable.
 local function setEnabled(self, enabled)
 	enabled = not not enabled
@@ -908,11 +939,31 @@ local function setEnabled(self, enabled)
 	if script then
 		script(self)
 	end
+	showStateFont(self)
 end
 function Object:Enable() setEnabled(self, true) end
 function Object:Disable() setEnabled(self, false) end
 function Object:SetEnabled(enabled) setEnabled(self, enabled) end
 function Object:IsEnabled() return self._enabled end
+
+-- LockHighlight holds a button in its highlight state, and its label in the highlight font, until UnlockHighlight.
+-- IsHighlightLocked answers whether it is held.
+function Object:IsHighlightLocked() return self._highlightLocked == true end
+function Object:LockHighlight()
+	self._highlightLocked = true
+	showStateFont(self)
+end
+function Object:UnlockHighlight()
+	self._highlightLocked = nil
+	showStateFont(self)
+end
+
+-- SetButtonState("PUSHED") presses a button and "NORMAL" releases it. A pressed button keeps the font of its pointer
+-- state: no template names a pushed font.
+function Object:SetButtonState(...)
+	self._state.ButtonState = pack(...)
+	showStateFont(self)
+end
 
 -- The pointer is over a frame while a test sets frame._mouseOver.
 function Object:IsMouseOver() return self._mouseOver == true end
@@ -1092,6 +1143,20 @@ function Object:GetFont()
 	if type(from) == "table" and from ~= self and type(from.GetFont) == "function" then
 		return from:GetFont()
 	end
+end
+
+-- CopyFontObject(source) gives a Font the face and look the source shows, and a font family's members. That the
+-- client's copy keeps a family's members is assumed, not measured; the statefont spike (Tools/spikes) measures it.
+local COPIED_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV" }
+function Object:CopyFontObject(source)
+	local font = pack(source:GetFont())
+	self._state.Font = font[1] ~= nil and font or nil
+	self._state.FontObject = nil
+	for _, field in ipairs(COPIED_LOOK) do
+		local stored = source._state[field]
+		self._state[field] = stored and pack(unpack(stored, 1, stored.n)) or nil
+	end
+	rawset(self, "_members", rawget(source, "_members"))
 end
 
 -- A texture's masks, in the order AddMaskTexture added them.
@@ -1428,7 +1493,8 @@ local Stubs = {}
 -- Stubs.NewEnv(opts) -> env. opts: width, height (physical pixels, default 1920x1080), uiScale (1), and size, the
 -- Appearance page's Interface size the addon starts at: 1 by default, so a unit is a whole number of pixels and a
 -- test can measure exact unit sizes; "default" keeps the size KstyleUI ships (Scale.DEFAULT_USER_SCALE). Load
--- applies it (load_files.lua).
+-- applies it (load_files.lua). stateFontHooks true runs a label's Lua hooks when its button swaps its state font
+-- (showStateFont above).
 function Stubs.NewEnv(opts)
 	opts = opts or {}
 	local width, height, uiScale = opts.width or 1920, opts.height or 1080, opts.uiScale or 1
@@ -1443,6 +1509,7 @@ function Stubs.NewEnv(opts)
 		made[#made + 1] = env
 	end
 	env._combat = false
+	env._stateFontHooks = opts.stateFontHooks == true
 	env._frames = {}
 	env._showScripts = shownScripts
 	local timers = {}
@@ -1467,6 +1534,12 @@ function Stubs.NewEnv(opts)
 	-- Layout can leave a size notification pending until GetWidth or GetHeight resolves the frame.
 	function env.QueueSizeChanged(frame)
 		rawset(frame, "_sizeUnseen", true)
+	end
+
+	-- PointerOver(button, over) moves the pointer onto or off the button, which swaps its label into the state font.
+	function env.PointerOver(button, over)
+		button._pointerOver = over or nil
+		showStateFont(button)
 	end
 
 	-- CreateFont(name) makes a Font object, which SetFontObject and templates use.
@@ -1669,6 +1742,14 @@ function Stubs.NewEnv(opts)
 	end
 
 	env.Secret = newSecret
+
+	-- wipe(t) empties a table and answers it, as the game's table.wipe does.
+	function env.wipe(t)
+		for key in pairs(t) do
+			t[key] = nil
+		end
+		return t
+	end
 
 	-- type() sees through a secret, as in the game.
 	function env.type(value)

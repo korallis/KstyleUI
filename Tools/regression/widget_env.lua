@@ -136,12 +136,22 @@ local function run(frame, script, ...)
 	end
 end
 
+-- Enter and Leave run the frame's script, then let the stub's client rules swap a button's state font.
+local function pointer(frame, over)
+	local env = rawget(frame, "_env")
+	if env and env.PointerOver then
+		env.PointerOver(frame, over)
+	end
+end
+
 function W.Enter(frame)
 	run(frame, "OnEnter", false)
+	pointer(frame, true)
 end
 
 function W.Leave(frame)
 	run(frame, "OnLeave", false)
+	pointer(frame, false)
 end
 
 function W.Down(frame, button)
