@@ -922,9 +922,9 @@ local function stateFont(self, field)
 	return stored and stored[1]
 end
 
--- A font object's look beyond its face. The client's SetFontObject hands it to a string, which is why SetRegionFamily
--- (Core/Widgets/Base.lua) saves and restores it; this stub hands it over only when a button swaps its state font.
--- CopyFontObject hands it to a Font.
+-- A font object's look beyond its face. SetFontObject hands a string every field of it the font object defines
+-- (handOverLook), which is why SetRegionFamily (Core/Widgets/Base.lua) saves and restores it; CopyFontObject copies it
+-- to a Font.
 local FONT_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV", "IndentedWordWrap" }
 local function copyStored(to, from, field)
 	local stored = from._state[field]
@@ -945,11 +945,6 @@ local function showStateFont(self, over)
 	local text = self:GetFontString()
 	if text then
 		getmetatable(text).__index(text, "SetFontObject")(text, font)
-		for _, field in ipairs(FONT_LOOK) do
-			if font._state[field] then
-				copyStored(text, font, field)
-			end
-		end
 	end
 end
 
@@ -1214,19 +1209,7 @@ function Object:GetText()
 	local stored = self._state.Text
 	return stored and stored[1]
 end
--- Whether SetFontObject also hands the object's look to a string, over a look the string set itself, is not measured.
--- markOwnLook(object) marks each look the object holds as it takes a font object; the look getters treat a marked look
--- that differs from the font object's as unmeasured, until a setter gives it again.
-local function markOwnLook(self)
-	local marked = rawget(self, "_ownLook")
-	for _, field in ipairs(FONT_LOOK) do
-		if self._state[field] then
-			marked = marked or {}
-			marked[field] = true
-		end
-	end
-	self._ownLook = marked
-end
+local handOverLook
 
 -- SetFontObject hands the object's font to the string, over a font SetFont gave it before; SetFont gives it a font of
 -- its own, over the object's. GetFont answers the string's own font, else its font object's, as the game does.
@@ -1237,7 +1220,7 @@ for _, method in ipairs({ "SetFont", "SetFontObject" }) do
 		self._state[field] = pack(...)
 		if method == "SetFontObject" then
 			self._state.Font = nil
-			markOwnLook(self)
+			handOverLook(self)
 		end
 	end
 end
@@ -1414,82 +1397,84 @@ local function genericMethod(key)
 	end
 end
 
--- The look a fresh object shows before anything sets it. UI.xsd at Forever 9dc84f0 documents some of it for a <Font>
--- (FontType :505-509) and a <FontString> (:763-771); CreateFont and CreateFontString make the same objects. Nothing
--- documents the rest: a fresh object's colour and shadow, a Font's IndentedWordWrap, or any EditBox look.
-local DEFAULT_LOOK = {
-	Font = { Spacing = pack(0), JustifyH = pack("CENTER"), JustifyV = pack("MIDDLE") },
-	FontString = { Spacing = pack(0), JustifyH = pack("CENTER"), JustifyV = pack("MIDDLE"), IndentedWordWrap = pack(false) },
-}
--- The client lines that measure what is left, each short enough for the chat box (255 characters). A fresh object's
--- look: run the line for its type, then PRINT_LOOK. Whether SetFontObject replaces a look the object set itself: the
--- line for its type, then OWN_LOOK, NEXT_FONT and PRINT_LOOK; PRINT_LOOK then shows GameFontHighlight's look if it
--- does, or green, red, 3 -3, 4, RIGHT, TOP and true if it does not.
-local PRINT_LOOK = "/run print(KP:GetTextColor()) print(KP:GetShadowColor()) print(KP:GetShadowOffset()) print(KP:GetSpacing(), KP:GetJustifyH(), KP:GetJustifyV(), KP:GetIndentedWordWrap())"
-local OWN_LOOK = '/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0) KP:SetShadowColor(1, 0, 0) KP:SetShadowOffset(3, -3) KP:SetSpacing(4) KP:SetJustifyH("RIGHT") KP:SetJustifyV("TOP") KP:SetIndentedWordWrap(true)'
-local NEXT_FONT = "/run KP:SetFontObject(GameFontHighlight)"
-local MAKE_PROBE = {
-	Font = '/run KP = CreateFont("KstyleUIProbe" .. GetTime())',
-	FontString = "/run KP = UIParent:CreateFontString()",
-	EditBox = '/run KP = CreateFrame("EditBox")',
-}
-local MEASURE_LOOK, MEASURE_HANDOVER = {}, {}
-for objectType, make in pairs(MAKE_PROBE) do
-	MEASURE_LOOK[objectType] = make .. " then " .. PRINT_LOOK
-	MEASURE_HANDOVER[objectType] = make .. " then " .. OWN_LOOK .. " then " .. NEXT_FONT .. " then " .. PRINT_LOOK
+-- TEST_DEFAULT_LOOK: the look a fresh Font, FontString or EditBox shows before anything sets it. These are test-only
+-- defaults, not yet measured in the client: the engine's standard look, taken on the owner's decision
+-- (DC-20261207-11) so the harness answers instead of blocking. UI.xsd at Forever 9dc84f0 documents only a <Font>'s spacing and
+-- justification (FontType :505-509) and a <FontString>'s (:763-771) with its indented wrap (:771); the colour, the
+-- shadow, a Font's or EditBox's indented wrap and an EditBox's justification are the standard look, unmeasured.
+-- Shipped code must not depend on them. A field or type this table lacks stays unmeasured and raises in a strict
+-- environment. The hand-over rule is a test-only default too: SetFontObject replaces every field the font object
+-- defines (handOverLook) and leaves the string's own value for a field it does not.
+local function standardLook(justifyH)
+	return {
+		TextColor = pack(1, 1, 1, 1), ShadowColor = pack(0, 0, 0, 0), ShadowOffset = pack(0, 0), Spacing = pack(0),
+		JustifyH = pack(justifyH), JustifyV = pack("MIDDLE"), IndentedWordWrap = pack(false),
+	}
 end
+local TEST_DEFAULT_LOOK = { Font = standardLook("CENTER"), FontString = standardLook("CENTER"), EditBox = standardLook("LEFT") }
 
--- lookOf(object, field) -> the look an object shows for a field: its own, else its font object's, else the documented
--- default for the object at the end of that chain. With none, nil and that object.
-local function lookOf(object, field)
+-- The client lines that measure TEST_DEFAULT_LOOK, each short enough for the chat box (255 characters). A fresh
+-- object's look: the make line for its type, then print. The hand-over rule: make.FontString, ownLook, nextFont, then
+-- print, which shows GameFontHighlight's look if SetFontObject replaces the string's own, or green, red, 3 -3, 4,
+-- RIGHT, TOP and true if it does not.
+local MEASURE_LOOK_LINES = {
+	make = {
+		Font = '/run KP = CreateFont("KstyleUIProbe" .. GetTime())',
+		FontString = "/run KP = UIParent:CreateFontString()",
+		EditBox = '/run KP = CreateFrame("EditBox")',
+	},
+	print = "/run print(KP:GetTextColor()) print(KP:GetShadowColor()) print(KP:GetShadowOffset()) print(KP:GetSpacing(), KP:GetJustifyH(), KP:GetJustifyV(), KP:GetIndentedWordWrap())",
+	ownLook = '/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0) KP:SetShadowColor(1, 0, 0) KP:SetShadowOffset(3, -3) KP:SetSpacing(4) KP:SetJustifyH("RIGHT") KP:SetJustifyV("TOP") KP:SetIndentedWordWrap(true)',
+	nextFont = "/run KP:SetFontObject(GameFontHighlight)",
+}
+
+-- definedLook(object, field) -> the look an object holds for a field, else its font object's, through the chain. With
+-- neither, nil and the object at the chain's end.
+local function definedLook(object, field)
 	local own = object._state[field]
 	if own then
 		return own
 	end
 	local from = fontObjectOf(object)
 	if from then
-		return lookOf(from, field)
+		return definedLook(from, field)
 	end
-	local default = DEFAULT_LOOK[object._type]
-	return default and default[field], object
+	return nil, object
 end
 
-local function sameLook(a, b)
-	if not (a and b) or a.n ~= b.n then
-		return false
+-- lookOf(object, field) -> the look an object shows for a field: the one it defines, else the test-only default for
+-- the object at the end of its chain. With none, nil and that object.
+local function lookOf(object, field)
+	local look, fresh = definedLook(object, field)
+	if look then
+		return look
 	end
-	for i = 1, a.n do
-		if a[i] ~= b[i] then
-			return false
+	local default = TEST_DEFAULT_LOOK[fresh._type]
+	return default and default[field], fresh
+end
+
+handOverLook = function(self)
+	local from = fontObjectOf(self)
+	if not from then
+		return
+	end
+	for _, field in ipairs(FONT_LOOK) do
+		if definedLook(from, field) then
+			self._state[field] = nil
 		end
 	end
-	return true
 end
 
--- ownLookUnsure(object, field) -> true when the object set the look itself before SetFontObject (markOwnLook) and its
--- font object shows another: the client shows one of the two, and which is not measured.
-local function ownLookUnsure(object, field)
-	local marked = rawget(object, "_ownLook")
-	if not (marked and marked[field]) then
-		return false
-	end
-	local from = fontObjectOf(object)
-	return not sameLook(object._state[field], from and (lookOf(from, field)))
-end
-
--- A string, edit box or Font shows its own look, else its font object's, else the documented default; any other answer
--- is unmeasured.
+-- A string, edit box or Font shows its own look, else its font object's, else TEST_DEFAULT_LOOK's; any other object
+-- has no modelled look, which raises in a strict environment.
 for _, field in ipairs(FONT_LOOK) do
 	local getter = "Get" .. field
 	Object[getter] = function(self)
-		if ownLookUnsure(self, field) then
-			unmeasured(self, getter, MEASURE_HANDOVER[self._type])
-		end
 		local look, fresh = lookOf(self, field)
 		if look then
 			return unpack(look, 1, look.n)
 		end
-		unmeasured(self, getter, MEASURE_LOOK[fresh._type])
+		unmeasured(self, getter, '/run print(CreateFrame("' .. tostring(fresh._type) .. '"):' .. getter .. "())")
 		return nil
 	end
 end
@@ -1548,7 +1533,7 @@ end
 -- as Blizzard_APIDocumentationGenerated at Forever 9dc84f0 documents for a Font (SimpleFontAPIDocumentation.lua:264,
 -- 277, 298), a FontString (SimpleFontStringAPIDocumentation.lua:620, 633) and an EditBox
 -- (SimpleEditBoxAPIDocumentation.lua:857, 870, 902). A FontString's SetTextColor takes a secret ("AllowedWhenTainted",
--- SimpleFontStringAPIDocumentation.lua:675). A setter gives the look again, so it is no longer unsure (markOwnLook).
+-- SimpleFontStringAPIDocumentation.lua:675).
 local LOOK_NUMBERS = {
 	SetTextColor = { "colorR", "colorG", "colorB" },
 	SetShadowColor = { "colorR", "colorG", "colorB" },
@@ -1581,33 +1566,23 @@ for _, field in ipairs(FONT_LOOK) do
 		if numbers and CHECKS_LOOK[self._type] then
 			checkLook(self, method, ...)
 		end
-		local marked = rawget(self, "_ownLook")
-		if marked then
-			marked[field] = nil
-		end
 		store(self, ...)
 	end
 end
 
 -- CopyFontObject(source) gives a Font the face, look and alpha the source shows, and a font family's members
--- (ModelFontFamilies). A look the source shows unsure (ownLookUnsure) stays unsure in the copy. That the client's copy
--- keeps a family's members is assumed, not measured: /run local f = CreateFont("KstyleUIProbeCopy")
--- f:CopyFontObject(GameFontNormal) print(GameFontNormal:GetFontObjectForAlphabet("russian") ~= GameFontNormal,
--- f:GetFontObjectForAlphabet("russian") ~= f) prints true true if it does.
+-- (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured:
+-- /run local f = CreateFont("KstyleUIProbeCopy") f:CopyFontObject(GameFontNormal)
+-- print(GameFontNormal:GetFontObjectForAlphabet("russian") ~= GameFontNormal, f:GetFontObjectForAlphabet("russian") ~= f)
+-- prints true true if it does.
 function Object:CopyFontObject(source)
 	local font = pack(source:GetFont())
 	self._state.Font = font[1] ~= nil and font or nil
 	self._state.FontObject = nil
-	local unsure
 	for _, field in ipairs(FONT_LOOK) do
 		local look = lookOf(source, field)
 		self._state[field] = look and pack(unpack(look, 1, look.n)) or nil
-		if look and ownLookUnsure(source, field) then
-			unsure = unsure or {}
-			unsure[field] = true
-		end
 	end
-	self._ownLook = unsure
 	copyStored(self, source, "Alpha")
 	rawset(self, "_members", rawget(source, "_members"))
 end
@@ -1847,6 +1822,7 @@ end
 -- Environment -----------------------------------------------------------------------------------
 
 local Stubs = {}
+Stubs.TEST_DEFAULT_LOOK, Stubs.MEASURE_LOOK_LINES = TEST_DEFAULT_LOOK, MEASURE_LOOK_LINES
 
 -- Stubs.NewEnv(opts) -> env. opts: width, height (physical pixels, default 1920x1080), uiScale (1), and size, the
 -- Appearance page's Interface size the addon starts at: 1 by default, so a unit is a whole number of pixels and a

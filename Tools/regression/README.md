@@ -106,7 +106,9 @@ Reference-unit fixtures isolate the fit cap: `load_files.lua` supplies their unr
 
 ## Strict stubs
 
-`Stubs.NewEnv({ strict = true })` makes the stub refuse to pass silently. A method it has not modelled raises and names itself. So does a value the client answers that the pinned source does not document and no one has measured, such as a fresh string's shadow. That error carries the client lines that measure the value, which are written beside the rule in `stubs/wow.lua`. Model a value only from the pinned source, `UI.xsd` included, or from a client measurement. Any other environment carries on and answers what it stores. `test-skins-gamemenu-hover-font.lua` runs strict. Stand-ins that need a Blizzard font take it from `blizzard_fonts.lua`, which builds it as its XML does.
+`Stubs.NewEnv({ strict = true })` makes the stub refuse to pass silently. A method it has not modelled raises and names itself. So does a value the client answers that the pinned source does not document, no one has measured, and nothing models, and the error carries the client lines that measure it. Model a value from the pinned source, `UI.xsd` included, or from a client measurement. Any other environment carries on and answers what it stores. `test-skins-gamemenu-hover-font.lua` runs strict. Stand-ins that need a Blizzard font take it from `blizzard_fonts.lua`, which builds it as its XML does.
+
+`TEST_DEFAULT_LOOK` in `stubs/wow.lua` is the one exception. It holds test-only defaults, not yet measured in the client: the look a fresh Font, FontString or EditBox shows (white text, a clear shadow at 0,0, spacing 0, centred, left for an edit box), and the rule that `SetFontObject` replaces every field the font object defines. The lines that measure them sit beside the table, and `test-stubs.lua` pins it. Shipped code must not depend on these values: the game menu regression also passes with every value changed. Replace an entry with its measured value once someone runs those lines in the client.
 
 ## Property tests
 

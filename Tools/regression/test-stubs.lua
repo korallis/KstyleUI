@@ -580,42 +580,54 @@ do
 	assert(copy:GetJustifyH() == "RIGHT" and select(2, copy:GetTextColor()) == 0.5, "a copy takes the look the source shows, its own and its font object's")
 end
 
--- What the client answers for a fresh object's colour and shadow, a fresh Font's indented wrap and any fresh edit box
--- look is not documented: a strict environment raises with the client lines that measure it, any other answers
--- nothing. So does a look a string set itself before SetFontObject, where its new font object shows another.
+-- A fresh Font, FontString or EditBox shows TEST_DEFAULT_LOOK: test-only defaults, not yet measured in the client, the
+-- engine's standard look, with an EditBox justified left. Each line that measures them fits the chat box.
+-- SetFontObject replaces every field the font object defines and leaves the string's own value for a field it does
+-- not. A type the table lacks has no modelled look: a strict environment raises, any other answers one nil.
 do
+	local GETTERS = { "GetTextColor", "GetShadowColor", "GetShadowOffset", "GetSpacing", "GetJustifyH", "GetJustifyV", "GetIndentedWordWrap" }
+	local function Look(object)
+		local parts = {}
+		for _, getter in ipairs(GETTERS) do
+			local values = { object[getter](object) }
+			for i = 1, #values do
+				values[i] = tostring(values[i])
+			end
+			parts[#parts + 1] = table.concat(values, ",")
+		end
+		return table.concat(parts, " ")
+	end
 	local e = Stubs.NewEnv({ strict = true })
+	local standard = "1,1,1,1 0,0,0,0 0,0 0 CENTER MIDDLE false"
 	local fresh = e.UIParent:CreateFontString(nil, "OVERLAY")
-	assert(fresh:GetJustifyV() == "MIDDLE" and fresh:GetIndentedWordWrap() == false, "UI.xsd's FontString defaults")
-	raises(function() fresh:GetTextColor() end, "GetTextColor on a FontString answers a value that is not documented or measured; measure it in the client with: /run KP = UIParent:CreateFontString() then /run print(KP:GetTextColor())")
-	raises(function() fresh:GetShadowColor() end, "measure it in the client with: /run KP = UIParent:CreateFontString()")
-	raises(function() fresh:GetShadowOffset() end, "measure it in the client with: /run KP = UIParent:CreateFontString()")
-	local freshFont = e.CreateFont()
-	assert(freshFont:GetJustifyH() == "CENTER" and freshFont:GetJustifyV() == "MIDDLE" and freshFont:GetSpacing() == 0, "UI.xsd's Font defaults")
-	raises(function() freshFont:GetIndentedWordWrap() end, "/run KP = CreateFont(")
-	fresh:SetFontObject(freshFont)
-	raises(function() fresh:GetIndentedWordWrap() end, "/run KP = CreateFont(")
-	raises(function() e.CreateFrame("EditBox"):GetJustifyH() end, '/run KP = CreateFrame("EditBox")')
-	local loose = Stubs.NewEnv().UIParent:CreateFontString(nil, "OVERLAY")
+	assert(Look(fresh) == standard, "a fresh string shows the standard look, got " .. Look(fresh))
+	assert(Look(e.CreateFont()) == standard, "a fresh Font shows the standard look, got " .. Look(e.CreateFont()))
+	local box = e.CreateFrame("EditBox")
+	assert(Look(box) == "1,1,1,1 0,0,0,0 0,0 0 LEFT MIDDLE false", "a fresh edit box shows the standard look, justified left, got " .. Look(box))
+	local lines = Stubs.MEASURE_LOOK_LINES
+	for _, line in ipairs({ lines.make.Font, lines.make.FontString, lines.make.EditBox, lines.print, lines.ownLook, lines.nextFont }) do
+		assert(#line <= 255 and line:find("^/run "), "each measuring line is one /run that fits the chat box: " .. line)
+	end
+	raises(function() e.CreateFrame("Frame"):GetTextColor() end, 'GetTextColor on a Frame answers a value that is not documented or measured; measure it in the client with: /run print(CreateFrame("Frame"):GetTextColor())')
+	local loose = Stubs.NewEnv().CreateFrame("Frame")
 	assert(select("#", loose:GetShadowOffset()) == 1 and loose:GetShadowOffset() == nil, "a loose environment answers one nil")
 
 	local normal, highlight = e.CreateFont(), e.CreateFont()
 	normal:SetTextColor(1, 0.82, 0)
 	highlight:SetTextColor(1, 1, 1)
+	highlight:SetShadowOffset(1, -1)
 	local own = e.UIParent:CreateFontString(nil, "OVERLAY")
 	own:SetFontObject(normal)
 	own:SetTextColor(0, 1, 0)
-	assert(select(2, own:GetTextColor()) == 1, "a colour set after SetFontObject is the string's")
+	own:SetSpacing(4)
+	assert(select(2, own:GetTextColor()) == 1 and select(3, own:GetTextColor()) == 0, "a colour set after SetFontObject is the string's")
 	own:SetFontObject(highlight)
-	raises(function() own:GetTextColor() end, "/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0)")
-	local copied = e.CreateFont()
-	copied:CopyFontObject(own)
-	raises(function() copied:GetTextColor() end, "/run KP:SetFontObject(GameFontNormal)")
-	own:SetTextColor(1, 1, 1)
-	own:SetFontObject(highlight)
-	assert(own:GetTextColor() == 1, "an own look the new font object shares is no question")
+	assert(select(3, own:GetTextColor()) == 1 and select(2, own:GetShadowOffset()) == -1, "SetFontObject replaces every field the font object defines")
+	assert(own:GetSpacing() == 4, "and leaves the string's own value for a field the font object does not define")
+	highlight:SetTextColor(0.5, 0.5, 0.5)
+	assert(own:GetTextColor() == 0.5, "the string shows its font object's look as it changes")
 	own:SetTextColor(0, 0, 1)
-	assert(select(3, own:GetTextColor()) == 1, "a setter gives the look again")
+	assert(own:GetTextColor() == 0 and select(3, own:GetTextColor()) == 1, "a setter gives the string its own look again")
 end
 
 -- Each look setter needs its numbers and refuses a secret from addon code, except a FontString's text colour, which
@@ -704,7 +716,7 @@ do
 	assert(e.GameTooltipText == tip and Fonts.Make(e, "GameTooltipText") == tip, "made once, as the global")
 	local path, height = tip:GetFont()
 	assert(path == "Fonts\\FRIZQT__.TTF" and height == 12 and tip:GetJustifyH() == "LEFT" and tip:GetTextColor() == 1, "Tooltip_Med's face, left, in white")
-	raises(function() tip:GetShadowOffset() end, "/run KP = CreateFont(")
+	assert(tip:GetShadowOffset() == 0 and select(4, tip:GetShadowColor()) == 0, "the tooltip family gives no shadow, so its font shows the test-only default")
 	local large = Fonts.Make(e, "GameFontDisableLarge")
 	assert(select(2, large:GetFont()) == 16 and large:GetTextColor() == 0.5 and select(4, large:GetShadowColor()) == 1 and select(2, large:GetShadowOffset()) == -1, "SystemFont_Shadow_Large's face and shadow, in grey")
 	local families = Stubs.NewEnv()

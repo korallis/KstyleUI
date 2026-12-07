@@ -78,8 +78,8 @@ local CEILINGS = {
 		why = "SyncQuestie keeps the two trackers in step on each Questie and tracker update" },
 	["KstyleUI_Skins/Registry.lua"] = { OnShow = 224,
 		why = "a skinned window re-places its metrics each time it shows" },
-	["KstyleUI_Skins/Style.lua"] = { OnShow = 224, SetFontObject = 1, SetStatusBarColor = 1, SetTextColor = 1,
-		why = "a skinned window re-places its metrics each time it shows, and swept text and bars follow the owner's font and colour each call" },
+	["KstyleUI_Skins/Style.lua"] = { OnShow = 224, SetFontObject = 3, SetStatusBarColor = 1, SetTextColor = 1,
+		why = "a skinned window re-places its metrics each time it shows, and swept text and bars follow the owner's font and colour each call; the owner's SetFontObject replaces a swept label's face and the shadow its font object defines (the stub's test-only hand-over rule), so the skin puts its face, shadow colour and offset back: three writes" },
 	["KstyleUI_Skins/Tracker.lua"] = { EndLayout = 18, OnEnter = 3, OnLeave = 3, SetAlpha = 1, SetCollapsed = 1, SetFontObject = 1, SetHeader = 2, SetText = 2, UpdateHeaderPosition = 2, UpdateHighlight = 2,
 		why = "the tracker restyles its lines, headers and highlights after each Blizzard layout, text and hover" },
 }
