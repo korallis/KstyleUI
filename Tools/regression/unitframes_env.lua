@@ -16,10 +16,11 @@
 -- U.Shown(fontString) gives the text a font string shows, with secrets revealed, so a test can check
 -- what SetText or SetFormattedText drew without the module ever reading a secret.
 local W = dofile("Tools/regression/widget_env.lua")
+local GT = dofile("Tools/regression/game_tooltip_env.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 local Load = dofile("Tools/regression/load_files.lua")
 
-local U = { W = W }
+local U = { W = W, GT = GT }
 
 local moduleFiles
 function U.Files()
@@ -111,50 +112,14 @@ local function ColorResult(wrap, r, g, b, a)
 	return c
 end
 
--- InstallTooltip(env) adds GameTooltip and Blizzard's unit frame tooltip helpers as Forever has them (wow-ui-source
--- 9dc84f0). GameTooltip_SetDefaultAnchor gives the tooltip its owner, which clears it, then reads
--- SharedTooltipDefaultContainer's point and anchors the tooltip there (Blizzard_SharedXML/SharedTooltipTemplates.lua:87-114;
--- the corner arithmetic between is left out, its dependencies kept); SetUnit writes the unit's lines, here its name,
--- and answers whether the unit exists. UnitFrame_OnEnter runs UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint
--- under the unit and makes itself the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408).
--- U.TooltipTick runs that refresh as GameTooltip_OnUpdate does; U.Tooltip reads what the tooltip shows.
+-- InstallTooltip(env) adds GameTooltip and Blizzard's default anchor from the shared stand-in (game_tooltip_env.lua),
+-- and Blizzard's unit frame tooltip helpers as Forever has them (wow-ui-source 9dc84f0): UnitFrame_OnEnter runs
+-- UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint under the unit and makes itself
+-- the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408). U.TooltipTick runs that refresh as
+-- GameTooltip_OnUpdate does; U.Tooltip reads what the tooltip shows.
 function U.InstallTooltip(env)
+	GT.Install(env)
 	env.UNIT_POPUP_RIGHT_CLICK = "<Right click for Frame Settings>"
-	local tip = { _lines = {}, _shown = false }
-	function tip:SetOwner(owner)
-		self._owner, self._unit, self._lines = owner, nil, {}
-	end
-	function tip:GetOwner()
-		return self._owner
-	end
-	function tip:SetPoint(point, relativeTo)
-		self._point = { point, relativeTo }
-	end
-	function tip:SetUnit(token)
-		local u = env._units[token]
-		self._unit, self._lines = u and token, { u and u.name }
-		return u ~= nil
-	end
-	function tip:AddLine(text)
-		self._lines[#self._lines + 1] = text
-	end
-	function tip:Show()
-		self._shown = true
-	end
-	function tip:FadeOut()
-		self._shown = false
-	end
-	env.GameTooltip = tip
-	local container = {}
-	function container:GetPoint()
-		return "BOTTOMRIGHT", env.UIParent, "BOTTOMRIGHT", -95, 110
-	end
-	env.SharedTooltipDefaultContainer = container
-	function env.GameTooltip_SetDefaultAnchor(tooltip, parent)
-		tooltip:SetOwner(parent, "ANCHOR_NONE")
-		local point = env.SharedTooltipDefaultContainer:GetPoint(1)
-		tooltip:SetPoint(point, env.SharedTooltipDefaultContainer)
-	end
 	function env.GameTooltip_AddBlankLineToTooltip(tooltip)
 		tooltip:AddLine(" ")
 	end
@@ -162,6 +127,7 @@ function U.InstallTooltip(env)
 		tooltip:AddLine(text)
 	end
 	function env.UnitFrame_UpdateTooltip(frame)
+		local tip = env.GameTooltip
 		env.GameTooltip_SetDefaultAnchor(tip, frame)
 		if tip:SetUnit(frame.unit, frame.hideStatusOnTooltip) then
 			env.GameTooltip_AddBlankLineToTooltip(tip)
@@ -177,29 +143,25 @@ function U.InstallTooltip(env)
 	end
 	function env.UnitFrame_OnLeave(frame)
 		frame.UpdateTooltip = nil
-		tip:FadeOut()
+		env.GameTooltip:FadeOut()
 	end
 end
 
 -- Tooltip(env, tooltip) -> the unit the tooltip shows, nil while it is closed, and its lines, top first. The tooltip is
 -- GameTooltip unless a test passes the stand-in itself, as it does while GameTooltip is taken away.
 function U.Tooltip(env, tooltip)
-	local tip = tooltip or env.GameTooltip
-	if not tip._shown then
+	local shown = GT.Shown(tooltip or env.GameTooltip)
+	if not shown then
 		return nil, {}
 	end
-	local lines = {}
-	for i, text in ipairs(tip._lines) do
-		lines[i] = text
-	end
-	return tip._unit, lines
+	return shown.unit, shown.lines
 end
 
 -- TooltipTick(env) refreshes the open tooltip as GameTooltip_OnUpdate does: through its owner's UpdateTooltip. With no
 -- GameTooltip there is no tick.
 function U.TooltipTick(env)
-	local tip = env.GameTooltip
-	local owner = tip and tip._shown and tip:GetOwner()
+	local shown = env.GameTooltip and GT.Shown(env.GameTooltip)
+	local owner = shown and shown.owner
 	if owner and owner.UpdateTooltip then
 		owner:UpdateTooltip()
 	end

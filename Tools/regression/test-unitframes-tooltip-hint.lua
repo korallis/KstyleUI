@@ -1,6 +1,6 @@
 -- test-unitframes-tooltip-hint.lua: hovering any unit frame shows its unit's tooltip without Blizzard's "<Right click for Frame Settings>" hint, because right-click opens the unit menu (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
-local W = U.W
+local W, GT = U.W, U.GT
 
 local env, K, ns = U.New()
 local Frames = ns.Frames
@@ -97,75 +97,61 @@ nothingBlocked("hovering in combat")
 env.SetCombat(false)
 noErrors("hovering in combat")
 
--- A missing tooltip API, frame or anchor dependency skips the tooltip and nothing else, in and out of combat with the
--- unit tooltip on Always: hovering opens no tooltip that could not be anchored or dismissed, a refresh, Never and
--- leaving leave none open, the highlight still lights and clears, and nothing raises a Lua error or is blocked.
--- SetOwner, SetPoint and SharedTooltipDefaultContainer are what GameTooltip_SetDefaultAnchor itself needs.
+-- Hovered with every API present, the tooltip is the player's, anchored where Blizzard's helper puts it.
 local tip = env.GameTooltip
-local MISSING = {
-	{ env, "GameTooltip", "GameTooltip" },
-	{ env, "GameTooltip_SetDefaultAnchor", "GameTooltip_SetDefaultAnchor" },
-	{ env, "SharedTooltipDefaultContainer", "SharedTooltipDefaultContainer" },
-	{ tip, "SetOwner", "GameTooltip:SetOwner" },
-	{ tip, "SetPoint", "GameTooltip:SetPoint" },
-	{ tip, "SetUnit", "GameTooltip:SetUnit" },
-	{ tip, "Show", "GameTooltip:Show" },
-	{ tip, "FadeOut", "GameTooltip:FadeOut" },
-}
-local function closed(where)
-	assert(U.Tooltip(env, tip) == nil, where .. ": a tooltip is left open")
-end
+W.Enter(player.button)
+local shown = GT.Shown(tip)
+assert(shown and shown.owner == player.button and shown.anchor == env.GameTooltipDefaultContainer,
+	"the unit tooltip is the frame's and sits at the default tooltip anchor")
+W.Leave(player.button)
+assert(GT.Shown(tip) == nil, "leaving closes it")
+
+-- Anything Blizzard's anchor helper or the unit tooltip needs, missing, skips the tooltip and nothing else, in and out
+-- of combat with the unit tooltip on Always: no tooltip opens or is left open while the pointer stays, its refresh
+-- runs and the setting goes to Never and back, the highlight still lights and clears, the skip is logged, and nothing
+-- raises a Lua error or is blocked.
 write("player.hoverBorder", true)
-for _, missing in ipairs(MISSING) do
-	local holder, key, label = missing[1], missing[2], missing[3]
-	local kept = holder[key]
-	holder[key] = nil
-	for _, combat in ipairs({ false, true }) do
-		local where = label .. " missing" .. (combat and " in combat" or "")
-		env.SetCombat(combat)
-		W.Enter(player.button)
-		assert(player.edge and player.edge:IsShown(), where .. ": hovering still lights the highlight")
-		closed(where .. ", hovered")
-		U.TooltipTick(env)
-		closed(where .. ", refreshed")
-		write("unitTooltip", "never")
-		closed(where .. ", switched to Never")
-		write("unitTooltip", "always")
-		closed(where .. ", switched back to Always")
-		W.Leave(player.button)
-		assert(not player.edge:IsShown(), where .. ": leaving clears the highlight")
-		closed(where .. ", left")
-		nothingBlocked(where)
-		noErrors(where)
-	end
-	holder[key] = kept
+for _, combat in ipairs({ false, true }) do
+	env.SetCombat(combat)
+	GT.CheckSkips(env, K, { "SetUnit", "Show", "FadeOut" }, {
+		name = "the player frame" .. (combat and " in combat" or ""),
+		enter = function() W.Enter(player.button) end,
+		held = function()
+			U.TooltipTick(env)
+			write("unitTooltip", "never")
+			write("unitTooltip", "always")
+		end,
+		leave = function() W.Leave(player.button) end,
+		lit = function() return player.edge ~= nil and player.edge:IsShown() end,
+	})
+	nothingBlocked("hovering with a tooltip need missing" .. (combat and " in combat" or ""))
 end
 env.SetCombat(false)
 
--- A failure inside Blizzard's anchor helper, past what the handler checks, is not hidden: the error still reaches the
--- caller. The highlight lights before the tooltip opens, so the failure cannot take it, and no tooltip is left open.
-local container = env.SharedTooltipDefaultContainer
-local getPoint = container.GetPoint
-container.GetPoint = nil
+-- A failure inside Blizzard's anchor helper, past what KstyleUI checks, is not hidden: with the Edit Mode tooltip
+-- container holding no point, the helper's corner arithmetic fails and the error reaches the caller. The highlight
+-- lights before the tooltip opens, so the failure cannot take it, and no tooltip is left open.
+local container = env.GameTooltipDefaultContainer
+rawset(container, "GetPoint", function() end)
 local entered = pcall(W.Enter, player.button)
-assert(not entered, "the anchor helper fails without its container's GetPoint")
+assert(not entered, "the anchor helper fails on a container with no point")
 assert(player.edge and player.edge:IsShown(), "the anchor helper failing leaves the hover highlight lit")
-closed("the anchor helper failing")
+assert(GT.Shown(tip) == nil, "the anchor helper failing opens no tooltip")
 W.Leave(player.button)
 assert(not player.edge:IsShown(), "leaving after the anchor helper failed clears the highlight")
-closed("left after the anchor helper failed")
-container.GetPoint = getPoint
+assert(GT.Shown(tip) == nil, "leaving after the anchor helper failed leaves no tooltip open")
+rawset(container, "GetPoint", nil)
 noErrors("the anchor helper failing")
 
 -- An API that goes missing while the tooltip is open stops its refresh instead of failing on every tick.
 W.Enter(player.button)
 expectUnitOnly(player, "hovered with every API present")
-local setUnit = tip.SetUnit
-tip.SetUnit = nil
+local setUnit = rawget(tip, "SetUnit")
+rawset(tip, "SetUnit", false)
 U.TooltipTick(env)
 assert(player.button.UpdateTooltip == nil, "a refresh that cannot run leaves the tooltip no refresh to call")
 U.TooltipTick(env)
-tip.SetUnit = setUnit
+rawset(tip, "SetUnit", setUnit)
 W.Leave(player.button)
 noErrors("an API lost while the tooltip is open")
 

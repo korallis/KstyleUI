@@ -122,28 +122,28 @@ end
 -- but never a click, and shows nothing in Layout Mode.
 do
 	local env, K, ns = New("MAGE", { known = { 12042, 12043, 11958 }, tree = 1, trinket = true, before = Trinket })
-	local tip = env.GameTooltip
-	tip.SetSpellByID = function(self, id) self._calls[#self._calls + 1] = "SetSpellByID:" .. id end
-	tip.SetInventoryItem = function(self, unit, slot) self._calls[#self._calls + 1] = "SetInventoryItem:" .. unit .. ":" .. slot end
-	tip.IsOwned = function(self, owner) return self.owner == owner end
+	local tip, GT = env.GameTooltip, R.AB.GT
+	local function showing()
+		local shown = GT.Shown(tip)
+		return shown and shown.owner, shown and shown.lines[1]
+	end
 	Awake(env)
 	local rail = Rail(ns)
 	local power, trinket = rail.made.power, rail.made.trinket
 	assert(R.AB.W.LastCall(power, "SetMouseMotionEnabled")[1] == true and R.AB.W.LastCall(power, "SetMouseClickEnabled")[1] == false,
 		"a medal takes the pointer but lets clicks through")
 	power:GetScript("OnEnter")(power)
-	assert(tip.owner == power and tip._calls[#tip._calls] == "SetSpellByID:12042", "pointing at Arcane Power shows its spell's tooltip: " .. tostring(tip._calls[#tip._calls]))
-	local hidden = false
-	tip.Hide = function() hidden = true end
+	local owner, line = showing()
+	assert(owner == power and line == "SetSpellByID:12042", "pointing at Arcane Power shows its spell's tooltip: " .. tostring(line))
 	power:GetScript("OnLeave")(power)
-	assert(hidden, "leaving the medal hides its tooltip")
+	assert(GT.Shown(tip) == nil, "leaving the medal hides its tooltip")
 	trinket:GetScript("OnEnter")(trinket)
-	assert(tip.owner == trinket and tip._calls[#tip._calls] == "SetInventoryItem:player:13", "pointing at the trinket shows the item's own tooltip")
-	local n = #tip._calls
-	tip.owner = nil
+	owner, line = showing()
+	assert(owner == trinket and line == "SetInventoryItem:player:13", "pointing at the trinket shows the item's own tooltip")
+	trinket:GetScript("OnLeave")(trinket)
 	assert(K.Layout.Enter() == true and K.Layout.IsActive(), "Layout Mode opens")
 	power:GetScript("OnEnter")(power)
-	assert(#tip._calls == n and tip.owner == nil, "in Layout Mode, pointing at a medal shows nothing")
+	assert(GT.Shown(tip) == nil and tip:GetOwner() == nil, "in Layout Mode, pointing at a medal shows nothing")
 	K.Layout.Exit(true)
 	Clean(env, K)
 end
