@@ -23,21 +23,11 @@ local function Boot(saved)
 	return env, K
 end
 
--- Show(env, K) restyles the bars as any Action Bars write does. A fresh load sizes slab bar text before the bars are
--- registered and a write sizes it after, which the report lists on its own; restyling at every look keeps that out of
--- the rail's verdicts.
-local function Show(env, K)
-	K.Options.Write(MODULE, "quietCooldown", true)
-	env.RunTimers()
-	K.Options.Write(MODULE, "quietCooldown", false)
-	env.RunTimers()
-end
-
 -- resolved: undoing a seat pick keeps the seat built for it at alpha 0 for the next pick, and a write in combat makes
 -- Core's event frame on first use, unnamed and unanchored. Neither draws anything; a fresh load makes neither.
 local function Judge(label, profile)
 	return Effect.Judge({
-		module = MODULE, resolved = true, label = "Rail seats under Medallions, " .. label, boot = Boot, show = Show,
+		module = MODULE, resolved = true, label = "Rail seats under Medallions, " .. label, boot = Boot,
 		profile = profile, control = "crestRailIcons", keys = SEATS,
 	})
 end

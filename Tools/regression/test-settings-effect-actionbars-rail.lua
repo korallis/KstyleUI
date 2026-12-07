@@ -23,31 +23,11 @@ local function Boot(saved)
 	return env, K
 end
 
--- Show(env, K) restyles the bars as any Action Bars write does. A fresh load sizes slab bar text before the bars are
--- registered and a write sizes it after, which the report lists on its own; restyling at every look keeps that out of
--- the rail's verdicts.
-local function Show(env, K)
-	K.Options.Write(MODULE, "quietCooldown", true)
-	env.RunTimers()
-	K.Options.Write(MODULE, "quietCooldown", false)
-	env.RunTimers()
-end
-
--- The show is exactly repeatable: twice on one load draws the same.
-do
-	local env, K = Boot(Effect.FreshSaved({ HudStyle = { style = "medallions" } }))
-	Show(env, K)
-	local first = Effect.Snapshot(env)
-	Show(env, K)
-	local lines, count = Effect.Mismatch(first, Effect.Snapshot(env))
-	assert(count == 0, "the show draws the same twice on one load: " .. table.concat(lines, " || "))
-end
-
 -- resolved: undoing a seat pick keeps the seat built for it at alpha 0 for the next pick, and a write in combat makes
 -- Core's event frame on first use, unnamed and unanchored. Neither draws anything; a fresh load makes neither.
 local function Judge(label, profile, control, combat)
 	return Effect.Judge({
-		module = MODULE, resolved = true, label = "Rail seats under " .. label, boot = Boot, show = Show,
+		module = MODULE, resolved = true, label = "Rail seats under " .. label, boot = Boot,
 		profile = profile, control = control, keys = SEATS, combat = combat,
 	})
 end
