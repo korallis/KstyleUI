@@ -83,6 +83,12 @@ class ScheduleTest(unittest.TestCase):
 
         self.assertEqual(len(list(run_suite.results(self.NAMES, 3, start))), 4)
 
+    def test_the_suite_runs_half_the_cpus_at_once_and_never_under_two(self):
+        # Intent: Lee, 7 Dec 2026, "use whatever resources are available": 9 at once on this 18-CPU Mac, not a fixed 4.
+        for cpus, expected in ((18, 9), (8, 4), (3, 2), (1, 2), (None, 2)):
+            with self.subTest(cpus=cpus), mock.patch.object(run_suite.os, "cpu_count", return_value=cpus):
+                self.assertEqual(run_suite.default_jobs(), expected)
+
 
 class RunTest(unittest.TestCase):
     def run_suite(self, files, *args, **env):
@@ -107,6 +113,12 @@ class RunTest(unittest.TestCase):
         self.assertIn("ok   test_good.py (2 tests, 1 skipped", result.stdout)
         self.assertIn("ran 3 tests and skipped 1 in 2 files", result.stdout)
         self.assertIn("failed files: test_bad.py", result.stdout)
+
+    def test_kstyleui_py_jobs_sets_the_width_and_half_the_cpus_is_the_default(self):
+        files = {"test_one.py": "    def test_a(self):\n        pass\n"}
+        self.assertIn("1 of 1 test files, 3 at a time", self.run_suite(files, KSTYLEUI_PY_JOBS="3").stdout)
+        half = max(2, (os.cpu_count() or 2) // 2)
+        self.assertIn("1 of 1 test files, {0} at a time".format(half), self.run_suite(files, KSTYLEUI_PY_JOBS="").stdout)
 
     def test_the_release_gate_runs_a_tool_test_whose_tool_is_unchanged(self):
         files = {"test_crlf.py": "    def test_a(self):\n        pass\n", "test_other.py": "    def test_a(self):\n        pass\n"}

@@ -2,7 +2,7 @@
 
 scripts/gate.sh starts this from the repository root. With BASE, a tool test in TOOL_TESTS runs only when its
 tool, its own file or a suite helper changed against BASE; KSTYLEUI_RELEASE=1 (the release gate) or no BASE runs
-every file. KSTYLEUI_PY_JOBS sets how many files run at once (4 by default). A file in WIDE starts several
+every file. KSTYLEUI_PY_JOBS sets how many files run at once (half the CPUs by default). A file in WIDE starts several
 processes of its own, so it runs alone, before the others. --skip leaves out a named file; pull request checks leave out
 the render comparisons, which the nightly run keeps.
 """
@@ -20,7 +20,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-JOBS = 4
 WIDE = ("test_affected.py", "test_render_deterministic.py", "test_run_all.py", "test_run_suite.py")
 HELPERS = ("Tools/tests/run_suite.py", "Tools/tests/subprocess_budget.py")
 TOOL_TESTS = {
@@ -77,6 +76,12 @@ def run_counted(folder, name):
             "seconds": time.monotonic() - start, "output": done.stdout + done.stderr}
 
 
+def default_jobs():
+    """Half the CPUs, never under 2: the suite takes no machine-wide worker slots, so the other half stays free for a
+    Lua run, the game and builders."""
+    return max(2, (os.cpu_count() or 2) // 2)
+
+
 def results(run, jobs, start):
     """Yield start(name) for each file: the WIDE ones one at a time, then the rest jobs at a time, in order."""
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -109,7 +114,7 @@ def main(argv):
         except (OSError, RuntimeError) as error:
             print("python suite: cannot compare with {0} ({1}); running every test file".format(args.base, error))
     run, skipped = select(names, changes)
-    jobs = int(os.environ.get("KSTYLEUI_PY_JOBS") or JOBS)
+    jobs = int(os.environ.get("KSTYLEUI_PY_JOBS") or default_jobs())
     print("python suite: {0} of {1} test files, {2} at a time".format(len(run), len(names), jobs), flush=True)
     if skipped:
         print("python suite: left out {0} tool tests whose tools did not change against {1}: {2}; "

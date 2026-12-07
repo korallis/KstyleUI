@@ -37,6 +37,7 @@ SLOWEST = 5
 AFFECTED_LINES = 40
 MARGIN = 0.2
 SLOT_POLL = 0.25
+WORKER_MB = 1536
 
 LUA51_HELP = "Install Lua 5.1 with bash Tools/dev/install-lua51.sh, or set LUA."
 
@@ -268,15 +269,24 @@ def reservation(test, peaks, megabytes):
 
 
 def default_slots():
-    """A third of the CPUs, held to 6, or to 10 for the release gate (KSTYLEUI_RELEASE=1, which gate.sh release sets)."""
-    return max(2, min((os.cpu_count() or 2) // 3, 10 if os.environ.get("KSTYLEUI_RELEASE") == "1" else 6))
+    """Three quarters of the CPUs, and no more workers than three quarters of the memory holds at WORKER_MB each, so a
+    quarter of the machine stays free for the game and builders; never under 2."""
+    cpus = os.cpu_count() or 2
+    memory = runner_platform.total_memory_mb()
+    fits = int(memory * 3 / 4 // WORKER_MB) if memory else cpus
+    return max(2, min(cpus - cpus // 4, fits))
+
+
+def slot_count():
+    """KSTYLEUI_SLOTS when set, else default_slots(); under 1 turns the worker slots off."""
+    return int(os.environ.get("KSTYLEUI_SLOTS") or default_slots())
 
 
 def make_slots():
     """Return the Slots for this run, or (None, why) when the limit is off or its folder cannot be made."""
     if os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted":
         return None, "worker slots: off in CI"
-    count = int(os.environ.get("KSTYLEUI_SLOTS") or default_slots())
+    count = slot_count()
     if count <= 0:
         return None, "worker slots: off (KSTYLEUI_SLOTS=0)"
     folder = Path(os.environ.get("KSTYLEUI_SLOT_DIR") or Path.home() / ".cache" / "kstyleui")
@@ -519,7 +529,8 @@ def jobs_for(args):
         return int(explicit)
     if hosted():
         return os.cpu_count() or 2
-    return default_slots() if args.affected or os.environ.get("KSTYLEUI_RELEASE") == "1" else os.cpu_count() or 2
+    count = slot_count()
+    return count if count > 0 else default_slots()
 
 
 def main(argv):

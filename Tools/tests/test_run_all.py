@@ -60,15 +60,39 @@ class PortableRunnerTest(unittest.TestCase):
         self.assertEqual(self.runner.shard(tests, 1, 2, weights), ["a", "d"])
         self.assertEqual(self.runner.shard(tests, 2, 2, weights), ["b", "c"])
 
-    def test_worker_slots_stop_at_six_and_only_the_release_gate_gets_ten(self):
-        # Intent: the approved faster-gate plan. Forcing a busy pull request run (KSTYLEUI_FULL=1) must not widen it.
-        for cpus, environment, expected in ((32, {}, 6), (32, {"KSTYLEUI_FULL": "1"}, 6), (32, {"KSTYLEUI_RELEASE": "1"}, 10),
-                                            (12, {"KSTYLEUI_RELEASE": "1"}, 4), (2, {}, 2)):
-            with self.subTest(cpus=cpus, environment=environment), mock.patch.dict(os.environ, environment, clear=True),                     mock.patch.object(self.runner.os, "cpu_count", return_value=cpus):
+    def machine(self, cpus, memory_mb, environment):
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.dict(os.environ, environment, clear=True))
+        stack.enter_context(mock.patch.object(self.runner.os, "cpu_count", return_value=cpus))
+        stack.enter_context(mock.patch.object(self.runner.runner_platform, "total_memory_mb", return_value=memory_mb))
+        return stack
+
+    def test_worker_slots_leave_a_quarter_of_the_cpus_and_the_memory_free(self):
+        # Intent: Lee, 7 Dec 2026, "use whatever resources are available": the count follows the machine, 14 on this
+        # 18-CPU, 128 GB Mac, and neither the release gate nor a forced run (KSTYLEUI_FULL=1) changes it.
+        gb = 1024
+        for cpus, memory_mb, environment, expected in (
+                (18, 128 * gb, {}, 14), (18, 128 * gb, {"KSTYLEUI_RELEASE": "1"}, 14), (18, 128 * gb, {"KSTYLEUI_FULL": "1"}, 14),
+                (64, 512 * gb, {}, 48), (8, 16 * gb, {}, 6), (18, 8 * gb, {}, 4), (18, None, {}, 14), (2, 4 * gb, {}, 2),
+                (1, gb, {}, 2), (None, None, {}, 2)):
+            with self.subTest(cpus=cpus, memory_mb=memory_mb, environment=environment), self.machine(cpus, memory_mb, environment):
                 self.assertEqual(self.runner.default_slots(), expected)
-                self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=False, affected=None)),
-                                 expected if environment.get("KSTYLEUI_RELEASE") else cpus,
-                                 "the release gate's own pool keeps its ceiling where the slot locks are off")
+
+    def test_a_local_run_is_as_wide_as_the_slot_table_unless_jobs_is_set(self):
+        # Intent: KSTYLEUI_SLOTS alone sets both the machine-wide locks and the run's own width, so an --affected gate
+        # runs at the slot count without JOBS, and the release gate is never narrower than a normal run.
+        runs = {"affected": SimpleNamespace(margins=False, affected="origin/staging"),
+                "full": SimpleNamespace(margins=False, affected=None)}
+        for environment, slots, jobs in (({}, 14, 14), ({"KSTYLEUI_RELEASE": "1", "KSTYLEUI_FULL": "1"}, 14, 14),
+                                         ({"KSTYLEUI_SLOTS": "20"}, 20, 20), ({"KSTYLEUI_SLOTS": "3"}, 3, 3),
+                                         ({"KSTYLEUI_SLOTS": "20", "KSTYLEUI_RELEASE": "1"}, 20, 20),
+                                         ({"KSTYLEUI_SLOTS": "0"}, None, 14), ({"KSTYLEUI_SLOTS": "20", "JOBS": "5"}, 20, 5)):
+            environment = dict(environment, KSTYLEUI_SLOT_DIR=str(self.folder / "slots"))
+            with self.subTest(environment=environment), self.machine(18, 128 * 1024, environment):
+                table, _ = self.runner.make_slots()
+                self.assertEqual(table.count if table else None, slots)
+                for name, args in runs.items():
+                    self.assertEqual(self.runner.jobs_for(args), jobs, name)
 
     def test_python_picker_exports_the_selected_executable_without_a_cr(self):
         env = dict(os.environ, KSTYLEUI_PYTHON=sys.executable, RUNNER_SCRIPT=(REGRESSION / "run-all.sh").as_posix())
@@ -224,13 +248,13 @@ class PortableRunnerTest(unittest.TestCase):
                 self.assertEqual(self.runner.cpu_factor(windows=False), expected)
 
     def test_a_hosted_runner_uses_every_cpu_unless_jobs_is_set(self):
-        # Intent: a GitHub-hosted runner runs nothing else, so the local third-of-the-CPUs share left half of it idle.
+        # Intent: a GitHub-hosted runner runs nothing else, so the local share, which leaves a quarter free, would idle it.
         args = SimpleNamespace(margins=False, affected="base")
         for environment, expected in (({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, 4),
                                       ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "JOBS": "3"}, 3),
-                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 2), ({}, 2)):
-            with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
-                    mock.patch.object(self.runner.os, "cpu_count", return_value=4):
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "KSTYLEUI_SLOTS": "2"}, 4),
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 3), ({}, 3)):
+            with self.subTest(environment=environment), self.machine(4, 16 * 1024, environment):
                 self.assertEqual(self.runner.jobs_for(args), expected)
         with mock.patch.dict(os.environ, {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, clear=True):
             self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None)), 1)
@@ -746,6 +770,13 @@ finally:
         self.assertIn("worker slots: 2 for every run on this machine", result.stdout)
         self.assertRegex(result.stdout, r"\ntotal [\d.]+ s of test time in [\d.]+ s, 2 at a time\n")
         self.assertIn("\npeak: at most 2 test processes alive at once\n", result.stdout, "six workers asked, two slots")
+
+    def test_a_run_without_jobs_asks_for_every_slot(self):
+        self.timed_tests(1)
+        result = self.run_all(JOBS=None, KSTYLEUI_SLOTS="40")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("worker slots: 40 for every run on this machine", result.stdout)
+        self.assertIn("\n40 at a time; ", result.stdout, "more slots than this machine's CPUs, so not the CPU count")
 
     def test_the_memory_pool_runs_files_without_a_peak_one_at_a_time(self):
         self.timed_tests(4)
