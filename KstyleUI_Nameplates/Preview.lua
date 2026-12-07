@@ -128,6 +128,13 @@ function Preview.Build(parent)
 		end
 		Stack(frame)
 	end
+	function frame.Restyle()
+		for _, plate in ipairs(frame.plates) do
+			plate:Restyle()
+		end
+		Stack(frame)
+	end
+	K.Widgets.Track(frame)
 	return frame
 end
 

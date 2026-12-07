@@ -1,4 +1,4 @@
--- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane (telling the window, so the list takes the room back), and a shown preview redraws only when the theme, its scale, its own module's settings or the data its Model reports change; a kit restyle that changes none of them restyles its widgets in place and lays nothing out.
+-- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane, and a shown preview redraws only when the theme, its scale, its own module's settings or the data its Model reports change; a kit restyle that changes none of them restyles its widgets in place and lays nothing out.
 local _, ns = ...
 
 local K = KstyleUI
@@ -49,14 +49,16 @@ function Preview.Sample(parent)
 		Style()
 		local width, gap = Widgets.Snap(self, SAMPLE_WIDTH), Tokens.Size("gapMedium")
 		local height = -gap
-		Widgets.Point(samples[1], "TOPLEFT", self, "TOPLEFT", Tokens.Size("gapLarge"), 0, true)
-		for i, text in ipairs(samples) do
+		for _, text in ipairs(samples) do
 			local row = Widgets.Snap(text, Widgets.WrappedHeight(text, width))
 			Widgets.Size(text, width, row)
-			if i > 1 then Widgets.Point(text, "TOPLEFT", samples[i - 1], "BOTTOMLEFT", 0, -gap, true) end
 			height = height + row + gap
 		end
 		Widgets.Size(self, width + 2 * Tokens.Size("gapLarge"), height)
+		Widgets.Point(samples[1], "TOPLEFT", self, "TOPLEFT", Tokens.Size("gapLarge"), 0, true)
+		for i = 2, #samples do
+			Widgets.Point(samples[i], "TOPLEFT", samples[i - 1], "BOTTOMLEFT", 0, -gap, true)
+		end
 		self.laidAt = Laid(self)
 	end
 	frame.Restyle = function(self)
@@ -675,9 +677,7 @@ function Preview.Show(pane, page, section)
 	pane.drawn = nil
 	if frame and frame.Model then pane.drawn, measured = frame:Model() end
 	pane.refit = nil
-	local present = pane:IsShown() ~= (frame ~= nil)
 	pane:SetShown(frame ~= nil)
-	if present and pane.PresenceChanged then pane.PresenceChanged() end
 	if frame and Unchanged(pane, frame) then
 		frame:Show()
 		pane:Place(pane.held[frame].height)

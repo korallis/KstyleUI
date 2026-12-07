@@ -80,7 +80,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `CVars.lua` | `ns.CVars`: the nameplate CVars |
 | `Stacking.lua` | `ns.Stacking`: the nameplate size the game stacks and clicks by |
 | `Medallions.lua` | `ns.Medallions`: the Medallions HUD style's plate: its size, type and level, the gunmetal target ticks and the friendly player's badge |
-| `Preview.lua` | `ns.Preview`: the settings window's live preview and the Layout Mode sample |
+| `Preview.lua` | `ns.Preview`: the settings window's live preview and the Layout Mode sample. The preview restyles its plates and stacks them again whenever it restyles, so the settings pane's fit, which rescales it, leaves it on the pixel grid in one pass (`test-nameplates-settings`, `test-options-preview-one-fit`) |
 | `Presets.lua` | `ns.Presets`: the presets one dropdown applies |
 | `Module.lua` | `Modules.Register`, `Options.Register`, `Enable` and `Disable` |
 

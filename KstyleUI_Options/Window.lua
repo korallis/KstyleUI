@@ -258,6 +258,7 @@ function Window.Refresh()
 	if win and win:IsShown() then
 		Render(true)
 		Preview.Update(preview)
+		if preview:IsShown() ~= state.listBesidePreview then Relayout(true) end
 	end
 end
 
@@ -452,6 +453,7 @@ function Relayout(keepPreview)
 	local top = pad + HEADER
 	local bodyHeight = max(1, height - top - pad)
 	local shown = preview:IsShown()
+	state.listBesidePreview = shown
 	local side = shown and PREVIEW_WIDTH + gap or 0
 	local contentWidth = max(1, width - 2 * pad - RAIL_WIDTH - gap - side)
 	local columns = K.Store.Module("OptionsPresentation").columns
@@ -617,7 +619,6 @@ local function Build()
 		TrackSection()
 	end
 	preview = Preview.Create(win)
-	preview.PresenceChanged = function() Relayout(true) end
 	win.categoryCap = Widgets.SectionCap(win, { text = L["Settings"] })
 	win.pageCap = Widgets.SectionCap(win)
 	layoutButton = Widgets.Button(win, { text = L["Layout Mode"], primary = true, onClick = EnterLayout })
