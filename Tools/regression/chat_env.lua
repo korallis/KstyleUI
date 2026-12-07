@@ -440,10 +440,12 @@ function C.Install(env, opts)
 			friends:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0)
 		end
 		-- FloatingChatFrame.xml:723 and FloatingChatFrameVoiceChat.xml: the menu and channel buttons live in the column,
-		-- the voice toggles under UIParent, anchored below the channel button.
+		-- the voice toggles under UIParent, anchored below the channel button. They are made in the client's order: the
+		-- menu in Blizzard_ChatFrameBase, which Blizzard_ChatFrame loads first, then that addon's channel and voice buttons.
 		local column = env.ChatFrame1.buttonFrame
-		for name, parent in pairs({ ChatFrameMenuButton = column, ChatFrameChannelButton = column, ChatFrameToggleVoiceDeafenButton = env.UIParent, ChatFrameToggleVoiceMuteButton = env.UIParent }) do
-			env[name] = blizzard(env, env.CreateFrame("Button", name, parent))
+		for _, button in ipairs({ { "ChatFrameMenuButton", column }, { "ChatFrameChannelButton", column }, { "ChatFrameToggleVoiceDeafenButton", env.UIParent }, { "ChatFrameToggleVoiceMuteButton", env.UIParent } }) do
+			local name = button[1]
+			env[name] = blizzard(env, env.CreateFrame("Button", name, button[2]))
 			env[name]:SetSize(32, 32)
 		end
 		env.ChatFrameMenuButton:SetPoint("BOTTOM", column, "BOTTOM", 0, 0)

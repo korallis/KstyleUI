@@ -1,22 +1,17 @@
--- Base.lua: the widget kit's shared parts: settings, the restyle registry, text, chrome, motion, Escape, placement and sound.
+-- Base.lua: the widget kit's shared parts: settings, the restyle registry, text, sliced textures, motion, Escape, placement and sound.
 local _, ns = ...
 
 local Widgets = {}
 ns.Widgets = Widgets
 
 local Tokens, Scale, Motion, L = ns.Tokens, ns.Scale, ns.Motion, ns.L
-local abs, ceil, floor, log, max, min = math.abs, math.ceil, math.floor, math.log, math.max, math.min
+local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, math.min
 
 local SECTION = "Widgets"
 local DEFAULT_CARD_MATERIAL = "ForgedBrackets"
 local FALLBACK_FONT = "GameFontHighlight"
 local PANEL_OPACITY_MIN, PANEL_OPACITY_MAX, PANEL_OPACITY_STEP = 0.5, 1, 0.01
 local TOOLTIP_SCALE_MIN, TOOLTIP_SCALE_MAX, TOOLTIP_SCALE_STEP = 0.75, 1.5, 0.05
-local SUBLEVEL_SHADOW, SUBLEVEL_FILL = -8, -7
-local SUBLEVEL_LINE, SUBLEVEL_RIM, SUBLEVEL_GILT = -3, -2, -1
-local SUBLEVEL_HEADER = -5
-local BEVEL_RADIUS, BEVEL_RAMP, BEVEL_RAMP_ALPHA = 4, 3, 0.75
-local HEADER_REACH, HEADER_BELOW, HEADER_DEPTH = 28, 11, 6
 local RINGS = { 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32 }
 local INSET_GAP = "gapSmall"
 local BORDER_UNITS = 1
@@ -267,8 +262,6 @@ ns.Store.RegisterDefaults(SECTION, Widgets.defaults)
 ns.Options.Register(SECTION, Widgets.Schema)
 
 local tracked = {}
-Widgets.Cards = setmetatable({}, { __mode = "k" })
-local cardOf = setmetatable({}, { __mode = "k" })
 
 function Widgets.Track(widget)
 	tracked[#tracked + 1] = widget
@@ -654,6 +647,102 @@ function Widgets.SyncTracking(text)
 end
 
 local unset = setmetatable({}, { __mode = "k" })
+local familyOn = setmetatable({}, { __mode = "k" })
+local CAN_MAKE_FAMILIES = type(CreateFontFamily) == "function"
+local FAMILY_TYPES = { FontString = true, EditBox = true }
+
+local FONT_OBJECT_LOOK = {
+	{ "GetJustifyH", "SetJustifyH" },
+	{ "GetJustifyV", "SetJustifyV" },
+	{ "GetSpacing", "SetSpacing" },
+	{ "GetIndentedWordWrap", "SetIndentedWordWrap" },
+}
+local lookBeforeFamily = {}
+
+local function SetRegionFamily(region, family)
+	local r, g, b, a = region:GetTextColor()
+	for i, look in ipairs(FONT_OBJECT_LOOK) do
+		local get = region[look[1]]
+		if type(get) == "function" then
+			lookBeforeFamily[i] = get(region)
+		else
+			lookBeforeFamily[i] = nil
+		end
+	end
+	region:SetFontObject(family)
+	if not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a)) and type(r) == "number" then
+		region:SetTextColor(r, g, b, a)
+	end
+	for i, look in ipairs(FONT_OBJECT_LOOK) do
+		local value = lookBeforeFamily[i]
+		if not IsSecret(value) and value ~= nil and type(region[look[2]]) == "function" then
+			region[look[2]](region, value)
+		end
+	end
+end
+
+local function SetFontObjectFaces(font, path, height, flags)
+	if font:SetFont(path, height, flags) == false then
+		return false
+	end
+	for _, standIn in ipairs(ns.Locale.StandIns(path)) do
+		local member = font:GetFontObjectForAlphabet(standIn.alphabet)
+		if member and member ~= font then
+			member:SetFont(standIn.path, height, flags)
+		end
+	end
+	return true
+end
+
+function Widgets.SaveFontMembers(font, saved)
+	if not CAN_MAKE_FAMILIES then
+		return
+	end
+	for _, alphabet in ipairs(ns.Locale.ALPHABETS) do
+		local member = font:GetFontObjectForAlphabet(alphabet)
+		if member and member ~= font and not saved[member] then
+			saved[member] = { member:GetFont() }
+		end
+	end
+end
+
+function Widgets.RestoreFontMembers(saved)
+	for member, font in pairs(saved) do
+		local file, height, flags = font[1], font[2], font[3]
+		if not (IsSecret(file) or IsSecret(height) or IsSecret(flags)) and type(file) == "string" and type(height) == "number" then
+			member:SetFont(file, height, flags or "")
+		end
+		saved[member] = nil
+	end
+end
+
+function Widgets.SetFont(target, path, height, flags)
+	if not CAN_MAKE_FAMILIES then
+		return target:SetFont(path, height, flags) ~= false
+	end
+	local kind = target:GetObjectType()
+	if kind == "Font" then
+		return SetFontObjectFaces(target, path, height, flags)
+	end
+	local family = false
+	if FAMILY_TYPES[kind] then
+		family = ns.Fonts.Family(path, height, flags)
+	end
+	familyOn[target] = family
+	if not family then
+		return target:SetFont(path, height, flags) ~= false
+	end
+	SetRegionFamily(target, family)
+	return true
+end
+
+local function KeepsFamily(text, sameFace, path, height, flags)
+	local family = familyOn[text]
+	if family then
+		return not unset[text] and family == ns.Fonts.Family(path, height, flags) and text:GetFontObject() == family
+	end
+	return sameFace and (family == false or not FAMILY_TYPES[text:GetObjectType()] or ns.Fonts.Family(path, height, flags) == nil)
+end
 
 function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 	if IsSecret(size) or type(size) ~= "number" or size ~= size or size <= 0 or size == math.huge then
@@ -671,7 +760,13 @@ function Widgets.ApplyFont(text, path, size, flags, plain, panel)
 	height = max(1, height)
 	local current, currentHeight, currentFlags = text:GetFont()
 	local same = not unset[text] and current == path and currentHeight == height and currentFlags == flags
-	local ok = same or text:SetFont(path, height, flags) ~= false
+	local ok
+	if not CAN_MAKE_FAMILIES then
+		ok = same or text:SetFont(path, height, flags) ~= false
+	else
+		same = KeepsFamily(text, same, path, height, flags)
+		ok = same or Widgets.SetFont(text, path, height, flags)
+	end
 	unset[text] = not ok or nil
 	Shadow(text, flags, f, plain or panel)
 	if not plain then
@@ -1085,6 +1180,7 @@ local function Record(region)
 end
 
 local Reown, Refollow
+local keeping, mirroring, replaying, Mirror, PlaceKept = setmetatable({}, { __mode = "k" }), 0, false, nil, nil
 local followed, following = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local TEXT_CHANGES = { "SetText", "SetFormattedText", "SetFont", "SetFontObject", "SetWidth" }
 
@@ -1120,6 +1216,7 @@ function Widgets.Point(region, point, relativeTo, relativePoint, x, y, hard)
 	if Waits(region, Widgets.Point, region, point, relativeTo, relativePoint, x, y, hard) then
 		return
 	end
+	Mirror(region, Widgets.Point, region, point, relativeTo, relativePoint, x, y, hard)
 	local px = Scale.Pixel(1) / Widgets.ScaleFactor(region)
 	local ownW, ownH
 	local kind = not Widgets.Restricted(region) and region:GetObjectType()
@@ -1196,6 +1293,7 @@ function Widgets.Fill(region, relativeTo, left, top, right, bottom, hard)
 	if Waits(region, Widgets.Fill, region, relativeTo, left, top, right, bottom, hard) then
 		return
 	end
+	Mirror(region, Widgets.Fill, region, relativeTo, left, top, right, bottom, hard)
 	local px = Scale.Pixel(1) / Widgets.ScaleFactor(region)
 	local w, h = PixelsOf(relative)
 	local ox, oy = EdgeOrigin(relative, hard)
@@ -1317,10 +1415,10 @@ local function PlaceRecorded(region, record)
 	Replay(region, record)
 end
 
-function Widgets.PlaceAgain(roots)
-	local list, depth, seen = {}, {}, {}
+function Widgets.PlaceAgain(roots, own)
+	local list, depth, seen = {}, {}, type(own) == "table" and own.seen or {}
 	for region in pairs(helped) do
-		local d = Plain(region) and (roots == nil or Under(region, roots, seen)) and Depth(region)
+		local d = (roots == nil or Under(region, roots, seen)) and Plain(region) and Depth(region)
 		if d then
 			list[#list + 1] = region
 			depth[region] = d
@@ -1329,9 +1427,16 @@ function Widgets.PlaceAgain(roots)
 	table.sort(list, function(a, b)
 		return depth[a] < depth[b]
 	end)
+	if not own and not replaying then
+		for kept in pairs(keeping) do
+			PlaceKept(kept, list)
+		end
+	end
+	mirroring = mirroring + 1
 	for _, region in ipairs(list) do
 		pcall(PlaceRecorded, region, helped[region])
 	end
+	mirroring = mirroring - 1
 end
 
 function Widgets.Size(frame, width, height)
@@ -1341,6 +1446,7 @@ function Widgets.Size(frame, width, height)
 		end)
 		return
 	end
+	Mirror(frame, Widgets.Size, frame, width, height)
 	local f = Widgets.ScaleFactor(frame)
 	local w, h = SnapIn(width, f), SnapIn(height, f)
 	frame:SetSize(w, h)
@@ -1367,17 +1473,9 @@ function Widgets.InsetUnits(radius, gap)
 	return radius / 2 + BORDER_UNITS + Tokens.Size(gap or INSET_GAP)
 end
 
-local BRACKET_CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
-
-local SHAPES = {
-	panel = { radius = "radius", lines = 6, card = true, line = "edgeOuter", shadow = true },
-	card = { radius = "radius", lines = 6, card = true, line = "edgeOuter", shadow = true },
-	window = { radius = "radius", lines = 6, card = true, line = "edgeOuter", shadow = true },
-	rail = { radius = "radius", lines = 6, card = true, line = "edgeOuter", shadow = true },
-	tile = { radius = "radiusTile", lines = 3, line = "socketEdge", fill = "buttonFill" },
-	socket = { radius = "radiusTile", lines = 3, line = "socketEdge", fill = "buttonFill" },
-	bar = { pill = true },
-}
+function Widgets.WindowInset(frame)
+	return Widgets.Inset(frame, Tokens.Size("radius"), "gapMedium")
+end
 
 Widgets.RING_INSET = 8 / 128
 
@@ -1575,6 +1673,312 @@ function Widgets.LayoutSlice(slice, owner, corner, outset, drop, scaleFrame, out
 	AnchorRuns(slice, slice.runs and Scale.Border() / f or nil)
 end
 
+local function Copied(record)
+	local out, size, fill = { points = {} }, record.size, record.fill
+	for point, p in pairs(record.points) do
+		out.points[point] = { p[1], p[2], p[3], p[4], p[5], p[6], p[7] }
+	end
+	out.size = size and { size[1], size[2], size[3], size[4] }
+	out.fill = fill and { fill[1], fill[2], fill[3], fill[4], fill[5], fill[6], fill[7], fill[8], fill[9], fill[10] }
+	return out
+end
+
+local SLICE_LAYOUT = { "layoutOwner", "layoutFactor", "layoutPixel", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "remainderX", "remainderY", "layoutRuns", "scaleFrame", "runThickness" }
+local SLICE_ASKS = { "layoutOwner", "layoutCorner", "layoutOutset", "layoutDrop", "layoutAcross", "layoutRuns", "scaleFrame" }
+local SLICE_CORNERS = { 1, 3, 7, 9 }
+
+local function KeptSlice(slice)
+	if slice.pending then
+		return nil
+	end
+	local was = { corners = {} }
+	for _, key in ipairs(SLICE_LAYOUT) do
+		was[key] = slice[key]
+	end
+	for _, i in ipairs(SLICE_CORNERS) do
+		local corner = slice[i]
+		local point, relative, relativePoint, x, y = corner:GetPoint(1)
+		was.corners[i] = { corner:GetWidth(), corner:GetHeight(), point, relative, relativePoint, x, y }
+	end
+	return was
+end
+
+local function ReturnSlice(slice, was)
+	if slice.pending then
+		return nil
+	end
+	for _, key in ipairs(SLICE_ASKS) do
+		if slice[key] ~= was[key] then
+			return nil
+		end
+	end
+	for _, i in ipairs(SLICE_CORNERS) do
+		local corner, c = slice[i], was.corners[i]
+		corner:ClearAllPoints()
+		corner:SetSize(c[1], c[2])
+		if c[3] then
+			corner:SetPoint(c[3], c[4], c[5], c[6], c[7])
+		end
+	end
+	AnchorRuns(slice, was.runThickness)
+	for _, key in ipairs(SLICE_LAYOUT) do
+		slice[key] = was[key]
+	end
+	return true
+end
+
+local function Capture(region, record)
+	local was, fill = Copied(record), record.fill
+	was.sized = Asked(region, record) ~= nil
+	was.filled = fill ~= nil and Anchored(region, "TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7]) and Anchored(region, "BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+	was.pointed = {}
+	for point, p in pairs(record.points) do
+		was.pointed[point] = Anchored(region, point, p[1], p[2], p[5], p[6])
+	end
+	return was
+end
+
+local function Captured(roots, seen)
+	local places = {}
+	for region, record in pairs(helped) do
+		if Under(region, roots, seen) and Plain(region) then
+			places[region] = Capture(region, record)
+		end
+	end
+	return places
+end
+
+local Keeper = {}
+
+function Keeper.Settled(region)
+	if IsFrame(region) then
+		return region:GetWidth(), region:GetHeight()
+	end
+end
+
+function Keeper.Held(regions, fn, ...)
+	local held = {}
+	for region in pairs(regions) do
+		held[region] = { following[region], region.kstyleFilling or false, region.kstyleReowning or false }
+		following[region], region.kstyleFilling, region.kstyleReowning = true, true, true
+	end
+	local ok, err = pcall(fn, ...)
+	for region, was in pairs(held) do
+		following[region], region.kstyleFilling, region.kstyleReowning = was[1], was[2], was[3]
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function Keeper.Alone(fn, ...)
+	local was = replaying
+	mirroring, replaying = mirroring + 1, true
+	local ok, err = pcall(fn, ...)
+	mirroring, replaying = mirroring - 1, was
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function Keeper.Writable(region)
+	return Plain(region) and (type(region.IsProtected) ~= "function" or Widgets.MayMove(region))
+end
+
+function Keeper.Each(items, fn)
+	local problem
+	for region, value in pairs(items) do
+		local ok, err = pcall(fn, region, value)
+		if not ok then
+			problem = problem or err
+		end
+	end
+	if problem then
+		error(problem, 0)
+	end
+end
+
+function Keeper.PutOne(region, was)
+	local fill = was.fill
+	if was.filled then
+		region:SetPoint("TOPLEFT", fill[1], "TOPLEFT", fill[6], fill[7])
+		region:SetPoint("BOTTOMRIGHT", fill[1], "BOTTOMRIGHT", fill[8], fill[9])
+	end
+	for point, p in pairs(was.points) do
+		if was.pointed[point] then
+			region:SetPoint(point, p[1], p[2], p[5], p[6])
+		end
+	end
+end
+
+function Keeper.SizeOne(region, was)
+	helped[region] = Copied(was)
+	if was.sized then
+		region:SetSize(was.size[3], was.size[4])
+	end
+end
+
+function Keeper.PutPlaces(places)
+	local may = {}
+	for region, was in pairs(places) do
+		may[region] = Keeper.Writable(region) and was or nil
+	end
+	local sized, first = pcall(Keeper.Each, may, Keeper.SizeOne)
+	local put, second = pcall(Keeper.Each, may, Keeper.PutOne)
+	local settled, third = pcall(Keeper.Each, may, Keeper.Settled)
+	if not (sized and put and settled) then
+		error(first or second or third, 0)
+	end
+end
+
+local function Put(places)
+	Keeper.Held(places, Keeper.PutPlaces, places)
+end
+
+local function RootSizes(roots)
+	local sizes = {}
+	for root in pairs(roots) do
+		if Plain(root) then
+			sizes[root] = { root:GetWidth(), root:GetHeight() }
+		end
+	end
+	return sizes
+end
+
+function Keeper.Open(roots)
+	for root in pairs(roots) do
+		if not Keeper.Writable(root) then
+			return false
+		end
+	end
+	return true
+end
+
+function Keeper.SetRoot(root, size)
+	root:SetSize(size[1], size[2])
+	Keeper.Settled(root)
+end
+
+function Keeper.SetRoots(sizes)
+	Keeper.Each(sizes, Keeper.SetRoot)
+end
+
+function Keeper.SizeRoots(sizes)
+	Keeper.Held(sizes, Keeper.SetRoots, sizes)
+end
+
+function Keeper.Sized(sizes, fn, ...)
+	local back = RootSizes(sizes)
+	local ok, err = pcall(Keeper.SizeRoots, sizes)
+	if ok then
+		ok, err = pcall(fn, ...)
+	end
+	local returned, problem = pcall(Keeper.SizeRoots, back)
+	if not (ok and returned) then
+		error(ok and problem or err, 0)
+	end
+end
+
+function Keeper.ReplayKept(kept, list, now)
+	local ok, err = pcall(function()
+		Put(kept.places)
+		for _, region in ipairs(list) do
+			if now[region] then
+				pcall(PlaceRecorded, region, helped[region])
+			end
+		end
+		kept.places = Captured(kept.roots, kept.seen)
+	end)
+	Put(now)
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function PlaceKept(kept, list)
+	if not Keeper.Open(kept.roots) then
+		return
+	end
+	Keeper.Alone(Keeper.Sized, kept.sizes, Keeper.ReplayKept, kept, list, Captured(kept.roots, kept.seen))
+end
+
+local function Holds(was, frame, width, height)
+	local size = was and was.sized and was.size
+	if not size or size[1] ~= width or size[2] ~= height then
+		return false
+	end
+	local f = Widgets.ScaleFactor(frame)
+	return size[3] == SnapIn(width, f) and size[4] == SnapIn(height, f)
+end
+
+function Keeper.MirrorOne(kept, region, place, ...)
+	local record = helped[region]
+	local now = record and Capture(region, record)
+	local ok, err = pcall(function(...)
+		if kept.places[region] then
+			Put({ [region] = kept.places[region] })
+		end
+		pcall(place, ...)
+		if helped[region] then
+			kept.places[region] = Capture(region, helped[region])
+		end
+	end, ...)
+	if now then
+		Put({ [region] = now })
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function Mirror(region, place, ...)
+	if mirroring > 0 or next(keeping) == nil then
+		return
+	end
+	for kept in pairs(keeping) do
+		if Under(region, kept.roots, kept.seen) and not (place == Widgets.Size and Holds(kept.places[region], ...)) and Plain(region) and Keeper.Open(kept.roots) then
+			Keeper.Alone(Keeper.Sized, kept.sizes, Keeper.MirrorOne, kept, region, place, ...)
+		end
+	end
+end
+
+function Widgets.Own(fn, ...)
+	mirroring = mirroring + 1
+	local ok, err = pcall(fn, ...)
+	mirroring = mirroring - 1
+	if not ok then
+		error(err, 0)
+	end
+end
+
+function Widgets.Keep(roots, slices)
+	local seen = setmetatable({}, { __mode = "k" })
+	local kept = { roots = roots, seen = seen, sizes = RootSizes(roots), places = Captured(roots, seen), slices = {} }
+	for _, slice in ipairs(slices or {}) do
+		kept.slices[slice] = KeptSlice(slice)
+	end
+	keeping[kept] = true
+	return kept
+end
+
+function Widgets.Return(kept)
+	keeping[kept] = nil
+	local back = {}
+	for region, was in pairs(kept.places) do
+		if helped[region] and Plain(region) then
+			back[region] = was
+		end
+	end
+	local ok, err = pcall(Put, back)
+	for slice, was in pairs(kept.slices) do
+		back[slice] = ReturnSlice(slice, was)
+	end
+	if not ok then
+		error(err, 0)
+	end
+	return back
+end
+
 function Widgets.ColorSlice(slice, r, g, b, a)
 	local plain = not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a))
 	if slice.pending and not plain then
@@ -1674,986 +2078,6 @@ function Widgets.LayoutPill(pill, height)
 	pill[3]:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", farX * px, -farY * px)
 end
 
-local Chrome = {}
-Chrome.__index = Chrome
-local CHROME_SLICES = { "shadow", "fill", "rim", "line" }
-
-local function NewTicks(owner)
-	local ticks = {}
-	for i = 1, 6 do
-		ticks[i] = NewTexture(owner, "BORDER", SUBLEVEL_GILT)
-		if i % 3 ~= 1 then
-			Widgets.Crisp(ticks[i])
-		end
-	end
-	return ticks
-end
-
-local function PrebuildChrome(owner)
-	local node = owner
-	while node do
-		if previews[node] or node:GetObjectType() == "AuraButton" then return true end
-		node = node:GetParent()
-	end
-	return false
-end
-
-function Widgets.Chrome(owner, opts)
-	opts = opts or {}
-	local shapeName = opts.shape or "panel"
-	local shape = SHAPES[shapeName]
-	if not shape then
-		error("KstyleUI.Widgets.Chrome: shape must be panel, card, window, rail, tile, socket or bar, got " .. tostring(shapeName), 2)
-	end
-	local c = setmetatable({
-		owner = owner,
-		prebuild = PrebuildChrome(owner),
-		shape = shape,
-		shapeName = shapeName,
-		radius = opts.radius or opts.chamfer,
-		share = opts.share,
-		materialOn = opts.grain ~= false,
-		popup = opts.popup == true,
-		shadowOn = opts.shadow == true or (opts.shadow == nil and shape.shadow == true),
-		fillName = opts.fill or shape.fill or "surface",
-		steelFill = opts.steelFill,
-		ownEdge = opts.edge ~= nil and opts.edge ~= "edgeInner",
-		edge = { Widgets.Rgba(opts.edge or (shape.pill and "edgeBar") or "edgeInner") },
-		fillColor = { 0, 0, 0, 0 },
-		ownFill = false,
-		proc = false,
-		visible = true,
-		ticksShown = false,
-	}, Chrome)
-	c.giltOn = shape.card and opts.gilt ~= false
-	if shape.card then
-		Widgets.Cards[c] = true
-		cardOf[owner] = c
-	end
-	if opts.ornament == "crest" and Widgets.Ornament and type(owner.AttachTexture) ~= "function" then
-		c.ornament = Widgets.Ornament(owner, "crest", nil, true)
-		c.ornament.chrome, c.ornament.inside, c.ornament.avoid, c.ornament.span = c, opts.inside, opts.avoid, opts.span
-		owner:HookScript("OnHide", function()
-			c.ornament.stale = true
-		end)
-		if type(owner.StopMovingOrSizing) == "function" then
-			hooksecurefunc(owner, "StopMovingOrSizing", function()
-				c:RestyleOrnament()
-			end)
-		end
-	end
-	c:Restyle()
-	if type(owner.HookScript) == "function" then
-		owner:HookScript("OnShow", function()
-			if not c.drawReady then
-				local ready = c:Restyle()
-				if ready then c:DrawSlices() end
-			end
-		end)
-		owner:HookScript("OnSizeChanged", function()
-			c:OnSizeChanged()
-		end)
-	end
-	if type(owner.AttachTexture) == "function" then
-		return c
-	end
-	return Widgets.Track(c)
-end
-
-function Chrome:Build()
-	if self.fill then
-		return
-	end
-	local owner, shape = self.owner, self.shape
-	local deferred = not self.prebuild and type(owner.AttachTexture) ~= "function"
-	if shape.pill then
-		self.fill = NewSlice(owner, "lumenShape", "BACKGROUND", SUBLEVEL_FILL, deferred)
-		self.rim = NewSlice(owner, "lumenOutline", "BORDER", SUBLEVEL_RIM, deferred)
-	else
-		self.shadow = NewSlice(owner, "lumenShadow", "BACKGROUND", SUBLEVEL_SHADOW, deferred)
-		Widgets.ColorSlice(self.shadow, Tokens.Color("shadow"))
-		self.fill = NewSlice(owner, shape.card and "cardShape" or "lumenShape", "BACKGROUND", SUBLEVEL_FILL, deferred)
-		self.rim = NewSlice(owner, "ringLine" .. shape.lines, "BORDER", SUBLEVEL_RIM, deferred)
-		self.line = NewSlice(owner, "ringLine" .. shape.lines, "BORDER", SUBLEVEL_LINE, deferred)
-		if shape.card and self.giltOn then
-			self.gilt = NewTicks(owner)
-			Widgets.ColorSlice(self.gilt, Tokens.Color("gilt"))
-		end
-	end
-	if not deferred then self.drawReady = true end
-end
-
-function Chrome:DrawSlices()
-	if self.released then return end
-	local protected = type(self.owner.IsProtected) == "function" and self.owner:IsProtected()
-	protected = IsSecret(protected) or protected == true
-	local visible = self.visible and not self.released
-	if visible and not protected and type(self.owner.IsVisible) == "function" then
-		local shown = self.owner:IsVisible()
-		visible = IsSecret(shown) or shown ~= false
-	end
-	for _, key in ipairs(CHROME_SLICES) do
-		local slice = self[key]
-		if slice then
-			slice.preparing = false
-			if slice.pending and (protected or visible and slice.shown ~= false) then
-				MaterializeSlice(slice)
-			end
-		end
-	end
-	if self.fill and not self.fill.pending then
-		self.drawReady = true
-	end
-end
-
-local function ShortSide(owner)
-	local w, h = owner:GetWidth(), owner:GetHeight()
-	if IsSecret(w) or IsSecret(h) or type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then
-		return nil
-	end
-	return min(w, h)
-end
-
-function Chrome:Radius()
-	local short = ShortSide(self.owner)
-	if self.shape.pill then
-		return short and short / 2 or Tokens.Size("radiusTile")
-	end
-	local radius
-	if self.radius then
-		radius = self.radius
-	elseif self.share and short then
-		radius = short * self.share
-	elseif self:Bevelled() then
-		radius = BEVEL_RADIUS
-	else
-		radius = self.shape.lines * Widgets.Border(self.owner)
-	end
-	return short and min(radius, short / 2) or radius
-end
-Chrome.Chamfer = Chrome.Radius
-
-function Chrome:PadRadius()
-	local short = ShortSide(self.owner)
-	if self.shape.pill then
-		return short and short / 2 or Tokens.Size("radiusTile")
-	end
-	if self.radius then
-		return short and min(self.radius, short / 2) or self.radius
-	end
-	local cap = Tokens.Size(self.shape.radius)
-	if not short then
-		return cap
-	end
-	if self.share then
-		return min(short / 2, short * self.share)
-	end
-	return min(cap, short / 2)
-end
-
-function Chrome:Inset(gap)
-	return Widgets.Inset(self.owner, self:PadRadius(), gap)
-end
-
-function Chrome:InsetUnits(gap)
-	return Widgets.InsetUnits(self:PadRadius(), gap)
-end
-
-function Widgets.WindowInset(frame)
-	return Widgets.Inset(frame, Tokens.Size("radius"), "gapMedium")
-end
-
-function Chrome:TicksWanted()
-	if not self.gilt or self.radius or self.share then
-		return false
-	end
-	local short = ShortSide(self.owner)
-	return short == nil or short >= 2 * Widgets.Snap(self.owner, Tokens.Size("tick"))
-end
-
-function Chrome:OnSizeChanged()
-	if not self.fill then
-		self:Restyle()
-		return
-	end
-	if self.released then
-		return
-	end
-	if self.ornament and not Widgets.MayMove(self.owner) then
-		self.ornament:Yield()
-	end
-	local farX, farY = Widgets.Remainder(self.owner)
-	if self:Radius() ~= self.laidRadius or self:TicksWanted() ~= self.ticksShown then
-		self:Restyle()
-	else
-		if self.fill.remainderX ~= farX or self.fill.remainderY ~= farY then
-			self:Layout()
-		end
-		self:PaintMaterial()
-		self:RestyleOrnament()
-	end
-	self:MeasureHeader()
-end
-
-function Chrome:LayoutPill()
-	local radius = self:Radius()
-	self.laidRadius = radius
-	Widgets.LayoutSlice(self.fill, self.owner, radius, 0)
-	Widgets.LayoutSlice(self.rim, self.owner, radius, 0)
-end
-
-local function PickRing(slice, corner, line)
-	local want, lines = corner / line, RINGS[1]
-	for _, n in ipairs(RINGS) do
-		if abs(log(n / want)) < abs(log(lines / want)) then
-			lines = n
-		end
-	end
-	local name = "ringLine" .. lines
-	if slice.texture ~= name then
-		PaintSlice(slice, name)
-	end
-end
-
-function Chrome:LayoutTicks(corner, line, f)
-	local ticks, owner = self.gilt, self.owner
-	self.ticksShown = self:TicksWanted()
-	local path, texels = Tokens.Texture(self.rim.texture)
-	local share = texels / TEXELS[self.rim.texture]
-	local leg = max(0, SnapIn(Tokens.Size("tick"), f) - line - corner)
-	local arcTL, topLeg, leftLeg, arcBR, bottomLeg, rightLeg = ticks[1], ticks[2], ticks[3], ticks[4], ticks[5], ticks[6]
-	for i = 1, #ticks do
-		ticks[i]:ClearAllPoints()
-	end
-	arcTL:SetTexture(path)
-	SliceCoords(arcTL, 1, share)
-	arcBR:SetTexture(path)
-	SliceCoords(arcBR, 9, share)
-	arcTL:SetSize(corner, corner)
-	arcBR:SetSize(corner, corner)
-	local farX, farY = Widgets.Remainder(owner)
-	local px = Scale.Pixel(1) / f
-	arcTL:SetPoint("TOPLEFT", owner, "TOPLEFT", line, -line)
-	arcBR:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -line + farX * px, line - farY * px)
-	topLeg:SetSize(leg, line)
-	topLeg:SetPoint("TOPLEFT", arcTL, "TOPRIGHT")
-	leftLeg:SetSize(line, leg)
-	leftLeg:SetPoint("TOPLEFT", arcTL, "BOTTOMLEFT")
-	bottomLeg:SetSize(leg, line)
-	bottomLeg:SetPoint("BOTTOMRIGHT", arcBR, "BOTTOMLEFT")
-	rightLeg:SetSize(line, leg)
-	rightLeg:SetPoint("BOTTOMRIGHT", arcBR, "TOPRIGHT")
-end
-
-function Chrome:Layout()
-	if self.shape.pill then
-		self:LayoutPill()
-		return
-	end
-	local owner = self.owner
-	local f = Widgets.ScaleFactor(owner)
-	local line = Scale.Border() / f
-	local radius = self:Radius()
-	self.laidRadius = radius
-	local corner = SnapIn(radius, f)
-	local inner = max(line, corner - line)
-	PickRing(self.line, corner, line)
-	Widgets.LayoutSlice(self.line, owner, corner, 0)
-	Widgets.LayoutSlice(self.fill, owner, inner, -line)
-	PickRing(self.rim, inner, line)
-	Widgets.LayoutSlice(self.rim, owner, inner, -line)
-	local reach = Tokens.Size("shadow")
-	Widgets.LayoutSlice(self.shadow, owner, 2 * reach, SnapIn(reach, f))
-	if self.gilt then
-		self:LayoutTicks(inner, line, f)
-	end
-	self:LayoutBevel(corner, line, f)
-end
-
-local function ShowOnce(chrome, key, slice, shown)
-	shown = shown and true or false
-	if chrome[key] ~= shown then
-		chrome[key] = shown
-		Widgets.ShowSlice(slice, shown)
-	end
-end
-
-function Chrome:Material()
-	if (self.shape.card or self.popup) and self.materialOn and not self.radius and not self.share and self.fillName == "surface" then
-		if self.ownFill then
-			local r, g, b = Tokens.Color("surface")
-			local c = self.fillColor
-			for i = 1, 4 do
-				if IsSecret(c[i]) or type(c[i]) ~= "number" then
-					return nil
-				end
-			end
-			if c[1] ~= r or c[2] ~= g or c[3] ~= b then
-				return nil
-			end
-		end
-		if Widgets.Medallions() then
-			return Widgets.SteelMaterial()
-		end
-		return Tokens.Material(Widgets.Setting("cardMaterial"))
-	end
-end
-
-function Chrome:MaterialOpacity()
-	if self.popup then
-		return 1
-	end
-	local alpha = self.ownFill and self.fillColor[4] or Widgets.Setting("panelOpacity")
-	return max(0, alpha / SURFACE_ALPHA)
-end
-
-function Chrome:SyncMaterialFrame()
-	if not self.fill then
-		return
-	end
-	if not self.frameWanted and not self.materialFrame then
-		if self.gilt and self.steel then
-			ShowOnce(self, "giltState", self.gilt, false)
-		end
-		return
-	end
-	local active = self.frameWanted and self.frameReady
-	local accent = active and (self.ownEdge or self.proc)
-	if self.line then
-		Widgets.ShowSlice(self.line, self.visible and not active)
-	end
-	Widgets.ShowSlice(self.rim, self.visible and not active)
-	if self.materialEdge then
-		Widgets.ShowSlice(self.materialEdge, self.visible and accent and true or false)
-	end
-	if self.materialFrame then
-		Widgets.ShowSlice(self.materialFrame, self.visible and active)
-	end
-	if self.materialBrackets then
-		Widgets.ShowSlice(self.materialBrackets, self.visible and active and self.bracketsWanted)
-	end
-	if self.gilt then
-		ShowOnce(self, "giltState", self.gilt, self.visible and self.ticksShown and not self.steel and not (active and self.bracketsWanted))
-	end
-end
-
-function Chrome:Bevelled()
-	return Widgets.Medallions() and self:Material() ~= nil
-end
-
-local function Fade(texture, orientation, r, g, b, from, to)
-	if type(texture.SetGradient) == "function" and type(CreateColor) == "function" then
-		texture:SetVertexColor(Tokens.Color("white"))
-		texture:SetGradient(orientation, CreateColor(r, g, b, from), CreateColor(r, g, b, to))
-	else
-		Widgets.LogOnce("card-bevel", "Texture:SetGradient or CreateColor is missing; cards draw their rim flat")
-		texture:SetVertexColor(r, g, b, (from + to) / 2)
-	end
-end
-
-local function Strip(texture, owner, left, top, right, fx)
-	texture:ClearAllPoints()
-	texture:SetPoint("TOPLEFT", owner, "TOPLEFT", left, -top)
-	texture:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -right + fx, -top)
-end
-
-function Chrome:LayoutBevel(corner, line, f)
-	local bevel, owner = self.bevel, self.owner
-	if not self:Bevelled() then
-		if bevel then
-			Widgets.ShowSlice(bevel, false)
-			Widgets.ShowSlice(self.header, false)
-		end
-		return
-	end
-	if not bevel then
-		MaterializeSlice(self.rim)
-		bevel = {}
-		for i = 1, 5 do
-			bevel[i] = Widgets.Crisp(NewTexture(owner, "BORDER", SUBLEVEL_RIM))
-		end
-		self.bevel = bevel
-		self.header = {}
-		for i = 1, 3 do
-			self.header[i] = Widgets.Crisp(NewTexture(owner, "BACKGROUND", SUBLEVEL_HEADER))
-		end
-	end
-	local farX, farY = Widgets.Remainder(owner)
-	local px = Scale.Pixel(1) / f
-	local fx, fy = farX * px, farY * px
-	local depth = max(line, SnapIn(BEVEL_RAMP, f) - line)
-	local inset = 2 * line
-	local top, bottom, left, right, shine = bevel[1], bevel[2], bevel[3], bevel[4], bevel[5]
-	Strip(top, owner, corner, inset, corner, fx)
-	top:SetHeight(depth)
-	bottom:ClearAllPoints()
-	bottom:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", corner, inset - fy)
-	bottom:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -corner + fx, inset - fy)
-	bottom:SetHeight(depth)
-	left:ClearAllPoints()
-	left:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -corner)
-	left:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", inset, corner - fy)
-	left:SetWidth(depth)
-	right:ClearAllPoints()
-	right:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -inset + fx, -corner)
-	right:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset + fx, corner - fy)
-	right:SetWidth(depth)
-	Strip(shine, owner, corner, line, corner, fx)
-	shine:SetHeight(line)
-	local height = self.headerUnits and SnapIn(self.headerUnits, f)
-	local header = self.header
-	self.headerSplit = nil
-	if height and height > corner + 2 * line then
-		Strip(header[1], owner, corner, line, corner, fx)
-		header[1]:SetHeight(corner - line)
-		Strip(header[2], owner, line, corner, line, fx)
-		header[2]:SetHeight(height - corner - line)
-		Strip(header[3], owner, line, height - line, line, fx)
-		header[3]:SetHeight(line)
-		self.headerSplit = (corner - line) / (height - 2 * line)
-	end
-end
-
-function Chrome:PaintBevel()
-	local bevel = self.bevel
-	if not bevel then
-		return
-	end
-	local shown = self.visible and self:Bevelled()
-	Widgets.ShowSlice(bevel, shown)
-	Widgets.ShowSlice(self.header, shown and self.headerSplit ~= nil)
-	if not shown then
-		return
-	end
-	local lr, lg, lb = Widgets.Rgba("medRimLit")
-	local dr, dg, db = Widgets.Rgba("medRimLow")
-	local mr, mg, mb = (lr + dr) / 2, (lg + dg) / 2, (lb + db) / 2
-	Fade(bevel[1], "VERTICAL", lr, lg, lb, 0, BEVEL_RAMP_ALPHA)
-	Fade(bevel[2], "VERTICAL", dr, dg, db, BEVEL_RAMP_ALPHA, 0)
-	Fade(bevel[3], "HORIZONTAL", mr, mg, mb, BEVEL_RAMP_ALPHA, 0)
-	Fade(bevel[4], "HORIZONTAL", mr, mg, mb, 0, BEVEL_RAMP_ALPHA)
-	bevel[5]:SetVertexColor(Widgets.Rgba("medTopLine"))
-	local split = self.headerSplit
-	if split then
-		local alpha = self.fillAlpha or 1
-		local tr, tg, tb = Widgets.Rgba("medCardHeaderTop")
-		local br, bg, bb = Widgets.Rgba("medCardHeaderBottom")
-		local sr, sg, sb = tr + (br - tr) * split, tg + (bg - tg) * split, tb + (bb - tb) * split
-		local header = self.header
-		if type(header[1].SetGradient) == "function" and type(CreateColor) == "function" then
-			header[1]:SetVertexColor(Tokens.Color("white"))
-			header[1]:SetGradient("VERTICAL", CreateColor(sr, sg, sb, alpha), CreateColor(tr, tg, tb, alpha))
-			header[2]:SetVertexColor(Tokens.Color("white"))
-			header[2]:SetGradient("VERTICAL", CreateColor(br, bg, bb, alpha), CreateColor(sr, sg, sb, alpha))
-		else
-			header[1]:SetVertexColor(sr, sg, sb, alpha)
-			header[2]:SetVertexColor(sr, sg, sb, alpha)
-		end
-		header[3]:SetVertexColor(Widgets.Rgba("medCardDivider"))
-	end
-end
-
-local function Measured(v)
-	return not IsSecret(v) and type(v) == "number" and v == v
-end
-
-local function Reach(owner, gem)
-	local holder = gem:GetParent()
-	if gem.headerHidden or not holder or Widgets.Restricted(holder) then
-		return nil
-	end
-	local _, _, top = Widgets.Edges(owner)
-	local _, _, gemTop, gemBottom = Widgets.Edges(gem)
-	local scale, gemScale = owner:GetEffectiveScale(), holder:GetEffectiveScale()
-	if Measured(top) and Measured(gemTop) and Measured(gemBottom) and Measured(scale) and Measured(gemScale) and scale > 0 then
-		local reach = top - (gemTop + gemBottom) / 2 * gemScale / scale
-		if reach > 0 and reach <= HEADER_REACH then
-			return reach
-		end
-	end
-end
-
-function Chrome:MeasureHeader()
-	local gems = self.headerGems
-	if not gems or self.headerFixed then
-		return
-	end
-	local nearest
-	for gem in pairs(gems) do
-		local reach = Reach(self.owner, gem)
-		if reach and (not nearest or reach < nearest) then
-			nearest = reach
-		end
-	end
-	self:ShowHeader(nearest and floor((nearest + HEADER_BELOW) * 100 + 0.5) / 100 or self.headerBand)
-end
-
-local function Watch(chrome, frame)
-	if frame and not chrome.headerHolders[frame] and type(frame.HookScript) == "function" then
-		chrome.headerHolders[frame] = true
-		frame:HookScript("OnShow", chrome.measureHeader)
-		frame:HookScript("OnSizeChanged", chrome.measureHeader)
-	end
-end
-
-local function CardAt(node)
-	local chrome = cardOf[node]
-	if chrome or type(node.GetChildren) ~= "function" then
-		return chrome
-	end
-	local children = { node:GetChildren() }
-	for i = 1, #children do
-		chrome = cardOf[children[i]]
-		if chrome then
-			return chrome
-		end
-	end
-end
-
-function Widgets.CardHeader(gem, shown)
-	if shown ~= nil then
-		local hidden = not shown
-		if gem.headerHidden == hidden then
-			return
-		end
-		gem.headerHidden = hidden
-	end
-	local node = gem:GetParent()
-	if node and not gem.headerTracked then
-		gem.headerTracked = true
-		hooksecurefunc(node, "Show", function() Widgets.CardHeader(gem, true) end)
-		hooksecurefunc(node, "Hide", function() Widgets.CardHeader(gem, false) end)
-		hooksecurefunc(node, "SetShown", function(_, wanted) Widgets.CardHeader(gem, wanted) end)
-	end
-	if not Widgets.Medallions() then
-		return
-	end
-	for _ = 1, HEADER_DEPTH do
-		if not node then
-			return
-		end
-		local chrome = CardAt(node)
-		if chrome then
-			if not chrome.headerGems then
-				chrome.headerGems = setmetatable({}, { __mode = "k" })
-				chrome.headerHolders = setmetatable({}, { __mode = "k" })
-				chrome.measureHeader = function()
-					chrome:MeasureHeader()
-				end
-				Watch(chrome, chrome.owner)
-			end
-			chrome.headerGems[gem] = true
-			Watch(chrome, gem:GetParent())
-			chrome:MeasureHeader()
-			if C_Timer and C_Timer.After then
-				C_Timer.After(0, function()
-					chrome:MeasureHeader()
-				end)
-			end
-			return
-		end
-		node = node:GetParent()
-	end
-end
-
-function Chrome:SetSteelFill(name)
-	if self.steelFill ~= name then
-		self.steelFill = name
-		self:Paint()
-	end
-end
-
-function Chrome:SetHeader(units, fixed)
-	self.headerBand, self.headerFixed = units, fixed
-	self:ShowHeader(units)
-end
-
-function Chrome:ShowHeader(units)
-	if self.headerUnits ~= units then
-		self.headerUnits = units
-		self:Restyle()
-	end
-end
-
-function Chrome:PaintMaterial()
-	if not self.fill then
-		return
-	end
-	if self.released then
-		return
-	end
-	local material = self:Material()
-	local steel = material ~= nil and Widgets.Medallions()
-	local framed = self.shape.card and material and material.frame and not steel
-	self.steel = steel
-	self.frameWanted = framed
-	self.bracketsWanted = material and material.brackets and not steel
-	if not framed then
-		self.frameReady = false
-	end
-	self:SyncMaterialFrame()
-	if not material or not material.texture then
-		if self.grain then
-			self.grain:Hide()
-		end
-		return
-	end
-	if self.grain then
-		self.grain:SetShown(self.visible)
-	end
-	if not Widgets.MayMove(self.owner) then
-		if not self.materialQueued then
-			self.materialQueued = true
-			ns.Combat.Queue(function()
-				self.materialQueued = false
-				self:PaintMaterial()
-			end)
-		end
-		return
-	end
-	local owner = self.owner
-	local w, h = owner:GetWidth(), owner:GetHeight()
-	if IsSecret(w) or IsSecret(h) or type(w) ~= "number" or type(h) ~= "number" then
-		return
-	end
-	local inset = Widgets.Snap(owner, self:Radius())
-	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(owner)
-	local insetY = h < 10 * inset and w > 10 * inset and pixel or inset
-	if framed then
-		local pixels = min(3, max(1, floor(Widgets.Border(owner) / pixel + 0.5)))
-		local name = "forgedFrame" .. pixels
-		if not self.materialFrame then
-			self.materialFrame = NewSlice(owner, name, "BORDER", SUBLEVEL_RIM)
-			for i = 1, #self.materialFrame do
-				Widgets.Crisp(self.materialFrame[i])
-			end
-		elseif self.materialFrame.texture ~= name then
-			PaintSlice(self.materialFrame, name)
-		end
-		self.frameReady = min(w, h) >= 16 * pixels * pixel
-		if self.frameReady then
-			Widgets.LayoutSlice(self.materialFrame, owner, 8 * pixels * pixel, 0)
-			Widgets.ColorSlice(self.materialFrame, Widgets.Rgba("white", min(1, self:MaterialOpacity())))
-			local edge, fresh = self.materialEdge, not self.materialEdge
-			if fresh then
-				edge = {}
-				for i = 1, 4 do
-					edge[i] = Widgets.Crisp(NewTexture(owner, "BORDER", SUBLEVEL_RIM))
-				end
-				self.materialEdge = edge
-			end
-			local band, line = 3 * pixels * pixel, pixels * pixel
-			local top, bottom, left, right = edge[1], edge[2], edge[3], edge[4]
-			for i = 1, 4 do
-				edge[i]:ClearAllPoints()
-			end
-			top:SetPoint("TOPLEFT", owner, "TOPLEFT", band, -band)
-			top:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -band, -band)
-			top:SetHeight(line)
-			bottom:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", band, band)
-			bottom:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -band, band)
-			bottom:SetHeight(line)
-			left:SetPoint("TOPLEFT", owner, "TOPLEFT", band, -band - line)
-			left:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", band, band + line)
-			left:SetWidth(line)
-			right:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -band, -band - line)
-			right:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -band, band + line)
-			right:SetWidth(line)
-			if fresh then
-				self:PaintEdge()
-			end
-		end
-		if material.brackets then
-			if not self.materialBrackets then
-				self.materialBrackets = {}
-				for i = 1, 4 do
-					self.materialBrackets[i] = Widgets.Crisp(NewTexture(owner, "BORDER", SUBLEVEL_GILT))
-				end
-			end
-			for i, corner in ipairs(BRACKET_CORNERS) do
-				local bracket = self.materialBrackets[i]
-				bracket:SetTexture(Tokens.Texture("forgedBracket" .. pixels))
-				bracket:SetVertexColor(Widgets.Rgba("white", min(1, self:MaterialOpacity())))
-				local share = pixels == 3 and 0.75 or 1
-				local left, right = i % 2 == 1 and 0 or share, i % 2 == 1 and share or 0
-				local top, bottom = i <= 2 and 0 or share, i <= 2 and share or 0
-				bracket:SetTexCoord(left, right, top, bottom)
-				bracket:ClearAllPoints()
-				bracket:SetPoint(corner, owner, corner)
-				bracket:SetSize(8 * pixels * pixel, 8 * pixels * pixel)
-				bracket:SetShown(self.visible and min(w, h) >= 16 * pixels * pixel)
-			end
-		end
-		self:SyncMaterialFrame()
-	end
-	if w <= 2 * inset or h <= 2 * inset or pixel <= 0 then
-		if self.grain then
-			self.grain:Hide()
-		end
-		return
-	end
-	if not self.grain then
-		self.grain = NewTexture(owner, "BACKGROUND", SUBLEVEL_FILL + 1)
-		self.grain:SetBlendMode("BLEND")
-	end
-	self.grain:ClearAllPoints()
-	self.grain:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -insetY)
-	self.grain:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset, insetY)
-	if self.grain:SetTexture(Tokens.Texture((Widgets.TextureName(material.texture))), "REPEAT", "REPEAT") == false then
-		self.grain:Hide()
-		return
-	end
-	self.grain:SetTexCoord(0, (w - 2 * inset) / pixel / material.texels, 0, (h - 2 * insetY) / pixel / material.texels)
-	self.grain:SetVertexColor(Widgets.Rgba("white", min(1, material.grain * self:MaterialOpacity())))
-	self.grain:SetShown(self.visible)
-end
-
-function Chrome:Paint(skipEdge)
-	if not self.fill then
-		return
-	end
-	local r, g, b, a
-	if self.ownFill then
-		local c = self.fillColor
-		r, g, b, a = c[1], c[2], c[3], c[4]
-	else
-		r, g, b, a = Tokens.Color(self.fillName)
-		if self.fillName == "surface" then
-			a = Widgets.Setting("panelOpacity")
-		end
-	end
-	local material = self:Material()
-	if material and material.fill then
-		r, g, b, a = Widgets.Rgba(Widgets.Medallions() and self.steelFill or material.fill)
-		a = self.popup and 1 or min(1, a * self:MaterialOpacity())
-	end
-	self.fillAlpha = a
-	Widgets.ColorSlice(self.fill, r, g, b, a)
-	self:PaintMaterial()
-	if self.shadow then
-		ShowOnce(self, "shadowState", self.shadow, self.visible and self.shadowOn and Widgets.Setting("shadows"))
-	end
-	if self.gilt then
-		ShowOnce(self, "giltState", self.gilt, self.visible and self.ticksShown and not self.steel and not (self.frameReady and material and material.brackets))
-	end
-	if not skipEdge then
-		self:PaintEdge()
-	end
-end
-
-function Chrome:PaintEdge()
-	if not self.fill then
-		return
-	end
-	self:SyncMaterialFrame()
-	local r, g, b, a
-	local material = self:Material()
-	if material and material.edge and not self.ownEdge then
-		r, g, b, a = Widgets.Rgba(material.edge)
-	else
-		local e = self.edge
-		r, g, b, a = e[1], e[2], e[3], e[4]
-	end
-	local bevelled = self:Bevelled()
-	if self.line then
-		local name = self.proc and "giltLit" or (bevelled and "medOutline") or self.shape.line
-		local key = Widgets.ColorName(name)
-		if self.lineName ~= key then
-			self.lineName = key
-			Widgets.ColorSlice(self.line, Widgets.Rgba(name))
-		end
-	elseif self.proc then
-		Widgets.ColorSlice(self.rim, Widgets.Rgba("gilt"))
-		return
-	end
-	if self.frameWanted and self.frameReady and self.proc then
-		r, g, b, a = Widgets.Rgba("giltLit")
-	end
-	Widgets.ColorSlice(self.rim, r, g, b, a)
-	if bevelled and not self.ownEdge and not self.proc then
-		local lr, lg, lb, la = Widgets.Rgba("medRimLit")
-		local dr, dg, db, da = Widgets.Rgba("medRimLow")
-		local rim = self.rim
-		rim.colorValid = false
-		for i = 1, 3 do
-			rim[i]:SetVertexColor(lr, lg, lb, la)
-			rim[i + 6]:SetVertexColor(dr, dg, db, da)
-		end
-		rim[5]:SetVertexColor(lr, lg, lb, la)
-		local mr, mg, mb, ma = (lr + dr) / 2, (lg + dg) / 2, (lb + db) / 2, (la + da) / 2
-		rim[4]:SetVertexColor(mr, mg, mb, ma)
-		rim[6]:SetVertexColor(mr, mg, mb, ma)
-	end
-	if self.materialEdge then
-		Widgets.ColorSlice(self.materialEdge, r, g, b, a)
-	end
-	self:PaintBevel()
-end
-
-function Chrome:Restyle()
-	if self.released then
-		return
-	end
-	if not self.fill then
-		if not self.visible then
-			return
-		end
-		local owner = self.owner
-		if type(owner.AttachTexture) ~= "function" and type(owner.IsVisible) == "function" then
-			local visible = owner:IsVisible()
-			if not IsSecret(visible) and not visible then
-				local protected = type(owner.IsProtected) == "function" and owner:IsProtected()
-				if not IsSecret(protected) and not protected then
-					return
-				end
-			end
-		end
-	end
-	if Widgets.MayMove(self.owner) then
-		self:Build()
-		self:Layout()
-	elseif not self.layoutQueued then
-		self.layoutQueued = true
-		ns.Combat.Queue(function()
-			self.layoutQueued = false
-			if not self.released then
-				self:Restyle()
-			end
-		end)
-	end
-	if self.fill then
-		self:Paint()
-		self:RestyleOrnament()
-		if self.fill.preparing then self:DrawSlices() end
-	end
-	return self.fill ~= nil
-end
-
-function Chrome:RestyleOrnament()
-	if not self.ornament or self.ornamentQueued then
-		return
-	end
-	if self.ornament.kind == "crest" or not (C_Timer and C_Timer.After) then
-		if not self.released then
-			self.ornament:Restyle()
-		end
-		return
-	end
-	self.ornamentQueued = true
-	if not self.ornamentRun then
-		self.ornamentRun = function()
-			self.ornamentQueued = false
-			if not self.released then
-				self.ornament:Restyle()
-			end
-		end
-	end
-	C_Timer.After(0, self.ornamentRun)
-end
-
-function Chrome:Release()
-	self.released = true
-end
-
-local function StoreFill(chrome, r, g, b, a)
-	local c = chrome.fillColor
-	c[1], c[2], c[3], c[4] = r, g, b, a
-	chrome.ownFill = true
-end
-
-function Chrome:SetFill(name, alphaScale)
-	self.fillName = name
-	if alphaScale then
-		StoreFill(self, Widgets.Rgba(name, alphaScale))
-	else
-		self.ownFill = false
-	end
-	self:Paint()
-end
-
-function Chrome:SetFillRGBA(r, g, b, a)
-	StoreFill(self, r, g, b, a)
-	self:Paint()
-end
-
-function Chrome:SetEdge(name, alphaScale)
-	self:SetEdgeRGBA(Widgets.Rgba(name, alphaScale))
-	if name == "edgeInner" and (alphaScale == nil or alphaScale == 1) then
-		self.ownEdge = false
-		self:PaintEdge()
-	end
-end
-
-function Chrome:SetEdgeRGBA(r, g, b, a)
-	self.ownEdge = true
-	local e = self.edge
-	e[1], e[2], e[3], e[4] = r, g, b, a
-	self:PaintEdge()
-end
-
-function Chrome:SetProc(on)
-	on = on and true or false
-	if self.proc ~= on then
-		self.proc = on
-		self:PaintEdge()
-	end
-end
-
-function Chrome:SetRadius(units)
-	if self.radius ~= units then
-		self.radius = units
-		self:Restyle()
-	end
-end
-Chrome.SetChamfer = Chrome.SetRadius
-
-function Chrome:SetShadow(on)
-	self.shadowOn = on and true or false
-	self:Paint()
-end
-
-function Chrome:SetShown(shown)
-	shown = shown and true or false
-	if self.fill and self.visible == shown then
-		return
-	end
-	self.visible = shown
-	if self.ornament then
-		self.ornament.enabled = shown
-	end
-	if not self.fill then
-		if shown then
-			Chrome.Restyle(self)
-		end
-		if not self.fill then
-			return
-		end
-	end
-	if self.ornament then
-		self:RestyleOrnament()
-	end
-	if self.grain then
-		self:PaintMaterial()
-	end
-	Widgets.ShowSlice(self.fill, shown)
-	Widgets.ShowSlice(self.rim, shown)
-	if self.line then
-		Widgets.ShowSlice(self.line, shown)
-	end
-	if self.gilt then
-		ShowOnce(self, "giltState", self.gilt, self.visible and self.ticksShown)
-	end
-	self:PaintBevel()
-	if self.shadow then
-		ShowOnce(self, "shadowState", self.shadow, self.visible and self.shadowOn and Widgets.Setting("shadows"))
-	end
-	self:PaintMaterial()
-	local material = self:Material()
-	if self.gilt and self.frameReady and material and material.brackets then
-		ShowOnce(self, "giltState", self.gilt, false)
-	end
-end
-
 local function SetHover(widget, t)
 	widget.hoverT = t
 	widget:Paint()
@@ -2713,30 +2137,91 @@ local function Shown(region)
 	return not IsSecret(shown) and shown == true
 end
 
-function Widgets.Reanchor(frame)
-	for _, region in ipairs({ frame:GetRegions() }) do
-		local count = Shown(region) and Kind(region) == "Texture" and not Widgets.Restricted(region) and not region:IsRectValid() and region:GetNumPoints() or 0
-		local plain = count > 0
+local function ShownTexture(region)
+	return Shown(region) and Kind(region) == "Texture"
+end
+
+local function Undrawn(region)
+	return ShownTexture(region) and not Widgets.Restricted(region) and not region:IsRectValid()
+end
+
+local function MaybeUndrawn(region)
+	return ShownTexture(region) and (Widgets.Restricted(region) or not region:IsRectValid())
+end
+
+local function ReanchorRegion(region)
+	local count = Undrawn(region) and region:GetNumPoints() or 0
+	local plain = count > 0
+	for i = 1, count do
+		local at = (i - 1) * 5
+		anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
+		for j = at + 1, at + 5 do plain = plain and not IsSecret(anchors[j]) end
+		plain = plain and anchors[at + 1] ~= nil
+	end
+	if plain then
+		region:ClearAllPoints()
 		for i = 1, count do
 			local at = (i - 1) * 5
-			anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5] = region:GetPoint(i)
-			for j = at + 1, at + 5 do plain = plain and not IsSecret(anchors[j]) end
-			plain = plain and anchors[at + 1] ~= nil
-		end
-		if plain then
-			region:ClearAllPoints()
-			for i = 1, count do
-				local at = (i - 1) * 5
-				region:SetPoint(anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5])
-			end
+			region:SetPoint(anchors[at + 1], anchors[at + 2], anchors[at + 3], anchors[at + 4], anchors[at + 5])
 		end
 	end
-	for _, child in ipairs({ frame:GetChildren() }) do
-		local kind = not keptOut[child] and Open(child) and Kind(child)
-		if kind and kind ~= "AuraContainer" then
-			local protected = child:IsProtected()
-			if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
-		end
+end
+
+local SLICE_ORDER = { 1, 3, 7, 9, 2, 4, 6, 8, 5 }
+function Widgets.ReanchorSlice(slice)
+	if type(slice) ~= "table" or rawget(slice, "pending") then return end
+	for _, i in ipairs(SLICE_ORDER) do
+		local region = rawget(slice, i)
+		if region then ReanchorRegion(region) end
+	end
+end
+
+local function ReanchorRegions(...)
+	for i = 1, select("#", ...) do
+		ReanchorRegion((select(i, ...)))
+	end
+end
+
+local function ReanchorChild(child)
+	local kind = not keptOut[child] and Open(child) and Kind(child)
+	if kind and kind ~= "AuraContainer" then
+		local protected = child:IsProtected()
+		if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
+	end
+end
+
+local function ReanchorEachChild(...)
+	for i = 1, select("#", ...) do
+		ReanchorChild((select(i, ...)))
+	end
+end
+
+local function ReanchorChildren(frame)
+	ReanchorEachChild(frame:GetChildren())
+end
+
+function Widgets.Reanchor(frame)
+	ReanchorRegions(frame:GetRegions())
+	ReanchorChildren(frame)
+end
+
+local reanchorQueued = setmetatable({}, { __mode = "k" })
+
+local function ReanchorAfterCombat(frame)
+	reanchorQueued[frame] = nil
+	local shown = frame:IsVisible()
+	if not IsSecret(shown) and shown == true then Widgets.Reanchor(frame) end
+end
+
+function Widgets.ReanchorWhenMovable(frame)
+	if Widgets.MayMove(frame) then
+		Widgets.Reanchor(frame)
+		return
+	end
+	ReanchorChildren(frame)
+	if not reanchorQueued[frame] then
+		reanchorQueued[frame] = true
+		ns.Combat.Queue(function() ReanchorAfterCombat(frame) end)
 	end
 end
 
@@ -2850,3 +2335,16 @@ end)
 function Widgets.Clamp(v, low, high)
 	return min(high, max(low, v))
 end
+
+Widgets.ChromeKit = {
+	NewTexture = NewTexture,
+	NewSlice = NewSlice,
+	MaterializeSlice = MaterializeSlice,
+	SliceCoords = SliceCoords,
+	SnapIn = SnapIn,
+	ReanchorRegion = ReanchorRegion,
+	MaybeUndrawn = MaybeUndrawn,
+	Previews = previews,
+	RINGS = RINGS,
+	SURFACE_ALPHA = SURFACE_ALPHA,
+}

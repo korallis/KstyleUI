@@ -115,7 +115,7 @@ for _, case in ipairs({ { "enUS", 1920, 1080 }, { "deDE", 1920, 1080 }, { "deDE"
 		end
 		K.Setup.Go(3)
 		Settle(env)
-		for _, layout in ipairs({ "DPS", "Tank", "Healer" }) do
+		for _, layout in ipairs({ "Birg", "DPS", "Tank", "Healer" }) do
 			panel.cards[layout].onClick()
 			Settle(env)
 			Picked(K, panel.cards, layout, what .. ", layout step")

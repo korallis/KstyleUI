@@ -645,12 +645,12 @@ function Unit.FlushRoster()
 	end
 end
 
-function Unit.RosterChanged()
+function Unit.RosterChanged(flush)
 	for _, f in ipairs(frames) do
 		if f.unit and (f.extra1 or f.extra2) then Unit.TextSlots(f, "Group") end
 	end
 	if not (C_Timer and C_Timer.After) then
-		Unit.FlushRoster()
+		flush()
 		return
 	end
 	if Unit.running then
@@ -658,7 +658,7 @@ function Unit.RosterChanged()
 	end
 	if not rosterPending then
 		rosterPending = true
-		C_Timer.After(0, Unit.FlushRoster)
+		C_Timer.After(0, flush)
 	end
 end
 

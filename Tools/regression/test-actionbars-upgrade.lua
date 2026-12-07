@@ -143,9 +143,10 @@ do
 	assert(LN.Config("bar1").perRow == 12 and LN.Config("pet").perRow == 0, "default bars keep their default shape")
 	local live = LK.Store.Module("ActionBars")
 	live.bar3.perRow, live.bar3.rows = nil, 6
+	local current = LK.Store.DB_VERSION
 	LK.Store.DB_VERSION = 49
 	local text = assert(LK.Store.Export())
-	LK.Store.DB_VERSION = 50
+	LK.Store.DB_VERSION = current
 	assert(LK.Store.Import(text, "Imported"))
 	local imported = LK.Store.Module("ActionBars").bar3
 	assert(imported.perRow == 2 and imported.rows == 6, "an imported older profile upgrades too: " .. tostring(imported.perRow) .. "x" .. tostring(imported.rows))

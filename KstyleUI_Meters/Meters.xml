@@ -8,6 +8,7 @@
 	<Script file="Threat.lua"/>
 	<Script file="DamageSkin.lua"/>
 	<Script file="DamageCVar.lua"/>
+	<Script file="Sessions.lua"/>
 	<Script file="Damage.lua"/>
 	<Script file="Timer.lua"/>
 	<Script file="History.lua"/>

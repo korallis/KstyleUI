@@ -313,7 +313,7 @@ function ns.Schema()
 		{
 			type = "font", key = "font", label = L["Font"],
 			options = K.Widgets.InheritedFontOptions,
-			help = L["The font of chat messages, and of the edit box unless it has its own. Tabs use the caps face."],
+			help = L["The font of chat messages, the loot feed's names and the edit box unless it has its own."],
 		},
 		{
 			type = "slider", key = "fontSize", label = L["Text size"],

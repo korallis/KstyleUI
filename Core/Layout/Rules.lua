@@ -81,3 +81,7 @@ end
 function Rules.NeedsTarget(rule)
 	return rule == "target" or rule == "combatTarget"
 end
+
+function Rules.NeedsMount(rule)
+	return rule == "mounted" or rule == "noMounted"
+end

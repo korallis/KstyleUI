@@ -75,9 +75,14 @@ do
 	assert(mount(hover()) == "Swift Purple Gryphon", "the mount is found past other auras")
 	env.C_Secrets = { ShouldAurasBeSecret = function() return true end }
 	assert(not mount(hover()), "secret auras add no mount line")
+	env.C_Secrets = { ShouldAurasBeSecret = function() return false end }
+	assert(not mount(hover()), "nor do auras that read again before a restriction ends")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", env.Enum.AddOnRestrictionType.Combat, env.Enum.AddOnRestrictionState.Inactive)
+	assert(mount(hover()) == "Swift Purple Gryphon", "the restriction ending reads them again")
 	env.C_Secrets = nil
 	assert(not mount(hover()), "without the secrecy predicate combat reads no auras")
 	combat = false
+	env.FireEvent("PLAYER_REGEN_ENABLED")
 	assert(mount(hover()) == "Swift Purple Gryphon", "and out of combat it does")
 	combat = true
 	env.C_MountJournal = nil

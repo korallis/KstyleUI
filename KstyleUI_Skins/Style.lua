@@ -1,4 +1,4 @@
--- Style.lua: the look every skin shares: the text font, size and outline, the bar texture, colour and fill, and the accent.
+-- Style.lua: the look every skin shares: the text font, size and outline, the bar texture, colour and fill, the accent, and Thin-line cards (off by default; Birg turns it on), which puts the text of the cards that register as line roots (the quest card and the guide card) in the thin-line frames' faces, outlined: the label face, the number face for numbers.
 local _, ns = ...
 
 local K = KstyleUI
@@ -14,7 +14,8 @@ local OUTLINES = { shadow = "", outline = "OUTLINE", thick = "THICKOUTLINE" }
 local BAR_SOURCES = { reaction = true, class = true, custom = true }
 local FILLS = { left = true, right = true }
 local ACCENTS = { appearance = true, class = true, custom = true }
-local GROUPS = { text = true, bars = true, accent = true }
+local GROUPS = { text = true, bars = true, accent = true, cards = true }
+local LINE_DEPTH = 12
 local FALLBACK_FONT = "GameFontHighlight"
 
 local WEAK = { __mode = "k" }
@@ -24,6 +25,7 @@ local sizes = setmetatable({}, WEAK)
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
 local trackOrder, trackCount = setmetatable({}, { __mode = "v" }), 0
+local lineRoots = setmetatable({}, WEAK)
 local painting = false
 
 local function IsSecret(value)
@@ -47,6 +49,7 @@ Style.defaults = {
 	text = { font = FOLLOW, size = 1, outline = "shadow" },
 	bars = { texture = barList[1].path, color = "reaction", customColor = { r = accentR, g = accentG, b = accentB }, fill = "left" },
 	accent = { source = FOLLOW, color = { r = accentR, g = accentG, b = accentB } },
+	cards = { line = false },
 }
 
 local VALID = {
@@ -78,6 +81,11 @@ local VALID = {
 			return type(v) == "string" and ACCENTS[v] == true
 		end,
 		color = IsColor,
+	},
+	cards = {
+		line = function(v)
+			return type(v) == "boolean"
+		end,
 	},
 }
 
@@ -128,6 +136,45 @@ function Style.Font(role)
 	return path, size * Style.Setting("text", "size"), OUTLINES[Style.Setting("text", "outline")]
 end
 
+function Style.Line()
+	return Style.Setting("cards", "line") == true
+end
+
+local function Always()
+	return true
+end
+
+function Style.LineRoot(frame, Owned)
+	lineRoots[frame] = Owned or Always
+	return frame
+end
+
+function Style.InLine(object)
+	if next(lineRoots) == nil or not Style.Line() then
+		return false
+	end
+	local frame = object
+	for _ = 1, LINE_DEPTH do
+		local Owned = lineRoots[frame]
+		if Owned then
+			return Owned() == true
+		end
+		if type(frame) ~= "table" or type(frame.GetParent) ~= "function" or type(frame.IsForbidden) == "function" and frame:IsForbidden() then
+			return false
+		end
+		frame = frame:GetParent()
+	end
+	return false
+end
+
+function Style.FontFor(object, role)
+	local path, size, flags = Style.Font(role)
+	if Style.InLine(object) then
+		return role == "number" and (Tokens.Font("number")) or Widgets.LabelFace(), size, "OUTLINE"
+	end
+	return path, size, flags
+end
+
 local function SetFace(object, path, role, size, flags, plain)
 	if Widgets.ApplyFont(object, path, size, flags, plain) then
 		return true
@@ -148,7 +195,7 @@ local function SetFace(object, path, role, size, flags, plain)
 end
 
 function Style.ApplyFont(object, role, size, plain)
-	local path, roleSize, flags = Style.Font(role)
+	local path, roleSize, flags = Style.FontFor(object, role)
 	return SetFace(object, path, role, size or roleSize, flags, plain)
 end
 
@@ -196,7 +243,7 @@ local htmls = setmetatable({}, WEAK)
 
 local function PaintHtml(state)
 	local html = state.html
-	local path, size, flags = Style.Font(state.role)
+	local path, size, flags = Style.FontFor(html, state.role)
 	if state.units then
 		size = state.units * K.Theme.FontScale() * Style.Setting("text", "size")
 	end
@@ -472,6 +519,13 @@ local function SweepFrame(frame, skip, depth, otherAddon)
 	return count
 end
 
+local function SweepAgainOnShow(frame)
+	local entry = swept[frame]
+	if entry and (not entry.active or entry.active()) then
+		Style.Sweep(frame, { skip = entry.skip })
+	end
+end
+
 function Style.Sweep(frame, opts)
 	if type(frame) ~= "table" then
 		return 0
@@ -483,10 +537,8 @@ function Style.Sweep(frame, opts)
 		return 0
 	end
 	if opts.onShow and not Forbidden(frame) and type(frame.HookScript) == "function" and not swept[frame] then
-		swept[frame] = { skip = opts.skip }
-		frame:HookScript("OnShow", function(shown)
-			Style.Sweep(shown, { skip = swept[shown] and swept[shown].skip })
-		end)
+		swept[frame] = { skip = opts.skip, active = opts.active }
+		frame:HookScript("OnShow", SweepAgainOnShow)
 	end
 	return count
 end
@@ -615,6 +667,11 @@ function Style.Rows()
 			showWhen = function(s)
 				return type(s.accent) == "table" and s.accent.source == "custom"
 			end,
+		},
+		{ type = "header", label = L["Cards"] },
+		{
+			type = "toggle", key = "cards.line", label = L["Thin-line cards"],
+			help = L["Bare quest and guide cards in the thin-line frames' faces. Birg turns it on."],
 		},
 	}
 end

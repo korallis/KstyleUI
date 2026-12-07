@@ -50,7 +50,6 @@ end
 
 local game
 local env, K, ns = D.New({ setup = function(e) D.Menus(e); game = Fixture(e) end })
-Load({ "KstyleUI_ActionBars/TravelData.lua" }, env)
 if not isFrames then
 	for i, entry in ipairs(ns.Settings().strip.dockModules) do entry.shown = i <= 12 end
 end

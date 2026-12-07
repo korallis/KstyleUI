@@ -433,6 +433,62 @@ do
 	clean(env, K)
 end
 
+-- A log the player stopped inside stays off for the rest of that visit; the next visit, another instance, or turning the option on again, logs again.
+do
+	local env, K = boot()
+	env.GetInstanceInfo = function() return "", env._instance[2], 0, "", 0, 0, false, env._instance[3] end
+	Q.Write(env, K, "autoLog", true)
+	env._instance = { true, "raid", 409 }
+	env.FireEvent("PLAYER_ENTERING_WORLD")
+	env.LoggingCombat(false)
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	assert(env._logging == false, "a new area in the same raid leaves the stopped log off")
+	env._instance = { true, "raid" }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	env._instance = { true, "raid", 409 }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	assert(env._logging == false, "an instance ID that cannot be read for a moment leaves the stopped log off")
+	Q.Write(env, K, "autoLogWhere", "party")
+	Q.Write(env, K, "autoLogWhere", "raid")
+	assert(env._logging == false, "changing which instances log and back, in the same raid, leaves the stopped log off")
+	env._instance = { true, "raid", 469 }
+	env.FireEvent("PLAYER_ENTERING_WORLD")
+	assert(env._logging == true, "another raid reached without leaving logs again")
+	env._instance = { true, "raid" }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	env.LoggingCombat(false)
+	env._instance = { true, "raid", 469 }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	assert(env._logging == false, "a stop made while the instance ID could not be read holds once it can")
+	env._instance = { false, "none" }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	env._instance = { true, "raid", 469 }
+	env.FireEvent("PLAYER_ENTERING_WORLD")
+	assert(env._logging == true, "the next visit logs again")
+
+	env.LoggingCombat(false)
+	Q.Write(env, K, "autoLog", false)
+	Q.Write(env, K, "autoLog", true)
+	assert(env._logging == true, "turning the option off and on again logs again")
+
+	Q.Write(env, K, "autoLog", false)
+	env._instance = { false, "none" }
+	env.FireEvent("ZONE_CHANGED_NEW_AREA")
+	Q.Write(env, K, "autoLog", true)
+	env.LoggingCombat(true)
+	env.LoggingCombat(false)
+	env._instance = { true, "raid" }
+	env.FireEvent("PLAYER_ENTERING_WORLD")
+	assert(env._logging == true, "a log stopped outside any instance does not keep the next visit from logging")
+
+	Q.Write(env, K, "autoLog", false)
+	env.LoggingCombat(true)
+	env.LoggingCombat(false)
+	Q.Write(env, K, "autoLog", true)
+	assert(env._logging == true, "a log the player stops while the option is off does not keep turning it on from logging")
+	clean(env, K)
+end
+
 -- Shift held as a movie starts keeps it, and an unrelated setting leaves a waiting skip alone.
 do
 	local env, K = boot()

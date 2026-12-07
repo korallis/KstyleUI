@@ -1,4 +1,4 @@
--- Rest.lua: two alpha-only rests through Layout, only where the player kept full alpha: the Medallions leave-combat dim of the secondary unit frames, and the clean screen, which eases the chosen panels to a rest opacity while nothing needs them and brings each back at once on hover, a target, a cast, combat, a health change, power short of full, death, the action bar grid or Layout Mode; it leaves alone a fade another owner set and never hooks another addon's frame.
+-- Rest.lua: two alpha-only rests through Layout, only where the player kept full alpha: the Medallions leave-combat dim of the secondary unit frames, and the clean screen, which eases the chosen panels to a rest opacity (a frame in both takes the lower; a panel off by default, the pet's, is left to the dim until switched on, eased back once when switched off at rest and let go at once when switched off awake, and gathered again when its frame is switched on or off while at rest, through a LayoutChanged listener held only while such a panel is on) while nothing needs them and brings each back at once on hover, a target, a cast, combat, a health change, power short of full, death, the action bar grid or Layout Mode; it leaves alone a fade another owner set and never hooks another addon's frame.
 local _, ns = ...
 
 local Layout, Effects, Tokens, Motion, Store, L = ns.Layout, ns.Effects, ns.Tokens, ns.Motion, ns.Store, ns.L
@@ -87,18 +87,20 @@ local SECTION, FADE = "Rest", "RestFade"
 local HOOK_DEPTH = 3
 
 Rest.WAKE = Tokens.Duration("hover")
-Rest.ORDER = { "actionBars", "player", "strip", "cooldowns" }
+Rest.ORDER = { "actionBars", "player", "pet", "strip", "cooldowns" }
 Rest.PANELS = {
 	actionBars = { "actionbars.bar1", "actionbars.bar2", "actionbars.bar3", "actionbars.bar4", "actionbars.bar5", "actionbars.bar6", "actionbars.pet", "actionbars.stance", "actionbars.crest", "actionbars.rail", "consumables.bar" },
 	player = { "unitframes.player", "unitframes.resource" },
+	pet = { "unitframes.pet" },
 	strip = { "databars.strip", "databars.strip2", "databars.micro", "databars.bags", "databars.xp", "databars.rep", "databars.honor" },
 	cooldowns = { "cooldowns.essential", "cooldowns.utility", "cooldowns.buffs", "cooldowns.bars", "cooldowns.custom" },
 }
-Rest.defaults = { enabled = true, alpha = 0.35, panels = { actionBars = true, player = true, strip = true, cooldowns = true } }
+Rest.defaults = { enabled = true, alpha = 0.35, panels = { actionBars = true, player = true, pet = false, strip = true, cooldowns = true } }
 
 local ROWS = {
 	actionBars = { L["Action bars"], L["Every action bar, with the Medallions slab and hub."] },
 	player = { L["Player frame"], L["Your own unit frame and class resource."] },
+	pet = { L["Pet frame"], L["Your pet's unit frame, resting with the player frame. Off, it keeps only the dim after combat."] },
 	strip = { L["Data strip"], L["The readout strip, its menus and the experience line."] },
 	cooldowns = { L["Cooldowns"], L["KstyleUI's own cooldown rows; rows the game draws itself stay as they are."] },
 }
@@ -138,13 +140,14 @@ function Rest.Quiet()
 end
 
 function Rest.Level(key)
+	local level = 1
 	if resting and secondary[key] then
-		return Rest.ALPHA
+		level = Rest.ALPHA
 	end
 	if quiet and members[key] and not hovered[panelOf[key]] then
-		return Opacity()
+		level = math.min(level, Opacity())
 	end
-	return 1
+	return level
 end
 
 local function Follow(key, duration)
@@ -158,7 +161,14 @@ local function Follow(key, duration)
 	end
 end
 
+local held = {}
+
 local function Refresh(panel, duration)
+	local on = Rest.defaults.panels[panel] ~= false or On(panel)
+	if not (on or held[panel]) then
+		return
+	end
+	held[panel] = on or nil
 	for _, key in ipairs(Rest.PANELS[panel]) do
 		Layout.RefreshAlpha(key, duration)
 		if followers[key] then
@@ -308,6 +318,55 @@ function Rest.Regather()
 	end
 end
 
+local rejoining, rejoins = false, false
+
+local function Rejoin()
+	rejoining = false
+	if not (quiet and rejoins) then
+		return
+	end
+	local before = members
+	Gather()
+	for _, panel in ipairs(Rest.ORDER) do
+		for _, key in ipairs(Rest.PANELS[panel]) do
+			if (before[key] or false) ~= (members[key] or false) then
+				Refresh(panel, 0)
+				break
+			end
+		end
+	end
+end
+
+local function Rejoins(_, key)
+	local panel = panelOf[key]
+	if quiet and not rejoining and panel and Rest.defaults.panels[panel] == false and On(panel) then
+		rejoining = true
+		C_Timer.After(0, Rejoin)
+	end
+end
+
+local function Optional()
+	for _, panel in ipairs(Rest.ORDER) do
+		if Rest.defaults.panels[panel] == false and On(panel) then
+			return true
+		end
+	end
+	return false
+end
+
+local function Rejoinable()
+	local want = Optional()
+	if want == rejoins then
+		return
+	end
+	rejoins = want
+	if want then
+		ns.Callbacks.Register("LayoutChanged", FADE, Rejoins)
+	else
+		ns.Callbacks.Unregister("LayoutChanged", FADE)
+	end
+end
+
 local function Yes(fn, ...)
 	return type(fn) == "function" and fn(...) == true
 end
@@ -453,6 +512,12 @@ function Rest.Listen()
 			ApplyAll(Rest.WAKE)
 		end
 	end
+	for panel in pairs(held) do
+		if not On(panel) then
+			held[panel] = nil
+		end
+	end
+	Rejoinable()
 end
 
 function Rest.Schema()

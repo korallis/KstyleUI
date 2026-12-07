@@ -199,6 +199,9 @@ function Profiles.Export(scope, includeLayout, extras)
 		for module in pairs(payload.settings) do
 			if not selected[module] then payload.settings[module] = nil end
 		end
+		for module in pairs(selected) do
+			payload.settings[module] = payload.settings[module] or {}
+		end
 		if includeLayout == false then payload.layout, payload.namedLayouts = {}, nil end
 		scope = "modules"
 	elseif scope == "layout" then
@@ -272,10 +275,11 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	if scope == "everything" and includeLayout == false then scope = "settings" end
 	if not selected and scope ~= "everything" and scope ~= "layout" and scope ~= "settings" and not payload.settings[scope] then return nil, L["This profile has no settings for that module."] end
 	local changes, settings, layout = {}, Copy(Store.Profile()), Copy(Store.Layout())
+	local receiving = { settings = Copy(settings), layout = Copy(layout) }
 	if scope ~= "layout" then
 		for module in pairs(settings) do
 			if scope == "everything" or scope == "settings" or scope == module or selected and selected[module] then
-				local future = Merge(Store.Defaults(module), payload.settings[module])
+				local future = Store.WithDefaults(module, payload.settings[module])
 				if not Equal(settings[module], future) then changes[#changes + 1] = module end
 				settings[module] = future
 			end
@@ -292,7 +296,7 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	if editMode then changes[#changes + 1] = L["Edit Mode"] end
 	if cooldowns then changes[#changes + 1] = L["Cooldowns per specialization"] end
 	table.sort(changes)
-	payload.settings, payload.layout, payload.specs, payload.editMode = settings, layout, specs or nil, editMode or nil
+	payload.settings, payload.layout, payload.specs, payload.editMode = Store.WithoutDefaults(settings), layout, specs or nil, editMode or nil
 	local encoded = Encode(payload)
 	local valid, err = Store.Decode(encoded)
 	if not valid then return nil, err end
@@ -300,7 +304,12 @@ function Profiles.Preview(text, scope, includeLayout, extras)
 	local scaleChanged = Store.Module("ProfileTools").scaleWarning and future
 		and ((future.uiScaleGame == true) ~= (current.uiScaleGame == true) or future.uiScaleGame ~= true and (future.uiScaleAuto ~= current.uiScaleAuto or future.uiScaleAuto == false and future.uiScale ~= current.uiScale))
 	return { text = cooldowns and Envelope("everything", encoded, nil, cooldowns) or encoded, changes = changes, summary = #changes > 0 and table.concat(changes, ", ") or L["No changes"],
-		warning = scaleChanged and L["This import changes your interface size. Review Size in General after applying."] or nil }
+		warning = scaleChanged and L["This import changes your interface size. Review Size in General after applying."] or nil, receiving = receiving }
+end
+
+function Profiles.Stale(preview)
+	local receiving = preview.receiving
+	return not (Equal(receiving.settings, Store.Profile()) and Equal(receiving.layout, Store.Layout()))
 end
 
 local function ImportEditMode(chunks, name)
@@ -347,26 +356,29 @@ local function ImportCooldowns(cooldowns, payload, target)
 	end
 end
 
+local function ImportPayload(text)
+	local payload, why, scope, _, cooldowns = Decode(text)
+	if scope and scope ~= "everything" then return Store.Decode(text) end
+	return payload, why, cooldowns
+end
+
 local import, reset = Store.Import, Store.ResetProfile
 function Store.Import(text, name, extras)
 	if not Store.IsLoaded() then return import(text, name) end
-	local payload, why, scope, _, cooldowns = Decode(text)
-	if scope == "everything" then
-		text = payload and Encode(payload)
-	elseif scope then
-		payload, why, cooldowns = Store.Decode(text)
-	end
+	local payload, why, cooldowns = ImportPayload(text)
 	if not payload then return false, why end
+	local target, err = Store.ImportName(payload, name)
+	if not target then return false, err end
 	if Store.Module("ProfileTools").backups then
-		local ok, err = Profiles.Backup(L["Before import"])
-		if not ok then return false, err end
+		local ok, reason = Profiles.Backup(L["Before import"])
+		if not ok then return false, reason end
 	end
-	local ok, target = import(text, name)
-	extras = ok and extras or {}
+	target = Store.ApplyImport(payload, target)
+	extras = extras or {}
 	for _, key in ipairs(extras.specs and payload.specs or {}) do K.Specialization.Assign(key, target) end
 	if extras.editMode and payload.editMode then ImportEditMode(payload.editMode, target) end
 	if extras.cooldowns and cooldowns then ImportCooldowns(cooldowns, payload, target) end
-	return ok, target
+	return true, target
 end
 
 local PREFS = { gameFont = "boolean", gameTextScale = { 0.8, 1.5 }, combatFont = "boolean", nameFont = "boolean", combatTextScale = { 0.8, 1.5 },

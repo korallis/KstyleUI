@@ -45,6 +45,7 @@ env.FireEvent("SPELLS_CHANGED")
 assert(queries > before and #C.selected == 0, "learning spells refreshes travel exclusions")
 spells[C.travel[1]] = C.travel[1]
 env.FireEvent("GET_ITEM_INFO_RECEIVED", C.travel[1], true)
-assert(#C.selected == 1, "loaded item metadata refreshes the affected travel exclusion")
+env.RunTimers()
+assert(#C.selected == 1, "loaded item metadata refreshes the affected travel exclusion on the next frame")
 assert(#env._errors == 0, tostring(env._errors[1]))
 print("consumables cache ok: cooldowns reuse keys/counts and bags reuse resolved travel spells")

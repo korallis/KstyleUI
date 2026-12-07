@@ -14,7 +14,6 @@ local LEVEL_MEDAL, LEVEL_FIT = 3, 7
 local TEXT_GAP = 4
 local SHEEN = { player = true, target = true }
 local DOCK, DOCK_UNDER, DOCK_SHORT, DOCK_H = { player = 1, target = -1 }, 20, 40, 16
-local HOME = { "anchor", "x", "y", "width", "height", "scale", "attachTo" }
 
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
@@ -42,13 +41,14 @@ local function Build(view)
 	view.slabLevel:SetWordWrap(false)
 	view.slabLevel:SetJustifyV("MIDDLE")
 	Muted(view, view.slabLevel)
-	view.medallion = Widgets.Medallion(view.parent)
+	view.medallion = view.medallion or Widgets.Medallion(view.parent)
 end
 
-local function Hide(view)
+local function Hide(view, keep)
 	Widgets.ShowSlice(view.slab, false)
 	if view.dock then view.dock:Hide() end
 	view.slabLevel:Hide()
+	if keep then return end
 	local m = view.medallion
 	m:Sheen(false)
 	m:LowHealth(nil)
@@ -172,21 +172,8 @@ function Slab.Caption(view)
 	NameLine(view, g)
 end
 
-local function Home(key, bar)
-	local el = K.Layout and K.Layout.Element and K.Layout.Element(key)
-	if not (el and el.settings and el.default) then return bar == true end
-	if bar and not el.frame:IsShown() then return false end
-	for _, field in ipairs(HOME) do
-		local a, b = el.settings[field], el.default[field]
-		if a ~= b and not (type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.5) then return false end
-	end
-	return true
-end
-
 local function Docked(view)
-	local bars = K.Store.Module("ActionBars") or {}
-	return DOCK[view.kind] ~= nil and view.s.fittedSlabs and K.HudStyle.Current() == "medallions" and bars.enabled ~= false and bars.crest ~= false
-		and K.Setup.Layouts.SlabJoined(bars) and bars.extraBarsApplied ~= "rows" and bars.extraBarsApplied ~= "fives" and Home(Settings.ELEMENTS[view.kind]) and Home("actionbars.bar1", true) and Home("actionbars.bar2", true) or false
+	return DOCK[view.kind] ~= nil and view.s.fittedSlabs and K.Layout.Dock.AtHome(Settings.ELEMENTS[view.kind]) == true and K.Layout.Dock.SlabOpen()
 end
 
 local function Dock(view, g)
@@ -212,7 +199,7 @@ end
 function Slab.Layout(view, g)
 	if g.form ~= "slab" then
 		if view.slab then
-			Hide(view)
+			Hide(view, g.form == "line")
 		end
 		return
 	end
@@ -254,7 +241,7 @@ function Slab.Layout(view, g)
 end
 
 function Slab.Restyle(view, form)
-	local finish = form == "slab" and "medallions" or nil
+	local finish = form == "slab" and "medallions" or form == "line" and "line" or nil
 	view.health:SetFinish(finish)
 	view.power:SetFinish(finish)
 	if form ~= "slab" then
@@ -274,7 +261,7 @@ function Slab.Restyle(view, form)
 end
 
 local function Active(view)
-	return view.form == "slab" and view.medallion ~= nil and view.geometry ~= nil and view.geometry.medal ~= nil
+	return Settings.MEDAL[view.form] == true and view.medallion ~= nil and view.geometry ~= nil and view.geometry.medal ~= nil
 end
 
 local function ClassFile(unit)
@@ -315,12 +302,14 @@ local function RingColor(view, unit)
 end
 
 function Slab.Colors(view, unit)
-	if view.form ~= "slab" then
+	if not Settings.MEDAL[view.form] then
 		return
 	end
 	local known, file = ClassFile(unit)
 	local hostile = Hostile(unit)
-	if hostile then
+	if view.form == "line" then
+		ns.Line.Colors(view, unit, hostile, known and IsPlayer(unit), file)
+	elseif hostile then
 		view.name:SetTextColor(Tokens.Color("nameHostile"))
 	elseif unit ~= "player" and known and IsPlayer(unit) then
 		view.name:SetTextColor(Theme.ClassColorForWidget(file))
@@ -407,12 +396,16 @@ function Slab.Level(view, unit)
 end
 
 function Slab.Refresh(view, unit)
-	if view.form ~= "slab" then
+	if not Settings.MEDAL[view.form] then
 		return
 	end
 	ns.Unit.Portrait(view, unit)
 	ns.Unit.HealthColor(view, unit)
 	ns.Unit.Caption(view, unit)
+	if view.form == "line" then
+		ns.Line.Health(view, unit)
+		ns.Line.Level(view, unit)
+	end
 end
 
 function Slab.FlipIn(view)

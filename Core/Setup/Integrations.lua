@@ -91,6 +91,7 @@ local LEATRIX = {
 	{ "AutomateQuests", "QoL", "autoQuests", L["Accept and turn in quests"] },
 	{ "MaxCameraZoom", "QoL", "maxCamera", L["Max camera distance"] },
 }
+local SWITCHED_OFF, ALREADY_OFF = "switchedOff", "alreadyOff"
 function Integration.Leatrix(event)
 	if not Store.IsLoaded() then return end
 	local saved = rawget(_G, "LeaPlusDB")
@@ -101,15 +102,19 @@ function Integration.Leatrix(event)
 		local value = saved[toggle]
 		local on = not Widgets.IsSecret(value) and value == "On"
 		if toggle == "CombineAddonButtons" then on = on and not Widgets.IsSecret(saved.MinimapModder) and saved.MinimapModder == "On" end
-		if on and not config.leatrix[toggle] and Store.Defaults(module) then
-			config.leatrix[toggle] = true
-			K.Options.Write(module, key, false)
-			if config.notices then
-				K.Print(string.format(L["%s is off while Leatrix Plus handles it. Turn it back on in settings to use KstyleUI."], label))
+		local mark = config.leatrix[toggle]
+		if on and mark == nil and Store.Defaults(module) then
+			local switching = K.Options.Read(module, key) ~= false
+			config.leatrix[toggle] = switching and SWITCHED_OFF or ALREADY_OFF
+			if switching then
+				K.Options.Write(module, key, false)
+				if config.notices then
+					K.Print(string.format(L["%s is off while Leatrix Plus handles it. Turn it back on in settings to use KstyleUI."], label))
+				end
 			end
-		elseif event == "PLAYER_LOGIN" and not on and config.leatrix[toggle] and Store.Defaults(module) then
+		elseif event == "PLAYER_LOGIN" and not on and mark ~= nil and Store.Defaults(module) then
 			config.leatrix[toggle] = nil
-			if K.Options.Read(module, key) == false then
+			if mark == SWITCHED_OFF and K.Options.Read(module, key) == false then
 				K.Options.Write(module, key, true)
 				if config.notices then K.Print(string.format(L["%s is back on now that Leatrix Plus no longer handles it."], label)) end
 			end

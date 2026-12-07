@@ -12,6 +12,7 @@ local function Placed(preset, built, width, height, keys)
 	K.Store.Module("Minimap").enabled = true
 	local Layouts = K.Setup.Layouts
 	Layouts.SetDockReach(built.dockReach or 0)
+	Layouts.SetDockHang(built.dockHang or 0)
 	local rw, rh = K.Layout.RootSize()
 	local positions = Layouts.PrepareFits(preset, width, height, Layouts.Enabled(preset)).layout
 	for _, key in ipairs(keys) do

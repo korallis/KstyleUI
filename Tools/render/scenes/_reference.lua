@@ -7,8 +7,10 @@
 --
 --   local Reference = dofile("Tools/render/scenes/_reference.lua")
 --   local scene = Reference.Build({ layout = "Tank" }) -- DPS by default; Tank and Healer also apply their presets
+--   local scene = Reference.Build({ layout = "Birg" }) -- Birg draws its own fixture (Reference.BIRG), not the picture
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Lumen = dofile("Tools/render/scenes/_lumen.lua")
+local Classes = dofile("Tools/render/scenes/_classes.lua")
 
 local Reference = {}
 
@@ -169,6 +171,47 @@ Reference.LIVE = {
 	},
 }
 
+-- BIRG is the state the Birg preset renders in place of the owner's picture: the reference screenshots' level 36 hunter
+-- (Thessaly, pet Bristleback) in a fight with an elite beast that targets them back, in a party of five, two utility
+-- spells cooling in the tray, two of the hunter's debuffs on the target and the beast's screech on the player. Build
+-- copies state over the picture's state and unsets each key in clear, which a field copy cannot unset: buffRow so
+-- the corner buffs are the hunter's, meterSpells so the meter lists the party.
+Reference.BIRG = {
+	class = "HUNTER",
+	utility = { { "Feign Death", 132293, { 30, 19 } }, { "Freezing Trap", 135834, { 15, 9 } }, { "Disengage", 132294 }, { "Scare Beast", 132118 } },
+	state = {
+		player = { level = 36, health = 2613, healthMax = 3350, power = 1480, powerMax = 2210 },
+		target = {
+			name = "Bloodtalon Matriarch", level = 38, classification = "elite", health = 3720, healthMax = 6000,
+			power = 0, powerMax = 0, powerType = 0, powerToken = "MANA", reaction = 2, canAttack = true, creature = "Beast",
+			-- A short cast name: the thin line frame's 176-wide target cast bar gives its timer the room first, so a name as
+			-- long as Terrifying Screech is cut (NOTES step 25's report; UnitFrames owns the bar).
+			cast = { name = "Screech", texture = 136184, start = 9000, finish = 12500, spellID = 4321 },
+		},
+		targetAuras = { { 132204, "12s" }, { 132212, "1m" } },
+		ownTargetAuras = true,
+		debuffRow = { { "Terrifying Screech", 136184, "4s" } },
+		targetTarget = true,
+		combat = true,
+		role = "DAMAGER",
+		party = Lumen.PARTY.combat,
+		damage = {
+			{ "Thessaly", "HUNTER", 1820 }, { "Khont", "ROGUE", 1540 }, { "Mira", "MAGE", 1310 }, { "Trolly", "PRIEST", 420 },
+			{ "Leduc", "PALADIN", 260 },
+		},
+		meterSolo = false,
+		slots = {},
+		quests = Lumen.QUESTS,
+		chatLines = {
+			{ "CHAT_MSG_PARTY", "matriarch next, pull her to the hill", { sender = "Leduc", guid = "Player-1-0003", color = { 0.67, 0.67, 1 } } },
+			{ "CHAT_MSG_COMBAT_XP_GAIN", "Bloodtalon Scythemaw dies, you gain 312 experience." },
+			{ "CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:5784::::::::36:::::|h[Slimy Murloc Scale]|h|r." },
+			{ "CHAT_MSG_SYSTEM", "Your pet Bristleback is now level 37.", SYSTEM },
+		},
+	},
+	clear = { "buffRow", "meterSpells" },
+}
+
 local function sceneWidth()
 	local screen = Reference.SCREEN
 	return screen.width * 1080 / screen.height
@@ -198,6 +241,21 @@ function Reference.SeatPlates(plates, width)
 		seated[i] = copy
 	end
 	return seated
+end
+
+-- BirgPlates(width, rested) -> the Birg fixture's three plates over the axis, scene units: two scythemaws either side
+-- and the matriarch in the middle, casting unless the screen is at rest (then no plate is the target).
+function Reference.BirgPlates(width, rested)
+	local plates = {
+		{ unit = { name = "Bloodtalon Scythemaw", level = 37, health = 1180, maxHealth = 1480, reaction = 2, canAttack = true }, x = width / 2 - 150, y = 250 },
+		{ unit = { name = "Bloodtalon Matriarch", level = 38, health = 3720, maxHealth = 6000, reaction = 2, canAttack = true }, x = width / 2, y = 300 },
+		{ unit = { name = "Bloodtalon Scythemaw", level = 36, health = 1400, maxHealth = 1400, reaction = 2, canAttack = true }, x = width / 2 + 190, y = 340 },
+	}
+	if not rested then
+		plates[2].target = true
+		plates[2].cast = { name = "Terrifying Screech", texture = 136184, share = 0.3 }
+	end
+	return plates
 end
 
 -- SeatAround(plates, left, right, top, bottom) -> a copy of the fixture plates with each plate whose name or bar
@@ -247,8 +305,11 @@ function Reference.SeatTank(built, plates, rect)
 	return Reference.SeatAround(plates, x, x + w, y - 16, y + h + 16)
 end
 
--- Build(opts) -> the merged scene on the owner's screen after Setup.Apply; opts.layout is DPS, Tank or Healer,
+-- Build(opts) -> the merged scene on the owner's screen after Setup.Apply; opts.layout is DPS, Tank, Healer or Birg,
 -- opts.modules, when given, names the only modules drawn, and opts.live draws the live session's story rail (LIVE).
+-- opts.rest draws Birg's fixture at rest: RENDER_REST=rest unless the process sets RENDER_REST itself, so the clean
+-- screen is driven (scenes/_rest.lua) and every tween settled, as the rest render draws it; opts.inspect(built, envOf)
+-- is handed every module's build and its environment's lookup before the merge, for tests that measure across modules.
 Reference.GROUP_DAMAGE = {
 	party = {
 		{ "Korallis", "SHAMAN", 1284 }, { "Leduc", "PALADIN", 1102 }, { "Brannoc", "ROGUE", 968 }, { "Ilyra", "MAGE", 655 },
@@ -272,7 +333,12 @@ function Reference.Build(opts)
 	opts = opts or {}
 	local style = os.getenv("RENDER_HUD_STYLE") or "Medallions"
 	local layout = opts.layout or "DPS"
-	assert(layout == "DPS" or layout == "Tank" or layout == "Healer", "reference layout must be DPS, Tank or Healer")
+	assert(layout == "DPS" or layout == "Tank" or layout == "Healer" or layout == "Birg", "reference layout must be DPS, Tank, Healer or Birg")
+	local birg = layout == "Birg"
+	local previousRest = rawget(_G, "RENDER_REST")
+	if opts.rest == true and (os.getenv("RENDER_REST") or "") == "" then rawset(_G, "RENDER_REST", "rest") end
+	local rest = rawget(_G, "RENDER_REST") or os.getenv("RENDER_REST")
+	local rested = opts.rest == true or rest == "rest" or rest == "hover"
 	local previous, previousMeter = rawget(_G, "RENDER_SCREEN"), rawget(_G, "RENDER_METER_CHOICE")
 	rawset(_G, "RENDER_SCREEN", Reference.SCREEN)
 	rawset(_G, "RENDER_METER_CHOICE", opts.meterChoice or previousMeter)
@@ -282,9 +348,36 @@ function Reference.Build(opts)
 			state[k] = v
 		end
 		state.meterSecret = opts.meterSecret == true
-		local rest = os.getenv("RENDER_REST")
+		if birg then
+			local B = Reference.BIRG
+			for k, v in pairs(B.state) do
+				state[k] = v
+			end
+			for _, k in ipairs(B.clear) do
+				state[k] = nil
+			end
+			state.spec = {}
+			for k, v in pairs(select(2, Classes.Get(B.class))) do
+				state.spec[k] = v
+			end
+			state.spec.utility = B.utility
+			state.game = {}
+			for k, v in pairs(Reference.STATE.game) do
+				state.game[k] = v
+			end
+			state.game.level, state.game.xp, state.game.xpMax, state.game.rested = 36, tonumber(os.getenv("RENDER_XP") or "") or 5200, 26400, 0
+		end
 		if rest == "rest" or rest == "hover" then
 			state.target, state.targetAuras, state.playerCast = false, nil, false
+		end
+		-- At rest Birg's fight is over: no target, cast or target of target, out of combat, every spell ready. That takes
+		-- the essential row too: Birg's bundle overflows the spells past its four columns into the tray, which shows
+		-- what cools (utility.onlyCooling), so Rapid Fire still cooling would stand in the clean screen's empty tray.
+		if birg and rested then
+			state.target, state.targetAuras, state.playerCast, state.combat, state.targetTarget = false, nil, false, false, nil
+			local spec = select(2, Classes.Get(Reference.BIRG.class))
+			state.spec.utility, state.spec.essential = spec.utility, {}
+			for i, entry in ipairs(spec.essential) do state.spec.essential[i] = { entry[1], entry[2] } end
 		end
 		if os.getenv("RENDER_EXTRA_BARS") and os.getenv("RENDER_EXTRA_BARS") ~= "off" then
 			state.slots = {}
@@ -297,6 +390,8 @@ function Reference.Build(opts)
 		end
 		if layout == "Healer" then
 			state.plates = Reference.SeatPlates(state.plates, sceneWidth())
+		elseif birg then
+			state.plates = Reference.BirgPlates(sceneWidth(), rested)
 		end
 		if opts.live or os.getenv("RENDER_STORY") == "live" then
 			state.guide, state.quests = Reference.LIVE.guide, Reference.LIVE.quests
@@ -307,8 +402,10 @@ function Reference.Build(opts)
 		local modules = { "nameplates", "chat", "minimap", "auras", "databars", "tracker", "meters", "unitframes", "actionbars", "cooldowns", "lootfeed" }
 		if layout ~= "DPS" then
 			modules[#modules + 1] = "groupframes"
-			state.party = Lumen.PARTY.questing
-			state.role = layout == "Tank" and "TANK" or "HEALER"
+			if not birg then
+				state.party = Lumen.PARTY.questing
+				state.role = layout == "Tank" and "TANK" or "HEALER"
+			end
 		end
 		if layout == "Tank" then
 			state.meterSolo = false
@@ -328,13 +425,15 @@ function Reference.Build(opts)
 		if opts.meterChoice then
 			state.followRole, state.role = true, "DAMAGER"
 			if opts.meterChoice == "both" then
+				local spec = state.spec
 				state.spec = {}
-				for key, value in pairs(Reference.STATE.spec) do state.spec[key] = value end
+				for key, value in pairs(spec) do state.spec[key] = value end
 				state.spec.bars = { { "Lightning Shield", 136048, { 600, 420 } }, { "Strength of Earth Totem", 136023, { 120, 80 } } }
 			end
 		end
 		return Lumen.Build("questing", {
-			class = opts.class or "SHAMAN",
+			class = opts.class or (birg and Reference.BIRG.class) or "SHAMAN",
+			inspect = opts.inspect,
 			settings = os.getenv("RENDER_COMBAT_LEGACY") == "1" and {
 				UnitFrames = { player = { powerText = "legacy", powerSeparate = false }, target = { percentLead = false } },
 				Nameplates = { cast = { showName = false, combatCues = false, nameBelow = false, textSize = 13 }, debuffs = { size = style == "Medallions" and 17 or 29, textSize = style == "Medallions" and 10 or 13, showTime = false, readableText = false, expiring = 0 } },
@@ -359,11 +458,17 @@ function Reference.Build(opts)
 	end)
 	rawset(_G, "RENDER_SCREEN", previous)
 	rawset(_G, "RENDER_METER_CHOICE", previousMeter)
+	rawset(_G, "RENDER_REST", previousRest)
 	if not ok then
 		error(scene, 0)
 	end
-	scene.log[#scene.log + 1] = "reference: the owner's picture of 2026-11-09 on his " .. Reference.SCREEN.width .. " by " .. Reference.SCREEN.height .. " screen"
-		.. ", the " .. layout .. " preset through Setup.Apply"
+	if birg then
+		scene.log[#scene.log + 1] = "reference: Birg's fixture, the level 36 hunter Thessaly " .. (rested and "at rest" or "fighting the Bloodtalon Matriarch")
+			.. " on the " .. Reference.SCREEN.width .. " by " .. Reference.SCREEN.height .. " screen, the Birg preset and its settings bundle through Setup.Apply"
+	else
+		scene.log[#scene.log + 1] = "reference: the owner's picture of 2026-11-09 on his " .. Reference.SCREEN.width .. " by " .. Reference.SCREEN.height .. " screen"
+			.. ", the " .. layout .. " preset through Setup.Apply"
+	end
 	return scene
 end
 

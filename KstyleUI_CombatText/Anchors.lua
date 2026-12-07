@@ -26,6 +26,7 @@ local MAX_PARTY, MAX_RAID, MAX_BOSS, MAX_NAMEPLATES = 4, 40, 5, 40
 local NAMEPLATES_MODULE = "Nameplates"
 
 local byUnit = {}
+local unbound = {}
 local emitters = setmetatable({}, { __mode = "k" })
 local GROUP_TOKENS = {}
 local NAMEPLATES = {}
@@ -97,6 +98,10 @@ local function Emitter(frame, kind, pool)
 end
 
 local function Add(unit, emitter)
+	unbound[emitter] = nil
+	if emitter.unit and emitter.unit ~= unit then
+		Display.Clear(emitter)
+	end
 	emitter.unit = unit
 	local list = byUnit[unit]
 	if not list then
@@ -152,14 +157,26 @@ function Anchors.Setup(fieldEmitter, pool)
 	state.field, state.pool = fieldEmitter, pool
 end
 
-function Anchors.Rebuild(cfg)
-	state.cfg = cfg
-	state.pending = false
+local function Unbind()
 	for _, list in pairs(byUnit) do
 		for i = #list, 1, -1 do
+			if list[i].kind == "group" then unbound[list[i]] = true end
 			list[i] = nil
 		end
 	end
+end
+
+local function ClearUnbound()
+	for emitter in pairs(unbound) do
+		Display.Clear(emitter)
+		emitter.unit, unbound[emitter] = nil, nil
+	end
+end
+
+function Anchors.Rebuild(cfg)
+	state.cfg = cfg
+	state.pending = false
+	Unbind()
 	local counts = state.counts
 	counts.unit, counts.group = 0, 0
 	local units = cfg.units
@@ -179,6 +196,7 @@ function Anchors.Rebuild(cfg)
 			end
 		end
 	end
+	ClearUnbound()
 	local fieldUsed = units.player and state.field and not onPlayerFrame
 	if fieldUsed then
 		Add("player", state.field)

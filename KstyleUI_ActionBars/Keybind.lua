@@ -1,4 +1,4 @@
--- Keybind.lua: hover overlays edit a pending set of real game bindings; only Save writes them, so combat and Discard leave the player's bindings intact.
+-- Keybind.lua: hover overlays edit a pending set of real game bindings; only Save writes them, so combat and Discard leave the player's bindings intact; while it or Blizzard's Quick Keybind mode is open, faded bars show.
 local _, ns = ...
 
 local K = KstyleUI
@@ -8,10 +8,34 @@ ns.Keybind = Mode
 local OWNER = "ActionBarsKeybind"
 local MOUSE = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
 local MODIFIER = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true, SHIFT = true, CTRL = true, ALT = true, META = true }
+local QUICK_ON, QUICK_OFF = "QuickKeybindFrame.QuickKeybindModeEnabled", "QuickKeybindFrame.QuickKeybindModeDisabled"
 
 local function Message(text)
 	K.Print(text)
 end
+
+function Mode.Binding()
+	return Mode.active == true or Mode.quick == true
+end
+
+local function Reveal()
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar then bar:RefreshFade() end
+	end
+	ns.Consumables:RefreshFade()
+end
+
+local function Quick(_, on)
+	on = on == true
+	if Mode.quick ~= on then
+		Mode.quick = on
+		Reveal()
+	end
+end
+
+local function QuickOn(owner) Quick(owner, true) end
+local function QuickOff(owner) Quick(owner, false) end
 
 local function Keys(command)
 	local keys, seen = {}, {}
@@ -67,20 +91,25 @@ local function Select(overlay)
 	Mode.Refresh()
 end
 
-function Mode.Exit()
-	Mode.active = false
+local function Repaint()
 	for _, list in ipairs({ ns.actionButtons, ns.petButtons, ns.stanceButtons }) do
 		for _, button in ipairs(list) do ns.Button.UpdateAlpha(button) end
 	end
+end
+
+function Mode.Exit()
+	Mode.active = false
+	K.Call(Repaint)
 	Mode.selected, Mode.pending = nil, nil
-	if Mode.confirmation then Mode.confirmation:Close(); Mode.confirmation = nil end
+	if Mode.confirmation then K.Call(Mode.confirmation.Close, Mode.confirmation); Mode.confirmation = nil end
 	Mode.confirmed = nil
 	K.Events.UnregisterAll(OWNER)
-	for _, overlay in pairs(Mode.overlays) do overlay:Hide() end
+	for _, overlay in pairs(Mode.overlays) do K.Call(overlay.Hide, overlay) end
 	if Mode.panel then
 		Mode.panel:EnableKeyboard(false)
 		Mode.panel:Hide()
 	end
+	Reveal()
 end
 
 local function Combat()
@@ -224,6 +253,7 @@ function Mode.Enter()
 	for _, list in ipairs({ ns.actionButtons, ns.petButtons, ns.stanceButtons }) do
 		for _, button in ipairs(list) do ns.Button.UpdateAlpha(button) end
 	end
+	Reveal()
 	local set = GetCurrentBindingSet()
 	Mode.bindingSet = not ns.IsSecret(set) and set == 2 and 2 or 1
 	Mode.initialSet = Mode.bindingSet
@@ -268,4 +298,21 @@ function Mode.Enable()
 	SLASH_KSTYLEKB2 = kb and bb and "/bb" or nil
 	SlashCmdList.KSTYLEKB = Mode.Enter
 	if not kb then Message(L["Another addon owns /kb. Use /kstyle kb to bind KstyleUI buttons."]) end
+	local registry = EventRegistry
+	if type(registry) == "table" and type(registry.RegisterCallback) == "function" then
+		registry:RegisterCallback(QUICK_ON, QuickOn, Mode)
+		registry:RegisterCallback(QUICK_OFF, QuickOff, Mode)
+	end
+	Mode.quick = false
+	Quick(Mode, ns.KeybindMode())
+end
+
+function Mode.Disable()
+	K.Call(Mode.Exit)
+	local registry = EventRegistry
+	if type(registry) == "table" and type(registry.UnregisterCallback) == "function" then
+		registry:UnregisterCallback(QUICK_ON, Mode)
+		registry:UnregisterCallback(QUICK_OFF, Mode)
+	end
+	Mode.quick = false
 end

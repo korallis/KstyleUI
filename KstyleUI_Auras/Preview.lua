@@ -64,7 +64,7 @@ function Preview.Build(...)
 		local function snap(units)
 			return Widgets.Snap(canvas, units)
 		end
-		local ctx = { group = group, timer = timer, count = count, icon = snap(group.iconSize), edge = edge, iconZoom = Model.IconZoom(Settings()), rule = ns.Panel.RuleFormatter(timer) }
+		local ctx = { group = group, timer = timer, count = count, icon = snap(group.iconSize), edge = edge, iconZoom = Model.IconZoom(Settings()), rule = ns.Row.RuleFormatter(timer) }
 		ctx.width, ctx.height = Model.ElementSize(group, timer, snap)
 		ctx.spacing, ctx.rowSpacing = Model.Gaps(group, timer, snap)
 		return ctx
@@ -178,11 +178,13 @@ function Preview.Build(...)
 		end
 		for _, item in ipairs(boxes) do
 			local box, entries, name = item[1], item[2], item[3]
-			local group = Fit(Model.Group(settings, name), timer, available)
+			local raw = Model.Group(settings, name)
+			local rowTimer = Model.RowTimer(raw, timer)
+			local group = Fit(raw, rowTimer, available)
 			box:SetShown(group.enabled)
 			if group.enabled then
 				local r, g, b = Tokens.Color("black")
-				local ctx = Context(frame.canvas, group, timer, count, { r, g, b, 1 })
+				local ctx = Context(frame.canvas, group, rowTimer, count, { r, g, b, 1 })
 				for _, entry in ipairs(entries) do
 					StyleSample(entry, ctx)
 				end

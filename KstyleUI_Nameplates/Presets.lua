@@ -91,7 +91,7 @@ function Presets.Apply(name)
 	if name == "lumen" then
 		Settings.Schema()
 		for key in pairs(Settings.rows) do
-			if key ~= "preset" and key ~= "personalResource" and not touched[key] and not key:find("^cvars%.") then
+			if key ~= "preset" and key ~= "personalResource" and key ~= "lineBars" and not touched[key] and not key:find("^cvars%.") then
 				Write(key, Default(key))
 			end
 		end
@@ -114,7 +114,7 @@ function Presets.OnSetting(_, module, key)
 		elseif slim then
 			K.Options.Write(MODULE, "health.height", ns.Medallions.HEIGHT)
 		end
-	elseif key ~= "enabled" and key ~= "personalResource" and not key:find("^cvars%.") and Settings.Get("preset") ~= "custom"
+	elseif key ~= "enabled" and key ~= "personalResource" and key ~= "lineBars" and not key:find("^cvars%.") and Settings.Get("preset") ~= "custom"
 		and not K.HudStyle.looking then
 		Presets.applying = true
 		K.Options.Write(MODULE, "preset", "custom")

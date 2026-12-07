@@ -56,9 +56,7 @@ end
 
 local CLOSERS = { H = true, T = "|t", A = "|a", K = "|k" }
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = ns.IsSecret
 Format.IsSecret = IsSecret
 
 local function IsText(v)

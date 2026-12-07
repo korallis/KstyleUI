@@ -246,5 +246,7 @@ end
 
 function Stamps.Stop()
 	state.active = false
+	K.Events.Unregister(ns.NAME, "CVAR_UPDATE")
+	K.Events.Unregister(ns.NAME, "VARIABLES_LOADED")
 	Stamps.Schedule()
 end

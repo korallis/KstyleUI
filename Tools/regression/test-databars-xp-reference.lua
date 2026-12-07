@@ -131,4 +131,9 @@ if not isFrames then
 	eq(K.ErrorCount(), 0, "no caught errors under Frames")
 end
 
+for i = 1, 4 do
+	local layer = xp.fill.glass and xp.fill.glass[i]
+	assert(not (layer and layer:IsVisible()) or layer:IsRectValid(), "the XP fill's glass layer " .. i .. " draws at login: a layer placed while hidden reads IsRectValid false in game")
+end
+
 print("databars XP reference ok")

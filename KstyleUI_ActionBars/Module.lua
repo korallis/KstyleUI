@@ -290,7 +290,7 @@ local function OnLayoutMode()
 	if on ~= ns.layout then
 		ns.layout = on
 		RefreshShown()
-		if ns.Consumables.header then ns.Consumables:RefreshFade() end
+		ns.Consumables:RefreshFade()
 	end
 end
 
@@ -508,6 +508,18 @@ local function OnLayout(_, key, reason)
 	end
 end
 
+local function ReadSpecials()
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar and def.kind == "action" then bar:ReadSpecial() end
+	end
+end
+
+local function OnSpecialBar()
+	ns.Vehicle.Update()
+	ReadSpecials()
+end
+
 local EVENTS = {
 	PLAYER_ENTERING_WORLD = UpdateAll,
 	GET_ITEM_INFO_RECEIVED = ns.Button.ItemInfoReceived,
@@ -559,10 +571,11 @@ local EVENTS = {
 	LEARNED_SPELL_IN_SKILL_LINE = OnLearned,
 	SPELL_DATA_LOAD_RESULT = OnSpellLoaded,
 	SPELL_FLYOUT_UPDATE = ns.Flyout.QueueRefresh,
-	VEHICLE_UPDATE = ns.Vehicle.Update,
-	UPDATE_BONUS_ACTIONBAR = ns.Vehicle.Update,
-	UPDATE_OVERRIDE_ACTIONBAR = ns.Vehicle.Update,
-	UPDATE_VEHICLE_ACTIONBAR = ns.Vehicle.Update,
+	VEHICLE_UPDATE = OnSpecialBar,
+	UPDATE_BONUS_ACTIONBAR = OnSpecialBar,
+	UPDATE_OVERRIDE_ACTIONBAR = OnSpecialBar,
+	UPDATE_VEHICLE_ACTIONBAR = OnSpecialBar,
+	ACTIONBAR_PAGE_CHANGED = ReadSpecials,
 }
 
 local function Enable()
@@ -582,8 +595,8 @@ local function Enable()
 	end
 	Events.RegisterUnit(MODULE, "UNIT_PET", UpdatePets, "player")
 	Events.RegisterUnit(MODULE, "UNIT_FLAGS", UpdatePets, "pet")
-	Events.RegisterUnit(MODULE, "UNIT_ENTERED_VEHICLE", ns.Vehicle.Update, "player")
-	Events.RegisterUnit(MODULE, "UNIT_EXITED_VEHICLE", ns.Vehicle.Update, "player")
+	Events.RegisterUnit(MODULE, "UNIT_ENTERED_VEHICLE", OnSpecialBar, "player")
+	Events.RegisterUnit(MODULE, "UNIT_EXITED_VEHICLE", OnSpecialBar, "player")
 	K.Callbacks.Register("SettingChanged", MODULE, OnSetting)
 	K.Callbacks.Register("ProfileChanged", MODULE, OnProfile)
 	K.Callbacks.Register("ThemeChanged", MODULE, RefreshVisuals)
@@ -608,32 +621,45 @@ local function Enable()
 	ns.StylePossess()
 	UpdateAll()
 	ns.Slab.Enable()
-	ns.CrestShow.SetEnabled(true)
+	K.Call(ns.CrestShow.SetEnabled, true)
 	if ns.SettleJoin() then ApplyAll() end
-	ns.Totems.SetEnabled(true)
+	K.Call(ns.Totems.SetEnabled, true)
 	ns.enabling = false
 	ns.Keybind.Enable()
 	ns.Consumables.Enable()
 	ns.Log("running for class " .. tostring(ns.class) .. (ns.gamepad and " in gamepad mode: the bars stay hidden" or "") .. "; Blizzard's keyboard bars are hidden through Safe")
 end
 
-local function Disable()
-	ns.Keybind.Exit()
-	ns.enabling = false
-	ns.running = false
-	ns.Consumables.Disable()
-	ApplyAll()
+local function RetireBars()
 	for _, def in ipairs(ns.BARS) do
 		local bar = ns.bars[def.key]
 		if bar then
-			bar:Release()
+			K.Call(bar.Conceal, bar)
 		end
 	end
-	ns.Flyout.Close()
-	ns.Totems.SetEnabled(false)
-	ns.CrestShow.SetEnabled(false)
-	ns.Slab.Disable()
-	ns.Ranks.Stop()
+	K.Call(ns.ApplyBindings)
+	K.Call(ns.Vehicle.Update)
+end
+
+local function Disable()
+	K.Call(ns.Keybind.Disable)
+	ns.enabling = false
+	ns.running = false
+	K.Call(ns.Consumables.Disable)
+	if not K.Call(ApplyAll) then
+		RetireBars()
+	end
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar then
+			K.Call(bar.Release, bar)
+		end
+	end
+	K.Call(ns.Flyout.Close)
+	K.Call(ns.Totems.SetEnabled, false)
+	K.Call(ns.CrestShow.SetEnabled, false)
+	K.Call(ns.Slab.Disable)
+	K.Call(ns.Ranks.Stop)
 	ns.RestoreBlizzard()
 	gridShown.action, gridShown.pet, ns.grid, ns.layout = false, false, 0, false
 end

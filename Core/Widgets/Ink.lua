@@ -1,4 +1,4 @@
--- Ink.lua: linearised fill contrast, a feathered backing for text over the world, and a one-texture soft halo behind world names.
+-- Ink.lua: linearised fill contrast, a feathered backing for text over the world, a bare card (its chrome hidden, the same feathered backing behind the card's whole box), and a one-texture soft halo behind world names.
 local _, ns = ...
 local Widgets, Tokens = ns.Widgets, ns.Tokens
 
@@ -53,6 +53,55 @@ function Widgets.TextScrim(text, shown)
 			Widgets.LayoutSlice(slice, text, 8, 4, 0, text, 6)
 		end
 	end
+end
+
+local BARE_ALPHA, BARE_CORNER, BARE_OUTSET = 0.45, 16, 6
+
+local function BareShown(owner)
+	if not owner.bareStale then return end
+	owner.bareStale = nil
+	if owner.bareOn and owner.bareScrim then
+		Widgets.ReanchorSlice(owner.bareScrim)
+	end
+end
+
+local function BareLaid(owner)
+	local shown = owner:IsVisible()
+	if not Widgets.IsSecret(shown) and shown == true then return end
+	owner.bareStale = true
+	if not owner.bareHooked and type(owner.HookScript) == "function" then
+		owner.bareHooked = true
+		owner:HookScript("OnShow", BareShown)
+	end
+end
+
+function Widgets.Bare(owner, chrome, on)
+	on = on and true or false
+	if owner.bareOn == on then
+		if on and owner.bareScrim then
+			Widgets.LayoutSlice(owner.bareScrim, owner, BARE_CORNER, BARE_OUTSET, 0)
+			BareLaid(owner)
+		end
+		return on
+	end
+	if chrome then
+		chrome:SetShown(not on)
+	end
+	local slice = owner.bareScrim
+	if not slice and on then
+		slice = Widgets.NineSlice(owner, "shadow", "BACKGROUND", -1)
+		owner.bareScrim = slice
+		Widgets.ColorSlice(slice, Widgets.Rgba("black", BARE_ALPHA))
+	end
+	owner.bareOn = on
+	if slice then
+		Widgets.ShowSlice(slice, on)
+		if on then
+			Widgets.LayoutSlice(slice, owner, BARE_CORNER, BARE_OUTSET, 0)
+			BareLaid(owner)
+		end
+	end
+	return on
 end
 
 local HALO_PAD_X, HALO_PAD_Y = 6, 4

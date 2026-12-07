@@ -24,6 +24,12 @@ local followups = batch == "4" and {
 	Tooltips = { { "playerTitles", false } },
 	QoL = { { "coinIcons", true }, { "skipCinematics", true }, { "skipDelay", 5 } },
 }
+if followup and not followups[module] then
+	local named = {}
+	for name in pairs(followups) do named[#named + 1] = name end
+	table.sort(named)
+	error("RENDER_SHELL_FOLLOWUP=" .. batch .. " has no " .. module .. " switches; set RENDER_SHELL_MODULE to " .. table.concat(named, ", "), 0)
+end
 if unitTip and os.getenv("RENDER_BUFF_SIDE") then table.insert(followups.Tooltips, { "buffs.position", os.getenv("RENDER_BUFF_SIDE") }) end
 -- RENDER_MINIMAP_R1 switches on a minimap EllesmereUI parity round: a moves and adds caption readouts, b restyles the column and drawer,
 -- c (round 2) adds the compartment button, an addon button in the column and the micro menu; d shows the same with a larger tooltip.

@@ -47,6 +47,7 @@ local FADE_RANGE = { 0, 1, 0.05 }
 local TENTHS_RANGE = { 1, 60, 1 }
 local SWING_RANGE = { 0.1, 2, 0.1 }
 local ESSENTIAL_TIMER_RANGE = { 6, 32, 0.5 }
+local CENTRE_GAP = { 0, 400, 1 }
 local BAR_RANGE = {
 	width = { 80, 400, 1 },
 	iconZoom = { 0, 0.2, 0.01 },
@@ -73,7 +74,7 @@ local MAX_RULE = 240
 local CUSTOM_RANGE = { count = { 1, 12, 1 }, shiftY = { -50, 50, 1 } }
 local SHIFT = { [""] = true, up = true, down = true }
 local MAX_NAME = 40
-local BAR_FLAGS = { "reverse", "icon", "name", "timer", "inactive", "showCount", "fillUp", "smooth", "spark", "nameWrap", "decimals", "cdSmooth", "hashLines", "chargeShade" }
+local BAR_FLAGS = { "reverse", "icon", "name", "timer", "inactive", "showCount", "fillUp", "smooth", "spark", "nameWrap", "decimals", "cdSmooth", "hashLines", "chargeShade", "line" }
 
 local PATH = { auto = true, mirror = true, reskin = true }
 local GROWTH = { center = true, right = true, left = true, rightAligned = true }
@@ -131,6 +132,10 @@ local noRules = {}
 for _, key in ipairs(RULES) do noRules[key] = "" end
 
 local essential = IconDefaults(36.7, ESSENTIAL_TIMER, ESSENTIAL_COUNT, true, 4.6)
+essential.centreGap = 0
+local utility = IconDefaults(BUTTON, UTILITY_TIMER, UTILITY_COUNT, true, GAP, UTILITY_COLUMNS)
+utility.onlyCooling = false
+utility.frame = false
 local buffs = IconDefaults(27.6, 9, 9, false, 3.4)
 buffs.growth = "rightAligned"
 
@@ -172,7 +177,7 @@ Settings.defaults = {
 	focusReminder = false,
 	rules = noRules,
 	essential = essential,
-	utility = IconDefaults(BUTTON, UTILITY_TIMER, UTILITY_COUNT, true, GAP, UTILITY_COLUMNS),
+	utility = utility,
 	buffs = buffs,
 	bars = {
 		width = BAR_WIDTH,
@@ -207,6 +212,7 @@ Settings.defaults = {
 		lineColor = { r = blackR, g = blackG, b = blackB },
 		chargeShade = false,
 		shadeAlpha = 0.5,
+		line = false,
 	},
 	custom = { name = "", count = 2, autoAdd = false, shift = "", shiftY = 0 },
 }
@@ -280,6 +286,14 @@ function Settings.Schema()
 		return not ns.Path.Restyles(group, settings.path) and ns.Path.Get(group) ~= "reskin"
 	end
 
+	local function Splits(settings)
+		return K.HudStyle.Current() == "medallions" and not (type(settings.essential) == "table" and settings.essential.vertical == true)
+	end
+
+	local function Framed(settings)
+		return K.HudStyle.Current() == "medallions" and not (type(settings.utility) == "table" and settings.utility.vertical == true)
+	end
+
 	local function Custom(key)
 		return function(settings) return settings[key] == "custom" end
 	end
@@ -324,6 +338,14 @@ function Settings.Schema()
 		Add(schema, Slider(group, "rows", L["Rows"], L["How many rows the group may use."], ICON_RANGE))
 		Add(schema, { type = "dropdown", key = group .. ".growth", label = L["Growth"], help = L["Where a short row starts."], options = GROWTH_OPTIONS })
 		Add(schema, { type = "dropdown", key = group .. ".wrap", label = L["Wrap"], help = L["Whether extra rows go below or above the first."], options = WRAP_OPTIONS })
+		if group == "essential" then
+			Add(schema, { type = "slider", key = "essential.centreGap", label = L["Centre gap"], help = L["Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row."], min = CENTRE_GAP[1], max = CENTRE_GAP[2], step = CENTRE_GAP[3], showWhen = Splits })
+		elseif group == "utility" then
+			Add(schema, Toggle(group, "onlyCooling", L["Only while cooling"], L["Shows a spell only while it cools or recharges; the rest take no place."]), group)
+			local frame = Toggle(group, "frame", L["Tray frame"], L["In Medallions, draws a dark tray with a forged cap at each end behind this row."])
+			frame.showWhen = Framed
+			Add(schema, frame, group)
+		end
 		Add(schema, Toggle(group, "timer", L["Timers"], L["Show the seconds left on each icon."]))
 		Add(schema, Toggle(group, "swipe", L["Duration swipe"], L["Show the shaded duration sweep on each icon."]))
 		Add(schema, Toggle(group, "showCount", L["Show charges and stacks"], L["Show charge or application counts on this group."]))
@@ -426,6 +448,7 @@ function Settings.Schema()
 		Add(schema, { type = "dropdown", key = "bars.growth", label = L["Growth"], help = L["Whether new bars stack upward or downward."], options = BAR_GROWTH_OPTIONS })
 		K.Widgets.BarRows(schema, "bars", { options = COLOR_SOURCE_OPTIONS, custom = IsCustomBar, height = BAR_RANGE.height })
 		Add(schema, { type = "dropdown", key = "bars.orientation", label = L["Orientation"], help = L["Whether the fill runs across or up the bar."], options = ORIENTATION_OPTIONS })
+		Add(schema, { type = "toggle", key = "bars.line", label = L["Thin-line bars"], help = L["Across bars tall enough become 2-unit lines with the name and time under them, like cast bars."] })
 		Add(schema, Toggle(group, "reverse", L["Reverse fill"], L["Drain the fill from the other end."]))
 		Add(schema, Toggle(group, "icon", L["Icon"], L["Show the buff's icon at the start of the bar."]))
 		Add(schema, Slider(group, "iconZoom", L["Icon zoom"], L["How much of the icon's edge is cropped."], BAR_RANGE))
@@ -649,8 +672,9 @@ function Settings.Read()
 	for _, group in ipairs(ICON_GROUPS) do
 		ReadIcons(current[group], saved[group], defaults[group], group)
 		if COOLDOWN_GROUPS[group] then
-			local _, _, columns, rows = Layouts.CooldownGrid("cooldowns." .. group, K.HudStyle.Current())
-			current[group].columns, current[group].rows = columns, rows
+			local _, _, columns, rows, centre, framed = Layouts.CooldownGrid("cooldowns." .. group, K.HudStyle.Current())
+			current[group].columns, current[group].rows, current[group].centreGap, current[group].frame = columns, rows, centre, framed
+			current[group].onlyCooling = group == "utility" and type(saved[group]) == "table" and saved[group].onlyCooling == true
 			if current[group].wrap == "auto" then current[group].wrap = saved.attached ~= false and "up" or "down" end
 		end
 	end
@@ -706,4 +730,13 @@ end
 function Settings.BarColor()
 	local r, g, b = BarRGB()
 	return r, g, b, current.bars.fillOpacity
+end
+
+Settings.LINE_TEXT_GAP = 2
+local LINE_TEXT_EXTRA = 3
+function Settings.BarLine(cfg)
+	if cfg.line ~= true then return false end
+	local scale = K.Theme.FontScale and K.Theme.FontScale() or 1
+	local size = max(cfg.name ~= false and cfg.nameSize or 0, cfg.timer ~= false and cfg.timerSize or 0) * scale
+	return cfg.height - K.Widgets.LINE_BAR - Settings.LINE_TEXT_GAP >= size + LINE_TEXT_EXTRA
 end

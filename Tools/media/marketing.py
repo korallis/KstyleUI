@@ -1,17 +1,22 @@
-"""Make KstyleUI's branded marketing images, and splice the master store description.
+"""Make KstyleUI's README and store pictures, and splice the master description into the three pages.
 
-    python3 Tools/media/marketing.py            # write docs/media/marketing/* and the store gallery
-    python3 Tools/media/marketing.py --pages    # also regenerate README.md and the
-                                                # CurseForge/Wago description blocks
-                                                # from docs/store/description.md
-    python3 Tools/media/marketing.py --clips [NAME ...]   # also render the highlight clips (LuaJIT, Chrome at CHROME);
-                                                          # map.gif needs RENDER_MAP_ART, the client's Kalimdor map art
+    python3 Tools/media/marketing.py            # stills: the Blender stage (hero, steps, link preview) and the HUD
+                                                # pictures, then the store gallery
+    python3 Tools/media/marketing.py --pages    # also regenerate README.md and the CurseForge/Wago description
+                                                # blocks from docs/store/description.md
+    python3 Tools/media/marketing.py --clips [NAME ...]   # also render the loops (LuaJIT, Chrome at CHROME);
+                                                          # map needs RENDER_MAP_ART, the client's Kalimdor map art
 
-Images only use the addon's own OFL fonts (Media/Fonts), its procedural logo
-(Tools/media/make_media.py), the colours in Core/Tokens.lua, the in-game /
-test-render pictures already in docs/media/readme and the clips' test renders
-over the real plates in docs/media/plates. No AI and no game art is created
-here; the in-game crop is the addon's own screenshot, darkened.
+One master text makes every page, and each page gets the formats it can show. GitHub (docs/media/marketing/web)
+gets WebP stills and animated AVIF loops; one loop plays on open and every other loop sits behind a small WebP
+poster that links to it, because GitHub fetches every README picture when the page opens. CurseForge and Wago
+(docs/media/marketing/store) get JPEG stills and GIF loops of at most STORE_SECONDS, because CurseForge warns of a
+WebP fault and neither confirms AVIF.
+
+The hero, the How to use it strip and the link preview are Blender renders (Tools/media/blender/stage.py, BLENDER,
+default blender) of the addon's OFL fonts, its logo and the colours in Core/Tokens.lua over an in-game screenshot and
+the addon's own setup and settings windows. Every other picture is the addon's own test render over the real
+plates in docs/media/plates. No AI and no game art is created here.
 """
 
 import argparse
@@ -29,25 +34,64 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 README_MEDIA = ROOT / "docs" / "media" / "readme"
 OUT = ROOT / "docs" / "media" / "marketing"
+WEB, STORE = OUT / "web", OUT / "store"
+SOCIAL = OUT / "social-preview.jpg"  # uploaded by hand as the repository's link preview picture
 FONTS = ROOT / "Media" / "Fonts"
 MASTER = ROOT / "docs" / "store" / "description.md"
 PLATES = ROOT / "docs/media/plates"
-# Store gallery uploads, in order: (file, source under docs/media, width or None to copy).
+GALLERY_DIR = ROOT / "docs/store/gallery"
+RAW_MAIN = "https://raw.githubusercontent.com/korallis/KstyleUI/main/"
+# README poster links open their loops at this commit, so a README read on any branch, tag or old commit opens the
+# loops it was made with. Squash merges leave it off the default branch: the tag readme-media-1 keeps it on GitHub and
+# in every full clone. Only a change to a linked loop or the raid still moves it; docs/media/PUBLISHED.md has the steps,
+# including the project's rule before any tag.
+MEDIA_COMMIT = "8ef659bb7183268cc4b00478d4b5bdd5528dc270"
+RAW_COMMIT = "https://raw.githubusercontent.com/korallis/KstyleUI/{}/"
+
+# Stills: name -> (source, width). A source "stage:" is a Blender render; any other is a picture under docs/media.
+STILLS = {
+    "hero": ("stage:hero", 1600),
+    "steps": ("stage:steps", 1600),
+    "medallions": ("readme/hud_1080.jpg", 720),
+    "frames": ("readme/hud_frames_1080.jpg", 720),
+    "raid": ("readme/frame_raid.jpg", 720),
+}
+# The in-game screenshot behind the Blender words: the HUD and the cobbles above it, with no name over the words.
+HERO_CROP = (1720, 915, 3400, 1440)
+# Source labels: LABEL_PX tall as drawn. GitHub's README column is about 830 pixels, so a ::pair still is drawn about
+# PAIR_SHOWN wide; the stores' gallery viewers draw a picture about GALLERY_SHOWN wide.
+LABEL_PX, PAIR_SHOWN, GALLERY_SHOWN = 13, 390, 1000
+STAGE_PPU = 2  # the density the setup and settings windows render at for the Blender strip
+WEB_QUALITY, POSTER_QUALITY, LOOP_QUALITY, STORE_QUALITY = 80, 70, 55, 84
+OPEN_LOOP = "trackers"
+POSTER_WIDTH, STORE_LOOP_WIDTH, STORE_SECONDS = 360, 640, 5.0
+# Loops behind a poster, with the second of the loop the poster shows, and each loop's cut for the stores: the
+# (start, stop) seconds of the web loop it keeps, so a store GIF tells one whole beat in STORE_SECONDS or less.
+POSTERS = {"crowns": 4.3, "effects": 1.3, "casts": 2.0, "rest": 0.0, "raid": None, "map": 0.0}
+STORE_CUT = {"trackers": (2.6, 6.5), "crowns": (0.0, 4.6), "effects": (0.0, 3.9), "casts": (0.0, 3.35),
+             "rest": (0.0, 4.71), "map": (0.0, 4.94)}
+# What a store cut shows, for its alt text where the cut leaves out beats the master's alt names.
+STORE_ALT = {
+    "trackers": "KstyleUI test render over an in-game screenshot: a warlock's Curses burning down the crest ring as they tick",
+    "crowns": "KstyleUI test render over an in-game screenshot: a rogue's crown of blades filling with combo points, then a finisher spending them",
+    "effects": "KstyleUI test render over an in-game screenshot: the crest catching fire on a big cooldown, then the glyph tide filling it",
+    "casts": "KstyleUI test render over an in-game screenshot: a target's cast bar naming who the spell is aimed at, then YOU",
+}
+# Store gallery uploads, in order: (file, source under docs/media, width or None to copy). The first is the in-game
+# screenshot, as CurseForge asks for one; stills come at full size and loops as the store GIFs.
 GALLERY = [
-    ("01-medallions-hero.jpg", "readme/game_medallions_hero.jpg", 2560),
-    ("02-classes.gif", "marketing/classes.gif", None),
-    ("03-crowns.gif", "marketing/crowns.gif", None),
-    ("04-crowns-more.gif", "marketing/crowns-more.gif", None),
-    ("05-shaman.gif", "marketing/shaman.gif", None),
-    ("06-hawks.gif", "marketing/hawks.gif", None),
-    ("07-hud.jpg", "readme/hud_1080.jpg", None),
-    ("08-frames.jpg", "readme/hud_frames_1080.jpg", None),
-    ("09-rest.gif", "marketing/rest.gif", None),
-    ("10-casts.gif", "marketing/casts.gif", None),
-    ("11-map.gif", "marketing/map.gif", None),
-    ("12-trackers.gif", "marketing/trackers.gif", None),
-    ("13-frames-medals.jpg", "readme/frames_medals.jpg", None),
-    ("14-effects.gif", "marketing/effects.gif", None),
+    ("01-in-game.jpg", "readme/game_medallions_hero.jpg", 2560),
+    ("02-hero.jpg", "marketing/store/hero.jpg", None),
+    ("03-trackers.gif", "marketing/store/trackers.gif", None),
+    ("04-medallions.jpg", "readme/hud_1080.jpg", None),
+    ("05-frames.jpg", "readme/hud_frames_1080.jpg", None),
+    ("06-crowns.gif", "marketing/store/crowns.gif", None),
+    ("07-effects.gif", "marketing/store/effects.gif", None),
+    ("08-casts.gif", "marketing/store/casts.gif", None),
+    ("09-rest.gif", "marketing/store/rest.gif", None),
+    ("10-raid.jpg", "readme/frame_raid.jpg", None),
+    ("11-map.gif", "marketing/store/map.gif", None),
+    ("12-steps.jpg", "marketing/store/steps.jpg", None),
 ]
 
 # Core/Tokens.lua colours.
@@ -66,27 +110,14 @@ CINZEL_CAPS = "CinzelCaps-Medium.ttf"
 BODY = "AlegreyaSans-Regular.ttf"
 BODY_BOLD = "AlegreyaSansTabular-Bold.ttf"
 
-PITCH = "One dark forged look for the whole game."
-PITCH2 = "Run the setup once and play."
-
-# Narrow crops framed at banner width so every picture fills the page column.
-SHOWCASES = [
-    ("show_hud_1080.jpg", "hud_1080.jpg"),
-    ("show_hud_finish.jpg", "hud_finish.jpg"),
-    ("show_hud_frames_1080.jpg", "hud_frames_1080.jpg"),
-    ("show_frame_raid.jpg", "frame_raid.jpg"),
-    ("show_frames_medals.jpg", "frames_medals.jpg"),
-]
-
 # Highlight clips (--clips): 1920x1080 class HUD scenes rendered at CLIP_PPU over the real forest plate, cut to a box
 # in screen units (x, y, width, height). A shot is (scene, env, clock variable, times in seconds, hold in ms): one
 # frame per time, FRAME_MS apart, the last held hold ms longer.
 CLIP_PPU, FRAME_MS, CLIP_WIDTH = 2.5, 70, 768
 CLIP_ENV = {"RENDER_SCREEN": "1920x1080", "RENDER_SIZE": "auto", "RENDER_LAYOUT": "DPS"}
 # The crest box ends between action buttons and clear of every readout, so it sits a button off centre; its
-# clips draw no casts, whose labels it would cut. The strip holds the bars and the data strip end to end; its hunter
-# and warlock have no pet out, as the pet bar beside the bars' left end would cross its edge.
-CREST, STRIP = (786, 845, 314, 233), (468, 800, 984, 266)
+# clips draw no casts, whose labels it would cut.
+CREST = (786, 845, 314, 233)
 QUIET = {"RENDER_PLAYER_CAST": "off", "RENDER_TARGET_CAST": "off"}
 
 
@@ -105,71 +136,38 @@ def climb(scene, top, env=None, gain=0.35, peak=0.56, spend=True):
     return shots
 
 
-def story(scene, env, clock, beats, fast):
-    """Shots for a story played at full speed through each (start, stop, hold) beat, fast seconds a frame between."""
-    shots, last = [], None
-    for start, stop, hold in beats:
-        if last is not None:
-            shots.append((scene, env, clock, times(last + fast, start - fast, fast), 0))
-        shots.append((scene, env, clock, times(start, stop), hold))
-        last = stop
-    return [shot for shot in shots if shot[3]]
-
-
 CLIPS = {
-    "classes.gif": (STRIP, [(scene, env, None, [0], 630) for scene, env in (
-        ("hud_rogue_mac", {"RENDER_PIPS": "5,5", "RENDER_PIPS_T": "1"}),
-        ("hud_shaman_mac", {"RENDER_TOTEMS": "story", "RENDER_TOTEMS_T": "8", "RENDER_FX": "storm", "RENDER_FX_T": "2.5"}),
-        ("hud_warrior_mac", {"RENDER_PIPS": "5,5", "RENDER_PIPS_T": "1"}),
-        ("hud_druid_mac", {"RENDER_PIPS": "5,5", "RENDER_PIPS_T": "1"}),
-        ("hud_hunter_mac", {"RENDER_FX": "hawks", "RENDER_FX_T": "10", "RENDER_PET": "off"}),
-        ("hud_paladin_mac", {"RENDER_FOREVER_POWERS": "1"}),
-        ("hud_mage_mac", {"RENDER_PIPS": "4,4", "RENDER_PIPS_T": "1"}),
-        ("hud_priest_mac", {"RENDER_PIPS": "5,5", "RENDER_PIPS_T": "1"}),
-        ("hud_warlock_mac", {"RENDER_FOREVER_POWERS": "1", "RENDER_PET": "off"}),
-    )]),
-    "crowns.gif": (CREST, climb("hud_rogue_mac", 5) + climb("hud_druid_mac", 5)),
-    "crowns-more.gif": (CREST, [shot for scene, top, env in (
-        ("hud_warrior_mac", 5, {}), ("hud_priest_mac", 5, {}), ("hud_mage_mac", 4, {}),
-        ("hud_hunter_mac", 3, {}), ("hud_druid_mac", 5, {"RENDER_FORM": "bear"}),
-    ) for shot in climb(scene, top, env, gain=0.21, peak=0.28, spend=False)]),
-    "shaman.gif": (CREST, story("hud_shaman_mac", {"RENDER_TOTEMS": "story"}, "RENDER_TOTEMS_T", [
-        (0.3, 0.3, 400), (0.5, 0.71, 0), (1.0, 1.0, 500), (1.5, 1.71, 0), (2.0, 2.42, 400), (6.0, 6.56, 900),
-    ], 1) + story("hud_shaman_mac", {"RENDER_FX": "storm"}, "RENDER_FX_T", [
-        (0.9, 1.6, 0), (4.4, 5.0, 0), (11.4, 12.3, 700),
-    ], 0.56)),
-    "hawks.gif": (CREST, story("hud_hunter_mac", {"RENDER_FX": "hawks"}, "RENDER_FX_T", [
-        (0.5, 0.5, 300), (0.9, 1.6, 0), (8.9, 9.6, 300), (18.9, 19.45, 0), (20.4, 21.1, 700),
-    ], 0.7)),
-    "rest.gif": ((468, 792, 984, 270), [
+    "crowns": (CREST, climb("hud_rogue_mac", 5) + climb("hud_druid_mac", 5)),
+    "rest": ((468, 792, 984, 270), [
         ("hud_reference", {"RENDER_REST": "rest"}, "RENDER_REST_T", [0], 800),
         ("hud_reference", {"RENDER_REST": "rest"}, "RENDER_REST_T", times(0.07, 0.63), 1400),
         ("hud_reference", {"RENDER_REST": "target"}, "RENDER_REST_T", times(0.07, 0.21), 1600),
     ]),
-    "casts.gif": ((1036, 886, 330, 92), [("hud_rogue_mac", {"RENDER_CAST_CUES": cue}, "RENDER_CAST_CUES_T", ts, hold)
-                                         for cue, ts, hold in (("aimed", times(0, 0.28), 700), ("you", times(0, 0.28), 900),
-                                                               ("locked", times(0, 0.28), 900), ("wait", times(0, 0.63), 1100))]),
-    "map.gif": ((280, 275, 698, 531), [("worldmap_roads", {"RENDER_MAP_WIDE": "1", "RENDER_MAP_TRIP": "zeppelin", **env}, None, [0], 2400)
-                                       for env in ({}, {"RENDER_MAP_SERVICES": "1"})]),
+    "casts": ((1036, 886, 330, 92), [("hud_rogue_mac", {"RENDER_CAST_CUES": cue}, "RENDER_CAST_CUES_T", ts, hold)
+                                     for cue, ts, hold in (("aimed", times(0, 0.28), 700), ("you", times(0, 0.28), 900),
+                                                           ("locked", times(0, 0.28), 900), ("wait", times(0, 0.63), 1100))]),
+    "map": ((280, 275, 698, 531), [("worldmap_roads", {"RENDER_MAP_WIDE": "1", "RENDER_MAP_TRIP": "zeppelin", **env}, None, [0], 2400)
+                                   for env in ({}, {"RENDER_MAP_SERVICES": "1"})]),
 }
 
 # Crest clips played on one moving clock by Tools/render/clip.lua, so the addon's own animations, timers and rotations
 # run between frames: a segment is (class, env, first frame, last frame, hold in ms) at DRIVE_FPS, cut to the crest box.
 DRIVE_FPS, ALONE = 10, {"CLIP_TRACKERS": "steel", "RENDER_FX_T": "0"}
 DRIVEN = {
-    "trackers.gif": [("WARRIOR", {}, 26, 46, 500), ("WARLOCK", {"RENDER_TRACKERS_BUILD": "breakout"}, 8, 40, 500),
-                     ("DRUID", {"RENDER_FORM": "cat"}, 3, 31, 700)],
-    "effects.gif": [("DRUID", {}, 23, 37, 400),
-                    ("MAGE", {**ALONE, "RENDER_FX": "tide", "RENDER_TIDE": "62,95", "CLIP_FX_AT": "0.5"}, 1, 16, 300),
-                    ("WARLOCK", {**ALONE, "RENDER_RINGS": "cast", "RENDER_RINGS_LEFT": "1", "CLIP_LAND": "2.5"}, 13, 29, 400),
-                    ("WARRIOR", {**ALONE, "RENDER_FX": "kill", "CLIP_FX_AT": "1", "CLIP_HEALTH": "0.3,0.13,1"}, 8, 22, 400),
-                    ("WARLOCK", {**ALONE, "RENDER_FX": "lock", "RENDER_RANK": "worldboss", "CLIP_FX_AT": "0.5"}, 3, 15, 700)],
+    "trackers": [("WARRIOR", {}, 26, 46, 500), ("WARLOCK", {"RENDER_TRACKERS_BUILD": "breakout"}, 8, 40, 500),
+                 ("DRUID", {"RENDER_FORM": "cat"}, 3, 31, 700)],
+    "effects": [("DRUID", {}, 23, 37, 400),
+                ("MAGE", {**ALONE, "RENDER_FX": "tide", "RENDER_TIDE": "62,95", "CLIP_FX_AT": "0.5"}, 1, 16, 300),
+                ("WARLOCK", {**ALONE, "RENDER_RINGS": "cast", "RENDER_RINGS_LEFT": "1", "CLIP_LAND": "2.5"}, 13, 29, 400),
+                ("WARRIOR", {**ALONE, "RENDER_FX": "kill", "CLIP_FX_AT": "1", "CLIP_HEALTH": "0.3,0.13,1"}, 8, 22, 400),
+                ("WARLOCK", {**ALONE, "RENDER_FX": "lock", "RENDER_RANK": "worldboss", "CLIP_FX_AT": "0.5"}, 3, 15, 700)],
 }
 
 README_HEADER = """<p align="center">
 <a href="https://github.com/korallis/KstyleUI/releases/latest"><img src="https://img.shields.io/github/v/release/korallis/KstyleUI?label=Download%20the%20latest%20release" alt="Download the latest KstyleUI release from GitHub"></a>
 <a href="https://www.curseforge.com/wow/addons/kstyleui"><img src="https://img.shields.io/badge/CurseForge-KstyleUI-F16436?logo=curseforge&logoColor=white" alt="KstyleUI on CurseForge"></a>
 <a href="https://addons.wago.io/addons/kstyleui"><img src="https://img.shields.io/badge/Wago-KstyleUI-C1272D" alt="KstyleUI on Wago Addons"></a>
+<a href="https://discord.gg/A5qqGZEXyN"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the KstyleUI Discord"></a>
 </p>
 
 """
@@ -181,46 +179,9 @@ The code, the tests and how to build and render everything are in [docs/DEVELOPI
 """
 
 
-def _load_make_media():
-    spec = importlib.util.spec_from_file_location(
-        "make_media", ROOT / "Tools" / "media" / "make_media.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def logo_image(size):
-    from PIL import Image
-    make = _load_make_media()
-    return Image.frombytes("RGBA", (size, size), make.draw_logo(size))
-
-
 def font(name, size):
     from PIL import ImageFont
     return ImageFont.truetype(str(FONTS / name), size)
-
-
-def tracked(draw, xy, text, face, fill, tracking=0):
-    """Draw text with manual letter tracking; return its width."""
-    x, y = xy
-    for ch in text:
-        draw.text((x, y), ch, font=face, fill=fill)
-        x += draw.textlength(ch, font=face) + tracking
-    return x - tracking - xy[0]
-
-
-def tracked_width(draw, text, face, tracking=0):
-    return sum(draw.textlength(ch, font=face) + tracking for ch in text) - tracking
-
-
-def fit_tracked(draw, text, name, size, tracking_ratio, max_width):
-    while size > 12:
-        face = font(name, size)
-        tracking = size * tracking_ratio
-        if tracked_width(draw, text, face, tracking) <= max_width:
-            return face, tracking
-        size -= 2
-    return font(name, size), size * tracking_ratio
 
 
 def gradient(width, height, top, bottom):
@@ -232,94 +193,93 @@ def gradient(width, height, top, bottom):
     return base.resize((width, height))
 
 
-def cover(img, width, height, focus_y=0.5):
-    """Crop/resize img to exactly width x height, centre-x, focus_y vertically."""
-    scale = max(width / img.width, height / img.height)
-    nw, nh = round(img.width * scale), round(img.height * scale)
-    img = img.resize((nw, nh))
-    x = (nw - width) // 2
-    y = int((nh - height) * focus_y)
-    return img.crop((x, y, x + width, y + height))
-
-
-def darken(img, factor):
-    from PIL import ImageEnhance
-    return ImageEnhance.Brightness(img).enhance(factor)
-
-
 def gold_rule(draw, width, y, height=4):
     draw.rectangle([0, y, width, y + height], fill=GILT)
     draw.rectangle([0, y + height, width, y + height + 1], fill=GILT_DIM)
 
 
-def save(img, name, quality=87):
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / name
-    img.convert("RGB").save(path, "JPEG", quality=quality, optimize=True, progressive=True)
-    print(f"{name} {img.width}x{img.height} {path.stat().st_size} bytes")
+def source_label(draw, xy, size):
+    draw.text(xy, "KstyleUI test render over an in-game screenshot", font=font(BODY, size), fill=MUTED)
+
+
+def labelled(image, shown):
+    """A test render with the source label on a forged band under it, LABEL_PX tall where the page draws the picture
+    shown pixels wide."""
+    from PIL import ImageDraw
+    size = max(LABEL_PX, round(LABEL_PX * image.width / shown))
+    band = round(size * 1.8)
+    out = gradient(image.width, image.height + band, FORGED, FORGED)
+    out.paste(image.convert("RGB"), (0, 0))
+    source_label(ImageDraw.Draw(out), (round(size * 0.7), image.height + round(size * 0.3)), size)
+    return out
+
+
+def saved(path):
+    print(f"{path.relative_to(OUT).as_posix()} {path.stat().st_size} bytes")
     return path
 
 
-def source_label(draw, xy, picture, size=30):
-    label = "In-game screenshot" if picture.startswith("game_") else "KstyleUI test render over an in-game screenshot"
-    draw.text(xy, label, font=font(BODY, size), fill=MUTED)
+def save_still(image, name, width, label):
+    """One picture as a WebP for GitHub and a JPEG for the stores, at width, with the source label when label: a
+    paired still is drawn PAIR_SHOWN wide, any other at its own width."""
+    from PIL import Image
+    image = image.convert("RGB")
+    if image.width != width:
+        image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
+    if label:
+        image = labelled(image, PAIR_SHOWN if name in paired() else image.width)
+    WEB.mkdir(parents=True, exist_ok=True)
+    STORE.mkdir(parents=True, exist_ok=True)
+    image.save(WEB / f"{name}.webp", "WEBP", quality=WEB_QUALITY, method=6)
+    image.save(STORE / f"{name}.jpg", "JPEG", quality=STORE_QUALITY, optimize=True, progressive=True)
+    saved(WEB / f"{name}.webp")
+    saved(STORE / f"{name}.jpg")
 
 
-def make_banner():
-    from PIL import Image, ImageDraw
-    width, height = 2048, 640
-    hero = Image.open(README_MEDIA / "game_medallions_hero.jpg").convert("RGB")
-    img = cover(hero, width, height, focus_y=0.62)
-    img = darken(img, 0.62)
-    # Darken the left and top so the wordmark sits on quiet ground.
-    shade = Image.new("L", (width, height), 0)
-    px = shade.load()
-    for yy in range(height):
-        for xx in range(width):
-            left = max(0.0, 1 - xx / (width * 0.72))
-            top = max(0.0, 1 - yy / (height * 0.9))
-            px[xx, yy] = int(215 * max(left, top * 0.8))
-    img = Image.composite(Image.new("RGB", (width, height), (5, 6, 8)), img, shade)
-    logo = logo_image(300)
-    img.paste(logo, (84, 120), logo)
-    draw = ImageDraw.Draw(img)
-    x = 448
-    eyebrow_f, eyebrow_t = fit_tracked(draw, "WORLD OF WARCRAFT: FOREVER", CINZEL_CAPS, 34, 0.32, 1400)
-    tracked(draw, (x + 4, 128), "WORLD OF WARCRAFT: FOREVER", eyebrow_f, GILT, eyebrow_t)
-    word_f, word_t = fit_tracked(draw, "KSTYLEUI", CINZEL, 168, 0.16, 1450)
-    tracked(draw, (x, 168), "KSTYLEUI", word_f, EMPHASIS, word_t)
-    draw.rectangle([x + 6, 378, x + 220, 381], fill=GILT)
-    draw.text((x + 4, 398), PITCH, font=font(BODY_BOLD, 54), fill=GILT_LIT)
-    draw.text((x + 4, 468), PITCH2, font=font(BODY, 48), fill=TEXT)
-    source_label(draw, (x + 4, 556), "game_medallions_hero.jpg")
-    gold_rule(draw, width, height - 6, 4)
-    return save(img, "banner.jpg")
+def stage(work):
+    """The Blender renders: hero.png, steps.png and social.png in work, from the inputs stage.py reads."""
+    from PIL import Image
+    inputs = work / "in"
+    inputs.mkdir()
+    with Image.open(README_MEDIA / "game_medallions_hero.jpg") as image:
+        image.crop(HERO_CROP).save(inputs / "hero_plate.png")
+    spec = importlib.util.spec_from_file_location("gallery", ROOT / "Tools/render/gallery.py")
+    gallery = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gallery)
+    for scene, frame, name in (("gallery_setup", "setup_welcome", "setup"), ("gallery_options", "options_window", "options")):
+        # The window the gallery scene names, cut at the rect it records, as gallery.py cuts it. --report, not
+        # --strict: the settings preview names two pieces of client art a render cache may lack, which the strip is
+        # too small to show.
+        shot = work / f"{scene}.png"
+        run = subprocess.run(["bash", "Tools/render/shoot.sh", scene, "--report", "--ppu", str(STAGE_PPU), "--out", shot.as_posix()],
+                             cwd=ROOT, capture_output=True, text=True, env={**os.environ, "RENDER_OUTDIR": work.as_posix()})
+        if run.returncode:
+            raise SystemExit(f"{scene}: shoot.sh exited {run.returncode}\n{run.stdout[-3000:]}{run.stderr[-3000:]}")
+        entry = next(f for f in json.loads((work / f"{scene}.json").read_text(encoding="utf-8"))["frames"] if f["name"] == frame)
+        with Image.open(shot) as image:
+            box = gallery.crop_box(entry["rect"], entry.get("pad", 14), STAGE_PPU, image.width, image.height)
+            image.convert("RGB").crop(box).save(inputs / f"{name}.png")
+    run = subprocess.run([os.environ.get("BLENDER", "blender"), "--background", "--factory-startup", "--python-exit-code", "1",
+                          "--python", (ROOT / "Tools/media/blender/stage.py").as_posix(), "--",
+                          ROOT.as_posix(), inputs.as_posix(), work.as_posix()],
+                         capture_output=True, text=True, env={**os.environ, "BLENDER_USER_RESOURCES": (work / "blender").as_posix()})
+    if run.returncode:
+        raise SystemExit(f"stage.py exited {run.returncode}\n{run.stdout[-3000:]}{run.stderr[-3000:]}")
 
 
-def rounded_paste(img, thumb, xy, radius=14):
-    from PIL import Image, ImageDraw
-    mask = Image.new("L", thumb.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, thumb.width, thumb.height], radius=radius, fill=255)
-    img.paste(thumb, xy, mask)
-    ImageDraw.Draw(img).rounded_rectangle(
-        [xy[0], xy[1], xy[0] + thumb.width, xy[1] + thumb.height], radius=radius, outline=EDGE, width=2)
-
-
-def make_showcase(name, picture):
-    from PIL import Image, ImageDraw, ImageFilter
-    src = Image.open(README_MEDIA / picture).convert("RGB")
-    width, pad, max_scale = 2048, 96, 2.6
-    scale = min((width - 2 * pad) / src.width, 1150 / src.height, max_scale)
-    thumb = src.resize((round(src.width * scale), round(src.height * scale)), Image.LANCZOS)
-    thumb = thumb.filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
-    height = thumb.height + 2 * pad
-    img = gradient(width, height, SLAB_TOP, FORGED)
-    draw = ImageDraw.Draw(img)
-    gold_rule(draw, width, 0, 3)
-    gold_rule(draw, width, height - 5, 3)
-    rounded_paste(img, thumb, ((width - thumb.width) // 2, pad), radius=16)
-    source_label(ImageDraw.Draw(img), (pad, height - 60), picture)
-    return save(img, name, quality=82)
+def make_stills():
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as work:
+        work = Path(work)
+        stage(work)
+        for name, (source, width) in STILLS.items():
+            path = work / (source.split(":")[1] + ".png") if source.startswith("stage:") else ROOT / "docs/media" / source
+            with Image.open(path) as image:
+                save_still(image, name, width, label=not source.startswith("stage:"))
+        with Image.open(work / "social.png") as image:
+            image.convert("RGB").save(SOCIAL, "JPEG", quality=90, optimize=True, progressive=True)
+        saved(SOCIAL)
+    make_still_poster("raid")
 
 
 def clip_frame(work, scene, env, box, standins):
@@ -396,7 +356,7 @@ window.FRAMES={json.dumps(scenes)};window.RENDER_OPTIONS={json.dumps(options)};<
 
 
 def make_clip(name):
-    """Render a clip's frames (two at a time) and write it as a GIF on the showcase's forged ground."""
+    """Render a loop's frames (two at a time) and write its web loop, store loop and poster."""
     from concurrent.futures import ThreadPoolExecutor
     if name in DRIVEN:
         with tempfile.TemporaryDirectory() as work:
@@ -405,10 +365,10 @@ def make_clip(name):
                 parts = list(pool.map(lambda s: driven_crops(work, *s[:4]), DRIVEN[name]))
         durations = [1000 // DRIVE_FPS + (hold if i == last else 0) for _, _, first, last, hold in DRIVEN[name]
                      for i in range(first, last + 1)]
-        return write_clip(name, [crop for part in parts for crop in part], durations, round(CREST[3] * CLIP_WIDTH / CREST[2]))
+        return write_loop(name, [crop for part in parts for crop in part], durations, round(CREST[3] * CLIP_WIDTH / CREST[2]))
     box, shots = CLIPS[name]
-    if name == "map.gif" and not os.environ.get("RENDER_MAP_ART"):
-        raise SystemExit("map.gif: set RENDER_MAP_ART to the client's Kalimdor map art")
+    if name == "map" and not os.environ.get("RENDER_MAP_ART"):
+        raise SystemExit("map: set RENDER_MAP_ART to the client's Kalimdor map art")
     jobs = [(scene, {**(QUIET if box == CREST else {}), **env, **({clock: str(t)} if clock else {})})
             for scene, env, clock, ts, _ in shots for t in ts]
     with tempfile.TemporaryDirectory() as work:
@@ -416,74 +376,236 @@ def make_clip(name):
         with ThreadPoolExecutor(2) as pool:
             crops += pool.map(lambda job: clip_frame(work, *job, box, False), jobs[1:])
     durations = [FRAME_MS + (hold if i == len(ts) - 1 else 0) for _, _, _, ts, hold in shots for i in range(len(ts))]
-    write_clip(name, crops, durations, round(box[3] * CLIP_WIDTH / box[2]))
+    return write_loop(name, crops, durations, round(box[3] * CLIP_WIDTH / box[2]))
 
 
-def write_clip(name, crops, durations, height):
-    """Frame crops on the showcase's forged ground at CLIP_WIDTH and write them as a GIF."""
+def framed(crops, height):
+    """Frame crops on the forged ground at CLIP_WIDTH, with the source label under them."""
     from PIL import Image, ImageDraw
     pad, label = 16, 34
     ground = gradient(CLIP_WIDTH + 2 * pad, height + pad + label, SLAB_TOP, FORGED)
     draw = ImageDraw.Draw(ground)
     gold_rule(draw, ground.width, 0, 2)
     gold_rule(draw, ground.width, ground.height - 4, 2)
-    source_label(draw, (pad, height + pad + 5), name, size=18)
+    source_label(draw, (pad, height + pad + 5), 18)
     frames = []
     for crop in crops:
         frame = ground.copy()
         rounded_paste(frame, crop.resize((CLIP_WIDTH, height), Image.LANCZOS), (pad, pad), radius=10)
         frames.append(frame)
-    write_gif(OUT / name, frames, durations)
-    print(f"{name} {ground.width}x{ground.height} {len(frames)} frames {sum(durations) / 1000:.1f} s "
-          f"{(OUT / name).stat().st_size} bytes")
+    return frames
+
+
+def write_loop(name, crops, durations, height):
+    """The web loop (animated AVIF), the store loop (a GIF of the STORE_CUT beat at STORE_LOOP_WIDTH) and, for a
+    loop behind a poster, its poster, all from the same fresh frames."""
+    from PIL import Image
+    frames = framed(crops, height)
+    WEB.mkdir(parents=True, exist_ok=True)
+    STORE.mkdir(parents=True, exist_ok=True)
+    frames[0].save(WEB / f"{name}.avif", save_all=True, append_images=frames[1:], duration=durations, loop=0,
+                   quality=LOOP_QUALITY)
+    saved(WEB / f"{name}.avif")
+    start, stop = STORE_CUT[name]
+    at, cut, cut_ms = 0, [], []
+    for frame, ms in zip(frames, durations):
+        if start <= at / 1000 < stop:
+            cut.append(frame.resize((STORE_LOOP_WIDTH, round(frame.height * STORE_LOOP_WIDTH / frame.width)), Image.LANCZOS))
+            cut_ms.append(ms)
+        at += ms
+    write_gif(STORE / f"{name}.gif", cut, cut_ms)
+    saved(STORE / f"{name}.gif")
+    if name in POSTERS:
+        at, shown = 0, crops[-1]
+        for crop, ms in zip(crops, durations):
+            if at / 1000 >= POSTERS[name]:
+                shown = crop
+                break
+            at += ms
+        write_poster(name, shown)
+    print(f"{name}: {len(frames)} frames {sum(durations) / 1000:.1f} s, store {len(cut)} frames {sum(cut_ms) / 1000:.1f} s")
+
+
+def write_poster(name, crop):
+    """A POSTER_WIDTH still that links to its loop: the picture, a play mark and a source label sized to read."""
+    from PIL import Image, ImageDraw
+    pad, label = 8, 22
+    inner = POSTER_WIDTH - 2 * pad
+    shown = crop.convert("RGB")
+    shown = shown.resize((inner, round(shown.height * inner / shown.width)), Image.LANCZOS)
+    poster = gradient(POSTER_WIDTH, shown.height + pad + label, SLAB_TOP, FORGED)
+    rounded_paste(poster, shown, (pad, pad), radius=6)
+    draw = ImageDraw.Draw(poster)
+    gold_rule(draw, poster.width, poster.height - 2, 1)
+    source_label(draw, (pad, shown.height + pad + 3), 13)
+    if POSTERS.get(name) is not None:  # a play mark on the label line, clear of the picture: this still opens a loop
+        r, cx, cy = 8, poster.width - pad - 8, shown.height + pad + 12
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=GILT, width=1)
+        draw.polygon([(cx - 3, cy - 5), (cx - 3, cy + 5), (cx + 5, cy)], fill=GILT_LIT)
+        play = font(BODY_BOLD, 13)
+        draw.text((cx - r - 6 - draw.textlength("Play", font=play), shown.height + pad + 3), "Play", font=play, fill=GILT_LIT)
+    poster.save(WEB / f"poster-{name}.webp", "WEBP", quality=POSTER_QUALITY, method=6)
+    poster.save(STORE / f"poster-{name}.jpg", "JPEG", quality=STORE_QUALITY, optimize=True, progressive=True)
+    saved(WEB / f"poster-{name}.webp")
+    saved(STORE / f"poster-{name}.jpg")
+
+
+def make_still_poster(name):
+    from PIL import Image
+    with Image.open(ROOT / "docs/media" / STILLS[name][0]) as image:
+        write_poster(name, image)
+
+
+def rounded_paste(img, thumb, xy, radius=14):
+    from PIL import Image, ImageDraw
+    mask = Image.new("L", thumb.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, thumb.width, thumb.height], radius=radius, fill=255)
+    img.paste(thumb, xy, mask)
+    ImageDraw.Draw(img).rounded_rectangle(
+        [xy[0], xy[1], xy[0] + thumb.width, xy[1] + thumb.height], radius=radius, outline=EDGE, width=2)
+
+
+TEST_RENDERS = {source for source, _ in STILLS.values() if not source.startswith("stage:")}
 
 
 def make_gallery():
     from PIL import Image
-    out = ROOT / "docs/store/gallery"
-    for old in out.glob("*.*"):
+    GALLERY_DIR.mkdir(parents=True, exist_ok=True)
+    for old in GALLERY_DIR.glob("*.*"):
         old.unlink()
     for name, source, width in GALLERY:
-        if width:
+        if width or source in TEST_RENDERS:
             with Image.open(ROOT / "docs/media" / source) as image:
-                image.resize((width, round(image.height * width / image.width)), Image.Resampling.LANCZOS).save(
-                    out / name, quality=87, optimize=True, progressive=True)
+                image = image.convert("RGB")
+                if width:
+                    image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
+                if source in TEST_RENDERS:
+                    image = labelled(image, GALLERY_SHOWN)
+                image.save(GALLERY_DIR / name, quality=87, optimize=True, progressive=True)
         else:
-            shutil.copyfile(ROOT / "docs/media" / source, out / name)
+            shutil.copyfile(ROOT / "docs/media" / source, GALLERY_DIR / name)
         print("gallery/" + name)
     for store in ("curseforge.md", "wago.md"):
         path = ROOT / "docs/store" / store
         text = path.read_text(encoding="utf-8")
         for name, _, _ in GALLERY:
-            with Image.open(out / name) as image:
+            with Image.open(GALLERY_DIR / name) as image:
                 size = f"{image.width}×{image.height}"
             text = re.sub(r"(\| `gallery/" + re.escape(name) + r"` \| )[^|]+", r"\g<1>" + size + " ", text)
         path.write_text(text, encoding="utf-8", newline="\n")
 
 
+# The master's own lines, which render() turns into each page's markup:
+#   ![alt](pic:NAME) or ![alt](loop:NAME)          a still, or the loop that plays on open
+#   ::row loop:NAME | alt | text                   a poster that links to its loop (pic:NAME: to its still), beside text
+#   ::pair pic:A | alt | text || pic:B | alt | text  two stills side by side, each with a line under it
+# and <details><summary>TITLE</summary> ... </details>, which GitHub folds and the stores show as a ## TITLE section.
+PICTURE = re.compile(r"!\[([^\]]*)\]\((pic|loop):([a-z]+)\)")
+
+
+def address(page, kind, name, poster=False):
+    """Where a page finds a picture: GitHub reads the branch's own files by relative path, the stores read main."""
+    if page == "github":
+        ext = "webp" if kind == "pic" or poster else "avif"
+        return f"docs/media/marketing/web/{'poster-' if poster else ''}{name}.{ext}"
+    ext = "jpg" if kind == "pic" or poster else "gif"
+    return f"{RAW_MAIN}docs/media/marketing/store/{'poster-' if poster else ''}{name}.{ext}"
+
+
+def inline(text):
+    """The markdown a row's text uses, as HTML for GitHub's table cells, which read no markdown."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+
+
+def html_attr(text):
+    return text.replace("&", "&amp;").replace('"', "&quot;")
+
+
+def paired():
+    """The stills the master shows side by side in a ::pair line."""
+    lines = [line for line in MASTER.read_text(encoding="utf-8").splitlines() if line.startswith("::pair ")]
+    return set(re.findall(r"pic:([a-z]+)", "\n".join(lines)))
+
+
+def picture_alt(page, alt, kind, name):
+    return STORE_ALT.get(name, alt) if page == "store" and kind == "loop" else alt
+
+
+def render(master, page):
+    """The master description as page "github" (README) or "store" (CurseForge and Wago)."""
+    out, rows = [], []
+    raw = RAW_COMMIT.format(MEDIA_COMMIT)
+
+    def flush():
+        if rows:
+            out.append("<table>\n" + "\n".join(rows) + "\n</table>\n" if page == "github" else "\n\n".join(rows) + "\n")
+            rows.clear()
+
+    for line in master.strip("\n").split("\n"):
+        if line.startswith("::row "):
+            spec, alt, text = (part.strip() for part in line[len("::row "):].split(" | ", 2))
+            kind, name = spec.split(":")
+            # The poster is the link's only content, so its alt names what a click does.
+            alt = ("Play the clip: " if kind == "loop" else "Open the full picture: ") + picture_alt(page, alt, kind, name)
+            poster, target = address(page, "pic", name, poster=True), address(page, kind, name)
+            if page == "github":
+                # The file itself on raw.githubusercontent.com, where the browser plays it. A relative link opens
+                # GitHub's file viewer, which shows no AVIF, and with ?raw=true the README page's own navigation
+                # answers an error page; only a link to another host leaves that navigation.
+                rows.append(f'<tr><td width="{POSTER_WIDTH}"><a href="{raw}{target}"><img src="{poster}" width="{POSTER_WIDTH}" '
+                            f'alt="{html_attr(alt)}"></a></td><td>{inline(text)}</td></tr>')
+            else:
+                rows.append(f"[![{alt}]({poster})]({target})\n\n{text}")
+            continue
+        flush()
+        if line.startswith("::pair "):
+            halves = [[part.strip() for part in half.split(" | ", 2)] for half in line[len("::pair "):].split(" || ")]
+            if page == "github":
+                cells = "".join(f'<td width="50%"><img src="{address(page, *spec.split(":"))}" alt="{html_attr(alt)}"></td>'
+                                for spec, alt, _ in halves)
+                lines = "".join(f"<td>{inline(text)}</td>" for _, _, text in halves)
+                out.append(f"<table>\n<tr>{cells}</tr>\n<tr>{lines}</tr>\n</table>")
+            else:
+                out.append("\n\n".join(f"![{alt}]({address(page, *spec.split(':'))})\n\n{text}" for spec, alt, text in halves))
+            continue
+        if page == "store":
+            summary = re.fullmatch(r"<summary>(.+)</summary>", line)
+            if line in ("<details>", "</details>"):
+                if out and out[-1] == "":
+                    out.pop()
+                continue
+            if summary:
+                line = "## " + summary.group(1)
+        out.append(PICTURE.sub(lambda m: f"![{picture_alt(page, *m.groups())}]({address(page, m.group(2), m.group(3))})", line))
+    flush()
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip("\n")
+
+
 def build_pages():
-    master = MASTER.read_text(encoding="utf-8").strip("\n")
-    (ROOT / "README.md").write_text(README_HEADER + master + "\n" + README_FOOTER, encoding="utf-8", newline="\n")
+    master = MASTER.read_text(encoding="utf-8")
+    (ROOT / "README.md").write_text(README_HEADER + render(master, "github") + "\n" + README_FOOTER,
+                                    encoding="utf-8", newline="\n")
     for rel in ("docs/store/curseforge.md", "docs/store/wago.md"):
         path = ROOT / rel
         text = path.read_text(encoding="utf-8")
         start = text.index("```markdown\n") + len("```markdown\n")
         end = text.index("\n```", start)
-        path.write_text(text[:start] + master + text[end:], encoding="utf-8", newline="\n")
+        path.write_text(text[:start] + render(master, "store") + text[end:], encoding="utf-8", newline="\n")
     print("pages regenerated from docs/store/description.md")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pages", action="store_true", help="also regenerate the three pages")
-    parser.add_argument("--clips", nargs="*", metavar="NAME", help="render these clips (all when none is named)")
+    parser.add_argument("--clips", nargs="*", metavar="NAME", help="render these loops (all when none is named)")
+    parser.add_argument("--no-stills", action="store_true", help="leave the stills and the Blender renders as they are")
     args = parser.parse_args(argv)
     if args.clips is not None:
         for name in args.clips or [*CLIPS, *DRIVEN]:
             make_clip(name)
-    make_banner()
-    for name, picture in SHOWCASES:
-        make_showcase(name, picture)
+    if not args.no_stills:
+        make_stills()
     make_gallery()
     if args.pages:
         build_pages()

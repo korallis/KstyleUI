@@ -8,6 +8,7 @@
 	<Script file="Strip.lua"/>
 	<Script file="Readouts.lua"/>
 	<Script file="Click.lua"/>
+	<Script file="MenuFade.lua"/>
 	<Script file="Menus.lua"/>
 	<Script file="Settings.lua"/>
 	<Script file="Module.lua"/>

@@ -6,7 +6,7 @@ local L = K.Setup.Layouts
 for _, screen in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }) do
 	for _, style in ipairs({ "frames", "medallions" }) do
 		K.Options.Write("HudStyle", "style", style)
-		for _, name in ipairs(L.Names()) do
+		for _, name in ipairs(L.Roles()) do
 			local enabled = L.Enabled(name)
 			assert(enabled["consumables.bar"], "the default bar participates even when inventory is empty")
 			local label = string.format("%dx%d %s %s", screen[1], screen[2], style, name)
@@ -73,7 +73,7 @@ do
 end
 -- A lone potion stays beside the player medallion on wide screens too: the bar keeps its 16:9 distance from the frame.
 K.Options.Write("HudStyle", "style", "medallions")
-for _, name in ipairs(L.Names()) do
+for _, name in ipairs(L.Roles()) do
 	local function Gap(class)
 		local bar, player = L.Attached(name, "consumables.bar", class, "medallions"), L.Place(name, "medallions", class, "unitframes.player")
 		local width = (L.Aspect(class, "medallions", name, "unitframes.player") or L.Style(name, "unitframes.player", "medallions") or L.Element("unitframes.player")).width

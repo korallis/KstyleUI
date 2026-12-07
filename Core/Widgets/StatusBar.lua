@@ -1,4 +1,4 @@
--- StatusBar.lua: the status bar, with a texture, a background framed by a dark keyline or the square bar edge (a black pixel, then one of 45 percent black, round a dark track) that bordered bars and skinned Blizzard bars share, an optional spark and sheen, and values that only reach the engine's setters.
+-- StatusBar.lua: the status bar, with a texture, a background framed by a dark keyline or the square bar edge (a black pixel, then one of 45 percent black, round a dark track) that bordered bars and skinned Blizzard bars share, an optional spark and sheen, the thin-line finish (SetLine), and values that only reach the engine's setters.
 local _, ns = ...
 
 local Widgets = ns.Widgets
@@ -297,6 +297,40 @@ local function Waits(edge, bar)
 	return true
 end
 
+local unseenGlass = setmetatable({}, { __mode = "k" })
+local watchedGlass = setmetatable({}, { __mode = "k" })
+local queuedGlass = setmetatable({}, { __mode = "k" })
+
+local function PlaceUnseenGlass(self, bar)
+	if not unseenGlass[self] then
+		return
+	end
+	if type(bar.IsProtected) == "function" and not Widgets.MayMove(bar) then
+		if not queuedGlass[self] then
+			queuedGlass[self] = true
+			ns.Combat.Queue(function()
+				queuedGlass[self] = nil
+				PlaceUnseenGlass(self, bar)
+			end)
+		end
+		return
+	end
+	self.glass.fill = nil
+	Bar.PlaceGlass(self, bar)
+end
+
+local function WatchGlass(self, bar)
+	local shown = bar:IsVisible()
+	unseenGlass[self] = not Widgets.IsSecret(shown) and not shown or nil
+	if not unseenGlass[self] or watchedGlass[self] then
+		return
+	end
+	watchedGlass[self] = true
+	bar:HookScript("OnShow", function()
+		PlaceUnseenGlass(self, bar)
+	end)
+end
+
 function Bar:PlaceGlass(bar)
 	bar = bar or self
 	local glass, on = self.glass, self.glassMode and Widgets.Readability("litBars") and type(CreateColor) == "function"
@@ -307,6 +341,7 @@ function Bar:PlaceGlass(bar)
 		on = fill and type(fill.SetGradient) == "function" and pixels and pixels >= GLASS_MIN_PIXELS
 	end
 	if not on then
+		unseenGlass[self] = nil
 		if self.glassOn then
 			self.glassOn, glass.fill = false, nil
 			for i = 1, 4 do
@@ -356,20 +391,21 @@ function Bar:PlaceGlass(bar)
 			glass[i]:ClearAllPoints()
 		end
 	end
+	light:Show()
+	top:SetShown(rims)
+	if depth then
+		depth:SetShown(full)
+	end
 	for _, layer in ipairs({ light, top }) do
 		layer:SetPoint(near1, fill, near1, x, y)
 		layer:SetPoint(near2, fill, near2, x, y)
 	end
 	light[size](light, n * px)
 	light:SetGradient(direction, glassColors[lo], glassColors[hi])
-	light:Show()
 	top[size](top, px)
 	Widgets.Tint(top, "white", GLASS_RIM_LIT)
-	top:SetShown(rims)
-	if depth then
-		depth:SetShown(full)
-	end
 	if full then
+		low:SetShown(rims)
 		depth:SetPoint(near1, light, far1)
 		depth:SetPoint(far2, fill, far2, -x, -y)
 		depth:SetGradient(direction, glassColors[lo + 2], glassColors[hi + 2])
@@ -377,8 +413,8 @@ function Bar:PlaceGlass(bar)
 		low:SetPoint(far2, fill, far2, -x, -y)
 		low[size](low, px)
 		Widgets.Tint(low, "black", GLASS_RIM_LOW)
-		low:SetShown(rims)
 	end
+	WatchGlass(self, bar)
 end
 
 local function Ends(visibleTop, visibleBot, tHi, tLo, span)
@@ -460,7 +496,7 @@ function Bar:PlaceInnerEdge()
 	local thickness = self:EdgeLine()
 	local px = Widgets.Snap(self, Scale.Pixel(math.max(thickness, 1)) / Widgets.ScaleFactor(self))
 	local token = self.innerEdgeToken or "black"
-	local show = self.innerEdgeOn == true and thickness > 0
+	local show = self.innerEdgeOn == true and thickness > 0 and not self.lineOn
 	for i = 1, 4 do
 		Widgets.Tint(edge[i], token)
 		edge[i]:SetShown(show)
@@ -515,7 +551,7 @@ function Bar:PlaceBacking()
 	backing:ClearAllPoints()
 	backing:SetAllPoints(self)
 	Widgets.Tint(backing, "black", BACKING_ALPHA)
-	backing:SetShown(self.backingOn == true)
+	backing:SetShown(self.backingOn == true and not self.lineOn)
 end
 
 function Bar:SetTrackBacking(on)
@@ -596,7 +632,8 @@ end
 
 function Bar:SetSparkShown(shown)
 	if self.spark then
-		self.spark:SetShown(shown)
+		if self.lineKept then self.lineKept.spark = shown end
+		self.spark:SetShown(shown and not self.lineOn)
 	end
 end
 
@@ -611,7 +648,7 @@ function Bar:PlaceFillCursor()
 		return
 	end
 	local thickness = self:EdgeThickness()
-	local show = self.fillCursorOn == true and thickness > 0
+	local show = self.fillCursorOn == true and thickness > 0 and not self.lineOn
 	local fill = self:GetStatusBarTexture()
 	if not show or not fill then
 		cursor:Hide()
@@ -660,7 +697,7 @@ local function SheenDistance(self)
 end
 
 function Bar:PlaySheen(loop)
-	if not self.sheenAnim or not Motion.Slides() then
+	if not self.sheenAnim or not Motion.Slides() or self.lineOn then
 		return
 	end
 	self.sheenMove:SetOffset(SheenDistance(self), 0)
@@ -677,6 +714,58 @@ function Bar:StopSheen()
 		self.sheen:Hide()
 		self.sheenLooping = false
 	end
+end
+
+local function Bare(self)
+	if self.keyline then self.keyline:Hide() end
+	if self.barEdge then self.barEdge:SetShown(false) end
+	if self.lit then
+		self.lit:Hide()
+		self.shade:Hide()
+	end
+	if self.spark then self.spark:Hide() end
+	if self.sheen then self:StopSheen() end
+end
+
+local EDGE_REGIONS = { "soft", "hard", "track" }
+
+local function ShownDecorations(self)
+	local kept = { keyline = self.keyline and self.keyline:IsShown(), spark = self.spark and self.spark:IsShown() }
+	if self.barEdge then
+		for _, region in ipairs(EDGE_REGIONS) do kept[region] = self.barEdge[region]:IsShown() end
+	end
+	return kept
+end
+
+local function GiveBack(self, kept)
+	if self.keyline then self.keyline:SetShown(kept.keyline) end
+	if self.spark then self.spark:SetShown(kept.spark) end
+	if self.barEdge then
+		for _, region in ipairs(EDGE_REGIONS) do self.barEdge[region]:SetShown(kept[region]) end
+	end
+end
+
+Widgets.LINE_BAR = 2
+
+function Bar:SetLine(on)
+	on = on == true
+	if (self.lineOn == true) == on then
+		return
+	end
+	self.lineOn = on
+	if on then
+		self.lineGlass, self.glassMode = self.glassMode, nil
+		self.lineKept = ShownDecorations(self)
+	else
+		self.glassMode, self.lineGlass = self.lineGlass, nil
+		if self.lit then
+			self.lit:Show()
+			self.shade:Show()
+		end
+		GiveBack(self, self.lineKept)
+		self.lineKept = nil
+	end
+	self:Restyle()
 end
 
 function Bar:Restyle()
@@ -727,6 +816,9 @@ function Bar:Restyle()
 	self:PlaceInnerEdge()
 	self:PlaceGlass()
 	self:PlaceFillCursor()
+	if self.lineOn then
+		Bare(self)
+	end
 end
 
 function Widgets.StatusBar(parent, opts)

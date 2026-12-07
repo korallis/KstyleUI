@@ -202,15 +202,22 @@ local function Font(env, size)
 	return font
 end
 
-T.TOOLTIPS = {
-	GameTooltip = { statusBar = true, itemTooltip = true },
-	ShoppingTooltip1 = { compareHeader = true },
-	ShoppingTooltip2 = { compareHeader = true },
-	ItemRefTooltip = { statusBar = true, closeButton = true },
-	ItemRefShoppingTooltip1 = { compareHeader = true },
-	ItemRefShoppingTooltip2 = { compareHeader = true },
-	EmbeddedItemTooltip = { statusBar = true, itemTooltip = true },
+-- T.TOOLTIP_ORDER: the stand-in tooltips in the order the client makes them (wow-ui-source 9dc84f0:
+-- Blizzard_GameTooltip's GameTooltip.xml, then Blizzard_UIPanels_Game's ItemRef.xml), so a scene stacks
+-- them the same way on every run. T.TOOLTIPS maps each name to its options.
+T.TOOLTIP_ORDER = {
+	{ "ShoppingTooltip1", { compareHeader = true } },
+	{ "ShoppingTooltip2", { compareHeader = true } },
+	{ "GameTooltip", { statusBar = true, itemTooltip = true } },
+	{ "EmbeddedItemTooltip", { statusBar = true, itemTooltip = true } },
+	{ "ItemRefShoppingTooltip1", { compareHeader = true } },
+	{ "ItemRefShoppingTooltip2", { compareHeader = true } },
+	{ "ItemRefTooltip", { statusBar = true, closeButton = true } },
 }
+T.TOOLTIPS = {}
+for _, entry in ipairs(T.TOOLTIP_ORDER) do
+	T.TOOLTIPS[entry[1]] = entry[2]
+end
 
 -- Blizzard(env) installs the stand-in tooltips, font objects, tooltip data processor and the game
 -- data the module reads. env._postCalls[type] lists the registered post-calls.
@@ -218,6 +225,9 @@ function T.Blizzard(env)
 	env.Enum = {
 		TooltipDataType = { Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4, Currency = 5, UnitAura = 7, Mount = 10, Macro = 25 },
 		ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Artifact = 6, Heirloom = 7 },
+		-- RestrictedActionsConstantsDocumentation.lua at 9dc84f0.
+		AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 },
+		AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 },
 	}
 	local function color(r, g, b)
 		return { r = r, g = g, b = b, GetRGB = function(self) return self.r, self.g, self.b end }
@@ -250,8 +260,8 @@ function T.Blizzard(env)
 	env.GameTooltipTextSmall = Font(env, 10)
 	env.GameTooltipDefaultContainer = env.CreateFrame("Frame", "GameTooltipDefaultContainer", env.UIParent)
 	env._blizzard = {}
-	for name, opts in pairs(T.TOOLTIPS) do
-		env._blizzard[#env._blizzard + 1] = T.Tooltip(env, name, opts)
+	for _, entry in ipairs(T.TOOLTIP_ORDER) do
+		env._blizzard[#env._blizzard + 1] = T.Tooltip(env, entry[1], entry[2])
 	end
 	env.GameTooltip_SetDefaultAnchor = function(tooltip, parent)
 		tooltip:SetOwner(parent, "ANCHOR_NONE")

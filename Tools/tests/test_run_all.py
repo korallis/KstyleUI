@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -222,6 +223,125 @@ class PortableRunnerTest(unittest.TestCase):
                     mock.patch.object(self.runner.sys, "platform", "linux"):
                 self.assertEqual(self.runner.cpu_factor(windows=False), expected)
 
+    def test_a_hosted_runner_uses_every_cpu_unless_jobs_is_set(self):
+        # Intent: a GitHub-hosted runner runs nothing else, so the local third-of-the-CPUs share left half of it idle.
+        args = SimpleNamespace(margins=False, affected="base")
+        for environment, expected in (({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, 4),
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "JOBS": "3"}, 3),
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 2), ({}, 2)):
+            with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
+                    mock.patch.object(self.runner.os, "cpu_count", return_value=4):
+                self.assertEqual(self.runner.jobs_for(args), expected)
+        with mock.patch.dict(os.environ, {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, clear=True):
+            self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None)), 1)
+
+    def test_a_file_reserves_its_recorded_peak_plus_the_margin_or_the_budget(self):
+        peaks = {"test-small.lua": 100, "test-big.lua": 3800}
+        self.assertEqual(self.runner.reservation("Tools/regression/test-small.lua", peaks, 4096), 120)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-odd.lua", {"test-odd.lua": 73.2}, 4096), 88)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-big.lua", peaks, 4096), 4096)
+        self.assertEqual(self.runner.reservation("Tools/regression/test-new.lua", peaks, 4096), 4096)
+
+    def test_the_memory_pool_starts_a_file_only_while_it_fits_or_alone(self):
+        pool = self.runner.MemoryPool(1000)
+        pool.acquire(600)
+        pool.acquire(400)
+        started = []
+        waiter = threading.Thread(target=lambda: (pool.acquire(300), started.append(True)))
+        waiter.start()
+        time.sleep(0.3)
+        self.assertEqual(started, [], "a file that does not fit beside the running ones waits")
+        pool.release(400)
+        waiter.join(5)
+        self.assertEqual(started, [True])
+        self.assertEqual(pool.used, 900)
+        pool.release(600)
+        pool.release(300)
+        pool.acquire(5000)
+        self.assertEqual(pool.used, 5000, "a file larger than the pool still runs alone")
+        pool.release(5000)
+        pool = self.runner.MemoryPool(4000)
+        for megabytes in (2967, 88):
+            pool.acquire(megabytes)
+        for megabytes in (2967, 88):
+            pool.release(megabytes)
+        pool.acquire(5000)
+        self.assertEqual((pool.used, pool.running), (5000, 1), "releases in any order leave an empty pool empty")
+        pool.release(5000)
+
+    def test_a_long_file_runs_beside_at_most_one_other_and_is_not_held_back(self):
+        crowd = self.runner.Crowd()
+        crowd.acquire(False)
+        crowd.acquire(False)
+        crowd.acquire(False)
+        self.assertEqual(crowd.running, 3, "short files alone fill every worker")
+        events = []
+
+        def take(name, long):
+            crowd.acquire(long)
+            events.append(name)
+
+        def until(check):
+            deadline = time.monotonic() + 5
+            while not check():
+                self.assertLess(time.monotonic(), deadline, "the crowd never reached the expected state")
+                time.sleep(0.01)
+
+        waiting_long = threading.Thread(target=take, args=("long", True), daemon=True)
+        waiting_long.start()
+        until(lambda: crowd.long_waiting == 1)
+        late_short = threading.Thread(target=take, args=("short", False), daemon=True)
+        late_short.start()
+        until(lambda: crowd.waiting == 2)
+        self.assertEqual(events, [], "a long file waits for room beside one other, and a short one waits behind it")
+        crowd.release(False)
+        crowd.release(False)
+        waiting_long.join(5)
+        until(lambda: crowd.waiting == 1)
+        self.assertEqual(events, ["long"], "the long file starts beside one other; the short one still waits")
+        crowd.release(False)
+        late_short.join(5)
+        self.assertEqual(events, ["long", "short"])
+        self.assertEqual((crowd.running, crowd.long_running), (2, 1))
+        crowd.release(False)
+        crowd.acquire(True)
+        self.assertEqual((crowd.running, crowd.long_running), (2, 2), "two long files may run together")
+        crowd.release(True)
+        crowd.release(True)
+        self.assertEqual((crowd.running, crowd.long_running, crowd.long_waiting), (0, 0, 0))
+
+    def test_the_pool_leaves_the_reserve_and_is_off_when_memory_is_unknown(self):
+        import runner_platform as platform
+        clean = {key: value for key, value in os.environ.items() if key != "KSTYLEUI_MEMORY_MB"}
+        patcher = mock.patch.dict(os.environ, clean, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with mock.patch.object(platform, "total_memory_mb", return_value=16000):
+            self.assertEqual(self.runner.make_pool().size, 16000 - self.runner.MEMORY_RESERVE_MB)
+        with mock.patch.object(platform, "total_memory_mb", return_value=2000):
+            self.assertEqual(self.runner.make_pool().size, 1000, "a small machine keeps half its memory for files")
+        with mock.patch.object(platform, "total_memory_mb", return_value=None):
+            self.assertIsNone(self.runner.make_pool())
+        with mock.patch.dict(os.environ, {"KSTYLEUI_MEMORY_MB": "3000"}):
+            self.assertEqual(self.runner.make_pool().size, 3000)
+        with mock.patch.dict(os.environ, {"KSTYLEUI_MEMORY_MB": "0"}):
+            self.assertIsNone(self.runner.make_pool())
+
+    def test_total_memory_on_every_os(self):
+        import runner_platform as platform
+
+        def status(pointer):
+            self.assertEqual(pointer._obj.dwLength, ctypes.sizeof(platform.MemoryStatus))
+            pointer._obj.ullTotalPhys = 16 << 30
+            return 1
+
+        self.assertEqual(platform.total_memory_mb(windows=True, status_api=status), 16 << 10)
+        self.assertIsNone(platform.total_memory_mb(windows=True, status_api=lambda pointer: 0))
+        with mock.patch.object(platform.os, "sysconf", create=True, side_effect=lambda name: {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": 1 << 20}[name]):
+            self.assertEqual(platform.total_memory_mb(windows=False), 4096)
+        with mock.patch.object(platform.os, "sysconf", create=True, side_effect=ValueError):
+            self.assertIsNone(platform.total_memory_mb(windows=False))
+
     def test_windows_accounting_on_every_os(self):
         import runner_platform as platform
 
@@ -288,7 +408,7 @@ class RunAllTest(unittest.TestCase):
 
     def run_all(self, *args, lua=sys.executable, **changes):
         env = {key: value for key, value in os.environ.items() if key not in ("CI", "RUNNER_ENVIRONMENT", "LUA", "TEST_TIME_BUDGET", "TEST_MEMORY_BUDGET")}
-        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64")
+        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0")
         if lua is not None:
             env["LUA"] = f'"{lua}"' if " " in lua and Path(lua).exists() else lua
         for key, value in changes.items():
@@ -299,7 +419,8 @@ class RunAllTest(unittest.TestCase):
         return subprocess.run([BASH, str(self.regression / "run-all.sh"), *args], env=env, capture_output=True, text=True)
 
     def start_all(self, *, stdout=subprocess.PIPE, **changes):
-        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4")
+        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4",
+                   KSTYLEUI_MEMORY_MB="0")
         env.pop("CI", None)
         env.pop("RUNNER_ENVIRONMENT", None)
         env.update(changes)
@@ -485,6 +606,9 @@ class RunAllTest(unittest.TestCase):
         result = self.run_all("--write-weights")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(sorted(json.loads((self.regression / "weights.json").read_text())), ["test-a.lua", "test-b.lua"])
+        peaks = json.loads((self.regression / "peaks.json").read_text())
+        self.assertEqual(sorted(peaks), ["test-a.lua", "test-b.lua"])
+        self.assertTrue(all(isinstance(mb, int) and mb > 0 for mb in peaks.values()), peaks)
 
     def test_fails_a_test_over_the_time_budget_and_names_the_fix(self):
         import run_all
@@ -622,6 +746,30 @@ finally:
         self.assertIn("worker slots: 2 for every run on this machine", result.stdout)
         self.assertRegex(result.stdout, r"\ntotal [\d.]+ s of test time in [\d.]+ s, 2 at a time\n")
         self.assertIn("\npeak: at most 2 test processes alive at once\n", result.stdout, "six workers asked, two slots")
+
+    def test_the_memory_pool_runs_files_without_a_peak_one_at_a_time(self):
+        self.timed_tests(4)
+        result = self.run_all(JOBS="4", KSTYLEUI_MEMORY_MB="5000")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.overlaps(), 1, "each file reserves the 4096 MB budget, so two never fit in 5000 MB")
+        self.assertIn("4 at a time; memory: 5000 MB for this run's files", result.stdout)
+        self.assertRegex(result.stdout, r"; waited [\d.]+ s for memory\n")
+        (self.regression / "peaks.json").write_text(json.dumps({f"test-{i}.lua": 1000 for i in range(4)}))
+        shutil.rmtree(self.tmp / "log")
+        result = self.run_all(JOBS="4", KSTYLEUI_MEMORY_MB="5000")
+        self.assertEqual(self.overlaps(), 4, "four recorded 1000 MB peaks fit together")
+
+    def test_long_files_run_two_at_a_time_on_a_hosted_runner_only(self):
+        self.timed_tests(4)
+        (self.regression / "weights.json").write_text(json.dumps({f"test-{i}.lua": 50 for i in range(4)}))
+        result = self.run_all(JOBS="4", CI="true", RUNNER_ENVIRONMENT="github-hosted")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertLessEqual(self.overlaps(), 2, "four long files on a hosted runner run at most two at a time")
+        self.assertIn("long files: a file recorded at 40 s or more runs beside at most one other", result.stdout)
+        self.assertRegex(result.stdout, r"; waited [\d.]+ s beside long files\n")
+        shutil.rmtree(self.tmp / "log")
+        result = self.run_all(JOBS="4")
+        self.assertNotIn("long files:", result.stdout)
 
     def test_two_runs_share_the_slots(self):
         self.timed_tests(4)

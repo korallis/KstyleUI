@@ -1,10 +1,10 @@
--- Grid.lua: pure maths that places icons and bars in a holder by cell size, spacing, columns, rows, growth, wrap, two rows of their own count and icon size (never under the smallest icon) and, for a vertical grid, columns filled top to bottom: inside the same box, its columns placed by growth, or turned on its side when the row is free of the HUD.
+-- Grid.lua: pure maths that places icons and bars in a holder by cell size, spacing, columns, rows, growth, wrap, two rows of their own count and icon size (never under the smallest icon), a centre gap that splits a row into two halves each growing outward from the middle and, for a vertical grid, columns filled top to bottom: inside the same box, its columns placed by growth, or turned on its side when the row is free of the HUD.
 local _, ns = ...
 
 local Grid = {}
 ns.Grid = Grid
 
-local floor, max = math.floor, math.max
+local floor, max, ceil = math.floor, math.max, math.ceil
 local MIN_ICON = 16
 
 local function Whole(value, low)
@@ -24,9 +24,14 @@ local function Dims(cfg)
 	return columns, rows, spacing, cfg.cellWidth or 0, cfg.cellHeight or 0
 end
 
+local function Centre(cfg)
+	local gap = cfg.centreGap
+	return type(gap) == "number" and gap > 0 and not cfg.vertical and gap or nil
+end
+
 local function Two(cfg)
 	local base, a, b = cfg.baseCount or 0, cfg.baseSize or 0, cfg.secondSize or 0
-	if base == 0 and a == 0 and b == 0 or cfg.vertical then return nil end
+	if base == 0 and a == 0 and b == 0 or cfg.vertical or Centre(cfg) then return nil end
 	local columns, rows, spacing, cw, ch = Dims(cfg)
 	if rows ~= 2 then return nil end
 	a, b = max(a, MIN_ICON - cw), max(b, MIN_ICON - cw)
@@ -52,6 +57,11 @@ function Grid.Size(cfg)
 		return max(first * (aw + gap), columns2 * (bw + gap)) - gap, ah + bh + gap
 	end
 	local columns, rows, spacing, cw, ch = Dims(cfg)
+	local centre = Centre(cfg)
+	if centre then
+		local half = ceil(columns / 2)
+		return 2 * (half * cw + (half - 1) * spacing) + centre, rows * ch + (rows - 1) * spacing
+	end
 	if cfg.vertical and cfg.free then
 		return rows * cw + (rows - 1) * spacing, columns * ch + (columns - 1) * spacing
 	end
@@ -106,6 +116,17 @@ function Grid.Offset(index, count, cfg)
 		return x, second and ah + gap or 0
 	end
 	local columns, rows, spacing, cw, ch = Dims(cfg)
+	local centre = Centre(cfg)
+	if centre then
+		if index < 1 or index > columns * rows then
+			return nil
+		end
+		local row, column = floor((index - 1) / columns), (index - 1) % columns
+		local half, k = ceil(columns / 2), floor(column / 2)
+		local side = half * cw + (half - 1) * spacing
+		local x = column % 2 == 0 and side - (k + 1) * cw - k * spacing or side + centre + k * (cw + spacing)
+		return x, (cfg.wrap == "up" and rows - 1 - row or row) * (ch + spacing)
+	end
 	if cfg.vertical and cfg.free then
 		local y, x = Line(index, count, cfg, columns, rows, spacing, ch, cw)
 		return x, y

@@ -1,4 +1,4 @@
--- Chrome.lua: KstyleUI's one glass card, buttons, scroll bars, ring checks, edit boxes, gilt titles and the Lumen cap on every RestedXP Guides window: the guide reads as one card (the cap with the guide's name and step above the active steps, the route's caption row when the guide's name runs to two lines (RestedXP's appended guide group and its version footer are hushed: the cap already names the guide), the folded list and the footer, with the quests docked under it when the story rail holds both); the active steps read as plain lines under the cap's title, in the quest lines' size, RestedXP's default colours swapped for KstyleUI's and its inline icons dropped, their check rings shown only under the pointer; while the story rail holds the guide the footer's cog and grip rest too and a right click on the cap opens RestedXP's menu; applied as RestedXP makes or first shows each window, and on RestedXP's menus only while RestedXP shows them.
+-- Chrome.lua: KstyleUI's one glass card, buttons, scroll bars, ring checks, edit boxes, gilt titles and the Lumen cap on every RestedXP Guides window: the guide reads as one card (the cap with the guide's name and step above the active steps, the route's caption row when the guide's name runs to two lines (RestedXP's appended guide group and its version footer are hushed: the cap already names the guide), the folded list and the footer, with the quests docked under it when the story rail holds both); the active steps read as plain lines under the cap's title, in the quest lines' size, RestedXP's default colours swapped for KstyleUI's and its inline icons dropped, their check rings shown only under the pointer; while the story rail holds the guide the footer's cog and grip rest too and a right click on the cap opens RestedXP's menu; applied as RestedXP makes or first shows each window, and on RestedXP's menus only while RestedXP shows them. Under Thin-line cards (Birg's) the guide's glass gives way to the bare card's feathered backing, its cap wears the line frames' label face in capitals and its text their faces.
 local _, ns = ...
 
 local K = KstyleUI
@@ -7,6 +7,7 @@ local Style, Parts, Skins, Kit, Lumen = ns.Style, ns.Parts, ns.Skins, ns.PartC, 
 
 local RestedXP = ns.RestedXP
 local LogOnce = RestedXP.LogOnce
+local Leases = RestedXP.Leases
 
 local Chrome = {}
 RestedXP.Chrome = Chrome
@@ -14,7 +15,7 @@ RestedXP.Chrome = Chrome
 local MODULE = "Skins"
 local KEY = "restedXP"
 local OWNER = "Skins.RestedXP"
-local RXP_ART = { "rxpBackground", "rxpBorder", "rxpShadow" }
+local RXP_ART = RestedXP.ART
 local MENU_LEVELS = 8
 local MENU_ART = { "Backdrop", "MenuBackdrop" }
 local MAX_MENU_ROWS = 64
@@ -65,7 +66,6 @@ local done = setmetatable({}, WEAK)
 local tips = setmetatable({}, WEAK)
 local hooks = {}
 local menu = { active = false, hooked = setmetatable({}, WEAK) }
-local dress = { panels = setmetatable({}, WEAK), veiled = setmetatable({}, WEAK), hooked = setmetatable({}, WEAK), dropped = setmetatable({}, WEAK) }
 local state = { rxp = nil, tracked = false, guide = nil, chips = setmetatable({}, WEAK) }
 
 local function Active()
@@ -732,6 +732,7 @@ end
 
 local function RestylePath(path)
 	local cap, meta, header = path.cap, path.meta, path.header
+	cap:SetLine(Style.InLine(cap))
 	local air = Root(cap, CAP_TOP)
 	cap:ClearAllPoints()
 	cap:SetPoint("TOPLEFT", path.holder, "TOPLEFT", Widgets.Snap(cap, CAP_LEFT), -air)
@@ -928,7 +929,15 @@ function Chrome.SwitchArrow()
 	Yield()
 end
 
+function Chrome.PaintBare()
+	local glass = state.lineGlass
+	if glass then
+		Widgets.Bare(glass, glass.chrome, Style.InLine(glass))
+	end
+end
+
 local function Restyle()
+	Chrome.PaintBare()
 	if next(readable) then
 		for text, entry in pairs(readable) do
 			PaintReadable(text, entry)
@@ -1182,6 +1191,9 @@ local function GuideWindow(rxp)
 	local glass = path and Glass(f, { reach = true, target = path.card, ornament = false })
 	if glass and glass.chrome then
 		glass.chrome:SetHeader(nil, true)
+		Style.LineRoot(f, Active)
+		state.lineGlass = glass
+		Chrome.PaintBare()
 	end
 	if path then
 		path.OnHead = function()
@@ -1267,61 +1279,6 @@ local function MenuPrefix()
 	return rawget(_G, "EasyMenu") ~= nil and "DropDownList" or "L_DropDownList"
 end
 
-local function RestyleDressPanel(panel)
-	panel:SetFrameLevel(math.max(0, panel:GetParent():GetFrameLevel() - 1))
-end
-
-local function DressPanel(frame, rise, crest)
-	local panel = dress.panels[frame]
-	if not panel then
-		panel = CreateFrame("Frame", nil, frame)
-		panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, rise and Widgets.Snap(panel, Tokens.Size(rise)) or 0)
-		panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-		panel.chrome = Widgets.Chrome(panel, { shape = "panel", fill = "surface", popup = true, ornament = crest and "crest" or nil, inside = crest and {} or nil })
-		panel.Restyle = RestyleDressPanel
-		RestyleDressPanel(panel)
-		dress.panels[frame] = panel
-	end
-	panel:Show()
-	return panel
-end
-
-function Chrome.DressPanel(frame)
-	return dress.panels[frame]
-end
-
-Chrome.MenuPanel = Chrome.DressPanel
-
-local function Veil(frame, region)
-	if not IsTable(region) or type(region.SetAlpha) ~= "function" then
-		return
-	end
-	local list = dress.veiled[frame] or {}
-	dress.veiled[frame] = list
-	if list[region] == nil then
-		list[region] = region:GetAlpha()
-	end
-	region:SetAlpha(0)
-end
-
-local function Undress(frame)
-	for region, alpha in pairs(dress.veiled[frame] or {}) do
-		region:SetAlpha(alpha)
-	end
-	dress.veiled[frame] = nil
-	local panel = dress.panels[frame]
-	if panel then
-		panel:Hide()
-	end
-end
-
-local function UndressOnHide(frame)
-	if not dress.hooked[frame] then
-		dress.hooked[frame] = true
-		frame:HookScript("OnHide", Undress)
-	end
-end
-
 local function DressMenu(list)
 	local name = list:GetName()
 	if Widgets.IsSecret(name) or type(name) ~= "string" then
@@ -1329,13 +1286,13 @@ local function DressMenu(list)
 	end
 	if name then
 		for _, suffix in ipairs(MENU_ART) do
-			Veil(list, _G[name .. suffix])
+			Leases.Veil(list, _G[name .. suffix])
 		end
 	end
 	for _, key in ipairs(RXP_ART) do
-		Veil(list, list[key])
+		Leases.Veil(list, list[key])
 	end
-	DressPanel(list)
+	Leases.Dress(list)
 	local path = Style.Font("body")
 	for i = 1, MAX_MENU_ROWS do
 		local text = name and _G[name .. "Button" .. i .. "NormalText"]
@@ -1356,7 +1313,7 @@ local function HookMenuList(list, level)
 		return
 	end
 	menu.hooked[list] = true
-	UndressOnHide(list)
+	Leases.UndressOnHide(list)
 	if level == 1 then
 		list:HookScript("OnHide", function()
 			menu.active = false
@@ -1787,285 +1744,6 @@ local function KitButton(button)
 	end
 end
 
-local temporary = setmetatable({}, WEAK)
-
-local function OnScreen(frame)
-	while IsTable(frame) and type(frame.IsShown) == "function" do
-		local shown = frame:IsShown()
-		if Widgets.IsSecret(shown) or not shown then
-			return false
-		end
-		frame = type(frame.GetParent) == "function" and frame:GetParent() or nil
-	end
-	return true
-end
-
-local function Temporary(root)
-	if not OnScreen(root) then
-		return nil
-	end
-	local entry = temporary[root]
-	if not entry then
-		entry = { active = false, controls = {}, fonts = {}, art = {}, dimmed = {}, heights = {} }
-		temporary[root] = entry
-		root:HookScript("OnHide", function()
-			entry.active = false
-			for _, control in pairs(entry.controls) do
-				control:Hide()
-				control.leased = nil
-			end
-			for text, font in pairs(entry.fonts) do
-				if font.object and type(text.SetFontObject) == "function" then
-					text:SetFontObject(font.object)
-				end
-				local path, size = text:GetFont()
-				if not Plain(size) or Widgets.IsSecret(path) or path ~= font[1] or size ~= font[2] then
-					text:SetFont(font[1], font[2], font[3])
-				end
-			end
-			entry.fonts = {}
-			for text, height in pairs(entry.heights) do
-				text:SetHeight(height)
-			end
-			entry.heights = {}
-		end)
-	end
-	entry.active = true
-	UndressOnHide(root)
-	return entry
-end
-
-local function TemporaryText(root, text, role, color, shape)
-	if not IsTable(text) or type(text.GetText) ~= "function" then
-		return
-	end
-	local entry = Temporary(root)
-	if not entry then
-		return
-	end
-	local holder = entry.controls[text]
-	local caps = role == "caps"
-	local function Word(value)
-		holder.label:SetText(caps and K.Locale.Upper(PlainText(value)) or value)
-	end
-	local function Seen()
-		local shown = type(text.IsShown) ~= "function" or text:IsShown()
-		holder:SetShown(Widgets.IsSecret(shown) or shown ~= false)
-	end
-	local function Fit()
-		if shape ~= "fit" or type(text.SetHeight) ~= "function" or type(text.GetHeight) ~= "function" then
-			return
-		end
-		local own = entry.heights[text]
-		if own == nil then
-			own = text:GetHeight()
-			if not Plain(own) then
-				return
-			end
-			entry.heights[text] = own
-		end
-		local needed = holder.label:GetStringHeight()
-		text:SetHeight(Plain(needed) and needed > own and needed or own)
-	end
-	local function Own(given)
-		local path, size, flags = given:GetFont()
-		if type(path) ~= "string" or Widgets.IsSecret(path) or not Plain(size) then
-			return false
-		end
-		entry.fonts[given] = { path, size, flags, object = type(given.GetFontObject) == "function" and given:GetFontObject() or nil }
-		return true
-	end
-	local function Lease()
-		local label = holder.label
-		if caps then
-			local headings = Widgets.Readability("sectionHeadings")
-			Style.ApplyFont(label, "caps", Lumen.Size(holder, headings and 10 * K.Theme.FontScale() or Lumen.CAP_SIZE))
-			Widgets.TextColor(label, "capsGold")
-			if headings then label:SetTextColor(Tokens.Color("capsGold")) end
-		else
-			Label(label, role, entry.dimmed[text] and "textDisabled" or color)
-		end
-		if shape == "button" or type(text.GetFont) ~= "function" or type(text.SetFont) ~= "function" then
-			return
-		end
-		if entry.fonts[text] == nil and not Own(text) then
-			return
-		end
-		local path, size, flags = label:GetFont()
-		if type(path) == "string" and Plain(size) then
-			holder.busy = true
-			pcall(text.SetFont, text, path, size, flags)
-			holder.busy = false
-		end
-	end
-	if not holder then
-		holder = CreateFrame("Frame", nil, text:GetParent())
-		holder:SetAllPoints(text)
-		local label = Widgets.FontString(holder, "OVERLAY")
-		if shape == "fit" then
-			label:SetPoint("TOPLEFT", text, "TOPLEFT", 0, 0)
-			label:SetPoint("TOPRIGHT", text, "TOPRIGHT", 0, 0)
-			label:SetJustifyH(text:GetJustifyH())
-			label:SetJustifyV("TOP")
-		elseif shape then
-			local side = text:GetJustifyH()
-			side = (side == "LEFT" or side == "RIGHT") and side or "CENTER"
-			label:SetPoint(side, text, side, 0, 0)
-			label:SetWordWrap(false)
-		else
-			label:SetAllPoints(text)
-			label:SetJustifyH(text:GetJustifyH())
-			label:SetJustifyV(text:GetJustifyV())
-		end
-		holder.label = label
-		holder.busy = false
-		holder.Restyle = function()
-			if Active() and entry.active and holder.leased then
-				Lease()
-				Fit()
-			end
-		end
-		if shape == "fit" then
-			holder:SetScript("OnSizeChanged", function()
-				if Active() and entry.active and holder.leased then Fit() end
-			end)
-		end
-		Style.Track(holder)
-		entry.controls[text] = holder
-		hooksecurefunc(text, "SetText", function(_, value)
-			if Active() and entry.active and holder.leased then
-				Word(value)
-				Fit()
-			end
-		end)
-		for _, method in ipairs({ "Show", "Hide", "SetShown" }) do
-			if type(text[method]) == "function" then
-				hooksecurefunc(text, method, function()
-					if Active() and entry.active and holder.leased then Seen() end
-				end)
-			end
-		end
-		for _, method in ipairs({ "SetFont", "SetFontObject" }) do
-			if type(text[method]) == "function" then
-				hooksecurefunc(text, method, function()
-					if Active() and entry.active and holder.leased and not holder.busy and entry.fonts[text] and Own(text) then
-						Lease()
-						Fit()
-					end
-				end)
-			end
-		end
-	end
-	holder.leased = true
-	Veil(root, text)
-	Lease()
-	Word(text:GetText())
-	Seen()
-	Fit()
-end
-
-local function TemporaryControl(root, source, kind)
-	if not IsTable(source) or type(source.GetRegions) ~= "function" then
-		return
-	end
-	local entry = Temporary(root)
-	if not entry then
-		return
-	end
-	local control = entry.controls[source]
-	if not control then
-		local art = {}
-		entry.art[source] = art
-		for _, region in ipairs({ source:GetRegions() }) do
-			if IsTexture(region) then art[#art + 1] = region end
-		end
-		for _, key in ipairs(RXP_ART) do
-			if IsTable(source[key]) then art[#art + 1] = source[key] end
-		end
-		control = CreateFrame(kind == "Button" and "Button" or kind == "ScrollBar" and "Slider" or "EditBox", nil, source)
-		control:SetAllPoints(source)
-		control:SetFrameLevel(source:GetFrameLevel() + 1)
-		control:EnableMouse(false)
-		if kind == "Button" then
-			Kit.Button(control)
-			local normal = type(source.GetNormalTexture) == "function" and source:GetNormalTexture()
-			if IsTexture(normal) then
-				local holder = CreateFrame("Frame", nil, control)
-				holder:SetAllPoints(control)
-				local icon = holder:CreateTexture(nil, "OVERLAY")
-				icon:SetAllPoints(normal)
-				icon:SetTexture(normal:GetTexture())
-				icon:SetDesaturated(true)
-				icon:SetVertexColor(Style.Accent())
-				control.Restyle = function()
-					if Active() and entry.active and control.leased then icon:SetVertexColor(Style.Accent()) end
-				end
-				Style.Track(control)
-			end
-		elseif kind == "EditBox" then
-			control:SetAutoFocus(false)
-			Skin.EditBox(control)
-		else
-			local thumb = type(source.GetThumbTexture) == "function" and source:GetThumbTexture()
-			if IsTable(thumb) then
-				local texture = control:CreateTexture(nil, "OVERLAY")
-				texture:SetAllPoints(thumb)
-				control.Thumb = texture
-				art[#art + 1] = thumb
-			end
-			for _, key in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
-				local button = source[key]
-				if IsTable(button) then
-					for _, region in ipairs({ button:GetRegions() }) do
-						if IsTexture(region) then art[#art + 1] = region end
-					end
-					local proxy = CreateFrame("Button", nil, control)
-					proxy:SetAllPoints(button)
-					proxy:EnableMouse(false)
-					control[key] = proxy
-				end
-			end
-			Kit.ScrollBar(control)
-		end
-		entry.controls[source] = control
-	end
-	for _, region in ipairs(entry.art[source] or {}) do Veil(root, region) end
-	control:Show()
-	control.leased = true
-	if kind == "Button" and type(source.GetFontString) == "function" then
-		local text = source:GetFontString()
-		TemporaryText(root, text, "body", "text", "button")
-		if not control.state then
-			control.state = function()
-				if not (Active() and entry.active and control.leased) then
-					return
-				end
-				local on = type(source.IsEnabled) ~= "function" or source:IsEnabled()
-				local enabled = Widgets.IsSecret(on) or on ~= false
-				if enabled then control:Enable() else control:Disable() end
-				local holder = IsTable(text) and entry.controls[text]
-				if holder then
-					entry.dimmed[text] = not enabled or nil
-					holder.Restyle()
-				end
-			end
-			source:HookScript("OnEnable", control.state)
-			source:HookScript("OnDisable", control.state)
-		end
-		control.state()
-	elseif kind == "EditBox" and type(source.GetFont) == "function" then
-		if not entry.fonts[source] then entry.fonts[source] = { source:GetFont() } end
-		source:SetFont(Style.Font("body"))
-		if not control.face then
-			control.face = CreateFrame("Frame", nil, control)
-			control.face.Restyle = function()
-				if Active() and entry.active and control.leased and entry.fonts[source] then source:SetFont(Style.Font("body")) end
-			end
-			Style.Track(control.face)
-		end
-	end
-end
-
 local function IconControls(frame, known)
 	if not IsTable(frame) or type(frame.GetChildren) ~= "function" then
 		return
@@ -2096,9 +1774,9 @@ WidgetLabels = function(widget)
 	if not IsTable(widget) then return end
 	if (widget.type == "Label" or widget.type == "Heading") and IsTable(widget.frame) then
 		if widget.type == "Heading" then
-			TemporaryText(widget.frame, widget.label, "caps", nil, "line")
+			Leases.Text(widget.frame, widget.label, "caps", nil, "line")
 		else
-			TemporaryText(widget.frame, widget.label, "body", "text")
+			Leases.Text(widget.frame, widget.label, "body", "text")
 		end
 	end
 	for _, child in ipairs(IsTable(widget.children) and widget.children or {}) do WidgetLabels(child) end
@@ -2266,9 +1944,9 @@ local function Importer(importer)
 	end
 	local dropdown = Find(widgets, "currentGuides")
 	if IsTable(dropdown) then
-		TemporaryControl(window.frame, Find(dropdown, "frame"), "EditBox")
-		TemporaryControl(window.frame, Find(dropdown, "button"), "Button")
-		TemporaryText(window.frame, Find(dropdown, "text"), "body", "text")
+		Leases.Control(window.frame, Find(dropdown, "frame"), "EditBox")
+		Leases.Control(window.frame, Find(dropdown, "button"), "Button")
+		Leases.Text(window.frame, Find(dropdown, "text"), "body", "text")
 	end
 	for _, key in ipairs(IMPORT_POPUPS) do
 		local popup = widgets[key]
@@ -2328,30 +2006,30 @@ local function DressDialog(global)
 		LogOnce("dialog " .. global, global .. " is missing in this RestedXP; the dialog keeps RestedXP's look")
 		return
 	end
-	if not OnScreen(frame) then
+	if not Leases.OnScreen(frame) then
 		return
 	end
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if IsTexture(region) then
-			Veil(frame, region)
+			Leases.Veil(frame, region)
 		end
 	end
 	if IsTable(frame.obj) then
-		TemporaryText(frame, frame.obj.titletext, "caps", nil, "line")
+		Leases.Text(frame, frame.obj.titletext, "caps", nil, "line")
 		local function Children(widget)
 			if not IsTable(widget) then return end
 			if widget.type == "ScrollFrame" then
-				TemporaryControl(frame, Find(widget, "scrollbar"), "ScrollBar")
+				Leases.Control(frame, Find(widget, "scrollbar"), "ScrollBar")
 			end
 			if widget.type == "MultiLineEditBox" then
-				TemporaryText(frame, Find(widget, "label"), "body", "text", "fit")
-				TemporaryControl(frame, Find(widget, "editBox"), "EditBox")
-				TemporaryControl(frame, Find(widget, "button"), "Button")
-				TemporaryControl(frame, Find(widget, "scrollBar"), "ScrollBar")
+				Leases.Text(frame, Find(widget, "label"), "body", "text", "fit")
+				Leases.Control(frame, Find(widget, "editBox"), "EditBox")
+				Leases.Control(frame, Find(widget, "button"), "Button")
+				Leases.Control(frame, Find(widget, "scrollBar"), "ScrollBar")
 				local background = Find(widget, "scrollBG")
 				if IsTable(background) then
 					for _, region in ipairs({ background:GetRegions() }) do
-						if IsTexture(region) then Veil(frame, region) end
+						if IsTexture(region) then Leases.Veil(frame, region) end
 					end
 				end
 			end
@@ -2360,37 +2038,16 @@ local function DressDialog(global)
 		Children(frame.obj)
 		for _, child in ipairs({ frame:GetChildren() }) do
 			if child.obj == frame.obj and child:GetObjectType() == "Button" and child ~= (IsTable(frame.obj.statustext) and frame.obj.statustext:GetParent()) then
-				TemporaryControl(frame, child, "Button")
+				Leases.Control(frame, child, "Button")
 			end
 		end
 	end
-	local panel = DressPanel(frame, TITLE_RISE)
-	local titled = IsTable(frame.obj) and temporary[frame] and temporary[frame].controls[frame.obj.titletext]
+	local panel = Leases.Dress(frame, TITLE_RISE)
+	local titled = IsTable(frame.obj) and Leases.Holder(frame, frame.obj.titletext)
 	if titled and titled.label then
 		Parts.Heading(panel, titled.label, { row = frame.obj.titletext })
 	end
-	local crest = panel.chrome.ornament
-	if crest and crest.inside then
-		local entry = temporary[frame]
-		local holder = entry and IsTable(frame.obj) and entry.controls[frame.obj.titletext]
-		for i = #crest.inside, 1, -1 do
-			crest.inside[i] = nil
-		end
-		if holder and holder.label then
-			crest.inside[1] = holder.label
-		end
-		if not dress.dropped[frame] then
-			dress.dropped[frame] = true
-			Hook(frame, "StopMovingOrSizing", "dialog drop " .. tostring(frame), function()
-				local shown = dress.panels[frame]
-				if shown and shown:IsShown() then
-					shown.chrome:RestyleOrnament()
-				end
-			end)
-		end
-		panel.chrome:RestyleOrnament()
-	end
-	UndressOnHide(frame)
+	Leases.UndressOnHide(frame)
 end
 
 local function Dialogs(rxp)
@@ -2415,15 +2072,22 @@ local function Cleanup()
 	return true
 end
 
+function Chrome.StopCleanupWatch()
+	K.Events.Unregister(OWNER, "PLAYER_ENTERING_WORLD")
+	K.Events.Unregister(OWNER, "ADDON_LOADED")
+end
+
 local function WatchCleanup()
 	if Cleanup() then
 		return
 	end
 	local function Try()
+		if not Active() then
+			return
+		end
 		C_Timer.After(0, function()
 			if Active() and Cleanup() then
-				K.Events.Unregister(OWNER, "PLAYER_ENTERING_WORLD")
-				K.Events.Unregister(OWNER, "ADDON_LOADED")
+				Chrome.StopCleanupWatch()
 			end
 		end)
 	end

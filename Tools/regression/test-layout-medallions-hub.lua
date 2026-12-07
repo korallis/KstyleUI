@@ -23,7 +23,7 @@ local function Overlaps(a, b)
 end
 
 local slots = 0
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	for _, screen in ipairs(SCREENS) do
 		local width, height = screen[1], screen[2]
 		local label = string.format("%s %dx%d", name, width, height)

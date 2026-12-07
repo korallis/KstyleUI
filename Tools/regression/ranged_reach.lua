@@ -408,6 +408,10 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 			end
 		end
 		for _, each in ipairs(runs) do
+			-- Each run is a whole HUD build and sweep that leaves hundreds of MB of garbage. Lua's collector lets the heap grow
+			-- to twice what is live before it finishes a cycle, so nine trees in one file peaked at 3.3 GB on Linux and over the
+			-- 4096 MB budget on Windows (test-actionbars-crest-healer-reach-trees.lua); a full collection here keeps one run's.
+			collectgarbage("collect")
 			local class, tree, race = each.class, each.tree, each.build
 			local build = ATTAINABLE[race]
 			SAMPLES = {}

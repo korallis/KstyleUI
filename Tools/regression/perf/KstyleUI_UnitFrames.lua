@@ -83,6 +83,30 @@ return {
 		end,
 	},
 	{
+		-- Each cast shows the cast bar again after the last one hid, and the bar re-anchors what it laid out while hidden.
+		name = "UnitFrames UNIT_SPELLCAST_START showing the player's hidden cast bar",
+		budget = 1200,
+		calls = 50,
+		setup = function()
+			local env, _, ns = U.New()
+			U.SetUnit(env, "target", WOLF)
+			env.SetTarget(true)
+			env._units.player.cast = { name = "Frostbolt", texture = 135846, start = 10000, finish = 12500, spellID = 116, barID = 1 }
+			local bars = {}
+			for _, list in ipairs({ ns.CastBars.Get("player") or {}, ns.CastBars.Inline("player") or {} }) do
+				for _, cb in ipairs(list) do
+					bars[#bars + 1] = cb.frame
+				end
+			end
+			return env, function()
+				for i = 1, #bars do
+					bars[i]:Hide()
+				end
+				env.FireEvent("UNIT_SPELLCAST_START", "player", "Cast-1", 116, 1)
+			end
+		end,
+	},
+	{
 		name = "UnitFrames target change at Full, rank changes",
 		budget = 1365,
 		calls = 50,

@@ -21,6 +21,7 @@ local SMALL_LIMITS = { minWidth = 60, minHeight = 14, maxWidth = 400, maxHeight 
 local BOSS_LIMITS = { minWidth = 120, minHeight = 100, maxWidth = 640, maxHeight = 800 }
 
 local POLLED = { targettarget = true, focustarget = true }
+local LINE_TALL = { pet = true, targettarget = true }
 local LOSS_EVENT = "UNIT_MAX_HEALTH_MODIFIERS_CHANGED"
 local CAST_OWNER = MODULE .. ":cost"
 local CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED" }
@@ -302,7 +303,7 @@ local function StopPolling(uf)
 end
 
 local function TargetTransitions(view)
-	return view.kind == "target" and view.form == "slab" and Settings.Value("target", "transitions")
+	return view.kind == "target" and Settings.MEDAL[view.form] == true and Settings.Value("target", "transitions")
 end
 
 local function TargetLoss(view)
@@ -325,8 +326,10 @@ local function OnButtonShow(button)
 	if Active(view) then
 		StartPolling(view.uf)
 		if view.kind == "target" and view.body then view.body:Show() end
+		if view.form == "line" then ns.Line.Shown(view) end
 		if not TargetTransitions(view) then Unit.All(view, view.unit, true) end
 		Frames.Range(view)
+		if view.form ~= "line" then K.Widgets.ReanchorWhenMovable(view.parent) end
 	end
 	ns.Auras.Sync(view)
 end
@@ -540,10 +543,11 @@ local function PlaceChip(view, width)
 	chip.chrome:RestyleOrnament()
 end
 
-local function Reach(view, g, width)
-	local button, p = view.button, (g.form == "column" and g.portrait) or (g.form == "slab" and g.medal)
+local function Reach(view, g, width, height)
+	local button, p = view.button, (g.form == "column" and g.portrait) or (Settings.MEDAL[g.form] and g.medal)
 	if p then
-		button:SetHitRectInsets(math.min(0, p.x), -math.max(0, p.x + p.w - width), 0, 0)
+		local tall = g.form == "line" and LINE_TALL[view.kind]
+		button:SetHitRectInsets(math.min(0, p.x), -math.max(0, p.x + p.w - width), tall and math.min(0, p.y) or 0, tall and -math.max(0, p.y + p.h - height) or 0)
 		view.reached = true
 	elseif view.reached then
 		button:SetHitRectInsets(0, 0, 0, 0)
@@ -710,7 +714,7 @@ function Frames.Relayout(uf)
 		local frameH = room > 0 and slot.h - room - gap or slot.h
 		local before = view.geometry or {}
 		local g = Style.Layout(view, uf.s, slot.w, frameH)
-		Reach(view, g, slot.w)
+		Reach(view, g, slot.w, slot.h)
 		if ((before.healthSub == nil) ~= (g.healthSub == nil) or before.compact ~= g.compact) and Active(view) and UnitExists(view.unit) then
 			Unit.HealthColor(view, view.unit)
 			Unit.Health(view, view.unit, true)
@@ -929,6 +933,7 @@ local function ForEach(fn)
 end
 
 local REACTION_KEYS = { reactionColors = true, hostileColor = true, neutralColor = true, friendlyColor = true, tappedColor = true }
+local LINE_KEYS = { lineFrames = true, lineTargetHealth = true, lineRank = true }
 
 local function PlaceCasts()
 	for kind in pairs(Settings.CAST_ELEMENTS) do
@@ -971,13 +976,15 @@ local function OnSettingChanged(_, module, key)
 		ns.Resource.Restyle()
 	elseif REACTION_KEYS[key:match("^%a+")] then
 		ForEach(function(each) RefreshKind(each.kind, true) end)
-	elseif key == "auraLayout" or key == "slabCaps" or key == "fittedSlabs" or key == "predictionTint" or key == "stableSlabNames" or key == "singleSlabLevel" or key == "healthDecimal" or key == "healthDecimalBoss" or key == "healthDecimalTrim" or key == "healthDecimalPercentOnly" then
+	elseif key == "auraLayout" or key == "slabCaps" or key == "fittedSlabs" or key == "predictionTint" or key == "stableSlabNames" or key == "singleSlabLevel" or key == "healthDecimal" or key == "healthDecimalBoss" or key == "healthDecimalTrim" or key == "healthDecimalPercentOnly" or LINE_KEYS[key] then
 		K.Combat.Queue(function()
 			ForEach(function(each)
 				if each.active then Frames.Restyle(each) end
 			end)
 			if key == "slabCaps" then
 				for cast in pairs(Settings.CAST_ELEMENTS) do ns.CastBars.LayoutElement(cast) end
+			elseif key == "lineFrames" then
+				ns.CastBars.Apply()
 			end
 		end)
 	elseif key:find("^dispel") then

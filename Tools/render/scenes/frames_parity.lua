@@ -58,7 +58,7 @@ return Common.Run(function()
 			local target, add = env._units.nameplate1, env._units.nameplate2
 			target.threat, target.threatPct, target.raid = 1, 72, 8
 			add.pvp, add.faction, add.spellTarget = true, "Horde", "Thaldren"
-			for key, value in pairs({ ["threat.groupOnly"] = false, ["threat.name"] = true, ["threat.percent"] = true, ["threat.percentColor"] = true,
+			for key, value in Common.Sorted({ ["threat.groupOnly"] = false, ["threat.name"] = true, ["threat.percent"] = true, ["threat.percentColor"] = true,
 				["threat.percentPlace"] = "RIGHT", ["healthText.show"] = true,
 				["target.hashLine"] = true, ["markers.nameRaid"] = true, ["focus.letter"] = "CENTER", ["markers.pvp"] = true,
 				["markers.pvpPlayersOnly"] = false, ["cast.showTarget"] = true, ["cast.hideUnitName"] = false, ["level.colorMode"] = "difficulty" }) do
@@ -79,7 +79,7 @@ return Common.Run(function()
 			env.GetComboPoints = function() return 3 end
 			env.C_Spell.IsSpellImportant = function(id) return id ~= nil end
 			env._units.nameplate2.threat = 1
-			for key, value in pairs({ ["target.glow"] = true, ["target.fill"] = true, ["target.scale"] = 1.15, ["resource.show"] = true,
+			for key, value in Common.Sorted({ ["target.glow"] = true, ["target.fill"] = true, ["target.scale"] = 1.15, ["resource.show"] = true,
 				["resource.energy"] = true, ["cast.important"] = true, ["cast.importantGlow"] = true, ["cast.showIcon"] = true,
 				["cast.iconScale"] = 1.4, ["threat.groupOnly"] = false, ["threat.display"] = "healthEdge", ["cast.hideUnitName"] = false,
 				["cast.importantKick"] = true }) do
@@ -93,7 +93,7 @@ return Common.Run(function()
 			-- diamond, a lighter cast track, the add as a taller-cast, highlighted focus fading out of range, and friendly plates:
 			-- a titled player with a guild line under the mouse, an NPC in its own colour and size, and a pet with its owner.
 			local k = 768 / 1080
-			for token, unit in pairs({
+			for token, unit in Common.Sorted({
 				nameplate3 = { { name = "Thaldrin", pvpName = "Sergeant Thaldrin", guild = "Ashen Vanguard", isPlayer = true, class = "PALADIN", canAttack = false, reaction = 5, level = 40, health = 1800, maxHealth = 2000 }, 1180, 300 },
 				nameplate4 = { { name = "Innkeeper Hale", canAttack = false, reaction = 5, level = 30, health = 900, maxHealth = 900 }, 330, 330 },
 				nameplate5 = { { name = "Ember", pet = true, ownerGUID = "Player-1", canAttack = false, reaction = 5, level = 40, health = 700, maxHealth = 800 }, 560, 400 },
@@ -107,7 +107,7 @@ return Common.Run(function()
 			local target, add = env._units.nameplate1, env._units.nameplate2
 			target.health, target.absorb, add.outOfRange = 380, 260, true
 			env.FireEvent("UNIT_HEALTH", "nameplate1")
-			for key, value in pairs({ ["health.absorbs"] = true, ["health.execute"] = true, ["level.diamond"] = 1.2, ["cast.bgAlpha"] = 0.35,
+			for key, value in Common.Sorted({ ["health.absorbs"] = true, ["health.execute"] = true, ["level.diamond"] = 1.2, ["cast.bgAlpha"] = 0.35,
 				["target.fill"] = true, ["focus.fill"] = true, ["focus.fillColor"] = { r = 0.31, g = 0.76, b = 1 },
 				["focus.castHeight"] = 1.5, ["range.fade"] = true, ["range.alpha"] = 0.6, ["target.hover"] = true, ["target.smoothOpacity"] = false,
 				["friendly.title"] = true, ["friendly.guild"] = "brackets", ["friendly.nameMode"] = "class", ["friendly.npcNameMode"] = "custom",
@@ -144,7 +144,7 @@ return Common.Run(function()
 			env.C_Spell.GetSpellInfo = function(id) return { spellID = id, minRange = 0, maxRange = spells[id - 100][2] } end
 			env.C_Spell.IsSpellInRange = function(id) return spells[id - 100][2] >= 20 end
 			env._units.nameplate2.spellTarget = "Thaldren"
-			for key, value in pairs({ ["buffs.enabled"] = true, ["buffs.dispelGlow"] = true, ["buffs.count"] = 2, ["ccs.enabled"] = true,
+			for key, value in Common.Sorted({ ["buffs.enabled"] = true, ["buffs.dispelGlow"] = true, ["buffs.count"] = 2, ["ccs.enabled"] = true,
 				["debuffs.sunder"] = true, ["cast.targetGlow"] = true, ["cast.showTarget"] = true, ["cast.targetPlace"] = "RIGHT",
 				["target.distance"] = true, ["friendly.npcTitle"] = true, ["cast.hideUnitName"] = false }) do
 				K.Options.Write(module, key, value)
@@ -171,7 +171,7 @@ return Common.Run(function()
 			env.C_QuestLog.GetQuestObjectives = function() return { { text = goal, type = "monster" } } end
 			env._units.nameplate2.quest = true
 			env.FireEvent("QUEST_LOG_UPDATE")
-			for key, value in pairs({ ["cast.showIcon"] = true, ["cast.iconFull"] = true, ["buffs.enabled"] = true, ["buffs.count"] = 2,
+			for key, value in Common.Sorted({ ["cast.showIcon"] = true, ["cast.iconFull"] = true, ["buffs.enabled"] = true, ["buffs.count"] = 2,
 				["ccs.enabled"] = true, ["ccs.place"] = "RIGHT", ["ccs.first"] = true, ["markers.questText"] = true, ["markers.questIcon"] = true,
 				["cast.hideUnitName"] = false }) do
 				K.Options.Write(module, key, value)

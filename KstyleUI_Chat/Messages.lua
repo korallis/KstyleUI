@@ -241,6 +241,7 @@ local function SetURLs(on)
 	if not util then
 		return
 	end
+	state.urlsRegistered = on
 	for _, event in ipairs(URL_EVENTS) do
 		if on then
 			util.AddMessageEventFilter(event, URLFilter)
@@ -248,7 +249,6 @@ local function SetURLs(on)
 			util.RemoveMessageEventFilter(event, URLFilter)
 		end
 	end
-	state.urlsRegistered = on
 	LogOnce("urls", "links: Blizzard's message event filters")
 end
 
@@ -260,12 +260,12 @@ local function SetNames(on)
 	if not util then
 		return
 	end
+	state.namesRegistered = on
 	if on then
 		util.AddSenderNameFilter(NameFilter)
 	else
 		util.RemoveSenderNameFilter(NameFilter)
 	end
-	state.namesRegistered = on
 end
 
 local function AddMember(unit)
@@ -320,19 +320,19 @@ local function SetMentions(on)
 	if not util then
 		return
 	end
+	state.mentionsRegistered = on
 	for _, event in ipairs(MENTION_EVENTS) do
 		if on then util.AddMessageEventFilter(event, MentionFilter) else util.RemoveMessageEventFilter(event, MentionFilter) end
 	end
 	for _, event in ipairs(ROSTER_EVENTS) do
 		if on then K.Events.Register(ROSTER_OWNER, event, Roster) else K.Events.Unregister(ROSTER_OWNER, event) end
 	end
-	state.mentionsRegistered = on
 	Roster()
 end
 
 local function OnLinkEnter(_, frame, link)
 	local tip = GameTooltip
-	if not state.tips or not IsText(link) or type(tip) ~= "table" or type(tip.SetOwner) ~= "function" or type(tip.SetHyperlink) ~= "function" then
+	if not state.active or not state.tips or not IsText(link) or type(tip) ~= "table" or type(tip.SetOwner) ~= "function" or type(tip.SetHyperlink) ~= "function" then
 		return
 	end
 	if TIP_TYPES[link:match("^([^:]+)")] then
@@ -357,19 +357,19 @@ local function SetTips(on)
 	if on == (state.tipsRegistered == true) or type(registry) ~= "table" or type(registry.RegisterCallback) ~= "function" or type(registry.UnregisterCallback) ~= "function" then
 		return
 	end
+	state.tipsRegistered = on
 	if on then
 		registry:RegisterCallback(TIP_ENTER, OnLinkEnter, Messages)
 		registry:RegisterCallback(TIP_LEAVE, OnLinkLeave, Messages)
 	else
+		OnLinkLeave()
 		registry:UnregisterCallback(TIP_ENTER, Messages)
 		registry:UnregisterCallback(TIP_LEAVE, Messages)
-		OnLinkLeave()
 	end
-	state.tipsRegistered = on
 end
 
 local function OnLink(_, link)
-	local url = Format.URL(link)
+	local url = state.active and Format.URL(link)
 	if url then
 		Messages.ShowURL(url)
 	end
@@ -440,8 +440,8 @@ function Messages.Start(settings)
 	Probe()
 	local registry = EventRegistry
 	if type(registry) == "table" and type(registry.RegisterCallback) == "function" then
-		registry:RegisterCallback(LINK_EVENT, OnLink, Messages)
 		state.linkable = true
+		registry:RegisterCallback(LINK_EVENT, OnLink, Messages)
 	else
 		state.linkable = false
 		LogOnce("registry", "EventRegistry is missing; links cannot be clicked, so web addresses stay plain text")
@@ -454,19 +454,28 @@ function Messages.Start(settings)
 	SettleAll()
 end
 
-function Messages.Stop()
-	state.active = false
-	SettleAll()
-	SetURLs(false)
-	SetNames(false)
-	SetMentions(false)
-	SetTips(false)
+local function ReleaseLinks()
 	local registry = EventRegistry
 	if state.linkable and type(registry) == "table" and type(registry.UnregisterCallback) == "function" then
 		registry:UnregisterCallback(LINK_EVENT, Messages)
 	end
-	if state.popup then
-		state.popup:Close()
-	end
+end
+
+local function ClosePopup()
+	local popup = state.popup
 	state.popup = nil
+	if popup then
+		popup:Close()
+	end
+end
+
+function Messages.Stop()
+	state.active = false
+	K.Call(SetURLs, false)
+	K.Call(SetNames, false)
+	K.Call(SetMentions, false)
+	K.Call(SetTips, false)
+	K.Call(ReleaseLinks)
+	K.Call(ClosePopup)
+	SettleAll()
 end

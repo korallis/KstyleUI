@@ -82,6 +82,18 @@ check(w == 30 and h == 30, "a timer inside the icon adds nothing")
 w, h = Model.ElementSize(g, none)
 check(w == 30 and h == 30, "no timer adds nothing")
 
+-- Timer reach: at 60% on a 1080-line screen the text floor draws the 11-unit timer at 11 px, 18.33 units, and the
+-- widest label, 59m, is 35.37 units there; under the reference row's 27.6-unit icons it outgrew its pitch (the strict
+-- render's 14m, 28m, 58m, 10m and 23m overlaps). The column widens to the label, and never by more than the floor added.
+local reference = { iconSize = 27.6 }
+check(near(Model.TimerReach(reference, 35.37, 11, 55 / 3), 35.37 - 27.6), "under a 27.6-unit icon the widest floored label widens the column to its own width, 7.77 units")
+check(near(Model.TimerReach({ iconSize = 16 }, 35.37, 11, 55 / 3), 35.37 * 0.4), "under a 16-unit icon the column widens by what the floor added to the label, 14.148 units")
+check(Model.TimerReach(reference, 35.37, 11, 11) == 0, "a timer the floor leaves at its asked size widens nothing")
+check(Model.TimerReach(reference, 20, 11, 55 / 3) == 0, "a label narrower than its icon widens nothing")
+local reaching = Model.Timer({ timer = { format = "short", position = "below", size = 10 } })
+reaching.reach = 5
+check(Model.Gaps(g, reaching) == 4 + 5, "the gap between 30-unit icons grows from 4 by a 5-unit reach")
+
 -- Footprint: columns and rows of elements with their gaps; no gap after the last one.
 w, h = Model.Footprint(g, below)
 check(w == 5 * 30 + 4 * 4 and math.abs(h - (3 * (30 + math.max(10, least) + 3) + 2 * 2)) < 1e-6, "5 columns by 3 rows, got " .. w .. " x " .. h)

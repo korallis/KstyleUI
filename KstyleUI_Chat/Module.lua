@@ -4,15 +4,10 @@ local _, ns = ...
 local K = KstyleUI
 local NAME = ns.NAME
 
-local parts = { ns.Stamps, ns.Messages, ns.Panel, ns.Frames, ns.Copy, ns.History }
+local parts = K.Parts.New({ ns.Stamps, ns.Messages, ns.Panel, ns.Frames, ns.Copy, ns.History }, "Start", "Stop")
 
 local function Refresh(key)
-	local settings = ns.Settings()
-	for _, part in ipairs(parts) do
-		if part.Refresh then
-			K.Call(part.Refresh, settings, key)
-		end
-	end
+	parts.Each("Refresh", ns.Settings(), key)
 end
 
 local def = { name = NAME, defaults = ns.defaults, reskin = true }
@@ -27,10 +22,7 @@ end
 
 function def.Enable()
 	K.Setup.Integrations.Leatrix()
-	local settings = ns.Settings()
-	for _, part in ipairs(parts) do
-		part.Start(settings)
-	end
+	parts.Start(ns.Settings())
 	if not checked then
 		checked = true
 		K.DevTest.AddCheck("chat panel", Check)
@@ -55,9 +47,7 @@ function def.Enable()
 end
 
 function def.Disable()
-	for i = #parts, 1, -1 do
-		K.Call(parts[i].Stop)
-	end
+	parts.Stop()
 end
 
 K.Modules.Register(def)

@@ -149,7 +149,7 @@ local function Letter(frame)
 	Kit.Button(OpenMailDeleteButton)
 	Kit.Button(OpenMailReplyButton)
 	Body(OpenMailBodyText)
-	ns.Style.Sweep(frame, { onShow = true })
+	ns.Style.Sweep(frame, { onShow = true, active = ns.Skins.StillOn(WINDOW) })
 end
 
 local function Apply()

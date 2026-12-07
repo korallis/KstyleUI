@@ -31,8 +31,11 @@ end
 local ACROSS = { BOTTOM = "TOP", TOP = "BOTTOM", LEFT = "RIGHT", RIGHT = "LEFT" }
 local CORNER = { BOTTOM = "BOTTOMLEFT", TOP = "TOPLEFT", LEFT = "TOPLEFT", RIGHT = "TOPRIGHT" }
 
-local function Line(f, bar, rect, thickness, place, color)
-	local upright = place == "LEFT" or place == "RIGHT"
+local function Line(f, bar, rect, thickness, place, color, thin)
+	local upright = not thin and (place == "LEFT" or place == "RIGHT")
+	if thin then
+		thickness = math.min(thickness, Widgets.Snap(f, ns.Line.LINE))
+	end
 	bar:SetOrientation(upright and "VERTICAL" or "HORIZONTAL")
 	if upright or bar.reversed then
 		bar.reversed = upright and Settings.current.prediction.shieldGrow == "DOWN"
@@ -42,8 +45,13 @@ local function Line(f, bar, rect, thickness, place, color)
 	bar.opts.width, bar.opts.height = upright and thickness or rect.width, upright and rect.height or thickness
 	bar:Restyle()
 	bar:ClearAllPoints()
-	local above = place == "BOTTOM" and f.behind
-	bar:SetPoint(CORNER[place], above and f.power or f.health, above and "TOPLEFT" or CORNER[place], 0, 0)
+	if thin then
+		local gap, up = Widgets.Border(f), place == "TOP"
+		bar:SetPoint(up and "BOTTOMLEFT" or "TOPLEFT", f.health, up and "TOPLEFT" or "BOTTOMLEFT", 0, up and gap or -gap)
+	else
+		local above = place == "BOTTOM" and f.behind
+		bar:SetPoint(CORNER[place], above and f.power or f.health, above and "TOPLEFT" or CORNER[place], 0, 0)
+	end
 	bar:SetBarColor(color.r, color.g, color.b, SHIELD_ALPHA)
 end
 
@@ -80,11 +88,22 @@ local function Layout(f, parts)
 	local vertical = cfg.health.orientation == "VERTICAL"
 	local fill = f.health:GetStatusBarTexture()
 	f.predict:SetFrameLevel(f.health:GetFrameLevel() + LEVEL_ABOVE_HEALTH)
-	if f.behind or f.predictBehind then
+	local p = cfg.prediction
+	local thin = parts.line == true
+	if f.behind or f.predictBehind or thin or f.predictLine then
 		f.predict:ClearAllPoints()
-		f.predict:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", 0, 0)
-		f.predict:SetPoint("BOTTOMLEFT", f.behind and f.power or f.health, f.behind and "TOPLEFT" or "BOTTOMLEFT", 0, 0)
-		f.predictBehind = f.behind
+		if thin then
+			local px = Widgets.Border(f)
+			local room = px + math.min(px * math.max(p.shieldLines, p.healAbsorbLines), Widgets.Snap(f, ns.Line.LINE))
+			f.predict:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, room)
+			f.predict:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, -room)
+		elseif f.behind or f.predictBehind then
+			f.predict:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", 0, 0)
+			f.predict:SetPoint("BOTTOMLEFT", f.behind and f.power or f.health, f.behind and "TOPLEFT" or "BOTTOMLEFT", 0, 0)
+		else
+			f.predict:SetAllPoints(f.health)
+		end
+		f.predictBehind, f.predictLine = f.behind, thin or nil
 	end
 	for _, bar in ipairs({ f.heals, f.absorbs }) do
 		bar:SetOrientation(cfg.health.orientation)
@@ -125,16 +144,19 @@ local function Layout(f, parts)
 	if not cfg.prediction.healAbsorbs then
 		eaten:SetValue(0)
 	end
-	local p = cfg.prediction
 	local line = Widgets.Border(f) * p.shieldLines
 	local c = p.absorbColor
-	Line(f, f.shield, rect, line, p.shieldPlace, c)
+	local shieldSide, eatenSide = p.shieldPlace, ACROSS[p.shieldPlace]
+	if thin then
+		shieldSide, eatenSide = ns.Line.Sides()
+	end
+	Line(f, f.shield, rect, line, shieldSide, c, thin)
 	f.shield:SetShown(p.shield)
 	if p.healAbsorbLine and not f.healAbsorbLine then
 		f.healAbsorbLine = Widgets.StatusBar(f.predict, { background = false, glass = false, smooth = true })
 	end
 	if f.healAbsorbLine then
-		Line(f, f.healAbsorbLine, rect, p.healAbsorbLines > 0 and Widgets.Border(f) * p.healAbsorbLines or line, ACROSS[p.shieldPlace], p.healAbsorbColor)
+		Line(f, f.healAbsorbLine, rect, p.healAbsorbLines > 0 and Widgets.Border(f) * p.healAbsorbLines or line, eatenSide, p.healAbsorbColor, thin)
 		f.healAbsorbLine:SetShown(p.healAbsorbLine)
 	end
 	if p.overshield and not f.overClip then

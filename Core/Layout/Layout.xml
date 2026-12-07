@@ -2,8 +2,10 @@
 	<Script file="Geometry.lua"/>
 	<Script file="History.lua"/>
 	<Script file="Rules.lua"/>
+	<Script file="Watch.lua"/>
 	<Script file="Layout.lua"/>
 	<Script file="Mode.lua"/>
 	<Script file="Calm.lua"/>
 	<Script file="Rest.lua"/>
+	<Script file="Dock.lua"/>
 </Ui>

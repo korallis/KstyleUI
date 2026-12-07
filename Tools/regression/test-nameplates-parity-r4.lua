@@ -435,6 +435,23 @@ do
 	set("friendly.npcTitle", true)
 	frame.Refresh()
 	assert(frame.chosen == 4 and shown(env, plates[4].subtitle) == "Innkeeper", "the NPC sample shows its title")
+	set("cast.caster", false)
+	set("cast.showTarget", true)
+	local unitName = env.UnitName
+	env.UnitName = function(unit)
+		if unit == "player" then return env.Secret("Korallis") end
+		return unitName(unit)
+	end
+	frame.Refresh()
+	local castLine = shown(env, target.castName)
+	assert(castLine == "MOLTEN PULSE > Korallis", "a secret own name reaches the sample cast at you whole: " .. tostring(castLine))
+	env.UnitName = unitName
+	-- A stub secret is a table, so Lua cannot catch a truth test on one; the client refuses it (docs/FOREVER_API_AUDIT.md).
+	local handle = assert(io.open("KstyleUI_Nameplates/Cast.lua", "rb"))
+	for _, finding in ipairs(dofile("Tools/regression/secret_lint.lua")(handle:read("*a"), { "UnitName" })) do
+		error(string.format("KstyleUI_Nameplates/Cast.lua:%d: %s %s; UnitName is secret under the unit identity restriction", finding.line, finding.kind, finding.name))
+	end
+	handle:close()
 	clean(env, K)
 end
 collectgarbage()

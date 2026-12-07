@@ -646,7 +646,7 @@ TEXTURES.glassMeniscus = { file = "Textures\\Medallions\\Glass\\Meniscus.png" }
 TEXTURES.glassCorona = { file = "Textures\\Medallions\\Glass\\Corona.png" }
 TEXTURES.glassCoronaCalm = { file = "Textures\\Medallions\\Glass\\CoronaCalm.png" }
 TEXTURES.glassArc = { file = "Textures\\Medallions\\Glass\\Arc.png" }
-TEXTURES.glassLight = { file = "Textures\\Medallions\\Glass\\Light.png", rows = 4, columns = 4, frames = 16, seconds = 4.8, tint = true }
+TEXTURES.glassLight = { file = "Textures\\Medallions\\Glass\\Light.png", rows = 8, columns = 8, frames = 64, seconds = 4.8, tint = true }
 TEXTURES.glassCore = { file = "Textures\\Medallions\\Glass\\Core.png", rows = 4, columns = 4, frames = 16, seconds = 1.6, tint = true }
 TEXTURES.glassSigil = { file = "Textures\\Medallions\\Glass\\Sigil.png", rows = 4, columns = 4, frames = 16, seconds = 1.2, tint = true }
 TEXTURES.glassBurstArcane = { file = "Textures\\Medallions\\Glass\\BurstArcane.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
@@ -656,6 +656,18 @@ TEXTURES.glassBurstHoly = { file = "Textures\\Medallions\\Glass\\BurstHoly.png",
 TEXTURES.glassBurstNature = { file = "Textures\\Medallions\\Glass\\BurstNature.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
 TEXTURES.glassBurstShadow = { file = "Textures\\Medallions\\Glass\\BurstShadow.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
 TEXTURES.glassBurstPhysical = { file = "Textures\\Medallions\\Glass\\BurstPhysical.png", rows = 4, columns = 4, frames = 16, seconds = 0.6 }
+TEXTURES.crestEnergyEmbers = { file = "Textures\\Medallions\\Energy\\Embers.png", rows = 4, columns = 8, frames = 32, seconds = 2.4, tint = true }
+TEXTURES.crestEnergyArcsEmbers = { file = "Textures\\Medallions\\Energy\\EmbersArcs.png" }
+TEXTURES.crestEnergySparks = { file = "Textures\\Medallions\\Energy\\Sparks.png", rows = 4, columns = 8, frames = 32, seconds = 2.4, tint = true }
+TEXTURES.crestEnergyArcsSparks = { file = "Textures\\Medallions\\Energy\\SparksArcs.png" }
+TEXTURES.crestEnergyRays = { file = "Textures\\Medallions\\Energy\\Rays.png", rows = 4, columns = 8, frames = 32, seconds = 2.4, tint = true }
+TEXTURES.crestEnergyArcsRays = { file = "Textures\\Medallions\\Energy\\RaysArcs.png" }
+TEXTURES.crestEnergyWisps = { file = "Textures\\Medallions\\Energy\\Wisps.png", rows = 4, columns = 8, frames = 32, seconds = 2.4, tint = true }
+TEXTURES.crestEnergyArcsWisps = { file = "Textures\\Medallions\\Energy\\WispsArcs.png" }
+TEXTURES.crestGauge = { file = "Textures\\Medallions\\Power\\Gauge.png" }
+TEXTURES.trayCap = { file = "Textures\\Medallions\\Tray\\Cap.png" }
+TEXTURES.medRankElite = { file = "Textures\\Medallions\\Rank\\Elite.png" }
+TEXTURES.medRankBoss = { file = "Textures\\Medallions\\Rank\\Boss.png" }
 TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowCoreBeast = { file = "Textures\\Medallions\\Bow\\CoreBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }
 TEXTURES.bowMeniscusBeast = { file = "Textures\\Medallions\\Bow\\MeniscusBeast.png" }

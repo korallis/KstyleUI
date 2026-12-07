@@ -732,10 +732,29 @@ end
 --   frames   true to pick the Frames HUD style after the saved data loads (Medallions is the default)
 U.KINDS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "boss" }
 
--- DbVersion() -> the saved-data version the core runs at, read from Core/Store.lua. A profile saved at the current
+-- Lockdown(env, ns) models combat lockdown for the unit frames. In game a secure button and every frame above it report
+-- protected, so it hands each view's button and the frames above it to the widget kit's W.Lockdown, which records each
+-- anchoring call the game would block in env._blockedAnchors while InCombatLockdown is true.
+U.Protected = W.Protected
+
+function U.Lockdown(env, ns)
+	local frames = {}
+	for _, kind in ipairs(U.KINDS) do
+		for _, view in ipairs(ns.Frames.Get(kind).views) do
+			local frame = view.button
+			while frame and frame ~= env.UIParent do
+				frames[#frames + 1] = frame
+				frame = frame:GetParent()
+			end
+		end
+	end
+	W.Lockdown(env, frames)
+end
+
+-- DbVersion() -> the saved-data version the core runs at, read from Core/Migrations.lua. A profile saved at the current
 -- version skips the migrations, so the older styles' saved settings stay as they are written.
 function U.DbVersion()
-	local file = assert(io.open("Core/Store.lua", "rb"))
+	local file = assert(io.open("Core/Migrations.lua", "rb"))
 	local source = file:read("*a")
 	file:close()
 	return tonumber(assert(source:match("Store%.DB_VERSION = (%d+)")))

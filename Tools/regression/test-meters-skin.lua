@@ -1,4 +1,4 @@
--- test-meters-skin.lua: the restyle style reskins Blizzard's Damage Meter windows and their spell breakdown windows through hooks and the core's Skin helpers, without scripts, hides, reparenting or new fields on Blizzard's frames.
+-- test-meters-skin.lua: the restyle style reskins Blizzard's Damage Meter windows and their spell breakdown windows through hooks and the core's Skin helpers, without scripts, hides, reparenting or new fields on Blizzard's frames; with Thin-line bars its rows' drawn bars are 2-unit lines under their text. Bare card (Birg's) drops the window's glass for the bare card's feathered backing and gives it back off.
 local M = dofile("Tools/regression/meters_env.lua")
 local CoreEnv = M.CoreEnv
 
@@ -240,6 +240,26 @@ end
 local half = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(pill) / 2
 assert(points.BOTTOMLEFT == holder and points.BOTTOMRIGHT == holder and pill:GetHeight() <= K.Widgets.Snap(pill, K.Tokens.Size("barHeight")) + 1e-6, "the bar keeps Blizzard's width, sits at the row's foot and is at most the nameplate health height")
 assert(Lane(entry) >= Needs(entry) - half, "a default row leaves its text a lane above the bar: " .. Lane(entry) .. " units for " .. Needs(entry))
+-- Thin-line bars (Birg's): the drawn bar is a 2-unit line at the row's foot with no edge, over the dark track, and the
+-- text stands above it; off, the bar is back as it was.
+do
+	local was = pill:GetHeight()
+	M.Write(env, K, "lineBars", true)
+	local h = pill:GetHeight()
+	assert(pill.lineOn and h <= K.Widgets.LINE_BAR + 2 * half + 1e-6 and h > 0, "Thin-line bars: the drawn bar is a 2-unit line, got " .. tostring(h))
+	assert(not pill.barEdge.hard:IsShown() and pill.backgroundName == "barTrack", "with no edge, over the dark track")
+	assert(Lane(entry) >= Needs(entry) - half, "the text keeps its lane above the line")
+	M.Write(env, K, "lineBars", false)
+	assert(not pill.lineOn and math.abs(pill:GetHeight() - was) < 1e-6 and pill.barEdge.hard:IsShown() and pill.backgroundName == "slotWell", "off, the bar, its edge and its well are back")
+end
+-- Bare card (Birg's): the window's glass gives way to the bare card's feathered backing; off, the glass is back.
+do
+	assert(backdrop.chrome.visible and not backdrop.bareOn, "the window starts with its glass")
+	M.Write(env, K, "bareCard", true)
+	assert(not backdrop.chrome.visible and backdrop.bareOn and backdrop.bareScrim[1]:IsShown(), "Bare card: the window's glass gives way to the soft backing")
+	M.Write(env, K, "bareCard", false)
+	assert(backdrop.chrome.visible and not backdrop.bareScrim[1]:IsShown(), "off, the glass is back")
+end
 -- As on the own card, the name and the value sit above the bar, never on a fill (a white name on a priest's white bar).
 do
 	local lift = pill:GetHeight() + K.Tokens.Size("gapTiny") - half

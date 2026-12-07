@@ -4,7 +4,7 @@ The core addon's service files in `Core/` carry no comments beyond their first l
 
 ## Load and login order
 
-1. The core's files run in the order `Core/Core.xml` lists them. `Codec.lua` loads before `Store.lua`, and `Slash.lua` loads after `Options.lua`.
+1. The core's files run in the order `Core/Core.xml` lists them. `Codec.lua` loads before `Store.lua`, `Migrations.lua` right after it, and `Slash.lua` loads after `Options.lua`.
 2. `ADDON_LOADED` for `KstyleUI`: `Store` loads `KstyleUIDB`, repairs it, runs migrations and picks the character's profile.
 3. Module addons load next. Each calls `KstyleUI.Modules.Register(def)` and, after it, `KstyleUI.Options.Register(name, schema)`. Neither call starts anything.
 4. `PLAYER_LOGIN`: `Modules` runs `Enable` for each registered module whose switch is on, even in combat.
@@ -31,6 +31,7 @@ The core addon's service files in `Core/` carry no comments beyond their first l
 | `Locale.Add(strings)` | Stores a `{ [English] = text }` table. Generated files call it; nothing else should. |
 | `Locale.IsTranslation(text) -> bool` | True for a string a table stored. `Options.Register` holds English help under 100 characters and lets a longer translation through. |
 | `Locale.Font(path) -> path` | The game's own font in place of a KstyleUI face that lacks the client's script: every face on `zhCN`, `zhTW` and `koKR`, Cinzel on `ruRU`. Other paths, another addon's fonts included, come back unchanged. `Tokens.Font` and `Tokens.FontPath` call it, so every role follows. |
+| `Locale.StandIns(path) -> { { alphabet, path }, ... }` | For each alphabet a name can use beyond Latin (`russian`, `korean`, `simplifiedchinese`, `traditionalchinese`, the names `CreateFontFamily` takes), the face that draws it with `path`: `Locale.Font(path)` for the client's own alphabet, so a KstyleUI face without that alphabet gives way to the game's face even when a module chose it outright and however the path is spelled (case and `/` or `\\` do not matter), `path` itself for Cyrillic in a KstyleUI face that has it, otherwise the game's face for that alphabet (`Fonts\FRIZQT___CYR.TTF`, `Fonts\2002.TTF`, `Fonts\ARKai_T.ttf`, `Fonts\blei00d.TTF`). Another addon's font gets the game's faces, since its glyphs are unknown. `Fonts.Family` and `Widgets.SetFont` read it; `Locale.ALPHABETS` lists the four alphabets in the same order. |
 | `Locale.Upper(text) -> text` | `text:upper()` that also capitalises Latin-1 letters, `œ` and `ÿ`, which plain `upper` leaves lowercase. Reachable from every module as `KstyleUI.Locale.Upper`. `Widgets.SetText` applies it for the uppercase roles, so a module calls it itself only where it uppercases a string by hand (a `string.upper` on a name, a caption built with `format`). |
 | `Locale.TrackMode(path) -> "face", "space" or nil` | How KstyleUI letter-spaces text set in a font: `"face"` for a file whose advances carry the spacing (`CinzelCaps-Medium.ttf` and `CinzelNames-Medium.ttf`, drawn as themselves), `"space"` for the four Alegreya Sans Tabular files the kit built, which callers space by inserting U+2009 between the letters, and `nil` where nothing can or should (the Cinzel SemiBold file, which has no thin space, unmodified bundled faces such as Source Sans 3 and Inter, any custom or shared-media path, and every font on a client whose game font stands in for all faces). Only a caller that sees `"space"` may insert a thin space. |
 | `Locale.CanTrack(path) -> bool` | `TrackMode(path) ~= nil`: the text can be letter-spaced one way or the other. A client whose script the tracked face lacks gets the game's font from `Tokens.Font`, which `TrackMode` does not call `"face"`. |
@@ -103,6 +104,16 @@ After `Enable` succeeds, `Modules` fires `ModuleChanged(name, true)`. After `Dis
 
 Tests: `test-nameplates-interrupt.lua`, `test-api-cooldown-contracts.lua` and `test-cast-caster.lua`.
 
+## Travel
+
+`Core/Travel.lua` (`KstyleUI.Travel`) reads the player's travel inventory for the Medallions crest's travel flyout (Action Bars) and the data bar's Hearthstone readout and travel clicks (Data Bars). It has no frames or events and reads only when one of them asks: while both are off nothing reads at login or on game events, and only the Data Bars settings page reads, once, on demand, when it draws the travel click rows' choices. Each caller keeps its own cache and its secure buttons.
+
+- `Travel.Read()` returns three ordered lists, Home, Travel and Mounts, of `{ kind, id, name, icon }` entries (`kind` is `"item"` or `"spell"`), plus whether a Hearthstone (`item:6948`) is carried. Home is the Hearthstone and the class travel spells the player knows; Travel the known portals and teleports, then the curated transport items carried or equipped; Mounts the usable carried mount items, class mount spells and, where the client has `C_MountJournal`, collected usable mounts. A secret value is never compared or indexed: a secret bag record, item ID or known-spell answer leaves its entry out, and a secret name or icon leaves only that field nil.
+- `Travel.Hearth()` returns the bind location and the Hearthstone's cooldown text (`ready`, a duration, or `--` when unreadable or secret).
+- `Travel.ITEMS` lists the curated transport item IDs. `Core/TravelItems.lua` is generated from `Tools/data/travel-items.json` by `python Tools/data/travel-items.py`.
+
+The API proofs are in the [Action Bars README](../KstyleUI_ActionBars/README.md#crest-travel). Tests: `test-travel-reads.lua`, `test-actionbars-travel.lua` and `test-databars-readouts.lua`.
+
 ## CVars
 
 A module that writes a game CVar puts the player's own value back when it stops. A module that is off at login runs no code, so without this service a character that logs in with the module off keeps what KstyleUI wrote on an earlier login, or on another character. `Core/CVars.lua` closes that gap once per login. Its one function, `KstyleUI.CVars.Loaded()`, returns true once `VARIABLES_LOADED` has fired; a module that writes a CVar from `Enable` checks it first, because before that event a CVar can read a stand-in value that looks like the player's own.
@@ -135,6 +146,8 @@ Records of other characters wait for those characters' logins. A shared (`*`) re
 | `IsHidden(frame) -> boolean` | True after `HideBlizzard` has reparented the frame. |
 | `Side(frame) -> table` | Per-frame state in a weak-keyed table. Never write fields onto a Blizzard frame. Use this table instead. |
 
+A request stays pending until the reparent takes: the frame's parent is the hidden frame after a hide, or no longer is after a restore. A restore returns any frame it finds on the hidden frame to its first parent, even one whose hide threw after the move. A reparent that throws is reported through the error handler, and one the client ignores, as it does a blocked call, is logged. Either is retried a second later, through the same combat and Edit Mode waits, up to three times; a frame that refuses them all stays as it is until the next request for it. A newer request for a frame replaces the older one, whose waiting tries and retries then do nothing. Each frame's reparent runs on its own, so one frame that refuses never keeps another hidden or shown (`test-combat`).
+
 ## Store
 
 ### Saved data
@@ -158,6 +171,8 @@ Records of other characters wait for those characters' logins. A shared (`*`) re
 | `Account() -> table` | Account-wide settings, filled from `Features.account`. |
 | `Layout() -> table` | The active profile's layout table, `[elementKey] = position`. |
 | `RegisterDefaults(section, defaults)`, `Defaults(section)` | Register and read a section's defaults. |
+| `WithDefaults(section, values) -> table` | A copy of `values` with the section's defaults filled in, as the section reads once Store holds it: a list or empty default stays whole, and a section known only by its module switch gets its `enabled` value. Import review builds the sections it imports with it. |
+| `WithoutDefaults(settings) -> table` | A copy of a profile's settings without the values equal to their defaults, as `Export` saves them. Import review sends the profile it imports in this form, so the review string stays within the 131,072-character limit with every module loaded. |
 | `ProfileName()`, `ListProfiles()` | The active profile's name, and every profile name in sorted order. |
 | `SetProfile(name)` | Assigns the character to the profile, creating it if needed, and fires `ProfileChanged`. |
 | `CreateProfile(name)`, `CopyProfile(source, target)`, `RenameProfile(old, new)`, `DeleteProfile(name)`, `ResetProfile(name)` | Return `true`, or `false` and a reason. The active profile cannot be deleted. Characters on a deleted profile fall back to `Default`. A change to the active profile fires `ProfileChanged`; a deletion fires `ProfileDeleted`. Renaming the recovery backup moves the account's restore point (`restoreProfile`) to the new name, and deleting it clears the restore point. The profile names an account import saved for Restore (`restoreCharacters`: this character's previous profile, the other characters' previous profiles and the saved hotkeys and specialization choices) follow a rename; a deletion drops the name. When the name was this character's, Restore copies the backup into no profile and says the settings stay in the backup, and the character moves only when a restored specialization choice for its current specialization or role switches it, which copies nothing; another character's assignment is cleared unless `Default` is gone too, when it keeps the profile the import gave it; the hotkey slot is freed; and a specialization choice whose profile was deleted uses the profile Restore leaves this character on. Loading drops any of those names whose profile is missing at that load; a name a profile already uses again stays, since the saved data cannot tell it from the original. |
@@ -167,11 +182,12 @@ Records of other characters wait for those characters' logins. A shared (`*`) re
 | `Export(name) -> string, path` | A `KSUI1:` string for the profile, or the active one. `path` is `"C_EncodingUtil"` or `"Lua"`. |
 | `Decode(text) -> payload` or `nil, reason` | Validates a string and applies nothing. |
 | `Import(text, name) -> true, profileName` or `false, reason` | Validates the string, saves it as a new profile under a free name, and switches to it. |
-| `DB_VERSION`, `migrations[v]` | `migrations[v](db)` upgrades saved data from version `v - 1` to `v`. Load runs each missing step in order, and `Import` runs the same steps on older profiles. |
+| `DB_VERSION`, `migrations[v]` | `migrations[v](db)` upgrades saved data from version `v - 1` to `v`. Load runs each missing step in order, and `Import` runs the same steps on older profiles. `Core/Migrations.lua` holds the version and every step with the helpers only they use; `Store.lua` keeps the runner. |
 | Version 2 | `migrations[2]` replaces each profile's `Appearance.reducedMotion` switch with `Appearance.motion`: `true` becomes `"off"`, and `false` drops the key, leaving the default `"full"`. |
 | Version 4 | `migrations[4]` sets DataBars' `micro.shown` or `bags.shown` to `true` in a profile whose player had set that bar up: a bar setting changed from its version 3 default, or the bars set free of the readout card (`strip.menus` off). A bar handed back to Blizzard, or one never touched, takes the new default, hidden, so the readout card is one line. |
 | Version 21 | `migrations[21]` marks the saved data that can hold the `HudStyle` section's `style` and clears a saved value no build knows. |
 | Version 45 | `migrations[45]` keeps a profile on Frames when it saved Frames or saved no style (Frames was the default before version 45): it gets an explicit `HudStyle` section, keeps the keys Frames reads, and takes the Frames look (`HudStyle.FRAMES_LOOK`) in every such key it never saved, recorded in `HudStyle.look`. An Orbs profile moves to Medallions and one chat line says so. In v0.2.12 and v0.2.13 it removed every saved style, so data migrated there has no trace and a Frames player picks it again; unprefixed Frames Layout Mode positions were kept. It also drops the retired orb keys, `orbs:` and `frames:` positions (Layout reads Frames positions unprefixed) and the Chat `framing` value `auto`, and, outside a Frames profile, the tray, top data bar and Frames combat text keys. `migrations[46]` keeps the ornament level, card material and samples switch of a Frames profile. |
+| Version 51 | `migrations[51]` switches the consumables bar on (`ActionBars.consumables.enabled = true`) in a profile whose layout preset is Birg and whose bar is off: Birg's preset switched the bar off until 2026-12-04. It runs once, as every step does, so a player who turns the bar off afterwards keeps it off. |
 
 Profile names are 1 to 48 characters, trimmed, with no control characters and no `|`.
 
@@ -250,7 +266,7 @@ The effects that animate Medallions (motion level, priorities, the 3D model pool
 
 ## Setup
 
-`Core/Setup/` holds the first-run setup: it opens once per account, picks the HUD style (Medallions or Frames), a DPS, Tank or Healer layout and the modules, then applies them and offers the secure reload button. `/kstyle setup` reopens it. Its steps, `Apply` and functions are in [`Core/Setup/README.md`](../Core/Setup/README.md). The account switch `Features.account.setupSeen` records that it ran.
+`Core/Setup/` holds the first-run setup: it opens once per account, picks the HUD style (Medallions or Frames), a DPS, Tank, Healer or Birg layout (or the Light setup) and the modules, then applies them and offers the secure reload button. Birg, a layout with places of its own under Medallions, also wears its settings bundle (`Core/Setup/Bundle.lua`): the module settings it switches on, given back when the player leaves it. `/kstyle setup` reopens it. Its steps, `Apply` and functions are in [`Core/Setup/README.md`](../Core/Setup/README.md). The account switch `Features.account.setupSeen` records that it ran.
 
 ## DevTest
 

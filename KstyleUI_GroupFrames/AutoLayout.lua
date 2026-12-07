@@ -14,6 +14,7 @@ local MIN_WIDTH = 40
 local MIN_HEIGHT = 16
 local MIN_NAME = 6
 local SMALL_RAID = 10
+local OWNER = "GroupFrames.AutoLayout"
 local queued = false
 
 function AutoLayout.Bracket(members)
@@ -173,6 +174,9 @@ end
 
 local function Settle(sizes)
 	queued = false
+	if not Frames.running then
+		return
+	end
 	local cfg, state = Settings.current, AutoLayout.state
 	local now = Read(sizes)
 	AutoLayout.state = now
@@ -185,6 +189,9 @@ local function Settle(sizes)
 end
 
 function AutoLayout.Check(sizes)
+	if not Frames.running then
+		return
+	end
 	if InCombatLockdown() then
 		if not queued then
 			queued = true
@@ -207,19 +214,20 @@ local function OnSetting(_, module, key)
 	end
 end
 
-local enable = Frames.Enable
-function Frames.Enable()
+function AutoLayout.ReadRoster()
 	AutoLayout.state = Read()
-	enable()
-	K.Callbacks.Register("SettingChanged", "GroupFrames.AutoLayout", OnSetting)
-	K.Callbacks.Register("ProfileChanged", "GroupFrames.AutoLayout", Recheck)
+end
+
+function AutoLayout.Start()
+	K.Callbacks.Register("SettingChanged", OWNER, OnSetting)
+	K.Callbacks.Register("ProfileChanged", OWNER, Recheck)
 	local cfg = Settings.current
 	if cfg.groups.hideEmpty or cfg.auto.shownOnly or cfg.party.centerSolo or cfg.party.smallRaid or cfg.raid.center then Recheck() end
 end
 
-local flush = Unit.FlushRoster
-function Unit.FlushRoster()
-	AutoLayout.Check(flush())
+function AutoLayout.Stop()
+	K.Callbacks.Unregister("SettingChanged", OWNER)
+	K.Callbacks.Unregister("ProfileChanged", OWNER)
 end
 
 for _, event in ipairs({ "PLAYER_ROLES_ASSIGNED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_DIFFICULTY_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do

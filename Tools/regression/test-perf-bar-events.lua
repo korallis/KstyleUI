@@ -145,7 +145,7 @@ local tracked = Cost(env, function() env.FireEvent("SPELL_UPDATE_COOLDOWN", 1002
 	"cooldown mirror: an off-GCD SPELL_UPDATE_COOLDOWN refreshes only the icons for its spell (staging: 1759 instructions, 10 widget calls)")
 assert(Asked(1002) == asked + 2, "cooldown mirror: the event's own spell refreshes")
 local icon = Cost(env, function() env.FireEvent("SPELL_UPDATE_ICON") end, 900, 0,
-	"cooldown mirror: SPELL_UPDATE_ICON with no icon changed writes no texture; Texture in Mirror.lua keeps each icon's file")
+	"cooldown mirror: SPELL_UPDATE_ICON with no icon changed writes no texture; Texture in Refresh.lua keeps each icon's file")
 env.FireEvent("COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED", 1003, nil)
 asked = Asked(1003)
 env.FireEvent("SPELL_UPDATE_COOLDOWN", 1033, nil, nil, 0)

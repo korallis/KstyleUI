@@ -43,8 +43,12 @@ local function SliderSide()
 	return "LEFT", 1
 end
 
+function Face.Bare()
+	return Widgets.Medallions() and (currentFrame or Settings.Get("frame")) == "square"
+end
+
 function Face.Round()
-	return Widgets.Medallions()
+	return Widgets.Medallions() and not Face.Bare()
 end
 
 function Face.Frame()
@@ -56,7 +60,7 @@ local function RingOuter()
 end
 
 local function CaptionX()
-	return Format.CAPTION_X + (Face.Round() and PLAQUE_PAD or 0)
+	return Format.CAPTION_X + (Face.Round() and PLAQUE_PAD or Face.Bare() and Format.FRAME or 0)
 end
 
 function Face.MaskPath()
@@ -281,6 +285,7 @@ function Face.New(holder, opts)
 	Level(reveal, holder, LEVEL_REVEAL)
 	reveal:SetAllPoints(mapArea)
 	reveal:Hide()
+	reveal:HookScript("OnShow", Widgets.Reanchor)
 	face.reveal = reveal
 
 	local zoom = CreateFrame("Frame", nil, reveal)
@@ -339,20 +344,32 @@ end
 
 local function ZoneSpread(face, side)
 	local zone, size, text = face.zone, face.zoneSize, face.zoneText
-	if not Face.Round() or Face.Moved("zone") or not Settings.Get("zone.shown") or not (Plain(size) and size > 0)
+	if Face.Moved("zone") or not Settings.Get("zone.shown") or not (Plain(size) and size > 0)
 		or type(text) ~= "string" or issecretvalue and issecretvalue(text) then
-		return 0
+		return 0, 0
 	end
 	local base = max(0, side + 2 * Format.FRAME - 2 * CaptionX())
 	local need = zone:GetUnboundedStringWidth()
 	local asked, drawn = Snap(face.card, size), Widgets.FontSize(zone, size)
-	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(face.card)
+	local factor = Widgets.ScaleFactor(face.card)
+	local pixel = Scale.Pixel(1) / factor
 	if not (Plain(need) and Plain(drawn) and Plain(pixel)) or need <= base or asked <= 0 or drawn <= asked or pixel <= 0 then
-		return 0
+		return 0, 0
 	end
 	local want = min(need, base * drawn / asked) - base
-	local room = side / RingOuter() - 2 * PLAQUE_PAD - base
-	return max(0, min(math.ceil(want / 2 / pixel - 1e-6), floor(room / 2 / pixel + 1e-6))) * pixel
+	local margin = (Tokens.Size("screenMargin") - Tokens.Size("gapSmall")) / factor
+	if not Face.Round() then
+		local grow, reach = math.ceil(want / pixel - 1e-6), floor(margin / pixel + 1e-6)
+		if not Face.Bare() then
+			return 0, max(0, min(grow, reach)) * pixel
+		end
+		local shift = Snap(face.card, Settings.Get("zone.x")) / pixel
+		local right = max(0, min(grow, floor(reach - shift + 1e-6)))
+		return max(0, min(grow - right, floor(reach + shift + 1e-6))) * pixel, right * pixel
+	end
+	local room = side / RingOuter() + (Face.Frame() == "classic" and 2 * margin or 0) - 2 * PLAQUE_PAD - base
+	local spread = max(0, min(math.ceil(want / 2 / pixel - 1e-6), floor(room / 2 / pixel + 1e-6))) * pixel
+	return spread, spread
 end
 
 local function RowCenter(face, side)
@@ -365,7 +382,7 @@ end
 
 local function ZoneCenter(face, side)
 	local card = face.card
-	local mark = max(face.plate.diamond.black:GetHeight() or 0, Extent(face.north)) / 2
+	local mark = Face.Bare() and 0 or max(face.plate.diamond.black:GetHeight() or 0, Extent(face.north)) / 2
 	local clear = mark - Snap(card, Format.FRAME) + Widgets.Border(card)
 	local y = max(Snap(card, Format.ZONE_CENTER), Snap(card, clear + Extent(face.zone) / 2))
 	return Face.Round() and (Settings.Get("clearPlaques") or Face.Frame() ~= "classic") and max(y, Snap(card, side * (1 / RingOuter() - 1) / 2 + PlaqueHeight(face) / 2 + 2 - Format.FRAME)) or y
@@ -379,6 +396,11 @@ function Face:Clamp(left, bottom, width, height, rootWidth, rootHeight)
 	local x = max(overhang, Format.FRAME) * factor
 	local top = max(overhang, Format.FRAME + ZoneCenter(self, side) + max(half, Extent(self.zone) / 2)) * factor
 	local lower = max(overhang, Format.FRAME + RowCenter(self, side) + max(half, Extent(self.clock) / 2, Extent(self.coords) / 2)) * factor
+	if Face.Bare() then
+		top = Face.Outside("zone") and top or 0
+		lower = (Face.Outside("clock") or Face.Outside("coords")) and lower or 0
+		x = 0
+	end
 	local margin, origin = Tokens.Size("screenMargin") + (Face.Frame() ~= "classic" and Scale.Pixel(1) or 0), Scale.Origin()
 	return max(margin + x - origin, min(left, rootWidth + origin - margin - x - width)), max(margin + lower, min(bottom, rootHeight - margin - top - height))
 end
@@ -400,7 +422,7 @@ function Face:PlaceZone()
 		end
 	end
 	self.zoneX, self.zoneY = Snap(card, CaptionX()), y
-	self.zoneSpread = nil
+	self.zoneLeft, self.zoneRight = nil, nil
 	self:FitZone()
 end
 
@@ -409,16 +431,16 @@ function Face:FitZone()
 	if not (side and self.zoneY) then
 		return
 	end
-	local spread = ZoneSpread(self, side)
-	if spread == self.zoneSpread then
+	local left, right = ZoneSpread(self, side)
+	if left == self.zoneLeft and right == self.zoneRight then
 		return
 	end
-	local placed = self.zoneSpread ~= nil
-	self.zoneSpread = spread
+	local placed = self.zoneLeft ~= nil
+	self.zoneLeft, self.zoneRight = left, right
 	if not Face.Moved("zone") then
 		zone:ClearAllPoints()
-		Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - spread + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
-		zone:SetWidth(Snap(card, max(0, side + 2 * Format.FRAME - 2 * CaptionX())) + 2 * spread)
+		Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - left + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
+		zone:SetWidth(Snap(card, max(0, side + 2 * Format.FRAME - 2 * CaptionX())) + (left + right))
 	end
 	if placed and self.ring and self.ring:IsShown() then
 		self:PlaceRound(true)
@@ -479,13 +501,22 @@ function Face:SetClock(text)
 	end
 end
 
+local function ShowPlaque(plaque, shown)
+	plaque.chrome:SetShown(shown)
+	if shown and plaque.stale then
+		plaque.stale = nil
+		plaque.chrome:Restyle()
+		Widgets.Reanchor(plaque)
+	end
+end
+
 function Face:SyncPlaques()
 	local plaques = self.plaques
 	if not plaques or not Face.Round() then
 		return
 	end
-	plaques[1].chrome:SetShown(Settings.Get("zone.shown") == true and not Face.Moved("zone"))
-	plaques[2].chrome:SetShown(Settings.Get("clock.shown") == true and not Face.Moved("clock")
+	ShowPlaque(plaques[1], Settings.Get("zone.shown") == true and not Face.Moved("zone"))
+	ShowPlaque(plaques[2], Settings.Get("clock.shown") == true and not Face.Moved("clock")
 		or self.coordsText ~= nil and Settings.Get("coords.shown") == true and not Face.Moved("coords") and (not Settings.Get("coords.hover") or self.revealed))
 end
 
@@ -519,6 +550,10 @@ end
 function Face.Moved(name)
 	local point = Settings.Get(name .. ".position")
 	return point ~= "" and point or nil
+end
+
+function Face.Outside(name)
+	return Settings.Get(name .. ".shown") == true and not Face.Moved(name)
 end
 
 function Face:PlaceInside()
@@ -630,6 +665,7 @@ function Face:PlaceRound(round)
 			if self.enamel then self.enamel:Hide(); self.runes:Hide(); self.northBand:Hide() end
 			for _, plaque in ipairs(plaques) do
 				plaque.chrome:SetShown(false)
+				plaque:Hide()
 			end
 		end
 		return
@@ -646,6 +682,9 @@ function Face:PlaceRound(round)
 		end
 		self.plaques = plaques
 	end
+	for _, plaque in ipairs(plaques) do
+		plaque:Show()
+	end
 	local crest = Face.Frame() ~= "classic"
 	local name, standin = Widgets.TextureName("medMinimapRing")
 	local path = crest and Tokens.Texture("medMinimapCrestRing") or Tokens.Texture(name)
@@ -654,10 +693,8 @@ function Face:PlaceRound(round)
 	if crest and not self.enamel then
 		self.enamel = self.overlay:CreateTexture(nil, "OVERLAY", nil, RING_SUBLEVEL + 1)
 		self.enamel:SetTexture((Tokens.Texture("medMinimapCrestEnamel")))
-		self.enamel:SetAllPoints(ring)
 		self.runes = self.overlay:CreateTexture(nil, "OVERLAY", nil, RING_SUBLEVEL + 2)
 		self.runes:SetTexture((Tokens.Texture("medRuneGlyphs")))
-		self.runes:SetAllPoints(ring)
 		self.runes:SetBlendMode("ADD")
 		self.northBand = self.overlay:CreateTexture(nil, "OVERLAY", nil, RING_SUBLEVEL + 3)
 		self.northBand:SetTexture(path)
@@ -678,6 +715,8 @@ function Face:PlaceRound(round)
 	Widgets.Point(ring, "CENTER", self.mapArea, "CENTER")
 	ring:Show()
 	if crest then
+		self.enamel:SetAllPoints(ring)
+		self.runes:SetAllPoints(ring)
 		local band = self.northBand
 		Widgets.Size(band, outer * 2 * NORTH_GAP, outer * (NORTH_BOTTOM - NORTH_TOP))
 		Widgets.Point(band, "TOP", ring, "TOP", 0, -outer * NORTH_TOP)
@@ -687,13 +726,13 @@ function Face:PlaceRound(round)
 	end
 	local height = Snap(card, PlaqueHeight(self))
 	local width = Snap(card, side + 2 * Format.FRAME)
-	local spread = self.zoneSpread or 0
+	local left, right = self.zoneLeft or 0, self.zoneRight or 0
 	local zone, row = plaques[1], plaques[2]
 	for _, plaque in ipairs(plaques) do
-		plaque:SetSize(width + 2 * spread, height)
+		plaque:SetSize(width + (left + right), height)
 	end
 	zone:ClearAllPoints()
-	Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - Snap(card, PLAQUE_PAD) - spread + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
+	Widgets.Point(zone, "LEFT", card, "TOPLEFT", self.zoneX - Snap(card, PLAQUE_PAD) - left + Snap(card, Settings.Get("zone.x")), self.zoneY + Snap(card, Settings.Get("zone.y")))
 	row:ClearAllPoints()
 	Widgets.Point(row, "CENTER", card, "BOTTOM", 0, -Snap(card, RowCenter(self)))
 	local seated = Face.Frame() == "medallion"
@@ -729,7 +768,7 @@ function Face:PlaceFrame()
 		self.frames[name] = slice
 	end
 	local size = 8 * pixels * pixel
-	local shown = not round and Plain(w) and Plain(h) and min(w, h) >= 2 * size
+	local shown = not round and not Face.Bare() and Plain(w) and Plain(h) and min(w, h) >= 2 * size
 	Widgets.ShowSlice(slice, shown)
 	if shown then
 		Widgets.LayoutSlice(slice, card, size, 0)
@@ -761,7 +800,7 @@ function Face:Paint()
 	Widgets.LumenTint(self.zoom.rim, "rimLight", 2.5)
 	self.zoom.fill:SetVertexColor(r, g, b, 1)
 	self.zoom:SetShown(Settings.Get("zoom.slider"))
-	local round = Face.Round()
+	local round, bare = Face.Round(), Face.Bare()
 	self.mask:SetTexture(Face.MaskPath(), MASK_WRAP, MASK_WRAP)
 	for _, line in pairs(self.shade) do
 		Widgets.Tint(line, "black", SHADE_ALPHA)
@@ -769,10 +808,11 @@ function Face:Paint()
 	end
 	PaintVignette(self.vignette)
 	for _, texture in pairs(self.vignette) do
-		texture:SetShown(not round)
+		texture:SetShown(not round and not bare)
 	end
 	Widgets.Tint(self.fill, "materialForged")
-	self.fill:SetShown(not round)
+	self.fill:SetShown(not round and not bare)
+	self.plate:SetShown(not bare)
 	self.zone:SetJustifyH(round and "CENTER" or "LEFT")
 	for _, bracket in ipairs(self.brackets) do
 		Widgets.Tint(bracket.across, "gilt")
@@ -822,11 +862,13 @@ function Face:Layout()
 		return
 	end
 	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(holder)
-	local round = Face.Round()
-	if self.layoutWidth == width and self.layoutHeight == height and self.layoutPixel == pixel and self.layoutRound == round then
+	local round, bare = Face.Round(), Face.Bare()
+	if self.layoutWidth == width and self.layoutHeight == height and self.layoutPixel == pixel and self.layoutRound == round and self.layoutBare == bare then
 		return
 	end
-	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound = width, height, pixel, round
+	local again = round and (self.layoutBare or self.layoutHidden or self.layoutRound == false)
+	self.layoutWidth, self.layoutHeight, self.layoutPixel, self.layoutRound, self.layoutBare = width, height, pixel, round, bare
+	self.layoutHidden = not holder:IsVisible()
 	self.zonePlaced = nil
 	local side = math.min(width, height)
 	self.mapSize = side
@@ -855,11 +897,6 @@ function Face:Layout()
 		diamond.gilt:SetSize(plateSize, plateSize)
 		diamond.fill:SetSize(max(0, plateSize - 4 * border), max(0, plateSize - 4 * border))
 	end
-
-	for _, layer in pairs(diamond) do
-		layer:ClearAllPoints()
-		Widgets.Point(layer, "CENTER", self.plate, "CENTER")
-	end
 	Widgets.Point(self.north, "CENTER", self.plate, "CENTER")
 
 	local x, rowY = Snap(card, CaptionX()), Snap(card, RowCenter(self))
@@ -871,6 +908,14 @@ function Face:Layout()
 	end
 	self.coordsAlone = round and (Settings.Get("clock.shown") ~= true or Face.Moved("clock"))
 	self:PlaceRound(round)
+	for _, layer in pairs(diamond) do
+		layer:ClearAllPoints()
+		Widgets.Point(layer, "CENTER", self.plate, "CENTER")
+	end
+	if again then
+		for _, plaque in ipairs(self.plaques) do plaque.stale = true end
+		self:PlaceRound(true)
+	end
 	local seated = self.clockAnchor ~= nil
 	local dx, dy = Snap(card, Settings.Get("coords.x")), Snap(card, Settings.Get("coords.y"))
 	coords:ClearAllPoints()

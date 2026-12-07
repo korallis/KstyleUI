@@ -1,4 +1,4 @@
--- test-leatrix.lua: only active Leatrix Plus features switch their matching helper off once, and a player's override survives reloads.
+-- test-leatrix.lua: only active Leatrix Plus features switch their matching helper off once, a player's override survives reloads, and login turns back on only a helper KstyleUI switched off.
 local W = dofile("Tools/regression/widget_env.lua")
 local Core = W.CoreEnv
 local features = {
@@ -131,5 +131,28 @@ do
 	Core.Logout(env)
 	local restored, nextK = Boot(nil, false, env.KstyleUIDB)
 	assert(Get(nextK, "QoL", "fastLoot") and not Core.Printed(restored, "Leatrix Plus"), "notices off hides the restoration notice, not the restoration")
+end
+local function Nested(key, value)
+	local head, rest = key:match("^([^.]+)%.(.+)$")
+	if not head then return { [key] = value } end
+	return { [head] = Nested(rest, value) }
+end
+for _, feature in ipairs(features) do
+	local toggle, module, key = unpack(feature)
+	local saved = { version = 2, profiles = { Default = { [module] = Nested(key, false) } } }
+	local env = Boot({ [toggle] = "On", MinimapModder = "On" }, true, saved)
+	Core.Logout(env)
+	local restored, K = Boot({ [toggle] = "Off", MinimapModder = "On" }, true, env.KstyleUIDB)
+	assert(Get(K, module, key) == false, "Leatrix no longer handling " .. key .. " must not turn on a helper the player had off")
+	assert(not Core.Printed(env, "Leatrix Plus") and not Core.Printed(restored, "Leatrix Plus"), "a helper KstyleUI never switched off needs no Leatrix notice")
+	assert(#env._errors == 0 and #restored._errors == 0, tostring(env._errors[1] or restored._errors[1]))
+end
+do
+	local saved = { version = 2, profiles = { Default = { QoL = { autoQuests = false, fastLoot = false }, Integrations = { leatrix = { AutomateQuests = true, FasterLooting = true } } } } }
+	local env, K = Boot({ AutomateQuests = "Off", FasterLooting = "Off" }, true, saved)
+	assert(Get(K, "QoL", "autoQuests") == false and Get(K, "QoL", "fastLoot") == false, "an older marker cannot tell a helper KstyleUI switched off from one already off, so login keeps it off")
+	assert(next(K.Store.Module("Integrations").leatrix) == nil, "login clears the older markers")
+	assert(not Core.Printed(env, "Leatrix Plus"), "keeping a helper off needs no notice")
+	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 print("Leatrix feature yields and login restoration ok")

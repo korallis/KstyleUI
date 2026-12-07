@@ -144,7 +144,50 @@ do
 	later = S.Blizzard(env).text(frame)
 	S.Show(frame)
 	assert(later:GetFont() == bodyPath, "a string made later is swept when the window shows again")
+	local function Reopened()
+		local text = S.Blizzard(env).text(frame)
+		frame:Hide()
+		S.Show(frame)
+		return text:GetFont() == bodyPath or ns.Style.IsSwept(text)
+	end
+	K.Options.Write("Skins", "swept.enabled", false)
+	assert(not Reopened(), "a window whose skin is off walks no text when it shows again")
+	K.Options.Write("Skins", "swept.enabled", true)
+	assert(Reopened(), "switching the skin on again resumes the walk on show")
+	K.Modules.Disable("Skins")
+	assert(not Reopened(), "with Skins off a window walks no text when it shows again")
 	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Skins that sweep their own windows on show (the open letter, every popup, every loot roll) stop once Skins is off.
+-- Window metrics still place the window on each show, so it keeps its KstyleUI look until the reload; only the sweep stops.
+
+do
+	local Windows = dofile("Tools/regression/skins_windows.lua")
+	for _, case in ipairs({ { "mail", "OpenMailFrame" }, { "popups", "StaticPopup2" }, { "lootrolls", "GroupLootFrame2" } }) do
+		local B, parts
+		local env, K, ns = Windows.S.New({ before = function(e)
+			B = Windows.S.Blizzard(e)
+			parts = select(2, Windows.Build(case[1], e, B))
+		end })
+		K.Modules.Enable("Skins")
+		for _, spec in ipairs(Windows.LIST) do
+			if spec.key == case[1] and spec.addon then Windows.S.LoadAddOn(env, spec.addon) end
+		end
+		for _, frame in ipairs(parts.show) do Windows.S.Show(frame) end
+		local window = env[case[2]]
+		Windows.S.Show(window)
+		local early = B.text(window)
+		window:Hide()
+		Windows.S.Show(window)
+		assert(ns.Style.IsSwept(early), case[2] .. " sweeps text made later while Skins is on")
+		K.Modules.Disable("Skins")
+		local late = B.text(window)
+		window:Hide()
+		Windows.S.Show(window)
+		assert(not ns.Style.IsSwept(late), case[2] .. " sweeps no text when it shows again with Skins off")
+		assert(#env._errors == 0, tostring(env._errors[1]))
+	end
 end
 
 -- G3: addon text takes the skin face and colours at its own size, without permanent hooks.

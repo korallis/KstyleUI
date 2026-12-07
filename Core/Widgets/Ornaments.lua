@@ -494,8 +494,7 @@ local function Search(S, families, strict, loose)
 	return single
 end
 
-function Handle:Frame(full)
-	local pixel = Scale.Pixel(1)
+local function SpanEdges(self)
 	local left, right, top, bottom = self:Edges(self.target)
 	if not (Known(left) and Known(top) and Known(right) and Known(bottom)) then return end
 	local base, joined, upper = self.height, nil, bottom
@@ -512,25 +511,25 @@ function Handle:Frame(full)
 			end
 		end
 	end
-	if base < 4 or self.width < 24 or self.target.vertical then return true end
-	local list = self:Obstacles()
-	if not list then return end
-	local S = self.scratch
-	S.ncand, S.ncut = 0, 0
+	return left, right, top, bottom, joined, upper
+end
+
+local function Box(self, S, pixel, left, right, top, bottom, joined)
 	local rim = max(1, floor((self.target.rimOutset or W.Border(self.target)) / self.pixel + 0.5))
 	local f = self.factor / pixel
-	local ox, oy = left * f, top * f
 	local x0, y0 = floor(left * f + 0.5) - rim, floor(top * f + 0.5) + rim
 	local boxW = floor(right * f + 0.5) + rim - x0
 	local boxH = y0 - (floor(bottom * f + 0.5) - rim) + (joined and 1 or 0)
-	local h = boxH - 2 * rim
-	self.height = h
-	local forged = full and self.forged
 	local wrap, blocked = S.wrap, S.blocked
 	wrap[1], wrap[2], blocked[1], blocked[2] = 0, 0, false, false
 	S.rim, S.x0, S.y0, S.boxW, S.boxH = rim, x0, y0, boxW, boxH
-	local reach = 0
-	local open, bar = list, self.kind == "bar" and not forged
+	S.f, S.ox, S.oy = f, left * f, top * f
+	return boxH - 2 * rim
+end
+
+local function Clearance(S, list, full, forged, bar)
+	local x0, y0, boxW, boxH = S.x0, S.y0, S.boxW, S.boxH
+	local open, reach = list, 0
 	if not forged then
 		open = List(S, "open")
 		for _, o in ipairs(list) do
@@ -539,10 +538,15 @@ function Handle:Frame(full)
 	end
 	if not full and Free(open, x0, y0 + 1, boxW, 1) and Free(open, x0, y0 - boxH, boxW, 1) then reach = 1 end
 	if full then
-		while rim + reach < 12 and reach < 6 and Free(open, x0, y0 + reach + 1, boxW, 1) and Free(open, x0, y0 - boxH - reach, boxW, 1) do
+		while S.rim + reach < 12 and reach < 6 and Free(open, x0, y0 + reach + 1, boxW, 1) and Free(open, x0, y0 - boxH - reach, boxW, 1) do
 			reach = reach + 1
 		end
 	end
+	return reach
+end
+
+local function Yoke(self, S, pixel)
+	local middle = S.x0 + S.boxW / 2
 	local ring
 	local tex = self.yoke and self.yoke.used > 0 and self.yoke.textures[1]
 	if tex then
@@ -551,7 +555,7 @@ function Handle:Frame(full)
 		if Known(l) and Known(r) and Known(t) and Known(b) and Plain(scale) then
 			ring = S.ring
 			ring.x, ring.y, ring.r = (l + r) / 2 * scale / pixel, (t + b) / 2 * scale / pixel, (r - l) / 2 * scale / pixel
-			ring.left = ring.x < x0 + boxW / 2
+			ring.left = ring.x < middle
 		end
 	end
 	S.ringOn = ring ~= nil
@@ -559,9 +563,13 @@ function Handle:Frame(full)
 	if self.yoke and not ring then
 		local l, r = self:Edges(self.yoke.target)
 		local scale = W.ScaleFactor(self.yoke.target)
-		if Known(l) and Known(r) and Plain(scale) then portraitWest = (l + r) / 2 * scale / pixel < x0 + boxW / 2 end
+		if Known(l) and Known(r) and Plain(scale) then portraitWest = (l + r) / 2 * scale / pixel < middle end
 	end
 	S.portraitWest = portraitWest
+	return ring
+end
+
+local function Classify(S, list, forged, pixel)
 	local plain, pieces, hooked = List(S, "plain"), list, list
 	for _, o in ipairs(list) do
 		if not o.icon then plain[#plain + 1] = o end
@@ -573,16 +581,23 @@ function Handle:Frame(full)
 			hooked[i] = pieces[i]
 		end
 	end
-	if self.swaps and not joined then
-		local span = self.span
-		local _, _, _, low = self:Edges(span)
-		if not Known(low) and self.spanDrop then low = bottom - self.spanDrop end
-		if Known(low) and low < bottom and (top - low) / self.pixel <= base * 4 + 0.5 then
-			local k = Reachable(Grown(y0 - (floor((low - (span.rimOutset or W.Border(span))) * f + 0.5) - rim) + 1, rim), reach)
-			if k >= 0 then reach = min(reach, k) end
-		end
+	S.plain, S.pieces, S.hooked = plain, pieces, hooked
+end
+
+local function SpanReach(self, S, reach, base, top, bottom)
+	local span = self.span
+	local _, _, _, low = self:Edges(span)
+	if not Known(low) and self.spanDrop then low = bottom - self.spanDrop end
+	if Known(low) and low < bottom and (top - low) / self.pixel <= base * 4 + 0.5 then
+		local rim = S.rim
+		local k = Reachable(Grown(S.y0 - (floor((low - (span.rimOutset or W.Border(span))) * S.f + 0.5) - rim) + 1, rim), reach)
+		if k >= 0 then reach = min(reach, k) end
 	end
-	S.plain, S.pieces, S.hooked, S.reach = plain, pieces, hooked, reach
+	return reach
+end
+
+local function Ends(self, S, full, forged, list, reach)
+	S.reach = reach
 	local ends = Search(S, FAMILIES[self:Family(full)] or EMPTY, forged)
 	if forged then
 		local least = Search(S, FAMILIES.Pointed, false, list)
@@ -591,52 +606,59 @@ function Handle:Frame(full)
 	local solid = self.target.solidRim
 	if solid and ends and ends.reach < 1 then ends = nil end
 	reach = ends and max(ends.reach, 0) or ((not full or solid) and reach or 0)
-	wrap[1], wrap[2] = ends and ends.west or 0, ends and ends.east or 0
-	local caps
-	if self.kind == "bar" and not self.light and (not ends or full and ends.name:find("Pointed", 1, true)) then
-		local family = full and not forged and "Wing" or "Arrow"
-		local tiers = List(S, "tiers")
-		tiers[1] = Tier(family, boxH)
-		for n = forged and boxH - 1 or 0, 6, -1 do
-			local name = Tier(family, n)
-			if name and name ~= tiers[#tiers] then tiers[#tiers + 1] = name end
-		end
-		local second = forged and joined and y0 - (floor(upper * f + 0.5) - rim) or nil
-		local least
-		if full and not forged then
-			if ends then
-				least = ASSETS[ends.name]
-			else
-				local arrow = Tier("Arrow", boxH)
-				local spec = arrow and ASSETS[arrow]
-				if spec and CapFits(pieces, x0, boxW, y0, boxH, spec, ring, portraitWest) then
-					least, tiers[#tiers + 1] = spec, arrow
-				end
+	S.wrap[1], S.wrap[2] = ends and ends.west or 0, ends and ends.east or 0
+	return ends, reach
+end
+
+local function Caps(self, S, full, forged, ends, joined, upper)
+	if not (self.kind == "bar" and not self.light and (not ends or full and ends.name:find("Pointed", 1, true))) then return nil, ends end
+	local x0, y0, boxW, boxH, f = S.x0, S.y0, S.boxW, S.boxH, S.f
+	local pieces, ring, portraitWest = S.pieces, S.ringOn and S.ring, S.portraitWest
+	local family = full and not forged and "Wing" or "Arrow"
+	local tiers = List(S, "tiers")
+	tiers[1] = Tier(family, boxH)
+	for n = forged and boxH - 1 or 0, 6, -1 do
+		local name = Tier(family, n)
+		if name and name ~= tiers[#tiers] then tiers[#tiers + 1] = name end
+	end
+	local second = forged and joined and y0 - (floor(upper * f + 0.5) - S.rim) or nil
+	local least
+	if full and not forged then
+		if ends then
+			least = ASSETS[ends.name]
+		else
+			local arrow = Tier("Arrow", boxH)
+			local spec = arrow and ASSETS[arrow]
+			if spec and CapFits(pieces, x0, boxW, y0, boxH, spec, ring, portraitWest) then
+				least, tiers[#tiers + 1] = spec, arrow
 			end
-		end
-		for _, name in ipairs(tiers) do
-			local spec = ASSETS[name]
-			for pass = 1, second and 2 or 1 do
-				local height = pass == 1 and boxH or second
-				local fits, capTop, west, east = CapFits(pieces, x0, boxW, y0, height, spec, ring, portraitWest)
-				local smaller = forged and (ends and spec[2] < ASSETS[ends.name][2] or capTop <= floor(upper * f + 0.5))
-					or least and (spec[2] < least[2] or spec[2] == least[2] and spec[1] < least[1])
-					or not forged and spec[2] < CAP_SHARE * height
-				if not smaller and fits then
-					caps = S.caps
-					caps.name, caps.top, caps.width, caps.west, caps.east = name, capTop, spec[1], west, east
-					ends, wrap[1], wrap[2] = nil, 0, 0
-					break
-				end
-			end
-			if caps then break end
 		end
 	end
+	for _, name in ipairs(tiers) do
+		local spec = ASSETS[name]
+		for pass = 1, second and 2 or 1 do
+			local height = pass == 1 and boxH or second
+			local fits, capTop, west, east = CapFits(pieces, x0, boxW, y0, height, spec, ring, portraitWest)
+			local smaller = forged and (ends and spec[2] < ASSETS[ends.name][2] or capTop <= floor(upper * f + 0.5))
+				or least and (spec[2] < least[2] or spec[2] == least[2] and spec[1] < least[1])
+				or not forged and spec[2] < CAP_SHARE * height
+			if not smaller and fits then
+				local caps = S.caps
+				caps.name, caps.top, caps.width, caps.west, caps.east = name, capTop, spec[1], west, east
+				S.wrap[1], S.wrap[2] = 0, 0
+				return caps, nil
+			end
+		end
+	end
+	return nil, ends
+end
+
+local function Lanes(S, full, forged, bar, list, reach, pixel)
+	local x0, y0, boxW, boxH, rim, wrap = S.x0, S.y0, S.boxW, S.boxH, S.rim, S.wrap
 	local thickness = full and max(1, rim + reach - 1) or 1
 	while thickness > 1 and not ASSETS[Named("Rail", thickness)] do thickness = thickness - 1 end
-	local dx = x0 - ox
 	local touching, loose = List(S, "touching"), List(S, "loose")
-	for _, o in ipairs(plain) do
+	for _, o in ipairs(S.plain) do
 		if not (o.cut or bar and o.other) then
 			touching[#touching + 1] = Copy(S, o, o.clear)
 			if not o.card then loose[#loose + 1] = touching[#touching] end
@@ -666,51 +688,73 @@ function Handle:Frame(full)
 			end
 		end
 	end
-	local weights = self.weights
-	if not weights then
-		weights = {}
-		self.weights = weights
+end
+
+local function Ringed(self, S, pixel, ring, forged, list, lane, from, to)
+	local weight, edge = lane[2], lane[3]
+	local yoke = lane[1]:find("^Forge") ~= nil and self.yoke.target
+	local gl, gr, gs
+	if yoke then
+		gl, gr = self:Edges(yoke)
+		gs = W.ScaleFactor(yoke)
 	end
-	weights[1], weights[2] = nil, nil
+	if yoke and Known(gl) and Known(gr) and Plain(gs) then
+		local far = max(math.abs(edge - ring.y), math.abs(edge - weight - ring.y))
+		local near = (edge - ring.y) * (edge - weight - ring.y) < 0 and 0 or min(math.abs(edge - ring.y), math.abs(edge - weight - ring.y))
+		local gilt = (gr - gl) * gs / pixel / 2 + 1
+		local chord = near < gilt and math.sqrt(gilt * gilt - near * near) or gilt
+		local stop = ring.left and math.ceil(ring.x + chord) + 1 or floor(ring.x - chord) - 1
+		if (stop - ring.x) ^ 2 + far * far < (ring.r - 1) ^ 2 then
+			if ring.left and stop < from and Free(S.fenced, stop, edge, from - stop, weight) then
+				from = stop
+			elseif not ring.left and stop > to and Free(S.fenced, to, edge, stop - to, weight) then
+				to = stop
+			end
+		end
+	else
+		local d = max(math.abs(edge - ring.y), math.abs(edge - weight - ring.y))
+		if d < ring.r then
+			local chord = math.sqrt(ring.r * ring.r - d * d)
+			if ring.left then
+				local touch = floor(ring.x + chord)
+				if touch < from and Free(forged and S.fenced or list, touch, edge, from - touch, weight) then from = touch end
+			else
+				local touch = math.ceil(ring.x - chord)
+				if touch > to and Free(forged and S.fenced or list, to, edge, touch - to, weight) then to = touch end
+			end
+		end
+	end
+	return from, to, yoke
+end
+
+local function AddRun(S, runs, side, start, stop)
+	local pool = S.runPool
+	if not pool then
+		pool = {}
+		S.runPool = pool
+	end
+	S.nrun = S.nrun + 1
+	local run = pool[S.nrun]
+	if not run then
+		run = {}
+		pool[S.nrun] = run
+	end
+	run[1], run[2], run[3] = side, start, stop
+	runs[#runs + 1] = run
+end
+
+local function Rails(self, S, pixel, ring, forged, bar, list, ends, caps, weights)
+	local x0, boxW, wrap = S.x0, S.boxW, S.wrap
+	local runs = List(S, "runs")
+	S.nrun = 0
 	local reached1, reached2 = false, false
 	for side = 1, 2 do
-		local lane = lanes[side]
+		local lane = S.lanes[side]
 		local rail, weight, edge = lane[1], lane[2], lane[3]
 		local railed = ASSETS[rail] ~= nil
-		local isForge = rail:find("^Forge") ~= nil
 		local from, to = x0 - wrap[1], x0 + boxW + wrap[2]
-		local yoke = ring and isForge and self.yoke.target
-		local gl, gr, gs
-		if yoke then
-			gl, gr = self:Edges(yoke)
-			gs = W.ScaleFactor(yoke)
-		end
-		if yoke and Known(gl) and Known(gr) and Plain(gs) then
-			local far = max(math.abs(edge - ring.y), math.abs(edge - weight - ring.y))
-			local near = (edge - ring.y) * (edge - weight - ring.y) < 0 and 0 or min(math.abs(edge - ring.y), math.abs(edge - weight - ring.y))
-			local gilt = (gr - gl) * gs / pixel / 2 + 1
-			local chord = near < gilt and math.sqrt(gilt * gilt - near * near) or gilt
-			local stop = ring.left and math.ceil(ring.x + chord) + 1 or floor(ring.x - chord) - 1
-			if (stop - ring.x) ^ 2 + far * far < (ring.r - 1) ^ 2 then
-				if ring.left and stop < from and Free(fenced, stop, edge, from - stop, weight) then
-					from = stop
-				elseif not ring.left and stop > to and Free(fenced, to, edge, stop - to, weight) then
-					to = stop
-				end
-			end
-		elseif ring then
-			local d = max(math.abs(edge - ring.y), math.abs(edge - weight - ring.y))
-			if d < ring.r then
-				local chord = math.sqrt(ring.r * ring.r - d * d)
-				if ring.left then
-					local touch = floor(ring.x + chord)
-					if touch < from and Free(forged and fenced or list, touch, edge, from - touch, weight) then from = touch end
-				else
-					local touch = math.ceil(ring.x - chord)
-					if touch > to and Free(forged and fenced or list, to, edge, touch - to, weight) then to = touch end
-				end
-			end
-		end
+		local yoke
+		if ring then from, to, yoke = Ringed(self, S, pixel, ring, forged, list, lane, from, to) end
 		local cuts = List(S, "cuts")
 		local pool = S.cutPool
 		if not pool then
@@ -739,20 +783,8 @@ function Handle:Frame(full)
 			local stop = cuts[i] and min(cuts[i][1], to) or to
 			local beside = cuts[i] and cuts[i][3] or i > 1 and cuts[i - 1][3]
 			local shortest = beside and max(1, ends and ends.width or caps and caps.width or 1) or 1
-			if railed and stop - start >= shortest and Free(yoke and loose or touching, start, edge, stop - start, weight) then
-				local x, length, piece = start, stop - start, ASSETS[rail][1]
-				local tipName = isForge and Named("Tip", weight)
-				local tip = tipName and ASSETS[tipName]
-				if tip and length >= 2 * tip[1] + 2 then
-					self:Place(tipName, x - ox, oy - edge, false, side == 2)
-					self:Place(tipName, x + length - tip[1] - ox, oy - edge, true, side == 2)
-					x, length = x + tip[1], length - 2 * tip[1]
-				end
-				while length > 0 do
-					local run = isForge and min(length, piece) or length
-					self:Place(rail, x - ox, oy - edge, false, side == 2, run)
-					x, length = x + run, length - run
-				end
+			if railed and stop - start >= shortest and Free(yoke and S.loose or S.touching, start, edge, stop - start, weight) then
+				AddRun(S, runs, side, start, stop)
 				weights[side] = rail
 				if start == from then reached1 = true end
 				if stop == to then reached2 = true end
@@ -760,50 +792,116 @@ function Handle:Frame(full)
 			if cuts[i] then start = max(start, cuts[i][2]) end
 		end
 	end
-	if full and weights[1] and weights[1]:find("^Forge") then
-		local weight, edge = lanes[1][2], lanes[1][3]
-		local margin = floor(2 / pixel + 0.5)
-		local guard = List(S, "guard")
-		for i, o in ipairs(pieces) do guard[i] = o end
-		for _, text in ipairs(self.texts or EMPTY) do
-			local l, r, t, b = self:Edges(text)
-			local sc = W.ScaleFactor(text)
-			if Known(l) and Known(r) and Known(t) and Known(b) and Plain(sc) then
-				local o = Rec(S)
-				o.l, o.r, o.t, o.b, o.clear = l * sc / pixel, r * sc / pixel, t * sc / pixel, b * sc / pixel, floor(3 / pixel + 0.5)
-				guard[#guard + 1] = o
-			end
-		end
-		for _, n in ipairs(CREST_SIZES) do
-			local name = Named("Crest", n)
-			local spec = ASSETS[name]
-			local cx = spec and floor(x0 + (boxW - spec[1]) / 2 + 0.5)
-			if spec and n <= 6 * weight + 2 and Free(guard, cx - margin, edge - 1 + spec[2] + margin, spec[1] + 2 * margin, spec[2] + 2 * margin) then
-				self:Place(name, cx - ox, oy - edge + 1 - spec[2])
-				break
-			end
+	return reached1, reached2
+end
+
+local function ForgeCrest(self, S, pixel)
+	local weight, edge = S.lanes[1][2], S.lanes[1][3]
+	local margin = floor(2 / pixel + 0.5)
+	local guard = List(S, "guard")
+	for i, o in ipairs(S.pieces) do guard[i] = o end
+	for _, text in ipairs(self.texts or EMPTY) do
+		local l, r, t, b = self:Edges(text)
+		local sc = W.ScaleFactor(text)
+		if Known(l) and Known(r) and Known(t) and Known(b) and Plain(sc) then
+			local o = Rec(S)
+			o.l, o.r, o.t, o.b, o.clear = l * sc / pixel, r * sc / pixel, t * sc / pixel, b * sc / pixel, floor(3 / pixel + 0.5)
+			guard[#guard + 1] = o
 		end
 	end
+	for _, n in ipairs(CREST_SIZES) do
+		local name = Named("Crest", n)
+		local spec = ASSETS[name]
+		local cx = spec and floor(S.x0 + (S.boxW - spec[1]) / 2 + 0.5)
+		if spec and n <= 6 * weight + 2 and Free(guard, cx - margin, edge - 1 + spec[2] + margin, spec[1] + 2 * margin, spec[2] + 2 * margin) then
+			return name, cx
+		end
+	end
+end
+
+local function DrawRails(self, S)
+	local ox, oy = S.ox, S.oy
+	for _, run in ipairs(S.runs) do
+		local side, x, length = run[1], run[2], run[3] - run[2]
+		local lane = S.lanes[side]
+		local rail, weight, edge = lane[1], lane[2], lane[3]
+		local isForge = rail:find("^Forge") ~= nil
+		local piece = ASSETS[rail][1]
+		local tipName = isForge and Named("Tip", weight)
+		local tip = tipName and ASSETS[tipName]
+		if tip and length >= 2 * tip[1] + 2 then
+			self:Place(tipName, x - ox, oy - edge, false, side == 2)
+			self:Place(tipName, x + length - tip[1] - ox, oy - edge, true, side == 2)
+			x, length = x + tip[1], length - 2 * tip[1]
+		end
+		while length > 0 do
+			local width = isForge and min(length, piece) or length
+			self:Place(rail, x - ox, oy - edge, false, side == 2, width)
+			x, length = x + width, length - width
+		end
+	end
+end
+
+local function DrawEnds(self, S, ring, ends, caps, reached1, reached2)
+	local dx, oy, wrap = S.x0 - S.ox, S.oy, S.wrap
 	if caps then
 		if caps.west then self:Place(caps.name, dx - caps.width, oy - caps.top) end
-		if caps.east then self:Place(caps.name, dx + boxW, oy - caps.top, true) end
+		if caps.east then self:Place(caps.name, dx + S.boxW, oy - caps.top, true) end
 	end
 	if ends then
-		local tip = oy - y0 - ends.reach - ends.rise
+		local tip = oy - S.y0 - ends.reach - ends.rise
 		local west = ends.west and not (ring and ring.left) and (reached1 or wrap[1] == 0)
 		local east = ends.east and not (ring and not ring.left) and (reached2 or wrap[2] == 0)
 		if west then self:Place(ends.name, dx - wrap[1] - ends.width, tip) end
-		if east then self:Place(ends.name, dx + boxW + wrap[2], tip, true) end
+		if east then self:Place(ends.name, dx + S.boxW + wrap[2], tip, true) end
 	end
-	if self.swaps then
-		self.textures.reach = reach
-		local idle = joined and self.sets and self.sets[false]
-		if joined then
-			local _, _, _, low = self:Edges(joined)
-			if Known(low) then self.spanDrop = upper - low end
-		end
-		if idle and idle.reach ~= reach then idle.epoch = nil end
+end
+
+local function KeepSwap(self, reach, joined, upper)
+	self.textures.reach = reach
+	local idle = joined and self.sets and self.sets[false]
+	if joined then
+		local _, _, _, low = self:Edges(joined)
+		if Known(low) then self.spanDrop = upper - low end
 	end
+	if idle and idle.reach ~= reach then idle.epoch = nil end
+end
+
+function Handle:Frame(full)
+	local pixel = Scale.Pixel(1)
+	local left, right, top, bottom, joined, upper = SpanEdges(self)
+	if not left then return end
+	local base = self.height
+	if base < 4 or self.width < 24 or self.target.vertical then return true end
+	local list = self:Obstacles()
+	if not list then return end
+	local S = self.scratch
+	S.ncand, S.ncut = 0, 0
+	local height = Box(self, S, pixel, left, right, top, bottom, joined)
+	local forged = full and self.forged
+	local bar = self.kind == "bar" and not forged
+	local reach = Clearance(S, list, full, forged, bar)
+	local ring = Yoke(self, S, pixel)
+	Classify(S, list, forged, pixel)
+	if self.swaps and not joined then reach = SpanReach(self, S, reach, base, top, bottom) end
+	local ends, caps
+	ends, reach = Ends(self, S, full, forged, list, reach)
+	caps, ends = Caps(self, S, full, forged, ends, joined, upper)
+	Lanes(S, full, forged, bar, list, reach, pixel)
+	local weights = self.weights
+	if not weights then
+		weights = {}
+		self.weights = weights
+	end
+	weights[1], weights[2] = nil, nil
+	local reached1, reached2 = Rails(self, S, pixel, ring, forged, bar, list, ends, caps, weights)
+	local crest, crestX
+	if full and weights[1] and weights[1]:find("^Forge") then crest, crestX = ForgeCrest(self, S, pixel) end
+	DrawRails(self, S)
+	if crest then self:Place(crest, crestX - S.ox, S.oy - S.lanes[1][3] + 1 - ASSETS[crest][2]) end
+	DrawEnds(self, S, ring, ends, caps, reached1, reached2)
+	self.height = height
+	if self.swaps then KeepSwap(self, reach, joined, upper) end
 	return true
 end
 

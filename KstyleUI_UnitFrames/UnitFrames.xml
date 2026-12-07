@@ -6,12 +6,14 @@
 	<Script file="Geometry.lua"/>
 	<Script file="Indicators.lua"/>
 	<Script file="Slab.lua"/>
+	<Script file="Line.lua"/>
 	<Script file="Style.lua"/>
 	<Script file="Unit.lua"/>
 	<Script file="Blizzard.lua"/>
 	<Script file="Pips.lua"/>
 	<Script file="Resource.lua"/>
 	<Script file="CastEffects.lua"/>
+	<Script file="CastForms.lua"/>
 	<Script file="CastBar.lua"/>
 	<Script file="Dispel.lua"/>
 	<Script file="Totems.lua"/>

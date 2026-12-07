@@ -5,6 +5,15 @@ local env, K = CoreEnv.New({ fit = true })
 CoreEnv.Boot(env)
 K.Store.Module("DataBars").strip = { placement = "rail" }
 local Layouts = K.Setup.Layouts
+local NAMES = rawget(_G, "COLLISION_NAMES") or Layouts.Roles()
+local ROLES = rawget(_G, "COLLISION_NAMES") and {} or NAMES
+-- A twin run for a layout of its own (COLLISION_NAMES) skips the blocks that check one role by name; this file runs them.
+local TWIN = rawget(_G, "COLLISION_NAMES") ~= nil
+-- The possess bar's own top slot: the roles' left edge, or the one the layout under COLLISION_NAMES places it at.
+local POSSESS_LEFT = rawget(_G, "COLLISION_POSSESS_LEFT") or 656
+-- A layout of its own wears its settings bundle into the profile first, as a player who picks it does.
+local boot = rawget(_G, "COLLISION_BOOT")
+if boot then boot(env, K) end
 
 local HEIGHT = Layouts.HEIGHT
 local ASPECTS = { { "16:9", 16 / 9 }, { "16:10", 16 / 10 }, { "21:9", 21 / 9 }, { "the owner's 2383 x 1540", 2383 / 1540 }, { "32:9", 32 / 9 } }
@@ -164,7 +173,7 @@ for _, mode in ipairs({ { bar3 = false }, { bar3 = true }, { bar3 = false, threa
 	for _, screen in ipairs(SCREENS) do
 		local width, height = screen[1], screen[2]
 		local record = { string.format("fit cap %dx%d bar3=%s threat=%s:", width, height, tostring(bar3), tostring(threat)) }
-		for _, name in ipairs(Layouts.Names()) do
+		for _, name in ipairs(ROLES) do
 			local enabled = Layouts.Enabled(name)
 			enabled["consumables.bar"] = false
 			enabled["actionbars.bar3"] = bar3
@@ -229,16 +238,18 @@ end
 
 -- Tank's threat card docks beside the damage card at the 180-unit slot width (KstyleUI_Meters/Threat.lua), so Tank fits
 -- the MacBook and 3:2 screens at the size DPS does; a 250-unit plan once capped it at 0.80 at 2383 x 1540.
+if not TWIN then
 for _, screen in ipairs({ { 3456, 2234 }, { 3024, 1964 }, { 2560, 1600 }, { 2383, 1540 }, { 1920, 1200 } }) do
 	local dps = Layouts.ScaleLimit(screen[1], screen[2], "DPS")
 	local tank = Layouts.ScaleLimit(screen[1], screen[2], "Tank")
 	assert(math.abs(tank - dps) < 1e-9, string.format("Tank with both meter cards caps at %.4f at %dx%d, under DPS's %.4f", tank, screen[1], screen[2], dps))
 end
+end
 
 -- The second data bar's spare slot clears the target's medallion on small, MacBook and 3:2 screens, so turning the bar
 -- on never shrinks the HUD there, and the shipped size fits.
 for _, screen in ipairs({ { 2383, 1540 }, { 2642, 1651 }, { 1366, 768 } }) do
-	for _, name in ipairs(Layouts.Names()) do
+	for _, name in ipairs(NAMES) do
 		local enabled = Layouts.Enabled(name)
 		local without = Layouts.ScaleLimit(screen[1], screen[2], name, enabled)
 		enabled["databars.strip2"] = true
@@ -251,7 +262,7 @@ end
 
 -- The boss cards hang their debuff row left of the column (the aura room the layouts reserve), so Fits counts it: the
 -- tooltip anchor 40 units left of the cards meets the row; clear of the row it fits.
-do
+if not TWIN then
 	local positions = Layouts.Positions("DPS", "medallions", "16:9")
 	local base, boss = Layouts.Element("unitframes.boss"), positions["unitframes.boss"]
 	local cards = Layouts.Style("DPS", "unitframes.boss").width
@@ -264,7 +275,7 @@ do
 end
 
 -- The boss frames tighten the Healer cap at 1080p; compare enabled sets on either side of that boundary.
-do
+if not TWIN then
 	local enabled = Layouts.Enabled("Healer")
 	enabled["unitframes.boss"] = false
 	assert(Layouts.Fits("Healer", 1920, 1080, 0.9685, enabled), "hidden boss frames must not collide at a size above their own cap")
@@ -272,7 +283,7 @@ do
 	assert(Layouts.ScaleLimit(1920, 1080, "Healer") < Layouts.ScaleLimit(1920, 1080, "Healer", enabled), "the cache distinguishes enabled-element sets")
 end
 
-do
+if not TWIN then
 	local profile = Profile("Tank", 1.5)
 	local active = Layouts.Enabled("Tank", profile)
 	assert(active["unitframes.focus"] and active["unitframes.boss"] and active["meters.threat"], "enabled situational frames always count, without querying their current visibility")
@@ -292,7 +303,7 @@ end
 
 -- A chosen size is the player's: showing boss frames that tighten the screen's fit, in or out of combat, leaves it alone with
 -- no chat line, and a profile switch applies that profile's own size. The HUD once shrank to the fit and said so in chat.
-do
+if not TWIN then
 	local function Boss(requested, shown)
 		local profile = Profile("Healer", requested)
 		profile.UnitFrames.boss.enabled = shown
@@ -342,7 +353,7 @@ end
 
 -- Only the shared micro/bags dock edge (one pixel) and bar 1 on the player frame in the joined Medallions slab where only
 -- rounding makes them meet (under a pixel) get a contact allowance, never a general overlap tolerance.
-do
+if not TWIN then
 	local get = Layouts.Positions
 	local k = 0.6
 	local overlapPixels = 1
@@ -364,7 +375,7 @@ end
 
 -- The original owner-window failure must remain a failure before the service applies the cap. Since KSTY-57 the
 -- Healer group frames sit at the top left, so the boss column, which grows up from its foot, reaches the top edge.
-do
+if not TWIN then
 	local low, high = K.Scale.DEFAULT_USER_SCALE, K.Scale.MAX_USER_SCALE
 	for _ = 1, 60 do
 		local mid = (low + high) / 2
@@ -385,7 +396,7 @@ do
 end
 
 -- A chosen size stays as chosen through display and preset changes, which never rewrite it.
-do
+if not TWIN then
 	local screen = { 2383, 1540 }
 	local menv, MK = CoreEnv.New({
 		width = screen[1], height = screen[2], fit = true,
@@ -407,7 +418,7 @@ do
 end
 
 -- The options control offers every step up to the largest Interface size, past the screen's fit, and shows the applied size.
-do
+if not TWIN then
 	local O = dofile("Tools/regression/options_env.lua")
 	local oenv, OK, ons = O.New({
 		width = 2383, height = 1540, fit = true,
@@ -437,7 +448,7 @@ K.Store.Module("Cooldowns").attached = false
 K.Store.Module("Meters").swing = { attached = false }
 
 -- A reserve is room kept around an element, never less than the element ------------------------------------------
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(ROLES) do
 	for _, element in ipairs(Layouts.ELEMENTS) do
 		local w, h = Layouts.Footprint(name, element.key)
 		-- Action bars and consumables take their Medallions grid's size; every other element draws its element size.
@@ -450,7 +461,7 @@ end
 
 -- Every preset at every aspect: on screen and apart --------------------------------------------------------------
 local checked = 0
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(ROLES) do
 	local layout = Layouts.Get(name)
 	for _, aspect in ipairs(ASPECTS) do
 		local width = HEIGHT * aspect[2]
@@ -517,7 +528,7 @@ do
 		uenv._units["boss" .. i] = { name = "Boss " .. i, level = 62, health = 500, healthMax = 1000, reaction = 2, canAttack = true }
 	end
 	uenv.FireEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
-	for _, name in ipairs(Layouts.Names()) do
+	for _, name in ipairs(NAMES) do
 		for _, entry in ipairs(Layouts.Settings(name)) do
 			if entry.module == "UnitFrames" then
 				UK.Options.Write("UnitFrames", entry.key, entry.value)
@@ -562,7 +573,7 @@ do
 	local settings = AK.Store.Module("Auras")
 	local buffs, debuffs = Model.Group(settings, "buffs"), Model.Group(settings, "debuffs")
 	local aspects = ASPECTS
-	for _, name in ipairs(Layouts.Names()) do
+	for _, name in ipairs(ROLES) do
 		local layout = Layouts.Get(name)
 		for _, n in ipairs({ 0, 2, 8, 24, 40 }) do
 			size(helpful, buffs, n)
@@ -608,7 +619,7 @@ end
 -- screen's centre, over the character). Every action bar a player may turn on, in every preset at 16:9 and 21:9,
 -- stays out of the centre column above the sigil's top and out of the screen's central 40% band.
 local bars = 0
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(NAMES) do
 	for _, aspect in ipairs({ { "16:9", 16 / 9 }, { "21:9", 21 / 9 } }) do
 		local width = HEIGHT * aspect[2]
 		local layout = Layouts.Positions(name,"medallions",aspect[1])
@@ -622,7 +633,7 @@ for _, name in ipairs(Layouts.Names()) do
 				local r = { Layouts.Rect({ width = w, height = h }, layout[element.key], width, HEIGHT) }
 				local where = string.format("%s at %s: %s (%.0f,%.0f-%.0f,%.0f)", name, aspect[1], element.key, r[1], r[2], r[3], r[4])
 				if element.key == "actionbars.possess" then
-					assert(math.abs(r[1] - 656) < 1e-6 and math.abs(r[4] - (HEIGHT - 17)) < 1e-6, where .. " keeps its separate top slot beside the raid")
+					assert(math.abs(r[1] - POSSESS_LEFT) < 1e-6 and math.abs(r[4] - (HEIGHT - 17)) < 1e-6, where .. " keeps its separate top slot beside the raid")
 				else
 					assert(not (overlap(r, column) and r[4] > sigilTop), where .. " stands in the centre column above the sigil's top " .. sigilTop)
 				end
@@ -636,7 +647,7 @@ end
 -- An action bar's footprint is the grid its preset writes (round 5, Fable #2: the pet bar was planned as two rows of
 -- five while the bar drew one row of ten, so its first button sat on the chat card). Each bar the layouts place, at
 -- the rows and buttons Apply writes and the action bars' own defaults, is exactly the footprint the layouts plan.
-do
+if not TWIN then
 	local A = dofile("Tools/regression/actionbars_env.lua")
 	local aenv, AK, ans = A.New()
 	A.Enable(aenv, AK)
@@ -664,7 +675,7 @@ end
 -- element the preset shows, at the four test screens, with the shipped attached overlays.
 K.Store.Module("Cooldowns").attached, K.Store.Module("Meters").swing = nil, nil
 local extraFits = 0
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(NAMES) do
 	for _, size in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 5120, 1440 }, { 3840, 2160 } }) do
 		local width, enabled = K.Scale.CanvasWidth(size[1], size[2]), Layouts.Enabled(name)
 		assert(enabled["auras.extraBuffs"] == false and enabled["auras.extraDebuffs"] == false and enabled["databars.strip2"] == false, name .. ": the extra aura rows and the second data bar start off")
@@ -675,4 +686,4 @@ for _, name in ipairs(Layouts.Names()) do
 	end
 end
 
-print("setup collisions ok: " .. capped .. " screen/preset cases within the cap under Auto; " .. bars .. " action bar rects clear of the play field; " .. #Layouts.Names() .. " presets x " .. #ASPECTS .. " aspects, " .. checked .. " screens, " .. #Layouts.ELEMENTS .. " elements each, " .. blessings .. " aura row states, " .. extraFits .. " extra aura row fits")
+print("setup collisions ok: " .. capped .. " screen/preset cases within the cap under Auto; " .. bars .. " action bar rects clear of the play field; " .. #NAMES .. " presets x " .. #ASPECTS .. " aspects, " .. checked .. " screens, " .. #Layouts.ELEMENTS .. " elements each, " .. blessings .. " aura row states, " .. extraFits .. " extra aura row fits")

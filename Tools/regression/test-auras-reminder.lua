@@ -66,6 +66,10 @@ env._aurasSecret = true
 aura()
 assert(not frame:IsShown(), "a secret aura answer shows nothing")
 env._aurasSecret = false
+aura()
+assert(not frame:IsShown(), "readable again, the auras still wait for the restriction change")
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED"); env.RunTimers()
+assert(frame:IsShown(), "which reads them again")
 env._dead = true
 env.FireEvent("PLAYER_DEAD"); env.RunTimers()
 assert(not frame:IsShown(), "a dead player is not reminded")
@@ -199,6 +203,7 @@ env._aurasSecret = true
 aura()
 assert(not frame:IsShown(), "a secret flask aura shows nothing")
 env._aurasSecret = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED"); env.RunTimers()
 env.SetCombat(true); env.FireEvent("PLAYER_REGEN_DISABLED"); env.RunTimers()
 assert(not frame:IsShown(), "combat hides the flask card")
 env.SetCombat(false); env.FireEvent("PLAYER_REGEN_ENABLED"); env.RunTimers()
@@ -333,6 +338,39 @@ classReads = 0
 for _ = 1, 10 do env.FireEvent("BAG_UPDATE_DELAYED") end
 env.RunTimers()
 assert(classReads == 0, "bag events read no class buffs, got " .. classReads)
+write("reminder.enabled", false)
+
+-- While the game says auras are secret, no aura is read, even when each spell's own answer says it is readable; only the restriction changing, with a fresh readable answer, reads them again.
+env._mine = {}
+env.C_Secrets.ShouldSpellAuraBeSecret = function() return false end
+write("reminder.flasks", true)
+write("reminder.enabled", true)
+assert(frame:IsShown() and frame.text:GetText() == "Missing: Arcane Intellect", "readable auras show the class buff")
+env._aurasSecret = true
+classReads, flaskReads = 0, 0
+aura()
+assert(classReads + flaskReads == 0, "a secret aura gate reads no aura, got " .. classReads + flaskReads)
+assert(not frame:IsShown(), "and shows nothing")
+env._aurasSecret = false
+aura()
+write("reminder.mana", true)
+write("reminder.mana", false)
+assert(classReads + flaskReads == 0 and not frame:IsShown(), "an aura event or a setting change before the restriction change reads nothing, got " .. classReads + flaskReads)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED"); env.RunTimers()
+assert(classReads > 0 and frame:IsShown() and frame.text:GetText() == "Missing: Arcane Intellect", "the restriction lifting alone reads the auras again")
+
+write("reminder.enabled", false)
+assert(frame:IsShown() and frame.text:GetText() == "Missing: Flask of the Titans (3)", "the flask reminder alone names the flask")
+env._aurasSecret = true
+flaskReads = 0
+aura()
+env._aurasSecret = false
+aura()
+assert(flaskReads == 0 and not frame:IsShown(), "the flask reminder reads no flask aura from the restriction until it changes, got " .. flaskReads)
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED"); env.RunTimers()
+assert(flaskReads > 0 and frame:IsShown(), "and reads them again after it")
+env.C_Secrets.ShouldSpellAuraBeSecret = function() return env._aurasSecret == true end
+write("reminder.flasks", false)
 write("reminder.enabled", false)
 env.C_Item.GetItemCount, env.C_UnitAuras.GetPlayerAuraBySpellID, env.C_UnitAuras.GetAuraDataBySpellName = count, flask, class
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))

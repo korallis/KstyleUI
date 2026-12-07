@@ -1,9 +1,9 @@
--- Reskin.lua: Blizzard's own Cooldown Manager items restyled in place with the Skin helpers, their text set against the item scale Edit Mode's IconSize gives them and moved by the text offsets from their own anchors, tracked buffs shaded and counted by the spell rules, the tracked buff row stopped at the grid by Cap.
+-- Reskin.lua: Blizzard's own Cooldown Manager items restyled in place with the Skin helpers, their text set against the item scale Edit Mode's IconSize gives them and moved by the text offsets from their own anchors, tracked buffs shaded and counted by the spell rules, the tracked buff row stopped at the grid by Cap; a restyled tracked bar keeps its slot and icon, and NativeBar.lua keeps its native sizes and draws Birg's thin line.
 local _, ns = ...
 
 local K = KstyleUI
 local Skin, Widgets = K.Skin, K.Widgets
-local Cap, Settings, Style, Viewers, Rules = ns.Cap, ns.Settings, ns.Style, ns.Viewers, ns.Rules
+local Cap, Settings, Style, Viewers, Rules, NativeBar = ns.Cap, ns.Settings, ns.Style, ns.Viewers, ns.Rules, ns.NativeBar
 
 local Reskin = {}
 ns.Reskin = Reskin
@@ -13,7 +13,6 @@ local ICON_OUTSET = 0
 local active = {}
 local watchedItems = setmetatable({}, { __mode = "k" })
 local watchedViewers = setmetatable({}, { __mode = "k" })
-local nativeBars = setmetatable({}, { __mode = "k" })
 
 local function LayoutBars()
 	local viewer = Viewers.Frame("bars")
@@ -225,9 +224,7 @@ end
 local function SkinBar(item)
 	local cfg, current, rule = Settings.current.bars, Settings.current, Rules.ForSpell(Spell(item))
 	local scale = ItemScale(item)
-	if not nativeBars[item] then
-		nativeBars[item] = { item:GetHeight(), item.Bar:GetHeight(), item.Icon:GetWidth(), item.Icon:GetHeight() }
-	end
+	NativeBar.Keep(item)
 	local height = Widgets.Snap(item, cfg.height / Widgets.ScaleFactor(item))
 	item:SetHeight(height)
 	local bar = item.Bar
@@ -239,9 +236,12 @@ local function SkinBar(item)
 		end
 		Skin.Strip(bar, { keep = keep })
 		bar:SetStatusBarTexture(cfg.texture)
-		bar:SetStatusBarColor(Settings.BarColor())
 		Text(bar.Name, current.nameFont, cfg.nameSize / scale, current.nameOutline, "body")
 		Text(bar.Duration, current.timerFont, cfg.timerSize / scale, current.timerOutline, "timer")
+		local line = cfg.line == true and NativeBar.Fits(item, bar, height)
+		local r, g, b, a = Settings.BarColor()
+		bar:SetStatusBarColor(r, g, b, line and 1 or a)
+		NativeBar.Line(item, bar, line)
 	end
 	local frame = item.Icon
 	if type(frame) == "table" and IsTexture(frame.Icon) then
@@ -263,7 +263,7 @@ function Reskin.Item(group, item)
 		return
 	end
 	if not watchedItems[item] then
-		for _, method in ipairs({ "SetScale", "OnCooldownIDSet" }) do
+		for _, method in ipairs({ "SetScale", "OnCooldownIDSet", "SetBarContent" }) do
 			if type(item[method]) == "function" then hooksecurefunc(item, method, Reskinned) end
 		end
 	end
@@ -354,13 +354,7 @@ function Reskin.Stop()
 		Viewers.EachItem(group, Restore)
 		active[group] = nil
 	end
-	for item, native in pairs(nativeBars) do
-		item:SetHeight(native[1])
-		item.Bar:SetHeight(native[2])
-		item.Icon:SetWidth(native[3])
-		item.Icon:SetHeight(native[4])
-		nativeBars[item] = nil
-	end
+	NativeBar.Release()
 	if bars then LayoutBars() end
 	if capped then
 		Cap.Stop()

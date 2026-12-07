@@ -61,6 +61,29 @@ def windows_usage(handle, memory_api=None, times_api=None):
         return None, None
 
 
+class MemoryStatus(ctypes.Structure):
+    _fields_ = [("dwLength", ctypes.c_uint32), ("dwMemoryLoad", ctypes.c_uint32)] + [
+        (name, ctypes.c_uint64) for name in (
+            "ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual",
+            "ullAvailExtendedVirtual")]
+
+
+def total_memory_mb(windows=WINDOWS, status_api=None):
+    """Return the machine's physical memory in MB, or None when it cannot be read."""
+    try:
+        if windows:
+            status = MemoryStatus()
+            status.dwLength = ctypes.sizeof(status)
+            if not (status_api or ctypes.windll.kernel32.GlobalMemoryStatusEx)(ctypes.byref(status)):
+                return None
+            total = status.ullTotalPhys
+        else:
+            total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return total / (1 << 20) if total > 0 else None
+
+
 def wait(child, windows=WINDOWS):
     if windows:
         child.wait()

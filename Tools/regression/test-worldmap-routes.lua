@@ -3,19 +3,46 @@ local M = dofile("Tools/regression/worldmap_env.lua")
 local env, K, R, state, map = M.New()
 
 local countWrites = dofile("Tools/regression/readout_count.lua")
+-- AGENTS.md runs OnUpdate only while something animates or counts down. A route follows the player's position, which
+-- no event reports, so it reads it on a quarter-second timer, and only while the open map shows the route.
+local polls, newTicker = {}, env.C_Timer.NewTicker
+env.C_Timer.NewTicker = function(interval, fn, iterations)
+	local ticker = newTicker(interval, fn, iterations)
+	if debug.getinfo(fn, "S").source:find("WorldMapRoutes.lua", 1, true) then
+		polls[#polls + 1] = { interval = interval, ticker = ticker }
+	end
+	return ticker
+end
+local function Polls()
+	local live = {}
+	for _, poll in ipairs(polls) do
+		if not poll.ticker:IsCancelled() then live[#live + 1] = poll.interval end
+	end
+	return table.concat(live, ",")
+end
 do
+	assert(Polls() == "", "no route, no timer")
 	assert(R.Pick(R.Search("Chasm")[1]))
+	assert(not R.panel:GetScript("OnUpdate") and Polls() == "0.25", "a route on the open map reads the position every 0.25 s, never every frame: " .. Polls())
 	local writes = countWrites(R.distance, "SetText")
-	local tick = R.panel:GetScript("OnUpdate")
-	for _ = 1, 40 do tick(R.panel, 0.25) end
+	for _ = 1, 40 do env.RunTickers() end
 	assert(writes() == 0)
 	local x, y = state.playerX, state.playerY
 	state.playerX, state.playerY = state.dungeon.position:GetXY()
-	tick(R.panel, 0.25)
+	env.RunTickers()
 	assert(writes() == 1 and R.distance:GetText() == "Arrived")
 	state.playerX, state.playerY = x, y
+	map:Hide()
+	R.panel:GetScript("OnHide")(R.panel)
+	assert(Polls() == "", "closing the map stops the timer")
+	assert(R.Pick(R.Search("Chasm")[1]) and Polls() == "", "a route picked while the map is closed sets no timer")
+	M.S.Show(map)
+	assert(not R.panel:GetScript("OnUpdate") and Polls() == "0.25", "opening the map with a route starts one timer: " .. Polls())
+	R.Notice("Quest", "No map position", "questRoutes")
+	assert(R.card:IsShown() and Polls() == "", "a notice has no position to follow")
+	assert(R.Pick(R.Search("Chasm")[1]) and Polls() == "0.25")
 	R.Clear()
-	assert(not R.panel:GetScript("OnUpdate"))
+	assert(not R.panel:GetScript("OnUpdate") and Polls() == "", "clearing the route stops it")
 end
 assert(state.cvar == "1", "entrance filter defaults on")
 state.cvar = "0"
@@ -122,12 +149,11 @@ end
 assert(dot, "route draws dots")
 local points, setPoint = 0, dot.SetPoint
 dot.SetPoint = function(self, ...) points = points + 1; return setPoint(self, ...) end
-local tick = R.panel:GetScript("OnUpdate")
-tick(R.panel, 0.25)
-tick(R.panel, 0.25)
-assert(points == 0, "stationary OnUpdate must not redraw route textures")
+env.RunTickers()
+env.RunTickers()
+assert(points == 0, "a stationary poll must not redraw route textures")
 state.playerX = 0.31
-tick(R.panel, 0.25)
+env.RunTickers()
 assert(points == 1, "moving player redraws the route")
 env.SetCombat(false)
 map:SetMapID(2)
@@ -172,10 +198,13 @@ assert(#R.Search("Chasm") == 1, "search also finds filtered destinations")
 R.Pick(R.Search("Chasm")[1])
 K.Options.Write("Skins", "worldMap.routes", false)
 assert(not R.card:IsShown() and not R.panel:IsShown() and state.waypoint == old)
+assert(Polls() == "", "turning routes off stops the route timer")
 K.Options.Write("Skins", "worldMap.routes", true)
 K.Options.Write("Skins", "worldMap.entrances", true)
+assert(R.Pick(R.Search("Chasm")[1]) and Polls() == "0.25")
 K.Modules.Disable("Skins")
 assert(state.cvar == "0" and not zone:IsShown() and not R.panel:IsShown(), "module off restores Blizzard")
+assert(Polls() == "", "turning the module off stops the route timer")
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 
 env, _, R, state = M.New()
@@ -196,7 +225,7 @@ assert(state.waypoint == external, "clear leaves a waypoint another addon or the
 R.Pick(R.Search("Chasm")[1])
 local destination = R.Search("Chasm")[1]
 state.playerX, state.playerY = destination.x, destination.y
-R.panel:GetScript("OnUpdate")(R.panel, 1)
+env.RunTickers()
 assert(R.distance:GetText() == "Arrived", "the destination does not quote another minute")
 local moved = env.UiMapPoint.CreateFromCoordinates(1, 0.90, 0.90)
 state.waypoint = moved
@@ -217,4 +246,17 @@ env.C_TaxiMap.GetTaxiNodesForMap = function() return { { name = env.Secret("secr
 assert(#R.Search("secret") == 0, "secret destination names are ignored")
 env.EJ_GetInstanceInfo = nil
 assert(R.DungeonLevels(state.dungeon) == nil, "missing EJ degrades silently")
+-- A profile switch that keeps the skin on but flips Dungeon entrances reconciles Blizzard's filter both ways.
+env, K, _, state = M.New()
+local first = K.Store.ProfileName()
+K.Store.CopyProfile(first, "Entrances off")
+K.Store.SetProfile("Entrances off")
+K.Store.Module("Skins").worldMap.entrances = false
+K.Store.SetProfile(first)
+assert(state.cvar == "1", "the first profile shows entrances")
+K.Store.SetProfile("Entrances off")
+assert(state.cvar == "0", "a profile with entrances off restores the player's own filter")
+K.Store.SetProfile(first)
+assert(state.cvar == "1", "a profile with entrances on takes the filter over again")
+assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("world map destinations, ranges, routes and toggles ok")

@@ -181,6 +181,7 @@ K.Options.Write("GroupFrames", "party.auraSize", 18)
 eq(#env._errors, 0, "no access to aura buttons while auras are secret: " .. tostring(env._errors[1]))
 eq((button:GetSize()), 24, "the icon size waits")
 env._aurasSecret = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 env.RunTimers()
 eq((button:GetSize()), 18, "and applies once auras are readable")
 
@@ -195,6 +196,35 @@ assert(#env._containers > before, "the container is made when combat ends")
 assert(fresh, "party2 still has a frame")
 eq(#env._blocked, 0, "no protected call: " .. tostring(env._blocked[1]))
 eq(#env._errors, 0, "no errors: " .. tostring(env._errors[1]))
+
+-- A restyle deferred while auras are secret waits for the restriction to change, with no timer polling it, and turning
+-- the module off before auras are readable drops it: the off module's retained frames are left alone.
+do
+	local renv, RK, rns = setup()
+	local checks, restyled, ask = 0, 0, renv.C_Secrets.ShouldAurasBeSecret
+	renv.C_Secrets.ShouldAurasBeSecret = function()
+		checks = checks + 1
+		return ask()
+	end
+	rns.Auras.restylers[#rns.Auras.restylers + 1] = function()
+		restyled = restyled + 1
+	end
+	renv._aurasSecret = true
+	RK.Options.Write("GroupFrames", "party.auraSize", 18)
+	eq(restyled, 0, "the restyle waits while auras are secret")
+	RK.Modules.Disable("GroupFrames")
+	checks = 0
+	assert(pcall(renv.RunTimers), "a timer keeps checking the aura restriction after the module turned off")
+	eq(checks, 0, "nothing checks the aura restriction while the module is off")
+	renv._aurasSecret = false
+	renv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	renv.RunTimers()
+	eq(restyled, 0, "readable auras restyle nothing on the off module's frames")
+	RK.Modules.Enable("GroupFrames")
+	renv.RunTimers()
+	assert(restyled > 0, "turning the module back on restyles its auras")
+	eq(#renv._errors, 0, "no errors: " .. tostring(renv._errors[1]))
+end
 
 -- Without the engine the frames still work and the devlog says why there are no debuffs.
 env, _, _, _, content = setup({ engine = { noContainer = true } })

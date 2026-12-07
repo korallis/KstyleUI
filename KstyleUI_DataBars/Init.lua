@@ -34,6 +34,32 @@ function ns.IsNumber(value)
 	return not ns.IsSecret(value) and type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
+function ns.GameFrame(name)
+	local frame = _G[name]
+	if type(frame) == "table" and type(frame.GetObjectType) == "function" then
+		return frame
+	end
+	return nil
+end
+
+function ns.Flag(value, default)
+	if ns.IsSecret(value) or value == nil then
+		return default
+	end
+	return value == true
+end
+
+function ns.QuietCall(fn, ...)
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, a, b = pcall(fn, ...)
+	if ok then
+		return a, b
+	end
+	return nil
+end
+
 function ns.Settings()
 	return K.Store.Module(MODULE)
 end

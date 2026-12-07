@@ -1010,7 +1010,16 @@ function Solver:span(anchors, size)
 	return nil
 end
 
--- The texture of a status bar covers the bar's rect times its fill fraction.
+-- Radial(env, bar) -> whether a status bar draws in the engine's Radial render mode (StatusBar:SetRenderMode with
+-- Enum.StatusBarRenderMode.Radial), where its fill texture keeps the bar's whole rect and shows a sector of it.
+function Scene.Radial(env, bar)
+	local modes = env.Enum and env.Enum.StatusBarRenderMode
+	local mode = state(bar, "RenderMode")
+	return modes ~= nil and modes.Radial ~= nil and mode ~= nil and mode == modes.Radial
+end
+
+-- The texture of a status bar covers the bar's rect times its fill fraction; in the Radial render mode it covers
+-- the whole rect and the page cuts the sector (textureItem's radial).
 function Solver:barFill(texture, bar)
 	local env = self.env
 	local full = self:rect(bar)
@@ -1019,6 +1028,9 @@ function Solver:barFill(texture, bar)
 	end
 	local fraction = Scene.BarFraction(env, bar, self.opts.time)
 	texture._fraction = fraction
+	if Scene.Radial(env, bar) then
+		return { full[1], full[2], full[3], full[4] }
+	end
 	local orientation = state(bar, "Orientation") or "HORIZONTAL"
 	local reverse, center = state(bar, "ReverseFill") == true, (state(bar, "FillStyle") == "CENTER" or state(bar, "FillStyle") == 2)
 	local l, b, r, t = full[1], full[2], full[3], full[4]
@@ -1481,9 +1493,14 @@ function Scene.Build(env, opts)
 			local bar, f = region._barOwner, Scene.BarFraction(env, region._barOwner, now)
 			item.fraction = round4(f)
 			item.bar = true
-			-- The client crops a status bar's texture to its fill rather than squeezing it (the fill-up widgets anchor a
-			-- spark to the fill's top over shaped fill art, Blizzard_UIWidgetTemplateFillUpFrames.lua:203-205).
-			if not item.texCoord then
+			if Scene.Radial(env, bar) then
+				-- The Radial render mode drives the texture's radial fill (SimpleStatusBarConstantsDocumentation.lua):
+				-- offsets are shares of a turn, 0 at the bottom, and the fill runs clockwise, anticlockwise when reversed
+				-- (SimpleTextureBaseAPIDocumentation.lua, SetRadialProgressBarStartOffset and Reverse); it sweeps from
+				-- the start offset over the turn the two offsets leave, times the fill.
+				local start, finish = num(env, (state(region, "RadialProgressBarStartOffset")), 0), num(env, (state(region, "RadialProgressBarEndOffset")), 0)
+				item.radial = { fraction = round4(f), start = round4(start), finish = round4(finish), reverse = state(region, "RadialProgressBarReverse") == true or nil }
+			elseif not item.texCoord then
 				local reverse, center = state(bar, "ReverseFill") == true, (state(bar, "FillStyle") == "CENTER" or state(bar, "FillStyle") == 2)
 				local from = center and (1 - f) / 2 or reverse and 0 or 1 - f
 				item.texCoord = state(bar, "Orientation") == "VERTICAL" and { 0, 1, round4(from), round4(from + f) }
@@ -1980,7 +1997,8 @@ function encode(value, out, skip)
 			out[#out + 1] = "}"
 		end
 	else
-		out[#out + 1] = encodeString(tostring(value))
+		-- A function, userdata or thread has no JSON form; its type name stands in, never its run-to-run address.
+		out[#out + 1] = encodeString(kind)
 	end
 end
 

@@ -87,7 +87,7 @@ assert(not R.road.option and steps:find("Zeppelin", 1, true), "a hearth on a lon
 local solves = 0
 local solve = Roads.Solve
 Roads.Solve = function(...) solves = solves + 1; return solve(...) end
-local function Tick() R.panel:GetScript("OnUpdate")(R.panel, 0.25) end
+local function Tick() env.RunTickers() end
 Tick()
 assert(solves == 0, "an unchanged stationary tick searches nothing")
 cooldown = 0

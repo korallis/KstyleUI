@@ -55,7 +55,7 @@ function Dispel.Magic()
 end
 
 local function Wanted()
-	return Settings.Form("player") ~= "slab" and (Settings.Value("player", "dispelOverlay") ~= "" or Settings.Value("player", "dispelEdge") or Settings.Value("player", "dispelIcon") ~= "")
+	return not Settings.MEDAL[Settings.Form("player")] and (Settings.Value("player", "dispelOverlay") ~= "" or Settings.Value("player", "dispelEdge") or Settings.Value("player", "dispelIcon") ~= "")
 end
 
 local function NewParts(owner)

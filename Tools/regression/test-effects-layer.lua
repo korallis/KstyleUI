@@ -240,6 +240,34 @@ do
 	local held = E.Claim("hub", P.lowHealth, Stop("b"))
 	Fire(1)
 	assert(E.Holder("hub") == P.lowHealth and E.Release("hub", held), "a timer never frees a claim it did not make")
+	for i = 1, 8 do E.ClaimFor("flare", P.ready, 2, Stop("long " .. i)) end
+	E.ClaimFor("flare", P.ready, 0.2, Stop("short"))
+	Fire(#pending)
+	assert(E.Holder("flare") == nil and stops[#stops] == "short", "a short claim frees its place on its own timer while older, longer timers wait")
+	local used = {}
+	for _, timer in ipairs(pending) do used[timer.fn] = true end
+	while #pending > 0 do Fire(1) end
+	assert(E.Holder("flare") == nil, "the replaced claims' timers leave the free place alone")
+	for i = 1, 8 do E.ClaimFor("flare", P.ready, 2, Stop("again " .. i)) end
+	for _, timer in ipairs(pending) do
+		assert(used[timer.fn], "a timer that has fired is reused, so a claim allocates nothing once the place has had as many at once")
+	end
+	while #pending > 0 do Fire(1) end
+	local After, due, count = env.C_Timer.After, { false, false, false, false, false, false, false, false }, 0
+	env.C_Timer.After = function(_, fn)
+		count = count + 1
+		due[count] = fn
+	end
+	E.ClaimFor("mixed", P.ready, 0.5, nil)
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	for i = 1, 7 do E.ClaimFor("mixed", P.ready, 0.5 - i * 0.05, nil) end
+	local grown = collectgarbage("count") - before
+	collectgarbage("restart")
+	assert(grown == 0, "a place's first timed claim builds its callbacks, so seven more, each shorter than the last, allocate nothing: " .. grown * 1024 .. " bytes")
+	for i = 1, count do due[i]() end
+	assert(E.Holder("mixed") == nil, "and the last one frees the place")
+	env.C_Timer.After = After
 
 	env.RunTimers()
 	local anchor = env.CreateFrame("Frame", nil, env.UIParent)

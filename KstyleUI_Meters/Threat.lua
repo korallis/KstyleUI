@@ -25,7 +25,7 @@ for i = 1, MAX_PARTY do
 end
 
 local Dock
-local Threat = { section = "threat", key = KEY, roster = {}, size = 0, rows = {}, order = {}, count = 0 }
+local Threat = { section = "threat", key = KEY, roster = {}, size = 0, rows = {}, order = {}, count = 0, layoutMode = false }
 ns.Threat = Threat
 
 local function IsSecret(v)
@@ -189,7 +189,6 @@ local function Alarm(on)
 end
 
 local function Update()
-	Threat.pending = false
 	local list = Threat.list
 	if not list or not ns.IsRunning() then
 		return
@@ -250,28 +249,34 @@ local function Update()
 	Alarm(ns.Get("threat.tankAlarm") and ns.Get("threat.warnings") and Threat.AlarmWanted(Threat.rows, count, tankRole))
 end
 
+local function ScheduledUpdate()
+	Threat.pending = false
+	Update()
+end
+
 local function Schedule()
 	if Threat.pending then
 		return
 	end
 	Threat.pending = true
-	C_Timer.After(UPDATE_DELAY, Update)
+	C_Timer.After(UPDATE_DELAY, ScheduledUpdate)
 end
 
 function Dock()
 	local holder = Threat.holder
-	local element = K.Layout.Element(KEY)
-	local layout, default = element and element.settings, element and element.default
-	if not holder or not layout or InCombatLockdown() then
+	local place = K.Layout.Dock.AtDefaultPlace(KEY)
+	if not holder or place == nil or InCombatLockdown() then
 		return
 	end
-	local atDefault = layout.anchor == default.anchor and layout.x == default.x and layout.y == default.y and not K.Layout.IsActive()
+	Threat.layoutMode = K.Layout.IsActive()
+	local atDefault = place and not Threat.layoutMode
 	local damage = ns.Damage.holder
 	local both = atDefault and Visible() and ns.MeterShown("damage") and ns.Damage.Mode() == "window" and damage and ns.Damage.list.panel:IsShown() and not ns.Damage2.Wanted()
 	Threat.paired = both == true
 	if Threat.soloWidth and not both then
 		holder:SetSize(Threat.soloWidth, Threat.soloHeight)
 		Threat.soloWidth, Threat.soloHeight = nil, nil
+		Threat.list:Fit()
 		ns.Damage.list:Fit()
 	end
 	if both then
@@ -280,13 +285,12 @@ function Dock()
 		if holder:GetHeight() ~= damage:GetHeight() then holder:SetHeight(damage:GetHeight()) end
 		if holder:GetWidth() ~= ns.SLOT_WIDTH then holder:SetWidth(ns.SLOT_WIDTH) end
 		holder:ClearAllPoints()
-		K.Widgets.Point(holder, "TOPRIGHT", damage, "TOPLEFT", -K.Setup.Layouts.GAP / K.Widgets.ScaleFactor(holder), 0, true)
+		K.Widgets.Point(holder, "TOPRIGHT", ns.Damage.list.panel, "TOPLEFT", -K.Setup.Layouts.GAP / K.Widgets.ScaleFactor(holder), 0, true)
 		ns.Damage.list:Fit()
 		Threat.docked = true
 	elseif Threat.docked then
-		holder:ClearAllPoints()
-		K.Widgets.Point(holder, layout.anchor, K.Scale.Root(), layout.anchor, layout.x, layout.y, true)
 		Threat.docked = false
+		K.Layout.Restore(KEY)
 	end
 end
 
@@ -329,6 +333,12 @@ function Threat:Resized()
 		Dock()
 		self.list:Restyle()
 		Schedule()
+	end
+end
+
+function Threat:DamageDockChanged()
+	if self.list and K.Layout.IsActive() ~= self.layoutMode then
+		Dock()
 	end
 end
 

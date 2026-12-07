@@ -32,7 +32,7 @@ TOOL_TESTS = {
     "test_gate.py": ("scripts/*", ".pre-commit-config.yaml", "Tools/regression/run-all.sh"),
     "test_link_addons.py": ("Tools/dev/link-addons.sh",),
     "test_run_all.py": ("Tools/regression/*.py", "Tools/regression/run-all.sh", "Tools/regression/cpu_allowances.tsv",
-                        "Tools/regression/weights.json"),
+                        "Tools/regression/weights.json", "Tools/regression/peaks.json"),
     "test_run_suite.py": (),
 }
 

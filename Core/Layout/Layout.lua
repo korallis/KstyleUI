@@ -2,7 +2,7 @@
 local addonName, ns = ...
 
 local Layout = ns.Layout
-local G, Rules, History = Layout.Geometry, Layout.Rules, Layout.History
+local G, Rules, History, Watch = Layout.Geometry, Layout.Rules, Layout.History, Layout.Watch
 local Scale, Store, Combat, Motion, Tokens, L = ns.Scale, ns.Store, ns.Combat, ns.Motion, ns.Tokens, ns.L
 
 local abs, max, min, format = math.abs, math.max, math.min, string.format
@@ -16,8 +16,6 @@ local DEFAULT_MAX_SIZE = 4096
 local DEFAULT_SIZE = 100
 local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.5, 2, 0.05
 local HISTORY_LIMIT = 100
-local HOOK_DEPTH = 4
-local HOVER_POLL = 0.1
 local GRID_MIN, GRID_MAX, GRID_STEP = 4, 64, 4
 local SNAP_MIN, SNAP_MAX, SNAP_STEP = 2, 24, 1
 local DEFAULT_STRATA = "MEDIUM"
@@ -290,22 +288,6 @@ function Layout.RootSize()
 	return FALLBACK_ROOT_W, FALLBACK_ROOT_H
 end
 
-local function Mounted()
-	local mounted = type(IsMounted) == "function" and IsMounted()
-	return not IsSecret(mounted) and mounted == true
-end
-
-local function TargetExists()
-	if type(UnitExists) ~= "function" then
-		return false
-	end
-	local exists = UnitExists("target")
-	if IsSecret(exists) then
-		return true
-	end
-	return exists == true
-end
-
 local function ModuleRunning(el)
 	local module = el.module
 	if module == nil or ns.Features.modules[module] == nil then
@@ -314,14 +296,17 @@ local function ModuleRunning(el)
 	return ns.Modules.IsRunning(module)
 end
 
+local function IsLive(el)
+	return el.live ~= false and ModuleRunning(el)
+end
+
 local elements, order = {}, {}
 local links = {}
 local presetLinked = {}
 local RefreshLinks
 local byFrame = setmetatable({}, { __mode = "k" })
 local showHooked = setmetatable({}, { __mode = "k" })
-local hoverOwner = setmetatable({}, { __mode = "k" })
-local state = { combat = false, target = false, active = false, combatEvents = false, targetEvents = false, groupEvents = false }
+local state = { active = false }
 local history = History.New(HISTORY_LIMIT)
 local snapshot
 local RESET = {}
@@ -652,6 +637,11 @@ local function PresetLoops(key, target, style, layouts)
 	return false
 end
 
+local function PresetSets(el, over, field)
+	local opt = STYLED_OPT[field]
+	return over[field] ~= nil and (not opt or el.opts[opt])
+end
+
 local function StyleDefault(el)
 	local d = Copy(el.base)
 	local position = el.opts.defaultPosition and el.opts.defaultPosition()
@@ -674,8 +664,7 @@ local function StyleDefault(el)
 	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
-			local opt = STYLED_OPT[field]
-			local applies = over[field] ~= nil and (not opt or el.opts[opt])
+			local applies = PresetSets(el, over, field)
 			if applies then
 				d[field] = over[field]
 			end
@@ -704,8 +693,11 @@ local function StyleDefault(el)
 			el.limits.maxWidth = math.max(el.limits.maxWidth, d.width)
 		end
 	end
-	local lift = ns.Setup and ns.Setup.Layouts and ns.Setup.Layouts.BarLift(Scale.Aspect(), el.key, nil, true) or 0
-	d.y, el.frames.y = d.y + lift, el.frames.y + lift
+	local setup = ns.Setup and ns.Setup.Layouts
+	local lift = setup and setup.BarLift(Scale.Aspect(), el.key, nil, true) or 0
+	local preset = lift ~= 0 and el.style and Layout.Setting("preset")
+	local styled = preset and setup.IsOwn(preset) and setup.BarLift(Scale.Aspect(), el.key, nil, true, preset) or lift
+	d.y, el.frames.y = d.y + styled, el.frames.y + lift
 	el.default = Band(el, d)
 end
 
@@ -783,10 +775,25 @@ function Layout.Clamp(key, left, bottom, w, h)
 	return left, bottom
 end
 
+local function TopInsetFor(el, anchor)
+	local inset = state.topInset
+	if not inset or inset == 0 or el.key == "databars.strip" or not anchor:match("^TOP") then
+		return 0
+	end
+	return inset
+end
+
+
+local function SavedPosition(el, left, bottom, w, h, anchor)
+	local rw, rh = Layout.RootSize()
+	local x, y
+	anchor, x, y = G.Position(left, bottom, w, h, rw, rh, anchor)
+	return anchor, x, y + TopInsetFor(el, anchor)
+end
+
 local function Place(el, anchor, x, y, w, h, f, pixel)
 	local rw, rh = Layout.RootSize()
-	if state.topInset and state.topInset ~= 0 and el.key ~= "databars.strip" and anchor:match("^TOP") then y = y - state.topInset end
-	local left, bottom = G.Rect(anchor, x, y, w, h, rw, rh)
+	local left, bottom = G.Rect(anchor, x, y - TopInsetFor(el, anchor), w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -838,8 +845,20 @@ local function OwnSize(el, frame, f, pixel)
 	return w, h
 end
 
+local function ApplyStrata(el)
+	local s = el.settings
+	if el.strataSet or s.strata ~= el.default.strata then
+		el.strataSet = true
+		el.frame:SetFrameStrata(s.strata)
+	end
+end
+
 local function ApplyGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
+	if el.docked then
+		ApplyStrata(el)
+		return
+	end
 	if not Placeable(el, s) then
 		LogOnce(el.key .. ":unplaceable", format("%s has no anchor, offset or size to place it by; it stays where it is", el.key))
 		return
@@ -884,10 +903,7 @@ local function ApplyGeometry(el, quiet)
 			C_Timer.After(0, RestyleWidgets)
 		end
 	end
-	if el.strataSet or s.strata ~= el.default.strata then
-		el.strataSet = true
-		frame:SetFrameStrata(s.strata)
-	end
+	ApplyStrata(el)
 	el.placing = false
 end
 
@@ -953,7 +969,7 @@ local function ApplyVisibility(el)
 		end
 		el.driver = nil
 	end
-	if Rules.Visible(el.settings.shown, state.combat, state.target, state.group, state.mounted) then
+	if Watch.Visible(el.settings.shown) then
 		ShowHidden(el)
 		return
 	end
@@ -966,7 +982,7 @@ end
 
 local function ApplyAlpha(el, instant, duration)
 	local s = el.settings
-	local alpha = Rules.Alpha(s.shown, state.combat, el.hovered, s.alphaCombat, s.alphaIdle)
+	local alpha = Watch.Alpha(el)
 	local calm, rest = Layout.Calm, Layout.Rest
 	if s.shown ~= "mouseover" and s.alphaCombat == 1 and s.alphaIdle == 1 then
 		alpha = alpha * (calm and calm.Level(el.key) or 1) * (rest and rest.Level(el.key) or 1)
@@ -985,157 +1001,6 @@ local function ApplyAlpha(el, instant, duration)
 	end
 	el.alphaTarget = alpha
 	el.alphaTween = Motion.Tween(frame, "SetAlpha", from, alpha, instant and 0 or (duration or Tokens.Duration("fade")), Tokens.Easing("fade"))
-end
-
-local function Accessible(frame)
-	local check = frame.CanBeAccessedInContext
-	if type(check) ~= "function" then
-		return true
-	end
-	local ok, allowed = pcall(check, frame)
-	return ok and not IsSecret(allowed) and allowed ~= false
-end
-
-local function IsOver(frame)
-	if not Accessible(frame) then
-		return false
-	end
-	local ok, over = pcall(frame.IsMouseOver, frame)
-	if not ok then
-		return false
-	end
-	if IsSecret(over) then
-		LogOnce("secretOver", "IsMouseOver read a secret, so an element on the mouseover rule stays shown while that lasts")
-		return true
-	end
-	return over == true
-end
-
-local HookTree
-
-local function SetHovered(el, hovered)
-	if el.hovered == hovered then
-		return
-	end
-	el.hovered = hovered
-	ApplyAlpha(el)
-	if hovered then
-		HookTree(el, el.frame, 0)
-	end
-end
-
-local function HoverEnter(frame)
-	local el = hoverOwner[frame]
-	if not el or el.settings.shown ~= "mouseover" then
-		return
-	end
-	el.over[frame] = true
-	SetHovered(el, true)
-end
-
-local function HoverLeave(frame)
-	local el = hoverOwner[frame]
-	if el and el.settings.shown == "mouseover" then
-		el.over[frame] = nil
-		C_Timer.After(0, el.checkHover)
-	end
-end
-
-local function StillOver(el)
-	for frame in pairs(el.over) do
-		if IsOver(frame) then
-			return true
-		end
-		el.over[frame] = nil
-	end
-	return IsOver(el.frame)
-end
-
-local function PollElement(el)
-	if ModuleRunning(el) then
-		SetHovered(el, StillOver(el))
-	end
-end
-
-local function PollHover()
-	for i = 1, #order do
-		local el = elements[order[i]]
-		if el.settings.shown == "mouseover" then
-			ns.Call(PollElement, el)
-		end
-	end
-end
-
-local function UpdatePoll(needed)
-	if needed and not state.poll then
-		if type(C_Timer) ~= "table" or type(C_Timer.NewTicker) ~= "function" then
-			LogOnce("noTicker", "C_Timer.NewTicker is missing, so the mouseover rule follows only the frames Layout can hook")
-			return
-		end
-		state.poll = C_Timer.NewTicker(HOVER_POLL, PollHover)
-		LogOnce("poll", format("polls the pointer every %.1f s while an element uses the mouseover rule, for content that keeps the mouse from Layout's hooks", HOVER_POLL))
-	elseif not needed and state.poll then
-		state.poll:Cancel()
-		state.poll = nil
-	end
-end
-
-local function HookFrame(frame)
-	local ok, done = pcall(frame.HookScript, frame, "OnEnter", HoverEnter)
-	if not ok or done == false then
-		LogOnce("hookEnter", "a frame refused the mouseover hook (" .. tostring(done) .. "); the poll still finds the pointer over its element's rect")
-		return false
-	end
-	ok, done = pcall(frame.HookScript, frame, "OnLeave", HoverLeave)
-	if not ok or done == false then
-		LogOnce("hookLeave", "a frame refused the mouseover leave hook (" .. tostring(done) .. "); the poll hides its element once the pointer leaves")
-	end
-	return true
-end
-
-local function Children(frame)
-	return { frame:GetChildren() }
-end
-
-function HookTree(el, frame, depth)
-	if IsSecret(frame) or type(frame) ~= "table" or not Accessible(frame) then
-		return
-	end
-	if hoverOwner[frame] == nil then
-		if not HookFrame(frame) then
-			return
-		end
-		if IsOver(frame) then
-			el.over[frame] = true
-		end
-	end
-	hoverOwner[frame] = el
-	if depth < HOOK_DEPTH then
-		local ok, children = pcall(Children, frame)
-		if ok then
-			for _, child in ipairs(children) do
-				HookTree(el, child, depth + 1)
-			end
-		end
-	end
-end
-
-local function ApplyHover(el)
-	local frame = el.frame
-	if el.settings.shown == "mouseover" then
-		HookTree(el, frame, 0)
-		local mouse, motion = frame:IsMouseEnabled(), frame:IsMouseMotionEnabled()
-		if not el.motionSet and not IsSecret(mouse) and not IsSecret(motion) and not mouse and not motion then
-			el.motionSet = true
-			frame:SetMouseMotionEnabled(true)
-		end
-		return
-	end
-	el.hovered = false
-	if el.motionSet then
-		el.motionSet = false
-		frame:SetMouseMotionEnabled(false)
-	end
 end
 
 local function Queue(el)
@@ -1175,7 +1040,7 @@ end
 local function Apply(el, instant)
 	if MayMove(el.frame) then
 		ApplyGeometry(el)
-		ApplyHover(el)
+		Watch.ApplyHover(el)
 		ApplyVisibility(el)
 		LogPath(el)
 	else
@@ -1216,105 +1081,21 @@ local function ApplyAll(instant)
 	end
 end
 
-local function RefreshDynamic()
-	for i = 1, #order do
-		local el = elements[order[i]]
-		if not IsProtectedFrame(el.frame) then
-			ApplyVisibility(el)
-		end
-		ApplyAlpha(el)
+local function LeaveForCombat()
+	if not state.active then
+		return false
 	end
+	Layout.Exit(false)
+	ns.Print(L["Layout Mode closed because combat started, and unsaved changes were undone."])
+	Log("left Layout Mode for combat and restored the saved positions")
+	return true
 end
 
-local function OnGroup()
-	local group
-	if type(SecureCmdOptionParse) == "function" then
-		group = SecureCmdOptionParse("[group:raid] raid; [group:party] party; solo")
-	end
-	if IsSecret(group) then group = nil end
-	if group == state.group then return end
-	state.group = group
-	RefreshDynamic()
-end
-
-local function OnTarget()
-	state.target = TargetExists()
-	RefreshDynamic()
-end
-
-local function OnMount()
-	state.mounted = Mounted()
-	RefreshDynamic()
-end
-
-local function OnCombatStart()
-	state.combat = true
-	if state.active then
-		Layout.Exit(false)
-		ns.Print(L["Layout Mode closed because combat started, and unsaved changes were undone."])
-		Log("left Layout Mode for combat and restored the saved positions")
-		state.combat = true
-	end
-	RefreshDynamic()
-end
-
-local function OnCombatEnd()
-	state.combat = false
-	RefreshDynamic()
-end
-
-local function UpdateEvents()
-	local combat, target, hover, group, mount = state.active, false, false, false, false
-	for i = 1, #order do
-		local s = elements[order[i]].settings
-		combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
-		if s.shown ~= "always" then
-			target = target or Rules.NeedsTarget(s.shown)
-			hover = hover or s.shown == "mouseover"
-			group = group or (Rules.NeedsGroup(s.shown) and not IsProtectedFrame(elements[order[i]].frame))
-			mount = mount or (s.shown == "mounted" or s.shown == "noMounted") and not IsProtectedFrame(elements[order[i]].frame)
-		end
-	end
-	UpdatePoll(hover)
-	if mount ~= state.mountEvents then
-		state.mountEvents = mount
-		if mount then
-			OnMount()
-			ns.Events.Register(SECTION, "PLAYER_MOUNT_DISPLAY_CHANGED", OnMount)
-		else
-			ns.Events.Unregister(SECTION, "PLAYER_MOUNT_DISPLAY_CHANGED")
-		end
-	end
-	if group ~= state.groupEvents then
-		state.groupEvents = group
-		if group then
-			OnGroup()
-			ns.Events.Register(SECTION, "GROUP_ROSTER_UPDATE", OnGroup)
-		else
-			ns.Events.Unregister(SECTION, "GROUP_ROSTER_UPDATE")
-		end
-	end
-	if combat ~= state.combatEvents then
-		state.combatEvents = combat
-		if combat then
-			state.combat = InCombatLockdown() == true
-			ns.Events.Register(SECTION, "PLAYER_REGEN_DISABLED", OnCombatStart)
-			ns.Events.Register(SECTION, "PLAYER_REGEN_ENABLED", OnCombatEnd)
-		else
-			ns.Events.Unregister(SECTION, "PLAYER_REGEN_DISABLED")
-			ns.Events.Unregister(SECTION, "PLAYER_REGEN_ENABLED")
-		end
-	end
-	if target ~= state.targetEvents then
-		state.targetEvents = target
-		if target then
-			state.target = TargetExists()
-			ns.Events.Register(SECTION, "PLAYER_TARGET_CHANGED", OnTarget)
-		else
-			ns.Events.Unregister(SECTION, "PLAYER_TARGET_CHANGED")
-		end
-	end
-end
+Watch.Bind({
+	elements = elements, order = order,
+	IsRunning = ModuleRunning, IsLive = IsLive, IsProtected = IsProtectedFrame,
+	ApplyVisibility = ApplyVisibility, ApplyAlpha = ApplyAlpha, LeaveForCombat = LeaveForCombat,
+})
 
 local function Changed(el)
 	Resolve(el)
@@ -1328,7 +1109,7 @@ local function Changed(el)
 			end
 		end
 	end
-	UpdateEvents()
+	Watch.Update()
 	Apply(el)
 	if el.key == "databars.strip" and TopInset() ~= state.topInset then ApplyAll() end
 	ns.Callbacks.Fire("LayoutChanged", el.key)
@@ -1484,13 +1265,11 @@ local function OnShow(frame)
 	if not el then
 		return
 	end
-	if el.settings.shown == "mouseover" then
-		HookTree(el, frame, 0)
-	end
+	Watch.HookShown(el, frame)
 	if IsProtectedFrame(frame) then
 		return
 	end
-	if not Rules.Visible(el.settings.shown, state.combat, state.target, state.group, state.mounted) then
+	if not Watch.Visible(el.settings.shown) then
 		el.hidden = true
 		frame:Hide()
 	end
@@ -1546,19 +1325,15 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			el.queued = false
 			Apply(el)
 		end
-		el.over = setmetatable({}, { __mode = "k" })
-		el.checkHover = function()
-			if el.hovered and not StillOver(el) then
-				SetHovered(el, false)
-			end
-		end
+		Watch.Track(el)
 		elements[key] = el
 		order[#order + 1] = key
 	elseif el.frame ~= frame then
 		if el.driver and type(UnregisterStateDriver) == "function" and MayMove(el.frame) then
 			UnregisterStateDriver(el.frame, "visibility")
 		end
-		el.driver, el.hidden, el.alphaSet, el.strataSet, el.motionSet, el.hovered = nil, false, false, false, false, false
+		el.driver, el.hidden, el.alphaSet, el.strataSet, el.docked = nil, false, false, false, nil
+		Watch.ResetHover(el)
 		el.appliedScale, el.snapWidth, el.snapHeight = nil, nil, nil
 		byFrame[el.frame] = nil
 		Log(key .. " registered again with another frame")
@@ -1589,7 +1364,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 	end
 	Resolve(el)
 	byFrame[frame] = el
-	UpdateEvents()
+	Watch.Update()
 	Apply(el, true)
 	if Layout.Calm then
 		Layout.Calm.Update()
@@ -1603,7 +1378,7 @@ function Layout.Elements()
 	local out = {}
 	for i, key in ipairs(order) do
 		local el = elements[key]
-		out[i] = { key = key, label = el.label, module = el.module, opts = Copy(el.opts), live = el.live ~= false and ModuleRunning(el) }
+		out[i] = { key = key, label = el.label, module = el.module, opts = Copy(el.opts), live = IsLive(el) }
 	end
 	return out
 end
@@ -1644,7 +1419,7 @@ end
 
 function Layout.Live(key)
 	local el = elements[key]
-	return el ~= nil and el.live ~= false and ModuleRunning(el)
+	return el ~= nil and IsLive(el)
 end
 
 function Layout.SetLive(key, live)
@@ -1658,6 +1433,7 @@ function Layout.SetLive(key, live)
 	end
 	el.live = live
 	RefreshLinks(key)
+	Watch.Update()
 	if state.active then
 		Mode("Changed", key)
 	end
@@ -1689,8 +1465,8 @@ local function Patch(el, field, value)
 		if clean ~= s.anchor then
 			local w, h = OnRootSize(el)
 			local rw, rh = Layout.RootSize()
-			local left, bottom = G.Rect(s.anchor, s.x, s.y, w, h, rw, rh)
-			local _, x, y = G.Position(left, bottom, w, h, rw, rh, clean)
+			local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), w, h, rw, rh)
+			local _, x, y = SavedPosition(el, left, bottom, w, h, clean)
 			patch.x, patch.y = x, y
 		end
 		patch.anchor = clean
@@ -1750,6 +1526,7 @@ function Layout.Update(key, values, merge, frames)
 	if el.aspect and (patch.width or patch.height) then
 		patch.width, patch.height = AspectFit(el, patch.width or patch.height * el.aspect)
 	end
+	if frames == true then StyleDefault(el) end
 	Write(el, patch, merge, frames == true)
 	return true
 end
@@ -1765,8 +1542,7 @@ function Layout.Rect(key)
 	local rw, rh = Layout.RootSize()
 	local pixel = Scale.Pixel(1)
 	local s = el.settings
-	local inset = state.topInset and key ~= "databars.strip" and s.anchor:match("^TOP") and state.topInset or 0
-	local left, bottom = G.Rect(s.anchor, s.x, s.y - inset, w, h, rw, rh)
+	local left, bottom = G.Rect(s.anchor, s.x, s.y - TopInsetFor(el, s.anchor), w, h, rw, rh)
 	local linkedLeft, linkedBottom = LinkedRect(el, w, h)
 	if el.seated then linkedLeft, linkedBottom = nil, nil end
 	left, bottom = linkedLeft or left, linkedBottom or bottom
@@ -1788,9 +1564,28 @@ function Layout.Movement(key, left, bottom, w, h)
 		local offset = side == "above" and bottom - b or side == "below" and b - bottom or side == "left" and l - left or left - l
 		return { offset = offset }
 	end
-	local rw, rh = Layout.RootSize()
-	local anchor, x, y = G.Position(left, bottom, w, h, rw, rh, el.settings.anchor)
+	local anchor, x, y = SavedPosition(el, left, bottom, w, h, el.settings.anchor)
 	return { anchor = anchor, x = x, y = y }
+end
+
+function Layout.NearestPosition(key, left, bottom, w, h)
+	return SavedPosition(elements[key], left, bottom, w, h)
+end
+
+function Layout.SavedField(key, field, style)
+	local el, check = elements[key], CHECK[field]
+	if not (el and check) then
+		return nil
+	end
+	local layouts = ns.Setup and ns.Setup.Layouts
+	local over = style ~= "frames" and layouts and layouts.Style and layouts.Style(Layout.Setting("preset"), key, style)
+	local always = STYLED[field]
+	local styled = over and (always or always ~= nil and PresetSets(el, over, field))
+	local entry = Entry(styled and style .. ":" .. key or key)
+	local value = entry and entry[field]
+	if value ~= nil then
+		return (check(el, value, false))
+	end
 end
 
 function Layout.Preview(key, left, bottom, w, h, scale)
@@ -1830,13 +1625,31 @@ function Layout.Refresh(key)
 		return false
 	end
 	Resolve(el)
-	UpdateEvents()
+	Watch.Update()
 	ns.Call(Apply, el, true)
 	ns.Callbacks.Fire("LayoutChanged", key)
 	if state.active then
 		Mode("Refresh")
 	end
 	return true
+end
+
+function Layout.Remeasure(key)
+	local el = elements[key]
+	if not el then
+		return false
+	end
+	Layout.Register(el.frame, key, el.base, el.opts)
+	return true
+end
+
+function Layout.RemeasureAfterDefaultSizeChange(key)
+	local el = elements[key]
+	local default = el and el.default
+	if default and el.opts.resizable and (default.width ~= el.base.width or default.height ~= el.base.height) then
+		Layout.Refresh(key)
+	end
+	return Layout.Remeasure(key)
 end
 
 function Layout.Reset(key)
@@ -1926,8 +1739,9 @@ function Layout.Enter()
 	state.active = true
 	snapshot = Copy(SavedLayout())
 	history:Clear()
-	UpdateEvents()
+	Watch.Update()
 	Layout.Rest.Listen()
+	Layout.Dock.ChangedAll()
 	Mode("Show")
 	Log(format("entered Layout Mode with %d elements", #order))
 	return true
@@ -1936,9 +1750,10 @@ end
 local function Close()
 	state.active = false
 	history:Clear()
-	UpdateEvents()
+	Watch.Update()
 	Layout.Rest.Listen()
-	Mode("Hide", state.combat)
+	Mode("Hide", Watch.InCombat())
+	Layout.Dock.ChangedAll()
 end
 
 function Layout.Exit(save)
@@ -1976,17 +1791,16 @@ ns.Events.Register(SECTION, "ADDON_LOADED", function(_, name)
 	if name == addonName and Store.IsLoaded() then
 		ns.Events.Unregister(SECTION, "ADDON_LOADED")
 		ResolveAll()
-		UpdateEvents()
+		Watch.Update()
 		ApplyAll(true)
 	end
 end)
 
 ns.Events.Register(SECTION, "PLAYER_LOGIN", function()
 	ns.Events.Unregister(SECTION, "PLAYER_LOGIN")
-	state.combat = InCombatLockdown() == true
-	state.target = TargetExists()
+	Watch.Sample()
 	ResolveAll()
-	UpdateEvents()
+	Watch.Update()
 	ApplyAll(true)
 end)
 
@@ -2015,7 +1829,7 @@ ns.Callbacks.Register("ScaleChanged", SECTION, function()
 				end
 			end
 		end
-		UpdateEvents()
+		Watch.Update()
 	end
 	ApplyAll(true)
 	for i = 1, #changed do
@@ -2033,7 +1847,7 @@ ns.Callbacks.Register("ProfileChanged", SECTION, function()
 		Close()
 	end
 	ResolveAll()
-	UpdateEvents()
+	Watch.Update()
 	ApplyAll(true)
 	for i = 1, #order do
 		ns.Callbacks.Fire("LayoutChanged", order[i])
@@ -2042,7 +1856,7 @@ end)
 
 local function Restyle()
 	ResolveAll()
-	UpdateEvents()
+	Watch.Update()
 	ApplyAll(true)
 	for i = 1, #order do
 		ns.Callbacks.Fire("LayoutChanged", order[i])
@@ -2071,7 +1885,7 @@ local function RestyleLifted()
 			lifted[#lifted + 1] = el
 		end
 	end
-	UpdateEvents()
+	Watch.Update()
 	for i = 1, #lifted do
 		ns.Call(Apply, lifted[i], true)
 		ns.Callbacks.Fire("LayoutChanged", lifted[i].key)
@@ -2114,6 +1928,7 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 	if name == "DataBars" then
 		if TopInset() ~= state.topInset then ApplyAll(true) end
 	end
+	Watch.Update()
 	for i = 1, #order do
 		local el = elements[order[i]]
 		if el.module == name then

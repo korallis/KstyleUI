@@ -62,6 +62,16 @@ for kind, key in pairs({ party = "groupframes.party", raid = "groupframes.raid" 
 	eq(el.opts.scalable, true, key .. " is scalable")
 	eq(el.label, K.Setup.Layouts.Element(key).label, key .. " uses the setup's label")
 end
+-- The Elements and Panels pages and Layout Mode list elements in the order they registered: party before raid, never
+-- in a keyed table's traversal order, which Lua leaves undefined.
+local function groupOrder()
+	local keys = {}
+	for _, element in ipairs(K.Layout.Elements()) do
+		if element.module == "GroupFrames" then keys[#keys + 1] = element.key end
+	end
+	return keys
+end
+same(groupOrder(), { "groupframes.party", "groupframes.raid" }, "GroupFrames' elements, in the order the pages list them")
 -- KSTY-57: the party stands bare, so its holder is the rows; the raid sits in its card, so its holder is the eight
 -- groups inside the card's 20 padding, under a section cap and a gap.
 local pgeo = ns.Geometry.Party(ns.Settings.current.party)
@@ -229,6 +239,22 @@ for _, button in ipairs(children(Headers.raid[1])) do
 end
 eq(any, false, "no unit events while off")
 
+-- Off, nothing Group Frames owns handles a profile, theme or scale change.
+do
+	local handled, call = {}, K.Call
+	K.Call = function(fn, owner, ...)
+		if type(owner) == "string" and owner:find("^GroupFrames") then
+			handled[#handled + 1] = owner
+		end
+		return call(fn, owner, ...)
+	end
+	for _, event in ipairs({ "ProfileChanged", "ThemeChanged", "ScaleChanged" }) do
+		K.Callbacks.Fire(event)
+	end
+	K.Call = call
+	eq(#handled, 0, "callbacks Group Frames handled while off (" .. table.concat(handled, ", ") .. ")")
+end
+
 -- Enable again reuses the frames.
 local before = #env._frames
 K.Modules.Enable("GroupFrames")
@@ -236,6 +262,42 @@ env.RunTimers()
 eq(#env._frames, before, "enabling again builds nothing new")
 same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "units come back")
 eq(#env._errors, 0, "no errors: " .. tostring(env._errors[1]))
+
+-- An automatic layout check queued in combat after the module was switched off does nothing when combat ends.
+do
+	local state = ns.AutoLayout.state
+	env.SetCombat(true)
+	K.Modules.Disable("GroupFrames")
+	K.Callbacks.Fire("ProfileChanged")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not K.Modules.IsRunning("GroupFrames"), "the module stops when combat ends")
+	assert(ns.AutoLayout.state == state, "the stopped module reads no group state for its automatic layout")
+	K.Modules.Enable("GroupFrames")
+	env.RunTimers()
+	same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "units come back again")
+end
+
+-- A roster timer still pending when the module was switched off queues nothing for the end of combat.
+do
+	env.FireEvent("GROUP_ROSTER_UPDATE")
+	K.Modules.Disable("GroupFrames")
+	env.SetCombat(true)
+	local queued, queue = 0, K.Combat.Queue
+	K.Combat.Queue = function(...)
+		if debug.getinfo(2, "S").source:find("KstyleUI_GroupFrames", 1, true) then
+			queued = queued + 1
+		end
+		return queue(...)
+	end
+	env.RunTimers()
+	K.Combat.Queue = queue
+	env.SetCombat(false)
+	eq(queued, 0, "callbacks the switched-off module queued for the end of combat")
+	K.Modules.Enable("GroupFrames")
+	env.RunTimers()
+	same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "units come back once more")
+end
 
 -- Hover eases the hairline toward the accent over the kit's hover time instead of switching at once.
 do
@@ -255,6 +317,37 @@ do
 	button:GetScript("OnLeave")(button)
 	W.Settle(env)
 	assert(near(hovered.chrome.edge[1], ir) and near(hovered.chrome.edge[4], ia), "leaving eases back")
+end
+
+-- One apply styles each member once. A scale change or a setting styles every frame one time; in combat a scale
+-- change restyles at once and the secure apply styles each frame once more when combat ends.
+do
+	local styled, apply = {}, ns.Style.Apply
+	ns.Style.Apply = function(f, ...)
+		styled[f] = (styled[f] or 0) + 1
+		return apply(f, ...)
+	end
+	local function most()
+		local n = 0
+		for _, count in pairs(styled) do
+			n = math.max(n, count)
+		end
+		return n
+	end
+	K.Callbacks.Fire("ScaleChanged")
+	eq(most(), 1, "the most times a scale change styled one member")
+	styled = {}
+	K.Options.Write("GroupFrames", "raid.auraSize", 15)
+	eq(most(), 1, "the most times a setting styled one member")
+	styled = {}
+	env.SetCombat(true)
+	K.Callbacks.Fire("ScaleChanged")
+	eq(most(), 1, "the most times a scale change in combat styled one member")
+	env.SetCombat(false)
+	eq(most(), 2, "the most times one member was styled once combat ended")
+	ns.Style.Apply = apply
+	same(G.Shown(Headers.raid[1]), { "raid1", "raid2", "raid3", "raid4", "raid5" }, "the raid keeps its units")
+	eq(#env._errors, 0, "no errors: " .. tostring(env._errors[1]))
 end
 
 -- The secure header refreshes its children on each roster event; the module must add no delayed paint.

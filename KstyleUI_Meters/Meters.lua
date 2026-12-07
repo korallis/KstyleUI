@@ -127,6 +127,10 @@ local function OnLayout(_, key)
 	if key == "meters.damage" then ns.Threat:Resized() end
 end
 
+local function OnDock(_, key)
+	if key == "meters.damage" then ns.Threat:DamageDockChanged() end
+end
+
 _G.BINDING_HEADER_KSTYLEUI_ACTIONBARS = "KstyleUI"
 _G["BINDING_NAME_CLICK KstyleUI_MetersReset:LeftButton"] = K.L["Reset meter data"]
 _G["BINDING_NAME_CLICK KstyleUI_MetersToggle:LeftButton"] = K.L["Show or hide meters"]
@@ -158,6 +162,7 @@ local function Enable()
 	K.Callbacks.Register("ProfileChanged", MODULE, ApplyAll)
 	K.Callbacks.Register("PlayerRoleChanged", MODULE, ApplyAll)
 	K.Callbacks.Register("LayoutChanged", MODULE, OnLayout)
+	K.Callbacks.Register("DockChanged", MODULE, OnDock)
 end
 
 local function Disable()

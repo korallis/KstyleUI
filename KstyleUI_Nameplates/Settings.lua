@@ -26,6 +26,7 @@ Settings.defaults = {
 	preset = "lumen",
 	extra1 = ExtraText(), extra2 = ExtraText(),
 	personalResource = false,
+	lineBars = false,
 	offsetY = 0,
 	shrinkDistant = false,
 	font = "",
@@ -264,6 +265,10 @@ function Settings.Schema()
 			help = L["The font of plate values, debuff timers and optional cast text. Names use the kit's Cinzel heading."],
 		},
 		{ type = "header", label = L["Health bar"] },
+		{
+			type = "toggle", key = "lineBars", label = L["Thin-line bars"],
+			help = L["Draws health and cast bars as 2-unit lines like the thin-line frames; clicks keep the full height."],
+		},
 		{
 			type = "slider", key = "health.width", label = L["Width"],
 			help = L["The width of the health bar, in interface units."], min = 80, max = 240, step = 1,

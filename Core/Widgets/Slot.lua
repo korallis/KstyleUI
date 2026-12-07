@@ -78,6 +78,10 @@ local function Layer(button, target)
 	return frame
 end
 
+local function DrawOnShow(layer)
+	layer:HookScript("OnShow", Widgets.ReanchorWhenMovable)
+end
+
 local HALO = {
 	{ "TOPLEFT", "TOPLEFT", -1, 1, 0, 0.5, 0, 0.5 },
 	{ "TOP", "TOP", 0, 1, 0.5, 0.5, 0, 0.5 },
@@ -214,6 +218,7 @@ function Slot:AnimatePress(down)
 	if self.opts.inputContinuity and not self.slabDressed and (down or self.heldLayer) then
 		if not self.heldLayer then
 			local heldLayer = Layer(self)
+			DrawOnShow(heldLayer)
 			self.heldLayer, self.heldRim = heldLayer, Ring(heldLayer, "OVERLAY", 1)
 			local line = self.stateLine or Widgets.Border(self)
 			PlaceRing(self.heldRim, self, line, line)
@@ -400,14 +405,17 @@ end
 
 function Slot:BuildState(kind)
 	if kind == "hover" and not self.hoverRim then
+		DrawOnShow(self.hoverLayer)
 		self.hoverRim = Ring(self.hoverLayer, "OVERLAY", 1)
 		self.hoverWash = Wash(self, self.hoverLayer, "white", HOVER_WASH)
 	elseif kind == "press" and not self.pressRim then
 		BuildHalo(self.pressHalo)
+		DrawOnShow(self.pressLayer)
 		self.pressRim = Ring(self.pressLayer, "OVERLAY", 1)
 		Wash(self, self.pressLayer, "white", PRESS_WASH)
 	elseif kind == "proc" and not self.lumenGlow.texture then
 		local glow = self.lumenGlow
+		DrawOnShow(glow)
 		local texture = glow.body:CreateTexture(nil, "OVERLAY")
 		texture:SetTexture((Tokens.Texture("glow")))
 		texture:SetBlendMode("ADD")

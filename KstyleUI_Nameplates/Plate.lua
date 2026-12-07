@@ -66,8 +66,6 @@ for _, name in ipairs(TYPES) do
 	TYPE_KEYS[name], TYPE_COLOR_KEYS[name] = "types." .. name, "types." .. name .. "Color"
 end
 local PVP_ATLAS = { Horde = "UI-HUD-UnitFrame-SmallCircle-Horde", Alliance = "UI-HUD-UnitFrame-SmallCircle-Alliance" }
-local QUEST_ICONS, QUEST_ICON = { monster = "crosshair_attack_48", item = "crosshair_lootall_48" }, "crosshair_quest_48"
-local objectives
 local INSIDE_X = { LEFT = 1, CENTER = 0, RIGHT = -1 }
 local typeEnabled, typeInfo = {}, {}
 local TEXT_ELEMENTS = { "name", "healthText", "extra1", "extra2" }
@@ -77,6 +75,7 @@ local WHO_FORMAT = { player = "friendly.playerFormat", npc = "friendly.npcFormat
 local WHO_COLOR = { player = { "friendly.nameMode", "friendly.nameColor" }, npc = { "friendly.npcNameMode", "friendly.npcColor" } }
 local WHO_SIZE = { npc = "friendly.npcSize", pet = "friendly.petSize" }
 local SUB_GAP = 1
+Plate.BADGE_GAP, Plate.SUB_GAP = BADGE_GAP, SUB_GAP
 local SUB_COLOR = { player = { "friendly.guildMatch", "friendly.guildColor" }, pet = { "friendly.ownerMatch", "friendly.ownerColor" },
 	npc = { "friendly.npcTitleMatch", "friendly.npcTitleColor" } }
 local ABSORB = { after = { "LEFT", true, "RIGHT", false }, back = { "RIGHT", true, "RIGHT", true },
@@ -112,6 +111,7 @@ local function StyleFont(text, size, outline, role, ownFont)
 		LogOnce("font:" .. path, "the font " .. path .. " did not load; plates use the world font")
 	end
 end
+ns.StyleFont = StyleFont
 
 local function NewText(parent, justify)
 	local text = Widgets.FontString(parent, "OVERLAY")
@@ -119,6 +119,7 @@ local function NewText(parent, justify)
 	text:SetWordWrap(false)
 	return text
 end
+ns.NewText = NewText
 
 local function Pixel(frame, n)
 	return Scale.Pixel(n or 1) / Widgets.ScaleFactor(frame)
@@ -155,6 +156,7 @@ end
 local function IsTrue(value)
 	return not IsSecret(value) and value == true
 end
+ns.IsTrue = IsTrue
 
 local function Rgb(color)
 	return color.r, color.g, color.b
@@ -444,7 +446,7 @@ local function Overlays(plate)
 	for key, setting in pairs(OVERLAY_KEYS) do
 		if plate[key] and not Settings.Get(setting) then plate[key]:Hide() end
 	end
-	if plate.questText then plate:LayoutQuest() end
+	plate:LayoutQuest()
 end
 
 function Plate:SetNameAlpha(alpha)
@@ -453,7 +455,7 @@ function Plate:SetNameAlpha(alpha)
 	if self.subtitle then self.subtitle:SetAlpha(alpha) end
 	if self.nameRaid then self.nameRaid:SetAlpha(alpha) end
 	if self.pvpBadge then self.pvpBadge:SetAlpha(alpha) end
-	if self.questText then self.questText:SetAlpha(alpha); self.questIcon:SetAlpha(alpha) end
+	self:FadeQuest(alpha)
 end
 
 function Plate:Restyle()
@@ -483,16 +485,25 @@ function Plate:Restyle()
 
 	local health = self.health
 	health:ClearAllPoints()
-	health:SetPoint("TOPLEFT", self, "TOPLEFT")
 	local barW, barH = Widgets.Snap(self, w), Widgets.Snap(self, h)
+	local line = Settings.Get("lineBars")
+	self.bandH, self.lineBars = barH, line
+	if line then
+		opts.height = Widgets.LINE_BAR
+		barH = math.max(Pixel(self), Widgets.Snap(self, Widgets.LINE_BAR))
+		Place(health, "LEFT", self, "LEFT", 0, 0, barW, barH, barW, self.bandH)
+	else
+		health:SetPoint("TOPLEFT", self, "TOPLEFT")
+	end
 	self.barW, self.barH = barW, barH
 	local orientation = Settings.Get("health.orientation")
 	health:SetOrientation(orientation)
 	health.vertical = orientation == "VERTICAL"
 	health:SetReverseFill(Settings.Get("health.reverse"))
 	health:SetBarTexture(Settings.Get("health.texture"))
+	health:SetFinish(line and "line" or nil)
 	health:Restyle()
-	local bare = not Settings.Get("health.border")
+	local bare = not Settings.Get("health.border") or line
 	if bare or self.healthBare then
 		self.healthBare = bare
 		if bare then health.under.edgeSoft:Hide() end
@@ -681,10 +692,10 @@ function Plate:LayoutName()
 	name:SetWidth(0)
 	if self.nameOnly then
 		name:SetJustifyH("CENTER")
-		Place(name, "CENTER", self, "CENTER", 0, 0, nil, nil, self.barW, self.barH)
+		Place(name, "CENTER", self, "CENTER", 0, 0, nil, nil, self.barW, self.bandH or self.barH)
 	else
 		name:SetJustifyH("CENTER")
-		Place(name, "BOTTOM", health, "TOP", 0, NAME_GAP + (self.subtitleRoom or 0), nil, nil, self.barW, self.barH)
+		Place(name, "BOTTOM", self.lineBars and self or health, "TOP", 0, NAME_GAP + (self.subtitleRoom or 0), nil, nil, self.barW, self.bandH or self.barH)
 	end
 	local sub = self.subtitle
 	if sub then
@@ -692,7 +703,7 @@ function Plate:LayoutName()
 		if self.nameOnly then
 			Place(sub, "TOP", name, "BOTTOM", 0, -SUB_GAP)
 		else
-			Place(sub, "BOTTOM", health, "TOP", 0, NAME_GAP, nil, nil, self.barW, self.barH)
+			Place(sub, "BOTTOM", self.lineBars and self or health, "TOP", 0, NAME_GAP, nil, nil, self.barW, self.bandH or self.barH)
 		end
 	end
 end
@@ -713,7 +724,7 @@ function Plate:ClearUnit()
 	if self.alphaTween then Motion.Stop(self.alphaTween); self.alphaTween = nil end
 	self.alphaGoal, self.hovered, self.outOfRange, self.fillWhich = nil, nil, nil, false
 	if self.executePulse then self.executePulse:Stop(); self.executeShown = nil end
-	if self.questText then self.questText.count, self.questIcon.atlas = nil, nil; self.questText:Hide() end
+	self:ClearQuest()
 	self:SetAlpha(1)
 	Each("Clear", self)
 	self:Hide()
@@ -1122,6 +1133,7 @@ local function TooltipLines(unit, missing)
 	local lines = ok and not IsSecret(data) and type(data) == "table" and not IsSecret(data.lines) and data.lines
 	return type(lines) == "table" and lines or nil, kinds
 end
+ns.TooltipLines = TooltipLines
 
 local function NpcTitle(unit)
 	local lines, kinds = TooltipLines(unit, "NPC titles")
@@ -1130,104 +1142,6 @@ local function NpcTitle(unit)
 		and not IsSecret(level.type) and level.type == kinds.UnitLevel then
 		return line.leftText
 	end
-end
-
-function Plate.QuestChanged()
-	objectives = nil
-end
-
-local function ObjectiveType(text)
-	if not objectives then
-		objectives = {}
-		local log = C_QuestLog
-		local count = log and type(log.GetNumQuestLogEntries) == "function" and type(log.GetInfo) == "function"
-			and type(log.GetQuestObjectives) == "function" and log.GetNumQuestLogEntries()
-		if IsSecret(count) or type(count) ~= "number" then
-			LogOnce("quest-log", "the quest log API is missing; objective icons show the quest icon")
-			count = 0
-		end
-		for i = 1, count do
-			local info = log.GetInfo(i)
-			local id = type(info) == "table" and not IsTrue(info.isHeader) and info.questID
-			for _, goal in ipairs(type(id) == "number" and not IsSecret(id) and log.GetQuestObjectives(id) or {}) do
-				if not IsSecret(goal.text) and type(goal.text) == "string" then objectives[goal.text] = goal.type end
-			end
-		end
-	end
-	return objectives[text] or objectives[(text:gsub("^[%s%-]+", ""))]
-end
-
-local function QuestProgress(unit, typed)
-	local lines, kinds = TooltipLines(unit, "quest progress")
-	local hidden = false
-	for _, line in ipairs(lines or {}) do
-		local text = type(line) == "table" and not IsSecret(line.type) and line.type == kinds.QuestObjective and not IsTrue(line.completed) and line.leftText
-		if IsSecret(text) then
-			hidden = true
-		elseif type(text) == "string" then
-			local count = text:match("%d+/%d+") or text:match("%d+%%")
-			if count then return count, typed and ObjectiveType(text) end
-		end
-	end
-	if hidden then return false end
-end
-
-function Plate.QuestRise(plate)
-	local text = plate.questText
-	if not (text and text:IsShown()) then return 0 end
-	local size = Settings.Get("markers.questSize")
-	local tall = plate.questIcon:IsShown() and size * math.max(1, Settings.Get("markers.questIconScale")) or size
-	return math.max(0, tall - (plate.whoSize or Settings.Get("name.size")))
-end
-
-function Plate:UpdateQuest()
-	local on = Settings.Get("markers.questText") and self.nameEnabled and not Plate.MarkersHidden()
-	if not (on or self.questText) then return end
-	local typed, count, kind = Settings.Get("markers.questIcon")
-	if on and self.sample then
-		count, kind = self.sample.questText, self.sample.questType
-	elseif on and self.quest and self.unit then
-		count, kind = QuestProgress(self.unit, typed)
-	end
-	local text, rise = self.questText, Plate.QuestRise(self)
-	if count == false then count, kind = text and text.count, text and text.kind end
-	if count and not text then
-		text = NewText(self, "LEFT")
-		text:SetTextColor(Tokens.Color("quest"))
-		self.questText, self.questIcon = text, self:CreateTexture(nil, "OVERLAY")
-		self:SetNameAlpha(self.name:GetAlpha())
-	end
-	if not text then return end
-	text.kind = kind
-	if count ~= text.count then
-		text.count = count
-		if count then text:SetText(count) end
-		text:SetShown(count ~= nil)
-	end
-	local atlas = count and typed and (QUEST_ICONS[kind] or QUEST_ICON) or false
-	if atlas ~= self.questIcon.atlas then
-		self.questIcon.atlas = atlas
-		local api = C_Texture and C_Texture.GetAtlasInfo
-		local known = atlas and type(api) == "function" and api(atlas) ~= nil
-		if known then self.questIcon:SetAtlas(atlas) elseif atlas then LogOnce("quest-atlas", "the client lacks " .. atlas .. "; quest progress shows no icon") end
-		self.questIcon:SetShown(known)
-		self:LayoutQuest()
-	end
-	if Plate.QuestRise(self) ~= rise then self:Reflow() end
-end
-
-function Plate:LayoutQuest()
-	local text, icon = self.questText, self.questIcon
-	local size = Settings.Get("markers.questSize")
-	StyleFont(text, size, Settings.Get("name.outline"), "number")
-	local side = size * Settings.Get("markers.questIconScale")
-	Widgets.Size(icon, side, side)
-	local after = self.pvpBadge and self.pvpBadge:IsShown() and self.pvpBadge or self.name
-	local typed = icon:IsShown()
-	icon:ClearAllPoints()
-	text:ClearAllPoints()
-	Widgets.Point(icon, "BOTTOMLEFT", after, "BOTTOMRIGHT", BADGE_GAP, 0)
-	Widgets.Point(text, "BOTTOMLEFT", typed and icon or after, "BOTTOMRIGHT", typed and SUB_GAP or BADGE_GAP, 0)
 end
 
 function Plate:UpdateSubtitle()
@@ -1457,7 +1371,7 @@ function Plate:UpdatePvp()
 	badge.atlas = atlas
 	if atlas then badge:SetAtlas(atlas) end
 	badge:SetShown(atlas and true or false)
-	if self.questText then self:LayoutQuest() end
+	self:LayoutQuest()
 end
 
 function Plate:UpdateThreat()

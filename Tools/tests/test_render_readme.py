@@ -27,9 +27,18 @@ R = load()
 
 
 def readme_pictures():
-    """The picture names README.md and then the action bars' README show, in order."""
-    text = "".join(path.read_text(encoding="utf-8") for path in READMES)
-    return re.findall(r"!\[[^\]]*\]\([^)]*(?:/readme/|/marketing/show_)([a-z0-9_]+)\.(?:jpg|gif)\)", text)
+    """The picture names README.md and then the action bars' README show, in order. README.md shows a render through
+    its marketing still (docs/media/marketing/web/<still>.webp), which Tools/media/marketing.py makes from it."""
+    spec = importlib.util.spec_from_file_location("marketing", ROOT / "Tools" / "media" / "marketing.py")
+    marketing = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(marketing)
+    stills = {name: Path(source).stem for name, (source, _) in marketing.STILLS.items() if source.startswith("readme/")}
+    names = []
+    for path in READMES:
+        text = path.read_text(encoding="utf-8")
+        names += re.findall(r"!\[[^\]]*\]\([^)]*/readme/([a-z0-9_]+)\.(?:jpg|gif)\)", text)
+        names += [stills[name] for name in re.findall(r"docs/media/marketing/web/([a-z]+)\.webp", text) if name in stills]
+    return names
 
 
 class Helpers(unittest.TestCase):
@@ -83,7 +92,7 @@ class ReadmePictures(unittest.TestCase):
         self.assertEqual(len(shown), len(set(shown)), "a picture is shown twice")
 
     def test_every_picture_file_exists_and_nothing_else_is_in_the_folder(self):
-        # The in-game hero is the banner's and the store gallery's source (Tools/media/marketing.py).
+        # The in-game hero is the Blender hero's and the store gallery's source (Tools/media/marketing.py).
         on_disk = {p.stem for p in MEDIA.glob("*") if p.is_file()}
         self.assertEqual(on_disk, set(readme_pictures()) | {"game_medallions_hero"})
         self.assertTrue(all(p.suffix in (".jpg", ".gif") for p in MEDIA.glob("*")))

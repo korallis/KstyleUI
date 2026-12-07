@@ -1,4 +1,4 @@
--- Layouts.lua: the element keys modules register with Layout, and the Lumen DPS, Tank and Healer layouts the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, and each layout class's own places.
+-- Layouts.lua: the element keys modules register with Layout, the Lumen DPS, Tank and Healer layouts and the Birg layout (its own places under Medallions) the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, and each layout class's own places.
 local _, ns = ...
 
 local Setup = ns.Setup or {}
@@ -218,6 +218,7 @@ local CHANGES = {
 	DPS = {},
 	Tank = {},
 	Healer = {},
+	Birg = {},
 }
 
 local SIZES = {
@@ -235,6 +236,10 @@ local SIZES = {
 		["meters.damage"] = { DAMAGE_W, DAMAGE_H },
 		["meters.threat"] = { THREAT_W, THREAT_H },
 		["chat.main"] = { RAIL, 186 },
+	},
+	Birg = {
+		["meters.damage"] = { DAMAGE_W, DAMAGE_H },
+		["meters.threat"] = { THREAT_W, THREAT_H },
 	},
 }
 local APPLIED = { ["meters.damage"] = true, ["meters.threat"] = true, ["chat.main"] = true }
@@ -268,6 +273,7 @@ local OFF = {
 	DPS = { "meters.threat" },
 	Tank = {},
 	Healer = { "meters.threat" },
+	Birg = { "meters.threat", "actionbars.bar4", "actionbars.bar5" },
 }
 
 local SHARED_SETTINGS = {
@@ -307,20 +313,23 @@ local EXTRA = {
 		{ module = "UnitFrames", key = "boss.auraGrowth", value = "LEFT_DOWN" },
 		{ module = "UnitFrames", key = "boss.growth", value = "UP" },
 	},
+	Birg = BOSS_LEFT,
 }
 local ROWS = {
 	DPS = { party = 39, raid = 36 },
 	Tank = { party = 39, raid = 36 },
 	Healer = { party = 43, raid = 36 },
+	Birg = { party = 39, raid = 36 },
 }
 
 
-local NAMES = { "DPS", "Tank", "Healer" }
-local LABELS = { DPS = L["DPS"], Tank = L["Tank"], Healer = L["Healer"] }
+local NAMES = { "DPS", "Tank", "Healer", "Birg" }
+local LABELS = { DPS = L["DPS"], Tank = L["Tank"], Healer = L["Healer"], Birg = L["Birg"] }
 local NOTES = {
 	DPS = L["Party and chat on the left rail; the map, buffs, quests and damage meter on the right; your target, its target and your focus sit right over your hands."],
 	Tank = L["The DPS layout with the threat meter on the right, under the quest card, where it reads who holds aggro without covering the enemies' nameplates."],
 	Healer = L["The DPS layout with taller party rows and raid rows wide enough for three of your heals, dispellable debuffs first."],
+	Birg = L["One line across the middle: you, a power orb and your target. Bars hide until pointed at; cooldowns wait in a tray below."],
 }
 
 local OFFSETS = {
@@ -376,6 +385,367 @@ for _, name in ipairs(NAMES) do
 end
 
 local STYLES = { medallions = {} }
+
+local OWN, OWN_KIT, Owned, Own = {}, {}
+do
+	local BIRG = { axis = 410, edge = EDGE, flank = 164, disc = 70, mini = 45, medal = 32 }
+	local OWN_SIZES = {
+		line = { 224, 36 }, small = { 102, 12 }, map = 218, meter = 128, cast = { 376, 42 }, castY = 240, bars = 150, third = 106, tray = 42, clear = 4,
+		unsplit = 494, unsplitText = 580, zone = 24, caption = 22, gap = 2, lane = 250, quests = 34, guide = 748,
+	}
+	OWN.Birg = {
+		style = "medallions", metrics = BIRG, places = {}, slabs = {}, target = 15 / 16, medals = {},
+		accent = { "unitframes.player", "unitframes.target", "actionbars.crest", "cooldowns.utility", "auras.buffs" },
+		slot = {
+			key = "story", anchor = "TOPLEFT", x = EDGE, y = -OWN_SIZES.quests, width = STORY_W,
+			label = L["Story rail"], hint = L["Apply places the quest tracker in this space through Edit Mode."],
+		},
+	}
+	local OWN_UNITS = { ["unitframes.player"] = true, ["unitframes.target"] = true, ["unitframes.pet"] = true, ["unitframes.targettarget"] = true }
+
+	function Owned(name, style)
+		local own = OWN[name]
+		if not own then return nil end
+		return (style or ns.HudStyle.Current()) == own.style and own or nil
+	end
+
+	local function Lined(key)
+		local section = ns.Store.IsLoaded() and ns.Store.Profile().UnitFrames
+		if type(section) ~= "table" or section.lineFrames ~= true then return false end
+		local unit = section[key:match("^unitframes%.(.+)$")]
+		return not (type(unit) == "table" and unit.style == "plate")
+	end
+
+	function OWN_KIT.Square()
+		local section = ns.Store.IsLoaded() and ns.Store.Profile().Minimap
+		if type(section) ~= "table" or section.enabled ~= true then return nil end
+		local frame = section.frame
+		if issecretvalue and issecretvalue(frame) or frame ~= "square" then return nil end
+		return section
+	end
+
+	local function Outside(section, name)
+		local cfg = section[name]
+		if type(cfg) ~= "table" then return true end
+		return cfg.shown ~= false and (cfg.position == nil or cfg.position == "")
+	end
+
+	local function LineLift(name)
+		local hang, line = Layouts.DockHang(), OWN[name].places["databars.xp"]
+		if hang <= 0 or not line or not Layouts.StripDocked("medallions") then return 0 end
+		local pixel = ns.Scale.Pixel(1)
+		return math.max(0, math.ceil((EDGE + Layouts.DOCK_DROP + hang) / pixel - 1e-6) * pixel - line.y)
+	end
+
+	local function TrayLift(name, class)
+		local _, height, _, offsetY = Layouts.Footprint(name, "cooldowns.utility", class, "medallions")
+		return math.max(0, OWN_SIZES.tray + LineLift(name) + (offsetY or 0) + (height or 0) + OWN_SIZES.clear - OWN_SIZES.third)
+	end
+
+	local function ThirdLift(name, class)
+		local tray, framed = Layouts.COOLDOWN_TRAY, select(6, Layouts.CooldownGrid("cooldowns.utility", "medallions"))
+		local cap = framed and OWN_SIZES.tray + LineLift(name) + tray.cap - tray.drop - tray.padY + OWN_SIZES.clear - OWN_SIZES.third or 0
+		return math.max(TrayLift(name, class), cap)
+	end
+
+	local function ThirdTop(name, class, saved)
+		if (saved.bar3 or {}).enabled == false or not Layouts.ThirdBarFinished() then return 0 end
+		local _, height = Layouts.ActionBarFootprint(class, "actionbars.bar3", "medallions")
+		return OWN_SIZES.third + ThirdLift(name, class) + (height or 0) + OWN_SIZES.gap
+	end
+
+	function OWN_KIT.Stack(name, class)
+		local saved = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+		local kind = Layouts.EXTRA_BAR_KINDS[saved.extraBarsApplied] and saved.extraBarsApplied
+		local _, _, _, gap = Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions")
+		local pad = kind == "beside" and Layouts.MEDALLIONS_SLAB.pad or 0
+		local _, left = Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")
+		local _, right = Layouts.ActionBarFootprint(class, "actionbars.bar2", "medallions")
+		local tall, upper = math.max(left or 0, right or 0), 0
+		if kind then
+			for _, bar in ipairs({ "bar4", "bar5" }) do
+				if (saved[bar] or {}).enabled ~= false then
+					local _, height = Layouts.ActionBarFootprint(class, "actionbars." .. bar, "medallions")
+					upper = math.max(upper, gap + 2 * pad + (height or 0))
+				end
+			end
+		end
+		local base = math.max(OWN_SIZES.bars + TrayLift(name, class), ThirdTop(name, class, saved))
+		local top = base + tall + upper
+		local wide = top > OWN_SIZES.castY
+		return wide and OWN_SIZES.cast[1] / 2 + OWN_SIZES.clear or Layouts.MEDALLIONS_HUB_GAP / 2, top, wide, gap + pad, base
+	end
+
+	local function Span(class, key)
+		local width = Layouts.ActionBarFootprint(class, key, "medallions") or 0
+		local saved = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+		local upper = key == "actionbars.bar1" and "bar4" or "bar5"
+		if not Layouts.EXTRA_BAR_KINDS[saved.extraBarsApplied] or (saved[upper] or {}).enabled == false then return width end
+		return math.max(width, Layouts.ActionBarFootprint(class, "actionbars." .. upper, "medallions") or 0)
+	end
+
+	local function MeterDrop(own)
+		if Layouts.MinimapCrest() then
+			return -(EDGE + MAP + Layouts.CREST_GROW + 40 + OWN_SIZES.gap) - own.places["meters.damage"].y
+		end
+		local square = OWN_KIT.Square()
+		if not square then
+			local map = STYLES.medallions.Birg["minimap.main"]
+			return map.y - MAP - MAP_CAPTION - OWN_SIZES.gap - own.places["meters.damage"].y
+		end
+		local drop = Outside(square, "zone") and -OWN_SIZES.zone or 0
+		if Outside(square, "clock") or Outside(square, "coords") then drop = drop - OWN_SIZES.caption end
+		return drop
+	end
+
+	local function OwnPlace(name, class, key, style)
+		local own = Owned(name, style)
+		if not own then return nil end
+		if key == "minimap.main" and not OWN_KIT.Square() then return nil end
+		if key == "databars.strip" and Layouts.DataBarDock(name, class, own.style) then return nil end
+		local place = own.places[key]
+		if place and OWN_UNITS[key] and not Lined(key) then place = own.slabs[key] end
+		return place, own
+	end
+
+	function Own(name, class, key, style)
+		local place, own = OwnPlace(name, class, key, style)
+		if not place then return nil end
+		style = own.style
+		local out = { anchor = place.anchor, x = place.x, y = place.y, width = place.width, height = place.height, insets = place.insets }
+		if key == "actionbars.bar1" or key == "actionbars.bar2" then
+			local inner, _, _, _, base = OWN_KIT.Stack(name, class)
+			out.x, out.y = (key == "actionbars.bar1" and -1 or 1) * (inner + Span(class, key) / 2), base
+		elseif key == "actionbars.pet" or key == "actionbars.stance" then
+			local inner, top, wide, _, base = OWN_KIT.Stack(name, class)
+			local span = Span(class, key == "actionbars.pet" and "actionbars.bar1" or "actionbars.bar2")
+			local width, tall = Layouts.ActionBarFootprint(class, key, style)
+			local under = wide and base + (tall or 0) <= OWN_SIZES.castY
+			local reach = under and inner - OWN_SIZES.clear - width / 2 or inner + span - width / 2 - Layouts.MEDALLIONS_SIDE.pad
+			out.x = key == "actionbars.pet" and -reach or reach
+			out.y = under and base or top + Layouts.MEDALLIONS_SLAB.pad + Layouts.MEDALLIONS_SIDE.clear
+		elseif key == "actionbars.bar3" then
+			out.y = out.y + ThirdLift(name, class)
+		elseif key == "databars.xp" or key == "cooldowns.utility" then
+			out.y = out.y + LineLift(name)
+		elseif key == "consumables.bar" then
+			out.x = -(OWN_SIZES.lane + (Layouts.ConsumableFootprint(class, style) or 0) / 2)
+		elseif key == "cooldowns.essential" or key == "combattext.player" then
+			if select(5, Layouts.CooldownGrid("cooldowns.essential", style)) == 0 then
+				out.y = key == "cooldowns.essential" and OWN_SIZES.unsplit or OWN_SIZES.unsplitText
+			end
+		elseif key == "meters.damage" or key == "meters.threat" then
+			out.y = out.y + MeterDrop(own)
+		elseif key == "minimap.main" and Outside(OWN_KIT.Square(), "zone") then
+			out.y = out.y - OWN_SIZES.zone
+		end
+		return out
+	end
+
+	function OWN_KIT.Build()
+		local units, gap = Layouts.MEDALLIONS_UNITS, ns.Tokens.Size("gapMedium")
+		local b, size = BIRG, OWN_SIZES
+		local focus, mini = { 220 * MOCK_PX, 64 * MOCK_PX }, units.mini
+		local FOCUS_LINE_CAST = 5
+		local TRACKED_LINE_BAR = 22
+		local lineX, smallX, smallY = b.flank + 2 + size.line[1] / 2, 302, 329.5
+		local rise, smallRise = (b.disc - size.line[2]) / 2, (b.mini - size.small[2]) / 2
+		local threatX = EDGE + size.map + GAP
+		local BOSS_TOP, BOSS_RIGHT = 12, 40
+		local _, feedH = ElementSize("qol.lootfeed")
+		local function At(anchor, x, y, width, height, insets)
+			return { anchor = anchor, x = x, y = y, width = width, height = height, insets = insets }
+		end
+		local places = {
+			["unitframes.player"] = At("BOTTOM", -lineX, b.axis - size.line[2] / 2, size.line[1], size.line[2], { b.disc / 2, 2, rise, rise }),
+			["unitframes.target"] = At("BOTTOM", lineX, b.axis - size.line[2] / 2, size.line[1], size.line[2], { 2, b.disc / 2, rise, rise }),
+			["unitframes.pet"] = At("BOTTOM", -smallX, smallY, size.small[1], size.small[2], { b.mini / 2, 2, smallRise, smallRise }),
+			["unitframes.targettarget"] = At("BOTTOM", smallX, smallY, size.small[1], size.small[2], { 2, b.mini / 2, smallRise, smallRise }),
+			["unitframes.focus"] = At("BOTTOM", 435, 537, focus[1], focus[2] + FOCUS_LINE_CAST),
+			["unitframes.focustarget"] = At("BOTTOM", 435 - (focus[1] - mini[1]) / 2, 496, mini[1], mini[2]),
+			["unitframes.boss"] = At("TOPRIGHT", -(threatX + Layouts.METER_SLOT + GAP + BOSS_RIGHT), -(EDGE + BOSS_TOP), 280 * MOCK_PX, (5 * 60 + 24) * MOCK_PX, { 2, BOSS_RIGHT, 12, BOSS_TOP }),
+			["unitframes.castbar.player"] = At("BOTTOM", 0, size.castY, size.cast[1], size.cast[2]),
+			["unitframes.castbar.target"] = At("BOTTOM", 252, 367, 168, 21),
+			["unitframes.resource"] = At("BOTTOM", 0, 318, 120, 14),
+			["meters.swing"] = At("BOTTOM", 0, 296, 220, 14),
+			["cooldowns.essential"] = At("BOTTOM", 0, b.axis - b.medal / 2),
+			["cooldowns.utility"] = At("BOTTOM", 0, size.tray),
+			["cooldowns.buffs"] = At("BOTTOM", -(109 + 182.6 / 2), 439),
+			["cooldowns.bars"] = At("BOTTOM", 97 + TRACKED / 2, 443, TRACKED, 2 * TRACKED_LINE_BAR + PITCH),
+			["auras.buffs"] = At("BOTTOMRIGHT", -EDGE, EDGE, 526, 66),
+			["auras.debuffs"] = At("BOTTOM", -(113.6 + 134 / 2), 320, 134, 62),
+			["auras.extraBuffs"] = At("BOTTOMRIGHT", -SPARE_X, RAIL_BARS_Y),
+			["auras.extraDebuffs"] = At("BOTTOMRIGHT", -SPARE_X, RAIL_BARS_Y + 36 + AURA_TIMER + AURA_ROW_GAP),
+			["databars.micro"] = At("BOTTOMRIGHT", -EDGE, 91),
+			["databars.bags"] = At("BOTTOMRIGHT", -EDGE, 91 + MICRO_H + TIGHT),
+			["tooltips.anchor"] = At("BOTTOMRIGHT", -EDGE, 91 + MICRO_H + BAGS_H + 2 * TIGHT),
+			["databars.strip"] = At("BOTTOMRIGHT", -(EDGE + RAIL + GAP), 91, STORY_W, READOUT_H),
+			["databars.strip2"] = At("BOTTOMRIGHT", -(EDGE + RAIL + GAP), 91 + READOUT_H + TIGHT),
+			["databars.xp"] = At("BOTTOM", 0, 34, 317, 4, { 0, 0, EDGE, 0 }),
+			["databars.rep"] = At("BOTTOM", -327.5, size.tray),
+			["databars.honor"] = At("BOTTOM", 327.5, size.tray),
+			["actionbars.bar1"] = At("BOTTOM", 0, size.bars),
+			["actionbars.bar2"] = At("BOTTOM", 0, size.bars),
+			["actionbars.pet"] = At("BOTTOM", 0, size.bars),
+			["actionbars.stance"] = At("BOTTOM", 0, size.bars),
+			["actionbars.bar3"] = At("BOTTOM", 0, size.third),
+			["actionbars.possess"] = At("TOPLEFT", EDGE + STORY_W + GAP + 623 + GAP, -EDGE),
+			["consumables.bar"] = At("BOTTOM", 0, 55),
+			["combattext.player"] = At("BOTTOM", -190, 523, 160, 80),
+			["groupframes.party"] = At("BOTTOM", -402.8, 491),
+			["groupframes.raid"] = At("TOPLEFT", EDGE + STORY_W + GAP, -EDGE),
+			["chat.main"] = At("BOTTOMLEFT", EDGE, EDGE, 370, 130),
+			["qol.lootfeed"] = At("BOTTOMLEFT", EDGE, EDGE + 130 + GAP),
+			["minimap.main"] = At("TOPRIGHT", -EDGE, -EDGE, size.map, size.map),
+			["meters.damage"] = At("TOPRIGHT", -EDGE, -(EDGE + size.map + size.gap), size.map, size.meter),
+			["meters.threat"] = At("TOPRIGHT", -threatX, -(EDGE + size.map + size.gap), Layouts.METER_SLOT, size.meter),
+			[STORY_KEYS.quests] = At("TOPLEFT", EDGE, -size.quests),
+		}
+		local slabs = {}
+		for key in pairs(OWN_UNITS) do
+			local line, small = places[key], key == "unitframes.pet" or key == "unitframes.targettarget"
+			local frame, medal = small and units.mini or units.frame, Layouts.MEDALLIONS_MEDALS[key]
+			local insets = medal and { medal.side < 0 and medal.d + gap or 2, medal.side > 0 and medal.d + gap or 2, units.powerReserve, (medal.d - frame[2]) / 2 + gap } or nil
+			slabs[key] = At(line.anchor, line.x, line.y + (line.height - frame[2]) / 2, frame[1], frame[2], insets)
+		end
+		local own = OWN.Birg
+		own.places, own.slabs = places, slabs
+		own.slot.height = HEIGHT - size.quests - (EDGE + 130 + GAP + feedH + GAP)
+		own.guide = { x = EDGE + STORY_W + GAP, foot = size.guide }
+	end
+
+	local OWN_MOVES = {
+		ActionBars = { "^consumables%.", "^bar3%.finished$" },
+		Cooldowns = { "^attached$", "^essential%.centreGap$", "^essential%.vertical$", "^utility%.columns$", "^utility%.rows$", "^utility%.size$", "^utility%.spacing$", "^utility%.frame$", "^utility%.vertical$" },
+		UnitFrames = { "^lineFrames$", "^player%.style$", "^target%.style$", "^pet%.style$", "^targettarget%.style$" },
+		Minimap = { "^frame$", "^zone%.shown$", "^zone%.position$", "^clock%.shown$", "^clock%.position$", "^coords%.shown$", "^coords%.position$" },
+	}
+	for _, bar in ipairs({ "pet", "stance", "bar3", "bar4", "bar5" }) do
+		for _, field in ipairs({ "rows", "perRow", "orientation", "buttons", "size", "spacing", "split", "enabled" }) do
+			table.insert(OWN_MOVES.ActionBars, "^" .. bar .. "%." .. field .. "$")
+		end
+	end
+
+	function OWN_KIT.Moves(module, key)
+		local patterns = OWN_MOVES[module]
+		if not (patterns and type(key) == "string") then return false end
+		local section = ns.Store.IsLoaded() and ns.Store.Profile().Layout
+		local preset = type(section) == "table" and section.preset
+		if not (OWN[preset] and Owned(preset)) then return false end
+		for _, pattern in ipairs(patterns) do
+			if key:match(pattern) then return true end
+		end
+		return false
+	end
+
+	OWN_KIT.Lined = Lined
+	OWN_KIT.LineLift = LineLift
+	local DISCS = { { "unitframes.player", -1, "disc" }, { "unitframes.target", 1, "disc" }, { "unitframes.pet", -1, "mini" }, { "unitframes.targettarget", 1, "mini" } }
+	local CAPTIONS = { "zone", "clock", "coords" }
+
+	local function LineMask()
+		local mask = ""
+		for _, disc in ipairs(DISCS) do mask = mask .. (Lined(disc[1]) and "1" or "0") end
+		return mask
+	end
+
+	function Layouts.Medals(name, style)
+		style = style or ns.HudStyle.Current()
+		if style ~= "medallions" then return nil end
+		local own = OWN[name] and Owned(name, style)
+		if not own then return Layouts.MEDALLIONS_MEDALS end
+		local mask = LineMask()
+		local medals = own.medals[mask]
+		if medals then return medals end
+		medals = {}
+		for i, disc in ipairs(DISCS) do
+			local key = disc[1]
+			local role = Layouts.MEDALLIONS_MEDALS[key]
+			if mask:sub(i, i) == "1" then
+				medals[key] = { side = disc[2], d = own.metrics[disc[3]] }
+			elseif role then
+				medals[key] = { side = role.side, d = role.d }
+			end
+		end
+		own.medals[mask] = medals
+		return medals
+	end
+
+	function Layouts.AutoTarget(name, style)
+		local own = type(name) == "string" and OWN[name] and Owned(name, style)
+		return own and own.target or nil
+	end
+
+	local function Digest(parts)
+		local a, b = 5381, 0
+		for _, part in ipairs(parts) do
+			for i = 1, #part do
+				local byte = part:byte(i)
+				a, b = (a * 33 + byte) % 4294967296, (b * 65599 + byte) % 4294967296
+			end
+		end
+		return tostring(a) .. "." .. tostring(b)
+	end
+
+	function Layouts.OwnSignature(name, style, width, height)
+		if name == nil then
+			local section = ns.Store.IsLoaded() and ns.Store.Profile().Layout
+			name = type(section) == "table" and section.preset
+		end
+		local own = type(name) == "string" and OWN[name] and Owned(name, style)
+		if not own then return "" end
+		local out = { ":own/", name, "/", LineMask(), "/", TrayLift(name, ns.Scale.ASPECTS[1]) }
+		local trayW, trayH = Layouts.Footprint(name, "cooldowns.utility", ns.Scale.ASPECTS[1], own.style)
+		out[#out + 1] = "/" .. tostring(trayW) .. "x" .. tostring(trayH)
+		local square = OWN_KIT.Square()
+		if square then
+			out[#out + 1] = "/"
+			for _, part in ipairs(CAPTIONS) do out[#out + 1] = Outside(square, part) and "1" or "0" end
+		end
+		local class = ns.Scale.AspectClass(width, height)
+		local parts = {}
+		for _, element in ipairs(ELEMENTS) do
+			local key = element.key
+			if key ~= "consumables.bar" then
+				local w, h, x, y = Layouts.Footprint(name, key, class, own.style, width, height)
+				local place = Layouts.Place(name, own.style, class, key)
+				parts[#parts + 1] = table.concat({ key, tostring(w), tostring(h), tostring(x), tostring(y), place and place.anchor or "-", place and tostring(place.x) or "-", place and tostring(place.y) or "-" }, ",")
+			end
+		end
+		out[#out + 1] = "/#" .. Digest(parts)
+		return table.concat(out)
+	end
+end
+
+function Layouts.Roles()
+	local out = {}
+	for _, name in ipairs(NAMES) do
+		if not OWN[name] then out[#out + 1] = name end
+	end
+	return out
+end
+
+function Layouts.IsOwn(name)
+	return type(name) == "string" and OWN[name] ~= nil
+end
+
+function Layouts.StyleFor(name)
+	local own = type(name) == "string" and OWN[name]
+	return own and own.style or nil
+end
+
+function Layouts.Metric(name, id)
+	local own = type(name) == "string" and OWN[name]
+	return own and own.metrics[id] or nil
+end
+
+function Layouts.Accent(name)
+	local own = type(name) == "string" and OWN[name]
+	if not own then return nil end
+	local out = {}
+	for i, key in ipairs(own.accent) do out[i] = key end
+	return out
+end
 
 Layouts.ELEMENTS = ELEMENTS
 Layouts.FEED_LINES = FEED_LINES
@@ -592,7 +962,7 @@ function Layouts.ActionBarSignature(style)
 		local side = key == "pet" or key == "stance"
 		out[#out + 1] = table.concat({ cfg.buttons or grid.buttons, cfg.rows or (side and 0 or grid.rows), cfg.perRow or "", cfg.orientation or "", cfg.size or grid.size, cfg.spacing or (side and -1 or grid.spacing or PITCH), cfg.split or (key == "bar2" and "auto" or "off") }, "/")
 	end
-	return table.concat(out, ":")
+	return table.concat(out, ":") .. Layouts.CooldownSignature(style)
 end
 
 local function Lift(rootHeight)
@@ -614,11 +984,11 @@ function Layouts.Get(name)
 	return out
 end
 
-function Layouts.CooldownGrid(key, style)
+function Layouts.CooldownGrid(key, style, saved)
 	style = style or ns.HudStyle.Current()
 	local group = key == "cooldowns.essential" and "essential" or key == "cooldowns.utility" and "utility"
 	if not group then return end
-	local saved = ns.Store and ns.Store.IsLoaded() and ns.Store.Module("Cooldowns") or {}
+	saved = saved or ns.Store and ns.Store.IsLoaded() and ns.Store.Module("Cooldowns") or {}
 	local cfg = type(saved[group]) == "table" and saved[group] or {}
 	local attached, essential = saved.attached ~= false, group == "essential"
 	local stacked = attached and style ~= "frames"
@@ -631,13 +1001,41 @@ function Layouts.CooldownGrid(key, style)
 	local rows = Number(cfg.rows, 1, 4, 1, 0)
 	if columns == 0 then columns = stacked and 6 or (essential and (attached and 12 or 6) or 4) end
 	if rows == 0 then rows = stacked and 2 or (essential and 1 or (attached and 3 or 1)) end
-	return Number(cfg.size, 16, 64, 0.1, essential and CENTRE_BUTTON or BUTTON), Number(cfg.spacing, 0, 12, 0.1, essential and CENTRE_GAP or PITCH), columns, rows
+	local medallions = style == "medallions"
+	local across = medallions and cfg.vertical ~= true
+	local centre = essential and across and Number(cfg.centreGap, 0, 400, 1, 0) or 0
+	return Number(cfg.size, 16, 64, 0.1, essential and CENTRE_BUTTON or BUTTON), Number(cfg.spacing, 0, 12, 0.1, essential and CENTRE_GAP or PITCH), columns, rows, centre, not essential and across and cfg.frame == true
+end
+
+Layouts.COOLDOWN_TRAY = { padX = 10, padY = 2, cap = 76, overlap = 10, drop = 10, text = 20 }
+
+function Layouts.TrayOffsets(anchor)
+	local tray, point = Layouts.COOLDOWN_TRAY, OFFSETS[anchor] or OFFSETS.CENTER
+	return 2 * (tray.padX + tray.cap - tray.overlap) * (point[1] - 0.5), (2 * tray.padY + tray.text) * point[2] - tray.padY
+end
+
+function Layouts.SplitSpan(left, right, gap, part)
+	local side = math.max(0, (right - left - gap) / 2)
+	if part == 2 then return right - side, right end
+	return left, left + side
+end
+
+function Layouts.CooldownSignature(style)
+	local size, gap, columns, rows, centre = Layouts.CooldownGrid("cooldowns.essential", style)
+	local tsize, tgap, tcolumns, trows, _, framed = Layouts.CooldownGrid("cooldowns.utility", style)
+	if centre == 0 and not framed then return "" end
+	local out = ":cooldowns/" .. centre .. "/" .. tostring(framed)
+	if centre > 0 then out = out .. "/" .. table.concat({ size, gap, columns, rows }, "x") end
+	if framed then out = out .. "/" .. table.concat({ tsize, tgap, tcolumns, trows }, "x") end
+	return out
 end
 
 Layouts.CREST_GROW = MAP * (150 / 118 - 1)
 
 function Layouts.CrestKey()
-	return tostring(Layouts.MinimapCrest() and ns.Store.Module("Minimap").frame)
+	local crest = Layouts.MinimapCrest()
+	if not crest and OWN_KIT.Square() then return "square" end
+	return tostring(crest and ns.Store.Module("Minimap").frame)
 end
 
 function Layouts.MinimapCrest()
@@ -665,11 +1063,14 @@ function Layouts.ConsumableFootprint(class, style, docked)
 	return math.max(columns, wide) * (size + gap) - gap, math.max(used, tall) * (size + gap) - gap
 end
 
-function Layouts.PartyScale(width, height)
+function Layouts.PartyScale(width, height, name, style)
 	local loaded = ns.Store.IsLoaded()
 	local saved = loaded and ns.Store.Profile().GroupFrames
 	local readable, party = type(saved) == "table" and saved.readable, type(saved) == "table" and saved.party
-	local rows = ROWS[loaded and ns.Store.Module("Layout").preset] or ROWS.DPS
+	local preset = loaded and ns.Store.Module("Layout").preset
+	local rows = ROWS[preset] or ROWS.DPS
+	name = name or preset
+	if OWN[name] and Owned(name, style) then return 1 end
 	if type(readable) == "table" and readable.size == false then return 1 end
 	if type(party) == "table" and ((party.width or PARTY.width) ~= PARTY.width or (party.height or rows.party) ~= rows.party) then return 1 end
 	return (width and height and ns.Scale.AspectClass(width, height) or ns.Scale.Aspect()) ~= "16:9" and PARTY.scale or 1
@@ -693,7 +1094,7 @@ function Layouts.RaidCard(name)
 	return RAID_CARD.width + RAID_CARD.healer, height
 end
 
-function Layouts.Footprint(name, key, class, style, width, height)
+function Layouts.Footprint(name, key, class, style, width, height, cooldowns)
 	local element = byKey[key]
 	if not element or not layouts[name] then
 		return nil
@@ -705,13 +1106,28 @@ function Layouts.Footprint(name, key, class, style, width, height)
 	end
 	if key == "consumables.bar" then return Layouts.ConsumableFootprint(class, style) end
 	if GRIDS[key] then return Layouts.ActionBarFootprint(class or ns.Scale.Aspect(), key, style) end
-	local size, gap, columns, rows = Layouts.CooldownGrid(key, style)
-	if size then return columns * size + (columns - 1) * gap, rows * size + (rows - 1) * gap end
+	local size, gap, columns, rows, centre, framed = Layouts.CooldownGrid(key, style, cooldowns)
+	if size then
+		local w, h = columns * size + (columns - 1) * gap, rows * size + (rows - 1) * gap
+		if centre > 0 then
+			local half = math.ceil(columns / 2)
+			w = 2 * (half * size + (half - 1) * gap) + centre
+		end
+		if framed then
+			local tray = Layouts.COOLDOWN_TRAY
+			return w + 2 * (tray.padX + tray.cap - tray.overlap), h + 2 * tray.padY + tray.text, Layouts.TrayOffsets("BOTTOM")
+		end
+		return w, h
+	end
+	if OWN[name] then
+		local own = Own(name, class or ns.Scale.Aspect(), key, style)
+		if own and own.width then return own.width, own.height end
+	end
 	local place = Layouts.Attached(name, key, ns.Scale.Aspect(), style)
 	if place and place.width then return place.width, place.height end
 	local reserve = SIZES[name][key] or element.reserve
 	if key == "groupframes.party" then
-		local scale = Layouts.PartyScale(width, height)
+		local scale = Layouts.PartyScale(width, height, name, style)
 		return (reserve and reserve[1] or element.width) * scale, (reserve and reserve[2] or element.height) * scale
 	end
 	if reserve then
@@ -769,16 +1185,18 @@ function Layouts.Settings(name)
 	return out
 end
 
-function Layouts.Slot(name, rootHeight)
+function Layouts.Slot(name, rootHeight, style)
 	local slot = slots[name]
 	if not slot then
 		return nil
 	end
+	local own = OWN[name] and Owned(name, style)
+	if own then slot = own.slot end
 	local out = {}
 	for k, v in pairs(slot) do
 		out[k] = v
 	end
-	out.height = slot.height - Lift(rootHeight) - Layouts.TopInset()
+	out.height = slot.height - Lift(rootHeight) - Layouts.TopInset(style)
 	return out
 end
 
@@ -795,11 +1213,20 @@ function Layouts.Story(name, rootHeight, guide, rootWidth, out, targetWidth, cre
 		return nil
 	end
 	style = style or ns.HudStyle.Current()
+	if OWN[name] and Owned(name, style) then
+		local own = OWN[name]
+		inset = inset or Layouts.TopInset(style)
+		out = out or {}
+		out.slot = own.slot.height - Lift(rootHeight) - inset
+		out.quests = Card(out.quests, STORY_KEYS.quests, own.slot.anchor, own.slot.x, own.slot.y, own.slot.width, out.slot)
+		out.guide = guide and Card(out.guide, STORY_KEYS.guide, "TOPLEFT", own.guide.x, -EDGE, STORY_W, HEIGHT - Lift(rootHeight) - EDGE - own.guide.foot - inset) or nil
+		return out
+	end
 	crest = style == "medallions" and (crest or crest == nil and Layouts.MinimapCrest()) and (ns.Store.Module("Minimap").frame == "ring" and 36 or 26) or 0
 	local offset = style == "medallions" and GAP + crest or 0
 	inset = offset + (inset or Layouts.TopInset(style))
 	local rh, party, size = HEIGHT - Lift(rootHeight), layouts[name]["groupframes.party"], SIZES[name]["groupframes.party"]
-	local partyTop = rh / 2 + party.y + (size and size[2] or PARTY.height) * Layouts.PartyScale(rootWidth, rootHeight) / 2
+	local partyTop = rh / 2 + party.y + (size and size[2] or PARTY.height) * Layouts.PartyScale(rootWidth, rootHeight, name, style) / 2
 	out = out or {}
 	out.guide = guide and Card(out.guide, STORY_KEYS.guide, "TOPLEFT", MARGIN, -MARGIN, STORY_W, rh - MARGIN - GAP - partyTop) or nil
 	out.slot = slot.height - Lift(rootHeight) - inset
@@ -831,6 +1258,7 @@ local LIFTED_IN = {
 	DPS = {},
 	Tank = {},
 	Healer = { "groupframes.party", "groupframes.raid" },
+	Birg = {},
 }
 local OLD_ENDS = STRIP_ENDS
 local TRAY_OLD = {
@@ -984,7 +1412,11 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 	return style == "medallions" and (key == "databars.rep" or key == "databars.honor") and Layouts.DataBarDock(name, class, style)
 end
 
-local DOCK_BAND, dockReach = 15, 0
+local DOCK_BAND, dockReach, dockHang = 15, 0, 0
+local barClock = false
+local hangLift, hangFrom, hangQueued = 0, 0, false
+Layouts.DOCK_DROP = 15
+local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
 
 function Layouts.DockBand()
 	return DOCK_BAND + dockReach
@@ -1001,6 +1433,42 @@ function Layouts.SetDockReach(units)
 	ns.Layout.Refresh("databars.honor")
 end
 
+function Layouts.DockHang()
+	return dockHang
+end
+
+function Layouts.BarClock()
+	return barClock
+end
+
+function Layouts.SetBarClock(onBar)
+	onBar = onBar == true
+	if onBar == barClock then return end
+	barClock = onBar
+	ns.Callbacks.Fire("BarClockChanged", onBar)
+end
+
+local function Rehang()
+	hangQueued = false
+	local name = ns.Layout.Setting("preset")
+	if not Layouts.IsOwn(name) then return end
+	local lift = OWN_KIT.LineLift(name)
+	if lift == hangFrom and lift == hangLift then return end
+	hangLift = lift
+	for _, key in ipairs(HUNG) do ns.Layout.Refresh(key) end
+	if Setup.RestyleOwn then Setup.RestyleOwn() end
+end
+
+function Layouts.SetDockHang(units)
+	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
+	local name = ns.Layout.Setting("preset")
+	if not hangQueued and Layouts.IsOwn(name) then
+		hangQueued, hangFrom = true, OWN_KIT.LineLift(name)
+		C_Timer.After(0, Rehang)
+	end
+	dockHang = units
+end
+
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
 
 function Layouts.CrestMapPlace(pixel)
@@ -1010,6 +1478,10 @@ end
 
 function Layouts.Style(name, key, style)
 	style = style or ns.HudStyle.Current()
+	if OWN[name] then
+		local own = Own(name, ns.Scale.Aspect(), key, style)
+		if own then return own end
+	end
 	if style == "medallions" and (key == "meters.damage" or key == "meters.threat") and ns.Store.IsLoaded() and ns.Store.Layout()["medallions:" .. key] then
 		return layouts[name] and layouts[name][key]
 	end
@@ -1110,6 +1582,14 @@ function Layouts.ExtraBarsPlace(class, name, key)
 	if not Layouts.EXTRA_BAR_KINDS[kind] then return end
 	local fives = kind == "fives"
 	if fives then kind = "rows" end
+	if OWN[name] and Owned(name, "medallions") then
+		if group ~= "bars" then return end
+		local lower = key == "actionbars.bar4" and "actionbars.bar1" or "actionbars.bar2"
+		local parent = Own(name, class, lower, "medallions")
+		local _, tall = Layouts.ActionBarFootprint(class, lower, "medallions")
+		local _, _, _, offset = OWN_KIT.Stack(name, class)
+		return { anchor = "BOTTOM", x = parent.x, y = parent.y + tall + offset, attachTo = lower, side = "above", offset = offset }
+	end
 	if group == "third" then
 		if kind == "beside" and class == ASPECTS[1] then return { anchor = "BOTTOM", x = -800, y = 470 } end
 		return
@@ -1198,7 +1678,7 @@ end
 function Layouts.ActionBarPlace(class, name, key, style)
 	style = style or ns.HudStyle.Current()
 	local side = key == "actionbars.pet" or key == "actionbars.stance"
-	if style ~= "medallions" or not SLAB_PLACED[key] or side and class == ASPECTS[1] then return end
+	if style ~= "medallions" or not SLAB_PLACED[key] or side and class == ASPECTS[1] or OWN[name] and Owned(name, style) then return end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	local joined = Layouts.SlabJoined(bars)
 	if not joined and key == "databars.xp" then return end
@@ -1236,7 +1716,9 @@ function Layouts.CrestRise(class, saved)
 end
 
 function Layouts.CrestPlace(class, name, saved)
-	local bar = Layouts.Place(layouts[name] and name or "DPS", "medallions", class, "actionbars.bar1")
+	local own = OWN[name] and Owned(name)
+	if own then return { anchor = "BOTTOM", x = 0, y = own.metrics.axis - Layouts.CrestSide(saved) / 2 } end
+	local bar = Layouts.Place(layouts[name] and not OWN[name] and name or "DPS", "medallions", class, "actionbars.bar1")
 	if Layouts.CrestFree(saved) then
 		local _, tall = Layouts.ActionBarFootprint(class, "actionbars.bar1", "medallions")
 		local margin = (Layouts.MEDALLIONS_HUB_GAP - Layouts.MEDALLIONS_RING) / 2
@@ -1326,13 +1808,14 @@ function Layouts.BuildMedallions()
 			if class ~= ASPECTS[1] or key == "unitframes.resource" then PLACES[class].medallions[key] = place end
 		end
 	end
+	OWN_KIT.Build()
 end
 Layouts.BuildMedallions()
 
 function Layouts.DisplayInsets(key, height, anchor)
 	local element = byKey[key]
 	local style, name, class = ns.HudStyle.Current(), ns.Layout.Setting("preset"), ns.Scale.Aspect()
-	local place = PLACES[class] and PLACES[class][style] and PLACES[class][style][key]
+	local place = OWN[name] and Own(name, class, key, style) or PLACES[class] and PLACES[class][style] and PLACES[class][style][key]
 	place = place or STYLES[style] and STYLES[style][name] and STYLES[style][name][key]
 	local inset = place and place.insets or element.insets
 	local l, r, b, t = inset and inset[1] or 0, inset and inset[2] or 0, inset and inset[3] or 0, inset and inset[4] or 0
@@ -1375,6 +1858,10 @@ function Layouts.TraySides(class, name, key)
 end
 
 function Layouts.Aspect(class, style, name, key)
+	if OWN[name] then
+		local own = Own(name, class, key, style)
+		if own then return own end
+	end
 	if key == "unitframes.resource" and (style == "medallions" or style == "frames" and ns.HudStyle.Current() == "medallions") then
 		return Layouts.ExtraBarsPlace(class, name, key) or PLACES[class].medallions[key] or STYLES.medallions[name][key]
 	end
@@ -1426,6 +1913,10 @@ end
 function Layouts.Attached(name, key, class, style)
 	style = style or ns.HudStyle.Current()
 	if not layouts[name] or not byKey[key] or not (style == "frames" or STYLES[style]) then return nil end
+	if OWN[name] then
+		local own = Own(name, class, key, style)
+		if own then return own end
+	end
 	if key == "consumables.bar" then
 		local w, h = Layouts.ConsumableFootprint(class, style, true)
 		local player = Layouts.Aspect(class, style, name, "unitframes.player") or Layouts.Style(name, "unitframes.player", style) or layouts[name]["unitframes.player"]
@@ -1487,25 +1978,31 @@ function Layouts.Previous(style, name, key, class)
 	return { anchor = place.anchor, x = place.x, y = place.y, width = place.width, height = place.height }
 end
 
+OWN_KIT.mapKeys = { "minimap.main", "auras.buffs", "auras.debuffs", "auras.extraBuffs", "auras.extraDebuffs", STORY_KEYS.quests }
+OWN_KIT.ownMapKeys = { "minimap.main", "auras.buffs", "auras.debuffs", "auras.extraBuffs", "auras.extraDebuffs", STORY_KEYS.quests, "meters.damage", "meters.threat" }
+
 ns.Callbacks.Register("SettingChanged", "AttachedHUD", function(_, module, key)
 	if not (module == "Cooldowns" and key == "attached" or module == "Meters" and key == "swing.attached" or module == "Minimap" and (key == "frame" or key == "enabled")) then return end
 	local at = Setup.EditMode and Setup.EditMode.Epoch()
 	ns.Combat.Queue(function()
 		for _, element in ipairs(ELEMENTS) do
 			if element.key:match("^cooldowns%.") or element.key == "meters.swing" then
-				local el = ns.Layout.Element(element.key)
-				if el then ns.Layout.Register(el.frame, el.key, el.base, el.opts) end
+				ns.Layout.Remeasure(element.key)
 			end
 		end
+		local name = ns.Layout.Setting("preset")
 		if module == "Minimap" then
 			KstyleUIDB.scaleCache = nil
-			for _, affected in ipairs({ "minimap.main", "auras.buffs", "auras.debuffs", "auras.extraBuffs", "auras.extraDebuffs", STORY_KEYS.quests }) do
-				local el = ns.Layout.Element(affected)
-				if el then ns.Layout.Register(el.frame, el.key, el.base, el.opts) end
+			local own = OWN[name] and Owned(name)
+			for _, affected in ipairs(own and OWN_KIT.ownMapKeys or OWN_KIT.mapKeys) do
+				if own then
+					ns.Layout.Refresh(affected)
+				else
+					ns.Layout.RemeasureAfterDefaultSizeChange(affected)
+				end
 			end
 			ns.Widgets.RestyleAll()
 		end
-		local name = ns.Layout.Setting("preset")
 		if at and Setup.EditMode.Epoch() == at and Setup.EditMode.ActiveName() == name then
 			Setup.EditMode.Restyle(name, Setup.Story(name, Setup.GuideLoaded()))
 		end
@@ -1553,8 +2050,9 @@ local function SlabReach(class, key, live)
 	return over > -units.barClear and over + units.barClear or 0
 end
 
-function Layouts.BarLift(class, key, style, live)
+function Layouts.BarLift(class, key, style, live, name)
 	style = style or ns.HudStyle.Current()
+	if OWN[name] and Owned(name, style) then return 0 end
 	local above = key ~= "unitframes.boss" and (key:match("^unitframes%.") or key:match("^cooldowns%.") or key == "meters.swing" or key == "combattext.player")
 	if not (above or key == "actionbars.bar2" and style ~= "medallions") then return 0 end
 	local grow = style ~= "medallions" and ns.HudStyle.Current() ~= "medallions" and key ~= "unitframes.focus" and key ~= "unitframes.focustarget"
@@ -1595,7 +2093,7 @@ end
 function Layouts.LiftSetting(module, key)
 	local field = module == "ActionBars" and key:match("^bar[12]%.(.+)$")
 	if module == "Crest" then return key == "placement" or key == "look" end
-	return module == "ActionBars" and (key == "enabled" or key == "crest" or key == "slabApplied" or key == "useTray" or key == "trayColumn" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled") or false
+	return module == "ActionBars" and (key == "enabled" or key == "crest" or key == "slabApplied" or key == "useTray" or key == "trayColumn" or field == "rows" or field == "perRow" or field == "orientation" or field == "buttons" or field == "size" or field == "spacing" or field == "split" or field == "enabled") or OWN_KIT.Moves(module, key)
 end
 
 function Layouts.Place(name, style, class, key, band, lift)
@@ -1604,7 +2102,7 @@ function Layouts.Place(name, style, class, key, band, lift)
 		return nil
 	end
 	local place = Layouts.Aspect(class, style, name, key) or Layouts.Style(name, key, style) or base
-	return { anchor = place.anchor, x = Layouts.Band(key, place.anchor, place.x, band), y = place.y + Layouts.BarLift(class, key, lift or style) }
+	return { anchor = place.anchor, x = Layouts.Band(key, place.anchor, place.x, band), y = place.y + Layouts.BarLift(class, key, lift or style, nil, style ~= "frames" and name or nil) }
 end
 
 function Layouts.Positions(name, style, class, band, lift)
@@ -1617,6 +2115,12 @@ function Layouts.Positions(name, style, class, band, lift)
 	local dock = out and Layouts.DataBarDock(name, class, style)
 	if dock then out["databars.strip"] = dock end
 	return out
+end
+
+function Layouts.Diagram(name)
+	local own = type(name) == "string" and OWN[name]
+	if not own then return Layouts.Get(name), nil end
+	return Layouts.Positions(name, own.style, ASPECTS[1]), own.style
 end
 
 function Layouts.StyleKeys(name, style)
@@ -1667,6 +2171,7 @@ local LEGACY = {
 		["actionbars.bar5"] = { "TOPRIGHT", -444, -28 },
 		["actionbars.bar6"] = { "TOPRIGHT", -485, -28 },
 	},
+	Birg = {},
 }
 
 local function Legacy(name, key)
@@ -1764,14 +2269,26 @@ function Layouts.UpgradeCentre(saved, rootHeight)
 	end
 end
 
+function Layouts.StripDocked(style)
+	local strip = ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip
+	if not strip or strip.enabled == false then return false end
+	return strip.placement == "dock" or style == "medallions" and strip.placement == "top"
+end
+
 function Layouts.DataBarDock(name, class, style)
 	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
-	local strip = ns.Store.IsLoaded() and ns.Store.Module("DataBars").strip
-	if not strip or strip.enabled == false then return nil end
-	if strip.placement ~= "dock" and not (style == "medallions" and strip.placement == "top") then return nil end
+	if not Layouts.StripDocked(style) then return nil end
 	name = name or ns.Layout.Setting("preset")
 	local xp = Layouts.Aspect(class or ns.Scale.Aspect(), style, name, "databars.xp") or Layouts.Style(name, "databars.xp", style) or layouts[name]["databars.xp"]
-	return { anchor = xp.anchor, x = xp.x, y = xp.y - 15, width = xp.width or COLUMN, height = 12 }
+	return { anchor = xp.anchor, x = xp.x, y = xp.y - Layouts.DOCK_DROP, width = xp.width or COLUMN, height = 12 }
+end
+
+local function StripField(field, style)
+	return ns.Layout.SavedField("databars.strip", field, style)
+end
+
+local function Offset(value)
+	return value and math.abs(value) >= 1e-6 and value or 0
 end
 
 function Layouts.DataBarHeight(style)
@@ -1786,12 +2303,12 @@ function Layouts.DataBarHeight(style)
 end
 
 function Layouts.DataBarPosition(style)
-	local saved = ns.Store.IsLoaded() and ns.Store.Layout() or {}
-	local entry = saved[(style or (ns.HudStyle and ns.HudStyle.Current() or "frames")) .. ":databars.strip"] or saved["databars.strip"] or {}
-	local position = { anchor = entry.anchor or "TOP", x = entry.x or 0, y = entry.y or 0, height = entry.height, width = entry.width, shown = entry.shown }
-	if type(position.x) == "number" and math.abs(position.x) < 1e-6 then position.x = 0 end
-	if type(position.y) == "number" and math.abs(position.y) < 1e-6 then position.y = 0 end
-	return position
+	style = style or (ns.HudStyle and ns.HudStyle.Current() or "frames")
+	return {
+		anchor = StripField("anchor", style) or "TOP",
+		x = Offset(StripField("x", style)), y = Offset(StripField("y", style)),
+		width = StripField("width", style), height = StripField("height", style), shown = StripField("shown", style),
+	}
 end
 
 function Layouts.TopInset(style, enabled, position)
@@ -1898,7 +2415,7 @@ end
 
 local EXACT_SLACK = 1e-6
 
-local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale)
+local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalHeight, pixelScale, part)
 	local key, width, height, position, offsetX, offsetY, point, cells, raid
 	if i <= #ELEMENTS then
 		local size = state.sizes[i]
@@ -1934,6 +2451,10 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	if state.stripHeight and key ~= "databars.strip" and bottom + h <= physicalHeight then
 		bottom = math.min(bottom, cut(physicalHeight - EDGE * pixelScale) - h)
 	end
+	if part then
+		local l, r = Layouts.SplitSpan(left, left + w, cut(state.sizes[i][9] * pixelScale), part)
+		return l, bottom, r, bottom + h
+	end
 	if not medal then
 		return left, bottom, left + w, bottom + h
 	end
@@ -1943,9 +2464,9 @@ local function Place(state, story, i, medal, snap, cut, physicalWidth, physicalH
 	return snap(cx - d / 2), snap(cy - d / 2), snap(cx - d / 2) + d, snap(cy - d / 2) + d
 end
 
-local function Unrounded(state, story, i, medal, rect, physicalWidth, physicalHeight, pixelScale)
-	local l, b, r, t = Place(state, story, i, medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale)
-	local l2, b2, r2, t2 = Place(state, story, rect.index, rect.medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale)
+local function Unrounded(state, story, i, medal, rect, physicalWidth, physicalHeight, pixelScale, part)
+	local l, b, r, t = Place(state, story, i, medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale, part)
+	local l2, b2, r2, t2 = Place(state, story, rect.index, rect.medal, Exact, Exact, physicalWidth, physicalHeight, pixelScale, rect.part)
 	return b < t2 - EXACT_SLACK and b2 < t - EXACT_SLACK and l < r2 - EXACT_SLACK and l2 < r - EXACT_SLACK
 end
 
@@ -1970,9 +2491,12 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		return nil
 	end
 	local paired = enabled["meters.damage"] ~= false and enabled["meters.threat"] ~= false and not enabled["meters.damage2"]
+	local meterW, meterH = DAMAGE_W, DAMAGE_H
+	local own = OWN[name] and Owned(name, style)
+	if own then meterW, meterH = Layouts.Footprint(name, "meters.damage", class, style) end
 	if paired then
 		local damage = layout["meters.damage"]
-		layout["meters.threat"] = { anchor = damage.anchor, x = damage.x - DAMAGE_W - GAP, y = damage.y }
+		layout["meters.threat"] = { anchor = damage.anchor, x = damage.x - meterW - GAP, y = damage.y }
 	end
 	local state = { layout = layout, sizes = {}, positions = layout, rects = {}, story = { value = { guide = {}, quests = {} } }, span = HEIGHT }
 	state.inset = Layouts.TopInset(style, enabled, layout["databars.strip"])
@@ -1993,6 +2517,9 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		state.map = { base.x, base.y - state.inset }
 	end
 	local bars = ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
+	local splits = 0
+	local medals = Layouts.Medals(name, style)
+	local reserve = not (own and OWN_KIT.Lined("unitframes.player"))
 	for i, element in ipairs(ELEMENTS) do
 		local key = element.key
 		if state.stripHeight and key == "databars.strip" then state.stripIndex = i end
@@ -2014,7 +2541,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 			local dock = Layouts.DataBarDock(name, class, style)
 			if dock then width, height = dock.width, dock.height end
 		end
-		if style == "medallions" and key == "unitframes.player" then
+		if style == "medallions" and key == "unitframes.player" and reserve then
 			height, offsetY = height + Layouts.MEDALLIONS_UNITS.powerReserve, -Layouts.MEDALLIONS_UNITS.powerReserve
 		end
 		if style == "medallions" and bars.extraBarsApplied == "beside" and (key == "actionbars.bar4" or key == "actionbars.bar5") then
@@ -2029,7 +2556,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 			local pad = Layouts.MEDALLIONS_SLAB.pad
 			width, offsetX = width + pad, (OFFSETS[layout[key].anchor][1] - 1) * pad
 		end
-		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, DAMAGE_H end
+		if key == "meters.threat" and paired then width, height = Layouts.METER_SLOT, meterH end
 		local cells
 		if style == "frames" and (key == "actionbars.pet" or key == "actionbars.stance") then
 			local count, rows, size, gap, _, cfg, _, _, perRow = Layouts.ActionBarGrid(class, key, nil, style)
@@ -2040,12 +2567,20 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 		end
 		local raid = style == "frames" and key == "groupframes.raid" and { Layouts.RaidCard(name) } or nil
 		if raid then raid[3] = 2 * RAID_CARD.pad + ns.Widgets.SECTION_CAP_HEIGHT + RAID_CARD.gap end
-		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid }
+		local _, _, _, _, centre, framed = Layouts.CooldownGrid(key, style)
+		if styled and styled.width then
+			centre = nil
+		elseif framed then
+			offsetX, offsetY = Layouts.TrayOffsets(layout[key].anchor)
+		end
+		if centre and centre > 0 then splits = splits + 1 else centre = nil end
+		state.sizes[i] = { width, height, offsetX, offsetY, OFFSETS[layout[key].anchor] or OFFSETS.CENTER, key, cells, raid, centre }
 	end
-	local rectCount = #ELEMENTS + 2
-	for _ in pairs(Layouts.MEDALLIONS_MEDALS) do
+	local rectCount = #ELEMENTS + 2 + splits
+	for _ in pairs(medals or Layouts.MEDALLIONS_MEDALS) do
 		rectCount = rectCount + 1
 	end
+	state.medals = medals
 	for i = 1, rectCount do
 		state.rects[i] = {}
 	end
@@ -2111,7 +2646,7 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 	end
 	local rects, count = state.rects, 0
 	local elements = #ELEMENTS
-	local medals = style == "medallions" and Layouts.MEDALLIONS_MEDALS
+	local medals = style == "medallions" and (state.medals or Layouts.MEDALLIONS_MEDALS)
 	local story = Layouts.FitStory(state, name, physicalWidth, physicalHeight, user, style)
 	local joined = Joined(state, enabled, style)
 	for i = 1, 2 do
@@ -2139,9 +2674,11 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 				return false
 			end
 			local neighbours = count
-			for j = 1, medal and 2 or 1 do
+			local centre = i <= elements and state.sizes[i][9]
+			for j = 1, (medal or centre) and 2 or 1 do
 				local disc = j == 2 and medal
-				local l, b, r, t = Place(state, story, i, disc, snap, cut, physicalWidth, physicalHeight, pixelScale)
+				local part = centre and j or nil
+				local l, b, r, t = Place(state, story, i, disc, snap, cut, physicalWidth, physicalHeight, pixelScale, part)
 				if l < -slack or b < -slack or r > physicalWidth + slack or t > physicalHeight + slack then
 					return false
 				end
@@ -2152,14 +2689,14 @@ function Layouts.Fits(name, physicalWidth, physicalHeight, user, enabled, positi
 						local barOnPlayer = joined and ((key == "actionbars.bar1" and rect.key == "unitframes.player") or (key == "unitframes.player" and rect.key == "actionbars.bar1"))
 						if (not dockBoundary or min(t, rect[4]) - max(b, rect[2]) > 1) and not Kept(state.kept, key .. rect.key, position.anchor ~= rect.anchor)
 							and (not barOnPlayer or state.exact or min(min(r, rect[3]) - max(l, rect[1]), min(t, rect[4]) - max(b, rect[2])) > 1 - EXACT_SLACK
-								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale)) then
+								or Unrounded(state, story, i, disc, rect, physicalWidth, physicalHeight, pixelScale, part)) then
 							return false
 						end
 					end
 				end
 				count = count + 1
 				local rect = rects[count]
-				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal, rect.anchor = l, b, r, t, key, i, disc, position.anchor
+				rect[1], rect[2], rect[3], rect[4], rect.key, rect.index, rect.medal, rect.anchor, rect.part = l, b, r, t, key, i, disc, position.anchor, part
 			end
 		end
 	end
@@ -2201,7 +2738,7 @@ function Layouts.ScaleLimit(physicalWidth, physicalHeight, preset, enabled, styl
 	end
 	style = STYLES[style] and style or style == nil and ns.HudStyle.Current() or "frames"
 	local signature = style .. (Layouts.ThirdBarFinished() and "finished" or "legacy") .. table.concat(flags) .. (enabled["meters.damage2"] and "2" or "") .. Layouts.ActionBarSignature(style)
-		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. table.concat({ Layouts.RaidCard(preset) }, "x")) .. Layouts.PartyScale(physicalWidth, physicalHeight)
+		.. (style == "medallions" and Layouts.CrestKey() or "raid" .. table.concat({ Layouts.RaidCard(preset) }, "x")) .. Layouts.PartyScale(physicalWidth, physicalHeight) .. Layouts.OwnSignature(preset, style, physicalWidth, physicalHeight)
 	local cached = limits[preset]
 	if cached and cached.width == physicalWidth and cached.height == physicalHeight and cached.signature == signature then
 		return cached.scale, cached.fits
