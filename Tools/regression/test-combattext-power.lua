@@ -104,6 +104,9 @@ CT.Hit(env, "player", "WOUND", "", 120, 1)
 local hit = CT.Shown(ns)[1]
 Gain("ENERGIZE", env.Secret(0), "MANA")
 assert(hit.live and not hit.retiring and CT.Shown(ns)[1] == hit, "a secret gain never displaces a real hit")
+Gain("ENERGIZE", 25, "MANA")
+assert(hit.retiring, "a real gain takes the one place the cap of 1 leaves, so the cap was in force")
+hit.eviction:GetScript("OnFinished")(hit.eviction, false)
 Clear()
 K.Options.Write("CombatText", "maxPerFrameMedallions", ns.Settings.defaults.maxPerFrameMedallions)
 
