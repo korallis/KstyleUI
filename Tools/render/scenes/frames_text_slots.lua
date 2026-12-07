@@ -1,11 +1,11 @@
--- frames_text_slots.lua: real default frames for base pixel comparisons, with optional extra text, unit-frame parity round 1, 2, 3a, 3b, 3c, 3d, 4a, 4b, 5 or 6 options through Options (RENDER_TOTEMS and RENDER_PORTRAIT set the totem and portrait sides, RENDER_POWER_DETACH the power bar's place, RENDER_CORNER round 6's crown corner), or (RENDER_AURA_BOTH=1) the target's Debuffs and buffs with timers under the icons, nudged by RENDER_AURA_TIMER_Y, with every row full and the target of target shown under RENDER_AURA_FULL=1.
+-- frames_text_slots.lua: real default frames for base pixel comparisons, with optional extra text, unit-frame parity round 1, 2, 3a, 3b, 3c, 3d, 4a, 4b, 5 or 6 options through Options (RENDER_TOTEMS and RENDER_PORTRAIT set the totem and portrait sides, RENDER_POWER_DETACH the power bar's place, RENDER_CORNER round 6's crown corner), or (RENDER_AURA_BOTH=1) the target's Debuffs and buffs with timers under the icons, nudged by RENDER_AURA_TIMER_Y, with every row full and the target of target shown under RENDER_AURA_FULL=1. RENDER_LAYOUT picks the layout (DPS by default). RENDER_FOCUS_POWER=1 makes the focus a friendly arcane mage at RENDER_FOCUS_MANA (default 2900) of 4400 mana with only its Power bar turned on; RENDER_FOCUS_FORM=plate, compact (a 30-unit plate), below or above (the card's bar detached) picks its form.
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Gallery = dofile("Tools/render/scenes/_gallery.lua")
 local Hud = dofile("Tools/render/scenes/hud.lua")
 return Common.Run(function()
 	local module = os.getenv("RENDER_PARITY_MODULE") or "UnitFrames"
 	local names = { UnitFrames = "unitframes", GroupFrames = "groupframes", Nameplates = "nameplates" }
-	local scene, ns = Hud.Module(assert(names[module]), { layout = "DPS", party = {
+	local scene, ns = Hud.Module(assert(names[module]), { layout = os.getenv("RENDER_LAYOUT") or "DPS", party = {
 		{ "Thaldren", "WARRIOR", 75, "TANK" }, { "Sylaen", "PRIEST", 80, "HEALER" },
 		{ "Brakka", "SHAMAN", 50, "DAMAGER" }, { "Lunara", "MAGE", 90, "DAMAGER" },
 	} })
@@ -281,6 +281,18 @@ return Common.Run(function()
 	if os.getenv("RENDER_PARITY_R5") == "1" and module == "UnitFrames" then
 		env.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 116)
 		env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	end
+	if os.getenv("RENDER_FOCUS_POWER") == "1" and module == "UnitFrames" then
+		local form = os.getenv("RENDER_FOCUS_FORM") or ""
+		K.Options.Get(module)
+		K.Options.Write(module, "focus.power", true)
+		if form == "plate" or form == "compact" then K.Options.Write(module, "focus.style", "plate") end
+		if form == "compact" then K.Layout.Set("unitframes.focus", "height", 30) end
+		if form == "below" or form == "above" then K.Options.Write(module, "focus.powerDetach", form:upper()) end
+		dofile("Tools/regression/unitframes_env.lua").SetUnit(env, "focus", { name = "Din", class = "MAGE", isPlayer = true, level = 54,
+			health = 3900, healthMax = 3900, power = tonumber(os.getenv("RENDER_FOCUS_MANA") or "") or 2900, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 })
+		env.FireEvent("PLAYER_FOCUS_CHANGED")
+		env.RunTimers()
 	end
 	Gallery.Ticks(dofile("Tools/regression/widget_env.lua"), env, 40)
 	assert(not Common.Errors(env, K), tostring(Common.Errors(env, K)))
