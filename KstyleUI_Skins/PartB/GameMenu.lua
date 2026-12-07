@@ -5,6 +5,8 @@ local K = KstyleUI
 local L = K.L
 local Kit = ns.PartBKit
 
+local KEY = "gameMenu"
+local ACTIVE = ns.Skins.StillOn(KEY)
 local TITLE_TOP = 6
 local TITLE_END = 16
 
@@ -26,7 +28,7 @@ end
 local function MenuButton(button)
 	if not K.Skin.IsSkinned(button, "Button") then
 		if Kit.Button(button) then
-			ns.Style.KeepButtonFont(button)
+			ns.Style.KeepButtonFont(button, ACTIVE)
 		end
 		return
 	end
@@ -87,7 +89,7 @@ local function Apply()
 end
 
 ns.Skins.Add({
-	key = "gameMenu",
+	key = KEY,
 	label = L["Game menu"],
 	help = L["Restyles the game menu that Escape opens."],
 	addon = "Blizzard_GameMenu",

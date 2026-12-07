@@ -228,15 +228,15 @@ local function MatchStateFonts(text, held)
 	button:SetDisabledFontObject(font)
 end
 
-function Style.KeepButtonFont(button)
+function Style.KeepButtonFont(button, active)
 	local text = button:GetFontString()
-	if type(text) ~= "table" or type(CreateFont) ~= "function" then
+	if type(text) ~= "table" or type(CreateFont) ~= "function" or not active() then
 		return
 	end
 	local held = stateFonts[text]
 	if not held then
 		stateFontCount = stateFontCount + 1
-		held = { button = button, font = CreateFont("KstyleUISkinButtonFont" .. stateFontCount) }
+		held = { button = button, font = CreateFont("KstyleUISkinButtonFont" .. stateFontCount), active = active }
 		stateFonts[text] = held
 	end
 	MatchStateFonts(text, held)
@@ -265,7 +265,7 @@ function Style.Text(text, role, colorName, size)
 		if section then text:SetTextColor(Tokens.Color("capsGold")) end
 	end
 	local held = stateFonts[text]
-	if held then
+	if held and held.active() then
 		MatchStateFonts(text, held)
 	end
 	return text
