@@ -25,13 +25,7 @@ local function HoverOff(button)
 	Hover(button, false)
 end
 
-local function MenuButton(button)
-	if not K.Skin.IsSkinned(button, "Button") then
-		if Kit.Button(button) then
-			ns.Style.KeepButtonFont(button, ACTIVE)
-		end
-		return
-	end
+local function Rehover(button)
 	button:HookScript("OnEnter", HoverOn)
 	button:HookScript("OnLeave", HoverOff)
 	local parts = K.Skin.Parts(button)
@@ -39,6 +33,15 @@ local function MenuButton(button)
 		parts.hoverT = 0
 		parts:Paint()
 	end
+end
+
+local function MenuButton(button)
+	if K.Skin.IsSkinned(button, "Button") then
+		Rehover(button)
+	elseif not Kit.Button(button) then
+		return
+	end
+	ns.Style.KeepButtonFont(button, ACTIVE)
 end
 
 local function SkinButtons(menu)
