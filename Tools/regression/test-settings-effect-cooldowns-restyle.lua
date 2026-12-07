@@ -10,7 +10,7 @@ local ICON_WIRED = { "gcd", "desaturate", "usable", "readyGlow", "procGlow" }
 local WIRED = {
 	essential = ICON_WIRED,
 	utility = ICON_WIRED,
-	bars = { "name", "timer", "reverse" },
+	bars = { "icon", "name", "timer", "reverse" },
 }
 
 -- HIDDEN: rows whose effect Blizzard's layout or Edit Mode owns on a restyled viewer (the module README gives each
@@ -21,7 +21,7 @@ local HIDDEN = {
 	essential = COOLDOWN_ROWS,
 	utility = COOLDOWN_ROWS,
 	buffs = { "spacing", "growth", "wrap", "inactive" },
-	bars = { "width", "spacing", "count", "growth", "orientation", "icon", "inactive" },
+	bars = { "width", "spacing", "count", "growth", "orientation", "inactive" },
 }
 local CHIP_ROWS = { "buffs.size", "buffs.columns", "buffs.rows" }
 
@@ -84,9 +84,10 @@ end
 -- Game(env) is the Cooldown Manager at login with the tracked buff 3001 and bar 4001 on the player. Each cooldown row
 -- holds three spells as Blizzard has drawn them: the first on its real cooldown (isOnActualCooldown, :993) and so
 -- greyed (RefreshIconDesaturation, :1195, which every refresh runs, :1259), the second unusable (RefreshIconColor,
--- :1204), sweeping the global cooldown and highlighted, and the third ready. Blizzard's texts start at
--- full alpha and its bars fill forward, as the template gives them; the stub would otherwise tell a value never set
--- from the same value set back.
+-- :1204), sweeping the global cooldown and highlighted, and the third ready. Each bar has the template's anchors
+-- (CooldownViewer.xml:252-256) and the bar content set when Blizzard acquired it. Blizzard's bar icons and texts
+-- start at full alpha and its bars fill forward, as the template gives them; the stub would otherwise tell a value
+-- never set from the same value set back.
 local function Game(env)
 	env.SetCallLog(false)
 	C.Game(env)
@@ -107,6 +108,9 @@ local function Game(env)
 		second:RefreshOverlayGlow(true)
 	end
 	for _, item in ipairs(env._viewers.BuffBarCooldownViewer._items) do
+		item.Bar:SetPoint("RIGHT", item, "RIGHT", 0, 0)
+		item:SetBarContent(C.BAR_CONTENT.IconAndName)
+		item.Icon:SetAlpha(1)
 		item.Bar.Name:SetAlpha(1)
 		item.Bar.Duration:SetAlpha(1)
 		item.Bar:SetReverseFill(false)
@@ -265,6 +269,34 @@ Follows(true, {
 	desaturate = true, quiet = true, usable = true, procGlow = true, gcd = true, gcdEnds = true, readyGlow = true, coolingGlow = false,
 	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = true, cooledQuiet = false, shortCooling = true,
 })
+
+-- A restyled bar with Icon off draws as Blizzard's own Name Only content does (CooldownViewer.lua:1527-1530): the
+-- icon gone (faded) and the bar's left end at the icon's left, also after Blizzard sets the bar content again, on
+-- plain bars and on thin lines; with Icon on, Blizzard's anchor after the icon comes back.
+local function BarLeft(bar)
+	for i = 1, bar:GetNumPoints() do
+		local point, relative, relativePoint, x = bar:GetPoint(i)
+		if point == "LEFT" or point == "TOPLEFT" then
+			return point .. ">" .. tostring(relative and relative:GetObjectType()) .. ":" .. relativePoint .. ":" .. string.format("%.1f", x)
+		end
+	end
+	return "none"
+end
+for _, form in ipairs(FORMS) do
+	local env, K = Boot(Effect.FreshSaved({ HudStyle = { style = "medallions" }, Cooldowns = { enabled = true, path = "reskin", bars = form.bars } }))
+	local item = env._viewers.BuffBarCooldownViewer._items[1]
+	local before = BarLeft(item.Bar)
+	K.Options.Write(MODULE, "bars.icon", false)
+	Tick(env)
+	item:SetBarContent(C.BAR_CONTENT.IconAndName)
+	local label = form.label .. " with Icon off after Blizzard sets the bar content"
+	Expect(label, "icon alpha", tostring(item.Icon:GetAlpha()), "0")
+	Expect(label, "bar left", BarLeft(item.Bar), form.bars.line and "TOPLEFT>Frame:TOPLEFT:0.0" or "LEFT>Frame:LEFT:0.0")
+	K.Options.Write(MODULE, "bars.icon", true)
+	Tick(env)
+	Expect(form.label .. " with Icon on again", "bar left", BarLeft(item.Bar), before)
+	Expect(form.label .. " with Icon on again", "icon alpha", tostring(item.Icon:GetAlpha()), "1")
+end
 
 Effect.Print(results)
 Effect.Assert(results, problems)
