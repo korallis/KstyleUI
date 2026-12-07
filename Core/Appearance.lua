@@ -466,7 +466,7 @@ function Appearance.Schema()
 		{ "number", L["Number font"], L["Counts, keybinds and values."] },
 		{ "time", L["Time font"], L["Clocks and other times."] },
 		{ "timer", L["Timer font"], L["Aura and cooldown timers."] },
-		{ "world", L["World text font"], L["Text drawn in the game world, such as plate casts."] },
+		{ "world", L["World text font"], L["The game's numbers over targets, once Combat Text's KstyleUI font for world numbers is on."] },
 	}
 
 	local classNames = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE")
