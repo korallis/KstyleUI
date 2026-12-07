@@ -1,0 +1,516 @@
+-- settings_effect_lib.lua: proves that each settings row changes what the player sees, live, wherever the row shows.
+--
+--   local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+--   local result = Effect.Judge({
+--     module = "CombatText", label = "CombatText under Medallions",
+--     boot = function(saved) ... return env, K end,     -- a fresh load from saved data (nil: first run)
+--     context = function(env, K) ... end,              -- puts the HUD style, form or state in place
+--     show = function(env, K) ... end,                 -- what the player does to put the family on screen
+--     control = "missColor",                           -- a sibling that already works
+--     keys = { "damageColor", "critTint" },            -- or match = function(key, row) -> true
+--   })
+--   Effect.Assert(result)
+--
+-- Judge boots once, applies the context and the show, then for each row of the family that shows and is enabled:
+-- writes each test value through K.Options.Write (the player's own path, no reload), runs the timers, replays the
+-- show, and compares the resolved state of every visible frame and region (shown, scale, size, alpha, points, the
+-- stored state of its setters, its resolved font and its animations) with the state before the write. It never
+-- counts calls: modules re-apply unchanged values. A write that changes nothing is dead in that context. Writing
+-- the original value back must give the original state (it switches back live). One value per row is also saved,
+-- loaded fresh and shown: that state must match the live one, or the row only works after a reload.
+--
+-- The control row is judged first in every context. If it changes nothing, the show never reached the family and
+-- the context fails as unreached, never as dead (the positive-control rule, AGENTS.md #1140).
+local CoreEnv = dofile("Tools/regression/core_env.lua")
+
+local Effect = {}
+
+local format, concat, sort = string.format, table.concat, table.sort
+
+local function Number(value)
+	if value ~= value then return "nan" end
+	if value == math.huge or value == -math.huge then return tostring(value) end
+	local text = format("%.3f", value)
+	return text == "-0.000" and "0.000" or text
+end
+
+-- Label(object, labels) -> the object's name, or its nearest named ancestor's name followed by the types below it.
+-- It carries no sibling index, so the same object reads the same in two loads that created frames in another order.
+local function Label(object, labels)
+	local known = labels[object]
+	if known then return known end
+	local name = rawget(object, "_name")
+	local text
+	if type(name) == "string" then
+		text = name
+	else
+		local parent = rawget(object, "_parent")
+		text = (parent and Label(parent, labels) .. ">" or "") .. tostring(rawget(object, "_type"))
+	end
+	labels[object] = text
+	return text
+end
+
+local function Value(env, value, labels, depth)
+	local kind = type(value)
+	if kind == "number" then return Number(value) end
+	if kind == "string" then return format("%q", value) end
+	if kind == "boolean" or kind == "nil" then return tostring(value) end
+	if kind ~= "table" then return kind end
+	if env.issecretvalue(value) then return "secret" end
+	if rawget(value, "_type") then return "<" .. Label(value, labels) .. ">" end
+	if depth > 3 then return "{...}" end
+	local count = rawget(value, "n")
+	local parts = {}
+	if type(count) == "number" then
+		for i = 1, count do parts[i] = Value(env, value[i], labels, depth + 1) end
+		return "(" .. concat(parts, ",") .. ")"
+	end
+	local keys = {}
+	for key in pairs(value) do keys[#keys + 1] = key end
+	sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+	for i, key in ipairs(keys) do parts[i] = tostring(key) .. "=" .. Value(env, value[key], labels, depth + 1) end
+	return "{" .. concat(parts, ",") .. "}"
+end
+
+-- The stub keeps each setter's last arguments, so a pooled font string that showed formatted text and then plain text
+-- holds both. The game shows only the last, so a line reads the resolved text and font instead of these fields.
+local RESOLVED = { Text = true, FormattedText = true, Font = true, FontObject = true }
+
+local function StateText(env, state, labels, skip)
+	local fields = {}
+	for field in pairs(state) do
+		if not (skip and skip[field]) then fields[#fields + 1] = field end
+	end
+	sort(fields)
+	local parts = {}
+	for i, field in ipairs(fields) do parts[i] = field .. "=" .. Value(env, state[field], labels, 1) end
+	return concat(parts, ";")
+end
+
+local function Animations(env, object, labels)
+	local groups = rawget(object, "_groups")
+	if not groups then return "" end
+	local parts = {}
+	for _, group in ipairs(groups) do
+		local anims = {}
+		for i, anim in ipairs(rawget(group, "_anims") or {}) do
+			anims[i] = tostring(rawget(anim, "_type")) .. "[" .. StateText(env, anim._state, labels) .. "]"
+		end
+		parts[#parts + 1] = "group[" .. StateText(env, group._state, labels) .. "|" .. concat(anims, "|") .. "]"
+	end
+	return concat(parts, ";")
+end
+
+-- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
+local function Line(env, object, labels)
+	local points = {}
+	for i, point in ipairs(object._points) do points[i] = Value(env, point, labels, 1) end
+	local text = object._type == "FontString"
+	local parts = {
+		Label(object, labels),
+		"scale=" .. Number(object._scale),
+		"size=" .. Value(env, rawget(object, "_width"), labels, 1) .. "x" .. Value(env, rawget(object, "_height"), labels, 1),
+		"alpha=" .. Value(env, rawget(object, "_alpha"), labels, 1),
+		"points=" .. concat(points, ","),
+		"state=" .. StateText(env, object._state, labels, text and RESOLVED),
+	}
+	if text then
+		parts[#parts + 1] = "text=" .. Value(env, rawget(object, "_lastText"), labels, 1)
+		parts[#parts + 1] = "font=" .. Value(env, { n = 3, object:GetFont() }, labels, 1)
+	end
+	parts[#parts + 1] = Animations(env, object, labels)
+	return concat(parts, " ")
+end
+
+local kept = setmetatable({}, { __mode = "k" })
+
+-- Snapshot(env, observe) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars a stub
+-- keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
+function Effect.Snapshot(env, observe)
+	local lines, labels = {}, {}
+	local function add(line)
+		lines[line] = (lines[line] or 0) + 1
+	end
+	for _, line in ipairs(kept[env] or {}) do add(line) end
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() then
+			add(Line(env, frame, labels))
+			for _, region in ipairs(frame._regions) do
+				if region._shown then add(Line(env, region, labels)) end
+			end
+		end
+	end
+	local cvars = rawget(env, "_cvars")
+	if type(cvars) == "table" then
+		local names = {}
+		for name in pairs(cvars) do names[#names + 1] = name end
+		sort(names)
+		for _, name in ipairs(names) do add("cvar " .. name .. "=" .. tostring(cvars[name])) end
+	end
+	for _, line in ipairs(observe and observe(env) or {}) do add("observed " .. line) end
+	return { lines = lines }
+end
+
+-- Mismatch(a, b, limit, sides) -> the lines one snapshot holds more often than the other, at most limit of them, and
+-- the whole count. Lines carry no sibling index, so pooled frames that swapped places compare equal.
+function Effect.Mismatch(a, b, limit, sides)
+	sides = sides or { "live only:", "reload only:" }
+	local out, count = {}, 0
+	local function walk(from, to, side)
+		for line, n in pairs(from.lines) do
+			if (to.lines[line] or 0) < n then
+				count = count + 1
+				if #out < (limit or 4) then out[#out + 1] = side .. " " .. line:sub(1, 240) end
+			end
+		end
+	end
+	walk(a, b, sides[1])
+	walk(b, a, sides[2])
+	sort(out)
+	return out, count
+end
+
+-- Rows(K, module) -> the schema's value rows in order, order-row children included, each with the header levels above
+-- it, so Shown can prune a section the way the settings window does (KstyleUI_Options/Model.lua Visible).
+function Effect.Rows(K, module)
+	local out, headers = {}, {}
+	local function walk(list)
+		for _, row in ipairs(list or {}) do
+			if row.type == "header" then
+				local level = row.level or 1
+				for i = #headers, 1, -1 do
+					if headers[i].level >= level then headers[i] = nil end
+				end
+				headers[#headers + 1] = { level = level, row = row }
+			elseif row.type ~= "note" and row.key then
+				local above = {}
+				for i, header in ipairs(headers) do above[i] = header.row end
+				out[#out + 1] = { row = row, headers = above }
+				if row.type == "order" then
+					for _, option in ipairs(row.options) do walk(option.rows) end
+				end
+			end
+		end
+	end
+	walk(K.Options.Get(module))
+	return out
+end
+
+local function Passes(fn, settings)
+	if not fn then return true end
+	local ok, result = pcall(fn, settings)
+	return ok and result and true or false
+end
+
+-- Shown(K, module, entry) -> "shown", "hidden" or "disabled", as the settings window would draw the row now.
+function Effect.Shown(K, module, entry)
+	local settings = K.Store.Module(module)
+	for _, header in ipairs(entry.headers) do
+		if not Passes(header.showWhen, settings) then return "hidden" end
+	end
+	if not Passes(entry.row.showWhen, settings) then return "hidden" end
+	if entry.row.disabled or (entry.row.disableWhen and Passes(entry.row.disableWhen, settings)) then return "disabled" end
+	return "shown"
+end
+
+local function Options(row)
+	local options = row.options
+	if type(options) == "function" then options = options() end
+	return type(options) == "table" and options or {}
+end
+
+local function Same(a, b)
+	return CoreEnv.DeepEqual(a, b) == true
+end
+Effect.Equal = Same
+
+local COLOURS = { { r = 1, g = 0, b = 0 }, { r = 0.1, g = 0.3, b = 1 } }
+
+-- Values(row, current) -> the values a player can pick that differ from the current one: both ends of a slider, two
+-- colours far apart, every other choice (the first, middle and last of a list longer than four), and the other side of
+-- a toggle.
+function Effect.Values(row, current)
+	local out = {}
+	local function add(value)
+		if value ~= nil and not Same(value, current) then
+			for _, seen in ipairs(out) do
+				if Same(seen, value) then return end
+			end
+			out[#out + 1] = value
+		end
+	end
+	local kind = row.type
+	if kind == "toggle" then
+		add(not current)
+	elseif kind == "slider" then
+		add(row.min)
+		add(row.max)
+	elseif kind == "color" then
+		for _, colour in ipairs(COLOURS) do
+			local value = { r = colour.r, g = colour.g, b = colour.b }
+			if type(current) == "table" and current.a ~= nil then value.a = current.a end
+			add(value)
+		end
+	elseif kind == "text" then
+		add("Effect probe")
+	else
+		local options = Options(row)
+		local picks = #options > 4 and { options[1], options[math.floor((#options + 1) / 2)], options[#options] } or options
+		for _, option in ipairs(picks) do add(option.value) end
+	end
+	return out
+end
+
+-- A slider's ends, a colour, a toggle and a text each draw something of their own, so every value tried must change
+-- the screen. In a list of choices one may match what the current one draws (a shadow the outline already hides), so
+-- the row acts when any choice does. A spec's extra values are strict too.
+local STRICT = { slider = true, color = true, toggle = true, text = true }
+
+local function ValueText(value)
+	if type(value) == "table" and value.r then
+		return format("{%.2f,%.2f,%.2f}", value.r, value.g, value.b)
+	end
+	return tostring(value)
+end
+
+-- FreshSaved(profile) -> KstyleUIDB for a player who has finished the first-run setup, so its window does not cover the
+-- HUD, with profile's sections ({ HudStyle = { style = "frames" } }) saved, as a player who chose them before logging in.
+function Effect.FreshSaved(profile)
+	return { version = 2, profiles = { Default = CoreEnv.DeepCopy(profile or {}) }, characters = {}, layouts = {},
+		account = { setupSeen = true }, devlog = {} }
+end
+
+-- Saved(env, K) -> KstyleUIDB as the game would write it at logout, without touching the live load.
+function Effect.Saved(env, K)
+	local saved = CoreEnv.DeepCopy(env.KstyleUIDB)
+	for name, profile in pairs(saved.profiles or {}) do saved.profiles[name] = K.Store.WithoutDefaults(profile) end
+	return saved
+end
+
+-- Keep(env, round) keeps what is visible now as one round of a show that plays in rounds, such as numbers that a
+-- per-frame cap would push off screen before the last round; the next snapshot includes every round kept.
+function Effect.Keep(env, round)
+	local list = kept[env] or {}
+	kept[env] = list
+	local now = Effect.Snapshot(env)
+	kept[env] = list
+	for line, count in pairs(now.lines) do
+		if not line:find("^round ") then
+			for _ = 1, count do list[#list + 1] = "round " .. round .. ": " .. line end
+		end
+	end
+end
+
+local function Settle(env, K, spec)
+	env.RunTimers()
+	kept[env] = nil
+	if spec.show then spec.show(env, K) end
+	env.RunTimers()
+end
+
+local function Look(env, spec)
+	return Effect.Snapshot(env, spec.observe)
+end
+
+-- Judge(spec) -> result: the row verdicts of one family in one context. spec fields:
+--   module, label, boot(saved) -> env, K; context(env, K) and show(env, K), both optional
+--   profile  optional saved sections the context loads with, such as the HUD style, so the context is a player's saved
+--            choice rather than a live switch
+--   control  the key of a sibling row that already works
+--   keys     the family's keys, or match(key, row) -> true for each row of the family
+--   values   optional (row, current, key) -> the values to try, defaulting to Effect.Values
+--   extra    optional (key, row, current) -> more values to try, such as the other HUD style's default; each is
+--            written even when it equals the stored value, because the frames may draw something else for it
+--   observe  optional (env) -> lines for effects no frame shows, such as a global the module sets
+--   combat   true for rows that move secure frames: the first value is written in combat lockdown, must raise
+--            nothing, and must reach the out-of-combat result once combat ends
+--   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
+function Effect.Judge(spec)
+	local env, K = spec.boot(Effect.FreshSaved(spec.profile))
+	if spec.context then spec.context(env, K) end
+	Settle(env, K, spec)
+	local result = { label = spec.label, module = spec.module, rows = {}, problems = {}, keys = {} }
+	local entries, byKey = {}, {}
+	for _, entry in ipairs(Effect.Rows(K, spec.module)) do byKey[entry.row.key] = entry end
+	local wanted = {}
+	if spec.keys then
+		for _, key in ipairs(spec.keys) do
+			wanted[key] = true
+			if not byKey[key] then result.problems[#result.problems + 1] = spec.label .. ": " .. key .. " has no settings row" end
+		end
+	end
+	for _, entry in ipairs(Effect.Rows(K, spec.module)) do
+		local key = entry.row.key
+		if key ~= spec.control and (wanted[key] or (spec.match and spec.match(key, entry.row))) then
+			entries[#entries + 1] = entry
+		end
+	end
+	local function problem(text) result.problems[#result.problems + 1] = spec.label .. ": " .. text end
+
+	local function TryValue(entry, value, base)
+		local key = entry.row.key
+		K.Options.Write(spec.module, key, value)
+		Settle(env, K, spec)
+		local after = Look(env, spec)
+		local changes, count = Effect.Mismatch(base, after, 4, { "before:", "after:" })
+		return after, changes, count
+	end
+
+	local function InCombat(entry, value, after, original, base)
+		local key, errors = entry.row.key, #env._errors
+		K.Options.Write(spec.module, key, original)
+		Settle(env, K, spec)
+		env.SetCombat(true)
+		K.Options.Write(spec.module, key, value)
+		Settle(env, K, spec)
+		env.SetCombat(false)
+		Settle(env, K, spec)
+		if #env._errors > errors then
+			problem(key .. " = " .. ValueText(value) .. " written in combat raised: " .. tostring(env._errors[errors + 1]))
+		end
+		local lines, count = Effect.Mismatch(after, Look(env, spec))
+		if count > 0 then
+			problem(key .. " = " .. ValueText(value) .. " written in combat does not reach the same result once combat ends: "
+				.. concat(lines, " || "))
+		end
+	end
+
+	local function Restore(entry, original, base)
+		K.Options.Write(spec.module, entry.row.key, original)
+		Settle(env, K, spec)
+		local back = Look(env, spec)
+		local changes, count = Effect.Mismatch(base, back, 4, { "first:", "now:" })
+		if count > 0 then
+			problem(entry.row.key .. " does not switch back live to " .. ValueText(original) .. "; " .. count
+				.. " lines still differ: " .. concat(changes, " || "))
+		end
+	end
+
+	local function Fresh()
+		local fresh, kit = spec.boot(Effect.Saved(env, K))
+		Settle(fresh, kit, spec)
+		return Look(fresh, spec)
+	end
+
+	local baseline = spec.reload ~= false and Effect.Mismatch(Look(env, spec), Fresh(), 8)
+	if baseline and #baseline > 0 then
+		problem("the context itself draws differently after a reload than live, before any row is written: " .. concat(baseline, " || "))
+	end
+
+	local function Reload(entry, value, live)
+		local lines, count = Effect.Mismatch(live, Fresh())
+		if count > 0 then
+			problem(entry.row.key .. " = " .. ValueText(value) .. " draws differently after a reload than live (" .. count
+				.. " lines): " .. concat(lines, " || "))
+		end
+		return count == 0
+	end
+
+	local function Judge(entry)
+		local key = entry.row.key
+		local verdict = { key = key, context = spec.label, values = {} }
+		local shown = Effect.Shown(K, spec.module, entry)
+		verdict.shown = shown
+		if shown ~= "shown" then return verdict end
+		local original = K.Options.Copy(K.Options.Read(spec.module, key))
+		local values = (spec.values or Effect.Values)(entry.row, original, key)
+		local regular = #values
+		for _, value in ipairs(spec.extra and spec.extra(key, entry.row, original) or {}) do values[#values + 1] = value end
+		local base = Look(env, spec)
+		local strict = STRICT[entry.row.type]
+		if #values == 0 then problem(key .. " offers no value other than its current one to try") end
+		local changed = false
+		for i, value in ipairs(values) do
+			local after, changes, count = TryValue(entry, value, base)
+			verdict.values[#verdict.values + 1] = { value = ValueText(value), changed = count, sample = changes[1] }
+			if count == 0 and (strict or i > regular) then
+				verdict.dead = verdict.dead or ValueText(value)
+			elseif count > 0 and not changed then
+				changed = true
+				if spec.reload ~= false then verdict.live = Reload(entry, value, after) end
+				if spec.combat then InCombat(entry, value, after, original, base) end
+			end
+			Restore(entry, original, base)
+		end
+		if not changed and #values > 0 then verdict.dead = verdict.dead or ValueText(values[1]) end
+		verdict.acts = changed and not verdict.dead
+		return verdict
+	end
+
+	local controlEntry = spec.control and byKey[spec.control]
+	if spec.control and not controlEntry then
+		problem("the control " .. spec.control .. " has no settings row")
+	elseif controlEntry then
+		local control = Judge(controlEntry)
+		result.control = control
+		if control.shown ~= "shown" then
+			problem("the control " .. spec.control .. " is " .. control.shown .. " in this context")
+		elseif not control.acts then
+			result.unreached = true
+			problem("unreached: the control " .. spec.control .. " changed nothing, so the show never put the family on screen")
+		end
+	end
+	if not result.unreached then
+		for _, entry in ipairs(entries) do
+			local verdict = Judge(entry)
+			result.rows[#result.rows + 1] = verdict
+			result.keys[verdict.key] = verdict
+			if verdict.dead then
+				problem(verdict.key .. " is dead: writing " .. verdict.dead .. " changed nothing on screen")
+			end
+		end
+	end
+	if #env._errors > 0 then problem("raised: " .. tostring(env._errors[1])) end
+	result.env, result.K = env, K
+	return result
+end
+
+-- Covered(results, keys) -> problems for each key that no context judged while its row showed.
+function Effect.Covered(results, keys)
+	local problems = {}
+	for _, key in ipairs(keys) do
+		local judged = false
+		for _, result in ipairs(results) do
+			local verdict = result.keys[key]
+			judged = judged or (verdict and verdict.shown == "shown" and verdict.acts)
+		end
+		if not judged then problems[#problems + 1] = key .. " was never shown and judged in any context" end
+	end
+	return problems
+end
+
+-- Assert(results, extra) fails with every problem at once, so one run names every dead row.
+function Effect.Assert(results, extra)
+	local problems = {}
+	for _, result in ipairs(results) do
+		for _, text in ipairs(result.problems) do problems[#problems + 1] = text end
+	end
+	for _, text in ipairs(extra or {}) do problems[#problems + 1] = text end
+	if #problems > 0 then
+		error(#problems .. " settings problems:\n  " .. concat(problems, "\n  "), 0)
+	end
+end
+
+-- Print(results) prints Report's lines when EFFECT_REPORT is set, for the result file; a normal run stays quiet.
+function Effect.Print(results)
+	if os.getenv("EFFECT_REPORT") then
+		for _, line in ipairs(Effect.Report(results)) do print(line) end
+	end
+end
+
+-- Report(results) -> one line per judged row: key, context, verdict and the values tried, for the result file.
+function Effect.Report(results)
+	local out = {}
+	for _, result in ipairs(results) do
+		for _, verdict in ipairs(result.rows) do
+			local tried = {}
+			for i, v in ipairs(verdict.values) do tried[i] = v.value .. ":" .. v.changed end
+			out[#out + 1] = format("%s | %s | %s | %s", verdict.key, result.label,
+				verdict.shown ~= "shown" and verdict.shown or (verdict.acts and "acts" or "dead"), concat(tried, " "))
+		end
+	end
+	return out
+end
+
+return Effect
