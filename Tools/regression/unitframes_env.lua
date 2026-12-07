@@ -877,13 +877,14 @@ function U.EffectBoot(saved)
 	return env, K
 end
 
--- Unseen(env, object) -> true when object or a frame above it is faded to alpha 0, so the game draws none of it: the
--- settings effect checker's unseen field (settings_effect_lib.lua) for every unit frames family.
-function U.Unseen(_, object)
-	local node = object
-	while node do
-		if rawget(node, "_alpha") == 0 then return true end
-		node = rawget(node, "_parent")
+-- Faded(object) -> true when object is at alpha 0, or under a frame at alpha 0 with nothing between that ignores its
+-- parent's alpha, so the game draws none of it: the rule the settings effect checker's resolved reading applies to
+-- frames (settings_effect_lib.lua), here for the aura containers ObserveAuras reads.
+local function Faded(object)
+	while object do
+		if rawget(object, "_alpha") == 0 then return true end
+		if rawget(object, "_ignoreParentAlpha") then return false end
+		object = rawget(object, "_parent")
 	end
 	return false
 end
@@ -904,7 +905,7 @@ end
 function U.ObserveAuras(env)
 	local lines = {}
 	for _, c in ipairs(env._containers) do
-		if c:IsVisible() and not U.Unseen(env, c) then
+		if c:IsVisible() and not Faded(c) then
 			local groups = {}
 			for i, key in ipairs(c._order) do
 				local g = c._groups[key]
@@ -918,10 +919,12 @@ function U.ObserveAuras(env)
 	return lines
 end
 
--- EffectJudge(Effect, results, spec) judges spec with EffectBoot, adds a problem for an anchoring call the game blocks
--- in lockdown, and keeps only the verdicts in results, so a long sweep holds one load in memory at a time.
+-- EffectJudge(Effect, results, spec) judges spec with EffectBoot, read as the game draws it (the checker's resolved
+-- reading: anchors with the game's defaults, the alpha a frame ends with, nothing at alpha 0, sizes its anchors fix and
+-- empty frames left out), adds a problem for an anchoring call the game blocks in lockdown, and keeps only the verdicts
+-- in results, so a long sweep holds one load in memory at a time.
 function U.EffectJudge(Effect, results, spec)
-	spec.boot, spec.unseen = spec.boot or U.EffectBoot, spec.unseen or U.Unseen
+	spec.boot, spec.resolved = spec.boot or U.EffectBoot, true
 	local result = Effect.Judge(spec)
 	local first = result.env._blockedAnchors[1]
 	if first then
