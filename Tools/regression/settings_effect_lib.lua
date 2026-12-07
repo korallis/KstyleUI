@@ -77,25 +77,6 @@ end
 -- holds both. The game shows only the last, so a line reads the resolved text and font instead of these fields.
 local RESOLVED = { Text = true, FormattedText = true, Font = true, FontObject = true }
 
--- A spec's resolved option reads two more things as the game resolves them. A pooled frame keeps an alpha setter's last
--- arguments from the unit it showed before (the range fade's SetAlphaFromBoolean beside your frame's SetAlpha), so the
--- line reads the alpha the frame ends with (its alpha= field) instead, revealed where it is secret: the game draws the
--- alpha a secret range check picks, it only hides it from Lua. The first-show replay (Widgets.Reanchor) passes a point's
--- offsets as nil where a plain SetPoint leaves them out, so a point drops its trailing nils.
-local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
-local TEXT_AND_ALPHA = {}
-for field in pairs(RESOLVED) do TEXT_AND_ALPHA[field] = true end
-for field in pairs(ALPHA_SETTERS) do TEXT_AND_ALPHA[field] = true end
-
-local function Trimmed(point)
-	local n = point.n
-	while n > 0 and point[n] == nil do n = n - 1 end
-	if n == point.n then return point end
-	local out = { n = n }
-	for i = 1, n do out[i] = point[i] end
-	return out
-end
-
 local function StateText(env, state, labels, skip)
 	local fields = {}
 	for field in pairs(state) do
@@ -121,12 +102,49 @@ local function Animations(env, object, labels)
 	return concat(parts, ";")
 end
 
--- Line(env, object, labels, resolved) -> one line that holds everything the player can see of a visible object.
-local function Line(env, object, labels, resolved)
+-- A load booted for a spec with resolved = true reads what the game draws, where the stub keeps more than it:
+--   anchors: an omitted offset is 0 and an omitted relative point is the point itself, so SetPoint("TOP", f, "TOP")
+--     and the same anchor replayed from the stub's GetPoint as SetPoint("TOP", f, "TOP", nil, nil) read alike;
+--   alpha: a pooled frame keeps the last arguments of each alpha setter from the unit it showed before (a range fade's
+--     SetAlphaFromBoolean beside a later SetAlpha), so the line reads the alpha the frame ends with, revealed where it
+--     is secret: the game draws the alpha a secret check picks, it only hides it from Lua;
+--   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
+--     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
+--     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
+--     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them.
+local drawn = setmetatable({}, { __mode = "k" })
+local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
+local DRAWN_TEXT = {}
+for field in pairs(RESOLVED) do DRAWN_TEXT[field] = true end
+for field in pairs(ALPHA_SETTERS) do DRAWN_TEXT[field] = true end
+
+local function Anchor(point)
+	if type(point[2]) == "number" then
+		local n = point.n or #point
+		while n > 0 and point[n] == nil do n = n - 1 end
+		local out = { n = n }
+		for i = 1, n do out[i] = point[i] end
+		return out
+	end
+	return { n = 5, point[1], point[2], point[3] or point[1], point[4] or 0, point[5] or 0 }
+end
+
+local function Unseen(object)
+	while object do
+		if rawget(object, "_alpha") == 0 then return true end
+		if rawget(object, "_ignoreParentAlpha") then return false end
+		object = object._parent
+	end
+	return false
+end
+
+-- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
+local function Line(env, object, labels)
+	local resolved = drawn[env]
 	local points = {}
-	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Trimmed(point) or point, labels, 1) end
+	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
 	local text = object._type == "FontString"
-	local skip = text and (resolved and TEXT_AND_ALPHA or RESOLVED) or resolved and ALPHA_SETTERS or nil
+	local skip = text and (resolved and DRAWN_TEXT or RESOLVED) or resolved and ALPHA_SETTERS or nil
 	local alpha = rawget(object, "_alpha")
 	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
 	local parts = {
@@ -147,20 +165,20 @@ end
 
 local kept = setmetatable({}, { __mode = "k" })
 
--- Snapshot(env, observe, resolved) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars
--- a stub keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept;
--- resolved reads alpha and points as the game resolves them (ALPHA_SETTERS above).
-function Effect.Snapshot(env, observe, resolved)
+-- Snapshot(env, observe) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars a stub
+-- keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
+function Effect.Snapshot(env, observe)
 	local lines, labels = {}, {}
 	local function add(line)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
+	local resolved = drawn[env]
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			add(Line(env, frame, labels, resolved))
+			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then add(Line(env, frame, labels)) end
 			for _, region in ipairs(frame._regions) do
-				if region._shown then add(Line(env, region, labels, resolved)) end
+				if region._shown and not (resolved and Unseen(region)) then add(Line(env, region, labels)) end
 			end
 		end
 	end
@@ -333,7 +351,7 @@ local function Settle(env, K, spec)
 end
 
 local function Look(env, spec)
-	return Effect.Snapshot(env, spec.observe, spec.resolved)
+	return Effect.Snapshot(env, spec.observe)
 end
 
 -- Judge(spec) -> result: the row verdicts of one family in one context. spec fields:
@@ -349,10 +367,16 @@ end
 --   combat   true for rows that move secure frames: the first value is written in combat lockdown, must raise
 --            nothing, and must reach the out-of-combat result once combat ends
 --   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
---   resolved optional true: lines read a frame's alpha and points as the game resolves them, for a show whose pooled
---            frames swap units, such as a re-sorted group header (ALPHA_SETTERS above)
+--   resolved true to read every snapshot of this spec's loads, rounds Keep keeps included, as the game draws it:
+--            anchors with the game's defaults, the alpha a frame ends with, and nothing the game draws nothing of
+--            (see drawn above). Use it where the stub keeps more than the game shows, and say which rule in the test.
 function Effect.Judge(spec)
-	local env, K = spec.boot(Effect.FreshSaved(spec.profile))
+	local function Boot(saved)
+		local booted, kit = spec.boot(saved)
+		drawn[booted] = spec.resolved == true or nil
+		return booted, kit
+	end
+	local env, K = Boot(Effect.FreshSaved(spec.profile))
 	if spec.context then spec.context(env, K) end
 	Settle(env, K, spec)
 	local result = { label = spec.label, module = spec.module, rows = {}, problems = {}, keys = {} }
@@ -413,7 +437,7 @@ function Effect.Judge(spec)
 	end
 
 	local function Fresh()
-		local fresh, kit = spec.boot(Effect.Saved(env, K))
+		local fresh, kit = Boot(Effect.Saved(env, K))
 		Settle(fresh, kit, spec)
 		return Look(fresh, spec)
 	end
