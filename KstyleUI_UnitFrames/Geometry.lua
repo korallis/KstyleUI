@@ -23,6 +23,7 @@ local NAME_EXTRA = 3
 local ROW_SHARE = 0.85
 local GLYPH_SHARE = 0.7
 local DETAIL_SHARE = 0.85
+local ROW_DETAIL_EM = 6.4
 local FULL_MIN_HEIGHT = 36
 local BADGE_MIN = 14
 local SHAPE = {
@@ -190,7 +191,7 @@ local function Full(out, s, scale, height)
 		local rest = max(0, right - left)
 		local half = max(0, (rest - TEXT_GAP) / 2)
 		local detailSize = healthSize * DETAIL_SHARE
-		local besideBar = powerText and not (detail and half < Format.ColumnWidth("currentMax", detailSize, nil, s.healthValues))
+		local besideBar = powerText and not (detail and half < ROW_DETAIL_EM * detailSize)
 		if detail then
 			local w = besideBar and half or rest
 			out.healthSub = TextRow(right - w, w, rowY, rowH, detailSize, height)

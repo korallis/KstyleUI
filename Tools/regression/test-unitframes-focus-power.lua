@@ -1,4 +1,4 @@
--- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame (A2), with neither the number nor a health detail beside it cut off at 66% or full mana (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
+-- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame (A2), with neither the number nor a health detail beside it cut off at 66%, at full mana or beside 9.9K / 9.9K health (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local D = dofile("Tools/regression/databars_env.lua")
 local W = U.W
@@ -7,6 +7,9 @@ local MAGE = { name = "Din", class = "MAGE", isPlayer = true, level = 54, health
 	power = 2900, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 }
 local WARRIOR = { name = "Baine", class = "WARRIOR", isPlayer = true, level = 54, health = 5200, healthMax = 5200,
 	power = 0, powerMax = 100, powerType = 1, powerToken = "RAGE", reaction = 5 }
+-- The longest four-digit pool's current and max, 9.9K / 9.9K.
+local STOUT = { name = "Din", class = "MAGE", isPlayer = true, level = 60, health = 9900, healthMax = 9900,
+	power = 4400, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 }
 local DRUID = { name = "Fennick", class = "DRUID", isPlayer = true, level = 54, health = 4100, healthMax = 4100,
 	power = 3300, powerMax = 4000, powerType = 0, powerToken = "MANA", reaction = 5 }
 
@@ -105,6 +108,8 @@ for _, f in ipairs(FORMS) do
 	Power(env, 4400)
 	Reads(env, view, what .. " at full mana", 4400, 4400, "100%")
 	Uncut(env, view, what .. " at full mana")
+	Focus(env, STOUT)
+	Uncut(env, view, what .. " with 9.9K health")
 	NoErrors(env, K, what)
 end
 
