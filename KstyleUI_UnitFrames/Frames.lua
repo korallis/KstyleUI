@@ -236,77 +236,118 @@ local function RefreshKind(kind, instant)
 	ns.CastBars.Refresh(kind)
 end
 
-local OWN_TOOLTIP = { "SetUnit", "Show", "IsOwned", "FadeOut" }
-local OWN_PATH_GONE = "unit frame tooltips are Blizzard's own, with its right-click line"
-local NATIVE_ENTER_GONE = "unit frames show no tooltip"
-local NATIVE_LEAVE_GONE = "a unit frame tooltip Blizzard opened stays until another tooltip replaces it"
+local DRAW_METHODS = { "SetUnit", "Show" }
 
 local loggedMissing = {}
-local function LogMissing(name, consequence)
-	if not loggedMissing[name] then
-		loggedMissing[name] = true
-		Log(name .. " is missing; " .. consequence)
+local function LogMissing(names, consequence)
+	if not names then
+		return
 	end
-end
-
-local function MissingOwnNeed()
-	if type(GameTooltip_SetDefaultAnchor) ~= "function" then
-		return "GameTooltip_SetDefaultAnchor"
-	end
-	if type(GameTooltip) ~= "table" then
-		return "GameTooltip"
-	end
-	for _, method in ipairs(OWN_TOOLTIP) do
-		if type(GameTooltip[method]) ~= "function" then
-			return "GameTooltip:" .. method
+	for _, name in ipairs(names) do
+		if not loggedMissing[name] then
+			loggedMissing[name] = true
+			Log(name .. " is missing; " .. consequence)
 		end
 	end
 end
 
-local function OwnPathReady()
-	local missing = MissingOwnNeed()
-	if missing then
-		LogMissing(missing, OWN_PATH_GONE)
-	end
-	return missing == nil
+local function Append(list, item)
+	list = list or {}
+	list[#list + 1] = item
+	return list
 end
 
-local function OpenNative(button)
-	if type(UnitFrame_OnEnter) == "function" then
-		UnitFrame_OnEnter(button)
+local function HasMethod(name)
+	return type(GameTooltip[name]) == "function"
+end
+
+local function MissingToDraw()
+	local missing = nil
+	if type(GameTooltip_SetDefaultAnchor) ~= "function" then
+		missing = Append(missing, "GameTooltip_SetDefaultAnchor")
+	end
+	if type(GameTooltip) ~= "table" then
+		return Append(missing, "GameTooltip")
+	end
+	for _, method in ipairs(DRAW_METHODS) do
+		if not HasMethod(method) then
+			missing = Append(missing, "GameTooltip:" .. method)
+		end
+	end
+	return missing
+end
+
+local function MissingToClose()
+	if type(GameTooltip) ~= "table" then
+		return { "GameTooltip" }
+	end
+	local missing = nil
+	if not (HasMethod("IsOwned") or HasMethod("GetOwner")) then
+		missing = Append(missing, "GameTooltip:IsOwned and GameTooltip:GetOwner")
+	end
+	if not (HasMethod("FadeOut") or HasMethod("Hide")) then
+		missing = Append(missing, "GameTooltip:FadeOut and GameTooltip:Hide")
+	end
+	return missing
+end
+
+local function OwnsTooltip(button)
+	if HasMethod("IsOwned") then
+		return GameTooltip:IsOwned(button)
+	end
+	return GameTooltip:GetOwner() == button
+end
+
+local function CloseTooltip()
+	if HasMethod("FadeOut") then
+		GameTooltip:FadeOut()
 	else
-		LogMissing("UnitFrame_OnEnter", NATIVE_ENTER_GONE)
-	end
-end
-
-local function CloseNative(button)
-	if type(UnitFrame_OnLeave) == "function" then
-		UnitFrame_OnLeave(button)
-	else
-		LogMissing("UnitFrame_OnLeave", NATIVE_LEAVE_GONE)
-	end
-end
-
-local function ShowUnitTooltip(button)
-	button.UpdateTooltip = nil
-	if not OwnPathReady() then
-		return OpenNative(button)
-	end
-	GameTooltip_SetDefaultAnchor(GameTooltip, button)
-	if GameTooltip:SetUnit(button.unit) then
-		GameTooltip:Show()
-		button.UpdateTooltip = ShowUnitTooltip
+		LogMissing({ "GameTooltip:FadeOut" }, "unit frame tooltips close without fading")
+		GameTooltip:Hide()
 	end
 end
 
 local function HideUnitTooltip(button)
 	button.UpdateTooltip = nil
-	if not OwnPathReady() then
-		return CloseNative(button)
+	local cannotClose = MissingToClose()
+	if cannotClose then
+		LogMissing(cannotClose, "a unit frame tooltip stays until another tooltip replaces it")
+	elseif OwnsTooltip(button) then
+		CloseTooltip()
 	end
-	if GameTooltip:IsOwned(button) then
-		GameTooltip:FadeOut()
+end
+
+local RefreshUnitTooltip
+local function DrawUnitTooltip(button)
+	GameTooltip_SetDefaultAnchor(GameTooltip, button)
+	if GameTooltip:SetUnit(button.unit) then
+		GameTooltip:Show()
+		button.UpdateTooltip = RefreshUnitTooltip
+	else
+		button.UpdateTooltip = nil
 	end
+end
+
+function RefreshUnitTooltip(button)
+	local cannotDraw = MissingToDraw()
+	if not cannotDraw then
+		return DrawUnitTooltip(button)
+	end
+	LogMissing(cannotDraw, "unit frame tooltips close instead of refreshing")
+	local cannotClose = MissingToClose()
+	if cannotClose then
+		return LogMissing(cannotClose, "a unit frame tooltip keeps its lines until it can refresh")
+	end
+	HideUnitTooltip(button)
+end
+
+local function ShowUnitTooltip(button)
+	local cannotDraw, cannotClose = MissingToDraw(), MissingToClose()
+	if cannotDraw or cannotClose then
+		LogMissing(cannotDraw, "unit frames show no tooltip")
+		return LogMissing(cannotClose, "unit frames show no tooltip they could not close")
+	end
+	DrawUnitTooltip(button)
 end
 
 local hovered
