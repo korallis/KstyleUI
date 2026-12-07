@@ -114,12 +114,14 @@ end
 
 -- Effect.Unseen, when a test sets it, leaves out what the game draws nothing of: a frame or region whose alpha is 0, or
 -- one under a frame whose alpha is 0 with no frame between them that ignores its parent's alpha, and the frame itself
--- (not its regions) of one with no anchor, which the game gives no rect. A piece kept built at alpha 0 for a later pick,
--- or an event frame made on first use, then reads as the nothing it draws. Off by default.
+-- (not its regions) of one with no anchor, which the game gives no rect, and a mask texture, which only clips the
+-- textures it is added to. A piece kept built at alpha 0 for a later pick, an event frame made on first use, or a mask
+-- kept after its effect is switched off, then reads as the nothing it draws. Off by default.
 Effect.Unseen = false
 
 local function Unseen(object)
 	if not Effect.Unseen then return false end
+	if object._type == "MaskTexture" then return true end
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
 		if rawget(object, "_ignoreParentAlpha") then return false end
