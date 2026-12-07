@@ -146,12 +146,22 @@ local function SizeLine(bar, item, icon, gap)
 	bar:SetWidth(math.max(1, itemWidth - (icon and iconWidth + gap or 0)))
 end
 
-function NativeBar.Line(item, bar, on)
+local function IconlessPoints(bar, item)
+	local base = K.Safe.Side(bar).lineBase or ReadPoints(bar)
+	if not base then return nil end
+	local points = {}
+	for i, anchor in ipairs(base) do
+		points[i] = anchor[1] == "LEFT" and { "LEFT", item.Icon, "LEFT", 0, 0 } or anchor
+	end
+	return points
+end
+
+function NativeBar.Line(item, bar, on, iconOff)
 	local edge = Widgets.BarEdge(bar)
 	edge.soft:SetShown(not on)
 	edge.hard:SetShown(not on)
 	if not on then
-		Hold(bar, item)
+		Hold(bar, item, iconOff and IconlessPoints(bar, item) or nil)
 		for _, text in ipairs({ bar.Name, bar.Duration }) do
 			if Hold(text, item) then Hang(text, false) end
 		end
@@ -159,7 +169,7 @@ function NativeBar.Line(item, bar, on)
 	end
 	local unit = Widgets.ScaleFactor(item)
 	local icon = item.Icon
-	local iconShown = type(icon) == "table" and type(icon.IsShown) == "function" and icon:IsShown()
+	local iconShown = not iconOff and type(icon) == "table" and type(icon.IsShown) == "function" and icon:IsShown()
 	if ns.IsSecret(iconShown) then iconShown = true end
 	local left = iconShown and { "TOPLEFT", icon, "TOPRIGHT", Widgets.Snap(item, LINE_ICON_GAP / unit), 0 } or { "TOPLEFT", item, "TOPLEFT", 0, 0 }
 	if not Hold(bar, item, { left, { "TOPRIGHT", item, "TOPRIGHT", 0, 0 } }) then return end

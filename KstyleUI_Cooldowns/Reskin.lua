@@ -361,6 +361,7 @@ local function SkinBar(item)
 		Crop(frame.Icon, cfg.iconZoom)
 		Outset(Skin.Backdrop(frame, { shape = "tile", fill = "buttonFill", inset = -ICON_OUTSET / scale }), ICON_OUTSET / scale)
 		Text(frame.Applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, ((cfg.showCount or rule.count) and not rule.noCount) == true)
+		Fade(frame, cfg.icon ~= false)
 	end
 	local bar = item.Bar
 	if type(bar) == "table" and type(bar.GetStatusBarTexture) == "function" then
@@ -379,7 +380,7 @@ local function SkinBar(item)
 		local line = cfg.line == true and NativeBar.Fits(item, bar, height)
 		local r, g, b, a = Settings.BarColor()
 		bar:SetStatusBarColor(r, g, b, line and 1 or a)
-		NativeBar.Line(item, bar, line)
+		NativeBar.Line(item, bar, line, cfg.icon == false)
 	end
 end
 
@@ -474,6 +475,7 @@ local function Restore(_, item)
 	Native(applications, item, false, 0, 0)
 	local bar = item.Bar
 	if type(bar) == "table" and type(bar.SetReverseFill) == "function" then
+		Fade(item.Icon, true)
 		Fade(bar.Name, true)
 		Fade(bar.Duration, true)
 		Reverse(bar, false)
