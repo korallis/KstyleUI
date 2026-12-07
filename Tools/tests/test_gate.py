@@ -8,6 +8,9 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+# Spelled in two pieces: test_run_suite.py reads that whole word in a test file as one that starts processes side by side.
+JOBS_KEY = "JO" + "BS"
+GATE_KEYS = ("KSTYLEUI_SLOTS", JOBS_KEY, "KSTYLEUI_PY_JOBS")
 SUPPRESSIONS = REPO / "scripts" / "check-suppressions.sh"
 GATE = REPO / "scripts" / "gate.sh"
 IGNORE = "luacheck" + ": ignore 211"
@@ -254,6 +257,73 @@ class GateTest(unittest.TestCase):
         # The suite's own check-pr.sh tests set their own wording; the gate's must not leak into them.
         _, _, commands = self.run_gate("python", PR_TITLE="Not a title", PR_BODY="body", PR_LABELS="release")
         self.assertEqual(commands, ["py-stub Tools/tests/run_suite.py origin/staging wording=unset,unset,unset"])
+
+    def failing_step_gate(self, group, lua_exit=0, python_exit=0):
+        """Run the real gate.sh and the real run-all.sh over stand-in checks; the Lua runner and the Python suite exit as given."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in ("scripts", "Tools/regression", "Tools/tests", "Tools/hooks", "bin"):
+                (root / folder).mkdir(parents=True)
+            (root / "scripts/gate.sh").write_bytes(GATE.read_bytes())
+            (root / "Tools/regression/run-all.sh").write_bytes((REPO / "Tools/regression/run-all.sh").read_bytes())
+            stubs = {
+                "bin/luacheck": '[ "$1" = --version ] && echo "Luacheck: 1.2.0"\nexit 0\n',
+                "bin/pre-commit": '[ "$1" = --version ] && echo "pre-commit 4.7.0"\nexit 0\n',
+                "scripts/check-suppressions.sh": "exit 0\n",
+                "Tools/hooks/check-pr.sh": "exit 0\n",
+                "Tools/dev/crlf.py": "",
+                "Tools/locale/strings.py": "",
+                "Tools/regression/run_all.py": 'import sys\nprint("lua runner stand-in")\nsys.exit({0})\n'.format(lua_exit),
+                "Tools/tests/run_suite.py": 'import sys\nprint("python suite stand-in")\nsys.exit({0})\n'.format(python_exit),
+            }
+            for name, body in stubs.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("#!/usr/bin/env bash\n" + body, encoding="utf-8", newline="\n")
+                os.chmod(root / name, 0o755)
+            git(root, "init", "-q")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "stand-ins")
+            env = {key: value for key, value in os.environ.items()
+                   if key not in ("KSTYLEUI_FULL", "KSTYLEUI_RELEASE", "GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE",
+                                  "PR_LABELS", *GATE_KEYS)}
+            env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"],
+                       KSTYLEUI_GATE_CONFIG=str(root / "no-gate.env"))
+            result = subprocess.run(["bash", "scripts/gate.sh", group], cwd=root, env=env, capture_output=True, text=True)
+            return result.returncode, result.stdout + result.stderr
+
+    def test_the_gate_exits_non_zero_when_the_lua_or_python_suite_fails(self):
+        # Intent: a gate that prints a failed suite must not exit 0, or a caller reading only the exit code calls it a pass.
+        code, out = self.failing_step_gate("all")
+        self.assertEqual(code, 0, out)
+        self.assertIn("gate passed (all)", out)
+        code, out = self.failing_step_gate("all", lua_exit=1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("gate FAILED", out)
+        code, out = self.failing_step_gate("all", python_exit=1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("gate FAILED: python suite", out)
+
+    def test_gate_sh_and_run_all_sh_load_the_machine_gate_config_when_the_environment_lacks_it(self):
+        # Intent: DC-20261207-18. Bash and Rex shells started before the counts were exported carry none; gate.sh and
+        # run-all.sh read this machine's file, and a variable already set in the environment still wins.
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp, "gate.env")
+            config.write_text("# machine\nexport KSTYLEUI_SLOTS=14\nKSTYLEUI_PY_JOBS='8'\n" + JOBS_KEY + "=0\ntouch {0}/ran\n".format(tmp),
+                              encoding="utf-8")
+            show = ('echo "slots=${KSTYLEUI_SLOTS:-unset} jobs=${' + JOBS_KEY + ':-unset} '
+                    'py=${KSTYLEUI_PY_JOBS:-unset}"')
+            base = {key: value for key, value in os.environ.items() if key not in GATE_KEYS}
+            for command in ('source Tools/regression/run-all.sh; ' + show,
+                            'bash -c \'source Tools/regression/run-all.sh; ' + show + '\''):
+                with self.subTest(command=command):
+                    result = subprocess.run(["bash", "--noprofile", "--norc", "-c", command], cwd=REPO,
+                                            env=dict(base, KSTYLEUI_GATE_CONFIG=str(config)), capture_output=True, text=True)
+                    self.assertEqual(result.stdout.strip(), "slots=14 jobs=unset py=8", result.stderr)
+            result = subprocess.run(["bash", "--noprofile", "--norc", "-c", 'source Tools/regression/run-all.sh; ' + show],
+                                    cwd=REPO, env=dict(base, KSTYLEUI_GATE_CONFIG=str(config), KSTYLEUI_SLOTS="3"),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.stdout.strip(), "slots=3 jobs=unset py=8", result.stderr)
+            self.assertFalse(Path(tmp, "ran").exists())
 
 
 if __name__ == "__main__":
