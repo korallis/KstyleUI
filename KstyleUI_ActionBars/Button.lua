@@ -556,7 +556,8 @@ function ns.PlaceTexts(b)
 			local across = corner and math.max(inset, Widgets.Snap(fs, corner) + Widgets.Snap(fs, 1)) or inset
 			fs:ClearAllPoints()
 			fs:SetWidth(spec.key == "macro" and math.max(1, b.opts.size - 2 * TEXT_INSET) or 0)
-			fs:SetPoint(anchor, b, anchor, Widgets.Snap(fs, (left and across or right and -across or 0) + place.x), Widgets.Snap(fs, (top and -inset or bottom and inset or 0) + place.y))
+			local relative = spec.key == "cooldown" and place.anchor == "" and b.icon or b
+			fs:SetPoint(anchor, relative, anchor, Widgets.Snap(fs, (left and across or right and -across or 0) + place.x), Widgets.Snap(fs, (top and -inset or bottom and inset or 0) + place.y))
 			if spec.key == "macro" and place.anchor == "" then
 				fs:ClearAllPoints()
 				Widgets.Point(fs, "BOTTOMLEFT", b, "BOTTOMLEFT", TEXT_INSET + place.x, TEXT_INSET + place.y)
@@ -581,6 +582,7 @@ function ns.StyleTextsFor(b, barKey)
 	b:StyleCooldown()
 	local text = ns.Config("text")
 	local scale = K.Theme.FontScale()
+	local bar = b.kbar or ns.bars[barKey]
 	for _, spec in ipairs(ns.TEXTS) do
 		local fs = TextFor(b, spec.key)
 		local style = text[spec.key]
@@ -588,7 +590,7 @@ function ns.StyleTextsFor(b, barKey)
 			Widgets.Fitted(fs, b.opts.size < 30 and (barKey == "consumables" or b.opts.readableCountdown and (spec.key == "cooldown" or spec.key == "count")))
 			local rolePath, roleSize = Tokens.Font(spec.role)
 			local path = style.font ~= "" and style.font or rolePath
-			local size = ns.Slab.TextSize(barKey, cfg, (type(style.size) == "number" and style.size or roleSize) * scale, spec.key)
+			local size = ns.Slab.TextSize(bar, cfg, (type(style.size) == "number" and style.size or roleSize) * scale, spec.key)
 			local compact = barKey == "consumables" and b.opts.size < 30
 			if compact then size = math.max(9 * K.Scale.Pixel(1) / Widgets.ScaleFactor(fs), size * b.opts.size / ns.defaults.bar3.size) end
 			local flags = compact and "OUTLINE" or ns.Slab.TextFlags(spec.key, ns.FontFlags(style.outline))
@@ -612,6 +614,7 @@ function ns.StyleTextsFor(b, barKey)
 	b.count:SetShown(cfg.count ~= false)
 	b.macroText:SetShown(cfg.macro == true)
 	b.cooldown:SetHideCountdownNumbers(cfg.cooldown ~= true)
+	b.count:SetJustifyH("RIGHT")
 	ns.PlaceTexts(b)
 end
 

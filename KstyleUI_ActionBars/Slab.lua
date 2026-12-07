@@ -113,8 +113,7 @@ function Slab.Spacing(def, cfg)
 	return select(4, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
-function Slab.TextSize(key, cfg, size, text)
-	local bar = ns.bars and ns.bars[key]
+function Slab.TextSize(bar, cfg, size, text)
 	if not (bar and Plain(cfg.size) and cfg.size > 0) then
 		return size
 	end

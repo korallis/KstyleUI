@@ -94,6 +94,9 @@ local function ApplyBars(geometryOnly)
 		local bar = ns.bars[def.key]
 		if bar then
 			bar:Apply(geometryOnly)
+			for _, b in ipairs(bar.buttons) do
+				ns.Slab.Dress(b)
+			end
 		elseif ns.running and ns.Config(def.key).enabled then
 			Build(def)
 		end
