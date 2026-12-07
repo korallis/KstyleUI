@@ -114,9 +114,10 @@ end
 
 -- Effect.Unseen, when a test sets it, leaves out what the game draws nothing of: a frame or region whose alpha is 0, or
 -- one under a frame whose alpha is 0 with no frame between them that ignores its parent's alpha, and the frame itself
--- (not its regions) of one with no anchor, which the game gives no rect, and a mask texture, which only clips the
--- textures it is added to. A piece kept built at alpha 0 for a later pick, an event frame made on first use, or a mask
--- kept after its effect is switched off, then reads as the nothing it draws. Off by default.
+-- (not its regions) of one with no anchor, which the game gives no rect, or of a plain frame with no shown region and
+-- no shown child, which holds nothing to draw; and a mask texture, which only clips the textures it is added to. A
+-- piece kept built at alpha 0 for a later pick, an event frame made on first use, an emptied holder or a mask kept after
+-- its effect is switched off, then reads as the nothing it draws. Off by default.
 Effect.Unseen = false
 
 local function Unseen(object)
@@ -128,6 +129,18 @@ local function Unseen(object)
 		object = object._parent
 	end
 	return false
+end
+
+-- Empty(frame) is true for a plain frame with no shown region and no shown child: it draws nothing of its own.
+local function Empty(frame)
+	if frame._type ~= "Frame" then return false end
+	for _, region in ipairs(frame._regions) do
+		if region._shown then return false end
+	end
+	for _, child in ipairs(frame._kids or {}) do
+		if child._shown then return false end
+	end
+	return true
 end
 
 -- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
@@ -163,7 +176,7 @@ function Effect.Snapshot(env, observe)
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			if not Unseen(frame) and not (Effect.Unseen and #frame._points == 0) then add(Line(env, frame, labels)) end
+			if not Unseen(frame) and not (Effect.Unseen and (#frame._points == 0 or Empty(frame))) then add(Line(env, frame, labels)) end
 			for _, region in ipairs(frame._regions) do
 				if region._shown and not Unseen(region) then add(Line(env, region, labels)) end
 			end
