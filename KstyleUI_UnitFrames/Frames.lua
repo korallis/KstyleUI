@@ -236,13 +236,23 @@ local function RefreshKind(kind, instant)
 	ns.CastBars.Refresh(kind)
 end
 
+local function ShowUnitTooltip(button)
+	GameTooltip_SetDefaultAnchor(GameTooltip, button)
+	if GameTooltip:SetUnit(button.unit) then
+		GameTooltip:Show()
+		button.UpdateTooltip = ShowUnitTooltip
+	else
+		button.UpdateTooltip = nil
+	end
+end
+
 local hovered
 local function Tooltip(button, combat)
 	local mode = Settings.Module().unitTooltip
 	local show = mode == "always" or mode == "noCombat" and not combat
 	if show ~= button.tip then
 		button.tip = show
-		local fn = show and UnitFrame_OnEnter or UnitFrame_OnLeave
+		local fn = show and ShowUnitTooltip or UnitFrame_OnLeave
 		if fn then fn(button) end
 	end
 end
