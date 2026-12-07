@@ -1,4 +1,4 @@
--- test-unitframes-custom-portrait.lua: the player's Custom image portrait style (DC-20261207-8). Only the player frame offers it, with a note that says where the file goes; another frame's saved custom value falls back to Character portrait. Under Birg's thin-line frames, the Medallions slab and Frames, the picture draws on its own texture over the usual portrait, through the same mask, so the bust or 2D portrait still draws underneath when the file is missing. Mirror portrait and Portrait zoom crop it (and show under Medallions only for it), a portrait update keeps it, a dead player's picture greys with the bust, a file SetTexture reports missing leaves the layer hidden, switching the style or Portrait off hides and clears it on the disc and the flat portrait alike, nothing is made while it is off, a frame shown again after a change made while hidden draws it, and a first choice or a Plate to Standard change made in combat shows it once combat ends, with nothing the game blocks.
+-- test-unitframes-custom-portrait.lua: the player's Custom image portrait style (DC-20261207-8). Only the player frame offers it, with a note that says where the file goes; another frame's saved custom value falls back to Character portrait. Under Birg's thin-line frames, the Medallions slab and Frames, the picture draws on its own texture over the usual portrait, through the same mask, so the bust or 2D portrait still draws underneath when the file is missing. Mirror portrait and Portrait zoom crop it (and show under Medallions only for it), a portrait update keeps it, a dead player's picture greys with the bust, a file SetTexture reports missing leaves the layer hidden, switching the style or Portrait off hides and clears it on the disc and the flat portrait alike, nothing is made while it is off, a frame shown again after a change made while hidden draws it, a picture made while hidden and chosen again once shown draws, and a first choice or a Plate to Standard change made in combat shows it once combat ends, with nothing the game blocks.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W = U.W
 
@@ -73,7 +73,7 @@ do
 		if row.type == "note" and row.scope and row.scope.value == "player" and row.label:find("Portrait.png", 1, true) then note = row end
 	end
 	assert(note, "a note under Portrait style says where the picture goes")
-	for _, part in ipairs({ "World of Warcraft\\_forever_\\Interface\\AddOns\\KstyleUI_Custom", "square PNG", "256 by 256", "/reload", "restart the game", "your usual portrait shows" }) do
+	for _, part in ipairs({ "World of Warcraft\\_forever_\\Interface\\AddOns\\KstyleUI_Custom", "square PNG", "256 by 256", "/reload", "restart the game", "your usual portrait should show", "check the file's name, size and folder" }) do
 		assert(note.label:find(part, 1, true), "the note says " .. part)
 	end
 	local settings = K.Store.Module("UnitFrames")
@@ -132,10 +132,12 @@ for _, form in ipairs({ "line", "slab" }) do
 	assert(m.portrait:GetTexture() == BUST, form .. ": and repaints the bust under it")
 
 	local function Grey(texture) return W.LastCall(texture, "SetDesaturated")[1] == true end
-	m:SetDead(true)
-	assert(Grey(image) and Grey(m.portrait), form .. ": a dead player's picture greys with the bust")
-	m:SetDead(false)
-	assert(not Grey(image), form .. ": and comes back in colour")
+	env._units.player.dead = true
+	env.FireEvent("UNIT_HEALTH", "player")
+	assert(Grey(image) and Grey(m.portrait), form .. ": when the player dies the picture greys with the bust")
+	env._units.player.dead = false
+	env.FireEvent("UNIT_HEALTH", "player")
+	assert(not Grey(image), form .. ": and comes back in colour on resurrection")
 
 	Write("player.portraitStyle", "portrait")
 	assert(not image:IsShown() and image:GetTexture() == nil and m.portrait:GetTexture() == BUST, form .. ": Character portrait hides and clears the picture")
@@ -207,6 +209,12 @@ do
 	Drawn(ns, "Frames, Custom image")
 	Write("player.portraitStyle", "class")
 	assert(not image:IsShown() and image:GetTexture() == nil, "Frames: Class icon hides and clears the picture")
+	local setTexture = image.SetTexture
+	rawset(image, "SetTexture", function(self, file, ...) setTexture(self, file, ...) return file == nil end)
+	Write("player.portraitStyle", "custom")
+	assert(not image:IsShown() and env._portraits[view.portrait] == "player", "Frames: a file SetTexture reports missing leaves the layer hidden over the 2D portrait")
+	Write("player.portraitStyle", "class")
+	rawset(image, "SetTexture", nil)
 	Write("player.portraitStyle", "custom")
 	K.Options.Write("HudStyle", "style", "medallions")
 	env.RunTimers()
@@ -215,6 +223,45 @@ do
 	Write("player.portraitStyle", "portrait")
 	assert(not disc:IsShown() and image:GetTexture() == nil and not image:IsShown(), "Character portrait clears the picture on the disc and on the hidden flat portrait")
 	NoErrors(env, K, "Frames")
+end
+
+-- A picture made while the frame was hidden, cleared while still hidden and chosen again once shown, on fresh frames.
+for _, form in ipairs({ "line", "slab", "frames" }) do
+	local env, K, ns = New(form == "frames" or nil)
+	local function Write(key, value)
+		K.Options.Write("UnitFrames", key, value)
+		env.RunTimers()
+	end
+	if form ~= "frames" then Write("lineFrames", form == "line") end
+	local view = ns.Frames.Get("player").views[1]
+	local button = view.button
+	button:Hide()
+	Write("player.portraitStyle", "custom")
+	Write("player.portraitStyle", "portrait")
+	button:Show()
+	env.RunTimers()
+	Write("player.portraitStyle", "custom")
+	local image = (view.medallion and ns.Settings.MEDAL[view.form] and view.medallion.portrait or view.portrait).overImage
+	assert(image and image:IsShown() and image:GetTexture() == IMAGE, form .. ": the picture shows when chosen again")
+	Drawn(ns, form .. ", the picture made while hidden and chosen again once shown")
+	NoErrors(env, K, form .. ", chosen again once shown")
+end
+
+do
+	local env, K, ns = New(true)
+	U.Lockdown(env, ns)
+	env.SetCombat(true)
+	K.Options.Write("UnitFrames", "player.portraitStyle", "custom")
+	env.RunTimers()
+	env.SetCombat(false)
+	env.RunTimers()
+	local view = ns.Frames.Get("player").views[1]
+	local image = view.portrait.overImage
+	assert(image and image:IsShown() and image:GetTexture() == IMAGE, "Frames, Custom image first chosen in combat: the picture shows")
+	assert(not image:GetParent():IsProtected(), "Frames: the picture's owner is the portrait's open frame")
+	assert(#env._blockedAnchors == 0, "Frames, Custom image first chosen in combat: nothing the game blocks, the first " .. tostring(env._blockedAnchors[1]))
+	Drawn(ns, "Frames, Custom image first chosen in combat")
+	NoErrors(env, K, "Frames, Custom image first chosen in combat")
 end
 
 -- First choice in combat, and a form change in combat, on fresh frames: Birg's line and the slab.

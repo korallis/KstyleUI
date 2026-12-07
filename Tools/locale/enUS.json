@@ -3303,7 +3303,7 @@
 	"Pull timer",
 	"Pulse an icon while the game highlights its spell.",
 	"Pulses a red glow around enemies below the execute health percent.",
-	"Put a square PNG named Portrait.png, 256 by 256 pixels (128 or 512 work too), in %s, then type /reload. If it still does not show, restart the game. Until the game finds the picture, your usual portrait shows.",
+	"Put a square PNG named Portrait.png, 256 by 256 pixels (128 or 512 work too), in %s, then type /reload. If it still does not show, restart the game. Without the file your usual portrait should show; if you see a blank or coloured square instead, check the file's name, size and folder.",
 	"Put every setting on the %s page back to its default?",
 	"Put item levels above stack counts. Off keeps item levels at the lower left.",
 	"Put items you just got in a Recent section first.",

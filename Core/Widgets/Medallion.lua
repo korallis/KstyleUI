@@ -213,6 +213,7 @@ function Widgets.PortraitImage(portrait, mask, file)
 	end
 	image:SetTexCoord(0, 1, 0, 1)
 	image:Show()
+	if not image:IsRectValid() then Widgets.ReanchorWhenMovable(image:GetParent()) end
 	return image
 end
 
