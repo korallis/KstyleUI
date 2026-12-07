@@ -1,4 +1,4 @@
--- test-cooldowns-debuff-timers.lua: a mirrored cooldown icon shows the time left on the player's own debuff from its spell on the target (any rank Blizzard links to it), drawn by the aura engine while the spell is not cooling; a proven cooldown or a recharge the player shows takes the icon, a global cooldown alone does not; it follows a target change once the containers have updated, showing nothing in between, whichever order the client updates them in, and rereads the target when an icon wants its container's spell again in one restriction, the icon's own countdown numbers yield to the debuff's while its own sweep shows the cooldown (the global cooldown alone draws none, and with no sweep of its own an unproven cooldown keeps them), and under Numbers only a cover in the debuff's slot hides them while the debuff shows, it never touches the engine's aura buttons while auras are secret, never shows another spell's debuff on a reused icon, skips items and spells Blizzard marks HideAura, leaves the icon's own textures drawn when it first shows, restyles only wanted timers, retires with its icon, its switch and the module (cleaning up after a secret stop once auras are readable), and a refused engine call or a container the client will not make stops only the timers, at once even while auras are secret (DC-20261207-4: a Balance druid's Moonfire, Insect Swarm, Rake and Rip icons showed no time; DC-20261207-10: the old target's time came back, and an unproven cooldown's numbers drew under the debuff's, under Numbers only too, where Lee approved the cover).
+-- test-cooldowns-debuff-timers.lua: a mirrored cooldown icon shows the time left on the player's own debuff from its spell on the target (any rank Blizzard links to it), drawn by the aura engine while the spell is not cooling; any cooldown of the spell, proven or not, or a recharge the player shows takes the icon, and a global cooldown the cooldown event marks as one does not, so in every style, for a debuff of any length and in and out of the aura restriction, the icon never draws its own countdown and the debuff's at once (checked after every step); it follows a target change once the containers have updated, showing nothing in between, whichever order the client updates them in, drops that hold when its layer retires, and rereads the target when an icon wants its container's spell again in one restriction, it never touches the engine's aura buttons while auras are secret, never shows another spell's debuff on a reused icon, skips items and spells Blizzard marks HideAura, leaves the icon's own textures drawn when it first shows, restyles only wanted timers, retires with its icon, its switch and the module (cleaning up after a secret stop once auras are readable), and a refused engine call or a container the client will not make stops only the timers, at once even while auras are secret (DC-20261207-4: a Balance druid's Moonfire, Insect Swarm, Rake and Rip icons showed no time; DC-20261207-10: the old target's time came back, and a cooldown no cooldown event had proven drew its numbers under the debuff's).
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local W = C.W
@@ -123,12 +123,7 @@ local function Layer(env, icon)
 		local gate = c:GetParent()
 		if gate and gate:GetParent() == icon then
 			local slot = c._slots.uptime
-			local button = slot and slot.frame
-			local covers = {}
-			for _, child in ipairs(button and button._kids or {}) do
-				if child._type == "Cooldown" and child ~= button._cooldown then covers[#covers + 1] = child end
-			end
-			return { container = c, gate = gate, button = button, cooldown = button and button._cooldown, covers = covers }
+			return { container = c, gate = gate, button = slot and slot.frame, cooldown = slot and slot.frame._cooldown }
 		end
 	end
 end
@@ -140,38 +135,38 @@ local function Showing(env, icon)
 	return shown and layer.container._enabled == true and layer.gate:GetAlpha() == 1 and icon:IsShown()
 end
 
--- Covered(env, icon) answers whether the debuff timer's cover hides the icon's own countdown numbers: a Cooldown inside
--- the engine's aura slot, so it draws only while the slot shows the debuff, holding a full, opaque swipe over the
--- icon's countdown text, above the icon's own cooldown and under the debuff's numbers. A frame, not a texture: a
--- texture placed in a slot while it is hidden stays undrawn when the engine shows it (stubs/wow.lua). The engine
--- holds a paused cooldown's swipe where it stopped (Pause, FrameAPICooldownDocumentation.lua at 9dc84f0).
-local function Paused(cover)
-	for i = #cover._calls, 1, -1 do
-		local method = cover._calls[i].method
-		if method == "Pause" then return true end
-		if method == "SetCooldown" or method == "Clear" or method == "Resume" or method == "SetPaused" then return false end
-	end
-	return false
-end
-
-local function Over(cover, text)
-	local _, top = cover:GetPoint(1)
-	local _, bottom = cover:GetPoint(2)
-	return top == text and bottom == text
-end
-
-local function Covered(env, icon)
-	local layer = Layer(env, icon)
-	if not layer then return false end
-	for _, cover in ipairs(layer.covers) do
-		local swipe, colour = W.LastCall(cover, "SetDrawSwipe"), W.LastCall(cover, "SetSwipeColor")
-		if Over(cover, icon.countdown) and cover:IsVisible() and cover:GetEffectiveAlpha() > 0 and Slots.Engine(env, function() return layer.button:IsVisible() end)
-			and not (swipe and swipe[1] == false) and colour and colour[4] == 1 and Paused(cover)
-			and cover:GetFrameLevel() > icon.cooldown:GetFrameLevel() and cover:GetFrameLevel() < layer.cooldown:GetFrameLevel() then
-			return true
+-- Overlap(env, ns) returns an icon that draws its own countdown numbers and its debuff timer's at once. Both sit on the
+-- icon's countdown text (Row:StyleTimer), so the gate alone decides which one owns it.
+local function Overlap(env, ns)
+	for _, group in ipairs({ "essential", "utility" }) do
+		local row = ns.Mirror.Row(group)
+		for i = 1, row and row.count or 0 do
+			local icon = row.icons[i]
+			local layer = Layer(env, icon)
+			if layer and layer.cooldown and Digits(icon.cooldown) and Slots.Engine(env, Digits, layer.cooldown) then return icon end
 		end
 	end
-	return false
+	return nil
+end
+
+-- Watch(env, K, ns) checks for an Overlap after every event, settings write, target aura change, timer and update.
+local function Watch(env, K, ns)
+	local function Check(step, ...)
+		local icon = Overlap(env, ns)
+		assert(not icon, step .. " left an icon drawing its own countdown and the debuff's at once: " .. tostring(icon and icon.entry.spellID))
+		return ...
+	end
+	local function Wrap(owner, name, mine)
+		local real = owner[name]
+		owner[name] = function(...)
+			if mine and not mine(...) then return real(...) end
+			return Check(name, real(...))
+		end
+	end
+	for _, name in ipairs({ "FireEvent", "RunTimers", "SetTarget", "SetCombat" }) do Wrap(env, name) end
+	Wrap(K.Options, "Write")
+	Wrap(Slots, "Set", function(e) return e == env end)
+	Wrap(W, "Tick", function(e) return e == env end)
 end
 
 -- Refusing(spell, method, times) makes the container whose slot holds spell refuse method (only disables, for
@@ -237,6 +232,7 @@ env.RunTimers()
 local essential = ns.Mirror.Row("essential")
 assert(essential and essential.count == 7, "the essential row mirrors its seven cooldowns")
 local function Shows(icon) return Showing(env, icon) end
+Watch(env, K, ns)
 
 local moonfire, swarm, feral, charged = Icon(essential, MOONFIRE), Icon(essential, SWARM), Icon(essential, FERAL_FIRE), Icon(essential, CHARGED)
 assert(Layer(env, moonfire) and Layer(env, swarm) and Layer(env, feral), "every spell icon Blizzard does not mark HideAura gets a debuff timer layer")
@@ -263,7 +259,11 @@ assert(not Shows(swarm), "and on no other icon")
 Slots.Set(env, "target", { { id = SWARM, harmful = true, mine = false, start = env._time, duration = 12 } })
 assert(not Shows(swarm) and not Shows(moonfire), "another player's Insect Swarm shows nothing")
 
--- A proven cooldown takes the icon; the global cooldown alone never does, even when a settings change rereads the spell mid-GCD.
+-- Both countdowns sit on the icon's countdown text (Row:StyleTimer), so the gate decides which one owns it: any cooldown
+-- of the spell takes the icon, proven or not, and the debuff's time shows only while the spell is not cooling. A global
+-- cooldown the cooldown event marks as one is not cooling. Only SPELL_UPDATE_COOLDOWN may read isOnGCD, so a reread with
+-- no cooldown event cannot tell a global cooldown from a real one, and the debuff's time waits for the next event or
+-- the global cooldown's end. Before DC-20261207-10 such a reread left the debuff's time up (#1152).
 Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = 40 } })
 assert(Shows(feral), "Faerie Fire's debuff shows while its spell is ready")
 cdm.cooldown[FERAL_FIRE] = { active = true }
@@ -275,70 +275,98 @@ assert(not feral.onCooldown and Shows(feral), "the debuff's time comes back when
 K.Options.Write("Cooldowns", "essential.gcd", true)
 cdm.cooldown[FERAL_FIRE] = { active = true, gcd = true }
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
-assert(Shows(feral), "a global cooldown alone leaves the debuff's time up")
+assert(Shows(feral), "a global cooldown the cooldown event marks as one leaves the debuff's time up")
+K.Options.Write("Cooldowns", "essential.timerSize", 14)
+assert(feral.onCooldown and not feral.coolingTrusted and not Shows(feral), "a settings change that rereads the spell mid global cooldown cannot tell it from a real cooldown, so the debuff's time waits")
+env.FireEvent("SPELL_UPDATE_COOLDOWN")
+assert(Shows(feral), "until the next cooldown event marks it as the global cooldown")
 K.Options.Write("Cooldowns", "essential.timerSize", 15)
-assert(Shows(feral), "even when a settings change rereads the spell during it")
+assert(not Shows(feral), "the debuff's time waits again after another reread")
+cdm.cooldown[FERAL_FIRE] = nil
+feral.cooldown:GetScript("OnCooldownDone")(feral.cooldown)
+assert(not feral.onCooldown and Shows(feral), "until the global cooldown ends")
+
+-- A sweep seen while the cooldown's flags cannot be read is a cooldown like any other.
 local cooldownInfo = env.C_Spell.GetSpellCooldown
+cdm.cooldown[FERAL_FIRE] = { active = true, gcd = true }
+env.FireEvent("SPELL_UPDATE_COOLDOWN")
 env.C_Spell.GetSpellCooldown = function() return nil end
 feral.cooldown:Hide()
 feral.cooldown:Show()
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
-assert(feral.cooling and Shows(feral), "nor does a sweep that may be the global cooldown alone, while the cooldown's flags cannot be read")
+assert(feral.cooling and not Shows(feral), "a sweep seen while the cooldown's flags cannot be read hides the debuff's time")
 env.C_Spell.GetSpellCooldown = cooldownInfo
 cdm.cooldown[FERAL_FIRE] = nil
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
+assert(Shows(feral), "and the debuff's time is back once the flags read the spell ready")
 
--- Both countdowns sit on the icon's countdown anchor, so with Global cooldown and Timers on the icon's own numbers
--- must not draw under the debuff's. The global cooldown alone is too short to draw any, under Numbers only too, where
--- nothing else hides them. A cooldown the icon cannot prove yields its numbers to the debuff's while its own sweep shows
--- it; with no sweep of its own (Numbers only) its numbers are its only sign and stay. A proven cooldown takes the icon.
+-- In every style, for a debuff of any length and in and out of the aura restriction, one countdown at most draws there,
+-- through the window after a login, a /reload or a spell list rebuild in which no cooldown event has proven a real
+-- cooldown yet. A debuff shorter than the minimum countdown duration, or with no duration, draws no numbers.
+local feralTimer = Layer(env, feral).cooldown
 local function Lasting(seconds) return { kind = "cooldown", spell = FERAL_FIRE, total = seconds } end
 local function Unproven(seconds)
-	env.C_Spell.GetSpellCooldown = function() return nil end
-	cdm.durations[FERAL_FIRE] = Lasting(seconds)
-	feral.cooldown:Hide()
-	feral.cooldown:Show()
-	env.FireEvent("SPELL_UPDATE_COOLDOWN")
-end
-local function Ready()
-	env.C_Spell.GetSpellCooldown = cooldownInfo
-	cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = nil, nil
-	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = Lasting(seconds), { active = true }
+	env.FireEvent("SPELLS_CHANGED")
+	env.RunTimers()
 end
 local function GlobalCooldown()
 	cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = Lasting(1.5), { active = true, gcd = true }
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 end
-local feralTimer = Layer(env, feral).cooldown
-GlobalCooldown()
-assert(Shows(feral) and Digits(feralTimer) and not Digits(feral.cooldown), "a global cooldown alone draws only the debuff's numbers")
-cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = Lasting(8), { active = true }
-env.FireEvent("SPELL_UPDATE_COOLDOWN")
-assert(not Shows(feral) and Digits(feral.cooldown), "a proven cooldown takes the icon with its own numbers")
-Ready()
+local function Ready()
+	cdm.durations[FERAL_FIRE], cdm.cooldown[FERAL_FIRE] = nil, nil
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+end
+local function Restrict(on)
+	cdm.secretAuras = on
+	env.SetCombat(on)
+end
+local function TimerDigits() return Slots.Engine(env, Digits, feralTimer) end
+local STYLES = {
+	{ name = "the sweep style" },
+	{ name = "Numbers only", key = "essential.numbersOnly", on = true, off = false },
+	{ name = "Duration swipe off", key = "essential.swipe", on = false, off = true },
+	{ name = "the No swipe rule", key = "rules.noSwipe", on = tostring(FERAL_FIRE), off = "" },
+}
+local DEBUFFS = {
+	{ name = "a 40 s debuff", duration = 40, digits = true },
+	{ name = "a 1.5 s debuff", duration = 1.5, digits = false },
+	{ name = "a debuff with no duration", digits = false },
+}
+for _, style in ipairs(STYLES) do
+	if style.key then K.Options.Write("Cooldowns", style.key, style.on) end
+	for _, debuff in ipairs(DEBUFFS) do
+		for _, secret in ipairs({ false, true }) do
+			local case = style.name .. ", " .. debuff.name .. (secret and ", auras secret" or "") .. ": "
+			Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = debuff.duration } })
+			Restrict(secret)
+			Unproven(8)
+			assert(feral.onCooldown and not feral.coolingTrusted, case .. "a list rebuild cannot prove the cooldown")
+			assert(not Shows(feral) and Digits(feral.cooldown) and not TimerDigits(), case .. "yet it takes the icon with its own numbers alone")
+			env.FireEvent("SPELL_UPDATE_COOLDOWN")
+			assert(feral.coolingTrusted and not Shows(feral) and Digits(feral.cooldown), case .. "and keeps it once the cooldown event proves it")
+			GlobalCooldown()
+			assert(Shows(feral) and not Digits(feral.cooldown) and TimerDigits() == debuff.digits, case .. "a global cooldown leaves the debuff's time up and draws no numbers of its own")
+			Ready()
+			assert(Shows(feral) and not Digits(feral.cooldown) and TimerDigits() == debuff.digits, case .. "with the spell ready only the debuff's numbers can draw")
+			if secret then Restrict(false) end
+		end
+	end
+	if style.key then K.Options.Write("Cooldowns", style.key, style.off) end
+end
+
+-- A style changed while auras are secret does not need the aura buttons: the gate alone keeps the countdowns apart.
+Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = 40 } })
+Restrict(true)
 Unproven(8)
-assert(feral.cooling and Shows(feral) and Digits(feralTimer), "a cooldown that cannot be proven while its flags cannot be read leaves the debuff's time up")
-assert(not Digits(feral.cooldown), "and its own numbers do not draw under the debuff's while its sweep shows it")
-assert(not Covered(env, feral), "and no cover is drawn over them")
 K.Options.Write("Cooldowns", "essential.numbersOnly", true)
-assert(Shows(feral) and Digits(feralTimer) and Digits(feral.cooldown), "under Numbers only, with the debuff still up, that cooldown keeps its numbers")
-assert(Covered(env, feral), "and the debuff's slot covers them, so the debuff's numbers never draw over the icon's own")
-assert(#Undrawn(feral) == 0, "the cover leaves no texture undrawn")
-Slots.Set(env, "target", {})
-assert(not Shows(feral) and Digits(feral.cooldown), "under Numbers only, with no debuff on the target, that cooldown keeps its numbers, its only sign")
-assert(not Covered(env, feral), "and the cover goes with the debuff's slot")
-Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = 40 } })
-assert(Shows(feral) and Covered(env, feral), "the cover comes back with the debuff")
+assert(not Shows(feral) and Digits(feral.cooldown), "Numbers only switched on while auras are secret leaves the cooldown its own numbers alone")
 K.Options.Write("Cooldowns", "essential.numbersOnly", false)
-assert(Shows(feral) and not Covered(env, feral) and not Digits(feral.cooldown), "with the sweep back the icon's own numbers yield again and the cover goes")
-K.Options.Write("Cooldowns", "essential.numbersOnly", true)
-Slots.Set(env, "target", {})
+assert(not Shows(feral) and Digits(feral.cooldown), "and so does switching it off")
 Ready()
-Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = 40 } })
-GlobalCooldown()
-assert(Shows(feral) and Digits(feralTimer) and not Digits(feral.cooldown), "under Numbers only the global cooldown alone still draws no numbers under the debuff's")
-Ready()
-K.Options.Write("Cooldowns", "essential.numbersOnly", false)
+assert(Shows(feral) and TimerDigits() and not Digits(feral.cooldown), "the debuff's numbers are back once the spell is ready")
+Restrict(false)
 K.Options.Write("Cooldowns", "essential.gcd", false)
 
 -- A recharge the player shows with Recharge countdown keeps its place over the debuff.
@@ -408,6 +436,18 @@ env.FireEvent("SPELL_UPDATE_COOLDOWN")
 assert(not Shows(feral), "a cooldown that ends before the engine has read the new target does not bring back the old target's time")
 Frames()
 assert(not Shows(feral), "nor after the engine's update, when the new target has none")
+
+-- A layer that retires during that hold drops it, so its gate runs no update while the timers are off.
+Slots.Set(env, "target", { { id = FERAL_FIRE, harmful = true, start = env._time, duration = 40 } })
+Frames()
+local feralGate = Layer(env, feral).gate
+env.SetTarget(true)
+assert(feralGate:GetScript("OnUpdate") ~= nil, "a target change holds the gate shut through its own updates")
+K.Options.Write("Cooldowns", "essential.debuffTimers", false)
+assert(Layer(env, feral).container._enabled ~= true and feralGate:GetScript("OnUpdate") == nil, "switching the row's timers off during the hold retires the layer and drops the hold")
+K.Options.Write("Cooldowns", "essential.debuffTimers", true)
+Frames()
+assert(Shows(feral), "the timer is back once the row's timers are on again")
 
 -- While auras are secret the aura buttons refuse addon calls: a change waits and its stale timer hides.
 cdm.secretAuras = true
@@ -591,7 +631,8 @@ local function Stopped(case, why)
 		assert(not (layer and layer.container._enabled == true), case.name .. ": no layer is enabled")
 	end
 	for _, icon in ipairs(row.icons) do
-		assert(icon.countdown:GetAlpha() == 1, case.name .. ": every icon draws its own countdown numbers again")
+		local layer = Layer(e, icon)
+		assert(not (layer and layer.gate:GetScript("OnUpdate")), case.name .. ": no gate is left holding a reread")
 	end
 	assert(Logged(e, why or "debuff timers stopped after an error"), case.name .. ": the devlog says why")
 	assert(not case.Listens(), case.name .. ": nothing is left listening for the target")

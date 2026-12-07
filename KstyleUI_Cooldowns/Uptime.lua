@@ -1,4 +1,4 @@
--- Uptime.lua: Debuff timers, the time left on the player's own debuff on the target from a mirrored cooldown icon's spell, drawn by Blizzard's aura engine over the icon while the spell is not cooling, under Numbers only with a cover in the same aura slot over the icon's own countdown numbers, and kept hidden after each target reread until the engine has rebuilt its slot.
+-- Uptime.lua: Debuff timers, the time left on the player's own debuff on the target from a mirrored cooldown icon's spell, drawn by Blizzard's aura engine over the icon while the spell is not cooling, and kept hidden after each target reread until the engine has rebuilt its slot.
 local _, ns = ...
 
 local K = KstyleUI
@@ -13,8 +13,6 @@ local TEMPLATE = "CustomAuraContainerTemplate"
 local FILTER = "HARMFUL|PLAYER"
 local SLOT = "uptime"
 local SWIPE_ALPHA = 0.65
-local COVER_PAD = 1
-local COVER_HOLD = 1
 local SETTLE_UPDATES = 2
 local EMPTY = Rules.EMPTY
 
@@ -51,25 +49,25 @@ local function Current(layer)
 end
 
 local function Covered(icon)
-	return icon.onCooldown and icon.coolingTrusted or icon.recharging and icon.rechargeTimed and (icon.rechargeNumbers or icon.rechargeSwipe)
-end
-
-local function Yield(layer)
-	local icon = layer.icon
-	local digits = icon.countdown
-	if digits then digits:SetAlpha(layer.shown and icon.drawsSwipe and 0 or 1) end
+	return icon.onCooldown or icon.recharging and icon.rechargeTimed and (icon.rechargeNumbers or icon.rechargeSwipe)
 end
 
 local function Reveal(layer, shown)
 	layer.shown = shown
 	layer.gate:SetAlpha(shown and not layer.settling and 1 or 0)
-	Yield(layer)
+end
+
+local function Unhold(layer)
+	layer.settling = nil
+	layer.gate:SetScript("OnUpdate", nil)
 end
 
 function Uptime.Gate(icon)
 	local layer = layers[icon]
 	if not layer then return end
-	local shown = available and Current(layer) and not Covered(icon) or false
+	local current = available and Current(layer)
+	if layer.settling and not current then Unhold(layer) end
+	local shown = current and not Covered(icon) or false
 	if layer.shown ~= shown then Reveal(layer, shown) end
 end
 
@@ -84,8 +82,7 @@ local function Settle(gate)
 		layer.settling = layer.settling - 1
 		return
 	end
-	layer.settling = nil
-	gate:SetScript("OnUpdate", nil)
+	Unhold(layer)
 	Reveal(layer, layer.shown)
 end
 
@@ -150,7 +147,10 @@ end
 local function Stop(key, message)
 	available = false
 	ns.LogOnce(key, message)
-	for _, layer in pairs(layers) do Reveal(layer, false) end
+	for _, layer in pairs(layers) do
+		Unhold(layer)
+		Reveal(layer, false)
+	end
 	Release()
 end
 
@@ -170,20 +170,6 @@ local function Holder(icon)
 	return gate
 end
 
-local function Cover(icon, button, text, level)
-	local cover = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
-	local pad = Widgets.Snap(icon, COVER_PAD)
-	cover:SetPoint("TOPLEFT", text, "TOPLEFT", -pad, pad)
-	cover:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", pad, -pad)
-	cover:SetFrameLevel(level)
-	cover:SetSwipeTexture((Tokens.Texture("iconMask")))
-	cover:SetDrawEdge(false)
-	cover:SetDrawBling(false)
-	cover:SetHideCountdownNumbers(true)
-	cover:Hide()
-	return cover
-end
-
 local function Assemble(icon, gate, container, ids)
 	local level = gate:GetFrameLevel()
 	Widgets.KeepOut(container)
@@ -196,16 +182,13 @@ local function Assemble(icon, gate, container, ids)
 	button:SetFrameLevel(level)
 	local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
 	cooldown:SetAllPoints(icon.icon)
-	cooldown:SetFrameLevel(level + 1)
+	cooldown:SetFrameLevel(level)
 	cooldown:SetSwipeColor(Widgets.Rgba("black", SWIPE_ALPHA))
 	cooldown:SetReverse(true)
 	cooldown:SetDrawEdge(false)
 	cooldown:SetDrawBling(false)
 	button:SetDurationCooldown(cooldown)
-	icon.overlay:SetFrameLevel(level + 2)
-	local covers = {}
-	for _, text in ipairs({ icon.countdown, cooldown:GetCountdownFontString() }) do covers[#covers + 1] = Cover(icon, button, text, level) end
-	return cooldown, covers
+	return cooldown
 end
 
 local function Build(row, icon, ids)
@@ -220,8 +203,7 @@ local function Build(row, icon, ids)
 		end
 		return nil
 	end
-	local cooldown, covers = Assemble(icon, gate, container, ids)
-	return { icon = icon, gate = gate, container = container, cooldown = cooldown, covers = covers, shown = false }
+	return { icon = icon, gate = gate, container = container, cooldown = Assemble(icon, gate, container, ids), shown = false }
 end
 
 local function Rekey(layer, ids)
@@ -231,17 +213,6 @@ local function Rekey(layer, ids)
 	container:SetAuraSlotEnabled(SLOT, true)
 end
 
-local function Shield(layer, icon, on)
-	for _, cover in ipairs(layer.covers) do
-		cover:SetShown(on)
-		if on then
-			cover:SetSwipeColor(Widgets.Rgba(icon.medRound and "medSocket" or "slotWell", 1))
-			cover:SetCooldown(GetTime(), COVER_HOLD)
-			cover:Pause()
-		end
-	end
-end
-
 local function Style(row, icon, layer)
 	local cfg, rule = row.cfg, icon.rule or EMPTY
 	local cooldown = layer.cooldown
@@ -249,7 +220,6 @@ local function Style(row, icon, layer)
 	cooldown:SetSwipeTexture((Tokens.Texture(icon.medRound and "dot" or "iconMask")))
 	cooldown:SetHideCountdownNumbers(not cfg.timer)
 	row:StyleTimer(cooldown, icon)
-	Shield(layer, icon, cfg.numbersOnly and cfg.timer)
 	layer.styled = true
 end
 
@@ -300,7 +270,6 @@ end
 function Uptime.Look(row, icon)
 	local layer = layers[icon]
 	if not (layer and available) then return end
-	Yield(layer)
 	layer.styled = false
 	if not (layer.on and Wanted(row, icon) == layer.key) then return end
 	if Auras.Secret() then
