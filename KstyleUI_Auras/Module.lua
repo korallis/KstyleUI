@@ -33,6 +33,7 @@ local function BuildSchema()
 		local rows = {
 			{ type = "dropdown", key = name .. ".show", label = L["Show"], options = Model.SHOW_OPTIONS[Model.KIND[name]], help = L["Every aura, or only one of Blizzard's aura categories."] },
 			{ type = "toggle", key = name .. ".timed", label = L["Only ones with a duration"], help = L["Hides auras that never run out, such as stances and passives."] },
+			{ type = "toggle", key = name .. ".timers", label = L["Show timers"], help = L["Writes the time left on each aura in this row."] },
 			slider(name .. ".iconSize", L["Icon size"], L["How large each icon is, in units at 1080p."], LIMITS.iconSize),
 			slider(name .. ".spacing", L["Spacing"], L["The gap between icons in a row."], LIMITS.spacing),
 			slider(name .. ".rowSpacing", L["Row spacing"], L["The gap between rows."], LIMITS.spacing),

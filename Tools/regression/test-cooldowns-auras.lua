@@ -102,6 +102,7 @@ Aura("player", env.Secret({ addedAuras = { { spellId = 3001, auraInstanceID = 73
 assert(#C.Calls(env, "GetPlayerAuraBySpellID") == reads, "no aura is read while auras are secret")
 assert(buffs.count == 1, "the last state stays")
 cdm.secretAuras = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 
 -- A secret aura record or instance ID is never indexed or compared: it counts as not found.
 cdm.auras[3001] = env.Secret({ auraInstanceID = 74 })

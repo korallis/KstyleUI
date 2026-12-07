@@ -333,6 +333,7 @@ env._cdm.durationError = "secret arguments are not allowed"
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
 assert(ns.Path.Get("essential") == "reskin", "a failing duration call switches the row to the reskin")
 assert(not essential.content:IsShown(), "the failed row hides its icons")
+assert(not K.Layout.Live("cooldowns.essential") and not essential.holder:IsShown(), "the failed row leaves Layout Mode, as a row that starts on the reskin does")
 assert(blizzard:GetAlpha() == 0.8, "Blizzard's viewer shows again")
 env._cdm.durationError = nil
 K.Modules.Disable("Cooldowns")

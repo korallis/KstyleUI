@@ -176,6 +176,7 @@ function Preview.Register()
 		local holder = CreateFrame("Frame", nil, K.Scale.Root())
 		holder:SetSize(ns.Plate.DEFAULT_WIDTH, ns.Plate.DEFAULT_HEIGHT)
 		holder:Hide()
+		holder:HookScript("OnShow", K.Widgets.Reanchor)
 		local plate = ns.NewPlate(holder, Preview.SAMPLES[1])
 		Plates.AddSample(plate)
 		Preview.sample, Preview.samplePlate = holder, plate

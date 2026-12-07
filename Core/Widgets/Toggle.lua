@@ -30,13 +30,17 @@ function Toggle:GetValue()
 	return self.value
 end
 
-function Toggle:SetValue(value, silent)
+function Toggle:SetValue(value, silent, instant)
 	value = value and true or false
+	local target = value and 1 or 0
 	if value == self.value then
+		if instant and self.onT ~= target then
+			Motion.Tween(self, SetOn, target, target, 0)
+		end
 		return
 	end
 	self.value = value
-	Motion.Tween(self, SetOn, self.onT or 0, value and 1 or 0, Motion.Slides() and Tokens.Duration("hover") or 0, Tokens.Easing("move"))
+	Motion.Tween(self, SetOn, self.onT or 0, target, not instant and Motion.Slides() and Tokens.Duration("hover") or 0, Tokens.Easing("move"))
 	if not silent then
 		Widgets.Sound(value and "IG_MAINMENU_OPTION_CHECKBOX_ON" or "IG_MAINMENU_OPTION_CHECKBOX_OFF")
 		local onChange = self.opts.onChange

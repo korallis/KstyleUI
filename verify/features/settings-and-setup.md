@@ -4,7 +4,7 @@ These are the **First-run setup**, **Edit Mode layout written by Apply**, **Sett
 
 ## Sub-features
 
-- The first-run setup: welcome, HUD style, role layout (DPS, Tank, Healer or the Light setup), modules, and the summary with Apply.
+- The first-run setup: welcome, HUD style, layout (DPS, Tank, Healer, Birg or the Light setup), modules, and the summary with Apply. Birg's journey, its Medallions pick and its settings bundle are on [their own page](birg-layout.md).
 - Apply writing element positions, sizes and module settings, and the Edit Mode layout. The Light setup writes only the picked modules' places and settings, at size 100%, and no Edit Mode layout.
 - The settings window: pages per module, search, and live preview of a change.
 - Profiles: save, switch, export and import a profile string.

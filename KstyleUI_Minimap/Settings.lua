@@ -45,18 +45,7 @@ Settings.defaults = {
 local rows
 
 function Settings.BarClock()
-	if K.Store.IsLoaded() and K.Modules.IsEnabled("DataBars") then
-		local strip = K.Store.Module("DataBars").strip or {}
-		if strip.enabled ~= false then
-			for _, entry in ipairs((strip.placement == "rail" and strip.railModules or K.HudStyle.Current() == "medallions" and strip.dockModules or strip.modules) or {}) do
-				if entry.id == "time" and entry.shown then
-					local element = K.Layout.Get("databars.strip")
-					if not element or element.shown ~= "never" then return true end
-				end
-			end
-		end
-	end
-	return false
+	return K.Setup.Layouts.BarClock()
 end
 
 function Settings.MailMoved(v)
@@ -103,6 +92,7 @@ function Settings.Schema()
 		{ value = "medallion", label = L["Crest medallion"] },
 		{ value = "ring", label = L["Crest ring"] },
 		{ value = "classic", label = L["Classic"] },
+		{ value = "square", label = L["Square, no frame"] },
 	}
 	local ACCENT_OPTIONS = {
 		{ value = "class", label = L["Class colour"] },
@@ -215,7 +205,7 @@ function Settings.Schema()
 	local schema = {
 		{ type = "header", label = L["Frame"] },
 		{ type = "dropdown", key = "frame", label = L["Minimap frame"], options = FRAME_OPTIONS,
-			help = L["Medallions only: crest medallion, crest ring with classic labels, or the classic frame."] },
+			help = L["Medallions only: crest medallion, crest ring, the classic frame, or a bare square map."] },
 		{ type = "toggle", key = "compactIcons", label = L["Compact map icons"], help = L["Shrink map pins, tracking and drawer icons. Off by default keeps at least their native size."] },
 		{ type = "toggle", key = "clearPlaques", label = L["Keep map plaques clear"], help = L["Keep round-map labels below the screen edge and clear of the ring. Off uses the old positions."] },
 		{ type = "toggle", key = "rotate", label = L["Rotate the map"], help = L["Turns the map so you always face up, and hides the N. Off leaves the game's own setting alone."] },

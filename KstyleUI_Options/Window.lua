@@ -24,7 +24,7 @@ local DEFAULT_POSITION = { anchor = "CENTER", x = 0, y = 20 }
 local FLASH_ALPHA = 0.35
 
 local win, rail, content, preview, search, clear, layoutButton, resetButton, picker
-local state = { page = "General", pages = {} }
+local state = { page = "General", pages = {}, textFloor = false }
 local refreshQueued = false
 local Relayout
 
@@ -62,11 +62,23 @@ local function Target(items)
 	end
 end
 
+local function ReadableText()
+	return K.Store.Module("OptionsPresentation").readableText == true
+end
+
 local function RestyleText()
 	local scale = win:GetScale()
-	if not K.Store.Module("OptionsPresentation").readableText then win:SetScale(1) end
+	if not ReadableText() then win:SetScale(1) end
 	K.Setup.RestyleText(win, preview)
 	win:SetScale(scale)
+end
+
+local function FollowReadableText()
+	local readable = ReadableText()
+	if readable == state.textFloor then return end
+	state.textFloor = readable
+	RestyleText()
+	Widgets.RestyleUnder({ [win] = true })
 end
 
 local function Snap(units)
@@ -228,7 +240,10 @@ function Window.SetFolded(fold)
 	end
 	state.folded = fold
 	if win.SetClipsChildren then win:SetClipsChildren(fold) end
-	if not fold then K.Layout.Restore(Pages.WINDOW_KEY) end
+	if not fold then
+		K.Layout.Restore(Pages.WINDOW_KEY)
+		ns.Changed()
+	end
 end
 
 function Window.Refresh()
@@ -267,6 +282,7 @@ local function Select(id)
 		clear:Hide()
 	end
 	Preview.Show(preview, page)
+	content:Hold()
 	Relayout()
 	Render(false, true, changed)
 end
@@ -578,6 +594,14 @@ local function Build()
 	BottomFade(content)
 	picker = Rows.Create({ view = win })
 	picker:Hide()
+	local restyleContent = content.Restyle
+	content.Restyle = function(self)
+		Rows.ForgetHeights(self)
+		if self.measureRow then
+			Widgets.RestyleUnder({ [self.measureRow] = true })
+		end
+		restyleContent(self)
+	end
 	local setOffset = content.SetOffset
 	content.SetOffset = function(self, offset)
 		setOffset(self, offset)
@@ -602,43 +626,51 @@ local function Build()
 		resizable = true, scalable = true,
 		minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
 	})
-	if K.Store.Module("OptionsPresentation").readableText then
-		RestyleText()
-		Widgets.RestyleUnder({ [win] = true })
-	end
+	FollowReadableText()
 	state.scale = win:GetScale()
 
-	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
+	local function Stale()
+		Preview.Invalidate(preview)
+		ns.Changed()
+	end
+	K.Callbacks.Register("SettingChanged", OWNER, function(_, module)
+		Preview.Invalidate(preview)
 		if module == "OptionsPresentation" then
-			if key == "readableText" then RestyleText(); Widgets.RestyleUnder({ [win] = true }) end
+			FollowReadableText()
 			preview.held = {}
-			ReloadPages()
-			Preview.Refresh(preview)
-			Relayout()
-		else
+			if win:IsShown() then
+				ReloadPages()
+				Preview.Refresh(preview)
+				Relayout()
+			end
+		elseif win:IsShown() then
 			Preview.Refresh(preview, module)
 		end
 		ns.Changed()
 	end)
-	K.Callbacks.Register("ScaleChanged", OWNER, ns.Changed)
+	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
-		Preview.Refresh(preview, "Meters")
+		Preview.Invalidate(preview)
+		if win:IsShown() then Preview.Refresh(preview, "Meters") end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()
+		Preview.Invalidate(preview)
+		FollowReadableText()
 		if win:IsShown() then
 			ReloadPages()
+			Preview.Refresh(preview)
 		end
-		Preview.Refresh(preview)
 		ns.Changed()
 	end)
-	K.Callbacks.Register("ProfileDeleted", OWNER, ns.Changed)
+	K.Callbacks.Register("ProfileDeleted", OWNER, Stale)
 	local ok = pcall(K.Callbacks.Register, "LayoutChanged", OWNER, function(_, key)
+		Preview.Invalidate(preview)
 		if key == Pages.WINDOW_KEY then
 			local scale = win:GetScale()
 			if scale ~= state.scale then
 				state.scale = scale
-				if K.Store.Module("OptionsPresentation").readableText then RestyleText() end
+				if ReadableText() then RestyleText() end
 				Widgets.RestyleAll()
 			end
 		end
@@ -695,6 +727,7 @@ function Window.Show(page)
 	win:Open()
 	win:Raise()
 	Select(state.page)
+	Widgets.Reanchor(win)
 end
 
 function Window.Frame()

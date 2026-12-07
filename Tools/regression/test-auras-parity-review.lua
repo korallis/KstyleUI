@@ -134,7 +134,7 @@ check(debuffs.buttons[1].typeIcon._points[1][1] == "BOTTOMRIGHT", "the restyle a
 write("buffs.timed", false)
 write("debuffs.typeIcon", "none")
 
--- 8. One weapon enchantment event validates the category once, and an unrelated restyle leaves the swipe direction alone.
+-- 8. A weapon enchantment event validates no category, as it changes only the buff count, and an unrelated restyle leaves the swipe direction alone.
 local checks, valid = 0, env.AuraUtil.IsValidFilterString
 env.AuraUtil.IsValidFilterString = function(...)
 	checks = checks + 1
@@ -142,7 +142,7 @@ env.AuraUtil.IsValidFilterString = function(...)
 end
 env.FireEvent("WEAPON_ENCHANT_CHANGED")
 env.RunTimers()
-check(checks == 1, "one weapon enchantment event validates the category once, not " .. checks .. " times")
+check(checks == 0, "a weapon enchantment event validates no category, not " .. checks .. " times")
 env.AuraUtil.IsValidFilterString = valid
 write("buffs.swipe", true)
 local before = #A.W.Calls(entry.swipe, "SetReverse")

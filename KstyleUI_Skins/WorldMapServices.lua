@@ -26,11 +26,19 @@ local function Faction()
 	return type(UnitFactionGroup) == "function" and R.Plain(UnitFactionGroup("player"), "string") or nil
 end
 
+local function ByKey(a, b)
+	return tostring(a) < tostring(b)
+end
+
 local function List(kind)
-	local saved, out, faction = K.Store.Account().mapServices, {}, Faction()
-	for _, row in pairs(type(saved) == "table" and type(saved[kind]) == "table" and saved[kind] or {}) do
-		if Valid(row) and row.faction == faction then out[#out + 1] = row end
+	local saved, faction = K.Store.Account().mapServices, Faction()
+	local rows = type(saved) == "table" and type(saved[kind]) == "table" and saved[kind] or {}
+	local keys, out = {}, {}
+	for key, row in pairs(rows) do
+		if Valid(row) and row.faction == faction then keys[#keys + 1] = key end
 	end
+	table.sort(keys, ByKey)
+	for i, key in ipairs(keys) do out[i] = rows[key] end
 	return out
 end
 

@@ -1,4 +1,4 @@
--- DamageSkin.lua: restyles Blizzard's Damage Meter windows and their spell breakdown windows in place as the own meter's card: Blizzard's fill hushed under a flat full-height KstyleUI bar, and the header drawn as the card's section cap over Blizzard's hushed type name and timer, through the core's Skin helpers and hooks.
+-- DamageSkin.lua: restyles Blizzard's Damage Meter windows and their spell breakdown windows in place as the own meter's card: Blizzard's fill hushed under a flat full-height KstyleUI bar, and the header drawn as the card's section cap over Blizzard's hushed type name and timer, through the core's Skin helpers and hooks. Bare card (Birg's) hides the restyled window's glass for the bare card's feathered backing.
 local _, ns = ...
 
 local K = KstyleUI
@@ -77,7 +77,12 @@ local function PlacePill(pill)
 		room = Widgets.Snap(bar, (Logic.Plain(entry:GetHeight()) or 0) - ROW_INSETS - math.max(Line(row.Name), Line(row.Value)) - Tokens.Size("gapTiny"))
 	end
 	pill.lane = room >= THIN_BAR
-	bar.opts.height = pill.lane and math.min(Widgets.Snap(bar, Tokens.Size("barHeight")), room) or math.max(1, Widgets.Snap(bar, Logic.Plain(holder:GetHeight()) or 4))
+	local line = pill.lane and ns.LineBars() and true or false
+	bar.opts.height = line and math.max(Widgets.Border(bar), Widgets.Snap(bar, Widgets.LINE_BAR)) or pill.lane and math.min(Widgets.Snap(bar, Tokens.Size("barHeight")), room)
+		or math.max(1, Widgets.Snap(bar, Logic.Plain(holder:GetHeight()) or 4))
+	bar:SetLine(line)
+	if not line and bar.barEdge then bar.barEdge:SetShown(ns.Get("nameplateRows")) end
+	bar.backgroundName = line and "barTrack" or ns.Get("nameplateRows") and "slotWell" or "buttonFill"
 	bar:Restyle()
 	bar:ClearAllPoints()
 	Widgets.Point(bar, pill.lane and "BOTTOMLEFT" or "TOPLEFT", holder)
@@ -371,6 +376,11 @@ local function RestyleWindow(window)
 	end
 	local cap, fresh = caps[window], windows[window] ~= generation
 	windows[window] = generation
+	local parts = K.Skin.Parts(window)
+	local panel = parts and parts.backdrop
+	if panel then
+		Widgets.Bare(panel, panel.chrome, ns.Get("bareCard"))
+	end
 	if cap then
 		if fresh then cap:Restyle() end
 		PlaceCap(window, cap)

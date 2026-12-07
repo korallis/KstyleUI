@@ -18,6 +18,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 - Blizzard frames this module replaces are hidden only through `KstyleUI.Safe.HideBlizzard`.
 - At load the module only registers itself with `KstyleUI.Modules.Register`. It creates no frames, registers no events and installs no hooks until `Enable` runs. `test-modules-load.lua` checks the frames.
 - `Enable` lays out the bag and bank windows as soon as it builds them. A panel's first restyle runs while it is still 1x1, which caps its corner pad at half its short side; laying the window out sizes the panel, so its next restyle gives the full 16-unit inset. Without that, the bank was 6.4 units shorter, with a 9.6-unit inset, until something restyled every widget. `test-bags-bank.lua` checks it.
+- A window refresh reads each slot from the client once (`Window:Read`): sorting into sections, New items only, Sort to bottom, the pin check and painting share the slot's record for that refresh. Reads outside a refresh, such as a lock change, a pin click or the other characters' count scan, stay fresh. `test-bags-parity.lua` counts the reads.
 - Every element it shows registers with `KstyleUI.Layout.Register`, and every setting is declared through `KstyleUI.Options.Register`, so the player can resize and customise everything from the settings window.
 - UI comes from `KstyleUI.Widgets`, colours from `KstyleUI.Tokens` and strings from `KstyleUI.L`. Translations live in the core string tables; see Languages in the repository README.
 - Build mode: check that an API exists before calling it, check `issecretvalue` before any comparison, fall back to a safer path when the preferred one is unavailable, and log the path taken with `KstyleUI.DevTest.Log`.
@@ -33,6 +34,8 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Data.lua` | `ns.Data`: the bags that exist, what a slot holds, junk, item levels, item categories (built-in and custom), the search grammar and its matches, free slots, grid maths, pinned item IDs and the footer's currency line. No frames. |
 | `Settings.lua` | `ns.Settings`: the defaults, the settings page and checked reads |
 | `Slot.lua` | `ns.Slot`: one item slot, Blizzard's `ContainerFrameItemButtonTemplate` dressed as a KstyleUI tile |
+| `Quick.lua` | `ns.Quick`: Quick actions (off by default): with Alt held over a bag item that Disenchant or Pick Lock works on, one secure cast button over the slot, set out of combat only; right-click casts, left-click still pins |
+| `Grouping.lua` | `ns.Grouping`: Compact Bags' grouping pass: the section each slot falls in (`Grouping.Key`), the empty slots packed into one tile and the stacks merged into one (`Grouping.DrawsTile`), and how much of a new item was picked up (`Grouping.TrackRecent`). No frames: `Window:Sort` makes the sections and moves or hides the buttons, one slot at a time. |
 | `Window.lua` | `ns.Window`: a glass panel with search, sort, slot grids per section or per item category under Lumen section caps in one height-bounded scrolling viewport, and a footer |
 | `List.lua` | `ns.List`: the category list beside a window: its views, the bank's tabs and its sections |
 | `Remote.lua` | `ns.Remote`: the read-only view of a saved character's items the picker shows in the bag window |
@@ -44,7 +47,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Preview.lua` | The settings window's live preview |
 | `Module.lua` | Registers the module, its settings page and preview, its events and callbacks, and its `/kstyle test` check; follows the interface style |
 
-Tests: `Tools/regression/test-bags-data.lua`, `test-bags-window.lua`, `test-bags-hooks.lua`, `test-bags-bank.lua`, `test-bags-junk.lua`, `test-bags-alts.lua` (counts, tooltips and the picker's read-only view) and `test-bags-gamepad.lua`, which load the module through `Tools/regression/bags_env.lua`, a fake inventory with Blizzard's open and close functions.
+Tests: `Tools/regression/test-bags-data.lua`, `test-bags-window.lua`, `test-bags-hooks.lua`, `test-bags-bank.lua`, `test-bags-junk.lua`, `test-bags-alts.lua` (counts, tooltips and the picker's read-only view) and `test-bags-gamepad.lua`, and `test-bags-grouping.lua` (the groups, packed empties, merged and picked-up counts, and a regroup that waits for combat), `test-bags-first-show.lua` (every texture draws on each open and bag change), which load the module through `Tools/regression/bags_env.lua`, a fake inventory with Blizzard's open and close functions.
 
 ## The bag window
 
@@ -113,6 +116,8 @@ The window opens on `BANKFRAME_OPENED`, and on `PLAYER_INTERACTION_MANAGER_FRAME
 
 - Turning the module on during a visit leaves Blizzard's bank for that visit and hides it when the visit ends.
 - Turning the module off during a visit ends the visit and gives Blizzard its bank back when `BANKFRAME_CLOSED` arrives.
+- Turning the module off ends the visit for Bags under either Replace bank setting, so a visit that closes while the module is off does not leave Bags pausing stack merging after it comes back on (`test-bags-parity.lua`).
+- Sort, Deposit all and Keep gold queued in combat belong to the visit they were clicked in: each `BANKFRAME_OPENED` starts a new visit, and queued work runs only while that same visit lasts (`test-bags-bank.lua`).
 - With Replace bank off, Blizzard's bank stays. A change to Replace bank takes effect after `/reload`, and the module asks for one.
 
 ## Other characters' counts and bags
@@ -136,6 +141,8 @@ The window follows Blizzard's own bag functions, so every key binding, the bag b
 `Safe.HideBlizzard` reparents `ContainerFrameCombinedBags` and `ContainerFrameContainer`, which holds the single bag frames `ContainerFrame1` and up, to a hidden frame. Blizzard keeps opening and closing them there, unseen.
 
 When the window closes by its close button or Escape, `Blizzard.Release` hides each Blizzard bag frame that is shown but not visible, so Blizzard's state matches the window and the next key press opens the bags at once.
+
+In game a texture anchored while it or a parent was hidden is not drawn when it shows (AGENTS.md's Draw on first show). So `Window:Open` shows the panel before it lays the window out, and a slot whose icon or junk dot was placed while its button was hidden (every slot at login, a slot laid out after a restyle or a bag change while closed, or before it shows while the window is open) re-anchors its undrawn textures the next time it shows (`Widgets.ReanchorWhenMovable`), then never again until it is placed hidden once more; a button that may not move in combat keeps that mark until its own textures can be re-anchored, so a window closed before combat ends still draws when it opens after. The junk dot and the reagent bag marker are placed when they turn on. The panel's own title cap and close glyph repair themselves (`Core/Widgets`). `Tools/regression/test-bags-first-show.lua` holds it.
 
 ## Combat
 

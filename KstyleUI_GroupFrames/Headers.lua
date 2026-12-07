@@ -74,6 +74,7 @@ local function NewCard(parent, holder, shape, title)
 	card:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
 	card:SetSize(1, 1)
 	card:SetFrameLevel(parent:GetFrameLevel())
+	card:HookScript("OnShow", K.Widgets.Reanchor)
 	return { frame = card, chrome = K.Widgets.Chrome(card, shape), cap = K.Widgets.RailCap(card, { title = title }) }
 end
 Headers.NewCard = NewCard

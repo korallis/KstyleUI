@@ -23,6 +23,7 @@ local NONE = {}
 local replaced = false
 local afterVisit
 local atBank = false
+local visit = 0
 local open = false
 local openedBags = false
 local bankType
@@ -145,6 +146,15 @@ local function SelectedBags()
 	return tabs
 end
 
+local function QueueForThisVisit(work)
+	local this = visit
+	K.Combat.Queue(function()
+		if atBank and this == visit then
+			work()
+		end
+	end)
+end
+
 local function FirstType()
 	local character, account = Types()
 	if CanView(character) then
@@ -160,7 +170,7 @@ function Bank.Sort()
 	if InCombatLockdown() then
 		K.Print(L["Sorting waits until combat ends."])
 	end
-	K.Combat.Queue(function()
+	QueueForThisVisit(function()
 		local container = C_Container
 		local character, account = Types()
 		if not container then
@@ -180,7 +190,7 @@ end
 
 local function Deposit()
 	local kind = bankType
-	K.Combat.Queue(function()
+	QueueForThisVisit(function()
 		if Flag("DoesBankTypeSupportAutoDeposit", kind) then
 			Call("AutoDepositItemsIntoBank", kind)
 		end
@@ -360,16 +370,13 @@ function Bank.Open()
 end
 
 local COPPER_PER_GOLD = 10000
-local visit = 0
 
 local function KeepGold()
-	visit = visit + 1
 	if not Settings.Get("warbandGold") then
 		return
 	end
-	local this = visit
-	K.Combat.Queue(function()
-		if not atBank or this ~= visit or not Settings.Get("warbandGold") then
+	QueueForThisVisit(function()
+		if not Settings.Get("warbandGold") then
 			return
 		end
 		local amount = tonumber(Settings.Get("warbandGoldAmount"):match("^%s*(%d+)%s*$"))
@@ -399,6 +406,7 @@ end
 
 local function Opened()
 	atBank = true
+	visit = visit + 1
 	KeepGold()
 	if not replaced or not Bank.window or afterVisit == "hide" then
 		return
@@ -554,11 +562,11 @@ function Bank.Disable()
 	if window then
 		window:Hide()
 	end
+	atBank = false
 	if not replaced then
 		return
 	end
 	replaced = false
-	atBank = false
 	if afterVisit == "hide" then
 		K.Events.Unregister(RESTORE_OWNER, "BANKFRAME_CLOSED")
 		afterVisit = nil

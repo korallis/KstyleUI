@@ -24,7 +24,7 @@ local function Clear(a, b, gap)
 end
 
 local checked = 0
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	for _, class in ipairs(Layouts.ASPECTS) do
 		local function Place(key)
 			local place = Layouts.Aspect(class, "medallions", name, key) or Layouts.Style(name, key)
@@ -45,5 +45,5 @@ for _, name in ipairs(Layouts.Names()) do
 		checked = checked + 1
 	end
 end
-assert(checked == #Layouts.Names() * #Layouts.ASPECTS, "every preset and aspect class")
+assert(checked == #Layouts.Roles() * #Layouts.ASPECTS, "every role preset and aspect class")
 print("layout medallions pet ok")

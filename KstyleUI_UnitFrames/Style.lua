@@ -170,6 +170,7 @@ function Style.New(parent, kind)
 	view.discInner = disc:CreateTexture(nil, "BORDER", nil, 1)
 	view.discInner:SetTexture((Tokens.Texture("diamond")))
 	disc:Hide()
+	disc:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 
 	local top = CreateFrame("Frame", nil, parent)
 	top:SetFrameLevel(base + LEVEL_TEXT)
@@ -257,7 +258,7 @@ end
 
 local function PowerStrata(view)
 	local s = view.s
-	local own = s and s.powerDetach ~= "" and s.form ~= "slab" and s.powerDetachStrata or ""
+	local own = s and s.powerDetach ~= "" and not Settings.MEDAL[s.form] and s.powerDetachStrata or ""
 	if own == (view.powerStrata or "") then return end
 	view.powerStrata = own ~= "" and own or nil
 	local lift = view.powerLift or CreateFrame("Frame", nil, view.top)
@@ -344,7 +345,7 @@ function Style.ShieldGlow(view)
 end
 
 function Style.AbsorbBar(view)
-	local bar, where = view.absorbBar, Settings.Value(view.kind, "absorbBar")
+	local bar, where = view.absorbBar, view.form ~= "line" and Settings.Value(view.kind, "absorbBar") or ""
 	if where == "" then
 		if bar then bar:Hide() end
 		return nil
@@ -383,7 +384,7 @@ function Style.CostBar(view)
 		bar = Prediction(view.power, "white")
 		view.costBar = bar
 	end
-	PlacePrediction(view, bar, view.power:GetStatusBarTexture(), true, nil, view.power, Settings.Value(view.kind, "powerOrientation"))
+	PlacePrediction(view, bar, view.power:GetStatusBarTexture(), true, nil, view.power, view.powerOrientation or Settings.Value(view.kind, "powerOrientation"))
 	bar:SetBarTexture(Settings.Value(view.kind, "powerTexture"))
 	local c = Settings.Value(view.kind, "powerCostColor")
 	bar:SetBarColor(c.r, c.g, c.b, COST_ALPHA)
@@ -411,7 +412,7 @@ function Style.Spark(view, key)
 		end
 		view[key] = spark
 	end
-	local path = SPARK_PATH[Settings.Value(view.kind, "powerOrientation")] or SPARK_PATH.RIGHT
+	local path = SPARK_PATH[view.powerOrientation or Settings.Value(view.kind, "powerOrientation")] or SPARK_PATH.RIGHT
 	local w, h = view.power.opts.width, view.power.opts.height
 	local across = tick and Widgets.Border(view.power) * TICK_PIXELS or Snap(view, SPARK_W)
 	spark:ClearAllPoints()
@@ -610,11 +611,11 @@ local function LumenTexts(view, g)
 			Centre(view, view.caption, "RIGHT", parent, "TOPLEFT", cap.x + cap.w, cap)
 			view.caption:SetJustifyH("RIGHT")
 			local rule = view.capRule
+			rule:Show()
 			rule:ClearAllPoints()
 			rule:SetPoint("LEFT", view.capLabel, "RIGHT", Snap(view, RULE_GAP), 0)
 			rule:SetPoint("RIGHT", view.caption, "LEFT", -Snap(view, RULE_GAP), 0)
 			rule:SetHeight(Widgets.Border(parent))
-			rule:Show()
 		else
 			view.capLabel:Hide()
 			view.caption:Hide()
@@ -641,11 +642,11 @@ local function PlaceScrim(view, g)
 	end
 	local r, gg, b = Tokens.Color("black")
 	scrim:SetVertexColor(r, gg, b, pad[3])
+	scrim:Show()
 	scrim:ClearAllPoints()
 	scrim:SetPoint("CENTER", view.parent, "TOPLEFT", Snap(view, g.glass.x + g.glass.w / 2), -Snap(view, g.glass.y + g.glass.h / 2))
 	local padY = view.kind == "boss" and math.min(pad[2], view.s.gap / 2) or pad[2]
 	scrim:SetSize(Snap(view, g.glass.w + 2 * pad[1]), Snap(view, g.glass.h + 2 * padY))
-	scrim:Show()
 end
 
 local function LayoutLumen(view, g, s)
@@ -742,7 +743,7 @@ end
 local function Reach(view, g, x0, x1, top, bodyH)
 	local reach = 0
 	for key, r in pairs(g) do
-		if type(r) == "table" and r.w and key ~= "marker" and key ~= "medal" and (key ~= "aura" or r.centred) and r.x < x1 and r.x + r.w >= x0 then
+		if type(r) == "table" and r.w and key ~= "marker" and key ~= "medal" and (key ~= "aura" or r.centred or r.follows) and r.x < x1 and r.x + r.w >= x0 then
 			local h = key == "aura" and select(2, ns.Auras.Footprint(view.kind)) or r.h
 			reach = math.max(reach, top and -r.y or r.y + h - bodyH)
 		end
@@ -800,7 +801,10 @@ local function ExtraTexts(view, s)
 	end
 end
 
+local NO_LINE = { Leave = function() return false end, Layout = function() end, Settle = function() end }
+
 function Style.Layout(view, s, width, height)
+	local Line = ns.Line or NO_LINE
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
@@ -817,9 +821,9 @@ function Style.Layout(view, s, width, height)
 		if h >= math.min(barH, need) and x1 > x0 then
 			view.barRect = { x = x0, y = top and 0 or height - h, w = x1 - x0, h = h }
 			for key, r in pairs(g) do
-				if top and type(r) == "table" and type(r.y) == "number" and (key ~= "aura" or r.centred) then r.y = r.y + barH + gap end
+				if top and type(r) == "table" and type(r.y) == "number" and (key ~= "aura" or r.centred or r.follows) then r.y = r.y + barH + gap end
 			end
-			if top and g.aura and not g.aura.centred then g.aura = Geometry.Frame(s, width, height, K.Theme.FontScale()).aura end
+			if top and g.aura and not (g.aura.centred or g.aura.follows) then g.aura = Geometry.Frame(s, width, height, K.Theme.FontScale()).aura end
 		else
 			g = Geometry.Frame(s, width, height, K.Theme.FontScale())
 		end
@@ -831,18 +835,23 @@ function Style.Layout(view, s, width, height)
 	if g.form ~= "plate" then
 		LayoutLumen(view, g, s)
 		local built = view.medallion
+		local left = Line.Leave(view, g)
 		ns.Slab.Layout(view, g)
+		Line.Layout(view, g)
 		if view.nudges and not built and view.medallion then
 			Style.Nudge(view)
 			ns.Slab.Layout(view, g)
+			Line.Layout(view, g)
 		end
 		for _, key in ipairs({ "name", "caption", "healthText", "healthSub", "capLabel" }) do
 			Widgets.TextScrim(view[key], g.form ~= "slab" and view[key]:IsShown())
 		end
 		ExtraTexts(view, s)
 		Style.Gradient(view)
+		Line.Settle(view, left)
 		return g
 	end
+	local left = Line.Leave(view, g)
 	ns.Slab.Layout(view, g)
 	for _, key in ipairs({ "name", "caption", "healthText", "healthSub", "capLabel" }) do
 		Widgets.TextScrim(view[key], false)
@@ -895,6 +904,7 @@ function Style.Layout(view, s, width, height)
 	Indicators.Layout(view, g, s)
 	ExtraTexts(view, s)
 	Style.Gradient(view)
+	Line.Settle(view, left)
 	return g
 end
 
@@ -988,9 +998,11 @@ function Style.Restyle(view, kind)
 	view.incoming:SetBarTexture(s and s.incomingTexture ~= "" and s.incomingTexture or health)
 	view.absorb:SetBarTexture(s and s.absorbTexture ~= "" and s.absorbTexture or health)
 	Style.Nudge(view)
-	view.orientation = Settings.Value(kind, "healthOrientation")
+	local line = form == "line" and Geometry.LINE[kind]
+	view.orientation = line and (line.side == "RIGHT" and "LEFT" or "RIGHT") or Settings.Value(kind, "healthOrientation")
 	Orient(view.health, view.orientation)
-	Orient(view.power, Settings.Value(kind, "powerOrientation"))
+	view.powerOrientation = line and view.orientation or Settings.Value(kind, "powerOrientation")
+	Orient(view.power, view.powerOrientation)
 	Style.IncomingTint(view)
 	view.absorb:SetBarColor(Widgets.Rgba("white", Settings.Value(kind, "absorbAlpha")))
 	PlaceHealAbsorb(view)
@@ -1084,7 +1096,7 @@ function Style.PowerTint(view, r, g, b)
 	local separate = false
 	if Plain(r, g, b) then
 		view.powerR, view.powerG, view.powerB = r, g, b
-		if view.s and view.s.powerSeparate and view.healthR and not (view.form == "slab" and view.s.fittedSlabs) then
+		if view.s and view.s.powerSeparate and view.healthR and view.form ~= "line" and not (view.form == "slab" and view.s.fittedSlabs) then
 			local health, power = Hue(view.healthR, view.healthG, view.healthB), Hue(r, g, b)
 			if health and power then
 				local gap = math.abs(health - power)

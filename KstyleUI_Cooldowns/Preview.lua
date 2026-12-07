@@ -1,9 +1,9 @@
--- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past its grid, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
+-- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past what it tracks, a split row's centre gap narrowed until the row fits the pane, Only while cooling showing just the cooling samples (taken as proven) with the rest's glows off, the tray frame drawn behind the utility row with room left for its caps, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
 local _, ns = ...
 
 local K = KstyleUI
 local Widgets, Tokens, L = K.Widgets, K.Tokens, K.L
-local Settings, Row, BarRow, Style, Grid, Rules = ns.Settings, ns.Row, ns.BarRow, ns.Style, ns.Grid, ns.Rules
+local Settings, Row, BarRow, Style, Grid, Rules, Tray = ns.Settings, ns.Row, ns.BarRow, ns.Style, ns.Grid, ns.Rules, ns.Tray
 
 local Preview = {}
 ns.Preview = Preview
@@ -44,7 +44,7 @@ function Preview.Build(...)
 		for i = 1, #SAMPLE_ICONS[group] do list[i] = { group, i } end
 		local cfg = other and frame.rows[other].cfg
 		if cfg and cfg.overflow then
-			for i = Grid.Capacity(cfg) + 1, #SAMPLE_ICONS[other] do list[#list + 1] = { other, i } end
+			for i = Row.Tracked(cfg) + 1, #SAMPLE_ICONS[other] do list[#list + 1] = { other, i } end
 		end
 		local own = frame.rows[group].cfg
 		if other and (own.trinkets or own.hideMissing or own.itemQuality or not own.itemCount) then list[#list + 1] = { "items", 1 } end
@@ -70,6 +70,7 @@ function Preview.Build(...)
 				icon:ClearCooldown()
 			end
 			icon.onCooldown = cooldownGroup and sample and true or false
+			icon.coolingTrusted = icon.onCooldown
 			local charges = SAMPLE_CHARGES[from] and SAMPLE_CHARGES[from][n]
 			icon.missing = from == "items" and n == 1 and cfg.hideMissing or nil
 			if from == "items" and not cfg.itemCount then charges = nil end
@@ -99,6 +100,10 @@ function Preview.Build(...)
 					icon.chargeCooldown:Clear()
 				end
 				row:Visible(icon)
+				if icon.hushed then
+					Style.SetProc(icon, false)
+					Style.SetReady(icon, false)
+				end
 				icon:SetHotkey(cfg.keybind and SAMPLE_KEYS[i] or nil)
 				Style.Rank(icon, cfg.itemQuality and from == "items" and SAMPLE_RANK or nil)
 				if cfg.pressMirror and i == 1 then
@@ -168,21 +173,31 @@ function Preview.Build(...)
 		end
 	end
 
-	local function Fitted(frame, cfg, group)
+	local function Squeeze(out, gap, width)
+		if not gap then return end
+		out.centreGap = gap
+		out.centreGap = math.max(math.min(gap, out.cellWidth or 0), gap - math.max(0, Grid.Size(out) - width))
+	end
+
+	local function Fitted(frame, cfg, group, side)
 		local width = frame.pane:GetWidth()
 		local free = cfg.vertical and Settings.Free(group)
 		if not free and (issecretvalue(width) or type(width) ~= "number" or width <= 0) then
 			return cfg
 		end
+		width = width - 2 * side
 		local out = {}
 		for key, value in pairs(cfg) do
 			out[key] = value
 		end
 		out.columns = free and math.max(1, math.min(cfg.columns, #SAMPLE_ICONS[group])) or cfg.columns
+		local gap = not free and type(cfg.centreGap) == "number" and cfg.centreGap > 0 and cfg.centreGap or nil
+		Squeeze(out, gap, width)
 		while not free and out.columns > 1 and Grid.Size(out) > width do
 			out.columns = out.columns - 1
+			Squeeze(out, gap, width)
 		end
-		return out.columns == cfg.columns and cfg or out
+		return out.columns == cfg.columns and out.centreGap == cfg.centreGap and cfg or out
 	end
 
 	local function Refresh(frame)
@@ -192,6 +207,7 @@ function Preview.Build(...)
 		local previous, rule = nil, {}
 		for _, key in ipairs(Settings.RULES) do rule[key] = Rules.Sample(key) end
 		local using = (current.rules.group ~= "" or cfg.autoAdd) and not ns.Path.Restyles("bars", current.path) and ns.Path.Get("bars") ~= "reskin"
+		local framing = not ns.Path.Restyles("utility", current.path) and ns.Path.Get("utility") ~= "reskin"
 		local listed, samples, main, mine = using and cfg.shift == "", rule.cdBars and { SAMPLE_BARS[1], SAMPLE_COOLDOWN_BAR } or SAMPLE_BARS, {}, {}
 		for _, sample in ipairs(samples) do
 			local into = listed and (rule.group or cfg.autoAdd and not sample.charges) and mine or main
@@ -201,22 +217,27 @@ function Preview.Build(...)
 		Widgets.SetText(caption, cfg.title ~= "" and cfg.title or L["Custom bars"])
 		caption:SetShown(using)
 		frame.rows.custom.holder:SetShown(using)
+		local below = 0
 		for _, group in ipairs(ORDER) do
 			local row = frame.rows[group]
-			row:Apply(group == "bars" and current.bars or group == "custom" and cfg or Fitted(frame, current[group], group))
+			local side, above, under = 0, 0, 0
+			if group == "utility" and framing then side, above, under = Tray.Reach(current.utility) end
+			local own = group == "bars" and current.bars or group == "custom" and cfg or Fitted(frame, current[group], group, side)
+			if group == "utility" then Tray.Sync(row, framing, own) end
+			row:Apply(own)
 			row.holder:ClearAllPoints()
 			if group == "custom" and not using then
 				row:SetCount(0)
 			else
-				local y = -gap
+				local y = -gap - above - below
 				if group == "custom" then y = y - Widgets.LineHeight(caption) - gap - lift end
 				if group == "bars" and using and not listed then y = y + (cfg.shift == "up" and 1 or -1) * (cfg.height + cfg.spacing + cfg.shiftY) end
 				if previous then
 					Widgets.Point(row.holder, "TOP", previous.holder, "BOTTOM", 0, y)
 				else
-					Widgets.Point(row.holder, "TOP", frame, "TOP", 0, -Tokens.Size("gapHuge"))
+					Widgets.Point(row.holder, "TOP", frame, "TOP", 0, -Tokens.Size("gapHuge") - above)
 				end
-				previous = row
+				previous, below = row, under
 			end
 		end
 		Widgets.Point(caption, "BOTTOMLEFT", frame.rows.custom.holder, "TOPLEFT", 0, gap + lift)

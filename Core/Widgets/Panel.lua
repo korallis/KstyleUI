@@ -171,6 +171,7 @@ function Widgets.Panel(parent, opts)
 		Widgets.Point(bar, "TOPRIGHT", panel, "TOPRIGHT")
 		panel.titleBar = bar
 		local cap = CreateFrame("Frame", nil, panel)
+		cap:HookScript("OnShow", Widgets.Reanchor)
 		cap.gem = cap:CreateTexture(nil, "ARTWORK")
 		cap.rule = cap:CreateTexture(nil, "ARTWORK")
 		cap.label = Widgets.Text(panel, "caps", "capsGold")

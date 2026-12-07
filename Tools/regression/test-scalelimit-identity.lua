@@ -71,7 +71,7 @@ local function Enabled(name, module, on)
 	return enabled
 end
 
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	for _, screen in ipairs({ { 800, 600 }, { 1280, 720 }, { 1920, 1080 } }) do
 		Check(name, screen, Enabled(name, "UnitFrames", false))
 	end
@@ -111,7 +111,7 @@ do
 end
 do
 	local retained = {}
-	for _, name in ipairs(Layouts.Names()) do
+	for _, name in ipairs(Layouts.Roles()) do
 		retained[#retained + 1] = { Check(name, { 1920, 1080 }) }
 	end
 	for _, size in ipairs({ 1.5, 1.3, 1, 0.6, 1.5 }) do
@@ -182,7 +182,7 @@ fits(0.81)
 assert(calls == first + 1, "a different root height must refresh the reusable Story cards")
 Layouts.Story = story
 
-for _, name in ipairs(Layouts.Names()) do
+for _, name in ipairs(Layouts.Roles()) do
 	for _, screen in ipairs(screens) do
 		Check(name, screen)
 	end

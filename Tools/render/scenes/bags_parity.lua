@@ -72,7 +72,7 @@ return Common.Run(function()
 		assert(K.Options.Write("Bags", "compactBags", true) ~= false)
 	end
 	if not defaults then
-		for key, value in pairs(round2 or list and LIST or TILES) do
+		for key, value in Common.Sorted(round2 or list and LIST or TILES) do
 			assert(K.Options.Write("Bags", key, value) ~= false, key .. " must write")
 		end
 	end

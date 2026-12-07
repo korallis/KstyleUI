@@ -53,7 +53,15 @@ local ON = {
 	wisps = { BAG_UPDATE_DELAYED = true },
 	usable = { SPELL_UPDATE_USABLE = true, SPELL_UPDATE_COOLDOWN = true, PLAYER_TARGET_CHANGED = true },
 	rail = { SPELL_UPDATE_COOLDOWN = true, BAG_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true },
+	mana = { UNIT_POWER_UPDATE = true },
+	spires = { PLAYER_TARGET_CHANGED = true },
 }
+local PaintPet, PaintTrack, PaintOrders, PaintReach, PaintShot, PaintSwing, PaintWisps, Spin
+
+local function Paints(p, paint, on, motion)
+	p.paint, p.paintOn, p.motion = paint, on, motion
+	return p
+end
 
 local function Railed(on, spells, seated)
 	return function()
@@ -516,7 +524,7 @@ local function Shot(parent, spec, level, form)
 	Medals.Lit(p, spec, level + 1)
 	p.lit:Hide()
 	p.shots, p.looks = {}, level
-	return p
+	return Paints(p, PaintShot, ON.usable)
 end
 
 local function Haunch(m, level, k, x, y)
@@ -553,6 +561,43 @@ local function Haunch(m, level, k, x, y)
 end
 
 local Mourn
+
+local function Bob(m)
+	if m.pet:IsVisible() and not m.still then
+		if not m.bob:IsPlaying() then
+			m.bob:Play()
+		end
+	else
+		m.bob:Stop()
+	end
+end
+
+local function Breathe(m)
+	local f = m.feed
+	if not (m.moody == 2 and Effects.Allows("pulse") and not m.still) then
+		f.breath:Stop()
+	elseif not f.breath:IsPlaying() then
+		f.breath:Play()
+	end
+	if not Effects.Allows("pulse") then
+		f.blink:Stop()
+	end
+end
+
+local function StillSigil(m, still)
+	m.still = still
+	Bob(m)
+end
+
+local function StillMood(m, still)
+	m.still = still
+	if m.feed then
+		Breathe(m)
+	end
+	if m.lost then
+		Mourn(m)
+	end
+end
 
 local function Lost(m, level, k, x, y)
 	local size = HAUNCH * k
@@ -660,7 +705,7 @@ local function Pet(parent, spec, level, form)
 		end
 		Flare(m, lit, level + 8, 40 * k, Off(60, 184))
 	end
-	return m
+	return Paints(m, PaintPet, ON.pet, m.bob and StillSigil or (m.haunch or m.lost) and StillMood or nil)
 end
 
 local gems = {}
@@ -677,6 +722,10 @@ end
 
 function ns.SlabRanged.SetEnabled(on)
 	if on then Medals.OnRest(Pulse) else Medals.OffRest(Pulse) end
+end
+
+local function PaintMana(m)
+	m.lowMana:SetAlpha(UnitPowerPercent("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0, false, m.curve))
 end
 
 local function Gem(parent, spec, level, form)
@@ -696,12 +745,13 @@ local function Gem(parent, spec, level, form)
 		m.curve:AddPoint(0, 1)
 		m.curve:AddPoint(spec.lowMana, 0)
 		m.curve:AddPoint(1, 0)
+		Paints(m, PaintMana, ON.mana)
 	end
 	return m
 end
 
 local function Swing(parent, spec, level)
-	return ns.SlabRings.Swing(parent, spec, level, "crest")
+	return Paints(ns.SlabRings.Swing(parent, spec, level, "crest"), PaintSwing, ON.swing)
 end
 
 local function Glow(parent, spec, level)
@@ -803,6 +853,11 @@ local function Orbit(seat, angle)
 	return group
 end
 
+local function StillWisps(w, still)
+	w.still = still
+	Spin(w)
+end
+
 local function Wisps(parent, spec, level, form)
 	local w = CreateFrame("Frame", nil, parent)
 	w:SetFrameLevel(level)
@@ -837,7 +892,7 @@ local function Wisps(parent, spec, level, form)
 		s.wisp:Hide()
 		w.seats[i] = s
 	end
-	return w
+	return Paints(w, PaintWisps, ON.wisps, StillWisps)
 end
 
 local function PlaceWisps(w, anchor, form, _, n)
@@ -913,6 +968,12 @@ local function Spire(p, container, i, s, angle, level)
 	return t, lit
 end
 
+local function Retarget(p, event)
+	if event then
+		p.container:UpdateAllAuras()
+	end
+end
+
 local function Spires(parent, spec, level, form)
 	local p = CreateFrame("Frame", nil, parent)
 	p:SetFrameLevel(level)
@@ -924,7 +985,7 @@ local function Spires(parent, spec, level, form)
 	for i, s in ipairs(spec.spires) do
 		p.spires[i], p.lits[i] = Spire(p, p.container, i, s, form == "crest" and s.angle or 90, level)
 	end
-	return p
+	return Paints(p, Retarget, ON.spires)
 end
 
 local function PlaceSpires(p, anchor, form, _, n)
@@ -951,16 +1012,6 @@ local function PlaceSpires(p, anchor, form, _, n)
 	return line + count
 end
 
-local function Bob(m)
-	if m.pet:IsVisible() and not m.still then
-		if not m.bob:IsPlaying() then
-			m.bob:Play()
-		end
-	else
-		m.bob:Stop()
-	end
-end
-
 local function Sigil(m)
 	local book, bank, art = C_SpellBook, Enum and Enum.SpellBookSpellBank, DEMON
 	for _, demon in ipairs(book and type(book.IsSpellKnown) == "function" and bank and m.spec.demons or NONE) do
@@ -976,18 +1027,6 @@ local function Sigil(m)
 		m.marks[m.art]:Hide()
 		m.marks[art]:Show()
 		m.art = art
-	end
-end
-
-local function Breathe(m)
-	local f = m.feed
-	if not (m.moody == 2 and Effects.Allows("pulse") and not m.still) then
-		f.breath:Stop()
-	elseif not f.breath:IsPlaying() then
-		f.breath:Play()
-	end
-	if not Effects.Allows("pulse") then
-		f.blink:Stop()
 	end
 end
 
@@ -1100,7 +1139,7 @@ local function Focus(m)
 	end
 end
 
-local function PaintPet(m, event)
+function PaintPet(m, event)
 	if event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" then
 		return Focus(m)
 	end
@@ -1148,10 +1187,10 @@ local function Sign(parent, spec, level, form)
 	local r, g, b = Lift(spec.color, look.white)
 	local art = Medals.Mark(p, p.match, spec.glyph, size, spec.color, r, g, b, level + 2)
 	art:SetDesaturated(true)
-	p.kind, p.tracking = spec.feed, spec.types
+	p.tracking = spec.types
 	p.rest:Hide()
 	p.match:Hide()
-	return p
+	return Paints(p, spec.feed == "orders" and PaintOrders or PaintTrack, ON[spec.feed])
 end
 
 local HELD = {}
@@ -1173,11 +1212,11 @@ local function Reach(parent, spec, level)
 	local p = Medals.Piece(parent, level, spec.size or SIZE)
 	p.ring = p.add(Medals.Texture(p, "OVERLAY", 0, "ringLine16", "white", p.units))
 	p.ring:Hide()
-	p.kind, p.checked, p.wanted = spec.feed, {}, {}
+	p.checked, p.wanted = {}, {}
 	p:HookScript("OnHide", function()
 		Release(p)
 	end)
-	return p
+	return Paints(p, PaintReach, ON.range)
 end
 
 local function Tracked(types)
@@ -1192,7 +1231,7 @@ local function Tracked(types)
 	end
 end
 
-local function PaintTrack(p)
+function PaintTrack(p)
 	local hostile, of = Hostile(), nil
 	if hostile and UnitCreatureType then
 		of = Plain(select(2, UnitCreatureType("target")))
@@ -1203,7 +1242,7 @@ local function PaintTrack(p)
 	p.match:SetShown(match)
 end
 
-local function PaintOrders(p)
+function PaintOrders(p)
 	local out, wrong = Out(), false
 	if out then
 		local get, auto = C_Spell and C_Spell.GetSpellAutoCast, nil
@@ -1231,7 +1270,7 @@ local function Check(p, id)
 	end
 end
 
-local function PaintReach(p)
+function PaintReach(p)
 	local api, shot, melee = C_Spell, nil, nil
 	if Hostile() and api and type(api.IsSpellInRange) == "function" and type(api.EnableSpellRangeCheck) == "function" then
 		local close, wanted = Medals.Known(p.spec.melee), p.wanted
@@ -1255,7 +1294,7 @@ local function PaintReach(p)
 	end
 end
 
-local function PaintShot(m)
+function PaintShot(m)
 	local shot = m.spec.shots[m.usable]
 	if shot and not m.shots[shot] then
 		local first = #m.parts + 1
@@ -1284,7 +1323,7 @@ local function Ammo()
 	return not IsSecret(n) and type(n) == "number" and n or nil
 end
 
-local function PaintSwing(r, event, duration, kind)
+function PaintSwing(r, event, duration, kind)
 	local n = Ammo()
 	local color = n and (n == 0 and "hostile" or n < LOW_AMMO and "neutral") or r.color
 	r.swing:SetSwipeColor(Tokens.Color(color))
@@ -1293,7 +1332,7 @@ local function PaintSwing(r, event, duration, kind)
 	end
 end
 
-local function Spin(w)
+function Spin(w)
 	local moving = Effects.Allows("pulse") and not w.still and w.count > 0 and w:IsShown()
 	for _, s in ipairs(w.seats) do
 		if s.orbit and moving then
@@ -1306,8 +1345,8 @@ local function Spin(w)
 	end
 end
 
-local function PaintWisps(w, moving)
-	moving = moving and not w.still
+function PaintWisps(w, event)
+	local moving = event ~= nil and Effects.Allows("flare") and not w.still
 	local total = Count(w.shard)
 	local n, was = min(WISPS, total), w.count
 	w.count = n
@@ -1334,13 +1373,27 @@ local function PaintWisps(w, moving)
 	Spin(w)
 end
 
-local PAINT = { tracking = PaintTrack, orders = PaintOrders, range = PaintReach }
+local function PaintRail(r, event, ...)
+	ns.SlabRail.Paint(r, event, ...)
+end
+
+local function StillRail(r)
+	if r:IsShown() then
+		ns.SlabRail.Paint(r)
+	end
+end
+
+local BuildRail = ns.SlabRail.Build
+
+local function RailPiece(parent, spec, level)
+	return Paints(BuildRail(parent, spec, level), PaintRail, ON.rail, StillRail)
+end
 
 local function Painters(form)
 	if not form.painters or form.paintersFor ~= form.lua then
 		local list = {}
 		for _, p in pairs(form.pieces) do
-			if p.swing or p.health or p.curve or p.kind or p.shots or p.seats or p.rail or p.spires then
+			if p.paint then
 				list[#list + 1] = p
 			end
 		end
@@ -1350,62 +1403,19 @@ local function Painters(form)
 end
 
 local function Paint(form, event, ...)
-	local all = event == nil
 	local painters = Painters(form)
 	for i = 1, #painters do
 		local p = painters[i]
-		if p.swing then
-			if (all or ON.swing[event]) and p:IsShown() then
-				PaintSwing(p, event, ...)
-			end
-		elseif p.health then
-			if (all or ON.pet[event]) and p:IsShown() then
-				PaintPet(p, event)
-			end
-		elseif p.curve then
-			if (all or event == "UNIT_POWER_UPDATE") and p:IsShown() then
-				p.lowMana:SetAlpha(UnitPowerPercent("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0, false, p.curve))
-			end
-		elseif p.kind then
-			if (all or ON[p.kind][event]) and p:IsShown() then
-				PAINT[p.kind](p)
-			end
-		elseif p.shots then
-			if (all or ON.usable[event]) and p:IsShown() then
-				PaintShot(p)
-			end
-		elseif p.seats then
-			if (all or ON.wisps[event]) and p:IsShown() then
-				PaintWisps(p, not all and Effects.Allows("flare"))
-			end
-		elseif p.rail then
-			if (all or ON.rail[event]) and p:IsShown() then
-				ns.SlabRail.Paint(p, event, ...)
-			end
-		elseif p.spires and event == "PLAYER_TARGET_CHANGED" and p:IsShown() then
-			p.container:UpdateAllAuras()
+		if (event == nil or p.paintOn[event]) and p:IsShown() then
+			p.paint(p, event, ...)
 		end
 	end
 end
 
 local function Motion(form, _, still)
 	for _, p in pairs(form.pieces) do
-		if p.seats then
-			p.still = still
-			Spin(p)
-		elseif p.bob then
-			p.still = still
-			Bob(p)
-		elseif p.haunch or p.lost then
-			p.still = still
-			if p.feed then
-				Breathe(p)
-			end
-			if p.lost then
-				Mourn(p)
-			end
-		elseif p.rail and p:IsShown() then
-			ns.SlabRail.Paint(p)
+		if p.motion then
+			p.motion(p, still)
 		end
 	end
 end
@@ -1513,7 +1523,7 @@ if CLASS == "HUNTER" then
 			{ spells = { 6150, 1299448, 469144 }, known = Railed(true, { 19552, 19553, 19554, 19555, 19556 }, { 3045 }) },
 		} },
 		{ key = "crestOrb", seat = "rim", build = ns.SlabOrb.Build, place = ns.SlabOrb.Place, feed = "cooldown", choices = ns.SlabOrb.Choices("HUNTER"), hold = ns.SlabOrb.Holding, crestOnly = true },
-		{ key = "crestRail", seat = "rim", build = ns.SlabRail.Build, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
+		{ key = "crestRail", seat = "rim", build = RailPiece, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
 	}, { burst = "medBurstHunter", pick = ns.SlabRail.Pick, commit = Commit, rail = Shown, update = { "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "PET_BAR_UPDATE" },
 		events = { "PLAYER_SWING", { "UNIT_INVENTORY_CHANGED", "player" }, "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", { "UNIT_SPELLCAST_SUCCEEDED", "player" } },
 		kinds = {
@@ -1613,7 +1623,7 @@ if CLASS == "MAGE" then
 		{ key = "crestClearcasting", seat = "rim", build = Moment, place = Ring, feed = "aura", spells = { 12536 },
 			known = CLEARCASTING, color = "schoolArcane", proc = "schoolArcane" },
 		{ key = "crestOrb", seat = "rim", build = ns.SlabOrb.Build, place = ns.SlabOrb.Place, feed = "cooldown", choices = ns.SlabOrb.Choices("MAGE"), hold = ns.SlabOrb.Holding, crestOnly = true },
-		{ key = "crestRail", seat = "rim", build = ns.SlabRail.Build, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
+		{ key = "crestRail", seat = "rim", build = RailPiece, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
 	}, { burst = "medBurstMage", pick = ns.SlabRail.Pick, commit = Commit, rail = Shown, update = { "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" },
 		events = { { "UNIT_POWER_UPDATE", "player" }, "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", { "UNIT_SPELLCAST_SUCCEEDED", "player" } }, paint = Paint, motion = Motion,
 		figures = true })
@@ -1728,7 +1738,7 @@ if CLASS == "WARLOCK" then
 		{ key = "crestTrance", seat = "rim", build = Moment, place = Ring, feed = "aura", spells = { 17941 }, known = NIGHTFALL,
 			color = "jewelShard", proc = "jewelShard" },
 		{ key = "crestOrb", seat = "rim", build = ns.SlabOrb.Build, place = ns.SlabOrb.Place, feed = "cooldown", choices = ns.SlabOrb.Choices("WARLOCK"), hold = ns.SlabOrb.Holding, crestOnly = true },
-		{ key = "crestRail", seat = "rim", build = ns.SlabRail.Build, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
+		{ key = "crestRail", seat = "rim", build = RailPiece, place = ns.SlabRail.Place, known = ns.SlabRail.Known, hold = ns.SlabRail.Holding, crestOnly = true },
 	}, {
 		burst = "medBurstWarlock",
 		pick = ns.SlabRail.Pick,

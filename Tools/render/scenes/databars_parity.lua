@@ -63,7 +63,8 @@ return Common.Run(function()
 		end,
 	}))
 	env.RunTimers()
-	K.Safe.Side(K).travelData = K.Safe.Side(K).travelData or { Hearth = function() return "Stormwind", "ready" end, Read = function() return { {}, {}, {} } end }
+	K.Travel.Hearth = function() return "Stormwind", "ready" end
+	K.Travel.Read = function() return { {}, {}, {} } end
 	local key = os.getenv("RENDER_DATABARS_OPTIONS")
 	local round = os.getenv("RENDER_DATABARS_ROUND")
 	local round2, round3 = round == "2", round == "3"

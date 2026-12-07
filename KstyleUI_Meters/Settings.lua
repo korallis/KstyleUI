@@ -55,6 +55,8 @@ local DAMAGE_SPACING = 3
 
 ns.defaults = {
 	nameplateRows = true,
+	lineBars = false,
+	bareCard = false,
 	followRole = true,
 	roles = { TANK = "threat", HEALER = "damage", DAMAGER = "damage" },
 	fitCards = true,
@@ -122,6 +124,7 @@ ns.defaults = {
 		reverse = false,
 		spacing = 1,
 		time = true,
+		label = true,
 	}),
 	timer = Merge(Text(16), { shown = false, color = Rgb("textEmphasis"), align = "CENTER", decimal = false, ooc = false, desat = false, toggle = false }),
 	history = {
@@ -282,6 +285,10 @@ function ns.Schema()
 	local schema = {
 		{ type = "toggle", key = "nameplateRows", label = L["Nameplate-style meter rows"],
 			help = L["Match meter rows to nameplates. Off restores the previous rows and separate threat appearance."] },
+		{ type = "toggle", key = "lineBars", label = L["Thin-line bars"], disableWhen = Is("nameplateRows", false),
+			help = L["Meter rows draw 2-unit lines under their names, like the thin-line frames."] },
+		{ type = "toggle", key = "bareCard", label = L["Bare card"],
+			help = L["Meter cards drop their glass for a soft backing, like the thin-line cards."] },
 		{
 			type = "toggle", key = "followRole", label = L["Show the meter for my role"],
 			help = L["Follows your group role, then spec role, after combat. Off restores the manual show switches."],
@@ -470,6 +477,10 @@ function ns.Schema()
 		type = "toggle", key = "swing.time", label = L["Show the time"], disableWhen = Off("swing"),
 		help = L["Shows the seconds left until the next swing."],
 	}
+	schema[#schema + 1] = {
+		type = "toggle", key = "swing.label", label = L["Show the label"], disableWhen = Off("swing"),
+		help = L["The caption on the swing bar: Swing timer, or the hand's name while two bars show."],
+	}
 	TextRows("swing", schema)
 
 	local timerOff = Off("timer")
@@ -609,6 +620,10 @@ function ns.Get(key)
 	return value
 end
 
+function ns.LineBars()
+	return ns.Get("nameplateRows") and ns.Get("lineBars")
+end
+
 function ns.Log(message)
 	K.DevTest.Log(ns.MODULE, message)
 end
@@ -674,4 +689,5 @@ function ns.ApplyFont(text, section, sizeKey, role, scale)
 		K.Widgets.ApplyFont(text, fallback, size, fallbackFlags)
 		ns.LogOnce("font:" .. tostring(path), "the font " .. tostring(path) .. " did not load; the meters use the interface font")
 	end
+	return size
 end

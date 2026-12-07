@@ -380,6 +380,25 @@
 		if (!drawn) {
 			return;
 		}
+		if (item.radial) {
+			// A status bar in the Radial render mode shows the sector of its texture its fill has swept: from the foot
+			// (6 o'clock) past the start offset, clockwise (anticlockwise when reversed), over the share of the turn
+			// the offsets leave times the fill (scene.lua, textureItem).
+			const r = item.radial;
+			const sweep = Math.PI * 2 * Math.max(0, 1 - r.start - r.finish) * Math.max(0, Math.min(1, r.fraction));
+			if (sweep <= 0) {
+				return;
+			}
+			const cx = local.x + local.w / 2, cy = local.y + local.h / 2;
+			const from = Math.PI / 2 + (r.reverse ? -1 : 1) * Math.PI * 2 * r.start;
+			lctx.globalCompositeOperation = "destination-in";
+			lctx.beginPath();
+			lctx.moveTo(cx, cy);
+			lctx.arc(cx, cy, Math.hypot(local.w, local.h), from, from + (r.reverse ? -sweep : sweep), !!r.reverse);
+			lctx.closePath();
+			lctx.fill();
+			lctx.globalCompositeOperation = "source-over";
+		}
 		let out = layer, at = offset;
 		if (item.turn && item.masks) {
 			// A turning texture spins under its masks, which keep their own rects (Blizzard_ActionBar/Shared/

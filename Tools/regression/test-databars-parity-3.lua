@@ -27,10 +27,8 @@ local env, K, ns = D.New({
 		}
 	end,
 })
-K.Safe.Side(K).travelData = {
-	Hearth = function() return "Stormwind", "ready" end,
-	Read = function() return { { { kind = "item", id = 6948, name = "Hearthstone" }, { kind = "spell", id = 556, name = "Astral Recall" } }, { { kind = "spell", id = 3561, name = "Teleport: Stormwind" } }, {} } end,
-}
+K.Travel.Hearth = function() return "Stormwind", "ready" end
+K.Travel.Read = function() return { { { kind = "item", id = 6948, name = "Hearthstone" }, { kind = "spell", id = 556, name = "Astral Recall" } }, { { kind = "spell", id = 3561, name = "Teleport: Stormwind" } }, {} } end
 
 local function write(key, value) assert(K.Options.Write("DataBars", key, value) ~= false, key); env.RunTimers() end
 local function item(id, view) return (view or ns.Strip.view).items[id] end

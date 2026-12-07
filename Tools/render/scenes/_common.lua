@@ -9,6 +9,34 @@ local Common = {}
 
 Common.Scene = dofile("Tools/render/scene.lua")
 
+local function keyBefore(a, b)
+	local ta, tb = type(a), type(b)
+	if ta ~= tb then
+		return ta < tb
+	end
+	return a < b
+end
+
+-- Sorted(t) -> an iterator over t's number and string keys in order, numbers first, with their values. A scene that
+-- writes settings or places elements from a table uses it instead of pairs: LuaJIT seeds its string hashes afresh on
+-- every run, each write lays the addon out again, and the order decides which frames it makes first, which the
+-- renderer stacks by. With pairs the same scene drew differently from run to run.
+function Common.Sorted(t)
+	local keys = {}
+	for key in pairs(t) do
+		keys[#keys + 1] = key
+	end
+	table.sort(keys, keyBefore)
+	local i = 0
+	return function()
+		i = i + 1
+		local key = keys[i]
+		if key ~= nil then
+			return key, t[key]
+		end
+	end
+end
+
 function Common.PreviousFinish()
 	return os.getenv("RENDER_FINISH") == "previous"
 end
@@ -234,9 +262,9 @@ function Common.ForceScreen(env, completePreset)
 	-- ornament the addon attaches, for Scene.Build to restyle at the rects it solves.
 	local ornaments = rawget(_G, "RENDER_ORNAMENTS") or os.getenv("RENDER_ORNAMENTS")
 	env._renderOrnaments = ornaments and ornaments ~= "" and ornaments or "Off"
-	-- RENDER_REST (rest, target or hover) leaves the clean screen on for scenes/_rest.lua to drive; unset, a scene boots
-	-- with it off, so its timers never draw a rest it did not ask for.
-	env._renderRestOff = (os.getenv("RENDER_REST") or "") == ""
+	-- RENDER_REST (rest, target or hover), as a global or in the environment, leaves the clean screen on for
+	-- scenes/_rest.lua to drive; unset, a scene boots with it off, so its timers never draw a rest it did not ask for.
+	env._renderRestOff = (rawget(_G, "RENDER_REST") or os.getenv("RENDER_REST") or "") == ""
 	env._ornamentHandles = env._ornamentHandles or {}
 	local width, height, uiScale = Common.SCREEN.width, Common.SCREEN.height, Common.SCREEN.uiScale
 	-- A scene shows the HUD at the Interface size KstyleUI ships, not the tests' size 1 (Stubs.NewEnv).
@@ -286,6 +314,12 @@ function Common.ForceScreen(env, completePreset)
 	end
 end
 
+-- Locale(env) -> the locale the scene's client reports: RENDER_LOCALE once ForceScreen has set it, else enUS. The client
+-- always answers GetLocale; the stub environments define it only for a chosen locale.
+function Common.Locale(env)
+	return env.GetLocale and env.GetLocale() or "enUS"
+end
+
 -- Errors(env, K) -> the first error the stubs or KstyleUI caught, or nil.
 -- ChatSettings(env, K): RENDER_CHAT_SETTINGS ("key=value;key=value") writes chat options the way the settings window
 -- does, so a render shows options switched on. Values are true, false, numbers or text; nested keys use dots.
@@ -294,7 +328,8 @@ function Common.ChatSettings(env, K)
 	-- as the game keeps them while the player is logged out of voice chat (VoiceToggleButton.lua:17-21), from before
 	-- the settings so the column is laid out without them, as the game's OnHide reflow leaves it.
 	if os.getenv("RENDER_CHAT_SETTINGS") then
-		for name, rgb in pairs({ QuickJoinToastButton = { 0.25, 0.6, 1 }, ChatFrameChannelButton = { 0.95, 0.7, 0.2 }, ChatFrameMenuButton = { 0.4, 0.85, 0.4 } }) do
+		for _, button in ipairs({ { "QuickJoinToastButton", { 0.25, 0.6, 1 } }, { "ChatFrameMenuButton", { 0.4, 0.85, 0.4 } }, { "ChatFrameChannelButton", { 0.95, 0.7, 0.2 } } }) do
+			local name, rgb = button[1], button[2]
 			local tile = env[name] and env[name]:CreateTexture(nil, "ARTWORK")
 			if tile then
 				tile:SetAllPoints(env[name])

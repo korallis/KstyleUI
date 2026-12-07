@@ -19,7 +19,7 @@ return Common.Run(function()
 	-- (client-extracted Kalimdor art) on the canvas, cropped to Orgrimmar's corner for the city.
 	local zone, art = os.getenv("RENDER_MAP_ZONE"), os.getenv("RENDER_MAP_ART")
 	if zone then
-		local crumbs = (env.GetLocale() == "deDE" and "Welt" or "World") .. "  >  Kalimdor" .. (zone == "orgrimmar" and "  >  Orgrimmar" or "")
+		local crumbs = (Common.Locale(env) == "deDE" and "Welt" or "World") .. "  >  Kalimdor" .. (zone == "orgrimmar" and "  >  Orgrimmar" or "")
 		select(1, map.NavBar.home:GetRegions()):SetText(crumbs)
 		for _, pin in pairs(state.pins) do pin:Hide() end
 		env.C_Map.GetMapInfo = function() return { mapType = zone == "kalimdor" and 2 or 3 } end

@@ -4,45 +4,29 @@ local _, ns = ...
 local K = ns.K
 local MODULE = ns.MODULE
 
-local function Each(hook, ...)
-	for _, part in ipairs(ns.parts) do
-		local fn = part[hook]
-		if fn then
-			K.Call(fn, ...)
-		end
-	end
-end
+local parts = K.Parts.New(ns.parts, "Enable", "Disable")
 
 local function Enable()
 	ns.running = true
-	for _, part in ipairs(ns.parts) do
-		if part.Enable then
-			part.Enable()
-		end
-	end
+	parts.Start()
 	ns.StartListening()
 end
 
 local function Disable()
 	ns.running = false
-	for i = #ns.parts, 1, -1 do
-		local part = ns.parts[i]
-		if part.Disable then
-			K.Call(part.Disable)
-		end
-	end
+	parts.Stop()
 end
 
 ns.Subscribe("SettingChanged", function(module, key)
 	if module == MODULE and ns.running and type(key) == "string" then
-		Each("Setting", key)
+		parts.Each("Setting", key)
 	end
 end)
 
 for _, callback in ipairs({ "ProfileChanged", "ThemeChanged", "ScaleChanged" }) do
 	ns.Subscribe(callback, function()
 		if ns.running then
-			Each("Refresh")
+			parts.Each("Refresh")
 		end
 	end)
 end

@@ -1,10 +1,10 @@
 # Layouts and screens
 
-These are the **DPS, Tank and Healer layouts**, **Interface size: Auto**, **Ultrawide arrangement: Centred and Spread**, **HUD width** and **Layout Mode** rows in [the feature map](../../docs/feature-map.md). The statechart is [arrangement-layout-class.md](../../docs/statecharts/arrangement-layout-class.md).
+These are the **DPS, Tank and Healer layouts** (the **Birg layout** has [its own page](birg-layout.md)), **Interface size: Auto**, **Ultrawide arrangement: Centred and Spread**, **HUD width** and **Layout Mode** rows in [the feature map](../../docs/feature-map.md). The statechart is [arrangement-layout-class.md](../../docs/statecharts/arrangement-layout-class.md).
 
 ## Sub-features
 
-- The DPS, Tank and Healer layouts from setup step 3.
+- The DPS, Tank and Healer layouts from setup step 3. Birg, the fourth card, is [its own journey](birg-layout.md).
 - Interface size Auto, the pixel-perfect size per screen.
 - The ultrawide arrangements: the HUD in a centred band, or spread across the screen.
 - HUD width: 21:9, 16:9 or full.
@@ -25,7 +25,7 @@ RENDER_SCREEN=5120x1440 RENDER_SIZE=auto RENDER_LAYOUT=DPS RENDER_ARRANGEMENT=ce
 echo "exit=$?"
 ```
 
-Swap `RENDER_LAYOUT` through `DPS`, `Tank` and `Healer`, and `RENDER_ARRANGEMENT` through `centred` and `spread`. The observable end state: exit 0 under `--strict` for each. The Tank PNG shows a visible threat card. The Healer PNG shows party frames beside the centre. The spread PNG puts chat, the map and the rails at the screen edges. The centred PNG keeps them in the middle band.
+Swap `RENDER_LAYOUT` through `DPS`, `Tank` and `Healer` (and `Birg`, with `RENDER_HUD_STYLE=Medallions`; see [the Birg page](birg-layout.md)), and `RENDER_ARRANGEMENT` through `centred` and `spread`. The observable end state: exit 0 under `--strict` for each. The Tank PNG shows a visible threat card. The Healer PNG shows party frames beside the centre. The spread PNG puts chat, the map and the rails at the screen edges. The centred PNG keeps them in the middle band.
 
 Prove placement and collisions without pixels. The feature map rows name the full set. Start with:
 
@@ -36,7 +36,7 @@ lua5.1 Tools/regression/test-layout-ultrawide.lua
 echo "exit=$?"
 ```
 
-Each prints its own ok line and exits 0. `test-setup-collisions.lua` proves elements do not overlap. The `test-render-scenes-reference*` files rebuild the three presets and guard them without Chrome.
+Each prints its own ok line and exits 0. `test-setup-collisions.lua` proves elements do not overlap. The `test-render-scenes-reference*` files rebuild the three role presets, and the `-birg*` ones Birg, and guard them without Chrome. `test-layout-roles-frozen.lua` holds every role answer byte for byte as it was before Birg was built.
 
 ## Gotchas
 

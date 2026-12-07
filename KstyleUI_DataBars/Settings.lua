@@ -59,6 +59,8 @@ defaults.xp.outline = Font.WORLD
 defaults.xp.segments = XP_SEGMENTS
 defaults.xp.fontSize = 11
 defaults.xp.instrumentText = true
+defaults.xp.caption = true
+defaults.xp.line = false
 defaults.xp.rested = true
 defaults.xp.restedColor = Rgb(Bars.TOKENS.cool, XP_RESTED_ALPHA)
 defaults.xp.questXP = false
@@ -69,7 +71,7 @@ defaults.honor = BarDefaults("custom", "legendary", "labelPercent")
 defaults.honor.show = "pvp"
 defaults.honor.matchBars = true
 defaults.strip = {
-	enabled = true, placement = "dock", height = 14, background = 85, artwork = "forged",
+	enabled = true, placement = "dock", height = 14, background = 85, artwork = "forged", plates = true,
 	dockMeter = true,
 	line = true, labels = "inline", menus = true, valueColor = "plain", accentEdge = false, backdrop = false, separators = false,
 	spacing = STRIP_SPACING, orientation = "HORIZONTAL",
@@ -211,6 +213,10 @@ function ns.Schema()
 		return settings[id] or {}
 	end
 
+	local function NoCaption(settings)
+		return Widgets.Medallions() and Get(settings, "xp").caption == false
+	end
+
 	local function BarRows(id, title, sources)
 		local function noText(settings)
 			return Get(settings, id).text == "none"
@@ -223,7 +229,17 @@ function ns.Schema()
 		rows[#rows + 1] = { type = "slider", key = id .. ".segments", label = L["Segments"], help = L["Ticks that split the bar into equal parts. 0 draws none."], min = 0, max = MAX_SEGMENTS, step = 1 }
 		rows[#rows + 1] = { type = "toggle", key = id .. ".border", label = L["Frame"], help = L["Draws the chamfered frame around the bar."] }
 		if id == "xp" then
+			rows[#rows + 1] = { type = "toggle", key = "xp.line", label = L["Thin line"], help = L["Medallions: the experience bar is a 2-unit line, like the thin-line frames."], showWhen = function()
+				return Widgets.Medallions()
+			end, disableWhen = function(settings)
+				return Get(settings, "xp").orientation == "VERTICAL"
+			end }
 			rows[#rows + 1] = { type = "toggle", key = "xp.instrumentText", label = L["Instrument experience text"], help = L["Use small muted capitals under the Medallions sockets. Off restores the original face."] }
+			rows[#rows + 1] = { type = "toggle", key = "xp.caption", label = L["Caption under the line"], help = L["Medallions: the level and rested text under the experience line."], showWhen = function()
+				return Widgets.Medallions()
+			end, disableWhen = function(settings)
+				return noText(settings) and Get(settings, "xp").caption ~= false
+			end }
 			rows[#rows + 1] = { type = "toggle", key = "xp.rested", label = L["Rested overlay"], help = L["Shows how far your rested experience reaches past your current experience."] }
 			rows[#rows + 1] = { type = "color", key = "xp.restedColor", label = L["Rested colour"], help = L["The colour of the rested overlay."], hasAlpha = true, showWhen = function(settings)
 				return Get(settings, "xp").rested == true
@@ -239,7 +255,7 @@ function ns.Schema()
 			rows[#rows + 1] = { type = "toggle", key = "honor.matchBars", label = L["Match the other bars"], help = L["Draws honour as a strip like the other bars in Medallions. Off keeps your own honour settings."] }
 		end
 		local textRows = {
-			{ type = "dropdown", key = id .. ".text", label = L["Text"], help = L["What the text on the bar says."], options = Format.BAR_TEXTS },
+			{ type = "dropdown", key = id .. ".text", label = L["Text"], help = L["What the text on the bar says."], options = Format.BAR_TEXTS, disableWhen = id == "xp" and NoCaption or nil },
 			{ type = "toggle", key = id .. ".textHover", label = L["Text on hover only"], help = L["Shows the text only while the pointer is over the bar."], disableWhen = noText },
 			{ type = "dropdown", key = id .. ".textPosition", label = L["Text position"], help = L["Where the text sits around the bar."], options = TEXT_POSITIONS, disableWhen = noText },
 			{ type = "dropdown", key = id .. ".font", label = L["Font"], help = L["The font of the bar's text."], options = Font.Faces, disableWhen = noText },
@@ -318,6 +334,7 @@ function ns.Schema()
 		{ type = "dropdown", key = "strip.artwork", label = L["Data bar artwork"], help = L["Forged trim and a crest gem, or a plain glass plate."], showWhen = function(settings) return settings.strip.placement == "top" or Widgets.Medallions() and settings.strip.placement ~= "rail" end, options = {
 			{ value = "forged", label = L["Forged"] }, { value = "plain", label = L["Plain"] },
 		} },
+		{ type = "toggle", key = "strip.plates", label = L["Plates behind the dock"], help = L["The framed plates behind the readouts under the experience line. Off, the clock centres bare."], showWhen = function(settings) return Widgets.Medallions() and settings.strip.placement == "dock" end },
 		{ type = "slider", key = "strip.background", label = L["Background"], help = L["The opacity of the top bar's background and the Medallions dock's plates."], min = 0, max = 100, step = 1 },
 	}
 	stripRows[#stripRows + 1] = { type = "toggle", key = "strip.dockMeter", label = L["Dock readouts to the meter"], help = L["Place the data strip beside the damage meter title. Off returns it to its own position."] }
@@ -554,8 +571,12 @@ function ns.Preview(...)
 		honor = { current = 400, max = 1000, level = 3, kind = "rank", label = L["Rank 3"] },
 	}
 
-	local function PreviewSettings(s)
-		return setmetatable({ orientation = "HORIZONTAL", textHover = false, textPosition = "TOP" }, { __index = s })
+	local function PreviewSettings(id, s)
+		local view = setmetatable({ orientation = "HORIZONTAL", textHover = false, textPosition = "TOP" }, { __index = s })
+		if id == "xp" and Widgets.Medallions() and s.caption == false then
+			view.text = "none"
+		end
+		return view
 	end
 
 	local SAMPLE_FPS, SAMPLE_MS, SAMPLE_MONEY, SAMPLE_DURABILITY = 144, 34, 1438217, 96
@@ -622,7 +643,7 @@ function ns.Preview(...)
 		function frame.Refresh(self)
 			local settings = ns.Settings()
 			for id, view in pairs(self.bars) do
-				Bars.Paint(view, PreviewSettings(settings[id]), SAMPLES[id], true)
+				Bars.Paint(view, PreviewSettings(id, settings[id]), SAMPLES[id], true)
 				local label, gap = self.captions[id], Tokens.Size("gapSmall")
 				local wide = view.text:IsShown() and Widgets.TextWidth(label, 0) + gap + Widgets.TextWidth(view.text, 0) > (Width(view.holder) or PREVIEW_FALLBACK_WIDTH)
 				Widgets.Point(label, "BOTTOMLEFT", view.holder, "TOPLEFT", 0, (wide and Widgets.LineHeight(view.text) or 0) + gap)
@@ -636,15 +657,18 @@ function ns.Preview(...)
 			sample.paintColor = nil
 			sample.frame:SetScale(1)
 			sample.frame:SetSize(available, height)
-			sample.deco = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil
-			Strip.Paint(sample, s, samples)
+			local docked = Widgets.Medallions() and K.Setup.Layouts.DataBarDock() ~= nil
+			sample.bareDock = Strip.BareDock(s, docked)
+			local own = sample.bareDock and setmetatable({ backdrop = false }, { __index = s }) or s
+			sample.deco = docked and not sample.bareDock
+			Strip.Paint(sample, own, samples)
 			local needed = Widgets.Snap(sample.frame, (sample.contentWidth or 0) + 2 * PREVIEW_STRIP_PAD)
 			local scale = needed > available and available / needed or 1
 			sample.frame:SetScale(scale)
 			sample.frame:SetSize(max(needed, available / scale), height)
 			sample.frame:ClearAllPoints()
 			Widgets.Point(sample.frame, "TOPLEFT", self, "TOPLEFT", 0, -sample.top / scale)
-			Strip.Paint(sample, s, samples)
+			Strip.Paint(sample, own, samples)
 			local second = self.second
 			if s.second and not second then
 				second = Strip.NewView(self)

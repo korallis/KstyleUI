@@ -98,6 +98,7 @@ do
 	assert(reagent.button:GetParent():GetParent() == win.sections[3].grid, "reagent slots move to their row")
 	write(env, K, "separateReagents", false)
 	assert(#win.sections[3].order == 0 and reagent.button:GetParent():GetParent() == win.sections[1].grid and shown(reagent.mark), "turning it off restores the shared grid")
+	assert(reagent.mark:IsVisible() and reagent.mark:IsRectValid(), "back in the shared grid, the marker draws: a mark placed while hidden is not drawn when it shows")
 	write(env, K, "reagentMark", false)
 	assert(not shown(reagent.mark))
 	clean(env, K)
@@ -448,6 +449,21 @@ do
 	clean(env, K)
 end
 
+-- With Blizzard's bank kept, a bank visit that ends while Bags is off does not pause merging after Bags returns.
+do
+	local env, K, ns = new({ enabled = true, compactBags = true, mergeStacks = true, replaceBank = false }, { bags = { [0] = { size = 4, items = { Item("cloth"), Item("cloth") } } } })
+	env.SetBank(true)
+	env.RunTimers()
+	K.Modules.Disable("Bags")
+	env.SetBank(false)
+	B.Enable(env, K)
+	ns.Inventory.Open()
+	env.RunTimers()
+	assert(not ns.Bank.IsAtBank() and not ns.Busy(), "away from the bank, Bags is not busy with a bank visit")
+	assert(not slot(ns, 0, 2).button:IsShown(), "and the cloth stacks merge again")
+	clean(env, K)
+end
+
 -- New items only: an item you no longer carry is new again.
 do
 	local env, K, _, win = new({ enabled = true, compactBags = true, recentItems = true, recentNewOnly = true }, { bags = { [0] = { size = 3, items = { Item("cloth") } } } })
@@ -603,6 +619,26 @@ do
 	env.FireEvent("BAG_UPDATE_DELAYED")
 	env.RunTimers()
 	assert(calls == 0, "metadata reads with every metadata option off: " .. calls)
+	clean(env, K)
+end
+
+-- A compact window refresh reads each slot from the client once, with New items only on or off. (The
+-- other characters' count scan reads the bags again half a second later, on its own timer.)
+for _, newOnly in ipairs({ false, true }) do
+	local env, K = new({ enabled = true, compactBags = true, recentItems = true, recentNewOnly = newOnly },
+		{ bags = { [0] = { size = 4, items = { Item("cloth"), Item("ring"), Item("potion") } } } })
+	local reads, read = {}, env.C_Container.GetContainerItemInfo
+	env.C_Container.GetContainerItemInfo = function(bag, id)
+		local key = bag .. ":" .. id
+		reads[key] = (reads[key] or 0) + 1
+		return read(bag, id)
+	end
+	env.FireEvent("BAG_UPDATE_DELAYED")
+	for id = 1, 4 do
+		local count = reads["0:" .. id] or 0
+		assert(count == 1, "recentNewOnly " .. tostring(newOnly) .. ": the window reads slot 0:" .. id .. " once per refresh, got " .. count)
+	end
+	env.RunTimers()
 	clean(env, K)
 end
 

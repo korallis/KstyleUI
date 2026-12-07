@@ -4,7 +4,7 @@ local Rest = {}
 local MODES = { rest = true, target = true, hover = true }
 
 function Rest.Mode()
-	local mode = os.getenv("RENDER_REST")
+	local mode = rawget(_G, "RENDER_REST") or os.getenv("RENDER_REST")
 	if not mode or mode == "" then
 		return nil
 	end

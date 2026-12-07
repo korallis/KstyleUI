@@ -65,11 +65,12 @@ end
 
 local places = {}
 local serial = 0
+local TIMERS = 8
 
 local function Place(place)
 	local rec = places[place]
 	if not rec then
-		rec = {}
+		rec = { timers = {} }
 		places[place] = rec
 	end
 	return rec
@@ -115,18 +116,37 @@ function Effects.Release(place, token)
 	return true
 end
 
-local RING = 8
+local function NewTimer(place, rec)
+	local timer = { waiting = 0, seconds = 0, token = 0 }
+	timer.expire = function()
+		timer.waiting = timer.waiting - 1
+		if timer.waiting > 0 or timer.token ~= rec.token then
+			return
+		end
+		local stop = rec.stop
+		Effects.Release(place, timer.token)
+		if stop then
+			stop()
+		end
+	end
+	rec.timers[#rec.timers + 1] = timer
+	return timer
+end
 
-local function Expire(place, rec, slot)
-	slot.waiting = slot.waiting - 1
-	if slot.waiting > 0 or slot.token ~= rec.token then
-		return
+local function TimerFor(place, rec, seconds)
+	local timers = rec.timers
+	if #timers == 0 then
+		for _ = 1, TIMERS do
+			NewTimer(place, rec)
+		end
 	end
-	local stop = rec.stop
-	Effects.Release(place, rec.token)
-	if stop then
-		stop()
+	for i = 1, #timers do
+		local timer = timers[i]
+		if timer.waiting == 0 or timer.seconds <= seconds then
+			return timer
+		end
 	end
+	return NewTimer(place, rec)
 end
 
 function Effects.ClaimFor(place, priority, seconds, stop)
@@ -134,23 +154,9 @@ function Effects.ClaimFor(place, priority, seconds, stop)
 	if not token then
 		return nil
 	end
-	local rec = places[place]
-	local slots = rec.slots
-	if not slots then
-		slots = {}
-		for i = 1, RING do
-			local slot = { waiting = 0 }
-			slot.expire = function()
-				Expire(place, rec, slot)
-			end
-			slots[i] = slot
-		end
-		rec.slots, rec.next = slots, 0
-	end
-	rec.next = rec.next % RING + 1
-	local slot = slots[rec.next]
-	slot.token, slot.waiting = token, slot.waiting + 1
-	C_Timer.After(seconds, slot.expire)
+	local timer = TimerFor(place, places[place], seconds)
+	timer.token, timer.seconds, timer.waiting = token, seconds, timer.waiting + 1
+	C_Timer.After(seconds, timer.expire)
 	return token
 end
 

@@ -5,6 +5,7 @@ import datetime
 import io
 import json
 import re
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -39,8 +40,8 @@ class RoadmapTests(unittest.TestCase):
         for description in [first.removeprefix(intro + '\n\n')] + [e['description'] for e in embeds[1:-1]]:
             self.assertRegex(description, r'^\*\*Estimated:\*\* .+\n\n.+\n\n\*\*Highlights\*\*\n(- .+\n)*- .+$')
         self.assertEqual([('image' in e, 'footer' in e) for e in embeds], [(False, False)] * len(releases) + [(True, True)])
-        self.assertEqual(embeds[-1]['image']['url'], f'{discord.RAW}/main/docs/media/marketing/banner.jpg')
-        self.assertTrue((discord.ROOT / 'docs/media/marketing/banner.jpg').is_file())
+        self.assertEqual(embeds[-1]['image']['url'], f'{discord.RAW}/main/docs/media/marketing/store/hero.jpg')
+        self.assertTrue((discord.ROOT / 'docs/media/marketing/store/hero.jpg').is_file())
         self.assertEqual(embeds[-1]['footer']['text'], 'KstyleUI for WoW Forever · Roadmap · 2026-11-20')
         self.assertTrue(embeds[-1]['description'].endswith('\n\n' + self.text.strip().splitlines()[-1]))
 
@@ -125,6 +126,16 @@ class DiscordPostTests(unittest.TestCase):
             self.assertLessEqual(discord.characters(field['value']), 1024)
         return embed
 
+    def test_repost_takes_the_hero_its_tag_published(self):
+        # A repost reads the tag's README; v0.3.5.6's hero is the banner this repository later deleted, still at the tag.
+        tag = 'v0.3.5.6'
+        if subprocess.run(['git', 'cat-file', '-e', tag], cwd=discord.ROOT, capture_output=True).returncode:
+            self.skipTest(tag + ' is not fetched')
+        readme = subprocess.check_output(['git', 'show', tag + ':README.md'], cwd=discord.ROOT).decode('utf-8')
+        payload = discord.release_payload((discord.ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), tag, '', readme,
+                                          lambda path: discord.at_tag(tag, path))
+        self.assertEqual(payload['embeds'][0]['image']['url'], f'{discord.RAW}/{tag}/docs/media/marketing/banner.jpg')
+
     def test_real_releases_limits_counts_branding_and_links(self):
         for tag, counts in [('v0.2.8', '15 added · 2 changed · 11 fixed'),
                             ('v0.2.8.1', '2 fixed')]:
@@ -138,7 +149,7 @@ class DiscordPostTests(unittest.TestCase):
                 logo = f'{discord.RAW}/{tag}/Media/Logo/Logo256.png'
                 self.assertEqual(embed['author'], {'name': 'KstyleUI', 'url': discord.GITHUB, 'icon_url': logo})
                 self.assertNotIn('thumbnail', embed)
-                self.assertEqual(embed['image']['url'], f'{discord.RAW}/{tag}/docs/media/marketing/banner.jpg')
+                self.assertEqual(embed['image']['url'], f'{discord.RAW}/{tag}/docs/media/marketing/web/hero.webp')
                 fields = {f['name']: f['value'] for f in embed['fields']}
                 self.assertEqual(fields['Download'], '[CurseForge](https://www.curseforge.com/wow/addons/kstyleui) · '
                                  f'[Wago](https://addons.wago.io/addons/kstyleui) · [GitHub]({url})')

@@ -66,7 +66,11 @@ for _, screen in ipairs(SCREENS) do
 						string.format("%s: the N stays inside its diamond, N %.1f..%.1f against %.1f..%.1f", what, north.top, north.bottom, badge.top, badge.bottom))
 					assert(not Overlap(zoneRect, badge) and not Overlap(zoneRect, north),
 						string.format("%s: the zone (bottom %.1f) keeps clear of the north diamond (top %.1f) and its N (top %.1f)", what, zoneRect.bottom, badge.top, north.top))
-					assert(zoneRect.left >= plaque.left - 1 and zoneRect.right - zoneRect.left <= plaque.right - plaque.left + 1, string.format("%s: the zone stays over the card, truncating a long name, zone %.1f..%.1f card %.1f..%.1f", what, zoneRect.left, zoneRect.right, plaque.left, plaque.right))
+					-- Where the text floor draws the zone larger than its size asks, it may run past the card's right edge by the
+					-- screen margin less the small gap (test-minimap-zone-floor.lua owns that rule); a longer name still truncates.
+					local _, _, _, screenHeight = Scene.Rect(env, K.Scale.Root())
+					local reach = (K.Tokens.Size("screenMargin") - K.Tokens.Size("gapSmall")) * screenHeight / K.Scale.Root():GetHeight()
+					assert(zoneRect.left >= plaque.left - 1 and zoneRect.right <= plaque.right + reach + 1, string.format("%s: the zone starts over the card and stops short of the screen's edge, truncating a long name, zone %.1f..%.1f card %.1f..%.1f", what, zoneRect.left, zoneRect.right, plaque.left, plaque.right))
 				else
 					assert(zoneRect and north and badge and plaque, what .. ": the zone, the N, the badge and the zone plaque all draw")
 					assert(north.left >= badge.left - EPS and north.right <= badge.right + EPS and north.top >= badge.top - EPS and north.bottom <= badge.bottom + EPS,

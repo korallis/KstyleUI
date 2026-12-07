@@ -249,6 +249,7 @@ K.Options.Write("GroupFrames", "party.auraSize", 24)
 eq(#env._errors, 0, "no access to aura buttons while auras are secret: " .. tostring(env._errors[1]))
 eq(calls(buttons), before, "no call reaches an aura button or anything on it while auras are secret")
 env._aurasSecret = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 env.RunTimers()
 assert(calls(buttons) > before, "the restyle runs once auras are readable")
 whole((button:GetSize()), "the resized icon")

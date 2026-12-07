@@ -89,7 +89,7 @@ do
 	Settle(env)
 	local welcome = K.Setup.window.pages[1]
 	for _, variant in ipairs({ welcome.classic, welcome.branded }) do
-		assert(variant.list:GetText():find("DPS, Tank, Healer or Light", 1, true), "the welcome steps name the Light card")
+		assert(variant.list:GetText():find("DPS, Tank, Healer, Birg or Light", 1, true), "the welcome steps name the Birg and Light cards")
 		assert(variant.note:GetText():find("applies your current picks", 1, true), "the welcome note says closing applies the current picks")
 	end
 	K.Setup.Go(4)

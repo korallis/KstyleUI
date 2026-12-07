@@ -3,7 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Widgets, Tokens, Scale = K.Widgets, K.Tokens, K.Scale
-local Data, Slot, Settings, L = ns.Data, ns.Slot, ns.Settings, ns.L
+local Data, Slot, Settings, Grouping, L = ns.Data, ns.Slot, ns.Settings, ns.Grouping, ns.L
 local floor, max, min = math.floor, math.max, math.min
 
 local Window = {}
@@ -17,10 +17,11 @@ local REFRESH_DELAY = 0.2
 local FOOTER_HEIGHT = 20
 local SCREEN_MARGIN = 48
 local CAP_ROOM = 20
-local BIND_LABELS = { [2] = L["BoE"], [9] = L["WuE"] }
+local BIND_LABELS = Grouping.BIND_LABELS
 local COPPER_PER_SILVER, SILVER_PER_GOLD = 100, 100
 local STRATA = "MEDIUM"
 local windows = {}
+local readPasses = 0
 local ANCHOR_FRACTIONS = {
 	TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
 	LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
@@ -97,24 +98,6 @@ end
 
 function Window:Match(slot, record)
 	return Data.Matches(record, self.query) and not (self.dimPins and not slot.pinned and record.itemID and self.dimPins[record.itemID])
-end
-
-local SLOT_RANK = {}
-for i, loc in ipairs({
-	"INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_CLOAK", "INVTYPE_CHEST", "INVTYPE_ROBE", "INVTYPE_BODY", "INVTYPE_TABARD",
-	"INVTYPE_WRIST", "INVTYPE_HAND", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_FINGER", "INVTYPE_TRINKET", "INVTYPE_WEAPON",
-	"INVTYPE_2HWEAPON", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_SHIELD", "INVTYPE_HOLDABLE", "INVTYPE_RANGED",
-	"INVTYPE_RANGEDRIGHT", "INVTYPE_THROWN", "INVTYPE_RELIC",
-}) do
-	SLOT_RANK[loc] = i
-end
-
-local function Join(a, b)
-	return b and (a .. " \194\183 " .. b) or a
-end
-
-local function Global(name)
-	return Data.Plain(_G[name], "string")
 end
 
 function Window.New(spec)
@@ -300,50 +283,6 @@ function Window:Group(section, key, label, rank, category)
 	return group
 end
 
-function Window:Key(record, o, ranks, labels)
-	if o.byBag then
-		local key = "bag" .. record.bag
-		labels[key] = labels[key] or Data.BagName(record.bag)
-		return key, labels[key], record.bag
-	end
-	local key = Data.Category(record)
-	local category = key
-	if o.recent and record.isNew and not (o.carried and o.carried[record.itemID]) then
-		return "recent", L["Recent items"], 0
-	end
-	local label, rank = labels[key] or key, ranks[key] or 0
-	if record.empty or not (o.sets or o.slot or o.types or o.nest) then
-		return key, label, rank, key
-	end
-	local info = Data.Info(record)
-	local sub, subRank = nil, 0
-	if key == "equipment" then
-		local set = o.sets and not (record.bound == false and BIND_LABELS[info.bind]) and Data.SetName(record.itemID)
-		if set then
-			key, label, rank = "set:" .. set, set, rank - 0.5
-		elseif o.slot and SLOT_RANK[info.equipLoc] then
-			sub, subRank = Global(info.equipLoc) or info.equipLoc, SLOT_RANK[info.equipLoc]
-		elseif o.types then
-			sub = info.subType
-		end
-	elseif key == "tradeGoods" and o.types then
-		sub = info.subType
-	end
-	local expansion = o.nest and info.expansion
-	if expansion then
-		label = Join(label, Global("EXPANSION_NAME" .. expansion) or tostring(expansion))
-		rank = rank + (99 - min(max(expansion, 0), 99)) / 100
-	end
-	if sub then
-		label = Join(label, sub)
-		rank = rank + subRank / 10000
-	end
-	if expansion or sub then
-		key = key .. "|" .. tostring(expansion or "") .. "|" .. (sub or "")
-	end
-	return key, label, rank, category
-end
-
 function Window:Adopt(home, slot)
 	local frame = self:BagFrame(home, slot.bag)
 	frame:Show()
@@ -356,6 +295,38 @@ function Window:Adopt(home, slot)
 	else
 		self:QueueCreate("sorted slots wait for the end of combat to move between sections")
 	end
+end
+
+function Window:Read(slot)
+	local pass = self.readPass
+	if not pass or slot.readPass ~= pass then
+		slot.readPass = pass
+		Data.Read(slot.bag, slot.id, slot.record)
+	end
+	return slot.record
+end
+
+function Window:GroupOptions(section)
+	local o = self.opts
+	o.byBag = self.view == "bags"
+	o.recent = self.spec.recent and Settings.Get("recentItems") and not o.byBag
+	local busy = ns.Busy and ns.Busy() or o.byBag
+	o.gained = Settings.Get("recentGained") and not busy
+	o.sets, o.slot, o.types = Settings.Get("splitSets"), Settings.Get("gearBySlot"), Settings.Get("splitTypes")
+	o.nest = Settings.Get(self.spec.nest or "nestExpansion")
+	o.merge = Settings.Get("mergeStacks") and not busy
+	o.carried = nil
+	if o.recent and Settings.Get("recentNewOnly") then
+		o.carried = {}
+		for _, slot in ipairs(section.order) do
+			local record = self:Read(slot)
+			if not record.isNew and record.itemID then
+				o.carried[record.itemID] = true
+			end
+		end
+	end
+	o.value = Settings.Get("sectionValue")
+	return o
 end
 
 function Window:Sort(section)
@@ -374,81 +345,31 @@ function Window:Sort(section)
 		end
 		return
 	end
-	local o = self.opts
-	o.byBag = self.view == "bags"
-	o.recent = self.spec.recent and Settings.Get("recentItems") and not o.byBag
-	local busy = ns.Busy and ns.Busy() or o.byBag
-	o.gained = Settings.Get("recentGained") and not busy
-	o.sets, o.slot, o.types = Settings.Get("splitSets"), Settings.Get("gearBySlot"), Settings.Get("splitTypes")
-	o.nest = Settings.Get(self.spec.nest or "nestExpansion")
-	o.merge = Settings.Get("mergeStacks") and not busy
 	local _, leave = self:PinState()
 	local pinned = leave and Data.Pins()
-	o.carried = nil
-	if o.recent and Settings.Get("recentNewOnly") then
-		o.carried = {}
-		for _, slot in ipairs(section.order) do
-			local record = Data.Read(slot.bag, slot.id, slot.record)
-			if not record.isNew and record.itemID then
-				o.carried[record.itemID] = true
-			end
-		end
-	end
-	o.value = Settings.Get("sectionValue")
-	local ranks, labels = {}, {}
-	for i, category in ipairs(Data.Categories()) do
-		ranks[category.key], labels[category.key] = i, category.label
-	end
-	local packed = Settings.Get("emptySlots") == "packed"
-	local families, stacks, merged, recent = {}, {}, {}, {}
+	local o = self:GroupOptions(section)
+	local ranks, labels = Grouping.Categories()
+	local pass = Grouping.NewPass(o, Settings.Get("emptySlots") == "packed")
 	for _, slot in ipairs(section.order) do
-		local record = Data.Read(slot.bag, slot.id, slot.record)
+		local record = self:Read(slot)
 		slot.shownCount = nil
 		local out = pinned and record.itemID and pinned[record.itemID]
-		local key, label, rank, category = self:Key(record, o, ranks, labels)
+		local key, label, rank, category = Grouping.Key(record, o, ranks, labels)
 		local group = self:Group(section, key, label, rank, category)
 		group.total = group.total + (out and 0 or 1)
 		local price = not out and o.value and not record.empty and not record.noValue and Data.Info(record).price
 		if price then
 			group.value = group.value + price * (record.count or 1)
 		end
-		local family = key == "empty" and packed and (families[slot.bag] or Data.BagFamily(slot.bag)) or nil
-		if family then
-			families[slot.bag] = family
-		end
-		local stack = family and stacks[family]
-		local into = not record.empty and record.itemID and (key == "recent" and o.gained or key ~= "recent" and o.merge and Data.BuiltinCategory(record) ~= "equipment") and (key .. "#" .. record.itemID) or nil
-		local first = into and merged[into]
-		if out or stack or first then
-			if out then
-				slot.packed = nil
-			elseif stack then
-				stack.packed = stack.packed + 1
-			elseif key ~= "recent" then
-				first.shownCount = (first.shownCount or first.record.count or 1) + (record.count or 1)
-			end
-			if Widgets.MayMove(slot.button) then
-				slot.button:Hide()
-			end
-		else
-			if family then
-				stacks[family] = slot
-				slot.packed = 1
-			else
-				slot.packed = nil
-			end
-			if into then
-				merged[into] = slot
-				if key == "recent" then
-					recent[record.itemID] = slot
-				end
-			end
+		if Grouping.DrawsTile(pass, slot, record, key, out) then
 			group.order[#group.order + 1] = slot
 			self:Adopt(group, slot)
+		elseif Widgets.MayMove(slot.button) then
+			slot.button:Hide()
 		end
 	end
 	if o.recent then
-		self:TrackRecent(section, recent)
+		self.counts = Grouping.TrackRecent(section.order, pass.recent, self.counts, self.gained)
 	end
 	local shownBags = self.shownBags
 	for _, group in pairs(groups) do
@@ -457,27 +378,6 @@ function Window:Sort(section)
 				frame:Hide()
 			end
 		end
-	end
-end
-
-function Window:TrackRecent(section, recent)
-	local counts, new = {}, {}
-	for _, slot in ipairs(section.order) do
-		local record, id = slot.record, slot.record.itemID
-		if not record.empty and id then
-			counts[id] = (counts[id] or 0) + (record.count or 1)
-			if record.isNew then
-				new[id] = true
-			end
-		end
-	end
-	local before, gained = self.counts, self.gained
-	for id in pairs(new) do
-		gained[id] = before and (gained[id] or 0) + max(0, counts[id] - (before[id] or 0)) or gained[id] or counts[id]
-	end
-	self.counts = counts
-	for id, slot in pairs(recent) do
-		slot.shownCount = gained[id]
 	end
 end
 
@@ -567,10 +467,10 @@ function Window:EnsurePins(section)
 	return order
 end
 
-local function Bottom(order, up)
+local function Bottom(win, order, up)
 	local rest, n = {}, 0
 	for _, slot in ipairs(order) do
-		if (not Data.Read(slot.bag, slot.id, slot.record).empty) == up then
+		if (not win:Read(slot).empty) == up then
 			n = n + 1
 			order[n] = slot
 		else
@@ -618,7 +518,7 @@ function Window:Ensure(section)
 					bagSlots[slotID] = slot
 				end
 			end
-			if slot and pinned and pinned[Data.Read(bag, slotID, slot.record).itemID] then
+			if slot and pinned and pinned[self:Read(slot).itemID] then
 				section.hidden = section.hidden + 1
 				if Widgets.MayMove(slot.button) then
 					slot.button:Hide()
@@ -645,7 +545,7 @@ function Window:Ensure(section)
 		end
 	end
 	if Settings.Get("sortBottom") and not self.remoteData and (self.view == "bags" or not self:Grouped(section)) then
-		Bottom(order, Data.GROWTH[Settings.Get("growth")][2])
+		Bottom(self, order, Data.GROWTH[Settings.Get("growth")][2])
 	end
 	if groups then
 		self:Sort(section)
@@ -1057,7 +957,7 @@ end
 local slotLabels = {}
 
 function Window:UpdateSlot(slot)
-	local record = Data.Read(slot.bag, slot.id, slot.record)
+	local record = self:Read(slot)
 	local level = not record.empty and Settings.Get("showItemLevel") and Data.ItemLevel(record) or nil
 	local o, extra = self.opts, nil
 	if o.labels then
@@ -1218,6 +1118,8 @@ function Window:Refresh(force)
 		self.sections[#self.sections + 1], self.pinSection = section, section
 		table.insert(self.placed, 1, section)
 	end
+	readPasses = readPasses + 1
+	self.readPass = readPasses
 	for _, section in ipairs(self.sections) do
 		self:Ensure(section)
 	end
@@ -1230,6 +1132,7 @@ function Window:Refresh(force)
 			self:UpdateSlot(slot)
 		end
 	end
+	self.readPass = nil
 	self:UpdateFooter()
 	self:UpdateDropTargets()
 end
@@ -1303,8 +1206,8 @@ function Window:Open()
 	if self.spec.views then
 		self.view, self.only = Settings.Get("openTo"), nil
 	end
-	self:Refresh()
 	self.panel:Open()
+	self:Refresh()
 end
 
 function Window:Close()

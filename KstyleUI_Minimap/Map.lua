@@ -42,6 +42,8 @@ local hoverHooked = false
 local graceLeft = 0
 local openMenu
 local perfTicker, perfEvery
+local shapeShown, repositionQueued
+local shapeBefore
 
 local function Log(message)
 	K.DevTest.Log(MODULE, message)
@@ -503,6 +505,13 @@ end
 
 local Fit
 
+local function Reposition()
+	repositionQueued = false
+	if running and Map.drawer then
+		Map.drawer:Reposition()
+	end
+end
+
 function Map.Refresh()
 	local face = Map.face
 	if not (running and face) then
@@ -511,12 +520,18 @@ function Map.Refresh()
 	SyncRotate()
 	if not Settings.Get("microMenu") then ns.Micro.Close() end
 	face:Paint()
-	if Face.Round() then K.Layout.Restore(KEY) end
+	if Face.Round() or Face.Bare() then K.Layout.Restore(KEY) end
 	face:Layout()
 	ApplyMask()
 	MaskHybrid()
 	Fit()
 	Map.drawer:Sync(running)
+	local shape = MapShape()
+	if shapeShown and shapeShown ~= shape and not repositionQueued then
+		repositionQueued = true
+		K.Combat.Queue(Reposition)
+	end
+	shapeShown = shape
 	Map.column:Refresh()
 	ns.Pins.Sync(running)
 	SyncQueue()
@@ -571,6 +586,9 @@ local function Build()
 		HookHover(frame)
 	end
 	holder:HookScript("OnSizeChanged", Relayout)
+	holder:HookScript("OnShow", function()
+		if face.layoutHidden then Relayout() end
+	end)
 	hooksecurefunc(holder, "SetPoint", function(_, point, _, _, x, y)
 		if face.positionPoint ~= point or face.positionX ~= x or face.positionY ~= y then
 			face.positionPoint, face.positionX, face.positionY = point, x, y
@@ -851,17 +869,10 @@ local function RegisterCallbacks()
 	Callbacks.Register("ClassChanged", MODULE, Map.Refresh)
 	Callbacks.Register("ScaleChanged", MODULE, Map.Refresh)
 	Callbacks.Register("ProfileChanged", MODULE, Map.Refresh)
-	Callbacks.Register("ModuleChanged", MODULE, function(_, module)
-		if module == "DataBars" then ClockChanged() end
-	end)
-	Callbacks.Register("LayoutChanged", MODULE, function(_, key)
-		if key == "databars.strip" then ClockChanged() end
-	end)
+	Callbacks.Register("BarClockChanged", MODULE, ClockChanged)
 	Callbacks.Register("SettingChanged", MODULE, function(_, module, key, value)
-		if module == MODULE then
-			if not Settings.Mirror(key, value) then Map.Refresh() end
-		elseif module == "DataBars" then
-			ClockChanged()
+		if module == MODULE and not Settings.Mirror(key, value) then
+			Map.Refresh()
 		end
 	end)
 end
@@ -885,6 +896,7 @@ function Map.Enable()
 	Adopt()
 	HideBlizzard()
 	HookBlizzard()
+	shapeBefore = GetMinimapShape
 	GetMinimapShape = MapShape
 	RegisterEvents()
 	RegisterCallbacks()
@@ -922,8 +934,10 @@ function Map.Disable()
 	end
 	Release()
 	if GetMinimapShape == MapShape then
-		GetMinimapShape = nil
+		GetMinimapShape = shapeBefore
 	end
+	shapeBefore = nil
+	shapeShown = nil
 	if Map.drawer then
 		Map.drawer:Reposition()
 	end

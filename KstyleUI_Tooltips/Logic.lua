@@ -1,4 +1,4 @@
--- Logic.lua: the module's pure rules: the fixed anchor's corner and how far the tooltip lifts over the cards in its column, font flags, quality edges, softened line colours, an item's stat and footer lines, its title and caption text, the tooltip scale, whether a game call answers a plain true or a plain false or a modifier key is held, the growth corner and the unit level line, found by the game's level template anywhere in it.
+-- Logic.lua: the module's pure rules: the fixed anchor's corner and how far the tooltip lifts over the cards in its column, font flags, quality edges, softened line colours, an item's stat and footer lines, its title and caption text, the tooltip scale, whether a value is plain (neither secret nor nil), whether a game call answers a plain true or a plain false or a modifier key is held, the growth corner and the unit level line, found by the game's level template anywhere in it.
 local _, ns = ...
 
 local Logic = {}
@@ -28,6 +28,10 @@ local function IsNumber(v)
 end
 Logic.IsNumber = IsNumber
 Logic.IsSecret = IsSecret
+
+function Logic.Plain(v)
+	return not IsSecret(v) and v ~= nil
+end
 
 function Logic.Yes(fn, ...)
 	if type(fn) ~= "function" then return false end

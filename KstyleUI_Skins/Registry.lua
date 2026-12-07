@@ -128,6 +128,12 @@ function Skins.IsApplied(key)
 	return applied[key] == true
 end
 
+function Skins.StillOn(key)
+	return function()
+		return running and Skins.IsOn(key)
+	end
+end
+
 local function Resolve(frame, path)
 	local node = frame
 	for key in path:gmatch("[^%.]+") do
@@ -153,7 +159,7 @@ local function Sweep(def)
 			Log(def.key .. ": " .. path .. " is missing on this client; its text is swept with the rest")
 		end
 	end
-	local count = ns.Style.Sweep(frame, { skip = skip, onShow = true })
+	local count = ns.Style.Sweep(frame, { skip = skip, onShow = true, active = Skins.StillOn(def.key) })
 	Log(def.key .. ": " .. count .. " Blizzard texts swept into the skin face")
 end
 
@@ -171,7 +177,7 @@ local function Run(def)
 		K.Call(Sweep, def)
 		if def.metrics then
 			for _, name in ipairs(type(def.metrics) == "table" and def.metrics or { def.frame }) do
-				K.Call(ns.Parts.WindowMetrics, _G[name])
+				K.Call(ns.WindowMetrics.Apply, _G[name])
 			end
 		end
 		Log(def.key .. ": applied")

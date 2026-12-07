@@ -55,22 +55,22 @@ end
 assert(diamond, "draw diamond junction markers")
 local oldX = select(4, diamond:GetPoint(1))
 map:SetWidth(map:GetWidth() + 300)
-R.panel:GetScript("OnUpdate")(R.panel, 0.25)
+env.RunTickers()
 assert(select(4, diamond:GetPoint(1)) ~= oldX, "maximizing or resizing redraws a stationary route at the new canvas size")
 assert(solves == 1, "resizing must reproject the cached road without rerunning Dijkstra")
 local calls = #diamond._calls
 projections = 0
 state.playerX = 0.2
-R.panel:GetScript("OnUpdate")(R.panel, 0.25)
+env.RunTickers()
 assert(state.loads == 1 and state.constructs == 1 and R.note:GetText() == "The ground may block this.", "moving off-road reuses the graph and labels the dashed connector")
 assert(solves == 1 and projections == 2 and #diamond._calls == calls, "while the nearest node stays the same, re-snap and redraw only the start connector")
 local fresh = solve(graph, 200, 700, 720, 360, false)
 assert(R.road.yards == fresh.yards and R.road.seconds == fresh.seconds, "cached connector totals must match a fresh solve")
 state.playerX, state.playerY = 0.72, 0.36
-R.panel:GetScript("OnUpdate")(R.panel, 0.25)
+env.RunTickers()
 assert(solves == 2, "crossing into another nearest node must rerun Dijkstra")
 state.playerX, state.playerY = 0.2, 0.7
-R.panel:GetScript("OnUpdate")(R.panel, 0.25)
+env.RunTickers()
 local scroll = R.steps[1]:GetParent():GetParent()
 assert(select(3, scroll:GetPoint(1)) == -118, "an empty flight chip must leave no reserved row")
 local font, size = R.note:GetFont()
@@ -87,7 +87,7 @@ end
 assert(amountStyle, "step distances must match the total's number role, size and colour")
 for _, zoom in ipairs({ 0.5, 1, 2, 4 }) do
 	map:GetCanvas():SetScale(zoom)
-	R.panel:GetScript("OnUpdate")(R.panel, 0.25)
+	env.RunTickers()
 	local bright, outline
 	for _, region in ipairs({ map:GetCanvas():GetRegions() }) do
 		if region:IsShown() and region:GetRotation() == 0 and region:GetObjectType() == "Texture" then

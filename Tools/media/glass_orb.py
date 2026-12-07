@@ -4,7 +4,7 @@ Every class's centrepiece is one dark glass orb (SlabOrb.lua), dark until someth
 
 - Orb.png: the glass sphere itself, a real sphere lit by a soft key and a violet rim, drawn with BLEND.
 - Sheen.png: only that sphere's highlights, drawn with ADD over whatever light is inside the glass.
-- Light.png: a slow nebula inside the glass (16 frames, seamless), white, tinted by the tree's colour.
+- Light.png: a slow nebula inside the glass (64 frames, seamless), white, tinted by the tree's colour.
 - Core.png: a twinkling star at the centre (16 frames), white, tinted.
 - Meniscus.png: the bright surface line of a draining window, white, tinted.
 - Sigil.png: a ring of eight runes turning one eighth of a turn per loop (16 frames), white, tinted by the proc.
@@ -16,7 +16,8 @@ Every class's centrepiece is one dark glass orb (SlabOrb.lua), dark until someth
   white flash live in the first five frames only, so Calm motion can hold a later frame without them.
 
 Blender (EEVEE, orthographic, black world, emission only, except the sphere) renders each frame at 256 px; the bake
-box-filters it to a 128 px cell (Orb and Sheen keep 256 px), fades 2 texels at each cell edge and writes 4x4 sheets.
+box-filters it to a 128 px cell (Orb and Sheen keep 256 px), fades 2 texels at each cell edge and writes 4x4 sheets
+(Light 8x8).
 White sheets keep their light in alpha; coloured bursts keep the colour normalised to its brightest channel and the
 brightness in alpha, which is what ADD blending in the client adds.
 
@@ -28,6 +29,9 @@ import math
 import sys
 
 FRAMES, COLUMNS, CELL, RENDER = 16, 4, 128, 256
+# The nebula drifts slowly (4.8 s a loop), so it needs more cells than the rest: at 16 it held each one 0.3 s and read as
+# stuttering. 64 cells change it 13 times a second.
+SHEETS = {"Light": (64, 8)}
 TAU = math.tau
 SCHOOLS = ("Arcane", "Fire", "Frost", "Holy", "Nature", "Shadow", "Physical")
 LOOPS = ("Light", "Core", "Sigil")
@@ -75,9 +79,10 @@ def scene(name, out):
         sparks = embers(bpy, name)
     else:
         globals()["shape_" + name.lower()](g)
-    frames = 1 if name in STILLS else FRAMES
+    count = SHEETS.get(name, (FRAMES, COLUMNS))[0]
+    frames = 1 if name in STILLS else count
     for f in range(frames):
-        t = (f + 0.5) / FRAMES
+        t = (f + 0.5) / count
         g.set(t)
         for ob, angle, speed, size, lift in sparks:
             reach = 0.12 + speed * (1 - (1 - t) ** 2.2)
@@ -461,12 +466,12 @@ def bake(work, out, names):
             c, a = light(rgb)
             save(c, a, f"{out}/{name}.png", True)
             continue
-        rows = FRAMES // COLUMNS
-        sheet = np.zeros((CELL * rows, CELL * COLUMNS, 3))
+        count, columns = SHEETS.get(name, (FRAMES, COLUMNS))
+        sheet = np.zeros((CELL * (count // columns), CELL * columns, 3))
         win = window(CELL, 2)[..., None]
-        for f in range(FRAMES):
+        for f in range(count):
             rgb = np.asarray(Image.open(f"{work}/{name}{f:02d}.png").convert("RGB").resize((CELL, CELL), Image.BOX), np.float64) / 255
-            y, x = divmod(f, COLUMNS)
+            y, x = divmod(f, columns)
             sheet[y * CELL:(y + 1) * CELL, x * CELL:(x + 1) * CELL] = rgb * win
         c, a = light(sheet)
         save(c, a, f"{out}/{'Burst' + name if name in SCHOOLS else name}.png", name not in SCHOOLS)

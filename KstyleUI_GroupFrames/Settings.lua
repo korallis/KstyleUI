@@ -39,7 +39,7 @@ Settings.defaults = {
 		extra1 = ExtraText(), extra2 = ExtraText(),
 		width = 259, height = 39, spacing = 13, growth = "DOWN", card = false,
 		showPlayer = true, showSolo = false, sortBy = "INDEX", centerSolo = false, smallRaid = false, selfPosition = "SORTED",
-		portrait = true, portraitZoom = 0, portraitRingAlpha = 1, roleRing = false, classLine = false, power = true, powerHeight = 3,
+		portrait = true, line = false, portraitZoom = 0, portraitRingAlpha = 1, roleRing = false, classLine = false, power = true, powerHeight = 3,
 		textLayout = "ABOVE", nameSize = 13, nameChars = 0, nameFormat = "FULL", healthText = "PERCENT", healthTextSize = 11, healthTextPlace = "ROW",
 		iconSize = 14,
 		auraSize = 18, auraCount = 6, auraDispelCount = 1, auraColumns = 3, auraRows = 2, auraSpacing = 2,
@@ -332,6 +332,10 @@ function Settings.Schema(includeText)
 			schema[#schema].showWhen = Is(p .. "portrait", true)
 			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
 			schema[#schema].showWhen = function(settings) return Is(p .. "portrait", true)(settings) or Is(p .. "roleRing", true)(settings) or ns.Medallions.Active() end
+			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
+			schema[#schema].showWhen = function(settings)
+				return Is(p .. "portrait", true)(settings) and Is(p .. "textLayout", "ABOVE")(settings) and not Is("health.orientation", "VERTICAL")(settings) and ns.Medallions.Active()
+			end
 		else
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["Groups side by side, or everyone in role or class order."], RAID_SORT))
 			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = Is(p .. "sortBy", "GROUP") }))

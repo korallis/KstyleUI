@@ -171,12 +171,15 @@ function Tabs:Paint()
 	Widgets.Tint(self.underGlow, "accent", GLOW_ALPHA)
 end
 
-function Tabs:Select(value, silent)
+function Tabs:Select(value, silent, instant)
 	local index = self:IndexOf(value)
 	if not index or self.buttons[index]:IsEnabled() == false then
 		return false
 	end
 	if value == self.value then
+		if instant and self.sliding and Motion.IsPlaying(self.sliding) then
+			Motion.Tween(self, Slide, 1, 1, 0)
+		end
 		return true
 	end
 	self.value = value
@@ -187,7 +190,7 @@ function Tabs:Select(value, silent)
 	self.toX, self.toW = tx, tw
 	self.underline:Show()
 	self.underGlow:Show()
-	Motion.Tween(self, Slide, 0, 1, Motion.Slides() and Tokens.Duration("fade") or 0, Tokens.Easing("move"))
+	self.sliding = Motion.Tween(self, Slide, 0, 1, not instant and Motion.Slides() and Tokens.Duration("fade") or 0, Tokens.Easing("move"))
 	local onSelect = self.opts.onSelect
 	if not silent and onSelect then
 		ns.Call(onSelect, value, self)

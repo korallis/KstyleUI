@@ -245,4 +245,41 @@ function W.Covers(env, overlay, visual)
 		and W.Near(x, left * ratio) and W.Near(y, bottom * ratio) and W.Near(w, width * ratio) and W.Near(h, height * ratio)
 end
 
+
+-- Lockdown(env, frames) models combat lockdown for frames that report protected in game: in lockdown the game blocks
+-- anchoring a protected frame or a region one owns (docs/ORNAMENT-SPEC.md, Combat lockdown). It marks each of frames
+-- protected (its IsProtected is W.Protected) and, while InCombatLockdown is true, records each anchoring call the game
+-- would block in env._blockedAnchors, which it empties.
+local ANCHORING = { SetPoint = true, SetAllPoints = true, ClearAllPoints = true, SetSize = true, SetWidth = true, SetHeight = true }
+local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+function W.Protected()
+	return true, true
+end
+local recording = {}
+
+function W.Lockdown(env, frames)
+	for _, frame in ipairs(frames) do
+		frame.IsProtected = W.Protected
+	end
+	env._blockedAnchors = {}
+	local meta = getmetatable(env.UIParent)
+	if recording[meta] then return end
+	recording[meta] = true
+	local index = meta.__index
+	meta.__index = function(object, key)
+		local method = index(object, key)
+		if not ANCHORING[key] or type(method) ~= "function" then return method end
+		return function(self, ...)
+			local e = self._env
+			if e and e._blockedAnchors and e.InCombatLockdown() then
+				local owner = REGIONS[self._type] and self._parent or self
+				if owner and rawget(owner, "IsProtected") == W.Protected then
+					e._blockedAnchors[#e._blockedAnchors + 1] = tostring(self._type) .. ":" .. key
+				end
+			end
+			return method(self, ...)
+		end
+	end
+end
+
 return W

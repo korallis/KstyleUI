@@ -9,18 +9,11 @@ local function Value(row)
 end
 
 function Setup.AddonsPage(page, width, changed)
-	local scroll = CreateFrame("ScrollFrame", nil, page)
+	local scroll = Setup.ScrollView(page, width)
 	Widgets.Fill(scroll, page)
-	scroll:SetClipsChildren(true)
-	scroll:EnableMouseWheel(true)
-	local body = CreateFrame("Frame", nil, scroll)
-	Widgets.Size(body, width, 1)
-	scroll:SetScrollChild(body)
+	local body = scroll.body
 	local view = { scroll = scroll, body = body, groups = {}, active = {} }
-	local function Scroll(offset)
-		scroll:SetVerticalScroll(math.max(0, math.min(math.max(0, body:GetHeight() - scroll:GetHeight()), offset)))
-	end
-	scroll:SetScript("OnMouseWheel", function(_, delta) Scroll(scroll:GetVerticalScroll() - delta * 44) end)
+	scroll:SetScript("OnMouseWheel", function(_, delta) scroll:ScrollTo(scroll:Offset() - delta * 44) end)
 	function view:Sync()
 		for _, group in ipairs(self.active) do
 			for _, item in ipairs(group.active) do item.control:SetValue(Value(item.row), true) end
@@ -59,8 +52,7 @@ function Setup.AddonsPage(page, width, changed)
 			heights[col] = heights[col] + y + gap
 		end
 		body:SetHeight(math.max(heights[1], heights[2]))
-		scroll:UpdateScrollChildRect()
-		Scroll(scroll:GetVerticalScroll() or 0)
+		scroll:ScrollTo(scroll:Offset())
 	end
 	function view:Refresh()
 		for _, group in pairs(self.groups) do group.frame:Hide() end
@@ -117,7 +109,7 @@ function Setup.AddonsPage(page, width, changed)
 		end
 		self:Sync()
 		self:Restyle()
-		Scroll(0)
+		scroll:ScrollTo(0)
 	end
 	return view
 end

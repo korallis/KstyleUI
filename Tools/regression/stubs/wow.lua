@@ -4,7 +4,8 @@
 --   local env = Stubs.NewEnv({ width = 2560, height = 1440 })
 --
 -- Frames answer only the widget methods Forever documents (widget_methods.lua) and record every call
--- in frame._calls, unless env.SetQuiet(true) has made them quiet for the performance check. Any other
+-- in frame._calls, unless env.SetQuiet(true) has made them quiet for the performance check or
+-- env.SetCallLog(false) has turned the record off for a test that never reads it. Any other
 -- key reads as nil, so a call to a method Forever lacks fails the test.
 -- Give a method real behaviour by adding it to Object below. Lua mixins from templates, such as
 -- BackdropTemplate's SetBackdrop, are not stubbed.
@@ -19,11 +20,11 @@ end
 -- it. Only an environment made while the global PIXEL_AUDIT is set records it (pixel_audit_lib.lua).
 -- The kit's placement helpers (Widgets.Point, Fill and Size) place for their caller, so a region they place is the
 -- caller's: the first addon file up the stack outside them. When the kit replays a placement (on a rescale or a size
--- change), or Widgets.Reanchor anchors a region again at the points it already has with its own SetPoint calls, the
--- region keeps the file that placed it first (KEEP).
+-- change), or Widgets.Reanchor or Widgets.ReanchorSlice anchors a region again at the points it already has (their
+-- shared ReanchorRegion makes the SetPoint calls), the region keeps the file that placed it first (KEEP).
 local HELPERS = { Point = true, Fill = true, Size = true }
 local REPLAYS = { PlaceAgain = true, Reown = true, Refollow = true, Refill = true }
-local REANCHORS = { Reanchor = true }
+local REANCHORS = { Reanchor = true, ReanchorRegion = true }
 local KIT = "Core/Widgets/Base.lua"
 local KEEP = {}
 local function origin()
@@ -242,7 +243,9 @@ end
 -- A size change runs OnSizeChanged, as the game does, so chrome that follows its owner's size relays out.
 -- A size no script has seen yet reaches the first OnSizeChanged script when the frame is next measured, as
 -- the game resolves a frame's rect on GetWidth or GetHeight: a hook set after SetSize runs inside that call.
+-- After env.SetLateSizes(true) every size change waits for that measure, not only one no script has seen.
 local notifySpanners
+local lateSizes = false
 local NOT_FRAMES
 local function resize(self, w, h)
 	if self._width == w and self._height == h then
@@ -250,7 +253,7 @@ local function resize(self, w, h)
 	end
 	self._width, self._height = w, h
 	local script = self._scripts.OnSizeChanged
-	if script then
+	if script and not lateSizes then
 		script(self, w, h)
 	elseif not NOT_FRAMES[self._type] then
 		rawset(self, "_sizeUnseen", true)
@@ -261,7 +264,7 @@ local function resolvePendingSizeChange(self)
 	local script = rawget(self, "_sizeUnseen") and self._scripts.OnSizeChanged
 	if script then
 		rawset(self, "_sizeUnseen", nil)
-		script(self, self._width, self._height)
+		script(self, rawSize(self, "w"), rawSize(self, "h"))
 	end
 end
 function Object:SetSize(w, h) resize(self, w, h) end
@@ -319,7 +322,7 @@ local function spanChanged(frame)
 	rawset(frame, "_lastSpan", { w, h })
 	local script = frame._scripts and frame._scripts.OnSizeChanged
 	if script and (last or (type(w) == "number" and w > 0) or (type(h) == "number" and h > 0)) then
-		script(frame, w, h)
+		if lateSizes then rawset(frame, "_sizeUnseen", true) else script(frame, w, h) end
 	end
 	return true
 end
@@ -870,6 +873,24 @@ function Object:GetFrameLevel()
 	return self._parent and self._parent:GetFrameLevel() + 1 or 0
 end
 
+-- GetFrameStrata never answers nil (SimpleFrameAPIDocumentation.lua at 9dc84f0: strata, Nilable = false). The answer follows
+-- the renderer's model, which the pinned source does not spell out: a frame's own strata, else its nearest ancestor's, else
+-- MEDIUM. FrameUtil.lua's SetParentMaintainRenderLayering, saving a strata across SetParent, is consistent with it. Only the
+-- layers the renderer ranks count as a frame's own, so the stub and the renderer never disagree.
+local STRATA = { WORLD = true, BACKGROUND = true, LOW = true, MEDIUM = true, HIGH = true, DIALOG = true, FULLSCREEN = true,
+	FULLSCREEN_DIALOG = true, TOOLTIP = true }
+function Object:GetFrameStrata()
+	local frame = self
+	while frame do
+		local own = frame._state.FrameStrata
+		if own and STRATA[own[1]] then
+			return own[1]
+		end
+		frame = frame._parent
+	end
+	return "MEDIUM"
+end
+
 -- The frames and regions made on a frame, in creation order.
 function Object:GetChildren() return unpack(self._kids) end
 function Object:GetRegions() return unpack(self._regions) end
@@ -1371,7 +1392,9 @@ ObjectMeta.__index = function(object, key)
 			error("calling '" .. key .. "' on bad self (Attempt to access forbidden object from code tainted by an AddOn)", 2)
 		end
 		local call = { method = key, args = pack(...) }
-		self._calls[#self._calls + 1] = call
+		if not (self._env and self._env._callLogOff) then
+			self._calls[#self._calls + 1] = call
+		end
 		if key == "SetAlpha" or key == "SetAlphaFromBoolean" or key == "SetVertexColor" then
 			self._lastAlpha = call
 		end
@@ -1503,6 +1526,18 @@ function Stubs.NewEnv(opts)
 			quietEnvs = quietEnvs + (quiet and 1 or -1)
 		end
 		env._quiet = quiet
+	end
+
+	-- SetCallLog(false) stops frames recording their calls in _calls, for a test that never reads them and builds
+	-- enough frames that the record alone runs to gigabytes; every other behaviour of a call (the forbidden-object
+	-- check, _lastAlpha, the rect cache's generation) stays as it is. SetCallLog(true) records again from then on.
+	function env.SetCallLog(on)
+		env._callLogOff = on == false or nil
+	end
+
+	-- SetLateSizes(true) reports each size change only when the frame is next measured; false reports it at once.
+	function env.SetLateSizes(late)
+		lateSizes = late
 	end
 
 	-- How far a scroll frame's child has grown past the rect the frame last took: content there is undrawn.

@@ -5,8 +5,8 @@ local Budget = dofile("Tools/regression/path_budget.lua")
 local env, K, ns = AB.New({ class = "MAGE" })
 local data = Fixture.Install(env, true)
 env._resolveRects = true
-local read, reads = ns.TravelData.Read, 0
-ns.TravelData.Read = function(...) reads = reads + 1; return read(...) end
+local read, reads = K.Travel.Read, 0
+K.Travel.Read = function(...) reads = reads + 1; return read(...) end
 AB.Enable(env, K)
 env.RunTimers()
 local function Tray() ns.bars.bar1:RefreshSlab() end

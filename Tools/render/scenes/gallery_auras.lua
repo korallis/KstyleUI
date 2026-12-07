@@ -115,7 +115,7 @@ return Common.Run(function()
 	end
 	env.RunTimers()
 	if PARITY then
-		for key, value in pairs({
+		for key, value in Common.Sorted({
 			["debuffs.typeIcon"] = "TOPRIGHT", ["debuffs.refresh"] = true, ["buffs.refresh"] = true, ["timer.seconds"] = false,
 			["timer.precise"] = 10, ["timer.color"] = { r = 0.62, g = 0.82, b = 1 }, ["timer.customColor"] = true,
 		}) do
@@ -124,7 +124,7 @@ return Common.Run(function()
 		env.RunTimers()
 	end
 	if ROUND2 then
-		for key, value in pairs({
+		for key, value in Common.Sorted({
 			["extraBuffs.enabled"] = true, ["extraDebuffs.enabled"] = true, ["debuffs.glow"] = true, ["extraDebuffs.glow"] = true,
 			["timer.position"] = "TOPRIGHT", ["debuffs.typeIcon"] = "BOTTOM", ["extraDebuffs.typeIcon"] = "TOPRIGHT",
 		}) do

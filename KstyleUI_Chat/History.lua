@@ -164,6 +164,14 @@ local function Forget()
 	end
 end
 
+local function TrimAll()
+	for _, lines in pairs(Saved(false) or {}) do
+		if type(lines) == "table" then
+			Trim(lines, state.limit)
+		end
+	end
+end
+
 function History.Refresh(settings, key)
 	state.on = settings.history == true
 	local limit = settings.historyLines
@@ -171,19 +179,13 @@ function History.Refresh(settings, key)
 		limit = ns.defaults.historyLines
 	end
 	state.limit = math.floor(math.min(ns.HISTORY_MAX, math.max(0, limit)))
-	if not state.on then
-		if key == "history" then
-			Forget()
-		end
+	if key ~= nil and key ~= "history" and key ~= "historyLines" then
 		return
 	end
-	if key == "historyLines" then
-		local mine = Saved(false)
-		for _, lines in pairs(mine or {}) do
-			if type(lines) == "table" then
-				Trim(lines, state.limit)
-			end
-		end
+	if state.on then
+		TrimAll()
+	else
+		Forget()
 	end
 end
 
@@ -199,4 +201,5 @@ end
 
 function History.Stop()
 	state.on = false
+	History.restoring = false
 end

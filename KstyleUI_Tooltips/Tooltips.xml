@@ -5,6 +5,8 @@
 	<Script file="Style.lua"/>
 	<Script file="Anchor.lua"/>
 	<Script file="Health.lua"/>
+	<Script file="Inspect.lua"/>
+	<Script file="AuraGate.lua"/>
 	<Script file="Units.lua"/>
 	<Script file="Content.lua"/>
 	<Script file="Preview.lua"/>

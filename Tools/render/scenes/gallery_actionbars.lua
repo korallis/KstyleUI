@@ -1,7 +1,7 @@
 -- gallery_actionbars.lua: KstyleUI_ActionBars' frames in a filled state, each cropped as one frame of the gallery:
 -- bar 1 paged to the vehicle bar with the leave button beside it as floating Lumen sockets, the flyout open above a
 -- bar 2 button, a close crop of bar 2's backing strip (an option, off by default), the pet bar with autocast marks, the stance bar with Battle stance selected,
--- bar 3 as the vertical column without a backing strip, and the settings window's live preview.
+-- bar 3 as a row without a backing strip, and the settings window's live preview.
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Gallery = dofile("Tools/render/scenes/_gallery.lua")
 local Hud = dofile("Tools/render/scenes/hud.lua")
@@ -24,8 +24,10 @@ end
 
 return Common.Run(function()
 	local AB = dofile("Tools/regression/actionbars_env.lua")
+	-- The captions describe the Medallions bars, so the profile names that style and RENDER_HUD_STYLE leaves it be.
 	local saved = Gallery.Saved({
 		ActionBars = { bar3 = { enabled = true }, bar2 = { backing = true, rows = 1 } },
+		HudStyle = { style = "medallions" },
 	})
 	local env, K, ns = AB.New({
 		class = "WARRIOR",
@@ -182,7 +184,7 @@ return Common.Run(function()
 	})
 	frames:Add(env, bar3.holder, {
 		name = "actionbars_bar3", title = "Action bar 3", grade = "button", reference = "actionbars",
-		caption = "Bar 3 switched on at its default shape: a column of twelve empty IconButtons with no backing strip, the default for bars 3 to 6.",
+		caption = "Bar 3 switched on at its default shape: a row of twelve empty IconButtons with no backing strip, the default for bars 3 to 6.",
 		match = "Empty tiles: body #101214, bezel and the plain edgeInner hairline, as the mockup's buttons without their icons and class-colour rim.",
 	})
 	frames:Add(env, parent, {

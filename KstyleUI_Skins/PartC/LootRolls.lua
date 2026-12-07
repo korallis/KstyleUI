@@ -46,7 +46,7 @@ local function SkinRoll(frame)
 	end
 	rolls[frame] = state
 	Paint(frame)
-	Style.Sweep(frame, { onShow = true })
+	Style.Sweep(frame, { onShow = true, active = Skins.StillOn(KEY) })
 end
 
 local function Apply()

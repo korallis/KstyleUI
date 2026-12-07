@@ -197,11 +197,10 @@ local function Paint(view, kind)
 		ns.Slab.SetCaption(view, sample.creature or sample.class or "")
 		ns.Unit.Refit(view)
 	end
-	ns.Unit.TextTags(view, nil, nil, SAMPLES[kind])
-	if view.textBar then ns.Unit.BarIcon(view, nil, sample) end
-	if view.form == "slab" and view.medallion then
+	if Settings.MEDAL[view.form] and view.medallion then
 		K.Medallions.Portrait(view.medallion.portrait, "player", "bust")
 		view.medallion:SetLevel(sample.level > 0 and sample.level or "??")
+		if view.form == "line" and ns.Line then ns.Line.Sample(view, sample) end
 	elseif s.portraitStyle == "class" and GetClassAtlas and Theme.Class() then
 		ns.Unit.ClassArt(view.portrait, Theme.Class(), s)
 	elseif SetPortraitTexture then
@@ -209,6 +208,8 @@ local function Paint(view, kind)
 		SetPortraitTexture(view.portrait, "player", s.portraitShape ~= "round")
 		ns.Unit.Crop(view.portrait, s, 0, 1, 0, 1)
 	end
+	ns.Unit.TextTags(view, nil, nil, SAMPLES[kind])
+	if view.textBar then ns.Unit.BarIcon(view, nil, sample) end
 end
 
 local function PaintIndicators(view, s, sample)
@@ -245,12 +246,7 @@ local function PaintIndicators(view, s, sample)
 	if s.threat and (sample.threat or view.kind == "player" and s.threatNonTank) then
 		r, g, b = K.Theme.ThreatColor(THREAT_TANKING)
 	end
-	if r then
-		K.Widgets.ColorSlice(view.glow, r, g, b, 0.9)
-		view.glowFrame:Show()
-	else
-		view.glowFrame:Hide()
-	end
+	ns.Indicators.Glow(view, r, g, b)
 end
 
 local function CastHeight(kind)
@@ -596,8 +592,8 @@ local function Fit(frame, holder, kind, width, height, scale)
 	local l, t, r, b = 0, 0, width, height
 	local view = frame.views[kind]
 	local regions = { frame.auraHosts[kind], frame.casts[kind] and frame.casts[kind].frame, view.portraitFrame, frame.resource, kind == "player" and frame.totems or nil, frame.buffHosts[kind],
-		view.s.powerDetach ~= "" and view.power or nil }
-	for i = 1, 7 do
+		view.s.powerDetach ~= "" and view.power or nil, view.glowRound and view.glowFrame or nil }
+	for i = 1, 8 do
 		local rl, rt, rr, rb = Box(regions[i], holder, width, height)
 		if rl then
 			l, t, r, b = math.min(l, rl), math.min(t, rt), math.max(r, rr), math.max(b, rb)

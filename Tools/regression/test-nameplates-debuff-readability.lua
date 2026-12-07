@@ -34,6 +34,7 @@ env._aurasSecret = true
 K.Options.Write("Nameplates", "debuffs.expiring", 3)
 assert(not button._aura.timerOptions.textColor, "secret aura buttons wait for a safe restyle")
 env._aurasSecret = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
 env.RunTimers()
 assert(button._aura.timerOptions.textColor.curve.points[2].x == 3, "the queued binding is applied when safe")
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))

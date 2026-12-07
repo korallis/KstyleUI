@@ -14,6 +14,7 @@ local ICON_GAP = 2
 local ICON_INSET = 6
 local GLOW_SPREAD = 6
 local GLOW_ALPHA = 0.9
+local HALO_SHARE = 1.7
 
 local ATLAS = {
 	leader = "UI-HUD-UnitFrame-Player-Group-LeaderIcon",
@@ -286,6 +287,47 @@ local function TimerSide(view, g, s, spots)
 	return up and "TOP" or "BOTTOM"
 end
 
+local function Slice(view, shown)
+	for _, piece in ipairs(view.glow) do
+		piece:SetShown(shown)
+	end
+end
+
+local function Halo(view)
+	local halo = view.halo
+	halo:ClearAllPoints()
+	halo:SetAllPoints(view.glowFrame)
+end
+
+local function RoundGlow(view, g)
+	local disc = g.form == "line" and g.medal
+	if not disc then
+		if view.glowRound then
+			view.glowRound, view.threatStatus = nil, nil
+			view.halo:Hide()
+			Slice(view, true)
+		end
+		return false
+	end
+	local halo = view.halo
+	if not halo then
+		halo = view.glowFrame:CreateTexture(nil, "BACKGROUND")
+		halo:SetTexture((Tokens.Texture("glow")))
+		halo:SetBlendMode("ADD")
+		view.halo = halo
+	end
+	if not view.glowRound then
+		view.glowRound, view.threatStatus = true, nil
+		Slice(view, false)
+		halo:Show()
+	end
+	local size = Snap(view, disc.w * HALO_SHARE)
+	view.glowFrame:SetPoint("CENTER", view.parent, "TOPLEFT", Snap(view, disc.x + disc.w / 2), -Snap(view, disc.y + disc.h / 2))
+	view.glowFrame:SetSize(size, size)
+	Halo(view)
+	return true
+end
+
 function Indicators.Layout(view, g, s)
 	local size = Snap(view, s.iconSize)
 	local panel = g.panel
@@ -295,7 +337,7 @@ function Indicators.Layout(view, g, s)
 	local fresh = view.socketS ~= s
 	if fresh then
 		local layouts = K.Setup.Layouts
-		view.socketS, view.rimSnap = s, Snap(view, Geometry.SLAB_FIT.socket)
+		view.socketS, view.rimSnap, view.restingFont = s, Snap(view, Geometry.SLAB_FIT.socket), Settings.Font(view.kind, "level")
 		view.rowClear = (view.kind == "player" or view.kind == "target") and layouts.MEDALLIONS_UNITS.cast[1] / 2 - layouts.MEDALLIONS_RING / 2 - layouts.MEDALLIONS_UNITS.reach or 0
 	end
 	view.rim = g.form == "slab" and g.medal and s.fittedSlabs and view.rimSnap or nil
@@ -310,8 +352,7 @@ function Indicators.Layout(view, g, s)
 		local side = (key ~= "resting" or not s.resting) and p.size or 0
 		icon:SetSize(side, side)
 		if key == "resting" then
-			local path = Settings.Font(view.kind, "level")
-			Widgets.ApplyFont(icon, path, size, "OUTLINE")
+			Widgets.ApplyFont(icon, view.restingFont, size, "OUTLINE")
 		end
 	end
 	view.spots, view.timerSide = spots, TimerSide(view, g, s, spots)
@@ -342,6 +383,9 @@ function Indicators.Layout(view, g, s)
 	if view.icons.combat.tint then view.icons.combat.tint = true end
 	Indicators.Fit(view)
 	view.glowFrame:ClearAllPoints()
+	if RoundGlow(view, g) then
+		return
+	end
 	view.glowFrame:SetAllPoints(g.chrome == false and view.health or view.panel)
 	local _, _, shadowUnits = Tokens.Texture("shadow")
 	Widgets.LayoutSlice(view.glow, view.glowFrame, shadowUnits, GLOW_SPREAD)
@@ -535,13 +579,13 @@ end
 function Indicators.ThreatText(view, unit, sample)
 	local s, text = view.s, view.threatText
 	local percent, status = sample, sample and 3
-	if s.threatPercent and sample == nil and UnitDetailedThreatSituation and UnitExists(unit) then
+	if s.threatPercent and sample == nil and view.form ~= "line" and UnitDetailedThreatSituation and UnitExists(unit) then
 		local _, state, scaled = UnitDetailedThreatSituation("player", unit)
 		if not issecretvalue(scaled) and type(scaled) == "number" and scaled > 0 then
 			percent, status = scaled, not issecretvalue(state) and state or nil
 		end
 	end
-	if not (s.threatPercent and percent) then
+	if not (s.threatPercent and percent) or view.form == "line" then
 		if text and text:IsShown() then text:Hide() end
 		return
 	end
@@ -597,8 +641,21 @@ function Indicators.Threat(view, unit)
 		return
 	end
 	view.threatStatus = status
+	Indicators.Glow(view, r, g, b)
+end
+
+function Indicators.Glow(view, r, g, b)
+	local glow = view.glowFrame
+	if not r then
+		glow:Hide()
+		return
+	end
 	Widgets.ColorSlice(view.glow, r, g, b, GLOW_ALPHA)
 	glow:Show()
+	if view.glowRound then
+		view.halo:SetVertexColor(r, g, b, GLOW_ALPHA)
+		if not view.halo:IsRectValid() then Halo(view) end
+	end
 end
 
 local function ExtraAtlas(view, unit, sample)
@@ -615,7 +672,7 @@ local function ExtraAtlas(view, unit, sample)
 		end
 		return MOOD[mood]
 	end
-	if not s.elite or view.kind == "player" or not s.eliteInstances and InGroupInstance() then
+	if not s.elite or view.kind == "player" or view.form == "line" and s.lineRank or not s.eliteInstances and InGroupInstance() then
 		return nil
 	end
 	local rank = sample or UnitClassification and UnitClassification(unit)

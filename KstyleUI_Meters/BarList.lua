@@ -1,4 +1,4 @@
--- BarList.lua: the meter card the damage and threat meters share: a section cap with the title and an aside or a fight switch, one row builder for damage and threat, with class-coloured bars, names and amount/share above the bar, and a split that opens under a hovered row, inside the card.
+-- BarList.lua: the meter card the damage and threat meters share: a section cap with the title and an aside or a fight switch, one row builder for damage and threat, with class-coloured bars, names and amount/share above the bar, and a split that opens under a hovered row, inside the card. Bare card (Birg's) hides the card's glass for the bare card's feathered backing.
 local _, ns = ...
 
 local K = KstyleUI
@@ -92,6 +92,7 @@ end
 BarList.DOT_GAP_EM = DOT_GAP_EM
 
 local List = {}
+local cards = {}
 
 local function Plain(value)
 	return type(value) == "number" and not (issecretvalue and issecretvalue(value)) and value == value
@@ -457,11 +458,16 @@ local function NameSize(section)
 	return Tokens.Size(Widgets.Medallions() and "medallionsPlateNameSize" or "plateNameSize") * ns.Get(section .. ".fontSize") / Tokens.Size("number") * ns.Get("damage.nameScale")
 end
 
+local function BarUnits(list)
+	return list.line and Widgets.LINE_BAR or Tokens.Size("barHeight")
+end
+
 local function RowUnits(list)
 	local section = list.section
 	local em = ns.Get(section .. ".fontSize") * K.Theme.FontScale() * max(1, list.valueScale, list.plate and 1 or list.nameScale)
 	local text = em + TEXT_AIR
-	if list.plate then text = max(27, max(NameSize(section), em) + TEXT_AIR + Tokens.Size("barHeight"))
+	if list.line then text = max(NameSize(section), em) + TEXT_AIR + BarUnits(list)
+	elseif list.plate then text = max(27, max(NameSize(section), em) + TEXT_AIR + Tokens.Size("barHeight"))
 	elseif not list.block then text = text + PILL_GAP + PILL_HEIGHT end
 	return max(ns.Get(section .. ".rowHeight"), text)
 end
@@ -512,6 +518,7 @@ function BarList.StyleName(text, section)
 	if medallions and not ns.Get("instrumentNames") then path, size = ns.FontPath(section, "unit"), ns.Get(section .. ".fontSize") * ns.Get("damage.nameScale") end
 	Widgets.StyleText(text, "names")
 	Widgets.ApplyFont(text, path, size, ns.Get(section .. ".outline"))
+	return size
 end
 
 local function PlaceMarker(list, row)
@@ -528,22 +535,24 @@ function StyleRow(list, row)
 	local figures = (list.block or Widgets.Medallions()) and "number" or nil
 	Widgets.TextColor(row.percent, list.block and "textEmphasis" or "text")
 	if list.plate then
-		BarList.StyleName(row.name, section)
+		list.nameAsk = BarList.StyleName(row.name, section)
 	else
-		ns.ApplyFont(row.name, section, nil, Widgets.Medallions() and "unit" or nil, list.nameScale)
+		list.nameAsk = ns.ApplyFont(row.name, section, nil, Widgets.Medallions() and "unit" or nil, list.nameScale)
 		if Widgets.Medallions() and ns.Get("instrumentNames") then
-			Widgets.ApplyFont(row.name, K.Theme.FollowsKit(ns.Get(section .. ".font")) and Tokens.FontPath("BarlowSemiBold") or ns.FontPath(section), 11 * K.Theme.FontScale() * list.nameScale, select(3, row.name:GetFont()))
+			list.nameAsk = 11 * K.Theme.FontScale() * list.nameScale
+			Widgets.ApplyFont(row.name, K.Theme.FollowsKit(ns.Get(section .. ".font")) and Tokens.FontPath("BarlowSemiBold") or ns.FontPath(section), list.nameAsk, select(3, row.name:GetFont()))
 		end
 	end
 	row.bar.barEdge = row.bar.barEdge or Widgets.BarEdge(row.bar)
-	row.bar.barEdge:SetShown(list.plate)
+	row.bar:SetLine(list.line)
+	row.bar.barEdge:SetShown(list.plate and not list.line)
 	row.bar.keyline:SetShown(not list.plate and not list.block)
-	row.bar.backgroundName = list.plate and "slotWell" or "buttonFill"
+	row.bar.backgroundName = list.line and "barTrack" or list.plate and "slotWell" or "buttonFill"
 	row.bar:SetLitShade(not list.plate and list.block and LIT_ALPHA or nil, not list.plate and list.block and SHADE_ALPHA or nil)
 	row.back:SetShown(false)
 	row.dot:SetShown(false)
 	row.wash:Hide()
-	ns.ApplyFont(row.value, section, nil, figures, list.valueScale)
+	list.figureAsk = ns.ApplyFont(row.value, section, nil, figures, list.valueScale)
 	ns.ApplyFont(row.percent, section, nil, figures, list.valueScale)
 	if row.dot then
 		ns.ApplyFont(row.dot, section, nil, figures, list.valueScale)
@@ -600,7 +609,7 @@ local function PlaceBlockText(list, row)
 	row.textLayout, row.textJoined, row.textLast, row.textFirst, row.textInset = list.textLayout, row.joined, last, first, row.nameInset
 	local frame = row.frame
 	local inset = Widgets.Snap(list.panel, list.plate and BLOCK_TEXT_INSET or 7)
-	local rowHeight = list.rowHeight - (list.plate and Widgets.Snap(list.panel, Tokens.Size("barHeight") + TEXT_AIR) or 0)
+	local rowHeight = list.rowHeight - (list.plate and Widgets.Snap(list.panel, BarUnits(list) + TEXT_AIR) or 0)
 	local joined = list.percentWidth > 0 and row.joined == true
 	row.percent:ClearAllPoints()
 	Widgets.Point(row.percent, list.plate and "TOPRIGHT" or "RIGHT", frame, list.plate and "TOPRIGHT" or "RIGHT", -inset, 0)
@@ -644,11 +653,11 @@ function PlaceBlockRow(list, row, y, parent, x)
 	frame:ClearAllPoints()
 	frame:SetPoint("TOPLEFT", parent or panel, "TOPLEFT", x or list.pad, -y)
 	frame:SetSize(max(1, list.barWidth), list.rowHeight)
-	local slot = list.blockIcons and (list.rowHeight - (list.plate and Widgets.Snap(panel, Tokens.Size("barHeight") + TEXT_AIR) or 0)) or 0
+	local slot = list.blockIcons and (list.rowHeight - (list.plate and Widgets.Snap(panel, BarUnits(list) + TEXT_AIR) or 0)) or 0
 	local reach = slot > 0 and slot + Widgets.Snap(panel, BLOCK_ICON_GAP) or 0
 	row.nameInset = reach
 	bar.opts.width = max(1, list.barWidth - (list.plate and 0 or reach))
-	bar.opts.height = list.plate and Widgets.Snap(panel, Tokens.Size("barHeight")) or list.rowHeight
+	bar.opts.height = list.plate and max(K.Scale.Pixel(1) / Widgets.ScaleFactor(panel), Widgets.Snap(panel, BarUnits(list))) or list.rowHeight
 	bar:Restyle()
 	bar:ClearAllPoints()
 	bar:SetPoint(list.plate and "BOTTOMLEFT" or "TOPLEFT", frame, list.plate and "BOTTOMLEFT" or "TOPLEFT", list.plate and 0 or reach, 0)
@@ -813,10 +822,16 @@ local function HoldTitle(list)
 	end
 end
 
-function List:ReserveTitle(width)
-	if self.stripReserve ~= width then
-		self.stripReserve = width
-		HoldTitle(self)
+local function ReserveTitle(list, width)
+	if list.stripReserve ~= width then
+		list.stripReserve = width
+		HoldTitle(list)
+	end
+end
+
+local function TitleDock(list)
+	if list.cap.frame:IsVisible() then
+		return list.column
 	end
 end
 
@@ -861,17 +876,132 @@ local function PaintFill(list)
 	end
 end
 
+local function Widened(text, asked)
+	if not text or not text:IsShown() then
+		return 0
+	end
+	local drawn = Widgets.FontSize(text, asked)
+	if drawn <= asked then
+		return 0
+	end
+	local wide = Logic.Plain(text:GetUnboundedStringWidth())
+	return wide and wide * (1 - asked / drawn)
+end
+
+local function Span(text)
+	local left, right = text:GetLeft(), text:GetRight()
+	if Plain(left) and Plain(right) then
+		return right - left
+	end
+end
+
+local function Reach(list)
+	local panel, first = list.panel, list.rows[1]
+	local nameAsk, figureAsk = list.nameAsk, list.figureAsk
+	if not (first and nameAsk and figureAsk) then
+		return 0
+	end
+	if not (Widgets.FontSize(first.name, nameAsk) > Widgets.Snap(panel, nameAsk) or Widgets.FontSize(first.value, figureAsk) > Widgets.Snap(panel, figureAsk)) then
+		return 0
+	end
+	local current, want = list.reach or 0, 0
+	for i = 1, min(list.count or 0, list.capacity or 0) do
+		local row = list.rows[i]
+		local wide, room = row and Logic.Plain(row.name:GetUnboundedStringWidth()), row and Span(row.name)
+		if not (wide and room and room > 0) then
+			return nil
+		end
+		local need = wide - (room - current)
+		if need > 0 then
+			local name, value = Widened(row.name, nameAsk), Widened(row.value, figureAsk)
+			local dot, percent = Widened(row.dot, figureAsk), Widened(row.percent, figureAsk)
+			if not (name and value and dot and percent) then
+				return nil
+			end
+			want = max(want, min(need, name + value + dot + percent))
+		end
+	end
+	return want
+end
+
+local function Rect(frame)
+	local left, right, top, bottom, scale = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom(), frame:GetEffectiveScale()
+	if Plain(left) and Plain(right) and Plain(top) and Plain(bottom) and Plain(scale) then
+		return left * scale, right * scale, top * scale, bottom * scale
+	end
+end
+
+local function ReachRoom(list, left)
+	local holder, root = list.holder, K.Scale.Root()
+	local x1, x2, top, bottom = Rect(holder)
+	local edge1, edge2 = Rect(root)
+	local own, scale = holder:GetEffectiveScale(), root:GetEffectiveScale()
+	if not (x1 and edge1 and Plain(own) and own > 0 and Plain(scale)) then
+		return 0
+	end
+	local room = (left and x1 - edge1 or edge2 - x2) - Tokens.Size("screenMargin") * scale
+	for _, other in pairs(cards) do
+		if other ~= list and other.panel:IsVisible() and not (other.section == "threat" and ns.Threat.paired) then
+			local o1, o2, oTop, oBottom = Rect(other.panel)
+			if o1 and oTop > bottom and oBottom < top then
+				local gap = left and o2 <= x1 and x1 - o2 or not left and o1 >= x2 and o1 - x2
+				if gap then
+					room = min(room, gap - K.Setup.Layouts.GAP * scale)
+				end
+			end
+		end
+	end
+	return max(0, room / own)
+end
+
+local function PlaceReach(list)
+	local reach, left = list.reach or 0, list.reachLeft
+	if list.placedReach ~= reach or list.placedLeft ~= left then
+		list.placedReach, list.placedLeft = reach, left
+		local panel, holder = list.panel, list.holder
+		panel:ClearAllPoints()
+		panel:SetPoint("TOPLEFT", holder, "TOPLEFT", left and -reach or 0, 0)
+		panel:SetPoint("TOPRIGHT", holder, "TOPRIGHT", left and 0 or reach, 0)
+	end
+	return reach
+end
+
+local function UpdateReach(list)
+	if not list.reaching or list.reachBusy then
+		return
+	end
+	local want = Reach(list)
+	if not want then
+		return
+	end
+	local left = list.reachLeft
+	if want > 0 then
+		left = BarList.Inward(list.holder) == "ANCHOR_LEFT"
+		local pixel = K.Scale.Pixel(1) / Widgets.ScaleFactor(list.panel)
+		want = min(math.ceil(want / pixel - 1e-6), floor(ReachRoom(list, left) / pixel + 1e-6)) * pixel
+	end
+	if want == (list.reach or 0) and left == list.reachLeft then
+		return
+	end
+	list.reach, list.reachLeft = want, left
+	list.reachBusy = true
+	list:Restyle()
+	list.reachBusy = false
+end
+
 function List:Restyle()
 	self.textLayout = (self.textLayout or 0) + 1
 	local section = self.section
 	self.nameScale, self.valueScale, self.marker = ns.Get("damage.nameScale"), ns.Get("damage.valueScale"), ns.Get("damage.playerMarker")
 	self.headerExtra = ns.Get("damage.headerHeight") + ns.Get("damage.titleY")
 	PaintFill(self)
+	Widgets.Bare(self.panel, self.panel.chrome, ns.Get("bareCard"))
 	self.plate = ns.Get("nameplateRows")
+	self.line = ns.LineBars()
 	self.block = self.plate or self.originalBlock
 	self.pad = Widgets.Snap(self.panel, not self.plate and self.block and BLOCK_PAD or self.panel.chrome:InsetUnits())
 	self.gap = Widgets.Snap(self.panel, Tokens.Size("gapSmall"))
-	local width = Size(self.holder, self.width, self.height)
+	local width = Size(self.holder, self.width, self.height) + PlaceReach(self)
 	local em = Widgets.FontSize(self.title, ns.Get(section .. ".fontSize") * K.Theme.FontScale())
 	local columns = self.columns()
 	self.blockIcons = self.block and self.iconsOn ~= nil and self.iconsOn() == true
@@ -935,6 +1065,14 @@ function List:Restyle()
 	if open then
 		Reopen(self, open)
 	end
+	UpdateReach(self)
+end
+
+local function Publish(list)
+	cards[list.key] = list
+	if list.dock then
+		K.Layout.Dock.Changed(list.key)
+	end
 end
 
 function List:Fit()
@@ -954,12 +1092,15 @@ function List:Fit()
 	end
 	self.panel:SetHeight(height)
 	if self.key then
-		local side = K.Safe.Side(K.Scale.Root())
-		side.meterCards = side.meterCards or {}
-		side.meterCards[self.key] = self
-		if self.key == "meters.damage" and side.dockDataStrip then
-			K.Call(side.dockDataStrip)
-		end
+		Publish(self)
+	end
+end
+
+function List:SetShown(shown)
+	local was = self.panel:IsShown()
+	self.panel:SetShown(shown)
+	if self.key and self.panel:IsShown() ~= was then
+		Publish(self)
 	end
 end
 
@@ -1030,6 +1171,7 @@ function List:Finish(count, note)
 	if split and split.frame:IsShown() and split.row then
 		Reopen(self, split.row)
 	end
+	UpdateReach(self)
 end
 
 function SetIcon(list, row, texture, atlas, left, right, top, bottom)
@@ -1240,11 +1382,15 @@ function BarList.New(parent, section, opts)
 	list.rowSplit = opts.rowSplit
 	list.originalBlock = opts.block == true
 	list.plate = ns.Get("nameplateRows")
+	list.line = ns.LineBars()
 	list.block = list.plate or list.originalBlock
 	list.iconsOn = opts.icons
 	list.onReset = opts.onReset
 	list.capAlpha = 1
 	list.key = opts.key
+	list.reaching = opts.reach == true
+	list.dock = opts.dock == true
+	list.placedReach = 0
 	list.icons = false
 	list.rows = {}
 	list.count = 0
@@ -1331,6 +1477,12 @@ function BarList.New(parent, section, opts)
 	holder:HookScript("OnSizeChanged", function()
 		list:Restyle()
 	end)
+	if list.dock then
+		K.Layout.Dock.Offer(list.key, {
+			Anchor = function() return TitleDock(list) end,
+			Reserve = function(width) ReserveTitle(list, width) end,
+		})
+	end
 	Widgets.Track(list)
 	list:Restyle()
 	return list

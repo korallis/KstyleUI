@@ -24,7 +24,6 @@ local CUE_ALPHA, CUE_HEIGHT = 0.8, 2
 local IN_FRONT = 100
 local SWIPE_ALPHA = 0.65
 local LINE_SLACK = 0.5
-local RETRY_DELAY = 1
 local OUTLINE_FLAGS = { NONE = "", OUTLINE = "OUTLINE", THICKOUTLINE = "THICKOUTLINE" }
 local COUNT_STEP, COUNT_MIN = 3, 9
 local COUNT_OUT_X, COUNT_OUT_Y = 1, 2
@@ -50,9 +49,8 @@ local PLACES = {
 
 local available, refused = true, {}
 local parts = setmetatable({}, { __mode = "k" })
+local RESTYLE_WAIT = Settings.MODULE .. ":auraRestyle"
 local pending = setmetatable({}, { __mode = "k" })
-local flushScheduled = false
-local ScheduleFlush
 
 local function AurasSecret()
 	local secrets = C_Secrets
@@ -451,15 +449,20 @@ end
 
 local LayoutContainer
 
-local function Flush()
-	flushScheduled = false
+local function StopWaiting()
+	K.Events.Unregister(RESTYLE_WAIT, "PLAYER_REGEN_ENABLED")
+	K.Events.Unregister(RESTYLE_WAIT, "ADDON_RESTRICTION_STATE_CHANGED")
+end
+
+local function OnGate()
 	if AurasSecret() then
-		ScheduleFlush()
 		return
 	end
-	for plate in pairs(pending) do
-		pending[plate] = nil
-		if plate.auras then
+	StopWaiting()
+	local work = pending
+	pending = setmetatable({}, { __mode = "k" })
+	for plate in pairs(work) do
+		if plate.unit and plate.auras then
 			LayoutContainer(plate)
 		else
 			RestyleNow(plate)
@@ -467,28 +470,25 @@ local function Flush()
 	end
 end
 
-function ScheduleFlush()
-	if flushScheduled then
-		return
-	end
-	if InCombatLockdown() then
-		flushScheduled = true
-		K.Combat.Queue(Flush)
-	elseif C_Timer and C_Timer.After then
-		flushScheduled = true
-		C_Timer.After(RETRY_DELAY, Flush)
-	else
-		LogOnce("aura-timer", "C_Timer.After is missing; aura buttons restyle at the next settings change")
-	end
-end
-
 local function RestyleButtons(plate)
-	if AurasSecret() then
-		pending[plate] = true
-		ScheduleFlush()
+	if not (plate.auras or plate.kinds) then
 		return
 	end
-	RestyleNow(plate)
+	if not AurasSecret() then
+		RestyleNow(plate)
+		return
+	end
+	if next(pending) == nil then
+		K.Events.Register(RESTYLE_WAIT, "PLAYER_REGEN_ENABLED", OnGate)
+		K.Events.Register(RESTYLE_WAIT, "ADDON_RESTRICTION_STATE_CHANGED", OnGate)
+	end
+	pending[plate] = true
+end
+Auras.RestyleButtons = RestyleButtons
+
+function Auras.Stop()
+	pending = setmetatable({}, { __mode = "k" })
+	StopWaiting()
 end
 
 local function Shows(plate)

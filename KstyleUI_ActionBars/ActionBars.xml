@@ -11,8 +11,7 @@
 	<Script file="Tray.lua"/>
 	<Script file="Bar.lua"/>
 	<Script file="Slab.lua"/>
-	<Script file="TravelItems.lua"/>
-	<Script file="TravelData.lua"/>
+	<Script file="SocketDress.lua"/>
 	<Script file="Travel.lua"/>
 	<Script file="SlabMedals.lua"/>
 	<Script file="SlabSeats.lua"/>
@@ -26,6 +25,8 @@
 	<Script file="SlabStorm.lua"/>
 	<Script file="SlabRail.lua"/>
 	<Script file="SlabOrb.lua"/>
+	<Script file="SlabPower.lua"/>
+	<Script file="SlabEnergy.lua"/>
 	<Script file="SlabTrackers.lua"/>
 	<Script file="SlabVigil.lua"/>
 	<Script file="SlabGrove.lua"/>

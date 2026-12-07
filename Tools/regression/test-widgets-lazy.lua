@@ -91,6 +91,13 @@ do
 end
 
 local REGION = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+-- Widgets.Reanchor sets a point again with all five of GetPoint's values, so compare each anchor, not how many arguments set it.
+local function anchors(points)
+	local out = {}
+	for i, p in ipairs(points) do out[i] = { p[1], p[2], p[3], p[4], p[5] } end
+	return out
+end
+
 local function snapshot(owner, chrome, glow)
 	local names, regions = {}, {}
 	local function name(object, key)
@@ -143,7 +150,7 @@ local function snapshot(owner, chrome, glow)
 	end
 	local out = {}
 	for key, region in pairs(regions) do
-		out[key] = encode({ points = region._points, width = region:GetWidth(), height = region:GetHeight(),
+		out[key] = encode({ points = anchors(region._points), width = region:GetWidth(), height = region:GetHeight(),
 			state = region._state, alpha = region:GetAlpha(), shown = region:IsShown() })
 	end
 	for object, key in pairs(names) do
@@ -236,7 +243,7 @@ end
 same(exercise(false), exercise(true), "medallions slot")
 same(card(false), card(true), "medallions card")
 
-do
+local function protectedFirstCombatShow(restrictedWhileShown)
 	local env, K = W.New()
 	local owner = env.CreateFrame("Button", nil, K.Scale.Root(), "SecureActionButtonTemplate")
 	owner.IsProtected = function() return true end
@@ -248,12 +255,27 @@ do
 	for _, method in ipairs({ "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetSize", "SetScale", "SetParent", "SetFrameLevel" }) do
 		owner[method] = function() error("protected frame mutation during combat: " .. method) end
 	end
+	if restrictedWhileShown then
+		env.RestrictAnchoring(owner)
+	end
 	owner._shown = true
 	owner:GetScript("OnShow")(owner)
 	chrome:SetFillRGBA(0.2, 0.3, 0.4, 0.5)
 	assert(count(env) == before and W.SameColor(chrome.fill[5], 0.2, 0.3, 0.4, 0.5), "first combat show must reuse the prepared art without touching its protected owner")
+	if restrictedWhileShown then
+		env.RestrictAnchoring(owner, false)
+	end
 	env.SetCombat(false)
+	env.RunTimers()
+	for _, region in ipairs({ owner:GetRegions() }) do
+		assert(not (region._type == "Texture" and region:IsVisible() and not region:IsRectValid()),
+			"the prepared art, laid out while its protected owner was hidden, is anchored again once combat ends, with no further hide and show"
+			.. (restrictedWhileShown and ", though its anchoring was restricted when it showed" or ""))
+	end
 end
+
+protectedFirstCombatShow(false)
+protectedFirstCombatShow(true)
 
 do
 	local original, measured = dofile, nil

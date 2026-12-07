@@ -12,7 +12,7 @@ ALLOWED = (
     "Tools/icons/setB/Icons/", "Tools/medallions/anchors/", "Tools/media/materials/",
     "Tools/regression/fixtures/paths/", "Tools/spikes/KstyleUI_Spike/Media/",
 )
-IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".tga", ".blp"}
+IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".tga", ".blp"}
 
 
 def main():

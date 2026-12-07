@@ -1,0 +1,1904 @@
+== HUNTER
+refresh:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (BAG_UPDATE_COOLDOWN)
+BAG_UPDATE_DELAYED:
+GROUP_ROSTER_UPDATE:
+  PaintOrders crest/11:1
+MINIMAP_UPDATE_TRACKING:
+  PaintTrack crest/8:1
+PLAYER_SWING:
+  PaintSwing crest/14:1 (PLAYER_SWING, 2.8, 2)
+PLAYER_TARGET_CHANGED:
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintOrders crest/11:1
+SPELL_RANGE_CHECK_UPDATE:
+  PaintReach crest/9:1
+SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (SPELL_UPDATE_COOLDOWN)
+  PaintShot crest/2:1
+SPELL_UPDATE_USABLE:
+  PaintShot crest/2:1
+UNIT_FACTION player:
+UNIT_FACTION pet:
+UNIT_FACTION target:
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+UNIT_HAPPINESS player:
+UNIT_HAPPINESS pet:
+  PaintPet crest/4:1
+UNIT_HAPPINESS target:
+UNIT_HEALTH player:
+UNIT_HEALTH pet:
+  PaintPet crest/4:1
+UNIT_HEALTH target:
+UNIT_INVENTORY_CHANGED player:
+  PaintSwing crest/14:1 (UNIT_INVENTORY_CHANGED, player)
+UNIT_INVENTORY_CHANGED pet:
+UNIT_INVENTORY_CHANGED target:
+UNIT_MAXHEALTH player:
+UNIT_MAXHEALTH pet:
+  PaintPet crest/4:1
+UNIT_MAXHEALTH target:
+UNIT_MAXPOWER player:
+UNIT_MAXPOWER pet:
+  PaintPet crest/4:1
+UNIT_MAXPOWER target:
+UNIT_PET player:
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+UNIT_PET pet:
+UNIT_PET target:
+UNIT_POWER_UPDATE player:
+UNIT_POWER_UPDATE pet:
+  PaintPet crest/4:1
+UNIT_POWER_UPDATE target:
+UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/18:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+UNIT_SPELLCAST_SUCCEEDED pet:
+UNIT_SPELLCAST_SUCCEEDED target:
+UNIT_TARGET player:
+UNIT_TARGET pet:
+  PaintOrders crest/11:1
+UNIT_TARGET target:
+target:
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintOrders crest/11:1
+target BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (BAG_UPDATE_COOLDOWN)
+target BAG_UPDATE_DELAYED:
+target GROUP_ROSTER_UPDATE:
+  PaintOrders crest/11:1
+target MINIMAP_UPDATE_TRACKING:
+  PaintTrack crest/8:1
+target PLAYER_SWING:
+  PaintSwing crest/14:1 (PLAYER_SWING, 2.8, 2)
+target PLAYER_TARGET_CHANGED:
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintOrders crest/11:1
+target SPELL_RANGE_CHECK_UPDATE:
+  PaintReach crest/9:1
+target SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (SPELL_UPDATE_COOLDOWN)
+  PaintShot crest/2:1
+target SPELL_UPDATE_USABLE:
+  PaintShot crest/2:1
+target UNIT_FACTION player:
+target UNIT_FACTION pet:
+target UNIT_FACTION target:
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+target UNIT_HAPPINESS player:
+target UNIT_HAPPINESS pet:
+  PaintPet crest/4:1
+target UNIT_HAPPINESS target:
+target UNIT_HEALTH player:
+target UNIT_HEALTH pet:
+  PaintPet crest/4:1
+target UNIT_HEALTH target:
+target UNIT_INVENTORY_CHANGED player:
+  PaintSwing crest/14:1 (UNIT_INVENTORY_CHANGED, player)
+target UNIT_INVENTORY_CHANGED pet:
+target UNIT_INVENTORY_CHANGED target:
+target UNIT_MAXHEALTH player:
+target UNIT_MAXHEALTH pet:
+  PaintPet crest/4:1
+target UNIT_MAXHEALTH target:
+target UNIT_MAXPOWER player:
+target UNIT_MAXPOWER pet:
+  PaintPet crest/4:1
+target UNIT_MAXPOWER target:
+target UNIT_PET player:
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+target UNIT_PET pet:
+target UNIT_PET target:
+target UNIT_POWER_UPDATE player:
+target UNIT_POWER_UPDATE pet:
+  PaintPet crest/4:1
+target UNIT_POWER_UPDATE target:
+target UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/18:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+target UNIT_SPELLCAST_SUCCEEDED pet:
+target UNIT_SPELLCAST_SUCCEEDED target:
+target UNIT_TARGET player:
+target UNIT_TARGET pet:
+  PaintOrders crest/11:1
+target UNIT_TARGET target:
+combat:
+secret auras:
+secret BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (BAG_UPDATE_COOLDOWN)
+secret BAG_UPDATE_DELAYED:
+secret GROUP_ROSTER_UPDATE:
+  PaintOrders crest/11:1
+secret MINIMAP_UPDATE_TRACKING:
+  PaintTrack crest/8:1
+secret PLAYER_SWING:
+  PaintSwing crest/14:1 (PLAYER_SWING, 2.8, 2)
+secret PLAYER_TARGET_CHANGED:
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintOrders crest/11:1
+secret SPELL_RANGE_CHECK_UPDATE:
+  PaintReach crest/9:1
+secret SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (SPELL_UPDATE_COOLDOWN)
+  PaintShot crest/2:1
+secret SPELL_UPDATE_USABLE:
+  PaintShot crest/2:1
+secret UNIT_FACTION player:
+secret UNIT_FACTION pet:
+secret UNIT_FACTION target:
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+secret UNIT_HAPPINESS player:
+secret UNIT_HAPPINESS pet:
+  PaintPet crest/4:1
+secret UNIT_HAPPINESS target:
+secret UNIT_HEALTH player:
+secret UNIT_HEALTH pet:
+  PaintPet crest/4:1
+secret UNIT_HEALTH target:
+secret UNIT_INVENTORY_CHANGED player:
+  PaintSwing crest/14:1 (UNIT_INVENTORY_CHANGED, player)
+secret UNIT_INVENTORY_CHANGED pet:
+secret UNIT_INVENTORY_CHANGED target:
+secret UNIT_MAXHEALTH player:
+secret UNIT_MAXHEALTH pet:
+  PaintPet crest/4:1
+secret UNIT_MAXHEALTH target:
+secret UNIT_MAXPOWER player:
+secret UNIT_MAXPOWER pet:
+  PaintPet crest/4:1
+secret UNIT_MAXPOWER target:
+secret UNIT_PET player:
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+secret UNIT_PET pet:
+secret UNIT_PET target:
+secret UNIT_POWER_UPDATE player:
+secret UNIT_POWER_UPDATE pet:
+  PaintPet crest/4:1
+secret UNIT_POWER_UPDATE target:
+secret UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/18:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+secret UNIT_SPELLCAST_SUCCEEDED pet:
+secret UNIT_SPELLCAST_SUCCEEDED target:
+secret UNIT_TARGET player:
+secret UNIT_TARGET pet:
+  PaintOrders crest/11:1
+secret UNIT_TARGET target:
+auras readable:
+combat ends:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+no target:
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintOrders crest/11:1
+motion calm:
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+motion calm refresh:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+motion off:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+motion off refresh:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+motion full:
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+motion full refresh:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+pet dismissed:
+  PaintPet crest/4:1
+  Mourn crest/4:1 *2
+  Breathe crest/4:1
+  PaintOrders crest/11:1
+no pet SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/18:1 (SPELL_UPDATE_COOLDOWN)
+  PaintShot crest/2:1
+no pet UNIT_HEALTH player:
+no pet UNIT_HEALTH pet:
+  PaintPet crest/4:1
+no pet UNIT_HEALTH target:
+no pet UNIT_PET player:
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+no pet UNIT_PET pet:
+no pet UNIT_PET target:
+no pet UNIT_POWER_UPDATE player:
+no pet UNIT_POWER_UPDATE pet:
+  PaintPet crest/4:1
+no pet UNIT_POWER_UPDATE target:
+pet back:
+  PaintPet crest/4:1
+  Mourn crest/4:1
+  Breathe crest/4:1
+  PaintOrders crest/11:1
+frames:
+  Mourn row/4:1 *2
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  Breathe row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+  Breathe row/4:1
+  Mourn row/4:1
+  Breathe row/4:1
+  Mourn row/4:1
+  PaintReach row/9:1
+  PaintSwing row/14:1 ()
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintPet row/4:1
+  PaintOrders row/11:1
+frames BAG_UPDATE_COOLDOWN:
+frames BAG_UPDATE_DELAYED:
+frames GROUP_ROSTER_UPDATE:
+  PaintOrders row/11:1
+frames MINIMAP_UPDATE_TRACKING:
+  PaintTrack row/8:1
+frames PLAYER_SWING:
+  PaintSwing row/14:1 (PLAYER_SWING, 2.8, 2)
+frames PLAYER_TARGET_CHANGED:
+  PaintReach row/9:1
+  PaintTrack row/8:1
+  PaintShot row/2:1
+  PaintOrders row/11:1
+frames SPELL_RANGE_CHECK_UPDATE:
+  PaintReach row/9:1
+frames SPELL_UPDATE_COOLDOWN:
+  PaintShot row/2:1
+frames SPELL_UPDATE_USABLE:
+  PaintShot row/2:1
+frames UNIT_FACTION player:
+frames UNIT_FACTION pet:
+frames UNIT_FACTION target:
+  PaintReach row/9:1
+  PaintTrack row/8:1
+frames UNIT_HAPPINESS player:
+frames UNIT_HAPPINESS pet:
+  PaintPet row/4:1
+frames UNIT_HAPPINESS target:
+frames UNIT_HEALTH player:
+frames UNIT_HEALTH pet:
+  PaintPet row/4:1
+frames UNIT_HEALTH target:
+frames UNIT_INVENTORY_CHANGED player:
+  PaintSwing row/14:1 (UNIT_INVENTORY_CHANGED, player)
+frames UNIT_INVENTORY_CHANGED pet:
+frames UNIT_INVENTORY_CHANGED target:
+frames UNIT_MAXHEALTH player:
+frames UNIT_MAXHEALTH pet:
+  PaintPet row/4:1
+frames UNIT_MAXHEALTH target:
+frames UNIT_MAXPOWER player:
+frames UNIT_MAXPOWER pet:
+  PaintPet row/4:1
+frames UNIT_MAXPOWER target:
+frames UNIT_PET player:
+  PaintPet row/4:1
+  PaintOrders row/11:1
+frames UNIT_PET pet:
+frames UNIT_PET target:
+frames UNIT_POWER_UPDATE player:
+frames UNIT_POWER_UPDATE pet:
+  PaintPet row/4:1
+frames UNIT_POWER_UPDATE target:
+frames UNIT_SPELLCAST_SUCCEEDED player:
+frames UNIT_SPELLCAST_SUCCEEDED pet:
+frames UNIT_SPELLCAST_SUCCEEDED target:
+frames UNIT_TARGET player:
+frames UNIT_TARGET pet:
+  PaintOrders row/11:1
+frames UNIT_TARGET target:
+medallions:
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+  Rail.Paint crest/18:1 () *2
+  Breathe crest/4:1
+  Mourn crest/4:1
+  Rail.Paint crest/18:1 ()
+  Breathe crest/4:1
+  Mourn crest/4:1
+  PaintReach crest/9:1
+  PaintSwing crest/14:1 ()
+  Rail.Paint crest/18:1 ()
+  PaintTrack crest/8:1
+  PaintShot crest/2:1
+  PaintPet crest/4:1
+  PaintOrders crest/11:1
+== MAGE
+refresh:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (BAG_UPDATE_COOLDOWN)
+BAG_UPDATE_DELAYED:
+GROUP_ROSTER_UPDATE:
+MINIMAP_UPDATE_TRACKING:
+PLAYER_SWING:
+PLAYER_TARGET_CHANGED:
+SPELL_RANGE_CHECK_UPDATE:
+SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (SPELL_UPDATE_COOLDOWN)
+SPELL_UPDATE_USABLE:
+UNIT_FACTION player:
+UNIT_FACTION pet:
+UNIT_FACTION target:
+UNIT_HAPPINESS player:
+UNIT_HAPPINESS pet:
+UNIT_HAPPINESS target:
+UNIT_HEALTH player:
+UNIT_HEALTH pet:
+UNIT_HEALTH target:
+UNIT_INVENTORY_CHANGED player:
+UNIT_INVENTORY_CHANGED pet:
+UNIT_INVENTORY_CHANGED target:
+UNIT_MAXHEALTH player:
+UNIT_MAXHEALTH pet:
+UNIT_MAXHEALTH target:
+UNIT_MAXPOWER player:
+UNIT_MAXPOWER pet:
+UNIT_MAXPOWER target:
+UNIT_PET player:
+UNIT_PET pet:
+UNIT_PET target:
+UNIT_POWER_UPDATE player:
+  lowMana crest/3:1
+UNIT_POWER_UPDATE pet:
+UNIT_POWER_UPDATE target:
+UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/12:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+UNIT_SPELLCAST_SUCCEEDED pet:
+UNIT_SPELLCAST_SUCCEEDED target:
+UNIT_TARGET player:
+UNIT_TARGET pet:
+UNIT_TARGET target:
+target:
+  Rail.Paint crest/12:1 ()
+target BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (BAG_UPDATE_COOLDOWN)
+target BAG_UPDATE_DELAYED:
+target GROUP_ROSTER_UPDATE:
+target MINIMAP_UPDATE_TRACKING:
+target PLAYER_SWING:
+target PLAYER_TARGET_CHANGED:
+target SPELL_RANGE_CHECK_UPDATE:
+target SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (SPELL_UPDATE_COOLDOWN)
+target SPELL_UPDATE_USABLE:
+target UNIT_FACTION player:
+target UNIT_FACTION pet:
+target UNIT_FACTION target:
+target UNIT_HAPPINESS player:
+target UNIT_HAPPINESS pet:
+target UNIT_HAPPINESS target:
+target UNIT_HEALTH player:
+target UNIT_HEALTH pet:
+target UNIT_HEALTH target:
+target UNIT_INVENTORY_CHANGED player:
+target UNIT_INVENTORY_CHANGED pet:
+target UNIT_INVENTORY_CHANGED target:
+target UNIT_MAXHEALTH player:
+target UNIT_MAXHEALTH pet:
+target UNIT_MAXHEALTH target:
+target UNIT_MAXPOWER player:
+target UNIT_MAXPOWER pet:
+target UNIT_MAXPOWER target:
+target UNIT_PET player:
+target UNIT_PET pet:
+target UNIT_PET target:
+target UNIT_POWER_UPDATE player:
+  lowMana crest/3:1
+target UNIT_POWER_UPDATE pet:
+target UNIT_POWER_UPDATE target:
+target UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/12:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+target UNIT_SPELLCAST_SUCCEEDED pet:
+target UNIT_SPELLCAST_SUCCEEDED target:
+target UNIT_TARGET player:
+target UNIT_TARGET pet:
+target UNIT_TARGET target:
+combat:
+secret auras:
+secret BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (BAG_UPDATE_COOLDOWN)
+secret BAG_UPDATE_DELAYED:
+secret GROUP_ROSTER_UPDATE:
+secret MINIMAP_UPDATE_TRACKING:
+secret PLAYER_SWING:
+secret PLAYER_TARGET_CHANGED:
+secret SPELL_RANGE_CHECK_UPDATE:
+secret SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (SPELL_UPDATE_COOLDOWN)
+secret SPELL_UPDATE_USABLE:
+secret UNIT_FACTION player:
+secret UNIT_FACTION pet:
+secret UNIT_FACTION target:
+secret UNIT_HAPPINESS player:
+secret UNIT_HAPPINESS pet:
+secret UNIT_HAPPINESS target:
+secret UNIT_HEALTH player:
+secret UNIT_HEALTH pet:
+secret UNIT_HEALTH target:
+secret UNIT_INVENTORY_CHANGED player:
+secret UNIT_INVENTORY_CHANGED pet:
+secret UNIT_INVENTORY_CHANGED target:
+secret UNIT_MAXHEALTH player:
+secret UNIT_MAXHEALTH pet:
+secret UNIT_MAXHEALTH target:
+secret UNIT_MAXPOWER player:
+secret UNIT_MAXPOWER pet:
+secret UNIT_MAXPOWER target:
+secret UNIT_PET player:
+secret UNIT_PET pet:
+secret UNIT_PET target:
+secret UNIT_POWER_UPDATE player:
+  lowMana crest/3:1
+secret UNIT_POWER_UPDATE pet:
+secret UNIT_POWER_UPDATE target:
+secret UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/12:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+secret UNIT_SPELLCAST_SUCCEEDED pet:
+secret UNIT_SPELLCAST_SUCCEEDED target:
+secret UNIT_TARGET player:
+secret UNIT_TARGET pet:
+secret UNIT_TARGET target:
+auras readable:
+combat ends:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+no target:
+  Rail.Paint crest/12:1 ()
+motion calm:
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+motion calm refresh:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+motion off:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+motion off refresh:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+motion full:
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+motion full refresh:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+pet dismissed:
+no pet SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/12:1 (SPELL_UPDATE_COOLDOWN)
+no pet UNIT_HEALTH player:
+no pet UNIT_HEALTH pet:
+no pet UNIT_HEALTH target:
+no pet UNIT_PET player:
+no pet UNIT_PET pet:
+no pet UNIT_PET target:
+no pet UNIT_POWER_UPDATE player:
+  lowMana crest/3:1
+no pet UNIT_POWER_UPDATE pet:
+no pet UNIT_POWER_UPDATE target:
+pet back:
+frames:
+frames BAG_UPDATE_COOLDOWN:
+frames BAG_UPDATE_DELAYED:
+frames GROUP_ROSTER_UPDATE:
+frames MINIMAP_UPDATE_TRACKING:
+frames PLAYER_SWING:
+frames PLAYER_TARGET_CHANGED:
+frames SPELL_RANGE_CHECK_UPDATE:
+frames SPELL_UPDATE_COOLDOWN:
+frames SPELL_UPDATE_USABLE:
+frames UNIT_FACTION player:
+frames UNIT_FACTION pet:
+frames UNIT_FACTION target:
+frames UNIT_HAPPINESS player:
+frames UNIT_HAPPINESS pet:
+frames UNIT_HAPPINESS target:
+frames UNIT_HEALTH player:
+frames UNIT_HEALTH pet:
+frames UNIT_HEALTH target:
+frames UNIT_INVENTORY_CHANGED player:
+frames UNIT_INVENTORY_CHANGED pet:
+frames UNIT_INVENTORY_CHANGED target:
+frames UNIT_MAXHEALTH player:
+frames UNIT_MAXHEALTH pet:
+frames UNIT_MAXHEALTH target:
+frames UNIT_MAXPOWER player:
+frames UNIT_MAXPOWER pet:
+frames UNIT_MAXPOWER target:
+frames UNIT_PET player:
+frames UNIT_PET pet:
+frames UNIT_PET target:
+frames UNIT_POWER_UPDATE player:
+  lowMana row/3:1
+frames UNIT_POWER_UPDATE pet:
+frames UNIT_POWER_UPDATE target:
+frames UNIT_SPELLCAST_SUCCEEDED player:
+frames UNIT_SPELLCAST_SUCCEEDED pet:
+frames UNIT_SPELLCAST_SUCCEEDED target:
+frames UNIT_TARGET player:
+frames UNIT_TARGET pet:
+frames UNIT_TARGET target:
+medallions:
+  Rail.Paint crest/12:1 () *3
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 () *4
+  lowMana crest/3:1
+  Rail.Paint crest/12:1 ()
+== WARLOCK
+refresh:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (BAG_UPDATE_COOLDOWN)
+BAG_UPDATE_DELAYED:
+  PaintWisps crest/9:1
+  Spin crest/9:1
+GROUP_ROSTER_UPDATE:
+MINIMAP_UPDATE_TRACKING:
+PLAYER_SWING:
+PLAYER_TARGET_CHANGED:
+  UpdateAllAuras crest/10:1
+SPELL_RANGE_CHECK_UPDATE:
+SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (SPELL_UPDATE_COOLDOWN)
+SPELL_UPDATE_USABLE:
+UNIT_FACTION player:
+UNIT_FACTION pet:
+UNIT_FACTION target:
+UNIT_HAPPINESS player:
+UNIT_HAPPINESS pet:
+UNIT_HAPPINESS target:
+UNIT_HEALTH player:
+UNIT_HEALTH pet:
+  PaintPet crest/2:1
+UNIT_HEALTH target:
+UNIT_INVENTORY_CHANGED player:
+UNIT_INVENTORY_CHANGED pet:
+UNIT_INVENTORY_CHANGED target:
+UNIT_MAXHEALTH player:
+UNIT_MAXHEALTH pet:
+  PaintPet crest/2:1
+UNIT_MAXHEALTH target:
+UNIT_MAXPOWER player:
+UNIT_MAXPOWER pet:
+UNIT_MAXPOWER target:
+UNIT_PET player:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+UNIT_PET pet:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+UNIT_PET target:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+UNIT_POWER_UPDATE player:
+UNIT_POWER_UPDATE pet:
+UNIT_POWER_UPDATE target:
+UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/13:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+UNIT_SPELLCAST_SUCCEEDED pet:
+UNIT_SPELLCAST_SUCCEEDED target:
+UNIT_TARGET player:
+UNIT_TARGET pet:
+UNIT_TARGET target:
+target:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  UpdateAllAuras crest/10:1
+target BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (BAG_UPDATE_COOLDOWN)
+target BAG_UPDATE_DELAYED:
+  PaintWisps crest/9:1
+  Spin crest/9:1
+target GROUP_ROSTER_UPDATE:
+target MINIMAP_UPDATE_TRACKING:
+target PLAYER_SWING:
+target PLAYER_TARGET_CHANGED:
+  UpdateAllAuras crest/10:1
+target SPELL_RANGE_CHECK_UPDATE:
+target SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (SPELL_UPDATE_COOLDOWN)
+target SPELL_UPDATE_USABLE:
+target UNIT_FACTION player:
+target UNIT_FACTION pet:
+target UNIT_FACTION target:
+target UNIT_HAPPINESS player:
+target UNIT_HAPPINESS pet:
+target UNIT_HAPPINESS target:
+target UNIT_HEALTH player:
+target UNIT_HEALTH pet:
+  PaintPet crest/2:1
+target UNIT_HEALTH target:
+target UNIT_INVENTORY_CHANGED player:
+target UNIT_INVENTORY_CHANGED pet:
+target UNIT_INVENTORY_CHANGED target:
+target UNIT_MAXHEALTH player:
+target UNIT_MAXHEALTH pet:
+  PaintPet crest/2:1
+target UNIT_MAXHEALTH target:
+target UNIT_MAXPOWER player:
+target UNIT_MAXPOWER pet:
+target UNIT_MAXPOWER target:
+target UNIT_PET player:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+target UNIT_PET pet:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+target UNIT_PET target:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+target UNIT_POWER_UPDATE player:
+target UNIT_POWER_UPDATE pet:
+target UNIT_POWER_UPDATE target:
+target UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/13:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+target UNIT_SPELLCAST_SUCCEEDED pet:
+target UNIT_SPELLCAST_SUCCEEDED target:
+target UNIT_TARGET player:
+target UNIT_TARGET pet:
+target UNIT_TARGET target:
+combat:
+secret auras:
+secret BAG_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (BAG_UPDATE_COOLDOWN)
+secret BAG_UPDATE_DELAYED:
+  PaintWisps crest/9:1
+  Spin crest/9:1
+secret GROUP_ROSTER_UPDATE:
+secret MINIMAP_UPDATE_TRACKING:
+secret PLAYER_SWING:
+secret PLAYER_TARGET_CHANGED:
+  UpdateAllAuras crest/10:1
+secret SPELL_RANGE_CHECK_UPDATE:
+secret SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (SPELL_UPDATE_COOLDOWN)
+secret SPELL_UPDATE_USABLE:
+secret UNIT_FACTION player:
+secret UNIT_FACTION pet:
+secret UNIT_FACTION target:
+secret UNIT_HAPPINESS player:
+secret UNIT_HAPPINESS pet:
+secret UNIT_HAPPINESS target:
+secret UNIT_HEALTH player:
+secret UNIT_HEALTH pet:
+  PaintPet crest/2:1
+secret UNIT_HEALTH target:
+secret UNIT_INVENTORY_CHANGED player:
+secret UNIT_INVENTORY_CHANGED pet:
+secret UNIT_INVENTORY_CHANGED target:
+secret UNIT_MAXHEALTH player:
+secret UNIT_MAXHEALTH pet:
+  PaintPet crest/2:1
+secret UNIT_MAXHEALTH target:
+secret UNIT_MAXPOWER player:
+secret UNIT_MAXPOWER pet:
+secret UNIT_MAXPOWER target:
+secret UNIT_PET player:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+secret UNIT_PET pet:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+secret UNIT_PET target:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+secret UNIT_POWER_UPDATE player:
+secret UNIT_POWER_UPDATE pet:
+secret UNIT_POWER_UPDATE target:
+secret UNIT_SPELLCAST_SUCCEEDED player:
+  Rail.Paint crest/13:1 (UNIT_SPELLCAST_SUCCEEDED, player, nil, 116)
+secret UNIT_SPELLCAST_SUCCEEDED pet:
+secret UNIT_SPELLCAST_SUCCEEDED target:
+secret UNIT_TARGET player:
+secret UNIT_TARGET pet:
+secret UNIT_TARGET target:
+auras readable:
+combat ends:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+no target:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  UpdateAllAuras crest/10:1
+motion calm:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+motion calm refresh:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+motion off:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+motion off refresh:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+motion full:
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+motion full refresh:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+pet dismissed:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  Rail.Paint crest/13:1 ()
+no pet SPELL_UPDATE_COOLDOWN:
+  Rail.Paint crest/13:1 (SPELL_UPDATE_COOLDOWN)
+no pet UNIT_HEALTH player:
+no pet UNIT_HEALTH pet:
+no pet UNIT_HEALTH target:
+no pet UNIT_PET player:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  Rail.Paint crest/13:1 ()
+no pet UNIT_PET pet:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  Rail.Paint crest/13:1 ()
+no pet UNIT_PET target:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  Rail.Paint crest/13:1 ()
+no pet UNIT_POWER_UPDATE player:
+no pet UNIT_POWER_UPDATE pet:
+no pet UNIT_POWER_UPDATE target:
+pet back:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()
+frames:
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+frames BAG_UPDATE_COOLDOWN:
+frames BAG_UPDATE_DELAYED:
+  PaintWisps row/9:1
+  Spin row/9:1
+frames GROUP_ROSTER_UPDATE:
+frames MINIMAP_UPDATE_TRACKING:
+frames PLAYER_SWING:
+frames PLAYER_TARGET_CHANGED:
+  UpdateAllAuras row/10:1
+frames SPELL_RANGE_CHECK_UPDATE:
+frames SPELL_UPDATE_COOLDOWN:
+frames SPELL_UPDATE_USABLE:
+frames UNIT_FACTION player:
+frames UNIT_FACTION pet:
+frames UNIT_FACTION target:
+frames UNIT_HAPPINESS player:
+frames UNIT_HAPPINESS pet:
+frames UNIT_HAPPINESS target:
+frames UNIT_HEALTH player:
+frames UNIT_HEALTH pet:
+  PaintPet row/2:1
+frames UNIT_HEALTH target:
+frames UNIT_INVENTORY_CHANGED player:
+frames UNIT_INVENTORY_CHANGED pet:
+frames UNIT_INVENTORY_CHANGED target:
+frames UNIT_MAXHEALTH player:
+frames UNIT_MAXHEALTH pet:
+  PaintPet row/2:1
+frames UNIT_MAXHEALTH target:
+frames UNIT_MAXPOWER player:
+frames UNIT_MAXPOWER pet:
+frames UNIT_MAXPOWER target:
+frames UNIT_PET player:
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+frames UNIT_PET pet:
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+frames UNIT_PET target:
+  Spin row/9:1
+  Bob row/2:1
+  Spin row/9:1
+  Bob row/2:1
+  PaintWisps row/9:1
+  Spin row/9:1
+  PaintPet row/2:1
+frames UNIT_POWER_UPDATE player:
+frames UNIT_POWER_UPDATE pet:
+frames UNIT_POWER_UPDATE target:
+frames UNIT_SPELLCAST_SUCCEEDED player:
+frames UNIT_SPELLCAST_SUCCEEDED pet:
+frames UNIT_SPELLCAST_SUCCEEDED target:
+frames UNIT_TARGET player:
+frames UNIT_TARGET pet:
+frames UNIT_TARGET target:
+medallions:
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 () *2
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  Spin crest/9:1
+  Bob crest/2:1
+  Rail.Paint crest/13:1 ()
+  PaintWisps crest/9:1
+  Spin crest/9:1
+  PaintPet crest/2:1
+  Rail.Paint crest/13:1 ()

@@ -101,9 +101,10 @@ do
 	assert(#base.UnitFrame._calls - fades == 10, "Blizzard fading its own plate ten times made " .. (#base.UnitFrame._calls - fades - 10) .. " more writes; fade again only when the new alpha is not 0 (KstyleUI_Nameplates/Plates.lua OnBlizzardAlpha)")
 	local highlight = base.UnitFrame.selectionHighlight
 	assert(highlight:GetAlpha() == 0, "the selection highlight, which ignores its parent's alpha, is faded too")
+	base.UnitFrame:SetAlpha(1)
 	K.Modules.Disable("Nameplates")
 	env.RunTimers()
-	assert(base.UnitFrame:GetAlpha() == 1, "Disable gives Blizzard's plate its alpha back")
+	assert(base.UnitFrame:GetAlpha() == 1, "Disable gives Blizzard's plate the alpha Blizzard last asked for")
 	assert(highlight:GetAlpha() == 0.25, "and the selection highlight its own")
 	assert(not ns.Plates.Get("nameplate1"), "Disable detaches every plate")
 	base.UnitFrame:SetAlpha(0.5)

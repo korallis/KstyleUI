@@ -1,4 +1,4 @@
--- Feed.lua: the loot feed: the player's own item and money gains as short lines above the chat card, each item in a quality-rimmed icon tile with its name in its quality colour and a stack count, money in coin colours, on a card that hugs the lines, or bare on the world when the chat is bare.
+-- Feed.lua: the loot feed: the player's own item and money gains as short lines above the chat card, each item in a quality-rimmed icon tile with its name in its quality colour and a stack count, money in coin colours, on a card that hugs the lines, or bare on the world when the chat is bare, the names in the chat's message font.
 local _, ns = ...
 
 local K = ns.K
@@ -25,11 +25,25 @@ local WORLD_FLAGS = "OUTLINE"
 local Feed = { lines = {}, free = {}, leaving = {}, pending = {} }
 ns.Feed = Feed
 
+local CHAT_KEYS = { framing = true, font = true }
+
 local holder, backdrop, listening
 
-function Feed.Bare()
+local function ChatSetting(key)
 	local ok, chat = pcall(K.Store.Module, "Chat")
-	return ok and type(chat) == "table" and chat.framing == "bare"
+	return ok and type(chat) == "table" and chat[key] or nil
+end
+
+function Feed.Bare()
+	return ChatSetting("framing") == "bare"
+end
+
+local function ChatFace()
+	local face = ChatSetting("font")
+	if Theme.FollowsKit(face) then
+		return nil
+	end
+	return face
 end
 
 local function Inset()
@@ -46,10 +60,23 @@ local function SetLive(live)
 	end
 end
 
-local function Style(text, role, color)
-	local path, _, flags = Tokens.Font(role)
+local function ApplyFace(text, role, face, flags)
+	local size = Tokens.Size("lootText")
+	if face then
+		local ok, loaded = pcall(Widgets.ApplyFont, text, face, size, flags)
+		if ok and loaded then
+			return
+		end
+		local reason = ok and "did not load" or "raised " .. tostring(loaded)
+		ns.LogOnce("feed-font:" .. face, "the chat font " .. face .. " " .. reason .. "; the loot feed uses KstyleUI's " .. role .. " font")
+	end
+	Widgets.ApplyFont(text, (Tokens.Font(role)), size, flags)
+end
+
+local function Style(text, role, color, face)
+	local _, _, flags = Tokens.Font(role)
 	local bare = Feed.Bare()
-	Widgets.ApplyFont(text, path, Tokens.Size("lootText"), bare and WORLD_FLAGS or flags)
+	ApplyFace(text, role, face, bare and WORLD_FLAGS or flags)
 	if bare then
 		local offset = K.Scale.Border() / Widgets.ScaleFactor(text)
 		text:SetShadowColor(Tokens.Color("textShadow"))
@@ -168,7 +195,7 @@ local function Arrange(line)
 	local tile, gapSmall, gapMedium = Tokens.Size("lootTile"), Tokens.Size("gapSmall"), Tokens.Size("gapMedium")
 	Widgets.Size(line, holder:GetWidth() - 2 * Inset(), tile)
 	Style(line.plus, "number", "gilt")
-	Style(line.name, "body")
+	Style(line.name, "body", nil, ChatFace())
 	Style(line.count, "number", "muted")
 	line.plus:ClearAllPoints()
 	Widgets.Point(line.plus, "LEFT", line, "LEFT", 0, 0)
@@ -389,7 +416,7 @@ local function Restyle()
 end
 
 local function Reframe(_, module, key)
-	if module == "Chat" and (key == nil or key == "framing") then
+	if module == "Chat" and (key == nil or CHAT_KEYS[key]) then
 		Restyle()
 	end
 end

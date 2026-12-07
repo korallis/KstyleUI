@@ -52,7 +52,7 @@ Settle()
 W.Click(panel.next)
 Pick(panel.styleCards, { "frames", "medallions" }, "hudStyle", "HUD style step")
 W.Click(panel.next)
-Pick(panel.cards, { "DPS", "Tank", "Healer" }, "layout", "layout step")
+Pick(panel.cards, { "DPS", "Tank", "Healer", "Birg" }, "layout", "layout step")
 
 -- Snapshot(frame): every shown region under frame with its effective alpha and rect.
 local function Snapshot(frame, into)

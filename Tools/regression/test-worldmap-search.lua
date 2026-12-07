@@ -90,10 +90,10 @@ Check(#rows == 6 and rows[1]:GetTop() <= box:GetBottom() and Near(rows[1]:GetRig
 box:GetScript("OnEditFocusLost")(box)
 Check(#Rows() == 0, "losing focus closes the list")
 Focus()
-local updates, setScript = 0, R.panel.SetScript
-rawset(R.panel, "SetScript", function(self, name, fn) if name == "OnUpdate" then updates = updates + 1 end return setScript(self, name, fn) end)
+local updates, setShown = 0, R.card.SetShown
+rawset(R.card, "SetShown", function(self, ...) updates = updates + 1; return setShown(self, ...) end)
 box:GetScript("OnEscapePressed")(box)
-rawset(R.panel, "SetScript", nil)
+rawset(R.card, "SetShown", nil)
 Check(#Rows() == 0 and updates == 1, "Escape closes the list with one route refresh: " .. updates)
 Focus()
 Click(canvas)

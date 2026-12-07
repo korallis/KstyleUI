@@ -26,7 +26,7 @@ end
 do
 	local _, K = New()
 	local Layouts = K.Setup.Layouts
-	for _, name in ipairs(Layouts.Names()) do
+	for _, name in ipairs(Layouts.Roles()) do
 		local keys = Layouts.StyleKeys(name)
 		assert(#keys >= 11, name .. ": Medallions places the surfaces it moves, got " .. #keys)
 		for _, key in ipairs(keys) do

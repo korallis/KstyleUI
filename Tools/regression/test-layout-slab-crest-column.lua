@@ -19,7 +19,7 @@ for _, readable in ipairs({ true, false }) do
 		for _, arrangement in ipairs({ "centred", "spread" }) do
 			K.Options.Write("Layout", "arrangement", arrangement)
 			local width = arrangement == "centred" and math.min(screen[1], screen[2] * 21 / 9) or screen[1]
-			for _, name in ipairs(L.Names()) do
+			for _, name in ipairs(L.Roles()) do
 				K.Options.Write("Layout", "preset", name)
 				for _, size in ipairs(SIZES) do
 					local cfg = K.Store.Module("ActionBars")

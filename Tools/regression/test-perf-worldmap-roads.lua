@@ -67,14 +67,14 @@ state.playerX, state.playerY = Project(from.x, from.y)
 local x, y = Project(to.x, to.y)
 R.Pick({ mapID = 1, name = to.name, x = x, y = y })
 assert(R.road, "benchmark the visible real road, not the direct fallback")
-local tick = R.panel:GetScript("OnUpdate")
+local function tick() env.RunTickers() end
 local best, instructions = math.huge, 0
 for _ = 1, 3 do
 	state.playerX, state.playerY = Project(from.x, from.y)
-	tick(R.panel, 0.25)
+	tick()
 	collectgarbage("collect")
 	local start = os.clock()
-	instructions = Budget.Count(env, function() for _ = 1, 100 do state.playerX = state.playerX + 0.000001; tick(R.panel, 0.25) end end).instructions / 100
+	instructions = Budget.Count(env, function() for _ = 1, 100 do state.playerX = state.playerX + 0.000001; tick() end end).instructions / 100
 	best = math.min(best, (os.clock() - start) / 100)
 end
 assert(instructions <= 37500, string.format("re-snap only the player connector and keep unchanged road geometry: moving tick costs %d addon instructions, budget 37500", instructions))

@@ -8,6 +8,7 @@ local Frames = { running = false, gamepad = false }
 ns.Frames = Frames
 
 local MODULE = Settings.MODULE
+local KINDS = { "party", "raid" }
 local KEYS = { party = "groupframes.party", raid = "groupframes.raid" }
 local BLIZZARD_ADDON = "Blizzard_CompactRaidFrames"
 
@@ -29,7 +30,8 @@ local function Register()
 	if registered == scale then return end
 	local first = not registered
 	registered = scale
-	for kind, key in pairs(KEYS) do
+	for _, kind in ipairs(KINDS) do
+		local key = KEYS[kind]
 		local holder = Headers.holders[kind]
 		local element = Layouts and Layouts.Element(key)
 		local position = Layouts and Layouts.Default(key) or { anchor = "TOPLEFT", x = 0, y = 0 }
@@ -46,8 +48,8 @@ end
 
 local function Restore()
 	if K.Layout and K.Layout.Restore then
-		for _, key in pairs(KEYS) do
-			K.Layout.Restore(key)
+		for _, kind in ipairs(KINDS) do
+			K.Layout.Restore(KEYS[kind])
 		end
 	end
 end
@@ -56,14 +58,15 @@ local function ApplySecure()
 	local cfg = Settings.Refresh()
 	Register()
 	Restore()
+	Style.BeginPass()
 	Headers.ApplyParty(cfg.party)
 	Headers.ApplyRaid(cfg.raid)
-	Unit.ForEach(Style.Apply)
+	Unit.ForEach(Style.ApplyIfMissed)
 	Restore()
 	Unit.RefreshAll()
 end
 
-function Frames.Apply()
+local function ApplyFrames()
 	if not Frames.Active() then
 		return
 	end
@@ -82,6 +85,11 @@ function Frames.Apply()
 	ApplySecure()
 end
 
+function Frames.Apply()
+	ApplyFrames()
+	ns.Readouts.Refresh()
+end
+
 local function Restyle()
 	Settings.Refresh()
 	Unit.ForEach(Style.Apply)
@@ -89,7 +97,9 @@ local function Restyle()
 end
 
 local function Rescale()
-	Restyle()
+	if InCombatLockdown() then
+		Restyle()
+	end
 	Frames.Apply()
 end
 
@@ -117,10 +127,19 @@ local function OnLayout(_, key)
 	end
 end
 
+local function FlushRoster()
+	local sizes = Unit.FlushRoster()
+	ns.Readouts.Refresh()
+	ns.Slots.RolesChanged()
+	ns.AutoLayout.Check(sizes)
+	ns.Extras.RosterChanged()
+end
+
 local function Listen()
 	local Events, Callbacks = K.Events, K.Callbacks
 	Events.Register(MODULE, "GROUP_ROSTER_UPDATE", function()
-		Unit.RosterChanged()
+		Unit.RosterChanged(FlushRoster)
+		ns.Reminders.Refresh()
 		Headers.Resort()
 	end)
 	Events.Register(MODULE, "PLAYER_ENTERING_WORLD", Unit.RefreshAll)
@@ -205,7 +224,7 @@ local function Follow()
 	Converge()
 end
 
-function Frames.OnTransition()
+local function FollowGamepad()
 	local gamepad = Blizzard.GamepadStyle()
 	if gamepad == Frames.gamepad then
 		return
@@ -219,8 +238,16 @@ function Frames.OnTransition()
 	Follow()
 end
 
+function Frames.OnTransition()
+	FollowGamepad()
+	ns.Readouts.Refresh()
+end
+
 function Frames.Enable()
+	ns.AutoLayout.ReadRoster()
+	ns.Medallions.Start()
 	Frames.running = true
+	ns.Auras.Start()
 	Frames.gamepad = Blizzard.GamepadStyle()
 	Settings.Refresh()
 	if InCombatLockdown() then
@@ -232,11 +259,17 @@ function Frames.Enable()
 		Log("the gamepad interface is on: KstyleUI's group frames wait and Blizzard's stay for gamepad group targeting")
 	end
 	Log("party and raid headers are on SecureGroupHeaderTemplate")
+	ns.Readouts.Refresh()
+	ns.AutoLayout.Start()
 end
 
 function Frames.Disable()
+	ns.AutoLayout.Stop()
+	ns.Medallions.Stop()
 	Frames.running = false
 	Follow()
+	ns.Auras.Stop()
+	ns.Readouts.Refresh()
 end
 
 K.DevTest.AddCheck("GroupFrames", function()

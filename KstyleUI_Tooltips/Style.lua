@@ -51,6 +51,7 @@ local HEADER_INSET, HEADER_HEIGHT, HEADER_TUCK = 10, 19, 4
 
 local skinned = {}
 local savedFonts = {}
+local savedMembers = {}
 local savedScales = setmetatable({}, { __mode = "k" })
 
 function Style.Gilt()
@@ -730,9 +731,9 @@ function Style.StyleFont(object, role, scaleFrame, semantic)
 		return
 	end
 	local snapped = Widgets.FontSize(scaleFrame, size)
-	if object:SetFont(path, snapped, flags) == false then
+	if not Widgets.SetFont(object, path, snapped, flags) then
 		local fallback = Tokens.Font(KitRole(role, semantic))
-		object:SetFont(fallback, snapped, flags)
+		Widgets.SetFont(object, fallback, snapped, flags)
 		Settings.LogOnce("font:" .. tostring(path), "the font " .. tostring(path) .. " did not load; tooltips use KstyleUI's font")
 	end
 	if flags == "" then
@@ -744,13 +745,21 @@ function Style.StyleFont(object, role, scaleFrame, semantic)
 	end
 end
 
+local function SaveFonts()
+	for _, name in pairs(FONTS) do
+		local object = _G[name]
+		if type(object) == "table" and type(object.SetFont) == "function" and not savedFonts[name] then
+			savedFonts[name] = { font = { object:GetFont() }, offset = { object:GetShadowOffset() }, color = { object:GetShadowColor() } }
+			Widgets.SaveFontMembers(object, savedMembers)
+		end
+	end
+end
+
 function Style.ApplyFonts()
+	SaveFonts()
 	for role, name in pairs(FONTS) do
 		local object = _G[name]
 		if type(object) == "table" and type(object.SetFont) == "function" then
-			if not savedFonts[name] then
-				savedFonts[name] = { font = { object:GetFont() }, offset = { object:GetShadowOffset() }, color = { object:GetShadowColor() } }
-			end
 			Style.StyleFont(object, role, skinned[1])
 		else
 			Settings.LogOnce("fontobject:" .. name, name .. " is missing on this client; its lines keep Blizzard's font")
@@ -780,6 +789,7 @@ function Style.RestoreFonts()
 		end
 		savedFonts[name] = nil
 	end
+	Widgets.RestoreFontMembers(savedMembers)
 	for _, tooltip in ipairs(skinned) do
 		local glass = Style.Glass(tooltip)
 		if glass then

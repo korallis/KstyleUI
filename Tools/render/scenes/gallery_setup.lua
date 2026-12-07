@@ -2,7 +2,7 @@
 -- test-options-hud-pictures.lua cover the HUD style step), each in its own environment so the
 -- one window shows four times: the welcome step, the layout step with the DPS card picked and the Tank card under the
 -- mouse, the module step with every module on but one, and the summary after Apply. Every module in the picker
--- is registered (Icons is a core module and needs no stand-in) so the toggles are live. The windows are scaled to 0.9 so four fit the screen apart.
+-- is registered (Icons is a core module and needs no stand-in) so the toggles are live. The windows are scaled to 0.85 so four fit the screen apart.
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Gallery = dofile("Tools/render/scenes/_gallery.lua")
 local Scene = Common.Scene
@@ -12,7 +12,7 @@ local MODULES = {
 	"Bags", "Tooltips", "DataBars", "Meters", "Skins", "QoL",
 }
 local KEY = "setup.window"
-local SCALE = 0.9
+local SCALE = 0.85
 
 -- Step(W, step, x, y, prepare, anchor) -> env, K, panel: the setup open on one step, its window's top left at x, y, or
 -- with anchor BOTTOMLEFT its bottom left y above the screen's foot, so a taller window never runs off the screen.
@@ -78,7 +78,7 @@ return Common.Run(function()
 		match = "Window grade as the mockup's chat panel: the surface fill, the dark outer and light inner lines, the 12-unit chamfer and the drop shadow; the tab strip inside is the button body.",
 	})
 
-	-- The layout step: the four layout cards, DPS picked, Tank under the mouse.
+	-- The layout step: the five layout cards, DPS picked, Tank under the mouse.
 	env, K, panel, hover = Step(W, 3, 880, 16, function(stepEnv, _, stepPanel, stepHover)
 		W.Enter(stepPanel.cards.Tank)
 		stepHover[stepPanel.cards.Tank] = true
@@ -86,7 +86,7 @@ return Common.Run(function()
 	end)
 	add(env, K, panel, hover, {
 		name = "setup_layouts", title = "Setup: layouts", grade = "window", reference = "chat",
-		caption = "The layout step: the DPS, Tank, Healer and Light cards on the button body, each with a line on what it sets up, over a picture of the hovered layout; DPS is picked and Tank is under the mouse, so the picture shows Tank and the note beside it, headed Showing: Tank, says to point at a layout to see it and that Layout Mode moves and resizes everything later.",
+		caption = "The layout step: the DPS, Tank, Healer, Birg and Light cards on the button body, each with a line on what it sets up, over a picture of the hovered layout; DPS is picked and Tank is under the mouse, so the picture shows Tank and the note beside it, headed Showing: Tank, says to point at a layout to see it and that Layout Mode moves and resizes everything later.",
 		match = "The window is the chat panel's glass; the cards are the button body #101214 with the one-border light line, as the mockup's data strip; the preview is the glass fill with the two lines and shadow at the tile chamfer, as the mockup's level badges.",
 	})
 

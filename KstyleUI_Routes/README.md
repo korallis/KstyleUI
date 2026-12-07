@@ -38,6 +38,18 @@ lines use a bright three-unit fill and a dark five-unit outline compensated for
 canvas scale, below zone labels. The movement-tick check lives in
 `test-perf-worldmap-roads.lua` beside the real-graph query budget.
 
+## Files
+
+`Routes.xml` loads them in this order:
+
+| File | What it holds |
+| --- | --- |
+| `Init.lua` | `KstyleUI_RouteData`, the table the data files fill |
+| `EasternKingdoms.lua` | `KstyleUI_RouteData[0]`: the deferred constructor for continent 0's road graph ([Why](#why)) |
+| `Kalimdor.lua` | `KstyleUI_RouteData[1]`: the deferred constructor for continent 1's road graph |
+| `Overlays.lua` | The deferred `overlays` constructor: map overlay tiles by UI map ([Overlays and travel stops](#overlays-and-travel-stops)) |
+| `Travel.lua` | The `travel` table: zeppelin paths, the Deeprun Tram's ends and road place area ids |
+
 ## Overlays and travel stops
 
 `Overlays.lua` and `Travel.lua` come from the owner's Forever 1.60.1.71037

@@ -225,7 +225,7 @@ local function Mark(plate)
 end
 
 local function WhoPlace(plate)
-	return Settings.Get("cast.caster") and (plate.castTargetOwn or Settings.Get("cast.nameBelow"))
+	return Settings.Get("cast.caster") and (plate.castTargetOwn or Cast.NameBelow())
 end
 
 local function WhoRoom(plate)
@@ -462,7 +462,7 @@ end
 
 local function ShowTarget(plate)
 	if plate.castTarget then
-		plate.castTarget:SetShown(plate.castTargetOwn and not (plate.castName:IsShown() and not Settings.Get("cast.nameBelow")))
+		plate.castTarget:SetShown(plate.castTargetOwn and not (plate.castName:IsShown() and not Cast.NameBelow()))
 	end
 	ShowWho(plate)
 end
@@ -470,7 +470,7 @@ end
 function Cast.Name(plate, spell, target)
 	if plate.castTargetOwn then
 		if type(target) == "nil" then plate.castTarget:SetText("") else plate.castTarget:SetText(target) end
-		if Settings.Get("cast.nameBelow") then target = nil end
+		if Cast.NameBelow() then target = nil end
 	end
 	if type(target) ~= "nil" then
 		plate.castName:SetFormattedText("%s > %s", spell, target)
@@ -607,7 +607,7 @@ function Cast.Selection(plate, isTarget, isFocus)
 	plate.castName:SetShown(shown)
 	ShowTarget(plate)
 	if plate.casting and not plate.castInterrupted then Aimed(plate) end
-	local below = shown and Settings.Get("cast.nameBelow") and true or false
+	local below = shown and Cast.NameBelow() and true or false
 	if below == (plate.castNameBelow == true) then return end
 	plate.castNameBelow = below
 	if not plate.sample then ns.Stacking.Bound(plate, plate.rise or 0) end
@@ -655,19 +655,30 @@ function Component.Build(plate)
 	plate.castTime = time
 end
 
+local function TextRowsBelow(plate)
+	if plate.castNameBelow and Settings.Get("cast.showName") and Cast.NameBelow() then
+		return Settings.Get("cast.caster") and 2 or 1
+	end
+	return Settings.Get("lineBars") and Settings.Get("cast.showTime") and 1 or 0
+end
+
 function Component.Room(plate, anchor)
 	if not Settings.Get("cast.enabled") then
 		return 0
 	end
-	local label = not anchor and plate.castNameBelow and Settings.Get("cast.showName") and Settings.Get("cast.nameBelow") and (Settings.Get("cast.textSize") + GAP) * (Settings.Get("cast.caster") and 2 or 1) or 0
-	local h = Cast.Height(plate)
+	local label = not anchor and TextRowsBelow(plate) * (Settings.Get("cast.textSize") + GAP) or 0
+	local h = Cast.Height(plate, true)
 	local icon = Settings.Get("cast.showIcon") and not Settings.Get("cast.iconFull") and math.max(0, (Settings.Get("cast.iconScale") - 1) * h / 2 - Settings.Get("cast.iconY")) or 0
 	return math.max(0, h + Cast.Gap(plate) + Settings.Get("cast.offsetY") + Widgets.Border(plate.castBar) * 2 + label + icon)
 end
 Cast.Room = Component.Room
 
-function Cast.Height(plate)
-	local h = Settings.Get("cast.height")
+function Cast.NameBelow()
+	return Settings.Get("cast.nameBelow") or Settings.Get("lineBars")
+end
+
+function Cast.Height(plate, room)
+	local h = not room and Settings.Get("lineBars") and Widgets.LINE_BAR or Settings.Get("cast.height")
 	return plate.castFocus and h * Settings.Get("focus.castHeight") or h
 end
 
@@ -695,7 +706,7 @@ end
 function Cast.Place(plate)
 	local cast = plate.cast
 	cast:ClearAllPoints()
-	cast:SetPoint("TOPLEFT", plate.health, "BOTTOMLEFT", Widgets.Snap(plate, Settings.Get("cast.offsetX")), -Widgets.Snap(plate, Cast.Gap(plate)) - Widgets.Snap(plate, Settings.Get("cast.offsetY")))
+	cast:SetPoint("TOPLEFT", Settings.Get("lineBars") and plate or plate.health, "BOTTOMLEFT", Widgets.Snap(plate, Settings.Get("cast.offsetX")), -Widgets.Snap(plate, Cast.Gap(plate)) - Widgets.Snap(plate, Settings.Get("cast.offsetY")))
 end
 
 function Component.Restyle(plate)
@@ -710,9 +721,10 @@ function Component.Restyle(plate)
 	local right = Settings.Get("cast.iconRight")
 	local sign = right and 1 or -1
 	local full = Cast.FullIcon(plate, sign)
-	local side = full or h * Settings.Get("cast.iconScale")
-	local grow = (side - h) / 2
-	local iconRoom = showIcon and not full and h + grow + GAP or 0
+	local hi = Cast.Height(plate, true)
+	local side = full or hi * Settings.Get("cast.iconScale")
+	local grow, rise = (side - hi) / 2, (side - h) / 2
+	local iconRoom = showIcon and not full and hi + grow + GAP or 0
 	Widgets.Size(icon, side, side)
 	local iconSide = right and "TOPRIGHT" or "TOPLEFT"
 	icon:ClearAllPoints()
@@ -720,7 +732,7 @@ function Component.Restyle(plate)
 		icon:SetPoint(right and "TOPLEFT" or "TOPRIGHT", plate.health, iconSide, Widgets.Snap(plate, sign * ns.Auras.SideReach(plate, sign, true) + Settings.Get("cast.iconX")),
 			Widgets.Snap(plate, Settings.Get("cast.iconY")))
 	else
-		icon:SetPoint(iconSide, cast, iconSide, Widgets.Snap(plate, (right and grow or -grow) + Settings.Get("cast.iconX")), Widgets.Snap(plate, grow + Settings.Get("cast.iconY")))
+		icon:SetPoint(iconSide, cast, iconSide, Widgets.Snap(plate, (right and grow or -grow) + Settings.Get("cast.iconX")), Widgets.Snap(plate, rise + Settings.Get("cast.iconY")))
 	end
 	local front = Settings.Get("cast.inFront")
 	if front or plate.castRaised then
@@ -743,6 +755,8 @@ function Component.Restyle(plate)
 	local reverse = Settings.Get("cast.reverse")
 	bar:SetReverseFill(reverse)
 	bar:SetBarTexture(Settings.Get("cast.texture"))
+	local line = Settings.Get("lineBars")
+	bar:SetLine(line)
 	bar:Restyle()
 	bar:SetFillCursor(Settings.Get("cast.spark"))
 	local bg = Settings.Get("cast.bgAlpha")
@@ -750,7 +764,7 @@ function Component.Restyle(plate)
 		Widgets.Tint(bar.background, bar.backgroundName, bg)
 		Widgets.Tint(bar.barEdge.track, "barTrack", bg)
 	end
-	local border = Settings.Get("cast.border")
+	local border = Settings.Get("cast.border") and not line
 	if (not border or plate.castBare) and bar.barEdge then
 		plate.castBare = not border
 		bar.barEdge:SetShown(border)
@@ -805,16 +819,23 @@ function Component.Restyle(plate)
 	plate.castAligned = align ~= "LEFT"
 	plate.castName:ClearAllPoints()
 	if aligned then plate.castName:SetJustifyH(align) end
-	if Settings.Get("cast.nameBelow") then
+	local timeBelow = line and Settings.Get("cast.showTime")
+	if Cast.NameBelow() then
 		ns.Plate.Place(plate.castName, "TOPLEFT", bar, "BOTTOMLEFT", 0, -GAP, state.width, Settings.Get("cast.textSize"))
-		if align ~= "LEFT" or plate.castWide then plate.castName:SetWidth(align == "LEFT" and 0 or Widgets.Snap(plate, opts.width)) end
-		plate.castWide = align ~= "LEFT"
+		local wide = align ~= "LEFT" and not timeBelow
+		if wide or plate.castWide then plate.castName:SetWidth(wide and Widgets.Snap(plate, opts.width) or 0) end
+		plate.castWide = wide
+		if timeBelow then plate.castName:SetPoint("RIGHT", plate.castTime, "LEFT", -Widgets.Snap(plate, GAP), 0) end
 	else
 		ns.Plate.Place(plate.castName, "LEFT", bar, "LEFT", TEXT_INSET, 0, nil, nil, nil, Widgets.Snap(plate, h))
 		plate.castName:SetPoint("RIGHT", plate.castTime, "LEFT", -Widgets.Snap(plate, GAP), 0)
 	end
 	plate.castTime:ClearAllPoints()
-	ns.Plate.Place(plate.castTime, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0, nil, nil, nil, Widgets.Snap(plate, h))
+	if line then
+		ns.Plate.Place(plate.castTime, "TOPRIGHT", bar, "BOTTOMRIGHT", 0, -GAP, nil, Settings.Get("cast.textSize"))
+	else
+		ns.Plate.Place(plate.castTime, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0, nil, nil, nil, Widgets.Snap(plate, h))
+	end
 	local place = Settings.Get("cast.showTarget") and Settings.Get("cast.targetPlace") or ""
 	local own = place ~= ""
 	plate.castTargetOwn = own
@@ -860,8 +881,10 @@ function Cast.Sample(plate)
 	plate.cast:Show()
 	plate.castIcon:SetTexture(sample.texture)
 	plate.castAtMe, plate.castAtMeOn = Settings.Get("cast.targetGlow") and sample.atMe or nil, nil
-	local target = plate.castAtMe and UnitName("player") or sample.target
-	Cast.Name(plate, K.Locale.Upper(sample.text), Settings.Get("cast.showTarget") and not WhoPlace(plate) and target or nil)
+	local target = sample.target
+	if plate.castAtMe then target = UnitName("player") end
+	if not Settings.Get("cast.showTarget") or WhoPlace(plate) then target = nil end
+	Cast.Name(plate, K.Locale.Upper(sample.text), target)
 	SetWho(plate, WhoRoom(plate) and sample.target or nil, sample.targetClass, sample.atMe)
 	plate.castTime:SetText(sample.time)
 	plate.castTime:SetShown(Settings.Get("cast.showTime"))

@@ -4,6 +4,8 @@
 	<Script file="Notes.lua"/>
 	<Script file="About.lua"/>
 	<Script file="Pages.lua"/>
+	<Script file="Placement.lua"/>
+	<Script file="Profiles.lua"/>
 	<Script file="Rows.lua"/>
 	<Script file="Preview.lua"/>
 	<Script file="Rail.lua"/>

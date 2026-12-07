@@ -381,4 +381,46 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- Leaving the thin-line finish gives back the keyline, bar edge and spark it hid, as the caller last asked for them ------
+
+do
+	local env, K = W.New()
+	local normal = K.Widgets.StatusBar(K.Scale.Root(), { spark = true })
+	local bordered = K.Widgets.StatusBar(K.Scale.Root(), { border = true })
+	for _, bar in ipairs({ normal, bordered }) do
+		bar:SetLine(true)
+		bar:SetLine(false)
+	end
+	assert(normal.keyline:IsShown() and normal.spark:IsShown(), "the keyline and spark show again after the line finish")
+	assert(bordered.barEdge.hard:IsShown(), "and so does the bar edge")
+
+	local quiet = K.Widgets.StatusBar(K.Scale.Root(), { spark = true })
+	quiet:SetSparkShown(false)
+	quiet.keyline:Hide()
+	quiet:SetLine(true)
+	quiet:SetLine(false)
+	assert(not quiet.spark:IsShown() and not quiet.keyline:IsShown(), "a spark and keyline the caller hid stay hidden")
+	bordered.barEdge:SetShown(false)
+	bordered:SetLine(true)
+	bordered:SetLine(false)
+	assert(not bordered.barEdge.hard:IsShown(), "and so does a bar edge the caller hid")
+	local trackless = K.Widgets.StatusBar(K.Scale.Root(), { border = true })
+	trackless.barEdge.track:Hide()
+	trackless:SetLine(true)
+	trackless:SetLine(false)
+	assert(trackless.barEdge.hard:IsShown() and trackless.barEdge.soft:IsShown() and not trackless.barEdge.track:IsShown(),
+		"each region of the bar edge comes back as it was")
+
+	quiet:SetLine(true)
+	quiet:SetSparkShown(true)
+	assert(not quiet.spark:IsShown(), "a spark asked for during the line finish waits")
+	quiet:SetLine(false)
+	assert(quiet.spark:IsShown(), "and shows when the finish ends")
+	normal:SetLine(true)
+	normal:SetSparkShown(false)
+	normal:SetLine(false)
+	assert(not normal.spark:IsShown(), "a spark hidden during the finish stays hidden after it")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 print("widgets status bar ok")

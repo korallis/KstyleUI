@@ -1,5 +1,65 @@
 # KstyleUI changelog
 
+## v0.6.0 (2026-12-07)
+
+This release adds Birg, a fifth setup layout that draws the HUD in thin lines, and makes each of its thin-line looks a setting of its own. The Medallions crest gains class energy and a power readout, and cooldown rows can split round the crest or sit in a forged tray. The release also fixes frames that could stay partly blank the first time they showed, along with other interface and settings problems.
+
+Highlights:
+
+- Birg, a fifth setup layout, draws your frames, bars and meters as thin lines under Medallions.
+- Thin-line unit frames with slim cast bars and elite, rare and boss marks, plus thin-line party frames.
+- The crest can glow with class energy in your talent tree's colour and show your mana, rage or energy as a number.
+- Under Medallions, the essential cooldown row can split round the crest and the utility row can sit in a forged tray.
+- Frames, bars, bags and windows that could stay partly blank when they first showed now draw whole.
+- Russian, Korean and Chinese player names show their letters on frames, nameplates, tooltips, chat tabs and meters.
+
+### Added
+
+- Setup: Birg is a fifth layout card, always in the Medallions HUD style. It turns on the thin-line looks below as a bundle, shows the damage meter while you play alone and shows the consumables bar without fading.
+- Unit Frames: the Thin-line frames option, under Medallions, draws the player, target, pet and target of target as a portrait on a thin health line with a slim cast bar.
+- Unit Frames: on the thin-line frames, Target health on the badge shows the target's health or level, and Elite and boss marks ring an elite's portrait in gilt, a rare's in steel and a world boss's with a crown.
+- Party and Raid: Thin-line party frames show each member's medallion disc and name over a thin health line. Birg turns them on.
+- Thin-line looks, each on under Birg: Nameplates > Thin-line bars, Meters > Thin-line bars for rows and the swing timer, Cooldowns > Tracked buff bars > Thin-line bars and Data Bars > Experience bar > Thin line.
+- Bare backings, each on under Birg: Meters > Bare card for the meter cards, and Skins > Cards > Thin-line cards for the quest card and the RestedXP and Zygor guide cards.
+- Crest: Class energy round the crest surrounds the Medallions crest with light in your talent tree's colour, quiet at rest, lively in combat and flaring on procs.
+- Crest: Power readout on the crest shows your mana, rage or energy as a number in the middle of the Medallions crest, with a thin line round it.
+- Crest: Level badge hides the level badge at the foot of the Medallions crest, or shows it only in combat or when it needs you.
+- Cooldowns: Centre gap splits the Medallions essential row into two halves round the crest, and Tray frame draws a forged tray behind the Medallions utility row.
+- Cooldowns: with KstyleUI icons, Only while cooling shows a utility spell only while it is on cooldown or recharging, so the row holds just what is cooling.
+- Minimap: a Square, no frame choice shows the Medallions minimap as a bare square with no card, border, brackets or N.
+- Data Bars: Caption under the line hides the level and rested text under the Medallions experience line.
+- Data Bars: Plates behind the dock, for the docked Medallions data bar, can be turned off to remove the plates under the experience line; the clock then sits centred.
+- Show the label on the swing timer, Show timers on each aura row, and a Pet frame panel for a clean screen at rest.
+
+### Changed
+
+- Action Bars: a bar set to Fade until hovered shows while you bind keys and while it holds vehicle, override, possess or temporary form actions, then fades again.
+- Quality of Life: the automatic combat log, container opening and item transform removal each react only to their own Tools settings, and a profile change runs them in the order logging in does.
+
+### Fixed
+
+- Drawing: unit frames, cast bars, party and raid frames, action bar plates and glows, data bars, the bag window and the bare chat's shade now draw whole the first time they show.
+- Windows: KstyleUI windows reopened after a scale or theme change draw their title gem, rule and close button, and card corners, ticks and bevels draw at once when the card material or HUD style changes.
+- Setup: the Welcome and Modules steps draw their content again, also on German clients, and long words in the layout cards wrap with a hyphen in German, French and Spanish.
+- Names: on German, English and other non-Russian clients, Russian, Korean and Chinese player names show their letters instead of boxes on frames, nameplates, tooltips, chat tabs and meters.
+- Birg: picking it no longer starts an endless loop in the crest, a likely cause of a crash. Leaving it in combat gives the previous layout back whole once combat ends, and its frames no longer overlap.
+- Settings: the window no longer lags when you change pages, search or change a setting, and switches and sliders no longer flicker while you scroll.
+- Data strip: docked in the damage meter's title, it stays there after login, a readability change or an Interface size change, and leaves when the meter hides, changing colour at once in combat.
+- Data strip: a strip you attach to another element in Layout Mode stays where you attached it instead of docking into the meter.
+- Threat meter: you can move it in Layout Mode, it stays where you attach it, and it resizes at once beside the damage meter.
+- Reliability: if part of Chat, Data Bars or Action Bars fails, the rest keeps working. Blizzard's bars, the shaman totem bar included, come back when Action Bars switches off.
+- Data Bars: the Hearthstone readout and travel clicks work with KstyleUI Action Bars turned off, and the experience bar's Strata setting applies.
+- Profiles: import review accepts a full profile when every module is loaded, a profile shared with per-specialization cooldowns imports as it would on its own, and an import with an invalid name keeps your restore point.
+- Quality of Life: changing another Tools setting no longer opens the next container in your bags while Open containers is on, and a combat log you stop by hand inside an instance stays off.
+- Bags: Sort or Deposit all clicked in combat no longer runs at a later bank visit.
+- Nameplates: turning KstyleUI Nameplates off gives Blizzard's plates their own transparency back.
+- Less background work: a switched-off Consumables bar no longer scans your bags, a closed settings window no longer redraws its preview, unused nameplates are not restyled, and a map route updates four times a second.
+- Minimap: the zone name shows whole at small interface sizes under Frames and the Classic ring, and the hover controls and map trim draw again after a HUD style or frame switch.
+- Minimap: the clock returns when a data bar stops showing its clock or has no room for it.
+- Meters: at small interface sizes, the damage meter's spell names show whole and buff timers keep apart.
+- Combat: tracked buff rows catch up when a boss restriction ends, tooltip buff icons follow combat restrictions, and the nameplate sample no longer trips the game's check on your secret name.
+- Crest: the orb's slow nebula drift no longer stutters.
+
 ## v0.5.0 (2026-12-01)
 
 The crest now holds a dark glass orb for every class, with spell effects that react to combat, casts and cooldowns. This release also adds a lighter setup choice and brings the latest interface fixes.

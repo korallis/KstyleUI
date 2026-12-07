@@ -1,4 +1,4 @@
--- Bars.lua: a holder of KstyleUI tracked buff bars: a square bar (a black pixel round a dark track) with the icon on a dark button tile, the buff's name, a subtle fill driven by a duration object and a right-aligned countdown (a cooldown bar may split into one section per charge, with pixel lines and the recharging section filling, optionally darker, after the charges); past the last bar, a "+N" bar one slot above the full stack, clear of the buff row under it, lists the rest on hover.
+-- Bars.lua: a holder of KstyleUI tracked buff bars: a square bar (a black pixel round a dark track) with the icon on a dark button tile, the buff's name, a subtle fill driven by a duration object and a right-aligned countdown (a cooldown bar may split into one section per charge, with pixel lines and the recharging section filling, optionally darker, after the charges); past the last bar, a "+N" bar one slot above the full stack, clear of the buff row under it, lists the rest on hover. Under Thin-line bars (Birg's) an across bar keeps its slot and icon, drops the black pixel and its track, and draws the fill, at full strength, as the thin-line frames' 2-unit line over a dark track along the slot's top, with the name and the countdown under it as on the cast bars, when the bar is tall enough for them (Settings.BarLine).
 local _, ns = ...
 
 local K = KstyleUI
@@ -29,8 +29,13 @@ function BarRow:Resize()
 	Widgets.Size(self.holder, width, height)
 end
 
+local function FillColor(bar, shade)
+	local r, g, b, a = ns.Settings.BarColor()
+	return r * shade, g * shade, b * shade, bar.line and 1 or a
+end
+
 local function Color(bar)
-	bar.status:SetBarColor(ns.Settings.BarColor())
+	bar.status:SetBarColor(FillColor(bar, 1))
 end
 
 function BarRow:ShowCount(bar, rule)
@@ -61,10 +66,30 @@ function BarRow:StyleBar(bar)
 		left = height
 	end
 	local status = bar.status
-	status.opts.width = math.max(1, cfg.width - left - 2 * border)
-	status.opts.height = math.max(1, cfg.height - 2 * border)
+	local line = ns.Settings.BarLine(cfg) and cfg.orientation ~= "VERTICAL"
+	if (bar.line or false) ~= line then
+		bar.line = line
+		bar.edge:SetShown(not line)
+	end
+	local lineGap = line and cfg.icon and Widgets.Snap(holder, TEXT_INSET / 2) or 0
+	status.opts.width = line and math.max(1, cfg.width - left - lineGap) or math.max(1, cfg.width - left - 2 * border)
+	status.opts.height = line and math.max(border, Widgets.Snap(holder, Widgets.LINE_BAR)) or math.max(1, cfg.height - 2 * border)
 	status:ClearAllPoints()
-	status:SetPoint("TOPLEFT", bar, "TOPLEFT", left + border, -border)
+	if line then
+		status:SetPoint("TOPLEFT", bar, "TOPLEFT", left + lineGap, 0)
+	else
+		status:SetPoint("TOPLEFT", bar, "TOPLEFT", left + border, -border)
+	end
+	status:SetLine(line)
+	if line and not status.lineTrack then
+		status.lineTrack = status:CreateTexture(nil, "BACKGROUND")
+		status.lineTrack:SetAllPoints(status)
+		status.lineTrack:SetColorTexture(Tokens.Color("white"))
+	end
+	if status.lineTrack then
+		Widgets.Tint(status.lineTrack, "barTrack")
+		status.lineTrack:SetShown(line)
+	end
 	status:SetOrientation(cfg.orientation)
 	status:SetReverseFill(cfg.reverse)
 	status:SetBarTexture(cfg.texture)
@@ -81,20 +106,35 @@ function BarRow:StyleBar(bar)
 	local nameEnd, nameEndPoint = bar, "RIGHT"
 	if countdown then
 		countdown:ClearAllPoints()
-		Widgets.Point(countdown, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
+		if line then
+			Widgets.Point(countdown, "TOPRIGHT", status, "BOTTOMRIGHT", 0, -ns.Settings.LINE_TEXT_GAP)
+			Widgets.Point(countdown, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+		else
+			Widgets.Point(countdown, "RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
+		end
 		countdown:SetJustifyH("RIGHT")
+		countdown:SetJustifyV(line and "TOP" or "MIDDLE")
 		Style.Font(countdown, current.timerFont, cfg.timerSize, current.timerOutline, "timer")
 		if cfg.timer then
 			nameEnd, nameEndPoint = countdown, "LEFT"
 		end
 	end
 	bar.name:ClearAllPoints()
-	if cfg.icon then
+	if line then
+		Widgets.Point(bar.name, "TOPLEFT", status, "BOTTOMLEFT", 0, -ns.Settings.LINE_TEXT_GAP)
+		if nameEnd == countdown then
+			Widgets.Point(bar.name, "BOTTOMRIGHT", countdown, "BOTTOMLEFT", -TEXT_INSET, 0)
+		else
+			Widgets.Point(bar.name, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+		end
+	elseif cfg.icon then
 		Widgets.Point(bar.name, "LEFT", tile, "RIGHT", TEXT_INSET, 0)
+		Widgets.Point(bar.name, "RIGHT", nameEnd, nameEndPoint, -TEXT_INSET, 0)
 	else
 		Widgets.Point(bar.name, "LEFT", bar, "LEFT", TEXT_INSET, 0)
+		Widgets.Point(bar.name, "RIGHT", nameEnd, nameEndPoint, -TEXT_INSET, 0)
 	end
-	Widgets.Point(bar.name, "RIGHT", nameEnd, nameEndPoint, -TEXT_INSET, 0)
+	bar.name:SetJustifyV(line and "TOP" or "MIDDLE")
 	bar.name:SetShown(cfg.name)
 	if cfg.nameWrap or bar.nameWrap then
 		bar.nameWrap = cfg.nameWrap
@@ -151,10 +191,9 @@ function BarRow:StyleRecharge(bar)
 	charge:SetOrientation(cfg.orientation)
 	charge:SetReverseFill(cfg.reverse)
 	charge:SetBarTexture(cfg.texture)
+	charge:SetLine(bar.line == true)
 	charge:Restyle()
-	local r, g, b, a = ns.Settings.BarColor()
-	local shade = cfg.chargeShade and 1 - cfg.shadeAlpha or 1
-	charge:SetBarColor(r * shade, g * shade, b * shade, a)
+	charge:SetBarColor(FillColor(bar, cfg.chargeShade and 1 - cfg.shadeAlpha or 1))
 	local edge = SPARK_EDGE[cfg.orientation]
 	charge:ClearAllPoints()
 	charge:SetPoint(edge[cfg.reverse and 1 or 2], status:GetStatusBarTexture(), edge[cfg.reverse and 2 or 1])

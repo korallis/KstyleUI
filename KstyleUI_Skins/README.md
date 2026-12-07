@@ -44,9 +44,18 @@ Left-clicking a native entrance, flight or map-link pin keeps Blizzard's own
 super-track toggle and draws or clears our route without adding a waypoint.
 Selecting a result on another map changes the map only out of combat; combat keeps the current map
 to avoid Blizzard's protected pin setup. The sibling route
-card uses the quest card's chrome and fonts. Its dotted straight line redraws
-when the player or map changes; distance is in yards and time is approximate at
-7 yd/s on foot or 14 yd/s mounted. Terrain may block that line; road routing comes later.
+card uses the quest card's chrome and fonts. When **Follow roads** (on by default) is on
+and roads, flights and boats connect (`WorldMapRoads.lua`), the line follows them, dotted
+along roads and dashed off road (over 60 yd) and on a flight, boat, zeppelin or tram leg, and the time is the route's own estimate
+with each leg's travel and wait. Otherwise it is a dashed straight line, which terrain
+may block, timed at 7 yd/s on foot or 14 yd/s mounted. It redraws when the player
+moves, mounts or changes map, or **Follow roads** or **Travel stops** changes; distance
+is in yards.
+No event reports the player moving, so while the open map shows a route one
+`C_Timer.NewTicker` reads the position every 0.25 s (`Follow`), never an
+`OnUpdate`; closing the map (the panel's `OnHide`), clearing the route or turning
+Search and routes off stops it, and opening the map with a route starts it again
+(`test-worldmap-routes.lua`).
 Clear restores the most recent manual waypoint when the route still owns the current one. Scroll over search results for further matches; duplicate names include coordinates.
 
 Entrance tooltip levels come from `GetDungeonEntrancesForMap`, the seventh
@@ -79,7 +88,13 @@ data is shipped or guessed.
 Recorded services of the player's faction on a zone or city map draw as small
 diamonds in the route's style, coloured by kind; one NPC within 30 yards that
 offers several services is one pin whose tooltip lists them; a click routes
-there. They draw on map changes while the map is shown; a visit behind the
+there. `List` returns a kind's records sorted by saved key, never in the saved
+table's traversal order, which Lua leaves undefined. Pins are built and filled in
+that order, so for the same saved services each pin always holds the same record,
+pins that overlap (bankers standing side by side) included; which overlapping pin
+the client draws on top or gives the pointer is untested. The first record in the
+order anchors a merged pin's place, and an exact tie for Nearest goes to it. A new record that merges with others can still move
+or join their pins. They draw on map changes while the map is shown; a visit behind the
 closed map waits for it to open, and the one hook on `OnCanvasScaleChanged`
 only resizes and re-anchors the shown pins from their saved projection. An
 empty search lists six "Nearest ..." rows; typing a service puts its row first.
@@ -109,6 +124,10 @@ four additions off for the matching before capture.
 
 ### Travel stops and unexplored areas
 
+`WorldMapRoads.lua` builds a continent's road graph from `KstyleUI_Routes` the
+first time a route or a nearest-service lookup needs it, and weighs roads,
+transports, the hearthstone and teleports by travel time.
+
 **Travel stops** (on by default) adds every client transport to the road route.
 Boats and zeppelins between the continents join the two shipped graphs by their
 shared dock ids, so a destination on the other continent gets a route instead of
@@ -134,7 +153,7 @@ teleport step shows its time without yards. A cross-continent leg draws only
 where it lands. Off keeps today's single-continent routes, labels and card
 exactly.
 
-**Reveal unexplored areas** (off by default: it changes what the map shows)
+**Reveal unexplored areas** (`WorldMapReveal.lua`; off by default: it changes what the map shows)
 draws each overlay the client's `WorldMapOverlay` table lists for the open map but
 `C_MapExplorationInfo.GetExploredMapTextures` does not, on Blizzard's
 `MapExplorationPinTemplate` pin, one draw sublevel under the explored art, tinted
@@ -157,9 +176,13 @@ switching off.
 | `Init.lua` | The addon table the files share |
 | `Style.lua` | `ns.Style`: the shared look settings and the functions that apply them |
 | `Parts.lua` | `ns.Parts`: quality rims and accent lines drawn on KstyleUI's own child frames |
+| `WindowMetrics.lua` | `ns.WindowMetrics.Apply(frame)`: the shared window measures (**Consistent window spacing**) on a native window whose skin lists it in `metrics`: placed when the skin applies and on each show, skipped in combat |
 | `Lumen.lua` | `ns.Lumen`: the Lumen pieces the skins share (gilt and quest gold, the gem, the section cap, the ring check box), and the one place that switches to S1's names |
 | `Registry.lua` | `ns.Skins`: the skin registry |
+| `Guide.lua` | `ns.Guide`: the guide card in the top left corner that RestedXP's and Zygor's skins share; the guide shown last holds it |
+| `ContextMenus.lua` | The Context menus skin (key `contextMenus`): KstyleUI's tracking, addon and quest menus in pooled material chrome outside combat, through `Menu.ModifyMenu`; secure and unrelated menus are left alone |
 | Part A, B and C sections | One file per skin. Each part adds its `Script` lines between its own two comment lines, so parallel branches never edit the same lines. |
+| Encounter section | `Encounter/Warnings.lua`, the Encounter warnings skin: Forever's `RaidWarningFrame` (`Blizzard_RaidWarning`), where boss emotes, boss whispers and raid warnings show, on a glass lane above the target |
 | Other addons section | One folder per addon whose windows the module restyles, such as `Addons/RestedXP/`, between its own two comment lines. |
 | `Preview.lua` | `ns.Preview.Build`, the settings window's live preview |
 | `Module.lua` | Registers the module, its defaults and its settings. It must load last: it reads every skin the files above added. |
@@ -222,6 +245,7 @@ Switching a window on while the module runs arms it at once. Switching off a win
 | `ns.Skins.List() -> { def, ... }`, `Get(key) -> def` | The skins in load order. |
 | `ns.Skins.Setting(key, field) -> value` | A skin's setting in the active profile, or its default when the saved value is missing or of the wrong type. |
 | `ns.Skins.IsOn(key)`, `IsApplied(key)` | The window's switch, and whether its skin has run this session. |
+| `ns.Skins.StillOn(key) -> fn` | A check that is true while the module runs and the window's switch is on. Pass it as `Style.Sweep`'s `active`. |
 
 ## Grades
 
@@ -253,6 +277,7 @@ Every skin styles its text, bars and accent lines through `ns.Style`, so the set
 | `bars.fill` | `left` | dropdown: fill from the left or from the right |
 | `accent.source` | `appearance` | dropdown: the interface accent, the class colour, or a custom colour |
 | `accent.color` | the kit accent | colour, shown for a custom accent |
+| `cards.line` | off; the Birg layout turns it on | toggle, Thin-line cards: the quest card and the guide card (RestedXP's and Zygor's) drop their glass for the bare card's feathered backing (`Widgets.Bare`), their caps wear the thin-line frames' label face in capitals, outlined, and the text inside them the label face (numbers the number face), outlined. Every other skinned window keeps its faces. |
 
 | Function | Behaviour |
 | --- | --- |
@@ -261,9 +286,10 @@ Every skin styles its text, bars and accent lines through `ns.Style`, so the set
 | `Style.StatusBar(bar)` | The bar texture, fill direction and colour on a status bar. It hooks the bar's `SetStatusBarColor`, so a colour Blizzard sets later is restyled too. A secret colour passes through untouched. |
 | `Style.BarColor(r, g, b)`, `Style.BarTexture()`, `Style.ReverseFill()` | The pieces, for bars that are not status bars. |
 | `Style.Accent() -> r, g, b`, `Style.TintAccent(region, alpha)` | The module's accent. |
-| `Style.Sweep(frame, opts) -> count` | Walks `frame` and its children (ten levels deep, skipping forbidden frames and the subtrees in `opts.skip`) and gives every Blizzard font string the skin's body face: a string with its own size keeps it times the text size setting, at no less than the body size, so dense windows (the addon list, communities, the group finder, professions) read at the body size or above; Blizzard's yellow (`NORMAL_FONT_COLOR`) becomes the `text` token, every other colour (white values, quality colours, red and grey states) stays. A string a skin styled with `Style.Text`, or one already in a kit face, is left alone, so the walk is safe to repeat. Hooks on each swept string's `SetFontObject` and `SetTextColor` keep the face and the mapping when Blizzard sets them again, and `opts.onShow` sweeps the frame again on each show, for strings made later. `Parts.EachRow` sweeps each list row it skins. A swept Blizzard string follows the Text settings and the Restyle pass. Identifiable addon-created subtrees take the skin face and yellow-text colour mapping at each skin or OnShow pass, preserving each string's exact current size and font flags. They receive no permanent hooks and do not join the Restyle pass, so later addon changes win. The Skins page's **Restyle other addons' text** switch defaults on; off skips those subtrees. Missing, secret or unrecognised source locations retain the Blizzard behaviour. |
+| `Style.Sweep(frame, opts) -> count` | Walks `frame` and its children (ten levels deep, skipping forbidden frames and the subtrees in `opts.skip`) and gives every Blizzard font string the skin's body face: a string with its own size keeps it times the text size setting, at no less than the body size, so dense windows (the addon list, communities, the group finder, professions) read at the body size or above; Blizzard's yellow (`NORMAL_FONT_COLOR`) becomes the `text` token, every other colour (white values, quality colours, red and grey states) stays. A string a skin styled with `Style.Text`, or one already in a kit face, is left alone, so the walk is safe to repeat. Hooks on each swept string's `SetFontObject` and `SetTextColor` keep the face and the mapping when Blizzard sets them again, and `opts.onShow` sweeps the frame again on each show, for strings made later, while `opts.active`, when given, returns true. The registry, and every skin that sweeps its own windows (the open letter, popups, loot rolls), passes `Skins.StillOn(key)`, so a window reopened after Skins or its switch is off sweeps no new text. Window metrics still place the window on each show, so it keeps its KstyleUI look until the reload. `Parts.EachRow` sweeps each list row it skins. A swept Blizzard string follows the Text settings and the Restyle pass. Identifiable addon-created subtrees take the skin face and yellow-text colour mapping at each skin or OnShow pass, preserving each string's exact current size and font flags. They receive no permanent hooks and do not join the Restyle pass, so later addon changes win. The Skins page's **Restyle other addons' text** switch defaults on; off skips those subtrees. Missing, secret or unrecognised source locations retain the Blizzard behaviour. |
 | `Style.Track(object)` | `object:Restyle()` runs in registration order when a look setting, the theme or the profile changes; tracking an object twice still restyles it once. |
 | `Style.Setting(group, key)` | A checked value, or the default. |
+| `Style.LineRoot(frame, Owned?)`, `Style.InLine(object) -> bool`, `Style.FontFor(object, role) -> path, size, flags` | A card registers its frame as a line root; while Thin-line cards is on, `Style.ApplyFont` and `Style.FontFor` give text up to twelve parents below a root the label face (`Widgets.LabelFace`) or, for the number role, the number face, outlined. Off, or outside a root, they give the role's face and edge. A root registered with `Owned` counts only while `Owned()` is true: RestedXP passes its skin's active check, so a guide whose skin is switched off without a reload keeps its glass, cap and faces through a Thin-line cards change, and switching the skin back on repaints it in the current choice. |
 
 ### Lumen
 
@@ -506,7 +532,8 @@ RestedXP Guides (folder `RXPGuides`) is a third-party addon. The skin reads Rest
 
 | File | What it holds |
 | --- | --- |
-| `Theme.lua` | `ns.RestedXP.Addon()`, `LogOnce` and `Try`, and the theme: built, registered with RestedXP and drawn by taking over its run-time active theme |
+| `Theme.lua` | `ns.RestedXP.Addon()`, `LogOnce`, `Try` and `ART` (the keys RestedXP hangs its own art on), and the theme: built, registered with RestedXP and drawn by taking over its run-time active theme |
+| `Leases.lua` | The leases: KstyleUI's look lent, for one showing, to frames and widgets RestedXP shows but does not own (a menu library's lists, AceGUI's pooled dialogs and widgets), and given back when the frame hides |
 | `Chrome.lua` | KstyleUI's chrome on each RestedXP window: the guide as one card, the others on their own glass |
 | `Rail.lua` | The guide card: the guide window in its own card, a Layout element in the top left corner above the party frames, its steps kept inside it, and RestedXP's target and item boxes docked under it |
 | `Skin.lua` | The `ns.Skins.Add` definition and the `restedXP.rail` switch |
@@ -560,7 +587,7 @@ It anchors to `UIParent` (offset by the HUD canvas, `Scale.Origin`), never to a 
 
 **Window Scale.** RestedXP's Window Scale setting calls `SetScale` on the guide's frame, the configurator's and the v2 guide window's and redraws none of their text (`SettingsPanel.lua` 2999 to 3005). The story caption's size and the readable floors are root units, and every kit font size is whole pixels at its frame's scale, so the skin hooks those three `SetScale` calls and runs `Style.RestyleAll`, the pass a change of the Interface scale runs, once at the end of the frame (the setting runs on every step of its slider, and scales up to three windows each time): the texts take their sizes at the new scale, RestedXP measures its steps and list again, and the configurator's page is laid out again. `test-restedxp-readability.lua` and `test-skins-restedxp-windows.lua` scale each of the three with no redraw after.
 
-**Leases.** Some of what RestedXP shows is not RestedXP's to restyle. AceGUI keeps one pool of widgets for every addon that loads it (`AceGUI-3.0.lua`, `Create` and `Release`), so the frame and edit box of the feedback form and the export box, and the Labels and Heading of a configurator page, are another addon's the moment RestedXP releases them; the report's Labels and the importer's list of guides are AceGUI's and a dropdown library's widgets too. For these the skin takes a lease (`Temporary`, `TemporaryText` and `TemporaryControl` in `Chrome.lua`): a label of KstyleUI's own over the widget's hushed text, a kit button or scroll bar or an edit box tile over its control (the tile is drawn by `KstyleUI.Skin.EditBox`, unpadded, since the typed text stays in the widget's own box), and the widget's own font swapped for the one drawn, so the library measures the words the player sees. The rules:
+**Leases.** Some of what RestedXP shows is not RestedXP's to restyle. AceGUI keeps one pool of widgets for every addon that loads it (`AceGUI-3.0.lua`, `Create` and `Release`), so the frame and edit box of the feedback form and the export box, and the Labels and Heading of a configurator page, are another addon's the moment RestedXP releases them; the report's Labels and the importer's list of guides are AceGUI's and a dropdown library's widgets too. For these the skin takes a lease (`Leases.lua`: `Leases.Text` and `Leases.Control` for a widget, `Leases.Dress` and `Leases.Veil` for the frame; `Chrome.lua` decides what each window leases): a label of KstyleUI's own over the widget's hushed text, a kit button or scroll bar or an edit box tile over its control (the tile is drawn by `KstyleUI.Skin.EditBox`, unpadded, since the typed text stays in the widget's own box), and the widget's own font swapped for the one drawn, so the library measures the words the player sees. The rules:
 
 - A lease is for one showing. It starts only on a widget whose frame, and every frame over it, is shown (`OnScreen`), and it ends when the frame leaves the screen (`OnHide`): the labels and controls hide, and each text gets its font object, font, height and alpha back. The game runs `OnHide` only for a frame that was on screen, so a lease taken on a hidden window could never end. RestedXP renders a configurator page before it shows the window and releases the page's widgets before it renders the next (`GuideConfigurator.lua` 1210 and `ShowPage`), and redraws its theme on hidden windows, which sent leased Labels back to the pool until the lease kept to shown widgets. A window that shows later takes its leases then, from its `OnShow`.
 - A hook left on a widget cannot be taken off, so each one does nothing once the lease has ended: `entry.active` says the frame is in a showing, and `leased` says so for each widget, because a frame comes back from the pool with other children.
@@ -582,7 +609,7 @@ The guide window sits in the guide card in the top left corner: the master frame
 
 **Skin.** The window wears the theme's window card, as RestedXP's does: `K.Skin.Backdrop(frame.Border, { shape = "window" })`, so it wears the steel under Medallions and the Card material choice (forged by default) under Frames. The style props make Zygor's own window and bottom fills and borders transparent, so only the card is drawn; `Skin.Backdrop` returns the same card on every call, so Zygor's frequent `ApplySkin` adds nothing, and switching the skin off hides it. Zygor colours each step from its own Window Opacity setting and each line from its goal-colour settings, not from the style table, so hooks on each step's `SetBackgroundForStep` and each line background's own `SetBackdropColor` (installed from `AddStep`; Zygor's colour fade also ends there) make the step and line fills clear on `back.Center`, as RestedXP's steps have none, leaving Zygor's stored colour and settings untouched. `Zygor.CurrentSkinStyle` is Zygor's live style table, so the skin also assigns its props (`WindowBackdrop`, `WindowBackdropColor`, `WindowBackdropBorderColor`, `WindowBottomBackdrop*`, `TabBackdrop*`, `SystemBar*`, `StepBackdrop*`, `ProgressBar*`, `TabsTextColor`, `TabsBackdrop*`, `TabsBorderColor`, `Accent`, `ScrollBarTexture`, `ScrollBarColor`, `StepFontSizeMod`, `Zygor.Font`) and calls `ApplySkin`; `Unpaint` puts each one back before applying again. `SKIN_UPDATED` repaints, because a style switch replaces the table. The window never changes `skin`, `skinstyle`, `skin` or `db.profile.fontsize`; the face is Zygor's own `Font` field, set from `ns.Style.Font("body")`. The step text itself is set to the theme's body face and size after every `ApplySkin` and after every step change; Zygor's own name colours stay, as RestedXP's do.
 
-**Header, controls and arrow.** The ZYGOR logo gives way to the guide's name in the `caps` role and `capsGold`, after the menu button, with the shared `Parts.Heading` gem and rule, refreshed on `ZGV_GUIDE_LOADED`. Both control rows stay: the tab and step-number text take the body face after every `ApplySkin` and when the skins' font changes, a tab title takes it back whenever Zygor sets its font, and a new tab takes it on Zygor's next `ReanchorTabs` (the 0.01 s tab timer otherwise only looks for new tabs, and returns at once while the skin is off); prev and next become KstyleUI chevrons and close the KstyleUI close glyph, the other title buttons take the `muted` ink, each after the button's own `AssignTextures`. The progress bar's steps/quests green becomes the accent; XP mode keeps Zygor's rested and normal colours. The waypoint arrow is drawn flat in `textEmphasis` without its sheen while the skin is on: the skin keeps only the arrow's colour and the sheen's alpha, whose `SetVertexColor` and `SetAlpha` write the theme's value only when the texture's differs, so Zygor's every-frame `ShowTraveling` recolour writes nothing; Zygor's other setters still land, a texture Zygor swaps in is taken on its next frame, and the skin switched off hands back the setters it found, and its `title` and `desc` take the body face at Zygor's size, in `textEmphasis` with the theme's text shadow, after `Pointer:SetFontSize`.
+**Header, controls and arrow.** The ZYGOR logo gives way to the guide's name in the `caps` role and `capsGold`, after the menu button, with the shared `Parts.Heading` gem and rule, refreshed on `ZGV_GUIDE_LOADED`. The caption is created in its `caps` face, so the heading remembers that face; the window then becomes a line root, and each paint and skins restyle restyles the heading in place. Under Thin-line cards `Parts.Heading` gives a caption inside a line root the label face, outlined, at the size its heading rules chose (as `Widgets.SectionCap` does), and its `caps` face again off. Both control rows stay: the tab and step-number text take the body face after every `ApplySkin` and when the skins' font changes, a tab title takes it back whenever Zygor sets its font, keeping the outline Zygor passed (Thin-line cards swaps in the line outline and gives back the latest of Zygor's own when it turns off), and a new tab takes it on Zygor's next `ReanchorTabs` (the 0.01 s tab timer otherwise only looks for new tabs, and returns at once while the skin is off); prev and next become KstyleUI chevrons and close the KstyleUI close glyph, the other title buttons take the `muted` ink, each after the button's own `AssignTextures`. The progress bar's steps/quests green becomes the accent; XP mode keeps Zygor's rested and normal colours. The waypoint arrow is drawn flat in `textEmphasis` without its sheen while the skin is on: the skin keeps only the arrow's colour and the sheen's alpha, whose `SetVertexColor` and `SetAlpha` write the theme's value only when the texture's differs, so Zygor's every-frame `ShowTraveling` recolour writes nothing; Zygor's other setters still land, a texture Zygor swaps in is taken on its next frame, and the skin switched off hands back the setters it found, and its `title` and `desc` take the body face at Zygor's size, in `textEmphasis` with the theme's text shadow, after `Pointer:SetFontSize`.
 
 **Cost.** Every Zygor hook and the rail's `Place`, `Settle`, `Assert` and `Fit` run under `K.DevTest.Timed` as `Zygor <name>`, so `/kstyle perf` reports them. The holder takes the guide card's size only when that size changes: setting the unsnapped size on every `Place` made Layout snap it and queue a scoped restyle, whose tracked `Restyle` scheduled `Place` again every frame out of combat.
 

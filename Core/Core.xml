@@ -14,10 +14,14 @@
 	<Script file="Features.lua"/>
 	<Script file="Codec.lua"/>
 	<Script file="Store.lua"/>
+	<Script file="Migrations.lua"/>
 	<Script file="Modules.lua"/>
+	<Script file="Parts.lua"/>
 	<Script file="Combat.lua"/>
 	<Script file="Specialization.lua"/>
 	<Script file="Interrupt.lua"/>
+	<Script file="Travel.lua"/>
+	<Script file="TravelItems.lua"/>
 	<Script file="Safe.lua"/>
 	<Script file="DevTest.lua"/>
 	<Script file="DevTestEditMode.lua"/>
