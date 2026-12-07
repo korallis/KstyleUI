@@ -1049,11 +1049,14 @@ function build.worldmap(env, B)
 	return map, { show = { map, log }, bounds = { map, log }, maps = { canvas } }
 end
 
--- MenuFont(env, name, shade) -> the Blizzard font object name, FRIZQT__ at 16 in a grey of that shade.
+-- MenuFont(env, name, shade) -> the Blizzard font object name: FRIZQT__ at 16 in a grey of that shade, with
+-- SystemFont_Shadow_Large's black shadow one unit right and down (Blizzard_Fonts_Shared/Shared/Fonts.xml:597-605).
 local function MenuFont(env, name, shade)
 	local font = env[name] or env.CreateFont(name)
 	font:SetFont("Fonts\\FRIZQT__.TTF", 16, "")
 	font:SetTextColor(shade, shade, shade)
+	font:SetShadowColor(0, 0, 0)
+	font:SetShadowOffset(1, -1)
 	return font
 end
 

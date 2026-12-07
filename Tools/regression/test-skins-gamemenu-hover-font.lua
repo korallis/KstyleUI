@@ -1,4 +1,4 @@
--- test-skins-gamemenu-hover-font.lua: a game menu button's label keeps the skin's face and size while the pointer is over it, after the pointer leaves, after the menu builds its list again, on a button another addon adds, while the button is disabled, after the text size changes and when another addon makes the label's colour secret or the client answers none, and the hover still lights the button (DC-20261207-11: a tester saw Exit Game and Return to Game grow under the pointer and stay large, because the template's GameFontHighlightLarge replaced the skin's font on each state change). Turning the skin or the Skins module off stops the state fonts, and a label's font family carries into them.
+-- test-skins-gamemenu-hover-font.lua: a game menu button's label keeps the skin's face and size while the pointer is over it, its state fonts carry the label's colour and shadow, after the pointer leaves, after the menu builds its list again, on a button another addon adds, while the button is disabled, after the text size changes and when another addon makes the label's colour secret or the client answers none, and the hover still lights the button (DC-20261207-11: a tester saw Exit Game and Return to Game grow under the pointer and stay large, because the template's GameFontHighlightLarge replaced the skin's font on each state change). Turning the skin or the Skins module off stops the state fonts, and a label's font family carries into them.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -8,6 +8,22 @@ local ADDED = "Addon Settings"
 local function Font(text)
 	local path, size, flags = text:GetFont()
 	return string.format("%s %.4f %s", tostring(path), size or -1, tostring(flags))
+end
+
+-- Numbers(...) -> the values as text, with "secret" for a secret one.
+local function Numbers(env, ...)
+	local parts = {}
+	for i = 1, select("#", ...) do
+		local value = (select(i, ...))
+		parts[i] = env.issecretvalue(value) and "secret" or tostring(value)
+	end
+	return table.concat(parts, ",")
+end
+
+-- Look(env, text) -> the label's face and size, colour and shadow.
+local function Look(env, text)
+	return Font(text) .. " colour " .. Numbers(env, text:GetTextColor()) .. " shadow " .. Numbers(env, text:GetShadowColor())
+		.. " offset " .. Numbers(env, text:GetShadowOffset())
 end
 
 local function Label(button)
@@ -51,34 +67,60 @@ end
 
 local env, K, ns, menu = Open()
 
--- Positive control: a template button with no skin shows its highlight font under the pointer, so a label that keeps
--- its size below did not keep it through a stub that swaps nothing.
+-- Positive control: a template button with no skin shows its highlight font's face, size, colour and shadow under the
+-- pointer, so a label that keeps its look below did not keep it through a stub that swaps nothing.
 do
 	local plain = env.CreateFrame("Button", nil, env.UIParent)
 	local text = plain:CreateFontString(nil, "OVERLAY")
 	text:SetFont("Fonts\\ARIALN.TTF", 11, "")
+	text:SetTextColor(0.2, 0.4, 0.6, 1)
+	text:SetShadowColor(0.1, 0.1, 0.1, 0.5)
+	text:SetShadowOffset(2, -2)
 	plain:SetFontString(text)
 	plain:SetNormalFontObject(env.GameFontHighlightLarge)
 	plain:SetHighlightFontObject(env.GameFontHighlightLarge)
 	W.Enter(plain)
-	assert(Font(text) == Font(env.GameFontHighlightLarge), "the stub gives a button's label its highlight font under the pointer, got " .. Font(text))
+	local want = Font(env.GameFontHighlightLarge) .. " colour 1,1,1 shadow 0,0,0 offset 1,-1"
+	assert(Look(env, text) == want, "the stub gives a button's label its highlight font's look under the pointer, got " .. Look(env, text))
+end
+
+-- Positive controls for the stub's Font, as the client's: it refuses a missing or secret shadow, so a state font cannot
+-- drop the label's shadow without an error; a plain Font is its own font for every alphabet; and a copy keeps its look
+-- when the font it copied changes.
+do
+	local font = env.CreateFont()
+	assert(not pcall(font.SetShadowOffset, font), "a Font refuses a missing shadow offset")
+	assert(not pcall(font.SetShadowColor, font, 0, 0, env.Secret(0)), "a Font refuses a secret shadow colour")
+	assert(pcall(font.SetShadowColor, font, 0, 0, 0), "a Font takes a shadow colour with no alpha")
+	assert(font:GetFontObjectForAlphabet("korean") == font, "a plain Font answers itself for an alphabet")
+	font:SetTextColor(1, 0, 0)
+	local copy = env.CreateFont()
+	copy:CopyFontObject(font)
+	font:SetTextColor(0, 1, 0)
+	assert(Numbers(env, copy:GetTextColor()) == "1,0,0", "a copied Font keeps its colour, got " .. Numbers(env, copy:GetTextColor()))
 end
 
 local SKIN_FACE = (ns.Style.Font("body"))
 
-local function PointerPasses(buttons, when)
+-- PointerPasses(buttons, when, look) passes the pointer over each button and away. At each state change the client
+-- gives the label the button's state font, so the label must then read as it did at rest (look, default: face, size,
+-- colour and shadow); the skin's paint then brightens it under the pointer and dims it again, keeping face and size.
+local function PointerPasses(buttons, when, look)
+	look = look or Look
 	for _, button in ipairs(buttons) do
 		local text = Label(button)
 		local name = text:GetText() .. " " .. when
-		local rest = Font(text)
+		local rest, restFont = look(env, text), Font(text)
 		assert((text:GetFont()) == SKIN_FACE, name .. ": the label is in the skin's face before the pointer comes, got " .. rest)
 		W.Enter(button)
+		assert(look(env, text) == rest, name .. ": the highlight state font matches the label, " .. rest .. " became " .. look(env, text))
 		W.Settle(env)
-		assert(Font(text) == rest, name .. ": the label keeps its face and size under the pointer, " .. rest .. " became " .. Font(text))
+		assert(Font(text) == restFont, name .. ": the label keeps its face and size under the pointer, " .. restFont .. " became " .. Font(text))
 		assert(K.Skin.Parts(button).hoverT == 1, name .. ": the button still lights under the pointer")
 		W.Leave(button)
+		assert(look(env, text) == rest, name .. ": the normal state font matches the label, " .. rest .. " became " .. look(env, text))
 		W.Settle(env)
-		assert(Font(text) == rest, name .. ": the label keeps its face and size after the pointer leaves, " .. rest .. " became " .. Font(text))
+		assert(look(env, text) == rest, name .. ": the label is back to its look after the pointer leaves, " .. rest .. " became " .. look(env, text))
 		assert(K.Skin.Parts(button).hoverT == 0, name .. ": the light goes when the pointer leaves")
 	end
 end
@@ -132,7 +174,12 @@ env.RunTimers()
 W.Settle(env)
 assert(#env._errors == 0 and K.ErrorCount() == 0, "a secret or missing label colour throws nothing: " .. tostring(env._errors[1]))
 assert(Font(secretLabel) ~= larger, "the text size change reaches a label with a secret colour, still " .. Font(secretLabel))
-PointerPasses({ reopened[2], reopened[3] }, "with a secret or missing colour")
+PointerPasses({ reopened[3] }, "with no colour")
+-- A Font cannot hold the secret alpha, so under the pointer the label shows the state font's last plain colour, as it
+-- showed Blizzard's highlight colour before; its face and size still hold.
+PointerPasses({ reopened[2] }, "with a secret colour", function(_, text)
+	return Font(text)
+end)
 
 -- Turning the game menu skin or the Skins module off stops the state fonts until the reload: the reopened menu leaves a
 -- button another addon adds in Blizzard's fonts and writes no state font to a button it skinned before.

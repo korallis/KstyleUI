@@ -907,6 +907,16 @@ local function stateFont(self, field)
 	local stored = self._state[field]
 	return stored and stored[1]
 end
+
+-- A font object's look beyond its face. The client's SetFontObject hands it to a string, which is why SetRegionFamily
+-- (Core/Widgets/Base.lua) saves and restores it; this stub hands it over only when a button swaps its state font.
+-- CopyFontObject hands it to a Font.
+local FONT_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV", "IndentedWordWrap" }
+local function copyStored(to, from, field)
+	local stored = from._state[field]
+	to._state[field] = stored and pack(unpack(stored, 1, stored.n)) or nil
+end
+
 local function showStateFont(self, over)
 	local font
 	if self._enabled == false then
@@ -921,6 +931,11 @@ local function showStateFont(self, over)
 	local text = self:GetFontString()
 	if text then
 		text:SetFontObject(font)
+		for _, field in ipairs(FONT_LOOK) do
+			if font._state[field] then
+				copyStored(text, font, field)
+			end
+		end
 	end
 end
 
@@ -1122,38 +1137,6 @@ function Object:GetFont()
 	end
 end
 
--- A Font refuses a secret colour from addon code and needs red, green and blue numbers; a FontString takes secrets
--- (SimpleFontAPIDocumentation.lua:298 and SimpleFontStringAPIDocumentation.lua:675 at Forever 9dc84f0).
-function Object:SetTextColor(...)
-	if self._type == "Font" then
-		for i = 1, select("#", ...) do
-			if secretValues[(select(i, ...))] then
-				error("Font:SetTextColor(): secret values are not allowed from addon code", 2)
-			end
-		end
-		local r, g, b = ...
-		if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
-			error("Font:SetTextColor(): colorR, colorG and colorB must be numbers", 2)
-		end
-	end
-	self._state.TextColor = pack(...)
-end
-
--- CopyFontObject(source) gives a Font the source's face, colour, shadow, spacing and justification, and a font family's
--- member for each alphabet (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured.
-local COPIED_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV", "Alpha", "IndentedWordWrap" }
-function Object:CopyFontObject(source)
-	local font = pack(source:GetFont())
-	self._state.Font = font[1] ~= nil and font or nil
-	self._state.FontObject = nil
-	for _, field in ipairs(COPIED_LOOK) do
-		self._state[field] = source._state[field]
-	end
-	local members = rawget(source, "_members")
-	rawset(self, "_members", members)
-	rawset(self, "GetFontObjectForAlphabet", members and rawget(source, "GetFontObjectForAlphabet") or nil)
-end
-
 -- A texture's masks, in the order AddMaskTexture added them.
 function Object:AddMaskTexture(mask)
 	self._masks = self._masks or {}
@@ -1317,6 +1300,59 @@ function Object:SetVerticalScroll(offset)
 	setVerticalScroll(self, offset)
 	if plain(offset) ~= plain(old) then
 		Object.UpdateScrollChildRect(self)
+	end
+end
+
+-- A Font refuses secret arguments from addon code and needs each required number (SimpleFontAPIDocumentation.lua at
+-- Forever 9dc84f0: SetShadowColor :264, SetShadowOffset :277, SetTextColor :298). A FontString takes a secret text
+-- colour (SimpleFontStringAPIDocumentation.lua:675); its shadow setters share the Font's rule, which this stub does
+-- not check on a string.
+local FONT_NUMBERS = {
+	SetTextColor = { "colorR", "colorG", "colorB" },
+	SetShadowColor = { "colorR", "colorG", "colorB" },
+	SetShadowOffset = { "offsetX", "offsetY" },
+}
+for method, required in pairs(FONT_NUMBERS) do
+	local store = quietSetter(method:sub(4))
+	Object[method] = function(self, ...)
+		if self._type == "Font" then
+			for i = 1, select("#", ...) do
+				if secretValues[(select(i, ...))] then
+					error("Font:" .. method .. "(): secret values are not allowed from addon code", 3)
+				end
+			end
+			for i, name in ipairs(required) do
+				if type((select(i, ...))) ~= "number" then
+					error("Font:" .. method .. "(): " .. name .. " must be a number", 3)
+				end
+			end
+		end
+		store(self, ...)
+	end
+end
+
+-- CopyFontObject(source) gives a Font the source's face, look and alpha, and a font family's members
+-- (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured.
+function Object:CopyFontObject(source)
+	local font = pack(source:GetFont())
+	self._state.Font = font[1] ~= nil and font or nil
+	self._state.FontObject = nil
+	for _, field in ipairs(FONT_LOOK) do
+		copyStored(self, source, field)
+	end
+	copyStored(self, source, "Alpha")
+	rawset(self, "_members", rawget(source, "_members"))
+end
+
+-- A font family answers its member for the alphabet, any other Font itself (SimpleFontAPIDocumentation.lua:75: the
+-- return is never nil). The client gives a FontString no such method; this stub still answers it nothing there.
+function Object:GetFontObjectForAlphabet(alphabet)
+	local members = rawget(self, "_members")
+	if members then
+		return members[alphabet] or self
+	end
+	if self._type == "Font" then
+		return self
 	end
 end
 
@@ -1543,8 +1579,8 @@ function Stubs.NewEnv(opts)
 		return font
 	end
 
-	-- ModelFontFamilies() gives the client CreateFontFamily: a Font that answers GetFontObjectForAlphabet with its member
-	-- for that alphabet and GetFont with its roman member's face. The client picks the member from the alphabet of the
+	-- ModelFontFamilies() gives the client CreateFontFamily: a Font whose members answer GetFontObjectForAlphabet for
+	-- their alphabet, and whose GetFont is its roman member's face. The client picks the member from the alphabet of the
 	-- text it draws. Call it in a test's setup: the kit looks for CreateFontFamily once, when it loads.
 	function env.ModelFontFamilies()
 		function env.CreateFontFamily(name, members)
@@ -1556,9 +1592,6 @@ function Stubs.NewEnv(opts)
 				byAlphabet[member.alphabet] = font
 			end
 			rawset(family, "_members", byAlphabet)
-			rawset(family, "GetFontObjectForAlphabet", function(self, alphabet)
-				return byAlphabet[alphabet] or self
-			end)
 			family:SetFont(byAlphabet.roman:GetFont())
 			return family
 		end
