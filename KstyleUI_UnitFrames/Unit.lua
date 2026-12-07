@@ -973,6 +973,39 @@ local function ClassIcon(texture, unit, s)
 	return HasClass(file) and Unit.ClassArt(texture, file, s)
 end
 
+local function PortraitArt(texture, unit, s)
+	if s.portraitStyle == "class" and ClassIcon(texture, unit, s) then
+		return
+	end
+	texture:SetTexCoord(0, 1, 0, 1)
+	if SetPortraitTexture then
+		SetPortraitTexture(texture, unit, s.portraitShape ~= "round")
+		Unit.Crop(texture, s, 0, 1, 0, 1)
+	else
+		LogOnce("portrait", "SetPortraitTexture is missing; portraits show the class icon")
+		ClassIcon(texture, unit, s)
+	end
+end
+
+function Unit.Image(view, s)
+	local file = s.portrait ~= false and s.portraitStyle == "custom" and ns.Settings.PORTRAIT_IMAGE or nil
+	local medallion, portrait = nil, view.portrait
+	if ns.Settings.MEDAL[view.form] then
+		medallion = view.medallion
+		portrait = medallion and medallion.portrait
+	end
+	if not portrait or not (file or portrait.overImage) then
+		return
+	end
+	local image
+	if medallion then
+		image = medallion:SetImage(file)
+	else
+		image = K.Widgets.PortraitImage(portrait, view.mask, file)
+	end
+	if image then Unit.Crop(image, s, 0, 1, 0, 1) end
+end
+
 function Unit.Portrait(view, unit)
 	if ns.Settings.MEDAL[view.form] then
 		ns.Slab.Portrait(view, unit)
@@ -981,18 +1014,8 @@ function Unit.Portrait(view, unit)
 	if not view.s.portrait then
 		return
 	end
-	local texture = view.portrait
-	if view.s.portraitStyle == "class" and ClassIcon(texture, unit, view.s) then
-		return
-	end
-	texture:SetTexCoord(0, 1, 0, 1)
-	if SetPortraitTexture then
-		SetPortraitTexture(texture, unit, view.s.portraitShape ~= "round")
-		Unit.Crop(texture, view.s, 0, 1, 0, 1)
-	else
-		LogOnce("portrait", "SetPortraitTexture is missing; portraits show the class icon")
-		ClassIcon(texture, unit, view.s)
-	end
+	PortraitArt(view.portrait, unit, view.s)
+	Unit.Image(view, view.s)
 end
 
 local TEXT_ELEMENTS = { "name", "health" }

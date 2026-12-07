@@ -2962,7 +2962,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `player.clickHidden` | toggle | `false` | `true` or `false` | Clickable while hidden | While Panels or its Shown rule hides this frame, a left click on its place still targets you. |
 | `player.style` | dropdown | `"column"` | `"column"` Standard, `"plate"` Plate | Style | Medallions: Standard, the slab. Frames: Column or Vitals line. Plate: a panel. |
 | `player.portrait` | toggle | `true` | `true` or `false` | Portrait | Shows a portrait beside the bars. |
-| `player.portraitStyle` | dropdown | `"portrait"` | `"portrait"` Character portrait, `"class"` Class icon | Portrait style | A 2D character portrait or the unit's class icon. |
+| `player.portraitStyle` | dropdown | `"portrait"` | `"portrait"` Character portrait, `"class"` Class icon, `"custom"` Custom image | Portrait style | A 2D character portrait, your class icon or a picture of your own. |
 | `player.portraitShape` | dropdown | `"round"` | `"chamfered"` Chamfered, `"round"` Round | Portrait shape | A chamfered frame, as on the KstyleUI kit, or a round ring. The level badge follows it. |
 | `player.portraitSide` | dropdown | `"LEFT"` | `"LEFT"` Left, `"RIGHT"` Right | Portrait side | Which side of the bars the portrait sits on. |
 | `player.portraitMirror` | toggle | `false` | `true` or `false` | Mirror portrait | Flips the portrait or class icon to face the other way. |
