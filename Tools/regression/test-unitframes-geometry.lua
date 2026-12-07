@@ -254,6 +254,51 @@ end
 local short = Geometry.Frame(base({ healthText = "both", powerHeight = 3, fonts = { name = { size = 11 }, health = { size = 12 }, power = { size = 9 }, level = { size = 9 } } }), 266, 36, 1)
 assert(short.name and short.healthSub == nil and short.powerText == nil, "at 36 units the defaults keep the name and drop the row under the track")
 
+-- The power number rides its bar on every form at every height from 14 to 160 units, with the power bar under the
+-- health bar or above it: a number written on its bar has its centre on the bar, and on a frame that draws its glass
+-- (a plate) its box stays inside the glass, as the strict render's guard requires. A box kept inside a glass the row
+-- and vitals forms never draw once slid off its pill onto the health text, and a box built before the bars swapped
+-- was left behind. Each style's focus settings give every Lumen form the fields it reads.
+local function copy(t)
+	local out = {}
+	for k, v in pairs(t) do
+		out[k] = type(v) == "table" and copy(v) or v
+	end
+	return out
+end
+local riding, held = {}, 0
+for _, frames in ipairs({ false, true }) do
+	local styleEnv, styleK, styleNs = U.New({ frames = frames })
+	styleK.Options.Write("UnitFrames", "focus.power", true)
+	styleEnv.RunTimers()
+	local focus = styleNs.Frames.Get("focus").views[1].s
+	for _, form in ipairs({ "plate", "vitals", "sigil", "card", "row", "column", "bar", "slab" }) do
+		for _, above in ipairs({ false, true }) do
+			local s = copy(focus)
+			s.form, s.powerAbove, s.powerText = form, above, "auto"
+			for height = 14, 160 do
+				local f = styleNs.Geometry.Frame(copy(s), 200, height, 1)
+				local box, bar, frameGlass = f.powerText, f.power, f.glass
+				local where = (frames and "Frames " or "Medallions ") .. form .. (above and ", power above health" or "") .. " at " .. height .. " units: "
+				if box and bar and form ~= "slab" and box.x < bar.x + bar.w then
+					riding[form] = true
+					local centre = mid(box)
+					assert(centre >= bar.y - 1e-6 and centre <= bar.y + bar.h + 1e-6, where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h)
+					if f.chrome and bar.y >= frameGlass.y and bar.y + bar.h <= frameGlass.y + frameGlass.h then
+						held = held + 1
+						assert(box.y >= frameGlass.y - 1e-6 and box.y + box.h <= frameGlass.y + frameGlass.h + 1e-6, where .. "the number's box "
+							.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. frameGlass.y .. " to " .. frameGlass.y + frameGlass.h)
+					end
+				end
+			end
+		end
+	end
+end
+for _, form in ipairs({ "plate", "vitals", "card", "row", "column" }) do
+	assert(riding[form], "the sweep met a number on its bar on the " .. form)
+end
+assert(held > 0, "the sweep met numbers inside a drawn glass")
+
 -- A frame never gets a negative size, even far below the minimum.
 local tiny = Geometry.Frame(base(), 10, 4, 1)
 for _, part in pairs(tiny) do

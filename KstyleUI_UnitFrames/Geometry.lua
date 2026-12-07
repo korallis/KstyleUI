@@ -245,7 +245,7 @@ local function NumberBox(out, s, scale, x, w)
 	local power, glass = out.power, out.glass
 	local h = max(power.h, TextH(Size(s, "power", scale)))
 	local y = power.y + (power.h - h) / 2
-	if glass and power.y >= glass.y and power.y + power.h <= glass.y + glass.h then
+	if out.chrome and power.y >= glass.y and power.y + power.h <= glass.y + glass.h then
 		h = min(h, glass.h)
 		y = max(glass.y, min(y, glass.y + glass.h - h))
 	end

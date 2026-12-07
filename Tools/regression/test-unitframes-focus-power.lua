@@ -97,7 +97,8 @@ local function BesideNumber(g, what)
 	end
 end
 
--- A2: the number's box stays inside the frame's glass.
+-- A2: on a frame that draws its glass (a plate), the number's box stays inside it. The Lumen forms draw none, and
+-- their number stays centred on its bar.
 local function InsideGlass(g, what)
 	local box, glass = g.powerText, g.glass
 	assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
@@ -118,7 +119,7 @@ for _, f in ipairs(FORMS) do
 	assert(box.x >= 0 and box.x + box.w <= width + 1e-6, what .. ": the power text stays inside the frame's width")
 	if f.detached then
 		assert(math.abs((box.y + box.h / 2) - (bar.y + bar.h / 2)) < 1e-6, what .. ": the number sits on the detached bar's centre line")
-	else
+	elseif view.geometry.chrome then
 		InsideGlass(view.geometry, what)
 	end
 	Uncut(env, view, what)
@@ -176,13 +177,13 @@ for body = 20, 35 do
 	assert(bodies[body], "the compact plate sweep reached a " .. body .. "-unit body")
 end
 
--- A2 with the power bar above the health bar: the number's box stays inside the glass, and on a compact plate or a
--- card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact
+-- A2 with the power bar above the health bar: on a plate the number's box stays inside the glass, and on a compact
+-- plate or a card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact
 -- plate's box ran 2 units above the glass and a 35-unit card's stayed behind with the health bar.
 local function NumberOverHealth(env, view, g, what)
 	local box, bar = g.powerText, g.power
 	assert(bar.y < g.health.y and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the bar sits above the health bar and the number shows")
-	InsideGlass(g, what)
+	if g.chrome then InsideGlass(g, what) end
 	if g.compact or g.form == "card" then
 		local mid = box.y + box.h / 2
 		assert(mid >= bar.y - 1e-6 and mid <= bar.y + bar.h + 1e-6, what .. ": the number's centre " .. mid .. " lies on the bar, " .. bar.y .. " to " .. bar.y + bar.h)
