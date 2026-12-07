@@ -192,8 +192,14 @@ local function Check(label)
 	assert(inlay:IsShown() and inlay:GetDrawLayer() == "BORDER", label .. ": the inlay draws over the body")
 	assert(inlay:GetTexture() == (K.Tokens.Texture("trayInlay")), label .. ": the inlay is the trayInlay art")
 	local il, ib, ir, it = Box(inlay)
-	Near((il + ir) / 2, (fl + fr) / 2, label .. ": the inlay is centred across the body")
-	Near((ib + it) / 2, (fb + ft) / 2, label .. ": the inlay is centred up the body")
+	-- Centred within half a pixel, so its edges stay on whole pixels when the body is an odd number of pixels across.
+	local px = K.Scale.Pixel(1) / Widgets.ScaleFactor(frame)
+	assert(math.abs((il + ir) / 2 - (fl + fr) / 2) <= px / 2 + 1e-6, label .. ": the inlay is centred across the body")
+	assert(math.abs((ib + it) / 2 - (fb + ft) / 2) <= px / 2 + 1e-6, label .. ": the inlay is centred up the body")
+	for _, edge in ipairs({ { "left", il - fl }, { "top", ft - it } }) do
+		local pixels = edge[2] / px
+		assert(math.abs(pixels - math.floor(pixels + 0.5)) < 1e-3, label .. ": the inlay's " .. edge[1] .. " edge is on a whole pixel, " .. pixels .. " in")
+	end
 	Near(ir - il, Widgets.Snap(frame, 40), label .. ": the inlay is 40 wide")
 	local cap, overlap, drop = Widgets.Snap(frame, TRAY_SIZES.cap), Widgets.Snap(frame, TRAY_SIZES.overlap), Widgets.Snap(frame, TRAY_SIZES.drop)
 	left, right = frame.caps[1], frame.caps[2]

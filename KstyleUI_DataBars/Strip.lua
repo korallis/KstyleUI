@@ -621,7 +621,7 @@ local function UpdateDockDrop(view, m)
 		local gap = Widgets.Snap(frame, DOCK_GAP)
 		rise = floor(min(gap + (tall - size) / 2, max(0, tall - m.h)) / m.step + 1e-6) * m.step
 		hang = max(0, (gap + tall - rise) * Widgets.ScaleFactor(frame) - K.Setup.Layouts.DOCK_DROP)
-		view.bandTop, view.bandBottom = gap, rise - tall
+		view.bandTop, view.bandBottom = gap, rise - floor(tall / m.step + 1e-6) * m.step
 	end
 	view.dockHang = hang
 	return view.slab and rise or m.lift

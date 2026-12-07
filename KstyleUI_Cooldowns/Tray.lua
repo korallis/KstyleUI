@@ -57,8 +57,8 @@ local function LayBody(frame, width)
 	middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
 	local inlay = frame.inlay
 	inlay:ClearAllPoints()
-	inlay:SetPoint("CENTER", frame, "CENTER")
 	inlay:SetSize(Widgets.Snap(frame, INLAY_WIDTH), Widgets.Snap(frame, INLAY_HEIGHT))
+	Widgets.Point(inlay, "CENTER", frame, "CENTER")
 	inlay:SetShown(width >= INLAY_WIDTH + 2 * FINISH)
 end
 
