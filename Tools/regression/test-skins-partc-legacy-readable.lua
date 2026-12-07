@@ -82,11 +82,10 @@ local function Centre(region)
 	return (region:GetLeft() + region:GetRight()) / 2, (region:GetBottom() + region:GetTop()) / 2
 end
 
--- Gem(K, card, hidden) -> the card's milestone gem while it shows, or while the card is hidden when hidden is true.
-local function Gem(K, card, hidden)
+local function Gem(K, card)
 	local diamond = K.Tokens.Texture("diamond")
 	for _, region in ipairs({ card:GetRegions() }) do
-		if region:GetObjectType() == "Texture" and region:GetTexture() == diamond and (hidden or region:IsVisible()) then
+		if region:GetObjectType() == "Texture" and region:GetTexture() == diamond and region:IsVisible() then
 			return region
 		end
 	end
@@ -116,25 +115,6 @@ local function SecretColours(env, card)
 	end
 end
 
--- GemsStillWhileHidden(K, frame) -> how many times the gems were anchored while Blizzard refreshed each card of the
--- closed window, as it does on a points update.
-local function GemsStillWhileHidden(K, frame)
-	local moved = 0
-	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
-		local gem = Gem(K, card, true)
-		if gem then
-			local place = gem.SetPoint
-			gem.SetPoint = function(...)
-				moved = moved + 1
-				return place(...)
-			end
-			card:Refresh(POINTS, POINTS, false)
-			gem.SetPoint = nil
-		end
-	end
-	return moved
-end
-
 local function ShowWindow(env, parts)
 	for _, frame in ipairs(parts.show) do S.Show(frame) end
 	env.RunTimers()
@@ -143,8 +123,8 @@ end
 
 -- Open(style, opts) -> env, K, the Legacy window shown as a player opens it: Skins on, Blizzard_LegacySystem loaded,
 -- the window shown, its reward track page refreshing its cards at the player's points. opts.closedInCombat opens it in
--- combat and closes it before combat ends, so the skin waits and applies while the window is hidden, then opens it
--- again; opts.secretColours leaves each card's text in a secret colour after Blizzard's refresh.
+-- combat and closes it before combat ends, so the skin waits, then opens it again; opts.secretColours leaves each card's
+-- text in a secret colour after Blizzard's refresh.
 local function Open(style, opts)
 	opts = opts or {}
 	local B, parts
@@ -169,8 +149,7 @@ local function Open(style, opts)
 		frame:Hide()
 		env.SetCombat(false)
 		W.Settle(env)
-		Check(K.Skin.IsSkinned(frame, "Window") and not frame:IsShown(), style .. ": closed before combat ends, the skin applies while the window is hidden")
-		Check(GemsStillWhileHidden(K, frame) == 0, style .. ": Blizzard refreshing the track while the window is closed moves no gem")
+		Check(not K.Skin.IsSkinned(frame, "Window"), style .. ": closed before combat ends, the skin waits for the window to open again")
 	end
 	ShowWindow(env, parts)
 	return env, K, frame
@@ -289,11 +268,11 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end
 
--- Opened in combat and closed before it ends, the skin applies while the window is hidden; opened again, the solid
--- panel and the gems draw and every number still reads (DC-20261207-19 review).
+-- Opened in combat and closed before it ends, the skin waits for the window to open again; opened then, the solid panel
+-- and the gems draw and every number reads (DC-20261207-19 review).
 for _, style in ipairs({ "medallions", "frames" }) do
 	local env, K, frame = Open(style, { closedInCombat = true })
-	local label = "legacy (" .. style .. ") opened again after a skin applied while hidden"
+	local label = "legacy (" .. style .. ") opened again after combat"
 	FirstShow(K, frame, label)
 	Opaque(K, frame, label)
 	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
