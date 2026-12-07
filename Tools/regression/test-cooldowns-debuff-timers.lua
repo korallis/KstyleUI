@@ -16,12 +16,25 @@ local function New(cooldowns, install)
 	end })
 end
 
-local function TargetChangeListeners(env)
-	local n = 0
-	for _, frame in ipairs(env._frames) do
-		if frame:IsEventRegistered("PLAYER_TARGET_CHANGED") then n = n + 1 end
+-- Listening(K) records which owners register PLAYER_TARGET_CHANGED through K.Events and returns a function that
+-- answers whether the debuff timers' owner listens for it.
+local function Listening(K)
+	local owners = {}
+	local events = K.Events
+	local register, unregister, all = events.Register, events.Unregister, events.UnregisterAll
+	events.Register = function(owner, event, ...)
+		if event == "PLAYER_TARGET_CHANGED" then owners[owner] = true end
+		return register(owner, event, ...)
 	end
-	return n
+	events.Unregister = function(owner, event, ...)
+		if event == "PLAYER_TARGET_CHANGED" then owners[owner] = nil end
+		return unregister(owner, event, ...)
+	end
+	events.UnregisterAll = function(owner, ...)
+		owners[owner] = nil
+		return all(owner, ...)
+	end
+	return function() return owners["Cooldowns:uptime"] == true end
 end
 
 local function Icon(row, spell, category)
@@ -49,6 +62,34 @@ local function Showing(env, icon)
 	return shown and layer.container._enabled == true and layer.gate:GetAlpha() == 1 and icon:IsShown()
 end
 
+-- Refusing(spell, method, times) makes the container whose slot holds spell refuse method (only disables, for
+-- SetEnabled) the first times it is called, as a client that rejects a call would.
+local function Refusing(spell, method, times)
+	return function(e)
+		local create = e.CreateFrame
+		e.CreateFrame = function(kind, ...)
+			local frame = create(kind, ...)
+			if kind ~= "AuraContainer" then return frame end
+			local add = frame.AddAuraSlot
+			frame.AddAuraSlot = function(self, key, filter, options)
+				if options.candidateFilters.includeSpellIDs[spell] then
+					if method == "AddAuraSlot" then error("AddAuraSlot refused") end
+					local real, left = self[method], times
+					self[method] = function(container, ...)
+						if left > 0 and (method ~= "SetEnabled" or select(1, ...) == false) then
+							left = left - 1
+							error(method .. " refused")
+						end
+						return real(container, ...)
+					end
+				end
+				return add(self, key, filter, options)
+			end
+			return frame
+		end
+	end
+end
+
 local function Logged(env, text)
 	for _, line in ipairs(env.KstyleUIDB.devlog) do
 		if line.module == "Cooldowns" and tostring(line.message):find(text, 1, true) then return true end
@@ -68,7 +109,7 @@ local cooldowns = {
 }
 local env, K, ns = New(cooldowns)
 local cdm = env._cdm
-local idle = TargetChangeListeners(env)
+local Listens = Listening(K)
 C.Enable(env, K)
 env.RunTimers()
 local essential = ns.Mirror.Row("essential")
@@ -127,6 +168,16 @@ assert(charged.recharging and not Shows(charged), "a shown recharge keeps the ic
 cdm.charges[CHARGED] = { current = 2, max = 2 }
 env.FireEvent("SPELL_UPDATE_CHARGES")
 assert(not charged.recharging and Shows(charged), "the debuff's time shows once every charge is back")
+local chargeDuration = env.C_Spell.GetSpellChargeDuration
+env.C_Spell.GetSpellChargeDuration = function() return nil end
+cdm.charges[CHARGED] = { current = 1, max = 2 }
+env.FireEvent("SPELL_UPDATE_CHARGES")
+assert(charged.recharging and Shows(charged), "a recharge with no duration to draw leaves the debuff's time up")
+env.C_Spell.GetSpellChargeDuration = chargeDuration
+env.FireEvent("SPELL_UPDATE_CHARGES")
+assert(not Shows(charged), "and takes the icon once its duration draws")
+cdm.charges[CHARGED] = { current = 2, max = 2 }
+env.FireEvent("SPELL_UPDATE_CHARGES")
 K.Options.Write("Cooldowns", "rules.chargeTimer", "")
 
 -- A new target's debuffs arrive with the target change, not with a UNIT_AURA.
@@ -173,14 +224,31 @@ assert(moonfire.entry.spellID == MOONFIRE and Shows(moonfire), "Moonfire takes t
 -- The switch and the module stop all of it.
 K.Options.Write("Cooldowns", "essential.debuffTimers", false)
 assert(not Shows(moonfire) and Layer(env, moonfire).container._enabled == false, "Debuff timers off stops the essential row's layers")
-assert(TargetChangeListeners(env) == idle + 1, "the utility row still listens for the target")
+assert(Listens(), "the utility row still listens for the target")
 K.Options.Write("Cooldowns", "utility.debuffTimers", false)
-assert(TargetChangeListeners(env) == idle, "with both rows off nothing listens for the target")
+assert(not Listens(), "with both rows off nothing listens for the target")
 K.Options.Write("Cooldowns", "essential.debuffTimers", true)
 K.Options.Write("Cooldowns", "utility.debuffTimers", true)
 assert(Shows(moonfire), "switching it back on shows the timer again")
 K.Options.Write("Cooldowns", "utility.onlyCooling", true)
 assert(Layer(env, Icon(ns.Mirror.Row("utility"), BASH)).container._enabled == false, "an Only while cooling row shows no debuff timers")
+
+-- Switching both rows off while auras are secret hides every timer and drops the target listener at once; the
+-- containers are disabled once auras are readable.
+K.Options.Write("Cooldowns", "utility.onlyCooling", false)
+cdm.secretAuras = true
+env.SetCombat(true)
+K.Options.Write("Cooldowns", "essential.debuffTimers", false)
+K.Options.Write("Cooldowns", "utility.debuffTimers", false)
+assert(not Shows(moonfire) and Layer(env, moonfire).gate:GetAlpha() == 0, "switching off while auras are secret hides the timer at once")
+assert(Layer(env, moonfire).container._enabled == true, "and leaves the container to auras being readable")
+assert(not Listens(), "but nothing listens for the target")
+cdm.secretAuras = false
+env.SetCombat(false)
+assert(Layer(env, moonfire).container._enabled == false, "the container is disabled once auras are readable")
+K.Options.Write("Cooldowns", "essential.debuffTimers", true)
+K.Options.Write("Cooldowns", "utility.debuffTimers", true)
+assert(Shows(moonfire), "and switching back on shows the timer again")
 
 -- A stop while auras are secret hides every timer at once and finishes its cleanup once they are readable.
 cdm.secretAuras = true
@@ -193,7 +261,7 @@ env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 for _, c in ipairs(env._slotContainers) do
 	assert(c._enabled == false, "and disables every layer once auras are readable")
 end
-assert(TargetChangeListeners(env) == idle, "and nothing listens for the target")
+assert(not Listens(), "and nothing listens for the target")
 K.Modules.Enable("Cooldowns")
 env.RunTimers()
 assert(Shows(moonfire), "starting again brings the timers back")
@@ -201,33 +269,53 @@ K.Modules.Disable("Cooldowns")
 for _, c in ipairs(env._slotContainers) do
 	assert(c._enabled == false, "disabling the module stops every layer")
 end
-assert(TargetChangeListeners(env) == idle, "and nothing listens for the target")
+assert(not Listens(), "and nothing listens for the target")
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 
--- A refused engine call stops the debuff timers and leaves the cooldown row running.
-local broken, K2, ns2 = New({ [11] = MOONFIRE_ENTRY, [12] = { spellID = SWARM, category = E } }, function(e)
-	local create = e.CreateFrame
-	e.CreateFrame = function(kind, ...)
-		local frame = create(kind, ...)
-		if kind == "AuraContainer" then
-			local add = frame.AddAuraSlot
-			frame.AddAuraSlot = function(self, key, filter, options)
-				if options.candidateFilters.includeSpellIDs[MOONFIRE] then error("aura slot refused") end
-				return add(self, key, filter, options)
-			end
-		end
-		return frame
-	end
-end)
-local brokenIdle = TargetChangeListeners(broken)
-C.Enable(broken, K2)
-broken.RunTimers()
-local row = ns2.Mirror.Row("essential")
-assert(row.count == 2 and row.icons[1].entry and row.icons[2].entry, "the cooldown row still shows every spell")
-Slots.Set(broken, "target", { { id = SWARM, harmful = true, start = broken._time, duration = 12 }, { id = MOONFIRE, harmful = true, start = broken._time, duration = 12 } })
-assert(not Showing(broken, row.icons[1]) and not Showing(broken, row.icons[2]), "and no debuff timer shows")
-assert(Logged(broken, "debuff timers stopped after an error"), "the devlog says why")
-assert(TargetChangeListeners(broken) == brokenIdle, "nothing is left listening for the target")
-assert(#broken._errors == 0 and K2.ErrorCount() == 0, tostring(broken._errors[1]))
+-- A refused engine call stops the debuff timers, retries a refused disable and leaves the cooldown row running.
+local TWO = { [11] = MOONFIRE_ENTRY, [12] = { spellID = SWARM, category = E } }
+local BOTH = { { id = SWARM, harmful = true, duration = 12 }, { id = MOONFIRE, harmful = true, duration = 12 } }
+
+local function Refused(name, spell, method, times)
+	local e, k, n = New(TWO, Refusing(spell, method, times))
+	local listens = Listening(k)
+	C.Enable(e, k)
+	e.RunTimers()
+	local row = n.Mirror.Row("essential")
+	for _, aura in ipairs(BOTH) do aura.start = e._time end
+	return { env = e, K = k, row = row, Listens = listens, name = name, Slots = function() Slots.Set(e, "target", BOTH) end }
+end
+
+local function Stopped(case)
+	local e, row = case.env, case.row
+	assert(row.count == 2 and row.icons[1].entry and row.icons[2].entry, case.name .. ": the cooldown row still shows every spell")
+	case.Slots()
+	assert(not Showing(e, row.icons[1]) and not Showing(e, row.icons[2]), case.name .. ": no debuff timer shows")
+	assert(Logged(e, "debuff timers stopped after an error"), case.name .. ": the devlog says why")
+	assert(not case.Listens(), case.name .. ": nothing is left listening for the target")
+	assert(#e._errors == 0 and case.K.ErrorCount() == 0, case.name .. ": " .. tostring(e._errors[1]))
+end
+
+Stopped(Refused("a refused slot", MOONFIRE, "AddAuraSlot", 1))
+
+local disable = Refused("a refused disable", SWARM, "SetEnabled", 2)
+disable.Slots()
+assert(Showing(disable.env, disable.row.icons[2]), "a refused disable: Insect Swarm's timer shows first")
+disable.K.Options.Write("Cooldowns", "essential.debuffTimers", false)
+assert(Layer(disable.env, disable.row.icons[2]).container._enabled == true, "a container that refuses its disable twice stays enabled for now")
+disable.env.FireEvent("PLAYER_REGEN_ENABLED")
+for _, c in ipairs(disable.env._slotContainers) do
+	assert(c._enabled == false, "and is disabled on the next try")
+end
+Stopped(disable)
+
+local refresh = Refused("a refused target reread", MOONFIRE, "UpdateAllAuras", 1)
+refresh.Slots()
+assert(Showing(refresh.env, refresh.row.icons[1]), "a refused target reread: Moonfire's timer shows first")
+refresh.env.SetTarget(true)
+for _, c in ipairs(refresh.env._slotContainers) do
+	assert(c._enabled == false, "a refused target reread disables every layer")
+end
+Stopped(refresh)
 
 print("ok: cooldown icons show the player's own debuff time on the target")

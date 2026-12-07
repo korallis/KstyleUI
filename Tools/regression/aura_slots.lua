@@ -19,8 +19,9 @@
 --   Slots.Readings(env)                                  -- C_UnitAuras.GetUnitAuraBySpellID answers from the slots' auras
 --   Slots.Deliver(env, "party2", { { id = 10060, start = env._now, duration = 30 } })   -- Set, then UNIT_AURA as the client fires it
 --
--- SetAuraSlotEnabled(key, false) stops a slot reading auras and clears its aura at once
--- (Blizzard_AuraContainerSlots.lua:55-66, 216-222). SetAuraSlotCandidateFilters(key, filters) replaces its candidate
+-- SetAuraSlotEnabled(key, false) stops a slot reading auras and clears its aura at once, and does nothing when the slot
+-- is already in the state asked for (Blizzard_AuraContainerSlots.lua:55-68, 216-222); enabling feeds at once, where
+-- the client rebuilds at its next update. SetAuraSlotCandidateFilters(key, filters) replaces its candidate
 -- filters and reads the unit's auras again only at the container's next update, so the slot keeps the aura it has
 -- until then (Blizzard_CustomAuraContainer.lua:470-478, a full rebuild marked dirty and run on the next visible
 -- update, Blizzard_ManagedAuraContainer.lua:63-65, 98-105); W.Tick runs that update. SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
@@ -314,7 +315,9 @@ function Slots.Install(env)
 		end
 		function c.UpdateAllAuras(self) Slots.Feed(env, self) end
 		function c.SetAuraSlotEnabled(self, key, on)
-			self._slots[key].disabled = not on
+			local slot = self._slots[key]
+			if (slot.disabled == true) == not on then return end
+			slot.disabled = not on
 			Slots.Feed(env, self)
 		end
 		function c.SetAuraSlotCandidateFilters(self, key, candidates)

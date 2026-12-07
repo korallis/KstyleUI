@@ -329,12 +329,13 @@ local function Charges(icon)
 				if getter then
 					local okDuration, duration = pcall(getter, spell)
 					if okDuration and Present(duration) then
-						pcall(icon.SetChargeCooldownFromDuration, icon, duration)
+						icon.rechargeTimed = pcall(icon.SetChargeCooldownFromDuration, icon, duration)
 						icon.cooldownsRow:Recharge(icon)
-						Uptime.Gate(icon)
 					else
+						icon.rechargeTimed = false
 						icon:ClearChargeCooldown()
 					end
+					Uptime.Gate(icon)
 				end
 				return
 			end

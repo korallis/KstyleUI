@@ -16,8 +16,8 @@ local SWIPE_ALPHA = 0.65
 local EMPTY = Rules.EMPTY
 
 local layers, holders, waiting = {}, {}, {}
-local listening, available = false, true
-local Live
+local listening, thawing, available = false, false, true
+local Live, Broken
 
 local function Spells(entry)
 	local ids, list = {}, {}
@@ -48,7 +48,7 @@ local function Current(layer)
 end
 
 local function Covered(icon)
-	return icon.onCooldown and icon.coolingTrusted or icon.recharging and (icon.rechargeNumbers or icon.rechargeSwipe)
+	return icon.onCooldown and icon.coolingTrusted or icon.recharging and icon.rechargeTimed and (icon.rechargeNumbers or icon.rechargeSwipe)
 end
 
 function Uptime.Gate(icon)
@@ -63,13 +63,18 @@ end
 
 local function OnTarget()
 	for _, layer in pairs(layers) do
-		if Current(layer) and layer.gate:IsVisible() then layer.container:UpdateAllAuras() end
+		if available and Current(layer) and layer.gate:IsVisible() then
+			local ok, err = pcall(layer.container.UpdateAllAuras, layer.container)
+			if not ok then Broken(err) end
+		end
 	end
 end
 
 local function Relisten()
 	local on = false
-	for _, layer in pairs(layers) do on = on or layer.on end
+	if available then
+		for _, layer in pairs(layers) do on = on or layer.on and layer.icon.uptimeWant ~= nil end
+	end
 	if on == listening then return end
 	listening = on
 	if on then
@@ -81,26 +86,43 @@ end
 
 local Thaw
 
+local function Defer()
+	if thawing then return end
+	thawing = true
+	K.Events.Register(OWNER, "PLAYER_REGEN_ENABLED", Thaw)
+	K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
+end
+
 local function Wait(row, icon)
-	if next(waiting) == nil then
-		K.Events.Register(OWNER, "PLAYER_REGEN_ENABLED", Thaw)
-		K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", Thaw)
-	end
+	Defer()
 	waiting[icon] = row
 end
 
-local function Broken(err)
+local function Release()
+	if Auras.Secret() then
+		Defer()
+		return
+	end
+	local refused = false
+	for _, layer in pairs(layers) do
+		if pcall(layer.container.SetEnabled, layer.container, false) then
+			layer.on = false
+		else
+			refused = true
+		end
+	end
+	if refused then Defer() end
+	Relisten()
+end
+
+function Broken(err)
 	available = false
 	ns.LogOnce("uptime-error", "debuff timers stopped after an error: " .. tostring(err))
 	for _, layer in pairs(layers) do
 		layer.shown = false
 		layer.gate:SetAlpha(0)
-		if layer.on then
-			layer.on = false
-			pcall(layer.container.SetEnabled, layer.container, false)
-		end
 	end
-	Relisten()
+	Release()
 end
 
 local function Holder(icon)
@@ -180,9 +202,10 @@ local function Apply(row, icon, key, ids)
 		Rekey(layer, ids)
 	end
 	layer.key = key
-	if layer.on ~= (key ~= nil) then
-		layer.on = key ~= nil
-		layer.container:SetEnabled(layer.on)
+	local on = key ~= nil
+	if layer.on ~= on then
+		layer.container:SetEnabled(on)
+		layer.on = on
 		Relisten()
 	end
 	if not layer.styled then Style(row, icon, layer) end
@@ -195,6 +218,7 @@ end
 
 function Uptime.Sync(row, icon)
 	local key, ids = Wanted(row, icon)
+	local was = icon.uptimeWant
 	icon.uptimeWant = key
 	local layer = layers[icon]
 	local owed
@@ -210,6 +234,7 @@ function Uptime.Sync(row, icon)
 			Guarded(Apply, row, icon, key, ids)
 		end
 	end
+	if was ~= key then Relisten() end
 	Uptime.Gate(icon)
 end
 
@@ -231,10 +256,15 @@ end
 
 function Thaw()
 	if Auras.Secret() then return end
+	thawing = false
 	K.Events.Unregister(OWNER, "PLAYER_REGEN_ENABLED")
 	K.Events.Unregister(OWNER, "ADDON_RESTRICTION_STATE_CHANGED")
 	local work = waiting
 	waiting = {}
+	if not available then
+		Release()
+		return
+	end
 	for icon, row in pairs(work) do Uptime.Sync(row, icon) end
 end
 
