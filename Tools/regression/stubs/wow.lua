@@ -1122,6 +1122,23 @@ function Object:GetFont()
 	end
 end
 
+-- A Font refuses a secret colour from addon code and needs red, green and blue numbers; a FontString takes secrets
+-- (SimpleFontAPIDocumentation.lua:298 and SimpleFontStringAPIDocumentation.lua:675 at Forever 9dc84f0).
+function Object:SetTextColor(...)
+	if self._type == "Font" then
+		for i = 1, select("#", ...) do
+			if secretValues[(select(i, ...))] then
+				error("Font:SetTextColor(): secret values are not allowed from addon code", 2)
+			end
+		end
+		local r, g, b = ...
+		if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+			error("Font:SetTextColor(): colorR, colorG and colorB must be numbers", 2)
+		end
+	end
+	self._state.TextColor = pack(...)
+end
+
 -- A texture's masks, in the order AddMaskTexture added them.
 function Object:AddMaskTexture(mask)
 	self._masks = self._masks or {}
@@ -1509,6 +1526,27 @@ function Stubs.NewEnv(opts)
 			env[name] = font
 		end
 		return font
+	end
+
+	-- ModelFontFamilies() gives the client CreateFontFamily: a Font that answers GetFontObjectForAlphabet with its member
+	-- for that alphabet and GetFont with its roman member's face. The client picks the member from the alphabet of the
+	-- text it draws. Call it in a test's setup: the kit looks for CreateFontFamily once, when it loads.
+	function env.ModelFontFamilies()
+		function env.CreateFontFamily(name, members)
+			local family = env.CreateFont(name)
+			local byAlphabet = {}
+			for _, member in ipairs(members) do
+				local font = env.CreateFont()
+				font:SetFont(member.file, member.height, member.flags)
+				byAlphabet[member.alphabet] = font
+			end
+			rawset(family, "_members", byAlphabet)
+			rawset(family, "GetFontObjectForAlphabet", function(self, alphabet)
+				return byAlphabet[alphabet] or self
+			end)
+			family:SetFont(byAlphabet.roman:GetFont())
+			return family
+		end
 	end
 
 	function env.FireEvent(event, ...)
