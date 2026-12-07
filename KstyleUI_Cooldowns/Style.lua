@@ -7,6 +7,8 @@ local Tokens, Widgets = K.Tokens, K.Widgets
 local Style = {}
 ns.Style = Style
 
+Style.QUIET = 0.65
+
 local COUNT_INSET, COUNT_CLEAR = 3, 1
 
 Style.CHIP_LEVEL = 6
@@ -166,14 +168,16 @@ local function Custom()
 	return current.accent == "custom" and current.accentR ~= nil
 end
 
+function Style.CustomAccent()
+	if Custom() then return ns.Settings.Accent() end
+end
+
 function Style.GlowColor(icon)
 	local tint = icon.glowTint
 	if tint then
 		icon.readyGlow:SetColorRGB(tint[1], tint[2], tint[3])
-	elseif Custom() then
-		icon.readyGlow:SetColorRGB(ns.Settings.Accent())
 	else
-		icon.readyGlow:SetColorRGB()
+		icon.readyGlow:SetColorRGB(Style.CustomAccent())
 	end
 end
 
@@ -191,7 +195,7 @@ local function AfterPaint(icon)
 	icon:StyleCooldown(icon.onCooldown == true)
 	if usable and icon.onCooldown and (icon.opts.quietCooldown or icon.greyWhileCooling) then
 		local tint = icon.tint
-		local brightness = icon.opts.quietCooldown and 0.65 or 1
+		local brightness = icon.opts.quietCooldown and Style.QUIET or 1
 		Widgets.ShadeButton(icon, brightness * tint[1], brightness * tint[2], brightness * tint[3], icon.greyWhileCooling)
 	end
 	if not icon.usable and icon.inactiveShade == "colour" then

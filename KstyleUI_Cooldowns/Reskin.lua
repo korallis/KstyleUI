@@ -48,6 +48,127 @@ local function Text(text, font, size, outline, role, shown)
 	end
 end
 
+local function Fade(region, shown)
+	if type(region) ~= "table" or type(region.SetAlpha) ~= "function" then return end
+	local side = K.Safe.Side(region)
+	if shown == false and not side.faded then
+		side.faded = true
+		region:SetAlpha(0)
+	elseif shown ~= false and side.faded then
+		side.faded = nil
+		region:SetAlpha(1)
+	end
+end
+
+local function Reverse(bar, reverse)
+	local side = K.Safe.Side(bar)
+	if (side.reversed or false) ~= reverse then
+		side.reversed = reverse or nil
+		bar:SetReverseFill(reverse)
+	end
+end
+
+local function Spell(item)
+	if type(item.GetSpellID) ~= "function" then return nil end
+	local ok, spell = pcall(item.GetSpellID, item)
+	return ok and spell or nil
+end
+
+local DIM_COLOURS = { "ITEM_NOT_USABLE_COLOR", "ITEM_NOT_ENOUGH_MANA_COLOR" }
+
+local function Constant(key)
+	local constants = CooldownViewerConstants
+	local colour = type(constants) == "table" and constants[key]
+	return type(colour) == "table" and colour or nil
+end
+
+local function Plain(r, g, b)
+	return not (ns.IsSecret(r) or ns.IsSecret(g) or ns.IsSecret(b)) and type(r) == "number" and type(g) == "number" and type(b) == "number"
+end
+
+local function Dimmed(state)
+	if not Plain(state.r, state.g, state.b) then return false end
+	for _, key in ipairs(DIM_COLOURS) do
+		local colour = Constant(key)
+		if colour and colour.r == state.r and colour.g == state.g and colour.b == state.b then return true end
+	end
+	return false
+end
+
+local function Cooling(item)
+	local cooling = item.isOnActualCooldown
+	if ns.IsSecret(cooling) then return nil end
+	return cooling == true
+end
+
+local function Tint(icon, state, tinted, r, g, b, a)
+	state.busy, state.tinted = true, tinted or nil
+	icon:SetVertexColor(r, g, b, a)
+	state.busy = nil
+end
+
+local function Paint(item, group, state)
+	local cfg, r, g, b, a = Settings.current[group], state.r, state.g, state.b, state.a
+	local tinted, dimmed, usable = false, Dimmed(state), Constant("ITEM_USABLE_COLOR")
+	if active[group] and dimmed and not cfg.usable and usable then
+		r, g, b, a, dimmed, tinted = usable.r, usable.g, usable.b, usable.a, false, true
+	end
+	if active[group] and Settings.current.quietCooldown and not dimmed and Cooling(item) and Plain(r, g, b) then
+		r, g, b, tinted = r * Style.QUIET, g * Style.QUIET, b * Style.QUIET, true
+	end
+	if tinted or state.tinted then Tint(item.Icon, state, tinted, r, g, b, a) end
+end
+
+local function ReadyColour(item)
+	local rule = Rules.ForSpell(Spell(item))
+	if rule.glow then return Rules.Colour(rule.glow, "glow") end
+	return Style.CustomAccent()
+end
+
+local function Ready(item, group, state)
+	local cfg = Settings.current[group]
+	local ready = active[group] and cfg.readyGlow and Cooling(item) == false and not (cfg.usable and Dimmed(state))
+	if ready then
+		Style.Glow(K.Safe.Side(item), item, "ready", true, ReadyColour(item))
+	else
+		Style.Glow(K.Safe.Side(item), item, "ready", false)
+	end
+end
+
+local function GcdOnly(item)
+	local onGCD = item.isOnGCD
+	return not ns.IsSecret(onGCD) and onGCD == true and item.cooldownShowSwipe == true and item.cooldownUseAuraDisplayTime ~= true
+end
+
+local function Follow(item)
+	local group = watchedItems[item]
+	if not (active[group] and Settings.COOLDOWN_GROUPS[group]) then return end
+	local cfg = Settings.current[group]
+	Fade(item.Cooldown, cfg.gcd or not GcdOnly(item))
+	Fade(item.SpellActivationAlert, cfg.procGlow)
+	local state = IsTexture(item.Icon) and K.Safe.Side(item.Icon).vertexColour
+	if state then
+		Paint(item, group, state)
+		Ready(item, group, state)
+	end
+end
+
+local function WatchColour(item, group)
+	local icon = item.Icon
+	local side = K.Safe.Side(icon)
+	if side.vertexColour then return end
+	local r, g, b, a = icon:GetVertexColor()
+	local state = { r = r, g = g, b = b, a = a }
+	side.vertexColour = state
+	hooksecurefunc(icon, "SetVertexColor", function(_, red, green, blue, alpha)
+		if state.busy then return end
+		state.r, state.g, state.b, state.a, state.tinted = red, green, blue, alpha, nil
+		if not active[group] then return end
+		Paint(item, group, state)
+		Ready(item, group, state)
+	end)
+end
+
 local function Native(text, item, moved, x, y)
 	if type(text) ~= "table" or type(text.GetPoint) ~= "function" or not Widgets.MayMove(item) then return false end
 	local side = K.Safe.Side(text)
@@ -74,12 +195,6 @@ local function Native(text, item, moved, x, y)
 	text:SetJustifyH(base.justify)
 	if not moved then side.base = nil end
 	return moved
-end
-
-local function Spell(item)
-	if type(item.GetSpellID) ~= "function" then return nil end
-	local ok, spell = pcall(item.GetSpellID, item)
-	return ok and spell or nil
 end
 
 function Reskin.Buff(item)
@@ -160,6 +275,15 @@ local function Toggle(cooldown, group, method, key, off, native)
 	state.disabled = disabled
 end
 
+local function Release(region, method)
+	local state = type(region) == "table" and K.Safe.Side(region)[method]
+	if state and state.disabled then
+		state.busy, state.disabled = true, nil
+		region[method](region, state.native)
+		state.busy = nil
+	end
+end
+
 local function SkinIcon(group, item)
 	local cfg, current, rule = Settings.current[group], Settings.current, Rules.ForSpell(Spell(item))
 	local scale = ItemScale(item)
@@ -219,6 +343,11 @@ local function SkinIcon(group, item)
 	Text(applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, shown)
 	Native(applications, item, x ~= 0 or y ~= 0, x, y)
 	if group == "buffs" then Reskin.Buff(item) end
+	if Settings.COOLDOWN_GROUPS[group] and IsTexture(icon) then
+		Toggle(icon, group, "SetDesaturated", "desaturate", false, type(icon.IsDesaturated) == "function" and icon:IsDesaturated())
+		WatchColour(item, group)
+		Follow(item)
+	end
 end
 
 local function SkinBar(item)
@@ -227,6 +356,16 @@ local function SkinBar(item)
 	NativeBar.Keep(item)
 	local height = Widgets.Snap(item, cfg.height / Widgets.ScaleFactor(item))
 	item:SetHeight(height)
+	local frame = item.Icon
+	if type(frame) == "table" and IsTexture(frame.Icon) then
+		frame:SetWidth(height)
+		frame:SetHeight(height)
+		Skin.Strip(frame, { keep = Keep(frame.Icon) })
+		Crop(frame.Icon, cfg.iconZoom)
+		Outset(Skin.Backdrop(frame, { shape = "tile", fill = "buttonFill", inset = -ICON_OUTSET / scale }), ICON_OUTSET / scale)
+		Text(frame.Applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, ((cfg.showCount or rule.count) and not rule.noCount) == true)
+		Fade(frame, cfg.icon ~= false)
+	end
 	local bar = item.Bar
 	if type(bar) == "table" and type(bar.GetStatusBarTexture) == "function" then
 		bar:SetHeight(math.max(1, height - 2 * Widgets.Border(bar)))
@@ -238,19 +377,13 @@ local function SkinBar(item)
 		bar:SetStatusBarTexture(cfg.texture)
 		Text(bar.Name, current.nameFont, cfg.nameSize / scale, current.nameOutline, "body")
 		Text(bar.Duration, current.timerFont, cfg.timerSize / scale, current.timerOutline, "timer")
+		Fade(bar.Name, cfg.name ~= false)
+		Fade(bar.Duration, cfg.timer ~= false)
+		Reverse(bar, cfg.reverse == true)
 		local line = cfg.line == true and NativeBar.Fits(item, bar, height)
 		local r, g, b, a = Settings.BarColor()
 		bar:SetStatusBarColor(r, g, b, line and 1 or a)
-		NativeBar.Line(item, bar, line)
-	end
-	local frame = item.Icon
-	if type(frame) == "table" and IsTexture(frame.Icon) then
-		frame:SetWidth(height)
-		frame:SetHeight(height)
-		Skin.Strip(frame, { keep = Keep(frame.Icon) })
-		Crop(frame.Icon, cfg.iconZoom)
-		Outset(Skin.Backdrop(frame, { shape = "tile", fill = "buttonFill", inset = -ICON_OUTSET / scale }), ICON_OUTSET / scale)
-		Text(frame.Applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, ((cfg.showCount or rule.count) and not rule.noCount) == true)
+		NativeBar.Line(item, bar, line, cfg.icon == false)
 	end
 end
 
@@ -265,6 +398,9 @@ function Reskin.Item(group, item)
 	if not watchedItems[item] then
 		for _, method in ipairs({ "SetScale", "OnCooldownIDSet", "SetBarContent" }) do
 			if type(item[method]) == "function" then hooksecurefunc(item, method, Reskinned) end
+		end
+		for _, method in ipairs({ "RefreshSpellCooldownInfo", "RefreshOverlayGlow" }) do
+			if type(item[method]) == "function" then hooksecurefunc(item, method, Follow) end
 		end
 	end
 	watchedItems[item] = group
@@ -340,12 +476,20 @@ local function Restore(_, item)
 	Native(countdown, item, false, 0, 0)
 	Native(type(item.ChargeCount) == "table" and item.ChargeCount.Current, item, false, 0, 0)
 	Native(applications, item, false, 0, 0)
-	local state = type(cooldown) == "table" and K.Safe.Side(cooldown).SetDrawEdge
-	if state and state.disabled then
-		state.busy, state.disabled = true, nil
-		cooldown:SetDrawEdge(state.native)
-		state.busy = nil
+	local bar = item.Bar
+	if type(bar) == "table" and type(bar.SetReverseFill) == "function" then
+		Fade(item.Icon, true)
+		Fade(bar.Name, true)
+		Fade(bar.Duration, true)
+		Reverse(bar, false)
 	end
+	Release(cooldown, "SetDrawEdge")
+	Release(item.Icon, "SetDesaturated")
+	Style.Glow(side, item, "ready", false)
+	local colour = IsTexture(item.Icon) and K.Safe.Side(item.Icon).vertexColour
+	if colour and colour.tinted then Tint(item.Icon, colour, false, colour.r, colour.g, colour.b, colour.a) end
+	Fade(cooldown, true)
+	Fade(item.SpellActivationAlert, true)
 end
 
 function Reskin.Stop()

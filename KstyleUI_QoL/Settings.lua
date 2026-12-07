@@ -185,6 +185,8 @@ function ns.Schema()
 	local combatOff, talentOff, durabilityOff, crossOff, ringOff, logOff = when("combatAlert"), when("talentAlert"), when("durabilityAlert"), when("crosshair"), when("cursorRing"), when("autoLog")
 	local castOff, gcdOff, statsOff, skipOff = when("castRing"), when("gcdRing"), when("stats"), when("skipCinematics")
 	local moveOff, distanceOff = when("moveAlert"), when("rangeText")
+	local function enterOff(s) return combatOff(s) or s.combatAlertOn == "leave" end
+	local function leaveOff(s) return combatOff(s) or s.combatAlertOn == "enter" end
 	local sounds = { { value = "none", label = L["None"] }, { value = "warning", label = L["Raid warning"] }, { value = "ready", label = L["Ready check"] } }
 	local function rangeOff(s) return crossOff(s) or not s.crosshairRange end
 	local function barOff(s) return moveOff(s) or s.moveMode ~= "bar" end
@@ -242,12 +244,12 @@ function ns.Schema()
 		{ type = "dropdown", key = "combatAlertOn", label = L["Show on"], help = L["Show the alert as you enter combat, as you leave it, or both."], options = {
 			{ value = "both", label = L["Both"] }, { value = "enter", label = L["Entering"] }, { value = "leave", label = L["Leaving"] },
 		}, disableWhen = combatOff },
-		{ type = "text", key = "combatEnterText", label = L["Entering text"], help = L["Blank shows +Combat."], maxLetters = 40, disableWhen = combatOff },
-		{ type = "color", key = "combatEnterColor", label = L["Entering colour"], help = L["The colour of the alert as you enter combat."], disableWhen = function(s) return combatOff(s) or s.combatEnterClass end },
-		{ type = "toggle", key = "combatEnterClass", label = L["Entering in class colour"], help = L["Use your class colour as you enter combat."], disableWhen = combatOff },
-		{ type = "text", key = "combatLeaveText", label = L["Leaving text"], help = L["Blank shows -Combat."], maxLetters = 40, disableWhen = combatOff },
-		{ type = "color", key = "combatLeaveColor", label = L["Leaving colour"], help = L["The colour of the alert as you leave combat."], disableWhen = function(s) return combatOff(s) or s.combatLeaveClass end },
-		{ type = "toggle", key = "combatLeaveClass", label = L["Leaving in class colour"], help = L["Use your class colour as you leave combat."], disableWhen = combatOff },
+		{ type = "text", key = "combatEnterText", label = L["Entering text"], help = L["Blank shows +Combat."], maxLetters = 40, disableWhen = enterOff },
+		{ type = "color", key = "combatEnterColor", label = L["Entering colour"], help = L["The colour of the alert as you enter combat."], disableWhen = function(s) return enterOff(s) or s.combatEnterClass end },
+		{ type = "toggle", key = "combatEnterClass", label = L["Entering in class colour"], help = L["Use your class colour as you enter combat."], disableWhen = enterOff },
+		{ type = "text", key = "combatLeaveText", label = L["Leaving text"], help = L["Blank shows -Combat."], maxLetters = 40, disableWhen = leaveOff },
+		{ type = "color", key = "combatLeaveColor", label = L["Leaving colour"], help = L["The colour of the alert as you leave combat."], disableWhen = function(s) return leaveOff(s) or s.combatLeaveClass end },
+		{ type = "toggle", key = "combatLeaveClass", label = L["Leaving in class colour"], help = L["Use your class colour as you leave combat."], disableWhen = leaveOff },
 		{ type = "toggle", key = "talentAlert", label = L["Unspent talents alert"], help = L["Show text out of combat while you have talent points to spend."], disableWhen = isOff },
 		{ type = "text", key = "talentText", label = L["Talent alert text"], help = L["Blank shows Unspent talent points."], maxLetters = 40, disableWhen = talentOff },
 		{ type = "color", key = "talentColor", label = L["Talent alert colour"], help = L["The colour of the unspent talents alert."], disableWhen = function(s) return talentOff(s) or s.talentClass end },

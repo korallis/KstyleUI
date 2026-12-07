@@ -1,4 +1,4 @@
--- test-cooldowns-bars-line-fontscale.lua: Thin-line bars' room check measures the name and the time at the size they are drawn, after the interface font scale: KstyleUI's own bars from the settings (Settings.BarLine), Blizzard's restyled bars from the font each text Blizzard shows really holds, in the item's own units (Codex's two probes: KstyleUI's name off with a 24-unit name font Blizzard still shows, and the viewer at 150%). With 18-unit bars and 10-unit text, the line and its text fit at 100% and the bars draw lines, on KstyleUI's own bars and on Blizzard's restyled ones; at 130% the text is 13 units, past the slot's room, so both keep the square bar, and back at 100% both draw lines again. 11-unit text in 18-unit bars fits at 100% only; Birg's own 8-unit caption in its 22-unit bars fits up to 130%.
+-- test-cooldowns-bars-line-fontscale.lua: Thin-line bars' room check measures the name and the time at the size they are drawn, after the interface font scale: KstyleUI's own bars from the settings (Settings.BarLine), Blizzard's restyled bars from the font each text Blizzard shows really holds, in the item's own units (Codex's two probes: a 24-unit name font while Blizzard's bar shows its name, and the viewer at 150%; KstyleUI's Name off fades Blizzard's name, and a faded name takes no room). With 18-unit bars and 10-unit text, the line and its text fit at 100% and the bars draw lines, on KstyleUI's own bars and on Blizzard's restyled ones; at 130% the text is 13 units, past the slot's room, so both keep the square bar, and back at 100% both draw lines again. 11-unit text in 18-unit bars fits at 100% only; Birg's own 8-unit caption in its 22-unit bars fits up to 130%.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Common = dofile("Tools/render/scenes/_common.lua")
 local F = dofile("Tools/regression/editmode_fake.lua")
@@ -81,7 +81,8 @@ Scale(renv, RK, 1)
 assert(ReskinLines() == 2, "restyled bars: back at 100% the lines come back")
 
 -- Blizzard's bars measure the text they really draw, in the item's own units. Fits(): every bar with the line on has a
--- lane under it (the slot less the line and the gap) at least as tall as the font of each text Blizzard shows.
+-- lane under it (the slot less the line and the gap) at least as tall as the font of each text Blizzard shows and
+-- KstyleUI has not faded.
 local function Fits()
 	for _, item in ipairs(viewer._items) do
 		local bar = item.Bar
@@ -89,7 +90,7 @@ local function Fits()
 		local lane = item:GetHeight() - bar:GetHeight() + gapY
 		for _, text in ipairs({ bar.Name, bar.Duration }) do
 			local _, size = text:GetFont()
-			if text:IsShown() and size > lane + 1e-6 then return false end
+			if text:IsShown() and text:GetAlpha() > 0 and size > lane + 1e-6 then return false end
 		end
 	end
 	return true
@@ -100,20 +101,24 @@ local function Restyle()
 end
 assert(Fits(), "restyled bars: the 10-unit text sits in the lane under the line")
 
--- Codex's first probe: KstyleUI's own name off and a 24-unit name font. KstyleUI's name setting never reaches
--- Blizzard's bar, which still shows its name at Icon and Name, so the 24-unit name has no room: the square bar. With
--- Bar Content at Icon Only, Blizzard hides the name, only the 10-unit time draws, and the line has room again.
-RK.Options.Write("Cooldowns", "bars.name", false)
+-- Codex's first probe: a 24-unit name font. Blizzard's bar shows its name at Icon and Name, so the 24-unit name has
+-- no room: the square bar. KstyleUI's Name off fades Blizzard's name, which then takes no room, and only the 10-unit
+-- time draws under the line; Bar Content at Icon Only, where Blizzard hides the name itself, does the same.
 RK.Options.Write("Cooldowns", "bars.nameSize", 24)
 Restyle()
-assert(viewer._items[1].Bar.Name:IsShown() and ReskinLines() == 0, "restyled bars: Blizzard's name still shows, and 24 units of it has no room under the line")
+assert(viewer._items[1].Bar.Name:IsShown() and ReskinLines() == 0, "restyled bars: Blizzard's name shows, and 24 units of it has no room under the line")
+RK.Options.Write("Cooldowns", "bars.name", false)
+Restyle()
+assert(viewer._items[1].Bar.Name:GetAlpha() == 0 and ReskinLines() == 2 and Fits(), "restyled bars: with Name off the faded name takes no room, and the 10-unit time fits under the line")
+RK.Options.Write("Cooldowns", "bars.name", true)
+Restyle()
+assert(ReskinLines() == 0, "restyled bars: Name on again, the 24-unit name has no room")
 viewer:SetBarContent(C.BAR_CONTENT.IconOnly)
 renv.RunTimers()
 assert(not viewer._items[1].Bar.Name:IsShown() and ReskinLines() == 2 and Fits(), "restyled bars: with the name hidden by Icon Only, the 10-unit time fits under the line")
 viewer:SetBarContent(C.BAR_CONTENT.IconAndName)
 renv.RunTimers()
 assert(ReskinLines() == 0, "restyled bars: back at Icon and Name, the 24-unit name has no room again")
-RK.Options.Write("Cooldowns", "bars.name", true)
 RK.Options.Write("Cooldowns", "bars.nameSize", 10)
 Restyle()
 assert(ReskinLines() == 2 and Fits(), "restyled bars: the 10-unit name back, the lines come back")
