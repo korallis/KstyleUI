@@ -201,7 +201,7 @@ local function StopTimer(cb)
 	cb.frame:SetScript("OnUpdate", nil)
 end
 
-local StopRange, Who, Cues, Repaint, Fit, Tint
+local StopRange, Who, StyleWho, Cues, Repaint, Fit, Tint
 local casting = {}
 
 local function Release(cb)
@@ -426,6 +426,7 @@ local function Ink(cb, r, g, b)
 		Widgets.InkText(cb.text, r, g, b)
 	end
 	if cb.targetText then StyleTarget(cb) end
+	StyleWho(cb)
 end
 
 local function Reink(cb)
@@ -603,7 +604,7 @@ local function StyleLike(t, source)
 	t:SetShadowOffset(source:GetShadowOffset())
 end
 
-local function StyleWho(cb)
+function StyleWho(cb)
 	if cb.whoText then
 		StyleLike(cb.whoText, cb.text)
 		StyleLike(cb.youText, cb.text)
