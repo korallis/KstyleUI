@@ -79,8 +79,9 @@ local RESOLVED = { Text = true, FormattedText = true, Font = true, FontObject = 
 
 -- A spec's resolved option reads two more things as the game resolves them. A pooled frame keeps an alpha setter's last
 -- arguments from the unit it showed before (the range fade's SetAlphaFromBoolean beside your frame's SetAlpha), so the
--- line reads the alpha the frame ends with (its alpha= field) instead. The first-show replay (Widgets.Reanchor) passes a
--- point's offsets as nil where a plain SetPoint leaves them out, so a point drops its trailing nils.
+-- line reads the alpha the frame ends with (its alpha= field) instead, revealed where it is secret: the game draws the
+-- alpha a secret range check picks, it only hides it from Lua. The first-show replay (Widgets.Reanchor) passes a point's
+-- offsets as nil where a plain SetPoint leaves them out, so a point drops its trailing nils.
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local TEXT_AND_ALPHA = {}
 for field in pairs(RESOLVED) do TEXT_AND_ALPHA[field] = true end
@@ -126,11 +127,13 @@ local function Line(env, object, labels, resolved)
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Trimmed(point) or point, labels, 1) end
 	local text = object._type == "FontString"
 	local skip = text and (resolved and TEXT_AND_ALPHA or RESOLVED) or resolved and ALPHA_SETTERS or nil
+	local alpha = rawget(object, "_alpha")
+	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
 	local parts = {
 		Label(object, labels),
 		"scale=" .. Number(object._scale),
 		"size=" .. Value(env, rawget(object, "_width"), labels, 1) .. "x" .. Value(env, rawget(object, "_height"), labels, 1),
-		"alpha=" .. Value(env, rawget(object, "_alpha"), labels, 1),
+		"alpha=" .. Value(env, alpha, labels, 1),
 		"points=" .. concat(points, ","),
 		"state=" .. StateText(env, object._state, labels, skip),
 	}
