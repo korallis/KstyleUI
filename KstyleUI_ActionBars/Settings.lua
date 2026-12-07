@@ -871,6 +871,10 @@ function ns.CrestPieceRows()
 	}
 end
 
+local function RailSeatShown(settings)
+	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and K.HudStyle.Current() == "medallions" and settings.crest ~= false
+end
+
 local function EditOptions()
 	local out = {}
 	local labels = { L["Bar 1"], L["Bar 2"], L["Bar 3"], L["Bar 4"], L["Bar 5"], L["Bar 6"] }
@@ -914,13 +918,13 @@ function ns.Schema()
 		{ type = "toggle", key = "crestRailIcons", label = L["Spell icons on the rail"], help = L["Each medal shows its spell's icon in a ring of light and its tooltip on hover; off shows symbols."],
 			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end },
 		{ type = "dropdown", key = "crestRailSeat1", label = string.format(L["Rail seat %d"], 1), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat2", label = string.format(L["Rail seat %d"], 2), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat3", label = string.format(L["Rail seat %d"], 3), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat4", label = string.format(L["Rail seat %d"], 4), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "toggle", key = "crestEmber", label = L["Expiring ember"], help = L["Turns the last fifth of the crest's timer rings and cooldown sigils amber and the last twelfth red."] },
 		{ type = "note", label = L["Type /kb to hover a button and press a key to bind it. Save for your account or this character, or Discard your changes."] },
 		{ type = "header", label = L["Tray"], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },
