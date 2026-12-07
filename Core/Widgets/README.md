@@ -76,6 +76,8 @@ The kit registers the `Widgets` settings page with `Store.RegisterDefaults` and 
 | --- | --- |
 | `Track(widget) -> widget` | Adds `widget` to the restyle registry. `widget:Restyle()` runs on every restyle event. A failing `Restyle` is reported through `KstyleUI.Call` and the rest still run. |
 | `RestyleAll()` | Runs every tracked `Restyle`. |
+| `StyleRevision() -> number` | Counts the kit's theme and scale changes (`ThemeChanged`, which `HudStyleChanged` fires, and `ScaleChanged`). A restyle that leaves it alone changed neither. |
+| `StyleStamp(frame) -> string` | The style revision with `frame`'s effective scale. A frame that keeps the stamp it laid itself out at needs to lay out again only when the stamp moves; any other restyle only repaints it. The settings window's previews do this. |
 | `RestyleUnder(roots)` | Runs the `Restyle` of each tracked widget inside one of the frames in the set `roots` (`{ [frame] = true }`), found through `GetParent`. A widget is its own frame, or the `owner`, `holder`, `frame`, `bar` or `button` of a handle. A handle with none of these restyles too, to be safe. |
 | `FontString(parent, layer) -> FontString` | A font string in `layer` (default `OVERLAY`) that already has a font: a private copy of `GameFontHighlight` with no shadow. In the game, `SetText` on a font string with no font raises "Font not set" and stops the caller, so addon code makes every font string here and styles it after. `Tools/regression/test-fontstrings.lua` fails on any other `CreateFontString` call. |
 | `Cover(overlay, visual) -> placed` | Anchors `overlay` to `UIParent` exactly over `visual`'s screen rect, at the overlay's scale, and sizes it to match. It never anchors to `visual`: the game refuses to anchor a protected frame to a region, or to a frame whose anchors lead to one. Every shared secure overlay (Reload, the minimap's buttons, the data strip) uses it. While the overlay shows, a 0.1 second ticker re-places it when `visual`'s rect changes, out of combat only, and stops when the overlay hides. Returns `false`, and changes nothing, when `visual` has no rect yet. |
@@ -261,6 +263,8 @@ The body is the socket's `buttonFill`, its near-black edge line on corners three
 | Proc (`SetProc(true)`) | the edge line in `giltLit` | `buttonFill` | The gold proc glow breathes inside the rim: its inner glow and star, with the outer halo at 10%, because Lumen's proc glows inside the socket, never past it |
 | Selected (`SetSelected(true)`) | `accent` | `buttonFill` | |
 | Unusable (`SetUsable(false)` or `Disable()`) | `textDisabled` | Lifts three quarters of the way to `raised` | Desaturated at 45% brightness |
+
+The cooldown frame's `OnShow` marks the button cooling and `OnHide` marks it done, each with a repaint. A cooldown frame that hides on a button that was not cooling, as every one does when its button is built and hidden at load, repaints nothing (`test-widgets-buttons`).
 
 The icon's brightness and desaturation go through `Widgets.ShadeIcon(texture, r, g, b, desaturated)`, which sets the vertex colour and keeps the texture's alpha (a `nil` `desaturated` leaves the desaturation alone); the Cooldowns module uses it to grey a cooling icon.
 

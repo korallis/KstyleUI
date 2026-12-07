@@ -52,6 +52,10 @@ function Preview.Build(...)
 		return list
 	end
 
+	local function Glows()
+		return K.Store.Module(ns.MODULE).glowsInCombat ~= true or InCombatLockdown()
+	end
+
 	local function Fill(row, group, list, rule)
 		local cfg, current = row.cfg, Settings.current
 		local count = row:SetCount(#list)
@@ -75,7 +79,7 @@ function Preview.Build(...)
 			icon.missing = from == "items" and n == 1 and cfg.hideMissing or nil
 			if from == "items" and not cfg.itemCount then charges = nil end
 			icon:SetCount(not (charges == 0 and cfg.hideZero) and charges or nil)
-			local glows = not current.glowsInCombat or InCombatLockdown()
+			local glows = Glows()
 			Style.SetProc(icon, glows and cfg.procGlow and SAMPLE_PROC[from] and SAMPLE_PROC[from][n])
 			Style.SetReady(icon, glows and cooldownGroup and cfg.readyGlow and not sample)
 			if not cooldownGroup then
@@ -269,6 +273,7 @@ function Preview.Build(...)
 		end
 		frame.caption = Widgets.Text(frame, "caps", "text")
 		frame.Refresh = Refresh
+		frame.Model = function() return tostring(Glows()) end
 		frame.ApplySetting = ApplySetting
 		Refresh(frame)
 		return frame

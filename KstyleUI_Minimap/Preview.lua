@@ -91,6 +91,7 @@ function Preview.Build(...)
 		drawer.active, frame.column.drawer = true, drawer
 
 		frame.Refresh, frame.Restyle = Refresh, function(self) Refresh(self, true) end
+		frame.Model = function() return tostring(Settings.Get("clock.shown")) end
 		Widgets.Track(frame):Refresh()
 		return frame
 	end

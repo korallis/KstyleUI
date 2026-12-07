@@ -2312,11 +2312,23 @@ local function RestyleTexts()
 	end
 end
 
+local styleRevision = 0
+
+function Widgets.StyleRevision()
+	return styleRevision
+end
+
+function Widgets.StyleStamp(frame)
+	return styleRevision .. ":" .. tostring(frame:GetEffectiveScale())
+end
+
 ns.Callbacks.Register("ThemeChanged", SECTION, function()
+	styleRevision = styleRevision + 1
 	RestyleTexts()
 	Widgets.RestyleAll()
 end)
 ns.Callbacks.Register("ScaleChanged", SECTION, function()
+	styleRevision = styleRevision + 1
 	InvalidateScale()
 	RestyleTexts()
 	Widgets.RestyleAll()

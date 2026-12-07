@@ -1,4 +1,4 @@
--- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with (Tray statues lays only the statues, showing them before anchoring them so they draw), and, while switched off, hidden and let go of the row, so nothing the row does reaches it.
+-- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with (Tray statues lays only the statues, then replays any anchor a statue took while hidden, so they draw whatever the order they were shown and anchored in), and, while switched off, hidden and let go of the row, so nothing the row does reaches it.
 local _, ns = ...
 
 local K = KstyleUI
@@ -31,14 +31,15 @@ local function LayStatues(frame, shown)
 	local tray = Layouts.COOLDOWN_TRAY
 	local size, overlap, drop = Widgets.Snap(frame, tray.cap), Widgets.Snap(frame, tray.overlap), Widgets.Snap(frame, tray.drop)
 	local left, right = unpack(Statues(frame))
-	left:Show()
-	right:Show()
 	left:SetSize(size, size)
 	right:SetSize(size, size)
 	left:ClearAllPoints()
 	left:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", overlap, -drop)
 	right:ClearAllPoints()
 	right:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", -overlap, -drop)
+	left:Show()
+	right:Show()
+	Widgets.ReanchorSlice(frame.caps)
 end
 
 local function LayBody(frame, width)

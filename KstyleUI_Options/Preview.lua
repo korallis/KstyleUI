@@ -1,4 +1,4 @@
--- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane, and a shown preview redraws only when the theme, its own module's settings or the data its Model reports change.
+-- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane (telling the window, so the list takes the room back), and a shown preview redraws only when the theme, its scale, its own module's settings or the data its Model reports change; a kit restyle that changes none of them restyles its widgets in place and lays nothing out.
 local _, ns = ...
 
 local K = KstyleUI
@@ -35,24 +35,33 @@ function Preview.Sample(parent)
 	Widgets.SetText(samples[3], string.format("%d / %d", 2240, 4020))
 	Widgets.SetText(samples[4], L["Accent, font, size and motion changes show here at once."])
 	frame.body = samples[4]
+	local function Laid(self)
+		return Widgets.StyleStamp(self) .. ":" .. tostring(self:GetLeft()) .. ":" .. tostring(self:GetTop())
+	end
+	local function Style()
+		for _, text in ipairs(samples) do Widgets.StyleText(text) end
+		for i, key in pairs({ [2] = K.Theme.Class() or "", [3] = "MANA" }) do
+			local c = K.Theme.Palette(key)
+			if c then samples[i]:SetTextColor(c.r, c.g, c.b) else Widgets.TextColor(samples[i], i == 2 and "textEmphasis" or "text") end
+		end
+	end
 	frame.Refresh = function(self)
+		Style()
 		local width, gap = Widgets.Snap(self, SAMPLE_WIDTH), Tokens.Size("gapMedium")
 		local height = -gap
 		Widgets.Point(samples[1], "TOPLEFT", self, "TOPLEFT", Tokens.Size("gapLarge"), 0, true)
 		for i, text in ipairs(samples) do
-			Widgets.StyleText(text)
 			local row = Widgets.Snap(text, Widgets.WrappedHeight(text, width))
 			Widgets.Size(text, width, row)
 			if i > 1 then Widgets.Point(text, "TOPLEFT", samples[i - 1], "BOTTOMLEFT", 0, -gap, true) end
 			height = height + row + gap
 		end
 		Widgets.Size(self, width + 2 * Tokens.Size("gapLarge"), height)
-		for i, key in pairs({ [2] = K.Theme.Class() or "", [3] = "MANA" }) do
-			local c = K.Theme.Palette(key)
-			if c then samples[i]:SetTextColor(c.r, c.g, c.b) else Widgets.TextColor(samples[i], i == 2 and "textEmphasis" or "text") end
-		end
+		self.laidAt = Laid(self)
 	end
-	frame.Restyle = frame.Refresh
+	frame.Restyle = function(self)
+		if self:IsVisible() and self.laidAt ~= Laid(self) then self:Refresh() else Style() end
+	end
 	Widgets.Track(frame)
 	frame:Refresh()
 	return frame
@@ -76,6 +85,11 @@ local function ScreenBoxes(section)
 	return rw, rh, boxes
 end
 
+local function MeasureScreen(section)
+	local rw, rh, boxes = ScreenBoxes(section)
+	return rw and { width = rw, height = rh, boxes = boxes } or nil
+end
+
 local function DrawScreen(frame, screen)
 	local width = Widgets.Snap(frame, SCREEN_WIDTH)
 	local k = width / screen.width
@@ -83,16 +97,17 @@ local function DrawScreen(frame, screen)
 	for n, spec in ipairs(screen.boxes) do
 		local box = frame.boxes[n] or frame:CreateTexture(nil, "ARTWORK")
 		frame.boxes[n] = box
+		box:Show()
 		box:SetColorTexture(Tokens.Color("white"))
 		box:ClearAllPoints()
 		box:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", spec.left * k, spec.bottom * k)
 		box:SetSize(math.max(1, spec.width * k), math.max(1, spec.height * k))
 		Widgets.Tint(box, spec.current and "accent" or "text", (spec.current and CURRENT_ALPHA or SCREEN_ALPHA) * spec.alpha)
-		box:Show()
 	end
 	for i = #screen.boxes + 1, #frame.boxes do
 		frame.boxes[i]:Hide()
 	end
+	frame.drawnAt = Widgets.StyleStamp(frame)
 end
 
 function Preview.Screen(parent)
@@ -100,28 +115,28 @@ function Preview.Screen(parent)
 	frame.chrome = Widgets.Chrome(frame, { shape = "tile", fill = "deep", shadow = false })
 	frame.boxes = {}
 	frame.Model = function()
-		local rw, rh, boxes = ScreenBoxes(parent:GetParent().section)
-		if not rw then
+		local screen = MeasureScreen(parent:GetParent().section)
+		if not screen then
 			return ""
 		end
-		local parts = { rw, rh }
-		for _, box in ipairs(boxes) do
+		local parts = { screen.width, screen.height }
+		for _, box in ipairs(screen.boxes) do
 			parts[#parts + 1] = table.concat({ box.left, box.bottom, box.width, box.height, box.alpha, tostring(box.current) }, ",")
 		end
-		return table.concat(parts, ";")
+		return table.concat(parts, ";"), screen
 	end
-	frame.Refresh = function(self)
-		local rw, rh, boxes = ScreenBoxes(parent:GetParent().section)
-		if not rw then
+	frame.Refresh = function(self, measured)
+		local screen = measured or MeasureScreen(parent:GetParent().section)
+		if not screen then
 			return
 		end
-		self.screen = { width = rw, height = rh, boxes = boxes }
-		DrawScreen(self, self.screen)
+		self.screen = screen
+		DrawScreen(self, screen)
 	end
 	frame.Restyle = function(self)
-		if self.screen and self:IsVisible() then DrawScreen(self, self.screen) end
+		if self.screen and self:IsVisible() and self.drawnAt ~= Widgets.StyleStamp(self) then DrawScreen(self, self.screen) end
 	end
-	frame:HookScript("OnShow", frame.Refresh)
+	frame:HookScript("OnShow", function(self) Widgets.Reanchor(self) end)
 	Widgets.Track(frame)
 	frame:Refresh()
 	return frame
@@ -434,13 +449,21 @@ local function MovePreview(frame, offset)
 	end
 end
 
-local function Settle(pane)
+local function Wide(frame)
+	return frame.Choose ~= nil and Widgets.Setting("ornaments") ~= "Off" and Widgets.Setting("cardMaterial") ~= "Glass"
+end
+
+local function StyleKey(pane)
+	return Widgets.StyleStamp(pane) .. ":" .. tostring(pane.current ~= nil and Wide(pane.current))
+end
+
+local function Settle(pane, measured)
 	local frame = pane.current
 	if frame.previewOffset then
 		MovePreview(frame, -frame.previewOffset)
 		frame.previewOffset = nil
 	end
-	local wide = frame.Choose ~= nil and Widgets.Setting("ornaments") ~= "Off" and Widgets.Setting("cardMaterial") ~= "Glass"
+	local wide = Wide(frame)
 	if (pane.wide or false) ~= wide then
 		pane.wide = wide
 		pane:Place()
@@ -450,7 +473,7 @@ local function Settle(pane)
 	end
 	frame.reserve = nil
 	if frame.Refresh then
-		K.Call(frame.Refresh, frame)
+		K.Call(frame.Refresh, frame, measured)
 	end
 	Fit(pane, frame)
 	if wide then
@@ -577,27 +600,38 @@ local function Kept(pane, frame, held, strict)
 end
 
 local function Remember(pane, frame, held)
-	local top, bottom, _, _, across, inset = Span(pane, frame)
-	held.span, held.across, held.inset = top and top - bottom, across, inset
+	local top, bottom, holderTop, _, across, inset = Span(pane, frame)
+	held.span, held.across, held.inset, held.drop = top and top - bottom, across, inset, top and holderTop - top
 	return top ~= nil
 end
 
-function RefreshCurrent(pane)
+local function Held(pane, frame, held)
+	if math.abs(frame:GetScale() - held.scale) > SCALE_SAME then
+		return false
+	end
+	local top, bottom, holderTop, _, across, inset = Span(pane, frame)
+	local slack = K.Scale.Pixel(1)
+	return top ~= nil and Near(top - bottom, held.span, slack) and Near(holderTop - top, held.drop, slack)
+		and Near(across, held.across, slack) and Near(inset, held.inset, slack)
+end
+
+function RefreshCurrent(pane, measured)
 	local frame = pane.current
 	if not frame or not pane:IsVisible() then
 		return
 	end
+	pane.style = StyleKey(pane)
 	local held = pane.held[frame]
 	local again = held and held.room == pane.room and held.wide == pane.wide
 	pane:Place(again and held.height or nil)
-	Settle(pane)
+	Settle(pane, measured)
 	if again and Kept(pane, frame, held) then
 		pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
 		return
 	end
 	if again and held.height then
 		pane:Place()
-		Settle(pane)
+		Settle(pane, measured)
 	end
 	local height = Snug(pane, frame)
 	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale() }
@@ -637,18 +671,23 @@ function Preview.Show(pane, page, section)
 	end
 	pane.current = frame
 	pane.module = page and page.module
-	pane.drawn = frame and frame.Model and frame:Model()
+	local measured
+	pane.drawn = nil
+	if frame and frame.Model then pane.drawn, measured = frame:Model() end
 	pane.refit = nil
+	local present = pane:IsShown() ~= (frame ~= nil)
 	pane:SetShown(frame ~= nil)
+	if present and pane.PresenceChanged then pane.PresenceChanged() end
 	if frame and Unchanged(pane, frame) then
 		frame:Show()
 		pane:Place(pane.held[frame].height)
+		pane.style = StyleKey(pane)
 		local offset = frame.previewOffset
 		if offset then
 			MovePreview(frame, -offset)
 		end
 		if frame.Refresh then
-			K.Call(frame.Refresh, frame)
+			K.Call(frame.Refresh, frame, measured)
 		end
 		if offset then
 			MovePreview(frame, offset)
@@ -659,7 +698,7 @@ function Preview.Show(pane, page, section)
 		end
 	elseif frame then
 		frame:Show()
-		RefreshCurrent(pane)
+		RefreshCurrent(pane, measured)
 	end
 	if frame and pane:IsVisible() then
 		Widgets.Reanchor(pane)
@@ -687,11 +726,27 @@ function Preview.Update(pane, module)
 	if page and page.builtinPreview and page.builtinPreview(pane.section) ~= pane.builder then
 		Preview.Show(pane, page, pane.section)
 	elseif frame and pane:IsVisible() then
-		local model = frame.Model and frame:Model()
+		local model, measured
+		if frame.Model then model, measured = frame:Model() end
 		if module ~= nil and module == pane.module or model ~= pane.drawn then
 			pane.drawn = model
-			RefreshCurrent(pane)
+			RefreshCurrent(pane, measured)
 		end
+	end
+end
+
+local function Restyled(pane)
+	pane.restyled = nil
+	if pane.style ~= StyleKey(pane) then
+		Preview.Invalidate(pane)
+		pane:Layout()
+		return
+	end
+	local frame, held = pane.current, pane.current and pane.held[pane.current]
+	if frame and pane:IsVisible() and held and not Held(pane, frame, held) then
+		RefreshCurrent(pane)
+	else
+		Preview.Update(pane)
 	end
 end
 
@@ -744,9 +799,10 @@ function Preview.Create(parent)
 	pane:Layout()
 	local restyle = pane.Restyle
 	pane.Restyle = function(self)
-		Preview.Invalidate(self)
 		restyle(self)
-		self:Layout()
+		if self.restyled then return end
+		self.restyled = true
+		C_Timer.After(0, function() Restyled(self) end)
 	end
 	return pane
 end

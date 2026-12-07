@@ -520,6 +520,7 @@ local function OnCombat(inCombat)
 	if layoutButton then
 		layoutButton:SetEnabled(not inCombat)
 	end
+	if win and win:IsShown() then ns.Changed() end
 end
 
 local function Build()
@@ -616,6 +617,7 @@ local function Build()
 		TrackSection()
 	end
 	preview = Preview.Create(win)
+	preview.PresenceChanged = function() Relayout(true) end
 	win.categoryCap = Widgets.SectionCap(win, { text = L["Settings"] })
 	win.pageCap = Widgets.SectionCap(win)
 	layoutButton = Widgets.Button(win, { text = L["Layout Mode"], primary = true, onClick = EnterLayout })
@@ -659,7 +661,11 @@ local function Build()
 			end
 		end
 		if win:IsShown() then
-			if resized then Preview.Refresh(preview) else Preview.Update(preview, module) end
+			if resized then
+				Preview.Refresh(preview)
+			elseif module == preview.module then
+				Preview.Update(preview, module)
+			end
 		end
 		ns.Changed()
 	end)

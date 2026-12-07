@@ -620,6 +620,7 @@ local function WatchCooldown(button, cooldown)
 		button:Paint()
 	end
 	local function ended()
+		if not button.cooling then return end
 		button.cooling = false
 		button:Paint()
 	end

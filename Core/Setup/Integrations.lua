@@ -217,7 +217,11 @@ function Integration.Preview(parent)
 	function frame:Model()
 		return tostring(LaneShown(1)) .. "," .. tostring(LaneShown(2))
 	end
-	function frame:Restyle()
+	local function Style()
+		for _, lane in ipairs(lanes) do Widgets.StyleText(lane.label) end
+	end
+	function frame:Refresh()
+		Style()
 		Widgets.Size(self, 520, 190)
 		for i, lane in ipairs(lanes) do
 			Widgets.Size(lane, LANES[i].width, LANES[i].height)
@@ -226,11 +230,13 @@ function Integration.Preview(parent)
 			lane.text:SetScale(1 / self:GetScale())
 			Widgets.Size(lane.text, 6, 6)
 			Widgets.Point(lane.text, "CENTER", lane, "CENTER")
-			Widgets.StyleText(lane.label)
 			Widgets.Point(lane.label, "CENTER", lane.text, "CENTER")
 		end
+		self.laidAt = Widgets.StyleStamp(self)
 	end
-	frame.Refresh = frame.Restyle
+	function frame:Restyle()
+		if self:IsVisible() and self.laidAt ~= Widgets.StyleStamp(self) then self:Refresh() else Style() end
+	end
 	Widgets.Track(frame)
 	frame:Refresh()
 	return frame
