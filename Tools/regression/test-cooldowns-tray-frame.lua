@@ -1,4 +1,4 @@
--- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a dark body with a mirrored forged cap at each end behind the mirrored utility row under Medallions: off it builds nothing and loads no art; on it is parented to the holder under the icons, the body is the grid plus its pads with a hairline above and below, each 76-unit cap overlaps a body end by 10 and hangs 10 below it, the right cap is the left mirrored, and no rail draws; it hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the caps; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
+-- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live tray stands; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local U = C.CATEGORY.Utility
 
@@ -49,17 +49,18 @@ local function Near(a, b, label)
 	assert(type(a) == "number" and type(b) == "number" and math.abs(a - b) < 1e-6, label .. ": expected " .. tostring(b) .. ", got " .. tostring(a))
 end
 
--- Every frame and region the stub game holds, and whether any texture names the cap's file.
+-- Every frame and region the stub game holds, how many textures name the statue's file and how many any tray art.
 local function Counts(env)
-	local frames, regions, caps = #env._frames, 0, 0
+	local frames, regions, caps, art = #env._frames, 0, 0, 0
 	for _, frame in ipairs(env._frames) do
 		for _, region in ipairs({ frame:GetRegions() }) do
 			regions = regions + 1
 			local texture = region.GetTexture and region:GetTexture()
 			if type(texture) == "string" and texture:find("Tray\\Cap", 1, true) then caps = caps + 1 end
+			if type(texture) == "string" and texture:find("Medallions\\Tray\\", 1, true) then art = art + 1 end
 		end
 	end
-	return frames, regions, caps
+	return frames, regions, caps, art
 end
 
 local function Shown(row)
@@ -116,7 +117,8 @@ do
 	assert(row.tray == nil and row.framed == nil, "off, no tray frame is built")
 	local got = { Counts(env) }
 	assert(got[1] == baseline[1] and got[2] == baseline[2], "off, the frames and regions made equal the baseline: " .. got[1] .. "/" .. got[2] .. " against " .. baseline[1] .. "/" .. baseline[2])
-	assert(got[3] == 0 and baseline[3] == 0, "off, no texture names the cap art")
+	assert(got[3] == 0 and baseline[3] == 0 and got[4] == 0, "off, no texture names any tray art")
+	assert(K.Setup.Layouts.TrayFramed() == false, "off, no tray is published")
 	Clean(env, K, "off")
 	local framesBase = { Counts((New(UNFRAMED, { style = "frames" }))) }
 	local fenv, FK, fns = New(TRAY, { style = "frames" })
@@ -124,19 +126,22 @@ do
 	local frow = fns.Mirror.Row("utility")
 	assert(frow.cfg.frame == false and frow.tray == nil, "under Frames the tray resolves off and nothing is built")
 	local fgot = { Counts(fenv) }
-	assert(fgot[3] == 0, "under Frames no cap art loads")
+	assert(fgot[3] == 0 and fgot[4] == 0, "under Frames no tray art loads")
+	assert(FK.Setup.Layouts.TrayFramed() == false, "under Frames no tray is published")
 	assert(fgot[1] == framesBase[1], "under Frames a framed row makes the frames an unframed one makes: " .. fgot[1] .. " against " .. framesBase[1])
 	Clean(fenv, FK, "Frames")
 end
 
--- 3. On: parented to the holder at its level, under the icons; body, hairlines and caps as COOLDOWN_TRAY sizes them;
--- the right cap mirrored; no rail even with several medals cooling; one frame and five textures more than off.
+-- 3. On: parented to the holder at its level, under the icons; body, inlay and statues as COOLDOWN_TRAY sizes them;
+-- the right end and statue mirrored; no rail even with several medals cooling; one frame and six textures more than
+-- off; the live tray published.
 local env, K, ns, Write = New(TRAY)
 local Layouts, Widgets = K.Setup.Layouts, K.Widgets
 local TRAY_SIZES = Layouts.COOLDOWN_TRAY
 local row = ns.Mirror.Row("utility")
 assert(K.HudStyle.Current() == "medallions" and ns.Path.Get("utility") == "mirror", "the tray runs on the mirror under Medallions")
 assert(row.cfg.frame == true and Shown(row), "the tray frame is built and shown")
+assert(Layouts.TrayFramed() == true, "the standing tray is published")
 local frame = row.tray
 assert(frame:GetParent() == row.holder, "the frame is the holder's child")
 assert(frame:GetFrameLevel() == row.holder:GetFrameLevel() and row.content:GetFrameLevel() > frame:GetFrameLevel(), "the frame stands at the holder's level, under the icons")
@@ -146,8 +151,8 @@ do
 	local base, got = { Counts(benv) }, { Counts(env) }
 	local railed, framedRails = 2 * #(bns.Mirror.Row("utility").rails or {}), 2 * #(row.rails or {})
 	assert(framedRails == 0, "the framed row never builds a rail")
-	assert(got[1] == base[1] + 1 and got[2] == base[2] - railed + 5, "on, one frame and five textures more than the same row unframed, less its rail: " .. got[1] .. "/" .. got[2] .. " against " .. base[1] .. "/" .. base[2] .. " with " .. railed .. " rail textures")
-	assert(got[3] == 2, "both caps draw the one cap file, got " .. got[3])
+	assert(got[1] == base[1] + 1 and got[2] == base[2] - railed + 6, "on, one frame and six textures more than the same row unframed, less its rail: " .. got[1] .. "/" .. got[2] .. " against " .. base[1] .. "/" .. base[2] .. " with " .. railed .. " rail textures")
+	assert(got[3] == 2 and got[4] == 6, "both statues draw the one statue file and the body and inlay the rest, got " .. got[3] .. " and " .. got[4])
 end
 local function Box(region)
 	return region:GetLeft(), region:GetBottom(), region:GetRight(), region:GetTop()
@@ -160,26 +165,40 @@ local function Check(label)
 	Near(fr, hr + Widgets.Snap(row.holder, TRAY_SIZES.padX), label .. ": the body's right is the grid's plus its pad")
 	Near(fb, hb - Widgets.Snap(row.holder, TRAY_SIZES.padY), label .. ": the body's bottom is the grid's less its pad")
 	Near(ft, ht + Widgets.Snap(row.holder, TRAY_SIZES.padY), label .. ": the body's top is the grid's plus its pad")
-	local body = frame.body
-	assert(body:GetDrawLayer() == "BACKGROUND", label .. ": the body is in the background layer")
-	local bl, bb, br, bt = Box(body)
-	assert(bl == fl and bb == fb and br == fr and bt == ft, label .. ": the body fills the frame")
-	assert(body:GetTexture() == (K.Tokens.Texture("barFlat")), label .. ": the body is the flat bar texture")
-	local r, g, b, a = body:GetVertexColor()
-	local er, eg, eb, ea = Widgets.Rgba("medSocket", 0.5)
-	assert(r == er and g == eg and b == eb and math.abs(a - ea) < 1e-6, label .. ": the body is tinted the socket colour at half alpha")
-	local line = Widgets.Border(frame)
-	for i, edge in ipairs(frame.edges) do
-		local el, eb2, er2, et = Box(edge)
-		Near(el, fl, label .. ": hairline " .. i .. " starts at the body's left")
-		Near(er2, fr, label .. ": hairline " .. i .. " ends at the body's right")
-		Near(et - eb2, line, label .. ": hairline " .. i .. " is one border thick")
-		if i == 1 then Near(et, ft, label .. ": the first hairline runs along the top") else Near(eb2, fb, label .. ": the second hairline runs along the bottom") end
+	local finish = Widgets.Snap(frame, 12)
+	local left, middle, right = frame.body[1], frame.body[2], frame.body[3]
+	for i, piece in ipairs(frame.body) do
+		assert(piece:GetDrawLayer() == "BACKGROUND", label .. ": body piece " .. i .. " is in the background layer")
+		assert(piece:GetTexture() == (K.Tokens.Texture("trayBody")), label .. ": body piece " .. i .. " is the trayBody art")
+		assert(select(4, piece:GetVertexColor()) == 1, label .. ": body piece " .. i .. " is drawn untinted at full alpha")
+		local _, pb, _, pt = Box(piece)
+		Near(pb, fb, label .. ": body piece " .. i .. " stands on the body's bottom")
+		Near(pt, ft, label .. ": body piece " .. i .. " reaches the body's top")
 	end
+	local ll, _, lr = Box(left)
+	local ml, _, mr = Box(middle)
+	local rl, _, rr = Box(right)
+	Near(ll, fl, label .. ": the left finish starts at the body's left")
+	Near(lr - ll, finish, label .. ": the left finish is 12 wide")
+	Near(rr, fr, label .. ": the right finish ends at the body's right")
+	Near(rr - rl, finish, label .. ": the right finish is 12 wide")
+	Near(ml, lr, label .. ": the middle starts where the left finish ends")
+	Near(mr, rl, label .. ": the middle ends where the right finish starts")
+	local l1, l2 = left:GetTexCoord()
+	local m1, m2 = middle:GetTexCoord()
+	local r1, r2 = right:GetTexCoord()
+	assert(l1 == 0 and l2 == 0.3 and m1 == 0.75 and m2 == 1 and r1 == 0.3 and r2 == 0, label .. ": the ends draw the art's finish, the right mirrored, and the middle its stretch")
+	local inlay = frame.inlay
+	assert(inlay:IsShown() and inlay:GetDrawLayer() == "BORDER", label .. ": the inlay draws over the body")
+	assert(inlay:GetTexture() == (K.Tokens.Texture("trayInlay")), label .. ": the inlay is the trayInlay art")
+	local il, ib, ir, it = Box(inlay)
+	Near((il + ir) / 2, (fl + fr) / 2, label .. ": the inlay is centred across the body")
+	Near((ib + it) / 2, (fb + ft) / 2, label .. ": the inlay is centred up the body")
+	Near(ir - il, Widgets.Snap(frame, 40), label .. ": the inlay is 40 wide")
 	local cap, overlap, drop = Widgets.Snap(frame, TRAY_SIZES.cap), Widgets.Snap(frame, TRAY_SIZES.overlap), Widgets.Snap(frame, TRAY_SIZES.drop)
-	local left, right = frame.caps[1], frame.caps[2]
+	left, right = frame.caps[1], frame.caps[2]
 	for i, quad in ipairs({ left, right }) do
-		assert(quad:GetDrawLayer() == "ARTWORK", label .. ": cap " .. i .. " draws over the body")
+		assert(quad:IsShown() and quad:GetDrawLayer() == "ARTWORK", label .. ": statue " .. i .. " draws over the body")
 		assert(quad:GetTexture() == (K.Tokens.Texture("trayCap")), label .. ": cap " .. i .. " is the trayCap art")
 		local ql, qb, qr, qt = Box(quad)
 		Near(qr - ql, cap, label .. ": cap " .. i .. " is 76 wide")
@@ -202,10 +221,56 @@ Clean(env, K, "on")
 -- The tray switched off: no frame and the rail is back; on again: the frame returns without a second build.
 Write("utility.frame", false)
 assert(Hidden(row) and row.tray == frame, "switched off, the frame hides and is kept")
+assert(Layouts.TrayFramed() == false, "switched off, the tray is no longer published")
 assert(Rails(row) == 1, "switched off, the medals stand on their rail again, got " .. Rails(row))
 Write("utility.frame", true)
 assert(Shown(row) and row.tray == frame and Rails(row) == 0, "switched on again, the same frame shows and the rail goes")
+assert(Layouts.TrayFramed() == true, "switched on again, the tray is published again")
 Check("on again")
+
+-- Tray statues off: the statues hide and nothing else does; the body, inlay and footprint stay; on again they return.
+do
+	local statues = K.Options.Row("Cooldowns", "utility.statues")
+	assert(ns.Settings.defaults.utility.statues == true, "Tray statues is on by default")
+	assert(statues and statues.type == "toggle", "Tray statues is a toggle")
+	local section = K.Store.Module("Cooldowns")
+	assert(statues.showWhen(section), "shown while the tray stands")
+	section.utility.frame = false
+	assert(not statues.showWhen(section), "hidden while Tray frame is off")
+	section.utility.frame = true
+	section.utility.vertical = true
+	assert(not statues.showWhen(section), "hidden while the row is vertical, which has no tray")
+	section.utility.vertical = false
+	local before = { ns.Tray.Reach(row.cfg) }
+	local fl, fb, fr, ft = Box(frame)
+	Write("utility.statues", false)
+	assert(row.cfg.statues == false and Shown(row) and row.tray == frame, "statues off, the tray stays")
+	assert(not frame.caps[1]:IsShown() and not frame.caps[2]:IsShown(), "statues off, both statues hide")
+	for i, piece in ipairs(frame.body) do assert(piece:IsShown(), "statues off, body piece " .. i .. " stays") end
+	assert(frame.inlay:IsShown(), "statues off, the inlay stays")
+	local nl, nb, nr, nt = Box(frame)
+	assert(nl == fl and nb == fb and nr == fr and nt == ft, "statues off, the body keeps its place")
+	local after = { ns.Tray.Reach(row.cfg) }
+	assert(after[1] == before[1] and after[2] == before[2] and after[3] == before[3], "statues off, the tray keeps its footprint, so nothing moves")
+	assert(Layouts.TrayFramed() == true, "statues off, the tray is still published")
+	assert(Rails(row) == 0, "statues off, no rail draws")
+	Write("utility.statues", true)
+	assert(frame.caps[1]:IsShown() and frame.caps[2]:IsShown(), "statues on again, both statues show")
+	Check("statues on again")
+	Clean(env, K, "statues")
+end
+
+-- A tray that starts with its statues off loads no statue art; switching them on builds them.
+do
+	local senv, SK, sns, Set = New({ onlyCooling = true, frame = true, statues = false, columns = 8, rows = 1, growth = "left" })
+	local srow = sns.Mirror.Row("utility")
+	assert(Shown(srow) and srow.tray.caps == nil, "statues off from the start, no statue is built")
+	local got = { Counts(senv) }
+	assert(got[3] == 0 and got[4] == 4, "statues off from the start, only the body and inlay art load, got " .. got[3] .. " and " .. got[4])
+	Set("utility.statues", true)
+	assert(srow.tray.caps and srow.tray.caps[1]:IsShown() and srow.tray.caps[2]:IsShown(), "switched on, the statues are built and show")
+	Clean(senv, SK, "statues off from the start")
+end
 
 -- A scale change lays it out again at the new scale.
 K.Callbacks.Fire("ScaleChanged")
@@ -216,6 +281,7 @@ Check("after a scale change")
 -- 4. Blizzard's restyled row cannot draw it: the frame hides on path = reskin and returns on the mirror.
 Write("path", "reskin")
 assert(ns.Path.Get("utility") == "reskin" and Hidden(row), "on Blizzard's restyled row the frame hides")
+assert(Layouts.TrayFramed() == false, "on Blizzard's restyled row no tray is published")
 Write("path", "mirror")
 assert(ns.Path.Get("utility") == "mirror" and Shown(row), "back on the mirror the frame shows")
 Check("back on the mirror")
@@ -223,12 +289,14 @@ Check("back on the mirror")
 -- 5. Frames: the tray resolves off and the frame hides; Medallions brings it back.
 Write("style", "frames", "HudStyle")
 assert(row.cfg.frame == false and Hidden(row), "under Frames the frame hides")
+assert(Layouts.TrayFramed() == false, "under Frames no tray is published")
 Write("style", "medallions", "HudStyle")
 assert(Shown(row), "back under Medallions the frame shows")
 
 -- 6. A vertical row has no tray.
 Write("utility.vertical", true)
 assert(Hidden(row), "a vertical row hides the frame")
+assert(Layouts.TrayFramed() == false, "a vertical row publishes no tray")
 Write("utility.vertical", false)
 assert(Shown(row), "a horizontal row shows it again")
 
@@ -236,10 +304,11 @@ assert(Shown(row), "a horizontal row shows it again")
 K.Modules.Disable("Cooldowns")
 env.RunTimers()
 assert(Hidden(row), "the disabled module hides the frame")
+assert(Layouts.TrayFramed() == false, "the disabled module publishes no tray")
 C.Enable(env, K)
 env.RunTimers()
 row = ns.Mirror.Row("utility")
-assert(Shown(row), "the enabled module shows it again")
+assert(Shown(row) and Layouts.TrayFramed() == true, "the enabled module shows and publishes it again")
 Check("re-enabled")
 Clean(env, K, "paths, style, vertical, disable")
 
@@ -257,6 +326,7 @@ do
 	local frow = fns.Mirror.Row("utility")
 	assert(fns.Path.Get("utility") == "reskin", "the unreadable potion fails the mirror")
 	assert(Hidden(frow), "the failed mirror hides the frame")
+	assert(FK.Setup.Layouts.TrayFramed() == false, "the failed mirror publishes no tray")
 	Clean(fenv, FK, "failed mirror")
 end
 
@@ -368,4 +438,4 @@ do
 	Clean(wenv, WK, "no work while off")
 end
 
-print("cooldowns tray frame: off builds nothing; on draws body, hairlines and mirrored caps behind the mirrored row, hides on every other path and draws on first show")
+print("cooldowns tray frame: off builds nothing; on draws the forged body, inlay and mirrored statues behind the mirrored row and publishes it; statues off hides only them; hides on every other path and draws on first show")

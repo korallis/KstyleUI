@@ -137,6 +137,7 @@ essential.centreGap = 0
 local utility = IconDefaults(BUTTON, UTILITY_TIMER, UTILITY_COUNT, true, GAP, UTILITY_COLUMNS)
 utility.onlyCooling = false
 utility.frame = false
+utility.statues = true
 local buffs = IconDefaults(27.6, 9, 9, false, 3.4)
 buffs.growth = "rightAligned"
 
@@ -295,6 +296,10 @@ function Settings.Schema()
 		return K.HudStyle.Current() == "medallions" and not (type(settings.utility) == "table" and settings.utility.vertical == true)
 	end
 
+	local function Standing(settings)
+		return Framed(settings) and type(settings.utility) == "table" and settings.utility.frame == true
+	end
+
 	local function Custom(key)
 		return function(settings) return settings[key] == "custom" end
 	end
@@ -343,9 +348,12 @@ function Settings.Schema()
 			Add(schema, { type = "slider", key = "essential.centreGap", label = L["Centre gap"], help = L["Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row."], min = CENTRE_GAP[1], max = CENTRE_GAP[2], step = CENTRE_GAP[3], showWhen = Splits })
 		elseif group == "utility" then
 			Add(schema, Toggle(group, "onlyCooling", L["Only while cooling"], L["Shows a spell only while it cools or recharges; the rest take no place."]), group)
-			local frame = Toggle(group, "frame", L["Tray frame"], L["In Medallions, draws a dark tray with a forged cap at each end behind this row."])
+			local frame = Toggle(group, "frame", L["Tray frame"], L["In Medallions, draws a forged tray with winged statues behind this row. Off removes all of it."])
 			frame.showWhen = Framed
 			Add(schema, frame, group)
+			local statues = Toggle(group, "statues", L["Tray statues"], L["The winged statues at the tray's ends. Off keeps the tray without them."])
+			statues.showWhen = Standing
+			Add(schema, statues, group)
 		end
 		Add(schema, Toggle(group, "timer", L["Timers"], L["Show the seconds left on each icon."]))
 		Add(schema, Toggle(group, "swipe", L["Duration swipe"], L["Show the shaded duration sweep on each icon."]))
@@ -676,7 +684,9 @@ function Settings.Read()
 		if COOLDOWN_GROUPS[group] then
 			local _, _, columns, rows, centre, framed = Layouts.CooldownGrid("cooldowns." .. group, K.HudStyle.Current())
 			current[group].columns, current[group].rows, current[group].centreGap, current[group].frame = columns, rows, centre, framed
-			current[group].onlyCooling = group == "utility" and type(saved[group]) == "table" and saved[group].onlyCooling == true
+			local own = type(saved[group]) == "table" and saved[group] or {}
+			current[group].onlyCooling = group == "utility" and own.onlyCooling == true
+			current[group].statues = group == "utility" and own.statues ~= false
 			if current[group].wrap == "auto" then current[group].wrap = saved.attached ~= false and "up" or "down" end
 		end
 	end

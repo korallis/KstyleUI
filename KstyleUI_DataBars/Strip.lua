@@ -1063,9 +1063,12 @@ function Strip.Paint(view, s, values)
 		Layer(view, view.layer[1], view.layer[2])
 		view.layer = nil
 	end
+	local plated = view.bareDock and K.Setup.Layouts.TrayFramed()
 	for _, item in pairs(view.items) do
+		local valued = view.bare and item.button:IsShown() and not item.bare
 		Widgets.TextScrim(item.label, view.bare and item.button:IsShown() and item.label:IsShown())
-		Widgets.TextScrim(item.value, view.bare and item.button:IsShown() and not item.bare)
+		Widgets.TextScrim(item.value, valued and not plated)
+		ns.Plate.Wear(item.value, valued and plated)
 	end
 end
 
@@ -1779,6 +1782,7 @@ ns.Subscribe("DockChanged", function(key)
 end)
 
 ns.Subscribe("HudStyleChanged", Strip.Refresh)
+ns.Subscribe("TrayChanged", Strip.Refresh)
 
 ns.Subscribe("ModuleChanged", function(module)
 	if module == "Meters" and running then

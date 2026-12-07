@@ -55,7 +55,7 @@ end
 local function ApplyPath(group, path)
 	local row, mirrored = rows[group], path == "mirror"
 	if row then
-		if group == "utility" then Tray.Sync(row, mirrored) end
+		if group == "utility" then Tray.SyncLive(row, mirrored) end
 		if mirrored then row:Apply(Settings.current[group]) end
 		row.holder:SetShown(mirrored)
 		row.content:SetShown(mirrored)
@@ -583,7 +583,7 @@ local function ApplySettings(key)
 	for _, group in ipairs(GROUPS) do
 		local row = rows[group]
 		if row then
-			if group == "utility" then Tray.Sync(row, Live(group)) end
+			if group == "utility" then Tray.SyncLive(row, Live(group)) end
 			row:Apply(Settings.current[group])
 			if K.Layout and K.Layout.Restore then
 				K.Layout.Restore(KEYS[group])
@@ -949,7 +949,7 @@ end
 
 local function OnScale()
 	if running then
-		Tray.Sync(rows.utility, Live("utility"))
+		Tray.SyncLive(rows.utility, Live("utility"))
 		for _, row in pairs(rows) do row:Apply() end
 		Reskin.Refresh()
 	end
@@ -959,7 +959,7 @@ local function OnLayout(_, key)
 	for group, row in pairs(rows) do
 		if KEYS[group] == key then
 			if row.cfg.vertical then row:Resize() end
-			if group == "utility" then Tray.Sync(row, Live(group)) end
+			if group == "utility" then Tray.SyncLive(row, Live(group)) end
 			row:Restyle()
 		end
 	end
@@ -1040,7 +1040,7 @@ function Mirror.Stop()
 	for _, group in ipairs(GROUPS) do
 		local row = rows[group]
 		if row then
-			if group == "utility" then Tray.Sync(row, false) end
+			if group == "utility" then Tray.SyncLive(row, false) end
 			row:SetCount(0)
 			row.holder:Hide()
 		end
