@@ -871,10 +871,51 @@ function U.EffectBoot(saved)
 	return env, K
 end
 
+-- Unseen(env, object) -> true when object or a frame above it is faded to alpha 0, so the game draws none of it: the
+-- settings effect checker's unseen field (settings_effect_lib.lua) for every unit frames family.
+function U.Unseen(_, object)
+	local node = object
+	while node do
+		if rawget(node, "_alpha") == 0 then return true end
+		node = rawget(node, "_parent")
+	end
+	return false
+end
+
+local function Plain(value, depth)
+	if type(value) == "number" then return string.format("%.3f", value) end
+	if type(value) ~= "table" or depth > 3 then return tostring(value) end
+	local keys, parts = {}, {}
+	for key in pairs(value) do keys[#keys + 1] = key end
+	table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+	for i, key in ipairs(keys) do parts[i] = tostring(key) .. "=" .. Plain(value[key], depth + 1) end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- ObserveAuras(env) -> one line per shown aura container the player can see: its unit, flow layout and each group's
+-- filter, cap, icon layout and candidates while it is on. The engine draws the auras from these, and the fake has no
+-- aura data to draw, so the settings effect checker reads them as what a filter or layout row tells the game to draw.
+function U.ObserveAuras(env)
+	local lines = {}
+	for _, c in ipairs(env._containers) do
+		if c:IsVisible() and not U.Unseen(env, c) then
+			local groups = {}
+			for i, key in ipairs(c._order) do
+				local g = c._groups[key]
+				groups[i] = key .. (g.enabled and "[" .. Plain(g.filter, 1) .. " max " .. Plain(g.max, 1) .. " layout " .. Plain(g.layout, 1)
+					.. " candidates " .. Plain(g.candidates, 1) .. "]" or "[off]")
+			end
+			lines[#lines + 1] = "aura container " .. tostring(c._unit) .. " " .. tostring(c._enabled) .. " flow " .. Plain(c._anchor, 1) .. " "
+				.. Plain(c._growth, 1) .. " " .. Plain(c._line, 1) .. " " .. table.concat(groups, " ")
+		end
+	end
+	return lines
+end
+
 -- EffectJudge(Effect, results, spec) judges spec with EffectBoot, adds a problem for an anchoring call the game blocks
 -- in lockdown, and keeps only the verdicts in results, so a long sweep holds one load in memory at a time.
 function U.EffectJudge(Effect, results, spec)
-	spec.boot = spec.boot or U.EffectBoot
+	spec.boot, spec.unseen = spec.boot or U.EffectBoot, spec.unseen or U.Unseen
 	local result = Effect.Judge(spec)
 	local first = result.env._blockedAnchors[1]
 	if first then
@@ -897,6 +938,7 @@ end
 --   layout(kind, context) optional, the frame's saved layout entry, such as a width a player sets in Edit Mode
 --   show(kind)            the show                    when(kind, context)  optional, false where the rows never show
 --   extra(kind)           optional, Judge's extra       reload  false to skip the fresh-load and combat checks
+--   observe               optional, Judge's observe, such as ObserveAuras
 function U.Sweep(Effect, kinds, family)
 	local results, candidates = {}, {}
 	for _, kind in ipairs(kinds) do
@@ -913,7 +955,7 @@ function U.Sweep(Effect, kinds, family)
 						layout["unitframes." .. kind], saved.layouts.Default = element, layout
 						return U.EffectBoot(saved)
 					end,
-					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind),
+					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind), observe = family.observe,
 					combat = context.default and family.reload ~= false, reload = context.default and family.reload ~= false,
 					profile = context.profile(family.own(kind), family.shared and family.shared(kind)),
 					context = function(env)
