@@ -97,6 +97,13 @@ local function BesideNumber(g, what)
 	end
 end
 
+-- A2: the number's box stays inside the frame's glass.
+local function InsideGlass(g, what)
+	local box, glass = g.powerText, g.glass
+	assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
+		.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
+end
+
 -- A1, A2 and A4 on every form.
 for _, f in ipairs(FORMS) do
 	local env, K, _, view = Build(f)
@@ -107,16 +114,12 @@ for _, f in ipairs(FORMS) do
 	local box, bar = view.geometry.powerText, view.geometry.power
 	local _, size = view.powerText:GetFont()
 	assert(box.h + 1e-6 >= size, what .. ": the power text box is " .. box.h .. " units tall for a " .. size .. "-unit font")
-	local width, height = view.parent:GetSize()
+	local width = view.parent:GetSize()
 	assert(box.x >= 0 and box.x + box.w <= width + 1e-6, what .. ": the power text stays inside the frame's width")
 	if f.detached then
 		assert(math.abs((box.y + box.h / 2) - (bar.y + bar.h / 2)) < 1e-6, what .. ": the number sits on the detached bar's centre line")
 	else
-		assert(box.y >= -1e-6 and box.y + box.h <= height + 1e-6, what .. ": the power text stays inside the frame, got "
-			.. box.y .. " to " .. box.y + box.h .. " of " .. height)
-		local glass = view.geometry.glass
-		assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the power text stays inside the glass, got "
-			.. box.y .. " to " .. box.y + box.h .. " of " .. glass.y .. " to " .. glass.y + glass.h)
+		InsideGlass(view.geometry, what)
 	end
 	Uncut(env, view, what)
 	if view.geometry.compact then BesideNumber(view.geometry, what) end
@@ -130,9 +133,8 @@ end
 
 -- A2 and A4 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a
 -- 15-unit box 2.2 units past an 18-unit glass), is as tall as its font whenever the glass is, and sits beside the
--- name and health text. Below the kit's text floor
--- the font draws at the floor while the layout sizes boxes from the setting, as for every unit-frame text. Records
--- the plate body heights it reached in bodies.
+-- name and health text. Below the kit's text floor the font draws at the floor while the layout sizes boxes from the
+-- setting, as for every unit-frame text. Records the plate body heights it reached in bodies.
 local function SweepCompact(style, room, bodies)
 	local writes = { ["focus.style"] = "plate" }
 	for key, value in pairs(room.writes) do writes[key] = value end
@@ -148,8 +150,7 @@ local function SweepCompact(style, room, bodies)
 			local what = style .. " compact plate " .. height .. " units tall, " .. room.name .. ", text size " .. size
 			bodies[g.panel.h] = true
 			assert(g.compact and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the number shows")
-			assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
-				.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
+			InsideGlass(g, what)
 			if size >= K.Scale.TEXT_FLOOR then
 				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			end
@@ -179,10 +180,9 @@ end
 -- card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact
 -- plate's box ran 2 units above the glass and a 35-unit card's stayed behind with the health bar.
 local function NumberOverHealth(env, view, g, what)
-	local box, bar, glass = g.powerText, g.power, g.glass
+	local box, bar = g.powerText, g.power
 	assert(bar.y < g.health.y and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the bar sits above the health bar and the number shows")
-	assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
-		.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
+	InsideGlass(g, what)
 	if g.compact or g.form == "card" then
 		local mid = box.y + box.h / 2
 		assert(mid >= bar.y - 1e-6 and mid <= bar.y + bar.h + 1e-6, what .. ": the number's centre " .. mid .. " lies on the bar, " .. bar.y .. " to " .. bar.y + bar.h)
