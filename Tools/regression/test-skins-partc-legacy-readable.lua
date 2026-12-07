@@ -82,10 +82,11 @@ local function Centre(region)
 	return (region:GetLeft() + region:GetRight()) / 2, (region:GetBottom() + region:GetTop()) / 2
 end
 
-local function Gem(K, card)
+-- Gem(K, card, hidden) -> the card's milestone gem while it shows, or while the card is hidden when hidden is true.
+local function Gem(K, card, hidden)
 	local diamond = K.Tokens.Texture("diamond")
 	for _, region in ipairs({ card:GetRegions() }) do
-		if region:GetObjectType() == "Texture" and region:GetTexture() == diamond and region:IsVisible() then
+		if region:GetObjectType() == "Texture" and region:GetTexture() == diamond and (hidden or region:IsVisible()) then
 			return region
 		end
 	end
@@ -113,6 +114,25 @@ local function SecretColours(env, card)
 			text:SetTextColor(env.Secret(r), env.Secret(g), env.Secret(b))
 		end
 	end
+end
+
+-- GemsStillWhileHidden(K, frame) -> how many times the gems were anchored while Blizzard refreshed each card of the
+-- closed window, as it does on a points update.
+local function GemsStillWhileHidden(K, frame)
+	local moved = 0
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card, true)
+		if gem then
+			local place = gem.SetPoint
+			gem.SetPoint = function(...)
+				moved = moved + 1
+				return place(...)
+			end
+			card:Refresh(POINTS, POINTS, false)
+			gem.SetPoint = nil
+		end
+	end
+	return moved
 end
 
 local function ShowWindow(env, parts)
@@ -150,6 +170,7 @@ local function Open(style, opts)
 		env.SetCombat(false)
 		W.Settle(env)
 		Check(K.Skin.IsSkinned(frame, "Window") and not frame:IsShown(), style .. ": closed before combat ends, the skin applies while the window is hidden")
+		Check(GemsStillWhileHidden(K, frame) == 0, style .. ": Blizzard refreshing the track while the window is closed moves no gem")
 	end
 	ShowWindow(env, parts)
 	return env, K, frame
