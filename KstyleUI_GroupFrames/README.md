@@ -144,6 +144,7 @@ No helpful aura ever paints on the health bar (`test-groupframes-clear.lua`). Ha
 | `party.sortBy` | `INDEX` | Group order, name or role; FrameSort while it is loaded (round 8): its order as the header's name list, group order when FrameSort's API, a client API or a member's name or group cannot be read |
 | `party.showPlayer`, `party.showSolo` | on, off | Include yourself; show when solo |
 | `party.portrait` | on | Each party row's medallion (see Medallions); off drops it |
+| `party.roleRing`, `party.classLine`, `party.portraitRingAlpha` | off, off, 1 | The role ring in the portrait's place, the class and level caption, and the rings' opacity. A ring needs the portrait's place, so Role rings and Class and level show only on party frames with portraits on, and Ring opacity with portraits on or Medallions; raid frames have no portrait and never show them. Clearing a role pip gives the role icon back its own colours |
 | `raid.width`, `raid.height`, `raid.spacing` | 116, 36, 9 | Frame size and gap: the 20-player mock-up's row (the Healer layout keeps 36 and writes 43-unit party rows) |
 | `raid.growth`, `raid.groupGrowth`, `raid.groupSpacing` | `DOWN`, `RIGHT`, 13 | Member growth, group or column growth and the gap between groups |
 | `raid.sortBy` | `GROUP` | Group, role or class; FrameSort while it is loaded (round 8), in the shown groups, with group order as the fallback |
