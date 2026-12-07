@@ -189,11 +189,13 @@ local function Full(out, s, scale, height)
 		end
 		local rest = max(0, right - left)
 		local half = max(0, (rest - TEXT_GAP) / 2)
+		local detailSize = healthSize * DETAIL_SHARE
+		local besideBar = powerText and not (detail and half < Format.ColumnWidth("currentMax", detailSize, nil, s.healthValues))
 		if detail then
-			local w = powerText and half or rest
-			out.healthSub = TextRow(right - w, w, rowY, rowH, healthSize * DETAIL_SHARE, height)
+			local w = besideBar and half or rest
+			out.healthSub = TextRow(right - w, w, rowY, rowH, detailSize, height)
 		end
-		if powerText then
+		if besideBar then
 			out.powerText = TextRow(left, detail and half or rest, rowY, rowH, powerSize, height)
 		end
 		y = rowY - gap

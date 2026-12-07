@@ -1,5 +1,6 @@
--- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame (A2); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
+-- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame (A2), with neither the number nor a health detail beside it cut off at 66% or full mana (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
 local U = dofile("Tools/regression/unitframes_env.lua")
+local D = dofile("Tools/regression/databars_env.lua")
 local W = U.W
 
 local MAGE = { name = "Din", class = "MAGE", isPlayer = true, level = 54, health = 3900, healthMax = 3900,
@@ -69,7 +70,20 @@ local function Reads(env, view, what, value, max, text)
 	assert(view.powerText:IsVisible() and U.Shown(env, view.powerText) == text, what .. ": the power text reads " .. text .. ", got " .. U.Shown(env, view.powerText))
 end
 
--- A1 and A2 on every form.
+-- A4: the mana number and the health detail that may share its row are not cut off, each measured with the kit
+-- font's glyph advances against the width its placement gave it.
+local function Uncut(env, view, what)
+	for _, key in ipairs({ "powerText", "healthSub" }) do
+		local text = view[key]
+		if text:IsVisible() then
+			local shown, path, size = U.Shown(env, text), text:GetFont()
+			local need, room = D.TextWidth(shown, path, size), W.LastCall(text, "SetSize")[1]
+			assert(need <= room, what .. ": the " .. key .. " \"" .. shown .. "\" needs " .. need .. " units and has " .. room)
+		end
+	end
+end
+
+-- A1, A2 and A4 on every form.
 for _, f in ipairs(FORMS) do
 	local env, K, ns, view = Build(f)
 	Focus(env, MAGE)
@@ -87,6 +101,10 @@ for _, f in ipairs(FORMS) do
 		assert(box.y >= -1e-6 and box.y + box.h <= height + 1e-6, what .. ": the power text stays inside the frame, got "
 			.. box.y .. " to " .. box.y + box.h .. " of " .. height)
 	end
+	Uncut(env, view, what)
+	Power(env, 4400)
+	Reads(env, view, what .. " at full mana", 4400, 4400, "100%")
+	Uncut(env, view, what .. " at full mana")
 	NoErrors(env, K, what)
 end
 
