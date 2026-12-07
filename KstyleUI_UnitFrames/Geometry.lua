@@ -611,7 +611,8 @@ local function SlabFrame(out, s, width, height, scale)
 		out.health = Rect(pad, top, width - 2 * pad, barH)
 		if s.name then
 			out.name = Rect(pad, top + barH, width - 2 * pad, max(0, height - top - barH))
-			out.nameAuto, out.nameRoom = true, out.name.w
+			out.nameAuto, out.levelGap = true, SLAB_PAD.levelGap
+			out.nameRoom = s.level and s.singleSlabLevel and max(0, out.name.w - ceil(SLAB_PAD.levelEm * Size(s, "level", scale)) - SLAB_PAD.levelGap) or out.name.w
 		end
 		return
 	end
