@@ -75,12 +75,16 @@ local restFont = Font(Label(first[1]))
 PointerPasses(first, "on the first open")
 
 -- The menu builds its list again on each open: AddButton clears the buttons' OnEnter and OnLeave and another addon's
--- hook adds its own button.
+-- hook adds its own button. A button still lit then has lost the OnLeave that would dim it, so the skin dims it.
+local lit = first[7]
+W.Enter(lit)
+W.Settle(env)
 menu:Hide()
 menu:InitButtons()
 S.Show(menu)
 env.RunTimers()
 W.Settle(env)
+assert(K.Skin.Parts(lit).hoverT == 0, "a button lit when the menu builds its list again goes dark")
 local reopened = Buttons(menu)
 assert(#reopened == 9 and Label(reopened[9]):GetText() == ADDED, "another addon's button joins the list when the menu opens again")
 assert(Font(Label(reopened[9])) == restFont, "the added button's label takes the skin's font, got " .. Font(Label(reopened[9])))

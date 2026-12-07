@@ -33,7 +33,7 @@ local function MenuButton(button)
 	button:HookScript("OnEnter", HoverOn)
 	button:HookScript("OnLeave", HoverOff)
 	local parts = K.Skin.Parts(button)
-	if parts and parts.Paint then
+	if parts and parts.Paint and parts.hoverT ~= 0 then
 		parts.hoverT = 0
 		parts:Paint()
 	end
