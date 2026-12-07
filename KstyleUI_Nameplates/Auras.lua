@@ -63,26 +63,24 @@ local function AurasSecret()
 	return InCombatLockdown()
 end
 
-local function FrameTiles()
-	return Settings.Get("debuffs.frameTiles")
-end
-
 local function TileSettings()
-	return FrameTiles(), Settings.Get("debuffs.frameSize"), Settings.Get("debuffs.size"), Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop")
+	return Settings.Get("debuffs.frameTiles"), Settings.Get("debuffs.frameSize"), Settings.Get("debuffs.size"), Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop")
 end
 
 local function MarkStyled(plate)
 	plate.styledTiles = { TileSettings() }
 end
 
-local function Grid(frame, kind)
-	local framed, frameSize, iconSize, crop
-	local styled = frame.styledTiles
+local function AppliedTiles(plate)
+	local styled = plate and plate.styledTiles
 	if styled and AurasSecret() then
-		framed, frameSize, iconSize, crop = styled[1], styled[2], styled[3], styled[4]
-	else
-		framed, frameSize, iconSize, crop = TileSettings()
+		return styled[1], styled[2], styled[3], styled[4]
 	end
+	return TileSettings()
+end
+
+local function Grid(frame, kind, plate)
+	local framed, frameSize, iconSize, crop = AppliedTiles(plate or frame)
 	local raw = framed and (kind or "debuffs") == "debuffs" and frameSize or iconSize
 	local size = Widgets.Snap(frame, raw)
 	local spacing = Widgets.Snap(frame, Settings.Get("debuffs.spacing"))
@@ -192,7 +190,7 @@ local function Inset(region, skin, inset)
 end
 
 local function Framed(tile)
-	return tile.kind == "debuffs" and FrameTiles()
+	return tile.kind == "debuffs" and (AppliedTiles(tile.plate))
 end
 
 local function FrameParts(tile)
@@ -393,7 +391,7 @@ local function StyleButton(button)
 	if not p then
 		return
 	end
-	local size, _, _, _, height = Grid(p.skin, p.kind)
+	local size, _, _, _, height = Grid(p.skin, p.kind, p.plate)
 	local endings = K.Appearance.Get("auraEndings")
 	if p.cooldown and type(p.cooldown.SetDrawBling) == "function" then
 		p.cooldown:SetDrawBling(not endings)
@@ -408,11 +406,13 @@ local function StyleButton(button)
 	Cues(button, p)
 end
 
-local function BuildButton(button, kind)
+local function BuildButton(button, kind, plate)
 	if not pcall(button.EnableMouse, button, false) then
 		LogOnce("aura-mouse", "aura buttons refused EnableMouse(false); debuff icons may catch clicks")
 	end
+	if not plate.styledTiles then MarkStyled(plate) end
 	local tile = NewTile(button, kind)
+	tile.plate = plate
 	local cooldown = CreateFrame("Cooldown", nil, tile.skin)
 	cooldown:SetAllPoints(tile.icon)
 	cooldown:SetSwipeTexture((Tokens.Texture("barFlat")))
@@ -429,21 +429,21 @@ local function BuildButton(button, kind)
 	button:SetApplicationCount(tile.count)
 end
 
-local inits = {}
-local function InitButton(kind)
-	inits[kind] = inits[kind] or function(button)
-		local ok, err = pcall(BuildButton, button, kind)
+local function InitButton(plate, kind)
+	plate.initButton = plate.initButton or {}
+	plate.initButton[kind] = plate.initButton[kind] or function(button)
+		local ok, err = pcall(BuildButton, button, kind, plate)
 		if not ok then
 			LogOnce("aura-button", "building an aura button failed: " .. tostring(err))
 		end
 	end
-	return inits[kind]
+	return plate.initButton[kind]
 end
 
 local function GroupOptions(plate)
 	local options = {
 		maxFrameCount = Cap(),
-		initializeFrame = InitButton("debuffs"),
+		initializeFrame = InitButton(plate, "debuffs"),
 		layout = GroupLayout(plate),
 		candidateFilters = Candidates(),
 	}
@@ -458,7 +458,7 @@ local function SyncSunder(plate, container)
 		if on then container:SetAuraGroupLayout(SUNDER_GROUP, GroupLayout(plate)) end
 	elseif on then
 		local ok, err = pcall(container.AddAuraGroup, container, SUNDER_GROUP, "HARMFUL|!PLAYER",
-			{ maxFrameCount = 1, initializeFrame = InitButton("debuffs"), layout = GroupLayout(plate), candidateFilters = { includeSpellIDs = SUNDER } })
+			{ maxFrameCount = 1, initializeFrame = InitButton(plate, "debuffs"), layout = GroupLayout(plate), candidateFilters = { includeSpellIDs = SUNDER } })
 		plate.sunderGroup = ok
 		if not ok then LogOnce("aura-sunder", "the Sunder Armor group could not be added: " .. tostring(err)) end
 	end
@@ -504,7 +504,6 @@ local function NewContainer(plate)
 		pcall(container.SetEditModePreviewEnabled, container, false)
 	end
 	local added, err = pcall(container.AddAuraGroup, container, GROUP, Filter(plate), GroupOptions(plate))
-	if not plate.styledTiles then MarkStyled(plate) end
 	if not added then
 		container:Hide()
 		available = false
@@ -542,8 +541,6 @@ local function RestyleNow(plate)
 	end
 end
 
-local LayoutContainer
-
 local function StopWaiting()
 	K.Events.Unregister(RESTYLE_WAIT, "PLAYER_REGEN_ENABLED")
 	K.Events.Unregister(RESTYLE_WAIT, "ADDON_RESTRICTION_STATE_CHANGED")
@@ -557,8 +554,8 @@ local function OnGate()
 	local work = pending
 	pending = setmetatable({}, { __mode = "k" })
 	for plate in pairs(work) do
-		if plate.unit and plate.auras then
-			LayoutContainer(plate)
+		if plate.unit then
+			plate:Restyle()
 		else
 			RestyleNow(plate)
 		end
@@ -762,7 +759,7 @@ local function ShowChip(plate, on)
 	end
 end
 
-function LayoutContainer(plate)
+local function LayoutContainer(plate)
 	local lane = SettingsLane(plate)
 	if AurasSecret() then
 		lane = math.max(plate.timerLane or 0, lane)
@@ -829,7 +826,7 @@ local function NewKind(plate, kind)
 	if added then
 		if type(container.SetEditModePreviewEnabled) == "function" then pcall(container.SetEditModePreviewEnabled, container, false) end
 		added, err = pcall(container.AddAuraGroup, container, kind, KindFilter(kind),
-			{ maxFrameCount = Settings.Get(kind .. ".count"), initializeFrame = InitButton(kind), layout = GroupLayout(plate, kind) })
+			{ maxFrameCount = Settings.Get(kind .. ".count"), initializeFrame = InitButton(plate, kind), layout = GroupLayout(plate, kind) })
 		if not added then container:Hide() end
 	end
 	if added then return container end

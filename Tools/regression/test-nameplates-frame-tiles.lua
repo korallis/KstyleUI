@@ -1,4 +1,4 @@
--- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. The engine's tint and visibility hold through every switch order (dispel colour, border, tiles); a switch while aura data is secret waits for it to be readable, the layout keeping the buttons' size in both directions; enemy buffs keep Icon size; off again, the ring tile comes back as it was and later restyles leave the rim alone; Frames draws the same tile; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
+-- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. The engine's tint and visibility hold through every switch order (dispel colour, border, tiles); a switch while aura data is secret waits for it to be readable, the layout keeping the buttons' size in both directions, a batch built meanwhile matching them, and the whole plate (slots, enemy buffs on a plate without debuffs, stacking bounds) restyling once readable; enemy buffs keep Icon size; off again, the ring tile comes back as it was and later restyles leave the rim alone; Frames draws the same tile; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
 local N = dofile("Tools/regression/nameplates_env.lua")
 
 local ICON_MASK = "Interface\\AddOns\\KstyleUI\\Media\\Textures\\SocketMask.png"
@@ -41,7 +41,8 @@ local function RingTile(button, where)
 	assert(button:GetWidth() == 22, where .. ": the ring tile keeps Icon size, 22, got " .. button:GetWidth())
 end
 
-local function FramedTile(K, button, where)
+local function FramedTile(K, button, where, size)
+	size = size or 24
 	local t = Tile(button)
 	assert(Shown(t.rings) == 0, where .. ": the rings give way to the rim")
 	assert(#t.rim == 9 and Shown(t.rim) == 9, where .. ": the rim is the socket's nine-slice chamfer, shown")
@@ -50,7 +51,7 @@ local function FramedTile(K, button, where)
 	local _, _, _, x, y = t.icon:GetPoint(1)
 	local inset = 2 * K.Widgets.Border(t.skin)
 	assert(x == inset and y == -inset, where .. ": the icon sits two border lines in, as on the target row")
-	assert(button:GetWidth() == 24 and button:GetHeight() == 24, where .. ": the tile is Target frame tile size, 24, got " .. button:GetWidth())
+	assert(button:GetWidth() == size and button:GetHeight() == size, where .. ": the tile is Target frame tile size, " .. size .. ", got " .. button:GetWidth())
 	return t
 end
 
@@ -274,6 +275,51 @@ do
 	assert(sgroup.frames[1]:GetWidth() == 40 and sgroup.layout.elementWidth == 40, "and change together once readable")
 	assert(buffs.frames[1]:GetWidth() == 22 and buffs.layout.elementWidth == 22, "enemy buffs stay at Icon size throughout")
 	NoErrors(senv, SK, "secret sizes")
+end
+
+-- A batch the engine builds during the restriction takes the tiles the plate's buttons were styled with, and once
+-- readable the whole plate restyles as one: its slots, enemy buffs on a plate without debuffs and its stacking bounds
+
+do
+	local benv, BK, bns = N.New({ stackingBounds = true })
+	N.Add(benv, "nameplate1")
+	local bplate = bns.Plates.Get("nameplate1")
+	local bgroup = bplate.auras._groups.debuffs
+	BK.Options.Write("Nameplates", "debuffs.frameSize", 40)
+	benv._aurasSecret = true
+	BK.Options.Write("Nameplates", "debuffs.frameTiles", true)
+	bgroup.provider:CreateFrameBatch()
+	local fresh = bgroup.frames[#bgroup.frames]
+	assert(#bgroup.frames == 20 and fresh:GetWidth() == 22 and bgroup.layout.elementWidth == 22, "a batch built while secret matches the plate's 22-unit ring buttons and slots")
+	assert(Shown(Tile(fresh).rim) == 0 and #fresh._aura.dispel == 0, "and its tiles are ring tiles too")
+	local before = bplate.stackBounds and bplate.stackBounds:GetHeight()
+	benv._aurasSecret = false
+	benv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	benv.RunTimers()
+	for i, frame in ipairs(bgroup.frames) do
+		FramedTile(BK, frame, "button " .. i .. " once readable", 40)
+	end
+	assert(bgroup.layout.elementWidth == 40, "the slots follow")
+	local bounds = assert(bplate.stackBounds, "the plate stacks by its own bounds")
+	local after = bounds:GetHeight()
+	bns.Stacking.Bound(bplate, bplate.rise or 0)
+	assert(after > before and math.abs(bounds:GetHeight() - after) < 1e-6, "the stacking bounds already hold the 40-unit tiles: " .. before .. " to " .. after .. ", recomputed " .. bounds:GetHeight())
+	NoErrors(benv, BK, "batch while secret")
+
+	local kenv, KK, kns = N.New()
+	KK.Options.Write("Nameplates", "debuffs.enabled", false)
+	KK.Options.Write("Nameplates", "buffs.enabled", true)
+	N.Add(kenv, "nameplate1")
+	local kplate = kns.Plates.Get("nameplate1")
+	local kbuffs = kplate.kinds.buffs._groups.buffs
+	kenv._aurasSecret = true
+	KK.Options.Write("Nameplates", "debuffs.size", 35)
+	assert(kbuffs.frames[1]:GetWidth() == 22 and kbuffs.layout.elementWidth == 22, "a plate with only enemy buffs keeps buttons and slots at 22 while secret")
+	kenv._aurasSecret = false
+	kenv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	kenv.RunTimers()
+	assert(kbuffs.frames[1]:GetWidth() == 35 and kbuffs.layout.elementWidth == 35, "and both reach 35 together once readable")
+	NoErrors(kenv, KK, "buffs only")
 end
 
 -- Under Frames the switch draws the same tile at its own size, leaving the Frames style's 29-unit icons to the ring tile --
