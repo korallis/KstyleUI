@@ -1,4 +1,4 @@
--- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's frame stands, and anchored with plain points so it does no work while hidden.
+-- Tray.lua: the utility row's optional frame, a forged steel channel with finished ends and a gilt inlay at its centre and, unless Tray statues is off, a winged statue on its plinth at each end (the right one mirrored); built on first use, the statues only once they are on, drawn only while the row mirrors under Medallions, published to Layouts while the live row's tray is switched on (whatever its Shown rule), laid out again on each show from the settings it was last synced with, and anchored with plain points so it does no work while hidden.
 local _, ns = ...
 
 local K = KstyleUI
@@ -62,9 +62,9 @@ local function LayBody(frame, width)
 	inlay:SetShown(width >= INLAY_WIDTH + 2 * FINISH)
 end
 
-local function Lay(row, cfg)
+local function Lay(row)
 	local frame, tray = row.tray, Layouts.COOLDOWN_TRAY
-	cfg = cfg or row.cfg
+	local cfg = frame.cfg
 	local padX, padY = Widgets.Snap(frame, tray.padX), Widgets.Snap(frame, tray.padY)
 	frame:ClearAllPoints()
 	frame:SetPoint("TOPLEFT", row.holder, "TOPLEFT", -padX, padY)
@@ -96,8 +96,9 @@ function Tray.Sync(row, live, cfg)
 		return
 	end
 	frame = frame or Build(row)
+	frame.cfg = cfg
 	frame:SetFrameLevel(row.holder:GetFrameLevel())
-	Lay(row, cfg)
+	Lay(row)
 	frame:Show()
 end
 

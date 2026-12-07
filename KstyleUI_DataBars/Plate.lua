@@ -1,4 +1,4 @@
--- Plate.lua: the forged plate a bare dock's value wears while the Medallions cooldown tray stands, in place of the black scrim, so the clock under the tray reads as part of it: the tray's plate art in three pieces round the text, its pointed ends half the plate's height, built the first time a value wears it.
+-- Plate.lua: the forged plate under a bare dock's centre readouts while the Medallions cooldown tray stands, in place of their black scrims, so the clock under the tray reads as part of it: the tray's plate art in three pieces, from the first centre readout to the last, filling the band the dock gives its readouts under the experience line, its pointed ends half its height wide; built the first time it shows.
 local _, ns = ...
 
 local K = ns.K
@@ -7,8 +7,16 @@ local Widgets, Tokens = K.Widgets, K.Tokens
 local Plate = {}
 ns.Plate = Plate
 
-local PAD_X, PAD_Y, MIDDLE_SHARE = 3, 3, 0.75
+local PAD_X, MIDDLE_SHARE = 3, 0.75
 local worn = setmetatable({}, { __mode = "k" })
+
+local function Tip(owner, height)
+	return Widgets.Snap(owner, height / 2)
+end
+
+function Plate.Reach(owner, height)
+	return Widgets.Snap(owner, PAD_X) + Tip(owner, height)
+end
 
 local function Build(owner)
 	local pieces = {}
@@ -23,31 +31,30 @@ local function Build(owner)
 	return pieces
 end
 
-local function Lay(text, pieces)
-	local owner = text:GetParent()
-	local padX, padY = Widgets.Snap(owner, PAD_X), Widgets.Snap(owner, PAD_Y)
-	local tip = Widgets.Snap(owner, (Widgets.LineHeight(text) + 2 * PAD_Y) / 2)
+local function Lay(owner, pieces, first, last, top, bottom)
+	local pad, tip = Widgets.Snap(owner, PAD_X), Tip(owner, top - bottom)
 	local left, middle, right = unpack(pieces)
 	left:ClearAllPoints()
-	left:SetPoint("TOPRIGHT", text, "TOPLEFT", -padX, padY)
-	left:SetPoint("BOTTOMRIGHT", text, "BOTTOMLEFT", -padX, -padY)
+	left:SetPoint("TOPRIGHT", first, "TOPLEFT", -pad, top)
+	left:SetPoint("BOTTOMRIGHT", first, "TOPLEFT", -pad, bottom)
 	left:SetWidth(tip)
 	right:ClearAllPoints()
-	right:SetPoint("TOPLEFT", text, "TOPRIGHT", padX, padY)
-	right:SetPoint("BOTTOMLEFT", text, "BOTTOMRIGHT", padX, -padY)
+	right:SetPoint("TOPLEFT", last, "TOPRIGHT", pad, top)
+	right:SetPoint("BOTTOMLEFT", last, "TOPRIGHT", pad, bottom)
 	right:SetWidth(tip)
 	middle:ClearAllPoints()
 	middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
 	middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
 end
 
-function Plate.Wear(text, shown)
-	local pieces = worn[text]
+function Plate.Wear(owner, first, last, top, bottom)
+	local shown = first ~= nil
+	local pieces = worn[owner]
 	if not pieces then
 		if not shown then return end
-		pieces = Build(text:GetParent())
-		worn[text] = pieces
+		pieces = Build(owner)
+		worn[owner] = pieces
 	end
 	for _, piece in ipairs(pieces) do piece:SetShown(shown) end
-	if shown then Lay(text, pieces) end
+	if shown then Lay(owner, pieces, first, last, top, bottom) end
 end

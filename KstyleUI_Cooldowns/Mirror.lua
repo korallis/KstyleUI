@@ -928,12 +928,19 @@ local function Restart()
 	end
 end
 
+local function ApplyStatues()
+	Settings.Read()
+	Tray.Sync(rows.utility, Live("utility"))
+end
+
 local function OnSetting(_, module, key)
 	if module ~= MODULE or not running then
 		return
 	end
 	if key == "path" then
 		Restart()
+	elseif key == "utility.statues" then
+		ApplyStatues()
 	else
 		ApplySettings(key)
 		if type(key) == "string" and key:find("trinkets$") then Mirror.Schedule() end

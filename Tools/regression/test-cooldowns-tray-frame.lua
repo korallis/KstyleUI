@@ -1,4 +1,4 @@
--- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live tray stands; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
+-- test-cooldowns-tray-frame.lua: Utility cooldowns > Tray frame draws a forged tray behind the mirrored utility row under Medallions, with a winged statue at each end unless Tray statues is off: off it builds nothing and loads no tray art; on it is parented to the holder under the icons, its body is the grid plus its pads in three pieces of the trayBody art (each end a 12-unit finish, the right one mirrored, the middle stretched between them) with the trayInlay at its centre, each 76-unit statue overlaps a body end by 10 and hangs 10 below it, the right statue is the left mirrored, and no rail draws; Layouts.TrayFramed() is true exactly while the live tray stands; Tray statues (on by default, shown only while the tray can stand and is on) hides the statues and nothing else, keeps the tray's footprint, and a tray that starts with it off loads no statue art; the tray hides on Blizzard's restyled row, a failed mirror, a disabled module, Frames and a vertical row, and comes back with each; it draws on first show; the settings preview draws it with room for the statues and lays it out on each show from the settings it was last synced with; switching Tray statues applies no row and restores no layout; switched off or with the module disabled, an icon size or HUD scale change lays nothing out on it.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local U = C.CATEGORY.Utility
 
@@ -243,7 +243,34 @@ do
 	section.utility.vertical = false
 	local before = { ns.Tray.Reach(row.cfg) }
 	local fl, fb, fr, ft = Box(frame)
+	-- Review finding 5: the switch touches only the statues: no row applies its settings again and no layout is
+	-- restored. The counters record a full settings pass (Timers) first, so their silence below means something.
+	local applied, restored = 0, 0
+	local mirrored, Restore = {}, K.Layout.Restore
+	for _, group in ipairs({ "essential", "utility", "buffs" }) do
+		local each = ns.Mirror.Row(group)
+		if each then
+			local own, apply = rawget(each, "Apply"), each.Apply
+			mirrored[#mirrored + 1] = { each, own }
+			each.Apply = function(...)
+				applied = applied + 1
+				return apply(...)
+			end
+		end
+	end
+	K.Layout.Restore = function(...)
+		restored = restored + 1
+		return Restore(...)
+	end
+	local timer = row.cfg.timer
+	Write("utility.timer", not timer)
+	Write("utility.timer", timer)
+	assert(applied > 0 and restored > 0, "a full settings pass applies the rows and restores their layouts, got " .. applied .. " and " .. restored)
+	applied, restored = 0, 0
 	Write("utility.statues", false)
+	assert(applied == 0 and restored == 0, "Tray statues applies no row and restores no layout, got " .. applied .. " and " .. restored)
+	K.Layout.Restore = Restore
+	for _, entry in ipairs(mirrored) do entry[1].Apply = entry[2] end
 	assert(row.cfg.statues == false and Shown(row) and row.tray == frame, "statues off, the tray stays")
 	assert(not frame.caps[1]:IsShown() and not frame.caps[2]:IsShown(), "statues off, both statues hide")
 	for i, piece in ipairs(frame.body) do assert(piece:IsShown(), "statues off, body piece " .. i .. " stays") end
@@ -394,6 +421,22 @@ do
 	assert(Hidden(utility), "on Blizzard's restyled row the preview draws no tray")
 	local reskinAbove, reskinBelow = Gaps()
 	assert(math.abs(reskinAbove - plainAbove) < 1e-6 and math.abs(reskinBelow - plainBelow) < 1e-6, "without the tray the rows stand as before")
+	-- Review finding 4: shown again, the tray lays itself out from the settings it was just synced with, not from the
+	-- fitted copy the row still holds from the refresh before. A 180-unit pane narrows even the unframed row, so that
+	-- copy is a snapshot, not the live settings.
+	pane:SetWidth(180)
+	Set("path", "mirror")
+	Set("utility.statues", false)
+	preview:Refresh()
+	Set("utility.frame", false)
+	Set("utility.statues", true)
+	preview:Refresh()
+	assert(Hidden(utility), "Tray frame off, the preview hides the tray")
+	Set("utility.frame", true)
+	Set("utility.statues", false)
+	preview:Refresh()
+	local caps = utility.tray.caps
+	assert(Shown(utility) and not (caps and (caps[1]:IsShown() or caps[2]:IsShown())), "on again with the statues off, the preview's tray shows no statue")
 	Clean(penv, PK, "preview")
 end
 

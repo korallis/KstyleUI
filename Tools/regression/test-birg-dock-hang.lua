@@ -80,7 +80,7 @@ end
 -- screens whose automatic size is small (1280x1080, 1024x1080, 1280x1440) and at the smallest size the setting allows
 -- (60%) on 1080 and 1440 lines. Where the clock's line outgrows the room under the experience line, the line, the dock,
 -- the tray and the bars stand higher together (Setup.Layouts.SetDockHang): the clock's letters stay under the line's
--- foot, the line clear of the tray, and bars 1 and 2 clear of bar 3. A change that leaves Birg's lift where it was
+-- foot, the line clear of the tray, and bars 1 and 2 clear of bar 3. With the tray standing, the clock's plate fills the band between the line's foot and the clock's. A change that leaves Birg's lift where it was
 -- (1920x1080 to 2560x1440 at Auto, where the clock fits under the line) re-places nothing.
 local Scene = dofile("Tools/render/scene.lua")
 local clocks = 0
@@ -109,6 +109,26 @@ for _, case in ipairs({ { 1280, 1080 }, { 1024, 1080 }, { 1280, 1440 }, { 1920, 
 	local _, size = clock:GetFont()
 	assert(foot >= EDGE - EPS, string.format("%s: the clock's foot stands 17 from the bottom, got %.2f", label, foot))
 	assert(top - (h / scale - size) / 2 <= line + EPS, string.format("%s: the clock's letters stay under the line's foot %.2f, got %.2f", label, line, top - (h / scale - size) / 2))
+	-- With the tray standing (DC-20261207-9), the clock still shows and its forged plate fills only the clock's band:
+	-- its top on the line's foot, its own foot 17 up. The tray is published by hand, as this boot hands the utility row
+	-- to Blizzard, and withdrawn again so the next size starts as before.
+	L.SetTrayFramed(true)
+	env.RunTimers()
+	assert(clock:IsVisible(), label .. ": under the tray the clock still shows")
+	local plates, plateSolver = 0, Scene.RectSolver(env)
+	for _, piece in ipairs({ view.frame:GetRegions() }) do
+		local texture = piece.GetTexture and piece:GetTexture()
+		if type(texture) == "string" and texture:find("Tray\\Plate", 1, true) and piece:IsShown() then
+			plates = plates + 1
+			local _, py, _, ph = Scene.RectIn(plateSolver, piece)
+			local pfoot, ptop = (1080 - py - ph) / scale, (1080 - py) / scale
+			assert(pfoot >= EDGE - EPS, string.format("%s: the clock's plate stands 17 from the bottom, got %.2f", label, pfoot))
+			assert(math.abs(ptop - line) <= EPS, string.format("%s: the clock's plate meets the line's foot %.2f, got %.2f", label, line, ptop))
+		end
+	end
+	assert(plates == 3, string.format("%s: the clock wears the plate's three pieces, got %d", label, plates))
+	L.SetTrayFramed(false)
+	env.RunTimers()
 	local rw, rh = K.Layout.RootSize()
 	local function Fit(key)
 		local w, fh, ox, oy = L.Footprint("Birg", key, K.Scale.Aspect(), "medallions")
