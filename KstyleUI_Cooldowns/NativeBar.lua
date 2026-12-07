@@ -108,7 +108,7 @@ local function DrawnText(bar)
 	local tallest = 0
 	for _, text in ipairs({ bar.Name, bar.Duration }) do
 		local shown = type(text) == "table" and type(text.IsShown) == "function" and text:IsShown()
-		if ns.IsSecret(shown) or shown then
+		if (ns.IsSecret(shown) or shown) and not K.Safe.Side(text).faded then
 			local _, size = text:GetFont()
 			if ns.IsSecret(size) or type(size) ~= "number" then return math.huge end
 			tallest = math.max(tallest, size)

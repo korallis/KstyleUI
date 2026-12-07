@@ -48,6 +48,26 @@ local function Text(text, font, size, outline, role, shown)
 	end
 end
 
+local function Fade(region, shown)
+	if type(region) ~= "table" or type(region.SetAlpha) ~= "function" then return end
+	local side = K.Safe.Side(region)
+	if shown == false and not side.faded then
+		side.faded = true
+		region:SetAlpha(0)
+	elseif shown ~= false and side.faded then
+		side.faded = nil
+		region:SetAlpha(1)
+	end
+end
+
+local function Reverse(bar, reverse)
+	local side = K.Safe.Side(bar)
+	if (side.reversed or false) ~= reverse then
+		side.reversed = reverse or nil
+		bar:SetReverseFill(reverse)
+	end
+end
+
 local function Native(text, item, moved, x, y)
 	if type(text) ~= "table" or type(text.GetPoint) ~= "function" or not Widgets.MayMove(item) then return false end
 	local side = K.Safe.Side(text)
@@ -247,6 +267,9 @@ local function SkinBar(item)
 		bar:SetStatusBarTexture(cfg.texture)
 		Text(bar.Name, current.nameFont, cfg.nameSize / scale, current.nameOutline, "body")
 		Text(bar.Duration, current.timerFont, cfg.timerSize / scale, current.timerOutline, "timer")
+		Fade(bar.Name, cfg.name ~= false)
+		Fade(bar.Duration, cfg.timer ~= false)
+		Reverse(bar, cfg.reverse == true)
 		local line = cfg.line == true and NativeBar.Fits(item, bar, height)
 		local r, g, b, a = Settings.BarColor()
 		bar:SetStatusBarColor(r, g, b, line and 1 or a)
@@ -340,6 +363,12 @@ local function Restore(_, item)
 	Native(countdown, item, false, 0, 0)
 	Native(type(item.ChargeCount) == "table" and item.ChargeCount.Current, item, false, 0, 0)
 	Native(applications, item, false, 0, 0)
+	local bar = item.Bar
+	if type(bar) == "table" and type(bar.SetReverseFill) == "function" then
+		Fade(bar.Name, true)
+		Fade(bar.Duration, true)
+		Reverse(bar, false)
+	end
 	local state = type(cooldown) == "table" and K.Safe.Side(cooldown).SetDrawEdge
 	if state and state.disabled then
 		state.busy, state.disabled = true, nil
