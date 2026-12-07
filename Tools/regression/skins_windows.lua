@@ -505,7 +505,8 @@ end
 -- strip's bottom to the pane's bottom with its four race paintings and overlay (:602), the equipment columns 24
 -- in from the pane's left and 20 from its right, 60 under its top, 6 apart (:781 and :822), the weapon row
 -- on the pane's bottom, 30 up, the main hand centred 40 left of the pane's centre and the others 6 to its right
--- (PaperDollFrame.lua:1938, a warrior with a ranged slot and no ammo), the sidebar tabs and the stats pane.
+-- (PaperDollFrame.lua:1938, a warrior with a ranged slot and no ammo), the sidebar tabs, the stats pane and the
+-- equipment manager pane, hidden until its sidebar tab is chosen, with its Equip and Save buttons (:474 to :512).
 -- The 3D model itself is a texture in a child frame of the scene (parts.models), which the gallery paints with
 -- the class's full-body stand-in where the game draws the model.
 function build.character(env, B)
@@ -608,6 +609,16 @@ function build.character(env, B)
 	end
 	SidebarTabs(env, B, f)
 	StatsPane(B, f)
+	local pane = B.frame("Frame", doll)
+	doll.EquipmentManagerPane = pane
+	pane:SetPoint("TOPLEFT", f.RightPaneHost.StoneBg, "BOTTOMLEFT", 0, 0)
+	pane:SetPoint("BOTTOMRIGHT", f.RightPaneHost, "BOTTOMRIGHT", 0, 0)
+	pane.ScrollBar = ScrollBar(B, pane)
+	for i, key in ipairs({ "EquipSet", "SaveSet" }) do
+		pane[key] = Button(B, pane, ({ "Equip", "Save" })[i], 99, 28)
+		Anchor(pane[key], pane, "BOTTOM", i == 1 and -50 or 50, 20)
+	end
+	pane:Hide()
 	return f, { bounds = { f, f.ModeTabs.Tabs[6] }, portraits = f.portraits, models = { model } }
 end
 
