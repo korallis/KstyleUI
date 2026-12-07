@@ -857,9 +857,15 @@ end
 
 -- EffectBoot(saved) -> env, K: the unit frames for a settings effect test (settings_effect_lib.lua), loaded from data
 -- saved at the current version, with the lockdown model and the game's rules for anchors and event frames on. A cast's
--- spell target shows while env._castTarget holds a name.
+-- spell target shows while env._castTarget holds a name. Motion is Off, as a player can set it: the stub never ticks
+-- OnUpdate, so under Full a fade would stay at its first frame, while Off lands it at once, as a player sees it once the
+-- fade ends.
 function U.EffectBoot(saved)
 	saved.version = U.DbVersion()
+	for _, profile in pairs(saved.profiles) do
+		profile.Appearance = profile.Appearance or {}
+		profile.Appearance.motion = "off"
+	end
 	local env, K, ns = U.New({ saved = saved, setup = function(e)
 		e.SetCallLog(false)
 		e.UnitShouldDisplaySpellTargetName = function() return e._castTarget ~= nil end
