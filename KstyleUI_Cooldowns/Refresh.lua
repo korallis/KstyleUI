@@ -108,7 +108,6 @@ local function Cooling(row, icon, cooling, trusted)
 			icon.coolingEntry, icon.coolingTrusted = nil, false
 		end
 		icon.onCooldown = cooling
-		Uptime.Gate(icon)
 		icon:Paint()
 		row:Recharge(icon)
 		row:Visible(icon)
@@ -116,6 +115,7 @@ local function Cooling(row, icon, cooling, trusted)
 		row:Recharge(icon)
 		row:Visible(icon)
 	end
+	Uptime.Gate(icon)
 	Ready(row, icon)
 end
 
@@ -299,6 +299,7 @@ local function Recharge(icon, on)
 	if icon.recharging ~= on then
 		icon.recharging = on
 		icon.cooldownsRow:Visible(icon)
+		Uptime.Gate(icon)
 	end
 end
 
@@ -330,6 +331,7 @@ local function Charges(icon)
 					if okDuration and Present(duration) then
 						pcall(icon.SetChargeCooldownFromDuration, icon, duration)
 						icon.cooldownsRow:Recharge(icon)
+						Uptime.Gate(icon)
 					else
 						icon:ClearChargeCooldown()
 					end

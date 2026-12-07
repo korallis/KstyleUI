@@ -15,8 +15,7 @@ local SLOT = "uptime"
 local SWIPE_ALPHA = 0.65
 local EMPTY = Rules.EMPTY
 
-local layers = {}
-local waiting = {}
+local layers, holders, waiting = {}, {}, {}
 local listening, available = false, true
 local Live
 
@@ -39,14 +38,32 @@ end
 
 local function Wanted(row, icon)
 	local cfg, entry = row.cfg, icon.entry
-	if not (entry and cfg.debuffTimers) or cfg.onlyCooling or cfg.countOnly then return nil end
+	if not (entry and cfg.debuffTimers and Live and Live(row.group)) or cfg.onlyCooling or cfg.countOnly then return nil end
 	if entry.equipSlot or entry.categoryID or entry.hideAura then return nil end
 	return Spells(entry)
 end
 
+local function Current(layer)
+	return layer.on and layer.key == layer.icon.uptimeWant
+end
+
+local function Covered(icon)
+	return icon.onCooldown and icon.coolingTrusted or icon.recharging and (icon.rechargeNumbers or icon.rechargeSwipe)
+end
+
+function Uptime.Gate(icon)
+	local layer = layers[icon]
+	if not layer then return end
+	local shown = available and Current(layer) and not Covered(icon) or false
+	if layer.shown ~= shown then
+		layer.shown = shown
+		layer.gate:SetAlpha(shown and 1 or 0)
+	end
+end
+
 local function OnTarget()
 	for _, layer in pairs(layers) do
-		if layer.on then layer.container:UpdateAllAuras() end
+		if Current(layer) and layer.gate:IsVisible() then layer.container:UpdateAllAuras() end
 	end
 end
 
@@ -72,25 +89,35 @@ local function Wait(row, icon)
 	waiting[icon] = row
 end
 
-local function Build(row, icon, ids)
-	local made, container = pcall(CreateFrame, "AuraContainer", nil, icon, TEMPLATE)
-	if not made or type(container) ~= "table" or type(container.AddAuraSlot) ~= "function" then
-		if InCombatLockdown() then
-			ns.LogOnce("uptime-combat", "a debuff timer could not be made in combat; it waits for combat to end")
-			Wait(row, icon)
-		else
-			available = false
-			ns.LogOnce("uptime-missing", "the AuraContainer engine (" .. TEMPLATE .. ") is unavailable, so cooldown icons show no debuff timers: " .. tostring(container))
+local function Broken(err)
+	available = false
+	ns.LogOnce("uptime-error", "debuff timers stopped after an error: " .. tostring(err))
+	for _, layer in pairs(layers) do
+		layer.shown = false
+		layer.gate:SetAlpha(0)
+		if layer.on then
+			layer.on = false
+			pcall(layer.container.SetEnabled, layer.container, false)
 		end
-		return nil
 	end
-	local level = icon.cooldown:GetFrameLevel() + 1
-	local gate = CreateFrame("Frame", nil, icon)
-	gate:SetAllPoints(icon)
-	gate:SetFrameLevel(level)
-	gate:SetAlpha(0)
+	Relisten()
+end
+
+local function Holder(icon)
+	local gate = holders[icon]
+	if not gate then
+		gate = CreateFrame("Frame", nil, icon)
+		gate:SetAllPoints(icon)
+		gate:SetFrameLevel(icon.cooldown:GetFrameLevel() + 1)
+		gate:SetAlpha(0)
+		holders[icon] = gate
+	end
+	return gate
+end
+
+local function Assemble(icon, gate, container, ids)
+	local level = gate:GetFrameLevel()
 	Widgets.KeepOut(container)
-	container:SetParent(gate)
 	container:SetAllPoints(gate)
 	container:SetFrameLevel(level)
 	container:SetUnit("target")
@@ -106,7 +133,30 @@ local function Build(row, icon, ids)
 	cooldown:SetDrawEdge(false)
 	cooldown:SetDrawBling(false)
 	button:SetDurationCooldown(cooldown)
-	return { gate = gate, container = container, cooldown = cooldown, shown = false }
+	return cooldown
+end
+
+local function Build(row, icon, ids)
+	local gate = Holder(icon)
+	local made, container = pcall(CreateFrame, "AuraContainer", nil, gate, TEMPLATE)
+	if not made or type(container) ~= "table" or type(container.AddAuraSlot) ~= "function" then
+		if InCombatLockdown() then
+			ns.LogOnce("uptime-combat", "a debuff timer could not be made in combat; it waits for combat to end")
+			Wait(row, icon)
+		else
+			available = false
+			ns.LogOnce("uptime-missing", "the AuraContainer engine (" .. TEMPLATE .. ") is unavailable, so cooldown icons show no debuff timers: " .. tostring(container))
+		end
+		return nil
+	end
+	return { icon = icon, gate = gate, container = container, cooldown = Assemble(icon, gate, container, ids), shown = false }
+end
+
+local function Rekey(layer, ids)
+	local container = layer.container
+	container:SetAuraSlotEnabled(SLOT, false)
+	container:SetAuraSlotCandidateFilters(SLOT, { includeSpellIDs = ids })
+	container:SetAuraSlotEnabled(SLOT, true)
 end
 
 local function Style(row, icon, layer)
@@ -121,15 +171,14 @@ end
 
 local function Apply(row, icon, key, ids)
 	local layer = layers[icon]
-	if key and not layer then
-		if not available then return end
+	if not layer then
+		if not key then return end
 		layer = Build(row, icon, ids)
 		if not layer then return end
 		layers[icon] = layer
-	elseif layer and key and layer.key ~= key then
-		layer.container:SetAuraSlotCandidateFilters(SLOT, { includeSpellIDs = ids })
+	elseif key and layer.key ~= key then
+		Rekey(layer, ids)
 	end
-	if not layer then return end
 	layer.key = key
 	if layer.on ~= (key ~= nil) then
 		layer.on = key ~= nil
@@ -139,42 +188,45 @@ local function Apply(row, icon, key, ids)
 	if not layer.styled then Style(row, icon, layer) end
 end
 
-function Uptime.Gate(icon)
-	local layer = layers[icon]
-	if not layer then return end
-	local shown = layer.on == true and layer.key == icon.uptimeWant and not icon.onCooldown
-	if layer.shown ~= shown then
-		layer.shown = shown
-		layer.gate:SetAlpha(shown and 1 or 0)
-	end
+local function Guarded(fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok then Broken(err) end
 end
 
 function Uptime.Sync(row, icon)
 	local key, ids = Wanted(row, icon)
-	local layer = layers[icon]
 	icon.uptimeWant = key
-	if layer and layer.key == key and layer.styled then
-		Uptime.Gate(icon)
-		return
-	end
-	if not layer and not key then return end
-	if Auras.Secret() then
-		Wait(row, icon)
+	local layer = layers[icon]
+	local owed
+	if layer then
+		owed = layer.key ~= key or not layer.styled
 	else
-		Apply(row, icon, key, ids)
+		owed = key ~= nil
+	end
+	if available and owed then
+		if Auras.Secret() then
+			Wait(row, icon)
+		else
+			Guarded(Apply, row, icon, key, ids)
+		end
 	end
 	Uptime.Gate(icon)
 end
 
 function Uptime.Look(row, icon)
 	local layer = layers[icon]
-	if not layer then return end
+	if not (layer and available) then return end
 	layer.styled = false
 	if Auras.Secret() then
 		Wait(row, icon)
 	else
-		Style(row, icon, layer)
+		Guarded(Style, row, icon, layer)
 	end
+	Uptime.Gate(icon)
+end
+
+function Uptime.SyncRow(row)
+	for _, icon in ipairs(row.icons) do Uptime.Sync(row, icon) end
 end
 
 function Thaw()
@@ -183,26 +235,9 @@ function Thaw()
 	K.Events.Unregister(OWNER, "ADDON_RESTRICTION_STATE_CHANGED")
 	local work = waiting
 	waiting = {}
-	for icon, row in pairs(work) do
-		if Live(row.group) then Uptime.Sync(row, icon) end
-	end
+	for icon, row in pairs(work) do Uptime.Sync(row, icon) end
 end
 
 function Uptime.Start(live)
 	Live = live
-	Relisten()
-end
-
-function Uptime.Stop()
-	K.Events.UnregisterAll(OWNER)
-	listening = false
-	waiting = {}
-	if Auras.Secret() then return end
-	for _, layer in pairs(layers) do
-		if layer.on then
-			layer.on = false
-			layer.key = nil
-			layer.container:SetEnabled(false)
-		end
-	end
 end

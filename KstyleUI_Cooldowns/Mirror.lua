@@ -63,6 +63,7 @@ local function ApplyPath(group, path)
 	if mirrored then
 		Viewers.Fade(group)
 	else
+		if row and COOLDOWN_GROUPS[group] then Uptime.SyncRow(row) end
 		Viewers.Unfade(group)
 		if path == "reskin" then Native(group) end
 	end
@@ -609,6 +610,7 @@ local function Build(group)
 		row = Row.New(K.Scale.Root(), group, Settings.current[group])
 		row.hush = COOLDOWN_GROUPS[group] and Refresh.Hush or nil
 		row.look = COOLDOWN_GROUPS[group] and Uptime.Look or nil
+		row.retire = COOLDOWN_GROUPS[group] and Uptime.Sync or nil
 	end
 	rows[group] = row
 	lists[group], scratch[group], shown[group], row.blank = {}, {}, {}, {}
@@ -1027,7 +1029,6 @@ function Mirror.Stop()
 	running = false
 	pending = false
 	Refresh.Stop()
-	Uptime.Stop()
 	auraUnits, aurasFrozen = nil, false
 	K.Widgets.OnActionPress(nil)
 	K.Widgets.OnActionKeys(nil)

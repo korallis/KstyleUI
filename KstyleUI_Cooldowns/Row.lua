@@ -370,6 +370,7 @@ function Row:SetCount(count)
 		icon.parked, icon.hushed = nil, nil
 		Style.SetReady(icon, false)
 		Style.SetProc(icon, false)
+		if self.retire then self.retire(self, icon) end
 		icon:Hide()
 	end
 	self.count = count
