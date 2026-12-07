@@ -238,6 +238,29 @@ settle()
 local card = preview.views.boss
 assert(card.geometry.form == "card" and U.Shown(env, card.capLabel) == K.L["Boss"] and U.Shown(env, card.caption) == K.L["Boss"], "the boss sample is a card with its section cap")
 
+-- A narrow compact focus sample drops its number's percent sign where the frame would: the sample's number reads 66
+-- in a column only wide enough for that, and 66% once the row has room for the sign.
+K.Options.Write("UnitFrames", "focus.power", true)
+K.Options.Write("UnitFrames", "focus.powerText", "auto")
+K.Options.Write("UnitFrames", "focus.castbar", false)
+K.Options.Write("UnitFrames", "focus.textBar", false)
+K.Options.Write("UnitFrames", "edit", "focus")
+local signs = {}
+for width = 160, 220, 5 do
+	K.Layout.Set("unitframes.focus", "width", width)
+	K.Layout.Set("unitframes.focus", "height", 32)
+	preview.Refresh(preview)
+	settle()
+	local sample = preview.views.focus
+	local g = sample.geometry
+	if g.powerText then
+		local want = g.powerBare and "66" or "66%"
+		assert(g.compact and U.Shown(env, sample.powerText) == want, "the compact focus sample " .. width .. " units wide reads " .. want .. ", got " .. U.Shown(env, sample.powerText))
+		signs[want] = true
+	end
+end
+assert(signs["66"] and signs["66%"], "the narrow focus samples drop the percent sign and then keep it")
+
 assert(uf.Frames.Get("player"), "the live frames exist alongside the preview")
 assert(#env._errors == 0, "no errors: " .. tostring(env._errors[1]))
 assert(K.ErrorCount() == 0, "KstyleUI caught no errors")
