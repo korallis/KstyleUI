@@ -89,11 +89,15 @@ end
 
 local function Stop()
 	failed, driver = true, nil
-	if stand then
-		pcall(UnregisterStateDriver, stand, "visibility")
-		stand:Hide()
-	end
 	Log("the hidden player frame's place failed and stays unclickable until /reload")
+	if not stand then
+		return
+	end
+	stand:EnableMouse(false)
+	stand:Hide()
+	if not pcall(UnregisterStateDriver, stand, "visibility") then
+		Log("its state driver could not be removed, so it may still show, with its mouse off")
+	end
 end
 
 local function ApplyAfterCombat()

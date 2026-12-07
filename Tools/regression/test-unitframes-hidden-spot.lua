@@ -275,6 +275,27 @@ do
 	assert(ns.Spot.Frame() == nil and not candidate:IsShown() and K.ErrorCount() == 1, "a failing stand-in is left out afterwards")
 	assert(ns.Frames.Get("player").active, "a failing stand-in leaves the player frame on")
 end
+-- A stand-in whose driver cannot be removed, failing as the setting turns off, stays shown by its driver on the next
+-- rescan, but with its mouse off, so the place reaches the world again.
+do
+	local env, K, ns = U.New({ saved = SAVED })
+	U.Lockdown(env, ns)
+	local spot = assert(ns.Spot.Frame(), "a driver that stays: the stand-in is built")
+	local button = ns.Frames.Get("player").views[1].button
+	local cx, cy = (button:GetLeft() + button:GetRight()) / 2, (button:GetTop() + button:GetBottom()) / 2
+	assert(Click(env, cx, cy) == "target player", "a driver that stays: the hidden place targets you first")
+	local unregister = env.UnregisterStateDriver
+	env.UnregisterStateDriver = function(frame, ...)
+		if frame == spot then error("refused") end
+		return unregister(frame, ...)
+	end
+	K.Options.Write("UnitFrames", "player.clickHidden", false)
+	env.RunTimers()
+	env.RunStateDrivers()
+	assert(env.Driver(spot, "visibility") == "show" and spot:IsShown(), "a driver that stays shows the stand-in again on the next rescan")
+	assert(Click(env, cx, cy) == "", "a driver that stays: the stand-in's mouse is off, so the place reaches the world")
+	assert(K.ErrorCount() == 1 and K.Modules.IsRunning("UnitFrames"), "a driver that stays is reported once and Unit Frames runs")
+end
 
 -- Every rule's hidden driver reads the opposite of its driver in every combat, target, group and mount state, and a
 -- rule that never hides its frame has none.
