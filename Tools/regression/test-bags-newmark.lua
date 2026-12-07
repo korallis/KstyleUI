@@ -1,4 +1,4 @@
--- test-bags-newmark.lua: a new item's marker stays inside its slot, only fades, and stops when pointed at, in the bags and the options preview.
+-- test-bags-newmark.lua: a new item's marker stays inside its slot, only fades, stops when pointed at and leaves nothing drawn once it goes, in the bags and the options preview.
 local B = dofile("Tools/regression/bags_env.lua")
 local Geometry = dofile("Tools/regression/geometry.lua")
 local W = B.W
@@ -67,6 +67,36 @@ do
 	CheckMarker("bags", slot.button, before)
 	W.Enter(slot.button)
 	assert(not slot.glow:IsPlaying(), "pointing at the item clears its mark")
+end
+
+-- Once the mark goes, by its switch or by pointing at the item, the slot draws as an unmarked one: the marker's mask
+-- goes with its glow.
+do
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local function Check(label, clear)
+		local env, K, ns = B.New({ bags = { [0] = { size = 8, items = { [1] = Item("potion"), [2] = Item("sword") } } } })
+		env.ToggleAllBags()
+		env.RunTimers()
+		W.Settle(env)
+		local plain = Effect.Snapshot(env)
+		env._new["0:2"] = true
+		env.FireEvent("BAG_NEW_ITEMS_UPDATED")
+		W.Settle(env)
+		local slot = ns.Inventory.Slot(0, 2)
+		local _, marked = Effect.Mismatch(plain, Effect.Snapshot(env))
+		assert(slot.glow:IsPlaying() and marked > 0, label .. ": the snapshot sees the marker")
+		clear(K, slot)
+		W.Settle(env)
+		local lines, count = Effect.Mismatch(plain, Effect.Snapshot(env), nil, { "unmarked only:", "now only:" })
+		assert(not slot.glow:IsPlaying() and count == 0, label .. ": the slot draws as before it was marked: " .. table.concat(lines, " || "))
+	end
+	Check("Show new item glow off", function(K)
+		assert(K.Options.Write("Bags", "showNewGlow", false) ~= false, "turning the new-item mark off")
+	end)
+	Check("pointing at the item", function(_, slot)
+		W.Enter(slot.button)
+		W.Leave(slot.button)
+	end)
 end
 
 -- The options preview -----------------------------------------------------------------------------
