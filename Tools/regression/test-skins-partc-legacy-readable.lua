@@ -183,6 +183,10 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			local gem = Gem(K, card)
 			Check(gem ~= nil, label .. ": the " .. state .. " milestone has its gem")
 			if gem then
+				local _, fontSize = card.Level:GetFont()
+				local x, y = Centre(card.Level)
+				local width, height = gem:GetWidth() or 0, gem:GetHeight() or 0
+				Check(Contains(gem, x, y) and width > fontSize and height > fontSize, label .. ": the " .. state .. " milestone number sits on a gem wider and taller than its text, got " .. string.format("%.1f by %.1f for size %.1f", width, height, fontSize))
 				local gr, gg, gb = gem:GetVertexColor()
 				local ratio = Contrast(TextColor(card.Level), { gr, gg, gb })
 				Check(ratio >= READABLE, label .. ": the " .. state .. " milestone number reads at " .. string.format("%.2f", ratio) .. ":1 on its gem, under " .. READABLE)
