@@ -104,6 +104,24 @@ Every command prints measured CPU and wall time. Failed commands include those m
 
 Reference-unit fixtures isolate the fit cap: `load_files.lua` supplies their unrestricted 1.5 maximum. Pass `fit = true` to exercise the production preset-fit calculation, which sizes Auto alone: a numeric size is a chosen size and applies without it. `size = "default"` and render scenes enable it automatically. `test-setup-collisions.lua` explicitly opts into it across nine screens, Auto and three chosen requests, and all three presets. `test-pixels.lua` checks unbounded pixel arithmetic; `test-text-pixels.lua` builds modules once and drives live display/size changes through production fit and restyle callbacks. Its optional `STUB_ENVS` collector and `STUB_FONT_ORIGINS` marker distinguish addon setters from scene stand-ins: engine-sized world numbers and manually copied chat lines are not addon font setters.
 
+## State fonts
+
+A button draws its label in its disabled font while disabled, its highlight font while the pointer is over it or its highlight is locked, and its normal font otherwise, over any font set on the label itself. `stubs/wow.lua` swaps the font on `Enable`, `Disable`, `LockHighlight`, `UnlockHighlight`, `SetButtonState` and `env.PointerOver(button, over)`; `widget_env.lua`'s `W.Enter` and `W.Leave` call the last.
+
+The client has not said whether that swap runs a Lua hook on the label's `SetFontObject`. `Stubs.NewEnv` skips the hook by default, the inferred client rule, and runs it with `stateFontHooks = true`. `test-stubs.lua` holds a positive control for each mode. `test-skins-button-state-fonts.lua` walks every window under the default rule and `test-skins-button-state-fonts-hooks.lua` under the other, each in a process of its own to stay inside the CPU budget. The `statefont` spike (`Tools/spikes/KstyleUI_Spike/README.md`) measures which rule holds; once it answers, delete the other mode.
+
+`test-skins-button-state-fonts.lua` walks every button of each skin registry window through rest, hover, pushed, leave, disabled, skin off and back on, a text-size change, a profile change and reopen. It checks each state against `Tools/data/skins_button_looks.lua`, the colour, shadow, spacing and justification recorded before the fix. With the skin on, the face and size must equal the rest state, and each state font the skin installs carries the label's shadow, spacing and justification; with it off, through a reopen and a text-size change, the label shows Blizzard's own state font. The skin makes three font objects for each button that holds its fonts and no more, since the client never frees them. After an intended look change, run `lua5.1 Tools/regression/test-skins-button-state-fonts.lua --record` to rewrite the file, and explain the change in the pull request.
+
+Each stand-in button's state fonts come from Forever's XML at the commit `Tools/data/forever_api_contracts.json` pins. `Tools/data/skins_button_sources.tsv` says where Forever makes each button: an element (`file:line`), a template, or `none` with the reason. To regenerate the data, check out `Gethe/wow-ui-source` at that commit and run:
+
+```bash
+python3 Tools/build/gen_button_fonts.py <wow-ui-source>/Interface/AddOns
+```
+
+With `--check`, it exits 1 when the committed file is stale. The test also compares the runtime buttons with the data in both directions, so a button the registry skins without a row, or a row with no button, fails it.
+
+Three stand-in windows have no rows, because no label there can change under the pointer. Forever gives the loot window's and loot rolls' buttons no state font (`Mainline/LootFrame.xml`, `Mainline/GroupLootFrame.xml`). The spellbook's category tabs are icon tabs with no text (`Camelot/SpellBook/Blizzard_SpellBookFrame.lua:124`, `AddIconTab`). Forever hides the spells window's own tab system (`Camelot/Blizzard_PlayerSpellsFrame.lua:57`). A new stand-in button in another window needs its row.
+
 ## Property tests
 
 Three test files check properties on random cases instead of fixed ones. `property_lib.lua` makes each case from a seed and the case number with its own generator (Park and Miller's, exact in both Lua 5.1 and LuaJIT), so the same seed and case give the same case on every machine.
@@ -333,6 +351,7 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 | `widget_env.lua` | Loads the core with the widget kit, boots it, and drives frames like a player: hover, press, click, keys and tween frames. |
 | `render_scenes_lib.lua` | Loads the render scene scripts as libraries and checks a built scene for the `test-render-scenes-*.lua` tests, which split the scenes by area so each file stays short. |
 | `spike_env.lua` | Loads the spike addon into a stub environment that fakes the game APIs its spikes call. |
+| `skins_button_fonts.lua` | Gives the skins' stand-in windows' buttons the normal, highlight and disabled fonts Forever's XML gives the real ones (`Fonts.Dress`), and Blizzard's tab selection, which swaps them (`Fonts.PanelTabs`). Its data, `Tools/data/skins_button_fonts.lua`, comes from `Tools/build/gen_button_fonts.py` (see State fonts below). |
 | `actionbars_env.lua` | Loads the core and `KstyleUI_ActionBars` into a fake game with action slots, bindings, a pet and forms. Secure frames record protected calls made in combat, and a fake restricted environment runs the bars' page snippet. |
 | `lua_source.lua` | Tokenizes Lua 5.1 source and walks it with block and local scopes. The source scanners use it. |
 | `taint_scan.lua` | Finds taint risks in addon source. |
