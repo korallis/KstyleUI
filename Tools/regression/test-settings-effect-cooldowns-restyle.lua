@@ -6,7 +6,7 @@ local MODULE = "Cooldowns"
 local GROUPS = { "essential", "utility", "buffs", "bars" }
 
 -- WIRED: rows the restyle applies to Blizzard's own items, so each must change what a restyled viewer draws.
-local ICON_WIRED = { "gcd", "desaturate", "usable", "procGlow" }
+local ICON_WIRED = { "gcd", "desaturate", "usable", "readyGlow", "procGlow" }
 local WIRED = {
 	essential = ICON_WIRED,
 	utility = ICON_WIRED,
@@ -16,7 +16,7 @@ local WIRED = {
 -- HIDDEN: rows whose effect Blizzard's layout or Edit Mode owns on a restyled viewer (the module README gives each
 -- row's proof). The tracked buffs' icon size, icons per row and rows (CHIP_ROWS) show on every path: they cap
 -- Blizzard's restyled row and size its +N chip.
-local COOLDOWN_ROWS = { "size", "spacing", "columns", "rows", "growth", "wrap", "readyGlow" }
+local COOLDOWN_ROWS = { "size", "spacing", "columns", "rows", "growth", "wrap" }
 local HIDDEN = {
 	essential = COOLDOWN_ROWS,
 	utility = COOLDOWN_ROWS,
@@ -81,10 +81,10 @@ local function Refreshes(env, item)
 	item.Cooldown:SetAlpha(1)
 end
 
--- Game(env) is the Cooldown Manager at login with the tracked buff 3001 and bar 4001 on the player. On each cooldown
--- row Blizzard has greyed the first spell for its real cooldown and not the second (RefreshIconDesaturation, :1195,
--- which every refresh runs, :1259) and coloured the first usable and the second unusable (RefreshIconColor, :1204);
--- the second sweeps the global cooldown and is highlighted. Blizzard's texts start at
+-- Game(env) is the Cooldown Manager at login with the tracked buff 3001 and bar 4001 on the player. Each cooldown row
+-- holds three spells as Blizzard has drawn them: the first on its real cooldown (isOnActualCooldown, :993) and so
+-- greyed (RefreshIconDesaturation, :1195, which every refresh runs, :1259), the second unusable (RefreshIconColor,
+-- :1204), sweeping the global cooldown and highlighted, and the third ready. Blizzard's texts start at
 -- full alpha and its bars fill forward, as the template gives them; the stub would otherwise tell a value never set
 -- from the same value set back.
 local function Game(env)
@@ -93,15 +93,17 @@ local function Game(env)
 	Alerts(env)
 	env._cdm.auras[3001], env._cdm.auras[4001] = { auraInstanceID = 71 }, { auraInstanceID = 81 }
 	for _, name in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer" }) do
-		local first, second = env._viewers[name]._items[1], env._viewers[name]._items[2]
-		Refreshes(env, first)
-		Refreshes(env, second)
-		first.Icon:SetDesaturated(true)
-		second.Icon:SetDesaturated(false)
-		first.Icon:SetVertexColor(1, 1, 1, 1)
+		local viewer = env._viewers[name]
+		C.Item(env, viewer, 3)
+		local first, second, third = viewer._items[1], viewer._items[2], viewer._items[3]
+		for _, item in ipairs({ first, second, third }) do
+			Refreshes(env, item)
+			item.Icon:SetDesaturated(item == first)
+			item.Icon:SetVertexColor(1, 1, 1, 1)
+			item.isOnGCD, item.isOnActualCooldown, item.cooldownShowSwipe, item.cooldownUseAuraDisplayTime = item == second, item == first, true, false
+			item:RefreshSpellCooldownInfo()
+		end
 		second.Icon:SetVertexColor(0.4, 0.4, 0.4, 1)
-		second.isOnGCD, second.cooldownShowSwipe, second.cooldownUseAuraDisplayTime = true, true, false
-		second:RefreshSpellCooldownInfo()
 		second:RefreshOverlayGlow(true)
 	end
 	for _, item in ipairs(env._viewers.BuffBarCooldownViewer._items) do
@@ -111,9 +113,16 @@ local function Game(env)
 	end
 end
 
+-- Boot(saved) also starts Motion's pooled tween driver (Core/Motion.lua:248), a parentless frame that draws nothing
+-- and lives from a session's first fade on: the live game starts it with its first glow, and a reload that never fades
+-- would otherwise differ from it by that empty frame alone.
 local function Boot(saved)
 	local env, K = C.New({ saved = saved, setup = Game })
 	if not K.Modules.IsRunning(MODULE) then C.Enable(env, K) end
+	local faded = env.CreateFrame("Frame")
+	K.Motion.Tween(faded, "SetAlpha", 0, 1, 0.1)
+	for _ = 1, 10 do C.W.Tick(env, 0.016) end
+	faded:Hide()
 	env.RunTimers()
 	return env, K
 end
@@ -125,7 +134,7 @@ local function Tick(env)
 	env.RunTimers()
 end
 
--- Quieter cooldowns quiets KstyleUI's cooldown icons only, so it follows the cooldown groups as the cooldown rules do.
+-- Quieter cooldowns quiets the cooldown icons, so it follows the cooldown groups as the cooldown rules do.
 local function Rows(list)
 	local rows = {}
 	for _, group in ipairs(GROUPS) do
@@ -134,7 +143,7 @@ local function Rows(list)
 	return rows
 end
 local HIDDEN_ROWS, WIRED_ROWS = Rows(HIDDEN), Rows(WIRED)
-HIDDEN_ROWS[#HIDDEN_ROWS + 1] = { key = "quietCooldown", group = "essential" }
+WIRED_ROWS[#WIRED_ROWS + 1] = { key = "quietCooldown", group = "essential" }
 local judged = { ["bars.fillOpacity"] = "bars" }
 for _, row in ipairs(HIDDEN_ROWS) do judged[row.key] = row.group end
 for _, row in ipairs(WIRED_ROWS) do judged[row.key] = row.group end
@@ -188,43 +197,70 @@ for _, path in ipairs({ "reskin", "auto", "mirror" }) do
 end
 
 -- Blizzard keeps refreshing a restyled icon: every override follows Blizzard's next call, and with the row on
--- Blizzard's own value goes through. A sweep that shows an aura or a recharging charge (no swipe) is no GCD sweep, and
--- an out-of-range red is no dimming, so both stay whatever Global cooldown and Dim unusable say.
-local function Follows(settings, want)
-	local cooldowns = { enabled = true, path = "reskin", essential = settings, utility = settings }
-	local env = Boot(Effect.FreshSaved({ HudStyle = { style = "medallions" }, Cooldowns = cooldowns }))
-	local first, second = env._viewers.EssentialCooldownViewer._items[1], env._viewers.EssentialCooldownViewer._items[2]
-	local aura, charges = env._viewers.UtilityCooldownViewer._items[1], env._viewers.UtilityCooldownViewer._items[2]
+-- Blizzard's own value goes through. The first spell goes on its real cooldown, the second runs short of mana and then
+-- off the global cooldown, and the third lights up and sweeps the global cooldown while ready. A sweep that shows an
+-- aura or a recharging charge (no swipe) is no GCD sweep, an out-of-range red is no dimming, and a spell short of mana
+-- is never quieted, so these stay whatever the rows say.
+-- The rows are written live, as a player switches them: a saved Ready glow of the cooldowns is one of the old
+-- defaults Core/Migrations.lua:242 drops from a saved profile.
+local function Follows(on, want)
+	local env, K = Boot(Effect.FreshSaved({ HudStyle = { style = "medallions" }, Cooldowns = { enabled = true, path = "reskin" } }))
+	K.Options.Write(MODULE, "quietCooldown", on)
+	for _, group in ipairs({ "essential", "utility" }) do
+		for _, key in ipairs(ICON_WIRED) do K.Options.Write(MODULE, group .. "." .. key, on) end
+	end
+	local essential, utility = env._viewers.EssentialCooldownViewer._items, env._viewers.UtilityCooldownViewer._items
+	local first, second, third = essential[1], essential[2], essential[3]
+	local aura, charges = utility[1], utility[2]
 	first.Icon:SetDesaturated(true)
-	second.Icon:SetVertexColor(0.5, 0.5, 1, 1)
-	first:RefreshOverlayGlow(true)
-	first.isOnGCD, first.cooldownShowSwipe, first.cooldownUseAuraDisplayTime = true, true, false
+	first.Icon:SetVertexColor(1, 1, 1, 1)
+	first.isOnGCD, first.isOnActualCooldown = false, true
 	first:RefreshSpellCooldownInfo()
+	second.Icon:SetVertexColor(0.5, 0.5, 1, 1)
 	second.isOnGCD = false
 	second:RefreshSpellCooldownInfo()
+	third:RefreshOverlayGlow(true)
+	third.isOnGCD, third.isOnActualCooldown = true, false
+	third:RefreshSpellCooldownInfo()
 	aura.isOnGCD, aura.cooldownShowSwipe, aura.cooldownUseAuraDisplayTime = true, true, true
 	aura:RefreshSpellCooldownInfo()
 	charges.isOnGCD, charges.cooldownShowSwipe, charges.cooldownUseAuraDisplayTime = true, false, false
 	charges:RefreshSpellCooldownInfo()
+	local function Glowing(item)
+		local glow = K.Safe.Side(item).ready
+		return glow ~= nil and glow:IsPlaying()
+	end
 	local got = {
 		desaturate = first.Icon:IsDesaturated(),
+		quiet = select(1, first.Icon:GetVertexColor()) < 1,
 		usable = select(1, second.Icon:GetVertexColor()) == 0.5,
-		procGlow = first.SpellActivationAlert:GetAlpha() > 0,
-		gcd = first.Cooldown:GetAlpha() > 0,
+		procGlow = third.SpellActivationAlert:GetAlpha() > 0,
+		gcd = third.Cooldown:GetAlpha() > 0,
 		gcdEnds = second.Cooldown:GetAlpha() > 0,
+		readyGlow = Glowing(third),
+		coolingGlow = Glowing(first),
+		shortGlow = Glowing(second),
 		auraSweep = aura.Cooldown:GetAlpha() > 0,
 		chargeEdge = charges.Cooldown:GetAlpha() > 0,
 	}
 	second.Icon:SetVertexColor(0.64, 0.15, 0.15, 1)
 	got.range = select(1, second.Icon:GetVertexColor()) == 0.64
-	for _, key in ipairs({ "desaturate", "usable", "procGlow", "gcd", "gcdEnds", "auraSweep", "chargeEdge", "range" }) do
-		Expect("Blizzard's refresh with every row " .. (settings.gcd and "on" or "off"), key, tostring(got[key]), tostring(want[key]))
+	first.isOnActualCooldown = false
+	first:RefreshSpellCooldownInfo()
+	got.cooledGlow, got.cooledQuiet = Glowing(first), select(1, first.Icon:GetVertexColor()) < 1
+	local order = { "desaturate", "quiet", "usable", "procGlow", "gcd", "gcdEnds", "readyGlow", "coolingGlow", "shortGlow", "auraSweep", "chargeEdge", "range", "cooledGlow", "cooledQuiet" }
+	for _, key in ipairs(order) do
+		Expect("Blizzard's refreshes with every row " .. (on and "on" or "off"), key, tostring(got[key]), tostring(want[key]))
 	end
 end
-Follows({ gcd = false, desaturate = false, usable = false, procGlow = false },
-	{ desaturate = false, usable = false, procGlow = false, gcd = false, gcdEnds = true, auraSweep = true, chargeEdge = true, range = true })
-Follows({ gcd = true, desaturate = true, usable = true, procGlow = true },
-	{ desaturate = true, usable = true, procGlow = true, gcd = true, gcdEnds = true, auraSweep = true, chargeEdge = true, range = true })
+Follows(false, {
+	desaturate = false, quiet = false, usable = false, procGlow = false, gcd = false, gcdEnds = true, readyGlow = false, coolingGlow = false,
+	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = false, cooledQuiet = false,
+})
+Follows(true, {
+	desaturate = true, quiet = true, usable = true, procGlow = true, gcd = true, gcdEnds = true, readyGlow = true, coolingGlow = false,
+	shortGlow = false, auraSweep = true, chargeEdge = true, range = true, cooledGlow = true, cooledQuiet = false,
+})
 
 Effect.Print(results)
 Effect.Assert(results, problems)
