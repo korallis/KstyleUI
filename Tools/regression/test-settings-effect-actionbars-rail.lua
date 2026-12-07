@@ -1,4 +1,4 @@
--- test-settings-effect-actionbars-rail.lua: each Rail seat row puts the known ability a mage picks on that seat of the crest's cooldown rail, live, and the same as a fresh load, under Medallions with the slab joined (written in combat too, landing once combat ends) and with it split; under Frames and with Show the crest off, where no crest and so no rail is built, the rows still show and change nothing (listed for Lee), while a sibling row there still acts.
+-- test-settings-effect-actionbars-rail.lua: each Rail seat row puts the known ability a mage picks on that seat of the crest's cooldown rail, live, and the same as a fresh load, under Medallions with the slab joined (written in combat too, landing once combat ends) and with it split; under Frames and with Show the crest off, where no crest and so no rail is built, the rows are hidden, while a sibling row there still acts.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -59,9 +59,9 @@ local results = {
 Effect.Print(results)
 Effect.Assert(results, Effect.Covered(results, SEATS))
 
--- No crest, no rail: Frames builds no crest (SlabTrackers resolves the rail's crestOnly piece to nothing outside crest
--- form), nor does Medallions with Show the crest off ("Off builds none"). The seat rows still show there; each must
--- change nothing while a sibling row in the same section, judged in the same setup, still acts.
+-- No crest, no rail: the rail takes seats only in crest form (SlabRail.Pick), which needs the crest built and shown
+-- (SlabTrackers' Form, Slab.HubShown). Frames builds no crest, nor does Medallions with Show the crest off ("Off builds
+-- none"). The seat rows are hidden there, while a sibling row in the same section, judged in the same setup, still acts.
 for _, context in ipairs({
 	{ "Frames", { HudStyle = { style = "frames" } }, "useTray" },
 	{ "Medallions, Show the crest off", { HudStyle = { style = "medallions" }, ActionBars = { crest = false } }, "quietSockets" },
@@ -71,7 +71,7 @@ for _, context in ipairs({
 	assert(result.control and result.control.acts and not result.unreached, context[1] .. ": the sibling " .. context[3] .. " acts, so the show reaches the screen")
 	for _, key in ipairs(SEATS) do
 		local verdict = result.keys[key]
-		assert(verdict and verdict.shown == "shown" and verdict.dead, context[1] .. ": " .. key .. " shows and can change nothing, as no rail is built")
+		assert(verdict and verdict.shown == "hidden", context[1] .. ": " .. key .. " is hidden, as no rail is built; it is " .. tostring(verdict and verdict.shown))
 	end
 end
 
