@@ -723,6 +723,193 @@ function U.SizeEvents(env)
 	end
 end
 
+-- GamePoints(env) makes the stub hold an anchor as the game resolves it: SetPoint(point, relative, relativePoint) with
+-- its offsets left out holds offsets of 0, which GetPoint returns in game. The widget kit's Reanchor replays GetPoint's
+-- values, so without it a replayed anchor reads unlike the one first set, although the game draws both alike. It changes
+-- the stub's shared method table, once for every environment the stub made. The method lookup may be wrapped, as the
+-- lockdown model wraps it, so the table is found through the wrapped lookups too.
+local function StubMethods(lookup, depth)
+	for i = 1, 64 do
+		local name, value = debug.getupvalue(lookup, i)
+		if name == nil then return nil end
+		if name == "Object" and type(value) == "table" and value.SetPoint then return value end
+		if name == "index" and type(value) == "function" and depth < 4 then
+			local found = StubMethods(value, depth + 1)
+			if found then return found end
+		end
+	end
+end
+
+function U.GamePoints(env)
+	local Object = StubMethods(getmetatable(env.UIParent).__index, 1)
+	assert(Object, "GamePoints: the stub's object methods were not found")
+	if Object.SetPointAsGiven then
+		return
+	end
+	local asGiven = Object.SetPoint
+	Object.SetPointAsGiven = asGiven
+	function Object:SetPoint(point, ...)
+		local relative, relativePoint, x, y = ...
+		if type(relativePoint) == "string" and select("#", ...) <= 4 then
+			return asGiven(self, point, relative, relativePoint, x or 0, y or 0)
+		end
+		return asGiven(self, point, ...)
+	end
+end
+
+-- EventFrames(env) makes a frame made with no parent read as not visible while it has no anchor and no size, such as
+-- the core's event frames, which an owner makes the first time it registers an event. The game draws nothing for it,
+-- but the stub counts it as shown, so it would appear only in a load that happened to register that owner's events.
+function U.EventFrames(env)
+	local create = env.CreateFrame
+	env.CreateFrame = function(frameType, name, parent, ...)
+		local frame = create(frameType, name, parent, ...)
+		if parent == nil then
+			local visible = frame.IsVisible
+			frame.IsVisible = function(self)
+				if rawget(self, "_parent") == nil and #self._points == 0 and rawget(self, "_width") == nil then return false end
+				return visible(self)
+			end
+		end
+		return frame
+	end
+end
+
+-- STYLES[hud][kind]: the styles a player can pick for each frame under each HUD style (KstyleUI_UnitFrames/Settings.lua
+-- CHOICES.style*), with "line" for the Medallions line frames (lineFrames on) where the frame has one. The first is the
+-- default. FORM_OF names the form each draws as.
+U.STYLES = {
+	frames = {
+		player = { "column", "lumen", "plate" }, target = { "column", "bar", "lumen", "plate" }, targettarget = { "lumen", "plate" },
+		focus = { "lumen", "plate" }, focustarget = { "lumen", "plate" }, pet = { "lumen", "plate" }, boss = { "lumen", "plate" },
+	},
+	medallions = {
+		player = { "column", "plate", "line" }, target = { "column", "plate", "line" }, targettarget = { "lumen", "plate", "line" },
+		focus = { "lumen", "plate" }, focustarget = { "lumen", "plate" }, pet = { "lumen", "plate", "line" }, boss = { "lumen", "plate" },
+	},
+}
+local FORM_OF = { frames = { column = "column", bar = "bar", plate = "plate" }, medallions = { plate = "plate", line = "line" } }
+local OWN_FORM = { player = "vitals", target = "sigil", targettarget = "row", focus = "card", focustarget = "row", pet = "row", boss = "card" }
+
+-- Contexts(kind) -> each style the frame offers under each HUD style: { hud, form, default, label, profile(own) }, where
+-- profile(own) gives the saved sections that pick it, with own as the frame's other saved settings.
+function U.Contexts(kind)
+	local out = {}
+	for _, hud in ipairs({ "medallions", "frames" }) do
+		local styles = U.STYLES[hud][kind]
+		for i, style in ipairs(styles) do
+			local line = style == "line"
+			local form = FORM_OF[hud][style] or hud == "medallions" and "slab" or OWN_FORM[kind]
+			out[#out + 1] = {
+				hud = hud, form = form, default = i == 1, label = kind .. ", " .. hud .. " " .. form,
+				profile = function(own)
+					local mine = {}
+					for key, value in pairs(own or {}) do mine[key] = value end
+					mine.style = line and styles[1] or style
+					return { HudStyle = { style = hud }, UnitFrames = { enabled = true, edit = kind, lineFrames = line, [kind] = mine } }
+				end,
+			}
+		end
+	end
+	return out
+end
+
+local SHOWN_BY = { target = { "target" }, targettarget = { "targettarget" }, focus = { "focus" }, focustarget = { "focustarget" }, pet = { "pet" },
+	boss = { "boss1" } }
+
+-- EffectShow(kind, fields, own) -> show(env): the frame of kind on screen, its unit given a copy of fields (the first
+-- boss for the boss frames), and the player given own, as a player targets, focuses, summons or meets a boss.
+function U.EffectShow(kind, fields, own)
+	return function(env)
+		local player = env._units.player
+		for key, value in pairs(own or {}) do player[key] = value end
+		for _, unit in ipairs(SHOWN_BY[kind] or {}) do
+			local copy = {}
+			for key, value in pairs(fields) do copy[key] = value end
+			U.SetUnit(env, unit, copy)
+		end
+		env.SetTarget(kind == "target" or kind == "targettarget")
+		env.FireEvent("PLAYER_FOCUS_CHANGED")
+		env.FireEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+		env.FireEvent("UNIT_PET", "player")
+		env.FireEvent("GROUP_ROSTER_UPDATE")
+		env.FireEvent("PLAYER_FLAGS_CHANGED", "player")
+	end
+end
+
+-- EffectBoot(saved) -> env, K: the unit frames for a settings effect test (settings_effect_lib.lua), loaded from data
+-- saved at the current version, with the lockdown model and the game's rules for anchors and event frames on.
+function U.EffectBoot(saved)
+	saved.version = U.DbVersion()
+	local env, K, ns = U.New({ saved = saved, setup = function(e)
+		e.SetCallLog(false)
+		U.GamePoints(e)
+		U.EventFrames(e)
+	end })
+	U.Lockdown(env, ns)
+	return env, K
+end
+
+-- EffectJudge(Effect, results, spec) judges spec with EffectBoot, adds a problem for an anchoring call the game blocks
+-- in lockdown, and keeps only the verdicts in results, so a long sweep holds one load in memory at a time.
+function U.EffectJudge(Effect, results, spec)
+	spec.boot = spec.boot or U.EffectBoot
+	local result = Effect.Judge(spec)
+	local first = result.env._blockedAnchors[1]
+	if first then
+		result.problems[#result.problems + 1] = spec.label .. ": the game blocks an anchoring call made in lockdown: " .. tostring(first)
+	end
+	result.env, result.K = nil, nil
+	results[#results + 1] = result
+	collectgarbage()
+	return result
+end
+
+-- Sweep(Effect, kinds, family) -> results, problems: judges a family of rows on each frame of kinds in every context the
+-- frame offers (Contexts), checking that each context draws the form it names, with the fresh-load and combat checks
+-- in each frame's default style under each HUD style, then checks every candidate was judged and the lockdown model
+-- records. family fields, each a function of the frame's kind:
+--   keys(kind)            the candidate keys          control(kind)  a sibling row that already works
+--   own(kind)             the frame's saved settings that put the family on
+--   show(kind)            the show                    when(kind, context)  optional, false where the rows never show
+--   extra(kind)           optional, Judge's extra
+function U.Sweep(Effect, kinds, family)
+	local results, candidates = {}, {}
+	for _, kind in ipairs(kinds) do
+		for _, key in ipairs(family.keys(kind)) do candidates[#candidates + 1] = key end
+		for _, context in ipairs(U.Contexts(kind)) do
+			if not family.when or family.when(kind, context) then
+				local label = context.label .. " " .. family.label
+				U.EffectJudge(Effect, results, {
+					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind),
+					combat = context.default, reload = context.default, profile = context.profile(family.own(kind)),
+					context = function(env)
+						local form = env._addons.KstyleUI_UnitFrames.Settings.Form(kind)
+						assert(form == context.form, label .. ": the frame draws as " .. tostring(form))
+					end,
+					control = family.control(kind), keys = family.keys(kind),
+				})
+			end
+		end
+	end
+	local problems = Effect.Covered(results, candidates)
+	problems[#problems + 1] = U.LockdownRecords(Effect)
+	return results, problems
+end
+
+-- LockdownRecords(Effect) -> nil, or a problem when the lockdown model records nothing for an anchoring call on a
+-- protected frame in combat under EffectBoot: the positive control for EffectJudge's check that nothing is blocked.
+function U.LockdownRecords(Effect)
+	local env = U.EffectBoot(Effect.FreshSaved({ UnitFrames = { enabled = true } }))
+	local button = env._addons.KstyleUI_UnitFrames.Frames.Get("player").views[1].button
+	env.SetCombat(true)
+	button:SetPoint("CENTER")
+	env.SetCombat(false)
+	if #env._blockedAnchors == 0 then
+		return "the lockdown model recorded no blocked anchoring call for a protected frame moved in combat, so no check that nothing is blocked can fail"
+	end
+end
+
 -- New(opts) -> env, KstyleUI, ns. opts: the widget_env options, plus
 --   enabled  false to leave the module switched off (default: on)
 --   before   function(env, K) that runs after the saved data loads and before the module loads
