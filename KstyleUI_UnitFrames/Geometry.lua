@@ -160,7 +160,8 @@ local function Full(out, s, scale, height)
 		end
 		return n
 	end
-	if rowH > 0 and Need(PAD_TOP, ROW_GAP, nameH, rowH) > room then
+	local nameMin = nameH > 0 and ceil(nameSize * GLYPH_SHARE) or 0
+	if rowH > 0 and Need(PAD_TOP, ROW_GAP, nameMin, rowH) > room then
 		rowH = 0
 	end
 	if nameH > 0 and Need(PAD_TOP, ROW_GAP, nameH, rowH) > room then
@@ -782,10 +783,11 @@ local function Marker(out, s)
 	out.markerCentred = centred
 end
 
-local function PowerLane(out, s)
+local function PowerLane(out, s, scale)
 	if out.form == "line" or out.powerText or not (s.power and out.power) or (s.powerText or "none") == "none" or s.powerText == "legacy" then return end
 	local power = out.power
-	out.powerText = Rect(power.x + TEXT_GAP, power.y, max(0, power.w - 2 * TEXT_GAP), power.h)
+	local h = max(power.h, TextH(Size(s, "power", scale)))
+	out.powerText = Rect(power.x + TEXT_GAP, power.y + (power.h - h) / 2, max(0, power.w - 2 * TEXT_GAP), h)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
@@ -826,7 +828,7 @@ local function Detached(s, width, height, scale)
 	local w = s.powerDetachWidth > 0 and s.powerDetachWidth or panel.w
 	if h > 0 then
 		out.power = Rect(panel.x + (panel.w - w) / 2 + s.powerDetachX, (top and 0 or height - h) - s.powerDetachY, w, h)
-		PowerLane(out, s)
+		PowerLane(out, s, scale)
 	end
 	return out
 end
@@ -842,7 +844,7 @@ function Geometry.Frame(s, width, height, fontScale)
 		out.glass = Rect(0, 0, width, height)
 		out.panel = Rect(0, 0, width, height)
 		lumen(out, s, width, height, scale)
-		PowerLane(out, s)
+		PowerLane(out, s, scale)
 		PowerAbove(out, s)
 		Marker(out, s)
 		return out
@@ -857,6 +859,7 @@ function Geometry.Frame(s, width, height, fontScale)
 		Badge(out, s)
 		Full(out, s, scale, height)
 	end
+	PowerLane(out, s, scale)
 	PowerAbove(out, s)
 	Marker(out, s)
 	return out

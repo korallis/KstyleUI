@@ -250,7 +250,7 @@ Settings.defaults = {
 		power = false, auraSpacing = 4,
 	}, 14, 12, { on = true, size = 27.6, columns = 4, rows = 1, position = "SIDE" }, { 22, 15, 10, 14 }),
 	targettarget = Kind(false),
-	focus = Kind(true, { power = false, castbarColor = "gold", castbarCaps = false }, 16, 12, { on = true, size = 20, position = "ABOVE" }, { 16, 14, 9, 12 }),
+	focus = Kind(true, { power = false, powerText = "auto", castbarColor = "gold", castbarCaps = false }, 16, 12, { on = true, size = 20, position = "ABOVE" }, { 16, 14, 9, 12 }),
 	focustarget = Kind(false),
 	pet = Kind(false, { happiness = "unhappy", auraPosition = "ABOVE", auraColumns = 5, auraFilter = "debuffs", happinessPosition = "", castbarHeight = 12, castbarWidth = 0 }),
 	boss = Kind(true, { power = false, castbarColor = "gold", castbarCaps = true, auraGrowth = "LEFT_DOWN", growth = "DOWN", gap = 6, auraSimple = "", castbarWidth = 0 }, 10, 12, { on = true, size = 22, columns = 4, rows = 1, position = "LEFT" }, { 13, 13, 9, 12 }),

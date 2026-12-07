@@ -3711,7 +3711,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `focus.powerCustom` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `focus.powerHeight` | slider | `7` | 2 to 24, step 1 | Bar height | The height of each bar, in interface units. |
 | `focus.powerOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the bar fills. |
-| `focus.powerText` | dropdown | `"none"` | `"auto"` Automatic: mana percent, other resources current, `"legacy"` Previous display, `"percent"` Percentage, `"current"` Current, `"currentMax"` Current and max, `"both"` Current, max and percentage, `"none"` None | Text | How the power text reads. |
+| `focus.powerText` | dropdown | `"auto"` | `"auto"` Automatic: mana percent, other resources current, `"legacy"` Previous display, `"percent"` Percentage, `"current"` Current, `"currentMax"` Current and max, `"both"` Current, max and percentage, `"none"` None | Text | How the power text reads. |
 | `focus.powerSeparate` | toggle | `true` | `true` or `false` | Separate similar health and power colours | When the colours are close, draws power in steel with a thin line of its original colour. |
 | `focus.powerAlpha` | slider | `1` | 0.1 to 1, step 0.05 | Fill opacity | How solid the power fill is. Lower lets the track show through. |
 | `focus.powerGradient` | dropdown | `""` | `""` None, `"HORIZONTAL"` Left to right, `"VERTICAL"` Bottom to top | Fill gradient | Shades the power fill from darker to its colour. |
