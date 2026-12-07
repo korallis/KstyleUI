@@ -18,6 +18,8 @@ local GAP = Tokens.Size("gapTiny")
 local ICON_CROP = 0.07
 local RINGS = { "black", "hostile", "black" }
 local RING_LEVELS, DISPEL_LEVEL = { 1, 2, 4 }, 3
+local SOCKET_LINES, FRAME_ICON_LINES = 3, 2
+local MASK_WRAP = "CLAMPTOBLACKADDITIVE"
 local OUT_X = { TOPRIGHT = 1, BOTTOMRIGHT = 1, TOPLEFT = -1, BOTTOMLEFT = -1, CENTER = 0 }
 local OUT_Y = { TOPRIGHT = 1, TOPLEFT = 1, BOTTOMRIGHT = -1, BOTTOMLEFT = -1, CENTER = 0 }
 local CUE_ALPHA, CUE_HEIGHT = 0.8, 2
@@ -61,8 +63,12 @@ local function AurasSecret()
 	return InCombatLockdown()
 end
 
+local function FrameTiles()
+	return Settings.Get("debuffs.frameTiles")
+end
+
 local function Grid(frame)
-	local raw = Settings.Get("debuffs.size")
+	local raw = Settings.Get(FrameTiles() and "debuffs.frameSize" or "debuffs.size")
 	local size = Widgets.Snap(frame, raw)
 	local spacing = Widgets.Snap(frame, Settings.Get("debuffs.spacing"))
 	local height = Settings.Get("debuffs.cropped") and Widgets.Snap(frame, raw * (1 - Settings.Get("debuffs.crop") / 50)) or size
@@ -161,7 +167,7 @@ local function NewTile(owner, kind)
 	end
 	local icon = skin:CreateTexture(nil, "ARTWORK")
 	icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-	return { skin = skin, icon = icon, rings = rings, bare = false, crop = 0, kind = kind or "debuffs" }
+	return { skin = skin, icon = icon, rings = rings, ringed = true, framed = false, crop = 0, kind = kind or "debuffs" }
 end
 
 local function Inset(region, skin, inset)
@@ -170,17 +176,58 @@ local function Inset(region, skin, inset)
 	region:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -inset, inset)
 end
 
+local function Framed(tile)
+	return tile.kind == "debuffs" and FrameTiles()
+end
+
+local function FrameParts(tile)
+	if not tile.rim then
+		tile.rim = Widgets.NineSlice(tile.skin, "chamferTile", "BORDER")
+		Widgets.ShowSlice(tile.rim, false)
+		tile.mask = tile.skin:CreateMaskTexture()
+		tile.mask:SetTexture((Tokens.Texture("iconMask")), MASK_WRAP, MASK_WRAP)
+		tile.mask:SetAllPoints(tile.icon)
+	end
+	return tile
+end
+
+local function PaintRim(tile)
+	if tile.rim and tile.dispelBound ~= "rim" then
+		Widgets.ColorSlice(tile.rim, Tokens.Color("hostile"))
+		Widgets.ShowSlice(tile.rim, tile.framed and Settings.Get("debuffs.border"))
+	end
+end
+
+local function LayoutFrame(tile, framed)
+	FrameParts(tile)
+	if framed ~= tile.framed then
+		tile.framed = framed
+		if framed then
+			tile.icon:AddMaskTexture(tile.mask)
+		else
+			tile.icon:RemoveMaskTexture(tile.mask)
+		end
+		if tile.cooldown then tile.cooldown:SetSwipeTexture((Tokens.Texture(framed and "iconMask" or "barFlat"))) end
+	end
+	Widgets.LayoutSlice(tile.rim, tile.skin, SOCKET_LINES * Widgets.Border(tile.skin), 0)
+	PaintRim(tile)
+end
+
 local function LayoutTile(tile)
 	local skin = tile.skin
 	local px = K.Scale.Pixel(1) / Widgets.ScaleFactor(skin)
 	local bare = not Settings.Get("debuffs.border")
+	local framed = Framed(tile)
+	local ringed = not (bare or framed)
 	for i, ring in ipairs(tile.rings) do
 		Inset(ring, skin, px * (i - 1))
-		if bare ~= tile.bare then ring:SetShown(not bare) end
+		if ringed ~= tile.ringed then ring:SetShown(ringed) end
 	end
-	tile.bare = bare
+	tile.ringed = ringed
+	if framed or tile.rim then LayoutFrame(tile, framed) end
 	if tile.dispel then Inset(tile.dispel, skin, tile.kind == "buffs" and -2 * px or px) end
-	Inset(tile.icon, skin, bare and 0 or px * #tile.rings)
+	local inset = framed and FRAME_ICON_LINES * Widgets.Border(skin) or px * #tile.rings
+	Inset(tile.icon, skin, bare and 0 or inset)
 	local crop = Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop") / 100 or 0
 	if crop ~= tile.crop then
 		tile.crop = crop
@@ -256,28 +303,59 @@ local dispelOptions
 local function DispelOptions(kind)
 	if dispelOptions == nil then
 		local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
-		dispelOptions = styles and styles.PreserveAsset ~= nil and { style = styles.PreserveAsset, showWhenHarmful = true } or false
+		local style = styles and styles.PreserveAsset
+		dispelOptions = style ~= nil and {
+			harmful = { style = style, showWhenHarmful = true },
+			buffs = { style = style, showWhenHelpful = true, showWhenHarmful = false },
+			rim = { style = style, showWhenHarmful = true, showWithoutDispelType = true },
+		} or false
 		if not dispelOptions then
 			LogOnce("aura-dispel", "Enum.CustomAuraButtonDispelTypeTextureStyle is missing; aura tiles show no dispel colour")
-		else
-			dispelOptions.buffs = { style = dispelOptions.style, showWhenHelpful = true, showWhenHarmful = false }
 		end
 	end
-	return dispelOptions and (kind == "buffs" and dispelOptions.buffs or dispelOptions) or nil
+	return dispelOptions and (dispelOptions[kind] or dispelOptions.harmful) or nil
+end
+
+local function DispelTarget(p)
+	local buffs = p.kind == "buffs"
+	local wanted = buffs and Settings.Get("buffs.dispelGlow") or not buffs and Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border")
+	if not wanted or DispelOptions(p.kind) == nil then
+		return nil
+	end
+	return Framed(p) and "rim" or "edge"
+end
+
+local function DispelRegions(p, target)
+	if target == "rim" then
+		return FrameParts(p).rim
+	end
+	p.edge = p.edge or { Dispel(p) }
+	return p.edge
+end
+
+local function BindDispel(button, p)
+	local target = DispelTarget(p)
+	if target == p.dispelBound or type(button.AddDispelTypeTexture) ~= "function" or type(button.RemoveDispelTypeTexture) ~= "function" then
+		return
+	end
+	if p.dispelBound then
+		for _, region in ipairs(DispelRegions(p, p.dispelBound)) do
+			button:RemoveDispelTypeTexture(region)
+			region:Hide()
+		end
+	end
+	if target then
+		local options = DispelOptions(target == "rim" and "rim" or p.kind)
+		for _, region in ipairs(DispelRegions(p, target)) do
+			button:AddDispelTypeTexture(region, options)
+		end
+	end
+	p.dispelBound = target
+	PaintRim(p)
 end
 
 local function Cues(button, p)
-	local buffs = p.kind == "buffs"
-	local dispel = (buffs and Settings.Get("buffs.dispelGlow") or not buffs and Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border")) and DispelOptions(p.kind) ~= nil
-	if dispel ~= (p.dispelBound == true) and type(button.AddDispelTypeTexture) == "function" and type(button.RemoveDispelTypeTexture) == "function" then
-		if dispel then
-			button:AddDispelTypeTexture(Dispel(p), DispelOptions(p.kind))
-		else
-			button:RemoveDispelTypeTexture(p.dispel)
-			p.dispel:Hide()
-		end
-		p.dispelBound = dispel
-	end
+	BindDispel(button, p)
 	local cue = Settings.Get("debuffs.pandemic") and p.kind == "debuffs"
 	if cue ~= (p.cueBound == true) and type(button.AddPandemicRegion) == "function" and type(button.RemovePandemicRegion) == "function" then
 		if cue then
@@ -841,11 +919,13 @@ local function SampleTexts(tile, i, size)
 	end
 	local cue = Settings.Get("debuffs.pandemic") and i == 2
 	if cue or tile.cue then Cue(tile):SetShown(cue) end
-	local dispel = Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border") and i == 1
+	local magic = Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border") and i == 1
+	local dispel = magic and not tile.framed
 	if dispel or tile.dispel then
 		Dispel(tile):SetVertexColor(Tokens.Color("magic"))
 		tile.dispel:SetShown(dispel)
 	end
+	if tile.framed and magic then Widgets.ColorSlice(tile.rim, Tokens.Color("magic")) end
 end
 
 local function LayoutSamples(plate)

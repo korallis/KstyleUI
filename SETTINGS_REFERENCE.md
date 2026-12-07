@@ -2504,7 +2504,9 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`.
 | `debuffs.blockSpells` | text | `""` | text, up to 240 letters | Block spell IDs | On nameplates, hides these spell IDs, separated by commas or spaces. Blocking wins. |
 | `debuffs.order` | dropdown | `"important"` | `"important"` Important first, `"longest"` Most time left first, `"expiring"` Soonest to fade first, `"default"` The game's order | Sort by | The order the icons are shown in. |
 | `debuffs.includePlateOnly` | toggle | `true` | `true` or `false` | Nameplate-only debuffs | Also shows debuffs that the game marks for nameplates only. |
+| `debuffs.frameTiles` | toggle | `false` | `true` or `false` | Target frame tiles | Draws each debuff like the target frame's: a rounded icon in a rim. Birg turns this on. |
 | `debuffs.size` | slider | `22` | 10 to 40, step 1 | Icon size | The size of each debuff icon, in interface units. |
+| `debuffs.frameSize` | slider | `24` | 10 to 40, step 1 | Target frame tile size | The size of each debuff tile while Target frame tiles is on, in interface units. |
 | `debuffs.spacing` | slider | `2` | 0 to 10, step 1 | Spacing | The gap between debuff icons. |
 | `debuffs.columns` | slider | `5` | 1 to 10, step 1 | Icons per row | Shows up to this many debuffs in a row. |
 | `debuffs.rows` | slider | `1` | 1 to 4, step 1 | Rows | Shows up to icons per row times rows debuffs; a +N chip counts the rest. |

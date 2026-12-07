@@ -1,0 +1,195 @@
+-- test-nameplates-frame-tiles.lua: Nameplates > Debuffs > Target frame tiles (debuffs.frameTiles, off by default; Birg's bundle turns it on with Colour by dispel type and the Pandemic mark, DC-20261207-6 Option A). On, each of the player's debuffs over an enemy plate takes the target frame's debuff tile at Target frame tile size (24): the rings give way to the socket's chamfered rim, the icon and its swipe take the socket mask, the rim is the engine's dispel colour for every harmful aura (a typeless one in the game's own colour, as on the target row), the gold underline is the engine's refresh window and the time turns red under five seconds. A switch while aura data is secret waits for it to be readable; off again, the ring tile comes back as it was; and Birg's bundle wears the three switches, leaves the plate preset alone and gives them back on leaving.
+local N = dofile("Tools/regression/nameplates_env.lua")
+
+local ICON_MASK = "Interface\\AddOns\\KstyleUI\\Media\\Textures\\SocketMask.png"
+local BAR_FLAT = "Interface\\AddOns\\KstyleUI\\Media\\Textures\\BarFlat.png"
+
+local function NoErrors(env, K, where)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, where .. ": " .. tostring(env._errors[1]))
+end
+
+-- The textures of one draw layer on the tile, less any the engine tints (the ring tile's dispel edge).
+local function Layer(button, skin, layer)
+	local tinted, out = {}, {}
+	for _, entry in ipairs(button._aura.dispel) do
+		if layer == "BACKGROUND" then tinted[entry.texture] = true end
+	end
+	for _, region in ipairs({ skin:GetRegions() }) do
+		if region:GetObjectType() == "Texture" and region:GetDrawLayer() == layer and not tinted[region] then out[#out + 1] = region end
+	end
+	return out
+end
+
+local function Shown(regions)
+	local n = 0
+	for _, region in ipairs(regions) do
+		if region:IsShown() then n = n + 1 end
+	end
+	return n
+end
+
+local function Tile(button)
+	local icon = button._aura.icon
+	local skin = icon:GetParent()
+	return { icon = icon, skin = skin, rings = Layer(button, skin, "BACKGROUND"), rim = Layer(button, skin, "BORDER"), swipe = N.Last(button._aura.cooldown, "SetSwipeTexture")[1] }
+end
+
+local function RingTile(button, where)
+	local t = Tile(button)
+	assert(Shown(t.rings) == 3 and Shown(t.rim) == 0, where .. ": the three rings show and no rim")
+	assert(t.icon:GetNumMaskTextures() == 0 and t.swipe == BAR_FLAT, where .. ": the icon and swipe are square")
+	assert(button:GetWidth() == 22, where .. ": the ring tile keeps Icon size, 22, got " .. button:GetWidth())
+end
+
+local function FramedTile(K, button, where)
+	local t = Tile(button)
+	assert(Shown(t.rings) == 0, where .. ": the rings give way to the rim")
+	assert(#t.rim == 9 and Shown(t.rim) == 9, where .. ": the rim is the socket's nine-slice chamfer, shown")
+	assert(t.icon:GetNumMaskTextures() == 1 and t.icon:GetMaskTexture(1):GetTexture() == ICON_MASK, where .. ": the icon takes the socket mask")
+	assert(t.swipe == ICON_MASK, where .. ": the swipe takes the socket mask")
+	local _, _, _, x, y = t.icon:GetPoint(1)
+	local inset = 2 * K.Widgets.Border(t.skin)
+	assert(x == inset and y == -inset, where .. ": the icon sits two border lines in, as on the target row")
+	assert(button:GetWidth() == 24 and button:GetHeight() == 24, where .. ": the tile is Target frame tile size, 24, got " .. button:GetWidth())
+	return t
+end
+
+-- Off by default: the ring tile, and only the player's own harmful auras -------------------------------------------
+
+local env, K, ns = N.New()
+local d = ns.Settings.defaults.debuffs
+assert(d.frameTiles == false and d.frameSize == 24 and d.onlyMine == true and d.expiring == 5, "the defaults keep the ring tile, a 24-unit frame tile, your debuffs only and red under five seconds")
+N.Add(env, "nameplate1")
+local plate = ns.Plates.Get("nameplate1")
+local group = plate.auras._groups.debuffs
+local button = group.frames[1]
+RingTile(button, "default")
+assert(group.filter:find("^HARMFUL|PLAYER"), "the plate lists only your harmful auras: " .. group.filter)
+
+-- On: the target frame's tile ----------------------------------------------------------------------------------------
+
+K.Options.Write("Nameplates", "debuffs.frameTiles", true)
+local t = FramedTile(K, button, "on")
+local function Colour(region, token)
+	local r, g, b = region:GetVertexColor()
+	local wr, wg, wb = K.Tokens.Color(token)
+	return N.SameColor(r, g, b, wr, wg, wb)
+end
+assert(Colour(t.rim[1], "hostile"), "without dispel colours the rim is the hostile red")
+assert(#button._aura.dispel == 0, "the engine tints nothing while Colour by dispel type is off")
+for _, frame in ipairs(group.frames) do
+	assert(frame:GetWidth() == 24, "every button of the batch takes the frame tile")
+end
+local size = ns.Auras.Grid(plate)
+assert(size == 24, "the row, the plate's extent and the stacking footprint read the frame tile's size")
+K.Options.Write("Nameplates", "debuffs.size", 30)
+assert(button:GetWidth() == 24, "Icon size leaves the frame tile alone")
+K.Options.Write("Nameplates", "debuffs.size", 22)
+
+-- Dispel colour: every rim piece is the engine's, typeless debuffs included, as the target row's are ------------------
+
+K.Options.Write("Nameplates", "debuffs.dispelColor", true)
+local dispel = button._aura.dispel
+assert(#dispel == 9, "the engine tints the rim's nine pieces, got " .. #dispel)
+local rim = {}
+for _, piece in ipairs(t.rim) do rim[piece] = true end
+for i, entry in ipairs(dispel) do
+	assert(rim[entry.texture], "bound piece " .. i .. " is a rim piece")
+	local o = entry.options
+	assert(o.style == env.Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset and o.showWhenHarmful == true and o.showWithoutDispelType == true,
+		"the rim keeps its asset and shows for every harmful aura, a typeless one in the game's own colour")
+end
+
+-- The refresh window: a gold underline the engine shows; the time red under five seconds ------------------------------
+
+K.Options.Write("Nameplates", "debuffs.pandemic", true)
+local cue = button._aura.pandemic[1]
+assert(cue and #button._aura.pandemic == 1, "the engine shows the gold underline in the refresh window")
+assert(select(2, cue:GetPoint(1)) == t.skin and cue:GetPoint(1) == "BOTTOMLEFT", "the underline sits on the tile's foot")
+local ink = button._aura.timerOptions.textColor
+assert(ink and ink.curve.points[2].x == 5, "the time turns red under five seconds")
+
+-- Back to the ring tile, and to the square edge where dispel colours stay on -------------------------------------------
+
+K.Options.Write("Nameplates", "debuffs.frameTiles", false)
+RingTile(button, "off again")
+assert(#button._aura.dispel == 1 and button._aura.dispel[1].options.showWithoutDispelType == nil, "the ring tile's single dispel edge comes back")
+K.Options.Write("Nameplates", "debuffs.dispelColor", false)
+assert(#button._aura.dispel == 0, "dispel colours off untint everything")
+K.Options.Write("Nameplates", "debuffs.frameTiles", true)
+FramedTile(K, button, "on again")
+K.Options.Write("Nameplates", "debuffs.border", false)
+assert(Shown(Tile(button).rim) == 0, "Debuff border off shows the bare icon")
+K.Options.Write("Nameplates", "debuffs.border", true)
+NoErrors(env, K, "switching")
+
+-- A switch while aura data is secret waits for it, then lands --------------------------------------------------------
+
+K.Options.Write("Nameplates", "debuffs.frameTiles", false)
+env._aurasSecret = true
+K.Options.Write("Nameplates", "debuffs.frameTiles", true)
+assert(button:GetWidth() == 22 and Shown(Tile(button).rings) == 3, "nothing touches a restricted aura button while aura data is secret")
+K.Options.Write("Nameplates", "debuffs.dispelColor", true)
+assert(#button._aura.dispel == 0, "and the engine binding waits too")
+env._aurasSecret = false
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+env.RunTimers()
+FramedTile(K, button, "after the restriction")
+assert(#button._aura.dispel == 9, "the waiting dispel binding lands")
+NoErrors(env, K, "secret")
+
+-- A new plate in combat builds its tiles before the engine restricts them ----------------------------------------------
+
+env._aurasSecret = true
+N.Add(env, "nameplate2")
+NoErrors(env, K, "added while secret")
+local late = ns.Plates.Get("nameplate2").auras._groups.debuffs.frames[1]
+assert(#late._aura.dispel == 9 and #late._aura.pandemic == 1, "its rim and underline are bound as it is built")
+env._aurasSecret = false
+FramedTile(K, late, "a plate added while secret, read once aura data is readable")
+
+-- Birg's bundle wears the three switches, leaves the plate preset alone and gives them back ----------------------------
+
+do
+	local benv, BK, bns = N.New()
+	N.Add(benv, "nameplate1")
+	local birg = bns.Plates.Get("nameplate1").auras._groups.debuffs.frames[1]
+	RingTile(birg, "before Birg")
+	local Bundle = BK.Setup.Bundle
+	BK.Options.Write("Layout", "preset", "Birg")
+	Bundle.Hold(true, "Birg")
+	Bundle.Hold(false)
+	benv.RunTimers()
+	assert(Bundle.Applied() == "Birg", "the Birg bundle is worn")
+	for _, key in ipairs({ "debuffs.frameTiles", "debuffs.dispelColor", "debuffs.pandemic" }) do
+		assert(BK.Options.Read("Nameplates", key) == true, "Birg turns " .. key .. " on")
+	end
+	assert(BK.Options.Read("Nameplates", "preset") == "lumen", "the bundle's writes leave the plate preset as it was")
+	FramedTile(BK, birg, "under Birg")
+	assert(#birg._aura.dispel == 9 and #birg._aura.pandemic == 1, "under Birg the rim and underline are the engine's")
+	BK.Options.Write("Layout", "preset", "DPS")
+	Bundle.Hold(true, "")
+	Bundle.Hold(false)
+	benv.RunTimers()
+	for _, key in ipairs({ "debuffs.frameTiles", "debuffs.dispelColor", "debuffs.pandemic" }) do
+		assert(BK.Options.Read("Nameplates", key) == false, "leaving Birg gives " .. key .. " back")
+	end
+	RingTile(birg, "after Birg")
+	NoErrors(benv, BK, "Birg")
+end
+
+-- Under Frames the switch draws the same tile at its own size, leaving the Frames style's 29-unit icons to the ring tile --
+
+do
+	local fenv, FK, fns = N.New({ frames = true })
+	N.Add(fenv, "nameplate1")
+	local framesButton = fns.Plates.Get("nameplate1").auras._groups.debuffs.frames[1]
+	assert(framesButton:GetWidth() == 29, "Frames draws its 29-unit ring tile")
+	FK.Options.Write("Nameplates", "debuffs.frameTiles", true)
+	FramedTile(FK, framesButton, "under Frames")
+	FK.Options.Write("Nameplates", "debuffs.frameTiles", false)
+	assert(framesButton:GetWidth() == 29 and Shown(Tile(framesButton).rings) == 3, "and gives the Frames ring tile back")
+	NoErrors(fenv, FK, "Frames")
+end
+
+print("nameplates frame tiles ok")
