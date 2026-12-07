@@ -184,7 +184,7 @@ local function PaintTab(parts)
 		local r, g, b = ns.Style.Accent()
 		parts.wash:SetVertexColor(r, g, b, K.Skin.TAB_WASH_ALPHA)
 	end
-	if not text then
+	if not text or ns.Style.LabelOff(text) then
 		return
 	end
 	if tab.isDisabled then

@@ -126,6 +126,7 @@ local function Open(spec, mode, beforeShow)
 			end
 		end,
 		before = function(e)
+			e.ModelFontFamilies()
 			B = S.Blizzard(e)
 			parts = select(2, Windows.Build(spec.key, e, B))
 			Fonts.Dress(e, spec.key, B.made)
@@ -339,6 +340,10 @@ local function Reopen(ctx)
 	Settle(ctx)
 end
 
+-- Windows whose buttons come only from their own pool, which each show builds again: the game menu's (GameMenuFrame.lua
+-- InitButtons at 9dc84f0). A row added late arrives through AddButton, which test-skins-gamemenu-hover-font covers.
+local POOLED = { gamemenu = true }
+
 -- Lazy(ctx, list) makes a button after the skin applied, as a pooled or lazily built Blizzard button arrives, with the
 -- state fonts of the window's first button, and opens the window again so the skin reaches it.
 local function Lazy(ctx, list)
@@ -479,11 +484,13 @@ local function WalkWindow(spec, mode, looks, expected)
 	K.Callbacks.Fire("ProfileChanged", "Other", "Default")
 	Settle(ctx)
 	Phase(ctx, rec, covered, "profile")
-	local lazy = Lazy(ctx, covered)
-	check(IsSkinFace(lazy.label), mode.name .. "|" .. lazy.key .. ": the skin restyles a button made after it applied")
-	if IsSkinFace(lazy.label) then
-		Phase(ctx, rec, { lazy }, "lazy")
-		covered[#covered + 1] = lazy
+	if not POOLED[spec.key] then
+		local lazy = Lazy(ctx, covered)
+		check(IsSkinFace(lazy.label), mode.name .. "|" .. lazy.key .. ": the skin restyles a button made after it applied")
+		if IsSkinFace(lazy.label) then
+			Phase(ctx, rec, { lazy }, "lazy")
+			covered[#covered + 1] = lazy
+		end
 	end
 	for _, key in ipairs(spec.skins) do
 		SkinOff(ctx, rec, covered, key, function(on)

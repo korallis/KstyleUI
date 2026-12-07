@@ -1,9 +1,9 @@
--- test-skins-window-metrics-off.lua: a window whose skin is switched off after it applied still takes the shared window measures each time it shows. When the game lays the title or a button out again while the window is hidden, the next show puts it back at the measure's place. This pins staging's behaviour, which DC-20261207-15 keeps; #1155 (DC-20261207-11) deliberately changes it to place the measures only while the window's skin is on, and whichever of the two merges second flips these assertions to expect the game's own layout to stay.
+-- test-skins-window-metrics-off.lua: a window whose skin is switched off after it applied no longer takes the shared window measures when it shows. When the game lays the title or a button out again while the window is hidden, the next show keeps the game's own place for it.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 
 -- Only windows where nothing but the window measures places objects on show: the merchant, trainer and world map skins
--- also place some with the skin off, outside #1155's gate.
+-- also place some with the skin off, outside the measures' own switch.
 local WHERE = { "character", "loot", "addonlist" }
 
 local failures = {}
@@ -167,10 +167,9 @@ for _, key in ipairs(WHERE) do
 	end
 	for _, object in ipairs(placed) do
 		local path = boot.paths[object]
-		-- Pins staging; whichever of #1155 and DC-15 merges second flips this (see the first line).
-		check(Shown(object) == Shown(object, boot.skinned), spec.key .. "|" .. path .. " " .. object:GetObjectType()
-			.. ", its skin off, shown after the game laid it out again: " .. Shown(object) .. "; the window measure placed it at "
-			.. Shown(object, boot.skinned))
+		check(Shown(object) == Shown(object, boot.blizzard), spec.key .. "|" .. path .. " " .. object:GetObjectType()
+			.. ", its skin off, shown after the game laid it out again: " .. Shown(object) .. "; the game placed it at "
+			.. Shown(object, boot.blizzard))
 		pinned = pinned + 1
 		if windowTitles[object] then
 			titles[spec.key] = true
@@ -203,5 +202,5 @@ for key in pairs(titles) do
 	titled[#titled + 1] = key
 end
 table.sort(titled)
-print("skins window metrics off ok: " .. pinned .. " objects in " .. windows .. " windows go back to the window measures on show with their skin off: "
+print("skins window metrics off ok: " .. pinned .. " objects in " .. windows .. " windows keep the game's place on show with their skin off: "
 	.. buttons .. " buttons and the titles of " .. table.concat(titled, ", "))

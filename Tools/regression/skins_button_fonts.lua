@@ -33,10 +33,11 @@ local function Members(env, spec)
 	return families[env][root]
 end
 
--- IsFamily(font) -> whether the font carries the members of one of the families above.
+-- IsFamily(font) -> whether the font carries the members of one of the families above, or of a family the stub's
+-- ModelFontFamilies made (blizzard_fonts.lua), which keeps one member per alphabet.
 function Fonts.IsFamily(font)
 	local members = rawget(font, "_members")
-	return type(members) == "table" and type(members.family) == "string"
+	return type(members) == "table" and (type(members.family) == "string" or members.roman ~= nil)
 end
 
 -- Font(env, name) -> env[name], the Blizzard font made as its XML defines it.
