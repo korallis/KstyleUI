@@ -1,4 +1,4 @@
--- frames_text_slots.lua: real default frames for base pixel comparisons, with optional extra text, unit-frame parity round 1, 2, 3a, 3b, 3c, 3d, 4a, 4b, 5 or 6 options through Options (RENDER_TOTEMS and RENDER_PORTRAIT set the totem and portrait sides, RENDER_POWER_DETACH the power bar's place, RENDER_CORNER round 6's crown corner), or (RENDER_AURA_BOTH=1) the target's Debuffs and buffs with timers under the icons, nudged by RENDER_AURA_TIMER_Y, with every row full and the target of target shown under RENDER_AURA_FULL=1. RENDER_LAYOUT picks the layout (DPS by default). RENDER_FOCUS_POWER=1 makes the focus a friendly arcane mage at RENDER_FOCUS_MANA (default 2900) of 4400 mana with only its Power bar turned on; RENDER_FOCUS_FORM=plate, compact (a 30-unit plate), below or above (the card's bar detached) picks its form.
+-- frames_text_slots.lua: real default frames for base pixel comparisons, with optional extra text, unit-frame parity round 1, 2, 3a, 3b, 3c, 3d, 4a, 4b, 5 or 6 options through Options (RENDER_TOTEMS and RENDER_PORTRAIT set the totem and portrait sides, RENDER_POWER_DETACH the power bar's place, RENDER_CORNER round 6's crown corner), or (RENDER_AURA_BOTH=1) the target's Debuffs and buffs with timers under the icons, nudged by RENDER_AURA_TIMER_Y, with every row full and the target of target shown under RENDER_AURA_FULL=1. RENDER_LAYOUT picks the layout (DPS by default). RENDER_FOCUS_POWER=1 makes the focus a friendly arcane mage at RENDER_FOCUS_MANA (default 2900) of 4400 mana with only its Power bar turned on; RENDER_FOCUS_FORM=plate, compact (a 30-unit plate), below or above (the card's bar detached) picks its form, and RENDER_FOCUS_COMBAT=1 puts the player in combat, which wakes a Medallions focus from its rest dim.
 local Common = dofile("Tools/render/scenes/_common.lua")
 local Gallery = dofile("Tools/render/scenes/_gallery.lua")
 local Hud = dofile("Tools/render/scenes/hud.lua")
@@ -292,6 +292,7 @@ return Common.Run(function()
 		dofile("Tools/regression/unitframes_env.lua").SetUnit(env, "focus", { name = "Din", class = "MAGE", isPlayer = true, level = 54,
 			health = 3900, healthMax = 3900, power = tonumber(os.getenv("RENDER_FOCUS_MANA") or "") or 2900, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 })
 		env.FireEvent("PLAYER_FOCUS_CHANGED")
+		if os.getenv("RENDER_FOCUS_COMBAT") == "1" then env.SetCombat(true) end
 		env.RunTimers()
 	end
 	Gallery.Ticks(dofile("Tools/regression/widget_env.lua"), env, 40)
