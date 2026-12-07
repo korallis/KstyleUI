@@ -98,8 +98,10 @@ class RunTest(unittest.TestCase):
             git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
             for command in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "tests"]):
                 subprocess.run(git + command, cwd=tmp, check=True, capture_output=True)
+            environment = dict(os.environ, KSTYLEUI_GATE_CONFIG=str(Path(tmp, "no-gate.env")))
+            environment.update(env)
             return subprocess.run([sys.executable, str(HERE / "run_suite.py"), *args, "--dir", tmp], cwd=tmp,
-                                  env=dict(os.environ, **env), capture_output=True, text=True)
+                                  env=environment, capture_output=True, text=True)
 
     def test_a_failing_file_is_shown_and_fails_the_run_while_the_others_still_run(self):
         result = self.run_suite({
@@ -114,11 +116,19 @@ class RunTest(unittest.TestCase):
         self.assertIn("ran 3 tests and skipped 1 in 2 files", result.stdout)
         self.assertIn("failed files: test_bad.py", result.stdout)
 
-    def test_kstyleui_py_jobs_sets_the_width_and_half_the_cpus_is_the_default(self):
+    def test_the_width_comes_from_the_environment_then_the_gate_config_then_half_the_cpus(self):
+        # Intent: DC-20261207-18, an agent whose shell predates an exported KSTYLEUI_PY_JOBS still reads the machine's file.
         files = {"test_one.py": "    def test_a(self):\n        pass\n"}
-        self.assertIn("1 of 1 test files, 3 at a time", self.run_suite(files, KSTYLEUI_PY_JOBS="3").stdout)
-        half = max(2, (os.cpu_count() or 2) // 2)
-        self.assertIn("1 of 1 test files, {0} at a time".format(half), self.run_suite(files, KSTYLEUI_PY_JOBS="").stdout)
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder, "gate.env")
+            config.write_text("export KSTYLEUI_PY_JOBS=5\n", encoding="utf-8")
+            for environment, width in (({"KSTYLEUI_PY_JOBS": "3"}, 3), ({"KSTYLEUI_PY_JOBS": ""}, run_suite.default_jobs()),
+                                       ({"KSTYLEUI_PY_JOBS": "", "KSTYLEUI_GATE_CONFIG": str(config)}, 5),
+                                       ({"KSTYLEUI_PY_JOBS": "3", "KSTYLEUI_GATE_CONFIG": str(config)}, 3)):
+                with self.subTest(environment=environment):
+                    result = self.run_suite(files, **environment)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("1 of 1 test files, {0} at a time".format(width), result.stdout)
 
     def test_the_release_gate_runs_a_tool_test_whose_tool_is_unchanged(self):
         files = {"test_crlf.py": "    def test_a(self):\n        pass\n", "test_other.py": "    def test_a(self):\n        pass\n"}

@@ -278,8 +278,9 @@ def default_slots():
 
 
 def slot_count():
-    """KSTYLEUI_SLOTS when set, else default_slots(); under 1 turns the worker slots off."""
-    return int(os.environ.get("KSTYLEUI_SLOTS") or default_slots())
+    """KSTYLEUI_SLOTS from the environment or this machine's gate config, else default_slots(); under 1 turns the
+    worker slots off."""
+    return runner_platform.gate_setting("KSTYLEUI_SLOTS", default_slots())
 
 
 def make_slots():
@@ -524,9 +525,9 @@ def locale_check(changes):
 def jobs_for(args):
     if args.margins:
         return 1
-    explicit = os.environ.get("JOBS")
-    if explicit:
-        return int(explicit)
+    explicit = runner_platform.gate_setting("JOBS")
+    if explicit is not None:
+        return explicit
     if hosted():
         return os.cpu_count() or 2
     count = slot_count()

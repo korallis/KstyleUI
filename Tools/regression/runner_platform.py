@@ -1,13 +1,17 @@
-"""OS process accounting and nonblocking worker-slot locks for run_all.py."""
+"""OS process accounting, nonblocking worker-slot locks and this machine's gate settings for run_all.py and
+Tools/tests/run_suite.py."""
 
 import ctypes
 import errno
 import os
+import re
 import signal
 import sys
 
 WINDOWS = os.name == "nt"
 SLOT_LOCK_BYTES = 1
+GATE_MINIMUM = {"KSTYLEUI_SLOTS": 0, "JOBS": 1, "KSTYLEUI_PY_JOBS": 1}
+GATE_LINE = re.compile(r"(?:export\s+)?([A-Z_]+)=([\"']?)(\d+)\2(?:\s+#.*)?")
 if WINDOWS:
     import msvcrt
 else:
@@ -66,6 +70,38 @@ class MemoryStatus(ctypes.Structure):
         (name, ctypes.c_uint64) for name in (
             "ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual",
             "ullAvailExtendedVirtual")]
+
+
+def gate_setting(key, default=None):
+    """Return key as a whole number: from the environment when it is set and not empty, else from this machine's
+    gate config, else default."""
+    explicit = os.environ.get(key)
+    if explicit:
+        return int(explicit)
+    return gate_config().get(key, default)
+
+
+def gate_config():
+    """Return {key: number} from KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not set.
+
+    The file is read, never run. Only KEY=VALUE lines count, with an optional leading export, a quoted value or a
+    trailing # comment; the last good line for a key wins. A key outside GATE_MINIMUM, a value that is not a whole
+    number or is under the key's minimum, and a missing or unreadable file count as unset."""
+    path = os.environ.get("KSTYLEUI_GATE_CONFIG") or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as config:
+            lines = config.read().splitlines()
+    except OSError:
+        return {}
+    values = {}
+    for line in lines:
+        match = GATE_LINE.fullmatch(line.strip())
+        if not match:
+            continue
+        key, value = match.group(1), int(match.group(3))
+        if key in GATE_MINIMUM and value >= GATE_MINIMUM[key]:
+            values[key] = value
+    return values
 
 
 def total_memory_mb(windows=WINDOWS, status_api=None):

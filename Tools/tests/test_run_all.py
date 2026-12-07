@@ -61,6 +61,7 @@ class PortableRunnerTest(unittest.TestCase):
         self.assertEqual(self.runner.shard(tests, 2, 2, weights), ["b", "c"])
 
     def machine(self, cpus, memory_mb, environment):
+        environment = dict({"KSTYLEUI_GATE_CONFIG": str(self.folder / "no-gate.env")}, **environment)
         stack = contextlib.ExitStack()
         stack.enter_context(mock.patch.dict(os.environ, environment, clear=True))
         stack.enter_context(mock.patch.object(self.runner.os, "cpu_count", return_value=cpus))
@@ -93,6 +94,39 @@ class PortableRunnerTest(unittest.TestCase):
                 self.assertEqual(table.count if table else None, slots)
                 for name, args in runs.items():
                     self.assertEqual(self.runner.jobs_for(args), jobs, name)
+
+    def test_the_environment_beats_the_gate_config_and_the_config_beats_the_machine(self):
+        # Intent: DC-20261207-18. An agent whose shell started before a count was exported still reads this machine's
+        # file; a count set in the environment still wins, and a file the runner cannot use leaves the machine's default.
+        config = self.folder / "gate.env"
+        affected = SimpleNamespace(margins=False, affected="origin/staging")
+        for text, environment, slots, jobs in (
+                (None, {}, 14, 14), ("KSTYLEUI_SLOTS=9\n", {}, 9, 9), ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {}, 9, 5),
+                ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {"KSTYLEUI_SLOTS": "20"}, 20, 5), ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {"JOBS": "3"}, 9, 3),
+                ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {"KSTYLEUI_SLOTS": "", "JOBS": ""}, 9, 5), ("KSTYLEUI_SLOTS=0\n", {}, None, 14),
+                ("KSTYLEUI_SLOTS=-1\nKSTYLEUI_SLOTS=many\nJOBS=0\n", {}, 14, 14)):
+            if text is None:
+                config.unlink(missing_ok=True)
+            else:
+                config.write_text(text, encoding="utf-8")
+            environment = dict(environment, KSTYLEUI_GATE_CONFIG=str(config), KSTYLEUI_SLOT_DIR=str(self.folder / "slots"))
+            with self.subTest(text=text, environment=environment), self.machine(18, 128 * 1024, environment):
+                table, _ = self.runner.make_slots()
+                self.assertEqual(table.count if table else None, slots)
+                self.assertEqual(self.runner.jobs_for(affected), jobs)
+
+    def test_the_gate_config_is_read_never_run_and_lines_it_cannot_use_count_as_unset(self):
+        config, ran = self.folder / "gate.env", self.folder / "ran"
+        config.write_text("# this Mac\n\nexport KSTYLEUI_SLOTS=12\nJOBS='7'  # quoted, with a note\nKSTYLEUI_PY_JOBS=8\n"
+                          "KSTYLEUI_PY_JOBS=five\nKSTYLEUI_PY_JOBS=0\nKSTYLEUI_SLOTS = 4\nJOBS 9\nOTHER=3\nexport\n"
+                          "touch {0}\n$(touch {0})\n".format(ran), encoding="utf-8")
+        read = self.runner.runner_platform.gate_config
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True):
+            self.assertEqual(read(), {"KSTYLEUI_SLOTS": 12, "JOBS": 7, "KSTYLEUI_PY_JOBS": 8})
+        self.assertFalse(ran.exists())
+        for unusable in (self.folder / "missing.env", self.folder):
+            with self.subTest(path=unusable), mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(unusable)}, clear=True):
+                self.assertEqual(read(), {})
 
     def test_python_picker_exports_the_selected_executable_without_a_cr(self):
         env = dict(os.environ, KSTYLEUI_PYTHON=sys.executable, RUNNER_SCRIPT=(REGRESSION / "run-all.sh").as_posix())
@@ -432,7 +466,8 @@ class RunAllTest(unittest.TestCase):
 
     def run_all(self, *args, lua=sys.executable, **changes):
         env = {key: value for key, value in os.environ.items() if key not in ("CI", "RUNNER_ENVIRONMENT", "LUA", "TEST_TIME_BUDGET", "TEST_MEMORY_BUDGET")}
-        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0")
+        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0",
+                   KSTYLEUI_GATE_CONFIG=str(self.tmp / "no-gate.env"))
         if lua is not None:
             env["LUA"] = f'"{lua}"' if " " in lua and Path(lua).exists() else lua
         for key, value in changes.items():
@@ -444,7 +479,7 @@ class RunAllTest(unittest.TestCase):
 
     def start_all(self, *, stdout=subprocess.PIPE, **changes):
         env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4",
-                   KSTYLEUI_MEMORY_MB="0")
+                   KSTYLEUI_MEMORY_MB="0", KSTYLEUI_GATE_CONFIG=str(self.tmp / "no-gate.env"))
         env.pop("CI", None)
         env.pop("RUNNER_ENVIRONMENT", None)
         env.update(changes)
@@ -702,7 +737,7 @@ finally:
         runner_platform.kill(child)
         child.wait(timeout=120)
 '''
-        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOTS="0", JOBS="1")
+        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOTS="0", JOBS="1", KSTYLEUI_GATE_CONFIG=str(self.tmp / "no-gate.env"))
         result = budgeted_run([sys.executable, "-c", source], cwd=self.tmp, env=env,
                               capture_output=True, text=True, cpu_budget=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

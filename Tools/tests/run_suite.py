@@ -2,9 +2,10 @@
 
 scripts/gate.sh starts this from the repository root. With BASE, a tool test in TOOL_TESTS runs only when its
 tool, its own file or a suite helper changed against BASE; KSTYLEUI_RELEASE=1 (the release gate) or no BASE runs
-every file. KSTYLEUI_PY_JOBS sets how many files run at once (half the CPUs by default). A file in WIDE starts several
-processes of its own, so it runs alone, before the others. --skip leaves out a named file; pull request checks leave out
-the render comparisons, which the nightly run keeps.
+every file. KSTYLEUI_PY_JOBS, from the environment or this machine's gate config (Tools/regression/runner_platform.py),
+sets how many files run at once, half the CPUs by default. A file in WIDE starts several processes of its own, so it
+runs alone, before the others. --skip leaves out a named file; pull request checks leave out the render comparisons,
+which the nightly run keeps.
 """
 
 import argparse
@@ -19,6 +20,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "regression"))
+
+import runner_platform
 
 WIDE = ("test_affected.py", "test_render_deterministic.py", "test_run_all.py", "test_run_suite.py")
 HELPERS = ("Tools/tests/run_suite.py", "Tools/tests/subprocess_budget.py")
@@ -32,7 +36,7 @@ TOOL_TESTS = {
     "test_link_addons.py": ("Tools/dev/link-addons.sh",),
     "test_run_all.py": ("Tools/regression/*.py", "Tools/regression/run-all.sh", "Tools/regression/cpu_allowances.tsv",
                         "Tools/regression/weights.json", "Tools/regression/peaks.json"),
-    "test_run_suite.py": (),
+    "test_run_suite.py": ("Tools/regression/runner_platform.py",),
 }
 
 
@@ -107,14 +111,13 @@ def main(argv):
         print("python suite: left out {0} by request: {1}".format(len(args.skip), ", ".join(args.skip)), flush=True)
     changes = None
     if args.base and os.environ.get("KSTYLEUI_RELEASE") != "1":
-        sys.path.insert(0, str(HERE.parent / "regression"))
         import affected
         try:
             changes = affected.changed_files(args.base)[1]
         except (OSError, RuntimeError) as error:
             print("python suite: cannot compare with {0} ({1}); running every test file".format(args.base, error))
     run, skipped = select(names, changes)
-    jobs = int(os.environ.get("KSTYLEUI_PY_JOBS") or default_jobs())
+    jobs = runner_platform.gate_setting("KSTYLEUI_PY_JOBS", default_jobs())
     print("python suite: {0} of {1} test files, {2} at a time".format(len(run), len(names), jobs), flush=True)
     if skipped:
         print("python suite: left out {0} tool tests whose tools did not change against {1}: {2}; "
