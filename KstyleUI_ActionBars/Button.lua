@@ -581,6 +581,7 @@ function ns.StyleTextsFor(b, barKey)
 	b:StyleCooldown()
 	local text = ns.Config("text")
 	local scale = K.Theme.FontScale()
+	local bar = b.kbar or ns.bars[barKey]
 	for _, spec in ipairs(ns.TEXTS) do
 		local fs = TextFor(b, spec.key)
 		local style = text[spec.key]
@@ -588,7 +589,7 @@ function ns.StyleTextsFor(b, barKey)
 			Widgets.Fitted(fs, b.opts.size < 30 and (barKey == "consumables" or b.opts.readableCountdown and (spec.key == "cooldown" or spec.key == "count")))
 			local rolePath, roleSize = Tokens.Font(spec.role)
 			local path = style.font ~= "" and style.font or rolePath
-			local size = ns.Slab.TextSize(barKey, cfg, (type(style.size) == "number" and style.size or roleSize) * scale, spec.key)
+			local size = ns.Slab.TextSize(bar, cfg, (type(style.size) == "number" and style.size or roleSize) * scale, spec.key)
 			local compact = barKey == "consumables" and b.opts.size < 30
 			if compact then size = math.max(9 * K.Scale.Pixel(1) / Widgets.ScaleFactor(fs), size * b.opts.size / ns.defaults.bar3.size) end
 			local flags = compact and "OUTLINE" or ns.Slab.TextFlags(spec.key, ns.FontFlags(style.outline))
