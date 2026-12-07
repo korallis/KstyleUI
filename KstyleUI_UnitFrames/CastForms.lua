@@ -373,9 +373,10 @@ local function LayoutCaption(cb, width, height)
 end
 
 local function Spark(cb)
-	local cursor = cb.bar.fillCursor
-	if cb.medal and cursor then
-		cursor:SetColorTexture(unpack(SPARK))
+	if cb.medal then
+		cb.bar:SetFillCursorColor(unpack(SPARK))
+	else
+		cb.bar:SetFillCursorColor()
 	end
 end
 CastForms.Spark = Spark
