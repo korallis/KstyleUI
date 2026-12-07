@@ -111,6 +111,29 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	end
 end
 
+-- Expect(label, keys, state) -> a problem unless every key is in state ("acts" or "disabled") in every context whose label
+-- starts with label: a row greyed where it would act passes the judge unseen, so each Show on choice is pinned both ways.
+local function Expect(problems, label, keys, state)
+	for _, result in ipairs(results) do
+		if result.label:sub(1, #label) == label then
+			for _, key in ipairs(keys) do
+				local verdict = result.keys[key]
+				local got = verdict and (verdict.shown ~= "shown" and verdict.shown or verdict.acts and "acts" or "dead") or "missing"
+				if got ~= state then problems[#problems + 1] = result.label .. ": " .. key .. " is " .. got .. ", not " .. state end
+			end
+		end
+	end
+end
+
+local ENTER = { "combatEnterText", "combatEnterColor", "combatEnterClass" }
+local LEAVE = { "combatLeaveText", "combatLeaveColor", "combatLeaveClass" }
+local problems = Effect.Covered(results, CANDIDATES)
+Expect(problems, "combat alert shown on both", ENTER, "acts")
+Expect(problems, "combat alert shown on both", LEAVE, "acts")
+Expect(problems, "combat alert shown on enter", ENTER, "acts")
+Expect(problems, "combat alert shown on enter", LEAVE, "disabled")
+Expect(problems, "combat alert shown on leave", ENTER, "disabled")
+Expect(problems, "combat alert shown on leave", LEAVE, "acts")
 Effect.Print(results)
-Effect.Assert(results, Effect.Covered(results, CANDIDATES))
+Effect.Assert(results, problems)
 print("qol settings effect ok")
