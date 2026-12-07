@@ -85,10 +85,10 @@ end
 local SIBLINGS = { lootrolls = { "GroupLootFrame1", "GroupLootFrame2" }, popups = { "StaticPopup1", "StaticPopup2" } }
 
 local function SiblingStillOpen(spec, names)
-	local B, parts
+	local B
 	local env, K, ns = S.New({ before = function(e)
 		B = S.Blizzard(e)
-		parts = select(2, Windows.Build(spec.key, e, B))
+		Windows.Build(spec.key, e, B)
 	end })
 	K.Modules.Enable("Skins")
 	if spec.addon then S.LoadAddOn(env, spec.addon) end
