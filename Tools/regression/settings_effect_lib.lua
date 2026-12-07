@@ -77,6 +77,24 @@ end
 -- holds both. The game shows only the last, so a line reads the resolved text and font instead of these fields.
 local RESOLVED = { Text = true, FormattedText = true, Font = true, FontObject = true }
 
+-- A spec's resolved option reads two more things as the game resolves them. A pooled frame keeps an alpha setter's last
+-- arguments from the unit it showed before (the range fade's SetAlphaFromBoolean beside your frame's SetAlpha), so the
+-- line reads the alpha the frame ends with (its alpha= field) instead. The first-show replay (Widgets.Reanchor) passes a
+-- point's offsets as nil where a plain SetPoint leaves them out, so a point drops its trailing nils.
+local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
+local TEXT_AND_ALPHA = {}
+for field in pairs(RESOLVED) do TEXT_AND_ALPHA[field] = true end
+for field in pairs(ALPHA_SETTERS) do TEXT_AND_ALPHA[field] = true end
+
+local function Trimmed(point)
+	local n = point.n
+	while n > 0 and point[n] == nil do n = n - 1 end
+	if n == point.n then return point end
+	local out = { n = n }
+	for i = 1, n do out[i] = point[i] end
+	return out
+end
+
 local function StateText(env, state, labels, skip)
 	local fields = {}
 	for field in pairs(state) do
@@ -102,18 +120,19 @@ local function Animations(env, object, labels)
 	return concat(parts, ";")
 end
 
--- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
-local function Line(env, object, labels)
+-- Line(env, object, labels, resolved) -> one line that holds everything the player can see of a visible object.
+local function Line(env, object, labels, resolved)
 	local points = {}
-	for i, point in ipairs(object._points) do points[i] = Value(env, point, labels, 1) end
+	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Trimmed(point) or point, labels, 1) end
 	local text = object._type == "FontString"
+	local skip = text and (resolved and TEXT_AND_ALPHA or RESOLVED) or resolved and ALPHA_SETTERS or nil
 	local parts = {
 		Label(object, labels),
 		"scale=" .. Number(object._scale),
 		"size=" .. Value(env, rawget(object, "_width"), labels, 1) .. "x" .. Value(env, rawget(object, "_height"), labels, 1),
 		"alpha=" .. Value(env, rawget(object, "_alpha"), labels, 1),
 		"points=" .. concat(points, ","),
-		"state=" .. StateText(env, object._state, labels, text and RESOLVED),
+		"state=" .. StateText(env, object._state, labels, skip),
 	}
 	if text then
 		parts[#parts + 1] = "text=" .. Value(env, rawget(object, "_lastText"), labels, 1)
@@ -125,9 +144,10 @@ end
 
 local kept = setmetatable({}, { __mode = "k" })
 
--- Snapshot(env, observe) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars a stub
--- keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
-function Effect.Snapshot(env, observe)
+-- Snapshot(env, observe, resolved) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars
+-- a stub keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept;
+-- resolved reads alpha and points as the game resolves them (ALPHA_SETTERS above).
+function Effect.Snapshot(env, observe, resolved)
 	local lines, labels = {}, {}
 	local function add(line)
 		lines[line] = (lines[line] or 0) + 1
@@ -135,9 +155,9 @@ function Effect.Snapshot(env, observe)
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			add(Line(env, frame, labels))
+			add(Line(env, frame, labels, resolved))
 			for _, region in ipairs(frame._regions) do
-				if region._shown then add(Line(env, region, labels)) end
+				if region._shown then add(Line(env, region, labels, resolved)) end
 			end
 		end
 	end
@@ -310,7 +330,7 @@ local function Settle(env, K, spec)
 end
 
 local function Look(env, spec)
-	return Effect.Snapshot(env, spec.observe)
+	return Effect.Snapshot(env, spec.observe, spec.resolved)
 end
 
 -- Judge(spec) -> result: the row verdicts of one family in one context. spec fields:
@@ -326,6 +346,8 @@ end
 --   combat   true for rows that move secure frames: the first value is written in combat lockdown, must raise
 --            nothing, and must reach the out-of-combat result once combat ends
 --   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
+--   resolved optional true: lines read a frame's alpha and points as the game resolves them, for a show whose pooled
+--            frames swap units, such as a re-sorted group header (ALPHA_SETTERS above)
 function Effect.Judge(spec)
 	local env, K = spec.boot(Effect.FreshSaved(spec.profile))
 	if spec.context then spec.context(env, K) end
