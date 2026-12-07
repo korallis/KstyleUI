@@ -86,6 +86,7 @@ return {
 		-- Each cast shows the cast bar again after the last one hid, and the bar re-anchors what it laid out while hidden.
 		name = "UnitFrames UNIT_SPELLCAST_START showing the player's hidden cast bar",
 		budget = 1200,
+		calls = 50,
 		setup = function()
 			local env, _, ns = U.New()
 			U.SetUnit(env, "target", WOLF)
