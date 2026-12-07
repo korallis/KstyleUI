@@ -128,18 +128,19 @@ function Flyout.UpdateCooldown()
 	end
 end
 
-local SPELL_TOOLTIP = { "SetSpellByID", "GetOwner", "Hide" }
-
 local function ShowTooltip(b)
+	local tip = GameTooltip
 	local spell = b:GetAttribute("spell")
-	if not spell or ns.IsSecret(spell) then
+	if not (tip and spell) or ns.IsSecret(spell) or type(tip.SetSpellByID) ~= "function" then
 		return
 	end
-	local tip = K.Safe.DefaultTooltip(b, SPELL_TOOLTIP)
-	if tip then
-		tip:SetSpellByID(spell)
-		b.tooltipShown = true
+	if type(GameTooltip_SetDefaultAnchor) == "function" then
+		GameTooltip_SetDefaultAnchor(tip, b)
+	else
+		tip:SetOwner(b, "ANCHOR_RIGHT")
 	end
+	tip:SetSpellByID(spell)
+	b.tooltipShown = true
 end
 
 local function HideTooltip(b)

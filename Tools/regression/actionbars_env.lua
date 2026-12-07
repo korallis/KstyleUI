@@ -15,12 +15,10 @@
 local W = dofile("Tools/regression/widget_env.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 local Load = dofile("Tools/regression/load_files.lua")
-local GT = dofile("Tools/regression/game_tooltip_env.lua")
 local CoreEnv = W.CoreEnv
 
 local AB = {}
 AB.W = W
-AB.GT = GT
 AB.CoreEnv = CoreEnv
 
 local PROTECTED_METHODS = {
@@ -480,7 +478,30 @@ local function InstallGame(env, opts)
 			return g.style
 		end,
 	}
-	GT.Install(env)
+	env.GameTooltip = {
+		_calls = {},
+		SetOwner = function(self, owner)
+			self.owner = owner
+			self._calls[#self._calls + 1] = "SetOwner"
+		end,
+		GetOwner = function(self)
+			return self.owner
+		end,
+		SetAction = function(self, n)
+			self._calls[#self._calls + 1] = "SetAction:" .. n
+		end,
+		SetPetAction = function(self, n)
+			self._calls[#self._calls + 1] = "SetPetAction:" .. n
+		end,
+		SetShapeshift = function(self, n)
+			self._calls[#self._calls + 1] = "SetShapeshift:" .. n
+		end,
+		Show = function() end,
+		Hide = function(self)
+			self.owner = nil
+			self._calls[#self._calls + 1] = "Hide"
+		end,
+	}
 	env.SecureHandlerWrapScript = function(frame, script, header, pre, post)
 		Block(env, "SecureHandlerWrapScript")
 		frame._wraps = frame._wraps or {}
@@ -537,6 +558,9 @@ local function InstallGame(env, opts)
 	end
 	env.C_Spell.RequestLoadSpellData = function(id)
 		g.loadRequests[#g.loadRequests + 1] = id
+	end
+	env.GameTooltip_SetDefaultAnchor = function(tooltip, owner)
+		tooltip:SetOwner(owner)
 	end
 	env.C_AddOns = {
 		LoadAddOn = function(name)

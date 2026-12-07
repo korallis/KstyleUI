@@ -14,11 +14,9 @@ local CoreEnv = dofile("Tools/regression/core_env.lua")
 local AurasEnv = dofile("Tools/regression/auras_env.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 local Load = dofile("Tools/regression/load_files.lua")
-local GT = dofile("Tools/regression/game_tooltip_env.lua")
 
 local G = {}
 G.CoreEnv = CoreEnv
-G.GT = GT
 
 local FOLDER = "KstyleUI_GroupFrames"
 
@@ -876,13 +874,15 @@ local function installDrivers(env)
 	end
 end
 
--- Blizzard's group frames, as plain frames so hiding and restoring them can be seen, and GameTooltip with Blizzard's
--- default anchor from the shared stand-in (game_tooltip_env.lua).
+-- Blizzard's group frames and the tooltip, as plain frames, so hiding and restoring them can be seen.
 local function installBlizzard(env)
 	env.PartyFrame = env.CreateFrame("Frame", "PartyFrame", env.UIParent)
 	env.CompactRaidFrameContainer = env.CreateFrame("Frame", "CompactRaidFrameContainer", env.UIParent)
 	env.CompactRaidFrameManager = env.CreateFrame("Frame", "CompactRaidFrameManager", env.UIParent)
-	GT.Install(env)
+	env.GameTooltip = env.CreateFrame("GameTooltip", "GameTooltip", env.UIParent)
+	env.GameTooltip_SetDefaultAnchor = function(tooltip, owner)
+		tooltip._owner = owner
+	end
 end
 
 -- Font strings measure text as the renderer does (Tools/render/scene.lua's glyph advances), so the name

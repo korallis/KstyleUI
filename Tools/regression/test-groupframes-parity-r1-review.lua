@@ -56,6 +56,8 @@ do
 	end
 	local f = frame(ns, "raid1")
 	local tip, button = env.GameTooltip, f.owner
+	function tip:SetUnit(unit) self.unit = unit end
+	function tip:IsOwned(owner) return self._owner == owner end
 	local function enter() button:GetScript("OnEnter")(button) end
 	local function leave() button:GetScript("OnLeave")(button) end
 

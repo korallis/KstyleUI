@@ -1,12 +1,9 @@
--- game_tooltip_env.lua: GameTooltip and Blizzard's default tooltip anchor as Forever has them, shared by the envs whose
--- frames open GameTooltip on hover: unit frames, group frames and action bar buttons and flyouts.
+-- game_tooltip_env.lua: GameTooltip and Blizzard's default tooltip anchor as Forever has them, for envs whose frames
+-- open GameTooltip on hover. The unit frames env uses it.
 --
 --   local GT = dofile("Tools/regression/game_tooltip_env.lua")
---   GT.Install(env)                   GameTooltip, both default containers and GameTooltip_SetDefaultAnchor
---   GT.Shown(tooltip) -> shown        { owner, unit, lines, anchor } while the tooltip shows, nil while it is closed
---   GT.WithoutEach(env, methods, fn)  takes each need away in turn, calls fn(label), puts it back
---   GT.Logged(env, label) -> boolean  KstyleUI logged that label is missing
---   GT.CheckSkips(env, K, methods, hover)  each need missing skips the tooltip and nothing else
+--   GT.Install(env)                GameTooltip, both default containers and GameTooltip_SetDefaultAnchor
+--   GT.Shown(tooltip) -> shown     { owner, unit, lines, anchor } while the tooltip shows, nil while it is closed
 --
 -- GameTooltip_SetDefaultAnchor follows Blizzard_SharedXML/SharedTooltipTemplates.lua:87-114 at wow-ui-source 9dc84f0 line
 -- for line: SetOwner, SharedTooltipDefaultContainer's first point, then GameTooltipDefaultContainer's, the Edit Mode
@@ -16,9 +13,9 @@
 --
 -- GameTooltip is a stub frame, as the client's is, so other modules can parent to it and skin it. It keeps its owner,
 -- its unit and its lines. SetOwner clears and closes it. SetUnit writes UnitName(unit), shows it and answers whether
--- there is such a unit; the other Set methods write their call as the line ("SetAction:1") and show it, as the
--- client's Set methods do. Hide and FadeOut close it and drop the owner; Show, IsShown, SetPoint and GetPoint are the
--- stub frame's own.
+-- there is such a unit, as the client's tooltip data handler does
+-- (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:264-306). GetOwner and IsOwned answer from the owner. Hide
+-- and FadeOut close it and drop the owner; Show, IsShown, SetPoint and GetPoint are the stub frame's own.
 local GT = {}
 
 local function container(env, name)
@@ -33,10 +30,6 @@ local function installTooltip(env)
 	local show, hide = tip.Show, tip.Hide
 	hide(tip)
 	tip._lines = {}
-	local function fill(self, line)
-		self._lines = { line }
-		show(self)
-	end
 	function tip:SetOwner(owner, anchor)
 		self._owner, self._anchor, self._unit, self._lines = owner, anchor, nil, {}
 		hide(self)
@@ -52,17 +45,9 @@ local function installTooltip(env)
 		if name == nil then
 			return false
 		end
-		self._unit = unit
-		fill(self, name)
+		self._unit, self._lines = unit, { name }
+		show(self)
 		return true
-	end
-	for _, method in ipairs({ "SetAction", "SetPetAction", "SetShapeshift", "SetSpellByID", "SetItemByID" }) do
-		tip[method] = function(self, id)
-			fill(self, method .. ":" .. tostring(id))
-		end
-	end
-	function tip:SetInventoryItem(unit, slot)
-		fill(self, "SetInventoryItem:" .. unit .. ":" .. slot)
 	end
 	function tip:AddLine(text)
 		self._lines[#self._lines + 1] = text
@@ -118,69 +103,6 @@ function GT.Shown(tooltip)
 	local points = tooltip._points
 	local point = points[#points]
 	return { owner = tooltip._owner, unit = tooltip._unit, lines = lines, anchor = point and point[2] }
-end
-
--- Each need is taken away on its own and named as KstyleUI.Safe.DefaultTooltip logs it: what Blizzard's helper needs,
--- then each GameTooltip method in methods, the ones the hover path itself calls. A need is replaced with false, not
--- nil, so a frame method the stub frame would otherwise answer is gone too.
-function GT.WithoutEach(env, methods, visit)
-	local tip = env.GameTooltip
-	local needs = {
-		{ env, "GameTooltip_SetDefaultAnchor", "GameTooltip_SetDefaultAnchor" },
-		{ env, "SharedTooltipDefaultContainer", "SharedTooltipDefaultContainer" },
-		{ env.SharedTooltipDefaultContainer, "GetPoint", "SharedTooltipDefaultContainer:GetPoint" },
-		{ env.GameTooltipDefaultContainer, "GetPoint", "GameTooltipDefaultContainer:GetPoint" },
-		{ env, "GameTooltip", "GameTooltip" },
-		{ tip, "SetOwner", "GameTooltip:SetOwner" },
-		{ tip, "SetPoint", "GameTooltip:SetPoint" },
-	}
-	for _, method in ipairs(methods) do
-		needs[#needs + 1] = { tip, method, "GameTooltip:" .. method }
-	end
-	for _, need in ipairs(needs) do
-		local holder, key, label = need[1], need[2], need[3]
-		local kept = rawget(holder, key)
-		rawset(holder, key, false)
-		visit(label)
-		rawset(holder, key, kept)
-	end
-end
-
--- CheckSkips(env, K, methods, hover) takes each need away in turn, the hover path's own GameTooltip methods included, and
--- checks it skips the tooltip and nothing else: hover.enter, hover.held (what happens while the pointer stays, when
--- given) and hover.leave raise no Lua error, no tooltip shows after any of them, hover.lit() (when given) reads true
--- while hovered and false after leaving, and KstyleUI logged the missing need. hover.name names the path in failures.
-function GT.CheckSkips(env, K, methods, hover)
-	local tip = env.GameTooltip
-	GT.WithoutEach(env, methods, function(label)
-		local where = hover.name .. ", " .. label .. " missing"
-		local function closed(step)
-			assert(GT.Shown(tip) == nil, where .. ": a tooltip is left open after " .. step)
-		end
-		hover.enter()
-		assert(not hover.lit or hover.lit(), where .. ": hovering still lights the frame")
-		closed("hovering")
-		if hover.held then
-			hover.held()
-			closed("the pointer stayed")
-		end
-		hover.leave()
-		assert(not hover.lit or not hover.lit(), where .. ": leaving clears the highlight")
-		closed("leaving")
-		assert(GT.Logged(env, label), where .. ": KstyleUI logs the skipped tooltip")
-		assert(#env._errors == 0, where .. ": " .. tostring(env._errors[1]))
-		assert(K.ErrorCount() == 0, where .. ": KstyleUI caught an error")
-	end)
-end
-
-function GT.Logged(env, label)
-	local message = label .. " is missing"
-	for _, entry in ipairs(env.KstyleUIDB and env.KstyleUIDB.devlog or {}) do
-		if entry.module == "Safe" and entry.message:sub(1, #message) == message then
-			return true
-		end
-	end
-	return false
 end
 
 return GT
