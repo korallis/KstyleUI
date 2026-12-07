@@ -245,7 +245,7 @@ function Uptime.Look(row, icon)
 	local layer = layers[icon]
 	if not (layer and available) then return end
 	layer.styled = false
-	if not Current(layer) then return end
+	if not (layer.on and Wanted(row, icon) == layer.key) then return end
 	if Auras.Secret() then
 		Wait(row, icon)
 	else

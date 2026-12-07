@@ -127,9 +127,9 @@ local function SetCooldownState(row, icon, spell, cooldownEvent)
 	local cooling, trusted = SpellCooling(spell, cooldownEvent), cooldownEvent
 	if cooling == nil then
 		cooling = icon.cooling == true
-		if row.cfg.onlyCooling and not IgnoresGCD(row, icon) then
+		if not IgnoresGCD(row, icon) then
 			trusted = false
-			ns.LogOnce("onlyCooling sweep", row.group .. ": a spell's cooldown flags cannot be read and its sweep includes the global cooldown, so it waits for proof before it shows")
+			if row.cfg.onlyCooling then ns.LogOnce("onlyCooling sweep", row.group .. ": a spell's cooldown flags cannot be read and its sweep includes the global cooldown, so it waits for proof before it shows") end
 		end
 	end
 	Cooling(row, icon, cooling, trusted)

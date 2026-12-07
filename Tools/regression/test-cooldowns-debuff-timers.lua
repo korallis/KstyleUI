@@ -1,4 +1,4 @@
--- test-cooldowns-debuff-timers.lua: a mirrored cooldown icon shows the time left on the player's own debuff from its spell on the target (any rank Blizzard links to it), drawn by the aura engine while the spell is not cooling; a proven cooldown or a recharge the player shows takes the icon, a global cooldown alone does not; it follows a target change, never touches the engine's aura buttons while auras are secret, never shows another spell's debuff on a reused icon, skips items and spells Blizzard marks HideAura, leaves every texture on the icon drawn when it first shows, restyles only wanted timers, retires with its icon, its switch and the module (cleaning up after a secret stop once auras are readable), and a refused engine call or a container the client will not make stops only the timers, at once even while auras are secret (DC-20261207-4: a Balance druid's Moonfire, Insect Swarm, Rake and Rip icons showed no time).
+-- test-cooldowns-debuff-timers.lua: a mirrored cooldown icon shows the time left on the player's own debuff from its spell on the target (any rank Blizzard links to it), drawn by the aura engine while the spell is not cooling; a proven cooldown or a recharge the player shows takes the icon, a global cooldown alone does not; it follows a target change, never touches the engine's aura buttons while auras are secret, never shows another spell's debuff on a reused icon, skips items and spells Blizzard marks HideAura, leaves the icon's own textures drawn when it first shows, restyles only wanted timers, retires with its icon, its switch and the module (cleaning up after a secret stop once auras are readable), and a refused engine call or a container the client will not make stops only the timers, at once even while auras are secret (DC-20261207-4: a Balance druid's Moonfire, Insect Swarm, Rake and Rip icons showed no time).
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 local W = C.W
@@ -163,7 +163,7 @@ assert(W.LastCall(Layer(env, moonfire).button, "EnableMouse")[1] == false, "the 
 env._now = env._time
 Slots.Set(env, "target", { { id = MOONFIRE_R2, harmful = true, start = env._time, duration = 12 } })
 assert(Shows(moonfire), "a lower rank of Moonfire on the target shows on the Moonfire icon")
-assert(#Undrawn(moonfire) == 0, "the timer's first show leaves every texture on the icon drawn")
+assert(#Undrawn(moonfire) == 0, "the timer's first show leaves the icon's own textures drawn (the engine draws the sweep and seconds, which the stubs do not model)")
 assert(W.LastCall(Layer(env, moonfire).cooldown, "SetCooldownFromDurationObject")[1].finish == env._time + 12, "with the debuff's own time left")
 assert(not Shows(swarm), "and on no other icon")
 
@@ -185,6 +185,13 @@ env.FireEvent("SPELL_UPDATE_COOLDOWN")
 assert(Shows(feral), "a global cooldown alone leaves the debuff's time up")
 K.Options.Write("Cooldowns", "essential.timerSize", 15)
 assert(Shows(feral), "even when a settings change rereads the spell during it")
+local cooldownInfo = env.C_Spell.GetSpellCooldown
+env.C_Spell.GetSpellCooldown = function() return nil end
+feral.cooldown:Hide()
+feral.cooldown:Show()
+env.FireEvent("SPELL_UPDATE_COOLDOWN")
+assert(feral.cooling and Shows(feral), "nor does a sweep that may be the global cooldown alone, while the cooldown's flags cannot be read")
+env.C_Spell.GetSpellCooldown = cooldownInfo
 cdm.cooldown[FERAL_FIRE] = nil
 env.FireEvent("SPELL_UPDATE_COOLDOWN")
 K.Options.Write("Cooldowns", "essential.gcd", false)
@@ -257,8 +264,10 @@ W.Tick(env)
 assert(moonfire.entry.spellID == MOONFIRE and Shows(moonfire), "Moonfire takes the first icon back with its time")
 
 -- The switch and the module stop all of it.
+local styled = #W.Calls(Layer(env, moonfire).cooldown, "SetHideCountdownNumbers")
 K.Options.Write("Cooldowns", "essential.debuffTimers", false)
 assert(not Shows(moonfire) and Layer(env, moonfire).container._enabled == false, "Debuff timers off stops the essential row's layers")
+assert(#W.Calls(Layer(env, moonfire).cooldown, "SetHideCountdownNumbers") == styled, "without restyling them on the way out")
 assert(Listens(), "the utility row still listens for the target")
 K.Options.Write("Cooldowns", "utility.debuffTimers", false)
 assert(not Listens(), "with both rows off nothing listens for the target")
@@ -271,7 +280,7 @@ env.SetCombat(false)
 K.Options.Write("Cooldowns", "essential.debuffTimers", true)
 K.Options.Write("Cooldowns", "utility.debuffTimers", true)
 assert(Shows(moonfire), "switching it back on shows the timer again")
-assert(#Undrawn(moonfire) == 0, "with every texture on the icon drawn")
+assert(#Undrawn(moonfire) == 0, "with the icon's own textures drawn")
 assert(W.LastCall(Layer(env, moonfire).cooldown, "SetHideCountdownNumbers")[1] == true, "styled as the row is now")
 K.Options.Write("Cooldowns", "essential.timer", true)
 assert(W.LastCall(Layer(env, moonfire).cooldown, "SetHideCountdownNumbers")[1] == false, "and restyled with the row")
