@@ -21,6 +21,7 @@ local CLASS_WORD = {
 }
 local MASK_WRAP = "CLAMPTOBLACKADDITIVE"
 local DEAD_TINT = 0.45
+local SUBLEVEL_TOP = 7
 
 local function Allows(kind)
 	local effects = ns.Effects
@@ -185,6 +186,49 @@ function Medallion:SetUnit(unit, cut)
 	return ns.Medallions.Portrait(self.portrait, unit, cut)
 end
 
+function Widgets.PortraitImage(portrait, mask, file)
+	local image = portrait.overImage
+	if not file then
+		if image and image.file then
+			image:SetTexture(nil)
+			image:Hide()
+			image.file, image.missing = nil, nil
+		end
+		return nil
+	end
+	if not image then
+		local layer, sublevel = portrait:GetDrawLayer()
+		image = portrait:GetParent():CreateTexture(nil, layer, nil, math.min(SUBLEVEL_TOP, (sublevel or 0) + 1))
+		image:SetAllPoints(portrait)
+		image:AddMaskTexture(mask)
+		portrait.overImage = image
+	end
+	if image.file ~= file then
+		local set = image:SetTexture(file)
+		image.file, image.missing = file, set == false
+	end
+	if image.missing then
+		image:Hide()
+		return nil
+	end
+	image:SetTexCoord(0, 1, 0, 1)
+	image:Show()
+	if not image:IsRectValid() then Widgets.ReanchorWhenMovable(image:GetParent()) end
+	return image
+end
+
+local function Shade(texture, dead)
+	texture:SetDesaturated(dead)
+	local shade = dead and DEAD_TINT or 1
+	texture:SetVertexColor(shade, shade, shade, 1)
+end
+
+function Medallion:SetImage(file)
+	local image = Widgets.PortraitImage(self.portrait, self.mask, file)
+	if image then Shade(image, self.dead == true) end
+	return image
+end
+
 function Medallion:SetRingColor(r, g, b)
 	self.enamel:SetVertexColor(r, g, b, 1)
 end
@@ -194,10 +238,10 @@ function Medallion:SetLevel(level)
 end
 
 function Medallion:SetDead(dead)
-	local on = dead == true
-	self.portrait:SetDesaturated(on)
-	local shade = on and DEAD_TINT or 1
-	self.portrait:SetVertexColor(shade, shade, shade, 1)
+	self.dead = dead == true
+	Shade(self.portrait, self.dead)
+	local image = self.portrait.overImage
+	if image and image.file then Shade(image, self.dead) end
 end
 
 function Medallion:LowHealthStyle(unit, enemy, clean)

@@ -120,6 +120,7 @@ function Style.New(parent, kind)
 	local portraitFrame = CreateFrame("Frame", nil, parent)
 	portraitFrame:SetFrameLevel(base + LEVEL_PORTRAIT)
 	view.portraitFrame = portraitFrame
+	portraitFrame:HookScript("OnShow", Widgets.ReanchorWhenMovable)
 	view.portraitChrome = Widgets.Chrome(portraitFrame, { shape = "panel", fill = "buttonFill", grain = false })
 	local dot, ring = Tokens.Texture("dot"), Tokens.Texture("ringBevel")
 	view.portraitBack = portraitFrame:CreateTexture(nil, "BACKGROUND")

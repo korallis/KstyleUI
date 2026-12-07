@@ -722,6 +722,9 @@ function Frames.Relayout(uf)
 		if (before.power == nil) ~= (g.power == nil) and Active(view) and UnitExists(view.unit) then
 			Unit.Power(view, view.unit, true)
 		end
+		if (before.medal == nil) ~= (g.medal == nil) and Active(view) and UnitExists(view.unit) then
+			Unit.Portrait(view, view.unit)
+		end
 		if view.tagged and Active(view) and UnitExists(view.unit) then
 			Unit.TextTags(view, view.unit)
 			Unit.BarIcon(view, view.unit)

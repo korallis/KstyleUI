@@ -70,6 +70,8 @@ Settings.CAP_LABELS = { focus = L["Focus"], boss = L["Boss"] }
 Settings.COLUMN = { player = true, target = true }
 Settings.LINE = { player = true, target = true, pet = true, targettarget = true }
 Settings.MEDAL = { slab = true, line = true }
+Settings.PORTRAIT_FOLDER = "World of Warcraft\\_forever_\\Interface\\AddOns\\KstyleUI_Custom"
+Settings.PORTRAIT_IMAGE = "Interface\\AddOns\\KstyleUI_Custom\\Portrait.png"
 
 Settings.CASTBAR = { player = true, target = true, focus = true, boss = true, pet = true }
 Settings.CAST_ELEMENTS = { player = "unitframes.castbar.player", target = "unitframes.castbar.target" }
@@ -331,6 +333,7 @@ Settings.CHOICES = {
 	styleMedallions = Options({ { "column", L["Standard"] }, { "plate", L["Plate"] } }),
 	styleTarget = Options({ { "column", L["Column"] }, { "bar", L["Wide bar"] }, { "lumen", L["Sigil"] }, { "plate", L["Plate"] } }),
 	portraitStyle = Options({ { "portrait", L["Character portrait"] }, { "class", L["Class icon"] } }),
+	portraitStylePlayer = Options({ { "portrait", L["Character portrait"] }, { "class", L["Class icon"] }, { "custom", L["Custom image"] } }),
 	portraitShape = Options({ { "chamfered", L["Chamfered"] }, { "round", L["Round"] } }),
 	portraitSide = Options({ { "LEFT", L["Left"] }, { "RIGHT", L["Right"] } }),
 	healthColor = Options({ { "hud", L["KstyleUI colours"] }, { "class", L["Class, or reaction for NPCs"] }, { "reaction", L["Reaction"] }, { "health", L["By health left"] }, { "custom", L["Custom colour"] } }),
@@ -378,6 +381,7 @@ CHOICES.timerPlace = Options({ { "", L["After the status icons"] }, { "LEFT", L[
 CHOICES.strata = { { value = "", label = L["Same as the frame"] } }
 for _, option in ipairs(K.Layout and K.Layout.STRATA_OPTIONS or {}) do CHOICES.strata[#CHOICES.strata + 1] = option end
 
+local KIND_CHOICE = { target = { style = "styleTarget" }, player = { portraitStyle = "portraitStylePlayer" } }
 local CHOICE_OF = {
 	style = "style",
 	portraitStyle = "portraitStyle",
@@ -587,7 +591,8 @@ local function Value(kind, key)
 	if value == default or type(value) ~= type(default) then
 		return default
 	end
-	local choice = kind == "target" and key == "style" and "styleTarget" or CHOICE_OF[key]
+	local kindChoices = KIND_CHOICE[kind]
+	local choice = kindChoices and kindChoices[key] or CHOICE_OF[key]
 	if choice and not Allowed(CHOICES[choice], value) then
 		LogOnce(kind .. "." .. key .. "=" .. tostring(value), kind .. "." .. key .. ": " .. tostring(value) .. " is not a choice; using " .. tostring(default))
 		return default
@@ -822,6 +827,10 @@ end
 
 local function Header(kind, label)
 	return { type = "header", label = Settings.LABELS[kind] .. ": " .. label, showWhen = Shows(kind), scope = Scope(kind) }
+end
+
+local function Note(kind, label, extra)
+	return { type = "note", label = label, showWhen = Shows(kind, extra), scope = Scope(kind) }
 end
 
 local function Row(kind, row, extra)
@@ -1404,10 +1413,18 @@ local function KindRows(schema, kind)
 		type = "toggle", key = "portrait", label = L["Portrait"],
 		help = L["Shows a portrait beside the bars."],
 	})
+	local isPlayer = kind == "player"
 	schema[#schema + 1] = Row(kind, {
 		type = "dropdown", key = "portraitStyle", label = L["Portrait style"],
-		help = L["A 2D character portrait or the unit's class icon."], options = CHOICES.portraitStyle,
+		help = isPlayer and L["A 2D character portrait, your class icon or a picture of your own."] or L["A 2D character portrait or the unit's class icon."],
+		options = isPlayer and CHOICES.portraitStylePlayer or CHOICES.portraitStyle,
 	}, portraitOn)
+	local function customImage(s)
+		return isPlayer and portraitOn(s) and s.portraitStyle == "custom"
+	end
+	if isPlayer then
+		schema[#schema + 1] = Note(kind, L["Put a square PNG named Portrait.png, 256 by 256 pixels (128 or 512 work too), in %s, then type /reload. If it still does not show, restart the game. Without the file your usual portrait should show; if you see a blank or coloured square instead, check the file's name, size and folder."]:format(Settings.PORTRAIT_FOLDER), customImage)
+	end
 	schema[#schema + 1] = Row(kind, {
 		type = "dropdown", key = "portraitShape", label = L["Portrait shape"],
 		help = L["A chamfered frame, as on the KstyleUI kit, or a round ring. The level badge follows it."],
@@ -1417,15 +1434,15 @@ local function KindRows(schema, kind)
 		type = "dropdown", key = "portraitSide", label = L["Portrait side"],
 		help = L["Which side of the bars the portrait sits on."], options = CHOICES.portraitSide,
 	}, portraitOn)
-	local function flatPortrait(s)
-		return portraitOn(s) and K.HudStyle.Current() ~= "medallions"
+	local function croppable(s)
+		return portraitOn(s) and K.HudStyle.Current() ~= "medallions" or customImage(s)
 	end
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "portraitMirror", label = L["Mirror portrait"],
-		help = L["Flips the portrait or class icon to face the other way."] }, flatPortrait)
+		help = L["Flips the portrait or class icon to face the other way."] }, croppable)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "portraitZoom", label = L["Portrait zoom"],
-		help = L["Crops into the portrait. 0 shows all of it."], min = 0, max = ZOOM_MAX, step = ZOOM_STEP }, function(s) return flatPortrait(s) and s.portraitStyle ~= "class" end)
+		help = L["Crops into the portrait. 0 shows all of it."], min = 0, max = ZOOM_MAX, step = ZOOM_STEP }, function(s) return croppable(s) and s.portraitStyle ~= "class" end)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "classZoom", label = L["Class icon zoom"],
-		help = L["Crops into the class icon. 0 shows all of it."], min = 0, max = ZOOM_MAX, step = ZOOM_STEP }, function(s) return flatPortrait(s) and s.portraitStyle == "class" end)
+		help = L["Crops into the class icon. 0 shows all of it."], min = 0, max = ZOOM_MAX, step = ZOOM_STEP }, function(s) return croppable(s) and s.portraitStyle == "class" end)
 	schema[#schema + 1] = Row(kind, {
 		type = "toggle", key = "name", label = L["Name"],
 		help = L["Shows the unit's name."],
