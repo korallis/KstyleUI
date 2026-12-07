@@ -216,6 +216,23 @@ do
 	clean(env, K)
 end
 
+-- Leaving list view with its stripes on draws the grid exactly as before: no tile keeps a shaded row's lighter fill.
+do
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local env, K, ns = new({ enabled = true }, { bags = { [0] = { size = 4, items = { Item("potion"), Item("sword") } } } })
+	local grid = Effect.Snapshot(env)
+	ns.Slot.SetStripe(slot(ns, 0, 2), true)
+	local _, shaded = Effect.Mismatch(grid, Effect.Snapshot(env))
+	assert(shaded > 0, "the snapshot sees a shaded tile's fill")
+	ns.Slot.SetStripe(slot(ns, 0, 2), false)
+	write(env, K, "listView", true)
+	assert(slot(ns, 0, 2).stripe and slot(ns, 0, 4).stripe, "list view shades every other row")
+	write(env, K, "listView", false)
+	local lines, count = Effect.Mismatch(grid, Effect.Snapshot(env))
+	assert(count == 0, "leaving list view draws the grid as before: " .. table.concat(lines, " || "))
+	clean(env, K)
+end
+
 -- The window: maximum height, nearest corner, bag slots, currencies and the gold list.
 do
 	local env, K, _, win = new({ enabled = true, columns = 4 }, {
