@@ -48,7 +48,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`.
 | `fontScale` | slider | `1` | 0.8 to 1.3, step 0.05 | Text size | Makes KstyleUI's text larger or smaller without changing anything else. |
 | `roleFontDisplay` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Display font | Large titles, such as window and page titles. |
 | `roleFontHeading` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Heading font | Headings and marks such as the minimap's N. |
-| `roleFontTitle` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Title font | Tooltip and menu titles. |
+| `roleFontTitle` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Title font | Tooltip titles, such as an item's name. |
 | `roleFontCaps` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Capitals font | Small capital labels and section titles. |
 | `roleFontNames` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Names font | Names on plates, chat tabs and the minimap. |
 | `roleFontUnit` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Unit name font | The large unit name on column unit frames. |
@@ -58,7 +58,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`.
 | `roleFontNumber` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Number font | Counts, keybinds and values. |
 | `roleFontTime` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Time font | Clocks and other times. |
 | `roleFontTimer` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Timer font | Aura and cooldown timers. |
-| `roleFontWorld` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | World text font | Text drawn in the game world, such as plate casts. |
+| `roleFontWorld` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | World text font | The game's numbers over targets, once Combat Text's KstyleUI font for world numbers is on. |
 | `snapEdges` | toggle | `true` | `true` or `false` | Snap hard edges | Keep window borders and chat tab underlines on whole pixels. Off restores their original placement. |
 | `uiScaleGame` | toggle | `false` | `true` or `false` | Follow the game's UI scale | Grow and shrink KstyleUI with the game's UI Scale, at the same size as the game's own windows. |
 | `uiScaleAuto` | toggle | `true` | `true` or `false` | Interface size: Auto (pixel perfect) | Sizes KstyleUI for your screen so every edge lands on a whole pixel. |
@@ -2003,6 +2003,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`.
 | `prediction.maxLossBacking` | slider | `1` | 0 to 1, step 0.05 | Lost maximum health backing | How solid the fill under patterned lost maximum health is. |
 | `range.fade` | toggle | `true` | `true` or `false` | Fade out of range | Fades members who are too far away to heal. |
 | `range.alpha` | slider | `0.4` | 0.1 to 1, step 0.05 | Out of range opacity | How faint a member out of range looks. |
+| `range.alphaReadable` | slider | `0.7` | 0.1 to 1, step 0.05 | Out of range opacity | How faint a member out of range looks. |
 | `accent.source` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Highlight colour | The colour that marks your target and the frame under the mouse. |
 | `accent.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom highlight colour | The highlight colour when it uses a custom colour. |
 | `accent.hover` | toggle | `true` | `true` or `false` | Hover highlight | Lights the frame's edge under the mouse. |
