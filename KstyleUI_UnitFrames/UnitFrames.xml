@@ -21,6 +21,7 @@
 	<Script file="Auras.lua"/>
 	<Script file="Fan.lua"/>
 	<Script file="Frames.lua"/>
+	<Script file="Spot.lua"/>
 	<Script file="Preview.lua"/>
 	<Script file="Module.lua"/>
 </Ui>

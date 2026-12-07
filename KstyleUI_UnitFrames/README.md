@@ -168,6 +168,19 @@ With the Unit Frames switch `lineFrames` on (Thin-line frames on the Unit Frames
 
 Tests: `test-unitframes-line` (forms, geometry), `test-unitframes-line-pixel` (the finish), `test-unitframes-line-states`, `test-unitframes-line-secret`, `test-unitframes-line-first-show`, `test-unitframes-line-switch`, `test-unitframes-line-auras` (auras, glow, totems, dispel, preview, rows), `test-unitframes-line-rank` (rank marks).
 
+## Clickable while hidden
+
+Player > Clickable while hidden (`player.clickHidden`, off by default; Discord request DC-20261207-2) keeps the player frame's place clickable while Panels (the `never` rule) or its Shown rule hides the frame. A left click there targets you, as a left click on the shown frame does. The right, middle and side buttons pass through to the world, so a camera drag that starts there still turns the camera. `Spot.lua` owns it.
+
+- **The stand-in.** One `SecureUnitButtonTemplate` button on the root with `unit = "player"` and `type1 = "target"`, registered for `LeftButtonUp`, with `SetPassThroughButtons` for the other four buttons. It is anchored to the player's secure button with `SetAllPoints` and takes the button's hit-rect insets (the portrait's reach), the element's Layout strata and the button's frame level each time the frame is laid out. It draws nothing.
+- **Shown exactly while the frame is hidden.** Its visibility is a secure state driver, the inverse of the holder's: `Layout.Rules.HiddenDriver(rule)` swaps `show` and `hide` in the rule's driver. The secure state driver manager then shows the stand-in exactly while it hides the holder, in combat too, and no KstyleUI code makes a protected call there. A rule with no driver (`always`, `mouseover`) never hides the frame, so the stand-in stays hidden. The mouseover rule, the opacity rules and the clean screen's rest only lower the frame's alpha, and a frame at any alpha still takes its clicks.
+- **Nothing while off.** The stand-in is built out of combat, the first time the setting is on, the player frame is on and its rule can hide it (a rule with a driver), and is reused after that. Turned on in combat, or saved on and loaded by a reload in combat, it is built once combat ends, so until then the hidden frame's place takes no clicks. Turning the setting, the player frame or the module off removes its driver and hides it. Every change (the setting, the rule, the strata, a new layout) waits for `KstyleUI.Combat.Queue` in combat. Writing the setting restyles nothing.
+- **One optional piece.** Without `RegisterStateDriver` and `UnregisterStateDriver` it is never built, and the devlog says so once. Its work runs through `KstyleUI.Call`: the button is built hidden and kept only once it is set up, and a stand-in that throws is reported, has its mouse turned off, is hidden, loses its driver and is left out until `/reload`. If its driver cannot be removed, the driver may show it again, but with its mouse off the place reaches the world, and the devlog says so, while Unit Frames keeps running.
+
+Forever proof at `9dc84f0` (under `Interface/AddOns/`): `Blizzard_RestrictedAddOnEnvironment/SecureStateDriver.lua` (`RegisterStateDriver` and `UnregisterStateDriver`, line 26; the `visibility` state, line 95), `Blizzard_FrameXML/SecureTemplates.lua` (`SECURE_ACTIONS.target`, line 506), `Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua` (`SetPassThroughButtons`, a protected function) and `SimpleFrameAPIDocumentation.lua` (`GetHitRectInsets`, `SetHitRectInsets`).
+
+`test-unitframes-hidden-spot.lua` clicks the place under Medallions, Frames and Birg's thin-line frame at Birg's place, with Never, In combat only, Out of combat only and With a target, entering and leaving combat, changing the rule and the setting in combat, and after a reload in combat. It also checks that every rule's hidden driver reads the opposite of its driver, and that a missing state driver API or a stand-in that throws leaves Unit Frames running. Its click model resolves only KstyleUI's unit buttons: with the setting off, no unit button takes a click on the hidden frame's place, as before. Whether another frame over the place takes the click first is for the client.
+
 ## Files
 
 `UnitFrames.xml` loads the files in this order:
@@ -196,6 +209,7 @@ Tests: `test-unitframes-line` (forms, geometry), `test-unitframes-line-pixel` (t
 | `Pips.lua` | `ns.Pips`: the class-themed combo point row. `Apply(class, parent, count)` builds `count` `Widgets.ClassPip`s for a rogue or druid (nil hides them), `Layout(cells, size)` centres each on its plain pip, `Set(points, animate)` feeds the count and plays the change. |
 | `Resource.lua` | `ns.Resource`: the class resource element. `Enable`, `Disable`, `Restyle`, `Layout`, `Visibility`, `Points`, `Mana`. |
 | `Frames.lua` | `ns.Frames`: the holders and secure buttons, unit watches, events, `Enable`, `Disable`, `Get(kind)` |
+| `Spot.lua` | `ns.Spot`: the [clickable place](#clickable-while-hidden) of a hidden player frame. `Apply()` builds, fits, drives or hides the stand-in; `Frame()` returns it, or nil until the setting first turns on |
 | `Preview.lua` | `ns.Preview.Build(parent)`: the settings window's live preview. The frame is laid out at its real size while the pane holds it at half scale or more (narrower only below that), then scaled to fill the pane's width, up to 1.5 for a small frame, so the sigil's cast line is the HUD's (round 6, Opus #2, Fable #3). Its sample auras fill the grid (columns by rows) with sample times while Aura timers is on, two stack counts, and the `+N` chip on the last cell as the live row draws it (Astra #3), from `Auras.SampleTile` and `Auras.StyleSample`, the live tile and its text and timer placement |
 | `Module.lua` | Registers the module, the settings page and the `/kstyle test` check |
 
@@ -212,6 +226,7 @@ The settings page starts with the module-wide settings, then a **Frame to custom
 | `edit` | The frame the page shows | `player` |
 | `<frame>.style` | `column` (player and target), `lumen` (vitals, sigil, card or row, by frame) or `plate` (the classic glass plate) | `column` for player and target; `lumen` otherwise |
 | `<frame>.enabled` | Show the frame | on |
+| `player.clickHidden` | Clickable while hidden: a left click on the hidden player frame's place targets you ([Clickable while hidden](#clickable-while-hidden)) | off |
 | `<frame>.portrait`, `portraitStyle`, `portraitSide` | Portrait: on or off; `portrait` (2D) or `class` (class icon); `LEFT` or `RIGHT` | on for player, target, focus and boss; target on the right |
 | `<frame>.portraitShape` | `round` (the owner's mockup: the ring, the octagon badge with the accent line) or `chamfered` (the design file: the chamfered square, the badge with the grey line) | `round` |
 | `<frame>.name`, `nameCaps`, `level` | Name, in capitals; level badge | on |

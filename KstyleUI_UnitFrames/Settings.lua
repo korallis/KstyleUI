@@ -309,7 +309,7 @@ for _, kind in ipairs(KINDS) do
 end
 for kind in pairs(Settings.AURAS) do Live(Settings.defaults[kind], { auraTrackedDebuffs = false }) end
 Live(Settings.defaults.player, { castbarRank = false, castbarLagText = false, castbarCraft = false, castbarCraftBar = false, castbarRangeGrey = false, dispelOverlay = "", dispelFilter = "PLAYER",
-	dispelAlpha = 0.3, dispelEdge = false, dispelIcon = "", dispelIconSize = 14, totems = false, totemPosition = "RIGHT", totemSize = 24, castbarGcd = false })
+	dispelAlpha = 0.3, dispelEdge = false, dispelIcon = "", dispelIconSize = 14, totems = false, totemPosition = "RIGHT", totemSize = 24, castbarGcd = false, clickHidden = false })
 
 local function Options(list)
 	local out = {}
@@ -1377,6 +1377,12 @@ local function KindRows(schema, kind)
 		type = "toggle", key = "enabled", label = L["Show this frame"],
 		help = L["Turn this frame off to leave its unit without a KstyleUI frame."],
 	})
+	if kind == "player" then
+		schema[#schema + 1] = Row(kind, {
+			type = "toggle", key = "clickHidden", label = L["Clickable while hidden"],
+			help = L["While Panels or its Shown rule hides this frame, a left click on its place still targets you."],
+		}, function(s) return s.enabled ~= false end)
+	end
 	schema[#schema + 1] = Row(kind, {
 		type = "dropdown", key = "style", label = L["Style"],
 		help = STYLE_HELP[kind == "target" and "target" or Settings.COLUMN[kind] and "column" or Settings.FORMS[kind]],

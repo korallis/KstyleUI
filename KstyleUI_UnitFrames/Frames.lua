@@ -771,6 +771,7 @@ function Frames.Relayout(uf)
 	if uf.kind == "player" then
 		ns.Dispel.Apply(uf.views[1])
 		ns.Totems.Apply(uf)
+		ns.Spot.Apply()
 	end
 	return true
 end
@@ -924,6 +925,9 @@ function Frames.Apply(uf)
 			ns.Totems.Apply(uf)
 		end
 	end
+	if uf.kind == "player" then
+		ns.Spot.Apply()
+	end
 end
 
 local function ForEach(fn)
@@ -949,6 +953,10 @@ local function OnSettingChanged(_, module, key)
 	local kind, rest = key:match("^(%w+)%.(.+)$")
 	local uf = kind and frames[kind]
 	if uf then
+		if rest == ns.Spot.SETTING then
+			ns.Spot.Apply()
+			return
+		end
 		if rest == "enabled" then
 			Frames.Apply(uf)
 			ns.CastBars.Apply()
