@@ -101,6 +101,12 @@ local function Cooling(item)
 	return cooling == true
 end
 
+local function Tint(icon, state, tinted, r, g, b, a)
+	state.busy, state.tinted = true, tinted or nil
+	icon:SetVertexColor(r, g, b, a)
+	state.busy = nil
+end
+
 local function Paint(item, group, state)
 	local cfg, r, g, b, a = Settings.current[group], state.r, state.g, state.b, state.a
 	local tinted, dimmed, usable = false, Dimmed(state), Constant("ITEM_USABLE_COLOR")
@@ -110,11 +116,7 @@ local function Paint(item, group, state)
 	if active[group] and Settings.current.quietCooldown and not dimmed and Cooling(item) and Plain(r, g, b) then
 		r, g, b, tinted = r * Style.QUIET, g * Style.QUIET, b * Style.QUIET, true
 	end
-	if tinted or state.tinted then
-		state.busy, state.tinted = true, tinted or nil
-		item.Icon:SetVertexColor(r, g, b, a)
-		state.busy = nil
-	end
+	if tinted or state.tinted then Tint(item.Icon, state, tinted, r, g, b, a) end
 end
 
 local function ReadyColour(item)
@@ -161,6 +163,7 @@ local function WatchColour(item, group)
 	hooksecurefunc(icon, "SetVertexColor", function(_, red, green, blue, alpha)
 		if state.busy then return end
 		state.r, state.g, state.b, state.a, state.tinted = red, green, blue, alpha, nil
+		if not active[group] then return end
 		Paint(item, group, state)
 		Ready(item, group, state)
 	end)
@@ -484,11 +487,7 @@ local function Restore(_, item)
 	Release(item.Icon, "SetDesaturated")
 	Style.Glow(side, item, "ready", false)
 	local colour = IsTexture(item.Icon) and K.Safe.Side(item.Icon).vertexColour
-	if colour and colour.tinted then
-		colour.busy, colour.tinted = true, nil
-		item.Icon:SetVertexColor(colour.r, colour.g, colour.b, colour.a)
-		colour.busy = nil
-	end
+	if colour and colour.tinted then Tint(item.Icon, colour, false, colour.r, colour.g, colour.b, colour.a) end
 	Fade(cooldown, true)
 	Fade(item.SpellActivationAlert, true)
 end
