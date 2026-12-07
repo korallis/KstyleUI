@@ -60,8 +60,9 @@ local function Boot(saved)
 	return env, K
 end
 
-local types = {}
+local types, wanted = {}, {}
 for _, name in ipairs(TYPES) do types[name] = true end
+for _, key in ipairs(CANDIDATES) do wanted[key] = true end
 
 local results = {}
 for _, style in ipairs({ "medallions", "frames" }) do
@@ -70,7 +71,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			module = MODULE, label = "unit types under " .. style .. (line and " with thin-line bars" or ""), boot = Boot,
 			profile = { HudStyle = { style = style }, Nameplates = { types = types, lineBars = line } },
 			control = "types.questColor",
-			match = function(key) return key:find("^types%.%a+Color$") ~= nil end,
+			match = function(key) return wanted[key] == true end,
 		})
 	end
 end
