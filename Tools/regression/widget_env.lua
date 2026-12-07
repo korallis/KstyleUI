@@ -162,11 +162,17 @@ function W.Up(frame, button)
 	run(frame, "OnMouseUp", button or "LeftButton")
 end
 
--- Click(frame) presses and releases the left button over the frame, then runs OnClick.
+local function takesClick(frame, button)
+	local env = rawget(frame, "_env")
+	return not (env and env.TakesClick) or env.TakesClick(frame, button)
+end
+
+-- Click(frame) presses and releases the left button over the frame, then runs OnClick if the frame is enabled and takes
+-- that click.
 function W.Click(frame, button)
 	W.Down(frame, button)
 	W.Up(frame, button)
-	if frame:IsEnabled() ~= false then
+	if frame:IsEnabled() ~= false and takesClick(frame, button) then
 		run(frame, "OnClick", button or "LeftButton", false)
 	end
 end

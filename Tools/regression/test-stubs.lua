@@ -492,4 +492,59 @@ do
 	assert(fs:GetNumLines() == 3, "a break and a wrap together")
 end
 
+-- Protection, forbidden marks, keyboard, mouse wheel, focus and click registration answer as the client's
+-- (Blizzard_APIDocumentationGenerated at Forever 9dc84f0), so no safety check or input switch reads nothing.
+do
+	local e = Stubs.NewEnv()
+	local plain = e.CreateFrame("Frame", nil, e.UIParent)
+	local secure = e.CreateFrame("Button", nil, e.UIParent, "SecureActionButtonTemplate")
+	local protected, explicit = plain:IsProtected()
+	assert(protected == false and explicit == false, "a plain frame is not protected")
+	protected, explicit = secure:IsProtected()
+	assert(protected == true and explicit == true, "a frame made from a Secure template is protected")
+	assert(plain:IsForbidden() == false, "a frame is not forbidden until marked")
+	plain:SetForbidden()
+	assert(plain:IsForbidden() == true, "SetForbidden marks a frame forbidden")
+	assert(e.CreateFont():IsForbidden() == false, "a Font answers IsForbidden")
+
+	for _, pair in ipairs({ { "EnableKeyboard", "IsKeyboardEnabled" }, { "EnableMouseWheel", "IsMouseWheelEnabled" } }) do
+		local enable, read = pair[1], pair[2]
+		assert(plain[read](plain) == false, read .. " is false until " .. enable)
+		plain[enable](plain, true)
+		assert(plain[read](plain) == true, enable .. "(true) turns it on")
+		plain[enable](plain)
+		assert(plain[read](plain) == false, enable .. "() turns it off")
+		raises(function() plain[enable](plain, e.Secret(true)) end, "secret values are not allowed")
+		e.SetCombat(true)
+		plain[enable](plain, true)
+		raises(function() secure[enable](secure, true) end, "ADDON_ACTION_BLOCKED")
+		e.SetCombat(false)
+		secure[enable](secure, true)
+		assert(secure[read](secure) == true, enable .. " works on a protected frame out of combat")
+	end
+
+	local a, b = e.CreateFrame("EditBox", nil, e.UIParent), e.CreateFrame("EditBox", nil, e.UIParent)
+	local focus = {}
+	for name, box in pairs({ a = a, b = b }) do
+		box:SetScript("OnEditFocusGained", function() focus[#focus + 1] = name .. "+" end)
+		box:SetScript("OnEditFocusLost", function() focus[#focus + 1] = name .. "-" end)
+	end
+	assert(a:HasFocus() == false, "no box has the focus at first")
+	a:SetFocus()
+	a:SetFocus()
+	b:SetFocus()
+	assert(b:HasFocus() and not a:HasFocus(), "the focus moves to the box that takes it")
+	a:ClearFocus()
+	b:ClearFocus()
+	assert(not b:HasFocus(), "ClearFocus gives the focus up")
+	assert(table.concat(focus, " ") == "a+ a- b+ b-", "each focus change runs its scripts once, got " .. table.concat(focus, " "))
+
+	local button = e.CreateFrame("Button", nil, e.UIParent)
+	assert(e.TakesClick(button, "RightButton"), "a button that never registered takes the click")
+	button:RegisterForClicks("RightButtonUp")
+	assert(e.TakesClick(button, "RightButton") and not e.TakesClick(button), "a button takes only the clicks it registered")
+	button:RegisterForClicks("AnyUp")
+	assert(e.TakesClick(button, "MiddleButton"), "AnyUp takes every mouse button")
+end
+
 print("stubs ok")

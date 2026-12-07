@@ -569,6 +569,19 @@ local function isProtected(object)
 	return type(object._template) == "string" and object._template:find("Secure", 1, true) ~= nil
 end
 
+-- IsProtected answers whether the frame is protected and whether it is so explicitly
+-- (SimpleScriptRegionAPIDocumentation.lua:540 at Forever 9dc84f0). Protection a frame takes from the protected frames
+-- anchored to it is not modelled: a test that needs it gives that frame its own IsProtected.
+function Object:IsProtected()
+	local protected = isProtected(self)
+	return protected, protected
+end
+
+-- SetForbidden marks an object forbidden for good, and IsForbidden says so (SimpleFrameScriptObjectAPIDocumentation.lua:242
+-- and :288).
+function Object:SetForbidden() self._forbidden = true end
+function Object:IsForbidden() return self._forbidden == true end
+
 local function anchorTarget(object, relative)
 	if type(relative) == "string" then
 		relative = object._env and object._env[relative]
@@ -963,6 +976,70 @@ function Object:IsMouseOver() return self._mouseOver == true end
 -- A frame takes the mouse once EnableMouse asked for it (RestedXP passes 1 for true), and IsMouseEnabled says so.
 function Object:EnableMouse(enabled) self._mouse = enabled == true or enabled == 1 end
 function Object:IsMouseEnabled() return self._mouse == true end
+
+-- EnableKeyboard and EnableMouseWheel are protected functions that refuse a secret argument
+-- (SimpleFrameAPIDocumentation.lua:247, SimpleScriptRegionAPIDocumentation.lua:95 at Forever 9dc84f0): addon code
+-- calling one on a protected frame in combat is blocked. Otherwise the frame keeps the choice for IsKeyboardEnabled and
+-- IsMouseWheelEnabled.
+local function protectedChoice(self, method, enable)
+	local env = self._env
+	if isProtected(self) and env.InCombatLockdown() and not env._secure then
+		error("ADDON_ACTION_BLOCKED: " .. self._type .. ":" .. method .. "()", 3)
+	end
+	if secretValues[enable] then
+		error(self._type .. ":" .. method .. "(): secret values are not allowed from addon code", 3)
+	end
+	return enable ~= nil and enable ~= false
+end
+function Object:EnableKeyboard(enable) self._keyboard = protectedChoice(self, "EnableKeyboard", enable) end
+function Object:IsKeyboardEnabled() return self._keyboard == true end
+function Object:EnableMouseWheel(enable) self._mouseWheel = protectedChoice(self, "EnableMouseWheel", enable) end
+function Object:IsMouseWheelEnabled() return self._mouseWheel == true end
+
+-- One edit box at a time has the keyboard focus. SetFocus takes it from the box that had it and ClearFocus gives it up,
+-- each change running OnEditFocusLost and OnEditFocusGained, and HasFocus says which box has it
+-- (SimpleEditBoxAPIDocumentation.lua:20, :408 and :668 at Forever 9dc84f0).
+local function runFocusScript(box, script)
+	local handler = box._scripts[script]
+	if handler then
+		handler(box)
+	end
+end
+function Object:SetFocus()
+	local env = self._env
+	local previous = env._focus
+	if previous == self then
+		return
+	end
+	env._focus = self
+	if previous then
+		runFocusScript(previous, "OnEditFocusLost")
+	end
+	runFocusScript(self, "OnEditFocusGained")
+end
+function Object:ClearFocus()
+	local env = self._env
+	if env._focus ~= self then
+		return
+	end
+	env._focus = nil
+	runFocusScript(self, "OnEditFocusLost")
+end
+function Object:HasFocus() return self._env._focus == self end
+
+-- RegisterForClicks names the clicks a button takes (SimpleButtonAPIDocumentation.lua:271 at Forever 9dc84f0);
+-- env.TakesClick(button, mouseButton) answers whether a press and release of that mouse button fires its OnClick. A button
+-- that never registered takes every click here, where the client's takes only LeftButtonUp.
+function Object:RegisterForClicks(...)
+	local clicks = self._clicks or {}
+	for click in pairs(clicks) do
+		clicks[click] = nil
+	end
+	for i = 1, select("#", ...) do
+		clicks[(select(i, ...))] = true
+	end
+	self._clicks = clicks
+end
 
 -- An object's own alpha times its parent's effective alpha, unless it ignores its parent's alpha. A test sets
 -- env._stalled to model animations the client never steps: a playing Alpha animation holds its frame at its start alpha.
@@ -1632,6 +1709,17 @@ function Stubs.NewEnv(opts)
 
 	function env.InCombatLockdown()
 		return env._combat == true
+	end
+
+	-- TakesClick(button, mouseButton) -> whether a press and release of mouseButton ("LeftButton" when nil) fires the
+	-- button's OnClick, by the clicks it registered with RegisterForClicks.
+	function env.TakesClick(button, mouseButton)
+		local clicks = rawget(button, "_clicks")
+		if not clicks then
+			return true
+		end
+		mouseButton = mouseButton or "LeftButton"
+		return clicks.AnyUp or clicks.AnyDown or clicks[mouseButton .. "Up"] or clicks[mouseButton .. "Down"] or false
 	end
 
 	-- SecretAnchoring(false) makes secret aspects stop veiling geometry, for a test that compares with the plain answers.
