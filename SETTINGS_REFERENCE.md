@@ -1202,6 +1202,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `essential.keybindY` | slider | `0` | -50 to 50, step 1 | Keybind vertical offset | Moves the keybind down or up. |
 | `essential.pressMirror` | toggle | `false` | `true` or `false` | Mirror key presses | Show a KstyleUI action button's press on its spell's icon. |
 | `essential.gcd` | toggle | `false` | `true` or `false` | Global cooldown | Sweep every icon during the global cooldown. |
+| `essential.debuffTimers` | toggle | `true` | `true` or `false` | Debuff timers | While a spell is not cooling, show the time left on your own debuff from it on your target. |
 | `essential.edge` | toggle | `true` | `true` or `false` | Cooldown edge | Show the bright line that sweeps around a cooling icon. |
 | `essential.desaturate` | toggle | `false` | `true` or `false` | Grey while cooling | Show an icon in grey while its spell is on cooldown. |
 | `essential.usable` | toggle | `true` | `true` or `false` | Dim unusable | Dim an icon while you cannot cast its spell. |
@@ -1243,6 +1244,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `utility.keybindY` | slider | `0` | -50 to 50, step 1 | Keybind vertical offset | Moves the keybind down or up. |
 | `utility.pressMirror` | toggle | `false` | `true` or `false` | Mirror key presses | Show a KstyleUI action button's press on its spell's icon. |
 | `utility.gcd` | toggle | `false` | `true` or `false` | Global cooldown | Sweep every icon during the global cooldown. |
+| `utility.debuffTimers` | toggle | `true` | `true` or `false` | Debuff timers | While a spell is not cooling, show the time left on your own debuff from it on your target. |
 | `utility.edge` | toggle | `true` | `true` or `false` | Cooldown edge | Show the bright line that sweeps around a cooling icon. |
 | `utility.desaturate` | toggle | `false` | `true` or `false` | Grey while cooling | Show an icon in grey while its spell is on cooldown. |
 | `utility.usable` | toggle | `true` | `true` or `false` | Dim unusable | Dim an icon while you cannot cast its spell. |
