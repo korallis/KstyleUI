@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 52
+Store.DB_VERSION = 53
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1206,6 +1206,18 @@ Store.migrations[52] = function(data)
 					text[styled] = CopyValue(value)
 				end
 			end
+		end
+	end
+end
+
+local GROUP_RANGE_ALPHA = 0.4
+
+Store.migrations[53] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local frames = type(profile) == "table" and profile.GroupFrames
+		local range = type(frames) == "table" and frames.range
+		if type(range) == "table" and type(range.alpha) == "number" and range.alpha ~= GROUP_RANGE_ALPHA and range.alphaReadable == nil then
+			range.alphaReadable = range.alpha
 		end
 	end
 end
