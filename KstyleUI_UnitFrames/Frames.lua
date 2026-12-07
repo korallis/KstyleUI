@@ -236,20 +236,14 @@ local function RefreshKind(kind, instant)
 	ns.CastBars.Refresh(kind)
 end
 
-local function CanShowUnitTooltip(tooltip)
-	return tooltip and tooltip.SetOwner and tooltip.SetPoint and tooltip.SetUnit and tooltip.Show and tooltip.FadeOut
-		and GameTooltip_SetDefaultAnchor and SharedTooltipDefaultContainer
-end
+local UNIT_TOOLTIP = { "SetUnit", "Show", "FadeOut" }
 
 local function ShowUnitTooltip(button)
-	local tooltip = GameTooltip
 	button.UpdateTooltip = nil
-	if CanShowUnitTooltip(tooltip) then
-		GameTooltip_SetDefaultAnchor(tooltip, button)
-		if tooltip:SetUnit(button.unit) then
-			tooltip:Show()
-			button.UpdateTooltip = ShowUnitTooltip
-		end
+	local tooltip = K.Safe.DefaultTooltip(button, UNIT_TOOLTIP)
+	if tooltip and tooltip:SetUnit(button.unit) then
+		tooltip:Show()
+		button.UpdateTooltip = ShowUnitTooltip
 	end
 end
 

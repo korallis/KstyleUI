@@ -294,8 +294,8 @@ In game: check left/right click and Escape inside and outside combat, missing He
 | `Visibility.lua` | The visibility macro editor and the per-character secure visibility gates (`ns.VISIBILITY_CONDITIONS`, `ns.VisibilityMacro`) |
 | `Settings.lua` | The defaults and the settings schema |
 | `Crest.lua` | The crest page: where the crest and its rail sit, the centrepiece size, and when each crest piece shows (`ns.CrestShow`) |
-| `Button.lua` | One button: the kit's `Slot` on `SecureActionButtonTemplate`, and every visual update |
-| `Flyout.lua` | KstyleUI's own secure spell flyout |
+| `Button.lua` | One button: the kit's `Slot` on `SecureActionButtonTemplate`, and every visual update. Its hover tooltip opens through `KstyleUI.Safe.DefaultTooltip` with the methods its kind fills it with, so a missing anchor or tooltip method skips it, logged, while the bar still counts the hover (`test-actionbars-tooltip-anchor`) |
+| `Flyout.lua` | KstyleUI's own secure spell flyout. A spell's hover tooltip opens through `KstyleUI.Safe.DefaultTooltip` like the buttons' |
 | `Tray.lua` | The [Frames tray](#frames-tray): one card behind bars 1 and 2 while they stand stacked |
 | `Bar.lua` | One bar: a Layout holder, a secure state header, the button grid, paging and the mouseover fade |
 | `Slab.lua` | The [Medallions slab](#medallions-slab): the slab behind bars 1 and 2, the crest hub between them and its motion |

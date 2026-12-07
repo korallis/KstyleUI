@@ -90,6 +90,7 @@ end
 
 local held
 local STARTS = { PLAYER_REGEN_DISABLED = "COMBAT", ENCOUNTER_START = "BOSS" }
+local MEMBER_TOOLTIP = { "SetUnit", "AddLine", "Show", "IsOwned", "Hide" }
 function Button.Starting(event)
 	if held and STARTS[event] == Settings.current.tooltip.mode then
 		HideOwned(held)
@@ -102,9 +103,8 @@ local function OnEnter(button)
 		return
 	end
 	Style.SetHovered(f, true)
-	local tooltip = GameTooltip
-	if f.unit and tooltip and GameTooltip_SetDefaultAnchor and tooltip.SetUnit and TooltipAllowed() then
-		GameTooltip_SetDefaultAnchor(tooltip, button)
+	local tooltip = f.unit and TooltipAllowed() and K.Safe.DefaultTooltip(button, MEMBER_TOOLTIP)
+	if tooltip then
 		tooltip:SetUnit(f.unit)
 		ClickHint(tooltip)
 		tooltip:Show()

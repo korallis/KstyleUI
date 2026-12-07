@@ -634,25 +634,27 @@ function Button.SetAccent(b, r, g, b2)
 	end
 end
 
+local TOOLTIP_METHODS = {
+	action = { "SetAction", "GetOwner", "Hide" },
+	consumable = { "SetItemByID", "AddLine", "Show", "GetOwner", "Hide" },
+	pet = { "SetPetAction", "GetOwner", "Hide" },
+	stance = { "SetShapeshift", "GetOwner", "Hide" },
+}
+
 local function ShowTooltip(b)
 	local mode = ns.Config("tooltips")
-	if mode == "never" or (mode == "noCombat" and InCombatLockdown()) then
+	if mode == "never" or (mode == "noCombat" and InCombatLockdown()) or not b.hasAction then
 		return
 	end
-	local tip = GameTooltip
-	if not (tip and b.hasAction) then
+	local tip = K.Safe.DefaultTooltip(b, TOOLTIP_METHODS[b.kind])
+	if not tip then
 		return
-	end
-	if type(GameTooltip_SetDefaultAnchor) == "function" then
-		GameTooltip_SetDefaultAnchor(tip, b)
-	else
-		tip:SetOwner(b, "ANCHOR_RIGHT")
 	end
 	if b.kind == "action" then
 		tip:SetAction(b.slot)
 	elseif b.kind == "consumable" then
-		if type(tip.SetItemByID) == "function" then tip:SetItemByID(b.itemID) end
-		if b.key and type(tip.AddLine) == "function" then
+		tip:SetItemByID(b.itemID)
+		if b.key then
 			local key = b.glyphs or type(GetBindingText) == "function" and GetBindingText(b.key) or b.key
 			if not ns.IsSecret(key) and type(key) == "string" then tip:AddLine(key); tip:Show() end
 		end

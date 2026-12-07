@@ -1,4 +1,4 @@
--- Safe.lua: taint-safe helpers: hide Blizzard frames by reparenting them onto a hidden frame that spans UIParent, so a hidden frame whose anchors name no frame (they hang on its parent) keeps a rect for Edit Mode and the client to read, keep a reparent pending until it takes and retry one that fails, and weak-keyed per-frame side tables.
+-- Safe.lua: taint-safe helpers: hide Blizzard frames by reparenting them onto a hidden frame that spans UIParent, so a hidden frame whose anchors name no frame (they hang on its parent) keeps a rect for Edit Mode and the client to read, keep a reparent pending until it takes and retry one that fails, weak-keyed per-frame side tables, and GameTooltip at Blizzard's default anchor only where the anchor helper and the tooltip have all they need.
 local _, ns = ...
 
 local Safe = {}
@@ -182,4 +182,49 @@ function Safe.Side(frame)
 		side[frame] = state
 	end
 	return state
+end
+
+local ANCHOR_METHODS = { "SetOwner", "SetPoint" }
+local POINT_METHODS = { "GetPoint" }
+local loggedMissing = {}
+
+local function missingMethod(object, methods)
+	for i = 1, #methods do
+		if type(object[methods[i]]) ~= "function" then
+			return methods[i]
+		end
+	end
+end
+
+local function missingFrom(label, object, methods)
+	if type(object) ~= "table" then
+		return label
+	end
+	local method = missingMethod(object, methods)
+	return method and label .. ":" .. method
+end
+
+local function missingForDefaultTooltip(tooltip, methods)
+	if type(GameTooltip_SetDefaultAnchor) ~= "function" then
+		return "GameTooltip_SetDefaultAnchor"
+	end
+	local editMode = GameTooltipDefaultContainer
+	return missingFrom("SharedTooltipDefaultContainer", SharedTooltipDefaultContainer, POINT_METHODS)
+		or editMode ~= nil and missingFrom("GameTooltipDefaultContainer", editMode, POINT_METHODS)
+		or missingFrom("GameTooltip", tooltip, ANCHOR_METHODS)
+		or missingFrom("GameTooltip", tooltip, methods)
+end
+
+function Safe.DefaultTooltip(owner, methods)
+	local tooltip = GameTooltip
+	local missing = missingForDefaultTooltip(tooltip, methods)
+	if missing then
+		if not loggedMissing[missing] then
+			loggedMissing[missing] = true
+			log(missing .. " is missing; tooltips that need it stay closed")
+		end
+		return nil
+	end
+	GameTooltip_SetDefaultAnchor(tooltip, owner)
+	return tooltip
 end
