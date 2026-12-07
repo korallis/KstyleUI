@@ -332,6 +332,13 @@ Unit Frames > Cast targets and interrupts (`castCaster`, on by default) reads th
 
 - A cast start sets no fonts, textures or fill direction: settings, theme and profile changes restyle the bars. The bar colour is set only when it changes, the two colour objects for a secret `notInterruptible` are rebuilt only when a colour changes, and the hold after a failed or interrupted cast reuses one release function per bar.
 
+### Cast text settings and what the tests judge
+
+The spell name, timer and spell target X and Y rows (`castbarTextX`, `castbarTimerX`, `castbarTargetX` and their Y rows) move their text through `CastForms.Nudge` in every layout. `test-settings-effect-unitframes-cast-*.lua` judge each row while the unit casts, in every style each frame offers under both HUD styles, against the sibling row named there.
+
+- A Frames row or card (and the player's vitals and the target's sigil) keeps its cast bar on the frame's own line (`LayoutLine`), which drops the timer while the spell name lacks room, as it does at the focus, pet and boss frames' default widths. The timer rows show there and act once the frame is wide enough for both, so the tests widen the frame in Edit Mode's layout entry for that check. The spell target rows hide on that line (`CastBars.Lined`).
+- Known, not fixed here: on Medallions the cast spark should be `SPARK` (`CastForms.Spark`), but the widget kit's `Bar:PlaceFillCursor` paints the fill cursor white on every bar restyle, and the layout restyles every widget once after the frames load. The spark stays white until the cast bar's next own restyle, which any Unit Frames setting causes. The headless boot shows it; the client has not confirmed it. The fix belongs to the kit (keep an owner's cursor colour), so the cast text tests switch the spark off rather than read it as a reload difference on every row.
+
 ## Frame auras
 
 Each player, target, focus and boss view gets a `CustomAuraContainerTemplate` container the first time its auras are switched on. The container reads the unit's auras in Blizzard's secure environment, so the module never calls `C_UnitAuras` and never touches aura data.

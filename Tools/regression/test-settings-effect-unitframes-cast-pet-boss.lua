@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-pet-boss.lua: on the pet and boss cast bars, the spell name and timer X and Y rows move the text a player sees while the unit casts, live, in every style each frame offers under both HUD styles, as test-settings-effect-unitframes-cast-focus.lua checks the focus.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-focus.lua"))("pet", "boss")

@@ -791,8 +791,9 @@ U.STYLES = {
 local FORM_OF = { frames = { column = "column", bar = "bar", plate = "plate" }, medallions = { plate = "plate", line = "line" } }
 local OWN_FORM = { player = "vitals", target = "sigil", targettarget = "row", focus = "card", focustarget = "row", pet = "row", boss = "card" }
 
--- Contexts(kind) -> each style the frame offers under each HUD style: { hud, form, default, label, profile(own) }, where
--- profile(own) gives the saved sections that pick it, with own as the frame's other saved settings.
+-- Contexts(kind) -> each style the frame offers under each HUD style: { hud, form, default, label, profile(own, shared) },
+-- where profile gives the saved sections that pick it, with own as the frame's other saved settings and shared as the
+-- module's own.
 function U.Contexts(kind)
 	local out = {}
 	for _, hud in ipairs({ "medallions", "frames" }) do
@@ -802,11 +803,13 @@ function U.Contexts(kind)
 			local form = FORM_OF[hud][style] or hud == "medallions" and "slab" or OWN_FORM[kind]
 			out[#out + 1] = {
 				hud = hud, form = form, default = i == 1, label = kind .. ", " .. hud .. " " .. form,
-				profile = function(own)
-					local mine = {}
+				profile = function(own, shared)
+					local mine, module = {}, { enabled = true, edit = kind, lineFrames = line }
 					for key, value in pairs(own or {}) do mine[key] = value end
+					for key, value in pairs(shared or {}) do module[key] = value end
 					mine.style = line and styles[1] or style
-					return { HudStyle = { style = hud }, UnitFrames = { enabled = true, edit = kind, lineFrames = line, [kind] = mine } }
+					module[kind] = mine
+					return { HudStyle = { style = hud }, UnitFrames = module }
 				end,
 			}
 		end
@@ -837,12 +840,30 @@ function U.EffectShow(kind, fields, own)
 	end
 end
 
+local CAST = { name = "Shadow Bolt", texture = 136197, start = 1000, finish = 3500, spellID = 686 }
+local CASTER = { name = "Ogre Mage", level = 60, health = 3000, healthMax = 4000, reaction = 2, canAttack = true, cast = CAST }
+
+-- EffectCast(kind) -> show(env): the frame of kind on screen with its unit casting a spell at a party member, whose name
+-- the game gives as a secret (UnitSpellTargetName, SecretReturns, UnitDocumentation.lua at the pinned commit).
+function U.EffectCast(kind)
+	local show = U.EffectShow(kind, CASTER, kind == "player" and { cast = CAST } or nil)
+	local unit = kind == "player" and "player" or SHOWN_BY[kind][1]
+	return function(env)
+		env._castTarget = env.Secret("Valerin")
+		show(env)
+		env.FireEvent("UNIT_SPELLCAST_START", unit, "Cast-1", CAST.spellID)
+	end
+end
+
 -- EffectBoot(saved) -> env, K: the unit frames for a settings effect test (settings_effect_lib.lua), loaded from data
--- saved at the current version, with the lockdown model and the game's rules for anchors and event frames on.
+-- saved at the current version, with the lockdown model and the game's rules for anchors and event frames on. A cast's
+-- spell target shows while env._castTarget holds a name.
 function U.EffectBoot(saved)
 	saved.version = U.DbVersion()
 	local env, K, ns = U.New({ saved = saved, setup = function(e)
 		e.SetCallLog(false)
+		e.UnitShouldDisplaySpellTargetName = function() return e._castTarget ~= nil end
+		e.UnitSpellTargetName = function() return e._castTarget end
 		U.GamePoints(e)
 		U.EventFrames(e)
 	end })
@@ -869,10 +890,13 @@ end
 -- frame offers (Contexts), checking that each context draws the form it names, with the fresh-load and combat checks
 -- in each frame's default style under each HUD style, then checks every candidate was judged and the lockdown model
 -- records. family fields, each a function of the frame's kind:
---   keys(kind)            the candidate keys          control(kind)  a sibling row that already works
+--   keys(kind, context)   the candidate keys, all of them without a context, those judged in it with one
+--   control(kind)         a sibling row that already works
 --   own(kind)             the frame's saved settings that put the family on
+--   shared(kind)          optional, the module's saved settings for it
+--   layout(kind, context) optional, the frame's saved layout entry, such as a width a player sets in Edit Mode
 --   show(kind)            the show                    when(kind, context)  optional, false where the rows never show
---   extra(kind)           optional, Judge's extra
+--   extra(kind)           optional, Judge's extra       reload  false to skip the fresh-load and combat checks
 function U.Sweep(Effect, kinds, family)
 	local results, candidates = {}, {}
 	for _, kind in ipairs(kinds) do
@@ -880,14 +904,23 @@ function U.Sweep(Effect, kinds, family)
 		for _, context in ipairs(U.Contexts(kind)) do
 			if not family.when or family.when(kind, context) then
 				local label = context.label .. " " .. family.label
+				local entry = family.layout and family.layout(kind, context)
 				U.EffectJudge(Effect, results, {
+					boot = entry and function(saved)
+						local layout = saved.layouts.Default or {}
+						local element = layout["unitframes." .. kind] or {}
+						for field, value in pairs(entry) do element[field] = value end
+						layout["unitframes." .. kind], saved.layouts.Default = element, layout
+						return U.EffectBoot(saved)
+					end,
 					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind),
-					combat = context.default, reload = context.default, profile = context.profile(family.own(kind)),
+					combat = context.default and family.reload ~= false, reload = context.default and family.reload ~= false,
+					profile = context.profile(family.own(kind), family.shared and family.shared(kind)),
 					context = function(env)
 						local form = env._addons.KstyleUI_UnitFrames.Settings.Form(kind)
 						assert(form == context.form, label .. ": the frame draws as " .. tostring(form))
 					end,
-					control = family.control(kind), keys = family.keys(kind),
+					control = family.control(kind), keys = family.keys(kind, context),
 				})
 			end
 		end
@@ -895,6 +928,40 @@ function U.Sweep(Effect, kinds, family)
 	local problems = Effect.Covered(results, candidates)
 	problems[#problems + 1] = U.LockdownRecords(Effect)
 	return results, problems
+end
+
+-- SweepAll(Effect, sweeps) -> results, problems: Sweep for each { kinds, family } of sweeps, gathered.
+function U.SweepAll(Effect, sweeps)
+	local results, problems = {}, {}
+	for _, sweep in ipairs(sweeps) do
+		local found, missing = U.Sweep(Effect, sweep[1], sweep[2])
+		for _, result in ipairs(found) do results[#results + 1] = result end
+		for _, text in ipairs(missing) do problems[#problems + 1] = text end
+	end
+	return results, problems
+end
+
+-- CastFamily(label, parts, control, own, more) -> a Sweep family for the X and Y rows of each cast bar part in parts
+-- ("castbarText", "castbarTimer", "castbarTarget"), judged while the unit casts (EffectCast) with control as the
+-- sibling row, the cast bar on, its spark off and own as the frame's other saved settings; more adds family fields
+-- (keys, when, layout, shared, reload). The spark is off because the widget kit repaints the bar's fill cursor white
+-- whenever the layout restyles it, and the cast bar recolours it only on its own restyles, so it would show as a
+-- reload difference on every row (listed in the unit frames README).
+function U.CastFamily(label, parts, control, own, more)
+	local saved = { castbar = true, castbarSpark = false }
+	for key, value in pairs(own or {}) do saved[key] = value end
+	local family = {
+		label = label, show = U.EffectCast,
+		keys = function(kind)
+			local keys = {}
+			for _, part in ipairs(parts) do keys[#keys + 1], keys[#keys + 2] = kind .. "." .. part .. "X", kind .. "." .. part .. "Y" end
+			return keys
+		end,
+		control = function(kind) return kind .. "." .. control end,
+		own = function() return saved end,
+	}
+	for field, value in pairs(more or {}) do family[field] = value end
+	return family
 end
 
 -- LockdownRecords(Effect) -> nil, or a problem when the lockdown model records nothing for an anchoring call on a
