@@ -611,6 +611,10 @@ local function LineMetrics(view, s)
 	}
 end
 
+local function Plated(view)
+	return (view.bareDock and view.slab ~= nil and K.Setup.Layouts.TrayFramed()) == true
+end
+
 local function UpdateDockDrop(view, m)
 	local frame, sample = view.frame, m.sample
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, m.h) - PLATE_DROP or 0
@@ -621,7 +625,7 @@ local function UpdateDockDrop(view, m)
 		local gap = Widgets.Snap(frame, DOCK_GAP)
 		rise = floor(min(gap + (tall - size) / 2, max(0, tall - m.h)) / m.step + 1e-6) * m.step
 		hang = max(0, (gap + tall - rise) * Widgets.ScaleFactor(frame) - K.Setup.Layouts.DOCK_DROP)
-		view.bandTop, view.bandBottom = gap, rise - floor(tall / m.step + 1e-6) * m.step
+		if Plated(view) then view.bandTop, view.bandBottom = gap, rise - floor(tall / m.step + 1e-6) * m.step end
 	end
 	view.dockHang = hang
 	return view.slab and rise or m.lift
@@ -696,7 +700,7 @@ local function ZoneLimit(view, m, g, zone)
 	if m.bareDock and zone == "centre" then
 		local caption = g.caption
 		local right = caption + (widths.right > 0 and (caption > 0 and g.captionGap or LABEL_GAP) + widths.right + 2 or 0)
-		local plate = view.plated and ns.Plate.Reach(frame, view.bandTop - view.bandBottom) or 0
+		local plate = Plated(view) and ns.Plate.Reach(frame, view.bandTop - view.bandBottom) or 0
 		limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP - plate))
 	end
 	if g.fit and zone ~= "centre" then
@@ -739,7 +743,7 @@ local function AllocateLine(view, s, m, g)
 		g.positions[id] = position
 		signature[#signature + 1] = AllocateReadout(view, s, m, g, id, position)
 	end
-	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) .. ":" .. tostring(view.plated) end
+	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) .. ":" .. tostring(Plated(view)) end
 	g.signature = table.concat(signature, "|")
 end
 
@@ -762,7 +766,7 @@ end
 
 local function Back(view)
 	local first, last
-	if view.plated then first, last = view.centreFirst, view.centreLast end
+	if Plated(view) then first, last = view.centreFirst, view.centreLast end
 	for _, item in pairs(view.items) do
 		local shown = view.bare and item.button:IsShown() and not (first and item.centre)
 		Widgets.TextScrim(item.label, shown and item.label:IsShown())
@@ -838,7 +842,7 @@ local function PlaceLine(view, s)
 		Widgets.Point(view.zones.right, "BOTTOMLEFT", frame, "BOTTOMLEFT")
 	end
 	MarkHidden(view, g)
-	if m.bareDock and view.plated then MarkCentre(view, g) end
+	if Plated(view) then MarkCentre(view, g) end
 	local x = m.start
 	for i = #view.order, 1, -1 do
 		x = PlaceReadout(view, s, m, g, i, x)
@@ -853,7 +857,7 @@ local function PlaceLine(view, s)
 		end
 		K.Layout.Dock.Reserve(METER, view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
-	if m.bareDock and view.plated then Back(view) end
+	if Plated(view) or view.wearing then Back(view) end
 	PublishClock()
 end
 
@@ -1073,7 +1077,6 @@ function Strip.Paint(view, s, values)
 	SetValues(view, s, values, nil, force)
 	view.paintColor, view.paintDock, view.paintLine, view.paintSlab, view.paintBare = s.valueColor, view.docked, view.lineMode, view.slab, view.bareDock
 	if not view.combat then Strip.DockMenus(view, s) end
-	view.plated = view.bareDock and view.slab ~= nil and K.Setup.Layouts.TrayFramed() or nil
 	PlaceItems(view, s)
 	if wings then
 		local frame, holder, pad = view.frame, view.slab.holder, Widgets.Snap(view.frame, SEGMENT_PAD)
@@ -1566,6 +1569,7 @@ local function ResumeReadouts()
 	view.visible = true
 	ns.Readouts.Sync(true)
 	Strip.Update()
+	if Plated(view) ~= (view.wearing == true) then PlaceLine(view, view.s) end
 end
 
 function Strip.Refresh()
