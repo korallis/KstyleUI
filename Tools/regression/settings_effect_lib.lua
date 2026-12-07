@@ -115,9 +115,10 @@ end
 --   size: where a region's anchors pin both side edges, or both top and bottom, the game takes that width or height
 --     from the anchors, so an explicit size along it reads as unset: a ring texture sized for one layout and pinned
 --     corner to corner in the next draws the same as one never sized;
---   bare: an unnamed frame with no state of its own, no shown region, no visible child frame and nothing visible
---     anchored to it draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now
---     hidden reads as the nothing it draws.
+--   empty: an unnamed frame with no state of its own, no shown region and no shown child frame that draws anything
+--     draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now hidden, or a holder a
+--     layout keeps shown and emptied for its next use, reads as the nothing it draws. Lines name an anchor by its path,
+--     not its place, so moving such a frame alone is not seen.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -148,28 +149,17 @@ local function Spans(points)
 	return pinned.LEFT and pinned.RIGHT, pinned.TOP and pinned.BOTTOM
 end
 
--- Held(env) -> the frames something visible hangs on: a visible child frame, a shown region of their own, or a visible
--- frame or shown region anchored to them (see bare above).
-local function Held(env)
-	local held = {}
-	local function Anchors(object)
-		for _, point in ipairs(object._points) do
-			if type(point[2]) == "table" then held[point[2]] = true end
-		end
-	end
+-- Children(env) -> each frame's shown child frames (see empty above).
+local function Children(env)
+	local children = {}
 	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() then
-			if frame._parent then held[frame._parent] = true end
-			Anchors(frame)
-			for _, region in ipairs(frame._regions) do
-				if region._shown then
-					held[frame] = true
-					Anchors(region)
-				end
-			end
+		local parent = frame._parent
+		if parent and frame._shown then
+			children[parent] = children[parent] or {}
+			children[parent][#children[parent] + 1] = frame
 		end
 	end
-	return held
+	return children
 end
 
 local function Unseen(object)
@@ -223,14 +213,21 @@ function Effect.Snapshot(env, observe)
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	local resolved = drawn[env]
-	local held = resolved and Held(env)
-	local function Bare(frame)
-		return not (frame:GetName() or held[frame]) and StateText(env, frame._state, labels, ALPHA_SETTERS) == ""
-			and Animations(env, frame, labels) == ""
+	local children, draws = resolved and Children(env), {}
+	local function Draws(frame)
+		if draws[frame] == nil then
+			draws[frame] = true
+			local found = frame:GetName() ~= nil or StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
+				or Animations(env, frame, labels) ~= ""
+			for _, region in ipairs(frame._regions) do found = found or region._shown == true end
+			for _, child in ipairs(children[frame] or {}) do found = found or Draws(child) end
+			draws[frame] = found
+		end
+		return draws[frame]
 	end
 	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() then
-			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()) or Bare(frame))) then
+		if frame:IsVisible() and (not resolved or Draws(frame)) then
+			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then
 				add(Line(env, frame, labels))
 			end
 			for _, region in ipairs(frame._regions) do
