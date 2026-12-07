@@ -73,12 +73,23 @@ local function RestyleText()
 	win:SetScale(scale)
 end
 
+local function OutsidePreview(widget)
+	local node = widget
+	while type(node) == "table" and type(node.GetParent) == "function" do
+		if node == preview then
+			return false
+		end
+		node = node:GetParent()
+	end
+	return true
+end
+
 local function FollowReadableText()
 	local readable = ReadableText()
 	if readable == state.textFloor then return end
 	state.textFloor = readable
 	RestyleText()
-	Widgets.RestyleUnder({ [win] = true })
+	Widgets.RestyleUnder({ [win] = true }, OutsidePreview)
 end
 
 local function Snap(units)
@@ -115,12 +126,9 @@ local function TrackSection()
 	state.section = current
 	rail:SetCurrent(current)
 	local label = current and state.items[current].label
-	local page = preview and preview.page
-	if page and page.builtinPreview and page.builtinPreview(label) ~= page.builtinPreview(preview.section) then
-		Preview.Show(preview, page, label)
-	elseif preview and preview.section ~= label then
+	if preview and preview.section ~= label then
 		preview.section = label
-		if preview.current and preview.current.boxes then preview.current:Refresh() end
+		Preview.Update(preview)
 	end
 end
 
@@ -249,7 +257,7 @@ end
 function Window.Refresh()
 	if win and win:IsShown() then
 		Render(true)
-		if preview.current and preview.current.boxes then preview.current:Refresh() end
+		Preview.Update(preview)
 	end
 end
 
@@ -639,23 +647,26 @@ local function Build()
 			return
 		end
 		Preview.Invalidate(preview)
+		local resized = module == "OptionsPresentation" and key == "preview"
+		if resized then
+			preview.held = {}
+		end
 		if module == "OptionsPresentation" then
 			FollowReadableText()
-			preview.held = {}
 			if win:IsShown() then
 				ReloadPages()
-				Preview.Refresh(preview)
 				Relayout()
 			end
-		elseif win:IsShown() then
-			Preview.Refresh(preview, module)
+		end
+		if win:IsShown() then
+			if resized then Preview.Refresh(preview) else Preview.Update(preview, module) end
 		end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
 		Preview.Invalidate(preview)
-		if win:IsShown() then Preview.Refresh(preview, "Meters") end
+		if win:IsShown() then Preview.Update(preview, "Meters") end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()

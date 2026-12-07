@@ -181,7 +181,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Placement.lua` | The Elements and Panels pages: each Layout element's placement rows and reset, and the Panels list of Show switches |
 | `Profiles.lua` | The Profiles page: the active profile, character and specialization profiles, profile hotkeys and tools, and sharing as text with a review before import |
 | `Rows.lua` | One settings row: a header, a note, or a label with wrapping help text and the kit control its kind needs, as tall as its text |
-| `Preview.lua` | The live preview pane: a module's own preview builder, or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane |
+| `Preview.lua` | The live preview pane: a module's own preview builder, or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane, and a shown preview redraws only when what it draws changes |
 | `Rail.lua` | The category rail: one entry per page, the selected page with an accent bar and wash, and under it the open page's sections, the current one marked |
 | `Window.lua` | The settings window: header and search, the category rail, the option rows, the live preview, and the Layout Mode and Reset buttons |
 
@@ -198,6 +198,20 @@ The core's `Options.Open(page)` loads this addon with `C_AddOns.LoadAddOn` the f
 - It registers with Layout as `Options.Window` (module `Options`, label "Settings window"), resizable from 880 by 520 to 1800 by 1040 units and scalable. Dragging the header saves a `CENTER` position through `Layout.Set`. When its own scale changes, `LayoutChanged` makes the kit restyle so borders stay whole pixels.
 
 General uses the live typography sample for Text and the other appearance sections; only Existing addons selects the boss lane preview when a lane is enabled. Scrolling between sections updates the preview.
+
+A shown preview redraws only when something it draws changes (DC-20261207-9). It draws from three things, and follows each:
+
+- **The theme.** The kit's restyle on `ThemeChanged`, and every other `RestyleAll`, restyles the preview with the rest of the interface.
+- **Its own module's settings.** The window hands such a write to the preview's `ApplySetting` first, and redraws the preview if it does not answer.
+- **Any other data, reported by `frame:Model()`.** `Preview.Update` compares that string after every setting write, window change and layout change. A changed string refreshes the preview as its own module's write does. The screen map measures the layout only in its `Refresh`; its `Restyle`, which the pane's fit runs after each refresh, draws the boxes it last measured again at the current scale and theme. So a layout batch measures and redraws the map once (`test-options-layout-review`). The screen map's string covers each box's rect, its idle opacity and the section highlight. The boss lanes' string covers their two switches. The typography sample draws only theme tokens and the class palette, so it has none.
+
+A setting outside those three redraws nothing. Before this, any write from any module rebuilt an open built-in preview, and the window's refresh redrew the screen map after every change.
+
+- **Bigger previews** is the one window setting that refits the preview at once.
+- **Readable text** restyles the window but leaves the preview, which it does not size.
+- **A module switched on after the window opened** can move the map after the window has seen the write. The window's refresh at the end of the frame redraws it.
+
+`test-options-preview-follows-*` sweeps every setting and module switch on General, its Existing addons lanes, Panels, Elements and Profiles, in two halves (the interface's own settings and the feature modules). A write that changes nothing the preview draws must do no work on it, except a widget restyle. A write that changes something must show at once, as a fresh open would. `test-options-preview-follows-search` switches Tray statues from a search on each built-in page, Tasks included, and sweeps every Cooldowns setting on the screen maps with Cooldowns on.
 
 General > Window conveniences adds three switches, all on by default; off restores the previous behaviour:
 

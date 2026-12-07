@@ -197,6 +197,10 @@ K.Callbacks.Register("ProfileChanged", "Integrations", Apply)
 K.Events.Register("Integrations", "PLAYER_LOGIN", Apply)
 K.Events.Register("Integrations", "ADDON_LOADED", function(_, name) if name == "Questie" then Integration.QuestTracker() end end)
 
+local function LaneShown(i)
+	return Store.Module("Integrations")[LANES[i].key] == true
+end
+
 function Integration.Preview(parent)
 	local frame = CreateFrame("Frame", nil, parent)
 	Widgets.Size(frame, 520, 190)
@@ -210,12 +214,15 @@ function Integration.Preview(parent)
 		lane.label:SetText(spec.label)
 		lanes[i] = lane
 	end
+	function frame:Model()
+		return tostring(LaneShown(1)) .. "," .. tostring(LaneShown(2))
+	end
 	function frame:Restyle()
 		Widgets.Size(self, 520, 190)
 		for i, lane in ipairs(lanes) do
 			Widgets.Size(lane, LANES[i].width, LANES[i].height)
 			Widgets.Point(lane, "TOP", self, "TOP", 0, i == 1 and 0 or -132)
-			lane:SetShown(Store.Module("Integrations")[LANES[i].key])
+			lane:SetShown(LaneShown(i))
 			lane.text:SetScale(1 / self:GetScale())
 			Widgets.Size(lane.text, 6, 6)
 			Widgets.Point(lane.text, "CENTER", lane, "CENTER")

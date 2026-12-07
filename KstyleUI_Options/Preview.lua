@@ -1,4 +1,4 @@
--- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane.
+-- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane, and a shown preview redraws only when the theme, its own module's settings or the data its Model reports change.
 local _, ns = ...
 
 local K = KstyleUI
@@ -58,43 +58,68 @@ function Preview.Sample(parent)
 	return frame
 end
 
+local function ScreenBoxes(section)
+	local layout = K.Layout
+	if not (layout and layout.RootSize and layout.Rect) then
+		return nil
+	end
+	local rw, rh = layout.RootSize()
+	local boxes = {}
+	for _, el in ipairs(ns.Pages.Elements()) do
+		local l, b, w, h = layout.Rect(el.key)
+		local s = layout.Get(el.key)
+		if l and s.shown ~= "never" and not el.opts.window and el.opts.plate ~= false then
+			local current = section ~= nil and ns.Pages.ModuleLabel(el.module or "Other") == section
+			boxes[#boxes + 1] = { left = l, bottom = b, width = w, height = h, alpha = s.alphaIdle, current = current }
+		end
+	end
+	return rw, rh, boxes
+end
+
+local function DrawScreen(frame, screen)
+	local width = Widgets.Snap(frame, SCREEN_WIDTH)
+	local k = width / screen.width
+	Widgets.Size(frame, width, Widgets.Snap(frame, screen.height * k))
+	for n, spec in ipairs(screen.boxes) do
+		local box = frame.boxes[n] or frame:CreateTexture(nil, "ARTWORK")
+		frame.boxes[n] = box
+		box:SetColorTexture(Tokens.Color("white"))
+		box:ClearAllPoints()
+		box:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", spec.left * k, spec.bottom * k)
+		box:SetSize(math.max(1, spec.width * k), math.max(1, spec.height * k))
+		Widgets.Tint(box, spec.current and "accent" or "text", (spec.current and CURRENT_ALPHA or SCREEN_ALPHA) * spec.alpha)
+		box:Show()
+	end
+	for i = #screen.boxes + 1, #frame.boxes do
+		frame.boxes[i]:Hide()
+	end
+end
+
 function Preview.Screen(parent)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame.chrome = Widgets.Chrome(frame, { shape = "tile", fill = "deep", shadow = false })
 	frame.boxes = {}
+	frame.Model = function()
+		local rw, rh, boxes = ScreenBoxes(parent:GetParent().section)
+		if not rw then
+			return ""
+		end
+		local parts = { rw, rh }
+		for _, box in ipairs(boxes) do
+			parts[#parts + 1] = table.concat({ box.left, box.bottom, box.width, box.height, box.alpha, tostring(box.current) }, ",")
+		end
+		return table.concat(parts, ";")
+	end
 	frame.Refresh = function(self)
-		local layout = K.Layout
-		if not (layout and layout.RootSize and layout.Rect) then
+		local rw, rh, boxes = ScreenBoxes(parent:GetParent().section)
+		if not rw then
 			return
 		end
-		local rw, rh = layout.RootSize()
-		local width = Widgets.Snap(self, SCREEN_WIDTH)
-		local k = width / rw
-		Widgets.Size(self, width, Widgets.Snap(self, rh * k))
-		local section = parent:GetParent().section
-		local n = 0
-		for _, el in ipairs(ns.Pages.Elements()) do
-			local l, b, w, h = layout.Rect(el.key)
-			local s = layout.Get(el.key)
-			if l and s.shown ~= "never" and not el.opts.window and el.opts.plate ~= false then
-				n = n + 1
-				local box = self.boxes[n] or self:CreateTexture(nil, "ARTWORK")
-				self.boxes[n] = box
-				box:SetColorTexture(Tokens.Color("white"))
-				box:ClearAllPoints()
-				box:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", l * k, b * k)
-				box:SetSize(math.max(1, w * k), math.max(1, h * k))
-				local current = section ~= nil and ns.Pages.ModuleLabel(el.module or "Other") == section
-				Widgets.Tint(box, current and "accent" or "text", (current and CURRENT_ALPHA or SCREEN_ALPHA) * s.alphaIdle)
-				box:Show()
-			end
-		end
-		for i = n + 1, #self.boxes do
-			self.boxes[i]:Hide()
-		end
+		self.screen = { width = rw, height = rh, boxes = boxes }
+		DrawScreen(self, self.screen)
 	end
 	frame.Restyle = function(self)
-		if self:IsVisible() then self:Refresh() end
+		if self.screen and self:IsVisible() then DrawScreen(self, self.screen) end
 	end
 	frame:HookScript("OnShow", frame.Refresh)
 	Widgets.Track(frame)
@@ -592,18 +617,19 @@ end
 function Preview.Show(pane, page, section)
 	pane.page = page
 	pane.section = section
-	local frame
+	local frame, builder
 	if page then
-		local builder = page.module and K.Options.Preview(page.module)
+		builder = page.module and K.Options.Preview(page.module)
 		if builder then
 			frame = Build(pane, page.module, builder)
 		elseif page.builtinPreview then
-			local sample = page.builtinPreview(section)
-			if sample then
-				frame = Build(pane, sample, sample)
+			builder = page.builtinPreview(section)
+			if builder then
+				frame = Build(pane, builder, builder)
 			end
 		end
 	end
+	pane.builder = builder
 	for _, other in pairs(pane.built) do
 		if other and other ~= frame then
 			other:Hide()
@@ -611,6 +637,7 @@ function Preview.Show(pane, page, section)
 	end
 	pane.current = frame
 	pane.module = page and page.module
+	pane.drawn = frame and frame.Model and frame:Model()
 	pane.refit = nil
 	pane:SetShown(frame ~= nil)
 	if frame and Unchanged(pane, frame) then
@@ -647,11 +674,24 @@ function Preview.ApplySetting(pane, module, key)
 	return ok and applied == true
 end
 
-function Preview.Refresh(pane, module)
+function Preview.Refresh(pane)
 	if pane.page and pane.page.builtinPreview then
 		Preview.Show(pane, pane.page, pane.section)
-	elseif module == nil or module == pane.module then
+	else
 		RefreshCurrent(pane)
+	end
+end
+
+function Preview.Update(pane, module)
+	local page, frame = pane.page, pane.current
+	if page and page.builtinPreview and page.builtinPreview(pane.section) ~= pane.builder then
+		Preview.Show(pane, page, pane.section)
+	elseif frame and pane:IsVisible() then
+		local model = frame.Model and frame:Model()
+		if module ~= nil and module == pane.module or model ~= pane.drawn then
+			pane.drawn = model
+			RefreshCurrent(pane)
+		end
 	end
 end
 
