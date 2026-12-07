@@ -53,10 +53,7 @@ local function Countdown(b)
 	if b.kCountdown or type(cooldown) ~= "table" or type(cooldown.SetCountdownFormatter) ~= "function" then
 		return
 	end
-	local f = Formatter()
-	if f and pcall(cooldown.SetCountdownFormatter, cooldown, f) then
-		b.kCountdown = true
-	end
+	b.kCountdown = pcall(cooldown.SetCountdownFormatter, cooldown, Formatter())
 end
 
 local function Quiet()
