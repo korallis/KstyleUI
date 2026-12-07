@@ -164,12 +164,18 @@ local function SweepCompact(style, room, bodies)
 			local box, glass, font = g.powerText, g.glass, select(2, view.powerText:GetFont())
 			local what = style .. " compact plate " .. height .. " units tall, " .. room.name .. ", text size " .. size
 			bodies[g.panel.h] = true
-			assert(g.compact and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the number shows")
-			InsideGlass(g, what)
-			if size >= K.Scale.TEXT_FLOOR then
-				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
+			assert(g.compact, what .. ": the plate is compact")
+			if box then
+				local shown = U.Shown(env, view.powerText)
+				assert(view.powerText:IsVisible() and (shown == "66%" or shown == "66"), what .. ": the number reads 66% or 66, got " .. shown)
+				InsideGlass(g, what)
+				if size >= K.Scale.TEXT_FLOOR then
+					assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
+				end
+				BesideNumber(g, what)
+			else
+				assert(size > 12 and not view.powerText:IsVisible(), what .. ": the number gives way only when even 66 has no room beside the name")
 			end
-			BesideNumber(g, what)
 			HealthKeepsWidth(env, K, view, what)
 		end
 	end
@@ -192,10 +198,60 @@ for body = 20, 35 do
 	assert(bodies[body], "the compact plate sweep reached a " .. body .. "-unit body")
 end
 
+-- A4 at a compact focus's narrowest: the number gives way before the name. Wherever the name shows with the number off,
+-- it shows with the number on, in at least the room for its first letter and an ellipsis. The number drops its percent
+-- sign first, and where even "66" has no room it is left out; at 200 units it always has room. Taking its full column,
+-- the number once left a 120- to 140-unit compact focus no name.
+local function NameStays(f)
+	local env, K, _, view = Build(f)
+	Focus(env, MAGE)
+	local nameOff, checked, bare, gone = {}, 0, 0, 0
+	local function Each(widths, visit)
+		for _, width in ipairs(widths) do
+			K.Layout.Set("unitframes.focus", "width", width)
+			for height = 24, 35 do
+				K.Layout.Set("unitframes.focus", "height", height)
+				env.RunTimers()
+				visit(width, height, width .. " by " .. height)
+			end
+		end
+	end
+	local widths, narrowing = {}, {}
+	for width = 120, 200, 5 do widths[#widths + 1] = width; table.insert(narrowing, 1, width) end
+	K.Options.Write("UnitFrames", "focus.powerText", "none")
+	Each(widths, function(_, _, key) nameOff[key] = view.geometry.compact and view.name:IsVisible() end)
+	K.Options.Write("UnitFrames", "focus.powerText", "auto")
+	Each(narrowing, function(width, _, key)
+		if not nameOff[key] then return end
+		checked = checked + 1
+		local g, what = view.geometry, f.name .. ", compact, " .. key .. " units"
+		local path, size = view.name:GetFont()
+		local need = D.TextWidth(MAGE.name:sub(1, 1) .. "...", path, size)
+		local room = view.name:IsVisible() and W.LastCall(view.name, "SetSize")[1] or 0
+		assert(room + 1e-6 >= need, what .. ": with the number on the name has " .. room .. " units; its first letter and an ellipsis need " .. need)
+		if g.powerText then
+			local want, shown = g.powerBare and "66" or "66%", U.Shown(env, view.powerText)
+			assert(view.powerText:IsVisible() and shown == want, what .. ": the number reads " .. want .. ", got " .. shown)
+			if g.powerBare then bare = bare + 1 end
+			Uncut(env, view, what)
+		else
+			assert(width < 200 and not view.powerText:IsVisible(), what .. ": the number gives way only where even 66 has no room")
+			gone = gone + 1
+		end
+	end)
+	NoErrors(env, K, f.name .. " compact plate, number on at its narrowest")
+	return checked, bare, gone
+end
+for _, f in ipairs({ { name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, { name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } } }) do
+	local checked, bare, gone = NameStays(f)
+	assert(checked > 0 and bare > 0 and gone > 0, f.name .. ": the narrow sweep met compact plates with the number whole, without its sign ("
+		.. bare .. ") and left out (" .. gone .. ") among " .. checked)
+end
+
 -- A4 at the focus's narrowest: a text the frame sizes to its box is hidden when its box has no width, because the
--- client draws a text with no width whole. On a 120- to 140-unit compact plate with the number on, the name's box
--- has no width, and shown at that width it drew the whole name over the health text. The slab's health text and
--- number reach the same state on a 120-unit slab. The texts' own widths can be secret, so the check reads the box,
+-- client draws a text with no width whole. When the number took its full column, a 120- to 140-unit compact plate
+-- gave the name no width, and shown at that width it drew the whole name over the health text. The slab's health text
+-- and number still reach that state on a 120-unit slab, as on staging. The texts' own widths can be secret, so the check reads the box,
 -- snapped to the pixel grid as the frame sizes it. The sweep must meet a box with no width.
 local SIZED = { plate = { "name", "healthText", "healthSub", "powerText", "levelText" }, slab = { "healthText", "powerText" } }
 local function NoUnboundedText(f, heights)
@@ -231,7 +287,7 @@ for height = 24, 160, 2 do every[#every + 1] = height end
 local metPlate = NoUnboundedText({ name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, compactThenFull)
 	+ NoUnboundedText({ name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } }, compactThenFull)
 local metSlab = NoUnboundedText({ name = "Medallions fitted slab" }, every)
-assert(metPlate > 0 and metSlab > 0, "the narrow sweep met boxes with no width (" .. metPlate .. " on plates, " .. metSlab .. " on the slab)")
+assert(metSlab > 0, "the narrow sweep met boxes with no width on the slab (" .. metSlab .. "; " .. metPlate .. " on plates)")
 
 -- A2 with the power bar above the health bar: on a plate the number's box stays inside the glass, and on a compact
 -- plate or a card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact

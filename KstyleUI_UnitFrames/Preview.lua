@@ -143,7 +143,7 @@ local function Paint(view, kind)
 	view.power:SetValue(sample.power)
 	Style.PowerFill(view, SampleColor(s, sample, s.powerColor, s.powerCustom))
 	Style.PowerText(view, SampleColor(s, sample, "power"))
-	Format.Sample(view.powerText, s.powerText, sample.power, sample.powerMax, nil, not s.powerPercentSign)
+	Format.Sample(view.powerText, s.powerText, sample.power, sample.powerMax, nil, not s.powerPercentSign or view.geometry and view.geometry.powerBare)
 	if s.healPrediction then
 		view.incoming:SetBarRange(0, sample.healthMax)
 		view.incoming:SetValue(sample.healthMax * INCOMING_SHARE)

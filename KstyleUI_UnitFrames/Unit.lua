@@ -495,7 +495,7 @@ function Unit.Power(view, unit, instant)
 	end
 	bar:SetBarRange(0, max)
 	SetValue(bar, UnitPower(unit, shown), instant)
-	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign)
+	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign or view.geometry and view.geometry.powerBare)
 end
 
 local function CostOf(spellID, powerType)

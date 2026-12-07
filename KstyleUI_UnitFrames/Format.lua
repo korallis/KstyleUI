@@ -16,6 +16,14 @@ local BOTH = { [0] = "%s / %s  %.0f%%", [true] = "%s / %s  %.1f%%", [2] = "%s / 
 local MAX = "/ %s"
 
 local VALUE_EM = { current = 0.9, currentMax = 1.8, both = 1.8 }
+local FIT_EM = { auto = 2.8, percent = 2.8 }
+local BARE_EM = { auto = 1.8, percent = 1.8 }
+
+function Format.FitWidth(format, size, bare)
+	local em = (bare and BARE_EM or FIT_EM)[format]
+	if not em then return Format.ColumnWidth(format, size) end
+	return ceil(em * math.max(size, K.Scale.TEXT_FLOOR))
+end
 
 function Format.ColumnWidth(format, size, decimal, values)
 	local em = COLUMN[format] or 0

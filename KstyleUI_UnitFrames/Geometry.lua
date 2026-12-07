@@ -24,6 +24,7 @@ local ROW_SHARE = 0.85
 local GLYPH_SHARE = 0.7
 local DETAIL_SHARE = 0.85
 local ROW_DETAIL_EM = 6.4
+local NAME_SHOWN_EM = 2
 local FULL_MIN_HEIGHT = 36
 local BADGE_MIN = 14
 local SHAPE = {
@@ -252,9 +253,13 @@ local function NumberBox(out, s, scale, x, w)
 	return Rect(x, y, w, h)
 end
 
-local function NumberColumn(power, s, scale)
-	local w = min(Format.ColumnWidth(s.powerText, Size(s, "power", scale)), max(0, power.w - 2 * COMPACT_PAD))
-	return power.x + power.w - COMPACT_PAD - w, w
+local function NumberColumn(s, scale, room)
+	local size = Size(s, "power", scale)
+	local signed = Format.FitWidth(s.powerText, size)
+	if room >= signed then return signed, false end
+	local bare = Format.FitWidth(s.powerText, size, true)
+	if room >= bare then return bare, true end
+	return 0, false
 end
 
 local function Compact(out, s, scale, left, right, height)
@@ -263,20 +268,23 @@ local function Compact(out, s, scale, left, right, height)
 	local powerH = PowerHeight(s, max(0, bottom - top))
 	local healthH = max(0, bottom - top - PowerRoom(powerH))
 	out.health = Rect(ix, top, iw, healthH)
-	local textRight = ix + iw - COMPACT_PAD
+	local nameX, textRight = ix + COMPACT_PAD, ix + iw - COMPACT_PAD
+	local healthW = min(Column(s, s.healthText, Size(s, "health", scale), iw), max(0, textRight - nameX))
 	if powerH > 0 then
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
-		if BarNumber(s) then textRight = NumberColumn(out.power, s, scale) - GAP end
+		if BarNumber(s) then
+			local nameRoom = textRight - nameX - (healthW > 0 and healthW + GAP or 0)
+			local keep = s.name and min(nameRoom, NAME_SHOWN_EM * Size(s, "name", scale)) or 0
+			out.numberW, out.powerBare = NumberColumn(s, scale, min(nameRoom - keep - GAP, out.power.w - 2 * COMPACT_PAD))
+			if out.numberW > 0 then textRight = textRight - out.numberW - GAP end
+		end
 	end
-	local healthCol = Column(s, s.healthText, Size(s, "health", scale), iw)
-	if healthCol > 0 then
-		local w = min(healthCol, max(0, textRight - ix - COMPACT_PAD))
-		out.healthText = Rect(textRight - w, top, w, healthH)
-		textRight = textRight - w - GAP
+	if healthW > 0 then
+		out.healthText = Rect(textRight - healthW, top, healthW, healthH)
+		textRight = textRight - healthW - GAP
 	end
 	if s.name then
-		local x = ix + COMPACT_PAD
-		out.name = Rect(x, top, max(0, textRight - x), healthH)
+		out.name = Rect(nameX, top, max(0, textRight - nameX), healthH)
 	end
 end
 
@@ -812,7 +820,10 @@ local function PowerLane(out, s, scale)
 	if out.form == "line" or out.powerText or not (out.power and BarNumber(s)) then return end
 	local power = out.power
 	local x, w = power.x + TEXT_GAP, max(0, power.w - 2 * TEXT_GAP)
-	if out.compact and out.form == "plate" then x, w = NumberColumn(power, s, scale) end
+	if out.numberW then
+		if out.numberW <= 0 then return end
+		x, w = power.x + power.w - COMPACT_PAD - out.numberW, out.numberW
+	end
 	out.powerText = NumberBox(out, s, scale, x, w)
 end
 
