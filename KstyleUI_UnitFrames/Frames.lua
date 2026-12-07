@@ -237,12 +237,22 @@ local function RefreshKind(kind, instant)
 end
 
 local function ShowUnitTooltip(button)
-	GameTooltip_SetDefaultAnchor(GameTooltip, button)
-	if GameTooltip:SetUnit(button.unit) then
-		GameTooltip:Show()
-		button.UpdateTooltip = ShowUnitTooltip
-	else
-		button.UpdateTooltip = nil
+	local tooltip = GameTooltip
+	button.UpdateTooltip = nil
+	if tooltip and tooltip.SetUnit and tooltip.Show and GameTooltip_SetDefaultAnchor then
+		GameTooltip_SetDefaultAnchor(tooltip, button)
+		if tooltip:SetUnit(button.unit) then
+			tooltip:Show()
+			button.UpdateTooltip = ShowUnitTooltip
+		end
+	end
+end
+
+local function HideUnitTooltip(button)
+	local tooltip = GameTooltip
+	button.UpdateTooltip = nil
+	if tooltip and tooltip.FadeOut then
+		tooltip:FadeOut()
 	end
 end
 
@@ -252,8 +262,8 @@ local function Tooltip(button, combat)
 	local show = mode == "always" or mode == "noCombat" and not combat
 	if show ~= button.tip then
 		button.tip = show
-		local fn = show and ShowUnitTooltip or UnitFrame_OnLeave
-		if fn then fn(button) end
+		local fn = show and ShowUnitTooltip or HideUnitTooltip
+		fn(button)
 	end
 end
 
@@ -265,9 +275,7 @@ local function OnEnter(button)
 end
 
 local function OnLeave(button)
-	if UnitFrame_OnLeave then
-		UnitFrame_OnLeave(button)
-	end
+	HideUnitTooltip(button)
 	hovered, button.tip = nil, nil
 	button.view.hovered = false
 	Frames.Edge(button.view)
