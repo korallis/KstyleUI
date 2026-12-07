@@ -254,7 +254,8 @@ local function ShowPip(f, role)
 	f.pipFill:Hide()
 	local atlas = PIP_COLORS[role] and GetMicroIconForRole and GetMicroIconForRole(role)
 	f.role:SetShown(atlas ~= nil)
-	if atlas then f.role:SetAtlas(atlas); f.role:SetVertexColor(Tokens.Color("steelLit")) end
+	f.role:SetVertexColor(Tokens.Color(atlas and "steelLit" or "white"))
+	if atlas then f.role:SetAtlas(atlas) end
 end
 
 local function Fighting()
