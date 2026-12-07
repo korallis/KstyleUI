@@ -22,6 +22,8 @@ local WEAK = { __mode = "k" }
 local roles = setmetatable({}, WEAK)
 local kept = setmetatable({}, WEAK)
 local sizes = setmetatable({}, WEAK)
+local stateFonts = setmetatable({}, WEAK)
+local stateFontCount = 0
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
 local trackOrder, trackCount = setmetatable({}, { __mode = "v" }), 0
@@ -199,6 +201,44 @@ function Style.ApplyFont(object, role, size, plain)
 	return SetFace(object, path, role, size or roleSize, flags, plain)
 end
 
+local function MatchStateFonts(text, held)
+	local path, height, flags = text:GetFont()
+	if IsSecret(path) or IsSecret(height) or type(path) ~= "string" or type(height) ~= "number" then
+		return
+	end
+	flags = flags or ""
+	local font = held.font
+	local object = text:GetFontObject()
+	if object and object ~= font then
+		font:CopyFontObject(object)
+	end
+	local heldPath, heldHeight, heldFlags = font:GetFont()
+	if heldPath ~= path or heldHeight ~= height or heldFlags ~= flags then
+		font:SetFont(path, height, flags)
+	end
+	font:SetShadowOffset(text:GetShadowOffset())
+	font:SetShadowColor(text:GetShadowColor())
+	font:SetTextColor(text:GetTextColor())
+	local button = held.button
+	button:SetNormalFontObject(font)
+	button:SetHighlightFontObject(font)
+	button:SetDisabledFontObject(font)
+end
+
+function Style.KeepButtonFont(button)
+	local text = button:GetFontString()
+	if type(text) ~= "table" or type(CreateFont) ~= "function" then
+		return
+	end
+	local held = stateFonts[text]
+	if not held then
+		stateFontCount = stateFontCount + 1
+		held = { button = button, font = CreateFont("KstyleUISkinButtonFont" .. stateFontCount) }
+		stateFonts[text] = held
+	end
+	MatchStateFonts(text, held)
+end
+
 function Style.Text(text, role, colorName, size)
 	if role then
 		sizes[text] = size
@@ -220,6 +260,10 @@ function Style.Text(text, role, colorName, size)
 	if colorName then
 		Widgets.TextColor(text, colorName)
 		if section then text:SetTextColor(Tokens.Color("capsGold")) end
+	end
+	local held = stateFonts[text]
+	if held then
+		MatchStateFonts(text, held)
 	end
 	return text
 end

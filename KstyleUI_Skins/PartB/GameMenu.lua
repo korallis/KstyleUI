@@ -25,7 +25,9 @@ end
 
 local function MenuButton(button)
 	if not K.Skin.IsSkinned(button, "Button") then
-		Kit.Button(button)
+		if Kit.Button(button) then
+			ns.Style.KeepButtonFont(button)
+		end
 		return
 	end
 	button:HookScript("OnEnter", HoverOn)
