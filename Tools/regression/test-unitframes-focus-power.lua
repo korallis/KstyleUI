@@ -116,12 +116,14 @@ for _, f in ipairs(FORMS) do
 	NoErrors(env, K, what)
 end
 
--- A2 on a compact plate at every height a focus can take below the full plate's 36 units and at the text size
--- slider's ends and between: the number's box stays inside the plate's glass (the strict render's guard failed a
--- 15-unit box 2.2 units past an 18-unit glass), and is as tall as its font whenever the glass is. Below the kit's
--- text floor the font draws at the floor while the layout sizes boxes from the setting, as for every unit-frame text.
-for _, style in ipairs({ "medallions", "frames" }) do
-	local env, K, _, view = Build({ frames = style == "frames", writes = { ["focus.style"] = "plate" } })
+-- A2 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a 15-unit
+-- box 2.2 units past an 18-unit glass) and is as tall as its font whenever the glass is. Below the kit's text floor
+-- the font draws at the floor while the layout sizes boxes from the setting, as for every unit-frame text. Records
+-- the plate body heights it reached in bodies.
+local function SweepCompact(style, room, bodies)
+	local writes = { ["focus.style"] = "plate" }
+	for key, value in pairs(room.writes) do writes[key] = value end
+	local env, K, _, view = Build({ frames = style == "frames", writes = writes })
 	Focus(env, MAGE)
 	for _, size in ipairs({ 6, 12, 20, 32 }) do
 		K.Options.Write("UnitFrames", "focus.fonts.power.size", size)
@@ -130,7 +132,8 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			env.RunTimers()
 			local g = view.geometry
 			local box, glass, font = g.powerText, g.glass, select(2, view.powerText:GetFont())
-			local what = style .. " compact plate " .. height .. " units tall, text size " .. size
+			local what = style .. " compact plate " .. height .. " units tall, " .. room.name .. ", text size " .. size
+			bodies[g.panel.h] = true
 			assert(g.compact and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the number shows")
 			assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
 				.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
@@ -139,7 +142,23 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			end
 		end
 	end
-	NoErrors(env, K, style .. " compact plate sweep")
+	NoErrors(env, K, style .. " compact plate sweep, " .. room.name)
+end
+
+-- Every frame height from the focus's 24-unit minimum up to the full plate's 36, at the text size slider's ends and
+-- between. The cast bar under a plate and the text bar take the room above a 20-unit body, so three room settings
+-- reach every compact body from 20 to 35 units.
+local ROOMS = {
+	{ name = "default cast bar and text bar", writes = {} },
+	{ name = "6-unit cast bar, no text bar", writes = { ["focus.castbarHeight"] = 6, ["focus.textBar"] = false } },
+	{ name = "no cast bar or text bar", writes = { ["focus.castbar"] = false, ["focus.textBar"] = false } },
+}
+local bodies = {}
+for _, style in ipairs({ "medallions", "frames" }) do
+	for _, room in ipairs(ROOMS) do SweepCompact(style, room, bodies) end
+end
+for body = 20, 35 do
+	assert(bodies[body], "the compact plate sweep reached a " .. body .. "-unit body")
 end
 
 -- A6: live updates, out of combat and in combat, on the slab and on the card.
