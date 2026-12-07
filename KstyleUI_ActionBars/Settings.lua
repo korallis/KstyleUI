@@ -876,8 +876,12 @@ local TextStyled = {
 	hotkey = function() return K.HudStyle.Current() ~= "medallions" end,
 }
 
-local function RailSeatShown(settings)
-	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and K.HudStyle.Current() == "medallions" and settings.crest ~= false
+local function CrestBuilt(settings)
+	return K.HudStyle.Current() == "medallions" and settings.crest ~= false
+end
+
+local function RailShown(settings)
+	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and CrestBuilt(settings)
 end
 
 local function EditOptions()
@@ -915,22 +919,22 @@ function ns.Schema()
 		{ type = "toggle", key = "quietSockets", label = L["Quiet empty sockets"], help = L["Dims empty Medallions buttons until you drag an action, bind keys or enter Layout Mode."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "toggle", key = "quietCooldown", label = L["Quieter cooldowns"], help = L["Removes the bright edge from the global cooldown and keeps cooling icons readable."] },
 		{ type = "toggle", key = "readableCountdown", label = L["Readable countdowns"], help = L["Centres outlined timers and dims larger key labels during real cooldowns."] },
-		{ type = "toggle", key = "seatedCrest", label = L["Seat the crest"], help = L["Fits the Medallions crest inside its opening with a small metal lip. Off restores the larger crest."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
-		{ type = "toggle", key = "crestTravel", label = L["Crest travel clicks"], help = L["Left click the crest to hearth; right click for your travel spells, items and mounts."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
-		{ type = "toggle", key = "crestJewelGlow", label = L["Glow at max"], help = L["Lights the whole crest ring in the resource's colour while the jewels are full."], showWhen = function(settings) return settings.crestJewels ~= false and K.HudStyle.Current() == "medallions" end },
+		{ type = "toggle", key = "seatedCrest", label = L["Seat the crest"], help = L["Fits the Medallions crest inside its opening with a small metal lip. Off restores the larger crest."], showWhen = CrestBuilt },
+		{ type = "toggle", key = "crestTravel", label = L["Crest travel clicks"], help = L["Left click the crest to hearth; right click for your travel spells, items and mounts."], showWhen = CrestBuilt },
+		{ type = "toggle", key = "crestJewelGlow", label = L["Glow at max"], help = L["Lights the whole crest ring in the resource's colour while the jewels are full."], showWhen = function(settings) return settings.crestJewels ~= false and CrestBuilt(settings) end },
 		{ type = "toggle", key = "totemBar", label = L["Shaman totem bar"], help = L["Replaces Blizzard's totem bar: element sockets, spires timing each totem, Ghost Wolf and Call."], showWhen = function() return ns.class == "SHAMAN" end },
 		{ type = "toggle", key = "crestVengeance", label = L["Vengeance jewels"], help = L["Lights the crest's jewels with Vengeance stacks, or Holy Shield charges."], showWhen = function(settings) return ns.class == "PALADIN" and K.HudStyle.Current() == "medallions" and settings.crestJewels ~= false end },
 		{ type = "toggle", key = "crestRailIcons", label = L["Spell icons on the rail"], help = L["Each medal shows its spell's icon in a ring of light and its tooltip on hover; off shows symbols."],
-			showWhen = function(settings) return settings.crestRail ~= false and ns.SlabRail.data ~= nil end },
+			showWhen = RailShown },
 		{ type = "dropdown", key = "crestRailSeat1", label = string.format(L["Rail seat %d"], 1), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat2", label = string.format(L["Rail seat %d"], 2), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat3", label = string.format(L["Rail seat %d"], 3), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
+			showWhen = RailShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "dropdown", key = "crestRailSeat4", label = string.format(L["Rail seat %d"], 4), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
-			showWhen = RailSeatShown, options = function() return ns.SlabRail.Choices() end },
-		{ type = "toggle", key = "crestEmber", label = L["Expiring ember"], help = L["Turns the last fifth of the crest's timer rings and cooldown sigils amber and the last twelfth red."] },
+			showWhen = RailShown, options = function() return ns.SlabRail.Choices() end },
+		{ type = "toggle", key = "crestEmber", label = L["Expiring ember"], help = L["Turns the last fifth of the crest's timer rings and cooldown sigils amber and the last twelfth red."], showWhen = CrestBuilt },
 		{ type = "note", label = L["Type /kb to hover a button and press a key to bind it. Save for your account or this character, or Discard your changes."] },
 		{ type = "header", label = L["Tray"], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },
 		{ type = "toggle", key = "useTray", label = L["Use the tray"], help = L["Frames bars 1 and 2 in their HUD tray. Off frees the bars and removes the tray's button sizing."], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },
