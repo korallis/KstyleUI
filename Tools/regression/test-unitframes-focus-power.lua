@@ -1,0 +1,232 @@
+-- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame (A2); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
+local U = dofile("Tools/regression/unitframes_env.lua")
+local W = U.W
+
+local MAGE = { name = "Din", class = "MAGE", isPlayer = true, level = 54, health = 3900, healthMax = 3900,
+	power = 2900, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 }
+local WARRIOR = { name = "Baine", class = "WARRIOR", isPlayer = true, level = 54, health = 5200, healthMax = 5200,
+	power = 0, powerMax = 100, powerType = 1, powerToken = "RAGE", reaction = 5 }
+local DRUID = { name = "Fennick", class = "DRUID", isPlayer = true, level = 54, health = 4100, healthMax = 4100,
+	power = 3300, powerMax = 4000, powerType = 0, powerToken = "MANA", reaction = 5 }
+
+-- Each focus form a player can pick: its HUD style, the settings that select it and, where needed, the focus place's height.
+local FORMS = {
+	{ name = "Medallions fitted slab", form = "slab" },
+	{ name = "Medallions unfitted slab", form = "slab", writes = { fittedSlabs = false } },
+	{ name = "Birg's strip", form = "slab", birg = true },
+	{ name = "Medallions plate", form = "plate", writes = { ["focus.style"] = "plate" } },
+	{ name = "Birg's plate", form = "plate", birg = true, writes = { ["focus.style"] = "plate" } },
+	{ name = "Frames card", form = "card", frames = true },
+	{ name = "Frames plate", form = "plate", frames = true, writes = { ["focus.style"] = "plate" } },
+	{ name = "Frames compact plate", form = "plate", frames = true, height = 30, writes = { ["focus.style"] = "plate" } },
+	{ name = "Frames card, power bar below", form = "card", frames = true, detached = true, writes = { ["focus.powerDetach"] = "BELOW" } },
+	{ name = "Frames card, power bar above", form = "card", frames = true, detached = true, writes = { ["focus.powerDetach"] = "ABOVE" } },
+}
+
+local function Copy(fields)
+	local out = {}
+	for key, value in pairs(fields) do out[key] = value end
+	return out
+end
+
+local function NoErrors(env, K, what)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": no error: " .. tostring(env._errors[1]))
+end
+
+local function Focus(env, fields)
+	U.SetUnit(env, "focus", fields and Copy(fields))
+	env.FireEvent("PLAYER_FOCUS_CHANGED")
+	env.RunTimers()
+end
+
+local function Power(env, power, powerMax)
+	local unit = env._units.focus
+	unit.power, unit.powerMax = power, powerMax or unit.powerMax
+	env.FireEvent(powerMax and "UNIT_MAXPOWER" or "UNIT_POWER_UPDATE", "focus", unit.powerToken)
+	env.RunTimers()
+end
+
+-- A form's frame with the focus Power bar turned on, and nothing else changed.
+local function Build(f)
+	local env, K, ns = U.New({ frames = f.frames })
+	U.Lockdown(env, ns)
+	for key, value in pairs(f.writes or {}) do K.Options.Write("UnitFrames", key, value) end
+	if f.birg then
+		-- Birg's strip: its focus place grows 5 units and its bundle sets the focus cast bar to 21 units.
+		K.Layout.Set("unitframes.focus", "height", select(2, ns.Frames.Get("focus").holder:GetSize()) + 5)
+		K.Options.Write("UnitFrames", "focus.castbarHeight", 21)
+	end
+	if f.height then K.Layout.Set("unitframes.focus", "height", f.height) end
+	K.Options.Write("UnitFrames", "focus.power", true)
+	env.RunTimers()
+	return env, K, ns, ns.Frames.Get("focus").views[1]
+end
+
+local function Reads(env, view, what, value, max, text)
+	local shown, _, high = U.Bar(env, view.power)
+	assert(view.power:IsVisible(), what .. ": the power bar shows")
+	assert(shown == value and high == max, what .. ": the bar reads " .. value .. " of " .. max .. ", got " .. tostring(shown) .. " of " .. tostring(high))
+	assert(view.powerText:IsVisible() and U.Shown(env, view.powerText) == text, what .. ": the power text reads " .. text .. ", got " .. U.Shown(env, view.powerText))
+end
+
+-- A1 and A2 on every form.
+for _, f in ipairs(FORMS) do
+	local env, K, ns, view = Build(f)
+	Focus(env, MAGE)
+	local what = f.name
+	assert(view.geometry.form == f.form, what .. ": the focus frame is a " .. f.form .. ", got " .. tostring(view.geometry.form))
+	Reads(env, view, what, 2900, 4400, "66%")
+	local box, bar = view.geometry.powerText, view.geometry.power
+	local _, size = view.powerText:GetFont()
+	assert(box.h + 1e-6 >= size, what .. ": the power text box is " .. box.h .. " units tall for a " .. size .. "-unit font")
+	local width, height = view.parent:GetSize()
+	assert(box.x >= 0 and box.x + box.w <= width + 1e-6, what .. ": the power text stays inside the frame's width")
+	if f.detached then
+		assert(math.abs((box.y + box.h / 2) - (bar.y + bar.h / 2)) < 1e-6, what .. ": the number sits on the detached bar's centre line")
+	else
+		assert(box.y >= -1e-6 and box.y + box.h <= height + 1e-6, what .. ": the power text stays inside the frame, got "
+			.. box.y .. " to " .. box.y + box.h .. " of " .. height)
+	end
+	NoErrors(env, K, what)
+end
+
+-- A6: live updates, out of combat and in combat, on the slab and on the card.
+for _, f in ipairs({ FORMS[1], FORMS[6] }) do
+	for _, combat in ipairs({ false, true }) do
+		local env, K, ns, view = Build(f)
+		local what = f.name .. (combat and ", in combat" or "")
+		if combat then env.SetCombat(true) end
+		local full = Copy(MAGE)
+		full.power = full.powerMax
+		Focus(env, full)
+		Reads(env, view, what .. ", a mage at full mana", 4400, 4400, "100%")
+		Power(env, 2900)
+		Reads(env, view, what .. ", after the mage spends mana", 2900, 4400, "66%")
+		Power(env, 2900, 5800)
+		Reads(env, view, what .. ", after the mage's maximum grows", 2900, 5800, "50%")
+		Focus(env, WARRIOR)
+		Reads(env, view, what .. ", a warrior focus", 0, 100, "0")
+		local mana = { view.power:GetStatusBarColor() }
+		Focus(env, DRUID)
+		Reads(env, view, what .. ", a druid focus in caster form", 3300, 4000, "83%")
+		local caster = { view.power:GetStatusBarColor() }
+		local druid = env._units.focus
+		druid.powerType, druid.powerToken, druid.power, druid.powerMax = 1, "RAGE", 20, 100
+		env.FireEvent("UNIT_DISPLAYPOWER", "focus")
+		env.RunTimers()
+		Reads(env, view, what .. ", the druid in bear form", 20, 100, "20")
+		local bear = { view.power:GetStatusBarColor() }
+		assert(bear[1] ~= caster[1] or bear[2] ~= caster[2] or bear[3] ~= caster[3], what .. ": bear form recolours the bar from mana to rage")
+		assert(bear[1] == mana[1] and bear[2] == mana[2] and bear[3] == mana[3], what .. ": in the warrior's rage colour")
+		Focus(env, nil)
+		assert(not view.button:IsVisible(), what .. ": clearing the focus hides the frame")
+		assert(#env._blockedAnchors == 0, what .. ": no anchoring call the game blocks in combat, the first " .. tostring(env._blockedAnchors[1]))
+		NoErrors(env, K, what)
+		if combat then env.SetCombat(false) end
+	end
+end
+
+-- A7: in a boss pull the mana is secret; the bar takes it through SetValue and the number comes from UnitPowerPercent.
+for _, f in ipairs({ FORMS[1], FORMS[6] }) do
+	local env, K, ns, view = Build(f)
+	Focus(env, MAGE)
+	env._restricted = true
+	Power(env, 1100)
+	Power(env, 1100, 4400)
+	Focus(env, MAGE)
+	env._units.focus.power = 1100
+	env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
+	env.RunTimers()
+	local what = f.name .. ", secret mana"
+	local value = W.LastCall(view.power, "SetValue")
+	assert(value and env.issecretvalue(value[1]), what .. ": the bar is set with the secret value")
+	Reads(env, view, what, 1100, 4400, "25%")
+	NoErrors(env, K, what)
+	env._restricted = false
+	Power(env, 4400)
+	value = W.LastCall(view.power, "SetValue")
+	assert(not env.issecretvalue(value[1]), what .. ": plain values come back after the restriction")
+	Reads(env, view, f.name .. ", after the pull", 4400, 4400, "100%")
+	NoErrors(env, K, f.name .. ", after the pull")
+end
+
+-- A8: with the bar off, power events cost no power query and no bar or text write.
+do
+	local env, K, ns = U.New({})
+	local view = ns.Frames.Get("focus").views[1]
+	Focus(env, MAGE)
+	assert(view.button:IsVisible() and not view.power:IsVisible(), "the focus frame shows, its power bar off")
+	local queries = 0
+	for _, name in ipairs({ "UnitPower", "UnitPowerMax", "UnitPowerPercent" }) do
+		local real = env[name]
+		env[name] = function(token, ...)
+			if token == "focus" then queries = queries + 1 end
+			return real(token, ...)
+		end
+	end
+	local function Writes()
+		local n = 0
+		for _, method in ipairs({ "SetValue", "SetMinMaxValues", "Show" }) do n = n + #W.Calls(view.power, method) end
+		for _, method in ipairs({ "SetText", "SetFormattedText", "Show" }) do n = n + #W.Calls(view.powerText, method) end
+		return n
+	end
+	local before = Writes()
+	for i = 1, 100 do
+		env._units.focus.power = 2900 - i
+		env.FireEvent(i % 10 == 0 and "UNIT_MAXPOWER" or "UNIT_POWER_UPDATE", "focus", "MANA")
+	end
+	env.FireEvent("UNIT_DISPLAYPOWER", "focus")
+	env.RunTimers()
+	assert(queries == 0, "with the bar off, 101 power events made " .. queries .. " power queries")
+	assert(Writes() == before, "with the bar off, power events wrote to the power bar or its text " .. Writes() - before .. " times")
+	-- Positive control: the counters see the bar's work once it is on.
+	K.Options.Write("UnitFrames", "focus.power", true)
+	env.RunTimers()
+	env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
+	env.RunTimers()
+	assert(queries > 0 and Writes() > before, "with the bar on, the counters record its queries and writes")
+	NoErrors(env, K, "bar off")
+end
+
+-- A9: the settings window, as a player reads it.
+do
+	local O = dofile("Tools/regression/options_env.lua")
+	local Load = dofile("Tools/regression/load_files.lua")
+	local env, K, ns = O.New({
+		setup = U.Install,
+		saved = { version = U.DbVersion(), profiles = { Default = { UnitFrames = { enabled = true, edit = "focus" } } }, characters = {} },
+		before = function(e) Load(U.Files(), e) end,
+	})
+	local function Labels()
+		env.RunTimers()
+		W.Settle(env)
+		env.RunTimers()
+		return O.Labels(ns.Window.State().items)
+	end
+	local function After(labels, label)
+		for i, each in ipairs(labels) do
+			if each == label then return labels[i + 1], i end
+		end
+	end
+	-- PowerRows(labels) -> the rows of the Focus: power bar section, up to the next header.
+	local function PowerRows(labels)
+		local _, at = After(labels, "Focus: power bar")
+		local rows = {}
+		for i = at + 1, #labels do
+			if labels[i]:find(": ", 1, true) then break end
+			rows[labels[i]] = true
+		end
+		return rows
+	end
+	K.Options.Open("UnitFrames")
+	local labels = Labels()
+	assert(After(labels, "Frame to customise"), "the Unit Frames page offers Frame to customise")
+	local next = After(labels, "Focus: power bar")
+	assert(next == "Power bar", "under Focus: power bar the first row is Power bar, got " .. tostring(next))
+	assert(not PowerRows(labels).Text, "with the bar off, its section hides Text")
+	K.Options.Write("UnitFrames", "focus.power", true)
+	assert(PowerRows(Labels()).Text, "with the bar on, its section shows Text")
+	NoErrors(env, K, "settings window")
+end
+
+print("ok unitframes focus power: every focus form shows the mana bar and percent, fitted in its box, live in and out of combat, secret in a pull, free while off, and the settings path reads Focus: power bar > Power bar > Text")
