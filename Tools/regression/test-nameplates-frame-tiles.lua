@@ -306,6 +306,22 @@ do
 	assert(after > before and math.abs(bounds:GetHeight() - after) < 1e-6, "the stacking bounds already hold the 40-unit tiles: " .. before .. " to " .. after .. ", recomputed " .. bounds:GetHeight())
 	NoErrors(benv, BK, "batch while secret")
 
+	local cenv, CK, cns = N.New()
+	N.Add(cenv, "nameplate1")
+	local cgroup = cns.Plates.Get("nameplate1").auras._groups.debuffs
+	CK.Options.Write("Nameplates", "debuffs.frameTiles", true)
+	CK.Options.Write("Nameplates", "debuffs.dispelColor", true)
+	cenv._aurasSecret = true
+	CK.Options.Write("Nameplates", "debuffs.border", false)
+	cgroup.provider:CreateFrameBatch()
+	local cfresh = cgroup.frames[#cgroup.frames]
+	assert(#cgroup.frames[1]._aura.dispel == 9 and #cfresh._aura.dispel == 9, "a batch built while Debuff border off waits binds its rim like the waiting buttons")
+	cenv._aurasSecret = false
+	cenv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	cenv.RunTimers()
+	assert(#cgroup.frames[1]._aura.dispel == 0 and #cfresh._aura.dispel == 0 and Shown(Tile(cfresh).rim) == 0, "and both batches let it go once readable")
+	NoErrors(cenv, CK, "border while secret")
+
 	local kenv, KK, kns = N.New()
 	KK.Options.Write("Nameplates", "debuffs.enabled", false)
 	KK.Options.Write("Nameplates", "buffs.enabled", true)

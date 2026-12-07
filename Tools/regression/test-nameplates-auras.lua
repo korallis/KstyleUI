@@ -282,8 +282,10 @@ do
 	N.Add(env, "nameplate2", nil, { base = base })
 	assert(ns.Plates.Get("nameplate2") == plate, "the next unit reuses the plate")
 	assert(button:GetSize() == 32, "and a restricted pull shows its buttons at the new size")
+	assert(plate.auras._groups.debuffs.layout.elementWidth == 32, "in slots of the same size, though the plate was laid out at the old size while it waited")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	assert(button:GetSize() == 32 and plate.auras._groups.debuffs.layout.elementWidth == 32, "and both stay 32 once readable")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

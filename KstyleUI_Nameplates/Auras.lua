@@ -64,7 +64,8 @@ local function AurasSecret()
 end
 
 local function TileSettings()
-	return Settings.Get("debuffs.frameTiles"), Settings.Get("debuffs.frameSize"), Settings.Get("debuffs.size"), Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop")
+	return Settings.Get("debuffs.frameTiles"), Settings.Get("debuffs.frameSize"), Settings.Get("debuffs.size"), Settings.Get("debuffs.cropped") and Settings.Get("debuffs.crop"),
+		Settings.Get("debuffs.border"), Settings.Get("debuffs.dispelColor")
 end
 
 local function MarkStyled(plate)
@@ -74,7 +75,7 @@ end
 local function AppliedTiles(plate)
 	local styled = plate and plate.styledTiles
 	if styled and AurasSecret() then
-		return styled[1], styled[2], styled[3], styled[4]
+		return styled[1], styled[2], styled[3], styled[4], styled[5], styled[6]
 	end
 	return TileSettings()
 end
@@ -189,8 +190,9 @@ local function Inset(region, skin, inset)
 	region:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -inset, inset)
 end
 
-local function Framed(tile)
-	return tile.kind == "debuffs" and (AppliedTiles(tile.plate))
+local function TileLook(tile)
+	local framed, _, _, _, border, dispel = AppliedTiles(tile.plate)
+	return tile.kind == "debuffs" and framed, border, dispel
 end
 
 local function FrameParts(tile)
@@ -207,7 +209,8 @@ end
 local function PaintRim(tile)
 	if tile.rim and tile.dispelBound ~= "rim" then
 		Widgets.ColorSlice(tile.rim, Tokens.Color("hostile"))
-		Widgets.ShowSlice(tile.rim, tile.framed and Settings.Get("debuffs.border"))
+		local _, border = TileLook(tile)
+		Widgets.ShowSlice(tile.rim, tile.framed and border)
 	end
 end
 
@@ -229,8 +232,8 @@ end
 local function LayoutTile(tile)
 	local skin = tile.skin
 	local px = K.Scale.Pixel(1) / Widgets.ScaleFactor(skin)
-	local bare = not Settings.Get("debuffs.border")
-	local framed = Framed(tile)
+	local framed, border = TileLook(tile)
+	local bare = not border
 	local ringed = not (bare or framed)
 	for i, ring in ipairs(tile.rings) do
 		Inset(ring, skin, px * (i - 1))
@@ -330,12 +333,13 @@ local function DispelOptions(kind)
 end
 
 local function DispelTarget(p)
+	local framed, border, dispel = TileLook(p)
 	local buffs = p.kind == "buffs"
-	local wanted = buffs and Settings.Get("buffs.dispelGlow") or not buffs and Settings.Get("debuffs.dispelColor") and Settings.Get("debuffs.border")
+	local wanted = buffs and Settings.Get("buffs.dispelGlow") or not buffs and dispel and border
 	if not wanted or DispelOptions(p.kind) == nil then
 		return nil
 	end
-	return Framed(p) and "rim" or "edge"
+	return framed and "rim" or "edge"
 end
 
 local function DispelRegions(p, target)
@@ -558,6 +562,7 @@ local function OnGate()
 			plate:Restyle()
 		else
 			RestyleNow(plate)
+			ns.Plates.Outdate(plate)
 		end
 	end
 end
