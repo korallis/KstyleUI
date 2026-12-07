@@ -329,7 +329,9 @@ local function Charges(icon)
 				if getter then
 					local okDuration, duration = pcall(getter, spell)
 					if okDuration and Present(duration) then
-						icon.rechargeTimed = pcall(icon.SetChargeCooldownFromDuration, icon, duration)
+						local set, drawn = pcall(icon.SetChargeCooldownFromDuration, icon, duration)
+						icon.rechargeTimed = set and drawn == true
+						if not icon.rechargeTimed then icon:ClearChargeCooldown() end
 						icon.cooldownsRow:Recharge(icon)
 					else
 						icon.rechargeTimed = false

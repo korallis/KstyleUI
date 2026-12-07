@@ -99,6 +99,7 @@ local function Wait(row, icon)
 end
 
 local function Release()
+	Relisten()
 	if Auras.Secret() then
 		Defer()
 		return
@@ -112,17 +113,20 @@ local function Release()
 		end
 	end
 	if refused then Defer() end
-	Relisten()
 end
 
-function Broken(err)
+local function Stop(key, message)
 	available = false
-	ns.LogOnce("uptime-error", "debuff timers stopped after an error: " .. tostring(err))
+	ns.LogOnce(key, message)
 	for _, layer in pairs(layers) do
 		layer.shown = false
 		layer.gate:SetAlpha(0)
 	end
 	Release()
+end
+
+function Broken(err)
+	Stop("uptime-error", "debuff timers stopped after an error: " .. tostring(err))
 end
 
 local function Holder(icon)
@@ -166,8 +170,7 @@ local function Build(row, icon, ids)
 			ns.LogOnce("uptime-combat", "a debuff timer could not be made in combat; it waits for combat to end")
 			Wait(row, icon)
 		else
-			available = false
-			ns.LogOnce("uptime-missing", "the AuraContainer engine (" .. TEMPLATE .. ") is unavailable, so cooldown icons show no debuff timers: " .. tostring(container))
+			Stop("uptime-missing", "the AuraContainer engine (" .. TEMPLATE .. ") is unavailable, so cooldown icons show no debuff timers: " .. tostring(container))
 		end
 		return nil
 	end
@@ -208,7 +211,7 @@ local function Apply(row, icon, key, ids)
 		layer.on = on
 		Relisten()
 	end
-	if not layer.styled then Style(row, icon, layer) end
+	if on and not layer.styled then Style(row, icon, layer) end
 end
 
 local function Guarded(fn, ...)
@@ -223,7 +226,7 @@ function Uptime.Sync(row, icon)
 	local layer = layers[icon]
 	local owed
 	if layer then
-		owed = layer.key ~= key or not layer.styled
+		owed = layer.key ~= key or key ~= nil and not layer.styled
 	else
 		owed = key ~= nil
 	end
@@ -242,6 +245,7 @@ function Uptime.Look(row, icon)
 	local layer = layers[icon]
 	if not (layer and available) then return end
 	layer.styled = false
+	if not Current(layer) then return end
 	if Auras.Secret() then
 		Wait(row, icon)
 	else
