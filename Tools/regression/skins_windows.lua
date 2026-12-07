@@ -1049,6 +1049,14 @@ function build.worldmap(env, B)
 	return map, { show = { map, log }, bounds = { map, log }, maps = { canvas } }
 end
 
+-- MenuFont(env, name, shade) -> the Blizzard font object name, FRIZQT__ at 16 in a grey of that shade.
+local function MenuFont(env, name, shade)
+	local font = env[name] or env.CreateFont(name)
+	font:SetFont("Fonts\\FRIZQT__.TTF", 16, "")
+	font:SetTextColor(shade, shade, shade)
+	return font
+end
+
 -- The game menu (Shared/GameMenuFrame.xml:7): a header and pooled buttons.
 function build.gamemenu(env, B)
 	local menu = B.frame("Frame", nil, "GameMenuFrame")
@@ -1067,22 +1075,52 @@ function build.gamemenu(env, B)
 	function menu.Header.Setup(self, text)
 		self.Text:SetText(text)
 	end
-	local buttons = {}
-	for i, label in ipairs({ "Options", "Support", "Macros", "AddOns", "Edit Mode", "Logout", "Exit Game", "Return to Game" }) do
-		local button = Button(B, menu, label, 180, 28)
-		At(button, menu, 20, 30 + (i - 1) * 36 + (i == 8 and 12 or 0))
-		buttons[i] = button
+	-- MainMenuFrameButtonTemplate (MainMenuFrameTemplates.xml:11-16): each button's normal and highlight fonts are
+	-- GameFontHighlightLarge and its disabled font GameFontDisableLarge, FRIZQT__ at 16 in white and grey
+	-- (FontStyles.xml:172-202, Fonts.xml:488), and its label starts in the normal font.
+	local large, grey = MenuFont(env, "GameFontHighlightLarge", 1), MenuFont(env, "GameFontDisableLarge", 0.5)
+	local buttons, active = {}, 0
+	-- AddButton(self, label, isDisabled) takes the next pooled button, as MainMenuFrameMixin:AddButton does each time
+	-- the menu builds its list: it clears the button's OnEnter and OnLeave scripts and sets whether it is enabled.
+	function menu.AddButton(_, label, isDisabled)
+		active = active + 1
+		local button = buttons[active]
+		if not button then
+			button = Button(B, menu, label, 180, 28)
+			button:GetFontString():SetFontObject(large)
+			button:SetNormalFontObject(large)
+			button:SetHighlightFontObject(large)
+			button:SetDisabledFontObject(grey)
+			At(button, menu, 20, 30 + (active - 1) * 36 + (active >= 8 and 12 or 0))
+			buttons[active] = button
+		end
+		button:GetFontString():SetText(label)
+		button:SetScript("OnEnter", nil)
+		button:SetScript("OnLeave", nil)
+		button:SetEnabled(not isDisabled)
+		button:Show()
+		return button
 	end
 	menu.buttonPool = {
 		EnumerateActive = function()
 			local i = 0
 			return function()
 				i = i + 1
-				return buttons[i]
+				return i <= active and buttons[i] or nil
 			end
 		end,
 	}
-	function menu.InitButtons() end
+	-- InitButtons releases the pool and adds the menu's buttons again, as GameMenuFrameMixin:InitButtons does on each open.
+	function menu.InitButtons(self)
+		for i = 1, active do
+			buttons[i]:Hide()
+		end
+		active = 0
+		for _, label in ipairs({ "Options", "Support", "Macros", "AddOns", "Edit Mode", "Logout", "Exit Game", "Return to Game" }) do
+			self:AddButton(label)
+		end
+	end
+	menu:InitButtons()
 	menu:Hide()
 	return menu, {}
 end

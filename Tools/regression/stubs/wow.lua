@@ -897,6 +897,33 @@ function Object:GetRegions() return unpack(self._regions) end
 function Object:GetNumChildren() return #self._kids end
 function Object:GetNumRegions() return #self._regions end
 
+-- A button draws its label in one of its state fonts, over any font set on the label itself: the disabled font while
+-- disabled, the highlight font while the pointer is over it, else the normal font (a template's DisabledFont,
+-- HighlightFont and NormalFont, as MainMenuFrameTemplates.xml:13-15 gives the game menu's buttons). The client swaps
+-- it as the state changes. Whether it does so before or after the button's own scripts is not measured, so the
+-- stand-in swaps it after them, and a script that sets the label's font back cannot pass for a fix. A frame with no
+-- state font is left alone without a call, so the call logs other tests read do not change.
+local function stateFont(self, field)
+	local stored = self._state[field]
+	return stored and stored[1]
+end
+local function showStateFont(self, over)
+	local font
+	if self._enabled == false then
+		font = stateFont(self, "DisabledFontObject")
+	elseif over then
+		font = stateFont(self, "HighlightFontObject")
+	end
+	font = font or stateFont(self, "NormalFontObject")
+	if not font then
+		return
+	end
+	local text = self:GetFontString()
+	if text then
+		text:SetFontObject(font)
+	end
+end
+
 -- Buttons and other controls are enabled until Disable. A change runs OnEnable or OnDisable.
 local function setEnabled(self, enabled)
 	enabled = not not enabled
@@ -908,6 +935,7 @@ local function setEnabled(self, enabled)
 	if script then
 		script(self)
 	end
+	showStateFont(self, false)
 end
 function Object:Enable() setEnabled(self, true) end
 function Object:Disable() setEnabled(self, false) end
@@ -1467,6 +1495,11 @@ function Stubs.NewEnv(opts)
 	-- Layout can leave a size notification pending until GetWidth or GetHeight resolves the frame.
 	function env.QueueSizeChanged(frame)
 		rawset(frame, "_sizeUnseen", true)
+	end
+
+	-- PointerOver(button, over) swaps the button's label into the state font for the pointer entering or leaving it.
+	function env.PointerOver(button, over)
+		showStateFont(button, over)
 	end
 
 	-- CreateFont(name) makes a Font object, which SetFontObject and templates use.
