@@ -1,4 +1,4 @@
--- test-settings-effect-appearance-fonts.lua: each Fonts by role row (Appearance) redraws the text of its role, live and the same as a fresh load, wherever a player reads that role, under both HUD styles: Display, Capitals, Body and Caption in the setup window, Heading in Layout Mode, Number and Time on the minimap, Timer on the player's buffs and Names on a unit's tooltip; setting the row back to Default restores the look. The Title row changes neither a unit's tooltip nor a KstyleUI tooltip, while the rows that draw their titles do (listed for the lead).
+-- test-settings-effect-appearance-fonts.lua: each Fonts by role row (Appearance) redraws the text of its role, live and the same as a fresh load, wherever a player reads that role, under both HUD styles: Display, Capitals, Body and Caption in the setup window, Heading in Layout Mode, Number and Time on the minimap, Timer on the player's buffs, Names on a unit's tooltip, and Title on an item's tooltip and a KstyleUI tooltip; setting the row back to Default restores the look.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
 local MODULE = "Appearance"
@@ -47,9 +47,26 @@ local UNIT_TOOLTIP = {
 	end,
 }
 
+-- The player hovers an item: its title is no one's name, so it draws in the Title font once the player picks one.
+local ITEM_TOOLTIP = {
+	"an item's tooltip", { "roleFontTitle" }, UNIT_TOOLTIP[3],
+	function(env)
+		local T = dofile("Tools/regression/tooltips_env.lua")
+		local tip = env.GameTooltip
+		T.BlizzardShow(tip, false)
+		tip:SetOwner(env.UIParent, "ANCHOR_CURSOR")
+		tip:ClearLines()
+		tip:AddLine("Thunderfury, Blessed Blade of the Windseeker", 1, 0.5, 0)
+		tip:AddLine("Binds when picked up", 1, 1, 1)
+		T.BlizzardShow(tip, true)
+		T.PostCall(env, tip, { type = env.Enum.TooltipDataType.Item, id = 19019 })
+		env.RunTimers()
+	end,
+}
+
 -- A KstyleUI tooltip, such as a settings row's, shown again at every look.
 local KIT_TOOLTIP = {
-	"a KstyleUI tooltip", {},
+	"a KstyleUI tooltip", { "roleFontTitle" },
 	function(saved)
 		local W = dofile("Tools/regression/widget_env.lua")
 		return W.New({ saved = saved, setup = Quiet })
@@ -123,6 +140,8 @@ local SCENES = {
 		end,
 	},
 	UNIT_TOOLTIP,
+	ITEM_TOOLTIP,
+	KIT_TOOLTIP,
 }
 
 -- resolved: under Frames a fresh load replays the kit's corner brackets (seen in Layout Mode) through Widgets.Reanchor
@@ -149,23 +168,5 @@ for key in pairs(keys) do candidates[#candidates + 1] = key end
 table.sort(candidates)
 Effect.Print(results)
 Effect.Assert(results, Effect.Covered(results, candidates))
-
--- Title: tooltip titles draw in the Heading, Body or Names font (KstyleUI_Tooltips/Style.lua KitRole, Core/Tokens.lua
--- tooltipTitle and tooltipLegacyTitle; Core/Widgets/Tooltip.lua ROLES.title = "body"), and the Title font only chooses
--- whether a KstyleUI tooltip's title is spaced. So the Title row shows and changes nothing on either tooltip (listed for
--- the lead), while a sibling row that draws those titles, judged in the same setup, redraws them.
-for _, style in ipairs({ "medallions", "frames" }) do
-	for _, pin in ipairs({ { UNIT_TOOLTIP, "roleFontNames" }, { KIT_TOOLTIP, "roleFontBody" } }) do
-		local scene, control = pin[1], pin[2]
-		local result = Effect.Judge({
-			module = MODULE, resolved = true, label = "Title font under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
-			profile = { HudStyle = { style = style } }, control = control, keys = { "roleFontTitle" }, values = Pick,
-		})
-		Effect.Print({ result })
-		assert(result.control and result.control.acts and not result.unreached, result.label .. ": " .. control .. " redraws the title, so the show reaches it")
-		local verdict = result.keys.roleFontTitle
-		assert(verdict and verdict.shown == "shown" and verdict.dead, result.label .. ": the Title font row shows and changes nothing")
-	end
-end
 
 print("appearance role fonts settings effect ok")
