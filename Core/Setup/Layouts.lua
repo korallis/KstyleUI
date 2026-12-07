@@ -2350,51 +2350,6 @@ local function Positive(value)
 	return type(value) == "number" and value == value and value > 0 and value < math.huge
 end
 
-local BATTLEGROUND_KEYS = { ["meters.damage"] = true, ["meters.damage2"] = true, ["meters.threat"] = true }
-local BATTLEGROUND_WIDTH, BATTLEGROUND_HEIGHT = 245, 26 + 10 + 32 + 10 + 16 + 10 + 32 + 10 + 16
-Layouts.BATTLEGROUND_KEYS = BATTLEGROUND_KEYS
-
-local function Coordinate(value)
-	if issecretvalue and issecretvalue(value) then
-		return false
-	end
-	return type(value) == "number" and value == value and value > -math.huge and value < math.huge
-end
-
-function Layouts.InBattleground()
-	if type(IsInInstance) ~= "function" then
-		return false
-	end
-	local _, instanceType = IsInInstance()
-	return not (issecretvalue and issecretvalue(instanceType)) and instanceType == "pvp"
-end
-
-function Layouts.BattlegroundColumn()
-	local column, root = RightManagedFrameContainer, ns.Scale.Root()
-	if not Layouts.InBattleground() or not column or not root then
-		return nil
-	end
-	local right, top, scale = column:GetRight(), column:GetTop(), column:GetEffectiveScale()
-	local left, bottom, rootScale = root:GetLeft(), root:GetBottom(), root:GetEffectiveScale()
-	if not (Coordinate(right) and Coordinate(top) and Coordinate(left) and Coordinate(bottom) and Positive(scale) and Positive(rootScale)) then
-		return nil
-	end
-	local k = scale / rootScale
-	right, top = right * k - left, top * k - bottom
-	return right - BATTLEGROUND_WIDTH * k, top - BATTLEGROUND_HEIGHT * k, right, top
-end
-
-function Layouts.BattlegroundDrop(key, left, bottom, right, top)
-	if not BATTLEGROUND_KEYS[key] then
-		return nil
-	end
-	local columnLeft, columnBottom, columnRight, columnTop = Layouts.BattlegroundColumn()
-	if not columnLeft or left >= columnRight or right <= columnLeft or bottom >= columnTop or top <= columnBottom then
-		return nil
-	end
-	return top - columnBottom + GAP
-end
-
 function Layouts.Enabled(name, profile)
 	local enabled = {}
 	for _, element in ipairs(ELEMENTS) do

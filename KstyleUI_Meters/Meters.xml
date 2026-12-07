@@ -13,6 +13,5 @@
 	<Script file="Timer.lua"/>
 	<Script file="History.lua"/>
 	<Script file="Preview.lua"/>
-	<Script file="Battleground.lua"/>
 	<Script file="Meters.lua"/>
 </Ui>
