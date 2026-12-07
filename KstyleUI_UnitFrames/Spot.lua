@@ -12,7 +12,22 @@ local KEY = Settings.ELEMENTS[KIND]
 Spot.SETTING = "clickHidden"
 Spot.PASS_THROUGH = { "RightButton", "MiddleButton", "Button4", "Button5" }
 
-local stand, driver, queued
+local stand, driver, queued, failed, warned
+
+local function Log(message)
+	K.DevTest.Log(Settings.MODULE, message)
+end
+
+local function CanDrive()
+	if type(RegisterStateDriver) == "function" and type(UnregisterStateDriver) == "function" then
+		return true
+	end
+	if not warned then
+		warned = true
+		Log("the state driver API is missing, so the hidden player frame's place stays unclickable")
+	end
+	return false
+end
 
 local function PlayerButton()
 	local uf = ns.Frames.Get(KIND)
@@ -20,7 +35,7 @@ local function PlayerButton()
 end
 
 local function Wanted(button)
-	if not (button and Settings.Value(KIND, Spot.SETTING) == true) then
+	if not (button and Settings.Value(KIND, Spot.SETTING) == true and CanDrive()) then
 		return nil
 	end
 	local placed = K.Layout.Get(KEY)
@@ -28,13 +43,14 @@ local function Wanted(button)
 end
 
 local function Build(button)
-	stand = CreateFrame("Button", nil, K.Scale.Root(), "SecureUnitButtonTemplate")
-	stand:SetAttribute("unit", KIND)
-	stand:SetAttribute("type1", "target")
-	stand:RegisterForClicks("LeftButtonUp")
-	stand:SetPassThroughButtons(unpack(Spot.PASS_THROUGH))
-	stand:SetAllPoints(button)
-	stand:Hide()
+	local candidate = CreateFrame("Button", nil, K.Scale.Root(), "SecureUnitButtonTemplate")
+	candidate:Hide()
+	candidate:SetAttribute("unit", KIND)
+	candidate:SetAttribute("type1", "target")
+	candidate:RegisterForClicks("LeftButtonUp")
+	candidate:SetPassThroughButtons(unpack(Spot.PASS_THROUGH))
+	candidate:SetAllPoints(button)
+	stand = candidate
 end
 
 local function Fit(button, placed)
@@ -47,28 +63,16 @@ local function Follow(want)
 	if want == driver then
 		return
 	end
-	driver = want
 	if want then
 		RegisterStateDriver(stand, "visibility", want)
 	else
 		UnregisterStateDriver(stand, "visibility")
 		stand:Hide()
 	end
+	driver = want
 end
 
-local function ApplyAfterCombat()
-	queued = false
-	Spot.Apply()
-end
-
-function Spot.Apply()
-	if InCombatLockdown() then
-		if not queued then
-			queued = true
-			K.Combat.Queue(ApplyAfterCombat)
-		end
-		return
-	end
+local function Sync()
 	local button = PlayerButton()
 	local want, placed = Wanted(button)
 	if want and not stand then
@@ -81,6 +85,36 @@ function Spot.Apply()
 		Fit(button, placed)
 	end
 	Follow(want)
+end
+
+local function Stop()
+	failed, driver = true, nil
+	if stand then
+		pcall(UnregisterStateDriver, stand, "visibility")
+		stand:Hide()
+	end
+	Log("the hidden player frame's place failed and stays unclickable until /reload")
+end
+
+local function ApplyAfterCombat()
+	queued = false
+	Spot.Apply()
+end
+
+function Spot.Apply()
+	if failed then
+		return
+	end
+	if InCombatLockdown() then
+		if not queued then
+			queued = true
+			K.Combat.Queue(ApplyAfterCombat)
+		end
+		return
+	end
+	if not K.Call(Sync) then
+		K.Call(Stop)
+	end
 end
 
 function Spot.Frame()

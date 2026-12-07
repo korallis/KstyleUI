@@ -1143,8 +1143,9 @@ function Object:GetTextInsets()
 	return 0, 0, 0, 0
 end
 
--- A frame takes clicks over its own rect until SetHitRectInsets moves the edges: the client answers 0, 0, 0, 0 before
--- then (SimpleFrameAPIDocumentation.lua: four uiUnits, none nilable).
+-- A frame takes clicks over its own rect until SetHitRectInsets moves the edges. SimpleFrameAPIDocumentation.lua
+-- documents four uiUnits, none nilable; this stub answers 0, 0, 0, 0 before then, an assumption no client reading has
+-- confirmed.
 function Object:GetHitRectInsets()
 	local stored = self._state.HitRectInsets
 	if stored then

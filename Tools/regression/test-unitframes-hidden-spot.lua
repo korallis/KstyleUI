@@ -119,16 +119,13 @@ local function Run(label, opts)
 	assert(ns.Settings.Value("player", "clickHidden") == false, label .. ": the setting is off by default")
 	assert(ns.Spot.Frame() == nil, label .. ": nothing is built while the setting is off")
 
-	local restyled = 0
-	local restyle = ns.Frames.Restyle
-	ns.Frames.Restyle = function(...)
-		restyled = restyled + 1
-		return restyle(...)
-	end
+	env.SetCombat(true)
 	Write(env, K, "player.clickHidden", true)
-	assert(restyled == 0, label .. ": writing the setting restyles nothing, not " .. restyled .. " frames")
-	ns.Frames.Restyle = restyle
-	local spot = assert(ns.Spot.Frame(), label .. ": the setting builds the stand-in")
+	assert(ns.Spot.Frame() == nil, label .. ": the setting first turned on in combat builds nothing in lockdown")
+	Places("the setting first turned on in combat, in combat", "")
+	env.SetCombat(false)
+	env.RunTimers()
+	local spot = assert(ns.Spot.Frame(), label .. ": the stand-in is built once combat ends")
 	local blocked = Guard(env, spot)
 	env._combat = true
 	spot:SetFrameLevel(spot:GetFrameLevel())
@@ -200,11 +197,19 @@ local function Run(label, opts)
 
 	Rule(env, K, "never")
 	Places("Never again", "target player")
+	local restyled = 0
+	local restyle = ns.Frames.Restyle
+	ns.Frames.Restyle = function(...)
+		restyled = restyled + 1
+		return restyle(...)
+	end
 	Write(env, K, "player.clickHidden", false)
 	assert(env.Driver(spot, "visibility") == nil, label .. ": turning the setting off removes the stand-in's driver")
 	Places("the setting turned off", "")
 	Write(env, K, "player.clickHidden", true)
 	Places("the setting turned on again", "target player")
+	ns.Frames.Restyle = restyle
+	assert(restyled == 0, label .. ": writing the setting restyles nothing, not " .. restyled .. " frames")
 	Write(env, K, "player.enabled", false)
 	assert(env.Driver(spot, "visibility") == nil and not spot:IsVisible(), label .. ": turning the player frame off hides the stand-in")
 	Write(env, K, "player.enabled", true)
@@ -222,6 +227,54 @@ end
 Run("Medallions", {})
 Run("Frames", { frames = true })
 Run("Birg", { birg = true })
+
+-- A reload in combat with Never and the setting saved builds nothing in lockdown, then the place targets you once
+-- combat ends.
+local SAVED = { version = 2, characters = {}, profiles = { Default = { UnitFrames = { enabled = true, player = { clickHidden = true } } } },
+	layouts = { Default = { [KEY] = { shown = "never" } } } }
+do
+	local env, K, ns = U.New({ saved = SAVED, before = function(e) e._combat = true end })
+	U.Lockdown(env, ns)
+	assert(K.Layout.Get(KEY).shown == "never" and ns.Settings.Value("player", "clickHidden") == true, "reload in combat: Never and the setting are saved")
+	assert(ns.Spot.Frame() == nil, "reload in combat: nothing is built in lockdown")
+	env.SetCombat(false)
+	env.RunTimers()
+	local spot = assert(ns.Spot.Frame(), "reload in combat: the stand-in is built once combat ends")
+	assert(spot:IsVisible() and env.Driver(spot, "visibility") == "show", "reload in combat: the stand-in shows once combat ends")
+	Clean(env, K, "reload in combat")
+end
+
+-- The stand-in is one optional piece: without the state driver API it is never built, and a stand-in that throws while
+-- it is built is reported, stays hidden and unpublished, and is left out afterwards, while Unit Frames keeps running.
+do
+	local env, K, ns = U.New({ saved = SAVED, before = function(e)
+		e.RegisterStateDriver = nil
+	end })
+	assert(K.Modules.IsRunning("UnitFrames") and not K.Modules.HasFailed("UnitFrames"), "no state driver API: Unit Frames runs")
+	assert(ns.Spot.Frame() == nil and #env._errors == 0 and K.ErrorCount() == 0, "no state driver API: no stand-in and no error")
+end
+do
+	local candidate
+	local env, K, ns = U.New({ saved = SAVED, setup = function(e)
+		local create = e.CreateFrame
+		e.CreateFrame = function(kind, name, parent, template, ...)
+			local frame = create(kind, name, parent, template, ...)
+			if template == "SecureUnitButtonTemplate" and parent == e.KstyleUI.Scale.Root() and not candidate then
+				candidate = frame
+				rawset(frame, "SetPassThroughButtons", function() error("refused") end)
+			end
+			return frame
+		end
+	end })
+	assert(K.Modules.IsRunning("UnitFrames") and not K.Modules.HasFailed("UnitFrames"), "a failing stand-in: Unit Frames runs")
+	assert(candidate and not candidate:IsShown() and ns.Spot.Frame() == nil, "a failing stand-in stays hidden and unpublished")
+	assert(K.ErrorCount() == 1, "a failing stand-in is reported once, not " .. K.ErrorCount() .. " times")
+	K.Options.Write("UnitFrames", "player.clickHidden", false)
+	K.Options.Write("UnitFrames", "player.clickHidden", true)
+	env.RunTimers()
+	assert(ns.Spot.Frame() == nil and not candidate:IsShown() and K.ErrorCount() == 1, "a failing stand-in is left out afterwards")
+	assert(ns.Frames.Get("player").active, "a failing stand-in leaves the player frame on")
+end
 
 -- Every rule's hidden driver reads the opposite of its driver in every combat, target, group and mount state, and a
 -- rule that never hides its frame has none.
