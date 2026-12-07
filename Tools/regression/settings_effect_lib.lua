@@ -109,8 +109,9 @@ end
 --     SetAlphaFromBoolean beside a later SetAlpha), so the line reads the alpha the frame ends with, revealed where it
 --     is secret: the game draws the alpha a secret check picks, it only hides it from Lua;
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
---     and a frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0 for a
---     later pick, or an event frame made on first use, reads as the nothing it draws.
+--     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
+--     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
+--     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -175,7 +176,7 @@ function Effect.Snapshot(env, observe)
 	local resolved = drawn[env]
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			if not (resolved and (Unseen(frame) or #frame._points == 0)) then add(Line(env, frame, labels)) end
+			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then add(Line(env, frame, labels)) end
 			for _, region in ipairs(frame._regions) do
 				if region._shown and not (resolved and Unseen(region)) then add(Line(env, region, labels)) end
 			end
