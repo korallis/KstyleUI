@@ -42,7 +42,7 @@ end
 
 local function Layered(frame, x, y, into, depth)
 	for _, region in ipairs({ frame:GetRegions() }) do
-		if region:GetObjectType() == "Texture" and region:IsVisible() and region:GetEffectiveAlpha() > 0 and Contains(region, x, y) then
+		if region:GetObjectType() == "Texture" and region:IsVisible() and region:IsRectValid() and region:GetEffectiveAlpha() > 0 and Contains(region, x, y) then
 			local layer, sublevel = region:GetDrawLayer()
 			into[#into + 1] = { region = region, level = frame:GetFrameLevel(), layer = LAYERS[layer] or 1, sublevel = sublevel or 0, order = #into }
 		end
@@ -54,7 +54,8 @@ local function Layered(frame, x, y, into, depth)
 end
 
 -- Behind(roots, x, y) -> the colour and opacity the textures under roots draw at x, y, composited in the client's
--- order (frame level, draw layer, sublevel, creation) over nothing: what a player sees there before the world.
+-- order (frame level, draw layer, sublevel, creation) over nothing: what a player sees there before the world. A texture
+-- with an invalid rect draws nothing, as in game.
 local function Behind(roots, x, y)
 	local drawn = {}
 	for _, root in ipairs(roots) do Layered(root, x, y, drawn, 0) end
@@ -100,23 +101,58 @@ local function Undrawn(frame, into)
 	return into
 end
 
+-- SecretColours(env, card) makes the card's refresh leave its level and name in a secret colour, as a colour set from a
+-- secret value does: SetTextColor adds the VertexColor aspect and GetTextColor then answers secrets
+-- (SimpleFontStringAPIDocumentation.lua 366-381 and 675-687 at Forever commit 9dc84f0).
+local function SecretColours(env, card)
+	local blizzard = card.Refresh
+	card.Refresh = function(self, ...)
+		blizzard(self, ...)
+		for _, text in ipairs({ self.Level, self.RewardName }) do
+			local r, g, b = text:GetTextColor()
+			text:SetTextColor(env.Secret(r), env.Secret(g), env.Secret(b))
+		end
+	end
+end
+
+local function ShowWindow(env, parts)
+	for _, frame in ipairs(parts.show) do S.Show(frame) end
+	env.RunTimers()
+	W.Settle(env)
+end
+
 -- Open(style, opts) -> env, K, the Legacy window shown as a player opens it: Skins on, Blizzard_LegacySystem loaded,
--- the window shown, its reward track page refreshing its cards at the player's points.
+-- the window shown, its reward track page refreshing its cards at the player's points. opts.closedInCombat opens it in
+-- combat and closes it before combat ends, so the skin waits and applies while the window is hidden, then opens it
+-- again; opts.secretColours leaves each card's text in a secret colour after Blizzard's refresh.
 local function Open(style, opts)
 	opts = opts or {}
 	local B, parts
 	local env, K = S.New({ before = function(e)
 		B = S.Blizzard(e)
 		parts = select(2, Windows.Build("legacy", e, B))
+		if opts.secretColours then
+			for _, card in ipairs(e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+				SecretColours(e, card)
+			end
+		end
 	end })
 	K.Options.Write("HudStyle", "style", style)
 	if opts.skinOff then K.Options.Write("Skins", "legacy.enabled", false) end
 	K.Modules.Enable("Skins")
 	S.LoadAddOn(env, "Blizzard_LegacySystem")
-	for _, frame in ipairs(parts.show) do S.Show(frame) end
-	env.RunTimers()
-	W.Settle(env)
-	return env, K, env.LegacySystemFrame
+	local frame = env.LegacySystemFrame
+	if opts.closedInCombat then
+		env.SetCombat(true)
+		ShowWindow(env, parts)
+		Check(not K.Skin.IsSkinned(frame, "Window"), style .. ": opened in combat, the Legacy skin waits for combat to end")
+		frame:Hide()
+		env.SetCombat(false)
+		W.Settle(env)
+		Check(K.Skin.IsSkinned(frame, "Window") and not frame:IsShown(), style .. ": closed before combat ends, the skin applies while the window is hidden")
+	end
+	ShowWindow(env, parts)
+	return env, K, frame
 end
 
 -- PageArea(frame) -> points across the window's page area, clear of its rim.
@@ -149,12 +185,25 @@ local function Rim(K, frame)
 	return select(2, Behind(Glass(K, frame), x, y))
 end
 
+-- FirstShow(K, frame, label) checks, while the reward track shows, that every texture KstyleUI drew on the window's
+-- backdrop and every milestone gem has a valid rect.
+local function FirstShow(K, frame, label)
+	local backdrop = #Undrawn(K.Skin.Parts(frame).backdrop, {})
+	Check(backdrop == 0, label .. ": " .. backdrop .. " of the backdrop's shown textures have no valid rect on show")
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card)
+		Check(gem ~= nil, label .. ": the " .. card.level .. " milestone shows its gem on the reward track")
+		Check(gem == nil or gem:IsRectValid(), label .. ": the " .. card.level .. " milestone's gem has no valid rect on show")
+	end
+end
+
 for _, style in ipairs({ "medallions", "frames" }) do
 	local env, K, frame = Open(style)
 	local label = "legacy (" .. style .. ")"
 	local track = frame.RewardTrackPage
 	local cards = track.LegacyRewardProgressFrame:GetElements()
 
+	FirstShow(K, frame, label)
 	Opaque(K, frame, label)
 	local rim = Rim(K, frame)
 	K.Options.Write("Widgets", "panelOpacity", 0.5)
@@ -215,14 +264,52 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	W.Settle(env)
 	Opaque(K, frame, label .. " on the Tree page")
 
-	local undrawn = Undrawn(K.Skin.Parts(frame).backdrop, {})
-	for _, card in ipairs(cards) do
-		local gem = Gem(K, card)
-		if gem and not gem:IsRectValid() then undrawn[#undrawn + 1] = gem end
-	end
-	Check(#undrawn == 0, label .. ": " .. #undrawn .. " of KstyleUI's shown textures have no valid rect on first show")
+	Check(#Undrawn(K.Skin.Parts(frame).backdrop, {}) == 0, label .. ": KstyleUI's backdrop draws on the Tree page")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end
+
+-- Opened in combat and closed before it ends, the skin applies while the window is hidden; opened again, the solid
+-- panel and the gems draw and every number still reads (DC-20261207-19 review).
+for _, style in ipairs({ "medallions", "frames" }) do
+	local env, K, frame = Open(style, { closedInCombat = true })
+	local label = "legacy (" .. style .. ") opened again after a skin applied while hidden"
+	FirstShow(K, frame, label)
+	Opaque(K, frame, label)
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card)
+		if gem then
+			local gr, gg, gb = gem:GetVertexColor()
+			local ratio = Contrast(TextColor(card.Level), { gr, gg, gb })
+			Check(ratio >= READABLE, label .. ": the " .. card.level .. " milestone number reads at " .. string.format("%.2f", ratio) .. ":1 on its gem")
+		end
+	end
+	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+-- A card whose text colour turns secret: the hook never compares the secret and puts KstyleUI's colours back.
+local function SecretColoursCheck()
+	local label = "legacy with secret text colours"
+	local opened, env, K, frame = pcall(Open, "medallions", { secretColours = true })
+	if not opened then
+		Check(false, label .. ": the window opens and Blizzard refreshes its cards without an error, got " .. tostring(env))
+		return
+	end
+	local cards = frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()
+	local ok, err = pcall(function()
+		for _, card in ipairs(cards) do card:Refresh(POINTS, POINTS, false) end
+	end)
+	Check(ok, label .. ": Blizzard's refresh runs without an error, got " .. tostring(err))
+	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+	for _, card in ipairs(cards) do
+		local earned = card.level <= POINTS
+		for _, pair in ipairs({ { card.Level, earned and "plaqueFill" or "white" }, { card.RewardName, earned and "textEmphasis" or "labelMuted" } }) do
+			local r, g, b = pair[1]:GetTextColor()
+			local wr, wg, wb = K.Widgets.Rgba(pair[2])
+			Check(not env.issecretvalue(r) and W.Near(r, wr) and W.Near(g, wg) and W.Near(b, wb), label .. ": the " .. card.level .. " card's text takes " .. pair[2] .. " again")
+		end
+	end
+end
+SecretColoursCheck()
 
 do
 	local env, K, frame = Open("medallions", { skinOff = true })
