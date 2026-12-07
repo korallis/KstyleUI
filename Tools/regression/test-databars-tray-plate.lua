@@ -1,4 +1,4 @@
--- test-databars-tray-plate.lua: the bare dock's centre readouts under the Medallions cooldown tray (DC-20261207-9). Before the tray stands the clock wears the black scrim and no plate is built. While Setup.Layouts says the tray stands (TrayChanged), one forged plate (Plate.lua: trayPlate in three BACKGROUND pieces on the strip's frame, the right end mirrored) runs from the first centre readout to the last, 3 units out, with pointed ends half its height wide. It fills the band the dock gives its readouts: its top on the experience line's foot and its foot on the clock's. The centre readouts drop their scrims, every side readout keeps its own, the plate clears the side readouts and the caption, also with near-equal sides on lines just wide enough for the clock (review finding 2), and every piece draws on first show. A second centre readout shares the one plate, and a Spacer alone in the centre stands on none. A clock that the widened caption pushed out comes back wearing the plate when the caption hides, with no full repaint (review finding 3). With the tray gone the plate hides and the scrims come back. The plated dock and Frames draw no tray plate, the plated dock, a Data bar switched off and a stopped strip do no work on TrayChanged.
+-- test-databars-tray-plate.lua: the bare dock's centre readouts under the Medallions cooldown tray (DC-20261207-9). Before the tray stands the clock wears the black scrim and no plate is built. While Setup.Layouts says the tray stands (TrayChanged), one forged plate (Plate.lua: trayPlate in three BACKGROUND pieces on the strip's frame, the right end mirrored) runs from the first centre readout to the last, 3 units out, with pointed ends half its height wide. It fills the band the dock gives its readouts: its top on the experience line's foot and its foot on the clock's. The centre readouts drop their scrims, every side readout keeps its own, the plate clears the side readouts and the caption, also with near-equal sides on lines just wide enough for the clock (review finding 2), and every piece draws on first show. A second centre readout shares the one plate, and a Spacer alone in the centre stands on none. A clock that the widened caption pushed out comes back wearing the plate when the caption hides, with no full repaint (review finding 3). With the tray gone the plate hides and the scrims come back. The plated dock and Frames draw no tray plate, the plated dock, the second strip, a Data bar switched off and a stopped strip do no work on TrayChanged.
 local D = dofile("Tools/regression/databars_env.lua")
 local Scene = dofile("Tools/render/scene.lua")
 local W = D.W
@@ -234,6 +234,19 @@ K.Options.Write("DataBars", "strip.plates", false)
 K.Options.Write("DataBars", "strip.second", true)
 settle()
 assert(view.bareDock and Worn(frame) == 3, "bare again with the second strip, the plate is back")
+-- Round 4: with the second strip on, a TrayChanged repaints only the bare dock, which wears the plate.
+local main, second = 0, 0
+ns.Strip.Paint = function(painting, ...)
+	if painting == view then main = main + 1 else second = second + 1 end
+	return Paint(painting, ...)
+end
+Layouts.SetTrayFramed(false)
+settle()
+assert(Worn(frame) == 0, "the tray gone, the dock's plate hides")
+Layouts.SetTrayFramed(true)
+settle()
+ns.Strip.Paint = Paint
+assert(Worn(frame) == 3 and main > 0 and second == 0, "a TrayChanged repaints the bare dock and not the second strip, got " .. main .. " and " .. second)
 K.Options.Write("DataBars", "strip.enabled", false)
 settle()
 painted = 0
