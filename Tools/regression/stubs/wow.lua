@@ -911,12 +911,13 @@ function Object:GetNumChildren() return #self._kids end
 function Object:GetNumRegions() return #self._regions end
 
 -- A button draws its label in one of its state fonts, over any font set on the label itself: the disabled font while
--- disabled, the highlight font while the pointer is over it, else the normal font (a template's DisabledFont,
--- HighlightFont and NormalFont, as MainMenuFrameTemplates.xml:13-15 gives the game menu's buttons). The client swaps
--- it as the state changes. Whether it does so before or after the button's own scripts is not measured, so the
--- stand-in swaps it after them, and a script that sets the label's font back cannot pass for a fix. The client swaps it
--- inside the button, not through the label's Lua method, so a hook on that method does not run. A frame with no state
--- font is left alone without a call, so the call logs other tests read do not change.
+-- disabled, the highlight font while the pointer is over it or its highlight is locked, else the normal font (a
+-- template's DisabledFont, HighlightFont and NormalFont, UI.xsd ButtonType; MainMenuFrameTemplates.xml:13-15 gives the game menu's buttons). The client swaps it as the state changes.
+-- Whether it does so before or after the button's own scripts is not measured, so the stand-in swaps it after them, and
+-- a script that sets the label's font back cannot pass for a fix. The client swaps it inside the button, not through
+-- the label's Lua method, so by default a hook on that method does not run; Stubs.NewEnv({ stateFontHooks = true })
+-- runs it, the other rule, until a client measures which one holds. A button with no font for its state leaves the
+-- label alone without a call, so the call logs other tests read do not change.
 local function stateFont(self, field)
 	local stored = self._state[field]
 	return stored and stored[1]
@@ -931,19 +932,21 @@ local function copyStored(to, from, field)
 	to._state[field] = stored and pack(unpack(stored, 1, stored.n)) or nil
 end
 
-local function showStateFont(self, over)
+local function showStateFont(self)
 	local font
 	if self._enabled == false then
 		font = stateFont(self, "DisabledFontObject")
-	elseif over then
+	elseif self._pointerOver or self._highlightLocked then
 		font = stateFont(self, "HighlightFontObject")
 	end
 	font = font or stateFont(self, "NormalFontObject")
-	if not font then
+	local text = font and self:GetFontString()
+	if not text then
 		return
 	end
-	local text = self:GetFontString()
-	if text then
+	if self._env._stateFontHooks then
+		text:SetFontObject(font)
+	else
 		getmetatable(text).__index(text, "SetFontObject")(text, font)
 	end
 end
@@ -959,12 +962,38 @@ local function setEnabled(self, enabled)
 	if script then
 		script(self)
 	end
-	showStateFont(self, false)
+	showStateFont(self)
 end
 function Object:Enable() setEnabled(self, true) end
 function Object:Disable() setEnabled(self, false) end
 function Object:SetEnabled(enabled) setEnabled(self, enabled) end
-function Object:IsEnabled() return self._enabled end
+-- Forever answers IsEnabled with a secret while the button has the ButtonState secret aspect
+-- (SimpleButtonAPIDocumentation.lua:259, SecretReturnsForAspect); a test sets button._secretButtonState to model it.
+function Object:IsEnabled()
+	if self._secretButtonState then
+		return newSecret(self._enabled)
+	end
+	return self._enabled
+end
+
+-- LockHighlight holds a button in its highlight state, and its label in the highlight font, until UnlockHighlight.
+-- IsHighlightLocked answers whether it is held.
+function Object:IsHighlightLocked() return self._highlightLocked == true end
+function Object:LockHighlight()
+	self._highlightLocked = true
+	showStateFont(self)
+end
+function Object:UnlockHighlight()
+	self._highlightLocked = nil
+	showStateFont(self)
+end
+
+-- SetButtonState("PUSHED") presses a button and "NORMAL" releases it. A pressed button keeps the font of its pointer
+-- state: no template names a pushed font.
+function Object:SetButtonState(...)
+	self._state.ButtonState = pack(...)
+	showStateFont(self)
+end
 
 -- The pointer is over a frame while a test sets frame._mouseOver.
 function Object:IsMouseOver() return self._mouseOver == true end
@@ -1895,7 +1924,8 @@ Stubs.TEST_DEFAULT_LOOK, Stubs.MEASURE_LOOK_LINES = TEST_DEFAULT_LOOK, MEASURE_L
 -- Stubs.NewEnv(opts) -> env. opts: width, height (physical pixels, default 1920x1080), uiScale (1), and size, the
 -- Appearance page's Interface size the addon starts at: 1 by default, so a unit is a whole number of pixels and a
 -- test can measure exact unit sizes; "default" keeps the size KstyleUI ships (Scale.DEFAULT_USER_SCALE). Load
--- applies it (load_files.lua).
+-- applies it (load_files.lua). stateFontHooks true runs a label's Lua hooks when its button swaps its state font
+-- (showStateFont above).
 function Stubs.NewEnv(opts)
 	opts = opts or {}
 	local width, height, uiScale = opts.width or 1920, opts.height or 1080, opts.uiScale or 1
@@ -1911,6 +1941,7 @@ function Stubs.NewEnv(opts)
 	end
 	env._combat = false
 	env._strict = opts.strict == true
+	env._stateFontHooks = opts.stateFontHooks == true
 	env._frames = {}
 	env._showScripts = shownScripts
 	local timers = {}
@@ -1937,9 +1968,10 @@ function Stubs.NewEnv(opts)
 		rawset(frame, "_sizeUnseen", true)
 	end
 
-	-- PointerOver(button, over) swaps the button's label into the state font for the pointer entering or leaving it.
+	-- PointerOver(button, over) moves the pointer onto or off the button, which swaps its label into the state font.
 	function env.PointerOver(button, over)
-		showStateFont(button, over)
+		button._pointerOver = over or nil
+		showStateFont(button)
 	end
 
 	-- CreateFont(name) makes a Font object, which SetFontObject and templates use.
@@ -2178,6 +2210,14 @@ function Stubs.NewEnv(opts)
 	end
 
 	env.Secret = newSecret
+
+	-- wipe(t) empties a table and answers it, as the game's table.wipe does.
+	function env.wipe(t)
+		for key in pairs(t) do
+			t[key] = nil
+		end
+		return t
+	end
 
 	-- type() sees through a secret, as in the game.
 	function env.type(value)
