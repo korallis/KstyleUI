@@ -72,7 +72,7 @@ Verification: `test-core-parity-round1`, `test-core-parity-round1-review` (the r
 | --- | --- |
 | `Geometry.lua` | `Layout.Geometry`: pure maths for anchors, rects, whole-pixel snapping, guides, resizing and rescaling |
 | `History.lua` | `Layout.History`: the undo and redo stacks |
-| `Rules.lua` | `Layout.Rules`: the shown rules, as Lua tests and as state-driver macro options |
+| `Rules.lua` | `Layout.Rules`: the shown rules, as Lua tests and as state-driver macro options; `HiddenDriver(rule)` gives the inverse options, which show a stand-in exactly while the rule hides its element (nil for `always` and `mouseover`), as the player frame's [clickable place](../../KstyleUI_UnitFrames/README.md#clickable-while-hidden) does |
 | `Watch.lua` | `Layout.Watch`: what the shown rules and opacities read from the game (combat, a target, the group, a mount and the pointer), the events and hover poll that keep it current while a running element needs them, and the mouseover hooks. `Layout.lua` binds it to its registry and appliers at load (`Watch.Bind`) |
 | `Layout.lua` | The registry, per-profile settings, applying (geometry, secure drivers, visibility and opacity), sessions, undo, and Layout Mode's own settings page |
 | `Mode.lua` | `Layout.Mode`: Layout Mode's screen: plates, handles, guides, the grid, the story slot's outline, the keyboard and the toolbar. The story slot's label and hint stand on their own glass card at its top; the card hides while a mover plate covers any of it, so a plate's label is never written over and the guidance never hides half under a plate. |

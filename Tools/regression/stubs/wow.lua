@@ -1143,6 +1143,16 @@ function Object:GetTextInsets()
 	return 0, 0, 0, 0
 end
 
+-- A frame takes clicks over its own rect until SetHitRectInsets moves the edges: the client answers 0, 0, 0, 0 before
+-- then (SimpleFrameAPIDocumentation.lua: four uiUnits, none nilable).
+function Object:GetHitRectInsets()
+	local stored = self._state.HitRectInsets
+	if stored then
+		return unpack(stored, 1, stored.n)
+	end
+	return 0, 0, 0, 0
+end
+
 for name in pairs(Object) do
 	assert(METHODS[name], "stub method " .. name .. " is not a Forever widget method")
 end

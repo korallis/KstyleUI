@@ -2959,6 +2959,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `cleanLowRing` | toggle | `true` | `true` or `false` | Clean player danger ring | A smooth ring on you, a still red rim on enemies. Off restores every portrait's smoky pulse. |
 | `edit` | dropdown | `"player"` | `"player"` Player, `"target"` Target, `"targettarget"` Target of target, `"focus"` Focus, `"focustarget"` Focus target, `"pet"` Pet, `"boss"` Boss | Frame to customise | Pick a frame to show its settings below. |
 | `player.enabled` | toggle | `true` | `true` or `false` | Show this frame | Turn this frame off to leave its unit without a KstyleUI frame. |
+| `player.clickHidden` | toggle | `false` | `true` or `false` | Clickable while hidden | While Panels or its Shown rule hides this frame, a left click on its place still targets you. |
 | `player.style` | dropdown | `"column"` | `"column"` Standard, `"plate"` Plate | Style | Medallions: Standard, the slab. Frames: Column or Vitals line. Plate: a panel. |
 | `player.portrait` | toggle | `true` | `true` or `false` | Portrait | Shows a portrait beside the bars. |
 | `player.portraitStyle` | dropdown | `"portrait"` | `"portrait"` Character portrait, `"class"` Class icon | Portrait style | A 2D character portrait or the unit's class icon. |

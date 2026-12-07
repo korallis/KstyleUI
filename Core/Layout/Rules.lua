@@ -1,4 +1,4 @@
--- Rules.lua: the shown rules (including mounted and combined ones) and opacities every Layout element takes, as Lua tests and as secure state-driver macro options.
+-- Rules.lua: the shown rules (including mounted and combined ones) and opacities every Layout element takes, as Lua tests and as secure state-driver macro options, and the inverse options a stand-in follows to show exactly while a rule hides its element.
 local _, ns = ...
 
 local Layout = ns.Layout or {}
@@ -38,6 +38,13 @@ end
 
 function Rules.Driver(rule)
 	return DRIVERS[rule]
+end
+
+local SWAP = { show = "hide", hide = "show" }
+
+function Rules.HiddenDriver(rule)
+	local driver = DRIVERS[rule]
+	return driver and (driver:gsub("%a+", SWAP))
 end
 
 function Rules.Visible(rule, combat, target, group, mounted)
