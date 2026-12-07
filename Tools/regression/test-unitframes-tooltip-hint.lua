@@ -75,8 +75,30 @@ expectUnitOnly(target, "switching back to Always while hovered")
 W.Leave(target.button)
 noErrors("the unit tooltip setting")
 
--- A missing tooltip API or frame skips the tooltip and nothing else: no Lua error, and the hover highlight still lights
--- and clears, in and out of combat, with the unit tooltip on Always.
+-- In combat the game blocks anchoring a protected frame. U.Lockdown marks the unit buttons protected and records any such
+-- call, so the checks below that nothing was blocked cannot pass on a silent model.
+U.Lockdown(env, ns)
+local function nothingBlocked(where)
+	assert(#env._blockedAnchors == 0, where .. ": the game blocks " .. tostring(env._blockedAnchors[1]))
+end
+env.SetCombat(true)
+player.button:SetSize(player.button:GetSize())
+local recorded = table.concat(env._blockedAnchors, " ")
+assert(recorded == "Button:SetSize", "in combat the model records anchoring a protected unit button: " .. recorded)
+env._blockedAnchors = {}
+
+-- Hovered in combat with Always on, the tooltip shows the unit without the hint, refreshes, and the game blocks nothing.
+W.Enter(player.button)
+expectUnitOnly(player, "hovered in combat")
+U.TooltipTick(env)
+expectUnitOnly(player, "refreshed in combat")
+W.Leave(player.button)
+nothingBlocked("hovering in combat")
+env.SetCombat(false)
+noErrors("hovering in combat")
+
+-- A missing tooltip API or frame skips the tooltip and nothing else: no Lua error, nothing the game blocks, and the
+-- hover highlight still lights and clears, in and out of combat, with the unit tooltip on Always.
 local tip = env.GameTooltip
 local MISSING = {
 	{ env, "GameTooltip", "GameTooltip" },
@@ -98,6 +120,7 @@ for _, missing in ipairs(MISSING) do
 		U.TooltipTick(env)
 		W.Leave(player.button)
 		assert(not player.edge:IsShown(), where .. ": leaving clears the highlight")
+		nothingBlocked(where)
 		noErrors(where)
 	end
 	holder[key] = kept
