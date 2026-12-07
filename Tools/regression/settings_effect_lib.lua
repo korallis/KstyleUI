@@ -102,10 +102,20 @@ local function Animations(env, object, labels)
 	return concat(parts, ";")
 end
 
+-- Effect.GameAnchors, when a test sets it, reads each anchor as the game resolves it: an omitted or nil offset is 0 and
+-- an omitted relative point is the point itself, so SetPoint("TOP", frame, "TOP") and the same anchor replayed from
+-- the stub's GetPoint as SetPoint("TOP", frame, "TOP", nil, nil) read alike, as they draw alike. Off by default.
+Effect.GameAnchors = false
+
+local function Anchor(point)
+	if not Effect.GameAnchors or type(point[2]) == "number" then return point end
+	return { n = 5, point[1], point[2], point[3] or point[1], point[4] or 0, point[5] or 0 }
+end
+
 -- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
 local function Line(env, object, labels)
 	local points = {}
-	for i, point in ipairs(object._points) do points[i] = Value(env, point, labels, 1) end
+	for i, point in ipairs(object._points) do points[i] = Value(env, Anchor(point), labels, 1) end
 	local text = object._type == "FontString"
 	local parts = {
 		Label(object, labels),
