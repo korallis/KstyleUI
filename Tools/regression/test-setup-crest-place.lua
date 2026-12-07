@@ -106,7 +106,7 @@ end
 
 -- 3. DPS picked again puts a moved free crest back at DPS's own place.
 do
-	local env, K, ns = New()
+	local env, K = New()
 	Pick(env, K, "DPS")
 	K.Options.Write("Crest", "placement", "free")
 	Settle(env)
@@ -116,7 +116,8 @@ do
 	Pick(env, K, "DPS")
 	local _, back = K.Layout.Rect(CREST_KEY)
 	assert(Near(back, home) and not Saved(K), string.format("DPS picked again: the crest is back at DPS's place, %.2f against %.2f", back, home))
-	assert(math.abs(select(1, Off(K, 0))) < 1, "DPS picked again: the crest is centred")
+	local dx = Off(K, 0)
+	assert(Near(dx, 0), "DPS picked again: the crest is centred")
 	Clean(env, K, "DPS picked again")
 	print("DPS picked again puts a moved free crest back at its place")
 end
