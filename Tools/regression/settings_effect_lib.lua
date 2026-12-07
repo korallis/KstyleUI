@@ -125,19 +125,20 @@ end
 
 local kept = setmetatable({}, { __mode = "k" })
 
--- Snapshot(env, observe) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars a stub
--- keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
-function Effect.Snapshot(env, observe)
+-- Snapshot(env, observe, unseen) -> { lines = { [line] = count } } over every visible frame and region but those
+-- unseen(env, object) names, plus the CVars a stub keeps in env._cvars, the lines observe(env) returns for effects no
+-- frame shows, and the rounds Keep kept.
+function Effect.Snapshot(env, observe, unseen)
 	local lines, labels = {}, {}
 	local function add(line)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() then
+		if frame:IsVisible() and not (unseen and unseen(env, frame)) then
 			add(Line(env, frame, labels))
 			for _, region in ipairs(frame._regions) do
-				if region._shown then add(Line(env, region, labels)) end
+				if region._shown and not (unseen and unseen(env, region)) then add(Line(env, region, labels)) end
 			end
 		end
 	end
@@ -310,7 +311,7 @@ local function Settle(env, K, spec)
 end
 
 local function Look(env, spec)
-	return Effect.Snapshot(env, spec.observe)
+	return Effect.Snapshot(env, spec.observe, spec.unseen)
 end
 
 -- Judge(spec) -> result: the row verdicts of one family in one context. spec fields:
@@ -323,6 +324,8 @@ end
 --   extra    optional (key, row, current) -> more values to try, such as the other HUD style's default; each is
 --            written even when it equals the stored value, because the frames may draw something else for it
 --   observe  optional (env) -> lines for effects no frame shows, such as a global the module sets
+--   unseen   optional (env, object) -> true for a shown frame or region the player cannot see, such as one under a
+--            frame faded to alpha 0; snapshots leave it out, so a difference inside it is not one the player sees
 --   combat   true for rows that move secure frames: the first value is written in combat lockdown, must raise
 --            nothing, and must reach the out-of-combat result once combat ends
 --   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
