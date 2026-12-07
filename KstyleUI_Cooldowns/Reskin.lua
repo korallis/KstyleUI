@@ -68,6 +68,64 @@ local function Reverse(bar, reverse)
 	end
 end
 
+local DIM_COLOURS = { "ITEM_NOT_USABLE_COLOR", "ITEM_NOT_ENOUGH_MANA_COLOR" }
+
+local function Dimmed(r, g, b)
+	local constants = CooldownViewerConstants
+	if type(constants) ~= "table" or ns.IsSecret(r) or ns.IsSecret(g) or ns.IsSecret(b) then return false end
+	for _, key in ipairs(DIM_COLOURS) do
+		local colour = constants[key]
+		if type(colour) == "table" and colour.r == r and colour.g == g and colour.b == b then return true end
+	end
+	return false
+end
+
+local function Redim(icon, state)
+	state.busy, state.undimmed = true, nil
+	icon:SetVertexColor(state.r, state.g, state.b, state.a)
+	state.busy = nil
+end
+
+local function Undim(icon, group, state)
+	local usable = type(CooldownViewerConstants) == "table" and CooldownViewerConstants.ITEM_USABLE_COLOR
+	if active[group] and not Settings.current[group].usable and type(usable) == "table" and Dimmed(state.r, state.g, state.b) then
+		state.busy, state.undimmed = true, true
+		icon:SetVertexColor(usable.r, usable.g, usable.b, usable.a)
+		state.busy = nil
+	elseif state.undimmed then
+		Redim(icon, state)
+	end
+end
+
+local function WatchColour(icon, group)
+	local side = K.Safe.Side(icon)
+	local state = side.vertexColour
+	if not state then
+		local r, g, b, a = icon:GetVertexColor()
+		state = { r = r, g = g, b = b, a = a }
+		side.vertexColour = state
+		hooksecurefunc(icon, "SetVertexColor", function(texture, red, green, blue, alpha)
+			if state.busy then return end
+			state.r, state.g, state.b, state.a, state.undimmed = red, green, blue, alpha, nil
+			Undim(texture, group, state)
+		end)
+	end
+	Undim(icon, group, state)
+end
+
+local function GcdOnly(item)
+	local onGCD = item.isOnGCD
+	return not ns.IsSecret(onGCD) and onGCD == true and item.cooldownShowSwipe == true and item.cooldownUseAuraDisplayTime ~= true
+end
+
+local function GcdAndProc(item)
+	local group = watchedItems[item]
+	if not (active[group] and Settings.COOLDOWN_GROUPS[group]) then return end
+	local cfg = Settings.current[group]
+	Fade(item.Cooldown, cfg.gcd or not GcdOnly(item))
+	Fade(item.SpellActivationAlert, cfg.procGlow)
+end
+
 local function Native(text, item, moved, x, y)
 	if type(text) ~= "table" or type(text.GetPoint) ~= "function" or not Widgets.MayMove(item) then return false end
 	local side = K.Safe.Side(text)
@@ -180,6 +238,15 @@ local function Toggle(cooldown, group, method, key, off, native)
 	state.disabled = disabled
 end
 
+local function Release(region, method)
+	local state = type(region) == "table" and K.Safe.Side(region)[method]
+	if state and state.disabled then
+		state.busy, state.disabled = true, nil
+		region[method](region, state.native)
+		state.busy = nil
+	end
+end
+
 local function SkinIcon(group, item)
 	local cfg, current, rule = Settings.current[group], Settings.current, Rules.ForSpell(Spell(item))
 	local scale = ItemScale(item)
@@ -239,6 +306,11 @@ local function SkinIcon(group, item)
 	Text(applications, current.countFont, cfg.countSize / scale, current.countOutline, nil, shown)
 	Native(applications, item, x ~= 0 or y ~= 0, x, y)
 	if group == "buffs" then Reskin.Buff(item) end
+	if Settings.COOLDOWN_GROUPS[group] and IsTexture(icon) then
+		Toggle(icon, group, "SetDesaturated", "desaturate", false, type(icon.IsDesaturated) == "function" and icon:IsDesaturated())
+		WatchColour(icon, group)
+		GcdAndProc(item)
+	end
 end
 
 local function SkinBar(item)
@@ -288,6 +360,9 @@ function Reskin.Item(group, item)
 	if not watchedItems[item] then
 		for _, method in ipairs({ "SetScale", "OnCooldownIDSet", "SetBarContent" }) do
 			if type(item[method]) == "function" then hooksecurefunc(item, method, Reskinned) end
+		end
+		for _, method in ipairs({ "RefreshSpellCooldownInfo", "RefreshOverlayGlow" }) do
+			if type(item[method]) == "function" then hooksecurefunc(item, method, GcdAndProc) end
 		end
 	end
 	watchedItems[item] = group
@@ -369,12 +444,12 @@ local function Restore(_, item)
 		Fade(bar.Duration, true)
 		Reverse(bar, false)
 	end
-	local state = type(cooldown) == "table" and K.Safe.Side(cooldown).SetDrawEdge
-	if state and state.disabled then
-		state.busy, state.disabled = true, nil
-		cooldown:SetDrawEdge(state.native)
-		state.busy = nil
-	end
+	Release(cooldown, "SetDrawEdge")
+	Release(item.Icon, "SetDesaturated")
+	local colour = IsTexture(item.Icon) and K.Safe.Side(item.Icon).vertexColour
+	if colour and colour.undimmed then Redim(item.Icon, colour) end
+	Fade(cooldown, true)
+	Fade(item.SpellActivationAlert, true)
 end
 
 function Reskin.Stop()
