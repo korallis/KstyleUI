@@ -24,6 +24,8 @@ Settings.AURA_GROUPS = { buffs = true, bars = true }
 Settings.GROUPS = GROUPS
 Settings.ICON_GROUPS = ICON_GROUPS
 Settings.COOLDOWN_GROUPS = COOLDOWN_GROUPS
+local ROW_PLACE_KEYS = { ["essential.centreGap"] = "essential", ["essential.size"] = "essential", ["essential.spacing"] = "essential", ["utility.size"] = "utility", ["utility.spacing"] = "utility", ["utility.columns"] = "utility" }
+Settings.ROW_PLACE_KEYS = ROW_PLACE_KEYS
 
 local ICON_RANGE = {
 	size = { 16, 64, 0.1 },
@@ -331,13 +333,16 @@ function Settings.Schema()
 
 	local function IconRows(schema, group, title)
 		Add(schema, { type = "header", label = title })
-		local gridMirrorOnly = COOLDOWN_GROUPS[group] and group
-		Add(schema, Slider(group, "size", L["Icon size"], L["The width and height of each icon."], ICON_RANGE), gridMirrorOnly)
+		local function GridMirrorOnly(key, capped)
+			if ROW_PLACE_KEYS[group .. "." .. key] or capped and not COOLDOWN_GROUPS[group] then return nil end
+			return group
+		end
+		Add(schema, Slider(group, "size", L["Icon size"], L["The width and height of each icon."], ICON_RANGE), GridMirrorOnly("size", true))
 		Add(schema, Slider(group, "iconZoom", L["Icon zoom"], L["How much of the icon's edge is cropped."], ICON_RANGE))
-		Add(schema, Slider(group, "spacing", L["Spacing"], L["The gap between icons."], ICON_RANGE), group)
+		Add(schema, Slider(group, "spacing", L["Spacing"], L["The gap between icons."], ICON_RANGE), GridMirrorOnly("spacing"))
 		local perRow = COOLDOWN_GROUPS[group] and L["How many icons fit on one row."] or L["How many icons fit on one row. Point at the +N chip beside it to list the rest."]
-		Add(schema, Slider(group, "columns", L["Icons per row"], perRow, ICON_RANGE), gridMirrorOnly)
-		Add(schema, Slider(group, "rows", L["Rows"], L["How many rows the group may use."], ICON_RANGE), gridMirrorOnly)
+		Add(schema, Slider(group, "columns", L["Icons per row"], perRow, ICON_RANGE), GridMirrorOnly("columns", true))
+		Add(schema, Slider(group, "rows", L["Rows"], L["How many rows the group may use."], ICON_RANGE), GridMirrorOnly("rows", true))
 		Add(schema, { type = "dropdown", key = group .. ".growth", label = L["Growth"], help = L["Where a short row starts."], options = GROWTH_OPTIONS }, group)
 		Add(schema, { type = "dropdown", key = group .. ".wrap", label = L["Wrap"], help = L["Whether extra rows go below or above the first."], options = WRAP_OPTIONS }, group)
 		if group == "essential" then
