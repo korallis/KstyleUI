@@ -62,7 +62,7 @@ local BAR_RANGE = {
 	lineWidth = { 1, 10, 1 },
 	shadeAlpha = { 0.05, 0.95, 0.05 },
 }
-local ICON_FLAGS = { "timer", "gcd", "desaturate", "usable", "readyGlow", "procGlow", "inactive", "showCount", "swipe", "edge", "vertical", "hideZero", "countOnly", "overflow", "numbersOnly", "keepPlace", "itemCount", "hideMissing", "trinkets", "keybind", "pressMirror", "itemQuality" }
+local ICON_FLAGS = { "timer", "gcd", "desaturate", "usable", "readyGlow", "procGlow", "inactive", "showCount", "swipe", "edge", "vertical", "hideZero", "countOnly", "overflow", "numbersOnly", "keepPlace", "itemCount", "hideMissing", "trinkets", "keybind", "pressMirror", "itemQuality", "debuffTimers" }
 local RULES = { "hideCooling", "hideReady", "hideUnusable", "spent", "fade", "grey", "colour", "reverse", "noSwipe", "tint", "noGcd", "noCount", "noEdge", "noCost", "glow", "range", "hide", "shift", "missing", "count", "timerColour", "activeGlow", "decimals", "names", "chargeSwipe", "chargeTimer", "threshold", "form", "swing", "swingGlow", "sound", "talent", "cdBars", "group" }
 Settings.RULES = RULES
 local POSITION = { [""] = true, CENTER = true, TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
@@ -122,6 +122,7 @@ local function IconDefaults(size, timerSize, countSize, cooldown, spacing, colum
 		out.hideZero, out.countOnly, out.overflow = false, false, false
 		out.itemCount, out.hideMissing, out.trinkets = true, false, false
 		out.keybind, out.keybindX, out.keybindY, out.pressMirror, out.itemQuality = false, 0, 0, false, false
+		out.debuffTimers = true
 	else
 		out.inactive, out.inactiveShade, out.keepPlace = false, "", false
 	end
@@ -374,6 +375,7 @@ function Settings.Schema()
 			Add(schema, Slider(group, "keybindY", L["Keybind vertical offset"], L["Moves the keybind down or up."], ICON_RANGE), group)
 			Add(schema, Toggle(group, "pressMirror", L["Mirror key presses"], L["Show a KstyleUI action button's press on its spell's icon."]), group)
 			Add(schema, Toggle(group, "gcd", L["Global cooldown"], L["Sweep every icon during the global cooldown."]))
+			Add(schema, Toggle(group, "debuffTimers", L["Debuff timers"], L["While a spell is not cooling, show the time left on your own debuff from it on your target."]), group)
 			Add(schema, Toggle(group, "edge", L["Cooldown edge"], L["Show the bright line that sweeps around a cooling icon."]))
 			Add(schema, Toggle(group, "desaturate", L["Grey while cooling"], L["Show an icon in grey while its spell is on cooldown."]))
 			Add(schema, Toggle(group, "usable", L["Dim unusable"], L["Dim an icon while you cannot cast its spell."]))

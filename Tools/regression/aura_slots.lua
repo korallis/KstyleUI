@@ -19,7 +19,8 @@
 --   Slots.Readings(env)                                  -- C_UnitAuras.GetUnitAuraBySpellID answers from the slots' auras
 --   Slots.Deliver(env, "party2", { { id = 10060, start = env._now, duration = 30 } })   -- Set, then UNIT_AURA as the client fires it
 --
--- SetAuraSlotEnabled(key, false) stops a slot reading auras. SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
+-- SetAuraSlotEnabled(key, false) stops a slot reading auras; SetAuraSlotCandidateFilters(key, filters) replaces its
+-- candidate filters and reads the unit's auras again (Blizzard_CustomAuraContainer.lua:470-478). SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
 -- { start, finish } duration (an aura's start and duration, seconds); AddItemEnchantment's button shows the enchant
 -- Slots.Enchant gives its slot, as Blizzard_CustomAuraContainer.lua:488-507 does. A slot or group sorted by
 -- AuraInstanceIDOnly, Reverse takes the newest matching aura first (the last in the unit's list); AddAuraGroup makes
@@ -311,6 +312,11 @@ function Slots.Install(env)
 		function c.UpdateAllAuras(self) Slots.Feed(env, self) end
 		function c.SetAuraSlotEnabled(self, key, on)
 			self._slots[key].disabled = not on
+			Slots.Feed(env, self)
+		end
+		function c.SetAuraSlotCandidateFilters(self, key, candidates)
+			assert(self._slots[key], "aura slot '" .. tostring(key) .. "' does not exist")
+			self._slots[key].candidates = candidates
 			Slots.Feed(env, self)
 		end
 		function c.AddAuraSlot(self, key, filter, options)

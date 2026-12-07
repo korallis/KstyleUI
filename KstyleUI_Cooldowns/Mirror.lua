@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local K = KstyleUI
-local Settings, Data, Path, Row, BarRow, Style, Viewers, Auras, Reskin, Rules, Grid, Focus, Keys, Tray, Lineup, Refresh = ns.Settings, ns.Data, ns.Path, ns.Row, ns.BarRow, ns.Style, ns.Viewers, ns.Auras, ns.Reskin, ns.Rules, ns.Grid, ns.Focus, ns.Keys, ns.Tray, ns.Lineup, ns.Refresh
+local Settings, Data, Path, Row, BarRow, Style, Viewers, Auras, Reskin, Rules, Grid, Focus, Keys, Tray, Lineup, Refresh, Uptime = ns.Settings, ns.Data, ns.Path, ns.Row, ns.BarRow, ns.Style, ns.Viewers, ns.Auras, ns.Reskin, ns.Rules, ns.Grid, ns.Focus, ns.Keys, ns.Tray, ns.Lineup, ns.Refresh, ns.Uptime
 
 local Mirror = {}
 ns.Mirror = Mirror
@@ -608,6 +608,7 @@ local function Build(group)
 	else
 		row = Row.New(K.Scale.Root(), group, Settings.current[group])
 		row.hush = COOLDOWN_GROUPS[group] and Refresh.Hush or nil
+		row.look = COOLDOWN_GROUPS[group] and Uptime.Look or nil
 	end
 	rows[group] = row
 	lists[group], scratch[group], shown[group], row.blank = {}, {}, {}, {}
@@ -979,6 +980,7 @@ function Mirror.Start()
 	viewerOff = Path.ViewerOff()
 	retries = 0
 	Refresh.Start(Fail, Live, EachCooldownIcon)
+	Uptime.Start(Live)
 	auraOwed = false
 	local mirrored, aurasMirrored = false, false
 	for _, group in ipairs(GROUPS) do
@@ -1025,6 +1027,7 @@ function Mirror.Stop()
 	running = false
 	pending = false
 	Refresh.Stop()
+	Uptime.Stop()
 	auraUnits, aurasFrozen = nil, false
 	K.Widgets.OnActionPress(nil)
 	K.Widgets.OnActionKeys(nil)

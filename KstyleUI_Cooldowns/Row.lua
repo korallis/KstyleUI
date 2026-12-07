@@ -94,16 +94,19 @@ function Row:Recharge(icon, dress)
 	if (icon.rechargeNumbers or false) == numbers and not (numbers and dress) then return end
 	icon.rechargeNumbers = numbers
 	charge:SetHideCountdownNumbers(not numbers)
-	local text = numbers and charge:GetCountdownFontString()
-	if text then
-		local current = ns.Settings.current
-		Style.Font(text, current.timerFont, cfg.timerSize, current.timerOutline, self.group ~= "essential" and "timer" or nil)
-		Widgets.TextColor(text, "slotNumber")
-		Style.TextColour(text, rule.timerColour, "slotNumber")
-		text:ClearAllPoints()
-		text:SetPoint("CENTER", icon.countdown, "CENTER")
-		Countdown(charge, self.group, rule)
-	end
+	if numbers then self:StyleTimer(charge, icon) end
+end
+
+function Row:StyleTimer(cooldown, icon)
+	local text = cooldown:GetCountdownFontString()
+	if not text then return end
+	local current, rule = ns.Settings.current, icon.rule or EMPTY
+	Style.Font(text, current.timerFont, self.cfg.timerSize, current.timerOutline, self.group ~= "essential" and "timer" or nil)
+	Widgets.TextColor(text, "slotNumber")
+	Style.TextColour(text, rule.timerColour, "slotNumber")
+	text:ClearAllPoints()
+	text:SetPoint("CENTER", icon.countdown, "CENTER")
+	Countdown(cooldown, self.group, rule)
 end
 
 function Row:Look(icon)
@@ -142,6 +145,7 @@ function Row:Look(icon)
 	end
 	icon:StyleCooldown()
 	self:Recharge(icon, true)
+	if self.look then self.look(self, icon) end
 	if not cooldowns then
 		icon.inactiveShade = rule.grey and "grey" or rule.colour and "colour" or cfg.inactiveShade
 		icon:Paint()
@@ -377,6 +381,7 @@ end
 function Row:Restyle()
 	for _, icon in ipairs(self.icons) do
 		icon:Restyle()
+		if self.look then self.look(self, icon) end
 	end
 	self:Place()
 end

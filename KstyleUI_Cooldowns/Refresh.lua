@@ -1,7 +1,7 @@
 -- Refresh.lua: what each mirrored cooldown icon shows, read from its spell or item: the texture, the sweep and whether it is cooling (proven by the cooldown event, carried across a list change, or its own sweep when it leaves out the global cooldown), an item timer it cannot read keeping it out of an Only while cooling row, charges and counts, usability, the proc and ready glows (only in combat when asked), crafted quality, its keybind, the range tint and the swing rules; a read that fails hands the group to the reskin.
 local _, ns = ...
 
-local Settings, Data, Row, Style, Rules, Keys = ns.Settings, ns.Data, ns.Row, ns.Style, ns.Rules, ns.Keys
+local Settings, Data, Row, Style, Rules, Keys, Uptime = ns.Settings, ns.Data, ns.Row, ns.Style, ns.Rules, ns.Keys, ns.Uptime
 
 local Refresh = {}
 ns.Refresh = Refresh
@@ -108,6 +108,7 @@ local function Cooling(row, icon, cooling, trusted)
 			icon.coolingEntry, icon.coolingTrusted = nil, false
 		end
 		icon.onCooldown = cooling
+		Uptime.Gate(icon)
 		icon:Paint()
 		row:Recharge(icon)
 		row:Visible(icon)
@@ -535,6 +536,7 @@ local function Match(row, icon)
 	if icon.rule.swing or icon.swingSweep then Sweep(row, icon) end
 	if icon.rule.swingGlow or icon.lateGlow then SwingGlow(row, icon) end
 	Hotkey(row, icon)
+	Uptime.Sync(row, icon)
 	row:Visible(icon)
 end
 
