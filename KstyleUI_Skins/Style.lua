@@ -207,6 +207,23 @@ function Style.ApplyFont(object, role, size, plain)
 	return SetFace(object, path, role, size or roleSize, flags, plain)
 end
 
+local function NewStateFonts()
+	local fonts = {}
+	for _, state in ipairs(BUTTON_STATES) do
+		stateFontCount = stateFontCount + 1
+		fonts[state.key] = CreateFont("KstyleUISkinButtonFont" .. stateFontCount)
+	end
+	return fonts
+end
+
+local function ButtonFonts(button)
+	local fonts = {}
+	for _, state in ipairs(BUTTON_STATES) do
+		fonts[state.key] = button[state.get](button)
+	end
+	return fonts
+end
+
 local function MatchStateFonts(text, held)
 	local path, height, flags = text:GetFont()
 	if IsSecret(path) or IsSecret(height) or type(path) ~= "string" or type(height) ~= "number" then
@@ -218,7 +235,7 @@ local function MatchStateFonts(text, held)
 	local shadowR, shadowG, shadowB, shadowA = text:GetShadowColor()
 	local button = held.button
 	for _, state in ipairs(BUTTON_STATES) do
-		local font = held[state.key]
+		local font = held.fonts[state.key]
 		if object and object ~= font then
 			font:CopyFontObject(object)
 		end
@@ -235,9 +252,10 @@ local function MatchStateFonts(text, held)
 	end
 end
 
-local function HasStateFonts(button, held)
+local function HasStateFonts(held)
+	local button = held.button
 	for _, state in ipairs(BUTTON_STATES) do
-		if button[state.get](button) ~= held[state.key] then
+		if button[state.get](button) ~= held.fonts[state.key] then
 			return false
 		end
 	end
@@ -250,21 +268,32 @@ function Style.KeepButtonFont(button, active)
 		return
 	end
 	local held = stateFonts[text]
-	if held and HasStateFonts(button, held) then
-		return
-	end
 	if not held then
-		held = { button = button, active = active }
-		for _, state in ipairs(BUTTON_STATES) do
-			stateFontCount = stateFontCount + 1
-			held[state.key] = CreateFont("KstyleUISkinButtonFont" .. stateFontCount)
-		end
+		held = { button = button, active = active, fonts = NewStateFonts(), blizzard = ButtonFonts(button) }
 		stateFonts[text] = held
+		MatchStateFonts(text, held)
+	elseif not HasStateFonts(held) then
+		Style.Text(text)
 	end
-	MatchStateFonts(text, held)
+end
+
+function Style.RestoreButtonFonts(active)
+	for text, held in pairs(stateFonts) do
+		if held.active == active and HasStateFonts(held) then
+			local button, blizzard = held.button, held.blizzard
+			for _, state in ipairs(BUTTON_STATES) do
+				button[state.set](button, blizzard[state.key])
+			end
+			text:SetFontObject(button:IsEnabled() == false and blizzard.disabled or blizzard.normal)
+		end
+	end
 end
 
 function Style.Text(text, role, colorName, size)
+	local held = stateFonts[text]
+	if held and not held.active() then
+		return text
+	end
 	if role then
 		sizes[text] = size
 	end
@@ -286,8 +315,7 @@ function Style.Text(text, role, colorName, size)
 		Widgets.TextColor(text, colorName)
 		if section then text:SetTextColor(Tokens.Color("capsGold")) end
 	end
-	local held = stateFonts[text]
-	if held and held.active() then
+	if held then
 		MatchStateFonts(text, held)
 	end
 	return text

@@ -38,7 +38,7 @@ end
 local function MenuButton(button)
 	if K.Skin.IsSkinned(button, "Button") then
 		Rehover(button)
-	elseif not Kit.Button(button) then
+	elseif not ACTIVE() or not Kit.Button(button) then
 		return
 	end
 	ns.Style.KeepButtonFont(button, ACTIVE)
@@ -91,6 +91,14 @@ local function Apply()
 	return true
 end
 
+local function Switch(_, on)
+	if on then
+		SkinButtons(GameMenuFrame)
+	else
+		ns.Style.RestoreButtonFonts(ACTIVE)
+	end
+end
+
 ns.Skins.Add({
 	key = KEY,
 	label = L["Game menu"],
@@ -99,4 +107,5 @@ ns.Skins.Add({
 	frame = "GameMenuFrame",
 	metrics = true,
 	Apply = Apply,
+	OnSwitch = Switch,
 })
