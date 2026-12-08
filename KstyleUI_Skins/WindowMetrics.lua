@@ -103,7 +103,7 @@ end
 
 local function PlaceMetrics(state)
 	local frame, title = state.frame, state.title
-	if InCombatLockdown() or not state.active() or not Widgets.MayMove(frame) then
+	if InCombatLockdown() or not ns.Style.IsOn(frame) or not Widgets.MayMove(frame) then
 		return
 	end
 	local shift = 0
@@ -170,13 +170,14 @@ function WindowMetrics.Apply(frame, active)
 	if not ns.Style.MetricsEnabled() or type(frame) ~= "table" then
 		return
 	end
+	ns.Style.Own(frame, active)
 	if metricWindows[frame] then
 		PlaceMetrics(metricWindows[frame])
 		return metricWindows[frame]
 	end
 	local container = frame.TitleContainer or type(frame.BorderFrame) == "table" and frame.BorderFrame.TitleContainer
 	local title = type(container) == "table" and container.TitleText or type(frame.Header) == "table" and frame.Header.Text or nil
-	local state = { frame = frame, title = title, active = active, Restyle = PlaceMetrics }
+	local state = { frame = frame, title = title, Restyle = PlaceMetrics }
 	metricWindows[frame] = state
 	frame:HookScript("OnShow", function() PlaceMetrics(state) end)
 	Widgets.Track(state)

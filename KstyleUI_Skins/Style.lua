@@ -29,6 +29,7 @@ local roles = setmetatable({}, WEAK)
 local kept = setmetatable({}, WEAK)
 local sizes = setmetatable({}, WEAK)
 local stateFonts = setmetatable({}, WEAK)
+local owners = setmetatable({}, WEAK)
 local stateFontCount = 0
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
@@ -253,6 +254,25 @@ local function IsStateFont(held, object)
 	return false
 end
 
+local function IsOn(root)
+	local list = owners[root]
+	if list then
+		for _, active in ipairs(list) do
+			if active() then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function Install(held, state)
+	local button, font = held.button, held.fonts[state.key]
+	if held.blizzard[state.key] and button[state.get](button) ~= font then
+		button[state.set](button, font)
+	end
+end
+
 local function MatchStateFonts(text, held)
 	local path, height, flags = text:GetFont()
 	if IsSecret(path) or IsSecret(height) or type(path) ~= "string" or type(height) ~= "number" then
@@ -267,7 +287,6 @@ local function MatchStateFonts(text, held)
 	if newSource then
 		held.source = object
 	end
-	local button = held.button
 	for _, state in ipairs(BUTTON_STATES) do
 		local font = held.fonts[state.key]
 		if newSource then
@@ -280,52 +299,108 @@ local function MatchStateFonts(text, held)
 		Keep(font, "GetJustifyH", "SetJustifyH", justifyH)
 		Keep(font, "GetJustifyV", "SetJustifyV", justifyV)
 		Keep(font, "GetTextColor", "SetTextColor", Widgets.Rgba(BUTTON_TEXT_COLORS[state.key]))
-		if button[state.get](button) ~= font then
-			button[state.set](button, font)
-		end
+		Install(held, state)
 	end
 end
 
 local function HasStateFonts(held)
 	local button = held.button
 	for _, state in ipairs(BUTTON_STATES) do
-		if button[state.get](button) ~= held.fonts[state.key] then
+		if held.blizzard[state.key] and button[state.get](button) ~= held.fonts[state.key] then
 			return false
 		end
 	end
 	return true
 end
 
-function Style.KeepButtonFont(button, active)
+local function ShownState(text, held)
+	local shown = text:GetFontObject()
+	for _, state in ipairs(BUTTON_STATES) do
+		if shown == held.fonts[state.key] then
+			return state.key
+		end
+	end
+	local enabled = held.button:IsEnabled()
+	return not IsSecret(enabled) and enabled == false and "disabled" or "normal"
+end
+
+local function GiveBackStateFonts(text, held)
+	local button, shown, gave = held.button, ShownState(text, held), false
+	for _, state in ipairs(BUTTON_STATES) do
+		local font = held.blizzard[state.key]
+		if font and button[state.get](button) == held.fonts[state.key] then
+			button[state.set](button, font)
+			gave = true
+		end
+	end
+	local labelFont = held.blizzard[shown] or held.blizzard.normal
+	if gave and labelFont then
+		text:SetFontObject(labelFont)
+	end
+end
+
+local function FollowBlizzardFont(held, state, font)
+	if IsStateFont(held, font) then
+		return
+	end
+	held.blizzard[state.key] = font
+	if IsOn(held.owner) then
+		Install(held, state)
+	end
+end
+
+local function HoldButtonFont(text, button, owner)
+	local held = { button = button, owner = owner, fonts = NewStateFonts(), blizzard = ButtonFonts(button) }
+	stateFonts[text] = held
+	for _, state in ipairs(BUTTON_STATES) do
+		hooksecurefunc(button, state.set, function(_, font)
+			FollowBlizzardFont(held, state, font)
+		end)
+	end
+	MatchStateFonts(text, held)
+end
+
+local function LabelOff(text)
+	local held = stateFonts[text]
+	return held ~= nil and not IsOn(held.owner)
+end
+
+function Style.Own(frame, active)
+	owners[frame] = owners[frame] or {}
+	for _, known in ipairs(owners[frame]) do
+		if known == active then
+			return
+		end
+	end
+	table.insert(owners[frame], active)
+end
+
+Style.IsOn = IsOn
+Style.LabelOff = LabelOff
+
+function Style.KeepButtonFont(button, root)
 	local text = button:GetFontString()
-	if type(text) ~= "table" or type(CreateFont) ~= "function" or not active() then
+	if type(text) ~= "table" or type(CreateFont) ~= "function" or not IsOn(root) then
 		return
 	end
 	local held = stateFonts[text]
 	if not held then
-		held = { button = button, active = active, fonts = NewStateFonts(), blizzard = ButtonFonts(button) }
-		stateFonts[text] = held
-		MatchStateFonts(text, held)
+		HoldButtonFont(text, button, root)
 	elseif not HasStateFonts(held) then
 		Style.Text(text)
 	end
 end
 
-function Style.RestoreButtonFonts(active)
+function Style.RestoreButtonFonts(root)
 	for text, held in pairs(stateFonts) do
-		if held.active == active and HasStateFonts(held) then
-			local button, blizzard = held.button, held.blizzard
-			for _, state in ipairs(BUTTON_STATES) do
-				button[state.set](button, blizzard[state.key])
-			end
-			text:SetFontObject(button:IsEnabled() == false and blizzard.disabled or blizzard.normal)
+		if held.owner == root then
+			GiveBackStateFonts(text, held)
 		end
 	end
 end
 
 function Style.Text(text, role, colorName, size)
-	local held = stateFonts[text]
-	if held and not held.active() then
+	if LabelOff(text) then
 		return text
 	end
 	if role then
@@ -349,6 +424,7 @@ function Style.Text(text, role, colorName, size)
 		Widgets.TextColor(text, colorName)
 		if section then text:SetTextColor(Tokens.Color("capsGold")) end
 	end
+	local held = stateFonts[text]
 	if held then
 		MatchStateFonts(text, held)
 	end
@@ -652,7 +728,7 @@ end
 
 local function SweepAgainOnShow(frame)
 	local entry = swept[frame]
-	if entry and (not entry.active or entry.active()) then
+	if entry and (owners[frame] == nil or IsOn(frame)) then
 		Style.Sweep(frame, { skip = entry.skip })
 	end
 end
@@ -668,8 +744,11 @@ function Style.Sweep(frame, opts)
 		return 0
 	end
 	if opts.onShow and not Forbidden(frame) and type(frame.HookScript) == "function" and not swept[frame] then
-		swept[frame] = { skip = opts.skip, active = opts.active }
+		swept[frame] = { skip = opts.skip }
 		frame:HookScript("OnShow", SweepAgainOnShow)
+	end
+	if opts.onShow and opts.active and not Forbidden(frame) then
+		Style.Own(frame, opts.active)
 	end
 	return count
 end
@@ -704,7 +783,7 @@ function Style.MetricText(text, title, cap)
 		text:SetSpacing(cap and 0 or math.max(0, Widgets.Snap(text, 16 * K.Theme.FontScale()) - Widgets.LineHeight(text)))
 	end
 	local held = stateFonts[text]
-	if held and held.active() then
+	if held then
 		MatchStateFonts(text, held)
 	end
 end

@@ -10,8 +10,11 @@ local ACTIVE = ns.Skins.StillOn(KEY)
 local TITLE_TOP = 6
 local TITLE_END = 16
 
+local build = 0
+local hooked = setmetatable({}, { __mode = "k" })
+
 local function Hover(button, on)
-	local parts = K.Skin.Parts(button)
+	local parts = ACTIVE() and K.Skin.Parts(button)
 	if parts and parts.Paint then
 		K.Widgets.Hover(parts, on)
 	end
@@ -26,33 +29,62 @@ local function HoverOff(button)
 end
 
 local function Rehover(button)
+	if hooked[button] == build then
+		return
+	end
+	hooked[button] = build
 	button:HookScript("OnEnter", HoverOn)
 	button:HookScript("OnLeave", HoverOff)
-	local parts = K.Skin.Parts(button)
+end
+
+local function Dress(button)
+	if K.Skin.IsSkinned(button, "Button") then
+		Rehover(button)
+	elseif Kit.Button(button) then
+		hooked[button] = build
+	else
+		return nil
+	end
+	ns.Style.KeepButtonFont(button, GameMenuFrame)
+	return K.Skin.Parts(button)
+end
+
+local function DressDimmed(button)
+	local parts = Dress(button)
 	if parts and parts.Paint and parts.hoverT ~= 0 then
 		parts.hoverT = 0
 		parts:Paint()
 	end
 end
 
-local function MenuButton(button)
-	if K.Skin.IsSkinned(button, "Button") then
-		Rehover(button)
-	elseif not ACTIVE() or not Kit.Button(button) then
-		return
+local function DressRepainted(button)
+	local parts = Dress(button)
+	if parts and parts.Paint then
+		parts.hoverT = 0
+		parts:Paint()
 	end
-	ns.Style.KeepButtonFont(button, ACTIVE)
 end
 
-local function SkinButtons(menu)
+local function EachButton(menu, fn)
 	local pool = menu.buttonPool
 	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then
 		Kit.LogOnce("gameMenu.pool", "GameMenuFrame has no button pool; its buttons keep Blizzard's art")
 		return
 	end
 	for button in pool:EnumerateActive() do
-		MenuButton(button)
+		fn(button)
 	end
+end
+
+local function SkinButtons(menu)
+	if ACTIVE() then
+		EachButton(menu, DressDimmed)
+	end
+end
+
+local function Rebuilt(menu)
+	build = build + 1
+	SkinButtons(menu)
 end
 
 local function Apply()
@@ -60,6 +92,7 @@ local function Apply()
 	if not Kit.Have(menu, "GameMenuFrame") then
 		return false
 	end
+	ns.Style.Own(menu, ACTIVE)
 	K.Skin.Strip(menu, { children = { "Border", "Header" } })
 	K.Skin.Backdrop(menu, { shape = "window", fill = "surface", shadow = true, popup = true })
 	local header = menu.Header
@@ -83,19 +116,20 @@ local function Apply()
 		end
 	end
 	if type(menu.InitButtons) == "function" then
-		hooksecurefunc(menu, "InitButtons", SkinButtons)
+		hooksecurefunc(menu, "InitButtons", Rebuilt)
 	else
 		Kit.LogOnce("gameMenu.init", "GameMenuFrame:InitButtons is missing; only the buttons shown now are skinned")
 	end
+	menu:HookScript("OnShow", SkinButtons)
 	SkinButtons(menu)
 	return true
 end
 
 local function Switch(_, on)
-	if on then
-		SkinButtons(GameMenuFrame)
-	else
-		ns.Style.RestoreButtonFonts(ACTIVE)
+	if not on then
+		ns.Style.RestoreButtonFonts(GameMenuFrame)
+	elseif ACTIVE() then
+		EachButton(GameMenuFrame, DressRepainted)
 	end
 end
 
