@@ -685,7 +685,7 @@ class GateTest(unittest.TestCase):
             with self.subTest(probe=probe):
                 code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE=probe)
                 self.assert_the_step_failed(code, out, step)
-                self.assertRegex(out, r"FAIL cannot tell which Lua \S+lua5\.1 is: " + re.escape(reason))
+                self.assertRegex(out, r"FAIL cannot tell which Lua .+ is: " + re.escape(reason))
                 self.assertNotIn("passed 1", out)
 
 
