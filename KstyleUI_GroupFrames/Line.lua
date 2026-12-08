@@ -41,7 +41,7 @@ end
 function Line.Fits()
 	local fits = false
 	Style.EachShown(function(f)
-		fits = fits or f.lineFits == true
+		fits = fits or f.lineFits == true and Line.Eligible(f)
 	end)
 	return fits
 end
