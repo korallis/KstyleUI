@@ -94,6 +94,18 @@ function Window:ListsEmptyCategories()
 	return self:ShowsCategories() and Settings.Get("sidebarEmpty")
 end
 
+function Window.CategoriesListed(settings)
+	if Settings.CategoryView(settings.openTo, settings) then
+		return true
+	end
+	for _, win in ipairs(windows) do
+		if win.open and win.remoteData == nil and win:ShowsCategories() then
+			return true
+		end
+	end
+	return false
+end
+
 function Window:PinState()
 	if not (self.pinSpec and Settings.Get("pins")) or self.remoteData then
 		return false, false, false

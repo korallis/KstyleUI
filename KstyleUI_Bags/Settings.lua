@@ -249,7 +249,7 @@ function Settings.Schema()
 	local function pinsSections(settings) return pinsOn(settings) and sectionsOn(settings) end
 	local function pinsGrid(settings) return settings.pins == true and settings.pinsInGrid == true end
 	local function sidebarOn(settings) return settings.sidebar == true end
-	local function sidebarSections(settings) return sidebarOn(settings) and sectionsOn(settings) end
+	local function categoriesListed(settings) return sidebarOn(settings) and ns.Window.CategoriesListed(settings) end
 	local AUTO_OPTIONS = { { value = "both", label = L["Open and close bags"] }, { value = "open", label = L["Open bags"] }, { value = "none", label = L["Leave bags alone"] } }
 	local function currencies()
 		local list, seen = { { value = 0, label = L["Tracked on the backpack"] } }, { [0] = true }
@@ -339,8 +339,8 @@ function Settings.Schema()
 		{ type = "header", label = L["Category list"] },
 		{ type = "dropdown", key = "openTo", label = L["Opens to"], help = L["What the bag window shows each time it opens."], options = Settings.VIEWS, disableWhen = isOff },
 		{ type = "toggle", key = "sidebar", label = L["Category list"], help = L["List the window's sections down its side. Click one to show only it."], disableWhen = isOff },
-		{ type = "toggle", key = "sidebarEmpty", label = L["Empty categories"], help = L["Also list categories that hold no items."], disableWhen = isOff, showWhen = sidebarSections },
-		{ type = "toggle", key = "sidebarAdd", label = L["Add category entry"], help = L["End the list with an entry that opens these settings at your custom categories."], disableWhen = isOff, showWhen = sidebarSections },
+		{ type = "toggle", key = "sidebarEmpty", label = L["Empty categories"], help = L["Also list categories that hold no items."], disableWhen = isOff, showWhen = categoriesListed },
+		{ type = "toggle", key = "sidebarAdd", label = L["Add category entry"], help = L["End the list with an entry that opens these settings at your custom categories."], disableWhen = isOff, showWhen = categoriesListed },
 		{ type = "toggle", key = "sidebarHide", label = L["Hide the folded list"], help = L["A folded list hides completely; the arrow beside the window's title unfolds it."], disableWhen = isOff, showWhen = sidebarOn },
 		{ type = "toggle", key = "sidebarTabs", label = L["Bank tabs in the list"], help = L["List each bank tab, to show one tab at a time."], disableWhen = isOff, showWhen = sidebarOn },
 		{ type = "header", label = L["Pinned items"] },
