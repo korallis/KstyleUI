@@ -60,7 +60,7 @@ assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 do
 	local e, KK = W.New()
 	local L = KK.Layout
-	local host = Element(KK, e, "Test.Host")
+	Element(KK, e, "Test.Host")
 	local function Counted(frame)
 		local walks, alphas = 0, 0
 		local children, alpha = frame.GetChildren, frame.SetAlpha
