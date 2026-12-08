@@ -190,7 +190,7 @@ local function TooltipCalls(frame, run)
 			for n = 1, select("#", ...) do
 				args[n] = label((select(n, ...)))
 			end
-			calls[#calls + 1] = method .. "(" .. table.concat(args, ", ") .. ")"
+			calls[#calls + 1] = { method = method, first = args[1], text = method .. "(" .. table.concat(args, ", ") .. ")" }
 			return original(self, ...)
 		end)
 	end
@@ -215,18 +215,21 @@ for _, kind in ipairs(U.KINDS) do
 			U.TooltipTick(env)
 		end)
 		env.UnitFrame_OnLeave(reference)
-		local kept, dropped = {}, 0
+		local ourCalls, kept, dropped = {}, {}, 0
+		for _, call in ipairs(ours) do
+			ourCalls[#ourCalls + 1] = call.text
+		end
 		for _, call in ipairs(theirs) do
-			if call == "AddLine( )" or call == "AddLine(" .. env.UNIT_POPUP_RIGHT_CLICK .. ")" then
+			if call.method == "AddLine" and (call.first == " " or call.first == env.UNIT_POPUP_RIGHT_CLICK) then
 				dropped = dropped + 1
 			else
-				kept[#kept + 1] = call
+				kept[#kept + 1] = call.text
 			end
 		end
 		assert(dropped == 4, view.unit .. ": Blizzard's frame adds the blank line and the hint on hover and on refresh "
-			.. "(positive control), got " .. table.concat(theirs, " "))
-		assert(table.concat(ours, " ") == table.concat(kept, " "), view.unit .. ": the unit frame's tooltip calls are "
-			.. table.concat(ours, " ") .. " where Blizzard's frame's, less the hint, are " .. table.concat(kept, " "))
+			.. "(positive control), got " .. dropped)
+		assert(table.concat(ourCalls, " ") == table.concat(kept, " "), view.unit .. ": the unit frame's tooltip calls are "
+			.. table.concat(ourCalls, " ") .. " where Blizzard's frame's, less the hint, are " .. table.concat(kept, " "))
 		checked = checked + 1
 	end
 end

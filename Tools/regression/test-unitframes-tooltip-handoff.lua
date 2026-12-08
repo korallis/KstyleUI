@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-handoff.lua: while the shared GameTooltip changes hands around the unit frames (the pointer reaching a second unit frame before the first one's leave arrives, another frame's tooltip opening, closing, clearing or reusing a unit frame as its owner, the unit vanishing, a fade that raises), each unit frame raises exactly where staging's frame raises and shows exactly what it shows, less its blank line and right-click hint, step by step: no tooltip is left open after the pointer has gone, another frame's tooltip stays as it was wherever the unit frame draws and closes nothing, and where staging's and Blizzard's own frames fade or redraw over another frame's tooltip, the unit frame does the same (DC-20261207-14).
+-- test-unitframes-tooltip-handoff.lua: while the shared GameTooltip changes hands around the unit frames (the pointer reaching a second unit frame before the first one's leave arrives, another frame's tooltip opening, closing, clearing or reusing a unit frame as its owner, the unit vanishing, a fade that raises), each unit frame raises exactly where staging's frame raises, shows exactly what it shows, less its blank line and right-click hint, and keeps its refresh set exactly where staging's frame does, step by step: no tooltip is left open after the pointer has gone, another frame's tooltip stays as it was wherever the unit frame draws and closes nothing, and where staging's and Blizzard's own frames fade or redraw over another frame's tooltip, the unit frame does the same (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -126,15 +126,26 @@ local function Reset()
 	write("unitTooltip", "always")
 end
 
+-- Which of the subject's frames would refresh on the tooltip's next tick, if GameTooltip named it as owner.
+local function Refreshing(s)
+	local names = {}
+	for _, unit in ipairs({ "player", "target" }) do
+		if s.frames[unit].UpdateTooltip ~= nil then
+			names[#names + 1] = unit
+		end
+	end
+	return #names > 0 and table.concat(names, " and ") or "none"
+end
+
 local function Run(s, steps)
 	Reset()
 	local seen = {}
 	for i, step in ipairs(steps) do
 		local raised, caught = #env._errors, K.ErrorCount()
 		local ok = pcall(ACTIONS[step[1]], s, step[2])
-		seen[i] = { raised = not ok or #env._errors > raised or K.ErrorCount() > caught, screen = Screen(s) }
+		seen[i] = { raised = not ok or #env._errors > raised or K.ErrorCount() > caught, screen = Screen(s),
+			refreshing = Refreshing(s) }
 	end
-	seen.updaters = (s.frames.player.UpdateTooltip ~= nil and "player " or "") .. (s.frames.target.UpdateTooltip ~= nil and "target" or "")
 	return seen
 end
 
@@ -220,9 +231,9 @@ for _, case in ipairs(cases) do
 			.. " where staging's frame " .. (theirs[i].raised and "raises" or "is quiet"))
 		assert(ours[i].screen == theirs[i].screen, at .. ": KstyleUI shows " .. ours[i].screen .. " where staging's frame shows "
 			.. theirs[i].screen)
+		assert(ours[i].refreshing == theirs[i].refreshing, at .. ": KstyleUI's frames that refresh are "
+			.. ours[i].refreshing .. " where staging's are " .. theirs[i].refreshing)
 	end
-	assert(ours.updaters == theirs.updaters, name .. ": KstyleUI's frames refresh (" .. ours.updaters
-		.. ") where staging's refresh (" .. theirs.updaters .. ")")
 end
 
 -- The highlight goes with the pointer even when the tooltip fails: it lights before the tooltip is drawn and clears
