@@ -20,29 +20,32 @@ local results, problems = U.SweepAll(Effect, {
 	}) },
 })
 
--- A cast bar too narrow for the icon at its saved size: the player's Frames Column cast bar, set to 20 x 40 in Edit
--- Mode, has no room for an icon the bar's height (size 0) but has room for one of 8 units. A pick of the size slider
--- draws the icon there, so Spell icon and Spell icon size show, from Spell icon off too; Icon on the right, X and Y
--- hide, as nothing they move draws, until a size that fits does. At 6 wide, the element's narrowest, no pick fits, so
--- every icon row hides and none changes the screen.
-local function Narrow(width, own)
+-- A cast bar too narrow for an icon the bar's height: the player's Frames Column cast bar, set to 20 x 40 in Edit Mode.
+-- Size 0 (the bar's height) draws the largest icon that fits beside the spell name there instead, as does any size past
+-- it, the way the bar's height caps a larger one, so every icon row shows and acts, Spell icon included, from Spell icon
+-- off too. Spell icon size is tried at 8, since the cap holds 64 to the same icon as 0. At 6 wide, the element's
+-- narrowest, no size fits, so every icon row hides and none changes the screen.
+local function Narrow(width)
 	return function(saved)
 		saved.layouts = saved.layouts or {}
 		saved.layouts.Default = saved.layouts.Default or {}
 		saved.layouts.Default["unitframes.castbar.player"] = { width = width, height = 40 }
-		local mine = saved.profiles.Default.UnitFrames.player
-		for key, value in pairs(own) do mine[key] = value end
 		return U.EffectBoot(saved)
 	end
 end
-local function Drawn(env)
+local function NarrowProfile(own)
+	local player = { castbar = true, style = "column" }
+	for key, value in pairs(own) do player[key] = value end
+	return { HudStyle = { style = "frames" }, UnitFrames = { enabled = true, edit = "player", player = player } }
+end
+local function Icon(env)
 	for _, frame in ipairs(env._frames) do
 		local cb = rawget(frame, "cb")
-		if cb and cb.kind == "player" and cb.unit and frame:IsVisible() then return cb.iconFrame:IsVisible() and #cb.icon._points > 0 end
+		if cb and cb.kind == "player" and cb.unit and frame:IsVisible() then
+			return cb.iconFrame:IsVisible() and #cb.icon._points > 0 and rawget(cb.iconFrame, "_width") or nil
+		end
 	end
-	return false
 end
-local NARROW_PROFILE = { HudStyle = { style = "frames" }, UnitFrames = { enabled = true, edit = "player", player = { castbar = true, style = "column" } } }
 local function RowState(K)
 	local rows = {}
 	for _, entry in ipairs(Effect.Rows(K, "UnitFrames")) do rows[entry.row.key] = entry end
@@ -61,39 +64,38 @@ local function Pick(env, K, key, value)
 	U.EffectCast("player")(env)
 	env.RunTimers()
 end
+local ICON_KEYS = { "player.castbarIcon", "player.castbarIconSize", "player.castbarIconRight", "player.castbarIconX", "player.castbarIconY" }
 if KINDS[1] == "player" then
 	for _, start in ipairs({ { "Spell icon on", true }, { "Spell icon off", false } }) do
 		local label = "player, frames column cast bar 20 x 40, size 0, " .. start[1]
-		local env, K = Narrow(20, { castbarIcon = start[2], castbarIconSize = 0 })(Effect.FreshSaved(NARROW_PROFILE))
+		local env, K = Narrow(20)(Effect.FreshSaved(NarrowProfile({ castbarIcon = start[2], castbarIconSize = 0 })))
 		U.EffectCast("player")(env)
 		env.RunTimers()
 		local shown = RowState(K)
-		Expect(label .. ": the icon draws", Drawn(env), false)
 		Expect(label .. ": the Spell icon row", shown({ "castbarIcon" }), "castbarIcon shown")
 		if not start[2] then
+			Expect(label .. ": an icon draws", Icon(env) ~= nil, false)
 			Pick(env, K, "castbarIcon", true)
 			label = label .. ", then Spell icon on"
 		end
-		Expect(label .. ": the icon rows", shown({ "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }),
-			"castbarIconSize shown, castbarIconRight hidden, castbarIconX hidden, castbarIconY hidden")
-		Pick(env, K, "castbarIconSize", 8)
-		Expect(label .. ", then size 8: the icon draws", Drawn(env), true)
-		Expect(label .. ", then size 8: the icon rows", shown({ "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }),
+		local side = Icon(env)
+		Expect(label .. ": an icon draws, narrower than the bar's 14 and with its 7-unit gap inside the bar's 20", side and side < 14 and side + 7 < 20 and side >= 11, true)
+		Expect(label .. ": the icon rows", shown({ "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }),
 			"castbarIcon shown, castbarIconSize shown, castbarIconRight shown, castbarIconX shown, castbarIconY shown")
-		Pick(env, K, "castbarIconSize", 0)
-		Expect(label .. ", then size 0 again: the icon draws", Drawn(env), false)
 		collectgarbage()
 	end
-	for _, case in ipairs({ { 20, "castbarIconRight", "castbarIconX", "castbarIconY" }, { 6, "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" } }) do
-		local keys = {}
-		for i = 2, #case do keys[#keys + 1] = "player." .. case[i] end
-		local result = Effect.Inert({ boot = Narrow(case[1], { castbarIcon = true, castbarIconSize = 0 }), resolved = true, module = "UnitFrames",
-			label = "player, frames column cast bar " .. case[1] .. " x 40, size 0, Spell icon on", profile = NARROW_PROFILE,
-			show = U.EffectCast("player"), control = "player.castbarCaps", keys = keys })
-		result.env, result.K = nil, nil
+	for _, result in ipairs(Effect.Exact({ boot = Narrow(20), resolved = true, module = "UnitFrames",
+		label = "player, frames column cast bar 20 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }), show = U.EffectCast("player"),
+		control = "player.castbarCaps", keys = ICON_KEYS,
+		values = function(row, current, key) return key == "player.castbarIconSize" and { 8 } or Effect.Values(row, current) end })) do
 		results[#results + 1] = result
-		collectgarbage()
 	end
+	local result = Effect.Inert({ boot = Narrow(6), resolved = true, module = "UnitFrames",
+		label = "player, frames column cast bar 6 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }),
+		show = U.EffectCast("player"), control = "player.castbarCaps", keys = ICON_KEYS })
+	result.env, result.K = nil, nil
+	results[#results + 1] = result
+	collectgarbage()
 end
 Effect.Print(results)
 Effect.Assert(results, problems)
