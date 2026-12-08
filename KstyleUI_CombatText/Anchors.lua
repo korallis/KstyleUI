@@ -240,6 +240,7 @@ function Anchors.Lookup(unit)
 end
 
 function Anchors.BindsKeptClear()
+	RunPending()
 	for _, emitter in ipairs(byUnit.target or {}) do
 		if Display.KeptClear(emitter) then
 			return true
