@@ -227,6 +227,34 @@ class PortableRunnerTest(unittest.TestCase):
             with self.assertRaisesRegex(platform.GateConfigError, r"^gate config " + re.escape(str(default)) + r": cannot read it \(.+\)$"):
                 platform.GateSettings().get("JOBS")
 
+    def test_the_default_gate_config_under_home_is_read_and_only_while_it_is_there(self):
+        # Intent: DC-20261207-18, crew after the prove pass: this Mac's gate.env sets 14 slots, which is also this Mac's
+        # default, so a run at 14 never showed that the file at the default path is read. These counts differ from the
+        # machine's defaults, and the same home without the file falls back to them.
+        import run_suite
+        platform = self.runner.runner_platform
+        home = self.folder / "home"
+        default = home / ".config" / "kstyleui" / "gate.env"
+        default.parent.mkdir(parents=True)
+        environment = runner_environment(HOME=str(home), USERPROFILE=str(home))
+        del environment["KSTYLEUI_GATE_CONFIG"]
+        full = SimpleNamespace(margins=False, affected=None)
+        with mock.patch.dict(os.environ, environment, clear=True):
+            machine_slots, machine_width = self.runner.default_slots(), run_suite.default_jobs()
+            slots, width = (5 if machine_slots != 5 else 6), (3 if machine_width != 3 else 4)
+            self.assertNotEqual(slots, machine_slots)
+            self.assertNotEqual(width, machine_width)
+            default.write_text("KSTYLEUI_SLOTS={0}\nKSTYLEUI_PY_JOBS={1}\n".format(slots, width), encoding="utf-8", newline="\n")
+            settings = platform.GateSettings()
+            self.assertEqual(self.runner.slot_limit(settings), (slots, None))
+            self.assertEqual(self.runner.jobs_for(full, settings), slots)
+            self.assertEqual(settings.get("KSTYLEUI_PY_JOBS", machine_width), width)
+            default.unlink()
+            settings = platform.GateSettings()
+            self.assertEqual(self.runner.slot_limit(settings), (machine_slots, None))
+            self.assertEqual(self.runner.jobs_for(full, settings), machine_slots)
+            self.assertEqual(settings.get("KSTYLEUI_PY_JOBS", machine_width), machine_width)
+
     def test_a_gate_config_written_by_a_windows_editor_is_read_only_as_utf8_with_lf_line_ends(self):
         # Intent: DC-20261207-18, interrogate on e2dc7ec38: a byte order mark hid the first line's key, so a bad count on
         # it passed the gate and a good one was dropped. Codex r4: CRLF line ends were read, so a bare carriage return
@@ -1040,16 +1068,24 @@ finally:
 
     def test_run_all_sh_and_run_all_py_take_the_same_counts_from_one_gate_config(self):
         # Intent: DC-20261207-18, Codex r1: the bash wrapper and the Python runner once read this file apart, so the
-        # same file gave a bash gate 2 slots and a direct run 5, and a long line for another key stopped both.
+        # same file gave a bash gate 2 slots and a direct run 5, and a long line for another key stopped both. Crew after
+        # the prove pass: both read it at the default path under HOME too, at a count that is not the machine's default.
+        import run_all
         self.timed_tests(1)
-        config = self.tmp / "gate.env"
-        config.write_bytes(b"OTHER=" + b"9" * 5000 + b"\nKSTYLEUI_SLOTS=2\nKSTYLEUI_SLOTS=5\n")
-        for direct in (False, True):
-            with self.subTest(direct=direct):
-                result = self.run_all(direct=direct, JOBS=None, KSTYLEUI_SLOTS=None, KSTYLEUI_GATE_CONFIG=str(config))
+        slots = 5 if run_all.default_slots() != 5 else 6
+        home = self.tmp / "home"
+        config = home / ".config" / "kstyleui" / "gate.env"
+        config.parent.mkdir(parents=True)
+        config.write_bytes(b"OTHER=" + b"9" * 5000 + b"\nKSTYLEUI_SLOTS=2\nKSTYLEUI_SLOTS=%d\n" % slots)
+        named = {"KSTYLEUI_GATE_CONFIG": str(config)}
+        at_home = {"KSTYLEUI_GATE_CONFIG": None, "HOME": str(home), "USERPROFILE": str(home)}
+        for direct, path, changes in ((False, "named", named), (True, "named", named), (False, "default", at_home),
+                                      (True, "default", at_home)):
+            with self.subTest(direct=direct, path=path):
+                result = self.run_all(direct=direct, JOBS=None, KSTYLEUI_SLOTS=None, **changes)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertIn("worker slots: 5 for every run on this machine", result.stdout)
-                self.assertIn("\n5 at a time; ", result.stdout)
+                self.assertIn("worker slots: {0} for every run on this machine".format(slots), result.stdout)
+                self.assertIn("\n{0} at a time; ".format(slots), result.stdout)
 
     def test_a_run_takes_its_counts_from_one_read_of_the_gate_config(self):
         # Intent: DC-20261207-18, Codex r2: a run read the file for its slot table, probed Lua, then read it again for its
