@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included); a status bar reads as the renderer draws it (its fill's share, drawn rect and colour, and a piece hung on the fill's edge); and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included); a status bar reads as the renderer draws it (its fill's share, drawn rect, radial sector and colour, and a piece hung on the fill's edge); and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -592,7 +592,23 @@ local function TimerBar(env, bar)
 	bar:SetStatusBarColor(1, 1, 1, 1)
 end
 local function Recolour(bar) bar:SetStatusBarColor(0.5, 1, 1, 1) end
+-- Radial(alpha, gap) dresses the bar in the Radial render mode (StatusBar:SetRenderMode), its fill at alpha, the fill's
+-- start and end offsets each gap of a turn: the renderer keeps the whole rect and cuts the sector the value sweeps.
+local function Radial(alpha, gap)
+	return function(env, bar)
+		env.Enum.StatusBarRenderMode = env.Enum.StatusBarRenderMode or { Default = 0, Radial = 1 }
+		bar:SetRenderMode(env.Enum.StatusBarRenderMode.Radial)
+		local fill = bar:GetStatusBarTexture()
+		fill:SetAlpha(alpha)
+		fill:SetRadialProgressBarStartOffset(gap)
+		fill:SetRadialProgressBarEndOffset(gap)
+	end
+end
 local BARS = {
+	{ "an opaque radial bar, its value changed", 10, Radial(1, 0.05), Longer, true },
+	{ "a transparent radial bar, its value changed", 10, Radial(0, 0.05), Longer, false },
+	{ "a radial bar whose offsets leave no sector, its value changed", 10, Radial(1, 0.5), Longer, false },
+	{ "a radial bar whose offsets leave no sector, recoloured", 10, Radial(1, 0.5), function(bar) bar:SetStatusBarColor(0.5, 1, 1, 1) end, false },
 	{ "a bar whose colour alpha is 0, its value changed", 10, Tint(0), Longer, false },
 	{ "an opaque bar, its value changed", 10, Tint(1), Longer, true },
 	{ "an opaque quarter-full bar, its range and value doubled", 10, Tint(1), function(bar)
