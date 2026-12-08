@@ -1054,7 +1054,6 @@ function Solver:barFill(texture, bar)
 		return nil, "bar unresolved"
 	end
 	local fraction = Scene.BarFraction(env, bar, self.opts.time)
-	texture._fraction = fraction
 	if Scene.Radial(env, bar) then
 		return { full[1], full[2], full[3], full[4] }
 	end
@@ -1206,6 +1205,30 @@ end
 
 local function round4(v)
 	return floor(v * 10000 + 0.5) / 10000
+end
+
+-- FillPaint(env, solver, fill, bar, now) -> what a status bar's fill texture paints, as Scene.Build draws it, writing
+-- nothing to the stub objects: rect, the fill's rect in world units (Solver:barFill, nil where the bar's rect does not
+-- resolve); fraction, the filled share; vertex, its colour with the bar's (Scene.Vertex); and in the Radial render
+-- mode radial { fraction, start, finish, reverse }, the sector the page cuts from the whole rect, else texCoord, the
+-- share of the texture a linear fill shows, which a texture's own coordinates override.
+function Scene.FillPaint(env, solver, fill, bar, now)
+	local f = Scene.BarFraction(env, bar, now)
+	local paint = { rect = solver:barFill(fill, bar), fraction = round4(f), vertex = Scene.Vertex(env, fill, bar) }
+	if Scene.Radial(env, bar) then
+		-- The Radial render mode drives the texture's radial fill (SimpleStatusBarConstantsDocumentation.lua): offsets
+		-- are shares of a turn, 0 at the bottom, and the fill runs clockwise, anticlockwise when reversed
+		-- (SimpleTextureBaseAPIDocumentation.lua, SetRadialProgressBarStartOffset and Reverse); it sweeps from the start
+		-- offset over the turn the two offsets leave, times the fill.
+		local start, finish = num(env, (state(fill, "RadialProgressBarStartOffset")), 0), num(env, (state(fill, "RadialProgressBarEndOffset")), 0)
+		paint.radial = { fraction = round4(f), start = round4(start), finish = round4(finish), reverse = state(fill, "RadialProgressBarReverse") == true or nil }
+	else
+		local reverse, center = state(bar, "ReverseFill") == true, (state(bar, "FillStyle") == "CENTER" or state(bar, "FillStyle") == 2)
+		local from = center and (1 - f) / 2 or reverse and 0 or 1 - f
+		paint.texCoord = state(bar, "Orientation") == "VERTICAL" and { 0, 1, round4(from), round4(from + f) }
+			or { round4(center and from or reverse and 1 - f or 0), round4((center and from or reverse and 1 - f or 0) + f), 0, 1 }
+	end
+	return paint
 end
 
 -- Material textures depend on the final anchored size. The lightweight stubs do not propagate
@@ -1524,22 +1547,11 @@ function Scene.Build(env, opts)
 		end
 		item.masks = masks(region)
 		if region._barOwner then
-			local bar, f = region._barOwner, Scene.BarFraction(env, region._barOwner, now)
-			item.fraction = round4(f)
+			local paint = Scene.FillPaint(env, solver, region, region._barOwner, now)
+			item.fraction = paint.fraction
 			item.bar = true
-			if Scene.Radial(env, bar) then
-				-- The Radial render mode drives the texture's radial fill (SimpleStatusBarConstantsDocumentation.lua):
-				-- offsets are shares of a turn, 0 at the bottom, and the fill runs clockwise, anticlockwise when reversed
-				-- (SimpleTextureBaseAPIDocumentation.lua, SetRadialProgressBarStartOffset and Reverse); it sweeps from
-				-- the start offset over the turn the two offsets leave, times the fill.
-				local start, finish = num(env, (state(region, "RadialProgressBarStartOffset")), 0), num(env, (state(region, "RadialProgressBarEndOffset")), 0)
-				item.radial = { fraction = round4(f), start = round4(start), finish = round4(finish), reverse = state(region, "RadialProgressBarReverse") == true or nil }
-			elseif not item.texCoord then
-				local reverse, center = state(bar, "ReverseFill") == true, (state(bar, "FillStyle") == "CENTER" or state(bar, "FillStyle") == 2)
-				local from = center and (1 - f) / 2 or reverse and 0 or 1 - f
-				item.texCoord = state(bar, "Orientation") == "VERTICAL" and { 0, 1, round4(from), round4(from + f) }
-					or { round4(center and from or reverse and 1 - f or 0), round4((center and from or reverse and 1 - f or 0) + f), 0, 1 }
-			end
+			item.radial = paint.radial
+			if not paint.radial and not item.texCoord then item.texCoord = paint.texCoord end
 		end
 		item.mark = region._renderMark or frame._renderMark
 		return item

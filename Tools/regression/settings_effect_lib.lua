@@ -123,12 +123,12 @@ end
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
---   bars: a status bar's fill reads as the renderer draws it (Tools/render/scene.lua): its drawn rect from
---     Solver:barFill, whose share is Scene.BarFraction's (value over range, or a timer at the stub's clock), and its
---     colour with the bar's applied (Scene.Vertex). The fill draws while it lays by the region rules, that colour has
---     alpha, and the rect has area; a secret value, range or timer reads as drawn. While it draws, the bar's line holds
---     that rect and colour, never the value, range, timer or colour behind them; while it does not, nothing of the
---     fill. Either way the bar's own setter state is cut to what changes how its other regions draw (BACKING_STATE),
+--   bars: a status bar's fill reads as the renderer paints it (Tools/render/scene.lua Scene.FillPaint): its drawn rect,
+--     its share (value over range, or a timer at the stub's clock), its colour with the bar's applied, and its radial
+--     sector or texture coordinates. The fill draws while it lays by the region rules, that colour has alpha, and it
+--     sweeps something: its rect has area and a radial fill's sector is above 0; a secret value, range or timer reads
+--     as drawn. While it draws, the bar's line holds that paint, never the setters behind it; while it does not,
+--     nothing of the fill. Either way the bar's own setter state is cut to what changes how its other regions draw (BACKING_STATE),
 --     and those regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from keeps its drawn
 --     rect on its place line, so a cursor on its edge records the move. A bar the addon made with no fill texture
 --     paints nothing;
@@ -395,32 +395,35 @@ function Effect.Snapshot(env, observe)
 		local frame = region._parent
 		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
 	end
-	local solver
-	-- FillRect(bar) -> the rect a status bar's fill draws in, as the renderer lays it (Tools/render/scene.lua
-	-- Solver:barFill: the share from Scene.BarFraction, reverse, centre and radial fills), or nil where the bar's own
-	-- rect does not resolve.
-	local function FillRect(bar)
-		solver = solver or Scene.RectSolver(env)
-		return solver:barFill(bar._barTexture, bar)
+	local solver, paints, fills = nil, {}, {}
+	-- Paint(bar) -> what the renderer paints for a status bar's fill (Tools/render/scene.lua Scene.FillPaint): its rect,
+	-- share, colour with the bar's, and its radial sector or texture coordinates, worked out once per snapshot.
+	local function Paint(bar)
+		if not paints[bar] then
+			solver = solver or Scene.RectSolver(env)
+			paints[bar] = Scene.FillPaint(env, solver, bar._barTexture, bar)
+		end
+		return paints[bar]
 	end
-	local fills = {}
+	-- Swept(paint) -> the fill covers something: its rect has area (where the bar's rect does not resolve, its share is
+	-- above 0) and, in the Radial render mode, the sector the share sweeps over the turn its offsets leave is above 0.
+	local function Swept(paint)
+		local rect, radial = paint.rect, paint.radial
+		local area = rect and rect[3] > rect[1] and rect[4] > rect[2] or not rect and paint.fraction > 0
+		return area and (not radial or (1 - radial.start - radial.finish) * radial.fraction > 0)
+	end
 	-- Fill(bar) -> what a status bar's fill texture draws, as one text for the bar's line, or nil while it draws
-	-- nothing: it lays by the region rules, its colour with the bar's applied (Scene.Vertex) has alpha, and its drawn
-	-- rect has area (where the bar's rect does not resolve, its share is above 0). A secret value, range or timer reads
-	-- as drawn. The text holds the drawn rect and colour, never the value, range or timer behind them, so equal
-	-- fills read alike however they were set.
+	-- nothing: it lays by the region rules, its colour has alpha and it sweeps something (Swept). A secret value, range
+	-- or timer reads as drawn. The text is the renderer's whole paint for the fill, never the value, range or timer
+	-- behind it, so equal fills read alike however they were set.
 	local function Fill(bar)
 		if fills[bar] == nil then
 			fills[bar] = false
 			local fill = rawget(bar, "_barTexture")
 			if fill and Lays(fill) then
-				local colour, rect = Scene.Vertex(env, fill, bar), FillRect(bar)
-				local area = rect and rect[3] > rect[1] and rect[4] > rect[2]
-				if not rect then area = Scene.BarFraction(env, bar) > 0 end
-				if Secretly(env, bar) or (colour[4] > 0 and area) then
-					local shape = rect and { n = 4, rect[1], rect[2], rect[3], rect[4] } or Scene.BarFraction(env, bar)
-					fills[bar] = "fill=" .. Value(env, shape, labels, 1) .. " colour="
-						.. Value(env, { n = 4, colour[1], colour[2], colour[3], colour[4] }, labels, 1)
+				local paint = Paint(bar)
+				if Secretly(env, bar) or (paint.vertex[4] > 0 and Swept(paint)) then
+					fills[bar] = "fill=" .. Value(env, paint, labels, 1)
 				end
 			end
 		end
@@ -490,7 +493,7 @@ function Effect.Snapshot(env, observe)
 		if hung[frame] and not lined[frame] and Visible(frame) then add(Line(env, frame, labels, true)) end
 		for _, region in ipairs(frame._regions) do
 			if hung[region] and not lined[region] and Visible(region) then
-				local rect = rawget(frame, "_barTexture") == region and FillRect(frame)
+				local rect = rawget(frame, "_barTexture") == region and Paint(frame).rect
 				local spot = rect and "drawn=" .. Value(env, { n = 4, rect[1], rect[2], rect[3], rect[4] }, labels, 1) or nil
 				add(Line(env, region, labels, true, false, spot))
 			end
