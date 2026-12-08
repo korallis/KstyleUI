@@ -615,6 +615,19 @@ do
 		viewer.RunTimers()
 		local want = "OTHER=" .. Item("hearth").itemID .. "," .. NOTE .. " JUNK=" .. FANG .. " BANK="
 		assert(look(win4) == want, saved[1] .. ": the grey note that sells for nothing is Other, the fang Junk, got " .. look(win4))
+		local tiles = {}
+		for _, group in ipairs(win4.remote.groups) do
+			for _, tile in ipairs(group.tiles) do
+				if tile.button:IsVisible() and tile.entry then tiles[tile.entry.id] = tile end
+			end
+		end
+		assert(tiles[FANG].junk:IsShown(), saved[1] .. ": positive control: the fang wears the junk marker")
+		assert(not tiles[NOTE].junk:IsShown(), saved[1] .. ": the note, which sells for nothing, wears none, as in its section")
+		local search = win4.search
+		search:SetText("junk")
+		search:GetScript("OnTextChanged")(search, true)
+		viewer.RunTimers()
+		assert(tiles[FANG].state.match and not tiles[NOTE].state.match, saved[1] .. ": a junk search finds the fang and not the note")
 		clean(viewer, K4)
 	end
 	-- A rule reads a saved item as it read the live one: the scan keeps whether it was bound and its item level, so a
