@@ -206,6 +206,50 @@ do
 		"positive control: at UI scale 0.9 the text floor spans more than 11 units")
 end
 
+-- The order the number takes its room in, step by step, as the crew set it (2026-12-08 02:23): on a 120-unit slab the
+-- name gives way to its 2 ems before the number drops its sign, so "66%" stays in the name row from 24 to 64 units
+-- tall; with the power font at 20, where even "100" outgrows the name row, the number moves onto the power bar,
+-- whole, never squeezed into the row or hidden; and a plate shrinks its name before it gives up its full layout of
+-- name row, track and mana row for the compact plate, at the Medallions focus plate's default size and at 76 tall.
+do
+	local function OnBar(g)
+		local centre = g.powerText.y + g.powerText.h / 2
+		return centre >= g.power.y - 1e-6 and centre <= g.power.y + g.power.h + 1e-6
+	end
+	local steps = {
+		{ forms = { FORMS[1], FORMS[2], FORMS[3] }, sizes = { { 120, 24 }, { 120, 48 }, { 120, 64 } }, reads = "66%", bar = false,
+			label = "the name gives way before the sign" },
+		{ forms = { FORMS[1], FORMS[2], FORMS[3] }, sizes = { { 120, 80 }, { 120, 104 }, { 120, 160 } }, reads = "66", bar = true,
+			writes = { ["focus.fonts.power.size"] = 20 }, label = "power font 20: onto the bar" },
+		{ forms = { FORMS[4] }, sizes = { false, { 200, 76 } }, full = true, label = "the name shrinks before the plate goes compact" },
+		{ forms = { FORMS[7] }, sizes = { { 120, 76 } }, full = true, label = "the name shrinks before the plate goes compact" },
+	}
+	local faults = {}
+	for _, step in ipairs(steps) do
+		for _, f in ipairs(step.forms) do
+			local env, K, _, view = Build(f)
+			for key, value in pairs(step.writes or {}) do K.Options.Write("UnitFrames", key, value) end
+			Focus(env, MAGE)
+			for _, size in ipairs(step.sizes) do
+				if size then
+					K.Layout.Set("unitframes.focus", "width", size[1])
+					K.Layout.Set("unitframes.focus", "height", size[2])
+					env.RunTimers()
+				end
+				local g, what = view.geometry, f.name .. " " .. (size and size[1] .. " by " .. size[2] .. " units" or "at its default size") .. ", " .. step.label
+				local fault = WholeFault(env, view, what)
+				local shown = view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
+				if not fault and step.reads and shown ~= step.reads then fault = what .. ": the number reads " .. shown .. ", not " .. step.reads end
+				if not fault and step.bar ~= nil and OnBar(g) ~= step.bar then fault = what .. ": the number is " .. (step.bar and "in the name row, not on the bar" or "on the bar, not in the name row") end
+				if not fault and step.full and g.compact then fault = what .. ": the plate went compact" end
+				faults[#faults + 1] = fault
+			end
+			NoErrors(env, K, f.name .. ", " .. step.label)
+		end
+	end
+	assert(#faults == 0, #faults .. " steps of the number's order fail:\n" .. table.concat(faults, "\n"))
+end
+
 -- A2 and A4 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a
 -- 15-unit box 2.2 units past an 18-unit glass), is as tall as the font draws whenever the glass is, and sits beside
 -- the name and health text. Below the kit's text floor the font draws at the floor, and a box sized from the setting
