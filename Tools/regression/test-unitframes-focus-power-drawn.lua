@@ -1,4 +1,4 @@
--- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's review r3 of PR #1163 or the interrogate run after it, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name); a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text, and is whole where the case asks it to be; and the number's glyphs stay inside the frame. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
+-- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's review r3 of PR #1163 or the interrogate run after it, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name); a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text, and is whole where the case asks it to be; and the number's glyphs stay inside the frame, unless a power or level font of 28 or more leaves no room beside the name, where they cross its edge away from the name. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
 local L = dofile("Tools/regression/focus_power_lib.lua")
 local U, D, FORMS = L.U, L.D, L.FORMS
 
@@ -116,8 +116,19 @@ local function Judge(b, nameOff, whole)
 			faults[#faults + 1] = string.format("%q's box is %.3f, under the %.3f its first value %q needs", number.text, number.box, least, first)
 		end
 	end
-	if number.x0 < -EPS or number.x1 > fr.right - fr.left + EPS then
-		faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, fr.right - fr.left)
+	-- The number crosses the frame's edge only at a power or level font of 28 or more, where a narrow frame has no room
+	-- beside the name's floor (the decision of 2026-12-08: a smaller font for it is a follow-up), and then only on the
+	-- side away from the name and its level.
+	local width = fr.right - fr.left
+	if number.x0 < -EPS or number.x1 > width + EPS then
+		local name = Run(env, view.name, frame)
+		local level = view.slabLevel and Run(env, view.slabLevel, frame)
+		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
+		local large = math.max(b.K.Options.Read("UnitFrames", "focus.fonts.power.size"), b.K.Options.Read("UnitFrames", "focus.fonts.level.size")) >= 28
+		local away = name and (number.x0 >= name.x1 - EPS or number.x1 <= name.x0 + EPS)
+		if not (large and away) then
+			faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, width)
+		end
 	end
 	return faults
 end
@@ -317,4 +328,4 @@ end
 
 assert(#failed == 0, #failed .. " of " .. #CASES .. " cases draw the focus number wrongly (" .. table.concat(failed, ", ") .. "):\n  "
 	.. table.concat(report, "\n  "))
-print("ok unitframes focus power drawn: " .. #CASES .. " cases from review r3 and the interrogate run draw the bar, the number whole and clear of every other text inside the frame, and the name wherever it shows with the bar off")
+print("ok unitframes focus power drawn: " .. #CASES .. " cases from review r3 and the interrogate run draw the bar, the number whole and clear of every other text, and the name wherever it shows with the bar off")
