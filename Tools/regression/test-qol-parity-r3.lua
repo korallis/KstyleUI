@@ -1,7 +1,7 @@
 -- test-qol-parity-r3.lua: the EllesmereUI parity round 3a QoL options (the movement alert, target distance, the crosshair's out-of-range colour and the potion ready alert): a v0.2.8 profile keeps today's behaviour, each option works switched on and follows the events that change it, nothing depends on a switch it does not name, secret and missing answers take the safe path, and turning an option off puts back exactly what it changed.
 local Q = dofile("Tools/regression/qol_env.lua")
 
-local SPRINT2, SPRINT3, FIREBALL, INTELLECT, ATTACK, POTION = 8696, 11305, 133, 1459, 6603, 858
+local SPRINT2, SPRINT3, FIREBALL, INTELLECT, ATTACK, POTION, PYROBLAST = 8696, 11305, 133, 1459, 6603, 858, 11366
 
 local function recorder(env, name, result)
 	return function(...)
@@ -374,6 +374,35 @@ do
 	assert(watched(env, "PLAYER_TALENT_UPDATE") == 1 and env.LiveTickers() == 1, "back on: watched and polled while the target stays")
 	Q.Disable(env, K)
 	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0 and watched(env, "SPELLS_CHANGED") == 0 and watched(env, "PLAYER_TALENT_UPDATE") == 0 and env.LiveTickers() == 0, "QoL off: no events, no poll")
+	clean(env, K)
+end
+
+-- Review round 1 (DC-20261208-3), finding 1: an unreadable answer from a longer spell leaves your reach undecided, so the last reading
+-- stays; and a second spell at the same range answers when the first gives no answer for this target.
+local function tinted(K, index, token) local r, g, b = K.ColorVision.Color(index, K.Tokens.Color(token)); return { r = r, g = g, b = b } end
+do
+	local env, K = boot()
+	local text = K.Layout.Element("qol.range").frame.text
+	local green = tinted(K, 1, "friendly")
+	env._target, env._range[ATTACK], env._range[FIREBALL] = true, false, true
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(text:GetText() == "5-35" and same(color(text), green), "Fireball reaches: 5-35, green")
+	env._range[FIREBALL] = env.Secret(true)
+	env.RunTickers()
+	assert(text:GetText() == "5-35" and same(color(text), green), "Fireball turns secret while Attack still says out of reach: 5-35 stays green, got " .. tostring(text:GetText()))
+	clean(env, K)
+end
+do
+	local env, K = boot({ enabled = true, rangeText = false })
+	local book = { FIREBALL, PYROBLAST, INTELLECT, 99 }
+	env.C_SpellBook.GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #book } end
+	env.C_SpellBook.GetSpellBookItemInfo = function(slot) return book[slot] and { spellID = book[slot], itemType = 1, isPassive = book[slot] == 99 } end
+	env.C_Spell.GetSpellInfo = function(id) return ({ [FIREBALL] = { minRange = 0, maxRange = 35 }, [PYROBLAST] = { minRange = 0, maxRange = 35 }, [INTELLECT] = { minRange = 0, maxRange = 30 } })[id] end
+	env.C_Spell.IsSpellHarmful = function(id) return id == FIREBALL or id == PYROBLAST end
+	env._target, env._range[ATTACK], env._range[FIREBALL], env._range[PYROBLAST] = true, false, nil, true
+	Q.Write(env, K, "rangeText", true)
+	local text = K.Layout.Element("qol.range").frame.text
+	assert(text:GetText() == "5-35" and same(color(text), tinted(K, 1, "friendly")), "Fireball gives no answer for this target and Pyroblast, at the same range, reaches it: 5-35 green, got " .. tostring(text:GetText()))
 	clean(env, K)
 end
 

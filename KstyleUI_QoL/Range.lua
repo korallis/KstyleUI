@@ -1,4 +1,4 @@
--- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. A secret or missing answer counts as unknown and leaves the last reading of the same target; with no reading the text is hidden, so it draws nothing.
+-- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target; a secret answer counts as unknown, and while an unknown range lies past what the others settle, or no answer comes at all, the last reading of the same target stays. With no reading the text is hidden, so it draws nothing.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -10,14 +10,14 @@ local FORMATS = { range = "%d-%d", plus = "%d+", min = "%d" }
 
 local holder, ticker, scanned
 local lists = { harm = {}, help = {} }
-local low, high, reach
+local low, high, reach, unknown
 ns.rangeOut = false
 
 local function Scan()
 	local book, spell, E = C_SpellBook, C_Spell, Enum
 	local bank = E and E.SpellBookSpellBank and E.SpellBookSpellBank.Player
 	local learned = E and E.SpellBookItemType and E.SpellBookItemType.Spell
-	local seen = { harm = { [MELEE] = { ATTACK, 0 } }, help = {} }
+	local seen = { harm = { [MELEE] = { { ATTACK, 0 } } }, help = {} }
 	if book and spell and bank and type(book.GetNumSpellBookSkillLines) == "function" and type(spell.GetSpellInfo) == "function" then
 		for line = 1, ns.Number(ns.Ask(book.GetNumSpellBookSkillLines)) or 0 do
 			local info = ns.Ask(book.GetSpellBookSkillLineInfo, line)
@@ -29,35 +29,61 @@ local function Scan()
 				local near = type(data) == "table" and ns.Number(data.minRange)
 				local range = near and ns.Number(data.maxRange)
 				local kind = range and range > 0 and (ns.Ask(spell.IsSpellHarmful, id) == true and "harm" or ns.Ask(spell.IsSpellHelpful, id) == true and "help")
-				if kind and not seen[kind][range] then seen[kind][range] = { id, near } end
+				if kind then
+					local probes = seen[kind][range] or {}
+					seen[kind][range] = probes
+					probes[#probes + 1] = { id, near }
+				end
 			end
 		end
 	end
 	for kind, ranges in pairs(seen) do
 		local list = {}
-		for range, probe in pairs(ranges) do list[#list + 1] = { range, probe[1], probe[2] } end
+		for range, probes in pairs(ranges) do
+			table.sort(probes, function(a, b) return a[2] < b[2] or a[2] == b[2] and a[1] < b[1] end)
+			list[#list + 1] = { range, probes }
+		end
 		table.sort(list, function(a, b) return a[1] < b[1] end)
 		lists[kind] = list
 	end
 	scanned = true
 end
 
+local function Answer(inRange, probes)
+	local secret
+	for _, probe in ipairs(probes) do
+		local answer = inRange(probe[1], "target")
+		if ns.IsSecret(answer) then
+			secret = true
+		elseif answer == true or answer == false then
+			return answer, probe[2]
+		end
+	end
+	return nil, nil, secret
+end
+
 local function Band()
 	local inRange = C_Spell and C_Spell.IsSpellInRange
-	low, high, reach = nil, nil, nil
+	low, high, reach, unknown = nil, nil, nil, nil
 	if ns.Ask(UnitExists, "target") ~= true or type(inRange) ~= "function" then return nil end
 	local list = ns.Ask(UnitCanAttack, "player", "target") == true and lists.harm or lists.help
-	for _, check in ipairs(list) do
-		local answer = ns.Ask(inRange, check[2], "target")
+	for _, band in ipairs(list) do
+		local answer, near, secret = Answer(inRange, band[2])
 		if answer == true then
-			high = check[1]
+			high = band[1]
 			break
 		elseif answer == false then
-			reach = check[1]
-			if check[3] <= (low or 0) then low = check[1] end
+			reach = band[1]
+			if near <= (low or 0) then low = band[1] end
+		elseif secret then
+			unknown = band[1]
 		end
 	end
 	return (low or high) and list
+end
+
+local function Decided()
+	return high ~= nil or unknown == nil or unknown <= (low or 0)
 end
 
 function ns.RangeText(near, far)
@@ -96,7 +122,7 @@ end
 local function Update()
 	local list = Wanted() and Band()
 	if holder and holder:IsShown() then
-		if list then
+		if list and Decided() then
 			Show(ns.RangeText(low, high), high == nil and low == reach)
 		elseif ns.Ask(UnitExists, "target") ~= true then
 			Show("", false)
