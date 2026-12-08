@@ -223,7 +223,7 @@ local function Layout(f, parts, k)
 	end
 	if f.combatIcon or cfg.combat then
 		f.combatIcon = f.combatIcon or f.text:CreateTexture(nil, "OVERLAY")
-		Pin(f, f.combatIcon, cfg.combatPlace, Widgets.Snap(f, math.min(cfg.combatSize, Style.PinRoom(f))), cfg.combatX, cfg.combatY)
+		Pin(f, f.combatIcon, cfg.combatPlace, Style.PinSize(f, cfg.combatSize), cfg.combatX, cfg.combatY)
 	end
 end
 Style.appliers[#Style.appliers + 1] = Layout

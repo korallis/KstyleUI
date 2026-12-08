@@ -24,14 +24,26 @@ Line.LINE, Line.NAME_GAP, Line.POWER_GAP, Line.POWER_SHARE, Line.LANE_GAP, Line.
 Line.NAME_SLACK, Line.RUN_KEEP = NAME_SLACK, RUN_KEEP
 
 local switched = nil
-function Line.Wanted(f)
+function Line.Eligible(f)
 	local cfg = Settings.current
 	local k = cfg.party
-	if switched == nil or not InCombatLockdown() then
-		switched = k.line == true
-	end
-	return f.kind == "party" and switched and k.portrait == true and k.textLayout == "ABOVE"
+	return f.kind == "party" and k.portrait == true and k.textLayout == "ABOVE"
 		and cfg.health.orientation ~= "VERTICAL" and Medallions.Active() == true
+end
+
+function Line.Wanted(f)
+	if switched == nil or not InCombatLockdown() then
+		switched = Settings.current.party.line == true
+	end
+	return switched and Line.Eligible(f)
+end
+
+function Line.Fits()
+	local fits = false
+	Style.EachShown(function(f)
+		fits = fits or f.lineFits == true
+	end)
+	return fits
 end
 
 function Line.Sides()
@@ -250,19 +262,18 @@ local function LinePower(o)
 	return own
 end
 
-local lining = nil
+local lining, wanted = nil, false
 local button = Geometry.Button
 function Geometry.Button(w, h, o)
 	local out = button(w, h, o)
 	if not lining then
 		return out
 	end
-	local slab = o.power and button(w, h, LinePower(o)) or out
-	if slab.portrait and slab.name and not slab.nameInside and not slab.overlay then
-		local lined = Line.Parts(slab, w, h, o, lining)
-		if lined.line then
-			return lined
-		end
+	local slab = (o.power or not wanted) and button(w, h, o.power and LinePower(o) or o) or out
+	local lined = slab.portrait and slab.name and not slab.nameInside and not slab.overlay and Line.Parts(slab, w, h, o, lining)
+	lining.lineFits = lined and lined.line == true
+	if wanted and lining.lineFits then
+		return lined
 	end
 	return out
 end
@@ -306,9 +317,11 @@ end
 
 local apply = Style.Apply
 function Style.Apply(f, ...)
-	lining = Line.Wanted(f) and f or nil
+	f.lineFits = nil
+	lining = Line.Eligible(f) and f or nil
+	wanted = Line.Wanted(f)
 	apply(f, ...)
-	lining = nil
+	lining, wanted = nil, false
 end
 
 local function Cased(f)

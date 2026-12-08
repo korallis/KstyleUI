@@ -182,32 +182,41 @@ function Style.PinRoom(f)
 	return parts.pinRoom or parts.health.height
 end
 
-function Style.MostPinRoom()
-	local most
-	local function Count(f)
-		if f.parts and f:IsVisible() then
-			most = math.max(most or 0, Style.PinRoom(f))
-		end
-	end
-	ns.Unit.ForEach(Count)
-	ns.Preview.ForEachSample(Count)
-	return most
+function Style.PinSize(f, size)
+	return Widgets.Snap(f, math.min(size, Style.PinRoom(f)))
 end
 
-local pinRoomRead, pinRoomPending = nil, false
-local function CheckPinRoom()
-	pinRoomPending = false
-	local room = Style.MostPinRoom()
-	if room ~= pinRoomRead then
-		pinRoomRead = room
+function Style.EachShown(fn)
+	local function Visit(f)
+		if f.parts and f:IsVisible() then fn(f) end
+	end
+	ns.Unit.ForEach(Visit)
+	ns.Preview.ForEachSample(Visit)
+end
+
+function Style.PinSizesVary(low, high)
+	local vary = false
+	Style.EachShown(function(f)
+		vary = vary or Style.PinSize(f, low) ~= Style.PinSize(f, high)
+	end)
+	return vary
+end
+
+local pinsVary, lineFits, rulesPending = nil, nil, false
+local function CheckLiveRules()
+	rulesPending = false
+	local pins = Settings.PIN_SIZES
+	local vary, fits = Style.PinSizesVary(pins.min, pins.max), ns.Line.Fits()
+	if vary ~= pinsVary or fits ~= lineFits then
+		pinsVary, lineFits = vary, fits
 		K.Callbacks.Fire("RowRulesChanged")
 	end
 end
 
-function Style.PinRoomMayChange()
-	if pinRoomPending then return end
-	pinRoomPending = true
-	if C_Timer and C_Timer.After then C_Timer.After(0, CheckPinRoom) else CheckPinRoom() end
+function Style.LiveRulesMayChange()
+	if rulesPending then return end
+	rulesPending = true
+	if C_Timer and C_Timer.After then C_Timer.After(0, CheckLiveRules) else CheckLiveRules() end
 end
 
 local function PlaceBar(f, bar, rect)
@@ -652,7 +661,7 @@ end
 
 function Style.Apply(f, width, height)
 	f.stylePass = pass
-	Style.PinRoomMayChange()
+	Style.LiveRulesMayChange()
 	local cfg = Settings.current
 	local k = cfg[f.kind]
 	width = width or f.width or Widgets.Snap(f, Style.MemberWidth(f.kind))

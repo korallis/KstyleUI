@@ -890,7 +890,7 @@ local function PlaceType(f)
 	local d, slot = Settings.current.dispel, f.typeFrame
 	if not slot or d.icon == "NONE" then return end
 	slot:SetFrameLevel(f.highlights:GetFrameLevel() + TEXT_ABOVE)
-	Style.Pin(f, f.typeIcon, d.icon, Widgets.Snap(f, math.min(d.iconSize, Style.PinRoom(f))), d.x, d.y)
+	Style.Pin(f, f.typeIcon, d.icon, Style.PinSize(f, d.iconSize), d.x, d.y)
 end
 
 local function TypeOptions()

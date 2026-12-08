@@ -413,8 +413,8 @@ function Preview.Build(...)
 		preview.clickCast = ns.ClickCast.Panel(preview)
 		preview.Refresh = Layout
 		Preview.live = preview
-		preview:SetScript("OnShow", Style.PinRoomMayChange)
-		preview:SetScript("OnHide", Style.PinRoomMayChange)
+		preview:SetScript("OnShow", Style.LiveRulesMayChange)
+		preview:SetScript("OnHide", Style.LiveRulesMayChange)
 		preview:SetScript("OnSizeChanged", function(self)
 			if not self.refitPending and C_Timer and type(C_Timer.After) == "function" then
 				self.refitPending = true
