@@ -239,7 +239,7 @@ end
 -- 36-38, :438-553). A capture bar (Blizzard_UIWidgetTemplateCaptureBar.xml:3-126) is 196 x 26: the frame art
 -- BarBackground, Bar, LeftLine, RightLine and Divider, the fills LeftBar, RightBar and NeutralBar and the fills'
 -- shadows, and a Spark at the bar's value. Its Setup sets the kit regions' atlases again and shows the ones it draws
--- (Blizzard_UIWidgetTemplateCaptureBar.lua:12-28, :61-258, TextureUtil.lua:361-380); LeftLine and RightLine keep the
+-- (Blizzard_UIWidgetTemplateCaptureBar.lua:12-28, :61-258, TextureUtil.lua:361-379); LeftLine and RightLine keep the
 -- atlas the XML gives them, and no region's alpha changes. The client has no framebar, fill shadow or divider atlas in
 -- the factions kit, so Setup hides Bar, the shadows and Divider (setVisibility). env._captureAlpha keeps each region's
 -- alpha as built.
@@ -324,7 +324,7 @@ end
 
 -- Capture(env, widgetID, value): UPDATE_UI_WIDGET for a capture bar under the minimap, as Blizzard's container handles it
 -- (Blizzard_UIWidgetManager.lua:46-55): value (0 to 100) shows or updates the bar, nil takes it away and gives its frame
--- back to the row's pool, hidden, for the next capture bar to reuse, as RemoveWidget and the pool's reset do (:404-427,
+-- back to the row's pool, hidden, for the next capture bar to reuse, as RemoveWidget and the pool's reset do (:404-426,
 -- Blizzard_UIWidgetTemplateBase.lua:305-309).
 function Battleground.Capture(e, widgetID, value)
 	local was = e._secure
