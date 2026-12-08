@@ -224,6 +224,21 @@ function Skins.Scene(key)
 	if key == "loot" and os.getenv("RENDER_ROW_HOVER") == "1" then
 		env.LootFrame.ScrollBox._rows[1].HighlightNameFrame:Show()
 	end
+	-- RENDER_POINTER_PASS=1 passes the pointer over every game menu button and rests it on Exit Game.
+	if key == "gamemenu" and os.getenv("RENDER_POINTER_PASS") == "1" then
+		local resting
+		for button in env.GameMenuFrame.buttonPool:EnumerateActive() do
+			S.W.Enter(button)
+			S.W.Settle(env)
+			S.W.Leave(button)
+			S.W.Settle(env)
+			if button:GetFontString():GetText() == "Exit Game" then
+				resting = button
+			end
+		end
+		S.W.Enter(resting)
+		S.W.Settle(env)
+	end
 	local scene = Gallery.Build(env)
 	if portraitNote then
 		scene.log[#scene.log + 1] = portraitNote
