@@ -84,6 +84,16 @@ local function Obstacles(env, K)
 	return out
 end
 
+-- BesideMap: the column where the map now stands puts it, wherever the player moved the map: one gap left of the map,
+-- its top one gap under the doll's place for that map (DURABILITY_TOP under the map's top). Birg's Edit Mode layout
+-- keeps the doll where the preset put it, so after a move only the map says where the column goes.
+local function BesideMap(env, K, what)
+	local column, map, gap = Column(env, K), Map(K), K.Setup.Layouts.GAP
+	local top = map[4] - K.Setup.EditMode.DURABILITY_TOP - DOLL_H / Factor(env, K) - gap
+	assert(math.abs(column[3] - (map[1] - gap)) < EPS, what .. ": the column's right edge is not one gap left of the map: " .. Show(column) .. " map " .. Show(map))
+	assert(math.abs(column[4] - top) < ROUNDED, what .. ": the column's top is not one gap under the doll's place for the map: " .. Show(column) .. " map " .. Show(map))
+end
+
 local function LeftOfMap(env, K, what)
 	local column, map, doll, gap = Column(env, K), Map(K), Doll(env, K), K.Setup.Layouts.GAP
 	assert(math.abs(column[3] - (map[1] - gap)) < EPS, what .. ": the column's right edge is not one gap left of the map: " .. Show(column) .. " map " .. Show(map))
@@ -176,45 +186,105 @@ local function Plain(env, K, blizzard, what)
 	end
 end
 
+-- Birg's look on each capture bar under the minimap: Blizzard's frame art faded, its fills (the zone's faction colours)
+-- as Blizzard draws them, and a feathered backing of KstyleUI's own behind the bar. CaptureBars lists the bars by ID.
+local function CaptureBars(env)
+	local frames, ids, out = env.UIWidgetBelowMinimapContainerFrame.widgetFrames, {}, {}
+	for id in pairs(frames) do ids[#ids + 1] = id end
+	table.sort(ids)
+	for _, id in ipairs(ids) do out[#out + 1] = frames[id] end
+	return out
+end
+
+local function CaptureStyled(env, blizzard, what)
+	local bars = CaptureBars(env)
+	assert(#bars > 0, what .. ": no capture bar shows")
+	for i, bar in ipairs(bars) do
+		for _, piece in ipairs(Battleground.CAPTURE_ART) do
+			assert(bar[piece]:GetAlpha() == 0, what .. ": capture bar " .. i .. "'s " .. piece .. " still draws Blizzard's art")
+		end
+		for _, piece in ipairs(Battleground.CAPTURE_FILLS) do
+			assert(bar[piece]:GetAlpha() == env._captureAlpha[piece], what .. ": capture bar " .. i .. "'s " .. piece .. " lost the zone's colours")
+		end
+		local backing = Backing(env, bar, blizzard)
+		assert(backing and backing:IsShown() and Behind(backing, bar), what .. ": capture bar " .. i .. " has no backing behind it")
+	end
+end
+
+local function CapturePlain(env, blizzard, what)
+	for i, bar in ipairs(CaptureBars(env)) do
+		for _, piece in ipairs(Battleground.CAPTURE_ART) do
+			assert(bar[piece]:GetAlpha() == env._captureAlpha[piece], what .. ": capture bar " .. i .. "'s " .. piece .. " stays faded")
+		end
+		local backing = Backing(env, bar, blizzard)
+		assert(not (backing and backing:IsShown()), what .. ": capture bar " .. i .. " keeps its backing")
+	end
+end
+
 -- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI writes no field on them but the hooksecurefunc
--- wrapper on the bars' SetStatusBarColor. Rebase takes the fields again after the test's own instrumentation
--- (Birg.Protect wraps the protected methods) adds some.
+-- wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor and SetStatusBarTexture on
+-- the carriers' bars, ProcessWidget on the widget row. The capture bars and their regions count from when they show.
+-- Rebase takes the fields again after the test's own instrumentation (Birg.Protect wraps the protected methods) adds some.
+local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", ProcessWidget = "row" }
+
 local function Guard(env)
-	local frames, fields, names = {}, {}, { "RightManagedFrameContainer", "ArenaEnemyFramesContainer", "ArenaEnemyMatchFramesContainer" }
+	local frames, fields, names = {}, {}, { "RightManagedFrameContainer", "ArenaEnemyFramesContainer", "ArenaEnemyMatchFramesContainer", "UIWidgetBelowMinimapContainerFrame" }
 	for _, name in ipairs(Units(env)) do
 		names[#names + 1] = name
 		for _, piece in ipairs({ "Texture", "Background", "SpecBorder", "ClassPortrait", "Name", "HealthBar", "ManaBar" }) do
 			names[#names + 1] = name .. piece
 		end
 	end
-	local function Rebase()
+	local function Objects()
+		local out = {}
 		for _, name in ipairs(names) do
-			local object = env[name]
-			if object then
-				frames[object] = true
-				local keys = {}
-				for key in pairs(object) do
-					if type(key) ~= "string" or key:sub(1, 1) ~= "_" then keys[key] = true end
-				end
-				fields[name] = keys
-			end
+			local kind = (name:sub(-9) == "HealthBar" or name:sub(-7) == "ManaBar") and "bar" or name == "UIWidgetBelowMinimapContainerFrame" and "row" or nil
+			if env[name] then out[#out + 1] = { env[name], name, kind } end
 		end
+		for i, bar in ipairs(CaptureBars(env)) do
+			out[#out + 1] = { bar, "capture bar " .. i }
+			for _, piece in ipairs(Battleground.CAPTURE_ART) do out[#out + 1] = { bar[piece], "capture bar " .. i .. " " .. piece } end
+			for _, piece in ipairs(Battleground.CAPTURE_FILLS) do out[#out + 1] = { bar[piece], "capture bar " .. i .. " " .. piece } end
+		end
+		return out
 	end
-	for _, name in ipairs(names) do
-		local object = env[name]
-		if object and object.SetScript then
-			object.SetScript = function() error("SetScript on Blizzard's " .. name, 2) end
+	local function Rebase()
+		for _, row in ipairs(Objects()) do
+			local object, name = row[1], row[2]
+			if not frames[object] and object.SetScript then
+				object.SetScript = function() error("SetScript on Blizzard's " .. name, 2) end
+			end
+			frames[object] = true
+			local keys = {}
+			for key in pairs(object) do
+				if type(key) ~= "string" or key:sub(1, 1) ~= "_" then keys[key] = true end
+			end
+			fields[object] = keys
 		end
 	end
 	Rebase()
 	return frames, function(what)
-		for name, keys in pairs(fields) do
-			for key in pairs(env[name]) do
-				local hooked = key == "SetStatusBarColor" and (name:sub(-9) == "HealthBar" or name:sub(-7) == "ManaBar")
-				assert(keys[key] or hooked or type(key) == "string" and key:sub(1, 1) == "_", what .. ": KstyleUI wrote " .. tostring(key) .. " on Blizzard's " .. name)
+		for _, row in ipairs(Objects()) do
+			local object, name, kind = row[1], row[2], row[3]
+			local keys = fields[object]
+			if keys then
+				for key in pairs(object) do
+					local hooked = kind ~= nil and HOOKED[key] == kind
+					assert(keys[key] or hooked or type(key) == "string" and key:sub(1, 1) == "_", what .. ": KstyleUI wrote " .. tostring(key) .. " on Blizzard's " .. name)
+				end
 			end
 		end
 	end, Rebase
+end
+
+-- Valid(frame, what): draw on first show: every shown texture of the frame and its children has a valid rect.
+local function Valid(frame, what)
+	for _, region in ipairs(frame._regions) do
+		if region:IsShown() and region:IsVisible() then
+			assert(region:IsRectValid(), what .. ": a backing texture has an invalid rect on first show")
+		end
+	end
+	for _, kid in ipairs(frame._kids) do Valid(kid, what) end
 end
 
 local function Prime(env, K)
@@ -242,6 +312,8 @@ end
 
 Checks.NoErrors, Checks.Colour, Checks.Backing = NoErrors, Colour, Backing
 Checks.AtBlizzard, Checks.LeftOfMap, Checks.Styled, Checks.Plain = AtBlizzard, LeftOfMap, Styled, Plain
-Checks.Guard, Checks.Prime = Guard, Prime
+Checks.BesideMap = BesideMap
+Checks.Guard, Checks.Prime, Checks.Valid = Guard, Prime, Valid
+Checks.CaptureBars, Checks.CaptureStyled, Checks.CapturePlain = CaptureBars, CaptureStyled, CapturePlain
 
 return Checks

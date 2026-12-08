@@ -1,4 +1,4 @@
--- Battleground.lua: in the Birg layout, Blizzard's battleground column (capture bars, flag carriers) left of the map below the durability doll, its carriers and their pets in Birg's faces, bars and backing.
+-- Battleground.lua: in the Birg layout, Blizzard's battleground column (capture bars, flag carriers) left of the map below the durability doll, its carriers, their pets and its capture bars in Birg's faces, bars and backing.
 local _, ns = ...
 
 local K = KstyleUI
@@ -16,24 +16,33 @@ local FLAG_REACH = 18
 local CARRIERS = 5
 local ART = { "Texture", "Background" }
 local BARS = { "HealthBar", "ManaBar" }
+local CAPTURE_ART = { "BarBackground", "Bar", "LeftLine", "RightLine", "Divider" }
 local NAME_SIZE = 10
 
-local running, active, styled, hooked, queued, placed, painting = false, false, false, false, false, false, false
+local running, active, styled, hooked, queued, painting = false, false, false, false, false, false
 local handBack
-local backings = {}
+local backings, captureBars = {}, {}
 
 local function Log(message)
 	K.DevTest.Log(ns.Settings.MODULE, "battleground column: " .. message)
 end
 
 local function Plain(value)
-	return value ~= nil and not Widgets.IsSecret(value)
+	return not Widgets.IsSecret(value) and value ~= nil
 end
 
 local function Column()
 	local column = RightManagedFrameContainer
-	if type(column) == "table" and type(column.SetPoint) == "function" and type(column.GetPoint) == "function" then
+	if type(column) == "table" and type(column.SetPoint) == "function" and type(column.GetPoint) == "function"
+		and type(column.GetNumPoints) == "function" then
 		return column
+	end
+end
+
+local function CaptureRow()
+	local row = UIWidgetBelowMinimapContainerFrame
+	if type(row) == "table" and type(row.ProcessWidget) == "function" and type(row.widgetFrames) == "table" then
+		return row
 	end
 end
 
@@ -51,10 +60,14 @@ local function Corner()
 	return right, top
 end
 
-local function Remember(column)
+local function StockAnchor(column)
+	local count = column:GetNumPoints()
+	if not Plain(count) or count ~= 1 then
+		return nil
+	end
 	local point, relativeTo, relativePoint, x, y = column:GetPoint(1)
 	if Plain(point) and Plain(relativeTo) and Plain(relativePoint) and Plain(x) and Plain(y) then
-		handBack = { point, relativeTo, relativePoint, x, y }
+		return { point, relativeTo, relativePoint, x, y }
 	end
 end
 
@@ -64,37 +77,29 @@ local function Place(column)
 		Log("the map has no place yet, so the column stays where Blizzard put it")
 		return
 	end
-	if not placed then
-		Remember(column)
+	if not handBack then
+		handBack = StockAnchor(column)
+		if not handBack then
+			Log("Blizzard's anchor for the column is not readable, so the column stays where Blizzard put it")
+			return
+		end
 	end
 	column:ClearAllPoints()
 	column:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
-	placed = true
 end
 
 local function HandBack(column)
-	placed = false
-	if not handBack then
-		Log("Blizzard's place was not readable; its next re-anchor puts the column back")
-		return
-	end
 	column:ClearAllPoints()
 	column:SetPoint(unpack(handBack))
-end
-
-local function Side(region, field, read)
-	local side = Safe.Side(region)
-	if side[field] == nil then
-		side[field] = read()
-	end
-	return side
+	handBack = nil
 end
 
 local function Fade(art, on)
-	local side = Side(art, "alpha", function()
+	local side = Safe.Side(art)
+	if on then
 		local alpha = art:GetAlpha()
-		return Plain(alpha) and alpha or 1
-	end)
+		side.alpha = Plain(alpha) and alpha or 1
+	end
 	art:SetAlpha(on and 0 or side.alpha)
 end
 
@@ -135,31 +140,43 @@ local function Paint(bar)
 end
 
 local function OnColor(bar, r, g, b, a)
-	if painting then
+	if not styled or painting then
 		return
 	end
-	Safe.Side(bar).color = { r, g, b, a }
-	if styled then
-		K.Call(Paint, bar)
-	end
+	local color = Safe.Side(bar).color
+	color[1], color[2], color[3], color[4] = r, g, b, a
+	K.Call(Paint, bar)
 end
 
-local function Bar(bar, owner, piece)
+local function OnTexture(bar, texture)
+	if not styled or painting then
+		return
+	end
+	Safe.Side(bar).texture = texture
+	K.Call(Paint, bar)
+end
+
+local function Bar(bar, owner, piece, on)
 	local side = Safe.Side(bar)
-	if not side.hooked then
+	if on then
+		if not side.hooked then
+			hooksecurefunc(bar, "SetStatusBarColor", OnColor)
+			hooksecurefunc(bar, "SetStatusBarTexture", OnTexture)
+			side.hooked = true
+		end
 		local fill = bar:GetStatusBarTexture()
 		side.texture = fill and fill:GetTexture() or false
 		side.color = { bar:GetStatusBarColor() }
-		side.owner, side.piece, side.hooked = owner, piece, true
-		hooksecurefunc(bar, "SetStatusBarColor", OnColor)
+		side.owner, side.piece = owner, piece
 	end
 	Paint(bar)
 end
 
 local function Face(text, on)
-	local side = Side(text, "font", function()
-		return { object = text:GetFontObject(), text:GetFont() }
-	end)
+	local side = Safe.Side(text)
+	if on then
+		side.font = { object = text:GetFontObject(), text:GetFont() }
+	end
 	local font = side.font
 	if on then
 		local size = Plain(font[2]) and font[2] or NAME_SIZE
@@ -199,7 +216,7 @@ local function Dress(name, on)
 	for _, piece in ipairs(BARS) do
 		local bar = _G[name .. piece]
 		if type(bar) == "table" and type(bar.SetStatusBarTexture) == "function" and type(bar.SetStatusBarColor) == "function" then
-			Bar(bar, unit, piece)
+			Bar(bar, unit, piece, on)
 		end
 	end
 	local text = _G[name .. "Name"]
@@ -208,6 +225,22 @@ local function Dress(name, on)
 	end
 	Backing(unit, on)
 	return true
+end
+
+local function IsCaptureBar(frame)
+	local kind = Enum.UIWidgetVisualizationType and Enum.UIWidgetVisualizationType.CaptureBar
+	return type(frame) == "table" and kind ~= nil and frame.widgetType == kind and type(frame.GetObjectType) == "function"
+end
+
+local function DressCapture(bar, on)
+	for _, piece in ipairs(CAPTURE_ART) do
+		local art = bar[piece]
+		if type(art) == "table" and type(art.SetAlpha) == "function" then
+			Fade(art, on)
+		end
+	end
+	Backing(bar, on)
+	captureBars[bar] = on
 end
 
 local function Restyle(on)
@@ -223,10 +256,27 @@ local function Restyle(on)
 	if on and dressed == 0 then
 		Log("no flag carrier frames on this client, so only the column moves")
 	end
+	local row = CaptureRow()
+	if on and row then
+		for _, frame in pairs(row.widgetFrames) do
+			if IsCaptureBar(frame) then
+				K.Call(DressCapture, frame, true)
+			end
+		end
+	elseif not on then
+		for bar, dressedBar in pairs(captureBars) do
+			if dressedBar then
+				K.Call(DressCapture, bar, false)
+			end
+		end
+	end
 end
 
 local function Settle()
 	queued = false
+	if K.Layout.IsActive() then
+		return
+	end
 	if styled ~= active then
 		styled = active
 		Restyle(active)
@@ -237,7 +287,7 @@ local function Settle()
 	end
 	if active then
 		Place(column)
-	elseif placed then
+	elseif handBack then
 		HandBack(column)
 	end
 end
@@ -251,15 +301,27 @@ local function Request()
 	end
 end
 
-local function Managed()
-	placed = false
+local function OnManaged()
+	handBack = nil
 	if active then
-		Request()
+		K.Call(Request)
 	end
 end
 
-local function OnManaged()
-	K.Call(Managed)
+local function OnWidget(row, widgetID)
+	if not styled then
+		return
+	end
+	local frame = row.widgetFrames[widgetID]
+	if not captureBars[frame] and IsCaptureBar(frame) then
+		K.Call(DressCapture, frame, true)
+	end
+end
+
+local function OnLayoutExit()
+	if active or styled or handBack then
+		K.Call(Battleground.Sync)
+	end
 end
 
 local function Hook()
@@ -271,13 +333,20 @@ local function Hook()
 		return false
 	end
 	hooksecurefunc("ManageFramePositions", OnManaged)
+	hooksecurefunc(K.Layout, "Exit", OnLayoutExit)
+	local row = CaptureRow()
+	if row then
+		hooksecurefunc(row, "ProcessWidget", OnWidget)
+	else
+		Log("no capture bar row under the minimap on this client, so only the carriers take Birg's look")
+	end
 	hooked = true
 	return true
 end
 
 function Battleground.Sync()
 	active = running and K.Layout.Setting("preset") == PRESET and Column() ~= nil and Hook()
-	if active or styled or placed then
+	if active or styled or handBack then
 		Request()
 	end
 end

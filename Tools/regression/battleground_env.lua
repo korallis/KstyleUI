@@ -54,6 +54,7 @@ function Battleground.Install(e, edit, width, height)
 	local column = e.CreateFrame("Frame", "RightManagedFrameContainer", e.UIParent)
 	column:SetPoint("TOPRIGHT", e.UIParent, "TOPRIGHT", Battleground.RIGHT, Battleground.TOP)
 	column:SetSize(Battleground.WIDTH, Battleground.HEIGHT)
+	Battleground.WidgetRow(e, column)
 	Battleground.Carriers(e, column)
 end
 
@@ -198,20 +199,149 @@ function Battleground.Flag(e, i, shown, pet)
 	e.ManageFramePositions()
 end
 
--- Update(env, i, grey): what UnitFrame_Update does to a carrier's bars when Blizzard updates it (Blizzard_UnitFrame/Mainline/
--- UnitFrame.lua): the health bar back to its stock green (:836), and the mana bar back to UI-StatusBar (:425) in
--- PowerBarColor's mana blue; grey is the colour for a unit it cannot see (:828).
-function Battleground.Update(e, i, grey)
+-- Lock(env, i) and Unlock(env, i): what LockUnitFrame and UnlockUnitFrame do to a carrier Blizzard can or cannot see
+-- (Deprecated_ArenaUI.lua:10-23): locked, both bars turn grey and keep that colour through Blizzard's updates.
+function Battleground.Lock(e, i)
 	local was = e._secure
 	e._secure = true
 	local name = "ArenaEnemyMatchFrame" .. i
-	if grey then
-		e[name .. "HealthBar"]:SetStatusBarColor(0.5, 0.5, 0.5)
-	else
-		e[name .. "HealthBar"]:SetStatusBarColor(0, 1, 0)
+	for _, bar in ipairs({ e[name .. "HealthBar"], e[name .. "ManaBar"] }) do
+		bar:SetStatusBarColor(0.5, 0.5, 0.5)
+		bar.lockColor = true
 	end
-	e[name .. "ManaBar"]:SetStatusBarTexture(Battleground.BAR)
-	e[name .. "ManaBar"]:SetStatusBarColor(0, 0, 1)
+	e._secure = was
+end
+
+function Battleground.Unlock(e, i)
+	local name = "ArenaEnemyMatchFrame" .. i
+	e[name .. "HealthBar"].lockColor, e[name .. "ManaBar"].lockColor = false, false
+end
+
+-- Update(env, i): what Blizzard's update does to a carrier's bars (Blizzard_UnitFrame/Mainline/UnitFrame.lua): the
+-- health bar back to its stock green unless locked (:835-836), and the mana bar back to UI-StatusBar always (:425),
+-- then to PowerBarColor's mana blue unless locked (:428-439).
+function Battleground.Update(e, i)
+	local was = e._secure
+	e._secure = true
+	local name = "ArenaEnemyMatchFrame" .. i
+	local health, mana = e[name .. "HealthBar"], e[name .. "ManaBar"]
+	if not health.lockColor then health:SetStatusBarColor(0, 1, 0) end
+	mana:SetStatusBarTexture(Battleground.BAR)
+	if not mana.lockColor then mana:SetStatusBarColor(0, 0, 1) end
+	e._secure = was
+end
+
+-- The widget row under the minimap as Blizzard_UIWidgets builds it at the pinned commit: UIWidgetBelowMinimapContainerFrame,
+-- a RightManagedFrameTemplate frame at layoutIndex 1 (Blizzard_UIWidgetBelowMinimapFrame.xml:3-12) that the managed
+-- frame system parents to the column as its first row (ManagedFrameSystem.lua:46-48), keeping its widgets by ID in
+-- widgetFrames. ProcessWidget(widgetID, widgetType) takes a widget's frame from the row's own pool the first time, marks
+-- its type and runs its Setup, as UIWidgetContainerMixin:CreateWidget and ProcessWidget do (Blizzard_UIWidgetManager.lua:
+-- 36-38, :438-553). A capture bar (Blizzard_UIWidgetTemplateCaptureBar.xml:3-126) is 196 x 26: the frame art
+-- BarBackground, Bar, LeftLine, RightLine and Divider, the fills LeftBar, RightBar and NeutralBar and the fills'
+-- shadows, and a Spark at the bar's value. Its Setup sets the kit regions' atlases again and shows the ones it draws
+-- (Blizzard_UIWidgetTemplateCaptureBar.lua:12-28, :61-258, TextureUtil.lua:361-380); LeftLine and RightLine keep the
+-- atlas the XML gives them, and no region's alpha changes. The client has no framebar, fill shadow or divider atlas in
+-- the factions kit, so Setup hides Bar, the shadows and Divider (setVisibility). env._captureAlpha keeps each region's
+-- alpha as built.
+Battleground.CAPTURE_BAR = 1
+Battleground.CAPTURE_ART = { "BarBackground", "Bar", "LeftLine", "RightLine", "Divider" }
+Battleground.CAPTURE_FILLS = { "LeftBar", "RightBar", "NeutralBar" }
+local CAPTURE_KIT = "worldstate-capturebar"
+local SEPARATOR = "worldstate-capturebar-frame-separater"
+local CAPTURE_REGIONS = {
+	{ "LeftBar", "BACKGROUND", 60, 9, "LEFT", 26, "%s-leftfill-%s" },
+	{ "LeftBarShadow", "BACKGROUND", 60, 9, "LEFT", 26, "%s-leftfill-shadow-%s" },
+	{ "RightBar", "BACKGROUND", 60, 9, "RIGHT", -26, "%s-rightfill-%s" },
+	{ "RightBarShadow", "BACKGROUND", 60, 9, "RIGHT", -26, "%s-rightfill-shadow-%s" },
+	{ "Bar", "BACKGROUND", 196, 26, "TOP", 0, "%s-framebar-%s" },
+	{ "NeutralBar", "BORDER", 25, 9, "CENTER", 0, "%s-neutralfill-%s" },
+	{ "BarBackground", "ARTWORK", 196, 26, "TOP", 0, "%s-frame-%s" },
+	{ "RightLine", "ARTWORK", 2, 13, "CENTER", 13 },
+	{ "LeftLine", "ARTWORK", 2, 13, "CENTER", -13 },
+	{ "Divider", "ARTWORK", 2, 13, "CENTER", 0, "%s-divider-%s" },
+	{ "Spark", "ARTWORK", 9, 17, "LEFT", 98, "%s-spark-%s" },
+}
+local CAPTURE_HIDDEN = { Bar = true, LeftBarShadow = true, RightBarShadow = true, Divider = true }
+
+local function CaptureSetup(self, info)
+	for _, row in ipairs(CAPTURE_REGIONS) do
+		if row[7] then
+			local region = self[row[1]]
+			region:SetAtlas(row[7]:format(CAPTURE_KIT, info.textureKit))
+			region:SetShown(not CAPTURE_HIDDEN[row[1]])
+		end
+	end
+	local position = 36 + 124 * info.barValue / 100
+	self.Spark:ClearAllPoints()
+	self.Spark:SetPoint("CENTER", self, "LEFT", position, 0)
+end
+
+local function CaptureBar(e, container)
+	local widget = e.CreateFrame("Frame", nil, container)
+	widget:SetSize(196, 26)
+	for _, row in ipairs(CAPTURE_REGIONS) do
+		local region = widget:CreateTexture(nil, row[2])
+		region:SetSize(row[3], row[4])
+		region:SetPoint(row[5], widget, row[5], row[6], 0)
+		if not row[7] then region:SetAtlas(SEPARATOR) end
+		widget[row[1]] = region
+		e._captureAlpha[row[1]] = region:GetAlpha()
+	end
+	widget.Setup = CaptureSetup
+	return widget
+end
+
+function Battleground.WidgetRow(e, column)
+	e.Enum = e.Enum or {}
+	e.Enum.UIWidgetVisualizationType = { CaptureBar = Battleground.CAPTURE_BAR }
+	e._captureAlpha = {}
+	local container = e.CreateFrame("Frame", "UIWidgetBelowMinimapContainerFrame", column)
+	container:SetPoint("TOPRIGHT", column, "TOPRIGHT", 0, 0)
+	container:SetSize(196, 26)
+	container.widgetFrames = {}
+	container._pool = {}
+	container.ProcessWidget = function(self, widgetID, widgetType)
+		local widget = self.widgetFrames[widgetID]
+		if not widget then
+			widget = table.remove(self._pool) or CaptureBar(e, self)
+			widget:SetParent(self)
+			widget.widgetType = widgetType
+			self.widgetFrames[widgetID] = widget
+		end
+		widget:Setup(e._captureInfo[widgetID], self)
+		widget:Show()
+		local ids = {}
+		for id in pairs(self.widgetFrames) do ids[#ids + 1] = id end
+		table.sort(ids)
+		for row, id in ipairs(ids) do
+			self.widgetFrames[id]:ClearAllPoints()
+			self.widgetFrames[id]:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -(row - 1) * 30)
+		end
+	end
+	e._captureInfo = {}
+	return container
+end
+
+-- Capture(env, widgetID, value): UPDATE_UI_WIDGET for a capture bar under the minimap, as Blizzard's container handles it
+-- (Blizzard_UIWidgetManager.lua:46-55): value (0 to 100) shows or updates the bar, nil takes it away and gives its frame
+-- back to the row's pool, hidden, for the next capture bar to reuse, as RemoveWidget and the pool's reset do (:404-427,
+-- Blizzard_UIWidgetTemplateBase.lua:305-309).
+function Battleground.Capture(e, widgetID, value)
+	local was = e._secure
+	e._secure = true
+	local container = e.UIWidgetBelowMinimapContainerFrame
+	if value == nil then
+		local widget = container.widgetFrames[widgetID]
+		if widget then
+			widget:Hide()
+			widget:ClearAllPoints()
+			container.widgetFrames[widgetID] = nil
+			container._pool[#container._pool + 1] = widget
+		end
+	else
+		e._captureInfo[widgetID] = { barValue = value, textureKit = "factions" }
+		container:ProcessWidget(widgetID, Battleground.CAPTURE_BAR)
+	end
 	e._secure = was
 end
 

@@ -1669,11 +1669,12 @@ end
 -- Minimap: the square map with the zone and clock bands; the hover-only controls stay hidden, as at rest ------
 
 -- RENDER_BATTLEGROUND=1: the player is in a battleground with both flags taken and a capture bar up. Blizzard's right
--- column (RightManagedFrameContainer, where its frame-position delegate pins it) holds a flat capture bar stand-in and
--- two flag carriers, built and laid out as Blizzard_Deprecated_ArenaUI does (Tools/regression/battleground_env.lua
--- cites the pinned XML) in Blizzard's own art, class circles and faction icons; their pets stay hidden, as they do
--- unless the client sees one with showArenaEnemyPets on. In Birg the Minimap module moves the column left of the map
--- and dresses the carriers; elsewhere it stays where Blizzard puts it.
+-- column (RightManagedFrameContainer, where its frame-position delegate pins it) holds the widget row under the minimap
+-- with a capture bar in the factions kit, and two flag carriers, built and laid out as Blizzard_UIWidgets and
+-- Blizzard_Deprecated_ArenaUI do (Tools/regression/battleground_env.lua cites the pinned source) in Blizzard's own art,
+-- class circles and faction icons; the carriers' pets stay hidden, as they do unless the client sees one with
+-- showArenaEnemyPets on. In Birg the Minimap module moves the column left of the map and dresses the carriers and the
+-- capture bar; elsewhere it stays where Blizzard puts it.
 local BATTLEGROUND_CARRIERS = { { "Thorne", 0.62, { 0, 0.25, 0, 0.25 } }, { "Valka", 0.85, { 0.25, 0.49609375, 0, 0.25 } } }
 -- UnitClass for the carriers' tokens as the client answers it.
 local BATTLEGROUND_CLASSES = { arena1 = "WARRIOR", arena2 = "MAGE" }
@@ -1688,17 +1689,9 @@ local function battlegroundColumn(env)
 	end
 	local column = env.CreateFrame("Frame", "RightManagedFrameContainer", env.UIParent)
 	column:SetSize(B.WIDTH, B.HEIGHT)
+	B.WidgetRow(env, column)
 	B.Carriers(env, column)
-	local capture = env.CreateFrame("Frame", nil, column)
-	capture:SetSize(196, 26)
-	capture:SetPoint("TOPRIGHT", column, "TOPRIGHT", 0, 0)
-	local track = capture:CreateTexture(nil, "BACKGROUND")
-	track:SetAllPoints(capture)
-	track:SetColorTexture(0.1, 0.1, 0.12, 1)
-	local held = capture:CreateTexture(nil, "ARTWORK")
-	held:SetPoint("TOPLEFT", capture, "TOPLEFT", 3, -3)
-	held:SetSize(110, 20)
-	held:SetColorTexture(0.2, 0.4, 0.85, 1)
+	B.Capture(env, 1, 62)
 	for i, carrier in ipairs(BATTLEGROUND_CARRIERS) do
 		local name = "ArenaEnemyMatchFrame" .. i
 		local frame = env[name]
