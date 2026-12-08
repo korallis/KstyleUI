@@ -1221,6 +1221,32 @@ local function SweepRetriesUntrackedLabel(mode)
 		.. Face(button:GetFontString()) .. " and the normal font is " .. tostring(button:GetNormalFontObject():GetName()))
 end
 
+-- A skin styles a new character sheet button's label itself (Style.Text) while another addon's GetHighlightFontObject
+-- hook raises once, so the button takes no state fonts then. When the window opens again, the label is styled again
+-- and the button takes the skin's state fonts.
+local function StyledLabelRetriesFit(mode)
+	local ctx = Open("character", mode, { windowMetrics = false })
+	local button = ctx.env.CreateFrame("Button", nil, ctx.env.CharacterFrame)
+	local label = NewLabel(ctx, button, "Styled action")
+	button:SetFontString(label)
+	button:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontNormal"))
+	button:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
+	local raised = false
+	ctx.env.hooksecurefunc(button, "GetHighlightFontObject", function()
+		if not raised then
+			raised = true
+			error("another addon's font query hook")
+		end
+	end)
+	ctx.ns.Style.Text(label)
+	check(raised and not IsSkinFont(button:GetNormalFontObject()), ctx.label .. ": the hook raised " .. tostring(raised) .. " as the skin styled the label;"
+		.. " the normal font is " .. tostring(button:GetNormalFontObject():GetName()))
+	Hide(ctx)
+	Show(ctx)
+	check(IsSkinFont(button:GetNormalFontObject()) and IsSkinFace(label), ctx.label .. ": the window opened again; the normal font is "
+		.. tostring(button:GetNormalFontObject():GetName()) .. " and the label draws in " .. Face(label))
+end
+
 -- Another addon replaces a character sheet button's label, keeps the old one shown, and hooks the old label's GetParent
 -- with a hook that raises every time. Switching the skin off and four more syncs still give the label the button shows
 -- Blizzard's font.
@@ -1809,6 +1835,7 @@ for _, mode in ipairs(MODES) do
 	OnAgainInsideOnlySlotWrite(mode)
 	HandoffGetterRaisesOnce(mode)
 	SweepRetriesUntrackedLabel(mode)
+	StyledLabelRetriesFit(mode)
 	SetterRaisesOnceBeforeWriting(mode)
 	ProfileChangeHookRaises(mode)
 	PointerLeavesMovedLabel(mode)
@@ -1833,4 +1860,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 51 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 52 cases in each of " .. #MODES .. " harness modes")
