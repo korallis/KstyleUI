@@ -889,6 +889,22 @@ local function Applied(el)
 	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
 end
 
+local function DrawnSize(el, f, pixel)
+	local s = el.settings
+	local width, height = s.width, s.height
+	local wide, tall = s.matchWidth and SizeSource(el, "width"), s.matchHeight and SizeSource(el, "height")
+	if wide then
+		local _, _, tw = Layout.Rect(wide.key)
+		width = Clamp((tw + s.extraWidth) / f, el.limits.minWidth, el.limits.maxWidth)
+	end
+	if tall then
+		local _, _, _, th = Layout.Rect(tall.key)
+		height = Clamp((th + s.extraHeight) / f, el.limits.minHeight, el.limits.maxHeight)
+	end
+	if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
+	return G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
+end
+
 local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
 	if el.docked then
@@ -911,18 +927,7 @@ local function PlaceGeometry(el, quiet)
 	local pixel = Scale.Pixel(1)
 	local w, h
 	if el.opts.resizable then
-		local width, height = s.width, s.height
-		local wide, tall = s.matchWidth and SizeSource(el, "width"), s.matchHeight and SizeSource(el, "height")
-		if wide then
-			local _, _, tw = Layout.Rect(wide.key)
-			width = Clamp((tw + s.extraWidth) / f, el.limits.minWidth, el.limits.maxWidth)
-		end
-		if tall then
-			local _, _, _, th = Layout.Rect(tall.key)
-			height = Clamp((th + s.extraHeight) / f, el.limits.minHeight, el.limits.maxHeight)
-		end
-		if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
-		w, h = G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
+		w, h = DrawnSize(el, f, pixel)
 		frame:SetSize(w, h)
 		el.snapWidth, el.snapHeight = nil, nil
 	else
@@ -1454,19 +1459,22 @@ function Layout.Register(frame, key, defaultPosition, opts)
 end
 
 function Layout.Resolved(key, defaultPosition, opts, width, height)
-	local registered = elements[key]
-	if registered then
-		return Copy(registered.settings), Copy(registered.default)
+	local el = elements[key]
+	if not el then
+		local problem = CheckSpec(key, defaultPosition, opts)
+		if problem then
+			error("KstyleUI.Layout.Resolved: " .. problem, 2)
+		end
+		opts = opts or {}
+		el = { key = key, settings = {}, opts = Copy(opts) }
+		el.base = Defaults(el, nil, defaultPosition, opts, width, height)
+		Resolve(el)
 	end
-	local problem = CheckSpec(key, defaultPosition, opts)
-	if problem then
-		error("KstyleUI.Layout.Resolved: " .. problem, 2)
+	local w, h = el.settings.width, el.settings.height
+	if el.opts.resizable then
+		w, h = DrawnSize(el, el.frame and Factor(el.frame) or 1, Scale.Pixel(1))
 	end
-	opts = opts or {}
-	local el = { key = key, settings = {}, opts = Copy(opts) }
-	el.base = Defaults(el, nil, defaultPosition, opts, width, height)
-	Resolve(el)
-	return Copy(el.settings), Copy(el.default)
+	return Copy(el.settings), Copy(el.default), w, h
 end
 
 function Layout.Elements()
