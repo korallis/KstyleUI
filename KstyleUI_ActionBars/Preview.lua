@@ -1,4 +1,4 @@
--- Preview.lua: the settings window's live preview: plain kit icon buttons that show the bar being edited with its current settings.
+-- Preview.lua: the settings window's live preview: plain kit icon buttons that show the bar being edited with its current settings, and none while that bar is off.
 local _, ns = ...
 
 local K = KstyleUI
@@ -93,7 +93,7 @@ function Preview:Refresh()
 	end
 	cooldown.cooldown:SetHideCountdownNumbers(cfg.cooldown ~= true)
 	local alpha = cfg.fade and max(cfg.fadeAlpha, FADED_PREVIEW_ALPHA) or 1
-	self:SetAlpha(alpha)
+	self:SetAlpha(cfg.enabled == true and alpha or 0)
 end
 
 function ns.Preview(parent)

@@ -1,4 +1,4 @@
--- test-settings-effect-actionbars-crest-rows.lua: the crest's own rows show only where the crest is built, and the jewel rows only for classes whose crest holds jewels. Show the crest off "builds none", and the cooldown rail and the crest's timer rings and sigils exist only under Medallions, so Seat the crest, Crest travel clicks, Glow at max, Spell icons on the rail and Expiring ember hide with the crest off and under Frames, and act under Medallions with the crest on (Glow at max is pinned hidden only: it lights while the jewels are full, which this boot never reaches). Rail seat 1 is the sibling that shows the crest is drawn and read wherever it shows.
+-- test-settings-effect-actionbars-crest-rows.lua: the crest's own rows show only where the crest is built, and the jewel rows only for classes whose crest holds jewels. Show the crest off "builds none", the slab builds none while bars 1 and 2 are both off, and the cooldown rail and the crest's timer rings and sigils exist only under Medallions, so Seat the crest, Crest travel clicks, Glow at max, Spell icons on the rail, Rail seats 1 to 4 and Expiring ember hide with the crest off, with bars 1 and 2 off and under Frames, and act under Medallions with the crest on and with either bar alone (Glow at max is pinned hidden only: it lights while the jewels are full, which this boot never reaches). Rail seat 1 is the sibling that shows the crest is drawn and read wherever it shows.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -20,14 +20,35 @@ local function Boot(saved)
 	return env, K
 end
 
--- CONTEXTS: label, profile, control, and whether the crest's rows show there.
+-- Upgraded(saved) -> env, K: Boot, with a first load's profile read as saved by a version that has bar 2 on by default.
+-- A profile with no version runs every migration, and migration 11 drops bar 2's off as that old default.
+local BAR2_ON_BY_DEFAULT = 11
+local function Upgraded(saved)
+	saved.version = math.max(saved.version, BAR2_ON_BY_DEFAULT)
+	return Boot(saved)
+end
+
+local function Medallions(bars)
+	return { HudStyle = { style = "medallions" }, ActionBars = bars }
+end
+
+-- CONTEXTS: whether the crest's rows show in each. The slab builds no crest while bars 1 and 2 are both off
+-- (Slab.Builds), so there the rows hide as with the crest off (round 4 A1: they stayed shown and did nothing); either
+-- bar alone builds the crest apart, and there they act again, live as after a reload, though the other bar was never
+-- built. With bars 1 and 2 off, bar 4 shows its empty sockets so Quiet empty sockets has some to dim.
 -- Under Frames the crest trackers' row of medals also uses Expiring ember, but this mage's scene never runs a medal's
--- timer down, so the fifth field leaves it out there; test-actionbars-crest-hidden.lua's Frames warrior judges it.
+-- timer down, so skip leaves it out there; test-actionbars-crest-hidden.lua's Frames warrior judges it.
 local CONTEXTS = {
-	{ "Medallions, crest on", { HudStyle = { style = "medallions" } }, "crestRailSeat1", true },
-	{ "Medallions, crest off", { HudStyle = { style = "medallions" }, ActionBars = { crest = false } }, "quietSockets", false },
-	{ "Frames", { HudStyle = { style = "frames" } }, "useTray", false, { crestEmber = true } },
+	{ label = "Medallions, crest on", profile = Medallions(), control = "crestRailSeat1", shows = true },
+	{ label = "Medallions, bar 1 alone", profile = Medallions({ bar2 = { enabled = false } }), boot = Upgraded, control = "crestRailSeat1", shows = true },
+	{ label = "Medallions, bar 2 alone", profile = Medallions({ bar1 = { enabled = false } }), boot = Upgraded, control = "crestRailSeat1", shows = true },
+	{ label = "Medallions, crest off", profile = Medallions({ crest = false }), control = "quietSockets" },
+	{ label = "Medallions, bars 1 and 2 off", profile = Medallions({ bar1 = { enabled = false }, bar2 = { enabled = false }, bar4 = { showEmpty = true } }),
+		boot = Upgraded, control = "quietSockets" },
+	{ label = "Frames", profile = { HudStyle = { style = "frames" } }, control = "useTray", skip = { crestEmber = true } },
 }
+local HIDDEN = { "crestRailSeat1", "crestRailSeat2", "crestRailSeat3", "crestRailSeat4" }
+for _, key in ipairs(KEYS) do HIDDEN[#HIDDEN + 1] = key end
 
 local function Without(keys, skip)
 	local out = {}
@@ -37,19 +58,21 @@ local function Without(keys, skip)
 	return out
 end
 
+-- Exact also writes every value of each row the context hides and fails on any change on screen.
 local results = {}
 for _, c in ipairs(CONTEXTS) do
-	local result = Effect.Judge({
-		module = MODULE, resolved = true, label = c[1], boot = Boot, profile = c[2], control = c[3],
-		keys = Without(c[4] and ACTING or KEYS, c[5]),
-	})
-	for _, verdict in ipairs(result.rows) do
-		local want = c[4] and "shown" or "hidden"
-		if verdict.shown ~= want then
-			result.problems[#result.problems + 1] = c[1] .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. want
+	local want = c.shows and "shown" or "hidden"
+	for _, result in ipairs(Effect.Exact({
+		module = MODULE, resolved = true, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control,
+		keys = Without(c.shows and ACTING or HIDDEN, c.skip),
+	})) do
+		for _, verdict in ipairs(result.rows) do
+			if verdict.shown ~= want then
+				result.problems[#result.problems + 1] = c.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. want
+			end
 		end
+		results[#results + 1] = result
 	end
-	results[#results + 1] = result
 end
 -- The jewel rows show for exactly the classes whose crest can hold jewels. Each class boots with the crest built in the
 -- state where its jewels show (a druid in cat form, a paladin's holy power with Vengeance jewels off), and Crest

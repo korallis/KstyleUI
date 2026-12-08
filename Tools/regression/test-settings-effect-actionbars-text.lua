@@ -1,4 +1,4 @@
--- test-settings-effect-actionbars-text.lua: the bar text rows show exactly where they act. Readable countdowns sizes and outlines every countdown on the slab's bars itself, and Medallions their key labels (Slab.Fixes). The consumables bar has no slab text rule, so it draws its countdowns and key labels at the sizes the player sets, outlined by the slab or by its compact form: the size rows show while it draws that text, and the outline rows follow the slab alone (Codex round 2 #7, #8). The count text's font is the sibling that shows a text change is seen in every context.
+-- test-settings-effect-actionbars-text.lua: the bar text rows show exactly where they act. Readable countdowns sizes and outlines every countdown on the slab's bars itself, and Medallions their key labels (Slab.Fixes). The consumables bar has no slab text rule, so it draws its countdowns and key labels at the sizes the player sets, outlined by the slab or by its compact form: the size rows show while it draws that text, and the outline rows follow the slab alone (Codex round 2 #7, #8). The settings preview of the consumables bar draws nothing while that bar is off, so there the hidden size rows change nothing in it either (round 4 A2). The count text's font is the sibling that shows a text change is seen in every context; Bar to edit, which changes only the preview, shows the preview is on screen.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -6,10 +6,16 @@ local MODULE = "ActionBars"
 local KEYS = { "text.cooldown.size", "text.cooldown.outline", "text.hotkey.size", "text.hotkey.outline" }
 local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 11426 }
 local POTION = 13446
+local WATER = { texture = 132805, type = "item", id = 8079, count = "20" }
+local BAR1_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 
 -- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot, carrying five Major Healing
--- Potions whose use is bound to Shift-1. The game reports the bags once login is done (BAG_UPDATE_DELAYED): a load whose
--- saved data has the module on enables it before the stub's level is set, and scans its bags again then.
+-- Potions whose use is bound to Shift-1. The game reports the bags, key bindings and action slots once login is done
+-- (BAG_UPDATE_DELAYED, UPDATE_BINDINGS, ACTIONBAR_SLOT_CHANGED): a load whose saved data has the module on enables it
+-- before the stub's level, bindings and slots are set, and reads them again then.
+-- Bar 1 keeps the game's default keys, 1 to =, and a stack of conjured water in its first slot, so every context draws a
+-- key label and a count on the bars as well: the compact consumables button hides its own count and key label while
+-- its potion counts down (Socket.lua AfterPaint), and the old scene drew only empty strings on bars 1 and 2 (round 4b).
 local function Boot(saved)
 	local env, K = R.New("MAGE", { known = KNOWN, tree = 1, trinket = true, saved = saved, before = function(e)
 		e.SetCallLog(false)
@@ -21,8 +27,12 @@ local function Boot(saved)
 		e.C_Item.GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, 0 end
 		e.C_Item.GetItemInfo = function(id) return "Item " .. id, nil, nil, 55, 45, nil, nil, 5 end
 		e._game.bindings["CLICK KstyleUI_Use_healing:LeftButton"] = { "SHIFT-1" }
+		for i, key in ipairs(BAR1_KEYS) do e._game.bindings["ACTIONBUTTON" .. i] = { key } end
+		e._game.slots[1] = WATER
 	end })
 	env.FireEvent("BAG_UPDATE_DELAYED")
+	env.FireEvent("UPDATE_BINDINGS")
+	env.FireEvent("ACTIONBAR_SLOT_CHANGED", 1)
 	env.SetCombat(true)
 	env.RunTimers()
 	env.SetCombat(false)
@@ -63,6 +73,31 @@ for _, style in ipairs({ "medallions", "frames" }) do
 		end
 	end
 end
+-- The settings window's preview reads the same text rows for the bar being edited. With the consumables bar off the game
+-- draws none of it, so the preview draws nothing for it either, and the hidden size rows stay inert there too (round 4
+-- A2: Cooldown text size still resized the preview's consumable countdown). Bar to edit changes only the preview, so
+-- as the control it proves the preview is on screen in this scene.
+local previews = setmetatable({}, { __mode = "k" })
+
+local function ShowWithPreview(env, K)
+	local preview = previews[env]
+	if not preview then
+		local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
+		parent:SetSize(400, 200)
+		parent:SetPoint("CENTER", K.Scale.Root(), "CENTER")
+		preview = K.Options.Preview(MODULE)(parent)
+		previews[env] = preview
+	end
+	Show(env)
+	preview:Refresh()
+end
+
+for _, result in ipairs(Effect.Exact({
+	module = MODULE, resolved = true, boot = Boot, show = ShowWithPreview, control = "editBar", keys = KEYS, values = Values,
+	label = "Bar text in the settings preview of the consumables bar, off, under medallions, Readable countdowns on",
+	profile = { HudStyle = { style = "medallions" }, ActionBars = { readableCountdown = true, editBar = "consumables",
+		consumables = { enabled = false, cooldown = true, hotkey = true, size = 38 } } },
+})) do results[#results + 1] = result end
 Effect.Print(results)
 Effect.Assert(results, Effect.Covered(results, KEYS))
 print("test-settings-effect-actionbars-text: ok")
