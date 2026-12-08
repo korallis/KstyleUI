@@ -1,4 +1,4 @@
--- test-skins-partc-legacy-readable.lua: the Legacy window reads over a busy world (DC-20261207-19): with page art off its page area is solid behind the glass while the window's rim keeps the Panel opacity, and after Blizzard's own card refresh every milestone number reads on its gem and every reward name on the panel, earned or not, under both HUD styles.
+-- test-skins-partc-legacy-readable.lua: the Legacy window reads over a busy world (DC-20261207-19): with page art off its page area is solid behind the glass while the window's rim keeps the Panel opacity, and after Blizzard's own card refresh every milestone number reads on its gem and every reward name on the panel, earned or not, under both HUD styles, on every card material at full Panel opacity and with larger text; a HUD style or text size change repaints the gems at once; and every texture in the window draws, Blizzard's that the skin moved included.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -101,20 +101,19 @@ local function Undrawn(frame, into)
 	return into
 end
 
--- SkinUndrawn(B, frame) -> how many shown textures under frame that the stand-in did not make have no valid rect: the
--- skin's own textures the game would not draw.
+-- UndrawnCount(frame) -> how many shown textures under frame have no valid rect, Blizzard's included. The stand-in
+-- starts its textures drawn, as Forever's XML anchors are (skins_windows.lua, XmlDrawn), so an undrawn one was anchored
+-- while hidden and not again since: the skin's own, or Blizzard's that the skin moved (interrogate r4: the search
+-- boxes' magnifiers).
+local function UndrawnCount(frame)
+	return #Undrawn(frame, {})
+end
+
+-- Made(B) -> the set of objects the stand-in made: Blizzard's own.
 local function Made(B)
 	local blizzard = {}
 	for _, object in ipairs(B.made) do blizzard[object] = true end
 	return blizzard
-end
-
-local function SkinUndrawn(B, frame)
-	local blizzard, count = Made(B), 0
-	for _, region in ipairs(Undrawn(frame, {})) do
-		if not blizzard[region] then count = count + 1 end
-	end
-	return count
 end
 
 local function Textures(frame, into)
@@ -206,7 +205,8 @@ local COMBAT = {
 -- Open(style, opts) -> env, K, the Legacy window shown as a player opens it: Skins on, Blizzard_LegacySystem loaded,
 -- the window shown, its reward track page setting up its cards while they are hidden and refreshing them at the
 -- player's points. opts.combat names a COMBAT sequence; opts.secretColours leaves each card's text in a secret colour
--- after Blizzard's refresh; opts.before(env) runs once the stand-in is built, before the skin loads.
+-- after Blizzard's refresh; opts.before(env) runs once the stand-in is built, before the skin loads; opts.settings
+-- lists { module, key, value } written before the skin applies.
 local function Open(style, opts)
 	opts = opts or {}
 	local B, parts
@@ -221,6 +221,7 @@ local function Open(style, opts)
 		if opts.before then opts.before(e) end
 	end })
 	K.Options.Write("HudStyle", "style", style)
+	for _, setting in ipairs(opts.settings or {}) do K.Options.Write(setting[1], setting[2], setting[3]) end
 	if opts.skinOff then K.Options.Write("Skins", "legacy.enabled", false) end
 	K.Modules.Enable("Skins")
 	S.LoadAddOn(env, "Blizzard_LegacySystem")
@@ -251,6 +252,12 @@ local function Glass(K, frame)
 	return { K.Skin.Parts(frame).backdrop }
 end
 
+-- PanelContrast(K, frame, text) -> how text's colour contrasts with what the window draws behind its centre.
+local function PanelContrast(K, frame, text)
+	local x, y = Centre(text)
+	return Contrast(TextColor(text), Behind(Glass(K, frame), x, y))
+end
+
 local function Opaque(K, frame, label)
 	local worst = 1
 	for _, p in ipairs(PageArea(frame)) do
@@ -278,7 +285,7 @@ local function FirstShow(K, frame, label)
 end
 
 for _, style in ipairs({ "medallions", "frames" }) do
-	local env, K, frame, B = Open(style)
+	local env, K, frame = Open(style)
 	local label = "legacy (" .. style .. ")"
 	local track = frame.RewardTrackPage
 	local cards = track.LegacyRewardProgressFrame:GetElements()
@@ -293,9 +300,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	Check(thinRim < rim and thinRim < 0.99, label .. ": the window's rim keeps the Panel opacity, see-through at 0.5, got " .. string.format("%.3f", thinRim) .. " from " .. string.format("%.3f", rim))
 
 	local function Readable(text, what)
-		local x, y = Centre(text)
-		local behind = Behind(Glass(K, frame), x, y)
-		local ratio = Contrast(TextColor(text), behind)
+		local ratio = PanelContrast(K, frame, text)
 		Check(ratio >= READABLE, label .. ": " .. what .. " reads at " .. string.format("%.2f", ratio) .. ":1 on the panel, under " .. READABLE)
 	end
 	Readable(track.Points, "the points")
@@ -339,14 +344,14 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	S.Show(frame.ChallengesPage)
 	W.Settle(env)
 	Opaque(K, frame, label .. " on the Challenges page")
-	local undrawn = SkinUndrawn(B, frame.ChallengesPage)
-	Check(undrawn == 0, label .. ": the Challenges page, chosen after the window opened, has " .. undrawn .. " undrawn skin textures")
+	local undrawn = UndrawnCount(frame.ChallengesPage)
+	Check(undrawn == 0, label .. ": the Challenges page, chosen after the window opened, has " .. undrawn .. " undrawn textures")
 	frame.ChallengesPage:Hide()
 	S.Show(frame.TreePage)
 	W.Settle(env)
 	Opaque(K, frame, label .. " on the Tree page")
-	undrawn = SkinUndrawn(B, frame.TreePage)
-	Check(undrawn == 0, label .. ": the Tree page, chosen after the window opened, has " .. undrawn .. " undrawn skin textures")
+	undrawn = UndrawnCount(frame.TreePage)
+	Check(undrawn == 0, label .. ": the Tree page, chosen after the window opened, has " .. undrawn .. " undrawn textures")
 
 	Check(#Undrawn(K.Skin.Parts(frame).backdrop, {}) == 0, label .. ": KstyleUI's backdrop draws on the Tree page")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
@@ -413,9 +418,9 @@ do
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
-local function Drawn(B, frame, label)
-	local undrawn = SkinUndrawn(B, frame)
-	Check(undrawn == 0, label .. ": " .. undrawn .. " of the skin's shown textures in the window are undrawn")
+local function Drawn(frame, label)
+	local undrawn = UndrawnCount(frame)
+	Check(undrawn == 0, label .. ": " .. undrawn .. " of the shown textures in the window are undrawn")
 end
 
 -- The look changes while a page is hidden, as a Panel opacity, HUD style or scale change does with Legacy open on
@@ -427,12 +432,12 @@ local RESTYLES = {
 	["scale"] = function(K) K.Callbacks.Fire("ScaleChanged") end,
 }
 for _, name in ipairs({ "Panel opacity", "HUD style", "scale" }) do
-	local env, K, frame, B = Open("medallions")
+	local env, K, frame = Open("medallions")
 	for i, key in ipairs({ "ChallengesPage", "TreePage", "RewardTrackPage", "TreePage", "ChallengesPage" }) do
 		RESTYLES[name](K, i)
 		W.Settle(env)
 		SelectPage(env, frame, frame[key])
-		Drawn(B, frame, "legacy after a " .. name .. " change, then " .. key)
+		Drawn(frame, "legacy after a " .. name .. " change, then " .. key)
 	end
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
@@ -441,14 +446,14 @@ end
 -- 255 at 9dc84f0), so the thumb shows while its scroll bar stays open.
 do
 	local thumb
-	local env, _, frame, B = Open("medallions", { before = function(e)
+	local env, _, frame = Open("medallions", { before = function(e)
 		thumb = e.LegacySystemFrame.ChallengesPage.CategoryList.ScrollBar.Thumb
 		thumb:Hide()
 	end })
 	SelectPage(env, frame, frame.ChallengesPage)
 	thumb:Show()
 	W.Settle(env)
-	Drawn(B, frame, "legacy: the challenge list's thumb shown after the page opened")
+	Drawn(frame, "legacy: the challenge list's thumb shown after the page opened")
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
@@ -528,16 +533,16 @@ local function SwitchedOff(switch)
 	switch.on(K)
 	W.Settle(env)
 	ReadsOnGems(K, cards, label .. ", switched back on with the reward track open")
-	Drawn(B, frame, label .. ", switched back on with the reward track open")
+	Drawn(frame, label .. ", switched back on with the reward track open")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 
-	env, K, frame, B = Open("medallions")
+	env, K, frame = Open("medallions")
 	switch.off(K)
 	W.Settle(env)
 	SelectPage(env, frame, frame.TreePage)
 	switch.on(K)
 	W.Settle(env)
-	Drawn(B, frame, label .. ", switched back on with the Tree page open")
+	Drawn(frame, label .. ", switched back on with the Tree page open")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end
 
@@ -641,9 +646,9 @@ local function Rgb(...)
 	return table.concat(out, ",")
 end
 
--- LegacyState(K, frame, env, B) -> what the Legacy skin sets, by name: each Page art alpha, each card's number, name and
--- gem colours, and how many skin textures are undrawn on each page once the player walks to it.
-local function LegacyState(K, frame, env, B)
+-- LegacyState(K, frame, env) -> what the Legacy skin sets, by name: each Page art alpha, each card's number, name and
+-- gem colours, each gem's size, and how many textures are undrawn on each page once the player walks to it.
+local function LegacyState(K, frame, env)
 	local rows = {}
 	for _, key in ipairs(PAGE_ART) do
 		rows[#rows + 1] = { "Page art " .. key[1] .. "." .. key[2], string.format("%.2f", frame[key[1]][key[2]]:GetAlpha()) }
@@ -653,10 +658,11 @@ local function LegacyState(K, frame, env, B)
 		rows[#rows + 1] = { "the " .. card.level .. " card's number", Rgb(card.Level:GetTextColor()) }
 		rows[#rows + 1] = { "the " .. card.level .. " card's name", Rgb(card.RewardName:GetTextColor()) }
 		rows[#rows + 1] = { "the " .. card.level .. " card's gem", gem and Rgb(gem:GetVertexColor()) or "none" }
+		rows[#rows + 1] = { "the " .. card.level .. " card's gem size", gem and string.format("%.1f", gem:GetWidth()) or "none" }
 	end
 	for _, key in ipairs({ "ChallengesPage", "TreePage", "RewardTrackPage" }) do
 		SelectPage(env, frame, frame[key])
-		rows[#rows + 1] = { "skin textures undrawn on " .. key, tostring(SkinUndrawn(B, frame)) }
+		rows[#rows + 1] = { "textures undrawn on " .. key, tostring(UndrawnCount(frame)) }
 	end
 	return rows
 end
@@ -666,11 +672,9 @@ end
 -- fresh on the same settings, Page art saved while the module was off included.
 local FINAL = { { "HudStyle", "style", "frames" }, { "Widgets", "panelOpacity", 0.6 }, { "Skins", "legacy.pageArt", true } }
 
-local function MatchesFresh(K, frame, env, B, label)
-	local fB
+local function MatchesFresh(K, frame, env, label)
 	local fenv, fK = S.New({ before = function(e)
-		fB = S.Blizzard(e)
-		Windows.Build("legacy", e, fB)
+		Windows.Build("legacy", e, S.Blizzard(e))
 	end })
 	for _, setting in ipairs(FINAL) do fK.Options.Write(setting[1], setting[2], setting[3]) end
 	fK.Modules.Enable("Skins")
@@ -679,7 +683,7 @@ local function MatchesFresh(K, frame, env, B, label)
 	S.Show(fresh)
 	fenv.RunTimers()
 	W.Settle(fenv)
-	local now, want = LegacyState(K, frame, env, B), LegacyState(fK, fresh, fenv, fB)
+	local now, want = LegacyState(K, frame, env), LegacyState(fK, fresh, fenv)
 	for i, row in ipairs(want) do
 		Check(now[i] and now[i][2] == row[2], label .. ": " .. row[1] .. " is " .. tostring(now[i] and now[i][2]) .. ", a fresh window has " .. row[2])
 	end
@@ -687,7 +691,7 @@ end
 
 for _, switch in ipairs(SWITCHES) do
 	local label = "legacy with " .. switch.name .. " off"
-	local env, K, frame, B = Open("medallions")
+	local env, K, frame = Open("medallions")
 	for _, page in ipairs({ frame.ChallengesPage, frame.TreePage, frame.RewardTrackPage }) do SelectPage(env, frame, page) end
 	switch.off(K)
 	W.Settle(env)
@@ -701,14 +705,14 @@ for _, switch in ipairs(SWITCHES) do
 	switch.on(K)
 	env.RunTimers()
 	W.Settle(env)
-	MatchesFresh(K, frame, env, B, label .. ", switched back on")
+	MatchesFresh(K, frame, env, label .. ", switched back on")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end
 
 -- Positive controls: with the skin on, the same entries write through the skin's own code, and the state matches a
 -- fresh window, so the counter and the comparison above can each see what they say did not happen.
 do
-	local env, K, frame, B = Open("medallions")
+	local env, K, frame = Open("medallions")
 	local writes = CountLegacyWrites(frame)
 	for _, entry in ipairs(Entries(env, K, frame)) do
 		entry()
@@ -716,7 +720,7 @@ do
 		W.Settle(env)
 	end
 	Check(writes.n > 0, "legacy kept on: the counter records the skin's own writes")
-	MatchesFresh(K, frame, env, B, "legacy kept on")
+	MatchesFresh(K, frame, env, "legacy kept on")
 end
 
 -- Each of the skin's textures is redrawn at most once when its frame shows, also for cards Blizzard set up before the
@@ -736,6 +740,102 @@ do
 		local gem = Gem(K, card)
 		Check(gem and (visits[gem] or 0) == 1, "legacy after combat: the " .. card.level .. " card's gem is redrawn " .. tostring(gem and visits[gem]) .. " times when the track shows, once wanted")
 	end
+end
+
+-- Every reward name and the points read on each card material at full Panel opacity, where its grain is strongest
+-- (Codex, interrogate r4: on Slate at opacity 1 a name ahead read 4.40:1). Behind draws a grain at its tint, brighter
+-- than any of its texels, so a pass here holds on every texel.
+for _, material in ipairs({ "Glass", "Flat", "Slate", "ForgedTicks", "ForgedBrackets" }) do
+	for _, style in ipairs({ "medallions", "frames" }) do
+		local env, K, frame = Open(style, { settings = { { "Widgets", "cardMaterial", material }, { "Widgets", "panelOpacity", 1 } } })
+		local label = "legacy (" .. style .. ") on " .. material .. " at Panel opacity 1"
+		local texts = { { frame.RewardTrackPage.Points, "the points" } }
+		for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+			texts[#texts + 1] = { card.RewardName, "the " .. card.level .. " reward name" }
+		end
+		for _, text in ipairs(texts) do
+			local ratio = PanelContrast(K, frame, text[1])
+			Check(ratio >= READABLE, label .. ": " .. text[2] .. " reads at " .. string.format("%.2f", ratio) .. ":1, under " .. READABLE)
+		end
+		Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+	end
+end
+
+-- The milestone numbers grow with the Skins and interface text sizes, and each gem grows with its number, at once and
+-- in a window opened at those sizes, so a number keeps its gem behind it as at the default size (Codex, interrogate
+-- r4: at Skins text size 1.5 an earned 15 spilled off its 22-unit gem, and its dark ink read 1:1 on the panel).
+local LARGE_TEXT = { { "Skins", "text.size", 1.5 }, { "Appearance", "fontScale", 1.3 } }
+
+local function GemPerSize(K, card)
+	local gem = Gem(K, card)
+	local _, size = card.Level:GetFont()
+	return gem and gem:GetWidth() / size or 0, size
+end
+
+do
+	local _, dK, defaults = Open("frames")
+	local base, baseSize = GemPerSize(dK, defaults.RewardTrackPage.LegacyRewardProgressFrame:GetElements()[1])
+	local function Grown(K, frame, label)
+		local cards = frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()
+		for _, card in ipairs(cards) do
+			local ratio, size = GemPerSize(K, card)
+			Check(size > baseSize * 1.5, label .. ": the " .. card.level .. " milestone's number grew from " .. baseSize .. " to " .. size)
+			Check(ratio >= base * 0.97, label .. ": the " .. card.level .. " milestone's gem is " .. string.format("%.2f", ratio) .. " times its number's size, " .. string.format("%.2f", base) .. " at the default size")
+		end
+		ReadsOnGems(K, cards, label)
+	end
+	local env, K, frame = Open("frames")
+	for _, setting in ipairs(LARGE_TEXT) do K.Options.Write(setting[1], setting[2], setting[3]) end
+	W.Settle(env)
+	Grown(K, frame, "legacy with larger text set while the reward track shows")
+	Check(#env._errors == 0, tostring(env._errors[1]))
+	env, K, frame = Open("frames", { settings = LARGE_TEXT })
+	Grown(K, frame, "legacy opened with larger text")
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A HUD style change repaints each gem at once while the reward track shows, as the rest of the skin restyles, and so
+-- does one that waits for combat to end after a profile switched Legacy back on (Codex, interrogate r4: the gem kept
+-- the old style's colour until Blizzard next refreshed its card).
+local function GemColours(K, frame)
+	local out = {}
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card)
+		out[#out + 1] = gem and Rgb(gem:GetVertexColor()) or "none"
+	end
+	return table.concat(out, " ")
+end
+
+do
+	local _, fK, fresh = Open("medallions")
+	local want = GemColours(fK, fresh)
+	local env, K, frame = Open("frames")
+	K.Options.Write("HudStyle", "style", "medallions")
+	env.RunTimers()
+	W.Settle(env)
+	local got = GemColours(K, frame)
+	Check(got == want, "legacy: after a HUD style change with the reward track open the gems are " .. got .. ", a fresh Medallions window has " .. want)
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local _, fK, fresh = Open("frames")
+	local want = GemColours(fK, fresh)
+	local env, K, frame = Open("frames")
+	local framesProfile = K.Store.ProfileName()
+	K.Store.CopyProfile(framesProfile, "Medallions")
+	K.Store.SetProfile("Medallions")
+	K.Options.Write("HudStyle", "style", "medallions")
+	K.Options.Write("Skins", "legacy.enabled", false)
+	W.Settle(env)
+	env.SetCombat(true)
+	K.Store.SetProfile(framesProfile)
+	env.SetCombat(false)
+	env.RunTimers()
+	W.Settle(env)
+	local got = GemColours(K, frame)
+	Check(got == want, "legacy switched back on by a profile in combat: after combat the gems are " .. got .. ", a fresh Frames window has " .. want)
+	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
 if #failures > 0 then

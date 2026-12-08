@@ -197,6 +197,28 @@ local function EditBox(B, parent, text, w, h, name)
 	return box
 end
 
+-- SearchBox(B, parent, w) -> an edit box on SearchBoxTemplate (InputBoxTemplates.xml:209-220 at 9dc84f0) with its
+-- searchIcon: a 10 by 10 magnifier in the OVERLAY layer, 1 in from the box's left and 1 down.
+local function SearchBox(B, parent, w)
+	local box = EditBox(B, parent, "", w)
+	box.searchIcon = B.texture(box, "OVERLAY")
+	box.searchIcon:SetAtlas("common-search-magnifyingglass")
+	box.searchIcon:SetSize(10, 10)
+	box.searchIcon:SetPoint("LEFT", box, "LEFT", 1, -1)
+	return box
+end
+
+-- XmlDrawn(frame) starts every texture under frame drawn. Forever draws what its XML anchors, though a window loads
+-- hidden; only an anchoring in Lua while a texture is hidden leaves it undrawn (stubs/wow.lua, noteAnchor). A stand-in
+-- anchors in Lua, so without this each of its textures would read undrawn, and a test could not tell what a skin left
+-- undrawn among Blizzard's own art.
+local function XmlDrawn(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:GetObjectType() == "Texture" then rawset(region, "_rectInvalid", nil) end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do XmlDrawn(child) end
+end
+
 -- Typed(B, parent, text, w, h, name, font) -> an edit box holding typed text, which the box draws itself inside its
 -- text insets, as the game does, in the font object named font.
 local function Typed(B, parent, text, w, h, name, font)
@@ -2079,7 +2101,7 @@ function build.legacy(env, B)
 	challenges.Background = B.texture(challenges, "BACKGROUND")
 	challenges.CategoryList = B.frame("Frame", challenges)
 	challenges.CategoryList.FilterDropdown = Dropdown(B, challenges.CategoryList, "All", 100)
-	challenges.CategoryList.SearchBox = EditBox(B, challenges.CategoryList, "", 100)
+	challenges.CategoryList.SearchBox = SearchBox(B, challenges.CategoryList, 100)
 	challenges.CategoryList.ScrollBar = ScrollBar(B, challenges.CategoryList)
 	challenges.DetailPane = B.frame("Frame", challenges)
 	challenges.DetailPane.ScrollBar = ScrollBar(B, challenges.DetailPane)
@@ -2106,10 +2128,11 @@ function build.legacy(env, B)
 	tree.VerticalDivider = B.frame("Frame", tree)
 	tree.LegacyTreeTraitPanel = B.frame("Frame", tree)
 	tree.LegacyTreeTraitPanel.ApplyButton = Button(B, tree.LegacyTreeTraitPanel, "Apply", 80)
-	tree.LegacyTreeTraitPanel.SearchBox = EditBox(B, tree.LegacyTreeTraitPanel, "", 100)
+	tree.LegacyTreeTraitPanel.SearchBox = SearchBox(B, tree.LegacyTreeTraitPanel, 100)
 	tree.LegacyTreePointSummary = B.frame("Frame", tree)
 	tree.LegacyTreePointSummary.Border = B.texture(tree.LegacyTreePointSummary)
 	tree.LegacyTreePointSummary.AvailablePointsLabel = B.text(tree.LegacyTreePointSummary)
+	XmlDrawn(f)
 	return f, { bounds = { f, f.Tabs[1] } }
 end
 
