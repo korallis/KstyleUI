@@ -134,6 +134,10 @@ Check(thin.powerText.x >= thin.power.x + thin.power.w - EPS,
 local edge = Place(card, 200, 90, { ["focus.powerDetachWidth"] = 8, ["focus.powerDetachX"] = 50 })
 Check(edge.powerText.x + edge.powerText.w <= edge.power.x + EPS,
 	card.name .. ", bar 8 wide moved 50 right: the number's box ends at " .. edge.powerText.x + edge.powerText.w .. ", not left of the bar at " .. edge.power.x)
+local carried = Place(card, 200, 90, { ["focus.powerDetachWidth"] = 600, ["focus.powerText"] = "both" })
+Check(carried.powerText.x + carried.powerText.w > 200 + EPS and carried.powerText.x + carried.powerText.w <= carried.power.x + carried.power.w + EPS,
+	card.name .. ", bar 600 wide, format both: the number's box ends at " .. carried.powerText.x + carried.powerText.w
+	.. ", not on the bar past the 200-unit frame (the bar ends at " .. carried.power.x + carried.power.w .. ")")
 
 assert(#faults == 0, #faults .. " places fail:\n  " .. table.concat(faults, "\n  "))
 print("ok unitframes focus power places: the compact column, the full plate's row, the slab's own slot and the detached bar's lane, right and left places")

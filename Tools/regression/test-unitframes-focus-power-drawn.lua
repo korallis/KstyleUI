@@ -243,6 +243,8 @@ local CASES = {
 		writes = { { "focus.castbar", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.power.size", 24 } } },
 	{ id = "R4-2b", form = 9, w = 200, h = 90, setup = Fixed, what = "the bar detached above, 600 units wide",
 		writes = { { "focus.powerDetachWidth", 600 } } },
+	{ id = "R4-2c", form = 9, w = 200, h = 90, setup = Fixed, what = "the bar detached above, 600 units wide, format both",
+		writes = { { "focus.powerDetachWidth", 600 }, { "focus.powerText", "both" } } },
 	{ id = "R4-3", form = 1, w = 120, h = 40, font = "PTSerifRegular", what = "health and level fonts 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.health.size", 32 }, { "focus.fonts.level.size", 32 } },
 		setup = function(b) local fixed, cast = Fixed(b), Cast(b); return function() cast(); fixed() end end },
