@@ -16,13 +16,14 @@
 -- tooltip's mixin puts on the tooltip itself, and whose processor calls the tooltip's own Hide when there is no unit
 -- data and its own Show when there is (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:264-306). So the stand-in
 -- calls self:Hide() and self:Show(), whatever they are at the time: a test that takes one away sees SetUnit raise, as
--- it does in game. It keeps the hideStatus argument Blizzard's unit frames pass (UnitFrame.lua:398). SetOwner, GetOwner,
--- IsOwned, Hide, FadeOut and AddLine are engine methods with no Lua definition in wow-ui-source 9dc84f0: they live on
--- the GameTooltip widget type, getmetatable(GameTooltip).__index, as Blizzard's own code reaches a frame's methods there
--- (Blizzard_AchievementUI/Cata/Blizzard_AchievementUI.lua:516). A test that takes a method away writes false on the
--- tooltip itself, which shadows the type's method for every caller that indexes the tooltip, as it would in game.
--- SetOwner closes the frame without going through its Lua Hide field. GetOwner and IsOwned answer from the owner. Hide
--- and FadeOut close it and drop the owner; Show, IsShown, SetPoint and GetPoint are the stub frame's own.
+-- it does in game. It keeps the hideStatus argument Blizzard's unit frames pass (UnitFrame.lua:398). SetOwner,
+-- GetOwner, IsOwned, Hide, FadeOut, AddLine and ClearLines are engine methods with no Lua definition in wow-ui-source
+-- 9dc84f0: they live on the GameTooltip widget type, getmetatable(GameTooltip).__index, as Blizzard's own code reaches
+-- a frame's methods there (Blizzard_AchievementUI/Cata/Blizzard_AchievementUI.lua:516). A test that takes a method away
+-- writes false on the tooltip itself, which shadows the type's method for every caller that indexes the tooltip, as it
+-- would in game. SetOwner closes the frame without going through its Lua Hide field. GetOwner and IsOwned answer from
+-- the owner. Hide and FadeOut close it and drop the owner; ClearLines empties its lines and keeps it open with its
+-- owner; Show, IsShown, SetPoint and GetPoint are the stub frame's own.
 local GT = {}
 
 local function container(env, name)
@@ -51,6 +52,9 @@ local function installTooltip(env)
 	end
 	function methods:AddLine(text)
 		self._lines[#self._lines + 1] = text
+	end
+	function methods:ClearLines()
+		self._lines = {}
 	end
 	function methods:Hide()
 		self._owner = nil

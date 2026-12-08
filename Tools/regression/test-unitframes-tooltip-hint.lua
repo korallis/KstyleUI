@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-hint.lua: hovering any unit frame shows its unit's tooltip without Blizzard's "<Right click for Frame Settings>" hint, because right-click opens the unit menu; it passes the frame's hideStatusOnTooltip to SetUnit, anchors each draw through GameTooltip_SetDefaultAnchor and closes with FadeOut, as Blizzard's unit frames do (DC-20261207-14).
+-- test-unitframes-tooltip-hint.lua: hovering any unit frame shows its unit's tooltip without Blizzard's "<Right click for Frame Settings>" hint, because right-click opens the unit menu; it passes the frame's hideStatusOnTooltip to SetUnit, anchors each draw through GameTooltip_SetDefaultAnchor and closes with FadeOut, as Blizzard's unit frames do, and on every frame its hover and refresh call GameTooltip exactly as a frame of Blizzard's own does less the blank line and the hint, so no blank line is left and nothing is resized (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -143,7 +143,7 @@ end
 
 -- Each draw anchors through Blizzard's GameTooltip_SetDefaultAnchor, so whatever anchors that helper (the Tooltips
 -- module's cursor and placed anchors) places unit tooltips too; leave closes with FadeOut, as Blizzard's
--- UnitFrame_OnLeave does, and with every piece there nothing is logged as missing.
+-- UnitFrame_OnLeave does.
 local typeMethods = getmetatable(tip).__index
 local helper = env.GameTooltip_SetDefaultAnchor
 local anchored, closes = {}, {}
@@ -167,9 +167,70 @@ rawset(tip, "Hide", nil)
 assert(#anchored == 3 and anchored[1] and anchored[2] and anchored[3],
 	"the hover and both refreshes anchor the frame's tooltip through GameTooltip_SetDefaultAnchor")
 assert(table.concat(closes, " ") == "FadeOut", "leave closes the tooltip with FadeOut alone, got " .. table.concat(closes, " "))
-for _, entry in ipairs(env.KstyleUIDB.devlog) do
-	assert(not (entry.module == "UnitFrames" and entry.message:find(" is missing", 1, true)),
-		"with every tooltip piece there the unit frames log nothing as missing, got: " .. entry.message)
+
+-- No stray blank line and nothing resized: on every unit frame, the calls a hover and a refresh make to GameTooltip are
+-- exactly those a frame of Blizzard's own makes on the same unit, in the same order and with the same owner, anchor,
+-- unit and hideStatus, less the blank line and the right-click hint its UnitFrame_UpdateTooltip adds before Show. The
+-- client lays a tooltip out from its lines when it shows, and nothing here sizes it from Lua, so it draws the same
+-- tooltip less those two lines.
+local RECORDED = { "SetOwner", "ClearAllPoints", "SetPoint", "SetUnit", "AddLine", "ClearLines", "Show", "Hide", "FadeOut",
+	"SetText", "SetWidth", "SetHeight", "SetSize", "SetMinimumWidth", "SetPadding" }
+local function TooltipCalls(frame, run)
+	local calls, kept = {}, {}
+	local function label(value)
+		if value == frame then return "frame" end
+		if value == env.GameTooltipDefaultContainer then return "default container" end
+		return tostring(value)
+	end
+	for i, method in ipairs(RECORDED) do
+		kept[i] = rawget(tip, method)
+		local original = tip[method]
+		rawset(tip, method, function(self, ...)
+			local args = {}
+			for n = 1, select("#", ...) do
+				args[n] = label((select(n, ...)))
+			end
+			calls[#calls + 1] = method .. "(" .. table.concat(args, ", ") .. ")"
+			return original(self, ...)
+		end)
+	end
+	run()
+	for i, method in ipairs(RECORDED) do
+		rawset(tip, method, kept[i])
+	end
+	return calls
 end
+local checked = 0
+for _, kind in ipairs(U.KINDS) do
+	for _, view in ipairs(Frames.Get(kind).views) do
+		local reference = env.CreateFrame("Button", nil, env.UIParent)
+		reference.unit = view.unit
+		local ours = TooltipCalls(view.button, function()
+			W.Enter(view.button)
+			U.TooltipTick(env)
+		end)
+		W.Leave(view.button)
+		local theirs = TooltipCalls(reference, function()
+			env.UnitFrame_OnEnter(reference)
+			U.TooltipTick(env)
+		end)
+		env.UnitFrame_OnLeave(reference)
+		local kept, dropped = {}, 0
+		for _, call in ipairs(theirs) do
+			if call == "AddLine( )" or call == "AddLine(" .. env.UNIT_POPUP_RIGHT_CLICK .. ")" then
+				dropped = dropped + 1
+			else
+				kept[#kept + 1] = call
+			end
+		end
+		assert(dropped == 4, view.unit .. ": Blizzard's frame adds the blank line and the hint on hover and on refresh "
+			.. "(positive control), got " .. table.concat(theirs, " "))
+		assert(table.concat(ours, " ") == table.concat(kept, " "), view.unit .. ": the unit frame's tooltip calls are "
+			.. table.concat(ours, " ") .. " where Blizzard's frame's, less the hint, are " .. table.concat(kept, " "))
+		checked = checked + 1
+	end
+end
+assert(checked == #U.KINDS - 1 + 5, "every frame and all five boss cards were compared, got " .. checked)
+noErrors("comparing the tooltip calls")
 
 print("test-unitframes-tooltip-hint: ok")

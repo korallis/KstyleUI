@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-sweep.lua: on all 11 unit frame buttons, with every set of one, two or three of the 11 tooltip pieces missing (11, 55 and 165 sets), from the start, lost while the tooltip is open or lost for one refresh, in and out of combat, each step of a hover, refresh, leave, refresh after leave, hover again and leave matches a frame of Blizzard's own in the same state, and every missing-piece log names one piece once and is true (DC-20261207-14).
+-- test-unitframes-tooltip-sweep.lua: on all 11 unit frame buttons, with every set of one, two or three of the 11 tooltip pieces missing (11, 55 and 165 sets), from the start, lost while the tooltip is open or lost for one refresh, in and out of combat, each step of a hover, refresh, leave, refresh after leave, hover again and leave raises exactly where a frame of Blizzard's own raises and shows exactly what it shows, less its blank line and right-click hint; Blizzard's frame loses only the pieces it shares, as it cannot hover without its own UnitFrame_OnEnter (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Parity = dofile("Tools/regression/unit_tooltip_parity.lua")
 
@@ -66,6 +66,27 @@ local function Run(subject, view, group, when, inCombat)
 	return seen
 end
 
+-- Positive controls for the stand-in the comparison rests on: like Blizzard's tooltip data processor
+-- (TooltipDataHandler.lua:264-306), its SetUnit reaches the tooltip's current Show and hides the tooltip without unit
+-- data; SetOwner, an engine method, closes the tooltip without its Lua Hide.
+do
+	local tip = env.GameTooltip
+	local other = env.CreateFrame("Button", nil, env.UIParent)
+	local restore = p.Take({ { tip, "Show" } })
+	local ok = pcall(tip.SetUnit, tip, "player")
+	restore()
+	assert(not ok and U.GT.Shown(tip) == nil, "the stand-in's SetUnit raises with Show missing, as Blizzard's does")
+	tip:SetOwner(other, "ANCHOR_RIGHT")
+	assert(tip:SetUnit("player") and U.GT.Shown(tip), "the stand-in's SetUnit shows the unit")
+	assert(tip:SetUnit("boss9") == false and U.GT.Shown(tip) == nil, "the stand-in's SetUnit hides without unit data")
+	tip:SetOwner(other, "ANCHOR_RIGHT")
+	tip:SetUnit("player")
+	restore = p.Take({ { tip, "Hide" } })
+	tip:SetOwner(other, "ANCHOR_RIGHT")
+	restore()
+	assert(U.GT.Shown(tip) == nil, "the stand-in's SetOwner closes the tooltip with its Lua Hide taken away")
+end
+
 local runs = 0
 for size = 1, 3 do
 	local groups = p.Groups(size)
@@ -79,11 +100,10 @@ for size = 1, 3 do
 						inCombat and " in combat" or "")
 					local ours = Run(subjects.kstyle, view, group, when, inCombat)
 					p.Reset(subjects)
-					local theirs = Run(subjects.blizzard, view, group, when, inCombat)
+					local theirs = Run(subjects.blizzard, view, p.Shared(group), when, inCombat)
 					p.Reset(subjects)
-					local run = {}
 					for i, step in ipairs(STEPS) do
-						p.Check(where .. ", " .. step.name, step.kind, ours[i], theirs[i], group, run)
+						p.Check(where .. ", " .. step.name, ours[i], theirs[i])
 					end
 					assert(view.button.UpdateTooltip == nil, where .. ": leaving stops the frame's refresh")
 					runs = runs + 1
@@ -93,6 +113,5 @@ for size = 1, 3 do
 	end
 end
 assert(runs == 11 * (11 + 55 + 165) * 2 * 3, "every button, set, combat state and moment ran, got " .. runs)
-assert(p.Audited() > 0, "the audit read missing-piece logs (positive control)")
 assert(#env._blockedAnchors == 0, "a tooltip path anchors a protected frame in combat: " .. tostring(env._blockedAnchors[1]))
 print("test-unitframes-tooltip-sweep: ok")

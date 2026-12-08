@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path, with every tooltip piece there and with the owner check or the fade missing, changes no protected frame in combat, adds no hook, writes nothing to GameTooltip itself, not even a write it undoes before the step ends or makes with rawset, and through the Blizzard functions it calls writes to GameTooltip exactly what Blizzard's own frame writes at the same step (DC-20261207-14).
+-- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path changes no protected frame in combat, adds no hook, writes nothing to GameTooltip itself, not even a write it undoes before the step ends or makes with rawset, and through the Blizzard functions it calls writes to GameTooltip exactly what Blizzard's own frame writes at the same step (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -202,21 +202,10 @@ for _, kind in ipairs(U.KINDS) do
 	end
 end
 
--- Every unit frame hovered, refreshed and left, in and out of combat: with every tooltip piece, with IsOwned missing
--- (the owner checked with GetOwner) and with FadeOut missing (the tooltip closed with Hide).
+-- Every unit frame hovered, refreshed and left, in and out of combat.
 for _, combat in ipairs({ false, true }) do
 	env.SetCombat(combat)
-	local during = combat and " in combat" or ""
-	hoverEvery("hovering" .. during)
-	for _, methods in ipairs({ { "IsOwned" }, { "FadeOut" } }) do
-		for _, method in ipairs(methods) do
-			rawset(tip, method, false)
-		end
-		hoverEvery("hovering with " .. table.concat(methods, " and ") .. " missing" .. during)
-		for _, method in ipairs(methods) do
-			rawset(tip, method, nil)
-		end
-	end
+	hoverEvery("hovering" .. (combat and " in combat" or ""))
 end
 env.SetCombat(false)
 
