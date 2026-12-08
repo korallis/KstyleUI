@@ -82,7 +82,7 @@ local function NumberSpot(s, scale, places, last)
 			if spot.w >= need and (need == bare or not spot.bareOnly) then return spot, need < signed, need end
 		end
 	end
-	local need = last.w >= signed and signed or bare
+	local need = last.w >= signed and not last.bareOnly and signed or bare
 	if last.w < need then
 		last.x, last.w = last.x + (last.w - need) / 2, need
 	end
@@ -298,11 +298,21 @@ local function NumberBox(out, s, scale, spot)
 	if inside then
 		h = max(min(h, glass.h), size)
 	end
-	local y = on.y + (on.h - h) / 2
+	local y = max(on.y + (on.h - h) / 2, (spot.below or -math.huge) - h / 2)
 	if inside and h <= glass.h then
 		y = max(glass.y, min(y, glass.y + glass.h - h))
 	end
 	return Rect(spot.x, y, spot.w, h)
+end
+
+local function Reach(s, scale, element)
+	local _, _, size = NumberWidths(s, scale)
+	return GLYPH_SHARE / 2 * (size + DrawnSize(s, element, scale))
+end
+
+local function NumberMid(out, s, scale, spot)
+	local box = NumberBox(out, s, scale, spot)
+	return box.y + box.h / 2
 end
 
 local function Compact(out, s, scale, left, right, height)
@@ -320,11 +330,16 @@ local function Compact(out, s, scale, left, right, height)
 			local healthCost = healthW > 0 and healthW + GAP or 0
 			local nameCost = s.name and min(span - healthCost, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) + GAP or 0
 			local room = span - nameCost
-			local across = { x = ix, w = iw }
-			local spot, bare, need = NumberSpot(s, scale, { { w = room - healthCost }, { w = room, bareOnly = true } }, across)
-			out.numberSpot, out.powerBare = spot == across and spot or { x = ix + iw - COMPACT_PAD - need, w = need }, bare
-			if spot ~= across then
-				textRight = textRight - need - GAP
+			local across, column = { x = ix, w = iw }, { x = nameX, w = span, bareOnly = true }
+			local reach = max(Reach(s, scale, "health"), s.name and Reach(s, scale, "name") or 0)
+			local clear = NumberMid(out, s, scale, across) >= top + healthH / 2 + reach
+			local spot, bare, need = NumberSpot(s, scale, { { w = room - healthCost }, { w = room, bareOnly = true } }, clear and across or column)
+			if spot == across then
+				out.numberSpot, out.powerBare = across, bare
+			else
+				local edge = spot == column and column.x + column.w or textRight
+				out.numberSpot, out.powerBare = { x = edge - need, w = need }, bare
+				textRight = edge - need - GAP
 				healthW = min(healthW, max(0, room - need - GAP))
 			end
 		end
@@ -747,16 +762,19 @@ local function SlabFrame(out, s, width, height, scale)
 		local bar, row = out.power, Rect(tx, y, tw, rowH)
 		local most = tw - (s.name and NAME_SHOWN_EM * DrawnSize(s, "name", scale) or 0) - TEXT_GAP
 		local barX = right and bar.x + TEXT_GAP or tx
-		local own = { x = right and tx or tx + tw - extraW, w = extraW, row = row }
-		local column = { w = most, row = row }
+		local below = out.healthText and out.healthText.y + out.healthText.h / 2 + Reach(s, scale, "health") or -math.huge
+		local own = { x = right and tx or tx + tw - extraW, w = extraW, row = row, below = below }
+		local column = { w = most, row = row, below = below }
 		local onBar = { x = barX, w = max(0, (right and tx + tw or bar.x + bar.w - TEXT_GAP) - barX), bareOnly = true }
 		local across = { x = bar.x, w = bar.w }
+		local nameRow = { x = tx, w = tw, row = row, bareOnly = true, below = below }
+		local onTheBar = NumberMid(out, s, scale, across) >= below
 		local spot, need
-		spot, out.powerBare, need = NumberSpot(s, scale, { own, column, onBar }, across)
+		spot, out.powerBare, need = NumberSpot(s, scale, onTheBar and { own, column, onBar } or { own, column }, onTheBar and across or nameRow)
 		out.numberSpot = spot
-		if spot == column then
-			column.x, column.w = right and tx or tx + tw - need, need
-			extraW, room = need, tw - need - TEXT_GAP
+		if spot == column or spot == nameRow then
+			spot.x, spot.w = right and tx or tx + tw - need, need
+			extraW, room = need, max(0, tw - need - TEXT_GAP)
 		elseif spot == onBar or spot == across then
 			extraW, room = 0, tw + (fit and 0 or outer)
 		end
