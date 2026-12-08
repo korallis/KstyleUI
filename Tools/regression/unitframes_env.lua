@@ -907,7 +907,8 @@ end
 -- reading: anchors with the game's defaults, the alpha a frame ends with, nothing at alpha 0, sizes its anchors fix and
 -- empty frames left out), adds a problem for an anchoring call the game blocks in lockdown, and keeps only the verdicts
 -- in results, so a long sweep holds one load in memory at a time. With spec.exact it judges through Effect.Exact, so
--- each row the context hides must also change nothing on screen.
+-- each row the context hides must also change nothing on screen, and each of spec.hidden, judged among spec.keys, must
+-- hide there.
 function U.EffectJudge(Effect, results, spec)
 	local boot, main = spec.boot or U.EffectBoot, nil
 	spec.boot, spec.resolved = function(saved)
@@ -916,9 +917,16 @@ function U.EffectJudge(Effect, results, spec)
 		return env, K
 	end, true
 	local judged = spec.exact and Effect.Exact(spec) or { Effect.Judge(spec) }
+	local problems = judged[1].problems
 	local first = main._blockedAnchors[1]
 	if first then
-		judged[1].problems[#judged[1].problems + 1] = spec.label .. ": the game blocks an anchoring call made in lockdown: " .. tostring(first)
+		problems[#problems + 1] = spec.label .. ": the game blocks an anchoring call made in lockdown: " .. tostring(first)
+	end
+	for _, key in ipairs(not judged[1].unreached and spec.hidden or {}) do
+		local verdict = judged[1].keys[key]
+		if not verdict or verdict.shown == "shown" then
+			problems[#problems + 1] = spec.label .. ": " .. key .. (verdict and " shows" or " was not judged") .. " in this context, where it must hide"
+		end
 	end
 	for _, result in ipairs(judged) do
 		result.env, result.K = nil, nil
@@ -940,6 +948,7 @@ end
 --   extra(kind)           optional, Judge's extra       reload  false to skip the fresh-load and combat checks
 --   observe               optional, Judge's observe, such as ObserveAuras
 --   exact                 true to judge through Effect.Exact: a row the context hides must change nothing either
+--   hidden(kind)          optional, with exact, keys judged in every context that must hide there
 function U.Sweep(Effect, kinds, family)
 	local results, candidates = {}, {}
 	for _, kind in ipairs(kinds) do
@@ -957,6 +966,7 @@ function U.Sweep(Effect, kinds, family)
 						return U.EffectBoot(saved)
 					end,
 					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind), observe = family.observe, exact = family.exact,
+					hidden = family.hidden and family.hidden(kind),
 					combat = context.default and family.reload ~= false, reload = context.default and family.reload ~= false,
 					profile = context.profile(family.own(kind), family.shared and family.shared(kind)),
 					context = function(env)
@@ -1022,40 +1032,84 @@ function U.CastTimerDrawn(Effect, kinds)
 	end
 end
 
--- SampleSpellTarget(env, kind) -> what the settings window's live preview draws of kind's sample spell target text
--- (Preview.lua, CastBars.SetName): nil while it draws none, else its text, colour and font.
-local function SampleSpellTarget(env, kind)
-	for _, frame in ipairs(env._frames) do
-		local cb = rawget(frame, "cb")
-		local text = cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() and cb.targetText
-		if text and text:IsVisible() and (text:GetText() or "") ~= "" then
-			local r, g, b = text:GetTextColor()
-			local path, size, flags = text:GetFont()
-			return string.format("%s in %.3f,%.3f,%.3f %s %.3f %s", text:GetText(), r, g, b, tostring(path), size, tostring(flags))
-		end
-	end
+-- Spell target rows (test-settings-effect-unitframes-cast-spell-target*.lua). They hide while the cast bar sits on the
+-- frame's own line (Settings.lua castbarTargetPlace, CastBars.Lined): under Frames, the player's vitals, the target's
+-- sigil, and every row and card.
+local LINED = { vitals = true, sigil = true, row = true, card = true }
+local OWN_TEXT = { castbarTarget = true, castbarTargetPlace = "RIGHT" }
+local WHO_ACTS = { "castbarTargetPlace", "castbarTargetX", "castbarTargetY" }
+local WHO_HIDDEN = { "castbarTarget", "castbarTargetSize", "castbarTargetColor" }
+local WHO_JUDGED = { "castbarTargetPlace", "castbarTargetX", "castbarTargetY", "castbarTarget", "castbarTargetSize", "castbarTargetColor" }
+local function TargetShown(_, context) return not (context.hud == "frames" and LINED[context.form]) end
+local function TargetKeys(kind, names)
+	local keys = {}
+	for i, name in ipairs(names) do keys[i] = kind .. "." .. name end
+	return keys
 end
 
--- PreviewSpellTarget(Effect, kind, own, when) -> problems: the spell target size and colour rows in the settings
--- window's live preview of kind (PreviewBoot), in the first context when(kind, context) accepts under each HUD style,
--- with own as the frame's saved settings: the preview names the sample spell target in every style through one call
--- (Preview.lua, CastBars.SetName). With cast targets and interrupts on the rows hide, and no value written to them
--- changes the sample spell target the preview draws. Off, they show and each changes it wherever the preview draws that
--- text, in one context at least: the positive control that the reading sees a change. The whole window cannot be read
--- instead: a write redraws its rows, so Effect.Inert finds changes no row made.
-function U.PreviewSpellTarget(Effect, kind, own, when)
-	local problems, controlled, read = {}, false, {}
+-- SpellTargetOwn(kinds, label, more) -> a SweepAll entry for frames whose spell target's own text names the target: the
+-- player, pet and boss always, the target and focus with cast targets and interrupts off (more.shared). Its colour is
+-- the control; the toggle, size, X and Y act, and each row the frame hides changes nothing. more adds family fields.
+function U.SpellTargetOwn(kinds, label, more)
+	local fields = { when = TargetShown, exact = true, keys = function(kind) return TargetKeys(kind, { "castbarTarget", "castbarTargetSize", "castbarTargetX", "castbarTargetY" }) end }
+	for field, value in pairs(more or {}) do fields[field] = value end
+	return { kinds, U.CastFamily(label, { "castbarTarget" }, "castbarTargetColor", OWN_TEXT, fields) }
+end
+
+-- SpellTargetWho(kind, saved) -> a SweepAll entry for the target or focus while cast targets and interrupts is on, with
+-- Spell target saved as saved: the who text names the spell target in the spell target's own place, so place, X and Y
+-- act on it, while the toggle, size and colour hide and change nothing. Nothing but the who text hangs from the own
+-- text there (CastBar.lua Who), so X and Y acting proves the who text draws; the spell name in capitals is the control.
+function U.SpellTargetWho(kind, saved)
+	return { { kind }, U.CastFamily("spell target saved " .. (saved and "on" or "off") .. ", cast targets on", { "castbarTarget" }, "castbarCaps",
+		{ castbarTarget = saved, castbarTargetPlace = "RIGHT" }, {
+			when = TargetShown, exact = true,
+			keys = function(_, context) return TargetKeys(kind, context and WHO_JUDGED or WHO_ACTS) end,
+			hidden = function() return TargetKeys(kind, WHO_HIDDEN) end,
+		}) }
+end
+
+-- SampleCast(env, kind) -> what the settings window's live preview draws of kind's sample cast (Preview.lua): the spell
+-- name, the spell target's place, and its own text where it shows, with its text, colour, face and size beside the
+-- name's while it names someone. It reads no width, offset or plain font size: each write nudges the preview's scale,
+-- and with it every snapped length, whatever the row.
+local function SampleCast(env, kind)
+	for _, frame in ipairs(env._frames) do
+		local cb = rawget(frame, "cb")
+		if cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() then
+			local parts = { "name " .. tostring(cb.text:GetText()), "place " .. tostring(cb.targetOn) }
+			local own = cb.targetText
+			if own and own:IsVisible() and (own:GetText() or "") ~= "" then
+				local r, g, b = own:GetTextColor()
+				local path, size, flags = own:GetFont()
+				local _, nameSize = cb.text:GetFont()
+				parts[#parts + 1] = string.format("%s in %.3f,%.3f,%.3f %s %s at %.1f times the name", own:GetText(), r, g, b, tostring(path), tostring(flags), size / nameSize)
+			end
+			return table.concat(parts, "; ")
+		end
+	end
+	return "no sample cast"
+end
+
+-- PreviewSpellTarget(Effect, kind) -> problems: the Spell target toggle, size and colour rows in the settings window's
+-- live preview of the target or focus (PreviewBoot), in the first context under each HUD style where the rows show,
+-- with the spell target on its own text: the preview draws its sample cast in every style through one call (Preview.lua
+-- PaintCast). With cast targets and interrupts on the rows hide, and no value written to them changes the sample cast.
+-- Off, they show and each changes it: the positive control that the reading sees a change. The whole window cannot be
+-- read instead: a write redraws its rows, so Effect.Inert finds changes no row made.
+function U.PreviewSpellTarget(Effect, kind)
+	local problems, read = {}, {}
 	for _, context in ipairs(U.Contexts(kind)) do
-		if not read[context.hud] and (not when or when(kind, context)) then
+		if not read[context.hud] and TargetShown(kind, context) then
 			read[context.hud] = true
 			for _, caster in ipairs({ true, false }) do
 				local label = context.label .. ", the settings preview with cast targets " .. (caster and "on" or "off")
-				local env, K = U.PreviewBoot(Effect.FreshSaved(context.profile(own, { castCaster = caster })))
+				local env, K = U.PreviewBoot(Effect.FreshSaved(context.profile(OWN_TEXT, { castCaster = caster })))
 				env.RunTimers()
 				local rows = {}
 				for _, entry in ipairs(Effect.Rows(K, "UnitFrames")) do rows[entry.row.key] = entry end
-				for _, key in ipairs({ kind .. ".castbarTargetSize", kind .. ".castbarTargetColor" }) do
-					local entry, before = rows[key], SampleSpellTarget(env, kind)
+				for _, key in ipairs(TargetKeys(kind, WHO_HIDDEN)) do
+					local entry, before = rows[key], SampleCast(env, kind)
 					local shown = Effect.Shown(K, "UnitFrames", entry)
 					if (shown == "shown") == caster then problems[#problems + 1] = label .. ": " .. key .. " is " .. shown end
 					local original = K.Options.Copy(K.Options.Read("UnitFrames", key))
@@ -1063,13 +1117,11 @@ function U.PreviewSpellTarget(Effect, kind, own, when)
 					for i = 1, caster and #values or 1 do
 						K.Options.Write("UnitFrames", key, values[i])
 						env.RunTimers()
-						local after = SampleSpellTarget(env, kind)
+						local after = SampleCast(env, kind)
 						if caster and after ~= before then
-							problems[#problems + 1] = label .. ": " .. key .. " is " .. shown .. " but writing it changes the sample spell target from "
-								.. tostring(before) .. " to " .. tostring(after)
-						elseif not caster and before ~= nil then
-							if after == before then problems[#problems + 1] = label .. ": writing " .. key .. " leaves the sample spell target as " .. before end
-							controlled = controlled or after ~= before
+							problems[#problems + 1] = label .. ": " .. key .. " is " .. shown .. " but writing it changes the sample cast from " .. before .. " to " .. after
+						elseif not caster and after == before then
+							problems[#problems + 1] = label .. ": writing " .. key .. " leaves the sample cast as " .. before
 						end
 						K.Options.Write("UnitFrames", key, original)
 						env.RunTimers()
@@ -1078,9 +1130,6 @@ function U.PreviewSpellTarget(Effect, kind, own, when)
 				collectgarbage()
 			end
 		end
-	end
-	if not controlled then
-		problems[#problems + 1] = kind .. ": the settings preview draws no sample spell target of its own in any context, so no check of it can fail"
 	end
 	return problems
 end
