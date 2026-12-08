@@ -468,10 +468,11 @@ end
 local function MoveLabel(held, text)
 	local old = held.text
 	local key = StateOf(held, old:GetFontObject()) or held.shown or "normal"
+	local detached = painted[old] and ButtonOf(old) == nil
 	roles[text], sizes[text] = roles[old], sizes[old]
 	held.text, held.source = text, nil
 	stateFonts[text], stateFonts[old] = held, nil
-	if painted[old] and ButtonOf(old) == nil then
+	if detached then
 		painted[old] = false
 		GiveBackLabel(old, held.blizzard[key])
 	end
@@ -919,13 +920,13 @@ end
 local function SweepText(text, otherAddon)
 	if pending[text] then
 		pending[text] = nil
-		local entry = swept[text]
-		if entry then
-			PaintSwept(text, entry)
-		else
-			FitButtonFont(text)
+		if swept[text] then
+			PaintSwept(text, swept[text])
+			return false
+		elseif roles[text] then
+			Style.Text(text)
+			return false
 		end
-		return false
 	end
 	if swept[text] or roles[text] or LabelOff(text) then
 		return false
@@ -1075,7 +1076,9 @@ end
 local function SyncHeld(held)
 	if not IsOn(held.owner) then
 		GiveBackOnce(held)
-		return
+		if not IsOn(held.owner) then
+			return
+		end
 	end
 	givenBack[held] = nil
 	local text = held.button:GetFontString()
