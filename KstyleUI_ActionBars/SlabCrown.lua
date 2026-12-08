@@ -27,7 +27,7 @@ local function Saved(key)
 end
 
 local function Class()
-	if not (state.enabled and ns.Slab and ns.Slab.hub and ns.Slab.CrestVisible() and Saved("enabled") and Saved("classPips") and UnitClass) then
+	if not (state.enabled and ns.Slab and ns.Slab.hub and ns.Slab.CrestVisible() and not ns.Slab.Flat() and Saved("enabled") and Saved("classPips") and UnitClass) then
 		return nil
 	end
 	local _, class = UnitClass("player")
