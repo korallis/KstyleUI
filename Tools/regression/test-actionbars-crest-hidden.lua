@@ -562,6 +562,19 @@ do
 	end
 	assert(not crest.flicker:IsPlaying(), "Frames stops the hidden crest's Battle Shout flicker")
 	assert(row and row ~= crest and row.flicker:IsPlaying(), "the Frames row's Battle Shout flickers at once")
+	-- Expiring ember drives that warning, so its row shows under Frames while the row's medals use it, and acts
+	-- (Codex round 1 #20).
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local ember
+	for _, entry in ipairs(Effect.Rows(K, "ActionBars")) do
+		if entry.row.key == "crestEmber" then ember = Effect.Shown(K, "ActionBars", entry) end
+	end
+	assert(ember == "shown", "Expiring ember shows under Frames while the row's Battle Shout uses it, not " .. tostring(ember))
+	K.Options.Write("ActionBars", "crestEmber", false)
+	env.RunTimers()
+	assert(not row.flicker:IsPlaying(), "Expiring ember off stops the row's Battle Shout warning")
+	K.Options.Write("ActionBars", "crestEmber", true)
+	env.RunTimers()
 	env._auraData["player6673"] = nil
 	Clean(env, K, "warrior Frames over a built crest")
 end
