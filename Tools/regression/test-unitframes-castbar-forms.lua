@@ -23,9 +23,9 @@ local function Text(value)
 end
 
 local LIVE = { token = true, hold = true, holds = true }
--- What a layout records only for the settings rows, which staging's layouts never set: the Spell icon row reads
--- cb.iconRoom (CastBars.IconRoom), and test-settings-effect-unitframes-cast-icon*.lua judge it. Leaving it out keeps every
--- digest the one captured on staging.
+-- What a layout records only for the settings rows, which staging's layouts never set: the Spell icon row and its side,
+-- size and offset rows read cb.iconRoom (CastBars.IconRoom, CastBars.IconFree), and
+-- test-settings-effect-unitframes-cast-icon*.lua judge them. Leaving it out keeps every digest the one captured on staging.
 local ROWS_ONLY = { iconRoom = true }
 
 local function Scalars(prefix, t, out)

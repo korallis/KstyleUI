@@ -288,7 +288,7 @@ local function LayoutCaption(cb, width, height)
 	local lead = 0
 	local base, own = inside and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(cb.kind, "castbarIconSize")
 	local side = Snap(cb, own > 0 and math.min(own, base) or base)
-	cb.iconRoom = side + Snap(cb, CAPTION_ICON_GAP) < width
+	cb.iconRoom = side + Snap(cb, CAPTION_ICON_GAP) < width and "free"
 	if Settings.Value(cb.kind, "castbarIcon") and cb.iconRoom then
 		lead = side + Snap(cb, CAPTION_ICON_GAP)
 		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = own > 0 and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
@@ -400,7 +400,7 @@ local function LayoutMedal(cb, width, height, column)
 	local clear = fit and cb.inline == true and medal and math.max(0, medal.w * RING_CLEAR - edge) or 0
 	local medalLeft = clear > 0 and spec.side == "LEFT"
 	local barW, barH = math.max(0, width - 2 * edge - clear), math.max(0, height - 2 * MEDAL_INSET)
-	cb.iconRoom = cb.inline == true and barH > 0
+	cb.iconRoom = cb.inline == true and barH > 0 and "fixed"
 	local icon = cb.iconRoom and Settings.Value(cb.kind, "castbarIcon") == true
 	local right = icon and spec.side == "LEFT"
 	if icon then
@@ -468,7 +468,7 @@ function CastForms.Layout(cb, width, height)
 	cb.chrome:SetShadow(true)
 	cb.chrome:SetShown(true)
 	cb.bar:SetSparkShown(Settings.Value(cb.kind, "castbarSpark"))
-	cb.iconRoom = true
+	cb.iconRoom = "free"
 	local g = CastForms.Geometry(width, height, Settings.Value(cb.kind, "castbarIcon"), Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column, cb.iconRight, Settings.Value(cb.kind, "castbarIconSize"))
 	cb.geometry = g
 	if g.icon then

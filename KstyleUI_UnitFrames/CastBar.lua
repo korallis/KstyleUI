@@ -1354,16 +1354,22 @@ function CastBars.Resume(cb)
 	end
 end
 
+local function AnyBar(kind, test)
+	local any = false
+	Each(kind, function(cb) any = any or test(cb) and Enabled(cb) end)
+	return any
+end
+
 function CastBars.Lined(kind)
-	local lined = false
-	Each(kind, function(cb) lined = lined or cb.line == true and Enabled(cb) end)
-	return lined
+	return AnyBar(kind, function(cb) return cb.line == true end)
 end
 
 function CastBars.IconRoom(kind)
-	local room = false
-	Each(kind, function(cb) room = room or cb.iconRoom == true and Enabled(cb) end)
-	return room
+	return AnyBar(kind, function(cb) return cb.iconRoom == "free" or cb.iconRoom == "fixed" end)
+end
+
+function CastBars.IconFree(kind)
+	return AnyBar(kind, function(cb) return cb.iconRoom == "free" end)
 end
 
 local function Listen(cb)

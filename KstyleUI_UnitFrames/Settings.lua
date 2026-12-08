@@ -1055,8 +1055,7 @@ CastRows = function(schema, kind)
 		options = CHOICES.orientation,
 	}, on)
 	local function iconShown(s)
-		local form = Settings.Form(kind)
-		return on(s) and Settings.Value(kind, "castbarIcon") and K.HudStyle.Current() ~= "medallions" and (form == "plate" or form == "column" or form == "bar" and Settings.CAST_ELEMENTS[kind] ~= nil)
+		return on(s) and Settings.Value(kind, "castbarIcon") and ns.CastBars.IconFree(kind)
 	end
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarIconRight", label = L["Icon on the right"],
 		help = L["Put the spell icon at the right end of the cast bar."] }, iconShown)
