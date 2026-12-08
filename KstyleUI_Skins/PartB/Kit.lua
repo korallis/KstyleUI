@@ -64,6 +64,8 @@ local function Locked(frame)
 	return IsSecret(protected) or protected == true
 end
 
+Kit.Locked = Locked
+
 local function Guard(name, fn)
 	return function(frame, ...)
 		if not Kit.Have(frame, name) then
@@ -122,7 +124,11 @@ function Kit.Rehover(frame, widget)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return IsSecret(enabled) or enabled ~= false
 end
 
 local function PaintButton(parts)

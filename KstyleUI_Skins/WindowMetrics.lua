@@ -166,6 +166,12 @@ local function PlaceMetrics(state)
 	end
 end
 
+function WindowMetrics.Child(frame, child)
+	if metricWindows[frame] and not InCombatLockdown() then
+		MetricChildren(child, 2)
+	end
+end
+
 function WindowMetrics.Apply(frame, active)
 	if not ns.Style.MetricsEnabled() or type(frame) ~= "table" then
 		return

@@ -10,13 +10,16 @@ local ACTIVE = ns.Skins.StillOn(KEY)
 local TITLE_TOP = 6
 local TITLE_END = 16
 
-local build = 0
-local hooked = setmetatable({}, { __mode = "k" })
+local WEAK = { __mode = "k" }
+local dressed = setmetatable({}, WEAK)
+local tweens = setmetatable({}, WEAK)
+local unhooked = setmetatable({}, WEAK)
+local waiting = false
 
 local function Hover(button, on)
 	local parts = ACTIVE() and K.Skin.Parts(button)
-	if parts and parts.Paint then
-		K.Widgets.Hover(parts, on)
+	if parts then
+		tweens[parts] = K.Widgets.TweenHover(parts, on)
 	end
 end
 
@@ -28,38 +31,44 @@ local function HoverOff(button)
 	Hover(button, false)
 end
 
-local function Rehover(button)
-	if hooked[button] == build then
+local function StartsNothing()
+end
+
+local HOVER_HANDLERS = { OnEnter = HoverOn, OnLeave = HoverOff }
+
+local function HookAfterCombat(button, script)
+	local scripts = unhooked[button]
+	if not scripts then
+		scripts = {}
+		unhooked[button] = scripts
+		K.Combat.Queue(function()
+			unhooked[button] = nil
+			for name in pairs(scripts) do
+				button:HookScript(name, HOVER_HANDLERS[name])
+			end
+		end)
+	end
+	scripts[script] = true
+end
+
+local function Rehook(button, script)
+	local handler = HOVER_HANDLERS[script]
+	if not handler then
 		return
-	end
-	hooked[button] = build
-	button:HookScript("OnEnter", HoverOn)
-	button:HookScript("OnLeave", HoverOff)
-end
-
-local function Dress(button)
-	if K.Skin.IsSkinned(button, "Button") then
-		Rehover(button)
-	elseif Kit.Button(button) then
-		hooked[button] = build
+	elseif Kit.Locked(button) then
+		HookAfterCombat(button, script)
 	else
-		return nil
-	end
-	ns.Style.KeepButtonFont(button, GameMenuFrame)
-	return K.Skin.Parts(button)
-end
-
-local function DressDimmed(button)
-	local parts = Dress(button)
-	if parts and parts.Paint and parts.hoverT ~= 0 then
-		parts.hoverT = 0
-		parts:Paint()
+		button:HookScript(script, handler)
 	end
 end
 
-local function DressRepainted(button)
-	local parts = Dress(button)
-	if parts and parts.Paint then
+local function AtRest(parts, repaint)
+	local tween = tweens[parts]
+	if tween then
+		K.Motion.Stop(tween)
+		tweens[parts] = nil
+	end
+	if repaint or parts.hoverT ~= 0 then
 		parts.hoverT = 0
 		parts:Paint()
 	end
@@ -72,19 +81,78 @@ local function EachButton(menu, fn)
 		return
 	end
 	for button in pool:EnumerateActive() do
-		fn(button)
+		fn(button, menu)
 	end
 end
 
-local function SkinButtons(menu)
+local Sweep
+
+local function DressAfterCombat(menu)
+	if waiting then
+		return
+	end
+	waiting = true
+	K.Combat.Queue(function()
+		waiting = false
+		if ACTIVE() then
+			Sweep(menu)
+		end
+	end)
+end
+
+local function Dress(button, menu)
+	if Kit.Locked(button) then
+		DressAfterCombat(menu)
+		return false
+	end
+	if not Kit.Button(button) then
+		return false
+	end
+	dressed[button] = true
+	K.Skin.Parts(button).AnimateHover = StartsNothing
+	button:HookScript("OnEnter", HoverOn)
+	button:HookScript("OnLeave", HoverOff)
+	hooksecurefunc(button, "SetScript", Rehook)
+	ns.WindowMetrics.Child(menu, button)
+	ns.Style.KeepButtonFont(button, menu)
+	return true
+end
+
+local function DressNew(button, menu)
+	if not dressed[button] then
+		Dress(button, menu)
+	end
+end
+
+local function FollowLabel(parts, button)
+	local label = button:GetFontString()
+	if parts.text == label then
+		return false
+	end
+	parts.text = label
+	return true
+end
+
+function Sweep(menu, repaint)
+	EachButton(menu, function(button)
+		if dressed[button] or Dress(button, menu) then
+			ns.Style.KeepButtonFont(button, menu)
+			local parts = K.Skin.Parts(button)
+			AtRest(parts, FollowLabel(parts, button) or repaint)
+		end
+	end)
+end
+
+local function Added(menu)
 	if ACTIVE() then
-		EachButton(menu, DressDimmed)
+		EachButton(menu, DressNew)
 	end
 end
 
-local function Rebuilt(menu)
-	build = build + 1
-	SkinButtons(menu)
+local function LaidOut(menu)
+	if ACTIVE() then
+		Sweep(menu)
+	end
 end
 
 local function Apply()
@@ -115,21 +183,29 @@ local function Apply()
 			hooksecurefunc(header, "SetHeaderFont", Place)
 		end
 	end
-	if type(menu.InitButtons) == "function" then
-		hooksecurefunc(menu, "InitButtons", Rebuilt)
+	if type(menu.AddButton) == "function" then
+		hooksecurefunc(menu, "AddButton", Added)
 	else
-		Kit.LogOnce("gameMenu.init", "GameMenuFrame:InitButtons is missing; only the buttons shown now are skinned")
+		Kit.LogOnce("gameMenu.add", "GameMenuFrame:AddButton is missing; its buttons are skinned when the menu lays them out")
 	end
-	menu:HookScript("OnShow", SkinButtons)
-	SkinButtons(menu)
+	if type(menu.Layout) == "function" then
+		hooksecurefunc(menu, "Layout", LaidOut)
+	else
+		Kit.LogOnce("gameMenu.layout", "GameMenuFrame:Layout is missing; its buttons are skinned when the menu shows")
+		menu:HookScript("OnShow", LaidOut)
+	end
+	LaidOut(menu)
 	return true
 end
 
 local function Switch(_, on)
 	if not on then
+		for button in pairs(dressed) do
+			AtRest(K.Skin.Parts(button))
+		end
 		ns.Style.RestoreButtonFonts(GameMenuFrame)
 	elseif ACTIVE() then
-		EachButton(GameMenuFrame, DressRepainted)
+		Sweep(GameMenuFrame, true)
 	end
 end
 
