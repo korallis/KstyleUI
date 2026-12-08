@@ -372,6 +372,7 @@ end
 function Slab.Portrait(view, unit)
 	if Active(view) then
 		view.medallion:SetUnit(unit, "bust")
+		ns.Unit.Image(view, view.s)
 	end
 end
 

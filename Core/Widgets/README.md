@@ -518,10 +518,13 @@ A fed crown's stacks reach it only through Blizzard's aura slots, whose buttons 
 | `SetPlaque(share, font)` | Sizes the plaque at `share` of the medallion and its level at `font` of the plaque, in place of 16/86 and 0.6, from the next `Layout` on; the medallion keeps them, so the `Layout` a low-health restyle runs keeps them too. `nil` restores both. The thin-line unit frame's discs wear a larger plaque. |
 | `SetUnit(unit, cut) -> painted` | Calls `KstyleUI.Medallions.Portrait` with `cut` `bust` or `badge`. |
 | `SetRingColor(r, g, b)`, `SetLevel(level)` | Set the ring's tint and the plaque's text. A secret passes through. |
-| `SetDead(dead)` | Desaturates and darkens the portrait. |
+| `SetImage(file) -> texture` | Draws `file` over the portrait through the same round mask (`Widgets.PortraitImage`) and returns its texture for the caller to crop; the portrait keeps drawing underneath, so a missing file should leave it showing (a client check). `nil` hides and clears it. The unit frames' Custom image uses it. |
+| `SetDead(dead)` | Desaturates and darkens the portrait, and the `SetImage` picture with it. |
 | `LowHealth(unit)` | Sets the ring's alpha to `UnitHealthPercent(unit, true, Widgets.LowHealthCurve())` and pulses its frame with a 0.4 s bounce; `nil` hides the ring. Reduced motion keeps the ring still. |
 | `Sheen(on)` | A 1.75 s translation across the portrait every 5 s, off under reduced motion. |
 | `FlipIn()` | A 0.18 s scale from 5% width at full alpha; nothing when motion is off. |
+
+`Widgets.PortraitImage(portrait, mask, file) -> texture` is the layer behind `SetImage`, for any portrait texture with a mask: made on first use on the portrait's parent, one sublevel over it in its draw layer, with the same points and mask, and `SetTexture` called only when `file` changes; its coordinates reset to the whole image on each call. When `SetTexture` returns false the layer stays hidden and the call returns nil. `nil` hides it and clears its texture, and returns nil. The unit frames' flat portrait uses it too.
 
 No part runs Lua per frame: the curve, the pulse, the sheen and the flip are all engine work. The sheen and the low-health ring are laid out while hidden, and in game a texture anchored while hidden was not drawn when it showed, so the medallion re-anchors itself when the sheen shows with an invalid rect, and the ring's frame re-anchors itself each time it shows (`ReanchorWhenMovable`, as either may show in combat). `Widgets.LowHealthCurve()` is the same 40% step curve `UnitBar` uses for its red fill.
 

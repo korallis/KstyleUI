@@ -1202,6 +1202,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `essential.keybindY` | slider | `0` | -50 to 50, step 1 | Keybind vertical offset | Moves the keybind down or up. |
 | `essential.pressMirror` | toggle | `false` | `true` or `false` | Mirror key presses | Show a KstyleUI action button's press on its spell's icon. |
 | `essential.gcd` | toggle | `false` | `true` or `false` | Global cooldown | Sweep every icon during the global cooldown. |
+| `essential.debuffTimers` | toggle | `true` | `true` or `false` | Debuff timers | While a spell is not cooling, show the time left on your own debuff from it on your target. |
 | `essential.edge` | toggle | `true` | `true` or `false` | Cooldown edge | Show the bright line that sweeps around a cooling icon. |
 | `essential.desaturate` | toggle | `false` | `true` or `false` | Grey while cooling | Show an icon in grey while its spell is on cooldown. |
 | `essential.usable` | toggle | `true` | `true` or `false` | Dim unusable | Dim an icon while you cannot cast its spell. |
@@ -1243,6 +1244,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `utility.keybindY` | slider | `0` | -50 to 50, step 1 | Keybind vertical offset | Moves the keybind down or up. |
 | `utility.pressMirror` | toggle | `false` | `true` or `false` | Mirror key presses | Show a KstyleUI action button's press on its spell's icon. |
 | `utility.gcd` | toggle | `false` | `true` or `false` | Global cooldown | Sweep every icon during the global cooldown. |
+| `utility.debuffTimers` | toggle | `true` | `true` or `false` | Debuff timers | While a spell is not cooling, show the time left on your own debuff from it on your target. |
 | `utility.edge` | toggle | `true` | `true` or `false` | Cooldown edge | Show the bright line that sweeps around a cooling icon. |
 | `utility.desaturate` | toggle | `false` | `true` or `false` | Grey while cooling | Show an icon in grey while its spell is on cooldown. |
 | `utility.usable` | toggle | `true` | `true` or `false` | Dim unusable | Dim an icon while you cannot cast its spell. |
@@ -2504,7 +2506,9 @@ Saved as `KstyleUIDB.profiles[<profile>].Nameplates.<key>`.
 | `debuffs.blockSpells` | text | `""` | text, up to 240 letters | Block spell IDs | On nameplates, hides these spell IDs, separated by commas or spaces. Blocking wins. |
 | `debuffs.order` | dropdown | `"important"` | `"important"` Important first, `"longest"` Most time left first, `"expiring"` Soonest to fade first, `"default"` The game's order | Sort by | The order the icons are shown in. |
 | `debuffs.includePlateOnly` | toggle | `true` | `true` or `false` | Nameplate-only debuffs | Also shows debuffs that the game marks for nameplates only. |
+| `debuffs.frameTiles` | toggle | `false` | `true` or `false` | Target frame tiles | Draws each debuff like the target frame's: a rounded icon in a rim. Birg turns this on. |
 | `debuffs.size` | slider | `22` | 10 to 40, step 1 | Icon size | The size of each debuff icon, in interface units. |
+| `debuffs.frameSize` | slider | `24` | 10 to 40, step 1 | Target frame tile size | The size of each debuff tile while Target frame tiles is on, in interface units. |
 | `debuffs.spacing` | slider | `2` | 0 to 10, step 1 | Spacing | The gap between debuff icons. |
 | `debuffs.columns` | slider | `5` | 1 to 10, step 1 | Icons per row | Shows up to this many debuffs in a row. |
 | `debuffs.rows` | slider | `1` | 1 to 4, step 1 | Rows | Shows up to icons per row times rows debuffs; a +N chip counts the rest. |
@@ -2959,9 +2963,10 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `cleanLowRing` | toggle | `true` | `true` or `false` | Clean player danger ring | A smooth ring on you, a still red rim on enemies. Off restores every portrait's smoky pulse. |
 | `edit` | dropdown | `"player"` | `"player"` Player, `"target"` Target, `"targettarget"` Target of target, `"focus"` Focus, `"focustarget"` Focus target, `"pet"` Pet, `"boss"` Boss | Frame to customise | Pick a frame to show its settings below. |
 | `player.enabled` | toggle | `true` | `true` or `false` | Show this frame | Turn this frame off to leave its unit without a KstyleUI frame. |
+| `player.clickHidden` | toggle | `false` | `true` or `false` | Clickable while hidden | While Panels or its Shown rule hides this frame, a left click on its place still targets you. |
 | `player.style` | dropdown | `"column"` | `"column"` Standard, `"plate"` Plate | Style | Medallions: Standard, the slab. Frames: Column or Vitals line. Plate: a panel. |
 | `player.portrait` | toggle | `true` | `true` or `false` | Portrait | Shows a portrait beside the bars. |
-| `player.portraitStyle` | dropdown | `"portrait"` | `"portrait"` Character portrait, `"class"` Class icon | Portrait style | A 2D character portrait or the unit's class icon. |
+| `player.portraitStyle` | dropdown | `"portrait"` | `"portrait"` Character portrait, `"class"` Class icon, `"custom"` Custom image | Portrait style | A 2D character portrait, your class icon or a picture of your own. |
 | `player.portraitShape` | dropdown | `"round"` | `"chamfered"` Chamfered, `"round"` Round | Portrait shape | A chamfered frame, as on the KstyleUI kit, or a round ring. The level badge follows it. |
 | `player.portraitSide` | dropdown | `"LEFT"` | `"LEFT"` Left, `"RIGHT"` Right | Portrait side | Which side of the bars the portrait sits on. |
 | `player.portraitMirror` | toggle | `false` | `true` or `false` | Mirror portrait | Flips the portrait or class icon to face the other way. |

@@ -42,6 +42,10 @@ function Plates.Get(unit)
 	return byUnit[unit]
 end
 
+function Plates.Outdate(plate)
+	plate.styleRevision = nil
+end
+
 function Plates.AddSample(plate)
 	samples[#samples + 1] = plate
 end

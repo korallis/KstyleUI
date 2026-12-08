@@ -183,10 +183,12 @@ do
 	K.Options.Write("Nameplates", "debuffs.size", 24)
 	assert(#env._errors == 0, "no button is touched while auras are secret: " .. tostring(env._errors[1]))
 	assert(group(plate).frames[1]:GetSize() ~= 24, "the buttons wait")
-	assert(group(plate).layout.elementWidth == 24, "the container's layout updates at once")
+	assert(group(plate).layout.elementWidth == 22, "the layout keeps the buttons' size, so live tiles never overlap")
+	K.Options.Write("Nameplates", "debuffs.growthX", "RIGHT")
+	assert(container._flow.anchor == "TOPLEFT" and group(plate).layout.elementWidth == 22, "a layout change in the meantime lands at once, at the buttons' size")
 	env._aurasSecret = false
 	env.SetCombat(false)
-	assert(group(plate).frames[1]:GetSize() == 24, "the buttons resize when the auras are readable again")
+	assert(group(plate).frames[1]:GetSize() == 24 and group(plate).layout.elementWidth == 24, "the buttons and the layout resize together when the auras are readable again")
 
 	K.Options.Write("Nameplates", "debuffs.showTime", false)
 	assert(not group(plate).frames[1]._aura.timer:IsVisible(), "the time left can be switched off")
@@ -280,8 +282,10 @@ do
 	N.Add(env, "nameplate2", nil, { base = base })
 	assert(ns.Plates.Get("nameplate2") == plate, "the next unit reuses the plate")
 	assert(button:GetSize() == 32, "and a restricted pull shows its buttons at the new size")
+	assert(plate.auras._groups.debuffs.layout.elementWidth == 32, "in slots of the same size, though the plate was laid out at the old size while it waited")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	assert(button:GetSize() == 32 and plate.auras._groups.debuffs.layout.elementWidth == 32, "and both stay 32 once readable")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
