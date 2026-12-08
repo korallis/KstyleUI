@@ -212,6 +212,12 @@ function Anchors.Rebuild(cfg)
 	end
 end
 
+function Anchors.Stop()
+	state.pending = false
+	Unbind()
+	ClearUnbound()
+end
+
 local function RunPending()
 	if state.pending and state.cfg then
 		Anchors.Rebuild(state.cfg)
