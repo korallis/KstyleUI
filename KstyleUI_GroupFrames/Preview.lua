@@ -8,6 +8,17 @@ local Settings, Geometry, Style, Unit = ns.Settings, ns.Geometry, ns.Style, ns.U
 local Preview = {}
 ns.Preview = Preview
 
+function Preview.ForEachSample(fn)
+	local preview = Preview.live
+	if not preview then return end
+	for _, list in ipairs({ preview.partyFrames, preview.raidFrames }) do
+		for _, f in ipairs(list) do fn(f) end
+	end
+	for _, list in pairs(preview.extras) do
+		for _, f in ipairs(list) do fn(f) end
+	end
+end
+
 local build
 function Preview.Build(...)
 	if build then return build(...) end
@@ -402,6 +413,8 @@ function Preview.Build(...)
 		preview.clickCast = ns.ClickCast.Panel(preview)
 		preview.Refresh = Layout
 		Preview.live = preview
+		preview:SetScript("OnShow", Style.PinRoomMayChange)
+		preview:SetScript("OnHide", Style.PinRoomMayChange)
 		preview:SetScript("OnSizeChanged", function(self)
 			if not self.refitPending and C_Timer and type(C_Timer.After) == "function" then
 				self.refitPending = true

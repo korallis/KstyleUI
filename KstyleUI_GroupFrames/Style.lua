@@ -184,12 +184,30 @@ end
 
 function Style.MostPinRoom()
 	local most
-	ns.Unit.ForEach(function(f)
+	local function Count(f)
 		if f.parts and f:IsVisible() then
 			most = math.max(most or 0, Style.PinRoom(f))
 		end
-	end)
+	end
+	ns.Unit.ForEach(Count)
+	ns.Preview.ForEachSample(Count)
 	return most
+end
+
+local pinRoomRead, pinRoomPending = nil, false
+local function CheckPinRoom()
+	pinRoomPending = false
+	local room = Style.MostPinRoom()
+	if room ~= pinRoomRead then
+		pinRoomRead = room
+		K.Callbacks.Fire("RowRulesChanged")
+	end
+end
+
+function Style.PinRoomMayChange()
+	if pinRoomPending then return end
+	pinRoomPending = true
+	if C_Timer and C_Timer.After then C_Timer.After(0, CheckPinRoom) else CheckPinRoom() end
 end
 
 local function PlaceBar(f, bar, rect)
@@ -634,6 +652,7 @@ end
 
 function Style.Apply(f, width, height)
 	f.stylePass = pass
+	Style.PinRoomMayChange()
 	local cfg = Settings.current
 	local k = cfg[f.kind]
 	width = width or f.width or Widgets.Snap(f, Style.MemberWidth(f.kind))
