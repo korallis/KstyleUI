@@ -952,6 +952,22 @@ function Object:CanBeAccessedInContext() return not denied(self) end
 
 local ObjectMeta = {}
 
+-- madeByAddon() -> true when the code that asked for a frame is the addon's: the first caller up the stack that was not
+-- itself called as CreateFrame (the stub's, or a test env's wrapper around it) nor lost to a tail call comes from a
+-- Core/ or KstyleUI_ file. A
+-- frame a stub or test env makes stands in for one the game, Blizzard's XML or a module the test leaves out places.
+-- Only STUB_FRAME_ORIGINS asks, as the settings checker does: it walks the stack.
+local function madeByAddon()
+	local level = 3
+	local info = debug.getinfo(level, "Sn")
+	while info and (info.name == "CreateFrame" or info.what == "tail") do
+		level = level + 1
+		info = debug.getinfo(level, "Sn")
+	end
+	local source = info and info.source or ""
+	return source:find("^@Core/") ~= nil or source:find("^@KstyleUI_") ~= nil
+end
+
 local function newObject(env, objectType, name, parent)
 	return setmetatable({
 		_env = env, _type = objectType, _name = name, _parent = parent, _calls = {}, _state = {}, _lastAlpha = false,
@@ -1485,6 +1501,9 @@ function Stubs.NewEnv(opts)
 	function env.CreateFrame(frameType, name, parent, template)
 		local frame = newObject(env, frameType, name, parent)
 		frame._template = template
+		if rawget(_G, "STUB_FRAME_ORIGINS") then
+			frame._madeByAddon = madeByAddon()
+		end
 		if parent then
 			parent._kids[#parent._kids + 1] = frame
 		end
