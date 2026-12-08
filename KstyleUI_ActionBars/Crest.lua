@@ -336,12 +336,8 @@ local function Laid()
 	return Medallions() and K.Setup.Layouts.CrestBuilt(bars) and K.Setup.Layouts.SlabJoined(bars)
 end
 
-local function Saved()
-	return K.Setup.Layouts.CrestLook() == "light"
-end
-
 local function Light()
-	return Shown() and Saved()
+	return Shown() and ns.Slab.Flat()
 end
 
 local function Pieces()
