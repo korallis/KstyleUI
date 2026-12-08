@@ -262,7 +262,6 @@ local function Switch(_, on)
 		for _, row in pairs(rows) do
 			AtRest(row.parts)
 		end
-		ns.Style.RestoreButtonFonts(GameMenuFrame)
 	elseif ACTIVE() then
 		Sweep(GameMenuFrame, true)
 	end
