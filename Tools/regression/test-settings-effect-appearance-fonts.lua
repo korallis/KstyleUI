@@ -88,14 +88,20 @@ local KIT_TOOLTIP = {
 -- Each scene is a boot(saved) -> env, K that leaves the role's text on screen, an optional show replayed at every look,
 -- and the Fonts by role keys read there. Text size is the sibling that redraws every scene's text but the buffs', which
 -- take their size and outline from the Auras module; there the Number font, which redraws the buffs' counts, is.
+-- The setup window's one caption is the welcome's version, which a checkout leaves blank (Core/Setup/Window.lua keeps
+-- the packager's @project-version@ marker off screen), so the scene runs as the packaged release players install.
+local PACKAGED_VERSION = "v0.6.0"
 local SCENES = {
 	{
 		"the setup window", { "roleFontDisplay", "roleFontCaps", "roleFontBody", "roleFontCaption" },
 		function(saved)
 			local W = dofile("Tools/regression/widget_env.lua")
 			local env, K = W.New({ saved = saved, setup = Quiet })
+			K.VERSION = PACKAGED_VERSION
 			K.Setup.Open(false)
 			env.RunTimers()
+			local caption = K.Setup.window.pages[1].branded.version
+			assert(caption:IsVisible() and caption:GetText() == PACKAGED_VERSION, "the welcome shows the packaged version as its caption")
 			return env, K
 		end,
 	},
