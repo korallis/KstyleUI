@@ -17,7 +17,7 @@ local REGISTRY = {
 	castbar = { true, false }, cardCast = { 8, 16, 32 }, castbarWidth = { 0, 40, 400 }, singleSlabLevel = { true, false },
 	["fonts.power.size"] = "measured", ["fonts.level.size"] = "measured", ["fonts.name.size"] = "schema", ["fonts.health.size"] = "schema", ["fonts.cast.size"] = { 8, 12, 20, 32 },
 	fonts = "layout", ["fonts.power"] = "layout", ["fonts.level"] = "layout", ["fonts.name"] = "layout", ["fonts.health"] = "layout", ["fonts.cast"] = "layout",
-	form = "layout", kind = "layout", fittedSlabs = "layout", powerChosen = "layout", textFloor = "layout", number = "layout", drawn = "layout", pixel = "layout",
+	form = "layout", kind = "layout", fittedSlabs = "layout", powerChosen = "layout", textFloor = "layout", number = "layout", drawn = "layout", pixel = "layout", castLane = "layout",
 }
 local PRODUCT = 2000
 
