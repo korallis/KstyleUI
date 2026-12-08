@@ -246,7 +246,11 @@ local function HookPointer(frame, parts)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return W().IsSecret(enabled) or enabled ~= false
 end
 
 local function Insets(frame, inset)
