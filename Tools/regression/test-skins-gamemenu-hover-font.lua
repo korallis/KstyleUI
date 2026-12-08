@@ -1489,6 +1489,7 @@ CASES[#CASES + 1] = { "a disabled row under the pointer", function()
 		assert(Colour(e, Label(row)) == disabled, how .. ": under the pointer a disabled row's label shows " .. disabled .. ", got " .. Colour(e, Label(row)))
 		W.Leave(row)
 		W.Settle(e)
+		assert(tweens() == 0, how .. ": the pointer leaving a disabled row that never lit starts no hover, got " .. tweens())
 		rawset(row, "IsEnabled", nil)
 		NoErrors(e, k)
 	end
@@ -1517,7 +1518,66 @@ CASES[#CASES + 1] = { "a row whose state the skin never learned", function()
 	assert(tweens() == 0 and painted() == 0, "a row whose state the skin never learned gets no colour and no hover from the pointer, got " .. tweens() .. " hovers and " .. painted() .. " label writes")
 	W.Leave(row)
 	W.Settle(e)
+	assert(tweens() == 0, "the pointer leaving a row whose state the skin never learned starts no hover, got " .. tweens())
 	NoErrors(e, k)
+end }
+
+-- Blizzard builds a shorter list when the store goes away (GameMenuFrame.lua:198-205 at Forever 9dc84f0) or in
+-- gamepad mode (:153-158), and the pool keeps the row it released as a hidden child of the menu. Only the skin's own
+-- dress restyles a pooled row's label, so a row the skin never dressed keeps Blizzard's look through the skin's first
+-- pass, a show while it is on, the switch turning off and the row coming back: before, the shared text sweep and
+-- window spacing restyled the released row's label without its state fonts, switch-off left it in the skin's face, and
+-- it grew under the pointer (review of record, 8 Dec 2026). The menu first opens with the skin off, so the pool makes
+-- every row undressed. The row comes back after the switch turns off, or while the skin is still on.
+CASES[#CASES + 1] = { "a released row the skin never dressed", function()
+	for _, off in ipairs(SWITCHES) do
+		for _, backWhileOn in ipairs({ false, true }) do
+			local name = off .. (backWhileOn and ", the row back while on" or ", the row back after switch-off")
+			local store = true
+			local e, k = S.New({ strict = true, before = function(be)
+				Windows.Build("gamemenu", be, S.Blizzard(be))
+				be.hooksecurefunc(be.GameMenuFrame, "InitButtons", function(gameMenu)
+					if store then
+						gameMenu:AddButton("Shop")
+					end
+				end)
+			end })
+			Switch(e, k, off, false)
+			S.LoadAddOn(e, "Blizzard_GameMenu")
+			local m = e.GameMenuFrame
+			S.Show(m)
+			e.RunTimers()
+			W.Settle(e)
+			local function Rebuild(hasStore)
+				store = hasStore
+				e.FireEvent("STORE_STATUS_CHANGED")
+				W.Settle(e)
+			end
+			Rebuild(false)
+			local row
+			for _, child in ipairs({ m:GetChildren() }) do
+				if child:GetObjectType() == "Button" and not child:IsShown() and m.buttonPool:DoesObjectBelongToPool(child) then
+					row = child
+				end
+			end
+			assert(row and not k.Skin.IsSkinned(row, "Button"), name .. ": positive control, the menu released an undressed row")
+			Switch(e, k, off, true)
+			Reopen(e, m)
+			assert(k.Skin.IsSkinned(Buttons(m)[1], "Button"), name .. ": positive control, the skin dresses the rows the menu shows")
+			assert(not row:IsShown(), name .. ": positive control, the row is still released while the skin is on")
+			if backWhileOn then
+				Rebuild(true)
+				assert(row:IsShown() and k.Skin.IsSkinned(row, "Button"), name .. ": the skin dresses the row when it comes back")
+			end
+			Switch(e, k, off, false)
+			if not backWhileOn then
+				Rebuild(true)
+			end
+			assert(row:IsShown(), name .. ": positive control, the row is back in the list")
+			BlizzardPasses(e, { row }, name)
+			NoErrors(e, k)
+		end
+	end
 end }
 
 -- The stand-in names each button as the pinned AddButton does, through the button's own SetText
