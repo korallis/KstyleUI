@@ -160,11 +160,11 @@ for _, kind in ipairs(KINDS) do
 	-- Edit Mode entries Layout draws differently from their saved size: the player's Frames Column bar saved 6 x 40 but
 	-- matching the player frame's width, which Layout draws wide while Unit Frames runs, and the target's Frames Plate
 	-- bar set to 6 x 40, taller than wide. With Unit Frames off they answer as with it on, and the preview draws the
-	-- sample icon each row changes.
+	-- sample icon each row changes; the Plate's size is tried at 3, as the half-scale pane can draw 5 and 6 alike.
 	local fixtures = {
 		player = { "player, frames column, cast bar saved 6 x 40 matching the player frame's width", "column",
 			{ width = 6, height = 40, matchWidth = true, extraWidth = 0, link = { width = "unitframes.player" } }, 8 },
-		target = { "target, frames plate, cast bar set to 6 x 40", "plate", { width = 6, height = 40 }, 5 },
+		target = { "target, frames plate, cast bar set to 6 x 40", "plate", { width = 6, height = 40 }, 3 },
 	}
 	local fixture = fixtures[kind]
 	if fixture then

@@ -86,7 +86,8 @@ end
 -- live bar (Effect.Exact above, Unit Frames on) and the preview read one answer: each icon row shows alike on and off,
 -- the preview's sample bar is the element Layout draws while Unit Frames runs, and a write through K.Options.Write
 -- changes the preview's sample icon exactly where its row shows. The sample cast and the pane's scale may differ from
--- the HUD; these may not.
+-- the HUD; these may not. The pane draws at about half scale, so the Plate's size is tried at 3, not the 5 the live
+-- bar is tried at above: one unit under the bar's 6 can fall inside one of the pane's pixels.
 local ICON_ROWS = { "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }
 local ROW_VALUES = { castbarIcon = false, castbarIconRight = true, castbarIconX = 10, castbarIconY = 10 }
 
@@ -148,7 +149,7 @@ local function OnOff(label, kind, key, entry, style, size)
 end
 
 OnOff("player, frames column cast bar saved 6 x 40, matching the player frame's width", "player", PLAYER, Matched(6, 0), "column", 8)
-OnOff("target, frames plate cast bar set to 6 x 40", "target", TARGET, { width = 6, height = 40 }, "plate", 5)
+OnOff("target, frames plate cast bar set to 6 x 40", "target", TARGET, { width = 6, height = 40 }, "plate", 3)
 
 Effect.Print(results)
 Effect.Assert(results, problems)
