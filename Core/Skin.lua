@@ -246,7 +246,21 @@ local function HookPointer(frame, parts)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return W().IsSecret(enabled) or enabled ~= false
+end
+
+local labelOff
+
+function Skin.SetLabelOff(isOff)
+	labelOff = isOff
+end
+
+function Skin.PaintsLabel(text)
+	return text ~= nil and not (labelOff and labelOff(text))
 end
 
 local function Insets(frame, inset)
@@ -327,7 +341,7 @@ local function PaintTab(parts)
 	Widgets.Tint(parts.underline, "accent")
 	parts.wash:SetShown(parts.selected == true)
 	parts.wash:SetVertexColor(Widgets.Rgba("accent", TAB_WASH_ALPHA))
-	if not text then
+	if not Skin.PaintsLabel(text) then
 		return
 	end
 	if tab.isDisabled then
@@ -640,7 +654,7 @@ local function PaintButton(parts)
 	end
 	parts:PaintMaterial()
 	local text = parts.text
-	if text then
+	if Skin.PaintsLabel(text) then
 		if enabled then
 			text:SetTextColor(Widgets.MixTokens("text", 1, "textHover", 1, hover))
 		else

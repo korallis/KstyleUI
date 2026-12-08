@@ -26,6 +26,9 @@ local OWNER = {
 	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
 	-- A popup coin's setter (UserScaledElementTemplates.lua:53) at an unchanged text size.
 	SetWidth = function(t) return { t:GetWidth() } end,
+	-- A tab system's tab has no disabled font, Blizzard never sets one, and the setter takes no nil
+	-- (SimpleButtonAPIDocumentation.lua:321), so the call to replay is another addon giving it Blizzard's own.
+	SetDisabledFontObject = function(t) return { ButtonFonts.Font(t._env, "GameFontDisable") } end,
 }
 
 -- The arguments the client passes each script, the frame first.
@@ -80,7 +83,7 @@ local CEILINGS = {
 	["KstyleUI_Skins/Registry.lua"] = { OnShow = 224,
 		why = "a skinned window re-places its metrics each time it shows" },
 	["KstyleUI_Skins/Style.lua"] = { OnShow = 224, SetDisabledFontObject = 1, SetFontObject = 1, SetHighlightFontObject = 1, SetNormalFontObject = 1, SetStatusBarColor = 1, SetTextColor = 1,
-		why = "a skinned window re-places its metrics each time it shows, swept text and bars follow the owner's font and colour each call, and a button's state font Blizzard sets (a tab's on each selection) is put back to the skin's once" },
+		why = "a skinned window re-places its metrics each time it shows, swept text and bars follow the owner's font and colour each call, and a button's state font Blizzard or another addon sets (a tab's on each selection) is put back to the skin's once" },
 	["KstyleUI_Skins/Tracker.lua"] = { EndLayout = 18, OnEnter = 3, OnLeave = 3, SetAlpha = 1, SetCollapsed = 1, SetFontObject = 1, SetHeader = 2, SetText = 2, UpdateHeaderPosition = 2, UpdateHighlight = 2,
 		why = "the tracker restyles its lines, headers and highlights after each Blizzard layout, text and hover" },
 }

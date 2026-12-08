@@ -122,7 +122,11 @@ function Kit.Rehover(frame, widget)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return IsSecret(enabled) or enabled ~= false
 end
 
 local function PaintButton(parts)
@@ -141,7 +145,7 @@ local function PaintButton(parts)
 		parts:PaintMaterial()
 	end
 	local text = parts.text
-	if text then
+	if K.Skin.PaintsLabel(text) then
 		if enabled then
 			text:SetTextColor(Widgets.MixTokens("text", 1, "textHover", 1, hover))
 		else
@@ -173,7 +177,7 @@ local function PaintTab(parts)
 		local r, g, b = ns.Style.Accent()
 		parts.wash:SetVertexColor(r, g, b, K.Skin.TAB_WASH_ALPHA)
 	end
-	if not text then
+	if not K.Skin.PaintsLabel(text) then
 		return
 	end
 	if tab.isDisabled then

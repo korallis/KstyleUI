@@ -278,6 +278,15 @@ local function IsStateFont(held, object)
 	return false
 end
 
+local function BlizzardFontOf(held, font)
+	for _, state in ipairs(BUTTON_STATES) do
+		if font == held.fonts[state.key] then
+			return held.blizzard[state.key]
+		end
+	end
+	return font
+end
+
 local function Install(held, state)
 	local button, font = held.button, held.fonts[state.key]
 	if held.blizzard[state.key] and button[state.get](button) ~= font then
@@ -327,10 +336,8 @@ end
 
 local function ShownBlizzardFont(text, held)
 	local shown = text:GetFontObject()
-	for _, state in ipairs(BUTTON_STATES) do
-		if shown == held.fonts[state.key] then
-			return held.blizzard[state.key] or held.blizzard.normal
-		end
+	if IsStateFont(held, shown) then
+		return BlizzardFontOf(held, shown) or held.blizzard.normal
 	end
 	return shown
 end
@@ -359,12 +366,15 @@ local function IsOn(root)
 end
 
 local function FollowBlizzardFont(held, state, font)
-	if IsStateFont(held, font) then
+	if font == held.fonts[state.key] then
 		return
 	end
-	held.blizzard[state.key] = font
+	local blizzard = BlizzardFontOf(held, font)
+	held.blizzard[state.key] = blizzard
 	if IsOn(held.owner) then
 		Install(held, state)
+	elseif blizzard and blizzard ~= font then
+		held.button[state.set](held.button, blizzard)
 	end
 end
 
@@ -372,11 +382,9 @@ local function HoldButtonFont(text, button, owner)
 	local held = { button = button, owner = owner, fonts = NewStateFonts(), blizzard = ButtonFonts(button) }
 	stateFonts[text] = held
 	for _, state in ipairs(BUTTON_STATES) do
-		if held.blizzard[state.key] then
-			hooksecurefunc(button, state.set, function(_, font)
-				FollowBlizzardFont(held, state, font)
-			end)
-		end
+		hooksecurefunc(button, state.set, function(_, font)
+			FollowBlizzardFont(held, state, font)
+		end)
 	end
 	MatchStateFonts(text, held)
 end
@@ -433,6 +441,8 @@ local function LabelOff(text)
 	local owner = RootOf(button)
 	return owner ~= nil and not IsOn(owner)
 end
+
+Style.LabelOff = LabelOff
 
 function Style.Text(text, role, colorName, size)
 	if LabelOff(text) then
@@ -786,10 +796,9 @@ function Style.Own(frame, active)
 		end
 	end
 	table.insert(owners[frame], active)
-	for _, held in pairs(stateFonts) do
-		held.owner = RootOf(held.button)
+	for text in pairs(unowned) do
+		FitButtonFont(text)
 	end
-	Style.SyncButtonFonts()
 end
 
 function Style.IsSwept(text)

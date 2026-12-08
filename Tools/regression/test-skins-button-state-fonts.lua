@@ -213,29 +213,30 @@ local function Settle(ctx)
 	W.Settle(ctx.env)
 end
 
--- Walker: records each look under its state name and checks it against the phase's rest look.
+-- Walker: records each look under its state name and checks it against the look recorded before the fix, or against
+-- still, a look the label already had.
 local function Recorder(ctx, looks, expected)
 	local rec = {}
 	local mode = ctx.mode.name
-	function rec.Take(entry, state, phase)
+	function rec.Take(entry, state, still)
 		local look = Look(entry.label)
 		local name = mode .. "|" .. entry.key .. "|" .. state
 		looks[name] = look.rest
 		if not RECORD then
-			local before = expected[name]
+			local before = still or expected[name]
 			check(before ~= nil, name .. ": no look recorded before the fix; rerun with --record on the unfixed code")
 			check(before == nil or before == look.rest, name .. ": the look changed: " .. tostring(before) .. " became " .. look.rest)
 		end
-		return look, phase
+		return look
 	end
 	function rec.Same(entry, state, rest)
 		local look = rec.Take(entry, state)
 		check(RECORD or look.face == rest.face, ctx.mode.name .. "|" .. entry.key .. "|" .. state .. ": " .. rest.face .. " became " .. look.face)
 		return look
 	end
-	-- Blizzard(entry, state, which) checks that the label draws in Blizzard's own font for that state.
-	function rec.Blizzard(entry, state, which)
-		local look = rec.Take(entry, state)
+	-- Blizzard(entry, state, which, still) checks that the label draws in Blizzard's own font for that state.
+	function rec.Blizzard(entry, state, which, still)
+		local look = rec.Take(entry, state, still)
 		local name = entry.row and (entry.row[which] or entry.row.normal)
 		local spec = name and Fonts.DATA.fonts[name]
 		local want = spec and (tostring(spec.file) .. " " .. Number(spec.height) .. " " .. tostring(spec.flags or ""))
@@ -383,11 +384,13 @@ local function GivesBack(spec, entry, off)
 	return owners[off] == true and count == 1
 end
 
--- Off(rec, entry, state, which, gives, rest) checks one state while a skin is off: Blizzard's own font for it when
--- the button gave its fonts back, else the skin's face at rest, as while the skin is on.
-local function Off(rec, entry, state, which, gives, rest)
+-- Off(rec, entry, state, which, gives, rest, still) checks one state while a skin is off: Blizzard's own font for it
+-- when the button gave its fonts back, else the skin's face at rest, as while the skin is on. A button that gave its
+-- fonts back keeps still, the look its label had at rest with the skin off, through the pointer and Enable or Disable:
+-- the skin writes nothing to it while off, so the colour the skin used to paint there is gone.
+local function Off(rec, entry, state, which, gives, rest, still)
 	if gives then
-		return rec.Blizzard(entry, state, which)
+		return rec.Blizzard(entry, state, which, still and still.rest)
 	end
 	return rec.Same(entry, state, rest)
 end
@@ -402,16 +405,16 @@ local function SkinOff(ctx, rec, list, prefix, write)
 		local button, rest = entry.button, rests[entry]
 		local gives = GivesBack(ctx.spec, entry, prefix)
 		local enabled = button:IsEnabled()
-		Off(rec, entry, prefix .. "-off rest", enabled and "normal" or "disabled", gives, rest)
+		local still = Off(rec, entry, prefix .. "-off rest", enabled and "normal" or "disabled", gives, rest)
 		W.Enter(button)
 		Settle(ctx)
-		Off(rec, entry, prefix .. "-off hover", enabled and "highlight" or "disabled", gives, rest)
+		Off(rec, entry, prefix .. "-off hover", enabled and "highlight" or "disabled", gives, rest, still)
 		W.Leave(button)
 		Settle(ctx)
-		Off(rec, entry, prefix .. "-off leave", enabled and "normal" or "disabled", gives, rest)
+		Off(rec, entry, prefix .. "-off leave", enabled and "normal" or "disabled", gives, rest, still)
 		button:SetEnabled(not enabled)
 		Settle(ctx)
-		Off(rec, entry, prefix .. "-off " .. (enabled and "disabled" or "enabled"), enabled and "disabled" or "normal", gives, rest)
+		Off(rec, entry, prefix .. "-off " .. (enabled and "disabled" or "enabled"), enabled and "disabled" or "normal", gives, rest, still)
 		button:SetEnabled(enabled)
 		Settle(ctx)
 	end

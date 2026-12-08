@@ -11,7 +11,7 @@ local MODULE = "Skins"
 local MAX_HELP = 100
 
 local order, byKey = {}, {}
-local applied, waiting, hooked, failed, switched = {}, {}, {}, {}, {}
+local applied, waiting, hooked, failed, switched, stillOn = {}, {}, {}, {}, {}, {}
 local closed, running, reporting = false, false, false
 
 local function Log(message)
@@ -129,9 +129,12 @@ function Skins.IsApplied(key)
 end
 
 function Skins.StillOn(key)
-	return function()
-		return running and Skins.IsOn(key)
+	if not stillOn[key] then
+		stillOn[key] = function()
+			return running and Skins.IsOn(key)
+		end
 	end
+	return stillOn[key]
 end
 
 local function Resolve(frame, path)
@@ -274,7 +277,17 @@ local function Arm(def)
 	end
 end
 
+local function ClaimAll()
+	for _, def in ipairs(order) do
+		local frame = def.sweep ~= false and def.frame and _G[def.frame]
+		if running and type(frame) == "table" then
+			ns.Style.Own(frame, Skins.StillOn(def.key))
+		end
+	end
+end
+
 local function OnAddonLoaded(_, name)
+	ClaimAll()
 	for _, def in ipairs(order) do
 		if waiting[def.key] and def.addon == name then
 			waiting[def.key] = nil
@@ -342,6 +355,7 @@ local function PromptSwitchedOff()
 end
 
 local function ArmAll()
+	ClaimAll()
 	for _, def in ipairs(order) do
 		Arm(def)
 	end
@@ -351,6 +365,7 @@ function Skins.Start()
 	running = true
 	if ns.Style.metricsChoice == nil then ns.Style.metricsChoice = ns.Style.MetricsEnabled() end
 	K.Skin.SetButtonMaterial(K.Store.Module(MODULE).steelButtons)
+	K.Skin.SetLabelOff(ns.Style.LabelOff)
 	if not reporting then
 		reporting = true
 		K.DevTest.AddCheck("skin windows", Report)
