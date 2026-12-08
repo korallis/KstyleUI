@@ -35,10 +35,6 @@
 -- opts.measure or a fixed advance, and SetTextToFit is taken to set the string's width to its text's width in the font
 -- it has at that moment, an inference from the name and from Compositor's 150-unit default width.
 --
--- A stub frame answers IsForbidden and IsProtected with nothing; Forever answers booleans, and the context-menu skin writes only
--- to objects that answer false, so Install gives every frame the environment makes (and has made) real answers: a frame made
--- from a Secure template is protected.
---
 -- nm.Guard(object, kind) makes an object protected, forbidden or secret ("trap" only watches) and makes every method that
 -- writes raise when the caller is KstyleUI's code (a chunk under Core/ or KstyleUI_*/). The fixture's own writes, which
 -- stand for the engine's, still go through, as do the helpers in Tools/ that drive a test. A fourth argument maps method names to replacements, such as a GetAtlas that answers
@@ -155,30 +151,6 @@ function Fixture.Install(env, opts)
 		font:SetFont(NATIVE_FONT[1], NATIVE_FONT[2], NATIVE_FONT[3])
 	end
 	local nativeFont = env.GameFontHighlight
-
-	local function answer(frame)
-		if rawget(frame, "IsForbidden") == nil then
-			rawset(frame, "IsForbidden", function()
-				return false
-			end)
-		end
-		if rawget(frame, "IsProtected") == nil then
-			rawset(frame, "IsProtected", function(self)
-				local template = self._template
-				return type(template) == "string" and template:find("Secure", 1, true) ~= nil, false
-			end)
-		end
-	end
-	for _, frame in ipairs(env._frames) do
-		answer(frame)
-	end
-	answer(env.UIParent)
-	local create = env.CreateFrame
-	env.CreateFrame = function(...)
-		local frame = create(...)
-		answer(frame)
-		return frame
-	end
 
 	local dummy = env.CreateFrame("Frame", nil, env.UIParent)
 	dummy:Hide()

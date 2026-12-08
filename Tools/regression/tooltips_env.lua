@@ -11,6 +11,7 @@
 local W = dofile("Tools/regression/widget_env.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 local Load = dofile("Tools/regression/load_files.lua")
+local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
 
 local T = { W = W }
 
@@ -193,10 +194,12 @@ function T.Tooltip(env, name, opts)
 	return tip
 end
 
--- Font(env) -> a stand-in font object such as GameTooltipText, with Blizzard's own font.
-local function Font(env, size)
-	local font = env.UIParent:CreateFontString(nil, "ARTWORK")
-	font:SetFont("Fonts\\FRIZQT__.TTF", size, "")
+-- TooltipFont(env, name) -> the tooltip font object of that name, as its XML makes it (blizzard_fonts.lua). The XML gives
+-- it no shadow, and what the client answers for one is not measured: /run print(GameTooltipText:GetShadowOffset())
+-- print(GameTooltipText:GetShadowColor()). The fixture gives each a black shadow one unit right and down, so the tests
+-- see Tooltips change it and give it back.
+local function TooltipFont(env, name)
+	local font = Fonts.Make(env, name)
 	font:SetShadowOffset(1, -1)
 	font:SetShadowColor(0, 0, 0, 1)
 	return font
@@ -255,9 +258,9 @@ function T.Blizzard(env)
 			table.insert(env._postCalls[kind], fn)
 		end,
 	}
-	env.GameTooltipHeaderText = Font(env, 14)
-	env.GameTooltipText = Font(env, 12)
-	env.GameTooltipTextSmall = Font(env, 10)
+	TooltipFont(env, "GameTooltipHeaderText")
+	TooltipFont(env, "GameTooltipText")
+	TooltipFont(env, "GameTooltipTextSmall")
 	env.GameTooltipDefaultContainer = env.CreateFrame("Frame", "GameTooltipDefaultContainer", env.UIParent)
 	env._blizzard = {}
 	for _, entry in ipairs(T.TOOLTIP_ORDER) do
