@@ -216,8 +216,8 @@ end
 
 -- The order the number takes its room in, step by step, as the crew set it (2026-12-08 02:23): on a 120-unit slab the
 -- name gives way to its 2 ems before the number drops its sign, so "66%" stays in the name row from 24 to 64 units
--- tall; with the power font at 20, where even "100" outgrows the name row, the number moves onto the power bar,
--- whole, never squeezed into the row or hidden; a plate shrinks its name before it gives up its full layout of
+-- tall; with the level font a slab draws the number in at 28, the number drops its sign and stays whole, never
+-- squeezed or hidden; a plate shrinks its name before it gives up its full layout of
 -- name row, track and mana row for the compact plate, at the Medallions focus plate's default size and at 76 tall;
 -- and on a 120-unit plate 80 tall, whose bar is too short for "100", the number sits beside the bar on its own, clear
 -- of its fill, before it would run across the bar.
@@ -229,8 +229,8 @@ do
 	local steps = {
 		{ forms = { FORMS[1], FORMS[2], FORMS[3] }, sizes = { { 120, 24 }, { 120, 48 }, { 120, 64 } }, reads = "66%", bar = false,
 			label = "the name gives way before the sign" },
-		{ forms = { FORMS[1], FORMS[2], FORMS[3] }, sizes = { { 120, 80 }, { 120, 104 }, { 120, 160 } }, reads = "66", bar = true,
-			writes = { ["focus.fonts.power.size"] = 20 }, label = "power font 20: onto the bar" },
+		{ forms = { FORMS[1], FORMS[2], FORMS[3] }, sizes = { { 120, 80 }, { 120, 104 }, { 120, 160 } }, reads = "66",
+			writes = { ["focus.fonts.level.size"] = 28 }, label = "level font 28: whole, without its sign" },
 		{ forms = { FORMS[4] }, sizes = { false, { 200, 76 } }, full = true, label = "the name shrinks before the plate goes compact" },
 		{ forms = { FORMS[7] }, sizes = { { 120, 76 } }, full = true, label = "the name shrinks before the plate goes compact" },
 		{ forms = { FORMS[4], FORMS[7] }, sizes = { { 120, 80 } }, full = true, beside = true, label = "beside the bar on its own" },

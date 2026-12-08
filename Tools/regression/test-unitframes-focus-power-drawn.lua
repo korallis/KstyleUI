@@ -212,6 +212,24 @@ local CASES = {
 		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
 }
 
+-- A drawn sweep of 480 slab layouts (three slab forms, interface sizes 0.6 to 1, health fonts 20 to 32, level fonts 12
+-- to 32) found these: the geometry left the number clear of the health text by less than the two texts' centres move
+-- when each is snapped to the pixel grid, up to three quarters of a pixel apiece, so the drawn glyphs met.
+local function Scaled(u)
+	return function(b)
+		local auto, user = b.K.Scale.IsAuto(), b.K.Scale.UserScale()
+		b.K.Scale.SetAuto(false)
+		b.K.Scale.SetUserScale(u)
+		return function() b.K.Scale.SetAuto(auto); b.K.Scale.SetUserScale(user) end
+	end
+end
+for i, k in ipairs({ { 1, 0.6, 20, 24 }, { 1, 0.6, 24, 12 }, { 1, 0.6, 28, 20 }, { 1, 0.6, 32, 24 }, { 1, 0.7, 28, 12 }, { 1, 0.7, 32, 32 },
+	{ 1, 0.8, 24, 20 }, { 2, 0.7, 20, 24 }, { 2, 1.0, 24, 20 }, { 3, 0.7, 20, 12 }, { 3, 0.8, 20, 24 }, { 3, 0.8, 28, 28 } }) do
+	CASES[#CASES + 1] = { id = "S" .. i, form = k[1], w = 140, h = 46, setup = Scaled(k[2]),
+		what = string.format("interface size %.1f, health font %d, level font %d", k[2], k[3], k[4]),
+		writes = { { "focus.fonts.health.size", k[3] }, { "focus.fonts.level.size", k[4] } } }
+end
+
 local function Mage(over)
 	local unit = {}
 	for k, v in pairs(MAGE) do unit[k] = v end
