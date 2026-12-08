@@ -15,6 +15,7 @@
 -- AddonList.xml:121, CommunitiesFrame.xml:304, FriendsFrame.xml:391, Blizzard_LegacySystem.xml:5, LootFrame.xml:117,
 -- GroupLootFrame.xml:292, GameDialog.xml:52, ReadyCheck.xml:16.
 local S = dofile("Tools/regression/skins_env.lua")
+local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
 
 local Windows = { S = S }
 
@@ -1071,6 +1072,7 @@ function build.worldmap(env, B)
 	return map, { show = { map, log }, bounds = { map, log }, maps = { canvas } }
 end
 
+
 -- The game menu (Shared/GameMenuFrame.xml:7): a header and pooled buttons.
 function build.gamemenu(env, B)
 	local menu = B.frame("Frame", nil, "GameMenuFrame")
@@ -1089,22 +1091,149 @@ function build.gamemenu(env, B)
 	function menu.Header.Setup(self, text)
 		self.Text:SetText(text)
 	end
-	local buttons = {}
-	for i, label in ipairs({ "Options", "Support", "Macros", "AddOns", "Edit Mode", "Logout", "Exit Game", "Return to Game" }) do
-		local button = Button(B, menu, label, 180, 28)
-		At(button, menu, 20, 30 + (i - 1) * 36 + (i == 8 and 12 or 0))
-		buttons[i] = button
+	-- MainMenuFrameButtonTemplate (MainMenuFrameTemplates.xml:11-16): each button's normal and highlight fonts are
+	-- GameFontHighlightLarge and its disabled font GameFontDisableLarge, FRIZQT__ at 16 in white and grey with a black
+	-- shadow (blizzard_fonts.lua), and its label starts in the normal font.
+	local large, grey = Fonts.Make(env, "GameFontHighlightLarge"), Fonts.Make(env, "GameFontDisableLarge")
+	-- The button pool (MainMenuFrameMixin:OnLoad, MainMenuFrameTemplates.lua:13): Acquire takes the button released
+	-- last, else makes one; ReleaseAll hides each active button and clears its anchors and layoutIndex (:3-6). The
+	-- client's pool walks its active buttons in hash order; the stand-in walks them in the order it took them.
+	local active, released = {}, {}
+	local pool = {}
+	function pool.Acquire()
+		local button = table.remove(released)
+		if not button then
+			button = Button(B, menu, "", 180, 28)
+			button:GetFontString():SetFontObject(large)
+			button:SetNormalFontObject(large)
+			button:SetHighlightFontObject(large)
+			button:SetDisabledFontObject(grey)
+		end
+		active[#active + 1] = button
+		return button
 	end
-	menu.buttonPool = {
-		EnumerateActive = function()
-			local i = 0
-			return function()
-				i = i + 1
-				return buttons[i]
+	function pool.ReleaseAll()
+		for i = 1, #active do
+			local button = active[i]
+			button:Hide()
+			button:ClearAllPoints()
+			button.layoutIndex = nil
+			released[#released + 1] = button
+		end
+		for i = #active, 1, -1 do
+			active[i] = nil
+		end
+	end
+	function pool.EnumerateActive()
+		local i = 0
+		return function()
+			i = i + 1
+			return active[i]
+		end
+	end
+	-- SecureObjectPoolMixin:DoesObjectBelongToPool (Blizzard_SharedXMLBase/Pools.lua:253-259 at Forever 9dc84f0): true
+	-- for a button the pool holds, active or released.
+	function pool.DoesObjectBelongToPool(_, object)
+		for _, list in ipairs({ active, released }) do
+			for _, button in ipairs(list) do
+				if button == object then
+					return true
+				end
 			end
-		end,
-	}
-	function menu.InitButtons() end
+		end
+		return false
+	end
+	menu.buttonPool = pool
+	-- MainMenuFrameMixin (MainMenuFrameTemplates.lua:17-84), what the stand-in needs of it. Reset releases the pool.
+	-- AddButton takes the next button and numbers it, sets its text and click, clears its OnEnter and OnLeave or, for a
+	-- disabled button with a reason, sets them to a tooltip, sets whether it is enabled, shows it and marks the menu
+	-- for layout. AddSection puts space above the next button.
+	local mixin = {}
+	function mixin.Reset(self)
+		self.buttonPool:ReleaseAll()
+		self.sectionSpacing = nil
+		self.nextLayoutIndex = 1
+		self.buttonCount = 0
+	end
+	function mixin.AddButton(self, text, callback, isDisabled, disabledText)
+		local button = self.buttonPool:Acquire()
+		button.layoutIndex = self.nextLayoutIndex
+		self.nextLayoutIndex = self.nextLayoutIndex + 1
+		button.topPadding = self.sectionSpacing
+		self.sectionSpacing = nil
+		button:SetText(text)
+		button:SetScript("OnClick", callback)
+		self.buttonCount = self.buttonCount + 1
+		button:SetEnabled(not isDisabled)
+		if isDisabled and disabledText then
+			button:SetScript("OnEnter", function()
+				self.tooltip = disabledText
+			end)
+			button:SetScript("OnLeave", function()
+				self.tooltip = nil
+			end)
+		else
+			button:SetScript("OnEnter", nil)
+			button:SetScript("OnLeave", nil)
+		end
+		button:Show()
+		self:MarkDirty()
+		return button
+	end
+	function mixin.AddSection(self, customSpacing)
+		self.sectionSpacing = customSpacing or 20
+	end
+	function mixin.AddCloseButton(self, customText, customSpacing)
+		self:AddSection(customSpacing)
+		return self:AddButton(customText or "Close", function()
+			self:Hide()
+		end)
+	end
+	env.MainMenuFrameMixin = mixin
+	-- VerticalLayoutFrame (MainMenuFrameTemplates.xml:18, LayoutFrame.lua:78-88): MarkDirty lays the menu out on the next
+	-- frame's OnUpdate. Layout stacks the buttons by layoutIndex, a section's space above the button after it.
+	function menu.MarkDirty(self)
+		self.dirty = true
+		self:SetScript("OnUpdate", self.OnUpdate)
+	end
+	function menu.OnUpdate(self)
+		if self.dirty then
+			self:Layout()
+		end
+	end
+	function menu.Layout(self)
+		local top = 30
+		for _, button in ipairs(active) do
+			top = top + (button.topPadding or 0)
+			At(button, self, 20, top)
+			top = top + 36
+		end
+		self.dirty = false
+		self:SetScript("OnUpdate", nil)
+	end
+	for name, method in pairs(mixin) do
+		menu[name] = method
+	end
+	-- GameMenuFrameMixin (GameMenuFrame.lua:40-101): each show builds the list, InitButtons, then lays it out, and
+	-- STORE_STATUS_CHANGED and TRIAL_STATUS_UPDATE build it again in place while it is shown.
+	function menu.InitButtons(self)
+		self:Reset()
+		for _, label in ipairs({ "Options", "Support", "Macros", "AddOns", "Edit Mode", "Logout", "Exit Game" }) do
+			self:AddButton(label)
+		end
+		self:AddSection(12)
+		self:AddButton("Return to Game")
+	end
+	menu:SetScript("OnShow", function(self)
+		self:InitButtons()
+		self:Layout()
+	end)
+	menu:SetScript("OnEvent", function(self)
+		self:InitButtons()
+	end)
+	menu:RegisterEvent("STORE_STATUS_CHANGED")
+	menu:RegisterEvent("TRIAL_STATUS_UPDATE")
+	menu:Reset()
 	menu:Hide()
 	return menu, {}
 end
@@ -2342,8 +2471,12 @@ function build.readycheck(env, B)
 end
 
 -- Build(key, env, B) -> frame, parts for one window of Windows.LIST.
+-- The stand-in text takes GameFontNormal (skins_env's B.text) or GameFontNormalSmall as its template, so both are made
+-- first.
 function Windows.Build(key, env, B)
 	local builder = assert(build[key], "no stand-in window " .. tostring(key))
+	Fonts.Make(env, "GameFontNormal")
+	Fonts.Make(env, "GameFontNormalSmall")
 	local frame, parts = builder(env, B)
 	parts = parts or {}
 	parts.show = parts.show or { frame }

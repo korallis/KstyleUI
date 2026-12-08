@@ -4,6 +4,7 @@
 --   local names = Scan.BlizzardNames(dofile("Tools/data/forever_globals.lua").read)
 --   Scan(source, names) -> { { kind, call, line, site }, ... }   -- by line; site is a token index
 --   Scan.Check(scanned, allow) -> { problem, ... }                -- scanned = { [path] = findings }
+--   Scan.PROTECTED                                                -- { [name] = true }, the protected calls
 --
 -- Kinds, and what call holds:
 --   frame-call           a listed frame method on a Blizzard frame, called with : or with . and
@@ -344,5 +345,7 @@ function Scan.Check(scanned, allow)
 	end
 	return problems
 end
+
+Scan.PROTECTED = PROTECTED
 
 return Scan

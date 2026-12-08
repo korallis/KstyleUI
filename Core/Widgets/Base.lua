@@ -2088,11 +2088,15 @@ local function SetPress(widget, t)
 	widget:Paint()
 end
 
+function Widgets.TweenHover(widget, on)
+	return Motion.Tween(widget, SetHover, widget.hoverT or 0, on and 1 or 0, Tokens.Duration("hover"), Tokens.Easing("hover"))
+end
+
 function Widgets.Hover(widget, on)
 	if widget.AnimateHover then
 		return widget:AnimateHover(on)
 	end
-	return Motion.Tween(widget, SetHover, widget.hoverT or 0, on and 1 or 0, Tokens.Duration("hover"), Tokens.Easing("hover"))
+	return Widgets.TweenHover(widget, on)
 end
 
 function Widgets.Press(widget, down)

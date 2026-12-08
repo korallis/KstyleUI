@@ -4,7 +4,10 @@ local Budget = dofile("Tools/regression/path_budget.lua")
 local reload, initial = Suite.Prepare(5120, 1440)
 local env, K
 local login = Budget.Count(initial, function() env, K = reload() end)
-Budget.Check(login, 13100000, 500000,"P3/P4/P5/P12: reject undersized story cards before fitting HUD rectangles; defer unused slices and skip unchanged inputs on reload")
+-- Sampling every 100th instruction aliases with the stub's own code: the same addon code reads 13.00M to 13.25M at
+-- steps 97, 100 and 103. The stub's look model (DC-20261207-11) moved the step-100 reading from 13.00M to 13.25M
+-- while an exact count (step 1) moved by 777 of 10.98M addon instructions; the budget keeps that reading's headroom.
+Budget.Check(login, 13300000, 500000,"P3/P4/P5/P12: reject undersized story cards before fitting HUD rectangles; defer unused slices and skip unchanged inputs on reload")
 local _, regions = Budget.Objects(env)
 assert(regions <= 11271, "P3/P12: build nine-slices only when drawn; reload keeps " .. regions .. " regions, budget 11271")
 local resize = Budget.Count(env, function()
