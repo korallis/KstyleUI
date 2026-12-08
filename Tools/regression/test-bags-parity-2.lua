@@ -635,6 +635,31 @@ do
 	local gear = "SOULBOUND=" .. RING .. " HIGH=" .. HELM .. " EQUIPMENT=" .. SWORD .. " BANK="
 	assert(look(win5) == gear, "the saved view files them as the live bags do, got " .. look(win5))
 	clean(viewer, K5)
+	-- A saved character's sections hold their items in the order the live bags would, for items the viewing character
+	-- never carried too: the game knows every item's class, so a saved bandage is a consumable, ahead of the potion.
+	local SUPPLIES = { Item("bandage"), Item("potion"), Item("cloth") }
+	local IN_SECTIONS = { version = 51, profiles = { Default = { Bags = { enabled = true, compactBags = true } } } }
+	local carrier, carried, carrierWin = login("Sample", IN_SECTIONS, SUPPLIES)
+	local caps = {}
+	for _, group in pairs(carrierWin.sections[1].groups) do
+		if group.cap:IsVisible() then caps[#caps + 1] = group end
+	end
+	table.sort(caps, function(a, b) return a.rank < b.rank end)
+	local parts = {}
+	for i, group in ipairs(caps) do
+		local ids = {}
+		for j, s in ipairs(group.order) do ids[j] = s.record.itemID end
+		parts[i] = group.cap.label:GetText() .. "=" .. table.concat(ids, ",")
+	end
+	local liveOrder = table.concat(parts, " ")
+	assert(liveOrder == "CONSUMABLES=6949,118 TRADE GOODS=4306", "positive control: the live bags file the bandage with the potion, got " .. liveOrder)
+	local carrierKey = carried.Store.CharacterKey()
+	clean(carrier, carried)
+	local onlooker, K6, win6 = login("Viewer", C.DeepCopy(carrier.KstyleUIDB), { Item("sword") })
+	assert(win6.picker:SetValue(carrierKey), "the picker offers the saved character")
+	onlooker.RunTimers()
+	assert(look(win6) == liveOrder .. " BANK=", "the saved view orders their sections as the live bags do, got " .. look(win6))
+	clean(onlooker, K6)
 end
 
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
