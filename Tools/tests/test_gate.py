@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -533,6 +534,39 @@ class GateTest(unittest.TestCase):
         code, out = self.wording_gate("local x = 2\n", body=changelog, labels="Docs, Bug")
         self.assertEqual(code, 0, out)
         self.assertIn("check-pr: ok (1 shipped files changed)", out)
+
+    def test_the_gate_uses_only_a_python_that_names_its_own_path(self):
+        # Intent: DC-20261207-18, Codex r6 interrogate: a Python that passed "import sys" and then failed to print its path
+        # was exported as KSTYLEUI_PYTHON with no path, and the gate passed on it instead of falling back or stopping.
+        suite = {"Tools/tests/run_suite.py": "import os\nprint('suite ran with KSTYLEUI_PYTHON=' + os.environ['KSTYLEUI_PYTHON'])\n"}
+        with tempfile.TemporaryDirectory() as folder:
+            tools, home = Path(folder, "tools"), Path(folder, "home")
+            tools.mkdir()
+            home.mkdir()
+            for name in ("bash", "git", "dirname", "env"):
+                (tools / name).symlink_to(shutil.which(name))
+            pythons = {"answers": '#!/usr/bin/env bash\nexec "{0}" "$@"\n'.format(sys.executable),
+                       "fails": '#!/usr/bin/env bash\ncase "$*" in *"print(sys.executable)"*) exit 23 ;; esac\nexec "{0}" "$@"\n'
+                       .format(sys.executable)}
+            for name, text in pythons.items():
+                (Path(folder) / name).write_text(text, encoding="utf-8", newline="\n")
+                os.chmod(Path(folder) / name, 0o755)
+            settings = dict(PATH=str(tools), HOME=str(home))
+            code, out = self.fixture_gate(["python"], suite, KSTYLEUI_PYTHON=str(Path(folder, "answers")), **settings)
+            self.assertEqual(code, 0, out)
+            self.assertIn("suite ran with KSTYLEUI_PYTHON=" + sys.executable + "\n", out)
+            with self.subTest(fallback=None):
+                code, out = self.fixture_gate(["python"], suite, KSTYLEUI_PYTHON=str(Path(folder, "fails")), **settings)
+                self.assertEqual(code, 2, out)
+                self.assertIn("No Python found; install Python 3 or set KSTYLEUI_PYTHON.", out)
+                self.assertNotIn("suite ran", out)
+                self.assertNotIn("gate passed", out)
+            (tools / "python3").symlink_to(Path(folder, "answers"))
+            with self.subTest(fallback="python3"):
+                code, out = self.fixture_gate(["python"], suite, KSTYLEUI_PYTHON=str(Path(folder, "fails")), **settings)
+                self.assertEqual(code, 0, out)
+                self.assertIn("failed the import check; falling back", out)
+                self.assertIn("suite ran with KSTYLEUI_PYTHON=" + sys.executable + "\n", out)
 
 
 if __name__ == "__main__":
