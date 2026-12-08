@@ -884,6 +884,7 @@ function Preview.Create(parent)
 		self:Layout()
 	end
 	pane.Layout = function(self)
+		self:Place()
 		Request(self, "layout")
 	end
 	pane:Layout()
