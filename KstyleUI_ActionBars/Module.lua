@@ -74,7 +74,7 @@ end
 
 local function RefreshSlab()
 	ns.slabHeld = false
-	local main = ns.bars.bar1
+	local main = ns.bars.bar1 or ns.bars.bar2
 	if main then
 		main:RefreshSlab(true)
 	end
