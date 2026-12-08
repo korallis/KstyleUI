@@ -103,11 +103,42 @@ end
 
 -- SkinUndrawn(B, frame) -> how many shown textures under frame that the stand-in did not make have no valid rect: the
 -- skin's own textures the game would not draw.
-local function SkinUndrawn(B, frame)
-	local blizzard, count = {}, 0
+local function Made(B)
+	local blizzard = {}
 	for _, object in ipairs(B.made) do blizzard[object] = true end
+	return blizzard
+end
+
+local function SkinUndrawn(B, frame)
+	local blizzard, count = Made(B), 0
 	for _, region in ipairs(Undrawn(frame, {})) do
 		if not blizzard[region] then count = count + 1 end
+	end
+	return count
+end
+
+local function Textures(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:GetObjectType() == "Texture" then into[#into + 1] = region end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do Textures(child, into) end
+	return into
+end
+
+-- CountAnchors(B, frame) -> a counter of every SetPoint and ClearAllPoints, from now on, on the textures under frame
+-- that the stand-in did not make.
+local function CountAnchors(B, frame)
+	local blizzard, count = Made(B), { n = 0 }
+	for _, texture in ipairs(Textures(frame, {})) do
+		if not blizzard[texture] then
+			for _, method in ipairs({ "SetPoint", "ClearAllPoints" }) do
+				local original = texture[method]
+				texture[method] = function(self, ...)
+					count.n = count.n + 1
+					return original(self, ...)
+				end
+			end
+		end
 	end
 	return count
 end
@@ -175,7 +206,7 @@ local COMBAT = {
 -- Open(style, opts) -> env, K, the Legacy window shown as a player opens it: Skins on, Blizzard_LegacySystem loaded,
 -- the window shown, its reward track page setting up its cards while they are hidden and refreshing them at the
 -- player's points. opts.combat names a COMBAT sequence; opts.secretColours leaves each card's text in a secret colour
--- after Blizzard's refresh.
+-- after Blizzard's refresh; opts.before(env) runs once the stand-in is built, before the skin loads.
 local function Open(style, opts)
 	opts = opts or {}
 	local B, parts
@@ -183,10 +214,11 @@ local function Open(style, opts)
 		B = S.Blizzard(e)
 		parts = select(2, Windows.Build("legacy", e, B))
 		if opts.secretColours then
-			for _, card in ipairs(e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+			for _, card in ipairs({ e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame.ClipFrame:GetChildren() }) do
 				SecretColours(e, card)
 			end
 		end
+		if opts.before then opts.before(e) end
 	end })
 	K.Options.Write("HudStyle", "style", style)
 	if opts.skinOff then K.Options.Write("Skins", "legacy.enabled", false) end
@@ -379,6 +411,143 @@ do
 		Check(Gem(K, card) == nil, "with the Legacy skin off no gem is drawn")
 	end
 	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+local function Drawn(B, frame, label)
+	local undrawn = SkinUndrawn(B, frame)
+	Check(undrawn == 0, label .. ": " .. undrawn .. " of the skin's shown textures in the window are undrawn")
+end
+
+-- The look changes while a page is hidden, as a Panel opacity, HUD style or scale change does with Legacy open on
+-- another page, and the player walks the pages: each shows the skin whole (Codex r3: the reward track's bar stayed
+-- undrawn after a restyle on Challenges).
+local RESTYLES = {
+	["Panel opacity"] = function(K, i) K.Options.Write("Widgets", "panelOpacity", i % 2 == 0 and 0.6 or 0.8) end,
+	["HUD style"] = function(K, i) K.Options.Write("HudStyle", "style", i % 2 == 0 and "frames" or "medallions") end,
+	["scale"] = function(K) K.Callbacks.Fire("ScaleChanged") end,
+}
+for _, name in ipairs({ "Panel opacity", "HUD style", "scale" }) do
+	local env, K, frame, B = Open("medallions")
+	for i, key in ipairs({ "ChallengesPage", "TreePage", "RewardTrackPage", "TreePage", "ChallengesPage" }) do
+		RESTYLES[name](K, i)
+		W.Settle(env)
+		SelectPage(env, frame, frame[key])
+		Drawn(B, frame, "legacy after a " .. name .. " change, then " .. key)
+	end
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Forever shows a list's scroll thumb on its own once the list outgrows its box (ScrollBarMixin.Update, ScrollBar.lua
+-- 227 to 244 at 9dc84f0), so the thumb shows while its scroll bar stays open.
+do
+	local thumb
+	local env, K, frame, B = Open("medallions", { before = function(e)
+		thumb = e.LegacySystemFrame.ChallengesPage.CategoryList.ScrollBar.Thumb
+		thumb:Hide()
+	end })
+	SelectPage(env, frame, frame.ChallengesPage)
+	thumb:Show()
+	W.Settle(env)
+	Drawn(B, frame, "legacy: the challenge list's thumb shown after the page opened")
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- KeepSpare(e) has the pool hand the track one card fewer, so the last card first shows on the next Init after
+-- HandSpare(frame), as Forever's pool hands the page a card it has not shown before (RewardTrackTemplates.lua 34 to 55
+-- at 9dc84f0). HandSpare returns that card.
+local function KeepSpare(e)
+	local progress = e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame
+	progress.stock = progress.stock - 1
+end
+
+local function HandSpare(frame)
+	local progress = frame.RewardTrackPage.LegacyRewardProgressFrame
+	progress.stock = progress.stock + 1
+	return select(progress.stock, progress.ClipFrame:GetChildren())
+end
+
+local SWITCHES = {
+	{ name = "the Legacy skin",
+		off = function(K) K.Options.Write("Skins", "legacy.enabled", false) end,
+		on = function(K) K.Options.Write("Skins", "legacy.enabled", true) end },
+	{ name = "Skins",
+		off = function(K) K.Modules.Disable("Skins") end,
+		on = function(K) K.Modules.Enable("Skins") end },
+}
+
+local function ReadsOnGems(K, cards, label)
+	for _, card in ipairs(cards) do
+		local gem = Gem(K, card)
+		Check(gem ~= nil and gem:IsRectValid(), label .. ": the " .. card.level .. " milestone shows a drawn gem")
+		if gem then
+			local ratio = Contrast(TextColor(card.Level), { gem:GetVertexColor() })
+			Check(ratio >= READABLE, label .. ": the " .. card.level .. " milestone number reads at " .. string.format("%.2f", ratio) .. ":1 on its gem")
+		end
+	end
+end
+
+-- Switched off, the skin writes nothing: no texture is anchored again, Blizzard's card colours stand after its refresh
+-- and a card Blizzard sets up keeps its own art. Switched back on, the page in view reads and draws at once
+-- (Codex r3 Major 4; interrogate V4 and V5).
+local function SwitchedOff(switch)
+	local label = "legacy with " .. switch.name .. " off"
+	local env, K, frame, B = Open("medallions", { before = KeepSpare })
+	local track = frame.RewardTrackPage
+	switch.off(K)
+	W.Settle(env)
+	local anchors = CountAnchors(B, frame)
+	SelectPage(env, frame, frame.TreePage)
+	SelectPage(env, frame, frame.ChallengesPage)
+	local spare = HandSpare(frame)
+	SelectPage(env, frame, track)
+	local cards = track.LegacyRewardProgressFrame:GetElements()
+	Check(anchors.n == 0, label .. ": the skin anchored textures " .. anchors.n .. " times while off")
+	for _, card in ipairs(cards) do
+		local shade = card.level <= POINTS and 1 or 0.5
+		local level, name = TextColor(card.Level), TextColor(card.RewardName)
+		Check(W.Near(level[1], shade) and W.Near(name[1], shade), label .. ": the " .. card.level .. " card keeps Blizzard's colours after its refresh")
+	end
+	Check(spare:IsVisible() and Gem(K, spare) == nil and spare.LevelSquare:GetAlpha() == 1, label .. ": a card Blizzard sets up while off keeps its level square and gets no gem")
+	switch.on(K)
+	W.Settle(env)
+	ReadsOnGems(K, cards, label .. ", switched back on with the reward track open")
+	Drawn(B, frame, label .. ", switched back on with the reward track open")
+	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+
+	env, K, frame, B = Open("medallions")
+	switch.off(K)
+	W.Settle(env)
+	SelectPage(env, frame, frame.TreePage)
+	switch.on(K)
+	W.Settle(env)
+	Drawn(B, frame, label .. ", switched back on with the Tree page open")
+	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+for _, switch in ipairs(SWITCHES) do
+	SwitchedOff(switch)
+end
+
+-- A card the pool hands the track after the skin applied is set up in Init while the track is still hidden, so its
+-- gem is laid out hidden too; it draws and reads once the track shows.
+do
+	local env, K, frame = Open("medallions", { before = KeepSpare })
+	SelectPage(env, frame, frame.ChallengesPage)
+	local spare = HandSpare(frame)
+	SelectPage(env, frame, frame.RewardTrackPage)
+	Check(spare:IsVisible(), "legacy: the pool's new card shows on the reward track")
+	ReadsOnGems(K, { spare }, "legacy: a card the pool hands the track after the skin applied")
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Positive control: with the skin on, the same walk anchors the skin's textures laid out on hidden pages again, so the
+-- counter above sees the writes it says did not happen.
+do
+	local env, K, frame, B = Open("medallions")
+	local anchors = CountAnchors(B, frame)
+	SelectPage(env, frame, frame.TreePage)
+	SelectPage(env, frame, frame.ChallengesPage)
+	Check(anchors.n > 0, "legacy kept on: the counter records the skin anchoring the textures of pages chosen later")
 end
 
 if #failures > 0 then

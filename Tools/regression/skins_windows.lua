@@ -2047,17 +2047,29 @@ function build.legacy(env, B)
 		card.Refresh = RefreshRewardCard
 		cards[i] = card
 	end
-	function progress.GetElements()
-		return cards
+	-- RewardTrackFrameMixin:Init (RewardTrackTemplates.lua 34 to 55 at 9dc84f0) hands the track its cards from a pool and
+	-- shows them; until the first Init, GetElements answers nil. progress.stock is how many cards the pool hands out, so
+	-- a test can keep the last one back for a later Init.
+	progress.stock = #cards
+	function progress.GetElements(self)
+		return self.Elements
 	end
-	function progress.Init() end
+	function progress.Init(self)
+		self.Elements = {}
+		for i, card in ipairs(cards) do
+			card:SetShown(i <= self.stock)
+			if i <= self.stock then
+				self.Elements[i] = card
+			end
+		end
+	end
 	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18 at 9dc84f0) refreshes the page: SetupRewardTrack
 	-- (:35) calls Init while the progress frame is still hidden and then shows it, and selecting a level runs
 	-- OnTrackUpdate (:128), which refreshes each card at the player's points.
 	track:SetScript("OnShow", function()
 		progress:Init()
 		progress:Show()
-		for _, card in ipairs(cards) do
+		for _, card in ipairs(progress:GetElements()) do
 			card:Refresh(LEGACY_POINTS, LEGACY_POINTS, false)
 		end
 	end)
