@@ -1,4 +1,4 @@
--- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off or Minimal and back, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, even when an aura container answers the generic type Frame or a secret type, with auras readable or secret, or an unmarked frame's or texture's type cannot be read, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
+-- test-actionbars-crest-first-show.lua: AGENTS.md's Draw on first show for the Medallions crest: for every class, no shown texture under the crest hub has an invalid rect on its first show, each time it shows again (Show the crest Off, Minimal or Light and back, Birg's stand-alone crest back on Full after Light, Light's disc and readouts on their first show, Frames and back, Free with its element hidden and shown, shown only in combat) or through its own states (Seat the crest, each motion level, a target, combat, the rail's icons, the hunter's pet out, dead and gone), a hub shown again while auras are secret raises no error, laying it out again never reads the engine's aura buttons, even when an aura container answers the generic type Frame or a secret type, with auras readable or secret, or an unmarked frame's or texture's type cannot be read, and the hunter's active Rapid Fire draws its crown and seat backing, whether its buff arrives with auras readable or secret or on a freed rail first built hidden, and darkens them when the buff ends.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Slots = R.Slots
 
@@ -40,9 +40,9 @@ for _, class in ipairs(CLASSES) do
 
 	local buttons, from = Slots.Engine(env, Buttons, hub, {}), {}
 	for _, button in ipairs(buttons) do from[button] = #button._calls end
-	for _, look in ipairs({ "off", "minimal" }) do
+	for _, look in ipairs({ "off", "minimal", "light" }) do
 		K.Options.Write("Crest", "look", look)
-		env.RunTimers()
+		if look == "off" then env.RunTimers() else Drawn("on its first " .. look .. " show") end
 		K.Options.Write("Crest", "look", "full")
 		Drawn("shown Full again after " .. look)
 	end
@@ -54,6 +54,8 @@ for _, class in ipairs(CLASSES) do
 	end
 	K.Options.Write("Crest", "look", "minimal")
 	Drawn("shown Minimal")
+	K.Options.Write("Crest", "look", "light")
+	Drawn("shown Light again")
 	K.Options.Write("Crest", "look", "full")
 	K.Options.Write("HudStyle", "style", "frames")
 	Drawn("under Frames", true)
@@ -120,6 +122,21 @@ for _, class in ipairs(CLASSES) do
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	Drawn("once auras read again")
+	R.Clean(env, K)
+end
+
+-- Birg's stand-alone crest lays its art out again on each layout pass, so on Light the hidden crest and bloom are
+-- anchored while hidden, and Full shows them again on a hub that is already shown.
+do
+	local env, K, ns = R.New("DRUID", { trinket = true })
+	assert(K.Setup.Apply({ layout = "Birg", hudStyle = "medallions", modules = { ActionBars = true } }), "Setup.Apply refused Birg")
+	local hub = ns.Slab.hub
+	for _, look in ipairs({ "light", "full" }) do
+		K.Options.Write("Crest", "look", look)
+		env.RunTimers()
+		local undrawn = Slots.Engine(env, Undrawn, hub, {})
+		assert(hub:IsVisible() and #undrawn == 0, "Birg on " .. look .. " after Light: " .. #undrawn .. " shown crest textures have an invalid rect and are not drawn")
+	end
 	R.Clean(env, K)
 end
 

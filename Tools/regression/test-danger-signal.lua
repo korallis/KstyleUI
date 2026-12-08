@@ -70,8 +70,6 @@ assert(V.frame.art[1]:GetTexture() == K.Tokens.Texture("medVignette"), "keep the
 K.Options.Write("UnitFrames", "dangerEdge", true)
 K.Options.Write("UnitFrames", "cleanLowRing", true)
 env.UIParent:Hide()
--- The stub does not dispatch OnHide to descendants; the client does.
-V.frame:GetScript("OnHide")(V.frame)
 assert(not V.frame:IsVisible() and not V.frame.breath:IsPlaying(), "hidden UI stops the shared loop")
 env.UIParent:Show()
 assert(V.frame.breath:IsPlaying(), "showing the UI restarts the shared loop")

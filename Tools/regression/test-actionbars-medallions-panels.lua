@@ -32,6 +32,13 @@ local function Near(a, b, what)
 	end
 end
 
+-- A pet out and two forms, so the pet and stance bars show: with no pet or no form a bar hides, and its panel with it.
+measured._game.petExists = true
+measured._game.forms = { { texture = 132349, spellID = 2457, isActive = true }, { texture = 132341, spellID = 71 } }
+measured.FireEvent("UPDATE_SHAPESHIFT_FORMS")
+measured.RunStateDrivers()
+Settle()
+
 -- Left alone: the panels drawn before the choice existed.
 for _, key in ipairs({ "pet", "stance", "bar3" }) do
 	if ns.Config(key).enabled then assert(Shown(key), key .. " keeps its fitted panel by default") end

@@ -94,14 +94,16 @@ local function default(ns)
 	return { r, g, b }
 end
 
--- Login resolves the class colour and announces the class, then the theme.
+-- Login resolves the class colour and announces the class, then the theme. Layout, loaded with the core, then applies
+-- every element for the first time and announces it with LayoutApplied; nothing listens to it before the settings
+-- window opens.
 do
 	local env, ns, fired = NewTheme({ class = "WARRIOR" })
 	env.FireEvent("PLAYER_LOGIN")
 	assertColor("warrior accent", CLASS.WARRIOR, ns.Theme.Accent())
 	assertColor("Tokens accent", CLASS.WARRIOR, ns.Tokens.Color("accent"))
 	assert(select(4, ns.Tokens.Color("accent")) == 1, "the accent is opaque")
-	assert(events(fired) == "ClassChanged ThemeChanged", "login fires ClassChanged then ThemeChanged, got: " .. events(fired))
+	assert(events(fired) == "ClassChanged ThemeChanged LayoutApplied", "login fires ClassChanged, ThemeChanged, then LayoutApplied, got: " .. events(fired))
 	assert(fired[1][1] == "WARRIOR" and fired[1][2] == nil, "ClassChanged passes the new class and the old one")
 	assert(ns.Theme.Class() == "WARRIOR", "Theme.Class names the player's class")
 
@@ -115,14 +117,15 @@ do
 		end
 		dispatch(event, ...)
 	end
-	fired[#fired] = nil
-	fired[#fired] = nil
+	for i = #fired, 1, -1 do
+		fired[i] = nil
+	end
 	env._class = "MAGE"
 	env.FireEvent("PLAYER_LOGIN")
 	assertColor("mage accent after a class change", CLASS.MAGE, ns.Theme.Accent())
 	assert(seen, "a class change fires ThemeChanged")
 	assertColor("accent seen inside ThemeChanged", CLASS.MAGE, seen[1], seen[2], seen[3])
-	assert(events(fired) == "ClassChanged ThemeChanged", "a class change fires ClassChanged then ThemeChanged, got: " .. events(fired))
+	assert(events(fired) == "ClassChanged ThemeChanged", "a class change fires ClassChanged then ThemeChanged and applies no layout, got: " .. events(fired))
 	assert(fired[1][1] == "MAGE" and fired[1][2] == "WARRIOR", "ClassChanged passes MAGE and WARRIOR")
 
 	-- The same class again changes nothing and fires nothing.

@@ -33,7 +33,6 @@ do
 	assert(writes() == 1 and R.distance:GetText() == "Arrived")
 	state.playerX, state.playerY = x, y
 	map:Hide()
-	R.panel:GetScript("OnHide")(R.panel)
 	assert(Polls() == "", "closing the map stops the timer")
 	assert(R.Pick(R.Search("Chasm")[1]) and Polls() == "", "a route picked while the map is closed sets no timer")
 	M.S.Show(map)

@@ -25,7 +25,6 @@ local FLASH_ALPHA = 0.35
 
 local win, rail, content, preview, search, clear, layoutButton, resetButton, picker
 local state = { page = "General", pages = {}, textFloor = false }
-local refreshQueued = false
 local Relayout
 
 local function BottomFade(list)
@@ -73,12 +72,23 @@ local function RestyleText()
 	win:SetScale(scale)
 end
 
+local function OutsidePreview(widget)
+	local node = widget
+	while type(node) == "table" and type(node.GetParent) == "function" do
+		if node == preview then
+			return false
+		end
+		node = node:GetParent()
+	end
+	return true
+end
+
 local function FollowReadableText()
 	local readable = ReadableText()
 	if readable == state.textFloor then return end
 	state.textFloor = readable
 	RestyleText()
-	Widgets.RestyleUnder({ [win] = true })
+	Widgets.RestyleUnder({ [win] = true }, OutsidePreview)
 end
 
 local function Snap(units)
@@ -115,12 +125,9 @@ local function TrackSection()
 	state.section = current
 	rail:SetCurrent(current)
 	local label = current and state.items[current].label
-	local page = preview and preview.page
-	if page and page.builtinPreview and page.builtinPreview(label) ~= page.builtinPreview(preview.section) then
-		Preview.Show(preview, page, label)
-	elseif preview and preview.section ~= label then
+	if preview and preview.section ~= label then
 		preview.section = label
-		if preview.current and preview.current.boxes then preview.current:Refresh() end
+		Preview.Update(preview)
 	end
 end
 
@@ -249,27 +256,24 @@ end
 function Window.Refresh()
 	if win and win:IsShown() then
 		Render(true)
-		if preview.current and preview.current.boxes then preview.current:Refresh() end
+		Preview.Update(preview)
 	end
 end
 
 function ns.Changed()
-	if refreshQueued then
-		return
-	end
-	refreshQueued = true
-	local function run()
-		refreshQueued = false
-		Window.Refresh()
-	end
-	if C_Timer and C_Timer.After then
-		C_Timer.After(0, run)
-	else
-		run()
-	end
+	K.Callbacks.Settle(Window, Window.Refresh, "window")
 end
 
-local function Select(id)
+local function RunAndRefresh(fn, ...)
+	K.Call(fn, ...)
+	ns.Changed()
+end
+
+function ns.Commit(fn, ...)
+	K.Callbacks.Change(RunAndRefresh, fn, ...)
+end
+
+local function ShowPage(id)
 	local page = Pages.Find(state.pages, id) or Pages.Find(state.pages, "General") or state.pages[1]
 	if not page then
 		return
@@ -281,10 +285,14 @@ local function Select(id)
 		search:SetText("")
 		clear:Hide()
 	end
-	Preview.Show(preview, page)
 	content:Hold()
+	Preview.Show(preview, page)
 	Relayout()
 	Render(false, true, changed)
+end
+
+local function Select(id)
+	K.Callbacks.Change(ShowPage, id)
 end
 
 local function Light(row, alpha)
@@ -314,8 +322,10 @@ local function Same(item, target)
 	return target.labelTarget ~= nil and item.label == target.labelTarget
 end
 
-function Window.Jump(target)
-	Select(target.page)
+local function JumpToTarget(target)
+	if state.page ~= target.page or state.query then
+		Select(target.page)
+	end
 	local index
 	if picker:IsShown() and picker.item.module == target.module and picker.item.key == target.key then
 		index = 0
@@ -333,6 +343,10 @@ function Window.Jump(target)
 		K.Motion.Tween(content, Flash, FLASH_ALPHA, 0, K.Motion.Moment("highlight"))
 	end
 	return index ~= nil or nil
+end
+
+function Window.Jump(target)
+	return K.Callbacks.Change(JumpToTarget, target)
 end
 
 function Window.Taking(item)
@@ -424,10 +438,7 @@ local function AskReset()
 		title = L["Reset"],
 		text = format(L["Put every setting on the %s page back to its default?"], page.label),
 		acceptLabel = L["Reset"],
-		onAccept = function()
-			K.Call(page.reset, page)
-			ns.Changed()
-		end,
+		onAccept = function() ns.Commit(page.reset, page) end,
 	})
 end
 
@@ -444,6 +455,7 @@ function Relayout(keepPreview)
 	local top = pad + HEADER
 	local bodyHeight = max(1, height - top - pad)
 	local shown = preview:IsShown()
+	state.listBesidePreview = shown
 	local side = shown and PREVIEW_WIDTH + gap or 0
 	local contentWidth = max(1, width - 2 * pad - RAIL_WIDTH - gap - side)
 	local columns = K.Store.Module("OptionsPresentation").columns
@@ -512,6 +524,7 @@ local function OnCombat(inCombat)
 	if layoutButton then
 		layoutButton:SetEnabled(not inCombat)
 	end
+	if win and win:IsShown() then ns.Changed() end
 end
 
 local function Build()
@@ -608,6 +621,11 @@ local function Build()
 		TrackSection()
 	end
 	preview = Preview.Create(win)
+	local function FollowPreview()
+		if preview:IsShown() ~= state.listBesidePreview then Relayout(true) end
+	end
+	preview:HookScript("OnShow", FollowPreview)
+	preview:HookScript("OnHide", FollowPreview)
 	win.categoryCap = Widgets.SectionCap(win, { text = L["Settings"] })
 	win.pageCap = Widgets.SectionCap(win)
 	layoutButton = Widgets.Button(win, { text = L["Layout Mode"], primary = true, onClick = EnterLayout })
@@ -633,25 +651,44 @@ local function Build()
 		Preview.Invalidate(preview)
 		ns.Changed()
 	end
-	K.Callbacks.Register("SettingChanged", OWNER, function(_, module)
+	K.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
+		if win:IsShown() and Preview.ApplySetting(preview, module, key) then
+			ns.Changed()
+			return
+		end
 		Preview.Invalidate(preview)
+		local resized = module == "OptionsPresentation" and key == "preview"
+		if resized then
+			preview.held = {}
+		end
 		if module == "OptionsPresentation" then
 			FollowReadableText()
-			preview.held = {}
 			if win:IsShown() then
 				ReloadPages()
-				Preview.Refresh(preview)
 				Relayout()
 			end
-		elseif win:IsShown() then
-			Preview.Refresh(preview, module)
+		end
+		if win:IsShown() then
+			if resized then
+				Preview.Refresh(preview)
+			elseif module == preview.module then
+				Preview.Update(preview, module)
+			end
 		end
 		ns.Changed()
 	end)
+	local function RefreshShown()
+		if win:IsShown() then ns.Changed() end
+	end
+	K.Callbacks.Register("ModuleChanged", OWNER, RefreshShown)
+	K.Callbacks.Register("BarClockChanged", OWNER, RefreshShown)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
+	K.Callbacks.Register("LayoutApplied", OWNER, function()
+		if win:IsShown() then Preview.Update(preview) end
+	end)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
 		Preview.Invalidate(preview)
-		if win:IsShown() then Preview.Refresh(preview, "Meters") end
+		if win:IsShown() then Preview.Update(preview, "Meters") end
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ProfileChanged", OWNER, function()
@@ -689,17 +726,30 @@ local function Build()
 	Model.Log("built the settings window")
 end
 
+local function ShowTarget(target)
+	Window.Show(target.page)
+	if not Window.Jump(target) then
+		target.page = "Elements"
+		Window.Jump(target)
+	end
+end
+
+local function OpenOn(page)
+	Window.SetFolded(false)
+	ReloadPages()
+	win:Open()
+	win:Raise()
+	Select(page)
+	Widgets.Reanchor(win)
+end
+
 function Window.Show(page)
 	if page == false then
 		if win and win:IsShown() then win:Close() end
 		return
 	end
 	if type(page) == "table" then
-		Window.Show(page.page)
-		if not Window.Jump(page) then
-			page.page = "Elements"
-			Window.Jump(page)
-		end
+		K.Callbacks.Change(ShowTarget, page)
 		return
 	end
 	if not win then
@@ -722,12 +772,7 @@ function Window.Show(page)
 	state.query = nil
 	search:SetText("")
 	clear:Hide()
-	Window.SetFolded(false)
-	ReloadPages()
-	win:Open()
-	win:Raise()
-	Select(state.page)
-	Widgets.Reanchor(win)
+	K.Callbacks.Change(OpenOn, state.page)
 end
 
 function Window.Frame()

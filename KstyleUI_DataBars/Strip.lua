@@ -376,6 +376,7 @@ function Strip.NewView(parent)
 	local view = { frame = frame, card = card, items = {}, order = {}, values = {} }
 	frame.kView = view
 	view.chrome = Widgets.Chrome(card, { shape = "panel", fill = "surface" })
+	frame:HookScript("OnShow", function() Widgets.ReanchorWhenMovable(frame) end)
 	frame:HookScript("OnHide", function()
 		view.visible = false
 		if ns.Readouts and view == Strip.view then ns.Readouts.Sync(false) elseif ns.Readouts and view == Strip.second then ns.Readouts.Sync() end
@@ -611,6 +612,15 @@ local function LineMetrics(view, s)
 	}
 end
 
+local function Plated(view)
+	local s = ns.Settings().strip
+	return (running and s.enabled ~= false and view.bareDock and view.slab ~= nil and Strip.BareDock(s, true) and K.Setup.Layouts.TrayFramed()) == true
+end
+
+local function DropPlate(view)
+	if not Plated(view) and ns.Plate.Shown(view.frame) then ns.Plate.Wear(view.frame) end
+end
+
 local function UpdateDockDrop(view, m)
 	local frame, sample = view.frame, m.sample
 	view.dockReach = view.slab and PlateDrop(sample and sample.value or view.slab.text, m.h) - PLATE_DROP or 0
@@ -621,6 +631,7 @@ local function UpdateDockDrop(view, m)
 		local gap = Widgets.Snap(frame, DOCK_GAP)
 		rise = floor(min(gap + (tall - size) / 2, max(0, tall - m.h)) / m.step + 1e-6) * m.step
 		hang = max(0, (gap + tall - rise) * Widgets.ScaleFactor(frame) - K.Setup.Layouts.DOCK_DROP)
+		if Plated(view) then view.bandTop, view.bandBottom = gap, rise - floor(tall / m.step + 1e-6) * m.step end
 	end
 	view.dockHang = hang
 	return view.slab and rise or m.lift
@@ -695,7 +706,8 @@ local function ZoneLimit(view, m, g, zone)
 	if m.bareDock and zone == "centre" then
 		local caption = g.caption
 		local right = caption + (widths.right > 0 and (caption > 0 and g.captionGap or LABEL_GAP) + widths.right + 2 or 0)
-		limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP))
+		local plate = Plated(view) and ns.Plate.Reach(frame, view.bandTop - view.bandBottom) or 0
+		limits.centre = max(0, 2 * (frame:GetWidth() / 2 - max(widths.left, right) - LABEL_GAP - plate))
 	end
 	if g.fit and zone ~= "centre" then
 		limits[zone] = (frame:GetWidth() - widths.centre) / 2 - m.edge - LABEL_GAP - (zone == "left" and view.leftInset or 0)
@@ -737,7 +749,7 @@ local function AllocateLine(view, s, m, g)
 		g.positions[id] = position
 		signature[#signature + 1] = AllocateReadout(view, s, m, g, id, position)
 	end
-	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) end
+	if m.bareDock then signature[#signature + 1] = "centre:" .. (g.limits.centre or 0) .. ":" .. tostring(view.captionFit) .. ":" .. tostring(Plated(view)) end
 	g.signature = table.concat(signature, "|")
 end
 
@@ -745,6 +757,29 @@ local function MarkHidden(view, g)
 	for _, item in pairs(view.items) do item.hiddenReadouts = nil end
 	for zone, ids in pairs(g.hidden) do
 		if g.last[zone] and #ids > 0 then view.items[g.last[zone]].hiddenReadouts = ids end
+	end
+end
+
+local function MarkCentre(view, g)
+	local first, last
+	for _, id in ipairs(view.order) do
+		local item, position = view.items[id], g.positions[id]
+		item.centre = position.zone == "centre" or nil
+		if item.centre and not position.overflow and id ~= "spacer" then first, last = first or item, item end
+	end
+	view.centreFirst, view.centreLast = first, last
+end
+
+local function Back(view)
+	local first, last
+	if Plated(view) then first, last = view.centreFirst, view.centreLast end
+	for _, item in pairs(view.items) do
+		local shown = view.bare and item.button:IsShown() and not (first and item.centre)
+		Widgets.TextScrim(item.label, shown and item.label:IsShown())
+		Widgets.TextScrim(item.value, shown and not item.bare)
+	end
+	if first or ns.Plate.Shown(view.frame) then
+		ns.Plate.Wear(view.frame, first and first.button, last and last.button, view.bandTop, view.bandBottom)
 	end
 end
 
@@ -812,6 +847,7 @@ local function PlaceLine(view, s)
 		Widgets.Point(view.zones.right, "BOTTOMLEFT", frame, "BOTTOMLEFT")
 	end
 	MarkHidden(view, g)
+	if Plated(view) then MarkCentre(view, g) end
 	local x = m.start
 	for i = #view.order, 1, -1 do
 		x = PlaceReadout(view, s, m, g, i, x)
@@ -826,6 +862,7 @@ local function PlaceLine(view, s)
 		end
 		K.Layout.Dock.Reserve(METER, view.contentWidth + Widgets.Snap(frame, LABEL_GAP))
 	end
+	if Plated(view) or ns.Plate.Shown(view.frame) then Back(view) end
 	PublishClock()
 end
 
@@ -1063,10 +1100,7 @@ function Strip.Paint(view, s, values)
 		Layer(view, view.layer[1], view.layer[2])
 		view.layer = nil
 	end
-	for _, item in pairs(view.items) do
-		Widgets.TextScrim(item.label, view.bare and item.button:IsShown() and item.label:IsShown())
-		Widgets.TextScrim(item.value, view.bare and item.button:IsShown() and not item.bare)
-	end
+	Back(view)
 end
 
 local DOCK = {
@@ -1497,6 +1531,7 @@ local function RefreshMain()
 	local xp = ns.Bars.Running() and ns.Bars.views.xp or nil
 	if s.enabled == false then
 		if xp then xp.onCaption = nil end
+		DropPlate(view)
 		view.dockShown = false
 		K.Layout.SetLive(KEY, false)
 		ns.Readouts.Sync(false)
@@ -1534,12 +1569,20 @@ local function RefreshMain()
 	ns.Readouts.Sync(true)
 end
 
+local function PaintInCombat(view, s)
+	view.order, view.combat = Order(s), true
+	Strip.Paint(view, s, Read(view, s))
+	view.combat = nil
+	DockInk(view)
+end
+
 local function ResumeReadouts()
 	local view = Strip.view
-	if view.visible or not view.s or ns.Settings().strip.enabled == false or not view.frame:IsVisible() then return end
+	local s = ns.Settings().strip
+	if view.visible or not view.s or s.enabled == false or not view.frame:IsVisible() then return end
 	view.visible = true
 	ns.Readouts.Sync(true)
-	Strip.Update()
+	PaintInCombat(view, s)
 end
 
 function Strip.Refresh()
@@ -1568,13 +1611,6 @@ end
 
 function Strip.Pending()
 	return stale and Strip.Docked()
-end
-
-local function PaintInCombat(view, s)
-	view.order, view.combat = Order(s), true
-	Strip.Paint(view, s, Read(view, s))
-	view.combat = nil
-	DockInk(view)
 end
 
 function Strip.Reorder()
@@ -1695,6 +1731,7 @@ function Strip.Disable()
 	PublishClock()
 	local xp = ns.Bars and ns.Bars.views.xp
 	if xp then xp.onCaption = nil end
+	if Strip.view then DropPlate(Strip.view) end
 	StopTicker()
 	ns.Click.Detach()
 	if InCombatLockdown() then
@@ -1779,6 +1816,11 @@ ns.Subscribe("DockChanged", function(key)
 end)
 
 ns.Subscribe("HudStyleChanged", Strip.Refresh)
+ns.Subscribe("TrayChanged", function()
+	if Strip.view then DropPlate(Strip.view) end
+	if not (Strip.Docked() and Strip.view.bareDock) then return end
+	if InCombatLockdown() then PaintInCombat(Strip.view, ns.Settings().strip) else RefreshMain() end
+end)
 
 ns.Subscribe("ModuleChanged", function(module)
 	if module == "Meters" and running then

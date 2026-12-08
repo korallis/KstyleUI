@@ -1,4 +1,4 @@
--- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past what it tracks, a split row's centre gap narrowed until the row fits the pane, Only while cooling showing just the cooling samples (taken as proven) with the rest's glows off, the tray frame drawn behind the utility row with room left for its caps, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold.
+-- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past what it tracks, a split row's centre gap narrowed until the row fits the pane, Only while cooling showing just the cooling samples (taken as proven) with the rest's glows off, the tray frame drawn behind the utility row with room left for its caps, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold; while shown it follows entering and leaving combat from the events, as the live tray does, and asks the pane to compare it again, reading combat afresh each time it shows.
 local _, ns = ...
 
 local K = KstyleUI
@@ -52,6 +52,15 @@ function Preview.Build(...)
 		return list
 	end
 
+	local EVENTS_OWNER = "Cooldowns.Preview"
+	local following, fighting = false, false
+
+	local function Glows()
+		if K.Store.Module(ns.MODULE).glowsInCombat ~= true then return true end
+		if following then return fighting end
+		return InCombatLockdown()
+	end
+
 	local function Fill(row, group, list, rule)
 		local cfg, current = row.cfg, Settings.current
 		local count = row:SetCount(#list)
@@ -75,7 +84,7 @@ function Preview.Build(...)
 			icon.missing = from == "items" and n == 1 and cfg.hideMissing or nil
 			if from == "items" and not cfg.itemCount then charges = nil end
 			icon:SetCount(not (charges == 0 and cfg.hideZero) and charges or nil)
-			local glows = not current.glowsInCombat or InCombatLockdown()
+			local glows = Glows()
 			Style.SetProc(icon, glows and cfg.procGlow and SAMPLE_PROC[from] and SAMPLE_PROC[from][n])
 			Style.SetReady(icon, glows and cooldownGroup and cfg.readyGlow and not sample)
 			if not cooldownGroup then
@@ -247,6 +256,13 @@ function Preview.Build(...)
 		FocusSample(frame)
 	end
 
+	local function ApplySetting(frame, key)
+		if key ~= "utility.statues" then return false end
+		Settings.ReadStatues()
+		Tray.Statues(frame.rows.utility, Settings.current.utility.statues ~= false)
+		return true
+	end
+
 	build = function(parent)
 		Settings.Read()
 		local frame = CreateFrame("Frame", nil, parent)
@@ -262,6 +278,23 @@ function Preview.Build(...)
 		end
 		frame.caption = Widgets.Text(frame, "caps", "text")
 		frame.Refresh = Refresh
+		frame.Model = function() return tostring(Glows()) end
+		frame.ApplySetting = ApplySetting
+		local function OnCombat(event)
+			fighting = event == "PLAYER_REGEN_DISABLED"
+			if parent.ModelChanged then parent:ModelChanged() end
+		end
+		local function Follow()
+			following, fighting = true, InCombatLockdown()
+			K.Events.Register(EVENTS_OWNER, "PLAYER_REGEN_DISABLED", OnCombat)
+			K.Events.Register(EVENTS_OWNER, "PLAYER_REGEN_ENABLED", OnCombat)
+		end
+		frame:HookScript("OnShow", Follow)
+		frame:HookScript("OnHide", function()
+			following = false
+			K.Events.UnregisterAll(EVENTS_OWNER)
+		end)
+		if frame:IsVisible() then Follow() end
 		Refresh(frame)
 		return frame
 	end

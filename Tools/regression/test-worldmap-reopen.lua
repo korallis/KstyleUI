@@ -16,10 +16,8 @@ local function Open()
 	map:SetMapID(1)
 	map:RefreshAllDataProviders()
 end
--- Hiding the map fires OnHide on its shown descendants in the client; the stub only flips the flag.
 local function Close()
 	map:Hide()
-	R.panel:GetScript("OnHide")(R.panel)
 end
 local function Listed()
 	local n = 0

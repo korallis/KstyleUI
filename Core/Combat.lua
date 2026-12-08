@@ -1,10 +1,16 @@
--- Combat.lua: a queue that holds protected work in combat and runs it on PLAYER_REGEN_ENABLED.
+-- Combat.lua: a queue that holds protected work in combat and runs it on PLAYER_REGEN_ENABLED as one change, so work it asks to settle runs once after the whole batch.
 local _, ns = ...
 
 local Combat = {}
 ns.Combat = Combat
 
 local queue = {}
+
+local function Run(batch)
+	for i = 1, #batch do
+		ns.Call(batch[i])
+	end
+end
 
 local function flush()
 	if InCombatLockdown() then
@@ -13,9 +19,7 @@ local function flush()
 	ns.Events.Unregister("Combat", "PLAYER_REGEN_ENABLED")
 	local batch = queue
 	queue = {}
-	for i = 1, #batch do
-		ns.Call(batch[i])
-	end
+	ns.Callbacks.Change(Run, batch)
 end
 
 function Combat.Queue(fn)

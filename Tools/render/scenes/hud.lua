@@ -461,6 +461,12 @@ local function build(env, opts, extra, beforeDraw)
 		K.Setup.Layouts.SetDockHang(opts.dockHang)
 		env.RunTimers()
 	end
+	-- opts.trayFramed says the cooldowns' environment's tray stands (Setup.Layouts.SetTrayFramed); the game has one
+	-- Layouts, so the data bars' bare clock wears the tray's plate under it.
+	if opts.trayFramed then
+		K.Setup.Layouts.SetTrayFramed(true)
+		env.RunTimers()
+	end
 	local previewed = {}
 	for key, size in Common.Sorted(opts.sizes or {}) do
 		local el = K and K.Layout and K.Layout.Element and K.Layout.Element(key)

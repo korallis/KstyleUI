@@ -212,7 +212,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
-| `look` | dropdown | `"full"` | `"full"` Full, `"minimal"` Minimal, `"off"` Off | Show the crest | Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2. |
+| `look` | dropdown | `"full"` | `"full"` Full, `"light"` Light, `"minimal"` Minimal, `"off"` Off | Show the crest | Light is small and flat, with no glow. Minimal is smaller. Off builds none and closes the gap. |
 | `face` | dropdown | `"you"` | `"you"` You, `"target"` Your target | Crest shows | Your target shows the crest, class colour and level of a player you target. Any other time, yours. |
 | `placement` | dropdown | `"slab"` | `"slab"` In the slab, `"free"` Free to move | Where the crest sits | In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it. |
 | `centrepiece` | slider | `1` | 0.6 to 1.3, step 0.05 | Centrepiece size | Grows or shrinks the orb inside the crest's opening. |
@@ -1217,7 +1217,8 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `utility.growth` | dropdown | `"center"` | `"center"` Centred, `"right"` Left to right, `"left"` Right to left, `"rightAligned"` Left to right, aligned right | Growth | Where a short row starts. |
 | `utility.wrap` | dropdown | `"auto"` | `"auto"` Automatic, `"down"` New rows below, `"up"` New rows above | Wrap | Whether extra rows go below or above the first. |
 | `utility.onlyCooling` | toggle | `false` | `true` or `false` | Only while cooling | Shows a spell only while it cools or recharges; the rest take no place. |
-| `utility.frame` | toggle | `false` | `true` or `false` | Tray frame | In Medallions, draws a dark tray with a forged cap at each end behind this row. |
+| `utility.frame` | toggle | `false` | `true` or `false` | Tray frame | In Medallions, draws a forged tray with winged statues behind this row. Off removes all of it. |
+| `utility.statues` | toggle | `true` | `true` or `false` | Tray statues | The winged statues at the tray's ends. Off keeps the tray without them. |
 | `utility.timer` | toggle | `true` | `true` or `false` | Timers | Show the seconds left on each icon. |
 | `utility.swipe` | toggle | `true` | `true` or `false` | Duration swipe | Show the shaded duration sweep on each icon. |
 | `utility.showCount` | toggle | `true` | `true` or `false` | Show charges and stacks | Show charge or application counts on this group. |

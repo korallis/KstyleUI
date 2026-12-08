@@ -243,7 +243,7 @@ function Fx.UpdateCap()
 	local hub = slab and slab.hub
 	local curve = CapCurve()
 	local power = Fx.PowerType()
-	if not (hub and ns.Slab.HubShown() and Effects.Active() and curve and power) then
+	if not (hub and ns.Slab.HubShown() and Effects.Active() and curve and power) or ns.Slab.Flat() then
 		HideCap()
 		return
 	end
@@ -305,7 +305,7 @@ local function Urgent(result)
 end
 
 function Fx.Proc(hub)
-	if not (hub and Effects.Active()) then
+	if not (hub and Effects.Active()) or ns.Slab.Flat() then
 		return false
 	end
 	local class = ClassFile()
