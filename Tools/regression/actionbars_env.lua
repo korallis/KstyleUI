@@ -37,7 +37,8 @@ local function Block(env, what)
 	end
 end
 
--- Protect(env, frame) marks a frame protected and records protected calls on it in combat.
+-- Protect(env, frame) marks a frame protected and records protected calls on it in combat. A method the frame
+-- inherits is looked up when called, so AB.Hiding's OnHide model reaches protected frames such as the addon root.
 function AB.Protect(env, frame)
 	if frame._protectedWrap then
 		return
@@ -47,11 +48,11 @@ function AB.Protect(env, frame)
 		return true, true
 	end
 	for _, method in ipairs(PROTECTED_METHODS) do
-		local original = frame[method]
-		if original then
+		local own = rawget(frame, method)
+		if own or frame[method] then
 			frame[method] = function(self, ...)
 				Block(env, (self:GetName() or "frame") .. ":" .. method)
-				return original(self, ...)
+				return (own or getmetatable(self).__index(self, method))(self, ...)
 			end
 		end
 	end

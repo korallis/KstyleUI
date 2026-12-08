@@ -355,6 +355,31 @@ do
 	K.Options.Write("Crest", "face", "you")
 	assert(ns.Slab.hub.crestPath == K.MedallionAssets.crests.Human.PRIEST.crest, "back to You the priest's own crest returns")
 	Same(Levels(ns), on, "back to You the flood takes the priest's crest's shape again")
+	-- Out of Shadowform the flood is hidden and takes no new shape; back in Shadowform it wears the crest drawn now, once.
+	local priest, orc = ns.Slab.hub.crestPath, K.MedallionAssets.crests.Orc.WARRIOR.crest
+	local tint
+	for _, piece in pairs(ns.SlabTrackers.state.form.pieces) do
+		for _, region in ipairs(piece._regions or {}) do
+			if region._state.Texture and region._state.Texture[1] == priest then tint = region end
+		end
+	end
+	assert(tint, "the flood's tint wears the priest's crest")
+	local writes, set = 0, tint.SetTexture
+	tint.SetTexture = function(self, ...)
+		writes = writes + 1
+		return set(self, ...)
+	end
+	env._form = 0
+	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
+	env.RunTimers()
+	assert(not tint:IsVisible(), "out of Shadowform the flood hides")
+	K.Options.Write("Crest", "face", "target")
+	assert(ns.Slab.hub.crestPath == orc and writes == 0 and tint._state.Texture[1] == priest, "the hidden flood takes no new shape (" .. writes .. " writes)")
+	env._form = 28
+	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
+	env.RunTimers()
+	assert(tint:IsVisible() and tint._state.Texture[1] == orc and writes == 1, "back in Shadowform the flood wears the orc warrior's crest, once (" .. writes .. " writes)")
+	K.Options.Write("Crest", "face", "you")
 	Clean(env, K)
 	Clean(env2, K2)
 end

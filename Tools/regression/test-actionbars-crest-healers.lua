@@ -627,6 +627,28 @@ do
 	assert(ns.Slab.hub.crestPath == mage and shock.timer._state.SwipeTexture[1] == mage, "following a player target the sweep takes their crest's shape")
 	K.Options.Write("Crest", "face", "you")
 	assert(ns.Slab.hub.crestPath ~= mage and shock.timer._state.SwipeTexture[1] == ns.Slab.hub.crestPath, "back to You the sweep takes the shaman's crest's shape again")
+	-- Switched to Never the sweep is hidden and takes no new shape; shown again it takes the crest drawn now, once.
+	local own, swipes, swipe = ns.Slab.hub.crestPath, 0, shock.timer.SetSwipeTexture
+	shock.timer.SetSwipeTexture = function(self, ...)
+		swipes = swipes + 1
+		return swipe(self, ...)
+	end
+	K.Options.Write("Crest", "show.crestShock", "never")
+	env.RunTimers()
+	assert(not shock.timer:IsVisible(), "Shock set to Never hides the sweep")
+	K.Options.Write("Crest", "face", "target")
+	assert(ns.Slab.hub.crestPath == mage, "the crest follows the mage")
+	assert(swipes == 0 and shock.timer._state.SwipeTexture[1] == own, "the hidden sweep takes no new shape (" .. swipes .. " writes)")
+	K.Options.Write("Crest", "show.crestShock", "always")
+	env.RunTimers()
+	assert(shock.timer:IsVisible() and shock.timer._state.SwipeTexture[1] == mage and swipes == 1, "shown again the sweep takes the mage's crest, once (" .. swipes .. " writes)")
+	K.Options.Write("Crest", "face", "you")
+	assert(shock.timer._state.SwipeTexture[1] == own and swipes == 2, "and follows the crest while it shows")
+	K.Options.Write("Crest", "show.crestShock", "never")
+	env.RunTimers()
+	K.Options.Write("Crest", "show.crestShock", "always")
+	env.RunTimers()
+	assert(shock.timer:IsVisible() and swipes == 2, "hidden and shown with the crest unchanged, the sweep is not written again (" .. swipes .. " writes)")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 

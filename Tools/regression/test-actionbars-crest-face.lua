@@ -1,4 +1,4 @@
--- test-actionbars-crest-face.lua: the Crest page's Crest shows. You (the default) keeps the crest's art, glow, class colour, particles and level badge the player's, reads no target and adds no listener; Your target shows a player target's race and class crest, glow, class colour, particles and level ("??" for an unknown level) and follows their level, and falls back to the player's for no target, an NPC or a secret identity, also once a restriction announced as Activating is enforced, until it lifts; it changes in combat with nothing blocked; it leaves the player's state alone (Stealth's dimmed emblem, a stance mantle's tint, the player's colour for a class-coloured form); your level-up still names you while the badge keeps theirs; button procs stay the player's colour; a hidden crest, or one shown inside a hidden parent or faded over its totems, reads nothing about the target and shows it when it shows; back to You the player's face and listeners return.
+-- test-actionbars-crest-face.lua: the Crest page's Crest shows. You (the default) keeps the crest's art, glow, class colour, particles and level badge the player's, reads no target and adds no listener; Your target shows a player target's race and class crest, glow, class colour, particles and level ("??" for an unknown level) and follows their level, and falls back to the player's for no target, an NPC or a secret identity, also once a restriction announced as Activating is enforced, until it lifts; it changes in combat with nothing blocked; it leaves the player's state alone (Stealth's dimmed emblem, a stance mantle's tint, the player's colour for a class-coloured form); your level-up still names you while the badge keeps theirs; button procs stay the player's colour; a hidden crest, or one shown inside a hidden parent (its element, the whole interface) or faded over its totems, reads nothing about the target, and one under a hidden parent drops the target's listeners and does no crest work for its events, then shows the target when it shows, or your own face if switched back to You meanwhile; back to You the player's face and listeners return.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local OWNER = "ActionBars.Slab"
@@ -164,6 +164,16 @@ local function Deaf(env, what)
 	for _, frame in ipairs(env._frames) do
 		assert(not frame:IsEventRegistered("UNIT_LEVEL"), what .. ": no frame hears UNIT_LEVEL")
 	end
+end
+
+-- Quiet(env, calls, what) fires a new target, the target's level and a restriction on and off, and asserts the crest
+-- did no work for them: no crest resolved and no identity read.
+local function Quiet(env, calls, what)
+	Hold(env, Mage(30))
+	env.FireEvent("UNIT_LEVEL", "target")
+	Restrict(env, true)
+	Restrict(env, false)
+	assert(calls.crest == 0 and calls.identity == 0, what .. ": the crest does no work for the target (" .. calls.crest .. " crests resolved, " .. calls.identity .. " identity reads)")
 end
 
 local function Clean(env, K, what)
@@ -358,7 +368,8 @@ do
 end
 
 -- With bar 2 off and the crest shown only in combat, out of combat the hub is shown inside a hidden element: picking
--- Your target and a level-up read nothing about the held target; combat shows the crest with the target's face.
+-- Your target and a level-up read nothing about the held target; combat shows the crest with the target's face, and
+-- after switching back to You out of combat, your own.
 do
 	local env, K, ns = New()
 	K.Options.Write("ActionBars", "bar2.enabled", false)
@@ -374,10 +385,19 @@ do
 	env.FireEvent("PLAYER_LEVEL_UP", 61)
 	env.RunTimers()
 	assert(calls.identity == 0, "a crest hidden by its element reads no identity when Your target is picked or you level up (" .. calls.identity .. ")")
+	Deaf(env, "the Crest element hidden")
+	Quiet(env, Count(K), "the Crest element hidden")
 	env.SetCombat(true)
 	env.RunTimers()
 	assert(hub:IsVisible(), "combat shows the crest")
-	Face(K, ns, "Human", "MAGE", "23", "combat shows the crest with the held target's face")
+	Face(K, ns, "Human", "MAGE", "30", "combat shows the crest with the held target's face")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not hub:IsVisible(), "out of combat the crest hides again")
+	K.Options.Write("Crest", "face", "you")
+	env.SetCombat(true)
+	env.RunTimers()
+	Own(K, ns, "switched back to You while hidden, combat shows your own face", "61")
 	Clean(env, K, "the Crest element shown in combat")
 end
 
@@ -403,19 +423,32 @@ do
 	Clean(env, K, "the crest faded over its totems")
 end
 
--- With the whole interface hidden the crest reads no identity on a target change, and shows the target when it returns.
+-- With the whole interface hidden (UIParent, as the client's hide-the-interface key does, and the addon's own root) the
+-- crest stops following: the target side is unregistered and the target's events do no crest work; shown again it
+-- listens and shows the target it missed. Switched back to You while hidden, it shows your own face when it returns.
 do
-	local env, K, ns = New()
-	K.Options.Write("Crest", "face", "target")
-	local root = K.Scale.Root()
-	root:Hide()
-	local calls = Count(K)
-	Hold(env, Mage())
-	assert(calls.identity == 0, "a crest hidden with the interface reads no identity on a target change (" .. calls.identity .. ")")
-	root:Show()
-	env.RunTimers()
-	Face(K, ns, "Human", "MAGE", "23", "the interface shown again with the mage held")
-	Clean(env, K, "the interface hidden")
+	for _, which in ipairs({ "UIParent", "root" }) do
+		local env, K, ns = New()
+		AB.Hiding(env)
+		K.Options.Write("Crest", "face", "target")
+		Hold(env, Mage())
+		Listens(env, "Your target, shown")
+		local frame = which == "UIParent" and env.UIParent or K.Scale.Root()
+		frame:Hide()
+		assert(not ns.Slab.hub:IsVisible(), which .. " hidden hides the crest")
+		Deaf(env, which .. " hidden")
+		Quiet(env, Count(K), which .. " hidden")
+		frame:Show()
+		env.RunTimers()
+		Listens(env, which .. " shown again")
+		Face(K, ns, "Human", "MAGE", "30", which .. " shown again with the new mage held")
+		frame:Hide()
+		K.Options.Write("Crest", "face", "you")
+		frame:Show()
+		env.RunTimers()
+		Own(K, ns, which .. " shown again after switching back to You while hidden")
+		Clean(env, K, which .. " hidden")
+	end
 end
 
 -- Back to You: the player's face returns at once, with the target still held, and the target side stops.

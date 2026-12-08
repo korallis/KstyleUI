@@ -856,9 +856,20 @@ local function Crest(unit)
 	return Slab.Texture("medCrest"), nil
 end
 
-function Slab.WearCrest(region, method)
-	shaped[region] = method
-	region[method](region, Slab.hub.crestPath or Slab.Texture("medCrest"))
+local function Wear(region)
+	local shape, path = shaped[region], Slab.hub.crestPath or Slab.Texture("medCrest")
+	if shape.path ~= path then
+		shape.path = path
+		region[shape.method](region, path)
+	end
+end
+
+function Slab.WearCrest(region, method, frame)
+	shaped[region] = { method = method }
+	Wear(region)
+	frame:HookScript("OnShow", function()
+		Wear(region)
+	end)
 end
 
 local function PaintParticles(r, g, b, class)
@@ -885,14 +896,15 @@ local function Paint(unit, class)
 	if hub.crestPath == crest and hub.bloomPath == glow and hub.r == r and hub.g == g and hub.b == b then
 		return
 	end
-	if hub.crestPath ~= crest then
-		hub.crest:SetTexture(crest)
-		for region, method in pairs(shaped) do
-			region[method](region, crest)
-		end
-	end
+	local fresh = hub.crestPath ~= crest
+	if fresh then hub.crest:SetTexture(crest) end
 	if hub.bloomPath ~= glow then hub.bloom:SetTexture(glow) end
 	hub.crestPath, hub.bloomPath, hub.r, hub.g, hub.b = crest, glow, r, g, b
+	if fresh then
+		for region in pairs(shaped) do
+			if region:IsVisible() then Wear(region) end
+		end
+	end
 	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.shock, hub.wave, hub.flash }
 	for _, region in ipairs(hub.tinted) do
 		region:SetVertexColor(r, g, b, region:GetAlpha())
@@ -906,13 +918,16 @@ local function Paint(unit, class)
 	PaintParticles(r, g, b, class)
 end
 
-local function PaintFace()
-	if not Slab.HubShown() then
-		return
-	end
+local function Repaint()
 	local unit, class = Face()
 	Paint(unit, class)
 	PaintLevel(unit)
+end
+
+local function PaintFace()
+	if Seen() then
+		Repaint()
+	end
 end
 
 local function Motionless()
@@ -1015,7 +1030,7 @@ local function OnRestriction(_, _, phase)
 end
 
 local function ListenTarget(live)
-	local follow = live and Following()
+	local follow = live and Following() and Seen()
 	local listen = live and K.Events.Register or K.Events.Unregister
 	listen(OWNER, "PLAYER_TARGET_CHANGED", follow and OnTarget or Wake)
 	if follow then
@@ -1029,7 +1044,9 @@ end
 
 function Slab.Follow()
 	ListenTarget(Slab.CrestVisible())
-	PaintFace()
+	if Slab.HubShown() then
+		Repaint()
+	end
 end
 
 function Slab.Relisten()
@@ -1451,9 +1468,7 @@ local function Light(cfg, pinned)
 		Unfaded(hub)
 		hub:Show()
 	end
-	local unit, class = Face()
-	Paint(unit, class)
-	PaintLevel(unit)
+	Repaint()
 	if K.Effects and K.Effects.Ambient then
 		K.Effects.Ambient("hub", Animate, Yield)
 	end
