@@ -224,9 +224,11 @@ local function Prime(env, K)
 end
 
 -- Boot(layout) -> env, K: the suite at 1920 x 1080 and the game's UI scale 768 / 1080 with the layout applied, UnitClass
--- answering the carriers' classes, and env._edit holding the Edit Mode layouts KstyleUI wrote.
+-- answering the carriers' classes, and env._edit holding the Edit Mode layouts KstyleUI wrote. The stubs keep no call
+-- log: no check here reads _calls, and the log alone grew by about 740 MB on each layout switch.
 function Checks.Boot(layout)
 	local env, K, edit = Battleground.Boot(layout, "medallions", 1920, 1080, 768 / 1080, nil, function(e)
+		e.SetCallLog(false)
 		local unitClass = e.UnitClass
 		e.UnitClass = function(unit)
 			local class = CLASSES[unit]
