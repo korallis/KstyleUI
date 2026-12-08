@@ -1,4 +1,4 @@
--- test-layout-resolved.lua: Layout.Resolved answers an element's settings and default before anything registers it, from the saved entries under the style's own rules (a Medallions place, and a size the Medallions preset sets, under the "medallions:" key; a size it leaves alone, and every Frames field, under the plain key), exactly as Layout resolves them once the element registers, under both HUD styles, with the size Layout draws (the matched element's width plus Extra width, and the pixel snap), and registers nothing. Cold, with neither the element nor the element it matches registered, the matched element's owner describes it (the same position, options and size it registers it with) and the drawn size is the one Layout draws once both register; a matched element its owner says is off is not matched, and one nobody describes is reported, with no drawn width.
+-- test-layout-resolved.lua: Layout.Resolved answers an element's settings and default before anything registers it, from the saved entries under the style's own rules (a Medallions place, and a size the Medallions preset sets, under the "medallions:" key; a size it leaves alone, and every Frames field, under the plain key), exactly as Layout resolves them once the element registers, under both HUD styles, with the size Layout draws (the matched element's width plus Extra width, and the pixel snap), and registers nothing. Cold, with neither the element nor the element it matches registered, the matched element's owner describes it (the same position, options and size it registers it with) and the drawn size is the one Layout draws once both register; a matched element its owner says is off is not matched, and one nobody describes is reported, with no drawn width. Cross-axis links resolve one axis at a time, as Layout draws them: the bar matching the source's width while the source matches the bar's height gives the same answer cold as registered, and a pair whose aspect locks couple both axes ends at a finite size.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local KEY = "unitframes.castbar.player"
@@ -63,7 +63,7 @@ do
 	local Layout, Layouts = K.Layout, K.Setup.Layouts
 	local saved = env.KstyleUIDB.layouts.Default
 	saved[KEY] = { width = 6, height = 40, matchWidth = true, extraWidth = -480, link = { width = "Test.Source" } }
-	saved["Test.Source"] = { width = 491, height = 30 }
+	saved["Test.Source"] = { width = 491, height = 30, matchHeight = true, extraHeight = 0, link = { height = KEY } }
 	local element, position = Layouts.Element(KEY), Layouts.Default(KEY)
 	local SOURCE_POSITION, SOURCE_OPTS = { anchor = "CENTER", x = 0, y = 0 }, { label = "Source", resizable = true }
 	local function Specs(live)
@@ -89,6 +89,24 @@ do
 	env.RunTimers()
 	_, _, width = Layout.Resolved(KEY, position, OPTS, element.width, element.height, Specs(true))
 	assert(width == 11 and frame:GetWidth() == 11, "both registered, Layout draws the 11 the cold answer gave; got " .. tostring(width) .. " and a frame " .. tostring(frame:GetWidth()) .. " wide")
+	assert(source:GetHeight() == 40, "and the source takes the bar's 40 height, as cold resolution leaves the bar's own height; got " .. tostring(source:GetHeight()))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+do
+	local env, K = W.New()
+	K.Options.Write("HudStyle", "style", "frames")
+	local Layout, Layouts = K.Layout, K.Setup.Layouts
+	local saved = env.KstyleUIDB.layouts.Default
+	saved[KEY] = { width = 60, height = 40, matchWidth = true, extraWidth = 0, link = { width = "Test.Locked" } }
+	saved["Test.Locked"] = { width = 90, height = 30, matchHeight = true, extraHeight = 0, link = { height = KEY } }
+	local element, position = Layouts.Element(KEY), Layouts.Default(KEY)
+	local locked = { label = "Locked", resizable = true, aspect = 3 }
+	local own = { label = "Player cast bar", resizable = true, aspect = 1.5, minWidth = 6, minHeight = 6, maxWidth = 640, maxHeight = 640 }
+	local _, _, lockedW, lockedH = Layout.Resolved(KEY, position, own, element.width, element.height, function(key)
+		if key == "Test.Locked" then return { anchor = "CENTER", x = 0, y = 0 }, locked, 90, 30, true end
+	end)
+	assert(type(lockedW) == "number" and type(lockedH) == "number" and lockedW > 0 and lockedH > 0,
+		"cold: aspect locks that couple both axes of a cross-axis pair end at a finite size, got " .. tostring(lockedW) .. " x " .. tostring(lockedH))
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 print("layout resolved ok")

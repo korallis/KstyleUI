@@ -76,14 +76,16 @@ local function Compare(kind, label, profile, layout)
 end
 
 -- SampleIcon(env, kind) -> what the preview draws of kind's sample cast bar icon, anchors and size included: only two fresh
--- loads compare by it, since a write nudges the preview's scale.
+-- loads compare by it, since a write nudges the preview's scale. The size is the sample's finished layout, in the bar's
+-- own units, where it has one, before the half-scale pane draws it.
 local function SampleIcon(env, kind)
 	for _, frame in ipairs(env._frames) do
 		local cb = rawget(frame, "cb")
 		if cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() then
 			if not (cb.iconFrame:IsVisible() and #cb.icon._points > 0) then return "no icon" end
-			local p = rawget(cb.iconFrame, "_points")[1]
-			return string.format("icon at %s %.3f %.3f size %.3f x %.3f", tostring(p and p[1]), p and p[4] or 0, p and p[5] or 0, rawget(cb.iconFrame, "_width") or 0, rawget(cb.iconFrame, "_height") or 0)
+			local p, finished = rawget(cb.iconFrame, "_points")[1], cb.geometry and cb.geometry.icon
+			return string.format("icon at %s %.3f %.3f size %.3f x %.3f", tostring(p and p[1]), p and p[4] or 0, p and p[5] or 0,
+				finished and finished.w or rawget(cb.iconFrame, "_width") or 0, finished and finished.h or rawget(cb.iconFrame, "_height") or 0)
 		end
 	end
 	return "no sample cast"
@@ -160,11 +162,11 @@ for _, kind in ipairs(KINDS) do
 	-- Edit Mode entries Layout draws differently from their saved size: the player's Frames Column bar saved 6 x 40 but
 	-- matching the player frame's width, which Layout draws wide while Unit Frames runs, and the target's Frames Plate
 	-- bar set to 6 x 40, taller than wide. With Unit Frames off they answer as with it on, and the preview draws the
-	-- sample icon each row changes; the Plate's size is tried at 3, as the half-scale pane can draw 5 and 6 alike.
+	-- sample icon each row changes.
 	local fixtures = {
 		player = { "player, frames column, cast bar saved 6 x 40 matching the player frame's width", "column",
 			{ width = 6, height = 40, matchWidth = true, extraWidth = 0, link = { width = "unitframes.player" } }, 8 },
-		target = { "target, frames plate, cast bar set to 6 x 40", "plate", { width = 6, height = 40 }, 3 },
+		target = { "target, frames plate, cast bar set to 6 x 40", "plate", { width = 6, height = 40 }, 5 },
 	}
 	local fixture = fixtures[kind]
 	if fixture then

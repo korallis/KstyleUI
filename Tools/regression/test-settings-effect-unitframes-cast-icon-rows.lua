@@ -23,8 +23,9 @@ local results, problems = U.SweepAll(Effect, {
 -- A cast bar too narrow for an icon the bar's height: the player's Frames Column cast bar, set to 20 x 40 in Edit Mode.
 -- Size 0 (the bar's height) draws the largest icon that fits beside the spell name there instead, as does any size past
 -- it, the way the bar's height caps a larger one, so every icon row shows and acts, Spell icon included, from Spell icon
--- off too. Spell icon size is tried at 8, since the cap holds 64 to the same icon as 0. At 9 wide only a 1-unit icon
--- fits beside its 7-unit gap, so 0, 8 and 64 all draw that one size: Spell icon size hides and changes nothing, while
+-- off too. Spell icon size is tried at 8, since the cap holds 64 to the same icon as 0. At 11 wide only a 3-unit icon,
+-- whose spell texture keeps one unit inside its border, fits beside its 7-unit gap, so 0, 8 and 64 all draw that one
+-- size: Spell icon size hides and changes nothing, while
 -- Spell icon and Icon on the right still act, and X and Y still show. At 6 wide, the element's narrowest, no size fits,
 -- so every icon row hides and none changes the screen.
 local function Narrow(width)
@@ -93,17 +94,17 @@ if KINDS[1] == "player" then
 		results[#results + 1] = result
 	end
 	do
-		local env, K = Narrow(9)(Effect.FreshSaved(NarrowProfile({ castbarIcon = true, castbarIconSize = 0 })))
+		local env, K = Narrow(11)(Effect.FreshSaved(NarrowProfile({ castbarIcon = true, castbarIconSize = 0 })))
 		U.EffectCast("player")(env)
 		env.RunTimers()
-		local label = "player, frames column cast bar 9 x 40, size 0, Spell icon on"
-		Expect(label .. ": the 1-unit icon draws", Icon(env), 1)
+		local label = "player, frames column cast bar 11 x 40, size 0, Spell icon on"
+		Expect(label .. ": the 3-unit icon draws", Icon(env), 3)
 		Expect(label .. ": the icon rows", RowState(K)({ "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }),
 			"castbarIcon shown, castbarIconSize hidden, castbarIconRight shown, castbarIconX shown, castbarIconY shown")
 		collectgarbage()
 	end
-	for _, result in ipairs(Effect.Exact({ boot = Narrow(9), resolved = true, module = "UnitFrames",
-		label = "player, frames column cast bar 9 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }), show = U.EffectCast("player"),
+	for _, result in ipairs(Effect.Exact({ boot = Narrow(11), resolved = true, module = "UnitFrames",
+		label = "player, frames column cast bar 11 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }), show = U.EffectCast("player"),
 		control = "player.castbarCaps", keys = { "player.castbarIcon", "player.castbarIconSize", "player.castbarIconRight" },
 		values = function(row, current, key) return key == "player.castbarIconSize" and { 8, 64 } or Effect.Values(row, current) end })) do
 		results[#results + 1] = result
