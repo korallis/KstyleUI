@@ -115,6 +115,29 @@ local function NumberSize(card)
 	return (select(2, Style.Font("number")))
 end
 
+local function AnchorShare(point, low, high)
+	if point:find(low) then
+		return 0
+	elseif point:find(high) then
+		return 1
+	end
+	return 0.5
+end
+
+local function SquareCentre(card, square)
+	local count = square:GetNumPoints()
+	if IsSecret(count) or count ~= 1 then
+		return nil
+	end
+	local point, relative, relativePoint, x, y = square:GetPoint(1)
+	local width, height = square:GetSize()
+	if IsSecret(relative) or relative ~= card or IsSecret(point) or IsSecret(relativePoint)
+		or not (Plain(x) and Plain(y) and Plain(width) and Plain(height)) then
+		return nil
+	end
+	return relativePoint, x + (0.5 - AnchorShare(point, "LEFT", "RIGHT")) * width, y + (0.5 - AnchorShare(point, "BOTTOM", "TOP")) * height
+end
+
 local function PaintCard(card)
 	local state = cards[card]
 	local earned = Parts.IsTexture(card.EarnedCheckmark) and card.EarnedCheckmark:IsShown() == true
@@ -127,10 +150,15 @@ local function PaintCard(card)
 		K.Widgets.Tint(state.gem, gemColor)
 	end
 	local gemSize = NumberSize(card) * GEM_EMS
-	if state.gemSize ~= gemSize then
-		state.gemSize = gemSize
+	local point, x, y = SquareCentre(card, state.gemAnchor)
+	if state.gemSize ~= gemSize or state.gemPoint ~= point or state.gemX ~= x or state.gemY ~= y then
+		state.gemSize, state.gemPoint, state.gemX, state.gemY = gemSize, point, x, y
 		K.Widgets.Size(state.gem, gemSize, gemSize)
-		K.Widgets.Point(state.gem, "CENTER", state.gemAnchor, "CENTER")
+		if point then
+			K.Widgets.Point(state.gem, "CENTER", card, point, x, y)
+		else
+			K.Widgets.Point(state.gem, "CENTER", state.gemAnchor, "CENTER")
+		end
 	end
 	if card.Level then
 		Ink(card.Level, earned and "plaqueFill" or "white")
