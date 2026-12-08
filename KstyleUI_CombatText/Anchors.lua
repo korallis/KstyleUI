@@ -239,25 +239,13 @@ function Anchors.Lookup(unit)
 	return nil
 end
 
-local function Binds(unit, wanted)
-	for _, emitter in ipairs(byUnit[unit] or {}) do
-		if wanted(emitter) then
+function Anchors.BindsKeptClear()
+	for _, emitter in ipairs(byUnit.target or {}) do
+		if Display.KeptClear(emitter) then
 			return true
 		end
 	end
 	return false
-end
-
-local function IsField(emitter)
-	return emitter == state.field
-end
-
-function Anchors.BindsKeptClear()
-	return Binds("target", Display.KeptClear)
-end
-
-function Anchors.BindsField()
-	return Binds("player", IsField)
 end
 
 function Anchors.Ready(emitter, unit)

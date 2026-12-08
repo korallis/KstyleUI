@@ -185,7 +185,7 @@ function Settings.Schema()
 		{
 			type = "toggle", key = "clearLanes", label = L["Keep combat text clear"],
 			help = L["In Medallions, places your numbers above the cast bars and target numbers above the debuffs."],
-			showWhen = function() return Medallions() and (ns.Anchors.BindsKeptClear() or ns.Anchors.BindsField()) end,
+			showWhen = Medallions,
 		},
 		{
 			type = "toggle", key = "clearLanesFrames", label = L["Keep combat text clear"],
