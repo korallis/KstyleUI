@@ -148,10 +148,59 @@ for _, f in ipairs(FORMS) do
 	NoErrors(env, K, what)
 end
 
+-- A4 at a size the focus takes: the bar shows, and on or beside it the number reads 66% or, where only that fits,
+-- 66, in a box at least as wide as its widest value (100% or 100) measures in its font and as tall as that font
+-- draws; on a plate the box stays inside the glass. Returns the first fault, or nil.
+local function WholeFault(env, view, what)
+	local g = view.geometry
+	if not (g.power and g.power.w > 0 and view.power:IsVisible()) then return what .. ": the power bar does not show" end
+	local shown = view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
+	if shown ~= "66%" and shown ~= "66" then return what .. ": the number reads " .. shown .. ", not 66% or 66" end
+	local path, size = view.powerText:GetFont()
+	local widest, box = shown == "66%" and "100%" or "100", W.LastCall(view.powerText, "SetSize")
+	local need = D.TextWidth(widest, path, size)
+	if box[1] + 1e-6 < need then return what .. ": the number's box is " .. box[1] .. " units wide where " .. widest .. " needs " .. need end
+	if box[2] + 1e-6 < size then return what .. ": the number's box is " .. box[2] .. " units tall for its " .. size .. "-unit font" end
+	local glass, rect = g.glass, g.powerText
+	if g.chrome and (rect.y < glass.y - 1e-6 or rect.y + rect.h > glass.y + glass.h + 1e-6) then
+		return what .. ": the number's box " .. rect.y .. " to " .. rect.y + rect.h .. " leaves the glass " .. glass.y .. " to " .. glass.y + glass.h
+	end
+end
+
+-- The sizes Codex's review r1 of PR #1163 found, all on staging too: a 120-unit slab gave 66% 11 units at 76 tall and
+-- hid it in a box with no width at 104; a full plate 200 by 64 units, between the 56 and 74 its full layout once
+-- left out, and Birg's plate 120 by 76 dropped the bar and the number; a 120-unit Frames plate gave 66% 8 units on its
+-- bar; a compact focus with its power font set to 6 drew the 11-unit text floor in a 9-unit box.
+do
+	local cases = {
+		{ f = FORMS[1], sizes = { { 120, 76 }, { 120, 104 } } },
+		{ f = FORMS[2], sizes = { { 120, 76 }, { 120, 104 } } },
+		{ f = FORMS[3], sizes = { { 120, 76 }, { 120, 104 } } },
+		{ f = FORMS[4], sizes = { { 200, 64 } } },
+		{ f = FORMS[5], sizes = { { 200, 64 }, { 120, 76 } } },
+		{ f = FORMS[7], sizes = { { 200, 64 }, { 120, 90 } } },
+		{ f = FORMS[8], sizes = { { 120, 30 } }, writes = { ["focus.fonts.power.size"] = 6 }, label = ", power font 6" },
+	}
+	local faults = {}
+	for _, case in ipairs(cases) do
+		local env, K, _, view = Build(case.f)
+		for key, value in pairs(case.writes or {}) do K.Options.Write("UnitFrames", key, value) end
+		Focus(env, MAGE)
+		for _, size in ipairs(case.sizes) do
+			K.Layout.Set("unitframes.focus", "width", size[1])
+			K.Layout.Set("unitframes.focus", "height", size[2])
+			env.RunTimers()
+			faults[#faults + 1] = WholeFault(env, view, case.f.name .. " " .. size[1] .. " by " .. size[2] .. " units" .. (case.label or ""))
+		end
+		NoErrors(env, K, case.f.name .. " at the review's sizes")
+	end
+	assert(#faults == 0, #faults .. " of the review's sizes fail:\n" .. table.concat(faults, "\n"))
+end
+
 -- A2 and A4 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a
--- 15-unit box 2.2 units past an 18-unit glass), is as tall as its font whenever the glass is, and sits beside the
--- name and health text. Below the kit's text floor the font draws at the floor while the layout sizes boxes from the
--- setting, as for every unit-frame text. Records the plate body heights it reached in bodies.
+-- 15-unit box 2.2 units past an 18-unit glass), is as tall as the font draws whenever the glass is, and sits beside
+-- the name and health text. Below the kit's text floor the font draws at the floor, and a box sized from the setting
+-- once gave a 6-unit power font's 11-unit text a 9-unit box. Records the plate body heights it reached in bodies.
 local function SweepCompact(style, room, bodies)
 	local writes = { ["focus.style"] = "plate" }
 	for key, value in pairs(room.writes) do writes[key] = value end
@@ -170,9 +219,7 @@ local function SweepCompact(style, room, bodies)
 			local shown = box and view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
 			assert(shown == "66%" or shown == "66", what .. ": the number reads 66% or 66, got " .. shown)
 			InsideGlass(g, what)
-			if size >= K.Scale.TEXT_FLOOR then
-				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
-			end
+			assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			BesideNumber(g, what)
 			HealthKeepsWidth(env, K, view, what)
 		end
@@ -265,9 +312,10 @@ end
 
 -- A4 at the focus's narrowest: a text the frame sizes to its box is hidden when its box has no width, because the
 -- client draws a text with no width whole. When the number took its full column, a 120- to 140-unit compact plate
--- gave the name no width, and shown at that width it drew the whole name over the health text. The slab's health text
--- and number still reach that state on a 120-unit slab, as on staging. The texts' own widths can be secret, so the check reads the box,
--- snapped to the pixel grid as the frame sizes it. The sweep must meet a box with no width.
+-- gave the name no width, and shown at that width it drew the whole name over the health text; a 120-unit slab gave
+-- its health text and number none until its medal stopped taking more than half its width. The texts' own widths can
+-- be secret, so the check reads the box, snapped to the pixel grid as the frame sizes it. The sweep now meets no box
+-- with no width, so a positive control gives the number one and sees it hidden.
 local SIZED = { plate = { "name", "healthText", "healthSub", "powerText", "levelText" }, slab = { "healthText", "powerText" } }
 local function NoUnboundedText(f, heights)
 	local env, K, _, view = Build(f)
@@ -302,14 +350,31 @@ for height = 24, 160, 2 do every[#every + 1] = height end
 local metPlate = NoUnboundedText({ name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, compactThenFull)
 	+ NoUnboundedText({ name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } }, compactThenFull)
 local metSlab = NoUnboundedText({ name = "Medallions fitted slab" }, every)
-assert(metSlab > 0, "the narrow sweep met boxes with no width on the slab (" .. metSlab .. "; " .. metPlate .. " on plates)")
+do
+	local env, K, ns, view = Build(FORMS[1])
+	Focus(env, MAGE)
+	local frame = ns.Geometry.Frame
+	ns.Geometry.Frame = function(...)
+		local g = frame(...)
+		if g.powerText then g.powerText.w = 0 end
+		return g
+	end
+	K.Layout.Set("unitframes.focus", "width", 150)
+	env.RunTimers()
+	ns.Geometry.Frame = frame
+	local box = view.geometry.powerText
+	assert(box and box.w == 0 and not view.powerText:IsShown(), "positive control: the number given a box with no width is hidden ("
+		.. metSlab .. " such boxes on the slab and " .. metPlate .. " on plates in the sweep)")
+	NoErrors(env, K, "a number box with no width")
+end
 
 -- A2 with the power bar above the health bar: on a plate the number's box stays inside the glass, and on a compact
 -- plate or a card, where the number always rides its bar, its centre lies on the bar. Built before the bars swapped, a compact
 -- plate's box ran 2 units above the glass and a 35-unit card's stayed behind with the health bar.
 local function NumberOverHealth(env, view, g, what)
 	local box, bar = g.powerText, g.power
-	assert(bar.y < g.health.y and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the bar sits above the health bar and the number shows")
+	local shown = view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
+	assert(bar.y < g.health.y and (shown == "66%" or shown == "66"), what .. ": the bar sits above the health bar and the number shows, reading " .. shown)
 	if g.chrome then InsideGlass(g, what) end
 	if g.compact or g.form == "card" then
 		local mid = box.y + box.h / 2
@@ -317,8 +382,8 @@ local function NumberOverHealth(env, view, g, what)
 	end
 end
 
--- Every height from 24 to 100 units. A full plate 56 to 74 units tall has no room for the mana row under its name and
--- track and drops the bar (to 76 on staging); every other height must show it.
+-- Every height from 24 to 100 units shows the bar. A full plate 56 to 74 units tall once had no room for the mana row
+-- under its name and track and dropped the bar and the number.
 for _, f in ipairs({ { style = "medallions", form = "plate" }, { style = "frames", form = "plate" }, { style = "frames", form = "column" } }) do
 	local env, K, _, view = Build({ frames = f.style == "frames", writes = { ["focus.style"] = f.form, ["focus.powerAbove"] = true } })
 	Focus(env, MAGE)
@@ -327,11 +392,8 @@ for _, f in ipairs({ { style = "medallions", form = "plate" }, { style = "frames
 		env.RunTimers()
 		local g = view.geometry
 		local what = f.style .. " " .. g.form .. " " .. height .. " units tall, power above health"
-		if g.power then
-			NumberOverHealth(env, view, g, what)
-		else
-			assert(g.form == "plate" and not g.compact and height >= 56 and height <= 74, what .. ": the power bar shows")
-		end
+		assert(g.power, what .. ": the power bar shows")
+		NumberOverHealth(env, view, g, what)
 	end
 	NoErrors(env, K, f.style .. " " .. f.form .. " power above health")
 end

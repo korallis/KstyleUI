@@ -797,6 +797,7 @@ function Settings.Snapshot(kind)
 	s.singleSlabLevel = m.singleSlabLevel ~= false
 	s.lineRank = m.lineRank ~= false
 	s.fittedSlabs = Settings.Fitted(kind)
+	s.powerChosen = d.power == false
 	s.textOptions = fonts.name.textFormat ~= "" or fonts.health.textFormat ~= "" or fonts.name.colorMode ~= "" or fonts.health.colorMode ~= ""
 	for key, default in pairs(d) do
 		if key ~= "fonts" and not LIVE[key] then

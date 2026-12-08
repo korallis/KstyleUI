@@ -19,6 +19,10 @@ local VALUE_EM = { current = 0.9, currentMax = 1.8, both = 1.8 }
 local FIT_EM = { auto = 2.8, percent = 2.8 }
 local BARE_EM = { auto = 1.8, percent = 1.8 }
 
+function Format.Measured(format)
+	return FIT_EM[format] ~= nil
+end
+
 function Format.FitWidth(format, size, bare)
 	local em = (bare and BARE_EM or FIT_EM)[format]
 	return em and ceil(em * size) or Format.ColumnWidth(format, size)

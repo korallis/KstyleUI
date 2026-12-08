@@ -67,6 +67,34 @@ local function TextH(size)
 	return size + NAME_EXTRA
 end
 
+local function NumberWidths(s, scale)
+	local size = DrawnSize(s, "power", scale)
+	local bare = Format.FitWidth(s.powerText, size, true)
+	return s.powerPercentSign and Format.FitWidth(s.powerText, size) or bare, bare
+end
+
+local function NumberColumn(s, scale, beside, most)
+	local signed, bare = NumberWidths(s, scale)
+	if beside >= signed then return signed, false end
+	if most >= bare then return bare, true end
+	return 0, false
+end
+
+local function NumberSpot(s, scale, near, far)
+	local own = near[1]
+	if not Format.Measured(s.powerText) then return own, false, own.w end
+	local signed, bare = NumberWidths(s, scale)
+	for _, need in ipairs({ signed, bare }) do
+		for _, spot in ipairs(near) do
+			if spot.w >= need then return spot, need < signed, need end
+		end
+	end
+	for _, spot in ipairs(far or {}) do
+		if spot.w >= bare then return spot, true, bare end
+	end
+	return own, own.w < signed, own.w
+end
+
 local function Column(s, format, size, room)
 	return min(Format.ColumnWidth(format or "none", size, s.healthDecimal, s.healthValues), max(0, floor(room * (s.healthValues and VALUES_SHARE or MAX_COLUMN_SHARE))))
 end
@@ -173,6 +201,7 @@ local function Full(out, s, scale, height)
 	end
 	local nameNeed = powerH > 0 and nameH > 0 and ceil(nameSize * GLYPH_SHARE) or nameH
 	if rowH > 0 and Need(PAD_TOP, ROW_GAP, nameNeed, rowH) > room then
+		if powerH > 0 and s.powerChosen then return false end
 		rowH = 0
 	end
 	if nameH > 0 and Need(PAD_TOP, ROW_GAP, nameH, rowH) > room then
@@ -201,13 +230,28 @@ local function Full(out, s, scale, height)
 		local rest = max(0, right - left)
 		local half = max(0, (rest - TEXT_GAP) / 2)
 		local detailSize = healthSize * DETAIL_SHARE
-		local besideBar = powerText and not (detail and half < ROW_DETAIL_EM * detailSize)
-		if detail then
-			local w = besideBar and half or rest
-			out.healthSub = TextRow(right - w, w, rowY, rowH, detailSize, height)
+		local detailMin = ROW_DETAIL_EM * detailSize
+		local detailW = detail and rest or 0
+		if powerText then
+			local bar = out.power
+			local sharing = (not detail or half >= detailMin) and { x = left, w = detail and half or rest }
+			local lane = { x = bar.x + TEXT_GAP, w = max(0, bar.w - 2 * TEXT_GAP) }
+			local onBar = { x = bar.x + TEXT_GAP, w = max(0, bar.w - TEXT_GAP) }
+			local alone = { x = left, w = rest }
+			local whole = { x = bar.x + TEXT_GAP, w = max(0, right - bar.x - TEXT_GAP) }
+			local spot, bare, need = NumberSpot(s, scale, { sharing or lane, onBar }, { alone, whole })
+			out.numberSpot, out.powerBare = spot, bare
+			if spot == sharing and detail then
+				detailW = half
+			elseif spot == alone and detail then
+				local remaining = rest - need - TEXT_GAP
+				detailW = remaining >= detailMin and remaining or 0
+			elseif spot == whole then
+				detailW = 0
+			end
 		end
-		if besideBar then
-			out.powerText = TextRow(left, detail and half or rest, rowY, rowH, powerSize, height)
+		if detailW > 0 then
+			out.healthSub = TextRow(right - detailW, detailW, rowY, rowH, detailSize, height)
 		end
 		y = rowY - gap
 	end
@@ -225,7 +269,7 @@ local function Full(out, s, scale, height)
 	end
 	local trackW = iw
 	if healthText then
-		local col = Column(s, Format.Shown(s.healthText, detail and rowH > 0), healthSize, iw)
+		local col = Column(s, Format.Shown(s.healthText, out.healthSub ~= nil), healthSize, iw)
 		if shape.textShare then
 			col = max(col, floor(iw * shape.textShare))
 		end
@@ -240,6 +284,7 @@ local function Full(out, s, scale, height)
 	if rowH > 0 and gap >= LINE_GAP + 1 then
 		out.trackLine = Rect(ix, y + LINE_GAP, iw, 1)
 	end
+	return true
 end
 
 local function BarNumber(s)
@@ -247,24 +292,16 @@ local function BarNumber(s)
 	return s.power and format ~= "none" and format ~= "legacy"
 end
 
-local function NumberBox(out, s, scale, x, w)
-	local power, glass = out.power, out.glass
-	local h = max(power.h, TextH(Size(s, "power", scale)))
-	local y = power.y + (power.h - h) / 2
+local function NumberBox(out, s, scale, spot)
+	local power, glass, size = out.power, out.glass, DrawnSize(s, "power", scale)
+	local on = spot.row or power
+	local h = spot.row and max(on.h, size) or max(on.h, TextH(Size(s, "power", scale)), size)
+	local y = on.y + (on.h - h) / 2
 	if out.chrome and power.y >= glass.y and power.y + power.h <= glass.y + glass.h then
 		h = min(h, glass.h)
 		y = max(glass.y, min(y, glass.y + glass.h - h))
 	end
-	return Rect(x, y, w, h)
-end
-
-local function NumberColumn(s, scale, beside, most)
-	local size = DrawnSize(s, "power", scale)
-	local bare = Format.FitWidth(s.powerText, size, true)
-	local signed = s.powerPercentSign and Format.FitWidth(s.powerText, size) or bare
-	if beside >= signed then return signed, false end
-	if most >= bare then return bare, true end
-	return 0, false
+	return Rect(spot.x, y, spot.w, h)
 end
 
 local function Compact(out, s, scale, left, right, height)
@@ -282,10 +319,11 @@ local function Compact(out, s, scale, left, right, height)
 			local healthCost = healthW > 0 and healthW + GAP or 0
 			local nameCost = s.name and min(span - healthCost, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) + GAP or 0
 			local room = span - nameCost
-			out.numberW, out.powerBare = NumberColumn(s, scale, room - healthCost, room)
-			if out.numberW > 0 then
-				textRight = textRight - out.numberW - GAP
-				healthW = min(healthW, max(0, room - out.numberW - GAP))
+			local numberW, bare = NumberColumn(s, scale, room - healthCost, room)
+			out.numberSpot, out.powerBare = numberW > 0 and { x = ix + iw - COMPACT_PAD - numberW, w = numberW }, bare
+			if numberW > 0 then
+				textRight = textRight - numberW - GAP
+				healthW = min(healthW, max(0, room - numberW - GAP))
 			end
 		end
 	end
@@ -641,7 +679,7 @@ local SLAB = {
 	targettarget = { h = 34, bar = 14 },
 	focustarget = { h = 34, bar = 14 },
 }
-local SLAB_PAD = { top = 5, outer = 9, inner = 6, centre = 2, power = 5, powerGap = 2, nameGap = 2, powerNameGap = 2, auraGap = 16, nameShare = 0.7, levelGap = 6, levelEm = 1.9, valuePad = 7 }
+local SLAB_PAD = { top = 5, outer = 9, inner = 6, centre = 2, power = 5, powerGap = 2, nameGap = 2, powerNameGap = 2, auraGap = 16, nameShare = 0.7, levelGap = 6, levelEm = 1.9, valuePad = 7, edgeShare = 0.5 }
 local SLAB_FIT = { top = 6.5, cap = 10.5, tuck = 4, powerGap = 3, trim = 2.5, textPad = 6, socket = 3, across = math.cos(math.rad(30)), rise = 0.5 }
 Geometry.SLAB, Geometry.SLAB_PAD, Geometry.SLAB_FIT = SLAB, SLAB_PAD, SLAB_FIT
 
@@ -659,8 +697,14 @@ local function SlabFrame(out, s, width, height, scale)
 		return
 	end
 	local fit = s.fittedSlabs and SLAB_FIT
+	local edge = fit and SLAB_PAD.centre + spec.d / 2 + fit.cap + fit.textPad + SLAB_PAD.valuePad or spec.d / 2 + SLAB_PAD.inner + SLAB_PAD.outer
+	local wide, oy = width * SLAB_PAD.edgeShare / edge, 0
+	if wide < k then
+		k, oy = wide, (height - spec.h * wide) / 2
+		top, barH = oy + SLAB_PAD.top * k, spec.bar * k
+	end
 	if fit then
-		top, barH = fit.top * k, (spec.bar - (s.power and fit.trim or 0)) * k
+		top, barH = oy + fit.top * k, (spec.bar - (s.power and fit.trim or 0)) * k
 	end
 	local d = spec.d * k
 	local right = spec.side == "RIGHT"
@@ -696,16 +740,33 @@ local function SlabFrame(out, s, width, height, scale)
 	end
 	local extra = powerText or spec.extra == "health" and s.healthText == "both"
 	local room = extra and floor(tw * SLAB_PAD.nameShare) or tw + (fit and 0 or outer)
+	local extraW = max(0, tw - room - TEXT_GAP)
+	if powerText then
+		local bar, row = out.power, Rect(tx, y, tw, rowH)
+		local most = tw - (s.name and NAME_SHOWN_EM * DrawnSize(s, "name", scale) or 0) - TEXT_GAP
+		local columnW = NumberColumn(s, scale, most, most)
+		local barX = right and bar.x + TEXT_GAP or tx
+		local own = { x = right and tx or tx + tw - extraW, w = extraW, row = row }
+		local column = { x = right and tx or tx + tw - columnW, w = columnW, row = row }
+		local onBar = { x = barX, w = max(0, (right and tx + tw or bar.x + bar.w - TEXT_GAP) - barX) }
+		local spot
+		spot, out.powerBare = NumberSpot(s, scale, { own, column }, { onBar })
+		out.numberSpot = spot
+		if spot == column then
+			extraW, room = columnW, tw - columnW - TEXT_GAP
+		elseif spot == onBar then
+			extraW, room = 0, tw + (fit and 0 or outer)
+		end
+	end
 	if s.name then
 		out.name = Rect(right and tx + tw - room or tx, y, room, rowH)
 		out.nameAuto, out.levelGap = true, SLAB_PAD.levelGap
 		out.nameRoom = s.singleSlabLevel and room or max(0, room - ceil(SLAB_PAD.levelEm * Size(s, "level", scale)) - SLAB_PAD.levelGap)
 	end
-	local extraW = max(0, tw - room - TEXT_GAP)
 	local extraX = right and tx or tx + tw - extraW
-	if extra then
-		out[powerText and "powerText" or "healthSub"] = Rect(extraX, y, extraW, rowH)
-	elseif spec.extra == "caption" then
+	if extra and not powerText then
+		out.healthSub = Rect(extraX, y, extraW, rowH)
+	elseif not extra and spec.extra == "caption" then
 		out.caption = Rect(extraX, y, extraW, rowH)
 	end
 	if (s.rowsAbove or s.auras) and s.auraPosition == "ABOVE" then
@@ -713,7 +774,7 @@ local function SlabFrame(out, s, width, height, scale)
 		out.aura = { outer = true, right = s.rowsAbove and right, x = x, y = out.medal.y - 8 }
 	elseif s.auras and s.auraPosition == "SIDE" then
 		local line = s.auraColumns * s.auraSize + (s.auraColumns - 1) * s.auraSpacing
-		out.aura = Rect(right and left + barW - line or left, -(s.auraSize + SLAB_PAD.auraGap), 0, 0)
+		out.aura = Rect(right and left + barW - line or left, oy - (s.auraSize + SLAB_PAD.auraGap), 0, 0)
 	end
 end
 
@@ -827,14 +888,13 @@ local function Marker(out, s)
 end
 
 local function PowerLane(out, s, scale)
-	if out.form == "line" or out.powerText or not (out.power and BarNumber(s)) then return end
-	local power = out.power
-	local x, w = power.x + TEXT_GAP, max(0, power.w - 2 * TEXT_GAP)
-	if out.numberW then
-		if out.numberW <= 0 then return end
-		x, w = power.x + power.w - COMPACT_PAD - out.numberW, out.numberW
+	local spot, power = out.numberSpot, out.power
+	out.numberSpot = nil
+	if out.form == "line" or not (power and BarNumber(s)) then return end
+	if spot == nil then
+		spot, out.powerBare = NumberSpot(s, scale, { { x = power.x + TEXT_GAP, w = max(0, power.w - 2 * TEXT_GAP) } })
 	end
-	out.powerText = NumberBox(out, s, scale, x, w)
+	if spot then out.powerText = NumberBox(out, s, scale, spot) end
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
@@ -880,6 +940,19 @@ local function Detached(s, width, height, scale)
 	return out
 end
 
+local function Plate(s, width, height, scale, compact)
+	local out = { compact = compact, form = "plate", chrome = true }
+	local left, right = Portrait(out, s, width, height)
+	out.panel = Rect(left, 0, right - left, height)
+	out.glass = Glass(out, s, width, height)
+	if compact then
+		Compact(out, s, scale, left, right, height)
+		return out
+	end
+	Badge(out, s)
+	return Full(out, s, scale, height) and out or nil
+end
+
 function Geometry.Frame(s, width, height, fontScale)
 	local scale = fontScale or 1
 	if s.power and (s.powerDetach or "") ~= "" and not Settings.MEDAL[s.form] then
@@ -896,16 +969,7 @@ function Geometry.Frame(s, width, height, fontScale)
 		Marker(out, s)
 		return out
 	end
-	local out = { compact = height < FULL_MIN_HEIGHT, form = "plate", chrome = true }
-	local left, right = Portrait(out, s, width, height)
-	out.panel = Rect(left, 0, right - left, height)
-	out.glass = Glass(out, s, width, height)
-	if out.compact then
-		Compact(out, s, scale, left, right, height)
-	else
-		Badge(out, s)
-		Full(out, s, scale, height)
-	end
+	local out = Plate(s, width, height, scale, height < FULL_MIN_HEIGHT) or Plate(s, width, height, scale, true)
 	PowerAbove(out, s)
 	PowerLane(out, s, scale)
 	Marker(out, s)
