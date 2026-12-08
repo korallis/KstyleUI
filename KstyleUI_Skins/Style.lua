@@ -448,14 +448,9 @@ local function ShowsFont(text, font)
 end
 
 local function GiveBackLabel(text, font)
-	if type(font) ~= "table" then
-		return true
+	if type(font) == "table" and not ShowsFont(text, font) then
+		text:SetFontObject(font)
 	end
-	if ShowsFont(text, font) then
-		return true
-	end
-	text:SetFontObject(font)
-	return ShowsFont(text, font)
 end
 
 local function ButtonOf(text)
@@ -513,7 +508,7 @@ local function GiveBackStateFonts(held)
 	done = SettleStale(held) and done
 	if type(text) == "table" then
 		painted[text] = false
-		done = GiveBackLabel(text, SettledFont(held, ShownState(text, held))) and done
+		GiveBackLabel(text, SettledFont(held, ShownState(text, held)))
 	end
 	return done
 end
