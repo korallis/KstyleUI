@@ -441,7 +441,7 @@ end
 -- 227 to 244 at 9dc84f0), so the thumb shows while its scroll bar stays open.
 do
 	local thumb
-	local env, K, frame, B = Open("medallions", { before = function(e)
+	local env, _, frame, B = Open("medallions", { before = function(e)
 		thumb = e.LegacySystemFrame.ChallengesPage.CategoryList.ScrollBar.Thumb
 		thumb:Hide()
 	end })
@@ -543,7 +543,7 @@ end
 -- Positive control: with the skin on, the same walk anchors the skin's textures laid out on hidden pages again, so the
 -- counter above sees the writes it says did not happen.
 do
-	local env, K, frame, B = Open("medallions")
+	local env, _, frame, B = Open("medallions")
 	local anchors = CountAnchors(B, frame)
 	SelectPage(env, frame, frame.TreePage)
 	SelectPage(env, frame, frame.ChallengesPage)
