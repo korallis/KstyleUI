@@ -60,7 +60,7 @@ local function Size(s, element, scale)
 end
 
 local function DrawnSize(s, element, scale)
-	return max(Size(s, element, scale), TEXT_FLOOR)
+	return max(Size(s, element, scale), s.textFloor or TEXT_FLOOR)
 end
 
 local function TextH(size)

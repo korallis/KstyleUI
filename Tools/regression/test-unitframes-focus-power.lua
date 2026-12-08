@@ -170,7 +170,9 @@ end
 -- The sizes Codex's review r1 of PR #1163 found, all on staging too: a 120-unit slab gave 66% 11 units at 76 tall and
 -- hid it in a box with no width at 104; a full plate 200 by 64 units, between the 56 and 74 its full layout once
 -- left out, and Birg's plate 120 by 76 dropped the bar and the number; a 120-unit Frames plate gave 66% 8 units on its
--- bar; a compact focus with its power font set to 6 drew the 11-unit text floor in a 9-unit box.
+-- bar; a compact focus with its power font set to 6 drew the 11-unit text floor in a 9-unit box. The text floor is
+-- 11 pixels, not 11 units: at a UI scale under 1 it spans more units, and a box sized to a constant 11 units was a
+-- pixel shorter than the text (the 1080 render drew an 11-pixel 66 in a 10-pixel box).
 do
 	local cases = {
 		{ f = FORMS[1], sizes = { { 120, 76 }, { 120, 104 } } },
@@ -180,11 +182,13 @@ do
 		{ f = FORMS[5], sizes = { { 200, 64 }, { 120, 76 } } },
 		{ f = FORMS[7], sizes = { { 200, 64 }, { 120, 90 } } },
 		{ f = FORMS[8], sizes = { { 120, 30 } }, writes = { ["focus.fonts.power.size"] = 6 }, label = ", power font 6" },
+		{ f = FORMS[8], sizes = { { 120, 30 } }, writes = { ["focus.fonts.power.size"] = 6 }, userScale = 0.9, label = ", power font 6, UI scale 0.9" },
 	}
 	local faults = {}
 	for _, case in ipairs(cases) do
 		local env, K, _, view = Build(case.f)
 		for key, value in pairs(case.writes or {}) do K.Options.Write("UnitFrames", key, value) end
+		if case.userScale then K.Scale.SetUserScale(case.userScale) end
 		Focus(env, MAGE)
 		for _, size in ipairs(case.sizes) do
 			K.Layout.Set("unitframes.focus", "width", size[1])
@@ -195,6 +199,11 @@ do
 		NoErrors(env, K, case.f.name .. " at the review's sizes")
 	end
 	assert(#faults == 0, #faults .. " of the review's sizes fail:\n" .. table.concat(faults, "\n"))
+	local env, K, _, view = Build(FORMS[8])
+	K.Scale.SetUserScale(0.9)
+	env.RunTimers()
+	assert(K.Scale.TextFloor() * K.Scale.Pixel(1) / K.Widgets.ScaleFactor(view.powerText) > K.Scale.TEXT_FLOOR + 0.5,
+		"positive control: at UI scale 0.9 the text floor spans more than 11 units")
 end
 
 -- A2 and A4 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a

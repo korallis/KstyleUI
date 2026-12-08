@@ -809,6 +809,7 @@ function Style.Layout(view, s, width, height)
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
+	s.textFloor = Widgets.FontSize(view.powerText, 0)
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil
 	if barH > 0 then
