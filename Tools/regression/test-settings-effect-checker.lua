@@ -1,6 +1,26 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, or the countdown of a cooldown that does not run, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, or a mask over a hidden texture, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
+
+-- AddonMade(make, ...) -> make(...) called from a chunk named as an addon file, so the stub records the frame make
+-- returns as the addon's (STUB_FRAME_ORIGINS, which the checker sets), as when the addon's own code makes it. make is a
+-- wrapper the chunk calls as CreateFrame, as a test env's wrapper is called.
+local AddonMade = assert(loadstring("return function(CreateFrame, ...) local frame = CreateFrame(...) return frame end",
+	"@KstyleUI_Probe/Probe.lua"))()
+-- AddonLaid(frame, ...) -> frame:CreateTexture(...) called from a chunk named as an addon file, so the stub records the
+-- texture as the addon's, as when the addon's own code lays it.
+local AddonLaid = assert(loadstring("return function(frame, ...) local texture = frame:CreateTexture(...) return texture end",
+	"@KstyleUI_Probe/Probe.lua"))()
+-- Wrapped(env) -> a wrapper around env.CreateFrame, and TailWrapped(env) one that tail-calls it: the stub looks past both.
+local function Wrapped(env)
+	return function(...)
+		local frame = env.CreateFrame(...)
+		return frame
+	end
+end
+local function TailWrapped(env)
+	return function(...) return env.CreateFrame(...) end
+end
 
 -- Drawn(dress) -> the resolved snapshot of a load with one box on screen and, when dress is given, an unnamed holder
 -- over it that dress(env, holder) fills.
@@ -110,14 +130,19 @@ local function Countdown(hide, size)
 		timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
 	end
 end
--- Hung(x, colour, anchor) dresses a holder with an anchor at x, an empty frame or a font string that holds no text in
--- colour, and a visible text hung from it: moving the anchor moves what the player sees, recolouring a blank one does not.
+-- Hung(x, colour, anchor) dresses a holder with an anchor at x, an empty frame ("frame"), a frame at alpha 0 ("faded")
+-- or a font string that holds no text in colour, and a visible text hung from it: moving the anchor moves what the
+-- player sees, recolouring a blank one does not.
 local function Hung(x, colour, anchor)
 	return function(env, holder)
 		local base
-		if anchor == "frame" then
+		if anchor == "frame" or anchor == "faded" then
 			base = env.CreateFrame("Frame", nil, holder)
 			base:SetSize(10, 10)
+			if anchor == "faded" then
+				base:SetAlpha(0)
+				base:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1)
+			end
 		else
 			base = holder:CreateFontString(nil, "ARTWORK")
 			base:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
@@ -150,7 +175,53 @@ local function Restarted(timer)
 	timer:Clear()
 	timer:SetCooldown(90, 30)
 end
+-- Unplaced(made, tint) dresses a holder with an unnamed frame with no anchor that made(env, holder) makes, laid with a
+-- texture in tint: the game draws it only when it stands in for a frame the game places.
+local function Unplaced(made, tint)
+	return function(env, holder)
+		local frame = made(env, holder)
+		frame:SetSize(20, 20)
+		local fill = frame:CreateTexture(nil, "ARTWORK")
+		fill:SetAllPoints(frame)
+		fill:SetColorTexture(tint, tint, tint, 1)
+	end
+end
+local function ByAddon(env, holder) return AddonMade(Wrapped(env), "Frame", nil, holder) end
+local function ByAddonTail(env, holder) return AddonMade(TailWrapped(env), "Frame", nil, holder) end
+local function ByEnv(env, holder) return env.CreateFrame("Frame", nil, holder) end
+-- Stray(laid, tint) dresses a holder with a texture laid by laid(holder) and given no anchor of its own, in tint: the
+-- game gives it no rect when the addon laid it, while one a test env lays stands in for a texture Blizzard's XML places.
+local function Stray(laid, tint)
+	return function(_, holder)
+		local texture = laid(holder)
+		texture:SetSize(10, 10)
+		texture:SetColorTexture(tint, tint, tint, 1)
+	end
+end
+local function LaidByAddon(holder) return AddonLaid(holder, nil, "ARTWORK") end
+local function LaidByEnv(holder) return holder:CreateTexture(nil, "ARTWORK") end
+-- Masked(shown, path) dresses a holder with a texture, shown or hidden, under a mask drawn from path: a mask draws only
+-- through a shown texture it masks.
+local function Masked(shown, path)
+	return function(_, holder)
+		local texture = holder:CreateTexture(nil, "ARTWORK")
+		texture:SetAllPoints(holder)
+		texture:SetColorTexture(1, 1, 1, 1)
+		local mask = holder:CreateMaskTexture()
+		mask:SetAllPoints(texture)
+		mask:SetTexture(path)
+		texture:AddMaskTexture(mask)
+		texture:SetShown(shown)
+	end
+end
 local PAIRS = {
+	{ "a texture the addon laid with no anchor, recoloured", Stray(LaidByAddon, 0.5), Stray(LaidByAddon, 1), false },
+	{ "a texture a test env laid with no anchor, recoloured", Stray(LaidByEnv, 0.5), Stray(LaidByEnv, 1), true },
+	{ "a mask over a hidden texture, redrawn", Masked(false, "Dot.png"), Masked(false, "Ring.png"), false },
+	{ "a mask over a shown texture, redrawn", Masked(true, "Dot.png"), Masked(true, "Ring.png"), true },
+	{ "an unplaced frame the addon made, recoloured", Unplaced(ByAddon, 0.5), Unplaced(ByAddon, 1), false },
+	{ "an unplaced frame the addon made through a tail call, recoloured", Unplaced(ByAddonTail, 0.5), Unplaced(ByAddonTail, 1), false },
+	{ "an unanchored stand-in a test env made, recoloured", Unplaced(ByEnv, 0.5), Unplaced(ByEnv, 1), true },
 	{ "the countdown of a cooldown never set, in a larger font", Idle(Never, 20), Idle(Never, 12), false },
 	{ "the countdown of a cooldown set to duration 0, in a larger font", Idle(Zero, 20), Idle(Zero, 12), false },
 	{ "the countdown of a cooldown that has ended, in a larger font", Idle(Ended, 20), Idle(Ended, 12), false },
@@ -158,6 +229,7 @@ local PAIRS = {
 	{ "the countdown of a cooldown cleared and set again, in a larger font", Idle(Restarted, 20), Idle(Restarted, 12), true },
 	{ "a blank label a shown text hangs from, moved", Hung(20, 1), Hung(0, 1), true },
 	{ "an empty frame a shown text hangs from, moved", Hung(20, 1, "frame"), Hung(0, 1, "frame"), true },
+	{ "a frame at alpha 0 a shown text hangs from, moved", Hung(20, 1, "faded"), Hung(0, 1, "faded"), true },
 	{ "a blank label a shown text hangs from, recoloured", Hung(0, 0.5), Hung(0, 1), false },
 	{ "a tile set back to alpha 1", Tile(1), Tile(nil), false },
 	{ "a tile at alpha 0.5", Tile(0.5), Tile(nil), true },
@@ -179,18 +251,32 @@ end
 -- recolours a box the player sees, so each judgement reaches the screen.
 local PROBE = "EffectProbe"
 
--- Probe(filled) -> a boot(saved) for a module whose blankSize row sizes a label's font, whose holderOffset row moves
--- an unnamed holder and whose countdownSize row sizes a cooldown's countdown numbers; filled gives the label text, the
--- holder a texture and the cooldown a running cooldown, where the empty probe's was cleared.
+-- Probe(filled) -> a boot(saved) for a module whose rows each change one piece: blankSize a label's font, holderOffset
+-- an unnamed holder's place, countdownSize a cooldown's countdown font, fadedSize a text's font, shadeSize the font of
+-- a text inside a frame, looseSize an unnamed frame's size, looseTint that frame's texture, looseText the font of a
+-- text in a child frame laid over it, strayTint a texture laid on the box, and quietSize another cooldown's countdown
+-- font. In the empty probe none of them
+-- draws: the label holds no text, the holder nothing, the first cooldown was cleared, the text and the frame are at
+-- alpha 0, the unnamed frame has no anchor, so neither it nor anything placed on it gets a rect, the texture the addon
+-- laid has no anchor of its own, and the other cooldown hides its numbers. filled makes each one draw.
 local function Probe(filled)
 	return function(saved)
 		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
-		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0, countdownSize = 12 })
+		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0, countdownSize = 12, fadedSize = 12,
+			shadeSize = 12, looseSize = 20, looseTint = 0.5, looseText = 12, strayTint = 0.5,
+			quietSize = 12 })
 		K.Options.Register(PROBE, {
 			{ type = "slider", key = "tint", label = "Tint", help = "Box tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "blankSize", label = "Label size", help = "Label font size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "holderOffset", label = "Holder offset", help = "Holder offset.", min = -20, max = 20, step = 1 },
 			{ type = "slider", key = "countdownSize", label = "Countdown size", help = "Countdown size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "fadedSize", label = "Faded size", help = "Faded text size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "shadeSize", label = "Shade size", help = "Shaded text size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "looseSize", label = "Loose size", help = "Loose frame size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "looseTint", label = "Loose tint", help = "Loose frame tint.", min = 0, max = 1, step = 0.1 },
+			{ type = "slider", key = "looseText", label = "Loose text", help = "Loose text size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "strayTint", label = "Stray tint", help = "Stray texture tint.", min = 0, max = 1, step = 0.1 },
+			{ type = "slider", key = "quietSize", label = "Quiet size", help = "Quiet countdown size.", min = 8, max = 30, step = 1 },
 		})
 		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
 		box:SetSize(100, 100)
@@ -206,6 +292,29 @@ local function Probe(filled)
 		timer:SetAllPoints(box)
 		timer:SetCooldown(1, 30)
 		if not filled then timer:Clear() end
+		local faded = box:CreateFontString(nil, "OVERLAY")
+		faded:SetPoint("BOTTOM", box, "BOTTOM", 0, 4)
+		if not filled then faded:SetAlpha(0) end
+		local shade = env.CreateFrame("Frame", nil, box)
+		shade:SetAllPoints(box)
+		if not filled then shade:SetAlpha(0) end
+		local shaded = shade:CreateFontString(nil, "OVERLAY")
+		shaded:SetPoint("LEFT", shade, "LEFT", 4, 0)
+		local loose = AddonMade(Wrapped(env), "Frame", nil, box)
+		local looseFill = loose:CreateTexture(nil, "ARTWORK")
+		looseFill:SetAllPoints(loose)
+		if filled then loose:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2) end
+		local inner = env.CreateFrame("Frame", nil, loose)
+		inner:SetAllPoints(loose)
+		local innerText = inner:CreateFontString(nil, "OVERLAY")
+		innerText:SetPoint("CENTER", inner, "CENTER")
+		local stray = AddonLaid(box, nil, "ARTWORK")
+		if filled then stray:SetPoint("TOPRIGHT", box, "TOPRIGHT", -2, -2) end
+		stray:SetSize(10, 10)
+		local quiet = env.CreateFrame("Cooldown", nil, box)
+		quiet:SetAllPoints(box)
+		quiet:SetCooldown(1, 30)
+		quiet:SetHideCountdownNumbers(not filled)
 		local function Apply()
 			local values = K.Store.Module(PROBE)
 			fill:SetColorTexture(values.tint, values.tint, values.tint, 1)
@@ -214,6 +323,16 @@ local function Probe(filled)
 			holder:ClearAllPoints()
 			holder:SetPoint("BOTTOM", box, "BOTTOM", values.holderOffset, 0)
 			timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", values.countdownSize, "OUTLINE")
+			faded:SetFont("Fonts\\FRIZQT__.TTF", values.fadedSize, "")
+			faded:SetText("Faded")
+			shaded:SetFont("Fonts\\FRIZQT__.TTF", values.shadeSize, "")
+			shaded:SetText("Shaded")
+			loose:SetSize(values.looseSize, values.looseSize)
+			looseFill:SetColorTexture(0, values.looseTint, 0, 1)
+			innerText:SetFont("Fonts\\FRIZQT__.TTF", values.looseText, "")
+			innerText:SetText("Loose")
+			stray:SetColorTexture(values.strayTint, 0, 0, 1)
+			quiet:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", values.quietSize, "OUTLINE")
 		end
 		K.Callbacks.Register("SettingChanged", PROBE, function(_, module) if module == PROBE then Apply() end end)
 		Apply()
@@ -222,17 +341,19 @@ local function Probe(filled)
 	end
 end
 
+local PROBE_KEYS = { "blankSize", "holderOffset", "countdownSize", "fadedSize", "shadeSize", "looseSize", "looseTint",
+	"looseText", "strayTint", "quietSize" }
 local judged = 0
 for _, resolved in ipairs({ false, true }) do
 	for _, filled in ipairs({ false, true }) do
 		local label = (filled and "filled" or "empty") .. " probe, resolved=" .. tostring(resolved)
 		local result = Effect.Judge({ module = PROBE, label = label, boot = Probe(filled), resolved = resolved or nil,
-			control = "tint", keys = { "blankSize", "holderOffset", "countdownSize" } })
+			control = "tint", keys = PROBE_KEYS })
 		judged = judged + 1
 		if not (result.control and result.control.acts) then
 			problems[#problems + 1] = label .. ": the visible tint control does not act"
 		end
-		for _, key in ipairs({ "blankSize", "holderOffset", "countdownSize" }) do
+		for _, key in ipairs(PROBE_KEYS) do
 			local verdict = result.keys[key]
 			if not verdict then
 				problems[#problems + 1] = label .. ": " .. key .. " was not judged"
