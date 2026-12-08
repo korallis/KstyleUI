@@ -1070,12 +1070,13 @@ CastRows = function(schema, kind)
 		help = L["Adds who the spell is cast on after its name, when the game shows it."] }, named)
 	local function targeted(s) return named(s) and s.castbarTarget == true and not ns.CastBars.Lined(kind) end
 	local function apart(s) return targeted(s) and (s.castbarTargetPlace or "") ~= "" end
+	local function ownText(s) return apart(s) and not ns.CastBars.ReadsCaster(kind) end
 	schema[#schema + 1] = Row(kind, { type = "dropdown", key = "castbarTargetPlace", label = L["Spell target place"], options = CHOICES.targetPlace,
 		help = L["After the spell name, or its own text on one half of the name's line."] }, targeted)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "castbarTargetSize", label = L["Spell target size"], min = 0, max = FONT_SIZE_MAX, step = 1,
 		help = L["The spell target's text size. 0 matches the spell name."],
-		shown = function(value) return value == 0 and math.floor(Settings.FontSize(kind, "cast") / K.Theme.FontScale() + 0.5) or value end }, apart)
-	schema[#schema + 1] = Row(kind, { type = "color", key = "castbarTargetColor", label = L["Spell target colour"], help = L["The spell target's text colour."] }, apart)
+		shown = function(value) return value == 0 and math.floor(Settings.FontSize(kind, "cast") / K.Theme.FontScale() + 0.5) or value end }, ownText)
+	schema[#schema + 1] = Row(kind, { type = "color", key = "castbarTargetColor", label = L["Spell target colour"], help = L["The spell target's text colour."] }, ownText)
 	Nudges(schema, kind, "castbarTarget", L["Spell target"], apart)
 	if kind ~= "player" then
 		schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarImportant", label = L["Important cast outline"],

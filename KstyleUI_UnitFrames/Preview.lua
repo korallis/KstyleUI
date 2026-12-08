@@ -303,7 +303,7 @@ local function PaintCast(frame, view, kind, height)
 	local merge = player and Settings.Value(kind, "castbarCraftBar")
 	if player and (merge or Settings.Value(kind, "castbarCraft")) then name, cb.batch = name .. " (" .. CAST_CRAFTS .. ")", GetTime() + CAST_LEFT + (CAST_CRAFTS - 1) * CAST_TIME end
 	if merge then cb.bar:SetValue((CAST_TIME - CAST_LEFT) / (CAST_CRAFTS * CAST_TIME)) end
-	ns.CastBars.SetName(cb, name, Settings.Value(kind, "castbarTarget") and SAMPLES.player.name or nil)
+	ns.CastBars.SetName(cb, name, Settings.Value(kind, "castbarTarget") and not ns.CastBars.ReadsCaster(kind) and SAMPLES.player.name or nil)
 	ns.CastBars.Important(cb, nil, true)
 	if cb.lag or cb.batch then
 		ns.CastBars.WriteTimer(cb, CAST_TIME - CAST_LEFT, CAST_TIME, CAST_LEFT)

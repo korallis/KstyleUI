@@ -364,8 +364,12 @@ local function Reaction(cb)
 	return reaction
 end
 
+function CastBars.ReadsCaster(kind)
+	return CASTER_KINDS[kind] == true and Settings.Module().castCaster ~= false
+end
+
 local function Caster(cb)
-	return cb.caster and Settings.Module().castCaster ~= false
+	return cb.caster and CastBars.ReadsCaster(cb.kind)
 end
 
 local function Waiting(cb)
