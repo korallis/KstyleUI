@@ -65,6 +65,43 @@ for _, f in ipairs({ FORMS[1], FORMS[2] }) do
 	end
 end
 
+-- Where the number's own places cannot keep it clear, it still takes the place its form offers next, not a place the
+-- clearance step would have to push it out of (review r3 of #1163 and the interrogate run): a compact plate at power
+-- font 28 gives it the column after the name; a 120-unit slab at interface size 0.6 keeps it on the name row after the
+-- name; a slab whose level shares the name row moves it onto the bar rather than squeeze the name and its level; and a
+-- right-aligned Current and max beside the bar ends before the current/max, on its row.
+local function Mid(r) return r.y + r.h / 2 end
+do
+	local f = FORMS[4]
+	local g = Place(f, 120, 72, { ["focus.fonts.power.size"] = 28 })
+	Check(g.compact and g.powerText.x >= g.name.x + g.name.w - EPS, f.name .. " 120 by 72, power font 28: the number's box starts at "
+		.. g.powerText.x .. ", not in its column after the name ending at " .. g.name.x + g.name.w)
+end
+for _, f in ipairs({ FORMS[1], FORMS[2] }) do
+	local b = L.Build(f)
+	b.K.Scale.SetAuto(false)
+	b.K.Scale.SetUserScale(0.6)
+	local g = L.Capture(b, 120, 71).g
+	Check(g.powerText.x >= g.name.x + g.name.w - EPS and math.abs(Mid(g.powerText) - Mid(g.name)) < g.name.h / 2,
+		f.name .. " 120 by 71 at interface size 0.6: the number (" .. g.powerText.x .. ", " .. Mid(g.powerText)
+		.. ") is not on the name row after the name (ending at " .. g.name.x + g.name.w .. ", centred at " .. Mid(g.name) .. ")")
+end
+do
+	local f = FORMS[1]
+	local g = Place(f, 140, 76, { ["focus.fonts.name.size"] = 20, ["focus.fonts.level.size"] = 12, singleSlabLevel = false })
+	Check(Mid(g.powerText) >= g.power.y - EPS and Mid(g.powerText) <= g.power.y + g.power.h + EPS, f.name
+		.. " 140 by 76, name font 20, level on the name row: the number's centre " .. Mid(g.powerText) .. " is not on the bar, "
+		.. g.power.y .. " to " .. g.power.y + g.power.h)
+end
+do
+	local f = FORMS[7]
+	local g = Place(f, 242, 80, { ["focus.powerText"] = "currentMax", ["focus.fonts.health.size"] = 6, ["focus.fonts.power.size"] = 11,
+		["focus.powerTextAlign"] = "RIGHT" })
+	Check(g.healthSub and g.powerText.x + g.powerText.w <= g.healthSub.x + EPS and math.abs(Mid(g.powerText) - Mid(g.power)) <= g.power.h / 2 + EPS,
+		f.name .. " 242 by 80, Current and max aligned right: the number's box (" .. g.powerText.x .. " to " .. g.powerText.x + g.powerText.w
+		.. ", centred at " .. Mid(g.powerText) .. ") does not end before the current/max on the bar's row")
+end
+
 local card = FORMS[9]
 local wide = Place(card, 200, 90, { ["focus.powerDetachWidth"] = 100 })
 Check(wide.powerText.x >= wide.power.x - EPS and wide.powerText.x + wide.powerText.w <= wide.power.x + wide.power.w + EPS,

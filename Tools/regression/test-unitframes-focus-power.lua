@@ -555,7 +555,8 @@ do
 	env.RunTimers()
 	assert(queries == 0, "with the bar off, 101 power events made " .. queries .. " power queries")
 	assert(Writes() == before, "with the bar off, power events wrote to the power bar or its text " .. Writes() - before .. " times")
-	-- A resize lays the frame out again; with the bar off it reads nothing of the number's font and measures nothing.
+	-- A resize lays the frame out again; with the bar off it reads nothing of the number's font, asks for no text floor
+	-- and measures nothing.
 	local fontReads = 0
 	for _, text in ipairs({ view.powerText, view.numberRuler }) do
 		local read = text.GetFont
@@ -564,9 +565,14 @@ do
 			return read(self, ...)
 		end
 	end
+	local fontSize = K.Widgets.FontSize
+	K.Widgets.FontSize = function(text, ...)
+		if text == view.powerText or text == view.numberRuler then fontReads = fontReads + 1 end
+		return fontSize(text, ...)
+	end
 	K.Layout.Set("unitframes.focus", "width", 250)
 	env.RunTimers()
-	assert(fontReads == 0, "with the bar off, a resize read the number's font " .. fontReads .. " times")
+	assert(fontReads == 0, "with the bar off, a resize read the number's font or text floor " .. fontReads .. " times")
 	-- Positive control: the counters see the bar's work once it is on.
 	K.Options.Write("UnitFrames", "focus.power", true)
 	env.RunTimers()
