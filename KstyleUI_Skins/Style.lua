@@ -41,6 +41,7 @@ local childSkips = setmetatable({}, WEAK)
 local stocks = setmetatable({}, WEAK)
 local unowned = setmetatable({}, WEAK)
 local givenBack = setmetatable({}, WEAK)
+local giving = setmetatable({}, WEAK)
 local stateFontCount = 0
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
@@ -437,6 +438,14 @@ local function GiveBackLabel(text, font)
 	end
 end
 
+local function ButtonOf(text)
+	local parent = type(text.GetParent) == "function" and text:GetParent()
+	if type(parent) ~= "table" or Forbidden(parent) or type(parent.GetFontString) ~= "function" then
+		return nil
+	end
+	return parent:GetFontString() == text and parent or nil
+end
+
 local function MoveLabel(held, text)
 	local old = held.text
 	held.retired[old] = StateOf(held, old:GetFontObject()) or held.shown or "normal"
@@ -455,7 +464,7 @@ local function GiveBackStateFonts(held)
 		MoveLabel(held, text)
 	end
 	for label, key in pairs(held.retired) do
-		if stateFonts[label] == held then
+		if ButtonOf(label) == nil then
 			GiveBackLabel(label, SettledFont(held, key))
 		end
 		held.retired[label] = nil
@@ -492,14 +501,6 @@ local function TakesStateFonts(button)
 		end
 	end
 	return false
-end
-
-local function ButtonOf(text)
-	local parent = type(text.GetParent) == "function" and text:GetParent()
-	if type(parent) ~= "table" or Forbidden(parent) or type(parent.GetFontString) ~= "function" then
-		return nil
-	end
-	return parent:GetFontString() == text and parent or nil
 end
 
 local function RootOf(frame)
@@ -1004,12 +1005,19 @@ local function Repaint(text)
 	end
 end
 
+local function GiveBackOnce(held)
+	if givenBack[held] or giving[held] then
+		return
+	end
+	giving[held] = true
+	local ok = K.Call(GiveBackStateFonts, held)
+	giving[held] = nil
+	givenBack[held] = ok or nil
+end
+
 local function SyncHeld(held)
 	if not IsOn(held.owner) then
-		if not givenBack[held] then
-			givenBack[held] = true
-			GiveBackStateFonts(held)
-		end
+		GiveBackOnce(held)
 		return
 	end
 	givenBack[held] = nil
