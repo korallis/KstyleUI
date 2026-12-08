@@ -81,7 +81,7 @@ ns.defaults = {
 	moveSound = "none",
 	moveVoice = -1,
 	moveVolume = 100,
-	rangeText = false,
+	rangeText = true,
 	rangeFormat = "range",
 	rangeAlign = "CENTER",
 	rangeSize = 18,
@@ -385,7 +385,7 @@ function ns.Schema()
 		{ type = "dropdown", key = "moveVoice", label = L["Speak when ready"], help = L["Say the spell's name in this voice when it is ready, instead of the sound."], options = ns.VoiceOptions(), disableWhen = moveOff },
 		slider("moveVolume", L["Speech volume"], L["How loud the spoken name is, in percent."], 5, voiceOff),
 		{ type = "header", label = L["Target distance"] },
-		{ type = "toggle", key = "rangeText", label = L["Target distance"], help = L["How many yards away your target is, from the spells you know. Move it in Layout Mode."], disableWhen = isOff },
+		{ type = "toggle", key = "rangeText", label = L["Target distance"], help = L["Yards to your target, from your spells: green in reach, orange past it. Move it in Layout Mode."], disableWhen = isOff },
 		{ type = "dropdown", key = "rangeFormat", label = L["Distance format"], help = L["A band of yards, its lower end with a plus, or the lower end alone."], options = {
 			{ value = "range", label = "30-35" }, { value = "plus", label = "30+" }, { value = "min", label = "30" },
 		}, disableWhen = distanceOff },

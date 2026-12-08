@@ -1,4 +1,4 @@
--- Layouts.lua: the element keys modules register with Layout, the Lumen DPS, Tank and Healer layouts and the Birg layout (its own places under Medallions) the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, and each layout class's own places.
+-- Layouts.lua: the element keys modules register with Layout, the Lumen DPS, Tank and Healer layouts and the Birg layout (its own places under Medallions) the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, each layout class's own places, and QoL's target distance just above the target frame under Medallions, linked to it, over the target's disc on Birg's thin line by a point link to the frame's right end.
 local _, ns = ...
 
 local Setup = ns.Setup or {}
@@ -1521,8 +1521,22 @@ function Layouts.CrestMapPlace(pixel)
 	return { anchor = "TOPRIGHT", x = -(EDGE + overhang), y = -(EDGE + overhang + 20) }
 end
 
+function Layouts.TargetDistance(name, style)
+	if style ~= "medallions" or not layouts[name] then return nil end
+	local key, class, gap = "unitframes.target", ns.Scale.Aspect(), ns.Tokens.Size("gapSmall")
+	local target = Layouts.Aspect(class, style, name, key) or Layouts.Style(name, key, style)
+	local y = target.y + Layouts.BarLift(class, key, style, true, name)
+	local disc = OWN[name] and OWN_KIT.Lined(key) and OWN[name].metrics.disc
+	if disc then
+		local lift = disc / 2 + gap
+		return { anchor = target.anchor, x = target.x + target.width / 2, y = y + target.height / 2 + lift, attachTo = key, side = "above", offset = gap, link = { point = "BOTTOM", target = "RIGHT", y = lift } }
+	end
+	return { anchor = target.anchor, x = target.x, y = y + target.height + gap, attachTo = key, side = "above", offset = gap }
+end
+
 function Layouts.Style(name, key, style)
 	style = style or ns.HudStyle.Current()
+	if key == "qol.range" then return Layouts.TargetDistance(name, style) end
 	if OWN[name] then
 		local own = Own(name, ns.Scale.Aspect(), key, style)
 		if own then return own end

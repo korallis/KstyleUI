@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 53
+Store.DB_VERSION = 54
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1176,6 +1176,32 @@ Store.migrations[51] = function(data)
 	end
 end
 
+local RANGE_PLACE, RANGE_DEFAULT = { "anchor", "x", "y", "scale" }, { anchor = "CENTER", x = -90, y = 0 }
+
+local function RangePlace(positions)
+	local entry = type(positions) == "table" and positions["qol.range"]
+	if type(entry) ~= "table" then return end
+	local default = true
+	for field, value in pairs(RANGE_DEFAULT) do
+		local saved = entry[field]
+		if saved ~= nil and not (saved == value or type(saved) == "number" and type(value) == "number" and math.abs(saved - value) < 1e-6) then default = false end
+	end
+	local styled = type(positions["medallions:qol.range"]) == "table" and positions["medallions:qol.range"] or {}
+	for _, field in ipairs(RANGE_PLACE) do
+		if styled[field] == nil and not (default and RANGE_DEFAULT[field] ~= nil) then styled[field] = entry[field] end
+	end
+	if next(styled) ~= nil then positions["medallions:qol.range"] = styled end
+end
+
+Store.migrations[52] = function(data)
+	for _, layout in pairs(data.layouts) do
+		RangePlace(layout)
+	end
+	for _, positions in pairs(Table(Table(data.account).namedLayouts)) do
+		RangePlace(positions)
+	end
+end
+
 local COMBAT_TEXT_FRAMES = { size = 18, critScale = 1.6, duration = 1.2, maxPerFrame = 4 }
 local COMBAT_TEXT_FRAMES_TOKENS = { damageColor = "white", critTint = "neutral" }
 
@@ -1206,7 +1232,7 @@ local function Unstripped(value, default)
 	return full
 end
 
-Store.migrations[52] = function(data)
+Store.migrations[53] = function(data)
 	local defaults = CombatTextFrames()
 	for _, profile in pairs(data.profiles) do
 		local text = type(profile) == "table" and profile.CombatText
@@ -1223,7 +1249,7 @@ end
 
 local GROUP_RANGE_ALPHA = 0.4
 
-Store.migrations[53] = function(data)
+Store.migrations[54] = function(data)
 	for _, profile in pairs(data.profiles) do
 		local frames = type(profile) == "table" and profile.GroupFrames
 		local range = type(frames) == "table" and frames.range

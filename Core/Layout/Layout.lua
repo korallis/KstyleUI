@@ -1,4 +1,4 @@
--- Layout.lua: the Layout registry: each element's per-profile position, size, scale, strata, shown rule and opacity, applied in whole pixels, and Layout Mode sessions with undo.
+-- Layout.lua: the Layout registry: each element's per-profile position, size, scale, strata, shown rule and opacity, applied in whole pixels, the owner-off state (Park) that takes an element out of its rule, and Layout Mode sessions with undo.
 local addonName, ns = ...
 
 local Layout = ns.Layout
@@ -660,7 +660,7 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled, el.presetLink, el.clear, el.clearLive = {}, nil, nil, nil
+	el.styled, el.presetLink, el.presetPoint, el.clear, el.clearLive = {}, nil, nil, nil, nil
 	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
@@ -674,6 +674,9 @@ local function StyleDefault(el)
 		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
+			local own = Entry(el.key)
+			local linked = own and (own.attachTo ~= nil or own.side ~= nil or own.offset ~= nil or own.link ~= nil)
+			el.presetPoint = over.link and not linked and CHECK.link(el, over.link) or nil
 			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
 		elseif over.clearLive and not over.attachTo then
 			local own = Entry(style .. ":" .. el.key)
@@ -714,7 +717,7 @@ local function Resolve(el)
 	for i = 1, #FIELDS do
 		s[FIELDS[i]] = d[FIELDS[i]]
 	end
-	s.link = nil
+	s.link = el.presetPoint and Copy(el.presetPoint) or nil
 	for _, key in ipairs({ el.key, el.style and StoreKey(el, "anchor") or nil }) do
 		local entry = Entry(key)
 		if entry and entry.link ~= nil and key == el.key then s.link = CHECK.link(el, entry.link) end
@@ -995,6 +998,9 @@ local function ApplyVisibility(el)
 		ApplySecureVisibility(el)
 		return
 	end
+	if el.parked then
+		return
+	end
 	if el.driver then
 		if type(UnregisterStateDriver) == "function" then
 			UnregisterStateDriver(el.frame, "visibility")
@@ -1013,6 +1019,9 @@ local function ApplyVisibility(el)
 end
 
 local function ApplyAlpha(el, instant, duration)
+	if el.parked then
+		return
+	end
 	local s = el.settings
 	local alpha = Watch.Alpha(el)
 	local calm, rest = Layout.Calm, Layout.Rest
@@ -1499,6 +1508,28 @@ function Layout.SetLive(key, live)
 	return true
 end
 
+function Layout.Park(key, parked)
+	local el = elements[key]
+	if not el then
+		return false
+	end
+	parked = parked == true
+	if (el.parked == true) == parked then
+		return true
+	end
+	el.parked = parked or nil
+	if parked then
+		el.hidden = false
+		Motion.Stop(el.alphaTween)
+		el.alphaTween, el.alphaTarget = nil, nil
+	end
+	Watch.Update()
+	if not parked then
+		ns.Call(Apply, el, true)
+	end
+	return true
+end
+
 local function OnRootSize(el)
 	local w, h = FrameSize(el.frame)
 	local f = Factor(el.frame)
@@ -1980,7 +2011,9 @@ function Layout.CapturePositions()
 	end
 	for _, key in ipairs(order) do
 		local el = elements[key]
-		positions[StoreKey(el, "anchor")] = { anchor = el.settings.anchor, x = el.settings.x, y = el.settings.y }
+		if not el.presetLink then
+			positions[StoreKey(el, "anchor")] = { anchor = el.settings.anchor, x = el.settings.x, y = el.settings.y }
+		end
 	end
 	return positions
 end
