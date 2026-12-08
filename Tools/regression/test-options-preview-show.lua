@@ -1,4 +1,4 @@
--- test-options-preview-show.lua: a settings preview catches up as it shows, once and only when it shows (DC-20261207-9, interrogate round 9). The window opened again on another page does no work on the old screen map; a targeted open lands on its row in one measurement and one draw; the Cooldowns preview shows a size or profile change made while the UI was hidden as the UI returns, and opened again on Cooldowns after combat started draws once, while opened on General it draws nothing; a refresh that fails is not counted as drawn, so the next comparison draws it; the Cooldowns preview built on a plain frame, as the render gallery does, follows combat without errors.
+-- test-options-preview-show.lua: a settings preview catches up as it shows, once and only when it shows (DC-20261207-9, interrogate round 9). The window opened again on another page does no work on the old screen map; a targeted open lands on its row in one measurement and one draw; the Cooldowns preview shows a size or profile change made while the UI was hidden as the UI returns, and opened again on Cooldowns after combat started draws once, while opened on General it draws nothing; a refresh that fails, or a box that fails to paint, is not counted as drawn, so the next comparison draws it; a preview with no model, Action Bars, shows a profile switched while the UI was hidden as it returns; the Cooldowns preview built on a plain frame, as the render gallery does, follows combat without errors.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local O = dofile("Tools/regression/options_env.lua")
@@ -97,6 +97,52 @@ do
 	local next = Shown()
 	view.Fresh()
 	assert(next == Shown() and next == before - 1, "the next comparison draws the lane's box away: " .. next .. " boxes, a fresh open " .. Shown())
+end
+
+-- A box that fails to paint is reported once, and the next comparison paints the map again, as a fresh open draws it.
+do
+	local view = Lib.Open("Elements")
+	local K, map = view.K, view.pane.current
+	local box, setPoint, failed = map.boxes[1], map.boxes[1].SetPoint, 0
+	box.SetPoint = function(...)
+		box.SetPoint = setPoint
+		failed = failed + 1
+		error("a box that fails to paint for the test", 0)
+	end
+	K.Options.Write("Integrations", "timerLane", false)
+	box.SetPoint = setPoint
+	assert(failed == 1 and K.ErrorCount() == 1, "positive control: one box failed to paint and was reported, " .. failed .. " failures and " .. K.ErrorCount() .. " reports")
+	view.ns.Changed()
+	local repaired = Lib.Content(view.pane)
+	view.Fresh()
+	assert(repaired == Lib.Content(view.pane), "the next comparison paints the map a box failed to paint, as a fresh open does")
+end
+
+-- A preview with no model, Action Bars: a profile switched while the UI is hidden, to one that shows other keybinds,
+-- shows as the UI returns.
+do
+	local view = Lib.Open("ActionBars")
+	local K, env, pane = view.K, view.env, view.pane
+	assert(pane.current and not pane.current.Model, "positive control: the Action Bars preview has no model")
+	local hotkey = K.Options.Read("ActionBars", "bar1.hotkey")
+	assert(K.Store.CopyProfile("Default", "Other keys") and K.Store.SetProfile("Other keys"), "positive control: the profile is made")
+	K.Options.Write("ActionBars", "bar1.hotkey", not hotkey)
+	view.Settle()
+	local other = Lib.Content(pane)
+	assert(K.Store.SetProfile("Default"), "positive control: back to the default profile")
+	view.Settle()
+	assert(Lib.Content(pane) ~= other, "positive control: the two profiles' previews differ")
+	env.UIParent:Hide()
+	view.Settle()
+	assert(K.Store.SetProfile("Other keys"), "the profile switches while the UI is hidden")
+	view.Settle()
+	env.UIParent:Show()
+	local atReturn = Lib.Content(pane)
+	view.Settle()
+	assert(atReturn == Lib.Content(pane), "the Action Bars preview changed after the UI returned")
+	view.Fresh()
+	assert(atReturn == Lib.Content(pane), "the Action Bars preview shows the profile switched while the UI was hidden as the UI returns, as a fresh open does")
+	NoErrors(view, "the Action Bars profile switch")
 end
 
 -- The Cooldowns preview after Alt+Z: a size written and a profile switched while the UI is hidden show as it returns.
