@@ -1127,7 +1127,7 @@ function build.gamemenu(env, B)
 		self.nextLayoutIndex = self.nextLayoutIndex + 1
 		button.topPadding = self.sectionSpacing
 		self.sectionSpacing = nil
-		button:GetFontString():SetText(text)
+		button:SetText(text)
 		button:SetScript("OnClick", callback)
 		self.buttonCount = self.buttonCount + 1
 		button:SetEnabled(not isDisabled)

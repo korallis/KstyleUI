@@ -1191,9 +1191,24 @@ local function fontGiven(self, method, font, height)
 		self._font = font ~= nil
 	end
 end
+-- buttonLabel(self) -> the font string a button shows its text in, nil for any other object or a button with none.
+-- As in the client, a button's text is its label's: the button's SetText writes the label's text and its GetText
+-- reads it (the game menu names its rows through the button, MainMenuFrameTemplates.lua:32 at Forever 9dc84f0). The
+-- engine writes the label itself, so, as with the state font swap, the stub runs no hook on the label's own SetText.
+local function buttonLabel(self)
+	local stored = self._state.FontString
+	return stored and stored[1]
+end
+local function labelMethod(label, method)
+	return getmetatable(label).__index(label, method)
+end
 for _, method in ipairs({ "SetText", "SetFormattedText" }) do
 	local field = method:sub(4)
 	Object[method] = function(self, ...)
+		local label = buttonLabel(self)
+		if label then
+			return labelMethod(label, method)(label, ...)
+		end
 		needFont(self, method)
 		for i = 1, select("#", ...) do
 			if secretValues[(select(i, ...))] then
@@ -1206,6 +1221,10 @@ for _, method in ipairs({ "SetText", "SetFormattedText" }) do
 end
 -- The text last given, as the game answers it: the first argument, formatting arguments and all.
 function Object:GetText()
+	local label = buttonLabel(self)
+	if label then
+		return labelMethod(label, "GetText")(label)
+	end
 	local stored = self._state.Text
 	return stored and stored[1]
 end
@@ -1766,6 +1785,10 @@ for _, method in ipairs({ "SetText", "SetFormattedText" }) do
 	local field = method:sub(4)
 	local set = quietSetter(field)
 	Quiet[method] = function(self, ...)
+		local label = buttonLabel(self)
+		if label then
+			return labelMethod(label, method)(label, ...)
+		end
 		needFont(self, method)
 		for i = 1, select("#", ...) do
 			if secretValues[(select(i, ...))] then

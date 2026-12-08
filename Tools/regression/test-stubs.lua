@@ -812,15 +812,21 @@ end
 
 -- A button's text is its label's, as in the client: the button's SetText writes its label's text and its GetText reads
 -- it back, whichever of the two set it. The game menu names its rows through the button (MainMenuFrameTemplates.lua:32
--- at Forever 9dc84f0), and a hook on a row's SetText reads the caption the player sees.
+-- at Forever 9dc84f0), and a hook on a row's SetText reads the caption the player sees. As with the state font swap,
+-- the label's own SetText hook does not run.
 do
 	local e = Stubs.NewEnv({ strict = true })
 	local button = e.CreateFrame("Button")
 	local caption = button:CreateFontString(nil, "OVERLAY")
 	caption:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
 	button:SetFontString(caption)
+	local hooked = 0
+	e.hooksecurefunc(caption, "SetText", function()
+		hooked = hooked + 1
+	end)
 	button:SetText("Options")
 	assert(caption:GetText() == "Options", "a button's SetText writes its label's text, got " .. tostring(caption:GetText()))
+	assert(hooked == 0, "the engine writes the label itself, so no hook on the label's own SetText runs")
 	caption:SetText("Support")
 	assert(button:GetText() == "Support", "a button's GetText reads its label's text, got " .. tostring(button:GetText()))
 end
