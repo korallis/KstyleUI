@@ -16,6 +16,19 @@ local function pack(...)
 	return { n = select("#", ...), ... }
 end
 
+-- Insecure(env, hook, ...): an addon's hook runs with the addon's own taint, outside any secure context its caller ran
+-- in, as the client runs a hooksecurefunc or HookScript hook; the caller's context comes back after it, also when the
+-- hook throws, whose error then reaches the caller unchanged.
+local function Insecure(env, hook, ...)
+	local secure = env._secure
+	env._secure = false
+	local ok, err = pcall(hook, ...)
+	env._secure = secure
+	if not ok then
+		error(err, 0)
+	end
+end
+
 -- origin() -> the addon file whose code made the object being created, or false when a test, a scene or a fake made
 -- it. Only an environment made while the global PIXEL_AUDIT is set records it (pixel_audit_lib.lua).
 -- The kit's placement helpers (Widgets.Point, Fill and Size) place for their caller, so a region they place is the
@@ -850,11 +863,11 @@ end
 function Object:SetScript(name, fn) self._scripts[name] = fn end
 function Object:GetScript(name) return self._scripts[name] end
 function Object:HookScript(name, fn)
-	local original = self._scripts[name]
-	self._scripts[name] = original and function(...)
-		original(...)
-		fn(...)
-	end or fn
+	local original, env = self._scripts[name], self._env
+	self._scripts[name] = function(...)
+		if original then original(...) end
+		Insecure(env, fn, ...)
+	end
 end
 
 function Object:RegisterEvent(event) self._events[event] = true end
@@ -2172,7 +2185,7 @@ function Stubs.NewEnv(opts)
 		assert(type(original) == "function", "hooksecurefunc: no function " .. tostring(name))
 		target[name] = function(...)
 			local results = pack(original(...))
-			hook(...)
+			Insecure(env, hook, ...)
 			return unpack(results, 1, results.n)
 		end
 	end

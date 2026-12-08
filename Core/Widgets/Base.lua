@@ -2171,6 +2171,8 @@ local function ReanchorRegion(region)
 	end
 end
 
+Widgets.ReanchorRegion = ReanchorRegion
+
 local SLICE_ORDER = { 1, 3, 7, 9, 2, 4, 6, 8, 5 }
 function Widgets.ReanchorSlice(slice)
 	if type(slice) ~= "table" or rawget(slice, "pending") then return end
