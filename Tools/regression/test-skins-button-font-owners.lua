@@ -778,7 +778,15 @@ local function LabelHookThrows(mode, off)
 	if off.name == "window skin off" then
 		check(prompts == 1, ctx.label .. "|" .. what .. ": the switch asked for a reload " .. prompts .. " times, expected once")
 	end
+	local writes = {}
 	for _, entry in ipairs(list) do
+		writes[entry] = Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont")
+	end
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	for _, entry in ipairs(list) do
+		local more = Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont") - writes[entry]
+		check(more == 0, ctx.label .. "|" .. entry.path .. "|" .. what .. ": the friends list's switch then wrote " .. more .. " fonts to the label")
 		check(thrown[entry] >= 1, ctx.label .. "|" .. entry.path .. "|" .. what .. ": the switch-off gave the label no font")
 		Slot(ctx, entry, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
 		Slot(ctx, entry, what, "Highlight", Fonts.Font(ctx.env, entry.row.highlight))
@@ -1068,7 +1076,10 @@ local function OnAgainInsideGiveBack(mode)
 		local ctx = Open("worldmap", mode, { windowMetrics = false })
 		local entry = Find(ctx, TRACK)
 		local normal = Fonts.Font(ctx.env, "GameFontNormal")
-		local fired = false
+		local fired, prompts = false, 0
+		ctx.K.Widgets.ReloadPrompt = function()
+			prompts = prompts + 1
+		end
 		ctx.env.hooksecurefunc(entry.label, "SetFontObject", function(_, font)
 			if font == normal and not fired then
 				fired = true
@@ -1076,6 +1087,7 @@ local function OnAgainInsideGiveBack(mode)
 			end
 		end)
 		Switch(ctx, "questLog", false)
+		check(prompts == 0, ctx.label .. ": the quest log ended on, and the switch still asked for a reload " .. prompts .. " times")
 		check(fired and IsSkinFont(entry.button:GetNormalFontObject()), ctx.label .. ": the hook switched the quest log on inside its give-back,"
 			.. " and the button is dressed again: " .. tostring(fired) .. ", " .. tostring(entry.button:GetNormalFontObject():GetName()))
 		if second == "Skins" then
@@ -1141,6 +1153,8 @@ local function SetterRaisesOnceBeforeWriting(mode)
 	local ok, err = pcall(Switch, ctx, "character", false)
 	check(ok and not armed and ctx.K.ErrorCount() == 1, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", "
 		.. ctx.K.ErrorCount() .. " errors reported")
+	check(not IsSkinFace(entry.label) and not IsSkinFont(entry.label:GetFontObject()), ctx.label .. "|" .. entry.path .. "|" .. what
+		.. ": with the skin's font still in the slot the label shows " .. tostring(entry.label:GetFontObject():GetName()) .. " in " .. Face(entry.label))
 	Switch(ctx, "friends", false)
 	Switch(ctx, "friends", true)
 	what = what .. ", then the friends list's switch off and on"
@@ -1218,11 +1232,12 @@ local function ReleasedWhileOff(mode)
 	Clean(ctx)
 end
 
--- Another addon's hook on a new character sheet button's GetNormalFontObject raises once, as the sweep reaches the
--- button's label; or a hook on the label's GetObjectType raises once before the sweep reaches a second button. The
--- window opened again, both labels take the skin's face and their buttons the skin's state fonts.
+-- Another addon's hook raises once as the sweep reaches the first of two new character sheet buttons: on the button's
+-- GetNormalFontObject (the skin's check of the label) or GetHighlightFontObject (the skin taking its fonts), or on the
+-- label's GetObjectType. The second button takes the skin's face and state fonts in that same opening; the first takes
+-- them when the window opens again.
 local function SweepRetriesAfterHookError(mode)
-	for _, hook in ipairs({ "GetNormalFontObject", "GetObjectType" }) do
+	for _, hook in ipairs({ "GetNormalFontObject", "GetHighlightFontObject", "GetObjectType" }) do
 		local ctx = Open("character", mode, { windowMetrics = false })
 		local function Make(text)
 			local button = ctx.env.CreateFrame("Button", nil, ctx.env.CharacterFrame)
@@ -1240,17 +1255,130 @@ local function SweepRetriesAfterHookError(mode)
 				error("another addon's " .. hook .. " hook")
 			end
 		end)
-		for _ = 1, 2 do
-			Hide(ctx)
-			Show(ctx)
-		end
-		check(raised, ctx.label .. "|" .. hook .. ": the hook never raised")
-		for _, button in ipairs({ first, second }) do
+		local function Skinned(button, when)
 			check(IsSkinFont(button:GetNormalFontObject()) and IsSkinFace(button:GetFontString()), ctx.label .. "|" .. hook .. "|"
-				.. button:GetFontString():GetText() .. ": a hook raised once during the sweep; after the window opened again the normal font is "
+				.. button:GetFontString():GetText() .. ": a hook raised once during the sweep, " .. when .. ": the normal font is "
 				.. tostring(button:GetNormalFontObject():GetName()) .. " and the label draws in " .. Face(button:GetFontString()))
 		end
+		Hide(ctx)
+		Show(ctx)
+		check(raised, ctx.label .. "|" .. hook .. ": the hook never raised")
+		Skinned(second, "the same opening")
+		Hide(ctx)
+		Show(ctx)
+		Skinned(first, "the window opened again")
 	end
+end
+
+-- Another addon's hook on the GetObjectType of every swept label in the character sheet but one raises while the text
+-- size changes. Each raise is reported on its own, and the one label left takes the new size.
+local function RestyleSurvivesClassifyRaise(mode)
+	local ctx = Open("character", mode, { windowMetrics = false })
+	local holder = ctx.env.CreateFrame("Frame", nil, ctx.env.CharacterFrame)
+	for i = 1, 4 do
+		local text = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		text:SetFontObject(Fonts.Font(ctx.env, "GameFontNormal"))
+		text:SetText("Extra line " .. i)
+	end
+	Hide(ctx)
+	Show(ctx)
+	local swept = {}
+	local function Walk(frame, depth)
+		if depth > 12 then
+			return
+		end
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if ctx.ns.Style.IsSwept(region) then
+				swept[#swept + 1] = region
+			end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			Walk(child, depth + 1)
+		end
+	end
+	Walk(ctx.env.CharacterFrame, 0)
+	check(#swept >= 3, ctx.label .. ": needs three swept labels, found " .. #swept)
+	local kept = table.remove(swept)
+	local armed = true
+	for _, label in ipairs(swept) do
+		ctx.env.hooksecurefunc(label, "GetObjectType", function()
+			if armed then
+				error("another addon's GetObjectType hook")
+			end
+		end)
+	end
+	local before = Face(kept)
+	ctx.K.Options.Write("Skins", "text.size", 1.25)
+	Settle(ctx)
+	armed = false
+	check(ctx.K.ErrorCount() >= #swept, ctx.label .. ": " .. #swept .. " labels raised while the text size changed, " .. ctx.K.ErrorCount() .. " errors reported")
+	check(Face(kept) ~= before, ctx.label .. ": the label without a raising hook kept " .. before .. " through the text size change")
+end
+
+-- Another addon replaces the Track label and, before either window opens again, moves the old label onto a map button.
+-- When the windows open again the quest log's skin writes nothing of its own to that label, which the map button shows.
+local function LabelTransferredBeforeNoticed(mode)
+	local ctx = Open("worldmap", mode)
+	local from = Find(ctx, TRACK).button
+	local moved = from:GetFontString()
+	local target = MapButton(ctx)
+	local trackFont = Fonts.Font(ctx.env, "GameFontNormal")
+	local given = 0
+	ctx.env.hooksecurefunc(moved, "SetFontObject", function(_, font)
+		if font == trackFont then
+			given = given + 1
+		end
+	end)
+	from:SetFontString(NewLabel(ctx, from, "New quest action"))
+	moved:SetParent(target)
+	target:SetFontString(moved)
+	Hide(ctx)
+	Show(ctx)
+	check(given == 0, ctx.label .. ": the quest log gave the label the map button shows its own Blizzard font " .. given .. " times")
+	check(IsSkinFace(moved), ctx.label .. ": the label the map button shows draws in " .. Face(moved))
+	Clean(ctx)
+end
+
+-- With the quest log's skin off, another addon's hook on the Track label's GetParent raises every time. The pointer over
+-- the button and away keeps Blizzard's yellow: a label the skin cannot place is not the skin's to paint.
+local function HoverWhileOffGetterRaises(mode)
+	local ctx = Open("worldmap", mode)
+	local entry = Find(ctx, TRACK)
+	Switch(ctx, "questLog", false)
+	local armed = true
+	ctx.env.hooksecurefunc(entry.label, "GetParent", function()
+		if armed then
+			error("another addon's GetParent hook")
+		end
+	end)
+	Keeps(ctx, entry, "quest log off, a GetParent hook that always raises")
+	armed = false
+end
+
+-- With the character sheet's skin going off, another addon's wrapper on the Equip label's SetFontObject raises once
+-- before it writes. The next sync, another window's switch, gives the label Blizzard's font.
+local function LabelSetterRaisesOnceBeforeWriting(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local label = entry.label
+	local setter, armed = label.SetFontObject, true
+	label.SetFontObject = function(self, font)
+		if armed and font == Fonts.Font(ctx.env, entry.row.normal) then
+			armed = false
+			error("another addon's label setter wrapper")
+		end
+		return setter(self, font)
+	end
+	local what = "a label setter wrapper that raises once before writing"
+	local ok, err = pcall(Switch, ctx, "character", false)
+	check(ok and not armed, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", wrapper raised " .. tostring(not armed))
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	what = what .. ", then the friends list's switch off and on"
+	check(not IsSkinFace(label), ctx.label .. "|" .. entry.path .. "|" .. what .. ": the label draws in " .. Face(label))
+	Draws(ctx, entry, what, Blizzard(ctx, entry))
 end
 
 -- Switching the game menu's skin or the Skins module off gives each menu label Blizzard's font once. Only without
@@ -1564,6 +1692,10 @@ for _, mode in ipairs(MODES) do
 	PointerLeavesMovedLabel(mode)
 	ReleasedWhileOff(mode)
 	SweepRetriesAfterHookError(mode)
+	RestyleSurvivesClassifyRaise(mode)
+	LabelTransferredBeforeNoticed(mode)
+	HoverWhileOffGetterRaises(mode)
+	LabelSetterRaisesOnceBeforeWriting(mode)
 	GameMenuGivesBackOnce(mode)
 	ClaimSurvivesHookError(mode)
 	SweepSurvivesGetterHook(mode)
@@ -1579,4 +1711,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 43 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 47 cases in each of " .. #MODES .. " harness modes")
