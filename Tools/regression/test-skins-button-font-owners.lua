@@ -1196,6 +1196,72 @@ local function HandoffGetterRaisesOnce(mode)
 	Draws(ctx, { button = entry.button, label = new, path = entry.path }, what .. ", the new label", Blizzard(ctx, entry))
 end
 
+-- The same, with a GetParent hook on the old label that raises every time: the skin cannot tell whether the old label
+-- is still the button's, so it leaves it alone, and the button's slots and its new label still get Blizzard's fonts.
+local function HandoffGetterAlwaysRaises(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local new = NewLabel(ctx, entry.button, entry.label:GetText(), entry.row.normal)
+	entry.button:SetFontString(new)
+	entry.label:SetParent(ctx.env.UIParent)
+	entry.label:Show()
+	local armed = true
+	ctx.env.hooksecurefunc(entry.label, "GetParent", function()
+		if armed then
+			error("another addon's GetParent hook")
+		end
+	end)
+	local what = "a GetParent hook on the old label that always raises as the hold moves"
+	local ok, err = pcall(Switch, ctx, "character", false)
+	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	armed = false
+	local moved = { button = entry.button, label = new, path = entry.path }
+	Slot(ctx, moved, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
+	Slot(ctx, moved, what, "Highlight", Fonts.Font(ctx.env, entry.row.highlight))
+	Draws(ctx, moved, what .. ", the new label", Blizzard(ctx, entry))
+end
+
+-- With the world map's skin off, another addon's hook on the Track button's SetNormalFontObject, as the quest log's
+-- skin gives that slot back, replaces the Track label and moves the old one onto a map button in that button's own
+-- font. The give-back writes nothing to the label the map button now shows, and gives the Track button's new label
+-- Blizzard's font.
+local function SlotHookMovesLabel(mode)
+	local ctx = Open("worldmap", mode)
+	local track = Find(ctx, TRACK)
+	local target = MapButton(ctx)
+	Switch(ctx, "worldMap", false)
+	local trackFont = Fonts.Font(ctx.env, "GameFontNormal")
+	local stock = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	local old, new, given = track.label, nil, 0
+	ctx.env.hooksecurefunc(old, "SetFontObject", function(_, font)
+		if font == trackFont and new then
+			given = given + 1
+		end
+	end)
+	ctx.env.hooksecurefunc(track.button, "SetNormalFontObject", function(_, font)
+		if font == trackFont and not new then
+			new = NewLabel(ctx, track.button, "New quest action")
+			track.button:SetFontString(new)
+			old:SetParent(target)
+			target:SetFontString(old)
+			old:SetFontObject(stock)
+		end
+	end)
+	Switch(ctx, "questLog", false)
+	local what = "a slot hook that moved the Track label onto an off map button during the give-back"
+	check(new ~= nil, ctx.label .. "|" .. what .. ": the hook never ran")
+	check(given == 0 and old:GetFontObject() == stock, ctx.label .. "|" .. what .. ": the give-back wrote Track's font to the map's label " .. given
+		.. " times; it shows " .. tostring(old:GetFontObject() and old:GetFontObject():GetName()))
+	if new then
+		check(new:GetFontObject() == trackFont and not IsSkinFace(new), ctx.label .. "|" .. what .. ": the new Track label shows "
+			.. tostring(new:GetFontObject() and new:GetFontObject():GetName()) .. " in " .. Face(new))
+	end
+end
+
 -- A new character sheet button's GetNormalFontObject hook raises once, before the sweep has taken its label. When the
 -- window opens again, the label takes the skin's face and the button the skin's state fonts.
 local function SweepRetriesUntrackedLabel(mode)
@@ -1835,6 +1901,8 @@ for _, mode in ipairs(MODES) do
 	OnAgainInsideOnlySlotWrite(mode)
 	HandoffGetterRaisesOnce(mode)
 	SweepRetriesUntrackedLabel(mode)
+	HandoffGetterAlwaysRaises(mode)
+	SlotHookMovesLabel(mode)
 	StyledLabelRetriesFit(mode)
 	SetterRaisesOnceBeforeWriting(mode)
 	ProfileChangeHookRaises(mode)
@@ -1860,4 +1928,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 52 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 54 cases in each of " .. #MODES .. " harness modes")
