@@ -24,8 +24,6 @@ Settings.AURA_GROUPS = { buffs = true, bars = true }
 Settings.GROUPS = GROUPS
 Settings.ICON_GROUPS = ICON_GROUPS
 Settings.COOLDOWN_GROUPS = COOLDOWN_GROUPS
-local ROW_PLACE_KEYS = { ["essential.centreGap"] = "essential", ["essential.size"] = "essential", ["essential.spacing"] = "essential", ["utility.size"] = "utility", ["utility.spacing"] = "utility", ["utility.columns"] = "utility" }
-Settings.ROW_PLACE_KEYS = ROW_PLACE_KEYS
 
 local ICON_RANGE = {
 	size = { 16, 64, 0.1 },
@@ -333,18 +331,14 @@ function Settings.Schema()
 
 	local function IconRows(schema, group, title)
 		Add(schema, { type = "header", label = title })
-		local function GridMirrorOnly(key, capped)
-			if ROW_PLACE_KEYS[group .. "." .. key] or capped and not COOLDOWN_GROUPS[group] then return nil end
-			return group
-		end
-		Add(schema, Slider(group, "size", L["Icon size"], L["The width and height of each icon."], ICON_RANGE), GridMirrorOnly("size", true))
+		Add(schema, Slider(group, "size", L["Icon size"], L["The width and height of each icon."], ICON_RANGE))
 		Add(schema, Slider(group, "iconZoom", L["Icon zoom"], L["How much of the icon's edge is cropped."], ICON_RANGE))
-		Add(schema, Slider(group, "spacing", L["Spacing"], L["The gap between icons."], ICON_RANGE), GridMirrorOnly("spacing"))
+		Add(schema, Slider(group, "spacing", L["Spacing"], L["The gap between icons."], ICON_RANGE))
 		local perRow = COOLDOWN_GROUPS[group] and L["How many icons fit on one row."] or L["How many icons fit on one row. Point at the +N chip beside it to list the rest."]
-		Add(schema, Slider(group, "columns", L["Icons per row"], perRow, ICON_RANGE), GridMirrorOnly("columns", true))
-		Add(schema, Slider(group, "rows", L["Rows"], L["How many rows the group may use."], ICON_RANGE), GridMirrorOnly("rows", true))
-		Add(schema, { type = "dropdown", key = group .. ".growth", label = L["Growth"], help = L["Where a short row starts."], options = GROWTH_OPTIONS }, group)
-		Add(schema, { type = "dropdown", key = group .. ".wrap", label = L["Wrap"], help = L["Whether extra rows go below or above the first."], options = WRAP_OPTIONS }, group)
+		Add(schema, Slider(group, "columns", L["Icons per row"], perRow, ICON_RANGE))
+		Add(schema, Slider(group, "rows", L["Rows"], L["How many rows the group may use."], ICON_RANGE))
+		Add(schema, { type = "dropdown", key = group .. ".growth", label = L["Growth"], help = L["Where a short row starts."], options = GROWTH_OPTIONS })
+		Add(schema, { type = "dropdown", key = group .. ".wrap", label = L["Wrap"], help = L["Whether extra rows go below or above the first."], options = WRAP_OPTIONS })
 		if group == "essential" then
 			Add(schema, { type = "slider", key = "essential.centreGap", label = L["Centre gap"], help = L["Splits the row into halves this far apart, overriding Growth and row sizes; 0 keeps one row."], min = CENTRE_GAP[1], max = CENTRE_GAP[2], step = CENTRE_GAP[3], showWhen = Splits })
 		elseif group == "utility" then
@@ -388,7 +382,7 @@ function Settings.Schema()
 			Add(schema, Toggle(group, "readyGlow", L["Ready glow"], L["A soft accent glow around a spell that is ready."]))
 			Add(schema, Toggle(group, "procGlow", L["Proc glow"], L["Pulse an icon while the game highlights its spell."]))
 		else
-			Add(schema, Toggle(group, "inactive", L["Show inactive"], L["Keep a dimmed icon while the buff is off you. Active buffs come first."]), group)
+			Add(schema, Toggle(group, "inactive", L["Show inactive"], L["Keep a dimmed icon while the buff is off you. Active buffs come first."]))
 			Add(schema, { type = "dropdown", key = group .. ".inactiveShade", label = L["Inactive buffs"], help = L["Grey an inactive buff, keep it in colour, or keep the current style."], options = INACTIVE_OPTIONS })
 			Add(schema, Toggle(group, "keepPlace", L["Keep buffs in place"], L["Each buff keeps its own slot, leaving a gap while it is off you."]), group)
 		end
@@ -450,12 +444,12 @@ function Settings.Schema()
 	local function BarRows(schema)
 		local group = "bars"
 		Add(schema, { type = "header", label = L["Tracked buff bars"] })
-		Add(schema, Slider(group, "width", L["Bar width"], L["The width of each bar, icon included."], BAR_RANGE), group)
-		Add(schema, Slider(group, "spacing", L["Spacing"], L["The gap between bars."], BAR_RANGE), group)
-		Add(schema, Slider(group, "count", L["Bars"], L["How many bars show. Point at the +N more bar above them to list the rest."], BAR_RANGE), group)
-		Add(schema, { type = "dropdown", key = "bars.growth", label = L["Growth"], help = L["Whether new bars stack upward or downward."], options = BAR_GROWTH_OPTIONS }, group)
+		Add(schema, Slider(group, "width", L["Bar width"], L["The width of each bar, icon included."], BAR_RANGE))
+		Add(schema, Slider(group, "spacing", L["Spacing"], L["The gap between bars."], BAR_RANGE))
+		Add(schema, Slider(group, "count", L["Bars"], L["How many bars show. Point at the +N more bar above them to list the rest."], BAR_RANGE))
+		Add(schema, { type = "dropdown", key = "bars.growth", label = L["Growth"], help = L["Whether new bars stack upward or downward."], options = BAR_GROWTH_OPTIONS })
 		K.Widgets.BarRows(schema, "bars", { options = COLOR_SOURCE_OPTIONS, custom = IsCustomBar, height = BAR_RANGE.height })
-		Add(schema, { type = "dropdown", key = "bars.orientation", label = L["Orientation"], help = L["Whether the fill runs across or up the bar."], options = ORIENTATION_OPTIONS }, group)
+		Add(schema, { type = "dropdown", key = "bars.orientation", label = L["Orientation"], help = L["Whether the fill runs across or up the bar."], options = ORIENTATION_OPTIONS })
 		Add(schema, { type = "toggle", key = "bars.line", label = L["Thin-line bars"], help = L["Across bars tall enough become 2-unit lines with the name and time under them, like cast bars."] })
 		Add(schema, Toggle(group, "reverse", L["Reverse fill"], L["Drain the fill from the other end."]))
 		Add(schema, Toggle(group, "icon", L["Icon"], L["Show the buff's icon at the start of the bar."]))
@@ -463,13 +457,8 @@ function Settings.Schema()
 		Add(schema, Toggle(group, "name", L["Name"], L["Show the buff's name on the bar."]))
 		Add(schema, Toggle(group, "timer", L["Timer"], L["Show the seconds left on the bar."]))
 		Add(schema, Toggle(group, "showCount", L["Show stack counts"], L["Show the number of applications on aura icons."]))
-		Add(schema, Toggle(group, "inactive", L["Show inactive"], L["Keep an empty bar while the buff is off you. Active bars come first."]), group)
-		local fillOpacity = Slider(group, "fillOpacity", L["Fill opacity"], L["How strong the bar's coloured fill appears."], BAR_RANGE)
-		fillOpacity.disableWhen = function(settings)
-			local bars = settings.bars
-			return type(bars) == "table" and (bars.orientation ~= "VERTICAL" or not Mirrors(group, settings)) and Settings.BarLine(bars)
-		end
-		Add(schema, fillOpacity)
+		Add(schema, Toggle(group, "inactive", L["Show inactive"], L["Keep an empty bar while the buff is off you. Active bars come first."]))
+		Add(schema, Slider(group, "fillOpacity", L["Fill opacity"], L["How strong the bar's coloured fill appears."], BAR_RANGE))
 		Add(schema, Slider(group, "nameSize", L["Name size"], L["The size of the buff's name."], BAR_RANGE))
 		Add(schema, Slider(group, "timerSize", L["Timer size"], L["The size of the seconds left."], BAR_RANGE))
 		Add(schema, Slider(group, "countSize", L["Count size"], L["The size of the stack count."], BAR_RANGE))

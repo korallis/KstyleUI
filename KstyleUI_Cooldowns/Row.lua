@@ -143,7 +143,7 @@ function Row:Look(icon)
 		icon.glowTint = glow
 		Style.GlowColor(icon)
 	end
-	icon:StyleCooldown(icon.onCooldown == true)
+	icon:StyleCooldown()
 	self:Recharge(icon, true)
 	if self.look then self.look(self, icon) end
 	if not cooldowns then

@@ -937,8 +937,7 @@ local function OnSetting(_, module, key)
 	else
 		ApplySettings(key)
 		if type(key) == "string" and key:find("trinkets$") then Mirror.Schedule() end
-		local placed = Settings.ROW_PLACE_KEYS[key]
-		if placed and Path.Get(placed) == "reskin" then Place(placed) end
+		if key == "essential.centreGap" and Path.Get("essential") == "reskin" then Place("essential") end
 	end
 end
 
