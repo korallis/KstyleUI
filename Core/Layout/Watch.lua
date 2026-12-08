@@ -1,4 +1,4 @@
--- Watch.lua: Layout.Watch: what the shown rules and opacities read from the game (combat, a target, the group, a mount and the pointer over a mouseover element), and the events and hover poll that keep it current only while a running element needs them.
+-- Watch.lua: Layout.Watch: what the shown rules and opacities read from the game (combat, a target, the group, a mount and the pointer over a mouseover element), and the events and hover poll that keep it current only while a running element that is not parked needs them.
 local _, ns = ...
 
 local Layout = ns.Layout
@@ -111,7 +111,7 @@ end
 
 local function HoverEnter(frame)
 	local el = hoverOwner[frame]
-	if not el or el.settings.shown ~= "mouseover" then
+	if not el or el.parked or el.settings.shown ~= "mouseover" then
 		return
 	end
 	el.over[frame] = true
@@ -120,7 +120,7 @@ end
 
 local function HoverLeave(frame)
 	local el = hoverOwner[frame]
-	if el and el.settings.shown == "mouseover" then
+	if el and not el.parked and el.settings.shown == "mouseover" then
 		el.over[frame] = nil
 		C_Timer.After(0, el.checkHover)
 	end
@@ -137,7 +137,7 @@ local function StillOver(el)
 end
 
 local function PollElement(el)
-	if registry.IsLive(el) then
+	if registry.IsLive(el) and not el.parked then
 		SetHovered(el, StillOver(el))
 	end
 end
@@ -209,7 +209,7 @@ end
 function Watch.Track(el)
 	el.over = setmetatable({}, { __mode = "k" })
 	el.checkHover = function()
-		if el.hovered and registry.IsLive(el) and not StillOver(el) then
+		if el.hovered and registry.IsLive(el) and not el.parked and not StillOver(el) then
 			SetHovered(el, false)
 		end
 	end
@@ -220,12 +220,15 @@ function Watch.ResetHover(el)
 end
 
 function Watch.HookShown(el, frame)
-	if el.settings.shown == "mouseover" then
+	if not el.parked and el.settings.shown == "mouseover" then
 		HookTree(el, frame, 0)
 	end
 end
 
 function Watch.ApplyHover(el)
+	if el.parked then
+		return
+	end
 	local frame = el.frame
 	if el.settings.shown == "mouseover" then
 		HookTree(el, frame, 0)
@@ -247,7 +250,7 @@ local function Refresh()
 	local elements, order = registry.elements, registry.order
 	for i = 1, #order do
 		local el = elements[order[i]]
-		if registry.IsRunning(el) then
+		if registry.IsRunning(el) and not el.parked then
 			if not registry.IsProtected(el.frame) then
 				registry.ApplyVisibility(el)
 			end
@@ -304,7 +307,7 @@ function Watch.Update()
 	for i = 1, #order do
 		local el = elements[order[i]]
 		local s = el.settings
-		if registry.IsRunning(el) then
+		if registry.IsRunning(el) and not el.parked then
 			combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
 			if s.shown ~= "always" then
 				target = target or Rules.NeedsTarget(s.shown)

@@ -2770,7 +2770,7 @@ Saved as `KstyleUIDB.profiles[<profile>].QoL.<key>`.
 | `moveSound` | dropdown | `"none"` | `"none"` None, `"warning"` Raid warning, `"ready"` Ready check | Ready sound | The sound that plays when a movement spell is ready. |
 | `moveVoice` | dropdown | `-1` | `-1` None | Speak when ready | Say the spell's name in this voice when it is ready, instead of the sound. |
 | `moveVolume` | slider | `100` | 0 to 100, step 5 | Speech volume | How loud the spoken name is, in percent. |
-| `rangeText` | toggle | `false` | `true` or `false` | Target distance | How many yards away your target is, from the spells you know. Move it in Layout Mode. |
+| `rangeText` | toggle | `true` | `true` or `false` | Target distance | Yards to your target, from your spells: green in reach, orange past it. Move it in Layout Mode. |
 | `rangeFormat` | dropdown | `"range"` | `"range"` 30-35, `"plus"` 30+, `"min"` 30 | Distance format | A band of yards, its lower end with a plus, or the lower end alone. |
 | `rangeAlign` | dropdown | `"CENTER"` | `"LEFT"` Left, `"CENTER"` Centre, `"RIGHT"` Right | Text align | Line the distance up to the left, the centre or the right of its box. |
 | `rangeSize` | slider | `18` | 10 to 48, step 1 | Distance text size | The size of the target distance text. |

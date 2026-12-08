@@ -1655,12 +1655,36 @@ local FEED_ITEMS = {
 	{ 1425, "Worn Leather Vest", 135009, 1 },
 }
 
+-- Target distance: the picture's hostile target stands past Earth Shock's 20 yards and inside Lightning Bolt's 30, as the spellbook and
+-- C_Spell.IsSpellInRange answer in the game, so QoL draws "20-30" in its in-reach colour where the layout puts it, above the target frame.
+local REACH = { { 8042, 20, false }, { 403, 30, true } }
+
+local function TargetInReach(env)
+	local exists = env.UnitExists
+	env.UnitExists = function(unit) return unit == "target" or exists(unit) end
+	env.UnitCanAttack = function(_, unit) return unit == "target" end
+	env.Enum = env.Enum or {}
+	env.Enum.SpellBookSpellBank = env.Enum.SpellBookSpellBank or { Player = 0, Pet = 1 }
+	env.Enum.SpellBookItemType = env.Enum.SpellBookItemType or { None = 0, Spell = 1, FutureSpell = 2 }
+	local book, spell, by = env.C_SpellBook or {}, env.C_Spell or {}, {}
+	for _, entry in ipairs(REACH) do by[entry[1]] = entry end
+	book.GetNumSpellBookSkillLines = function() return 1 end
+	book.GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #REACH } end
+	book.GetSpellBookItemInfo = function(slot) return REACH[slot] and { spellID = REACH[slot][1], itemType = 1, isPassive = false } end
+	spell.GetSpellInfo = function(id) return by[id] and { minRange = 0, maxRange = by[id][2] } end
+	spell.IsSpellHarmful = function(id) return by[id] ~= nil end
+	spell.IsSpellHelpful = function() return false end
+	spell.IsSpellInRange = function(id) if by[id] then return by[id][3] end return id == 6603 and false or nil end
+	env.C_SpellBook, env.C_Spell = book, spell
+end
+
 function modules.lootfeed(opts)
 	local Q = dofile("Tools/regression/qol_env.lua")
 	local env, K, ns = Q.New({
 		saved = saved(opts, "QoL"),
 		setup = function(env)
 			shared(env, opts)
+			TargetInReach(env)
 		end,
 	})
 	assert(K.Modules.IsRunning("QoL"), "QoL runs from the saved switch")
@@ -1679,6 +1703,7 @@ function modules.lootfeed(opts)
 	say("CHAT_MSG_MONEY", "You loot 14 Copper")
 	local scene = build(env, opts)
 	scene.log[#scene.log + 1] = "the feed's lines are the player's own loot, as CHAT_MSG_LOOT and CHAT_MSG_MONEY give it; the game fades each one after its hold"
+	scene.log[#scene.log + 1] = "the target distance reads two stand-in spells; the game answers C_Spell.IsSpellInRange for the player's own spellbook every 0.2 seconds"
 	return finish(env, K, scene, "lootfeed"), ns
 end
 
