@@ -1,4 +1,4 @@
--- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, LayoutApplied, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged and TrayChanged, and the settle that runs work asked for during a change once, as the outermost dispatch or Change returns.
+-- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, LayoutApplied, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged and TrayChanged, and the settle that runs work asked for during a change once, as the outermost dispatch or Change returns, and at once outside one.
 local _, ns = ...
 
 local Callbacks = {}
@@ -25,7 +25,7 @@ local EVENTS = {
 	TrayChanged = true,
 }
 
-local MAX_SETTLE_PASSES = 10
+local MAX_SETTLE_RUNS = 10
 
 local lists = {}
 local firing = 0
@@ -68,30 +68,34 @@ local function remove(list, entry)
 	end
 end
 
+local function OwnerName(owner)
+	local ok, name = pcall(tostring, owner)
+	return ok and type(name) == "string" and name or type(owner)
+end
+
 local function Settle()
 	settling = true
-	local passes = 0
+	local runs, stopped, stuck = {}, {}, {}
 	while settleOrder[1] do
-		passes = passes + 1
-		if passes > MAX_SETTLE_PASSES then
-			local stuck = {}
-			for i, owner in ipairs(settleOrder) do
-				stuck[i] = tostring(owner)
-				settleWork[owner] = nil
-			end
-			settleOrder = {}
-			ns.Call(error, "KstyleUI.Callbacks.Settle: " .. table.concat(stuck, ", ") .. " kept asking to settle again after " .. MAX_SETTLE_PASSES .. " passes, so its last request was dropped", 0)
-			break
-		end
 		local owners = settleOrder
 		settleOrder = {}
 		for _, owner in ipairs(owners) do
 			local fn = settleWork[owner]
 			settleWork[owner] = nil
-			ns.Call(fn, owner)
+			local count = (runs[owner] or 0) + 1
+			if count <= MAX_SETTLE_RUNS then
+				runs[owner] = count
+				ns.Call(fn, owner)
+			elseif not stopped[owner] then
+				stopped[owner] = true
+				stuck[#stuck + 1] = OwnerName(owner)
+			end
 		end
 	end
 	settling = false
+	if stuck[1] then
+		ns.Call(error, "KstyleUI.Callbacks.Settle: " .. table.concat(stuck, ", ") .. " kept asking to settle again after " .. MAX_SETTLE_RUNS .. " runs, so its last request was dropped", 0)
+	end
 end
 
 local function Leave()
@@ -109,21 +113,28 @@ local function Finish(ok, ...)
 	return ...
 end
 
-function Callbacks.Settle(owner, fn)
-	if owner == nil then
-		error("KstyleUI.Callbacks.Settle: an owner is required to merge its work", 2)
+local function Ask(name, owner, fn, first)
+	if not owner then
+		error("KstyleUI.Callbacks." .. name .. ": an owner is required to merge its work", 3)
 	end
 	if type(fn) ~= "function" then
-		error("KstyleUI.Callbacks.Settle: fn must be a function, got " .. type(fn), 2)
-	end
-	if changing == 0 and not settling then
-		ns.Call(fn, owner)
-		return
+		error("KstyleUI.Callbacks." .. name .. ": fn must be a function, got " .. type(fn), 3)
 	end
 	if settleWork[owner] == nil then
-		settleOrder[#settleOrder + 1] = owner
+		table.insert(settleOrder, first and 1 or #settleOrder + 1, owner)
 	end
 	settleWork[owner] = fn
+	if changing == 0 and not settling then
+		Settle()
+	end
+end
+
+function Callbacks.Settle(owner, fn)
+	Ask("Settle", owner, fn, false)
+end
+
+function Callbacks.SettleFirst(owner, fn)
+	Ask("SettleFirst", owner, fn, true)
 end
 
 function Callbacks.Change(fn, ...)

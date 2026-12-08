@@ -860,14 +860,14 @@ local function AnnounceApplied()
 end
 
 local function Moved(el)
-	local s, mark = el.settings, el.mark
+	local s, mark, live = el.settings, el.mark, IsLive(el)
 	if mark and mark[1] == el.left and mark[2] == el.bottom and mark[3] == el.width and mark[4] == el.height
-		and mark[5] == s.shown and mark[6] == s.alphaIdle and mark[7] == el.live then
+		and mark[5] == s.shown and mark[6] == s.alphaIdle and mark[7] == live then
 		return false
 	end
 	mark = mark or {}
 	mark[1], mark[2], mark[3], mark[4] = el.left, el.bottom, el.width, el.height
-	mark[5], mark[6], mark[7] = s.shown, s.alphaIdle, el.live
+	mark[5], mark[6], mark[7] = s.shown, s.alphaIdle, live
 	el.mark = mark
 	return true
 end

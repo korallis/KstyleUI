@@ -1482,11 +1482,14 @@ end
 function Layouts.SetDockHang(units)
 	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
 	local name = ns.Layout.Setting("preset")
-	if not hangQueued and Layouts.IsOwn(name) then
+	local rehang = not hangQueued and Layouts.IsOwn(name)
+	if rehang then
 		hangQueued, hangFrom = true, OWN_KIT.LineLift(name)
-		C_Timer.After(0, Rehang)
 	end
 	dockHang = units
+	if rehang then
+		ns.Callbacks.SettleFirst(Rehang, Rehang)
+	end
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
