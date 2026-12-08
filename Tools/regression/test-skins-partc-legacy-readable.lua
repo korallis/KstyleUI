@@ -996,15 +996,18 @@ local function MoveScreen(env, width, height)
 	W.Settle(env)
 end
 
--- The UI scale and Interface size a player's screen runs at, as the pixel matrix renders them, so a unit is not a whole
--- number of pixels on the larger screen.
-local PLAYER_DISPLAY = { uiScale = 768 / 1080, size = "auto" }
+-- The game's UI scale a player's screen runs at, as the pixel matrix renders it, so a unit is not a whole number of
+-- pixels on the larger screen; with the Interface size KstyleUI picks for the screen (auto) and with one held fixed, where
+-- the gem's share of the root's scale stays the same while the pixel's size in units changes (review of record).
+local PLAYER_UI_SCALE = 768 / 1080
 
 for _, style in ipairs({ "medallions", "frames" }) do
-	local _, fK, fresh = Open(style, { screen = { 2560, 1440 }, uiScale = PLAYER_DISPLAY.uiScale, size = PLAYER_DISPLAY.size })
+for _, size in ipairs({ "auto", 1 }) do
+	local display = { uiScale = PLAYER_UI_SCALE, size = size }
+	local _, fK, fresh = Open(style, { screen = { 2560, 1440 }, uiScale = display.uiScale, size = display.size })
 	local want = GemGeometry(fK, fresh)
 	for _, offAcross in ipairs({ false, true }) do
-		local env, K, frame = Open(style, { uiScale = PLAYER_DISPLAY.uiScale, size = PLAYER_DISPLAY.size })
+		local env, K, frame = Open(style, { uiScale = display.uiScale, size = display.size })
 		local before = GemGeometry(K, frame)
 		if offAcross then K.Options.Write("Skins", "legacy.enabled", false) end
 		MoveScreen(env, 2560, 1440)
@@ -1014,11 +1017,12 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			W.Settle(env)
 		end
 		local got = GemGeometry(K, frame)
-		local label = "legacy " .. style .. (offAcross and " switched off across" or " open through") .. " a move from 1920x1080 to 2560x1440"
+		local label = "legacy " .. style .. " at Interface size " .. size .. (offAcross and " switched off across" or " open through") .. " a move from 1920x1080 to 2560x1440"
 		Check(before ~= want, label .. ": control: the gems at 1080 lines differ from a fresh window's at 1440, " .. before)
 		Check(got == want, label .. ": the gems are " .. got .. ", a fresh window has " .. want)
 		Check(#env._errors == 0, tostring(env._errors[1]))
 	end
+end
 end
 
 if #failures > 0 then
