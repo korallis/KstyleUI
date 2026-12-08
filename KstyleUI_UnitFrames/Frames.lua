@@ -648,12 +648,25 @@ local function ClampColumn(uf, left, bottom, width, height, rootWidth, rootHeigh
 	return left, bottom
 end
 
-local function Register(uf)
-	local key = Settings.ELEMENTS[uf.kind]
+function Frames.Spec(kind)
+	local key = Settings.ELEMENTS[kind]
 	local element = K.Setup.Layouts.Element(key)
-	local position = K.Setup.Layouts.Default(key)
+	local limits = Limits(kind)
+	return key, K.Setup.Layouts.Default(key), {
+		label = element.label,
+		module = MODULE,
+		resizable = true,
+		minWidth = limits.minWidth,
+		minHeight = limits.minHeight,
+		maxWidth = limits.maxWidth,
+		maxHeight = limits.maxHeight,
+	}, element.width, element.height
+end
+
+local function Register(uf)
+	local key, position, opts, width, height = Frames.Spec(uf.kind)
 	local holder = uf.holder
-	holder:SetSize(element.width, element.height)
+	holder:SetSize(width, height)
 	holder:ClearAllPoints()
 	holder:SetPoint(position.anchor, K.Scale.Root(), position.anchor, position.x, position.y)
 	local Layout = K.Layout
@@ -661,17 +674,8 @@ local function Register(uf)
 		Log("Layout.Register is missing; " .. key .. " keeps its default position")
 		return
 	end
-	local limits = Limits(uf.kind)
-	Layout.Register(holder, key, position, {
-		label = element.label,
-		clamp = function(...) return ClampColumn(uf, ...) end,
-		module = MODULE,
-		resizable = true,
-		minWidth = limits.minWidth,
-		minHeight = limits.minHeight,
-		maxWidth = limits.maxWidth,
-		maxHeight = limits.maxHeight,
-	})
+	opts.clamp = function(...) return ClampColumn(uf, ...) end
+	Layout.Register(holder, key, position, opts)
 end
 
 local function Build(kind)
