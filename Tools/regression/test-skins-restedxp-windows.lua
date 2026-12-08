@@ -1059,6 +1059,28 @@ do
 	Clean(env, rxp)
 end
 
+-- A ring check reads its button's enabled flag, which Forever answers with a secret under the ButtonState aspect: every
+-- read is checked with issecretvalue before any compare, as RestedXP ticks the step and the pointer passes ----------
+
+do
+	local env, _, ns, rxp = Boot()
+	rxp.SetStep(2)
+	local check = rxp.RXPFrame.CurrentStepFrame.framePool[1].elements[1].button
+	assert(ns.Lumen.RingOf(check), "positive control: the step's check is a Lumen ring check")
+	local Reads = S.SecretEnabled(env, { check })
+	check:SetChecked(true)
+	W.Enter(check)
+	W.Leave(check)
+	env.RunTimers()
+	local reads, checks = Reads()
+	assert((reads["KstyleUI_Skins/Lumen.lua"] or 0) > 0, "positive control: the ring reads the flag")
+	for file, n in pairs(reads) do
+		assert((checks[file] or 0) == n, file .. " read a secret enabled flag " .. n .. " times and checked it first " .. (checks[file] or 0) .. " times")
+	end
+	rawset(check, "IsEnabled", nil)
+	Clean(env, rxp)
+end
+
 -- Switched off: windows RestedXP makes later keep RestedXP's look ---------------------------------------------------
 
 do

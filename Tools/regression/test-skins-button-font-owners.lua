@@ -1,4 +1,4 @@
--- test-skins-button-font-owners.lua: the skin whose switch decides a button's label is its nearest registered owner, and while every skin of that owner is off the skin writes nothing to the label: a button made while off keeps Blizzard's fonts, Blizzard's colour stays, the quest log's buttons follow the quest log's switch even when it starts off, the pointer paint leaves an off label's colour alone, a window two skins share sweeps new buttons while either is on, a label swept before its window registers takes the state fonts once it does, the restore puts back the font of the state the label shows without reading the button's possibly secret state, a font another addon sets for a state while the skin is on is taken as Blizzard's for the reload-free restore and never drawn while on, a skin font another addon copies into another state or into another button, or writes back while off, gives way to the slot's own Blizzard font, one copied into a slot Blizzard left empty to Blizzard's font of the state it stands for on the button that made it, a label another addon replaces and keeps shown draws Blizzard's face once the skin is off, replacing a label and reopening its window leaves one hold on the button, and turning the skin off leaves Blizzard's own font in every slot. Each case runs under both client rules for the state-font swap and, where it turns the skin off, with both switches.
+-- test-skins-button-font-owners.lua: the skin whose switch decides a button's label is its nearest registered owner, and while every skin of that owner is off the skin writes nothing to the label: a button made while off keeps Blizzard's fonts, Blizzard's colour stays, the quest log's buttons follow the quest log's switch even when it starts off, the pointer paint leaves an off label's colour alone, a window two skins share sweeps new buttons while either is on, a label swept before its window registers takes the state fonts once it does, the restore puts back the font of the state the label shows without reading the button's possibly secret state, a font another addon sets for a state while the skin is on is taken as Blizzard's for the reload-free restore and never drawn while on, a skin font another addon copies into another state or into another button, or writes back while off, gives way to the slot's own Blizzard font, one copied into a slot Blizzard left empty to Blizzard's font of the state it stands for on the button that made it, a label another addon replaces and keeps shown draws Blizzard's face once the skin is off, replacing a label and reopening its window leaves one hold on the button, turning the skin off leaves Blizzard's own font in every slot, and every paint that reads a button's possibly secret enabled flag checks it first. Each case runs under both client rules for the state-font swap and, where it turns the skin off, with both switches.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local Fonts = dofile("Tools/regression/skins_button_fonts.lua")
 local S = Windows.S
@@ -817,6 +817,48 @@ local function ShutdownRestoresEverySlot(mode, off)
 	end
 end
 
+-- Checked(ctx, reads, checks, file) checks that file read a secret enabled flag on this path, and checked every read
+-- with issecretvalue first.
+local function Checked(ctx, reads, checks, file)
+	check((reads[file] or 0) > 0, ctx.label .. ": positive control: " .. file .. " reads the enabled flag on this path")
+	for name, n in pairs(reads) do
+		check((checks[name] or 0) == n, ctx.label .. ": " .. name .. " read a secret enabled flag " .. n .. " times and checked it first "
+			.. (checks[name] or 0) .. " times")
+	end
+end
+
+-- A button's enabled flag reads secret under the ButtonState aspect, and no compare may use a secret. Every paint that
+-- reads it on these windows, the Parts glyph on the character sheet's pane toggle and the Parts dropdown chevron on the
+-- addon list included, checks it with issecretvalue first, under the pointer and through a switch off and on again.
+local function SecretEnabledChecked(mode)
+	for _, key in ipairs({ "character", "addonlist" }) do
+		local ctx = Open(key, mode)
+		local frames = {}
+		for _, frame in ipairs(ctx.B.made) do
+			if type(frame.IsEnabled) == "function" then
+				frames[#frames + 1] = frame
+			end
+		end
+		local Reads = S.SecretEnabled(ctx.env, frames)
+		for _, frame in ipairs(frames) do
+			if frame:IsShown() then
+				W.Enter(frame)
+				W.Leave(frame)
+			end
+		end
+		for _, on in ipairs({ false, true }) do
+			for _, skin in ipairs(Windows.Spec(key).skins) do
+				Switch(ctx, skin, on)
+			end
+		end
+		Hide(ctx)
+		Show(ctx)
+		local reads, checks = Reads()
+		Checked(ctx, reads, checks, "KstyleUI_Skins/Parts.lua")
+		Clean(ctx)
+	end
+end
+
 for _, mode in ipairs(MODES) do
 	for _, off in ipairs(OFFS) do
 		ForeignFontWhileOn(mode, off)
@@ -842,6 +884,7 @@ for _, mode in ipairs(MODES) do
 	SharedWindow(mode)
 	RestoreShownState(mode)
 	ReplacedLabelReopened(mode)
+	SecretEnabledChecked(mode)
 end
 
 if #failures > 0 then
@@ -851,4 +894,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 20 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 21 cases in each of " .. #MODES .. " harness modes")
