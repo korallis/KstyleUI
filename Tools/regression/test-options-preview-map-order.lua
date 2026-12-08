@@ -200,7 +200,10 @@ end
 -- Alt+Z: the accent changes while the whole UI is hidden and no box moves. As the UI returns the map's highlighted
 -- section wears the new accent at once, drawn from the measurement it has.
 do
-	local view = Lib.Open("Elements", { before = function(K) K.Options.Write("UnitFrames", "enabled", true) end })
+	local view = Lib.Open("Elements", { before = function(K)
+		K.Options.Write("UnitFrames", "enabled", true)
+		K.Options.Write("Appearance", "accentSource", "custom")
+	end })
 	local K, env, pane = view.K, view.env, view.pane
 	local section = view.ns.Pages.ModuleLabel("UnitFrames")
 	local list = view.ns.Window.Parts().content
@@ -213,9 +216,10 @@ do
 	env.UIParent:Hide()
 	view.Settle()
 	assert(not pane.current:IsVisible(), "positive control: the hidden UI hides the map")
-	local row = K.Options.Row("Appearance", "accentSource")
-	K.Options.Write("Appearance", "accentSource", Lib.Other(K, row, K.Options.Read("Appearance", "accentSource")))
+	local accent = { K.Tokens.Color("accent") }
+	K.Options.Write("Appearance", "accentColor", Lib.Other(K, K.Options.Row("Appearance", "accentColor"), K.Options.Read("Appearance", "accentColor")))
 	view.Settle()
+	assert(K.Tokens.Color("accent") ~= accent[1], "positive control: the accent colour changes while the UI is hidden")
 	local atReturn
 	local measures, points = Count(view, pane.current, function()
 		env.UIParent:Show()

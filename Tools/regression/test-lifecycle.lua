@@ -272,6 +272,7 @@ do
 	C.Settle("after NaN", Note("after NaN"))
 	assert(ran[#ran] == "after NaN:after NaN", "work asked for after a refused NaN owner runs")
 	Raises(function() C.Settle("x", Note("x"), "soon") end, "phase must be one of", "Settle with an unknown phase")
+	Raises(function() C.Settle("x", Note("x"), false) end, "phase must be one of", "Settle with a false phase")
 	C.Settle("after phase", Note("after phase"))
 	assert(ran[#ran] == "after phase:after phase", "work asked for after a refused phase runs")
 
