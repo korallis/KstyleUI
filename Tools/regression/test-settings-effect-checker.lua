@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text or a holder that draws nothing, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -110,7 +110,31 @@ local function Countdown(hide, size)
 		timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
 	end
 end
+-- Hung(x, colour, anchor) dresses a holder with an anchor at x, an empty frame or a font string that holds no text in
+-- colour, and a visible text hung from it: moving the anchor moves what the player sees, recolouring a blank one does not.
+local function Hung(x, colour, anchor)
+	return function(env, holder)
+		local base
+		if anchor == "frame" then
+			base = env.CreateFrame("Frame", nil, holder)
+			base:SetSize(10, 10)
+		else
+			base = holder:CreateFontString(nil, "ARTWORK")
+			base:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+			base:SetText("")
+			base:SetTextColor(colour, colour, colour, 1)
+		end
+		base:SetPoint("LEFT", holder, "LEFT", x, 0)
+		local text = holder:CreateFontString(nil, "OVERLAY")
+		text:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+		text:SetText("You")
+		text:SetAllPoints(base)
+	end
+end
 local PAIRS = {
+	{ "a blank label a shown text hangs from, moved", Hung(20, 1), Hung(0, 1), true },
+	{ "an empty frame a shown text hangs from, moved", Hung(20, 1, "frame"), Hung(0, 1, "frame"), true },
+	{ "a blank label a shown text hangs from, recoloured", Hung(0, 0.5), Hung(0, 1), false },
 	{ "a tile set back to alpha 1", Tile(1), Tile(nil), false },
 	{ "a tile at alpha 0.5", Tile(0.5), Tile(nil), true },
 	{ "a text set back to width 0", Text(0), Text(nil), false },
@@ -126,6 +150,71 @@ for _, pair in ipairs(PAIRS) do
 		problems[#problems + 1] = label .. (differs and ": reads as never set" or ": reads unlike one never set: " .. table.concat(lines, "; "))
 	end
 end
+-- Judge, in both reads, must call a row dead when all it changes is a font string that holds no text or a holder that
+-- draws nothing, and certify the same rows once the label holds text and the holder shows a texture. The tint control
+-- recolours a box the player sees, so each judgement reaches the screen.
+local PROBE = "EffectProbe"
+
+-- Probe(filled) -> a boot(saved) for a module whose blankSize row sizes a label's font and whose holderOffset row moves
+-- an unnamed holder; filled gives the label text and the holder a texture.
+local function Probe(filled)
+	return function(saved)
+		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
+		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0 })
+		K.Options.Register(PROBE, {
+			{ type = "slider", key = "tint", label = "Tint", help = "Box tint.", min = 0, max = 1, step = 0.1 },
+			{ type = "slider", key = "blankSize", label = "Label size", help = "Label font size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "holderOffset", label = "Holder offset", help = "Holder offset.", min = -20, max = 20, step = 1 },
+		})
+		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
+		box:SetSize(100, 100)
+		box:SetPoint("CENTER")
+		local fill = box:CreateTexture(nil, "ARTWORK")
+		fill:SetAllPoints(box)
+		local label = box:CreateFontString(nil, "OVERLAY")
+		label:SetPoint("TOP", box, "TOP", 0, -4)
+		local holder = env.CreateFrame("Frame", nil, box)
+		holder:SetSize(40, 20)
+		if filled then holder:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1) end
+		local function Apply()
+			local values = K.Store.Module(PROBE)
+			fill:SetColorTexture(values.tint, values.tint, values.tint, 1)
+			label:SetFont("Fonts\\FRIZQT__.TTF", values.blankSize, "")
+			label:SetText(filled and "Probe" or "")
+			holder:ClearAllPoints()
+			holder:SetPoint("BOTTOM", box, "BOTTOM", values.holderOffset, 0)
+		end
+		K.Callbacks.Register("SettingChanged", PROBE, function(_, module) if module == PROBE then Apply() end end)
+		Apply()
+		env.RunTimers()
+		return env, K
+	end
+end
+
+local judged = 0
+for _, resolved in ipairs({ false, true }) do
+	for _, filled in ipairs({ false, true }) do
+		local label = (filled and "filled" or "empty") .. " probe, resolved=" .. tostring(resolved)
+		local result = Effect.Judge({ module = PROBE, label = label, boot = Probe(filled), resolved = resolved or nil,
+			control = "tint", keys = { "blankSize", "holderOffset" } })
+		judged = judged + 1
+		if not (result.control and result.control.acts) then
+			problems[#problems + 1] = label .. ": the visible tint control does not act"
+		end
+		for _, key in ipairs({ "blankSize", "holderOffset" }) do
+			local verdict = result.keys[key]
+			if not verdict then
+				problems[#problems + 1] = label .. ": " .. key .. " was not judged"
+			elseif filled and not verdict.acts then
+				problems[#problems + 1] = label .. ": " .. key .. " reads as dead though it changes what draws"
+			elseif not filled and verdict.acts then
+				problems[#problems + 1] = label .. ": " .. key .. " is certified though it changes only what draws nothing: "
+					.. tostring(verdict.values[1] and verdict.values[1].sample)
+			end
+		end
+	end
+end
+
 assert(seen > 0, "positive control: no case read as drawn")
 assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))
-print("settings checker ok (" .. #CASES + #PAIRS + 1 .. " cases, " .. seen + 1 .. " drawn)")
+print("settings checker ok (" .. #CASES + #PAIRS + 1 .. " cases, " .. seen + 1 .. " drawn, " .. judged .. " judged)")

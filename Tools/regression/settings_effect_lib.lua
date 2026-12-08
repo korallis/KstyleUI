@@ -105,6 +105,17 @@ local function Animations(env, object, labels)
 	return concat(parts, ";")
 end
 
+-- Every read leaves out what the game draws nothing of, so a write that changes only that is dead:
+--   blank: a font string that holds no text (none given, or nil or "" last, plainly or once formatted), whatever its
+--     font, size or place, reads as the nothing it draws; a cooldown's countdown is not blank, the cooldown fills it;
+--   empty: an unnamed frame that does not take the mouse, with no shown region that draws and no shown child frame that
+--     draws anything, draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now
+--     hidden, or a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads
+--     as the nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as
+--     a cooldown, also draws from state beyond its alpha;
+--   hung: lines name an anchor by its path, not its place, so a blank font string or an empty frame that something
+--     drawn hangs from, directly or through other anchors, keeps a line of where it sits (its scale, size and anchors)
+--     and nothing else: moving it moves what hangs from it, while its colour or font draws nothing.
 -- A load booted for a spec with resolved = true reads what the game draws, where the stub keeps more than it:
 --   anchors: an omitted offset is 0 and an omitted relative point is the point itself, so SetPoint("TOP", f, "TOP")
 --     and the same anchor replayed from the stub's GetPoint as SetPoint("TOP", f, "TOP", nil, nil) read alike;
@@ -120,12 +131,6 @@ end
 --   size: where a region's anchors pin both side edges, or both top and bottom, the game takes that width or height
 --     from the anchors, so an explicit size along it reads as unset: a ring texture sized for one layout and pinned
 --     corner to corner in the next draws the same as one never sized;
---   empty: an unnamed frame that does not take the mouse, with no shown region and no shown child frame that draws
---     anything, draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now hidden, or
---     a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads as the
---     nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as a
---     cooldown, also draws from state beyond its alpha. Lines name an anchor by its path, not its place, so moving
---     such a frame alone is not seen;
 --   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
 --     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font.
 local drawn = setmetatable({}, { __mode = "k" })
@@ -176,6 +181,22 @@ local function Numberless(frame, region)
 	return hide ~= nil and hide ~= false and hide[1] == true
 end
 
+-- Blank(env, frame, region) -> true for a font string that shows no text: never given any, or last given nil or "",
+-- plainly or once formatted. Text that holds a secret is drawn: the game shows it, it only hides it from Lua. A
+-- cooldown's countdown font string is never blank: the cooldown writes its numbers, not SetText.
+local function Blank(env, frame, region)
+	if region._type ~= "FontString" or rawget(frame, "_countdown") == region then return false end
+	local text = rawget(region, "_lastText")
+	if not text then return true end
+	for i = 1, text.n do
+		if env.issecretvalue(text[i]) then return false end
+	end
+	if text[1] == nil then return true end
+	if text ~= region._state.FormattedText then return tostring(text[1]) == "" end
+	local ok, shown = pcall(format, unpack(text, 1, text.n))
+	return ok and shown == ""
+end
+
 local function Unseen(object)
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
@@ -185,8 +206,9 @@ local function Unseen(object)
 	return false
 end
 
--- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
-local function Line(env, object, labels)
+-- Line(env, object, labels, place) -> one line that holds everything the player can see of a visible object; with place,
+-- only where it sits (see hung above), prefixed "places".
+local function Line(env, object, labels, place)
 	local resolved = drawn[env]
 	local points = {}
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
@@ -201,12 +223,12 @@ local function Line(env, object, labels)
 		if wide or (text and width == 0) then width = nil end
 		if tall then height = nil end
 	end
+	local label, scale = Label(object, labels), "scale=" .. Number(object._scale)
+	local size = "size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1)
+	local anchors = "points=" .. concat(points, ",")
+	if place then return concat({ "places", label, scale, size, anchors }, " ") end
 	local parts = {
-		Label(object, labels),
-		"scale=" .. Number(object._scale),
-		"size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1),
-		"alpha=" .. Value(env, alpha, labels, 1),
-		"points=" .. concat(points, ","),
+		label, scale, size, "alpha=" .. Value(env, alpha, labels, 1), anchors,
 		"state=" .. StateText(env, object._state, labels, skip),
 	}
 	if text then
@@ -233,26 +255,55 @@ function Effect.Snapshot(env, observe)
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	local resolved = drawn[env]
-	local children, draws = resolved and Children(env), {}
+	local children, draws = Children(env), {}
+	local function Shows(frame, region)
+		return region._shown == true and not Blank(env, frame, region)
+	end
 	local function Draws(frame)
 		if draws[frame] == nil then
 			draws[frame] = true
 			local found = frame:GetName() ~= nil or frame._mouse == true
 				or frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
 				or Animations(env, frame, labels) ~= ""
-			for _, region in ipairs(frame._regions) do found = found or region._shown == true end
+			for _, region in ipairs(frame._regions) do found = found or Shows(frame, region) end
 			for _, child in ipairs(children[frame] or {}) do found = found or Draws(child) end
 			draws[frame] = found
 		end
 		return draws[frame]
 	end
-	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() and (not resolved or Draws(frame)) then
-			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then
-				add(Line(env, frame, labels))
+	local function Kept(frame, object)
+		if not resolved then return true end
+		if object == frame then return not (Unseen(frame) or (#frame._points == 0 and not frame:GetName())) end
+		return not (Unseen(object) or Numberless(frame, object))
+	end
+	local lined, hung = {}, {}
+	local function Hang(object)
+		for _, point in ipairs(object._points) do
+			local to = point[2]
+			if type(to) == "table" and rawget(to, "_type") and not hung[to] then
+				hung[to] = true
+				Hang(to)
 			end
+		end
+	end
+	local function Lined(object)
+		lined[object] = true
+		add(Line(env, object, labels))
+		Hang(object)
+	end
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() and Draws(frame) then
+			if Kept(frame, frame) then Lined(frame) end
 			for _, region in ipairs(frame._regions) do
-				if region._shown and not (resolved and (Unseen(region) or Numberless(frame, region))) then add(Line(env, region, labels)) end
+				if Shows(frame, region) and Kept(frame, region) then Lined(region) end
+			end
+		end
+	end
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() then
+			if hung[frame] and not lined[frame] and Kept(frame, frame) then add(Line(env, frame, labels, true)) end
+			for _, region in ipairs(frame._regions) do
+				if hung[region] and not lined[region] and region._shown and Kept(frame, region) then add(Line(env, region, labels, true)) end
 			end
 		end
 	end
