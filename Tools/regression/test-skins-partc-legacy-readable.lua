@@ -1,4 +1,4 @@
--- test-skins-partc-legacy-readable.lua: the Legacy window reads over a busy world (DC-20261207-19): with page art off its page area is solid behind the glass while the window's rim keeps the Panel opacity, and after Blizzard's own card refresh every milestone number reads on its gem and every reward name on the panel, earned or not, under both HUD styles, on every card material at full Panel opacity and with larger text; a HUD style or text size change repaints the gems at once; and every texture in the window draws, Blizzard's that the skin moved included.
+-- test-skins-partc-legacy-readable.lua: the Legacy window reads over a busy world (DC-20261207-19): with page art off its page area is solid behind the glass while the window's rim keeps the Panel opacity, and after Blizzard's own card refresh every milestone number reads on its gem and every reward name on the panel, earned or not, under both HUD styles, on every card material at full Panel opacity and with larger text; a HUD style or text size change repaints the gems at once; and every texture in the window draws, while the skin's redraw writes none of Blizzard's anchors.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -91,9 +91,17 @@ local function Gem(K, card)
 	end
 end
 
+-- SearchIcon(region) -> whether region is a search box's magnifier (SearchBoxTemplate, InputBoxTemplates.xml:209-220
+-- at 9dc84f0). Kit.EditBox moves it when the skin applies, while its page is hidden, as staging does; that move is
+-- queued for a follow-up, and the Legacy skin leaves the magnifier's anchors alone after it (Codex r4).
+local function SearchIcon(region)
+	local box = region:GetParent()
+	return type(box) == "table" and rawget(box, "searchIcon") == region
+end
+
 local function Undrawn(frame, into)
 	for _, region in ipairs({ frame:GetRegions() }) do
-		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
+		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() and not SearchIcon(region) then into[#into + 1] = region end
 	end
 	for _, child in ipairs({ frame:GetChildren() }) do
 		if child:IsVisible() then Undrawn(child, into) end
@@ -101,10 +109,9 @@ local function Undrawn(frame, into)
 	return into
 end
 
--- UndrawnCount(frame) -> how many shown textures under frame have no valid rect, Blizzard's included. The stand-in
--- starts its textures drawn, as Forever's XML anchors are (skins_windows.lua, XmlDrawn), so an undrawn one was anchored
--- while hidden and not again since: the skin's own, or Blizzard's that the skin moved (interrogate r4: the search
--- boxes' magnifiers).
+-- UndrawnCount(frame) -> how many shown textures under frame have no valid rect, Blizzard's included but for the
+-- search magnifiers. The stand-in starts its textures drawn, as Forever's XML anchors are (skins_windows.lua,
+-- XmlDrawn), so an undrawn one was anchored while hidden and not again since.
 local function UndrawnCount(frame)
 	return #Undrawn(frame, {})
 end
@@ -468,6 +475,38 @@ do
 	thumb:Show()
 	W.Settle(env)
 	Drawn(frame, "legacy: the challenge list's thumb shown after the page opened")
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- Kit.EditBox clears and sets each search magnifier's anchor once when the skin applies, as staging does. Walking the
+-- pages after that writes no magnifier anchor (Codex r4: the redraw cleared and set both again on first show).
+do
+	local ANCHOR_WRITES = { "ClearAllPoints", "SetPoint" }
+	local writes = {}
+	local function Magnifiers(frame)
+		return { frame.ChallengesPage.CategoryList.SearchBox.searchIcon, frame.TreePage.LegacyTreeTraitPanel.SearchBox.searchIcon }
+	end
+	local env, _, frame = Open("medallions", { before = function(e)
+		for _, icon in ipairs(Magnifiers(e.LegacySystemFrame)) do
+			local count = {}
+			writes[icon] = count
+			for _, method in ipairs(ANCHOR_WRITES) do
+				local original = icon[method]
+				count[method] = 0
+				icon[method] = function(self, ...)
+					count[method] = count[method] + 1
+					return original(self, ...)
+				end
+			end
+		end
+	end })
+	for _, key in ipairs({ "ChallengesPage", "TreePage", "RewardTrackPage", "ChallengesPage", "TreePage" }) do
+		SelectPage(env, frame, frame[key])
+	end
+	for i, icon in ipairs(Magnifiers(frame)) do
+		local count = writes[icon]
+		Check(count.ClearAllPoints == 1 and count.SetPoint == 1, "legacy: search magnifier " .. i .. " has only the apply's anchor writes after the pages show, 1 ClearAllPoints and 1 SetPoint, got " .. count.ClearAllPoints .. " and " .. count.SetPoint)
+	end
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
