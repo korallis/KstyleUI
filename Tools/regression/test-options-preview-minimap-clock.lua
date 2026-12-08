@@ -49,6 +49,36 @@ do
 	Current(view, "the target cleared again", function() env.SetTarget(false) end, true)
 end
 
+-- The Clock row stays in view while the bar takes and lets go of the clock, by a setting write and by a target with no
+-- write at all: as each returns, before any timer, the row paints what the minimap does, ON and enabled while the
+-- minimap shows its clock, OFF and disabled while the bar holds it.
+do
+	local view = Open()
+	local K, env = view.K, view.env
+	local function IsClock(item) return item.module == "Minimap" and item.key == "clock.shown" end
+	Lib.Toggle(view, IsClock)
+	local function Row()
+		for _, row in ipairs(view.ns.Window.Parts().content.rows) do
+			if row:IsShown() and row.item and IsClock(row.item) then return row.controls.toggle end
+		end
+		error("the Clock row left the list")
+	end
+	local function Paints(label, action, minimap)
+		action()
+		local toggle = Row()
+		assert(toggle:GetValue() == minimap and toggle:IsEnabled() == minimap, string.format("%s: the Clock row paints %s and %s as it returns, the minimap %s its clock",
+			label, toggle:GetValue() and "ON" or "OFF", toggle:IsEnabled() and "enabled" or "disabled", minimap and "shows" or "hides"))
+		assert(Clock(view) == minimap, label .. ": positive control: the preview " .. (minimap and "shows" or "hides") .. " the clock")
+		NoErrors(view, label)
+		view.Settle()
+	end
+	Paints("the bar holding the clock", function() end, false)
+	Paints("the Data bar switched off", function() K.Options.Write("DataBars", "strip.enabled", false) end, true)
+	Paints("the Data bar switched on", function() K.Options.Write("DataBars", "strip.enabled", true) end, false)
+	Paints("the target cleared", function() env.SetTarget(false) end, true)
+	Paints("a target selected", function() env.SetTarget(true) end, false)
+end
+
 -- Alt+Z: the target is lost while the whole UI is hidden, and the preview shows the clock as the UI returns.
 do
 	local view = Open()

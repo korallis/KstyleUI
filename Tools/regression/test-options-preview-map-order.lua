@@ -43,14 +43,32 @@ local function Right(view, label)
 end
 
 -- Anchored, then shown: the first open of Elements after a page with no preview builds and draws the map while the
--- pane is hidden, and the pane shows it after.
+-- pane is hidden, and the pane shows it after, with one measurement and one draw as the open returns and none after.
 do
 	local view = Lib.Open("General")
-	view.K.Options.Open("About")
+	local K, pages = view.K, view.ns.Pages
+	K.Options.Open("About")
 	view.Settle()
 	assert(not view.pane:IsShown(), "About shows no preview")
-	view.K.Options.Open("Elements")
+	local elements, settle, measures, draws = pages.Elements, K.Callbacks.Settle, 0, 0
+	pages.Elements = function(...)
+		if debug.getinfo(2, "S").source:find("KstyleUI_Options[/\\]Preview%.lua$") then measures = measures + 1 end
+		return elements(...)
+	end
+	K.Callbacks.Settle = function(owner, fn, phase)
+		if owner ~= view.pane and debug.getinfo(2, "S").source:find("KstyleUI_Options[/\\]Preview%.lua$") then
+			local draw = fn
+			fn = function(...) draws = draws + 1 return draw(...) end
+		end
+		return settle(owner, fn, phase)
+	end
+	K.Options.Open("Elements")
+	local atReturn = { measures, draws }
 	view.Settle()
+	pages.Elements, K.Callbacks.Settle = elements, settle
+	assert(view.pane.current and view.pane.current.boxes[1], "positive control: the first open builds the map and draws its boxes")
+	assert(atReturn[1] == 1 and atReturn[2] == 1, string.format("the first open of Elements measures once and draws once as it returns, took %d measurements and %d draws", atReturn[1], atReturn[2]))
+	assert(measures == 1 and draws == 1, string.format("the first open of Elements does no more work after it returns, %d measurements and %d draws in all", measures, draws))
 	Right(view, "the map built while the pane was hidden")
 end
 

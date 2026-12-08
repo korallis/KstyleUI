@@ -88,8 +88,8 @@ do
 	assert(table.concat(order, ",") == "first,third,late", "got " .. table.concat(order, ","))
 end
 
--- Settle and Change: work asked for during a change runs once when the change returns, in the order first asked, and
--- at once outside a change. A change is the outermost Fire, or a Change block.
+-- Settle and Change: work asked for during a change runs once when the change returns, by phase and then in the order
+-- first asked, and at once outside a change. A change is the outermost Fire, or a Change block.
 do
 	local env, K = CoreEnv.New()
 	local C = K.Callbacks
@@ -203,6 +203,57 @@ do
 	assert(#env._errors == errors + 1, "the nameless owner that kept asking is reported")
 	C.Change(function() C.Settle("next", Note("next")) end)
 	assert(ran[#ran] == "next:next", "the next change settles its work")
+
+	-- Work runs by phase, then in the order asked: what others read settles before what reads it, whoever asked first,
+	-- and work an earlier phase asks for while the settle runs goes ahead of later work already waiting.
+	ran = {}
+	C.Change(function()
+		C.Settle("view", Note("view"), "window")
+		C.Settle("map", Note("map"), "draw")
+		C.Settle("pane", Note("pane"), "preview")
+		C.Settle("clock", Note("clock"))
+		C.Settle("dock", Note("dock"), "layout")
+	end)
+	assert(table.concat(ran, ",") == "dock:dock,clock:clock,view:view,pane:pane,map:map", "each phase settles before the next, whoever asked first: " .. table.concat(ran, ","))
+	ran = {}
+	C.Change(function()
+		C.Settle("A", function()
+			ran[#ran + 1] = "A"
+			C.Settle("C", Note("C"), "layout")
+		end)
+		C.Settle("B", Note("B"))
+	end)
+	assert(table.concat(ran, ",") == "A,C:C,B:B", "work an earlier phase asks for during the settle runs ahead of later work already waiting: " .. table.concat(ran, ","))
+	ran = {}
+	C.Change(function()
+		C.Settle("pane", function()
+			ran[#ran + 1] = "pane"
+			C.Settle("clock", Note("clock"))
+			C.Settle("pane", Note("pane again"), "preview")
+		end, "preview")
+	end)
+	assert(table.concat(ran, ",") == "pane,clock:clock,pane again:pane", "state a view changes settles before the view looks again: " .. table.concat(ran, ","))
+
+	-- A chain that keeps asking new owners is stopped by the settle's own bound, reported, and the next change settles.
+	local chain = 0
+	local function Chain()
+		chain = chain + 1
+		C.Settle("link " .. chain, Chain)
+	end
+	errors = #env._errors
+	assert(pcall(C.Change, function() C.Settle("link 0", Chain) end), "a change whose settle stops a chain of new owners returns")
+	assert(chain > 20 and chain <= 1000, "a chain of new owners is stopped after a bounded number of runs, ran " .. chain)
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("link", 1, true), "the stopped chain is reported: " .. tostring(env._errors[#env._errors]))
+	C.Change(function() C.Settle("after chain", Note("after chain")) end)
+	assert(ran[#ran] == "after chain:after chain", "the next change settles its work after a stopped chain")
+
+	-- An owner no table can hold is refused at the call and leaves nothing behind: the next work still settles.
+	Raises(function() C.Settle(0 / 0, Note("x")) end, "an owner is required", "Settle with a NaN owner")
+	C.Settle("after NaN", Note("after NaN"))
+	assert(ran[#ran] == "after NaN:after NaN", "work asked for after a refused NaN owner runs")
+	Raises(function() C.Settle("x", Note("x"), "soon") end, "phase must be one of", "Settle with an unknown phase")
+	C.Settle("after phase", Note("after phase"))
+	assert(ran[#ran] == "after phase:after phase", "work asked for after a refused phase runs")
 
 	Raises(function() C.Settle(false, Note("x")) end, "an owner is required", "Settle with a false owner")
 	Raises(function() C.Settle(nil, Note("x")) end, "an owner is required", "Settle without an owner")

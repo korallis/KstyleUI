@@ -195,29 +195,29 @@ end
 -- window): the work done (did, done), the work done during writes outside the shown preview's module (early) and at the
 -- window's refresh after them (late), whether the kit's style revision moved (restyled), whether a forced redraw changes
 -- the preview (stale), whether it now draws or picks another preview than before (related) and whether the pane showed
--- as the writes returned what it shows after the refresh (currentAtReturn).
+-- and fitted, as the writes returned, what it shows after the refresh (currentAtReturn).
 local function Frame(view, writes)
 	local pane = view.pane
 	local before, choice = view.content or Lib.Content(pane), Lib.Choice(pane)
-	local early, late, atReturn = 0, 0, nil
+	local early, late, atReturn, fitAtReturn = 0, 0, nil, nil
 	local did, restyled, done = view.Watch(function()
 		for _, write in ipairs(writes) do
 			local start, own = view.Busy(), write.module == nil or write.module == pane.module
 			write.run()
 			if not own then early = early + view.Busy() - start end
 		end
-		atReturn = Lib.Content(pane)
+		atReturn, fitAtReturn = Lib.Content(pane), Lib.Fit(pane)
 		local start = view.Busy()
 		view.Settle()
 		late = view.Busy() - start
 	end)
-	local settled = Lib.Content(pane)
+	local settled, settledFit = Lib.Content(pane), Lib.Fit(pane)
 	-- Nothing redrew, placed or showed the preview and the style did not change, so it still shows what it showed.
 	local live = (did > 0 or restyled) and Lib.Content(pane) or before
 	view.Redraw()
 	local redrawn = Lib.Content(pane)
 	view.content = redrawn
-	return { currentAtReturn = atReturn == settled, did = did, done = done, early = early, late = late, restyled = restyled, stale = live ~= redrawn, related = redrawn ~= before or Lib.Choice(pane) ~= choice }
+	return { currentAtReturn = atReturn == settled and fitAtReturn == settledFit, did = did, done = done, early = early, late = late, restyled = restyled, stale = live ~= redrawn, related = redrawn ~= before or Lib.Choice(pane) ~= choice }
 end
 
 -- The window's own presentation settings lay the window out again, its preview pane included, as they are written.
@@ -330,6 +330,9 @@ local function Group(view, result, module, rows, path, split)
 		return not (f.stale or f.related or f.restyled) and f.did == 0
 	end
 	local a, b = Frame(view, Together(there)), Frame(view, Together(back))
+	for _, f in ipairs({ a, b }) do
+		assert(f.currentAtReturn, string.format("%s's settings at %q, written together, show what they change only at the window's refresh, a frame after they return", module, path))
+	end
 	if Quiet(a) and Quiet(b) then
 		assert(not (split and CutBelow(split, path)), string.format("%s's settings at %q leave the preview quiet, so a whole sweep would not halve them; cut the split of %s elsewhere", module, path, module))
 		result.rows = result.rows + #rows

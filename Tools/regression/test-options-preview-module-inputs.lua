@@ -88,6 +88,23 @@ do
 			Fresh(view, (combat and "in combat, " or "after combat, ") .. label)
 		end
 	end
+	-- Alt+Z: combat starts, then ends, while the whole UI is hidden. The hidden preview stops listening, and as the UI
+	-- returns it shows the glows combat calls for at once, before any timer.
+	for _, combat in ipairs({ true, false }) do
+		local label = combat and "combat started while the UI was hidden" or "combat ended while the UI was hidden"
+		env.UIParent:Hide()
+		view.Settle()
+		assert(not frame:IsVisible(), label .. ": positive control: the hidden UI hides the preview")
+		assert(#CombatListeners() == #before - 1, string.format("%s: the hidden preview stops listening for combat, %d listeners of %d", label, #CombatListeners(), #before))
+		env.SetCombat(combat)
+		view.Settle()
+		env.UIParent:Show()
+		ready, proc = Glows(true)
+		assert(ready == combat and proc == combat, label .. ": as the UI returns the preview's glows " .. (combat and "light" or "go") .. " at once, before any timer")
+		assert(#CombatListeners() == #before, label .. ": the shown preview listens for combat again")
+		view.Settle()
+		Fresh(view, label)
+	end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "no Lua errors: " .. tostring(env._errors[1]))
 end
 
