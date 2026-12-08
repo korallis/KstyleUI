@@ -53,16 +53,18 @@ local chat = {}
 local DISENCHANT = 13262
 
 -- Boot(saved, visits) -> env, K: a player with bound, unbound and set gear, new junk, two new potion stacks beside ones
--- they carried, stacks enough for a section to wrap, a reagent bag, a keyring and two currencies, one tracked; on a
--- first load they pin a potion. With visits, also what a visit needs, and what the add-on says in chat is kept.
+-- they carried, stacks enough for a section to wrap, a reagent bag, a keyring, a hearthstone still cooling down from its
+-- use, as the game reports it after a cast, and two currencies, one tracked; on a first load they pin a potion. With visits, also what a visit needs, and what the add-on says in chat is kept.
 -- As in the game, Core's login starts the module only when the saved switch is on.
+local HEARTH_SLOT = 8
 local function Bags(visits)
 	return {
 		[0] = { size = 16, items = {
 			Item("sword", { bind = 2, equipLoc = "INVTYPE_WEAPON" }),
 			Item("helm", { bind = 2, bound = true, equipLoc = "INVTYPE_HEAD", expansion = 1 }),
 			Item("ring", { bound = true, equipLoc = "INVTYPE_FINGER" }),
-			Item("junk"), Item("greyNoValue"), Item("potion"), Item("cloth"), Item("hearth"),
+			Item("junk"), Item("greyNoValue"), Item("potion"), Item("cloth"),
+			[HEARTH_SLOT] = Item("hearth", { cooldown = { 100, 1800 } }),
 		} },
 		[1] = { size = 8, items = { Item("potion"), Item("potion"), Item("potion"), Item("potion"), Item("potion"), Item("potion") } },
 		[2] = visits and { size = 36, items = {} } or nil,
@@ -441,10 +443,18 @@ function S.Families(part, label)
 end
 
 -- Window(style, bags) -> result: every bag window row outside the other files and the families, in one layout.
+-- The hearthstone's cooldown runs, so a row that changes only a running countdown, such as Swipe-only cooldowns, is
+-- judged on one; the result fails on a stub that never started it (the positive-control rule, AGENTS.md #1140).
 function S.Window(label, style, bags)
-	return S.Judge(label, style, bags, {
+	local result = S.Judge(label, style, bags, {
 		match = function(key) return not S.ELSEWHERE[key] and not S.FAMILY_KEYS[key] end,
 	})
+	local hearth = result.env and modules[result.env].Inventory.Slot(0, HEARTH_SLOT)
+	local started = hearth and rawget(hearth.cooldown, "_lastCooldown")
+	if not (started and started.field == "Cooldown" and started.args[2] > 0 and hearth.cooldown:IsVisible()) then
+		result.problems[#result.problems + 1] = result.label .. ": positive control: the hearthstone's cooldown does not run, so no countdown was judged"
+	end
+	return result
 end
 
 -- Finish(results, label, shown): prints the verdicts and fails on any problem, or on a row these judges took that never

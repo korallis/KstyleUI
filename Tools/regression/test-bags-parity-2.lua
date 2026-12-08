@@ -359,6 +359,27 @@ for _, leave in ipairs({ { "layout", "grid" }, { "compactBags", false } }) do
 	clean(env, K)
 end
 
+-- A filter lives only while the list offers what it names: a custom category picked in the list, whose rule is then
+-- cleared, leaves the list even with Empty categories on, and its filter goes with it, so the bags draw again (round 5).
+do
+	local env, K, ns, win = new({ enabled = true, compactBags = true, sidebar = true, sidebarEmpty = true, custom1 = { name = "Tonics", rule = "potion" } },
+		{ bags = { [0] = { size = 2, items = { Item("sword"), Item("potion") } } } })
+	local function drawn()
+		local count = 0
+		for id = 1, 2 do
+			local s = slot(ns, 0, id)
+			if s.button:IsVisible() and s.icon:GetTexture() then count = count + 1 end
+		end
+		return count
+	end
+	click(env, entry(win, "Tonics"))
+	assert(win.only == "custom1" and drawn() == 1, "positive control: Tonics shows alone, with its potion")
+	write(env, K, "custom1.rule", "")
+	assert(not entry(win, "Tonics"), "a category with no rule leaves the list, Empty categories on or not")
+	assert(win.only == nil and drawn() == 2, "so its filter goes and both items draw; the filter is " .. tostring(win.only) .. " and " .. drawn() .. " items draw")
+	clean(env, K)
+end
+
 -- Add category and Empty categories add to a list that names the category sections, so they follow the view a list
 -- shows, not the saved layout. One grid picked in the window's list, or Opens to One grid, offers neither there, and
 -- their rows show only while a list on screen names the categories: the settings preview's, which shows the view the
@@ -544,6 +565,76 @@ do
 		assert(look(win2) == BUILT_IN, "a fresh browse in " .. fresh[1] .. " shows the same, got " .. look(win2))
 		clean(env2, K2)
 	end
+	-- The character's own scan decides nothing: their items sort by the categories in force as they are viewed, as the
+	-- live bags sort, whatever layout their bags were in when they were saved, and a rule edited since moves them as
+	-- it moves the live items (round 5).
+	local C = dofile("Tools/regression/core_env.lua")
+	local function login(player, saved, items)
+		local game, core, ns = B.New({ player = player, saved = saved, bags = { [0] = { size = 3, items = items or { Item("potion"), Item("cloth") } } } })
+		game.ToggleAllBags()
+		game.RunTimers()
+		return game, core, ns.Inventory.window
+	end
+	for _, scanned in ipairs({ "grid", "categories" }) do
+		local first, core = login("Sample", { version = 51, profiles = { Default = { Bags = {
+			enabled = true, compactBags = true, layout = scanned, custom1 = { name = "Stash", rule = "potion" },
+		} } } })
+		local key = core.Store.CharacterKey()
+		clean(first, core)
+		local viewer, K3, win3 = login("Viewer", C.DeepCopy(first.KstyleUIDB))
+		write(viewer, K3, "layout", "categories")
+		assert(win3.picker:SetValue(key), "the picker offers the saved character")
+		viewer.RunTimers()
+		assert(look(win3) == "STASH=118 TRADE GOODS=4306 BANK=", "saved in " .. scanned .. " and viewed in sections, the potion is in Stash, got " .. look(win3))
+		write(viewer, K3, "custom1.rule", "cloth")
+		assert(look(win3) == "STASH=4306 CONSUMABLES=118 BANK=", "with the rule moved to cloth, the saved view follows it, got " .. look(win3))
+		assert(win3.picker:SetValue(K3.Store.CharacterKey()))
+		viewer.RunTimers()
+		local stash = win3.sections[1].groups.custom1
+		assert(#stash.order == 1 and stash.order[1].record.name == "Silk Cloth", "as the live Stash does")
+		clean(viewer, K3)
+	end
+	-- At default settings a grey item that sells for nothing files under Other and one that sells under Junk, as in the
+	-- live bags, whether its character was saved now or by the version 2 store, which kept a category in place of
+	-- whether it sells.
+	local GREYS = { Item("greyNoValue"), Item("junk"), Item("hearth") }
+	local NOTE, FANG = Item("greyNoValue").itemID, Item("junk").itemID
+	local first, core = login("Sample", nil, GREYS)
+	local key = core.Store.CharacterKey()
+	clean(first, core)
+	local legacy = C.DeepCopy(first.KstyleUIDB)
+	local stored = legacy.account.inventory
+	stored.version = 2
+	for id, item in pairs(stored.characters[key].items) do
+		item.noValue = nil
+		item.cat = id == FANG and "junk" or "other"
+	end
+	for _, saved in ipairs({ { "saved now", C.DeepCopy(first.KstyleUIDB) }, { "saved by the version 2 store", legacy } }) do
+		local viewer, K4, win4 = login("Viewer", saved[2], GREYS)
+		assert(win4.picker:SetValue(key), "the picker offers the saved character")
+		viewer.RunTimers()
+		local want = "OTHER=" .. Item("hearth").itemID .. "," .. NOTE .. " JUNK=" .. FANG .. " BANK="
+		assert(look(win4) == want, saved[1] .. ": the grey note that sells for nothing is Other, the fang Junk, got " .. look(win4))
+		clean(viewer, K4)
+	end
+	-- A rule reads a saved item as it read the live one: the scan keeps whether it was bound and its item level, so a
+	-- bound rule takes the soulbound ring and an item level rule the unbound helm, while the unbound sword stays gear.
+	local GEAR = { Item("ring", { bound = true }), Item("helm"), Item("sword") }
+	local RULES = { version = 51, profiles = { Default = { Bags = {
+		enabled = true, compactBags = true, custom1 = { name = "Soulbound", rule = "bound" }, custom2 = { name = "High", rule = "ilvl>50" },
+	} } } }
+	local scanner, scanned = login("Sample", RULES, GEAR)
+	local gearKey = scanned.Store.CharacterKey()
+	clean(scanner, scanned)
+	local viewer, K5, win5 = login("Viewer", C.DeepCopy(scanner.KstyleUIDB), GEAR)
+	local ring = win5.sections[1].groups.custom1
+	assert(ring and #ring.order == 1 and ring.order[1].record.name == "Band of Thorns", "positive control: the live bags put the soulbound ring under Soulbound")
+	assert(win5.picker:SetValue(gearKey), "the picker offers the saved character")
+	viewer.RunTimers()
+	local RING, HELM, SWORD = Item("ring").itemID, Item("helm").itemID, Item("sword").itemID
+	local gear = "SOULBOUND=" .. RING .. " HIGH=" .. HELM .. " EQUIPMENT=" .. SWORD .. " BANK="
+	assert(look(win5) == gear, "the saved view files them as the live bags do, got " .. look(win5))
+	clean(viewer, K5)
 end
 
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.

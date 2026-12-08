@@ -106,25 +106,33 @@ local function Animations(env, object, labels)
 	return concat(parts, ";")
 end
 
--- Every read leaves out what the game draws nothing of, so a write that changes only that is dead:
+-- Every read keeps only what the game draws, so a write that changes only something that draws nothing is dead. One
+-- predicate decides every credit (Snapshot's Seen, Shows, Paints and Draws): a region draws when it is seen and not
+-- blank, numberless, empty or an empty mask; a frame gets a line when it is seen and it paints, one of its regions draws, or
+-- a shown child frame draws. Seen means shown through its parents, placed, and not unseen:
 --   blank: a font string that holds no text (none given, or nil or "" last, plainly or once formatted), whatever its
 --     font, size or place, reads as the nothing it draws; a cooldown's countdown is blank while the cooldown does not run
 --     (never set, cleared, set to duration 0 or ended), since the cooldown fills it only while it runs;
---   empty: an unnamed frame that does not take the mouse, with no shown region that draws and no shown child frame that
---     draws anything, draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now
---     hidden, or a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads
---     as the nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as
---     a cooldown, also draws from state beyond its alpha;
+--   empty: a frame that paints nothing itself, with no region that draws and no shown child frame that draws, is left
+--     out, whatever it holds besides: a box kept only to size a backdrop that is now hidden or transparent, a holder a
+--     layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), a frame that only takes the
+--     mouse or only holds an animation. A frame paints itself only as a running cooldown, as a stand-in a stub or test
+--     env named for one of Blizzard's frames, or as a widget type other than a plain Frame whose setters hold what it
+--     draws (a status bar's fill, a button's text, an edit box's text); an empty frame the addon named paints nothing;
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
---     is left out: a piece kept built at alpha 0 for a later pick reads as the nothing it draws;
+--     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
+--     not make its holder drawn;
+--   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
+--     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
+--     secret alpha, size or file reads as drawn;
 --   unplaced: a frame or region the game gives no rect is left out: an unnamed frame the addon made and never
 --     anchored, such as an event frame made on first use, a texture or text the addon laid and never anchored, and
 --     whatever is anchored to one of them, its parent included where an anchor names no frame, so a texture or text
 --     laid on such a frame, or on a child frame laid over it, draws nothing whatever its colour or font. A named frame
 --     with no anchor stays, and so does a frame or region a stub or test env made: they stand in for what the game
 --     places without a Lua anchor (Blizzard's XML, a template's textures, nameplates, aura buttons);
---   masks: a mask texture draws nothing of its own, only through a shown texture it masks (AddMaskTexture), so a mask
---     over hidden textures reads as nothing;
+--   masks: a mask texture draws nothing of its own, only through a texture it masks (AddMaskTexture) that draws, so a
+--     mask over hidden or transparent textures reads as nothing;
 --   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
 --     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font;
 --   hung: lines name an anchor by its path, not its place, so any piece left out above that something drawn hangs
@@ -257,6 +265,27 @@ local function Placed(object, memo)
 	return placed
 end
 
+-- Zero(env, value) -> true for a plain 0; a secret reads as drawn, as the game draws it.
+local function Zero(env, value)
+	return type(value) == "number" and not env.issecretvalue(value) and value == 0
+end
+
+-- Empty(env, region) -> true for a region the game draws nothing of whatever its alpha and place: a font string whose
+-- text colour alpha is 0, a texture its width or height sets to 0 where its anchors do not span that edge pair, and a
+-- texture whose file or atlas was last set to nothing and that holds no colour. A texture never given a file stays
+-- drawn: the engine fills such textures with no Lua call the stubs see (SetPortraitTexture, an aura button's icon).
+local function Empty(env, region)
+	local state = region._state
+	if region._type == "FontString" then return state.TextColor ~= nil and Zero(env, state.TextColor[4]) end
+	if region._type ~= "Texture" then return false end
+	local wide, tall = Spans(region._points)
+	if (not wide and Zero(env, rawget(region, "_width"))) or (not tall and Zero(env, rawget(region, "_height"))) then return true end
+	if state.ColorTexture then return false end
+	local file, atlas = state.Texture, state.Atlas
+	local cleared = (file and (file[1] == nil or file[1] == "")) or (atlas and (atlas[1] == nil or atlas[1] == ""))
+	return cleared and true or false
+end
+
 local function Unseen(object)
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
@@ -314,36 +343,55 @@ function Effect.Snapshot(env, observe)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
-	local children, draws = Children(env), {}
-	local masking = {}
+	local children, placed, masked, contains = Children(env), {}, {}, {}
 	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() then
-			for _, region in ipairs(frame._regions) do
-				if region._shown then
-					for _, mask in ipairs(rawget(region, "_masks") or {}) do masking[mask] = true end
-				end
+		for _, region in ipairs(frame._regions) do
+			for _, mask in ipairs(rawget(region, "_masks") or {}) do
+				masked[mask] = masked[mask] or {}
+				masked[mask][#masked[mask] + 1] = region
 			end
 		end
 	end
-	local function Shows(frame, region)
-		if region._type == "MaskTexture" then return region._shown == true and masking[region] == true end
-		return region._shown == true and not Blank(env, frame, region)
+	local function Visible(object)
+		if REGION_TYPES[object._type] then return object._shown == true and object._parent:IsVisible() end
+		return object:IsVisible()
 	end
-	local function Draws(frame)
-		if draws[frame] == nil then
-			draws[frame] = true
-			local found = frame:GetName() ~= nil or frame._mouse == true
-				or frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
-				or Animations(env, frame, labels) ~= ""
-			for _, region in ipairs(frame._regions) do found = found or Shows(frame, region) end
-			for _, child in ipairs(children[frame] or {}) do found = found or Draws(child) end
-			draws[frame] = found
+	-- Seen(object) -> shown through its parents, given a rect, and not at alpha 0 itself or through its parents.
+	local function Seen(object)
+		return Visible(object) and Placed(object, placed) and not Unseen(object)
+	end
+	-- Shows(region) -> the region draws: seen, not blank, not numberless, and a mask only through a texture it masks
+	-- that draws.
+	local function Shows(region)
+		if not Seen(region) then return false end
+		if region._type == "MaskTexture" then
+			for _, texture in ipairs(masked[region] or {}) do
+				if Shows(texture) then return true end
+			end
+			return false
 		end
-		return draws[frame]
+		local frame = region._parent
+		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
 	end
-	local placed = {}
-	local function Kept(frame, object)
-		return Placed(object, placed) and not (Unseen(object) or object ~= frame and Numberless(frame, object))
+	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a stand-in a stub or test env named
+	-- for one of Blizzard's frames, and any other widget type than a plain Frame whose setters hold what it draws (a
+	-- status bar's fill, a button's text, an edit box's text).
+	local function Paints(frame)
+		if frame._type == "Cooldown" then return Runs(env, frame) end
+		if frame:GetName() ~= nil and not rawget(frame, "_madeByAddon") then return true end
+		return frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
+	end
+	-- Draws(frame) -> something in the frame draws: the frame itself, seen, paints, or one of its regions shows, or a
+	-- shown child frame draws.
+	local function Draws(frame)
+		if contains[frame] == nil then
+			contains[frame] = false
+			local found = Seen(frame) and Paints(frame)
+			for _, region in ipairs(frame._regions) do found = found or Shows(region) end
+			for _, child in ipairs(children[frame] or {}) do found = found or Draws(child) end
+			contains[frame] = found
+		end
+		return contains[frame]
 	end
 	local lined, hung = {}, {}
 	local function Hang(object)
@@ -361,19 +409,15 @@ function Effect.Snapshot(env, observe)
 		Hang(object)
 	end
 	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() and Draws(frame) then
-			if Kept(frame, frame) then Lined(frame) end
-			for _, region in ipairs(frame._regions) do
-				if Shows(frame, region) and Kept(frame, region) then Lined(region) end
-			end
+		if Seen(frame) and Draws(frame) then Lined(frame) end
+		for _, region in ipairs(frame._regions) do
+			if Shows(region) then Lined(region) end
 		end
 	end
 	for _, frame in ipairs(env._frames) do
-		if frame:IsVisible() then
-			if hung[frame] and not lined[frame] then add(Line(env, frame, labels, true)) end
-			for _, region in ipairs(frame._regions) do
-				if hung[region] and not lined[region] and region._shown then add(Line(env, region, labels, true)) end
-			end
+		if hung[frame] and not lined[frame] and Visible(frame) then add(Line(env, frame, labels, true)) end
+		for _, region in ipairs(frame._regions) do
+			if hung[region] and not lined[region] and Visible(region) then add(Line(env, region, labels, true)) end
 		end
 	end
 	local cvars = rawget(env, "_cvars")

@@ -440,12 +440,9 @@ function Window:Panels()
 			list[#list + 1] = section
 		end
 	end
-	if only and not listed[only] and not self:ListsEmptyCategories() then
-		local plain = self.sections[tonumber(only:match("^section(%d+)$") or 0)]
-		if not (plain and #plain.order > 0) then
-			self.only = nil
-			return self:Panels()
-		end
+	if only and not ns.List.Offers(self, only) then
+		self.only = nil
+		return self:Panels()
 	end
 	return list
 end

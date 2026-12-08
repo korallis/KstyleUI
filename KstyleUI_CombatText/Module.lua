@@ -256,6 +256,7 @@ local function Disable()
 		Module.layer:Hide()
 		Module.field:Hide()
 	end
+	Anchors.Stop()
 	World.Restore()
 	Blizzard.Stop()
 end

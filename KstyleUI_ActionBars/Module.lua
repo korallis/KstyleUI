@@ -382,11 +382,15 @@ end
 
 local function OnTransition()
 	local gamepad = ns.IsGamepad()
-	if gamepad ~= ns.gamepad then
+	local changed = gamepad ~= ns.gamepad
+	if changed then
 		ns.gamepad = gamepad
 		ns.Log(gamepad and "gamepad interface on: KstyleUI's bars hide and drop their bindings" or "gamepad interface off: KstyleUI's bars return")
 	end
 	ApplyAll()
+	if changed then
+		K.Callbacks.Fire("RowRulesChanged")
+	end
 end
 
 local SHAPE_FIELDS = { perRow = "rows", rows = "perRow", buttons = true, orientation = true }
