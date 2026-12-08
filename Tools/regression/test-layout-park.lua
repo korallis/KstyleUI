@@ -86,6 +86,20 @@ do
 	Move(40)
 	assert(count["Test.DockedHover"]() > 0, "moving the host re-applies the docked element's hover walk")
 	assert(count["Test.ParkedHover"]() == 0, "and never walks the parked element's tree")
+	-- GPT r4 (Minor): the pointer leaving a parked element queues no hover check; a docked one's leave still queues one.
+	local queued, after = { parked = 0, docked = 0 }, e.C_Timer.After
+	local parkedEl, dockedEl = L.Element("Test.ParkedHover"), L.Element("Test.DockedHover")
+	e.C_Timer.After = function(delay, fn, ...)
+		if fn == parkedEl.checkHover then queued.parked = queued.parked + 1 end
+		if fn == dockedEl.checkHover then queued.docked = queued.docked + 1 end
+		return after(delay, fn, ...)
+	end
+	W.Leave(parkedEl.frame)
+	W.Leave(dockedEl.frame)
+	e.C_Timer.After = after
+	e.RunTimers()
+	assert(queued.parked == 0, "the parked element's OnLeave queues no hover check, got " .. queued.parked)
+	assert(queued.docked == 1, "the docked element's OnLeave still queues one, got " .. queued.docked)
 
 	for _, key in ipairs({ "Test.ParkedFade", "Test.DockedFade" }) do
 		Element(KK, e, key)

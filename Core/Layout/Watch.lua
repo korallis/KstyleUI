@@ -120,7 +120,7 @@ end
 
 local function HoverLeave(frame)
 	local el = hoverOwner[frame]
-	if el and el.settings.shown == "mouseover" then
+	if el and not el.parked and el.settings.shown == "mouseover" then
 		el.over[frame] = nil
 		C_Timer.After(0, el.checkHover)
 	end
