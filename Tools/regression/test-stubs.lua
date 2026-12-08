@@ -731,6 +731,26 @@ do
 	assert(through == "0.25,0.5,0.75,1 spacing 3", "a loose string with no colour or spacing of its own reads its font object's, got " .. through)
 end
 
+-- In a loose environment the one nil a look getter answers stands for a look nothing set, so copying it with the matching
+-- setter, as Set(source:Get()) does, sets that look back to nothing set. The client's getter always answers numbers, so
+-- such a copy never raises there. Any other missing number still raises, and a strict environment, whose getters answer
+-- the measured defaults, keeps refusing a nil.
+do
+	local loose = Stubs.NewEnv()
+	local unset, copy = loose.UIParent:CreateFontString(nil, "OVERLAY"), loose.UIParent:CreateFontString(nil, "OVERLAY")
+	copy:SetShadowColor(1, 0, 0, 1)
+	copy:SetShadowOffset(2, -2)
+	copy:SetShadowColor(unset:GetShadowColor())
+	copy:SetShadowOffset(unset:GetShadowOffset())
+	assert(select("#", copy:GetShadowColor()) == 1 and copy:GetShadowColor() == nil, "a copied unset shadow colour reads unset")
+	assert(select("#", copy:GetShadowOffset()) == 1 and copy:GetShadowOffset() == nil, "a copied unset shadow offset reads unset")
+	raises(function() copy:SetShadowColor() end, "FontString:SetShadowColor(): colorR must be a number")
+	raises(function() copy:SetShadowColor(nil, 0, 0) end, "FontString:SetShadowColor(): colorR must be a number")
+	local strict = Stubs.NewEnv({ strict = true })
+	local str = strict.UIParent:CreateFontString(nil, "OVERLAY")
+	raises(function() str:SetShadowColor(nil) end, "FontString:SetShadowColor(): colorR must be a number")
+end
+
 -- Each look setter needs its numbers and refuses a secret from addon code, except a FontString's text colour, which
 -- takes one (SimpleFontStringAPIDocumentation.lua:620, 633, 675; SimpleEditBoxAPIDocumentation.lua:857, 870, 902).
 do
