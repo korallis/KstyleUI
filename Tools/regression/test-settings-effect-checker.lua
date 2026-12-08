@@ -587,7 +587,7 @@ local function Cursor(alpha)
 		cursor:SetColorTexture(1, 1, 1, 1)
 	end
 end
-local function Countdown(env, bar)
+local function TimerBar(env, bar)
 	bar:SetTimerDuration({ start = 1, finish = 5 }, 0, env.Enum.StatusBarTimerDirection.RemainingTime)
 	bar:SetStatusBarColor(1, 1, 1, 1)
 end
@@ -601,8 +601,8 @@ local BARS = {
 	end, false },
 	{ "a cursor on a transparent fill's edge, the value changed", 10, Cursor(0), Longer, true },
 	{ "a cursor on an opaque fill's edge, the value changed", 10, Cursor(1), Longer, true },
-	{ "an expired countdown, its fill recoloured", 10, Countdown, Recolour, false },
-	{ "a running countdown, its fill recoloured", 3, Countdown, Recolour, true },
+	{ "an expired countdown, its fill recoloured", 10, TimerBar, Recolour, false },
+	{ "a running countdown, its fill recoloured", 3, TimerBar, Recolour, true },
 }
 for _, resolved in ipairs({ false, true }) do
 	for _, case in ipairs(BARS) do
