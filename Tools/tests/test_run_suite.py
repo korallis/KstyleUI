@@ -170,6 +170,28 @@ class RunTest(unittest.TestCase):
         result = self.run_suite({"test_one.py": "    def test_a(self):\n        pass\n"}, JOBS="auto", KSTYLEUI_SLOTS="auto")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_the_suite_takes_its_count_from_a_gate_config_as_written_and_only_the_value_that_wins(self):
+        # Intent: DC-20261207-18 decisions, findings 3, 5 and 9 in the Python suite: a byte order mark hid its count, a
+        # rejected line's text reached the log, and a bad file line stopped the suite though the environment set the count.
+        files = {"test_one.py": "    def test_a(self):\n        pass\n"}
+        with tempfile.TemporaryDirectory() as folder:
+            configs = {"secret.env": "API_TOKEN=synthetic-s3cr3t\nKSTYLEUI_PY_JOBS=s3cr3t\n", "bom-bad.env": "\ufeffKSTYLEUI_PY_JOBS=0\n",
+                       "bom.env": "\ufeffKSTYLEUI_PY_JOBS=1\n", "bad.env": "KSTYLEUI_PY_JOBS=auto\n"}
+            for name, text in configs.items():
+                Path(folder, name).write_text(text, encoding="utf-8")
+            for case, name, environment, code, shown in (
+                    ("a secret beside a bad count", "secret.env", {}, 2, " line 2: KSTYLEUI_PY_JOBS is not set to a whole number"),
+                    ("a bad count after a byte order mark", "bom-bad.env", {}, 2, " line 1: KSTYLEUI_PY_JOBS is under its minimum of 1"),
+                    ("a good count after a byte order mark", "bom.env", {}, 0, "1 of 1 test files, 1 at a time"),
+                    ("a bad file count the environment replaces", "bad.env", {"KSTYLEUI_PY_JOBS": "1"}, 0, "1 of 1 test files, 1 at a time")):
+                with self.subTest(case=case):
+                    result = self.run_suite(files, KSTYLEUI_GATE_CONFIG=str(Path(folder, name)), **environment)
+                    self.assertNotIn("s3cr3t", result.stdout + result.stderr)
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    self.assertIn(shown, result.stdout)
+                    if code:
+                        self.assertNotIn("test_one.py", result.stdout + result.stderr, "no test file started")
+
     def test_the_release_gate_runs_a_tool_test_whose_tool_is_unchanged(self):
         files = {"test_crlf.py": "    def test_a(self):\n        pass\n", "test_other.py": "    def test_a(self):\n        pass\n"}
         usual = self.run_suite(files, "HEAD", KSTYLEUI_RELEASE="", KSTYLEUI_FULL="1")

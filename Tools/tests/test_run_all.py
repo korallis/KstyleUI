@@ -1058,6 +1058,57 @@ finally:
         result = self.run_all(JOBS="1", KSTYLEUI_SLOTS=None, KSTYLEUI_PY_JOBS="auto")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_a_run_stops_before_any_test_on_a_gate_config_count_it_cannot_trust_and_never_prints_the_value(self):
+        # Intent: DC-20261207-18 decisions, findings 3, 5, 6 and 8: each of these ran at this machine's defaults and
+        # passed, and a rejected line's text reached the log.
+        self.timed_tests(1)
+        home = self.tmp / "home"
+        (home / ".config" / "kstyleui").mkdir(parents=True)
+        (home / ".config" / "kstyleui" / "gate.env").symlink_to(self.tmp / "moved-away.env")
+        files = {"secret.env": "API_TOKEN=synthetic-s3cr3t\nKSTYLEUI_SLOTS=s3cr3t\n", "bom.env": "\ufeffKSTYLEUI_SLOTS=auto\n",
+                 "form-feed.env": "KSTYLEUI_SLOTS=1\x0c5\n", "vertical-tab.env": "# a\x0bb\nKSTYLEUI_SLOTS=x\n"}
+        for name, text in files.items():
+            (self.tmp / name).write_text(text, encoding="utf-8")
+        for case, changes, failure in (
+                ("a secret beside a bad count", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "secret.env")},
+                 " line 2: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a byte order mark", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "bom.env")}, " line 1: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a form feed in a value", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "form-feed.env")},
+                 " line 1: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a vertical tab in a comment", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "vertical-tab.env")},
+                 " line 2: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a broken link at the default path", {"KSTYLEUI_GATE_CONFIG": None, "HOME": str(home), "USERPROFILE": str(home)},
+                 ": cannot read it (")):
+            with self.subTest(case=case):
+                result = self.run_all(KSTYLEUI_SLOTS=None, **changes)
+                self.assertNotIn("s3cr3t", result.stdout + result.stderr)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertRegex(result.stdout, r"(?m)^FAIL gate config .*" + re.escape(failure))
+                self.assertFalse((self.tmp / "log").exists(), "no test file started")
+
+    def test_a_run_goes_ahead_on_the_counts_it_reads_whatever_it_does_not_read(self):
+        # Intent: DC-20261207-18 decisions, findings 2, 4, 5, 7 and 9: a run stopped on a count staging never read in
+        # that mode, on a count the environment or a later line replaced, or on a key it misread, and a byte order mark
+        # dropped a good count.
+        self.timed_tests(1)
+        files = {"dotted.env": "JOBS.PER_CPU=2\nJOBS-PER-CPU=2\nKSTYLEUI_SLOTS=1\n", "replaced.env": "JOBS=auto\nJOBS=1\n",
+                 "bad-jobs.env": "JOBS=auto\n", "bom.env": "\ufeffKSTYLEUI_SLOTS=1\r\n"}
+        for name, text in files.items():
+            (self.tmp / name).write_text(text, encoding="utf-8")
+        for case, args, changes in (
+                ("KSTYLEUI_SLOTS=auto on a GitHub-hosted runner", (),
+                 {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "KSTYLEUI_SLOTS": "auto", "JOBS": "1"}),
+                ("JOBS=auto with --margins", ("--margins",), {"JOBS": "auto"}),
+                ("KSTYLEUI_PY_JOBS=auto, the Python suite's count", (), {"KSTYLEUI_PY_JOBS": "auto", "JOBS": "1"}),
+                ("JOBS.PER_CPU and JOBS-PER-CPU", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "dotted.env"), "KSTYLEUI_SLOTS": None}),
+                ("a bad JOBS line a later line replaces", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "replaced.env")}),
+                ("a bad JOBS line the environment replaces", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "bad-jobs.env"), "JOBS": "1"}),
+                ("a good count after a byte order mark", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "bom.env"), "KSTYLEUI_SLOTS": None})):
+            with self.subTest(case=case):
+                result = self.run_all(*args, **changes)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("\n1 at a time; ", result.stdout)
+
     def test_the_memory_pool_runs_files_without_a_peak_one_at_a_time(self):
         self.timed_tests(4)
         result = self.run_all(JOBS="4", KSTYLEUI_MEMORY_MB="5000")
