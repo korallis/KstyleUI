@@ -95,8 +95,9 @@ end
 
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
 -- must be whole here too; inside: the number's centre line must lie inside the frame even at a font of 28 or more,
--- where the frame has a height clear of its own texts.
-local function Judge(b, nameOff, whole, inside)
+-- where the frame has a height clear of its own texts; clear: a casting focus's spell name must not meet it even then,
+-- where the frame has a height clear of that too.
+local function Judge(b, nameOff, whole, inside, clear)
 	local env, view, faults = b.env, b.view, {}
 	local frame = view.button
 	local fr = Rect(env, frame, frame)
@@ -113,7 +114,7 @@ local function Judge(b, nameOff, whole, inside)
 	local crowded = large or Font("health") >= 28
 	for _, other in ipairs(Others(view)) do
 		local run = Run(env, other[2], frame)
-		if run and Meet(number, run) and not (crowded and other[1] == "spell name") then
+		if run and Meet(number, run) and not (crowded and not clear and other[1] == "spell name") then
 			faults[#faults + 1] = string.format("%q (x %.2f to %.2f) meets the %s %q (x %.2f to %.2f)", number.text,
 				number.x0, number.x1, other[1], run.text, run.x0, run.x1)
 		end
@@ -268,6 +269,14 @@ local CASES = {
 		writes = { { "focus.powerText", "auto" } } },
 	{ id = "G3", form = 7, w = 120, h = 76, setup = Sized(1, 1.3), what = "text size 1.3: compact with the bar on",
 		writes = { { "focus.powerText", "auto" } } },
+	{ id = "R4-3b", form = 4, w = 120, h = 36, inside = true, clear = true,
+		what = "interface size 0.8, health font 20, level and power fonts 32, the focus casting Frostbolt: clear of the cast bar's label",
+		writes = { { "focus.fonts.health.size", 20 }, { "focus.fonts.level.size", 32 }, { "focus.fonts.power.size", 32 } },
+		setup = function(b) local undo, stop = Sized(0.8, 1)(b), Cast(b); return function() stop(); undo() end end },
+	{ id = "R4-3c", form = 7, w = 120, h = 36, inside = true, clear = true,
+		what = "interface size 0.6, health font 20, level and power fonts 28, the focus casting Frostbolt: clear of the cast bar's label",
+		writes = { { "focus.fonts.health.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.fonts.power.size", 28 } },
+		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, inside = true, what = "power font 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
 }
@@ -326,7 +335,7 @@ local function Check(b, c, h)
 	Lay(b, c.w, h)
 	for _, pool in ipairs(c.pools or { false }) do
 		if pool then Refill(b, pool) end
-		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.inside)) do
+		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.inside, c.clear)) do
 			faults[#faults + 1] = (pool and ("pool " .. pool .. ": ") or "") .. fault
 		end
 	end
