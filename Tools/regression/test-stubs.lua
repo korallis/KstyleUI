@@ -810,4 +810,19 @@ do
 	assert(caption:GetFontObject() == normal and hooked == 0, "and the normal font when the pointer leaves")
 end
 
+-- A button's text is its label's, as in the client: the button's SetText writes its label's text and its GetText reads
+-- it back, whichever of the two set it. The game menu names its rows through the button (MainMenuFrameTemplates.lua:32
+-- at Forever 9dc84f0), and a hook on a row's SetText reads the caption the player sees.
+do
+	local e = Stubs.NewEnv({ strict = true })
+	local button = e.CreateFrame("Button")
+	local caption = button:CreateFontString(nil, "OVERLAY")
+	caption:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	button:SetFontString(caption)
+	button:SetText("Options")
+	assert(caption:GetText() == "Options", "a button's SetText writes its label's text, got " .. tostring(caption:GetText()))
+	caption:SetText("Support")
+	assert(button:GetText() == "Support", "a button's GetText reads its label's text, got " .. tostring(button:GetText()))
+end
+
 print("stubs ok")

@@ -467,6 +467,14 @@ do
 	env.RunTimers()
 	S.W.Settle(env)
 	Settle("Blizzard windows", env, K, w)
+	-- The game menu names each row through the button's SetText (MainMenuFrameTemplates.lua:32 at Forever 9dc84f0), so
+	-- a replayed hook on a row's SetText reads the caption the player sees.
+	for button in env.GameMenuFrame.buttonPool:EnumerateActive() do
+		local caption = button:GetFontString():GetText()
+		if not caption or button:GetText() ~= caption then
+			failures[#failures + 1] = "a game menu row's text is not its label's caption: " .. tostring(button:GetText()) .. " beside " .. tostring(caption)
+		end
+	end
 end
 
 assert(#failures == 0, #failures .. " fight(s):\n" .. table.concat(failures, "\n"))
