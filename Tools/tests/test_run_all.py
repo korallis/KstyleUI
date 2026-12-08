@@ -21,7 +21,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from Tools.tests.subprocess_budget import run as budgeted_run
+from Tools.tests.subprocess_budget import run as budgeted_run, runner_environment, symlink_or_skip
 
 REGRESSION = Path(__file__).resolve().parents[1] / "regression"
 BASH = shutil.which("bash")
@@ -63,15 +63,366 @@ class PortableRunnerTest(unittest.TestCase):
         self.assertEqual(self.runner.shard(tests, 1, 2, weights), ["a", "d"])
         self.assertEqual(self.runner.shard(tests, 2, 2, weights), ["b", "c"])
 
-    def test_worker_slots_stop_at_six_and_only_the_release_gate_gets_ten(self):
-        # Intent: the approved faster-gate plan. Forcing a busy pull request run (KSTYLEUI_FULL=1) must not widen it.
-        for cpus, environment, expected in ((32, {}, 6), (32, {"KSTYLEUI_FULL": "1"}, 6), (32, {"KSTYLEUI_RELEASE": "1"}, 10),
-                                            (12, {"KSTYLEUI_RELEASE": "1"}, 4), (2, {}, 2)):
-            with self.subTest(cpus=cpus, environment=environment), mock.patch.dict(os.environ, environment, clear=True),                     mock.patch.object(self.runner.os, "cpu_count", return_value=cpus):
+    def machine(self, cpus, memory_mb, environment):
+        environment = dict({"KSTYLEUI_GATE_CONFIG": os.devnull, "KSTYLEUI_SLOT_DIR": str(self.folder / "slots")}, **environment)
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.dict(os.environ, environment, clear=True))
+        stack.enter_context(mock.patch.object(self.runner.os, "cpu_count", return_value=cpus))
+        stack.enter_context(mock.patch.object(self.runner.runner_platform, "total_memory_mb", return_value=memory_mb))
+        return stack
+
+    def test_worker_slots_leave_a_quarter_of_the_cpus_and_the_memory_free(self):
+        # Intent: Lee, 7 Dec 2026, "use whatever resources are available": the count follows the machine, 14 on this
+        # 18-CPU, 128 GB Mac, and neither the release gate nor a forced run (KSTYLEUI_FULL=1) changes it.
+        gb = 1024
+        for cpus, memory_mb, environment, expected in (
+                (18, 128 * gb, {}, 14), (18, 128 * gb, {"KSTYLEUI_RELEASE": "1"}, 14), (18, 128 * gb, {"KSTYLEUI_FULL": "1"}, 14),
+                (64, 512 * gb, {}, 48), (8, 16 * gb, {}, 6), (18, 8 * gb, {}, 4), (18, None, {}, 14), (2, 4 * gb, {}, 2),
+                (1, gb, {}, 2), (None, None, {}, 2)):
+            with self.subTest(cpus=cpus, memory_mb=memory_mb, environment=environment), self.machine(cpus, memory_mb, environment):
                 self.assertEqual(self.runner.default_slots(), expected)
-                self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=False, affected=None)),
-                                 expected if environment.get("KSTYLEUI_RELEASE") else cpus,
-                                 "the release gate's own pool keeps its ceiling where the slot locks are off")
+
+    def test_a_local_run_is_as_wide_as_the_slot_table_unless_jobs_is_set(self):
+        # Intent: KSTYLEUI_SLOTS alone sets both the machine-wide locks and the run's own width, so an --affected gate
+        # runs at the slot count without JOBS, and the release gate is never narrower than a normal run.
+        runs = {"affected": SimpleNamespace(margins=False, affected="origin/staging"),
+                "full": SimpleNamespace(margins=False, affected=None)}
+        for environment, slots, jobs in (({}, 14, 14), ({"KSTYLEUI_RELEASE": "1", "KSTYLEUI_FULL": "1"}, 14, 14),
+                                         ({"KSTYLEUI_SLOTS": "20"}, 20, 20), ({"KSTYLEUI_SLOTS": "3"}, 3, 3),
+                                         ({"KSTYLEUI_SLOTS": "20", "KSTYLEUI_RELEASE": "1"}, 20, 20),
+                                         ({"KSTYLEUI_SLOTS": "0"}, None, 14), ({"KSTYLEUI_SLOTS": "20", "JOBS": "5"}, 20, 5)):
+            with self.subTest(environment=environment), self.machine(18, 128 * 1024, environment):
+                settings = self.runner.runner_platform.GateSettings()
+                table, _ = self.runner.make_slots(settings)
+                self.assertEqual(table.count if table else None, slots)
+                for name, args in runs.items():
+                    self.assertEqual(self.runner.jobs_for(args, settings, table), jobs, name)
+
+    def test_a_run_whose_slot_folder_cannot_be_used_is_never_as_wide_as_the_slot_count(self):
+        # Intent: DC-20261207-18, Codex r5: a run whose slot folder could not be used held no locks and had no clamp, yet
+        # still took its width from KSTYLEUI_SLOTS, so 99 slots ran 99 files at once. Without slots it is as wide as JOBS,
+        # else default_slots(), as with KSTYLEUI_SLOTS=0.
+        blocker = self.folder / "blocker"
+        blocker.write_text("a file, not a folder\n", encoding="utf-8")
+        read_only = self.folder / "read-only"
+        read_only.mkdir()
+        read_only.chmod(0o555)
+        self.addCleanup(read_only.chmod, 0o755)
+        lock_is_a_folder = self.folder / "lock-is-a-folder"
+        (lock_is_a_folder / "worker-slot-0.lock").mkdir(parents=True)
+        runs = (SimpleNamespace(margins=False, affected=None), SimpleNamespace(margins=False, affected="origin/staging"))
+        for name, folder in (("under a file", blocker / "slots"), ("read-only", read_only), ("a lock path is a folder", lock_is_a_folder)):
+            with self.subTest(name):
+                if name == "read-only" and (os.name == "nt" or os.geteuid() == 0):
+                    self.skipTest("a read-only folder still takes new files on Windows and for root")
+                for environment, width in (({"KSTYLEUI_SLOTS": "99"}, 14), ({"KSTYLEUI_SLOTS": "99", "JOBS": "40"}, 40)):
+                    with self.machine(18, 128 * 1024, dict(environment, KSTYLEUI_SLOT_DIR=str(folder))):
+                        settings = self.runner.runner_platform.GateSettings()
+                        table, off = self.runner.make_slots(settings)
+                        self.assertIsNone(table)
+                        self.assertTrue(off.startswith("worker slots: off, cannot use " + str(folder)), off)
+                        for args in runs:
+                            self.assertEqual(self.runner.jobs_for(args, settings, table), width, environment)
+
+    def test_the_environment_beats_the_gate_config_and_the_config_beats_the_machine(self):
+        # Intent: DC-20261207-18. An agent whose shell started before a count was exported still reads this machine's
+        # file; a count set in the environment still wins, and a file that sets none leaves the machine's default.
+        config = self.folder / "gate.env"
+        affected = SimpleNamespace(margins=False, affected="origin/staging")
+        for text, environment, slots, jobs in (
+                (None, {}, 14, 14), ("KSTYLEUI_SLOTS=9\n", {}, 9, 9), ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {}, 9, 5),
+                ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {"KSTYLEUI_SLOTS": "20"}, 20, 5), ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {"JOBS": "3"}, 9, 3),
+                ("KSTYLEUI_SLOTS=9\nJOBS=5\n", {"KSTYLEUI_SLOTS": "", "JOBS": ""}, 9, 5), ("KSTYLEUI_SLOTS=0\n", {}, None, 14),
+                ("KSTYLEUI_PY_JOBS=3\n", {}, 14, 14)):
+            if text is not None:
+                config.write_text(text, encoding="utf-8", newline="\n")
+            environment = dict(environment, KSTYLEUI_GATE_CONFIG=os.devnull if text is None else str(config))
+            with self.subTest(text=text, environment=environment), self.machine(18, 128 * 1024, environment), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                settings = self.runner.runner_platform.GateSettings()
+                table, _ = self.runner.make_slots(settings)
+                self.assertEqual(table.count if table else None, slots)
+                self.assertEqual(self.runner.jobs_for(affected, settings, table), jobs)
+
+    def counts(self, settings):
+        return {key: settings.get(key) for key in self.runner.runner_platform.GATE_MINIMUM}
+
+    def test_the_gate_config_is_read_never_run_and_a_line_for_no_count_is_reported_by_number(self):
+        # Intent: DC-20261207-18, interrogate on e2dc7ec38: JOBS.PER_CPU=2 and JOBS-PER-CPU=2 were read as bad JOBS lines
+        # and stopped the run. A line names a key only up to a blank or =.
+        config, ran = self.folder / "gate.env", self.folder / "ran"
+        config.write_text("# this Mac\n\nexport KSTYLEUI_SLOTS=12\nJOBS='7'  # quoted, with a note\nKSTYLEUI_PY_JOBS=\"8\"\n"
+                          "OTHER=3\nexport\nKSTYLEUI_SLOTS_EXTRA=4\njobs=5\n# JOBS=9\ntouch {0}\n$(touch {0})\nexport\u00a0JOBS=4\n"
+                          "JOBS.PER_CPU=2\nJOBS-PER-CPU=2\n=3\n".format(ran), encoding="utf-8", newline="\n")
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(self.counts(self.runner.runner_platform.GateSettings()),
+                             {"KSTYLEUI_SLOTS": 12, "JOBS": 7, "KSTYLEUI_PY_JOBS": 8})
+        self.assertFalse(ran.exists())
+        self.assertEqual(warnings.getvalue(), "".join(
+            "gate config {0} line {1}: ignored, it sets none of KSTYLEUI_SLOTS, JOBS or KSTYLEUI_PY_JOBS\n".format(config, number)
+            for number in (6, 7, 8, 9, 11, 12, 13, 14, 15, 16)))
+
+    def test_a_bad_count_stops_a_run_that_reads_it_and_no_other(self):
+        # Intent: DC-20261207-18, Codex r3: a count the reader could not use was reported and the run went on at this
+        # machine's default, so the gate passed with counts nobody chose. The report names the line, never its value.
+        platform = self.runner.runner_platform
+        config = self.folder / "gate.env"
+        not_a_number = "is not set to a whole number in ASCII digits"
+        for line, key, reason in (("KSTYLEUI_PY_JOBS=five", "KSTYLEUI_PY_JOBS", not_a_number),
+                                  ("KSTYLEUI_PY_JOBS=0", "KSTYLEUI_PY_JOBS", "is under its minimum of 1"),
+                                  ("JOBS=0", "JOBS", "is under its minimum of 1"),
+                                  ("KSTYLEUI_SLOTS=-1", "KSTYLEUI_SLOTS", not_a_number),
+                                  ("KSTYLEUI_SLOTS = 4", "KSTYLEUI_SLOTS", not_a_number),
+                                  ("JOBS 9", "JOBS", not_a_number),
+                                  ("KSTYLEUI_SLOTS=\"4'", "KSTYLEUI_SLOTS", not_a_number),
+                                  ("KSTYLEUI_SLOTS='4", "KSTYLEUI_SLOTS", not_a_number),
+                                  ("JOBS=+6", "JOBS", not_a_number), ("JOBS=6#x", "JOBS", not_a_number),
+                                  ("JOBS=\u0663", "JOBS", not_a_number), ("JOBS=4\u00a0", "JOBS", not_a_number),
+                                  ("JOBS=4\u00a0# note", "JOBS", not_a_number),
+                                  ("KSTYLEUI_SLOTS=1\x0c5", "KSTYLEUI_SLOTS", not_a_number),
+                                  ("KSTYLEUI_SLOTS=3\x0c", "KSTYLEUI_SLOTS", not_a_number),
+                                  ("KSTYLEUI_PY_JOBS=4\u2028", "KSTYLEUI_PY_JOBS", not_a_number),
+                                  ("KSTYLEUI_SLOTS=" + "9" * 5000, "KSTYLEUI_SLOTS", "has more than 4 digits"),
+                                  ("JOBS=10000", "JOBS", "has more than 4 digits")):
+            config.write_text("KSTYLEUI_SLOTS=3\nJOBS=4\nKSTYLEUI_PY_JOBS=5\n{0}\n".format(line), encoding="utf-8", newline="\n")
+            with self.subTest(line=line[:40]), mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                    contextlib.redirect_stderr(io.StringIO()) as warnings:
+                settings = platform.GateSettings()
+                with self.assertRaises(platform.GateConfigError) as stopped:
+                    settings.get(key)
+                self.assertEqual(str(stopped.exception), "gate config {0} line 4: {1} {2}".format(config, key, reason))
+                for other, count in (("KSTYLEUI_SLOTS", 3), ("JOBS", 4), ("KSTYLEUI_PY_JOBS", 5)):
+                    if other != key:
+                        self.assertEqual(settings.get(other), count, other)
+            self.assertEqual(warnings.getvalue(), "")
+
+    def test_only_the_count_that_wins_is_checked(self):
+        # Intent: DC-20261207-18, interrogate on e2dc7ec38: a bad JOBS line stopped the run even when a later line or the
+        # environment set JOBS, though the environment and the last line win. As in a shell, an earlier line is replaced.
+        platform = self.runner.runner_platform
+        config = self.folder / "gate.env"
+        # Interrogate on e8a96e8ea: export with no = sets nothing in a shell, so it must not replace JOBS=2 either.
+        config.write_text("JOBS=auto\nJOBS=2\nexport JOBS\nexport\tJOBS # keep\nKSTYLEUI_SLOTS=auto\n", encoding="utf-8", newline="\n")
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config), "KSTYLEUI_SLOTS": "5"}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(self.counts(platform.GateSettings()), {"KSTYLEUI_SLOTS": 5, "JOBS": 2, "KSTYLEUI_PY_JOBS": None})
+        self.assertEqual(warnings.getvalue(), "")
+
+    def test_a_count_this_mode_of_run_does_not_read_never_stops_it(self):
+        # Intent: DC-20261207-18, interrogate on e2dc7ec38: KSTYLEUI_SLOTS=auto stopped a GitHub-hosted run, which has no
+        # slots, and JOBS=auto a --margins run, which runs one file at a time; staging ran both. Codex r4: CI without a
+        # runner label turned the slots off but still sized the run from KSTYLEUI_SLOTS, so auto stopped it and 1 narrowed it.
+        margins = SimpleNamespace(margins=True, affected=None)
+        full = SimpleNamespace(margins=False, affected=None)
+        for environment, width in (({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "KSTYLEUI_SLOTS": "auto"}, 18),
+                                   ({"CI": "true", "KSTYLEUI_SLOTS": "auto"}, 14), ({"CI": "true", "KSTYLEUI_SLOTS": "1"}, 14)):
+            with self.subTest(environment=environment), self.machine(18, 128 * 1024, environment):
+                settings = self.runner.runner_platform.GateSettings()
+                table, off = self.runner.make_slots(settings)
+                self.assertEqual((table, off), (None, "worker slots: off in CI"))
+                self.assertEqual(self.runner.jobs_for(full, settings, table), width)
+        with self.machine(18, 128 * 1024, {"JOBS": "auto"}):
+            settings = self.runner.runner_platform.GateSettings()
+            table, _ = self.runner.make_slots(settings)
+            self.assertEqual(self.runner.jobs_for(margins, settings, table), 1)
+            with self.assertRaisesRegex(self.runner.runner_platform.GateConfigError, r"^JOBS in the environment "):
+                self.runner.jobs_for(full, settings, table)
+
+    def test_a_gate_config_that_cannot_be_read_stops_the_run_unless_it_is_the_default_and_missing(self):
+        # Intent: DC-20261207-18, Codex r2 and r3: a file named in KSTYLEUI_GATE_CONFIG, or a default file that is there,
+        # that could not be opened left the gate at this machine's defaults and passing. A machine without the default file
+        # is normal and says nothing. Interrogate on e2dc7ec38: a broken link at the default path was taken for no file.
+        platform = self.runner.runner_platform
+        home = self.folder / "home"
+        default = home / ".config" / "kstyleui" / "gate.env"
+        default.parent.mkdir(parents=True)
+        for environment, unreadable in (({"KSTYLEUI_GATE_CONFIG": str(self.folder / "missing.env")}, self.folder / "missing.env"),
+                                        ({"KSTYLEUI_GATE_CONFIG": str(self.folder)}, self.folder), ({}, None), ({}, default)):
+            environment = dict(environment, HOME=str(home), USERPROFILE=str(home))
+            with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
+                    contextlib.redirect_stderr(io.StringIO()) as warnings:
+                if unreadable == default:
+                    symlink_or_skip(self, default, self.folder / "moved-away.env")
+                if unreadable is None:
+                    self.assertEqual(self.counts(platform.GateSettings()), dict.fromkeys(platform.GATE_MINIMUM))
+                else:
+                    with self.assertRaisesRegex(platform.GateConfigError,
+                                                r"^gate config " + re.escape(str(unreadable)) + r": cannot read it \(.+\)$"):
+                        platform.GateSettings().get("JOBS")
+            self.assertEqual(warnings.getvalue(), "")
+        # Interrogate on e8a96e8ea: a file where a folder on the default path should be leaves no default file to read.
+        blocked = self.folder / "blocked-home"
+        blocked.mkdir()
+        (blocked / ".config").write_text("not a folder\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"HOME": str(blocked), "USERPROFILE": str(blocked)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(self.counts(platform.GateSettings()), dict.fromkeys(platform.GATE_MINIMUM))
+        self.assertEqual(warnings.getvalue(), "")
+        default.unlink(missing_ok=True)
+        default.mkdir()
+        with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}, clear=True):
+            with self.assertRaisesRegex(platform.GateConfigError, r"^gate config " + re.escape(str(default)) + r": cannot read it \(.+\)$"):
+                platform.GateSettings().get("JOBS")
+
+    def test_the_default_gate_config_under_home_is_read_and_only_while_it_is_there(self):
+        # Intent: DC-20261207-18, crew after the prove pass: this Mac's gate.env sets 14 slots, which is also this Mac's
+        # default, so a run at 14 never showed that the file at the default path is read. These counts differ from the
+        # machine's defaults, and the same home without the file falls back to them.
+        import run_suite
+        platform = self.runner.runner_platform
+        home = self.folder / "home"
+        default = home / ".config" / "kstyleui" / "gate.env"
+        default.parent.mkdir(parents=True)
+        environment = runner_environment(HOME=str(home), USERPROFILE=str(home), KSTYLEUI_SLOT_DIR=str(self.folder / "slots"))
+        del environment["KSTYLEUI_GATE_CONFIG"]
+        full = SimpleNamespace(margins=False, affected=None)
+        with mock.patch.dict(os.environ, environment, clear=True):
+            machine_slots, machine_width = self.runner.default_slots(), run_suite.default_jobs()
+            slots, width = (5 if machine_slots != 5 else 6), (3 if machine_width != 3 else 4)
+            self.assertNotEqual(slots, machine_slots)
+            self.assertNotEqual(width, machine_width)
+            default.write_text("KSTYLEUI_SLOTS={0}\nKSTYLEUI_PY_JOBS={1}\n".format(slots, width), encoding="utf-8", newline="\n")
+            settings = platform.GateSettings()
+            table, _ = self.runner.make_slots(settings)
+            self.assertEqual(table.count, slots)
+            self.assertEqual(self.runner.jobs_for(full, settings, table), slots)
+            self.assertEqual(settings.get("KSTYLEUI_PY_JOBS", machine_width), width)
+            default.unlink()
+            settings = platform.GateSettings()
+            table, _ = self.runner.make_slots(settings)
+            self.assertEqual(table.count, machine_slots)
+            self.assertEqual(self.runner.jobs_for(full, settings, table), machine_slots)
+            self.assertEqual(settings.get("KSTYLEUI_PY_JOBS", machine_width), machine_width)
+
+    def test_a_gate_config_written_by_a_windows_editor_is_read_only_as_utf8_with_lf_line_ends(self):
+        # Intent: DC-20261207-18, interrogate on e2dc7ec38: a byte order mark hid the first line's key, so a bad count on
+        # it passed the gate and a good one was dropped. Codex r4: CRLF line ends were read, so a bare carriage return
+        # could split one line into two. A file in UTF-16, which Windows PowerShell 5 writes by default, or with CRLF line
+        # ends, which Notepad writes, stops the run that reads it instead of setting something else.
+        platform = self.runner.runner_platform
+        config = self.folder / "gate.env"
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            config.write_bytes("\ufeffKSTYLEUI_SLOTS=3\nJOBS=4\n".encode("utf-8"))
+            self.assertEqual(self.counts(platform.GateSettings()), {"KSTYLEUI_SLOTS": 3, "JOBS": 4, "KSTYLEUI_PY_JOBS": None})
+            config.write_bytes("\ufeffKSTYLEUI_SLOTS=abc\n".encode("utf-8"))
+            with self.assertRaisesRegex(platform.GateConfigError, r" line 1: KSTYLEUI_SLOTS is not set to a whole number"):
+                platform.GateSettings().get("KSTYLEUI_SLOTS")
+            for text, encoding, reason in (("\ufeffKSTYLEUI_SLOTS=3\r\nJOBS=4\r\n", "utf-8", "has a carriage return; save the file with LF line ends"),
+                                           ("KSTYLEUI_SLOTS=3\n", "utf-16", "is not UTF-8 text")):
+                config.write_bytes(text.encode(encoding))
+                with self.subTest(encoding=encoding):
+                    with self.assertRaises(platform.GateConfigError) as stopped:
+                        platform.GateSettings().get("JOBS")
+                    self.assertEqual(str(stopped.exception), "gate config {0} line 1: {1}".format(config, reason))
+        self.assertEqual(warnings.getvalue(), "")
+
+    def test_a_carriage_return_anywhere_in_a_gate_config_stops_the_run_that_reads_it(self):
+        # Intent: DC-20261207-18, Codex r4: KSTYLEUI_SLOTS=1, a carriage return and KSTYLEUI_SLOTS=9 on one line read as two
+        # lines, so a malformed count set nine slots. A line ends only at LF, and a carriage return is never part of one.
+        platform = self.runner.runner_platform
+        config = self.folder / "gate.env"
+        for text, number in ((b"KSTYLEUI_SLOTS=1\rKSTYLEUI_SLOTS=9\n", 1), (b"KSTYLEUI_SLOTS=3\n# note\r\nJOBS=4\n", 2),
+                             (b"KSTYLEUI_SLOTS=3\nJOBS=4\r", 2), (b"KSTYLEUI_SLOTS=3\n# \xff\nJOBS=4\n", 2),
+                             (b"\xef\xbb\xbf# note\n# \xff\nKSTYLEUI_SLOTS=3\n", 2)):
+            config.write_bytes(text)
+            reason = "is not UTF-8 text" if b"\xff" in text else "has a carriage return; save the file with LF line ends"
+            with self.subTest(text=text), mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                    contextlib.redirect_stderr(io.StringIO()) as warnings:
+                with self.assertRaises(platform.GateConfigError) as stopped:
+                    platform.GateSettings().get("KSTYLEUI_SLOTS")
+                self.assertEqual(str(stopped.exception), "gate config {0} line {1}: {2}".format(config, number, reason))
+            self.assertEqual(warnings.getvalue(), "")
+
+    def test_a_run_whose_counts_all_come_from_the_environment_never_reads_the_gate_config(self):
+        # Intent: DC-20261207-18 decisions, FAIL #4: every shell on this Mac exports all three counts, so a gate config it
+        # could not read, or one with a line the reader refuses, stopped runs that never use it.
+        platform = self.runner.runner_platform
+        broken = self.folder / "broken.env"
+        broken.write_bytes(b"KSTYLEUI_SLOTS=3\r\n# \xff\n")
+        counts = {"KSTYLEUI_SLOTS": "2", "JOBS": "3", "KSTYLEUI_PY_JOBS": "4"}
+        for config in (self.folder, broken, self.folder / "missing.env"):
+            with self.subTest(config=config.name), \
+                    mock.patch.dict(os.environ, dict(counts, KSTYLEUI_GATE_CONFIG=str(config)), clear=True):
+                self.assertEqual(self.counts(platform.GateSettings()), {"KSTYLEUI_SLOTS": 2, "JOBS": 3, "KSTYLEUI_PY_JOBS": 4})
+            with self.subTest(config=config.name, reads="the file"), \
+                    mock.patch.dict(os.environ, dict(counts, JOBS="", KSTYLEUI_GATE_CONFIG=str(config)), clear=True):
+                settings = platform.GateSettings()
+                self.assertEqual(settings.get("KSTYLEUI_SLOTS"), 2)
+                with self.assertRaisesRegex(platform.GateConfigError, r"^gate config " + re.escape(str(config))):
+                    settings.get("JOBS")
+
+    def test_a_gate_config_line_ends_only_at_a_line_end(self):
+        # Intent: DC-20261207-18, interrogate on e2dc7ec38: separators that are not line ends split lines, so a report
+        # named the wrong line, the only pointer it gives now that it never quotes one.
+        platform = self.runner.runner_platform
+        config = self.folder / "gate.env"
+        config.write_text("# a\x0bb\x0cc\x1cd\x85e\u2028f\nKSTYLEUI_SLOTS=3\nJOBS=x\n", encoding="utf-8", newline="")
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            settings = platform.GateSettings()
+            self.assertEqual(settings.get("KSTYLEUI_SLOTS"), 3)
+            with self.assertRaisesRegex(platform.GateConfigError, r" line 3: JOBS is not set to a whole number"):
+                settings.get("JOBS")
+        self.assertEqual(warnings.getvalue(), "")
+
+    def test_an_environment_count_follows_the_same_rule_and_stops_only_the_run_that_reads_it(self):
+        # Intent: DC-20261207-18, Codex r3: KSTYLEUI_PY_JOBS=auto stopped a Lua run and JOBS=auto the Python suite, though
+        # neither uses the other's count. Interrogate on e2dc7ec38: JOBS=0 in the environment crashed the run in the
+        # worker pool, where the same line in the file stopped it cleanly.
+        platform = self.runner.runner_platform
+        environment = {"KSTYLEUI_GATE_CONFIG": os.devnull, "KSTYLEUI_SLOTS": "3", "JOBS": "auto", "KSTYLEUI_PY_JOBS": "auto"}
+        with mock.patch.dict(os.environ, environment, clear=True):
+            settings = platform.GateSettings()
+        self.assertEqual(settings.get("KSTYLEUI_SLOTS"), 3)
+        for key in ("JOBS", "KSTYLEUI_PY_JOBS"):
+            with self.assertRaisesRegex(platform.GateConfigError,
+                                        r"^{0} in the environment is not set to a whole number in ASCII digits$".format(key)):
+                settings.get(key)
+        for key, value, reason in (("JOBS", "0", "is under its minimum of 1"), ("KSTYLEUI_PY_JOBS", "0", "is under its minimum of 1"),
+                                   ("KSTYLEUI_SLOTS", "-1", "is not set to a whole number in ASCII digits"),
+                                   ("JOBS", " 4", "is not set to a whole number in ASCII digits"),
+                                   ("JOBS", "\u0664", "is not set to a whole number in ASCII digits")):
+            with self.subTest(key=key, value=value), \
+                    mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": os.devnull, key: value}, clear=True):
+                with self.assertRaises(platform.GateConfigError) as stopped:
+                    platform.GateSettings().get(key)
+                self.assertEqual(str(stopped.exception), "{0} in the environment {1}".format(key, reason))
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": os.devnull, "KSTYLEUI_SLOTS": "0"}, clear=True):
+            self.assertEqual(platform.GateSettings().get("KSTYLEUI_SLOTS"), 0)
+
+    def test_a_line_the_reader_cannot_use_is_reported_without_its_text(self):
+        # Intent: DC-20261207-18, Codex r3: the report quoted the start of a rejected line, so a secret kept in the same
+        # file reached the gate's log. The path, line number and reason find the line.
+        platform = self.runner.runner_platform
+        config = self.folder / "gate.env"
+        config.write_text("KSTYLEUI_SLOTS=3\nAPI_TOKEN=synthetic-s3cr3t\nJOBS=s3cr3t\n", encoding="utf-8", newline="\n")
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            settings = platform.GateSettings()
+            with self.assertRaises(platform.GateConfigError) as stopped:
+                settings.get("JOBS")
+        self.assertEqual(str(stopped.exception), "gate config {0} line 3: JOBS is not set to a whole number in ASCII digits".format(config))
+        self.assertEqual(warnings.getvalue(), "gate config {0} line 2: ignored, it sets none of KSTYLEUI_SLOTS, JOBS or "
+                                              "KSTYLEUI_PY_JOBS\n".format(config))
+
+    def test_a_whole_gate_config_takes_the_last_line_for_each_count(self):
+        # Intent: DC-20261207-18, Codex r1. A line too long to be a number, for a key the reader ignores, is reported
+        # instead of stopping the run; a count is written in ASCII digits, as a shell writes it; a last line without a
+        # line end still counts.
+        config, huge = self.folder / "gate.env", "9" * 5000
+        config.write_bytes("OTHER={0}\nKSTYLEUI_SLOTS=2\nKSTYLEUI_SLOTS=5\nJOBS=4\nJOBS={0}\nKSTYLEUI_PY_JOBS=6"
+                           .format(huge).encode("utf-8"))
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            settings = self.runner.runner_platform.GateSettings()
+            self.assertEqual((settings.get("KSTYLEUI_SLOTS"), settings.get("KSTYLEUI_PY_JOBS")), (5, 6))
+            with self.assertRaisesRegex(self.runner.runner_platform.GateConfigError,
+                                        r"^gate config " + re.escape(str(config)) + r" line 5: JOBS has more than 4 digits$"):
+                settings.get("JOBS")
+        self.assertEqual(warnings.getvalue(), "gate config {0} line 1: ignored, it sets none of KSTYLEUI_SLOTS, JOBS or "
+                                              "KSTYLEUI_PY_JOBS\n".format(config))
 
     def test_python_picker_exports_the_selected_executable_without_a_cr(self):
         env = dict(os.environ, KSTYLEUI_PYTHON=sys.executable, RUNNER_SCRIPT=(REGRESSION / "run-all.sh").as_posix())
@@ -133,22 +484,41 @@ class PortableRunnerTest(unittest.TestCase):
                     platform.try_lock(guard, windows=windows, locker=locker, constants=constants)
 
     def test_budget_verdict_requires_default_puc_lua_515(self):
-        for stdout, stderr, code, expected in (
-                ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright", 0, True),
-                ("Lua 5.1\nfalse\n", "LuaJIT 2.1", 0, False),
-                ("Lua 5.1\nfalse\n", "Lua 5.1.5  Copyright", 0, False),
-                ("Lua 5.1\ntrue\n", "Lua 5.1.4 Copyright", 0, False),
-                ("Lua 5.4\ntrue\n", "Lua 5.4.0 Copyright", 0, False),
-                ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright", 1, False)):
-            with self.subTest(stdout=stdout, stderr=stderr, code=code), \
+        for stdout, stderr, expected in (
+                ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright", True),
+                ("LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.\nLua 5.1\nfalse\n", "", False)):
+            with self.subTest(stdout=stdout, stderr=stderr), \
                     mock.patch.dict(os.environ, {}, clear=True), \
                     mock.patch.object(self.runner.subprocess, "run", return_value=SimpleNamespace(
-                        stdout=stdout, stderr=stderr, returncode=code)):
+                        stdout=stdout, stderr=stderr, returncode=0)):
                 self.assertEqual(self.runner.budgeted(["lua"]), expected)
-        for override in ("luajit", "luajit -joff", "lua5.1", ""):
+        # Intent: DC-20261207-18, Codex r7: a probe that fails, or answers as neither PUC Lua 5.1.5 nor LuaJIT, says
+        # nothing about which Lua answered, so it must not read as "another Lua, not budgeted" and drop the CPU allowance check.
+        unknown = "it answered as neither PUC Lua 5.1.5 nor LuaJIT when asked its version"
+        for failure, message in ((SimpleNamespace(stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.5  Copyright", returncode=1),
+                                  "it exited 1 when asked its version"),
+                                 (subprocess.TimeoutExpired(["lua"], 10), "it did not answer within 10 s when asked its version"),
+                                 (PermissionError(13, "Permission denied"), "Permission denied"),
+                                 (SimpleNamespace(stdout="", stderr="", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="garbage\n", stderr="", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.1\nfalse\n", stderr="LuaJIT 2.1", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.1\nfalse\n", stderr="Lua 5.1.5  Copyright", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.4 Copyright", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.4\ntrue\n", stderr="Lua 5.4.0 Copyright", returncode=0), unknown)):
+            with self.subTest(failure=failure), mock.patch.dict(os.environ, {}, clear=True), \
+                    mock.patch.object(self.runner.subprocess, "run", **(
+                        {"side_effect": failure} if isinstance(failure, BaseException) else {"return_value": failure})), \
+                    self.assertRaisesRegex(OSError, message):
+                self.runner.budgeted(["lua"])
+        for override in ("luajit", "luajit -joff", "lua5.1"):
             with mock.patch.dict(os.environ, LUA=override), mock.patch.object(self.runner.subprocess, "run") as probe:
                 self.assertFalse(self.runner.budgeted(["lua"]))
                 probe.assert_not_called()
+        # An empty LUA picks the default interpreter, as interpreter() reads it, so the default's answer decides.
+        with mock.patch.dict(os.environ, LUA=""), mock.patch.object(self.runner.subprocess, "run", return_value=SimpleNamespace(
+                stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.5  Copyright", returncode=0)) as probe:
+            self.assertTrue(self.runner.budgeted(["lua"]))
+            probe.assert_called_once()
 
     def test_main_applies_cpu_verdict_and_prints_cpu_margins(self):
         cases = (
@@ -227,16 +597,18 @@ class PortableRunnerTest(unittest.TestCase):
                 self.assertEqual(self.runner.cpu_factor(windows=False), expected)
 
     def test_a_hosted_runner_uses_every_cpu_unless_jobs_is_set(self):
-        # Intent: a GitHub-hosted runner runs nothing else, so the local third-of-the-CPUs share left half of it idle.
+        # Intent: a GitHub-hosted runner runs nothing else, so the local share, which leaves a quarter free, would idle it.
         args = SimpleNamespace(margins=False, affected="base")
         for environment, expected in (({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, 4),
                                       ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "JOBS": "3"}, 3),
-                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 2), ({}, 2)):
-            with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
-                    mock.patch.object(self.runner.os, "cpu_count", return_value=4):
-                self.assertEqual(self.runner.jobs_for(args), expected)
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "KSTYLEUI_SLOTS": "2"}, 4),
+                                      ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 3), ({}, 3)):
+            with self.subTest(environment=environment), self.machine(4, 16 * 1024, environment):
+                settings = self.runner.runner_platform.GateSettings()
+                table, _ = self.runner.make_slots(settings)
+                self.assertEqual(self.runner.jobs_for(args, settings, table), expected)
         with mock.patch.dict(os.environ, {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, clear=True):
-            self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None)), 1)
+            self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None), {}, None), 1)
 
     def test_a_file_reserves_its_recorded_peak_plus_the_margin_or_the_budget(self):
         peaks = {"test-small.lua": 100, "test-big.lua": 3800}
@@ -409,9 +781,10 @@ class RunAllTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def run_all(self, *args, lua=sys.executable, **changes):
-        env = {key: value for key, value in os.environ.items() if key not in ("CI", "RUNNER_ENVIRONMENT", "LUA", "TEST_TIME_BUDGET", "TEST_MEMORY_BUDGET")}
-        env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0")
+    def run_all(self, *args, lua=sys.executable, direct=False, **changes):
+        env = {key: value for key, value in runner_environment(
+                   KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0").items()
+               if key not in ("LUA", "TEST_TIME_BUDGET", "TEST_MEMORY_BUDGET")}
         if lua is not None:
             env["LUA"] = f'"{lua}"' if " " in lua and Path(lua).exists() else lua
         for key, value in changes.items():
@@ -419,14 +792,12 @@ class RunAllTest(unittest.TestCase):
                 env.pop(key, None)
             else:
                 env[key] = value
-        return subprocess.run([BASH, str(self.regression / "run-all.sh"), *args], env=env, capture_output=True, text=True)
+        command = [sys.executable, "Tools/regression/run_all.py"] if direct else [BASH, str(self.regression / "run-all.sh")]
+        return subprocess.run([*command, *args], cwd=self.tmp, env=env, capture_output=True, text=True)
 
     def start_all(self, *, stdout=subprocess.PIPE, **changes):
-        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4",
-                   KSTYLEUI_MEMORY_MB="0")
-        env.pop("CI", None)
-        env.pop("RUNNER_ENVIRONMENT", None)
-        env.update(changes)
+        env = runner_environment(**{"LUA": f'"{sys.executable}"', "KSTYLEUI_SLOT_DIR": str(self.tmp / "slots"), "KSTYLEUI_SLOTS": "64",
+                                    "JOBS": "4", "KSTYLEUI_MEMORY_MB": "0", **changes})
         return subprocess.Popen([BASH, str(self.regression / "run-all.sh")], env=env, stdout=stdout, text=True)
 
     def test_counts_passes_and_failures(self):
@@ -491,7 +862,7 @@ class RunAllTest(unittest.TestCase):
                                    ({"CI": "true"}, [], False), ({}, [paths[0].as_posix()], False),
                                    ({}, ["--shard", "1/2"], False), ({}, ["--affected", "base"], True),
                                    ({}, ["--list"], False)):
-            with self.subTest(env=env, args=args), mock.patch.dict(os.environ, env, clear=True), \
+            with self.subTest(env=env, args=args), mock.patch.dict(os.environ, runner_environment(**env), clear=True), \
                     mock.patch.object(Path, "glob", return_value=paths), \
                     mock.patch.object(run_all, "make_slots", return_value=(slots, None)), \
                     mock.patch.object(run_all, "plan_affected", return_value=(paths, [], {})), \
@@ -509,7 +880,7 @@ class RunAllTest(unittest.TestCase):
         paths = [Path("Tools/regression/test-%d.lua" % i) for i in range(151)]
         slots = mock.Mock(count=2)
         slots.others.return_value = 1
-        with mock.patch.dict(os.environ, {}, clear=True), \
+        with mock.patch.dict(os.environ, runner_environment(), clear=True), \
                 mock.patch.object(Path, "glob", return_value=paths), \
                 mock.patch.object(run_all, "plan_affected", return_value=([paths[0].as_posix()], [], {})), \
                 mock.patch.object(run_all, "make_slots", return_value=(slots, None)), \
@@ -517,6 +888,29 @@ class RunAllTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()) as output:
             run_all.main(["--affected", "base"])
         self.assertNotIn("Beast speed rule", output.getvalue())
+
+    def test_an_invalid_jobs_never_hides_a_refusal_staging_gives_before_it_reads_jobs(self):
+        # Intent: DC-20261207-18, interrogate 3: the width was decided before the busy-slot refusal, the interpreter check
+        # and the CPU allowance check, so an invalid JOBS hid each of them. Staging reads JOBS only after all three pass.
+        import run_all
+        paths = [Path("Tools/regression/test-%d.lua" % i) for i in range(151)]
+        slots = mock.Mock(count=2)
+        slots.others.return_value = 1
+        for name, changes, args, measured, refusal, code in (
+                ("busy slots", {}, [], False, "Beast speed rule: refusing 151 test files", 2),
+                ("no interpreter", {"LUA": "no-such-lua-kstyleui"}, [paths[0].as_posix()], False, "no-such-lua-kstyleui not found.", 2),
+                ("no allowance base", {"LUA": sys.executable, "GIT_DIR": str(self.tmp / "no-repository")}, [paths[0].as_posix()], True,
+                 "FAIL fetch origin/staging before checking the shrinking CPU allowance list", 1)):
+            with self.subTest(name):
+                with mock.patch.dict(os.environ, runner_environment(JOBS="abc", **changes), clear=True), \
+                        mock.patch.object(Path, "glob", return_value=paths), \
+                        mock.patch.object(run_all, "make_slots", return_value=(slots, None)), \
+                        mock.patch.object(run_all, "budgeted", return_value=measured), \
+                        contextlib.redirect_stdout(io.StringIO()) as output:
+                    returned = run_all.main(args)
+                self.assertEqual(returned, code, output.getvalue())
+                self.assertIn(refusal, output.getvalue())
+                self.assertNotIn("JOBS", output.getvalue())
 
     def test_runs_tests_in_parallel(self):
         for own, other in (("x", "y"), ("y", "x")):
@@ -696,7 +1090,7 @@ finally:
         runner_platform.kill(child)
         child.wait(timeout=120)
 '''
-        env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOTS="0", JOBS="1")
+        env = runner_environment(LUA=f'"{sys.executable}"', KSTYLEUI_SLOTS="0", JOBS="1")
         result = budgeted_run([sys.executable, "-c", source], cwd=self.tmp, env=env,
                               capture_output=True, text=True, cpu_budget=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -764,6 +1158,145 @@ finally:
         self.assertIn("worker slots: 2 for every run on this machine", result.stdout)
         self.assertRegex(result.stdout, r"\ntotal [\d.]+ s of test time in [\d.]+ s, 2 at a time\n")
         self.assertIn("\npeak: at most 2 test processes alive at once\n", result.stdout, "six workers asked, two slots")
+
+    def test_a_run_without_jobs_asks_for_every_slot(self):
+        self.timed_tests(1)
+        result = self.run_all(JOBS=None, KSTYLEUI_SLOTS="40")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("worker slots: 40 for every run on this machine", result.stdout)
+        self.assertIn("\n40 at a time; ", result.stdout, "more slots than this machine's CPUs, so not the CPU count")
+
+    def test_run_all_sh_and_run_all_py_take_the_same_counts_from_one_gate_config(self):
+        # Intent: DC-20261207-18, Codex r1: the bash wrapper and the Python runner once read this file apart, so the
+        # same file gave a bash gate 2 slots and a direct run 5, and a long line for another key stopped both. Crew after
+        # the prove pass: both read it at the default path under HOME too, at a count that is not the machine's default.
+        import run_all
+        self.timed_tests(1)
+        slots = 5 if run_all.default_slots() != 5 else 6
+        home = self.tmp / "home"
+        config = home / ".config" / "kstyleui" / "gate.env"
+        config.parent.mkdir(parents=True)
+        config.write_bytes(b"OTHER=" + b"9" * 5000 + b"\nKSTYLEUI_SLOTS=2\nKSTYLEUI_SLOTS=%d\n" % slots)
+        named = {"KSTYLEUI_GATE_CONFIG": str(config)}
+        at_home = {"KSTYLEUI_GATE_CONFIG": None, "HOME": str(home), "USERPROFILE": str(home)}
+        for direct, path, changes in ((False, "named", named), (True, "named", named), (False, "default", at_home),
+                                      (True, "default", at_home)):
+            with self.subTest(direct=direct, path=path):
+                result = self.run_all(direct=direct, JOBS=None, KSTYLEUI_SLOTS=None, **changes)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("worker slots: {0} for every run on this machine".format(slots), result.stdout)
+                self.assertIn("\n{0} at a time; ".format(slots), result.stdout)
+
+    def test_a_run_takes_its_counts_from_one_read_of_the_gate_config(self):
+        # Intent: DC-20261207-18, Codex r2: a run read the file for its slot table, probed Lua, then read it again for its
+        # width, so a file replaced in between gave 20 workers with the slots off, wider than either version allows.
+        self.timed_tests(1)
+        config, newer, folder = self.tmp / "gate.env", self.tmp / "newer.env", self.tmp / "bin"
+        config.write_text("KSTYLEUI_SLOTS=0\nJOBS=2\n", encoding="utf-8", newline="\n")
+        newer.write_text("KSTYLEUI_SLOTS=2\nJOBS=20\n", encoding="utf-8", newline="\n")
+        folder.mkdir()
+        launcher = folder / "launcher.py"
+        launcher.write_text("import os, subprocess, sys\n"
+                            "if '-v' in sys.argv:\n"
+                            f"    os.replace({str(newer)!r}, {str(config)!r})\n"
+                            "    print('LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.')\n"
+                            "    print('Lua 5.1')\n"
+                            "    print('false')\n"
+                            "    sys.exit(0)\n"
+                            "sys.exit(subprocess.call([sys.executable, *sys.argv[1:]]))\n")
+        if os.name == "nt":
+            (folder / "lua5.1.bat").write_text(f'@"{sys.executable}" "{launcher}" %*\n')
+        else:
+            (folder / "lua5.1").write_text(f"#!/bin/sh\nexec '{sys.executable}' '{launcher}' \"$@\"\n")
+            (folder / "lua5.1").chmod(0o755)
+        result = self.run_all(lua=None, JOBS=None, KSTYLEUI_SLOTS=None, KSTYLEUI_GATE_CONFIG=str(config),
+                              PATH=str(folder) + os.pathsep + os.environ["PATH"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(newer.exists(), "the Lua version probe replaced the file mid-run")
+        self.assertIn("worker slots: off (KSTYLEUI_SLOTS=0)", result.stdout)
+        self.assertIn("\n2 at a time; ", result.stdout)
+
+    def test_a_run_given_a_gate_config_it_cannot_read_or_a_count_that_is_not_a_number_stops_before_any_test(self):
+        # Intent: DC-20261207-18, Codex r3: such a run printed a warning and passed at this machine's defaults.
+        self.timed_tests(1)
+        bad = self.tmp / "bad.env"
+        bad.write_text("KSTYLEUI_SLOTS=auto\n", encoding="utf-8", newline="\n")
+        for changes, failure in (({"KSTYLEUI_GATE_CONFIG": str(self.tmp)}, "FAIL gate config {0}: cannot read it (".format(self.tmp)),
+                                 ({"KSTYLEUI_GATE_CONFIG": str(bad)},
+                                  "FAIL gate config {0} line 1: KSTYLEUI_SLOTS is not set to a whole number".format(bad)),
+                                 ({"KSTYLEUI_GATE_CONFIG": os.devnull, "JOBS": "auto"}, "FAIL JOBS in the environment is not set to a whole number"),
+                                 ({"KSTYLEUI_GATE_CONFIG": os.devnull, "JOBS": "0"}, "FAIL JOBS in the environment is under its minimum of 1")):
+            with self.subTest(changes=changes):
+                result = self.run_all(KSTYLEUI_SLOTS=None, **changes)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn(failure, result.stdout)
+                self.assertNotIn(" at a time", result.stdout)
+                self.assertFalse((self.tmp / "log").exists(), "no test file started")
+        result = self.run_all(JOBS="1", KSTYLEUI_SLOTS=None, KSTYLEUI_PY_JOBS="auto")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_run_stops_before_any_test_on_a_gate_config_count_it_cannot_trust_and_never_prints_the_value(self):
+        # Intent: DC-20261207-18 decisions, findings 3, 5, 6 and 8: each of these ran at this machine's defaults and
+        # passed, and a rejected line's text reached the log.
+        self.timed_tests(1)
+        home = self.tmp / "home"
+        (home / ".config" / "kstyleui").mkdir(parents=True)
+        files = {"secret.env": "API_TOKEN=synthetic-s3cr3t\nKSTYLEUI_SLOTS=s3cr3t\n", "bom.env": "\ufeffKSTYLEUI_SLOTS=auto\n",
+                 "form-feed.env": "KSTYLEUI_SLOTS=1\x0c5\n", "vertical-tab.env": "# a\x0bb\nKSTYLEUI_SLOTS=x\n"}
+        for name, text in files.items():
+            (self.tmp / name).write_text(text, encoding="utf-8", newline="\n")
+        (self.tmp / "carriage-return.env").write_bytes(b"KSTYLEUI_SLOTS=1\rKSTYLEUI_SLOTS=9\n")
+        (self.tmp / "not-utf-8.env").write_bytes(b"KSTYLEUI_SLOTS=1\n# \xff\n")
+        for case, changes, failure in (
+                ("a carriage return inside a line", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "carriage-return.env")},
+                 " line 1: has a carriage return; save the file with LF line ends"),
+                ("a line that is not UTF-8", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "not-utf-8.env")}, " line 2: is not UTF-8 text"),
+                ("a secret beside a bad count", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "secret.env")},
+                 " line 2: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a byte order mark", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "bom.env")}, " line 1: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a form feed in a value", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "form-feed.env")},
+                 " line 1: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a vertical tab in a comment", {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "vertical-tab.env")},
+                 " line 2: KSTYLEUI_SLOTS is not set to a whole number"),
+                ("a broken link at the default path", {"KSTYLEUI_GATE_CONFIG": None, "HOME": str(home), "USERPROFILE": str(home)},
+                 ": cannot read it (")):
+            with self.subTest(case=case):
+                if "HOME" in changes:
+                    symlink_or_skip(self, home / ".config" / "kstyleui" / "gate.env", self.tmp / "moved-away.env")
+                shutil.rmtree(self.tmp / "log", ignore_errors=True)
+                result = self.run_all(KSTYLEUI_SLOTS=None, **changes)
+                self.assertNotIn("s3cr3t", result.stdout + result.stderr)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertRegex(result.stdout, r"(?m)^FAIL gate config .*" + re.escape(failure))
+                self.assertFalse((self.tmp / "log").exists(), "no test file started")
+
+    def test_a_run_goes_ahead_on_the_counts_it_reads_whatever_it_does_not_read(self):
+        # Intent: DC-20261207-18 decisions, findings 2, 4, 5, 7 and 9: a run stopped on a count staging never read in
+        # that mode, on a count the environment or a later line replaced, or on a key it misread, and a byte order mark
+        # dropped a good count. FAIL #4: a gate config the run never needed, its counts all set, stopped it.
+        self.timed_tests(1)
+        files = {"dotted.env": "JOBS.PER_CPU=2\nJOBS-PER-CPU=2\nKSTYLEUI_SLOTS=1\n", "replaced.env": "JOBS=auto\nJOBS=1\n",
+                 "bad-jobs.env": "JOBS=auto\n", "bom.env": "\ufeffKSTYLEUI_SLOTS=1\n"}
+        for name, text in files.items():
+            (self.tmp / name).write_text(text, encoding="utf-8", newline="\n")
+        (self.tmp / "broken.env").write_bytes(b"KSTYLEUI_SLOTS=3\r\n# \xff\n")
+        for case, args, changes in (
+                ("a gate config that cannot be read, with every count the run reads set", (),
+                 {"KSTYLEUI_GATE_CONFIG": str(self.tmp), "JOBS": "1"}),
+                ("a broken gate config, with every count the run reads set", (),
+                 {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "broken.env"), "JOBS": "1"}),
+                ("KSTYLEUI_SLOTS=auto on a GitHub-hosted runner", (),
+                 {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "KSTYLEUI_SLOTS": "auto", "JOBS": "1"}),
+                ("JOBS=auto with --margins", ("--margins",), {"JOBS": "auto"}),
+                ("KSTYLEUI_PY_JOBS=auto, the Python suite's count", (), {"KSTYLEUI_PY_JOBS": "auto", "JOBS": "1"}),
+                ("JOBS.PER_CPU and JOBS-PER-CPU", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "dotted.env"), "KSTYLEUI_SLOTS": None}),
+                ("a bad JOBS line a later line replaces", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "replaced.env")}),
+                ("a bad JOBS line the environment replaces", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "bad-jobs.env"), "JOBS": "1"}),
+                ("a good count after a byte order mark", (), {"KSTYLEUI_GATE_CONFIG": str(self.tmp / "bom.env"), "KSTYLEUI_SLOTS": None})):
+            with self.subTest(case=case):
+                result = self.run_all(*args, **changes)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("\n1 at a time; ", result.stdout)
 
     def test_the_memory_pool_runs_files_without_a_peak_one_at_a_time(self):
         self.timed_tests(4)
@@ -848,10 +1381,18 @@ finally:
         self.assertEqual(run_all.problems("unmeasured", result, 20, 4096), [])
         self.assertFalse(run_all.near_budget(result, 20, 4096))
 
-    def test_the_limit_is_off_in_ci_and_with_zero_slots(self):
+    def test_the_limit_is_off_in_ci_and_with_zero_slots_and_the_run_still_has_workers(self):
+        # Intent: DC-20261207-18, Codex r4: CI with no runner label turned the slots off yet sized the run from
+        # KSTYLEUI_SLOTS, so auto stopped it where staging ran. Interrogate on 08669d1d2: a width taken from the slot
+        # count whenever slots may apply hands the pool 0 workers when KSTYLEUI_SLOTS=0.
         self.timed_tests(1)
-        self.assertIn("worker slots: off in CI", self.run_all(CI="true").stdout)
-        self.assertIn("worker slots: off (KSTYLEUI_SLOTS=0)", self.run_all(KSTYLEUI_SLOTS="0").stdout)
+        for changes, off in (({"CI": "true", "KSTYLEUI_SLOTS": "auto"}, "worker slots: off in CI"),
+                             ({"KSTYLEUI_SLOTS": "0"}, "worker slots: off (KSTYLEUI_SLOTS=0)")):
+            with self.subTest(changes=changes):
+                result = self.run_all(**changes)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(off, result.stdout)
+                self.assertRegex(result.stdout, r"\n[1-9][0-9]* at a time; ")
         self.assertFalse((self.tmp / "slots" / "worker-slots.json").exists())
 
     def test_the_limit_stays_on_for_ci_on_a_self_hosted_runner(self):
@@ -862,12 +1403,19 @@ finally:
         self.assertIn("worker slots: off in CI", self.run_all(CI="true", RUNNER_ENVIRONMENT="github-hosted").stdout)
 
     def test_runs_unlimited_when_the_slot_folder_cannot_be_made(self):
+        # Intent: DC-20261207-18, Codex r5: the run holds no locks then, so it is as wide as this machine's default, never
+        # as wide as KSTYLEUI_SLOTS. The count differs from that default on any machine, so the broken width cannot pass.
+        import run_all
         self.timed_tests(1)
         blocker = self.tmp / "blocker"
         blocker.write_text("a file, not a folder\n")
-        result = self.run_all(KSTYLEUI_SLOT_DIR=str(blocker / "slots"))
+        width = run_all.default_slots()
+        count = 99 if width != 99 else 98
+        self.assertNotEqual(count, width)
+        result = self.run_all(KSTYLEUI_SLOT_DIR=str(blocker / "slots"), KSTYLEUI_SLOTS=str(count))
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("worker slots: off, cannot use", result.stdout)
+        self.assertIn("\n{0} at a time; ".format(width), result.stdout)
 
     def test_margins_lists_the_files_within_20_percent_of_the_budget(self):
         import run_all

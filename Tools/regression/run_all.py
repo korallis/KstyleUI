@@ -37,6 +37,7 @@ SLOWEST = 5
 AFFECTED_LINES = 40
 MARGIN = 0.2
 SLOT_POLL = 0.25
+WORKER_MB = 1536
 
 LUA51_HELP = "Install Lua 5.1 with bash Tools/dev/install-lua51.sh, or set LUA."
 
@@ -74,14 +75,25 @@ def budgets():
 
 
 def budgeted(command):
-    if "LUA" in os.environ:
+    """Whether CPU budgets apply: True when the default interpreter answers as PUC Lua 5.1.5, False when it answers as
+    LuaJIT or LUA chose it. Any other answer, or a probe that fails, raises OSError: an interpreter the probe cannot name
+    must not drop the CPU allowance check. The probe runs without LUA_INIT, whose startup code would add to the answer."""
+    if os.environ.get("LUA"):
         return False
+    environment = {name: value for name, value in os.environ.items() if name.upper() != "LUA_INIT"}
     try:
         probe = subprocess.run(command + ["-v", "-e", 'print(_VERSION); print(jit == nil)'],
-                               capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
+                               capture_output=True, text=True, timeout=10, env=environment)
+    except subprocess.TimeoutExpired as error:
+        raise OSError("it did not answer within 10 s when asked its version") from error
+    if probe.returncode:
+        raise OSError("it exited {0} when asked its version".format(probe.returncode))
+    lines = probe.stdout.splitlines()
+    if lines == ["Lua 5.1", "true"] and probe.stderr.startswith("Lua 5.1.5 "):
+        return True
+    if len(lines) == 3 and lines[0].startswith("LuaJIT ") and lines[1:] == ["Lua 5.1", "false"]:
         return False
-    return probe.returncode == 0 and probe.stdout.splitlines() == ["Lua 5.1", "true"] and probe.stderr.startswith("Lua 5.1.5 ")
+    raise OSError("it answered as neither PUC Lua 5.1.5 nor LuaJIT when asked its version")
 
 
 class Children:
@@ -171,11 +183,6 @@ class Slots:
     def release(self, token):
         with self.lock:
             self.held.pop(token).close()
-
-
-def hosted():
-    """True on a GitHub-hosted runner: a fresh machine that runs nothing else."""
-    return os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
 
 
 class MemoryPool:
@@ -268,15 +275,21 @@ def reservation(test, peaks, megabytes):
 
 
 def default_slots():
-    """A third of the CPUs, held to 6, or to 10 for the release gate (KSTYLEUI_RELEASE=1, which gate.sh release sets)."""
-    return max(2, min((os.cpu_count() or 2) // 3, 10 if os.environ.get("KSTYLEUI_RELEASE") == "1" else 6))
+    """Three quarters of the CPUs, and no more workers than three quarters of the memory holds at WORKER_MB each, so a
+    quarter of the machine stays free for the game and builders; never under 2."""
+    cpus = os.cpu_count() or 2
+    memory = runner_platform.total_memory_mb()
+    fits = int(memory * 3 / 4 // WORKER_MB) if memory else cpus
+    return max(2, min(cpus - cpus // 4, fits))
 
 
-def make_slots():
-    """Return the Slots for this run, or (None, why) when the limit is off or its folder cannot be made."""
+def make_slots(settings):
+    """Return the Slots this run shares with every run on the machine, or (None, why) when it has none. They are off in
+    CI, except on a self-hosted runner, without reading KSTYLEUI_SLOTS, and off when it is 0; the count is KSTYLEUI_SLOTS
+    from this run's GateSettings, else default_slots(). A folder that cannot be used also leaves the run without them."""
     if os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted":
         return None, "worker slots: off in CI"
-    count = int(os.environ.get("KSTYLEUI_SLOTS") or default_slots())
+    count = settings.get("KSTYLEUI_SLOTS", default_slots())
     if count <= 0:
         return None, "worker slots: off (KSTYLEUI_SLOTS=0)"
     folder = Path(os.environ.get("KSTYLEUI_SLOT_DIR") or Path.home() / ".cache" / "kstyleui")
@@ -376,7 +389,7 @@ def hang_limit(seconds):
 
 
 def cpu_factor(windows=runner_platform.WINDOWS):
-    if sys.platform == "linux" and os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+    if sys.platform == "linux" and runner_platform.hosted():
         return 2.5
     return WINDOWS_CPU_FACTOR if windows else 1.0
 
@@ -513,15 +526,18 @@ def locale_check(changes):
     return lines, False
 
 
-def jobs_for(args):
+def jobs_for(args, settings, slots):
+    """Return how many test files run at once, from the slots make_slots gave this run: 1 with --margins, else JOBS
+    held to the slot count, else the slot count, and with no slots JOBS, else every CPU on a GitHub-hosted runner and
+    default_slots() anywhere else. A run without slots never takes its width from KSTYLEUI_SLOTS."""
     if args.margins:
         return 1
-    explicit = os.environ.get("JOBS")
-    if explicit:
-        return int(explicit)
-    if hosted():
-        return os.cpu_count() or 2
-    return default_slots() if args.affected or os.environ.get("KSTYLEUI_RELEASE") == "1" else os.cpu_count() or 2
+    explicit = settings.get("JOBS")
+    if explicit is not None:
+        return min(explicit, slots.count) if slots else explicit
+    if slots:
+        return slots.count
+    return (os.cpu_count() or 2) if runner_platform.hosted() else default_slots()
 
 
 def main(argv):
@@ -547,7 +563,12 @@ def main(argv):
         print("\n".join(tests))
         print("{0} test files selected; no tests run".format(len(tests)))
         return 0
-    slots, off = make_slots()
+    try:
+        settings = runner_platform.GateSettings()
+        slots, off = make_slots(settings)
+    except runner_platform.GateConfigError as error:
+        print("FAIL {0}".format(error))
+        return 2
     if (len(tests) > 150 and not args.files and os.environ.get("CI") != "true" and
             os.environ.get("KSTYLEUI_FULL") != "1" and slots and slots.others()):
         print("Beast speed rule: refusing {0} test files while other runs hold shared slots; "
@@ -558,7 +579,11 @@ def main(argv):
         print(label)
         return 2
     seconds, megabytes = budgets()
-    measured = budgeted(command)
+    try:
+        measured = budgeted(command)
+    except OSError as error:
+        print("FAIL cannot tell which Lua {0} is: {1}. {2}".format(command[0], error, LUA51_HELP))
+        return 2
     strict_cpu = measured and cpu_enforced()
     try:
         allowances = load_allowances() if measured else {}
@@ -568,12 +593,14 @@ def main(argv):
     factor = cpu_factor()
     seconds *= factor
     allowances = {name: limit * factor for name, limit in allowances.items()}
-    jobs = jobs_for(args)
-    if slots:
-        jobs = min(jobs, slots.count)
+    try:
+        jobs = jobs_for(args, settings, slots)
+    except runner_platform.GateConfigError as error:
+        print("FAIL {0}".format(error))
+        return 2
     memory = make_pool()
     peaks = load_weights("peaks.json")
-    crowd = Crowd() if hosted() else None
+    crowd = Crowd() if runner_platform.hosted() else None
     print(label)
     print(("budget {0} CPU s and {1:.0f} MB per test file".format(fmt(seconds), megabytes) if measured else
            "not budgeted: CPU requires default PUC Lua 5.1.5 (_VERSION=Lua 5.1, jit=nil); LUA overrides are not budgeted") +

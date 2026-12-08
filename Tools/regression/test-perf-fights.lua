@@ -25,6 +25,22 @@ local OWNER = {
 	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
 	-- A popup coin's setter (UserScaledElementTemplates.lua:53) at an unchanged text size.
 	SetWidth = function(t) return { t:GetWidth() } end,
+	-- A button's own state calls, as an addon makes them; Blizzard's menu sets its rows' state through SetEnabled.
+	Enable = {}, Disable = {},
+}
+
+-- Functions whose owner always passes arguments, so a bare call is no owner call: the fixture must make the owner's own
+-- call after KstyleUI hooks the function (the game menu's AddButton takes the button's text).
+local NEEDS_ARGUMENTS = { AddButton = true }
+
+-- What the owner always does before its call, run before each replay of it. The game menu builds its list from a reset
+-- pool (GameMenuFrameMixin:InitButtons, GameMenuFrame.lua at Forever 9dc84f0), so each replayed AddButton takes back a
+-- button the skin already dressed, as every open after the first does; replayed show hooks build the list again and
+-- leave no button released.
+local BEFORE = {
+	AddButton = function(menu)
+		menu:Reset()
+	end,
 }
 
 -- The arguments the client passes each script, the frame first.
@@ -62,16 +78,16 @@ local CEILINGS = {
 		why = "the sidebar tabs and the pane toggle restyle after Blizzard lays them out" },
 	["KstyleUI_Skins/Lumen.lua"] = { OnClick = 3, OnEnter = 6, OnLeave = 6, OnShow = 3, SetChecked = 3,
 		why = "the Lumen ring repaints on each check, click, show and hover" },
-	["KstyleUI_Skins/PartB/GameMenu.lua"] = { InitButtons = 64, Setup = 19,
-		why = "the game menu buttons restyle after Blizzard sets them up" },
+	["KstyleUI_Skins/PartB/GameMenu.lua"] = { AddButton = 8, OnEnter = 6, OnLeave = 6, Setup = 19, SetScript = { Button = { HookScript = 1 } },
+		why = "AddButton sets a pooled button's OnEnter and OnLeave again, which drops hooked scripts, so the skin hooks its hover handler back on each (2), and shows the button, which Core's button skin repaints on show (6): 8 buttons a list, the 64 writes a reopen cost before (measured 8 Dec 2026, DC-20261207-11); a button's SetScript for OnEnter or OnLeave gets that one handler back; the skin owns a row's hover in place of Core's (Skin.Button hover = false), so each pointer entry or exit starts one tween whose first step repaints the row (6), as Core's hover did; the title restyles after Blizzard sets it up" },
 	["KstyleUI_Skins/PartB/Kit.lua"] = { SetNormalTexture = 1, SetVertexColor = 1, SetWidth = { EditBox = { SetWidth = 1 }, Frame = { SetWidth = 1 } },
 		why = "kit parts follow the owner's colour, a Send Mail slot crops the item icon Blizzard sets as its normal texture again on each SetNormalTexture, and a widened gold box (an EditBox), its money row (a Frame) and the craft spinner (an EditBox) set their own width once more, the padding's gap on top, after each width Blizzard sets them (a popup's on each text size change); a money box's coin texture, whose SetWidth is hooked to pad again, may write nothing" },
 	["KstyleUI_Skins/PartB/Merchant.lua"] = { MerchantFrame_UpdateMerchantInfo = 57,
 		why = "the merchant page restyles after each Blizzard update" },
 	["KstyleUI_Skins/PartB/Trainer.lua"] = { ClassTrainerFrame_SetTrainButtonEnabled = 2, ClassTrainerFrame_Update = 156,
 		why = "the trainer list restyles after each Blizzard update" },
-	["KstyleUI_Skins/PartC/Legacy.lua"] = { Init = 8,
-		why = "the Legacy track restyles on Init" },
+	["KstyleUI_Skins/PartC/Legacy.lua"] = { Refresh = 2,
+		why = "each reward card's Refresh sets its level and name colours again (RenownLevelMixin:Refresh, RewardTrackTemplates.lua 389 at Forever commit 9dc84f0), and the card hook puts back the two readable colours on the skin's gem and panel" },
 	["KstyleUI_Skins/Parts.lua"] = { OnClick = 1, OnDisable = 1, OnEnable = 1, OnEnter = 1, OnHide = 14, OnLeave = 1, OnShow = 224, OnSizeChanged = 7, SetChecked = 1, SetFormattedText = 5, SetText = 5, SetVertexColor = 1, UpdateTabLayout = 6,
 		why = "caps, tabs, docks and dropdowns restyle on the client's show, hide, size and hover, and a window title places its section cap again on each SetText" },
 	["KstyleUI_Skins/Quests/Quests.lua"] = { HideWatchFrame = 1, OnShow = 4, Update = 4, UpdateHeaderPosition = 2,
@@ -79,7 +95,8 @@ local CEILINGS = {
 	["KstyleUI_Skins/Registry.lua"] = { OnShow = 224,
 		why = "a skinned window re-places its metrics each time it shows" },
 	["KstyleUI_Skins/Style.lua"] = { OnShow = 224, SetFontObject = 1, SetStatusBarColor = 1, SetTextColor = 1,
-		why = "a skinned window re-places its metrics each time it shows, and swept text and bars follow the owner's font and colour each call" },
+		SetNormalFontObject = { Button = { SetNormalFontObject = 1 } }, SetHighlightFontObject = { Button = { SetHighlightFontObject = 1 } }, SetDisabledFontObject = { Button = { SetDisabledFontObject = 1 } },
+		why = "a skinned window re-places its metrics each time it shows, and swept text and bars follow the owner's font and colour each call; a held button takes its state font slot back once after each font another addon sets in it, so its label keeps one size under the pointer (Codex round 4 Major 1, DC-20261207-11)" },
 	["KstyleUI_Skins/Tracker.lua"] = { EndLayout = 18, OnEnter = 3, OnLeave = 3, SetAlpha = 1, SetCollapsed = 1, SetFontObject = 1, SetHeader = 2, SetText = 2, UpdateHeaderPosition = 2, UpdateHighlight = 2,
 		why = "the tracker restyles its lines, headers and highlights after each Blizzard layout, text and hover" },
 }
@@ -306,18 +323,25 @@ local function Settle(label, env, K, w)
 		local rec = group.rec
 		local where = string.format("%s: %s hooks %s%s on %s", label, table.concat(group.sites, ", "), rec.name, rec.script and " (script)" or "", rec.target.GetName and tostring(rec.target:GetName()) or "a table")
 		local replay, warm, err
+		local before = not rec.script and BEFORE[rec.name]
 		local function Once()
+			if before then
+				before(rec.target)
+			end
 			replay()
 			env.RunTimers()
 		end
-		for _, candidate in ipairs(Replays(w, rec)) do
+		local unkept = not rec.script and not rec.args and NEEDS_ARGUMENTS[rec.name]
+		for _, candidate in ipairs(unkept and {} or Replays(w, rec)) do
 			replay = candidate
 			warm, err = pcall(Once)
 			if warm then
 				break
 			end
 		end
-		if not replay then
+		if unkept then
+			failures[#failures + 1] = where .. ", and the owner's own call was not kept: have the fixture make it after the hook is installed, so the replay passes the owner's arguments"
+		elseif not replay then
 			failures[#failures + 1] = where .. ", and no owner call was made to replay: have the fixture make the owner's call (or give the setter's client default in OWNER, or the script's arguments in SCRIPTS)"
 		elseif not warm then
 			failures[#failures + 1] = where .. ", and replaying the owner's call raised " .. tostring(err)
@@ -445,6 +469,14 @@ do
 	env.RunTimers()
 	S.W.Settle(env)
 	Settle("Blizzard windows", env, K, w)
+	-- The game menu names each row through the button's SetText (MainMenuFrameTemplates.lua:32 at Forever 9dc84f0), so
+	-- a replayed hook on a row's SetText reads the caption the player sees.
+	for button in env.GameMenuFrame.buttonPool:EnumerateActive() do
+		local caption = button:GetFontString():GetText()
+		if not caption or button:GetText() ~= caption then
+			failures[#failures + 1] = "a game menu row's text is not its label's caption: " .. tostring(button:GetText()) .. " beside " .. tostring(caption)
+		end
+	end
 end
 
 assert(#failures == 0, #failures .. " fight(s):\n" .. table.concat(failures, "\n"))

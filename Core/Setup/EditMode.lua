@@ -74,6 +74,7 @@ local function Factor()
 end
 
 EditMode.Factor = Factor
+EditMode.DURABILITY_TOP = DURABILITY_TOP
 
 function EditMode.TrackerPlace(band)
 	return { x = band.left + EditMode.TRACKER_LEFT, y = band.top + EditMode.TRACKER_TOP }
