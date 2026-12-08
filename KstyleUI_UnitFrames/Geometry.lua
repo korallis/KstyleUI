@@ -961,10 +961,6 @@ local function ClearOfTexts(out, s, scale, height, box)
 			local inside = not bounded or at - band >= -1e-6 and at + band <= bottom + 1e-6
 			if inside and not Meets(texts, at) and (not best or math.abs(at - mid) < math.abs(best - mid)) then best = at end
 		end
-		if bounded then
-			Try(band)
-			Try(bottom - band)
-		end
 		for _, other in ipairs(texts) do
 			Try(other.mid - other.reach - slack)
 			Try(other.mid + other.reach + slack)
