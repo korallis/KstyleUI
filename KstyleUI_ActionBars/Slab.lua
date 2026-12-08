@@ -96,6 +96,10 @@ local function ReadFlat()
 	state.flat = look ~= nil and look() == "light"
 end
 
+function Slab.Pieces(cfg)
+	return Slab.Builds(cfg) and Layouts().CrestLook(cfg) ~= "light"
+end
+
 function Slab.Flat()
 	if state.flat == nil then ReadFlat() end
 	return state.flat

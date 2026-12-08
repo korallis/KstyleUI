@@ -340,7 +340,7 @@ local function Light()
 end
 
 local function Pieces()
-	return Shown() and not Saved()
+	return ns.Slab.Pieces(K.Store.Module("ActionBars"))
 end
 
 local function Reading()
