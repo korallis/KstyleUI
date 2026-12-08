@@ -23,7 +23,7 @@ local function AtRest(parts, repaint)
 		K.Motion.Stop(tween)
 		tweens[parts] = nil
 	end
-	if repaint or parts.hoverT ~= 0 then
+	if repaint or (parts.hoverT or 0) ~= 0 then
 		parts.hoverT = 0
 		parts:Paint()
 	end
