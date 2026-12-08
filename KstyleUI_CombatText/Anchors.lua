@@ -239,6 +239,16 @@ function Anchors.Lookup(unit)
 	return nil
 end
 
+function Anchors.BindsKeptClear()
+	RunPending()
+	for _, emitter in ipairs(byUnit.target or {}) do
+		if Display.KeptClear(emitter) then
+			return true
+		end
+	end
+	return false
+end
+
 function Anchors.Ready(emitter, unit)
 	if emitter.kind == "field" then
 		return true

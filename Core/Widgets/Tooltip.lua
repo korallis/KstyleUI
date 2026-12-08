@@ -32,6 +32,7 @@ local ANCHORS = {
 }
 
 local ROLES = { title = "body", caption = "caption", line = "body", double = "body" }
+local TRACKED = { title = true, caption = true }
 local GAPS_AFTER = { title = TITLE_GAP, caption = CAPTION_GAP }
 
 local tip
@@ -144,15 +145,20 @@ function Tip:SetIcon(texture, a, b, c)
 	self.iconShown = true
 end
 
+local function SetTracked(line, text)
+	line.tracked = text
+	Widgets.SetText(line.left, Tracked(text))
+end
+
 function Tip:AddTitle(text, a, b, c)
 	local line = Acquire(self, "title")
-	Widgets.SetText(line.left, Tracked(text))
+	SetTracked(line, text)
 	Color(line.left, a, b, c, "textEmphasis")
 end
 
 function Tip:AddCaption(text, a, b, c)
 	local line = Acquire(self, "caption")
-	Widgets.SetText(line.left, Tracked(text))
+	SetTracked(line, text)
 	Color(line.left, a, b, c, "text")
 end
 
@@ -331,6 +337,10 @@ function Tip:Restyle()
 	self.scaled = self.factor
 	self:SetScale(Widgets.Setting("tooltipScale") * self.factor)
 	self.chrome:Restyle()
+	for _, line in ipairs(self.used) do
+		if ROLES[line.kind] then StyleLine(line.left, line.kind) end
+		if TRACKED[line.kind] then SetTracked(line, line.tracked) end
+	end
 	if self:IsShown() then
 		self:Layout()
 	end

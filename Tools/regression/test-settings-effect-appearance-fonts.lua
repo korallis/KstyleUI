@@ -1,4 +1,4 @@
--- test-settings-effect-appearance-fonts.lua: each Fonts by role row (Appearance) redraws the text of its role, live and the same as a fresh load, wherever a player reads that role, under both HUD styles: Display, Capitals, Body and Caption in the setup window, Heading in Layout Mode, Number and Time on the minimap, Timer on the player's buffs, Names on a unit's tooltip, and Title on an item's tooltip and a KstyleUI tooltip; setting the row back to Default restores the look.
+-- test-settings-effect-appearance-fonts.lua: each Fonts by role row (Appearance) redraws the text of its role, live and the same as a fresh load, wherever a player reads that role, under both HUD styles: Display, Capitals, Body and Caption in the setup window, Heading in Layout Mode, Number and Time on the minimap, Timer on the player's buffs, Names on a unit's tooltip, and Title on an item's tooltip and a KstyleUI tooltip; setting the row back to Default restores the look; a KstyleUI tooltip left open draws as one hovered again through Text size, HUD style and Title font writes.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
 local MODULE = "Appearance"
@@ -88,14 +88,20 @@ local KIT_TOOLTIP = {
 -- Each scene is a boot(saved) -> env, K that leaves the role's text on screen, an optional show replayed at every look,
 -- and the Fonts by role keys read there. Text size is the sibling that redraws every scene's text but the buffs', which
 -- take their size and outline from the Auras module; there the Number font, which redraws the buffs' counts, is.
+-- The setup window's one caption is the welcome's version, which a checkout leaves blank (Core/Setup/Window.lua keeps
+-- the packager's @project-version@ marker off screen), so the scene runs as the packaged release players install.
+local PACKAGED_VERSION = "v0.6.0"
 local SCENES = {
 	{
 		"the setup window", { "roleFontDisplay", "roleFontCaps", "roleFontBody", "roleFontCaption" },
 		function(saved)
 			local W = dofile("Tools/regression/widget_env.lua")
 			local env, K = W.New({ saved = saved, setup = Quiet })
+			K.VERSION = PACKAGED_VERSION
 			K.Setup.Open(false)
 			env.RunTimers()
+			local caption = K.Setup.window.pages[1].branded.version
+			assert(caption:IsVisible() and caption:GetText() == PACKAGED_VERSION, "the welcome shows the packaged version as its caption")
 			return env, K
 		end,
 	},
@@ -166,10 +172,64 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	end
 end
 
+-- A KstyleUI tooltip left open draws what the same tooltip hovered again draws: through a Text size change and a HUD
+-- style change, which restyle every text by its role (the title's is Body), its title keeps a saved Title font; and a
+-- Title font written while it is open reaches it, the face and the spacing of its capitals alike (Alegreya Sans spaces
+-- them, Tooltip.lua Tracked). The hovered title drawn in the picked face is the positive control that the comparison
+-- reads the face at all.
+local function OpenTooltip(env, K)
+	local tip = K.Widgets.Tooltip()
+	tip:Hide()
+	tip:SetOwner(K.Scale.Root(), "ANCHOR_CURSOR")
+	tip:AddTitle("Rail seat")
+	tip:AddCaption("Cooldowns")
+	tip:AddLine("The known ability this seat of the cooldown rail shows.")
+	tip:Show()
+	env.RunTimers()
+	return tip
+end
+
+local function TooltipLines(tip)
+	local out = {}
+	for i, line in ipairs(tip.used) do
+		local face, size, flags = line.left:GetFont()
+		out[i] = table.concat({ line.kind, tostring(face), tostring(size), tostring(flags), tostring(line.left:GetText()) }, " | ")
+	end
+	return out
+end
+
+local stale = {}
+local function KeptOpen(label, profile, face, act)
+	local W = dofile("Tools/regression/widget_env.lua")
+	local env, K = W.New({ saved = Effect.FreshSaved(profile), setup = Quiet })
+	local tip = OpenTooltip(env, K)
+	act(K)
+	env.RunTimers()
+	local open = TooltipLines(tip)
+	local hovered = TooltipLines(OpenTooltip(env, K))
+	local title = (tip.used[1].left:GetFont())
+	if title ~= FONTS .. face then stale[#stale + 1] = label .. ": a fresh hover draws the title in " .. tostring(title) .. ", not " .. face end
+	for i = 1, math.max(#open, #hovered) do
+		if open[i] ~= hovered[i] then
+			stale[#stale + 1] = label .. ": the open tooltip draws " .. tostring(open[i]) .. "; hovered again, " .. tostring(hovered[i])
+		end
+	end
+end
+
+local TITLE = PICK.roleFontTitle
+local SAVED_TITLE = { Appearance = { roleFontTitle = FONTS .. TITLE } }
+KeptOpen("Title font saved, then Text size 1.1", SAVED_TITLE, TITLE, function(K) K.Options.Write("Appearance", "fontScale", 1.1) end)
+KeptOpen("Title font saved, then HUD style Frames", SAVED_TITLE, TITLE, function(K) K.Options.Write("HudStyle", "style", "frames") end)
+for _, face in ipairs({ TITLE, "AlegreyaSansTabular-Bold.ttf" }) do
+	KeptOpen("tooltip open, then Title font " .. face, {}, face, function(K) K.Options.Write("Appearance", "roleFontTitle", FONTS .. face) end)
+end
+
 local candidates = {}
 for key in pairs(keys) do candidates[#candidates + 1] = key end
 table.sort(candidates)
 Effect.Print(results)
-Effect.Assert(results, Effect.Covered(results, candidates))
+local problems = Effect.Covered(results, candidates)
+for _, text in ipairs(stale) do problems[#problems + 1] = text end
+Effect.Assert(results, problems)
 
 print("appearance role fonts settings effect ok")

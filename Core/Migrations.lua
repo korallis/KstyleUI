@@ -1196,11 +1196,14 @@ local function SameValue(a, b)
 	return a == b
 end
 
-local function CopyValue(value)
+local function Unstripped(value, default)
 	if type(value) ~= "table" then return value end
-	local copy = {}
-	for field, part in pairs(value) do copy[field] = part end
-	return copy
+	local full = {}
+	if type(default) == "table" then
+		for field, part in pairs(default) do full[field] = part end
+	end
+	for field, part in pairs(value) do full[field] = part end
+	return full
 end
 
 Store.migrations[52] = function(data)
@@ -1209,9 +1212,9 @@ Store.migrations[52] = function(data)
 		local text = type(profile) == "table" and profile.CombatText
 		if type(text) == "table" then
 			for key, frames in pairs(defaults) do
-				local value, styled = text[key], key .. "Medallions"
+				local value, styled = Unstripped(text[key], frames), key .. "Medallions"
 				if value ~= nil and text[styled] == nil and not SameValue(value, frames) then
-					text[styled] = CopyValue(value)
+					text[styled] = value
 				end
 			end
 		end
