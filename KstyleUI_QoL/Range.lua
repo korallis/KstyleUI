@@ -5,7 +5,7 @@ local K, L = ns.K, ns.L
 local Widgets, Tokens = K.Widgets, K.Tokens
 
 local OWNER, KEY = "QoL.range", "qol.range"
-local POLL, MELEE, ATTACK, WIDTH = 0.2, 5, 6603, 120
+local POLL, MELEE, ATTACK, WIDTH = 0.2, 5, 6603, 80
 local FORMATS = { range = "%d-%d", plus = "%d+", min = "%d" }
 
 local holder, ticker, scanned
