@@ -175,6 +175,10 @@ local function Drop(cfg)
 	return -math.min(0, first, first + second)
 end
 
+function Display.KeptClear(emitter)
+	return emitter.kind == "unit" and emitter.unit == "target"
+end
+
 local function FrameGeometry(emitter, cfg)
 	local size, sizeScale, travel = cfg.size, 1, cfg.distance
 	if emitter.kind == "group" then
@@ -184,7 +188,7 @@ local function FrameGeometry(emitter, cfg)
 	end
 	local point = cfg.framePoint
 	local y = point == "TOP" and size * TOP_START or 0
-	if cfg.clearLanes and emitter.kind == "unit" and emitter.unit == "target" then
+	if cfg.clearLanes and Display.KeptClear(emitter) then
 		point = "TOP"
 		local pop = math.max(POP_FROM, CRIT_POP_FROM, 1)
 		local fall = travel * Drop(cfg)
