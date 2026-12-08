@@ -1979,12 +1979,18 @@ local LEGACY_REWARDS = {
 -- DISABLED_FONT_COLOR, the grey the report's screenshot shows on unearned names and levels (128 of 255).
 local DISABLED_GREY = 0.5
 
+-- The level square's atlases, Legacy-Rewards-Tracker-Diamond earned and -Disable ahead
+-- (Blizzard_LegacyRewardTrack.xml:14-16), are both 56 by 56 in the client's atlas table.
+local LEVEL_SQUARE_ATLAS = 56
+
 -- RenownLevelMixin:Refresh (RewardTrackTemplates.lua:389), with LegacyRewardCardTemplate's colours
 -- (Blizzard_LegacyRewardTrack.xml:18-22): an earned card's level and name in WHITE_FONT_COLOR and its icon in colour,
--- an unearned one's in DISABLED_FONT_COLOR and desaturated, and the check mark on earned cards.
+-- an unearned one's in DISABLED_FONT_COLOR and desaturated, and the check mark on earned cards. Refresh also sizes the
+-- level square from its atlas (SetAtlas with UseAtlasSize, RewardTrackTemplates.lua:452-454 at 9dc84f0).
 local function RefreshRewardCard(card, _, displayLevel)
 	local earned = card.level <= displayLevel
 	local shade = earned and 1 or DISABLED_GREY
+	card.LevelSquare:SetSize(LEVEL_SQUARE_ATLAS, LEVEL_SQUARE_ATLAS)
 	card.Icon:SetDesaturated(not earned)
 	card.Level:SetTextColor(shade, shade, shade)
 	card.RewardName:SetTextColor(shade, shade, shade)
@@ -2059,8 +2065,8 @@ function build.legacy(env, B)
 		card.IconBorder = Colour(B, card, "OVERLAY", 0.6, 0.5, 0.3, 0.6)
 		card.IconBorder:SetSize(80, 80)
 		card.IconBorder:SetPoint("CENTER", card.Icon, "CENTER")
+		-- The template gives the level square a top anchor and no size (Blizzard_LegacyRewardTrack.xml:39-43); Refresh sizes it.
 		card.LevelSquare = Colour(B, card, "OVERLAY", 0.5, 0.42, 0.25, 1)
-		card.LevelSquare:SetSize(36, 36)
 		card.LevelSquare:SetPoint("TOP", card, "TOP", 0, 18)
 		card.Level = Text(B.text(card), tostring(reward.level), "CENTER", card.LevelSquare, "CENTER", 0, 0)
 		card.EarnedCheckmark = B.texture(card, "OVERLAY")
