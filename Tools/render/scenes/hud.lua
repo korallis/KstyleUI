@@ -1749,7 +1749,7 @@ function modules.minimap(opts)
 	scene.log[#scene.log + 1] = note
 	if column then
 		local left, bottom, right, top = column:GetLeft(), column:GetBottom(), column:GetRight(), column:GetTop()
-		scene.log[#scene.log + 1] = ("in a battleground: Blizzard's column (a capture bar stand-in and two flag carriers in Blizzard's art) at %.1f, %.1f to %.1f, %.1f UIParent units"):format(left, bottom, right, top)
+		scene.log[#scene.log + 1] = ("in a battleground: Blizzard's column (a capture bar and two flag carriers, built in Blizzard's art) at %.1f, %.1f to %.1f, %.1f UIParent units"):format(left, bottom, right, top)
 	end
 	return finish(env, K, scene, "minimap"), ns
 end
