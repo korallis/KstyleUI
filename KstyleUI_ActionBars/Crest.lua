@@ -13,7 +13,7 @@ local Show = {}
 ns.CrestShow = Show
 
 local pieces = {}
-local defaults = { look = "full", placement = "slab", centrepiece = 1, rail = "crest", powerShows = "both", powerNumber = "auto", kept = {}, show = {} }
+local defaults = { look = "full", face = "you", placement = "slab", centrepiece = 1, rail = "crest", powerShows = "both", powerNumber = "auto", kept = {}, show = {} }
 for _, key in ipairs(ns.CREST_PIECES) do
 	pieces[key] = true
 	defaults.show[key] = ns.defaults[key] == false and "never" or "always"
@@ -192,6 +192,8 @@ local function OnSetting(_, module, key, value)
 				K.Options.Write("ActionBars", "crest", value ~= "off")
 			end
 			Repaint()
+		elseif key == "face" then
+			ns.Slab.Follow()
 		elseif key == "placement" then
 			if value == "free" then Show.Unkeep() end
 			Repaint()
@@ -318,6 +320,9 @@ K.Options.Register(SECTION, function()
 		{ type = "dropdown", key = "look", label = L["Show the crest"], help = L["Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2."],
 			options = { { value = "full", label = L["Full"] }, { value = "minimal", label = L["Minimal"] }, { value = "off", label = L["Off"] } },
 			showWhen = Medallions, disableWhen = Off },
+		{ type = "dropdown", key = "face", label = L["Crest shows"], help = L["Your target shows the crest, class colour and level of a player you target. Any other time, yours."],
+			options = { { value = "you", label = L["You"] }, { value = "target", label = L["Your target"] } },
+			showWhen = Shown, disableWhen = Off },
 		{ type = "dropdown", key = "placement", label = L["Where the crest sits"], help = L["In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it."],
 			options = { { value = "slab", label = L["In the slab"] }, { value = "free", label = L["Free to move"] } },
 			showWhen = function() return Shown() and K.Setup.Layouts.SlabJoined(K.Store.Module("ActionBars")) end, disableWhen = Off },
