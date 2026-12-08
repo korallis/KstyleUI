@@ -695,6 +695,8 @@ function Who(cb, name, class, me)
 	FromFlag(you, me, 1, 0)
 end
 
+CastBars.Who = Who
+
 local function Orient(cb)
 	local o = ORIENTATION[Settings.Value(cb.kind, "castbarOrientation")] or ORIENTATION.RIGHT
 	local bar = cb.bar

@@ -303,7 +303,9 @@ local function PaintCast(frame, view, kind, height)
 	local merge = player and Settings.Value(kind, "castbarCraftBar")
 	if player and (merge or Settings.Value(kind, "castbarCraft")) then name, cb.batch = name .. " (" .. CAST_CRAFTS .. ")", GetTime() + CAST_LEFT + (CAST_CRAFTS - 1) * CAST_TIME end
 	if merge then cb.bar:SetValue((CAST_TIME - CAST_LEFT) / (CAST_CRAFTS * CAST_TIME)) end
-	ns.CastBars.SetName(cb, name, Settings.Value(kind, "castbarTarget") and not ns.CastBars.ReadsCaster(kind) and SAMPLES.player.name or nil)
+	local caster = ns.CastBars.ReadsCaster(kind)
+	ns.CastBars.Who(cb, caster and SAMPLES.player.name or nil, caster and Theme.Class() or nil)
+	ns.CastBars.SetName(cb, name, Settings.Value(kind, "castbarTarget") and not caster and SAMPLES.player.name or nil)
 	ns.CastBars.Important(cb, nil, true)
 	if cb.lag or cb.batch then
 		ns.CastBars.WriteTimer(cb, CAST_TIME - CAST_LEFT, CAST_TIME, CAST_LEFT)
@@ -314,6 +316,7 @@ local function PaintCast(frame, view, kind, height)
 	local gcd = player and Settings.Value(kind, "castbarGcd")
 	if gcd or not Settings.Value(kind, "castbarHideIdle") then
 		cb.bar:SetValue(gcd and GCD_SHARE or 0)
+		ns.CastBars.Who(cb, nil)
 		ns.CastBars.SetName(cb, "")
 		ns.CastBars.Important(cb)
 		cb.timer:SetText("")
