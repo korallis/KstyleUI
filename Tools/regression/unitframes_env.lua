@@ -1267,13 +1267,15 @@ U.KINDS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "
 
 -- Lockdown(env, ns) models combat lockdown for the unit frames. In game a secure button and every frame above it report
 -- protected, so it hands each view's button and the frames above it to the widget kit's W.Lockdown, which records each
--- anchoring call the game would block in env._blockedAnchors while InCombatLockdown is true.
+-- anchoring call the game would block in env._blockedAnchors while InCombatLockdown is true. With Unit Frames off no
+-- frame is built, so there is none to hand over.
 U.Protected = W.Protected
 
 function U.Lockdown(env, ns)
 	local frames = {}
 	for _, kind in ipairs(U.KINDS) do
-		for _, view in ipairs(ns.Frames.Get(kind).views) do
+		local built = ns.Frames.Get(kind)
+		for _, view in ipairs(built and built.views or {}) do
 			local frame = view.button
 			while frame and frame ~= env.UIParent do
 				frames[#frames + 1] = frame

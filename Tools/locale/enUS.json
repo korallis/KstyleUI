@@ -4824,7 +4824,7 @@
 	"The sound that plays with a group death alert.",
 	"The space after each tab name, in units.",
 	"The space between the name and debuffs that grow above it.",
-	"The spell icon's size in units, up to the bar's height. 0 matches the bar's height.",
+	"The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits.",
 	"The spell target's text colour.",
 	"The spell target's text size. 0 matches the spell name.",
 	"The spell the recharging colour watches. Blank finds your class's interrupt.",

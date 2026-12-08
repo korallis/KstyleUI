@@ -397,7 +397,7 @@ local function BarColor(cb)
 		local c = Settings.Value(cb.kind, "castbarCustom")
 		return c.r, c.g, c.b
 	elseif source == "gold" then
-		return Lumen.Color(Caption(cb) and "gold" or "cast")
+		return Lumen.Color(Caption(cb.kind, cb.attached) and "gold" or "cast")
 	elseif source == "reaction" then
 		local reaction = Reaction(cb)
 		if type(reaction) == "number" then
@@ -1299,24 +1299,28 @@ local function Owner(cb)
 	return MODULE .. ":cast:" .. cb.unit .. (cb.inline and ":frame" or "")
 end
 
-local function Enabled(cb)
-	local kind = cb.kind
-	if not (running and Settings.Value(kind, "castbar")) then
-		return false
-	end
-	if onFrame[kind] then
-		return (cb.inline == true) == Settings.Value(kind, "enabled")
+local function Picked(kind, inlined, onTheFrame)
+	if onTheFrame then
+		return (inlined == true) == Settings.Value(kind, "enabled")
 	end
 	local form = Settings.Form(kind)
 	local plate = form == "plate"
 	local separate = kind == "player" and form == "column" or form == "bar" or Settings.MEDAL[form] and Settings.CAST_ELEMENTS[kind] ~= nil
-	if cb.inline then
+	if inlined then
 		return not plate and not separate and Settings.Value(kind, "enabled")
 	end
 	if Settings.CAST_ELEMENTS[kind] then
 		return plate or separate or not Settings.Value(kind, "enabled")
 	end
 	return Settings.Value(kind, "enabled")
+end
+
+local function Enabled(cb)
+	local kind = cb.kind
+	if not (running and Settings.Value(kind, "castbar")) then
+		return false
+	end
+	return Picked(kind, cb.inline, onFrame[kind])
 end
 
 local NONE = {}
@@ -1356,22 +1360,47 @@ function CastBars.Resume(cb)
 	end
 end
 
-local function AnyBar(kind, test)
-	local any = false
-	Each(kind, function(cb) any = any or test(cb) and Enabled(cb) end)
-	return any
+local function ElementSize(kind)
+	local key = Settings.CAST_ELEMENTS[kind]
+	local placed = K.Layout.Get(key) or K.Layout.Saved(key) or NONE
+	local element = K.Setup.Layouts.Element(key)
+	return placed.width or element.width, placed.height or element.height
+end
+
+function CastBars.Configured(kind)
+	if not Settings.Value(kind, "castbar") then
+		return nil
+	end
+	local onTheFrame, element = Settings.CastOnFrame(kind), Settings.CAST_ELEMENTS[kind] ~= nil
+	if Picked(kind, element or nil, onTheFrame) then
+		return true, element or nil
+	end
+	if element and Picked(kind, nil, onTheFrame) then
+		return false, nil, ElementSize(kind)
+	end
+end
+
+local function Configured(kind, test)
+	local attached, inlined, width, height = CastBars.Configured(kind)
+	return attached ~= nil and test(attached, inlined, width, height)
 end
 
 function CastBars.Lined(kind)
-	return AnyBar(kind, function(cb) return cb.line == true end)
+	return Configured(kind, function(attached) return select(3, CastForms.Path(kind, attached)) == true end)
+end
+
+local function IconRoom(kind, rooms)
+	return Configured(kind, function(attached, inlined, width, height)
+		return rooms[CastForms.IconRoom(kind, attached, inlined, width, height, K.Scale.Root())] == true
+	end)
 end
 
 function CastBars.IconRoom(kind)
-	return AnyBar(kind, function(cb) return cb.iconRoom == "free" or cb.iconRoom == "fixed" end)
+	return IconRoom(kind, { free = true, fixed = true })
 end
 
 function CastBars.IconFree(kind)
-	return AnyBar(kind, function(cb) return cb.iconRoom == "free" end)
+	return IconRoom(kind, { free = true })
 end
 
 local function Listen(cb)

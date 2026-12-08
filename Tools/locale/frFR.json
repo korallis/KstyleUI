@@ -4824,7 +4824,7 @@
 	"The sound that plays with a group death alert.": "Le son joué avec une alerte de mort du groupe.",
 	"The space after each tab name, in units.": "L'espace après chaque nom d'onglet, en unités.",
 	"The space between the name and debuffs that grow above it.": "L'espace entre le nom et les affaiblissements qui grandissent au-dessus.",
-	"The spell icon's size in units, up to the bar's height. 0 matches the bar's height.": "La taille de l'icône du sort en unités, jusqu'à la hauteur de la barre. 0 suit la hauteur de la barre.",
+	"The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits.": "La taille de l'icône du sort, jusqu'à ce que la barre contient. 0 suit la hauteur de la barre, ou la plus grande qui tient.",
 	"The spell target's text colour.": "La couleur du texte de la cible du sort.",
 	"The spell target's text size. 0 matches the spell name.": "La taille du texte de la cible du sort. 0 reprend celle du nom du sort.",
 	"The spell the recharging colour watches. Blank finds your class's interrupt.": "Le sort que surveille la couleur de recharge. Vide trouve l'interruption de votre classe.",

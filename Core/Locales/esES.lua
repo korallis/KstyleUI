@@ -4831,7 +4831,7 @@ ns.Locale.Add({
 	["The sound that plays with a group death alert."] = "El sonido de una alerta de muerte del grupo.",
 	["The space after each tab name, in units."] = "El espacio tras cada nombre de pesta\195\177a, en unidades.",
 	["The space between the name and debuffs that grow above it."] = "El espacio entre el nombre y los perjuicios que crecen sobre \195\169l.",
-	["The spell icon's size in units, up to the bar's height. 0 matches the bar's height."] = "El tama\195\177o del icono del hechizo en unidades, hasta la altura de la barra. 0 iguala la altura de la barra.",
+	["The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits."] = "El tama\195\177o del icono del hechizo, hasta lo que cabe en la barra. 0 iguala la altura de la barra, o el mayor que cabe.",
 	["The spell target's text colour."] = "El color del texto del objetivo del hechizo.",
 	["The spell target's text size. 0 matches the spell name."] = "El tama\195\177o del texto del objetivo del hechizo. 0 iguala el del nombre del hechizo.",
 	["The spell the recharging colour watches. Blank finds your class's interrupt."] = "El hechizo que vigila el color de recarga. Vac\195\173o busca la interrupci\195\179n de tu clase.",

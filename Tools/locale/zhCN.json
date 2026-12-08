@@ -4824,7 +4824,7 @@
 	"The sound that plays with a group death alert.": "队友死亡警报播放的音效。",
 	"The space after each tab name, in units.": "每个标签名后的间距，以单位计。",
 	"The space between the name and debuffs that grow above it.": "名字与其上方负面效果之间的间距。",
-	"The spell icon's size in units, up to the bar's height. 0 matches the bar's height.": "法术图标的大小（单位），最大为进度条高度。0 与进度条高度相同。",
+	"The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits.": "法术图标的大小，最大为进度条能容纳的尺寸。0 与进度条高度相同，或为能容纳的最大尺寸。",
 	"The spell target's text colour.": "法术目标的文字颜色。",
 	"The spell target's text size. 0 matches the spell name.": "法术目标的文字大小。0 与法术名称相同。",
 	"The spell the recharging colour watches. Blank finds your class's interrupt.": "冷却颜色所监视的法术。留空则自动找到你职业的打断技能。",

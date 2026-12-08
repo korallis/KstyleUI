@@ -23,16 +23,12 @@ local function Text(value)
 end
 
 local LIVE = { token = true, hold = true, holds = true }
--- What a layout records only for the settings rows, which staging's layouts never set: the Spell icon row and its side,
--- size and offset rows read cb.iconRoom (CastBars.IconRoom, CastBars.IconFree), and
--- test-settings-effect-unitframes-cast-icon*.lua judge them. Leaving it out keeps every digest the one captured on staging.
-local ROWS_ONLY = { iconRoom = true }
 
 local function Scalars(prefix, t, out)
 	local keys = {}
 	for key, value in pairs(t) do
 		local kind = type(value)
-		if type(key) == "string" and not LIVE[key] and not ROWS_ONLY[key] and (kind == "number" or kind == "string" or kind == "boolean") then keys[#keys + 1] = key end
+		if type(key) == "string" and not LIVE[key] and (kind == "number" or kind == "string" or kind == "boolean") then keys[#keys + 1] = key end
 	end
 	table.sort(keys)
 	for _, key in ipairs(keys) do
@@ -181,6 +177,9 @@ for _, base in ipairs({ { "medallions", false }, { "medallions", true }, { "fram
 	end
 end
 
+-- Fourteen digests were captured again when a caption bar too narrow for an icon the bar's height began to draw the
+-- largest that fits (CastForms.lua CaptionRoom): each differs from staging only in its 24 x 120 layouts, which now draw
+-- that icon where they drew none. Every other layout still matches staging.
 local expected = {
 	["medallions-slab-under-timer-icon"] = 267445196,
 	["medallions-slab-under-timer-noicon"] = 3322678007,
@@ -190,25 +189,25 @@ local expected = {
 	["medallions-slab-inside-timer-noicon"] = 3322678007,
 	["medallions-slab-inside-notimer-icon"] = 120920109,
 	["medallions-slab-inside-notimer-noicon"] = 3142255946,
-	["medallions-line-under-timer-icon"] = 3863131036,
+	["medallions-line-under-timer-icon"] = 1555980333,
 	["medallions-line-under-timer-noicon"] = 710007183,
-	["medallions-line-under-notimer-icon"] = 3421271129,
+	["medallions-line-under-notimer-icon"] = 3985324567,
 	["medallions-line-under-notimer-noicon"] = 3525080149,
 	["medallions-line-inside-timer-icon"] = 3358440576,
 	["medallions-line-inside-timer-noicon"] = 1032514908,
 	["medallions-line-inside-notimer-icon"] = 3353935081,
 	["medallions-line-inside-notimer-noicon"] = 3880796319,
-	["frames-slab-under-timer-icon"] = 1273217111,
+	["frames-slab-under-timer-icon"] = 584841789,
 	["frames-slab-under-timer-noicon"] = 3773555045,
-	["frames-slab-under-notimer-icon"] = 2036580385,
+	["frames-slab-under-notimer-icon"] = 1322678499,
 	["frames-slab-under-notimer-noicon"] = 3603541375,
 	["frames-slab-inside-timer-icon"] = 3744640101,
 	["frames-slab-inside-timer-noicon"] = 4098797477,
 	["frames-slab-inside-notimer-icon"] = 3988311667,
 	["frames-slab-inside-notimer-noicon"] = 762235691,
-	["frames-line-under-timer-icon"] = 1273217111,
+	["frames-line-under-timer-icon"] = 584841789,
 	["frames-line-under-timer-noicon"] = 3773555045,
-	["frames-line-under-notimer-icon"] = 2036580385,
+	["frames-line-under-notimer-icon"] = 1322678499,
 	["frames-line-under-notimer-noicon"] = 3603541375,
 	["frames-line-inside-timer-icon"] = 3744640101,
 	["frames-line-inside-timer-noicon"] = 4098797477,
@@ -223,22 +222,22 @@ local expected = {
 	["medallions-slab-lumen"] = 2773481829,
 	["medallions-slab-caps"] = 2510338561,
 	["medallions-slab-bare"] = 4255361473,
-	["medallions-line-iconright"] = 1075527292,
+	["medallions-line-iconright"] = 3864291182,
 	["medallions-line-iconsize"] = 3861208916,
-	["medallions-line-nudged"] = 605665518,
-	["medallions-line-total"] = 3565365515,
+	["medallions-line-nudged"] = 2051056463,
+	["medallions-line-total"] = 560807598,
 	["medallions-line-nocaster"] = 2631671307,
-	["medallions-line-plate"] = 3267011853,
-	["medallions-line-lumen"] = 4012882331,
-	["medallions-line-caps"] = 3631490561,
-	["medallions-line-bare"] = 4264024465,
+	["medallions-line-plate"] = 396261040,
+	["medallions-line-lumen"] = 176015678,
+	["medallions-line-caps"] = 4232883492,
+	["medallions-line-bare"] = 1733342030,
 	["frames-slab-iconright"] = 1778966023,
 	["frames-slab-iconsize"] = 2455985611,
 	["frames-slab-nudged"] = 1131817723,
 	["frames-slab-total"] = 41102251,
 	["frames-slab-nocaster"] = 354319211,
 	["frames-slab-plate"] = 4225546985,
-	["frames-slab-lumen"] = 3095649526,
+	["frames-slab-lumen"] = 640624161,
 	["frames-slab-caps"] = 4014634897,
 	["frames-slab-bare"] = 499540619,
 }

@@ -274,20 +274,24 @@ local function PaintCast(frame, view, kind, height)
 		cb = ns.CastBars.NewBar(frame.holders[kind], kind, true)
 		frame.casts[kind] = cb
 	end
+	local attached, inlined, elementW, elementH = ns.CastBars.Configured(kind)
 	local g = view.geometry
 	local castH = CastHeight(kind)
 	local gap = kind == "target" and TARGET_CAST_GAP or CAST_GAP
 	local x, y, w = g.panel.x, height + gap, g.panel.w
 	if kind == "pet" then
 		w, y = view.s.castbarWidth > 0 and view.s.castbarWidth or w, math.max(height, g.medal and g.medal.y + g.medal.h or 0) + CAST_GAP
-	elseif g.form == "plate" or g.form == "slab" and (kind == "target" or not Settings.CAST_ELEMENTS[kind]) then
+	elseif g.form == "plate" or g.form == "slab" and (kind == "target" or not Settings.CAST_ELEMENTS[kind] or inlined) then
 		w = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, w) or w
 	elseif g.cast then
 		x, y, w, castH = g.cast.x, g.cast.y, g.cast.w, g.cast.h
+	elseif attached == false then
+		w, castH = elementW, elementH
 	elseif not (kind == "player" and Settings.Value(kind, "castbarGcd")) then
 		cb.frame:Hide()
 		return
 	end
+	cb.attached, cb.inline = attached ~= false, inlined
 	cb.frame:ClearAllPoints()
 	cb.frame:SetPoint("TOPLEFT", frame.holders[kind], "TOPLEFT", x, -y)
 	cb.frame:SetSize(w, castH)

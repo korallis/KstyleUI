@@ -4824,7 +4824,7 @@
 	"The sound that plays with a group death alert.": "Der Klang zu einem Gruppentod-Hinweis.",
 	"The space after each tab name, in units.": "Der Abstand nach jedem Reiternamen, in Einheiten.",
 	"The space between the name and debuffs that grow above it.": "Der Abstand zwischen dem Namen und darüber wachsenden Schwächungszaubern.",
-	"The spell icon's size in units, up to the bar's height. 0 matches the bar's height.": "Die Größe des Zaubersymbols in Einheiten, höchstens die Höhe der Leiste. 0 entspricht der Höhe der Leiste.",
+	"The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits.": "Die Größe des Zaubersymbols, höchstens was die Leiste fasst. 0 ist die Höhe der Leiste oder die größte, die passt.",
 	"The spell target's text colour.": "Die Textfarbe des Zauberziels.",
 	"The spell target's text size. 0 matches the spell name.": "Die Textgröße des Zauberziels. 0 übernimmt die des Zaubernamens.",
 	"The spell the recharging colour watches. Blank finds your class's interrupt.": "Der Zauber, den die Aufladefarbe beobachtet. Leer findet die Unterbrechung Eurer Klasse.",
