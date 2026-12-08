@@ -258,12 +258,12 @@ local function NumberBox(out, s, scale, x, w)
 	return Rect(x, y, w, h)
 end
 
-local function NumberColumn(s, scale, room)
+local function NumberColumn(s, scale, beside, most)
 	local size = DrawnSize(s, "power", scale)
 	local bare = Format.FitWidth(s.powerText, size, true)
 	local signed = s.powerPercentSign and Format.FitWidth(s.powerText, size) or bare
-	if room >= signed then return signed, false end
-	if room >= bare then return bare, true end
+	if beside >= signed then return signed, false end
+	if most >= bare then return bare, true end
 	return 0, false
 end
 
@@ -274,14 +274,19 @@ local function Compact(out, s, scale, left, right, height)
 	local healthH = max(0, bottom - top - PowerRoom(powerH))
 	out.health = Rect(ix, top, iw, healthH)
 	local nameX, textRight = ix + COMPACT_PAD, ix + iw - COMPACT_PAD
-	local healthW = min(Column(s, s.healthText, Size(s, "health", scale), iw), max(0, textRight - nameX))
+	local span = max(0, textRight - nameX)
+	local healthW = min(Column(s, s.healthText, Size(s, "health", scale), iw), span)
 	if powerH > 0 then
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
 		if BarNumber(s) then
-			local nameRoom = textRight - nameX - (healthW > 0 and healthW + GAP or 0)
-			local keep = s.name and min(nameRoom, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) or 0
-			out.numberW, out.powerBare = NumberColumn(s, scale, min(nameRoom - keep - GAP, out.power.w - 2 * COMPACT_PAD))
-			if out.numberW > 0 then textRight = textRight - out.numberW - GAP end
+			local healthCost = healthW > 0 and healthW + GAP or 0
+			local nameCost = s.name and min(span - healthCost, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) + GAP or 0
+			local room = span - nameCost
+			out.numberW, out.powerBare = NumberColumn(s, scale, room - healthCost, room)
+			if out.numberW > 0 then
+				textRight = textRight - out.numberW - GAP
+				healthW = min(healthW, max(0, room - out.numberW - GAP))
+			end
 		end
 	end
 	if healthW > 0 then

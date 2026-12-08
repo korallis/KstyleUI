@@ -88,8 +88,9 @@ end
 
 -- A4 on a compact plate: its body is too short for the health row's text and the number to stack, so the number
 -- takes its own column at the bar's end and the name and health text end before it (their glyphs once touched).
--- The column comes out of the name's share: the health text keeps the width it has with the number off, unless the
--- name has nothing left to give. Taken from the health text, the column cut "3.9K / 3.9K  100%" from 82 units to 59.
+-- The column comes out of the name's share: the health text keeps the width it has with the number off until the
+-- number, without its percent sign, has no room left beside it. Taken from the health text first, the column cut
+-- "3.9K / 3.9K  100%" from 82 units to 59 at the focus's default size.
 local function BesideNumber(g, what)
 	for _, key in ipairs({ "name", "healthText" }) do
 		local r = g[key]
@@ -109,8 +110,9 @@ local function HealthKeepsWidth(env, K, view, what)
 	local offW = view.geometry.healthText and view.geometry.healthText.w or 0
 	K.Options.Write("UnitFrames", "focus.powerText", "auto")
 	env.RunTimers()
-	assert(onW + 1e-6 >= offW or nameW <= 1e-6, what .. ": the health text is " .. onW .. " units wide with the number on and "
-		.. offW .. " with it off, while the name still has " .. nameW)
+	local shown = U.Shown(env, view.powerText)
+	assert(onW + 1e-6 >= offW or shown == "66", what .. ": the health text is " .. onW .. " units wide with the number on and "
+		.. offW .. " with it off, while the number reads " .. shown .. " and the name has " .. nameW)
 end
 
 local function InsideGlass(g, what)
@@ -165,17 +167,13 @@ local function SweepCompact(style, room, bodies)
 			local what = style .. " compact plate " .. height .. " units tall, " .. room.name .. ", text size " .. size
 			bodies[g.panel.h] = true
 			assert(g.compact, what .. ": the plate is compact")
-			if box then
-				local shown = U.Shown(env, view.powerText)
-				assert(view.powerText:IsVisible() and (shown == "66%" or shown == "66"), what .. ": the number reads 66% or 66, got " .. shown)
-				InsideGlass(g, what)
-				if size >= K.Scale.TEXT_FLOOR then
-					assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
-				end
-				BesideNumber(g, what)
-			else
-				assert(size > 12 and not view.powerText:IsVisible(), what .. ": the number gives way only when even 66 has no room beside the name")
+			local shown = box and view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
+			assert(shown == "66%" or shown == "66", what .. ": the number reads 66% or 66, got " .. shown)
+			InsideGlass(g, what)
+			if size >= K.Scale.TEXT_FLOOR then
+				assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			end
+			BesideNumber(g, what)
 			HealthKeepsWidth(env, K, view, what)
 		end
 	end
@@ -198,56 +196,57 @@ for body = 20, 35 do
 	assert(bodies[body], "the compact plate sweep reached a " .. body .. "-unit body")
 end
 
--- A4 at a compact focus's narrowest: the number gives way before the name. Wherever the name shows with the number off,
--- it shows with the number on, in at least the room for its first letter and an ellipsis. The number drops its percent
--- sign first, and where even "66" has no room it is left out; at 200 units it always has room. Taking its full column,
--- the number once left a 120- to 140-unit compact focus no name. A name set under the text floor draws at the floor,
--- and keeps room for that.
+-- A4 at a compact focus's narrowest, 120 to 200 units wide and 24 to 35 tall: the number is always drawn whole and
+-- the name is never hidden. The number drops its percent sign first; only then does the health text give up the width
+-- it has with the number off; the name keeps room for its first letter and an ellipsis throughout, also when it is
+-- set under the text floor and draws at the floor. Narrowed by resizing alone. Taking its full column, the number once
+-- left a 120- to 140-unit compact focus no name; leaving the number out instead cost a 120- to 155-unit focus its mana.
 local function NameStays(f)
 	local env, K, _, view = Build(f)
 	Focus(env, MAGE)
-	local nameOff, checked, bare, gone = {}, 0, 0, 0
+	local healthOff, checked, bare, yielded = {}, 0, 0, 0
 	local function Each(widths, visit)
 		for _, width in ipairs(widths) do
 			K.Layout.Set("unitframes.focus", "width", width)
 			for height = 24, 35 do
 				K.Layout.Set("unitframes.focus", "height", height)
 				env.RunTimers()
-				visit(width, height, width .. " by " .. height)
+				visit(f.name .. ", compact, " .. width .. " by " .. height .. " units", width .. " by " .. height)
 			end
 		end
 	end
 	local widths, narrowing = {}, {}
 	for width = 120, 200, 5 do widths[#widths + 1] = width; table.insert(narrowing, 1, width) end
 	K.Options.Write("UnitFrames", "focus.powerText", "none")
-	Each(widths, function(_, _, key) nameOff[key] = view.geometry.compact and view.name:IsVisible() end)
+	Each(widths, function(what, key)
+		assert(view.geometry.compact and view.name:IsVisible(), what .. ": the name shows with the number off")
+		healthOff[key] = view.geometry.healthText and view.geometry.healthText.w or 0
+	end)
 	K.Options.Write("UnitFrames", "focus.powerText", "auto")
-	Each(narrowing, function(width, _, key)
-		if not nameOff[key] then return end
+	Each(narrowing, function(what, key)
 		checked = checked + 1
-		local g, what = view.geometry, f.name .. ", compact, " .. key .. " units"
 		local path, size = view.name:GetFont()
 		local need = D.TextWidth(MAGE.name:sub(1, 1) .. "...", path, size)
 		local room = view.name:IsVisible() and W.LastCall(view.name, "SetSize")[1] or 0
 		assert(room + 1e-6 >= need, what .. ": with the number on the name has " .. room .. " units; its first letter and an ellipsis need " .. need)
-		if g.powerText then
-			local want, shown = g.powerBare and "66" or "66%", U.Shown(env, view.powerText)
-			assert(view.powerText:IsVisible() and shown == want, what .. ": the number reads " .. want .. ", got " .. shown)
-			if g.powerBare then bare = bare + 1 end
-			Uncut(env, view, what)
-		else
-			assert(width < 200 and not view.powerText:IsVisible(), what .. ": the number gives way only where even 66 has no room")
-			gone = gone + 1
+		local shown = view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
+		assert(shown == "66%" or shown == "66", what .. ": the number reads 66% or 66, got " .. shown)
+		Uncut(env, view, what)
+		if shown == "66" then bare = bare + 1 end
+		local healthOn = view.geometry.healthText and view.geometry.healthText.w or 0
+		if healthOn + 1e-6 < healthOff[key] then
+			assert(shown == "66", what .. ": the health text gives up width (" .. healthOff[key] .. " to " .. healthOn .. ") only after the number drops its percent sign")
+			yielded = yielded + 1
 		end
 	end)
 	NoErrors(env, K, f.name .. " compact plate, number on at its narrowest")
-	return checked, bare, gone
+	return checked, bare, yielded
 end
 for _, f in ipairs({ { name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, { name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } },
 	{ name = "Frames plate with a 6-unit name", frames = true, writes = { ["focus.style"] = "plate", ["focus.fonts.name.size"] = 6 } } }) do
-	local checked, bare, gone = NameStays(f)
-	assert(checked > 0 and bare > 0 and gone > 0, f.name .. ": the narrow sweep met compact plates with the number whole, without its sign ("
-		.. bare .. ") and left out (" .. gone .. ") among " .. checked)
+	local checked, bare, yielded = NameStays(f)
+	assert(checked == 17 * 12 and bare > 0 and yielded > 0, f.name .. ": the narrow sweep met " .. checked .. " compact plates, " .. bare
+		.. " with the number without its sign and " .. yielded .. " where the health text gave up width")
 end
 
 -- With the percent sign turned off, the compact number needs only the room "100" takes, and the name keeps the rest.
