@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, or a mask over a hidden texture, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made or an empty frame that only holds an animation, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -258,13 +258,16 @@ local PROBE = "EffectProbe"
 -- font. In the empty probe none of them
 -- draws: the label holds no text, the holder nothing, the first cooldown was cleared, the text and the frame are at
 -- alpha 0, the unnamed frame has no anchor, so neither it nor anything placed on it gets a rect, the texture the addon
--- laid has no anchor of its own, and the other cooldown hides its numbers. filled makes each one draw.
+-- laid has no anchor of its own, and the other cooldown hides its numbers. glassOffset moves a holder whose only
+-- texture is transparent, veilMask changes a mask over a transparent texture, swipeTint recolours the cleared
+-- cooldown's swipe, plaqueOffset moves an empty named frame the addon made and pulseOffset an empty frame that holds an
+-- animation; in the filled probe each texture is opaque, the cooldown runs and each frame holds a texture. filled makes each one draw.
 local function Probe(filled)
 	return function(saved)
 		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
 		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0, countdownSize = 12, fadedSize = 12,
 			shadeSize = 12, looseSize = 20, looseTint = 0.5, looseText = 12, strayTint = 0.5,
-			quietSize = 12 })
+			quietSize = 12, glassOffset = 0, veilMask = 12, swipeTint = 0.5, plaqueOffset = 0, pulseOffset = 0 })
 		K.Options.Register(PROBE, {
 			{ type = "slider", key = "tint", label = "Tint", help = "Box tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "blankSize", label = "Label size", help = "Label font size.", min = 8, max = 30, step = 1 },
@@ -276,6 +279,11 @@ local function Probe(filled)
 			{ type = "slider", key = "looseTint", label = "Loose tint", help = "Loose frame tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "looseText", label = "Loose text", help = "Loose text size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "strayTint", label = "Stray tint", help = "Stray texture tint.", min = 0, max = 1, step = 0.1 },
+			{ type = "slider", key = "glassOffset", label = "Glass offset", help = "Glass holder offset.", min = -20, max = 20, step = 1 },
+			{ type = "slider", key = "veilMask", label = "Veil mask", help = "Veil mask shape.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "swipeTint", label = "Swipe tint", help = "Swipe tint.", min = 0, max = 1, step = 0.1 },
+			{ type = "slider", key = "plaqueOffset", label = "Plaque offset", help = "Plaque offset.", min = -20, max = 20, step = 1 },
+			{ type = "slider", key = "pulseOffset", label = "Pulse offset", help = "Pulse offset.", min = -20, max = 20, step = 1 },
 			{ type = "slider", key = "quietSize", label = "Quiet size", help = "Quiet countdown size.", min = 8, max = 30, step = 1 },
 		})
 		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
@@ -311,6 +319,24 @@ local function Probe(filled)
 		local stray = AddonLaid(box, nil, "ARTWORK")
 		if filled then stray:SetPoint("TOPRIGHT", box, "TOPRIGHT", -2, -2) end
 		stray:SetSize(10, 10)
+		local glass = env.CreateFrame("Frame", nil, box)
+		glass:SetSize(30, 30)
+		local pane = glass:CreateTexture(nil, "ARTWORK")
+		pane:SetAllPoints(glass)
+		pane:SetColorTexture(1, 1, 1, filled and 1 or 0)
+		local veiled = box:CreateTexture(nil, "ARTWORK")
+		veiled:SetAllPoints(box)
+		veiled:SetColorTexture(0, 0, 1, filled and 1 or 0)
+		local veil = box:CreateMaskTexture()
+		veil:SetAllPoints(veiled)
+		veiled:AddMaskTexture(veil)
+		local plaque = AddonMade(Wrapped(env), "Frame", "KstyleUI_ProbePlaque", box)
+		plaque:SetSize(30, 30)
+		if filled then plaque:CreateTexture(nil, "ARTWORK"):SetAllPoints(plaque) end
+		local pulse = env.CreateFrame("Frame", nil, box)
+		pulse:SetSize(30, 30)
+		pulse:CreateAnimationGroup():CreateAnimation("Alpha"):SetToAlpha(0.5)
+		if filled then pulse:CreateTexture(nil, "ARTWORK"):SetAllPoints(pulse) end
 		local quiet = env.CreateFrame("Cooldown", nil, box)
 		quiet:SetAllPoints(box)
 		quiet:SetCooldown(1, 30)
@@ -332,6 +358,14 @@ local function Probe(filled)
 			innerText:SetFont("Fonts\\FRIZQT__.TTF", values.looseText, "")
 			innerText:SetText("Loose")
 			stray:SetColorTexture(values.strayTint, 0, 0, 1)
+			glass:ClearAllPoints()
+			glass:SetPoint("LEFT", box, "LEFT", values.glassOffset, 0)
+			veil:SetTexture(("Mask%d.png"):format(values.veilMask))
+			timer:SetSwipeColor(values.swipeTint, 0, 0, 1)
+			plaque:ClearAllPoints()
+			plaque:SetPoint("RIGHT", box, "RIGHT", values.plaqueOffset, 0)
+			pulse:ClearAllPoints()
+			pulse:SetPoint("TOP", box, "TOP", values.pulseOffset, 0)
 			quiet:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", values.quietSize, "OUTLINE")
 		end
 		K.Callbacks.Register("SettingChanged", PROBE, function(_, module) if module == PROBE then Apply() end end)
@@ -342,7 +376,7 @@ local function Probe(filled)
 end
 
 local PROBE_KEYS = { "blankSize", "holderOffset", "countdownSize", "fadedSize", "shadeSize", "looseSize", "looseTint",
-	"looseText", "strayTint", "quietSize" }
+	"looseText", "strayTint", "quietSize", "glassOffset", "veilMask", "swipeTint", "plaqueOffset", "pulseOffset" }
 local judged = 0
 for _, resolved in ipairs({ false, true }) do
 	for _, filled in ipairs({ false, true }) do
