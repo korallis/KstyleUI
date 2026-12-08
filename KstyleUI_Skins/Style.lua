@@ -452,8 +452,12 @@ local function GiveBackLabel(text, font)
 	if type(font) ~= "table" then
 		return true
 	end
-	K.Call(text.SetFontObject, text, font)
 	local ok, shows = K.Call(ShowsFont, text, font)
+	if ok and shows then
+		return true
+	end
+	K.Call(text.SetFontObject, text, font)
+	ok, shows = K.Call(ShowsFont, text, font)
 	return ok and shows
 end
 
@@ -465,38 +469,54 @@ local function ButtonOf(text)
 	return parent:GetFontString() == text and parent or nil
 end
 
-local function MoveLabel(held, text)
-	local old = held.text
-	local key = StateOf(held, old:GetFontObject()) or held.shown or "normal"
-	local detached = painted[old] and ButtonOf(old) == nil
-	roles[text], sizes[text] = roles[old], sizes[old]
-	held.text, held.source = text, nil
-	stateFonts[text], stateFonts[old] = held, nil
-	if detached then
+local function SettleOld(held, old)
+	if painted[old] and stateFonts[old] == nil and ButtonOf(old) == nil then
+		local key = StateOf(held, old:GetFontObject()) or held.shown or "normal"
 		painted[old] = false
 		GiveBackLabel(old, held.blizzard[key])
 	end
 end
 
+local function SettleStale(held)
+	local settled = true
+	for old in pairs(held.stale) do
+		if K.Call(SettleOld, held, old) then
+			held.stale[old] = nil
+		else
+			settled = false
+		end
+	end
+	return settled
+end
+
+local function MoveLabel(held, text)
+	local old = held.text
+	roles[text], sizes[text] = roles[old], sizes[old]
+	held.text, held.source = text, nil
+	stateFonts[text], stateFonts[old] = held, nil
+	held.stale[old] = true
+	SettleStale(held)
+end
+
 local function GiveBackStateFonts(held)
 	local button = held.button
-	local text = button:GetFontString()
-	if type(text) == "table" and text ~= held.text then
-		MoveLabel(held, text)
-	end
 	for _, state in ipairs(BUTTON_STATES) do
 		ReconcileSlot(held, state)
 	end
-	local shown = type(text) == "table" and ShownState(text, held)
 	local done = true
 	for _, state in ipairs(BUTTON_STATES) do
 		if held.blizzard[state.key] and ownFonts[button[state.get](button)] then
 			done = false
 		end
 	end
-	if shown then
+	local text = button:GetFontString()
+	if type(text) == "table" and text ~= held.text then
+		MoveLabel(held, text)
+	end
+	done = SettleStale(held) and done
+	if type(text) == "table" then
 		painted[text] = false
-		done = GiveBackLabel(text, SettledFont(held, shown)) and done
+		done = GiveBackLabel(text, SettledFont(held, ShownState(text, held))) and button:GetFontString() == text and done
 	end
 	return done
 end
@@ -504,7 +524,7 @@ end
 local function HoldButtonFont(text, button, owner, stock)
 	local held = {
 		button = button, owner = owner, text = text, blizzard = ButtonFonts(button, stock),
-		writing = {}, nested = {}, yielded = {},
+		writing = {}, nested = {}, yielded = {}, stale = setmetatable({}, WEAK),
 	}
 	held.fonts = NewStateFonts(held)
 	heldButtons[button], stateFonts[text] = held, held
