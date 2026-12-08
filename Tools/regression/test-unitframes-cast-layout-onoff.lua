@@ -1,4 +1,4 @@
--- test-unitframes-cast-layout-onoff.lua: for saved layouts that size a cast bar element by another element (Match width or height, attachment, chains, a matched element switched off or never shown, cross-axis pairs, a match on the other axis to an element Unit Frames cannot describe), the size CastBars.ElementSize answers with Unit Frames off equals the size Layout draws the bar at with Unit Frames on, under both HUD styles. Only a bar matching the class resource, which Unit Frames cannot describe while it is off, reports its size as unknown, and logs it. Asking leaves the saved data, the Layout registry and its revision unchanged.
+-- test-unitframes-cast-layout-onoff.lua: for saved layouts that size a cast bar element by another element (Match width or height, attachment, chains, a matched element switched off or never shown, cross-axis pairs, a match on the other axis to an element Unit Frames cannot describe), the size CastBars.ElementSize answers with Unit Frames off equals the size Layout draws the bar at with Unit Frames on, under both HUD styles. Only a bar matching the class resource, which Unit Frames cannot describe while it is off, reports its size as unknown, and logs it; its icon rows then show greyed, with a note that says why. Asking leaves the saved data, the Layout registry and its revision unchanged.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
@@ -90,6 +90,34 @@ Case("target, match the player's cast bar, which matches the player frame", Targ
 Case("target, match the player's cast bar, switched off", TargetBar({ target = target.target, player = { castbar = false, style = "column" } }), { [TARGET] = Bar({ link = { width = PLAYER } }) }, "target")
 Case("target, attached to the player's cast bar", TargetBar(target), { [TARGET] = Bar({ attachTo = PLAYER }) }, "target")
 Case("target, match the target frame's height", TargetBar(target), { [TARGET] = { width = 200, height = 6, matchHeight = true, extraHeight = 3, link = { height = "unitframes.target" } } }, "target")
+
+-- With Unit Frames off, the bar matching the class resource has no known size: its icon rows show greyed, with a note
+-- that says why, rather than offering controls on a guess or hiding them as if it had no slot. With Unit Frames on the
+-- resource is not placed for this class, so the bar draws at its own 6 x 40 and the rows hide, as for a bar with no room.
+local REASON = "This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on."
+local ICON_ROWS = { "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }
+for _, enabled in ipairs({ false, true }) do
+	local profile = Frames()(enabled)
+	profile.UnitFrames.player.castbarIconSize = 8
+	local _, K = Boot(function() return profile end, { [PLAYER] = Bar({ link = { width = "unitframes.resource" } }) }, enabled)
+	local rows, states, note = {}, {}, nil
+	for _, entry in ipairs(Effect.Rows(K, "UnitFrames")) do rows[entry.row.key] = entry end
+	for _, name in ipairs(ICON_ROWS) do states[#states + 1] = name .. " " .. Effect.Shown(K, "UnitFrames", rows["player." .. name]) end
+	local function walk(list)
+		for _, row in ipairs(list or {}) do
+			if row.type == "note" and row.label == K.L[REASON] then note = row end
+		end
+	end
+	walk(K.Options.Get("UnitFrames"))
+	local want = enabled and "hidden" or "disabled"
+	local got, expected = table.concat(states, ", "), {}
+	for _, name in ipairs(ICON_ROWS) do expected[#expected + 1] = name .. " " .. want end
+	local label = "the bar matching the class resource, Unit Frames " .. (enabled and "on" or "off")
+	if got ~= table.concat(expected, ", ") then problems[#problems + 1] = label .. ": the icon rows are " .. got .. ", want each " .. want end
+	local noted = note ~= nil and (note.showWhen == nil or note.showWhen(K.Store.Module("UnitFrames")) == true)
+	if noted ~= not enabled then problems[#problems + 1] = label .. ": the note saying why " .. (noted and "shows" or "does not show") end
+	collectgarbage()
+end
 
 local function Dump(value, out, path)
 	if type(value) ~= "table" then out[#out + 1] = path .. "=" .. tostring(value) return out end
