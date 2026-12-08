@@ -4,6 +4,7 @@ local _, ns = ...
 local K = KstyleUI
 local L, Widgets = K.L, K.Widgets
 local Settings, Face, Data, Column, SecureClick, Drawer = ns.Settings, ns.Face, ns.Data, ns.Column, ns.SecureClick, ns.Drawer
+local parts = K.Parts.New({ ns.Battleground }, "Enable", "Disable")
 
 local Map = {}
 ns.Map = Map
@@ -908,10 +909,12 @@ function Map.Enable()
 	end
 	Map.Refresh()
 	Map.drawer:Reposition()
+	parts.Start()
 end
 
 function Map.Disable()
 	running = false
+	parts.Stop()
 	moving = false
 	zoomToken = zoomToken + 1
 	StopClock()

@@ -1,0 +1,37 @@
+-- test-minimap-battleground-appearance.lua: Birg's look on the flag carriers follows KstyleUI's appearance settings as they change: a new class colour repaints a carrier's health bar and the typeface setting re-faces its name at once, with no update of Blizzard's needed; a class colour changed in combat waits for combat's end, then applies; General's text size scales the carriers' names as the kit scales its text, a custom Mana colour reaches the carriers' mana bars as it reaches KstyleUI's own unit frames, and a pet that answers a unit class but is no player keeps Blizzard's colour.
+local Battleground = dofile("Tools/regression/battleground_env.lua")
+local Checks = dofile("Tools/regression/battleground_lib.lua")
+
+local env, K = Checks.Boot("Birg")
+local blizzard, Untouched = Checks.Guard(env)
+Battleground.Enter(env)
+Checks.Prime(env, K)
+Checks.Styled(env, K, blizzard, "Birg")
+
+K.Options.Write("Appearance", "oneVoice", not K.Options.Read("Appearance", "oneVoice"))
+K.Options.Write("Appearance", "classColors.WARRIOR", { r = 0.1, g = 0.4, b = 0.7 })
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "a new typeface setting and Warrior colour")
+
+local mage = { K.Theme.ClassColor("MAGE") }
+env.SetCombat(true)
+K.Options.Write("Appearance", "classColors.MAGE", { r = 0.9, g = 0.2, b = 0.3 })
+env.RunTimers()
+Checks.Colour(env.ArenaEnemyMatchFrame2HealthBar, mage, "carrier 2's health while combat holds the new Mage colour back")
+env.SetCombat(false)
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "the new Mage colour once combat ends")
+local name = env.ArenaEnemyMatchFrame1Name
+K.Options.Write("Appearance", "fontScale", 1.3)
+env.RunTimers()
+local _, size = name:GetFont()
+local want = K.Widgets.FontSize(name, Battleground.FONT[2] * K.Theme.FontScale())
+assert(math.abs(size - want) < 0.01, "carrier 1's name at General text size 1.3 is " .. tostring(size) .. ", not the kit's " .. tostring(want))
+K.Options.Write("Appearance", "powerColors.MANA", { r = 0.9, g = 0.1, b = 0.8 })
+env.RunTimers()
+Checks.Colour(env.ArenaEnemyMatchFrame1ManaBar, { K.Theme.Brighten(0.9, 0.1, 0.8) }, "carrier 1's mana with a custom Mana colour")
+Checks.Colour(env.ArenaEnemyMatchFrame1PetFrameHealthBar, { 0, 1, 0 }, "carrier 1's pet (answers Mage, no player)")
+Checks.Styled(env, K, blizzard, "the text size and Mana colour")
+Untouched("the appearance changes")
+Checks.NoErrors(env, K, "the appearance changes")
+print("minimap battleground appearance ok: the carriers follow the class colours and the typeface setting")

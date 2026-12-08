@@ -1678,8 +1678,49 @@ end
 
 -- Minimap: the square map with the zone and clock bands; the hover-only controls stay hidden, as at rest ------
 
+-- RENDER_BATTLEGROUND=1: the player is in a battleground with both flags taken and a capture bar up. Blizzard's right
+-- column (RightManagedFrameContainer, where its frame-position delegate pins it) holds the widget row under the minimap
+-- with a capture bar in the factions kit, and two flag carriers, built and laid out as Blizzard_UIWidgets and
+-- Blizzard_Deprecated_ArenaUI do (Tools/regression/battleground_env.lua cites the pinned source) in Blizzard's own art,
+-- class circles and faction icons; the carriers' pets stay hidden, as they do unless the client sees one with
+-- showArenaEnemyPets on. In Birg the Minimap module moves the column left of the map and dresses the carriers and the
+-- capture bar; elsewhere it stays where Blizzard puts it.
+local BATTLEGROUND_CARRIERS = { { "Thorne", 0.62, { 0, 0.25, 0, 0.25 } }, { "Valka", 0.85, { 0.25, 0.49609375, 0, 0.25 } } }
+-- UnitClass for the carriers' tokens as the client answers it.
+local BATTLEGROUND_CLASSES = { arena1 = "WARRIOR", arena2 = "MAGE" }
+
+local function battlegroundColumn(env)
+	local B = dofile("Tools/regression/battleground_env.lua")
+	local unitClass = env.UnitClass
+	env.UnitClass = function(unit)
+		local class = BATTLEGROUND_CLASSES[unit]
+		if class then return class:sub(1, 1) .. class:sub(2):lower(), class end
+		if unitClass then return unitClass(unit) end
+	end
+	local column = env.CreateFrame("Frame", "RightManagedFrameContainer", env.UIParent)
+	column:SetSize(B.WIDTH, B.HEIGHT)
+	B.WidgetRow(env, column)
+	B.Carriers(env, column)
+	B.Capture(env, 1, 62)
+	for i, carrier in ipairs(BATTLEGROUND_CARRIERS) do
+		local name = "ArenaEnemyMatchFrame" .. i
+		local frame = env[name]
+		env[name .. "Name"]:SetText(carrier[1])
+		env[name .. "HealthBar"]:SetValue(carrier[2])
+		local portrait = env[name .. "ClassPortrait"]
+		portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+		portrait:SetTexCoord(carrier[3][1], carrier[3][2], carrier[3][3], carrier[3][4])
+		portrait:SetSize(30, 30)
+		portrait:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -11, -4)
+		portrait:Show()
+		B.Flag(env, i, true, false)
+	end
+	return column
+end
+
 function modules.minimap(opts)
 	local M = dofile("Tools/regression/minimap_env.lua")
+	local battleground, column = os.getenv("RENDER_BATTLEGROUND") == "1", nil
 	-- opts.zone, opts.clock ({ hour, minute, realmHour, realmMinute }) and opts.position ({ x, y }, 0 to 1) are the
 	-- zone, the clock and the player's map position the module reads.
 	local env, K, ns = M.New({
@@ -1692,6 +1733,10 @@ function modules.minimap(opts)
 		setup = function(env)
 			shared(env, opts)
 			Common.ForceScreen(env, true)
+			if battleground then
+				env.IsInInstance = function() return true, "pvp" end
+				column = battlegroundColumn(env)
+			end
 			env._clock = opts.clock or { hour = 14, minute = 32, realmHour = 9, realmMinute = 5 }
 			for name, value in pairs(opts.cvars or {}) do
 				env._cvars[name] = value
@@ -1708,10 +1753,14 @@ function modules.minimap(opts)
 	-- game clips the frame.
 	local map, note = Hud.Terrain(env)
 	-- A face Apply changes (Birg's square map) sets the frame's mask again; the stand-in follows it, as the world does.
-	local scene = build(env, opts, { roots = { ns.Map.holder } }, function()
+	local scene = build(env, opts, { roots = { ns.Map.holder, column } }, function()
 		note = Hud.Remask(env, map, note)
 	end)
 	scene.log[#scene.log + 1] = note
+	if column then
+		local left, bottom, right, top = column:GetLeft(), column:GetBottom(), column:GetRight(), column:GetTop()
+		scene.log[#scene.log + 1] = ("in a battleground: Blizzard's column (a capture bar and two flag carriers, built in Blizzard's art) at %.1f, %.1f to %.1f, %.1f UIParent units"):format(left, bottom, right, top)
+	end
 	return finish(env, K, scene, "minimap"), ns
 end
 
