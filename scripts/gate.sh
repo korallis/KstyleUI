@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # gate.sh [fast|lint|lua|python|all|release] [run-all.sh options]: the checks before a push; the checks workflow on GitHub runs the tests on each pull request.
 # fast (the default) is lint with the pre-commit hooks, luacheck included, on the files changed against the base only: about 15 seconds.
-# lint checks every file; both check that luacheck is 1.2.0 and pre-commit is 4.7.0 and, with PR_TITLE set, the pull request's wording
+# lint checks every file; both check that luacheck is 1.2.0 and pre-commit is 4.7.0 (each --version must succeed and name that
+# version on its first line) and, with PR_TITLE set, the pull request's wording
 # (Tools/hooks/check-pr.sh reads PR_TITLE, PR_BODY or PR_BODY_FILE, and PR_LABELS).
 # lua runs Tools/regression/run-all.sh; with no options that is --affected against the base.
 # python runs the Python suite with the venv interpreter, one process per test file, half the CPUs at a time (every CPU on
@@ -50,10 +51,17 @@ step() {
 }
 
 tool_version() {
-	local found
-	found=$("$1" --version 2>&1 | tr -d '\r')
-	grep -qxF "$2" <<<"$found" && return 0
-	echo "want '$2', found: ${found%%$'\n'*}" >&2
+	local found status first
+	found=$("$1" --version 2>&1)
+	status=$?
+	first=${found%%$'\n'*}
+	first=${first%$'\r'}
+	if [ "$status" -ne 0 ]; then
+		echo "'$1 --version' exited $status: $first" >&2
+		return 1
+	fi
+	[ "$first" = "$2" ] && return 0
+	echo "want '$2', found: $first" >&2
 	return 1
 }
 

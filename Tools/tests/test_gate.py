@@ -143,9 +143,11 @@ class GateTest(unittest.TestCase):
         result = subprocess.run(["bash", str(GATE), "nonsense"], cwd=REPO, capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
 
-    def run_gate(self, *args, failing="", versions=("Luacheck: 1.2.0", "pre-commit 4.7.0"), dirty=False, during="", **pr):
-        """Run gate.sh in a committed repository of stand-ins that log each command; return (exit code, stdout lines, logged commands).
+    def run_gate(self, *args, failing="", versions=("Luacheck: 1.2.0", "pre-commit 4.7.0"), version_exits=(0, 0), dirty=False, during="",
+                 **pr):
+        """Run gate.sh in a committed repository of stand-ins that log each command; return (exit code, output lines, logged commands).
 
+        versions holds the text each tool's --version prints and version_exits the code it then exits with.
         during is a shell command the suppression check's stand-in runs mid-gate."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -153,9 +155,12 @@ class GateTest(unittest.TestCase):
                 (root / folder).mkdir(parents=True)
             (root / "scripts/gate.sh").write_bytes(GATE.read_bytes())
             log = 'echo "$(basename "$0") $*" >> gate.log\n[ "${GATE_FAIL:-}" != "$(basename "$0")" ]\n'
-            version = '[ "$1" = --version ] && { echo "%s"; exit 0; }\n'
+
+            def version(banner, code):
+                return "[ \"$1\" = --version ] && { printf '%s\\n' '" + banner + "'; exit " + str(code) + "; }\n"
             suite = 'case "$*" in *run_suite.py*) echo "py-stub $* wording=${PR_TITLE-unset},${PR_BODY-unset},${PR_LABELS-unset}${KSTYLEUI_RELEASE:+ release}" >> gate.log; exit 0 ;; esac\n'
-            stubs = {"bin/luacheck": version % versions[0], "bin/pre-commit": version % versions[1] + log, "bin/py-stub": suite + log,
+            stubs = {"bin/luacheck": version(versions[0], version_exits[0]), "bin/pre-commit": version(versions[1], version_exits[1]) + log,
+                     "bin/py-stub": suite + log,
                      "scripts/check-suppressions.sh": '[ -z "${GATE_DURING:-}" ] || bash -c "$GATE_DURING"\n' + log, "Tools/hooks/check-pr.sh": 'echo "$(basename "$0") $* title=$PR_TITLE" >> gate.log\n'}
             for name, body in stubs.items():
                 (root / name).write_text("#!/usr/bin/env bash\n" + body, encoding="utf-8", newline="\n")
@@ -176,7 +181,8 @@ class GateTest(unittest.TestCase):
             env = {key: value for key, value in runner_environment().items()
                    if key not in ("GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE", "PR_LABELS")}
             env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"], LUA="luajit", GATE_FAIL=failing, GATE_DURING=during, **pr)
-            result = subprocess.run(["bash", "scripts/gate.sh", *args], cwd=root, env=env, capture_output=True, text=True)
+            result = subprocess.run(["bash", "scripts/gate.sh", *args], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True)
             logged = root / "gate.log"
             commands = logged.read_text(encoding="utf-8").splitlines() if logged.exists() else []
             return (result.returncode, [line.replace(commit, "<commit>") for line in result.stdout.splitlines()],
@@ -246,6 +252,40 @@ class GateTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertFalse([line for line in lines if line.startswith("gate passed")])
         self.assertEqual(self.run_gate("lint")[0], 0)
+
+    def test_a_version_check_fails_when_the_tool_fails_after_printing_the_pinned_banner(self):
+        # Intent: DC-20261207-18, Codex r6: the version check dropped the tool's exit code, so a pre-commit --version that
+        # printed the pinned banner and exited 23 still gave "gate passed".
+        for group in ("fast", "lint", "all", "release"):
+            with self.subTest(group=group, control=True):
+                code, lines, _ = self.run_gate(group, GATE_BASE="HEAD")
+                self.assertEqual(code, 0, lines)
+            for version_exits, tool, step, banner in (((23, 0), "luacheck", "luacheck is 1.2.0", "Luacheck: 1.2.0"),
+                                                      ((0, 23), "pre-commit", "pre-commit is 4.7.0", "pre-commit 4.7.0")):
+                with self.subTest(group=group, step=step):
+                    code, lines, _ = self.run_gate(group, version_exits=version_exits, GATE_BASE="HEAD")
+                    self.assertEqual(code, 1, lines)
+                    self.assertIn("'{0} --version' exited 23: {1}".format(tool, banner), lines)
+                    self.assertIn("== gate: {0} FAILED".format(step), lines)
+                    self.assertFalse([line for line in lines if line.startswith("gate passed")])
+
+    def test_a_version_check_reads_the_version_from_the_first_line_of_the_banner(self):
+        # Intent: DC-20261207-18, Codex r6 interrogate: a banner whose first line named pre-commit 4.8.0 passed because a
+        # later line held the pinned one, and a carriage return inside the version was deleted before the match.
+        for versions, failed in (
+                (("Luacheck: 1.2.0\nLua: LuaJIT 2.1\nArgparse: 0.7.2", "pre-commit 4.7.0"), None),
+                (("Luacheck: 1.2.0\r", "pre-commit 4.7.0\r"), None),
+                (("Luacheck: 1.2.0", "pre-commit 4.8.0\npre-commit 4.7.0"), "pre-commit is 4.7.0"),
+                (("Luacheck: 1.1.2\nLuacheck: 1.2.0", "pre-commit 4.7.0"), "luacheck is 1.2.0"),
+                (("Luacheck: 1.2.0", "pre-commit 4.7\r.0"), "pre-commit is 4.7.0")):
+            with self.subTest(versions=versions):
+                code, lines, _ = self.run_gate("lint", versions=versions)
+                if failed is None:
+                    self.assertEqual(code, 0, lines)
+                    continue
+                self.assertEqual(code, 1, lines)
+                self.assertIn("== gate: {0} FAILED".format(failed), lines)
+                self.assertFalse([line for line in lines if line.startswith("gate passed")])
 
     def test_the_wording_check_runs_only_when_the_title_is_given(self):
         # The owner's ruling, checks run locally: the gate checks the pull request's wording when PR_TITLE is set.
