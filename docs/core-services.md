@@ -47,7 +47,7 @@ The core addon's service files in `Core/` carry no comments beyond their first l
 | `UnregisterAll(owner)` | Removes the owner from every event. |
 | `Fire(event, ...)` | Runs subscribers in registration order. A failing subscriber is reported through `Call`, and the rest still run. A subscriber added during a `Fire` first runs on the next `Fire`. |
 | `Settle(owner, fn)` | Runs `fn(owner)` once the current change returns, in the same frame: as the outermost `Fire` or `Change` returns, or at once when no change is running. Asking again for the same owner before then runs only its last `fn`, at the place it first asked. Work asked for while settling runs before the settle ends, and work that keeps asking after ten passes is reported and dropped. |
-| `Change(fn, ...)` | Runs `fn(...)` as one change, so work it asks to `Settle` runs once as it returns. Returns `fn`'s results, and raises its error after settling. |
+| `Change(fn, ...)` | Runs `fn(...)` as one change, so work it asks to `Settle` runs once as it returns. Returns `fn`'s results, and raises its error after settling. Core runs these as one change each: a setting write, an event handler, a named layout applied by Setup, and each of Layout's operations. |
 
 The events are `ThemeChanged`, `ClassChanged`, `ScaleChanged(module, key)`, whose arguments name the setting change that caused the rescale (nil when none did, or when the rescale waited for combat), `ProfileChanged(new, old)`, `ProfileDeleted(name)`, which `Store.DeleteProfile` fires after it removes a profile other than the active one, `SettingChanged(module, key, value)`, `ReloadNeeded(module)`, `LayoutChanged(key)`, which [Layout](../Core/Layout/README.md) fires when an element's settings change, `LayoutApplied`, which Layout fires once as a change returns when it applied anything that moves an element's rect, Shown rule, idle opacity or membership: every element at load and login, after a scale or profile change, after a setting that moves lifted panels and when the top inset changes, and one element after its own setting, its own resize or a move made in combat landing as combat ends, `ModuleChanged(name, running)`, which `Modules` fires after a module starts or stops, and `HudStyleChanged(style)`, which `HudStyle` (`Core/HudStyle.lua`) fires out of combat once a new HUD style (`"medallions"` or `"frames"`) is applied; `HudStyle.Current()` returns it, and a style chosen in combat waits for `PLAYER_REGEN_ENABLED`. If a handler raises during the switch, `HudStyle` offers a reload. Any other name raises an error. To add an event, add its name to the `EVENTS` table in `Core/Callbacks.lua`.
 
@@ -59,7 +59,7 @@ Each owner gets one event frame, created on its first `Register`.
 
 | Function | Behaviour |
 | --- | --- |
-| `Register(owner, event, fn)` | `fn(event, ...)` runs on the event through `KstyleUI.Call`, so an error is reported and counted, and other frames still get the event. |
+| `Register(owner, event, fn)` | `fn(event, ...)` runs on the event through `KstyleUI.Call`, so an error is reported and counted, and other frames still get the event. Each handler runs as one `Callbacks.Change`, so work it asks to settle, such as the layout's `LayoutApplied`, runs once as it returns. |
 | `RegisterUnit(owner, event, fn, unit1, unit2)` | The same, filtered to one or two units with `RegisterUnitEvent`. |
 | `Unregister(owner, event)` | Stops one event. |
 | `UnregisterAll(owner)` | Stops every event of the owner. |
@@ -92,7 +92,7 @@ After `Enable` succeeds, `Modules` fires `ModuleChanged(name, true)`. After `Dis
 
 ## Combat
 
-`Combat.Queue(fn)` runs `fn` at once out of combat. In combat it holds `fn` and runs the queue in order on `PLAYER_REGEN_ENABLED`, as one `Callbacks.Change`, so work the entries ask to settle, such as the layout's `LayoutApplied`, runs once after the whole queue. A failing entry is reported and the rest still run. The core listens for `PLAYER_REGEN_ENABLED` only while the queue holds work. `Combat.Pending()` returns the number of held entries.
+`Combat.Queue(fn)` runs `fn` at once out of combat. In combat it holds `fn` and runs the queue in order on `PLAYER_REGEN_ENABLED`; that handler is one change, like every event handler, so work the entries ask to settle runs once after the whole queue. A failing entry is reported and the rest still run. The core listens for `PLAYER_REGEN_ENABLED` only while the queue holds work. `Combat.Pending()` returns the number of held entries.
 
 ## Interrupt
 

@@ -1,4 +1,4 @@
--- Events.lua: one event frame per module, with events registered only while the module is on.
+-- Events.lua: one event frame per module, with events registered only while the module is on; each handler runs as one change, so work it asks to settle runs once as it returns.
 local _, ns = ...
 
 local Events = {}
@@ -22,7 +22,7 @@ local function timed(owner, handlers)
 	return function(_, event, ...)
 		local fn = handlers[event]
 		if fn then
-			Time(owner .. " " .. event, ns.Call, fn, event, ...)
+			Time(owner .. " " .. event, ns.Callbacks.Change, ns.Call, fn, event, ...)
 		end
 	end
 end
@@ -35,7 +35,7 @@ local function slot(owner)
 		local function plain(_, event, ...)
 			local fn = handlers[event]
 			if fn then
-				ns.Call(fn, event, ...)
+				ns.Callbacks.Change(ns.Call, fn, event, ...)
 			end
 		end
 		frame:SetScript("OnEvent", profiling and timed(owner, handlers) or plain)
