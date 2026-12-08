@@ -466,6 +466,20 @@ local function HandSpare(frame)
 	return select(progress.stock, progress.ClipFrame:GetChildren())
 end
 
+-- ProfileWith(K, field, value) moves to a copy of the current profile whose Legacy field is value, as a player switching
+-- to another profile does.
+local profiles = 0
+local function ProfileWith(K, field, value)
+	local legacy = K.Store.Module("Skins").legacy
+	local kept = legacy[field]
+	legacy[field] = value
+	profiles = profiles + 1
+	local name = "Legacy " .. profiles
+	K.Store.CopyProfile(K.Store.ProfileName(), name)
+	legacy[field] = kept
+	K.Store.SetProfile(name)
+end
+
 local SWITCHES = {
 	{ name = "the Legacy skin",
 		off = function(K) K.Options.Write("Skins", "legacy.enabled", false) end,
@@ -473,6 +487,9 @@ local SWITCHES = {
 	{ name = "Skins",
 		off = function(K) K.Modules.Disable("Skins") end,
 		on = function(K) K.Modules.Enable("Skins") end },
+	{ name = "a profile with the Legacy skin",
+		off = function(K) ProfileWith(K, "enabled", false) end,
+		on = function(K) ProfileWith(K, "enabled", true) end },
 }
 
 local function ReadsOnGems(K, cards, label)
@@ -548,6 +565,177 @@ do
 	SelectPage(env, frame, frame.TreePage)
 	SelectPage(env, frame, frame.ChallengesPage)
 	Check(anchors.n > 0, "legacy kept on: the counter records the skin anchoring the textures of pages chosen later")
+end
+
+-- Everything that can reach the window after the skin applied, as a player meets it: both Page art choices, a profile
+-- that changes Page art, theme, scale, HUD style and Panel opacity changes, the pages walked (Blizzard's Init and
+-- Refresh, each page's show), the window reopened, and the side tabs and Apply hovered.
+local function Entries(env, K, frame)
+	local apply = frame.TreePage.LegacyTreeTraitPanel.ApplyButton
+	return {
+		function() K.Options.Write("Skins", "legacy.pageArt", true) end,
+		function() K.Options.Write("Skins", "legacy.pageArt", false) end,
+		function() ProfileWith(K, "pageArt", true) end,
+		function() K.Callbacks.Fire("ThemeChanged") end,
+		function() K.Callbacks.Fire("ScaleChanged") end,
+		function() K.Options.Write("HudStyle", "style", "frames") end,
+		function() K.Options.Write("Widgets", "panelOpacity", 0.6) end,
+		function()
+			SelectPage(env, frame, frame.ChallengesPage)
+			SelectPage(env, frame, frame.TreePage)
+			SelectPage(env, frame, frame.RewardTrackPage)
+		end,
+		function()
+			frame:Hide()
+			W.Settle(env)
+			S.Show(frame)
+		end,
+		function()
+			for _, tab in ipairs(frame.Tabs) do
+				W.Enter(tab)
+				W.Leave(tab)
+			end
+			SelectPage(env, frame, frame.TreePage)
+			W.Enter(apply)
+			W.Leave(apply)
+			SelectPage(env, frame, frame.RewardTrackPage)
+		end,
+	}
+end
+
+local SETTERS = { "SetAlpha", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetTextColor", "SetVertexColor", "SetColorTexture",
+	"SetTexture", "SetAtlas", "Show", "Hide", "SetShown", "SetSize", "SetWidth", "SetHeight", "SetFont", "SetFontObject",
+	"SetTexCoord", "SetDesaturated", "SetFrameLevel", "SetStatusBarTexture", "SetStatusBarColor", "SetDrawLayer" }
+local LEGACY_FILE = "KstyleUI_Skins/PartC/Legacy.lua"
+
+local function Objects(frame, into)
+	into[#into + 1] = frame
+	for _, region in ipairs({ frame:GetRegions() }) do into[#into + 1] = region end
+	for _, child in ipairs({ frame:GetChildren() }) do Objects(child, into) end
+	return into
+end
+
+-- CountLegacyWrites(frame) -> a counter of every setter call, from now on, on any object under frame, Blizzard's or
+-- the skin's, made with Legacy.lua on the stack: any path into the skin's own code, whichever entry it came by.
+local function CountLegacyWrites(frame)
+	local count = { n = 0 }
+	for _, object in ipairs(Objects(frame, {})) do
+		for _, setter in ipairs(SETTERS) do
+			local original = object[setter]
+			if type(original) == "function" then
+				object[setter] = function(self, ...)
+					if debug.traceback():find(LEGACY_FILE, 1, true) then count.n = count.n + 1 end
+					return original(self, ...)
+				end
+			end
+		end
+	end
+	return count
+end
+
+local PAGE_ART = { { "RewardTrackPage", "Background" }, { "RewardTrackPage", "Icon" }, { "ChallengesPage", "Background" }, { "TreePage", "Background" } }
+
+local function Rgb(...)
+	local out = {}
+	for i = 1, select("#", ...) do out[i] = string.format("%.3f", (select(i, ...)) or -1) end
+	return table.concat(out, ",")
+end
+
+-- LegacyState(K, frame, env, B) -> what the Legacy skin sets, by name: each Page art alpha, each card's number, name and
+-- gem colours, and how many skin textures are undrawn on each page once the player walks to it.
+local function LegacyState(K, frame, env, B)
+	local rows = {}
+	for _, key in ipairs(PAGE_ART) do
+		rows[#rows + 1] = { "Page art " .. key[1] .. "." .. key[2], string.format("%.2f", frame[key[1]][key[2]]:GetAlpha()) }
+	end
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card)
+		rows[#rows + 1] = { "the " .. card.level .. " card's number", Rgb(card.Level:GetTextColor()) }
+		rows[#rows + 1] = { "the " .. card.level .. " card's name", Rgb(card.RewardName:GetTextColor()) }
+		rows[#rows + 1] = { "the " .. card.level .. " card's gem", gem and Rgb(gem:GetVertexColor()) or "none" }
+	end
+	for _, key in ipairs({ "ChallengesPage", "TreePage", "RewardTrackPage" }) do
+		SelectPage(env, frame, frame[key])
+		rows[#rows + 1] = { "skin textures undrawn on " .. key, tostring(SkinUndrawn(B, frame)) }
+	end
+	return rows
+end
+
+-- Switched off by its switch, the module or a profile, the skin's own code writes nothing whatever reaches the window
+-- (Codex r3b: Page art through a profile change). Switched on again, everything the skin sets matches a window opened
+-- fresh on the same settings, Page art saved while the module was off included.
+local FINAL = { { "HudStyle", "style", "frames" }, { "Widgets", "panelOpacity", 0.6 }, { "Skins", "legacy.pageArt", true } }
+
+local function MatchesFresh(K, frame, env, B, label)
+	local fB
+	local fenv, fK = S.New({ before = function(e)
+		fB = S.Blizzard(e)
+		Windows.Build("legacy", e, fB)
+	end })
+	for _, setting in ipairs(FINAL) do fK.Options.Write(setting[1], setting[2], setting[3]) end
+	fK.Modules.Enable("Skins")
+	S.LoadAddOn(fenv, "Blizzard_LegacySystem")
+	local fresh = fenv.LegacySystemFrame
+	S.Show(fresh)
+	fenv.RunTimers()
+	W.Settle(fenv)
+	local now, want = LegacyState(K, frame, env, B), LegacyState(fK, fresh, fenv, fB)
+	for i, row in ipairs(want) do
+		Check(now[i] and now[i][2] == row[2], label .. ": " .. row[1] .. " is " .. tostring(now[i] and now[i][2]) .. ", a fresh window has " .. row[2])
+	end
+end
+
+for _, switch in ipairs(SWITCHES) do
+	local label = "legacy with " .. switch.name .. " off"
+	local env, K, frame, B = Open("medallions")
+	for _, page in ipairs({ frame.ChallengesPage, frame.TreePage, frame.RewardTrackPage }) do SelectPage(env, frame, page) end
+	switch.off(K)
+	W.Settle(env)
+	local writes = CountLegacyWrites(frame)
+	for _, entry in ipairs(Entries(env, K, frame)) do
+		entry()
+		env.RunTimers()
+		W.Settle(env)
+	end
+	Check(writes.n == 0, label .. ": the skin's own code wrote " .. writes.n .. " times to the window while off")
+	switch.on(K)
+	env.RunTimers()
+	W.Settle(env)
+	MatchesFresh(K, frame, env, B, label .. ", switched back on")
+	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+-- Positive controls: with the skin on, the same entries write through the skin's own code, and the state matches a
+-- fresh window, so the counter and the comparison above can each see what they say did not happen.
+do
+	local env, K, frame, B = Open("medallions")
+	local writes = CountLegacyWrites(frame)
+	for _, entry in ipairs(Entries(env, K, frame)) do
+		entry()
+		env.RunTimers()
+		W.Settle(env)
+	end
+	Check(writes.n > 0, "legacy kept on: the counter records the skin's own writes")
+	MatchesFresh(K, frame, env, B, "legacy kept on")
+end
+
+-- Each of the skin's textures is redrawn at most once when its frame shows, also for cards Blizzard set up before the
+-- skin applied, whose textures the card and the window both list (Codex r3b Minor).
+do
+	local env, K, frame = Open("medallions", { combat = "challenges" })
+	local visits = {}
+	local reanchor = K.Widgets.ReanchorRegion
+	K.Widgets.ReanchorRegion = function(region)
+		visits[region] = (visits[region] or 0) + 1
+		return reanchor(region)
+	end
+	SelectPage(env, frame, frame.ChallengesPage)
+	SelectPage(env, frame, frame.RewardTrackPage)
+	K.Widgets.ReanchorRegion = reanchor
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card)
+		Check(gem and (visits[gem] or 0) == 1, "legacy after combat: the " .. card.level .. " card's gem is redrawn " .. tostring(gem and visits[gem]) .. " times when the track shows, once wanted")
+	end
 end
 
 if #failures > 0 then
