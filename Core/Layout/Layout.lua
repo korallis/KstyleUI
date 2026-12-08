@@ -800,7 +800,7 @@ local function Place(el, anchor, x, y, w, h, f, pixel)
 	if el.clearLive then bottom = Cleared(el, left, bottom, w, h) end
 	left, bottom = Layout.Clamp(el.key, left, bottom, w, h)
 	left, bottom = G.Align(left, pixel), G.Align(bottom, pixel)
-	el.left, el.bottom = left, bottom
+	el.left, el.bottom, el.width, el.height = left, bottom, w, h
 	local _, ax, ay = G.Position(left, bottom, w, h, rw, rh, anchor)
 	local frame = el.frame
 	frame:ClearAllPoints()
@@ -853,7 +853,34 @@ local function ApplyStrata(el)
 	end
 end
 
-local function ApplyGeometry(el, quiet)
+local revision = 0
+
+local function AnnounceApplied()
+	ns.Callbacks.Fire("LayoutApplied")
+end
+
+local function Moved(el)
+	local s, mark, live = el.settings, el.mark, IsLive(el)
+	if mark and mark[1] == el.left and mark[2] == el.bottom and mark[3] == el.width and mark[4] == el.height
+		and mark[5] == s.shown and mark[6] == s.alphaIdle and mark[7] == live then
+		return false
+	end
+	mark = mark or {}
+	mark[1], mark[2], mark[3], mark[4] = el.left, el.bottom, el.width, el.height
+	mark[5], mark[6], mark[7] = s.shown, s.alphaIdle, live
+	el.mark = mark
+	return true
+end
+
+local function Applied(el)
+	if el and not Moved(el) then
+		return
+	end
+	revision = revision + 1
+	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
+end
+
+local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
 	if el.docked then
 		ApplyStrata(el)
@@ -905,6 +932,11 @@ local function ApplyGeometry(el, quiet)
 	end
 	ApplyStrata(el)
 	el.placing = false
+end
+
+local function ApplyGeometry(el, quiet)
+	PlaceGeometry(el, quiet)
+	Applied(el)
 end
 
 local function LogDriver(el, driver)
@@ -1010,15 +1042,16 @@ local function Queue(el)
 	end
 end
 
-local function OnElementSize(frame)
-	local el = byFrame[frame]
-	if not el or el.placing then return end
+local function FollowSize(el, frame)
+	local f = Factor(frame)
+	local w, h = FrameSize(frame)
+	el.width, el.height = w * f, h * f
+	Applied(el)
 	RefreshLinks(el.key)
 	if el.opts.resizable then
 		return
 	end
-	local f, pixel = Factor(frame), Scale.Pixel(1)
-	local w, h = FrameSize(frame)
+	local pixel = Scale.Pixel(1)
 	if w <= 0 or h <= 0 or (abs(G.SnapSize(w, f, pixel) - w) * f < pixel / 1000 and abs(G.SnapSize(h, f, pixel) - h) * f < pixel / 1000) then
 		return
 	end
@@ -1027,6 +1060,12 @@ local function OnElementSize(frame)
 	else
 		ApplyGeometry(el, true)
 	end
+end
+
+local function OnElementSize(frame)
+	local el = byFrame[frame]
+	if not el or el.placing then return end
+	ns.Callbacks.Change(FollowSize, el, frame)
 end
 
 local function LogPath(el)
@@ -1045,6 +1084,7 @@ local function Apply(el, instant)
 		LogPath(el)
 	else
 		Queue(el)
+		Applied(el)
 	end
 	ApplyAlpha(el, instant)
 	RefreshLinks(el.key)
@@ -1074,11 +1114,16 @@ local function TopInset()
 	return setup and setup.TopInset() or 0
 end
 
-local function ApplyAll(instant)
+local function ApplyEach(instant)
+	Applied()
 	state.topInset = TopInset()
 	for i = 1, #order do
 		ns.Call(Apply, elements[order[i]], instant)
 	end
+end
+
+local function ApplyAll(instant)
+	ns.Callbacks.Change(ApplyEach, instant)
 end
 
 local function LeaveForCombat()
@@ -1097,7 +1142,7 @@ Watch.Bind({
 	ApplyVisibility = ApplyVisibility, ApplyAlpha = ApplyAlpha, LeaveForCombat = LeaveForCombat,
 })
 
-local function Changed(el)
+local function FollowChange(el)
 	Resolve(el)
 	for _, other in pairs(presetLinked) do
 		local linked = other.presetLink
@@ -1116,6 +1161,10 @@ local function Changed(el)
 	if state.active then
 		Mode("Changed", el.key)
 	end
+end
+
+local function Changed(el)
+	ns.Callbacks.Change(FollowChange, el)
 end
 
 local function Record(changes, merge)
@@ -1177,7 +1226,7 @@ local function Owner(key)
 	return elements[key] or elements[key:match("^%a+:(.+)$") or ""]
 end
 
-local function WriteEntries(entries)
+local function WriteEach(entries)
 	local keys = {}
 	for key in pairs(entries) do
 		keys[#keys + 1] = key
@@ -1189,6 +1238,10 @@ local function WriteEntries(entries)
 			Changed(el)
 		end
 	end
+end
+
+local function WriteEntries(entries)
+	ns.Callbacks.Change(WriteEach, entries)
 end
 
 local CLEAR = {}
@@ -1422,6 +1475,16 @@ function Layout.Live(key)
 	return el ~= nil and IsLive(el)
 end
 
+local function FollowLive(el)
+	Applied(el)
+	RefreshLinks(el.key)
+	Watch.Update()
+	if state.active then
+		Mode("Changed", el.key)
+	end
+	ns.Callbacks.Fire("LayoutChanged", el.key)
+end
+
 function Layout.SetLive(key, live)
 	local el = elements[key]
 	if not el then
@@ -1432,12 +1495,7 @@ function Layout.SetLive(key, live)
 		return true
 	end
 	el.live = live
-	RefreshLinks(key)
-	Watch.Update()
-	if state.active then
-		Mode("Changed", key)
-	end
-	ns.Callbacks.Fire("LayoutChanged", key)
+	ns.Callbacks.Change(FollowLive, el)
 	return true
 end
 
@@ -1531,6 +1589,10 @@ function Layout.Update(key, values, merge, frames)
 	return true
 end
 
+function Layout.Revision()
+	return revision
+end
+
 function Layout.Rect(key)
 	local el = elements[key]
 	if not el then
@@ -1619,18 +1681,22 @@ function Layout.Restore(key)
 	end
 end
 
+local function RefreshElement(el)
+	Resolve(el)
+	Watch.Update()
+	ns.Call(Apply, el, true)
+	ns.Callbacks.Fire("LayoutChanged", el.key)
+	if state.active then
+		Mode("Refresh")
+	end
+end
+
 function Layout.Refresh(key)
 	local el = elements[key]
 	if not el then
 		return false
 	end
-	Resolve(el)
-	Watch.Update()
-	ns.Call(Apply, el, true)
-	ns.Callbacks.Fire("LayoutChanged", key)
-	if state.active then
-		Mode("Refresh")
-	end
+	ns.Callbacks.Change(RefreshElement, el)
 	return true
 end
 
@@ -1665,6 +1731,12 @@ function Layout.Reset(key)
 	return true
 end
 
+local function ChangeEach(moved)
+	for _, el in ipairs(moved) do
+		Changed(el)
+	end
+end
+
 function Layout.ResetAll()
 	if not Store.IsLoaded() then
 		return false
@@ -1679,9 +1751,7 @@ function Layout.ResetAll()
 	if #moved > 0 then
 		Record(changes)
 	end
-	for _, el in ipairs(moved) do
-		Changed(el)
-	end
+	ns.Callbacks.Change(ChangeEach, moved)
 	return true
 end
 

@@ -374,6 +374,15 @@ local function Relisten()
 	ns.SlabOrb.Relisten()
 	ns.SlabPower.Relisten()
 	ns.SlabEnergy.Relisten()
+	ns.SlabLight.Relisten()
+end
+
+local function Reveal(frame, on)
+	local hidden = not frame:IsShown()
+	frame:SetShown(on)
+	if on and hidden and frame:IsVisible() then
+		Widgets.Reanchor(frame)
+	end
 end
 
 local function Lay(form, name, seat, shown, order, specs, ready)
@@ -387,9 +396,9 @@ local function Lay(form, name, seat, shown, order, specs, ready)
 	end
 	shown = kept
 	for key, piece in pairs(form.pieces) do
-		piece:SetShown(shown[key] ~= nil)
+		Reveal(piece, shown[key] ~= nil)
 		for _, twin in ipairs(piece.twins or {}) do
-			twin:SetShown(shown[key] ~= nil)
+			Reveal(twin, shown[key] ~= nil)
 		end
 	end
 	local n, strip, over = 0, nil, 0

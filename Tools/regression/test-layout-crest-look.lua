@@ -1,4 +1,4 @@
--- test-layout-crest-look.lua: the Crest page's Show the crest choice in the setup's layout (Core/Setup/Layouts.lua), from a player's ask to turn the Medallions crest off entirely or shrink it to a minimal version with the layout reflowing cleanly: on each of the six screens the crest's reach files measure, centred and spread, for every role, Minimal narrows the joined gap from 158 to 98 units and Off closes it to the bars' own spacing, bars 1 and 2 moving in by half the difference each; the setup's collision guard (Layouts.Fits) finds nothing off screen and nothing overlapping at the largest size, which is never smaller than Full's; and Minimal while Free to move keeps the ring clear above the bars and lifts the column above the slab as for a full crest, since a lift sized to the smaller ring puts the swing timer on the pet frame at 1280x720.
+-- test-layout-crest-look.lua: the Crest page's Show the crest choice in the setup's layout (Core/Setup/Layouts.lua), from a player's ask to turn the Medallions crest off entirely or shrink it to a minimal version with the layout reflowing cleanly: on each of the six screens the crest's reach files measure, centred and spread, for every role, Minimal and Light (the flat crest at Minimal's size) narrow the joined gap from 158 to 98 units and Off closes it to the bars' own spacing, bars 1 and 2 moving in by half the difference each; the setup's collision guard (Layouts.Fits) finds nothing off screen and nothing overlapping at the largest size, which is never smaller than Full's; and Minimal or Light while Free to move keeps the ring clear above the bars and lifts the column above the slab as for a full crest, since a lift sized to the smaller ring puts the swing timer on the pet frame at 1280x720.
 local C = dofile("Tools/regression/core_env.lua")
 local SCREENS = { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } }
 local checked = 0
@@ -32,7 +32,7 @@ for _, screen in ipairs(SCREENS) do
 			assert(L.HubGap(aspect) == 158, "Full keeps the 158-unit gap")
 			local full1, full2 = Bar("actionbars.bar1"), Bar("actionbars.bar2")
 			local fullCap = L.ScaleLimit(width, screen[2], name, enabled, "medallions")
-			for _, case in ipairs({ { "minimal", nil, 98 }, { "off", nil, spacing }, { "minimal", "free", spacing } }) do
+			for _, case in ipairs({ { "minimal", nil, 98 }, { "light", nil, 98 }, { "off", nil, spacing }, { "minimal", "free", spacing }, { "light", "free", spacing } }) do
 				Look(case[1], case[2])
 				local label = string.format("%s %s%s %dx%d %s", name, case[1], case[2] and " and Free" or "", screen[1], screen[2], arrangement)
 				assert(math.abs(L.HubGap(aspect) - case[3]) < 1e-9, label .. ": the joined gap is " .. case[3] .. " units, got " .. L.HubGap(aspect))
@@ -45,7 +45,7 @@ for _, screen in ipairs(SCREENS) do
 				if case[2] == "free" then
 					local place = L.CrestPlace(aspect, name, bars)
 					local top = L.Place(name, "medallions", aspect, "actionbars.bar1").y + select(2, L.ActionBarFootprint(aspect, "actionbars.bar1", "medallions"))
-					assert(place.y + (L.MEDALLIONS_HUB_GAP - L.MEDALLIONS_RING) / 2 >= top, label .. ": the Minimal ring stands clear above the bars")
+					assert(place.y + (L.MEDALLIONS_HUB_GAP - L.MEDALLIONS_RING) / 2 >= top, label .. ": the smaller ring stands clear above the bars")
 					assert(fullLift > 0 and L.CrestLift("unitframes.castbar.player") == fullLift, label .. ": the column lifts as for a full Free crest")
 				end
 				checked = checked + 1
@@ -55,5 +55,5 @@ for _, screen in ipairs(SCREENS) do
 	end
 	C.Logout(env)
 end
-assert(checked == #SCREENS * 2 * 3 * 3, "every screen, arrangement, role and look is checked")
+assert(checked == #SCREENS * 2 * 3 * 5, "every screen, arrangement, role and look is checked")
 print("layout crest look ok")

@@ -106,7 +106,6 @@ do
 	assert(size == 26, "the preview uses the new size, got " .. tostring(size))
 
 	preview:Hide()
-	preview:GetScript("OnHide")(preview)
 	assert(#pool.active == 0, "hiding the preview clears its numbers")
 	assert(env._errors[1] == nil, tostring(env._errors[1]))
 end

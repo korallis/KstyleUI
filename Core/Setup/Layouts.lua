@@ -823,16 +823,23 @@ function Layouts.CrestFree(saved)
 	return ns.Store.Module("Crest").placement == "free" and saved.crest ~= false and Layouts.SlabJoined(saved)
 end
 
+local COMPACT = { minimal = true, light = true }
+
 function Layouts.CrestLook(saved)
 	local loaded = ns.Store.IsLoaded()
 	saved = saved or loaded and ns.Store.Module("ActionBars") or {}
 	if saved.crest == false then return "off" end
-	if loaded and ns.Store.Defaults("Crest") and ns.Store.Module("Crest").look == "minimal" then return "minimal" end
+	local look = loaded and ns.Store.Defaults("Crest") and ns.Store.Module("Crest").look
+	if COMPACT[look] then return look end
 	return "full"
 end
 
+function Layouts.CrestCompact(look)
+	return COMPACT[look] == true
+end
+
 function Layouts.CrestScale(saved)
-	return Layouts.CrestLook(saved) == "minimal" and Layouts.CREST_MINIMAL or 1
+	return COMPACT[Layouts.CrestLook(saved)] and Layouts.CREST_MINIMAL or 1
 end
 
 function Layouts.CrestSide(saved)
@@ -1413,7 +1420,6 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 end
 
 local DOCK_BAND, dockReach, dockHang = 15, 0, 0
-local barClock = false
 local hangLift, hangFrom, hangQueued = 0, 0, false
 Layouts.DOCK_DROP = 15
 local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
@@ -1437,15 +1443,39 @@ function Layouts.DockHang()
 	return dockHang
 end
 
-function Layouts.BarClock()
-	return barClock
+do
+	local barClock, announced = false, false
+	local function Announce()
+		if barClock == announced then return end
+		announced = barClock
+		ns.Callbacks.Fire("BarClockChanged", barClock)
+	end
+
+	function Layouts.BarClock()
+		return announced
+	end
+
+	function Layouts.SetBarClock(onBar)
+		onBar = onBar == true
+		if onBar == barClock then return end
+		barClock = onBar
+		ns.Callbacks.Settle(Announce, Announce, "state")
+	end
 end
 
-function Layouts.SetBarClock(onBar)
-	onBar = onBar == true
-	if onBar == barClock then return end
-	barClock = onBar
-	ns.Callbacks.Fire("BarClockChanged", onBar)
+do
+	local trayFramed = false
+
+	function Layouts.TrayFramed()
+		return trayFramed
+	end
+
+	function Layouts.SetTrayFramed(framed)
+		framed = framed == true
+		if framed == trayFramed then return end
+		trayFramed = framed
+		ns.Callbacks.Fire("TrayChanged", framed)
+	end
 end
 
 local function Rehang()
@@ -1462,11 +1492,14 @@ end
 function Layouts.SetDockHang(units)
 	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
 	local name = ns.Layout.Setting("preset")
-	if not hangQueued and Layouts.IsOwn(name) then
+	local rehang = not hangQueued and Layouts.IsOwn(name)
+	if rehang then
 		hangQueued, hangFrom = true, OWN_KIT.LineLift(name)
-		C_Timer.After(0, Rehang)
 	end
 	dockHang = units
+	if rehang then
+		ns.Callbacks.Settle(Rehang, Rehang, "layout")
+	end
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
