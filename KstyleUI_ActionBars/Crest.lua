@@ -337,7 +337,7 @@ local function Laid()
 end
 
 local function Light()
-	return Shown() and ns.Slab.Flat()
+	return Shown() and ns.Slab.Light()
 end
 
 local function Pieces()
