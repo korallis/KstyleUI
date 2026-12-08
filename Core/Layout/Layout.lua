@@ -1681,6 +1681,14 @@ function Layout.SavedField(key, field, style)
 	end
 end
 
+function Layout.SavedScale(key, base)
+	local style, layouts = Style()
+	local over = style and layouts.Style(Layout.Setting("preset"), key, style)
+	local entry = Entry(over and style .. ":" .. key or key)
+	local saved = entry and entry.scale ~= nil and CHECK.scale({ key = key, opts = { scalable = true } }, entry.scale, false)
+	return saved or over and over.scale or base
+end
+
 function Layout.Preview(key, left, bottom, w, h, scale)
 	local el = elements[key]
 	local frame = el.frame

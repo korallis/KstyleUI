@@ -35,8 +35,22 @@ local CONFIG = [[
 
 local kinds = setmetatable({}, { __mode = "k" })
 
+local KEYS = { party = "groupframes.party", raid = "groupframes.raid" }
+Headers.KEYS = KEYS
+
+local function GridScale(kind)
+	local holder = Headers.holders[kind]
+	if holder and ns.Frames.running then
+		return K.Widgets.ScaleFactor(holder)
+	end
+	local layouts = K.Setup and K.Setup.Layouts
+	local base = kind == "party" and layouts and layouts.PartyScale() or 1
+	return K.Layout.SavedScale(KEYS[kind], base)
+end
+
 local function Px(kind, units)
-	return K.Widgets.Snap(Headers.holders[kind] or K.Scale.Root(), units)
+	local scale = GridScale(kind)
+	return K.Scale.Snap(units * scale) / scale
 end
 
 local function OnGrid(kind, s)
