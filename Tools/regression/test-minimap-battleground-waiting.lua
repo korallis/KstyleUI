@@ -1,4 +1,4 @@
--- test-minimap-battleground-waiting.lua: in Birg, while combat or Layout Mode holds back the battleground column's work, what Blizzard changes keeps Blizzard's look until the wait ends (a carrier bar Blizzard updates is not repainted, and a capture bar opened meanwhile has no art faded and no backing); when combat ends or Layout Mode closes both take Birg's look, a carrier update alone in combat included, with no protected call in combat.
+-- test-minimap-battleground-waiting.lua: in Birg, while combat or Layout Mode holds back the battleground column's work, what Blizzard changes keeps Blizzard's look until the wait ends (a carrier bar Blizzard updates is not repainted, and a capture bar opened meanwhile has no art faded and no backing); when combat ends or Layout Mode closes both take Birg's look, a carrier update alone in combat included, with no protected call in combat; and a carrier Blizzard first shows during a wait keeps Blizzard's look, with no backing of KstyleUI's, until the wait ends.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
@@ -50,6 +50,27 @@ env.SetCombat(false)
 env.RunTimers()
 assert(#blocked == 0, "a protected call after a carrier update alone in combat: " .. tostring(blocked[1]))
 Checks.Styled(env, K, blizzard, "a carrier update alone in combat, once combat ends")
+
+-- Shown(i, what): carrier i (and its pet) first shown during a wait keeps Blizzard's look and gets no backing.
+local function Shown(i, what)
+	Battleground.Flag(env, i, true)
+	for _, name in ipairs({ "ArenaEnemyMatchFrame" .. i, "ArenaEnemyMatchFrame" .. i .. "PetFrame" }) do
+		Checks.PlainUnit(env, K, blizzard, name, what)
+		assert(not Checks.Backing(env, env[name], blizzard), what .. ": " .. name .. " got a backing during the wait")
+	end
+end
+env.SetCombat(true)
+Shown(3, "carrier 3 first shown in combat")
+env.SetCombat(false)
+env.RunTimers()
+assert(#blocked == 0, "a protected call after carrier 3 showed in combat: " .. tostring(blocked[1]))
+Checks.Styled(env, K, blizzard, "carrier 3 once combat ends")
+Checks.Valid(Checks.Backing(env, env.ArenaEnemyMatchFrame3, blizzard), "carrier 3, dressed once combat ends")
+assert(K.Layout.Enter(), "Layout Mode opens again")
+Shown(4, "carrier 4 first shown in Layout Mode")
+K.Layout.Exit(true)
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "carrier 4 once Layout Mode closes")
 Untouched("the waits")
 Checks.NoErrors(env, K, "the waits")
 print("minimap battleground waiting ok: Blizzard's changes wait in Blizzard's look and take Birg's when combat ends or Layout Mode closes")

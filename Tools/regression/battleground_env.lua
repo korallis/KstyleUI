@@ -277,6 +277,13 @@ local function CaptureSetup(self, info)
 	self.Spark:SetPoint("CENTER", self, "LEFT", position, 0)
 end
 
+-- OnReset as UIWidgetBaseTemplateMixin has it (Blizzard_UIWidgetTemplateBase.lua:305-309): the widget hides and
+-- drops its points; the effects it also clears (ClearEffects) are none here.
+local function CaptureReset(self)
+	self:Hide()
+	self:ClearAllPoints()
+end
+
 local function CaptureBar(e, container)
 	local widget = e.CreateFrame("Frame", nil, container)
 	widget:SetSize(196, 26)
@@ -289,6 +296,7 @@ local function CaptureBar(e, container)
 		e._captureAlpha[row[1]] = region:GetAlpha()
 	end
 	widget.Setup = CaptureSetup
+	widget.OnReset = CaptureReset
 	return widget
 end
 
@@ -325,9 +333,9 @@ function Battleground.WidgetRow(e, column)
 end
 
 -- Capture(env, widgetID, value): UPDATE_UI_WIDGET for a capture bar under the minimap, as Blizzard's container handles it
--- (Blizzard_UIWidgetManager.lua:46-55): value (0 to 100) shows or updates the bar, nil takes it away and gives its frame
--- back to the row's pool, hidden, for the next capture bar to reuse, as RemoveWidget and the pool's reset do (:404-426,
--- Blizzard_UIWidgetTemplateBase.lua:305-309).
+-- (Blizzard_UIWidgetManager.lua:46-55): value (0 to 100) shows or updates the bar, nil takes it away: RemoveWidget
+-- releases the frame to the row's pool, whose reset runs the widget's OnReset and then detaches it with SetParent(nil),
+-- and ProcessWidget parents a reused frame to the row again (:404-434, Blizzard_UIWidgetTemplateBase.lua:305-309).
 function Battleground.Capture(e, widgetID, value)
 	local was = e._secure
 	e._secure = true
@@ -335,8 +343,8 @@ function Battleground.Capture(e, widgetID, value)
 	if value == nil then
 		local widget = container.widgetFrames[widgetID]
 		if widget then
-			widget:Hide()
-			widget:ClearAllPoints()
+			widget:OnReset()
+			widget:SetParent(nil)
 			container.widgetFrames[widgetID] = nil
 			container._pool[#container._pool + 1] = widget
 		end

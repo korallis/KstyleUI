@@ -1,4 +1,4 @@
--- test-minimap-battleground-leaving.lua: Birg's look on Blizzard's battleground column stops the moment the player no longer wants it, before the hand-back can run: with DPS picked in combat, or the Minimap module turned off while Layout Mode is open, Blizzard's carrier updates and a new capture bar run none of KstyleUI's work (no K.Call, no art faded, no backing), and the hand-back when combat ends or Layout Mode closes gives back what Blizzard set meanwhile (a carrier locked grey) and leaves the new bar plain.
+-- test-minimap-battleground-leaving.lua: Birg's look on Blizzard's battleground column stops the moment the player no longer wants it, before the hand-back can run: with DPS picked in combat, or the Minimap module turned off while Layout Mode is open, Blizzard's carrier updates and a new capture bar run none of KstyleUI's work (no K.Call, no art faded, no backing), and the hand-back when combat ends or Layout Mode closes gives back what Blizzard set meanwhile (a carrier locked grey) and leaves the new bar plain; a carrier first shown with the module off in Layout Mode keeps Blizzard's look; and the Minimap module turned off in combat after Blizzard's update asked for the pass at combat's end styles nothing at that pass, not a capture bar shown meanwhile either.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -52,9 +52,38 @@ K.Modules.Disable("Minimap")
 env.RunTimers()
 assert(not K.Modules.IsRunning("Minimap"), "the Minimap module is off")
 bar = Stopped(12, "Minimap off with Layout Mode open")
+Battleground.Flag(env, 5, true)
+for _, name in ipairs({ "ArenaEnemyMatchFrame5", "ArenaEnemyMatchFrame5PetFrame" }) do
+	Checks.PlainUnit(env, K, blizzard, name, "first shown with Minimap off and Layout Mode open")
+	assert(not Checks.Backing(env, env[name], blizzard), "first shown with Minimap off and Layout Mode open: " .. name .. " got a backing")
+end
 K.Layout.Exit(true)
 env.RunTimers()
 HandedBack(bar, "Minimap off once Layout Mode closes")
+
+K.Modules.Enable("Minimap")
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "the Minimap module on again")
+env.SetCombat(true)
+Battleground.Update(env, 1)
+assert(K.Modules.Disable("Minimap"), "the Minimap module turns off in combat")
+Battleground.Capture(env, 17, 50)
+local fresh = env.UIWidgetBelowMinimapContainerFrame.widgetFrames[17]
+local art, fades = fresh.BarBackground, 0
+local own, setAlpha = rawget(art, "SetAlpha"), art.SetAlpha
+art.SetAlpha = function(self, alpha)
+	if alpha == 0 and not env._secure then fades = fades + 1 end
+	return setAlpha(self, alpha)
+end
+env.SetCombat(false)
+env.RunTimers()
+art.SetAlpha = own
+assert(not K.Modules.IsRunning("Minimap"), "the Minimap module stopped once combat ended")
+assert(fades == 0, "Minimap turned off in combat: the pass at combat's end faded a capture bar " .. fades .. " times")
+assert(not Checks.Backing(env, fresh, blizzard), "Minimap turned off in combat: the pass at combat's end made a backing for a capture bar")
+Checks.AtBlizzard(env, "Minimap turned off in combat, once combat ends")
+Checks.Plain(env, K, blizzard, "Minimap turned off in combat, once combat ends")
+Checks.CapturePlain(env, blizzard, "Minimap turned off in combat, once combat ends")
 Untouched("leaving Birg's look")
 Checks.NoErrors(env, K, "leaving Birg's look")
 print("minimap battleground leaving ok: no work once Birg's look is unwanted, and the hand-back gives back what Blizzard set")

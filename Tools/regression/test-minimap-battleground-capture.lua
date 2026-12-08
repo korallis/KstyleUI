@@ -1,4 +1,4 @@
--- test-minimap-battleground-capture.lua: in the Birg layout a capture bar alone in Blizzard's battleground column (no flag taken) has Blizzard's frame art faded over a backing of Birg's and its fills in the zone's colours, through Blizzard's updates, a second bar and a bar reusing a pooled frame; leaving Birg or the Minimap module off hands back Blizzard's look, pooled frames included, and picking Birg again dresses the bars again.
+-- test-minimap-battleground-capture.lua: in the Birg layout a capture bar alone in Blizzard's battleground column (no flag taken) has Blizzard's frame art faded over a backing of Birg's and its fills in the zone's colours, through Blizzard's updates, a second bar and a bar reusing a pooled frame; leaving Birg or the Minimap module off hands back Blizzard's look, and picking Birg again dresses the bars again. The field guard sees a field KstyleUI adds to a capture bar or replaces on it. -pool covers releases and reuse during a wait.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -15,9 +15,13 @@ local planted = Checks.CaptureBars(env)[1]
 planted.addonWritesHere = true
 assert(not pcall(Untouched, "a planted field"), "positive control: the guard misses a field written on a capture bar")
 planted.addonWritesHere = nil
+local setup = planted.Setup
+planted.Setup = function(...) return setup(...) end
+assert(not pcall(Untouched, "a replaced field"), "positive control: the guard misses a field replaced on a capture bar")
+planted.Setup = setup
 
--- Blizzard's updates set the bar's atlases again; a second bar shows later; a bar taken away gives its frame to the
--- pool, dressed, and the next bar reuses it.
+-- Blizzard's updates set the bar's atlases again; a second bar shows later; a bar taken away goes back to the pool in
+-- Blizzard's look, and the next bar reuses its frame and takes Birg's look again.
 Battleground.Capture(env, 7, 80)
 Checks.CaptureStyled(env, blizzard, "after Blizzard updates the capture bar")
 Battleground.Capture(env, 9, 30)

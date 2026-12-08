@@ -146,43 +146,58 @@ local function Behind(backing, unit)
 	return mine < theirs or mine == theirs and backing:GetFrameLevel() < unit:GetFrameLevel()
 end
 
-local function Styled(env, K, blizzard, what)
+-- StyledUnit and PlainUnit: Birg's look, or Blizzard's, on one carrier or pet.
+local function StyledUnit(env, K, blizzard, name, what)
 	local Tokens, Widgets = K.Tokens, K.Widgets
+	local unit = env[name]
+	for _, piece in ipairs(BLIZZARD_ART) do
+		local art = env[name .. piece]
+		if art then assert(art:GetAlpha() == 0, what .. ": " .. name .. piece .. " still draws Blizzard's art") end
+	end
+	for _, bar in ipairs({ "HealthBar", "ManaBar" }) do
+		assert(env[name .. bar]:GetStatusBarTexture():GetTexture() == (Tokens.Texture("barFlat")), what .. ": " .. name .. bar .. " keeps Blizzard's bar")
+	end
+	local class = CLASSES[unit.unit]
+	local health = class and { K.Theme.ClassColor(class) } or { 0, 1, 0 }
+	Colour(env[name .. "HealthBar"], health, what .. ": " .. name .. "'s health")
+	Colour(env[name .. "ManaBar"], { Tokens.Color("hudMana") }, what .. ": " .. name .. "'s mana")
+	local path, _, flags = env[name .. "Name"]:GetFont()
+	assert(path == Widgets.LabelFace() and tostring(flags):find("OUTLINE"), what .. ": " .. name .. "Name is not in the thin-line face: " .. tostring(path) .. " " .. tostring(flags))
+	local backing = Backing(env, unit, blizzard)
+	assert(backing and backing:IsShown() and Behind(backing, unit), what .. ": " .. name .. " has no backing behind it")
+end
+
+local function PlainUnit(env, K, blizzard, name, what)
+	for _, piece in ipairs(BLIZZARD_ART) do
+		local art = env[name .. piece]
+		if art then assert(art:GetAlpha() == env._artAlpha[name .. piece], what .. ": " .. name .. piece .. " stays faded") end
+	end
+	for _, bar in ipairs({ "HealthBar", "ManaBar" }) do
+		assert(env[name .. bar]:GetStatusBarTexture():GetTexture() == Battleground.BAR, what .. ": " .. name .. bar .. " keeps the kit's bar")
+	end
+	Colour(env[name .. "HealthBar"], { 0, 1, 0 }, what .. ": " .. name .. "'s health")
+	Colour(env[name .. "ManaBar"], { 0, 0, 1 }, what .. ": " .. name .. "'s mana")
+	local path, size, flags = env[name .. "Name"]:GetFont()
+	assert(path == Battleground.FONT[1] and size == Battleground.FONT[2] and flags == Battleground.FONT[3], what .. ": " .. name .. "Name keeps the thin-line face")
+	local backing = Backing(env, env[name], blizzard)
+	assert(not (backing and backing:IsShown()), what .. ": " .. name .. " keeps its backing")
+end
+
+-- Styled: Birg's look on every carrier and pet that shows, and Blizzard's on every one that does not, since KstyleUI
+-- dresses only what shows. Plain: Blizzard's look on all of them.
+local function Styled(env, K, blizzard, what)
 	for _, name in ipairs(Units(env)) do
-		local unit = env[name]
-		for _, piece in ipairs(BLIZZARD_ART) do
-			local art = env[name .. piece]
-			if art then assert(art:GetAlpha() == 0, what .. ": " .. name .. piece .. " still draws Blizzard's art") end
+		if env[name]:IsShown() then
+			StyledUnit(env, K, blizzard, name, what)
+		else
+			PlainUnit(env, K, blizzard, name, what)
 		end
-		for _, bar in ipairs({ "HealthBar", "ManaBar" }) do
-			assert(env[name .. bar]:GetStatusBarTexture():GetTexture() == (Tokens.Texture("barFlat")), what .. ": " .. name .. bar .. " keeps Blizzard's bar")
-		end
-		local class = CLASSES[unit.unit]
-		local health = class and { K.Theme.ClassColor(class) } or { 0, 1, 0 }
-		Colour(env[name .. "HealthBar"], health, what .. ": " .. name .. "'s health")
-		Colour(env[name .. "ManaBar"], { Tokens.Color("hudMana") }, what .. ": " .. name .. "'s mana")
-		local path, _, flags = env[name .. "Name"]:GetFont()
-		assert(path == Widgets.LabelFace() and tostring(flags):find("OUTLINE"), what .. ": " .. name .. "Name is not in the thin-line face: " .. tostring(path) .. " " .. tostring(flags))
-		local backing = Backing(env, unit, blizzard)
-		assert(backing and backing:IsShown() and Behind(backing, unit), what .. ": " .. name .. " has no backing behind it")
 	end
 end
 
 local function Plain(env, K, blizzard, what)
 	for _, name in ipairs(Units(env)) do
-		for _, piece in ipairs(BLIZZARD_ART) do
-			local art = env[name .. piece]
-			if art then assert(art:GetAlpha() == env._artAlpha[name .. piece], what .. ": " .. name .. piece .. " stays faded") end
-		end
-		for _, bar in ipairs({ "HealthBar", "ManaBar" }) do
-			assert(env[name .. bar]:GetStatusBarTexture():GetTexture() == Battleground.BAR, what .. ": " .. name .. bar .. " keeps the kit's bar")
-		end
-		Colour(env[name .. "HealthBar"], { 0, 1, 0 }, what .. ": " .. name .. "'s health")
-		Colour(env[name .. "ManaBar"], { 0, 0, 1 }, what .. ": " .. name .. "'s mana")
-		local path, size, flags = env[name .. "Name"]:GetFont()
-		assert(path == Battleground.FONT[1] and size == Battleground.FONT[2] and flags == Battleground.FONT[3], what .. ": " .. name .. "Name keeps the thin-line face")
-		local backing = Backing(env, env[name], blizzard)
-		assert(not (backing and backing:IsShown()), what .. ": " .. name .. " keeps its backing")
+		PlainUnit(env, K, blizzard, name, what)
 	end
 end
 
@@ -244,13 +259,14 @@ local function Blizzard(env, K, widgetID)
 	return env.UIWidgetBelowMinimapContainerFrame.widgetFrames[widgetID], calls
 end
 
--- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI writes no field on them but the hooksecurefunc
--- wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor and SetStatusBarTexture on
--- the carriers' bars, ProcessWidget on the widget row. lockColor on a carrier's bars is Blizzard's own field
--- (LockUnitFrame and UnlockUnitFrame, Deprecated_ArenaUI.lua:10-24). The capture bars and their regions count from the end of Blizzard's
--- ProcessWidget that first shows them, before KstyleUI's post-hook runs, and stay counted in the row's pool.
+-- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI neither adds a field to them nor replaces one's value
+-- but for the hooksecurefunc wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor
+-- and SetStatusBarTexture on the carriers' bars, ProcessWidget on the widget row, OnReset on a capture bar. lockColor on
+-- a carrier's bars is Blizzard's own field (LockUnitFrame and UnlockUnitFrame, Deprecated_ArenaUI.lua:10-24). The
+-- capture bars and their regions count from the end of Blizzard's ProcessWidget that first shows them, before
+-- KstyleUI's post-hook runs, and stay counted in the row's pool.
 -- Rebase takes the fields again after the test's own instrumentation (Birg.Protect wraps the protected methods) adds some.
-local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", lockColor = "bar", ProcessWidget = "row" }
+local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", lockColor = "bar", ProcessWidget = "row", OnReset = "capture" }
 
 local function Guard(env)
 	local frames, fields, names = {}, {}, { "RightManagedFrameContainer", "ArenaEnemyFramesContainer", "ArenaEnemyMatchFramesContainer", "UIWidgetBelowMinimapContainerFrame" }
@@ -269,7 +285,7 @@ local function Guard(env)
 		local bars = CaptureBars(env)
 		for _, pooled in ipairs(env.UIWidgetBelowMinimapContainerFrame._pool) do bars[#bars + 1] = pooled end
 		for i, bar in ipairs(bars) do
-			out[#out + 1] = { bar, "capture bar " .. i }
+			out[#out + 1] = { bar, "capture bar " .. i, "capture" }
 			for _, piece in ipairs(Battleground.CAPTURE_ART) do out[#out + 1] = { bar[piece], "capture bar " .. i .. " " .. piece } end
 			for _, piece in ipairs(Battleground.CAPTURE_FILLS) do out[#out + 1] = { bar[piece], "capture bar " .. i .. " " .. piece } end
 		end
@@ -280,11 +296,11 @@ local function Guard(env)
 			object.SetScript = function() error("SetScript on Blizzard's " .. name, 2) end
 		end
 		frames[object] = true
-		local keys = {}
-		for key in pairs(object) do
-			if type(key) ~= "string" or key:sub(1, 1) ~= "_" then keys[key] = true end
+		local values = {}
+		for key, value in pairs(object) do
+			if type(key) ~= "string" or key:sub(1, 1) ~= "_" then values[key] = value end
 		end
-		fields[object] = keys
+		fields[object] = values
 	end
 	local function Rebase()
 		for _, row in ipairs(Objects()) do Take(row[1], row[2]) end
@@ -299,11 +315,12 @@ local function Guard(env)
 	return frames, function(what)
 		for _, row in ipairs(Objects()) do
 			local object, name, kind = row[1], row[2], row[3]
-			local keys = fields[object]
-			if keys then
-				for key in pairs(object) do
+			local values = fields[object]
+			if values then
+				for key, value in pairs(object) do
 					local hooked = kind ~= nil and HOOKED[key] == kind
-					assert(keys[key] or hooked or type(key) == "string" and key:sub(1, 1) == "_", what .. ": KstyleUI wrote " .. tostring(key) .. " on Blizzard's " .. name)
+					local own = type(key) == "string" and key:sub(1, 1) == "_"
+					assert(hooked or own or values[key] == value, what .. ": KstyleUI " .. (values[key] == nil and "wrote " or "replaced ") .. tostring(key) .. " on Blizzard's " .. name)
 				end
 			end
 		end
@@ -349,5 +366,6 @@ Checks.BesideMap = BesideMap
 Checks.Guard, Checks.Prime, Checks.Valid = Guard, Prime, Valid
 Checks.CaptureBars, Checks.CaptureStyled, Checks.CapturePlain = CaptureBars, CaptureStyled, CapturePlain
 Checks.CaptureUntouched, Checks.Blizzard = CaptureUntouched, Blizzard
+Checks.StyledUnit, Checks.PlainUnit, Checks.Units = StyledUnit, PlainUnit, Units
 
 return Checks
