@@ -1,9 +1,16 @@
--- test-actionbars-crest-face.lua: the Crest page's Crest shows. You (the default) keeps the crest's art, glow, class colour, particles and level badge the player's, reads no target and adds no listener; Your target shows a player target's race and class crest, glow, class colour, particles and level ("??" for an unknown level) and follows their level, and falls back to the player's for no target, an NPC or a secret identity until the restriction lifts; it changes in combat with nothing blocked; your level-up still names you while the badge keeps theirs; button procs stay the player's colour; a hidden crest listens to none of it and reads the held target when it shows; back to You the player's face and listeners return.
+-- test-actionbars-crest-face.lua: the Crest page's Crest shows. You (the default) keeps the crest's art, glow, class colour, particles and level badge the player's, reads no target and adds no listener; Your target shows a player target's race and class crest, glow, class colour, particles and level ("??" for an unknown level) and follows their level, and falls back to the player's for no target, an NPC or a secret identity, also once a restriction announced as Activating is enforced, until it lifts; it changes in combat with nothing blocked; it leaves the player's state alone (Stealth's dimmed emblem, a stance mantle's tint, the player's colour for a class-coloured form); your level-up still names you while the badge keeps theirs; button procs stay the player's colour; a hidden crest, or one shown inside a hidden parent or faded over its totems, reads nothing about the target and shows it when it shows; back to You the player's face and listeners return.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local OWNER = "ActionBars.Slab"
 local TARGET_SIDE = { "UNIT_LEVEL", "ADDON_RESTRICTION_STATE_CHANGED" }
 local CREST = "actionbars.crest"
+local RESTRICTION = { Inactive = 0, Activating = 1, Active = 2 }
+local ENCOUNTER, STEALTH, DIM = 1, 30, 0.55
+-- Each class its own colour, so a check that the crest took one class's colour fails on any other's.
+local CLASS_COLORS = {
+	SHAMAN = { r = 0, g = 0.44, b = 0.87 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 }, ROGUE = { r = 1, g = 0.96, b = 0.41 },
+	DRUID = { r = 1, g = 0.49, b = 0.04 }, PALADIN = { r = 0.96, g = 0.55, b = 0.73 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+}
 
 local function Player()
 	return { race = "Dwarf", class = "SHAMAN", sex = 2, level = 60 }
@@ -13,11 +20,28 @@ local function Mage(level)
 	return { race = "Human", class = "MAGE", sex = 3, level = level or 23 }
 end
 
--- New() -> a dwarf shaman at level 60 under Medallions, with each unit's answers in env._units and OWNER's live
+-- Totemic(env): the shaman has a totem to drop, so the totems sit on the crest in secure frames.
+local function Totemic(e)
+	e.C_ActionBar.GetMultiCastBarIndex = function() return 12 end
+	e.GetMultiCastTotemSpells = function(slot) return slot == 1 and 3599 or nil end
+	e.GetTotemInfo = function() return false, "", 0, 0, 0 end
+	e.GetTotemDuration = function() return { start = 0, finish = 0 } end
+	e.CreateFrame("Frame", "MultiCastActionBarFrame", e.UIParent)
+end
+
+-- New(player, setup) -> the player (a dwarf shaman at level 60 by default) under Medallions, in the form env._form
+-- names, with CLASS_COLORS, setup(env) run before the addon loads, each unit's answers in env._units and OWNER's live
 -- registrations in env._live, as K.Events holds them.
-local function New()
-	local env, K, ns = AB.New({ class = "SHAMAN" })
-	env._units = { player = Player() }
+local function New(player, setup)
+	player = player or Player()
+	local env, K, ns = AB.New({ class = player.class, setup = function(e)
+		e.RAID_CLASS_COLORS = CLASS_COLORS
+		e.GetShapeshiftFormID = function() return e._form or 0 end
+		if setup then setup(e) end
+	end })
+	env._units = { player = player }
+	env.Enum = env.Enum or {}
+	env.Enum.AddOnRestrictionState = RESTRICTION
 	AB.Units(env, env._units)
 	env.C_Secrets = env.C_Secrets or {}
 	env.C_Secrets.ShouldUnitIdentityBeSecret = function(unit) return env._hidden == unit end
@@ -46,7 +70,8 @@ local function New()
 	return env, K, ns
 end
 
--- Count(K) -> calls, counting each KstyleUI.Medallions.Crest and Identity call from now on.
+-- Count(K) -> calls, counting from now on each KstyleUI.Medallions.Crest call and each Identity call for the target
+-- (the player's own crest reads the player's identity).
 local function Count(K)
 	local calls = { crest = 0, identity = 0 }
 	local medallions = K.Medallions
@@ -55,9 +80,9 @@ local function Count(K)
 		calls.crest = calls.crest + 1
 		return crest(...)
 	end
-	medallions.Identity = function(...)
-		calls.identity = calls.identity + 1
-		return identity(...)
+	medallions.Identity = function(unit, ...)
+		if unit == "target" then calls.identity = calls.identity + 1 end
+		return identity(unit, ...)
 	end
 	return calls
 end
@@ -72,16 +97,39 @@ local function Near(r, g, b, wr, wg, wb)
 	return math.abs(r - wr) < 1e-6 and math.abs(g - wg) < 1e-6 and math.abs(b - wb) < 1e-6
 end
 
--- Face(K, ns, race, class, level, what) asserts the hub wears that race and class's crest and glow, the class colour on
--- every tinted region, the class's particles and the level on the badge.
-local function Face(K, ns, race, class, level, what)
+-- Restrict(env, on) moves the target's identity restriction in the client's order (RestrictedActionsDocumentation.lua at
+-- the pinned commit): turning on, ADDON_RESTRICTION_STATE_CHANGED fires with Activating while identity still reads
+-- plain, and the restriction is enforced once dispatch ends; turning off, identity is plain again before the event
+-- fires with Inactive. Then the next frame runs.
+local function Restrict(env, on)
+	if on then
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", ENCOUNTER, RESTRICTION.Activating)
+		env._hidden = "target"
+	else
+		env._hidden = nil
+		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", ENCOUNTER, RESTRICTION.Inactive)
+	end
+	env.RunTimers()
+end
+
+local function Form(env, form)
+	env._form = form
+	env.FireEvent("UPDATE_SHAPESHIFT_FORM")
+	env.RunTimers()
+end
+
+-- Face(K, ns, race, class, level, what, owned) asserts the hub wears that race and class's crest and glow, the class
+-- colour on every tinted region but those named in owned (a stance mantle's), the class's particles and the level on the
+-- badge.
+local function Face(K, ns, race, class, level, what, owned)
+	owned = owned or {}
 	local hub = ns.Slab.hub
 	local art = K.MedallionAssets.crests[race][class]
 	assert(hub.crestPath == art.crest and hub.crest:GetTexture() == art.crest, what .. ": the crest is the " .. race .. " " .. class .. "'s")
 	assert(hub.bloom:GetTexture() == art.glow, what .. ": the bloom is the " .. race .. " " .. class .. "'s glow")
 	local r, g, b = K.Theme.ClassColor(class)
 	for name, region in pairs({ glow = hub.glow, glyphs = hub.glyphs, runes = hub.runes, shock = hub.shock, wave = hub.wave, flash = hub.flash }) do
-		assert(Near(r, g, b, region:GetVertexColor()), what .. ": the " .. name .. " takes the " .. class .. " colour")
+		assert(owned[name] or Near(r, g, b, region:GetVertexColor()), what .. ": the " .. name .. " takes the " .. class .. " colour")
 	end
 	for _, sweep in ipairs(ns.Slab.frame.sweeps) do
 		assert(Near(r, g, b, sweep:GetVertexColor()), what .. ": the slab's sweeps take the " .. class .. " colour")
@@ -179,13 +227,14 @@ do
 	env._hidden = "target"
 	Hold(env, Mage())
 	Own(K, ns, "the target's identity secret")
-	env._hidden = nil
-	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	Restrict(env, false)
 	Face(K, ns, "Human", "MAGE", "23", "the restriction lifted")
-	env._hidden = "target"
-	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
-	Own(K, ns, "the restriction back")
-	env._hidden = nil
+	Restrict(env, true)
+	Own(K, ns, "the restriction enforced after its Activating event")
+	Hold(env, Mage(30))
+	Own(K, ns, "a new target under the restriction")
+	Restrict(env, false)
+	Face(K, ns, "Human", "MAGE", "30", "the restriction lifted again")
 	env._units.target = { race = "Human", class = "MAGE", sex = 3, level = 23, player = env.Secret(true) }
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	Own(K, ns, "a secret answer to whether the target is a player")
@@ -193,6 +242,45 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	Own(K, ns, "a secret class")
 	Clean(env, K, "secret identity")
+end
+
+-- Your target follows only what the target drives: Stealth's dimmed emblem and violet glyphs stay, and a form whose
+-- mantle wears the class colour wears the player's, while the crest, glow and colour follow a player target.
+do
+	local env, K, ns = New({ race = "Human", class = "ROGUE", sex = 2, level = 60 })
+	K.Options.Write("Crest", "face", "target")
+	local hub, rogue, mage = ns.Slab.hub, { K.Theme.ClassColor("ROGUE") }, { K.Theme.ClassColor("MAGE") }
+	local violet = { K.Tokens.Color("schoolShadow") }
+	local function Stealthed(what)
+		assert(math.abs(hub.crest:GetAlpha() - DIM) < 1e-6, what .. ": the emblem stays dimmed, not " .. hub.crest:GetAlpha())
+		assert(Near(violet[1], violet[2], violet[3], hub.runes:GetVertexColor()), what .. ": the glyphs stay violet")
+	end
+	Form(env, STEALTH)
+	Stealthed("Stealth")
+	Hold(env, Mage())
+	Face(K, ns, "Human", "MAGE", "23", "a mage targeted in Stealth", { runes = true })
+	Stealthed("a mage targeted in Stealth")
+	Hold(env, nil)
+	Stealthed("the target dropped in Stealth")
+	Hold(env, Mage())
+	Form(env, 0)
+	assert(hub.crest:GetAlpha() == 1, "out of Stealth the emblem is full again")
+	assert(Near(mage[1], mage[2], mage[3], hub.runes:GetVertexColor()), "out of Stealth the glyphs take the target's colour")
+	Hold(env, nil)
+	assert(Near(rogue[1], rogue[2], rogue[3], hub.runes:GetVertexColor()), "with no target the glyphs take the rogue's colour")
+	Clean(env, K, "Stealth")
+
+	local denv, DK, dns = New({ race = "NightElf", class = "DRUID", sex = 2, level = 60 })
+	DK.Options.Write("Crest", "face", "target")
+	local druid, runes = { DK.Theme.ClassColor("DRUID") }, dns.Slab.hub.runes
+	Form(denv, 31)
+	Hold(denv, Mage())
+	Face(DK, dns, "Human", "MAGE", "23", "a mage targeted in a form whose mantle wears the class colour", { runes = true })
+	assert(Near(druid[1], druid[2], druid[3], runes:GetVertexColor()), "that mantle keeps the druid's colour, not the target's")
+	Form(denv, 0)
+	Form(denv, 31)
+	assert(Near(druid[1], druid[2], druid[3], runes:GetVertexColor()), "taking that form with a mage held wears the druid's colour")
+	Clean(denv, DK, "a class-coloured mantle")
 end
 
 -- In combat the face changes with the target, through the hub's own regions only.
@@ -267,6 +355,67 @@ do
 	Face(K, ns, "Human", "MAGE", "23", "the crest shown by its target")
 	Listens(env, "the Crest element shown")
 	Clean(env, K, "the Crest element's Shown rule")
+end
+
+-- With bar 2 off and the crest shown only in combat, out of combat the hub is shown inside a hidden element: picking
+-- Your target and a level-up read nothing about the held target; combat shows the crest with the target's face.
+do
+	local env, K, ns = New()
+	K.Options.Write("ActionBars", "bar2.enabled", false)
+	env.RunTimers()
+	assert(K.Layout.Set(CREST, "shown", "combat"))
+	env.RunTimers()
+	Hold(env, Mage())
+	local hub = ns.Slab.hub
+	assert(hub:IsShown() and not hub:IsVisible(), "out of combat the hub is shown inside its hidden element")
+	local calls = Count(K)
+	K.Options.Write("Crest", "face", "target")
+	env._units.player.level = 61
+	env.FireEvent("PLAYER_LEVEL_UP", 61)
+	env.RunTimers()
+	assert(calls.identity == 0, "a crest hidden by its element reads no identity when Your target is picked or you level up (" .. calls.identity .. ")")
+	env.SetCombat(true)
+	env.RunTimers()
+	assert(hub:IsVisible(), "combat shows the crest")
+	Face(K, ns, "Human", "MAGE", "23", "combat shows the crest with the held target's face")
+	Clean(env, K, "the Crest element shown in combat")
+end
+
+-- Switched off in combat, the crest fades in place over the shaman's totems and stays faded when switched back on;
+-- when combat ends it shows the face of the target taken while it was faded.
+do
+	local env, K, ns = New(nil, Totemic)
+	K.Options.Write("Crest", "face", "target")
+	local hub = ns.Slab.hub
+	assert(ns.Totems.OnCrest(), "the shaman's totems sit on the crest")
+	env.SetCombat(true)
+	K.Options.Write("ActionBars", "crest", false)
+	assert(hub:IsShown() and hub:GetAlpha() == 0, "switched off in combat, the crest fades in place")
+	local calls = Count(K)
+	Hold(env, Mage())
+	K.Options.Write("ActionBars", "crest", true)
+	env.RunTimers()
+	assert(hub:GetAlpha() == 0 and calls.identity == 0, "switched on in combat it stays faded and reads no identity (" .. calls.identity .. ")")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(hub:IsVisible() and hub:GetAlpha() > 0, "when combat ends the crest shows again")
+	Face(K, ns, "Human", "MAGE", "23", "the crest shown again after combat with the mage held")
+	Clean(env, K, "the crest faded over its totems")
+end
+
+-- With the whole interface hidden the crest reads no identity on a target change, and shows the target when it returns.
+do
+	local env, K, ns = New()
+	K.Options.Write("Crest", "face", "target")
+	local root = K.Scale.Root()
+	root:Hide()
+	local calls = Count(K)
+	Hold(env, Mage())
+	assert(calls.identity == 0, "a crest hidden with the interface reads no identity on a target change (" .. calls.identity .. ")")
+	root:Show()
+	env.RunTimers()
+	Face(K, ns, "Human", "MAGE", "23", "the interface shown again with the mage held")
+	Clean(env, K, "the interface hidden")
 end
 
 -- Back to You: the player's face returns at once, with the target still held, and the target side stops.

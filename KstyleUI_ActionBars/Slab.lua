@@ -540,6 +540,7 @@ local function BuildCrest(hub)
 	crest.pulse = Group(crest)
 	Grow(crest.pulse, 1, PULSE_SCALE, PULSE_RUN)
 	Grow(crest.pulse, 1, 1 / PULSE_SCALE, PULSE_RUN, 2)
+	crest:SetVertexColor(CREST_REST, CREST_REST, CREST_REST, 1)
 	hub.crest = crest
 
 	local bloom = Region(hub, "ARTWORK", 1, nil, true)
@@ -826,8 +827,12 @@ local function Following()
 	return crest ~= nil and crest.face == "target"
 end
 
+local function Seen()
+	return Slab.CrestVisible() and Slab.hub:IsVisible()
+end
+
 local function Face()
-	if not Following() then
+	if not (Following() and Seen()) then
 		return "player", state.class
 	end
 	local medallions, player = K.Medallions, UnitIsPlayer and UnitIsPlayer("target")
@@ -886,12 +891,14 @@ local function Paint(unit, class)
 			region[method](region, crest)
 		end
 	end
-	hub.crest:SetVertexColor(CREST_REST, CREST_REST, CREST_REST, 1)
 	if hub.bloomPath ~= glow then hub.bloom:SetTexture(glow) end
 	hub.crestPath, hub.bloomPath, hub.r, hub.g, hub.b = crest, glow, r, g, b
-	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.runes, hub.shock, hub.wave, hub.flash }
+	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.shock, hub.wave, hub.flash }
 	for _, region in ipairs(hub.tinted) do
 		region:SetVertexColor(r, g, b, region:GetAlpha())
+	end
+	if not ns.SlabGlyphs.Tints() then
+		hub.runes:SetVertexColor(r, g, b, hub.runes:GetAlpha())
 	end
 	for _, sweep in ipairs(Slab.frame.sweeps) do
 		sweep:SetVertexColor(r, g, b, sweep:GetAlpha())
@@ -998,13 +1005,22 @@ local function OnTarget()
 	PaintFace()
 end
 
+local function OnRestriction(_, _, phase)
+	local states = Enum and Enum.AddOnRestrictionState
+	if states and Plain(phase) and phase == states.Activating and C_Timer and C_Timer.After then
+		C_Timer.After(0, PaintFace)
+		return
+	end
+	PaintFace()
+end
+
 local function ListenTarget(live)
 	local follow = live and Following()
 	local listen = live and K.Events.Register or K.Events.Unregister
 	listen(OWNER, "PLAYER_TARGET_CHANGED", follow and OnTarget or Wake)
 	if follow then
 		K.Events.RegisterUnit(OWNER, "UNIT_LEVEL", PaintFace, "target")
-		K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", PaintFace)
+		K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", OnRestriction)
 	else
 		K.Events.Unregister(OWNER, "UNIT_LEVEL")
 		K.Events.Unregister(OWNER, "ADDON_RESTRICTION_STATE_CHANGED")
@@ -1429,15 +1445,15 @@ end
 local function Light(cfg, pinned)
 	local hub = Slab.hub
 	RailLive(Slab.RailFree())
-	local unit, class = Face()
-	Paint(unit, class)
 	SizeCrest(hub)
-	PaintLevel(unit)
 	SizeBadge(hub)
 	if not pinned then
 		Unfaded(hub)
 		hub:Show()
 	end
+	local unit, class = Face()
+	Paint(unit, class)
+	PaintLevel(unit)
 	if K.Effects and K.Effects.Ambient then
 		K.Effects.Ambient("hub", Animate, Yield)
 	end
