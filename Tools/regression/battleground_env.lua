@@ -66,7 +66,8 @@ end
 -- battleground shows ($parentPVPIcon, 40 x 40, LEFT at the frame's RIGHT -12, -10, :248-250; Deprecated_ArenaUI.lua:
 -- 226-233) and a cast bar ($parentCastingBar, 80 x 14, RIGHT at the frame's LEFT -32, -3 from the match container's
 -- OnLoad, lua:64, with showCastbar set from the showArenaEnemyCastbar CVar, lua:60-65, on here; its Icon 16 x 16, RIGHT at the
--- bar's LEFT -5, xml:37-42), and a pet button ($parentPetFrame, 77 x 31) with its own art, hidden name
+-- bar's LEFT -5, xml:37-42, and its BorderShield 42 x 42, LEFT at the bar's LEFT -25, xml:25-29, which an uninterruptible
+-- cast shows, CastingBarFrame.lua:912-914), and a pet button ($parentPetFrame, 77 x 31) with its own art, hidden name
 -- and bars (42 x 4), which its OnLoad moves into the match container (lua:376-385). The container stacks what shows top
 -- down 10 apart, each frame TOPLEFT, a pet 10 in and 15 up (LayoutFrame.lua:277-366), which drops the RIGHT anchor
 -- UpdatePlayer sets first (lua:234, :237) before its Layout run (:242). Region names are globals, as the client makes them; env._artAlpha keeps each
@@ -160,6 +161,10 @@ function Battleground.Carriers(e, column)
 		cast.Icon = cast:CreateTexture(nil, "ARTWORK")
 		cast.Icon:SetSize(16, 16)
 		cast.Icon:SetPoint("RIGHT", cast, "LEFT", -5, 0)
+		cast.BorderShield = cast:CreateTexture(nil, "ARTWORK")
+		cast.BorderShield:SetSize(42, 42)
+		cast.BorderShield:SetPoint("LEFT", cast, "LEFT", -25, 0)
+		cast.BorderShield:Hide()
 		local pet = Unit(e, name .. "PetFrame", match, PET)
 		pet.unit = "arenapet" .. i
 		e[name .. "PetFrameName"]:Hide()
@@ -387,7 +392,7 @@ function Battleground.Tracker(e)
 end
 
 -- Place(env, K) -> left, bottom, right, top: what the column covers now, in HUD root units, read from the frames: the
--- column, and every shown carrier's faction icon and cast bar icon, shown or not, since a cast can show it any time.
+-- column, and every shown carrier's faction icon and cast bar shield, shown or not, since a cast can show it any time.
 function Battleground.Place(e, K)
 	local root, column = K.Scale.Root(), e.RightManagedFrameContainer
 	local k = root:GetEffectiveScale() / e.UIParent:GetEffectiveScale()
@@ -398,7 +403,7 @@ function Battleground.Place(e, K)
 		local name = "ArenaEnemyMatchFrame" .. i
 		if e[name]:IsShown() then
 			right = math.max(right, e[name .. "PVPIcon"]:GetRight())
-			left = math.min(left, e[name .. "CastingBar"].Icon:GetLeft())
+			left = math.min(left, e[name .. "CastingBar"].BorderShield:GetLeft())
 		end
 	end
 	return (left - rootLeft) / k, (bottom - rootBottom) / k, (right - rootLeft) / k, (top - rootBottom) / k

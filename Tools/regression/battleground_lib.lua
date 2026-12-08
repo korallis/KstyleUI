@@ -130,13 +130,18 @@ local function Backing(env, unit, blizzard)
 	end
 end
 
--- Drawn(backing): KstyleUI's backing shows and draws its feathered art (Widgets.Bare's slice), not merely an empty frame.
+-- Drawn(backing): KstyleUI's backing shows and draws its feathered art (Widgets.Bare's slice), not merely an empty frame:
+-- it has shown regions, and every one of them has a valid rect.
 local function Drawn(backing)
 	if not (backing and backing:IsShown()) then return false end
+	local drawn = false
 	for _, region in ipairs(backing._regions) do
-		if region:IsShown() then return true end
+		if region:IsShown() then
+			if not region:IsRectValid() then return false end
+			drawn = true
+		end
 	end
-	return false
+	return drawn
 end
 
 -- The flag carriers' classes, as UnitClass answers for the arena tokens. A pet answers a unit class too, as an NPC

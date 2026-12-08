@@ -1,4 +1,4 @@
--- test-minimap-battleground-edges.lua: with every frame's real rect (the stub's anchored-rect solver, on in battleground_env), the column stands left of the map only where everything it shows lands on the screen: a carrier's faction icon below the screen's bottom edge, a shown carrier's cast bar icon past its left edge (counted from the carrier's own rect before any cast starts, since a cast shows with no re-anchor and a hidden cast bar may have no rect to read, unless Blizzard's cast bars are off), the objective tracker's header riding in the column (drawn or not), and a capture bar that grows in place each leave it at Blizzard's place, while the same moves without them keep it beside the map.
+-- test-minimap-battleground-edges.lua: with every frame's real rect (the stub's anchored-rect solver, on in battleground_env), the column stands left of the map only where everything it shows lands on the screen: a carrier's faction icon below the screen's bottom edge, a shown carrier's cast bar icon past its left edge (counted with Blizzard's interrupt shield, from the carrier's own rect, before any cast starts, since a cast shows with no re-anchor and a hidden cast bar may have no rect to read, unless Blizzard's cast bars are off), the objective tracker's header riding in the column (drawn or not), and a capture bar that grows in place each leave it at Blizzard's place, while the same moves without them keep it beside the map.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -68,7 +68,43 @@ do
 	env.ManageFramePositions()
 	env.RunTimers()
 	Checks.BesideMap(env, K, "the map at x 272 with Blizzard's cast bars off")
+	-- Blizzard's interrupt shield, which an uninterruptible cast shows (CastingBarFrame.lua:912-914; these cast bars ask
+	-- for it, Deprecated_ArenaUI.lua:240), reaches 25 left of the cast bar, 4 past its icon. With the cast bars still off,
+	-- the map moves to where the column's right edge stands 257 from the screen's left, so the icon (255 left of that edge)
+	-- would clear the screen by 2 units and the shield (259) would not; with the cast bars on, the column keeps Blizzard's
+	-- place, and the shield an uninterruptible cast shows stays on the screen.
+	local k = K.Scale.Root():GetEffectiveScale() / env.UIParent:GetEffectiveScale()
+	Move(env, K, 272 + (257 - env.RightManagedFrameContainer:GetRight()) / k, home[2])
+	Checks.BesideMap(env, K, "the map moved for the shield's case, Blizzard's cast bars off")
+	local edge = env.RightManagedFrameContainer:GetRight()
+	assert(edge >= 255 and edge < 259, "the shield's case needs the column's right edge between 255 and 259, not " .. edge)
 	for i = 1, 2 do env["ArenaEnemyMatchFrame" .. i .. "CastingBar"].showCastbar = true end
+	env.ManageFramePositions()
+	env.RunTimers()
+	Checks.AtBlizzard(env, "the map where a cast's icon would clear the screen's left edge but its shield would not")
+	cast:Show()
+	cast.BorderShield:Show()
+	env.RunTimers()
+	assert(cast.Icon:GetLeft() >= 0 and cast.BorderShield:GetLeft() >= 0, "carrier 1's uninterruptible cast left the screen")
+	cast.BorderShield:Hide()
+	cast:Hide()
+	-- In an arena Blizzard shows no faction icon, and the shield reaches 8 below the carrier (42 tall, centred 3 under
+	-- the carrier's middle), 2 past Birg's backing. With the cast bars off, the map moves down to where the lowest carrier
+	-- clears the screen's bottom by 7 units, so its backing does by 1; with them on, the column keeps Blizzard's place.
+	for i = 1, 2 do
+		env["ArenaEnemyMatchFrame" .. i .. "PVPIcon"]:Hide()
+		env["ArenaEnemyMatchFrame" .. i .. "CastingBar"].showCastbar = false
+	end
+	Move(env, K, home[1], home[2])
+	Move(env, K, home[1], home[2] + (7 - env.ArenaEnemyMatchFrame2:GetBottom()) / k)
+	Checks.BesideMap(env, K, "the map moved for the shield's depth, Blizzard's cast bars off")
+	local low = env.ArenaEnemyMatchFrame2:GetBottom()
+	assert(low >= 6 and low < 8, "the shield's depth needs carrier 2's bottom between 6 and 8, not " .. low)
+	for i = 1, 2 do env["ArenaEnemyMatchFrame" .. i .. "CastingBar"].showCastbar = true end
+	env.ManageFramePositions()
+	env.RunTimers()
+	Checks.AtBlizzard(env, "the map where carrier 2 clears the screen's bottom but its cast's shield would not")
+	for i = 1, 2 do env["ArenaEnemyMatchFrame" .. i .. "PVPIcon"]:Show() end
 	Checks.NoErrors(env, K, "the carriers' edges")
 end
 collectgarbage("collect")

@@ -14,7 +14,7 @@ local OWNER = MODULE .. ".Battleground"
 local CALLBACKS = { "SettingChanged", "ProfileChanged", "ScaleChanged", "LayoutChanged", "ThemeChanged" }
 local DOLL_HEIGHT = 75
 local FLAG_REACH = 18
-local CAST_REACH = 133
+local CAST_REACH, CAST_BELOW = 137, 8
 local CARRIERS = 5
 local ART = { "Texture", "Background" }
 local BARS = { "HealthBar", "ManaBar" }
@@ -153,8 +153,8 @@ local function CastFits(names, dx, dy, screenWidth, screenHeight)
 	if not left then
 		return true
 	end
-	local reach = CAST_REACH * k
-	return not Outside(left - reach, bottom, width + reach, height, dx, dy, screenWidth, screenHeight)
+	local reach, below = CAST_REACH * k, CAST_BELOW * k
+	return not Outside(left - reach, bottom - below, width + reach, height + below, dx, dy, screenWidth, screenHeight)
 end
 
 local function Fits(column, right, top)
