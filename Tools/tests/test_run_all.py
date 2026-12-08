@@ -244,9 +244,10 @@ class PortableRunnerTest(unittest.TestCase):
             for text, encoding, reason in (("\ufeffKSTYLEUI_SLOTS=3\r\nJOBS=4\r\n", "utf-8", "has a carriage return; save the file with LF line ends"),
                                            ("KSTYLEUI_SLOTS=3\n", "utf-16", "is not UTF-8 text")):
                 config.write_bytes(text.encode(encoding))
-                with self.subTest(encoding=encoding), self.assertRaises(platform.GateConfigError) as stopped:
-                    platform.GateSettings().get("JOBS")
-                self.assertEqual(str(stopped.exception), "gate config {0} line 1: {1}".format(config, reason))
+                with self.subTest(encoding=encoding):
+                    with self.assertRaises(platform.GateConfigError) as stopped:
+                        platform.GateSettings().get("JOBS")
+                    self.assertEqual(str(stopped.exception), "gate config {0} line 1: {1}".format(config, reason))
         self.assertEqual(warnings.getvalue(), "")
 
     def test_a_carriage_return_anywhere_in_a_gate_config_stops_the_run_that_reads_it(self):
@@ -1122,6 +1123,7 @@ finally:
                 ("a broken link at the default path", {"KSTYLEUI_GATE_CONFIG": None, "HOME": str(home), "USERPROFILE": str(home)},
                  ": cannot read it (")):
             with self.subTest(case=case):
+                shutil.rmtree(self.tmp / "log", ignore_errors=True)
                 result = self.run_all(KSTYLEUI_SLOTS=None, **changes)
                 self.assertNotIn("s3cr3t", result.stdout + result.stderr)
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
