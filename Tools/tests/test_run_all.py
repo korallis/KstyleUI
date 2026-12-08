@@ -233,14 +233,14 @@ class PortableRunnerTest(unittest.TestCase):
         platform = self.runner.runner_platform
         home = self.folder / "home"
         default = home / ".config" / "kstyleui" / "gate.env"
+        default.parent.mkdir(parents=True)
         for environment, unreadable in (({"KSTYLEUI_GATE_CONFIG": str(self.folder / "missing.env")}, self.folder / "missing.env"),
                                         ({"KSTYLEUI_GATE_CONFIG": str(self.folder)}, self.folder), ({}, None), ({}, default)):
-            if unreadable == default:
-                default.parent.mkdir(parents=True)
-                symlink_or_skip(self, default, self.folder / "moved-away.env")
             environment = dict(environment, HOME=str(home), USERPROFILE=str(home))
             with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
                     contextlib.redirect_stderr(io.StringIO()) as warnings:
+                if unreadable == default:
+                    symlink_or_skip(self, default, self.folder / "moved-away.env")
                 if unreadable is None:
                     self.assertEqual(self.counts(platform.GateSettings()), dict.fromkeys(platform.GATE_MINIMUM))
                 else:
@@ -256,7 +256,7 @@ class PortableRunnerTest(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()) as warnings:
             self.assertEqual(self.counts(platform.GateSettings()), dict.fromkeys(platform.GATE_MINIMUM))
         self.assertEqual(warnings.getvalue(), "")
-        default.unlink()
+        default.unlink(missing_ok=True)
         default.mkdir()
         with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}, clear=True):
             with self.assertRaisesRegex(platform.GateConfigError, r"^gate config " + re.escape(str(default)) + r": cannot read it \(.+\)$"):
@@ -1223,7 +1223,6 @@ finally:
         self.timed_tests(1)
         home = self.tmp / "home"
         (home / ".config" / "kstyleui").mkdir(parents=True)
-        symlink_or_skip(self, home / ".config" / "kstyleui" / "gate.env", self.tmp / "moved-away.env")
         files = {"secret.env": "API_TOKEN=synthetic-s3cr3t\nKSTYLEUI_SLOTS=s3cr3t\n", "bom.env": "\ufeffKSTYLEUI_SLOTS=auto\n",
                  "form-feed.env": "KSTYLEUI_SLOTS=1\x0c5\n", "vertical-tab.env": "# a\x0bb\nKSTYLEUI_SLOTS=x\n"}
         for name, text in files.items():
@@ -1244,6 +1243,8 @@ finally:
                 ("a broken link at the default path", {"KSTYLEUI_GATE_CONFIG": None, "HOME": str(home), "USERPROFILE": str(home)},
                  ": cannot read it (")):
             with self.subTest(case=case):
+                if "HOME" in changes:
+                    symlink_or_skip(self, home / ".config" / "kstyleui" / "gate.env", self.tmp / "moved-away.env")
                 shutil.rmtree(self.tmp / "log", ignore_errors=True)
                 result = self.run_all(KSTYLEUI_SLOTS=None, **changes)
                 self.assertNotIn("s3cr3t", result.stdout + result.stderr)

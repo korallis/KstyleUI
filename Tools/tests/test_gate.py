@@ -632,8 +632,8 @@ class GateTest(unittest.TestCase):
                 self.assertIn("No Python found; install Python 3 or set KSTYLEUI_PYTHON.", out)
                 self.assertNotIn("suite ran", out)
                 self.assertNotIn("gate passed", out)
-            symlink_or_skip(self, tools / "python3", Path(folder, "answers"))
             with self.subTest(fallback="python3"):
+                symlink_or_skip(self, tools / "python3", Path(folder, "answers"))
                 code, out = self.fixture_gate(["python"], suite, KSTYLEUI_PYTHON=str(Path(folder, "fails")), **settings)
                 self.assertEqual(code, 0, out)
                 self.assertIn("failed the import check; falling back", out)
@@ -643,22 +643,30 @@ class GateTest(unittest.TestCase):
         # Intent: DC-20261207-18, Codex r6 interrogate and r7: a failed "lua5.1 -v" probe, an empty or unknown answer, and an
         # empty LUA each read as "not PUC Lua 5.1.5", which made the run unbudgeted and skipped the CPU allowance check, so a
         # change that grew the allowance list passed the gate. The lua5.1 stand-in answers the probe as LUA_PROBE says, the
-        # way real PUC Lua 5.1.5 and LuaJIT answer, and runs test files with Python, which reads print() alike.
-        lua = ('#!/usr/bin/env bash\n'
-               'if [ "$1" = -v ]; then\n'
-               '\t[ -z "${LUA_INIT:-}" ] || echo "$LUA_INIT"\n'
-               '\tcase $LUA_PROBE in\n'
-               "\tpuc) printf 'Lua 5.1\\ntrue\\n'; echo 'Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio' >&2 ;;\n"
-               "\tluajit) printf 'LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.\\nLua 5.1\\nfalse\\n' ;;\n"
-               "\tgarbage) echo 'not a version' ;;\n"
-               '\tfails) exit 23 ;;\n'
-               '\tesac\n'
-               '\texit 0\n'
-               'fi\n'
-               'exec "%s" "$@"\n') % sys.executable
+        # way real PUC Lua 5.1.5 and LuaJIT answer, and runs test files with Python, which reads print() alike. run_all.py
+        # finds it with shutil.which, which on Windows looks only for names with a PATHEXT suffix, so there it is a .bat.
+        replies = {"puc": ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio\n"),
+                   "luajit": ("LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.\nLua 5.1\nfalse\n", ""),
+                   "garbage": ("not a version\n", ""), "empty": ("", "")}
+        stand_in = ("import os, subprocess, sys\n"
+                    "if sys.argv[1:2] == ['-v']:\n"
+                    "    if os.environ.get('LUA_INIT'):\n"
+                    "        print(os.environ['LUA_INIT'])\n"
+                    "    if os.environ['LUA_PROBE'] == 'fails':\n"
+                    "        sys.exit(23)\n"
+                    "    out, err = {0!r}[os.environ['LUA_PROBE']]\n"
+                    "    sys.stdout.write(out)\n"
+                    "    sys.stderr.write(err)\n"
+                    "    sys.exit(0)\n"
+                    "sys.exit(subprocess.call([sys.executable, *sys.argv[1:]]))\n").format(replies)
+        if os.name == "nt":
+            launcher = {"bin/lua5.1.bat": '@"{0}" "%~dp0lua_stand_in.py" %*\n'.format(sys.executable)}
+        else:
+            launcher = {"bin/lua5.1": "#!/bin/sh\nexec '{0}' \"$(dirname \"$0\")/lua_stand_in.py\" \"$@\"\n".format(sys.executable)}
         runners = {name: (REPO / name).read_text(encoding="utf-8") for name in (
             "Tools/regression/run_all.py", "Tools/regression/runner_platform.py", "Tools/regression/affected.py")}
-        runners.update({"bin/lua5.1": lua, "Tools/regression/test-x.lua": "print('test-x ran')\n", "Tools/regression/cpu_allowances.tsv": ""})
+        runners.update({"bin/lua_stand_in.py": stand_in, **launcher, "Tools/regression/test-x.lua": "print('test-x ran')\n",
+                        "Tools/regression/cpu_allowances.tsv": ""})
         grown = {"Tools/regression/cpu_allowances.tsv": "test-x.lua 30 LEE-5827\n"}
         step = "run-all.sh test-x.lua"
         # Intent: Codex r8: startup code in LUA_INIT, which PUC Lua 5.1.5 runs before -e and prints from, made the probe
