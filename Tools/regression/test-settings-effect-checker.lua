@@ -280,7 +280,20 @@ local function Faded(value, alpha, width, backed)
 		end
 	end
 end
+-- Timed(r) dresses a holder with a status bar the addon made that counts a duration object down by SetTimerDuration,
+-- as a timer bar does, its fill in red r and no value of its own: the engine fills it.
+local function Timed(r)
+	return function(env, holder)
+		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		bar:SetPoint("CENTER", holder, "CENTER")
+		bar:SetSize(40, 6)
+		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		bar:SetTimerDuration({})
+		bar:SetStatusBarColor(r, 0, 0, 1)
+	end
+end
 local PAIRS = {
+	{ "a timer bar the engine fills, recoloured", Timed(1), Timed(0.5), true },
 	{ "a backed bar with an opaque fill, its value changed", Faded(0.8, 1, 40, true), Faded(0.5, 1, 40, true), true },
 	{ "a backed bar with a transparent fill, its value changed", Faded(0.8, 0, 40, true), Faded(0.5, 0, 40, true), false },
 	{ "a half-full bar with a transparent fill, resized", Faded(0.5, 0, 40), Faded(0.5, 0, 20), false },
