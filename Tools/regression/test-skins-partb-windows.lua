@@ -29,8 +29,10 @@ local FRAMES = {
 
 local HOOKED = {
 	SetAlpha = true, SetVertexColor = true, SetColorTexture = true, Show = true, Hide = true, SetShown = true, SetChecked = true, SetFontObject = true, SetTextColor = true,
-	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true,
+	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true,
 	SetText = true, SetFormattedText = true, SetWidth = true,
+	SetNormalFontObject = true, SetHighlightFontObject = true, SetDisabledFontObject = true,
+	AddButton = true, Layout = true, SetScript = true, Enable = true, Disable = true, SetEnabled = true,
 }
 
 local function Fields(object)
@@ -269,9 +271,11 @@ do
 				end
 			end,
 		}
+		-- InitButtons adds each button again, and AddButton clears its OnEnter and OnLeave (MainMenuFrameTemplates.lua:56-57).
 		function menu.InitButtons()
 			for _, button in ipairs(buttons) do
-				button._scripts.OnEnter, button._scripts.OnLeave = nil, nil
+				button:SetScript("OnEnter", nil)
+				button:SetScript("OnLeave", nil)
 			end
 		end
 		menu:Hide()

@@ -295,7 +295,10 @@ do
 	_G.RENDER_SCENE_LIB = true
 	local Hud = dofile("Tools/render/scenes/hud.lua")
 	-- The crest's combat-entry wave from the bezel (Slab.lua), kept apart from the level-up shock, takes actionbars from 4,913 to 4,914.
-	local limits = { unitframes = 4300, actionbars = 4914, databars = 1400, tooltips = 300 }
+	-- Databars' 21 menu buttons use SecureActionButtonTemplate, so the client answers IsProtected true for them and
+	-- Chrome:DrawSlices prepares their art up front, where combat cannot block it: 189 textures, taking databars from 1,273
+	-- to 1,462. The stub answered IsProtected with nothing until it modelled secure templates.
+	local limits = { unitframes = 4300, actionbars = 4914, databars = 1462, tooltips = 300 }
 	for _, module in ipairs({ "unitframes", "actionbars", "databars", "tooltips" }) do
 		local scene = Hud.Module(module, Hud.Options({ layout = "DPS", class = "ROGUE", applyPreset = true }))
 		local created = count(assert(measured))

@@ -23,21 +23,7 @@ local function Alphabet(text)
 end
 
 local function ModelFamilies(env)
-	function env.CreateFontFamily(name, members)
-		local family = env.CreateFont(name)
-		local byAlphabet = {}
-		for _, member in ipairs(members) do
-			local font = env.CreateFont()
-			font:SetFont(member.file, member.height, member.flags)
-			byAlphabet[member.alphabet] = font
-		end
-		rawset(family, "_members", byAlphabet)
-		rawset(family, "GetFontObjectForAlphabet", function(self, alphabet)
-			return byAlphabet[alphabet] or self
-		end)
-		family:SetFont(byAlphabet.roman:GetFont())
-		return family
-	end
+	env.ModelFontFamilies()
 end
 
 -- Drawn(env, text) -> face, height, flags: what the client draws the text's shown string with. A font SetFont gave the

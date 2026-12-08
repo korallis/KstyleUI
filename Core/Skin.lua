@@ -217,12 +217,16 @@ end
 
 local function OnEnter(frame)
 	local parts = Parts(frame)
-	W().Hover(parts, true)
+	if not parts.callerHover then
+		W().Hover(parts, true)
+	end
 end
 
 local function OnLeave(frame)
 	local parts = Parts(frame)
-	W().Hover(parts, false)
+	if not parts.callerHover then
+		W().Hover(parts, false)
+	end
 end
 
 local function OnState(frame)
@@ -246,7 +250,11 @@ local function HookPointer(frame, parts)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return W().IsSecret(enabled) or enabled ~= false
 end
 
 local function Insets(frame, inset)
@@ -680,6 +688,9 @@ end
 local function Button(button, opts)
 	opts = opts or {}
 	local parts = Parts(button)
+	if opts.hover == false then
+		parts.callerHover = true
+	end
 	if parts.kinds.Button then
 		return parts.backdrop
 	end
@@ -698,7 +709,9 @@ local function Button(button, opts)
 	end
 	parts.Paint, parts.Restyle = PaintButton, Restyle
 	parts.kinds.Button = true
-	HookPointer(button, parts)
+	if not parts.callerHover then
+		HookPointer(button, parts)
+	end
 	button:HookScript("OnMouseDown", function()
 		parts.pressed = true
 		parts:Paint()
