@@ -92,14 +92,14 @@ local alone = Effect.Judge({
 	module = "Crest", resolved = true, label = "Medallions, bar 1 alone", boot = Boot, control = "rail",
 	profile = Medallions({ editBar = "bar1", bar2 = { enabled = false } }), keys = {},
 })
-local K = alone.K
+local aloneK = alone.K
 for _, key in ipairs({ "look", "centrepiece", "show.crestPower", "show.crestRail", "show.crestCooldowns" }) do
-	if Shown(K, "Crest", key) ~= "shown" then Problem(alone, "Crest " .. key .. " is " .. Shown(K, "Crest", key) .. ", not shown") end
+	if Shown(aloneK, "Crest", key) ~= "shown" then Problem(alone, "Crest " .. key .. " is " .. Shown(aloneK, "Crest", key) .. ", not shown") end
 end
 for _, key in ipairs({ "slab", "crest" }) do
-	if Shown(K, "ActionBars", key) ~= "shown" then Problem(alone, "Action Bars " .. key .. " is " .. Shown(K, "ActionBars", key) .. ", not shown") end
+	if Shown(aloneK, "ActionBars", key) ~= "shown" then Problem(alone, "Action Bars " .. key .. " is " .. Shown(aloneK, "ActionBars", key) .. ", not shown") end
 end
-if NoteShown(K) then Problem(alone, "the note to turn on a bar shows while bar 1 is on") end
+if NoteShown(aloneK) then Problem(alone, "the note to turn on a bar shows while bar 1 is on") end
 alone.env, alone.K = nil, nil
 
 -- The real settings window, left open, follows the input style at once. A gamepad hides KstyleUI's bars and crest, so
