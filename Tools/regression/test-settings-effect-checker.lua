@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, or an unnamed frame with no anchor, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, or an unnamed frame with no anchor or what is placed on it, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -187,15 +187,16 @@ local PROBE = "EffectProbe"
 
 -- Probe(filled) -> a boot(saved) for a module whose rows each change one piece: blankSize a label's font, holderOffset
 -- an unnamed holder's place, countdownSize a cooldown's countdown font, fadedSize a text's font, shadeSize the font of
--- a text inside a frame, looseSize an unnamed frame's size and quietSize another cooldown's countdown font. In the
--- empty probe none of them draws: the label holds no text, the holder nothing, the first cooldown was cleared, the text
--- and the frame are at alpha 0, the unnamed frame has no anchor and the other cooldown hides its numbers. filled makes
--- each one draw.
+-- a text inside a frame, looseSize an unnamed frame's size, looseTint that frame's texture, looseText the font of a
+-- text in a child frame laid over it, and quietSize another cooldown's countdown font. In the empty probe none of them
+-- draws: the label holds no text, the holder nothing, the first cooldown was cleared, the text and the frame are at
+-- alpha 0, the unnamed frame has no anchor, so neither it nor anything placed on it gets a rect, and the other cooldown
+-- hides its numbers. filled makes each one draw.
 local function Probe(filled)
 	return function(saved)
 		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
 		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0, countdownSize = 12, fadedSize = 12,
-			shadeSize = 12, looseSize = 20, quietSize = 12 })
+			shadeSize = 12, looseSize = 20, looseTint = 0.5, looseText = 12, quietSize = 12 })
 		K.Options.Register(PROBE, {
 			{ type = "slider", key = "tint", label = "Tint", help = "Box tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "blankSize", label = "Label size", help = "Label font size.", min = 8, max = 30, step = 1 },
@@ -204,6 +205,8 @@ local function Probe(filled)
 			{ type = "slider", key = "fadedSize", label = "Faded size", help = "Faded text size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "shadeSize", label = "Shade size", help = "Shaded text size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "looseSize", label = "Loose size", help = "Loose frame size.", min = 8, max = 30, step = 1 },
+			{ type = "slider", key = "looseTint", label = "Loose tint", help = "Loose frame tint.", min = 0, max = 1, step = 0.1 },
+			{ type = "slider", key = "looseText", label = "Loose text", help = "Loose text size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "quietSize", label = "Quiet size", help = "Quiet countdown size.", min = 8, max = 30, step = 1 },
 		})
 		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
@@ -229,8 +232,13 @@ local function Probe(filled)
 		local shaded = shade:CreateFontString(nil, "OVERLAY")
 		shaded:SetPoint("LEFT", shade, "LEFT", 4, 0)
 		local loose = env.CreateFrame("Frame", nil, box)
-		loose:CreateTexture(nil, "ARTWORK"):SetColorTexture(0, 1, 0, 1)
+		local looseFill = loose:CreateTexture(nil, "ARTWORK")
+		looseFill:SetAllPoints(loose)
 		if filled then loose:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2) end
+		local inner = env.CreateFrame("Frame", nil, loose)
+		inner:SetAllPoints(loose)
+		local innerText = inner:CreateFontString(nil, "OVERLAY")
+		innerText:SetPoint("CENTER", inner, "CENTER")
 		local quiet = env.CreateFrame("Cooldown", nil, box)
 		quiet:SetAllPoints(box)
 		quiet:SetCooldown(1, 30)
@@ -248,6 +256,9 @@ local function Probe(filled)
 			shaded:SetFont("Fonts\\FRIZQT__.TTF", values.shadeSize, "")
 			shaded:SetText("Shaded")
 			loose:SetSize(values.looseSize, values.looseSize)
+			looseFill:SetColorTexture(0, values.looseTint, 0, 1)
+			innerText:SetFont("Fonts\\FRIZQT__.TTF", values.looseText, "")
+			innerText:SetText("Loose")
 			quiet:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", values.quietSize, "OUTLINE")
 		end
 		K.Callbacks.Register("SettingChanged", PROBE, function(_, module) if module == PROBE then Apply() end end)
@@ -257,7 +268,8 @@ local function Probe(filled)
 	end
 end
 
-local PROBE_KEYS = { "blankSize", "holderOffset", "countdownSize", "fadedSize", "shadeSize", "looseSize", "quietSize" }
+local PROBE_KEYS = { "blankSize", "holderOffset", "countdownSize", "fadedSize", "shadeSize", "looseSize", "looseTint",
+	"looseText", "quietSize" }
 local judged = 0
 for _, resolved in ipairs({ false, true }) do
 	for _, filled in ipairs({ false, true }) do
