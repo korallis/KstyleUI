@@ -61,7 +61,7 @@ class PortableRunnerTest(unittest.TestCase):
         self.assertEqual(self.runner.shard(tests, 2, 2, weights), ["b", "c"])
 
     def machine(self, cpus, memory_mb, environment):
-        environment = dict({"KSTYLEUI_GATE_CONFIG": os.devnull}, **environment)
+        environment = dict({"KSTYLEUI_GATE_CONFIG": os.devnull, "KSTYLEUI_SLOT_DIR": str(self.folder / "slots")}, **environment)
         stack = contextlib.ExitStack()
         stack.enter_context(mock.patch.dict(os.environ, environment, clear=True))
         stack.enter_context(mock.patch.object(self.runner.os, "cpu_count", return_value=cpus))
@@ -88,13 +88,38 @@ class PortableRunnerTest(unittest.TestCase):
                                          ({"KSTYLEUI_SLOTS": "20"}, 20, 20), ({"KSTYLEUI_SLOTS": "3"}, 3, 3),
                                          ({"KSTYLEUI_SLOTS": "20", "KSTYLEUI_RELEASE": "1"}, 20, 20),
                                          ({"KSTYLEUI_SLOTS": "0"}, None, 14), ({"KSTYLEUI_SLOTS": "20", "JOBS": "5"}, 20, 5)):
-            environment = dict(environment, KSTYLEUI_SLOT_DIR=str(self.folder / "slots"))
             with self.subTest(environment=environment), self.machine(18, 128 * 1024, environment):
                 settings = self.runner.runner_platform.GateSettings()
                 table, _ = self.runner.make_slots(settings)
                 self.assertEqual(table.count if table else None, slots)
                 for name, args in runs.items():
-                    self.assertEqual(self.runner.jobs_for(args, settings), jobs, name)
+                    self.assertEqual(self.runner.jobs_for(args, settings, table), jobs, name)
+
+    def test_a_run_whose_slot_folder_cannot_be_used_is_never_as_wide_as_the_slot_count(self):
+        # Intent: DC-20261207-18, Codex r5: a run whose slot folder could not be used held no locks and had no clamp, yet
+        # still took its width from KSTYLEUI_SLOTS, so 99 slots ran 99 files at once. Without slots it is as wide as JOBS,
+        # else default_slots(), as with KSTYLEUI_SLOTS=0.
+        blocker = self.folder / "blocker"
+        blocker.write_text("a file, not a folder\n", encoding="utf-8")
+        read_only = self.folder / "read-only"
+        read_only.mkdir()
+        read_only.chmod(0o555)
+        self.addCleanup(read_only.chmod, 0o755)
+        lock_is_a_folder = self.folder / "lock-is-a-folder"
+        (lock_is_a_folder / "worker-slot-0.lock").mkdir(parents=True)
+        runs = (SimpleNamespace(margins=False, affected=None), SimpleNamespace(margins=False, affected="origin/staging"))
+        for name, folder in (("under a file", blocker / "slots"), ("read-only", read_only), ("a lock path is a folder", lock_is_a_folder)):
+            with self.subTest(name):
+                if name == "read-only" and (os.name == "nt" or os.geteuid() == 0):
+                    self.skipTest("a read-only folder still takes new files on Windows and for root")
+                for environment, width in (({"KSTYLEUI_SLOTS": "99"}, 14), ({"KSTYLEUI_SLOTS": "99", "JOBS": "40"}, 40)):
+                    with self.machine(18, 128 * 1024, dict(environment, KSTYLEUI_SLOT_DIR=str(folder))):
+                        settings = self.runner.runner_platform.GateSettings()
+                        table, off = self.runner.make_slots(settings)
+                        self.assertIsNone(table)
+                        self.assertTrue(off.startswith("worker slots: off, cannot use " + str(folder)), off)
+                        for args in runs:
+                            self.assertEqual(self.runner.jobs_for(args, settings, table), width, environment)
 
     def test_the_environment_beats_the_gate_config_and_the_config_beats_the_machine(self):
         # Intent: DC-20261207-18. An agent whose shell started before a count was exported still reads this machine's
@@ -108,14 +133,13 @@ class PortableRunnerTest(unittest.TestCase):
                 ("KSTYLEUI_PY_JOBS=3\n", {}, 14, 14)):
             if text is not None:
                 config.write_text(text, encoding="utf-8", newline="\n")
-            environment = dict(environment, KSTYLEUI_GATE_CONFIG=os.devnull if text is None else str(config),
-                               KSTYLEUI_SLOT_DIR=str(self.folder / "slots"))
+            environment = dict(environment, KSTYLEUI_GATE_CONFIG=os.devnull if text is None else str(config))
             with self.subTest(text=text, environment=environment), self.machine(18, 128 * 1024, environment), \
                     contextlib.redirect_stderr(io.StringIO()):
                 settings = self.runner.runner_platform.GateSettings()
                 table, _ = self.runner.make_slots(settings)
                 self.assertEqual(table.count if table else None, slots)
-                self.assertEqual(self.runner.jobs_for(affected, settings), jobs)
+                self.assertEqual(self.runner.jobs_for(affected, settings, table), jobs)
 
     def counts(self, settings):
         return {key: settings.get(key) for key in self.runner.runner_platform.GATE_MINIMUM}
@@ -191,13 +215,15 @@ class PortableRunnerTest(unittest.TestCase):
                                    ({"CI": "true", "KSTYLEUI_SLOTS": "auto"}, 14), ({"CI": "true", "KSTYLEUI_SLOTS": "1"}, 14)):
             with self.subTest(environment=environment), self.machine(18, 128 * 1024, environment):
                 settings = self.runner.runner_platform.GateSettings()
-                self.assertEqual(self.runner.make_slots(settings), (None, "worker slots: off in CI"))
-                self.assertEqual(self.runner.jobs_for(full, settings), width)
-        with self.machine(18, 128 * 1024, {"KSTYLEUI_SLOT_DIR": str(self.folder / "slots"), "JOBS": "auto"}):
+                table, off = self.runner.make_slots(settings)
+                self.assertEqual((table, off), (None, "worker slots: off in CI"))
+                self.assertEqual(self.runner.jobs_for(full, settings, table), width)
+        with self.machine(18, 128 * 1024, {"JOBS": "auto"}):
             settings = self.runner.runner_platform.GateSettings()
-            self.assertEqual(self.runner.jobs_for(margins, settings), 1)
+            table, _ = self.runner.make_slots(settings)
+            self.assertEqual(self.runner.jobs_for(margins, settings, table), 1)
             with self.assertRaisesRegex(self.runner.runner_platform.GateConfigError, r"^JOBS in the environment "):
-                self.runner.jobs_for(full, settings)
+                self.runner.jobs_for(full, settings, table)
 
     def test_a_gate_config_that_cannot_be_read_stops_the_run_unless_it_is_the_default_and_missing(self):
         # Intent: DC-20261207-18, Codex r2 and r3: a file named in KSTYLEUI_GATE_CONFIG, or a default file that is there,
@@ -236,7 +262,7 @@ class PortableRunnerTest(unittest.TestCase):
         home = self.folder / "home"
         default = home / ".config" / "kstyleui" / "gate.env"
         default.parent.mkdir(parents=True)
-        environment = runner_environment(HOME=str(home), USERPROFILE=str(home))
+        environment = runner_environment(HOME=str(home), USERPROFILE=str(home), KSTYLEUI_SLOT_DIR=str(self.folder / "slots"))
         del environment["KSTYLEUI_GATE_CONFIG"]
         full = SimpleNamespace(margins=False, affected=None)
         with mock.patch.dict(os.environ, environment, clear=True):
@@ -246,13 +272,15 @@ class PortableRunnerTest(unittest.TestCase):
             self.assertNotEqual(width, machine_width)
             default.write_text("KSTYLEUI_SLOTS={0}\nKSTYLEUI_PY_JOBS={1}\n".format(slots, width), encoding="utf-8", newline="\n")
             settings = platform.GateSettings()
-            self.assertEqual(self.runner.slot_limit(settings), (slots, None))
-            self.assertEqual(self.runner.jobs_for(full, settings), slots)
+            table, _ = self.runner.make_slots(settings)
+            self.assertEqual(table.count, slots)
+            self.assertEqual(self.runner.jobs_for(full, settings, table), slots)
             self.assertEqual(settings.get("KSTYLEUI_PY_JOBS", machine_width), width)
             default.unlink()
             settings = platform.GateSettings()
-            self.assertEqual(self.runner.slot_limit(settings), (machine_slots, None))
-            self.assertEqual(self.runner.jobs_for(full, settings), machine_slots)
+            table, _ = self.runner.make_slots(settings)
+            self.assertEqual(table.count, machine_slots)
+            self.assertEqual(self.runner.jobs_for(full, settings, table), machine_slots)
             self.assertEqual(settings.get("KSTYLEUI_PY_JOBS", machine_width), machine_width)
 
     def test_a_gate_config_written_by_a_windows_editor_is_read_only_as_utf8_with_lf_line_ends(self):
@@ -544,9 +572,11 @@ class PortableRunnerTest(unittest.TestCase):
                                       ({"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted", "KSTYLEUI_SLOTS": "2"}, 4),
                                       ({"CI": "true", "RUNNER_ENVIRONMENT": "self-hosted"}, 3), ({}, 3)):
             with self.subTest(environment=environment), self.machine(4, 16 * 1024, environment):
-                self.assertEqual(self.runner.jobs_for(args, self.runner.runner_platform.GateSettings()), expected)
+                settings = self.runner.runner_platform.GateSettings()
+                table, _ = self.runner.make_slots(settings)
+                self.assertEqual(self.runner.jobs_for(args, settings, table), expected)
         with mock.patch.dict(os.environ, {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}, clear=True):
-            self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None), {}), 1)
+            self.assertEqual(self.runner.jobs_for(SimpleNamespace(margins=True, affected=None), {}, None), 1)
 
     def test_a_file_reserves_its_recorded_peak_plus_the_margin_or_the_budget(self):
         peaks = {"test-small.lua": 100, "test-big.lua": 3800}
@@ -800,7 +830,7 @@ class RunAllTest(unittest.TestCase):
                                    ({"CI": "true"}, [], False), ({}, [paths[0].as_posix()], False),
                                    ({}, ["--shard", "1/2"], False), ({}, ["--affected", "base"], True),
                                    ({}, ["--list"], False)):
-            with self.subTest(env=env, args=args), mock.patch.dict(os.environ, env, clear=True), \
+            with self.subTest(env=env, args=args), mock.patch.dict(os.environ, runner_environment(**env), clear=True), \
                     mock.patch.object(Path, "glob", return_value=paths), \
                     mock.patch.object(run_all, "make_slots", return_value=(slots, None)), \
                     mock.patch.object(run_all, "plan_affected", return_value=(paths, [], {})), \
@@ -818,7 +848,7 @@ class RunAllTest(unittest.TestCase):
         paths = [Path("Tools/regression/test-%d.lua" % i) for i in range(151)]
         slots = mock.Mock(count=2)
         slots.others.return_value = 1
-        with mock.patch.dict(os.environ, {}, clear=True), \
+        with mock.patch.dict(os.environ, runner_environment(), clear=True), \
                 mock.patch.object(Path, "glob", return_value=paths), \
                 mock.patch.object(run_all, "plan_affected", return_value=([paths[0].as_posix()], [], {})), \
                 mock.patch.object(run_all, "make_slots", return_value=(slots, None)), \
@@ -826,6 +856,29 @@ class RunAllTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()) as output:
             run_all.main(["--affected", "base"])
         self.assertNotIn("Beast speed rule", output.getvalue())
+
+    def test_an_invalid_jobs_never_hides_a_refusal_staging_gives_before_it_reads_jobs(self):
+        # Intent: DC-20261207-18, interrogate 3: the width was decided before the busy-slot refusal, the interpreter check
+        # and the CPU allowance check, so an invalid JOBS hid each of them. Staging reads JOBS only after all three pass.
+        import run_all
+        paths = [Path("Tools/regression/test-%d.lua" % i) for i in range(151)]
+        slots = mock.Mock(count=2)
+        slots.others.return_value = 1
+        for name, changes, args, measured, refusal, code in (
+                ("busy slots", {}, [], False, "Beast speed rule: refusing 151 test files", 2),
+                ("no interpreter", {"LUA": "no-such-lua-kstyleui"}, [paths[0].as_posix()], False, "no-such-lua-kstyleui not found.", 2),
+                ("no allowance base", {"LUA": sys.executable, "GIT_DIR": str(self.tmp / "no-repository")}, [paths[0].as_posix()], True,
+                 "FAIL fetch origin/staging before checking the shrinking CPU allowance list", 1)):
+            with self.subTest(name):
+                with mock.patch.dict(os.environ, runner_environment(JOBS="abc", **changes), clear=True), \
+                        mock.patch.object(Path, "glob", return_value=paths), \
+                        mock.patch.object(run_all, "make_slots", return_value=(slots, None)), \
+                        mock.patch.object(run_all, "budgeted", return_value=measured), \
+                        contextlib.redirect_stdout(io.StringIO()) as output:
+                    returned = run_all.main(args)
+                self.assertEqual(returned, code, output.getvalue())
+                self.assertIn(refusal, output.getvalue())
+                self.assertNotIn("JOBS", output.getvalue())
 
     def test_runs_tests_in_parallel(self):
         for own, other in (("x", "y"), ("y", "x")):
@@ -1299,12 +1352,19 @@ finally:
         self.assertIn("worker slots: off in CI", self.run_all(CI="true", RUNNER_ENVIRONMENT="github-hosted").stdout)
 
     def test_runs_unlimited_when_the_slot_folder_cannot_be_made(self):
+        # Intent: DC-20261207-18, Codex r5: the run holds no locks then, so it is as wide as this machine's default, never
+        # as wide as KSTYLEUI_SLOTS. The count differs from that default on any machine, so the broken width cannot pass.
+        import run_all
         self.timed_tests(1)
         blocker = self.tmp / "blocker"
         blocker.write_text("a file, not a folder\n")
-        result = self.run_all(KSTYLEUI_SLOT_DIR=str(blocker / "slots"))
+        width = run_all.default_slots()
+        count = 99 if width != 99 else 98
+        self.assertNotEqual(count, width)
+        result = self.run_all(KSTYLEUI_SLOT_DIR=str(blocker / "slots"), KSTYLEUI_SLOTS=str(count))
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("worker slots: off, cannot use", result.stdout)
+        self.assertIn("\n{0} at a time; ".format(width), result.stdout)
 
     def test_margins_lists_the_files_within_20_percent_of_the_budget(self):
         import run_all

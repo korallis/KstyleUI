@@ -272,23 +272,15 @@ def default_slots():
     return max(2, min(cpus - cpus // 4, fits))
 
 
-def slot_limit(settings):
-    """Return (count, None) when this run shares the machine's worker slots, else (None, why they are off). They are
-    off in CI, except on a self-hosted runner, without reading KSTYLEUI_SLOTS, and off when it is 0. The count is
-    KSTYLEUI_SLOTS from this run's GateSettings, else default_slots(). The slot lock and the run's width both ask this."""
+def make_slots(settings):
+    """Return the Slots this run shares with every run on the machine, or (None, why) when it has none. They are off in
+    CI, except on a self-hosted runner, without reading KSTYLEUI_SLOTS, and off when it is 0; the count is KSTYLEUI_SLOTS
+    from this run's GateSettings, else default_slots(). A folder that cannot be used also leaves the run without them."""
     if os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted":
         return None, "worker slots: off in CI"
     count = settings.get("KSTYLEUI_SLOTS", default_slots())
     if count <= 0:
         return None, "worker slots: off (KSTYLEUI_SLOTS=0)"
-    return count, None
-
-
-def make_slots(settings):
-    """Return the Slots for this run, or (None, why) when the limit is off or its folder cannot be made."""
-    count, off = slot_limit(settings)
-    if count is None:
-        return None, off
     folder = Path(os.environ.get("KSTYLEUI_SLOT_DIR") or Path.home() / ".cache" / "kstyleui")
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -521,17 +513,17 @@ def locale_check(changes):
     return lines, False
 
 
-def jobs_for(args, settings):
-    """Return how many test files run at once: 1 with --margins, else JOBS, else the worker slot count when the slots
-    apply, else every CPU on a GitHub-hosted runner and default_slots() anywhere else."""
+def jobs_for(args, settings, slots):
+    """Return how many test files run at once, from the slots make_slots gave this run: 1 with --margins, else JOBS
+    held to the slot count, else the slot count, and with no slots JOBS, else every CPU on a GitHub-hosted runner and
+    default_slots() anywhere else. A run without slots never takes its width from KSTYLEUI_SLOTS."""
     if args.margins:
         return 1
     explicit = settings.get("JOBS")
     if explicit is not None:
-        return explicit
-    count, _ = slot_limit(settings)
-    if count is not None:
-        return count
+        return min(explicit, slots.count) if slots else explicit
+    if slots:
+        return slots.count
     return (os.cpu_count() or 2) if runner_platform.hosted() else default_slots()
 
 
@@ -561,7 +553,6 @@ def main(argv):
     try:
         settings = runner_platform.GateSettings()
         slots, off = make_slots(settings)
-        jobs = jobs_for(args, settings)
     except runner_platform.GateConfigError as error:
         print("FAIL {0}".format(error))
         return 2
@@ -585,8 +576,11 @@ def main(argv):
     factor = cpu_factor()
     seconds *= factor
     allowances = {name: limit * factor for name, limit in allowances.items()}
-    if slots:
-        jobs = min(jobs, slots.count)
+    try:
+        jobs = jobs_for(args, settings, slots)
+    except runner_platform.GateConfigError as error:
+        print("FAIL {0}".format(error))
+        return 2
     memory = make_pool()
     peaks = load_weights("peaks.json")
     crowd = Crowd() if runner_platform.hosted() else None
