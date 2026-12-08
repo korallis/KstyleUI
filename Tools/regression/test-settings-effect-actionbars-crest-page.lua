@@ -1,4 +1,4 @@
--- test-settings-effect-actionbars-crest-page.lua: the Crest page follows whether the slab builds a crest (Slab.Builds), as the crest's rows on the Action Bars page do. With bars 1 and 2 off no crest is built: Show the crest stays on the page, greyed under a note that names the bars to turn on, every other row of the page hides, and no value written to any of them changes the screen; on the Action Bars page Show the crest and Join bars 1 and 2 in the slab hide with the bars' other rows. With bar 1 alone the crest is built apart and the rows show again, enabled, with Where the rail sits acting. The real settings window, left open, follows a switch to a gamepad and back at once.
+-- test-settings-effect-actionbars-crest-page.lua: the Crest page follows whether the slab builds a crest (Slab.Builds), as the crest's rows on the Action Bars page do. With bars 1 and 2 off no crest is built: Show the crest stays on the page, greyed under a note that names the bars to turn on, every other row of the page hides, and no value written to any of them changes the screen; on the Action Bars page Show the crest and Join bars 1 and 2 in the slab hide with the bars' other rows. With bar 1 alone the crest is built apart and the rows show again, enabled, with Where the rail sits acting. The real settings window, left open, follows a switch to a gamepad and back at once. With Action Bars off the rows follow the saved look, the one that applies when the module starts.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -250,7 +250,35 @@ Expect(not fight.Drawn("ActionBars", "crestRailIcons"), "Light applied after com
 Expect(Shown(FK, "Crest", "powerShows") == "hidden", "Light applied after combat: Power readout shows still shows")
 Expect(not Acts("ActionBars", "crestRailIcons", false) and not Acts("Crest", "powerShows", "number"), "Light applied after combat: the hidden rail or power rows still change the screen")
 
-local results = { off, alone, window }
+-- With Action Bars off the crest applies no look, so its rows follow the saved look, the one that applies when the
+-- module starts: a Light profile lists Light's note and none of the pieces' rows, a Full one the reverse, as a player
+-- sets the crest up before switching the module on (the Crest page greys them while it is off). Round 6 gate: the rows
+-- read only the applied look, and a Light profile with Action Bars off lost Light's rows.
+local idle = { label = "Action Bars off", problems = {}, rows = {}, keys = {} }
+do
+	local env, K = Boot(Effect.FreshSaved({ HudStyle = { style = "medallions" } }))
+	K.Options.Write("ActionBars", "enabled", false)
+	env.RunTimers()
+	assert(not env._addons.KstyleUI_ActionBars.running, "positive control: Action Bars is off")
+	local LIGHT = K.L["Light shows only your power and your class's main procs and stacks. Choose Full for every piece."]
+	local function Note()
+		for _, row in ipairs(K.Options.Get("Crest")) do
+			if row.type == "note" and row.label == LIGHT then return row.showWhen == nil or row.showWhen() == true end
+		end
+		return false
+	end
+	for _, look in ipairs({ "light", "full", "light" }) do
+		K.Options.Write("Crest", "look", look)
+		env.RunTimers()
+		local light = look == "light"
+		local face, rail = Shown(K, "Crest", "face"), Shown(K, "ActionBars", "crestRailIcons")
+		if Note() ~= light then Problem(idle, look .. ": the Light note is " .. (light and "missing" or "listed")) end
+		if (face ~= "hidden") == light then Problem(idle, look .. ": Crest shows is " .. face) end
+		if (rail ~= "hidden") == light then Problem(idle, look .. ": Spell icons on the rail is " .. rail) end
+	end
+end
+
+local results = { off, alone, window, idle }
 Effect.Print(results)
 Effect.Assert(results)
 print("test-settings-effect-actionbars-crest-page: ok")
