@@ -1,4 +1,4 @@
--- test-options-preview-map-once.lua: one change draws the Elements map once and in the same frame (DC-20261207-9: Codex r5 Major 1, crew 00:40, Lee 00:43). With Data Bars running, the Interface size, the Data bar switched off and on from a search, and a profile switch each measure the layout once and draw the map once before the change returns. The map then already equals a fresh open, and running the timers changes nothing, so no in-between layout is ever shown. Changes the layout applies with no layout setting of their own also measure once, draw once and reach the map before they return: Nameplates or Unit Frames switched on adds their boxes, the Essential size widens the cooldown box, a module resizing its own frame moves its box, and moves made in combat land on the map together as combat ends. Layout's own operations called outside any change move an element and the one linked to it in one measurement and one draw: a module's update, a switch off and on, a refresh after its saved place changed, and leaving Layout Mode without saving.
+-- test-options-preview-map-once.lua: one change draws the Elements map once and in the same frame (DC-20261207-9: Codex r5 Major 1, crew 00:40, Lee 00:43). With Data Bars running, the Interface size, the Data bar switched off and on from a search, and a profile switch each measure the layout once and draw the map once before the change returns. The map then already equals a fresh open, and running the timers changes nothing, so no in-between layout is ever shown. Under Birg the Interface size also moves the dock's hang, and the bars it carries stand at their new height before the write returns (Codex r6 Major 1). Changes the layout applies with no layout setting of their own also measure once, draw once and reach the map before they return: Unit Frames switched on adds their boxes, and Nameplates adds or takes away its box whether its setting is written, Modules.Enable or Modules.Disable switches it, or combat holds the switch until combat ends (Codex r6 Major 2); the Essential size widens the cooldown box, a module resizing its own frame moves its box, and moves made in combat land on the map together as combat ends. Layout's own operations called outside any change move an element and the one linked to it in one measurement and one draw: a module's update, a switch off and on, a refresh after its saved place changed, and leaving Layout Mode without saving.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local C = dofile("Tools/regression/cooldowns_env.lua")
@@ -112,10 +112,52 @@ do
 	end
 end
 
+-- The Interface size under Birg, both ways, with Data Bars running: the size moves the dock's hang, and the line, the
+-- tray and the bars it carries stand at their new height before the write returns.
+do
+	local view = Lib.Open("Elements", { before = function(K)
+		local choice = K.Setup.NewChoice()
+		choice.layout, choice.hudStyle = "Birg", "medallions"
+		assert(K.Setup.Apply(choice), "Setup.Apply takes Birg")
+		K.Options.Write("Appearance", "uiScaleAuto", false)
+		K.Options.Write("DataBars", "enabled", true)
+	end })
+	local K = view.K
+	assert(K.Modules.IsRunning("DataBars") and K.Setup.Layouts.IsOwn(K.Layout.Setting("preset")), "positive control: Birg with Data Bars running")
+	local row, value = K.Options.Row("Appearance", "uiScale"), K.Options.Read("Appearance", "uiScale")
+	for _, to in ipairs({ Lib.Other(K, row, value), value }) do
+		local hang = K.Setup.Layouts.DockHang()
+		Once(view, "the Interface size at " .. tostring(to) .. " under Birg with Data Bars running", function()
+			K.Options.Write("Appearance", "uiScale", to)
+		end)
+		assert(K.Setup.Layouts.DockHang() ~= hang, "positive control: the Interface size at " .. tostring(to) .. " moves Birg's dock hang")
+	end
+end
+
 -- Module switches: a plate or a whole set of frames joins the layout without a layout setting written.
-for _, module in ipairs({ "Nameplates", "UnitFrames" }) do
+do
 	local view = Lib.Open("Elements")
-	Once(view, module .. " switched on", function() view.K.Options.Write(module, "enabled", true) end)
+	Once(view, "UnitFrames switched on", function() view.K.Options.Write("UnitFrames", "enabled", true) end)
+end
+
+-- Nameplates on, off and on again by its setting, then off and on by the module switch a slash command or another
+-- module uses, then off and on written in combat, which the plate takes as combat ends: each adds or takes its box away.
+do
+	local view = Lib.Open("Elements")
+	local K, env = view.K, view.env
+	for _, on in ipairs({ true, false, true }) do
+		Once(view, "Nameplates written " .. (on and "on" or "off"), function() K.Options.Write("Nameplates", "enabled", on) end)
+	end
+	Once(view, "Nameplates switched off by Modules.Disable", function() assert(K.Modules.Disable("Nameplates")) end)
+	Once(view, "Nameplates switched on by Modules.Enable", function() assert(K.Modules.Enable("Nameplates")) end)
+	for _, on in ipairs({ false, true }) do
+		env.SetCombat(true)
+		K.Options.Write("Nameplates", "enabled", on)
+		view.Settle()
+		assert(K.Modules.IsRunning("Nameplates") == not on, "positive control: Nameplates written " .. (on and "on" or "off") .. " in combat waits for combat to end")
+		Once(view, "Nameplates written " .. (on and "on" or "off") .. " in combat, as combat ends", function() env.SetCombat(false) end)
+		assert(K.Modules.IsRunning("Nameplates") == on, "Nameplates " .. (on and "runs" or "stops") .. " as combat ends")
+	end
 end
 
 -- The Essential size: the cooldown holder grows to fit its icons, a size the layout applies without a setting of its own.

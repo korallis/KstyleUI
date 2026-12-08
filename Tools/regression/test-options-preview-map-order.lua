@@ -1,4 +1,4 @@
--- test-options-preview-map-order.lua: the Elements and Panels screen maps draw every box whatever the order it is anchored and shown in, and measure and draw once per change (DC-20261207-9, B1). A map built while the pane is hidden (anchored, then shown) and a pooled box hidden and used again (a lane switched off and on, on Elements and on Panels) draw at once; the cached map shown again from a search measures once and anchors each box once; the window scaled draws the boxes again at the new scale without measuring; every time the map draws what a fresh open draws.
+-- test-options-preview-map-order.lua: the Elements and Panels screen maps draw every box whatever the order it is anchored and shown in, and measure and draw once per change (DC-20261207-9, B1). A map built while the pane is hidden (anchored, then shown) and a pooled box hidden and used again (a lane switched off and on, on Elements and on Panels) draw at once; the cached map shown again from a search measures once and anchors each box once, and the previews switched off and on show or hide it as the click returns; a module switched off while its section shows colours the section that now shows in one draw as the write returns; the window scaled draws the boxes again at the new scale without measuring; every time the map draws what a fresh open draws.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -81,7 +81,9 @@ do
 	Lib.Search(view, label)
 	local function Switch()
 		W.Click(Lib.Toggle(view, function(item) return item.label == label end))
+		local atReturn = pane:IsShown() and Lib.Content(pane)
 		view.Settle()
+		assert(atReturn == (pane:IsShown() and Lib.Content(pane)), "the previews switched " .. (pane:IsShown() and "on" or "off") .. " show or hide the map as the click returns, not at the window's refresh")
 	end
 	Switch()
 	assert(not pane:IsShown(), "the previews switched off from the search hide the pane")
@@ -90,6 +92,41 @@ do
 	assert(measures == 1 and points == 1, "the cached map shows with one measurement and one draw, took " .. measures .. " measurements and anchored the first box " .. points .. " times")
 	Lib.Search(view, "")
 	Right(view, "the cached map shown again from a search")
+end
+
+-- A module switched off while its section shows on Elements: the list loses the section, and the map colours the
+-- section that now shows, in one draw, as the write returns.
+local function Colours(map)
+	local out = {}
+	for _, box in ipairs(map.boxes) do
+		if box:IsVisible() then out[#out + 1] = string.format("%.2f/%.2f/%.2f/%.2f", box:GetVertexColor()) end
+	end
+	return table.concat(out, " ")
+end
+
+for _, module in ipairs({ "DataBars", "UnitFrames" }) do
+	local view = Lib.Open("Elements", { before = function(K)
+		for _, each in ipairs({ "DataBars", "UnitFrames", "Nameplates" }) do K.Options.Write(each, "enabled", true) end
+	end })
+	local K, pane = view.K, view.pane
+	local section = view.ns.Pages.ModuleLabel(module)
+	local list = view.ns.Window.Parts().content
+	for i, item in ipairs(view.ns.Window.State().items) do
+		if item.kind == "header" and item.label == section then list:ScrollToIndex(i, true, "TOP") break end
+	end
+	view.Settle()
+	assert(pane.section == section, "positive control: the map colours " .. section .. ", not " .. tostring(pane.section))
+	local label = module .. " switched off while its section shows"
+	local colours, shown
+	local measures, points = Count(view, pane.current, function()
+		K.Options.Write(module, "enabled", false)
+		colours, shown = Colours(pane.current), pane.section
+		view.Settle()
+	end)
+	assert(pane.section ~= section, label .. ": positive control: another section shows")
+	assert(shown == pane.section and colours == Colours(pane.current), label .. ": the map colours " .. tostring(shown) .. " as the write returns and " .. tostring(pane.section) .. " after the window's refresh")
+	assert(measures == 1 and points == 1, label .. ": one measurement and one draw, took " .. measures .. " measurements and anchored the first box " .. points .. " times")
+	Right(view, label)
 end
 
 -- The window scaled: the boxes draw again at the new scale from the last measurement.

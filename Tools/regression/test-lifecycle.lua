@@ -165,6 +165,46 @@ do
 	C.Settle("later", Note("later"))
 	assert(ran[#ran] == "later:later", "after the stopped settle, settled work runs at once again")
 
+	-- Outside a change, settled work runs at once through the same settle as a change's: what it asks for runs after it,
+	-- not inside it, and work that keeps asking for itself is stopped and reported there too.
+	ran = {}
+	C.Settle("p", function()
+		ran[#ran + 1] = "p"
+		C.Settle("q", Note("q"))
+		ran[#ran + 1] = "p done"
+	end)
+	assert(table.concat(ran, ",") == "p,p done,q:q", "work asked for by work settled outside a change runs after it: " .. table.concat(ran, ","))
+	passes, errors = 0, #env._errors
+	C.Settle("direct loop", Again)
+	assert(passes > 1 and passes <= 20, "a settle outside a change ends after a bounded number of passes, ran " .. passes)
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("direct loop", 1, true), "the owner that kept asking outside a change is reported")
+
+	-- The settle stops only the owner that keeps asking: work it asks other owners for still runs, the last pass
+	-- included, and only the owner that kept asking is reported.
+	ran = {}
+	local greedy = 0
+	local function Greedy(owner)
+		greedy = greedy + 1
+		C.Settle("innocent " .. greedy, Note("innocent"))
+		C.Settle(owner, Greedy)
+	end
+	errors = #env._errors
+	C.Change(function() C.Settle("greedy", Greedy) end)
+	assert(greedy > 1 and greedy <= 20, "the owner that keeps asking is stopped, ran " .. greedy)
+	assert(#ran == greedy, "each owner it asked for once runs, the last included: " .. #ran .. " of " .. greedy)
+	local report = tostring(env._errors[#env._errors])
+	assert(#env._errors == errors + 1 and report:find("greedy", 1, true) and not report:find("innocent", 1, true), "only the owner that kept asking is reported: " .. report)
+
+	-- An owner the report cannot name still ends the settle with a report, and the next change settles.
+	local nameless = setmetatable({}, { __tostring = function() error("no name") end })
+	local function Spin(owner) C.Settle(owner, Spin) end
+	errors = #env._errors
+	assert(pcall(C.Change, function() C.Settle(nameless, Spin) end), "a change whose settle stops a nameless owner returns")
+	assert(#env._errors == errors + 1, "the nameless owner that kept asking is reported")
+	C.Change(function() C.Settle("next", Note("next")) end)
+	assert(ran[#ran] == "next:next", "the next change settles its work")
+
+	Raises(function() C.Settle(false, Note("x")) end, "an owner is required", "Settle with a false owner")
 	Raises(function() C.Settle(nil, Note("x")) end, "an owner is required", "Settle without an owner")
 	Raises(function() C.Settle("x", 1) end, "fn must be a function", "Settle without a function")
 	Raises(function() C.Change(1) end, "fn must be a function", "Change without a function")
