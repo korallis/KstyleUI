@@ -7,6 +7,7 @@ local IsSecret = K.Widgets.IsSecret
 local Style, Parts, Skins, Kit = ns.Style, ns.Parts, ns.Skins, ns.PartC
 
 local KEY = "legacy"
+local PAGES = { "RewardTrackPage", "ChallengesPage", "TreePage" }
 local PAGE_ART_KEYS = { "RewardTrackPage.Background", "RewardTrackPage.Icon", "ChallengesPage.Background", "TreePage.Background" }
 local BAR_BACKGROUNDS = { "RewardTrackPage.ProgressBarBackground", "ChallengesPage.LegacyChallengePointSummary.ProgressBarBackground" }
 local BARS = { "RewardTrackPage.LegacyRewardProgressBar", "ChallengesPage.LegacyChallengePointSummary.PointsBar" }
@@ -98,7 +99,6 @@ local function RewardCard(card)
 		state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
 		K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
 		cards[card] = state
-		card:HookScript("OnShow", K.Widgets.Reanchor)
 		if type(card.Refresh) == "function" then
 			hooksecurefunc(card, "Refresh", PaintCard)
 		end
@@ -171,6 +171,9 @@ local function Apply()
 	else
 		Kit.Log(KEY, "the side tabs are missing; they keep Blizzard's look")
 	end
+	Kit.Each(KEY, frame, PAGES, function(page)
+		page:HookScript("OnShow", K.Widgets.Reanchor)
+	end)
 	Kit.Each(KEY, frame, PAGE_ART_KEYS, function(texture)
 		pageArt[#pageArt + 1] = texture
 	end)
