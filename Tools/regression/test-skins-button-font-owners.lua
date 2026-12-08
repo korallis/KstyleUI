@@ -786,17 +786,15 @@ local function LabelHookThrows(mode, off)
 	end
 end
 
--- Another addon replaces a character sheet button's label, keeps the old one shown, and hooks the old label's
--- SetFontObject with a hook that throws the first time it runs. Switching the skin off reports that error and still
--- gives the button's new label Blizzard's font.
+-- Another addon hooks a character sheet button's label with a SetFontObject hook that throws the first time it runs,
+-- then replaces the label and keeps the old one shown. The skin gives the old label Blizzard's font when the window
+-- opens again; the hook's error is reported and the old label keeps that font. Switching the skin off writes nothing
+-- more to the old label and still gives the button's new label Blizzard's font.
 local function RetiredLabelHookThrows(mode, off)
 	local ctx = Open("character", mode)
 	local entry = Held(ctx, function(row)
 		return row.highlight ~= nil
 	end)[1]
-	local new = Replace(ctx, entry)
-	entry.label:SetParent(ctx.env.UIParent)
-	entry.label:Show()
 	local raised = false
 	ctx.env.hooksecurefunc(entry.label, "SetFontObject", function()
 		if not raised then
@@ -804,11 +802,21 @@ local function RetiredLabelHookThrows(mode, off)
 			error("another addon's label hook")
 		end
 	end)
+	local new = Replace(ctx, entry)
+	entry.label:SetParent(ctx.env.UIParent)
+	entry.label:Show()
 	local what = "a raising hook on the replaced label, " .. off.name
-	local ok, err = pcall(off.run, ctx)
-	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	local normal = Fonts.Font(ctx.env, entry.row.normal)
 	check(raised and ctx.K.ErrorCount() == 1, ctx.label .. "|" .. what .. ": the hook raised " .. tostring(raised) .. ", " .. ctx.K.ErrorCount()
 		.. " errors reported, expected 1")
+	check(entry.label:GetFontObject() == normal and Face(entry.label) == Face(normal), ctx.label .. "|" .. what .. ": the replaced label shows "
+		.. tostring(entry.label:GetFontObject() and entry.label:GetFontObject():GetName()) .. " in " .. Face(entry.label) .. ", expected Blizzard's "
+		.. normal:GetName())
+	local before = Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont")
+	local ok, err = pcall(off.run, ctx)
+	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	check(Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont") == before, ctx.label .. "|" .. what .. ": the switch-off wrote "
+		.. Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont") - before .. " fonts to the replaced label")
 	Draws(ctx, new, what .. ", the new label", Blizzard(ctx, new))
 end
 
@@ -927,19 +935,26 @@ local function GiveBackReentered(mode)
 	Clean(ctx)
 end
 
+-- MapButton(ctx) -> a button another addon adds to the world map, with Blizzard's state fonts, after the window opens
+-- again so the map's skin dresses it.
+local function MapButton(ctx)
+	local button = ctx.env.CreateFrame("Button", nil, ctx.env.WorldMapFrame)
+	button:SetFontString(NewLabel(ctx, button, "Map action"))
+	button:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontHighlightLarge"))
+	button:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
+	Hide(ctx)
+	Show(ctx)
+	check(IsSkinFont(button:GetNormalFontObject()), ctx.label .. ": the map's own button took no skin font")
+	return button
+end
+
 -- Another addon replaces the Track label and moves the old label onto a button of the world map. Switching the quest
 -- log's skin off leaves that label, now the map's, in the skin's face.
 local function LabelMovedToAnotherWindow(mode)
 	local ctx = Open("worldmap", mode)
 	local from = Find(ctx, TRACK).button
 	local moved = from:GetFontString()
-	local target = ctx.env.CreateFrame("Button", nil, ctx.env.WorldMapFrame)
-	target:SetFontString(NewLabel(ctx, target, "Map action"))
-	target:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontHighlightLarge"))
-	target:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
-	Hide(ctx)
-	Show(ctx)
-	check(IsSkinFont(target:GetNormalFontObject()), ctx.label .. ": the map's own button took no skin font")
+	local target = MapButton(ctx)
 	from:SetFontString(NewLabel(ctx, from, "New quest action"))
 	Hide(ctx)
 	Show(ctx)
@@ -967,12 +982,7 @@ local function LabelMovedToAnOffWindow(mode)
 	local ctx = Open("worldmap", mode)
 	local from = Find(ctx, TRACK).button
 	local moved = from:GetFontString()
-	local target = ctx.env.CreateFrame("Button", nil, ctx.env.WorldMapFrame)
-	target:SetFontString(NewLabel(ctx, target, "Map action"))
-	target:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontHighlightLarge"))
-	target:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
-	Hide(ctx)
-	Show(ctx)
+	local target = MapButton(ctx)
 	from:SetFontString(NewLabel(ctx, from, "New quest action"))
 	Hide(ctx)
 	Show(ctx)
@@ -1021,6 +1031,226 @@ local function GetterHookThrowsOnGiveBack(mode)
 	Slot(ctx, equip, what .. ", then the friends list's switch off and on", "Normal", Fonts.Font(ctx.env, equip.row.normal))
 	Slot(ctx, equip, what .. ", then the friends list's switch off and on", "Highlight", Fonts.Font(ctx.env, equip.row.highlight))
 	Draws(ctx, equip, what .. ", then the friends list's switch off and on", Blizzard(ctx, equip))
+end
+
+-- Another addon replaces a character sheet button's label and moves the old label onto a button of its own on
+-- UIParent, a button with state fonts in no skinned window, in that button's font. A text size change writes nothing
+-- to it; with the skin off it keeps its button's font, and a font the addon gives it later stays.
+local function LabelMovedToForeignButton(mode, off)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	Replace(ctx, entry)
+	local foreign = ctx.env.CreateFrame("Button", nil, ctx.env.UIParent)
+	local own = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	foreign:SetNormalFontObject(own)
+	foreign:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
+	entry.label:SetParent(foreign)
+	foreign:SetFontString(entry.label)
+	entry.label:SetFontObject(own)
+	local what = "the old label on another addon's button outside the skinned windows, " .. off.name
+	local before = Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont")
+	ctx.K.Options.Write("Skins", "text.size", 1.2)
+	Settle(ctx)
+	check(Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont") == before, ctx.label .. "|" .. what .. ": a text size change wrote "
+		.. Writes(entry.label, "SetFontObject") + Writes(entry.label, "SetFont") - before .. " fonts to it")
+	off.run(ctx)
+	entry.label:SetFontObject(own)
+	check(Face(entry.label) == Face(own), ctx.label .. "|" .. what .. ": the addon gave it " .. own:GetName() .. " and it draws in " .. Face(entry.label))
+	Clean(ctx)
+end
+
+-- Another addon's hook on the Track label switches the quest log's skin back on while the quest log's skin gives that
+-- label back. When the skin goes off again, by its switch or the Skins module, the button gets Blizzard's fonts.
+local function OnAgainInsideGiveBack(mode)
+	for _, second in ipairs({ "quest log switch", "Skins" }) do
+		local ctx = Open("worldmap", mode, { windowMetrics = false })
+		local entry = Find(ctx, TRACK)
+		local normal = Fonts.Font(ctx.env, "GameFontNormal")
+		local fired = false
+		ctx.env.hooksecurefunc(entry.label, "SetFontObject", function(_, font)
+			if font == normal and not fired then
+				fired = true
+				ctx.K.Options.Write("Skins", "questLog.enabled", true)
+			end
+		end)
+		Switch(ctx, "questLog", false)
+		check(fired and IsSkinFont(entry.button:GetNormalFontObject()), ctx.label .. ": the hook switched the quest log on inside its give-back,"
+			.. " and the button is dressed again: " .. tostring(fired) .. ", " .. tostring(entry.button:GetNormalFontObject():GetName()))
+		if second == "Skins" then
+			ctx.K.Modules.Disable("Skins")
+			Settle(ctx)
+		else
+			Switch(ctx, "questLog", false)
+		end
+		local what = "the quest log switched on inside its own give-back, then " .. second .. " off"
+		Slot(ctx, entry, what, "Normal", normal)
+		check(not IsSkinFace(entry.label), ctx.label .. "|" .. TRACK .. "|" .. what .. ": the label draws in " .. Face(entry.label))
+		Clean(ctx)
+	end
+end
+
+-- Another addon replaces a character sheet button's label, keeps the old one shown, and hooks the old label's GetParent
+-- with a hook that raises every time. Switching the skin off and four more syncs still give the label the button shows
+-- Blizzard's font.
+local function RetiredLabelGetterAlwaysRaises(mode, off)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local new = Replace(ctx, entry)
+	entry.label:SetParent(ctx.env.UIParent)
+	entry.label:Show()
+	local armed = true
+	ctx.env.hooksecurefunc(entry.label, "GetParent", function()
+		if armed then
+			error("another addon's GetParent hook")
+		end
+	end)
+	local what = "a GetParent hook that always raises on the replaced label, " .. off.name
+	local ok, err = pcall(off.run, ctx)
+	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	for _ = 1, 2 do
+		Switch(ctx, "friends", false)
+		Switch(ctx, "friends", true)
+	end
+	armed = false
+	Slot(ctx, new, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
+	Draws(ctx, new, what .. ", the label the button shows", Blizzard(ctx, new))
+end
+
+-- Another addon wraps a character sheet button's SetNormalFontObject with a wrapper that raises once before it calls
+-- the setter, while the window's skin goes off. The error is reported, and the next sync, another window's switch,
+-- gives the button Blizzard's fonts. (With the Skins module off no sync runs until it is on again.)
+local function SetterRaisesOnceBeforeWriting(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local button = entry.button
+	local setter, armed = button.SetNormalFontObject, true
+	button.SetNormalFontObject = function(self, font)
+		if armed then
+			armed = false
+			error("another addon's setter wrapper")
+		end
+		return setter(self, font)
+	end
+	local what = "a setter wrapper that raises once before writing"
+	local ok, err = pcall(Switch, ctx, "character", false)
+	check(ok and not armed and ctx.K.ErrorCount() == 1, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", "
+		.. ctx.K.ErrorCount() .. " errors reported")
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	what = what .. ", then the friends list's switch off and on"
+	Slot(ctx, entry, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
+	Draws(ctx, entry, what, Blizzard(ctx, entry))
+end
+
+-- A profile switches the quest log and the world map off while another addon's hook on the Track label's GetParent
+-- raises. The map's own button still gets Blizzard's fonts back in that same profile change.
+local function ProfileChangeHookRaises(mode)
+	local ctx = Open("worldmap", mode, { windowMetrics = false })
+	local track = Find(ctx, TRACK)
+	local map = MapButton(ctx)
+	ctx.K.Store.CreateProfile("Windows off")
+	ctx.K.Store.SetProfile("Windows off")
+	Switch(ctx, "questLog", false)
+	Switch(ctx, "worldMap", false)
+	ctx.K.Store.SetProfile("Default")
+	Settle(ctx)
+	local raised, armed = false, true
+	ctx.env.hooksecurefunc(track.label, "GetParent", function()
+		if armed and not ctx.ns.Skins.IsOn("questLog") then
+			raised = true
+			error("another addon's GetParent hook")
+		end
+	end)
+	ctx.K.Store.SetProfile("Windows off")
+	Settle(ctx)
+	armed = false
+	check(raised, ctx.label .. ": the GetParent hook never ran during the profile change")
+	check(map:GetNormalFontObject() == Fonts.Font(ctx.env, "GameFontHighlightLarge"), ctx.label .. ": a raising hook on the Track label, the"
+		.. " profile turned the map off: the map button's normal font is " .. tostring(map:GetNormalFontObject():GetName()))
+end
+
+-- Another addon replaces the Track label and moves the old label onto a map button, whose skin stays on, while the
+-- quest log's skin goes off. The pointer over the Track button writes no colour to the map's label.
+local function PointerLeavesMovedLabel(mode)
+	local ctx = Open("worldmap", mode, { windowMetrics = false })
+	local from = Find(ctx, TRACK)
+	local to = MapButton(ctx)
+	from.button:SetFontString(NewLabel(ctx, from.button, "New quest action"))
+	Switch(ctx, "friends", false)
+	from.label:SetParent(to)
+	to:SetFontString(from.label)
+	Switch(ctx, "friends", true)
+	Switch(ctx, "questLog", false)
+	from.label:SetTextColor(0.2, 0.3, 0.4)
+	local before = Writes(from.label, "SetTextColor")
+	W.Enter(from.button)
+	Settle(ctx)
+	W.Leave(from.button)
+	Settle(ctx)
+	check(Writes(from.label, "SetTextColor") == before, ctx.label .. ": the pointer over the Track button wrote " .. Writes(from.label, "SetTextColor")
+		- before .. " colours to its old label, now shown by a map button")
+	Clean(ctx)
+end
+
+-- With the quest log's skin off, another addon replaces the Track label, moves the old one away and gives it a font of
+-- its own. The quest log's skin on and off again writes nothing to the old label.
+local function ReleasedWhileOff(mode)
+	local ctx = Open("worldmap", mode, { windowMetrics = false })
+	local entry = Find(ctx, TRACK)
+	Switch(ctx, "questLog", false)
+	local replacement = NewLabel(ctx, entry.button, "Replacement")
+	entry.button:SetFontString(replacement)
+	entry.label:SetParent(ctx.env.UIParent)
+	local own = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	entry.label:SetFontObject(own)
+	local before = Writes(entry.label, "SetFontObject")
+	Switch(ctx, "questLog", true)
+	check(IsSkinFace(replacement), ctx.label .. ": the replacement took no skin face when the quest log came back on")
+	Switch(ctx, "questLog", false)
+	check(Writes(entry.label, "SetFontObject") == before and entry.label:GetFontObject() == own, ctx.label .. ": the quest log on and off again"
+		.. " wrote " .. Writes(entry.label, "SetFontObject") - before .. " fonts to the label it released while off")
+	Clean(ctx)
+end
+
+-- Another addon's hook on a new character sheet button's GetNormalFontObject raises once, as the sweep reaches the
+-- button's label; or a hook on the label's GetObjectType raises once before the sweep reaches a second button. The
+-- window opened again, both labels take the skin's face and their buttons the skin's state fonts.
+local function SweepRetriesAfterHookError(mode)
+	for _, hook in ipairs({ "GetNormalFontObject", "GetObjectType" }) do
+		local ctx = Open("character", mode, { windowMetrics = false })
+		local function Make(text)
+			local button = ctx.env.CreateFrame("Button", nil, ctx.env.CharacterFrame)
+			button:SetFontString(NewLabel(ctx, button, text))
+			button:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontNormal"))
+			button:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
+			return button
+		end
+		local first, second = Make("First extra action"), Make("Second extra action")
+		local raised = false
+		local target = hook == "GetObjectType" and first:GetFontString() or first
+		ctx.env.hooksecurefunc(target, hook, function()
+			if not raised and (hook == "GetObjectType" or ctx.ns.Style.IsSwept(first:GetFontString())) then
+				raised = true
+				error("another addon's " .. hook .. " hook")
+			end
+		end)
+		for _ = 1, 2 do
+			Hide(ctx)
+			Show(ctx)
+		end
+		check(raised, ctx.label .. "|" .. hook .. ": the hook never raised")
+		for _, button in ipairs({ first, second }) do
+			check(IsSkinFont(button:GetNormalFontObject()) and IsSkinFace(button:GetFontString()), ctx.label .. "|" .. hook .. "|"
+				.. button:GetFontString():GetText() .. ": a hook raised once during the sweep; after the window opened again the normal font is "
+				.. tostring(button:GetNormalFontObject():GetName()) .. " and the label draws in " .. Face(button:GetFontString()))
+		end
+	end
 end
 
 -- Switching the game menu's skin or the Skins module off gives each menu label Blizzard's font once. Only without
@@ -1303,6 +1533,8 @@ for _, mode in ipairs(MODES) do
 		ReplacedLabelKept(mode, off)
 		LabelHookThrows(mode, off)
 		RetiredLabelHookThrows(mode, off)
+		LabelMovedToForeignButton(mode, off)
+		RetiredLabelGetterAlwaysRaises(mode, off)
 		LabelHookThrowsOnReturn(mode, off)
 		EarlierLabelBackWhileOff(mode, off)
 		ShutdownRestoresEverySlot(mode, off)
@@ -1326,6 +1558,12 @@ for _, mode in ipairs(MODES) do
 	LabelMovedToAnotherWindow(mode)
 	LabelMovedToAnOffWindow(mode)
 	GetterHookThrowsOnGiveBack(mode)
+	OnAgainInsideGiveBack(mode)
+	SetterRaisesOnceBeforeWriting(mode)
+	ProfileChangeHookRaises(mode)
+	PointerLeavesMovedLabel(mode)
+	ReleasedWhileOff(mode)
+	SweepRetriesAfterHookError(mode)
 	GameMenuGivesBackOnce(mode)
 	ClaimSurvivesHookError(mode)
 	SweepSurvivesGetterHook(mode)
@@ -1341,4 +1579,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 35 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 43 cases in each of " .. #MODES .. " harness modes")
