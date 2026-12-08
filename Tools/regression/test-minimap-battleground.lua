@@ -1,4 +1,4 @@
--- test-minimap-battleground.lua: in the Birg layout Blizzard's battleground column (capture bars, flag carriers) stands left of the map below the durability doll, in Birg's faces, bars and backing, which come back over Blizzard's own updates; Blizzard's re-anchor in combat wins until combat ends, and no hook of KstyleUI's makes a protected call from Blizzard's updates; the Minimap module off hands back Blizzard's place and look; a client without the column raises nothing. -switch covers leaving Birg, -layouts the other layouts, -screens every screen, scale and meter config, -capture the capture bars, -layoutmode Layout Mode, -anchor an unreadable anchor, -idle the hooks while off.
+-- test-minimap-battleground.lua: in the Birg layout Blizzard's battleground column (capture bars, flag carriers) stands left of the map below the durability doll, in Birg's faces, bars and backing, which come back over Blizzard's own updates (in combat, once combat ends); Blizzard's re-anchor in combat wins until combat ends, and no hook of KstyleUI's makes a protected call from Blizzard's updates; the Minimap module off hands back Blizzard's place and look; a client without the column raises nothing. -switch covers leaving Birg, -layouts the other layouts, -screens every screen, scale and meter config, -capture the capture bars, -layoutmode Layout Mode, -anchor an unreadable anchor, -idle the hooks while off, -leaving leaving Birg in combat or Layout Mode, -waiting Blizzard's changes in combat or Layout Mode, -frames Birg under the Frames HUD style.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
@@ -35,9 +35,9 @@ local function Journey()
 	Checks.Valid(Checks.Backing(env, env.ArenaEnemyMatchFrame3, blizzard), "carrier 3")
 	Battleground.Flag(env, 3, false)
 
-	-- Combat: Blizzard's secure re-anchor puts the column back under the map, KstyleUI makes no protected call (the
-	-- bars' colours come back over Blizzard's update all the same), and the column returns left of the map when combat
-	-- ends.
+	-- Combat: Blizzard's secure re-anchor puts the column back under the map, KstyleUI makes no protected call, the
+	-- bars Blizzard updates keep Blizzard's colours until combat ends, and then the column returns left of the map and
+	-- the bars take Birg's look again.
 	local blocked = Birg.Protect(env)
 	local planted = false
 	env.hooksecurefunc(env.ArenaEnemyMatchFrame1HealthBar, "SetStatusBarColor", function()
@@ -62,12 +62,13 @@ local function Journey()
 	assert(#blocked == 0, "a protected call in combat: " .. tostring(blocked[1]))
 	Checks.AtBlizzard(env, "a flag taken in combat")
 	Battleground.Update(env, 1)
-	assert(#blocked == 0, "a protected call repainting a carrier's bars in combat: " .. tostring(blocked[1]))
-	Checks.Styled(env, K, blizzard, "Blizzard updates carrier 1 in combat")
+	assert(#blocked == 0, "a protected call from KstyleUI's bar hooks in combat: " .. tostring(blocked[1]))
+	Checks.Colour(env.ArenaEnemyMatchFrame1HealthBar, { 0, 1, 0 }, "carrier 1's health, updated by Blizzard in combat,")
 	env.SetCombat(false)
 	env.RunTimers()
 	assert(#blocked == 0, "a protected call at combat's end: " .. tostring(blocked[1]))
 	Checks.LeftOfMap(env, K, "after combat")
+	Checks.Styled(env, K, blizzard, "after combat")
 	Checks.NoErrors(env, K, "combat")
 
 	-- The Minimap module off: Blizzard's place and look, through Blizzard's next re-anchor too.

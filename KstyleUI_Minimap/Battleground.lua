@@ -19,9 +19,9 @@ local BARS = { "HealthBar", "ManaBar" }
 local CAPTURE_ART = { "BarBackground", "Bar", "LeftLine", "RightLine", "Divider" }
 local NAME_SIZE = 10
 
-local running, active, styled, hooked, queued, painting = false, false, false, false, false, false
-local handBack
-local backings, captureBars = {}, {}
+local running, active, carriersDressed, hooked, queued, painting = false, false, false, false, false, false
+local handBack, Settle
+local backings, captureBars, dressedBars, staleBars = {}, {}, {}, {}
 
 local function Log(message)
 	K.DevTest.Log(ns.Settings.MODULE, "battleground column: " .. message)
@@ -126,10 +126,10 @@ local function Birg(bar, color)
 	return color[1], color[2], color[3], color[4]
 end
 
-local function Paint(bar)
+local function Paint(bar, on)
 	local side = Safe.Side(bar)
 	painting = true
-	if styled then
+	if on then
 		bar:SetStatusBarTexture((Tokens.Texture("barFlat")))
 		bar:SetStatusBarColor(Birg(bar, side.color))
 	else
@@ -139,21 +139,43 @@ local function Paint(bar)
 	painting = false
 end
 
+local function Waiting()
+	return InCombatLockdown() or K.Layout.IsActive()
+end
+
+local function Defer()
+	if InCombatLockdown() and not queued then
+		queued = true
+		K.Combat.Queue(Settle)
+	end
+end
+
+local function Follow(bar)
+	if Waiting() then
+		staleBars[bar] = true
+		if active then Defer() end
+	elseif active then
+		K.Call(Paint, bar, true)
+	end
+end
+
 local function OnColor(bar, r, g, b, a)
-	if not styled or painting then
+	local side = dressedBars[bar]
+	if not side or painting then
 		return
 	end
-	local color = Safe.Side(bar).color
+	local color = side.color
 	color[1], color[2], color[3], color[4] = r, g, b, a
-	K.Call(Paint, bar)
+	Follow(bar)
 end
 
 local function OnTexture(bar, texture)
-	if not styled or painting then
+	local side = dressedBars[bar]
+	if not side or painting then
 		return
 	end
-	Safe.Side(bar).texture = texture
-	K.Call(Paint, bar)
+	side.texture = texture
+	Follow(bar)
 end
 
 local function Bar(bar, owner, piece, on)
@@ -168,8 +190,13 @@ local function Bar(bar, owner, piece, on)
 		side.texture = fill and fill:GetTexture() or false
 		side.color = { bar:GetStatusBarColor() }
 		side.owner, side.piece = owner, piece
+		dressedBars[bar] = side
+	elseif dressedBars[bar] then
+		dressedBars[bar], staleBars[bar] = nil, nil
+	else
+		return
 	end
-	Paint(bar)
+	Paint(bar, on)
 end
 
 local function Face(text, on)
@@ -240,10 +267,10 @@ local function DressCapture(bar, on)
 		end
 	end
 	Backing(bar, on)
-	captureBars[bar] = on
+	captureBars[bar] = on or nil
 end
 
-local function Restyle(on)
+local function DressCarriers(on)
 	local dressed = 0
 	for i = 1, CARRIERS do
 		local name = "ArenaEnemyMatchFrame" .. i
@@ -256,31 +283,46 @@ local function Restyle(on)
 	if on and dressed == 0 then
 		Log("no flag carrier frames on this client, so only the column moves")
 	end
-	local row = CaptureRow()
-	if on and row then
-		for _, frame in pairs(row.widgetFrames) do
-			if IsCaptureBar(frame) then
-				K.Call(DressCapture, frame, true)
-			end
-		end
-	elseif not on then
-		for bar, dressedBar in pairs(captureBars) do
-			if dressedBar then
-				K.Call(DressCapture, bar, false)
-			end
+end
+
+local function Repaint()
+	for bar in pairs(staleBars) do
+		staleBars[bar] = nil
+		if dressedBars[bar] then
+			K.Call(Paint, bar, true)
 		end
 	end
 end
 
-local function Settle()
+local function DressCaptures(on)
+	if not on then
+		for bar in pairs(captureBars) do
+			K.Call(DressCapture, bar, false)
+		end
+		return
+	end
+	local row = CaptureRow()
+	if not row then
+		return
+	end
+	for _, frame in pairs(row.widgetFrames) do
+		if not captureBars[frame] and IsCaptureBar(frame) then
+			K.Call(DressCapture, frame, true)
+		end
+	end
+end
+
+function Settle()
 	queued = false
 	if K.Layout.IsActive() then
 		return
 	end
-	if styled ~= active then
-		styled = active
-		Restyle(active)
+	if carriersDressed ~= active then
+		carriersDressed = active
+		DressCarriers(active)
 	end
+	Repaint()
+	DressCaptures(active)
 	local column = Column()
 	if not column then
 		return
@@ -293,12 +335,15 @@ local function Settle()
 end
 
 local function Request()
-	if not InCombatLockdown() then
+	if InCombatLockdown() then
+		Defer()
+	else
 		Settle()
-	elseif not queued then
-		queued = true
-		K.Combat.Queue(Settle)
 	end
+end
+
+local function Owed()
+	return carriersDressed or handBack ~= nil or next(captureBars) ~= nil
 end
 
 local function OnManaged()
@@ -309,17 +354,22 @@ local function OnManaged()
 end
 
 local function OnWidget(row, widgetID)
-	if not styled then
+	if not active then
 		return
 	end
 	local frame = row.widgetFrames[widgetID]
-	if not captureBars[frame] and IsCaptureBar(frame) then
+	if captureBars[frame] or not IsCaptureBar(frame) then
+		return
+	end
+	if Waiting() then
+		Defer()
+	else
 		K.Call(DressCapture, frame, true)
 	end
 end
 
 local function OnLayoutExit()
-	if active or styled or handBack then
+	if active or Owed() then
 		K.Call(Battleground.Sync)
 	end
 end
@@ -344,9 +394,13 @@ local function Hook()
 	return true
 end
 
+local function Live()
+	return K.Setup.Bundle.Wanted(K.Layout.Setting("preset"), K.HudStyle.Current()) == PRESET
+end
+
 function Battleground.Sync()
-	active = running and K.Layout.Setting("preset") == PRESET and Column() ~= nil and Hook()
-	if active or styled or handBack then
+	active = running and Live() and Column() ~= nil and Hook()
+	if active or Owed() then
 		Request()
 	end
 end

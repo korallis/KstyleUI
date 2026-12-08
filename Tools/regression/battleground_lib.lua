@@ -221,6 +221,29 @@ local function CapturePlain(env, blizzard, what)
 	end
 end
 
+-- CaptureUntouched(env, bar, blizzard, what): a capture bar KstyleUI has not touched: its frame art at Blizzard's own
+-- alpha and no backing of KstyleUI's made for it.
+local function CaptureUntouched(env, bar, blizzard, what)
+	for _, piece in ipairs(Battleground.CAPTURE_ART) do
+		assert(bar[piece]:GetAlpha() == env._captureAlpha[piece], what .. ": the new capture bar's " .. piece .. " was faded")
+	end
+	assert(not Backing(env, bar, blizzard), what .. ": the new capture bar got a backing")
+end
+
+-- Blizzard(env, K, widgetID) -> bar, calls: Blizzard updates carrier 1's bars and opens capture bar widgetID; calls
+-- counts the K.Call entries those two updates made.
+local function Blizzard(env, K, widgetID)
+	local calls, call = 0, K.Call
+	K.Call = function(...)
+		calls = calls + 1
+		return call(...)
+	end
+	Battleground.Update(env, 1)
+	Battleground.Capture(env, widgetID, 50)
+	K.Call = call
+	return env.UIWidgetBelowMinimapContainerFrame.widgetFrames[widgetID], calls
+end
+
 -- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI writes no field on them but the hooksecurefunc
 -- wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor and SetStatusBarTexture on
 -- the carriers' bars, ProcessWidget on the widget row. lockColor on a carrier's bars is Blizzard's own field
@@ -325,5 +348,6 @@ Checks.AtBlizzard, Checks.LeftOfMap, Checks.Styled, Checks.Plain = AtBlizzard, L
 Checks.BesideMap = BesideMap
 Checks.Guard, Checks.Prime, Checks.Valid = Guard, Prime, Valid
 Checks.CaptureBars, Checks.CaptureStyled, Checks.CapturePlain = CaptureBars, CaptureStyled, CapturePlain
+Checks.CaptureUntouched, Checks.Blizzard = CaptureUntouched, Blizzard
 
 return Checks
