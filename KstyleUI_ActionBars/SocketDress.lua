@@ -165,7 +165,7 @@ function Slab.Keybind(b, wanted)
 		wanted = b.kbar and cfg[b.kbar.def.key].hotkey == true or b.kind == "totem"
 	end
 	b.hotkey:SetShown(wanted and not (b.hasAction == false and Slab.Active() and DRESSED[b.kind] == true))
-	b.hotkey:SetAlpha(cfg.readableCountdown and b.realCooldown and 0.6 or 1)
+	b.hotkey:SetAlpha(ns.Socket.KeyAlpha(b))
 end
 
 local function Inset(b)
