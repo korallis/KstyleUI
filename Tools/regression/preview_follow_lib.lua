@@ -273,12 +273,40 @@ local function Sweep1(view, result, module, row)
 	return there or back or restyledThere or restyledBack or didThere + didBack > 0
 end
 
+-- The part of a split sweep that owns the group of split.module's settings at path: the part the deepest cut at or
+-- above it names, else the first. A path names a group as Group halves them: "" for all of them, "1" and "2" for the
+-- first and second half, "12" for the second half of the first half, and so on.
+local function Owner(split, path)
+	local owner = 1
+	for i = 1, #path do owner = split.cuts[path:sub(1, i)] or owner end
+	return owner
+end
+
+-- Whether a cut below path gives a group under it to another part than the one that owns path.
+local function CutBelow(split, path)
+	local owner = Owner(split, path)
+	for cut, part in pairs(split.cuts) do
+		if #cut > #path and cut:sub(1, #path) == path and part ~= owner then return true end
+	end
+	return false
+end
+
 -- Writes every row of rows to another value in one frame and back in the next. A group whose two frames leave the
 -- preview as it was, untouched, clears all its rows at once; any other is halved, down to single rows checked one by
 -- one. Settings that change the preview only together (an element two switches show) need no single one to; a group
 -- that left the preview stale, or worked on it without changing it, must have a row that does so alone. Returns whether
--- any of its rows changed or worked on the preview.
-local function Group(view, result, module, rows)
+-- any of its rows changed or worked on the preview, or nil for a group another part of a split sweep owns (Owner), whose
+-- own groups this part still walks down to.
+local function Group(view, result, module, rows, path, split)
+	path = path or ""
+	local half = math.floor(#rows / 2)
+	if split and Owner(split, path) ~= split.part then
+		if #rows > 1 then
+			Group(view, result, module, { unpack(rows, 1, half) }, path .. "1", split)
+			Group(view, result, module, { unpack(rows, half + 1) }, path .. "2", split)
+		end
+		return nil
+	end
 	if #rows == 1 then return Sweep1(view, result, module, rows[1]) end
 	local K = view.K
 	local there, back = {}, {}
@@ -293,16 +321,17 @@ local function Group(view, result, module, rows)
 	end
 	local a, b = Frame(view, there), Frame(view, back)
 	if Quiet(a) and Quiet(b) then
+		assert(not (split and CutBelow(split, path)), string.format("%s's settings at %q leave the preview quiet, so a whole sweep would not halve them; cut the split of %s elsewhere", module, path, module))
 		result.rows = result.rows + #rows
 		return false
 	end
-	local half = math.floor(#rows / 2)
-	local first = Group(view, result, module, { unpack(rows, 1, half) })
-	local second = Group(view, result, module, { unpack(rows, half + 1) })
+	local first = Group(view, result, module, { unpack(rows, 1, half) }, path .. "1", split)
+	local second = Group(view, result, module, { unpack(rows, half + 1) }, path .. "2", split)
 	local function Unexplained(f)
 		return f.stale or f.did > 0 and not (f.related or f.restyled)
 	end
 	if not (first or second) and (Unexplained(a) or Unexplained(b)) then
+		assert(first ~= nil and second ~= nil, string.format("%s's settings at %q need the half another part sweeps to explain them; cut the split of %s elsewhere", module, path, module))
 		local names = {}
 		for _, row in ipairs(rows) do names[#names + 1] = row.key end
 		error(string.format("%s's settings %s, written together, %s, though each alone leaves it quiet", module, table.concat(names, ", "),
@@ -311,21 +340,93 @@ local function Group(view, result, module, rows)
 	return true
 end
 
+-- A module's switch, then its other settings.
+local function Rows(K, module)
+	local rows, switch = {}, nil
+	for _, row in ipairs(Settings(K, module)) do
+		if row.key == "enabled" then switch = row else rows[#rows + 1] = row end
+	end
+	return switch, rows
+end
+
+-- Checks a split ({ module, cuts, part }): every cut names a group of split.module's settings, and the parts are
+-- numbered 1 to n with each of 2 to n owning a cut. Returns n.
+local function Parts(K, split)
+	local _, rows = Rows(K, split.module)
+	local count = 1
+	for cut, part in pairs(split.cuts) do
+		local size = #rows
+		for i = 1, #cut do
+			local step = cut:sub(i, i)
+			assert(size > 1 and (step == "1" or step == "2"), string.format("the split of %s cuts at %q, which names no group of its %d settings", split.module, cut, #rows))
+			local half = math.floor(size / 2)
+			size = step == "1" and half or size - half
+		end
+		count = math.max(count, part)
+	end
+	for part = 2, count do
+		local owns = false
+		for _, owner in pairs(split.cuts) do owns = owns or owner == part end
+		assert(owns, string.format("the split of %s has parts up to %d but gives part %d no group", split.module, count, part))
+	end
+	assert(split.part >= 1 and split.part <= count, string.format("the split of %s has %d parts, not %d", split.module, count, split.part))
+	return count
+end
+
 -- Every setting of opts.modules (every module by default), written to another value and back: a module's own switch
 -- alone, as a player can switch a module only before or after changing its settings, then its other settings together,
--- then in halves wherever they change or work on the preview, down to single settings.
+-- then in halves wherever they change or work on the preview, down to single settings. With opts.split
+-- ({ module, cuts, part }) this is one part of a sweep split across files: cuts gives groups of split.module's settings
+-- (Owner) to parts 2 and up, and the first part sweeps the rest, split.module's switch and every other module. Across
+-- its parts a split sweep writes every frame a whole sweep would, each once and in the same groups, and checks the
+-- same, or stops on a cut that cannot.
 function Lib.Sweep(view, opts)
 	opts = opts or {}
+	local split = opts.split
+	if split then Parts(view.K, split) end
 	local result = { rows = 0, related = {} }
 	for _, module in ipairs(opts.modules or view.K.Options.List()) do
-		local rows, switch = {}, nil
-		for _, row in ipairs(Settings(view.K, module)) do
-			if row.key == "enabled" then switch = row else rows[#rows + 1] = row end
+		local switch, rows = Rows(view.K, module)
+		local cut = split and module == split.module
+		if not split or split.part == 1 then
+			if switch then Sweep1(view, result, module, switch) end
+			if #rows > 0 and not cut then Group(view, result, module, rows) end
 		end
-		if switch then Sweep1(view, result, module, switch) end
-		if #rows > 0 then Group(view, result, module, rows) end
+		if cut and #rows > 0 then Group(view, result, module, rows, "", split) end
 	end
 	return result
+end
+
+-- The settings ("Module.key") whose outcome a sweep with opts reports, as a set, and how many: every setting of
+-- opts.modules, or for one part of a split sweep those whose single-setting group it owns.
+function Lib.Answers(K, opts)
+	local names, count = {}, 0
+	local function Add(module, row)
+		names[module .. "." .. row.key] = true
+		count = count + 1
+	end
+	local split = opts.split
+	local function Leaves(module, rows, path)
+		if #rows == 1 then
+			if Owner(split, path) == split.part then Add(module, rows[1]) end
+			return
+		end
+		local half = math.floor(#rows / 2)
+		Leaves(module, { unpack(rows, 1, half) }, path .. "1")
+		Leaves(module, { unpack(rows, half + 1) }, path .. "2")
+	end
+	for _, module in ipairs(opts.modules or K.Options.List()) do
+		local switch, rows = Rows(K, module)
+		local cut = split and module == split.module
+		if not split or split.part == 1 then
+			if switch then Add(module, switch) end
+			if not cut then
+				for _, row in ipairs(rows) do Add(module, row) end
+			end
+		end
+		if cut and #rows > 0 then Leaves(module, rows, "") end
+	end
+	return names, count
 end
 
 -- The modules a sweep half covers: "core" for the interface's own settings, "features" for the feature modules.
@@ -369,14 +470,39 @@ function Lib.Has(list, name)
 	return false
 end
 
+-- Checks the result of a sweep with opts: the whole sweep covers at least expect.rows settings of expect.of, this sweep
+-- (or part of a split sweep) swept each setting it answers for (Answers), and of those it answers for, every name in
+-- expect.related changed the preview and none in expect.unrelated did. Each name in expect.related must be a setting of
+-- the whole sweep, so across the parts of a split sweep each is checked exactly once and none passes unchecked.
+function Lib.Expect(K, opts, result, expect)
+	local all, total = Lib.Answers(K, { modules = opts.modules })
+	local mine, owned = Lib.Answers(K, opts)
+	assert(total >= expect.rows, string.format("the sweep writes every setting of %s, %d of them", expect.of, total))
+	assert(result.rows == owned, string.format("this sweep writes each of the %d settings it answers for, wrote %d", owned, result.rows))
+	for _, name in ipairs(expect.related or {}) do
+		assert(all[name], name .. " is a setting of " .. expect.of)
+		assert(not mine[name] or Lib.Has(result.related, name), "positive control: " .. name .. " changes the preview")
+	end
+	for _, name in ipairs(expect.unrelated or {}) do
+		assert(not mine[name] or not Lib.Has(result.related, name), name .. " changes nothing the preview draws")
+	end
+end
+
 -- One sweep file: spec.page at spec.section, after spec.before(K), across spec.half's modules. Every name in
 -- spec.related must redraw the preview; spec.control, a write from another half, proves the watch sees a redraw when
--- the half itself has none to show.
+-- the half itself has none to show. With spec.split ({ module, cuts }) the file is part spec.part of a sweep split across
+-- files (Sweep): it checks each name in spec.related and spec.unrelated only where it reports that setting's outcome
+-- (Answers), so across the parts every name is checked exactly once, and the first part runs the control.
 function Lib.Run(spec)
 	local view = Lib.Open(spec.page, { section = spec.section, before = spec.before })
 	local K = view.K
 	local clock = os.clock()
-	if spec.control then
+	local part = spec.part or 1
+	local modules = Lib.Half(K, spec.half)
+	local split = spec.split and { module = spec.split.module, cuts = spec.split.cuts, part = part }
+	local parts = split and Parts(K, split)
+	local sweep = { modules = modules, split = split }
+	if spec.control and part == 1 then
 		local module, key = spec.control[1], spec.control[2]
 		local value = K.Options.Read(module, key)
 		local row = K.Options.Row(module, key)
@@ -384,18 +510,12 @@ function Lib.Run(spec)
 		assert(related, "positive control: " .. module .. "." .. key .. " changes the preview")
 		Lib.Check(view, "the control " .. module .. "." .. key .. " back", function() K.Options.Write(module, key, value) end)
 	end
-	local modules = Lib.Half(K, spec.half)
-	local result = Lib.Sweep(view, { modules = modules })
-	assert(result.rows >= spec.rows, string.format("the sweep writes every setting of the %s modules, wrote %d", spec.half, result.rows))
-	for _, name in ipairs(spec.related or {}) do
-		assert(Lib.Has(result.related, name), "positive control: " .. name .. " changes the preview")
-	end
-	for _, name in ipairs(spec.unrelated or {}) do
-		assert(not Lib.Has(result.related, name), name .. " changes nothing the preview draws")
-	end
+	local result = Lib.Sweep(view, sweep)
+	Lib.Expect(K, sweep, result, { rows = spec.rows, related = spec.related, unrelated = spec.unrelated, of = "the " .. spec.half .. " modules" })
 	assert(#view.env._errors == 0 and K.ErrorCount() == 0, "no Lua errors: " .. tostring(view.env._errors[1]))
-	print(string.format("ok options preview follows %s%s, %s (%d settings of %d modules in %.1fs; %d change it: %s)", spec.page,
-		spec.section and (" at " .. spec.section) or "", spec.half, result.rows, #modules, os.clock() - clock, #result.related, table.concat(result.related, ", ")))
+	print(string.format("ok options preview follows %s%s, %s%s (%d settings of %d modules in %.1fs; %d change it: %s)", spec.page,
+		spec.section and (" at " .. spec.section) or "", spec.half, split and string.format(" part %d of %d", part, parts) or "",
+		result.rows, #modules, os.clock() - clock, #result.related, table.concat(result.related, ", ")))
 	return view, result
 end
 
