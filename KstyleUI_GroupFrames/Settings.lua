@@ -20,6 +20,8 @@ local ABSORB_ALPHA = 0.45
 local HEAL_ABSORB_ALPHA = 0.7
 local INDICATOR_SLOTS = 6
 Settings.INDICATOR_SLOTS = INDICATOR_SLOTS
+local PIN_SIZES = { min = 8, max = 40 }
+Settings.PIN_SIZES = PIN_SIZES
 
 local THEME_FONT = "theme"
 Settings.THEME_FONT = THEME_FONT
@@ -314,8 +316,7 @@ function Settings.Schema(includeText)
 
 	local function PinCapped(row)
 		row.disableWhen = function()
-			local room = ns.Style.MostPinRoom()
-			return room ~= nil and room <= row.min
+			return not ns.Style.PinSizesVary(row.min, row.max)
 		end
 		return row
 	end
@@ -377,9 +378,7 @@ function Settings.Schema(includeText)
 			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
 			schema[#schema].showWhen = fits
 			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
-			schema[#schema].showWhen = function(settings)
-				return fits() and Is(p .. "textLayout", "ABOVE")(settings) and not Is("health.orientation", "VERTICAL")(settings) and ns.Medallions.Active()
-			end
+			schema[#schema].showWhen = function() return ns.Line.Fits() end
 		else
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["Groups side by side, or everyone in role or class order."], RAID_SORT))
 			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = RaidByGroup }))
@@ -515,7 +514,7 @@ function Settings.Schema(includeText)
 		local reminding = IsNot("reminders.place", "NONE")
 		add({ type = "header", label = L["Missing buffs"] })
 		add(Dropdown("reminders.place", L["Missing buffs"], L["Shows a buff you can cast on members who lack it, except while the game hides auras."], PLACES))
-		add(PinCapped(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], 8, 40, 1, reminding)))
+		add(PinCapped(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], PIN_SIZES.min, PIN_SIZES.max, 1, reminding)))
 		for _, buff in ipairs({ { "fortitude", L["Fortitude"] }, { "wild", L["Mark of the Wild"] }, { "intellect", L["Arcane Intellect"] },
 			{ "spirit", L["Divine Spirit"] }, { "thorns", L["Thorns"] }, { "salvation", L["Salvation"] } }) do
 			add(Toggle("reminders." .. buff[1], buff[2], L["Reminds you of this buff; only buffs you know show."], { showWhen = reminding }))
@@ -538,7 +537,7 @@ function Settings.Schema(includeText)
 		Nudge("status.", L["Status text offset across"], L["Status text offset up"], IsNot("status.place", "AUTO"))
 		add({ type = "header", label = L["Dispel type"] })
 		add(Dropdown("dispel.icon", L["Dispel type icon"], L["Shows the type icon of a debuff you can dispel on the health bar. Off shows none."], PLACES))
-		add(PinCapped(Slider("dispel.iconSize", L["Dispel type icon size"], L["The dispel type icon's size."], 8, 40, 1, IsNot("dispel.icon", "NONE"))))
+		add(PinCapped(Slider("dispel.iconSize", L["Dispel type icon size"], L["The dispel type icon's size."], PIN_SIZES.min, PIN_SIZES.max, 1, IsNot("dispel.icon", "NONE"))))
 		Nudge("dispel.", L["Dispel type icon offset across"], L["Dispel type icon offset up"], IsNot("dispel.icon", "NONE"))
 		add(Toggle("dispel.iconBorder", L["Debuff type border"], L["Outlines each debuff icon in its type's colour. Off keeps the plain border."]))
 		add(Toggle("dispel.custom", L["Own dispel colours"], L["Colours the highlight, the debuff borders and the type icon in the colours below."]))
@@ -743,7 +742,7 @@ function Settings.Schema(includeText)
 		add(Toggle("icons.combat", L["Combat icon"], L["Shows crossed swords on members who are in combat."]))
 		local combat = Is("icons.combat", true)
 		add(Dropdown("icons.combatPlace", L["Combat icon place"], L["Where on the health bar the combat icon sits."], INDICATOR_POSITION, { showWhen = combat }))
-		add(PinCapped(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], 8, 40, 1)))
+		add(PinCapped(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], PIN_SIZES.min, PIN_SIZES.max, 1)))
 		schema[#schema].showWhen = combat
 		add(Toggle("icons.combatClass", L["Class-coloured combat icon"], L["Tints the combat icon in the member's class colour."], { showWhen = combat }))
 		add(Toggle("threat.enabled", L["Threat border"], L["Draws a border in the threat colour around members with aggro."]))

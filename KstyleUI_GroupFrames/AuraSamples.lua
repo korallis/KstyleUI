@@ -195,7 +195,7 @@ local function PaintSample(f, sample)
 		f.sampleType = f.sampleType or f.text:CreateTexture(nil, "OVERLAY")
 		f.sampleType:SetTexture((Tokens.Texture("dispel" .. sample.dispel:sub(1, 1))))
 		f.sampleType:SetVertexColor(own and own.r or 1, own and own.g or 1, own and own.b or 1)
-		Style.Pin(f, f.sampleType, d.icon, Widgets.Snap(f, math.min(d.iconSize, Style.PinRoom(f))), d.x, d.y)
+		Style.Pin(f, f.sampleType, d.icon, Style.PinSize(f, d.iconSize), d.x, d.y)
 	end
 	if f.sampleType then f.sampleType:SetShown(sample.dispel ~= nil and d.icon ~= "NONE") end
 	local dispel = a.dispelHighlight and sample.dispel
