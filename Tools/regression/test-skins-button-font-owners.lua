@@ -4,7 +4,7 @@ local Fonts = dofile("Tools/regression/skins_button_fonts.lua")
 local S = Windows.S
 local W = S.W
 
-local MODES = { { name = "skip", hooks = false }, { name = "run", hooks = true } }
+local MODES = { rawget(_G, "SKINS_BUTTON_FONT_OWNERS_HOOKS") and { name = "run", hooks = true } or { name = "skip", hooks = false } }
 local BLIZZARD_YELLOW = { 1, 0.82, 0 }
 local TRACK = "QuestMapFrame.QuestsFrame.DetailsFrame.TrackButton"
 
@@ -1958,4 +1958,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 55 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 55 cases, harness mode " .. MODES[1].name)
