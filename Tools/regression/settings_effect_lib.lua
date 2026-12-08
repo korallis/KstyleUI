@@ -25,6 +25,7 @@
 -- Effect.Inert(spec) is the reverse: with the same spec, each of keys must be hidden or greyed in the context, and no
 -- value written to it may change the screen. A row that hides where its value still acts fails it, not Judge.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
+local Scene = dofile("Tools/render/scene.lua")
 rawset(_G, "STUB_FRAME_ORIGINS", true)
 
 local Effect = {}
@@ -122,11 +123,15 @@ end
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
---   empty bars: a status bar the addon made paints nothing, and its fill texture draws nothing, unless it has a bar
---     texture and its value is above its minimum (a secret value reads as filled); while a status bar's fill texture
---     draws nothing by the one predicate, its line keeps only its size, place, alpha, animations and the setter state
---     that changes how its other regions draw (BACKING_STATE), so no fill field, its timer included, reaches the
---     snapshot, while its other regions, such as a backing, still draw by the region rules;
+--   bars: a status bar's fill reads as the renderer draws it (Tools/render/scene.lua): its drawn rect from
+--     Solver:barFill, whose share is Scene.BarFraction's (value over range, or a timer at the stub's clock), and its
+--     colour with the bar's applied (Scene.Vertex). The fill draws while it lays by the region rules, that colour has
+--     alpha, and the rect has area; a secret value, range or timer reads as drawn. While it draws, the bar's line holds
+--     that rect and colour, never the value, range, timer or colour behind them; while it does not, nothing of the
+--     fill. Either way the bar's own setter state is cut to what changes how its other regions draw (BACKING_STATE),
+--     and those regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from keeps its drawn
+--     rect on its place line, so a cursor on its edge records the move. A bar the addon made with no fill texture
+--     paints nothing;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
 --     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
 --     secret alpha, size or file reads as drawn;
@@ -161,10 +166,10 @@ local DRAWN_TEXT = {}
 for field in pairs(RESOLVED) do DRAWN_TEXT[field] = true end
 for field in pairs(ALPHA_SETTERS) do DRAWN_TEXT[field] = true end
 
--- BACKING_STATE: the only setter state a status bar's line keeps while its fill draws nothing (see Line's dark): what
--- changes how its other regions, such as a backing, draw, which is their stacking, clipping and the parent alpha and
--- scale they take. Every other field shapes only the fill (its value, range, colour, orientation, timer, and any field
--- a stub records later), so none reaches the snapshot then. Its size, place, alpha and animations stay on the line.
+-- BACKING_STATE: the only setter state a status bar's line keeps (see Line's dark): what changes how its other regions,
+-- such as a backing, draw, which is their stacking, clipping and the parent alpha and scale they take. Every other
+-- field shapes only the fill (its value, range, colour, orientation, timer, and any field a stub records later), whose
+-- drawn rect and colour the line carries instead while it draws. Its size, place, alpha and animations stay on it.
 local BACKING_STATE = { FrameLevel = true, FrameStrata = true, ClipsChildren = true, IgnoreParentAlpha = true,
 	IgnoreParentScale = true }
 
@@ -298,25 +303,15 @@ local function Empty(env, region)
 	return cleared and true or false
 end
 
--- Filled(env, bar) -> true while a status bar draws its fill: it has a bar texture, and either counts a duration
--- object down (SetTimerDuration, which has no clearing call on Forever: SimpleStatusBarAPIDocumentation.lua at 9dc84f0,
--- so the engine fills it) or holds a value above its minimum (both 0 until set, as the game starts them). A secret
--- value or range reads as filled: the game draws it.
-local function Filled(env, bar)
-	if not rawget(bar, "_barTexture") then return false end
-	local timer = bar._state.TimerDuration
-	if timer and timer[1] ~= nil then return true end
-	local value, range = bar._state.Value, bar._state.MinMaxValues
-	local current, low = value and value[1] or 0, range and range[1] or 0
-	if env.issecretvalue(current) or env.issecretvalue(low) then return true end
-	if type(current) ~= "number" or type(low) ~= "number" then return true end
-	return current > low
-end
-
--- Unfilled(env, frame) -> true for a status bar the addon made that draws no fill; one a stub or test env made stands
--- in for a bar the game fills.
-local function Unfilled(env, frame)
-	return frame._type == "StatusBar" and rawget(frame, "_madeByAddon") == true and not Filled(env, frame)
+-- Secretly(env, bar) -> true when a status bar's value, range or timer is secret: the game draws it, so its fill
+-- reads as drawn.
+local function Secretly(env, bar)
+	for _, field in ipairs({ "Value", "MinMaxValues", "TimerDuration" }) do
+		for _, value in ipairs(bar._state[field] or {}) do
+			if env.issecretvalue(value) then return true end
+		end
+	end
+	return false
 end
 
 local function Unseen(object)
@@ -330,7 +325,7 @@ end
 
 -- Line(env, object, labels, place) -> one line that holds everything the player can see of a visible object; with place,
 -- only where it sits (see hung above), prefixed "places".
-local function Line(env, object, labels, place, dark)
+local function Line(env, object, labels, place, dark, extra)
 	local resolved = drawn[env]
 	local points = {}
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
@@ -348,7 +343,7 @@ local function Line(env, object, labels, place, dark)
 	local label, scale = Label(object, labels), "scale=" .. Number(object._scale)
 	local size = "size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1)
 	local anchors = "points=" .. concat(points, ",")
-	if place then return concat({ "places", label, scale, size, anchors }, " ") end
+	if place then return concat({ "places", label, scale, size, anchors, extra }, " ") end
 	local parts = {
 		label, scale, size, "alpha=" .. Value(env, alpha, labels, 1), anchors,
 		"state=" .. StateText(env, object._state, labels, skip, dark and BACKING_STATE or nil),
@@ -358,6 +353,7 @@ local function Line(env, object, labels, place, dark)
 		parts[#parts + 1] = "font=" .. Value(env, { n = 3, object:GetFont() }, labels, 1)
 	end
 	parts[#parts + 1] = Animations(env, object, labels)
+	parts[#parts + 1] = extra
 	return concat(parts, " ")
 end
 
@@ -393,33 +389,66 @@ function Effect.Snapshot(env, observe)
 	local function Seen(object)
 		return Visible(object) and Placed(object, placed) and not Unseen(object)
 	end
-	-- Shows(region) -> the region draws: seen, not blank, not numberless, and a mask only through a texture it masks
-	-- that draws.
-	local function Shows(region)
+	-- Lays(region) -> the region is seen and draws by the region rules: not blank, numberless or empty.
+	local function Lays(region)
 		if not Seen(region) then return false end
+		local frame = region._parent
+		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
+	end
+	local solver
+	-- FillRect(bar) -> the rect a status bar's fill draws in, as the renderer lays it (Tools/render/scene.lua
+	-- Solver:barFill: the share from Scene.BarFraction, reverse, centre and radial fills), or nil where the bar's own
+	-- rect does not resolve.
+	local function FillRect(bar)
+		solver = solver or Scene.RectSolver(env)
+		return solver:barFill(bar._barTexture, bar)
+	end
+	local fills = {}
+	-- Fill(bar) -> what a status bar's fill texture draws, as one text for the bar's line, or nil while it draws
+	-- nothing: it lays by the region rules, its colour with the bar's applied (Scene.Vertex) has alpha, and its drawn
+	-- rect has area (where the bar's rect does not resolve, its share is above 0). A secret value, range or timer reads
+	-- as drawn. The text holds the drawn rect and colour, never the value, range or timer behind them, so equal
+	-- fills read alike however they were set.
+	local function Fill(bar)
+		if fills[bar] == nil then
+			fills[bar] = false
+			local fill = rawget(bar, "_barTexture")
+			if fill and Lays(fill) then
+				local colour, rect = Scene.Vertex(env, fill, bar), FillRect(bar)
+				local area = rect and rect[3] > rect[1] and rect[4] > rect[2]
+				if not rect then area = Scene.BarFraction(env, bar) > 0 end
+				if Secretly(env, bar) or (colour[4] > 0 and area) then
+					local shape = rect and { n = 4, rect[1], rect[2], rect[3], rect[4] } or Scene.BarFraction(env, bar)
+					fills[bar] = "fill=" .. Value(env, shape, labels, 1) .. " colour="
+						.. Value(env, { n = 4, colour[1], colour[2], colour[3], colour[4] }, labels, 1)
+				end
+			end
+		end
+		return fills[bar] or nil
+	end
+	-- Shows(region) -> the region draws: a status bar's fill while Fill reads it, a mask only through a texture it
+	-- masks that draws, and any other region while it lays.
+	local function Shows(region)
 		if region._type == "MaskTexture" then
+			if not Seen(region) then return false end
 			for _, texture in ipairs(masked[region] or {}) do
 				if Shows(texture) then return true end
 			end
 			return false
 		end
 		local frame = region._parent
-		if rawget(frame, "_barTexture") == region and Unfilled(env, frame) then return false end
-		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
+		if rawget(frame, "_barTexture") == region then return Fill(frame) ~= nil end
+		return Lays(region)
 	end
 	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a status bar the addon made while
 	-- it is filled, a stand-in a stub or test env named for one of Blizzard's frames, and any other widget type than a
 	-- plain Frame whose setters hold what it draws (a stand-in status bar's fill, a button's text, an edit box's text).
-	-- FillDraws(bar) -> a status bar's fill draws: its fill texture shows by the one predicate; a bar with no fill
-	-- texture fills only when a stub or test env made it, standing in for a bar the engine fills.
-	local function FillDraws(bar)
-		local fill = rawget(bar, "_barTexture")
-		if fill then return Shows(fill) end
-		return not rawget(bar, "_madeByAddon")
-	end
 	local function Paints(frame)
 		if frame._type == "Cooldown" then return Runs(env, frame) end
-		if frame._type == "StatusBar" and not FillDraws(frame) then return false end
+		if frame._type == "StatusBar" then
+			if rawget(frame, "_barTexture") then return Fill(frame) ~= nil end
+			if rawget(frame, "_madeByAddon") then return false end
+		end
 		if frame:GetName() ~= nil and not rawget(frame, "_madeByAddon") then return true end
 		return frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
 	end
@@ -447,7 +476,8 @@ function Effect.Snapshot(env, observe)
 	end
 	local function Lined(object)
 		lined[object] = true
-		add(Line(env, object, labels, false, object._type == "StatusBar" and not FillDraws(object)))
+		local filled = rawget(object, "_barTexture") ~= nil
+		add(Line(env, object, labels, false, filled, filled and Fill(object) or nil))
 		Hang(object)
 	end
 	for _, frame in ipairs(env._frames) do
@@ -459,7 +489,11 @@ function Effect.Snapshot(env, observe)
 	for _, frame in ipairs(env._frames) do
 		if hung[frame] and not lined[frame] and Visible(frame) then add(Line(env, frame, labels, true)) end
 		for _, region in ipairs(frame._regions) do
-			if hung[region] and not lined[region] and Visible(region) then add(Line(env, region, labels, true)) end
+			if hung[region] and not lined[region] and Visible(region) then
+				local rect = rawget(frame, "_barTexture") == region and FillRect(frame)
+				local spot = rect and "drawn=" .. Value(env, { n = 4, rect[1], rect[2], rect[3], rect[4] }, labels, 1) or nil
+				add(Line(env, region, labels, true, false, spot))
+			end
 		end
 	end
 	local cvars = rawget(env, "_cvars")
