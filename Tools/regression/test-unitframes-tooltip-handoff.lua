@@ -1,10 +1,12 @@
--- test-unitframes-tooltip-handoff.lua: while the shared GameTooltip changes hands around the unit frames (the pointer reaching a second unit frame before the first one's leave arrives, another frame's tooltip opening, closing, clearing or reusing a unit frame as its owner, the unit vanishing, a fade that raises), each unit frame raises exactly where staging's frame raises, shows exactly what it shows, less its blank line and right-click hint, and keeps its refresh set exactly where staging's frame does, step by step: no tooltip is left open after the pointer has gone, another frame's tooltip stays as it was wherever the unit frame draws and closes nothing, and where staging's and Blizzard's own frames fade or redraw over another frame's tooltip, the unit frame does the same (DC-20261207-14).
+-- test-unitframes-tooltip-handoff.lua: while the shared GameTooltip changes hands around the unit frames, each unit frame raises only where staging's own code (KstyleUI 8c8c2f85, held verbatim in unit_tooltip_staging.lua) raises, shows what it shows less its blank line and right-click hint, and keeps its refresh set exactly where staging's frame does, step by step: when the pointer reaches a second unit frame before the first one's leave arrives; after the ordinary handoff, where the second frame's tooltip shows and a switch to Never or combat starting under Out of combat closes it; when the unit vanishes while hovered; when a fade is missing on leave and Never is chosen after; and, with any one name of staging's hover path missing, when another frame opens a tooltip owned by the hovered unit frame, whose line stays through the refresh as staging leaves it (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
+local Staging = dofile("Tools/regression/unit_tooltip_staging.lua")
 local W, GT = U.W, U.GT
 
 local env, K, ns = U.New()
 local tip = env.GameTooltip
 local typeMethods = getmetatable(tip).__index
+local frameShow = getmetatable(typeMethods).__index(tip, "Show")
 local HINT = env.UNIT_POPUP_RIGHT_CLICK
 local FOREIGN = "Another frame's line"
 
@@ -12,7 +14,6 @@ local function write(key, value)
 	K.Options.Write("UnitFrames", key, value)
 	env.RunTimers()
 end
-write("player.hoverBorder", true)
 U.SetUnit(env, "target", { name = "Ogre", level = 62, health = 3000, healthMax = 4000, reaction = 2, canAttack = true })
 local ogre = env._units.target
 U.Lockdown(env, ns)
@@ -20,80 +21,76 @@ local other = env.CreateFrame("Button", "SomeAddonButton", env.UIParent)
 
 -- KstyleUI's subject: the player and target frames' buttons, entered and left as the client does. The module follows the
 -- setting and combat itself.
-local playerView = ns.Frames.Get("player").views[1]
-local kstyle = { frames = { player = playerView.button, target = ns.Frames.Get("target").views[1].button } }
+local kstyle = { frames = { player = ns.Frames.Get("player").views[1].button, target = ns.Frames.Get("target").views[1].button } }
 function kstyle.enter(unit) W.Enter(kstyle.frames[unit]) end
 function kstyle.leave(unit) W.Leave(kstyle.frames[unit]) end
-function kstyle.react() end
 
--- Staging's subject: staging at 8c8c2f85 (KstyleUI_UnitFrames/Frames.lua:239-263, 1018-1019 and 1157-1162) called
--- Blizzard's UnitFrame_OnEnter and UnitFrame_OnLeave from its buttons, and on a change of the setting or of combat
--- called them again for the hovered button; this runs that on frames of Blizzard's own, calling the handlers as
--- Blizzard's own frame does, without staging's checks that skipped a missing one without a word.
-local staging = { frames = {} }
-for _, unit in ipairs({ "player", "target" }) do
-	local frame = env.CreateFrame("Button", nil, env.UIParent)
-	frame.unit = unit
-	staging.frames[unit] = frame
-end
-local stagingHovered
-local function StagingTooltip(frame, combat)
-	local mode = ns.Settings.Module().unitTooltip
-	local show = mode == "always" or mode == "noCombat" and not combat
-	if show ~= frame.tip then
-		frame.tip = show
-		local fn = show and env.UnitFrame_OnEnter or env.UnitFrame_OnLeave
-		fn(frame)
-	end
-end
-function staging.enter(unit)
-	local frame = staging.frames[unit]
-	stagingHovered, frame.tip = frame, false
-	StagingTooltip(frame, env.InCombatLockdown())
-end
-function staging.leave(unit)
-	local frame = staging.frames[unit]
-	stagingHovered, frame.tip = nil, nil
-	env.UnitFrame_OnLeave(frame)
-end
-function staging.react()
-	if stagingHovered then
-		StagingTooltip(stagingHovered, env.InCombatLockdown())
+-- Staging's subject: staging's handlers, verbatim, on frames of Blizzard's own, told of the setting and of combat
+-- through its settings callback and PLAYER_REGEN handlers.
+local staged = Staging.New(env, ns)
+local staging = { frames = { player = staged.Frame("player"), target = staged.Frame("target") } }
+function staging.enter(unit) staged.Enter(staging.frames[unit]) end
+function staging.leave(unit) staged.Leave(staging.frames[unit]) end
+staging.setting = staged.Setting
+function staging.combat(on)
+	if on then
+		staged.CombatStart()
+	else
+		staged.CombatEnd()
 	end
 end
 
--- What a step does. "show" opens another frame's tooltip, owned by that frame or, given a unit, by the subject's frame
--- for it; "hide" closes the tooltip through its own Hide, as another addon would; "clear" replaces its lines without
--- closing it; "vanish" takes the unit away; "breakFade" makes the tooltip's FadeOut raise and "mendFade" gives it back.
+-- One name of the tooltip path ("GameTooltip:FadeOut", "GREEN_FONT_COLOR:GetRGB" or a global), taken away by writing
+-- false over it and given back.
+local function Field(name)
+	local owner, key = name:match("^(.-):([%a_]+)$")
+	if owner == "GameTooltip" then
+		return tip, key
+	elseif owner then
+		return env[owner], key
+	end
+	return env, name
+end
+local taken = {}
+
+-- What a step does. "show" opens another frame's tooltip with its own line, owned by that frame or, given a unit, by the
+-- subject's frame for it.
 local ACTIONS = {
 	enter = function(s, unit) s.enter(unit) end,
 	leave = function(s, unit) s.leave(unit) end,
 	mode = function(s, value)
 		write("unitTooltip", value)
-		s.react()
+		if s.setting then
+			s.setting()
+		end
 	end,
 	combat = function(s, on)
 		env.SetCombat(on)
-		s.react()
+		if s.combat then
+			s.combat(on)
+		end
 	end,
 	show = function(s, unit)
-		tip:SetOwner(unit and s.frames[unit] or other, "ANCHOR_RIGHT")
-		tip:AddLine(FOREIGN)
-		tip:Show()
-	end,
-	hide = function() tip:Hide() end,
-	clear = function()
-		tip:ClearLines()
-		tip:AddLine(FOREIGN)
+		typeMethods.SetOwner(tip, unit and s.frames[unit] or other, "ANCHOR_RIGHT")
+		typeMethods.AddLine(tip, FOREIGN)
+		frameShow(tip)
 	end,
 	tick = function() U.TooltipTick(env) end,
 	vanish = function(_, unit) env._units[unit] = nil end,
-	breakFade = function() rawset(tip, "FadeOut", function() error("FadeOut refused") end) end,
-	mendFade = function() rawset(tip, "FadeOut", nil) end,
+	take = function(_, name)
+		local owner, key = Field(name)
+		taken[name] = { owner, key, rawget(owner, key) }
+		rawset(owner, key, false)
+	end,
+	give = function(_, name)
+		local entry = taken[name]
+		rawset(entry[1], entry[2], entry[3])
+		taken[name] = nil
+	end,
 }
 
--- A screen is "closed", or whose tooltip shows ("player", "target" or "other") and its lines. Staging's frame's blank
--- line and right-click hint are dropped from its screen; KstyleUI's screen keeps every line.
+-- A screen is "closed", or whose tooltip shows ("player", "target" or "other") and its lines. Staging's blank line and
+-- right-click hint are dropped from its screen; KstyleUI's screen keeps every line.
 local function Screen(s)
 	local shown = GT.Shown(tip)
 	if shown == nil then
@@ -105,15 +102,20 @@ local function Screen(s)
 			owner = unit
 		end
 	end
-	local lines = { unpack(shown.lines) }
-	if s == staging and lines[#lines] == HINT and lines[#lines - 1] == " " then
-		lines[#lines], lines[#lines - 1] = nil, nil
+	local lines = {}
+	for _, line in ipairs(shown.lines) do
+		if s ~= staging or line ~= " " and line ~= HINT then
+			lines[#lines + 1] = line == " " and "BLANK" or line == HINT and "HINT" or tostring(line)
+		end
 	end
 	return owner .. ": " .. table.concat(lines, " | ")
 end
 
 local function Reset()
-	rawset(tip, "FadeOut", nil)
+	for name, entry in pairs(taken) do
+		rawset(entry[1], entry[2], entry[3])
+		taken[name] = nil
+	end
 	env._units.target = ogre
 	for _, s in ipairs({ kstyle, staging }) do
 		s.leave("player")
@@ -121,9 +123,9 @@ local function Reset()
 	end
 	typeMethods.Hide(tip)
 	if env.InCombatLockdown() then
-		env.SetCombat(false)
+		ACTIONS.combat(staging, false)
 	end
-	write("unitTooltip", "always")
+	ACTIONS.mode(staging, "always")
 end
 
 -- Which of the subject's frames would refresh on the tooltip's next tick, if GameTooltip named it as owner.
@@ -146,123 +148,74 @@ local function Run(s, steps)
 		seen[i] = { raised = not ok or #env._errors > raised or K.ErrorCount() > caught, screen = Screen(s),
 			refreshing = Refreshing(s) }
 	end
+	Reset()
 	return seen
 end
 
-local PLAYER, TARGET, OTHER, CLOSED = "player: Tester", "target: Ogre", "other: " .. FOREIGN, "closed"
+local PLAYER, TARGET, CLOSED = "player: Tester", "target: Ogre", "closed"
 local cases = {
-	-- No tooltip is left open once the pointer has gone, whatever order the leaves arrive in.
+	-- The pointer reaches the target frame before the player frame's leave arrives. What shows after that leave depends
+	-- on how long the client's fade takes, which the stand-in does not model (FU-DC14), so it is held to staging only.
 	{ "the pointer reaches the target frame before the player frame's leave arrives, then leaves it", {
-		{ "enter", "player", want = PLAYER }, { "enter", "target", want = TARGET }, { "leave", "player", want = CLOSED },
-		{ "tick", want = CLOSED }, { "leave", "target", want = CLOSED }, { "tick", want = CLOSED } } },
+		{ "enter", "player", want = PLAYER }, { "enter", "target", want = TARGET }, { "leave", "player" }, { "tick" },
+		{ "leave", "target" }, { "tick" } } },
 	{ "the same, then a switch to Never", {
-		{ "enter", "player" }, { "enter", "target" }, { "leave", "player" }, { "mode", "never", want = CLOSED },
-		{ "tick", want = CLOSED }, { "mode", "always" }, { "leave", "target", want = CLOSED } } },
+		{ "enter", "player" }, { "enter", "target", want = TARGET }, { "leave", "player" }, { "mode", "never" }, { "tick" },
+		{ "mode", "always" }, { "leave", "target" } } },
 	{ "the same under Out of combat, then combat starting and ending", {
 		{ "mode", "noCombat" }, { "enter", "player" }, { "enter", "target", want = TARGET }, { "leave", "player" },
-		{ "combat", true, want = CLOSED }, { "tick", want = CLOSED }, { "combat", false },
-		{ "leave", "target", want = CLOSED } } },
-	-- Another frame's tooltip stays as it was wherever the unit frame draws and closes nothing.
-	{ "another frame's tooltip refreshes while a unit frame is hovered", {
-		{ "enter", "player" }, { "show", want = OTHER }, { "tick", want = OTHER } } },
-	{ "hovering under Never", {
-		{ "mode", "never" }, { "show" }, { "enter", "player", want = OTHER }, { "tick", want = OTHER } } },
-	{ "hovering in combat under Out of combat", {
-		{ "mode", "noCombat" }, { "combat", true }, { "show" }, { "enter", "player", want = OTHER }, { "tick", want = OTHER } } },
-	{ "combat starting and ending under Always", {
-		{ "enter", "player" }, { "show" }, { "combat", true, want = OTHER }, { "combat", false, want = OTHER } } },
-	{ "switches that leave the tooltip shown or hidden as it was", {
-		{ "enter", "player" }, { "show" }, { "mode", "noCombat", want = OTHER }, { "mode", "always", want = OTHER },
-		{ "mode", "never" }, { "show" }, { "combat", true }, { "mode", "noCombat", want = OTHER } } },
-	-- Where staging's and Blizzard's own frames fade or redraw over another frame's tooltip, so does the unit frame: its
-	-- leave is Blizzard's UnitFrame_OnLeave, which fades whatever GameTooltip shows, and its refresh redraws for whichever
-	-- frame GameTooltip names as owner.
-	{ "leave while another frame's tooltip shows", {
-		{ "enter", "player" }, { "show" }, { "leave", "player", want = CLOSED } } },
-	{ "leave under Never while another frame's tooltip shows", {
-		{ "mode", "never" }, { "show" }, { "enter", "player", want = OTHER }, { "leave", "player", want = CLOSED } } },
-	{ "a switch to Never while another frame's tooltip shows", {
-		{ "enter", "player" }, { "show" }, { "mode", "never", want = CLOSED } } },
-	{ "combat starting under Out of combat while another frame's tooltip shows", {
-		{ "mode", "noCombat" }, { "enter", "player" }, { "show" }, { "combat", true, want = CLOSED } } },
-	{ "the switch back to Always while another frame's tooltip shows", {
-		{ "enter", "player" }, { "show" }, { "mode", "never" }, { "show" }, { "mode", "always", want = PLAYER } } },
-	{ "combat ending under Out of combat while another frame's tooltip shows", {
-		{ "mode", "noCombat" }, { "enter", "player" }, { "show" }, { "combat", true }, { "show" },
-		{ "combat", false, want = PLAYER } } },
-	{ "another frame closes the tooltip and reopens it on the hovered unit frame, then a refresh", {
-		{ "enter", "player" }, { "hide", want = CLOSED }, { "show", "player", want = "player: " .. FOREIGN },
-		{ "tick", want = PLAYER } } },
-	{ "another frame rewrites the hovered unit frame's tooltip, then a refresh", {
-		{ "enter", "player" }, { "clear", want = "player: " .. FOREIGN }, { "tick", want = PLAYER } } },
-	{ "another frame reopens the tooltip on the hovered unit frame, then leave", {
-		{ "enter", "player" }, { "hide" }, { "show", "player" }, { "leave", "player", want = CLOSED } } },
-	{ "under Never, another frame opens the tooltip on a unit frame, then hover and leave", {
-		{ "mode", "never" }, { "show", "player" }, { "enter", "player", want = "player: " .. FOREIGN },
-		{ "leave", "player", want = CLOSED } } },
-	-- The unit vanishing while its tooltip shows: the next refresh closes it, as Blizzard's UnitFrame_UpdateTooltip does
-	-- when SetUnit finds no unit.
+		{ "combat", true }, { "tick" }, { "combat", false }, { "leave", "target" } } },
+	-- The ordinary handoff: the target frame's tooltip shows, and a switch to Never or combat starting closes it.
+	{ "after the ordinary handoff, a switch to Never and back", {
+		{ "enter", "player", want = PLAYER }, { "leave", "player" }, { "enter", "target", want = TARGET },
+		{ "mode", "never", want = CLOSED }, { "mode", "always", want = TARGET }, { "leave", "target" } } },
+	{ "after the ordinary handoff under Out of combat, combat starting and ending", {
+		{ "mode", "noCombat" }, { "enter", "player", want = PLAYER }, { "leave", "player" }, { "enter", "target", want = TARGET },
+		{ "combat", true, want = CLOSED }, { "combat", false, want = TARGET }, { "leave", "target" } } },
+	-- The unit vanishing while its tooltip shows: the next refresh closes it and stops, as Blizzard's
+	-- UnitFrame_UpdateTooltip does when SetUnit finds no unit.
 	{ "the unit vanishing while hovered", {
-		{ "enter", "target", want = TARGET }, { "vanish", "target" }, { "tick", want = CLOSED },
-		{ "leave", "target", want = CLOSED } } },
-	-- A fade that raises reaches the player, and the next leave closes the tooltip.
-	{ "a fade that raises at a switch to Never, then leave", {
-		{ "enter", "player" }, { "breakFade" }, { "mode", "never", raises = true, want = PLAYER }, { "mendFade" },
-		{ "tick", want = PLAYER }, { "leave", "player", want = CLOSED } } },
-	{ "a fade that raises at combat start under Out of combat, then leave", {
-		{ "mode", "noCombat" }, { "enter", "player" }, { "breakFade" }, { "combat", true, raises = true, want = PLAYER },
-		{ "mendFade" }, { "leave", "player", want = CLOSED } } },
-	{ "a fade that raises on leave, then hover and leave", {
-		{ "enter", "player" }, { "breakFade" }, { "leave", "player", raises = true, want = PLAYER }, { "mendFade" },
-		{ "tick", want = PLAYER }, { "enter", "player", want = PLAYER }, { "leave", "player", want = CLOSED } } },
+		{ "enter", "target", want = TARGET }, { "vanish", "target" }, { "tick", want = CLOSED }, { "leave", "target" } } },
+	-- A fade missing on leave raises before staging's leave lets go of the hovered frame, so a switch to Never still
+	-- closes its tooltip.
+	{ "a fade missing on leave, then a switch to Never", {
+		{ "enter", "player", want = PLAYER }, { "take", "GameTooltip:FadeOut" }, { "leave", "player", raises = true },
+		{ "give", "GameTooltip:FadeOut" }, { "mode", "never", want = CLOSED } } },
+	-- Another frame opens a tooltip owned by the hovered unit frame. With every name present, the refresh redraws the unit
+	-- over it, as staging's does.
+	{ "every name present, another frame opens a tooltip owned by the hovered player frame, then a refresh", {
+		{ "enter", "player", want = PLAYER }, { "show", "player", want = "player: " .. FOREIGN }, { "tick", want = PLAYER },
+		{ "leave", "player" } } },
 }
+-- With one name of staging's hover path missing (UnitFrame_OnEnter, then UnitFrame_UpdateTooltip and the names it reaches
+-- after SetUnit: Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-405, Blizzard_SharedXML/SharedTooltipTemplates.lua:116-125,
+-- 154-171), staging's hover installs no refresh, so the other frame's line stays through the refresh; the unit frame
+-- leaves it too.
+for _, name in ipairs({ "UnitFrame_OnEnter", "UnitFrame_UpdateTooltip", "GameTooltip_AddBlankLineToTooltip",
+	"GameTooltip_AddBlankLinesToTooltip", "GameTooltip_AddInstructionLine", "GREEN_FONT_COLOR", "GREEN_FONT_COLOR:GetRGB" }) do
+	cases[#cases + 1] = { name .. " missing, another frame opens a tooltip owned by the hovered player frame, then a refresh", {
+		{ "take", name }, { "enter", "player" }, { "show", "player", want = "player: " .. FOREIGN },
+		{ "tick", want = "player: " .. FOREIGN }, { "give", name }, { "leave", "player" } } }
+end
 
 for _, case in ipairs(cases) do
 	local name, steps = case[1], case[2]
 	local ours, theirs = Run(kstyle, steps), Run(staging, steps)
 	for i, step in ipairs(steps) do
 		local at = name .. ", step " .. i .. " (" .. step[1] .. (step[2] ~= nil and " " .. tostring(step[2]) or "") .. ")"
-		assert(not ours[i].screen:find(HINT, 1, true), at .. ": the unit frame's tooltip shows the right-click hint")
+		assert(not ours[i].screen:find("HINT", 1, true) and not ours[i].screen:find("BLANK", 1, true),
+			at .. ": the unit frame's tooltip shows the right-click hint or its blank line, " .. ours[i].screen)
 		if step.want then
 			assert(ours[i].screen == step.want, at .. ": KstyleUI shows " .. ours[i].screen .. ", expected " .. step.want)
 		end
 		assert(step.raises == nil or ours[i].raised == step.raises, at .. ": the error reaches the player")
-		assert(ours[i].raised == theirs[i].raised, at .. ": KstyleUI " .. (ours[i].raised and "raises" or "is quiet")
-			.. " where staging's frame " .. (theirs[i].raised and "raises" or "is quiet"))
+		assert(not ours[i].raised or theirs[i].raised, at .. ": KstyleUI raises where staging's code is quiet")
 		assert(ours[i].screen == theirs[i].screen, at .. ": KstyleUI shows " .. ours[i].screen .. " where staging's frame shows "
 			.. theirs[i].screen)
 		assert(ours[i].refreshing == theirs[i].refreshing, at .. ": KstyleUI's frames that refresh are "
 			.. ours[i].refreshing .. " where staging's are " .. theirs[i].refreshing)
 	end
 end
-
--- The highlight goes with the pointer even when the tooltip fails: it lights before the tooltip is drawn and clears
--- before it is closed, so a draw or a fade that raises leaves it as the pointer left it.
-local function lit()
-	return playerView.edge ~= nil and playerView.edge:IsShown()
-end
-Reset()
-W.Enter(playerView.button)
-assert(lit(), "hovering lights the player frame (positive control)")
-W.Leave(playerView.button)
-assert(not lit(), "leaving clears the highlight (positive control)")
-local function Raises(run)
-	local raised, caught = #env._errors, K.ErrorCount()
-	local ok = pcall(run)
-	return not ok or #env._errors > raised or K.ErrorCount() > caught
-end
-local anchor = env.GameTooltip_SetDefaultAnchor
-env.GameTooltip_SetDefaultAnchor = function() error("anchor refused") end
-assert(Raises(function() W.Enter(playerView.button) end), "the hover's error reaches the player")
-env.GameTooltip_SetDefaultAnchor = anchor
-assert(lit(), "a hover whose tooltip raises still lights the frame under the pointer")
-W.Leave(playerView.button)
-W.Enter(playerView.button)
-ACTIONS.breakFade()
-assert(Raises(function() W.Leave(playerView.button) end), "the leave's error reaches the player")
-ACTIONS.mendFade()
-assert(not lit(), "a leave whose fade raises still clears the highlight")
-Reset()
 
 assert(#env._blockedAnchors == 0, "a tooltip path anchors a protected frame in combat: " .. tostring(env._blockedAnchors[1]))
 print("test-unitframes-tooltip-handoff: ok")

@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path changes no protected frame in combat, adds no hook, writes nothing to GameTooltip itself, not even a write it undoes before the step ends or makes with rawset, and through the Blizzard functions it calls writes to GameTooltip exactly what Blizzard's own frame writes at the same step (DC-20261207-14).
+-- test-unitframes-tooltip-taint.lua: on every unit frame, the tooltip's hover path changes no protected frame in combat, adds no hook and writes nothing to GameTooltip itself, not even a write it undoes before the step ends or makes with rawset; and on the player frame, through the Blizzard functions it calls, it writes the same GameTooltip fields, as many times, as a frame of Blizzard's own writes at the same step, in and out of combat. The comparison is of field names and counts, not of values or order (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -236,9 +236,10 @@ assert(closed, "combat starting under Out of combat closes the tooltip")
 assert(reopened, "combat ending under Out of combat reopens the tooltip")
 
 -- The client taints a write by the execution that makes it, not by the file: a field a Blizzard function writes while it
--- runs in KstyleUI's hover call is tainted like a direct write. So the hover path writes to GameTooltip, through the
--- Blizzard functions it calls, exactly what a frame of Blizzard's own writes through its own handlers at the same step
--- (staging's buttons called those handlers), in and out of combat.
+-- runs in KstyleUI's hover call is tainted like a direct write. So, on the player frame, the hover path writes the same
+-- GameTooltip fields, as many times, through the Blizzard functions it calls, as a frame of Blizzard's own writes through
+-- its own handlers at the same step (staging's buttons called those handlers), in and out of combat. The field names are
+-- compared sorted, so their values and the order of the writes are not.
 local function Writes(step)
 	written = {}
 	step()

@@ -115,7 +115,9 @@ end
 -- InstallTooltip(env) adds GameTooltip and Blizzard's default anchor from the shared stand-in (game_tooltip_env.lua),
 -- and Blizzard's unit frame tooltip helpers as Forever has them (wow-ui-source 9dc84f0): UnitFrame_OnEnter runs
 -- UnitFrame_UpdateTooltip, which adds a blank line and the UNIT_POPUP_RIGHT_CLICK hint under the unit and makes itself
--- the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408). GameTooltip_OnUpdate has the branch
+-- the owner's UpdateTooltip (Blizzard_UnitFrame/Mainline/UnitFrame.lua:387-408), with the blank line and the hint
+-- written through GameTooltip_AddBlankLinesToTooltip, GameTooltip_AddColoredLine and GREEN_FONT_COLOR as Blizzard's own
+-- helpers write them (Blizzard_SharedXML/SharedTooltipTemplates.lua:116-125, 154-157). GameTooltip_OnUpdate has the branch
 -- of Blizzard_GameTooltip/Mainline/GameTooltip.lua:451-464 a frame's tooltip takes once its 0.2-second timer runs out:
 -- the owner GetOwner returns refreshes it through its UpdateTooltip. U.TooltipTick runs it while the tooltip shows;
 -- U.Tooltip reads what the tooltip shows.
@@ -123,11 +125,18 @@ function U.InstallTooltip(env)
 	GT.Install(env)
 	env._gameTooltip = env.GameTooltip
 	env.UNIT_POPUP_RIGHT_CLICK = "<Right click for Frame Settings>"
-	function env.GameTooltip_AddBlankLineToTooltip(tooltip)
-		tooltip:AddLine(" ")
+	function env.GameTooltip_AddBlankLinesToTooltip(tooltip, numLines)
+		if numLines ~= nil then
+			for _ = 1, numLines do
+				tooltip:AddLine(" ")
+			end
+		end
 	end
-	function env.GameTooltip_AddInstructionLine(tooltip, text)
-		tooltip:AddLine(text)
+	function env.GameTooltip_AddBlankLineToTooltip(tooltip)
+		env.GameTooltip_AddBlankLinesToTooltip(tooltip, 1)
+	end
+	function env.GameTooltip_AddInstructionLine(tooltip, text, wrap, leftOffset)
+		env.GameTooltip_AddColoredLine(tooltip, text, env.GREEN_FONT_COLOR, wrap, leftOffset)
 	end
 	function env.UnitFrame_UpdateTooltip(frame)
 		local tip = env.GameTooltip
