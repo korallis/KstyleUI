@@ -172,6 +172,9 @@ local function LevelFromLocation(record)
 end
 
 function Data.ItemLevel(record)
+	if record.savedLevel then
+		return record.savedLevel
+	end
 	if record.empty or not record.link then
 		return nil
 	end
@@ -259,6 +262,7 @@ function Data.SavedRecord(entry)
 	return {
 		empty = false, itemID = entry.id, name = entry.name, icon = entry.icon, count = entry.count,
 		quality = entry.quality, junk = entry.quality == 0, locked = false, isNew = false,
+		bound = entry.bound == true, savedLevel = Plain(entry.level, "number"),
 	}
 end
 
