@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or the fill state of a bar whose fill does not draw, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included), and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -292,7 +292,26 @@ local function Timed(r)
 		bar:SetStatusBarColor(r, 0, 0, 1)
 	end
 end
+-- Ticking(alpha, seconds, direction) dresses a holder with a backed status bar the addon made, its fill at alpha,
+-- counting a duration object of seconds down by SetTimerDuration in direction: while the fill draws nothing, no fill
+-- field reaches the screen, the timer included.
+local function Ticking(alpha, seconds, direction)
+	return function(env, holder)
+		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		bar:SetPoint("CENTER", holder, "CENTER")
+		bar:SetSize(40, 6)
+		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		bar:GetStatusBarTexture():SetAlpha(alpha)
+		bar:SetTimerDuration({ seconds = seconds }, 0, direction)
+		local backing = bar:CreateTexture(nil, "BACKGROUND")
+		backing:SetAllPoints(bar)
+		backing:SetColorTexture(0.1, 0.1, 0.1, 1)
+	end
+end
 local PAIRS = {
+	{ "a backed bar with a transparent fill, its timer direction changed", Ticking(0, 5, 0), Ticking(0, 5, 1), false },
+	{ "a backed bar with a transparent fill, its timer duration changed", Ticking(0, 5, 0), Ticking(0, 9, 0), false },
+	{ "a backed bar with an opaque fill, its timer direction changed", Ticking(1, 5, 0), Ticking(1, 5, 1), true },
 	{ "a timer bar the engine fills, recoloured", Timed(1), Timed(0.5), true },
 	{ "a backed bar with an opaque fill, its value changed", Faded(0.8, 1, 40, true), Faded(0.5, 1, 40, true), true },
 	{ "a backed bar with a transparent fill, its value changed", Faded(0.8, 0, 40, true), Faded(0.5, 0, 40, true), false },
