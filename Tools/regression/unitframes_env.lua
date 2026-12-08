@@ -1137,49 +1137,83 @@ function U.SpellTargetWho(kind, saved)
 		}) }
 end
 
--- SampleCast(env, kind) -> what the settings window's live preview draws of kind's sample cast (Preview.lua): the spell
--- name, the spell target's place, and its own text where it shows, with its text, colour, face and size beside the
--- name's while it names someone. It reads no width, offset or plain font size: each write nudges the preview's scale,
--- and with it every snapped length, whatever the row.
-local function SampleCast(env, kind)
+-- SampleBar(env, kind) -> the settings window's live preview's sample cast bar of kind (Preview.lua), or nil.
+local function SampleBar(env, kind)
 	for _, frame in ipairs(env._frames) do
 		local cb = rawget(frame, "cb")
-		if cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() then
-			local parts = { "name " .. tostring(cb.text:GetText()), "place " .. tostring(cb.targetOn) }
-			local own = cb.targetText
-			if own and own:IsVisible() and (own:GetText() or "") ~= "" then
-				local r, g, b = own:GetTextColor()
-				local path, size, flags = own:GetFont()
-				local _, nameSize = cb.text:GetFont()
-				parts[#parts + 1] = string.format("%s in %.3f,%.3f,%.3f %s %s at %.1f times the name", own:GetText(), r, g, b, tostring(path), tostring(flags), size / nameSize)
-			end
-			return table.concat(parts, "; ")
-		end
+		if cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() then return cb end
 	end
-	return "no sample cast"
 end
 
--- PreviewSpellTarget(Effect, kind) -> problems: the Spell target toggle, size and colour rows in the settings window's
--- live preview of the target or focus (PreviewBoot), in the first context under each HUD style where the rows show,
--- with the spell target on its own text: the preview draws its sample cast in every style through one call (Preview.lua
--- PaintCast). With cast targets and interrupts on the rows hide, and no value written to them changes the sample cast.
--- Off, they show and each changes it: the positive control that the reading sees a change. The whole window cannot be
--- read instead: a write redraws its rows, so Effect.Inert finds changes no row made.
+-- SampleCast(env, kind) -> what the preview draws of kind's sample cast: the spell name, the spell target's place, its
+-- own text while it names someone, with its text, colour, face and size beside the name's, and the who text while it
+-- shows, with its text, colour and what it hangs from. It reads no width, offset or plain font size: each write nudges
+-- the preview's scale, and with it every snapped length, whatever the row.
+local function SampleCast(env, kind)
+	local cb = SampleBar(env, kind)
+	if not cb then return "no sample cast" end
+	local parts = { "name " .. tostring(cb.text:GetText()), "place " .. tostring(cb.targetOn) }
+	local own, who = cb.targetText, cb.whoText
+	if own and own:IsVisible() and (own:GetText() or "") ~= "" then
+		local r, g, b = own:GetTextColor()
+		local path, size, flags = own:GetFont()
+		local _, nameSize = cb.text:GetFont()
+		parts[#parts + 1] = string.format("%s in %.3f,%.3f,%.3f %s %s at %.1f times the name", own:GetText(), r, g, b, tostring(path), tostring(flags), size / nameSize)
+	end
+	if who and who:IsVisible() and who:GetAlpha() > 0 and (who:GetText() or "") ~= "" then
+		local r, g, b = who:GetTextColor()
+		local first = rawget(who, "_points")[1]
+		local hangs = first and first[2] == own and "the spell target's own text" or "the spell name"
+		parts[#parts + 1] = string.format("who %s in %.3f,%.3f,%.3f on %s", who:GetText(), r, g, b, hangs)
+	end
+	return table.concat(parts, "; ")
+end
+
+-- SampleSpot(env, kind) -> where the preview's spell target sits: the own text's anchors and the who text's, offsets
+-- included. Only two fresh loads compare equal by it, since a write nudges the preview's scale (SampleCast). Both read
+-- the anchors the game draws by: the widget kit's GetPoint on a letter-spaced text answers only the points it set
+-- itself, not those of SetAllPoints (Core/Widgets/Base.lua Tracker), which the who text takes in the own text's place.
+local function SampleSpot(env, kind)
+	local cb, parts = SampleBar(env, kind), {}
+	for _, text in ipairs(cb and { cb.targetText, cb.whoText } or {}) do
+		for _, p in ipairs(rawget(text, "_points")) do
+			parts[#parts + 1] = string.format("%s %s %s %.3f %.3f", tostring(p[1]), p[2] == cb.targetText and "own text" or p[2] == cb.text and "spell name" or "another region",
+				tostring(p[3]), tonumber(p[4]) or 0, tonumber(p[5]) or 0)
+		end
+	end
+	return table.concat(parts, "; ")
+end
+
+-- PreviewSpellTarget(Effect, kind) -> problems: the spell target in the settings window's live preview of the target or
+-- focus (PreviewBoot), in the first context under each HUD style where the rows show, with the spell target on its own
+-- text: the preview draws its sample cast in every style through one call (Preview.lua PaintCast). With cast targets
+-- and interrupts on, the preview names the sample target through the who text in the spell target's own place, as the
+-- game does; the Spell target toggle, size and colour hide, and no value written to them changes the sample cast; and
+-- place, X and Y, saved before a fresh load, move the who text. Off, there is no who text, and the toggle, size and
+-- colour show and each changes the sample cast: the positive control that the reading sees a change. The whole window
+-- cannot be read instead: a write redraws its rows, so Effect.Inert finds changes no row made.
 function U.PreviewSpellTarget(Effect, kind)
 	local problems, read = {}, {}
+	local function problem(text) problems[#problems + 1] = text end
 	for _, context in ipairs(U.Contexts(kind)) do
 		if not read[context.hud] and TargetShown(kind, context) then
 			read[context.hud] = true
 			for _, caster in ipairs({ true, false }) do
 				local label = context.label .. ", the settings preview with cast targets " .. (caster and "on" or "off")
-				local env, K = U.PreviewBoot(Effect.FreshSaved(context.profile(OWN_TEXT, { castCaster = caster })))
+				local shared = { castCaster = caster }
+				local env, K = U.PreviewBoot(Effect.FreshSaved(context.profile(OWN_TEXT, shared)))
 				env.RunTimers()
+				local fresh = SampleCast(env, kind) .. " | " .. SampleSpot(env, kind)
+				local named = SampleCast(env, kind):find("; who [^;]+ on the spell target's own text$") ~= nil
+				if named ~= caster then
+					problem(label .. ": the who text " .. (caster and "names no sample target in the spell target's own place" or "shows where the game draws none") .. ": " .. SampleCast(env, kind))
+				end
 				local rows = {}
 				for _, entry in ipairs(Effect.Rows(K, "UnitFrames")) do rows[entry.row.key] = entry end
 				for _, key in ipairs(TargetKeys(kind, WHO_HIDDEN)) do
 					local entry, before = rows[key], SampleCast(env, kind)
 					local shown = Effect.Shown(K, "UnitFrames", entry)
-					if (shown == "shown") == caster then problems[#problems + 1] = label .. ": " .. key .. " is " .. shown end
+					if (shown == "shown") == caster then problem(label .. ": " .. key .. " is " .. shown) end
 					local original = K.Options.Copy(K.Options.Read("UnitFrames", key))
 					local values = Effect.Values(entry.row, original, key)
 					for i = 1, caster and #values or 1 do
@@ -1187,12 +1221,24 @@ function U.PreviewSpellTarget(Effect, kind)
 						env.RunTimers()
 						local after = SampleCast(env, kind)
 						if caster and after ~= before then
-							problems[#problems + 1] = label .. ": " .. key .. " is " .. shown .. " but writing it changes the sample cast from " .. before .. " to " .. after
+							problem(label .. ": " .. key .. " is " .. shown .. " but writing it changes the sample cast from " .. before .. " to " .. after)
 						elseif not caster and after == before then
-							problems[#problems + 1] = label .. ": writing " .. key .. " leaves the sample cast as " .. before
+							problem(label .. ": writing " .. key .. " leaves the sample cast as " .. before)
 						end
 						K.Options.Write("UnitFrames", key, original)
 						env.RunTimers()
+					end
+				end
+				for _, key in ipairs(caster and TargetKeys(kind, WHO_ACTS) or {}) do
+					local value = Effect.Values(rows[key].row, K.Options.Read("UnitFrames", key), key)[1]
+					local own = {}
+					for field, saved in pairs(OWN_TEXT) do own[field] = saved end
+					own[key:match("%.(.+)$")] = value
+					local moved = U.PreviewBoot(Effect.FreshSaved(context.profile(own, shared)))
+					moved.RunTimers()
+					local now = SampleCast(moved, kind) .. " | " .. SampleSpot(moved, kind)
+					if now == fresh or not now:find("; who ", 1, true) then
+						problem(label .. ": " .. key .. " = " .. tostring(value) .. " saved moves no who text in the preview: " .. now)
 					end
 				end
 				collectgarbage()
