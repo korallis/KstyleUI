@@ -1167,37 +1167,40 @@ local function OnAgainInsideOnlySlotWrite(mode)
 end
 
 -- Another addon gives a character sheet button a new label and moves the old one to UIParent, and the old label's
--- GetParent hook raises once as the skin goes off and moves its hold. The next sync, another window's switch, gives
--- the old label Blizzard's font as well as the new one.
+-- GetParent hook raises the first one or two times as the skin goes off and moves its hold. The next sync, another
+-- window's switch, gives the old label Blizzard's font as well as the new one.
 local function HandoffGetterRaisesOnce(mode)
-	local ctx = Open("character", mode)
-	local entry = Held(ctx, function(row)
-		return row.highlight ~= nil
-	end)[1]
-	local new = NewLabel(ctx, entry.button, entry.label:GetText(), entry.row.normal)
-	entry.button:SetFontString(new)
-	entry.label:SetParent(ctx.env.UIParent)
-	entry.label:Show()
-	local raised = false
-	ctx.env.hooksecurefunc(entry.label, "GetParent", function()
-		if not raised then
-			raised = true
-			error("another addon's GetParent hook")
-		end
-	end)
-	local what = "a GetParent hook on the old label that raises once as the hold moves"
-	local ok, err = pcall(Switch, ctx, "character", false)
-	check(ok and raised, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", hook raised " .. tostring(raised))
-	Switch(ctx, "friends", false)
-	Switch(ctx, "friends", true)
-	local normal = Fonts.Font(ctx.env, entry.row.normal)
-	check(Face(entry.label) == Face(normal) and not IsSkinFace(entry.label), ctx.label .. "|" .. what .. ", then the next sync: the old label draws in "
-		.. Face(entry.label) .. ", Blizzard's normal font is " .. Face(normal))
-	Draws(ctx, { button = entry.button, label = new, path = entry.path }, what .. ", the new label", Blizzard(ctx, entry))
+	for _, times in ipairs({ 1, 2 }) do
+		local ctx = Open("character", mode)
+		local entry = Held(ctx, function(row)
+			return row.highlight ~= nil
+		end)[1]
+		local new = NewLabel(ctx, entry.button, entry.label:GetText(), entry.row.normal)
+		entry.button:SetFontString(new)
+		entry.label:SetParent(ctx.env.UIParent)
+		entry.label:Show()
+		local raised = 0
+		ctx.env.hooksecurefunc(entry.label, "GetParent", function()
+			if raised < times then
+				raised = raised + 1
+				error("another addon's GetParent hook")
+			end
+		end)
+		local what = "a GetParent hook on the old label that raises " .. times .. " times as the hold moves"
+		local ok, err = pcall(Switch, ctx, "character", false)
+		check(ok and raised == times, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", hook raised " .. raised .. " times")
+		Switch(ctx, "friends", false)
+		Switch(ctx, "friends", true)
+		local normal = Fonts.Font(ctx.env, entry.row.normal)
+		check(Face(entry.label) == Face(normal) and not IsSkinFace(entry.label), ctx.label .. "|" .. what .. ", then the next sync: the old label draws in "
+			.. Face(entry.label) .. ", Blizzard's normal font is " .. Face(normal))
+		Draws(ctx, { button = entry.button, label = new, path = entry.path }, what .. ", the new label", Blizzard(ctx, entry))
+	end
 end
 
--- The same, with a GetParent hook on the old label that raises every time: the skin cannot tell whether the old label
--- is still the button's, so it leaves it alone, and the button's slots and its new label still get Blizzard's fonts.
+-- The same, with a GetParent hook on the old label that raises every time, and the window opened again while the skin
+-- is on, so the new label takes the skin's face: the skin cannot tell whether the old label is still the button's, so
+-- it leaves it alone, and the button's slots and its new label still get Blizzard's fonts.
 local function HandoffGetterAlwaysRaises(mode)
 	local ctx = Open("character", mode)
 	local entry = Held(ctx, function(row)
@@ -1213,6 +1216,9 @@ local function HandoffGetterAlwaysRaises(mode)
 			error("another addon's GetParent hook")
 		end
 	end)
+	Hide(ctx)
+	Show(ctx)
+	check(IsSkinFace(new), ctx.label .. ": the window opened again with the skin on; the new label draws in " .. Face(new))
 	local what = "a GetParent hook on the old label that always raises as the hold moves"
 	local ok, err = pcall(Switch, ctx, "character", false)
 	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
@@ -1263,6 +1269,26 @@ local function SlotHookMovesLabel(mode)
 		check(new:GetFontObject() == trackFont and not IsSkinFace(new), ctx.label .. "|" .. what .. ": the new Track label shows "
 			.. tostring(new:GetFontObject() and new:GetFontObject():GetName()) .. " in " .. Face(new))
 	end
+end
+
+-- After the character sheet's skin goes off, another addon gives the Equip label a font of its own. Other windows'
+-- switches leave that font alone: the skin gave the label back once and writes nothing more to it.
+local function AddonFontAfterGiveBack(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	Switch(ctx, "character", false)
+	local own = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	entry.label:SetFontObject(own)
+	for _ = 1, 2 do
+		Switch(ctx, "friends", false)
+		Switch(ctx, "friends", true)
+	end
+	check(entry.label:GetFontObject() == own and Face(entry.label) == Face(own), ctx.label .. "|" .. entry.path .. ": another addon gave the label "
+		.. own:GetName() .. " after the give-back; after other windows' switches it shows " .. tostring(entry.label:GetFontObject():GetName()) .. " in "
+		.. Face(entry.label))
+	Clean(ctx)
 end
 
 -- A new character sheet button's GetNormalFontObject hook raises once, before the sweep has taken its label. When the
@@ -1905,6 +1931,7 @@ for _, mode in ipairs(MODES) do
 	HandoffGetterRaisesOnce(mode)
 	SweepRetriesUntrackedLabel(mode)
 	HandoffGetterAlwaysRaises(mode)
+	AddonFontAfterGiveBack(mode)
 	SlotHookMovesLabel(mode)
 	StyledLabelRetriesFit(mode)
 	SetterRaisesOnceBeforeWriting(mode)
@@ -1931,4 +1958,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 54 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 55 cases in each of " .. #MODES .. " harness modes")
