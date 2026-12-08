@@ -167,7 +167,6 @@ Reused()
 local banner = env.ZoneTextFrame
 local function Fade()
 	banner:Hide()
-	banner:GetScript("OnHide")(banner)
 end
 banner:Show()
 assert(arrow.text:GetAlpha() == 0, "the arrow's text makes way while the zone name shows")

@@ -47,6 +47,9 @@ class PortableRunnerTest(unittest.TestCase):
         self.assertTrue(result["stopped"])
         self.assertFalse(result["ok"])
         self.assertLess(time.monotonic() - start, 5)
+        self.assertRegex(self.runner.problems("test", result, None, None)[0],
+                         r"^FAIL test: stopped by the 0\.3 s wall-clock hang guard after (\d+(\.\d)?|n/a) CPU s; "
+                         r"the load was (\d+(\.\d)?|n/a) on \d+ CPUs when it started\.$")
 
     def test_peak_memory_still_fails_the_budget_after_memory_is_freed(self):
         result = self.run_python("x = bytearray(100 << 20); del x")
@@ -1018,8 +1021,23 @@ class RunAllTest(unittest.TestCase):
     def test_hang_guard_is_independent_of_budget_and_interpreter(self):
         import run_all
         result = dict(cpu=0.01, seconds=120, mb=1, stopped=True)
-        self.assertEqual(run_all.problems("hang", result, None, None),
-                         ["FAIL hang: stopped by the 120 s wall-clock hang guard."])
+        with mock.patch.object(run_all.os, "cpu_count", return_value=18):
+            self.assertEqual(run_all.problems("hang", result, None, None),
+                             ["FAIL hang: stopped by the 120 s wall-clock hang guard after 0 CPU s; "
+                              "the load was n/a on 18 CPUs when it started."])
+
+    def test_hang_line_tells_a_starved_file_from_a_spinning_one(self):
+        # A file the machine starved got a small share of the guard's seconds; one that spins got nearly all of them.
+        import run_all
+        starved = dict(cpu=3.755479, seconds=120.298833, mb=170, stopped=True, hang_limit=120, load=76.6)
+        spinning = dict(cpu=119.6, seconds=120.0, mb=40, stopped=True, hang_limit=120, load=2.04)
+        with mock.patch.object(run_all.os, "cpu_count", return_value=18):
+            self.assertEqual(run_all.problems("test-groupframes-grid", starved, None, None),
+                             ["FAIL test-groupframes-grid: stopped by the 120 s wall-clock hang guard after 3.8 CPU s; "
+                              "the load was 76.6 on 18 CPUs when it started."])
+            self.assertEqual(run_all.problems("test-spin", spinning, None, None),
+                             ["FAIL test-spin: stopped by the 120 s wall-clock hang guard after 119.6 CPU s; "
+                              "the load was 2 on 18 CPUs when it started."])
 
     def test_stopping_the_runner_stops_its_tests(self):
         import run_all

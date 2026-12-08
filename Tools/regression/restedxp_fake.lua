@@ -394,32 +394,13 @@ local function Maker(env)
 	end
 	-- open(frame) and close(frame) show or hide a frame as RestedXP or a library does, then run its scripts and, as
 	-- the game does when a frame's visibility changes with its parent's, those of every shown frame under it.
-	local function Cascade(frame, script)
-		local fn = frame:GetScript(script)
-		if fn then
-			fn(frame)
-		end
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child:IsShown() then
-				Cascade(child, script)
-			end
-		end
-	end
-	-- The game runs OnShow and OnHide only when a frame's visibility changes: hiding a frame under a hidden parent,
-	-- or showing one, runs neither.
+	-- The stub runs OnShow and OnHide on the frame and its shown children only when its visibility changes, as the
+	-- game does: hiding a frame under a hidden parent, or showing one, runs neither.
 	function m.open(frame)
-		local seen = frame:IsVisible()
 		m.trust(frame.Show)(frame)
-		if not seen and frame:IsVisible() then
-			Cascade(frame, "OnShow")
-		end
 	end
 	function m.close(frame)
-		local seen = frame:IsVisible()
 		m.trust(frame.Hide)(frame)
-		if seen then
-			Cascade(frame, "OnHide")
-		end
 	end
 	return m
 end

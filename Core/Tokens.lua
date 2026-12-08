@@ -666,6 +666,9 @@ TEXTURES.crestEnergyWisps = { file = "Textures\\Medallions\\Energy\\Wisps.png", 
 TEXTURES.crestEnergyArcsWisps = { file = "Textures\\Medallions\\Energy\\WispsArcs.png" }
 TEXTURES.crestGauge = { file = "Textures\\Medallions\\Power\\Gauge.png" }
 TEXTURES.trayCap = { file = "Textures\\Medallions\\Tray\\Cap.png" }
+TEXTURES.trayBody = { file = "Textures\\Medallions\\Tray\\Body.png" }
+TEXTURES.trayInlay = { file = "Textures\\Medallions\\Tray\\Inlay.png" }
+TEXTURES.trayPlate = { file = "Textures\\Medallions\\Tray\\Plate.png" }
 TEXTURES.medRankElite = { file = "Textures\\Medallions\\Rank\\Elite.png" }
 TEXTURES.medRankBoss = { file = "Textures\\Medallions\\Rank\\Boss.png" }
 TEXTURES.bowLightBeast = { file = "Textures\\Medallions\\Bow\\LightBeast.png", rows = 4, columns = 8, frames = 32, seconds = 1.6 }

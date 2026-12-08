@@ -5,6 +5,7 @@
 	<Script file="Font.lua"/>
 	<Script file="Bars.lua"/>
 	<Script file="Blizzard.lua"/>
+	<Script file="Plate.lua"/>
 	<Script file="Strip.lua"/>
 	<Script file="Readouts.lua"/>
 	<Script file="Click.lua"/>

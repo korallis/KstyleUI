@@ -83,10 +83,9 @@ Quick.button:GetScript("PostClick")(Quick.button, "LeftButton")
 env.RunTimers()
 assert(ns.Data.Pins()[1000], "left-click pins the item under the button")
 
--- Closing the bags hides the slot, and the button goes with it even with the cursor still over it (the stubs run no OnHide, so the test runs the slot's).
+-- Closing the bags hides the slot, and the button goes with it even with the cursor still over it.
 Quick.button._mouseOver = true
 env.ToggleAllBags(); env.RunTimers()
-slot(1).button:GetScript("OnHide")(slot(1).button)
 assert(not cast(), "closing the bags removes the button")
 Quick.button._mouseOver = nil
 env.ToggleAllBags(); env.RunTimers()

@@ -170,6 +170,22 @@ do
 	K.Options.Write("Nameplates", "name.size", 15)
 	preview:Refresh()
 	assert(Last(sample.name, "SetFont")[2] == 15, "the preview follows the settings")
+	-- The settings pane rescales the preview and restyles what is under it; the plates take the new scale and the
+	-- preview stacks them again, just as a fresh layout at that scale does.
+	local function Stacked()
+		local out = {}
+		for _, plate in ipairs(preview.plates) do
+			local holder = plate:GetParent()
+			local _, _, _, x, y = plate:GetPoint(1)
+			out[#out + 1] = string.format("%.4f %.4f %.4f %s %s", holder:GetWidth(), holder:GetHeight(), holder:GetScale(), tostring(x), tostring(y))
+		end
+		return table.concat(out, " | ")
+	end
+	preview:SetScale(0.73)
+	K.Widgets.RestyleUnder({ [preview] = true })
+	local restyled = Stacked()
+	preview:Refresh()
+	assert(restyled == Stacked(), "the preview rescaled and restyled stacks its plates as a fresh layout at that scale does\n  restyled: " .. restyled .. "\n  fresh:    " .. Stacked())
 	assert(#env._errors == 0, "the preview raised no error: " .. tostring(env._errors[1]))
 end
 
