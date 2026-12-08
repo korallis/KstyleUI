@@ -20,11 +20,14 @@ NOQA = "# no" + "qa: F401"
 PROSE = "a work" + "around that is described here\n"
 PIXEL = "Tools/regression/pixel_allow.tsv"
 PIXEL_HEADER = "# scene\tscreen\tfile\tcount\n"
+TEXT_BASELINE = ".swiftlint.baseline"
+# Each baseline's text before and after a change that adds one entry to it.
+BASELINE_GROWTH = {PIXEL: (PIXEL_HEADER + "a\t1080\tA.lua\t4\n", PIXEL_HEADER + "a\t1080\tA.lua\t5\n"),
+                   TEXT_BASELINE: ("first entry\n", "first entry\nsecond entry\n")}
 
 # The git the fault rows put first on PATH. It passes every command to git, except: with GIT_REFUSE_READ=<rev>:<path>
 # it refuses a command that names <rev>:<path>, or <rev> and <path>, with <rev> as given or as its commit; with
-# GIT_FAIL_AFTER_LOG=<path>, a git log of <path> prints git's real output and then fails; with GIT_LOSE_DIFF naming a
-# file, a git diff -z deletes every file MKTEMP_RECORDS listed there, so the file it wrote is gone before it is read.
+# GIT_FAIL_AFTER=<command>:<arg>, a git <command> given <arg> prints git's real output and then fails.
 GIT_FAULTS = r'''#!/usr/bin/env bash
 real() { PATH=${PATH#*:} git "$@"; }
 refuse() { echo "fatal: cannot read $GIT_REFUSE_READ (test fault)" >&2; exit 128; }
@@ -41,32 +44,36 @@ if [ -n "${GIT_REFUSE_READ:-}" ]; then
 	done
 	[ -n "$named_rev" ] && [ -n "$named_path" ] && refuse
 fi
-if [ "$1" = log ] && [ -n "${GIT_FAIL_AFTER_LOG:-}" ]; then
+if [ -n "${GIT_FAIL_AFTER:-}" ] && [ "$1" = "${GIT_FAIL_AFTER%%:*}" ]; then
 	for arg; do
-		if [ "$arg" = "$GIT_FAIL_AFTER_LOG" ]; then
+		if [ "$arg" = "${GIT_FAIL_AFTER#*:}" ]; then
 			real "$@"
-			echo "fatal: git log stopped (test fault)" >&2
+			echo "fatal: git $1 stopped (test fault)" >&2
 			exit 128
 		fi
 	done
 fi
-if [ "$1 $2" = "diff -z" ] && [ -n "${GIT_LOSE_DIFF:-}" ]; then
-	real "$@" || exit
-	while IFS= read -r made; do rm -f -- "$made"; done <"$GIT_LOSE_DIFF"
-	exit 0
-fi
 PATH=${PATH#*:} exec git "$@"
 '''
-# The mktemp the changed-path row puts first on PATH: it lists each file it makes in the file GIT_LOSE_DIFF names.
-MKTEMP_RECORDS = '''#!/usr/bin/env bash
-made=$(PATH=${PATH#*:} mktemp "$@") || exit
-[ -z "${GIT_LOSE_DIFF:-}" ] || printf '%s\\n' "$made" >>"$GIT_LOSE_DIFF"
-printf '%s\\n' "$made"
-'''
-# The tr the label row puts first on PATH: with TR_FAIL_LOWERCASE set, lowercasing fails with no output.
-TR_FAULTS = '''#!/usr/bin/env bash
-if [ -n "${TR_FAIL_LOWERCASE:-}" ] && [ "$1" = "[:upper:]" ]; then exit 23; fi
-PATH=${PATH#*:} exec tr "$@"
+# The stand-in a fault row puts first on PATH under a tool's name. When FAULT_TOOL names that tool and one of its
+# arguments contains FAULT_MATCH, FAULT=after runs the real tool and then exits 23, FAULT=dead exits 2 with no output and
+# FAULT=silent exits 0 with no output. Every other call runs the real tool.
+FAULTY_TOOL = r'''#!/usr/bin/env bash
+tool=${0##*/}
+if [ "${FAULT_TOOL:-}" = "$tool" ]; then
+	for arg; do
+		case $arg in
+		*"$FAULT_MATCH"*)
+			case $FAULT in
+			after) PATH=${PATH#*:} "$tool" "$@"; exit 23 ;;
+			dead) exit 2 ;;
+			silent) exit 0 ;;
+			esac
+			;;
+		esac
+	done
+fi
+PATH=${PATH#*:} exec "$tool" "$@"
 '''
 
 
@@ -407,6 +414,28 @@ class GateTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("gate FAILED: python suite", out)
 
+    def test_a_script_stops_when_it_cannot_name_its_own_folder(self):
+        # Intent: DC-20261207-18, premise pass after Codex r7: gate.sh, run-all.sh and check-suppressions.sh used dirname's
+        # answer after dirname failed, so the gate passed on a step whose first command had failed.
+        runners = {"bin/dirname": FAULTY_TOOL, "scripts/check-suppressions.sh": SUPPRESSIONS.read_text(encoding="utf-8"),
+                   "Tools/hooks/mask_gallery_images.py": (REPO / "Tools/hooks/mask_gallery_images.py").read_text(encoding="utf-8"),
+                   "Tools/regression/run_all.py": "print('lua runner stand-in')\n",
+                   "Tools/tests/run_suite.py": "print('python suite stand-in')\n"}
+        code, out = self.fixture_gate(["all"], runners)
+        self.assertEqual(code, 0, out)
+        self.assertIn("gate passed (all)", out)
+        for script, step, lua_runs in (("scripts/gate.sh", None, False),
+                                       ("scripts/check-suppressions.sh", "check-suppressions against origin/staging", True),
+                                       ("Tools/regression/run-all.sh", "run-all.sh --affected origin/staging", False)):
+            with self.subTest(script=script):
+                code, out = self.fixture_gate(["all"], runners, FAULT_TOOL="dirname", FAULT_MATCH=script, FAULT="after")
+                if step is None:
+                    self.assertEqual(code, 2, out)
+                    self.assertNotIn("== gate:", out, "it stops before any step")
+                else:
+                    self.assert_the_step_failed(code, out, step)
+                self.assertEqual("lua runner stand-in" in out, lua_runs, out)
+
     def test_the_gate_fails_when_git_cannot_read_the_working_copy_as_it_starts_or_ends(self):
         # Intent: DC-20261207-18, Codex r4: the gate ignored git's exit codes, so a corrupt index read as a clean working
         # copy and a refused rev-parse as an empty commit, and the gate passed on a tree it could not name. The git
@@ -468,72 +497,87 @@ class GateTest(unittest.TestCase):
         self.assertIn("== gate: {0} FAILED".format(step), out)
         self.assertNotIn("gate passed", out)
 
-    def suppression_gate(self, trailer, **faults):
-        """Run the fast gate, with the real suppression check, over a change that raises a pixel_allow.tsv count from 4 to 5."""
-        runners = {"bin/git": GIT_FAULTS, "scripts/check-suppressions.sh": SUPPRESSIONS.read_text(encoding="utf-8"),
+    def suppression_gate(self, trailer, baseline=PIXEL, **faults):
+        """Run the fast gate, with the real suppression check, over a change that adds one entry to baseline: a
+        pixel_allow.tsv count from 4 to 5, or a line in a text baseline."""
+        before, after = BASELINE_GROWTH[baseline]
+        runners = {"bin/git": GIT_FAULTS, "bin/awk": FAULTY_TOOL, "bin/sort": FAULTY_TOOL,
+                   "scripts/check-suppressions.sh": SUPPRESSIONS.read_text(encoding="utf-8"),
                    "Tools/hooks/mask_gallery_images.py": (REPO / "Tools/hooks/mask_gallery_images.py").read_text(encoding="utf-8"),
-                   PIXEL: PIXEL_HEADER + "a\t1080\tA.lua\t4\n"}
-        return self.fixture_gate(["fast"], runners, change={PIXEL: PIXEL_HEADER + "a\t1080\tA.lua\t5\n"},
+                   baseline: before}
+        return self.fixture_gate(["fast"], runners, change={baseline: after},
                                  message="counts" + ("\n\n" + trailer if trailer else ""), **faults)
 
     def test_the_gate_fails_when_the_suppression_check_cannot_read_a_baseline_or_its_trailers(self):
         # Intent: DC-20261207-18, Codex r6 interrogate: the suppression check took a git error for "this baseline is absent"
         # and skipped it, built an empty base from one, and kept the trailer git printed before it failed, so the gate
-        # passed on a baseline it never compared.
+        # passed on a baseline it never compared. The r7 premise pass: a count that printed nothing, and a text baseline
+        # whose sort failed, read as no new entries.
         step = "check-suppressions against origin/staging"
-        code, out = self.suppression_gate("")
-        self.assert_the_step_failed(code, out, step)
-        self.assertIn(PIXEL + ": 1 new suppression(s). A baseline may only shrink.", out)
-        code, out = self.suppression_gate("Baseline-Growth: LEE-1234")
-        self.assertEqual(code, 0, out)
-        self.assertIn(PIXEL + ": 1 new suppression(s), allowed by Baseline-Growth: LEE-1234.", out)
-        for trailer, fault, message in (
-                ("", dict(GIT_REFUSE_READ="HEAD:" + PIXEL), "check-suppressions: git cannot read {0} at HEAD".format(PIXEL)),
-                ("Baseline-Growth: LEE-1234", dict(GIT_REFUSE_READ="origin/staging:" + PIXEL),
+        for baseline in BASELINE_GROWTH:
+            with self.subTest(baseline=baseline, control=True):
+                code, out = self.suppression_gate("", baseline)
+                self.assert_the_step_failed(code, out, step)
+                self.assertIn(baseline + ": 1 new suppression(s). A baseline may only shrink.", out)
+                code, out = self.suppression_gate("Baseline-Growth: LEE-1234", baseline)
+                self.assertEqual(code, 0, out)
+                self.assertIn(baseline + ": 1 new suppression(s), allowed by Baseline-Growth: LEE-1234.", out)
+        for trailer, baseline, fault, message in (
+                ("", PIXEL, dict(GIT_REFUSE_READ="HEAD:" + PIXEL), "check-suppressions: git cannot read {0} at HEAD".format(PIXEL)),
+                ("Baseline-Growth: LEE-1234", PIXEL, dict(GIT_REFUSE_READ="origin/staging:" + PIXEL),
                  "check-suppressions: git cannot read {0} at ".format(PIXEL)),
-                ("Baseline-Growth: LEE-1234", dict(GIT_FAIL_AFTER_LOG=PIXEL),
-                 "check-suppressions: git cannot read the commits that change " + PIXEL)):
-            with self.subTest(fault=fault):
-                code, out = self.suppression_gate(trailer, **fault)
+                ("Baseline-Growth: LEE-1234", PIXEL, dict(GIT_FAIL_AFTER="log:" + PIXEL),
+                 "check-suppressions: git cannot read the commits that change " + PIXEL),
+                ("", PIXEL, dict(FAULT_TOOL="awk", FAULT_MATCH="before[key]", FAULT="silent"),
+                 "check-suppressions: cannot count the entries in " + PIXEL),
+                ("", TEXT_BASELINE, dict(FAULT_TOOL="sort", FAULT_MATCH="/", FAULT="dead"),
+                 "check-suppressions: cannot count the entries in " + TEXT_BASELINE)):
+            with self.subTest(baseline=baseline, fault=fault):
+                code, out = self.suppression_gate(trailer, baseline, **fault)
                 self.assert_the_step_failed(code, out, step)
                 self.assertIn(message, out)
                 self.assertNotIn("allowed by", out)
 
     def wording_gate(self, other_lua, body="", labels="", **faults):
         """Run the lint gate, with the real check-pr.sh, over a change that sets the shipped Core/Other.lua to other_lua."""
-        runners = {"bin/git": GIT_FAULTS, "bin/tr": TR_FAULTS, "bin/mktemp": MKTEMP_RECORDS,
+        runners = {"bin/git": GIT_FAULTS, "bin/tr": FAULTY_TOOL, "bin/awk": FAULTY_TOOL,
                    "Tools/hooks/check-pr.sh": (REPO / "Tools/hooks/check-pr.sh").read_text(encoding="utf-8"),
                    "Core/Init.lua": "local _, ns = ...\nns.CODE_BUILD = 1\n", "Core/Other.lua": "local x = 1\n"}
         return self.fixture_gate(["lint"], runners, change={"Core/Other.lua": other_lua}, PR_TITLE="fix(core): keep the bar",
                                  PR_BODY=body, PR_LABELS=labels, **faults)
 
     def test_the_gate_fails_when_the_wording_check_cannot_read_its_inputs(self):
-        # Intent: DC-20261207-18, Codex r6 interrogate: check-pr.sh lost the changed-path list it had written, read a
+        # Intent: DC-20261207-18, Codex r6 interrogate and r7: check-pr.sh lost the changed-path list it had written, read a
         # failed git show as a file without release markers, and compared two empty strings after lowercasing failed,
         # so each change below passed the gate although the same change fails it when every read works.
         step = "check-pr against origin/staging"
-        with tempfile.TemporaryDirectory() as scratch:
-            changelog = "## Changelog\nFixed: a thing players see.\n"
-            for name, rows, rule, fault, message in (
-                    ("changed-path list", dict(other_lua="local x = 2\n"), "Add a line under '## Changelog'",
-                     dict(GIT_LOSE_DIFF=str(Path(scratch, "made"))), "check-pr: cannot read the list of changed files"),
-                    ("blob at HEAD", dict(other_lua="local x = 1\nns.CODE_BUILD = 1\n", body=changelog),
-                     "Only a PR labelled 'release' may change a version or CODE_BUILD.",
-                     dict(GIT_REFUSE_READ="HEAD:Core/Other.lua"), "check-pr: cannot read Core/Other.lua at HEAD"),
-                    ("label names", dict(other_lua="local x = 2\n", labels="docs"), "Add a line under '## Changelog'",
-                     dict(TR_FAIL_LOWERCASE="1"), "check-pr: cannot read the labels in PR_LABELS")):
-                with self.subTest(name=name, control=True):
-                    code, out = self.wording_gate(**rows)
-                    self.assert_the_step_failed(code, out, step)
-                    self.assertIn(rule, out)
-                with self.subTest(name=name):
-                    code, out = self.wording_gate(**rows, **fault)
-                    self.assert_the_step_failed(code, out, step)
-                    self.assertIn(message, out)
-                    self.assertNotIn("check-pr: ok", out)
+        changelog = "## Changelog\nFixed: a thing players see.\n"
+        for name, rows, rule, fault, message in (
+                ("changed-path list", dict(other_lua="local x = 2\n"), "Add a line under '## Changelog'",
+                 dict(GIT_FAIL_AFTER="diff:--name-status"), "check-pr: cannot read the list of files changed against 'origin/staging'"),
+                ("blob at HEAD", dict(other_lua="local x = 1\nns.CODE_BUILD = 1\n", body=changelog),
+                 "Only a PR labelled 'release' may change a version or CODE_BUILD.",
+                 dict(GIT_REFUSE_READ="HEAD:Core/Other.lua"), "check-pr: cannot read Core/Other.lua at HEAD"),
+                ("label names", dict(other_lua="local x = 2\n", labels="docs"), "Add a line under '## Changelog'",
+                 dict(FAULT_TOOL="tr", FAULT_MATCH="[:upper:]", FAULT="dead"), "check-pr: cannot read the labels in PR_LABELS")):
+            with self.subTest(name=name, control=True):
+                code, out = self.wording_gate(**rows)
+                self.assert_the_step_failed(code, out, step)
+                self.assertIn(rule, out)
+            with self.subTest(name=name):
+                code, out = self.wording_gate(**rows, **fault)
+                self.assert_the_step_failed(code, out, step)
+                self.assertIn(message, out)
+                self.assertNotIn("check-pr: ok", out)
         code, out = self.wording_gate("local x = 2\n", body=changelog, labels="Docs, Bug")
         self.assertEqual(code, 0, out)
         self.assertIn("check-pr: ok (1 shipped files changed)", out)
+        # Intent: Codex r7: the changelog parser's answer was used after the parser failed, so a body it could not read passed.
+        with self.subTest(name="changelog parser"):
+            code, out = self.wording_gate("local x = 2\n", body=changelog, FAULT_TOOL="awk", FAULT_MATCH="hangelog", FAULT="after")
+            self.assert_the_step_failed(code, out, step)
+            self.assertIn("check-pr: cannot read the changelog in the PR body", out)
+            self.assertNotIn("check-pr: ok", out)
 
     def test_the_gate_uses_only_a_python_that_names_its_own_path(self):
         # Intent: DC-20261207-18, Codex r6 interrogate: a Python that passed "import sys" and then failed to print its path
@@ -569,14 +613,16 @@ class GateTest(unittest.TestCase):
                 self.assertIn("suite ran with KSTYLEUI_PYTHON=" + sys.executable + "\n", out)
 
     def test_a_lua_run_stops_when_it_cannot_tell_which_lua_it_has(self):
-        # Intent: DC-20261207-18, Codex r6 interrogate: a failed "lua5.1 -v" probe read as "not PUC Lua 5.1.5", which made
-        # the run unbudgeted and skipped the CPU allowance check, so a change that grew the allowance list passed the gate.
-        # The lua5.1 stand-in answers the probe as LUA_PROBE says and runs test files with Python, which reads print() alike.
+        # Intent: DC-20261207-18, Codex r6 interrogate and r7: a failed "lua5.1 -v" probe, an empty or unknown answer, and an
+        # empty LUA each read as "not PUC Lua 5.1.5", which made the run unbudgeted and skipped the CPU allowance check, so a
+        # change that grew the allowance list passed the gate. The lua5.1 stand-in answers the probe as LUA_PROBE says, the
+        # way real PUC Lua 5.1.5 and LuaJIT answer, and runs test files with Python, which reads print() alike.
         lua = ('#!/usr/bin/env bash\n'
                'if [ "$1" = -v ]; then\n'
                '\tcase $LUA_PROBE in\n'
                "\tpuc) printf 'Lua 5.1\\ntrue\\n'; echo 'Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio' >&2 ;;\n"
-               "\tluajit) printf 'Lua 5.1\\nfalse\\n'; echo 'LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2025 Mike Pall.' >&2 ;;\n"
+               "\tluajit) printf 'LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.\\nLua 5.1\\nfalse\\n' ;;\n"
+               "\tgarbage) echo 'not a version' ;;\n"
                '\tfails) exit 23 ;;\n'
                '\tesac\n'
                '\texit 0\n'
@@ -587,17 +633,22 @@ class GateTest(unittest.TestCase):
         runners.update({"bin/lua5.1": lua, "Tools/regression/test-x.lua": "print('test-x ran')\n", "Tools/regression/cpu_allowances.tsv": ""})
         grown = {"Tools/regression/cpu_allowances.tsv": "test-x.lua 30 LEE-5827\n"}
         step = "run-all.sh test-x.lua"
-        code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE="puc")
-        self.assert_the_step_failed(code, out, step)
-        self.assertIn("FAIL cpu_allowances.tsv may only shrink", out)
+        for settings in ({"LUA_PROBE": "puc"}, {"LUA_PROBE": "puc", "LUA": ""}):
+            with self.subTest(**settings):
+                code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, **settings)
+                self.assert_the_step_failed(code, out, step)
+                self.assertIn("FAIL cpu_allowances.tsv may only shrink", out)
         code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE="luajit")
         self.assertEqual(code, 0, out)
         self.assertIn("not budgeted: CPU requires default PUC Lua 5.1.5", out)
         self.assertIn("passed 1, failed 0", out)
-        code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE="fails")
-        self.assert_the_step_failed(code, out, step)
-        self.assertRegex(out, r"FAIL cannot tell which Lua \S+lua5\.1 is: it exited 23 when asked its version")
-        self.assertNotIn("passed 1", out)
+        unknown = "it answered as neither PUC Lua 5.1.5 nor LuaJIT when asked its version"
+        for probe, reason in (("fails", "it exited 23 when asked its version"), ("empty", unknown), ("garbage", unknown)):
+            with self.subTest(probe=probe):
+                code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE=probe)
+                self.assert_the_step_failed(code, out, step)
+                self.assertRegex(out, r"FAIL cannot tell which Lua \S+lua5\.1 is: " + re.escape(reason))
+                self.assertNotIn("passed 1", out)
 
 
 if __name__ == "__main__":

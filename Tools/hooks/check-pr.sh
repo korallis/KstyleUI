@@ -58,8 +58,9 @@ has_label() {
 	return 1
 }
 
-# Print 1 when PR_BODY has a line under "## Changelog" that starts Added:, Changed: or Fixed: and says
-# something. A level 1 or 2 heading ends the section. Text inside HTML comments does not count.
+# Exit 0 when PR_BODY has a line under "## Changelog" that starts Added:, Changed: or Fixed: and says something, 1 when
+# it has none, and another status when the body cannot be read. A level 1 or 2 heading ends the section. Text inside
+# HTML comments does not count.
 has_changelog() {
 	printf '%s\n' "${PR_BODY:-}" | awk '
 		{
@@ -85,7 +86,7 @@ has_changelog() {
 			next
 		}
 		section && out ~ /^[ \t]*([-*+][ \t]+)?(Added|Changed|Fixed):[ \t]*[^ \t]/ { found = 1 }
-		END { print found ? 1 : 0 }
+		END { exit found ? 0 : 1 }
 	'
 }
 
@@ -138,20 +139,17 @@ joined() {
 	fi
 }
 
-changes=$(mktemp) || exit 2
-trap 'rm -f "$changes"' EXIT
-if ! git diff -z --name-status -M "$merge_base" HEAD >"$changes"; then
-	echo "check-pr: git diff against '$base' failed" >&2
-	exit 2
-fi
-
-if ! exec 3<"$changes"; then
-	echo "check-pr: cannot read the list of changed files" >&2
-	exit 2
-fi
+# The changed paths end with a marker that only a successful git diff writes. A read fails the same way at the end of the
+# list and on an error, so the list counts as read only when the loop reaches the marker.
 shipped=()
 marker_changes=()
-while IFS= read -r -d '' status && IFS= read -r -d '' old; do
+complete=
+while IFS= read -r -d '' status; do
+	if [ "$status" = END ]; then
+		complete=1
+		break
+	fi
+	IFS= read -r -d '' old || break
 	path=$old
 	case $status in
 		R* | C*) IFS= read -r -d '' path || break ;;
@@ -169,8 +167,11 @@ while IFS= read -r -d '' status && IFS= read -r -d '' old; do
 	if [ "$old_markers" != "$new_markers" ]; then
 		marker_changes+=("$path")
 	fi
-done <&3
-exec 3<&-
+done < <(git diff -z --name-status -M "$merge_base" HEAD && printf 'END\0')
+if [ -z "$complete" ]; then
+	echo "check-pr: cannot read the list of files changed against '$base'" >&2
+	exit 2
+fi
 
 marker_moves=()
 for kind in toc lua; do
@@ -192,11 +193,21 @@ if [ -n "${PR_TITLE+set}" ]; then
 		failed=1
 	fi
 fi
-if [ "${#shipped[@]}" -gt 0 ] && ! has_label "no changelog" && [ "$(has_changelog)" != 1 ]; then
-	echo "check-pr: this PR changes shipped files (${shipped[0]}$([ "${#shipped[@]}" -gt 1 ] && echo " and $((${#shipped[@]} - 1)) more"))."
-	echo "  Add a line under '## Changelog' in the PR body that starts 'Added:', 'Changed:' or 'Fixed:'."
-	echo "  A PR that changes only tooling or docs takes the label 'no changelog' instead."
-	failed=1
+if [ "${#shipped[@]}" -gt 0 ] && ! has_label "no changelog"; then
+	has_changelog
+	case $? in
+		0) ;;
+		1)
+			echo "check-pr: this PR changes shipped files (${shipped[0]}$([ "${#shipped[@]}" -gt 1 ] && echo " and $((${#shipped[@]} - 1)) more"))."
+			echo "  Add a line under '## Changelog' in the PR body that starts 'Added:', 'Changed:' or 'Fixed:'."
+			echo "  A PR that changes only tooling or docs takes the label 'no changelog' instead."
+			failed=1
+			;;
+		*)
+			echo "check-pr: cannot read the changelog in the PR body" >&2
+			exit 2
+			;;
+	esac
 fi
 if [ $((${#marker_changes[@]} + ${#marker_moves[@]})) -gt 0 ] && ! has_label "release"; then
 	for path in ${marker_changes[@]+"${marker_changes[@]}"}; do

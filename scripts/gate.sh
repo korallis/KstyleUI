@@ -14,7 +14,7 @@
 # Environment: GATE_BASE is the base ref (default origin/staging); KSTYLEUI_PYTHON is the interpreter.
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+here=$(dirname "${BASH_SOURCE[0]}") && cd "$here/.." || exit 2
 
 group=${1:-fast}
 label=$group

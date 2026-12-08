@@ -75,9 +75,10 @@ def budgets():
 
 
 def budgeted(command):
-    """Whether CPU budgets apply: only when the default interpreter answers as PUC Lua 5.1.5. A probe that fails raises
-    OSError rather than reading as another Lua, which would drop the CPU allowance check."""
-    if "LUA" in os.environ:
+    """Whether CPU budgets apply: True when the default interpreter answers as PUC Lua 5.1.5, False when it answers as
+    LuaJIT or LUA chose it. Any other answer, or a probe that fails, raises OSError: an interpreter the probe cannot name
+    must not drop the CPU allowance check."""
+    if os.environ.get("LUA"):
         return False
     try:
         probe = subprocess.run(command + ["-v", "-e", 'print(_VERSION); print(jit == nil)'],
@@ -86,7 +87,12 @@ def budgeted(command):
         raise OSError("it did not answer within 10 s when asked its version") from error
     if probe.returncode:
         raise OSError("it exited {0} when asked its version".format(probe.returncode))
-    return probe.stdout.splitlines() == ["Lua 5.1", "true"] and probe.stderr.startswith("Lua 5.1.5 ")
+    lines = probe.stdout.splitlines()
+    if lines == ["Lua 5.1", "true"] and probe.stderr.startswith("Lua 5.1.5 "):
+        return True
+    if len(lines) == 3 and lines[0].startswith("LuaJIT ") and lines[1:] == ["Lua 5.1", "false"]:
+        return False
+    raise OSError("it answered as neither PUC Lua 5.1.5 nor LuaJIT when asked its version")
 
 
 class Children:
@@ -573,7 +579,7 @@ def main(argv):
     try:
         measured = budgeted(command)
     except OSError as error:
-        print("FAIL cannot tell which Lua {0} is: {1}".format(command[0], error))
+        print("FAIL cannot tell which Lua {0} is: {1}. {2}".format(command[0], error, LUA51_HELP))
         return 2
     strict_cpu = measured and cpu_enforced()
     try:

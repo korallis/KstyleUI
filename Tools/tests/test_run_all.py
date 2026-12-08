@@ -471,31 +471,41 @@ class PortableRunnerTest(unittest.TestCase):
                     platform.try_lock(guard, windows=windows, locker=locker, constants=constants)
 
     def test_budget_verdict_requires_default_puc_lua_515(self):
-        for stdout, stderr, code, expected in (
-                ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright", 0, True),
-                ("Lua 5.1\nfalse\n", "LuaJIT 2.1", 0, False),
-                ("Lua 5.1\nfalse\n", "Lua 5.1.5  Copyright", 0, False),
-                ("Lua 5.1\ntrue\n", "Lua 5.1.4 Copyright", 0, False),
-                ("Lua 5.4\ntrue\n", "Lua 5.4.0 Copyright", 0, False)):
-            with self.subTest(stdout=stdout, stderr=stderr, code=code), \
+        for stdout, stderr, expected in (
+                ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright", True),
+                ("LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.\nLua 5.1\nfalse\n", "", False)):
+            with self.subTest(stdout=stdout, stderr=stderr), \
                     mock.patch.dict(os.environ, {}, clear=True), \
                     mock.patch.object(self.runner.subprocess, "run", return_value=SimpleNamespace(
-                        stdout=stdout, stderr=stderr, returncode=code)):
+                        stdout=stdout, stderr=stderr, returncode=0)):
                 self.assertEqual(self.runner.budgeted(["lua"]), expected)
-        # A probe that fails says nothing about which Lua answered, so it must not read as "another Lua, not budgeted".
+        # Intent: DC-20261207-18, Codex r7: a probe that fails, or answers as neither PUC Lua 5.1.5 nor LuaJIT, says
+        # nothing about which Lua answered, so it must not read as "another Lua, not budgeted" and drop the CPU allowance check.
+        unknown = "it answered as neither PUC Lua 5.1.5 nor LuaJIT when asked its version"
         for failure, message in ((SimpleNamespace(stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.5  Copyright", returncode=1),
                                   "it exited 1 when asked its version"),
                                  (subprocess.TimeoutExpired(["lua"], 10), "it did not answer within 10 s when asked its version"),
-                                 (PermissionError(13, "Permission denied"), "Permission denied")):
+                                 (PermissionError(13, "Permission denied"), "Permission denied"),
+                                 (SimpleNamespace(stdout="", stderr="", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="garbage\n", stderr="", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.1\nfalse\n", stderr="LuaJIT 2.1", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.1\nfalse\n", stderr="Lua 5.1.5  Copyright", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.4 Copyright", returncode=0), unknown),
+                                 (SimpleNamespace(stdout="Lua 5.4\ntrue\n", stderr="Lua 5.4.0 Copyright", returncode=0), unknown)):
             with self.subTest(failure=failure), mock.patch.dict(os.environ, {}, clear=True), \
                     mock.patch.object(self.runner.subprocess, "run", **(
                         {"side_effect": failure} if isinstance(failure, BaseException) else {"return_value": failure})), \
                     self.assertRaisesRegex(OSError, message):
                 self.runner.budgeted(["lua"])
-        for override in ("luajit", "luajit -joff", "lua5.1", ""):
+        for override in ("luajit", "luajit -joff", "lua5.1"):
             with mock.patch.dict(os.environ, LUA=override), mock.patch.object(self.runner.subprocess, "run") as probe:
                 self.assertFalse(self.runner.budgeted(["lua"]))
                 probe.assert_not_called()
+        # An empty LUA picks the default interpreter, as interpreter() reads it, so the default's answer decides.
+        with mock.patch.dict(os.environ, LUA=""), mock.patch.object(self.runner.subprocess, "run", return_value=SimpleNamespace(
+                stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.5  Copyright", returncode=0)) as probe:
+            self.assertTrue(self.runner.budgeted(["lua"]))
+            probe.assert_called_once()
 
     def test_main_applies_cpu_verdict_and_prints_cpu_margins(self):
         cases = (
@@ -1161,6 +1171,7 @@ finally:
         launcher.write_text("import os, subprocess, sys\n"
                             "if '-v' in sys.argv:\n"
                             f"    os.replace({str(newer)!r}, {str(config)!r})\n"
+                            "    print('LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.')\n"
                             "    print('Lua 5.1')\n"
                             "    print('false')\n"
                             "    sys.exit(0)\n"

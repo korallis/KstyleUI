@@ -22,7 +22,7 @@ pick_python() {
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-	cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
+	here=$(dirname "${BASH_SOURCE[0]}") && cd "$here/../.." || exit 2
 	pick_python || exit 2
 	exec "${py[@]}" Tools/regression/run_all.py "$@"
 fi

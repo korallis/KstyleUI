@@ -11,14 +11,15 @@ if [ -z "$base" ]; then
   base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
 fi
 mb=$(git merge-base "$base" HEAD)
-source "$(dirname "${BASH_SOURCE[0]}")/../Tools/regression/run-all.sh"
+here=$(dirname "${BASH_SOURCE[0]}")
+source "$here/../Tools/regression/run-all.sh"
 pick_python || exit 2
 status=0
 
 git diff -U0 --no-color --diff-filter=ACMR "$mb" HEAD -- . \
   ':(exclude)*.md' ':(exclude)*.mdx' ':(exclude)*.txt' ':(exclude)*.lock' ':(exclude)*.resolved' \
   ':(exclude)**/check-suppressions.sh' |
-"${py[@]}" "$(dirname "${BASH_SOURCE[0]}")/../Tools/hooks/mask_gallery_images.py" |
+"${py[@]}" "$here/../Tools/hooks/mask_gallery_images.py" |
 awk '
   BEGIN {
     pat = "((^|[^a-z0-9])hack([^a-z0-9]|$)|(\\/\\/|#|\\/\\*|\\*|--) *xxx([^a-z0-9]|$)|workaround|work around|eslint-disable|biome-ignore|@ts-ignore|@ts-expect-error|@ts-nocheck|# *noqa|type: *ignore|pyright: *ignore|pylint: *disable|swiftlint:disable|nolint|@suppresswarnings|phpstan-ignore|rubocop:disable|luacheck: *ignore|shellcheck +disable|noinspection|nosec|#\\[allow\\(|@suppress)"
@@ -70,9 +71,9 @@ new_entries() {
       END { print added + 0 }
     ' "$1" "$2"
   else
-    sort "$1" | grep . > "$1.s" || true
-    sort "$2" | grep . > "$2.s" || true
-    comm -13 "$1.s" "$2.s" | grep -c . || true
+    sort "$1" | sed '/^$/d' > "$1.s" || return
+    sort "$2" | sed '/^$/d' > "$2.s" || return
+    comm -13 "$1.s" "$2.s" | awk '/./ { n++ } END { print n + 0 }'
   fi
 }
 
@@ -97,7 +98,10 @@ for f in $baselines; do
   present HEAD "$f" || continue
   git show "HEAD:$f" > "$tmp/head" || unreadable "$f at HEAD"
   if present "$mb" "$f"; then git show "$mb:$f" > "$tmp/base" || unreadable "$f at $mb"; else : > "$tmp/base"; fi
-  added=$(new_entries "$tmp/base" "$tmp/head" "$f")
+  if ! added=$(new_entries "$tmp/base" "$tmp/head" "$f") || ! [[ $added =~ ^[0-9]+$ ]]; then
+    echo "check-suppressions: cannot count the entries in $f" >&2
+    exit 2
+  fi
   [ "$added" -gt 0 ] || continue
   messages=$(git log --format=%B "$mb"..HEAD -- "$f") || unreadable "the commits that change $f"
   growth_ticket=
