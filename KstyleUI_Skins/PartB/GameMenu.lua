@@ -17,19 +17,35 @@ local rows = setmetatable({}, WEAK)
 local tweens = setmetatable({}, WEAK)
 local waiting = false
 
-local function Hover(button, on)
-	local row = ACTIVE() and rows[button]
-	if row and (not on or row.parts.enabledState == "enabled") then
-		tweens[row.parts] = K.Widgets.TweenHover(row.parts, on)
+local function AtRest(parts, repaint)
+	local tween = tweens[parts]
+	if tween then
+		K.Motion.Stop(tween)
+		tweens[parts] = nil
+	end
+	if repaint or parts.hoverT ~= 0 then
+		parts.hoverT = 0
+		parts:Paint()
 	end
 end
 
 local function HoverOn(button)
-	Hover(button, true)
+	local row = ACTIVE() and rows[button]
+	if row and row.parts.enabledState == "enabled" then
+		tweens[row.parts] = K.Widgets.TweenHover(row.parts, true)
+	end
 end
 
 local function HoverOff(button)
-	Hover(button, false)
+	local row = ACTIVE() and rows[button]
+	if not row then
+		return
+	end
+	if (row.parts.hoverT or 0) == 0 then
+		AtRest(row.parts)
+	else
+		tweens[row.parts] = K.Widgets.TweenHover(row.parts, false)
+	end
 end
 
 local HOVER_HANDLERS = { OnEnter = HoverOn, OnLeave = HoverOff }
@@ -61,18 +77,6 @@ function HookPointer(button)
 			button:HookScript(script, HOVER_HANDLERS[script])
 			row.hooked[script] = true
 		end
-	end
-end
-
-local function AtRest(parts, repaint)
-	local tween = tweens[parts]
-	if tween then
-		K.Motion.Stop(tween)
-		tweens[parts] = nil
-	end
-	if repaint or parts.hoverT ~= 0 then
-		parts.hoverT = 0
-		parts:Paint()
 	end
 end
 
@@ -198,12 +202,24 @@ local function LaidOut(menu)
 	end
 end
 
+local function LeaveUndressedRows(menu)
+	local pool = menu.buttonPool
+	if type(pool) ~= "table" or type(pool.DoesObjectBelongToPool) ~= "function" then
+		Kit.LogOnce("gameMenu.rows", "GameMenuFrame's button pool cannot name its rows; the text sweep and window spacing reach rows the skin has not dressed")
+		return
+	end
+	ns.Style.SkipChildren(menu, function(child)
+		return rows[child] == nil and pool:DoesObjectBelongToPool(child)
+	end)
+end
+
 local function Apply()
 	local menu = GameMenuFrame
 	if not Kit.Have(menu, "GameMenuFrame") then
 		return false
 	end
 	ns.Style.Own(menu, ACTIVE)
+	LeaveUndressedRows(menu)
 	K.Skin.Strip(menu, { children = { "Border", "Header" } })
 	K.Skin.Backdrop(menu, { shape = "window", fill = "surface", shadow = true, popup = true })
 	local header = menu.Header

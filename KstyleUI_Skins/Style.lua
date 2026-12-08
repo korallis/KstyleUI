@@ -36,6 +36,7 @@ local stateFonts = setmetatable({}, WEAK)
 local heldButtons = setmetatable({}, WEAK)
 local ownFonts = setmetatable({}, WEAK)
 local owners = setmetatable({}, WEAK)
+local childSkips = setmetatable({}, WEAK)
 local stateFontCount = 0
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
@@ -490,6 +491,15 @@ end
 Style.IsOn = IsOn
 Style.LabelOff = LabelOff
 
+function Style.SkipChildren(parent, skips)
+	childSkips[parent] = skips
+end
+
+function Style.SkipsChild(parent, child)
+	local skips = childSkips[parent]
+	return skips ~= nil and skips(child) == true
+end
+
 function Style.KeepButtonFont(button, root, stock)
 	local text = button:GetFontString()
 	if type(text) ~= "table" or type(CreateFont) ~= "function" or not IsOn(root) then
@@ -836,7 +846,7 @@ local function SweepFrame(frame, skip, depth, otherAddon)
 	end
 	if type(frame.GetChildren) == "function" then
 		for _, child in ipairs({ frame:GetChildren() }) do
-			if type(child) == "table" then
+			if type(child) == "table" and not Style.SkipsChild(frame, child) then
 				count = count + SweepFrame(child, skip, depth + 1, otherAddon)
 			end
 		end

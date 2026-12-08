@@ -94,7 +94,9 @@ local function MetricChildren(frame, depth)
 	end
 	if type(frame.GetChildren) == "function" then
 		for _, child in ipairs({ frame:GetChildren() }) do
-			MetricChildren(child, depth + 1)
+			if not ns.Style.SkipsChild(frame, child) then
+				MetricChildren(child, depth + 1)
+			end
 		end
 		MetricButtonGaps(frame)
 	end
