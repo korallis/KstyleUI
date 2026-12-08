@@ -1,4 +1,4 @@
--- test-skins-button-font-owners.lua: the skin whose switch decides a button's label is its nearest registered owner, and while every skin of that owner is off the skin writes nothing to the label: a button made while off keeps Blizzard's fonts, Blizzard's colour stays, the quest log's buttons follow the quest log's switch even when it starts off, the pointer paint leaves an off label's colour alone, a window two skins share sweeps new buttons while either is on, a label swept before its window registers takes the state fonts once it does, the restore puts back the font of the state the label shows without reading the button's possibly secret state, a font another addon sets for a state while the skin is on is taken as Blizzard's for the reload-free restore and never drawn while on, and a skin font another addon copies into another state, or writes back while off, gives way to the Blizzard font it stands for. Each case runs under both client rules for the state-font swap.
+-- test-skins-button-font-owners.lua: the skin whose switch decides a button's label is its nearest registered owner, and while every skin of that owner is off the skin writes nothing to the label: a button made while off keeps Blizzard's fonts, Blizzard's colour stays, the quest log's buttons follow the quest log's switch even when it starts off, the pointer paint leaves an off label's colour alone, a window two skins share sweeps new buttons while either is on, a label swept before its window registers takes the state fonts once it does, the restore puts back the font of the state the label shows without reading the button's possibly secret state, a font another addon sets for a state while the skin is on is taken as Blizzard's for the reload-free restore and never drawn while on, a skin font another addon copies into another state or into another button, or writes back while off, gives way to the slot's own Blizzard font, one copied into a slot Blizzard left empty to Blizzard's font of the state it stands for on the button that made it, a label another addon replaces and keeps shown draws Blizzard's face once the skin is off, replacing a label and reopening its window leaves one hold on the button, and turning the skin off leaves Blizzard's own font in every slot. Each case runs under both client rules for the state-font swap and, where it turns the skin off, with both switches.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local Fonts = dofile("Tools/regression/skins_button_fonts.lua")
 local S = Windows.S
@@ -491,8 +491,8 @@ local function ForeignFontWhileOn(mode, off)
 end
 
 -- With the skin on, another addon copies the skin's normal font into the highlight slot, or keeps it and writes it
--- back once the skin is off. Off, every slot holds Blizzard's font, the copied one Blizzard's normal font that the
--- skin's normal font stood for, and the label draws Blizzard's face at rest and under the pointer.
+-- there once the skin is off. Off, every slot holds its own Blizzard font, the highlight slot Blizzard's highlight
+-- font as #1155's game menu cases expect, and the label draws Blizzard's face at rest and under the pointer.
 local function CopiedSkinFont(mode, off)
 	for _, when in ipairs({ "on", "off" }) do
 		local ctx = Open("character", mode)
@@ -519,11 +519,300 @@ local function CopiedSkinFont(mode, off)
 		end
 		local row = entry.row
 		Slot(ctx, entry, what, "Normal", Fonts.Font(ctx.env, row.normal))
-		Slot(ctx, entry, what, "Highlight", Fonts.Font(ctx.env, row.normal))
+		Slot(ctx, entry, what, "Highlight", Fonts.Font(ctx.env, row.highlight))
 		Slot(ctx, entry, what, "Disabled", Fonts.Font(ctx.env, row.disabled))
-		Draws(ctx, entry, what .. ", off", function()
-			return Face(Fonts.Font(ctx.env, row.normal))
+		Draws(ctx, entry, what .. ", off", Blizzard(ctx, entry))
+		Clean(ctx)
+	end
+end
+
+-- Another addon copies a tab's skin highlight font into the disabled slot the tab's template leaves empty (an unselected
+-- friends tab), with the skin on or once it is off. Off, no skin font is left in the slot: it holds Blizzard's font of
+-- the state the copied font stands for, the tab's own highlight font, and the label draws that face disabled.
+local function EmptySlotSkinFont(mode, off)
+	for _, when in ipairs({ "on", "off" }) do
+		local ctx = Open("friends", mode)
+		local tab = Find(ctx, "FriendsTabHeader.TabSystem.<child>", true)
+		check(tab ~= nil and IsSkinFace(tab.label) and tab.button:GetDisabledFontObject() == nil, ctx.label
+			.. ": no skinned, enabled FriendsTabHeader.TabSystem.<child> with an empty disabled slot")
+		if not (tab and IsSkinFace(tab.label)) then
+			return
+		end
+		local what = "the skin's highlight font copied to the empty disabled slot while " .. when .. ", " .. off.name
+		local row = Fonts.Row(ctx.key, tab.path, tab.label:GetText() or "")
+		local rest, copied = Face(tab.label), tab.button:GetHighlightFontObject()
+		if when == "on" then
+			tab.button:SetDisabledFontObject(copied)
+			Settle(ctx)
+			Disables(ctx, tab, what, function()
+				return rest
+			end)
+			off.run(ctx)
+		else
+			off.run(ctx)
+			tab.button:SetDisabledFontObject(copied)
+			Settle(ctx)
+		end
+		local highlight = Fonts.Font(ctx.env, row.highlight)
+		Slot(ctx, tab, what, "Normal", Fonts.Font(ctx.env, row.normal))
+		Slot(ctx, tab, what, "Highlight", highlight)
+		Slot(ctx, tab, what, "Disabled", highlight)
+		Disables(ctx, tab, what .. ", off", function(state)
+			return Face(state == "disabled" and highlight or Fonts.Font(ctx.env, row.normal))
 		end)
+		Clean(ctx)
+	end
+end
+
+-- Another addon copies another button's skin normal font, the friends list's Add Friend button's, into the disabled slot
+-- a friends tab's template leaves empty, with the skin on or once it is off. Off, the slot holds the Blizzard font the
+-- copied font stands for, the other button's normal font, not the tab's own normal font, and each button keeps its own
+-- fonts in its other slots.
+local function OtherButtonsSkinFontInEmptySlot(mode, off)
+	for _, when in ipairs({ "on", "off" }) do
+		local ctx = Open("friends", mode)
+		local tab = Find(ctx, "FriendsTabHeader.TabSystem.<child>", true)
+		local donor = Held(ctx, function(row)
+			return row.normal == "GameFontNormal"
+		end)[1]
+		check(tab ~= nil and donor ~= nil and IsSkinFace(tab.label) and tab.button:GetDisabledFontObject() == nil, ctx.label
+			.. ": needs a skinned friends tab with an empty disabled slot and a skinned button whose normal font is GameFontNormal")
+		if not (tab and donor and IsSkinFace(tab.label)) then
+			return
+		end
+		local what = "another button's skin normal font copied to the empty disabled slot while " .. when .. ", " .. off.name
+		local row = Fonts.Row(ctx.key, tab.path, tab.label:GetText() or "")
+		local copied = donor.button:GetNormalFontObject()
+		check(IsSkinFont(copied), ctx.label .. "|" .. donor.path .. "|" .. what .. ": the skin on, the donor's normal font is " .. Face(copied))
+		if when == "on" then
+			tab.button:SetDisabledFontObject(copied)
+			Settle(ctx)
+			off.run(ctx)
+		else
+			off.run(ctx)
+			tab.button:SetDisabledFontObject(copied)
+			Settle(ctx)
+		end
+		local donorNormal = Fonts.Font(ctx.env, donor.row.normal)
+		Slot(ctx, tab, what, "Normal", Fonts.Font(ctx.env, row.normal))
+		Slot(ctx, tab, what, "Highlight", Fonts.Font(ctx.env, row.highlight))
+		Slot(ctx, tab, what, "Disabled", donorNormal)
+		Slot(ctx, donor, what .. ", the donor", "Normal", donorNormal)
+		Disables(ctx, tab, what .. ", off", function(state)
+			return Face(state == "disabled" and donorNormal or Fonts.Font(ctx.env, row.normal))
+		end)
+		Clean(ctx)
+	end
+end
+
+-- Another addon keeps the skin's fonts of a button while the skin is on and writes each back into its own slot once the
+-- skin is off. Every slot holds Blizzard's font again and the label draws Blizzard's face.
+local function SavedFontsWrittenBack(mode, off)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil and row.disabled ~= nil
+	end)[1]
+	check(entry ~= nil, ctx.label .. ": no skinned button with highlight and disabled fonts")
+	if not entry then
+		return
+	end
+	local what = "the skin's fonts written back to their slots, " .. off.name
+	local saved = {}
+	for _, state in ipairs(Fonts.STATES) do
+		saved[state.key] = entry.button[state.get](entry.button)
+	end
+	off.run(ctx)
+	for _, state in ipairs(Fonts.STATES) do
+		entry.button[state.set](entry.button, saved[state.key])
+	end
+	Settle(ctx)
+	Slot(ctx, entry, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
+	Slot(ctx, entry, what, "Highlight", Fonts.Font(ctx.env, entry.row.highlight))
+	Slot(ctx, entry, what, "Disabled", Fonts.Font(ctx.env, entry.row.disabled))
+	Draws(ctx, entry, what, Blizzard(ctx, entry))
+	Clean(ctx)
+end
+
+-- Another addon gives button A's normal state its own font with the skin on, then copies A's skin normal font into
+-- button B's highlight slot, with the skin on or once it is off. Off, B's highlight holds B's own Blizzard highlight
+-- font, not the font A's normal state holds, and each button keeps its own fonts.
+local function OtherButtonsSkinFont(mode, off)
+	for _, when in ipairs({ "on", "off" }) do
+		local ctx = Open("character", mode)
+		local list = Held(ctx, function(row)
+			return row.highlight ~= nil
+		end)
+		local donor, taker = list[1], list[2]
+		check(donor ~= nil and taker ~= nil, ctx.label .. ": needs two skinned buttons with highlight fonts, found " .. #list)
+		if not (donor and taker) then
+			return
+		end
+		local what = "another button's skin normal font copied to highlight while " .. when .. ", " .. off.name
+		local own = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+		donor.button:SetNormalFontObject(own)
+		Settle(ctx)
+		local rest, copied = Face(taker.label), donor.button:GetNormalFontObject()
+		check(IsSkinFont(copied), ctx.label .. "|" .. donor.path .. "|" .. what .. ": the skin on, the normal font became " .. Face(copied))
+		if when == "on" then
+			taker.button:SetHighlightFontObject(copied)
+			Settle(ctx)
+			Draws(ctx, taker, what, function()
+				return rest
+			end)
+			off.run(ctx)
+		else
+			off.run(ctx)
+			taker.button:SetHighlightFontObject(copied)
+			Settle(ctx)
+		end
+		Slot(ctx, donor, what .. ", the donor", "Normal", own)
+		Slot(ctx, donor, what .. ", the donor", "Highlight", Fonts.Font(ctx.env, donor.row.highlight))
+		Slot(ctx, taker, what, "Normal", Fonts.Font(ctx.env, taker.row.normal))
+		Slot(ctx, taker, what, "Highlight", Fonts.Font(ctx.env, taker.row.highlight))
+		Draws(ctx, taker, what .. ", off", Blizzard(ctx, taker))
+		Clean(ctx)
+	end
+end
+
+-- Writes(object, method) -> how many times the object's method was called.
+local function Writes(object, method)
+	local count = 0
+	for _, call in ipairs(object._calls) do
+		if call.method == method then
+			count = count + 1
+		end
+	end
+	return count
+end
+
+-- Replace(ctx, entry) gives the button a new label, as another addon does with SetFontString, in the font and text of
+-- the old one, and lets the window open again so the skin reaches it.
+local function Replace(ctx, entry)
+	local label = entry.button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	label:SetFontObject(Fonts.Font(ctx.env, entry.row.normal))
+	label:SetText(entry.label:GetText())
+	entry.button:SetFontString(label)
+	Hide(ctx)
+	Show(ctx)
+	return { button = entry.button, label = label, row = entry.row, path = entry.path }
+end
+
+-- Another addon replaces a button's label and keeps the old one shown elsewhere. Off, the old label draws Blizzard's
+-- normal face like the new one, not the face the skin gave it, and another window's switch writes nothing to it.
+local function ReplacedLabelKept(mode, off)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	check(entry ~= nil, ctx.label .. ": no skinned button with a highlight font")
+	if not entry then
+		return
+	end
+	local what = "the replaced label kept shown, " .. off.name
+	local new = Replace(ctx, entry)
+	entry.label:SetParent(ctx.env.UIParent)
+	entry.label:Show()
+	check(IsSkinFace(new.label), ctx.label .. "|" .. new.path .. "|" .. what .. ": the skin on, the new label draws in " .. Face(new.label))
+	off.run(ctx)
+	local normal = Fonts.Font(ctx.env, entry.row.normal)
+	check(Face(entry.label) == Face(normal) and not IsSkinFont(entry.label:GetFontObject()), ctx.label .. "|" .. entry.path .. "|" .. what
+		.. ": the old label shows " .. tostring(entry.label:GetFontObject() and entry.label:GetFontObject():GetName()) .. " in "
+		.. Face(entry.label) .. ", Blizzard's normal font is " .. Face(normal))
+	Draws(ctx, new, what .. ", the new label", Blizzard(ctx, new))
+	local before = Writes(entry.label, "SetFontObject")
+	Switch(ctx, "friends", false)
+	check(Writes(entry.label, "SetFontObject") == before, ctx.label .. "|" .. entry.path .. "|" .. what .. ": the friends window's switch gave the"
+		.. " old label " .. Writes(entry.label, "SetFontObject") - before .. " more fonts")
+	Clean(ctx)
+end
+
+-- Another addon replaces a button's label, the window opens again, and the addon gives the highlight state a font. The
+-- label keeps the skin's face, nothing raises, and each later replacement and reopening leaves the number of writes
+-- one such font takes the same: the skin follows the button once, not once per label.
+local function ReplacedLabelReopened(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	check(entry ~= nil, ctx.label .. ": no skinned button with a highlight font")
+	if not entry then
+		return
+	end
+	local what = "the label replaced, then reopened"
+	local rest = Face(entry.label)
+	local fonts = { Fonts.Font(ctx.env, "GameFontHighlightLarge"), Fonts.Font(ctx.env, "GameFontDisable") }
+	local counts = {}
+	local current = entry
+	for round = 1, 3 do
+		current = Replace(ctx, current)
+		Hide(ctx)
+		Show(ctx)
+		local before = Writes(entry.button, "SetHighlightFontObject")
+		entry.button:SetHighlightFontObject(fonts[round % 2 + 1])
+		Settle(ctx)
+		counts[round] = Writes(entry.button, "SetHighlightFontObject") - before
+		Draws(ctx, current, what .. " " .. round .. " time(s)", function()
+			return rest
+		end)
+	end
+	check(counts[1] == counts[2] and counts[2] == counts[3], ctx.label .. "|" .. entry.path .. "|" .. what .. ": one highlight font took "
+		.. table.concat(counts, ", ") .. " writes after each replacement")
+	Clean(ctx)
+end
+
+-- FontName(font) -> the font's name, which names the same Blizzard font in every boot of a stand-in.
+local function FontName(font)
+	return font and font:GetName()
+end
+
+-- BlizzardSlots(key, mode) -> for each button of the window, by its place in the stand-in, the name of the font
+-- Blizzard's code leaves in each state with the window's skins off from the start: a template's font, or the one a tab
+-- takes when it is selected.
+local function BlizzardSlots(key, mode)
+	local skins = {}
+	for _, skin in ipairs(Windows.Spec(key).skins) do
+		skins[skin] = { enabled = false }
+	end
+	local ctx = Open(key, mode, skins)
+	local slots = {}
+	for i, frame in ipairs(ctx.B.made) do
+		if Fonts.Label(frame) then
+			slots[i] = {}
+			for _, state in ipairs(Fonts.STATES) do
+				slots[i][state.key] = FontName(frame[state.get](frame))
+			end
+		end
+	end
+	Clean(ctx)
+	return slots
+end
+
+-- Turning the skin off gives every slot of every button it held the font Blizzard's code left there, and no skin font
+-- in a slot Blizzard leaves empty.
+local function ShutdownRestoresEverySlot(mode, off)
+	for _, key in ipairs({ "character", "friends" }) do
+		local blizzard = BlizzardSlots(key, mode)
+		local ctx = Open(key, mode)
+		local place = {}
+		for i, frame in ipairs(ctx.B.made) do
+			place[frame] = i
+		end
+		local list = Held(ctx)
+		check(#list > 0, ctx.label .. ": no skinned button with state fonts")
+		for _, entry in ipairs(list) do
+			W.Enter(entry.button)
+			W.Leave(entry.button)
+		end
+		Settle(ctx)
+		off.run(ctx)
+		for _, entry in ipairs(list) do
+			local want = blizzard[place[entry.button]] or {}
+			for _, state in ipairs(Fonts.STATES) do
+				local font = entry.button[state.get](entry.button)
+				check(not IsSkinFont(font) and FontName(font) == want[state.key], ctx.label .. "|" .. entry.path .. "|" .. off.name
+					.. ": the " .. state.key .. " font is " .. tostring(FontName(font)) .. ", Blizzard's is " .. tostring(want[state.key]))
+			end
+		end
 		Clean(ctx)
 	end
 end
@@ -532,6 +821,12 @@ for _, mode in ipairs(MODES) do
 	for _, off in ipairs(OFFS) do
 		ForeignFontWhileOn(mode, off)
 		CopiedSkinFont(mode, off)
+		EmptySlotSkinFont(mode, off)
+		OtherButtonsSkinFontInEmptySlot(mode, off)
+		SavedFontsWrittenBack(mode, off)
+		OtherButtonsSkinFont(mode, off)
+		ReplacedLabelKept(mode, off)
+		ShutdownRestoresEverySlot(mode, off)
 	end
 	MadeWhileOff(mode)
 	ColourWhileOff(mode)
@@ -546,6 +841,7 @@ for _, mode in ipairs(MODES) do
 	SweptBeforeOwned(mode)
 	SharedWindow(mode)
 	RestoreShownState(mode)
+	ReplacedLabelReopened(mode)
 end
 
 if #failures > 0 then
@@ -555,4 +851,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 13 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 20 cases in each of " .. #MODES .. " harness modes")
