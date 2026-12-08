@@ -69,6 +69,21 @@ function Remote:Group(index, label)
 	return group
 end
 
+local function Matches(entry, query)
+	for _, copy in ipairs(entry.copies) do
+		if Data.Matches(Data.SavedRecord(copy), query) then
+			return true
+		end
+	end
+	return false
+end
+
+local function Drawn(entry)
+	local record = Data.SavedRecord(entry)
+	record.isNew = false
+	return record
+end
+
 local function Groups(view, data)
 	local list = {}
 	local byCat = {}
@@ -168,8 +183,7 @@ function Remote:Layout(data, parent, top, width, geometry, capBlock, gap, room)
 			button:SetPoint("TOPLEFT", group.frame, "TOPLEFT", x, dy)
 			Slot.Style(tile)
 			Slot.Layout(tile, size, true)
-			local record = Data.SavedRecord(entry)
-			Slot.Update(tile, record, nil, Data.Matches(record, query))
+			Slot.Update(tile, Drawn(entry), nil, Matches(entry, query))
 			button:Show()
 		end
 		for i = #group.entries + 1, #group.tiles do
@@ -203,7 +217,7 @@ function Remote:SetQuery(query)
 	for i = 1, self.shown do
 		local tile = self.tiles[i]
 		if tile.entry then
-			Slot.SetMatch(tile, Data.Matches(Data.SavedRecord(tile.entry), query))
+			Slot.SetMatch(tile, Matches(tile.entry, query))
 		end
 	end
 end
