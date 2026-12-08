@@ -77,6 +77,19 @@ assert(g.powerText.x + g.powerText.w <= g.healthSub.x + 1e-6, "the power text st
 local moved = Geometry.Frame(base({ healthText = "both" }), 266, 46, 1)
 assert(moved.powerText.w >= Format.ColumnWidth("currentMax", 11) and moved.healthSub == nil and moved.healthMain,
 	"current and max as the power text take the row beside the bar whole, and the current/max leaves the row")
+
+-- A compact plate keeps its name and health text where the number across the bar's row keeps its glyphs clear of
+-- theirs, and gives the number the column at the bar's end where it would not: there the health text gives way, then
+-- the name. Codex's review r2 of PR #1163; test-unitframes-focus-power-glyphs walks the focus.
+local kept = Geometry.Frame(base({ healthText = "both" }), 120, 30, 1)
+assert(kept.compact and near(kept.powerText.x, kept.power.x) and near(kept.powerText.w, kept.power.w)
+	and kept.healthText.w > 0 and kept.name.w > 0, "Current and max across a compact plate's bar keeps the name and health text above it")
+local close = base({ healthText = "both", powerText = "current",
+	fonts = { name = { size = 11 }, health = { size = 11 }, power = { size = 16 }, level = { size = 9 } } })
+local column = Geometry.Frame(close, 120, 30, 1)
+assert(column.compact and column.powerText.w < column.power.w and column.healthText == nil
+	and column.name.x + column.name.w <= column.powerText.x,
+	"a 16-unit Current too close to the name and health text takes the column at the bar's end, the health text giving way, then the name")
 assert(g.badge and g.badge.w >= 14, "the level badge is at least 14 units")
 local P = g.portrait.w
 assert(near(g.badge.w, math.ceil(0.36 * P)) and near(g.badge.h, g.badge.w), "the octagon badge is 36% of the portrait, as the design file draws it")
