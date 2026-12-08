@@ -1441,11 +1441,20 @@ function Layouts.BarClock()
 	return barClock
 end
 
-function Layouts.SetBarClock(onBar)
-	onBar = onBar == true
-	if onBar == barClock then return end
-	barClock = onBar
-	ns.Callbacks.Fire("BarClockChanged", onBar)
+do
+	local announced = false
+	local function Announce()
+		if barClock == announced then return end
+		announced = barClock
+		ns.Callbacks.Fire("BarClockChanged", barClock)
+	end
+
+	function Layouts.SetBarClock(onBar)
+		onBar = onBar == true
+		if onBar == barClock then return end
+		barClock = onBar
+		ns.Callbacks.Settle(Announce, Announce)
+	end
 end
 
 function Layouts.TrayFramed()

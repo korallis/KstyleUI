@@ -184,6 +184,7 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `Toggle()`, `IsActive()` | `/kstyle layout` calls `Toggle`. |
 | `Undo()`, `Redo()`, `CanUndo()`, `CanRedo()` | The history of one Layout Mode session. Changes made outside Layout Mode are not recorded. |
 | `Rect(key) -> left, bottom, width, height` | The element's rect in root units, as applied: the place Layout computes and the frame's live size, so a test that compares a frame with it checks place only. While a Layout Mode preview holds the element, the previewed rect after clamping. |
+| `Revision() -> number` | A count that moves whenever Layout applies something that moves an element's rect, Shown rule, idle opacity or membership, the same applies that fire `LayoutApplied`. A measurement of the layout taken at one revision stays true until it moves. |
 | `RefreshAlpha(key, duration) -> boolean` | Applies the element's alpha again over `duration` seconds (0 is instant). The combat calm uses it. `false` for an unknown key. |
 | `Preview(key, left, bottom, width, height, scale)` | Moves the frame without saving, for drags. |
 | `Restore(key)` | Applies the saved settings again, after a preview. |
@@ -195,7 +196,7 @@ The selected Layout Mode plate describes its link. Dragging or nudging an attach
 | `SetLive(key, live) -> boolean` | A module switches one of its elements off (`false`) or on (`true`, the default) when the element's own setting changes, such as a unit frame, a cast bar, an action bar or a meter switched off. A change refreshes the element's plate and fires `LayoutChanged(key)`. Returns `false` for an unknown key. |
 | `Setting(key)` | One of Layout Mode's own settings, checked. |
 
-`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`. `LayoutApplied` fires once Layout has applied every element again, which it does at load and login, after a scale or profile change, after a setting that moves lifted panels, and when the top inset changes; something that draws the live layout, such as the settings window's screen map, follows it so it never draws the HUD half applied.
+`LayoutChanged(key)` fires through `KstyleUI.Callbacks` after `Set`, `Update`, `Reset`, `ResetAll`, `Refresh`, undo, redo, a restore on `Exit(false)`, and for every element after `ProfileChanged`. `LayoutApplied` fires once, as the change returns (`Callbacks.Settle`), after Layout applied anything that moves an element's rect, Shown rule, idle opacity or membership. That covers every element at load and login, after a scale or profile change, after a setting that moves lifted panels and when the top inset changes, and one element after its own setting, its own resize, a switch on or off, a drag preview, or a move made in combat landing as combat ends. An apply that leaves all of these as they were announces nothing. `Revision()` moves with each of them, so something that draws the live layout, such as the settings window's screen map, can keep a measurement until it moves and never draws the HUD half applied.
 
 ## Docks
 

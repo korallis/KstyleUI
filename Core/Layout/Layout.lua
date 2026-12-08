@@ -853,7 +853,35 @@ local function ApplyStrata(el)
 	end
 end
 
-local function ApplyGeometry(el, quiet)
+local revision = 0
+
+local function AnnounceApplied()
+	ns.Callbacks.Fire("LayoutApplied")
+end
+
+local function Moved(el)
+	local s, mark = el.settings, el.mark
+	local left, bottom, width, height
+	if el.docked or Placeable(el, s) then left, bottom, width, height = Layout.Rect(el.key) end
+	if mark and mark[1] == left and mark[2] == bottom and mark[3] == width and mark[4] == height
+		and mark[5] == s.shown and mark[6] == s.alphaIdle and mark[7] == el.live then
+		return false
+	end
+	mark = mark or {}
+	mark[1], mark[2], mark[3], mark[4], mark[5], mark[6], mark[7] = left, bottom, width, height, s.shown, s.alphaIdle, el.live
+	el.mark = mark
+	return true
+end
+
+local function Applied(el)
+	if el and not Moved(el) then
+		return
+	end
+	revision = revision + 1
+	ns.Callbacks.Settle(SECTION, AnnounceApplied)
+end
+
+local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
 	if el.docked then
 		ApplyStrata(el)
@@ -905,6 +933,11 @@ local function ApplyGeometry(el, quiet)
 	end
 	ApplyStrata(el)
 	el.placing = false
+end
+
+local function ApplyGeometry(el, quiet)
+	PlaceGeometry(el, quiet)
+	Applied(el)
 end
 
 local function LogDriver(el, driver)
@@ -1010,9 +1043,8 @@ local function Queue(el)
 	end
 end
 
-local function OnElementSize(frame)
-	local el = byFrame[frame]
-	if not el or el.placing then return end
+local function FollowSize(el, frame)
+	Applied(el)
 	RefreshLinks(el.key)
 	if el.opts.resizable then
 		return
@@ -1027,6 +1059,12 @@ local function OnElementSize(frame)
 	else
 		ApplyGeometry(el, true)
 	end
+end
+
+local function OnElementSize(frame)
+	local el = byFrame[frame]
+	if not el or el.placing then return end
+	ns.Callbacks.Change(FollowSize, el, frame)
 end
 
 local function LogPath(el)
@@ -1045,6 +1083,7 @@ local function Apply(el, instant)
 		LogPath(el)
 	else
 		Queue(el)
+		Applied(el)
 	end
 	ApplyAlpha(el, instant)
 	RefreshLinks(el.key)
@@ -1074,12 +1113,16 @@ local function TopInset()
 	return setup and setup.TopInset() or 0
 end
 
-local function ApplyAll(instant)
+local function ApplyEach(instant)
+	Applied()
 	state.topInset = TopInset()
 	for i = 1, #order do
 		ns.Call(Apply, elements[order[i]], instant)
 	end
-	ns.Callbacks.Fire("LayoutApplied")
+end
+
+local function ApplyAll(instant)
+	ns.Callbacks.Change(ApplyEach, instant)
 end
 
 local function LeaveForCombat()
@@ -1433,6 +1476,7 @@ function Layout.SetLive(key, live)
 		return true
 	end
 	el.live = live
+	Applied(el)
 	RefreshLinks(key)
 	Watch.Update()
 	if state.active then
@@ -1532,6 +1576,10 @@ function Layout.Update(key, values, merge, frames)
 	return true
 end
 
+function Layout.Revision()
+	return revision
+end
+
 function Layout.Rect(key)
 	local el = elements[key]
 	if not el then
@@ -1610,6 +1658,7 @@ function Layout.Preview(key, left, bottom, w, h, scale)
 	frame:ClearAllPoints()
 	frame:SetPoint(anchor, Scale.Root(), anchor, x / f, y / f)
 	el.preview = { left, bottom, w, h }
+	Applied(el)
 	RefreshLinks(key)
 end
 

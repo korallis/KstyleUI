@@ -1,4 +1,4 @@
--- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, LayoutApplied, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged and TrayChanged.
+-- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, LayoutApplied, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged and TrayChanged, and the settle that runs work asked for during a change once, as the outermost dispatch or Change returns.
 local _, ns = ...
 
 local Callbacks = {}
@@ -25,9 +25,14 @@ local EVENTS = {
 	TrayChanged = true,
 }
 
+local MAX_SETTLE_PASSES = 10
+
 local lists = {}
 local firing = 0
 local dirty = false
+local changing = 0
+local settling = false
+local settleOrder, settleWork = {}, {}
 
 local function checkEvent(fnName, event)
 	if not EVENTS[event] then
@@ -61,6 +66,72 @@ local function remove(list, entry)
 			table.remove(list, i)
 		end
 	end
+end
+
+local function Settle()
+	settling = true
+	local passes = 0
+	while settleOrder[1] do
+		passes = passes + 1
+		if passes > MAX_SETTLE_PASSES then
+			local stuck = {}
+			for i, owner in ipairs(settleOrder) do
+				stuck[i] = tostring(owner)
+				settleWork[owner] = nil
+			end
+			settleOrder = {}
+			ns.Call(error, "KstyleUI.Callbacks.Settle: " .. table.concat(stuck, ", ") .. " kept asking to settle again after " .. MAX_SETTLE_PASSES .. " passes, so its last request was dropped", 0)
+			break
+		end
+		local owners = settleOrder
+		settleOrder = {}
+		for _, owner in ipairs(owners) do
+			local fn = settleWork[owner]
+			settleWork[owner] = nil
+			ns.Call(fn, owner)
+		end
+	end
+	settling = false
+end
+
+local function Leave()
+	changing = changing - 1
+	if changing == 0 and not settling and settleOrder[1] then
+		Settle()
+	end
+end
+
+local function Finish(ok, ...)
+	Leave()
+	if not ok then
+		error((...), 0)
+	end
+	return ...
+end
+
+function Callbacks.Settle(owner, fn)
+	if owner == nil then
+		error("KstyleUI.Callbacks.Settle: an owner is required to merge its work", 2)
+	end
+	if type(fn) ~= "function" then
+		error("KstyleUI.Callbacks.Settle: fn must be a function, got " .. type(fn), 2)
+	end
+	if changing == 0 and not settling then
+		ns.Call(fn, owner)
+		return
+	end
+	if settleWork[owner] == nil then
+		settleOrder[#settleOrder + 1] = owner
+	end
+	settleWork[owner] = fn
+end
+
+function Callbacks.Change(fn, ...)
+	if type(fn) ~= "function" then
+		error("KstyleUI.Callbacks.Change: fn must be a function, got " .. type(fn), 2)
+	end
+	changing = changing + 1
+	return Finish(pcall(fn, ...))
 end
 
 function Callbacks.Register(event, owner, fn)
@@ -112,6 +183,7 @@ function Callbacks.Fire(event, ...)
 		return
 	end
 	firing = firing + 1
+	changing = changing + 1
 	local n = #list
 	for i = 1, n do
 		local entry = list[i]
@@ -123,4 +195,5 @@ function Callbacks.Fire(event, ...)
 	if firing == 0 and dirty then
 		compact()
 	end
+	Leave()
 end

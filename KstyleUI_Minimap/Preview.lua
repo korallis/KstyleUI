@@ -1,4 +1,4 @@
--- Preview.lua: the settings window's live preview of the minimap, drawn without touching Blizzard's Minimap, with its caption under the map.
+-- Preview.lua: the settings window's live preview of the minimap, drawn without touching Blizzard's Minimap, with its caption under the map; while shown it follows the Data bar's hold on the clock from BarClockChanged, and it reads the clock again each time it shows.
 local _, ns = ...
 
 local K = KstyleUI
@@ -90,9 +90,18 @@ function Preview.Build(...)
 		end
 		drawer.active, frame.column.drawer = true, drawer
 
+		local function ClockChanged()
+			if face.clock:IsShown() ~= Settings.Get("clock.shown") then Refresh(frame, true) end
+		end
+		local function Follow()
+			K.Callbacks.Register("BarClockChanged", frame, ClockChanged)
+			ClockChanged()
+		end
 		frame.Refresh, frame.Restyle = Refresh, function(self) Refresh(self, true) end
-		frame.Model = function() return tostring(Settings.Get("clock.shown")) end
+		frame:HookScript("OnShow", Follow)
+		frame:HookScript("OnHide", function() K.Callbacks.Unregister("BarClockChanged", frame) end)
 		Widgets.Track(frame):Refresh()
+		if frame:IsVisible() then Follow() end
 		return frame
 	end
 	return build(...)
