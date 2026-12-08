@@ -40,6 +40,7 @@ local owners = setmetatable({}, WEAK)
 local childSkips = setmetatable({}, WEAK)
 local stocks = setmetatable({}, WEAK)
 local unowned = setmetatable({}, WEAK)
+local givenBack = setmetatable({}, WEAK)
 local stateFontCount = 0
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
@@ -990,13 +991,19 @@ function Style.SyncButtonFonts()
 	for _, held in pairs(heldButtons) do
 		local text = held.text
 		if not IsOn(held.owner) then
-			GiveBackStateFonts(held)
-		elseif not HasStateFonts(held) then
-			local entry = swept[text]
-			if entry then
-				PaintSwept(text, entry)
-			else
-				Style.Text(text)
+			if not givenBack[held] then
+				givenBack[held] = true
+				GiveBackStateFonts(held)
+			end
+		else
+			givenBack[held] = nil
+			if not HasStateFonts(held) then
+				local entry = swept[text]
+				if entry then
+					PaintSwept(text, entry)
+				else
+					Style.Text(text)
+				end
 			end
 		end
 	end
