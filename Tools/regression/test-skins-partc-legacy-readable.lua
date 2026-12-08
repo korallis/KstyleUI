@@ -101,6 +101,17 @@ local function Undrawn(frame, into)
 	return into
 end
 
+-- SkinUndrawn(B, frame) -> how many shown textures under frame that the stand-in did not make have no valid rect: the
+-- skin's own textures the game would not draw.
+local function SkinUndrawn(B, frame)
+	local blizzard, count = {}, 0
+	for _, object in ipairs(B.made) do blizzard[object] = true end
+	for _, region in ipairs(Undrawn(frame, {})) do
+		if not blizzard[region] then count = count + 1 end
+	end
+	return count
+end
+
 -- SecretColours(env, card) makes the card's refresh leave its level and name in a secret colour, as a colour set from a
 -- secret value does: SetTextColor adds the VertexColor aspect and GetTextColor then answers secrets
 -- (SimpleFontStringAPIDocumentation.lua 366-381 and 675-687 at Forever commit 9dc84f0).
@@ -189,7 +200,7 @@ local function Open(style, opts)
 	else
 		ShowWindow(env, parts)
 	end
-	return env, K, frame
+	return env, K, frame, B
 end
 
 -- PageArea(frame) -> points across the window's page area, clear of its rim.
@@ -235,7 +246,7 @@ local function FirstShow(K, frame, label)
 end
 
 for _, style in ipairs({ "medallions", "frames" }) do
-	local env, K, frame = Open(style)
+	local env, K, frame, B = Open(style)
 	local label = "legacy (" .. style .. ")"
 	local track = frame.RewardTrackPage
 	local cards = track.LegacyRewardProgressFrame:GetElements()
@@ -296,10 +307,14 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	S.Show(frame.ChallengesPage)
 	W.Settle(env)
 	Opaque(K, frame, label .. " on the Challenges page")
+	local undrawn = SkinUndrawn(B, frame.ChallengesPage)
+	Check(undrawn == 0, label .. ": the Challenges page, chosen after the window opened, has " .. undrawn .. " undrawn skin textures")
 	frame.ChallengesPage:Hide()
 	S.Show(frame.TreePage)
 	W.Settle(env)
 	Opaque(K, frame, label .. " on the Tree page")
+	undrawn = SkinUndrawn(B, frame.TreePage)
+	Check(undrawn == 0, label .. ": the Tree page, chosen after the window opened, has " .. undrawn .. " undrawn skin textures")
 
 	Check(#Undrawn(K.Skin.Parts(frame).backdrop, {}) == 0, label .. ": KstyleUI's backdrop draws on the Tree page")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
