@@ -1129,6 +1129,9 @@ function Window:Refresh(force)
 	if not list then
 		self.only, self.view = nil, self.spec.views and Settings.Get("openTo") or nil
 	end
+	if self.remoteData then
+		self.remoteData = ns.Alts.View(self.remoteData.key)
+	end
 	if not self.pinSection and self:PinState() then
 		local section = NewSection(self, self.pinSpec)
 		section.key, section.clones = "section" .. #self.sections + 1, {}

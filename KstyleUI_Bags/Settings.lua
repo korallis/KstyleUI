@@ -466,6 +466,9 @@ end
 function Settings.Custom()
 	local all = Settings.All()
 	local list = {}
+	if not Settings.Sections(all) then
+		return list
+	end
 	for _, key in ipairs(Settings.CUSTOM) do
 		local entry = all[key]
 		local name = type(entry) == "table" and Plain(entry.name, "string") or nil
