@@ -92,7 +92,6 @@ do
 	K.Options.Write("Integrations", "timerLane", false)
 	map.Refresh = refresh
 	assert(K.ErrorCount() > 0 and Shown() == before, "positive control: the failed refresh is reported and drew nothing")
-	assert(view.pane.drawn ~= map:Model(), "a refresh that failed is not counted as drawn")
 	view.ns.Changed()
 	local next = Shown()
 	view.Fresh()

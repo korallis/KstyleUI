@@ -137,10 +137,16 @@ local function SizeScreen(frame, rootWidth, rootHeight)
 	Widgets.Size(frame, width, Widgets.Snap(frame, rootHeight * width / rootWidth))
 end
 
+local function PaintBoxes(frame)
+	if not K.Call(DrawBoxes, frame) then
+		frame:GetParent():MissedDraw()
+	end
+end
+
 local function DrawScreen(frame, screen)
 	frame.screen = screen
 	SizeScreen(frame, screen.width, screen.height)
-	K.Callbacks.Settle(frame, DrawBoxes, "draw")
+	K.Callbacks.Settle(frame, PaintBoxes, "draw")
 end
 
 function Preview.Screen(parent)
@@ -656,15 +662,15 @@ end
 function RefreshCurrent(pane, measured)
 	local frame = pane.current
 	if not frame or not pane:IsVisible() then
-		pane.drawn = nil
+		if frame then pane.owesDraw = true end
 		return
 	end
 	pane.style = StyleKey(pane)
 	local held = pane.held[frame]
 	local again = held and held.room == pane.room and held.wide == pane.wide
 	pane:Place(again and held.height or nil)
-	local drew = Settle(pane, measured)
-	if frame.Model then pane.drawn = drew and frame:Model() or nil end
+	pane.owesDraw = not Settle(pane, measured) or nil
+	if frame.Model then pane.drawn = frame:Model() end
 	if again and Kept(pane, frame, held) then
 		held.model = pane.drawn
 		pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
@@ -672,7 +678,7 @@ function RefreshCurrent(pane, measured)
 	end
 	if again and held.height then
 		pane:Place()
-		if not Settle(pane, measured) then pane.drawn = nil end
+		if not Settle(pane, measured) then pane.owesDraw = true end
 	end
 	local height = Snug(pane, frame)
 	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale(), model = pane.drawn }
@@ -713,8 +719,8 @@ function Preview.Show(pane, page, section)
 	pane.current = frame
 	pane.module = page and page.module
 	local model, measured
-	pane.drawn = nil
 	if frame and frame.Model then model, measured = frame:Model(true) end
+	pane.drawn, pane.owesDraw = model, nil
 	pane.refit = nil
 	pane:SetShown(frame ~= nil)
 	if frame and Unchanged(pane, frame) and pane.held[frame].model == model then
@@ -725,8 +731,8 @@ function Preview.Show(pane, page, section)
 		if offset then
 			MovePreview(frame, -offset)
 		end
-		if frame.Refresh and K.Call(frame.Refresh, frame, measured) then
-			pane.drawn = model
+		if frame.Refresh and not K.Call(frame.Refresh, frame, measured) then
+			pane.owesDraw = true
 		end
 		if offset then
 			MovePreview(frame, offset)
@@ -767,12 +773,12 @@ local function Update(pane, own)
 	elseif frame and pane:IsVisible() then
 		local model, measured
 		if frame.Model then model, measured = frame:Model() end
-		if own or model ~= pane.drawn then
+		if own or pane.owesDraw or model ~= pane.drawn then
 			pane.drawn = model
 			RefreshCurrent(pane, measured)
 		end
 	elseif frame and own then
-		pane.drawn = nil
+		pane.owesDraw = true
 	end
 end
 
@@ -844,6 +850,7 @@ function Preview.Create(parent)
 	pane.caption = Widgets.SectionCap(pane, { text = L["Live preview"] })
 	pane.holder = Widgets.MarkPreview(CreateFrame("Frame", nil, pane))
 	pane.holder.ModelChanged = function() Preview.Update(pane) end
+	pane.holder.MissedDraw = function() pane.owesDraw = true end
 	pane:HookScript("OnShow", function(self) K.Callbacks.Change(CatchUp, self) end)
 	pane.holder:SetClipsChildren(true)
 	pane.built = {}
