@@ -1,4 +1,4 @@
--- preview_follow_lib.lua: Run(spec) opens a settings page's live preview in a fresh suite and writes every setting of one half of the modules to another value and back (DC-20261207-9). After each write the shown preview must equal a forced redraw of itself and the preview a fresh open would choose and fit, and a write that changes nothing it draws must not redraw, refit or show it again, even when the widget kit restyles every widget, unless it changed the theme or the scale (the kit's style revision), which refits every preview. Each module's settings are written together in one frame first and checked one by one only where the frame touched the preview, and each frame is checked after the window's refresh at its end, as a player sees it; a write outside the shown preview's module works on the preview only when it changes what the preview draws, and then as it returns, leaving nothing for that refresh, and what the preview shows as the writes return is what it shows after it (Lee 00:43: drawing never waits a frame).
+-- preview_follow_lib.lua: Run(spec) opens a settings page's live preview in a fresh suite and writes every setting of one half of the modules to another value and back (DC-20261207-9). After each write the shown preview must equal a forced redraw of itself and the preview a fresh open would choose and fit, and a write that changes nothing it draws must not redraw, refit or show it again, even when the widget kit restyles every widget, unless it changed the theme or the scale (the kit's style revision), which refits every preview. Each module's settings are written together in one change first and checked one by one only where that change touched the preview, and each frame is checked after the window's refresh at its end, as a player sees it; a write outside the shown preview's module works on the preview only when it changes what the preview draws, and then as it returns, leaving nothing for that refresh, and what the preview shows as the writes return is what it shows after it (Lee 00:43: drawing never waits a frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -295,12 +295,13 @@ local function CutBelow(split, path)
 	return false
 end
 
--- Writes every row of rows to another value in one frame and back in the next. A group whose two frames leave the
--- preview as it was, untouched, clears all its rows at once; any other is halved, down to single rows checked one by
--- one. Settings that change the preview only together (an element two switches show) need no single one to; a group
--- that left the preview stale, or worked on it without changing it, must have a row that does so alone. Returns whether
--- any of its rows changed or worked on the preview, or nil for a group another part of a split sweep owns (Owner), whose
--- own groups this part still walks down to.
+-- Writes every row of rows to another value in one change and back in the next, as code that writes several settings
+-- at once does (Setup.Apply, a page's Reset), so the window refreshes once for the group, not once per write. A group
+-- whose two changes leave the preview as it was, untouched, clears all its rows at once; any other is halved, down to
+-- single rows, each written alone and checked one by one (Sweep1). Settings that change the preview only together (an
+-- element two switches show) need no single one to; a group that left the preview stale, or worked on it without
+-- changing it, must have a row that does so alone. Returns whether any of its rows changed or worked on the preview, or
+-- nil for a group another part of a split sweep owns (Owner), whose own groups this part still walks down to.
 local function Group(view, result, module, rows, path, split)
 	path = path or ""
 	local half = math.floor(#rows / 2)
@@ -317,13 +318,18 @@ local function Group(view, result, module, rows, path, split)
 	for i, row in ipairs(rows) do
 		local value = K.Options.Read(module, row.key)
 		local other = Lib.Other(K, row, value)
-		there[i] = { module = module, run = function() K.Options.Write(module, row.key, other) end }
-		back[i] = { module = module, run = function() K.Options.Write(module, row.key, value) end }
+		there[i] = function() K.Options.Write(module, row.key, other) end
+		back[i] = function() K.Options.Write(module, row.key, value) end
+	end
+	local function Together(writes)
+		return { { module = module, run = function()
+			K.Callbacks.Change(function() for _, write in ipairs(writes) do write() end end)
+		end } }
 	end
 	local function Quiet(f)
 		return not (f.stale or f.related or f.restyled) and f.did == 0
 	end
-	local a, b = Frame(view, there), Frame(view, back)
+	local a, b = Frame(view, Together(there)), Frame(view, Together(back))
 	if Quiet(a) and Quiet(b) then
 		assert(not (split and CutBelow(split, path)), string.format("%s's settings at %q leave the preview quiet, so a whole sweep would not halve them; cut the split of %s elsewhere", module, path, module))
 		result.rows = result.rows + #rows
