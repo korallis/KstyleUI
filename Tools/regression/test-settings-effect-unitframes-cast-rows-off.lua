@@ -1,4 +1,4 @@
--- test-settings-effect-unitframes-cast-rows-off.lua: on the player and target, or on the frame kinds given, the cast bar rows that follow the cast bar's layout (Spell icon, Spell icon size, Icon on the right, the icon's X and Y, and Spell target place) show the same with Unit Frames off as on, in every style each frame offers under both HUD styles, on the frame and, under Medallions, off it, and on the player's cast bar narrowed in Edit Mode: they follow the frame's configured cast bar, not a running one. With Unit Frames off, the settings window's live preview, the only cast bar then drawn, changes with each icon row that shows and with none that hides. test-settings-effect-unitframes-cast-rows-off-others.lua runs it on the focus and boss, and -rows-off-pet.lua on the pet.
+-- test-settings-effect-unitframes-cast-rows-off.lua: on the player and target, or on the frame kinds given, the cast bar rows that follow the cast bar's layout (Spell icon, Spell icon size, Icon on the right, the icon's X and Y, and Spell target place) show the same with Unit Frames off as on, in every style each frame offers under both HUD styles, on the frame and, under Medallions, off it, on the player's cast bar narrowed in Edit Mode, and on the player's Medallions slab bar moved in Edit Mode, whose preview sample agrees too: they follow the frame's configured cast bar, not a running one. With Unit Frames off, the settings window's live preview, the only cast bar then drawn, changes with each icon row that shows and with none that hides. test-settings-effect-unitframes-cast-rows-off-others.lua runs it on the focus and boss, and -rows-off-pet.lua on the pet.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -32,7 +32,34 @@ local function Narrowed(saved)
 	return saved
 end
 
--- Same answer: each context loaded with Unit Frames on and off.
+local function Copy(value)
+	if type(value) ~= "table" then return value end
+	local out = {}
+	for key, field in pairs(value) do out[key] = Copy(field) end
+	return out
+end
+
+-- Moved(profile) -> a layout function for Compare: the player's cast bar dragged off its seat in Edit Mode while Unit
+-- Frames runs, with Cast bar on frame left on. Under Medallions Layout keeps the move in the style's own entry
+-- ("medallions:unitframes.castbar.player"), which the element reads once registered; with Unit Frames off it is never
+-- registered, so the rows and the preview must read that saved, styled entry through Layout's own rules.
+local function Moved(profile)
+	local saved = Effect.FreshSaved(profile(true))
+	local env, K = U.EffectBoot(saved)
+	env.RunTimers()
+	local key = "unitframes.castbar.player"
+	local default = K.Layout.Element(key).default
+	K.Layout.Update(key, { x = default.x + 120, y = default.y + 40 })
+	env.RunTimers()
+	local layouts = Copy(saved.layouts)
+	collectgarbage()
+	return function(fresh)
+		fresh.layouts = Copy(layouts)
+		return fresh
+	end
+end
+
+-- Same answer: each context loaded with Unit Frames on and off. Returns the answer with Unit Frames on.
 local function Compare(kind, label, profile, layout)
 	local answers = {}
 	for _, enabled in ipairs({ true, false }) do
@@ -45,6 +72,7 @@ local function Compare(kind, label, profile, layout)
 	if answers[true] ~= answers[false] then
 		problems[#problems + 1] = label .. ": the rows show differently with Unit Frames off (" .. answers[false] .. ") than on (" .. answers[true] .. ")"
 	end
+	return answers[true]
 end
 
 -- SampleIcon(env, kind) -> what the preview draws of kind's sample cast bar icon, anchors and size included: only two fresh
@@ -107,6 +135,24 @@ for _, kind in ipairs(KINDS) do
 		Compare(kind, "player, frames column, cast bar 20 x 40 in Edit Mode", function(enabled)
 			return { HudStyle = { style = "frames" }, UnitFrames = { enabled = enabled, edit = "player", player = { castbar = true, style = "column", castbarIcon = true } } }
 		end, Narrowed)
+		local function medallions(enabled)
+			return { HudStyle = { style = "medallions" }, UnitFrames = { enabled = enabled, edit = "player", player = { castbar = true, castbarIcon = true } } }
+		end
+		local moved, label = Moved(medallions), "player, medallions slab, cast bar moved in Edit Mode with Cast bar on frame on"
+		local on = Compare(kind, label, medallions, moved)
+		if not on:find("castbarIcon hidden", 1, true) then
+			problems[#problems + 1] = label .. ": with Unit Frames on, the moved bar is its own element, which draws no icon under Medallions, so Spell icon hides; got " .. on
+		end
+		local samples = {}
+		for _, enabled in ipairs({ true, false }) do
+			local env = U.PreviewBoot(moved(Effect.FreshSaved(medallions(enabled))))
+			env.RunTimers()
+			samples[enabled] = SampleIcon(env, kind)
+			collectgarbage()
+		end
+		if samples[true] ~= samples[false] then
+			problems[#problems + 1] = label .. ": the preview draws its sample differently with Unit Frames off (" .. samples[false] .. ") than on (" .. samples[true] .. ")"
+		end
 	end
 end
 if not (shownSeen and hiddenSeen) then

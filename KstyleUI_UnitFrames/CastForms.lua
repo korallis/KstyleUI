@@ -289,15 +289,14 @@ end
 local function CaptionRoom(kind, mode, width, height, scaled)
 	local base, own = mode == "inside" and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(kind, "castbarIconSize")
 	local gap, step = Widgets.Snap(scaled, CAPTION_ICON_GAP), Settings.CAST_ICON_STEP
-	local size = math.min(own > 0 and own or base, base, math.ceil((width - gap) / step) * step)
-	while size >= step do
-		local side = Widgets.Snap(scaled, size)
-		if side + gap < width then
-			return "free", side, gap, base
-		end
-		size = size - step
+	local largest = math.min(base, math.ceil((width - gap) / step) * step)
+	while largest >= step and Widgets.Snap(scaled, largest) + gap >= width do
+		largest = largest - step
 	end
-	return false
+	if largest < step then
+		return false
+	end
+	return "free", Widgets.Snap(scaled, math.min(own > 0 and own or base, largest)), gap, base, Widgets.Snap(scaled, step) < Widgets.Snap(scaled, largest)
 end
 
 function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
@@ -308,10 +307,14 @@ function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
 	if medal then
 		return inline == true and "fixed"
 	end
-	if mode and width then
-		return (CaptionRoom(kind, mode, width, height, scaled))
+	if not width then
+		return "free", true, true
 	end
-	return "free"
+	if mode then
+		local room, _, _, _, sized = CaptionRoom(kind, mode, width, height, scaled)
+		return room, sized, room ~= false
+	end
+	return "free", Widgets.Snap(scaled, Settings.CAST_ICON_STEP) < Widgets.Snap(scaled, math.min(width, height)), height <= width
 end
 
 local function LayoutCaption(cb, width, height)
@@ -320,7 +323,7 @@ local function LayoutCaption(cb, width, height)
 	cb.geometry = { caption = mode }
 	local lead = 0
 	local iconRoom, side, iconGap, base = CaptionRoom(cb.kind, mode, width, height, frame)
-	if Settings.Value(cb.kind, "castbarIcon") and iconRoom == "free" then
+	if Settings.Value(cb.kind, "castbarIcon") and iconRoom then
 		lead = side + iconGap
 		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = side < base and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
 		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))

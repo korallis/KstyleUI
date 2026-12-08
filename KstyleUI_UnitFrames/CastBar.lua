@@ -1360,11 +1360,27 @@ function CastBars.Resume(cb)
 	end
 end
 
-local function ElementSize(kind)
+local function Spec(kind)
 	local key = Settings.CAST_ELEMENTS[kind]
-	local placed = K.Layout.Get(key) or K.Layout.Saved(key) or NONE
 	local element = K.Setup.Layouts.Element(key)
-	return placed.width or element.width, placed.height or element.height
+	return key, K.Setup.Layouts.Default(key), {
+		label = element.label,
+		module = MODULE,
+		resizable = true,
+		minWidth = LIMITS.minWidth,
+		minHeight = LIMITS.minHeight,
+		maxWidth = LIMITS.maxWidth,
+		maxHeight = LIMITS.maxHeight,
+	}, element.width, element.height
+end
+
+function CastBars.Placement(kind)
+	return K.Layout.Resolved(Spec(kind))
+end
+
+local function ElementSize(kind)
+	local _, _, width, height = CastBars.Placement(kind)
+	return width, height
 end
 
 function CastBars.Configured(kind)
@@ -1389,18 +1405,26 @@ function CastBars.Lined(kind)
 	return Configured(kind, function(attached) return select(3, CastForms.Path(kind, attached)) == true end)
 end
 
-local function IconRoom(kind, rooms)
+local function IconRoom(kind, wants)
 	return Configured(kind, function(attached, inlined, width, height)
-		return rooms[CastForms.IconRoom(kind, attached, inlined, width, height, K.Scale.Root())] == true
+		return wants(CastForms.IconRoom(kind, attached, inlined, width, height, K.Scale.Root())) == true
 	end)
 end
 
 function CastBars.IconRoom(kind)
-	return IconRoom(kind, { free = true, fixed = true })
+	return IconRoom(kind, function(room) return room == "free" or room == "fixed" end)
 end
 
 function CastBars.IconFree(kind)
-	return IconRoom(kind, { free = true })
+	return IconRoom(kind, function(room) return room == "free" end)
+end
+
+function CastBars.IconSizes(kind)
+	return IconRoom(kind, function(room, sized) return room == "free" and sized end)
+end
+
+function CastBars.IconSides(kind)
+	return IconRoom(kind, function(room, _, sided) return room == "free" and sided end)
 end
 
 local function Listen(cb)
@@ -1441,11 +1465,9 @@ local function Listen(cb)
 end
 
 local function Element(kind)
-	local key = Settings.CAST_ELEMENTS[kind]
-	local element = K.Setup.Layouts.Element(key)
-	local position = K.Setup.Layouts.Default(key)
+	local key, position, opts, width, height = Spec(kind)
 	local holder = CreateFrame("Frame", nil, K.Scale.Root())
-	holder:SetSize(element.width, element.height)
+	holder:SetSize(width, height)
 	holder:SetPoint(position.anchor, K.Scale.Root(), position.anchor, position.x, position.y)
 	local cb = New(holder, kind, kind)
 	cb.frame:SetAllPoints(holder)
@@ -1456,15 +1478,7 @@ local function Element(kind)
 		CastBars.LayoutElement(kind)
 	end)
 	if K.Layout and K.Layout.Register then
-		K.Layout.Register(holder, key, position, {
-			label = element.label,
-			module = MODULE,
-			resizable = true,
-			minWidth = LIMITS.minWidth,
-			minHeight = LIMITS.minHeight,
-			maxWidth = LIMITS.maxWidth,
-			maxHeight = LIMITS.maxHeight,
-		})
+		K.Layout.Register(holder, key, position, opts)
 	end
 	return cb
 end

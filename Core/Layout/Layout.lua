@@ -661,7 +661,9 @@ local function StyleDefault(el)
 	end
 	el.style = over and style or nil
 	el.styled, el.presetLink, el.presetPoint, el.clear, el.clearLive = {}, nil, nil, nil, nil
-	presetLinked[el.key] = over and over.attachTo and el or nil
+	if elements[el.key] == el then
+		presetLinked[el.key] = over and over.attachTo and el or nil
+	end
 	if over then
 		for field, always in pairs(STYLED) do
 			local applies = PresetSets(el, over, field)
@@ -738,10 +740,14 @@ local function Resolve(el)
 		if el.aspect then
 			s.width, s.height = AspectFit(el, s.width)
 		end
-	else
+	elseif el.frame then
 		s.width, s.height = FrameSize(el.frame)
+	else
+		s.width, s.height = el.base.width, el.base.height
 	end
-	links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
+	if elements[el.key] == el then
+		links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
+	end
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
 	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
 	if el.seated and ns.Setup.Layouts.SlabJoined(Store.Module("ActionBars")) then
@@ -883,6 +889,22 @@ local function Applied(el)
 	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
 end
 
+local function DrawnSize(el, f, pixel)
+	local s = el.settings
+	local width, height = s.width, s.height
+	local wide, tall = s.matchWidth and SizeSource(el, "width"), s.matchHeight and SizeSource(el, "height")
+	if wide then
+		local _, _, tw = Layout.Rect(wide.key)
+		width = Clamp((tw + s.extraWidth) / f, el.limits.minWidth, el.limits.maxWidth)
+	end
+	if tall then
+		local _, _, _, th = Layout.Rect(tall.key)
+		height = Clamp((th + s.extraHeight) / f, el.limits.minHeight, el.limits.maxHeight)
+	end
+	if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
+	return G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
+end
+
 local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
 	if el.docked then
@@ -905,18 +927,7 @@ local function PlaceGeometry(el, quiet)
 	local pixel = Scale.Pixel(1)
 	local w, h
 	if el.opts.resizable then
-		local width, height = s.width, s.height
-		local wide, tall = s.matchWidth and SizeSource(el, "width"), s.matchHeight and SizeSource(el, "height")
-		if wide then
-			local _, _, tw = Layout.Rect(wide.key)
-			width = Clamp((tw + s.extraWidth) / f, el.limits.minWidth, el.limits.maxWidth)
-		end
-		if tall then
-			local _, _, _, th = Layout.Rect(tall.key)
-			height = Clamp((th + s.extraHeight) / f, el.limits.minHeight, el.limits.maxHeight)
-		end
-		if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
-		w, h = G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
+		w, h = DrawnSize(el, f, pixel)
 		frame:SetSize(w, h)
 		el.snapWidth, el.snapHeight = nil, nil
 	else
@@ -1293,10 +1304,7 @@ local OPTION_CHECK = {
 	maxHeight = function(v) return IsFinite(v) and v > 0 end,
 }
 
-local function CheckRegister(frame, key, position, opts)
-	if type(frame) ~= "table" or type(frame.SetPoint) ~= "function" then
-		return "frame must be a frame, got " .. type(frame)
-	end
+local function CheckSpec(key, position, opts)
 	if type(key) ~= "string" or key == "" or #key > MAX_KEY then
 		return "key must be text of 1 to 64 characters, got " .. tostring(key)
 	end
@@ -1322,6 +1330,13 @@ local function CheckRegister(frame, key, position, opts)
 	end
 end
 
+local function CheckRegister(frame, key, position, opts)
+	if type(frame) ~= "table" or type(frame.SetPoint) ~= "function" then
+		return "frame must be a frame, got " .. type(frame)
+	end
+	return CheckSpec(key, position, opts)
+end
+
 local function OnShow(frame)
 	local el = byFrame[frame]
 	if not el then
@@ -1337,7 +1352,14 @@ local function OnShow(frame)
 	end
 end
 
-local function Defaults(el, frame, position, opts)
+local function Measured(frame, width, height)
+	if frame then
+		return FrameSize(frame)
+	end
+	return IsFinite(width) and width > 0 and width or 0, IsFinite(height) and height > 0 and height or 0
+end
+
+local function Defaults(el, frame, position, opts, width, height)
 	local limits = {
 		minWidth = opts.minWidth or DEFAULT_MIN_SIZE,
 		minHeight = opts.minHeight or DEFAULT_MIN_SIZE,
@@ -1347,7 +1369,7 @@ local function Defaults(el, frame, position, opts)
 	limits.maxWidth = max(limits.minWidth, limits.maxWidth)
 	limits.maxHeight = max(limits.minHeight, limits.maxHeight)
 	el.limits = limits
-	local w, h = FrameSize(frame)
+	local w, h = Measured(frame, width, height)
 	if opts.resizable then
 		w = Clamp(w > 0 and w or DEFAULT_SIZE, limits.minWidth, limits.maxWidth)
 		h = Clamp(h > 0 and h or DEFAULT_SIZE, limits.minHeight, limits.maxHeight)
@@ -1358,11 +1380,11 @@ local function Defaults(el, frame, position, opts)
 		w, h = AspectFit(el, w)
 	end
 	local scale = 1
-	if opts.scalable then
+	if opts.scalable and frame then
 		local own = frame:GetScale()
 		scale = IsFinite(own) and Clamp(own, SCALE_MIN, SCALE_MAX) or 1
 	end
-	local strata = frame:GetFrameStrata()
+	local strata = frame and frame:GetFrameStrata()
 	if IsSecret(strata) or type(strata) ~= "string" or strata == "" then
 		strata = DEFAULT_STRATA
 	end
@@ -1434,6 +1456,25 @@ function Layout.Register(frame, key, defaultPosition, opts)
 	if state.active then
 		Mode("Added", key)
 	end
+end
+
+function Layout.Resolved(key, defaultPosition, opts, width, height)
+	local el = elements[key]
+	if not el then
+		local problem = CheckSpec(key, defaultPosition, opts)
+		if problem then
+			error("KstyleUI.Layout.Resolved: " .. problem, 2)
+		end
+		opts = opts or {}
+		el = { key = key, settings = {}, opts = Copy(opts) }
+		el.base = Defaults(el, nil, defaultPosition, opts, width, height)
+		Resolve(el)
+	end
+	local w, h = el.settings.width, el.settings.height
+	if el.opts.resizable then
+		w, h = DrawnSize(el, el.frame and Factor(el.frame) or 1, Scale.Pixel(1))
+	end
+	return Copy(el.settings), Copy(el.default), w, h
 end
 
 function Layout.Elements()

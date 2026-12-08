@@ -773,8 +773,7 @@ end
 function Settings.CastOnFrame(kind)
 	local key = Settings.CAST_ELEMENTS[kind]
 	if not (key and K.HudStyle.Current() == "medallions" and Settings.Module().castbarOnFrame ~= false) or Lined(kind) then return false end
-	local el = K.Layout.Element(key)
-	local s, d = el and el.settings, el and el.default
+	local s, d = ns.CastBars.Placement(kind)
 	return not (s and d and (s.anchor ~= d.anchor or s.x ~= d.x or s.y ~= d.y or s.attachTo ~= d.attachTo or s.shown ~= d.shown or s.link ~= nil))
 end
 
@@ -1058,10 +1057,16 @@ CastRows = function(schema, kind)
 	local function iconShown(s)
 		return on(s) and Settings.Value(kind, "castbarIcon") and ns.CastBars.IconFree(kind)
 	end
+	local function sizeShown(s)
+		return on(s) and Settings.Value(kind, "castbarIcon") and ns.CastBars.IconSizes(kind)
+	end
+	local function sideShown(s)
+		return on(s) and Settings.Value(kind, "castbarIcon") and ns.CastBars.IconSides(kind)
+	end
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarIconRight", label = L["Icon on the right"],
-		help = L["Put the spell icon at the right end of the cast bar."] }, iconShown)
+		help = L["Put the spell icon at the right end of the cast bar."] }, sideShown)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "castbarIconSize", label = L["Spell icon size"], min = 0, max = 64, step = Settings.CAST_ICON_STEP,
-		help = L["The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits."] }, iconShown)
+		help = L["The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits."] }, sizeShown)
 	for _, spec in ipairs({ { "castbarIcon", L["Spell icon"] }, { "castbarText", L["Spell name"] }, { "castbarTimer", L["Timer"] } }) do
 		local part = spec[1]
 		Nudges(schema, kind, part, spec[2], part == "castbarIcon" and iconShown or function(s) return on(s) and s[part] ~= false end)
