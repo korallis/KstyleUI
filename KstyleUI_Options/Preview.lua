@@ -169,10 +169,7 @@ function Preview.Screen(parent)
 	frame.Restyle = function(self)
 		if self.screen and self:IsVisible() and self.drawnAt ~= Widgets.StyleStamp(self) then DrawScreen(self, self.screen) end
 	end
-	frame:HookScript("OnShow", function(self)
-		Widgets.Reanchor(self)
-		parent:ModelChanged()
-	end)
+	frame:HookScript("OnShow", function(self) Widgets.Reanchor(self) end)
 	Widgets.Track(frame)
 	local layout = K.Layout
 	if layout and layout.RootSize then
@@ -511,8 +508,9 @@ local function Settle(pane, measured)
 		frame:Choose(nil)
 	end
 	frame.reserve = nil
+	local drew = true
 	if frame.Refresh then
-		K.Call(frame.Refresh, frame, measured)
+		drew = K.Call(frame.Refresh, frame, measured)
 	end
 	Fit(pane, frame)
 	if wide then
@@ -535,6 +533,7 @@ local function Settle(pane, measured)
 			Widgets.RestyleUnder({ [frame] = true }, Widgets.IsOrnament)
 		end
 	end
+	return drew
 end
 
 local function Span(pane, frame)
@@ -657,24 +656,26 @@ end
 function RefreshCurrent(pane, measured)
 	local frame = pane.current
 	if not frame or not pane:IsVisible() then
+		pane.drawn = nil
 		return
 	end
 	pane.style = StyleKey(pane)
 	local held = pane.held[frame]
 	local again = held and held.room == pane.room and held.wide == pane.wide
 	pane:Place(again and held.height or nil)
-	Settle(pane, measured)
-	if frame.Model then pane.drawn = frame:Model() end
+	local drew = Settle(pane, measured)
+	if frame.Model then pane.drawn = drew and frame:Model() or nil end
 	if again and Kept(pane, frame, held) then
+		held.model = pane.drawn
 		pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
 		return
 	end
 	if again and held.height then
 		pane:Place()
-		Settle(pane, measured)
+		if not Settle(pane, measured) then pane.drawn = nil end
 	end
 	local height = Snug(pane, frame)
-	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale() }
+	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale(), model = pane.drawn }
 	pane.held[frame] = held
 	pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
 end
@@ -716,7 +717,7 @@ function Preview.Show(pane, page, section)
 	if frame and frame.Model then model, measured = frame:Model(true) end
 	pane.refit = nil
 	pane:SetShown(frame ~= nil)
-	if frame and Unchanged(pane, frame) then
+	if frame and Unchanged(pane, frame) and pane.held[frame].model == model then
 		frame:Show()
 		pane:Place(pane.held[frame].height)
 		pane.style = StyleKey(pane)
@@ -724,8 +725,7 @@ function Preview.Show(pane, page, section)
 		if offset then
 			MovePreview(frame, -offset)
 		end
-		if frame.Refresh then
-			K.Call(frame.Refresh, frame, measured)
+		if frame.Refresh and K.Call(frame.Refresh, frame, measured) then
 			pane.drawn = model
 		end
 		if offset then
@@ -771,6 +771,8 @@ local function Update(pane, own)
 			pane.drawn = model
 			RefreshCurrent(pane, measured)
 		end
+	elseif frame and own then
+		pane.drawn = nil
 	end
 end
 
@@ -797,6 +799,9 @@ end
 local function Flush(pane)
 	local want = pane.want
 	pane.want = nil
+	if want.shown and pane.current and pane:IsVisible() and pane.style ~= StyleKey(pane) then
+		want.restyle = true
+	end
 	if want.restyle and pane.current and pane:IsVisible() then
 		Widgets.RestyleUnder({ [pane.holder] = true })
 	end
@@ -829,11 +834,17 @@ function Preview.Update(pane, module)
 	Request(pane, "update", module)
 end
 
+local function CatchUp(pane)
+	Request(pane, "shown")
+	Request(pane, "update")
+end
+
 function Preview.Create(parent)
 	local pane = Widgets.Panel(parent, { shape = "tile", fill = "buttonFill", shadow = false })
 	pane.caption = Widgets.SectionCap(pane, { text = L["Live preview"] })
 	pane.holder = Widgets.MarkPreview(CreateFrame("Frame", nil, pane))
 	pane.holder.ModelChanged = function() Preview.Update(pane) end
+	pane:HookScript("OnShow", function(self) K.Callbacks.Change(CatchUp, self) end)
 	pane.holder:SetClipsChildren(true)
 	pane.built = {}
 	pane.held = {}

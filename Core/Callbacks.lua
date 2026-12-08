@@ -164,7 +164,7 @@ function Callbacks.Settle(owner, fn, phase)
 	if type(fn) ~= "function" then
 		error("KstyleUI.Callbacks.Settle: fn must be a function, got " .. type(fn), 2)
 	end
-	local rank = RANK[phase or "state"]
+	local rank = RANK[phase == nil and "state" or phase]
 	if not rank then
 		error("KstyleUI.Callbacks.Settle: phase must be one of " .. table.concat(PHASES, ", ") .. ", got " .. tostring(phase), 2)
 	end

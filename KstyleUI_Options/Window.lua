@@ -323,7 +323,9 @@ local function Same(item, target)
 end
 
 local function JumpToTarget(target)
-	Select(target.page)
+	if state.page ~= target.page or state.query then
+		Select(target.page)
+	end
 	local index
 	if picker:IsShown() and picker.item.module == target.module and picker.item.key == target.key then
 		index = 0
@@ -724,17 +726,30 @@ local function Build()
 	Model.Log("built the settings window")
 end
 
+local function ShowTarget(target)
+	Window.Show(target.page)
+	if not Window.Jump(target) then
+		target.page = "Elements"
+		Window.Jump(target)
+	end
+end
+
+local function OpenOn(page)
+	Window.SetFolded(false)
+	ReloadPages()
+	win:Open()
+	win:Raise()
+	Select(page)
+	Widgets.Reanchor(win)
+end
+
 function Window.Show(page)
 	if page == false then
 		if win and win:IsShown() then win:Close() end
 		return
 	end
 	if type(page) == "table" then
-		Window.Show(page.page)
-		if not Window.Jump(page) then
-			page.page = "Elements"
-			Window.Jump(page)
-		end
+		K.Callbacks.Change(ShowTarget, page)
 		return
 	end
 	if not win then
@@ -757,12 +772,7 @@ function Window.Show(page)
 	state.query = nil
 	search:SetText("")
 	clear:Hide()
-	Window.SetFolded(false)
-	ReloadPages()
-	win:Open()
-	win:Raise()
-	Select(state.page)
-	Widgets.Reanchor(win)
+	K.Callbacks.Change(OpenOn, state.page)
 end
 
 function Window.Frame()

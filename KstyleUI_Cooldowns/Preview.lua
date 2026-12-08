@@ -1,4 +1,4 @@
--- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past what it tracks, a split row's centre gap narrowed until the row fits the pane, Only while cooling showing just the cooling samples (taken as proven) with the rest's glows off, the tray frame drawn behind the utility row with room left for its caps, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold; while shown it follows entering and leaving combat from the events, as the live tray does, and asks the pane to compare it again, as it does each time it shows.
+-- Preview.lua: the settings window's live preview: sample essential, utility and buff rows and buff bars drawn with the current settings (with sample keybinds and a press on the first cooldown, a sample potion and trinket while an item option is changed, a sample cooldown bar with its charge sections, eased in while it is smoothed, the custom bar group under its name with the samples it takes (or, with a shift, empty and covered by the bars below it), a swing sweep at the start of the late-swing window, and a sample enemy plate with the focus interrupt on its chosen side and the reminder under it while either is on), cooldown samples passed to the other row past what it tracks, a split row's centre gap narrowed until the row fits the pane, Only while cooling showing just the cooling samples (taken as proven) with the rest's glows off, the tray frame drawn behind the utility row with room left for its caps, and every sample treated as listed in each spell rule that is not empty, with the list's first colour, name or threshold; while shown it follows entering and leaving combat from the events, as the live tray does, and asks the pane to compare it again, reading combat afresh each time it shows.
 local _, ns = ...
 
 local K = KstyleUI
@@ -282,17 +282,14 @@ function Preview.Build(...)
 		frame.ApplySetting = ApplySetting
 		local function OnCombat(event)
 			fighting = event == "PLAYER_REGEN_DISABLED"
-			parent:ModelChanged()
+			if parent.ModelChanged then parent:ModelChanged() end
 		end
 		local function Follow()
 			following, fighting = true, InCombatLockdown()
 			K.Events.Register(EVENTS_OWNER, "PLAYER_REGEN_DISABLED", OnCombat)
 			K.Events.Register(EVENTS_OWNER, "PLAYER_REGEN_ENABLED", OnCombat)
 		end
-		frame:HookScript("OnShow", function()
-			Follow()
-			parent:ModelChanged()
-		end)
+		frame:HookScript("OnShow", Follow)
 		frame:HookScript("OnHide", function()
 			following = false
 			K.Events.UnregisterAll(EVENTS_OWNER)
