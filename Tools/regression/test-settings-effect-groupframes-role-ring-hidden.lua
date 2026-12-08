@@ -1,4 +1,4 @@
--- test-settings-effect-groupframes-role-ring-hidden.lua: a role ring saved on with party portraits off, where its row is hidden, draws nothing: the party frames load as they do with it off under both HUD styles, names on the bar and above it (positive control: with portraits on the ring changes the frames); and with portraits on but no room for one, Role rings, Ring opacity, Portrait zoom and Thin-line party frames hide and draw nothing, live or loaded, while widened frames show and act (round 4 G2).
+-- test-settings-effect-groupframes-role-ring-hidden.lua: a role ring saved on with party portraits off, where its row is hidden, draws nothing: the party frames load as they do with it off under both HUD styles, names on the bar and above it (positive control: with portraits on the ring changes the frames); and with portraits on but no room for one, Role rings, Ring opacity, Portrait zoom and Thin-line party frames hide and draw nothing, live or loaded, while widened frames show and act (round 4 G2); and with Role rings on, the ring takes every party frame's portrait, a member with no role included, so Portrait zoom hides and draws nothing (positive control: with them off it acts).
 local E = dofile("Tools/regression/groupframes_effect_env.lua")
 local Effect = E.Effect
 
@@ -53,7 +53,7 @@ local function PortraitRoom(style)
 	end
 	local profile = E.Profile(style, { party = Party(NARROW, false) })
 	if style == "frames" then profile.HudStyle.look = { ["GroupFrames.party.portrait"] = true } end
-	local env, K = E.Boot("party", E.Party())(Effect.FreshSaved(profile))
+	local env, K, ns = E.Boot("party", E.Party())(Effect.FreshSaved(profile))
 	Effect.Resolve(env)
 	local rows = {}
 	for _, entry in ipairs(Effect.Rows(K, E.MODULE)) do rows[entry.row.key] = entry end
@@ -81,6 +81,49 @@ local function PortraitRoom(style)
 	Measure(NARROW)
 	Write("party.width", WIDE)
 	Measure(WIDE)
+
+	-- With Role rings on, the ring stands in the portrait's place on every party frame (Style.lua LayoutPortrait), a
+	-- member with no assigned role included, so Portrait zoom hides and changes nothing; with them off the zoom shows and
+	-- acts on the same roster (the positive control).
+	local roleless = E.Party()
+	for _, member in ipairs(roleless) do member.role = "NONE" end
+	local rosters = {
+		{ label = "roles assigned", members = E.Party(), you = { name = "Tester", class = "HUNTER", role = "DAMAGER" } },
+		{ label = "no roles", members = roleless, you = { name = "Tester", class = "HUNTER", role = "NONE" } },
+	}
+	local function Zoom()
+		local shown = Effect.Shown(K, E.MODULE, rows["party.portraitZoom"])
+		local before = Effect.Snapshot(env)
+		Write("party.portraitZoom", 0.25)
+		local _, count = Effect.Mismatch(before, Effect.Snapshot(env), 0)
+		Write("party.portraitZoom", 0)
+		return shown, count
+	end
+	for _, roster in ipairs(rosters) do
+		E.G.SetRoster(env, "party", roster.members, roster.you)
+		env.RunTimers()
+		local label = style .. ", " .. WIDE .. " wide, " .. roster.label .. ": "
+		Write("party.roleRing", true)
+		local frames, rings = 0, 0
+		ns.Unit.ForEach(function(f)
+			if f.kind == "party" and f.unit and f:IsVisible() then
+				frames = frames + 1
+				if f.showRoleRing then rings = rings + 1 end
+			end
+		end)
+		if frames == 0 or rings ~= frames then
+			problems[#problems + 1] = label .. "positive control: role rings stand on " .. rings .. " of " .. frames .. " party frames"
+		end
+		local shown, count = Zoom()
+		if shown == "shown" or count > 0 then
+			problems[#problems + 1] = label .. "role rings on: party.portraitZoom is " .. shown .. " and its write changes " .. count .. " lines; it must hide and change nothing where the ring stands"
+		end
+		Write("party.roleRing", false)
+		shown, count = Zoom()
+		if shown ~= "shown" or count == 0 then
+			problems[#problems + 1] = label .. "role rings off: party.portraitZoom is " .. shown .. " and its write changes " .. count .. " lines; positive control: it shows and acts on the portraits"
+		end
+	end
 end
 for _, style in ipairs(E.STYLES) do PortraitRoom(style) end
 assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))
