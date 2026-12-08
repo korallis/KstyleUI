@@ -167,6 +167,42 @@ local function Yields(def)
 	return def.yields ~= nil and K.Setup.Integrations.Loaded(def.yields)
 end
 
+local function Hookable(frame)
+	return type(frame) == "table" and type(frame.HookScript) == "function"
+end
+
+local function Visible(frame)
+	local visible = frame:IsVisible()
+	return not IsSecret(visible) and visible == true
+end
+
+local function Redraw(def, frame)
+	if applied[def.key] and Skins.IsOn(def.key) and Visible(frame) then
+		K.Widgets.ReanchorWhenMovable(frame)
+	end
+end
+
+local function WatchedFrames(def)
+	local frames = { _G[def.frame] }
+	if type(def.metrics) == "table" then
+		for _, name in ipairs(def.metrics) do
+			if name ~= def.frame and Hookable(_G[name]) then
+				frames[#frames + 1] = _G[name]
+			end
+		end
+	end
+	return frames
+end
+
+local function WatchHiddenParts(def)
+	local function RedrawPart(frame)
+		Redraw(def, frame)
+	end
+	for _, frame in ipairs(WatchedFrames(def)) do
+		K.Widgets.WatchHidden(frame, RedrawPart)
+	end
+end
+
 local function Run(def)
 	if applied[def.key] or not running or not Skins.IsOn(def.key) or Yields(def) then
 		return
@@ -180,6 +216,7 @@ local function Run(def)
 				K.Call(ns.WindowMetrics.Apply, _G[name])
 			end
 		end
+		K.Call(WatchHiddenParts, def)
 		Log(def.key .. ": applied")
 	else
 		failed[def.key] = true
@@ -224,28 +261,6 @@ end
 local function Shown(frame)
 	local shown = frame:IsShown()
 	return not IsSecret(shown) and shown == true
-end
-
-local function Hookable(frame)
-	return type(frame) == "table" and type(frame.HookScript) == "function"
-end
-
-local function Redraw(def, frame)
-	if applied[def.key] and Skins.IsOn(def.key) then
-		K.Widgets.ReanchorWhenMovable(frame)
-	end
-end
-
-local function WatchedFrames(def)
-	local frames = { _G[def.frame] }
-	if type(def.metrics) == "table" then
-		for _, name in ipairs(def.metrics) do
-			if name ~= def.frame and Hookable(_G[name]) then
-				frames[#frames + 1] = _G[name]
-			end
-		end
-	end
-	return frames
 end
 
 local function Watch(def)
