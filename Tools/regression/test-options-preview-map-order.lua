@@ -1,4 +1,4 @@
--- test-options-preview-map-order.lua: the Elements and Panels screen maps draw every box whatever the order it is anchored and shown in, and measure and draw once per change (DC-20261207-9, B1). A map built while the pane is hidden (anchored, then shown) and a pooled box hidden and used again (a lane switched off and on, on Elements and on Panels) draw at once; the cached map shown again from a search measures once and anchors each box once, and the previews switched off and on show or hide it as the click returns; a module switched off while its section shows colours the section that now shows in one draw as the write returns; the window scaled draws the boxes again at the new scale without measuring; every time the map draws what a fresh open draws.
+-- test-options-preview-map-order.lua: the Elements and Panels screen maps draw every box whatever the order it is anchored and shown in, and measure and draw once per change (DC-20261207-9, B1). A map built while the pane is hidden (anchored, then shown) and a pooled box hidden and used again (a lane switched off and on, on Elements and on Panels) draw at once; the cached map shown again from a search measures once and anchors each box once, and the previews switched off and on show or hide it as the click returns; a module switched off while its section shows, by its setting or by Modules.Disable, colours the section that now shows in one draw as the switch returns; the window scaled draws the boxes again at the new scale without measuring; every time the map draws what a fresh open draws.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -94,8 +94,8 @@ do
 	Right(view, "the cached map shown again from a search")
 end
 
--- A module switched off while its section shows on Elements: the list loses the section, and the map colours the
--- section that now shows, in one draw, as the write returns.
+-- A module switched off while its section shows on Elements, by its setting or by Modules.Disable: the list loses the
+-- section, and the map colours the section that now shows, in one draw, as the switch returns.
 local function Colours(map)
 	local out = {}
 	for _, box in ipairs(map.boxes) do
@@ -104,7 +104,12 @@ local function Colours(map)
 	return table.concat(out, " ")
 end
 
-for _, module in ipairs({ "DataBars", "UnitFrames" }) do
+local SWITCHED_OFF = {
+	{ module = "DataBars", how = "written off", run = function(K) K.Options.Write("DataBars", "enabled", false) end },
+	{ module = "UnitFrames", how = "switched off by Modules.Disable", run = function(K) assert(K.Modules.Disable("UnitFrames")) end },
+}
+for _, case in ipairs(SWITCHED_OFF) do
+	local module = case.module
 	local view = Lib.Open("Elements", { before = function(K)
 		for _, each in ipairs({ "DataBars", "UnitFrames", "Nameplates" }) do K.Options.Write(each, "enabled", true) end
 	end })
@@ -116,10 +121,10 @@ for _, module in ipairs({ "DataBars", "UnitFrames" }) do
 	end
 	view.Settle()
 	assert(pane.section == section, "positive control: the map colours " .. section .. ", not " .. tostring(pane.section))
-	local label = module .. " switched off while its section shows"
+	local label = module .. " " .. case.how .. " while its section shows"
 	local colours, shown
 	local measures, points = Count(view, pane.current, function()
-		K.Options.Write(module, "enabled", false)
+		case.run(K)
 		colours, shown = Colours(pane.current), pane.section
 		view.Settle()
 	end)
