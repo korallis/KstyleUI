@@ -741,11 +741,11 @@ local function BarRoom(s, height)
 	return h, gap, s.textBarPlace == "TOP" or s.textBarPlace == "ABOVE"
 end
 
-local function Reach(view, g, x0, x1, top, bodyH)
+local function Reach(kind, g, x0, x1, top, bodyH)
 	local reach = 0
 	for key, r in pairs(g) do
 		if type(r) == "table" and r.w and key ~= "marker" and key ~= "medal" and (key ~= "aura" or r.centred or r.follows) and r.x < x1 and r.x + r.w >= x0 then
-			local h = key == "aura" and select(2, ns.Auras.Footprint(view.kind)) or r.h
+			local h = key == "aura" and select(2, ns.Auras.Footprint(kind)) or r.h
 			reach = math.max(reach, top and -r.y or r.y + h - bodyH)
 		end
 	end
@@ -804,31 +804,35 @@ end
 
 local NO_LINE = { Leave = function() return false end, Layout = function() end, Settle = function() end }
 
-function Style.Layout(view, s, width, height)
-	local Line = ns.Line or NO_LINE
+function Style.Geometry(kind, s, width, height)
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
-	view.barRect = nil
 	if barH > 0 then
 		local w = gap > 0 and s.textBarWidth > 0 and math.min(s.textBarWidth, width) or width
 		local x0, x1, m = (width - w) / 2, (width + w) / 2, g.medal
 		if m and m.x + m.w / 2 < width / 2 then x0 = math.max(x0, m.x + m.w) elseif m then x1 = math.min(x1, m.x) end
-		local h, need = barH - math.max(0, Reach(view, g, x0, x1, top, bodyH) - gap), BAR_MIN
+		local h, need = barH - math.max(0, Reach(kind, g, x0, x1, top, bodyH) - gap), BAR_MIN
 		for _, key in ipairs(BAR_SLOTS) do
 			if s[key].textFormat ~= "" then need = math.max(need, tonumber(s[key].size) or 0) end
 		end
 		if h >= math.min(barH, need) and x1 > x0 then
-			view.barRect = { x = x0, y = top and 0 or height - h, w = x1 - x0, h = h }
 			for key, r in pairs(g) do
 				if top and type(r) == "table" and type(r.y) == "number" and (key ~= "aura" or r.centred or r.follows) then r.y = r.y + barH + gap end
 			end
 			if top and g.aura and not (g.aura.centred or g.aura.follows) then g.aura = Geometry.Frame(s, width, height, K.Theme.FontScale()).aura end
-		else
-			g = Geometry.Frame(s, width, height, K.Theme.FontScale())
+			return g, { x = x0, y = top and 0 or height - h, w = x1 - x0, h = h }
 		end
+		g = Geometry.Frame(s, width, height, K.Theme.FontScale())
 	end
+	return g
+end
+
+function Style.Layout(view, s, width, height)
+	local Line = ns.Line or NO_LINE
+	local g, barRect = Style.Geometry(view.kind, s, width, height)
+	view.barRect = barRect
 	view.geometry = g
 	view.healthText.twoPlaces, view.healthSub.twoPlaces = s.healthValues, s.healthValues
 	view.portraitOrnament.mirror = g.mirror == true

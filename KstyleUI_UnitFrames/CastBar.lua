@@ -8,7 +8,7 @@ local Snap, Nudge, Caption, Elapsed, ShowLock, Spark = CastForms.Snap, CastForms
 
 local CastBars = {}
 ns.CastBars = CastBars
-CastBars.Geometry = CastForms.Geometry
+CastBars.Geometry, CastBars.SideIcon = CastForms.Geometry, CastForms.SideIcon
 
 local MODULE = Settings.MODULE
 local HOLD = 0.6
@@ -1400,58 +1400,95 @@ function CastBars.ElementSize(kind)
 	local _, _, drawnW, drawnH, unresolved = K.Layout.Resolved(key, position, opts, width, height, CastBars.Owned)
 	if unresolved then
 		LogOnce("unresolved:" .. key .. ":" .. unresolved, key .. " matches the size of " .. unresolved
-			.. ", which nothing has registered and Unit Frames cannot describe, so its size is unknown and its Spell icon rows show as if it had room")
-		return nil, nil
+			.. ", which nothing has registered and Unit Frames cannot describe, so its size is unknown and its Spell icon settings are greyed")
 	end
-	return drawnW, drawnH
+	return drawnW, drawnH, unresolved
 end
 
-function CastBars.Configured(kind)
+function CastBars.Slot(kind)
 	if not Settings.Value(kind, "castbar") then
-		return nil
+		return false
 	end
 	local onTheFrame, element = Settings.CastOnFrame(kind), Settings.CAST_ELEMENTS[kind] ~= nil
 	if Picked(kind, element or nil, onTheFrame) then
-		local width, height, none = ns.Frames.CastSize(kind)
-		if none then
-			return nil
+		local width, height = ns.Frames.CastSlot(kind)
+		if width == "unknown" then
+			return "unknown", height
 		end
-		return true, element or nil, width, height
+		return width and { attached = true, inline = element or nil, width = width, height = height } or false
 	end
 	if element and Picked(kind, nil, onTheFrame) then
-		return false, nil, CastBars.ElementSize(kind)
+		local width, height, unresolved = CastBars.ElementSize(kind)
+		if unresolved then
+			return "unknown", unresolved
+		end
+		return { attached = false, width = width, height = height }
 	end
-end
-
-local function Configured(kind, test)
-	local attached, inlined, width, height = CastBars.Configured(kind)
-	return attached ~= nil and test(attached, inlined, width, height)
+	return false
 end
 
 function CastBars.Lined(kind)
-	return Configured(kind, function(attached) return select(3, CastForms.Path(kind, attached)) == true end)
+	local slot = CastBars.Slot(kind)
+	return type(slot) == "table" and select(3, CastForms.Path(kind, slot.attached)) == true
 end
 
-local function IconRoom(kind, wants)
-	return Configured(kind, function(attached, inlined, width, height)
-		return wants(CastForms.IconRoom(kind, attached, inlined, width, height, K.Scale.Root())) == true
-	end)
+local probes, stamp, watching = {}, 0, false
+local PROBE_EVENTS = { "SettingChanged", "LayoutChanged", "LayoutApplied", "ProfileChanged", "ModuleChanged", "HudStyleChanged",
+	"ThemeChanged", "ScaleChanged", "ReadabilityChanged" }
+
+local function Stale()
+	stamp = stamp + 1
 end
 
-function CastBars.IconRoom(kind)
-	return IconRoom(kind, function(room) return room == "free" or room == "fixed" end)
+local function ArtKey(icon)
+	local art = icon and icon.art
+	return art and string.format("%.4f %.4f %.4f %.4f", art.x, art.y, art.w, art.h) or "none"
 end
 
-function CastBars.IconFree(kind)
-	return IconRoom(kind, function(room) return room == "free" end)
+local function Probe(kind)
+	local slot, source = CastBars.Slot(kind)
+	local out = { stamp = stamp }
+	if slot == "unknown" then
+		out.unknown, out.source = true, source
+		return out
+	end
+	if not slot then
+		return out
+	end
+	local grid = K.Scale.Root()
+	local function art(over)
+		return ArtKey(CastForms.Icon(kind, slot.attached, slot.inline, slot.width, slot.height, grid, over))
+	end
+	out.castbarIcon = art({ castbarIcon = true }) ~= "none"
+	out.castbarIconRight = art({ castbarIconRight = false }) ~= art({ castbarIconRight = true })
+	for _, axis in ipairs({ "castbarIconX", "castbarIconY" }) do
+		local low, high = Settings.Range(axis)
+		out[axis] = art({ [axis] = low }) ~= art({ [axis] = high })
+	end
+	local low, high = Settings.Range("castbarIconSize")
+	local first = art({ castbarIconSize = low })
+	for size = low + Settings.CAST_ICON_STEP, high, Settings.CAST_ICON_STEP do
+		if art({ castbarIconSize = size }) ~= first then
+			out.castbarIconSize = true
+			break
+		end
+	end
+	return out
 end
 
-function CastBars.IconSizes(kind)
-	return IconRoom(kind, function(room, sized) return room == "free" and sized end)
-end
-
-function CastBars.IconSides(kind)
-	return IconRoom(kind, function(room, _, sided) return room == "free" and sided end)
+function CastBars.IconRows(kind)
+	if not watching then
+		watching = true
+		for _, event in ipairs(PROBE_EVENTS) do
+			K.Callbacks.Register(event, MODULE .. ":iconRows", Stale)
+		end
+	end
+	local probe = probes[kind]
+	if not (probe and probe.stamp == stamp) then
+		probe = Probe(kind)
+		probes[kind] = probe
+	end
+	return probe
 end
 
 local function Listen(cb)
