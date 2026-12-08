@@ -115,7 +115,7 @@ local slot = f.highlights._slots.dispel
 assert(slot, "the container has a dispel slot")
 eq(slot.filter, "HARMFUL|RAID", "debuffs the player can dispel")
 assert(#slot.frame._aura.dispel >= 4, "the highlight's border lines take the dispel type colour")
-eq(slot.frame._state.AllPoints and slot.frame._state.AllPoints[1], f, "the highlight covers the frame")
+assert(slot.frame:GetNumPoints() == 2 and select(2, slot.frame:GetPoint(1)) == f and select(2, slot.frame:GetPoint(2)) == f, "the highlight covers the frame")
 
 -- Unit changes rebind the container; an empty button binds to none.
 ns.Unit.Set(f, "party2")

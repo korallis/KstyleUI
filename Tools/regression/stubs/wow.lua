@@ -663,7 +663,6 @@ function Object:SetAllPoints(relative)
 	end
 	local target = anchorTarget(self, relative)
 	self._points = { pack("TOPLEFT", target, "TOPLEFT", 0, 0), pack("BOTTOMRIGHT", target, "BOTTOMRIGHT", 0, 0) }
-	self._state.AllPoints = pack(relative)
 	if spanChanged(self) then
 		notifySpanners(self, {})
 	end
