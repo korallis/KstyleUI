@@ -1,4 +1,4 @@
--- test-skins-closed-in-combat.lua: a skinned window opened in combat and closed before combat ends draws its whole skin when it opens again, with no more undrawn textures than a window first opened out of combat, for every stand-in window; and a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it. In game a texture anchored while it is hidden is not drawn, and a skin applied at the end of combat to a closed window left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
+-- test-skins-closed-in-combat.lua: a skinned window opened in combat and closed before combat ends draws its whole skin when it opens again, with no more undrawn textures than a window first opened out of combat, for every stand-in window; and a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it; the registry redraws a window on show only while its skin is on. In game a texture anchored while it is hidden is not drawn, and a skin applied at the end of combat to a closed window left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -123,6 +123,63 @@ for _, spec in ipairs(Windows.LIST) do
 		local outOfCombat, afterCombat = Opened(spec, false), Opened(spec, true)
 		Check(afterCombat <= outOfCombat, spec.key .. ": opened again after combat, " .. afterCombat .. " of the skin's shown textures have no valid rect, more than the " .. outOfCombat .. " on a window opened out of combat")
 	end
+end
+
+-- SkinTextures(B, frame) -> the textures under frame that the stand-in did not make: the skin's own.
+local function SkinTextures(B, frame)
+	local blizzard, into = {}, {}
+	for _, object in ipairs(B.made) do blizzard[object] = true end
+	local function Walk(f)
+		for _, region in ipairs({ f:GetRegions() }) do
+			if not blizzard[region] and region:GetObjectType() == "Texture" then into[#into + 1] = region end
+		end
+		for _, child in ipairs({ f:GetChildren() }) do Walk(child) end
+	end
+	Walk(frame)
+	return into
+end
+
+-- The registry redraws a window on show only while its skin is on. Each of the skin's shown textures is anchored again
+-- while the window is hidden, so none has a valid rect; shown again, the window gets them all back with the skin on and
+-- keeps the ones only the registry redraws with it switched off.
+local function RedrawOnlyWhileOn(on)
+	local B
+	local env, K = S.New({ before = function(e)
+		B = S.Blizzard(e)
+		Windows.Build("legacy", e, B)
+	end })
+	K.Modules.Enable("Skins")
+	S.LoadAddOn(env, "Blizzard_LegacySystem")
+	local frame = env.LegacySystemFrame
+	S.Show(frame)
+	W.Settle(env)
+	local textures = {}
+	for _, texture in ipairs(SkinTextures(B, frame)) do
+		if texture:IsVisible() and texture:GetNumPoints() > 0 then textures[#textures + 1] = texture end
+	end
+	frame:Hide()
+	for _, texture in ipairs(textures) do
+		local point = { texture:GetPoint(1) }
+		texture:SetPoint(unpack(point))
+	end
+	if not on then K.Options.Write("Skins", "legacy.enabled", false) end
+	S.Show(frame)
+	W.Settle(env)
+	local undrawn = 0
+	for _, texture in ipairs(textures) do
+		if not texture:IsRectValid() then undrawn = undrawn + 1 end
+	end
+	if on then
+		Check(undrawn == 0, "legacy on: shown again, " .. undrawn .. " of " .. #textures .. " skin textures anchored while hidden are still undrawn")
+	else
+		Check(undrawn > 0, "legacy switched off: the registry still redrew all " .. #textures .. " skin textures on show")
+	end
+	Check(#env._errors == 0, "legacy redraw: " .. tostring(env._errors[1]))
+end
+
+if not arg[1] then
+	RedrawOnlyWhileOn(true)
+	RedrawOnlyWhileOn(false)
 end
 
 if #failures > 0 then

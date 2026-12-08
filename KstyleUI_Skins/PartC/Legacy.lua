@@ -98,6 +98,7 @@ local function RewardCard(card)
 		state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
 		K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
 		cards[card] = state
+		card:HookScript("OnShow", K.Widgets.Reanchor)
 		if type(card.Refresh) == "function" then
 			hooksecurefunc(card, "Refresh", PaintCard)
 		end

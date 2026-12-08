@@ -210,47 +210,42 @@ local function Report()
 	return #groups.failed == 0, table.concat(parts, "; ")
 end
 
+local function Apply(def)
+	if InCombatLockdown() then
+		Log(def.key .. ": waits for combat to end")
+		K.Combat.Queue(function()
+			Run(def)
+		end)
+		return
+	end
+	Run(def)
+end
+
 local function Shown(frame)
 	local shown = frame:IsShown()
 	return not IsSecret(shown) and shown == true
 end
 
-local function Visible(name)
-	local frame = _G[name]
-	if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then
-		return false
-	end
-	local visible = frame:IsVisible()
-	return not IsSecret(visible) and visible == true
+local function Hookable(frame)
+	return type(frame) == "table" and type(frame.HookScript) == "function"
 end
 
-local function WindowOpen(def)
-	if not def.frame or Visible(def.frame) then
-		return true
+local function Redraw(def, frame)
+	if applied[def.key] and Skins.IsOn(def.key) then
+		K.Widgets.ReanchorWhenMovable(frame)
 	end
+end
+
+local function WatchedFrames(def)
+	local frames = { _G[def.frame] }
 	if type(def.metrics) == "table" then
 		for _, name in ipairs(def.metrics) do
-			if Visible(name) then
-				return true
+			if name ~= def.frame and Hookable(_G[name]) then
+				frames[#frames + 1] = _G[name]
 			end
 		end
 	end
-	return false
-end
-
-local function Apply(def)
-	if InCombatLockdown() then
-		Log(def.key .. ": waits for combat to end")
-		K.Combat.Queue(function()
-			if WindowOpen(def) then
-				Run(def)
-			else
-				Log(def.key .. ": the window closed in combat; the skin waits for its next show")
-			end
-		end)
-		return
-	end
-	Run(def)
+	return frames
 end
 
 local function Watch(def)
@@ -259,15 +254,18 @@ local function Watch(def)
 		return
 	end
 	local frame = _G[def.frame]
-	if type(frame) ~= "table" or type(frame.HookScript) ~= "function" then
+	if not Hookable(frame) then
 		Log(def.key .. ": " .. def.frame .. " is missing on this client; the window keeps Blizzard's look")
 		return
 	end
 	if not hooked[def.key] then
 		hooked[def.key] = true
-		frame:HookScript("OnShow", function()
-			Apply(def)
-		end)
+		for _, watched in ipairs(WatchedFrames(def)) do
+			watched:HookScript("OnShow", function(shown)
+				Apply(def)
+				Redraw(def, shown)
+			end)
+		end
 	end
 	if Shown(frame) then
 		Apply(def)
