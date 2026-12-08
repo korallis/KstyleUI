@@ -23,12 +23,16 @@ local function Text(value)
 end
 
 local LIVE = { token = true, hold = true, holds = true }
+-- What a layout records only for the settings rows, which staging's layouts never set: the Spell icon row reads
+-- cb.iconRoom (CastBars.IconRoom), and test-settings-effect-unitframes-cast-icon*.lua judge it. Leaving it out keeps every
+-- digest the one captured on staging.
+local ROWS_ONLY = { iconRoom = true }
 
 local function Scalars(prefix, t, out)
 	local keys = {}
 	for key, value in pairs(t) do
 		local kind = type(value)
-		if type(key) == "string" and not LIVE[key] and (kind == "number" or kind == "string" or kind == "boolean") then keys[#keys + 1] = key end
+		if type(key) == "string" and not LIVE[key] and not ROWS_ONLY[key] and (kind == "number" or kind == "string" or kind == "boolean") then keys[#keys + 1] = key end
 	end
 	table.sort(keys)
 	for _, key in ipairs(keys) do
