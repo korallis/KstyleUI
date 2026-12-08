@@ -26,7 +26,8 @@ end
 -- Booter(unitFrames, opts) -> Boot(saved) -> env, K: Combat text running beside stand-ins for the unit frames module with
 -- the holders in unitFrames (no Unit Frames module when false), the group frames and nameplates modules and one plate,
 -- and a client whose combat text API reports the player's power gains. opts may give the screen's width and height, a
--- setup(env) that installs more of the client and a before(env, K) that runs before Combat text starts.
+-- setup(env) that installs more of the client and a before(env, K) that runs before Combat text starts; asSaved leaves
+-- Combat text on or off as the saved data has it.
 local function Booter(unitFrames, opts)
 	opts = opts or {}
 	return function(saved)
@@ -46,7 +47,7 @@ local function Booter(unitFrames, opts)
 		StandIn(env, K, "Nameplates", {})
 		CT.Plate(env, "nameplate1")
 		if opts.before then opts.before(env, K) end
-		if not K.Modules.IsRunning(MODULE) then CT.Enable(env, K) end
+		if not (opts.asSaved or K.Modules.IsRunning(MODULE)) then CT.Enable(env, K) end
 		env.RunTimers()
 		modules[env] = ns
 		return env, K
@@ -260,6 +261,36 @@ for _, windowFirst in ipairs({ false, true }) do
 		end
 	end
 	if #env._errors > 0 then hidden[#hidden + 1] = order .. ": raised " .. tostring(env._errors[1]) end
+end
+
+-- Switching Combat text off or on live leaves the Frames row as a fresh load with that switch saved draws it: the row
+-- reads the emitters Combat text binds, and a module that has stopped binds none (round 5). Positive control: with
+-- Combat text on, the row shows, as a KstyleUI target frame is there.
+local function FramesRow(K)
+	for _, entry in ipairs(Effect.Rows(K, MODULE)) do
+		if entry.row.key == "clearLanesFrames" then return Effect.Shown(K, MODULE, entry) end
+	end
+	return "missing"
+end
+
+do
+	local env, K = Boot(Effect.FreshSaved({ HudStyle = { style = "frames" } }))
+	local loadAsSaved = Booter(UNIT_FRAMES, { asSaved = true })
+	for _, on in ipairs({ false, true }) do
+		local label = "Combat text under frames, switched " .. (on and "on" or "off") .. " live"
+		K.Options.Write(MODULE, "enabled", on)
+		env.RunTimers()
+		local live = FramesRow(K)
+		local _, freshK = loadAsSaved(Effect.Saved(env, K))
+		local fresh = FramesRow(freshK)
+		if K.Modules.IsRunning(MODULE) ~= on or freshK.Modules.IsRunning(MODULE) ~= on then
+			hidden[#hidden + 1] = label .. ": the switch did not take, live or after a fresh load"
+		end
+		if live ~= fresh then
+			hidden[#hidden + 1] = label .. ": clearLanesFrames is " .. live .. ", but " .. fresh .. " after a fresh load with that switch"
+		end
+		if on and live ~= "shown" then hidden[#hidden + 1] = label .. ": clearLanesFrames is " .. live .. " beside a KstyleUI target frame" end
+	end
 end
 
 Effect.Print(results)
