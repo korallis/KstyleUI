@@ -22,8 +22,8 @@ PIXEL_HEADER = "# scene\tscreen\tfile\tcount\n"
 
 # The git the fault rows put first on PATH. It passes every command to git, except: with GIT_REFUSE_READ=<rev>:<path>
 # it refuses a command that names <rev>:<path>, or <rev> and <path>, with <rev> as given or as its commit; with
-# GIT_FAIL_AFTER_LOG=<path>, a git log of <path> prints git's real output and then fails; with GIT_LOSE_DIFF set,
-# a git diff -z deletes the mktemp files in TMPDIR, so the file it wrote is gone before the script reads it.
+# GIT_FAIL_AFTER_LOG=<path>, a git log of <path> prints git's real output and then fails; with GIT_LOSE_DIFF naming a
+# file, a git diff -z deletes every file MKTEMP_RECORDS listed there, so the file it wrote is gone before it is read.
 GIT_FAULTS = r'''#!/usr/bin/env bash
 real() { PATH=${PATH#*:} git "$@"; }
 refuse() { echo "fatal: cannot read $GIT_REFUSE_READ (test fault)" >&2; exit 128; }
@@ -51,10 +51,21 @@ if [ "$1" = log ] && [ -n "${GIT_FAIL_AFTER_LOG:-}" ]; then
 fi
 if [ "$1 $2" = "diff -z" ] && [ -n "${GIT_LOSE_DIFF:-}" ]; then
 	real "$@" || exit
-	rm -f -- "${TMPDIR:?}"/tmp.*
+	while IFS= read -r made; do rm -f -- "$made"; done <"$GIT_LOSE_DIFF"
 	exit 0
 fi
 PATH=${PATH#*:} exec git "$@"
+'''
+# The mktemp the changed-path row puts first on PATH: it lists each file it makes in the file GIT_LOSE_DIFF names.
+MKTEMP_RECORDS = '''#!/usr/bin/env bash
+made=$(PATH=${PATH#*:} mktemp "$@") || exit
+[ -z "${GIT_LOSE_DIFF:-}" ] || printf '%s\\n' "$made" >>"$GIT_LOSE_DIFF"
+printf '%s\\n' "$made"
+'''
+# The tr the label row puts first on PATH: with TR_FAIL_LOWERCASE set, lowercasing fails with no output.
+TR_FAULTS = '''#!/usr/bin/env bash
+if [ -n "${TR_FAIL_LOWERCASE:-}" ] && [ "$1" = "[:upper:]" ]; then exit 23; fi
+PATH=${PATH#*:} exec tr "$@"
 '''
 
 
@@ -486,6 +497,42 @@ class GateTest(unittest.TestCase):
                 self.assert_the_step_failed(code, out, step)
                 self.assertIn(message, out)
                 self.assertNotIn("allowed by", out)
+
+    def wording_gate(self, other_lua, body="", labels="", **faults):
+        """Run the lint gate, with the real check-pr.sh, over a change that sets the shipped Core/Other.lua to other_lua."""
+        runners = {"bin/git": GIT_FAULTS, "bin/tr": TR_FAULTS, "bin/mktemp": MKTEMP_RECORDS,
+                   "Tools/hooks/check-pr.sh": (REPO / "Tools/hooks/check-pr.sh").read_text(encoding="utf-8"),
+                   "Core/Init.lua": "local _, ns = ...\nns.CODE_BUILD = 1\n", "Core/Other.lua": "local x = 1\n"}
+        return self.fixture_gate(["lint"], runners, change={"Core/Other.lua": other_lua}, PR_TITLE="fix(core): keep the bar",
+                                 PR_BODY=body, PR_LABELS=labels, **faults)
+
+    def test_the_gate_fails_when_the_wording_check_cannot_read_its_inputs(self):
+        # Intent: DC-20261207-18, Codex r6 interrogate: check-pr.sh lost the changed-path list it had written, read a
+        # failed git show as a file without release markers, and compared two empty strings after lowercasing failed,
+        # so each change below passed the gate although the same change fails it when every read works.
+        step = "check-pr against origin/staging"
+        with tempfile.TemporaryDirectory() as scratch:
+            changelog = "## Changelog\nFixed: a thing players see.\n"
+            for name, rows, rule, fault, message in (
+                    ("changed-path list", dict(other_lua="local x = 2\n"), "Add a line under '## Changelog'",
+                     dict(GIT_LOSE_DIFF=str(Path(scratch, "made"))), "check-pr: cannot read the list of changed files"),
+                    ("blob at HEAD", dict(other_lua="local x = 1\nns.CODE_BUILD = 1\n", body=changelog),
+                     "Only a PR labelled 'release' may change a version or CODE_BUILD.",
+                     dict(GIT_REFUSE_READ="HEAD:Core/Other.lua"), "check-pr: cannot read Core/Other.lua at HEAD"),
+                    ("label names", dict(other_lua="local x = 2\n", labels="docs"), "Add a line under '## Changelog'",
+                     dict(TR_FAIL_LOWERCASE="1"), "check-pr: cannot read the labels in PR_LABELS")):
+                with self.subTest(name=name, control=True):
+                    code, out = self.wording_gate(**rows)
+                    self.assert_the_step_failed(code, out, step)
+                    self.assertIn(rule, out)
+                with self.subTest(name=name):
+                    code, out = self.wording_gate(**rows, **fault)
+                    self.assert_the_step_failed(code, out, step)
+                    self.assertIn(message, out)
+                    self.assertNotIn("check-pr: ok", out)
+        code, out = self.wording_gate("local x = 2\n", body=changelog, labels="Docs, Bug")
+        self.assertEqual(code, 0, out)
+        self.assertIn("check-pr: ok (1 shipped files changed)", out)
 
 
 if __name__ == "__main__":

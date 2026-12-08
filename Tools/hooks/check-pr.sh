@@ -2,7 +2,8 @@
 # check-pr.sh: check a pull request's title, changelog line and version changes against <base-ref>.
 # Usage: PR_TITLE=<title> PR_BODY=<body> PR_LABELS=<labels> bash Tools/hooks/check-pr.sh <base-ref>
 # PR_BODY_FILE names a file holding the body, read when PR_BODY is unset. The title is checked when PR_TITLE is set.
-# PR_LABELS holds label names separated by commas or newlines. Exit 0 passes, 1 fails, 2 is a usage error.
+# PR_LABELS holds label names separated by commas or newlines. Exit 0 passes, 1 fails, 2 is a usage error or an input,
+# label or file it cannot read.
 set -uo pipefail
 
 base=${1:-}
@@ -36,13 +37,24 @@ is_shipped() {
 	return 0
 }
 
+# The label names in PR_LABELS, lowercased and trimmed. Labels that cannot be read grant no exemption: the check stops.
+labels=()
+if [ -n "${PR_LABELS:-}" ]; then
+	if ! names=$(printf '%s\n' "$PR_LABELS" | tr ',' '\n' | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'); then
+		echo "check-pr: cannot read the labels in PR_LABELS" >&2
+		exit 2
+	fi
+	while IFS= read -r name; do
+		labels+=("$name")
+	done <<<"$names"
+fi
+
+# has_label <lowercase name>
 has_label() {
-	local want label
-	want=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-	while IFS= read -r label; do
-		label=$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-		[ "$label" = "$want" ] && return 0
-	done < <(printf '%s\n' "${PR_LABELS:-}" | tr ',' '\n')
+	local name
+	for name in ${labels[@]+"${labels[@]}"}; do
+		[ "$name" = "$1" ] && return 0
+	done
 	return 1
 }
 
@@ -96,9 +108,12 @@ marker_values() {
 	'
 }
 
-# The markers one file sets at a revision.
+# The markers one file sets at a revision. A file that cannot be read stops the check: it must not read as one without markers.
 file_markers() {
-	git show "$1:$2" 2>/dev/null | marker_values "${2##*.}"
+	if ! git show "$1:$2" | marker_values "${2##*.}"; then
+		echo "check-pr: cannot read $2 at $1" >&2
+		exit 2
+	fi
 }
 
 # Every distinct marker value that the shipped files of one kind (toc or lua) set at a revision.
@@ -130,6 +145,10 @@ if ! git diff -z --name-status -M "$merge_base" HEAD >"$changes"; then
 	exit 2
 fi
 
+if ! exec 3<"$changes"; then
+	echo "check-pr: cannot read the list of changed files" >&2
+	exit 2
+fi
 shipped=()
 marker_changes=()
 while IFS= read -r -d '' status && IFS= read -r -d '' old; do
@@ -145,10 +164,13 @@ while IFS= read -r -d '' status && IFS= read -r -d '' old; do
 	esac
 	is_shipped "$old" && is_shipped "$path" || continue
 	[[ $path == *.toc || $path == *.lua ]] || continue
-	if [ "$(file_markers "$merge_base" "$old")" != "$(file_markers HEAD "$path")" ]; then
+	old_markers=$(file_markers "$merge_base" "$old") || exit 2
+	new_markers=$(file_markers HEAD "$path") || exit 2
+	if [ "$old_markers" != "$new_markers" ]; then
 		marker_changes+=("$path")
 	fi
-done <"$changes"
+done <&3
+exec 3<&-
 
 marker_moves=()
 for kind in toc lua; do
