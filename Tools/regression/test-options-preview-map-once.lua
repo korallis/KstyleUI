@@ -198,6 +198,26 @@ do
 	Once(view, "the player and target frames moved in combat, as combat ends", function() env.SetCombat(false) end)
 end
 
+-- Alt+Z: the moves made in combat land while the whole UI is hidden, and the map shows them as the UI returns, in one
+-- measurement and one draw as Show returns.
+do
+	local view = Lib.Open("Elements", { before = function(K) K.Options.Write("UnitFrames", "enabled", true) end })
+	local K, env = view.K, view.env
+	U.Lockdown(env, env._addons.KstyleUI_UnitFrames)
+	env.SetCombat(true)
+	view.Settle()
+	for _, key in ipairs({ "unitframes.player", "unitframes.target" }) do
+		assert(K.Layout.Set(key, "x", K.Layout.Get(key).x - 120), key .. " moves in combat")
+	end
+	view.Settle()
+	env.UIParent:Hide()
+	view.Settle()
+	assert(not view.pane.current:IsVisible(), "positive control: the hidden UI hides the map")
+	env.SetCombat(false)
+	view.Settle()
+	Once(view, "the UI shown after combat moves landed while it was hidden", function() env.UIParent:Show() end)
+end
+
 -- Layout's own operations, called outside any change by a module's event, Setup or Layout Mode: an element and the one
 -- linked to it move together in one measurement and one draw.
 local function Linked()

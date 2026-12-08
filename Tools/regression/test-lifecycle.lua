@@ -247,6 +247,26 @@ do
 	C.Change(function() C.Settle("after chain", Note("after chain")) end)
 	assert(ran[#ran] == "after chain:after chain", "the next change settles its work after a stopped chain")
 
+	-- Naming an owner for a report runs none of its code, so a name that asks for more work cannot carry a chain past
+	-- the settle's bound.
+	local links, named = 0, 0
+	local function Link()
+		links = links + 1
+		C.Settle(setmetatable({}, { __tostring = function()
+			named = named + 1
+			C.Settle("asked by a name " .. named, Note("asked by a name"))
+			return "named link"
+		end }), Link)
+	end
+	errors = #env._errors
+	ran = {}
+	assert(pcall(C.Change, function() C.Settle("first link", Link) end), "a change whose settle stops a chain of named owners returns")
+	assert(links == 200, "a chain of named owners stops at the settle's bound of 200 runs, ran " .. links)
+	assert(named == 0 and #ran == 0, "the report names no owner by running its code: " .. named .. " names asked, " .. #ran .. " runs from them")
+	assert(#env._errors == errors + 1, "the stopped chain of named owners is reported")
+	C.Change(function() C.Settle("after names", Note("after names")) end)
+	assert(ran[#ran] == "after names:after names", "the next change settles its work after a stopped chain of named owners")
+
 	-- An owner no table can hold is refused at the call and leaves nothing behind: the next work still settles.
 	Raises(function() C.Settle(0 / 0, Note("x")) end, "an owner is required", "Settle with a NaN owner")
 	C.Settle("after NaN", Note("after NaN"))

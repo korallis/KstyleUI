@@ -152,6 +152,51 @@ for _, case in ipairs(SWITCHED_OFF) do
 	Right(view, label)
 end
 
+-- A search result clicked on Elements jumps to a row in another section: the map draws once, already colouring the
+-- section the jump puts in view, as the click returns.
+do
+	local view = Lib.Open("Elements", { before = function(K)
+		for _, each in ipairs({ "DataBars", "UnitFrames", "Nameplates" }) do K.Options.Write(each, "enabled", true) end
+	end })
+	local pane, window = view.pane, view.ns.Window
+	local section = view.ns.Pages.ModuleLabel("UnitFrames")
+	local target, inSection
+	for _, item in ipairs(window.State().items) do
+		if item.kind == "header" and not item.element then
+			inSection = item.label == section
+		elseif inSection and item.kind ~= "header" and item.element and item.label then
+			target = item
+			break
+		end
+	end
+	assert(target, "positive control: Elements lists a row of an element under " .. section)
+	assert(pane.section ~= section, "positive control: another section is in view before the jump")
+	Lib.Search(view, target.label)
+	local list, result = window.Parts().content, nil
+	for index, item in ipairs(window.State().items) do
+		if item.page == "Elements" and item.element == target.element and item.label == target.label then
+			list:ScrollToIndex(index, true)
+			view.Settle()
+			for _, row in ipairs(list.rows) do
+				if row:IsShown() and row.index == index then result = row end
+			end
+			break
+		end
+	end
+	assert(result and window.Taking(result.item), "positive control: the search lists the row as a result that jumps")
+	local colours, shown
+	local measures, points = Count(view, pane.current, function()
+		W.Up(result, "LeftButton")
+		colours, shown = Colours(pane.current), pane.section
+		view.Settle()
+	end)
+	local label = "a search result jumping to " .. section
+	assert(pane.section == section, label .. ": the jump puts the section in view, got " .. tostring(pane.section))
+	assert(shown == section and colours == Colours(pane.current), label .. ": the map colours " .. tostring(shown) .. " as the click returns and " .. tostring(pane.section) .. " after the timers")
+	assert(measures <= 1 and points == 1, label .. ": at most one measurement and one draw, took " .. measures .. " measurements and anchored the first box " .. points .. " times")
+	Right(view, label)
+end
+
 -- The window scaled: the boxes draw again at the new scale from the last measurement.
 do
 	local view = Lib.Open("Elements")
