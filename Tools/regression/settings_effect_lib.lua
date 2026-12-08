@@ -114,10 +114,17 @@ end
 --     hidden, or a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads
 --     as the nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as
 --     a cooldown, also draws from state beyond its alpha;
---   hung: lines name an anchor by its path, not its place, so a blank font string or an empty frame that something
---     drawn hangs from, directly or through other anchors, keeps a line of where it sits (its scale, size and anchors)
---     and nothing else: moving it moves what hangs from it, while its colour or font draws nothing.
--- A load booted for a spec with resolved = true reads what the game draws, where the stub keeps more than it:
+--   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
+--     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
+--     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
+--     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them;
+--   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
+--     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font;
+--   hung: lines name an anchor by its path, not its place, so any piece left out above that something drawn hangs
+--     from, directly or through other anchors, keeps a line of where it sits (its scale, size and anchors) and nothing
+--     else: moving it moves what hangs from it, while its colour, font or alpha draws nothing.
+-- A load booted for a spec with resolved = true also reads two loads that the game draws alike as alike, where the
+-- stub keeps more than the game shows:
 --   anchors: an omitted offset is 0 and an omitted relative point is the point itself, so SetPoint("TOP", f, "TOP")
 --     and the same anchor replayed from the stub's GetPoint as SetPoint("TOP", f, "TOP", nil, nil) read alike;
 --   alpha: a pooled frame keeps the last arguments of each alpha setter from the unit it showed before (a range fade's
@@ -125,15 +132,9 @@ end
 --     is secret: the game draws the alpha a secret check picks, it only hides it from Lua;
 --   defaults: an alpha never set is the 1 the game starts every frame and region at, and a font string's width set to
 --     0 is the unset width that lets its text size itself, so a piece a write set back to them reads as one never set;
---   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
---     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
---     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
---     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them;
 --   size: where a region's anchors pin both side edges, or both top and bottom, the game takes that width or height
 --     from the anchors, so an explicit size along it reads as unset: a ring texture sized for one layout and pinned
---     corner to corner in the next draws the same as one never sized;
---   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
---     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font.
+--     corner to corner in the next draws the same as one never sized.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -273,7 +274,6 @@ function Effect.Snapshot(env, observe)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
-	local resolved = drawn[env]
 	local children, draws = Children(env), {}
 	local function Shows(frame, region)
 		return region._shown == true and not Blank(env, frame, region)
@@ -291,7 +291,6 @@ function Effect.Snapshot(env, observe)
 		return draws[frame]
 	end
 	local function Kept(frame, object)
-		if not resolved then return true end
 		if object == frame then return not (Unseen(frame) or (#frame._points == 0 and not frame:GetName())) end
 		return not (Unseen(object) or Numberless(frame, object))
 	end
@@ -320,9 +319,9 @@ function Effect.Snapshot(env, observe)
 	end
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() then
-			if hung[frame] and not lined[frame] and Kept(frame, frame) then add(Line(env, frame, labels, true)) end
+			if hung[frame] and not lined[frame] then add(Line(env, frame, labels, true)) end
 			for _, region in ipairs(frame._regions) do
-				if hung[region] and not lined[region] and region._shown and Kept(frame, region) then add(Line(env, region, labels, true)) end
+				if hung[region] and not lined[region] and region._shown then add(Line(env, region, labels, true)) end
 			end
 		end
 	end
@@ -519,8 +518,9 @@ end
 --            nothing, and must reach the out-of-combat result once combat ends
 --   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
 --   resolved true to read every snapshot of this spec's loads, rounds Keep keeps included, as the game draws it:
---            anchors with the game's defaults, the alpha a frame ends with, and nothing the game draws nothing of
---            (see drawn above). Use it where the stub keeps more than the game shows, and say which rule in the test.
+--            anchors with the game's defaults, the alpha a frame ends with, sizes its anchors set and a text width of
+--            0 as unset (see drawn above). Use it where the stub keeps more than the game shows, and say which rule in
+--            the test. Every read leaves out what the game draws nothing of, resolved or not.
 function Effect.Judge(spec)
 	local function Boot(saved)
 		local booted, kit = spec.boot(saved)
