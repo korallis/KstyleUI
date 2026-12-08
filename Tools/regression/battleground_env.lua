@@ -24,6 +24,8 @@ local MetersEnv = dofile("Tools/regression/meters_env.lua")
 
 local Battleground = {}
 
+-- Blizzard's place for the column (EditModeUtil.lua:77-80) with none of Blizzard's right action bars showing: each one
+-- that shows in its default place moves the column left by its width (:39-68).
 Battleground.RIGHT, Battleground.TOP = -5, -260
 Battleground.WIDTH = 245
 Battleground.HEIGHT = 26 + 10 + 32 + 10 + 16 + 10 + 32 + 10 + 16
@@ -55,17 +57,17 @@ function Battleground.Install(e, edit, width, height)
 	Battleground.Carriers(e, column)
 end
 
--- The flag carriers as Blizzard_Deprecated_ArenaUI builds them at the pinned commit (Deprecated_ArenaUI.xml:152-300,
+-- The flag carriers as Blizzard_Deprecated_ArenaUI builds them at the pinned commit (Deprecated_ArenaUI.xml:152-312,
 -- :67-150): five ArenaEnemyMatchFrame<i> buttons (SecureUnitButtonTemplate, frameStrata LOW, 112 x 32, hidden) in
 -- ArenaEnemyMatchFramesContainer (TOPRIGHT x = -10 in ArenaEnemyFramesContainer, :408-410), each with its frame art
 -- ($parentTexture, 102 x 32), $parentBackground (72 x 17, black at half), $parentSpecBorder, $parentClassPortrait,
 -- $parentName in GameFontNormalSmall, a green health and a blue mana bar (70 x 8) in UI-StatusBar, the faction icon a
 -- battleground shows ($parentPVPIcon, 40 x 40, LEFT at the frame's RIGHT -12, -10, :248-250; Deprecated_ArenaUI.lua:
--- 226-233) and a cast bar ($parentCastingBar, 80 x 14, RIGHT at the frame's LEFT -32, -3 from OnLoad, lua:63; its Icon
--- 16 x 16 at the bar's LEFT -5, xml:24-28), and a pet button ($parentPetFrame, 77 x 31) with its own art, hidden name
--- and bars (42 x 4), which OnLoad moves into the match container (lua:376-381). The container stacks what shows top
--- down 10 apart, each frame TOPLEFT, a pet 10 in and 15 up (LayoutFrame.lua:277-362), which drops the RIGHT anchor
--- UpdatePlayer sets first (lua:234, :240). Region names are globals, as the client makes them; env._artAlpha keeps each
+-- 226-233) and a cast bar ($parentCastingBar, 80 x 14, RIGHT at the frame's LEFT -32, -3 from the match container's
+-- OnLoad, lua:64; its Icon 16 x 16, RIGHT at the bar's LEFT -5, xml:37-42), and a pet button ($parentPetFrame, 77 x 31) with its own art, hidden name
+-- and bars (42 x 4), which its OnLoad moves into the match container (lua:376-385). The container stacks what shows top
+-- down 10 apart, each frame TOPLEFT, a pet 10 in and 15 up (LayoutFrame.lua:277-366), which drops the RIGHT anchor
+-- UpdatePlayer sets first (lua:234, :237) before its Layout run (:242). Region names are globals, as the client makes them; env._artAlpha keeps each
 -- art region's alpha as built.
 Battleground.CARRIERS = 5
 Battleground.BAR = "Interface\\TargetingFrame\\UI-StatusBar"
