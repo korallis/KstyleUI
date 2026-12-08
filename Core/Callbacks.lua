@@ -1,4 +1,4 @@
--- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged and DockChanged.
+-- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged and RowRulesChanged (live state a settings row's shown or greyed rule reads has changed, so the settings window redraws its rows).
 local _, ns = ...
 
 local Callbacks = {}
@@ -21,6 +21,7 @@ local EVENTS = {
 	BundleChanged = true,
 	BarClockChanged = true,
 	DockChanged = true,
+	RowRulesChanged = true,
 }
 
 local lists = {}

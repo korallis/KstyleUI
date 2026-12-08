@@ -649,6 +649,7 @@ local function Build()
 		ns.Changed()
 	end)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
+	K.Callbacks.Register("RowRulesChanged", OWNER, ns.Changed)
 	K.Callbacks.Register("PlayerRoleChanged", OWNER, function()
 		Preview.Invalidate(preview)
 		if win:IsShown() then Preview.Refresh(preview, "Meters") end

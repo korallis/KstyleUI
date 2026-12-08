@@ -36,6 +36,10 @@ local function Plain(value)
 	return Data.Plain(value, "number")
 end
 
+local function RowRulesChanged()
+	K.Callbacks.Fire("RowRulesChanged")
+end
+
 local function NewCap(section, parent)
 	section.cap = Widgets.SectionCap(parent, { text = section.spec.caption })
 	local restyle = section.cap.Restyle
@@ -1210,6 +1214,7 @@ function Window:Browse(key)
 	if self.open then
 		self:Refresh()
 	end
+	RowRulesChanged()
 	return true
 end
 
@@ -1228,6 +1233,12 @@ function Window:Open()
 	end
 	self.panel:Open()
 	self:Refresh()
+	RowRulesChanged()
+end
+
+function Window:SetView(view)
+	self.view, self.only = view, nil
+	RowRulesChanged()
 end
 
 function Window:Close()
@@ -1251,6 +1262,7 @@ function Window:Closed()
 	if self.spec.onClosed then
 		K.Call(self.spec.onClosed, self)
 	end
+	RowRulesChanged()
 end
 
 function Window:ClearNew()

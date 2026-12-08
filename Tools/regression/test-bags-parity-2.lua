@@ -446,7 +446,13 @@ do
 	end
 	assert(settings.State().page == "Bags" and drawn("sidebar"), "positive control: the settings window draws the Bags page, Category list included")
 	rows(false, "the bag window open in One grid")
+	local fired = 0
+	K.Callbacks.Register("RowRulesChanged", "test-bags-parity-2", function() fired = fired + 1 end)
+	B.Put(env, 0, 3, Item("cloth"))
+	env.RunTimers()
+	assert(fired == 0, "a bag window that only refreshes asks for no redraw; it asked " .. fired .. " times")
 	click(env, entry(win, K.L["All items"]))
+	assert(fired == 1, "positive control: picking a view asks for one redraw; it asked " .. fired .. " times")
 	rows(true, "All items picked in the bag window's list")
 	click(env, entry(win, K.L["One grid"]))
 	rows(false, "One grid picked again")

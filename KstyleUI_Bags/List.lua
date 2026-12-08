@@ -68,7 +68,7 @@ function List.Pick(win, item)
 		K.Options.Open({ page = "Bags", module = Settings.MODULE, key = Settings.CUSTOM[1] .. ".name" })
 		return
 	elseif item.kind == "view" then
-		win.view, win.only = item.value, nil
+		win:SetView(item.value)
 	elseif item.kind == "tab" then
 		win.onlyBag, win.only = item.value, nil
 	else
