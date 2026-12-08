@@ -555,12 +555,24 @@ do
 	env.RunTimers()
 	assert(queries == 0, "with the bar off, 101 power events made " .. queries .. " power queries")
 	assert(Writes() == before, "with the bar off, power events wrote to the power bar or its text " .. Writes() - before .. " times")
+	-- A resize lays the frame out again; with the bar off it reads nothing of the number's font and measures nothing.
+	local fontReads = 0
+	for _, text in ipairs({ view.powerText, view.numberRuler }) do
+		local read = text.GetFont
+		text.GetFont = function(self, ...)
+			fontReads = fontReads + 1
+			return read(self, ...)
+		end
+	end
+	K.Layout.Set("unitframes.focus", "width", 250)
+	env.RunTimers()
+	assert(fontReads == 0, "with the bar off, a resize read the number's font " .. fontReads .. " times")
 	-- Positive control: the counters see the bar's work once it is on.
 	K.Options.Write("UnitFrames", "focus.power", true)
 	env.RunTimers()
 	env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
 	env.RunTimers()
-	assert(queries > 0 and Writes() > before, "with the bar on, the counters record its queries and writes")
+	assert(queries > 0 and Writes() > before and fontReads > 0, "with the bar on, the counters record its queries, writes and font reads")
 	NoErrors(env, K, "bar off")
 end
 

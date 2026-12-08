@@ -809,7 +809,7 @@ local NO_LINE = { Leave = function() return false end, Layout = function() end, 
 local function MeasureNumber(view, s)
 	local signedText, bareText = ns.Format.Widest(s.powerText)
 	local path, size, flags = view.powerText:GetFont()
-	if not (s.power and signedText and path and type(size) == "number") then return nil end
+	if not (path and type(size) == "number") then return nil end
 	local ruler = view.numberRuler
 	Widgets.SetFont(ruler, path, size, flags)
 	ruler:SetText(signedText)
@@ -825,8 +825,11 @@ function Style.Layout(view, s, width, height)
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
-	s.textFloor = Widgets.FontSize(view.powerText, 0)
-	s.number = MeasureNumber(view, s)
+	s.textFloor, s.number = nil, nil
+	if s.power and ns.Format.Widest(s.powerText) then
+		s.textFloor = Widgets.FontSize(view.powerText, 0)
+		s.number = MeasureNumber(view, s)
+	end
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil
 	if barH > 0 then
