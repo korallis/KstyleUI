@@ -763,7 +763,7 @@ local function BarRows(schema, def)
 end
 
 local function CrestBuilt(settings)
-	return K.HudStyle.Current() == "medallions" and settings.crest ~= false
+	return ns.Slab.Builds(settings)
 end
 
 local function JewelsBuilt(settings)
