@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-handoff.lua: while the shared GameTooltip changes hands around the unit frames, each unit frame raises only where staging's own code (KstyleUI 8c8c2f85, held verbatim in unit_tooltip_staging.lua) raises, shows what it shows less its blank line and right-click hint, and keeps its refresh set exactly where staging's frame does, step by step: when the pointer reaches a second unit frame before the first one's leave arrives; after the ordinary handoff, where the second frame's tooltip shows and a switch to Never or combat starting under Out of combat closes it; when the unit vanishes while hovered; when a fade is missing on leave and Never is chosen after; and, with any one name of staging's hover path missing, when another frame opens a tooltip owned by the hovered unit frame, whose line stays through the refresh as staging leaves it (DC-20261207-14).
+-- test-unitframes-tooltip-handoff.lua: while the shared GameTooltip changes hands around the unit frames, each unit frame raises only where staging's own code (KstyleUI 8c8c2f85, held verbatim in unit_tooltip_staging.lua) raises, shows what it shows less its blank line and right-click hint, and keeps its refresh set exactly where staging's frame does, step by step: when the pointer reaches a second unit frame before the first one's leave arrives; after the ordinary handoff, where the second frame's tooltip shows and a switch to Never or combat starting under Out of combat closes it; when the unit vanishes while hovered; when a fade is missing on leave and Never is chosen after; with any one name of staging's hover path missing, when another frame opens a tooltip owned by the hovered unit frame, whose line stays through the refresh as staging leaves it; and, with each name of the tooltip path missing for one draw, after a refresh from a set refresh and a hover from a set refresh or from none, in and out of combat, where a later refresh keeps or replaces another frame's tooltip as staging's does, because the draw leaves the refresh set exactly where staging's draw does (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Staging = dofile("Tools/regression/unit_tooltip_staging.lua")
 local W, GT = U.W, U.GT
@@ -41,16 +41,7 @@ function staging.combat(on)
 end
 
 -- One name of the tooltip path ("GameTooltip:FadeOut", "GREEN_FONT_COLOR:GetRGB" or a global), taken away by writing
--- false over it and given back.
-local function Field(name)
-	local owner, key = name:match("^(.-):([%a_]+)$")
-	if owner == "GameTooltip" then
-		return tip, key
-	elseif owner then
-		return env[owner], key
-	end
-	return env, name
-end
+-- false over it, or for a string by removing it, and given back.
 local taken = {}
 
 -- What a step does. "show" opens another frame's tooltip with its own line, owned by that frame or, given a unit, by the
@@ -78,9 +69,13 @@ local ACTIONS = {
 	tick = function() U.TooltipTick(env) end,
 	vanish = function(_, unit) env._units[unit] = nil end,
 	take = function(_, name)
-		local owner, key = Field(name)
+		local owner, key = Staging.Field(env, tip, name)
 		taken[name] = { owner, key, rawget(owner, key) }
-		rawset(owner, key, false)
+		if Staging.STRINGS[name] then
+			rawset(owner, key, nil)
+		else
+			rawset(owner, key, false)
+		end
 	end,
 	give = function(_, name)
 		local entry = taken[name]
@@ -128,11 +123,12 @@ local function Reset()
 	ACTIONS.mode(staging, "always")
 end
 
--- Which of the subject's frames would refresh on the tooltip's next tick, if GameTooltip named it as owner.
+-- Which of the subject's frames would refresh on the tooltip's next tick, if GameTooltip named it as owner: those whose
+-- UpdateTooltip GameTooltip_OnUpdate would call (Blizzard_GameTooltip/Mainline/GameTooltip.lua:456-458).
 local function Refreshing(s)
 	local names = {}
 	for _, unit in ipairs({ "player", "target" }) do
-		if s.frames[unit].UpdateTooltip ~= nil then
+		if s.frames[unit].UpdateTooltip then
 			names[#names + 1] = unit
 		end
 	end
@@ -196,6 +192,48 @@ for _, name in ipairs({ "UnitFrame_OnEnter", "UnitFrame_UpdateTooltip", "GameToo
 	cases[#cases + 1] = { name .. " missing, another frame opens a tooltip owned by the hovered player frame, then a refresh", {
 		{ "take", name }, { "enter", "player" }, { "show", "player", want = "player: " .. FOREIGN },
 		{ "tick", want = "player: " .. FOREIGN }, { "give", name }, { "leave", "player" } } }
+end
+
+-- Where a draw leaves the refresh decides whether a later refresh replaces a tooltip another frame opens on the hovered
+-- frame. Staging's draw, Blizzard's UnitFrame_UpdateTooltip, sets the refresh to the UnitFrame_UpdateTooltip global only
+-- after its hint lines and Show succeed, clears it when SetUnit finds no unit, and leaves it as it was when a step in
+-- between raises (Blizzard_UnitFrame/Mainline/UnitFrame.lua:396-408). So with each name missing for one draw, nothing
+-- missing included, a refresh from a set refresh, a hover from a set refresh (left set by a leave with UnitFrame_OnLeave
+-- missing) and a hover from none, in and out of combat, are followed by another frame's tooltip on the hovered frame
+-- and a refresh, which keeps or replaces its line as staging's does.
+local DRAWS = {
+	{ "a refresh from a set refresh", function(take, give)
+		return { { "enter", "player" }, take, { "tick" }, give }
+	end },
+	{ "a hover from a refresh left set by a leave with UnitFrame_OnLeave missing", function(take, give)
+		return { { "enter", "player" }, { "take", "UnitFrame_OnLeave" }, { "leave", "player" }, { "give", "UnitFrame_OnLeave" },
+			take, { "enter", "player" }, give }
+	end },
+	{ "a hover from no refresh", function(take, give)
+		return { { "enter", "player" }, { "leave", "player" }, take, { "enter", "player" }, give }
+	end },
+}
+local function Present(list)
+	local steps = {}
+	for _, step in ipairs(list) do
+		if step then
+			steps[#steps + 1] = step
+		end
+	end
+	return steps
+end
+for _, draw in ipairs(DRAWS) do
+	for _, name in ipairs({ "nothing", unpack(Staging.NAMES) }) do
+		for _, inCombat in ipairs({ false, true }) do
+			local missing = name ~= "nothing"
+			local steps = Present({ inCombat and { "combat", true }, unpack(draw[2](missing and { "take", name }, missing and { "give", name })) })
+			steps[#steps + 1] = { "show", "player", want = "player: " .. FOREIGN }
+			steps[#steps + 1] = { "tick" }
+			steps[#steps + 1] = { "leave", "player" }
+			cases[#cases + 1] = { string.format("%s missing for %s%s, then another frame's tooltip on the hovered player frame and a refresh",
+				name, draw[1], inCombat and ", in combat" or ""), steps }
+		end
+	end
 end
 
 for _, case in ipairs(cases) do

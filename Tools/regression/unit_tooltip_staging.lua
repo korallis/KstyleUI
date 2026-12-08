@@ -10,6 +10,12 @@
 --   s.Enter(frame), s.Leave(frame)   staging's OnEnter and OnLeave, which its buttons hooked
 --   s.Setting()                      staging's settings callback after unitTooltip changes (line 1019)
 --   s.CombatStart(), s.CombatEnd()   staging's PLAYER_REGEN_DISABLED and PLAYER_REGEN_ENABLED handlers (1157, 1162)
+--   Staging.NAMES                    the 20 names staging's tooltip path or the unit frames' reach: globals, a
+--                                    method as "GameTooltip:Show" or "GREEN_FONT_COLOR:GetRGB"
+--   Staging.STRINGS[name]            true for a name that is a string, which a test takes away by removing it, where
+--                                    it writes false over a function or an object
+--   Staging.Field(env, tooltip, name) -> owner, key   where the name lives: the tooltip for a "GameTooltip:" method,
+--                                    the env's object for another method, the env for a global
 --
 -- The handlers run with Settings as the module's settings and every other name read from env when they run, so a name a
 -- test takes away is missing for staging's code as it is for the unit frames. One name is not staging's: Frames.Edge,
@@ -17,6 +23,23 @@
 -- pointer is on it. test-unitframes-tooltip-missing-names.lua checks that the unit frames' OnEnter and OnLeave are still
 -- these lines, word for word.
 local Staging = {}
+
+Staging.NAMES = { "GameTooltip_SetDefaultAnchor", "GameTooltip", "UnitFrame_OnEnter", "UnitFrame_OnLeave",
+	"UnitFrame_UpdateTooltip", "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddBlankLinesToTooltip",
+	"GameTooltip_AddInstructionLine", "GameTooltip_AddColoredLine", "GREEN_FONT_COLOR", "UNIT_POPUP_RIGHT_CLICK",
+	"GREEN_FONT_COLOR:GetRGB", "GameTooltip:SetUnit", "GameTooltip:Show", "GameTooltip:GetOwner", "GameTooltip:FadeOut",
+	"GameTooltip:SetOwner", "GameTooltip:Hide", "GameTooltip:ClearLines", "GameTooltip:AddLine" }
+Staging.STRINGS = { UNIT_POPUP_RIGHT_CLICK = true }
+
+function Staging.Field(env, tooltip, name)
+	local owner, key = name:match("^(.-):([%a_]+)$")
+	if owner == "GameTooltip" then
+		return tooltip, key
+	elseif owner then
+		return env[owner], key
+	end
+	return env, name
+end
 
 Staging.HANDLERS = [==[
 local hovered

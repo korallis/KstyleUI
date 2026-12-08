@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-missing-names.lua: with any one name of the unit tooltip path missing, a unit frame adds no fault that staging's own code (KstyleUI 8c8c2f85, held verbatim in unit_tooltip_staging.lua) lacks in the same state. On all 11 buttons, through hover, refresh and leave in and out of combat, a switch to Never and back, combat under Out of combat, the unit vanishing and coming back, and another frame reopening the tooltip on the hovered button, with the name missing from the start, while the tooltip is open or for a moment, the unit frame raises only where staging raises, never shows the right-click hint or its blank line, and leaves no tooltip stuck open, stale or replaced where staging does not. Its OnEnter and OnLeave are staging's, word for word, and its tooltip selector keeps staging's checks (DC-20261207-14).
+-- test-unitframes-tooltip-missing-names.lua: with any one name of the unit tooltip path missing, a unit frame adds no fault that staging's own code (KstyleUI 8c8c2f85, held verbatim in unit_tooltip_staging.lua) lacks in the same state. On all 11 buttons, through hover, refresh and leave in and out of combat, a switch to Never and back, combat under Out of combat, the unit vanishing and coming back, and another frame reopening the tooltip on the hovered button before and after a refresh, with the name missing from the start, while the tooltip is open or for a moment, the unit frame raises only where staging raises, never shows the right-click hint or its blank line, and leaves no tooltip stuck open, stale or replaced where staging does not. Its OnEnter and OnLeave are staging's, word for word, and its tooltip selector keeps staging's checks (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Staging = dofile("Tools/regression/unit_tooltip_staging.lua")
 local W, GT = U.W, U.GT
@@ -69,15 +69,9 @@ end
 -- The names the unit frames or staging's code reach, one at a time. A function or object is taken away by writing false
 -- over it, a string by removing it.
 local pieces = {}
-for _, name in ipairs({ "GameTooltip_SetDefaultAnchor", "GameTooltip", "UnitFrame_OnEnter", "UnitFrame_OnLeave",
-	"UnitFrame_UpdateTooltip", "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddBlankLinesToTooltip",
-	"GameTooltip_AddInstructionLine", "GameTooltip_AddColoredLine", "GREEN_FONT_COLOR" }) do
-	pieces[#pieces + 1] = { owner = env, key = name, name = name }
-end
-pieces[#pieces + 1] = { owner = env, key = "UNIT_POPUP_RIGHT_CLICK", name = "UNIT_POPUP_RIGHT_CLICK", removed = true }
-pieces[#pieces + 1] = { owner = env.GREEN_FONT_COLOR, key = "GetRGB", name = "GREEN_FONT_COLOR:GetRGB" }
-for _, method in ipairs({ "SetUnit", "Show", "GetOwner", "FadeOut", "SetOwner", "Hide", "ClearLines", "AddLine" }) do
-	pieces[#pieces + 1] = { owner = tip, key = method, name = "GameTooltip:" .. method }
+for _, name in ipairs(Staging.NAMES) do
+	local owner, key = Staging.Field(env, tip, name)
+	pieces[#pieces + 1] = { owner = owner, key = key, name = name, removed = Staging.STRINGS[name] }
 end
 local function Take(piece)
 	local kept = rawget(piece.owner, piece.key)
@@ -184,6 +178,9 @@ local SEQUENCES = {
 	{ name = "another frame reopening the tooltip on the hovered frame", mode = "always", combat = { false, true },
 		steps = { "enter", "reopen", "tick", "tick", "leave" },
 		moments = { { "from the start", 0, 4 }, { "while open", 1, 4 }, { "after the reopen", 2, 4 } } },
+	{ name = "another frame reopening the tooltip on the hovered frame after a refresh", mode = "always", combat = { false, true },
+		steps = { "enter", "tick", "reopen", "tick", "leave" },
+		moments = { { "from the start", 0, 4 }, { "while open", 1, 4 }, { "for one refresh", 1, 2 } } },
 }
 
 local function Reset(subjects)
@@ -269,7 +266,7 @@ local function Run(subject, view, piece, sequence, moment, inCombat)
 	if restore then
 		restore()
 	end
-	seen.refreshing = subject.frame.UpdateTooltip ~= nil
+	seen.refreshing = subject.frame.UpdateTooltip and true or false
 	return seen
 end
 
@@ -330,7 +327,7 @@ for _, view in ipairs(views) do
 	end
 end
 
-assert(runs == 11 * #pieces * 24, "every button, name, sequence, moment and combat state ran, got " .. runs)
+assert(runs == 11 * #pieces * 30, "every button, name, sequence, moment and combat state ran, got " .. runs)
 for _, piece in ipairs(pieces) do
 	assert(reached[piece.name], piece.name .. ": taking it away changes what staging's code does in at least one run")
 end
