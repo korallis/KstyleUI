@@ -952,15 +952,18 @@ function Object:CanBeAccessedInContext() return not denied(self) end
 
 local ObjectMeta = {}
 
--- madeByAddon() -> true when the code that asked for a frame is the addon's: the first caller up the stack that was not
--- itself called as CreateFrame (the stub's, or a test env's wrapper around it) nor lost to a tail call comes from a
--- Core/ or KstyleUI_ file. A
--- frame a stub or test env makes stands in for one the game, Blizzard's XML or a module the test leaves out places.
--- Only STUB_FRAME_ORIGINS asks, as the settings checker does: it walks the stack.
-local function madeByAddon()
+-- madeByAddon(makers) -> true when the code that asked for a frame or region is the addon's: the first caller up the
+-- stack that was not itself called by one of makers' names nor lost to a tail call comes from a Core/ or KstyleUI_
+-- file. A frame skips callers called as CreateFrame (a test env's wrapper that passes the call on); a region skips only
+-- callers called as its own maker, so a texture a test env's CreateFrame wrapper lays into a template is the env's. A
+-- frame or region a stub or test env makes stands in for one the game, Blizzard's XML or a module the test leaves out
+-- places. Only STUB_FRAME_ORIGINS asks, as the settings checker does: it walks the stack.
+local FRAME_MAKERS = { CreateFrame = true }
+local REGION_MAKERS = { CreateTexture = true, CreateFontString = true, CreateMaskTexture = true, CreateLine = true }
+local function madeByAddon(makers)
 	local level = 3
 	local info = debug.getinfo(level, "Sn")
-	while info and (info.name == "CreateFrame" or info.what == "tail") do
+	while info and (makers[info.name] or info.what == "tail") do
 		level = level + 1
 		info = debug.getinfo(level, "Sn")
 	end
@@ -1216,6 +1219,9 @@ local function genericMethod(key)
 				child._template = type(c) == "string" and c or nil
 			end
 			if REGIONS[childType] then
+				if rawget(_G, "STUB_FRAME_ORIGINS") then
+					child._madeByAddon = madeByAddon(REGION_MAKERS)
+				end
 				self._regions[#self._regions + 1] = child
 				if type(b) == "string" then
 					child._state.DrawLayer = pack(b, d or 0)
@@ -1502,7 +1508,7 @@ function Stubs.NewEnv(opts)
 		local frame = newObject(env, frameType, name, parent)
 		frame._template = template
 		if rawget(_G, "STUB_FRAME_ORIGINS") then
-			frame._madeByAddon = madeByAddon()
+			frame._madeByAddon = madeByAddon(FRAME_MAKERS)
 		end
 		if parent then
 			parent._kids[#parent._kids + 1] = frame
