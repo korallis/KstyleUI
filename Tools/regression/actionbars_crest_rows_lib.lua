@@ -13,6 +13,7 @@
 --   Rows.Jewels()                         -- the jewel rows, class by class
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+local Slots = dofile("Tools/regression/aura_slots.lua")
 
 local Rows = {}
 
@@ -22,11 +23,13 @@ Rows.ACTING = ACTING
 local KEYS = { "seatedCrest", "crestTravel", "crestJewelGlow", "crestRailIcons", "crestEmber" }
 local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 11426 }
 
--- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot.
+-- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot; Lua reads the player's auras
+-- from the aura slots' feed (Slots.Readings), as the client answers both from one aura list.
 local function Boot(saved)
 	local env, K = R.New("MAGE", { known = KNOWN, tree = 1, trinket = true, saved = saved, before = function(e)
 		e.SetCallLog(false)
 		e.C_Spell.GetSpellName = function(id) return "Spell " .. id end
+		Slots.Readings(e)
 	end })
 	env.SetCombat(true)
 	env.RunTimers()
@@ -41,6 +44,25 @@ local BAR2_ON_BY_DEFAULT = 11
 local function Upgraded(saved)
 	saved.version = math.max(saved.version, BAR2_ON_BY_DEFAULT)
 	return Boot(saved)
+end
+
+-- Expire(env): Arcane Power was cast 13 s ago and its 15 s buff is in its last fifth, so the rail seat that holds it
+-- lights its amber ember, as the game draws it; before, the scene ran no timer down and Expiring ember was judged on
+-- holders that drew nothing (round 4 review).
+local ARCANE_POWER = 12042
+local function Expire(env)
+	local now = env.GetTime()
+	Slots.Deliver(env, "player", { { id = ARCANE_POWER, start = now - 13, duration = 15 } })
+	env.RunTimers()
+end
+
+-- Lit(env) is the positive control where the crest's rows show and Expiring ember is on: an ember layer is armed on the
+-- buff and drawn.
+local function Lit(env)
+	for _, late in ipairs(env._addons.KstyleUI_ActionBars.SlabRings.state.lates) do
+		if late.start and late:IsVisible() and late:GetAlpha() == 1 then return end
+	end
+	error("positive control: no expiring ember draws on the crest", 2)
 end
 
 local function Medallions(bars)
@@ -82,6 +104,7 @@ function Rows.Judge(shows)
 			local want = c.shows and "shown" or "hidden"
 			for _, result in ipairs(Effect.Exact({
 				module = MODULE, resolved = true, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control,
+					show = function(env, K) Expire(env); if c.shows and K.Store.Module(MODULE).crestEmber ~= false then Lit(env) end end,
 				keys = Without(c.shows and ACTING or HIDDEN, c.skip),
 			})) do
 				for _, verdict in ipairs(result.rows) do
