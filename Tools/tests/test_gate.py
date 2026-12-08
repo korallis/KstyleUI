@@ -8,10 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "Tools" / "regression"))
+from Tools.tests.subprocess_budget import runner_environment
 
-import runner_platform
+REPO = Path(__file__).resolve().parents[2]
 
 SUPPRESSIONS = REPO / "scripts" / "check-suppressions.sh"
 GATE = REPO / "scripts" / "gate.sh"
@@ -174,8 +173,8 @@ class GateTest(unittest.TestCase):
                 (root / "scripts/check-suppressions.sh").write_text("#!/usr/bin/env bash\n" + stubs["scripts/check-suppressions.sh"] + "# edited\n",
                                                                     encoding="utf-8", newline="\n")
             commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
-            env = {key: value for key, value in os.environ.items()
-                   if key not in ("KSTYLEUI_FULL", "KSTYLEUI_RELEASE", "GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE", "PR_LABELS")}
+            env = {key: value for key, value in runner_environment().items()
+                   if key not in ("GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE", "PR_LABELS")}
             env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"], LUA="luajit", GATE_FAIL=failing, GATE_DURING=during, **pr)
             result = subprocess.run(["bash", "scripts/gate.sh", *args], cwd=root, env=env, capture_output=True, text=True)
             logged = root / "gate.log"
@@ -263,7 +262,7 @@ class GateTest(unittest.TestCase):
     def fixture_gate(self, args, runners, **settings):
         """Run the real gate.sh and run-all.sh with args in a fresh repository. runners maps a path to the text of the Lua
         runner, the Python suite and what they load; luacheck, pre-commit and the lint scripts are stand-ins that pass.
-        The machine's counts are left out of the environment, and settings are added to it."""
+        The host's CI and runner settings are left out of the environment, and settings are added to it."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "bin").mkdir()
@@ -285,9 +284,8 @@ class GateTest(unittest.TestCase):
             git(root, "add", "-A")
             git(root, "commit", "-q", "-m", "fixture")
             git(root, "update-ref", "refs/remotes/origin/staging", "HEAD")
-            env = {key: value for key, value in os.environ.items()
-                   if key not in ("KSTYLEUI_FULL", "KSTYLEUI_RELEASE", "GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE",
-                                  "PR_LABELS", "KSTYLEUI_GATE_CONFIG", *runner_platform.GATE_MINIMUM)}
+            env = {key: value for key, value in runner_environment().items()
+                   if key not in ("GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE", "PR_LABELS")}
             env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"], KSTYLEUI_SLOT_DIR=str(root / "slots"), **settings)
             result = subprocess.run(["bash", "scripts/gate.sh", *args], cwd=root, env=env, capture_output=True, text=True)
             return result.returncode, result.stdout + result.stderr
@@ -310,6 +308,39 @@ class GateTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("gate FAILED: python suite", out)
 
+    def test_the_gate_fails_when_git_cannot_read_the_working_copy_as_it_starts_or_ends(self):
+        # Intent: DC-20261207-18, Codex r4: the gate ignored git's exit codes, so a corrupt index read as a clean working
+        # copy and a refused rev-parse as an empty commit, and the gate passed on a tree it could not name. The git
+        # stand-in refuses rev-parse while the file REFUSE_REV_PARSE names exists, and passes everything else to git.
+        git_stand_in = ('#!/usr/bin/env bash\n'
+                        'if [ "$1" = rev-parse ] && [ -e "${REFUSE_REV_PARSE:-}" ]; then echo "fatal: refused" >&2; exit 128; fi\n'
+                        'PATH=${PATH#*:} exec git "$@"\n')
+        with tempfile.TemporaryDirectory() as folder:
+            corrupt, refused, later = Path(folder, "index"), Path(folder, "refused"), Path(folder, "refused-later")
+            corrupt.write_bytes(b"not an index\n")
+            refused.touch()
+            for case, settings, mid_run, failed in (
+                    ("control", {}, "", None),
+                    ("corrupt index", {"GIT_INDEX_FILE": str(corrupt)}, "", "before any test"),
+                    ("rev-parse refused", {"REFUSE_REV_PARSE": str(refused)}, "", "before any test"),
+                    ("index corrupted during the run", {}, 'Path(".git/index").write_bytes(b"not an index\\n")', "after the tests"),
+                    ("rev-parse refused during the run", {"REFUSE_REV_PARSE": str(later)},
+                     'Path(os.environ["REFUSE_REV_PARSE"]).touch()', "after the tests")):
+                with self.subTest(case=case):
+                    code, out = self.fixture_gate(["lua"], {
+                        "bin/git": git_stand_in,
+                        "Tools/regression/run_all.py": "import os\nfrom pathlib import Path\nprint('lua runner stand-in')\n"
+                                                       + mid_run + "\n"}, **settings)
+                    if failed is None:
+                        self.assertEqual(code, 0, out)
+                        self.assertIn("gate passed (lua) at ", out)
+                        continue
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("gate FAILED: git cannot read the working copy {0}, so the gate cannot say what it checked"
+                                  .format(failed), out)
+                    self.assertNotIn("gate passed", out)
+                    self.assertEqual("lua runner stand-in" in out, failed == "after the tests", "it fails before any test")
+
     def test_the_gate_fails_before_any_test_when_a_gate_config_it_was_given_cannot_be_read(self):
         # Intent: DC-20261207-18, Codex r3: a named gate config that could not be opened was reported, yet the gate still
         # passed at this machine's default counts, so a caller reading only the exit code took it for a pass.
@@ -320,7 +351,7 @@ class GateTest(unittest.TestCase):
                         "Tools/tests/test_x.py": "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n"})
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder, "gate.env")
-            config.write_text("KSTYLEUI_SLOTS=1\nKSTYLEUI_PY_JOBS=1\n", encoding="utf-8")
+            config.write_text("KSTYLEUI_SLOTS=1\nKSTYLEUI_PY_JOBS=1\n", encoding="utf-8", newline="\n")
             for args in (["lua", "test-x.lua"], ["python"]):
                 with self.subTest(args=args, control=True):
                     code, out = self.fixture_gate(args, runners, KSTYLEUI_GATE_CONFIG=str(config), LUA=sys.executable)

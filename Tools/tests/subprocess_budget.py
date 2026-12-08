@@ -1,4 +1,5 @@
-"""Captured test commands with child CPU accounting and a separate hang guard."""
+"""Captured test commands with child CPU accounting and a separate hang guard, and the environment for a runner a test
+starts."""
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +9,18 @@ import threading
 import time
 
 from Tools.regression import runner_platform
+
+RUNNER_SETTINGS = ("CI", "RUNNER_ENVIRONMENT", "GITHUB_ACTIONS", "KSTYLEUI_RELEASE", "KSTYLEUI_FULL", *runner_platform.GATE_MINIMUM)
+
+
+def runner_environment(**settings):
+    """Return this process's environment for a runner a test starts, with settings added. It leaves out what tells a
+    runner it is in CI or sets its width, which the host's shell or CI job may set, and names no gate config, so a test
+    gets the same runner on a developer's machine and on every CI runner."""
+    environment = {key: value for key, value in os.environ.items() if key not in RUNNER_SETTINGS}
+    environment["KSTYLEUI_GATE_CONFIG"] = os.devnull
+    environment.update(settings)
+    return environment
 
 
 def hang_limit(cpu_budget):

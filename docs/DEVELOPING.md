@@ -98,7 +98,7 @@ Run `bash scripts/gate.sh` once before you push. GitHub then runs the checks on 
   ```
 
 - **What merges wait for.** `checks` passes only when every job the change needs passed: lint, the Python tests and the package build always, the Lua shards when a changed file can reach a Lua test, and the Windows jobs when the gate or the Lua runner changed. `pr-rules` checks the title, changelog line and release markers again whenever they change. A pull request is ready to merge when both passed on its newest commit. The `Require checks on staging` ruleset makes both required statuses on `staging`, so GitHub holds a merge into `staging` until they pass; the repository's admin role can bypass it, as it can the older rules on `main` and `staging`. `gh pr checks <number>` lists them. A pull request from a fork runs the same workflows with a read-only token.
-- **The pass line.** A pass ends `gate passed (<group>) at <commit>` only when the working copy was clean and on that commit from the start of the run to its end; otherwise the last line says what changed and names no commit.
+- **The pass line.** A pass ends `gate passed (<group>) at <commit>` only when the working copy was clean and on that commit from the start of the run to its end; otherwise the last line says what changed and names no commit. When git cannot read the working copy at the start or the end, the gate fails and says so.
 - **Tools.** The gate needs Lua 5.1.5, `luacheck` 1.2.0, `pre-commit` 4.7.0 and Python 3; the lint group fails on any other `luacheck` or `pre-commit` version. Budgets: instruction-count, allocation, memory (4096 MB) and hang limits fail on every computer; a file over its CPU-time limit prints a warning, and no machine enforces CPU time.
 
 ### What Actions runs

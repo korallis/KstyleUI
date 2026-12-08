@@ -272,18 +272,23 @@ def default_slots():
     return max(2, min(cpus - cpus // 4, fits))
 
 
-def slot_count(settings):
-    """KSTYLEUI_SLOTS from this run's GateSettings, else default_slots(); 0 turns the worker slots off."""
-    return settings.get("KSTYLEUI_SLOTS", default_slots())
+def slot_limit(settings):
+    """Return (count, None) when this run shares the machine's worker slots, else (None, why they are off). They are
+    off in CI, except on a self-hosted runner, without reading KSTYLEUI_SLOTS, and off when it is 0. The count is
+    KSTYLEUI_SLOTS from this run's GateSettings, else default_slots(). The slot lock and the run's width both ask this."""
+    if os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted":
+        return None, "worker slots: off in CI"
+    count = settings.get("KSTYLEUI_SLOTS", default_slots())
+    if count <= 0:
+        return None, "worker slots: off (KSTYLEUI_SLOTS=0)"
+    return count, None
 
 
 def make_slots(settings):
     """Return the Slots for this run, or (None, why) when the limit is off or its folder cannot be made."""
-    if os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted":
-        return None, "worker slots: off in CI"
-    count = slot_count(settings)
-    if count <= 0:
-        return None, "worker slots: off (KSTYLEUI_SLOTS=0)"
+    count, off = slot_limit(settings)
+    if count is None:
+        return None, off
     folder = Path(os.environ.get("KSTYLEUI_SLOT_DIR") or Path.home() / ".cache" / "kstyleui")
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -517,15 +522,17 @@ def locale_check(changes):
 
 
 def jobs_for(args, settings):
+    """Return how many test files run at once: 1 with --margins, else JOBS, else the worker slot count when the slots
+    apply, else every CPU on a GitHub-hosted runner and default_slots() anywhere else."""
     if args.margins:
         return 1
     explicit = settings.get("JOBS")
     if explicit is not None:
         return explicit
-    if runner_platform.hosted():
-        return os.cpu_count() or 2
-    count = slot_count(settings)
-    return count if count > 0 else default_slots()
+    count, _ = slot_limit(settings)
+    if count is not None:
+        return count
+    return (os.cpu_count() or 2) if runner_platform.hosted() else default_slots()
 
 
 def main(argv):

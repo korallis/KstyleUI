@@ -8,7 +8,8 @@
 # a GitHub-hosted runner; KSTYLEUI_PY_JOBS sets it), leaving out a tool's own tests when the tool is unchanged against
 # the base (Tools/tests/run_suite.py). all runs lint, lua and python.
 # release is all with every Lua and Python test file and LUA cleared, so run-all.sh picks its usual interpreter; the nightly workflow runs the same.
-# A pass ends "gate passed (<group>) at <commit>" only when the working copy was clean and on that commit from start to end.
+# A pass ends "gate passed (<group>) at <commit>" only when the working copy was clean and on that commit from start to end;
+# the gate fails when git cannot read the working copy as it starts or ends.
 # Environment: GATE_BASE is the base ref (default origin/staging); KSTYLEUI_PYTHON is the interpreter.
 set -uo pipefail
 
@@ -56,8 +57,14 @@ tool_version() {
 	return 1
 }
 
-start_commit=$(git rev-parse HEAD)
-start_status=$(git status --porcelain)
+git_failed() {
+	echo "gate FAILED: git cannot read the working copy $1, so the gate cannot say what it checked" >&2
+	exit 1
+}
+
+if ! start_commit=$(git rev-parse HEAD) || ! start_status=$(git status --porcelain); then
+	git_failed "before any test"
+fi
 
 if [ "$group" = fast ] || [ "$group" = lint ] || [ "$group" = all ]; then
 	step "luacheck is 1.2.0" tool_version luacheck "Luacheck: 1.2.0"
@@ -91,8 +98,10 @@ if [ ${#failed[@]} -gt 0 ]; then
 	echo "gate FAILED: ${failed[*]}" >&2
 	exit 1
 fi
-end_commit=$(git rev-parse HEAD)
-if [ -n "$start_status" ] || [ -n "$(git status --porcelain)" ]; then
+if ! end_commit=$(git rev-parse HEAD) || ! end_status=$(git status --porcelain); then
+	git_failed "after the tests"
+fi
+if [ -n "$start_status" ] || [ -n "$end_status" ]; then
 	echo "gate passed ($label) with uncommitted changes: commit them and run again before you push"
 elif [ "$end_commit" != "$start_commit" ]; then
 	echo "gate passed ($label) on a working copy that moved from $start_commit to $end_commit during the run: run again on the new commit"

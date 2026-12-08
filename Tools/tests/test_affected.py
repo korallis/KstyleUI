@@ -13,6 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from Tools.tests.subprocess_budget import runner_environment
+
 REGRESSION = Path(__file__).resolve().parents[1] / "regression"
 sys.path.insert(0, str(REGRESSION))
 import affected  # noqa: E402
@@ -591,10 +593,8 @@ class RunAllAffectedTest(GitRepoCase):
         self.cache = self.repo / "cache.json"
 
     def affected(self, base="HEAD", jobs="2", verify=None, traced=None, **settings):
-        full = dict(os.environ, LUA=lua(), JOBS=jobs, KSTYLEUI_DEPS_CACHE=str(self.cache), KSTYLEUI_SLOTS="0",
-                    KSTYLEUI_GATE_CONFIG=os.devnull)
-        full.update(settings)
-        full.pop("CI", None)
+        full = runner_environment(**{"LUA": lua(), "JOBS": jobs, "KSTYLEUI_DEPS_CACHE": str(self.cache), "KSTYLEUI_SLOTS": "0",
+                                     **settings})
         full.pop("KSTYLEUI_DEPS_VERIFY", None)
         full.pop("KSTYLEUI_DEPS_TRACED", None)
         if verify:
@@ -736,8 +736,8 @@ class RunAllAffectedTest(GitRepoCase):
         import run_all
         shared = tempfile.TemporaryDirectory()
         self.addCleanup(shared.cleanup)
-        environment = {key: value for key, value in os.environ.items() if key not in ("CI", "KSTYLEUI_DEPS_CACHE")}
-        environment.update(GIT_ENV, LUA=lua(), JOBS="2", KSTYLEUI_SLOTS="0", XDG_CACHE_HOME=shared.name)
+        environment = runner_environment(**GIT_ENV, LUA=lua(), JOBS="2", KSTYLEUI_SLOTS="0", XDG_CACHE_HOME=shared.name)
+        environment.pop("KSTYLEUI_DEPS_CACHE", None)
         output, start = io.StringIO(), os.getcwd()
         with mock.patch.dict(os.environ, environment, clear=True):
             os.chdir(self.repo)
@@ -778,7 +778,7 @@ class RunAllAffectedTest(GitRepoCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         config = Path(folder.name, "gate.env")
-        config.write_text("export KSTYLEUI_SLOTS=7\n", encoding="utf-8")
+        config.write_bytes(b"export KSTYLEUI_SLOTS=7\n")
         slots = str(Path(folder.name, "slots"))
         for environment, width in (({"KSTYLEUI_SLOTS": "40"}, 40), ({"KSTYLEUI_SLOTS": "", "KSTYLEUI_GATE_CONFIG": str(config)}, 7)):
             with self.subTest(environment=environment):

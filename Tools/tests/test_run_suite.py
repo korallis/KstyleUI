@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import run_suite
+from Tools.tests.subprocess_budget import runner_environment
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -122,11 +123,8 @@ class RunTest(unittest.TestCase):
             git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
             for command in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "tests"]):
                 subprocess.run(git + command, cwd=tmp, check=True, capture_output=True)
-            environment = {key: value for key, value in os.environ.items() if key not in run_suite.runner_platform.GATE_MINIMUM}
-            environment.update(KSTYLEUI_GATE_CONFIG=os.devnull)
-            environment.update(env)
             return subprocess.run([sys.executable, str(HERE / "run_suite.py"), *args, "--dir", tmp], cwd=tmp,
-                                  env=environment, capture_output=True, text=True)
+                                  env=runner_environment(**env), capture_output=True, text=True)
 
     def test_a_failing_file_is_shown_and_fails_the_run_while_the_others_still_run(self):
         result = self.run_suite({
@@ -143,11 +141,14 @@ class RunTest(unittest.TestCase):
 
     def test_the_width_comes_from_the_environment_then_the_gate_config_then_half_the_cpus(self):
         # Intent: DC-20261207-18, an agent whose shell predates an exported KSTYLEUI_PY_JOBS still reads the machine's file.
+        # Codex r4: the default width was worked out in this process, which on a GitHub-hosted runner is every CPU.
         files = {"test_one.py": "    def test_a(self):\n        pass\n"}
+        with mock.patch.dict(os.environ, runner_environment(), clear=True):
+            default = run_suite.default_jobs()
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder, "gate.env")
-            config.write_text("export KSTYLEUI_PY_JOBS=5\n", encoding="utf-8")
-            for environment, width in (({"KSTYLEUI_PY_JOBS": "3"}, 3), ({"KSTYLEUI_PY_JOBS": ""}, run_suite.default_jobs()),
+            config.write_bytes(b"export KSTYLEUI_PY_JOBS=5\n")
+            for environment, width in (({"KSTYLEUI_PY_JOBS": "3"}, 3), ({"KSTYLEUI_PY_JOBS": ""}, default),
                                        ({"KSTYLEUI_PY_JOBS": "", "KSTYLEUI_GATE_CONFIG": str(config)}, 5),
                                        ({"KSTYLEUI_PY_JOBS": "3", "KSTYLEUI_GATE_CONFIG": str(config)}, 3)):
                 with self.subTest(environment=environment):
@@ -157,7 +158,8 @@ class RunTest(unittest.TestCase):
 
     def test_the_suite_stops_before_any_file_on_a_config_it_cannot_read_and_ignores_the_lua_runners_counts(self):
         # Intent: DC-20261207-18, Codex r3: a named gate config that could not be opened left the suite passing at its
-        # default width, and JOBS=auto, a count only the Lua runner reads, stopped the suite with a traceback.
+        # default width, and JOBS=auto, a count only the Lua runner reads, stopped the suite with a traceback. FAIL #4:
+        # that config stopped the suite even when the environment set its width, so the suite never needed the file.
         files = {"test_one.py": "    def test_a(self):\n        self.fail('ran')\n"}
         with tempfile.TemporaryDirectory() as folder:
             for environment, code, shown in (({"KSTYLEUI_GATE_CONFIG": folder}, 2, "FAIL gate config {0}: cannot read it (".format(folder)),
@@ -167,6 +169,10 @@ class RunTest(unittest.TestCase):
                     self.assertEqual(result.returncode, code, result.stdout + result.stderr)
                     self.assertIn(shown, result.stdout)
                     self.assertNotIn("test_one.py", result.stdout + result.stderr, "no test file started")
+            result = self.run_suite({"test_one.py": "    def test_a(self):\n        pass\n"}, KSTYLEUI_GATE_CONFIG=folder,
+                                    KSTYLEUI_PY_JOBS="1")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("1 of 1 test files, 1 at a time", result.stdout)
         result = self.run_suite({"test_one.py": "    def test_a(self):\n        pass\n"}, JOBS="auto", KSTYLEUI_SLOTS="auto")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -178,7 +184,7 @@ class RunTest(unittest.TestCase):
             configs = {"secret.env": "API_TOKEN=synthetic-s3cr3t\nKSTYLEUI_PY_JOBS=s3cr3t\n", "bom-bad.env": "\ufeffKSTYLEUI_PY_JOBS=0\n",
                        "bom.env": "\ufeffKSTYLEUI_PY_JOBS=1\n", "bad.env": "KSTYLEUI_PY_JOBS=auto\n"}
             for name, text in configs.items():
-                Path(folder, name).write_text(text, encoding="utf-8")
+                Path(folder, name).write_bytes(text.encode("utf-8"))
             for case, name, environment, code, shown in (
                     ("a secret beside a bad count", "secret.env", {}, 2, " line 2: KSTYLEUI_PY_JOBS is not set to a whole number"),
                     ("a bad count after a byte order mark", "bom-bad.env", {}, 2, " line 1: KSTYLEUI_PY_JOBS is under its minimum of 1"),
