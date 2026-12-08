@@ -265,14 +265,15 @@ local function Debuffed(env)
 end
 
 -- RowOrder(env) -> one line per member: the order of the debuff row's groups that show, by the layout index the engine
--- lays them out by (AuraContainer flow layout); the stub keeps the index on the group, not as frame points.
+-- lays them out by (AuraContainer flow layout); the stub keeps the index on the group, not as frame points. A group
+-- shows only while enabled: the engine draws none of a disabled group's auras, whatever its layout.
 local function RowOrder(env)
 	local out = {}
 	for _, f in ipairs(Frames(env)) do
 		local container, shown = f.auras, {}
 		for _, key in ipairs(DEBUFF_GROUPS) do
 			local group = container and container._groups[key]
-			if group and #group.active > 0 then shown[#shown + 1] = group end
+			if group and group.enabled and #group.active > 0 then shown[#shown + 1] = group end
 		end
 		table.sort(shown, function(a, b) return (a.layout and a.layout.layoutIndex or 0) < (b.layout and b.layout.layoutIndex or 0) end)
 		local keys = {}
@@ -286,15 +287,14 @@ local function IsPlace(key)
 	return key:find("^auras%.priority%d$") ~= nil
 end
 
--- Priority(style, kind): the four debuff priority places on party or raid frames, with debuffs of every kind up. Every
--- other kind a player picks at a place must reorder the row: the four places list four kinds, so a pick is never a
--- repeat that changes nothing. The glow on boss and important debuffs is the control.
-function E.Priority(style, kind)
+-- PrioritySpec(style, kind, own) -> the spec Priority judges, loading own as the saved group frame settings.
+local function PrioritySpec(style, kind, own)
 	local raid = kind == "raid"
-	return Judge({
+	return {
+		module = E.MODULE, resolved = true,
 		label = (raid and "raid of 10" or "party") .. ", debuffs of every kind, under " .. style,
 		boot = raid and E.Boot("raid", E.Raid(10)) or E.Boot("party", E.Party()),
-		profile = E.Profile(style), show = Debuffed, observe = RowOrder,
+		profile = E.Profile(style, own), show = Debuffed, observe = RowOrder,
 		control = "auras.glow", keys = E.Keys("auras.priority", 1, 4),
 		values = function(row, current, key)
 			if IsPlace(key) then return {} end
@@ -303,7 +303,23 @@ function E.Priority(style, kind)
 		extra = function(key, row, current)
 			if IsPlace(key) then return Effect.Values(row, current) end
 		end,
-	})
+	}
+end
+
+-- Priority(style, kind): the four debuff priority places on party or raid frames, with debuffs of every kind up. Every
+-- other kind a player picks at a place must reorder the row: the four places list four kinds, so a pick is never a
+-- repeat that changes nothing. The glow on boss and important debuffs is the control.
+function E.Priority(style, kind)
+	return Effect.Judge(PrioritySpec(style, kind))
+end
+
+-- PriorityIconsOff(style, kind) -> results: the same with Debuff icons off. The glow still marks boss and important
+-- debuffs, but no debuff row is drawn for the places to order, so each place must not take input and must change
+-- nothing (Codex round 2 #10 to #13).
+function E.PriorityIconsOff(style, kind)
+	local spec = PrioritySpec(style, kind, { auras = { enabled = false } })
+	spec.label = spec.label .. ", Debuff icons off"
+	return Effect.Exact(spec)
 end
 
 local BLESSINGS = { [19740] = "Blessing of Might", [25782] = "Greater Blessing of Might", [19742] = "Blessing of Wisdom",

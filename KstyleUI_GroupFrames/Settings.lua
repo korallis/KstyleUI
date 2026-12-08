@@ -766,7 +766,8 @@ function Settings.Schema(includeText)
 		schema[#schema].showWhen = Is("auras.dispelHighlight", true)
 		add({ type = "header", label = L["Debuff priority"] })
 		for i = 1, #PRIORITY do
-			add(Dropdown("auras.priority" .. i, L["Priority"] .. " " .. i, L["Which debuffs take this place in the row; a repeat counts once."], PRIORITY))
+			add(Dropdown("auras.priority" .. i, L["Priority"] .. " " .. i, L["Which debuffs take this place in the row; a repeat counts once."], PRIORITY,
+				{ disableWhen = Is("auras.enabled", false) }))
 		end
 		add(Toggle("auras.glow", L["Glow on boss and important debuffs"], L["A red glow around a member with a boss or important debuff."]))
 		add({ type = "header", label = L["Indicators"] })
