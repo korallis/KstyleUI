@@ -544,6 +544,35 @@ do
 		assert(look(win2) == BUILT_IN, "a fresh browse in " .. fresh[1] .. " shows the same, got " .. look(win2))
 		clean(env2, K2)
 	end
+	-- The character's own scan decides nothing: their items sort by the categories in force as they are viewed, as the
+	-- live bags sort, whatever layout their bags were in when they were saved, and a rule edited since moves them as
+	-- it moves the live items (round 5).
+	local C = dofile("Tools/regression/core_env.lua")
+	local function login(player, saved)
+		local game, core, ns = B.New({ player = player, saved = saved, bags = { [0] = { size = 2, items = { Item("potion"), Item("cloth") } } } })
+		game.ToggleAllBags()
+		game.RunTimers()
+		return game, core, ns.Inventory.window
+	end
+	for _, scanned in ipairs({ "grid", "categories" }) do
+		local first, core = login("Sample", { version = 51, profiles = { Default = { Bags = {
+			enabled = true, compactBags = true, layout = scanned, custom1 = { name = "Stash", rule = "potion" },
+		} } } })
+		local key = core.Store.CharacterKey()
+		clean(first, core)
+		local viewer, K3, win3 = login("Viewer", C.DeepCopy(first.KstyleUIDB))
+		write(viewer, K3, "layout", "categories")
+		assert(win3.picker:SetValue(key), "the picker offers the saved character")
+		viewer.RunTimers()
+		assert(look(win3) == "STASH=118 TRADE GOODS=4306 BANK=", "saved in " .. scanned .. " and viewed in sections, the potion is in Stash, got " .. look(win3))
+		write(viewer, K3, "custom1.rule", "cloth")
+		assert(look(win3) == "STASH=4306 CONSUMABLES=118 BANK=", "with the rule moved to cloth, the saved view follows it, got " .. look(win3))
+		assert(win3.picker:SetValue(K3.Store.CharacterKey()))
+		viewer.RunTimers()
+		local stash = win3.sections[1].groups.custom1
+		assert(#stash.order == 1 and stash.order[1].record.name == "Silk Cloth", "as the live Stash does")
+		clean(viewer, K3)
+	end
 end
 
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
