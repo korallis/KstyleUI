@@ -286,17 +286,18 @@ local function LayoutLine(cb, width, height, column)
 	bar:SetTrackBacking(true)
 end
 
-local function CaptionIcon(scaled, base, own)
-	return Widgets.Snap(scaled, own > 0 and math.min(own, base) or base)
-end
-
 local function CaptionRoom(kind, mode, width, height, scaled)
 	local base, own = mode == "inside" and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(kind, "castbarIconSize")
-	local side, gap = CaptionIcon(scaled, base, own), Widgets.Snap(scaled, CAPTION_ICON_GAP)
-	if side + gap < width then
-		return "free", side, gap, base, own
+	local gap, step = Widgets.Snap(scaled, CAPTION_ICON_GAP), Settings.CAST_ICON_STEP
+	local size = math.min(own > 0 and own or base, base, math.ceil((width - gap) / step) * step)
+	while size >= step do
+		local side = Widgets.Snap(scaled, size)
+		if side + gap < width then
+			return "free", side, gap, base
+		end
+		size = size - step
 	end
-	return CaptionIcon(scaled, base, Settings.CAST_ICON_STEP) + gap < width and "sized"
+	return false
 end
 
 function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
@@ -318,10 +319,10 @@ local function LayoutCaption(cb, width, height)
 	local above, inside = mode == "above", mode == "inside"
 	cb.geometry = { caption = mode }
 	local lead = 0
-	local iconRoom, side, iconGap, base, own = CaptionRoom(cb.kind, mode, width, height, frame)
+	local iconRoom, side, iconGap, base = CaptionRoom(cb.kind, mode, width, height, frame)
 	if Settings.Value(cb.kind, "castbarIcon") and iconRoom == "free" then
 		lead = side + iconGap
-		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = own > 0 and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
+		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = side < base and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
 		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))
 		cb.iconChrome:Restyle()
 		local inset = Widgets.Border(cb.frame)
