@@ -81,10 +81,10 @@ end
 -- holds both. The game shows only the last, so a line reads the resolved text and font instead of these fields.
 local RESOLVED = { Text = true, FormattedText = true, Font = true, FontObject = true }
 
-local function StateText(env, state, labels, skip)
+local function StateText(env, state, labels, skip, keep)
 	local fields = {}
 	for field in pairs(state) do
-		if not (skip and skip[field]) then fields[#fields + 1] = field end
+		if not (skip and skip[field]) and (not keep or keep[field]) then fields[#fields + 1] = field end
 	end
 	sort(fields)
 	local parts = {}
@@ -123,10 +123,10 @@ end
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
 --   empty bars: a status bar the addon made paints nothing, and its fill texture draws nothing, unless it has a bar
---     texture and its value is above its minimum (a secret value reads as filled); any status bar's own state (its
---     value, range, fill colour, orientation and fill style) counts only while its fill texture draws by the one
---     predicate, so a transparent fill carries nothing into the snapshot, while its other regions, such as a backing,
---     still draw by the region rules and keep the bar's size and place;
+--     texture and its value is above its minimum (a secret value reads as filled); while a status bar's fill texture
+--     draws nothing by the one predicate, its line keeps only its size, place, alpha, animations and the setter state
+--     that changes how its other regions draw (BACKING_STATE), so no fill field, its timer included, reaches the
+--     snapshot, while its other regions, such as a backing, still draw by the region rules;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
 --     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
 --     secret alpha, size or file reads as drawn;
@@ -161,13 +161,12 @@ local DRAWN_TEXT = {}
 for field in pairs(RESOLVED) do DRAWN_TEXT[field] = true end
 for field in pairs(ALPHA_SETTERS) do DRAWN_TEXT[field] = true end
 
--- A status bar's setters that only shape its fill: while the fill draws nothing they draw nothing either, so a bar's
--- line leaves them out then (see Line's dark), and the bar keeps only what its other regions draw.
-local DARK_FILL = { Value = true, MinMaxValues = true, StatusBarColor = true, Orientation = true, ReverseFill = true,
-	FillStyle = true, RotatesTexture = true, StatusBarDesaturated = true, StatusBarDesaturation = true, ColorFill = true }
-local DARK_FILL_ALPHA = {}
-for field in pairs(DARK_FILL) do DARK_FILL_ALPHA[field] = true end
-for field in pairs(ALPHA_SETTERS) do DARK_FILL_ALPHA[field] = true end
+-- BACKING_STATE: the only setter state a status bar's line keeps while its fill draws nothing (see Line's dark): what
+-- changes how its other regions, such as a backing, draw, which is their stacking, clipping and the parent alpha and
+-- scale they take. Every other field shapes only the fill (its value, range, colour, orientation, timer, and any field
+-- a stub records later), so none reaches the snapshot then. Its size, place, alpha and animations stay on the line.
+local BACKING_STATE = { FrameLevel = true, FrameStrata = true, ClipsChildren = true, IgnoreParentAlpha = true,
+	IgnoreParentScale = true }
 
 local function Anchor(point)
 	if type(point[2]) == "number" then
@@ -337,7 +336,6 @@ local function Line(env, object, labels, place, dark)
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
 	local text = object._type == "FontString"
 	local skip = text and (resolved and DRAWN_TEXT or RESOLVED) or resolved and ALPHA_SETTERS or nil
-	if dark then skip = resolved and DARK_FILL_ALPHA or DARK_FILL end
 	local alpha = rawget(object, "_alpha")
 	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
 	if resolved and alpha == nil then alpha = 1 end
@@ -353,7 +351,7 @@ local function Line(env, object, labels, place, dark)
 	if place then return concat({ "places", label, scale, size, anchors }, " ") end
 	local parts = {
 		label, scale, size, "alpha=" .. Value(env, alpha, labels, 1), anchors,
-		"state=" .. StateText(env, object._state, labels, skip),
+		"state=" .. StateText(env, object._state, labels, skip, dark and BACKING_STATE or nil),
 	}
 	if text then
 		parts[#parts + 1] = "text=" .. Value(env, rawget(object, "_lastText"), labels, 1)
