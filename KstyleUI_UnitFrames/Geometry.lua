@@ -933,32 +933,46 @@ local NEIGHBOURS = { { "name", "name" }, { "healthText", "health" }, { "healthSu
 
 local function ClearOfTexts(out, s, scale, height, box)
 	local _, _, size = NumberWidths(s, scale)
-	local slack, near = SNAP_SLACK * (s.pixel or 1), {}
+	local slack, shown, all = SNAP_SLACK * (s.pixel or 1), {}, {}
 	for _, neighbour in ipairs(NEIGHBOURS) do
 		local r, element = out[neighbour[1]], neighbour[2]
 		if r and r.w > 0 and r.h > 0 and r.x < box.x + box.w and box.x < r.x + r.w then
-			near[#near + 1] = { mid = r.y + r.h / 2, reach = GLYPH_SHARE / 2 * (size + DrawnSize(s, element, scale)) }
+			local text = { mid = r.y + r.h / 2, reach = GLYPH_SHARE / 2 * (size + DrawnSize(s, element, scale)) }
+			all[#all + 1] = text
+			if element ~= "cast" then shown[#shown + 1] = text end
 		end
 	end
-	local lane = s.castLane
+	local lane, bottom = s.castLane, height
 	if lane then
-		near[#near + 1] = { mid = height + lane.gap + lane.h / 2, reach = GLYPH_SHARE / 2 * (size + DrawnSize(s, "cast", scale)) }
+		bottom = height + lane.gap + lane.h
+		all[#all + 1] = { mid = height + lane.gap + lane.h / 2, reach = GLYPH_SHARE / 2 * (size + DrawnSize(s, "cast", scale)) }
 	end
-	local function Meets(mid)
-		for _, other in ipairs(near) do
-			if math.abs(mid - other.mid) < other.reach + slack - 1e-6 then return true end
+	local band, mid = GLYPH_SHARE / 2 * size, box.y + box.h / 2
+	local function Meets(texts, at)
+		for _, other in ipairs(texts) do
+			if math.abs(at - other.mid) < other.reach + slack - 1e-6 then return true end
 		end
 		return false
 	end
-	local mid = box.y + box.h / 2
-	if not Meets(mid) then return box end
-	local best
-	for _, other in ipairs(near) do
-		for _, candidate in ipairs({ other.mid - other.reach - slack, other.mid + other.reach + slack }) do
-			if not Meets(candidate) and (not best or math.abs(candidate - mid) < math.abs(best - mid)) then best = candidate end
+	local function Nearest(texts, bounded)
+		if not Meets(texts, mid) then return mid end
+		local best
+		local function Try(at)
+			local inside = not bounded or at - band >= -1e-6 and at + band <= bottom + 1e-6
+			if inside and not Meets(texts, at) and (not best or math.abs(at - mid) < math.abs(best - mid)) then best = at end
 		end
+		if bounded then
+			Try(band)
+			Try(bottom - band)
+		end
+		for _, other in ipairs(texts) do
+			Try(other.mid - other.reach - slack)
+			Try(other.mid + other.reach + slack)
+		end
+		return best
 	end
-	box.y = best - box.h / 2
+	local at = Nearest(all, true) or Nearest(shown, true) or Nearest(shown, false) or mid
+	if at ~= mid then box.y = at - box.h / 2 end
 	return box
 end
 
