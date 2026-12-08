@@ -335,6 +335,30 @@ do
 	assert(made == 1, "positive control: the add entry jumped once, from sections; it jumped " .. made .. " times")
 end
 
+-- A category filter names a section of the category view, so leaving that view drops it. An empty category picked in
+-- the list must not leave the grid blank once the layout leaves sections, whatever Empty categories, hidden there,
+-- holds (Codex round 3 #3).
+for _, leave in ipairs({ { "layout", "grid" }, { "compactBags", false } }) do
+	local env, K, ns, win = new({ enabled = true, compactBags = true, sidebar = true, sidebarEmpty = true },
+		{ bags = { [0] = { size = 6, items = { Item("sword"), Item("potion") } } } })
+	local function drawn()
+		local count = 0
+		for id = 1, 2 do
+			local s = slot(ns, 0, id)
+			if s.button:IsVisible() and s.icon:GetTexture() then count = count + 1 end
+		end
+		return count
+	end
+	assert(drawn() == 2, "sections draw both items")
+	click(env, entry(win, K.L["Quest"]))
+	assert(win.only == "quest" and drawn() == 0, "positive control: the empty Quest category shows alone, so no item is drawn")
+	write(env, K, leave[1], leave[2])
+	assert(drawn() == 2, leave[1] .. " leaves sections, so the grid draws both items; it drew " .. drawn() .. " under the filter " .. tostring(win.only))
+	write(env, K, "sidebarEmpty", false)
+	assert(drawn() == 2, "the hidden Empty categories row changes nothing")
+	clean(env, K)
+end
+
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
 do
 	local env, K, ns = new({ enabled = true, sidebar = true }, { bank = { [6] = { size = 4, items = { Item("helm") } }, [7] = { size = 3, items = { Item("potion") } } } })
