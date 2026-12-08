@@ -896,4 +896,26 @@ do
 	check(#menv._errors == 0, "the migration raises no error: " .. tostring(menv._errors[1]))
 end
 
+-- Migration 52 (DC-20261208-3, decisions 15:55, rule 11): it merges field by field into medallions:qol.range, copying only what that entry lacks,
+-- and never the old default place (CENTER, -90, 0), which a named layout captured for a readout the player never moved.
+do
+	local env, K = CoreEnv.New()
+	CoreEnv.Boot(env)
+	local data = {
+		layouts = {
+			Moved = { ["qol.range"] = { anchor = "CENTER", x = -125, y = 85, scale = 1.2 }, ["medallions:qol.range"] = { scale = 1.4 } },
+			Default = { ["qol.range"] = { anchor = "CENTER", x = -90, y = 0, scale = 1.3 } },
+		},
+		account = { namedLayouts = { Mine = { ["qol.range"] = { anchor = "CENTER", x = -90, y = 0 } } } },
+	}
+	K.Store.migrations[52](data)
+	local moved = data.layouts.Moved["medallions:qol.range"]
+	check(moved.anchor == "CENTER" and moved.x == -125 and moved.y == 85, "a Medallions entry holding only a scale takes the moved place")
+	check(moved.scale == 1.4, "and keeps its own scale")
+	local default = data.layouts.Default["medallions:qol.range"]
+	check(default and default.scale == 1.3 and default.anchor == nil and default.x == nil and default.y == nil, "a scale on the old default place carries over without the place")
+	check(data.account.namedLayouts.Mine["medallions:qol.range"] == nil, "a named layout's capture of the old default place adds nothing")
+	check(#env._errors == 0, "the migration raises no error: " .. tostring(env._errors[1]))
+end
+
 print("store ok")

@@ -1176,14 +1176,21 @@ Store.migrations[51] = function(data)
 	end
 end
 
-local RANGE_PLACE = { "anchor", "x", "y", "scale" }
+local RANGE_PLACE, RANGE_DEFAULT = { "anchor", "x", "y", "scale" }, { anchor = "CENTER", x = -90, y = 0 }
 
 local function RangePlace(positions)
 	local entry = type(positions) == "table" and positions["qol.range"]
-	if type(entry) ~= "table" or positions["medallions:qol.range"] ~= nil then return end
-	local copy = {}
-	for _, field in ipairs(RANGE_PLACE) do copy[field] = entry[field] end
-	if next(copy) ~= nil then positions["medallions:qol.range"] = copy end
+	if type(entry) ~= "table" then return end
+	local default = true
+	for field, value in pairs(RANGE_DEFAULT) do
+		local saved = entry[field]
+		if saved ~= nil and not (saved == value or type(saved) == "number" and math.abs(saved - value) < 1e-6) then default = false end
+	end
+	local styled = type(positions["medallions:qol.range"]) == "table" and positions["medallions:qol.range"] or {}
+	for _, field in ipairs(RANGE_PLACE) do
+		if styled[field] == nil and not (default and RANGE_DEFAULT[field] ~= nil) then styled[field] = entry[field] end
+	end
+	if next(styled) ~= nil then positions["medallions:qol.range"] = styled end
 end
 
 Store.migrations[52] = function(data)

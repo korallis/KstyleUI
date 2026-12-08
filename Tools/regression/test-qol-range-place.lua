@@ -128,6 +128,7 @@ do
 		profiles = { Default = { QoL = { enabled = true }, HudStyle = { style = "medallions" }, Layout = { preset = "DPS" } } },
 		layouts = { Default = { ["qol.range"] = { anchor = "CENTER", x = 40, y = -60, scale = 1.2 } } },
 	}
+	saved.account.namedLayouts = { Mine = { ["qol.range"] = { anchor = "CENTER", x = -90, y = 0 } } }
 	local env, K = Suite.New(saved, 1920, 1080)
 	env.RunTimers()
 	px = K.Scale.Pixel(1)
@@ -141,6 +142,12 @@ do
 	Kept("on login")
 	Apply(env, K, "DPS")
 	Kept("after DPS is applied again")
+	-- Rule 11 (adversary 1, named layout): a named layout saved before the change captured the number at its old default; migration 52 leaves that
+	-- default out of the Medallions entry, so applying the named layout puts the number just above the target frame, not near the screen centre.
+	K.Layout.ApplyNamed(K.Store.Account().namedLayouts.Mine)
+	env.RunTimers()
+	local r, t = Rect(K, "qol.range"), Rect(K, "unitframes.target")
+	assert(near(r.l + r.w / 2, t.l + t.w / 2) and near(r.b, t.t + K.Tokens.Size("gapSmall")), string.format("the old named layout applied: the number just above the target, got %.1f, %.1f", r.l + r.w / 2, r.b))
 	Done(env, K, "an old save")
 end
 
