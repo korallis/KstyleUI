@@ -35,7 +35,7 @@ local function Items(win)
 			add("tab", bag, string.format(L["Tab %d"], i), nil, not only and win.onlyBag == bag)
 		end
 	end
-	local groups, categories = {}, false
+	local groups = {}
 	for _, group in pairs(win.listed or {}) do
 		groups[#groups + 1] = group
 		used[group.category or group.key] = true
@@ -43,7 +43,6 @@ local function Items(win)
 	table.sort(groups, List.ByRank)
 	for _, section in ipairs(win.placed) do
 		if win:Grouped(section) then
-			categories = win.view ~= "bags"
 			for _, group in ipairs(groups) do
 				add("only", group.key, group.spec.caption, group.total, only == group.key)
 			end
@@ -51,7 +50,7 @@ local function Items(win)
 			add("only", section.key, section.spec.caption, #section.order, only == section.key)
 		end
 	end
-	if categories and Settings.Get("sidebarEmpty") then
+	if win:ListsEmptyCategories() then
 		for _, category in ipairs(Data.Categories()) do
 			if not used[category.key] then
 				add("only", category.key, category.label, 0, only == category.key)

@@ -83,15 +83,22 @@ end
 
 function Window:Grouped(section)
 	local view = self.view
-	return section.groups ~= nil and view ~= "grid" and (view == "bags" or Settings.Sections())
+	return section.groups ~= nil and (view == "bags" or Settings.CategoryView(view))
+end
+
+function Window:ShowsCategories()
+	return self.sections[1].groups ~= nil and Settings.CategoryView(self.view)
+end
+
+function Window:ListsEmptyCategories()
+	return self:ShowsCategories() and Settings.Get("sidebarEmpty")
 end
 
 function Window:PinState()
-	local main = self.sections[1]
 	if not (self.pinSpec and Settings.Get("pins")) or self.remoteData then
 		return false, false, false
 	end
-	local categories = self:Grouped(main) and self.view ~= "bags"
+	local categories = self:ShowsCategories()
 	local shown = categories or Settings.Get("pinsInGrid")
 	return shown, categories and Settings.Get("pinsOnly"), shown and not categories and Settings.Get("pinsDim")
 end
@@ -417,7 +424,7 @@ function Window:Panels()
 			list[#list + 1] = section
 		end
 	end
-	if only and not listed[only] and not Settings.Get("sidebarEmpty") then
+	if only and not listed[only] and not self:ListsEmptyCategories() then
 		local plain = self.sections[tonumber(only:match("^section(%d+)$") or 0)]
 		if not (plain and #plain.order > 0) then
 			self.only = nil

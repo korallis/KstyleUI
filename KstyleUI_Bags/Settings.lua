@@ -209,6 +209,10 @@ function Settings.Sections(settings)
 	return settings.compactBags == true and settings.layout ~= "grid"
 end
 
+function Settings.CategoryView(view, settings)
+	return view ~= "grid" and view ~= "bags" and Settings.Sections(settings)
+end
+
 function Settings.ReagentApart()
 	if Settings.Sections() then
 		return not Settings.Get("categorizeReagents")
