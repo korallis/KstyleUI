@@ -200,7 +200,7 @@ function Battleground.Flag(e, i, shown, pet)
 end
 
 -- Lock(env, i) and Unlock(env, i): what LockUnitFrame and UnlockUnitFrame do to a carrier Blizzard can or cannot see
--- (Deprecated_ArenaUI.lua:10-23): locked, both bars turn grey and keep that colour through Blizzard's updates.
+-- (Deprecated_ArenaUI.lua:10-24): locked, both bars turn grey and keep that colour through Blizzard's updates.
 function Battleground.Lock(e, i)
 	local was = e._secure
 	e._secure = true

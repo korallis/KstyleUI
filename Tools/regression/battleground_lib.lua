@@ -247,7 +247,7 @@ end
 -- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI writes no field on them but the hooksecurefunc
 -- wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor and SetStatusBarTexture on
 -- the carriers' bars, ProcessWidget on the widget row. lockColor on a carrier's bars is Blizzard's own field
--- (LockUnitFrame, Deprecated_ArenaUI.lua:10-23). The capture bars and their regions count from the end of Blizzard's
+-- (LockUnitFrame and UnlockUnitFrame, Deprecated_ArenaUI.lua:10-24). The capture bars and their regions count from the end of Blizzard's
 -- ProcessWidget that first shows them, before KstyleUI's post-hook runs, and stay counted in the row's pool.
 -- Rebase takes the fields again after the test's own instrumentation (Birg.Protect wraps the protected methods) adds some.
 local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", lockColor = "bar", ProcessWidget = "row" }
