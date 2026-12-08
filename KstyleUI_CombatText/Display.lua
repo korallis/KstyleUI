@@ -23,6 +23,7 @@ local ARC_APEX = 0.45
 local ARC_RISE, ARC_FALL = 0.5, 0.8
 local POP_FROM, CRIT_POP_FROM, POP_TIME = 1.8, 1.35, 0.18
 local POP_DRIFT = 0.3
+local RISE = { arc = { ARC_RISE, -ARC_FALL }, pop = { POP_DRIFT, 0 }, rise = { 1, 0 } }
 local FADE_SHARE = 0.35
 local OFF_FADE = 0.05
 local LEVEL_BOOST = 20
@@ -163,6 +164,17 @@ local function FieldGeometry(emitter, cfg)
 	return down and "TOP" or "BOTTOM", x, start * (down and -1 or 1), distance, width * FIELD_ARC, 1
 end
 
+local function Rise(cfg)
+	local legs = RISE[cfg.style] or RISE.rise
+	local sign = cfg.direction == "down" and -1 or 1
+	return legs[1] * sign, legs[2] * sign
+end
+
+local function Drop(cfg)
+	local first, second = Rise(cfg)
+	return -math.min(0, first, first + second)
+end
+
 local function FrameGeometry(emitter, cfg)
 	local size, sizeScale, travel = cfg.size, 1, cfg.distance
 	if emitter.kind == "group" then
@@ -175,7 +187,7 @@ local function FrameGeometry(emitter, cfg)
 	if cfg.clearLanes and emitter.kind == "unit" and emitter.unit == "target" then
 		point = "TOP"
 		local pop = math.max(POP_FROM, CRIT_POP_FROM, 1)
-		local fall = cfg.style == "arc" and travel * (ARC_FALL - ARC_RISE) or 0
+		local fall = travel * Drop(cfg)
 		y = DEBUFF_LANE[K.HudStyle.Current()] + size * math.max(1, cfg.critScale) * pop / 2 + fall
 	end
 	return point, NextLane(emitter, cfg) * size * FRAME_LANE, y, travel, travel * FRAME_ARC, sizeScale
@@ -192,22 +204,19 @@ local function Animate(number, emitter, cfg, emphasis, per, distance, spread)
 			local side = emitter.side
 			emitter.side = -side
 			local half = spread * 0.5 * side
-			dx1, dy1 = half, distance * ARC_RISE
-			dx2, dy2 = half, -distance * ARC_FALL
+			dx1, dx2 = half, half
 			moveTime = duration * ARC_APEX
 			fallDelay, fallTime = moveTime, duration - moveTime
 		elseif style == "pop" then
-			dy1 = distance * POP_DRIFT
 			from = POP_FROM
-		else
-			dy1 = distance
 		end
+		local first, second = Rise(cfg)
+		dy1, dy2 = distance * first, distance * second
 		if emphasis == "crit" and cfg.critScale > 1 and from < CRIT_POP_FROM then
 			from = CRIT_POP_FROM
 		end
 	end
 	local move, fall, pop, fade = number.move, number.fall, number.pop, number.fade
-	if cfg.direction == "down" then dy1, dy2 = -dy1, -dy2 end
 	move:SetOffset(dx1 * per, dy1 * per)
 	move:SetDuration(moveTime)
 	move:SetSmoothing(MOVE_SMOOTHING)
