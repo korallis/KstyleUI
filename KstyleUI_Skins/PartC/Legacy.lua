@@ -94,14 +94,33 @@ local function Adopt(texture)
 	list[#list + 1] = texture
 end
 
+local function AnchorKey(texture)
+	local count = texture:GetNumPoints()
+	if IsSecret(count) then
+		return false
+	end
+	local values = {}
+	for i = 1, count do
+		local point = { texture:GetPoint(i) }
+		for j = 1, 5 do
+			if IsSecret(point[j]) then
+				return false
+			end
+			values[#values + 1] = tostring(point[j])
+		end
+	end
+	return table.concat(values, " ")
+end
+
 local function Own(root, build, ...)
 	local before = {}
 	for _, texture in ipairs(Textures(root, {})) do
-		before[texture] = true
+		before[texture] = AnchorKey(texture)
 	end
 	build(...)
 	for _, texture in ipairs(Textures(root, {})) do
-		if not before[texture] then
+		local anchors = before[texture]
+		if anchors == nil or anchors ~= AnchorKey(texture) then
 			Adopt(texture)
 		end
 	end
@@ -118,13 +137,26 @@ local function PaintCard(card)
 		end
 		K.Widgets.Tint(state.gem, gemColor)
 	end
+	local gemSize = GEM_UNITS * K.Theme.FontScale() * Style.Setting("text", "size")
+	if state.gemSize ~= gemSize then
+		state.gemSize = gemSize
+		K.Widgets.Size(state.gem, gemSize, gemSize)
+	end
 	if card.Level then
 		Ink(card.Level, earned and "plaqueFill" or "white")
 	end
 	if card.RewardName then
-		Ink(card.RewardName, earned and "textEmphasis" or "labelMuted")
+		Ink(card.RewardName, earned and "textEmphasis" or "muted")
 	end
 end
+
+local function RepaintCards()
+	for card in pairs(cards) do
+		PaintCard(card)
+	end
+end
+
+local restyler = { Restyle = WhileOn(RepaintCards) }
 
 local function SolidPages(frame, panel)
 	if solidPages or not panel then
@@ -152,7 +184,6 @@ local function DressCard(card)
 	state.gem = card:CreateTexture(nil, "ARTWORK")
 	state.gem:SetTexture((Tokens.Texture("diamond")))
 	state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
-	K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
 	cards[card] = state
 	if type(card.Refresh) == "function" then
 		hooksecurefunc(card, "Refresh", RepaintCard)
@@ -206,6 +237,7 @@ local function RewardTrack(page)
 		if type(progress.Init) == "function" then
 			hooksecurefunc(progress, "Init", NewCards)
 		end
+		Style.Track(restyler)
 	end
 end
 

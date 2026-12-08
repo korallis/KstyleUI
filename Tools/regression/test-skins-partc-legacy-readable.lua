@@ -397,7 +397,7 @@ local function SecretColoursCheck()
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 	for _, card in ipairs(cards) do
 		local earned = card.level <= POINTS
-		for _, pair in ipairs({ { card.Level, earned and "plaqueFill" or "white" }, { card.RewardName, earned and "textEmphasis" or "labelMuted" } }) do
+		for _, pair in ipairs({ { card.Level, earned and "plaqueFill" or "white" }, { card.RewardName, earned and "textEmphasis" or "muted" } }) do
 			local r, g, b = pair[1]:GetTextColor()
 			local wr, wg, wb = K.Widgets.Rgba(pair[2])
 			Check(not env.issecretvalue(r) and W.Near(r, wr) and W.Near(g, wg) and W.Near(b, wb), label .. ": the " .. card.level .. " card's text takes " .. pair[2] .. " again")
