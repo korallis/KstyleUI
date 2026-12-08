@@ -1,4 +1,4 @@
--- test-options-preview-module-inputs.lua: a module's preview follows what it draws from outside its own settings (DC-20261207-9). The Cooldowns preview's tray follows the HUD style both ways, as the live tray does; with Glows only in combat its ready and proc glows light as combat starts and go as it ends, with the live tray's and before any timer; the Minimap preview's clock follows the Data bar, which takes the clock while it shows, switched directly and from a search. Each time the preview matches a fresh open of the page.
+-- test-options-preview-module-inputs.lua: a module's preview follows what it draws from outside its own settings (DC-20261207-9). The Cooldowns preview's tray follows the HUD style both ways, as the live tray does; with Glows only in combat its ready and proc glows light as combat starts and go as it ends, with the live tray's and before any timer, whichever of the window's and the preview's combat handlers runs first; the Minimap preview's clock follows the Data bar, which takes the clock while it shows, switched directly and from a search. Each time the preview matches a fresh open of the page.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local O = dofile("Tools/regression/options_env.lua")
 local Load = dofile("Tools/regression/load_files.lua")
@@ -57,14 +57,34 @@ do
 	end
 	local ready, proc = Glows()
 	assert(not ready and not proc, "out of combat the preview shows no glows")
-	for _, combat in ipairs({ true, false, true, false }) do
-		env.SetCombat(combat)
-		ready, proc = Glows()
-		assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light as combat starts" or "go as combat ends") .. ", with the live tray's, before any timer")
-		view.Settle()
-		ready, proc = Glows()
-		assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light on entering" or "go on leaving") .. " combat")
-		Fresh(view, combat and "in combat" or "after combat")
+	-- The client gives each event owner its own frame and promises no order between them, so the second pass fires
+	-- combat to every frame in the reverse order: the preview's handler before the window's.
+	local function CombatListeners()
+		local list = {}
+		for _, f in ipairs(env._frames) do
+			if f._events.PLAYER_REGEN_DISABLED == true then list[#list + 1] = f end
+		end
+		return list
+	end
+	local before = CombatListeners()
+	for pass = 1, 2 do
+		if pass == 2 then
+			local frames, n = env._frames, #env._frames
+			for i = 1, math.floor(n / 2) do frames[i], frames[n - i + 1] = frames[n - i + 1], frames[i] end
+			local after = CombatListeners()
+			assert(#after >= 2 and #after == #before, "positive control: the window and the preview both listen for combat, got " .. #after)
+			for i, f in ipairs(after) do assert(f == before[#before - i + 1], "positive control: the combat listeners fire in the reverse order") end
+		end
+		for _, combat in ipairs({ true, false }) do
+			local label = (pass == 1 and "in creation order" or "in reverse order")
+			env.SetCombat(combat)
+			ready, proc = Glows()
+			assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light as combat starts" or "go as combat ends") .. ", with the live tray's, before any timer, " .. label)
+			view.Settle()
+			ready, proc = Glows()
+			assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light on entering" or "go on leaving") .. " combat, " .. label)
+			Fresh(view, (combat and "in combat, " or "after combat, ") .. label)
+		end
 	end
 	assert(#env._errors == 0 and K.ErrorCount() == 0, "no Lua errors: " .. tostring(env._errors[1]))
 end
