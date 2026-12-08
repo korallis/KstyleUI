@@ -32,6 +32,7 @@ local SHOCK_RUN, SHOCK_SCALE = 0.5, 1.6
 local BURST_RUN, BURST_SHARE = 1.2, 2
 local LEVEL_FLIP = { rows = 4, columns = 4, frames = 16, seconds = 1.2 }
 local PARTICLE_CELLS = { rows = 2, columns = 2, frames = 4 }
+local UNKNOWN_LEVEL = "??"
 
 local FALLBACK = {
 	medHubSocket = "dot", crestBezel = "ringBevel", crestBezelRim = "ring", crestBezelGlyphs = "ring", crestBezelWave = "ring",
@@ -48,6 +49,7 @@ Slab.RING, Slab.MARGIN, Slab.STRATA, Slab.RUNE_TURN = RING, MARGIN, STRATA, RUNE
 
 local state = { combat = false, built = false, class = nil, procs = {}, enabled = false, crest = false, waiting = false }
 local faded = {}
+local shaped = setmetatable({}, { __mode = "k" })
 
 local function IsSecret(v)
 	return ns.IsSecret(v)
@@ -81,12 +83,19 @@ local function Layouts()
 	return K.Setup and K.Setup.Layouts or {}
 end
 
+local function ReadFlat()
+	local look = Layouts().CrestLook
+	state.flat = look ~= nil and look() == "light"
+end
+
 function Slab.Flat()
-	if state.flat == nil or not InCombatLockdown() then
-		local look = Layouts().CrestLook
-		state.flat = look ~= nil and look() == "light"
-	end
+	if state.flat == nil then ReadFlat() end
 	return state.flat
+end
+
+function Slab.SyncFlat()
+	if not InCombatLockdown() then ReadFlat() end
+	return Slab.Flat()
 end
 
 function Slab.Spec()
@@ -164,13 +173,13 @@ function Slab.Texture(name, fallback)
 	return Known(name) or (Tokens.Texture(FALLBACK[fallback or name]))
 end
 
-local function ClassName()
-	return CLASS_NAMES[state.class or ""]
+local function ClassName(class)
+	return CLASS_NAMES[class or state.class or ""]
 end
 
-local function ClassTexture(prefix)
-	local class = ClassName()
-	return class and Known(prefix .. class) or Slab.Texture(prefix)
+local function ClassTexture(prefix, class)
+	local name = ClassName(class)
+	return name and Known(prefix .. name) or Slab.Texture(prefix)
 end
 
 function Slab.LearnClass()
@@ -193,8 +202,8 @@ local function Cells(name, default)
 end
 Slab.Cells = Cells
 
-local function ClassRGB()
-	local file = state.class
+local function ClassRGB(class)
+	local file = class or state.class
 	if not file or IsSecret(file) then
 		return Tokens.Color("text")
 	end
@@ -547,6 +556,7 @@ local function BuildCrest(hub)
 	crest.pulse = Group(crest)
 	Grow(crest.pulse, 1, PULSE_SCALE, PULSE_RUN)
 	Grow(crest.pulse, 1, 1 / PULSE_SCALE, PULSE_RUN, 2)
+	crest:SetVertexColor(CREST_REST, CREST_REST, CREST_REST, 1)
 	hub.crest = crest
 
 	local bloom = Region(hub, "ARTWORK", 1, nil, true)
@@ -839,23 +849,46 @@ function Slab.PaintPlaque(gold)
 	BadgeAlpha(hub)
 end
 
-local function PlayerLevel()
-	local level = type(UnitLevel) == "function" and UnitLevel("player")
+local function Level(unit)
+	local level = type(UnitLevel) == "function" and UnitLevel(unit)
 	if not Plain(level) then
 		return nil
 	end
 	return level
 end
 
-local function PaintLevel(level)
-	level = level or PlayerLevel()
-	Slab.hub.level:SetText(level and tostring(level) or "")
+local function PaintLevel(unit, level)
+	level = level or Level(unit)
+	Slab.hub.level:SetText(level and (level > 0 and tostring(level) or UNKNOWN_LEVEL) or "")
 end
 
-local function Crest()
+local function Following()
+	local crest = K.Store.Defaults("Crest") and K.Store.Module("Crest")
+	return crest ~= nil and crest.face == "target" and not Slab.Flat()
+end
+
+local function Seen()
+	return Slab.CrestVisible() and Slab.hub:IsVisible()
+end
+
+local function Face()
+	if not (Following() and Seen()) then
+		return "player", state.class
+	end
+	local medallions, player = K.Medallions, UnitIsPlayer and UnitIsPlayer("target")
+	if not IsSecret(player) and player == true and medallions and type(medallions.Identity) == "function" then
+		local ok, race, class = pcall(medallions.Identity, "target")
+		if ok and race then
+			return "target", class
+		end
+	end
+	return "player", state.class
+end
+
+local function Crest(unit)
 	local medallions = K.Medallions
 	if medallions and type(medallions.Crest) == "function" then
-		local ok, crest, glow = pcall(medallions.Crest, "player")
+		local ok, crest, glow = pcall(medallions.Crest, unit)
 		if ok and crest and not IsSecret(crest) then
 			return crest, not IsSecret(glow) and glow or nil
 		end
@@ -863,9 +896,32 @@ local function Crest()
 	return Slab.Texture("medCrest"), nil
 end
 
-local function PaintParticles(r, g, b)
-	local path = ClassTexture("medParticle")
-	local cells = ClassName() and Known("medParticle" .. ClassName()) and Cells("medParticle" .. ClassName(), PARTICLE_CELLS)
+local function Wear(region)
+	local shape, path = shaped[region], Slab.hub.crestPath or Slab.Texture("medCrest")
+	if shape.path ~= path then
+		shape.path = path
+		region[shape.method](region, path)
+	end
+end
+
+local function WearOnShow(region)
+	local shape = shaped[region]
+	if not shape.waiting then
+		shape.waiting = true
+		shape.frame:HookScript("OnShow", function()
+			Wear(region)
+		end)
+	end
+end
+
+function Slab.WearCrest(region, method, frame)
+	shaped[region] = { method = method, frame = frame }
+	Wear(region)
+end
+
+local function PaintParticles(r, g, b, class)
+	local path, name = ClassTexture("medParticle", class), ClassName(class)
+	local cells = name and Known("medParticle" .. name) and Cells("medParticle" .. name, PARTICLE_CELLS)
 	if cells then r, g, b = Tokens.Color("white") end
 	local fresh = Slab.hub.particlePath ~= path
 	Slab.hub.particlePath = path
@@ -879,26 +935,48 @@ local function PaintParticles(r, g, b)
 	end
 end
 
-local function Paint()
+local function Paint(unit, class)
 	local hub = Slab.hub
-	local crest, glow = Crest()
+	local crest, glow = Crest(unit)
 	glow = glow or Slab.Texture("glow", "medProc")
-	local r, g, b = ClassRGB()
+	local r, g, b = ClassRGB(class)
 	if hub.crestPath == crest and hub.bloomPath == glow and hub.r == r and hub.g == g and hub.b == b then
 		return
 	end
-	if hub.crestPath ~= crest then hub.crest:SetTexture(crest) end
-	hub.crest:SetVertexColor(CREST_REST, CREST_REST, CREST_REST, 1)
+	local fresh = hub.crestPath ~= crest
+	if fresh then hub.crest:SetTexture(crest) end
 	if hub.bloomPath ~= glow then hub.bloom:SetTexture(glow) end
 	hub.crestPath, hub.bloomPath, hub.r, hub.g, hub.b = crest, glow, r, g, b
-	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.runes, hub.shock, hub.wave, hub.flash }
+	if fresh then
+		for region in pairs(shaped) do
+			if region:IsVisible() then Wear(region) else WearOnShow(region) end
+		end
+	end
+	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.shock, hub.wave, hub.flash }
 	for _, region in ipairs(hub.tinted) do
 		region:SetVertexColor(r, g, b, region:GetAlpha())
 	end
-	for _, sweep in ipairs(Slab.frame.sweeps) do
-		sweep:SetVertexColor(r, g, b, sweep:GetAlpha())
+	if not ns.SlabGlyphs.Tints() then
+		hub.runes:SetVertexColor(r, g, b, hub.runes:GetAlpha())
 	end
-	PaintParticles(r, g, b)
+	local pr, pg, pb = ClassRGB()
+	for _, sweep in ipairs(Slab.frame.sweeps) do
+		sweep:SetVertexColor(pr, pg, pb, sweep:GetAlpha())
+	end
+	PaintParticles(r, g, b, class)
+end
+
+local function Repaint()
+	local unit, class = Face()
+	Paint(unit, class)
+	PaintLevel(unit)
+	Slab.hub.face = unit
+end
+
+local function PaintFace()
+	if Seen() and (Following() or Slab.hub.face == "target") then
+		Repaint()
+	end
 end
 
 local function Motionless()
@@ -986,12 +1064,44 @@ function Slab.NoteProc(b, lit)
 	Wake()
 end
 
+local function OnTarget()
+	Wake()
+	PaintFace()
+end
+
+local function OnRestriction(_, _, phase)
+	local states = Enum and Enum.AddOnRestrictionState
+	if states and Plain(phase) and phase == states.Activating and C_Timer and C_Timer.After then
+		C_Timer.After(0, PaintFace)
+		return
+	end
+	PaintFace()
+end
+
+local function ListenTarget(live)
+	local follow = live and Following() and Seen()
+	local listen = live and K.Events.Register or K.Events.Unregister
+	listen(OWNER, "PLAYER_TARGET_CHANGED", follow and OnTarget or Wake)
+	if follow then
+		K.Events.RegisterUnit(OWNER, "UNIT_LEVEL", PaintFace, "target")
+		K.Events.Register(OWNER, "ADDON_RESTRICTION_STATE_CHANGED", OnRestriction)
+	else
+		K.Events.Unregister(OWNER, "UNIT_LEVEL")
+		K.Events.Unregister(OWNER, "ADDON_RESTRICTION_STATE_CHANGED")
+	end
+end
+
+function Slab.Follow()
+	ListenTarget(Slab.CrestVisible())
+	PaintFace()
+end
+
 function Slab.Relisten()
 	local live = Slab.CrestVisible()
-	local listen = live and K.Events.Register or K.Events.Unregister
-	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
+	ListenTarget(live)
 	if live then
 		Wake()
+		PaintFace()
 	end
 	if state.built then
 		Piece("SlabJewels", "Update")
@@ -1345,7 +1455,7 @@ local SHOWN_PIECES = {
 }
 
 local function HideHub()
-	K.Events.Unregister(OWNER, "PLAYER_TARGET_CHANGED")
+	ListenTarget(false)
 	RailLive(false)
 	if not state.built then
 		Piece("Totems", "Update")
@@ -1397,14 +1507,13 @@ end
 local function Light(cfg, pinned)
 	local hub = Slab.hub
 	RailLive(Slab.RailFree())
-	Paint()
 	SizeCrest(hub)
-	PaintLevel()
 	SizeBadge(hub)
 	if not pinned then
 		Unfaded(hub)
 		hub:Show()
 	end
+	Repaint()
 	Flatten(hub)
 	if K.Effects and K.Effects.Ambient then
 		K.Effects.Ambient("hub", Animate, Yield)
@@ -1413,8 +1522,7 @@ local function Light(cfg, pinned)
 	Slab.PlaceSides(true, cfg)
 	Pieces(SHOWN_PIECES)
 	Piece("Travel", "Refresh")
-	local listen = Slab.CrestVisible() and K.Events.Register or K.Events.Unregister
-	listen(OWNER, "PLAYER_TARGET_CHANGED", Wake)
+	ListenTarget(Slab.CrestVisible())
 end
 
 local function Split(cfg)
@@ -1520,6 +1628,7 @@ local function SeatJoinedHub(hub, slab, gapWidth, rise, left)
 end
 
 function Slab.Refresh()
+	Slab.SyncFlat()
 	if not Slab.Active() then
 		Hide()
 		local layouts = Layouts()
@@ -1618,8 +1727,9 @@ function Slab.LevelUp(level)
 		return
 	end
 	local hub = Slab.hub
-	level = Plain(level) and level or PlayerLevel()
-	PaintLevel(level)
+	level = Plain(level) and level or Level("player")
+	local unit = hub.face == "target" and Face() or "player"
+	PaintLevel(unit, unit == "player" and level or nil)
 	if level then
 		hub.caption:SetText(string.format(L["Level %d"], level))
 	end
@@ -1789,9 +1899,10 @@ local function Waited()
 end
 
 local function Unlisten()
-	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED" }) do
+	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP" }) do
 		K.Events.Unregister(OWNER, event)
 	end
+	ListenTarget(false)
 end
 
 local function Switch(on)

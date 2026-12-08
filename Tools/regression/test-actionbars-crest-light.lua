@@ -419,6 +419,28 @@ do
 	R.Clean(env, K)
 end
 
+-- Crest shows Your target paints the crest's own art, which Light hides: on Light the row is gone and the crest follows
+-- no target, and Full follows it again.
+do
+	local env, K = Boot("DRUID")
+	local function Following()
+		return (env._owned["ActionBars.Slab"] or {}).UNIT_LEVEL ~= nil
+	end
+	local function Row()
+		for _, row in ipairs(K.Options.Get("Crest")) do
+			if row.key == "face" then return row.showWhen == nil or row.showWhen() end
+		end
+	end
+	K.Options.Write("Crest", "face", "target")
+	env.RunTimers()
+	assert(Row() and Following(), "at Full, Crest shows Your target is offered and follows the target's level")
+	Look(env, K, "light")
+	assert(not Row() and not Following(), "on Light the Crest shows row is gone and the crest follows no target")
+	Look(env, K, "full")
+	assert(Row() and Following() and K.Store.Module("Crest").face == "target", "back on Full, Your target is kept and followed again")
+	R.Clean(env, K)
+end
+
 -- Combat's sweep over the slab stops when Light takes over at the end of combat.
 do
 	local env, K, ns = Boot("DRUID")
