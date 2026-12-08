@@ -2,6 +2,22 @@
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
+-- AddonMade(make, ...) -> make(...) called from a chunk named as an addon file, so the stub records the frame make
+-- returns as the addon's (STUB_FRAME_ORIGINS, which the checker sets), as when the addon's own code makes it. make is a
+-- wrapper the chunk calls as CreateFrame, as a test env's wrapper is called.
+local AddonMade = assert(loadstring("return function(CreateFrame, ...) local frame = CreateFrame(...) return frame end",
+	"@KstyleUI_Probe/Probe.lua"))()
+-- Wrapped(env) -> a wrapper around env.CreateFrame, and TailWrapped(env) one that tail-calls it: the stub looks past both.
+local function Wrapped(env)
+	return function(...)
+		local frame = env.CreateFrame(...)
+		return frame
+	end
+end
+local function TailWrapped(env)
+	return function(...) return env.CreateFrame(...) end
+end
+
 -- Drawn(dress) -> the resolved snapshot of a load with one box on screen and, when dress is given, an unnamed holder
 -- over it that dress(env, holder) fills.
 local function Drawn(dress)
@@ -155,7 +171,24 @@ local function Restarted(timer)
 	timer:Clear()
 	timer:SetCooldown(90, 30)
 end
+-- Unplaced(made, tint) dresses a holder with an unnamed frame with no anchor that made(env, holder) makes, laid with a
+-- texture in tint: the game draws it only when it stands in for a frame the game places.
+local function Unplaced(made, tint)
+	return function(env, holder)
+		local frame = made(env, holder)
+		frame:SetSize(20, 20)
+		local fill = frame:CreateTexture(nil, "ARTWORK")
+		fill:SetAllPoints(frame)
+		fill:SetColorTexture(tint, tint, tint, 1)
+	end
+end
+local function ByAddon(env, holder) return AddonMade(Wrapped(env), "Frame", nil, holder) end
+local function ByAddonTail(env, holder) return AddonMade(TailWrapped(env), "Frame", nil, holder) end
+local function ByEnv(env, holder) return env.CreateFrame("Frame", nil, holder) end
 local PAIRS = {
+	{ "an unplaced frame the addon made, recoloured", Unplaced(ByAddon, 0.5), Unplaced(ByAddon, 1), false },
+	{ "an unplaced frame the addon made through a tail call, recoloured", Unplaced(ByAddonTail, 0.5), Unplaced(ByAddonTail, 1), false },
+	{ "an unanchored stand-in a test env made, recoloured", Unplaced(ByEnv, 0.5), Unplaced(ByEnv, 1), true },
 	{ "the countdown of a cooldown never set, in a larger font", Idle(Never, 20), Idle(Never, 12), false },
 	{ "the countdown of a cooldown set to duration 0, in a larger font", Idle(Zero, 20), Idle(Zero, 12), false },
 	{ "the countdown of a cooldown that has ended, in a larger font", Idle(Ended, 20), Idle(Ended, 12), false },
@@ -231,7 +264,7 @@ local function Probe(filled)
 		if not filled then shade:SetAlpha(0) end
 		local shaded = shade:CreateFontString(nil, "OVERLAY")
 		shaded:SetPoint("LEFT", shade, "LEFT", 4, 0)
-		local loose = env.CreateFrame("Frame", nil, box)
+		local loose = AddonMade(Wrapped(env), "Frame", nil, box)
 		local looseFill = loose:CreateTexture(nil, "ARTWORK")
 		looseFill:SetAllPoints(loose)
 		if filled then loose:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2) end
