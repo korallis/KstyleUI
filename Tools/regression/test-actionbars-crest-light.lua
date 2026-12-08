@@ -385,6 +385,58 @@ do
 	R.Clean(env, K)
 end
 
+-- With bar 2 off the crest stands alone and the two-bar slab refresh returns early, so each look and profile change
+-- reaches the crest itself, in and out of combat.
+do
+	local env, K, ns = Boot("DRUID", { saved = { version = 49, profiles = { Default = { HudStyle = { style = "medallions" }, ActionBars = { bar2 = { enabled = false } } } } } })
+	local hub, full = ns.Slab.hub, K.Store.ProfileName()
+	assert(ns.bars.bar2 == nil and hub:IsVisible() and hub.glow:IsShown(), "with bar 2 off the Full crest shows")
+	local function Is(look, what)
+		env.RunTimers()
+		if look == "light" then
+			assert(not hub.glow:IsShown() and ns.SlabLight.state.frame and ns.SlabLight.state.frame:IsShown(), what .. ": the lone crest is Light")
+			Flat(env, ns, what)
+		else
+			assert(hub.glow:IsShown() and not (ns.SlabLight.state.frame and ns.SlabLight.state.frame:IsShown()), what .. ": the lone crest is Full")
+		end
+	end
+	Look(env, K, "light")
+	Is("light", "Light picked")
+	Look(env, K, "full")
+	Is("full", "Full picked")
+	env.SetCombat(true)
+	Look(env, K, "light")
+	Is("full", "Light picked in combat")
+	env.SetCombat(false)
+	Is("light", "Light picked in combat, after combat")
+	assert(K.Store.CopyProfile(full, "Lit") and K.Store.SetProfile(full))
+	Look(env, K, "full")
+	Is("full", "Full again")
+	assert(K.Store.SetProfile("Lit"))
+	Is("light", "a Light profile")
+	assert(K.Store.SetProfile(full))
+	Is("full", "back to the Full profile")
+	R.Clean(env, K)
+end
+
+-- Combat's sweep over the slab stops when Light takes over at the end of combat.
+do
+	local env, K, ns = Boot("DRUID")
+	K.Options.Write("Medallions", "motion", "full")
+	local function Sweeping()
+		for _, sweep in ipairs(ns.Slab.frame.sweeps) do
+			if sweep.anim:IsPlaying() or sweep:GetAlpha() > 0 then return true end
+		end
+		return false
+	end
+	env.SetCombat(true)
+	assert(Sweeping(), "at Full combat starts the slab's sweep")
+	Look(env, K, "light")
+	env.SetCombat(false)
+	assert(ns.Slab.Flat() and not Sweeping(), "Light taking over at the end of combat stops the sweep")
+	R.Clean(env, K)
+end
+
 -- Light always draws the centre number inside a static outline in the class colour; a saved Power readout shows of
 -- Line stays for Full.
 do

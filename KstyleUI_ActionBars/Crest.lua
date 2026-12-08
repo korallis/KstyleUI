@@ -103,8 +103,13 @@ local function Recompute()
 end
 
 local function Repaint()
-	local main = ns.running and ns.bars.bar1
-	if main then main:RefreshSlab(true) end
+	if not ns.running or ns.slabHeld then return end
+	local main, second = ns.bars.bar1, ns.bars.bar2
+	if main and second then
+		main:RefreshSlab(true)
+	else
+		ns.Slab.Refresh()
+	end
 end
 
 local function Refresh(keys)
@@ -142,6 +147,7 @@ Update = function()
 		state.combat = InCombatLockdown() or false
 		state.target = Targeted()
 	end
+	local flat = state.flat
 	local changed, timed = Recompute()
 	local listen = state.on and timed
 	if listen ~= state.listening then
@@ -151,6 +157,7 @@ Update = function()
 		end
 	end
 	if #changed > 0 then Refresh(changed) end
+	if state.flat ~= flat then Repaint() end
 end
 
 local function Reflatten()

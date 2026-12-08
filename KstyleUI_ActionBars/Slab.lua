@@ -776,6 +776,13 @@ local function Loops()
 	return hub.loops
 end
 
+local function StopSweeps()
+	Each(Slab.frame.sweeps, function(sweep)
+		sweep.anim:Stop()
+		sweep:SetAlpha(0)
+	end)
+end
+
 local function Flatten(hub)
 	local flat = Slab.Flat()
 	hub.art = hub.art or { hub.glow, hub.ring, hub.glyphs, hub.runes, hub.socket, hub.crest, hub.bloom, hub.flash, hub.shock, hub.wave, hub.burst, hub.caption }
@@ -787,6 +794,7 @@ local function Flatten(hub)
 	if flat then
 		K.Effects.Stop("hub")
 		K.Effects.StopModels("hub")
+		StopSweeps()
 	elseif revealed and hub:IsVisible() then
 		Widgets.Reanchor(hub)
 	end
@@ -1359,10 +1367,7 @@ local function HideHub()
 		K.Effects.Stop("hub")
 	end
 	Motionless()
-	Each(Slab.frame.sweeps, function(sweep)
-		sweep.anim:Stop()
-		sweep:SetAlpha(0)
-	end)
+	StopSweeps()
 	Pieces(HIDDEN_PIECES)
 end
 
