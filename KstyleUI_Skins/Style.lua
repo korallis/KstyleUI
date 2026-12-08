@@ -323,6 +323,8 @@ local function ReconcileSlot(held, state)
 			return false
 		end
 		held.blizzard[key], held.yielded[key] = live, nil
+	elseif live ~= nil and held.blizzard[key] == nil then
+		held.blizzard[key] = OriginalOf(live, key)
 	end
 	local want = Wanted(held, key)
 	if want == nil or live == want then
