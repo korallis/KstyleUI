@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 51
+Store.DB_VERSION = 52
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1173,5 +1173,24 @@ Store.migrations[51] = function(data)
 		if type(layout) == "table" and layout.preset == "Birg" and not frames and type(consumables) == "table" and consumables.enabled == false then
 			consumables.enabled = true
 		end
+	end
+end
+
+local RANGE_PLACE = { "anchor", "x", "y", "scale" }
+
+local function RangePlace(positions)
+	local entry = type(positions) == "table" and positions["qol.range"]
+	if type(entry) ~= "table" or positions["medallions:qol.range"] ~= nil then return end
+	local copy = {}
+	for _, field in ipairs(RANGE_PLACE) do copy[field] = entry[field] end
+	if next(copy) ~= nil then positions["medallions:qol.range"] = copy end
+end
+
+Store.migrations[52] = function(data)
+	for _, layout in pairs(data.layouts) do
+		RangePlace(layout)
+	end
+	for _, positions in pairs(Table(Table(data.account).namedLayouts)) do
+		RangePlace(positions)
 	end
 end

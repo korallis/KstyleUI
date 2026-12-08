@@ -101,4 +101,29 @@ for _, screen in ipairs(SCREENS) do
 	end
 end
 
-print(string.format("qol range place ok: %d layout places just above the target, %d element pairs apart", placed, apart))
+-- Review round 1 (DC-20261208-3), finding 2: a save from before qol.range had a Medallions place keeps the player's move and scale, on login
+-- and after a layout is applied again.
+local upgraded = 0
+do
+	local saved = {
+		version = 51, characters = {}, account = { setupSeen = true }, devlog = {},
+		profiles = { Default = { QoL = { enabled = true }, HudStyle = { style = "medallions" }, Layout = { preset = "DPS" } } },
+		layouts = { Default = { ["qol.range"] = { anchor = "CENTER", x = 40, y = -60, scale = 1.2 } } },
+	}
+	local env, K = Suite.New(saved, 1920, 1080)
+	env.RunTimers()
+	px = K.Scale.Pixel(1)
+	local function Kept(why)
+		local s, r, rw, rh = K.Layout.Get("qol.range"), Rect(K, "qol.range"), K.Layout.RootSize()
+		assert(s and r, why .. ": the readout is a Layout element")
+		assert(s.anchor == "CENTER" and near(s.x, 40) and near(s.y, -60) and near(s.scale, 1.2), string.format("%s: the saved place and scale, got %s %s %s at %s", why, tostring(s.anchor), tostring(s.x), tostring(s.y), tostring(s.scale)))
+		assert(near(r.l + r.w / 2, rw / 2 + 40) and near(r.b + r.h / 2, rh / 2 - 60), why .. ": the saved rectangle")
+		upgraded = upgraded + 1
+	end
+	Kept("on login")
+	Apply(env, K, "DPS")
+	Kept("after DPS is applied again")
+	Done(env, K, "an old save")
+end
+
+print(string.format("qol range place ok: %d layout places just above the target, %d element pairs apart, an old save kept %d times", placed, apart, upgraded))
