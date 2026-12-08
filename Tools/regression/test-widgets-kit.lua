@@ -473,4 +473,40 @@ do
 	K.Widgets.Sound("NOT_A_KIT")
 end
 
+-- ReanchorRegion draws one texture laid out while its frame was hidden, at the points it already has, once the frame
+-- shows; it leaves the frame's other regions, a drawn texture and a hidden one alone.
+do
+	local env, K = W.New()
+	local owner = env.CreateFrame("Frame", nil, env.UIParent)
+	owner:Hide()
+	local texture = owner:CreateTexture()
+	texture:SetPoint("TOPLEFT", owner, "TOPLEFT", 3, -4)
+	texture:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -3, 4)
+	local other = owner:CreateTexture()
+	other:SetAllPoints(owner)
+	K.Widgets.ReanchorRegion(texture)
+	owner:Show()
+	assert(not texture:IsRectValid() and not other:IsRectValid(), "anchored while the frame was hidden, neither texture is drawn on show")
+	K.Widgets.ReanchorRegion(texture)
+	assert(texture:IsRectValid(), "the texture is drawn once anchored again while shown")
+	assert(not other:IsRectValid(), "the frame's other texture is left alone")
+	local point, relativeTo, relativePoint, x, y = texture:GetPoint(2)
+	assert(texture:GetNumPoints() == 2 and point == "BOTTOMRIGHT" and relativeTo == owner and relativePoint == "BOTTOMRIGHT" and x == -3 and y == 4, "the texture keeps the points it had")
+	local writes = 0
+	local setPoint = texture.SetPoint
+	texture.SetPoint = function(self, ...)
+		writes = writes + 1
+		return setPoint(self, ...)
+	end
+	K.Widgets.ReanchorRegion(texture)
+	assert(writes == 0, "a drawn texture is not anchored again")
+	owner:Hide()
+	texture:ClearAllPoints()
+	texture:SetPoint("CENTER", owner, "CENTER")
+	owner:Show()
+	texture:Hide()
+	K.Widgets.ReanchorRegion(texture)
+	assert(writes == 1, "a hidden texture waits for its own show")
+end
+
 print("widgets kit ok")

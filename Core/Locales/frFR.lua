@@ -3944,7 +3944,7 @@ ns.Locale.Add({
 	["Shows Bash cooling down and ready in a socket on the crest ring in Bear Form."] = "Affiche en forme d'ours la recharge et la disponibilit\195\169 de Sonner dans une sertissure de l'anneau du blason.",
 	["Shows Battle Shout and its time left as a medal on the crest's left shoulder."] = "Affiche Cri de guerre et son temps restant en m\195\169daille sur l'\195\169paule gauche du blason.",
 	["Shows Bind keys buttons and a dash on unbound actions. Off keeps the usual binding display."] = "Affiche Assigner les touches et un tiret sur les actions sans touche. D\195\169sactiv\195\169 : affichage habituel.",
-	["Shows Blizzard's art behind the Legacy pages instead of plain glass."] = "Affiche l'illustration de Blizzard derri\195\168re les pages H\195\169ritage au lieu du verre simple.",
+	["Shows Blizzard's art behind the Legacy pages instead of a plain dark panel."] = "Affiche l'illustration de Blizzard derri\195\168re les pages H\195\169ritage au lieu d'un panneau sombre uni.",
 	["Shows Feral Charge cooling down and ready on the crest's right foot in Bear Form."] = "Affiche en forme d'ours la recharge et la disponibilit\195\169 de Charge farouche au pied droit du blason.",
 	["Shows Growl cooling down and ready on the crest's left foot in Bear Form."] = "Affiche en forme d'ours la recharge et la disponibilit\195\169 de Grondement au pied gauche du blason.",
 	["Shows Inner Fire's charges as four flames and a halo inside the crest ring."] = "Affiche les charges de Feu int\195\169rieur comme quatre flammes et un halo dans l'anneau du blason.",

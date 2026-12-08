@@ -3944,7 +3944,7 @@ ns.Locale.Add({
 	["Shows Bash cooling down and ready in a socket on the crest ring in Bear Form."] = "Zeigt in B\195\164rengestalt die Abklingzeit und Bereitschaft von Hieb in einer Fassung am Wappenring.",
 	["Shows Battle Shout and its time left as a medal on the crest's left shoulder."] = "Zeigt Schlachtruf und seine Restzeit als Medaille an der linken Wappenschulter.",
 	["Shows Bind keys buttons and a dash on unbound actions. Off keeps the usual binding display."] = "Zeigt Tasten-belegen-Schaltfl\195\164chen und Striche bei unbelegten Aktionen. Aus beh\195\164lt die \195\188bliche Anzeige.",
-	["Shows Blizzard's art behind the Legacy pages instead of plain glass."] = "Zeigt Blizzards Bild hinter den Seiten von Klassisch statt schlichtem Glas.",
+	["Shows Blizzard's art behind the Legacy pages instead of a plain dark panel."] = "Zeigt Blizzards Bild hinter den Seiten von Klassisch statt einer schlichten dunklen Fl\195\164che.",
 	["Shows Feral Charge cooling down and ready on the crest's right foot in Bear Form."] = "Zeigt in B\195\164rengestalt die Abklingzeit und Bereitschaft von Wilde Attacke unten rechts am Wappen.",
 	["Shows Growl cooling down and ready on the crest's left foot in Bear Form."] = "Zeigt in B\195\164rengestalt die Abklingzeit und Bereitschaft von Knurren unten links am Wappen.",
 	["Shows Inner Fire's charges as four flames and a halo inside the crest ring."] = "Zeigt die Aufladungen von Inneres Feuer als vier Flammen und einen Lichtkranz im Wappenring.",
