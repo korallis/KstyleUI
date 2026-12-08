@@ -876,7 +876,7 @@ function Preview:Draw(name)
 	orb:SetShown(crest == true)
 	orb.label:Hide()
 	if crest then
-		local side = Layouts.MEDALLIONS_RING * (Worn(layout, "Crest", "look") == "minimal" and Layouts.CREST_MINIMAL or 1) + Layouts.MEDALLIONS_HUB_GAP - Layouts.MEDALLIONS_RING
+		local side = Layouts.MEDALLIONS_RING * (Layouts.CrestCompact(Worn(layout, "Crest", "look")) and Layouts.CREST_MINIMAL or 1) + Layouts.MEDALLIONS_HUB_GAP - Layouts.MEDALLIONS_RING
 		local l, b, r, t = Layouts.Rect({ width = side, height = side }, { anchor = "BOTTOM", x = 0, y = Layouts.Metric(layout, "axis") - side / 2 }, REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
 		local width, height = Block(self, orb, l, b, r, t, s, line)
 		orb.role = true

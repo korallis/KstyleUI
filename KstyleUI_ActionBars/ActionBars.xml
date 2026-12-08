@@ -36,6 +36,7 @@
 	<Script file="SlabRanged.lua"/>
 	<Script file="SlabPopoffs.lua"/>
 	<Script file="SlabTarget.lua"/>
+	<Script file="SlabLight.lua"/>
 	<Script file="Totems.lua"/>
 	<Script file="Bindings.lua"/>
 	<Script file="Keybind.lua"/>
