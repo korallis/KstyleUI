@@ -20,6 +20,8 @@ local KEYS = { "text.cooldown.size", "text.cooldown.outline", "text.hotkey.size"
 local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 11426 }
 local POTION = 13446
 local WATER = { texture = 132805, type = "item", id = 8079, count = "20" }
+local ARCANE_POWER = 12042
+local CAST = { slot = 2, ago = 10, cooldown = 180 }
 local BAR1_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 
 -- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot, carrying five Major Healing
@@ -29,6 +31,7 @@ local BAR1_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 -- Bar 1 keeps the game's default keys, 1 to =, and a stack of conjured water in its first slot, so every context draws a
 -- key label and a count on the bars as well: the compact consumables button hides its own count and key label while
 -- its potion counts down (Socket.lua AfterPaint), and the old scene drew only empty strings on bars 1 and 2 (round 4b).
+-- Arcane Power sits in bar 1's second slot, so Show can put a cast of it on cooldown.
 local function Boot(saved)
 	local env, K = R.New("MAGE", { known = KNOWN, tree = 1, trinket = true, saved = saved, before = function(e)
 		e.SetCallLog(false)
@@ -42,10 +45,12 @@ local function Boot(saved)
 		e._game.bindings["CLICK KstyleUI_Use_healing:LeftButton"] = { "SHIFT-1" }
 		for i, key in ipairs(BAR1_KEYS) do e._game.bindings["ACTIONBUTTON" .. i] = { key } end
 		e._game.slots[1] = WATER
+		e._game.slots[CAST.slot] = { texture = 136048, type = "spell", id = ARCANE_POWER }
 	end })
 	env.FireEvent("BAG_UPDATE_DELAYED")
 	env.FireEvent("UPDATE_BINDINGS")
 	env.FireEvent("ACTIONBAR_SLOT_CHANGED", 1)
+	env.FireEvent("ACTIONBAR_SLOT_CHANGED", CAST.slot)
 	env.SetCombat(true)
 	env.RunTimers()
 	env.SetCombat(false)
@@ -53,10 +58,31 @@ local function Boot(saved)
 	return env, K
 end
 
--- Show(env): the potion was drunk a moment ago, so its button counts its cooldown down.
+-- Cooling(env) asserts that bar 1's Arcane Power counts its cooldown down: its cooldown frame took the cast's duration,
+-- shows, and shows its numbers. A countdown draws only while its cooldown runs, so this is the positive control that
+-- the bars' countdowns the cooldown rows change are drawn, not idle (round 4: an idle countdown was the only one there
+-- while Readable countdowns was off and the consumables bar drew none).
+local function Cooling(env, cast)
+	local button = env._addons.KstyleUI_ActionBars.bars.bar1.buttons[CAST.slot]
+	local cooldown = button.cooldown
+	local set = cooldown._state.CooldownFromDurationObject
+	local hidden = cooldown._state.HideCountdownNumbers
+	assert(set and set[1] == cast and cooldown:IsVisible() and not (hidden and hidden[1] == true),
+		"positive control: bar 1's Arcane Power does not count its cooldown down")
+end
+
+-- Show(env): the potion was drunk a moment ago, so its button counts its cooldown down, and Arcane Power was cast a
+-- moment ago, so its button on bar 1 does too, as the game reports a cast: the slot's cooldown duration, then
+-- ACTIONBAR_UPDATE_COOLDOWN and SPELL_UPDATE_COOLDOWN.
 local function Show(env)
 	env._cooling[POTION] = { env.GetTime() - 5, 120 }
 	env.FireEvent("BAG_UPDATE_COOLDOWN")
+	local cast = env.C_DurationUtil.CreateDuration()
+	cast:SetTimeFromStart(env.GetTime() - CAST.ago, CAST.cooldown)
+	env._game.slots[CAST.slot].cooldown = cast
+	env.FireEvent("ACTIONBAR_UPDATE_COOLDOWN")
+	env.FireEvent("SPELL_UPDATE_COOLDOWN")
+	Cooling(env, cast)
 end
 
 -- CONSUMABLES: what the consumables bar draws. Off draws neither text; the default size is compact, where the count
