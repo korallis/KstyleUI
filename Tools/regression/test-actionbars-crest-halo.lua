@@ -347,6 +347,14 @@ do
 	env2.RunTimers()
 	assert(Seated(ns2, "crestOrb"), "switched on after building without it, the orb shows")
 	Same(Levels(ns2), on, "switched on after building without the orb, its layering is the same as built with it")
+	-- Crest shows Your target: the flood keeps the shape of the crest drawn, a player target's and then the priest's own.
+	AB.Units(env, { player = { race = "Human", class = "PRIEST", sex = 2 }, target = { race = "Orc", class = "WARRIOR", sex = 2, level = 60 } })
+	K.Options.Write("Crest", "face", "target")
+	assert(ns.Slab.hub.crestPath == K.MedallionAssets.crests.Orc.WARRIOR.crest, "Crest shows Your target wears the orc warrior's crest")
+	Same(Levels(ns), on, "following a player target the flood takes their crest's shape")
+	K.Options.Write("Crest", "face", "you")
+	assert(ns.Slab.hub.crestPath == K.MedallionAssets.crests.Human.PRIEST.crest, "back to You the priest's own crest returns")
+	Same(Levels(ns), on, "back to You the flood takes the priest's crest's shape again")
 	Clean(env, K)
 	Clean(env2, K2)
 end

@@ -138,7 +138,7 @@ local function Flood(parent, spec, level, form)
 	local hub = ns.Slab.hub
 	local f = Medals.Piece(parent, level, ns.Slab.RING)
 	local tint = f:CreateTexture(nil, "ARTWORK")
-	tint:SetTexture(hub.crestPath)
+	ns.Slab.WearCrest(tint, "SetTexture")
 	tint:SetAllPoints(hub.crest)
 	tint:SetVertexColor(K.Tokens.Color("schoolShadow"))
 	tint:SetAlpha(0.45)

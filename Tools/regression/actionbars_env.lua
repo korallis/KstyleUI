@@ -867,6 +867,37 @@ function AB.PressKey(env, key, down)
 	return false
 end
 
+-- Units(env, units) answers UnitRace, UnitClass, UnitSex, UnitLevel and UnitIsPlayer for each unit that exists from
+-- units[unit] = { race = token, class = file, sex, level, player }, player true unless set (false for an NPC, or a
+-- secret), as the crest's Crest shows reads its target. A unit with no entry, or a target not held, answers nothing.
+function AB.Units(env, units)
+	local function Unit(unit)
+		return env.UnitExists(unit) and units[unit] or nil
+	end
+	env.UnitRace = function(unit)
+		local u = Unit(unit)
+		if u and u.race then return u.race, u.race, 1 end
+	end
+	env.UnitClass = function(unit)
+		local u = Unit(unit)
+		if u then return u.class, u.class, 1 end
+	end
+	env.UnitSex = function(unit)
+		local u = Unit(unit)
+		return u and u.sex
+	end
+	env.UnitLevel = function(unit)
+		local u = Unit(unit)
+		return u and u.level
+	end
+	env.UnitIsPlayer = function(unit)
+		local u = Unit(unit)
+		if not u then return false end
+		if u.player == nil then return true end
+		return u.player
+	end
+end
+
 -- Used(env) -> the last action the game used, or nil.
 function AB.Used(env)
 	local used = env._game.used

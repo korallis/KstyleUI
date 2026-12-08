@@ -619,6 +619,14 @@ do
 	env._ankhs = 1
 	env.FireEvent("BAG_UPDATE_DELAYED")
 	assert(ankh.lit.aura._state.Desaturated[1] == false and ankh.lit.aura.still._state.Desaturated[1] == false, "and an Ankh back lights it gold again")
+	-- Crest shows Your target: the sweep keeps the shape of the crest drawn, a player target's and then the shaman's own.
+	AB.Units(env, { player = { class = "SHAMAN" }, target = { race = "Human", class = "MAGE", sex = 3, level = 23 } })
+	K.Options.Write("Crest", "face", "target")
+	env.SetTarget(true)
+	local mage = K.MedallionAssets.crests.Human.MAGE.crest
+	assert(ns.Slab.hub.crestPath == mage and shock.timer._state.SwipeTexture[1] == mage, "following a player target the sweep takes their crest's shape")
+	K.Options.Write("Crest", "face", "you")
+	assert(ns.Slab.hub.crestPath ~= mage and shock.timer._state.SwipeTexture[1] == ns.Slab.hub.crestPath, "back to You the sweep takes the shaman's crest's shape again")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, AB.Errors(env))
 end
 
