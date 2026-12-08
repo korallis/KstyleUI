@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or the fill state of a bar whose fill does not draw, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included); a status bar reads as the renderer draws it (its fill's share, drawn rect and colour, and a piece hung on the fill's edge); and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -282,17 +282,45 @@ local function Faded(value, alpha, width, backed)
 end
 -- Timed(r) dresses a holder with a status bar the addon made that counts a duration object down by SetTimerDuration,
 -- as a timer bar does, its fill in red r and no value of its own: the engine fills it.
+-- Clocked(env, now) sets the stub's clock to now and gives it the game's timer directions, so a timer bar fills by its
+-- duration object ({ start, finish }) as the renderer reads it (Tools/render/scene.lua Scene.BarFraction).
+local function Clocked(env, now)
+	env.GetTime = function() return now end
+	env.Enum = env.Enum or {}
+	env.Enum.StatusBarTimerDirection = env.Enum.StatusBarTimerDirection or { ElapsedTime = 0, RemainingTime = 1 }
+end
 local function Timed(r)
 	return function(env, holder)
+		Clocked(env, 3)
 		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
 		bar:SetPoint("CENTER", holder, "CENTER")
 		bar:SetSize(40, 6)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-		bar:SetTimerDuration({})
+		bar:SetTimerDuration({ start = 1, finish = 5 })
 		bar:SetStatusBarColor(r, 0, 0, 1)
 	end
 end
+-- Ticking(alpha, seconds, direction) dresses a holder with a backed status bar the addon made, its fill at alpha,
+-- counting a duration object of seconds from second 1 down by SetTimerDuration in direction at second 2: while the
+-- fill draws nothing, no fill field reaches the screen, the timer included.
+local function Ticking(alpha, seconds, direction)
+	return function(env, holder)
+		Clocked(env, 2)
+		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		bar:SetPoint("CENTER", holder, "CENTER")
+		bar:SetSize(40, 6)
+		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		bar:GetStatusBarTexture():SetAlpha(alpha)
+		bar:SetTimerDuration({ start = 1, finish = 1 + seconds }, 0, direction)
+		local backing = bar:CreateTexture(nil, "BACKGROUND")
+		backing:SetAllPoints(bar)
+		backing:SetColorTexture(0.1, 0.1, 0.1, 1)
+	end
+end
 local PAIRS = {
+	{ "a backed bar with a transparent fill, its timer direction changed", Ticking(0, 5, 0), Ticking(0, 5, 1), false },
+	{ "a backed bar with a transparent fill, its timer duration changed", Ticking(0, 5, 0), Ticking(0, 9, 0), false },
+	{ "a backed bar with an opaque fill, its timer direction changed", Ticking(1, 5, 0), Ticking(1, 5, 1), true },
 	{ "a timer bar the engine fills, recoloured", Timed(1), Timed(0.5), true },
 	{ "a backed bar with an opaque fill, its value changed", Faded(0.8, 1, 40, true), Faded(0.5, 1, 40, true), true },
 	{ "a backed bar with a transparent fill, its value changed", Faded(0.8, 0, 40, true), Faded(0.5, 0, 40, true), false },
@@ -538,6 +566,64 @@ for _, resolved in ipairs({ false, true }) do
 				problems[#problems + 1] = label .. ": " .. key .. " is certified though it changes only what draws nothing: "
 					.. tostring(verdict.values[1] and verdict.values[1].sample)
 			end
+		end
+	end
+end
+
+-- Each status bar case loads one bar the addon made, 100 wide and a quarter full, dresses it, writes once, and must read
+-- as changed exactly when the renderer draws something else (Tools/render/scene.lua): the fill's share, its drawn
+-- rect and its colour with the bar's applied, and a drawn piece anchored to the fill's edge, which moves with it.
+local AddonBar = assert(loadstring("return function(env) return env.CreateFrame('StatusBar', nil, env.UIParent) end",
+	"@KstyleUI_Probe/Probe.lua"))()
+local function Tint(alpha) return function(_, bar) bar:SetStatusBarColor(1, 1, 1, alpha) end end
+local function Longer(bar) bar:SetValue(0.75) end
+local function Cursor(alpha)
+	return function(_, bar)
+		local fill = bar:GetStatusBarTexture()
+		fill:SetAlpha(alpha)
+		local cursor = bar:CreateTexture(nil, "OVERLAY")
+		cursor:SetSize(3, 8)
+		cursor:SetPoint("CENTER", fill, "RIGHT", 0, 0)
+		cursor:SetColorTexture(1, 1, 1, 1)
+	end
+end
+local function Countdown(env, bar)
+	bar:SetTimerDuration({ start = 1, finish = 5 }, 0, env.Enum.StatusBarTimerDirection.RemainingTime)
+	bar:SetStatusBarColor(1, 1, 1, 1)
+end
+local function Recolour(bar) bar:SetStatusBarColor(0.5, 1, 1, 1) end
+local BARS = {
+	{ "a bar whose colour alpha is 0, its value changed", 10, Tint(0), Longer, false },
+	{ "an opaque bar, its value changed", 10, Tint(1), Longer, true },
+	{ "an opaque quarter-full bar, its range and value doubled", 10, Tint(1), function(bar)
+		bar:SetMinMaxValues(0, 2)
+		bar:SetValue(0.5)
+	end, false },
+	{ "a cursor on a transparent fill's edge, the value changed", 10, Cursor(0), Longer, true },
+	{ "a cursor on an opaque fill's edge, the value changed", 10, Cursor(1), Longer, true },
+	{ "an expired countdown, its fill recoloured", 10, Countdown, Recolour, false },
+	{ "a running countdown, its fill recoloured", 3, Countdown, Recolour, true },
+}
+for _, resolved in ipairs({ false, true }) do
+	for _, case in ipairs(BARS) do
+		local label, clock, dress, write, differs = case[1], case[2], case[3], case[4], case[5]
+		local env = W.New({ setup = function(e) e.SetCallLog(false) end })
+		Clocked(env, clock)
+		if resolved then Effect.Resolve(env) end
+		local bar = AddonBar(env)
+		bar:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 20, -20)
+		bar:SetSize(100, 8)
+		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(0.25)
+		dress(env, bar)
+		local before = Effect.Snapshot(env)
+		write(bar)
+		local lines, count = Effect.Mismatch(before, Effect.Snapshot(env))
+		if count > 0 then seen = seen + 1 end
+		if (count > 0) ~= differs then
+			problems[#problems + 1] = label .. ", resolved=" .. tostring(resolved)
+				.. (differs and ": reads as unchanged" or ": reads as changed: " .. table.concat(lines, "; "))
 		end
 	end
 end

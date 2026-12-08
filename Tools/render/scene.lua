@@ -1193,6 +1193,17 @@ local function color4(stored, default, env)
 	return { r, type(g) == "number" and g or r, type(b) == "number" and b or r, type(a) == "number" and a or 1 }
 end
 
+-- Vertex(env, region, bar) -> the colour a texture draws in, alpha last: its vertex colour, whose alpha the stubs keep
+-- as the region's own alpha, and over a status bar's fill (bar) the bar's colour (SetStatusBarColor), alpha included.
+function Scene.Vertex(env, region, bar)
+	local vertex = color4(region._state.VertexColor, { 1, 1, 1, 1 }, env)
+	vertex[4] = 1
+	if bar and bar._state.StatusBarColor then
+		vertex = color4(bar._state.StatusBarColor, vertex, env)
+	end
+	return vertex
+end
+
 local function round4(v)
 	return floor(v * 10000 + 0.5) / 10000
 end
@@ -1443,11 +1454,7 @@ function Scene.Build(env, opts)
 			item.color = colour
 			item.color[4] = 1
 		end
-		item.vertex = color4(region._state.VertexColor, { 1, 1, 1, 1 }, env)
-		item.vertex[4] = 1
-		if region._barOwner and region._barOwner._state.StatusBarColor then
-			item.vertex = color4(region._barOwner._state.StatusBarColor, item.vertex, env)
-		end
+		item.vertex = Scene.Vertex(env, region, region._barOwner)
 		if item.vertex[4] <= 0 then
 			skipped.transparent = skipped.transparent + 1
 			return nil

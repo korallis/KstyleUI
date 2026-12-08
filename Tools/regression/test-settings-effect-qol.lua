@@ -1,4 +1,4 @@
--- test-settings-effect-qol.lua: every QoL alert, cursor and movement colour setting changes what a player sees, live, in both HUD styles and every form its row allows; a fresh load draws the same as the live write.
+-- test-settings-effect-qol.lua: every QoL alert, cursor and movement colour setting changes what a player sees, live (the movement bar a third through Sprint's cooldown, and pinned dead on its empty fill at the cooldown's first instant), in both HUD styles and every form its row allows; a fresh load draws the same as the live write.
 local Q = dofile("Tools/regression/qol_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -10,14 +10,22 @@ local CANDIDATES = {
 local SPRINT, GCD_SPELL = 8696, 29515
 local TICKS = 60
 
--- Stand(env) is a Rogue who knows Sprint, with the spell, cast and global cooldown answers the game gives for it. From
--- the first frame the pointer rests mid-screen, Sprint and the global cooldown are cooling, a cast runs and talent points
--- wait unspent, so whatever a context switches on is on screen at login and a write must repaint it in place.
-local function Stand(env)
+-- The stub's clock reads second 100 (qol_env.lua). Sprint's 180-second cooldown started SPRINT_START, a third of the
+-- way through by then, so the movement alert's timer bar has filled a third and its fill colour shows; a scene that
+-- starts it at the clock's own second sees the bar at its first instant, empty.
+local NOW, SPRINT_START = 100, 40
+
+-- Stand(env, sprintStart) is a Rogue who knows Sprint, with the spell, cast and global cooldown answers the game gives
+-- for it. From the first frame the pointer rests mid-screen, Sprint (from sprintStart) and the global cooldown are
+-- cooling, a cast runs and talent points wait unspent, so whatever a context switches on is on screen at login and a
+-- write must repaint it in place. A cooldown's duration object is the stubs' stand-in for the client's
+-- LuaDurationObject, its start and end time (GetStartTime and GetEndTime, LuaDurationObjectAPIDocumentation.lua:241,303
+-- at 9dc84f0; C_Spell.GetSpellCooldownDuration returns it, SpellDocumentation.lua:327-341), as the renderer reads it.
+local function Stand(env, sprintStart)
 	env.SetCallLog(false)
 	env.UnitClass = function() return "Rogue", "ROGUE", 4 end
 	env._unspent, env._cursor, env._cast = true, { 400, 300 }, { 100000, 102500 }
-	env._cd = { [SPRINT] = { start = 100, duration = 180 }, [GCD_SPELL] = { gcd = true, start = 100, duration = 1.5 } }
+	env._cd = { [SPRINT] = { start = sprintStart, duration = 180 }, [GCD_SPELL] = { gcd = true, start = NOW, duration = 1.5 } }
 	env.C_SpellBook = { IsSpellKnown = function(id) return id == SPRINT end }
 	env.C_Spell = {
 		GetSpellName = function(id) return id == SPRINT and "Sprint" or nil end,
@@ -29,7 +37,7 @@ local function Stand(env)
 		end,
 		GetSpellCooldownDuration = function(id)
 			local cd = env._cd[id]
-			return cd and { spell = id, start = cd.start, duration = cd.duration } or nil
+			return cd and { start = cd.start, finish = cd.start + cd.duration } or nil
 		end,
 	}
 	env.UnitCastingInfo = function(unit)
@@ -38,12 +46,17 @@ local function Stand(env)
 	env.UnitChannelInfo = function() end
 end
 
-local function Boot(saved)
-	local env, K = Q.New({ saved = saved, setup = Stand })
-	if not K.Modules.IsRunning(MODULE) then Q.Enable(env, K) end
-	env.RunTimers()
-	return env, K
+-- BootAt(sprintStart) -> a boot(saved) for the scene with Sprint's cooldown started at sprintStart.
+local function BootAt(sprintStart)
+	return function(saved)
+		local env, K = Q.New({ saved = saved, setup = function(e) Stand(e, sprintStart) end })
+		assert(env.GetTime() == NOW, "the scene's clock is not second " .. NOW)
+		if not K.Modules.IsRunning(MODULE) then Q.Enable(env, K) end
+		env.RunTimers()
+		return env, K
+	end
 end
+local Boot = BootAt(SPRINT_START)
 
 -- Steps every frame's OnUpdate a fixed number of 16 ms frames, so fades end the same way on every show; the cursor
 -- ring's own OnUpdate keeps running while it shows, so this never waits for every OnUpdate to stop.
@@ -128,6 +141,24 @@ end
 local ENTER = { "combatEnterText", "combatEnterColor", "combatEnterClass" }
 local LEAVE = { "combatLeaveText", "combatLeaveColor", "combatLeaveClass" }
 local problems = Effect.Covered(results, CANDIDATES)
+-- At the first instant of Sprint's cooldown the movement alert's timer bar has filled nothing, and in bar form its label
+-- keeps the emphasis colour, so its colour rows draw nothing there: the checker reads a fill as the renderer draws it.
+-- The alert's size still acts, so the bar is on screen.
+for _, style in ipairs({ "medallions", "frames" }) do
+	local label = "movement alert as bar at its cooldown's first instant under " .. style
+	local first = Effect.Judge({
+		module = MODULE, label = label, boot = BootAt(NOW), show = Tick, control = "moveSize",
+		profile = { HudStyle = { style = style }, QoL = { enabled = true, moveAlert = true, moveMode = "bar" } },
+		match = Keys({ "moveClass", "moveColor" }),
+	})
+	if not (first.control and first.control.acts) then problems[#problems + 1] = label .. ": the alert's size does not act" end
+	for _, key in ipairs({ "moveClass", "moveColor" }) do
+		local verdict = first.keys[key]
+		if not (verdict and verdict.shown == "shown" and not verdict.acts) then
+			problems[#problems + 1] = label .. ": " .. key .. " reads as drawn on an empty fill"
+		end
+	end
+end
 Expect(problems, "combat alert shown on both", ENTER, "acts")
 Expect(problems, "combat alert shown on both", LEAVE, "acts")
 Expect(problems, "combat alert shown on enter", ENTER, "acts")
