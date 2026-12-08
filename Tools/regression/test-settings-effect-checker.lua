@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, or a texture whose file was cleared, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, or a status bar the addon made with no bar texture or at its minimum, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -249,7 +249,22 @@ local function Cleared(size)
 		texture:SetTexture(nil)
 	end
 end
+-- Bar(value, width) dresses a holder with a status bar the addon made, with a bar texture, a range of 0 to 1 and value
+-- ("secret" for a secret 0), width wide: its fill draws while the value is above the minimum.
+local function Bar(value, width)
+	return function(env, holder)
+		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		bar:SetPoint("CENTER", holder, "CENTER")
+		bar:SetSize(width, 6)
+		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(value == "secret" and env.Secret(0) or value)
+	end
+end
 local PAIRS = {
+	{ "a status bar at its minimum, resized", Bar(0, 40), Bar(0, 20), false },
+	{ "a status bar above its minimum, resized", Bar(0.5, 40), Bar(0.5, 20), true },
+	{ "a status bar of secret value, resized", Bar("secret", 40), Bar("secret", 20), true },
 	{ "a text whose colour alpha is secret, in a larger font", Inked("secret", 20), Inked("secret", 12), true },
 	{ "a text whose colour alpha is 0, in a larger font", Inked(0, 20), Inked(0, 12), false },
 	{ "a 0-wide texture against one 10 wide", Sized(0), Sized(10), true },
@@ -305,14 +320,16 @@ local PROBE = "EffectProbe"
 -- animation; in the filled probe each texture is opaque, the cooldown runs and each frame holds a texture. clearTint
 -- recolours a texture whose colour alpha is 0, vertexTint one whose vertex alpha is 0, inkSize sizes a text whose text
 -- colour alpha is 0, flatTint recolours a texture sized 0 x 0 and bareSize sizes a texture whose file was cleared;
--- filled gives each an alpha of 1, a size, or a colour. filled makes each one draw.
+-- filled gives each an alpha of 1, a size, or a colour. barlessSize sizes a status bar the addon made with a range and
+-- a value but no bar texture, and drainedSize one with a bar texture at its minimum; filled gives the first a bar
+-- texture and the second a value above its minimum. filled makes each one draw.
 local function Probe(filled)
 	return function(saved)
 		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
 		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0, countdownSize = 12, fadedSize = 12,
 			shadeSize = 12, looseSize = 20, looseTint = 0.5, looseText = 12, strayTint = 0.5,
 			quietSize = 12, glassOffset = 0, veilMask = 12, swipeTint = 0.5, plaqueOffset = 0, pulseOffset = 0,
-			clearTint = 0.5, vertexTint = 0.5, inkSize = 12, flatTint = 0.5, bareSize = 10 })
+			clearTint = 0.5, vertexTint = 0.5, inkSize = 12, flatTint = 0.5, bareSize = 10, barlessSize = 20, drainedSize = 20 })
 		K.Options.Register(PROBE, {
 			{ type = "slider", key = "tint", label = "Tint", help = "Box tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "blankSize", label = "Label size", help = "Label font size.", min = 8, max = 30, step = 1 },
@@ -334,6 +351,8 @@ local function Probe(filled)
 			{ type = "slider", key = "inkSize", label = "Ink size", help = "Ink size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "flatTint", label = "Flat tint", help = "Flat tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "bareSize", label = "Bare size", help = "Bare size.", min = 4, max = 30, step = 1 },
+			{ type = "slider", key = "barlessSize", label = "Barless size", help = "Barless size.", min = 8, max = 40, step = 1 },
+			{ type = "slider", key = "drainedSize", label = "Drained size", help = "Drained size.", min = 8, max = 40, step = 1 },
 			{ type = "slider", key = "quietSize", label = "Quiet size", help = "Quiet countdown size.", min = 8, max = 30, step = 1 },
 		})
 		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
@@ -403,6 +422,16 @@ local function Probe(filled)
 		local unfilled = AddonLaid(box, nil, "ARTWORK")
 		unfilled:SetPoint("RIGHT", box, "RIGHT", -2, 0)
 		if filled then unfilled:SetColorTexture(1, 1, 1, 1) else unfilled:SetTexture(nil) end
+		local barless = AddonMade(Wrapped(env), "StatusBar", nil, box)
+		barless:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2, 2)
+		if filled then barless:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8") end
+		barless:SetMinMaxValues(0, 1)
+		barless:SetValue(0.5)
+		local drained = AddonMade(Wrapped(env), "StatusBar", nil, box)
+		drained:SetPoint("BOTTOM", box, "BOTTOM", 0, 2)
+		drained:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		drained:SetMinMaxValues(0, 1)
+		drained:SetValue(filled and 0.5 or 0)
 		local quiet = env.CreateFrame("Cooldown", nil, box)
 		quiet:SetAllPoints(box)
 		quiet:SetCooldown(1, 30)
@@ -439,6 +468,8 @@ local function Probe(filled)
 			ink:SetTextColor(1, 1, 1, opacity)
 			flat:SetColorTexture(0, 0, values.flatTint, 1)
 			unfilled:SetSize(values.bareSize, values.bareSize)
+			barless:SetSize(values.barlessSize, 6)
+			drained:SetSize(values.drainedSize, 6)
 			quiet:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", values.quietSize, "OUTLINE")
 		end
 		K.Callbacks.Register("SettingChanged", PROBE, function(_, module) if module == PROBE then Apply() end end)
@@ -450,7 +481,7 @@ end
 
 local PROBE_KEYS = { "blankSize", "holderOffset", "countdownSize", "fadedSize", "shadeSize", "looseSize", "looseTint",
 	"looseText", "strayTint", "quietSize", "glassOffset", "veilMask", "swipeTint", "plaqueOffset", "pulseOffset", "clearTint",
-	"vertexTint", "inkSize", "flatTint", "bareSize" }
+	"vertexTint", "inkSize", "flatTint", "bareSize", "barlessSize", "drainedSize" }
 local judged = 0
 for _, resolved in ipairs({ false, true }) do
 	for _, filled in ipairs({ false, true }) do
