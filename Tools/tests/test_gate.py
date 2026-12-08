@@ -17,6 +17,45 @@ GATE = REPO / "scripts" / "gate.sh"
 IGNORE = "luacheck" + ": ignore 211"
 NOQA = "# no" + "qa: F401"
 PROSE = "a work" + "around that is described here\n"
+PIXEL = "Tools/regression/pixel_allow.tsv"
+PIXEL_HEADER = "# scene\tscreen\tfile\tcount\n"
+
+# The git the fault rows put first on PATH. It passes every command to git, except: with GIT_REFUSE_READ=<rev>:<path>
+# it refuses a command that names <rev>:<path>, or <rev> and <path>, with <rev> as given or as its commit; with
+# GIT_FAIL_AFTER_LOG=<path>, a git log of <path> prints git's real output and then fails; with GIT_LOSE_DIFF set,
+# a git diff -z deletes the mktemp files in TMPDIR, so the file it wrote is gone before the script reads it.
+GIT_FAULTS = r'''#!/usr/bin/env bash
+real() { PATH=${PATH#*:} git "$@"; }
+refuse() { echo "fatal: cannot read $GIT_REFUSE_READ (test fault)" >&2; exit 128; }
+if [ -n "${GIT_REFUSE_READ:-}" ]; then
+	rev=${GIT_REFUSE_READ%%:*} path=${GIT_REFUSE_READ#*:}
+	commit=$(real rev-parse --verify --quiet "$rev^{commit}") || commit=$rev
+	named_rev= named_path=
+	for arg; do
+		case $arg in
+		"$rev:$path" | "$commit:$path") refuse ;;
+		"$rev" | "$commit") named_rev=1 ;;
+		"$path") named_path=1 ;;
+		esac
+	done
+	[ -n "$named_rev" ] && [ -n "$named_path" ] && refuse
+fi
+if [ "$1" = log ] && [ -n "${GIT_FAIL_AFTER_LOG:-}" ]; then
+	for arg; do
+		if [ "$arg" = "$GIT_FAIL_AFTER_LOG" ]; then
+			real "$@"
+			echo "fatal: git log stopped (test fault)" >&2
+			exit 128
+		fi
+	done
+fi
+if [ "$1 $2" = "diff -z" ] && [ -n "${GIT_LOSE_DIFF:-}" ]; then
+	real "$@" || exit
+	rm -f -- "${TMPDIR:?}"/tmp.*
+	exit 0
+fi
+PATH=${PATH#*:} exec git "$@"
+'''
 
 
 def git(cwd, *args):
@@ -299,10 +338,11 @@ class GateTest(unittest.TestCase):
         _, _, commands = self.run_gate("python", PR_TITLE="Not a title", PR_BODY="body", PR_LABELS="release")
         self.assertEqual(commands, ["py-stub Tools/tests/run_suite.py origin/staging wording=unset,unset,unset"])
 
-    def fixture_gate(self, args, runners, **settings):
+    def fixture_gate(self, args, runners, change=None, message="change", **settings):
         """Run the real gate.sh and run-all.sh with args in a fresh repository. runners maps a path to the text of the Lua
         runner, the Python suite and what they load; luacheck, pre-commit and the lint scripts are stand-ins that pass.
-        The host's CI and runner settings are left out of the environment, and settings are added to it."""
+        origin/staging is the first commit; change maps a path to its new text, committed on top with message.
+        The host's CI, runner and Lua settings are left out of the environment, and settings are added to it."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "bin").mkdir()
@@ -324,9 +364,16 @@ class GateTest(unittest.TestCase):
             git(root, "add", "-A")
             git(root, "commit", "-q", "-m", "fixture")
             git(root, "update-ref", "refs/remotes/origin/staging", "HEAD")
+            if change:
+                for name, body in change.items():
+                    (root / name).parent.mkdir(parents=True, exist_ok=True)
+                    (root / name).write_text(body, encoding="utf-8", newline="\n")
+                git(root, "add", "-A")
+                git(root, "commit", "-q", "-m", message)
             env = {key: value for key, value in runner_environment().items()
-                   if key not in ("GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE", "PR_LABELS")}
-            env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"], KSTYLEUI_SLOT_DIR=str(root / "slots"), **settings)
+                   if key not in ("GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE", "PR_LABELS", "LUA")}
+            env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"], KSTYLEUI_SLOT_DIR=str(root / "slots"))
+            env.update(settings)
             result = subprocess.run(["bash", "scripts/gate.sh", *args], cwd=root, env=env, capture_output=True, text=True)
             return result.returncode, result.stdout + result.stderr
 
@@ -403,6 +450,42 @@ class GateTest(unittest.TestCase):
                     self.assertIn("FAIL gate config {0}: cannot read it (".format(folder), out)
                     self.assertIn("gate FAILED", out)
                     self.assertNotIn(" at a time", out, "it stops before it sizes or starts a run")
+
+    def assert_the_step_failed(self, code, out, step):
+        self.assertEqual(code, 1, out)
+        self.assertIn("== gate: {0} FAILED".format(step), out)
+        self.assertNotIn("gate passed", out)
+
+    def suppression_gate(self, trailer, **faults):
+        """Run the fast gate, with the real suppression check, over a change that raises a pixel_allow.tsv count from 4 to 5."""
+        runners = {"bin/git": GIT_FAULTS, "scripts/check-suppressions.sh": SUPPRESSIONS.read_text(encoding="utf-8"),
+                   "Tools/hooks/mask_gallery_images.py": (REPO / "Tools/hooks/mask_gallery_images.py").read_text(encoding="utf-8"),
+                   PIXEL: PIXEL_HEADER + "a\t1080\tA.lua\t4\n"}
+        return self.fixture_gate(["fast"], runners, change={PIXEL: PIXEL_HEADER + "a\t1080\tA.lua\t5\n"},
+                                 message="counts" + ("\n\n" + trailer if trailer else ""), **faults)
+
+    def test_the_gate_fails_when_the_suppression_check_cannot_read_a_baseline_or_its_trailers(self):
+        # Intent: DC-20261207-18, Codex r6 interrogate: the suppression check took a git error for "this baseline is absent"
+        # and skipped it, built an empty base from one, and kept the trailer git printed before it failed, so the gate
+        # passed on a baseline it never compared.
+        step = "check-suppressions against origin/staging"
+        code, out = self.suppression_gate("")
+        self.assert_the_step_failed(code, out, step)
+        self.assertIn(PIXEL + ": 1 new suppression(s). A baseline may only shrink.", out)
+        code, out = self.suppression_gate("Baseline-Growth: LEE-1234")
+        self.assertEqual(code, 0, out)
+        self.assertIn(PIXEL + ": 1 new suppression(s), allowed by Baseline-Growth: LEE-1234.", out)
+        for trailer, fault, message in (
+                ("", dict(GIT_REFUSE_READ="HEAD:" + PIXEL), "check-suppressions: git cannot read {0} at HEAD".format(PIXEL)),
+                ("Baseline-Growth: LEE-1234", dict(GIT_REFUSE_READ="origin/staging:" + PIXEL),
+                 "check-suppressions: git cannot read {0} at ".format(PIXEL)),
+                ("Baseline-Growth: LEE-1234", dict(GIT_FAIL_AFTER_LOG=PIXEL),
+                 "check-suppressions: git cannot read the commits that change " + PIXEL)):
+            with self.subTest(fault=fault):
+                code, out = self.suppression_gate(trailer, **fault)
+                self.assert_the_step_failed(code, out, step)
+                self.assertIn(message, out)
+                self.assertNotIn("allowed by", out)
 
 
 if __name__ == "__main__":

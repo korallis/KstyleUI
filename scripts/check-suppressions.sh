@@ -76,16 +76,37 @@ new_entries() {
   fi
 }
 
+# A git error stops the check: an unread baseline or commit message must not read as an absent file or a missing trailer.
+unreadable() {
+  echo "check-suppressions: git cannot read $1" >&2
+  exit 2
+}
+
+# present <rev> <file>: whether the file is in that revision.
+present() {
+  local listed
+  listed=$(git ls-tree --full-tree --name-only "$1" -- "$2") || unreadable "$2 at $1"
+  [ -n "$listed" ]
+}
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 baselines="eslint-suppressions.json .swiftlint-baseline.json swiftlint-baseline.json .swiftlint.baseline ${SUPPRESSION_BASELINES:-}"
+trailer='^Baseline-Growth: *[A-Z][A-Z0-9]+-[0-9]+'
 for f in $baselines; do
-  git cat-file -e "HEAD:$f" 2>/dev/null || continue
-  git show "HEAD:$f" > "$tmp/head"
-  if git cat-file -e "$mb:$f" 2>/dev/null; then git show "$mb:$f" > "$tmp/base"; else : > "$tmp/base"; fi
+  present HEAD "$f" || continue
+  git show "HEAD:$f" > "$tmp/head" || unreadable "$f at HEAD"
+  if present "$mb" "$f"; then git show "$mb:$f" > "$tmp/base" || unreadable "$f at $mb"; else : > "$tmp/base"; fi
   added=$(new_entries "$tmp/base" "$tmp/head" "$f")
   [ "$added" -gt 0 ] || continue
-  growth_ticket=$(git log --format=%B "$mb"..HEAD -- "$f" | grep -oE '^Baseline-Growth: *[A-Z][A-Z0-9]+-[0-9]+' | head -1 || true)
+  messages=$(git log --format=%B "$mb"..HEAD -- "$f") || unreadable "the commits that change $f"
+  growth_ticket=
+  while IFS= read -r line; do
+    if [[ $line =~ $trailer ]]; then
+      growth_ticket=${BASH_REMATCH[0]}
+      break
+    fi
+  done <<<"$messages"
   if [ -n "$growth_ticket" ]; then
     echo "$f: $added new suppression(s), allowed by $growth_ticket."
   else
