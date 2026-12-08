@@ -108,7 +108,7 @@ end
 
 -- Every read keeps only what the game draws, so a write that changes only something that draws nothing is dead. One
 -- predicate decides every credit (Snapshot's Seen, Shows, Paints and Draws): a region draws when it is seen and not
--- blank, numberless or an empty mask; a frame gets a line when it is seen and it paints, one of its regions draws, or
+-- blank, numberless, empty or an empty mask; a frame gets a line when it is seen and it paints, one of its regions draws, or
 -- a shown child frame draws. Seen means shown through its parents, placed, and not unseen:
 --   blank: a font string that holds no text (none given, or nil or "" last, plainly or once formatted), whatever its
 --     font, size or place, reads as the nothing it draws; a cooldown's countdown is blank while the cooldown does not run
@@ -122,6 +122,9 @@ end
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
+--   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
+--     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
+--     secret alpha, size or file reads as drawn;
 --   unplaced: a frame or region the game gives no rect is left out: an unnamed frame the addon made and never
 --     anchored, such as an event frame made on first use, a texture or text the addon laid and never anchored, and
 --     whatever is anchored to one of them, its parent included where an anchor names no frame, so a texture or text
@@ -262,6 +265,27 @@ local function Placed(object, memo)
 	return placed
 end
 
+-- Zero(env, value) -> true for a plain 0; a secret reads as drawn, as the game draws it.
+local function Zero(env, value)
+	return type(value) == "number" and not env.issecretvalue(value) and value == 0
+end
+
+-- Empty(env, region) -> true for a region the game draws nothing of whatever its alpha and place: a font string whose
+-- text colour alpha is 0, a texture its width or height sets to 0 where its anchors do not span that edge pair, and a
+-- texture whose file or atlas was last set to nothing and that holds no colour. A texture never given a file stays
+-- drawn: the engine fills such textures with no Lua call the stubs see (SetPortraitTexture, an aura button's icon).
+local function Empty(env, region)
+	local state = region._state
+	if region._type == "FontString" then return state.TextColor ~= nil and Zero(env, state.TextColor[4]) end
+	if region._type ~= "Texture" then return false end
+	local wide, tall = Spans(region._points)
+	if (not wide and Zero(env, rawget(region, "_width"))) or (not tall and Zero(env, rawget(region, "_height"))) then return true end
+	if state.ColorTexture then return false end
+	local file, atlas = state.Texture, state.Atlas
+	local cleared = (file and (file[1] == nil or file[1] == "")) or (atlas and (atlas[1] == nil or atlas[1] == ""))
+	return cleared and true or false
+end
+
 local function Unseen(object)
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
@@ -347,7 +371,7 @@ function Effect.Snapshot(env, observe)
 			return false
 		end
 		local frame = region._parent
-		return not (Blank(env, frame, region) or Numberless(frame, region))
+		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
 	end
 	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a stand-in a stub or test env named
 	-- for one of Blizzard's frames, and any other widget type than a plain Frame whose setters hold what it draws (a
