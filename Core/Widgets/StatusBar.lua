@@ -698,7 +698,9 @@ end
 
 function Bar:SetFillCursorColor(r, g, b, a)
 	self.fillCursorColor = r and { r, g, b, a or 1 } or nil
-	self:PlaceFillCursor()
+	if self.fillCursor then
+		self.fillCursor:SetColorTexture(CursorColor(self))
+	end
 end
 
 local function SheenDistance(self)
