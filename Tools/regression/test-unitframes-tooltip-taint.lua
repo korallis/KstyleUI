@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path, with every tooltip piece there and with the owner check or the fade missing, changes no protected frame in combat, adds no hook and writes nothing to GameTooltip, not even a write it undoes before the step ends or makes with rawset (DC-20261207-14).
+-- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path, with every tooltip piece there and with the owner check or the fade missing, changes no protected frame in combat, adds no hook, writes nothing to GameTooltip itself, not even a write it undoes before the step ends or makes with rawset, and through the Blizzard functions it calls writes to GameTooltip exactly what Blizzard's own frame writes at the same step (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -75,19 +75,28 @@ local function KstyleUIWrites(level)
 	local source = debug.getinfo(level, "S").source
 	return source:find("^@KstyleUI_") ~= nil or source:find("^@Core/") ~= nil
 end
+-- written, while set, collects every write to GameTooltip by anyone, for the comparison with Blizzard's own frame below.
+local written
 setmetatable(tip, {
 	__index = tipFields,
 	__newindex = function(_, key, value)
 		if recorded and KstyleUIWrites(3) then
 			recorded[#recorded + 1] = "GameTooltip." .. tostring(key)
 		end
+		if written then
+			written[#written + 1] = tostring(key)
+		end
 		rawset(tipFields, key, value)
 	end,
 })
 local function RecordRaw(name, writer)
 	return function(target, ...)
+		local key = name == "rawset" and tostring((...)) or name
 		if recorded and target == tip and KstyleUIWrites(3) then
-			recorded[#recorded + 1] = "GameTooltip." .. (name == "rawset" and tostring((...)) or name)
+			recorded[#recorded + 1] = "GameTooltip." .. key
+		end
+		if written and target == tip then
+			written[#written + 1] = key
 		end
 		return writer(target, ...)
 	end
@@ -236,6 +245,43 @@ assert(start == idleStart, "combat starting while hovered changes " .. start .. 
 assert(finish == idleEnd, "combat ending while hovered changes " .. finish .. " where with nothing hovered it changes " .. idleEnd)
 assert(closed, "combat starting under Out of combat closes the tooltip")
 assert(reopened, "combat ending under Out of combat reopens the tooltip")
+
+-- The client taints a write by the execution that makes it, not by the file: a field a Blizzard function writes while it
+-- runs in KstyleUI's hover call is tainted like a direct write. So the hover path writes to GameTooltip, through the
+-- Blizzard functions it calls, exactly what a frame of Blizzard's own writes through its own handlers at the same step
+-- (staging's buttons called those handlers), in and out of combat.
+local function Writes(step)
+	written = {}
+	step()
+	local keys = written
+	written = nil
+	table.sort(keys)
+	return table.concat(keys, " ")
+end
+local blizzardPlayer = env.CreateFrame("Button", nil, env.UIParent)
+blizzardPlayer.unit = "player"
+local STEPS = {
+	{ "hover", function() W.Enter(player.button) end, function() env.UnitFrame_OnEnter(blizzardPlayer) end },
+	{ "refresh", function() U.TooltipTick(env) end, function() U.TooltipTick(env) end },
+	{ "leave", function() W.Leave(player.button) end, function() env.UnitFrame_OnLeave(blizzardPlayer) end },
+}
+write("unitTooltip", "always")
+for _, combat in ipairs({ false, true }) do
+	env.SetCombat(combat)
+	local ours, theirs = {}, {}
+	for i, step in ipairs(STEPS) do
+		ours[i] = Writes(step[2])
+	end
+	for i, step in ipairs(STEPS) do
+		theirs[i] = Writes(step[3])
+	end
+	for i, step in ipairs(STEPS) do
+		assert(ours[i] == theirs[i], step[1] .. (combat and " in combat" or "") .. ": KstyleUI's hover path writes " .. ours[i]
+			.. " to GameTooltip where Blizzard's frame writes " .. theirs[i])
+	end
+	assert(ours[1] ~= "" and ours[3] ~= "", "the comparison sees the writes the tooltip's own methods make (positive control)")
+end
+env.SetCombat(false)
 
 assert(#env._blockedAnchors == 0, "the game blocks " .. tostring(env._blockedAnchors[1]))
 assert(#env._errors == 0, tostring(env._errors[1]))

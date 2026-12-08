@@ -1,9 +1,12 @@
--- test-unitframes-tooltip-missing.lua: with any tooltip piece missing, from the start or lost while open, in or out of combat, a unit frame never shows the right-click hint and never touches another frame's tooltip; it still lights and clears its highlight, leaves its own tooltip stale or open after leave only where Blizzard's own frame does, and raises only where Blizzard's frame raises in the same state (DC-20261207-14).
+-- test-unitframes-tooltip-missing.lua: with any tooltip piece missing, from the start or lost while open, in or out of combat, a unit frame never shows the right-click hint and never touches another frame's tooltip; it still lights and clears its highlight, leaves its own tooltip stale or open after leave only where Blizzard's own frame does, raises only where Blizzard's frame raises in the same state, and logs each missing piece once under its own name with what the step did; a close that raises reaches the player, and a unit that goes away stops the refresh (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
+local Parity = dofile("Tools/regression/unit_tooltip_parity.lua")
 local W, GT = U.W, U.GT
 
 local env, K, ns = U.New()
 local tip = env.GameTooltip
+local typeMethods = getmetatable(tip).__index
+local p = Parity.New(env, K, ns)
 local player = ns.Frames.Get("player").views[1]
 local button = player.button
 local HINT = env.UNIT_POPUP_RIGHT_CLICK
@@ -35,10 +38,18 @@ end
 local blizzard = env.CreateFrame("Button", "PlayerFrame", env.UIParent)
 blizzard.unit = "player"
 local subjects = {
-	blizzard = { frame = blizzard, enter = function() env.UnitFrame_OnEnter(blizzard) end,
+	blizzard = { frame = blizzard, unit = "player", enter = function() env.UnitFrame_OnEnter(blizzard) end,
 		leave = function() env.UnitFrame_OnLeave(blizzard) end },
-	kstyle = { frame = button, enter = function() W.Enter(button) end, leave = function() W.Leave(button) end },
+	kstyle = { frame = button, unit = "player", enter = function() W.Enter(button) end, leave = function() W.Leave(button) end },
 }
+
+-- Step(subject, run) runs a step as the client runs a script and gives what the player sees right after it: the error,
+-- if any, and the tooltip when the subject owns it. Every step that can log runs through it, so the parity audit reads
+-- each missing-piece line against the step that logged it.
+local Step = p.Step
+local function Act(run)
+	return Step(subjects.kstyle, run)
+end
 
 -- Every piece the unit frames or Blizzard's handlers reach: the helpers, the tooltip and its methods. KstyleUI never
 -- calls Blizzard's handlers, so it has no need to log them.
@@ -72,21 +83,12 @@ local function take(need)
 end
 
 local function reset()
-	pcall(subjects.kstyle.leave)
-	tip:Hide()
+	Act(subjects.kstyle.leave)
+	typeMethods.Hide(tip)
 	blizzard.UpdateTooltip = nil
 	env.SetCombat(false)
 	write("unitTooltip", "always")
 	env._units.player.name = "Tester"
-end
-
--- Step(subject, run) runs a step as the client runs a script and gives what the player sees right after it: the error,
--- if any, and the tooltip when the subject owns it.
-local function Step(subject, run)
-	local ok, err = pcall(run)
-	local shown = GT.Shown(tip)
-	local own = shown ~= nil and shown.owner == subject.frame and shown or nil
-	return { err = not ok and tostring(err) or nil, own = own }
 end
 
 local function hinted(seen)
@@ -152,12 +154,12 @@ for _, need in ipairs(everyCase) do
 					write("unitTooltip", exit.mode)
 					env.SetCombat(inCombat)
 					local restore = when == "start" and take(need) or take(nil)
-					pcall(subjects.kstyle.enter)
+					Act(subjects.kstyle.enter)
 					restore()
 					otherOpens()
 					assert(otherIntact(), where .. ": the other frame's tooltip opened")
 					restore = take(need)
-					pcall(exit.run)
+					Act(exit.run)
 					assert(otherIntact(), where .. ": the other frame's tooltip stays as it was")
 					assert(button.UpdateTooltip == nil, where .. ": the unit frame's refresh stops")
 					restore()
@@ -230,13 +232,13 @@ end
 -- 3. A piece missing on hover and back before the next refreshes: they show the unit without the hint.
 for _, need in ipairs(needs) do
 	local restore = take(need)
-	pcall(subjects.kstyle.enter)
+	Act(subjects.kstyle.enter)
 	restore()
 	env._units.player.name = "Renamed"
 	for _ = 1, 3 do
-		U.TooltipTick(env)
+		Act(function() U.TooltipTick(env) end)
 	end
-	assert(not hinted(Step(subjects.kstyle, function() end)),
+	assert(not hinted(Act(function() end)),
 		need[2] .. " back while hovering: the refresh shows the right-click hint")
 	reset()
 end
@@ -244,16 +246,16 @@ end
 -- 4. A piece lost while the tooltip is open and back before the next three refreshes: the tooltip is closed or shows
 -- the current name, without the hint.
 for _, need in ipairs(needs) do
-	pcall(subjects.kstyle.enter)
+	Act(subjects.kstyle.enter)
 	local restore = take(need)
 	env._units.player.name = "Renamed"
-	pcall(U.TooltipTick, env)
+	Act(function() U.TooltipTick(env) end)
 	restore()
 	env._units.player.name = "Renamed again"
 	for _ = 1, 3 do
-		U.TooltipTick(env)
+		Act(function() U.TooltipTick(env) end)
 	end
-	local seen = Step(subjects.kstyle, function() end)
+	local seen = Act(function() end)
 	assert(not hinted(seen), need[2] .. " lost while open and back: the refresh shows the right-click hint")
 	assert(seen.own == nil or seen.own.lines[1] == "Renamed again",
 		need[2] .. " lost while open and back: the tooltip keeps showing an old name")
@@ -261,7 +263,8 @@ for _, need in ipairs(needs) do
 end
 
 -- 5. A piece lost while one unit frame's tooltip is open, then the pointer moves to another unit frame: the tooltip
--- shows the new frame's unit wherever Blizzard's own frames show it.
+-- shows the new frame's unit wherever Blizzard's own frames show it, unless the unit frames open nothing without the
+-- piece and have logged it (GetOwner: Blizzard's own refresh calls it on every shown tooltip).
 U.SetUnit(env, "target", { name = "Ogre", level = 60, health = 1, healthMax = 2, reaction = 2 })
 env.SetTarget(true)
 local blizzardTarget = env.CreateFrame("Button", "TargetFrame", env.UIParent)
@@ -277,83 +280,183 @@ local moves = {
 }
 local function MoveShowsTarget(who, need)
 	local move = moves[who]
-	pcall(move.from.enter)
+	Step(move.from, move.from.enter)
 	local restore = take(need)
-	pcall(move.from.leave)
-	pcall(move.enter)
+	Step(move.from, move.from.leave)
+	Step(move.from, move.enter)
 	local shown = GT.Shown(tip)
 	local showsTarget = shown ~= nil and shown.owner == move.to and shown.lines[1] == "Ogre"
 	restore()
-	pcall(move.leave)
+	Step(move.from, move.leave)
 	reset()
 	return showsTarget
 end
 for _, need in ipairs(needs) do
-	assert(MoveShowsTarget("kstyle", need) or not MoveShowsTarget("blizzard", need),
+	assert(MoveShowsTarget("kstyle", need) or not MoveShowsTarget("blizzard", need) or LoggedMissing(need),
 		need[2] .. " lost while open: the next unit frame does not show its unit where Blizzard's does")
 end
 
--- 6. Each missing piece is logged once, however many are missing together, in a fresh client so nothing above has
--- logged them already.
+-- 6. Each missing piece is logged once under its own name, however many are missing together and whichever path meets
+-- it first, in a fresh client so nothing above has logged them already. The parity audit checks every line names one
+-- piece, once, and says what the step that logged it did.
 do
 	local fresh, freshK, freshNs = U.New()
 	freshK.Options.Write("UnitFrames", "unitTooltip", "always")
 	fresh.RunTimers()
+	local freshP = Parity.New(fresh, freshK, freshNs)
 	local freshButton = freshNs.Frames.Get("player").views[1].button
 	local freshTip = fresh.GameTooltip
-	local restoreSetUnit, restoreShow = take({ freshTip, "SetUnit" }), take({ freshTip, "Show" })
-	for _ = 1, 3 do
-		pcall(W.Enter, freshButton)
-		pcall(W.Leave, freshButton)
+	local hover = { frame = freshButton, unit = "player" }
+	local function HoverAndLeave(times)
+		for _ = 1, times do
+			freshP.Step(hover, function() W.Enter(freshButton) end)
+			freshP.Step(hover, function() W.Leave(freshButton) end)
+		end
 	end
-	local function Logged(prefix)
+	local function Logged(name)
 		local count = 0
-		for _, entry in ipairs(fresh.KstyleUIDB and fresh.KstyleUIDB.devlog or {}) do
-			if entry.module == "UnitFrames" and entry.message:sub(1, #prefix) == prefix then
+		for _, entry in ipairs(fresh.KstyleUIDB.devlog) do
+			if entry.module == "UnitFrames" and entry.message:sub(1, #name + 12) == name .. " is missing;" then
 				count = count + 1
 			end
 		end
 		return count
 	end
-	assert(Logged("GameTooltip:SetUnit is missing") == 1 and Logged("GameTooltip:Show is missing") == 1,
-		"two missing pieces are each logged once")
 
-	-- Without FadeOut the tooltip closes with Hide, and that is logged once too.
+	local restoreSetUnit, restoreShow = take({ freshTip, "SetUnit" }), take({ freshTip, "Show" })
+	HoverAndLeave(3)
+	assert(Logged("GameTooltip:SetUnit") == 1 and Logged("GameTooltip:Show") == 1, "two missing pieces are each logged once")
 	restoreSetUnit()
 	restoreShow()
-	take({ freshTip, "FadeOut" })
-	for _ = 1, 3 do
-		W.Enter(freshButton)
-		assert(GT.Shown(freshTip), "with FadeOut missing hovering still opens the tooltip")
-		W.Leave(freshButton)
-		assert(GT.Shown(freshTip) == nil, "with FadeOut missing leaving closes the tooltip with Hide")
-	end
-	assert(Logged("GameTooltip:FadeOut is missing") == 1, "closing without FadeOut is logged once")
+
+	-- With IsOwned missing and GetOwner there, the frame checks its owner through the widget type's IsOwned, and says so.
+	local restoreIsOwned = take({ freshTip, "IsOwned" })
+	HoverAndLeave(3)
+	assert(GT.Shown(freshTip) == nil, "with IsOwned missing leaving still closes the frame's tooltip")
+	assert(Logged("GameTooltip:IsOwned") == 1, "IsOwned missing is logged once, though GetOwner is there")
+	restoreIsOwned()
+
+	-- Without FadeOut the tooltip closes with Hide; then without Hide too, with the widget type's Hide. FadeOut is logged
+	-- once across both, and Hide once.
+	local restoreFadeOut = take({ freshTip, "FadeOut" })
+	HoverAndLeave(3)
+	assert(GT.Shown(freshTip) == nil, "with FadeOut missing leaving closes the tooltip with Hide")
+	local restoreHide = take({ freshTip, "Hide" })
+	HoverAndLeave(3)
+	assert(GT.Shown(freshTip) == nil, "with FadeOut and Hide missing leaving closes the tooltip with the type's Hide")
+	assert(Logged("GameTooltip:FadeOut") == 1 and Logged("GameTooltip:Hide") == 1, "FadeOut and Hide are each logged once")
+	restoreHide()
+	restoreFadeOut()
+	assert(freshP.Audited() == 5, "the audit read SetUnit, Show, IsOwned, FadeOut and Hide, got " .. freshP.Audited())
 end
 
--- 7. A tooltip the frame could not close is never opened: with both owner checks or both ways to close missing,
--- hovering opens nothing over another frame's tooltip or on its own, and leaving leaves the other tooltip as it was.
-for _, pair in ipairs({ { "IsOwned", "GetOwner" }, { "FadeOut", "Hide" } }) do
+-- 7. With GetOwner or SetOwner missing, Blizzard's own refresh or anchor raises on any tooltip shown, and without
+-- GetOwner and both IsOwned the frame could not tell its own tooltip at leave, where Blizzard's leave closes it unasked.
+-- So hovering opens nothing, over another frame's tooltip or on its own, and leaving leaves the other tooltip as it was.
+local CANNOT_OPEN = {
+	{ { tip, "GetOwner" } },
+	{ { tip, "SetOwner" } },
+	{ { tip, "IsOwned" }, { typeMethods, "IsOwned" }, { tip, "GetOwner" } },
+}
+local NO_CLOSE = { { tip, "FadeOut" }, { tip, "Hide" }, { typeMethods, "Hide" } }
+local function takeAll(group)
+	local restores = {}
+	for i, need in ipairs(group) do
+		restores[i] = take(need)
+	end
+	return function()
+		for i = #restores, 1, -1 do
+			restores[i]()
+		end
+	end
+end
+for _, group in ipairs(CANNOT_OPEN) do
 	for _, inCombat in ipairs({ false, true }) do
-		local where = pair[1] .. " and " .. pair[2] .. " missing" .. (inCombat and " in combat" or "")
+		local where = p.Name(group) .. " missing" .. (inCombat and " in combat" or "")
 		env.SetCombat(inCombat)
 		otherOpens()
-		local restoreFirst, restoreSecond = take({ tip, pair[1] }), take({ tip, pair[2] })
-		W.Enter(button)
+		local restore = takeAll(group)
+		Act(subjects.kstyle.enter)
 		assert(otherIntact(), where .. ": hovering opens a tooltip it could not close over another frame's")
-		W.Leave(button)
+		Act(subjects.kstyle.leave)
 		assert(otherIntact(), where .. ": leaving leaves the other frame's tooltip as it was")
-		restoreFirst()
-		restoreSecond()
-		tip:Hide()
-		restoreFirst, restoreSecond = take({ tip, pair[1] }), take({ tip, pair[2] })
-		local seen = Step(subjects.kstyle, subjects.kstyle.enter)
+		restore()
+		typeMethods.Hide(tip)
+		restore = takeAll(group)
+		local seen = Act(subjects.kstyle.enter)
 		assert(seen.err == nil and seen.own == nil, where .. ": hovering opens a tooltip it could not close")
-		W.Leave(button)
-		restoreFirst()
-		restoreSecond()
+		Act(subjects.kstyle.leave)
+		restore()
 		reset()
 	end
+end
+
+-- 8. With every way to close missing, the frame still opens its tooltip, as Blizzard's does, and leave cannot close
+-- it: it says so and the tooltip stays, as Blizzard's stays after its leave raises. Hovering again shows the current
+-- unit, and once a way to close is back the next leave closes it.
+do
+	local restore = takeAll(NO_CLOSE)
+	local seen = Act(subjects.kstyle.enter)
+	assert(seen.err == nil and seen.own ~= nil, "with no way to close, hovering opens the frame's tooltip")
+	seen = Act(subjects.kstyle.leave)
+	assert(seen.err == nil and seen.own ~= nil, "with no way to close, leaving leaves the frame's tooltip open")
+	env._units.player.name = "Back"
+	seen = Act(subjects.kstyle.enter)
+	assert(seen.own and seen.own.lines[1] == "Back", "hovering again shows the current unit")
+	restore()
+	seen = Act(subjects.kstyle.leave)
+	assert(seen.err == nil and seen.own == nil, "with a way to close back, leaving closes the frame's tooltip")
+	reset()
+end
+
+-- 8b. With no way to tell the owner at leave (both IsOwned and GetOwner gone after the hover), the frame leaves
+-- GameTooltip as it is rather than risk closing another frame's tooltip, and says so; once one is back, the next leave
+-- closes its tooltip. With both IsOwned gone and GetOwner there, it checks the owner with GetOwner and closes at leave.
+do
+	local NO_OWNER = { { tip, "IsOwned" }, { typeMethods, "IsOwned" }, { tip, "GetOwner" } }
+	Act(subjects.kstyle.enter)
+	local restore = takeAll(NO_OWNER)
+	local seen = Act(subjects.kstyle.leave)
+	assert(seen.err == nil and seen.own ~= nil, "with no way to tell the owner, leaving leaves GameTooltip as it is")
+	restore()
+	Act(subjects.kstyle.enter)
+	seen = Act(subjects.kstyle.leave)
+	assert(seen.own == nil, "with the owner checks back, leaving closes the frame's tooltip")
+	Act(subjects.kstyle.enter)
+	restore = takeAll({ NO_OWNER[1], NO_OWNER[2] })
+	seen = Act(subjects.kstyle.leave)
+	restore()
+	assert(seen.err == nil and seen.own == nil, "with GetOwner alone, leaving closes the frame's tooltip")
+	reset()
+end
+
+-- 9. A close that raises reaches the player, as Blizzard's UnitFrame_OnLeave's would: nothing catches it.
+do
+	Act(subjects.kstyle.enter)
+	rawset(tip, "FadeOut", function() error("close refused") end)
+	local seen = Act(subjects.kstyle.leave)
+	rawset(tip, "FadeOut", nil)
+	assert(seen.err and seen.err:find("close refused", 1, true), "a raising FadeOut reaches the player, got " .. tostring(seen.err))
+	assert(button.UpdateTooltip == nil, "the frame's refresh stops even when the close raises")
+	reset()
+end
+
+-- 10. The unit gone while its tooltip is open: the next refresh closes the tooltip and stops, as Blizzard's
+-- UnitFrame_UpdateTooltip does when SetUnit finds no unit.
+for _, unit in ipairs({ "target", "pet", "boss1" }) do
+	U.SetUnit(env, unit, { name = "Here " .. unit, level = 60, health = 1, healthMax = 2, reaction = 2 })
+	local unitButton = ns.Frames.Get(unit:match("^%a+")).views[1].button
+	local subject = { frame = unitButton, unit = unit }
+	Step(subject, function() W.Enter(unitButton) end)
+	assert(GT.Shown(tip) and GT.Shown(tip).owner == unitButton, unit .. ": the tooltip opens")
+	local kept = env._units[unit]
+	env._units[unit] = nil
+	Step(subject, function() U.TooltipTick(env) end)
+	assert(GT.Shown(tip) == nil, unit .. " gone: the refresh closes the tooltip")
+	assert(unitButton.UpdateTooltip == nil, unit .. " gone: the frame's refresh stops")
+	env._units[unit] = kept
+	Step(subject, function() W.Leave(unitButton) end)
+	reset()
 end
 
 assert(#env._blockedAnchors == 0, "a tooltip path anchors a protected frame in combat: " .. tostring(env._blockedAnchors[1]))

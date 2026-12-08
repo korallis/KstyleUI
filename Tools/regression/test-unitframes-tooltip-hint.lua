@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-hint.lua: hovering any unit frame shows its unit's tooltip without Blizzard's "<Right click for Frame Settings>" hint, because right-click opens the unit menu (DC-20261207-14).
+-- test-unitframes-tooltip-hint.lua: hovering any unit frame shows its unit's tooltip without Blizzard's "<Right click for Frame Settings>" hint, because right-click opens the unit menu; it passes the frame's hideStatusOnTooltip to SetUnit, anchors each draw through GameTooltip_SetDefaultAnchor and closes with FadeOut, as Blizzard's unit frames do (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -118,5 +118,58 @@ assert(shown and shown.owner == player.button and shown.anchor == env.GameToolti
 	"the unit tooltip is the frame's and sits at the default tooltip anchor")
 W.Leave(player.button)
 assert(GT.Shown(tip) == nil, "leaving closes it")
+
+-- Blizzard's unit frames pass the frame's hideStatusOnTooltip to SetUnit (Blizzard_UnitFrame/Mainline/UnitFrame.lua:398),
+-- as staging's buttons did through UnitFrame_OnEnter: every unit frame passes its own, on hover and on each refresh.
+local function HideStatusSeen(view, flag)
+	view.button.hideStatusOnTooltip = flag
+	W.Enter(view.button)
+	local onHover = GT.Shown(tip)
+	U.TooltipTick(env)
+	local refreshed = GT.Shown(tip)
+	W.Leave(view.button)
+	view.button.hideStatusOnTooltip = nil
+	return onHover and onHover.hideStatus, refreshed and refreshed.hideStatus
+end
+for _, kind in ipairs(U.KINDS) do
+	for _, view in ipairs(Frames.Get(kind).views) do
+		local onHover, refreshed = HideStatusSeen(view, true)
+		assert(onHover == true and refreshed == true,
+			view.unit .. ": SetUnit gets the frame's hideStatusOnTooltip, got " .. tostring(onHover) .. " and " .. tostring(refreshed))
+		onHover, refreshed = HideStatusSeen(view, nil)
+		assert(onHover == nil and refreshed == nil, view.unit .. ": SetUnit gets no hideStatus when the frame sets none")
+	end
+end
+
+-- Each draw anchors through Blizzard's GameTooltip_SetDefaultAnchor, so whatever anchors that helper (the Tooltips
+-- module's cursor and placed anchors) places unit tooltips too; leave closes with FadeOut, as Blizzard's
+-- UnitFrame_OnLeave does, and with every piece there nothing is logged as missing.
+local typeMethods = getmetatable(tip).__index
+local helper = env.GameTooltip_SetDefaultAnchor
+local anchored, closes = {}, {}
+env.GameTooltip_SetDefaultAnchor = function(tooltip, parent)
+	anchored[#anchored + 1] = tooltip == tip and parent == player.button
+	return helper(tooltip, parent)
+end
+for _, method in ipairs({ "FadeOut", "Hide" }) do
+	rawset(tip, method, function(self)
+		closes[#closes + 1] = method
+		return typeMethods[method](self)
+	end)
+end
+W.Enter(player.button)
+U.TooltipTick(env)
+U.TooltipTick(env)
+W.Leave(player.button)
+env.GameTooltip_SetDefaultAnchor = helper
+rawset(tip, "FadeOut", nil)
+rawset(tip, "Hide", nil)
+assert(#anchored == 3 and anchored[1] and anchored[2] and anchored[3],
+	"the hover and both refreshes anchor the frame's tooltip through GameTooltip_SetDefaultAnchor")
+assert(table.concat(closes, " ") == "FadeOut", "leave closes the tooltip with FadeOut alone, got " .. table.concat(closes, " "))
+for _, entry in ipairs(env.KstyleUIDB.devlog) do
+	assert(not (entry.module == "UnitFrames" and entry.message:find(" is missing", 1, true)),
+		"with every tooltip piece there the unit frames log nothing as missing, got: " .. entry.message)
+end
 
 print("test-unitframes-tooltip-hint: ok")
