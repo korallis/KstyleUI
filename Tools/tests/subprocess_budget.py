@@ -1,5 +1,5 @@
-"""Captured test commands with child CPU accounting and a separate hang guard, and the environment for a runner a test
-starts."""
+"""Captured test commands with child CPU accounting and a separate hang guard, and the environment and links for a runner
+a test starts."""
 import os
 from pathlib import Path
 import subprocess
@@ -21,6 +21,18 @@ def runner_environment(**settings):
     environment["KSTYLEUI_GATE_CONFIG"] = os.devnull
     environment.update(settings)
     return environment
+
+
+def symlink_or_skip(case, link, target):
+    """Make link point at target, or skip the test case when this system or Windows user cannot make symbolic links."""
+    try:
+        Path(link).symlink_to(target)
+    except NotImplementedError as error:
+        case.skipTest("symbolic links are unavailable: {0}".format(error))
+    except OSError as error:
+        if getattr(error, "winerror", None) != 1314:
+            raise
+        case.skipTest("symbolic links require a privilege this Windows user lacks: {0}".format(error))
 
 
 def hang_limit(cpu_budget):

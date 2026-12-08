@@ -27,7 +27,9 @@ NAMES = ["test_check_pr.py", "test_crlf.py", "test_fonts.py", "test_gate.py"]
 class SelectTest(unittest.TestCase):
     def test_a_tool_test_runs_only_when_its_tool_or_its_own_file_changed(self):
         self.assertEqual(run_suite.select(NAMES, {"Core/Init.lua": "M"}), (["test_fonts.py"], ["test_check_pr.py", "test_crlf.py", "test_gate.py"]))
-        self.assertEqual(run_suite.select(NAMES, {"Tools/hooks/check-pr.sh": "M"})[0], ["test_check_pr.py", "test_fonts.py"])
+        # Intent: Codex r8: test_gate.py runs the real check-pr.sh, so a change to it alone must run that file too.
+        self.assertEqual(run_suite.select(NAMES, {"Tools/hooks/check-pr.sh": "M"})[0], ["test_check_pr.py", "test_fonts.py", "test_gate.py"])
+        self.assertEqual(run_suite.select(NAMES, {"Tools/hooks/mask_gallery_images.py": "M"})[0], ["test_fonts.py", "test_gate.py"])
         self.assertEqual(run_suite.select(NAMES, {"scripts/gate.sh": "M"})[0], ["test_fonts.py", "test_gate.py"])
         self.assertEqual(run_suite.select(NAMES, {"Tools/tests/test_crlf.py": "M"})[0], ["test_crlf.py", "test_fonts.py"])
 

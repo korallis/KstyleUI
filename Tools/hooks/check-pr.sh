@@ -58,9 +58,8 @@ has_label() {
 	return 1
 }
 
-# Exit 0 when PR_BODY has a line under "## Changelog" that starts Added:, Changed: or Fixed: and says something, 1 when
-# it has none, and another status when the body cannot be read. A level 1 or 2 heading ends the section. Text inside
-# HTML comments does not count.
+# Print found when PR_BODY has a line under "## Changelog" that starts Added:, Changed: or Fixed: and says something,
+# and missing when it has none. A level 1 or 2 heading ends the section. Text inside HTML comments does not count.
 has_changelog() {
 	printf '%s\n' "${PR_BODY:-}" | awk '
 		{
@@ -86,7 +85,7 @@ has_changelog() {
 			next
 		}
 		section && out ~ /^[ \t]*([-*+][ \t]+)?(Added|Changed|Fixed):[ \t]*[^ \t]/ { found = 1 }
-		END { exit found ? 0 : 1 }
+		END { print found ? "found" : "missing" }
 	'
 }
 
@@ -194,10 +193,10 @@ if [ -n "${PR_TITLE+set}" ]; then
 	fi
 fi
 if [ "${#shipped[@]}" -gt 0 ] && ! has_label "no changelog"; then
-	has_changelog
-	case $? in
-		0) ;;
-		1)
+	changelog=$(has_changelog) || changelog=
+	case $changelog in
+		found) ;;
+		missing)
 			echo "check-pr: this PR changes shipped files (${shipped[0]}$([ "${#shipped[@]}" -gt 1 ] && echo " and $((${#shipped[@]} - 1)) more"))."
 			echo "  Add a line under '## Changelog' in the PR body that starts 'Added:', 'Changed:' or 'Fixed:'."
 			echo "  A PR that changes only tooling or docs takes the label 'no changelog' instead."

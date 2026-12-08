@@ -21,7 +21,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from Tools.tests.subprocess_budget import run as budgeted_run, runner_environment
+from Tools.tests.subprocess_budget import run as budgeted_run, runner_environment, symlink_or_skip
 
 REGRESSION = Path(__file__).resolve().parents[1] / "regression"
 BASH = shutil.which("bash")
@@ -236,7 +236,7 @@ class PortableRunnerTest(unittest.TestCase):
                                         ({"KSTYLEUI_GATE_CONFIG": str(self.folder)}, self.folder), ({}, None), ({}, default)):
             if unreadable == default:
                 default.parent.mkdir(parents=True)
-                default.symlink_to(self.folder / "moved-away.env")
+                symlink_or_skip(self, default, self.folder / "moved-away.env")
             environment = dict(environment, HOME=str(home), USERPROFILE=str(home))
             with self.subTest(environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
                     contextlib.redirect_stderr(io.StringIO()) as warnings:
@@ -1213,7 +1213,7 @@ finally:
         self.timed_tests(1)
         home = self.tmp / "home"
         (home / ".config" / "kstyleui").mkdir(parents=True)
-        (home / ".config" / "kstyleui" / "gate.env").symlink_to(self.tmp / "moved-away.env")
+        symlink_or_skip(self, home / ".config" / "kstyleui" / "gate.env", self.tmp / "moved-away.env")
         files = {"secret.env": "API_TOKEN=synthetic-s3cr3t\nKSTYLEUI_SLOTS=s3cr3t\n", "bom.env": "\ufeffKSTYLEUI_SLOTS=auto\n",
                  "form-feed.env": "KSTYLEUI_SLOTS=1\x0c5\n", "vertical-tab.env": "# a\x0bb\nKSTYLEUI_SLOTS=x\n"}
         for name, text in files.items():

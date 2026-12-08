@@ -77,12 +77,13 @@ def budgets():
 def budgeted(command):
     """Whether CPU budgets apply: True when the default interpreter answers as PUC Lua 5.1.5, False when it answers as
     LuaJIT or LUA chose it. Any other answer, or a probe that fails, raises OSError: an interpreter the probe cannot name
-    must not drop the CPU allowance check."""
+    must not drop the CPU allowance check. The probe runs without LUA_INIT, whose startup code would add to the answer."""
     if os.environ.get("LUA"):
         return False
+    environment = {name: value for name, value in os.environ.items() if name.upper() != "LUA_INIT"}
     try:
         probe = subprocess.run(command + ["-v", "-e", 'print(_VERSION); print(jit == nil)'],
-                               capture_output=True, text=True, timeout=10)
+                               capture_output=True, text=True, timeout=10, env=environment)
     except subprocess.TimeoutExpired as error:
         raise OSError("it did not answer within 10 s when asked its version") from error
     if probe.returncode:

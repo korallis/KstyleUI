@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from Tools.tests.subprocess_budget import runner_environment
+from Tools.tests.subprocess_budget import runner_environment, symlink_or_skip
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -572,12 +572,14 @@ class GateTest(unittest.TestCase):
         code, out = self.wording_gate("local x = 2\n", body=changelog, labels="Docs, Bug")
         self.assertEqual(code, 0, out)
         self.assertIn("check-pr: ok (1 shipped files changed)", out)
-        # Intent: Codex r7: the changelog parser's answer was used after the parser failed, so a body it could not read passed.
-        with self.subTest(name="changelog parser"):
-            code, out = self.wording_gate("local x = 2\n", body=changelog, FAULT_TOOL="awk", FAULT_MATCH="hangelog", FAULT="after")
-            self.assert_the_step_failed(code, out, step)
-            self.assertIn("check-pr: cannot read the changelog in the PR body", out)
-            self.assertNotIn("check-pr: ok", out)
+        # Intent: Codex r7 and r8: the changelog parser's answer was used after the parser failed, and its exit status alone
+        # read as a changelog when it printed nothing, so a body it could not read passed.
+        for fault in ("after", "dead", "silent"):
+            with self.subTest(name="changelog parser", fault=fault):
+                code, out = self.wording_gate("local x = 2\n", body=changelog, FAULT_TOOL="awk", FAULT_MATCH="hangelog", FAULT=fault)
+                self.assert_the_step_failed(code, out, step)
+                self.assertIn("check-pr: cannot read the changelog in the PR body", out)
+                self.assertNotIn("check-pr: ok", out)
 
     def test_the_gate_uses_only_a_python_that_names_its_own_path(self):
         # Intent: DC-20261207-18, Codex r6 interrogate: a Python that passed "import sys" and then failed to print its path
@@ -588,7 +590,7 @@ class GateTest(unittest.TestCase):
             tools.mkdir()
             home.mkdir()
             for name in ("bash", "git", "dirname", "env"):
-                (tools / name).symlink_to(shutil.which(name))
+                symlink_or_skip(self, tools / name, shutil.which(name))
             pythons = {"answers": '#!/usr/bin/env bash\nexec "{0}" "$@"\n'.format(sys.executable),
                        "fails": '#!/usr/bin/env bash\ncase "$*" in *"print(sys.executable)"*) exit 23 ;; esac\nexec "{0}" "$@"\n'
                        .format(sys.executable)}
@@ -605,7 +607,7 @@ class GateTest(unittest.TestCase):
                 self.assertIn("No Python found; install Python 3 or set KSTYLEUI_PYTHON.", out)
                 self.assertNotIn("suite ran", out)
                 self.assertNotIn("gate passed", out)
-            (tools / "python3").symlink_to(Path(folder, "answers"))
+            symlink_or_skip(self, tools / "python3", Path(folder, "answers"))
             with self.subTest(fallback="python3"):
                 code, out = self.fixture_gate(["python"], suite, KSTYLEUI_PYTHON=str(Path(folder, "fails")), **settings)
                 self.assertEqual(code, 0, out)
@@ -619,6 +621,7 @@ class GateTest(unittest.TestCase):
         # way real PUC Lua 5.1.5 and LuaJIT answer, and runs test files with Python, which reads print() alike.
         lua = ('#!/usr/bin/env bash\n'
                'if [ "$1" = -v ]; then\n'
+               '\t[ -z "${LUA_INIT:-}" ] || echo "$LUA_INIT"\n'
                '\tcase $LUA_PROBE in\n'
                "\tpuc) printf 'Lua 5.1\\ntrue\\n'; echo 'Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio' >&2 ;;\n"
                "\tluajit) printf 'LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2026 Mike Pall.\\nLua 5.1\\nfalse\\n' ;;\n"
@@ -633,7 +636,9 @@ class GateTest(unittest.TestCase):
         runners.update({"bin/lua5.1": lua, "Tools/regression/test-x.lua": "print('test-x ran')\n", "Tools/regression/cpu_allowances.tsv": ""})
         grown = {"Tools/regression/cpu_allowances.tsv": "test-x.lua 30 LEE-5827\n"}
         step = "run-all.sh test-x.lua"
-        for settings in ({"LUA_PROBE": "puc"}, {"LUA_PROBE": "puc", "LUA": ""}):
+        # Intent: Codex r8: startup code in LUA_INIT, which PUC Lua 5.1.5 runs before -e and prints from, made the probe
+        # reject the real interpreter.
+        for settings in ({"LUA_PROBE": "puc"}, {"LUA_PROBE": "puc", "LUA": ""}, {"LUA_PROBE": "puc", "LUA_INIT": "startup output"}):
             with self.subTest(**settings):
                 code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, **settings)
                 self.assert_the_step_failed(code, out, step)
