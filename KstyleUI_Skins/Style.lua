@@ -41,7 +41,6 @@ local childSkips = setmetatable({}, WEAK)
 local stocks = setmetatable({}, WEAK)
 local unowned = setmetatable({}, WEAK)
 local givenBack = setmetatable({}, WEAK)
-local giving = setmetatable({}, WEAK)
 local painted = setmetatable({}, WEAK)
 local pending = setmetatable({}, WEAK)
 local stateFontCount = 0
@@ -452,13 +451,11 @@ local function GiveBackLabel(text, font)
 	if type(font) ~= "table" then
 		return true
 	end
-	local ok, shows = K.Call(ShowsFont, text, font)
-	if ok and shows then
+	if ShowsFont(text, font) then
 		return true
 	end
-	K.Call(text.SetFontObject, text, font)
-	ok, shows = K.Call(ShowsFont, text, font)
-	return ok and shows
+	text:SetFontObject(font)
+	return ShowsFont(text, font)
 end
 
 local function ButtonOf(text)
@@ -470,7 +467,7 @@ local function ButtonOf(text)
 end
 
 local function SettleOld(held, old)
-	if painted[old] and stateFonts[old] == nil and ButtonOf(old) == nil then
+	if painted[old] and ButtonOf(old) == nil then
 		local key = StateOf(held, old:GetFontObject()) or held.shown or "normal"
 		painted[old] = false
 		GiveBackLabel(old, held.blizzard[key])
@@ -516,7 +513,7 @@ local function GiveBackStateFonts(held)
 	done = SettleStale(held) and done
 	if type(text) == "table" then
 		painted[text] = false
-		done = GiveBackLabel(text, SettledFont(held, ShownState(text, held))) and button:GetFontString() == text and done
+		done = GiveBackLabel(text, SettledFont(held, ShownState(text, held))) and done
 	end
 	return done
 end
@@ -1084,12 +1081,10 @@ local function Repaint(text)
 end
 
 local function GiveBackOnce(held)
-	if givenBack[held] or giving[held] then
+	if givenBack[held] then
 		return
 	end
-	giving[held] = true
 	local ok, done = K.Call(GiveBackStateFonts, held)
-	giving[held] = nil
 	givenBack[held] = ok and done or nil
 end
 
