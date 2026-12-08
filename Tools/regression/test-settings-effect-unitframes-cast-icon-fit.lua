@@ -1,4 +1,4 @@
--- test-settings-effect-unitframes-cast-icon-fit.lua: the Spell icon rows follow the cast bar Layout actually draws and the room its layout path leaves the icon. The player's Frames Column bar saved 6 x 40 but matching the player frame's width draws wide, so every icon row shows and acts; saved 200 and matched down to 6 with Extra width, or saved 8.3 and snapped to 8, it draws no icon, so every icon row hides and none changes the screen; resizing the player frame in Edit Mode refreshes the rows the open settings window draws. The target's Frames Plate bar set to 6 x 40 is taller than wide, so its icon sits centred across it: Icon on the right hides and changes nothing, while Spell icon size still draws a smaller icon (5 units under the bar's 6).
+-- test-settings-effect-unitframes-cast-icon-fit.lua: the Spell icon rows follow the cast bar Layout actually draws and the room its layout path leaves the icon. The player's Frames Column bar saved 6 x 40 but matching the player frame's width draws wide, so every icon row shows and acts; saved 200 and matched down to 6 with Extra width, or saved 8.3 and snapped to 8, it draws no icon, so every icon row hides and none changes the screen; resizing the player frame in Edit Mode refreshes the rows the open settings window draws. The target's Frames Plate bar set to 6 x 40 is taller than wide, so its icon sits centred across it: Icon on the right hides and changes nothing, while Spell icon size still draws a smaller icon (5 units under the bar's 6). Both bars, loaded with Unit Frames on and off and the settings window open on its preview, answer alike in the rows, the live bar and the preview: the preview's sample is the bar Layout draws, and each icon row written through K.Options.Write changes the preview's sample icon exactly where it shows.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -81,6 +81,74 @@ do
 	if Drawn() ~= "" then problems[#problems + 1] = "the player frame resized to 300: the window still draws " .. Drawn() .. " for a 6-unit cast bar" end
 	collectgarbage()
 end
+
+-- Unit Frames on and off: the same saved layout, loaded with the settings window open on the preview. The rows, the
+-- live bar (Effect.Exact above, Unit Frames on) and the preview read one answer: each icon row shows alike on and off,
+-- the preview's sample bar is the element Layout draws while Unit Frames runs, and a write through K.Options.Write
+-- changes the preview's sample icon exactly where its row shows. The sample cast and the pane's scale may differ from
+-- the HUD; these may not.
+local ICON_ROWS = { "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }
+local ROW_VALUES = { castbarIcon = false, castbarIconRight = true, castbarIconX = 10, castbarIconY = 10 }
+
+local function Sample(env, kind)
+	for _, frame in ipairs(env._frames) do
+		local cb = rawget(frame, "cb")
+		if cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() then
+			local bar = string.format("%.3f x %.3f", rawget(cb.frame, "_width") or 0, rawget(cb.frame, "_height") or 0)
+			if not (cb.iconFrame:IsVisible() and #cb.icon._points > 0) then return bar, "no icon" end
+			local point = rawget(cb.iconFrame, "_points")[1] or {}
+			return bar, string.format("icon %s %.3f %.3f size %.3f", tostring(point[1]), point[4] or 0, point[5] or 0, rawget(cb.iconFrame, "_width") or 0)
+		end
+	end
+	return "no sample cast", "no sample cast"
+end
+
+local function OnOff(label, kind, key, entry, style, size)
+	local answers, bars = {}, {}
+	for _, enabled in ipairs({ true, false }) do
+		local profile = Profile(kind, style)
+		profile.UnitFrames.enabled = enabled
+		local env, K = U.PreviewBoot(Saved(key, entry)(Effect.FreshSaved(profile)))
+		env.RunTimers()
+		local where = label .. ", Unit Frames " .. (enabled and "on" or "off")
+		local rows, shown = {}, {}
+		for _, item in ipairs(Effect.Rows(K, "UnitFrames")) do rows[item.row.key] = item end
+		bars[enabled] = Sample(env, kind)
+		if enabled then
+			local _, _, w, h = K.Layout.Rect(key)
+			local drawn = string.format("%.3f x %.3f", w or 0, h or 0)
+			if bars[enabled] ~= drawn then problems[#problems + 1] = where .. ": the preview's sample bar is " .. bars[enabled] .. ", but Layout draws the bar " .. drawn end
+		end
+		for _, name in ipairs(ICON_ROWS) do
+			local full = kind .. "." .. name
+			local state = Effect.Shown(K, "UnitFrames", rows[full])
+			shown[#shown + 1] = name .. " " .. state
+			local _, before = Sample(env, kind)
+			local original = K.Options.Copy(K.Options.Read("UnitFrames", full))
+			local value = name == "castbarIconSize" and size or ROW_VALUES[name]
+			K.Options.Write("UnitFrames", full, value)
+			env.RunTimers()
+			local _, after = Sample(env, kind)
+			K.Options.Write("UnitFrames", full, original)
+			env.RunTimers()
+			if (state == "shown") ~= (after ~= before) then
+				problems[#problems + 1] = where .. ": " .. full .. " is " .. state .. " but writing " .. tostring(value) .. " "
+					.. (after ~= before and "changes" or "leaves") .. " the preview's sample icon (" .. before .. (after ~= before and " to " .. after or "") .. ")"
+			end
+		end
+		answers[enabled] = table.concat(shown, ", ")
+		collectgarbage()
+	end
+	if answers[true] ~= answers[false] then
+		problems[#problems + 1] = label .. ": the icon rows show differently with Unit Frames off (" .. answers[false] .. ") than on (" .. answers[true] .. ")"
+	end
+	if bars[true] ~= bars[false] then
+		problems[#problems + 1] = label .. ": the preview's sample bar is " .. bars[false] .. " with Unit Frames off, " .. bars[true] .. " with it on"
+	end
+end
+
+OnOff("player, frames column cast bar saved 6 x 40, matching the player frame's width", "player", PLAYER, Matched(6, 0), "column", 8)
+OnOff("target, frames plate cast bar set to 6 x 40", "target", TARGET, { width = 6, height = 40 }, "plate", 5)
 
 Effect.Print(results)
 Effect.Assert(results, problems)

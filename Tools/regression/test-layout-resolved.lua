@@ -1,4 +1,4 @@
--- test-layout-resolved.lua: Layout.Resolved answers an element's settings and default before anything registers it, from the saved entries under the style's own rules (a Medallions place, and a size the Medallions preset sets, under the "medallions:" key; a size it leaves alone, and every Frames field, under the plain key), exactly as Layout resolves them once the element registers, under both HUD styles, with the size Layout draws (the matched element's width plus Extra width, and the pixel snap), and registers nothing.
+-- test-layout-resolved.lua: Layout.Resolved answers an element's settings and default before anything registers it, from the saved entries under the style's own rules (a Medallions place, and a size the Medallions preset sets, under the "medallions:" key; a size it leaves alone, and every Frames field, under the plain key), exactly as Layout resolves them once the element registers, under both HUD styles, with the size Layout draws (the matched element's width plus Extra width, and the pixel snap), and registers nothing. Cold, with neither the element nor the element it matches registered, the matched element's owner describes it (the same position, options and size it registers it with) and the drawn size is the one Layout draws once both register; a matched element its owner says is off is not matched, and one nobody describes is reported, with no drawn width.
 local W = dofile("Tools/regression/widget_env.lua")
 
 local KEY = "unitframes.castbar.player"
@@ -57,4 +57,38 @@ local _, _, width, height = Check("frames, matching another element's width", "f
 assert(width == 11 and height == 40, "the matched width is the target's 491 plus Extra width -480, got " .. tostring(width) .. " x " .. tostring(height))
 _, _, width = Check("frames, a fractional width", "frames", { [KEY] = { width = 8.3, height = 40 } })
 assert(width ~= 8.3 and math.abs(width - 8.3) < 1, "the drawn width snaps to the pixel grid, got " .. tostring(width))
+do
+	local env, K = W.New()
+	K.Options.Write("HudStyle", "style", "frames")
+	local Layout, Layouts = K.Layout, K.Setup.Layouts
+	local saved = env.KstyleUIDB.layouts.Default
+	saved[KEY] = { width = 6, height = 40, matchWidth = true, extraWidth = -480, link = { width = "Test.Source" } }
+	saved["Test.Source"] = { width = 491, height = 30 }
+	local element, position = Layouts.Element(KEY), Layouts.Default(KEY)
+	local SOURCE_POSITION, SOURCE_OPTS = { anchor = "CENTER", x = 0, y = 0 }, { label = "Source", resizable = true }
+	local function Specs(live)
+		return function(key)
+			if key == "Test.Source" then return SOURCE_POSITION, SOURCE_OPTS, 300, 30, live end
+		end
+	end
+	local count = #Layout.Elements()
+	local unresolved
+	_, _, width, height, unresolved = Layout.Resolved(KEY, position, OPTS, element.width, element.height, Specs(true))
+	assert(width == 11 and height == 40 and unresolved == nil, "cold: the described source's saved 491 plus Extra width -480 is 11 wide, got " .. tostring(width) .. " x " .. tostring(height))
+	assert(#Layout.Elements() == count and Layout.Get("Test.Source") == nil, "cold: resolving registers neither element")
+	_, _, width, _, unresolved = Layout.Resolved(KEY, position, OPTS, element.width, element.height, Specs(false))
+	assert(width == 6 and unresolved == nil, "cold: a source its owner says is off is not matched, as Layout matches only a live one; got " .. tostring(width))
+	_, _, width, _, unresolved = Layout.Resolved(KEY, position, OPTS, element.width, element.height)
+	assert(width == nil and unresolved == "Test.Source", "cold: a source nobody describes is reported, with no drawn width; got " .. tostring(width) .. ", " .. tostring(unresolved))
+	local source = env.CreateFrame("Frame", nil, K.Scale.Root())
+	source:SetSize(300, 30)
+	Layout.Register(source, "Test.Source", SOURCE_POSITION, SOURCE_OPTS)
+	local frame = env.CreateFrame("Frame", nil, K.Scale.Root())
+	frame:SetSize(element.width, element.height)
+	Layout.Register(frame, KEY, position, OPTS)
+	env.RunTimers()
+	_, _, width = Layout.Resolved(KEY, position, OPTS, element.width, element.height, Specs(true))
+	assert(width == 11 and frame:GetWidth() == 11, "both registered, Layout draws the 11 the cold answer gave; got " .. tostring(width) .. " and a frame " .. tostring(frame:GetWidth()) .. " wide")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
 print("layout resolved ok")
