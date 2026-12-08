@@ -368,6 +368,10 @@ function CastBars.ReadsCaster(kind)
 	return CASTER_KINDS[kind] == true and Settings.Module().castCaster ~= false
 end
 
+function CastBars.NamesTarget(kind)
+	return CastBars.ReadsCaster(kind) or Settings.Value(kind, "castbarTarget") == true
+end
+
 local function Caster(cb)
 	return cb.caster and CastBars.ReadsCaster(cb.kind)
 end
@@ -473,7 +477,7 @@ local function Paint(cb, r, g, b, a)
 end
 
 local function PlaceTarget(cb)
-	local place = not cb.line and Settings.Value(cb.kind, "castbarTarget") and Settings.Value(cb.kind, "castbarTargetPlace")
+	local place = not cb.line and CastBars.NamesTarget(cb.kind) and Settings.Value(cb.kind, "castbarTargetPlace")
 	local t, text = cb.targetText, cb.text
 	local w, point, rel, relPoint, x, y = place and place ~= "" and text:GetWidth()
 	if w then point, rel, relPoint, x, y = text:GetPoint(1) end

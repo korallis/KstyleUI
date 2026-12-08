@@ -1067,8 +1067,8 @@ CastRows = function(schema, kind)
 		Nudges(schema, kind, part, spec[2], part == "castbarIcon" and iconShown or function(s) return on(s) and s[part] ~= false end)
 	end
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarTarget", label = L["Spell target"],
-		help = L["Adds who the spell is cast on after its name, when the game shows it."] }, named)
-	local function targeted(s) return named(s) and s.castbarTarget == true and not ns.CastBars.Lined(kind) end
+		help = L["Adds who the spell is cast on after its name, when the game shows it."] }, function(s) return named(s) and not ns.CastBars.ReadsCaster(kind) end)
+	local function targeted(s) return named(s) and ns.CastBars.NamesTarget(kind) and not ns.CastBars.Lined(kind) end
 	local function apart(s) return targeted(s) and (s.castbarTargetPlace or "") ~= "" end
 	local function ownText(s) return apart(s) and not ns.CastBars.ReadsCaster(kind) end
 	schema[#schema + 1] = Row(kind, { type = "dropdown", key = "castbarTargetPlace", label = L["Spell target place"], options = CHOICES.targetPlace,
