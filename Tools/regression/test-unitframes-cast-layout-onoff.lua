@@ -105,7 +105,7 @@ for _, enabled in ipairs({ false, true }) do
 	for _, name in ipairs(ICON_ROWS) do states[#states + 1] = name .. " " .. Effect.Shown(K, "UnitFrames", rows["player." .. name]) end
 	local function walk(list)
 		for _, row in ipairs(list or {}) do
-			if row.type == "note" and row.label == K.L[REASON] then note = row end
+			if row.type == "note" and row.label == K.L[REASON] and row.scope and row.scope.value == "player" then note = row end
 		end
 	end
 	walk(K.Options.Get("UnitFrames"))
@@ -143,8 +143,8 @@ for _, hud in ipairs({ "frames", "medallions" }) do
 	for _ = 1, 3 do
 		ns.CastBars.ElementSize("player")
 		ns.CastBars.ElementSize("target")
-		ns.CastBars.IconRoom("player")
-		ns.CastBars.IconRoom("target")
+		ns.CastBars.IconRows("player")
+		ns.CastBars.IconRows("target")
 	end
 	env.RunTimers()
 	local after = table.concat(Dump(env.KstyleUIDB.layouts, {}, "layouts"), "\n") .. table.concat(Dump(env.KstyleUIDB.profiles, {}, "profiles"), "\n")
