@@ -183,10 +183,20 @@ local function TextSlotRows(schema)
 	moreRows(schema)
 end
 
+local Checked
+
+local function SortBy(settings, kind)
+	return Checked(kind .. ".sortBy", settings[kind].sortBy)
+end
+
+local function SideBySide(settings)
+	return SortBy(settings, "raid") == "GROUP" and settings.raid.merge ~= true
+end
+
 local function SortFollowsClassFirst(settings, kind)
-	local sort = settings[kind]
-	if kind == "raid" then return sort.sortBy == "GROUP" and sort.merge ~= true end
-	return sort.sortBy == "INDEX" or sort.sortBy == "NAME"
+	if kind == "raid" then return SideBySide(settings) end
+	local sortBy = SortBy(settings, kind)
+	return sortBy == "INDEX" or sortBy == "NAME"
 end
 
 local function ClassFirstCannotSort(settings)
@@ -326,8 +336,8 @@ function Settings.Schema(includeText)
 		return row
 	end
 
-	local function Separate(settings)
-		return Is("raid.sortBy", "GROUP")(settings) and not Is("raid.merge", true)(settings)
+	local function RaidByGroup(settings)
+		return SortBy(settings, "raid") == "GROUP"
 	end
 
 	local function Portraits(kind)
@@ -369,18 +379,18 @@ function Settings.Schema(includeText)
 			end
 		else
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["Groups side by side, or everyone in role or class order."], RAID_SORT))
-			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = Is(p .. "sortBy", "GROUP") }))
+			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = RaidByGroup }))
 			add(Dropdown(p .. "groupGrowth", L["Group growth"], L["Which way the next group or column goes."], GROWTH))
 			add(Slider(p .. "groupSpacing", L["Group spacing"], L["The gap between groups or columns."], 0, 40, 1))
 			add(Slider(p .. "groupsPerRow", L["Groups per row"], L["How many groups sit side by side before a new row."], 1, 8, 1))
-			schema[#schema].showWhen = Separate
+			schema[#schema].showWhen = SideBySide
 			add(Slider(p .. "unitsPerColumn", L["Frames per column"], L["How many frames fill a column before the next."], 1, 40, 1))
-			schema[#schema].showWhen = function(settings) return not Separate(settings) end
+			schema[#schema].showWhen = function(settings) return not SideBySide(settings) end
 			for g = 1, 8 do
 				add(Toggle("groups.show" .. g, L["Show group %d"]:format(g), L["Shows this raid group's members. The groups shown close up, in order."]))
 			end
 			add(Toggle("groups.mythicBench", L["Groups 5 to 8 in Mythic raids"], L["Off hides groups 5 to 8 in a Mythic raid, where only groups 1 to 4 fight."]))
-			add(Toggle("groups.hideEmpty", L["Close up empty groups"], L["Moves empty raid groups to the end, so the groups with members sit side by side."], { showWhen = Is(p .. "sortBy", "GROUP") }))
+			add(Toggle("groups.hideEmpty", L["Close up empty groups"], L["Moves empty raid groups to the end, so the groups with members sit side by side."], { showWhen = RaidByGroup }))
 		end
 		add(Toggle(p .. "power", L["Power bar"], L["Shows a thin mana, rage or energy bar under the health bar."]))
 		add(Slider(p .. "powerHeight", L["Power bar height"], L["The height of the power bar in interface units."], 1, 12, 1))
@@ -498,7 +508,7 @@ function Settings.Schema(includeText)
 				Toggle(p .. "reverse", L["Reverse fill"], L["The bar fills from the other end."], { showWhen = barred }),
 				Toggle(p .. "over", L["Bar over the debuff icons"], L["Draws the bar over debuff and heal icons. Off, it sits under them, over the health bar."], { showWhen = barred }) })
 		end
-		After(schema, "raid.groupsPerRow", { Toggle("raid.center", L["Centre groups"], L["Centres the raid groups with members along their row, out of combat."], { showWhen = Separate }) })
+		After(schema, "raid.groupsPerRow", { Toggle("raid.center", L["Centre groups"], L["Centres the raid groups with members along their row, out of combat."], { showWhen = SideBySide }) })
 		local reminding = IsNot("reminders.place", "NONE")
 		add({ type = "header", label = L["Missing buffs"] })
 		add(Dropdown("reminders.place", L["Missing buffs"], L["Shows a buff you can cast on members who lack it, except while the game hides auras."], PLACES))
@@ -597,7 +607,7 @@ function Settings.Schema(includeText)
 			showWhen = function(settings) return settings.sort.classFirst == true or ScopeCannotSort(settings) and not ClassFirstCannotSort(settings) end,
 			disableWhen = ClassFirstCannotSort }))
 		local ordered = function(settings)
-			return settings.raid.sortBy == "CLASS" or ClassFirstSorts(settings, "raid") or (ClassFirstSorts(settings, "party") and settings.sort.partyOwn ~= true)
+			return SortBy(settings, "raid") == "CLASS" or ClassFirstSorts(settings, "raid") or (ClassFirstSorts(settings, "party") and settings.sort.partyOwn ~= true)
 		end
 		for i = 1, #classes do
 			add(Dropdown("sort.class" .. i, L["Class %d"]:format(i), L["Which class takes this place; a repeat's place goes to the class the list leaves out."], classes, { showWhen = ordered }))
@@ -953,26 +963,30 @@ CHECK.texture = function(_, v)
 	end
 end
 
-function Settings.Get(key)
-	if key:match("%.extra[12]$") then
-		local value = Saved(key)
-		return type(value) == "table" and value or Default(key)
-	end
+function Checked(key, value)
 	if not rows then Settings.Schema() end
-	if key == "blizzard.manager" then return not Settings.Get("blizzard.keepManager") end
 	local row = rows[key]
 	if not row then
 		Settings.Schema(true)
 		row = rows[key]
 	end
 	if not row then
-		error("KstyleUI_GroupFrames: unknown setting " .. tostring(key), 2)
+		error("KstyleUI_GroupFrames: unknown setting " .. tostring(key), 3)
 	end
-	local value = CHECK[row.type](row, Saved(key))
-	if value == nil then
+	local checked = CHECK[row.type](row, value)
+	if checked == nil then
 		return Default(key)
 	end
-	return value
+	return checked
+end
+
+function Settings.Get(key)
+	if key:match("%.extra[12]$") then
+		local value = Saved(key)
+		return type(value) == "table" and value or Default(key)
+	end
+	if key == "blizzard.manager" then return not Settings.Get("blizzard.keepManager") end
+	return Checked(key, Saved(key))
 end
 
 local kinds = { party = {}, raid = {} }
