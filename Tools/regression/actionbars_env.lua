@@ -154,8 +154,9 @@ local function Handle(env, frame)
 end
 AB.Handle = Handle
 
--- Hidden(frame) runs OnHide below a frame that just hid; set by AB.Hiding's section.
-local Hidden
+-- HideWraps(frame) runs the secure OnHide wraps of a frame that just hid and of each shown frame under it; set by
+-- AB.Hiding's section.
+local HideWraps
 
 -- RunSnippet(env, args, body, header, self, ...) runs a wrapped-script body as the restricted environment does.
 local function RunSnippet(env, args, body, header, selfFrame, ...)
@@ -673,16 +674,16 @@ end
 -- the module's files are not), and the widget_env options.
 AB.InstallGame = InstallGame
 
--- The shared stub's Hide runs no OnHide. With AB.Hiding(env) a visible frame that hides, by Hide or SetShown(false), runs
--- its secure OnHide wrap and then its OnHide, once, on itself and every shown descendant, as the client does, so a test
--- reaches a hide handler only through the code that hides it. This is the only place OnHide runs while hiding is on.
-Hidden = function(frame)
+-- The shared stub's Hide runs OnHide, once, on a visible frame that hides and on every shown frame under it, as the
+-- client does. With AB.Hiding(env) such a hide, by Hide or SetShown(false), then runs the secure OnHide wrap of each of
+-- those frames, once, so a test reaches a hide handler and its wrap only through the code that hides it. The wraps run
+-- after the frames are hidden, so a wrap that hides another of them finds it hidden already. This is the only place the
+-- wraps run while hiding is on.
+HideWraps = function(frame)
 	local wrap = frame._wraps and frame._wraps.OnHide
 	if wrap then RunSnippet(rawget(frame, "_env"), "self", wrap.pre, wrap.header, frame) end
-	local fn = frame._scripts and frame._scripts.OnHide
-	if fn then fn(frame) end
 	for _, kid in ipairs(frame._kids or {}) do
-		if kid._shown then Hidden(kid) end
+		if kid._shown then HideWraps(kid) end
 	end
 end
 
@@ -695,7 +696,7 @@ function AB.Hiding(env)
 			wrapped[key] = function(self, shown, ...)
 				local visible = self:IsVisible()
 				index(self, key)(self, shown, ...)
-				if visible and not self:IsVisible() then Hidden(self) end
+				if visible and not self:IsVisible() then HideWraps(self) end
 			end
 		end
 		meta.__index = function(object, key)

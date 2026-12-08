@@ -573,3 +573,22 @@ do
 	slot.chrome:SetRim(0.1, 0.2, 0.3, 1)
 	assert(W.SameRGB(slot.chrome.rim[5], 0.1, 0.2, 0.3), "a lit slot's rim repaints after one rejected fill token")
 end
+
+-- A cooldown frame hiding on a button that was not cooling (as one does when it is made and hidden at load) repaints
+-- nothing; hiding one that was cooling repaints the button bright again.
+do
+	local _, K = W.New()
+	local button = K.Widgets.IconButton(K.Scale.Root(), {})
+	local cd = button.cooldown
+	local paint, paints = button.Paint, 0
+	button.Paint = function(...)
+		paints = paints + 1
+		return paint(...)
+	end
+	cd:Hide()
+	assert(paints == 0 and not button.cooling, "an idle cooldown frame hiding repaints nothing, painted " .. paints .. " times")
+	cd:Show()
+	assert(paints == 1 and button.cooling, "a cooldown frame showing marks the button cooling and repaints it")
+	cd:Hide()
+	assert(paints == 2 and not button.cooling, "a cooling button's cooldown frame hiding repaints it")
+end

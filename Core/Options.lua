@@ -477,16 +477,7 @@ function Options.BindKeys()
 	return false
 end
 
-function Options.Write(module, key, value)
-	local parts, default = locate("Write", module, key)
-	if type(value) ~= type(default) then
-		error("KstyleUI.Options.Write: " .. module .. "." .. key .. " must be a " .. type(default) .. ", got " .. type(value), 2)
-	end
-	local row = Options.Row(module, key)
-	if row and row.type == "order" then
-		local problem = checkOrder(row, value)
-		if problem then error("KstyleUI.Options.Write: " .. problem, 2) end
-	end
+local function Store(module, key, value, parts)
 	if key == "enabled" and ns.Features.modules[module] ~= nil then
 		if value then
 			ns.Modules.Enable(module)
@@ -506,6 +497,19 @@ function Options.Write(module, key, value)
 		node[parts[#parts]] = copy(value)
 	end
 	ns.Callbacks.Fire("SettingChanged", module, key, value)
+end
+
+function Options.Write(module, key, value)
+	local parts, default = locate("Write", module, key)
+	if type(value) ~= type(default) then
+		error("KstyleUI.Options.Write: " .. module .. "." .. key .. " must be a " .. type(default) .. ", got " .. type(value), 2)
+	end
+	local row = Options.Row(module, key)
+	if row and row.type == "order" then
+		local problem = checkOrder(row, value)
+		if problem then error("KstyleUI.Options.Write: " .. problem, 2) end
+	end
+	ns.Callbacks.Change(Store, module, key, value, parts)
 end
 
 function Options.SetWindow(show)

@@ -403,7 +403,7 @@ ns.Callbacks.Register("ScaleChanged", "Setup", function(_, module, key)
 	lane = width
 end)
 
-function Setup.Apply(picked)
+local function ApplyChoice(picked)
 	local Store = ns.Store
 	if not Store.IsLoaded() then
 		ns.Print(L["KstyleUI has not loaded its saved settings yet."])
@@ -488,6 +488,10 @@ function Setup.Apply(picked)
 		.. written .. " module settings written, " .. skipped .. " skipped for modules that did not load; HUD style: " .. (hudStyle or "unchanged") .. "; on: "
 		.. (#on > 0 and table.concat(on, ", ") or "none") .. "; off: " .. (#off > 0 and table.concat(off, ", ") or "none"))
 	return true
+end
+
+function Setup.Apply(picked)
+	return ns.Callbacks.Change(ApplyChoice, picked)
 end
 
 function Setup.Open(first)

@@ -883,7 +883,6 @@ do
 	local wolf = state.wolf.figure
 	assert(wolf._state.Texture[1] == Tokens.Texture("auraFigureWolf") and wolf.loop:IsPlaying(), "the spirit wolf burns its own aura sheet")
 	state.call:Hide()
-	state.call:GetScript("OnHide")(state.call) -- the game runs OnHide as it hides the medal; the stub's Hide does not
 	assert(not state.call.runes[1].loop:IsPlaying(), "a hidden medal stops its runes")
 	state.call:Show()
 	assert(state.call.runes[1].loop:IsPlaying(), "and shown again plays them")

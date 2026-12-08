@@ -771,23 +771,16 @@ local function makeHeader(env, header)
 	env._headers[#env._headers + 1] = header
 end
 
--- OnAttributeChanged fires even when SetAttribute repeats a value; OnShow/OnHide require a visibility change.
+-- OnAttributeChanged fires even when SetAttribute repeats a value; the stub runs OnShow and OnHide on a visibility change.
 local function makeAttributeScripts(env, button)
 	local base = getmetatable(button).__index
-	local setAttribute, hide = base(button, "SetAttribute"), base(button, "Hide")
+	local setAttribute = base(button, "SetAttribute")
 	rawset(button, "SetAttribute", function(self, key, value)
 		setAttribute(self, key, value)
 		if self._wrapped and not tostring(key):match("^_") then
 			self._wrapped(key, value)
 		end
 		runScript(env, self, "OnAttributeChanged", key, value)
-	end)
-	rawset(button, "Hide", function(self)
-		local was = self._shown
-		hide(self)
-		if was then
-			runScript(env, self, "OnHide")
-		end
 	end)
 end
 

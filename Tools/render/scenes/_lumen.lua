@@ -231,25 +231,35 @@ function Lumen.Build(state, opts)
 	end
 	-- The data bars' environment draws the bare dock's clock and publishes how far it hangs past the dock (DockHang);
 	-- every module built after it takes the hang (base.dockHang, hud.lua's build), and one that stands on it and was
-	-- built before it is drawn again, so the tray and bars stand where the game's one Layout puts them.
-	local HUNG = { "actionbars", "cooldowns" }
+	-- built before it is drawn again, so the tray and bars stand where the game's one Layout puts them. The cooldowns'
+	-- environment publishes whether its tray stands (TrayFramed) the same way, and the data bars, whose bare clock
+	-- wears the tray's plate under it, are drawn again with it (base.trayFramed).
+	local HUNG, TRAYED = { "actionbars", "cooldowns" }, { "databars" }
 	local built, at = {}, {}
+	local function Again(list)
+		for _, before in ipairs(list) do
+			if built[before] then
+				local again, bns, bextra = Hud.Module(before, base)
+				scenes[at[before]] = again
+				built[before] = { scene = again, ns = bns, extra = bextra }
+			end
+		end
+	end
 	for _, name in ipairs(names) do
 		local scene, ns, extra = Hud.Module(name, base)
 		scenes[#scenes + 1] = scene
 		built[name] = { scene = scene, ns = ns, extra = extra }
 		at[name] = #scenes
-		local env = name == "databars" and Hud.envs[scene]
-		local hang = env and env.KstyleUI and env.KstyleUI.Setup.Layouts.DockHang() or 0
+		local env = Hud.envs[scene]
+		local Layouts = env and env.KstyleUI and env.KstyleUI.Setup.Layouts
+		local hang = name == "databars" and Layouts and Layouts.DockHang() or 0
 		if hang > 0 then
 			base.dockHang = hang
-			for _, before in ipairs(HUNG) do
-				if built[before] then
-					local again, bns, bextra = Hud.Module(before, base)
-					scenes[at[before]] = again
-					built[before] = { scene = again, ns = bns, extra = bextra }
-				end
-			end
+			Again(HUNG)
+		end
+		if name == "cooldowns" and Layouts and Layouts.TrayFramed() then
+			base.trayFramed = true
+			Again(TRAYED)
 		end
 	end
 	-- The minimap's corners and the data bars keep clear of the Layout elements beside them, which the game finds in

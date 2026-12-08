@@ -44,8 +44,7 @@ local function Check(ok, message) if not ok then failed[#failed + 1] = message e
 box:SetText("")
 -- The client's ClearFocus fires OnEditFocusLost on the box that had the focus; the stub only records the call.
 rawset(box, "ClearFocus", function(self) if self.focused then self:GetScript("OnEditFocusLost")(self) end end)
--- Hiding the map fires OnHide on its shown descendants in the client; the stub only flips the flag.
-local function Close() map:Hide(); R.panel:GetScript("OnHide")(R.panel) end
+local function Close() map:Hide() end
 local function Rows()
 	local rows = {}
 	for _, frame in ipairs({ R.panel:GetChildren() }) do

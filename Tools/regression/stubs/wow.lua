@@ -228,9 +228,27 @@ function Object:Show()
 		shownScripts(self)
 	end
 end
+-- Hiding a visible frame runs OnHide on it and on each shown frame under it, as the client does. Whether it was visible
+-- is read from the stub's own fields, so the check makes no widget call and runs no IsVisible a test replaced.
+local function onScreen(frame)
+	while frame do
+		if not frame._shown then return false end
+		frame = frame._parent
+	end
+	return true
+end
+local function hiddenScripts(frame)
+	local fn = frame._scripts.OnHide
+	if fn then fn(frame) end
+	for _, child in ipairs(frame._kids or {}) do
+		if child._shown then hiddenScripts(child) end
+	end
+end
 function Object:Hide()
+	local visible = onScreen(self)
 	self._shown = false
 	stopGroups(self)
+	if visible then hiddenScripts(self) end
 end
 function Object:SetShown(shown)
 	if shown then
