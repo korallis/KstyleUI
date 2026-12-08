@@ -3168,7 +3168,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `player.castbarCustom` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `player.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `player.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `player.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `player.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `player.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `player.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `player.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -3453,7 +3453,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `target.castbarCustom` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `target.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `target.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `target.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `target.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `target.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `target.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `target.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -3861,7 +3861,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `focus.castbarHeight` | slider | `16` | 6 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `focus.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `focus.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `focus.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `focus.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `focus.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `focus.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `focus.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -4210,7 +4210,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `pet.castbarHeight` | slider | `12` | 6 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `pet.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `pet.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `pet.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `pet.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `pet.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `pet.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `pet.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -4429,7 +4429,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `boss.castbarHeight` | slider | `10` | 6 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `boss.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `boss.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `boss.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `boss.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `boss.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `boss.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `boss.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |

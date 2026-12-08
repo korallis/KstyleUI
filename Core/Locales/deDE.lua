@@ -4831,7 +4831,7 @@ ns.Locale.Add({
 	["The sound that plays with a group death alert."] = "Der Klang zu einem Gruppentod-Hinweis.",
 	["The space after each tab name, in units."] = "Der Abstand nach jedem Reiternamen, in Einheiten.",
 	["The space between the name and debuffs that grow above it."] = "Der Abstand zwischen dem Namen und dar\195\188ber wachsenden Schw\195\164chungszaubern.",
-	["The spell icon's size in units, up to the bar's height. 0 matches the bar's height."] = "Die Gr\195\182\195\159e des Zaubersymbols in Einheiten, h\195\182chstens die H\195\182he der Leiste. 0 entspricht der H\195\182he der Leiste.",
+	["The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits."] = "Die Gr\195\182\195\159e des Zaubersymbols, h\195\182chstens was die Leiste fasst. 0 ist die H\195\182he der Leiste oder die gr\195\182\195\159te, die passt.",
 	["The spell target's text colour."] = "Die Textfarbe des Zauberziels.",
 	["The spell target's text size. 0 matches the spell name."] = "Die Textgr\195\182\195\159e des Zauberziels. 0 \195\188bernimmt die des Zaubernamens.",
 	["The spell the recharging colour watches. Blank finds your class's interrupt."] = "Der Zauber, den die Aufladefarbe beobachtet. Leer findet die Unterbrechung Eurer Klasse.",
