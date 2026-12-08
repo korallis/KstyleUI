@@ -1,4 +1,4 @@
--- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target; a secret answer counts as unknown, and while an unknown range lies past what the others settle, or no answer comes at all, the last reading of the same target stays. With no reading the text is hidden, so it draws nothing.
+-- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target; a secret answer counts as unknown, and while an unknown range lies past what the others settle, or no answer comes at all, the last reading of the same target stays. The reading is kept and cleared whether or not a Layout rule shows the readout, and switching it off clears it; with no reading the text is hidden, so it draws nothing.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -119,9 +119,13 @@ local function Show(value, past)
 	holder.text:SetShown(value ~= "")
 end
 
+local function Showing()
+	return holder ~= nil and ns.running and ns.Get("rangeText")
+end
+
 local function Update()
 	local list = Wanted() and Band()
-	if holder and holder:IsShown() then
+	if Showing() then
 		if list and Decided() then
 			Show(ns.RangeText(low, high), high == nil and low == reach)
 		elseif ns.Ask(UnitExists, "target") ~= true then
@@ -149,7 +153,7 @@ local function Target()
 end
 
 local function Clear()
-	if holder and holder:IsShown() then Show("", false) end
+	if holder then Show("", false) end
 end
 
 local function NewTarget()
@@ -181,10 +185,8 @@ local function Sync()
 	if holder then
 		if K.Layout and K.Layout.SetLive then K.Layout.SetLive(KEY, shown) end
 		holder:SetShown(shown)
-		if shown then
-			holder:Restyle()
-			Clear()
-		end
+		if shown then holder:Restyle() end
+		Clear()
 	end
 	if on and not scanned then Scan() end
 	scanned = on and scanned

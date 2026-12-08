@@ -406,6 +406,36 @@ do
 	clean(env, K)
 end
 
+-- Review round 1, finding 3: a Layout rule that hides the readout never brings an old reading back, whether the target changed while it was
+-- hidden or the readout was switched off while it was hidden; switched off, nothing polls and nothing watches the target.
+do
+	local env, K = boot()
+	local holder = K.Layout.Element("qol.range").frame
+	local text = holder.text
+	assert(K.Layout.Set("qol.range", "shown", "combat"))
+	env.RunTimers()
+	env.SetCombat(true)
+	env._target, env._range[ATTACK], env._range[FIREBALL] = true, false, true
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(text:IsVisible() and text:GetText() == "5-35", "in combat the reading shows")
+	env.SetCombat(false)
+	assert(not holder:IsVisible(), "out of combat the rule hides it")
+	env._range[ATTACK], env._range[FIREBALL] = nil, nil
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	env.SetCombat(true)
+	assert(holder:IsVisible() and not text:IsVisible(), "a target taken while hidden, with no answer yet, shows nothing of the last one, got " .. tostring(text:GetText()))
+	env._range[ATTACK], env._range[FIREBALL] = false, true
+	env.RunTickers()
+	assert(text:IsVisible() and text:GetText() == "5-35", "its own reading shows when it comes")
+	env.SetCombat(false)
+	Q.Write(env, K, "rangeText", false)
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0 and watched(env, "PLAYER_TALENT_UPDATE") == 0 and env.LiveTickers() == 0, "switched off: nothing polls and nothing watches the target")
+	env.SetCombat(true)
+	assert(not text:IsVisible(), "switched off while hidden: entering combat shows no text")
+	env.SetCombat(false)
+	clean(env, K)
+end
+
 -- The crosshair's out-of-range colour works without the distance text, follows the target, honours the melee cutoff and turns back off.
 do
 	local env, K, ns = boot({ enabled = true, crosshair = "normal", rangeText = false })
