@@ -823,16 +823,23 @@ function Layouts.CrestFree(saved)
 	return ns.Store.Module("Crest").placement == "free" and saved.crest ~= false and Layouts.SlabJoined(saved)
 end
 
+local COMPACT = { minimal = true, light = true }
+
 function Layouts.CrestLook(saved)
 	local loaded = ns.Store.IsLoaded()
 	saved = saved or loaded and ns.Store.Module("ActionBars") or {}
 	if saved.crest == false then return "off" end
-	if loaded and ns.Store.Defaults("Crest") and ns.Store.Module("Crest").look == "minimal" then return "minimal" end
+	local look = loaded and ns.Store.Defaults("Crest") and ns.Store.Module("Crest").look
+	if COMPACT[look] then return look end
 	return "full"
 end
 
+function Layouts.CrestCompact(look)
+	return COMPACT[look] == true
+end
+
 function Layouts.CrestScale(saved)
-	return Layouts.CrestLook(saved) == "minimal" and Layouts.CREST_MINIMAL or 1
+	return COMPACT[Layouts.CrestLook(saved)] and Layouts.CREST_MINIMAL or 1
 end
 
 function Layouts.CrestSide(saved)

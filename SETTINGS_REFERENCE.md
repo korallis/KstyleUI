@@ -212,7 +212,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`.
 
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
-| `look` | dropdown | `"full"` | `"full"` Full, `"minimal"` Minimal, `"off"` Off | Show the crest | Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2. |
+| `look` | dropdown | `"full"` | `"full"` Full, `"light"` Light, `"minimal"` Minimal, `"off"` Off | Show the crest | Light is small and flat, with no glow. Minimal is smaller. Off builds none and closes the gap. |
 | `placement` | dropdown | `"slab"` | `"slab"` In the slab, `"free"` Free to move | Where the crest sits | In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it. |
 | `centrepiece` | slider | `1` | 0.6 to 1.3, step 0.05 | Centrepiece size | Grows or shrinks the orb inside the crest's opening. |
 | `rail` | dropdown | `"crest"` | `"crest"` On the crest, `"free"` Free to move | Where the rail sits | On the crest keeps it over the crest. Free to move lets you move it in Layout Mode. |

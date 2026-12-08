@@ -10,6 +10,7 @@ ns.SlabPower = Power
 
 local OWNER = "ActionBars.SlabPower"
 local GAUGE, BODY, GLASS, NUMBER, NUMBER_DROP = 148, 120, 119, 26, 5
+local DISC = 150
 local GLINT, CAP = 0.066, 0.7
 local GAP = 40 / 360
 local PERCENT, WHOLE, SHORT = "%.0f", "%d", 1000
@@ -124,6 +125,17 @@ local function BuildBody(hub)
 	state.body = body
 end
 
+local function BuildFlat(hub)
+	local flat = CreateFrame("Frame", nil, hub)
+	flat:SetAllPoints(hub)
+	local disc = Art(flat, "BACKGROUND", -1, "dot", DISC)
+	Widgets.Tint(disc, "black")
+	state.edge = Art(flat, "BORDER", 0, "crestGauge", GAUGE)
+	flat:Hide()
+	flat:HookScript("OnShow", Reanchor)
+	state.flat = flat
+end
+
 local function Build(hub)
 	BuildGauge(hub)
 	BuildBody(hub)
@@ -158,7 +170,7 @@ local function Hang()
 	if type(height) ~= "number" or type(f) ~= "number" or f <= 0 then
 		height, f = NUMBER, 1
 	end
-	local drop = math.max(NUMBER_DROP, CAP * height / 2 + 1 + K.Scale.Pixel(1) / f - GLINT * Glass())
+	local drop = state.flat and state.flat:IsShown() and 0 or math.max(NUMBER_DROP, CAP * height / 2 + 1 + K.Scale.Pixel(1) / f - GLINT * Glass())
 	if drop ~= state.drop then
 		state.drop = drop
 		Widgets.Point(text, "CENTER", state.hub, "CENTER", 0, -drop)
@@ -192,6 +204,9 @@ local function Paint()
 	end
 	if state.fill then
 		state.fill:SetVertexColor(r, g, b, 1)
+	end
+	if state.edge then
+		state.edge:SetVertexColor(ns.Slab.ClassRGB())
 	end
 	local luminance = Widgets.InkLuminance(r, g, b)
 	if luminance and luminance < LIFT_BELOW then
@@ -273,10 +288,18 @@ local function Number()
 	return NUMBERS[number] and number or "auto"
 end
 
+local function Body()
+	return not ns.Slab.Flat() and not ns.SlabOrb.Showing()
+end
+
 function Power.Lay()
 	local hub = state.hub
 	if not (hub and state.shown) then
 		return
+	end
+	local flat = ns.Slab.Flat()
+	if flat and not state.flat then
+		BuildFlat(hub)
 	end
 	local shows, number = Shows(), Number()
 	local gauge = state.fill ~= nil
@@ -289,13 +312,21 @@ function Power.Lay()
 	Paint()
 	state.bar:SetShown(state.line)
 	state.text:SetShown(state.number)
-	state.body:SetShown(not ns.SlabOrb.Showing())
+	state.body:SetShown(Body())
+	if state.flat then
+		state.flat:SetFrameLevel(hub:GetFrameLevel())
+		state.flat:SetShown(flat)
+		state.edge:SetShown(not state.line)
+	end
 	Hang()
 end
 
 local function Hide()
 	state.shown, state.drop = false, nil
 	Listen(false)
+	if state.flat then
+		state.flat:Hide()
+	end
 	if state.hub then
 		state.bar:Hide()
 		state.body:Hide()
@@ -308,7 +339,7 @@ function Power.Relisten()
 		Listen(false)
 		return
 	end
-	state.body:SetShown(not ns.SlabOrb.Showing())
+	state.body:SetShown(Body())
 	if Listen(ns.Slab.CrestVisible()) then
 		Retype()
 		Power.Lay()
@@ -320,7 +351,7 @@ end
 
 function Power.Update()
 	local hub = ns.Slab.hub
-	local on = state.enabled and ns.running == true and hub ~= nil and ns.Slab.HubShown() and ns.Config("crestPower") == true
+	local on = state.enabled and ns.running == true and hub ~= nil and ns.Slab.HubShown() and (ns.Slab.Flat() or ns.Config("crestPower") == true)
 	if not on then
 		Hide()
 		return

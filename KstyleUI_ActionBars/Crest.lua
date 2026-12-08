@@ -7,7 +7,8 @@ local L = K.L
 local SECTION, OWNER = "Crest", "ActionBars.Crest"
 local CREST_KEY = "actionbars.crest"
 local RULES = { always = true, combat = true, need = true, never = true }
-local LOOKS = { full = true, minimal = true, off = true }
+local LOOKS = { full = true, light = true, minimal = true, off = true }
+local LIGHT_KEEPS = { crestPower = true }
 local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED" }
 local Show = {}
 ns.CrestShow = Show
@@ -20,7 +21,7 @@ for _, key in ipairs(ns.CREST_PIECES) do
 end
 K.Store.RegisterDefaults(SECTION, defaults)
 
-local state = { on = false, combat = false, target = false, listening = false }
+local state = { on = false, combat = false, target = false, listening = false, flat = false }
 
 local function Medallions()
 	return K.HudStyle.Current() == "medallions"
@@ -75,13 +76,24 @@ local function Hides(rule)
 	return rule == "combat" and not state.combat or rule == "need" and not (state.combat or state.target)
 end
 
+local function Flat()
+	return state.on and Medallions() and ns.Slab.Flat() or false
+end
+
 local function Recompute()
 	local hidden, changed, timed = ns.crestHidden, {}, false
 	local crest = state.on and Medallions()
+	local flat = Flat()
+	state.flat = flat
 	for _, key in ipairs(ns.CREST_PIECES) do
 		local rule = Show.Rule(key)
-		timed = timed or crest and (rule == "combat" or rule == "need")
-		local hide = crest and Hides(rule) or nil
+		timed = timed or crest and not flat and (rule == "combat" or rule == "need")
+		local hide
+		if flat then
+			hide = not LIGHT_KEEPS[key] or nil
+		else
+			hide = crest and Hides(rule) or nil
+		end
 		if hidden[key] ~= hide then
 			hidden[key] = hide
 			changed[#changed + 1] = key
@@ -141,6 +153,10 @@ Update = function()
 	if #changed > 0 then Refresh(changed) end
 end
 
+local function Reflatten()
+	if Flat() ~= state.flat then Update() end
+end
+
 function Show.Visible(key)
 	return ns.Stored(key) ~= false and not ns.crestHidden[key]
 end
@@ -192,6 +208,7 @@ local function OnSetting(_, module, key, value)
 				K.Options.Write("ActionBars", "crest", value ~= "off")
 			end
 			Repaint()
+			K.Combat.Queue(Reflatten)
 		elseif key == "placement" then
 			if value == "free" then Show.Unkeep() end
 			Repaint()
@@ -300,8 +317,16 @@ local function Shown()
 	return Medallions() and K.Store.Module("ActionBars").crest ~= false
 end
 
+local function Light()
+	return Shown() and ns.Slab.Flat()
+end
+
+local function Pieces()
+	return Shown() and not ns.Slab.Flat()
+end
+
 local function Reading()
-	return K.Store.Module("ActionBars").crestPower ~= false
+	return Light() or K.Store.Module("ActionBars").crestPower ~= false
 end
 
 local WHEN = {
@@ -315,26 +340,27 @@ K.Options.Register(SECTION, function()
 	local schema = {
 		{ type = "header", label = L["Crest"] },
 		{ type = "note", label = L["Turn on Action Bars and the Medallions HUD style to change the crest."], showWhen = function() return Off() or not Medallions() end },
-		{ type = "dropdown", key = "look", label = L["Show the crest"], help = L["Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2."],
-			options = { { value = "full", label = L["Full"] }, { value = "minimal", label = L["Minimal"] }, { value = "off", label = L["Off"] } },
+		{ type = "dropdown", key = "look", label = L["Show the crest"], help = L["Light is small and flat, with no glow. Minimal is smaller. Off builds none and closes the gap."],
+			options = { { value = "full", label = L["Full"] }, { value = "light", label = L["Light"] }, { value = "minimal", label = L["Minimal"] }, { value = "off", label = L["Off"] } },
 			showWhen = Medallions, disableWhen = Off },
 		{ type = "dropdown", key = "placement", label = L["Where the crest sits"], help = L["In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it."],
 			options = { { value = "slab", label = L["In the slab"] }, { value = "free", label = L["Free to move"] } },
 			showWhen = function() return Shown() and K.Setup.Layouts.SlabJoined(K.Store.Module("ActionBars")) end, disableWhen = Off },
 		{ type = "slider", key = "centrepiece", label = L["Centrepiece size"], help = L["Grows or shrinks the orb inside the crest's opening."], min = 0.6, max = 1.3, step = 0.05,
-			showWhen = function() return Shown() and ns.SlabOrb.CLASSES[ns.class] ~= nil end, disableWhen = Off },
+			showWhen = function() return Pieces() and ns.SlabOrb.CLASSES[ns.class] ~= nil end, disableWhen = Off },
 		{ type = "dropdown", key = "rail", label = L["Where the rail sits"], help = L["On the crest keeps it over the crest. Free to move lets you move it in Layout Mode."],
 			options = { { value = "crest", label = L["On the crest"] }, { value = "free", label = L["Free to move"] } },
-			showWhen = function() return Shown() and ns.SlabRail.data ~= nil end, disableWhen = Off },
+			showWhen = function() return Pieces() and ns.SlabRail.data ~= nil end, disableWhen = Off },
 		{ type = "header", label = L["What the crest shows"], showWhen = function() return not Medallions() or Shown() end },
-		{ type = "note", label = L["When it needs you shows a piece in combat or while you have a target."], showWhen = Shown },
+		{ type = "note", label = L["Light shows only your power and your class's main procs and stacks. Choose Full for every piece."], showWhen = Light },
+		{ type = "note", label = L["When it needs you shows a piece in combat or while you have a target."], showWhen = Pieces },
 		{ type = "note", label = L["Under Frames, In combat and When it needs you show a piece all the time."], showWhen = function() return not Medallions() end },
 	}
 	for _, row in ipairs(ns.CrestPieceRows()) do
 		local shown = row.showWhen
 		schema[#schema + 1] = {
 			type = "dropdown", key = "show." .. row.key, label = row.label, help = row.help, options = WHEN, disableWhen = Off,
-			showWhen = function() return (not Medallions() or Shown()) and (shown == nil or shown(K.Store.Module("ActionBars"))) end,
+			showWhen = function() return (not Medallions() or Pieces()) and (shown == nil or shown(K.Store.Module("ActionBars"))) end,
 		}
 		if row.key == "crestPower" then
 			schema[#schema + 1] = { type = "dropdown", key = "powerShows", label = L["Power readout shows"], help = L["Shows the number in the crest's middle, the line round its bezel, or both."],

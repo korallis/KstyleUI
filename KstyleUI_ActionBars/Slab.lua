@@ -81,6 +81,14 @@ local function Layouts()
 	return K.Setup and K.Setup.Layouts or {}
 end
 
+function Slab.Flat()
+	if state.flat == nil or not InCombatLockdown() then
+		local look = Layouts().CrestLook
+		state.flat = look ~= nil and look() == "light"
+	end
+	return state.flat
+end
+
 function Slab.Spec()
 	return Layouts().MEDALLIONS_SLAB or SLAB
 end
@@ -507,8 +515,9 @@ local function SizeCrest(hub)
 	Widgets.Size(hub.crest, crest, crest)
 	Widgets.Size(hub.bloom, bloom, bloom)
 	if hub.seat then
-		hub.seat:SetShown(ns.Config("seatedCrest") == true)
-		Widgets.ShowSlice(hub.seatRing, ns.Config("seatedCrest") == true)
+		local seated = ns.Config("seatedCrest") == true and not Slab.Flat()
+		hub.seat:SetShown(seated)
+		Widgets.ShowSlice(hub.seatRing, seated)
 	end
 	if state.crisp then
 		Centred(hub, true)
@@ -767,6 +776,14 @@ local function Loops()
 	return hub.loops
 end
 
+local function Flatten(hub)
+	local flat = Slab.Flat()
+	hub.art = hub.art or { hub.glow, hub.ring, hub.glyphs, hub.runes, hub.socket, hub.crest, hub.bloom, hub.flash, hub.shock, hub.wave, hub.burst, hub.caption }
+	for _, region in ipairs(hub.art) do
+		region:SetShown(not flat)
+	end
+end
+
 local function BadgeAlpha(hub)
 	local alpha = ns.Config("hubBadge") ~= false and 1 or 0
 	hub.plaque:SetAlpha(alpha)
@@ -911,7 +928,7 @@ local function Animate()
 		Piece("SlabMedals", "Rest")
 	end
 	Piece("SlabEnergy", "Update")
-	if not (Slab.Allows("ambient") and K.Store.Module("Medallions").ambient ~= false and Slab.HubShown()) then
+	if Slab.Flat() or not (Slab.Allows("ambient") and K.Store.Module("Medallions").ambient ~= false and Slab.HubShown()) then
 		Motionless()
 		return
 	end
@@ -1303,11 +1320,12 @@ end
 local HIDDEN_PIECES = {
 	{ "SlabRings", "Update" }, { "SlabEffects", "UpdateCap" }, { "SlabJewels", "Update" }, { "SlabHawks", "Update" }, { "SlabStorm", "Update" },
 	{ "SlabTrackers", "Update" }, { "SlabTarget", "Update" }, { "SlabCrown", "Update" }, { "Totems", "Update" }, { "SlabPower", "Update" },
-	{ "SlabEnergy", "Update" },
+	{ "SlabEnergy", "Update" }, { "SlabLight", "Update" },
 }
 local SHOWN_PIECES = {
 	{ "SlabEffects", "UpdateCap" }, { "SlabJewels", "Update" }, { "SlabHawks", "Update" }, { "SlabStorm", "Update" }, { "SlabTrackers", "Update" },
 	{ "SlabTarget", "Update" }, { "SlabCrown", "Update" }, { "Totems", "Update" }, { "SlabRings", "Update" }, { "SlabPower", "Update" },
+	{ "SlabLight", "Update" },
 }
 
 local function HideHub()
@@ -1374,6 +1392,7 @@ local function Light(cfg, pinned)
 		Unfaded(hub)
 		hub:Show()
 	end
+	Flatten(hub)
 	if K.Effects and K.Effects.Ambient then
 		K.Effects.Ambient("hub", Animate, Yield)
 	end
@@ -1556,7 +1575,7 @@ function Slab.SetCombat(on)
 	if not Slab.HubShown() then
 		return
 	end
-	if on and Moving() then
+	if on and Moving() and not Slab.Flat() then
 		local hub = Slab.hub
 		Play(hub.wave.anim)
 		Play(hub.flash.anim)
@@ -1573,7 +1592,7 @@ function Slab.InCombat()
 end
 
 function Slab.Pulse()
-	if not Slab.HubShown() then
+	if not Slab.HubShown() or Slab.Flat() then
 		return
 	end
 	Play(Slab.hub.crest.pulse)
@@ -1591,7 +1610,7 @@ function Slab.LevelUp(level)
 	if level then
 		hub.caption:SetText(string.format(L["Level %d"], level))
 	end
-	if Moving() then
+	if Moving() and not Slab.Flat() then
 		Slab.PaintPlaque(true)
 		Piece("SlabEffects", "LevelUp", hub, hub.burst.play, hub.burst.stop)
 		Play(hub.caption.anim)
@@ -1749,7 +1768,7 @@ local function OnLevel(_, level)
 	Slab.LevelUp(not IsSecret(level) and level or nil)
 end
 
-local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb", "SlabPower", "SlabEnergy" }
+local CREST_OWNERS = { "SlabUnleashed", "SlabJewels", "SlabHawks", "SlabStorm", "SlabTrackers", "SlabRings", "SlabCrown", "SlabHeat", "SlabTarget", "SlabRanged", "SlabPopoffs", "SlabOrb", "SlabPower", "SlabEnergy", "SlabLight" }
 
 local function Waited()
 	state.waiting = false
