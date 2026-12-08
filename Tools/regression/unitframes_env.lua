@@ -824,17 +824,21 @@ function U.EffectCast(kind)
 	end
 end
 
--- EffectBoot(saved) -> env, K: the unit frames for a settings effect test (settings_effect_lib.lua), loaded from data
--- saved at the current version, with the lockdown model and the game's rule for event frames on. A cast's
--- spell target shows while env._castTarget holds a name. Motion is Off, as a player can set it: the stub never ticks
--- OnUpdate, so under Full a fade would stay at its first frame, while Off lands it at once, as a player sees it once the
--- fade ends.
-function U.EffectBoot(saved)
+local function Current(saved)
 	saved.version = U.DbVersion()
 	for _, profile in pairs(saved.profiles) do
 		profile.Appearance = profile.Appearance or {}
 		profile.Appearance.motion = "off"
 	end
+end
+
+-- EffectBoot(saved) -> env, K: the unit frames for a settings effect test (settings_effect_lib.lua), loaded from data
+-- saved at the current version, with the lockdown model and the game's rule for event frames on. A cast's
+-- spell target shows while env._castTarget holds a name. Motion is Off, as a player can set it: the stub draws at most
+-- one frame (EffectCast), so under Full a fade would stay near its first frame, while Off lands it at once, as a player
+-- sees it once the fade ends.
+function U.EffectBoot(saved)
+	Current(saved)
 	local env, K, ns = U.New({ saved = saved, setup = function(e)
 		e.SetCallLog(false)
 		e.UnitShouldDisplaySpellTargetName = function() return e._castTarget ~= nil end
@@ -842,6 +846,18 @@ function U.EffectBoot(saved)
 		U.EventFrames(e)
 	end })
 	U.Lockdown(env, ns)
+	return env, K
+end
+
+-- PreviewBoot(saved) -> env, K: the same saved data loaded with the settings window open on Unit Frames, so a settings
+-- effect test reads the live preview of the frame being customised (Preview.lua) and its sample cast.
+function U.PreviewBoot(saved)
+	Current(saved)
+	local env, K = dofile("Tools/regression/options_env.lua").New({ saved = saved, setup = function(e)
+		U.Install(e)
+		e.SetCallLog(false)
+	end, before = function(e) Load(U.Files(), e) end })
+	K.Options.Open("UnitFrames")
 	return env, K
 end
 
@@ -890,18 +906,25 @@ end
 -- EffectJudge(Effect, results, spec) judges spec with EffectBoot, read as the game draws it (the checker's resolved
 -- reading: anchors with the game's defaults, the alpha a frame ends with, nothing at alpha 0, sizes its anchors fix and
 -- empty frames left out), adds a problem for an anchoring call the game blocks in lockdown, and keeps only the verdicts
--- in results, so a long sweep holds one load in memory at a time.
+-- in results, so a long sweep holds one load in memory at a time. With spec.exact it judges through Effect.Exact, so
+-- each row the context hides must also change nothing on screen.
 function U.EffectJudge(Effect, results, spec)
-	spec.boot, spec.resolved = spec.boot or U.EffectBoot, true
-	local result = Effect.Judge(spec)
-	local first = result.env._blockedAnchors[1]
+	local boot, main = spec.boot or U.EffectBoot, nil
+	spec.boot, spec.resolved = function(saved)
+		local env, K = boot(saved)
+		main = main or env
+		return env, K
+	end, true
+	local judged = spec.exact and Effect.Exact(spec) or { Effect.Judge(spec) }
+	local first = main._blockedAnchors[1]
 	if first then
-		result.problems[#result.problems + 1] = spec.label .. ": the game blocks an anchoring call made in lockdown: " .. tostring(first)
+		judged[1].problems[#judged[1].problems + 1] = spec.label .. ": the game blocks an anchoring call made in lockdown: " .. tostring(first)
 	end
-	result.env, result.K = nil, nil
-	results[#results + 1] = result
+	for _, result in ipairs(judged) do
+		result.env, result.K = nil, nil
+		results[#results + 1] = result
+	end
 	collectgarbage()
-	return result
 end
 
 -- Sweep(Effect, kinds, family) -> results, problems: judges a family of rows on each frame of kinds in every context the
@@ -916,6 +939,7 @@ end
 --   show(kind)            the show                    when(kind, context)  optional, false where the rows never show
 --   extra(kind)           optional, Judge's extra       reload  false to skip the fresh-load and combat checks
 --   observe               optional, Judge's observe, such as ObserveAuras
+--   exact                 true to judge through Effect.Exact: a row the context hides must change nothing either
 function U.Sweep(Effect, kinds, family)
 	local results, candidates = {}, {}
 	for _, kind in ipairs(kinds) do
@@ -932,7 +956,7 @@ function U.Sweep(Effect, kinds, family)
 						layout["unitframes." .. kind], saved.layouts.Default = element, layout
 						return U.EffectBoot(saved)
 					end,
-					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind), observe = family.observe,
+					module = "UnitFrames", label = label, show = family.show(kind), extra = family.extra and family.extra(kind), observe = family.observe, exact = family.exact,
 					combat = context.default and family.reload ~= false, reload = context.default and family.reload ~= false,
 					profile = context.profile(family.own(kind), family.shared and family.shared(kind)),
 					context = function(env)
@@ -996,6 +1020,69 @@ function U.CastTimerDrawn(Effect, kinds)
 		end
 		if not drawn then return "the cast scene draws no " .. kind .. " cast timer text, so its timer X and Y rows cannot be judged" end
 	end
+end
+
+-- SampleSpellTarget(env, kind) -> what the settings window's live preview draws of kind's sample spell target text
+-- (Preview.lua, CastBars.SetName): nil while it draws none, else its text, colour and font.
+local function SampleSpellTarget(env, kind)
+	for _, frame in ipairs(env._frames) do
+		local cb = rawget(frame, "cb")
+		local text = cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() and cb.targetText
+		if text and text:IsVisible() and (text:GetText() or "") ~= "" then
+			local r, g, b = text:GetTextColor()
+			local path, size, flags = text:GetFont()
+			return string.format("%s in %.3f,%.3f,%.3f %s %.3f %s", text:GetText(), r, g, b, tostring(path), size, tostring(flags))
+		end
+	end
+end
+
+-- PreviewSpellTarget(Effect, kind, own, when) -> problems: the spell target size and colour rows in the settings
+-- window's live preview of kind (PreviewBoot), in the first context when(kind, context) accepts under each HUD style,
+-- with own as the frame's saved settings: the preview names the sample spell target in every style through one call
+-- (Preview.lua, CastBars.SetName). With cast targets and interrupts on the rows hide, and no value written to them
+-- changes the sample spell target the preview draws. Off, they show and each changes it wherever the preview draws that
+-- text, in one context at least: the positive control that the reading sees a change. The whole window cannot be read
+-- instead: a write redraws its rows, so Effect.Inert finds changes no row made.
+function U.PreviewSpellTarget(Effect, kind, own, when)
+	local problems, controlled, read = {}, false, {}
+	for _, context in ipairs(U.Contexts(kind)) do
+		if not read[context.hud] and (not when or when(kind, context)) then
+			read[context.hud] = true
+			for _, caster in ipairs({ true, false }) do
+				local label = context.label .. ", the settings preview with cast targets " .. (caster and "on" or "off")
+				local env, K = U.PreviewBoot(Effect.FreshSaved(context.profile(own, { castCaster = caster })))
+				env.RunTimers()
+				local rows = {}
+				for _, entry in ipairs(Effect.Rows(K, "UnitFrames")) do rows[entry.row.key] = entry end
+				for _, key in ipairs({ kind .. ".castbarTargetSize", kind .. ".castbarTargetColor" }) do
+					local entry, before = rows[key], SampleSpellTarget(env, kind)
+					local shown = Effect.Shown(K, "UnitFrames", entry)
+					if (shown == "shown") == caster then problems[#problems + 1] = label .. ": " .. key .. " is " .. shown end
+					local original = K.Options.Copy(K.Options.Read("UnitFrames", key))
+					local values = Effect.Values(entry.row, original, key)
+					for i = 1, caster and #values or 1 do
+						K.Options.Write("UnitFrames", key, values[i])
+						env.RunTimers()
+						local after = SampleSpellTarget(env, kind)
+						if caster and after ~= before then
+							problems[#problems + 1] = label .. ": " .. key .. " is " .. shown .. " but writing it changes the sample spell target from "
+								.. tostring(before) .. " to " .. tostring(after)
+						elseif not caster and before ~= nil then
+							if after == before then problems[#problems + 1] = label .. ": writing " .. key .. " leaves the sample spell target as " .. before end
+							controlled = controlled or after ~= before
+						end
+						K.Options.Write("UnitFrames", key, original)
+						env.RunTimers()
+					end
+				end
+				collectgarbage()
+			end
+		end
+	end
+	if not controlled then
+		problems[#problems + 1] = kind .. ": the settings preview draws no sample spell target of its own in any context, so no check of it can fail"
+	end
+	return problems
 end
 
 -- LockdownRecords(Effect) -> nil, or a problem when the lockdown model records nothing for an anchoring call on a
