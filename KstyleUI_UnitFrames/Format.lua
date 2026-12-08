@@ -33,18 +33,35 @@ function Format.ColumnWidth(format, size, decimal, values)
 	return ceil(em * size)
 end
 
-local WIDEST_VALUE = "18.8K"
-local WIDEST = {
-	auto = { PERCENT[0]:format(100), PERCENT.bare:format(100) },
-	percent = { PERCENT[0]:format(100), PERCENT.bare:format(100) },
-	current = { WIDEST_VALUE, WIDEST_VALUE },
-	currentMax = { CURRENT_MAX:format(WIDEST_VALUE, WIDEST_VALUE), CURRENT_MAX:format(WIDEST_VALUE, WIDEST_VALUE) },
-	both = { BOTH[0]:format(WIDEST_VALUE, WIDEST_VALUE, 100), BOTH.bare:format(WIDEST_VALUE, WIDEST_VALUE, 100) },
-}
+local function Values(digit, lead)
+	return { lead .. digit .. digit, lead .. "." .. digit .. "K", "1" .. digit .. "." .. digit .. "K" }
+end
 
-function Format.Widest(format)
-	local texts = WIDEST[format]
-	if texts then return texts[1], texts[2] end
+function Format.Widest(format, digit, lead)
+	digit, lead = digit or "8", lead or "8"
+	local percents = { PERCENT.bare:format(100), lead .. digit }
+	local signed, bare = {}, {}
+	local function Add(text, sign)
+		signed[#signed + 1], bare[#bare + 1] = text .. (sign or ""), text
+	end
+	if format == "auto" or format == "percent" then
+		for _, percent in ipairs(percents) do Add(percent, "%") end
+		if format == "auto" then Add("1" .. digit .. digit) end
+	elseif format == "current" then
+		for _, value in ipairs(Values(digit, lead)) do Add(value) end
+	elseif format == "currentMax" or format == "both" then
+		for _, value in ipairs(Values(digit, lead)) do
+			local pair = CURRENT_MAX:format(value, value)
+			if format == "currentMax" then
+				Add(pair)
+			else
+				for _, percent in ipairs(percents) do Add(pair .. "  " .. percent, "%") end
+			end
+		end
+	else
+		return nil
+	end
+	return signed, bare
 end
 
 local curve

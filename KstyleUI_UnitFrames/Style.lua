@@ -806,16 +806,41 @@ end
 
 local NO_LINE = { Leave = function() return false end, Layout = function() end, Settle = function() end }
 
+local function RulerWidth(ruler, text)
+	ruler:SetText(text)
+	return Widgets.TextWidth(ruler)
+end
+
+local function WidestDigits(ruler)
+	local digit, lead, digitW, leadW = nil, nil, -1, -1
+	for d = 0, 9 do
+		local w = RulerWidth(ruler, tostring(d))
+		if not w then return nil end
+		if w > digitW then digit, digitW = tostring(d), w end
+		if d > 0 and w > leadW then lead, leadW = tostring(d), w end
+	end
+	return digit, lead
+end
+
+local function WidestOf(view, ruler, texts)
+	local most, px = 0, Widgets.Border(view.parent)
+	for _, text in ipairs(texts) do
+		local w = RulerWidth(ruler, text)
+		if not w then return nil end
+		most = math.max(most, w)
+	end
+	return math.ceil(most / px - 1e-6) * px
+end
+
 local function MeasureNumber(view, s)
-	local signedText, bareText = ns.Format.Widest(s.powerText)
 	local path, size, flags = view.powerText:GetFont()
 	if not (path and type(size) == "number") then return nil end
 	local ruler = view.numberRuler
 	Widgets.SetFont(ruler, path, size, flags)
-	ruler:SetText(signedText)
-	local signed = Widgets.TextWidth(ruler)
-	ruler:SetText(bareText)
-	local bare = Widgets.TextWidth(ruler)
+	local digit, lead = WidestDigits(ruler)
+	if not digit then return nil end
+	local signedTexts, bareTexts = ns.Format.Widest(s.powerText, digit, lead)
+	local signed, bare = WidestOf(view, ruler, signedTexts), WidestOf(view, ruler, bareTexts)
 	if not (signed and bare and bare > 0) then return nil end
 	return { size = size, signed = signed, bare = bare }
 end

@@ -68,10 +68,20 @@ local tally, measuredOff = L.Tally(), {}
 for _, f in ipairs(FORMS) do
 	local b = L.Build(f)
 	local base = L.Capture(b, 200, 90)
-	-- The layout measures the number in the font it draws it in and hands the widths to the geometry.
+	-- The layout measures every text the number's format can write, in the font it draws it in, and hands the widest,
+	-- rounded up to the frame's pixel grid, to the geometry.
 	local n = base.s.number
-	local bare = L.WIDEST[base.s.powerText][2]
-	if not (n and n.size == base.size and math.abs(n.bare - L.Need(bare, base.path, base.size)) < 1e-6) then
+	local digit, lead, digitW, leadW = "0", "1", -1, -1
+	for d = 0, 9 do
+		local w = L.Need(tostring(d), base.path, base.size)
+		if w > digitW then digit, digitW = tostring(d), w end
+		if d > 0 and w > leadW then lead, leadW = tostring(d), w end
+	end
+	local _, bareTexts = b.ns.Format.Widest(base.s.powerText, digit, lead)
+	local widest = 0
+	for _, text in ipairs(bareTexts) do widest = math.max(widest, L.Need(text, base.path, base.size)) end
+	local px = b.K.Widgets.Border(b.view.parent)
+	if not (n and n.size == base.size and math.abs(n.bare - math.ceil(widest / px - 1e-6) * px) < 1e-6) then
 		measuredOff[#measuredOff + 1] = f.name
 	end
 	local walked = {}
