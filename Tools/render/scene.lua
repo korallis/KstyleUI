@@ -261,10 +261,37 @@ local function state(object, field)
 	end
 end
 
+-- lookEntry(env, region, field) -> the stored entry a string shows for a look field: its own, else its font object's through
+-- the chain (an object or its global name), as the stub's look getters read it; nil when none holds one.
+local function lookEntry(env, region, field)
+	local object = region
+	for _ = 1, 5 do
+		local stored = object._state[field]
+		if stored then
+			return stored
+		end
+		local from = object._state.FontObject and object._state.FontObject[1]
+		if type(from) == "string" then
+			from = env[from]
+		end
+		if type(from) ~= "table" or not from._state then
+			return nil
+		end
+		object = from
+	end
+end
+
+local function lookValues(env, region, field)
+	local stored = lookEntry(env, region, field)
+	if stored then
+		return unpack(stored, 1, stored.n)
+	end
+end
+
 -- The units SetSpacing puts between two lines of one text (none above the first line or under the last); 0 when
--- the text never set a spacing.
-local function spacingOf(region)
-	local spacing = state(region, "Spacing")
+-- neither the text nor its font object sets a spacing.
+local function spacingOf(env, region)
+	local spacing = lookValues(env, region, "Spacing")
 	return type(spacing) == "number" and spacing > 0 and spacing or 0
 end
 
@@ -772,7 +799,7 @@ local function natural(env, region, log)
 		end
 		if not hasH and not (ys[0] and ys[1]) then
 			local _, breaks = text:gsub("\n", "")
-			local spacing = spacingOf(region)
+			local spacing = spacingOf(env, region)
 			region._naturalH = size * lineEm(region) * (breaks + 1) + spacing * breaks
 			region._naturalSideH = ys[1] and "top" or ys[0.5] and "middle" or "bottom"
 			if state(region, "WordWrap") ~= false then
@@ -1522,9 +1549,9 @@ function Scene.Build(env, opts)
 			kind = "text", alpha = round4(alpha), text = text,
 			maxLines = state(region, "MaxLines"),
 			font = { file = resolve(path), path = path, size = round4(size * scale * k), flags = flags },
-			color = color4(region._state.TextColor, colour and { colour[1], colour[2], colour[3], 1 } or { 1, 1, 1, 1 }, env),
-			justifyH = state(region, "JustifyH") or "CENTER",
-			justifyV = state(region, "JustifyV") or "MIDDLE",
+			color = color4(lookEntry(env, region, "TextColor"), colour and { colour[1], colour[2], colour[3], 1 } or { 1, 1, 1, 1 }, env),
+			justifyH = lookValues(env, region, "JustifyH") or "CENTER",
+			justifyV = lookValues(env, region, "JustifyV") or "MIDDLE",
 		}
 		if not item.font.file then
 			logLine("no local font for " .. tostring(path) .. "; the page falls back to Source Sans")
@@ -1540,14 +1567,14 @@ function Scene.Build(env, opts)
 			item.glyphs = item.glyphs or {}
 			item.glyphs[#item.glyphs + 1] = glyph
 		end
-		local sx, sy = state(region, "ShadowOffset")
+		local sx, sy = lookValues(env, region, "ShadowOffset")
 		if type(sx) == "number" and type(sy) == "number" and (sx ~= 0 or sy ~= 0) then
-			item.shadow = { color = color4(region._state.ShadowColor, { 0, 0, 0, 1 }), offset = { round4(sx * scale * k), round4(-sy * scale * k) } }
+			item.shadow = { color = color4(lookEntry(env, region, "ShadowColor"), { 0, 0, 0, 1 }), offset = { round4(sx * scale * k), round4(-sy * scale * k) } }
 		end
 		if state(region, "WordWrap") == false then
 			item.wordWrap = false
 		end
-		local spacing = spacingOf(region)
+		local spacing = spacingOf(env, region)
 		if spacing > 0 then
 			item.spacing = round4(spacing * scale * k)
 		end

@@ -11,6 +11,8 @@ ns.WindowMetrics = WindowMetrics
 
 local WEAK = { __mode = "k" }
 local metricWindows = setmetatable({}, WEAK)
+local childrenAfterCombat = setmetatable({}, WEAK)
+local childrenQueued = false
 
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
@@ -92,7 +94,9 @@ local function MetricChildren(frame, depth)
 	end
 	if type(frame.GetChildren) == "function" then
 		for _, child in ipairs({ frame:GetChildren() }) do
-			MetricChildren(child, depth + 1)
+			if not ns.Style.SkipsChild(frame, child) then
+				MetricChildren(child, depth + 1)
+			end
 		end
 		MetricButtonGaps(frame)
 	end
@@ -103,7 +107,7 @@ end
 
 local function PlaceMetrics(state)
 	local frame, title = state.frame, state.title
-	if InCombatLockdown() or not Widgets.MayMove(frame) then
+	if InCombatLockdown() or not ns.Style.IsOn(frame) or not Widgets.MayMove(frame) then
 		return
 	end
 	local shift = 0
@@ -166,10 +170,36 @@ local function PlaceMetrics(state)
 	end
 end
 
-function WindowMetrics.Apply(frame)
+local function MetricChildrenAfterCombat()
+	childrenQueued = false
+	for child, frame in pairs(childrenAfterCombat) do
+		childrenAfterCombat[child] = nil
+		if ns.Style.IsOn(frame) then
+			MetricChildren(child, 2)
+		end
+	end
+end
+
+function WindowMetrics.Child(frame, child)
+	if not metricWindows[frame] then
+		return
+	end
+	if not InCombatLockdown() then
+		MetricChildren(child, 2)
+		return
+	end
+	childrenAfterCombat[child] = frame
+	if not childrenQueued then
+		childrenQueued = true
+		K.Combat.Queue(MetricChildrenAfterCombat)
+	end
+end
+
+function WindowMetrics.Apply(frame, active)
 	if not ns.Style.MetricsEnabled() or type(frame) ~= "table" then
 		return
 	end
+	ns.Style.Own(frame, active)
 	if metricWindows[frame] then
 		PlaceMetrics(metricWindows[frame])
 		return metricWindows[frame]
