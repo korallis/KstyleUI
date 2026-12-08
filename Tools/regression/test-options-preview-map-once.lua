@@ -1,4 +1,4 @@
--- test-options-preview-map-once.lua: one change draws the Elements map once and in the same frame (DC-20261207-9: Codex r5 Major 1, crew 00:40, Lee 00:43). With Data Bars running, the Interface size, the Data bar switched off and on from a search, and a profile switch each measure the layout once and draw the map once before the change returns. The map then already equals a fresh open, and running the timers changes nothing, so no in-between layout is ever shown. Changes the layout applies with no layout setting of their own also measure once, draw once and reach the map before they return: Nameplates or Unit Frames switched on adds their boxes, the Essential size widens the cooldown box, a module resizing its own frame moves its box, and moves made in combat land on the map together as combat ends.
+-- test-options-preview-map-once.lua: one change draws the Elements map once and in the same frame (DC-20261207-9: Codex r5 Major 1, crew 00:40, Lee 00:43). With Data Bars running, the Interface size, the Data bar switched off and on from a search, and a profile switch each measure the layout once and draw the map once before the change returns. The map then already equals a fresh open, and running the timers changes nothing, so no in-between layout is ever shown. Changes the layout applies with no layout setting of their own also measure once, draw once and reach the map before they return: Nameplates or Unit Frames switched on adds their boxes, the Essential size widens the cooldown box, a module resizing its own frame moves its box, and moves made in combat land on the map together as combat ends. Layout's own operations called outside any change move an element and the one linked to it in one measurement and one draw: a module's update, a switch off and on, a refresh after its saved place changed, and leaving Layout Mode without saving.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local C = dofile("Tools/regression/cooldowns_env.lua")
@@ -154,6 +154,53 @@ do
 	end
 	view.Settle()
 	Once(view, "the player and target frames moved in combat, as combat ends", function() env.SetCombat(false) end)
+end
+
+-- Layout's own operations, called outside any change by a module's event, Setup or Layout Mode: an element and the one
+-- linked to it move together in one measurement and one draw.
+local function Linked()
+	local view = Lib.Open("Elements")
+	local K, env = view.K, view.env
+	for _, key in ipairs({ "Map.Target", "Map.Follower" }) do
+		local frame = env.CreateFrame("Frame", nil, K.Scale.Root())
+		frame:SetSize(160, 40)
+		K.Layout.Register(frame, key, { anchor = "BOTTOMLEFT", x = 400, y = 300 }, { label = key })
+	end
+	assert(K.Layout.Update("Map.Follower", { attachTo = "Map.Target", side = "above", offset = 8 }), "the follower links to the target")
+	view.Settle()
+	view.Fresh()
+	return view, K.Layout, K
+end
+
+do
+	local view, L = Linked()
+	Once(view, "an element with one linked to it moved by a module's Layout.Update", function() assert(L.Update("Map.Target", { x = 520 })) end)
+	Once(view, "an element with one linked to it switched off by its module", function() assert(L.SetLive("Map.Target", false)) end)
+	Once(view, "an element with one linked to it switched on again", function() assert(L.SetLive("Map.Target", true)) end)
+end
+
+do
+	local view, L, K = Linked()
+	K.Store.Layout()["Map.Target"] = { x = 640 }
+	Once(view, "an element with one linked to it refreshed after its saved place changed underneath", function() assert(L.Refresh("Map.Target")) end)
+end
+
+do
+	local view, L = Linked()
+	assert(L.Enter(), "positive control: Layout Mode opens")
+	assert(L.Set("Map.Target", "x", 560) and L.Set("Map.Follower", "offset", 24))
+	view.Settle()
+	Once(view, "Layout Mode left without saving, putting two elements back", function() L.Exit(false) end)
+end
+
+-- A named layout applied by the setup wizard while the map shows: every module switch, place and setting it writes
+-- lands in one measurement and one draw.
+do
+	local view = Lib.Open("Elements")
+	local K = view.K
+	local choice = K.Setup.NewChoice()
+	choice.hudStyle, choice.layout = "frames", "DPS"
+	Once(view, "the DPS layout applied by the setup wizard", function() assert(K.Setup.Apply(choice), "Setup.Apply takes DPS") end)
 end
 
 print("ok - one change measures and draws the Elements map once, in the same frame, and the map follows every layout change")
