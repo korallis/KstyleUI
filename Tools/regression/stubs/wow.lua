@@ -17,12 +17,16 @@ local function pack(...)
 end
 
 -- Insecure(env, hook, ...): an addon's hook runs with the addon's own taint, outside any secure context its caller ran
--- in, as the client runs a hooksecurefunc or HookScript hook; the caller's context comes back after it.
+-- in, as the client runs a hooksecurefunc or HookScript hook; the caller's context comes back after it, also when the
+-- hook throws, whose error then reaches the caller unchanged.
 local function Insecure(env, hook, ...)
 	local secure = env._secure
 	env._secure = false
-	hook(...)
+	local ok, err = pcall(hook, ...)
 	env._secure = secure
+	if not ok then
+		error(err, 0)
+	end
 end
 
 -- origin() -> the addon file whose code made the object being created, or false when a test, a scene or a fake made

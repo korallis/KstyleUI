@@ -98,6 +98,21 @@ assert(context.blizzard == true and context.hook == false and context.script == 
 	"hooks run outside the caller's secure context, which comes back after them")
 env._secure = false
 
+-- A hook that throws: its error reaches the secure caller, and the caller's secure context still comes back.
+env.Throws = function() end
+env.hooksecurefunc("Throws", function() error("STUB_HOOK_FAILED") end)
+f:RegisterEvent("STUB_HOOK_THROW")
+f:HookScript("OnEvent", function(_, event) if event == "STUB_HOOK_THROW" then error("STUB_SCRIPT_FAILED") end end)
+env._secure = true
+local thrown, thrownError = pcall(env.Throws)
+assert(not thrown and tostring(thrownError):find("STUB_HOOK_FAILED", 1, true) and env._secure == true,
+	"a hooksecurefunc hook that throws hands back the caller's secure context: " .. tostring(thrownError))
+thrown, thrownError = pcall(env.FireEvent, "STUB_HOOK_THROW")
+assert(not thrown and tostring(thrownError):find("STUB_SCRIPT_FAILED", 1, true) and env._secure == true,
+	"a HookScript hook that throws hands back the caller's secure context: " .. tostring(thrownError))
+env._secure = false
+f:UnregisterEvent("STUB_HOOK_THROW")
+
 -- A secret value raises on comparison, arithmetic and length, and passes through widget setters.
 local s, s2 = env.Secret(5), env.Secret(6)
 raises(function() return s < s2 end, "attempt to compare a secret value")
