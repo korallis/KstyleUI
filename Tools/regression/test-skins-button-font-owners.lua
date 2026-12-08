@@ -1103,6 +1103,67 @@ local function OnAgainInsideGiveBack(mode)
 	end
 end
 
+-- Another addon's hook on a held button's SetNormalFontObject switches the window's skin back on when the skin gives
+-- that slot back, before the rest of the give-back runs: the quest log's Track button, and the character sheet's
+-- Equip button, whose skin has no switch handler of its own. The button ends dressed: its normal font the skin's, and
+-- its label in one face at rest and under the pointer.
+local function OnAgainInsideSlotWrite(mode)
+	for _, case in ipairs({ { key = "worldmap", skin = "questLog", path = TRACK }, { key = "character", skin = "character" } }) do
+		local ctx = Open(case.key, mode, { windowMetrics = false })
+		local entry = case.path and Find(ctx, case.path) or Held(ctx, function(row)
+			return row.highlight ~= nil
+		end)[1]
+		local normal = entry.button:GetNormalFontObject() and Fonts.Font(ctx.env, case.path and "GameFontNormal" or entry.row.normal)
+		local fired = false
+		ctx.env.hooksecurefunc(entry.button, "SetNormalFontObject", function(_, font)
+			if font == normal and not fired then
+				fired = true
+				ctx.K.Options.Write("Skins", case.skin .. ".enabled", true)
+			end
+		end)
+		Switch(ctx, case.skin, false)
+		local what = case.skin .. " switched on inside its normal slot's give-back"
+		check(fired, ctx.label .. "|" .. what .. ": the hook never ran")
+		check(IsSkinFont(entry.button:GetNormalFontObject()), ctx.label .. "|" .. entry.path .. "|" .. what .. ": the normal font is "
+			.. tostring(entry.button:GetNormalFontObject():GetName()))
+		local rest = Face(entry.label)
+		check(IsSkinFace(entry.label), ctx.label .. "|" .. entry.path .. "|" .. what .. ": the label draws in " .. rest)
+		Draws(ctx, entry, what, function()
+			return rest
+		end)
+		Clean(ctx)
+	end
+end
+
+-- A new character sheet button with only a normal font, and another addon's hook on its SetNormalFontObject that
+-- switches the character sheet's skin back on when the skin gives that slot back. The skin going off again later
+-- still gives the button Blizzard's font: a button whose window came back on inside its give-back is not marked given
+-- back.
+local function OnAgainInsideOnlySlotWrite(mode)
+	local ctx = Open("character", mode, { windowMetrics = false })
+	local button = ctx.env.CreateFrame("Button", nil, ctx.env.CharacterFrame)
+	button:SetFontString(NewLabel(ctx, button, "Only a normal font"))
+	local normal = Fonts.Font(ctx.env, "GameFontNormal")
+	button:SetNormalFontObject(normal)
+	Hide(ctx)
+	Show(ctx)
+	check(IsSkinFont(button:GetNormalFontObject()), ctx.label .. ": the new button took no skin font")
+	local fired = false
+	ctx.env.hooksecurefunc(button, "SetNormalFontObject", function(_, font)
+		if font == normal and not fired then
+			fired = true
+			ctx.K.Options.Write("Skins", "character.enabled", true)
+		end
+	end)
+	Switch(ctx, "character", false)
+	check(fired, ctx.label .. ": the hook never ran")
+	Switch(ctx, "character", false)
+	check(button:GetNormalFontObject() == normal and not IsSkinFace(button:GetFontString()), ctx.label .. ": switched on inside its only slot's"
+		.. " give-back, then off again: the normal font is " .. tostring(button:GetNormalFontObject():GetName()) .. " and the label draws in "
+		.. Face(button:GetFontString()))
+	Clean(ctx)
+end
+
 -- Another addon replaces a character sheet button's label, keeps the old one shown, and hooks the old label's GetParent
 -- with a hook that raises every time. Switching the skin off and four more syncs still give the label the button shows
 -- Blizzard's font.
@@ -1687,6 +1748,8 @@ for _, mode in ipairs(MODES) do
 	LabelMovedToAnOffWindow(mode)
 	GetterHookThrowsOnGiveBack(mode)
 	OnAgainInsideGiveBack(mode)
+	OnAgainInsideSlotWrite(mode)
+	OnAgainInsideOnlySlotWrite(mode)
 	SetterRaisesOnceBeforeWriting(mode)
 	ProfileChangeHookRaises(mode)
 	PointerLeavesMovedLabel(mode)
@@ -1711,4 +1774,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 47 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 49 cases in each of " .. #MODES .. " harness modes")
