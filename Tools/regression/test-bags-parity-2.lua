@@ -416,6 +416,75 @@ do
 	clean(env, K)
 end
 
+-- A saved character's view files their items under the categories in force, and custom categories are in force only
+-- in sections, where their rows show. Outside sections an item a custom category held files under its built-in
+-- category, and renaming the hidden category or clearing its rule changes nothing; in sections the category shows and
+-- its rows act. A category whose rule is cleared returns its items to their built-in categories, and any write shows
+-- what a fresh browse would.
+do
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local POTION, CLOTH, HEARTH = Item("potion").itemID, Item("cloth").itemID, Item("hearth").itemID
+	local ALT = "Realm-Ayla"
+	local function browse(layout, custom1)
+		local env, K, ns, win = new({ enabled = true, compactBags = true, layout = layout, custom1 = custom1 or { name = "Supplies", rule = "potion | hearth" } },
+			{ bags = { [0] = { size = 4, items = { Item("potion"), Item("cloth"), Item("hearth") } } } })
+		K.Store.Account().inventory.characters[ALT] = {
+			name = "Ayla", realm = "Realm", class = "MAGE", seen = os.time(), money = 100, free = 1, total = 4,
+			bags = { [POTION] = 4, [CLOTH] = 20, [HEARTH] = 1 }, bank = { [HEARTH] = 1, [CLOTH] = 5 },
+			items = {
+				[POTION] = { icon = 134829, quality = 1, cat = "custom1", name = "Minor Healing Potion" },
+				[HEARTH] = { icon = 134414, quality = 1, cat = "custom1", name = "Hearthstone" },
+				[CLOTH] = { icon = 132905, quality = 1, cat = "tradeGoods", name = "Silk Cloth" },
+			},
+		}
+		env.RunTimers()
+		assert(win.picker:SetValue(ALT), "the picker offers the saved character")
+		env.RunTimers()
+		return env, K, ns, win
+	end
+	local function look(win)
+		local out = {}
+		for _, group in ipairs(win.remote.groups) do
+			if group.cap:IsVisible() then
+				local ids = {}
+				for _, tile in ipairs(group.tiles) do
+					if tile.button:IsVisible() and tile.entry then ids[#ids + 1] = tile.entry.id end
+				end
+				out[#out + 1] = group.cap.label:GetText() .. "=" .. table.concat(ids, ",")
+			end
+		end
+		return table.concat(out, " ")
+	end
+	local function row(K, key)
+		for _, e in ipairs(Effect.Rows(K, "Bags")) do
+			if e.row.key == key then return Effect.Shown(K, "Bags", e) end
+		end
+	end
+	local SECTIONS = "SUPPLIES=6948,118 TRADE GOODS=4306 BANK=6948,4306"
+	local BUILT_IN = "CONSUMABLES=118 TRADE GOODS=4306 OTHER=6948 BANK=4306,6948"
+	local env, K, _, win = browse("categories")
+	assert(look(win) == SECTIONS, "positive control: in sections the saved character's custom category shows, got " .. look(win))
+	assert(row(K, "custom1.name") == "shown" and row(K, "custom1.rule") == "shown", "and its rows show")
+	write(env, K, "custom1.name", "Tonics")
+	assert(look(win) == SECTIONS:gsub("SUPPLIES", "TONICS"), "renaming it renames its heading, got " .. look(win))
+	write(env, K, "custom1.name", "Supplies")
+	write(env, K, "layout", "grid")
+	assert(look(win) == BUILT_IN, "One grid takes the custom category out of force: its items file under their built-in categories, got " .. look(win))
+	assert(row(K, "custom1.name") == "hidden" and row(K, "custom1.rule") == "hidden", "while its rows hide")
+	write(env, K, "custom1.name", "Tonics")
+	assert(look(win) == BUILT_IN, "renaming the hidden category changes nothing, got " .. look(win))
+	write(env, K, "custom1.rule", "")
+	assert(look(win) == BUILT_IN, "nor does clearing its rule, got " .. look(win))
+	write(env, K, "layout", "categories")
+	assert(look(win) == BUILT_IN, "back in sections, a category with no rule is not in force either, got " .. look(win))
+	clean(env, K)
+	for _, fresh in ipairs({ { "grid" }, { "categories", { name = "Supplies", rule = "" } } }) do
+		local env2, K2, _, win2 = browse(fresh[1], fresh[2])
+		assert(look(win2) == BUILT_IN, "a fresh browse in " .. fresh[1] .. " shows the same, got " .. look(win2))
+		clean(env2, K2)
+	end
+end
+
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
 do
 	local env, K, ns = new({ enabled = true, sidebar = true }, { bank = { [6] = { size = 4, items = { Item("helm") } }, [7] = { size = 3, items = { Item("potion") } } } })
