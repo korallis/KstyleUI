@@ -5064,6 +5064,7 @@ ns.Locale.Add({
 	["Turn on Enable %s to list its panels here."] = "Aktiviert %s, um seine Elemente hier aufzulisten.",
 	["Turn on Enable %s to use it."] = "Aktiviert %s, um es zu nutzen.",
 	["Turn on and reload"] = "Einschalten und neu laden",
+	["Turn on bar 1 or bar 2 to change the crest; while a gamepad is active, the bars and crest stay hidden."] = "Schalte Leiste 1 oder Leiste 2 ein, um das Wappen zu \195\164ndern; solange ein Controller aktiv ist, bleiben die Leisten und das Wappen ausgeblendet.",
 	["Turn on the Cooldown Manager in %s to see the restyled cooldowns."] = "Schaltet den Abklingzeitmanager unter %s ein, um die neu gestalteten Abklingzeiten zu sehen.",
 	["Turn them back on and reload to finish."] = "Schaltet sie wieder ein und ladet neu, um abzuschlie\195\159en.",
 	["Turn this frame off to leave its unit without a KstyleUI frame."] = "Schaltet diesen Rahmen aus, um seiner Einheit keinen KstyleUI-Rahmen zu geben.",

@@ -5057,6 +5057,7 @@
 	"Turn on Enable %s to list its panels here.": "Activez %s pour lister ses panneaux ici.",
 	"Turn on Enable %s to use it.": "Activez %s pour l'utiliser.",
 	"Turn on and reload": "Activer et recharger",
+	"Turn on bar 1 or bar 2 to change the crest; while a gamepad is active, the bars and crest stay hidden.": "Activez la barre 1 ou la barre 2 pour modifier le blason ; tant qu'une manette est active, les barres et le blason restent masqués.",
 	"Turn on the Cooldown Manager in %s to see the restyled cooldowns.": "Activez le gestionnaire de temps de recharge dans %s pour voir les temps de recharge restylés.",
 	"Turn them back on and reload to finish.": "Réactivez-les et rechargez pour terminer.",
 	"Turn this frame off to leave its unit without a KstyleUI frame.": "Désactivez ce cadre pour laisser son unité sans cadre KstyleUI.",
