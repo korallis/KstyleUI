@@ -25,8 +25,8 @@ end
 
 -- Booter(unitFrames, opts) -> Boot(saved) -> env, K: Combat text running beside stand-ins for the unit frames module with
 -- the holders in unitFrames (no Unit Frames module when false), the group frames and nameplates modules and one plate,
--- and a client whose combat text API reports the player's power gains. opts may give the screen's width and height and
--- a setup(env) that installs more of the client.
+-- and a client whose combat text API reports the player's power gains. opts may give the screen's width and height, a
+-- setup(env) that installs more of the client and a before(env, K) that runs before Combat text starts.
 local function Booter(unitFrames, opts)
 	opts = opts or {}
 	return function(saved)
@@ -45,6 +45,7 @@ local function Booter(unitFrames, opts)
 		StandIn(env, K, "GroupFrames", GROUP_FRAMES)
 		StandIn(env, K, "Nameplates", {})
 		CT.Plate(env, "nameplate1")
+		if opts.before then opts.before(env, K) end
 		if not K.Modules.IsRunning(MODULE) then CT.Enable(env, K) end
 		env.RunTimers()
 		modules[env] = ns
@@ -201,6 +202,64 @@ end
 if applied[true].icons == applied[false].icons then
 	hidden[#hidden + 1] = "Combat text under medallions, Target frame off, Your numbers on the player frame: clearLanes is dead: "
 		.. "Layout > Apply puts Blizzard's tracked buff icons at " .. tostring(applied[true].icons) .. " either way"
+end
+
+-- The Frames row reads the emitters Combat text bound, so with the settings window open on Combat text it follows each
+-- of their inputs at the redraw that input brings: Unit Frames switched off and on, Where numbers show > Target frame
+-- switched, and the KstyleUI target frame going and coming back (Unit Frames sets its element live or not,
+-- KstyleUI_UnitFrames/Frames.lua). Combat text binds its emitters again after a deferred rebuild and the window redraws
+-- after a deferred refresh, so the case also opens the window before Combat text starts, whose callbacks then run
+-- first. Positive control: the rendered row comes and goes, so the check reads the window's rows after each redraw.
+local Options = dofile("Tools/regression/options_env.lua")
+local Load = dofile("Tools/regression/load_files.lua")
+
+local function WithOptions(e)
+	e.C_AddOns = e.C_AddOns or {}
+	local load = e.C_AddOns.LoadAddOn
+	e.C_AddOns.LoadAddOn = function(name)
+		if name ~= "KstyleUI_Options" then return load and load(name) end
+		if not e._addons.KstyleUI_Options then Load(Options.Files(), e) end
+		return true
+	end
+end
+
+local function OpenCombatText(env, K)
+	assert(K.Options.Open(MODULE), "the settings window opens on Combat text")
+	env.RunTimers()
+end
+
+local FOLLOW = {
+	{ "Unit Frames switched off", false, function(K) K.Options.Write("UnitFrames", "enabled", false) end },
+	{ "Unit Frames switched on", true, function(K) K.Options.Write("UnitFrames", "enabled", true) end },
+	{ "Where numbers show > Target frame off", false, function(K) K.Options.Write(MODULE, "units.target", false) end },
+	{ "Where numbers show > Target frame on", true, function(K) K.Options.Write(MODULE, "units.target", true) end },
+	{ "the KstyleUI target frame goes", false, function(K) K.Layout.SetLive("unitframes.target", false) end },
+	{ "the KstyleUI target frame comes back", true, function(K) K.Layout.SetLive("unitframes.target", true) end },
+}
+
+for _, windowFirst in ipairs({ false, true }) do
+	local order = "Combat text under frames, the window opened " .. (windowFirst and "before" or "after") .. " Combat text starts"
+	local boot = Booter(UNIT_FRAMES, { setup = WithOptions, before = windowFirst and OpenCombatText or nil })
+	local env, K = boot(Effect.FreshSaved({ HudStyle = { style = "frames" } }))
+	if not windowFirst then OpenCombatText(env, K) end
+	local window = env._addons.KstyleUI_Options.Window
+	local function Rendered()
+		for _, item in ipairs(window.State().items or {}) do
+			if item.key == "clearLanesFrames" then return true end
+		end
+		return false
+	end
+	if window.State().page ~= MODULE or not Rendered() then
+		hidden[#hidden + 1] = order .. ": the window does not show Combat text with the Frames row at the start"
+	end
+	for _, step in ipairs(FOLLOW) do
+		step[3](K)
+		env.RunTimers()
+		if Rendered() ~= step[2] then
+			hidden[#hidden + 1] = order .. ", " .. step[1] .. ": the window " .. (step[2] and "lacks" or "still shows") .. " clearLanesFrames"
+		end
+	end
+	if #env._errors > 0 then hidden[#hidden + 1] = order .. ": raised " .. tostring(env._errors[1]) end
 end
 
 Effect.Print(results)
