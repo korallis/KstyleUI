@@ -1,0 +1,320 @@
+-- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's review r3 of PR #1163 or the interrogate run after it, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name); a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text, and is whole where the case asks it to be; and the number's glyphs stay inside the frame. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
+local L = dofile("Tools/regression/focus_power_lib.lua")
+local U, D, FORMS = L.U, L.D, L.FORMS
+
+local EPS = 0.01
+local PERCENT = { auto = true, percent = true }
+
+local MAGE = { name = "Din", class = "MAGE", isPlayer = true, level = 54, health = 3900, healthMax = 3900,
+	power = 4400, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 }
+
+local function Plain(env, value)
+	if env.issecretvalue(value) then return env.Reveal(value) end
+	return value
+end
+
+local function Strip(text)
+	return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- A region's drawn rect in the frame's units, x measured from the frame's left edge, and the ratio of its scale
+-- to the frame's.
+local function Rect(env, region, frame)
+	local own, base = Plain(env, region:GetEffectiveScale()), Plain(env, frame:GetEffectiveScale())
+	local left, right = Plain(env, region:GetLeft()), Plain(env, region:GetRight())
+	local top, bottom = Plain(env, region:GetTop()), Plain(env, region:GetBottom())
+	local origin = Plain(env, frame:GetLeft())
+	if not (left and right and top and bottom and origin) then return nil end
+	local k = own / base
+	return { left = left * k - origin, right = right * k - origin, top = top * k, bottom = bottom * k, k = k }
+end
+
+-- What a shown FontString draws: its text, its box and the glyph run inside it, or nil when it draws nothing.
+local function Run(env, text, frame)
+	if not (text and text:IsVisible()) then return nil end
+	local shown = Strip(U.Shown(env, text))
+	local r = shown ~= "" and Rect(env, text, frame)
+	if not (r and r.right - r.left > 0) then return nil end
+	local path, size = text:GetFont()
+	size = Plain(env, size)
+	local box, need = r.right - r.left, D.TextWidth(shown, path, size) * r.k
+	local w = math.min(need, box)
+	local justify = text:GetJustifyH() or "CENTER"
+	local x = justify == "LEFT" and r.left or justify == "RIGHT" and r.right - w or (r.left + r.right - w) / 2
+	local centre, band = (r.top + r.bottom) / 2, 0.35 * size * r.k
+	return { x0 = x, x1 = x + w, y0 = centre - band, y1 = centre + band, text = shown, box = box, need = need,
+		truncated = text:IsTruncated(), path = path, size = size, k = r.k }
+end
+
+local function Meet(a, b)
+	return math.min(a.x1, b.x1) - math.max(a.x0, b.x0) > EPS and math.min(a.y1, b.y1) - math.max(a.y0, b.y0) > EPS
+end
+
+-- A text shows when its box holds at least its first letter and an ellipsis, as the client shortens it.
+local function Shows(run)
+	if not run then return false end
+	local least = D.TextWidth(run.text:sub(1, 1) .. "...", run.path, run.size) * run.k
+	return run.box + EPS >= math.min(run.need, least)
+end
+
+local function Whole(run)
+	return run.box + EPS >= run.need and not run.truncated
+end
+
+-- Every other text the frame can draw, by name, for this view.
+local function Others(view)
+	local m, cb = view.medallion, view.castbar
+	return {
+		{ "name", view.name }, { "health text", view.healthText }, { "health detail", view.healthSub },
+		{ "level", view.levelText }, { "caption", view.caption }, { "level plaque", m and m.levelText },
+		{ "inline level", view.slabLevel }, { "spell name", cb and cb.text },
+	}
+end
+
+local function Lay(b, w, h)
+	local K, env = b.K, b.env
+	K.Layout.Set("unitframes.focus", "width", w + 1)
+	K.Layout.Set("unitframes.focus", "width", w)
+	K.Layout.Set("unitframes.focus", "height", h)
+	env.RunTimers()
+	env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
+	env.FireEvent("UNIT_HEALTH", "focus")
+	env.RunTimers()
+end
+
+-- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
+-- must be whole here too.
+local function Judge(b, nameOff, whole)
+	local env, view, faults = b.env, b.view, {}
+	local frame = view.button
+	local fr = Rect(env, frame, frame)
+	local bar = view.power and view.power:IsVisible() and Rect(env, view.power, frame)
+	if not (bar and bar.right - bar.left > 0 and bar.top - bar.bottom > 0) then faults[#faults + 1] = "the Power bar does not show" end
+	if nameOff and not Shows(Run(env, view.name, frame)) then faults[#faults + 1] = "the name shows with the Power bar off, not on" end
+	local number = Run(env, view.powerText, frame)
+	if not number then
+		faults[#faults + 1] = "the number does not show"
+		return faults
+	end
+	for _, other in ipairs(Others(view)) do
+		local run = Run(env, other[2], frame)
+		if run and Meet(number, run) then
+			faults[#faults + 1] = string.format("%q (x %.2f to %.2f) meets the %s %q (x %.2f to %.2f)", number.text,
+				number.x0, number.x1, other[1], run.text, run.x0, run.x1)
+		end
+	end
+	local format = b.K.Options.Read("UnitFrames", "focus.powerText")
+	if PERCENT[format] or whole then
+		if not Whole(number) then
+			faults[#faults + 1] = string.format("%q needs %.3f, its box is %.3f%s", number.text, number.need, number.box,
+				number.truncated and " and the client truncates it" or "")
+		end
+	else
+		local first = L.WIDEST.current[1]
+		local least = D.TextWidth(first, number.path, number.size) * number.k
+		if number.box + EPS < least then
+			faults[#faults + 1] = string.format("%q's box is %.3f, under the %.3f its first value %q needs", number.text, number.box, least, first)
+		end
+	end
+	if number.x0 < -EPS or number.x1 > fr.right - fr.left + EPS then
+		faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, fr.right - fr.left)
+	end
+	return faults
+end
+
+local function Write(b, key, value) b.K.Options.Write("UnitFrames", key, value) end
+
+-- Settings written as "focus.<key>" or a module key, put back after the case.
+local function Set(b, writes)
+	local before = {}
+	for i, w in ipairs(writes) do
+		before[i] = { w[1], b.K.Options.Read("UnitFrames", w[1]) }
+		Write(b, w[1], w[2])
+	end
+	return function() for i = #before, 1, -1 do Write(b, before[i][1], before[i][2]) end end
+end
+
+local function Fixed(b)
+	local auto, user = b.K.Scale.IsAuto(), b.K.Scale.UserScale()
+	b.K.Scale.SetAuto(false)
+	b.K.Scale.SetUserScale(1)
+	return function() b.K.Scale.SetAuto(auto); b.K.Scale.SetUserScale(user) end
+end
+
+local function Cast(b)
+	b.env._time = 1
+	b.env._units.focus.cast = { name = "Frostbolt", texture = 135846, start = 1000, finish = 3500, spellID = 116 }
+	b.env.FireEvent("UNIT_SPELLCAST_START", "focus", "Cast-1", 116)
+	b.env.RunTimers()
+	return function()
+		b.env._units.focus.cast = nil
+		b.env.FireEvent("UNIT_SPELLCAST_STOP", "focus", "Cast-1", 116)
+		b.env.RunTimers()
+	end
+end
+
+local function Range(from, to, step)
+	local t = {}
+	for v = from, to, step do t[#t + 1] = v end
+	return t
+end
+
+-- Each finding as a case: its form, size (h may list heights), settings, power font face, unit values, a setup
+-- that returns its undo, the full mana pools it walks and whether a wide format must be whole.
+local CASES = {
+	{ id = "R1", form = 7, w = 120, h = 30, what = "Auto off, interface size 1, cast bar off, power font PT Serif 14, no percent sign",
+		writes = { { "focus.castbar", false }, { "focus.fonts.power.size", 14 }, { "focus.powerPercentSign", false } },
+		font = "PTSerifRegular", setup = Fixed },
+	{ id = "R2", form = 7, w = 120, h = 30, what = "format both, power font 32",
+		writes = { { "focus.powerText", "both" }, { "focus.fonts.power.size", 32 } } },
+	{ id = "R3", form = 6, w = 200, h = 36, what = "Above the health bar, power font 32",
+		writes = { { "focus.powerAbove", true }, { "focus.fonts.power.size", 32 } } },
+	{ id = "A2-1", form = 7, w = 160, h = 30, what = "format current, power font Cinzel SemiBold 20", whole = true,
+		writes = { { "focus.powerText", "current" }, { "focus.fonts.power.size", 20 } }, font = "CinzelSemiBold",
+		pools = Range(10000, 19900, 100) },
+	{ id = "A2-2", form = 7, w = 242, h = 80, what = "current and max, health font 6, power font 11, all values 80, number right",
+		writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 11 },
+			{ "focus.powerTextAlign", "RIGHT" } },
+		unit = { health = 80, healthMax = 80, power = 80, powerMax = 80 } },
+	{ id = "A2-2", form = 7, w = 242, h = 80, what = "current and max, health font 6, power font 11, all values 80, number left",
+		writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 11 },
+			{ "focus.powerTextAlign", "LEFT" } },
+		unit = { health = 80, healthMax = 80, power = 80, powerMax = 80 } },
+	{ id = "A2-4", form = 6, w = 200, h = Range(24, 40, 1), what = "defaults" },
+	{ id = "A2-5", form = 1, w = 140, h = 64, what = "level on the name row, level font 28",
+		writes = { { "singleSlabLevel", false }, { "focus.fonts.level.size", 28 } } },
+	{ id = "A2-7", form = 1, w = 120, h = 48, what = "format both, level font 32",
+		writes = { { "focus.powerText", "both" }, { "focus.fonts.level.size", 32 } } },
+	{ id = "A2-7", form = 1, w = 120, h = 48, what = "format both, level on the name row, level font 9",
+		writes = { { "focus.powerText", "both" }, { "singleSlabLevel", false }, { "focus.fonts.level.size", 9 } } },
+	{ id = "A1-F1", form = 1, w = 120, h = 52, what = "format both", writes = { { "focus.powerText", "both" } } },
+	{ id = "A1-F2", form = 1, w = 163, h = 88, what = "format both, level font 32",
+		writes = { { "focus.powerText", "both" }, { "focus.fonts.level.size", 32 } } },
+	{ id = "A1-F3", form = 5, w = 196, h = 84, what = "Above the health bar, power font 16",
+		writes = { { "focus.powerAbove", true }, { "focus.fonts.power.size", 16 } } },
+	{ id = "A1-F4", form = 2, w = 140, h = 46, what = "health font 24, level font 24",
+		writes = { { "focus.fonts.health.size", 24 }, { "focus.fonts.level.size", 24 } } },
+	{ id = "A1-F5", form = 4, w = 120, h = 104, what = "current and max", writes = { { "focus.powerText", "currentMax" } } },
+	{ id = "A1-F6", form = 6, w = 200, h = 32, what = "defaults" },
+	{ id = "A1-K2", form = 4, w = 129, h = 28, what = "format both", writes = { { "focus.powerText", "both" } } },
+	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
+		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
+}
+
+local function Mage(over)
+	local unit = {}
+	for k, v in pairs(MAGE) do unit[k] = v end
+	for k, v in pairs(over or {}) do unit[k] = v end
+	return unit
+end
+
+local function Refill(b, pool)
+	local unit = b.env._units.focus
+	unit.power, unit.powerMax = pool, pool
+	b.env.FireEvent("UNIT_MAXPOWER", "focus", "MANA")
+	b.env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
+	b.env.RunTimers()
+end
+
+-- One case at one height: the name's showing with the Power bar off, then the contract with it on, at each pool.
+local function Check(b, c, h)
+	local env, faults = b.env, {}
+	U.SetUnit(env, "focus", Mage(c.unit))
+	env.FireEvent("PLAYER_FOCUS_CHANGED")
+	env.RunTimers()
+	local writes = {}
+	for i, w in ipairs(c.writes or {}) do writes[i] = w end
+	if c.font then writes[#writes + 1] = { "focus.fonts.power.font", b.K.Tokens.FontPath(c.font) } end
+	local undo = Set(b, writes)
+	local teardown = c.setup and c.setup(b)
+	Write(b, "focus.power", false)
+	Lay(b, c.w, h)
+	local nameOff = Shows(Run(env, b.view.name, b.view.button))
+	Write(b, "focus.power", true)
+	Lay(b, c.w, h)
+	for _, pool in ipairs(c.pools or { false }) do
+		if pool then Refill(b, pool) end
+		for _, fault in ipairs(Judge(b, nameOff, c.whole)) do
+			faults[#faults + 1] = (pool and ("pool " .. pool .. ": ") or "") .. fault
+		end
+	end
+	if teardown then teardown() end
+	undo()
+	assert(#env._errors == 0 and b.K.ErrorCount() == 0, c.id .. ": no error: " .. tostring(env._errors[1]))
+	return faults
+end
+
+-- The faults of one case over its heights.
+local function Faults(b, c)
+	local heights = type(c.h) == "table" and c.h or { c.h }
+	local lines = {}
+	for _, h in ipairs(heights) do
+		for _, fault in ipairs(Check(b, c, h)) do
+			lines[#lines + 1] = (#heights > 1 and (c.w .. "x" .. h .. ": ") or "") .. fault
+		end
+	end
+	return lines, heights
+end
+
+-- Positive controls on real FontStrings: the judge sees two texts on top of each other meet, and texts apart not;
+-- a hidden text does not show; a box narrower than its text is not whole.
+local function Controls(b)
+	local frame = b.view.button
+	local path = b.K.Tokens.FontPath("PTSerifRegular")
+	local function Text(text, x, w)
+		local t = frame:CreateFontString(nil, "OVERLAY")
+		t:SetFont(path, 12)
+		t:SetJustifyH("LEFT")
+		t:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -4)
+		t:SetSize(w, 14)
+		t:SetText(text)
+		return t
+	end
+	local over, under, apart = Text("100%", 10, 40), Text("Din", 12, 40), Text("Din", 80, 30)
+	local a, c, far = Run(b.env, over, frame), Run(b.env, under, frame), Run(b.env, apart, frame)
+	assert(a and c and Meet(a, c), "positive control: two texts on top of each other meet")
+	assert(far and not Meet(a, far), "control: two texts apart do not meet")
+	assert(Shows(c), "control: a shown text shows")
+	under:Hide()
+	assert(not Shows(Run(b.env, under, frame)), "positive control: a hidden text does not show")
+	assert(Whole(a), "control: a box as wide as its text is whole")
+	assert(not Whole(Run(b.env, Text("100%", 10, 10), frame)), "positive control: a box narrower than its text is not whole")
+end
+
+-- One build per form, let go once its cases are judged so the call logs do not pile up.
+local found = {}
+local function JudgeForm(i)
+	local b
+	for _, c in ipairs(CASES) do
+		if c.form == i then
+			if not b then
+				b = L.Build(FORMS[i])
+				b.env.SetCallLog(true)
+			end
+			found[c] = { Faults(b, c) }
+		end
+	end
+	if i == 7 then Controls(b) end
+end
+for i = 1, #FORMS do
+	JudgeForm(i)
+	collectgarbage()
+end
+
+local failed, report = {}, {}
+for _, c in ipairs(CASES) do
+	local lines, heights = found[c][1], found[c][2]
+	if #lines > 0 then
+		failed[#failed + 1] = c.id
+		local label = string.format("%s %s %s, %s", c.id, FORMS[c.form].name, #heights > 1
+			and string.format("%d wide, %d to %d tall", c.w, heights[1], heights[#heights]) or (c.w .. "x" .. heights[1]), c.what)
+		local shown = {}
+		for i = 1, math.min(#lines, 6) do shown[i] = lines[i] end
+		if #lines > 6 then shown[#shown + 1] = (#lines - 6) .. " more" end
+		report[#report + 1] = label .. ":\n    " .. table.concat(shown, "\n    ")
+	end
+end
+
+assert(#failed == 0, #failed .. " of " .. #CASES .. " cases draw the focus number wrongly (" .. table.concat(failed, ", ") .. "):\n  "
+	.. table.concat(report, "\n  "))
+print("ok unitframes focus power drawn: " .. #CASES .. " cases from review r3 and the interrogate run draw the bar, the number whole and clear of every other text inside the frame, and the name wherever it shows with the bar off")
