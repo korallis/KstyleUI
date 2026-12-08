@@ -860,11 +860,11 @@ function Style.Layout(view, s, width, height)
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
-	s.textFloor, s.number, s.drawn = nil, nil, nil
+	s.textFloor, s.number, s.drawn, s.pixel = nil, nil, nil, nil
 	if s.power and ns.Format.Widest(s.powerText) then
 		s.textFloor = Widgets.FontSize(view.powerText, 0)
 		s.number = MeasureNumber(view, s)
-		s.drawn = DrawnSizes(view)
+		s.drawn, s.pixel = DrawnSizes(view), Widgets.Border(view.parent)
 	end
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil

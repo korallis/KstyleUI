@@ -23,6 +23,7 @@ local TEXT_GAP = 4
 local NAME_EXTRA = 3
 local ROW_SHARE = 0.85
 local GLYPH_SHARE = 0.7
+local SNAP_SLACK = 1.5
 local DETAIL_SHARE = 0.85
 local ROW_DETAIL_EM = 6.4
 local NAME_SHOWN_EM = 2
@@ -73,7 +74,7 @@ end
 local function NumberWidths(s, scale)
 	local n = s.number
 	if n then return s.powerPercentSign and n.signed or n.bare, n.bare, n.size, n.first end
-	local size = DrawnSize(s, "power", scale)
+	local size = DrawnSize(s, s.form == "slab" and "level" or "power", scale)
 	local bare = Format.FitWidth(s.powerText, size, true)
 	return s.powerPercentSign and Format.FitWidth(s.powerText, size) or bare, bare, size, Format.FitWidth("current", size)
 end
@@ -314,7 +315,7 @@ end
 
 local function Reach(s, scale, element)
 	local _, _, size = NumberWidths(s, scale)
-	return GLYPH_SHARE / 2 * (size + DrawnSize(s, element, scale))
+	return GLYPH_SHARE / 2 * (size + DrawnSize(s, element, scale)) + SNAP_SLACK * (s.pixel or 1)
 end
 
 local function NumberMid(out, s, scale, spot)
@@ -927,12 +928,11 @@ local function Marker(out, s)
 	out.markerCentred = centred
 end
 
-local CLEAR_MARGIN = 1
 local NEIGHBOURS = { { "name", "name" }, { "healthText", "health" }, { "healthSub", "sub" }, { "levelText", "level" }, { "caption", "caption" }, { "cast", "cast" } }
 
 local function ClearOfTexts(out, s, scale, box)
 	local _, _, size = NumberWidths(s, scale)
-	local near = {}
+	local slack, near = SNAP_SLACK * (s.pixel or 1), {}
 	for _, neighbour in ipairs(NEIGHBOURS) do
 		local r, element = out[neighbour[1]], neighbour[2]
 		if r and r.w > 0 and r.h > 0 and r.x < box.x + box.w and box.x < r.x + r.w then
@@ -941,7 +941,7 @@ local function ClearOfTexts(out, s, scale, box)
 	end
 	local function Meets(mid)
 		for _, other in ipairs(near) do
-			if math.abs(mid - other.mid) < other.reach - 1e-6 then return true end
+			if math.abs(mid - other.mid) < other.reach + slack - 1e-6 then return true end
 		end
 		return false
 	end
@@ -949,7 +949,7 @@ local function ClearOfTexts(out, s, scale, box)
 	if not Meets(mid) then return box end
 	local best
 	for _, other in ipairs(near) do
-		for _, candidate in ipairs({ other.mid - other.reach - CLEAR_MARGIN, other.mid + other.reach + CLEAR_MARGIN }) do
+		for _, candidate in ipairs({ other.mid - other.reach - slack, other.mid + other.reach + slack }) do
 			if not Meets(candidate) and (not best or math.abs(candidate - mid) < math.abs(best - mid)) then best = candidate end
 		end
 	end
