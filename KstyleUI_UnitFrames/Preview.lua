@@ -511,10 +511,10 @@ local function Room(value)
 end
 
 local function Size(frame, kind, s)
-	local width, height = ns.Frames.Size(kind, s)
-	if not (width and height) then
-		local element = K.Setup.Layouts.Element(Settings.ELEMENTS[kind])
-		width, height = element.width, element.height
+	local placed = K.Layout.Resolved(ns.Frames.Spec(kind))
+	local width, height = placed.width, placed.height
+	if kind == "boss" then
+		height = Geometry.Slots(Geometry.BOSS_COUNT, s.gap, width, height)[1].h
 	end
 	local room = Room(frame:GetWidth())
 	if room then
