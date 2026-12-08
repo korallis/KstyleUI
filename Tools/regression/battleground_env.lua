@@ -120,6 +120,12 @@ end
 function Battleground.Carriers(e, column)
 	e.MAX_ARENA_ENEMIES = Battleground.CARRIERS
 	e._artAlpha = {}
+	local unitIsPlayer = e.UnitIsPlayer
+	e.UnitIsPlayer = function(unit)
+		if type(unit) == "string" and unit:match("^arena%d$") then return true end
+		if type(unit) == "string" and unit:match("^arenapet%d$") then return false end
+		return unitIsPlayer ~= nil and unitIsPlayer(unit) or false
+	end
 	if not e.GameFontNormalSmall then
 		e.CreateFont("GameFontNormalSmall"):SetFont(Battleground.FONT[1], Battleground.FONT[2], Battleground.FONT[3])
 	end
@@ -242,7 +248,8 @@ end
 -- (Blizzard_UIWidgetTemplateCaptureBar.lua:12-28, :61-258, TextureUtil.lua:361-379); LeftLine and RightLine keep the
 -- atlas the XML gives them, and no region's alpha changes. The client has no framebar, fill shadow or divider atlas in
 -- the factions kit, so Setup hides Bar, the shadows and Divider (setVisibility). env._captureAlpha keeps each region's
--- alpha as built. env._sawWidget, when a test sets it, sees each widget at the end of Blizzard's ProcessWidget, before
+-- alpha as built. Setup also sets the widget's scale from its info, as UIWidgetBaseTemplateMixin:Setup does each
+-- update (Blizzard_UIWidgetTemplateBase.lua:296), without marking the row's layout dirty. env._sawWidget, when a test sets it, sees each widget at the end of Blizzard's ProcessWidget, before
 -- any addon's post-hook.
 Battleground.CAPTURE_BAR = 1
 Battleground.CAPTURE_ART = { "BarBackground", "Bar", "LeftLine", "RightLine", "Divider" }
@@ -272,6 +279,7 @@ local function CaptureSetup(self, info)
 			region:SetShown(not CAPTURE_HIDDEN[row[1]])
 		end
 	end
+	self:SetScale(info.scale or 1)
 	local position = 36 + 124 * info.barValue / 100
 	self.Spark:ClearAllPoints()
 	self.Spark:SetPoint("CENTER", self, "LEFT", position, 0)
@@ -336,7 +344,7 @@ end
 -- (Blizzard_UIWidgetManager.lua:46-55): value (0 to 100) shows or updates the bar, nil takes it away: RemoveWidget
 -- releases the frame to the row's pool, whose reset runs the widget's OnReset and then detaches it with SetParent(nil),
 -- and ProcessWidget parents a reused frame to the row again (:404-434, Blizzard_UIWidgetTemplateBase.lua:305-309).
-function Battleground.Capture(e, widgetID, value)
+function Battleground.Capture(e, widgetID, value, scale)
 	local was = e._secure
 	e._secure = true
 	local container = e.UIWidgetBelowMinimapContainerFrame
@@ -349,10 +357,31 @@ function Battleground.Capture(e, widgetID, value)
 			container._pool[#container._pool + 1] = widget
 		end
 	else
-		e._captureInfo[widgetID] = { barValue = value, textureKit = "factions" }
+		e._captureInfo[widgetID] = { barValue = value, textureKit = "factions", scale = scale }
 		container:ProcessWidget(widgetID, Battleground.CAPTURE_BAR)
 	end
 	e._secure = was
+end
+
+-- Tracker(env): Blizzard's objective tracker riding in the column, as it does when the player sends it back to its
+-- default place in Edit Mode (EditModeSystemTemplates.lua:351-363): a 260 x 32 header at the column's top right
+-- (Blizzard_ObjectiveTrackerContainer.xml:18-19, :63-64; the column aligns its rows right, LayoutFrame.lua:344-347),
+-- with the header's background and title drawn.
+function Battleground.Tracker(e)
+	local column = e.RightManagedFrameContainer
+	local tracker = e.CreateFrame("Frame", "ObjectiveTrackerFrame", column)
+	tracker:SetSize(260, 32)
+	tracker:SetPoint("TOPRIGHT", column, "TOPRIGHT", 0, 0)
+	local header = e.CreateFrame("Frame", nil, tracker)
+	header:SetSize(260, 32)
+	header:SetPoint("TOPLEFT", tracker, "TOPLEFT", 0, 0)
+	local background = header:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints(header)
+	local title = header:CreateFontString(nil, "ARTWORK")
+	title:SetPoint("LEFT", header, "LEFT", 4, 0)
+	title:SetSize(200, 14)
+	tracker.Header = header
+	return tracker
 end
 
 -- Place(env, K) -> left, bottom, right, top: what the column covers now, in HUD root units, read from the frames: the
@@ -383,9 +412,12 @@ end
 -- scale, with the layout applied through Setup as a player picks it (a nil layout applies nothing); setup(e), when
 -- given, runs before the addons load. "Light" picks the Light card over whatever places the profile already holds,
 -- keeping the Meters module.
+-- Boot(...): the stub's anchored-rect solver is on (env._resolveRects), so GetRect answers where each frame stands, as the
+-- client's does, and every placement decision in these tests is made from real rects.
 function Battleground.Boot(layout, style, width, height, scale, saved, setup)
 	local edit = { saved = {}, active = 1 }
 	local env, K = Suite.New(saved, width, height, function(e)
+		e._resolveRects = true
 		Battleground.Install(e, edit, width, height)
 		Battleground.GameScale(e, width, height, scale)
 		if setup then setup(e) end

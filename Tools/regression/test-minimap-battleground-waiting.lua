@@ -1,4 +1,4 @@
--- test-minimap-battleground-waiting.lua: in Birg, while combat or Layout Mode holds back the battleground column's work, what Blizzard changes keeps Blizzard's look until the wait ends (a carrier bar Blizzard updates is not repainted, and a capture bar opened meanwhile has no art faded and no backing); when combat ends or Layout Mode closes both take Birg's look, a carrier update alone in combat included, with no protected call in combat; and a carrier Blizzard first shows during a wait keeps Blizzard's look, with no backing of KstyleUI's, until the wait ends.
+-- test-minimap-battleground-waiting.lua: in Birg, while combat or Layout Mode holds back the battleground column's work, what Blizzard changes keeps Blizzard's look until the wait ends (a carrier bar Blizzard updates is not repainted, and a capture bar opened meanwhile has no art faded and no backing); when combat ends or Layout Mode closes both take Birg's look, a carrier update alone in combat included, with no protected call in combat; and a carrier Blizzard first shows during a wait keeps Blizzard's look, with no backing of KstyleUI's, until the wait ends; a carrier slot Blizzard clears and fills again in one combat shows its new holder in Blizzard's look until combat ends; and a carrier or capture bar shown while a fullscreen panel hides UIParent is not dressed, so nothing of KstyleUI's is built under the hidden parent, until a pass after the UI comes back.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
@@ -71,6 +71,36 @@ Shown(4, "carrier 4 first shown in Layout Mode")
 K.Layout.Exit(true)
 env.RunTimers()
 Checks.Styled(env, K, blizzard, "carrier 4 once Layout Mode closes")
+
+env.SetCombat(true)
+Battleground.Flag(env, 1, false)
+Battleground.Flag(env, 1, true)
+Battleground.Update(env, 1)
+for _, name in ipairs({ "ArenaEnemyMatchFrame1", "ArenaEnemyMatchFrame1PetFrame" }) do
+	Checks.PlainUnit(env, K, blizzard, name, "carrier 1's slot cleared and filled again in combat")
+end
+assert(#blocked == 0, "a protected call when carrier 1's slot was cleared and filled again in combat: " .. tostring(blocked[1]))
+env.SetCombat(false)
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "carrier 1's new holder once combat ends")
+
+-- UIParent hidden by a fullscreen panel (UIParentPanelManager.lua:445-449) while a carrier and a capture bar show.
+env.UIParent:Hide()
+Battleground.Flag(env, 5, true, false)
+Battleground.Capture(env, 31, 50)
+local hidden = env.UIWidgetBelowMinimapContainerFrame.widgetFrames[31]
+Checks.PlainUnit(env, K, blizzard, "ArenaEnemyMatchFrame5", "carrier 5 shown under a hidden UIParent")
+Checks.CaptureUntouched(env, hidden, blizzard, "a capture bar shown under a hidden UIParent")
+assert(not Checks.Backing(env, env.ArenaEnemyMatchFrame5, blizzard), "carrier 5 got a backing under a hidden UIParent")
+env.SetCombat(true)
+env.UIParent:Show()
+Checks.PlainUnit(env, K, blizzard, "ArenaEnemyMatchFrame5", "carrier 5 when the UI comes back in combat")
+Checks.CaptureUntouched(env, hidden, blizzard, "the capture bar when the UI comes back in combat")
+env.SetCombat(false)
+env.ManageFramePositions()
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "after the UI came back and combat ended")
+Checks.CaptureStyled(env, blizzard, "after the UI came back and combat ended")
 Untouched("the waits")
 Checks.NoErrors(env, K, "the waits")
 print("minimap battleground waiting ok: Blizzard's changes wait in Blizzard's look and take Birg's when combat ends or Layout Mode closes")

@@ -1,4 +1,4 @@
--- test-minimap-battleground-failure.lua: a failure inside one piece of the battleground column's work stays inside it: a carrier bar's paint that throws once leaves every bar's later updates followed, the next carrier's and its own; a capture bar's dressing that throws part way is finished at the next pass without losing Blizzard's art, which the hand-back gives back; a carrier's dressing that throws in its name is finished at the next pass; and a hand-back the client ignores is tried again until the column is back at Blizzard's place.
+-- test-minimap-battleground-failure.lua: a failure inside one piece of the battleground column's work stays inside it: a carrier bar's paint that throws once leaves every bar's later updates followed, the next carrier's and its own; a capture bar's dressing that throws part way is finished at the next pass without losing Blizzard's art, which the hand-back gives back; a carrier's dressing that throws in its name is finished at the next pass; a capture bar's restore refused once in combat still leaves the frame plain for the bar that reuses it in the same combat; a carrier's hand-back refused part way is tried again until it is whole, and Birg's look comes back whole after it; two moves in a row the client ignores never leave the column without a point, and the move is tried again until it holds; a hand-back whose anchor throws is tried again; and a hand-back the client ignores is tried again until the column is back at Blizzard's place.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -8,10 +8,15 @@ local blizzard, Untouched = Checks.Guard(env)
 Battleground.Enter(env)
 Checks.Prime(env, K)
 
--- FromModule(): the caller of the function that calls this is the battleground module.
+-- FromModule(): the battleground module is on the stack above the wrapper that calls this (it calls some writes
+-- through KstyleUI.Call).
 local function FromModule()
-	local info = debug.getinfo(3, "S")
-	return info ~= nil and info.short_src:find(FILE, 1, true) ~= nil
+	for level = 3, 12 do
+		local info = debug.getinfo(level, "S")
+		if not info then return false end
+		if info.short_src:find(FILE, 1, true) then return true end
+	end
+	return false
 end
 
 -- Refused(before, text, what): the one refusal a case makes was reported once, as KstyleUI.Call reports an error; the
@@ -92,9 +97,97 @@ env.RunTimers()
 Checks.Styled(env, K, blizzard, "the next pass after a carrier's dressing threw")
 Checks.CaptureStyled(env, blizzard, "the capture bar in Birg again")
 
--- The client ignores the hand-back's anchor once: it is tried again, and the column ends at Blizzard's place.
+-- A capture bar's restore refused once in combat: the frame the next bar reuses in the same combat is still plain.
+local row = env.UIWidgetBelowMinimapContainerFrame
+local bar = row.widgetFrames[7]
+local art = bar.BarBackground
+local ownAlpha, setAlpha = rawget(art, "SetAlpha"), art.SetAlpha
+armed = true
+art.SetAlpha = function(self, alpha)
+	if armed and alpha ~= 0 and FromModule() then
+		armed = false
+		error("TEST_RESTORE_REFUSED")
+	end
+	return setAlpha(self, alpha)
+end
+env.SetCombat(true)
+before = K.ErrorCount()
+Battleground.Capture(env, 7, nil)
+art.SetAlpha = ownAlpha
+assert(not armed, "the restore's refusal fired")
+Refused(before, "TEST_RESTORE_REFUSED", "a capture bar's restore in combat")
+Battleground.Capture(env, 8, 50)
+assert(row.widgetFrames[8] == bar, "the row's pool gives the frame back")
+Checks.CaptureBlizzard(env, bar, blizzard, "a frame whose restore was refused once, reused in the same combat")
+env.SetCombat(false)
+env.RunTimers()
+Checks.CaptureStyled(env, blizzard, "the reused bar once combat ends")
+
+-- A carrier's hand-back refused part way once (its background's restore): it is tried again until it is whole.
+local background = env.ArenaEnemyMatchFrame1Background
+ownAlpha, setAlpha = rawget(background, "SetAlpha"), background.SetAlpha
+armed = true
+background.SetAlpha = function(self, alpha)
+	if armed and alpha ~= 0 and FromModule() then
+		armed = false
+		error("TEST_HANDBACK_REFUSED")
+	end
+	return setAlpha(self, alpha)
+end
+before = K.ErrorCount()
+K.Modules.Disable("Minimap")
+background.SetAlpha = ownAlpha
+assert(not armed, "the hand-back's refusal fired")
+Refused(before, "TEST_HANDBACK_REFUSED", "a carrier's hand-back")
+env.RunTimers()
+Checks.Plain(env, K, blizzard, "the Minimap module off after a hand-back refused part way")
+K.Modules.Enable("Minimap")
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "the Minimap module on again after a hand-back refused part way")
+
+-- The client ignores the module's next two moves of the column (the move to Birg's corner, and whatever write follows
+-- it): the column keeps its point throughout, and the move is tried again until it holds.
 local column = env.RightManagedFrameContainer
-local own, setPoint, ignored = rawget(column, "SetPoint"), column.SetPoint, 0
+local own, setPoint = rawget(column, "SetPoint"), column.SetPoint
+K.Modules.Disable("Minimap")
+env.RunTimers()
+local skipped = 0
+column.SetPoint = function(self, point, relativeTo, relativePoint, ...)
+	if skipped < 2 and FromModule() and (skipped > 0 or relativePoint == "BOTTOMLEFT") then
+		skipped = skipped + 1
+		return
+	end
+	return setPoint(self, point, relativeTo, relativePoint, ...)
+end
+K.Modules.Enable("Minimap")
+assert(skipped >= 1, "the move to Birg's corner was ignored")
+assert(column:GetNumPoints() == 1, "the column was left without a point when the client ignored the move")
+env.RunTimers()
+column.SetPoint = own
+Checks.LeftOfMap(env, K, "the move to Birg's corner tried again")
+
+-- The hand-back's anchor throws once: the error is reported, and the hand-back is tried again.
+armed = true
+column.SetPoint = function(self, point, relativeTo, relativePoint, ...)
+	if relativePoint == "TOPRIGHT" and armed and FromModule() then
+		armed = false
+		error("TEST_ANCHOR_REFUSED")
+	end
+	return setPoint(self, point, relativeTo, relativePoint, ...)
+end
+before = K.ErrorCount()
+K.Modules.Disable("Minimap")
+assert(not armed, "the hand-back's anchor refusal fired")
+Refused(before, "TEST_ANCHOR_REFUSED", "the hand-back's anchor")
+env.RunTimers()
+column.SetPoint = own
+Checks.AtBlizzard(env, "the Minimap module off after the hand-back's anchor threw once")
+K.Modules.Enable("Minimap")
+env.RunTimers()
+Checks.LeftOfMap(env, K, "the Minimap module on again")
+
+-- The client ignores the hand-back's anchor once: it is tried again, and the column ends at Blizzard's place.
+local ignored = 0
 column.SetPoint = function(self, point, relativeTo, relativePoint, ...)
 	if relativePoint == "TOPRIGHT" and ignored == 0 and FromModule() then
 		ignored = 1

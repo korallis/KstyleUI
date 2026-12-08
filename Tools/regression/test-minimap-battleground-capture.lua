@@ -1,4 +1,4 @@
--- test-minimap-battleground-capture.lua: in the Birg layout a capture bar alone in Blizzard's battleground column (no flag taken) has Blizzard's frame art faded over a backing of Birg's and its fills in the zone's colours, through Blizzard's updates, a second bar and a bar reusing a pooled frame; leaving Birg or the Minimap module off hands back Blizzard's look, and picking Birg again dresses the bars again. The field guard sees a field KstyleUI adds to a capture bar or replaces on it. -pool covers releases and reuse during a wait.
+-- test-minimap-battleground-capture.lua: in the Birg layout a capture bar alone in Blizzard's battleground column (no flag taken) has Blizzard's frame art faded over a backing of Birg's and its fills in the zone's colours, through Blizzard's updates, a second bar and a bar reusing a pooled frame; leaving Birg or the Minimap module off hands back Blizzard's look, and picking Birg again dresses the bars again. The field guard sees a field KstyleUI adds to a capture bar, replaces on it or deletes from it. -pool covers releases and reuse during a wait.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -18,6 +18,8 @@ planted.addonWritesHere = nil
 local setup = planted.Setup
 planted.Setup = function(...) return setup(...) end
 assert(not pcall(Untouched, "a replaced field"), "positive control: the guard misses a field replaced on a capture bar")
+planted.Setup = nil
+assert(not pcall(Untouched, "a deleted field"), "positive control: the guard misses a field deleted from a capture bar")
 planted.Setup = setup
 
 -- Blizzard's updates set the bar's atlases again; a second bar shows later; a bar taken away goes back to the pool in

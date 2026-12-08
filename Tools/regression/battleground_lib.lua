@@ -130,8 +130,10 @@ local function Backing(env, unit, blizzard)
 	end
 end
 
--- The flag carriers' classes, as UnitClass answers for the arena tokens; pets and empty slots answer nothing.
+-- The flag carriers' classes, as UnitClass answers for the arena tokens. A pet answers a unit class too, as an NPC
+-- does on the client, but is no player (UnitIsPlayer), so only CLASSES colour a health bar.
 local CLASSES = { arena1 = "WARRIOR", arena2 = "MAGE", arena3 = "ROGUE" }
+local PET_CLASSES = { arenapet1 = "MAGE", arenapet2 = "WARRIOR", arenapet3 = "MAGE" }
 
 local function Colour(bar, want, what)
 	local r, g, b = bar:GetStatusBarColor()
@@ -160,7 +162,9 @@ local function StyledUnit(env, K, blizzard, name, what)
 	local class = CLASSES[unit.unit]
 	local health = class and { K.Theme.ClassColor(class) } or { 0, 1, 0 }
 	Colour(env[name .. "HealthBar"], health, what .. ": " .. name .. "'s health")
-	Colour(env[name .. "ManaBar"], { Tokens.Color("hudMana") }, what .. ": " .. name .. "'s mana")
+	local palette = K.Theme.Palette("MANA")
+	local mana = type(palette) == "table" and { K.Theme.Brighten(palette.r, palette.g, palette.b) } or { Tokens.Color("hudMana") }
+	Colour(env[name .. "ManaBar"], mana, what .. ": " .. name .. "'s mana")
 	local path, _, flags = env[name .. "Name"]:GetFont()
 	assert(path == Widgets.LabelFace() and tostring(flags):find("OUTLINE"), what .. ": " .. name .. "Name is not in the thin-line face: " .. tostring(path) .. " " .. tostring(flags))
 	local backing = Backing(env, unit, blizzard)
@@ -183,11 +187,11 @@ local function PlainUnit(env, K, blizzard, name, what)
 	assert(not (backing and backing:IsShown()), what .. ": " .. name .. " keeps its backing")
 end
 
--- Styled: Birg's look on every carrier and pet that shows, and Blizzard's on every one that does not, since KstyleUI
--- dresses only what shows. Plain: Blizzard's look on all of them.
+-- Styled: Birg's look on every carrier and pet that is visible, and Blizzard's on every one that is not, since KstyleUI
+-- dresses only what is visible. Plain: Blizzard's look on all of them.
 local function Styled(env, K, blizzard, what)
 	for _, name in ipairs(Units(env)) do
-		if env[name]:IsShown() then
+		if env[name]:IsVisible() then
 			StyledUnit(env, K, blizzard, name, what)
 		else
 			PlainUnit(env, K, blizzard, name, what)
@@ -245,6 +249,16 @@ local function CaptureUntouched(env, bar, blizzard, what)
 	assert(not Backing(env, bar, blizzard), what .. ": the new capture bar got a backing")
 end
 
+-- CaptureBlizzard(env, bar, blizzard, what): a capture bar in Blizzard's look: its frame art at Blizzard's own alpha
+-- and no backing of KstyleUI's shown (a frame the pool gives back may keep a hidden one from an earlier bar).
+local function CaptureBlizzard(env, bar, blizzard, what)
+	for _, piece in ipairs(Battleground.CAPTURE_ART) do
+		assert(bar[piece]:GetAlpha() == env._captureAlpha[piece], what .. ": the capture bar's " .. piece .. " stays faded")
+	end
+	local backing = Backing(env, bar, blizzard)
+	assert(not (backing and backing:IsShown()), what .. ": the capture bar keeps KstyleUI's backing shown")
+end
+
 -- Blizzard(env, K, widgetID) -> bar, calls: Blizzard updates carrier 1's bars and opens capture bar widgetID; calls
 -- counts the K.Call entries those two updates made.
 local function Blizzard(env, K, widgetID)
@@ -261,12 +275,13 @@ end
 
 -- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI neither adds a field to them nor replaces one's value
 -- but for the hooksecurefunc wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor
--- and SetStatusBarTexture on the carriers' bars, ProcessWidget on the widget row, OnReset on a capture bar. lockColor on
+-- and SetStatusBarTexture on the carriers' bars, ProcessWidget on the widget row, OnReset and SetParent on a capture
+-- bar. It also sees a field KstyleUI deletes. lockColor on
 -- a carrier's bars is Blizzard's own field (LockUnitFrame and UnlockUnitFrame, Deprecated_ArenaUI.lua:10-24). The
 -- capture bars and their regions count from the end of Blizzard's ProcessWidget that first shows them, before
 -- KstyleUI's post-hook runs, and stay counted in the row's pool.
 -- Rebase takes the fields again after the test's own instrumentation (Birg.Protect wraps the protected methods) adds some.
-local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", lockColor = "bar", ProcessWidget = "row", OnReset = "capture" }
+local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", lockColor = "bar", ProcessWidget = "row", OnReset = "capture", SetParent = "capture" }
 
 local function Guard(env)
 	local frames, fields, names = {}, {}, { "RightManagedFrameContainer", "ArenaEnemyFramesContainer", "ArenaEnemyMatchFramesContainer", "UIWidgetBelowMinimapContainerFrame" }
@@ -322,6 +337,10 @@ local function Guard(env)
 					local own = type(key) == "string" and key:sub(1, 1) == "_"
 					assert(hooked or own or values[key] == value, what .. ": KstyleUI " .. (values[key] == nil and "wrote " or "replaced ") .. tostring(key) .. " on Blizzard's " .. name)
 				end
+				for key in pairs(values) do
+					local hooked = kind ~= nil and HOOKED[key] == kind
+					assert(hooked or rawget(object, key) ~= nil, what .. ": KstyleUI deleted " .. tostring(key) .. " from Blizzard's " .. name)
+				end
 			end
 		end
 	end, Rebase
@@ -344,14 +363,14 @@ local function Prime(env, K)
 end
 
 -- Boot(layout) -> env, K: the suite at 1920 x 1080 and the game's UI scale 768 / 1080 with the layout applied, UnitClass
--- answering the carriers' classes, and env._edit holding the Edit Mode layouts KstyleUI wrote. The stubs keep no call
+-- answering the carriers' and their pets' classes, and env._edit holding the Edit Mode layouts KstyleUI wrote. The stubs keep no call
 -- log: no check here reads _calls, and the log alone grew by about 740 MB on each layout switch.
 function Checks.Boot(layout)
 	local env, K, edit = Battleground.Boot(layout, "medallions", 1920, 1080, 768 / 1080, nil, function(e)
 		e.SetCallLog(false)
 		local unitClass = e.UnitClass
 		e.UnitClass = function(unit)
-			local class = CLASSES[unit]
+			local class = CLASSES[unit] or PET_CLASSES[unit]
 			if class then return class:sub(1, 1) .. class:sub(2):lower(), class end
 			return unitClass(unit)
 		end
@@ -365,7 +384,7 @@ Checks.AtBlizzard, Checks.LeftOfMap, Checks.Styled, Checks.Plain = AtBlizzard, L
 Checks.BesideMap = BesideMap
 Checks.Guard, Checks.Prime, Checks.Valid = Guard, Prime, Valid
 Checks.CaptureBars, Checks.CaptureStyled, Checks.CapturePlain = CaptureBars, CaptureStyled, CapturePlain
-Checks.CaptureUntouched, Checks.Blizzard = CaptureUntouched, Blizzard
+Checks.CaptureUntouched, Checks.Blizzard, Checks.CaptureBlizzard = CaptureUntouched, Blizzard, CaptureBlizzard
 Checks.StyledUnit, Checks.PlainUnit, Checks.Units = StyledUnit, PlainUnit, Units
 
 return Checks
