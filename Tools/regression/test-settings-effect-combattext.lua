@@ -23,27 +23,35 @@ local function StandIn(env, K, name, holders)
 	K.Modules.Enable(name)
 end
 
--- Boot(saved) -> env, K: Combat text running beside stand-ins for the unit frames, group frames and nameplates modules
--- and one plate, and a client whose combat text API reports the player's power gains.
-local function Boot(saved)
-	local env, K, ns = CT.New({
-		saved = saved,
-		setup = function(e)
-			e.SetCallLog(false)
-			e.C_CombatText = {
-				GetActiveUnit = function() return "player" end,
-				GetCurrentEventInfo = function() return 50, "MANA" end,
-			}
-		end,
-	})
-	StandIn(env, K, "UnitFrames", UNIT_FRAMES)
-	StandIn(env, K, "GroupFrames", GROUP_FRAMES)
-	StandIn(env, K, "Nameplates", {})
-	CT.Plate(env, "nameplate1")
-	if not K.Modules.IsRunning(MODULE) then CT.Enable(env, K) end
-	env.RunTimers()
-	modules[env] = ns
-	return env, K
+-- Booter(unitFrames) -> Boot(saved) -> env, K: Combat text running beside stand-ins for the unit frames module with the
+-- holders in unitFrames (no Unit Frames module when false), the group frames and nameplates modules and one plate, and a
+-- client whose combat text API reports the player's power gains.
+local function Booter(unitFrames)
+	return function(saved)
+		local env, K, ns = CT.New({
+			saved = saved,
+			setup = function(e)
+				e.SetCallLog(false)
+				e.C_CombatText = {
+					GetActiveUnit = function() return "player" end,
+					GetCurrentEventInfo = function() return 50, "MANA" end,
+				}
+			end,
+		})
+		if unitFrames then StandIn(env, K, "UnitFrames", unitFrames) end
+		StandIn(env, K, "GroupFrames", GROUP_FRAMES)
+		StandIn(env, K, "Nameplates", {})
+		CT.Plate(env, "nameplate1")
+		if not K.Modules.IsRunning(MODULE) then CT.Enable(env, K) end
+		env.RunTimers()
+		modules[env] = ns
+		return env, K
+	end
+end
+local Boot = Booter(UNIT_FRAMES)
+local NO_TARGET_FRAME = {}
+for _, spec in ipairs(UNIT_FRAMES) do
+	if spec[2] ~= "target" then NO_TARGET_FRAME[#NO_TARGET_FRAME + 1] = spec end
 end
 
 local ROUNDS = {
@@ -108,21 +116,37 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	})
 end
 
--- Under Frames, Keep combat text clear moves only the target frame's numbers (Display.lua), so with Where numbers
--- show > Target frame off its row hides and no value written to it changes anything (Codex round 2 #14). Under
--- Medallions the row also lifts your own numbers' field (Core/Setup/Layouts.lua), so it stays and acts there.
-local WANT = { medallions = { clearLanes = "shown", clearLanesFrames = "hidden" }, frames = { clearLanes = "hidden", clearLanesFrames = "hidden" } }
+-- Keep combat text clear moves a KstyleUI target frame's own numbers (Display.lua) and, under Medallions, your numbers'
+-- field (Core/Setup/Layouts.lua), so each style's row shows exactly where one of them draws numbers (Codex round 2 #14,
+-- round 4 C2). Frames has nothing to move with Where numbers show > Target frame off, with Unit Frames off, or with Unit
+-- Frames on but no target frame; Medallions has nothing with Target frame off and Your numbers on the player frame, where
+-- the field stays empty. Your numbers on the player frame with no player frame fall back to the field, so the row acts
+-- there. The scenes where the row shows are the positive controls: it must act. resolved: the empty field holder is an
+-- unnamed frame with nothing shown in it, which the game draws nothing of.
+local CLEAR = {
+	{ "medallions", "Target frame off", UNIT_FRAMES, { units = { target = false } }, "shown" },
+	{ "medallions", "Target frame off, Your numbers on the player frame", UNIT_FRAMES, { units = { target = false }, playerPlacement = "frame" }, "hidden" },
+	{ "medallions", "Your numbers on the player frame", UNIT_FRAMES, { playerPlacement = "frame" }, "shown" },
+	{ "medallions", "Unit Frames off, Your numbers on the player frame", false, { playerPlacement = "frame" }, "shown" },
+	{ "frames", "Target frame off", UNIT_FRAMES, { units = { target = false } }, "hidden" },
+	{ "frames", "Unit Frames off", false, {}, "hidden" },
+	{ "frames", "Unit Frames on with no target frame", NO_TARGET_FRAME, {}, "hidden" },
+	{ "frames", "a KstyleUI target frame", UNIT_FRAMES, {}, "shown" },
+}
+local STYLED_ROW = { medallions = "clearLanes", frames = "clearLanesFrames" }
 local hidden = {}
-for _, style in ipairs({ "medallions", "frames" }) do
+for _, scene in ipairs(CLEAR) do
+	local style, place, unitFrames, text, want = unpack(scene)
+	text.combat, text.power, text.calmNumbers = true, true, false
 	for _, result in ipairs(Effect.Exact({
-		module = MODULE, label = "Combat text under " .. style .. ", Target frame off", boot = Boot, show = Show, observe = Observe,
-		profile = { HudStyle = { style = style }, CombatText = { combat = true, power = true, calmNumbers = false, units = { target = false } } },
-		control = "healColor", keys = { "clearLanes", "clearLanesFrames" },
+		module = MODULE, label = "Combat text under " .. style .. ", " .. place, boot = Booter(unitFrames), show = Show, observe = Observe,
+		profile = { HudStyle = { style = style }, CombatText = text },
+		control = "healColor", keys = { "clearLanes", "clearLanesFrames" }, resolved = true,
 	})) do
 		results[#results + 1] = result
 		for _, verdict in ipairs(result.rows) do
-			local want = WANT[style][verdict.key]
-			if verdict.shown ~= want then hidden[#hidden + 1] = result.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. want end
+			local wanted = verdict.key == STYLED_ROW[style] and want or "hidden"
+			if verdict.shown ~= wanted then hidden[#hidden + 1] = result.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. wanted end
 		end
 	end
 end
