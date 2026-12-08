@@ -1,4 +1,4 @@
--- test-options-preview-module-inputs.lua: a module's preview follows what it draws from outside its own settings (DC-20261207-9). The Cooldowns preview's tray follows the HUD style both ways, as the live tray does; with Glows only in combat its ready and proc glows light on entering combat and go on leaving it; the Minimap preview's clock follows the Data bar, which takes the clock while it shows, switched directly and from a search. Each time the preview matches a fresh open of the page.
+-- test-options-preview-module-inputs.lua: a module's preview follows what it draws from outside its own settings (DC-20261207-9). The Cooldowns preview's tray follows the HUD style both ways, as the live tray does; with Glows only in combat its ready and proc glows light as combat starts and go as it ends, with the live tray's and before any timer; the Minimap preview's clock follows the Data bar, which takes the clock while it shows, switched directly and from a search. Each time the preview matches a fresh open of the page.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local O = dofile("Tools/regression/options_env.lua")
 local Load = dofile("Tools/regression/load_files.lua")
@@ -59,6 +59,8 @@ do
 	assert(not ready and not proc, "out of combat the preview shows no glows")
 	for _, combat in ipairs({ true, false, true, false }) do
 		env.SetCombat(combat)
+		ready, proc = Glows()
+		assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light as combat starts" or "go as combat ends") .. ", with the live tray's, before any timer")
 		view.Settle()
 		ready, proc = Glows()
 		assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light on entering" or "go on leaving") .. " combat")
