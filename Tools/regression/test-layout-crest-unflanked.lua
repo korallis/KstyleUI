@@ -1,4 +1,4 @@
--- test-layout-crest-unflanked.lua: with bars 1 and 2 both off the slab builds no crest (Layouts.CrestBuilt, the rule Slab.Builds reads), so the layout reserves no crest gap and lifts no column for one: Show the crest on the Action Bars page, and Show the crest and Where the crest sits on the Crest page, all hidden or greyed there, change neither the XP strip's width, nor the column above the slab, nor the HUD size the setup allows. With bar 1 alone the crest is built apart, and the same choices move them again (round 5 review: the hidden rows still resized the XP strip and lifted the column).
+-- test-layout-crest-unflanked.lua: with bars 1 and 2 both off the slab builds no crest (Layouts.CrestBuilt, the rule Slab.Builds reads), so the layout reserves no crest gap and lifts no column for one: Show the crest on the Action Bars page, and Show the crest and Where the crest sits on the Crest page, all hidden or greyed there, change neither the XP strip's width, nor the column above the slab, nor the HUD size the setup allows. With bar 1 alone the crest is built apart, and the same choices move them again. Under a gamepad the crest hides but the layout still reads those choices, so their rows stay listed and enabled and move the XP strip there (round 5 review: the hidden rows still resized the XP strip and lifted the column).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local env, K = Suite.New(nil, 1920, 1080, function(e)
 	e.SetCallLog(false)
@@ -60,6 +60,45 @@ Write("Crest", "placement", "free")
 local free = Read()
 Write("Crest", "placement", "slab")
 assert(minimal ~= full and free ~= full, "positive control: with bar 1 alone the crest's look and placement move the layout (" .. full .. " | " .. minimal .. " | " .. free .. ")")
+
+-- Under a gamepad KstyleUI's bars and crest hide, but the layout reads only the saved choices (it sees no input style),
+-- so the rows it reads still move the XP strip there: each stays listed and enabled (round 5 follow-up: a gamepad hid
+-- them while they acted). Bar 1 at Button size 49, where joining the slab moves the layout too; at the DPS preset's own
+-- size the joined and split strips happen to match.
+local function Row(module, key)
+	local row = assert(K.Options.Row(module, key), module .. " " .. key .. " has a row")
+	local settings = K.Store.Module(module)
+	if row.showWhen and not row.showWhen(settings) then return "hidden" end
+	if row.disableWhen and row.disableWhen(settings) then return "greyed" end
+	return "listed"
+end
+
+local function Input(gamepad)
+	local styles = env.Enum.InputDeviceInterfaceType
+	env._interfaceStyle = gamepad and styles.Gamepad or styles.Mkb
+	env.FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION")
+	env.RunTimers()
+end
+
+local LAID = { { "ActionBars", "crest", false }, { "ActionBars", "slab", false }, { "Crest", "placement", "free" }, { "Crest", "look", "minimal" } }
+Write("ActionBars", "bar2.enabled", true)
+local size = K.Options.Read("ActionBars", "bar1.size")
+Write("ActionBars", "bar1.size", 49)
+Input(true)
+assert(env._addons.KstyleUI_ActionBars.gamepad == true and not bars.Slab.hub:IsVisible(), "positive control: the gamepad hides the crest")
+local gamepad = Read()
+for _, choice in ipairs(LAID) do
+	local module, key, value = choice[1], choice[2], choice[3]
+	local before = K.Options.Copy(K.Options.Read(module, key))
+	local state = Row(module, key)
+	Write(module, key, value)
+	local now = Read()
+	Write(module, key, before)
+	if now == gamepad then problems[#problems + 1] = string.format("under a gamepad %s %s = %s no longer moves the layout: %s", module, key, tostring(value), now) end
+	if state ~= "listed" then problems[#problems + 1] = string.format("under a gamepad %s %s is %s, though writing it moves the layout (%s, not %s)", module, key, state, now, gamepad) end
+end
+Input(false)
+Write("ActionBars", "bar1.size", size)
 
 assert(K.ErrorCount() == 0 and #env._errors == 0, tostring(env._errors[1]))
 assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))

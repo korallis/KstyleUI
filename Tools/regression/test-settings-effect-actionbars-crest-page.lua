@@ -4,7 +4,7 @@ local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
 local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 11426 }
 local BAR2_ON_BY_DEFAULT = 11
-local NOTE = "Turn on bar 1 or bar 2 to change the crest; while a gamepad is active, the bars and crest stay hidden."
+local NOTE = "Turn on bar 1 or bar 2 to change the crest."
 
 -- Boot(saved, before) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot. A first load's profile
 -- is read as saved by a version that has bar 2 on by default: a profile with no version runs every migration, and
@@ -102,10 +102,13 @@ end
 if NoteShown(K) then Problem(alone, "the note to turn on a bar shows while bar 1 is on") end
 alone.env, alone.K = nil, nil
 
--- The real settings window, left open, follows the input style at once. A gamepad hides KstyleUI's bars
--- (Slab.Flanked), so the Crest page greys Show the crest under its note and hides its other rows, and gives them back
--- on the keyboard; under Frames the crest trackers' row hides with the stance bar (SlabTrackers.Drawn), so Expiring
--- ember leaves the Action Bars page and comes back (round 4 review M3: the open page kept its old rows).
+-- The real settings window, left open, follows the input style at once. A gamepad hides KstyleUI's bars and crest, so
+-- every row only the built crest reads (Slab.Builds, Slab.Pieces) leaves both pages and, written there, changes nothing
+-- on screen; the rows the core layout also reads (Layouts.CrestFlanked, CrestBuilt, CrestFree, SlabJoined), which see
+-- no input style, stay listed and enabled, with no note, since they still move the layout there
+-- (test-layout-crest-unflanked.lua). Under Frames the crest trackers' row hides with the stance bar
+-- (SlabTrackers.Row), so Expiring ember leaves the Action Bars page and comes back (round 4 review M3: the open page kept
+-- its old rows; round 5: a gamepad hid rows that still moved the layout).
 local O = dofile("Tools/regression/options_env.lua")
 local Load = dofile("Tools/regression/load_files.lua")
 local W = dofile("Tools/regression/actionbars_env.lua").W
@@ -127,7 +130,8 @@ local function Open(style, page)
 		env.RunTimers()
 	end
 	Settle()
-	local view = { K = K }
+	Effect.Resolve(env)
+	local view = { K = K, env = env, Settle = Settle }
 	function view.Drawn(module, key)
 		for _, item in ipairs(window.State().items) do
 			if item.module == module and item.key == key then return true end
@@ -157,18 +161,55 @@ end
 
 local window = { label = "the settings window left open", problems = {}, rows = {}, keys = {} }
 local function Expect(fact, text) if not fact then Problem(window, text) end end
-local OTHERS = { "placement", "centrepiece", "rail", "show.crestRail", "show.crestPower" }
+
+-- Inert(view, module, keys) writes every value of each row on the open page and fails on any change on screen.
+local function Inert(view, module, keys)
+	local env, K = view.env, view.K
+	for _, entry in ipairs(Effect.Rows(K, module)) do
+		if keys[entry.row.key] then
+			local original = K.Options.Copy(K.Options.Read(module, entry.row.key))
+			local base = Effect.Snapshot(env)
+			for _, value in ipairs(Effect.Values(entry.row, original)) do
+				K.Options.Write(module, entry.row.key, value)
+				view.Settle()
+				local changes, count = Effect.Mismatch(base, Effect.Snapshot(env), 2, { "before:", "after:" })
+				Expect(count == 0, "on a gamepad " .. module .. " " .. entry.row.key .. " = " .. tostring(value) .. " changed " .. count .. " lines: " .. table.concat(changes, " || "))
+				K.Options.Write(module, entry.row.key, original)
+				view.Settle()
+			end
+		end
+	end
+end
+
+local LAID = { look = true, placement = true }
+local CREST_ONLY = { centrepiece = true, rail = true, face = true, ["show.crestRail"] = true, ["show.crestPower"] = true }
 local page = Open("medallions", "Crest")
 local note = page.K.L[NOTE]
 Expect(page.Enabled("look") == true and not page.Note(note), "positive control: on the keyboard the Crest page draws Show the crest enabled and no note")
-for _, key in ipairs(OTHERS) do Expect(page.Drawn("Crest", key), "positive control: on the keyboard the Crest page draws " .. key) end
+for key in pairs(LAID) do Expect(page.Drawn("Crest", key), "positive control: on the keyboard the Crest page draws " .. key) end
+for key in pairs(CREST_ONLY) do Expect(page.Drawn("Crest", key), "positive control: on the keyboard the Crest page draws " .. key) end
 page.Input(true)
-Expect(page.Enabled("look") == false, "on a gamepad Show the crest is not greyed on the open Crest page")
-Expect(page.Note(note), "on a gamepad the open Crest page draws no note naming the bars")
-for _, key in ipairs(OTHERS) do Expect(not page.Drawn("Crest", key), "on a gamepad the open Crest page still draws " .. key) end
+Expect(page.Enabled("look") == true and not page.Note(note), "on a gamepad the open Crest page greys Show the crest or draws the note, though the layout still reads it")
+Expect(page.Drawn("Crest", "placement"), "on a gamepad the open Crest page hides Where the crest sits, though the layout still reads it")
+for key in pairs(CREST_ONLY) do Expect(not page.Drawn("Crest", key), "on a gamepad the open Crest page still draws " .. key .. ", which only the hidden crest reads") end
+local gamepad = Effect.Snapshot(page.env)
 page.Input(false)
-Expect(page.Enabled("look") == true and not page.Note(note), "back on the keyboard the open Crest page keeps Show the crest greyed or its note")
-for _, key in ipairs(OTHERS) do Expect(page.Drawn("Crest", key), "back on the keyboard the open Crest page does not draw " .. key) end
+local _, moved = Effect.Mismatch(gamepad, Effect.Snapshot(page.env), 1)
+Expect(moved > 0, "positive control: going back to the keyboard changes the screen the gamepad writes are read against")
+Expect(page.Enabled("look") == true and not page.Note(note), "back on the keyboard the open Crest page greys Show the crest or draws its note")
+for key in pairs(CREST_ONLY) do Expect(page.Drawn("Crest", key), "back on the keyboard the open Crest page does not draw " .. key) end
+page.Input(true)
+Inert(page, "Crest", CREST_ONLY)
+local ACTION_LAID = { slab = true, crest = true }
+local ACTION_CREST_ONLY = { seatedCrest = true, crestTravel = true, crestRailIcons = true, crestRailSeat1 = true, crestRailSeat2 = true,
+	crestRailSeat3 = true, crestRailSeat4 = true, crestEmber = true }
+local medallions = Open("medallions", "ActionBars")
+medallions.Input(true)
+for key in pairs(ACTION_LAID) do Expect(medallions.Drawn("ActionBars", key), "on a gamepad the open Action Bars page hides " .. key .. ", though the layout still reads it") end
+for key in pairs(ACTION_CREST_ONLY) do Expect(not medallions.Drawn("ActionBars", key), "on a gamepad the open Action Bars page still draws " .. key .. ", which only the hidden crest reads") end
+Inert(medallions, "ActionBars", ACTION_CREST_ONLY)
+medallions.Input(false)
+for key in pairs(ACTION_CREST_ONLY) do Expect(medallions.Drawn("ActionBars", key), "back on the keyboard the open Action Bars page does not draw " .. key) end
 local bars = Open("frames", "ActionBars")
 Expect(bars.Drawn("ActionBars", "crestEmber"), "positive control: under Frames the Action Bars page draws Expiring ember for the trackers' row")
 bars.Input(true)
