@@ -260,12 +260,13 @@ local COMBAT = {
 -- the window shown, its reward track page setting up its cards while they are hidden and refreshing them at the
 -- player's points. opts.combat names a COMBAT sequence; opts.secretColours leaves each card's text in a secret colour
 -- after Blizzard's refresh; opts.before(env) runs once the stand-in is built, before the skin loads; opts.settings
--- lists { module, key, value } written before the skin applies; opts.screen is { width, height }, 1920 by 1080 when absent.
+-- lists { module, key, value } written before the skin applies; opts.screen is { width, height }, 1920 by 1080 when absent;
+-- opts.uiScale and opts.size set the game's UI scale and the Interface size as Stubs.NewEnv takes them.
 local function Open(style, opts)
 	opts = opts or {}
 	local B, parts
 	local screen = opts.screen or {}
-	local env, K = S.New({ width = screen[1], height = screen[2], before = function(e)
+	local env, K = S.New({ width = screen[1], height = screen[2], uiScale = opts.uiScale, size = opts.size, before = function(e)
 		B = S.Blizzard(e)
 		parts = select(2, Windows.Build("legacy", e, B))
 		if opts.secretColours then
@@ -969,6 +970,55 @@ do
 	local got = GemColours(K, frame)
 	Check(got == want, "legacy switched back on by a profile in combat: after combat the gems are " .. got .. ", a fresh Frames window has " .. want)
 	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
+-- A move to a screen with another pixel size snaps each gem to the new grid, with the reward track open and with Legacy
+-- off across the move, as a window opened fresh on that screen does (interrogate r6: at 1440 lines a gem kept 1080's
+-- 26 pixels, 34.667 of the new ones, where a fresh window has 35, because the number's size in units had not changed).
+local function GemGeometry(K, frame)
+	local out = {}
+	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
+		local gem = Gem(K, card)
+		if gem then
+			local x, y = Centre(gem)
+			out[#out + 1] = string.format("%.3f@%.3f,%.3f", gem:GetWidth(), x - card:GetLeft(), y - card:GetTop())
+		else
+			out[#out + 1] = "none"
+		end
+	end
+	return table.concat(out, " ")
+end
+
+local function MoveScreen(env, width, height)
+	env.GetPhysicalScreenSize = function() return width, height end
+	env.FireEvent("DISPLAY_SIZE_CHANGED")
+	env.RunTimers()
+	W.Settle(env)
+end
+
+-- The UI scale and Interface size a player's screen runs at, as the pixel matrix renders them, so a unit is not a whole
+-- number of pixels on the larger screen.
+local PLAYER_DISPLAY = { uiScale = 768 / 1080, size = "auto" }
+
+for _, style in ipairs({ "medallions", "frames" }) do
+	local _, fK, fresh = Open(style, { screen = { 2560, 1440 }, uiScale = PLAYER_DISPLAY.uiScale, size = PLAYER_DISPLAY.size })
+	local want = GemGeometry(fK, fresh)
+	for _, offAcross in ipairs({ false, true }) do
+		local env, K, frame = Open(style, { uiScale = PLAYER_DISPLAY.uiScale, size = PLAYER_DISPLAY.size })
+		local before = GemGeometry(K, frame)
+		if offAcross then K.Options.Write("Skins", "legacy.enabled", false) end
+		MoveScreen(env, 2560, 1440)
+		if offAcross then
+			K.Options.Write("Skins", "legacy.enabled", true)
+			env.RunTimers()
+			W.Settle(env)
+		end
+		local got = GemGeometry(K, frame)
+		local label = "legacy " .. style .. (offAcross and " switched off across" or " open through") .. " a move from 1920x1080 to 2560x1440"
+		Check(before ~= want, label .. ": control: the gems at 1080 lines differ from a fresh window's at 1440, " .. before)
+		Check(got == want, label .. ": the gems are " .. got .. ", a fresh window has " .. want)
+		Check(#env._errors == 0, tostring(env._errors[1]))
+	end
 end
 
 if #failures > 0 then
