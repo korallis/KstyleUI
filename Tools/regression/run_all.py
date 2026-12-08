@@ -272,17 +272,16 @@ def default_slots():
     return max(2, min(cpus - cpus // 4, fits))
 
 
-def slot_count():
-    """KSTYLEUI_SLOTS from the environment or this machine's gate config, else default_slots(); under 1 turns the
-    worker slots off."""
-    return runner_platform.gate_setting("KSTYLEUI_SLOTS", default_slots())
+def slot_count(settings):
+    """KSTYLEUI_SLOTS from this run's gate settings, else default_slots(); under 1 turns the worker slots off."""
+    return settings.get("KSTYLEUI_SLOTS", default_slots())
 
 
-def make_slots():
+def make_slots(settings):
     """Return the Slots for this run, or (None, why) when the limit is off or its folder cannot be made."""
     if os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted":
         return None, "worker slots: off in CI"
-    count = slot_count()
+    count = slot_count(settings)
     if count <= 0:
         return None, "worker slots: off (KSTYLEUI_SLOTS=0)"
     folder = Path(os.environ.get("KSTYLEUI_SLOT_DIR") or Path.home() / ".cache" / "kstyleui")
@@ -517,15 +516,14 @@ def locale_check(changes):
     return lines, False
 
 
-def jobs_for(args):
+def jobs_for(args, settings):
     if args.margins:
         return 1
-    explicit = runner_platform.gate_setting("JOBS")
-    if explicit is not None:
-        return explicit
+    if "JOBS" in settings:
+        return settings["JOBS"]
     if runner_platform.hosted():
         return os.cpu_count() or 2
-    count = slot_count()
+    count = slot_count(settings)
     return count if count > 0 else default_slots()
 
 
@@ -552,7 +550,8 @@ def main(argv):
         print("\n".join(tests))
         print("{0} test files selected; no tests run".format(len(tests)))
         return 0
-    slots, off = make_slots()
+    settings = runner_platform.gate_settings()
+    slots, off = make_slots(settings)
     if (len(tests) > 150 and not args.files and os.environ.get("CI") != "true" and
             os.environ.get("KSTYLEUI_FULL") != "1" and slots and slots.others()):
         print("Beast speed rule: refusing {0} test files while other runs hold shared slots; "
@@ -573,7 +572,7 @@ def main(argv):
     factor = cpu_factor()
     seconds *= factor
     allowances = {name: limit * factor for name, limit in allowances.items()}
-    jobs = jobs_for(args)
+    jobs = jobs_for(args, settings)
     if slots:
         jobs = min(jobs, slots.count)
     memory = make_pool()

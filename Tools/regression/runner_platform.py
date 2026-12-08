@@ -77,13 +77,16 @@ def hosted():
     return os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
 
 
-def gate_setting(key, default=None):
-    """Return key as a whole number: from the environment when it is set and not empty, else from this machine's
-    gate config, else default."""
-    explicit = os.environ.get(key)
-    if explicit:
-        return int(explicit)
-    return gate_config().get(key, default)
+def gate_settings():
+    """Return this run's counts as {key: whole number}, read once: a key set and not empty in the environment wins,
+    else this machine's gate config. A runner calls this once and passes the result on, so one run never mixes two
+    versions of the file."""
+    settings = gate_config()
+    for key in GATE_MINIMUM:
+        explicit = os.environ.get(key)
+        if explicit:
+            settings[key] = int(explicit)
+    return settings
 
 
 def gate_config():
@@ -91,27 +94,44 @@ def gate_config():
 
     The file is read, never run, and this is its only reader: run-all.sh and gate.sh leave it to the Python they start.
     Only KEY=VALUE lines count, with an optional leading export, a quoted value or a trailing # comment; the last good
-    line for a key wins. A key outside GATE_MINIMUM, a value that is not a whole number in ASCII digits, is too long to
-    convert or is under the key's minimum, and a missing or unreadable file count as unset."""
-    path = os.environ.get("KSTYLEUI_GATE_CONFIG") or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
+    line for a key wins. Any other line that is not blank or a comment is reported on stderr and sets nothing. A file
+    that cannot be read is reported too and sets nothing, unless it is the default file and does not exist."""
+    named = os.environ.get("KSTYLEUI_GATE_CONFIG")
+    path = named or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
     try:
         with open(path, encoding="utf-8", errors="replace") as config:
             lines = config.read().splitlines()
-    except OSError:
+    except OSError as error:
+        if named or not isinstance(error, FileNotFoundError):
+            print("gate config {0}: cannot read it ({1}); using the environment and this machine's defaults".format(
+                path, error.strerror or error), file=sys.stderr)
         return {}
     values = {}
-    for line in lines:
-        match = GATE_LINE.fullmatch(line.strip())
-        if not match or match.group(1) not in GATE_MINIMUM:
+    for number, line in enumerate(lines, 1):
+        text = line.strip()
+        if not text or text.startswith("#"):
             continue
-        key = match.group(1)
-        try:
-            value = int(match.group(3))
-        except ValueError:
+        count = gate_count(text)
+        if count is None:
+            print("gate config {0} line {1}: ignored, it sets no count: {2}{3}".format(
+                path, number, text[:40], "..." if len(text) > 40 else ""), file=sys.stderr)
             continue
-        if value >= GATE_MINIMUM[key]:
-            values[key] = value
+        key, value = count
+        values[key] = value
     return values
+
+
+def gate_count(text):
+    """Return (key, number) for one gate config line, or None when the line sets nothing: a key outside GATE_MINIMUM,
+    or a value that is not a whole number in ASCII digits, is too long to convert or is under the key's minimum."""
+    match = GATE_LINE.fullmatch(text)
+    if not match or match.group(1) not in GATE_MINIMUM:
+        return None
+    try:
+        value = int(match.group(3))
+    except ValueError:
+        return None
+    return (match.group(1), value) if value >= GATE_MINIMUM[match.group(1)] else None
 
 
 def total_memory_mb(windows=WINDOWS, status_api=None):

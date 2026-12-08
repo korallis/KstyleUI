@@ -592,7 +592,7 @@ class RunAllAffectedTest(GitRepoCase):
 
     def affected(self, base="HEAD", jobs="2", verify=None, traced=None, **settings):
         full = dict(os.environ, LUA=lua(), JOBS=jobs, KSTYLEUI_DEPS_CACHE=str(self.cache), KSTYLEUI_SLOTS="0",
-                    KSTYLEUI_GATE_CONFIG=str(self.repo) + "-no-gate.env")
+                    KSTYLEUI_GATE_CONFIG=os.devnull)
         full.update(settings)
         full.pop("CI", None)
         full.pop("KSTYLEUI_DEPS_VERIFY", None)

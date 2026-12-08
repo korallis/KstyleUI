@@ -118,7 +118,7 @@ def main(argv):
         except (OSError, RuntimeError) as error:
             print("python suite: cannot compare with {0} ({1}); running every test file".format(args.base, error))
     run, skipped = select(names, changes)
-    jobs = runner_platform.gate_setting("KSTYLEUI_PY_JOBS", default_jobs())
+    jobs = runner_platform.gate_settings().get("KSTYLEUI_PY_JOBS", default_jobs())
     print("python suite: {0} of {1} test files, {2} at a time".format(len(run), len(names), jobs), flush=True)
     if skipped:
         print("python suite: left out {0} tool tests whose tools did not change against {1}: {2}; "
