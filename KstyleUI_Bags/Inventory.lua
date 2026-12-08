@@ -325,6 +325,8 @@ Blizzard.OnAction("toggle", function()
 	Inventory.Toggle()
 end)
 local SOURCES = { merchant = { "MerchantFrame" }, mail = { "MailFrame" }, auction = { "AuctionHouseFrame", "AuctionFrame" } }
+local SOURCE_ORDER = { "merchant", "mail", "auction" }
+local seen = {}
 
 local function SourceKind(source)
 	if type(source) ~= "table" then
@@ -350,19 +352,30 @@ local function SourceShown(kind)
 end
 
 local function ClosingKind(source)
-	local kind = SourceKind(source)
-	if not kind and source == nil and openedFor and not SourceShown(openedFor) then
-		return openedFor
+	if source ~= nil then
+		return SourceKind(source)
 	end
-	return kind
+	for _, kind in ipairs(SOURCE_ORDER) do
+		if seen[kind] and not SourceShown(kind) then
+			return kind
+		end
+	end
+	return nil
 end
 
 local function Auto(kind)
 	return kind and Settings.Get(Settings.AUTO[kind]) or "both"
 end
 
+local function ClosesBags(kind)
+	return kind == nil or (Auto(kind) == "both" and kind == openedFor)
+end
+
 Blizzard.OnAction("open", function(blizzardOpen, source)
 	local kind = SourceKind(source)
+	if kind then
+		seen[kind] = true
+	end
 	if blizzardOpen and not open and Auto(kind) ~= "none" then
 		Inventory.Open()
 		openedFor = kind
@@ -370,7 +383,10 @@ Blizzard.OnAction("open", function(blizzardOpen, source)
 end)
 Blizzard.OnAction("close", function(blizzardOpen, source)
 	local kind = ClosingKind(source)
-	if not blizzardOpen and open and Auto(kind) == "both" then
+	if kind then
+		seen[kind] = nil
+	end
+	if not blizzardOpen and open and ClosesBags(kind) then
 		Inventory.Close()
 	elseif kind and kind == openedFor then
 		openedFor = nil
@@ -484,6 +500,9 @@ end
 
 function Inventory.Disable()
 	open, opened, owner, openedFor = false, false, nil, nil
+	for kind in pairs(seen) do
+		seen[kind] = nil
+	end
 	for kind in pairs(busy) do
 		busy[kind] = nil
 	end

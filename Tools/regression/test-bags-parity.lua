@@ -342,6 +342,44 @@ do
 	env.CloseAllBags()
 	env.RunTimers()
 	assert(not Inventory.IsOpen(), "open and close closes the bags with the mailbox")
+	-- Each window, each choice, with the bags opened by the window and by the player: whether they are still open after
+	-- the window closes. A window's close closes only bags it opened, as the row's help says. The merchant and the
+	-- auction house name their frame and Blizzard closes only bags that frame opened (ContainerFrame.lua CloseAllBags at
+	-- 9dc84f0); the mailbox's close names none, so the bags must remember who opened them.
+	local STAYS = { both = { false, true }, open = { true, true }, none = { false, true } }
+	local auction = env.CreateFrame("Frame", "AuctionHouseFrame", env.UIParent)
+	auction:Hide()
+	local WINDOWS = {
+		{ "merchant", "autoMerchant", env.MerchantFrame, true },
+		{ "mailbox", "autoMail", mail, false },
+		{ "auction house", "autoAuction", auction, true },
+	}
+	for _, window in ipairs(WINDOWS) do
+		local name, key, frame, named = window[1], window[2], window[3], window[4]
+		for _, choice in ipairs({ "both", "open", "none" }) do
+			write(env, K, key, choice)
+			for opener, mine in ipairs({ false, true }) do
+				assert(not Inventory.IsOpen(), "each case starts with the bags shut")
+				if mine then
+					env.ToggleAllBags()
+					env.RunTimers()
+					assert(Inventory.IsOpen(), "the player opens the bags")
+				end
+				frame:Show()
+				env.OpenAllBags(frame)
+				env.RunTimers()
+				frame:Hide()
+				env.CloseAllBags(named and frame or nil)
+				env.RunTimers()
+				local who = mine and "the player's bags" or "bags the " .. name .. " opened"
+				local stays = STAYS[choice][opener]
+				assert(Inventory.IsOpen() == stays, name .. " set to " .. choice .. ": " .. who .. " must " .. (stays and "stay open" or "close") .. " when it closes")
+				env.CloseAllBags()
+				env.RunTimers()
+				assert(not Inventory.IsOpen(), "a close with no window behind it closes the bags")
+			end
+		end
+	end
 	write(env, K, "autoTrade", "both")
 	env.FireEvent("TRADE_SHOW")
 	assert(Inventory.IsOpen(), "a trade opens the bags")
