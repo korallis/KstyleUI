@@ -328,7 +328,12 @@ local function Shown()
 end
 
 local function Unflanked()
-	return not ns.Slab.Flanked(K.Store.Module("ActionBars"))
+	return not K.Setup.Layouts.CrestFlanked(K.Store.Module("ActionBars"))
+end
+
+local function Laid()
+	local bars = K.Store.Module("ActionBars")
+	return Medallions() and K.Setup.Layouts.CrestBuilt(bars) and K.Setup.Layouts.SlabJoined(bars)
 end
 
 local function Saved()
@@ -361,14 +366,14 @@ K.Options.Register(SECTION, function()
 		{ type = "dropdown", key = "look", label = L["Show the crest"], help = L["Light is small and flat, with no glow. Minimal is smaller. Off builds none and closes the gap."],
 			options = { { value = "full", label = L["Full"] }, { value = "light", label = L["Light"] }, { value = "minimal", label = L["Minimal"] }, { value = "off", label = L["Off"] } },
 			showWhen = Medallions, disableWhen = function() return Off() or Unflanked() end },
-		{ type = "note", label = L["Turn on bar 1 or bar 2 to change the crest; while a gamepad is active, the bars and crest stay hidden."],
+		{ type = "note", label = L["Turn on bar 1 or bar 2 to change the crest."],
 			showWhen = function() return Medallions() and not Off() and Unflanked() end },
 		{ type = "dropdown", key = "face", label = L["Crest shows"], help = L["Your target shows the crest, class colour and level of a player you target. Any other time, yours."],
 			options = { { value = "you", label = L["You"] }, { value = "target", label = L["Your target"] } },
 			showWhen = Pieces, disableWhen = Off },
 		{ type = "dropdown", key = "placement", label = L["Where the crest sits"], help = L["In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it."],
 			options = { { value = "slab", label = L["In the slab"] }, { value = "free", label = L["Free to move"] } },
-			showWhen = function() return Shown() and K.Setup.Layouts.SlabJoined(K.Store.Module("ActionBars")) end, disableWhen = Off },
+			showWhen = Laid, disableWhen = Off },
 		{ type = "slider", key = "centrepiece", label = L["Centrepiece size"], help = L["Grows or shrinks the orb inside the crest's opening."], min = 0.6, max = 1.3, step = 0.05,
 			showWhen = function() return Pieces() and ns.SlabOrb.CLASSES[ns.class] ~= nil end, disableWhen = Off },
 		{ type = "dropdown", key = "rail", label = L["Where the rail sits"], help = L["On the crest keeps it over the crest. Free to move lets you move it in Layout Mode."],
