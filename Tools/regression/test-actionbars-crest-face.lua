@@ -157,6 +157,8 @@ do
 	env.UnitCanAttack, env.UnitIsDead = canAttack, isDead
 	Hold(env, { class = "WARRIOR", level = 38, player = false })
 	Own(K, ns, "an NPC of the warrior class at 38")
+	Hold(env, { race = "Human", class = "PALADIN", sex = 2, level = 40, player = false })
+	Own(K, ns, "an NPC whose race and class have a crest, not a player")
 	Hold(env, Mage(-1))
 	Face(K, ns, "Human", "MAGE", "??", "a player of unknown level")
 	env._units.target.level = 24
